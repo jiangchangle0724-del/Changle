@@ -376,6 +376,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(t.v().phase === "write" && t.v().write?.each === 2 && Object.values(t.v().write!.in).join() === "0,0,0,0", "the host does: four people, two each");
   t.g("p1", "put", { slices: [say("学猫叫", "animal"), { id: "all" }, say("多出来的")] });
   ok(t.v().write!.in.p1 === 2 && t.v().write!.mine.length === 0, "everyone sees how many are in, not what they say");
+  ok(t.v().write!.taken.join() === "全桌喝" && t.v("p1").write!.taken.length === 0, "a ready-made one that is in isn't offered to the others again; somebody's own words aren't told");
   ok(t.v("p1").write!.mine.map((x) => x.label.zh).join() === "学猫叫,全桌喝" && t.v("p1").write!.mine[1].kind === "drink", "a phone sees its own; one of the wheel's own slices stays what it is");
   t.g("p1", "put", { slices: [say("学狗叫"), { id: "all" }] });
   ok(t.v("p1").write!.mine[0].label.zh === "学狗叫", "and can change its mind");

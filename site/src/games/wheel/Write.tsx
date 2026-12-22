@@ -25,7 +25,7 @@ const pool = (): Slice[] => shuffled([...IDEAS.map((x) => ownSlice(x.toy, x.labe
  * One person's slices: `mine` are in already, `each` is how many there are to put in. Each one goes on
  * its way as soon as it is written; a tap takes it back to change it.
  */
-export function PutIn({ mine, each, dry, onPut, sound, children }: { mine: readonly Slice[]; each: number; /** the table plays for a penalty of its own */ dry: boolean; onPut: (list: Slice[]) => void; sound: boolean; /** under them, once they are all in */ children?: ReactNode }) {
+export function PutIn({ mine, taken = [], each, dry, onPut, sound, children }: { mine: readonly Slice[]; /** what is on the wheel already, or in from somebody else: not offered again */ taken?: readonly string[]; each: number; /** the table plays for a penalty of its own */ dry: boolean; onPut: (list: Slice[]) => void; sound: boolean; /** under them, once they are all in */ children?: ReactNode }) {
   const { lang, tr } = useStore();
   const zh = lang === "zh";
   // (what this phone has sent, until the table says it back)
@@ -39,7 +39,10 @@ export function PutIn({ mine, each, dry, onPut, sound, children }: { mine: reado
   const field = useRef<HTMLInputElement>(null);
   const label = (s: Slice) => tr(sliceLabel(s, dry));
   const full = own.length >= each;
-  const offered = useMemo(() => ideas.filter((x) => !own.some((y) => y.label.zh === x.label.zh)).slice(0, 8), [ideas, own]);
+  // (looked at when this phone puts one in or asks for others: nothing moves under a finger because of somebody else)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const fresh = useMemo(() => ideas.filter((x) => !taken.includes(x.label.zh)), [ideas, own.length]);
+  const offered = useMemo(() => fresh.filter((x) => !own.some((y) => y.label.zh === x.label.zh)).slice(0, 8), [fresh, own]);
 
   const add = (s: Slice) => {
     if (full) return;

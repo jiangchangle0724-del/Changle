@@ -450,8 +450,8 @@ export type WheelView = {
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
   heat: 1 | 2;
-  /** 大家来写: how many slices each person puts in, how many are in from whom, and this phone's own (nobody else's words are told) */
-  write?: { each: number; in: Record<string, number>; mine: WheelSliceView[] } | null;
+  /** 大家来写: how many slices each person puts in, how many are in from whom, this phone's own (nobody else's words are told), and which ready-made ones needn't be offered again */
+  write?: { each: number; in: Record<string, number>; mine: WheelSliceView[]; taken: string[] } | null;
   /** the wheel on is one the table wrote: which one (it counts up), 0 when it isn't */
   wrote?: number;
   /** whose slice it landed on */

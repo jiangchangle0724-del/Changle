@@ -146,6 +146,14 @@ export const IDEAS: { toy: OwnToy; label: T }[] = [
 /** A wheel the table wrote has at least this many slices, and at most fifteen people's and the way out. */
 export const WRITTEN = { least: 6, most: 16 } as const;
 /**
+ * What nobody needs offering any more, because somebody else has put it in: the ready-made ones only.
+ * A line of somebody's own stays between them and the wheel till it turns over.
+ */
+export const takenBut = (me: string, got: Readonly<Record<string, readonly Slice[]>>): string[] =>
+  Object.entries(got)
+    .flatMap(([who, list]) => (who === me ? [] : list.filter((x) => x.kind !== "custom" || IDEAS.some((y) => y.label.zh === x.label.zh)).map((x) => x.label.zh)))
+    .sort();
+/**
  * 大家来写: what everyone put in (`by`: whose), as one wheel: in no order that says whose is whose, with
  * one way out among them, and a few things to do of ours when there is little on it. `by` goes with the
  * slices, null for ours.

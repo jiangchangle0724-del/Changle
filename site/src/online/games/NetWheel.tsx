@@ -217,6 +217,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
       <Sheet open={putting && !!v.due} onClose={() => setPutting(false)} gel={GAME_BY_ID.wheel.gel} title={zh ? "往转盘里塞一格" : "Put one on the wheel"}>
         <PutIn
           mine={[]}
+          taken={v.slices.map((x) => x.label.zh)}
           each={1}
           dry={custom}
           sound={sound}
@@ -269,7 +270,7 @@ function Writing({ write, dry, sound }: { write: NonNullable<WheelView["write"]>
   );
   return (
     <div className="wheel-writing">
-      {playing && <PutIn mine={write.mine as Slice[]} each={write.each} dry={dry} sound={sound} onPut={(list) => g("put", { slices: list })} />}
+      {playing && <PutIn mine={write.mine as Slice[]} taken={write.taken} each={write.each} dry={dry} sound={sound} onPut={(list) => g("put", { slices: list })} />}
       {done && foot}
       <HostRow>
         <HostButton onClick={() => g("write", { on: false })}>{zh ? "不写了" : "Never mind"}</HostButton>

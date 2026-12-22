@@ -5,7 +5,7 @@ import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck, shuffle } from "../lib/random";
 import { personColor } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
-import { DEFAULT_SLICES, eachOf, NO_LUCK, putInBy, sliceLabel, stampNote, wheelOf, widthOf, withLuck, type Slice } from "../data/wheel";
+import { DEFAULT_SLICES, eachOf, NO_LUCK, putInBy, sliceLabel, stampNote, takenBut, wheelOf, widthOf, withLuck, type Slice } from "../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -570,7 +570,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
           {writing.open ? (
             <>
               <PutInHead small title={full ? (zh ? "塞好了" : "All in") : zh ? `${writer.name}，塞 ${each} 格` : `${writer.name}: ${each === 1 ? "one slice" : `${each} slices`}`} line={full ? (zh ? "点一下还能改，传出去就没人看得到了" : "Tap one to change it") : zh ? "别让别人看到" : "Don't let anyone see"} />
-              <PutIn key={writer.id} mine={theirs} each={each} dry={custom} sound={sound} onPut={(list) => setWriting((x) => x && { ...x, got: { ...x.got, [writer.id]: list } })} />
+              <PutIn key={writer.id} mine={theirs} taken={takenBut(writer.id, writing.got)} each={each} dry={custom} sound={sound} onPut={(list) => setWriting((x) => x && { ...x, got: { ...x.got, [writer.id]: list } })} />
             </>
           ) : (
             <>

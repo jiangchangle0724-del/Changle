@@ -1,4 +1,4 @@
-import { cutLabel, DEFAULT_SLICES, eachOf, NO_LUCK, ownId, OWN_TOYS, putInBy, sliceLabel, stampNote, wheelOf, widthOf, withLuck, WRITTEN, type Luck, type OwnToy } from "../../../data/wheel";
+import { cutLabel, DEFAULT_SLICES, eachOf, NO_LUCK, ownId, OWN_TOYS, putInBy, sliceLabel, takenBut, stampNote, wheelOf, widthOf, withLuck, WRITTEN, type Luck, type OwnToy } from "../../../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat } from "../../../data/truthDare";
 import { maskDanmu } from "../../dj/danmu";
 import type { WheelSliceKind, WheelSliceView, WheelView } from "../../protocol";
@@ -430,7 +430,7 @@ export const wheel: GameDef<S> = {
       promptKind: s.promptKind,
       // (the wheel only plays 1 or 2; Heat also has 3 now, for 真心话大冒险's extreme cards)
       heat: s.heat === 2 ? 2 : 1,
-      write: s.phase === "write" && s.write ? { each: s.write.each, in: Object.fromEntries(api.ids().map((id) => [id, s.write!.got[id]?.length ?? 0])), mine: s.write.got[pid] ?? [] } : null,
+      write: s.phase === "write" && s.write ? { each: s.write.each, in: Object.fromEntries(api.ids().map((id) => [id, s.write!.got[id]?.length ?? 0])), mine: s.write.got[pid] ?? [], taken: takenBut(pid, s.write.got) } : null,
       wrote: s.by ? (s.wrote ?? 1) : 0,
       by: by && api.name?.(by) !== "" ? by : null,
       due: api.has(pid) ? due(s, pid) : null,
