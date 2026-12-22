@@ -1,7 +1,7 @@
 // One table on a phone: who's here, what you feel like, which places, where you eat. Every step is one
 // screen with one question and one thing to press; this file only says which one it is now
 // (2026-12-21: it used to be all of them, in a thousand lines).
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { Phase, RoomView } from "../../room/protocol";
 import { Mascot } from "../art/mascot";
 import { t } from "../i18n";
@@ -10,10 +10,14 @@ import { Btn, DemoBanner, Message, MotionScreen, TopBar } from "./common";
 import { Cards } from "./Cards";
 import { Duel } from "./Duel";
 import { Finding } from "./Finding";
-import { Late, Lobby, leads } from "./Lobby";
+import { DietSheet } from "./DietCard";
+import { Late, Lobby, NameSheet, leads, useDiet } from "./Lobby";
 import { Mood } from "./Mood";
 import { Result } from "./Result";
 import { Spin } from "./Spin";
+
+/** The two sheets about yourself: what you don't eat, and your name. */
+export type Mine = "diet" | "name";
 
 /** Which of the bar's four pips a phase lights. */
 const STEP: Record<Phase, number> = { lobby: 0, mood: 1, finding: 1, cards: 2, duel: 2, spin: 3, result: 3 };
@@ -21,6 +25,10 @@ const STEP: Record<Phase, number> = { lobby: 0, mood: 1, finding: 1, cards: 2, d
 export function Table({ home }: { home: () => void }) {
   const { view: v, status, fatal, me } = useApp();
   // A saved diet card answers by itself, in the lobby or for someone who comes in later.
+  // What you're saying about yourself, in a sheet: kept here, above the steps, so the host starting
+  // the round doesn't throw away what's being typed.
+  const [sheet, setSheet] = useState<Mine | null>(null);
+  const answer = useDiet();
   const unanswered = !!v && !v.you.limits;
   useEffect(() => {
     if (unanswered && me?.card) send({ t: "limits", limits: me.card });
@@ -32,7 +40,7 @@ export function Table({ home }: { home: () => void }) {
         <TopBar title="title" home={home} />
         <div class="say-page">
           <Mascot face={fatal ? "oops" : "think"} />
-          <h2 role={fatal ? "alert" : "status"}>{t(!fatal ? "connecting" : fatal === "identity" ? "identity" : fatal === "full" ? "roomFull" : "noRoom")}</h2>
+          <div class="said" role={fatal ? "alert" : "status"}><h2>{t(!fatal ? "connecting" : fatal === "identity" ? "identity" : fatal === "full" ? "roomFull" : "noRoom")}</h2></div>
           {fatal && <Btn kind="primary" onClick={home}>{t("home")}</Btn>}
         </div>
       </main>
@@ -58,15 +66,17 @@ export function Table({ home }: { home: () => void }) {
       />
       {status === "reconnecting" && <Message class="small">{t("reconnecting")}</Message>}
       <DemoBanner demo={v.demo} />
-      <MotionScreen scene={late ? "late" : v.phase}>{late ? <Late v={v} /> : <Screen v={v} home={home} />}</MotionScreen>
+      <MotionScreen scene={late ? "late" : v.phase}>{late ? <Late v={v} ask={setSheet} /> : <Screen v={v} home={home} ask={setSheet} />}</MotionScreen>
+      {sheet === "diet" && <DietSheet initial={v.you.limits ?? me?.card ?? null} saved={!!me?.user} onDone={answer} close={() => setSheet(null)} />}
+      {sheet === "name" && <NameSheet now={v.you.name} close={() => setSheet(null)} />}
     </main>
   );
 }
 
-function Screen({ v, home }: { v: RoomView; home: () => void }) {
+function Screen({ v, home, ask }: { v: RoomView; home: () => void; ask: (what: Mine) => void }) {
   switch (v.phase) {
     case "lobby":
-      return <Lobby v={v} />;
+      return <Lobby v={v} ask={ask} />;
     case "mood":
       return <Mood key={v.round} v={v} />;
     case "finding":

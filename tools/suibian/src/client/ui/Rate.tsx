@@ -58,15 +58,12 @@ export function Rate({ code, home }: { code: string; home: () => void }) {
       <TopBar title="title" home={home} back={!sent && step > 0 && !busy ? back : undefined} />
       <div class="say-page">
         <span class="rate-host" ref={host} aria-hidden="true"><Mascot face={face} /></span>
-        {!info ? <h2 role="status">{t("connecting")}</h2>
-          : !info.exists ? <h2 role="alert">{t("noRoom")}</h2>
-          : !info.winner ? <h2 role="status">{t("rateNotYet")}</h2>
-          : sent ? (
-            <>
-              <h2 role="status">{t("thanks")}</h2>
-              <p>{t("thanksWhy")}</p>
-            </>
-          ) : (
+        {!info || !info.exists || !info.winner || sent ? (
+          <div class="said" role="status">
+            <h2>{t(!info ? "connecting" : !info.exists ? "noRoom" : !info.winner ? "rateNotYet" : "thanks")}</h2>
+            {sent && <p>{t("thanksWhy")}</p>}
+          </div>
+        ) : (
             <section class="rate-ask" key={step} aria-live="polite">
               <p>{info.winner}</p>
               <h2>{t(step === 0 ? "overall" : step === 1 ? "likedQ" : "waitedQ")}</h2>

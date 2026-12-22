@@ -477,8 +477,17 @@ export class UserDO extends DurableObject<Env> {
   /** One more table by someone not signed in (only the object named "guests" is asked). False when there are none left. */
   async takeGuest(who: { day: string; phone: string; net: string }, site: number): Promise<boolean> {
     const next = oneMore(await this.ctx.storage.get<GuestDay>("guests"), who, site);
-    if (next) await this.ctx.storage.put("guests", next);
+    if (next) {
+      await this.ctx.storage.put("guests", next);
+      // The count is of no use once its day is over, so it goes then (the privacy page says so).
+      await this.ctx.storage.setAlarm(Date.now() + 24 * 3600_000);
+    }
     return !!next;
+  }
+
+  async alarm() {
+    const kept = await this.ctx.storage.get<GuestDay>("guests");
+    if (kept && kept.day !== today()) await this.ctx.storage.delete("guests");
   }
 
   async setName(name: string) {

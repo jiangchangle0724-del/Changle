@@ -13,11 +13,12 @@ import { prefs } from "../prefs";
 import { send, toast, useApp } from "../store";
 import { track } from "../track";
 import { Btn, Dock, Message, Qr } from "./common";
-import { DietSheet, dietWords } from "./DietCard";
+import { dietWords } from "./DietCard";
 import { RangePicker } from "./RangePicker";
 import { Seats } from "./Seats";
 import { Sheet } from "./Sheet";
 import { Susan } from "./Susan";
+import type { Mine } from "./Table";
 import { Wish, Wishes } from "./Wishes";
 
 /** changle.ca/eat/r/1234, and which way it went out (counted without saying who: track.ts). */
@@ -47,10 +48,9 @@ export function useDiet() {
   };
 }
 
-export function Lobby({ v }: { v: RoomView }) {
+export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
   const { me } = useApp();
-  const answer = useDiet();
-  const [sheet, setSheet] = useState<"diet" | "name" | "invite" | null>(null);
+  const [inviting, setInviting] = useState(false);
   const lead = leads(v);
   const others = v.members.length - 1;
   const answered = !!v.you.limits;
@@ -70,13 +70,13 @@ export function Lobby({ v }: { v: RoomView }) {
           plates={[]}
           label={t("people")}
           hub={
-            <button type="button" class="invite press" aria-label={t("inviteBig", { code: v.code })} onClick={() => setSheet("invite")}>
+            <button type="button" class="invite press" aria-label={t("inviteBig", { code: v.code })} onClick={() => setInviting(true)}>
               <Qr text={joinUrl(v.code, "qr")} />
               <span class="code num">{v.code}</span>
             </button>
           }
         >
-          <Seats v={v} tick={(m) => m.ready} face={others ? "yum" : "hi"} onMe={() => setSheet("name")} onEmpty={() => setSheet("invite")} />
+          <Seats v={v} tick={(m) => m.ready} face={others ? "yum" : "hi"} onMe={() => ask("name")} onEmpty={() => setInviting(true)} />
         </Susan>
       </section>
 
@@ -94,45 +94,40 @@ export function Lobby({ v }: { v: RoomView }) {
         setRange={lead ? (range: RangeId) => send({ t: "again", range }) : undefined}
         setOccasion={lead ? (occasion) => send({ t: "occasion", occasion }) : undefined}
       >
-        <Wish icon={Salad} say="diet" label={dietWords(v.you.limits)} full={t("editCard")} onClick={() => setSheet("diet")} />
+        <Wish icon={Salad} say="diet" label={dietWords(v.you.limits)} full={t("editCard")} onClick={() => ask("diet")} />
       </Wishes>}
       {lowBudget(v) && (
         <div class="budget-low warn">
           <TriangleAlert aria-hidden="true" />
           <span>{t("budgetLow", { n: v.you.limits!.budget, occasion: t(`occFor_${v.occasion}` as Key) })}{" "}
-            <button type="button" class="btn link-btn change-budget press" onClick={() => setSheet("diet")}>{t("budgetChange")}</button></span>
+            <button type="button" class="btn link-btn change-budget press" onClick={() => ask("diet")}>{t("budgetChange")}</button></span>
         </div>
       )}
 
-      {!answered ? <DietDock more={() => setSheet("diet")} /> : (
+      {!answered ? <DietDock more={() => ask("diet")} /> : (
         <Dock>
-          {!lead ? <Btn kind="primary" wide onClick={() => setSheet("invite")}><UserPlus aria-hidden="true" />{t("inviteGo")}</Btn>
+          {!lead ? <Btn kind="primary" wide onClick={() => setInviting(true)}><UserPlus aria-hidden="true" />{t("inviteGo")}</Btn>
             : others || v.occasion === "solo" ? (
               <>
-                <button type="button" class="round big press" aria-label={t("inviteGo")} onClick={() => setSheet("invite")}><UserPlus aria-hidden="true" /></button>
+                <button type="button" class="round big press" aria-label={t("inviteGo")} onClick={() => setInviting(true)}><UserPlus aria-hidden="true" /></button>
                 <Btn kind="primary" wide onClick={() => send({ t: "start" })}>{t("start")}</Btn>
               </>
             ) : (
               <>
                 <Btn kind="quiet" onClick={() => send({ t: "start" })}>{t("start")}</Btn>
-                <Btn kind="primary" wide onClick={() => setSheet("invite")}><UserPlus aria-hidden="true" />{t("inviteGo")}</Btn>
+                <Btn kind="primary" wide onClick={() => setInviting(true)}><UserPlus aria-hidden="true" />{t("inviteGo")}</Btn>
               </>
             )}
         </Dock>
       )}
 
-      {sheet === "diet" && <DietSheet initial={v.you.limits ?? me?.card ?? null} saved={!!me?.user} onDone={answer} close={() => setSheet(null)} />}
-      {sheet === "name" && <NameSheet now={v.you.name} close={() => setSheet(null)} />}
-      {sheet === "invite" && <InviteSheet code={v.code} close={() => setSheet(null)} />}
+      {inviting && <InviteSheet code={v.code} close={() => setInviting(false)} />}
     </>
   );
 }
 
 /** Someone who sits down once it has started: the same table and the same question, then straight in. */
-export function Late({ v }: { v: RoomView }) {
-  const { me } = useApp();
-  const answer = useDiet();
-  const [diet, setDiet] = useState(false);
+export function Late({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
   return (
     <>
       <section class="stage lobby-stage">
@@ -141,8 +136,7 @@ export function Late({ v }: { v: RoomView }) {
         </Susan>
       </section>
       <Question named={!!v.you.name} late />
-      <DietDock more={() => setDiet(true)} />
-      {diet && <DietSheet initial={null} saved={!!me?.user} onDone={answer} close={() => setDiet(false)} />}
+      <DietDock more={() => ask("diet")} />
     </>
   );
 }
@@ -189,7 +183,7 @@ function DietDock({ more }: { more: () => void }) {
   );
 }
 
-function NameSheet({ now, close }: { now: string; close: () => void }) {
+export function NameSheet({ now, close }: { now: string; close: () => void }) {
   const [name, setName] = useState(now || prefs.name);
   const input = useRef<HTMLInputElement>(null);
   const leave = useRef<(() => void) | null>(null);
