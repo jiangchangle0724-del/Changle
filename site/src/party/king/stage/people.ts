@@ -297,8 +297,10 @@ export function makeFolk(kit: Kit) {
   };
 }
 
+const GLOW = 0.5;
+
 /** What someone's doing with themselves. */
-export type Act = "stand" | "eager" | "gaze" | "scared" | "cheer" | "bow" | "dance" | "command" | "sit" | "sulk" | "duel" | "clap";
+export type Act = "stand" | "eager" | "gaze" | "scared" | "cheer" | "hail" | "bow" | "dance" | "command" | "sit" | "sulk" | "duel" | "clap";
 
 /** How they carry themselves at one moment. */
 type Carry = { y: number; squash: number; lean: number; nod: number; turn: number; left: number; right: number; x: number };
@@ -321,6 +323,9 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
   const skin = new THREE.MeshPhysicalMaterial({ roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.16 });
   const print = new THREE.MeshBasicMaterial({ map: folk.sheet.clone(), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 });
   print.map!.repeat.set(...FACE_REPEAT);
+  /** a glow of their own (the lamps being off somewhere else) */
+  const glow = new Spring(0, 0, 1.4, 1);
+  const shine = () => skin.emissive.copy(skin.color).multiplyScalar(away ? 0.02 : 0.14 + glow.x * GLOW);
   const part = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D = trunk) => {
     const o = new THREE.Mesh(g, m);
     to.add(o);
@@ -415,6 +420,9 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
     arms,
     /** where the hand is, for what it holds */
     hand: arms[1],
+    lit(on: boolean) {
+      glow.to = on ? 1 : 0;
+    },
     /** eyes open for a photograph (the next frame blinks on) */
     look() {
       paint(away ? "sleepy" : mood);
@@ -424,7 +432,7 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
       away = gone;
       skin.color.copy(color);
       if (gone) skin.color.lerp(grey, 0.72);
-      skin.emissive.copy(skin.color).multiplyScalar(gone ? 0.02 : 0.14);
+      shine();
       badgeMat.map?.dispose();
       badgeMat.map = initial(letter);
       badgeMat.needsUpdate = true;
@@ -559,6 +567,10 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
       if (card) c.left = c.right = 1;
       signUp.step(dt);
       if (calm) signUp.set(signUp.to);
+      if (Math.abs(glow.to - glow.x) > 0.004) {
+        glow.step(dt);
+        shine();
+      }
       got.step(dt);
       stick.scale.setScalar(Math.max(0.01, got.x));
       yaw.step(dt);
@@ -625,7 +637,7 @@ export function makePerson(folk: Folk, id: string, k: number, wear: Wear) {
   };
 }
 
-const MOOD: Record<Act, Mood> = { stand: "idle", eager: "idle", gaze: "up", scared: "worried", cheer: "happy", bow: "blink", dance: "giggle", command: "shout", sit: "proud", sulk: "sad", duel: "grit", clap: "giggle" };
+const MOOD: Record<Act, Mood> = { stand: "idle", eager: "idle", gaze: "up", scared: "worried", cheer: "happy", hail: "happy", bow: "blink", dance: "giggle", command: "shout", sit: "proud", sulk: "sad", duel: "grit", clap: "giggle" };
 
 function carry(act: Act, c: Carry, since: number, t: number, s: number, k: number) {
   switch (act) {
@@ -666,6 +678,16 @@ function carry(act: Act, c: Carry, since: number, t: number, s: number, k: numbe
       c.squash = 0.18 * Math.exp(-f * 9) - 0.05 * 4 * f * (1 - f);
       c.left = c.right = 1;
       c.lean = 0.07 * Math.sin(since * 6 + k);
+      return;
+    }
+    case "hail": {
+      // up on the cloud, waving to everyone: small hops, so it stays under them
+      const f = (since * 2.1) % 1;
+      c.y = 0.13 * 4 * f * (1 - f);
+      c.squash = 0.12 * Math.exp(-f * 9);
+      c.left = 0.94 + 0.12 * Math.sin(since * 11);
+      c.right = 0.94 - 0.12 * Math.sin(since * 11);
+      c.lean = 0.09 * Math.sin(since * 6.6);
       return;
     }
     case "bow": {

@@ -1,7 +1,7 @@
 // 闯关 on one phone: the map, what a level asks, a level played through to its stars and on to the next, and a
 // round by yourself that waits while you're away from it.
 import { expect, type Page } from "@playwright/test";
-import { bigTargets, noErrors, noSideScroll, phone, shot, test, until, view } from "./helpers";
+import { bigTargets, newRoom, noErrors, noSideScroll, phone, shot, test, until, view } from "./helpers";
 
 /** Levels got through already (a star or three each), as this phone would remember them. */
 const through = async (me: Page, stars: readonly number[]) => {
@@ -120,6 +120,45 @@ test("a round by yourself waits: paused by the menu, on from where it was, and t
   await expect(me.locator(".level-map")).toBeVisible();
   expect((await view(me))!.phase).toBe("lobby");
   noErrors(me);
+});
+
+test("a place got through gives its hat: put on from the map, and everyone in a friend's room sees it", async ({ browser, request }) => {
+  const me = await phone(browser, "Steve");
+  await through(me, [7, 3, 1, 7, 1, 1, 3, 1, 7]);
+  await expect(me.locator(".hat-chip")).toHaveCount(4);
+  await expect(me.locator(".hat-chip.is-shut")).toHaveCount(3);
+  await me.getByRole("button", { name: "船长帽", exact: true }).click();
+  await expect(me.locator(".hat-card")).toHaveCount(4);
+  await expect(me.getByRole("button", { name: /列车长帽/ }).last()).toBeDisabled();
+  const cap = me.locator(".hat-card").first();
+  await expect(cap).toHaveAttribute("aria-pressed", "false");
+  await cap.click();
+  await expect(cap).toHaveAttribute("aria-pressed", "true");
+  await until(me, (v) => v.players[0].hat === 1);
+  await noSideScroll(me);
+  await bigTargets(me);
+  await shot(me, "phone-hats");
+  await me.getByRole("button", { name: "关闭" }).click();
+  await expect(me.locator(".level-you .dango-gold")).toHaveCount(1);
+  // into a room with it on
+  const code = await newRoom(request);
+  const mia = await phone(browser, "Mia");
+  await mia.goto(`/hide/r/${code}?flat=1`);
+  await until(mia, (v) => v.players.length === 1);
+  await me.goto(`/hide/r/${code}?flat=1`);
+  await until(mia, (v) => v.players.find((player) => player.name === "Steve")?.hat === 1);
+  await expect(mia.locator(".seat .dango-gold")).toHaveCount(1);
+  // and off again there, from the menu
+  await me.getByRole("button", { name: "更多" }).click();
+  await me.getByRole("button", { name: "帽子", exact: true }).click();
+  await me.locator(".hat-card").first().click();
+  await until(mia, (v) => v.players.every((player) => !player.hat));
+  await expect(mia.locator(".seat .dango-gold")).toHaveCount(0);
+  // (nothing to put on: no such line in the menu)
+  await mia.getByRole("button", { name: "更多" }).click();
+  await expect(mia.getByRole("button", { name: "帽子", exact: true })).toHaveCount(0);
+  noErrors(me);
+  noErrors(mia);
 });
 
 test("the map upright: there and back, every level on it, in English", async ({ browser }) => {

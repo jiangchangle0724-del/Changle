@@ -2,7 +2,7 @@
  * The ledger's ⋯ sheet: everything that isn't one of the three screens. Whether the ledger is in
  * step with the server; inviting someone, the people (who is who, adding and renaming) and 账本回顾,
  * which it is opened for most, as three tiles; then the ledger's name and its little world, its
- * record, exporting it, and signed in the account's photo storage; its owner's: locking it and opening
+ * record, exporting it, and signed in the account's photo storage (signed out, signing in); its owner's: locking it and opening
  * it again, and a new invitation; the language; and last what can't be taken back: taking the ledger
  * off this phone (signed in: off my ledgers), and its owner deleting it for everyone.
  */
@@ -49,8 +49,6 @@ type MenuProps = {
   away: boolean;
   /** signed in, and the ledger is in the account's ledgers: taking it off this phone takes it off those */
   mine: boolean;
-  /** the ledger couldn't be made because the sign-in had run out: the sheet offers to sign in again */
-  signIn: boolean;
   /** off this phone; `erased`: deleted for everyone */
   onDeleted: (erased?: boolean) => void;
   /** the invitation's sheet, up: to send it, or (its owner) to change it. The ledger's page opens it too (its 邀请), so the page keeps whether it is up */
@@ -67,7 +65,7 @@ type MenuProps = {
   onReview?: () => void;
 };
 
-export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, signIn, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onWorlds, onReview }: MenuProps) {
+export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onWorlds, onReview }: MenuProps) {
   const { openSignIn, status: account } = useAccount();
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -115,19 +113,6 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             {/* (the page tells its owner where to open a locked ledger: here, that is the line below) */}
             {!status ? say(lang, "synced") : status.lock && !status.loud ? say(lang, "locked") : status.text}
           </p>
-          {signIn && (
-            // (this sheet gives way: the site's sign-in is drawn under any sheet still open)
-            <Button
-              tone="quiet"
-              icon={LogIn}
-              onClick={() => {
-                onClose();
-                openSignIn();
-              }}
-            >
-              {say(lang, "signIn")}
-            </Button>
-          )}
           {/* what it is opened for most: three taps side by side */}
           <div className="split-menu-tiles">
             <button
@@ -237,6 +222,22 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
               <HardDrive aria-hidden="true" />
               <strong>{say(lang, "storage")}</strong>
               <span>{say(lang, "storageHint")}</span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+          )}
+          {/* nobody signed in: the ledger is this phone's, until someone does (this sheet gives way: the site's sign-in is drawn under any sheet still open) */}
+          {account === "out" && (
+            <button
+              type="button"
+              className="split-field split-menu-row"
+              onClick={() => {
+                onClose();
+                openSignIn();
+              }}
+            >
+              <LogIn aria-hidden="true" />
+              <strong>{say(lang, "signIn")}</strong>
+              <span>{say(lang, "signInHint")}</span>
               <ChevronRight aria-hidden="true" />
             </button>
           )}

@@ -5,6 +5,7 @@
 import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
+import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
 import type { Plan } from "./dj/plan";
@@ -240,8 +241,15 @@ export type UndercoverView = {
   phase: "setup" | "word" | "talk" | "vote" | "guess" | "reveal" | "end";
   uc: number;
   blank: boolean;
-  /** 成人档: the host chose the grown-ups' words */
+  /** where the next deal's words come from; none from a rooms server before 2026-12-22, which only says whether it's 成人档 */
+  words?: Words;
   adult: boolean;
+  /** 自己出题: who has a pair written and waiting, and this phone's own (nobody sees anyone else's) */
+  own?: { wrote: string[]; mine: { civ: string; uc: string } | null } | null;
+  /** 自己出题: whose words this game is played with: the judge, who isn't in it */
+  judge?: string | null;
+  /** on the judge's phone only: who is who, and both words */
+  secret?: { roles: Record<string, UcRole>; civ: T; uc: T } | null;
   maxSide: number;
   round: number;
   inGame: string[];
@@ -445,8 +453,8 @@ export type WheelView = {
   id: "wheel";
   turn: string;
   slices: WheelSliceView[];
-  /** fate: the disc has turned over to everyone's names, and a second spin picks one */
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate";
+  /** fate: the disc has turned over to everyone's names, and a second spin picks one. write: everyone is writing the next wheel, each on their own phone */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate" | "write";
   result: number | null;
   revealAt: number;
   /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
@@ -463,6 +471,14 @@ export type WheelView = {
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
   heat: 1 | 2;
+  /** 大家来写: how many slices each person puts in, how many are in from whom, this phone's own (nobody else's words are told), and which ready-made ones needn't be offered again */
+  write?: { each: number; in: Record<string, number>; mine: WheelSliceView[]; taken: string[] } | null;
+  /** the wheel on is one the table wrote: which one (it counts up), 0 when it isn't */
+  wrote?: number;
+  /** whose slice it landed on */
+  by?: string | null;
+  /** this phone may put a new slice in: one of theirs has come up, or they sat down after the writing */
+  due?: "hit" | "late" | null;
 };
 
 export type SuperView = {

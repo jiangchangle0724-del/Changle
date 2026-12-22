@@ -9,8 +9,11 @@ first speaker tries to type their own word (忌爆字) and the next one the line
 are turned away on the phone. The vote ties two civilians three to three: they go to a run-off,
 describe again, and the other five vote one out. Next round the blank never opens; the table votes
 the blank out, the blank guesses wrong, and the host counts it as a near miss: the blank wins alone.
-The end shows the replay (复盘). No phone scrolls sideways, no page logs an error. Screenshots go
-to local-shots/undercover-net/.
+The end shows the replay (复盘). Then a game with the table's own words (自己出题): Ben and 小林 each
+hand in a pair, the host leaves it to them and draws one; its writer is the judge, not dealt in,
+with who's who on their own card and nobody else's; they stand in the photo at the end, and the
+other pair waits for the next game. No phone scrolls sideways, no page logs an error. Screenshots
+go to local-shots/undercover-net/.
 """
 import json, os, re, sys, time
 from playwright.sync_api import sync_playwright
@@ -385,6 +388,73 @@ def main():
         ok(until(lambda: "Round 1, run-off" in text(rp) and "Out:" in text(rp)), "Ben's replay: every round, the run-off, who went")
         rp.wait_for_timeout(400)
         shot(rp, "12-replay")
+        rp.go_back()
+
+        # 自己出题: everyone may write a pair, on their own phone
+        clear_stamps(phones)
+        press(host, button(host, "再来一局", "Play again"))
+        ok(until(lambda: phase(host) == "setup"), "another game")
+        ok(until(lambda: host.locator(".uc-packs .chip").count() == 4), "the host has the four kinds of words on the table")
+        press(host, host.locator(".uc-packs .chip", has_text="自己出题"))
+        ok(all(until(lambda g=g: g.locator(".uc-write textarea").count() == 2) for g in phones), "自己出题: two empty cards on every phone")
+        tv.wait_for_timeout(700)
+        shot(host, "13-write")
+        shot(phones[6], "13-write")
+        shot(tv, "13-write")
+        pairs = {"Ben": ("Latte", "Mocha"), "小林": ("前任", "现任")}
+        writers = [g for g in phones if g._name in pairs]
+        for g in writers:
+            for i in (0, 1):
+                g.locator(".uc-write textarea").nth(i).fill(pairs[g._name][i])
+            press(g, button(g, "交上去", "Hand it in"))
+            ok(until(lambda g=g: me(g) in view(host)["own"]["wrote"]), f"{g._name} hands in a pair")
+        ok(until(lambda: tv.locator(".uc-p-badge.is-ok").count() == 2), "the TV ticks the two who have")
+        every = [w for p2 in pairs.values() for w in p2]
+        leaks = [(g._name, w) for g in phones + [tv] for w in every if w in json.dumps(room(g), ensure_ascii=False) and w not in pairs.get(g._name, ())]
+        ok(not leaks, f"nobody's words are sent to anybody else's phone, or the TV ({leaks})")
+        press(host, button(host, "先不写", "Not now"))
+        until(lambda: button(host, "抽一对，发词", "Draw a pair and deal").count() > 0)
+        host.wait_for_timeout(500)
+        shot(host, "14-handed-in")
+        shot(writers[0], "14-handed-in")
+        shot(tv, "14-handed-in")
+        press(host, button(host, "抽一对，发词", "Draw a pair and deal"))
+        ok(all(until(lambda g=g: phase(g) == "word") for g in phones), "one is drawn, and dealt")
+        judge = view(host)["judge"]
+        jp, waiting = by_id[judge], next(g for g in writers if me(g) != judge)
+        ok(jp in writers and judge not in view(host)["inGame"] and len(view(host)["inGame"]) == 6, f"{jp._name}'s: they judge, and the other six are dealt in")
+        dealt = {pid: view(by_id[pid])["myWord"]["zh"] for pid in view(host)["inGame"]}
+        civ, odd = pairs[jp._name]
+        ok(sorted(dealt.values()) == sorted([civ] * 5 + [odd]), "five have the civilians' word and one the undercover's, as they were written")
+        ucp = next(pid for pid, w in dealt.items() if w == odd)
+        ok([g._name for g in phones + [tv] if (view(g) or {}).get("secret")] == [jp._name], "only the judge's phone knows who is who")
+        jp.wait_for_timeout(700)
+        got = hold(jp, ms=600, during=lambda: (held_word(jp), shot(jp, "15-judge-card"))[0])
+        ok(got == names[ucp], f"it's on their card ({got})")
+        shot(tv, "15-word")
+        for pid in view(host)["inGame"]:
+            hold(by_id[pid])
+        ok(until(lambda: phase(host) == "talk"), "everyone read their word: the talk starts")
+        jp.wait_for_timeout(1500)
+        shot(jp, "16-judge-talk")
+        press(host, host.get_by_role("button", name="直接投票"))
+        until(lambda: phase(host) == "vote")
+        ok(judge not in view(host)["voters"], "the judge has no vote")
+        for pid in view(host)["alive"]:
+            vote(by_id[pid], names[ucp] if pid != ucp else names[next(x for x in dealt if x != ucp)])
+        ok(until(lambda: phase(host) == "reveal" and view(host)["winner"] == "civ"), "the undercover is voted out, and the civilians have won")
+        until(lambda: button(host, "看结案", "Close the case").count() > 0, 12000)
+        press(host, button(host, "看结案", "Close the case"))
+        ok(until(lambda: all(g.locator(".uc-p:not([data-away])").count() == 7 for g in (host, tv))), "the photo at the end has all seven")
+        ok(until(lambda: "法官" in host.locator(".uc-p-name", has_text=jp._name).inner_text()), "one of them the judge")
+        host.wait_for_timeout(1500)
+        shot(host, "17-own-end")
+        shot(tv, "17-own-end")
+        clear_stamps(phones)
+        host.wait_for_timeout(5500)
+        clear_stamps(phones)
+        press(host, button(host, "再来一局", "Play again"))
+        ok(until(lambda: phase(host) == "setup") and view(host)["own"]["wrote"] == [me(waiting)], f"{waiting._name}'s pair is still there for the next game")
 
         for g in phones:
             wide = sideways(g)

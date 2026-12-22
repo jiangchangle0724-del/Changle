@@ -39,7 +39,8 @@ const screens: TableScreen[] = [
   { name: 'clock-cities', path: '/tools/clock', ready: '.arrange', action: 'clock-cities' },
   { name: 'clock-desktop', path: '/tools/clock', ready: '.window canvas', desktop: true },
   { name: 'currency-till', path: '/tools/currency', ready: '.till-total', action: 'currency-till' },
-  { name: 'wishlist', path: '/wish', ready: '.wish' },
+  { name: 'wishlist', path: '/wish', ready: '.wish-row:not(.is-blank)' },
+  { name: 'wishlist-star-en', path: '/wish/3', ready: '.slip-flat .slip-text', lang: 'en' },
   { name: 'players', path: '/', ready: '.sheet', action: 'players' },
   { name: 'settings', path: '/settings', ready: '.sheet' },
   { name: 'signin-code', path: '/login', ready: '.otp-input', action: 'code' },
@@ -85,7 +86,7 @@ for (const screen of screens) {
       }));
     }, { lang: screen.lang ?? 'zh', roster: screen.empty ? [] : players, seat: screen.seat });
     await page.goto(screen.path, { waitUntil: 'networkidle' });
-    if (screen.action === 'players') await page.locator('.seats-names').click();
+    if (screen.action === 'players') await page.locator('.crew-who').click();
     if (screen.action === 'code') {
       await page.locator('#si-email').fill('reader@example.test');
       await page.locator('.signin button[type=submit]').click();
