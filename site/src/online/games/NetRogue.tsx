@@ -33,7 +33,7 @@ import { NetFrame } from "../NetFrame";
 import { useReached, useRoom, useRoomEvent } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, useYourTurn } from "./common";
-import { useOnlineTable } from "./rogueOnline";
+import { useHostOnline, useOnlineTable } from "./rogueOnline";
 import "../../styles/rogue-play.css";
 import "../../styles/rogue-net.css";
 
@@ -71,7 +71,7 @@ const onlineHow = (rule: Rule, custom: boolean): T | undefined => (custom ? ONLI
 const SLOW_MS = 12000;
 
 export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) {
-  const { me, isHost, g, nameOf, offset, pens } = useRoom();
+  const { me, isHost, g, nameOf, offset, pens, room } = useRoom();
   const { tr, lang, sound } = useStore();
   const zh = lang === "zh";
   const pen = usePenaltyText();
@@ -100,6 +100,10 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [up, tb.cardKey]);
+
+  // one voice for the table: the big screen's when there is one, else the phone the moment belongs to
+  const alone = sound && !room?.screens;
+  useHostOnline(v, tb, { lang, custom }, { card: alone && drawer, power: alone && v.interrupt?.by === me, deck: alone && isHost });
 
   /* ---------------- where the card comes from, and where it goes ---------------- */
   const root = useRef<HTMLDivElement>(null);

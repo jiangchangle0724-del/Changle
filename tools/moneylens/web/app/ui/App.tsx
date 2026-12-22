@@ -9,7 +9,7 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../first-words";
-import { amountText, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang, WaysTo } from "./common";
+import { amountText, type CalendarAt, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang, WaysTo } from "./common";
 import { MARK, Sign, signOf } from "./glyphs";
 import { homeDay, homeHeading } from "./greeting";
 import { dayText } from "./meters";
@@ -253,7 +253,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     if (!("ask" in share)) countUsage("lines-opened");
     setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
   };
-  const lay = useCallback((what: Laid, kept?: { share?: LedgerPick; month?: string }) => {
+  const lay = useCallback((what: Laid, kept?: { share?: LedgerPick; month?: string; coming?: CalendarAt }) => {
     askedLast.laid();
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
     motion.travel(what, depthOf(history.state), () => setLaid(what));
@@ -336,7 +336,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" || over === "coming" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place) => { if (place === "budgets") setBudgetPosition(undefined); lay(place); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
+    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
       {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" && over !== "coming" ? "devices" : view.at}>
@@ -596,7 +596,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
   if (calendarBack) return <Shell back={calendarBack} heading="comingTitle">
     <SyncLine sync={!sync || sync === "syncing" ? "working" : sync} />
     {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-    {store && <Coming store={store} />}
+    {store && <Coming store={store} open={(merchant, currency) => spent({ merchant, currency })} />}
   </Shell>;
   if (balanceBack) return <Shell back={balanceBack} heading="worthTitle" aside={balances && <WorthInfo data={balances} />}>
     <SyncLine sync={!sync || sync === "syncing" ? "working" : sync} />

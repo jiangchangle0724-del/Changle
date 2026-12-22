@@ -25,7 +25,7 @@ import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewPanel } from "./Reviews";
 import { Ticket } from "./Ticket";
-import { CopyButton, Ghosts, IconCheck, IconDown, IconCopy, IconShare, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
+import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
@@ -496,7 +496,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
                 {line.photo !== undefined && (line.photo ? (
                   <img class="sum-pic" src={photoUrl(line.photo, true)} alt="" width={44} height={44} decoding="async" />
                 ) : (
-                  <span class="sum-pic sum-pic-none" aria-hidden="true">{[...line.name.trim()][0] ?? ""}</span>
+                  <span class="sum-pic sum-pic-none" aria-hidden="true">{initial(line.name)}</span>
                 ))}
                 <span>
                   {line.name}{" "}
@@ -512,6 +512,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
             </li>
           ))}
         </ul>
+        <Translated of={[shop.name, ...order.lines.map((line) => line.name), point?.name, point?.address, rule?.label]} />
         <dl class="sums">
           <div>
             <dt>{t(waits ? "goodsEstimate" : "goods")}</dt>

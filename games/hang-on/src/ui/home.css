@@ -1,0 +1,211 @@
+/*
+ * 大厅（3.0）：背后是这一关的真场景，糯米团站在里面；上面一层只有几样东西：关名那张卡、一个大「开始」、
+ * 自己的样子、道具、邀请，和右上角几个小圆键。竖着横着、手机电视都是这一套，位置在这里排。
+ */
+.home {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  display: grid;
+  color: var(--paper);
+  font-family: var(--fb);
+  padding: max(12px, var(--st)) max(16px, var(--sr)) max(14px, var(--sb)) max(16px, var(--sl));
+}
+/* 上下各压暗一点，字和键在什么场景上都看得清；中间留给人 */
+.home::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(24, 14, 38, 0.5), transparent 30%, transparent 58%, rgba(24, 14, 38, 0.62));
+}
+.home > * { position: relative; pointer-events: auto; }
+.home .scene { grid-area: scene; min-height: 0; touch-action: none; cursor: grab; }
+.home > :not(.scene) { z-index: 1; }
+
+/* ---------------------------------------------------------------- 招牌 */
+.brand { grid-area: brand; pointer-events: none !important; padding: 0.9cqh 0 0 6px; }
+.brand h1 { margin: 0; display: inline-grid; justify-items: start; line-height: 1; font: 800 clamp(44px, 15cqh, 92px)/1 var(--fd); }
+.logo { position: relative; display: inline-flex; gap: 0.01em; color: var(--sun); -webkit-text-stroke: 0.2em var(--line); paint-order: stroke fill; filter: drop-shadow(0 0.07em 0 var(--line)); letter-spacing: 0; white-space: nowrap; }
+.logo i { font-style: normal; display: inline-block; }
+.logo i:nth-of-type(odd) { transform: rotate(-5deg) translateY(0.02em); }
+.logo i:nth-of-type(even) { transform: rotate(4deg) translateY(-0.03em); }
+.logo .gly { position: absolute; width: 0.5em; height: 0.5em; top: -0.3em; -webkit-text-stroke: 0; }
+.logo .gly:first-child { left: 0.06em; transform: rotate(-14deg); }
+.logo .gly:last-child { right: 0.04em; transform: rotate(16deg); }
+.brand small { margin: 0.42em 0 0 0.35em; font: 800 0.27em/1 var(--fd); letter-spacing: 0.04em; color: var(--paper); -webkit-text-stroke: 5px var(--line); paint-order: stroke fill; }
+
+/* ---------------------------------------------------------------- 右上角的小圆键：图标下面一个小字 */
+.tools { grid-area: tools; display: flex; gap: 12px; justify-content: flex-end; align-items: flex-start; }
+.tool { display: grid; justify-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--paper); font: 800 12.5px/1.1 var(--fd); cursor: pointer; -webkit-tap-highlight-color: transparent; text-shadow: 0 1px 0 var(--line), 0 0 5px var(--line), 0 0 5px var(--line); }
+.tool .disc { pointer-events: none; }
+.tool.armed .disc { --c: var(--coral); --d: var(--coral-2); }
+.tool:active .disc { transform: translateY(3px); box-shadow: 0 0 0 var(--line), 0 1px 4px rgba(20, 10, 34, 0.3); }
+.tool:focus-visible { outline: none; }
+.tool:focus-visible .disc { outline: 3.5px solid var(--sky); outline-offset: 3px; }
+
+/* ---------------------------------------------------------------- 自己、道具、邀请 */
+.party { grid-area: party; display: flex; align-items: flex-end; gap: 12px; min-width: 0; }
+.party .tool .disc { width: 60px; height: 60px; }
+.party .tool .disc canvas { width: 58px !important; height: 58px !important; margin-top: -4px; }
+.party .tool .disc .gly { width: 36px; height: 36px; }
+.party .tool .pen { position: absolute; right: -6px; bottom: -5px; width: 24px; height: 24px; display: grid; place-items: center; border: 2.5px solid var(--line); border-radius: 50%; background: var(--sun); }
+.party .tool .pen .ico { width: 13px; height: 13px; }
+.crew { display: flex; align-items: center; min-width: 0; min-height: 60px; }
+.crew .seats { display: flex; align-items: center; padding-left: 4px; }
+.seat { position: relative; display: grid; justify-items: center; width: 52px; margin-left: -4px; }
+.seat canvas { border-radius: 50%; background: radial-gradient(circle at 34% 24%, #fff, var(--paper) 46%, var(--paper-2)); border: 3px solid var(--line); box-sizing: border-box; box-shadow: 0 3px 0 var(--line); }
+.seat .nm { max-width: 60px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 11.5px/1.1 var(--fb); text-shadow: 0 1px 0 var(--line), 0 0 5px var(--line), 0 0 5px var(--line); }
+.seat.off { opacity: 0.45; }
+.seat .tm { position: absolute; top: -5px; right: 0; width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--line); }
+.seat .tm.t0 { background: #ff9fb6; }
+.seat .tm.t1 { background: var(--mint); }
+.crew .key { flex: none; }
+
+/* ---------------------------------------------------------------- 关卡卡片和开始 */
+.deck { grid-area: deck; display: grid; gap: 11px; min-width: 0; }
+.level-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 8px; }
+.level-row:has(> .disc:not([hidden])) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.level-row .disc { width: 44px; height: 44px; }
+.level-row .disc:disabled { opacity: 0.35; }
+.level-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 76px;
+  box-sizing: border-box;
+  padding: 6px 10px 6px 6px;
+  border: 3.5px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--line);
+  box-shadow: 0 4px 0 var(--line), 0 10px 20px rgba(20, 10, 34, 0.32);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.09s var(--out), box-shadow 0.09s var(--out);
+}
+.level-card:active { transform: translateY(4px); box-shadow: 0 0 0 var(--line), 0 3px 8px rgba(20, 10, 34, 0.3); }
+.level-card:focus-visible { outline: 3.5px solid var(--sky); outline-offset: 3px; }
+.shot { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 15px; overflow: hidden; background: var(--w, #5b4a78) center / cover; box-shadow: inset 0 0 0 2.5px var(--line); }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2.5px var(--line); }
+.shot .num { position: absolute; z-index: 1; left: 0; top: 0; min-width: 20px; padding: 2px 8px 3px 7px; border-radius: 13px 0 12px 0; background: var(--line); color: var(--paper); font: 800 15px/1.15 var(--fd); text-align: center; }
+.level-card .tx { display: grid; gap: 3px; min-width: 0; }
+.level-card .what { font: 700 12.5px/1.25 var(--fb); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.level-card .nm { font: 800 20px/1.15 var(--fd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.level-card .teach { display: none; font: 500 13px/1.4 var(--fb); color: var(--soft); }
+.level-card > .ico { width: 18px; height: 18px; color: var(--soft); }
+.stars { display: inline-flex; gap: 1px; vertical-align: middle; }
+.stars .gly { width: 19px; height: 19px; }
+.go { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.go .key.big { width: 100%; }
+.home .why { margin: 0; min-height: 0; text-align: center; font: 700 13.5px/1.45 var(--fb); text-shadow: 0 1px 0 var(--line), 0 0 6px var(--line), 0 0 6px var(--line); }
+.home .why:empty { display: none; }
+
+/* ---------------------------------------------------------------- 横着的手机：左边是人，右边是卡片和开始 */
+@container frame (orientation: landscape) {
+  .home { grid-template: 'brand tools' auto 'mid deck' 1fr 'party deck' auto / minmax(0, 1fr) clamp(300px, 41cqw, 420px); column-gap: 18px; }
+  .home .scene { grid-area: 1 / 1 / 4 / 2; }
+  .home.pad .scene { grid-area: mid; }
+  .deck { align-self: end; }
+  .brand h1 { margin-top: 0.2em; }
+}
+/* 竖着：招牌在上，人在中间，卡片和开始在底下 */
+@container frame (orientation: portrait) {
+  .home { grid-template: 'tools' auto 'brand' auto 'scene' 1fr 'party' auto 'deck' auto / minmax(0, 1fr); row-gap: 10px; padding-bottom: max(20px, var(--sb)); }
+  .brand { justify-self: center; text-align: center; margin-top: 1.5cqh; }
+  .brand h1 { justify-items: center; font-size: clamp(44px, min(23cqw, 12.5cqh), 130px); }
+  .brand small { margin-left: 0; }
+  .tools { justify-content: space-between; }
+  /* 人多了排不下：头像换到下面一行 */
+  .party { flex-wrap: wrap; justify-content: center; gap: 10px 9px; margin-bottom: 4px; }
+  .party .tool .disc { width: 56px; height: 56px; }
+  .party .tool .disc canvas { width: 54px !important; height: 54px !important; }
+  .level-card { grid-template-columns: 132px minmax(0, 1fr) 20px; }
+  .deck { width: 100%; max-width: 520px; justify-self: center; }
+}
+
+/* 很矮的竖屏（小手机的浏览器里）：招牌底下的小字省掉，中间多留点地方给人 */
+@container frame (orientation: portrait) and (max-height: 620px) {
+  .home { row-gap: 7px; }
+  .brand { margin-top: 0; }
+  .brand small { display: none; }
+}
+
+/* ---------------------------------------------------------------- 电视：左边一块扫码，右边选关和开始，字都大一号 */
+.joinbox { justify-self: start; align-self: end; display: grid; justify-items: center; gap: 10px; box-sizing: border-box; width: clamp(220px, 21cqw, 330px); padding: 16px 16px 14px; border: 4px solid var(--line); border-radius: 30px; background: var(--paper); color: var(--line); box-shadow: 0 6px 0 var(--line), 0 18px 36px rgba(20, 10, 34, 0.4); }
+.joinbox b { font: 800 19px/1.25 var(--fd); text-align: center; }
+.joinbox .url { font: 700 13px/1.3 var(--fb); color: var(--soft); overflow-wrap: anywhere; text-align: center; }
+.qr { box-sizing: border-box; width: 100%; aspect-ratio: 1; padding: 8px; border-radius: 16px; background: #fff; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.code-tiles { display: inline-flex; gap: 6px; }
+.code-tiles i { display: grid; place-items: center; min-width: 1.15em; padding: 3px 5px 6px; border: 3px solid var(--line); border-radius: 13px; background: var(--sun); box-shadow: inset 0 -4px 0 var(--sun-2); font: 800 34px/1.05 var(--fd); font-style: normal; }
+.home.tv { padding: 28px 36px 32px; }
+.home.tv .tool { font-size: 15px; }
+.home.tv .tools .disc { width: 56px; height: 56px; }
+.home.tv .level-card { grid-template-columns: 170px minmax(0, 1fr); padding: 8px 14px 8px 8px; }
+.home.tv .level-card > .ico { display: none; }
+.home.tv .level-card .nm { font-size: 27px; }
+.home.tv .level-card .what { font-size: 16px; }
+.home.tv .level-card .teach { display: block; }
+.home.tv .stars .gly { width: 24px; height: 24px; }
+.home.tv .why { font-size: 17px; }
+.home.tv .deck > .key.small { justify-self: end; }
+/* 左边招牌和扫码，右边选关和开始，中间空出来：人站在那儿 */
+@container frame (orientation: landscape) {
+  .home.tv { grid-template: 'brand tools' auto 'join deck' 1fr / auto clamp(380px, 36cqw, 620px); justify-content: space-between; }
+  .home.tv .joinbox { grid-area: join; }
+  .home.tv .scene { grid-area: 1 / 1 / 3 / 3; margin: 60px calc(clamp(380px, 36cqw, 620px) + 10px) 0 calc(clamp(220px, 21cqw, 330px) + 10px); }
+}
+@container frame (orientation: portrait) {
+  .home.tv { grid-template: 'tools' auto 'brand' auto 'scene' 1fr 'join' auto 'deck' auto / minmax(0, 1fr); }
+  .home.tv .joinbox { grid-area: join; justify-self: center; }
+}
+/* 电视局但屏幕矮（手机投屏）：扫码那块横过来排 */
+@container frame (orientation: landscape) and (max-height: 560px) {
+  .home.tv { padding: 12px 16px; }
+  .home.tv .joinbox { grid-template-columns: 116px auto; column-gap: 12px; width: auto; padding: 10px 14px 10px 10px; border-radius: 22px; align-items: center; justify-items: start; }
+  .home.tv .joinbox .qr { grid-row: 1 / 4; padding: 5px; }
+  .home.tv .joinbox b { font-size: 15px; text-align: left; }
+  .home.tv .joinbox .url { font-size: 11.5px; text-align: left; }
+  .home.tv .code-tiles i { font-size: 22px; }
+  .home.tv .level-card { grid-template-columns: 116px minmax(0, 1fr); }
+  .home.tv .level-card .nm { font-size: 20px; }
+  .home.tv .level-card .teach { display: none; }
+}
+
+/* ---------------------------------------------------------------- 电视局的手柄：没有场景，中间是自己的糯米团 */
+.home.pad .scene { display: grid; place-items: center; container-type: size; }
+.home.pad .scene canvas { width: min(136cqh, 100cqw) !important; height: min(136cqh, 100cqw) !important; filter: drop-shadow(0 12px 0 rgba(24, 14, 38, 0.4)); }
+/* 背后是这一关的画面糊开：和电视上是一个地方 */
+.home.pad { background: #2c2148; }
+.home.pad::after { content: ''; position: absolute; inset: -40px; z-index: -1; background: var(--bg) 50% 40% / cover; filter: blur(16px) saturate(1.15) brightness(0.72); }
+
+/* ---------------------------------------------------------------- 大厅里说一句：从自己那一排上面冒出来 */
+/* 不占格子（占了会把「开始」顶出屏幕），只是贴着场景那一格的底边 */
+.home > .emotes { position: absolute; z-index: 3; inset: auto; grid-area: scene; align-self: end; justify-self: center; transform-origin: 50% 100%; }
+.home > .emotes::before { display: none; }
+@container frame (orientation: landscape) { .home > .emotes { grid-area: 1 / 1 / 3 / 2; justify-self: start; transform-origin: 160px 100%; margin-bottom: 8px; } }
+
+/* 小手机横着（浏览器的上下栏占掉一截）：排紧一点 */
+@container frame (orientation: landscape) and (max-height: 350px) {
+  .home { padding-top: max(8px, var(--st)); padding-bottom: max(9px, var(--sb)); }
+  .deck { gap: 8px; }
+  .level-card { min-height: 66px; grid-template-columns: 96px minmax(0, 1fr) 18px; }
+  .home .key.big { min-height: 58px; font-size: 24px; }
+  .party .tool .disc { width: 52px; height: 52px; }
+  .party .tool .disc canvas { width: 50px !important; height: 50px !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home .key.big.sun:not(:disabled) .ico { animation: nudge 1.6s ease-in-out infinite; }
+  @keyframes nudge { 0%, 70%, 100% { transform: none; } 80% { transform: translateX(4px) scale(1.08); } }
+  .home.enter .deck, .home.enter .party, .home.enter .joinbox { animation: rise 0.42s var(--pop) backwards; }
+  .home.enter .deck { animation-delay: 0.06s; }
+  .home.enter .brand { animation: drop 0.5s var(--pop) backwards; }
+  @keyframes rise { from { opacity: 0; transform: translateY(26px); } }
+  @keyframes drop { from { opacity: 0; transform: translateY(-34px) rotate(-3deg); } }
+}

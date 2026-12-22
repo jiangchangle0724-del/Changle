@@ -17,10 +17,10 @@ import { useSecondsLeft } from "../common";
 import { colorOf } from "../dj/crowd/who";
 import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { FreezeCamera } from "./camera";
-import { CamView, camTrouble, useFreezeCam } from "./camview";
+import { CamView, camTrouble, useFreezeCam, useMirrorDemo } from "./camview";
 import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
 import { useDancing, useEnergy, useFreezeWatch, useSlowWatch } from "./motion";
-import { cutSign, HoldBar, HowTo, litSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, type Setup } from "./parts";
+import { cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, type Setup } from "./parts";
 import { SoundLine } from "./sound";
 import type { Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
@@ -120,8 +120,9 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   useEffect(() => {
     if (!isCam) return;
     const c = fc.get();
-    if (v.phase === "dance") c.live();
+    if (v.phase === "dance") c.live(tempo);
     if (v.phase !== "freeze") return;
+    c.freeze();
     const a = window.setTimeout(() => c.arm(), Math.max(0, v.stopAt + (v.pose >= 0 ? POSE_GRACE_MS : GRACE_MS) - now()));
     const b = window.setTimeout(
       () => {
@@ -136,6 +137,8 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCam, v.phase, v.round]);
+  // before the music it shows everyone what it does
+  useMirrorDemo(fc.get(), isCam && v.phase === "ready" && fc.status === "on");
   // a camera that can't see stands down, and doesn't keep the table waiting
   useEffect(() => {
     if (isCam && (fc.status === "denied" || fc.status === "noCamera" || fc.status === "failed")) g("cam", { on: false });
@@ -214,7 +217,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
                 ? "喝酒版：动了喝一口，喝完接着跳。"
                 : "Drinking: move and drink, then keep dancing."}
         </li>
-        <li>{zh ? "没在跳的人可以把手机立在桌上当摄像头裁判，框出谁动了。" : "Anyone not dancing can stand their phone on the table as the camera judge: it boxes whoever moves."}</li>
+        <li>{zh ? "没在跳的人可以把手机立在桌上当摄像头裁判：音乐一停，画面里的人全变木雕，谁动了谁现原形。" : "Anyone not dancing can stand their phone on the table as the camera judge: when the music stops everyone in its picture turns to wood, and whoever moves turns back."}</li>
       </ul>
       <h3 className="fz-rules-more">{zh ? "从第二轮起，每轮多一个花样" : "From round 2, one new trick a round"}</h3>
       <ul className="fz-rules">
@@ -290,9 +293,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   return (
     <NetFrame title={GAME_BY_ID.freeze.name} rules={rules} onLeave={onLeave}>
       <div className={`fz is-club is-${v.phase} ${part === "slow" && v.phase === "dance" ? "is-slow" : ""} ${caught && wood ? "is-caught" : ""}`} data-phase={v.phase} style={{ ["--me" as string]: mine } as CSSProperties}>
-        {camLive ? (
-          <CamView cam={fc.get()} status={fc.status} people={fc.people} moved={fc.moved} held={fc.held} />
-        ) : (
+        {!camLive && (
           <ClubStage
             guests={guests}
             show={show}
@@ -323,11 +324,15 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
             {zh ? "太快了！" : "Too fast!"}
           </Splash>
         )}
-        <div className="fz-view" ref={view} />
+        <div className="fz-view" ref={view}>
+          {camLive && <CamView cam={fc.get()} status={fc.status} here={fc.here} sign={v.phase === "dance" || wood ? mirrorSign({ zh, pose: v.pose, part, fooled, wood }) : null} wood={wood} />}
+        </div>
         <div className="fz-foot">
           {v.phase === "ready" && (
             <>
-              {justWatching ? (
+              {camLive ? (
+                <MirrorHint here={fc.here} />
+              ) : justWatching ? (
                 <p className="fz-line">{zh ? "你在旁边看。要玩就点「上桌」" : "You're watching. Tap Play to join in"}</p>
               ) : sensors === "on" ? (
                 <p className={`fz-line fz-try ${felt ? "is-felt" : ""}`} role="status">
@@ -379,7 +384,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
           {v.phase === "dance" && (
             <>
               {isCam ? (
-                <p className="fz-line">{zh ? "摄像头对准大家，框住所有人" : "Aim the camera so every dancer is boxed"}</p>
+                <p className="fz-line">{zh ? "对准大家，让所有人都进画面" : "Aim it so every dancer is in the picture"}</p>
               ) : !alive && !justWatching ? (
                 <p className="fz-line">{zh ? "你出局了，坐着看他们跳" : "You're out. Sit back and watch"}</p>
               ) : part === "slow" ? (

@@ -21,7 +21,7 @@ import { getLang, inWeChat, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { longText, priceLine, unitCount, useClock, whenIn } from "./BookCard";
-import { brandStyle, Ghosts, IconBack, IconCalendar, IconCheck, IconPin, IconPlus, LangSwitch, Lines, money, Reach, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, Ghosts, IconBack, IconCalendar, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { PushToggle } from "./push";
@@ -334,7 +334,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           ) : (
             <div class="who-card">
               <span class="who-mark" aria-hidden="true">
-                {Array.from(name.trim())[0]}
+                {initial(name)}
               </span>
               <span class="who-what">
                 <strong>{name.trim()}</strong>
@@ -370,6 +370,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           {plan.hold > 0 && <p class="hint">{t("bookHold", { n: plan.hold })}</p>}
           {plan.ask && <p class="hint">{t("bookAsks")}</p>}
           {plan.note && <Lines class="hint" text={plan.note} />}
+          <Translated of={[page.shop.name, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
         </section>
       </div>
 

@@ -1,0 +1,30 @@
+/* 额头便利贴: the round's picture in its sheet (PosterSheet.tsx), as the 颁奖海报 is shown. */
+.pi-poster {
+  display: grid;
+  gap: var(--space-3);
+}
+.pi-poster > p {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.pi-poster > p.is-loud {
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.pi-poster > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-field);
+  /* a long press on it saves it: the page's own rule is that nothing answers one */
+  -webkit-touch-callout: default;
+  user-select: auto;
+  -webkit-user-select: auto;
+  pointer-events: auto;
+}
+.pi-poster-actions {
+  display: grid;
+  gap: var(--space-2);
+}

@@ -8,14 +8,14 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CUISINES, type CuisineId, type MoodPick } from "../../engine";
 import type { RoomView } from "../../room/protocol";
-import { Dish } from "../art/dishes";
+import { Dish } from "../art/dish";
 import { dishName, t, tx } from "../i18n";
 import { moodTap } from "../motion";
 import { PATHS, groupState, leafText, setAll, type Group, type Leaf, type PathId, type Picks } from "../paths";
 import { send } from "../store";
 import { Btn, Dock, Faces, Segmented } from "./common";
 import { leads } from "./Lobby";
-import { takeLikes } from "./SayIt";
+import { takeLikes } from "../draft";
 import { Sheet } from "./Sheet";
 import { NextRound, Waiting } from "./Waiting";
 

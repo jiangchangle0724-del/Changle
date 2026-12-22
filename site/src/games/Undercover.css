@@ -1,55 +1,739 @@
 /*
- * 谁是卧底's own screens, one phone and online (loaded with the game, not on the home page):
- * who voted for whom, the line the phone won't send, earlier rounds and the replay, the blank's guess.
+ * 谁是卧底 · the words and buttons over the stage, one phone and online (the stage itself:
+ * party/undercover/stage.css).
+ * The stage lies under the whole screen; the words stand at its foot, by the thumb.
  */
-/* who voted for whom, under each name on the reveal */
-.uc-tally-who {
+/* the cards: gold on lacquer on the back; on the front, cream paper and ink */
+.uc-card,
+.uc-paper {
+  --gold: #ffcf6b;
+  --gold-pale: #ffe6b0;
+  --gold-deep: #e8a94c;
+  --paper: #fff6e6;
+  --paper-low: #f3e2c9;
+  --ink-soft: #6a5a78;
+  --ink-red: #b3203c;
+}
+.uc-fill {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+/* the picture sinks into the page's own dark where the words are */
+.uc-fill::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--below, 240px) + 12px);
+  background: linear-gradient(transparent, color-mix(in oklab, var(--color-bg) 80%, transparent) 52px, var(--color-bg) 150px);
+  pointer-events: none;
+}
+/* the bar at the top is part of the room */
+.screen:has(> :is(.game-body, .net-body) .uc-fill) > :not(.game-body, .net-body, .game-foot) {
+  position: relative;
+  z-index: 6;
+}
+.screen:has(> .game-body .uc-fill) > .ui-game-header {
+  background: none;
+  backdrop-filter: none;
+}
+.uc-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: calc(var(--safe-top) + 100px);
+  background: linear-gradient(color-mix(in oklab, var(--color-bg) 94%, transparent) 46%, transparent);
+  pointer-events: none;
+}
+/* the toy that came over from the home page (GameToy), where the loading screen had it */
+.uc-toy {
+  position: absolute;
+  inset: 0 0 var(--below, 240px);
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  padding-top: 64px;
+  pointer-events: none;
+}
+.screen:has(> .game-body .uc-fill) > .game-foot {
+  z-index: 6;
+  margin-top: var(--space-2);
+  background: none;
+}
+/* a wide window: the picture has all of it, so the bar goes from edge to edge too */
+@media (min-width: 720px) and (min-height: 521px) {
+  .screen:has(.uc-fill) > :is(.ui-game-header, .topbar) {
+    margin-inline: calc(50% - 50vw + var(--space-3));
+  }
+}
+/* a stamp comes down from bigger than the screen: that never makes the page itself any wider (a
+   phone would zoom out to show it) */
+@media (max-width: 719px) {
+  :is(.game-body, .net-body):has(.uc-fill) {
+    overflow-x: clip;
+  }
+}
+.uc-words {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: auto;
+  text-align: center;
+  pointer-events: none;
+}
+.uc-words > * {
+  pointer-events: auto;
+}
+.uc-say {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.uc-over,
+.uc-head,
+.uc-sub {
+  margin: 0;
+  /* a Chinese line breaks after a comma, not in the middle of a word */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-shadow: 0 1px 10px var(--color-bg);
+}
+.uc-over {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+/* a tap that sits in the small line takes no more room than its words */
+.uc-over .uc-quiet {
+  margin: -14px 0;
+}
+.uc-head {
+  font: 800 var(--text-xl) / 1.3 var(--font-display);
+  color: var(--color-text);
+}
+.uc-sub {
+  max-width: 34em;
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+}
+.uc-who {
+  font-weight: inherit;
+}
+
+/* ---------- the word card ---------- */
+.uc-card {
+  --card: clamp(168px, 31vh, 270px);
+  position: relative;
+  width: calc(var(--card) * 0.746);
+  height: var(--card);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.uc-card::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border-radius: var(--r-tile);
+  background: var(--c);
+  filter: blur(26px);
+  opacity: 0.32;
+  transition: opacity 200ms ease-out;
+}
+.uc-card[data-open]::before {
+  opacity: 0.75;
+}
+.uc-card:focus-visible {
+  outline: none;
+}
+.uc-card:focus-visible .uc-card-turn {
+  outline: 3px solid var(--moon);
+  outline-offset: 3px;
+  border-radius: var(--r-panel);
+}
+.uc-card-grow {
+  position: absolute;
+  inset: 0;
+  perspective: 900px;
+}
+.uc-card-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.uc-card-side {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.uc-card-side.is-face {
+  transform: rotateY(180deg);
+}
+/* The side that faces away isn't there at all: a browser that draws without its graphics chip takes no
+   notice of backface-visibility, and would show the empty front over the back. */
+.uc-card[data-face] .uc-card-side.is-back,
+.uc-card:not([data-face]) .uc-card-side.is-face {
+  visibility: hidden;
+}
+.uc-card-side > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.uc-card-side.is-back[data-taught] {
+  animation: uc-nudge 420ms ease-out;
+}
+@keyframes uc-nudge {
+  20% {
+    transform: translateX(-6px) rotate(-1deg);
+  }
+  45% {
+    transform: translateX(5px) rotate(0.8deg);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+}
+.uc-card-print {
+  position: relative;
+  width: 46%;
+  margin-bottom: 14%;
+  overflow: hidden;
+  border-radius: 46%;
+}
+.uc-print {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.uc-print path {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.7;
+  stroke-linecap: round;
+}
+/* it breathes, ridge by ridge, until somebody has pressed it */
+.uc-card:not([data-seen], [data-open]) .uc-print path {
+  animation: uc-ridge 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+@keyframes uc-ridge {
+  0%,
+  60%,
+  100% {
+    opacity: 0.66;
+  }
+  28% {
+    opacity: 1;
+  }
+}
+.uc-card-scan {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 0;
+  height: 26%;
+  background: linear-gradient(transparent, color-mix(in oklab, var(--c) 80%, white) 92%, transparent);
+  opacity: 0;
+}
+.uc-card[data-open] .uc-card-scan {
+  opacity: 0.9;
+  animation: uc-scan 260ms linear;
+}
+@keyframes uc-scan {
+  from {
+    transform: translateY(-60%);
+  }
+  to {
+    transform: translateY(360%);
+  }
+}
+.uc-card-hint {
+  position: absolute;
+  bottom: 11.5%;
+  left: 24%;
+  right: 24%;
+  color: var(--gold-pale);
+  font: 800 var(--text-md) / 1.25 var(--font-display);
+  text-align: center;
+}
+/* English is longer: it has the card's whole width between the corners, on one line or two */
+:lang(en) .uc-card-hint {
+  left: 14%;
+  right: 14%;
+  font-size: max(var(--text-xs), calc(var(--card) * 0.054));
+  text-wrap: balance;
+}
+.uc-card-word {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 84%;
+  color: var(--night);
+  text-align: center;
+}
+.uc-card-word small {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.uc-card-word strong {
+  font-size: min(3.5rem, calc(var(--card) * 0.746 * 0.78 / var(--ems, 3)));
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.uc-card-word em {
+  font-style: normal;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.uc-card-word span {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+/* ---------- hold to arrest ---------- */
+.uc-hold {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--stop) 34%, var(--color-raised));
+  color: var(--moon);
+  font: 800 var(--text-lg) / 1.2 var(--font-display);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms ease-out;
+}
+.uc-hold[data-held] {
+  transform: scale(0.97);
+}
+.uc-hold-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--stop);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 200ms ease-out;
+}
+/* time passes evenly, so it fills evenly; letting go is quick */
+.uc-hold[data-held] .uc-hold-fill {
+  transform: scaleX(1);
+  transition: transform var(--hold) linear;
+}
+.uc-hold-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.uc-hold-label[data-short] {
+  animation: uc-nudge 380ms ease-out;
+}
+.uc-hold:focus-visible {
+  outline: 3px solid var(--moon);
+  outline-offset: 2px;
+}
+
+/* ---------- three, two, one ---------- */
+.uc-count {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: color-mix(in oklab, var(--color-bg) 62%, transparent);
+  color: var(--moon);
+  cursor: pointer;
+}
+.uc-count span {
+  font-size: min(var(--text-poster), calc((100vw - 48px) / var(--ems, 1)));
+  line-height: 1;
+  text-shadow: 0 10px 50px color-mix(in oklab, var(--gel) 70%, transparent);
+}
+
+/* ---------- who they were ---------- */
+.uc-stamp {
+  display: inline-block;
+  margin: -22px 0 6px;
+  background: color-mix(in oklab, var(--color-bg) 62%, transparent);
+  padding: 4px 18px 6px;
+  border: 4px solid currentColor;
+  border-radius: var(--r-field);
+  font: 800 var(--text-3xl) / 1.12 var(--font-display);
+  /* one line, however small the phone: Undercover is a long word */
+  font-size: min(var(--text-3xl), calc((100vw - 96px) / var(--ems, 3)));
+  white-space: nowrap;
+  color: var(--moon);
+  rotate: -5deg;
+}
+.uc-stamp.is-uc {
+  color: var(--stop);
+}
+.uc-stamp.is-blank {
+  color: var(--gel-amber);
+}
+.uc-stamp.is-civ {
+  color: var(--gel-cyan);
+}
+
+/* ---------- the two words at the end ---------- */
+.uc-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 420px;
+  perspective: 700px;
+}
+.uc-paper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 92px;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--gold-deep);
+  border-radius: var(--r-panel);
+  background: linear-gradient(var(--paper), var(--paper-low));
+  color: var(--night);
+  transform-origin: 50% 0;
+}
+.uc-paper small,
+.uc-paper em {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  font-style: normal;
+  font-weight: 700;
+}
+.uc-paper {
+  container-type: inline-size;
+}
+.uc-paper strong {
+  font: 800 var(--text-xl) / 1.2 var(--font-display);
+  font-size: min(var(--text-xl), calc(100cqi / var(--ems, 3)));
+  text-wrap: balance;
+}
+.uc-paper.is-uc small {
+  color: var(--ink-red);
+}
+.uc-confetti {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 复盘 and 存下结案报告, side by side */
+.uc-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-2);
+}
+
+/* a quiet way out of the main road: 忘词了, 换一组 */
+.uc-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-text-2);
+  font: 700 var(--text-sm) / 1.3 var(--font-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--color-text-2) 45%, transparent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uc-card-side.is-back[data-taught],
+  .uc-hold-label[data-short],
+  .uc-card:not([data-seen], [data-open]) .uc-print path,
+  .uc-card[data-open] .uc-card-scan {
+    animation: none;
+  }
+}
+
+/* a phone on its side: the picture has the left, the words and buttons the right */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .game-body:has(.uc-fill),
+  .net-body:has(.uc-fill) {
+    padding-left: 54%;
+  }
+  .screen:has(> .game-body .uc-fill) > .game-foot {
+    margin-left: 54%;
+    padding-left: 0;
+  }
+  /* (not one of the column's blocks, which landscape.css keeps to a comfortable width) */
+  .uc-fill {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+  .uc-fill::after {
+    inset: 0 0 0 auto;
+    width: 54%;
+    height: auto;
+    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-bg) 78%, transparent) 40%);
+  }
+  .uc-words {
+    margin-block: auto !important;
+  }
+  .uc-card {
+    --card: clamp(150px, 48vh, 220px);
+  }
+}
+
+.uc-peek {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+.uc-peek .uc-head {
+  text-shadow: none;
+}
+/* beside a big button, a small one: no wider than its words */
+.game-actions > .uc-narrow {
+  flex: 0 1 auto;
+}
+/* on the smallest phones the words have the button's whole width */
+@media (max-width: 360px) {
+  .screen:has(.uc-fill) :is(.game-actions, .uc-buttons) > :is(.btn, .uc-hold) {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* ---------- your own word, kept in the corner: hold it and it comes up ---------- */
+.uc-mine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 20;
+}
+/* the words beside it keep clear of it on both sides, so they stay in the middle */
+.uc-words:has(.uc-mine) :is(.uc-over, .uc-head) {
+  max-width: calc(100% - 120px);
+}
+.uc-card.is-mini {
+  --card: 250px;
+  width: calc(var(--card) * 0.746 * 0.28);
+  height: calc(var(--card) * 0.28);
+}
+.uc-card.is-mini .uc-card-grow {
+  inset: auto auto 0 0;
+  width: calc(var(--card) * 0.746);
+  height: var(--card);
+  transform-origin: 0 100% !important;
+}
+.uc-card.is-mini::before {
+  inset: -6%;
+  filter: blur(12px);
+}
+.uc-card.is-mini .uc-card-hint {
+  bottom: 9%;
+  left: 8%;
+  right: 8%;
+  /* it is seen at 0.28 of this */
+  font-size: 45px;
+  line-height: 1;
+}
+.uc-card.is-mini .uc-card-print {
+  width: 54%;
+  margin-bottom: 26%;
+}
+:lang(en) .uc-card.is-mini .uc-card-print {
+  width: 44%;
+  margin-bottom: 44%;
+}
+
+/* ---------- online: the buttons are part of the words, over the reactions row ---------- */
+.uc-buttons {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+}
+.uc-buttons > * {
+  flex: 1;
+  min-width: 0;
+}
+.uc-form {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+.uc-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-sheet) 92%, transparent);
+  color: var(--color-text);
+  font: 600 var(--text-md) / 1.2 var(--font-text);
+}
+.uc-form input:focus {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 1px;
+}
+.uc-form input[aria-invalid="true"] {
+  border-color: var(--stop);
+}
+.uc-form button {
+  flex: none;
+}
+.uc-warn {
+  margin: 0;
+  color: var(--stop);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.uc-left {
+  font-variant-numeric: tabular-nums;
+}
+.uc-left[data-late] {
+  color: var(--stop);
+}
+/* what has been said: the last lines under the table, all of them in the sheet */
+.uc-log {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.uc-log li {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: uc-line 260ms ease-out;
+}
+.uc-log li:not(:last-child) {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+@keyframes uc-line {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.uc-quotes {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  min-width: 0;
-}
-.uc-tally-who small {
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-/* a typed line with the speaker's own word in it (忌爆字) */
-.uc-warn {
-  color: var(--stop);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.uc-said {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-.uc-said > div {
-  align-self: stretch;
-}
-.uc-recap-votes {
-  list-style: none;
+  width: 100%;
+  max-height: 24vh;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.uc-quotes li {
+  color: var(--color-text);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.uc-quotes small {
+  margin-right: var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.uc-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.uc-rounds h3 {
+  margin: 0 0 var(--space-2);
+  font: 800 var(--text-md) / 1.3 var(--font-display);
+}
+.uc-rounds ul {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.uc-recap-votes li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
+.uc-rounds li {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-/* the blank's last guess on the reveal card */
-.uc-guess {
-  margin-top: var(--space-3);
-  color: var(--moon);
-  font-weight: 700;
+.uc-rounds li b {
+  font-weight: 800;
 }
-.uc-guess.is-right {
-  color: var(--gel);
-  font-size: var(--text-lg);
+.uc-rounds li small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.uc-rounds p {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.net-body .uc-words {
+  gap: var(--space-2);
+}
+.net-screen:has(.uc-fill) .react-dock {
+  background: none;
+  margin-top: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uc-log li {
+    animation: none;
+  }
 }

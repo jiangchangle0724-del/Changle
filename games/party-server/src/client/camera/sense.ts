@@ -5,7 +5,7 @@
 // turned on.
 
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
-import { angleOf, playerBody, type Body, type Landmark } from "./body";
+import { angleOf, playerBody, raised, type Body, type Landmark } from "./body";
 
 /** Where the camera's files are served (scripts/build.mjs puts them there). */
 const FILES = "/party/camera";
@@ -54,6 +54,15 @@ export class CameraSense {
   private mine: { x: number; y: number } | null = null;
   private prev: { body: Body; at: number } | null = null;
   private energy = { v: 0, at: 0 };
+
+  /** This device draws the stage as well (one phone by itself): when finding the body takes long, it's done on every second or third picture, so the dance stays smooth. */
+  shares = false;
+  /** how long finding the body has taken lately (ms), and the pictures gone by */
+  private cost = 0;
+  private pictures = 0;
+
+  /** both hands over the head: since when, and when last seen so (page clock) */
+  private up = { since: -1, seen: -1e9 };
 
   /** The parts the last beat got wrong (body.ts offParts) and when it was judged: red on the preview a moment. */
   wrong = { mask: 0, at: -1e9 };
@@ -139,6 +148,11 @@ export class CameraSense {
     return this.energy.v * Math.exp(-Math.max(0, local - this.energy.at) / 400);
   }
 
+  /** How long (ms) the player has held both hands over their head: the sign to start, from across the room. */
+  handsUp(local = performance.now()): number {
+    return this.up.since >= 0 && local - this.up.seen < 400 ? this.up.seen - this.up.since : 0;
+  }
+
   /** A frame's landmarks (world, then picture), as the model gives them or the checks make them. */
   take(world: readonly Landmark[] | null, picture: readonly Landmark[] | null, local: number): void {
     const body = world ? playerBody(world) : null;
@@ -148,6 +162,7 @@ export class CameraSense {
       const seen = (i: number) => (feet[i]?.visibility ?? 0) > 0.5;
       this.status = seen(27) || seen(28) ? "ok" : "feet";
     }
+    if (body && raised((picture ?? world)!)) this.up = { since: this.up.since >= 0 && local - this.up.seen < 400 ? this.up.since : local, seen: local };
     if (body && this.prev && local > this.prev.at) {
       let turn = 0;
       for (let k = 0; k < 10; k++) turn += angleOf(body, this.prev.body, k) * Math.min(body.sure[k]!, this.prev.body.sure[k]!);
@@ -176,14 +191,17 @@ export class CameraSense {
   private frame(local: number) {
     if (!this.stream || !this.model) return;
     const v = this.video;
-    if (v.readyState >= 2 && v.currentTime !== this.lastVideoTime) {
+    const each = !this.shares || this.cost < 12 ? 1 : this.cost < 26 ? 2 : 3;
+    if (v.readyState >= 2 && v.currentTime !== this.lastVideoTime && ++this.pictures % each === 0) {
       this.lastVideoTime = v.currentTime;
       let r: ReturnType<PoseLandmarker["detectForVideo"]> | null = null;
+      const from = performance.now();
       try {
-        r = this.model.detectForVideo(v, performance.now());
+        r = this.model.detectForVideo(v, from);
       } catch {
         r = null;
       }
+      this.cost += (performance.now() - from - this.cost) * 0.15;
       const k = r ? this.pick(r.landmarks) : -1;
       this.draw(k >= 0 ? r!.landmarks[k]! : null);
       this.take(k >= 0 ? r!.worldLandmarks[k]! : null, k >= 0 ? r!.landmarks[k]! : null, local);

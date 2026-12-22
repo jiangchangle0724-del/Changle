@@ -1,8 +1,8 @@
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { GROUPS } from "../../data/drama";
-import { CSET_NAME } from "../../data/dramaClassics";
-import { readKind, RSET_NAME } from "../../data/dramaReadings";
+import { GROUPS } from "../../data/dramaKit";
+import { CSET_NAME } from "../../data/dramaClassicSets";
+import { readKind, RSET_NAME } from "../../data/dramaReadingKinds";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
@@ -28,6 +28,7 @@ export const showOf = (v: Pick<DramaView, "mode" | "own">): Show => (v.own ? "ow
 /** What the host's phone sends when that poster is picked. */
 export const showConfig = (s: Show) => (s === "own" ? { own: true } : { mode: s, own: false });
 type Player = { role: T; color: string; mood?: Mood; palace?: boolean; masked?: boolean; talks?: boolean; bubble?: T };
+/** `bg`: the set behind them, whole; a phone's own crop of it is `bill-<mode>.webp`, 900 by 720 */
 type Bill = { mode: Show; tab: T; title: T; line: T; bg: string; cast: Player[]; bubble?: T };
 
 const BILLS: Bill[] = [
@@ -109,12 +110,16 @@ function PosterCast({ b, on }: { b: Bill; on: boolean }) {
   );
 }
 
-function Poster({ b, on, onPick }: { b: Bill; on: boolean; onPick?: () => void }) {
+/**
+ * `lit`: its picture is wanted now (the others wait for the one on show to arrive: `onLit`). A phone gets
+ * the middle of the set at its own size (`bill-…`, 40 KB); `big`, the whole of it, for the big screen.
+ */
+function Poster({ b, on, lit = true, big, onLit, onPick }: { b: Bill; on: boolean; lit?: boolean; big?: boolean; onLit?: () => void; onPick?: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const inside = (
     <>
-      <img className="dm-bill-bg" src={art(b.bg)} alt="" draggable={false} />
+      {lit && <img className="dm-bill-bg" src={art(big ? b.bg : `bill-${b.mode}`)} alt="" draggable={false} onLoad={onLit} onError={onLit} />}
       <span className="dm-bill-shade" />
       <PosterCast b={b} on={on} />
       <span className="dm-bill-text">
@@ -134,7 +139,7 @@ function Poster({ b, on, onPick }: { b: Bill; on: boolean; onPick?: () => void }
  * The posters. The host swipes (or taps a name under them) and the one in the middle is on
  * tonight; everyone else sees the one that is.
  */
-export function Posters({ mode, onMode }: { mode: Show; onMode?: (m: Show) => void }) {
+export function Posters({ mode, onMode, big }: { mode: Show; onMode?: (m: Show) => void; big?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const row = useRef<HTMLDivElement>(null);
@@ -185,11 +190,13 @@ export function Posters({ mode, onMode }: { mode: Show; onMode?: (m: Show) => vo
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!onMode]);
+  // the poster on show gets the line to itself; the others' pictures follow it, or the first touch
+  const [all, setAll] = useState(false);
   // chosen some other way (back from an act, another phone of the host's): brought to the middle
   useEffect(() => {
     if (going.current !== mode) show(mode, true);
   }, [mode]);
-  if (!onMode) return <Poster b={BILLS.find((b) => b.mode === mode) ?? BILLS[0]} on />;
+  if (!onMode) return <Poster b={BILLS.find((b) => b.mode === mode) ?? BILLS[0]} on big={big} />;
   const to = (m: Show) => {
     going.current = m;
     if (m !== mode) {
@@ -201,9 +208,9 @@ export function Posters({ mode, onMode }: { mode: Show; onMode?: (m: Show) => vo
   return (
     <div className="dm-bills">
       {/* (the names under the posters are the same choice, for a keyboard or a screen reader) */}
-      <div className="dm-bills-row" ref={row} aria-hidden="true">
+      <div className="dm-bills-row" ref={row} aria-hidden="true" onPointerDown={() => setAll(true)}>
         {BILLS.map((b) => (
-          <Poster key={b.mode} b={b} on={b.mode === mode} onPick={() => to(b.mode)} />
+          <Poster key={b.mode} b={b} on={b.mode === mode} lit={all || b.mode === mode} onLit={all ? undefined : () => setAll(true)} onPick={() => to(b.mode)} />
         ))}
       </div>
       <div className="dm-bills-tabs" role="radiogroup" aria-label={zh ? "今晚演什么" : "What's on tonight"}>
@@ -235,12 +242,18 @@ export function summary(cfg: Config, pen: { isCustom: boolean; text: string }, z
 }
 
 /** One line of how tonight is set; the host taps it to change any of it. `more`: what else the sheet has (scenes written here). */
-export function Tonight({ cfg, onChange, more }: { cfg: Config; onChange?: (c: Partial<Config>) => void; more?: ReactNode }) {
+export function Tonight({ cfg, onChange, first, more }: { cfg: Config; onChange?: (c: Partial<Config>) => void; first?: T | null; more?: (leave: (then: () => void) => void) => ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const pen = usePenaltyText();
   const [open, setOpen] = useState(false);
-  const words = summary(cfg, pen, zh).join(" · ");
+  // (a scene somebody here wrote is on next)
+  const words = [...(first && !cfg.own ? [zh ? `先演《${first.zh}》` : `“${first.en}” first`] : []), ...summary(cfg, pen, zh)].join(" · ");
+  // one sheet at a time: another opens once this one has gone down
+  const leave = (then: () => void) => {
+    setOpen(false);
+    window.setTimeout(then, 280);
+  };
   if (!onChange) return <p className="dm-tonight is-read">{words}</p>;
   return (
     <>
@@ -252,7 +265,7 @@ export function Tonight({ cfg, onChange, more }: { cfg: Config; onChange?: (c: P
       <Sheet open={open} onClose={() => setOpen(false)} lang={lang} title={zh ? "今晚怎么演" : "How tonight goes"} gel="var(--gel-honey)">
         <div className="dm-options">
           <SetupPanel cfg={cfg} onChange={onChange} />
-          {!cfg.own && more}
+          {!cfg.own && more?.(leave)}
         </div>
       </Sheet>
     </>

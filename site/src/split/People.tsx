@@ -9,7 +9,7 @@ import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import type { Ledger, Member } from "./core";
 import { localDay, money } from "./format";
-import { dayLabel, nameFor, paysLine, personLine, personStands, spentOn } from "./lines";
+import { calledOf, dayLabel, nameFor, paysLine, personLine, personStands, spentOn } from "./lines";
 import { PAY_MAX, tidy } from "./ops";
 import { copyText, Face } from "./parts";
 import { peopleOf, statementOf } from "./people";
@@ -140,7 +140,7 @@ export function PersonSheet({ ledger, who, onClose, me, lang, onEdit }: { ledger
                   <li key={e.id}>
                     <div className="split-row is-still">
                       <span className="split-row-text">
-                        <strong className={e.note || e.merchant ? undefined : "is-quiet"}>{e.note || e.merchant || say(lang, "noNote")}</strong>
+                        <strong className={calledOf(e, lang) ? undefined : "is-quiet"}>{calledOf(e, lang) ?? say(lang, "noNote")}</strong>
                         <span>
                           {dayLabel(spentOn(e), today, lang)}
                           {/* (a refund: what they got back, and their part of it, back to them) */}

@@ -1,9 +1,11 @@
-import { pkStyle } from "../../data/drama";
-import { GENERIC_BEATS, roleGuide, sceneGuide } from "../../data/dramaGuide";
-import { INNOCENT, roleScript, SCRIPTS, type RoleScript } from "../../data/dramaScripts";
+import { pkStyle } from "../../data/dramaKit";
+import { INNOCENT } from "../../data/dramaScriptIds";
+import type { RoleScript } from "../../data/dramaScripts";
+import { GENERIC_BEATS } from "../../data/dramaTips";
 import type { T } from "../../i18n";
 import { cueAt, type CueKind } from "../../shared/dramaCue";
 import type { DramaView } from "../../shared/protocol";
+import { roleGuide, roleScript, sceneGuide, sceneScript } from "./book";
 
 /*
  * 跟读: what each cue of the act on now says (`shared/dramaCue.ts` has how an act is cut up; the
@@ -48,6 +50,9 @@ const BREATH_MS = 250;
 /** 剧情反转 has the stage while it's read out (about how long the narrator takes), the same on every screen. */
 const twistMs = (t: T) => Math.min(9000, Math.max(5000, 1800 + Array.from(t.zh).length * 175));
 
+/** The lines haven't reached this phone yet (`book.ts`). */
+const LATE: T = { zh: "（台词还在路上，先用自己的话说）", en: "(Your line is on its way: use your own words for now)" };
+
 /** The four steps of the scene (or famous scene) on now. */
 export function beatsOf(v: Pick<DramaView, "scene" | "classic">): T[] {
   return v.classic ? v.classic.beats : v.scene ? (v.scene.lines?.beats ?? sceneGuide(v.scene.id)?.beats ?? GENERIC_BEATS) : [];
@@ -89,7 +94,7 @@ export function cueOf(v: V, i: number): LiveCue | null {
   if (kind === "line" && me) {
     const script = scriptAt(v, who ?? 0);
     const st = script?.steps[step];
-    if (!script || !st) return base;
+    if (!script || !st) return { ...base, say: LATE };
     // alone on stage: the line, then the question, a cue each
     if (v.cast.length === 1) return { ...base, say: i % 2 ? st.ask : st.say, trait: script.trait };
     return { ...base, say: st.say, ask: st.ask, to: (st.to !== undefined && v.cast[st.to]?.pid !== me.pid ? v.cast[st.to]?.pid : null) ?? askedOf(st.ask, v.cast, me.pid), trait: script.trait };
@@ -115,7 +120,7 @@ export function nextTurn(v: V, pid: string): LiveCue | null {
  * actor's, who has the real secret), or everyone else's, in the same box.
  */
 export function extraAt(v: Pick<DramaView, "scene" | "options">, step: number, culprit: boolean): T | null {
-  const list = (culprit || !!v.options) && v.scene ? (v.scene.lines?.culprit ?? SCRIPTS[v.scene.id]?.culprit ?? []) : INNOCENT;
+  const list = (culprit || !!v.options) && v.scene ? (v.scene.lines?.culprit ?? sceneScript(v.scene.id)?.culprit ?? []) : INNOCENT;
   return list[step - 1] ?? null;
 }
 

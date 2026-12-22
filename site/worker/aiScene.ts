@@ -43,9 +43,15 @@ export function sceneAsk(b: unknown): SceneAsk | null {
   return { ideas: (o.ideas as string[]).map((x) => x.trim()), cast: o.cast, level: o.family ? "all" : o.level, family: o.family, lang: o.lang };
 }
 
+/** Never funny here: somebody's pet on the menu. (狗粮 is only sweethearts showing off, and a hot dog is a hot dog.) */
+const PETS = [
+  /[吃炖煮涮烤啃](了|掉|过|的是|的|一|整|只|条|块|口|盘|锅|你家|我家|他家|隔壁|邻居|家){0,4}(泰迪|宠物|小?狗(?!粮)|小?猫(?!粮))|(狗|猫|泰迪|宠物).{0,4}当成.{0,4}(肉|菜|火锅|排骨)/,
+  /\b(eat|eats|ate|eaten|eating|cook|cooks|cooked|cooking|boiled|fried)\s+(up\s+)?((the|a|my|your|our|his|her|their|some|somebody's|neighbou?r'?s)\s+){0,2}(dog|cat|pupp(y|ie)|kitten|pet)s?\b(?! food)/i,
+];
+
 const offLimits = (words: string, family: boolean) => {
   const w = words.normalize("NFKC");
-  return BLOCK.some((re) => re.test(w)) || (family && FAMILY_BLOCK.some((re) => re.test(w)));
+  return BLOCK.some((re) => re.test(w)) || PETS.some((re) => re.test(w)) || (family && FAMILY_BLOCK.some((re) => re.test(w)));
 };
 
 /* ------------------------------------------------------------------ the script it hands in */
@@ -58,11 +64,14 @@ type Step = { beat: T | null; turns: { who: string; say: T | null; ask: T | null
 /** A script as far as it has been written. */
 export type Script = { texts: Record<string, T>; words: Record<string, string>; roles: Role[]; steps: Step[] };
 
-/** "中文 || English": what one line of the script says. */
+const HAN = /[㐀-鿿]/;
+
+/** "中文 || English": what one line of the script says. (For an English table it puts the English first, more often than not.) */
 const pair = (x: string): T | null => {
-  const [zh, ...en] = x.split(/\s*[|｜]+\s*/);
-  const t = { zh: zh.trim(), en: en.join(" ").trim() };
-  return t.zh || t.en ? t : null;
+  const [first, ...rest] = x.split(/\s*[|｜]+\s*/);
+  const [a, b] = [first.trim(), rest.join(" ").trim()];
+  if (!a && !b) return null;
+  return !HAN.test(a) && HAN.test(b) ? { zh: b, en: a } : { zh: a, en: b };
 };
 const written = (t: T) => `${t.zh} || ${t.en}`;
 
@@ -135,7 +144,7 @@ ROLE 2: (and WEARS, KNOWN, SECRET, HABIT; the same for every role, in the order 
   return `What to write
 A script, one thing to a line, each line starting with the word it starts with below. Nothing before it, nothing
 after it, no other lines, no markdown, no remarks on your own writing. Whatever the players read is in Chinese,
-then " || ", then in English: always both, whichever language the table is in.
+then " || ", then in English: always both, whatever language the ideas are in.
 
 STORY: your notes, a few words: how the ideas become one situation, and what really happened
 CLUES: your notes: ${solo ? "for each of the three secrets, something about the actor that points to it" : "for each role in turn, something everyone can see that makes them look guilty → the embarrassing thing that really explains it"}
@@ -229,7 +238,8 @@ const ASKED = `What the request gives you
 - level: "all" is for colleagues, parents and in-laws together. "spicy" is a late-night soap: affairs, exes,
   secret crushes, jealousy, money and face, all of it gossip, none of it sexual.
 - family: true means small children are playing: no drinking, no dating, no crushes, no gambling.
-- table: the language most of the phones are in. Lean the setting and the jokes towards them.`;
+- phones: what the actors read from. Each phone shows only its own language's half of every line, so both halves
+  have to be there, all the way through. Lean the setting and the jokes towards the language most of them are in.`;
 
 const VOICE = `How it should sound
 - Funny out loud, on the first read, from someone who can't act. Concrete things beat adjectives: a wig in the
@@ -245,8 +255,9 @@ const VOICE = `How it should sound
 - SETUP: two sentences, at most 70 characters in Chinese. SECRET, DEED: at most 60. TWIST, STEP: at most 45.
   HABIT, SLIP: at most 40. KNOWN: at most 14. Role names: at most 5 characters, all different.
 
-Never: anything sexual, bloody or frightening; weapons, drugs, self-harm; mocking anyone's body, age,
-illness, accent, race, nationality, religion or orientation; politics; a real public figure, a real company's
+Never: anything sexual, bloody or frightening; weapons, drugs, self-harm; a hair harmed on anybody's head, or on any
+animal's (nobody ever eats a pet, not even as a joke or by mistake); mocking anyone's body, age, illness, accent, race,
+nationality, religion or orientation, or a stereotype of any of them; politics; a real public figure, a real company's
 misdeeds, or anyone who might be at the table. If an idea names a real person, write an invented one in the
 same job. If an idea can't be used decently, use what is harmless about it.`;
 
@@ -275,7 +286,7 @@ How a scene works
   answers as the next step begins (in step 3 they react to the twist instead). Read it back: wherever a line doesn't
   answer the question just before it, write that line again. Nobody is left out of a step.
 - Step 3 is about YOUR twist, and step 4 ends on a dare of your own, something the whole room can do on the spot.
-- The slips work whichever role turns out to be the culprit.
+- The slips work whichever role turns out to be the culprit: they name nobody.
 
 ${layout(false)}
 
@@ -335,7 +346,8 @@ const SPARE = {
 };
 /** How many gaps are filled in like that. A scene with more has to be written again. */
 const MOST_GAPS = 3;
-const HAN = /[㐀-鿿]/;
+/** How many lines (of sixty or more) may have only the table's own language. */
+const OTHER_GAPS = 12;
 
 /** The title is the biggest thing on every screen: no remarks after it, and in Chinese it is in Chinese. */
 function titleOf(o: Script): T | undefined {
@@ -348,8 +360,18 @@ function titleOf(o: Script): T | undefined {
   return { zh: HAN.test(zh) ? zh : HAN.test(ask) && Array.from(ask).length <= 14 ? ask : zh || en, en: en || zh };
 }
 
-/** A script → a scene the room can play (`gaps`: what had to be filled), or what's wrong with it. */
-export function checkedScene(o: Script, ask: SceneAsk): { scene: DramaScene; gaps: string[] } | { fault: Fault; why: string } {
+/** Whether an innocent's secret is the crime itself, told over again: the two share a good few characters in a row. */
+function sameStory(secret: T, deed: T | undefined): boolean {
+  const a = Array.from(secret.zh.replace(/[^㐀-鿿]/g, ""));
+  const b = (deed?.zh ?? "").replace(/[^㐀-鿿]/g, "");
+  return a.some((_, i) => i + 6 <= a.length && b.includes(a.slice(i, i + 6).join("")));
+}
+
+/**
+ * A script → a scene the room can play (`gaps`: what had to be filled), or what's wrong with it. `last`: there
+ * won't be another try, so a scene that's whole in the table's own language will do.
+ */
+export function checkedScene(o: Script, ask: SceneAsk, last = false): { scene: DramaScene; gaps: string[] } | { fault: Fault; why: string } {
   const bad = (fault: Fault, why: string) => ({ fault, why });
   const solo = ask.cast === 1;
   const roles = o.roles.slice(0, ask.cast);
@@ -380,6 +402,9 @@ export function checkedScene(o: Script, ask: SceneAsk): { scene: DramaScene; gap
       }),
     };
   });
+  // (what gives the crime away is left out, and the room finds something else for them to hide)
+  const secretOf = (x: Role) => (x.secret && !sameStory(x.secret, o.texts.DEED) ? x.secret : null);
+  const slip = (x: T | undefined) => (x && !roles.some((r) => x.zh.includes(r.name.zh)) ? x : null);
   const place = Object.prototype.hasOwnProperty.call(PLACES, o.words.PLACE ?? "") ? PLACES[o.words.PLACE as Place] : undefined;
   const r = cleanScene({
     title: titleOf(o),
@@ -388,7 +413,7 @@ export function checkedScene(o: Script, ask: SceneAsk): { scene: DramaScene; gap
     level: ask.level,
     diff: "easy",
     // (a secret or a twist nobody wrote: the room finds one, as it does for a scene a player wrote)
-    roles: roles.map((x, j) => ({ name: x.name, brief: x.brief, alibi: solo ? "" : or(x.secret, `${j + 1} secret`, null), dress: x.dress })),
+    roles: roles.map((x, j) => ({ name: x.name, brief: x.brief, alibi: solo ? "" : or(secretOf(x), `${j + 1} secret`, null), dress: x.dress })),
     culprit: o.texts.CULPRIT,
     culpritCard: o.texts.DEED,
     ask: o.texts.QUESTION,
@@ -398,7 +423,7 @@ export function checkedScene(o: Script, ask: SceneAsk): { scene: DramaScene; gap
     lines: {
       beats: steps.map((x) => x.beat),
       roles: roles.map((x, j) => ({ trait: or(x.habit, `${j + 1} habit`, SPARE.habit), steps: steps.map((k) => k.lines[j]) })),
-      culprit: [or(o.texts["SLIP 2"], "slip 2", SPARE.slips[0]), or(o.texts["SLIP 3"], "slip 3", SPARE.slips[1])],
+      culprit: [or(solo ? o.texts["SLIP 2"] : slip(o.texts["SLIP 2"]), "slip 2", SPARE.slips[0]), or(solo ? o.texts["SLIP 3"] : slip(o.texts["SLIP 3"]), "slip 3", SPARE.slips[1])],
     },
   });
   if ("error" in r) return bad("form", r.error);
@@ -413,11 +438,15 @@ export function checkedScene(o: Script, ask: SceneAsk): { scene: DramaScene; gap
     else Object.values(x).forEach(walk);
   };
   walk(s);
-  // both languages, each its own (a bare LOL in the Chinese is fine, and a dish's own name in the English; more isn't)
+  // both languages, each its own (a bare LOL in the Chinese is fine, and a dish's own name in the English; more isn't).
+  // The table's own language has to be right; a few lines missing from the other aren't worth the wait for a new scene
+  // (the set-up is often one of them: a phone in the other language reads that much in the table's)
   const texts = all.filter((t) => t.zh || t.en);
   const noZh = texts.filter((t) => !HAN.test(t.zh)).length;
   const noEn = texts.filter((t) => HAN.test(t.en)).length;
-  if (!HAN.test(s.setup.zh) || HAN.test(s.setup.en) || noZh > 3 || noEn > 2) return bad("language", `zh ${noZh}, en ${noEn}`);
+  const theirs = ask.lang === "zh" ? HAN.test(s.setup.zh) && noZh <= 3 : !HAN.test(s.setup.en) && noEn <= 2;
+  const others = ask.lang === "zh" ? noEn : noZh;
+  if (!theirs || (others > OTHER_GAPS && !last)) return bad("language", `zh ${noZh}, en ${noEn}`);
   if (offLimits(texts.map((t) => `${t.zh} ${t.en}`).join("\n"), ask.family)) return bad("words", "");
   return { scene: s, gaps };
 }
@@ -462,13 +491,23 @@ function reader(tell: Tell, ask: SceneAsk) {
 }
 
 /** What's easily forgotten, last thing before it writes. */
-const order = (cast: number) =>
-  cast === 1
-    ? "One actor: ROLE 1 SAYS and ASKS once in every step. A story of your own, with nothing from the example in it."
-    : `${cast} actors, ROLE 1 to ROLE ${cast}. In every one of the four steps all ${cast} of them speak, once each and in that order: ${cast * STEPS} SAYS lines in all, each with its ASKS. A story of your own, with nothing from the examples in it.`;
+const order = ({ cast, lang }: SceneAsk) =>
+  `${
+    cast === 1
+      ? "One actor: ROLE 1 SAYS and ASKS once in every step."
+      : `${cast} actors, ROLE 1 to ROLE ${cast}. In every one of the four steps all ${cast} of them speak, once each and in that order: ${cast * STEPS} SAYS lines in all, each with its ASKS. Nobody's SECRET is the DEED, or a way of doing it.`
+  } A story of your own, with nothing from the example${cast === 1 ? "" : "s"} in it. Every line is written twice, 中文 || English${lang === "en" ? ": the first half in Chinese characters (it is all a phone in Chinese will show), the second half in English, from TITLE to SLIP 3" : ""}.`;
 
-/** One go at it: the script as far as it got, and what it cost. */
-async function write(env: SceneEnv, ask: SceneAsk, tell: Tell, signal: AbortSignal): Promise<{ script: Script; usage: Answer["usage"]; failed?: boolean; cut?: boolean }> {
+/** What the first try got wrong, said before the second. */
+const NOT_AGAIN: Record<Fault, string> = {
+  language: "Most lines of the last try had the same language in both halves.",
+  form: "The last try left lines out.",
+  same: "The last try gave two roles the same name.",
+  words: "The last try had something in it that is on the Never list.",
+};
+
+/** One go at it: the script as far as it got, and what it cost. `wrong`: what was the matter with the last one. */
+async function write(env: SceneEnv, ask: SceneAsk, tell: Tell, signal: AbortSignal, wrong: Fault | null): Promise<{ script: Script; usage: Answer["usage"]; failed?: boolean; cut?: boolean }> {
   const usage: NonNullable<Answer["usage"]> = {};
   const none = readScript("");
   const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -482,7 +521,7 @@ async function write(env: SceneEnv, ask: SceneAsk, tell: Tell, signal: AbortSign
       // (its notes come first in the script, where the table can see that it has begun)
       thinking: { type: "disabled" },
       system: [{ type: "text", text: ask.cast === 1 ? SOLO : ENSEMBLE, cache_control: { type: "ephemeral" } }],
-      messages: [{ role: "user", content: `${JSON.stringify({ ideas: ask.ideas, actors: ask.cast, level: ask.level, family: ask.family, table: ask.lang === "zh" ? "Chinese" : "English" })}\n${order(ask.cast)}` }],
+      messages: [{ role: "user", content: `${JSON.stringify({ ideas: ask.ideas, actors: ask.cast, level: ask.level, family: ask.family, phones: ask.lang === "zh" ? "most in Chinese, some in English" : "most in English, some in Chinese" })}\n${order(ask)}${wrong ? ` ${NOT_AGAIN[wrong]} Not this time.` : ""}` }],
     }),
   });
   if (!res.ok || !res.body) return { script: none, usage, failed: true };
@@ -562,6 +601,8 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
       if ("off" in open) return tell({ off: open.off });
       const usage: Answer["usage"][] = [];
       let scene: DramaScene | null = null;
+      // the first try, if it could be played as it is should the second come to nothing
+      let spare: { scene: DramaScene; gaps: string[] } | null = null;
       let off: Off = "error";
       // (what was wrong with a try, for whoever looks after this: the phones only show that there was another)
       let wrong: { fault: Fault; why: string } | null = null;
@@ -570,17 +611,25 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
         // one more go if it came back with something missing, or something in it that can't be said
         for (let go = 0; go < 2 && !scene; go++) {
           if (go) tell({ again: true, ...wrong });
-          const r = await write(env, ask, tell, stop);
+          const r = await write(env, ask, tell, stop, wrong?.fault ?? null);
           usage.push(r.usage);
           if (r.failed) break;
-          const c = checkedScene(r.script, ask);
+          const c = checkedScene(r.script, ask, go === 1);
           if ("scene" in c) scene = c.scene;
-          else wrong = r.cut ? { ...c, why: `cut off: ${c.why}` } : c;
+          else {
+            wrong = r.cut ? { ...c, why: `cut off: ${c.why}` } : c;
+            const asIs = go ? null : checkedScene(r.script, ask, true);
+            if (asIs && "scene" in asIs) spare = asIs;
+          }
           if ("scene" in c && c.gaps.length) tell({ gaps: c.gaps });
         }
       } catch {
         // Neither the upstream error nor the request belongs in a log or a reply.
         off = stop.aborted ? "timeout" : "error";
+      }
+      if (!scene && spare) {
+        scene = spare.scene;
+        tell({ spare: true, gaps: spare.gaps });
       }
       const done = await hub.aiSceneClose({ uid: open.uid, master: open.master, usage, ok: !!scene });
       if (!scene) return tell({ off, ...wrong });

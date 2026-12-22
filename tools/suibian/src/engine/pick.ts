@@ -1,11 +1,14 @@
-// From the places found to round 2's ranked list. Only being closed, closing soon and the budget
-// leave a place out (the owner's call, 2026-11-11: everything in range and budget is on the list).
-// Round 1's 👍 puts a cuisine's places first, its 🚫 after the rest, a severe allergy at the very
+// From the places found to round 2's ranked list. Only the budget leaves a place out (the owner's
+// call, 2026-11-11: everything in range and budget is on the list). What the table asked for comes
+// first, closed or not (Steve, 2026-12-21: 川菜 at 11 pm brought up Tim Hortons and a bowling alley,
+// because every Sichuan place had closed and was left out): open ones, then the ones that are closed
+// then, each saying when it opens. Round 1's 🚫 goes after the rest, a severe allergy at the very
 // bottom; someone's diet moves a place down within that, with a line on its card saying why and
 // what can still be ordered. The occasion and the meal weigh a lot (occasion.ts): a place that
 // plainly isn't for them comes after the ones that are, with a line on its card too.
+import { reachOf } from "./areas";
 import { cuisinesOf } from "./cuisines";
-import { LAST_ORDER_BEFORE_CLOSE, MIN_MINUTES_BEFORE_CLOSE, PLANNED_FROM, RANGES, distanceMeters, travelMinutes, vancouverClock } from "./clock";
+import { LAST_ORDER_BEFORE_CLOSE, MIN_MINUTES_BEFORE_CLOSE, PLANNED_FROM, distanceMeters, travelMinutes, vancouverClock } from "./clock";
 import { check, type Concern } from "./limits";
 import { occasionFit, type Fit, type OccasionId } from "./occasion";
 import { NO_LIMITS, type Center, type CuisineId, type Limits, type Place, type RangeId } from "./types";
@@ -14,36 +17,53 @@ import { estimateWait } from "./wait";
 /** The stretch of its opening hours that `at` falls in, if any. */
 const openSpan = (p: Place, at: number) => p.hours?.find(([a, b]) => a <= at && at < b);
 
+/** The moment a card is about: a planned meal's time, or now. */
+const then = (now: number, at: number) => (at - now < PLANNED_FROM ? now : at);
+
 /**
- * Is it open at `at` (now unless a meal is planned)? Now: Google's own "open now". Planned: its
- * hours for that day. Undefined when we can't tell.
+ * Is it open at `at` (now unless a meal is planned)? By its hours, which stay right while a table sits
+ * for an evening; without any, Google's "open now" from when it was searched, for a meal now.
+ * Undefined when we can't tell.
  */
 export function isOpen(p: Place, now: number, at = now): boolean | undefined {
-  if (at - now < PLANNED_FROM) return p.openNow;
-  return p.hours ? !!openSpan(p, at) : undefined;
+  if (p.hours) return !!openSpan(p, then(now, at));
+  return at - now < PLANNED_FROM ? p.openNow : undefined;
 }
 
 /** When it closes after `at`, if we know. */
 export function closingTime(p: Place, now: number, at = now): number | undefined {
-  if (at - now < PLANNED_FROM) return p.closesAt;
-  return openSpan(p, at)?.[1];
+  if (p.hours) return openSpan(p, then(now, at))?.[1];
+  return at - now < PLANNED_FROM && p.openNow !== false ? p.closesAt : undefined;
 }
 
-/** Open at `at` (now unless planned) and not closing soon after. */
-function openThen(p: Place, now: number, at: number): boolean {
-  if (isOpen(p, now, at) === false) return false;
+/** When a place that is closed at `at` opens again, if we know. */
+export function openingTime(p: Place, now: number, at = now): number | undefined {
+  const t = then(now, at);
+  const next = p.hours?.find(([a]) => a > t)?.[0] ?? p.opensNext;
+  return next !== undefined && next > t ? next : undefined;
+}
+
+/** How a place stands at the meal's time. "closing": open, but it shuts within MIN_MINUTES_BEFORE_CLOSE. */
+export type Door = "open" | "closing" | "closed" | "unknown";
+
+export function doorOf(p: Place, now: number, at = now): Door {
+  const open = isOpen(p, now, at);
+  if (open === undefined) return "unknown";
+  if (!open) return "closed";
   const close = closingTime(p, now, at);
-  return close === undefined || close - Math.max(at, now) >= MIN_MINUTES_BEFORE_CLOSE * 60_000;
+  return close !== undefined && close - then(now, at) < MIN_MINUTES_BEFORE_CLOSE * 60_000 ? "closing" : "open";
 }
 
-/** Places the table can go to at `at` (now unless planned): open, not closing soon, within everyone's budget. */
-export function eligible(places: Place[], limits: Limits, now: number, at = now): Place[] {
-  return places.filter((p) => openThen(p, now, at) && check(p, limits).ok);
-}
+/** You can go and eat there: it's open, or nothing says it isn't. */
+export const canGo = (d: Door) => d === "open" || d === "unknown";
+const DOOR_ORDER: Record<Door, number> = { open: 0, unknown: 0, closing: 1, closed: 2 };
+
+/** Places within everyone's budget: the only thing that leaves one off the list. */
+export const eligible = (places: Place[], limits: Limits): Place[] => places.filter((p) => check(p, limits).ok);
 
 /** Open then and not closing soon, but over someone's budget: how many places the budget left out. */
 export function overBudget(places: Place[], limits: Limits, now: number, at = now): number {
-  return limits.budget ? places.filter((p) => openThen(p, now, at) && !check(p, limits).ok).length : 0;
+  return limits.budget ? places.filter((p) => canGo(doorOf(p, now, at)) && !check(p, limits).ok).length : 0;
 }
 
 /** When the kitchen likely stops taking orders (ms since epoch), if we know when it closes. */
@@ -68,16 +88,73 @@ export function counts(places: Place[]): Partial<Record<CuisineId, number>> {
   return n;
 }
 
-/**
- * Round 1 for one place: the most people who liked any of its cuisines, the most who said no to
- * any, and the ones liked, most liked first (a hot pot place that grills skewers is liked by
- * whoever liked skewers).
- */
-export function moodFor(p: Place, likes: Partial<Record<CuisineId, number>>, bans: Partial<Record<CuisineId, number>>): { likes: number; bans: number; liked: CuisineId[] } {
-  const kinds = cuisinesOf(p);
-  const liked = kinds.filter((c) => (likes[c] ?? 0) > 0).sort((a, b) => (likes[b] ?? 0) - (likes[a] ?? 0));
-  return { likes: Math.max(0, ...kinds.map((c) => likes[c] ?? 0)), bans: Math.max(0, ...kinds.map((c) => bans[c] ?? 0)), liked };
+/** What the table wants to eat: round 1's counts and, when known, who wants what together. */
+export interface Wishes {
+  /** How many people liked, and said no to, each cuisine. */
+  likes: Partial<Record<CuisineId, number>>;
+  bans: Partial<Record<CuisineId, number>>;
+  /** Each person's own likes: what one person likes together belongs together (自助 and 烤肉). */
+  people?: readonly (readonly CuisineId[])[];
+  /** Someone said it in words of their own, and those were searched for (Place.asked). */
+  words?: boolean;
 }
+
+export interface Mood {
+  /** How many people want a place like this one, and the most who said no to any of its cuisines. */
+  likes: number;
+  bans: number;
+  /** Its cuisines the table liked, most liked first. */
+  liked: CuisineId[];
+  /** The same people, each counted for how much of what they want it is (see answers()). */
+  match: number;
+  /** It is what the table asked for: more people want it than don't. */
+  wanted: boolean;
+}
+
+/** With only someone's own words to go by (小龙虾 isn't on the menu), this much of Google's answer to them is it. */
+export const ASKED_ALL = 12;
+
+/** Japanese barbecue at the table is nearly what someone who wants 烤肉 means: right after the Korean. */
+const NEARLY = 0.9;
+
+/**
+ * How much of what one person wants a place is: all of it (1), half (0.5), none. 自助 is a way of
+ * eating: next to a food it means that food, all you can eat, so a Korean barbecue that isn't, or an
+ * all-you-can-eat sushi, is half of 自助烤肉 (Steve, 2026-12-21). Several foods are choices: any will do.
+ */
+function answers(kinds: readonly CuisineId[], want: readonly CuisineId[], yakiniku: boolean): number {
+  const has = (c: CuisineId) => (kinds.includes(c) ? 1 : yakiniku && c === "kbbq" ? NEARLY : 0);
+  const foods = want.filter((c) => c !== "ayce");
+  const food = Math.max(0, ...foods.map(has));
+  if (!foods.length || !want.includes("ayce")) return Math.max(food, ...want.map(has));
+  return food && has("ayce") ? food : food || has("ayce") ? 0.5 : 0;
+}
+
+/**
+ * Round 1 for one place: how many people want it, the most who said no to any of its cuisines, and
+ * the ones liked, most liked first (a hot pot place that grills skewers is liked by whoever liked
+ * skewers).
+ */
+export function moodFor(p: Place, w: Wishes): Mood {
+  const kinds = cuisinesOf(p);
+  const { likes, bans } = w;
+  const liked = kinds.filter((c) => (likes[c] ?? 0) > 0).sort((a, b) => (likes[b] ?? 0) - (likes[a] ?? 0));
+  const no = Math.max(0, ...kinds.map((c) => bans[c] ?? 0));
+  const each = w.people?.map((want) => answers(kinds, want, !!p.dishes?.includes("yakiniku")));
+  let yes = each ? each.filter((x) => x > 0).length : Math.max(0, ...kinds.map((c) => likes[c] ?? 0));
+  let match = each ? each.reduce((a, b) => a + b, 0) : yes;
+  // Google's answer to the table's own words. With a cuisine to go by it only helps the score: asked for
+  // 自助烤肉 it goes on, past the last barbecue, to whatever else is around. With nothing else to go by,
+  // its order is the best there is.
+  if (w.words && p.asked && !yes && (p.named || (p.asked <= ASKED_ALL && !Object.values(likes).some((n) => (n ?? 0) > 0)))) {
+    yes = 1;
+    match = 1 - (p.asked - 1) / 100;
+  }
+  return { likes: yes, bans: no, liked, match, wanted: yes > no };
+}
+
+/** Does the table want anything in particular: a cuisine more people liked than refused, or words of its own? */
+export const wantsSomething = (w: Wishes): boolean => !!w.words || (Object.keys(w.likes) as CuisineId[]).some((c) => (w.likes[c] ?? 0) > (w.bans[c] ?? 0));
 
 /** Is someone at the table severely allergic to something this cuisine often uses? */
 export const severeFor = (c: CuisineId, limits: Limits) =>
@@ -98,6 +175,8 @@ export const WEIGHTS = {
   badges: 0.15,
   /** Hardly any Google ratings (fewer than FEW_RATINGS): an unknown, not an average place. */
   fewRatings: 0.4,
+  /** High in Google's answer to the table's own words. */
+  asked: 0.6,
 };
 const PRIOR_RATING = 4.2;
 const PRIOR_COUNT = 80;
@@ -127,7 +206,9 @@ export function score(p: Place, ctx: ScoreContext): number {
   const o = p.ours;
   const total = o ? o.up + o.mid + o.down : 0;
   if (o && total) s += WEIGHTS.ours * Math.min(1, total / 4) * ((o.up + 0.5 * o.mid) / total - 0.5);
-  s -= WEIGHTS.distance * Math.min(1.5, distanceMeters(ctx.center, p) / RANGES[ctx.range].meters);
+  // In an area (Richmond), its middle isn't where anyone is: how far from it says nothing.
+  const reach = reachOf(ctx.center, ctx.range);
+  if (!reach.area) s -= WEIGHTS.distance * Math.min(1.5, distanceMeters(ctx.center, p) / reach.meters);
   const at = ctx.at ?? ctx.now;
   s -= WEIGHTS.wait * estimateWait(p, vancouverClock(at)).level;
   const last = minutesToLastOrder(p, ctx.now, at);
@@ -136,6 +217,7 @@ export function score(p: Place, ctx: ScoreContext): number {
   if (p.recommend) s += WEIGHTS.recommend;
   if (p.badges?.length) s += WEIGHTS.badges;
   if (n < FEW_RATINGS && !p.recommend) s -= WEIGHTS.fewRatings;
+  if (p.asked) s += WEIGHTS.asked * Math.max(0, 1 - (p.asked - 1) / 20);
   s += fitFor(p, ctx).points;
   return s;
 }
@@ -175,14 +257,11 @@ export function demotion(concerns: readonly Concern[]): number {
 export const TOP_COUNT = 6;
 export const MAX_PER_CUISINE = 2;
 
-export interface RankInput extends ScoreContext {
+export interface RankInput extends ScoreContext, Wishes {
   /** Already eligible (see eligible()). */
   places: Place[];
   /** Everyone's limits merged: what moves places down. */
   limits: Limits;
-  /** Round 1: how many people liked, and said no to, each cuisine. */
-  likes: Partial<Record<CuisineId, number>>;
-  bans: Partial<Record<CuisineId, number>>;
   /** How many make the top, and at most how many of one cuisine there when nobody liked anything. */
   top?: number;
   perCuisine?: number;
@@ -190,9 +269,11 @@ export interface RankInput extends ScoreContext {
 
 interface Scored {
   p: Place;
-  /** 0: a cuisine more people liked than refused; 1: the rest; 2: more refused than liked; 3: a severe allergy. */
+  /** 0: what the table wants; 1: the rest; 2: more refused than liked; 3: a severe allergy. */
   tier: number;
-  /** Likes minus refusals for its cuisines (moodFor). */
+  /** Open then, closing soon, closed. */
+  door: number;
+  /** What the table wants (moodFor's match) minus refusals. */
   net: number;
   /** Points off for the diet (demotion()). */
   down: number;
@@ -202,40 +283,47 @@ interface Scored {
 }
 
 /**
- * The higher tier first, the more-liked cuisine first, places for the occasion before the ones
- * plainly not, then the better score, more Google ratings, a fixed order.
+ * The higher tier first, a place the table named before any other, open before closed, the more-wanted
+ * first, places for the occasion before the ones plainly not, then the better score, more Google
+ * ratings, a fixed order.
  */
 const better = (a: Scored, b: Scored) =>
-  a.tier - b.tier || b.net - a.net || Number(a.off) - Number(b.off) || b.s - a.s || (b.p.ratings ?? 0) - (a.p.ratings ?? 0) || a.p.id.localeCompare(b.p.id);
+  a.tier - b.tier || Number(!a.p.named) - Number(!b.p.named) || Number(!!a.p.far) - Number(!!b.p.far) || a.door - b.door || b.net - a.net || Number(a.off) - Number(b.off) || b.s - a.s || (b.p.ratings ?? 0) - (a.p.ratings ?? 0) || a.p.id.localeCompare(b.p.id);
 
 /**
- * Every place, best first: the cuisines round 1 liked first (more 👍, higher), then the rest, then
+ * Every place, best first: what round 1 asked for first (more 👍, higher), then the rest, then
  * the ones it said no to, and places someone is severely allergic to the food of at the very bottom.
- * Within that, places for the occasion and the meal before the ones plainly not, then the score:
- * Google's rating, ours, distance, wait, the occasion, the diet. When nobody
- * liked anything, the top takes at most `perCuisine` of a cuisine so the first few are a real choice.
- * The same search gives the same list (nothing random).
+ * Within each, the ones open then come before the ones that aren't. Within that, places for the
+ * occasion and the meal before the ones plainly not, then the score: Google's rating, ours, distance,
+ * wait, the occasion, the diet. When the table asked for something, a closed place nobody asked for is
+ * only in the way, so it's left off. When nobody liked anything, the top takes at most `perCuisine` of
+ * a cuisine so the first few are a real choice. The same search gives the same list (nothing random).
  */
 export function rank(input: RankInput): string[] {
   const top = input.top ?? TOP_COUNT;
   const per = input.perCuisine ?? MAX_PER_CUISINE;
-  const scored: Scored[] = input.places
+  const at = input.at ?? input.now;
+  let scored: Scored[] = input.places
     .map((p) => {
       const concerns = check(p, input.limits).concerns;
       const severe = concerns.some((c) => c.k === "allergy" && c.level === "severe");
-      const mood = moodFor(p, input.likes, input.bans);
-      const net = mood.likes - mood.bans;
+      const mood = moodFor(p, input);
       const down = demotion(concerns);
       const off = !!fitFor(p, input).off;
-      return { p, tier: severe ? 3 : net > 0 ? 0 : net < 0 ? 2 : 1, net, down, off, s: score(p, input) - down };
+      const tier = severe ? 3 : mood.wanted ? 0 : mood.bans > mood.likes ? 2 : 1;
+      return { p, tier, door: DOOR_ORDER[doorOf(p, input.now, at)], net: mood.match - mood.bans, down, off, s: score(p, input) - down };
     })
     .sort(better);
+  if (wantsSomething(input)) {
+    const useful = scored.filter((x) => x.tier === 0 || !x.door);
+    if (useful.length) scored = useful;
+  }
   if (scored.some((x) => x.tier === 0)) return scored.map((x) => x.p.id);
   const head: Scored[] = [];
   const count = new Map<CuisineId, number>();
   for (const x of scored) {
     if (head.length >= top) break;
-    if (x.tier > 1 || x.down > 0 || x.off || (count.get(x.p.cuisine) ?? 0) >= per) continue;
+    if (x.tier > 1 || x.door || x.down > 0 || x.off || (count.get(x.p.cuisine) ?? 0) >= per) continue;
     head.push(x);
     count.set(x.p.cuisine, (count.get(x.p.cuisine) ?? 0) + 1);
   }
@@ -273,6 +361,8 @@ export function reasonsFor(p: Place, c: ReasonContext): Reason[] {
   if (o && total >= 3 && o.up / total >= 0.7) out.push("fans");
   if ((p.rating ?? 0) >= 4.5 && (p.ratings ?? 0) >= 200) out.push("topRated");
   if (c.limits.budget > 0 && p.price !== undefined && p.price <= c.limits.budget) out.push("budget");
-  if (travelMinutes(distanceMeters(c.center, p), RANGES[c.range].drive) <= 10) out.push("near");
+  const reach = reachOf(c.center, c.range);
+  // Ten minutes on foot is close by; by car it takes five to be worth saying.
+  if (!reach.area && travelMinutes(distanceMeters(c.center, p), reach.drive) <= (reach.drive ? 5 : 10)) out.push("near");
   return out.slice(0, 3);
 }

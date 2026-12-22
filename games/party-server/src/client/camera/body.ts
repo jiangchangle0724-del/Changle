@@ -224,6 +224,17 @@ export function playerBody(lm: readonly Landmark[]): Body | null {
   return b.sure[N - 1]! > 0.2 ? b : null;
 }
 
+/** Both wrists over the head (y goes down in a picture), elbows up at the shoulders or higher. */
+export function raised(lm: readonly Landmark[]): boolean {
+  const seen = (i: number) => (lm[i]?.visibility ?? 1) > 0.4;
+  if (![0, 11, 12, 15, 16].every(seen)) return false;
+  const neck = (lm[11]!.y + lm[12]!.y) / 2;
+  const head = neck - lm[0]!.y;
+  if (head <= 0) return false;
+  const over = lm[0]!.y - 0.45 * head;
+  return lm[15]!.y < over && lm[16]!.y < over && lm[13]!.y < neck + 0.35 * head && lm[14]!.y < neck + 0.35 * head;
+}
+
 // ---------- a player on the TV
 
 /** The joints the TV draws a camera player with (coach/crowd.ts): the head, then each pair right before left. */

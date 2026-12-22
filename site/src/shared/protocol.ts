@@ -214,6 +214,8 @@ export type TruthView = {
   prompt: T | null;
   /** how often the bottle has picked each player this game: the spinning phone evens it out */
   picked?: Record<string, number>;
+  /** ...and what those who came later start level with (shared/truthFair.ts) */
+  head?: Record<string, number>;
   /** 听天由命: truth or dare was left to chance */
   rand?: boolean;
   /** the card on the table is one the table wrote */
@@ -323,6 +325,8 @@ export const DRAW_GUESS_MAX = 40;
 /** 你画我猜: one round's clock, online as on one phone (the game's card says a minute). */
 export const DRAW_ROUND_MS = 60_000;
 
+/** One of the three orders a king may pick from (its words still have {a} {b} {c} in them). */
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string };
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -331,12 +335,30 @@ export type KingView = {
   ready: string[];
   pulledIds: string[];
   king: string | null;
-  cmd: { text: T; nums: number[] } | null;
+  /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words */
+  cmd: { text: T; nums: number[]; raw?: T; toy?: string; own?: boolean } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
   pulled: boolean;
   count: number;
+  // since King's Game 2.0 (a page that's newer than the server finds these missing)
+  /** which hand this is: every deal is a new one, a round dealt again too */
+  deal?: number;
+  /** when this phase began (the room's clock): every screen plays the same show from it */
+  at?: number;
+  /** which slip each one pulled; there's one more slip than players, and the last is the king's own number */
+  slots?: Record<string, number>;
+  slips?: number;
+  heat?: 1 | 2 | 3;
+  /** the three orders, on the king's phone only */
+  offer?: KingOffer[] | null;
+  /** who holds the numbers called, in the order they were called */
+  called?: { n: number; id: string }[];
+  /** the last revolt this round: the crown tossed between the king and one who won't */
+  revolt?: { who: string; wins: boolean; at: number } | null;
+  /** the king of the hand before */
+  last?: string | null;
 };
 
 /** 我从来没有 so far, per player, for the titles at the end: had done it, was the only one who had, the table's most-likely pick, ran out of fingers. */
@@ -384,14 +406,26 @@ export type DiceView = {
 };
 
 export type WheelSliceKind = "drink" | "safe" | "truth" | "dare" | "again" | "custom";
-export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind };
+/** `w`: how wide it is next to the others (data/wheel.ts WIDTHS); left out, 1 */
+export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind; w?: number };
 export type WheelView = {
   id: "wheel";
   turn: string;
   slices: WheelSliceView[];
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt";
+  /** fate: the disc has turned over to everyone's names, and a second spin picks one */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate";
   result: number | null;
   revealAt: number;
+  /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
+  spin: { from: number; speed: number; at: number } | null;
+  /** the names on the disc's other side, in order, and their own spin (from 0) */
+  fate: { list: string[]; speed: number; at: number; why: "pick" | "doer" } | null;
+  /** whose the card is, when a second spin picked someone other than the spinner */
+  doer: string | null;
+  /** who does what it says: the one who spun, or someone a second spin picks (the host sets it) */
+  who: "self" | "fate";
+  /** 再转一次: the same person spins again */
+  again: boolean;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
@@ -684,9 +718,12 @@ export type TuneView = {
 export type ESuit = "S" | "H" | "D" | "C";
 /** "9S", "10H", "JD", "QC", "KS", "AH" */
 export type ECard = string;
-export type EPlay = { seat: number; card: ECard };
+/** `hit`: how hard a person slammed it down, 0 to 1 (a flick of the finger; none for a tap) */
+export type EPlay = { seat: number; card: ECard; hit?: number };
 export type EBid = { seat: number; act: "pass" | "order" | "call"; suit?: ESuit; alone?: boolean };
 export type EuchreSeatView = { pid: string | null; bot: T | null };
+/** the whole game by seat: tricks taken, hands named trump, how many of those were made, all five alone */
+export type ETally = { taken: number[]; named: number[]; made: number[]; alone: number[] };
 export type EuchreView = {
   id: "euchre";
   phase: "setup" | "bid1" | "bid2" | "discard" | "play" | "trick" | "hand" | "end";
@@ -712,6 +749,13 @@ export type EuchreView = {
   winner: 0 | 1 | null;
   handNo: number;
   target: number;
+  /** the card turned up at the deal, all hand long (`upcard` is there only while it lies on the table) */
+  turned?: ECard | null;
+  /** every card of this hand's finished tricks, in the order they fell */
+  seen?: EPlay[];
+  /** what this seat threw away as the dealer: nobody else is told */
+  buried?: ECard | null;
+  tally?: ETally;
 };
 
 /**
@@ -950,7 +994,9 @@ export type DramaView = {
   acts?: {
     mode: "show" | "pk" | "classic" | "read";
     title: T;
-    cast: { pid: string; role: T }[];
+    cast: { pid: string; role: T; dress?: string }[];
+    /** a palace scene: whoever has no costume of their own wore the palace's */
+    palace?: boolean;
     culprit: string | null;
     caught: boolean;
     fooled: number;

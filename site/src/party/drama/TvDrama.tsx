@@ -1,17 +1,18 @@
 import { Check, Clapperboard, Eye, Feather, Film, Hand, Mic, Sparkles, Star } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { GROUPS, KINDS, pkStyle } from "../../data/drama";
-import { READ_PASS, readKind } from "../../data/dramaReadings";
+import { GROUPS, KINDS, pkStyle } from "../../data/dramaKit";
+import { READ_PASS, readKind } from "../../data/dramaReadingKinds";
 import { gsap, reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
 import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
-import { BRIEF_MS } from "../../shared/engine/games/drama";
+import { BRIEF_MS } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
-import { Bi, FacesIn, RoundTag, TvClock, TvPodium, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
+import { Bi, FacesIn, RoundTag, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TrophyArt, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
+import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
+import { useBook } from "./book";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
 import { moodFaces, revealMoods } from "./moods";
@@ -24,6 +25,7 @@ import { Ktv, ktvMs } from "./Ktv";
 import { colorOfSeat } from "./Puppet";
 import { useNarration } from "./narrator";
 import { TossLayer } from "./toss";
+import { CHAMPAGNE } from "./Gala";
 import { TvCeremony } from "./TvCeremony";
 import type { Clip } from "./replay";
 import { CameraPanel, RecLight, useCamera, useFilming, VoteReplay, type Camera } from "./TvReplay";
@@ -32,8 +34,6 @@ import "../../styles/drama.css";
 import "../../styles/tv-drama.css";
 
 const VOTE_MS = 50_000;
-/** the confetti when the culprit is caught: champagne, cream, rose, moon */
-const CHAMPAGNE = ["#ffcf6b", "#fff1c9", "#ff9cc5", "#f5f4fd"];
 
 /**
  * 戏精大赏 on the big screen: the theatre. The playbill and who plays whom while the actors read
@@ -46,6 +46,8 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const { zh } = useLang();
   const { seat, name, players } = useSeats();
   const { now } = useRoom();
+  // every scene's lines: they come once this screen is in
+  useBook(`${v.round}|${v.phase}`);
   // everyone on stage is a puppet in their role's costume (or their own drawn figure)
   const actors: Actor[] = v.cast.map((c) => {
     const s = seat(c.pid);
@@ -129,7 +131,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
       {v.phase === "vote" && <Vote v={v} sound={sound} />}
       {v.phase === "reveal" && v.result && !v.own?.writing && <Truths v={v} actors={actors} />}
       {v.phase === "vote" && cam.state === "on" && <VoteReplay v={v} cam={cam} onPlaying={setReplaying} />}
-      {v.phase === "end" && <TvCeremony v={v} sound={sound} podium={<Finale v={v} sound={sound} />} clips={clips} onReplay={setReplaying} />}
+      {v.phase === "end" && <TvCeremony v={v} sound={sound} clips={clips} onReplay={setReplaying} />}
     </TvShow>
   );
 }
@@ -274,7 +276,7 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
   return (
     <>
       <div className="tvd-theatre is-setup">
-        <Posters mode={showOf(v)} />
+        <Posters mode={showOf(v)} big />
       </div>
       <aside className="tvd-side tvd-bill">
         <p className="tvd-act">{zh ? "今晚上演" : "Tonight"}</p>
@@ -797,35 +799,4 @@ function Outcome({ v, actors }: { v: DramaView; actors: Actor[] }) {
       </p>,
     );
   return <div className="tvd-outcome">{lines}</div>;
-}
-
-/* ------------------------------------------------------------------ the curtain call */
-
-function Finale({ v, sound }: { v: DramaView; sound: boolean }) {
-  const { zh } = useLang();
-  const { players, seat } = useSeats();
-  const ids = [...new Set([...players.map((s) => s.id), ...Object.keys(v.scores)])];
-  const rows = ids
-    .map((id) => seat(id))
-    .filter((s): s is NonNullable<typeof s> => !!s)
-    .map((s) => ({
-      seat: s,
-      score: v.scores[s.id] ?? 0,
-      note: v.awards[s.id] ? (
-        <span className="tvd-awards">
-          <span className="tvd-trophy-mini" aria-hidden="true">
-            <TrophyArt />
-          </span>
-          {zh ? `最佳演员 ×${v.awards[s.id]}` : `Best actor ×${v.awards[s.id]}`}
-        </span>
-      ) : undefined,
-    }));
-  return (
-    <div className="tvd-finale">
-      <h1 className="tvd-finale-title">
-        <Bi t={{ zh: "今晚的影帝影后", en: "Tonight's stars" }} />
-      </h1>
-      <TvPodium rows={rows} unit={zh ? "分" : "pts"} sound={sound} className="tvd-podium" />
-    </div>
-  );
 }

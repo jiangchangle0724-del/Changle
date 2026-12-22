@@ -49,8 +49,21 @@ export function SwipeDeck(p: {
   const card = p.cards[index];
   const id = card?.place.id;
   const canVeto = p.veto === null;
-  const el = (cardId: string | undefined) => (cardId ? stack.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(cardId)}"]`) ?? null : null);
-  const size = () => ({ w: stack.current?.offsetWidth || 360, h: stack.current?.offsetHeight || 420 });
+  /** The cards on the page by their place, and each one's three stamps: found once, moved every frame. */
+  const els = useRef(new Map<string, HTMLElement>());
+  const el = (cardId: string | undefined) => (cardId ? els.current.get(cardId) ?? null : null);
+  /** The deck's size, read when it's drawn or changes: read between two moves, it would make the phone lay the page out again for each. */
+  const box = useRef({ w: 360, h: 420 });
+  const size = () => box.current;
+  useLayoutEffect(() => {
+    const at = stack.current;
+    if (!at) return;
+    const measure = () => (box.current = { w: at.offsetWidth || 360, h: at.offsetHeight || 420 });
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(at);
+    return () => seen.disconnect();
+  }, []);
 
   /** The cards underneath come up as the top one goes: 0 at rest, 1 when it's gone. */
   const raise = (k: number) => {
@@ -66,9 +79,12 @@ export function SwipeDeck(p: {
     target.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0) rotate(${(x / w) * (low ? -11 : 11)}deg)` : "";
     const up = -y > Math.abs(x);
     const far = (n: number) => String(Math.min(1, Math.max(0, n / (w * 0.28))));
-    target.style.setProperty("--like", up ? "0" : far(x));
-    target.style.setProperty("--skip", up ? "0" : far(-x));
-    target.style.setProperty("--veto", up ? far(-y) : "0");
+    stamp(target, up ? "0" : far(x), up ? "0" : far(-x), up ? far(-y) : "0");
+  };
+  /** How much of each stamp shows: 想去, 跳过, 否决, in the order they're on the card. */
+  const stamp = (target: HTMLElement, ...show: string[]) => {
+    const marks = target.querySelectorAll<HTMLElement>(":scope > .deck-stamp");
+    show.forEach((o, i) => marks[i] && (marks[i].style.opacity = o));
   };
   const show = (x: number, y: number) => {
     Object.assign(pos.current, { x, y });
@@ -105,9 +121,7 @@ export function SwipeDeck(p: {
       // The stamp stays on what was decided while it flies.
       const mark = (x: number, y: number) => {
         place(target, x, y, from.low);
-        target.style.setProperty("--like", action === "approve" ? "1" : "0");
-        target.style.setProperty("--skip", action === "skip" ? "1" : "0");
-        target.style.setProperty("--veto", action === "veto" ? "1" : "0");
+        stamp(target, action === "approve" ? "1" : "0", action === "skip" ? "1" : "0", action === "veto" ? "1" : "0");
       };
       const now = { ...from };
       setFlying((f) => [...f, id]);
@@ -222,6 +236,7 @@ export function SwipeDeck(p: {
               <div
                 key={cid}
                 data-card={cid}
+                ref={(node) => void (node ? els.current.set(cid, node) : els.current.delete(cid))}
                 class={`deck-card${top ? " top" : out ? " out" : " under"}`}
                 aria-hidden={top ? undefined : "true"}
                 aria-describedby={top ? "deck-hint" : undefined}

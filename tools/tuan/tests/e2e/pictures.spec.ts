@@ -131,8 +131,11 @@ test("the first visit still fades in a new cover", async ({ page }) => {
 
 test("a merchant's pointer-down preloads no pictures", async ({ page }) => {
   await page.addInitScript(token => localStorage.setItem("changle.session", token), SESSION.leader);
-  await page.goto("/tuan/my");
+  await page.goto("/tuan/my/shop");
   const link = page.locator(`a[href="/tuan/my/s/${slug}"]`).first();
+  await expect(link).toBeVisible();
+  // (the shop's own cover and logo, on this page)
+  await page.waitForLoadState("networkidle");
   const asked: string[] = [];
   page.on("request", request => { if (request.url().includes("/tuan/img/")) asked.push(request.url()); });
   const read = page.waitForResponse("**/tuan/api/my/shops/" + slug);

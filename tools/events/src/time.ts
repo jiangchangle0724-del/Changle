@@ -4,7 +4,8 @@
 
 export const TZ = "America/Vancouver";
 
-const fmt = new Intl.DateTimeFormat("en-CA", {
+// (PURE: the phone's script, which only adds days here, leaves it out: its own time zones may be old)
+const fmt = /* @__PURE__ */ new Intl.DateTimeFormat("en-CA", {
   timeZone: TZ,
   hourCycle: "h23",
   year: "numeric",
