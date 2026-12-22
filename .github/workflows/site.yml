@@ -16,6 +16,10 @@ on:
   pull_request:
     paths: ["site/**", ".github/workflows/site.yml"]
 
+# (a job reads the code, and changes nothing in the repository)
+permissions:
+  contents: read
+
 # One run per change: a branch's pushes are checked through its pull request, and main after each
 # merge (each push used to run twice, once for the push and once for the PR). A newer push to the
 # same pull request stops the older run.
@@ -93,8 +97,11 @@ jobs:
       - run: npx tsx tests/limbo-replay.test.ts
       - run: npx tsx tests/handoff.test.ts
       - run: npx tsx tests/finance.test.ts
+      - run: npx tsx tests/door.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/hub.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/passkeys.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/events.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-line.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts

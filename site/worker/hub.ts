@@ -10,6 +10,7 @@ import { cleanChoices, type Choices } from "../src/shared/draw";
 import { cleanScene } from "../src/shared/dramaScene";
 import { checkLook } from "../src/shared/figureLook";
 import { COPY_LIMIT, COPY_MAX, emptyCopy, type CopyEdit, type CopyMap } from "../src/shared/copy";
+import { giveCode, googleTables, printOf, take, tie, TIE, tieOf, tiedTo, untie, waitForMail, type Claims } from "./googleIn";
 import { goneTables, heldUntil, nextDue, noteGone, noteHeld, sendGone } from "./goneNotices";
 import { accountsThere, appsUsed, forgetHandoffs, giveHandoff, handoffTables, redeemHandoff } from "./handoffCodes";
 import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL_RE, emailTables, forgetEmail, makeEmail, nextPending, pendingOf, postponeDue, recentOld, startEmail, takeDue } from "./emailChange";
@@ -17,6 +18,7 @@ import { eraseArgs, eraseFull, eraseSent, eraseTables, forgetErase, noteErase, t
 import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession, deletePendingOf, deletesAfterPause, deleteTables, dueDeletes, nextDelete, postponeDeletes, putOffDelete } from "./deleteWait";
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
+import { ask as askPasskey, check as checkPasskey, didOf, FRESH, hasKeys, holds, keep as keepPasskey, keysOf, lastNotes, LOCAL_PAGES, logTable, note, passkeyTables, remove as removePasskey, RP_ID, ticket, UNLOCKED_FOR, use as usePasskey } from "./passkeys";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
 import { aiSongs } from "./aiSongs";
@@ -27,6 +29,8 @@ import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
 import { checkToy, type Toy } from "../src/shared/toy";
 import { hideToy, keepToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
+import { doorsFrom, isDoor, type Doors } from "../src/shared/doors";
+import { GIFT_AFTER, isAge, isBirthday, isBirthMonth, monthNow } from "../src/shared/profile";
 
 /** The tables (Room objects), reached by code: the hub asks one to let someone go, or to close. */
 type RoomRpc = { adminKick(pid: string, ban: boolean): Promise<boolean>; pauseAll(keepUid: string): Promise<void> };
@@ -39,6 +43,8 @@ export type HubEnv = AiEnv & {
   CONTACT_EMAIL?: string;
   /** the owner: the back office, and the only one let in while the site is paused */
   MASTER_EMAIL?: string;
+  /** "1": the owner lost every passkey, so his sign-in opens the back office again until he has added a new one (passkeys.ts) */
+  PASSKEYS_OFF?: string;
   DEV_SHOW_CODES?: string;
   /** how many mails Resend may send in a day, all together (100 on its free plan): signGates.ts shares them out */
   MAILS_A_DAY?: string;
@@ -114,7 +120,8 @@ type Limit = { n: number; until: number };
 type Row = Record<string, SqlStorageValue>;
 type LiveRoom = { code: string; game: string; screens: number; at: number; seats: { pid: string; name: string; on: boolean; uid?: string }[] };
 /** `perks`: rewards on the account ("wish": a game they wished for went live: a gold frame, limited outfits). */
-type U = { id: string; email: string; name: string; phone: string; city: string; gender: string; bio: string; av: number; ac: number; handle: string; created_at: number; last_seen: number; banned: boolean; perks: string[] };
+/** `age`: a band, "" from before it was asked; `birthday`: "03-07" or "", and since when (src/shared/profile.ts) */
+type U = { id: string; email: string; name: string; phone: string; city: string; gender: string; bio: string; av: number; ac: number; handle: string; created_at: number; last_seen: number; banned: boolean; perks: string[]; age: string; birthday: string; birthdayAt: number };
 
 function asUser(r: Row): U {
   return {
@@ -135,6 +142,9 @@ function asUser(r: Row): U {
     perks: String(r.perks ?? "")
       .split(",")
       .filter(Boolean),
+    age: String(r.age ?? ""),
+    birthday: String(r.birthday ?? ""),
+    birthdayAt: Number(r.birthday_at ?? 0),
   };
 }
 
@@ -231,8 +241,14 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE TABLE IF NOT EXISTS codes (email TEXT PRIMARY KEY, hash TEXT NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL)`);
     this.sql.exec(`DELETE FROM codes WHERE expires < ?`, Date.now());
     q(`CREATE TABLE IF NOT EXISTS tickets (hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL)`);
+    // `google`: the Google account it's for, tied to the new account (googleIn.ts)
+    if (!this.sql.exec(`PRAGMA table_info(tickets)`).toArray().some((r) => r.name === "google")) q(`ALTER TABLE tickets ADD COLUMN google TEXT NOT NULL DEFAULT ''`);
     q(`CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER NOT NULL, expires INTEGER NOT NULL)`);
     q(`CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`);
+    // `strong`: until when a passkey has opened the owner's rights on that phone (passkeys.ts)
+    if (!this.sql.exec(`PRAGMA table_info(sessions)`).toArray().some((r) => r.name === "strong")) q(`ALTER TABLE sessions ADD COLUMN strong INTEGER NOT NULL DEFAULT 0`);
+    passkeyTables(this.sql);
+    logTable(this.sql);
     q(`CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, status TEXT NOT NULL, by TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (a, b))`);
     q(`CREATE INDEX IF NOT EXISTS friends_b ON friends (b)`);
     q(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, a TEXT NOT NULL, b TEXT NOT NULL, from_id TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, read_at INTEGER)`);
@@ -248,6 +264,12 @@ export class Hub extends DurableObject<HubEnv> {
     if (!ucols.includes("banned")) q(`ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0`);
     // rewards on an account, comma-separated (see U.perks)
     if (!ucols.includes("perks")) q(`ALTER TABLE users ADD COLUMN perks TEXT NOT NULL DEFAULT ''`);
+    if (!ucols.includes("age")) q(`ALTER TABLE users ADD COLUMN age TEXT NOT NULL DEFAULT ''`);
+    if (!ucols.includes("birthday")) q(`ALTER TABLE users ADD COLUMN birthday TEXT NOT NULL DEFAULT ''`);
+    if (!ucols.includes("birthday_at")) q(`ALTER TABLE users ADD COLUMN birthday_at INTEGER NOT NULL DEFAULT 0`);
+    // a birthday month's free membership, one a year (giftOf)
+    q(`CREATE TABLE IF NOT EXISTS birthday_gifts (user_id TEXT NOT NULL, year TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, year))`);
+    googleTables(this.sql);
     q(`CREATE TABLE IF NOT EXISTS bans (k TEXT PRIMARY KEY, note TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`);
     q(`CREATE TABLE IF NOT EXISTS devices (user_id TEXT NOT NULL, device TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, device))`);
     q(`CREATE TABLE IF NOT EXISTS rooms_live (code TEXT PRIMARY KEY, game TEXT NOT NULL, seats TEXT NOT NULL, screens INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)`);
@@ -341,20 +363,23 @@ export class Hub extends DurableObject<HubEnv> {
     const b = (c.body ?? {}) as Record<string, unknown>;
     if (path === "/ev" && m === "POST") return recordEvent(this.sql, c.ip, b);
     const me = c.token ? await this.session(c.token) : null;
-    const master = !!me && this.isMaster(me);
+    // `owner`: it's his account (let in while the site is paused, no limits on the AI). `master`: and
+    // his rights are open on this phone (see `unlocked`): nobody else's data or pages without that
+    const owner = !!me && this.isMaster(me);
+    const master = owner && (await this.unlocked(me, c.token));
     // signing in, the pictures of people's faces, and cancelling a waiting email change or deletion
     // (so a pause or a banned phone can't keep an owner from it) stay open; the rest is shut to a
     // banned phone, and to everyone but the owner while the site is paused
     const open = path.startsWith("/auth/") || ["/email/cancel", "/me/email/cancel", "/delete/cancel", "/me/delete/cancel"].includes(path) || /^\/(avatar|figure)\/u[a-z0-9]{6,20}(\/cut)?$/.test(path);
-    if (!master && !open) {
+    if (!owner && !open) {
       if (c.device && this.isBanned(`d:${c.device}`)) return err(403, "banned");
       if (this.paused) return err(503, "paused");
     }
     if (path === "/ai/flag" && m === "POST") return flagCard(this.sql, c.device, b, Date.now());
-    if (path === "/ai/status" && m === "GET") return aiCards(this.sql, this.env, me?.id, master, c.device, null, Date.now());
-    if (path === "/ai/cards" && m === "POST") return aiCards(this.sql, this.env, me?.id, master, c.device, b, Date.now());
-    if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, master, c.device, b, Date.now());
-    if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, master, c.device, b, Date.now());
+    if (path === "/ai/status" && m === "GET") return aiCards(this.sql, this.env, me?.id, owner, c.device, null, Date.now());
+    if (path === "/ai/cards" && m === "POST") return aiCards(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----
@@ -371,6 +396,7 @@ export class Hub extends DurableObject<HubEnv> {
     mm = /^\/wishes\/(\d+)$/.exec(path);
     if (mm && (m === "PUT" || m === "DELETE")) {
       if (!me || !this.isAdmin(me)) return err(403, "forbidden");
+      if (owner && !master) return err(403, "locked");
       const id = Number(mm[1]);
       if (m === "DELETE") this.sql.exec(`UPDATE wishes SET hidden = 1 WHERE id = ?`, id);
       else {
@@ -389,7 +415,8 @@ export class Hub extends DurableObject<HubEnv> {
     // ---- sign in ----
     if (path === "/auth/code" && m === "POST") return this.sendCode(b, c);
     if (path === "/auth/verify" && m === "POST") return this.verify(b, c);
-    if (path === "/auth/signup" && m === "POST") return this.signup(String(b.ticket ?? ""), b, c.phone);
+    if (path === "/auth/google" && m === "POST") return this.googleIn(b, c);
+    if (path === "/auth/signup" && m === "POST") return this.signup(String(b.ticket ?? ""), b, c);
     // a deletion waiting its 7 days, cancelled by the link mailed to the account's address, and a
     // change waiting its three days, by the one mailed to the address the account has now (only a
     // link that matches nothing counts toward the limit: 20 an hour from one IP)
@@ -476,19 +503,43 @@ export class Hub extends DurableObject<HubEnv> {
     this.sql.exec(`UPDATE users SET last_seen = ? WHERE id = ?`, Date.now(), me.id);
 
     // ---- the owner's back office ----
-    if (path.startsWith("/admin/")) return master ? this.admin(me, c, path, b) : err(403, "forbidden");
+    if (path.startsWith("/admin/")) {
+      if (!master) return err(403, owner ? "locked" : "forbidden");
+      const r = await this.admin(me, c, path, b);
+      if (m !== "GET" && r.status === 200) note(this.sql, { ...didOf(path, b, (email) => this.userByEmail(email)?.id ?? ""), place: c.place });
+      return r;
+    }
+    // ---- passkeys: the lock on the back office (passkeys.ts) ----
+    if (path.startsWith("/me/passkeys")) return owner ? this.passkeyRoute(me, master, c, path, b) : err(403, "forbidden");
 
     // ---- me ----
-    if (path === "/me" && m === "GET") return ok({ user: this.selfView(me) });
+    if (path === "/me" && m === "GET") return ok({ user: this.selfView(me, master) });
+    // the birthday month's free membership, asked for (one a year)
+    if (path === "/me/birthday" && m === "POST") {
+      // (once a year for a mailbox too: an account made again with it that year has had it. What's kept
+      // of the address is a mark nobody can read, and it goes with the year)
+      const mark = `e:${await sha(`${this.pepper}|gift|${me.email}`)}`;
+      const now = Date.now();
+      const year = monthNow(now)[0];
+      if (this.giftOf(me, now) !== "ready" || this.one(`SELECT 1 AS x FROM birthday_gifts WHERE user_id = ? AND year = ?`, mark, year)) return err(400, "not-now");
+      const r = grant(this.sql, me.id, { months: 1 }, "生日", "birthday", now);
+      if ("error" in r) return err(400, r.error);
+      this.sql.exec(`DELETE FROM birthday_gifts WHERE year < ?`, year);
+      for (const who of [me.id, mark]) this.sql.exec(`INSERT INTO birthday_gifts (user_id, year, at) VALUES (?, ?, ?)`, who, year, now);
+      return ok({ user: this.selfView(me, master) });
+    }
     // your membership and the free uses left of each counted tool
-    if (path === "/me/member" && m === "GET") return ok({ ...this.memberView(me, master), lifeLeft: lifeLeft(this.sql) });
+    if (path === "/me/member" && m === "GET") return ok({ ...this.memberView(me, owner), lifeLeft: lifeLeft(this.sql) });
     // ---- paying for a membership (worker/stripe.ts): Checkout, the billing page, back from paying ----
-    if (path.startsWith("/stripe/")) return this.stripeRoute(me, master, c, path, b);
+    if (path.startsWith("/stripe/")) return this.stripeRoute(me, owner, c, path, b);
     if (path === "/me" && m === "PUT") {
       const p = profileFields(b);
       if ("error" in p) return err(400, p.error);
-      this.sql.exec(`UPDATE users SET name = ?, phone = ?, city = ?, gender = ?, bio = ?, ac = ? WHERE id = ?`, p.name, p.phone, p.city, p.gender, p.bio, p.ac, me.id);
-      return ok({ user: this.selfView(this.userById(me.id)!) });
+      // (a birthday told once stays as it is)
+      if (p.birthday && me.birthday && p.birthday !== me.birthday) return err(400, "birthday-kept");
+      this.sql.exec(`UPDATE users SET name = ?, phone = ?, city = ?, gender = ?, bio = ?, ac = ?, age = ? WHERE id = ?`, p.name, p.phone, p.city, p.gender, p.bio, p.ac, p.age || me.age, me.id);
+      if (p.birthday && !me.birthday) this.sql.exec(`UPDATE users SET birthday = ?, birthday_at = ? WHERE id = ?`, p.birthday, Date.now(), me.id);
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // 换邮箱: a code to the new address; typed back, the account's email changes and the old address is told
     if (path === "/me/email" && m === "POST") return this.emailStart(me, String(b.email ?? ""), c.ip, b.lang === "en" ? "en" : "zh");
@@ -496,18 +547,22 @@ export class Hub extends DurableObject<HubEnv> {
     // a deletion waiting its 7 days, cancelled from one of the account's phones
     if (path === "/me/delete/cancel" && m === "POST") {
       if (cancelDelete(this.sql, me.id)) this.push(me.id, { t: "me" });
-      return ok({ user: this.selfView(me) });
+      return ok({ user: this.selfView(me, master) });
     }
     // a change waiting its three days, cancelled from one of the account's phones
     if (path === "/me/email/cancel" && m === "POST") {
       if (cancelPending(this.sql, me.id)) this.push(me.id, { t: "me" });
-      return ok({ user: this.selfView(me) });
+      return ok({ user: this.selfView(me, master) });
     }
     // the account's phones signed in before this one, signed out (this one stays; see signOutOlder)
     if (path === "/me/sessions/others" && m === "POST") {
       const r = this.signOutOlder(me.id, await sha(c.token));
-      return ok({ ...r, user: this.selfView(me) });
+      // (nor does a Google account get in by an old tie: the next time with Google starts from the address)
+      untie(this.sql, me.id);
+      return ok({ ...r, user: this.selfView(me, master) });
     }
+    // (a sign-in alone can't take the owner's account away, and its keys with it)
+    if (path === "/me" && m === "DELETE" && owner && !master) return err(403, "locked");
     if (path === "/me" && m === "DELETE") {
       // an account that has used MoneyLens waits 7 days (deleteWait.ts): its address hears at once,
       // with a link that cancels it, and every phone signed in to it shows it; any other goes now
@@ -522,7 +577,7 @@ export class Hub extends DurableObject<HubEnv> {
           this.kickNotices();
         }
         this.push(me.id, { t: "me" });
-        return ok({ waiting: true, user: this.selfView(me) });
+        return ok({ waiting: true, user: this.selfView(me, master) });
       }
       this.deleteUser(me.id);
       return ok({ ok: true });
@@ -537,7 +592,7 @@ export class Hub extends DurableObject<HubEnv> {
       this.sql.exec(`UPDATE users SET av = ABS(av) + 1 WHERE id = ?`, me.id);
       this.sql.exec(`UPDATE figures SET shown = 0 WHERE user_id = ?`, me.id);
       hideToy(this.sql, me.id);
-      return ok({ user: this.selfView(this.userById(me.id)!) });
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // your 公仔, dressed and photographed on the phone (src/account/toy/pictures.ts): the face you show from now on
     if (path === "/me/toy" && m === "PUT") {
@@ -549,7 +604,7 @@ export class Hub extends DurableObject<HubEnv> {
       if (!["image/jpeg", "image/webp", "image/png"].includes(mime) || !isImage(full) || !isImage(round)) return err(400, "type");
       if (!this.allow(`toy:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
       keepToy(this.sql, me.id, { toy: checkToy(b.toy), full, round, mime, cut: this.cutOf(b) }, Date.now());
-      return ok({ user: this.selfView(this.userById(me.id)!) });
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // the faces you have and aren't showing, small, to pick from (nobody else can ask for these)
     if (path === "/me/faces" && m === "GET") {
@@ -558,7 +613,7 @@ export class Hub extends DurableObject<HubEnv> {
     }
     if (path === "/me/toy/use" && m === "POST") {
       if (!showToy(this.sql, me.id)) return err(404, "none");
-      return ok({ user: this.selfView(this.userById(me.id)!) });
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     if (path === "/me/figure" && m === "PUT") {
       // an AI drawing the player chose: the whole figure and its round crop, both made on the phone
@@ -586,7 +641,7 @@ export class Hub extends DurableObject<HubEnv> {
       this.showFigure(me.id);
       // choosing a drawing is this month's AI avatar
       if (!this.drawsFree(me)) this.monthDone(`e:${me.email}`);
-      return ok({ user: this.selfView(this.userById(me.id)!) });
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // a figure saved before figures were cut out: the phone cuts it out now (no drawing counted)
     if (path === "/me/figure/cut" && m === "PUT") {
@@ -595,7 +650,7 @@ export class Hub extends DurableObject<HubEnv> {
       if (!this.one(`SELECT user_id FROM figures WHERE user_id = ?`, me.id)) return err(404, "none");
       if (!this.allow(`av:${me.id}`, 20, 3600_000)) return err(429, "slow-down");
       this.sql.exec(`UPDATE figures SET cut = ?, cut_mime = ?, ver = ver + 1 WHERE user_id = ?`, cut.bytes, cut.mime, me.id);
-      return ok({ user: this.selfView(this.userById(me.id)!) });
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // your own figure, whole (the phone cuts it out from this)
     if (path === "/me/figure/full" && m === "GET") {
@@ -608,7 +663,7 @@ export class Hub extends DurableObject<HubEnv> {
       this.sql.exec(`UPDATE figures SET shown = 1 WHERE user_id = ?`, me.id);
       hideToy(this.sql, me.id);
       this.showFigure(me.id);
-      return ok({ user: this.selfView(this.userById(me.id)!) });
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // the 3D figure's look, kept on the account (the phone keeps it too, and sends it up a moment after each change)
     if (path === "/me/look" && m === "GET") {
@@ -628,7 +683,7 @@ export class Hub extends DurableObject<HubEnv> {
       this.sql.exec(`UPDATE figures SET shown = 0 WHERE user_id = ?`, me.id);
       hideToy(this.sql, me.id);
       this.sql.exec(`UPDATE users SET av = -ABS(av) WHERE id = ?`, me.id);
-      return ok({ user: this.selfView(this.userById(me.id)!) });
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // ---- 戏精大赏: a scene for everyone, which waits for the owner's yes ----
     if (path === "/scenes" && m === "POST") {
@@ -834,6 +889,106 @@ export class Hub extends DurableObject<HubEnv> {
     return !!m && u.email === m;
   }
 
+  /** Whether this account's rights wait behind a passkey. (PASSKEYS_OFF=1: every key was lost, see passkeys.ts.) */
+  private locks(uid: string) {
+    return this.env.PASSKEYS_OFF !== "1" && hasKeys(this.sql, uid);
+  }
+
+  /** The owner's rights on the phone that asks: open once his passkey opened them there, for a day; open to his sign-in alone while he has no passkey. */
+  private async unlocked(me: U, token: string) {
+    if (!this.locks(me.id)) return true;
+    return Number(this.one(`SELECT strong FROM sessions WHERE hash = ?`, await sha(token))?.strong ?? 0) > Date.now();
+  }
+
+  /**
+   * The keys to the back office. The first is added right after signing in with a code from the
+   * mailbox (a stolen session can't lock him out); the next ones, and taking one off, with the word a
+   * key just used was answered with (`ticket`).
+   */
+  private async passkeyRoute(me: U, open: boolean, c: Call, path: string, b: Record<string, unknown>): Promise<Reply> {
+    const what = path.slice("/me/passkeys".length);
+    const now = Date.now();
+    const h = await sha(c.token);
+    if (what === "" && c.method === "GET") {
+      const locked = this.locks(me.id);
+      // (a phone still locked learns only that)
+      if (!open) return ok({ keys: [], locked, open, phones: 0, log: [] });
+      const phones = Number(this.one(`SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires > ?`, me.id, now)?.n ?? 0);
+      return ok({ keys: keysOf(this.sql, me.id), locked, open, phones, log: this.ownerLog() });
+    }
+    if (c.method !== "POST") return err(404, "none");
+    // (each phone on its own, so one that's been taken can't use up the tries of the others)
+    if (!this.allow(`pk:${h}`, 40, 600_000)) return err(429, "slow-down");
+    /** may this phone change the keys, as things are now? */
+    const mayChange = (spend: boolean) => (this.locks(me.id) ? holds(this.sql, me.id, h, b.ticket, spend) : Date.now() - Number(this.one(`SELECT created_at FROM sessions WHERE hash = ?`, h)?.created_at ?? 0) < FRESH);
+    const refused = () => err(403, !this.locks(me.id) ? "fresh" : open ? "again" : "locked");
+    const unlock = () => this.sql.exec(`UPDATE sessions SET strong = ? WHERE hash = ?`, now + UNLOCKED_FOR, h);
+    // (a page on this computer only when the server runs on it too)
+    const local = this.env.DEV_SHOW_CODES === "1";
+    if (what === "/ask") {
+      const adding = b.what === "add";
+      if (adding && !mayChange(false)) return refused();
+      const rp = local && typeof b.site === "string" && LOCAL_PAGES.test(b.site) ? new URL(b.site).hostname : RP_ID;
+      const r = askPasskey(this.sql, me, h, adding ? "add" : "use", rp, now);
+      return "error" in r ? err(r.error === "slow-down" ? 429 : 400, String(r.error)) : ok(r);
+    }
+    if (what === "/add") {
+      if (!mayChange(false)) return refused();
+      const key = await checkPasskey(this.sql, me.id, h, b, local, now);
+      if (!key) return err(400, "refused");
+      if (!mayChange(true)) return refused();
+      // (named after the phone it's made on: the last part of "Vancouver, CA · iPhone Safari")
+      const name = (c.place ?? "").split(" · ").at(-1) ?? "";
+      if (!keepPasskey(this.sql, me.id, key, name, now)) return err(400, "refused");
+      unlock();
+      this.keyNote(me, "add", name, c.place ?? "");
+      this.push(me.id, { t: "me" });
+      return ok({ user: this.selfView(me, true) });
+    }
+    if (what === "/use") {
+      if (!(await usePasskey(this.sql, me.id, h, b, local, now))) return err(403, "refused");
+      unlock();
+      note(this.sql, { what: "unlock", place: c.place });
+      return ok({ user: this.selfView(me, true), ...(b.change === true ? { ticket: ticket(this.sql, me.id, h, now) } : {}) });
+    }
+    // every phone of his locked again, this one too
+    if (what === "/lock") {
+      this.sql.exec(`UPDATE sessions SET strong = 0 WHERE user_id = ?`, me.id);
+      this.push(me.id, { t: "me" });
+      return ok({ user: this.selfView(me) });
+    }
+    if (what === "/remove") {
+      if (!mayChange(false)) return refused();
+      const gone = keysOf(this.sql, me.id).find((k) => k.id === b.id);
+      if (!gone) return err(404, "none");
+      mayChange(true);
+      removePasskey(this.sql, me.id, gone.id);
+      this.keyNote(me, "remove", gone.name, c.place ?? "");
+      // the last one: a sign-in is enough again, so only this phone stays signed in (one taken from
+      // him while there was a lock mustn't come back to life)
+      if (!hasKeys(this.sql, me.id)) this.endSessions(me.id, this.sql.exec(`SELECT hash FROM sessions WHERE user_id = ? AND hash != ?`, me.id, h).toArray().map((r) => String(r.hash)));
+      this.push(me.id, { t: "me" });
+      return ok({ user: this.selfView(me, open || !this.locks(me.id)) });
+    }
+    return err(404, "none");
+  }
+
+  private ownerLog() {
+    return lastNotes(this.sql).map(({ who, ...line }) => {
+      const u = who ? this.userById(who) : null;
+      return { ...line, who: u ? u.name || u.email : "", email: u?.email ?? "", gone: !!who && !u };
+    });
+  }
+
+  /** A key added to the owner's account, or taken off: in his log, and mailed to every address of his. */
+  private keyNote(u: U, what: "add" | "remove", name: string, place: string) {
+    note(this.sql, { what: `key-${what}`, detail: name, place });
+    const did = what === "add" ? "加了一把新钥匙（面容、指纹）" : "拿掉了一把钥匙（面容、指纹）";
+    const lines = [`${when(Date.now(), "zh")}，站长账号 ${u.email} 的后台${did}${name ? `：${name}` : ""}${place ? `（${place}）` : ""}。`, "是你本人的话，不用管。不是的话，马上去 changle.ca 登录，在「我的」最下面的「账号与安全」里点「退出其他手机」，再改掉这个邮箱的密码。"];
+    for (const to of this.ownerMail()) queueMail(this.sql, { to, subject: `[changle 安全] 后台${what === "add" ? "多了" : "少了"}一把钥匙`, html: this.frame(lines, "这封信是网站自己发的。"), text: lines.join("\n\n") });
+    this.kickNotices();
+  }
+
   private async session(token: string): Promise<U | null> {
     if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return null;
     const h = await sha(token);
@@ -870,11 +1025,24 @@ export class Hub extends DurableObject<HubEnv> {
     return r ? asUser(r) : null;
   }
 
-  private selfView(u: U) {
+  /**
+   * A month's membership in their birthday month, once a year: "ready" to take, "had" this year, "wait"
+   * when the birthday was only told lately (from next year), or null: another month, or a member already.
+   */
+  private giftOf(u: U, now: number): "ready" | "had" | "wait" | null {
+    if (!isBirthMonth(u.birthday, now)) return null;
+    if (this.one(`SELECT 1 AS x FROM birthday_gifts WHERE user_id = ? AND year = ?`, u.id, monthNow(now)[0])) return "had";
+    if (memberOf(this.sql, u.id, now)) return null;
+    return now - u.birthdayAt < GIFT_AFTER ? "wait" : "ready";
+  }
+
+  /** `open`: the owner's rights are open on the phone that asks. Without it, only while they have no lock. */
+  private selfView(u: U, open = !this.locks(u.id)) {
     const f = this.figure(u.id);
+    const owner = this.isMaster(u);
     const t = toyOf(this.sql, u.id);
     const face = t?.shown ? "toy" : f.shown ? "anime" : u.av > 0 ? "photo" : "none";
-    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), master: this.isMaster(u), figure: f.shown || !!t?.shown, face, ...(t ? { toy: t.toy } : {}), hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, ...(t ? { toy: t.toy } : {}), hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
   }
 
   /** What someone's page stands on its stage: their 公仔 when it's the face they show, else whether there's a drawn figure. */
@@ -1033,12 +1201,24 @@ export class Hub extends DurableObject<HubEnv> {
     const u = await this.session(token);
     // a phone signed in from before the account kept count of its phones is one of them
     if (u && print) knowPhone(this.sql, u.id, print);
-    return u ? { token, user: this.selfView(u) } : null;
+    return u ? { token, user: this.selfView(u, await this.unlocked(u, token)) } : null;
   }
 
   /** Is the site open? (Read by every phone now and then.) */
   async status(): Promise<{ paused: boolean }> {
     return { paused: this.paused };
+  }
+
+  /** Which tools ask for a sign-in at the door (src/shared/doors.ts). */
+  async doors(): Promise<Doors> {
+    return this.doorsNow();
+  }
+  private doorsNow(): Doors {
+    try {
+      return doorsFrom(JSON.parse(String(this.one(`SELECT v FROM meta WHERE k = 'doors'`)?.v ?? "{}")));
+    } catch {
+      return doorsFrom({});
+    }
   }
 
   /** The owner's edits to the site's words, for every page (lib/copy.ts). */
@@ -1258,6 +1438,8 @@ export class Hub extends DurableObject<HubEnv> {
    */
   private emailMade(id: string, made: { old: string; email: string }, lang: "zh" | "en", keep: string, kick: boolean) {
     this.signOutOthers(id, keep);
+    // (nor does the Google account that came with the old address)
+    untie(this.sql, id);
     // (the old address can't sign in any more, and the other phones are out: kept out of MoneyLens, if that's the owner)
     this.held(id, Date.now());
     // (a deletion waiting its 7 days, asked from a phone now signed out, goes with it, as with 退出其他手机)
@@ -1612,6 +1794,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     const print = c.phone ? await sha(c.phone) : "";
     const ticket = randomToken(32);
     const ticketHash = await sha(ticket);
+    const tiePrint = await printOf(b.tie);
 
     // (nothing waits from here until the answer is known: codes tried alongside each other all count)
     const now = Date.now();
@@ -1631,6 +1814,9 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       return err(400, "wrong");
     }
     this.sql.exec(`DELETE FROM asks WHERE email = ?`, email);
+    // the Google account that led here: its mailbox has just answered
+    const google = take(this.sql, tiePrint, TIE, now);
+    const tied = google?.email === email ? google.sub : "";
     const found = this.one(`SELECT * FROM users WHERE email = ?`, email);
     if (found) {
       const user = asUser(found);
@@ -1638,10 +1824,47 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       // address of his, in case it wasn't him
       if (!known && this.isAdmin(user)) this.newPhoneNote(user, c.place ?? "");
       if (print) knowPhone(this.sql, user.id, print, now);
+      if (tied) tie(this.sql, tied, user.id, now);
       return ok({ token: await this.newSession(user.id), user: this.selfView(user) });
     }
-    this.sql.exec(`INSERT INTO tickets (hash, email, expires) VALUES (?, ?, ?)`, ticketHash, email, now + TICKET_TTL);
+    this.sql.exec(`INSERT INTO tickets (hash, email, expires, google) VALUES (?, ?, ?, ?)`, ticketHash, email, now + TICKET_TTL, tied);
     return ok({ ticket, email });
+  }
+
+  /** 随便's Worker, back from Google (signIn.ts): a code for the page that set out. */
+  async googleCode(claims: Claims, nonce: string): Promise<string | null> {
+    if (!this.allow(`gc:${String(claims?.sub).slice(0, 40)}`, 30, 3600_000)) return null;
+    return giveCode(this.sql, claims, nonce);
+  }
+
+  /** Back on the site with that code: signed in, on to the profile, or (an address that isn't Google's own) a code to the mailbox first. */
+  private async googleIn(b: Record<string, unknown>, c: Call): Promise<Reply> {
+    if (!this.allow(`google:${c.ip}`, 120, 3600_000)) return err(429, "slow-down");
+    const code = await printOf(b.code);
+    const print = c.phone ? await sha(c.phone) : "";
+    const ticket = randomToken(32);
+    const ticketHash = await sha(ticket);
+    const g = take(this.sql, code, b.nonce);
+    if (!g) return err(400, "google");
+    const now = Date.now();
+    const tied = tiedTo(this.sql, g.sub);
+    let user = tied ? this.userById(tied) : g.sure ? this.userByEmail(g.email) : null;
+    // (an account another Google account opens already: the mailbox decides, as for an address from elsewhere)
+    if (user && !tied && tieOf(this.sql, user.id)) {
+      user = null;
+      g.sure = false;
+    }
+    if (this.isBanned(`e:${user?.email ?? g.email}`) || user?.banned) return err(403, "banned");
+    if (user) {
+      const known = !!print && knowsPhone(this.sql, user.id, print);
+      if (!known && this.isAdmin(user)) this.newPhoneNote(user, c.place ?? "");
+      if (print) knowPhone(this.sql, user.id, print, now);
+      tie(this.sql, g.sub, user.id, now);
+      return ok({ token: await this.newSession(user.id), user: this.selfView(user) });
+    }
+    if (!g.sure) return ok({ confirm: g.email, tie: await waitForMail(this.sql, g, now) });
+    this.sql.exec(`INSERT INTO tickets (hash, email, expires, google) VALUES (?, ?, ?, ?)`, ticketHash, g.email, now + TICKET_TTL, g.sub);
+    return ok({ ticket, email: g.email, name: g.name });
   }
 
   /** the owner's own addresses (ADMIN_EMAILS, MASTER_EMAIL) */
@@ -1660,26 +1883,32 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   }
 
   private newPhoneNote(u: U, place: string) {
-    const lines = [`${when(Date.now(), "zh")}，有人用验证码登录了站长账号 ${u.email}，用的是一台没登录过的手机或电脑${place ? `（${place}）` : ""}。`, "是你本人的话，不用管。不是的话，马上去 changle.ca 登录，在「我的」最下面的「账号与安全」里点「退出其他手机」，再改掉这个邮箱的密码。"];
+    const lines = [`${when(Date.now(), "zh")}，有人登录了站长账号 ${u.email}，用的是一台没登录过的手机或电脑${place ? `（${place}）` : ""}。`, "是你本人的话，不用管。不是的话，马上去 changle.ca 登录，在「我的」最下面的「账号与安全」里点「退出其他手机」，再改掉这个邮箱的密码。"];
+    note(this.sql, { what: "new-phone", place });
     for (const to of this.ownerMail()) queueMail(this.sql, { to, subject: "[changle 安全] 站长账号在一台新设备上登录了", html: this.frame(lines, "这封信是网站自己发的。"), text: lines.join("\n\n") });
     this.kickNotices();
   }
 
-  private async signup(ticket: string, b: Record<string, unknown>, phone?: string): Promise<Reply> {
-    const t = this.one(`SELECT email, expires FROM tickets WHERE hash = ?`, await sha(ticket));
+  private async signup(ticket: string, b: Record<string, unknown>, c: Call): Promise<Reply> {
+    const ticketHash = await sha(ticket);
+    const print = c.phone ? await sha(c.phone) : "";
+    const t = this.one(`SELECT email, expires, google FROM tickets WHERE hash = ?`, ticketHash);
     if (!t || Number(t.expires) < Date.now()) return err(400, "ticket");
     if (b.adult !== true) return err(400, "adult");
     const p = profileFields(b);
     if ("error" in p) return err(400, p.error);
+    // (v 2: the form of Dec 2026, which asks; a page from before it doesn't)
+    if (b.v === 2 && !p.age) return err(400, "age");
     const email = String(t.email);
     if (this.isBanned(`e:${email}`)) return err(403, "banned");
     if (this.one(`SELECT id FROM users WHERE email = ?`, email)) return err(400, "exists");
+    const now = Date.now();
+    if (!pass(this.sql, "joins", c.ip, now)) return err(429, "slow-down");
     const id = "u" + randomId(12);
     let handle = randomHandle();
     while (this.one(`SELECT id FROM users WHERE handle = ?`, handle)) handle = randomHandle();
-    const now = Date.now();
     this.sql.exec(
-      `INSERT INTO users (id, email, name, phone, city, gender, bio, av, ac, handle, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+      `INSERT INTO users (id, email, name, phone, city, gender, bio, av, ac, handle, created_at, last_seen, age, birthday, birthday_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       email,
       p.name,
@@ -1691,9 +1920,13 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       handle,
       now,
       now,
+      p.age,
+      p.birthday,
+      p.birthday ? now : 0,
     );
-    this.sql.exec(`DELETE FROM tickets WHERE hash = ?`, await sha(ticket));
-    if (phone) knowPhone(this.sql, id, await sha(phone));
+    if (t.google) tie(this.sql, String(t.google), id, now);
+    this.sql.exec(`DELETE FROM tickets WHERE hash = ?`, ticketHash);
+    if (print) knowPhone(this.sql, id, print, now);
     return ok({ token: await this.newSession(id), user: this.selfView(this.userById(id)!) });
   }
 
@@ -1713,6 +1946,10 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       `DELETE FROM sessions WHERE user_id = ?`,
       `DELETE FROM devices WHERE user_id = ?`,
       `DELETE FROM phones WHERE user_id = ?`,
+      `DELETE FROM passkeys WHERE user_id = ?`,
+      `DELETE FROM passkey_asks WHERE user_id = ?`,
+      `DELETE FROM google_ids WHERE user_id = ?`,
+      `DELETE FROM birthday_gifts WHERE user_id = ?`,
       `DELETE FROM avatars WHERE user_id = ?`,
       `DELETE FROM figures WHERE user_id = ?`,
       `DELETE FROM looks WHERE user_id = ?`,
@@ -2282,6 +2519,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       const was = u.email;
       this.sql.exec(`UPDATE users SET email = ? WHERE id = ?`, to, u.id);
       this.sql.exec(`INSERT INTO email_history (user_id, old, new, at, ip, device) VALUES (?, ?, ?, ?, ?, ?)`, u.id, was, to, Date.now(), c.ip, "admin");
+      untie(this.sql, u.id);
       await this.dropUser({ ...u, email: to }, false);
       if (appsUsed(this.sql, u.id).includes("money")) noteGone(this.sql, u.id, ["money-changed"]);
       queueMail(this.sql, this.revertNote(to, true));
@@ -2367,6 +2605,14 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     // 一本正经: the cards players flagged, and how every card plays (worker/straightface.ts)
     const sfa = sfAdmin(path, m, b, this.sql);
     if (sfa) return sfa;
+
+    // a tool's door: a sign-in asked for there, or not
+    if (path === "/admin/doors" && m === "POST") {
+      if (!isDoor(b.door)) return err(400, "bad");
+      const doors = { ...this.doorsNow(), [b.door]: b.on === true };
+      this.sql.exec(`INSERT INTO meta (k, v) VALUES ('doors', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, JSON.stringify(doors));
+      return ok({ doors });
+    }
 
     if (path === "/admin/pause" && m === "POST") {
       const on = b.on === true;
@@ -2552,8 +2798,12 @@ function cleanLines(s: unknown) {
     .trim();
 }
 
-/** Only the name is asked for, signing up and after; the rest is theirs to give or take back (what is given still has to look right). */
-function profileFields(b: Record<string, unknown>): { name: string; phone: string; city: string; gender: string; bio: string; ac: number } | { error: string } {
+/**
+ * What someone tells about themselves. Signing up asks a name, an age and a gender (Steve, Dec 21, 2026; the
+ * last two can be 不想说) and a birthday if they like; the rest is theirs to give or take back later. What is
+ * given has to look right. `age` and `birthday`: "" when not told.
+ */
+function profileFields(b: Record<string, unknown>): { name: string; phone: string; city: string; gender: string; bio: string; ac: number; age: string; birthday: string } | { error: string } {
   const name = clean(b.name, 20);
   const phone = clean(b.phone, 24);
   const city = clean(b.city, 40);
@@ -2563,7 +2813,9 @@ function profileFields(b: Record<string, unknown>): { name: string; phone: strin
   if (!name) return { error: "name" };
   if (phone && (!/^[+()\d\s.-]{7,24}$/.test(phone) || (phone.match(/\d/g) ?? []).length < 7)) return { error: "phone" };
   if (gender && !GENDERS.includes(gender)) return { error: "gender" };
-  return { name, phone, city, gender: gender || "private", bio, ac };
+  if (b.age && !isAge(b.age)) return { error: "age" };
+  if (b.birthday && !isBirthday(b.birthday)) return { error: "birthday" };
+  return { name, phone, city, gender: gender || "private", bio, ac, age: isAge(b.age) ? b.age : "", birthday: isBirthday(b.birthday) ? b.birthday : "" };
 }
 
 function safeJson(s: string) {

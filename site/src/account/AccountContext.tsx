@@ -4,13 +4,16 @@ import { API, SERVER } from "../config";
 import { api, sessionToken, setSessionToken, siteNotice } from "../lib/api";
 import type { Choices } from "../shared/draw";
 import type { Toy } from "../shared/toy";
+import type { Age } from "../shared/profile";
 
 export type Gender = "female" | "male" | "nonbinary" | "private";
 /** `figure`: their face is an AI-drawn anime figure (at /figure/:id), not a photo or a letter. */
 /** `frame`: a reward frame round their face ("gold": a game they wished for went live). `member`: a running membership (docs/membership.md). */
 export type PublicUser = { id: string; name: string; city: string; gender: Gender; bio: string; av: number; ac: number; handle: string; since: number; figure?: boolean; frame?: string; member?: boolean; /** their 公仔, when it's the face they show (shared/toy.ts) */ toy?: Toy };
-/** `hasFigure`: you have a drawn figure (kept while a photo shows); `choices`: what you picked for it. `master`: the site's owner. */
-export type SelfUser = PublicUser & { email: string; phone: string; admin: boolean; master?: boolean; hasFigure?: boolean; choices?: Choices | null; /** which of your faces shows (your toy is in `toy` whichever it is) */ face?: "toy" | "anime" | "photo" | "none"; cut?: boolean; perks?: string[]; /** a running membership, or null (src/shared/member.ts) */ member?: Membership | null; /** a 换邮箱 waiting its three days: the new address and when */ emailPending?: { email: string; at: number } | null; /** a deletion waiting its 7 days (an account that has used MoneyLens): when */ deletePending?: { at: number } | null; /** deleting this account waits 7 days (it has used MoneyLens) */ deleteWaits?: boolean };
+/** `hasFigure`: you have a drawn figure (kept while a photo shows); `choices`: what you picked for it. `owner`: the account is the site's owner's; `master`: and his rights are open on this phone (once he has a key, only after using it: AdminSecurity.tsx). */
+export type SelfUser = PublicUser & { email: string; phone: string; admin: boolean; owner?: boolean; master?: boolean; hasFigure?: boolean; choices?: Choices | null; /** which of your faces shows (your toy is in `toy` whichever it is) */ face?: "toy" | "anime" | "photo" | "none"; cut?: boolean; perks?: string[]; /** a running membership, or null (src/shared/member.ts) */ member?: Membership | null; /** a 换邮箱 waiting its three days: the new address and when */ emailPending?: { email: string; at: number } | null; /** a deletion waiting its 7 days (an account that has used MoneyLens): when */ deletePending?: { at: number } | null; /** deleting this account waits 7 days (it has used MoneyLens) */ deleteWaits?: boolean; /** a band, or "" from before it was asked (src/shared/profile.ts) */ age?: Age | ""; /** "03-07", or "" */ birthday?: string; /** its month's free membership: to take, taken this year, or from next year (told only lately) */ birthdayGift?: "ready" | "had" | "wait" | null };
+/** The site's owner, whether or not his rights are open on this phone. (`master` alone: from a rooms server before Dec 22, 2026.) */
+export const isOwner = (me: SelfUser | null | undefined) => !!(me?.owner || me?.master);
 export type ChatMsg = { id: number; from: string; body: string; at: number; read: boolean };
 
 export type LiveEvent =
@@ -164,6 +167,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       gone = true;
     };
   }, [refresh, setMe]);
+
+  // the back office locked itself (a day went by, or it was locked from another phone): the page
+  // hears it with the next thing it asks for
+  useEffect(() => {
+    const locked = () => void refresh();
+    window.addEventListener("changle:locked", locked);
+    return () => window.removeEventListener("changle:locked", locked);
+  }, [refresh]);
 
   // back online, or back to the app: check in again if the last try didn't get through
   useEffect(() => {

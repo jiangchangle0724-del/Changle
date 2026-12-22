@@ -1,7 +1,7 @@
 import { LogOut, Smartphone, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { Lang } from "../../i18n";
-import { api } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import { useToast } from "../../ui/Toast";
@@ -47,10 +47,11 @@ export function Safety({ open, onClose, me, lang }: { open: boolean; onClose: ()
 
   const remove = async () => {
     setBusy("delete");
-    const r = await api<{ waiting?: boolean; user?: SelfUser }>("/me", { method: "DELETE" }).catch(() => null);
+    let locked = false;
+    const r = await api<{ waiting?: boolean; user?: SelfUser }>("/me", { method: "DELETE" }).catch((e) => ((locked = e instanceof ApiError && e.code === "locked"), null));
     setBusy("");
     // (nothing deleted or asked: the phone stays signed in, and says so)
-    if (!r) return toast(zh ? "没删成，再试一次" : "That didn't go through. Try again", { tone: "danger" });
+    if (!r) return toast(locked ? (zh ? "站长的账号要先去后台用面容打开" : "The owner's account: unlock the back office first") : zh ? "没删成，再试一次" : "That didn't go through. Try again", { tone: "danger" });
     setDeleting(false);
     onClose();
     // (an account that has used MoneyLens waits 7 days, still signed in: the top of /me says when)

@@ -1,9 +1,12 @@
 // Smoke test against a running room server: node tests/ws-smoke.mjs [baseUrl]
 const BASE = process.argv[2] || "ws://127.0.0.1:8787";
+// (the live server listens to changle.ca's own pages only; a local one to local pages too)
+const LOCAL = /127\.0\.0\.1|localhost/.test(BASE);
+const ORIGIN = LOCAL ? "http://localhost:5173" : "https://changle.ca";
 const CODE = "T" + "ABCDEFGHJKMN"[Math.floor(Math.random() * 12)] + "Q" + "23456789"[Math.floor(Math.random() * 8)];
 
 function client(pid, name, create) {
-  const ws = new WebSocket(`${BASE}/room/${CODE}/ws`, { headers: { Origin: "http://localhost:5173" } });
+  const ws = new WebSocket(`${BASE}/room/${CODE}/ws`, { headers: { Origin: ORIGIN } });
   const st = { ws, room: null, events: [], errors: [], strokes: [] };
   ws.addEventListener("open", () => ws.send(JSON.stringify({ t: "hello", pid, name, create })));
   ws.addEventListener("message", (e) => {
@@ -17,7 +20,7 @@ function client(pid, name, create) {
   st.g = (x, rest = {}) => st.act({ a: "g", g: { x, ...rest } });
   return st;
 }
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => new Promise((r) => setTimeout(r, LOCAL ? ms : ms * 4));
 let fails = 0;
 const ok = (c, m) => {
   console.log((c ? "ok   " : "FAIL ") + m);
@@ -32,7 +35,7 @@ await wait(500);
 ok(a.room?.seats.length === 3, `three seated (${a.room?.seats.length})`);
 ok(b.room?.you === "pb" && b.room.host === "pa", "views are per player; Alice hosts");
 
-const info = await (await fetch(`${BASE.replace(/^ws/, "http")}/room/${CODE}/info`, { headers: { Origin: "http://localhost:5173" } })).json();
+const info = await (await fetch(`${BASE.replace(/^ws/, "http")}/room/${CODE}/info`, { headers: { Origin: ORIGIN } })).json();
 ok(info.exists && info.seated === 3, "info endpoint");
 
 a.act({ a: "start", game: "draw" });

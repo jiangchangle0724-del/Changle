@@ -3,7 +3,7 @@ import { lazy, Suspense, useState, type ReactNode } from "react";
 import { TipSheet } from "../home/Tip";
 import { homeSfx as sfx } from "../lib/homeAudio";
 import { useStore } from "../store";
-import type { SelfUser } from "./AccountContext";
+import { isOwner, type SelfUser } from "./AccountContext";
 import { useMemberWords } from "./MemberRow";
 
 const SettingsSheet = lazy(() => import("../components/SettingsSheet").then((m) => ({ default: m.SettingsSheet })));
@@ -51,13 +51,17 @@ export function MeLinks({ me, onSafety }: { me?: SelfUser | null; onSafety?: () 
           <Beer className="me-link-icon" aria-hidden="true" />
           {words(zh ? "请我们喝一杯" : "Buy us a drink", zh ? "网站免费，没有广告，靠大家打赏" : "No ads, no fees. Tips keep it going.")}
         </button>
-        {me?.master && (
+        {isOwner(me) && (
           <a href="/admin">
             <ShieldCheck className="me-link-icon" aria-hidden="true" />
             {words(zh ? "后台" : "Back office")}
           </a>
         )}
       </div>
+      <p className="me-small">
+        <a href="/privacy">{zh ? "隐私说明" : "Privacy"}</a>
+        <a href="/terms">{zh ? "使用规则" : "The rules"}</a>
+      </p>
       {settings !== undefined && (
         <Suspense fallback={null}>
           <SettingsSheet open={settings} onClose={() => setSettings(false)} />

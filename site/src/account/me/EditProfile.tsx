@@ -1,4 +1,4 @@
-import { Camera, RefreshCw, Shirt, Sparkles } from "lucide-react";
+import { Camera, Lock, RefreshCw, Shirt, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { API } from "../../config";
 import type { Lang } from "../../i18n";
@@ -6,9 +6,11 @@ import { api } from "../../lib/api";
 import { initialOf } from "../../lib/people";
 import { sfx } from "../../lib/sfx";
 import { go } from "../../router";
+import { isBirthday } from "../../shared/profile";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import { useToast } from "../../ui/Toast";
+import { AgePicker, birthdayDone, BirthdayPicker, GenderPicker } from "../AboutYou";
 import type { Gender, SelfUser } from "../AccountContext";
 import { AV_COLORS } from "../Avatar";
 import { AvatarMaker } from "../avatar/Maker";
@@ -20,7 +22,7 @@ const CITIES = ["Vancouver", "Burnaby", "Richmond", "Surrey", "Coquitlam", "Nort
 
 /**
  * 编辑资料. First which face people see (a tap switches it there and then; the others are kept), then
- * the few lines about you. Only the name has to be there.
+ * the few lines about you: what your page shows, then what only you see. Only the name has to be there.
  */
 export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean; onClose: () => void; me: SelfUser; setMe: (u: SelfUser) => void; lang: Lang }) {
   const zh = lang === "zh";
@@ -111,7 +113,7 @@ export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean;
       title={zh ? "编辑资料" : "Edit profile"}
       gel={color}
       footer={
-        <Button block busy={busy} disabled={!v.name.trim() || !phoneOk} onClick={() => void save()}>
+        <Button block busy={busy} disabled={!v.name.trim() || !phoneOk || !birthdayDone(v.birthday)} onClick={() => void save()}>
           {zh ? "保存" : "Save"}
         </Button>
       }
@@ -154,7 +156,7 @@ export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean;
         </div>
 
         <label className="field-label" htmlFor="ed-name">
-          {zh ? "名字" : "Name"}
+          {zh ? "昵称" : "Name"}
         </label>
         <div className="field">
           <input id="ed-name" value={v.name} onChange={(e) => set({ name: e.target.value })} maxLength={20} autoComplete="nickname" placeholder={zh ? "大家怎么叫你" : "What friends call you"} />
@@ -180,38 +182,23 @@ export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean;
           </datalist>
         </div>
 
-        <span className="field-label" id="ed-gender">
-          {zh ? "性别" : "Gender"}
-          <small>{zh ? "选填" : "optional"}</small>
-        </span>
-        <div className="picker" role="group" aria-labelledby="ed-gender">
-          {(
-            [
-              ["female", "女", "Female"],
-              ["male", "男", "Male"],
-              ["nonbinary", "非二元", "Non-binary"],
-              ["private", "不显示", "Don't show"],
-            ] as const
-          ).map(([id, a, b]) => (
-            <button key={id} type="button" className="chip" aria-pressed={v.gender === id} onClick={() => set({ gender: id })}>
-              {zh ? a : b}
-            </button>
-          ))}
-        </div>
+        <GenderPicker value={v.gender} onChange={(gender) => (sfx.tap(), set({ gender }))} zh={zh} />
 
-        {/* (asked for once, used for nothing: whoever gave one can see it and take it back) */}
-        {me.phone && (
-          <>
-            <label className="field-label" htmlFor="ed-phone">
-              {zh ? "手机号" : "Phone"}
-              <small>{zh ? "只有你看得到，不想留可以清空" : "only you see it; clear it if you like"}</small>
-            </label>
-            <div className="field">
-              <input id="ed-phone" value={v.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={24} inputMode="tel" autoComplete="tel" />
-            </div>
-            {!phoneOk && <p className="form-error">{zh ? "这个号码不对，改一下或者清空" : "That number doesn't look right. Fix it or clear it"}</p>}
-          </>
-        )}
+        {/* the rest nobody else is shown: said once, over all of it */}
+        <h3 className="edit-own">
+          <Lock size={15} aria-hidden="true" />
+          {zh ? "下面这些只有你自己看得到" : "Only you see these"}
+        </h3>
+        <AgePicker value={v.age} onChange={(age) => (sfx.tap(), set({ age }))} zh={zh} />
+        <BirthdayPicker value={v.birthday} kept={isBirthday(me.birthday)} onChange={(birthday) => set({ birthday })} zh={zh} />
+        <label className="field-label" htmlFor="ed-phone">
+          {zh ? "手机号" : "Phone"}
+          <small>{zh ? "选填" : "optional"}</small>
+        </label>
+        <div className="field">
+          <input id="ed-phone" value={v.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={24} inputMode="tel" autoComplete="tel" placeholder="+1 604 555 0123" />
+        </div>
+        {!phoneOk && <p className="form-error">{zh ? "这个号码不对，改一下或者清空" : "That number doesn't look right. Fix it or clear it"}</p>}
       </div>
       <AvatarMaker
         open={making}
@@ -229,4 +216,4 @@ export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean;
     </Sheet>
   );
 }
-const valuesOf = (me: SelfUser) => ({ name: me.name, phone: me.phone, city: me.city, gender: me.gender, bio: me.bio, ac: me.ac });
+const valuesOf = (me: SelfUser) => ({ name: me.name, phone: me.phone, city: me.city, gender: me.gender, bio: me.bio, ac: me.ac, age: me.age ?? "", birthday: me.birthday ?? "" });

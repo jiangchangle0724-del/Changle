@@ -12,6 +12,7 @@ import { LangSwitch } from "../ui/LangSwitch";
 import { Skeleton } from "../ui/Skeleton";
 import { ToastProvider } from "../ui/Toast";
 import { useAccount, useLive, type SelfUser } from "./AccountContext";
+import { BirthdayGift } from "./BirthdayGift";
 import { DeletePending } from "./DeletePending";
 import { EmailPending } from "./EmailChange";
 import { FriendsPage } from "./Friends";
@@ -166,6 +167,7 @@ function Mine({ me }: { me: SelfUser }) {
           <EmailPending me={me} onChanged={setMe} />
           {/* a deletion waiting its 7 days, on every phone signed in to the account */}
           <DeletePending me={me} onChanged={setMe} />
+          <BirthdayGift me={me} />
 
           <FriendsRow lists={lists} met={met} failed={friendsFailed} lang={lang} onAdd={() => setAdding(true)} />
 

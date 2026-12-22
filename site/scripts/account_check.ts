@@ -44,20 +44,26 @@ async function phone(b: Browser, who: string): Promise<{ ctx: BrowserContext; pa
 }
 const shot = (p: Page, name: string) => p.screenshot({ path: `${OUT}/${name}.png` });
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
-type Me = { id: string; name: string; face: string; av: number; city: string; phone: string; handle: string; toy?: { wear: string } };
+type Me = { id: string; name: string; face: string; av: number; city: string; phone: string; handle: string; age: string; gender: string; birthday: string; toy?: { wear: string } };
 const meOf = (p: Page) => p.evaluate((api) => fetch(`${api}/me`, { headers: { Authorization: `Bearer ${localStorage.getItem("changle.session")}` } }).then((r) => r.json()).then((d) => d.user), API) as Promise<Me>;
 
-/** the sign-in sheet is open: email, code, name */
-async function signUp(p: Page, name: string) {
+/** the sign-in sheet is open: email, code, then a name, an age, a gender and (if given) a birthday month and day */
+async function signUp(p: Page, name: string, gender: string, born?: [month: string, day: string]) {
   await p.fill("#si-email", `${name.toLowerCase()}.${Math.random().toString(36).slice(2, 9)}@example.test`);
   await button(p, "发验证码").click();
   await p.waitForFunction(() => (document.querySelector(".otp-input") as HTMLInputElement | null)?.value.length === 6);
   await button(p, "确认").click();
-  await p.waitForSelector("#si-name");
-  await p.fill("#si-name", name);
+  await p.waitForSelector("#su-name");
+  await p.fill("#su-name", name);
+  await p.getByRole("group", { name: "年龄" }).getByRole("button", { name: "25 到 34" }).click();
+  await p.getByRole("group", { name: "性别" }).getByRole("button", { name: gender, exact: true }).click();
+  if (born) {
+    await p.getByLabel("几月").selectOption(born[0]);
+    await p.getByLabel("几号").selectOption(born[1]);
+  }
   await shot(p, `signup-${name}`);
-  await button(p, "我满 19 岁，注册").click();
-  await p.waitForSelector("#si-name", { state: "detached" });
+  await button(p, "我满 19 岁，完成注册").click();
+  await p.waitForSelector("#su-name", { state: "detached" });
 }
 
 const browser = await chromium.launch({ headless: !process.env.HEADED, executablePath: process.env.CHROMIUM || undefined });
@@ -76,11 +82,12 @@ await a.getByRole("radio", { name: "唐装" }).click();
 await a.waitForTimeout(900);
 await shot(a, "maker");
 await button(a, "完成").click();
-await signUp(a, "Annie");
+await signUp(a, "Annie", "女", ["03", "07"]);
 check(await soon(a, async () => new URL(a.url()).pathname === "/me" && (await meOf(a)).face === "toy", 40_000), "A: signed up from the maker, and the toy went with her");
 const annie = await meOf(a);
 check(annie.toy?.wear === "tang" && annie.av > 0, `A: it's the toy she dressed (${annie.toy?.wear}, picture ${annie.av})`);
-check(annie.city === "" && annie.phone === "", "A: nothing was asked but a name");
+check(annie.age === "25-34" && annie.gender === "female" && annie.birthday === "03-07", `A: her age, gender and birthday are kept (${annie.age}, ${annie.gender}, ${annie.birthday})`);
+check(annie.city === "" && annie.phone === "", "A: no phone number or city was asked for");
 check((await a.evaluate(() => localStorage.getItem("changle.toy"))) === null, "A: the draft on the phone is gone");
 await a.waitForSelector(".hero-stage.is-on", { timeout: 40_000 });
 await a.waitForTimeout(1500);
@@ -111,7 +118,7 @@ check(await soon(b, async () => (await b.locator(".hero-name").innerText()).trim
 await b.waitForTimeout(1500);
 await shot(b, "user-out");
 await button(b, "登录，加 Annie 好友").click();
-await signUp(b, "Ben");
+await signUp(b, "Ben", "男");
 await button(b, "加好友").click();
 check(await soon(b, () => button(b, "已发送，点这里撤回").isVisible()), "B: asked, right from the card's page");
 await shot(b, "user-asked");

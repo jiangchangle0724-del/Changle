@@ -12,13 +12,14 @@ import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
 import { decodePiece, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
-import { ANSWER_HEADERS, isLocal, keyPrint, mayPass, networkOf, strangerId, type Limiter } from "./guard";
+import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
 
 export { Hub };
 // the door other changle.ca Workers send mail through (a named entrypoint: service bindings only)
 export { Mail } from "./mail";
 export { Handoff } from "./handoff";
 export { Member } from "./member";
+export { SignIn } from "./signIn";
 
 export interface Env extends LyriaEnv, SceneEnv {
   ROOMS: DurableObjectNamespace<Room>;
@@ -179,6 +180,7 @@ async function fetchRates(): Promise<Fx> {
 
 /** where the edge keeps the owner's edits to the site's words (GET /copy) */
 const copyKey = () => new Request("https://rooms.changle.ca/__copy/v1");
+const doorsKey = () => new Request("https://rooms.changle.ca/__doors/v1");
 
 async function fx(req: Request, ctx: ExecutionContext) {
   const cache = (caches as unknown as { default: Cache }).default;
@@ -203,7 +205,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   const net = networkOf(req.headers.get("CF-Connecting-IP"));
   if (path !== "/stripe/webhook") {
     if (!(await mayPass(env.ASKS, net))) return slowDown(req);
-    if (/^\/auth\/(code|verify|signup)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
+    if (/^\/auth\/(code|verify|signup|google)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
   }
   if (path === "/fx" && req.method === "GET") return fx(req, ctx);
   // the time, so every phone and TV plays the background music on the same beat (lib/station.ts)
@@ -253,6 +255,16 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     ctx.waitUntil(cache.put(copyKey(), keep));
     return cors(res, req, "public, max-age=60");
   }
+  // which tools ask for a sign-in at the door (src/shared/doors.ts): kept and dropped as the words are
+  if (path === "/doors" && req.method === "GET") {
+    const cache = (caches as unknown as { default: Cache }).default;
+    const hit = await cache.match(doorsKey());
+    if (hit) return cors(hit, req, "public, max-age=30");
+    const res = json(await hub.doors());
+    const keep = new Response(res.clone().body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } });
+    ctx.waitUntil(cache.put(doorsKey(), keep));
+    return cors(res, req, "public, max-age=30");
+  }
   // a sign-in kept in the cookie, for a phone whose storage was wiped (no body, no headers:
   // asked without a preflight)
   if (path === "/auth/restore" && req.method === "POST") {
@@ -300,7 +312,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   }
   // signing out ends the session in the cookie too, even when the phone had lost its own copy
   const kept = path === "/auth/logout" ? cookieOf(req, SESSION_COOKIE) : "";
-  const signing = /^\/auth\/(code|verify|signup)$/.test(path);
+  const signing = /^\/auth\/(code|verify|google|signup)$/.test(path);
   const phone = signing ? phoneOf(req) : "";
   const r = (await hub.call({
     method: req.method,
@@ -311,7 +323,9 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     body,
     bytes,
     type,
-    ...(signing ? { phone, place: placeOf(req) } : {}),
+    ...(signing ? { phone } : {}),
+    // (where from: for the owner's alarms and his log)
+    ...(signing || /^\/(admin|me\/passkeys)\//.test(path) ? { place: placeOf(req) } : {}),
   })) as unknown as Reply;
   if (r.bytes)
     return cors(
@@ -321,10 +335,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
       r.status === 200 && /^\/(avatar|figure)\//.test(path),
     );
   if (path === "/admin/copy" && req.method === "POST" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(copyKey()));
+  if (path === "/admin/doors" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(doorsKey()));
   let res = json(r.json ?? {}, r.status);
   // a new session (signed in, or signed up) goes into the cookie as well; signing out clears it
   const fresh = (r.json as { token?: unknown } | undefined)?.token;
-  if ((path === "/auth/verify" || path === "/auth/signup") && typeof fresh === "string") res = withCookie(withSessionCookie(res, req, fresh), req, PHONE_COOKIE, phone);
+  if (/^\/auth\/(verify|google|signup)$/.test(path) && typeof fresh === "string") res = withCookie(withSessionCookie(res, req, fresh), req, PHONE_COOKIE, phone);
   if (path === "/auth/logout") res = withSessionCookie(res, req, null);
   return cors(res, req);
 }
@@ -416,8 +431,8 @@ export class Room extends DurableObject<Env> {
   private alarmAt: number | undefined = undefined;
   /** the DJ booth's song files from phones: the bytes each phone sent the big screen this minute (songPiece) */
   private songBytes = new Map<string, { at: number; bytes: number }>();
-  /** how many messages each line may still send now (see PER_SECOND) */
-  private allowance = new WeakMap<WebSocket, { left: number; at: number }>();
+  /** how fast each line may talk (see PER_SECOND) */
+  private pace = new Pace(BURST, PER_SECOND);
   /**
    * The keys to each seat, as fingerprints. A seat's id is no secret (everyone at the table is sent
    * it, to say whose turn it is), so the id alone doesn't open the seat: the phone that sat down there
@@ -433,14 +448,11 @@ export class Room extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LINE_ASK, LINE_OK));
   }
 
-  /** False once a line has sent far more than any finger can: the rest is dropped until it calms down. */
+  /** False once a line has sent far more than any finger can: the rest is dropped until it calms down, and a line that never does is closed. */
   private mayTalk(ws: WebSocket, cost = 1) {
-    const now = Date.now();
-    const a = this.allowance.get(ws) ?? { left: BURST, at: now };
-    a.left = Math.min(BURST, a.left + ((now - a.at) / 1000) * PER_SECOND) - cost;
-    a.at = now;
-    this.allowance.set(ws, a);
-    return a.left > 0;
+    const how = this.pace.next(ws, Date.now(), cost);
+    if (how === "cut") cutOff(ws);
+    return how === "take";
   }
 
   private async load(code?: string): Promise<RoomEngine> {
