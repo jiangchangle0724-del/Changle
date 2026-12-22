@@ -294,7 +294,7 @@ html.on-tv {
 }
 /* The arrival (Game.tsx Arrival): the city's picture right across, its name and its hello over it, then
    what its rule does, read from the sofa. The rest is there as far as there's room: a column too tall
-   leaves out what matters least (.less, then .least: ui/Fit.tsx) before anything is made smaller. */
+   leaves out what matters least (.less, .least, .bare: ui/Fit.tsx) before anything is made smaller. */
 .arrival {
   position: relative;
   display: grid;
@@ -393,10 +393,13 @@ html.on-tv {
   color: #2c1c05;
 }
 .tv-now > .less .arrival-now,
-.tv-now > .least .arrival-say {
+.tv-now > .less .news-fact,
+.tv-now > .least .news.big,
+.tv-now > .least .world-banner.big,
+.tv-now > .bare .arrival-say {
   display: none;
 }
-.tv-now > .least .arrival-poster {
+.tv-now > .bare .arrival-poster {
   aspect-ratio: 16 / 6.6;
 }
 .arrival-stamp {
@@ -882,6 +885,7 @@ html.on-tv {
   display: none;
 }
 .tv-side .pass-strip,
+.drawn-card.big .pass-strip,
 .forfeit-hold.big .pass-strip {
   padding: 0.4rem 1rem;
   font-size: 1rem;
@@ -911,6 +915,20 @@ html.on-tv {
   color: var(--gold);
   font: 700 1.25rem/1.4 var(--font);
 }
+/* (the world event and the news: here only when there's no room for their own cards) */
+.tv-on.also,
+.tv-on .also {
+  display: none;
+}
+.tv-now > .least .tv-on.also,
+.tv-now > .least .tv-on .also {
+  display: flex;
+}
+.tv-on.many span,
+.tv-now > .least .tv-on span {
+  display: none;
+}
+.tv-now > .least .tv-on li,
 .tv-on.many li {
   flex: none;
   gap: 0.5rem;

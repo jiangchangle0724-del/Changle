@@ -1,6 +1,5 @@
 // The cities' rules in force (lasting.ts), where there's room to say all of it: on a phone in the sheet
 // the small chips under the wallet open (ui/Hud.tsx InForce), on the big screen a line of its column.
-import type { ComponentChildren } from "preact";
 import type { RoomView } from "../../room/protocol";
 import { t, tx } from "../i18n";
 import { hostOf, seatName } from "./common";
@@ -63,33 +62,38 @@ export function RulesNow({ v }: { v: RoomView }) {
 }
 
 /**
- * The big screen: what's on, big enough for the sofa. A city's rule, with whose turn ends it; and while a
- * city's card or a question needs the room (`brief`), the world event and the travel news with it, which
- * have a card of their own otherwise. Several at once are a few words each, in a row.
+ * The big screen: the cities' rules that are on, big enough for the sofa, one with whose turn ends it, several
+ * a few words each. The world event and the travel news have a card of their own under these, and wait
+ * here (`.also`) in a few words for when the column has no room for it (ui/Fit.tsx, tv.css).
  */
-export function TvOn({ v, brief }: { v: RoomView; brief: boolean }) {
+export function TvOn({ v }: { v: RoomView }) {
   const s = v.game!.s;
-  const on: { key: string; icon?: ComponentChildren; does: string; until?: string }[] = rulesOn(s).map(({ city, by, does }) => ({
-    key: city.id,
-    icon: <RuleIcon city={city.id} />,
-    does,
-    until: t("onUntil", { team: seatName(v, by) }),
-  }));
-  const world = brief ? currentWorld(s) : null;
-  if (world) on.push({ key: world.item.id, icon: <WorldIcon id={world.item.id} />, does: tx(world.item.title) });
-  const news = brief ? currentNews(s) : null;
-  if (news) on.push({ key: news.item.id, does: `${tx(news.item.title)} ${newsTag(news.item)}` });
-  if (!on.length) return null;
-  const alone = on.length === 1;
+  const rules = rulesOn(s);
+  const world = currentWorld(s);
+  const news = currentNews(s);
+  if (!rules.length && !world && !news) return null;
   return (
-    <ul class={`tv-on${alone ? "" : " many"}`}>
-      {on.map(({ key, icon, does, until }) => (
-        <li key={key}>
-          {icon}
+    <ul class={`tv-on${rules.length > 1 ? " many" : ""}${rules.length ? "" : " also"}`}>
+      {rules.map(({ city, by, does }) => (
+        <li key={city.id}>
+          <RuleIcon city={city.id} />
           <b>{does}</b>
-          {alone && until && <span>{until}</span>}
+          <span>{t("onUntil", { team: seatName(v, by) })}</span>
         </li>
       ))}
+      {world && (
+        <li class="also" key={world.item.id}>
+          <WorldIcon id={world.item.id} />
+          <b>{tx(world.item.title)}</b>
+        </li>
+      )}
+      {news && (
+        <li class="also" key={news.item.id}>
+          <b>
+            {tx(news.item.title)} {newsTag(news.item)}
+          </b>
+        </li>
+      )}
     </ul>
   );
 }

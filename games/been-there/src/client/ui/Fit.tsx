@@ -1,9 +1,9 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 
-/** What a column that's too tall leaves out first, one step after another (tv.css): the small print, then
- * more of it and some of the picture. */
-const LESS = ["less", "least"];
+/** What a column that's too tall leaves out first, one step after another (tv.css): the small print; then
+ * the cards of the world event and the news, a few words of each left; then some of the picture. */
+const LESS = ["less", "least", "bare"];
 
 /**
  * A column of cards that fits, whatever's in it (nobody scrolls a TV): an arrival card, the news and a

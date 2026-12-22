@@ -169,7 +169,7 @@ function TvGame({ v }: { v: RoomView }) {
   // The arrival card comes up when the token lands.
   const landAt = move ? rideLand(move) : 0;
   useRerenderAt(landAt);
-  // (a city's card or a question is up in the column: the rest of it says less)
+  // (a city's card or a question is up in the column: the board over it says only who's awaited)
   const brief = !!g.trivia || !!arrivedAt(v, landAt);
   const dance = useDanceClock(v);
   const idle = useIdleWarn(v);
@@ -223,10 +223,10 @@ function TvGame({ v }: { v: RoomView }) {
         <FitColumn class="tv-now">
           <TriviaCard v={v} big />
           <Departures v={v} move={move} brief={brief} />
-          <TvOn v={v} brief={brief} />
+          <TvOn v={v} />
           <Arrival v={v} after={landAt} />
-          {!brief && <WorldBanner v={v} big />}
-          {!brief && <NewsBanner v={v} big />}
+          <WorldBanner v={v} big />
+          <NewsBanner v={v} big />
         </FitColumn>
         <div class="tv-table">
           <TvNowPlaying v={v} />
