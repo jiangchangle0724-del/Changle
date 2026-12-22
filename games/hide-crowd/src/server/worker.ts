@@ -72,10 +72,13 @@ export default {
 
     if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
       const opening = (await req.json().catch(() => ({}))) as Opening & {
-        test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown; readyMs?: unknown };
+        test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown; readyMs?: unknown; first?: unknown };
       };
+      // (a new room opens on 淘汰挑战赛; a test's room on 混战, unless it asks for something else)
+      let play: unknown = "gauntlet";
       let test: TestSettings | undefined;
       if (env.ALLOW_TEST_SETTINGS === "1" && opening.test && typeof opening.test === "object") {
+        play = opening.play ?? "classic";
         const roundMs = Number(opening.test.roundMs);
         const overtimeMs = Number(opening.test.overtimeMs);
         const readyMs = Number(opening.test.readyMs);
@@ -86,13 +89,14 @@ export default {
           ...(readyMs > 0 && readyMs <= 10_000 ? { readyMs } : {}),
           ...(opening.test.duel === true ? { duel: true } : {}),
           ...(opening.test.lights === true ? { lights: true } : {}),
+          ...(opening.test.first === true ? { first: true } : {}),
           ...(typeof stall === "number" && Number.isInteger(stall) && stall >= 0 && stall < 4 ? { stall } : {})
         };
       }
       for (let attempt = 0; attempt < 40; attempt++) {
         const code = roomCode();
         const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-        if (await stub.init(code, { host: opening.host, table: opening.table, penalty: opening.penalty }, test)) return json({ code });
+        if (await stub.init(code, { host: opening.host, table: opening.table, penalty: opening.penalty, play }, test)) return json({ code });
       }
       return json({ error: "busy" }, 503);
     }
@@ -224,7 +228,9 @@ export class HideRoom extends DurableObject<Env> {
       return;
     }
     room.claimHost(now);
-    // the round goes on: restart the frames if this object was restarted in the middle of it
+    // a gauntlet's next stage, by itself; and the round goes on: restart the frames if this object was
+    // restarted in the middle of it
+    room.goOn(now);
     if (room.playing && !this.loop) this.startLoop();
     await this.commit();
   }

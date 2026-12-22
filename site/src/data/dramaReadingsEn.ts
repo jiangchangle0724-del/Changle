@@ -1,5 +1,5 @@
 import type { T } from "../i18n";
-import type { ReadKind, ReadPiece } from "./dramaReadings";
+import type { ReadKind, ReadPiece } from "./dramaReadingKinds";
 
 /**
  * 朗读 · English internet: pieces in the formats the English-speaking internet loves (acceptance

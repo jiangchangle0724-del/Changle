@@ -30,7 +30,7 @@ const screens: Screen[] = [
   ...[
     'truth-or-dare', 'rogue-thirteen', 'superlatives', 'kings-game', 'drama-queens',
     'post-it', 'limbo', 'never-have-i-ever', 'seven-eight-nine', 'freeze-dance',
-    'wheel-of-fate', 'undercover', 'name-that-tune', 'punchline', 'draw-and-guess',
+    'wheel-of-fate', 'undercover', 'name-that-tune', 'punchline', 'draw-and-guess', 'euchre',
   ].map(slug => ({ name: `game-${slug}`, path: `/g/${slug}/play`, ready: READY[slug] ?? '.game-body', hide: HIDE[slug] })),
   { name: 'tv', path: '/tv', ready: '.tv-lobby' },
   ...['Button', 'Tile', 'Sheet', 'Tabs', 'Pill', 'RosterChip', 'OTPInput', 'EmptyState', 'GameHeader', 'PenaltyCard']

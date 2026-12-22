@@ -11,7 +11,7 @@ import { openRoomClient, type ConnectionState, type RoomConnection } from "../ne
 import { usePlacesAhead } from "../placeFiles";
 import { openPractice } from "../practice";
 import { identity, savedName } from "../prefs";
-import { IconButton, Rules, Sheet, TopBar } from "./chrome";
+import { IconButton, Sheet, TopBar } from "./chrome";
 import { HomeScreenGuide, useHomeGuide } from "./HomeScreen";
 import { Lobby, PracticePick } from "./Lobby";
 import { Menu } from "./Menu";
@@ -23,6 +23,7 @@ import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
 import { audible, installAudioUnlock, loadVoices, watchAudible } from "../sound";
 import { newFrameClock, placeFrame, resetFrameClock } from "../clock";
+import { Rules } from "./Rules";
 
 export interface Session {
   generation: number;

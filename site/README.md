@@ -123,6 +123,7 @@ npx tsx tests/mail.test.ts          # 房间服务器代别的 Worker 发信的�
 npx tsx tests/toy.test.ts           # 公仔：零件齐、每个动作手不穿头和身体、存的样子查得住
 npx tsx tests/nights.test.ts        # 最近的局：按晚分组
 npx tsx tests/figure.test.ts        # 以前的写实小人：每个动作有中英文名和片段，男女两个身体上现解出来，手和胳膊不穿进身体（最多 2.5 厘米）
+npx tsx scripts/euchre_lab.ts       # 尤克牌电脑玩家的试验台：stats 自己打自己看叫主和得分的比例，cards 比两种出牌法，fit 重算叫主的数字
 npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多少（gzip），超过预算 CI 不让合并
 npx tsx scripts/split_check.ts      # 两清（npm run dev 在跑，旁边 tools/split 里再开 npm run dev -- --var ALLOW_TEST_SETTINGS:1）：每一屏拍图、axe、不超宽、按得到；记一笔在真手机的高度上放得下；后退键、两个标签页、动效；断网再连上、两部手机、没存上的那一笔；发邀请、点开、选自己是哪一位；锁账本、换邀请链接；用别的货币记一笔、改汇率、没有汇率可查（walk、fits、behave 一次跑一种；ONLY=zh-320x568 只走一种大小）
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
