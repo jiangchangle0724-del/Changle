@@ -198,8 +198,10 @@ export function PackCompare({
     },
   });
   const { noting, shop } = noted;
+  /** reading photos is the members', and this isn't one */
+  const notMine = scan?.left === 0;
   const perText = (i: number) => per(shown, i) ?? { price: "", unit: "" };
-  const words = about ? aboutLine(lang, about.name, shown, packs, perText, noting) : headline(lang, shown, packs, perText);
+  const words = about ? aboutLine(lang, about.name, shown, packs, perText, noting) : headline(lang, shown, packs, perText, !!scan && !notMine);
 
   /* "$5 buys 626 mL" */
   const sum = useMemo(() => {
@@ -390,8 +392,6 @@ export function PackCompare({
   };
 
   const photo = useRef<HTMLInputElement>(null);
-  /** reading photos is the members', and this isn't one */
-  const notMine = scan?.left === 0;
   const camera = () => {
     if (notMine) return setNote(say(lang, "readLimit"));
     photo.current?.click();
@@ -503,6 +503,7 @@ export function PackCompare({
           </h2>
           <p data-note={!!note || !!s.undo || undefined}>
             {note && note !== checkIt ? note : words.line}
+            {note === say(lang, "readLimit") && scan?.members}
             {s.undo && !note && at && (
               <button type="button" className="shop-undo" onClick={() => act({ t: "undo" })}>
                 <Undo2 aria-hidden="true" />
@@ -511,7 +512,6 @@ export function PackCompare({
             )}
           </p>
           {note === checkIt && <p className="shop-check">{note}</p>}
-          {note === say(lang, "readLimit") && scan?.members}
         </div>
 
         <div className="shop-counter" ref={counter}>

@@ -53,14 +53,16 @@ export function which(lang: Lang, i: number, n: number): string {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const list = (lang: Lang, names: string[]) => (lang === "zh" ? (names.length === 2 ? names.join("和") : names.join("、")) : names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
-/** The headline, and the line under it. `per` is a price per unit as it is shown on the tags. */
-export function headline(lang: Lang, look: Look, packs: Pack[], per: (i: number) => { price: string; unit: string }): { title: string; line: string } {
+/** The headline, and the line under it. `per` is a price per unit as it is shown on the tags; `snap`: photos of them can be read. */
+export function headline(lang: Lang, look: Look, packs: Pack[], per: (i: number) => { price: string; unit: string }, snap = true): { title: string; line: string } {
   const zh = lang === "zh";
   const n = packs.length;
   const first = look.per.findIndex((v) => v !== null);
   switch (look.verdict) {
     case "none":
-      return zh ? { title: "哪个更划算？", line: "照着价签打数字，或者直接拍一张。" } : { title: "Which one wins?", line: "Type what's on the tags, or snap a photo." };
+      return zh
+        ? { title: "哪个更划算？", line: snap ? "照着价签打数字，或者直接拍一张。" : "照着价签，把价格和分量打进来。" }
+        : { title: "Which one wins?", line: snap ? "Type what's on the tags, or snap a photo." : "Type the prices and sizes off the tags." };
     case "one": {
       const p = per(first);
       return zh ? { title: `${perWord(lang, p.unit)} ${p.price}`, line: "再填另一个，马上知道买哪个。" } : { title: `${p.price} ${perWord(lang, p.unit)}`, line: "Now the other one, to see which wins." };
@@ -215,7 +217,7 @@ export const W = {
   readDone: { zh: "数字是照片里读的，看一眼对不对。", en: "Read off your photo. Check the numbers." },
   readOne: { zh: "读到一个，再拍另一个，或者直接打。", en: "Got one. Snap the other, or type it." },
   readNone: { zh: "没看清价签。凑近一点再拍，或者直接打数字。", en: "Couldn't read a tag. Get closer, or type the numbers." },
-  readLimit: { zh: "拍照读价签是会员专用，打数字也很快。", en: "Reading tags from a photo is for members. Typing works just as well." },
+  readLimit: { zh: "拍价签是会员专用，打数字也快。", en: "Snapping tags is for members." },
   readOff: { zh: "现在读不了照片，先打数字吧。", en: "Photos can't be read right now. Type the numbers instead." },
   readSlow: { zh: "网有点慢，没读成。再拍一次，或者直接打。", en: "Slow connection, it didn't go through. Try again, or type them." },
   weight: { zh: "重量", en: "Weight" },
