@@ -5,12 +5,13 @@
 // Someone new fills in first and says who they are last: until there is a name, what they tapped is
 // a draft kept on this phone, and it survives the page being closed. A phone that already has a name
 // (from any gathering) saves as it goes, half a second after the last tap.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { crewOf } from "../engine";
 import type { Answers, EventState, Here, Person, SlotKey, Times } from "../engine";
 import type { HostAction } from "../room/event";
 import type { Snapshot } from "../room/protocol";
 import { adoptKey, api, ApiFail, dropDraft, forget, keepDraft, keptDraft, remember, rememberCrew, savedName, saveName, storedKey } from "./api";
+import { brought } from "./carry";
 import type { Key } from "./i18n";
 import { watch } from "./live";
 
@@ -61,9 +62,11 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   });
   // which key the page looks and listens with: a key taken later opens the live line again
   const [keyTurn, setKeyTurn] = useState(0);
-  const [snap, setSnap] = useState<Snapshot | null>(null);
+  // the gathering as the page before this one knew it (carry.ts): the page is whole at once, and asks the server all the same
+  const [had] = useState(() => (moving ? null : brought(code)));
+  const [snap, setSnap] = useState<Snapshot | null>(had);
   // who else has the page open: the newest the page was told, by the server's clock
-  const [here, setHere] = useState<Here | null>(null);
+  const [here, setHere] = useState<Here | null>(had?.here ?? null);
   const takeHere = (fresh: Here) => setHere((before) => (before && before.at > fresh.at ? before : fresh));
   const [gone, setGone] = useState(false);
   /** false after a request couldn't reach the server at all, until one does */
@@ -89,6 +92,29 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   const take = (state: EventState, more: Partial<Pick<Snapshot, "host" | "me">> = {}) =>
     setSnap((before) => (before ? { ...before, ...more, state: state.v >= before.state.v ? state : before.state } : before));
 
+  /** The first look at it: whose row this phone has in it, what it had tapped before, and which screen comes first. */
+  const look = (first: Snapshot) => {
+    if (!firstLook.current) return;
+    firstLook.current = false;
+    const mine = first.me ? first.state.people.find((p) => p.id === first.me) : undefined;
+    if (mine) setName(mine.name);
+    else {
+      // what someone new tapped here before the page was closed
+      const kept = keptDraft(code, first.state);
+      if (kept) {
+        draftFor.current = null;
+        setDraft(kept);
+      }
+    }
+    tell.current.first(first.state, mine);
+    if (welcome.current) {
+      welcome.current = false;
+      if (mine) say("moveDone", { name: mine.name });
+      else say("moveNone");
+    }
+  };
+  useLayoutEffect(() => void (had && look(had)), []);
+
   const refresh = () =>
     api.get(code).then(
       (fresh) => {
@@ -99,24 +125,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
         setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
         if (fresh.here) takeHere(fresh.here);
         remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day, seat: fresh.me !== null, n: fresh.state.people.length });
-        if (!firstLook.current) return;
-        firstLook.current = false;
-        const mine = fresh.me ? fresh.state.people.find((p) => p.id === fresh.me) : undefined;
-        if (mine) setName(mine.name);
-        else {
-          // what someone new tapped here before the page was closed
-          const kept = keptDraft(code, fresh.state);
-          if (kept) {
-            draftFor.current = null;
-            setDraft(kept);
-          }
-        }
-        tell.current.first(fresh.state, mine);
-        if (welcome.current) {
-          welcome.current = false;
-          if (mine) say("moveDone", { name: mine.name });
-          else say("moveNone");
-        }
+        look(fresh);
       },
       (error) => {
         if (error instanceof ApiFail && error.status === 404) {

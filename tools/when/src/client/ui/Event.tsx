@@ -10,6 +10,7 @@ import { activityOf, counted, dayLabel, deadlineLabel, deadlineSoon, inviteText,
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, seated } from "../api";
+import { landed } from "../carry";
 import { useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
@@ -165,7 +166,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     try {
       if (sessionStorage.getItem(`when.fresh.${code}`)) {
         sessionStorage.removeItem(`when.fresh.${code}`);
-        setOpen({ kind: "share", what: "made" });
+        // once its dish has landed beside the title
+        void landed().then(() => setOpen((now) => now ?? { kind: "share", what: "made" }));
       }
     } catch {
       // private mode: the same sheet is one tap away
@@ -545,7 +547,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         onShare={passOn}
         onNudge={nudge}
         onSeats={() => setOpen({ kind: "seats" })}
-        onAuto={(on) => void g.act({ do: "edit", auto: on })}
+        // (whatever was just said offered the same, or doesn't hold any more)
+        onAuto={(on) => (setToast(null), void g.act({ do: "edit", auto: on }))}
         onDeadline={() => setOpen({ kind: "deadline" })}
         onManage={() => setOpen({ kind: "manage" })}
         onPick={(x) => void settle(x)}

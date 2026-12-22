@@ -9,7 +9,7 @@
 // itself 60 days after it was made.
 import { DurableObject } from "cloudflare:workers";
 import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
-import { BASE } from "../base";
+import { BASE, ours } from "../base";
 import { linkCard, type LinkCard } from "../engine/card";
 import { toIcs } from "../engine/ics";
 import { ADMIN_RE, CODE_RE, KEY_RE, makeAdminCode, makeCode } from "../engine/ids";
@@ -101,14 +101,28 @@ const PAGE_HEADERS: Record<string, string> = {
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
 
+/**
+ * Come to from another of this tool's own pages, so its script is on the phone already: the page
+ * waits for that (a moment) and is whole in its first frame, which the browser needs to carry
+ * things across to (src/client/carry.ts). Anyone else sees the opening screen while it loads.
+ */
+function fromHere(req: Request, url: URL): boolean {
+  const from = req.headers.get("referer") ?? "";
+  return URL.canParse(from) && new URL(from).origin === url.origin && ours(new URL(from).pathname);
+}
+
 async function page(req: Request, env: Env, url: URL, card: LinkCard | null, status: number): Promise<Response> {
   const file = await env.ASSETS.fetch(new Request(new URL(`${BASE}/`, url), { headers: req.headers }));
   const headers = new Headers(file.headers);
   for (const [name, value] of Object.entries(PAGE_HEADERS)) headers.set(name, value);
   const res = new Response(file.body, { status: file.ok ? status : file.status, headers });
-  if (!card) return res;
+  const near = fromHere(req, url);
+  if (!card && !near) return res;
+  const out = new HTMLRewriter();
+  if (near) out.on("script[src]", { element: (el) => void el.setAttribute("blocking", "render") });
+  if (!card) return out.transform(res);
   const say = (content: string) => ({ element: (el: Element) => void el.setAttribute("content", content) });
-  return new HTMLRewriter()
+  return out
     .on("title", { element: (el) => void el.setInnerContent(card.title) })
     .on('meta[property="og:title"]', say(card.title))
     .on('meta[name="description"]', say(card.line))
@@ -155,7 +169,7 @@ export default {
 /** The pages and the API, past the guard. */
 async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
-  if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return new Response("not found", { status: 404 });
+  if (!ours(url.pathname)) return new Response("not found", { status: 404 });
   const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean);
 
   if (parts.length === 0) return page(req, env, url, null, 200);

@@ -6,7 +6,9 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { activityOf, activityTitle, addDays, calendarWeeks, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, everyoneIn, MAX_AHEAD, MAX_DAYS, pickOf, vancouverDay } from "../../engine";
 import type { Activity, Day, EventState, Grain, Lang } from "../../engine";
+import type { Snapshot } from "../../room/protocol";
 import { adoptKey, api, ApiFail, crews, forget, keepAdminCode, newKey, recents, remember, type Crew, type Recent } from "../api";
+import { bring, tap } from "../carry";
 import { t, type Key } from "../i18n";
 import { track } from "../track";
 import { Sheet, TopBar, useLang } from "./common";
@@ -20,6 +22,8 @@ const AHEAD = 11;
 const MORE = 14;
 /** How many of the gatherings on this phone are looked up again as the page opens. */
 const LOOK = 5;
+/** The longest a gathering tapped in the list waits here for what its page will show, before that page opens without it. */
+const WAIT_MS = 500;
 
 /** The gathering this one is made again from: a link from an old one's page ("?again=<code>"), as this phone remembers it. */
 function again(): { title: string; crew: Crew | null } | null {
@@ -34,28 +38,41 @@ function again(): { title: string; crew: Crew | null } | null {
  * The gatherings on this phone, and how the ones without a time yet stand now: whoever made one
  * sees from here that more have filled in, or that it can be set.
  */
-function useRecents(today: Day): { recent: Recent[]; now: Readonly<Record<string, EventState>> } {
+function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Readonly<Record<string, Snapshot>>; ask: (code: string) => Promise<Snapshot | null> } {
   const [recent, setRecent] = useState(recents);
-  const [now, setNow] = useState<Readonly<Record<string, EventState>>>({});
+  const [now, setNow] = useState<Readonly<Record<string, Snapshot>>>({});
+  const asked = useRef(new Map<string, Promise<Snapshot | null>>());
+  /** How one stands, asked once each time this page is come to. */
+  const ask = (code: string) => {
+    const answer =
+      asked.current.get(code) ??
+      api.get(code).then(
+        (snap) => (setNow((before) => ({ ...before, [code]: snap })), snap),
+        (error) => {
+          // gone after its 60 days; anything else, and the line under it stays as it was
+          if (error instanceof ApiFail && error.status === 404) forget(code), setRecent(recents());
+          else asked.current.delete(code);
+          return null;
+        },
+      );
+    asked.current.set(code, answer);
+    return answer;
+  };
   useEffect(() => {
     const look = () => {
       const list = recents();
       setRecent(list);
+      asked.current.clear();
       const open = list.filter((r) => !r.settled && (!r.days?.length || r.days[r.days.length - 1] >= today));
-      for (const { code } of open.slice(0, LOOK))
-        api.get(code).then(
-          ({ state }) => setNow((before) => ({ ...before, [code]: state })),
-          // gone after its 60 days; anything else, and the line under it stays as it was
-          (error) => error instanceof ApiFail && error.status === 404 && (forget(code), setRecent(recents())),
-        );
+      for (const { code } of open.slice(0, LOOK)) void ask(code);
     };
     look();
     // back from one of them with the page as it was left: it has been looked at since
-    const back = (e: PageTransitionEvent) => e.persisted && look();
+    const back = (e: PageTransitionEvent) => e.persisted && (onBack(), look());
     addEventListener("pageshow", back);
     return () => removeEventListener("pageshow", back);
   }, []);
-  return { recent, now };
+  return { recent, now, ask };
 }
 /** The line under one of them; `news`: something this phone hasn't seen yet, or the host's to do. */
 function standing(r: Recent, state: EventState | undefined, lang: Lang): { text: string; news: boolean } {
@@ -86,7 +103,22 @@ export function Home() {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Key | null>(null);
-  const { recent, now } = useRecents(today);
+  // (it was left as the gathering's page was opening: another can be made)
+  const { recent, now, ask } = useRecents(today, () => (setBusy(false), tap(null)));
+  /** One of them tapped: what its page will ask for is asked for here, while the finger is still on it, so it is whole when it comes. */
+  const open = (e: MouseEvent & { currentTarget: HTMLAnchorElement }, code: string) => {
+    const link = e.currentTarget;
+    tap(link);
+    if (now[code]) return bring(code, now[code]);
+    // (in a new tab it goes its own way)
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    link.setAttribute("data-lift", "");
+    void Promise.race([ask(code), new Promise<null>((late) => setTimeout(late, WAIT_MS, null))]).then((snap) => {
+      if (snap) bring(code, snap);
+      location.assign(link.href);
+    });
+  };
   const crewList = useMemo(() => crews(), []);
   const field = useRef<HTMLInputElement>(null);
   const weeks = useMemo(() => calendarWeeks(today, ahead), [today, ahead]);
@@ -178,6 +210,7 @@ export function Home() {
     if (picked.size > MAX_DAYS) return setProblem("tooManyDays");
     setBusy(true);
     setProblem(null);
+    tap(null);
     try {
       const key = newKey();
       const made = await api.create({ title: name, days: [...picked].sort(), grain }, key);
@@ -186,7 +219,8 @@ export function Home() {
       remember({ code: made.code, title: made.state.title, mine: true, at: Date.now(), days: made.state.days, grain: made.state.grain });
       track(before || crew ? "again" : "start");
       // the same people as before: their names are the new gathering's list (it can do without)
-      if (crew) await api.host(made.code, { do: "edit", invited: crew.names }).catch(() => undefined);
+      const { state } = (crew && (await api.host(made.code, { do: "edit", invited: crew.names }).catch(() => undefined))) || made;
+      bring(made.code, { state, host: true, me: null, here: { at: 0, ids: [], others: 0, host: false } });
       try {
         // its page opens with "send it to friends"
         sessionStorage.setItem(`when.fresh.${made.code}`, "1");
@@ -208,10 +242,10 @@ export function Home() {
         <nav class="mine" aria-label={t("recentTitle")}>
           <ul>
             {recent.map((r) => {
-              const { text, news } = standing(r, now[r.code], lang);
+              const { text, news } = standing(r, now[r.code]?.state, lang);
               return (
                 <li key={r.code}>
-                  <a href={`${BASE}/${r.code}`} data-news={news ? "" : undefined}>
+                  <a href={`${BASE}/${r.code}`} data-news={news ? "" : undefined} onPointerDown={() => void ask(r.code)} onClick={(e) => open(e, r.code)}>
                     <Plate activity={activityOf(r.title)} size={40} />
                     <span>
                       <b>{r.title}</b>
@@ -226,7 +260,7 @@ export function Home() {
       )}
       <div class="home-turn" data-offer={offered && touched.current ? "" : undefined}>
         <h1 class="home-ask">{t("homeAsk")}</h1>
-        <Wheel at={activity} onPick={onPick} />
+        <Wheel at={activity} onPick={onPick} lift={busy} />
         <div class="home-name">
           <label class="what" data-long={long > 30 ? "3" : long > 20 ? "2" : long > 13 ? "1" : undefined}>
             <span class="sr-only">{t("titleLabel")}</span>
