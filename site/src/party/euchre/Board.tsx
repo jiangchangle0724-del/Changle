@@ -53,6 +53,7 @@ export function Table({
   waiting,
   corner,
   shout,
+  chairs = null,
   children,
 }: {
   v: EuchreView;
@@ -75,6 +76,8 @@ export function Table({
   corner?: ReactNode;
   /** something a person has just called out: said from their chair */
   shout?: Shout | null;
+  /** before the first deal: a button stands at the empty chairs (the nearest one's too: "all"), and what lies on the cloth makes room */
+  chairs?: "far" | "all" | null;
   /** the setup's own buttons, or the end of the game, over the table */
   children?: (L: Layout) => ReactNode;
 }) {
@@ -156,7 +159,7 @@ export function Table({
     return () => window.clearTimeout(id);
   }, [full, trickId]);
 
-  const scene = useMemo(() => sceneOf(v, pending, winSeat), [v, pending, winSeat]);
+  const scene = useMemo(() => sceneOf(v, pending, winSeat, !!chairs), [v, pending, winSeat, chairs]);
   const [src, setSrc] = useState(scene);
   const [list, setList] = useState<Shown[]>(scene);
   if (src !== scene) {
@@ -602,7 +605,7 @@ export function Table({
                 <Score side="them" label={sides[1]} n={v.score[1 - us]} target={v.target} lit={lit[1 - us]} />
               </div>
             )}
-            {!live && <Order L={L} zh={zh} />}
+            {!live && chairs !== "all" && <Order L={L} zh={zh} low={!!chairs} />}
             {named && <Named key={named.id} L={L} suit={named.suit} title={namedTitle(named.suit, lang)} who={named.seat === me ? (zh ? "你叫的，要拿 3 墩" : "You called it: take 3 tricks") : zh ? `${who(named.seat).name}叫的，要拿 3 墩` : `${who(named.seat).name} needs 3 tricks`} alone={named.alone ? (zh ? "单干！" : "Alone!") : null} />}
             {end && !children && <HandEnd L={L} end={end} />}
             {me !== null && live && !over && (
@@ -686,9 +689,9 @@ const CardView = memo(function CardView({ id, card, trump, zh, look, bind }: { i
 });
 
 /** Before the first deal: which card beats which, on the cloth. */
-function Order({ L, zh }: { L: Layout; zh: boolean }) {
+function Order({ L, zh, low }: { L: Layout; zh: boolean; low: boolean }) {
   return (
-    <p className="eu-order" style={{ left: L.cx, top: L.cy + L.R * 0.3, width: L.R * 1.5 }}>
+    <p className="eu-order" style={{ left: L.cx, top: L.cy + L.R * (low ? 0.42 : 0.3), width: L.R * 1.5 }}>
       <b>{zh ? "红心做主时，这样比大小" : "With hearts as trump"}</b>
       <span>
         <i>{zh ? "大" : "high"}</i>

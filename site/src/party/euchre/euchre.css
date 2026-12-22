@@ -1777,7 +1777,45 @@
 }
 
 /* ---------- a phone held sideways ---------- */
-/* the hand in the middle, what to do on its left, the buttons on its right in two rows */
+/* the hand in the middle, what to do on its left, the buttons on its right in two rows; before the first
+   deal, what can be chosen and the button to deal stand there too, and the table is whole */
+.eu-front.is-wide .eu-lobby {
+  grid-template-columns: minmax(0, 1fr);
+  width: auto;
+  transform: none;
+}
+.eu-front.is-wide .game-setup-says {
+  white-space: normal;
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 559px) {
+  .game-screen:has(.eu) > .game-foot {
+    position: fixed;
+    /* (space.ts makes the table about 0.84 of the height wide: PIC.w and R there) */
+    left: calc(50vw + 42vh + 14px);
+    right: max(var(--gutter), env(safe-area-inset-right, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3));
+    margin: 0;
+    padding: 0;
+  }
+  .game-screen:has(.eu) .game-setup-says {
+    white-space: normal;
+  }
+}
+/* (a small one: the words need all of the room there is) */
+@media (min-aspect-ratio: 5/4) and (max-height: 559px) and (max-width: 720px) {
+  .screen:has(.eu) .game-setup {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding: var(--space-2) var(--space-3);
+    line-height: 1.35;
+  }
+  .screen:has(.eu) .game-setup > svg {
+    display: none;
+  }
+  :lang(en) .screen:has(.eu) .game-setup-says {
+    flex-basis: 100%;
+  }
+}
 .eu-front.is-wide .eu-score {
   top: calc(var(--eu-top) + 6px);
 }
