@@ -8,10 +8,8 @@ import encodeQR from "qr";
 import type { Lang } from "../../i18n";
 import { art } from "../../lib/art";
 import { handOut } from "../../lib/handOut";
-import { CROWN, drawMood, moodsOf } from "../../online/table/moods";
 import { isRed, rankOf, suitOf, team } from "../../shared/euchre";
 import type { ECard, EuchreView } from "../../shared/protocol";
-import { isSeated } from "../../shared/seat";
 import { botPic, courtPic, suitPic, tablePic, type BotId } from "./art";
 import { SUIT_PATH } from "./Cards";
 import type { Look } from "./Seat";
@@ -53,21 +51,8 @@ const load = (src: string) =>
     img.src = src;
   });
 
-/** Someone as one picture, arms up if they won: their 公仔 (online/table/moods.ts), or their 团子 (online/table/Guest.tsx lays the same layers over one another). */
-async function guestPic({ c, hat, crown, own }: Look, won: boolean): Promise<HTMLCanvasElement | null> {
-  const mini = own?.uid && isSeated(own.fg) ? await moodsOf(own.uid, own.fg).coming : null;
-  if (mini) {
-    const d = 360;
-    const pic = document.createElement("canvas");
-    pic.width = pic.height = d;
-    const g = pic.getContext("2d");
-    if (!g) return null;
-    drawMood(g, mini, won ? "cheer" : "dizzy", 0, 0, d);
-    const on = crown && (await load(art("guest", "hat-crown")));
-    const k = d * CROWN.size;
-    if (on) g.drawImage(on, (d - k) / 2, d * (mini.top + CROWN.sink) - k * CROWN.head, k, k);
-    return pic;
-  }
+/** Someone's 团子 as one picture (online/table/Guest.tsx lays the same layers over one another): arms up if they won. */
+async function guestPic({ c, hat, crown }: Look, won: boolean): Promise<HTMLCanvasElement | null> {
   const top = crown ? "crown" : hat;
   const [arm, body, face, on] = await Promise.all([won ? load(art("guest", `arm-${c}`)) : null, load(art("guest", `body-${c}`)), load(art("guest", won ? "face-happy" : "face-dizzy")), top ? load(art("guest", `hat-${top}`)) : null]);
   if (!body) return null;
