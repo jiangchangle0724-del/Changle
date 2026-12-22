@@ -294,6 +294,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setPicked([to]);
     setBallots((b) => ({ ...b, [voter.id]: Object.assign([...(b[voter.id] ?? [])], { [ballot.n]: to }) }));
     // the last one waits for "done": it is also where the phone changes hands
+    window.clearTimeout(hop.current);
     if (!lastOne) hop.current = window.setTimeout(() => turnTo(ballot.i, ballot.n + 1), reduced() ? 0 : 330);
   };
   const hop = useRef(0);
@@ -388,7 +389,10 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           () => turnTo(ballot.i, ballot.n - 1),
           { ghost: true },
         )
-      ) : undefined
+      ) : (
+        // (as tall as the button that takes its place: nobody on the stage moves between two awards)
+        <p className="aw-foot-note">{zh ? "点一下就投，投错了能改" : "One tap votes. You can change it"}</p>
+      )
     ) : phase.k === "doors" ? (
       btn(zh ? "拉开大幕" : "Raise the curtain", () => {
         sfx.showtime();

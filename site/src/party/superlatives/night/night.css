@@ -148,6 +148,9 @@
   font-weight: 700;
   text-align: center;
 }
+.game-actions > .aw-foot-note {
+  min-height: 60px;
+}
 /* (the host's button says the winner's name: not before they land) */
 .aw[data-scene="win"] ~ .aw-foot > * {
   animation: aw-fade var(--dur-enter) var(--ease-out) 0.66s both;
@@ -1336,25 +1339,32 @@ button.aw-star:disabled {
 .aw:has(.aw-finale[data-rows="1"]) .aw-sign.is-small {
   width: min(82%, calc(var(--vh) * 40), 320px);
 }
+/* four on a tall phone stand two by two: larger, and the stage isn't half empty */
+@media (min-height: 760px) and (max-aspect-ratio: 7/10) {
+  .aw:not(.is-tv) .aw-cast[data-n="4"] {
+    --across: 2;
+    --d: min(calc(var(--vh) * 12.6), 112px);
+  }
+}
 
 /* a phone in Safari, its bars showing: the sign and the people give up a little of their height */
 @media (max-height: 720px) and (max-aspect-ratio: 7/10) {
-  .aw-sign:not(.is-small) {
+  :where(.aw:not(.is-tv)) .aw-sign:not(.is-small) {
     width: min(100%, calc(var(--vh) * 40), 380px);
   }
-  .aw[data-scene="ballot"] .aw-sign:not(.is-small) {
+  .aw:where(:not(.is-tv))[data-scene="ballot"] .aw-sign:not(.is-small) {
     width: min(100%, calc(var(--vh) * 36), 380px);
   }
-  .aw-cast {
+  :where(.aw:not(.is-tv)) .aw-cast {
     --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 24) / var(--rows)), 96px);
   }
-  .aw-finale:is([data-rows="3"], [data-rows="4"]) {
+  :where(.aw:not(.is-tv)) .aw-finale:is([data-rows="3"], [data-rows="4"]) {
     --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 8.4), 80px);
   }
-  .aw[data-scene]:has(.aw-cast[data-rows="1"]) .aw-sign:not(.is-small) {
+  .aw:where(:not(.is-tv))[data-scene]:has(.aw-cast[data-rows="1"]) .aw-sign:not(.is-small) {
     width: min(100%, calc(var(--vh) * 47), 380px);
   }
-  .aw-ask {
+  :where(.aw:not(.is-tv)) .aw-ask {
     margin: var(--space-1) 0;
   }
 }
@@ -1536,8 +1546,9 @@ button.aw-last:active .aw-last-doll {
 }
 
 /* ------------------------------------------------------------------ a phone on its side */
+/* (not the big screen's canvas, which a phone that only watches shows too: hence every :not(.is-tv)) */
 @media (orientation: landscape) and (max-height: 520px) {
-  .aw {
+  .aw:where(:not(.is-tv)) {
     --aw-foot: 66px;
     --room: calc(var(--vw) * 56 - var(--gutter));
     display: grid;
@@ -1546,59 +1557,59 @@ button.aw-last:active .aw-last-doll {
     align-content: center;
     column-gap: var(--space-4);
   }
-  :is(.game-screen, .net-screen) :is(.game-body, .net-body) > .aw.aw {
+  :is(.game-screen, .net-screen) :is(.game-body, .net-body) > .aw:where(:not(.is-tv)).aw {
     width: auto;
     max-width: none;
     margin-inline: calc(-1 * var(--gutter));
   }
-  .aw > * {
+  .aw:where(:not(.is-tv)) > * {
     grid-column: 2;
   }
-  .aw > :is(.aw-set, .aw-drapes, .aw-paper, .aw-air, .aw-pad) {
+  .aw:where(:not(.is-tv)) > :is(.aw-set, .aw-drapes, .aw-paper, .aw-air, .aw-pad) {
     grid-area: auto;
   }
-  .aw-gap {
+  :where(.aw:not(.is-tv)) .aw-gap {
     display: none;
   }
-  .aw::before {
+  .aw:where(:not(.is-tv))::before {
     height: 62px;
   }
   /* the sign, and what hangs under it, on the left; the people beside it */
-  .aw > .aw-sign,
-  .aw > .aw-sign.is-small {
+  .aw:where(:not(.is-tv)) > .aw-sign,
+  .aw:where(:not(.is-tv)) > .aw-sign.is-small {
     grid-column: 1;
     grid-row: 1 / span 4;
     align-self: center;
     justify-self: center;
     width: min(100%, calc(var(--vh) * 74));
   }
-  .aw-cast {
+  :where(.aw:not(.is-tv)) .aw-cast {
     --d: min(calc(var(--cell) * 0.6), calc(40 * var(--vh) / var(--rows)), 96px);
   }
   /* (a line over them takes its share) */
-  .aw:is([data-scene="pick"], [data-scene="ballot"]) .aw-cast {
+  .aw:where(:not(.is-tv)):is([data-scene="pick"], [data-scene="ballot"]) .aw-cast {
     --d: min(calc(var(--cell) * 0.6), calc(33 * var(--vh) / var(--rows)), 96px);
   }
   /* before the show: the site's own picture on the left, line on the right (GameToy.css) */
-  .aw[data-scene="wait"] {
+  .aw:where(:not(.is-tv))[data-scene="wait"] {
     position: static;
     display: flex;
     overflow: visible;
   }
-  .aw-wait {
+  :where(.aw:not(.is-tv)) .aw-wait {
     position: static;
   }
-  .aw-wait :is(.game-toy-art, .game-toy-line) {
+  :where(.aw:not(.is-tv)) .aw-wait :is(.game-toy-art, .game-toy-line) {
     z-index: 5;
   }
-  .aw-wait .game-toy-line {
+  :where(.aw:not(.is-tv)) .aw-wait .game-toy-line {
     position: relative;
   }
-  .aw-wait .game-toy-art {
+  :where(.aw:not(.is-tv)) .aw-wait .game-toy-art {
     margin-block: auto;
   }
   /* whose turn: them on the left, the words on the right */
-  .aw > .aw-pass {
+  .aw:where(:not(.is-tv)) > .aw-pass {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: 40% minmax(0, 1fr);
@@ -1606,31 +1617,31 @@ button.aw-last:active .aw-last-doll {
     justify-items: center;
     min-height: 0;
   }
-  .aw-pass > * {
+  :where(.aw:not(.is-tv)) .aw-pass > * {
     grid-column: 2;
   }
-  .aw-pass > :is(.aw-doll, .aw-doors-cup) {
+  :where(.aw:not(.is-tv)) .aw-pass > :is(.aw-doll, .aw-doors-cup) {
     --d: calc(var(--vh) * 40);
     grid-column: 1;
     grid-row: 1 / span 4;
     align-self: center;
   }
-  .aw-pass > .aw-doors-cup {
+  :where(.aw:not(.is-tv)) .aw-pass > .aw-doors-cup {
     width: calc(var(--vh) * 62);
   }
   /* the envelope beside its sign, small enough for the card to come all the way out */
-  .aw-env-body {
+  :where(.aw:not(.is-tv)) .aw-env-body {
     width: calc(var(--vh) * 44);
   }
-  .aw-env {
+  :where(.aw:not(.is-tv)) .aw-env {
     align-self: end;
     padding-bottom: var(--space-1);
   }
-  .aw-env-hint {
+  :where(.aw:not(.is-tv)) .aw-env-hint {
     margin-bottom: var(--space-1);
   }
   /* the winner on the left; the name, the ribbon and the house on the right */
-  .aw > .aw-winner {
+  .aw:where(:not(.is-tv)) > .aw-winner {
     grid-column: 1 / -1;
     grid-row: 1;
     display: grid;
@@ -1639,58 +1650,58 @@ button.aw-last:active .aw-last-doll {
     justify-items: center;
     column-gap: var(--space-4);
   }
-  .aw-winner > * {
+  :where(.aw:not(.is-tv)) .aw-winner > * {
     grid-column: 2;
   }
-  .aw-winner > .aw-win-scene {
+  :where(.aw:not(.is-tv)) .aw-winner > .aw-win-scene {
     grid-column: 1;
     grid-row: 1 / span 5;
     width: min(100%, calc(var(--vh) * 68));
   }
-  .aw-win-name {
+  :where(.aw:not(.is-tv)) .aw-win-name {
     margin-top: 0;
     --most: clamp(2rem, calc(var(--vh) * 12), 3.25rem);
   }
-  .aw > .aw-house {
+  .aw:where(:not(.is-tv)) > .aw-house {
     grid-row: 1;
     align-self: end;
   }
-  .aw-house-row {
+  :where(.aw:not(.is-tv)) .aw-house-row {
     --fan: min(62px, calc(var(--room) / var(--n)));
     margin-inline: auto;
   }
-  .aw > .aw-house {
+  .aw:where(:not(.is-tv)) > .aw-house {
     margin-inline: 0;
   }
-  .aw-fan {
+  :where(.aw:not(.is-tv)) .aw-fan {
     height: 56px;
   }
   /* a big house: one row over the whole width, and the scene above it */
-  .aw > .aw-house[data-rows="2"] {
+  .aw:where(:not(.is-tv)) > .aw-house[data-rows="2"] {
     grid-column: 1 / -1;
     grid-row: 2;
   }
-  .aw-house[data-rows="2"] .aw-house-row {
+  :where(.aw:not(.is-tv)) .aw-house[data-rows="2"] .aw-house-row {
     --fan: min(60px, calc((100 * var(--vw) - 2 * var(--gutter)) / (2 * var(--n))));
   }
-  .aw:has(.aw-house[data-rows="2"]) .aw-win-scene {
+  .aw:where(:not(.is-tv)):has(.aw-house[data-rows="2"]) .aw-win-scene {
     width: min(100%, calc(var(--vh) * 48));
   }
-  .aw:has(.aw-house[data-rows="2"]) :is(.aw-said, .aw-house-hint) {
+  .aw:where(:not(.is-tv)):has(.aw-house[data-rows="2"]) :is(.aw-said, .aw-house-hint) {
     display: none;
   }
-  .aw-named {
+  :where(.aw:not(.is-tv)) .aw-named {
     align-self: center;
   }
-  .aw-named > .aw-doll {
+  :where(.aw:not(.is-tv)) .aw-named > .aw-doll {
     --d: calc(var(--vh) * 24);
     margin: var(--space-2) 0 var(--space-1);
   }
   /* everyone in one row, or two: the photograph is the whole width, and needs no sign */
-  .aw[data-scene="photo"] > .aw-sign {
+  .aw:where(:not(.is-tv))[data-scene="photo"] > .aw-sign {
     display: none;
   }
-  .aw > .aw-finale.aw-finale {
+  .aw:where(:not(.is-tv)) > .aw-finale.aw-finale {
     --across: var(--beside);
     --room: calc(var(--vw) * 100 - 2 * var(--gutter));
     --cell: calc(var(--room) / var(--across));
@@ -1700,10 +1711,10 @@ button.aw-last:active .aw-last-doll {
     margin-inline: 0;
     padding: 0;
   }
-  .aw > .aw-finale[data-beside="2"] {
+  .aw:where(:not(.is-tv)) > .aw-finale[data-beside="2"] {
     --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 13));
   }
-  .aw > .aw-finale[data-beside="2"] .aw-last-why {
+  .aw:where(:not(.is-tv)) > .aw-finale[data-beside="2"] .aw-last-why {
     display: none;
   }
 }

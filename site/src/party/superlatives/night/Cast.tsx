@@ -64,7 +64,7 @@ export function Cast({
   const wide = across(people.length);
   const rows = Math.ceil(people.length / wide);
   return (
-    <div className={`aw-cast ${picked.length ? "has-pick" : ""} ${className}`} data-rows={rows} style={{ "--up": wide, "--beside": people.length <= 8 ? people.length : Math.ceil(people.length / 2), "--rows": rows } as CSSProperties} role={onPick ? "group" : "list"} aria-label={label}>
+    <div className={`aw-cast ${picked.length ? "has-pick" : ""} ${className}`} data-rows={rows} data-n={people.length} style={{ "--up": wide, "--beside": people.length <= 8 ? people.length : Math.ceil(people.length / 2), "--rows": rows } as CSSProperties} role={onPick ? "group" : "list"} aria-label={label}>
       {people.map((p, i) => {
         const on = picked.includes(p.id);
         const inside = (
