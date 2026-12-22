@@ -62,7 +62,7 @@ installs on its own. Node 22, as in CI.
    uploads the site).
 5. A page that is open outlives an update. Nearly every script has a new name in every build, so the site's
    build brings along the files of the last twelve versions, three days at most (`site/scripts/keep.ts`; what is
-   there: changle.ca/kept.json). A page whose file still doesn't come (older than that, or no signal) waits until
+   there, and how it went: changle.ca/kept.json). A page whose file still doesn't come (older than that, or no signal) waits until
    it can be had and then opens it by itself (`site/src/lib/freshness.ts`), never while a game is going on for
    something the game can do without. For that, what loads on demand stands in a guard: a page, or a part of one,
    in `<ScreenGuard>`, a sheet in `<LateSheet>` (`site/src/components/ScreenGuard.tsx`).
