@@ -624,6 +624,8 @@ const LOBBY_MUSIC_MS = 6 * 60_000;
 let lobbyNext = 0;
 let lobbyPlaying = false;
 function lobbyMusic() {
+  // (a phone in somebody's hand stays quiet till they start a song)
+  if (SOLO) return;
   const now = pageClock();
   if (!LOBBY_TUNE || state?.phase !== "lobby" || !synth.running || now - stirredAt > LOBBY_MUSIC_MS || document.hidden) {
     if (lobbyPlaying) synth.softOff();
@@ -1101,11 +1103,15 @@ function clearOf([l, r]: readonly [number, number]) {
   document.documentElement.style.setProperty("--clear-r", right);
 }
 
+let drawnAt = 0;
 /** Every frame: the stage, the names, the words when they change. */
 function frame() {
   const now = pageClock();
   const local = performance.now();
-  if (stage !== undefined && !document.hidden) {
+  // (one device by itself, between dances: half the pictures, so a phone stays cool for the dance)
+  const rest = SOLO && !running() && local - drawnAt < 28;
+  if (stage !== undefined && !document.hidden && !rest) {
+    drawnAt = local;
     const m = momentNow(now, local);
     if (SOLO) clearOf(m.sides);
     if (stage) {

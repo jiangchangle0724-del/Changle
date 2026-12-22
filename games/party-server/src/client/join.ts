@@ -823,6 +823,7 @@ const doing: Do = {
 
 /** Why the camera didn't open. */
 function cameraProblem(status: string): string {
+  if (SOLO) return status === "denied" ? tr("没拿到摄像头权限，这次先不打分。想打分就在浏览器设置里允许摄像头。", "No camera access, so no score this time. Allow the camera in your browser's settings to be scored.") : tr("摄像头打不开，这次先不打分，跟着跳就好。", "The camera won't open, so no score this time: just follow along.");
   if (status === "denied") return tr("没拿到摄像头权限：在设置里允许，或者开体感跳。", "No camera access: allow it in Settings, or use motion.");
   if (status === "noCamera") return tr("这台手机打不开摄像头，开体感跳吧。", "This phone can't open its camera: use motion.");
   return tr("这台手机跑不动摄像头模式，开体感跳吧。", "The camera mode can't run on this phone: use motion.");
