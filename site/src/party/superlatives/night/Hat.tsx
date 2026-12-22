@@ -1,5 +1,5 @@
 import { art } from "../../../lib/art";
-import { inSeason } from "../../../online/table/look";
+import { inSeason } from "../../../online/table/season";
 import { HATS, type Hat } from "../../../shared/looks";
 
 export const hatArt = (hat: Hat) => art("guest", `hat-${hat}`);

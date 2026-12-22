@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { team, trickWinner, type EMove } from "../../shared/euchre";
 import type { ECard, ESuit, EuchreView } from "../../shared/protocol";
 import { afterTable, cardPics, warm, type Mood } from "./art";
@@ -16,12 +17,12 @@ import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
 import { besideRail, EYE, layoutOf, TRICK, type Layout, type Rel } from "./space";
-import { afterTick, Tick } from "./Tick";
 import { callOut, chatter, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Chat, type Lang } from "./words";
 import "../../ui/base.css";
 import "./euchre.css";
 
 export type { Who } from "./Seat";
+export type Shout = { id: number; seat: number; text: string; feel?: Bubble["feel"] };
 
 const RELS: Rel[] = [2, 1, 3, 0];
 type Shown = Sprite & { leaving?: boolean };
@@ -74,7 +75,7 @@ export function Table({
   waiting?: string;
   corner?: ReactNode;
   /** something a person has just called out: said from their chair */
-  shout?: { id: number; seat: number; text: string } | null;
+  shout?: Shout | null;
   /** the setup's own buttons, or the end of the game, over the table */
   children?: (L: Layout) => ReactNode;
 }) {
@@ -371,7 +372,7 @@ export function Table({
   useEffect(() => {
     if (!shout) return;
     const id = `s${shout.id}`;
-    setSays((s) => ({ ...s, [shout.seat]: { id, text: shout.text, tone: "chat" } }));
+    setSays((s) => ({ ...s, [shout.seat]: { id, text: shout.text, tone: "chat", feel: shout.feel } }));
     later(() => setSays((s) => (s[shout.seat]?.id === id ? { ...s, [shout.seat]: undefined } : s)), 2200);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shout?.id]);
@@ -559,7 +560,7 @@ export function Table({
           <>
             {RELS.filter((r) => r !== 0).map((rel) => {
               const seat = seatOf(rel, base);
-              return <Figure key={rel} rel={rel} who={who(seat)} mood={moodOf(seat)} turn={acting && up && v.turn === seat} dim={v.sitter === seat && !over} L={L} />;
+              return <Figure key={rel} rel={rel} who={who(seat)} mood={moodOf(seat)} feel={says[seat]?.feel} turn={acting && up && v.turn === seat} dim={v.sitter === seat && !over} L={L} />;
             })}
             <TablePic L={L} trump={trumpShown} lamps={named ? "chase" : ended && v.result && (v.phase === "end" || v.result.points > 1) && (me === null || v.result.team === us) ? "party" : ""} />
             <Sockets L={L} ours={v.tricks[us]} theirs={v.tricks[1 - us]} show={!!v.trump && !named} called={v.maker === null ? null : team(v.maker) === us ? "us" : "them"} />
@@ -586,7 +587,7 @@ export function Table({
               ))}
             </div>
             {/* (whoever sits nearest is seen from behind: in front of the cards they hold) */}
-            {me === null && <Figure rel={0} who={who(0)} mood={moodOf(0)} turn={acting && up && v.turn === 0} dim={v.sitter === 0 && !over} L={L} />}
+            {me === null && <Figure rel={0} who={who(0)} mood={moodOf(0)} feel={says[0]?.feel} turn={acting && up && v.turn === 0} dim={v.sitter === 0 && !over} L={L} />}
             {RELS.filter((r) => r !== 0 || me === null).map((rel) => {
               const seat = seatOf(rel, base);
               return (
@@ -611,14 +612,14 @@ export function Table({
             {!live && <Order L={L} zh={zh} />}
             {named && <Named key={named.id} L={L} suit={named.suit} title={namedTitle(named.suit, lang)} who={named.seat === me ? (zh ? "你叫的，要拿 3 墩" : "You called it: take 3 tricks") : zh ? `${who(named.seat).name}叫的，要拿 3 墩` : `${who(named.seat).name} needs 3 tricks`} alone={named.alone ? (zh ? "单干！" : "Alone!") : null} />}
             {end && !children && <HandEnd L={L} end={end} />}
-            {me !== null && live && cards.length > 0 && (
+            {me !== null && live && !over && (
               <Hand L={L} cards={cards} keyOf={keyOf} engine={engine} rest={(c) => handPose({ key: keyOf(c), card: c, place: { at: "hand", i: cards.indexOf(c), n: cards.length } }, L)} legal={v.legal} act={act} trump={wouldBe} zh={zh} onPlay={playCard} onNo={refuse} onCarry={carry} />
             )}
             {me !== null && <div className={`eu-asks ${ask && !named ? "is-on" : ""}`}>{asked.current && <Ask L={L} {...asked.current} coach={coach} no={no?.text ?? null} lang={lang} />}</div>}
             {myTurn && bidding && <Bids v={v} lang={lang} alone={alone} setAlone={setAlone} onMove={send} advice={advice} L={L} />}
             {ended && next && !children && (
               <Row L={L} className="is-next">
-                <button type="button" className="eu-btn is-main" onClick={() => afterTick(next.onPress)}>
+                <button type="button" className="eu-btn is-main" onClick={() => afterTap(next.onPress)}>
                   <Tick />
                   {next.label}
                 </button>

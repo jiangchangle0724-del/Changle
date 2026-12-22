@@ -41,11 +41,35 @@ export function useCasting(v: DramaView, players: number, startedAt: number, now
   return { on: left > 0 && left <= castingMs(8), skip: () => now() - startedAt > 900 && setSkipped(key) };
 }
 
+/** Who the light has stopped on so far (while the lots are `on`): on a phone they step out in front of the curtain. */
+export function useLanded(v: DramaView, startedAt: number, now: () => number, on: boolean): string[] {
+  const n = v.cast.length;
+  const [, tick] = useState(0);
+  const landed = on ? landedAt(now() - startedAt, n) : n;
+  useEffect(() => {
+    if (landed >= n) return;
+    const id = window.setTimeout(() => tick((k) => k + 1), Math.max(20, startedAt + LEAD + landed * stepOf(n) - now() + 20));
+    return () => window.clearTimeout(id);
+  });
+  return v.cast.slice(0, landed).map((c) => c.pid);
+}
+/** How many the light has stopped on, this long (ms) after it set off. */
+const landedAt = (t: number, n: number) => Math.max(0, Math.min(n, Math.floor((t - LEAD) / stepOf(n)) + (t >= LEAD ? 1 : 0)));
+
+/** What's going on, over the lots. */
+export function LotsTitle({ n, done }: { n: number; done: boolean }) {
+  const zh = useStore().lang === "zh";
+  return <h2 className="dm-lots-title">{!done ? (zh ? "抽签：谁上台？" : "Drawing lots: who's on?") : zh ? (n > 1 ? "就是你们！" : "就是你！") : "You're on!"}</h2>;
+}
+
 /** How long the narrator waits before the story: until the lots are drawn. */
 export const castingWait = (v: DramaView, players: number) => (drawn(v, players) && !reduced() ? castingMs(v.cast.length) : 0);
 
-/** Everyone's faces, the light going round them, and the ones it has stopped on, in costume. */
-export function Casting({ v, ids, actors, nameOf, face, startedAt, now, sound, onSkip, size = 56 }: { v: DramaView; ids: string[]; actors: Actor[]; nameOf: (pid: string) => string; face: Face; startedAt: number; now: () => number; sound: boolean; onSkip?: () => void; size?: number }) {
+/**
+ * Everyone's faces, the light going round them, and the ones it has stopped on, in costume. `staged`: under
+ * a stage that has the title, and where whoever's drawn steps out (a phone).
+ */
+export function Casting({ v, ids, actors, nameOf, face, startedAt, now, sound, onSkip, size = 56, staged = false }: { v: DramaView; ids: string[]; actors: Actor[]; nameOf: (pid: string) => string; face: Face; startedAt: number; now: () => number; sound: boolean; onSkip?: () => void; size?: number; staged?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [, tick] = useState(0);
@@ -54,9 +78,8 @@ export function Casting({ v, ids, actors, nameOf, face, startedAt, now, sound, o
     return () => window.clearInterval(id);
   }, []);
   const n = v.cast.length;
-  const step = stepOf(n);
   const t = now() - startedAt;
-  const landed = Math.max(0, Math.min(n, Math.floor((t - LEAD) / step) + (t >= LEAD ? 1 : 0)));
+  const landed = landedAt(t, n);
   const on = v.cast.slice(0, landed).map((c) => c.pid);
   const rest = ids.filter((p) => !on.includes(p));
   const hop = Math.floor(t / HOP);
@@ -76,8 +99,8 @@ export function Casting({ v, ids, actors, nameOf, face, startedAt, now, sound, o
   });
   const palace = stageOf(v).kind === "palace";
   return (
-    <section className="dm-casting" aria-live="polite" onClick={onSkip}>
-      <h2>{landed < n ? (zh ? "抽签：谁上台？" : "Drawing lots: who's on?") : zh ? (n > 1 ? "就是你们！" : "就是你！") : "You're on!"}</h2>
+    <section className={`dm-casting ${staged ? "is-staged" : ""}`} aria-live="polite" onClick={onSkip}>
+      {!staged && <LotsTitle n={n} done={landed >= n} />}
       <ul className={ids.length > 8 ? "is-many" : ""}>
         {ids.map((pid) => {
           const a = on.includes(pid) ? actors.find((x) => x.pid === pid) : undefined;

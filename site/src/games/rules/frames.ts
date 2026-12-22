@@ -178,30 +178,37 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (its own cards and gloves, and the people of the house: scripts/art/prompts_how.py)
   prompts: [
-    f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } }),
-    f(
-      "做过的人就喝",
-      "Anyone who has, drinks.",
-      {
-        left: { mascot: "drink", tint: 0 },
-        center: { mascot: "idle", tint: 1 },
-        right: { mascot: "drink", tint: 2, flip: true },
-      },
-      {
-        say: t("做过的人受罚", "Anyone who has takes the penalty."),
-        scene: {
-          left: { mascot: "shy", tint: 0, mark: "!" },
+    pages("prompts-cards", f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } })),
+    pages(
+      "prompts-who",
+      f(
+        "做过的人就喝",
+        "Anyone who has, drinks.",
+        {
+          left: { mascot: "drink", tint: 0 },
           center: { mascot: "idle", tint: 1 },
-          right: { mascot: "shy", tint: 2, mark: "!" },
+          right: { mascot: "drink", tint: 2, flip: true },
         },
-      },
+        {
+          say: t("做过的人受罚", "Anyone who has takes the penalty."),
+          scene: {
+            left: { mascot: "shy", tint: 0, mark: "!" },
+            center: { mascot: "idle", tint: 1 },
+            right: { mascot: "shy", tint: 2, mark: "!" },
+          },
+        },
+      ),
     ),
-    f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
-      left: { mascot: "point", tint: 0 },
-      center: { mascot: "shy", tint: 1, mark: "?" },
-      right: { mascot: "point", tint: 2, flip: true },
-    }),
+    real(
+      "prompts-point",
+      f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
+        left: { mascot: "point", tint: 0 },
+        center: { mascot: "shy", tint: 1, mark: "?" },
+        right: { mascot: "point", tint: 2, flip: true },
+      }),
+    ),
   ],
   // (its own table: scripts/art/euchre_how.py)
   euchre: [
@@ -275,13 +282,17 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (the game's own 3D wheel and its people: scripts/art/wheel_how.py)
   wheel: [
-    f("转盘上写满惩罚", "The wheel is full of penalties.", { players: 4, center: { prop: "wheel" } }),
-    f("换一套，或者自己写", "Swap the wheel, or write your own.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
-    f("转到什么，就做什么", "Spin it. Do what it lands on.", {
-      left: { prop: "wheel", motion: "spin" },
-      center: { mascot: "point", flip: true, mark: "!" },
-    }),
+    pages("wheel-full", f("转盘上写满要做的事", "The wheel is full of things to do.", { players: 4, center: { prop: "wheel" } })),
+    pages("wheel-write", f("也能大家来写，每人塞一格", "Or fill it together: everyone puts a slice on.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } })),
+    pages(
+      "wheel-land",
+      f("转到什么，就做什么", "Spin it. Do what it lands on.", {
+        left: { prop: "wheel", motion: "spin" },
+        center: { mascot: "point", flip: true, mark: "!" },
+      }),
+    ),
   ],
   undercover: [
     f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
@@ -403,7 +414,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       players: 5,
       center: { mascot: "hide", tint: 1, mark: "?", motion: "sway" },
     }),
-    f("认出对手就出拳，先到 5 分赢", "Spot a rival and punch. First to 5 wins.", {
+    f("认出对手就出拳，每关换一种玩法", "Spot a rival and punch. A new game each stage.", {
       left: { mascot: "point", tint: 1, mark: "!" },
       center: { prop: "dare", motion: "pop" },
       right: { mascot: "dizzy", tint: 2, flip: true },

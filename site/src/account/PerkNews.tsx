@@ -1,38 +1,33 @@
-import { Sparkles } from "lucide-react";
-import { useState } from "react";
-import { Confetti } from "../components/Figure";
-import { Sheet } from "../components/Sheet";
+import { api } from "../lib/api";
+import { TrueSheet } from "../home/wish/TrueSheet";
 import { useStore } from "../store";
-import { useAccount, useLive } from "./AccountContext";
+import { useAccount } from "./AccountContext";
 import { Avatar } from "./Avatar";
 
 /**
- * The news when a game someone wished for goes live: their face in its new gold frame, and the
- * limited outfits now theirs in the AI avatar maker.
+ * The news that something they wished for is live: what it became, and the reward, their face in its new
+ * gold frame and the limited outfits in the AI avatar maker. The account's own view carries it (hub.ts,
+ * selfView), so it waits for them if they weren't here when it happened.
  */
 export function PerkNews() {
-  const { me } = useAccount();
+  const { me, setMe } = useAccount();
   const { lang } = useStore();
   const zh = lang === "zh";
-  const [about, setAbout] = useState<string | null>(null);
-  useLive((e) => {
-    if (e.t === "perk" && e.perk === "wish") setAbout(e.about || "");
-  });
   if (!me) return null;
+  const close = () => {
+    if (!me.wish) return;
+    void api(`/wishes/${me.wish.id}/told`, { method: "POST" }).catch(() => {});
+    setMe({ ...me, wish: undefined });
+  };
   return (
-    <Sheet open={about !== null} onClose={() => setAbout(null)} title={zh ? "你许的愿成真了" : "Your wish came true"} gel="#ffcf5a">
-      <div className="perk-news">
-        <span className="perk-face">
-          <Avatar uid={me.id} name={me.name} av={me.av} ac={me.ac} size={96} frame="gold" />
-          <Confetti className="perk-confetti" />
-        </span>
-        <p className="perk-lead">{about ? (zh ? `「${about}」上线了。` : `"${about}" is live.`) : zh ? "你许的游戏上线了。" : "The game you wished for is live."}</p>
-        <p className="hint">{zh ? "谢谢你的点子。送你一个金色头像边框，所有人都看得到；AI 头像里的三套限量服饰也归你了。" : "Thank you for the idea. Your face now has a gold frame everyone sees, and the three limited outfits in the AI avatar maker are yours."}</p>
-        <a className="btn btn-primary btn-lg btn-block" href="/me" onClick={() => setAbout(null)}>
-          <Sparkles size={18} />
-          {zh ? "去穿限量款" : "Try the limited outfits"}
+    <TrueSheet wish={me.wish ?? null} lang={lang} onClose={close}>
+      <div className="true-gift">
+        <Avatar uid={me.id} name={me.name} av={me.av} ac={me.ac} size={64} frame="gold" />
+        <p>{zh ? "金色头像框和三套限量服饰是你的了，框谁都看得到。" : "The gold frame, which everyone sees, and three limited outfits are yours."}</p>
+        <a className="link-btn" href="/me" onClick={close}>
+          {zh ? "去穿限量款" : "Try the outfits"}
         </a>
       </div>
-    </Sheet>
+    </TrueSheet>
   );
 }

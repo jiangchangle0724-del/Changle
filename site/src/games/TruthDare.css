@@ -1605,6 +1605,17 @@
   display: grid;
   gap: var(--space-3);
 }
+/* (the AI's half is the members') */
+.own-members {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.own-members svg {
+  width: 1em;
+  height: 1em;
+  color: var(--gel-amber);
+}
 .own-lead,
 .own-count {
   margin: 0;
