@@ -619,6 +619,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       });
       env.dispose();
       renderer.dispose();
+      // (a phone allows only a few of these at a time: give it back now, not when the page gets round to it)
+      renderer.forceContextLoss();
     },
   };
 }

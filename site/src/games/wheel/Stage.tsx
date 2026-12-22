@@ -246,7 +246,8 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
     };
 
     let last = 0;
-    let odd = false;
+    let beat = 0;
+    let quietFrom = performance.now();
     /* its first seconds are timed: a chip that can't keep up draws a little less sharply, or not in 3D at all */
     let watchFrom = 0;
     const gaps: number[] = [];
@@ -270,9 +271,11 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
       const now = performance.now();
       const busy = wheel.busy(now) || painters.current.some((p) => p.busy());
       if (live.current.covered && !busy) return;
-      // at rest only the lights drift: every other frame is plenty, and with reduced motion none
-      odd = !odd;
-      if (!busy && !dirty.current && (still || odd)) return;
+      // at rest only the lights drift: every other frame is plenty, and one in six once nobody has touched
+      // it for a while (a phone left on the table keeps its battery); with reduced motion none
+      if (busy || dirty.current) quietFrom = now;
+      beat++;
+      if (!busy && !dirty.current && (still || beat % (now - quietFrom > 20_000 ? 6 : 2))) return;
       const gap = now - last;
       const dt = Math.min(0.05, gap / 1000);
       last = now;

@@ -479,7 +479,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         {prompt && result ? (
           <WheelCard key="card" kind={result.kind === "dare" ? "dare" : "truth"} who={cardFor ?? me.name} title={label(result)} text={promptText(prompt, custom)} color={tint} deal={drawn} />
         ) : picking && result ? (
-          <WheelAsk key="ask" title={zh ? `${me.name}，你说谁喝？` : `${me.name}, who drinks?`} color={tint}>
+          <WheelAsk key="ask" title={custom ? (zh ? `${me.name}，你说罚谁？` : `${me.name}, who takes the penalty?`) : zh ? `${me.name}，你说谁喝？` : `${me.name}, who drinks?`} color={tint}>
             <PlayerPicker
               players={others}
               onPick={(p) => {

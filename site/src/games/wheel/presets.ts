@@ -12,7 +12,7 @@ const s = (id: string, zh: string, en: string, kind: Slice["kind"] = "custom"): 
 const SIP = DEFAULT_SLICES.find((x) => x.id === "sip")!;
 const built = (id: string) => ({ ...(DEFAULT_SLICES.find((x) => x.id === id) ?? SIP) });
 
-export type Preset = { id: "classic" | "sober" | "heavy" | "ice" | "show"; name: T; blurb: T; slices: Slice[] };
+export type Preset = { id: "classic" | "sober" | "heavy" | "ice" | "show"; name: T; blurb: T; /** the line for a table with a penalty of its own */ dry?: T; slices: Slice[] };
 
 /**
  * Each goes on with one tap and can be changed from there. A written slice is a thing to do (it lands
@@ -20,7 +20,7 @@ export type Preset = { id: "classic" | "sober" | "heavy" | "ice" | "show"; name:
  * penalty (设置里的自定义惩罚) sees them in those words.
  */
 export const PRESETS: Preset[] = [
-  { id: "classic", name: { zh: "经典", en: "Classic" }, blurb: { zh: "喝的、问的、做的都有", en: "Drinks, questions, dares" }, slices: DEFAULT_SLICES },
+  { id: "classic", name: { zh: "经典", en: "Classic" }, blurb: { zh: "喝的、问的、做的都有", en: "Drinks, questions, dares" }, dry: { zh: "罚的、问的、做的都有", en: "Penalties, questions, dares" }, slices: DEFAULT_SLICES },
   {
     id: "sober",
     name: { zh: "清醒局", en: "Sober" },
@@ -80,6 +80,7 @@ export const PRESETS: Preset[] = [
     id: "heavy",
     name: { zh: "猛局", en: "Heavy" },
     blurb: { zh: "酒多话少，免罪只有一格", en: "More drinking, one Safe" },
+    dry: { zh: "罚多话少，免罪只有一格", en: "More penalties, one Safe" },
     slices: [built("sip"), built("two"), built("full"), built("all"), built("neighbors"), built("pick"), built("dare"), built("safe"), built("sip"), built("again")],
   },
 ];

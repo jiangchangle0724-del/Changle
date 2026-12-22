@@ -140,7 +140,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             }
           />
         ) : shown && v.phase === "pick" ? (
-          <WheelAsk key="ask" title={mine ? (zh ? "你说谁喝？" : "Who drinks?") : custom ? (zh ? `${nameOf(v.turn)} 在挑谁受罚` : `${nameOf(v.turn)} is choosing who takes the penalty`) : zh ? `${nameOf(v.turn)} 在挑谁喝` : `${nameOf(v.turn)} is choosing who drinks`} color={tint}>
+          <WheelAsk key="ask" title={mine ? (custom ? (zh ? "你说罚谁？" : "Who takes the penalty?") : zh ? "你说谁喝？" : "Who drinks?") : custom ? (zh ? `${nameOf(v.turn)} 在挑谁受罚` : `${nameOf(v.turn)} is choosing who takes the penalty`) : zh ? `${nameOf(v.turn)} 在挑谁喝` : `${nameOf(v.turn)} is choosing who drinks`} color={tint}>
             {canAct && (
               <>
                 <SeatPicker only={others.map((p) => p.id)} onPick={(pid) => g("pick", { target: pid })} />

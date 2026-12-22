@@ -180,7 +180,7 @@ export function WheelShop({ open, onClose, slices, onUse, heat, onHeat, doer, on
       <div className="ws-grid">
         {now === null && tile("now", tr(wheelName(slices)), zh ? "正在用的" : "On the table now", slices, null)}
         {mine.map((w) => tile(w.id, w.name, "", w.slices, w))}
-        {ready.map((p) => tile(p.id, tr(p.name), tr(p.blurb), p.slices, null))}
+        {ready.map((p) => tile(p.id, tr(p.name), tr((custom && p.dry) || p.blurb), p.slices, null))}
         <button type="button" className="ws-new" onClick={() => make([DEFAULT_SLICES[0], ownSlice("sing", IDEAS[0].label), DEFAULT_SLICES[6], ownSlice("star", IDEAS[10].label), DEFAULT_SLICES[5], ownSlice("joke", IDEAS[2].label)].map((x) => ({ ...x })), null)}>
           <Plus size={34} aria-hidden="true" />
           <b>{zh ? "自己做一个" : "Make your own"}</b>
