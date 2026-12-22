@@ -5,7 +5,7 @@ import type { RoomView, GameView } from "../../src/room/protocol";
 
 // protocol.ts: adding even one identifier could expose the shuffled crowd.
 const fields: Record<string, Set<string>> = Object.fromEntries(Object.entries({
-  view: "code table phase round you arenaVotes arenaVoters players screens speakers settings match knockout game result ended now",
+  view: "code table phase round you arenaVotes arenaVoters players screens speakers stage settings match knockout game result ended now",
   you: "role host vote", arenaVotes: "plaza gallery metro market", arenaVoters: "plaza gallery metro market", settings: "penalties custom match",
   players: "name seat online host inRound you score tagged total rank through out trickster",
   match: "index of", knockout: "stage stages through final path out done",

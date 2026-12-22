@@ -6,7 +6,7 @@ import qrcode from "qrcode-generator";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { MAX_TEAMS, MAX_TEAM_SIZE, TIMING, TRIVIA_PRIZE, TRIVIA_WRONG, type RoomView, type TeamView } from "../../room/protocol";
 import { START_CASH, START_CASH_CHOICES, TARGETS, type CashChoice, type Mode, type StyleId } from "../../engine";
-import { BASE, backToTable, joinUrl, onChangle, tableFrom } from "../base";
+import { backToTable, file, joinUrl, onChangle, tableFrom } from "../base";
 import { CHARACTERS } from "../art/characters";
 import { colon, getLang, money, setLang, t, tx, type Key } from "../i18n";
 import { prefs } from "../prefs";
@@ -17,6 +17,7 @@ import { RobotIcon, ShareIcon } from "./icons";
 import { WatchTv } from "./Settings";
 import { Switch } from "./Switch";
 import { warmTable } from "./warm3d";
+import { count, countStart } from "../count";
 import { Btn, GameTitle, Sheet, styleName, teamLabel } from "./common";
 
 export function Qr({ text, size = 180 }: { text: string; size?: number }) {
@@ -30,15 +31,19 @@ export function Qr({ text, size = 180 }: { text: string; size?: number }) {
 export function RoomCode({ code, table, demo }: { code: string; table: string | null; demo?: boolean }) {
   const [copied, setCopied] = useState(false);
   if (demo) return null;
-  const url = joinUrl(code, table);
+  const url = joinUrl(code, table, "friend");
   const share = () => {
     const done = () => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     };
     // (the phone's own share sheet, where it has one; else the link is copied)
-    if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) navigator.share({ title: t("title"), text: t("shareText"), url }).catch(() => {});
-    else void navigator.clipboard?.writeText(url).then(done);
+    if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) navigator.share({ title: t("title"), text: t("shareText"), url }).then(() => count("share", "net", "invite"), () => {});
+    else
+      void navigator.clipboard?.writeText(url).then(() => {
+        done();
+        count("share", "net", "invite");
+      });
   };
   return (
     <div class="roomcode">
@@ -82,7 +87,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
   const changed = rulesNow(v);
   return (
     <main class={`lobby${demo ? " solo" : ""}`}>
-      <div class="lobby-pic" aria-hidden="true" style={{ "--tall": `url(${BASE}/3d/table-tall.webp)`, "--wide": `url(${BASE}/3d/table-wide.webp)` }} />
+      <div class="lobby-pic" aria-hidden="true" style={{ "--tall": `url(${file("3d/table-tall.webp")})`, "--wide": `url(${file("3d/table-wide.webp")})` }} />
       <header class="lobby-top">
         {table ? (
           <Btn kind="ghost" class="back-table" onClick={() => backToTable(table)}>
@@ -103,7 +108,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
         {/* (the host's phone is the one held out to scan; the others can still pass the link on) */}
         {!demo && (
           <div class={`lobby-invite${host ? "" : " slim"}`}>
-            {host && <Qr text={joinUrl(v.code, table)} size={104} />}
+            {host && <Qr text={joinUrl(v.code, table, "qr")} size={104} />}
             <div>
               {host && <p class="invite-say">{t("scanIn")}</p>}
               <RoomCode code={v.code} table={table} />
@@ -198,7 +203,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
         )}
         {host ? (
           <div class={`lobby-go${ready ? " ready" : ""}`}>
-            <Btn kind="primary" wide class="big" disabled={!ready} onClick={() => send({ t: "start" })}>
+            <Btn kind="primary" wide class="big" disabled={!ready} onClick={() => (demo && countStart(), send({ t: "start" }))}>
               {t("start")}
             </Btn>
             {!ready && <p class="hint center">{t("needTwo")}</p>}

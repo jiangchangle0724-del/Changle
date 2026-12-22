@@ -1,16 +1,22 @@
 /**
- * 流氓十三张's rules sheet, which is also where the table changes how a rank plays (每张牌可换玩法,
- * Steve, 11-26, the last of the four ideas from the open-source Kings Cup apps). Every rank lists
- * the way it plays now; the ranks with other ways get a row of them under the words, and a tap
- * switches. On one phone anyone switches and the phone remembers for next time; online the host
- * switches for the whole table (the room keeps it), the others read.
+ * 流氓十三张's rules sheet (Dec 22, made over): the thirteen cards as pictures, and whichever is tapped
+ * up top with its whole rule. It is also where the table changes how a rank plays (每张牌可换玩法,
+ * Steve, 11-26): the other ways of a rank stand in a row under its rule, pictures too, and a tap
+ * switches; or the table writes one of its own. On one phone anyone switches and the phone remembers
+ * for next time; online the host switches for the whole table (the room keeps it), the others read.
  */
-import { useEffect, useState } from "react";
+import { Check, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { CUSTOM_KINDS, CUSTOM_RULE_MAX, CUSTOM_TITLE_MAX, customWay, HOUSE_KEY, RANKS, ruleFor, ruleWords, VARIANTS, type CustomWay, type House, type Rank, type Rule } from "../data/rogue13";
 import type { T } from "../i18n";
+import { haptic } from "../lib/sfx";
 import { usePenaltyText, useStore } from "../store";
 import { Button } from "../ui/Button";
 import { Tabs } from "../ui/Tabs";
+import { GAME_BY_ID } from "./registry";
+import { sceneOf } from "./rogueArt";
+import { CardFace } from "./rogueCards";
+import "../styles/rogue-sheets.css";
 
 const EMPTY: House = {};
 
@@ -67,82 +73,103 @@ export function RogueRules({
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const changed = RANKS.filter((rank) => ruleFor(rank, house).id !== VARIANTS[rank][0].id);
-  // the rank whose own way is being written (the form is open under it)
-  const [writing, setWriting] = useState<Rank | null>(null);
+  // the card that is up is the one people open the rules for
+  const [rank, setRank] = useState<Rank>(locked ?? "A");
+  // the form for a way of the table's own is open
+  const [writing, setWriting] = useState(false);
+  const one = useRef<HTMLElement>(null);
+  const rule = ruleFor(rank, house);
+  const words = ruleWords(rule, custom);
+  const h = how(rule);
+  const ways = VARIANTS[rank];
+  const look = (r: Rank) => {
+    haptic(6);
+    setRank(r);
+    setWriting(false);
+    // the whole rule is up top: bring it back into sight
+    one.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   return (
-    <div className="rg-rules">
-      <p className="rg-house-intro">
-        {onPick
-          ? zh
-            ? "有别的玩法的牌，点一下就换。"
-            : "A rank with other ways to play switches with a tap."
-          : zh
-            ? "主人可以给每张牌换玩法。"
-            : "The host can change how each rank plays."}
+    <div className="rgs" style={{ "--gel": GAME_BY_ID.rogue.gel } as CSSProperties}>
+      <section ref={one} className="rgs-one" aria-live="polite">
+        <div className="rgs-pic">
+          <CardFace key={rule.id} rank={rank} lang={lang} custom={custom} small />
+        </div>
+        <div className="rgs-words">
+          <h3>{tr(words.title)}</h3>
+          <p>{tr(words.rule)}</p>
+          {h && <p className="rgs-how">{tr(h)}</p>}
+        </div>
+      </section>
+      {onPick && (locked === rank || ways.length > 1 || onWrite) && (
+        <section className="rgs-ways" aria-label={zh ? `${rank} 换个玩法` : `Other ways to play ${rank}`}>
+          <p className="rgs-h">{locked === rank ? (zh ? "这张牌打完就能换玩法" : "You can switch once this card is done") : zh ? "换个玩法" : "Play it another way"}</p>
+          {locked !== rank && (
+            <div className="rgs-row">
+              {ways.map((w) => {
+                const on = !writing && rule.id === w.id;
+                return (
+                  <button
+                    key={w.id}
+                    type="button"
+                    className={`rgs-way ${on ? "is-on" : ""}`}
+                    aria-pressed={on}
+                    onClick={() => {
+                      haptic(10);
+                      setWriting(false);
+                      onPick(rank, w.id);
+                    }}
+                  >
+                    <span className="rgs-way-pic">
+                      <CardFace rank={rank} way={{ ...w, rank }} lang={lang} custom={custom} small />
+                      {on && <Check className="rgs-tick" size={16} strokeWidth={3.4} aria-hidden="true" />}
+                    </span>
+                    {tr(ruleWords({ ...w, rank }, custom).title)}
+                  </button>
+                );
+              })}
+              {onWrite && (
+                <button type="button" className={`rgs-way ${writing || rule.id === "custom" ? "is-on" : ""}`} aria-pressed={writing || rule.id === "custom"} aria-expanded={writing} onClick={() => setWriting(true)}>
+                  <span className="rgs-way-pic is-pencil">
+                    <img src={sceneOf({ id: "custom" }).actor} alt="" draggable={false} />
+                  </span>
+                  {zh ? "自己写" : "Write one"}
+                </button>
+              )}
+            </div>
+          )}
+          {onWrite && writing && locked !== rank && (
+            <WriteWay
+              key={rank}
+              rank={rank}
+              was={typeof house[rank] === "object" ? (house[rank] as CustomWay) : null}
+              onDone={(way) => {
+                setWriting(false);
+                onWrite(rank, way);
+              }}
+              onCancel={() => setWriting(false)}
+            />
+          )}
+        </section>
+      )}
+      <p className="rgs-h">
+        {zh ? "十三张牌，点一张看玩法" : "Thirteen cards. Tap one to read it"}
         {onPick && changed.length > 0 && (
-          <Button tone="quiet" size="sm" onClick={() => changed.forEach((rank) => onPick(rank, VARIANTS[rank][0].id))}>
-            {zh ? "全部恢复经典" : "Back to classic"}
-          </Button>
+          <button type="button" className="rgs-back" onClick={() => changed.forEach((r) => r !== locked && onPick(r, VARIANTS[r][0].id))}>
+            <RotateCcw size={14} strokeWidth={2.6} aria-hidden="true" />
+            {zh ? "全部恢复" : "Reset all"}
+          </button>
         )}
       </p>
-      <ul className="rule-list">
-        {RANKS.map((rank) => {
-          const options = VARIANTS[rank];
-          const rule = ruleFor(rank, house);
-          const words = ruleWords(rule, custom);
-          const h = how(rule);
-          return (
-            <li key={rank}>
-              <span className="rule-rank en-display">{rank}</span>
-              <span>
-                <strong>{tr(words.title)}</strong>
-                <br />
-                {tr(words.rule)}
-                {h && (
-                  <>
-                    <br />
-                    <span style={{ color: "var(--lamp)" }}>{tr(h)}</span>
-                  </>
-                )}
-                {onPick && (
-                  <span className="rg-house-pick">
-                    {locked === rank ? (
-                      <span className="rg-house-locked">{zh ? "这张牌打完再换" : "Switch once this card is done"}</span>
-                    ) : (
-                      <>
-                        <Tabs
-                          variant="segmented"
-                          label={zh ? `${rank} 的玩法` : `How ${rank} plays`}
-                          items={[...options.map((o) => ({ key: o.id, label: tr(ruleWords(o, custom).title) })), ...(onWrite ? [{ key: "custom", label: zh ? "自己写" : "Write one" }] : [])]}
-                          value={writing === rank ? "custom" : rule.id}
-                          onChange={(id) => {
-                            if (id === "custom") setWriting(rank);
-                            else {
-                              setWriting((w) => (w === rank ? null : w));
-                              onPick(rank, id);
-                            }
-                          }}
-                        />
-                        {onWrite && (writing === rank || rule.id === "custom") && (
-                          <WriteWay
-                            key={rank}
-                            rank={rank}
-                            was={typeof house[rank] === "object" ? (house[rank] as CustomWay) : null}
-                            onDone={(way) => {
-                              setWriting(null);
-                              onWrite(rank, way);
-                            }}
-                            onCancel={() => setWriting(null)}
-                          />
-                        )}
-                      </>
-                    )}
-                  </span>
-                )}
-              </span>
-            </li>
-          );
-        })}
+      <ul className="rgs-grid">
+        {RANKS.map((r) => (
+          <li key={r}>
+            <button type="button" className={`rgs-card ${r === rank ? "is-on" : ""} ${changed.includes(r) ? "is-changed" : ""}`} aria-pressed={r === rank} aria-label={`${r} ${tr(ruleWords(ruleFor(r, house), custom).title)}`} onClick={() => look(r)}>
+              <CardFace rank={r} lang={lang} custom={custom} small />
+              <span>{tr(ruleWords(ruleFor(r, house), custom).title)}</span>
+            </button>
+          </li>
+        ))}
       </ul>
     </div>
   );

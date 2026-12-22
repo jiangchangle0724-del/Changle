@@ -1,8 +1,9 @@
 import type { ComponentChildren, JSX } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
 import { t } from "../i18n";
 import { attachSheet } from "./sheet";
 import { Head, useLang } from "./common";
+import { Chevron, MARK } from "./glyphs";
 import { Language, PlaceButton, PLACES, TABS, type Place } from "./Nav";
 
 const phone = () => matchMedia("(max-width: 899px)").matches;
@@ -32,7 +33,19 @@ function Sheet({ back, children }: { back: () => void; children: ComponentChildr
   );
 }
 
-/** A phone's "more": the places that are not in its bar, then locking, signing out and erasing. */
+const Icon = ({ d }: { d: string }) => <span class="nav-icon"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={d} /></svg></span>;
+
+/** A row like a place's own (Nav.tsx), for what is none: what is it for is its description, not its name. */
+function Way({ sign, name, about, go, danger = false }: { sign: string; name: string; about: string; go: () => void; danger?: boolean }) {
+  const id = useId();
+  return <li><button type="button" class={danger ? "nav-item is-danger" : "nav-item"} onClick={go} aria-describedby={id}>
+    <Icon d={sign} />
+    <span class="nav-text"><span class="nav-label">{name}</span><span class="nav-about" id={id} aria-hidden="true">{about}</span></span>
+    <Chevron />
+  </button></li>;
+}
+
+/** A phone's "more": the places that are not in its bar, then what helps us make it better, then the ways out. */
 export function More({ back, go, places = PLACES, signOut, erase, feedback, owner, survey }: { back: () => void; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; erase?: () => void; feedback?: () => void; owner?: () => void; survey?: () => void }) {
   useLang();
   return (
@@ -47,21 +60,16 @@ export function More({ back, go, places = PLACES, signOut, erase, feedback, owne
             </li>
           ))}
       </ul>
-      {(feedback || owner) && <div class="more-ways">
-        {survey && <button type="button" class="btn btn-quiet" onClick={survey}>{t("surveyLink")}</button>}
-        {feedback && <button type="button" class="btn btn-quiet" onClick={feedback}>{t("feedbackTitle")}</button>}
-        {owner && <button type="button" class="btn btn-quiet" onClick={owner}>{t("ownerTitle")}</button>}
-      </div>}
-      {signOut && (
-        <div class="more-ways">
-          {signOut?.()}
-        </div>
-      )}
-      {erase && (
-        <button type="button" class="link-btn" onClick={erase}>
-          {t("eraseLink")}
-        </button>
-      )}
+      {(feedback || owner) && <ul class="more-list">
+        {feedback && <Way sign={MARK.words} name={t("feedbackTitle")} about={t("moreFeedback")} go={feedback} />}
+        {survey && <Way sign={MARK.agreed} name={t("surveyTitle")} about={t("moreSurvey")} go={survey} />}
+        {owner && <Way sign={MARK.look} name={t("ownerTitle")} about={t("moreOwner")} go={owner} />}
+      </ul>}
+      {(signOut || erase) && <ul class="more-list">
+        {/* (its own button, which says when it did not work: the whole row is that button's to press) */}
+        {signOut && <li class="more-out"><Icon d={MARK.out} />{signOut()}</li>}
+        {erase && <Way sign={MARK.erase} name={t("eraseLink")} about={t("moreErase")} go={erase} danger />}
+      </ul>}
     </Sheet>
   );
 }

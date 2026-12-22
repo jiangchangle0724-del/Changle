@@ -9,12 +9,13 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../first-words";
-import { amountText, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
+import { amountText, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang, WaysTo } from "./common";
+import { MARK, Sign, signOf } from "./glyphs";
 import { homeDay, homeHeading } from "./greeting";
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
 import type { Lifted } from "./Accounts";
-import { ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
+import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { AskEntry, Dashboard } from "./Dashboard";
@@ -253,6 +254,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
   };
   const lay = useCallback((what: Laid, kept?: { share?: LedgerPick; month?: string }) => {
+    askedLast.laid();
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
     motion.travel(what, depthOf(history.state), () => setLaid(what));
   }, [motion]);
@@ -275,6 +277,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
    * place of the screen laid now, so that "back" from any of them is the home, whichever were visited on the way.
    */
   const go = useCallback((place: Place | "erase", tab = false) => {
+    askedLast.drop();
     const depth = depthOf(history.state);
     if (place === "home") {
       if (depth > 0) { motion.home(); history.go(-depth); }
@@ -333,7 +336,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" || over === "coming" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <SyncRecovery.Provider value={() => relay("privacy")}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
+    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place) => { if (place === "budgets") setBudgetPosition(undefined); lay(place); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
       {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" && over !== "coming" ? "devices" : view.at}>
@@ -378,7 +381,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
       <footer class="foot">
         <a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a>
       </footer>
-    </div></SyncRecovery.Provider>
+    </div></WaysTo.Provider></SyncRecovery.Provider>
   );
 }
 
@@ -428,18 +431,27 @@ function Starting() {
   );
 }
 
+/** What it does, for whoever is here for the first time. */
+const OFFERS = [["outImport", "outImportWhy", MARK.export], ["outSee", "outSeeWhy", signOf("investing")], ["outSafe", "outSafeWhy", MARK.lock]] as const;
+
 function SignedOut({ note }: { note?: Key }) {
   return (
-    <section class="hero">
+    <section class="hero door">
       <WalletArt />
-      <Title>{t("outTitle")}</Title>
-      <p class="lead">{t("outLead")}</p>
-      {note && <Note tone={note === "outLeft" ? "plain" : "warn"}>{t(note)}</Note>}
-      <a class="btn btn-primary btn-lg btn-block" href="/enter">
-        {t("signIn")}
-      </a>
-      {standalone() && onIPhone() && <p class="hint">{t("signInSafari")}</p>}
-      <p class="hint">{t("outBeta")}</p>
+      <div class="door-words">
+        <Title>{t("outTitle")}</Title>
+        {note && <Note tone={note === "outLeft" ? "plain" : "warn"}>{t(note)}</Note>}
+        <a class="btn btn-primary btn-lg btn-block" href="/enter">
+          {t("signIn")}
+        </a>
+        {standalone() && onIPhone() && <p class="hint">{t("signInSafari")}</p>}
+        {/* (it is by invitation still: anyone can look at the demo, made-up figures, in this tab) */}
+        <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>
+        <p class="hint">{t("outBeta")}</p>
+      </div>
+      <ul class="points">
+        {OFFERS.map(([what, why, sign]) => <li key={what}><Sign d={sign} /><div><strong>{t(what)}</strong><small>{t(why)}</small></div></li>)}
+      </ul>
     </section>
   );
 }
@@ -614,8 +626,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
-      {store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />}
-      <Dashboard vault={vault} worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
+      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
     </section>
   );
 }

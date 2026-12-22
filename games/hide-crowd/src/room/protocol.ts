@@ -30,12 +30,24 @@ export type ClientMsg =
   | { t: "leave" }
   /** a big screen: whether its sound can be heard (unlocked by a click, and on); the phones speak for one that can't */
   | { t: "ears"; on: boolean }
+  /** the lobby's warm-up, played on the big screen's page (playground.ts): your stick, and a punch */
+  | { t: "warm"; x: number; y: number }
+  | { t: "warmPunch" }
+  /** a big screen: whether it has a warm-up for the phones to play in */
+  | { t: "stage"; on: boolean }
+  /** a big screen: in the warm-up, whoever has the colour `by` just knocked out whoever has `who` */
+  | { t: "bonk"; by: number; who: number }
   | { t: "ping" };
 
 export type ServerMsg =
   | { t: "view"; view: RoomView }
   | { t: "fatal"; key: "noRoom" | "full" | "identity" }
-  | { t: "pong" };
+  | { t: "pong" }
+  /** to the big screens: a phone's stick or punch in the lobby's warm-up, by its colour */
+  | { t: "warm"; seat: number; x: number; y: number }
+  | { t: "warmPunch"; seat: number }
+  /** to the two phones it's about: you got them, or they got you, in the warm-up */
+  | { t: "bonk"; down: boolean; name: string; seat: number };
 
 export interface PlayerView {
   name: string;
@@ -86,6 +98,8 @@ export interface AvatarView {
   n?: string;
   /** once the round is over: this body won it */
   w?: 1;
+  /** the lobby's warm-up: the name (n) of whoever is in this body, while it goes on (nobody hides there) */
+  live?: 1;
   /** once the round is over, with the name (n): that player's colour */
   s?: number;
   /**
@@ -295,6 +309,8 @@ export interface RoomView {
    * every call itself
    */
   speakers: number;
+  /** a big screen is up with a warm-up to play in while everyone's in the lobby */
+  stage: boolean;
   settings: {
     /** the round ends in a penalty moment */
     penalties: boolean;

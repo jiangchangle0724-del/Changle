@@ -1,5 +1,5 @@
 // Reactions (表情, ui/Reactions.tsx): a phone taps its team's character in a mood, and the other phones
-// and the big screen show it at once, for a moment.
+// and the big screen (from under the team's plate) show it at once, for a moment.
 import { devices, expect, test } from "@playwright/test";
 import { closeAll, createRoom, fits, joinWithTeam, newPhone, quizOff } from "./phones";
 
@@ -25,10 +25,11 @@ test("表情：一部手机点自己的角色发「不会吧！」，另一部�
   await fits(a, "表情一排打开");
   await a.page.getByRole("button", { name: "发表情：不会吧！" }).click();
   await expect(a.page.locator(".react-row")).toHaveCount(0);
-  for (const p of [a, b, tv]) await expect(p.page.locator(".reaction", { hasText: "不会吧！" })).toBeVisible({ timeout: 5_000 });
-  await expect(tv.page.locator(".reactions.big")).toBeVisible();
+  for (const p of [a, b]) await expect(p.page.locator(".reaction", { hasText: "不会吧！" })).toBeVisible({ timeout: 5_000 });
+  const plate = tv.page.locator(".tv-teams li", { hasText: "甲" });
+  await expect(plate.locator(".tv-say")).toHaveText("不会吧！", { timeout: 5_000 });
   // A moment later it's gone, everywhere.
-  for (const p of [a, b, tv]) await expect(p.page.locator(".reaction")).toHaveCount(0, { timeout: 6_000 });
+  for (const p of [a, b, tv]) await expect(p.page.locator(".reaction, .tv-say")).toHaveCount(0, { timeout: 6_000 });
   await expect(tv.page.locator(".react-btn")).toHaveCount(0);
   await expect(b.page.locator(".react-btn")).toBeVisible();
   expect([...a.errors, ...b.errors, ...tv.errors]).toEqual([]);

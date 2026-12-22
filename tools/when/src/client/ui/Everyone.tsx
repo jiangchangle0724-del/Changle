@@ -9,7 +9,7 @@ import type { Day, Person, SlotKey, Tally } from "../../engine";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
 import { HoverCard } from "./Answers";
-import { Foot, Keep, still, useLang, useMedia } from "./common";
+import { Foot, glued, Keep, still, useLang, useMedia } from "./common";
 import { Face } from "./Faces";
 import { Glance, GLANCE_FROM } from "./Glance";
 import { HeatGrid } from "./Grid";
@@ -60,19 +60,21 @@ export function Everyone({
   const now = top[Math.min(at, top.length - 1)];
   const weather = top.map((x) => view.weatherOf(x.day, x.part, x.meet?.from, x.meet?.to));
   const full = (x: Tally) => view.waiting.length === 0 && view.people.length > 1 && x.yes.length === view.people.length && !x.meet;
-  const times: HeroTime[] = top.map((x, i) => ({
+  // one answer alone makes no best time yet: the table waits for the others, with that one at it
+  const alone = !!now && view.answered < 2;
+  const times: HeroTime[] = (alone ? [] : top).map((x, i) => ({
     key: x.slot,
     label: `${slotLabel(x.day, x.part, lang)}: ${reason(x, view.people, lang)}`,
     head: (
       <>
         <p class="hero-kick" data-full={full(x) ? "" : undefined}>
-          {t(full(x) ? "heroFull" : view.answered < 2 ? "heroOnly" : NTH[i])}
+          {t(full(x) ? "heroFull" : NTH[i])}
         </p>
         <h2 class="hero-when">{shortWhen(x.day, x.part, lang)}</h2>
         <p class="hero-date">
           <Keep text={dateAndHours(view, x.day, x.part, lang, x.meet?.from, x.meet?.to)} />
         </p>
-        <p class="hero-who">{reason(x, view.people, lang)}</p>
+        <p class="hero-who">{glued(reason(x, view.people, lang))}</p>
         <WeatherLine as="p" weather={weather[i]} soon={view.weatherSoon(x.day)} />
       </>
     ),
@@ -80,13 +82,15 @@ export function Everyone({
   // several have answered, and not one of them is free at any of it: other days, then
   const nobody = times.length === 0 && !view.done && !view.none && view.answered >= 2;
   if (times.length === 0) {
-    const [title, line] = view.done
-      ? (["heroDone", "heroDoneLine"] as const)
-      : view.none
-        ? (["heroNone", view.none === "must" ? "bestWaitMust" : "bestFew"] as const)
-        : nobody
-          ? (["heroNone", "heroNobody"] as const)
-          : (["heroWait", "heroWaitLine"] as const);
+    const [title, line] = alone
+      ? (["heroWait", "heroAlone"] as const)
+      : view.done
+        ? (["heroDone", "heroDoneLine"] as const)
+        : view.none
+          ? (["heroNone", view.none === "must" ? "bestWaitMust" : "bestFew"] as const)
+          : nobody
+            ? (["heroNone", "heroNobody"] as const)
+            : (["heroWait", "heroWaitLine"] as const);
     times.push({
       key: "none",
       label: t(title),
@@ -142,7 +146,7 @@ export function Everyone({
       )}
 
       <AllTimes g={g} view={view} {...rest} />
-      {weather.some(Boolean) && <WeatherCredit />}
+      {!alone && weather.some(Boolean) && <WeatherCredit />}
 
       <Foot class={waits ? "" : "foot-plain"}>
         {waits ? (
