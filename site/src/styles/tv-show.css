@@ -276,6 +276,10 @@
 .tvx-line.is-crowded {
   gap: 8px;
 }
+/* somebody alone stands right under a title: room over their head for a tall hat */
+.tvx-line.is-solo {
+  padding-top: calc(var(--fig-h) * 0.17);
+}
 .tvx-person {
   position: relative;
   display: flex;

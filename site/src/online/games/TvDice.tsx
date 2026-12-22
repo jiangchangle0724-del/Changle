@@ -60,7 +60,7 @@ export default function TvDice({ v }: TvViewProps<DiceView>) {
   const out = v.roll > 0 && landed && v.phase !== "roll" ? v.outcome : null;
   const hot = out === "eight" || out === "nine" || out === "ones";
   const who = seat(v.turn);
-  const state: PersonState = rolling ? "speaking" : !out ? "speaking" : out === "safe" ? "win" : hot ? "lose" : "spot";
+  const state: PersonState = rolling ? "speaking" : !out ? "speaking" : out === "safe" || out === "ones" ? "win" : hot ? "lose" : "spot";
   const says = custom ? SAYS_POT : SAYS;
 
   return (

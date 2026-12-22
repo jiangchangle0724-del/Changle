@@ -4,7 +4,9 @@
  * them. Drawn in the stage's own pixels (Room.tsx puts it between the city and the room).
  */
 export const SKY = { left: -280, top: -160, width: 2160, height: 640 };
+/** Pictures a second; and on a screen that can't keep up with that (a TV's own browser, an old laptop). */
 const FPS = 30;
+const FEWER = 10;
 
 export type Weather = "clear" | "snow" | "fireworks";
 
@@ -56,6 +58,9 @@ export function startSky(canvas: HTMLCanvasElement, weather: Weather, rnd: () =>
 
   let raf = 0;
   let last = -1;
+  let fps = FPS;
+  let before = 0;
+  let late = 0;
   const t0 = performance.now();
   const burst = (x: number, y: number, tint: string, t: number) => {
     const n = 46 + Math.floor(rnd() * 26);
@@ -71,7 +76,10 @@ export function startSky(canvas: HTMLCanvasElement, weather: Weather, rnd: () =>
   const frame = (ms: number) => {
     raf = requestAnimationFrame(frame);
     const t = (ms - t0) / 1000;
-    if (document.hidden || t - last < 1 / FPS) return;
+    late = Math.max(0, late + (before && ms - before > 50 ? 1 : -0.25));
+    before = ms;
+    if (late > 40) fps = FEWER;
+    if (document.hidden || t - last < 1 / fps) return;
     const dt = last < 0 ? 0 : Math.min(0.1, t - last);
     last = t;
     g.clearRect(0, 0, canvas.width, canvas.height);

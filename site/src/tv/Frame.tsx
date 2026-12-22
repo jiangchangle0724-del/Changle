@@ -6,10 +6,17 @@ import "../styles/tv.css";
 const fitOf = (w: number, h: number) => Math.min(w / 1600, h / 900);
 
 /**
- * While the big screen's picture is up, two fingers don't zoom it (tv.css). A page that is zoomed
- * in already says so (`is-zoomed` on the page), so it can still be pinched back out.
+ * While the big screen's picture is up: the page says so (`html[data-stage]`), and the sizes a phone held
+ * sideways gives a game (styles/landscape.css) leave the stage alone. And two fingers don't zoom it (tv.css):
+ * a page that is zoomed in already says that too (`is-zoomed`), so it can still be pinched back out.
  */
-export function useNoPinch() {
+export function useStage() {
+  useLayoutEffect(() => {
+    document.documentElement.dataset.stage = "";
+    return () => {
+      delete document.documentElement.dataset.stage;
+    };
+  }, []);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -37,7 +44,7 @@ export function useNoPinch() {
 export function Fit({ children, outside, behind }: { children: ReactNode; outside?: ReactNode; behind?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [k, setK] = useState(() => fitOf(window.innerWidth, window.innerHeight));
-  useNoPinch();
+  useStage();
   useLayoutEffect(() => {
     const el = box.current;
     const fit = () => {

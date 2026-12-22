@@ -284,7 +284,7 @@ export function TvLineup({ people, big = 250, className = "" }: { people: Person
   const h = figureHeight(people.length, big);
   const look = useGlance(people.length);
   return (
-    <div className={`tvx-line ${people.length > 8 ? "is-crowded" : ""} ${className}`} style={{ ["--fig-h" as string]: `${h}px` } as CSSProperties}>
+    <div className={`tvx-line ${people.length > 8 ? "is-crowded" : people.length === 1 ? "is-solo" : ""} ${className}`} style={{ ["--fig-h" as string]: `${h}px` } as CSSProperties}>
       {people.map((p, i) => (
         <TvPerson key={p.seat.id} p={p} i={i} look={look?.i === i ? look.mood : undefined} />
       ))}

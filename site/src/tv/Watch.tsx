@@ -18,7 +18,7 @@ import { markWent, tripUrl } from "../party/trip/link";
 import type { DanceView, GameView, HangOnView, HideView, TripView } from "../shared/protocol";
 import { BigScreen } from "../components/bigScreen";
 import { useStore } from "../store";
-import { useNoPinch } from "./Frame";
+import { useStage } from "./Frame";
 import { Shouts } from "../online/table/Shouts";
 import { TvCorner, TvPenalties } from "./moments";
 import { siteHost } from "./parts";
@@ -42,7 +42,7 @@ export default function Watch({ v }: { v?: GameView }) {
   const { lang, setLang, sound, setSound } = useStore();
   const zh = lang === "zh";
   useWakeLock(true);
-  useNoPinch();
+  useStage();
   useEffect(() => {
     document.documentElement.classList.add("watch-mode");
     return () => document.documentElement.classList.remove("watch-mode");
