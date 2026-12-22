@@ -148,6 +148,8 @@
 
 .dm-cue {
   display: grid;
+  /* (a long name can't push the card wider than the phone) */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-3);
   padding: var(--space-4);
@@ -200,6 +202,14 @@
   transform: scaleX(var(--fill, 0));
   transform-origin: 0 50%;
   transition: transform var(--dur-emphasis) var(--ease-out);
+}
+@media (max-width: 359px) {
+  .dm-cue-tag {
+    font-size: var(--text-md);
+  }
+  .dm-cue-prog {
+    min-width: 36px;
+  }
 }
 .dm-cue-hear {
   display: grid;

@@ -8,11 +8,12 @@
  * 太空站（A10）：深空，满天星、紫蓝的星云、一颗带光环的大行星；远处空间站的桁架和太阳能板，中间一节节舱段（圆舷窗亮着），近处的钢梁；偶尔一颗流星。
  * 剪影全部程序画，每层是一张周期为 P 的图，画两份接起来滚。
  *
- * 远景画（可选）：地址由外面给（`src/render/plates.ts` 找 `games/hang-on/art/<世界>-far.webp`，来源写在 art/README.md），
- * 盖住天空和远、中两层剪影，压暗一点，镜头走过整关它只横着挪一小段；最近那层剪影留着压在画前面。
- * 没有这张图就全用程序画的。
+ * 远景画：地址由外面给（`src/render/plates.ts` 找 `games/hang-on/art/<世界>-far.webp`，来源写在 art/README.md），
+ * 盖住天空和三层剪影，下半截压暗一点（台子和人在前面跳得出来）；镜头走过整关，它横着、竖着各挪一小段。
+ * 景深（A8 的糊一点）从 3.0 起直接糊在图片文件里：以前每次过模糊滤镜再存成贴图，滤镜只画到屏幕那么大，
+ * 画的右边和下边就缺一条（手机、电视上都看得到一道直直的边）。没有这张图就全用程序画的。
  */
-import { Assets, BlurFilter, Container, FillGradient, Graphics, Sprite, type Texture } from 'pixi.js';
+import { Assets, Container, FillGradient, Graphics, Sprite, type Texture } from 'pixi.js';
 import { glow, hex, type Palette, type WorldId } from './art';
 import type { Burst, Particles } from './fx';
 
@@ -25,9 +26,9 @@ interface Layer {
 }
 
 /** 远景画压暗：乘上这个颜色（年夜饭桌偏暖，温哥华偏冷），前面的平台和人才跳得出来。 */
-const PLATE_TINT: Record<WorldId, number> = { table: 0xa4968f, van: 0xa0a6bc, kitchen: 0xa69a8f, snow: 0xa8b2c8, house: 0x9a9cb8, space: 0x9c9cc8 };
-/** 远景画显出来以后藏掉的剪影层：最远和中间那层（画里已经有了），只留最近那层压在画前面。 */
-const PLATE_HIDES = [0, 1];
+const PLATE_TINT: Record<WorldId, number> = { table: 0xd6c8c0, van: 0xc4c8da, kitchen: 0xcabfb4, snow: 0xc2c6d8, house: 0xccd0e2, space: 0xd0d0e8 };
+/** 远景画比屏幕大多少（留给横着、竖着挪）。 */
+const PLATE_OVER = 1.12;
 
 /** 确定性随机：背景每次长一样。 */
 function rng(seed: number): () => number {
@@ -54,9 +55,10 @@ export class Backdrop {
   private flyT = 0;
   private starT = 0;
   private plate: Sprite | null = null;
-  /** 远景画外面套一层：糊一点（景深，A8），糊好的样子存成一张图，镜头动时只挪这层。 */
-  private plateC: Container | null = null;
   private plateA = 0;
+  /** 远景画下半截压暗的一层。 */
+  private readonly shade = new Graphics();
+  private shadeGrad: FillGradient | null = null;
   /** 从上面斜照下来的几道光（A8）：屏幕空间，慢慢晃。手机上不画。 */
   private readonly rays = new Graphics();
   private raysOn = true;
@@ -89,38 +91,40 @@ export class Backdrop {
     this.rays.visible = on;
   }
 
-  /** 远景画：加载好了就盖在天空上，最远那层剪影藏起来。加载失败就当没有。 */
+  /** 远景画：加载好了就盖在天空上，慢慢显出来，剪影藏起来。加载失败就当没有。 */
   private async loadPlate(url: string): Promise<void> {
     try {
       const tex = await Assets.load<Texture>(url);
       if (this.dead) return;
       const s = new Sprite(tex);
       s.tint = PLATE_TINT[this.world];
-      const c = new Container();
-      c.addChild(s);
-      // 景深：远处的画糊一点，前面的台子和人就跳出来了；糊一次存起来，不每帧算
-      c.filters = [new BlurFilter({ strength: 2.4, quality: 3 })];
-      c.alpha = 0;
-      this.view.addChildAt(c, 1);
+      s.alpha = 0;
+      this.shade.alpha = 0;
+      this.view.addChildAt(s, 1);
+      this.view.addChildAt(this.shade, 2);
       this.plate = s;
-      this.plateC = c;
       this.layoutPlate();
-      c.cacheAsTexture(true);
     } catch {
       // 没有图就全用程序画的
     }
   }
 
-  /** 铺满屏幕（cover），左右多留 10% 给视差挪。 */
+  /** 铺满屏幕（cover）再大一点，留给镜头动的时候挪。 */
   private layoutPlate(): void {
     const s = this.plate;
     if (!s || !this.W) return;
-    const tw = s.texture.width;
-    const th = s.texture.height;
-    const k = Math.max((this.W * 1.1) / tw, this.H / th);
-    s.scale.set(k);
-    s.y = (this.H - th * k) / 2;
-    this.plateC?.updateCacheTexture();
+    s.scale.set(Math.max((this.W * PLATE_OVER) / s.texture.width, (this.H * PLATE_OVER) / s.texture.height));
+    this.shadeGrad ??= new FillGradient({
+      type: 'linear',
+      start: { x: 0, y: 0 },
+      end: { x: 0, y: 1 },
+      colorStops: [
+        { offset: 0, color: 'rgba(10,6,20,0)' },
+        { offset: 0.45, color: 'rgba(10,6,20,0.08)' },
+        { offset: 1, color: 'rgba(10,6,20,0.5)' },
+      ],
+    });
+    this.shade.clear().rect(0, 0, this.W, this.H).fill(this.shadeGrad);
   }
 
   resize(W: number, H: number): void {
@@ -175,20 +179,25 @@ export class Backdrop {
     this.dead = true;
     this.skyGrad?.destroy();
     this.skyGrad = null;
+    this.shadeGrad?.destroy();
+    this.shadeGrad = null;
     this.view.destroy({ children: true });
   }
 
   /** camX / camY：镜头中心（世界坐标）；levelW / levelH 用来算远景画挪多少、竖直视差。 */
   update(camX: number, camY: number, zoom: number, levelW: number, levelH: number, dt: number): void {
     const plate = this.plate;
-    const plateC = this.plateC;
-    if (plate && plateC) {
-      // 慢慢显出来；显出来之后最远那层剪影就不画了
+    if (plate) {
+      // 慢慢显出来；显出来之后剪影就不画了
       this.plateA = Math.min(1, this.plateA + dt / 0.5);
-      plateC.alpha = this.plateA;
-      for (const i of PLATE_HIDES) (this.layers[i] as Layer).c.visible = this.plateA < 1;
-      const t = Math.max(0, Math.min(1, camX / Math.max(1, levelW)));
-      plateC.x = -(plate.width - this.W) * t;
+      plate.alpha = this.plateA;
+      this.shade.alpha = this.plateA;
+      for (const l of this.layers) l.c.visible = this.plateA < 1;
+      // 走过整关，横着从左挪到右；竖着：画的好看的地方在上面三分之二，所以在下面时也只露到七成
+      const tx = Math.max(0, Math.min(1, camX / Math.max(1, levelW)));
+      const ty = Math.max(0, Math.min(1, camY / Math.max(1, levelH)));
+      plate.x = -(plate.width - this.W) * tx;
+      plate.y = -(plate.height - this.H) * (0.12 + 0.5 * ty);
     }
     if (this.raysOn) {
       // 斜光慢慢呼吸，跟着镜头横着挪一点点（它离得近）

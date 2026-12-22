@@ -17,6 +17,7 @@ export const MERCHANT_ROUTES = {
   report: "my/s/:shop/report",
   bookings: "my/s/:shop/bookings",
   booking: "my/s/:shop/booking",
+  words: "my/s/:shop/words",
 } as const;
 
 export type MerchantRoute = keyof typeof MERCHANT_ROUTES;

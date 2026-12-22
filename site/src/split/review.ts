@@ -9,7 +9,7 @@ import { expensesOf, paidBy, settlement, type Expense, type Ledger } from "./cor
 import { byKind, type KindSpent } from "./kinds";
 import { dayName, localDay, money, percent } from "./format";
 import type { Category } from "./categories";
-import { CATEGORY_WORD } from "./lines";
+import { calledOf, CATEGORY_WORD } from "./lines";
 import { facesOf, grainOf, SITE, type PictureFace } from "./picture";
 import { say } from "./words";
 import { worldOf } from "./worldname";
@@ -106,6 +106,16 @@ export function reviewOf(l: Ledger): Review | null {
   };
 }
 
+/** What a bubble tea comes to, about, where each currency is spent (2026): the total is said in them too, and at what price. */
+const TEA: Record<string, number> = { CAD: 750, CNY: 1800, USD: 650, HKD: 2800, EUR: 550, GBP: 500, JPY: 600, KRW: 5000, TWD: 6500, SGD: 600, AUD: 800 };
+
+/** A sum in bubble teas: how many, and at what each; nothing when it doesn't come to two. */
+export function inTeas(amount: number, currency: string): { cups: number; price: number } | null {
+  const price = TEA[currency];
+  const cups = price ? Math.round(amount / price) : 0;
+  return cups > 1 ? { cups, price } : null;
+}
+
 /** Something worth telling on the picture: what it is, small, then the day, thing or person and what that came to. */
 export type Told = { label: string; what: string; sum: string };
 
@@ -155,7 +165,7 @@ export function reviewPicture(l: Ledger, r: Review, lang: Lang, year: number): R
     kinds,
     ...(r.days > 1 && { day: { label: say(lang, "reviewDaysHead"), what: day(r.topDay.day, true), sum: sum(r.topDay.amount) } }),
     bars: r.bars.map((b) => ({ part: b.amount, top: top(b) })),
-    dearest: { label: say(lang, "reviewDearestHead"), what: r.dearest.note || r.dearest.merchant || say(lang, "noNote"), sum: sum(r.dearest.amount) },
+    dearest: { label: say(lang, "reviewDearestHead"), what: calledOf(r.dearest, lang) ?? say(lang, "reviewMystery"), sum: sum(r.dearest.amount) },
     ...(face && { payer: { label: say(lang, "reviewPayersHead"), what: face.name, sum: percent(r.payers[0].amount, allPaid, lang), face } }),
     end: r.transfers === 0 ? say(lang, "momentNobody") : left === 0 ? (r.transfers === 1 ? say(lang, "momentOne") : say(lang, "momentTransfers", { n: r.transfers })) : left === 1 ? say(lang, "reviewEndLeftOne") : say(lang, "reviewEndLeft", { n: left }),
     square: left === 0,

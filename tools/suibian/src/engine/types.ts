@@ -108,6 +108,8 @@ export interface Place {
   closesAt?: number;
   /** When it's open in the coming week, as [opens, closes] in ms since epoch (Google's dated hours). */
   hours?: [number, number][];
+  /** When it opens next (ms since epoch), as Google says for a place that is closed. */
+  opensNext?: number;
   reservable?: boolean;
   /** What Google says about it beyond the food, for the occasion (occasion.ts). */
   traits?: Traits;
@@ -132,6 +134,12 @@ export interface Place {
   recommend?: Recommend;
   /** Our own post-meal numbers for this place. */
   ours?: PlaceStats;
+  /** The search for the table's own words ("酸菜鱼") found it: its place in Google's answer, from 1. */
+  asked?: number;
+  /** Those words are in its name, and in few others': it's the place they mean ("海底捞"). */
+  named?: boolean;
+  /** Outside what the table asked for, and shown because nothing they wanted is inside. */
+  far?: boolean;
   demo?: boolean;
 }
 
@@ -190,10 +198,12 @@ export type RangeId =
   | "drive15"
   | "drive25"
   | "drive40"
-  | "any";
+  | "any"
+  /** In the area that was named or picked, all of it and nothing else (areas.ts). */
+  | "area";
 
-/** How the range is measured: on foot, by car, or not at all (all of Greater Vancouver). */
-export type RangeMode = "walk" | "drive" | "any";
+/** How the range is measured: on foot, by car, not at all (all of Greater Vancouver), or by an area's edges. */
+export type RangeMode = "walk" | "drive" | "any" | "area";
 
 /** A list a restaurant is on, e.g. "Michelin Bib Gourmand 2025". Facts only, with where it says so. */
 export interface Badge {
@@ -223,7 +233,7 @@ export interface Recommend {
 export interface Center {
   lat: number;
   lng: number;
-  /** Neighbourhood name when picked from the list instead of GPS. */
+  /** The area it is (areas.ts), when one was named or picked instead of GPS. */
   label?: string;
 }
 

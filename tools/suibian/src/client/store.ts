@@ -1,11 +1,11 @@
 // The phone's state: the latest room view from the server, connection status, little messages.
-import { options } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Limits } from "../engine";
 import type { ClientMsg, RoomView, ServerMsg } from "../room/protocol";
+import { opening } from "./draft";
 import { has, t } from "./i18n";
 import { api, type Conn, type Status } from "./net";
-import { reduced } from "./motion";
+import { slide } from "./motion";
 
 /** Who is logged in on this phone, from GET /api/me. */
 export interface Me {
@@ -54,54 +54,21 @@ export function update(patch: Partial<AppState>) {
 /** The state as it will be once anything held has gone through: what a new message builds on. */
 const pending = (): AppState => (held ? held.reduce<AppState>((s, p) => ({ ...s, ...p }), state) : state);
 
-/** Which push is the latest: an older one's timer or end must not touch a newer one. */
-let pushes = 0;
-
 /** The order of a table's screens: a later one comes in from the right, an earlier one from the left. */
 const SCREENS = ["lobby", "mood", "finding", "cards", "duel", "spin", "result"];
 
 /**
- * A new phase slides in the way an iPhone pushes a screen, and going back slides it away (Steve,
- * 2026-12-02: Apple's style). The View Transitions API where the browser has it; never with reduced
- * motion, and not into the wheel or the result, which have their own reveal. The bar and the dock
- * stay where they are (their own view-transition-name in styles.css).
+ * A new phase slides in, and going back slides away; what was looked for simply appears where the search
+ * was. Not into the wheel or the result, which have their own reveal.
  */
 function push(from: string, to: string, patch: Partial<AppState>) {
-  const doc = document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<void>; ready: Promise<void> } };
-  if (held || to === "result" || to === "spin" || !doc.startViewTransition || reduced() || document.hidden) return update(patch);
-  const root = document.documentElement;
-  const mine = ++pushes;
-  root.dataset.nav = SCREENS.indexOf(to) < SCREENS.indexOf(from) ? "back" : "forward";
+  if (held || to === "result" || to === "spin") return update(patch);
   held = [patch];
-  let timer = 0;
-  const flush = () => {
-    clearTimeout(timer);
-    if (!held || mine !== pushes) return;
-    const queued = held;
+  slide(from === "finding" && to === "cards" ? "found" : SCREENS.indexOf(to) < SCREENS.indexOf(from) ? "back" : "forward", () => {
+    const queued = held ?? [];
     held = null;
-    // The browser takes its picture of the new screen right after this: render it now, not later.
-    const later = options.debounceRendering;
-    options.debounceRendering = (render) => render();
-    try {
-      for (const p of queued) update(p);
-    } finally {
-      options.debounceRendering = later;
-    }
-  };
-  const clear = () => {
-    if (mine === pushes) delete root.dataset.nav;
-  };
-  try {
-    const move = doc.startViewTransition(flush);
-    // A transition the browser drops (the window resized, the phone turned) still shows the new screen.
-    move.ready.catch(() => {});
-    move.finished.then(clear, clear);
-  } catch {
-    flush();
-    clear();
-  }
-  // Never hold the table back, whatever the browser does.
-  timer = window.setTimeout(flush, 1000);
+    for (const p of queued) update(p);
+  });
 }
 
 /** Who's here, asked again after signing in or out. */
@@ -140,11 +107,17 @@ export function onServer(msg: ServerMsg) {
     const prev = pending().view;
     const cards = w.cards ?? (prev?.code === w.code ? prev.cards : []);
     const patch = { view: { ...w, cards }, offset: w.now - Date.now() };
-    if (prev && prev.code === w.code && prev.phase !== w.phase) push(prev.phase, w.phase, patch);
+    // Straight from the home page's line, the search was on screen before the table's first word.
+    const from = prev?.code === w.code ? prev.phase : opening.code === w.code ? "finding" : w.phase;
+    opening.code = "";
+    if (from !== w.phase) push(from, w.phase, patch);
     else update(patch);
   }
   else if (msg.t === "toast") toast(has(msg.key) ? t(msg.key, msg.vars) : msg.key);
-  else if (msg.t === "fatal") update({ fatal: msg.key });
+  else if (msg.t === "fatal") {
+    opening.code = "";
+    update({ fatal: msg.key });
+  }
 }
 
 /** Server time now, in ms. */

@@ -105,7 +105,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "sort" ? <Sort {...props} />
         : laid === "budgets" ? <Budgets {...props} at={budgetPosition} remember={setBudgetPosition} spent={spent} />
         : laid === "goals" ? <Goals {...props} />
-        : laid === "coming" ? <Shell back={back} heading="comingTitle"><Coming store={store} /></Shell>
+        : laid === "coming" ? <Shell back={back} heading="comingTitle"><Coming store={store} open={(merchant, currency) => spent({ merchant, currency })} /></Shell>
         : laid === "worth" && balances ? <Shell back={back} heading="worthTitle" aside={<WorthInfo data={balances} />}>
           <Worth data={balances} store={store} importing={() => lay("import")} changed={() => { redraw((n) => n + 1); void store.flush(); }}
             ledger={(id) => moveTo(() => { setLedgerPosition(undefined); setShare(null); setAccount(id); setCard(null); lay("ledger"); })} />

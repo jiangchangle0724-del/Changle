@@ -969,6 +969,8 @@ async function restartPlay(): Promise<void> {
   const e = await loadEngine();
   sim?.destroy();
   sim = await e.createSim(playLevel, 1, { mode: 'climb' });
+  // 和正式玩一样的手感（3.0，world.ts 的 live）
+  sim.live = true;
   stage.setLevel(sim.level);
   stage.reset();
   stage.syncPlayers(sim);

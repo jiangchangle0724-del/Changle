@@ -21,6 +21,7 @@ import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { Sheet } from "../ui/Sheet";
 import { itemPortions, MAX_PORTION, type Expense, type Item, type Ledger, type Split } from "./core";
+import { calledOf } from "./lines";
 import { money } from "./format";
 import { holders, progressOf } from "./items";
 import { Face, Rolling, Tick } from "./parts";
@@ -185,7 +186,7 @@ export function ClaimSheet({ open, onClose, ledger, entry, me, lang, onEdit }: {
   const locked = ledger.locked !== undefined;
   if (!e?.items) return null;
   const currency = e.paidIn?.currency ?? ledger.currency;
-  const what = e.note || e.merchant || say(lang, "noNote");
+  const what = calledOf(e, lang) ?? say(lang, "noNote");
   return (
     <Sheet
       open={open}

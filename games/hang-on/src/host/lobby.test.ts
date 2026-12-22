@@ -1,7 +1,10 @@
 // Exercise the actual host module's button listeners and the real Room phase machine.
 // Only browser surfaces (DOM, drawing, audio and transport) are replaced; no browser install is needed by npm test.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { HostAction, RoomView } from '../net/protocol';
+import type { FrontInput } from '../ui/front';
+import type { HomeModel } from '../ui/home';
+import type { ResultsActions, ResultsModel } from '../ui/results';
+import type { HostAction, PadCmd, RoomView } from '../net/protocol';
 import type { Sim } from '../physics/world';
 import type { Level } from '../physics/level';
 
@@ -21,6 +24,7 @@ const harness = vi.hoisted(() => {
     width = 0;
     height = 0;
     append(...nodes: Element[]): void { this.childNodes.push(...nodes); }
+    replaceChildren(...nodes: Element[]): void { this.childNodes = nodes; }
     remove(): void {}
     setAttribute(): void {}
     querySelector(): Element { return new Element(); }
@@ -39,6 +43,12 @@ const harness = vi.hoisted(() => {
     /** openRoom 收到的选项。 */
     opened: null as { hostPlays?: boolean } | null,
     bodyClasses: new Set<string>(),
+    /** 最近一次打开的菜单（暂停那张纸）给了哪些键。 */
+    pause: null as { lobby(): void; restart?(): void; stopped(): boolean } | null,
+    /** 大厅那块拿到的做法（开始、命令），结算页的几个键和它最近写的东西。 */
+    front: null as unknown,
+    keys: null as unknown,
+    result: null as unknown,
   };
 });
 vi.mock('../physics/world', async (importOriginal) => {
@@ -90,12 +100,39 @@ vi.mock('../i18n', () => ({ applyStatic() {}, langButton() {}, onLang() {},
   tr: (zh: string) => zh, pickLang: (name: { zh: string } | undefined, fallback: string) => name?.zh ?? fallback }));
 vi.mock('../audio/sfx', () => ({ sfx: { attach() {}, countdown() {}, tick() {}, setVoice() {}, muted: true }, heardBy: () => true }));
 vi.mock('../pad/look-preview', () => ({ drawLook() {} }));
+// 界面的几块（3.0）：这里只测大厅的逻辑，画出来的样子归 phone-check / lobby-check
+vi.mock('../ui/dom', () => ({ h: () => new harness.Element(), reducedMotion: () => true }));
+vi.mock('../ui/glyphs', () => ({ star: () => new harness.Element() }));
+vi.mock('../ui/hud', () => ({ mountHud: () => ({ pause: new harness.Element(), emote: new harness.Element(), set() {} }), hudOf: () => ({ show: true }), hitCount: (el: { textContent: string }, n: number) => (el.textContent = String(n)) }));
+vi.mock('../ui/thumb', () => ({ mountThumb: () => ({ set() {} }), handStates: () => [{ hold: false, can: false }, { hold: false, can: false }] }));
+vi.mock('../ui/settings', () => ({ enterFullscreen: async () => {} }));
+vi.mock('../ui/sheet', () => ({ sheetHost() {}, closeSheets() {}, guardBack() {}, onBack() {}, sheetOpen: () => false }));
+vi.mock('../ui/front', () => ({ mountFront: (_el: unknown, o: unknown) => ((harness.front = o), { set() {}, scene: () => null, spin() {}, openBoard() {}, openInvite() {}, refresh() {}, remove() {} }) }));
+vi.mock('../ui/results', () => ({ mountResults: (_el: unknown, o: unknown) => ((harness.keys = o), { set: (m: unknown) => (harness.result = m) }) }));
+vi.mock('../ui/rotate', () => ({ mountRotation: () => ({ play() {}, on: false, toggle() {} }) }));
+vi.mock('../ui/full-help', () => ({ needsFullHelp: () => false, openFullHelp() {} }));
+vi.mock('../ui/invite', () => ({ qrSvg: () => '' }));
+vi.mock('../ui/daily-board', () => ({ boardTitle: () => '', fetchBoard: async () => ({}) }));
+vi.mock('../ui/pause', () => ({ openPause: (o: NonNullable<typeof harness.pause>) => ((harness.pause = o), { close() {}, redraw() {} }) }));
+vi.mock('../emote-picker', () => ({ emotePicker: () => ({ isOpen: false, open() {}, close() {}, toggle() {} }) }));
+vi.mock('../pad/controls', () => ({ bindControls: () => ({ aim: { x: 0, y: 0 }, grab: { l: false, r: false }, takeItem: () => false, takeSummon: () => false, reset() {} }) }));
 vi.mock('../render/stage', () => ({ Stage: { create: async () => ({
-  setLevel() {}, syncPlayers() {}, setPlayerStyle() {}, reset() {}, intro() {},
+  setLevel() {}, syncPlayers() {}, setPlayerStyle() {}, reset() {}, intro() {}, reduced: true,
 }) } }));
 
-type Host = { LEVELS: { id: string }[]; setSide(s: 'solo' | 'multi'): void; setTier(t: 0 | 1 | 2): void; pickLevel(i: number): void; setMode(m: 'climb' | 'race' | 'last' | 'gold' | 'team'): void; phase: string; level: { id: string }; sim: Sim; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
+type Host = { LEVELS: { id: string }[]; setSide(s: 'solo' | 'multi'): void; setTier(t: 0 | 1 | 2): void; pickLevel(i: number): void; setMode(m: 'climb' | 'race' | 'last' | 'gold' | 'team'): void; phase: string; level: { id: string }; sim: Sim; openMenu(): void; setKeyboard(): void; home(): HomeModel | null; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
 let host: Host;
+/** 大厅的「开始」、菜单上的命令、结算页的键：和点它们一样。 */
+const front = (): FrontInput => harness.front as FrontInput;
+const cmd = (c: PadCmd): void => front().cmd(c);
+const keys = (): ResultsActions => harness.keys as ResultsActions;
+const result = (): ResultsModel => harness.result as ResultsModel;
+/** 大厅的大键现在写什么、按了做什么（真的 startOf，数是主机给的）。 */
+async function key(): Promise<{ text: string; act: string | null }> {
+  const { startOf } = await vi.importActual<typeof import('../ui/home')>('../ui/home');
+  const m = host.home()!;
+  return startOf(m.menu, { ...(m.busy ? { busy: true } : {}), tv: !host.phoneMode });
+}
 /** 照这个地址把主机页的模块从头跑一遍（电脑上：鼠标、大屏幕）。 */
 async function boot(search: string): Promise<void> {
   vi.resetModules();
@@ -140,12 +177,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('真实开始按钮经过房间阶段机进入倒数，顶栏回大厅返回 lobby', async () => {
+it('真实开始按钮经过房间阶段机进入倒数，菜单里的回大厅返回 lobby', async () => {
   expect(host.phase).toBe('lobby');
-  harness.elements.get('startBtn')!.click();
+  front().start();
   expect(host.phase).toBe('countdown');
   expect(harness.elements.get('countLevel')!.textContent).toMatch(/^简单 · 1\. /);
-  harness.elements.get('lobbyBtn')!.click();
+  host.openMenu();
+  harness.pause!.lobby();
   await Promise.resolve();
   expect(host.phase).toBe('lobby');
 });
@@ -158,7 +196,7 @@ it('老困难在中等大厅开局仍用 hard 手酸；原中等和 v2 的规则
     host.sim.destroy();
     await boot(`?side=solo&level=${id}&fest=none`);
     expect(host.level.id).toBe(id);
-    harness.elements.get('startBtn')!.click();
+    front().start();
     expect(host.phase).toBe('countdown');
     expect(harness.elements.get('countLevel')!.textContent).toMatch(new RegExp(`^${label} · `));
     expect(host.sim.rules.stamina, id).toBe(stamina);
@@ -167,22 +205,22 @@ it('老困难在中等大厅开局仍用 hard 手酸；原中等和 v2 的规则
 
 // C4 found nextBtn went back to the lobby; it now starts the next level's countdown straight from results.
 it('结算页点下一关直接开始第 2 关倒数', async () => {
-  harness.elements.get('startBtn')!.click();
+  front().start();
   harness.send({ type: 'PLAY' });
   harness.send({ type: 'FINISH' });
   expect(host.phase).toBe('results');
-  harness.elements.get('nextBtn')!.click();
+  keys().next();
   await Promise.resolve();
   expect(host.level.id).toBe('table-02');
   expect(host.phase).toBe('countdown');
 });
 
 it('结算页点再来一次直接重开同一关的倒数', async () => {
-  harness.elements.get('startBtn')!.click();
+  front().start();
   harness.send({ type: 'PLAY' });
   harness.send({ type: 'FINISH' });
   expect(host.phase).toBe('results');
-  harness.elements.get('againBtn')!.click();
+  keys().again();
   await Promise.resolve();
   expect(host.level.id).toBe('table-01');
   expect(host.phase).toBe('countdown');
@@ -199,7 +237,7 @@ it('手机局（?phone=1）：开的是房主也玩的房间，房主排在手�
   expect(host.sim.players).toHaveLength(2);
   expect(host.localIndex).toBe(1);
   expect(host.sim.players[1]!.color).toBe('#F28CA6');
-  harness.elements.get('startBtn')!.click();
+  front().start();
   expect(host.phase).toBe('countdown');
   expect(harness.elements.get('touch')!.hidden).toBe(false);
   harness.send({ type: 'PLAY' });
@@ -225,20 +263,21 @@ it('大厅人数变化立即过滤 v2 关；移走不匹配的已选关，空池
     host.setSide('multi');
     host.setTier(2);
     expect(host.LEVELS).toEqual([]);
-    expect(harness.elements.get('startBtn')!.disabled).toBe(true);
-    expect(harness.elements.get('levelName')!.textContent).toBe('这个人数暂无可玩的关卡');
+    expect((await key()).act).not.toBe('start');
+    expect(host.home()!.menu.canStart).toBe(false);
+    expect(host.home()!.menu.level.name.zh).toBe('这个人数暂无可玩的关卡');
     harness.addPad('pad-00000002');
     expect(host.LEVELS.map((l) => l.id)).toEqual(['v2-two']);
     expect(host.level.id).toBe('v2-two');
     for (let i = 0; i < 12; i++) await Promise.resolve();
-    expect(harness.elements.get('startBtn')!.disabled).toBe(false);
-    harness.elements.get('kbBtn')!.click();
+    expect((await key()).act).toBe('start');
+    host.setKeyboard();
     expect(host.LEVELS.map((l) => l.id)).toEqual(['v2-three-four']);
     harness.addPad('pad-00000003');
     expect(host.LEVELS.map((l) => l.id)).toEqual(['v2-three-four', 'v2-four']);
     host.pickLevel(1);
     expect(host.level.id).toBe('v2-four');
-    harness.elements.get('kbBtn')!.click();
+    host.setKeyboard();
     expect(host.LEVELS.map((l) => l.id)).toEqual(['v2-three-four']);
     expect(host.level.id).toBe('v2-three-four');
     harness.send({ type: 'KICK', seat: 'pad-00000003' });
@@ -258,72 +297,76 @@ it('坐不住：关卡换成场地，一个人开不了，键盘加入凑够两�
   await boot('?mode=last');
   expect(host.level.id).toBe('arena-01');
   expect(host.sim.rules.mode).toBe('last');
-  expect(harness.elements.get('startBtn')!.disabled).toBe(true);
-  expect(harness.elements.get('lobbyLine')!.textContent).toContain('至少要 2 个人');
-  harness.elements.get('kbBtn')!.click();
+  expect(await key()).toMatchObject({ text: '还差 1 个人', act: 'invite' });
+  host.setKeyboard();
   for (let i = 0; i < 5; i++) await Promise.resolve();
   expect(host.sim.players).toHaveLength(2);
-  expect(harness.elements.get('startBtn')!.disabled).toBe(false);
-  harness.elements.get('startBtn')!.click();
+  expect((await key()).act).toBe('start');
+  front().start();
   harness.send({ type: 'PLAY' });
   harness.send({ type: 'FINISH' });
   expect(host.phase).toBe('results');
-  expect(harness.elements.get('nextBtn')!.textContent).toBe('换个场地');
+  expect(result().r.mode).toBe('last');
+  expect(result().hasNext).toBe(true);
 });
 
 it('比谁先分两队：局面带着队，结算页的标题按比谁先写', async () => {
   host.sim.destroy();
   await boot('?mode=race&teams=1');
-  harness.elements.get('kbBtn')!.click();
+  host.setKeyboard();
   for (let i = 0; i < 5; i++) await Promise.resolve();
-  expect(host.sim.rules).toEqual({ mode: 'race', teams: [0, 1] });
-  harness.elements.get('startBtn')!.click();
+  expect(host.sim.rules).toMatchObject({ mode: 'race', teams: [0, 1] });
+  front().start();
   harness.send({ type: 'PLAY' });
   harness.send({ type: 'FINISH' });
-  expect(harness.elements.get('winTitle')!.textContent).toBe('没人到终点');
-  expect(harness.elements.get('againBtn')!.textContent).toBe('再来一局');
+  const { resultsTitle } = await import('../results');
+  expect(resultsTitle(result().r, (i) => result().people[i]!.name)).toBe('没人到终点');
+  expect(result().people).toHaveLength(2);
 });
 
 it('节日档切回简单后恢复普通关，换玩法不残留，单人多人都能选', async () => {
-  const holiday = () => harness.elements.get('tiers')!.childNodes.find((b) => b.textContent === '🎉 节日');
-  holiday()!.click();
+  // 有节日这一档才有 holiday（map.ts 照它出「节日」那个键）
+  const holiday = () => host.home()!.menu.holiday;
+  expect(holiday()).toBe(false);
+  cmd({ do: 'holiday' });
+  expect(holiday()).toBe(true);
   expect(host.LEVELS.map((l) => l.id)).toEqual(['fest-xmas', 'fest-cny', 'fest-halloween', 'fest-midautumn']);
   expect(host.level.id).toBe('fest-xmas');
-  harness.elements.get('tiers')!.childNodes.find((b) => b.textContent === '简单')!.click();
+  cmd({ do: 'tier', tier: 0 });
   expect(host.level.id).toBe('table-01');
-  holiday()!.click();
+  cmd({ do: 'holiday' });
   host.setSide('multi');
   expect(host.LEVELS).toHaveLength(4);
   for (const mode of ['race', 'last', 'gold', 'team'] as const) {
     host.setMode(mode);
-    expect(holiday()).toBeUndefined();
+    expect(holiday()).toBe(false);
     expect(host.LEVELS.some((l) => l.id === 'fest-xmas')).toBe(false);
   }
   host.setMode('climb');
-  expect(holiday()).toBeDefined();
+  expect(holiday()).toBe(false);
   expect(host.LEVELS.some((l) => l.id === 'fest-xmas')).toBe(false);
 });
 
 it('节日档下一关仍是节日，第四关结算后没有跨到中等的下一关', async () => {
-  harness.elements.get('tiers')!.childNodes.find((b) => b.textContent === '🎉 节日')!.click();
+  cmd({ do: 'holiday' });
   for (let i = 0; i < 12; i++) await Promise.resolve();
-  harness.elements.get('startBtn')!.click();
+  front().start();
   expect(harness.elements.get('countLevel')!.textContent).toMatch(/^节日 · 🎄 /);
   harness.send({ type: 'PLAY' });
   harness.send({ type: 'FINISH' });
-  expect(harness.elements.get('nextBtn')!.hidden).toBe(false);
-  harness.elements.get('nextBtn')!.click();
+  expect(result().hasNext).toBe(true);
+  keys().next();
   expect(host.level.id).toBe('fest-cny');
   harness.send({ type: 'PLAY' });
   harness.send({ type: 'FINISH' });
-  harness.elements.get('nextBtn')!.click();
+  keys().next();
   harness.send({ type: 'PLAY' });
   harness.send({ type: 'FINISH' });
-  harness.elements.get('nextBtn')!.click();
+  keys().next();
   harness.send({ type: 'PLAY' });
   harness.send({ type: 'FINISH' });
   expect(host.level.id).toBe('fest-midautumn');
-  expect(harness.elements.get('nextBtn')!.hidden).toBe(true);
+  expect(result().hasNext).toBe(false);
 });
 
 it('人数 3→2→3、旧建局尚未返回时不能抢先开始；等待后跑的是三人关', async () => {
@@ -345,8 +388,8 @@ it('人数 3→2→3、旧建局尚未返回时不能抢先开始；等待后跑
     expect(harness.pendingSims).toHaveLength(1);
     harness.addPad('pad-00000003');
     expect(host.level.id).toBe('v2-three');
-    expect(harness.elements.get('startBtn')!.disabled).toBe(true);
-    harness.elements.get('startBtn')!.click();
+    expect((await key()).act).toBeNull();
+    front().start();
     expect(host.phase).toBe('lobby');
     harness.deferSim = false;
     harness.pendingSims.splice(0).forEach((resolve) => resolve());
@@ -354,8 +397,8 @@ it('人数 3→2→3、旧建局尚未返回时不能抢先开始；等待后跑
     expect(host.sim.level.id).toBe('v2-three');
     expect(host.sim.layoutFor).toBe(3);
     expect(host.sim.players).toHaveLength(3);
-    expect(harness.elements.get('startBtn')!.disabled).toBe(false);
-    harness.elements.get('startBtn')!.click();
+    expect((await key()).act).toBe('start');
+    front().start();
     expect(host.phase).toBe('countdown');
   } finally {
     harness.deferSim = false;

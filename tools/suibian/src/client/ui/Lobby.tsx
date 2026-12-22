@@ -50,19 +50,11 @@ export function useDiet() {
 }
 
 export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
-  const { me } = useApp();
   const [inviting, setInviting] = useState(false);
   const lead = leads(v);
   const others = atTable(v).length - 1;
   const answered = !!v.you.limits;
 
-  // A signed-in phone with no name yet goes by its account's (it can still be changed: your own seat).
-  useEffect(() => {
-    const n = me?.user?.name?.trim().slice(0, 16);
-    if (!n || v.you.name || prefs.name) return;
-    prefs.name = n;
-    send({ t: "name", name: n });
-  }, [me?.user?.name]);
   if (v.error) return <NoLuck v={v} ask={ask} />;
   return (
     <>
@@ -90,6 +82,7 @@ export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
       {answered && <Wishes
         at={v.at}
         range={v.range}
+        area={v.area}
         occasion={v.occasion}
         setAt={lead ? (at) => send({ t: "when", at }) : undefined}
         setRange={lead ? (range: RangeId) => send({ t: "again", range }) : undefined}
@@ -214,7 +207,7 @@ export function NameSheet({ now, close }: { now: string; close: () => void }) {
 }
 
 /** The invite, big enough to scan across a table, and to send. */
-function InviteSheet({ code, close }: { code: string; close: () => void }) {
+export function InviteSheet({ code, close }: { code: string; close: () => void }) {
   const url = joinUrl(code, "friend");
   const copy = async () => {
     const ok = await copyText(url);
@@ -258,7 +251,7 @@ function NoLuck({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
       </section>
       {again && (
         <>
-          <RangePicker value={range} onChange={setRange} />
+          <RangePicker value={range} onChange={setRange} area={v.area} />
           <Wishes at={v.at} occasion={v.occasion} setAt={(at) => send({ t: "when", at })} setOccasion={(occasion) => send({ t: "occasion", occasion })}>
             <Wish icon={Salad} say="diet" ask={t("editCard")} label={dietWords(v.you.limits)} onClick={() => ask("diet")} />
           </Wishes>

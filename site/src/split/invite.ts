@@ -11,6 +11,7 @@ import QRCode from "qrcode";
 import type { Lang } from "../i18n";
 import { viewLink as viewAddress } from "./viewKey";
 import { say } from "./words";
+import type { World } from "./worlds";
 
 // (the 查看链接's address and key are in a file of their own, which 两清's server uses too)
 export { viewKeyOf } from "./viewKey";
@@ -18,13 +19,22 @@ export { viewKeyOf } from "./viewKey";
 /** A key as phones make them (the server's own rule, tools/split/src/room/protocol.ts). */
 const KEY = "[A-Za-z0-9_-]{22,128}";
 
+/**
+ * What a link that is sent has after the ledger's id: its little world, so that the picture a chat app
+ * shows with the link is that world (each has a page of its own to be read by one: public/_redirects,
+ * scripts/postbuild.ts). It opens the same ledger with it or without, and the address loses it there.
+ * The plain one needs none.
+ */
+const standing = (world?: World) => (world && world !== "table" ? `/${world}` : "");
+
 /** The source travels in the query. Only the fragment ever holds a key. */
-export const inviteLink = (origin: string, id: string, key: string, from: "friend" | "qr" = "friend") =>
-  `${origin}/split/${id}?from=${from}#k=${key}`;
+export const inviteLink = (origin: string, id: string, key: string, from: "friend" | "qr" = "friend", world?: World) =>
+  `${origin}/split/${id}${standing(world)}?from=${from}#k=${key}`;
 
 /** Tag the link sent by a friend, leaving the server's reminder address alone. */
-export function viewLink(origin: string, id: string, view: string): string {
+export function viewLink(origin: string, id: string, view: string, world?: World): string {
   const url = new URL(viewAddress(origin, id, view));
+  url.pathname += standing(world);
   url.searchParams.set("from", "friend");
   return url.href;
 }
