@@ -23,6 +23,12 @@
   gap: var(--space-1);
   margin-bottom: auto;
 }
+/* (a tablet lying on the table: the faces are tapped from every side, so they come up with it) */
+@media (min-width: 700px) and (min-height: 960px) {
+  .pd-side {
+    zoom: 1.45;
+  }
+}
 /* (the faces come down close to the buttons: the room is for the card) */
 .game-body:has(> .pd-table) + .game-foot {
   margin-top: var(--space-2);
@@ -147,6 +153,8 @@
 .game-actions > .pd-main {
   flex: 1.2 1 0;
   gap: var(--space-2);
+  /* (what it does and its color change together, at once: green fading into red goes through brown) */
+  transition-property: transform;
 }
 .pd-main-do {
   flex: none;
