@@ -176,6 +176,7 @@ const scenes = [
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
   // 你画我猜: a lap on one phone to the neon street at its end, and 画给团子猜, for one (ios_look/draw.js does the drawing)
+  { name: "drawtimes", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, drive: "times", seconds: 75 },
   { name: "draw-lid", path: "/g/draw-and-guess/play", players: 3, seconds: 8 },
   { name: "draw-film", path: "/g/draw-and-guess/play", players: 3, drive: "draw", seconds: 90, film: true },
   { name: "draw-solo", path: "/g/draw-and-guess/play?c=solo", players: 1, member: true, drive: "draw", seconds: 92, film: true },
@@ -279,7 +280,7 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
-const DRIVES = ["king", "drama", "draw"];
+const DRIVES = ["king", "drama", "draw", "times"];
 for (const d of DRIVES) writeFileSync(join(dist, `ios-${d}.js`), readFileSync(new URL(`ios_look/${d}.js`, import.meta.url)));
 // every error on the page, for ["report"]
 const listen = () => {
