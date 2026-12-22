@@ -15,7 +15,7 @@ import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Choice, More, Toggle } from "./Setup";
 import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, sayOf, Stamp, TitlesCard, toggled } from "./PromptCard";
-import { PromptAi, usePromptsAi } from "./PromptAi";
+import { PromptAi, PromptAiNote, usePromptsAi } from "./PromptAi";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
 import { freshFirst, markSeen, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
@@ -691,7 +691,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             <More
               icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
               label={zh ? "AI 出题" : "AI cards"}
-              note={zh ? "说说今晚都是什么人，照着你们写 10 张" : "Say who's here and it writes ten about you"}
+              note={<PromptAiNote lang={lang} left={ai.status.left} />}
               count={waiting}
               onOpen={() => {
                 ai.clear();
@@ -857,7 +857,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         </AnimatePresence>
       </div>
       <PromptOwn open={ownOpen} onClose={() => setOwnOpen(false)} lang={lang} sound={sound} mode={t.mode} list={own} onAdd={addOwn} onRemove={removeOwn} />
-      <PromptAi open={aiOpen} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} />
+      <PromptAi open={aiOpen} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} onOwn={() => (setAiOpen(false), setOwnOpen(true))} />
     </GameShell>
   );
 }

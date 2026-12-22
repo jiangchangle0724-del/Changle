@@ -79,6 +79,17 @@
 }
 
 /* ---------- the AI's ---------- */
+.po-members {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.po-members svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--gel-amber);
+}
 .po-oracle {
   justify-self: center;
   width: 148px;

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AV_COLORS, seatColor } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
 import { MILD, type Mode } from "../../data/prompts";
-import { PromptAi, usePromptsAi } from "../../games/PromptAi";
+import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
 import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, Stamp, toggled } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople, type One } from "../../games/PromptPeople";
@@ -380,7 +380,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
               <More
                 icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
                 label={zh ? "AI 出题" : "AI cards"}
-                note={zh ? "说说今晚都是什么人，照着你们写 10 张" : "Say who's here and it writes ten about you"}
+                note={<PromptAiNote lang={lang} left={ai.status.left} />}
                 count={v.aiLeft ?? 0}
                 onOpen={() => {
                   ai.clear();
@@ -410,7 +410,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
         onAdd={(mode, text) => g("add", { mode, text })}
         onClear={isHost ? () => g("clearOwn") : undefined}
       />
-      <PromptAi open={aiOpen && isHost} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} />
+      <PromptAi open={aiOpen && isHost} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} onOwn={() => (setAiOpen(false), setOwnOpen(true))} />
       <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
         <PromptsRecap lang={lang} people={people} tally={v.tally ?? {}} />
       </Sheet>
