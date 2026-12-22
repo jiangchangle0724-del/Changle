@@ -89,6 +89,7 @@ const DAY = `
 --bad-ink:${mix("var(--stop)", 70, "var(--night)")};
 --heart:${mix("var(--stop)", 88, "var(--night)")};
 --glass:${mix("var(--color-paper)", 80, "transparent")};
+--glass-2:${mix("var(--color-paper)", 91, "transparent")};
 --on-sky:var(--night);
 --scrim:${mix("var(--night)", 46, "transparent")};
 --lift:0 0 0 .5px ${mix("var(--night)", 9, "transparent")},0 1px 2px ${mix("var(--night)", 6, "transparent")},0 14px 30px -14px ${mix("var(--night)", 30, "transparent")};
@@ -108,6 +109,7 @@ const NIGHT = `
 --bad-ink:var(--gel-rose);
 --heart:var(--stop);
 --glass:${mix("var(--dusk-2)", 84, "transparent")};
+--glass-2:${mix("var(--dusk-2)", 93, "transparent")};
 --on-sky:var(--moon);
 --scrim:var(--color-scrim);
 --lift:0 14px 34px -14px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.07),inset 0 0 0 1px var(--line-soft);
@@ -140,7 +142,11 @@ summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:n
 :focus-visible{outline:2px solid var(--gel-ink);outline-offset:2px;border-radius:var(--r-small)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .wx{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.wx svg{font-size:1.15em}
-body.theming,.theming :is(.deck .tk-body,.dock,.top .round,.when,.when-pill){transition:background-color .32s linear}
+/* the day's colours into the night's: the grounds go over a third of a second, the words at once, halfway: never dark on dark */
+body.theming{transition:background-color .32s linear,color 0s .16s}
+.theming :is(.deck .tk-body,.dock,.top .round,.when,.when-pill,.pill){transition:background-color .32s linear}
+.theming :is(.tk-when,.tk-when small,.tk-when i,.tk-where,.deck .save,.dk,.dk[aria-current] svg,.want-a small,.pill svg,.list-h p,.clear,.ev-when,.ev-where){transition:color 0s .16s}
+.theming :is(.free,.price,.flag,.when a[aria-current],.want-a[aria-current] span){transition:background-color .32s linear,color 0s .16s}
 
 /* ---- the top: back, when, the other language. Over the sky; glass once the list slides under it */
 .top{position:fixed;inset:0 0 auto;z-index:30;display:flex;align-items:center;gap:var(--space-2);padding:calc(var(--safe-t) + 8px) max(var(--space-3),50vw - 296px) 8px;color:var(--ink)}
@@ -300,7 +306,7 @@ footer .do a,footer .do button{display:flex;align-items:center;gap:10px;min-heig
 footer .do svg:first-child{font-size:20px;color:var(--gel-ink)}footer .do svg:last-child:not(:first-child){margin-left:auto;color:var(--ink-3)}
 
 /* ---- the dock */
-.dock{position:fixed;z-index:40;left:50%;bottom:calc(var(--safe-b) + 10px);width:min(100% - 24px,408px);height:64px;translate:-50% 0;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:center;border-radius:var(--r-pill);background:var(--glass);-webkit-backdrop-filter:${TOKENS["--blur-glass"]};backdrop-filter:var(--blur-glass);box-shadow:var(--lift-2);padding:0 8px}
+.dock{position:fixed;z-index:40;left:50%;bottom:calc(var(--safe-b) + 10px);width:min(100% - 24px,408px);height:64px;translate:-50% 0;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:center;border-radius:var(--r-pill);background:var(--glass-2);-webkit-backdrop-filter:${TOKENS["--blur-glass"]};backdrop-filter:var(--blur-glass);box-shadow:var(--lift-2);padding:0 8px}
 .dk{position:relative;display:grid;justify-items:center;align-content:center;gap:1px;height:56px;border-radius:var(--r-tile);color:var(--ink-2);font-size:var(--text-xs);font-weight:650;line-height:1.3}
 .dk svg{font-size:24px;transition:scale var(--dur-enter) var(--ease-pop)}.dk:active svg{scale:.84}
 .dk[aria-current]{color:var(--ink)}.dk[aria-current] svg{color:var(--gel-ink)}
