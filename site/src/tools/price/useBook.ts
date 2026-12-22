@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../../account/AccountContext";
 import { api } from "../../lib/api";
 import { mergeBooks, readBook, type Item } from "../../shared/priceBook";
+import { inWords } from "./book";
 import type { PriceBook } from "./noted";
+import type { Lang } from "./words";
 
 const KEY = "changle.price.book";
 /** Where the book is: on this phone and nowhere else (signed out), or on the account too. */
@@ -35,9 +37,9 @@ const LAST_WORD = 60_000;
  * The price book: on the phone, and for whoever is signed in on the account as well, where every phone's copy
  * comes together (shared/priceBook.ts mergeBooks, on both ends). Opening the tool fetches the account's; a change
  * goes up a moment after the last one, one still waiting as the page closes goes with it, and one that failed
- * goes with the next change or when the phone is online again.
+ * goes with the next change or when the phone is online again. `items` has its names in the page's language.
  */
-export function useBook(): KeptBook {
+export function useBook(lang: Lang): KeptBook {
   const { status, me, openSignIn } = useAccount();
   const [first] = useState(readCopy);
   const [items, setItems] = useState(first.items);
@@ -152,5 +154,5 @@ export function useBook(): KeptBook {
   }, [save]);
 
   const kept: Kept = !who ? (status === "loading" ? "loading" : "phone") : state === "failed" ? "failed" : theirs === null ? "loading" : waiting ? "saving" : "account";
-  return { items, change, kept, signIn: () => openSignIn() };
+  return { items: useMemo(() => inWords(items, lang), [items, lang]), change, kept, signIn: () => openSignIn() };
 }

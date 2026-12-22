@@ -152,6 +152,8 @@ export function PackCompare({
   const [reading, setReading] = useState<{ url: string } | null>(null);
   // said once, in place of the line under the headline (or, for numbers off a photo, under it), until the next press
   const [note, setNote] = useState<string | null>(null);
+  // (what it says is in the language it was said in)
+  useEffect(() => setNote(null), [lang]);
   const checkIt = say(lang, "readDone");
   const { packs, at } = s;
   const n = packs.length;

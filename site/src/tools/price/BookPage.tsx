@@ -2,11 +2,11 @@ import { Pencil, Plus, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { afterTap, Tick } from "../../lib/tick";
 import { useBackCloses } from "../../router";
-import { onShelf, type Item } from "../../shared/priceBook";
+import { nameKey, onShelf, type Item } from "../../shared/priceBook";
 import { isCode, type Rates } from "../money";
 import { PackCompare } from "../PackCompare";
 import type { BookProps } from "../UnitPrice";
-import { byName, gelOf, lowest, perOf, putBack, takeOut, unmet, usualUnit } from "./book";
+import { byName, called, gelOf, lowest, perOf, putBack, takeOut, unmet, usualUnit } from "./book";
 import { basisOf, tagUnit } from "./compare";
 import { ItemSheet } from "./ItemSheet";
 import { buzz } from "./Keypad";
@@ -52,7 +52,7 @@ export function BookPage({ lang, cur, rates, faces, scan, Share, book, onWithin,
 
   /** the one just looked at, and how far down the shelves someone was: they come back to where they were */
   const last = useRef<{ id?: string; name: string; top: number } | null>(null);
-  const isLast = (i: { id?: string; name: string }) => (last.current && (last.current.id && i.id ? last.current.id === i.id : last.current.name === i.name) ? "" : undefined);
+  const isLast = (i: { id?: string; name: string }) => (last.current && (last.current.id && i.id ? last.current.id === i.id : nameKey(last.current.name) === nameKey(i.name)) ? "" : undefined);
   const wall = useRef<HTMLDivElement>(null);
   const look = (name: string, from?: HTMLElement) => {
     const was = byName(book.items, name);
@@ -106,7 +106,7 @@ export function BookPage({ lang, cur, rates, faces, scan, Share, book, onWithin,
           onDone={onDone}
           book={book}
           Namer={NameSheet}
-          about={{ ...about, name: things.find((i) => i.id === about.id)?.name ?? about.name, onHome: home, onSeen: about.id ? () => setOpen(about.id!) : undefined }}
+          about={{ ...about, name: things.find((i) => i.id === about.id)?.name ?? called(about.name, lang), onHome: home, onSeen: about.id ? () => setOpen(about.id!) : undefined }}
         />
         {sheet}
       </>

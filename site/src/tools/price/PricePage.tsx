@@ -39,7 +39,7 @@ export default function PricePage({ onBack }: { onBack: () => void }) {
   }, []);
   const done = useCallback(() => track("start", "price"), []);
   const priced = useCallback(() => track("start", "price-book"), []);
-  const book = useBook();
+  const book = useBook(lang);
   return (
     <UnitPrice
       lang={lang}

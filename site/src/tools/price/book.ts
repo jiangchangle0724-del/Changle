@@ -4,7 +4,7 @@
  * together with another is in shared/priceBook.ts.
  */
 import { convert, type Rates } from "../money";
-import { clean, MOST_SEEN, nameKey, onShelf, type Item, type Seen } from "../../shared/priceBook";
+import { BOTH, clean, MOST_SEEN, nameKey, onShelf, type Item, type Seen } from "../../shared/priceBook";
 import { sizeOf, type Kind, type Pack } from "../units";
 import { filledIn, tagUnit } from "./compare";
 import type { Lang } from "./words";
@@ -96,34 +96,37 @@ export function rename(book: Item[], id: string, name: string, now: number): Ite
 /** The jars' colors, in the order they stand on the shelf. */
 export const GELS = ["--gel-coral", "--gel-aqua", "--gel-violet", "--gel-lime", "--gel-rose", "--gel-blue"] as const;
 export type Gel = (typeof GELS)[number];
-/** What goes into a cart most weeks, the unit its tag is usually in, so that neither has to be typed, and a jar's color for it. */
-export const COMMON: { zh: string; en: string; unit: string; gel: Gel }[] = [
-  { zh: "鸡蛋", en: "Eggs", unit: "each", gel: "--gel-coral" },
-  { zh: "牛奶", en: "Milk", unit: "l", gel: "--gel-blue" },
-  { zh: "大米", en: "Rice", unit: "lb", gel: "--gel-lime" },
-  { zh: "猪肉", en: "Pork", unit: "lb", gel: "--gel-rose" },
-  { zh: "食用油", en: "Cooking oil", unit: "l", gel: "--gel-lime" },
-  { zh: "卫生纸", en: "Toilet paper", unit: "each", gel: "--gel-aqua" },
-  { zh: "牛肉", en: "Beef", unit: "lb", gel: "--gel-coral" },
-  { zh: "鸡肉", en: "Chicken", unit: "lb", gel: "--gel-violet" },
-  { zh: "三文鱼", en: "Salmon", unit: "lb", gel: "--gel-coral" },
-  { zh: "虾", en: "Shrimp", unit: "lb", gel: "--gel-rose" },
-  { zh: "苹果", en: "Apples", unit: "lb", gel: "--gel-rose" },
-  { zh: "香蕉", en: "Bananas", unit: "lb", gel: "--gel-lime" },
-  { zh: "面包", en: "Bread", unit: "g", gel: "--gel-coral" },
-  { zh: "面粉", en: "Flour", unit: "kg", gel: "--gel-aqua" },
-  { zh: "酱油", en: "Soy sauce", unit: "ml", gel: "--gel-violet" },
-  { zh: "咖啡", en: "Coffee", unit: "g", gel: "--gel-coral" },
-  { zh: "酸奶", en: "Yogurt", unit: "g", gel: "--gel-violet" },
-  { zh: "洗衣液", en: "Detergent", unit: "l", gel: "--gel-aqua" },
-];
-const common = (name: string) => COMMON.find((c) => [c.zh, c.en].some((n) => nameKey(n) === nameKey(name)));
+/** What goes into a cart most weeks (BOTH), with the unit its tag is usually in, so that neither has to be typed, and a jar's color for it. */
+const GOODS: Record<(typeof BOTH)[number][0], { unit: string; gel: Gel }> = {
+  鸡蛋: { unit: "each", gel: "--gel-coral" },
+  牛奶: { unit: "l", gel: "--gel-blue" },
+  大米: { unit: "lb", gel: "--gel-lime" },
+  猪肉: { unit: "lb", gel: "--gel-rose" },
+  食用油: { unit: "l", gel: "--gel-lime" },
+  卫生纸: { unit: "each", gel: "--gel-aqua" },
+  牛肉: { unit: "lb", gel: "--gel-coral" },
+  鸡肉: { unit: "lb", gel: "--gel-violet" },
+  三文鱼: { unit: "lb", gel: "--gel-coral" },
+  虾: { unit: "lb", gel: "--gel-rose" },
+  苹果: { unit: "lb", gel: "--gel-rose" },
+  香蕉: { unit: "lb", gel: "--gel-lime" },
+  面包: { unit: "g", gel: "--gel-coral" },
+  面粉: { unit: "kg", gel: "--gel-aqua" },
+  酱油: { unit: "ml", gel: "--gel-violet" },
+  咖啡: { unit: "g", gel: "--gel-coral" },
+  酸奶: { unit: "g", gel: "--gel-violet" },
+  洗衣液: { unit: "l", gel: "--gel-aqua" },
+};
+export const COMMON = BOTH.map(([zh, en]) => ({ zh: zh as string, en: en as string, ...GOODS[zh] }));
+const common = (name: string) => COMMON.find((c) => c.zh === nameKey(name));
+/** A name as the page's language has it. One of somebody's own stays as they wrote it. */
+export const called = (name: string, lang: Lang) => common(name)?.[lang] ?? name;
 /** The unit to start with for a name: the common thing's own, or grams. */
 export const usualUnit = (name: string) => common(name)?.unit;
 /** The color of its jar, always the same one for a name. */
 export const gelOf = (name: string): Gel => common(name)?.gel ?? GELS[[...nameKey(name)].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7) % GELS.length];
 /** The common things that aren't in the book yet. */
-export const unmet = (book: Item[]) => COMMON.filter((c) => !byName(book, c.zh) && !byName(book, c.en));
+export const unmet = (book: Item[]) => COMMON.filter((c) => !byName(book, c.zh));
 
 /** A shop picked this recently is still the one someone is in. */
 const TRIP = 2 * 3_600_000;
@@ -137,17 +140,22 @@ export function shopNow(book: Item[], now: number): string | undefined {
 
 /** Shops around Vancouver, as people say them; `en` where that is another name. */
 const SHOPS: { zh: string; en?: string }[] = [{ zh: "Costco" }, { zh: "大统华", en: "T&T" }, { zh: "Superstore" }, { zh: "Walmart" }, { zh: "Save-On" }, { zh: "No Frills" }, { zh: "丰泰", en: "Foody Mart" }, { zh: "H Mart" }, { zh: "Safeway" }];
+const inLang = (s: (typeof SHOPS)[number], lang: Lang) => (lang === "en" ? (s.en ?? s.zh) : s.zh);
+/** A shop by the name it goes by in the page's language. */
+export function shopCalled(where: string, lang: Lang): string {
+  const s = SHOPS.find((s) => [s.zh, s.en ?? s.zh].some((n) => nameKey(n) === nameKey(where)));
+  return s ? inLang(s, lang) : where;
+}
 /** The shops to pick from: the ones in the book first, the last one seen at the front, then the usual ones. */
 export function shops(lang: Lang, book: Item[]): string[] {
   const mine = onShelf(book)
     .flatMap((i) => i.seen)
     .filter((s) => s.where)
     .sort((a, b) => b.at - a.at)
-    .map((s) => s.where!);
-  const names = SHOPS.map((s) => (lang === "en" ? (s.en ?? s.zh) : s.zh));
-  // (a shop picked in the other language is still that shop)
-  const same = (a: string) => SHOPS.findIndex((s) => s.zh === a || s.en === a);
-  const out: string[] = [];
-  for (const n of [...mine, ...names]) if (!out.some((o) => o === n || (same(o) >= 0 && same(o) === same(n)))) out.push(n);
-  return out.slice(0, 12);
+    .map((s) => shopCalled(s.where!, lang));
+  return [...new Set([...mine, ...SHOPS.map((s) => inLang(s, lang))])].slice(0, 12);
 }
+
+/** The book as it is read on the page: its things and its shops by their names in this language. */
+export const inWords = (book: Item[], lang: Lang): Item[] =>
+  book.map((i) => ({ ...i, name: called(i.name, lang), seen: i.seen.map((s) => (s.where ? { ...s, where: shopCalled(s.where, lang) } : s)) }));

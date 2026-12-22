@@ -30,8 +30,31 @@ export const clean = (x: unknown, most = NAME_LENGTH) =>
   typeof x === "string"
     ? [...x.normalize("NFC").replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, most).join("").trim()
     : "";
-/** Two names are the same thing when only their letters' case or their spaces differ. */
-export const nameKey = (name: string) => name.toLowerCase().replace(/\s/g, "");
+/** What most people buy has a name in both languages, and is one thing by either: a family can keep one book. */
+export const BOTH = [
+  ["鸡蛋", "Eggs"],
+  ["牛奶", "Milk"],
+  ["大米", "Rice"],
+  ["猪肉", "Pork"],
+  ["食用油", "Cooking oil"],
+  ["卫生纸", "Toilet paper"],
+  ["牛肉", "Beef"],
+  ["鸡肉", "Chicken"],
+  ["三文鱼", "Salmon"],
+  ["虾", "Shrimp"],
+  ["苹果", "Apples"],
+  ["香蕉", "Bananas"],
+  ["面包", "Bread"],
+  ["面粉", "Flour"],
+  ["酱油", "Soy sauce"],
+  ["咖啡", "Coffee"],
+  ["酸奶", "Yogurt"],
+  ["洗衣液", "Detergent"],
+] as const;
+const letters = (name: string) => name.toLowerCase().replace(/\s/g, "");
+const chinese = new Map<string, string>(BOTH.map(([zh, en]) => [letters(en), zh]));
+/** Two names are the same thing when only their letters' case or their spaces differ, or one is the other in English. */
+export const nameKey = (name: string) => chinese.get(letters(name)) ?? letters(name);
 
 const PRICE = /^\d{1,8}(\.\d{1,3})?$/;
 const SIZE = /^\d{1,7}(\.\d{1,3})?(×\d{1,7}(\.\d{1,3})?)?$/;

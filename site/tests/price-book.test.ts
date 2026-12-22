@@ -7,7 +7,7 @@
  *  5. The shelf while it is about one thing: today next to the lowest (price/shelf.ts), and what is said (words.ts).
  */
 import { BOOK_BYTES, clean, mergeBooks, MOST_ITEMS, MOST_SEEN, nameKey, NAME_LENGTH, onShelf, readBook, type Item, type Seen } from "../src/shared/priceBook";
-import { asMemo, asSeen, byName, COMMON, gelOf, GELS, lowest, newId, perOf, putBack, rename, see, seenIn, shopNow, shops, takeOut, unmet, unsee, usualUnit } from "../src/tools/price/book";
+import { asMemo, asSeen, byName, COMMON, gelOf, GELS, inWords, lowest, newId, perOf, putBack, rename, see, seenIn, shopNow, shops, takeOut, unmet, unsee, usualUnit } from "../src/tools/price/book";
 import { basisOf, judge, tagUnit } from "../src/tools/price/compare";
 import { shelf, startWith, type Act, type Shelf } from "../src/tools/price/shelf";
 import { aboutLine, aboutPoster, dayText, money, notedLine, unitName, W, type Lang } from "../src/tools/price/words";
@@ -96,13 +96,18 @@ eq([long[0].seen.length, long[0].seen[0].price], [MOST_SEEN, "0.99"], "the lowes
 eq([asSeen({ price: "5.99", qty: "12×355", unit: "ml", cur: "USD" }, 5, "CAD"), asSeen({ price: "5.99", qty: "", unit: "ml" }, 5, "CAD"), asSeen({ price: "5.99", qty: "1", unit: "kg" }, 5, "CAD")?.cur], [{ at: 5, price: "5.99", qty: "12×355", unit: "ml", cur: "USD" }, null, "CAD"], "a tag as a price seen, once it is filled in");
 
 /* ---------- the names on offer ---------- */
-ok(COMMON.every((c) => tagUnit(c.unit).id === c.unit && nameKey(c.zh) !== nameKey(c.en)), "every common thing has a unit a tag can be in");
+ok(COMMON.every((c) => tagUnit(c.unit).id === c.unit && nameKey(c.zh) === nameKey(c.en)) && new Set(COMMON.map((c) => nameKey(c.zh))).size === COMMON.length, "every common thing has a unit a tag can be in, and is one thing by either of its names");
 eq([usualUnit("鸡蛋"), usualUnit(" eggs "), usualUnit("soysauce"), usualUnit("洗发水")], ["each", "each", "ml", undefined], "its usual unit, in either language");
 eq([gelOf("鸡蛋") === gelOf("Eggs"), gelOf("洗发水") === gelOf("洗发水"), GELS.includes(gelOf("洗发水"))], [true, true, true], "a jar's color goes by its name");
 eq([unmet(two).some((c) => c.zh === "鸡蛋"), unmet(two)[0].zh], [false, "大米"], "what is in the book isn't offered again");
 eq([shops("zh", two).slice(0, 3), shops("en", two).slice(0, 3)], [["Costco", "大统华", "Superstore"], ["Costco", "T&T", "Superstore"]], "shops, in the language of the page");
 const tnt = seenIn(two, "milk", at(3), "T&T", NOW);
-eq([shops("zh", tnt)[0], shops("zh", tnt).includes("大统华")], ["T&T", false], "one picked in the other language isn't there twice");
+eq([shops("zh", tnt)[0], shops("zh", tnt).filter((x) => x === "大统华" || x === "T&T").length], ["大统华", 1], "one picked in the other language is there once, by its name in this one");
+const own = [item("eggs", "鸡蛋", [seen(3, "4.99", "12", "each", { where: "大统华" })]), item("oats", "Rolled oats", [seen(2, "3.49", "900", "g", { where: "costco" }), seen(1, "3.99", "900", "g", { where: "街角小店" })])];
+eq(inWords(own, "en").map((i) => [i.name, ...i.seen.map((s) => s.where)]), [["Eggs", "T&T"], ["Rolled oats", "Costco", "街角小店"]], "the page's language for what has a name in both; one's own words stay");
+eq([inWords(inWords(own, "en"), "zh").map((i) => i.name), byName(own, "eggs")?.id, see(own, { id: "new1", name: "Eggs" }, seen(0, "3.99"), NOW).id], [["鸡蛋", "Rolled oats"], "eggs", "eggs"], "and it is one thing by either name");
+const both = mergeBooks([item("aaaa", "鸡蛋", [seen(3, "4.99")])], [item("bbbb", "Eggs", [seen(2, "5.99")])]);
+eq([onShelf(both).length, onShelf(both)[0].seen.length], [1, 2], "one phone in Chinese and one in English: still one thing, with the prices of both");
 eq([shopNow(two, NOW), shopNow(two, at(10) + 60_000), shopNow(seenIn(two, "eggs", at(2), "丰泰", NOW), at(2) + 3_600_000), shopNow([], NOW)], [undefined, undefined, "丰泰", undefined], "a shop said an hour ago is still the shop; one from last week isn't");
 
 /* ---------- 4. the lowest ---------- */

@@ -4,7 +4,7 @@ import { Tick } from "../../lib/tick";
 import type { Item } from "../../shared/priceBook";
 import type { Rates } from "../money";
 import type { Pack } from "../units";
-import { asSeen, byName, lowest, newId, perOf, see, seenIn, shopNow, shops, unsee } from "./book";
+import { asSeen, byName, called, lowest, newId, perOf, see, seenIn, shopCalled, shopNow, shops, unsee } from "./book";
 import { filledIn, tagUnit, type Look } from "./compare";
 import { buzz, Chips } from "./Keypad";
 import { notedLine, say, type Lang } from "./words";
@@ -31,7 +31,8 @@ export function useNoted({ lang, book, about, packs, look, rates, still, each }:
   const [saved, setSaved] = useState<{ id: string; at: number; name: string } | null>(null);
   const [asking, setAsking] = useState(false);
   const [naming, setNaming] = useState<NamerProps["what"] | null>(null);
-  const [shop, setShop] = useState(() => shopNow(book?.items ?? [], Date.now()));
+  const [where, setShop] = useState(() => shopNow(book?.items ?? [], Date.now()));
+  const shop = where && shopCalled(where, lang);
   // (in the order they had when this opened: a chip doesn't move from under a finger)
   const offered = useMemo(() => shops(lang, book?.items ?? []), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const self = useRef({ id: about?.id ?? newId(), at: Date.now() });
@@ -60,7 +61,7 @@ export function useNoted({ lang, book, about, packs, look, rates, still, each }:
   // another number, another comparison
   useEffect(() => setSaved(null), [packs]);
 
-  const slip = about ? (today ? { ...self.current, name: about.name } : null) : asking ? saved : null;
+  const slip = about ? (today ? { ...self.current, name: about.name } : null) : asking && saved ? { ...saved, name: called(saved.name, lang) } : null;
   return {
     /** what was just written down, or could be: there is something to say about it (`Slip`) */
     slip,
