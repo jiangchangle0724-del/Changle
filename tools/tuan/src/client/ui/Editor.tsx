@@ -1711,8 +1711,9 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     go((step + 1) as Step);
   }
 
-  async function send(open: boolean, current?: MyOfferDoc, to?: string) {
-    if (!draft || !shop) return;
+  /** Kept, or put up, and on to its page (or `to`); false where it says why not. */
+  async function send(open: boolean, current?: MyOfferDoc, to?: string): Promise<false | void> {
+    if (!draft || !shop) return false;
     let next = draft;
     const base = first.current;
     if (current && base) {
@@ -1726,7 +1727,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     if ("problem" in checked) {
       if (guided && checked.problem[0] !== step) go(checked.problem[0]);
       setFault(PART_OF[checked.problem[1]] ?? null);
-      return setSaid(t(checked.problem[1]));
+      setSaid(t(checked.problem[1]));
+      return false;
     }
     setPending(open ? "open" : "save");
     setSaid(null);
@@ -1752,7 +1754,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       if (e instanceof ApiFail && e.detail.current) {
         setConflict({ current: e.detail.current, changes: e.detail.changes ?? [], open });
         setPending(null);
-        return;
+        return false;
       }
       const why = troubleOf(e);
       if (shutOut(why)) setTrouble(why);
@@ -1766,6 +1768,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         }
       }
       setPending(null);
+      return false;
     }
   }
 

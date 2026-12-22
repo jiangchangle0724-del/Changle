@@ -77,10 +77,12 @@ export function SaveBar({ busy, onDrop }: { busy: boolean; onDrop: () => void })
 
 /**
  * A tap on the way to another page with a change unsaved: held, and asked about, in the sheet this gives back.
- * `onSave` is told where they were going, and answers whether to go on there (saved) or to stay (it says why not).
+ * `onSave` is told where they were going: true, and the page goes on there; false (it says why not), and it stays; or
+ * it goes there itself. The sheet stays until then: taken away first, the step back out of it could undo the way on.
  */
 export function useLeaving(unsaved: boolean, onSave: (to: string) => Promise<boolean | void>, onDrop: () => void) {
   const [to, setTo] = useState<HTMLAnchorElement | null>(null);
+  const [saving, setSaving] = useState(false);
   const going = useRef(false);
   useEffect(() => {
     if (!unsaved) return;
@@ -104,12 +106,13 @@ export function useLeaving(unsaved: boolean, onSave: (to: string) => Promise<boo
     to && (
       <Sheet
         title={t("editLeave")}
-        onClose={() => setTo(null)}
+        onClose={() => !saving && setTo(null)}
         footer={
           <div class="row">
             <button
               type="button"
               class="btn btn-quiet"
+              disabled={saving}
               onClick={() => {
                 onDrop();
                 go(to);
@@ -120,9 +123,15 @@ export function useLeaving(unsaved: boolean, onSave: (to: string) => Promise<boo
             <button
               type="button"
               class="btn btn-primary grow"
+              aria-busy={saving}
+              disabled={saving}
               onClick={() => {
-                setTo(null);
-                void onSave(to.href).then((saved) => saved && go(to));
+                setSaving(true);
+                void onSave(to.href).then((saved) => {
+                  setSaving(false);
+                  if (saved) go(to);
+                  else if (saved === false) setTo(null);
+                });
               }}
             >
               {t("editSave")}
