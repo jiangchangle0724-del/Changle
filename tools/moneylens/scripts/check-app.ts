@@ -2572,10 +2572,14 @@ try {
   await putAway.getByText("Put away", { exact: true }).waitFor();
   assert.ok((await putAway.getByRole("button", { name: "Undo", exact: true }).boundingBox())!.height >= 48);
   await screen(page, "home-put-away-en");
+  // (the way back is sent too, and the home's own "Synced" says nothing of it: wait for its answer, or it would be
+  // taken for the next one's below and the page reloaded before that one was written down)
+  const undone = page.waitForResponse((r) => r.url() === ORIGIN + "/api/sync/push" && r.request().method() === "POST");
   await putAway.getByRole("button", { name: "Undo", exact: true }).click();
   await diningRise.waitFor();
   assert.equal(await putAway.count(), 0);
   assert.equal(await page.locator(".dashboard-insights .insight").count(), beforeDismiss);
+  assert.equal((await undone).status(), 200);
   await page.getByText("Synced", { exact: true }).waitFor();
   const noticeSaved = page.waitForResponse((r) => r.url() === ORIGIN + "/api/sync/push" && r.request().method() === "POST");
   await diningRise.locator(".insight-dismiss").click();
