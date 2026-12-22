@@ -282,7 +282,7 @@ def t_draw(host, everyone):
     ok(all(g.locator(".draw-choice").count() == 0 for g in guessers), "[draw] only the drawer sees the three words")
     drawer.locator(".draw-choice").first.click()
     ok(until(lambda: view(host)["phase"] == "draw"), "[draw] one tap on a word starts the round")
-    word = drawer.locator(".dg-peek.is-word").inner_text().strip()
+    word = " ".join(drawer.locator(".dg-peek.is-word").inner_text().split())  # (a long one is on two lines)
     ok(bool(word), f"[draw] drawer sees the word {word!r}")
     ok(all(g.locator(".dg-peek.is-word").count() == 0 for g in guessers), "[draw] guessers do not see the word")
     ok(all(not (view(g) or {}).get("word") for g in guessers), "[draw] the word never reaches a guesser's phone")
