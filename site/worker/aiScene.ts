@@ -64,11 +64,14 @@ type Step = { beat: T | null; turns: { who: string; say: T | null; ask: T | null
 /** A script as far as it has been written. */
 export type Script = { texts: Record<string, T>; words: Record<string, string>; roles: Role[]; steps: Step[] };
 
-/** "中文 || English": what one line of the script says. */
+const HAN = /[㐀-鿿]/;
+
+/** "中文 || English": what one line of the script says. (For an English table it puts the English first, more often than not.) */
 const pair = (x: string): T | null => {
-  const [zh, ...en] = x.split(/\s*[|｜]+\s*/);
-  const t = { zh: zh.trim(), en: en.join(" ").trim() };
-  return t.zh || t.en ? t : null;
+  const [first, ...rest] = x.split(/\s*[|｜]+\s*/);
+  const [a, b] = [first.trim(), rest.join(" ").trim()];
+  if (!a && !b) return null;
+  return !HAN.test(a) && HAN.test(b) ? { zh: b, en: a } : { zh: a, en: b };
 };
 const written = (t: T) => `${t.zh} || ${t.en}`;
 
@@ -342,7 +345,8 @@ const SPARE = {
 };
 /** How many gaps are filled in like that. A scene with more has to be written again. */
 const MOST_GAPS = 3;
-const HAN = /[㐀-鿿]/;
+/** How many lines (of sixty or more) may have only the table's own language. */
+const OTHER_GAPS = 12;
 
 /** The title is the biggest thing on every screen: no remarks after it, and in Chinese it is in Chinese. */
 function titleOf(o: Script): T | undefined {
@@ -433,13 +437,15 @@ export function checkedScene(o: Script, ask: SceneAsk, last = false): { scene: D
     else Object.values(x).forEach(walk);
   };
   walk(s);
-  // both languages, each its own (a bare LOL in the Chinese is fine, and a dish's own name in the English; more isn't)
+  // both languages, each its own (a bare LOL in the Chinese is fine, and a dish's own name in the English; more isn't).
+  // The table's own language has to be right; a few lines missing from the other aren't worth the wait for a new scene
   const texts = all.filter((t) => t.zh || t.en);
   const noZh = texts.filter((t) => !HAN.test(t.zh)).length;
   const noEn = texts.filter((t) => HAN.test(t.en)).length;
-  const zhGood = HAN.test(s.setup.zh) && noZh <= 3;
-  const enGood = !HAN.test(s.setup.en) && noEn <= 2;
-  if (!(zhGood && enGood) && !(last && (ask.lang === "zh" ? zhGood : enGood))) return bad("language", `zh ${noZh}, en ${noEn}`);
+  const good = (lang: "zh" | "en", most: number) => (lang === "zh" ? HAN.test(s.setup.zh) && noZh <= most : !HAN.test(s.setup.en) && noEn <= most);
+  const theirs = ask.lang === "zh" ? good("zh", 3) : good("en", 2);
+  const others = good(ask.lang === "zh" ? "en" : "zh", OTHER_GAPS);
+  if (!theirs || (!others && !last)) return bad("language", `zh ${noZh}, en ${noEn}`);
   if (offLimits(texts.map((t) => `${t.zh} ${t.en}`).join("\n"), ask.family)) return bad("words", "");
   return { scene: s, gaps };
 }
@@ -489,7 +495,7 @@ const order = ({ cast, lang }: SceneAsk) =>
     cast === 1
       ? "One actor: ROLE 1 SAYS and ASKS once in every step."
       : `${cast} actors, ROLE 1 to ROLE ${cast}. In every one of the four steps all ${cast} of them speak, once each and in that order: ${cast * STEPS} SAYS lines in all, each with its ASKS. Nobody's SECRET is the DEED, or a way of doing it.`
-  } A story of your own, with nothing from the example${cast === 1 ? "" : "s"} in it. Every line is written twice, 中文 || English${lang === "en" ? ": Chinese characters first, even at an English table (somebody's phone is in Chinese), never the English twice" : ""}.`;
+  } A story of your own, with nothing from the example${cast === 1 ? "" : "s"} in it. Every line is written twice, 中文 || English${lang === "en" ? ": once in Chinese characters, even at an English table (somebody's phone is in Chinese), and never the English twice" : ""}.`;
 
 /** One go at it: the script as far as it got, and what it cost. */
 async function write(env: SceneEnv, ask: SceneAsk, tell: Tell, signal: AbortSignal): Promise<{ script: Script; usage: Answer["usage"]; failed?: boolean; cut?: boolean }> {

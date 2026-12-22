@@ -45,7 +45,7 @@ def main():
             cls = tv.locator(".tvd-cer").get_attribute("class") or ""
             k = next((x[3:] for x in cls.split() if x.startswith("is-")), "")
             if k == "award":
-                k = "award-open" if tv.locator(".tvd-award.is-open").count() else "award"
+                k = "award-open" if tv.locator(".tvd .dm-gala.is-open").count() else "award"
             if k and k not in seen:
                 seen.add(k)
                 tv.wait_for_timeout(1300 if k != "credits" else 5000)
@@ -61,7 +61,7 @@ def main():
         # (whoever came last has one more forfeit, once the ceremony is over)
         fan.wait_for_timeout(1500)
         clear_stamps([fan])
-        ok(fan.locator(".dm-awards .dm-award").count() >= 1, "every award on the phone, once the ceremony is over")
+        ok(fan.locator(".dm-prizes li").count() >= 1, "every award on the phone, once the ceremony is over")
         shot(fan, OUT, "13-results")
         fan.get_by_role("button", name=POSTER).click()
         ok(until(lambda: fan.locator(".dm-poster-img").count() == 1, 10000), "the poster is drawn on the phone")
