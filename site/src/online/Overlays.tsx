@@ -1,18 +1,19 @@
-import { Check, RotateCw, WifiOff } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { Check } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PenaltyStamp } from "../components/PenaltyStamp";
 import { haptic } from "../lib/sfx";
-import { REACTIONS, type Reaction } from "../shared/protocol";
 import { usePenaltyText, useStore } from "../store";
-import type { UIKey } from "../i18n";
-import { useRoom, useRoomEvent } from "./RoomContext";
+import { useRoom } from "./RoomContext";
 import { SeatFace } from "./People";
 import { Drinkers } from "../games/rogueDrinkers";
 import { tableColors } from "./games/rogueColors";
 import { playersOf } from "./players";
 
+// (the games ask for it here)
+export { useReactionLabel } from "./reactions";
+
 /* ---------------- the penalty, on every phone ---------------- */
+/* (a file of its own: the stamp and its glass come with the first game, not with the table: OnlineRoom.tsx) */
 
 export function NetPenaltyLayer() {
   const { pens, dismissPen, me, nameOf, room, act, drank } = useRoom();
@@ -136,138 +137,5 @@ export function NetPenaltyLayer() {
       emptied={mine && iDrank}
       figure={figure}
     />
-  );
-}
-
-/* ---------------- reactions ---------------- */
-
-export const REACTION_KEY: Record<Reaction, UIKey> = {
-  cheers: "reactCheers",
-  nice: "reactNice",
-  haha: "reactHaha",
-  drink: "reactDrink",
-};
-
-/** A reaction's word; "drink" becomes the penalty call when the table has its own penalty. */
-export function useReactionLabel() {
-  const { ui } = useStore();
-  const custom = usePenaltyText().isCustom;
-  return (r: Reaction) => (r === "drink" && custom ? ui("reactPenalty") : ui(REACTION_KEY[r]));
-}
-
-type Float = { id: number; r: Reaction; name: string; x: number; mine: boolean };
-
-/** Reactions rise from the table edge on every phone, with who threw them. */
-export function ReactionLayer() {
-  const { me, nameOf } = useRoom();
-  const { lang } = useStore();
-  const label = useReactionLabel();
-  const [items, setItems] = useState<Float[]>([]);
-  const seq = useRef(0);
-  useRoomEvent((e) => {
-    if (e.k !== "react") return;
-    const id = ++seq.current;
-    const x = 10 + Math.random() * 56;
-    setItems((list) => [...list.slice(-7), { id, r: e.r, name: nameOf(e.pid), x, mine: e.pid === me }]);
-    window.setTimeout(() => setItems((list) => list.filter((f) => f.id !== id)), 2600);
-  });
-  return (
-    <div className="react-layer" aria-live="polite">
-      <AnimatePresence>
-        {items.map((f) => (
-          <motion.div
-            key={f.id}
-            className={`react-float react-${f.r} ${f.mine ? "is-mine" : ""}`}
-            style={{ left: `${f.x}%` }}
-            initial={{ y: 24, opacity: 0, scale: 0.7 }}
-            animate={{ y: -220, opacity: [0, 1, 1, 0], scale: 1, rotate: f.x > 38 ? 3 : -3 }}
-            transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1], opacity: { duration: 2.4, times: [0, 0.12, 0.7, 1] } }}
-          >
-            <span className={`react-label ${lang === "zh" ? "zh-display" : "en-display"}`}>{label(f.r)}</span>
-            <span className="react-who">{f.name}</span>
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/** Four things anyone can call out across the table, at any moment. */
-export function ReactionDock({ more = false }: { more?: boolean }) {
-  const { act } = useRoom();
-  const { ui } = useStore();
-  const label = useReactionLabel();
-  return (
-    <div className={`react-dock ${more ? "is-more" : ""}`} role="group" aria-label={ui("reactCheers")}>
-      {REACTIONS.map((r) => (
-        <motion.button
-          key={r}
-          type="button"
-          className={`react-btn react-${r}`}
-          whileTap={{ scale: 0.9, y: -3 }}
-          onClick={() => {
-            act({ a: "react", r });
-            haptic(8);
-          }}
-        >
-          {label(r)}
-        </motion.button>
-      ))}
-    </div>
-  );
-}
-
-/* ---------------- arrivals and departures ---------------- */
-
-export function ToastLayer() {
-  const { me, nameOf } = useRoom();
-  const { ui } = useStore();
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
-  const seq = useRef(0);
-  const names = useRef(new Map<string, string>());
-  // remember names so a departure can still be named after the seat is gone
-  const { room } = useRoom();
-  useEffect(() => {
-    for (const s of room?.seats ?? []) names.current.set(s.id, s.name);
-  }, [room]);
-  useRoomEvent((e) => {
-    let text = "";
-    if (e.k === "join" && e.pid !== me) text = ui("joinedT", { name: nameOf(e.pid) });
-    else if (e.k === "left" && e.pid !== me) text = ui("leftT", { name: names.current.get(e.pid) ?? nameOf(e.pid) });
-    else if (e.k === "host") text = e.pid === me ? ui("youHost") : ui("nowHost", { name: nameOf(e.pid) });
-    if (!text) return;
-    const id = ++seq.current;
-    setToast({ id, text });
-    window.setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2400);
-  });
-  return (
-    <AnimatePresence>
-      {toast && (
-        <motion.div key={toast.id} className="toast toast-net" role="status" initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }}>
-          {toast.text}
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-/** A thin band at the top while the line is down. The game keeps its place on the server. */
-export function ConnectionBanner() {
-  const { status, reconnect, room } = useRoom();
-  const { ui } = useStore();
-  const show = !!room && (status === "reconnecting" || status === "connecting");
-  return (
-    <AnimatePresence>
-      {show && (
-        <motion.div className="net-banner" role="status" initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -40, opacity: 0 }}>
-          <WifiOff size={16} />
-          <span>{ui("reconnecting")}</span>
-          <button type="button" className="net-banner-btn" onClick={reconnect}>
-            <RotateCw size={14} />
-            {ui("retryNow")}
-          </button>
-        </motion.div>
-      )}
-    </AnimatePresence>
   );
 }

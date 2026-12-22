@@ -36,7 +36,7 @@ with sync_playwright() as p:
     host.get_by_role("button", name="联机").click(); host.wait_for_timeout(500)
     host.get_by_placeholder("你的名字").fill("Steve")
     host.get_by_role("button", name="开一桌").click(); host.wait_for_timeout(2500)
-    code = re.sub(r"\s", "", host.locator(".invite-code").inner_text())
+    code = re.sub(r"\s", "", host.locator(".sheet .call-number, .call-card .call-number").first.inner_text())
     for g, nm in [(amy, "小雨"), (ben, "Ben")]:
         g.goto(BASE + f"#/join/{code}", wait_until="networkidle"); g.wait_for_timeout(800)
         g.get_by_placeholder("你的名字").fill(nm)

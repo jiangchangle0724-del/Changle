@@ -1,103 +1,32 @@
-import { Check, Copy, Share2 } from "lucide-react";
-import QRCode from "qrcode";
-import { useEffect, useState } from "react";
+import { Check, Link2, Share2 } from "lucide-react";
 import { Sheet } from "../components/Sheet";
-import { track } from "../lib/track";
 import { useStore } from "../store";
-import { inviteLink } from "./config";
+import { canShare, useInvite } from "./share";
+import { CallCard } from "./table/CallCard";
 
-/** The table's place card: the code at poster scale, a QR to scan across the table, the link to send. */
-export function InviteCard({ code }: { code: string }) {
-  const { ui, lang } = useStore();
-  const link = inviteLink(code);
-  const [qr, setQr] = useState("");
-  const [copied, setCopied] = useState(false);
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-
-  useEffect(() => {
-    let live = true;
-    QRCode.toString(link, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#0e0c22", light: "#00000000" } })
-      .then((svg) => live && setQr(svg))
-      .catch(() => live && setQr(""));
-    return () => {
-      live = false;
-    };
-  }, [link]);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      track("share", "invite", "net");
-    } catch {
-      // older browsers: select a hidden field and copy
-      const ta = document.createElement("textarea");
-      ta.value = link;
-      ta.setAttribute("readonly", "");
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        if (document.execCommand("copy")) track("share", "invite", "net");
-      } catch {
-        /* the link is on screen to copy by hand */
-      }
-      ta.remove();
-    }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
-  };
-
-  const share = async () => {
-    try {
-      await navigator.share({
-        title: "changle",
-        text: lang === "zh" ? `来坐 ${code} 这桌` : `Join table ${code}`,
-        url: link,
-      });
-      track("share", "invite", "net");
-    } catch {
-      /* closed the share sheet */
-    }
-  };
-
-  return (
-    <div className="porcelain invite-card">
-      <p className="invite-head">
-        <span className={lang === "zh" ? "zh-display invite-label" : "en-display invite-label"}>{ui("tableCode")}</span>
-        <span className="en-display invite-code code-plaque" aria-label={code.split("").join(" ")}>
-          {code}
-        </span>
-      </p>
-      <div className="invite-qr">
-        {qr ? <div className="invite-qr-svg" dangerouslySetInnerHTML={{ __html: qr }} /> : <p style={{ padding: "var(--space-3)", textAlign: "center", color: "var(--night)" }}>{lang === "zh" ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}
-      </div>
-      <p className="hint-ink invite-help">{ui("inviteHelp")}</p>
-      <p className="invite-link">{link.replace(/^https?:\/\//, "")}</p>
-      <div className="row" style={{ gap: 10, width: "100%" }}>
-        <button type="button" className="btn btn-ghost ink btn-block" onClick={copy}>
-          {copied ? <Check size={16} /> : <Copy size={16} />}
-          {copied ? ui("copied") : ui("copyLink")}
-        </button>
-        {canShare && (
-          <button type="button" className="btn btn-primary btn-block" onClick={share}>
-            <Share2 size={16} />
-            {ui("share")}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
+/** 叫人: the table's QR code at the size of a hand to hold out, and the link to send. */
 export function InviteSheet({ open, onClose, code }: { open: boolean; onClose: () => void; code: string }) {
-  const { ui } = useStore();
+  const { ui, lang } = useStore();
+  const { copied, copy, share } = useInvite(code, lang);
+  const zh = lang === "zh";
   return (
     <Sheet open={open} onClose={onClose} title={ui("invite")}>
-      <InviteCard code={code} />
-      <p className="hint" style={{ marginTop: 14, textAlign: "center" }}>
-        {ui("onlineVoice")}
-      </p>
+      <div className="call">
+        <CallCard code={code} />
+        <p className="hint">{zh ? "用手机相机或微信扫一下就能坐下，不用注册，不用下载" : "Scan it with a phone's camera to sit down. No account, no download"}</p>
+        <div className="call-go">
+          <button type="button" className={`btn btn-lg ${canShare() ? "btn-ghost" : "btn-primary btn-block"}`} onClick={() => void copy()}>
+            {copied ? <Check size={19} aria-hidden="true" /> : <Link2 size={19} aria-hidden="true" />}
+            {copied ? ui("copied") : ui("copyLink")}
+          </button>
+          {canShare() && (
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
+              <Share2 size={19} aria-hidden="true" />
+              {zh ? "发给朋友" : "Send it"}
+            </button>
+          )}
+        </div>
+      </div>
     </Sheet>
   );
 }

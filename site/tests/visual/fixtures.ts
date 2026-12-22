@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test';
+import { me, table, tables } from './tables';
 
 export const players = ['小明', 'Ann', 'Ben', '小雨', 'Cathy'].map((name, i) => ({ id: `p${i}`, name }));
 export const test = base.extend<{ isolatedNetwork: void }>({
@@ -23,19 +24,30 @@ export const test = base.extend<{ isolatedNetwork: void }>({
         await route.fulfill({ json: replies[path] ?? {} });
       } else if (url.origin === baseURL) {
         await route.continue();
+      } else if (url.hostname === 'rooms.changle.ca' && url.pathname.endsWith('/info')) {
+        const seats = tables[url.pathname.split('/')[2]]?.seats ?? [];
+        await route.fulfill({ json: { exists: !!seats.length, seated: seats.length, online: seats.length, host: seats[0]?.name ?? '', game: null, full: false, table: seats.map((s, i) => ({ c: s.c, h: s.h, on: s.on, ...(i ? {} : { host: true }) })) } });
       } else {
         unexpected.push(`External ${url.origin}${url.pathname}`);
         await route.abort();
       }
     });
     await context.routeWebSocket('**/*', ws => {
-      // Synthetic TV lobby; no socket ever connects to a server.
+      // Synthetic lobbies, on the TV and on a phone; no socket ever connects to a server.
       ws.onMessage(raw => {
+        // (a phone asking whether the line is up: shared/protocol.ts, LINE_ASK)
+        if (raw === '?') return ws.send('!');
         const message = JSON.parse(String(raw));
+        const code = new URL(ws.url()).pathname.split('/')[2];
+        const at = tables[code];
+        if (message.t === 'hello' && !message.screen && at) return ws.send(JSON.stringify({
+          t: 'room', now: 1793559600000,
+          room: { code, you: me, host: at.seats[0].id, seats: at.seats, penalty: '', front: at.front ?? 0, game: null, playing: null, screens: 0, v: 1, ...(at.night ? { night: at.night } : {}) },
+        }));
         if (message.t === 'ping') ws.send(JSON.stringify({ t: 'pong', c: message.c, s: 1793559600000 }));
         if (message.t === 'hello' && message.screen) ws.send(JSON.stringify({
           t: 'room', now: 1793559600000,
-          room: { code: new URL(ws.url()).pathname.split('/')[2], you: '', host: 'p0', seats: players.map(p => ({ ...p, on: true })), penalty: '', front: 0, game: null, playing: null, screens: 1, v: 1 },
+          room: { code, you: '', host: 'p0', seats: table(5, -1, { 1: { want: 'king' } }), penalty: '', front: 0, game: null, playing: null, screens: 1, v: 1 },
         }));
       });
     });
