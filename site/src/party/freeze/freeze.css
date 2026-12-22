@@ -441,6 +441,7 @@
   --cam-moved: var(--stop);
   --cam-ink: var(--night);
   position: relative;
+  width: 100%; /* (an iPhone before iOS 16 has no container units) */
   width: min(100cqw, 100cqh * var(--cam-ar, 0.75));
   aspect-ratio: var(--cam-ar, 0.75);
   overflow: hidden;
@@ -464,12 +465,12 @@
 .fz-cam-view.is-lit > .fz-cam-wood {
   visibility: visible;
 }
-.fz-cam-view .fz-cam-shot,
-.fz-cam-view.is-held > :is(video, canvas) {
-  display: none;
+/* (the photo lies over the live picture, which stays: Safari may stop a video that is hidden) */
+.fz-cam-view > .fz-cam-shot {
+  visibility: hidden;
 }
 .fz-cam-view.is-held > .fz-cam-shot {
-  display: block;
+  visibility: visible;
 }
 /* (at the top: the words under it take more room at one moment than at another, and the picture stays put) */
 .fz-cam-nobody {
