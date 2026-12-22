@@ -93,7 +93,7 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
           <span className="who-me">
             <Guest c={seatColor(seat)} hat={seat.h} crown={seat.id === room?.host} mood={seat.on ? mood : "sleep"} />
           </span>
-          <h3 className="who-name">
+          <h3 className="who-called">
             {!!seat.uid && !!seat.av && <Avatar uid={seat.uid} name={seat.name} av={seat.av} ac={seatColor(seat)} size={34} frame={seat.fr} />}
             {user?.name ?? seat.name}
           </h3>
