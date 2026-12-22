@@ -114,6 +114,7 @@ export function UnitPrice({
       ) : (
         <Convert
           lang={lang}
+          cur={cur}
           rates={fx?.rates ?? null}
           error={!!fx?.error}
           onRetry={fx?.refresh}

@@ -154,9 +154,9 @@ export function PackCompare({
   const shown = settled.per.length === n ? settled : sofar;
   const winners = shown.verdict === "win" ? shown.best : [];
 
-  /* what a price per unit is shown per, and each one's */
-  const unit = basisOf(look.kind, basis[look.kind], packs);
-  const per = (l: Look, i: number) => (l.per[i] === null ? null : { price: money(lang, l.per[i]! * unit.size, l.cur), unit: unitName(lang, unit, 1) });
+  /* what a price per unit is shown per, and each one's (by weight and by volume, each its own) */
+  const unitOf = (l: Look, i: number) => basisOf(l.kinds[i], basis[l.kinds[i]], packs);
+  const per = (l: Look, i: number) => (l.per[i] === null ? null : { price: money(lang, l.per[i]! * unitOf(l, i).size, l.cur), unit: unitName(lang, unitOf(l, i), 1) });
   const words = headline(lang, shown, packs, (i) => per(shown, i) ?? { price: "", unit: "" });
 
   /* "$5 buys 626 mL" */
@@ -331,10 +331,10 @@ export function PackCompare({
     setNote(null);
     act({ t: "at", at: to });
   };
-  const nextUnit = () => {
-    const list = BASES[look.kind];
-    const i = list.findIndex((u) => u.id === unit.id);
-    const to = { ...basis, [look.kind]: list[(i + 1) % list.length].id };
+  const nextUnit = (of: number) => {
+    const list = BASES[look.kinds[of]];
+    const i = list.findIndex((u) => u.id === unitOf(look, of).id);
+    const to = { ...basis, [look.kinds[of]]: list[(i + 1) % list.length].id };
     setBasis(to);
     write(BASIS_KEY, to);
     buzz(6);
@@ -514,7 +514,7 @@ export function PackCompare({
                       )}
                     </button>
                     {now ? (
-                      <button type="button" className="tag-per tabular" onClick={nextUnit}>
+                      <button type="button" className="tag-per tabular" onClick={() => nextUnit(i)}>
                         <span className="ui-visually-hidden">{name}, </span>
                         <span>{perWord(lang, now.unit)}</span> <b>{now.price}</b>
                       </button>

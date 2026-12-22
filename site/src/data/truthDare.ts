@@ -503,7 +503,10 @@ export function heatFor(table: Heat, limits: readonly Limit[]): Heat {
 /** A dare that touches someone: kisses, hugs, hands, laps, lips, necks and ears, feeding, carrying, a
  * slow dance or a tango. The cards name who by seat (2026-12-12), so it reads the touch itself. */
 const TOUCH =
-  /慢舞|探戈|拥抱|抱(?!怨|歉)|(?<!飞)吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐在.{0,6}腿上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上画|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
+  /慢舞|探戈|拥抱|抱(?!怨|歉)|吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐在.{0,6}腿上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上画|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
+/** (a kiss blown across the room touches nobody. No `(?<!飞)` in the pattern itself: an iPhone before
+ * iOS 16.4 can't read one, and then none of the game loads) */
+const touches = (text: string) => TOUCH.test(text.replace(/飞吻/g, ""));
 /** Showing, reading out or sending something from your phone. */
 const PHONE = /手机|相册|微信|朋友圈|通讯录|锁屏|自拍|聊天|社交软件|搜索记录|表情包|发一[条句]|发消息|给[^，。]{0,10}打电话|语音|备注|动态|网购|\b(phone|text|selfie|camera roll|photos?|instagram|wechat|screen time|post)\b/i;
 /** A truth only uses the phone when it says to show it or read from it. */
@@ -520,13 +523,13 @@ export const SAY_NO: T = {
 const SEAT = /左边|右边|对面|旁边|\b(left|right|across|next to)\b/i;
 /** Whether a dare shows SAY_NO: it touches someone it names by seat, and doesn't say itself what a no does. */
 export function saysNo(text: string): boolean {
-  return TOUCH.test(text) && SEAT.test(text) && !/不愿意|摇头|不想就/.test(text);
+  return touches(text) && SEAT.test(text) && !/不愿意|摇头|不想就/.test(text);
 }
 
 /** Which limits a card runs into. Built-in cards are read in Chinese; the table's own in whatever it wrote. */
 export function limitsOf(text: string, kind: "truth" | "dare" | "secret"): Limit[] {
   const out: Limit[] = [];
-  if (kind === "dare" && TOUCH.test(text)) out.push("touch");
+  if (kind === "dare" && touches(text)) out.push("touch");
   if (kind !== "secret" && PHONE.test(text) && (kind === "dare" || SHOW.test(text))) out.push("phone");
   if (LOVE.test(text)) out.push("love");
   return out;

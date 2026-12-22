@@ -92,6 +92,12 @@ export function historyOf(account: Account, records: ImportRecord[], lines: Txn[
   return { on, latest, lastKnown };
 }
 
+/** What each open account had at the end of an earlier day; null where its records do not reach that day. */
+export function balancesOn(store: Store, day: Day): Map<string, number | null> {
+  return new Map(accounts(store).filter((a) => !a.closed).map((a) =>
+    [a.id, historyOf(a, imports(store).filter((r) => r.account === a.id), storedTxns(store).filter((l) => l.account === a.id)).on(day)?.amount ?? null]));
+}
+
 /** An incomplete currency has no total. A known balance of zero still counts. */
 export function netWorth(store: Store, today: Day): { holdings: Holding[]; totals: Net[] } {
   const first = monthOf(today) + "-01";

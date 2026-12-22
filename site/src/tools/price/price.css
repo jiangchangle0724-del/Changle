@@ -413,6 +413,16 @@
   font-weight: 700;
   letter-spacing: 0;
 }
+/* no measuring by the tag's own width before 2022: a size that fits most prices */
+@supports not (width: 1cqi) {
+  .tag-figure,
+  .tag-price .tag-typed {
+    font-size: var(--text-xl);
+  }
+  .tag-size {
+    font-size: var(--text-md);
+  }
+}
 .tag-per {
   flex-wrap: wrap;
   align-items: center;
@@ -839,6 +849,11 @@ button.tag-per::after {
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 700;
+  white-space: nowrap;
+}
+.unit-retry {
+  margin: 0;
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 /* (its own arrow: every browser draws another, some over the edges of the box) */

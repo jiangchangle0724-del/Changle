@@ -1,5 +1,5 @@
 import type { T } from "../i18n";
-import type { DramaRole, DramaScene } from "./drama";
+import type { DramaRole, DramaScene } from "./dramaKit";
 
 /**
  * 戏精大赏 · 辣 (Dec 2): soap-opera scandal for grown-ups. Steve played 微辣 and said "一点感觉都没有";

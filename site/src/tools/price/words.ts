@@ -65,8 +65,15 @@ export function headline(lang: Lang, look: Look, packs: Pack[], per: (i: number)
       const p = per(first);
       return zh ? { title: `${perWord(lang, p.unit)} ${p.price}`, line: "再填另一个，马上知道买哪个。" } : { title: `${p.price} ${perWord(lang, p.unit)}`, line: "Now the other one, to see which wins." };
     }
-    case "kinds":
-      return zh ? { title: "这两样没法比", line: "一个按重量，一个按容量。换成同一种单位再试。" } : { title: "Can't compare these", line: "Weight, volume and count don't mix. Use one kind of unit." };
+    case "kinds": {
+      // which kinds they are: by weight and by the piece reads otherwise than by weight and by volume
+      const full = look.kinds.filter((_, i) => look.total[i] > 0);
+      const by = [...new Set(full)].map((k) => W[k === "mass" ? "weight" : k === "volume" ? "volume" : "count"][lang]);
+      const each = full.length === 2 ? "一个按" : "有的按";
+      return zh
+        ? { title: n === 2 ? "这两样没法比" : "这几样没法比", line: `${by.map((x) => each + x).join("，")}。换成同一种单位再试。` }
+        : { title: "Can't compare these", line: `${cap(by.join(" and ").toLowerCase())} don't mix. Use one kind of unit.` };
+    }
     case "rates":
       return zh ? { title: "等一下汇率", line: "两种钱要按汇率换，汇率还没连上。" } : { title: "Waiting for the rate", line: "Two currencies need an exchange rate, and it hasn't loaded yet." };
     case "same": {
@@ -149,7 +156,7 @@ export const W = {
   pack: { zh: "整包", en: "Whole pack" },
   packHint: { zh: "填分量", en: "add its size" },
   also: { zh: "同时看", en: "Also in" },
-  noRates: { zh: "汇率没连上，再试一次", en: "No rate. Try again" },
+  noRates: { zh: "汇率没连上，重试", en: "No rate. Retry" },
   posterAsk: { zh: "扫一扫，比你手上的", en: "Scan to compare yours" },
   shareTitle: { zh: "发给朋友", en: "Send it to a friend" },
   shareWait: { zh: "正在画…", en: "Drawing it…" },

@@ -66,5 +66,9 @@ export function hourAt(angle: number): Hour {
   return out as Hour;
 }
 
+/** Fireworks want a dark sky: the hour of the show, unless it's later already. The people it is for stand in the light of the stage all the same. */
+export const SHOW = 66;
+export const showAt = (angle: number): Hour => ({ ...hourAt(Math.max(SHOW, angle)), key: "#fff1ea", above: "#ddd0ff", below: "#c886c4", rim: "#ffb3d0" });
+
 /** The hour a level is played at (every way to play goes through the same evening, whatever its angles). */
 export const hourOf = (level: number) => LIMBO_ANGLES[Math.max(0, Math.min(LIMBO_ANGLES.length - 1, level))];

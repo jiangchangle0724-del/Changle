@@ -50,6 +50,19 @@ export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t
 export const css = (c: RGB, a = 1) => (a < 1 ? `rgba(${c.map(Math.round).join(", ")}, ${a})` : `rgb(${c.map(Math.round).join(", ")})`);
 const white = (a: number) => `rgba(255, 255, 255, ${a})`;
 
+/** The outline of a box with round corners (by hand on an iPhone from before iOS 16, which has no roundRect). */
+export function pill(x: CanvasRenderingContext2D, left: number, top: number, w: number, h: number, r: number) {
+  const k = Math.max(0, Math.min(r, w / 2, h / 2));
+  x.beginPath();
+  if (typeof x.roundRect === "function") return x.roundRect(left, top, w, h, k);
+  x.moveTo(left + k, top);
+  x.arcTo(left + w, top, left + w, top + h, k);
+  x.arcTo(left + w, top + h, left, top + h, k);
+  x.arcTo(left, top + h, left, top, k);
+  x.arcTo(left, top, left + w, top, k);
+  x.closePath();
+}
+
 /** The same row of numbers every time from one seed: a jar's sweets don't move about when something else changes. */
 const seeded = (s: number) => () => {
   s = (s + 0x6d2b79f5) | 0;
@@ -750,16 +763,13 @@ export class Jars {
     q.addColorStop(0, white(0.9));
     q.addColorStop(1, white(0.14));
     x.fillStyle = q;
-    x.beginPath();
-    x.roundRect(c - rx + rx * 0.17, from, bar, tall * 0.5, bar);
+    pill(x, c - rx + rx * 0.17, from, bar, tall * 0.5, bar);
     x.fill();
     x.fillStyle = white(0.5);
-    x.beginPath();
-    x.roundRect(c - rx + rx * 0.17, from + tall * 0.5 + 7, bar, 10, bar);
+    pill(x, c - rx + rx * 0.17, from + tall * 0.5 + 7, bar, 10, bar);
     x.fill();
     x.fillStyle = white(0.45);
-    x.beginPath();
-    x.roundRect(c + rx - rx * 0.17 - 2.5, from + 6, 2.5, tall * 0.34, 2);
+    pill(x, c + rx - rx * 0.17 - 2.5, from + 6, 2.5, tall * 0.34, 2);
     x.fill();
     this.lip(c, top, rx, ry, 0, Math.PI);
 
@@ -785,8 +795,7 @@ export class Jars {
           const wide = x.measureText(j.short).width + 16;
           const mid = y + gap / 2 + ry * 0.2;
           x.fillStyle = white(0.92);
-          x.beginPath();
-          x.roundRect(c - wide / 2, mid - 11, wide, 22, 11);
+          pill(x, c - wide / 2, mid - 11, wide, 22, 11);
           x.fill();
           x.fillStyle = css(ink, 0.86);
           x.fillText(j.short, c, mid + 0.5);
