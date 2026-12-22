@@ -1,19 +1,18 @@
-// The people in the crowd: real 3D bodies on a skeleton (a man's and a woman's, from Quaternius's CC0
-// mannequins; tools/blender/build_crowd_people.py makes the files), dressed in twelve looks, moving with
-// eleven clips blended by what each body is doing: standing three ways, walking two ways and jogging
-// at any speed without the feet sliding, a punch that lands when the rules land it, knocked down and
-// up again when tagged, a recoil after a foul, dancing when the busker plays (and the winner, at the
-// end), and a glance around (the head, by hand).
-// Made here, on top of the files (2026-11-18, the big upgrade): a face (a mouth and brows beside the
-// file's eyes, with five shapes it moves between: a blink, an open mouth, a smile, brows up, brows
-// down), the gear some looks wear (a beanie, a bucket hat, sunglasses, a scarf, a phone, a coffee, a
-// tote), and a height a little different for each body. The face follows what the body is doing and
-// what's happening around it (a shout as it punches, a gasp when it's knocked down, a grin as it
-// dances, a look up at the fireworks), the same for every body.
+// The people in the crowd: little toy people, about three heads tall, in clothes with some thickness to
+// them (tools/people sculpts them; the skeleton and the clips are Quaternius's CC0 ones, brought to their
+// proportions). Every look is put together here from a wardrobe of pieces (a head, hair, a hat, a top,
+// trousers, shoes, a bag, something in the hand), coloured part by part, with a print on the chest; and
+// it moves with sixteen clips blended by what each body is doing: standing three ways, walking two ways
+// and jogging at any speed without the feet sliding, a punch that lands when the rules land it, knocked
+// down and up again when tagged, a recoil after a foul, dancing when the busker plays (and the winner, at
+// the end), and a glance around (the head, by hand).
+// The face has seven small bones of its own (each eye, each brow, the mouth and its corners): it follows
+// what the body is doing and what's happening around it (a shout as it punches, a gasp when it's knocked
+// down, a grin as it dances, a look up at the fireworks), the same for every body.
 // Every body is made the same way whoever steers it: what gives a player away is what they do.
 import * as THREE from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { ARENA, PUNCH_WINDUP_MS, STUN_MS, type Pose } from "../engine";
 import { BASE } from "./base";
@@ -22,103 +21,129 @@ import { BASE } from "./base";
 export const SCENE_PER_WORLD = 17.5 / ARENA.width;
 const UP = new THREE.Vector3(0, 1, 0);
 
-export const PEOPLE_FILES = { m: `${BASE}/art/crowd-people.glb`, f: `${BASE}/art/crowd-people-f.glb`, moves: `${BASE}/art/crowd-moves.glb` } as const;
+export const PEOPLE_FILES = { toys: `${BASE}/art/crowd-toys.glb`, clips: `${BASE}/art/crowd-clips.bin`, prints: `${BASE}/art/crowd-prints.webp` } as const;
 
-/** the palette's cells, left to right, as the build script lays out the bodies' UVs */
-export const CELLS = ["head", "neck", "top", "forearm", "hand", "pants", "shin", "shoes", "hair", "bag", "accent", "strap", "eyes", "mouth", "brows", "gear"] as const;
+/** the parts of a look, each with its own colour, in the order the pieces' points name them (tools/people/build_people.py) */
+export const CELLS = ["skin", "top", "sleeve", "trim", "bottom", "shin", "shoes", "sole", "hair", "hat", "bag", "strap", "eyes", "glint", "mouth", "brows", "blush", "gear", "gear2", "inner"] as const;
 export type Cell = (typeof CELLS)[number];
-const PALETTE_WIDTH = 16;
 
-export type Hair = "hair_short" | "hair_bun" | "hair_tail" | "cap";
-export type Bag = "backpack" | "satchel";
-/** what a look wears that the files don't have: made here, in code (see `gearShapes`) */
-export type Gear = "beanie" | "bucket" | "shades" | "scarf" | "phone" | "cup" | "tote";
+/** the prints a top can wear, in the order of their tiles, four by four (tools/people/prints.py) */
+export const PRINTS = ["plain", "stripes", "zip", "hoodie", "buttons", "suit", "coat", "rain", "peaks", "jersey", "plaid", "flowers", "heart", "sash", "badge", "zigzag"] as const;
+export type Print = (typeof PRINTS)[number];
 
 export interface Look {
-  body: "m" | "f";
-  hair: Hair;
-  bag: Bag | null;
+  /** the pieces it's put together from, over the head, the face and the hands every look has */
+  wears: readonly string[];
+  print: Print;
   idle: "idle" | "idle_arms" | "idle_phone";
   walk: "walk" | "walk_brisk";
-  gear: readonly Gear[];
   colors: Record<Cell, string>;
 }
 
-const skin = { light: "#f1c9a5", warm: "#e8b48c", tan: "#c68e64", brown: "#a8714a", deep: "#8d5a3b" };
-const EYES = "#1c1820";
-/** a mouth a deeper, redder shade of the skin around it */
-const mouthOf = (tone: string) => `#${new THREE.Color(tone).lerp(new THREE.Color("#5c1f24"), 0.55).getHexString()}`;
-/** brows a little darker than the hair, so fair and grey hair still frames the eyes */
-const browsOf = (hair: string) => `#${new THREE.Color(hair).lerp(new THREE.Color("#2a1d16"), 0.4).getHexString()}`;
-const dress = (body: Look["body"], hair: Hair, bag: Bag | null, idle: Look["idle"], walk: Look["walk"], tone: string, parts: Partial<Record<Cell, string>>, gear: readonly Gear[] = []): Look => ({
-  body,
-  hair,
-  bag,
-  idle,
-  walk,
-  gear,
-  colors: {
-    head: tone,
-    neck: tone,
-    hand: tone,
-    top: parts.top!,
-    forearm: parts.forearm ?? parts.top!,
-    pants: parts.pants!,
-    shin: parts.shin ?? parts.pants!,
-    shoes: parts.shoes!,
-    hair: parts.hair!,
-    bag: parts.bag ?? parts.top!,
-    accent: parts.accent ?? parts.hair!,
-    strap: parts.strap ?? parts.bag ?? parts.top!,
-    eyes: parts.eyes ?? EYES,
-    mouth: parts.mouth ?? mouthOf(tone),
-    brows: parts.brows ?? browsOf(parts.hair!),
-    gear: parts.gear ?? parts.accent ?? parts.hair!
-  }
+/** what everyone has */
+const EVERYONE = ["head", "eyes", "glint", "brows", "mouth", "gape", "blush", "hands"];
+
+const skin = { light: "#f6cfae", warm: "#edba92", tan: "#d29a6c", brown: "#a9714b", deep: "#7f4e35" };
+const mix = (from: string, to: string, share: number) => `#${new THREE.Color(from).lerp(new THREE.Color(to), share).getHexString()}`;
+type Colors = Partial<Record<Cell, string>> & { top: string; bottom: string; shoes: string; hair: string };
+/** a look's colours: the few that make it, and the rest worked out from them */
+const paint = (tone: string, own: Colors): Record<Cell, string> => ({
+  skin: tone,
+  sleeve: own.top,
+  trim: mix(own.top, "#1b1030", 0.2),
+  shin: tone,
+  sole: "#f6f1e7",
+  hat: own.top,
+  bag: "#7d5434",
+  strap: "#563722",
+  eyes: "#231c2b",
+  glint: "#ffffff",
+  mouth: mix(tone, "#6b1f2a", 0.72),
+  // (brows a little darker than the hair, so fair and grey hair still frames the eyes)
+  brows: mix(own.hair, "#2a1d16", 0.35),
+  blush: mix(tone, "#ff6f7d", 0.42),
+  gear: "#fff4e2",
+  gear2: "#2b2536",
+  inner: "#ffffff",
+  ...own
 });
+const dress = (wears: string, print: Print, idle: Look["idle"], walk: Look["walk"], tone: string, own: Colors): Look => ({ wears: wears.split(" "), print, idle, walk, colors: paint(tone, own) });
 
 /**
- * Twelve looks: the first three are the people of the old drawn crowd (the mustard jacket and backpack,
- * the mint hoodie, the teal vest over a red shirt), three more for a Vancouver crowd, and six with gear
- * made here (a beanie and scarf, sunglasses and a phone, a bucket hat, a coffee, a cap and tote). The
- * game's own art colours, as the design rules allow for a game's props (DESIGN.md).
+ * A Vancouver crowd: sixteen people, then the same sixteen outfits on sixteen others in other colours, so a
+ * full arena (26 bodies) never holds the same one twice. The game's own art colours, as the design rules
+ * allow for a game's props (DESIGN.md).
  */
 export const LOOKS: readonly Look[] = [
-  dress("m", "hair_short", "backpack", "idle", "walk", skin.deep, { top: "#d9962a", pants: "#2b3550", shoes: "#ece7dc", hair: "#2a1c14", bag: "#2e6f73", strap: "#1f4d50" }),
-  dress("f", "hair_bun", "backpack", "idle_phone", "walk_brisk", skin.warm, { top: "#5cc79b", pants: "#6b3a5e", shoes: "#f2c14e", hair: "#1f1612", bag: "#a98bd8" }),
-  dress("m", "hair_short", null, "idle_arms", "walk", skin.warm, { top: "#3f8f94", forearm: "#c4473a", pants: "#6d6f78", shoes: "#4a3426", hair: "#bdb9b0" }),
-  dress("f", "hair_tail", "satchel", "idle", "walk", skin.light, { top: "#c8402f", pants: "#1d1f2a", shoes: "#2a2321", hair: "#3b2416", bag: "#7a4a2a", strap: "#5a361e" }),
-  dress("m", "cap", null, "idle_phone", "walk_brisk", skin.brown, { top: "#44599a", pants: "#c2a878", shin: skin.brown, shoes: "#ece7dc", hair: "#d36b2a", accent: "#b4541c" }),
-  dress("f", "hair_bun", "backpack", "idle_arms", "walk", skin.tan, { top: "#f0c419", pants: "#3d5a80", shoes: "#ece7dc", hair: "#1a1210", bag: "#1f4e5f" }),
-  dress("m", "hair_short", null, "idle_arms", "walk_brisk", skin.light, { top: "#2c4a7c", pants: "#5e6670", shoes: "#8a5a3b", hair: "#5a3a22", accent: "#d1495b", gear: "#e8e1cf" }, ["beanie", "scarf"]),
-  dress("f", "hair_tail", null, "idle_phone", "walk", skin.deep, { top: "#e07a5f", pants: "#efe9dc", shoes: "#f2c14e", hair: "#1a1210" }, ["shades", "phone"]),
-  dress("m", "hair_short", "satchel", "idle", "walk", skin.tan, { top: "#81b29a", pants: "#a08a62", shoes: "#ece7dc", hair: "#2a1c14", accent: "#efe6cf", bag: "#6b4a2f", strap: "#4a321f" }, ["bucket"]),
-  dress("f", "hair_bun", "backpack", "idle", "walk_brisk", skin.brown, { top: "#8c5cc7", pants: "#2b2d42", shoes: "#ece7dc", hair: "#2a1810", bag: "#e05a9a", gear: "#f4efe4" }, ["cup"]),
-  dress("m", "cap", null, "idle_phone", "walk", skin.warm, { top: "#e2536a", pants: "#4a6fa5", shoes: "#e9c46a", hair: "#f1eee6", brows: "#3b2416", accent: "#2b2d42", gear: "#e9d8a6", strap: "#c9b88a" }, ["phone", "tote"]),
-  dress("f", "hair_short", null, "idle_arms", "walk", skin.light, { top: "#f4a261", pants: "#2a2d34", shoes: "#3a2e2a", hair: "#c69c6d", brows: "#8a6542", accent: "#2a9d8f", gear: "#e76f51" }, ["beanie", "scarf"])
+  // a student in headphones, a bubble tea in hand, an uncle in a vest, a red coat
+  dress("hoodie trousers sneakers crop headphones backpack", "hoodie", "idle", "walk", skin.deep, { top: "#f0a22e", bottom: "#33415f", shoes: "#f6f1e7", hair: "#2a1c18", gear: "#2b2d42", gear2: "#ff6b5e", bag: "#2f7f83", strap: "#1f5557" }),
+  dress("sweater skirt legs sneakers bun lashes boba", "heart", "idle_phone", "walk_brisk", skin.light, { top: "#5fcfa3", bottom: "#7a4a86", shoes: "#ff8fb0", hair: "#33211c", gear: "#d8a574", gear2: "#3b2416", strap: "#ff5fa2" }),
+  dress("vest trousers sneakers sides moustache glasses", "zip", "idle_arms", "walk", skin.warm, { top: "#2f9aa0", sleeve: "#d5493c", bottom: "#70737d", shoes: "#5a3d2b", hair: "#dcd7cd", gear2: "#2b2d42" }),
+  dress("coat leggings boots tail lashes scarf", "coat", "idle", "walk", skin.light, { top: "#d8402f", trim: "#b13325", bottom: "#26283a", shoes: "#4a332a", sole: "#2a1d18", hair: "#4a2d1c", gear: "#f3e3c3" }),
+  // a delivery rider, a yellow raincoat, a pompom hat, sunglasses
+  dress("puffer trousers sneakers cap crop_hat delivery", "badge", "idle_phone", "walk_brisk", skin.brown, { top: "#3f62c9", bottom: "#2b2f45", shoes: "#f6f1e7", hair: "#1d1512", hat: "#ff8c42", gear: "#e8702a", bag: "#ff8c42", strap: "#fff1dc" }),
+  dress("raincoat leggings boots hoodup lashes", "rain", "idle_arms", "walk", skin.tan, { top: "#ffd034", bottom: "#3d5a80", shoes: "#e8504a", sole: "#b83a36", hair: "#1f1512" }),
+  dress("puffer trousers sneakers beanie pompom crop_hat scarf", "zip", "idle_arms", "walk_brisk", skin.light, { top: "#33508f", bottom: "#7d8590", shoes: "#a9693f", hair: "#6a4528", hat: "#e4566a", gear: "#fff1dc" }),
+  dress("tee forearms wide sneakers long shades phone", "plain", "idle_phone", "walk", skin.deep, { top: "#ff8464", bottom: "#f3ecdf", shoes: "#ffcf4a", hair: "#2b1a16", gear2: "#241f33" }),
+  // a bucket hat, a yoga vest and a coffee, a striped jumper, an auntie in flowers and a visor
+  dress("tee forearms shorts legs sneakers crop_hat bucket satchel", "peaks", "idle", "walk", skin.tan, { top: "#7fbf9d", bottom: "#b89c6c", shoes: "#f6f1e7", hair: "#2a1c18", hat: "#f3e9d2" }),
+  dress("vest leggings sneakers tail lashes coffee", "zip", "idle", "walk_brisk", skin.brown, { top: "#9a63dc", sleeve: "#e9ddff", bottom: "#2b2d42", shoes: "#ff9cc5", hair: "#2e1c16", gear: "#fdf6ea", gear2: "#6b4a35" }),
+  dress("sweater trousers sneakers capback parted_hat tote", "stripes", "idle_phone", "walk", skin.warm, { top: "#f0607a", bottom: "#4f79b8", shoes: "#ffcf6b", hair: "#3b2416", hat: "#2b2d42", gear: "#2b2d42", bag: "#f1dfb4", strap: "#d9c18c" }),
+  dress("coat trousers sneakers curly visor lashes", "flowers", "idle_arms", "walk", skin.light, { top: "#e2622f", bottom: "#5b3a6e", shoes: "#f6f1e7", hair: "#3a2622", hat: "#f6f1e7", gear: "#6fd0e8" }),
+  // an office worker, a granny in lilac, a number 88, a beret and a camera
+  dress("suit trousers sneakers parted glasses", "suit", "idle", "walk_brisk", skin.light, { top: "#4b566e", trim: "#f7f4ee", bottom: "#414b61", shoes: "#4a3023", sole: "#33211a", hair: "#241a18", gear2: "#33211a" }),
+  dress("sweater maxi legs sneakers lowbun glasses lashes", "buttons", "idle_arms", "walk", skin.warm, { top: "#c39bd8", bottom: "#4b3a63", shoes: "#6d4a37", hair: "#e2ded6", gear2: "#a9693f" }),
+  dress("tee forearms shorts legs sneakers quiff headphones", "jersey", "idle", "walk_brisk", skin.brown, { top: "#3fae62", bottom: "#2f3b57", shoes: "#ff6b5e", hair: "#2a1a14", gear: "#f6f1e7", gear2: "#2ed3d9" }),
+  dress("hoodie skirt legs boots pigtails beret lashes camera", "hoodie", "idle_phone", "walk", skin.light, { top: "#5f86c9", bottom: "#f3e6d2", shoes: "#7d3b33", sole: "#4d2420", hair: "#a7602f", hat: "#d5493c", gear2: "#2b2d42", gear: "#8c93a8", strap: "#7d5434" }),
+  // and sixteen more: the same wardrobe, other people
+  dress("hoodie trousers sneakers quiff backpack", "zigzag", "idle_arms", "walk_brisk", skin.light, { top: "#e4566a", bottom: "#3a3f58", shoes: "#6fd0e8", hair: "#c98f4e", bag: "#ffcf4a", strap: "#c98f1e" }),
+  dress("sweater skirt legs sneakers bob lashes phone", "stripes", "idle", "walk", skin.tan, { top: "#ffb347", bottom: "#2f5d8a", shoes: "#f6f1e7", hair: "#1f1614", gear2: "#33304a" }),
+  dress("vest leggings boots crop_hat beanie beard", "plaid", "idle", "walk_brisk", skin.light, { top: "#5d7a3f", sleeve: "#8a4b33", bottom: "#46506b", shoes: "#7a4a2a", sole: "#3d2716", hair: "#8c5026", hat: "#d9a441" }),
+  dress("coat leggings boots bob lashes tote", "coat", "idle_arms", "walk_brisk", skin.deep, { top: "#2f8f88", trim: "#236f6a", bottom: "#33283f", shoes: "#2f2622", sole: "#1d1714", hair: "#1c1310", bag: "#ff8fb0", strap: "#d3587f" }),
+  dress("puffer trousers sneakers capback curly_hat phone", "sash", "idle", "walk", skin.tan, { top: "#d13c4b", bottom: "#38405c", shoes: "#f6f1e7", hair: "#2c1b15", hat: "#f6f1e7", gear: "#d9d2c3", gear2: "#241f33" }),
+  dress("raincoat leggings boots hoodup lashes boba", "rain", "idle", "walk_brisk", skin.light, { top: "#5bb7e8", bottom: "#5b3a6e", shoes: "#ffd034", sole: "#c79a14", hair: "#4a2d1c", gear: "#c9a0dc", gear2: "#33213f", strap: "#6de0a8" }),
+  dress("puffer wide sneakers long_hat beanie pompom lashes", "badge", "idle_phone", "walk", skin.brown, { top: "#ff9cc5", bottom: "#4a4f6a", shoes: "#f6f1e7", hair: "#2a1712", hat: "#7a5cc8", gear: "#ffd9ea" }),
+  dress("tee forearms trousers sneakers quiff shades", "peaks", "idle_arms", "walk_brisk", skin.warm, { top: "#f6f1e7", trim: "#d9cdb6", bottom: "#c98a4b", shoes: "#2f7f83", hair: "#20140f", gear2: "#2b2536" }),
+  dress("tee forearms shorts legs sneakers sunhat lowbun_hat lashes satchel", "flowers", "idle", "walk", skin.light, { top: "#46a3b8", bottom: "#f3e6d2", shoes: "#d9824a", hair: "#7a4a2a", hat: "#f0d9a0", gear: "#d5493c" }),
+  dress("vest leggings sneakers parted headphones coffee", "sash", "idle_phone", "walk_brisk", skin.deep, { top: "#33405f", sleeve: "#b6e83a", bottom: "#20222f", shoes: "#b6e83a", hair: "#1d1310", gear: "#fdf6ea", gear2: "#3f8f6a" }),
+  dress("sweater trousers sneakers sides moustache cap", "zigzag", "idle", "walk", skin.light, { top: "#7d3b52", bottom: "#8b8272", shoes: "#4a3023", hair: "#efeae0", hat: "#4b566e", gear: "#3b445a" }),
+  dress("coat trousers sneakers lowbun scarf lashes", "plaid", "idle_arms", "walk", skin.warm, { top: "#caa06a", trim: "#a87f4c", bottom: "#3a3f58", shoes: "#5a3d2b", hair: "#1c1310", gear: "#c8402f" }),
+  dress("suit trousers sneakers bun glasses lashes satchel", "suit", "idle_phone", "walk_brisk", skin.brown, { top: "#7a3f63", trim: "#f7f4ee", bottom: "#33283f", shoes: "#241a18", sole: "#17100f", hair: "#1f1512", gear2: "#d9a441", bag: "#2b2536", strap: "#2b2536" }),
+  dress("sweater maxi legs boots curly lashes backpack", "heart", "idle", "walk", skin.deep, { top: "#ffd76a", bottom: "#b4447a", shoes: "#3a2a24", sole: "#241a17", hair: "#1c1210", bag: "#5f86c9", strap: "#3c5f9c" }),
+  dress("tee forearms shorts legs sneakers tail_hat cap", "jersey", "idle_phone", "walk_brisk", skin.tan, { top: "#5b4bc4", bottom: "#f6f1e7", shoes: "#ff8c42", hair: "#1d1512", hat: "#f6f1e7", gear: "#ff8c42" }),
+  dress("hoodie wide sneakers pigtails_hat bucket phone", "hoodie", "idle_arms", "walk", skin.warm, { top: "#9bd36a", bottom: "#6a4a86", shoes: "#f6f1e7", hair: "#3b2416", hat: "#ff8fb0", gear2: "#33304a" })
 ];
+
+/** The seawall's rider: in a helmet of the bike's colour, so nobody takes them for one of the crowd. */
+export const riderLook = (helmet: string, stripe: string): Look => dress("tee forearms shorts legs sneakers helmet", "sash", "idle", "walk", skin.tan, { top: "#ff8464", bottom: "#33283f", shoes: "#f6f1e7", hair: "#2a1c18", hat: helmet, gear: stripe });
 
 /** A body's look, by its place in the crowd's (shuffled) order: players get whatever their body has. */
 export const lookOf = (index: number): Look => LOOKS[((index % LOOKS.length) + LOOKS.length) % LOOKS.length];
 
-// how the clips were made (the mannequins are 1.83 m; the scene draws a person 2.15 units tall, seen
-// from above, with a head a little bigger than life so it reads from across the room)
-const PERSON_HEIGHT = 2.15;
-export const PERSON_SCALE = PERSON_HEIGHT / 1.83;
-const HEAD_SCALE = 1.2;
-/** metres a second the walk covers at its own speed (its planted toes, measured: tests/people.test.ts) */
+// how the clips were made: for legs of 0.83 m, which the toys' are 0.6 of; the scene draws a toy (1.43 m in
+// its own metres, a hat on top) a little over two units tall
+const PERSON_HEIGHT = 2.08;
+export const PERSON_SCALE = PERSON_HEIGHT / 1.43;
+/** the toys' legs against the clips' */
+export const LEGS = 0.6;
+/** (everyone looks up a little: the camera is high, and the faces are the fun) */
+const CHIN_UP = -0.2;
+/** the clips' metres a second the walk covers at its own speed (its planted toes, measured: tests/people.test.ts) */
 export const WALK_SPEED = 0.92;
 /**
- * The jog is a bounding run; the rules' top speed (about 2 m/s in the clips' metres) is a slow jog, so
+ * The jog is a bounding run; the rules' top speed (about 2.6 m/s in the clips' metres) is a slow jog, so
  * from a brisk walk up the legs blend the walk into it, on one stride clock (the jog's cycle covers
  * this many metres a second, and the blend makes the stride in between).
  */
 export const JOG_SPEED = 2.55;
-const JOG_FROM = 1.3;
-const JOG_FULL = 3.2;
+const JOG_FROM = 1.65;
+const JOG_FULL = 3.4;
 /** the punch's fist is furthest out this far into its clip (s): it gets there when the rules land the punch */
 const PUNCH_REACH = 0.26;
 const PUNCH_RATE = PUNCH_REACH / (PUNCH_WINDUP_MS / 1000);
+/** a punch's fist grows as it goes out (seen from across a room, a toy's hand is small), and the body goes with it (scene units) */
+const FIST = 0.85;
+const LUNGE = 0.34;
 /** a knocked-down body's back hits the floor this far into the fall (s) */
 const FALL_LANDS = 0.27;
 /** a blow's flash (ms) */
@@ -128,9 +153,9 @@ const FLASH_MS = 90;
  * stretches it: shorter is negative), and how long it takes to spring back (ms).
  */
 const SQUASH = {
-  hit: { wide: 0.09, tall: 0.16, ms: 260 },
-  land: { wide: 0.07, tall: 0.12, ms: 220 },
-  snap: { wide: -0.03, tall: -0.06, ms: 170 }
+  hit: { wide: 0.14, tall: 0.22, ms: 300 },
+  land: { wide: 0.1, tall: 0.16, ms: 240 },
+  snap: { wide: -0.04, tall: -0.08, ms: 170 }
 } as const;
 /** out past the end and back: 1 at the end, about 1.1 on the way */
 const backOut = (value: number) => {
@@ -145,334 +170,128 @@ const smoothstep = (edge0: number, edge1: number, value: number) => {
 const damp = (current: number, target: number, rate: number, dt: number) => current + (target - current) * (1 - Math.exp(-rate * dt));
 
 export interface PeopleKit {
-  spawn(index: number): Person;
+  /** a person by their place in the crowd's order, or in clothes of their own (the bike's rider) */
+  spawn(index: number, look?: Look): Person;
+  /** put a look together now (they're otherwise made as they're first needed); false when it was already */
+  prepare(index: number): boolean;
 }
 
-function palette(look: Look): THREE.DataTexture {
-  const data = new Uint8Array(PALETTE_WIDTH * 4);
-  CELLS.forEach((cell, index) => {
-    const color = new THREE.Color(look.colors[cell]);
-    data[index * 4] = Math.round(color.r * 255);
-    data[index * 4 + 1] = Math.round(color.g * 255);
-    data[index * 4 + 2] = Math.round(color.b * 255);
-    data[index * 4 + 3] = 255;
-  });
-  const texture = new THREE.DataTexture(data, PALETTE_WIDTH, 1, THREE.RGBAFormat);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-/** What a look wears on top of its body: its hair (a cap has a peak), its bag (a backpack has straps), and its eyes. */
-export function wornBy(look: Look): Set<string> {
-  return new Set([look.hair, ...(look.hair === "cap" ? ["cap_peak"] : []), ...(look.bag ? [look.bag] : []), ...(look.bag === "backpack" ? ["straps"] : []), "eyes"]);
-}
-
-/** the five shapes a face moves between: morph targets on the whole body, where only the face's points move */
+/** the five shapes a face moves between (Person.express sets the face's bones by them) */
 export const FACE = { blink: 0, open: 1, smile: 2, up: 3, angry: 4 } as const;
 const FACES = Object.keys(FACE).length;
 
-/** where a cell's colour sits in the palette (the body's UVs are each cell's middle) */
-const cellU = (cell: Cell) => (CELLS.indexOf(cell) + 0.5) / PALETTE_WIDTH;
-
-/**
- * A shape made here, ready to go into a body: in the body's numbers (the file keeps normals and UVs in
- * small integers), every point on one cell of the palette and skinned to one bone.
- */
-function ready(shape: THREE.BufferGeometry, cell: Cell, bone: number, like: THREE.BufferGeometry, whole: number): THREE.BufferGeometry {
-  const count = shape.getAttribute("position").count;
-  const out = new THREE.BufferGeometry();
-  out.setIndex(shape.index ? Array.from(shape.index.array) : Array.from({ length: count }, (_, i) => i));
-  out.setAttribute("position", new THREE.Float32BufferAttribute(Array.from(shape.getAttribute("position").array as Float32Array), 3));
-  for (const name of ["normal", "uv"] as const) {
-    const pattern = like.getAttribute(name) as THREE.BufferAttribute;
-    const size = pattern.itemSize;
-    const target = new THREE.BufferAttribute(new (pattern.array.constructor as new (length: number) => Int8Array)(count * size), size, pattern.normalized);
-    // (the file's normals come interleaved, with no GPU type of their own: the same here, so they merge)
-    (target as { gpuType: number | undefined }).gpuType = (pattern as { gpuType?: number }).gpuType;
-    const source = shape.getAttribute("normal");
-    for (let vertex = 0; vertex < count; vertex++) {
-      if (name === "normal") target.setXYZ(vertex, source.getX(vertex), source.getY(vertex), source.getZ(vertex));
-      else target.setXY(vertex, cellU(cell), 0.5);
-    }
-    out.setAttribute(name, target);
-  }
-  const indexes = like.getAttribute("skinIndex") as THREE.BufferAttribute;
-  const weights = like.getAttribute("skinWeight") as THREE.BufferAttribute;
-  const index = new (indexes.array.constructor as new (length: number) => Uint8Array)(count * 4);
-  const weight = new (weights.array.constructor as new (length: number) => Uint8Array)(count * 4);
-  for (let vertex = 0; vertex < count; vertex++) {
-    index[vertex * 4] = bone;
-    weight[vertex * 4] = whole;
-  }
-  out.setAttribute("skinIndex", new THREE.BufferAttribute(index, 4, indexes.normalized));
-  out.setAttribute("skinWeight", new THREE.BufferAttribute(weight, 4, weights.normalized));
-  return out;
+/** The wardrobe as the file keeps it: every piece's points one after another, and where each piece lies. */
+interface Wardrobe {
+  geometry: THREE.BufferGeometry;
+  pieces: Record<string, [first: number, points: number, corner: number, corners: number]>;
 }
 
-/** a box, a cylinder, a ball: placed, turned and stretched in a frame (all numbers in metres, as the files are) */
-function piece(geometry: THREE.BufferGeometry, at: [number, number, number], turn: [number, number, number] = [0, 0, 0], stretch: [number, number, number] = [1, 1, 1]): THREE.BufferGeometry {
-  const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(...stretch));
-  return geometry.applyMatrix4(matrix);
-}
+/** what a point's numbers in the file stand for: tenths of a millimetre */
+const UNIT = 1 / 10_000;
+/** a print's tile in the sheet: four across, four down */
+const TILES = 4;
 
-interface Made {
-  shape: THREE.BufferGeometry;
-  cell: Cell;
-  bone: string;
-  /** for the face's shapes: which part of the face it is */
-  face?: "mouth" | "brows";
-}
-
-/**
- * The gear a look wears that the files don't have, in the frame of the bone it moves with (each bone's
- * own: +y up the head, along the fingers, +z ahead), and the head's measurements from its eyes and hair.
- */
-function gearShapes(look: Look, head: { top: number; brow: number; back: number; front: number; eyes: THREE.Box3 }): Made[] {
-  const made: Made[] = [];
-  const middle = (head.back + head.front) / 2;
-  // (a hat sits on the hair, its rim clear of the brows)
-  const crown = Math.max(head.brow + 0.02, head.top - 0.104);
-  for (const gear of look.gear) {
-    if (gear === "beanie") {
-      made.push({ shape: piece(new THREE.SphereGeometry(0.106, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), [0, crown, middle], [0, 0, 0], [1, 1, 1.14]), cell: "accent", bone: "Head" });
-      made.push({ shape: piece(new THREE.CylinderGeometry(0.109, 0.109, 0.03, 14, 1, true), [0, crown + 0.008, middle], [0, 0, 0], [1, 1, 1.14]), cell: "accent", bone: "Head" });
-      made.push({ shape: piece(new THREE.SphereGeometry(0.026, 8, 6), [0, crown + 0.122, middle]), cell: "gear", bone: "Head" });
-    } else if (gear === "bucket") {
-      made.push({ shape: piece(new THREE.CylinderGeometry(0.088, 0.104, 0.08, 14), [0, head.top - 0.02, middle], [0, 0, 0], [1, 1, 1.1]), cell: "accent", bone: "Head" });
-      made.push({ shape: piece(new THREE.CylinderGeometry(0.16, 0.172, 0.014, 16), [0, head.top - 0.058, middle], [0, 0, 0], [1, 1, 1.08]), cell: "accent", bone: "Head" });
-    } else if (gear === "shades") {
-      const y = (head.eyes.min.y + head.eyes.max.y) / 2;
-      const z = head.eyes.max.z + 0.006;
-      const half = (head.eyes.max.x - head.eyes.min.x) / 2;
-      for (const side of [-1, 1]) made.push({ shape: piece(new THREE.BoxGeometry(half * 0.82, 0.03, 0.008), [side * half * 0.56, y, z]), cell: "eyes", bone: "Head" });
-      made.push({ shape: piece(new THREE.BoxGeometry(0.02, 0.006, 0.006), [0, y + 0.006, z]), cell: "eyes", bone: "Head" });
-      for (const side of [-1, 1]) made.push({ shape: piece(new THREE.BoxGeometry(0.006, 0.006, 0.11), [side * half * 1.02, y + 0.004, z - 0.058]), cell: "eyes", bone: "Head" });
-    } else if (gear === "scarf") {
-      made.push({ shape: piece(new THREE.TorusGeometry(0.082, 0.032, 8, 18), [0, 0.18, 0.012], [Math.PI / 2 - 0.12, 0, 0]), cell: "gear", bone: "spine_03" });
-      made.push({ shape: piece(new THREE.BoxGeometry(0.055, 0.17, 0.026), [0.045, 0.08, 0.13], [0.12, 0, 0.08]), cell: "gear", bone: "spine_03" });
-    } else if (gear === "phone") {
-      made.push({ shape: piece(new THREE.BoxGeometry(0.014, 0.075, 0.038), [0, 0.085, 0.022]), cell: "eyes", bone: "hand_r" });
-    } else if (gear === "cup") {
-      // (the fingers point down when the arm hangs: the cup's open end, and its lid, toward the wrist)
-      made.push({ shape: piece(new THREE.CylinderGeometry(0.024, 0.03, 0.085, 10), [0, 0.07, 0.035]), cell: "gear", bone: "hand_l" });
-      made.push({ shape: piece(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 10), [0, 0.024, 0.035]), cell: "accent", bone: "hand_l" });
-    } else if (gear === "tote") {
-      made.push({ shape: piece(new THREE.BoxGeometry(0.2, 0.23, 0.05), [-0.21, -0.03, 0.02], [0, 0, 0.05]), cell: "gear", bone: "pelvis" });
-      made.push({ shape: piece(new THREE.BoxGeometry(0.022, 0.48, 0.014), [-0.17, -0.085, 0.01], [0, 0, -0.17]), cell: "strap", bone: "spine_03" });
-    }
-  }
-  return made;
-}
-
-/**
- * A look's body in one piece, so a person is one draw (it was two to six: the body, the eyes, the hair,
- * the bag, the straps): each worn part sits on a bone in the file, and here it is moved into the body's
- * bind pose and skinned to that bone alone, so it moves exactly as it did on the bone. After them come
- * the parts made here (the face's mouth and brows, the look's gear), each on its bone; and the face's
- * five shapes, as morph targets that move only the eyes, the mouth and the brows.
- */
-/** The face's made parts (a mouth, two brows) for each body, laid on its skin once (oneShape). */
-const facesMade = new WeakMap<THREE.Object3D, { mouth: THREE.BufferGeometry; brows: THREE.BufferGeometry[] }>();
-
-/**
- * Only the skin a face part could lie on: the triangles at the front of the body (z of 0 or more) and
- * from `low` up. Feeling for the skin through these is a few hundred tests a point, not thousands
- * (2026-11-19: the twelve looks took half a second to build, and froze the lobby while they did).
- */
-function faceSkin(geometry: THREE.BufferGeometry, low: number): THREE.BufferGeometry {
-  const position = geometry.getAttribute("position");
-  const index = geometry.getIndex();
-  const count = index ? index.count : position.count;
-  const kept: number[] = [];
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  for (let corner = 0; corner + 2 < count; corner += 3) {
-    a.fromBufferAttribute(position, index ? index.getX(corner) : corner);
-    b.fromBufferAttribute(position, index ? index.getX(corner + 1) : corner + 1);
-    c.fromBufferAttribute(position, index ? index.getX(corner + 2) : corner + 2);
-    if (Math.max(a.y, b.y, c.y) < low || Math.max(a.z, b.z, c.z) < 0) continue;
-    kept.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-  }
-  const skin = new THREE.BufferGeometry();
-  skin.setAttribute("position", new THREE.Float32BufferAttribute(kept, 3));
-  return skin;
-}
-
-function oneShape(source: THREE.Object3D, look: Look): THREE.BufferGeometry {
-  source.updateMatrixWorld(true);
-  let body: THREE.SkinnedMesh | null = null;
-  source.traverse((object) => {
-    if (object instanceof THREE.SkinnedMesh) body = object;
+function wardrobeOf(gltf: GLTF): Wardrobe {
+  let mesh: THREE.Mesh | null = null;
+  gltf.scene.traverse((object) => {
+    if (object instanceof THREE.Mesh) mesh = object;
   });
-  if (!body) throw new Error("no body in the people file");
-  const { geometry, skeleton, bindMatrix } = body as THREE.SkinnedMesh;
-  const unbind = bindMatrix.clone().invert();
-  const indexes = geometry.getAttribute("skinIndex") as THREE.BufferAttribute;
-  const weights = geometry.getAttribute("skinWeight") as THREE.BufferAttribute;
-  // a whole weight in the file's own number type (a normalised byte is 255)
-  const whole = weights.normalized ? (weights.array instanceof Uint8Array ? 255 : weights.array instanceof Uint16Array ? 65_535 : 1) : 1;
-  const parts: THREE.BufferGeometry[] = [geometry];
-  const worn = wornBy(look);
-  const eyeSpans: Array<{ start: number; count: number }> = [];
-  let filed = geometry.getAttribute("position").count;
-  // the head's measurements, from any hair in the file (worn or not) and the eyes
-  const head = { top: -Infinity, back: Infinity, front: -Infinity, eyes: new THREE.Box3() };
-  source.traverse((object) => {
-    if (!(object instanceof THREE.Mesh) || object instanceof THREE.SkinnedMesh) return;
-    const bone = skeleton.bones.indexOf(object.parent as THREE.Bone);
-    if (bone < 0) {
-      if (worn.has(object.name)) throw new Error(`${object.name} is not on a bone`);
-      return;
-    }
-    const part = object.geometry.clone();
-    part.applyMatrix4(unbind.clone().multiply(skeleton.boneInverses[bone].clone().invert()).multiply(object.matrix));
-    part.normalizeNormals();
-    part.computeBoundingBox();
-    const box = part.boundingBox!;
-    if (object.name === "hair_short") {
-      head.top = box.max.y;
-      head.back = box.min.z;
-    }
-    if (object.name === "eyes") {
-      head.eyes.copy(box);
-      head.front = box.max.z;
-    }
-    if (!worn.has(object.name)) return;
-    const count = part.getAttribute("position").count;
-    if (object.name === "eyes") eyeSpans.push({ start: filed, count });
-    filed += count;
-    const index = new (indexes.array.constructor as new (length: number) => Uint8Array)(count * 4);
-    const weight = new (weights.array.constructor as new (length: number) => Uint8Array)(count * 4);
-    for (let vertex = 0; vertex < count; vertex++) {
-      index[vertex * 4] = bone;
-      weight[vertex * 4] = whole;
-    }
-    part.setAttribute("skinIndex", new THREE.BufferAttribute(index, 4, indexes.normalized));
-    part.setAttribute("skinWeight", new THREE.BufferAttribute(weight, 4, weights.normalized));
-    parts.push(part);
+  const found = mesh as THREE.Mesh | null;
+  const pieces = found?.userData.pieces as Wardrobe["pieces"] | undefined;
+  if (!found || !pieces) throw new Error("no wardrobe in the people file");
+  return { geometry: found.geometry, pieces };
+}
+
+/** the same number whether a file keeps an attribute packed with others or on its own */
+const raw = (attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, vertex: number, part: number): number => {
+  if (attribute instanceof THREE.InterleavedBufferAttribute) return attribute.data.array[vertex * attribute.data.stride + attribute.offset + part];
+  return attribute.array[vertex * attribute.itemSize + part];
+};
+
+/**
+ * A look in one piece, so a person is one draw: its pieces' points, each in the colour of its part (darker
+ * in the creases, as the file says), and where on the chest its print lies.
+ */
+function oneShape(wardrobe: Wardrobe, look: Look): THREE.BufferGeometry {
+  const { geometry, pieces } = wardrobe;
+  const wears = [...EVERYONE, ...look.wears].map((name) => {
+    const piece = pieces[name];
+    if (!piece) throw new Error(`no ${name} in the wardrobe`);
+    return piece;
   });
-  // the parts made here: the face (a mouth below the eyes, two brows above), in the body's own frame,
-  // and the gear, each built in its bone's frame and carried into the body's
-  const boneAt = (name: string) => {
-    const index = skeleton.bones.findIndex((bone) => bone.name === name);
-    if (index < 0) throw new Error(`no bone ${name}`);
-    return index;
-  };
-  const toBody = (bone: number) => unbind.clone().multiply(skeleton.boneInverses[bone].clone().invert());
-  const fromBody = (bone: number) => toBody(bone).invert();
-  const headBone = boneAt("Head");
-  const eyeWidth = head.eyes.max.x - head.eyes.min.x;
-  const eyeHeight = head.eyes.max.y - head.eyes.min.y;
-  const eyeMiddle = head.eyes.getCenter(new THREE.Vector3());
-  // (each laid on the face: its points pushed out to the skin, wherever the face curves away; the same
-  // for every look on this body, so worked out once a body: feeling for the skin is the slow part)
-  let face = facesMade.get(source);
-  if (!face) {
-    const skin = new THREE.Mesh(faceSkin(geometry, head.eyes.min.y - eyeHeight * 4), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-    const feel = new THREE.Raycaster();
-    const surface = (x: number, y: number, fallback: number) => {
-      feel.set(new THREE.Vector3(x, y, 1), new THREE.Vector3(0, 0, -1));
-      return feel.intersectObject(skin)[0]?.point.z ?? fallback;
-    };
-    const onFace = (shape: THREE.BufferGeometry, lift: number) => {
-      const positions = shape.getAttribute("position");
-      shape.computeBoundingBox();
-      const back = shape.boundingBox!.min.z;
-      for (let vertex = 0; vertex < positions.count; vertex++) {
-        const x = positions.getX(vertex);
-        const y = positions.getY(vertex);
-        positions.setZ(vertex, surface(x, y, head.front) + lift + (positions.getZ(vertex) - back));
+  const points = wears.reduce((sum, piece) => sum + piece[1], 0);
+  const corners = wears.reduce((sum, piece) => sum + piece[3], 0);
+  const from = Object.fromEntries(["position", "normal", "uv", "color", "skinIndex", "skinWeight"].map((name) => [name, geometry.getAttribute(name)])) as Record<string, THREE.BufferAttribute>;
+  const position = new Float32Array(points * 3);
+  const normal = new Int8Array(points * 4);
+  const uv = new Float32Array(points * 2);
+  const color = new Uint16Array(points * 4);
+  const bones = new Uint8Array(points * 4);
+  const weights = new Uint8Array(points * 4);
+  const index = new Uint16Array(corners);
+  const colors = CELLS.map((cell) => new THREE.Color(look.colors[cell]));
+  const tile = PRINTS.indexOf(look.print);
+  const across = (tile % TILES) / TILES;
+  const down = Math.floor(tile / TILES) / TILES;
+  const order = geometry.getIndex()!;
+  let at = 0;
+  let corner = 0;
+  for (const [first, count, start, ends] of wears) {
+    for (let point = 0; point < count; point++) {
+      const source = first + point;
+      const vertex = at + point;
+      for (let axis = 0; axis < 3; axis++) {
+        position[vertex * 3 + axis] = raw(from.position, source, axis) * UNIT;
+        normal[vertex * 4 + axis] = raw(from.normal, source, axis);
       }
-      return shape;
-    };
-    face = {
-      mouth: onFace(piece(new THREE.BoxGeometry(eyeWidth * 0.44, eyeHeight * 0.3, 0.004, 6, 1, 1), [eyeMiddle.x, head.eyes.min.y - eyeHeight * 1.4, 0]), -0.0015),
-      brows: [-1, 1].map((side) => onFace(piece(new THREE.BoxGeometry(eyeWidth * 0.3, eyeHeight * 0.24, 0.004, 3, 1, 1), [eyeMiddle.x + side * eyeWidth * 0.3, head.eyes.max.y + eyeHeight * 0.4, 0], [0, 0, side * -0.08]), -0.0015))
-    };
-    skin.geometry.dispose();
-    facesMade.set(source, face);
-  }
-  const made: Made[] = [
-    { shape: face.mouth.clone(), cell: "mouth", bone: "", face: "mouth" },
-    ...face.brows.map((brow): Made => ({ shape: brow.clone(), cell: "brows", bone: "", face: "brows" }))
-  ];
-  // (the head's measurements in the head bone's own frame, for the gear on it)
-  const local = fromBody(headBone);
-  const top = new THREE.Vector3(0, head.top, 0).applyMatrix4(local).y;
-  const back = new THREE.Vector3(0, head.eyes.min.y, head.back).applyMatrix4(local).z;
-  const front = new THREE.Vector3(0, head.eyes.min.y, head.front).applyMatrix4(local).z;
-  const localEyes = head.eyes.clone().applyMatrix4(local);
-  const brow = localEyes.max.y + eyeHeight * 0.5;
-  for (const gear of gearShapes(look, { top, brow, back, front, eyes: localEyes })) made.push(gear);
-  const ranges: Record<"mouth" | "brows", Array<{ start: number; count: number }>> = { mouth: [], brows: [] };
-  let next = filed;
-  for (const part of made) {
-    const bone = part.bone ? boneAt(part.bone) : headBone;
-    // (the face is built in the body's frame; the gear in its bone's)
-    if (part.bone) part.shape.applyMatrix4(toBody(bone));
-    part.shape.normalizeNormals();
-    const shape = ready(part.shape, part.cell, bone, geometry, whole);
-    const count = shape.getAttribute("position").count;
-    if (part.face) ranges[part.face].push({ start: next, count });
-    next += count;
-    parts.push(shape);
-  }
-  const merged = mergeGeometries(parts, false);
-  if (!merged) throw new Error("the parts of a look don't fit together");
-  merged.userData.filed = filed;
-  // the face's five shapes: how far each of its points moves (in the body's frame, before the bones)
-  const positions = merged.getAttribute("position");
-  const shapes = Array.from({ length: FACES }, () => new Float32Array(positions.count * 3));
-  const box = (spans: Array<{ start: number; count: number }>) => {
-    const bounds = new THREE.Box3();
-    const point = new THREE.Vector3();
-    for (const span of spans) for (let vertex = span.start; vertex < span.start + span.count; vertex++) bounds.expandByPoint(point.fromBufferAttribute(positions, vertex));
-    return bounds;
-  };
-  const eyeBox = box(eyeSpans);
-  const mouthBox = box(ranges.mouth);
-  const mouthMiddle = mouthBox.getCenter(new THREE.Vector3());
-  const mouthHalf = (mouthBox.max.x - mouthBox.min.x) / 2;
-  const mouthTall = mouthBox.max.y - mouthBox.min.y;
-  const eyeLine = (eyeBox.min.y + eyeBox.max.y) / 2;
-  for (const span of eyeSpans)
-    for (let vertex = span.start; vertex < span.start + span.count; vertex++) shapes[FACE.blink][vertex * 3 + 1] = (eyeLine - positions.getY(vertex)) * 0.88;
-  for (const span of ranges.mouth)
-    for (let vertex = span.start; vertex < span.start + span.count; vertex++) {
-      const x = positions.getX(vertex) - mouthMiddle.x;
-      const y = positions.getY(vertex) - mouthMiddle.y;
-      const along = Math.min(1, Math.abs(x) / mouthHalf);
-      // open: taller and narrower, an O; a smile: wider, the corners up and the middle down a little
-      // (the corners open less than the middle: an oval, not a box)
-      shapes[FACE.open][vertex * 3] = -x * 0.32;
-      shapes[FACE.open][vertex * 3 + 1] = (y * 3.4 - mouthTall * 0.6) * (1 - 0.6 * along * along);
-      shapes[FACE.smile][vertex * 3] = x * 0.24;
-      shapes[FACE.smile][vertex * 3 + 1] = along * along * mouthTall * 1.9 - (1 - along * along) * mouthTall * 0.35;
+      const open = raw(from.color, source, 0) / 255;
+      const own = colors[raw(from.color, source, 1)];
+      color[vertex * 4] = own.r * open * 65_535;
+      color[vertex * 4 + 1] = own.g * open * 65_535;
+      color[vertex * 4 + 2] = own.b * open * 65_535;
+      color[vertex * 4 + 3] = 65_535;
+      // (nothing printed there: the first tile's corner, which is empty)
+      if (raw(from.color, source, 2) > 0) {
+        uv[vertex * 2] = across + raw(from.uv, source, 0) / 65_535 / TILES;
+        uv[vertex * 2 + 1] = down + raw(from.uv, source, 1) / 65_535 / TILES;
+      } else uv[vertex * 2] = uv[vertex * 2 + 1] = 0.02;
+      for (let part = 0; part < 4; part++) {
+        bones[vertex * 4 + part] = raw(from.skinIndex, source, part);
+        weights[vertex * 4 + part] = raw(from.skinWeight, source, part);
+      }
     }
-  for (const span of ranges.brows)
-    for (let vertex = span.start; vertex < span.start + span.count; vertex++) {
-      const x = positions.getX(vertex) - mouthMiddle.x;
-      const inner = 1 - Math.min(1, Math.abs(x) / (eyeWidth * 0.48));
-      shapes[FACE.up][vertex * 3 + 1] = eyeHeight * 0.42;
-      // cross: the inner ends down, the outer up
-      shapes[FACE.angry][vertex * 3 + 1] = -inner * eyeHeight * 0.55 + (1 - inner) * eyeHeight * 0.15;
-    }
-  merged.morphAttributes.position = shapes.map((shape) => new THREE.BufferAttribute(shape, 3));
-  merged.morphTargetsRelative = true;
-  return merged;
+    for (let end = 0; end < ends; end++) index[corner + end] = order.getX(start + end) - first + at;
+    at += count;
+    corner += ends;
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute("position", new THREE.BufferAttribute(position, 3));
+  shape.setAttribute("normal", new THREE.BufferAttribute(normal, 4, true));
+  shape.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  shape.setAttribute("color", new THREE.BufferAttribute(color, 4, true));
+  shape.setAttribute("skinIndex", new THREE.BufferAttribute(bones, 4));
+  shape.setAttribute("skinWeight", new THREE.BufferAttribute(weights, 4, true));
+  shape.setIndex(new THREE.BufferAttribute(index, 1));
+  return shape;
 }
 
-/** The clips, kept to what moves: every bone's turn, and the hips' height (so the woman keeps her own shoulders). */
-function clipsOf(gltf: GLTF): Map<string, THREE.AnimationClip> {
+/** The clips from their small file: every bone's turns, and the hips' path (tools/people/build_people.py, write_clips). */
+export function clipsFrom(data: ArrayBuffer): Map<string, THREE.AnimationClip> {
   const clips = new Map<string, THREE.AnimationClip>();
-  for (const clip of gltf.animations) {
-    const tracks = clip.tracks.filter((track) => track.name.endsWith(".quaternion") || track.name === "pelvis.position");
-    clips.set(clip.name, new THREE.AnimationClip(clip.name, clip.duration, tracks));
+  const length = new DataView(data).getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length))) as { name: string; duration: number; frames: number; bones: string[]; at: number }[];
+  for (const { name, duration, frames, bones, at } of head) {
+    const start = 4 + length + at;
+    const turns = new Int16Array(data.slice(start, start + bones.length * frames * 8));
+    const path = new Float32Array(data.slice(start + turns.byteLength, start + turns.byteLength + frames * 12));
+    const times = Float32Array.from({ length: frames }, (_, frame) => (duration * frame) / (frames - 1));
+    const tracks: THREE.KeyframeTrack[] = bones.map((bone, index) => {
+      const values = new Float32Array(frames * 4);
+      for (let value = 0; value < values.length; value++) values[value] = turns[index * frames * 4 + value] / 32_767;
+      return new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, times, values);
+    });
+    tracks.push(new THREE.VectorKeyframeTrack("pelvis.position", times, path));
+    clips.set(name, new THREE.AnimationClip(name, duration, tracks));
   }
   return clips;
 }
@@ -490,46 +309,85 @@ export function setRim(color: string, strength: number): void {
   rim.strength.value = strength;
 }
 
-/** A person's material with the rim light worked into its shader (one program for every look). */
-function withRim(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+/** The people's one material: the points' own colours, the print over them, and the rim light. */
+function clothOf(prints: THREE.Texture | null): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, map: prints, roughness: 0.78, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.rimColor = rim.color;
     shader.uniforms.rimStrength = rim.strength;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform vec3 rimColor;\nuniform float rimStrength;")
+      // (a print lies over the cloth where it's solid, instead of staining it)
+      .replace("#include <map_fragment>", "")
+      .replace("#include <color_fragment>", "diffuseColor.rgb *= vColor.rgb;\n#ifdef USE_MAP\nvec4 printed = texture2D(map, vMapUv);\ndiffuseColor.rgb = diffuseColor.rgb * (1.0 - printed.a) + printed.rgb;\n#endif")
       .replace(
         "#include <opaque_fragment>",
-        "float rimEdge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));\noutgoingLight += rimColor * (rimEdge * rimEdge * rimEdge) * rimStrength;\n#include <opaque_fragment>"
+        "float rimEdge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));\noutgoingLight += (rimColor * 0.7 + diffuseColor.rgb * 0.6) * (rimEdge * rimEdge * rimEdge) * rimStrength;\n#include <opaque_fragment>"
       );
   };
-  material.customProgramCacheKey = () => "people-rim";
+  material.customProgramCacheKey = () => "people-cloth";
   return material;
 }
 
-/** The people from the two loaded files (the man's carries the clips; the woman moves with them too). */
-export function kitFrom(man: GLTF, woman: GLTF, moves?: GLTF): PeopleKit {
-  const clips = clipsOf(man);
-  // (the extra moves: a nod, a shake of the head, eating, leaning on a rail, a lantern held out)
-  if (moves) for (const [name, clip] of clipsOf(moves)) clips.set(name, clip);
-  // (one material per look, for the body, the hair and the bag alike: the UVs pick the cell)
-  const materials = LOOKS.map((look) => new THREE.MeshStandardMaterial({ map: palette(look), roughness: 0.82, metalness: 0 }));
-  // (each look's flash when a blow lands: the same material lit white, so it needs no program of its own)
-  const flashes = materials.map((material) => {
-    const flash = material.clone();
-    flash.emissive.setRGB(1, 1, 1);
-    flash.emissiveIntensity = 0.9;
-    return flash;
-  });
-  for (const material of materials) withRim(material);
-  const sources = { m: man.scene, f: woman.scene };
-  const shapes = LOOKS.map((look) => oneShape(sources[look.body], look));
-  return { spawn: (index) => new Person(sources, clips, materials, shapes, index, flashes) };
+/** The people from the loaded files: the skeleton with the wardrobe, the clips, and the prints (none without a page). */
+export function kitFrom(toys: GLTF, clips: Map<string, THREE.AnimationClip>, prints: THREE.Texture | null = null): PeopleKit {
+  const wardrobe = wardrobeOf(toys);
+  // (a person's own copy is the bones and one body: the wardrobe stays here)
+  const bare = SkeletonUtils.clone(toys.scene);
+  const cloth = clothOf(prints);
+  // (a blow's flash: the same cloth lit white)
+  const flash = clothOf(prints);
+  flash.emissive.setRGB(1, 1, 1);
+  flash.emissiveIntensity = 0.9;
+  const shapes = new Map<Look, THREE.BufferGeometry>();
+  const shapeOf = (look: Look) => {
+    const shape = shapes.get(look) ?? oneShape(wardrobe, look);
+    shapes.set(look, shape);
+    return shape;
+  };
+  return {
+    spawn: (index, look = lookOf(index)) => new Person(bare, clips, cloth, shapeOf(look), index, look, flash),
+    prepare: (index) => {
+      const made = !shapes.has(lookOf(index));
+      shapeOf(lookOf(index));
+      return made;
+    }
+  };
 }
 
-export async function loadPeople(loader = new GLTFLoader()): Promise<PeopleKit> {
-  // (without the extra moves the crowd still plays: they're the little things)
-  const [man, woman, moves] = await Promise.all([loader.loadAsync(PEOPLE_FILES.m), loader.loadAsync(PEOPLE_FILES.f), loader.loadAsync(PEOPLE_FILES.moves).catch(() => undefined)]);
-  return kitFrom(man, woman, moves);
+export async function loadPeople(): Promise<PeopleKit> {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const [toys, clips, prints] = await Promise.all([
+    loader.loadAsync(PEOPLE_FILES.toys),
+    fetch(PEOPLE_FILES.clips).then((response) => {
+      if (!response.ok) throw new Error(`the clips: ${response.status}`);
+      return response.arrayBuffer();
+    }),
+    // (without the prints everyone wears plain clothes)
+    new THREE.TextureLoader().loadAsync(PEOPLE_FILES.prints).catch(() => null)
+  ]);
+  if (prints) {
+    prints.colorSpace = THREE.SRGBColorSpace;
+    prints.flipY = false;
+    prints.premultiplyAlpha = true;
+    prints.anisotropy = 4;
+  }
+  const kit = kitFrom(toys, clipsFrom(clips), prints);
+  dressUp(kit);
+  return kit;
+}
+
+/** Every look put together while there's nothing to do, one at a time: a round then starts with them ready. */
+function dressUp(kit: PeopleKit): void {
+  if (typeof window === "undefined") return;
+  const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 30));
+  let next = 0;
+  const one = () => {
+    kit.prepare(next++);
+    if (next < LOOKS.length) idle(one);
+  };
+  idle(one);
 }
 
 type Kind = "tag" | "foul" | "swing" | "hide" | "blast" | "bike" | "over";
@@ -544,6 +402,10 @@ type Kind = "tag" | "foul" | "swing" | "hide" | "blast" | "bike" | "over";
  */
 export type Mood = "calm" | "sky" | "fright" | "watch" | "dark";
 const RIGHT = new THREE.Vector3(1, 0, 0);
+const AHEAD = new THREE.Vector3(0, 0, 1);
+
+const FEATURES = ["eye_l", "eye_r", "brow_l", "brow_r", "mouth", "mouth_l", "mouth_r", "gape"] as const;
+type Feature = (typeof FEATURES)[number];
 
 /** A one-off clip over the legs: its share of the body, and until when it holds (ms; Infinity while stunned). */
 interface Shot {
@@ -584,6 +446,13 @@ export class Person {
   private readonly head: THREE.Object3D | null;
   private readonly neck: THREE.Object3D | null;
   private readonly body: THREE.SkinnedMesh | null = null;
+  private readonly model: THREE.Object3D;
+  /** the face's bones, and how each sits at rest on the head */
+  private readonly features: Partial<Record<Feature, { bone: THREE.Object3D; at: THREE.Vector3; turn: THREE.Quaternion }>> = {};
+  /** how far the fist is out (0 to 1), and which hand it is */
+  private punched = 0;
+  private punchAt = -Infinity;
+  private reached: number = 0;
   private readonly seed: number;
   /** this body's height against the crowd's (0.94 to 1.06), the same on every screen */
   readonly size: number;
@@ -591,6 +460,8 @@ export class Person {
   private readonly temper: number;
   private readonly face = new Float32Array(FACES);
   private readonly faceAim = new Float32Array(FACES);
+  /** how far the eyes are shut this frame (a blink on top of the face's own) */
+  private shut = 0;
   private sky = 0;
   private stunnedAt = 0;
   private mood: Mood = "calm";
@@ -616,39 +487,36 @@ export class Person {
   private squashKind: keyof typeof SQUASH = "hit";
   private fallLandsAt = Infinity;
 
-  constructor(sources: { m: THREE.Object3D; f: THREE.Object3D }, clips: Map<string, THREE.AnimationClip>, materials: THREE.Material[], shapes: THREE.BufferGeometry[], index: number, flashes?: THREE.Material[]) {
-    const lookIndex = ((index % LOOKS.length) + LOOKS.length) % LOOKS.length;
-    this.look = LOOKS[lookIndex];
+  constructor(source: THREE.Object3D, clips: Map<string, THREE.AnimationClip>, cloth: THREE.Material, shape: THREE.BufferGeometry, index: number, look: Look, flash: THREE.Material) {
+    this.look = look;
     this.seed = (index * 2.39996) % (Math.PI * 2);
     this.phase = (index * 0.618) % 1;
     this.size = 0.94 + ((Math.abs(index) * 0.6180339887 + 0.31) % 1) * 0.12;
     this.temper = ((Math.abs(index) * 0.4142 + 0.17) % 1) * 0.32;
-    const model = SkeletonUtils.clone(sources[this.look.body]);
-    // the body becomes the look in one piece; the separate parts go
-    const loose: THREE.Object3D[] = [];
+    const model = SkeletonUtils.clone(source);
     let body: THREE.SkinnedMesh | null = null;
     model.traverse((object) => {
       if (object instanceof THREE.SkinnedMesh) {
-        object.geometry = shapes[lookIndex];
-        object.material = materials[lookIndex];
+        object.geometry = shape;
+        object.material = cloth;
         object.frustumCulled = false;
         // (a real shadow from the place's key light: 2026-12-03)
         object.castShadow = true;
-        // (the face's five shapes, each body its own)
-        object.updateMorphTargets();
         body = object;
-      } else if (object instanceof THREE.Mesh) loose.push(object);
+      }
     });
     this.body = body;
-    this.material = materials[lookIndex];
-    this.flash = flashes?.[lookIndex] ?? null;
-    for (const part of loose) part.removeFromParent();
+    this.model = model;
+    this.material = cloth;
+    this.flash = flash;
     model.scale.setScalar(PERSON_SCALE * this.size);
     this.root = new THREE.Group();
     this.root.add(model);
     this.head = model.getObjectByName("Head") ?? null;
-    // (the clips only turn bones, so the head keeps this size; its hair and cap grow with it)
-    this.head?.scale.setScalar(HEAD_SCALE);
+    for (const name of FEATURES) {
+      const bone = model.getObjectByName(name);
+      if (bone) this.features[name] = { bone, at: bone.position.clone(), turn: bone.quaternion.clone() };
+    }
     this.neck = model.getObjectByName("neck_01") ?? null;
     this.hand = model.getObjectByName("hand_r") ?? null;
     this.mixer = new THREE.AnimationMixer(model);
@@ -735,6 +603,7 @@ export class Person {
       }
       // the fist going out: the body snaps up a little
       if (pose === "punch") this.squash("snap", now);
+      if (pose === "windup" || (pose === "punch" && this.pose !== "windup")) this.punchAt = pose === "windup" ? now : now - PUNCH_WINDUP_MS;
       // a foul (the puncher, stopped mid-punch): the punch bounces back, then the body stands its ground
       // until the rules let it go; anyone else stunned was tagged
       const fouled = kind === "foul" && (this.pose === "windup" || this.pose === "punch");
@@ -774,7 +643,7 @@ export class Person {
     for (const shot of this.shots) shot.action.setEffectiveWeight(shot.weight * share);
     // the legs: standing, walking or jogging, by speed (in the clips' metres a second, for this body's
     // own legs: a taller body takes longer strides)
-    const metres = (speed * SCENE_PER_WORLD) / (PERSON_SCALE * this.size);
+    const metres = (speed * SCENE_PER_WORLD) / (PERSON_SCALE * this.size * LEGS);
     this.moving = damp(this.moving, smoothstep(0.1, 0.4, metres), 10, step);
     this.jogging = damp(this.jogging, smoothstep(JOG_FROM, JOG_FULL, metres), 6, step);
     const walkCycle = WALK_SPEED * this.walk.getClip().duration;
@@ -804,6 +673,8 @@ export class Person {
     this.held?.setEffectiveWeight(holding * legs);
     this.gesture(now, pose, mood, eats);
     this.mixer.update(step);
+    if (this.head && pose !== "stunned") this.head.quaternion.multiply(this.yawKick.setFromAxisAngle(RIGHT, CHIN_UP));
+    this.punchOut(now, step);
     // a glance: the head looks one way, then the other (by hand, after the clips have had their say)
     this.glance = damp(this.glance, pose === "glance" ? 1 : 0, 5, step);
     if (this.glance > 0.01 && this.head && this.neck) {
@@ -862,6 +733,19 @@ export class Person {
     this.squashKind = kind;
   }
 
+  /**
+   * The fist: out as the rules land the punch, back as it lets go; it grows on the way, and the body
+   * leans into it. A foul (stopped mid-punch) draws it in at once.
+   */
+  private punchOut(now: number, step: number): void {
+    const into = now - this.punchAt;
+    const out = this.pose === "windup" || this.pose === "punch" ? smoothstep(PUNCH_WINDUP_MS * 0.35, PUNCH_WINDUP_MS, into) * (1 - smoothstep(PUNCH_WINDUP_MS + 130, PUNCH_WINDUP_MS + 380, into)) : 0;
+    this.punched = out > this.punched ? out : damp(this.punched, out, 16, step);
+    this.hand?.scale.setScalar(1 + FIST * this.punched);
+    this.reached = LUNGE * this.punched;
+    this.model.position.z = this.reached;
+  }
+
   /** The blow's flash and the squash and stretch (none with reduced motion), the same for every body. */
   private feel(now: number, reduced: boolean): void {
     if (this.body && this.flash && this.material) this.body.material = !reduced && now < this.flashUntil ? this.flash : this.material;
@@ -874,8 +758,7 @@ export class Person {
 
   /** The face: where its five shapes are headed by what the body is doing and what's around it, and a blink now and then. */
   private express(now: number, step: number, pose: Pose, kind: Kind, mood: Mood): void {
-    const influences = this.body?.morphTargetInfluences;
-    if (!influences) return;
+    const face = this.face;
     const aim = this.faceAim;
     aim.fill(0);
     aim[FACE.smile] = this.temper;
@@ -905,16 +788,43 @@ export class Person {
       aim[FACE.up] = 1;
       aim[FACE.smile] = 0;
     } else if (pose === "glance" || mood === "watch") aim[FACE.up] = 0.35;
-    for (let shape = 0; shape < FACES; shape++) {
-      this.face[shape] = damp(this.face[shape], aim[shape], shape === FACE.blink ? 22 : 14, step);
-      influences[shape] = this.face[shape];
-    }
+    for (let shape = 0; shape < FACES; shape++) face[shape] = damp(face[shape], aim[shape], shape === FACE.blink ? 22 : 14, step);
+    let shut = face[FACE.blink];
     // a blink every three to five seconds, each body on its own beat (not while the eyes are wide)
     if (aim[FACE.up] < 0.9) {
       const every = 3 + ((this.seed * 0.7) % 2);
       const into = ((now / 1000 + this.seed * 3.1) % every) / 0.14;
-      if (into < 1) influences[FACE.blink] = Math.max(influences[FACE.blink], Math.sin(into * Math.PI));
+      if (into < 1) shut = Math.max(shut, Math.sin(into * Math.PI));
     }
+    this.shut = shut;
+    const [open, smile, up, angry] = [face[FACE.open], face[FACE.smile], face[FACE.up], face[FACE.angry]];
+    const { eye_l, eye_r, brow_l, brow_r, mouth, mouth_l, mouth_r, gape } = this.features;
+    // an eye shuts to a line, and goes wide with the brows; a grin half shuts it from below
+    const tall = (1 - 0.9 * shut) * (1 + 0.16 * up - 0.18 * Math.max(0, smile - 0.4) - 0.12 * angry);
+    for (const eye of [eye_l, eye_r]) eye?.bone.scale.set(1 + 0.12 * shut, tall, 1);
+    // the brows: up, or down and together
+    for (const [brow, side] of [[brow_l, 1], [brow_r, -1]] as const) {
+      if (!brow) continue;
+      brow.bone.position.copy(brow.at).addScaledVector(UP, 0.026 * up - 0.02 * angry);
+      brow.bone.quaternion.copy(brow.turn).multiply(this.yawKick.setFromAxisAngle(AHEAD, side * (0.42 * angry - 0.1 * up)));
+    }
+    // the mouth: a line, wider with its corners up as it smiles; opening, it draws in to an oval that grows
+    const agape = smoothstep(0.12, 0.9, open);
+    gape?.bone.scale.setScalar(Math.max(0.001, agape * (1 + 0.15 * smile)));
+    const line = Math.max(0.001, 1 - 1.25 * agape);
+    mouth?.bone.scale.set(line * (1 + 0.12 * smile), line, 1);
+    for (const [corner, side] of [[mouth_l, 1], [mouth_r, -1]] as const) {
+      if (!corner) continue;
+      corner.bone.position.copy(corner.at);
+      corner.bone.position.x += side * (0.01 * smile - 0.034 * agape);
+      corner.bone.position.y += 0.013 * smile - 0.012 * angry;
+      corner.bone.scale.setScalar(line);
+    }
+  }
+
+  /** The face this frame, by its shapes (the eyes' with their blink), for the tests. */
+  get expression(): readonly number[] {
+    return Array.from(this.face, (value, shape) => (shape === FACE.blink ? this.shut : value));
   }
 
   /** How far into looking at its phone this body is (0 to 1: the lights out), and where the phone is (its right hand). */
