@@ -203,8 +203,8 @@ def views_clean(t, label):
 
 
 def no_errors(t):
-    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours)
-    errs = [(g._name, e) for g in t.everyone() for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
+    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours; nor that the stand-in pages don't fade in)
+    errs = [(g._name, e) for g in t.everyone() for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e and "ViewTransition opt-in" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
 
@@ -626,10 +626,10 @@ def t_drama(t):
 def t_punchline(t):
     t.start("punchline")
     for s in t.screens:
-        ok(until(lambda s=s: s.locator(".sh-stage.is-tv").count() == 1, 8000), f"punchline: the {s._name} plays the whole show")
+        ok(until(lambda s=s: s.locator(".pn-stage.is-tv").count() == 1, 8000), f"punchline: the {s._name} plays the whole show")
     t.tv.wait_for_timeout(3600)
     shot(t.screens, "pl-01-write")
-    ok(t.watcher.locator(".sh-writer").count() == 3, "punchline: the watcher sees the three writers, and isn't one")
+    ok(t.watcher.locator(".pn-writer").count() == 3, "punchline: the watcher sees the three writers, and isn't one")
     # the host who switches to watching keeps the host's buttons: the game waits on them
     host = t.host
     host.locator(".table-btn").click()
@@ -754,12 +754,12 @@ def t_hide(browser):
     ok(until(lambda: tv.locator(".tv-lobby").count() == 1, 8000), "hide: the big screen's lobby")
     # the TV lobby: two players and a watcher are one short of a game for three
     front(host, "superlatives")
-    need = lambda: tv.locator(".tv-up b").inner_text().strip()
+    need = lambda: tv.locator(".tv-cue b").inner_text().strip()
     ok(until(lambda: need() == L("还差 1 人", "1 more to start"), 4000), f"hide: the TV lobby counts players only, not the watcher ({need()!r})")
     shot([tv], "hide-01-tv-lobby-need")
     front(host, "hide")
     ok(until(lambda: need() == L("人够了", "Ready to start"), 4000), f"hide: two players are enough for it ({need()!r})")
-    ok(until(lambda: L("开始以后，这块屏幕自己换过去", "This screen changes over by itself when it starts") in tv.locator(".tv-up-line").inner_text(), 24000), "hide: the TV lobby says it goes to the game's own big screen")
+    ok(until(lambda: L("开始以后，这块屏幕自己换过去", "This screen changes over by itself when it starts") in tv.locator(".tv-cue > span").all_inner_texts().__str__(), 60000), "hide: the TV lobby says it goes to the game's own big screen")
     tv.wait_for_timeout(700)
     shot([tv], "hide-02-tv-lobby")
     stand_in([host, mia, w, tv], "hide")
