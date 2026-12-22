@@ -14,6 +14,9 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { DOCUMENTS, TEXTS, partsOf, type Document } from "../legal";
 import { dateText, downloadText, IconBin, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { WayIn } from "./Dashboard";
+import { MARK } from "./glyphs";
+import { dayText } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 type Undo = { removed: Txn[]; record: ImportRecord };
@@ -142,7 +145,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
       if (alive.current) { setRecoverBusy(false); setVersion((v) => v + 1); }
     }
   };
-  const held = accounts(store);
+  const held = accounts(store), today = todayHere();
   const lines = txns(store);
   const history = imports(store).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
   const importCounts = new Map<string, number>();
@@ -175,8 +178,6 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
   return <Shell back={recoverBusy ? () => undefined : back} heading="privacyTitle">
     {!isDemo() && <SyncLine sync={recoverBusy ? "working" : sync} recovery />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
-    {ask && !isDemo() && <SurveyPrivacy ask={ask} signedOut={signedOut} edit={survey} />}
-    {ask && !isDemo() && <Research ask={ask} store={store} signedOut={signedOut} />}
     {problem && <Note tone="error">{t(problem)}</Note>}
     {needsRecovery && <section class="panel privacy-section" aria-labelledby="sync-recovery">
       <h2 class="sub" id="sync-recovery">{t("syncResolve")}</h2>
@@ -209,10 +210,9 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
       <ExportButtons onExport={exportFile} />
       <p>{t("privacyExportCopy")}</p>
     </section>
-    <section class="panel privacy-section" aria-labelledby="privacy-correct" inert={recoverBusy}>
-      <h2 class="sub" id="privacy-correct">{t("privacyCorrect")}</h2>
-      <p>{t("privacyCorrectCopy")}</p>
-    </section>
+    {/* (what the person chose to share stands before the long list of imports) */}
+    {ask && !isDemo() && <Research ask={ask} store={store} signedOut={signedOut} />}
+    {ask && !isDemo() && <SurveyPrivacy ask={ask} signedOut={signedOut} edit={survey} />}
     <section class="panel privacy-section" aria-labelledby="privacy-imports" inert={recoverBusy}>
       <h2 class="sub" id="privacy-imports">{t("privacyImports")}</h2>
       {history.length === 0 && <p class="hint">{t("privacyNoImports")}</p>}
@@ -221,7 +221,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
         const n = importCounts.get(r.id) ?? 0;
         return <li class="list-item privacy-import" key={r.id}>
           <span class="list-main">{held.find((a) => a.id === r.account)?.name ?? t("privacyUnknownAccount")}</span>
-          <span class="list-sub">{r.from && r.to ? (r.from === r.to ? r.from : t("privacyPeriod", { from: r.from, to: r.to })) : dateText(Date.parse(r.at))} · <span>{t("privacyLines", { n })}</span></span>
+          <span class="list-sub">{r.from && r.to ? (r.from === r.to ? dayText(r.from, today) : t("privacyPeriod", { from: dayText(r.from, today), to: dayText(r.to, today) })) : dateText(Date.parse(r.at))} · <span>{t("privacyLines", { n })}</span></span>
           {confirm === r.id ? <div class="privacy-section">
             <p role="status">{t("privacyConfirm", { n })}</p>
             <div class="row"><button type="button" class="btn btn-danger" onClick={() => take(r.id)}>{t("privacyDeleteConfirm")}</button><button type="button" class="btn btn-quiet" onClick={() => setConfirm(null)}>{t("privacyKeep")}</button></div>
@@ -231,6 +231,10 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
       {!allImports && history.length > FEW && <button type="button" class="btn btn-quiet" onClick={() => setAllImports(true)}>{t("privacyAllImports", { n: history.length })}</button>}
       {undos.map((u) => <div class="privacy-section" key={u.record.id}><Note>{t("privacyRemoved", { n: u.removed.length })}</Note><button type="button" class="btn btn-quiet" onClick={() => undo(u)}>{t("privacyUndo")}</button></div>)}
     </section>
+    <section class="panel privacy-section" aria-labelledby="privacy-correct" inert={recoverBusy}>
+      <h2 class="sub" id="privacy-correct">{t("privacyCorrect")}</h2>
+      <p>{t("privacyCorrectCopy")}</p>
+    </section>
     <section class="panel privacy-section" aria-labelledby="privacy-ai" inert={recoverBusy}>
       <h2 class="sub" id="privacy-ai">{t("privacyAiTitle")}</h2>
       <p>{t("privacyAiCopy")}</p>
@@ -238,16 +242,12 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
     {read && <section class="panel privacy-section" aria-labelledby="privacy-legal" inert={recoverBusy}>
       <h2 class="sub" id="privacy-legal">{t("privacyLegal")}</h2>
       <p>{t("privacyLegalCopy")}</p>
-      <ul class="list">
+      <div class="ways">
         {DOCUMENTS.map((document) => {
           const agreed = given.find((one) => one.item === document);
-          return <li class="list-item" key={document}>
-            <span class="list-main">{partsOf(TEXTS[document][lang]).title}</span>
-            {agreed && <span class="list-sub">{t("privacyAgreed", { date: dateText(agreed.at), v: agreed.version })}</span>}
-            <button type="button" class="btn btn-quiet btn-small" onClick={() => read(document)}>{t("privacyRead")}</button>
-          </li>;
+          return <WayIn key={document} sign={MARK.agreed} said={partsOf(TEXTS[document][lang]).title} why={agreed ? t("privacyAgreed", { date: dateText(agreed.at), v: agreed.version }) : t("privacyRead")} go={() => read(document)} />;
         })}
-      </ul>
+      </div>
     </section>}
     {!isDemo() && <section class="panel privacy-section" aria-labelledby="privacy-erase" inert={recoverBusy}>
       <h2 class="sub" id="privacy-erase">{t("privacyErase")}</h2>

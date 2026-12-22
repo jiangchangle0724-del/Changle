@@ -92,7 +92,7 @@ const STRINGS = {
   surveyDelete: { zh: "删掉我的问卷答案", en: "Delete my survey answers" },
   surveyDeleted: { zh: "问卷答案和后台里的计数已删掉。", en: "Your survey answers and their owner totals have been deleted." },
   surveyEdit: { zh: "修改问卷答案", en: "Change survey answers" },
-  surveyEmpty: { zh: "还没有问卷答案。", en: "No survey answers saved." },
+  surveyEmpty: { zh: "还没有填过。", en: "Not answered yet." },
   surveyDeleteFailed: { zh: "没删掉，请重试。", en: "Could not delete. Please try again." },
   surveyOther: { zh: "其他想要的（选填，最多 100 字）", en: "Anything else you'd want (optional, up to 100 characters)" },
   surveyOtherNote: { zh: "别写姓名、联系方式、账号、卡号或金额。这行文字会列在后台。", en: "Don't include names, contact details, account or card numbers, or amounts. This line appears on the owner page." },
@@ -395,7 +395,7 @@ const STRINGS = {
   privacyCorrectCopy: { zh: "改分类、改备注、改手记的交易，都在「流水」里。", en: "Correct categories, notes and lines entered by hand in Transactions." },
   privacyNoImports: { zh: "还没有导入记录。", en: "No imports yet." },
   privacyUnknownAccount: { zh: "未知账户", en: "Unknown account" },
-  privacyPeriod: { zh: "{from} 至 {to}", en: "{from} to {to}" },
+  privacyPeriod: { zh: "{from}到 {to}", en: "{from} to {to}" },
   privacyLines: { zh: "{n} 笔交易", en: "{n} {n:transaction|transactions}" },
   privacyDelete: { zh: "删掉这次导入的交易", en: "Delete this import’s lines" },
   privacyAllImports: { zh: "显示全部 {n} 次导入", en: "Show all {n} imports" },
@@ -531,6 +531,10 @@ const STRINGS = {
 
   // ---------- erasing the vault: at once with it open, in seven days without it ----------
   eraseLink: { zh: "清空保险库", en: "Erase the vault" },
+  moreErase: { zh: "把存在这里的账全部删掉", en: "Delete everything kept here" },
+  moreFeedback: { zh: "哪里不好用、想要什么，直接说", en: "What gets in your way, and what you would like" },
+  moreSurvey: { zh: "选填问卷，约 2 分钟", en: "Optional questions, about 2 minutes" },
+  moreOwner: { zh: "用的人、意见和问卷的合计", en: "Totals of use, feedback and the survey" },
   eraseLead: { zh: "存在这里的一切都会删掉：账、账户、分类和规则。删掉的，你在这里找不回来；服务器的恢复记录里可能还留着加密副本，最多 30 天。", en: "Everything stored here is deleted: transactions, accounts, categories and rules. You cannot bring back what is deleted; the service's recovery history may keep an encrypted copy for up to 30 days." },
   eraseAfter: { zh: "清空以后马上可以建一个新的保险库，把账单重新导入。", en: "Afterwards you can make a new vault straight away and import your statements again." },
   eraseConfirm: { zh: "输入「{word}」确认", en: "Type {word} to confirm" },

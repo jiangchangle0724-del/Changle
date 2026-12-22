@@ -2719,7 +2719,7 @@ try {
   assert.deepEqual(deletedSurvey.counts,[]);
   assert.ok(Object.values(deletedSurvey.answered).every(n=>n===0));
   assert.equal(deletedSurvey.nps,null);
-  await place(page,"Help us improve (optional, about 2 minutes)");
+  await place(page,"Help us improve");
   await title(page,"Help us improve").waitFor();
   await page.locator("#survey-age").waitFor();
   assert.equal(await page.locator("#survey-age").inputValue(),"");

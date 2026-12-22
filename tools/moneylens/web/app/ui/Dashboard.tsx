@@ -2,6 +2,7 @@
 // leads: its figure, how it stands and the months before it. Then what there is to do, the accounts, what is left and
 // what lands next, where the month went, the budgets and goals, and what the records show. Everything is worked out
 // once (src/app/home.ts); choosing another month only draws again.
+import type { ComponentChildren } from "preact";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { reminderOf } from "../../../src/app/exports";
 import { homeOf } from "../../../src/app/home";
@@ -35,9 +36,12 @@ let arrived = false;
 /** How long the coming together takes, all of it (styles.css: `.dash-arrive`), after which it is taken away. */
 const ARRIVAL = 1600;
 
+/** How to begin, with nothing in the vault yet. */
+const STEPS = [["start1", "start1Why"], ["start2", "start2Why"], ["start3", "start3Why"]] as const;
+
 /** A row that leads somewhere: a sign (the tray's, by default), what is there, why it matters, and a chevron. Why it
  * matters is the button's description, kept out of its name. */
-function WayIn({ sign, said, why, go }: { sign?: string; said: string; why: string; go: () => void }) {
+export function WayIn({ sign, said, why, go }: { sign?: string; said: string; why: string; go: () => void }) {
   const id = useId();
   return (
     <button type="button" class="sort-prompt" onClick={go} aria-describedby={id}>
@@ -87,11 +91,13 @@ export function AskEntry({ store, vault, spent, small = false }: { store: Store;
 /** The month the person last chose on the home, for coming back to it from a screen laid over it. No amounts. */
 let chosen: { vault: string; currency?: string; month?: string } | null = null;
 
-export function Dashboard({ store, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar }: {
+export function Dashboard({ store, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar, invite }: {
   store: Store | null; vault: OpenVault; worth: () => void; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
   overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LedgerPick) => void;
   /** C77: the month's calendar of pay and bills */
   calendar?: () => void;
+  /** What we would like to ask the person, now and then: under their own money, never over it. */
+  invite?: ComponentChildren;
 }) {
   useLang();
   const [arriving, setArriving] = useState(() => !arrived);
@@ -143,14 +149,19 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   ].filter((x) => !!x);
   return <div ref={root} class={`dashboard${arriving ? " dash-arrive" : ""}`}>
     {standalone() && <PullSync store={store} refresh={() => redraw((n) => n + 1)} />}
-    {home.lines === 0 && <div class="dashboard-empty">
-      {/* (an empty vault: the wallet as a picture, waiting for its first statement) */}
+    {/* (an empty vault: how to begin, and what it comes to) */}
+    {home.lines === 0 && <section class="start" aria-labelledby="start-title">
+      <div class="panel">
+        <h2 class="sub" id="start-title">{t("startTitle")}</h2>
+        <ol class="points">
+          {STEPS.map(([what, why], i) => <li key={what}><span class="point-n" aria-hidden="true">{i + 1}</span><div><strong>{t(what)}</strong><small>{t(why)}</small></div></li>)}
+        </ol>
+        <button type="button" class="btn btn-primary btn-lg btn-block" onClick={importing}>{t("importFirst")}</button>
+        {/* (what it looks like with statements in it, before bringing one: the demo, made-up figures, in this tab) */}
+        {!isDemo() && <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>}
+      </div>
       <WalletArt />
-      <p class="hint">{t("dashEmpty")}</p>
-      <button type="button" class="btn btn-primary" onClick={importing}>{t("importFirst")}</button>
-      {/* (what it looks like with a statement in it, before bringing one: the demo, made-up figures, in this tab) */}
-      {!isDemo() && <a class="link-btn dashboard-demo" href="/demo">{t("dashSeeDemo")}</a>}
-    </div>}
+    </section>}
     <div class="dash-main">
       {of && month && <MonthCard months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview}
         pick={many && <div class="currency-pick" role="group" aria-label={t("currencyPick")}>
@@ -162,6 +173,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
       {home.accounts.length > 0 && <Accounts accounts={home.accounts} worth={home.worth} today={today} open={ledger} go={worth} />}
       {of && (left || items.length > 0) && <Ahead left={left} items={items} currency={currency} today={today} own={home.own} calendar={calendar}
         open={spent && ((merchant) => spent({ merchant, currency }))} />}
+      {invite}
     </div>
     <div class="dash-side">
       {of && month && <section class="panel dashboard-spend" aria-labelledby="dash-where">
