@@ -1,4 +1,73 @@
 /* 猜歌名: the old stage with its two performers (stage.tsx, crew.tsx), on no page since 2026-12-22: only it loads this. */
+/* the record between them */
+.vinyl {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0;
+}
+.vinyl-disc {
+  display: grid;
+  place-items: center;
+  width: min(54vw, 210px);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, transparent 0 31%, rgba(255, 255, 255, 0.05) 31.5%, transparent 32%),
+    repeating-radial-gradient(circle, #15132a 0 2px, #1d1a38 2px 4px),
+    #15132a;
+  box-shadow:
+    0 0 0 2px var(--line-soft),
+    0 24px 50px -24px var(--gel),
+    inset 0 0 40px rgba(0, 0, 0, 0.6);
+}
+.vinyl.is-spinning .vinyl-disc {
+  animation: vinyl-spin 1.8s linear infinite;
+}
+@keyframes vinyl-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.vinyl-label {
+  display: grid;
+  place-items: center;
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: radial-gradient(circle, var(--night) 0 7%, var(--gel) 8%);
+  color: var(--night);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+}
+.eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 22px;
+}
+.eq i {
+  width: 5px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--gel);
+  opacity: 0.4;
+}
+.vinyl.is-spinning .eq i {
+  opacity: 1;
+  animation: eq-bounce 0.7s ease-in-out infinite alternate;
+}
+@keyframes eq-bounce {
+  from {
+    height: 4px;
+  }
+  to {
+    height: 22px;
+  }
+}
 /* ---------- Name That Tune: the stage (two performers either side of the record) ---------- */
 
 /* --beat and --voice are set by stage.tsx on the spots, the floor, the record and the crowd only, in

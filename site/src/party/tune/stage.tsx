@@ -186,3 +186,19 @@ export function TuneStage({
     </div>
   );
 }
+
+/** The record between them, that spins while the music plays (only proto/stage-lab.tsx shows it now). */
+export function Vinyl({ spinning, label }: { spinning: boolean; label?: ReactNode }) {
+  return (
+    <div className={`vinyl ${spinning ? "is-spinning" : ""}`} aria-hidden="true">
+      <span className="vinyl-disc">
+        <span className="vinyl-label">{label}</span>
+      </span>
+      <span className="eq">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <i key={i} style={{ animationDelay: `${-i * 0.17}s` }} />
+        ))}
+      </span>
+    </div>
+  );
+}

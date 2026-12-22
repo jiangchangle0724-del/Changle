@@ -3,8 +3,7 @@ import "../src/styles/global.css";
 import "../src/styles/components.css";
 import { createRoot } from "react-dom/client";
 import type { BeatMap } from "../src/lib/beats";
-import { TuneStage, type StageCue } from "../src/party/tune/stage";
-import { Vinyl } from "../src/party/tune/parts";
+import { TuneStage, Vinyl, type StageCue } from "../src/party/tune/stage";
 import { useEffect, useState } from "react";
 
 const q = new URLSearchParams(location.search);
