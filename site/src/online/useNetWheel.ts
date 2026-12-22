@@ -110,6 +110,7 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
 
   /* a spin: play it from where it is by now, or sit where it has already stopped */
   const spinAt = v.spin?.at ?? 0;
+  const callOff = useRef(() => {});
   useEffect(() => {
     if (!v.spin) {
       setLanded(null);
@@ -123,17 +124,19 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
     own.current = null;
     // this hand's own is already on its way, unless another wheel cut it short
     if (mine && wheel.spinning && !wheel.flipping) return;
+    // (this phone has just come in and the names are up: that spin is over)
+    if (v.fate) return;
     const ring = ringOf(sizes);
-    return whenUp(wheel, ring, () => {
+    callOff.current = whenUp(wheel, ring, () => {
       const late = Math.max(0, (now() - at) / 1000);
       const t = turn(ring, from, speed);
       if (late <= t.time) return wheel.play(from, speed, performance.now(), late);
-      if (v.fate) return;
       wheel.rest(t.to);
       wheel.light(t.index, performance.now(), false);
       wheel.close();
       setLanded(t.index);
     });
+    return () => callOff.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spinAt]);
 
@@ -141,6 +144,8 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
   const fateAt = v.fate?.at ?? 0;
   useEffect(() => {
     if (!v.fate) return;
+    // (nothing may still be waiting to put the slices back up)
+    callOff.current();
     const { list, speed, at } = v.fate;
     const ring = ringOf(list.map(() => 1));
     if (sound) wheelSfx.over();
