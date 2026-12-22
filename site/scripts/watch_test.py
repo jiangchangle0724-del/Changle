@@ -998,54 +998,117 @@ def t_truth(t):
     t.end()
 
 
+def wheel_at(pg):
+    """How many slices this screen's disc has, and which one is under its flapper."""
+    return pg.evaluate("""async () => { const { under } = await import('/src/shared/wheelSpin.ts');
+      const w = window.__wheel; return w ? [w.ring.wide.length, under(w.ring, w.turned)] : null; }""")
+
+
+def go_wheel(t, seen, label):
+    """One spin, all the way to whatever comes next. Returns the view as it landed."""
+    clear_stamps(t.players)
+    v = view(t.host)
+    turn = by_pid(t, v["turn"])
+    turn.locator(".wheel-go").click()
+    ok(until(lambda: view(t.tv)["phase"] != "spin", 4000), f"wheel: {label}")
+    if "spinning" not in seen:
+        seen.add("spinning")
+        t.tv.wait_for_timeout(900)
+        shot([t.tv], "wh-02-spinning")
+    # landed: what it says beside the wheel, or (spin again) the same one goes again
+    until(lambda: view(t.tv)["phase"] != "spinning", 16000)
+    v = view(t.tv)
+    ph = v["phase"]
+    if ph == "spin":
+        return v
+    slice = v["slices"][v["result"]]
+    ok(until(lambda: t.tv.locator(".tvw-chip").count() == 1, 12000), f"wheel: {label}, it says where it stopped")
+    chip = t.tv.locator(".tvw-chip").inner_text()
+    ok(slice["label"]["zh"] in chip or slice["label"]["en"] in chip, f"wheel: ...in the slice's own words ({chip.splitlines()[0]})")
+    # (before the disc turns over to the names, or the next turn begins)
+    if ph in ("result", "prompt", "pick"):
+        got = [wheel_at(pg) for pg in t.screens]
+        ok(all(g and g[1] == v["result"] for g in got), f"wheel: ...and every screen's own wheel stopped there {got} {v['result']}")
+    if ph not in seen:
+        seen.add(ph)
+        t.tv.wait_for_timeout(700)
+        shot(t.screens if len(seen) == 2 else [t.tv], f"wh-03-{ph}")
+    if ph == "pick":
+        turn.locator(".who-picker .who:not([disabled])").first.click()
+        ok(pen_on(t), "wheel: whoever they pick, the penalty on the screens")
+    elif ph == "prompt":
+        p = v["prompt"]
+        ok(t.tv.locator(".tvw-prompt-main").inner_text().strip() in (p["zh"], p["en"]), "wheel: the truth or dare it landed on (on every phone too)")
+        turn.get_by_role("button", name=L("做完了", "Done")).click()
+    return v
+
+
+def next_wheel(t):
+    """On to the next turn (it comes by itself too, a few seconds after a penalty)."""
+    until(lambda: view(t.tv)["phase"] in ("result", "spin"), 6000)
+    clear_stamps(t.players, wait=False)
+    until(lambda: view(t.tv)["phase"] == "spin", 9000)
+    until(lambda: t.host.locator(".wheel-foot:not(.is-away)").count() == 1, 4000)
+
+
 def t_wheel(t):
     t.start("wheel")
     ok(t.wait_phase("spin"), "wheel: the wheel waits")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "wh-01-spin")
     n = len(view(t.tv)["slices"])
-    ok(t.tv.locator(".tvw-slice").count() == n and t.watcher.locator(".tvw-slice").count() == n, f"wheel: all {n} slices on the wheel")
+    got = [wheel_at(pg) for pg in t.screens]
+    ok(all(g and g[0] == n for g in got), f"wheel: all {n} slices on every screen's wheel {got}")
+    ok(all(pg.locator(".wheel-go, .wheel-pick-name").count() == 0 for pg in t.screens), "wheel: nothing on a screen to spin it with, or to change it")
     seen = set()
     # (one slice in ten is a truth, one a dare: spin until one comes up)
     for r in range(18):
-        clear_stamps(t.players)
-        turn = by_pid(t, view(t.host)["turn"])
-        turn.get_by_role("button", name=L("转一个", "Spin")).first.click()
-        ok(until(lambda: view(t.tv)["phase"] != "spin", 4000), f"wheel: spin {r}")
-        if "spinning" not in seen:
-            seen.add("spinning")
-            t.tv.wait_for_timeout(500)
-            shot([t.tv], "wh-02-spinning")
-        # landed: the slice on the screen, or (spin again) the wheel waits for another go
-        until(lambda: view(t.tv)["phase"] not in ("spinning",), 12000)
-        until(lambda: t.tv.locator(".tvw-chip").count() == 1 or view(t.tv)["phase"] == "spin", 6000)
-        v = view(t.tv)
-        ph = v["phase"]
-        if ph == "spin":
-            continue
-        label = v["slices"][v["result"]]["label"]
-        chip = t.tv.locator(".tvw-chip").inner_text()
-        ok(label["zh"] in chip or label["en"] in chip or v["slices"][v["result"]]["kind"] == "drink", f"wheel: the slice it stopped on, large ({chip.splitlines()[0]})")
-        if ph not in seen:
-            seen.add(ph)
-            t.tv.wait_for_timeout(600)
-            shot(t.screens if ph != "result" or "shot-result" not in seen else [t.tv], f"wh-03-{ph}")
-            seen.add("shot-result")
-        if ph == "pick":
-            turn.locator(".picker .chip:not([disabled])").first.click()
-            ok(pen_on(t), "wheel: whoever they pick, the penalty on the screens")
-        elif ph == "prompt":
-            p = v["prompt"]
-            ok(t.tv.locator(".tvw-prompt-main").inner_text().strip() in (p["zh"], p["en"]), "wheel: the truth or dare it landed on (on every phone too)")
-            turn.get_by_role("button", name=L("做完了", "Done")).click()
-        until(lambda: view(t.tv)["phase"] == "result", 4000)
-        clear_stamps(t.players)
-        turn.get_by_role("button", name=L("下一个", "Next")).click()
-        until(lambda: view(t.tv)["phase"] == "spin", 4000)
-        if {"result", "prompt"} <= seen:
+        go_wheel(t, seen, f"spin {r}")
+        next_wheel(t)
+        if "prompt" in seen and len(seen) > 2:
             break
-    print("  wheel phases seen:", sorted(x for x in seen if not x.startswith("shot")), flush=True)
+    print("  wheel phases seen:", sorted(seen), flush=True)
     ok("prompt" in seen, "wheel: a truth or a dare came up and showed")
+
+    # 大家来写: the screens say who the table still waits for, and not a word of what anyone wrote
+    clear_stamps(t.players)
+    t.host.locator(".wheel-pick-name").click()
+    t.host.locator(".ws-way").first.click()
+    ok(t.wait_phase("write"), "wheel: the table writes its own")
+    ok(until(lambda: t.tv.locator(".tvw-who .tvx-person").count() == 3, 6000), "wheel: the three it waits for stand beside the disc")
+    each = view(t.host)["write"]["each"]
+    words = {g._name: [L(f"{g._name}要{x}", f"{g._name} {x}")[:14] for x in L(("学猫叫", "倒立", "唱戏"), ("meows", "hops", "sings"))[:each]] for g in t.players}
+    for i, g in enumerate(t.players):
+        g.wait_for_timeout(300)
+        for w in words[g._name]:
+            g.locator(".wheel-put-form input").fill(w)
+            g.locator(".wheel-put-form button[type=submit]").click()
+            g.wait_for_timeout(250)
+        if i == 0:
+            ok(until(lambda: view(t.tv)["write"]["in"][me(g)] == each), "wheel: the first one's are in")
+            ok(until(lambda: t.tv.locator(".tvw-who .tvx-person").count() == 2, 4000), "wheel: ...and nobody waits for them any more")
+            t.tv.wait_for_timeout(700)
+            no_secrets(t, words[g._name], "wheel, while they write")
+            ok(not any(w in json.dumps(view(pg), ensure_ascii=False) for pg in t.screens for w in words[g._name]), "wheel: ...nor in what the screens were sent")
+            shot(t.screens, "wh-04-write")
+    ok(t.wait_phase("spin", 9000), "wheel: all in, and the disc turns over by itself")
+    v = view(t.tv)
+    ok(sorted(x for ws in words.values() for x in ws) == sorted(x["label"][LANG] for x in v["slices"] if x["kind"] == "custom"), "wheel: everyone's words are on it")
+    ok("author" not in json.dumps(v) and not v.get("by"), "wheel: whose is whose, nobody is told")
+    names = {me(g): g._name for g in t.players}
+    for r in range(8):
+        next_wheel(t)
+        v = go_wheel(t, seen, f"the table's own, spin {r}")
+        if v["phase"] != "result" or v["slices"][v["result"]]["kind"] != "custom":
+            continue
+        wrote = next(who for who, ws in words.items() if v["slices"][v["result"]]["label"][LANG] in ws)
+        line = t.tv.locator(".tvw-line").inner_text()
+        ok(names.get(v["by"]) == wrote and wrote in line, f"wheel: it stopped on one of {wrote}'s, and only now the screen says so ({line})")
+        shot(t.screens, "wh-05-whose")
+        break
+    else:
+        ok(False, "wheel: one of the table's own came up")
+    clear_stamps(t.players)
     t.end()
 
 
