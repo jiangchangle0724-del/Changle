@@ -5,7 +5,8 @@
 //      player steps back in front of a pretend camera; both hands up starts it; the video is in sight,
 //      200 px high or more, and nothing of ours lies over it
 //   3. the short test dance, danced like the coach: the word and the stars on the stage, the results
-//   4. both hands up again: the same dance once more; then stop, back to the songs
+//   4. both hands up again: the same dance once more; after that one hand up: the next song, by itself;
+//      then stop, back to the songs, whose covers wear the stars they've had on this phone
 //   5. a browser that wants a tap on the video first (Safari) asks for it, once
 // Usage: BASE=http://127.0.0.1:8787 node scripts/solo-check.cjs [folder for the screenshots]
 const { chromium } = require("playwright");
@@ -24,6 +25,7 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
   const open = async (userAgent) => {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: "zh-CN", ...(userAgent ? { userAgent } : {}) });
     await c.addInitScript(FAKE_YT);
+    await c.addInitScript(() => localStorage.setItem("party:best", '{"song-apt":92,"song-ymca":40}'));
     const p = await c.newPage();
     p.on("pageerror", (e) => errors.push(String(e)));
     p.on("console", (m) => m.type() === "error" && !/youtube|favicon/i.test(m.text()) && errors.push(m.text()));
@@ -77,16 +79,30 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
   said.stars = await p.evaluate(() => parseFloat(document.querySelector(".solo-stars > i").style.width));
   await shot(p, "dance");
   await phone.getByRole("button", { name: "看结果" }).click({ timeout: 40000 });
-  await phone.locator(".solo-again").waitFor();
+  await phone.locator(".solo-go.is-again").waitFor();
   said.score = await p.evaluate(() => window.partyDebug.results().players[0]?.participation);
   await p.waitForTimeout(1200);
   await shot(p, "results");
   // ---- hands up again
   await phone.evaluate(() => window.partyDebug.camera({ up: true }));
   await p.waitForFunction(() => window.partyDebug.state().phase === "dancing", null, { timeout: 15000 }).then(() => (said.again = true), () => (said.again = false));
+  await phone.evaluate(() => window.partyDebug.camera({ lagMs: 20 }));
+  await phone.getByRole("button", { name: "看结果" }).click({ timeout: 60000 });
+  // ---- and one hand: the next song
+  await phone.locator(".solo-go.is-next").waitFor();
+  said.offered = await phone.locator(".solo-go.is-next").getAttribute("data-id");
+  await phone.evaluate(() => window.partyDebug.camera({ up: "one" }));
+  await p.waitForTimeout(6000);
+  await shot(p, "signs");
+  await p.waitForFunction(() => window.partyDebug.state().phase === "learning", null, { timeout: 20000 }).catch(() => {});
+  said.next = await p.evaluate(() => window.partyDebug.routine()?.routineId ?? null);
+  await phone.evaluate(() => window.partyDebug.camera({}));
+  await p.waitForTimeout(2500);
+  await shot(p, "next");
   await phone.getByRole("button", { name: "停下" }).click();
   await p.waitForFunction(() => window.partyDebug.state().phase === "lobby");
   await phone.locator(".solo-list").waitFor();
+  said.kept = await phone.evaluate(() => [document.querySelector('.pick[data-id="song-apt"]').querySelectorAll(".pick-best .is-on").length, document.querySelector('.pick[data-id="song-ymca"]').querySelectorAll(".pick-best .is-on").length, document.querySelectorAll('.pick[data-id="song-macarena"] .pick-best').length, document.querySelector(".top-got").textContent]);
 
   // ---- Safari: the video wants one tap
   const s = await open(SAFARI);
@@ -107,6 +123,8 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
     "the stars fill up": said.stars > 20,
     "dancing like the coach scores": said.score >= 80,
     "both hands up: again": said.again === true,
+    "one hand up: the next song, the one offered, by itself": !!said.offered && said.next === said.offered,
+    "the stars each song has had are on its cover, and counted": JSON.stringify(said.kept) === JSON.stringify([5, 2, 0, "7"]),
     "Safari: a tap on the video first, then it starts": said.asksForTap === true && said.startsAfterTap === true,
     "no page errors": errors.length === 0,
   };

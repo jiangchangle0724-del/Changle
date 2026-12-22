@@ -37,21 +37,33 @@ declare global {
 export const over = { how: "full" as Cover, bar: 0 };
 let frame: HTMLIFrameElement | null = null;
 
+/** The phone's page has drawn itself; how often it was asked for. */
+let there = false;
+let tries = 0;
+
 export function openPhone(code: string, stage: SoloStage) {
   window.partySolo = stage;
+  there = false;
+  tries = 0;
   const src = `/party/join?code=${code}&solo`;
   if (frame) {
     frame.src = src;
     return;
   }
-  frame = el("iframe", "solo-phone");
-  frame.allow = "camera; screen-wake-lock; web-share; clipboard-write";
-  frame.title = "一起跳 · Dance Along";
-  frame.src = src;
-  document.body.append(frame);
+  const f = (frame = el("iframe", "solo-phone"));
+  f.allow = "camera; screen-wake-lock; web-share; clipboard-write";
+  f.title = "一起跳 · Dance Along";
+  // (loaded, and yet it never drew itself: the line dropped just then. There's nothing to touch
+  // without it, so it's asked for again)
+  f.addEventListener("load", () => {
+    if (!there && ++tries <= 5) setTimeout(() => !there && (f.src = f.src), 1200 * tries);
+  });
+  f.src = src;
+  document.body.append(f);
 }
 
 export function coverWith(how: Cover, px: number) {
+  there = true;
   if (how === over.how && Math.abs(px - over.bar) < 1) return;
   over.how = how;
   over.bar = px;

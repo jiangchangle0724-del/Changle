@@ -48,6 +48,8 @@ export interface PhoneView {
   /** the dance under way */
   run: { title: string; artist: string; id: string; lesson: boolean; teach: boolean; paused: boolean; held: boolean; running: boolean; song: boolean } | null;
   results: Results | null;
+  /** they've beaten their own best at this song */
+  record: boolean;
   /** songs to offer after this one */
   after: string[];
   over: "noRoom" | "full" | "ended" | "badRequest" | null;
@@ -63,8 +65,8 @@ export interface Solo {
   demo: string | null;
   /** getting ready for the song picked, or null */
   ready: { id: string; mode: Mode; step: "ask" | "tap" | "look" | "wait"; video: VideoIs; seen: boolean; up: number } | null;
-  /** at the results: how far along (0 to 1) the raised hands are, or null when the camera isn't watching for them */
-  up: number | null;
+  /** at the results: how far along (0 to 1) the sign for the same song again (both hands up) and the next one (one hand) are, or null when the camera isn't watching for them */
+  signs: { both: number; one: number } | null;
   /** the camera is to score the dances */
   scoring: boolean;
 }

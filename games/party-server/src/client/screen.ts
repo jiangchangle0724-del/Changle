@@ -353,6 +353,7 @@ function wake() {
   }
 }
 for (const type of ["pointerup", "touchend", "click", "keydown"]) document.addEventListener(type, wake, { capture: true, passive: true });
+document.addEventListener("visibilitychange", () => synth.outOfSight(document.hidden));
 
 /**
  * A phone as the stage (mirrored to the TV, the TV shows its screen as it is): sideways and full

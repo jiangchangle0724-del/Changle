@@ -235,6 +235,19 @@ export function raised(lm: readonly Landmark[]): boolean {
   return lm[15]!.y < over && lm[16]!.y < over && lm[13]!.y < neck + 0.35 * head && lm[14]!.y < neck + 0.35 * head;
 }
 
+/** One hand straight up, well over the head, and the other hanging down: the sign for the next song. */
+export function oneUp(lm: readonly Landmark[]): boolean {
+  const seen = (i: number) => (lm[i]?.visibility ?? 1) > 0.4;
+  if (![0, 11, 12, 15, 16].every(seen)) return false;
+  const neck = (lm[11]!.y + lm[12]!.y) / 2;
+  const head = neck - lm[0]!.y;
+  if (head <= 0) return false;
+  // (a hand at the brow or in the hair is no sign: this one is a good way over it, and its elbow is up too)
+  const up = (wrist: number, elbow: number) => lm[wrist]!.y < lm[0]!.y - 0.95 * head && lm[elbow]!.y < neck + 0.1 * head;
+  const down = (wrist: number) => lm[wrist]!.y > neck + 0.8 * head;
+  return (up(15, 13) && down(16)) || (up(16, 14) && down(15));
+}
+
 // ---------- a player on the TV
 
 /** The joints the TV draws a camera player with (coach/crowd.ts): the head, then each pair right before left. */

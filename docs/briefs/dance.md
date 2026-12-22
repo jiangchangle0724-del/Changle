@@ -31,8 +31,8 @@
 
 ## 测试
 
-- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（196 个）、`npm run build`；`games/dance`：`npm test`（138 个）；CI `.github/workflows/party.yml`
-- 一台手机自己跳：`games/party-server/scripts/solo-check.cjs`；真 iPhone、iPad：PR 上贴标签 `party-look`
+- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（203 个）、`npm run build`；`games/dance`：`npm test`（138 个）；CI `.github/workflows/party.yml`
+- 一台手机自己跳：`games/party-server/scripts/solo-check.cjs`；真 iPhone 的 Safari：PR 上贴标签 `party-look`
 - 浏览器里把一支舞从头跳到结算：`games/party-server/scripts/song-check.cjs`（Worker 要带 `--var ALLOW_TEST_SETTINGS:1` 跑，见 README），约两分半；中间会让一台手机断网 2.5 秒
 - 对时：`games/party-server/scripts/timing-check.cjs`（本地，或 `BASE=https://changle.ca` 测线上）
 - 体感和电视小人：`scripts/motion-check.cjs`（一台手机用假手跳）；热歌和电视的设置：`scripts/song-yt-check.cjs`（假的 YouTube 播放器：云端的浏览器里真 YouTube 不让放，错误 150；也查电视自己开房间、没有按钮、要声音时请人点一下、跟着主人的语言）。都要本地 Worker 带 `ALLOW_TEST_SETTINGS`。
@@ -180,7 +180,14 @@
   - 原来的老师和小人（`src/client/coach/` 的 `rig.ts`、`stage.ts`、`lights.ts`、`replay.ts`）和旧样式 `src/client/party.css` 没人用了，文件先留着，删要 Steve 点头。
   - 上面这些是 #1903（12-22）。同一天接着做了**一台手机自己跳**（`/party/solo`，平板、电脑也行）：以前没有电视就完全玩不了，从小红书、微信点进来的人都是这样。做法：舞台页是电视那一页，手机页放在它上面的一个框里（`src/client/tv/solo.ts`），两边还是同一个房间，所以判拍、打分、画面和投电视时一模一样。流程：选歌，手机立起来，退后（页面会出声说「再退后一点」），举起双手 0.9 秒就开始，不用跑回来点手机；跳完再举双手就再跳一遍。没有摄像头或者不想被拍，可以不打分跟着跳。苹果手机第一首歌要先点一下视频。竖着拿：视频在最上面（不低于 200 像素、不盖住），下面是动作和接下来，再下面是老师从头到脚。
   - 入口页 `/party` 重做：两个大按钮，手机上「就用这台手机跳」在前，电脑和电视上「投到电视，大家一起跳」在前。主站首页的卡片在手机上多一个按钮「用手机玩」（`site/src/games/registry.ts` 一行）。
-  - 真 iPhone 和 iPad 的 Safari 截图：PR 上贴标签 `party-look`，GitHub 的 Mac 开两台模拟器跳一支短舞（`scripts/ios-look.mjs`）。
+  - 真 iPhone 的 Safari 截图：PR 上贴标签 `party-look`，GitHub 的 Mac 开一台模拟器自己跳一支短舞，电视用 Mac 自己的 Safari（`scripts/ios-look.mjs`）。
+- 12-22 #1928 上线后接着做的（一台手机自己跳，从头到尾不用走回手机）：
+  - 跳完手机出声说几颗星、下一首是什么；**举双手再跳一遍，举一只手跳下一首**，歌自己准备好就开始。结算页上这两个也是两块大按钮，手指点也行。
+  - 每首歌的封面上亮着这台手机跳过的最好成绩（几颗星，只存在手机里），右上角是一共拿了几颗，破了自己的纪录写「新纪录！」。
+  - 苹果手机开着静音键时，我们自己的声音（练习舞的曲子、倒数、音效）以前一点都听不到，只有 YouTube 有声；照主站的做法改好了，切到别的应用再回来没声音的老毛病也一起治了。苹果手机要先在点一下里开过口才会说话，这个也补了。
+  - 老师和团子转身时，袖子和裤腿以前会像拧毛巾一样拧住（侧身、背身、换衣服转圈时看得到，运动服的白条跑到前面去），骨头改成跟着自己的身体转（`stage/bones.ts`，有测试）。
+  - 摄像头要用的 9 MB 在点歌那一刻就开始下载，页面写着百分之几；手机页没加载出来会自己再要一次；练习舞跳完 9 秒自己出结果（人在两三米外，点不到「看结果」）。
+  - 英文小屏幕上标题被「随便来一首」压住、长名字被截断（Watermelon Dumpl）、入口页的光圈在矮屏幕上变扁，都修了；每一页用 axe 查过，没有严重的问题。
 
 ## 现在
 
