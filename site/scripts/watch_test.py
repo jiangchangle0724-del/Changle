@@ -737,7 +737,8 @@ def at(pg, pattern, timeout=8000):
 
 
 def page_errors(pages, label):
-    errs = [(pg._name, e) for pg in pages for e in pg._errs if "favicon" not in e and "WebSocket" not in e]
+    # (Chrome says "opt-in disabled" when the page it goes on to doesn't fade in as ours do: the stand-ins here)
+    errs = [(pg._name, e) for pg in pages for e in pg._errs if "favicon" not in e and "WebSocket" not in e and "ViewTransition opt-in" not in e]
     ok(not errs, f"{label}: no page errors {errs[:3]}")
 
 
