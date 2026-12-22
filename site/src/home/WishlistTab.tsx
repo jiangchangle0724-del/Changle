@@ -1,6 +1,7 @@
 import { ArrowDownWideNarrow, ChevronRight, Dices, EyeOff, Share2, Vibrate, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { isOwner, useAccount } from "../account/AccountContext";
+import { quietly } from "../lib/freshness";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced } from "../lib/motion";
 import { nyeNow, readdress } from "../router";
@@ -153,7 +154,7 @@ function Wishes({ first }: { first?: number }) {
       if (document.visibilityState === "visible") void load();
     };
     const id = window.setInterval(again, AGAIN);
-    const soon = window.setTimeout(() => void loadCompose().catch(() => {}), 2500);
+    const soon = window.setTimeout(() => void quietly(loadCompose).catch(() => {}), 2500);
     document.addEventListener("visibilitychange", again);
     window.addEventListener("online", again);
     return () => {
