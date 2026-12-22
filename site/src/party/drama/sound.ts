@@ -143,6 +143,23 @@ export const dramaSfx = {
     burst(b, { at: 0.16, dur: 0.16, attack: 0.03, type: "bandpass", f: 1500, f2: 700, q: 1.6, peak: 0.04 * vol, wet: 0.2 });
   },
 
+  /** The paper spins in, round and round, and slaps down. */
+  paper(vol = 1) {
+    const b = bus();
+    if (!b) return;
+    for (const [i, at] of [0, 0.19, 0.36, 0.51].entries()) burst(b, { at, dur: 0.17, attack: 0.05, type: "bandpass", f: 700 + i * 260, f2: 2400 + i * 300, q: 1.5, peak: (0.03 + i * 0.012) * vol, wet: 0.25 });
+    kick(b, { at: 0.68, peak: 0.22 * vol, tone: 0.3 });
+    burst(b, { at: 0.68, dur: 0.004, decay: 0.12, type: "lowpass", f: 3200, f2: 700, q: 0.8, peak: 0.26 * vol, wet: 0.2 });
+  },
+
+  /** The paper folded away, or opened again. */
+  fold(vol = 1) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.09, attack: 0.012, type: "bandpass", f: 2600, f2: 1500, q: 1.2, peak: 0.05 * vol, wet: 0.12 });
+    burst(b, { at: 0.1, dur: 0.11, attack: 0.02, type: "bandpass", f: 1900, f2: 3200, q: 1.3, peak: 0.04 * vol, wet: 0.12 });
+  },
+
   /** Last seconds of a scene. */
   tick(last: boolean) {
     sfx.clock(last);
