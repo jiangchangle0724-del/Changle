@@ -26,6 +26,7 @@
 - 歌：`site/src/data/songs.ts`（全部）；`site/src/data/records/`、`mates/`、`recordIds.ts`、`songPools.ts` 都是脚本生成的，不手改
 - 3D 图：`site/scripts/art/deck.py`（唱片机、唱片、唱臂）、`records.py`（每张唱片封套上的玩具），图在 `site/public/art/v1/deck`、`record`、`label`；桌边的人用全站的 `guest`（`site/src/online/table/Guest.tsx`）
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `tune` 的那一项；上手三步在 `site/src/games/rules/frames.ts`
+- 打开得快：卡片一打开就先下载游戏（`site/src/games/ahead.ts` → `site/src/party/tune/ahead.ts`）；挑战链接的地址 `/g/name-that-tune/play` 有自己的一页（`site/scripts/postbuild.ts`），聊天里的预览写着猜歌名，游戏的文件和首页的一起下载
 
 ## 加歌、改唱片
 
@@ -68,8 +69,9 @@
 ## 交给别的对话
 
 - 挑战链接让 `site/src/router.ts` 给游戏地址留下 `?c=`，`site/src/App.tsx` 打开带 `?c=` 的游戏不再先跳到卡片加人。测试在 `site/tests/routes.test.ts`。
+- 平台（首页）：`site/src/games/ahead.ts` 让一个游戏在卡片打开时就先下载，别的游戏想要，加一行就行。
 - 打碟（dj）：`Floor3D.tsx` 多了两个可以不写的参数，`wear`（每人头上戴什么）和 `stagger`（两排错开站）；大屏的 `TvShow` 多了一个可以不写的 `gel`。
-- 共用的：罚酒事件多了 `quiet`（只记数，不盖章，`shared/protocol.ts`）；横过来的手机上，房间的灯光底下不再有一条硬边（`styles/landscape.css`）。
+- 共用的：罚酒事件多了 `quiet`（只记数，不盖章，`shared/protocol.ts`）；横过来的手机上，房间的灯光底下不再有一条硬边（`styles/landscape.css`）；`ui/Sheet` 打开时 iPhone 不再在最上面画一圈白线（焦点改成把小横条点亮，`ui/Sheet.css`）。
 
 ## 最近的改动
 
