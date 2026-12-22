@@ -191,6 +191,12 @@
 .uc-card-side.is-face {
   transform: rotateY(180deg);
 }
+/* The side that faces away isn't there at all: a browser that draws without its graphics chip takes no
+   notice of backface-visibility, and would show the empty front over the back. */
+.uc-card[data-face] .uc-card-side.is-back,
+.uc-card:not([data-face]) .uc-card-side.is-face {
+  visibility: hidden;
+}
 .uc-card-side > img {
   position: absolute;
   inset: 0;

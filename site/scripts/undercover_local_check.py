@@ -1,6 +1,7 @@
 """谁是卧底 on one phone: a night of it, start to finish (against the local site, port 5173).
 
-usage: python3 scripts/undercover_local_check.py [base_url]   (UI_LANG=en WIDTH=320 for English on a small phone)
+usage: python3 scripts/undercover_local_check.py [base_url]   (UI_LANG=en WIDTH=320 for English on a small phone;
+       ENGINE=webkit for Safari's engine; the live site works too: https://changle.ca/)
 
 Seven at the table, one undercover and a blank. A quick tap on the word card shows nothing and says
 to hold it; held, the word is there, let go, it is gone from the page too. The first player doesn't
@@ -20,6 +21,7 @@ from playwright.sync_api import sync_playwright
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
 LANG = "en" if os.environ.get("UI_LANG", "zh") == "en" else "zh"
 WIDTH = int(os.environ.get("WIDTH", "390"))
+ENGINE = os.environ.get("ENGINE", "chromium")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "local-shots", "undercover-local")
 os.makedirs(OUT, exist_ok=True)
 NAMES = ["Steve", "小雨", "Kevin", "阿强", "Lily", "大鹏", "Mia"]
@@ -53,7 +55,7 @@ def until(fn, timeout=7000, step=100):
 
 
 def shot(pg, tag):
-    pg.screenshot(path=os.path.join(OUT, f"{LANG}-{WIDTH}-{tag}.png"))
+    pg.screenshot(path=os.path.join(OUT, f"{LANG}-{WIDTH}-{tag}{'-safari' if ENGINE == 'webkit' else ''}.png"))
 
 
 def text(pg):
@@ -67,7 +69,7 @@ def head(pg):
 def tap(pg, z, e):
     """the button with these words (the start of them will do)"""
     b = pg.get_by_role("button", name=re.compile("^" + re.escape(T(z, e))))
-    until(lambda: b.count() > 0 and b.first.is_enabled(), 5000)
+    until(lambda: b.count() > 0 and b.first.is_enabled(), 15000)
     b.first.click(timeout=3000)
     pg.wait_for_timeout(120)
 
@@ -88,8 +90,8 @@ def press(pg, sel, ms, during=None):
 
 
 def word_on(pg, scope=""):
-    w = pg.locator(f"{scope} .uc-card-word strong".strip())
-    return w.first.inner_text().replace("\n", " ").strip() if w.count() else ""
+    # read in one go: the word leaves the page as the card turns back
+    return pg.evaluate("(q) => (document.querySelector(q)?.innerText ?? '').replace(/\\n/g, ' ').trim()", f"{scope} .uc-card-word strong".strip())
 
 
 def holder(pg):
@@ -107,9 +109,10 @@ def deal_all(pg, first=False):
             press(pg, ".uc-card", 60)
             ok(until(lambda: T("按住，别松手", "Keep holding") in text(pg)), "a quick tap says to keep holding")
             pg.wait_for_timeout(400)
-            ok(not word_on(pg) and pg.locator(".game-actions button").first.is_disabled(), "and shows no word")
-        got = press(pg, ".uc-card", 520, lambda: word_on(pg))
-        if first and i == 0:
+            ok(until(lambda: not word_on(pg), 1500) and pg.locator(".game-actions button").first.is_disabled(), "and shows no word")
+        got = press(pg, ".uc-card", 520, lambda: until(lambda: word_on(pg), 2500))
+        # the blank has no word to swap: then the next one asks
+        if first and got != T("没有词", "No word"):
             ok(bool(got), f"held, the word is there ({got})")
             ok(until(lambda: pg.locator(".uc-card-word").count() == 0), "let go, and it's off the page")
             shot(pg, "01-seen")
@@ -161,8 +164,12 @@ def clear_stamp(pg):
 
 def main():
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        proxy = os.environ.get("HTTPS_PROXY") if "127.0.0.1" not in BASE else None
+        browser = getattr(p, ENGINE).launch(**({"proxy": {"server": proxy}} if proxy else {}))
         ctx = browser.new_context(viewport={"width": WIDTH, "height": 760 if WIDTH > 340 else 568}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        if "127.0.0.1" not in BASE:
+            # the live site counts people, not us (AGENTS.md, "Checking the live site")
+            ctx.route(re.compile(r"cloudflareinsights|cdn-cgi/rum|/api/ev"), lambda r: r.fulfill(status=204, body=""))
         pg = ctx.new_page()
         pg.add_init_script(
             "if (!localStorage.getItem('lazysusan.settings.v1')) localStorage.setItem('lazysusan.settings.v1', %s); sessionStorage.setItem('lazysusan.entered','1');"
@@ -272,7 +279,7 @@ def main():
         shot(pg, "08-blank")
         tap(pg, "猜平民的词", "Guess the word")
         pg.wait_for_timeout(400)
-        got = press(pg, ".uc-card", 520, lambda: word_on(pg))
+        got = press(pg, ".uc-card", 520, lambda: until(lambda: word_on(pg), 2500))
         ok(got == civ_word, f"on the card: the civilians' word ({got})")
         shot(pg, "09-guess")
         tap(pg, "没猜中", "Wrong")
