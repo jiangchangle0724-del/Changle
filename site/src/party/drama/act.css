@@ -237,7 +237,6 @@
   from {
     opacity: 0.4;
     transform: scale(0.96);
-    filter: brightness(1.5);
   }
 }
 .dm-cue.is-listening {
