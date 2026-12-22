@@ -10,6 +10,7 @@ import { playCoin } from "./sound";
 
 export type Offer = { id: string; text: T; people: number; heat: number; toy: string };
 export type Given = { id: string; nums: number[] } | { own: string; nums: number[] };
+
 /** One, two or three little chilis. */
 function Chilis({ n }: { n: Heat }) {
   return (
