@@ -131,6 +131,11 @@ def small(pg, name):
     ok(not bad, f"{name}: everything's big enough for a finger ({sorted(set(bad))[:6]})")
 
 
+def whole(tv):
+    """are the names on the TV whole: the song's under the screen, those that come next (party/dj/tv/fit.tsx)"""
+    return tv.evaluate("() => [...document.querySelectorAll('.tvx-now-text > *, .tvx-line li b')].every((x) => x.scrollWidth <= x.clientWidth + 1 && x.scrollHeight <= x.clientHeight + 2)")
+
+
 def flick(pg, dx=0):
     b = pg.locator(".djr-pad").bounding_box()
     x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
@@ -218,6 +223,7 @@ with sync_playwright() as p:
     ok(until(lambda: "is-in" in (row.get_attribute("class") or "") or (deck(amy).get("now") or {}).get("text") == first, 5000), "its row says it's in")
     ok(until(lambda: amy.locator(".djr-asked").count() == 1, 3000), "and what else to do with it comes up")
     ok(until(lambda: tv.locator(".tvx-now-text b").count() == 1 and tv.locator(".tvx-now-text b").inner_text() == first, 30000), "the TV says its name, once")
+    ok(whole(tv), "and whole, not cut")
     ok(until(lambda: (deck(tv).get("song") or {}).get("yt"), 60000, 60), "it comes on by itself, whole")
     ok(until(lambda: (deck(tv).get("song") or {}).get("len") == 200, 9000), f"the TV tells the room how long it is ({(deck(tv).get('song') or {}).get('len')})")
     ok("Amy" in tv.locator(".tvx-now-side").inner_text(), "whose it is, on the TV")
@@ -243,11 +249,12 @@ with sync_playwright() as p:
     box.fill("")
     ben.keyboard.press("Enter")
     ok(until(lambda: tv.locator(".tvx-line li").count() == len(line(tv)), 5000), f"the TV lists whose songs come next ({tv.locator('.tvx-line li').count()})")
+    ok(whole(tv), "their names whole")
 
     print("== 歌单: swiped off, put back, 下一首就放它, 点给谁, 我来唱")
-    cat.locator(".djr-song").nth(4).click()
-    cat.wait_for_timeout(700)
-    cat.locator(".djr-song").nth(5).click()
+    for _ in range(2):  # (two nobody has asked for yet)
+        cat.locator(".djr-songs .djr-song:not(.is-in)").nth(4).click()
+        cat.wait_for_timeout(700)
     ok(until(lambda: sum(r["by"] == me(cat) for r in line(cat)) == 2, 9000), "Cat asks for two")
     tab(cat, 1)
     small(cat, "歌单")
@@ -325,6 +332,26 @@ with sync_playwright() as p:
     tv.wait_for_timeout(1800)
     shot(tv, "09-tv-song")
     axe(tv, "the TV with a song on")
+
+    print("== a video that won't play here")
+    tab(ben, 0)
+    row = ben.locator(".djr-songs .djr-song:not(.is-in)").first
+    lost = row.locator(".djr-song-t").inner_text()
+    dead = ben.evaluate("(t) => { const x = [...document.querySelectorAll('.djr-song')].find((e) => e.querySelector('.djr-song-t')?.textContent === t); return x.querySelector('img')?.src.split('/vi/')[1]?.slice(0, 11); }", lost)
+    tv.evaluate("(id) => { window.__ytConf.bad[id] = 150; }", dead)
+    row.click()
+    ok(until(lambda: any(r["text"] == lost for r in line(tv)) or (deck(tv).get("up") or {}).get("text") == lost, 6000), f"Ben asks for {lost} ({dead}), which YouTube won't play here")
+    for _ in range(14):  # (切歌, till it's that one's turn)
+        if lost in ((deck(tv).get("up") or {}).get("text"), (deck(tv).get("now") or {}).get("text")):
+            break
+        ben.locator(".djr-mini .djr-key").nth(2).click()
+        ben.wait_for_timeout(1800)
+    # (one player, one video: YouTube says no only between the two songs, the switch on its way)
+    other = lambda r: (r or {}).get("lost") == dead and (r or {}).get("yt") not in (None, dead)
+    if (deck(tv).get("now") or {}).get("text") != lost:
+        ben.locator(".djr-mini .djr-key").nth(2).click()
+    ok(until(lambda: other(deck(tv).get("now")) and (deck(tv).get("song") or {}).get("yt") == deck(tv)["now"]["yt"], 25000), f"another video of it, found by its name, plays whole ({(deck(tv).get('song') or {}).get('yt')})")
+    ok(until(lambda: tv.locator(".tvx-now-text b").count() == 1 and tv.locator(".tvx-now-text b").inner_text() == lost, 8000), "under its own name on the TV")
 
     print("== 气氛: faces, lines, sounds, photos")
     tab(ben, 2)
@@ -452,11 +479,11 @@ with sync_playwright() as p:
     waiting = [r.get("yt") for r in line(tv)]
     go.click()
     ok(until(lambda: (view(tv).get("plan") or {}).get("n", 0) >= 5 and view(tv)["plan"]["by"] == me(cat), 6000), f"the room has it ({(view(tv).get('plan') or {}).get('n')} of 7, none heard tonight)")
+    ok(until(lambda: cat.locator(".djr-nudge").count() == 1 or cat.locator(".djr-asked").count() == 1, 2000), "Cat's phone says it's on")
     ok(until(lambda: tv.locator(".tvx-plan").count() == 1, 5000), "its records dealt out on the TV")
     ok(tv.locator(".tvx-plan em").inner_text() == words and tv.evaluate("(w) => (window.__said || []).some((x) => x.text === w)", words), "the DJ's line, shown and said")
     tv.wait_for_timeout(1300)
     shot(tv, "21-tv-plan")
-    ok(cat.locator(".djr-nudge").count() == 1 or cat.locator(".djr-asked").count() == 1, "Cat's phone says it's on")
     ok([r.get("yt") for r in line(tv) if not r.get("plan")] == [y for y in waiting if y in [r.get("yt") for r in line(tv)]], "the songs asked for stay first")
     tab(cat, 1)
     left = lambda: [s[0] for s in (view(tv).get("plan") or {}).get("songs", [])]

@@ -8,11 +8,14 @@ import { backToTable, BASE, onChangle, screenUrl, tableFrom } from "../base";
 import { afterGap } from "../fresh";
 import { t } from "../i18n";
 import { openRoomClient, type ConnectionState, type RoomConnection } from "../net";
+import { afterTry, loadLevels, whereNow, type LevelRecord, type Records } from "../levels";
+import { hold, wallNow } from "../now";
 import { usePlacesAhead } from "../placeFiles";
 import { openPractice } from "../practice";
 import { identity, savedName } from "../prefs";
-import { IconButton, Rules, Sheet, TopBar } from "./chrome";
+import { IconButton, Sheet, TopBar } from "./chrome";
 import { HomeScreenGuide, useHomeGuide } from "./HomeScreen";
+import { LevelAsks, LevelMap, LevelResult, SoloTabs, type SoloTab } from "./Levels";
 import { Lobby, PracticePick } from "./Lobby";
 import { Menu } from "./Menu";
 import { PenaltyStamp } from "./Penalty";
@@ -21,8 +24,9 @@ import { inRound, Result } from "./Result";
 import { TurnSideways, useUpright } from "./Sideways";
 import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
-import { audible, installAudioUnlock, loadVoices, watchAudible } from "../sound";
+import { audible, hushMusic, installAudioUnlock, loadVoices, watchAudible } from "../sound";
 import { newFrameClock, placeFrame, resetFrameClock } from "../clock";
+import { Rules } from "./Rules";
 
 export interface Session {
   generation: number;
@@ -69,15 +73,15 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     const clock = newFrameClock();
     const visibleEvents = afterGap();
     let gap = false;
-    let hiddenAt = document.hidden ? Date.now() : null;
-    const asleep = () => hiddenAt !== null && Date.now() - hiddenAt > 3_000;
+    let hiddenAt = document.hidden ? wallNow() : null;
+    const asleep = () => hiddenAt !== null && wallNow() - hiddenAt > 3_000;
     const markGap = () => {
       if (!gap) setGeneration((n) => n + 1);
       gap = true;
     };
     const visibility = () => {
       if (asleep()) markGap();
-      hiddenAt = document.hidden ? Date.now() : null;
+      hiddenAt = document.hidden ? wallNow() : null;
     };
     document.addEventListener("visibilitychange", visibility);
     late.current = [];
@@ -92,7 +96,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
           awaiting.current = false;
           setStatus("online");
         }
-        const now = Date.now();
+        const now = wallNow();
         // (frames come unevenly over the air: each is placed by when the room made it, by the room's
         // clock as the quickest frames tell it, so the crowd moves on evenly: clock.ts)
         const madeAt = placeFrame(clock, message.view.now, now);
@@ -277,15 +281,97 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
   return <PhoneRoom {...props} session={session} table={table} fatalText={fatalText} />;
 }
 
+/** The phone's back button in a round by yourself: out of the round, not off the page. */
+function useBackOut(on: boolean, out: () => void): void {
+  const leave = useRef(out);
+  leave.current = out;
+  useEffect(() => {
+    if (!on) return;
+    const ours = () => !!(history.state as { hcRound?: boolean } | null)?.hcRound;
+    let popped = false;
+    const onPop = () => {
+      // (a sheet over the round closed: still in it)
+      if (ours()) return;
+      popped = true;
+      leave.current();
+    };
+    // (after the sheet that started it has taken its own step back)
+    const timer = window.setTimeout(() => {
+      // (there already after a reload in the middle of one)
+      if (!ours()) history.pushState({ hcRound: true }, "");
+      window.addEventListener("popstate", onPop);
+    }, 160);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("popstate", onPop);
+      if (!popped) window.setTimeout(() => ours() && history.back(), 160);
+    };
+  }, [on]);
+}
+
+/**
+ * A round by yourself waits for you: while a sheet is over it, and from the moment the page is put away
+ * (`away` opens the menu, so it's still waiting when you're back).
+ */
+function usePause(running: boolean, covered: boolean, away: () => void): void {
+  const stopped = running && covered;
+  useEffect(() => {
+    if (!stopped) return;
+    hold(true);
+    hushMusic(true);
+    return () => {
+      hold(false);
+      hushMusic(false);
+    };
+  }, [stopped]);
+  useEffect(() => {
+    if (!running) return;
+    const hidden = () => {
+      if (!document.hidden) return;
+      hold(true);
+      away();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [running]);
+}
+
+/** Playing by yourself: which half is open (闯关, or whatever you like), and what this phone has got through. */
+interface Solo {
+  tab: SoloTab;
+  setTab: (tab: SoloTab) => void;
+  records: Records;
+  /** the level just played: how it stood before this try, and which one your 团子 was up to then */
+  played: { round: number; id: number; before: LevelRecord; at: number } | null;
+  /** the map has been seen since: nothing left to hop to */
+  seen: () => void;
+}
+
+function useSolo(view: RoomView | null): Solo {
+  const [tab, setTab] = useState<SoloTab>(() => (/[?&](arena|play)=/.test(location.search) ? "free" : "levels"));
+  const [records, setRecords] = useState<Records>(loadLevels);
+  const [played, setPlayed] = useState<Solo["played"]>(null);
+  const level = view?.level;
+  const end = level?.end;
+  useEffect(() => {
+    if (!view || !level || !end || played?.round === view.round) return;
+    setPlayed({ round: view.round, id: level.id, before: records[level.id - 1], at: whereNow(records) });
+    setRecords(afterTry(records, level.id, end));
+  }, [view?.round, !!end]);
+  const seen = useCallback(() => setPlayed((last) => last && { ...last, at: 0 }), []);
+  return { tab, setTab, records, played, seen };
+}
+
 export function PracticePage(props: PageProps) {
   useSoundReady();
   const session = usePracticeSession(props.lang);
+  const solo = useSolo(session.view);
   useWakeLock(session.view?.phase === "playing");
-  return <PhoneRoom {...props} code="0000" role="player" session={session} table={null} fatalText={null} practice />;
+  return <PhoneRoom {...props} code="0000" role="player" session={session} table={null} fatalText={null} practice={solo} />;
 }
 
-function PhoneRoom(props: PageProps & { code: string; role: Role; session: Session; table: string | null; fatalText: string | null; practice?: boolean }) {
-  const { session, table } = props;
+function PhoneRoom(props: PageProps & { code: string; role: Role; session: Session; table: string | null; fatalText: string | null; practice?: Solo }) {
+  const { session, table, practice: solo } = props;
   const { view, send } = session;
   const [menu, setMenu] = useState(false);
   const [rules, setRules] = useState(false);
@@ -301,15 +387,25 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   const full = home.wanted || fullscreen.available ? { on: fullscreen.on, toggle: home.wanted ? home.show : fullscreen.toggle } : null;
 
   // the host going back to the table takes everyone (after a question)
-  const endsForEveryone = !props.practice && !!(view?.you.host && table && !view.ended);
+  const endsForEveryone = !solo && !!(view?.you.host && table && !view.ended);
+  const playing = !!view && view.phase !== "lobby" && !!view.game;
   const leave = () => {
-    // (practice came from the game's card on changle.ca: back to it, not to the page that sent us here)
-    if (props.practice) return location.assign(onChangle() ? "/g/hide-in-the-crowd" : `${BASE}/`);
+    // (by yourself: out of a round, back to the map or the picker; from there, back to the game's card on
+    // changle.ca, not to the page that sent us here)
+    if (solo && playing) {
+      setMenu(false);
+      send({ t: "lobby" });
+      return;
+    }
+    if (solo) return location.assign(onChangle() ? "/g/hide-in-the-crowd" : `${BASE}/`);
     if (endsForEveryone) return setConfirmEnd(true);
     send({ t: "leave" });
     if (table) backToTable(table);
     else location.assign(`${BASE}/`);
   };
+  useBackOut(!!solo && playing, leave);
+  // (held upright too: it waits for you to turn the phone)
+  usePause(!!solo && view?.phase === "playing", menu || rules || upright, () => rules || setMenu(true));
   const endForEveryone = () => {
     setConfirmEnd(false);
     send({ t: "end" });
@@ -322,6 +418,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
     <TopBar
       onBack={leave}
       backLabel={t(table ? "backToTable" : "back")}
+      center={solo && !playing ? <SoloTabs tab={solo.tab} onTab={solo.setTab} /> : undefined}
       right={
         <>
           <IconButton icon="help" label={t("rulesTitle")} onClick={() => setRules(true)} />
@@ -341,14 +438,28 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         onReduced={props.onReduced}
         fullscreen={fullscreen.available ? fullscreen : undefined}
         homeScreen={home.wanted}
-        screenHref={view && !props.practice ? screenUrl(view.code, table) : null}
+        screenHref={view && !solo ? screenUrl(view.code, table) : null}
         leave={
           view
             ? {
-                label: t(props.practice ? "endPractice" : table ? "backToTable" : "back"),
+                label: t(solo ? (playing ? (view.level ? "levelQuit" : "freeQuit") : "endPractice") : table ? "backToTable" : "back"),
                 ask: endsForEveryone,
                 // (the menu stays open: this page is on its way out)
                 go: endsForEveryone ? endForEveryone : leave
+              }
+            : undefined
+        }
+        pause={
+          solo && view?.phase === "playing"
+            ? {
+                about: view.level && !view.knockout && <LevelAsks level={view.level} />,
+                again: view.level
+                  ? () => {
+                      setMenu(false);
+                      send({ t: "level", id: view.level!.id, card: false });
+                    }
+                  : undefined,
+                out: { label: t(view.level ? "levelQuit" : "freeQuit"), go: leave }
               }
             : undefined
         }
@@ -396,18 +507,20 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
       </>
     );
 
-  // (practice opens on the four places to pick from; a room on its lobby)
+  // (by yourself it opens on the levels' map, or on what to play and where; a room on its lobby)
   if (view.phase === "lobby" || !view.game)
     return (
       <>
-      <main class={props.practice ? "page is-picking" : `page has-dock${view.stage ? " has-warm" : ""}`} inert={upright}>
+      <main class={solo ? `page ${solo.tab === "levels" ? "is-map" : "is-picking"}` : `page has-dock${view.stage ? " has-warm" : ""}`} inert={upright}>
         {top}
         {session.status === "offline" && (
           <p class="conn-banner" role="status">
             {t("reconnecting")}
           </p>
         )}
-        {props.practice ? <PracticePick view={view} send={send} /> : <Lobby view={view} table={table} send={send} listen={session.listen} onHomeGuide={home.wanted ? home.show : undefined} />}
+        {solo?.tab === "levels" && <LevelMap records={solo.records} seat={view.players.find((player) => player.you)?.seat ?? 0} from={solo.played?.at || undefined} picked={solo.played?.id} onSeen={solo.seen} send={send} />}
+        {solo?.tab === "free" && <PracticePick view={view} send={send} />}
+        {!solo && <Lobby view={view} table={table} send={send} listen={session.listen} onHomeGuide={home.wanted ? home.show : undefined} />}
         {sheets}
       </main>
       {turn}
@@ -415,19 +528,21 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
     );
 
   const result = view.result;
+  const level = view.level;
   // (the last blow lands, in slow motion, before the penalty and the results cover the arena)
   const stamp = view.phase === "over" && landed && result?.penalty && stampSeen !== result.round;
   const results = view.phase === "over" && landed && !stamp;
   return (
     <>
     <main class="room-play" inert={upright}>
-      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} results={results} fullGuide={home.wanted ? home.show : undefined}>
+      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={!!solo} results={results} fullGuide={home.wanted ? home.show : undefined}>
         {session.status === "offline" && (
           <p class="conn-banner is-floating" role="status">
             {t("reconnecting")}
           </p>
         )}
-        {results && <Result view={view} send={send} onTable={props.practice ? undefined : table ? leave : undefined} practice={props.practice} />}
+        {results && level?.end && solo && <LevelResult key={view.round} view={view} level={level} records={solo.records} before={solo.played?.round === view.round ? solo.played.before : solo.records[level.id - 1]} send={send} />}
+        {results && !level?.end && <Result view={view} send={send} onTable={solo ? undefined : table ? leave : undefined} practice={!!solo} />}
       </Play>
       {stamp && result?.penalty && <PenaltyStamp penalty={result.penalty} table={inRound(view)} custom={custom} onDone={() => setStampSeen(result.round)} />}
       {sheets}

@@ -7,13 +7,22 @@
  *  2. What comes up (words.ts): nothing twice until the deck has run out, then what was seen
  *     longest ago; family mode leaves out the grown-up decks and words; a holiday's deck comes
  *     first while it lasts.
- *  3. The marker pen (scripts/marker_font.py) has every character the decks write.
+ *  3. The marker pen (scripts/marker_font.py) has every character the decks and the question cards write.
+ *  4. A note drawn with a finger (scribble.ts) comes out the other end as it went in, near enough, in
+ *     few enough characters.
+ *  5. A turn's film (film.ts): its own time stops while the turn is paused, every word is on it from
+ *     when it came up to when it went, and the picture is turned once, not twice. The microphone
+ *     stays open while it films (lib/audio/core.ts).
  */
 import { readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
+import { QUESTIONS } from "../src/data/postitQuestions";
+import { setRecording, unlockAudio } from "../src/lib/audio/core";
+import { FilmClock, Script, turnOf } from "../src/party/postit/film";
 import { Head, type Go } from "../src/party/postit/head";
 import { padOf } from "../src/party/postit/art";
 import { freshIn, pileOf } from "../src/party/postit/words";
+import { hasMark, pack, PACK_MAX, path, unpack, type Stroke } from "../src/party/postit/scribble";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -129,9 +138,75 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   const has = new Set<number>();
   for (const [, a, b] of css.matchAll(/U\+([0-9a-f]+)(?:-([0-9a-f]+))?/g)) for (let c = parseInt(a, 16); c <= parseInt(b ?? a, 16); c++) has.add(c);
   const missing = new Set<string>();
-  const words = [...HEADS_DECKS.flatMap((d) => [d.name, ...d.words]), ...NOTES.map((n) => n.t)];
+  const words = [...HEADS_DECKS.flatMap((d) => [d.name, ...d.words]), ...NOTES.map((n) => n.t), ...QUESTIONS.map((x) => x.t)];
   for (const w of words) for (const c of w.zh + w.en) if (!has.has(c.codePointAt(0)!)) missing.add(c);
-  ok(missing.size === 0, `the marker pen has every character the decks write (run scripts/marker_font.py: ${[...missing].join("")})`);
+  ok(missing.size === 0, `the marker pen has every character the decks and the question cards write (run scripts/marker_font.py: ${[...missing].join("")})`);
+}
+
+{
+  // two loops and a dash, at a finger's pace
+  const loop = (cx: number, cy: number, r: number, turns: number): Stroke => Array.from({ length: 90 }, (_, i) => [cx + r * Math.cos((i / 89) * turns * 2 * Math.PI) + i, cy + r * Math.sin((i / 89) * turns * 2 * Math.PI)]);
+  const drawn: Stroke[] = [loop(300, 400, 180, 1), loop(650, 420, 120, 2), [[100, 800], [500, 803], [900, 800]], [[500, 100]]];
+  const line = pack(drawn);
+  const back = unpack(line);
+  ok(/^[\w~.-]+$/.test(line) && line.length < 700, `plain characters, and few of them (${line.length})`);
+  ok(back.length === 4 && back[3].length === 1, "every stroke, and a dot is a dot");
+  // every point drawn is close to the line that came out
+  const near = ([x, y]: [number, number], s: Stroke) => Math.min(...s.slice(1).map((b, i) => {
+    const a = s[i];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+  }), s.length === 1 ? Math.hypot(x - s[0][0], y - s[0][1]) : Infinity);
+  const worst = Math.max(...drawn.flatMap((s, i) => s.map((p) => near(p, back[i]))));
+  ok(worst < 4, `nowhere more than a hair off (${worst.toFixed(1)} of 1000)`);
+  const mess: Stroke[] = Array.from({ length: 60 }, (_, k) => Array.from({ length: 200 }, (_, i): [number, number] => [500 + 480 * Math.sin(i * 1.7 + k), 500 + 480 * Math.cos(i * 2.3 + k * 3)]));
+  ok(pack(mess).length <= PACK_MAX && pack(mess).length > 0, "a scribbled-over note still fits");
+  ok(unpack("").length === 0 && unpack("A.~~~.????").every((s) => s.every(([x, y]) => x >= 0 && x <= 1000 && y >= 0 && y <= 1000)), "nonsense is nothing, or stays on the note");
+  ok(hasMark(drawn) && !hasMark([[[5, 5]]]) && !hasMark([]), "a stray touch is not a drawing");
+  ok(path([[1, 1]]).startsWith("M1 1l") && !path(loop(5, 5, 3, 1)).includes("NaN"), "and it draws");
+}
+
+{
+  const clock = new FilmClock();
+  ok(clock.at(500) === 0, "nothing has been filmed before the camera runs");
+  clock.start(1000);
+  clock.start(1200);
+  ok(clock.at(1500) === 500, "started once, however often it is said");
+  clock.stop(2000);
+  ok(clock.at(9000) === 1000, "a pause isn't in the film");
+  clock.start(9000);
+  clock.stop(9400);
+  clock.stop(9900);
+  ok(clock.at(20000) === 1400, "and what comes after it follows straight on");
+
+  const w = HEADS_DECKS[0].words;
+  const script = new Script();
+  script.word(w[0], -30);
+  script.answer(true, 2000);
+  script.word(w[1], 2000);
+  script.answer(false, 3500);
+  script.word(w[2], 3500);
+  script.end(null, 6000);
+  script.answer(true, 6400);
+  ok(script.shots.map((s) => `${s.from}-${s.to} ${s.ok}`).join() === "0-2000 true,2000-3500 false,3500-6000 null", "every word from when it came up to when it went, and the last one still up at the gong");
+  const late = new Script();
+  late.word(w[0], 0);
+  late.word(w[1], 900);
+  ok(late.shots[0].to === 900 && late.shots[0].ok === null, "a word nobody answered ends where the next begins");
+
+  ok(turnOf(90, { w: 720, h: 1280 }) === 90 && turnOf(-90, { w: 720, h: 1280 }) === -90, "a phone on its side, its picture lying down: turned like the words");
+  ok(turnOf(90, { w: 1280, h: 720 }) === 0, "stood up by the browser already: left alone");
+  ok(turnOf(0, { w: 1280, h: 720 }) === 0 && turnOf(180, { w: 720, h: 1280 }) === 180, "a laptop's, and one held upside down");
+
+  const audioSession = { type: "auto" };
+  Object.defineProperty(navigator, "audioSession", { value: audioSession, configurable: true });
+  setRecording(true);
+  const open = audioSession.type;
+  unlockAudio();
+  ok(open === "play-and-record" && audioSession.type === open, "an iPhone lets the microphone open, and a tap for sound doesn't cut it off");
+  setRecording(false);
+  ok(audioSession.type === "playback", "and it plays past the silent switch again after");
 }
 
 console.log(failed ? `${failed} failure(s)` : "all passed");

@@ -14,14 +14,17 @@ import {
   SCORE_TO_WIN,
   INPUT_STALE_MS,
   READY_MS,
+  CARD_MS,
   STALLS,
   advanceMatch,
+  callRound,
   characterForOwner,
   characterMaxSpeed,
   createMatch,
   driftAt,
   knockoutCut,
   knockoutPath,
+  livesFor,
   LIGHT_SWITCHES,
   momentAt,
   normalizeVector,
@@ -38,14 +41,25 @@ import {
   startBlend,
   startDistract,
   startPunch,
+  MODES,
+  SIMULATION_STEP_MS,
+  glowOf,
+  heatOf,
+  leanOf,
+  modeSpeed,
+  statueBeat,
   type ArenaId,
   type AwardKey,
   type Character,
   type MatchState,
+  type Mode,
   type RoundPenalty,
   type Vector
 } from "../engine";
-import type { AvatarView, ClientMsg, EventView, Lang, Role, RoomInfo, RoomView, ServerMsg, TallyView } from "./protocol";
+import { COMPUTER_NAMES, Computers, type Level } from "./computers";
+import { heartsLeft, isLimit, judge, judgeGauntlet, levelAt, levelRules, settled, starsOf, type GoalNow, type LevelSpec } from "./levels";
+import { GAUNTLET_SEATS, NEXT_STAGE_MS, comebacks, fillLevels, gauntletCut, gauntletLevels, gauntletModes, gauntletPath, stageRules } from "./gauntlet";
+import type { AvatarView, ClientMsg, EventView, GameView, Lang, LevelView, PlaceView, Play, Role, RoomInfo, RoomView, ServerMsg, TallyView } from "./protocol";
 
 const ROOM_TTL_MS = 3 * 60 * 60_000;
 /** a room nobody ever came into is let go sooner */
@@ -65,14 +79,21 @@ const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
  */
 export const EVENTS_A_ROUND = 100_000;
 const WARM_EVERY_MS = 25;
+/** what's worth storing the room for, while a round is on */
+const WORTH_KEEPING = new Set(["tag", "over", "hide", "hot", "boom", "crown", "caught", "lap", "home"]);
+/** the other modes' events that every screen hears by name: who (the actor), whom (the target) */
+const NAMED = new Set(["hot", "boom", "crown", "caught", "lap", "home"]);
 const r2 = (value: number) => Math.round(value * 100) / 100;
 const r1 = (value: number) => Math.round(value * 10) / 10;
 
-/** Who opened the room from a changle.ca table, which table, and its own penalty. Anything that doesn't look right is ignored. */
+const PLAYS: readonly Play[] = ["gauntlet", ...MODES];
+
+/** Who opened the room from a changle.ca table, which table, and its own penalty; and what it plays (missing: 混战). Anything that doesn't look right is ignored. */
 export interface Opening {
   host?: unknown;
   table?: unknown;
   penalty?: unknown;
+  play?: unknown;
 }
 
 /**
@@ -89,6 +110,8 @@ export interface TestSettings {
   overtimeMs?: number;
   /** the time to get ready before a round (engine READY_MS): none in a test's room unless it says so */
   readyMs?: number;
+  /** 烫手团子, 抢皇冠: the first person in gets it first */
+  first?: boolean;
 }
 
 export interface Member {
@@ -105,12 +128,20 @@ export interface Member {
   stage?: boolean;
   /** a player: their colour, which 团子 they are (0 to 7): given as they come in, theirs until they're gone */
   seat?: number;
+  /** a computer in an empty place, and how sharp it is (computers.ts): here for as long as the round, or the gauntlet, needs it */
+  bot?: Level;
 }
+
+/** A person, not a computer in an empty place. */
+const person = (member: Member) => member.role === "player" && member.bot === undefined;
 
 export interface RoundResult {
   round: number;
   winnerId: string | null;
-  penalty: RoundPenalty | null;
+  penalty: Penalty | null;
+  /** how it was played (missing: 混战); in the other modes and in 淘汰挑战赛's stages, everyone in it, best first, with the number that decided it */
+  mode?: Mode;
+  order?: { owner: string; n: number }[];
   /** the round's nicknames (missing in a room saved before they existed) */
   awards?: { owner: string; award: AwardKey }[];
   /** who spotted whom (engine MatchState.spottedBy; missing in a room saved before it existed) */
@@ -120,6 +151,9 @@ export interface RoundResult {
   /** a knockout's stage: its tricksters (捣蛋鬼) and the punches each drew, most first */
   tricksters?: { owner: string; fooled: number }[];
 }
+
+/** The round's penalty: 混战's (engine roundPenalty), or in the other ways to play, whoever just went out, or came last. */
+export type Penalty = Omit<RoundPenalty, "kind"> & { kind: RoundPenalty["kind"] | "out" | "last" };
 
 /** A player's match so far, added up over its rounds, for the match's titles. */
 export interface MatchStats {
@@ -162,16 +196,32 @@ export interface Knockout {
   /** who's out, and in which stage (1 is the first) */
   out: Record<string, number>;
   /** the stage just played: its players best first, and how many of them went through */
-  last: { order: string[]; through: number } | null;
+  last: { order: string[]; through: number; back?: { who: string; from: string }[] } | null;
   /** the last one in, once the final is played (or nobody, if the room emptied) */
   champion: string | null;
   done: boolean;
   /** everyone's doings over the knockout, for its titles */
   stats: Record<string, MatchStats>;
+  /** 淘汰挑战赛 (gauntlet.ts): how each stage is played, when the next starts by itself, and everyone's last place in it, by when they went out */
+  modes?: Mode[];
+  nextAt?: number;
+  gone?: string[];
+  /** 淘汰挑战赛: who has come back once already (gauntlet.ts comebacks) */
+  spent?: string[];
 }
+
+/** How many go through from this many: in 淘汰挑战赛 by its own road. */
+const cutOf = (knockout: Pick<Knockout, "modes"> | null | undefined, players: number) => (knockout?.modes ? gauntletCut(players) : knockoutCut(players));
 
 /** A knockout starts with this many players or more; fewer play a match of places. */
 export const KNOCKOUT_FROM = 4;
+
+/** The number a player's place in a round went by: times handed on, tenths of a second with the crown, times across, points. */
+function decidedBy(game: MatchState, owner: string): number {
+  if (game.crown) return Math.floor((game.crown.kept[owner] ?? 0) / 100);
+  if (game.statues && game.home?.includes(owner)) return game.statues.laps;
+  return characterForOwner(game, owner)?.score ?? 0;
+}
 
 /** A player's round added to their match or knockout so far (a trickster's: the punches they drew). */
 function addUp(stats: Record<string, MatchStats>, game: MatchState): void {
@@ -221,7 +271,12 @@ export interface RoomState {
   inputUpdatedAt: Record<string, number>;
   arenaVotes: Record<string, ArenaId>;
   seed: number;
-  settings: { penalties: boolean; custom: string; match?: boolean };
+  settings: { penalties: boolean; custom: string; match?: boolean; play?: Play };
+  /** practice (client practice.ts): how sharp its rivals are, the same ones every round */
+  crew?: Level[];
+  /** practice: the level it's playing (levels.ts, 1 the first), and how its goals ended up */
+  level?: number;
+  levelEnd?: { goals: GoalNow[]; passed: boolean; stars: [boolean, boolean, boolean] } | null;
   /** the match under way (settings.match, 2 or 3 players), or null */
   match?: MatchProgress | null;
   /** the knockout under way or just won (settings.match, 4 or more players), or null */
@@ -252,6 +307,9 @@ export class Room {
   private relays: Relay[] = [];
   /** the warm-up: when each phone's stick was last said on */
   private readonly warmAt = new Map<string, number>();
+  /** the computers in empty places, and when they last looked */
+  private readonly computers = new Computers();
+  private lookedAt = 0;
 
   constructor(readonly st: RoomState) {
     this.st.arenaVotes ??= {};
@@ -286,7 +344,7 @@ export class Room {
       inputUpdatedAt: {},
       arenaVotes: {},
       seed,
-      settings: { penalties: true, custom, match: true },
+      settings: { penalties: true, custom, match: true, play: PLAYS.find((play) => play === opening.play) ?? "classic" },
       match: null,
       round: 0,
       result: null,
@@ -323,10 +381,15 @@ export class Room {
 
   info(now = Date.now()): RoomInfo {
     if (this.expired(now)) return { exists: false };
-    const players = this.st.members.filter((member) => member.role === "player").length;
+    const players = this.st.members.filter(person).length;
     // (for the table: "over" means the host took everyone back; between rounds is the lobby)
     const phase = this.st.ended ? "over" : this.playing ? "playing" : "lobby";
     return { exists: true, phase, players, full: players >= MAX_PLAYERS };
+  }
+
+  /** whether that id still has a place here (its key is kept as long as it does) */
+  has(id: string): boolean {
+    return !!this.member(id);
   }
 
   private member(id: string | null | undefined): Member | undefined {
@@ -352,9 +415,10 @@ export class Room {
     if (this.expired(now)) return "noRoom";
     if (!ID_RE.test(id)) return "identity";
     const existing = this.member(id);
-    if (existing && existing.role !== role) return "identity";
+    if (existing && (existing.role !== role || existing.bot !== undefined)) return "identity";
     if (!existing) {
-      const same = this.st.members.filter((member) => member.role === role);
+      // (computers keep nobody out: whoever comes in during a gauntlet takes over one of them, startRound)
+      const same = this.st.members.filter((member) => member.role === role && member.bot === undefined);
       if (role === "screen" && same.length >= MAX_SCREENS) {
         const gone = same.find((member) => !member.online);
         if (!gone) return "full";
@@ -406,6 +470,7 @@ export class Room {
   presenceFromSockets(connectedIds: string[], now: number): void {
     const connected = new Set(connectedIds);
     for (const member of this.st.members) {
+      if (member.bot !== undefined) continue;
       const online = connected.has(member.id);
       if (member.online && !online) member.lastSeen = now;
       member.online = online;
@@ -426,15 +491,36 @@ export class Room {
     const host = this.member(this.st.hostId);
     if (this.st.hostId && !host && now < (this.st.hostHold ?? 0)) return;
     if (host && host.role === "player" && (host.online || now - host.lastSeen < HOST_GRACE)) return;
-    const next = this.st.members.filter((member) => member.role === "player" && member.online).sort((a, b) => a.joinedAt - b.joinedAt)[0];
+    const next = this.st.members.filter((member) => person(member) && member.online).sort((a, b) => a.joinedAt - b.joinedAt)[0];
     if (next && next.id !== this.st.hostId) {
       this.st.hostId = next.id;
       this.dirty = true;
     }
   }
 
-  /** The next moment the room must look at itself with nobody saying anything (a host to hand over). */
+  /** 淘汰挑战赛: its next stage starts by itself at this time, while anyone's here to play it. */
+  private nextStageAt(): number | null {
+    const knockout = this.st.knockout;
+    if (!knockout?.nextAt || knockout.done || this.playing || this.st.ended || this.st.game === null) return null;
+    return this.st.members.some((member) => person(member) && member.online) ? knockout.nextAt : null;
+  }
+
+  /** Start what's due by itself: a gauntlet's next stage. Whether it did. */
+  goOn(now: number): boolean {
+    const at = this.nextStageAt();
+    if (at === null || now < at) return false;
+    this.startRound(now);
+    return this.playing;
+  }
+
+  /** The next moment the room must look at itself with nobody saying anything (a gauntlet's next stage, a host to hand over). */
   nextCheck(now: number): number | null {
+    const handOver = this.hostCheck(now);
+    const stage = this.nextStageAt();
+    return handOver === null ? stage : stage === null ? handOver : Math.min(handOver, stage);
+  }
+
+  private hostCheck(now: number): number | null {
     const host = this.member(this.st.hostId);
     if (this.st.hostId && !host && this.st.hostHold && now < this.st.hostHold) return this.st.hostHold;
     if (host && !host.online && now - host.lastSeen < HOST_GRACE) return host.lastSeen + HOST_GRACE;
@@ -549,6 +635,15 @@ export class Room {
         this.dirty = true;
         return;
       }
+      case "play": {
+        if (!host || this.playing || !PLAYS.includes(message.play)) return;
+        this.st.settings.play = message.play;
+        // (something else to play: whatever was under way is over)
+        this.st.match = null;
+        this.st.knockout = null;
+        this.dirty = true;
+        return;
+      }
       case "start": {
         if (!host || this.playing || this.st.ended) return;
         this.startRound(now);
@@ -561,6 +656,7 @@ export class Room {
         // (back to the lobby: a match or a knockout under way is over)
         this.st.match = null;
         this.st.knockout = null;
+        this.dismiss();
         this.st.inputs = {};
         this.st.inputUpdatedAt = {};
         this.dirty = true;
@@ -576,13 +672,99 @@ export class Room {
     }
   }
 
-  private startRound(now: number): void {
+  /** The computers go home. */
+  private dismiss(): void {
+    this.st.members = this.st.members.filter((member) => member.bot === undefined);
+  }
+
+  /** Computers in the empty places, as sharp as this. */
+  private fillUp(levels: readonly Level[], now: number): void {
+    levels.forEach((bot, index) => {
+      this.st.members.push({ id: `computer-${index + 1}`, name: "", role: "player", lang: "zh", online: true, joinedAt: now + index + 1, lastSeen: now, seat: this.freeSeat(), bot });
+    });
+  }
+
+  /** Practice (client practice.ts): play this level (levels.ts, 1 the first), its card first or straight on; null: whatever's picked, as in any room. */
+  playLevel(id: number | null, now: number, card = true): void {
+    const spec = id === null ? null : levelAt(id);
+    if (this.playing) return;
+    if (!spec || id === null) {
+      this.st.level = undefined;
+      this.st.levelEnd = null;
+      return;
+    }
+    this.st.level = id;
+    this.st.settings.play = spec.play;
+    this.st.crew = [...spec.rivals];
+    for (const member of this.st.members) if (person(member)) this.st.arenaVotes[member.id] = spec.arena;
+    this.st.knockout = null;
+    this.startRound(now, card);
+  }
+
+  /** The level being played, and who's playing it. */
+  private onLevel(): { spec: LevelSpec; me: string } | null {
+    const spec = this.st.level ? levelAt(this.st.level) : null;
+    const me = spec ? this.st.members.find((member) => person(member) && member.role === "player")?.id : undefined;
+    return spec && me ? { spec, me } : null;
+  }
+
+  /** Practice and the big screen's demo (client practice.ts): start a round, whoever the host is. */
+  begin(now: number): void {
+    if (!this.playing) this.startRound(now);
+  }
+
+  /** Where the room goes next: the place most people want, or, when nobody says, the next one round. */
+  private votedPlace(players: readonly Member[]): ArenaId {
+    const totals: Record<ArenaId, number> = { plaza: 0, metro: 0, gallery: 0, market: 0 };
+    for (const player of players) {
+      const vote = this.st.arenaVotes[player.id];
+      if (vote && ARENAS.includes(vote)) totals[vote]++;
+    }
+    const highest = Math.max(...Object.values(totals));
+    const leaders = ARENAS.filter((arena) => totals[arena] === highest);
+    // nobody voted: each round goes to the next arena, so a table sees all four
+    return highest === 0 ? ARENAS[this.st.round % ARENAS.length] : leaders[this.st.seed % leaders.length];
+  }
+
+  /** That place first, then the others by the room's dice. */
+  private placesFrom(first: ArenaId): ArenaId[] {
+    const rest = ARENAS.filter((place) => place !== first);
+    let pick = this.st.seed;
+    for (let index = rest.length - 1; index > 0; index--) {
+      pick = (pick * 48271) % 0x7fffffff;
+      const other = pick % (index + 1);
+      [rest[index], rest[other]] = [rest[other], rest[index]];
+    }
+    return [first, ...rest];
+  }
+
+  private startRound(now: number, card = true): void {
+    const play = this.st.settings.play ?? "classic";
+    // a knockout or a gauntlet under way: its next stage is for whoever's still in and still here (one who left is out)
+    let knockout = (play === "gauntlet" || (play === "classic" && this.st.settings.match)) && this.st.knockout && !this.st.knockout.done ? this.st.knockout : null;
+    const people = this.st.members.filter((item) => person(item) && item.online).sort((a, b) => a.joinedAt - b.joinedAt).slice(0, MAX_PLAYERS);
+    if (!people.length && !this.st.crew) return;
+    if (!knockout) {
+      this.dismiss();
+      const crew = play === "gauntlet" && !this.st.level ? undefined : this.st.crew;
+      this.fillUp(crew ?? (play === "gauntlet" ? gauntletLevels(people.length, this.st.seed + this.st.round) : fillLevels(play, people.length)), now);
+    }
+    if (knockout?.modes) {
+      // (whoever came in during a gauntlet takes over a computer that's still in it)
+      for (const late of people) {
+        if (knockout.alive.includes(late.id) || knockout.out[late.id] !== undefined) continue;
+        const at = knockout.alive.findIndex((owner) => this.member(owner)?.bot !== undefined);
+        if (at < 0) break;
+        const bot = this.member(knockout.alive[at])!;
+        knockout.alive[at] = late.id;
+        this.st.members = this.st.members.filter((member) => member !== bot);
+        late.seat = bot.seat;
+      }
+    }
     const online = this.st.members
       .filter((item) => item.role === "player" && item.online)
       .sort((a, b) => a.joinedAt - b.joinedAt)
       .slice(0, MAX_PLAYERS);
-    // a knockout under way: its next stage is for whoever's still in and still here (one who left is out)
-    let knockout = this.st.settings.match && this.st.knockout && !this.st.knockout.done ? this.st.knockout : null;
     let players = online;
     if (knockout) {
       const here = new Set(online.map((player) => player.id));
@@ -602,56 +784,57 @@ export class Room {
     this.st.seed = (this.st.seed * 48271 + now) % 0x7fffffff;
     this.st.inputs = {};
     this.st.inputUpdatedAt = {};
-    const totals: Record<ArenaId, number> = { plaza: 0, metro: 0, gallery: 0, market: 0 };
-    for (const player of players) {
-      const vote = this.st.arenaVotes[player.id];
-      if (vote && ARENAS.includes(vote)) totals[vote]++;
-    }
-    const highest = Math.max(...Object.values(totals));
-    const leaders = ARENAS.filter((arena) => totals[arena] === highest);
-    // nobody voted: each round goes to the next arena, so a table sees all four
-    const voted = highest === 0 ? ARENAS[this.st.round % ARENAS.length] : leaders[this.st.seed % leaders.length];
+    const voted = this.votedPlace(players);
     // a match or a knockout: its next place; a new one starts where the lobby picked, then goes where it
     // hasn't been. 4 or more players play a knockout, 2 or 3 a match of places
     const going = this.st.match && this.st.match.played < this.st.match.places.length ? this.st.match : null;
     let arena = voted;
-    if (!this.st.settings.match) {
-      this.st.match = null;
-      this.st.knockout = null;
-    } else if (knockout) {
+    if (knockout) {
       arena = knockout.places[knockout.played] ?? ARENAS[(this.st.round + knockout.played) % ARENAS.length];
       knockout.sizes = [...knockout.sizes.slice(0, knockout.played), players.length];
+      delete knockout.nextAt;
+    } else if (play === "gauntlet") {
+      const modes = gauntletModes(players.length, this.st.seed);
+      const places = this.placesFrom(voted);
+      // (a stage each, the four places in turn, never the same one twice running)
+      knockout = { places: modes.map((_, index) => places[index % places.length]), played: 0, sizes: [players.length], alive: players.map((player) => player.id), out: {}, last: null, champion: null, done: false, stats: {}, modes, gone: [] };
+      this.st.knockout = knockout;
+      this.st.match = null;
+    } else if (play !== "classic" || !this.st.settings.match) {
+      this.st.match = null;
+      this.st.knockout = null;
     } else if (going) arena = going.places[going.played];
-    else {
-      const rest = ARENAS.filter((place) => place !== voted);
-      let pick = this.st.seed;
-      for (let index = rest.length - 1; index > 0; index--) {
-        pick = (pick * 48271) % 0x7fffffff;
-        const other = pick % (index + 1);
-        [rest[index], rest[other]] = [rest[other], rest[index]];
-      }
-      if (players.length >= KNOCKOUT_FROM) {
-        const stages = knockoutPath(players.length).length - 1;
-        knockout = { places: [voted, ...rest].slice(0, stages), played: 0, sizes: [players.length], alive: players.map((player) => player.id), out: {}, last: null, champion: null, done: false, stats: {} };
-        this.st.knockout = knockout;
-        this.st.match = null;
-      } else {
-        this.st.match = { places: [voted, ...rest].slice(0, MATCH_PLACES), played: 0, totals: {}, stats: {} };
-        this.st.knockout = null;
-      }
+    else if (players.length >= KNOCKOUT_FROM) {
+      const stages = knockoutPath(players.length).length - 1;
+      knockout = { places: this.placesFrom(voted).slice(0, stages), played: 0, sizes: [players.length], alive: players.map((player) => player.id), out: {}, last: null, champion: null, done: false, stats: {} };
+      this.st.knockout = knockout;
+      this.st.match = null;
+    } else {
+      this.st.match = { places: this.placesFrom(voted).slice(0, MATCH_PLACES), played: 0, totals: {}, stats: {} };
+      this.st.knockout = null;
     }
+    const mode: Mode = knockout?.modes ? knockout.modes[knockout.played] ?? "classic" : play === "gauntlet" ? "classic" : play;
+    const cut = knockout ? cutOf(knockout, players.length) : undefined;
     // (a knockout's stage runs its whole time, the best few go through, whatever their points; it
     // knows its cut: a dead tie across it when time's up plays overtime)
     // (and everyone here who isn't in it, out or come too late, plays it as a trickster: Steve, 2026-12-02)
-    const tricksters = knockout ? online.filter((member) => !players.includes(member)) : [];
+    const tricksters = knockout ? online.filter((member) => person(member) && !players.includes(member)) : [];
+    const level = this.onLevel();
+    this.st.levelEnd = null;
     this.st.game = createMatch(players.map((player) => ({ id: player.id, name: player.name })), now, this.st.seed, arena, {
       scoreToWin: knockout ? null : SCORE_TO_WIN,
-      readyMs: this.st.test ? this.st.test.readyMs ?? 0 : READY_MS,
-      ...(knockout ? { cut: knockoutCut(players.length) } : {}),
+      readyMs: this.st.test ? this.st.test.readyMs ?? 0 : READY_MS + (card && (mode !== "classic" || knockout?.modes || level) ? CARD_MS : 0),
+      ...(mode !== "classic" ? { mode, keep: cut ?? 1 } : cut !== undefined ? { cut } : {}),
+      ...(knockout?.modes ? stageRules(mode, players.length) : {}),
+      // (a level's own rules; its walk across goes on until as many are home as get through)
+      ...(level && !knockout ? { ...levelRules(level.spec, level.me), ...(mode === "statues" && level.spec.goals[0].k === "top" ? { keep: level.spec.goals[0].n } : {}) } : {}),
       ...(tricksters.length ? { tricksters: tricksters.map((member) => ({ id: member.id, name: member.name })) } : {}),
-      ...(this.st.test?.overtimeMs ? { overtimeMs: this.st.test.overtimeMs } : {})
+      ...(this.st.test?.overtimeMs ? { overtimeMs: this.st.test.overtimeMs } : {}),
+      // (a test's short round: the dumpling's have no clock, so its fuse is as short)
+      ...(this.st.test?.roundMs ? { fuseMs: this.st.test.roundMs } : {})
     });
     const test = this.st.test;
+    if (test?.first) this.st.game.first = people[0].id;
     if (test?.roundMs) this.st.game.endsAt = this.st.game.startedAt + test.roundMs;
     if (test?.duel) {
       const [one, two] = players.map((player) => characterForOwner(this.st.game!, player.id)!);
@@ -688,18 +871,24 @@ export class Room {
         delete this.st.inputUpdatedAt[id];
       }
     }
-    const before = game.nextEventId;
-    const next = advanceMatch(game, now, this.st.inputs);
+    this.look(now);
+    const before = this.st.game!.nextEventId;
+    let next = advanceMatch(this.st.game!, now, this.st.inputs);
+    const level = this.onLevel();
+    if (level && level.spec.play !== "gauntlet") next = this.judged(level, next, now);
     this.st.game = next;
-    if (next.events.some((event) => event.id >= before && (event.t === "tag" || event.t === "over" || event.t === "hide"))) this.dirty = true;
+    if (next.events.some((event) => event.id >= before && WORTH_KEEPING.has(event.t))) this.dirty = true;
     if (next.phase === "over") {
       this.st.inputs = {};
       this.st.inputUpdatedAt = {};
       this.st.result = {
         round: this.st.round,
         winnerId: next.winnerId,
-        penalty: this.st.settings.penalties ? roundPenalty(next) : null,
-        awards: roundAwards(next),
+        penalty: null,
+        // (the round's nicknames go by 混战's points and punches)
+        awards: (next.mode ?? "classic") === "classic" ? roundAwards(next) : [],
+        ...((next.mode ?? "classic") !== "classic" ? { mode: next.mode } : {}),
+        ...((next.mode ?? "classic") !== "classic" || this.st.knockout?.modes ? { order: stageRanking(next).map((owner) => ({ owner, n: decidedBy(next, owner) })) } : {}),
         spottedBy: next.spottedBy ?? {},
         ...(next.overtimeAt !== undefined ? { overtime: true } : {}),
         ...(next.characters.some((body) => body.kind === "trickster")
@@ -725,30 +914,104 @@ export class Room {
       const knockout = this.st.knockout;
       if (knockout && !knockout.done) {
         const order = stageRanking(next);
-        const through = knockoutCut(order.length);
+        const through = cutOf(knockout, order.length);
         const stage = knockout.played + 1;
-        knockout.alive = order.slice(0, through);
-        for (const owner of order.slice(through)) knockout.out[owner] = stage;
-        knockout.last = { order, through };
+        // (in a gauntlet each of the people still here comes back once, in a computer's place)
+        const { alive, back } = knockout.modes
+          ? comebacks(order, through, (owner) => this.member(owner)?.bot !== undefined, (owner) => !!knockout.spent?.includes(owner) || !this.member(owner)?.online)
+          : { alive: order.slice(0, through), back: [] };
+        const out = order.filter((owner) => !alive.includes(owner));
+        knockout.alive = alive;
+        for (const owner of out) knockout.out[owner] = stage;
+        knockout.last = { order, through, ...(back.length ? { back } : {}) };
         knockout.played = stage;
-        addUp(knockout.stats, next);
+        if (back.length) knockout.spent = [...(knockout.spent ?? []), ...back.map((item) => item.who)];
+        if (knockout.modes) {
+          knockout.gone = [...out, ...(knockout.gone ?? [])];
+          // (every person is out: the computers don't play on for nobody, and the best of them has won)
+          if (through > 1 && !knockout.alive.some((owner) => this.member(owner)?.bot === undefined)) {
+            knockout.champion = order[0];
+            knockout.done = true;
+          } else if (through > 1) knockout.nextAt = now + NEXT_STAGE_MS;
+        } else addUp(knockout.stats, next);
         if (through <= 1) {
           knockout.champion = order[0] ?? null;
           knockout.done = true;
         }
         // (the stage's crown is its best, ties and all decided, if they scored; the final's is its champion's)
         const best = order[0] ? characterForOwner(next, order[0]) : undefined;
-        this.st.result.winnerId = knockout.done || (best?.score ?? 0) > 0 ? order[0] ?? null : null;
+        this.st.result.winnerId = knockout.done || knockout.modes || (best?.score ?? 0) > 0 ? order[0] ?? null : null;
       }
+      if (level && level.spec.play === "gauntlet" && knockout?.done) {
+        const place = this.finalTable(knockout).findIndex((item) => item.owner === level.me) + 1;
+        const goals = judgeGauntlet(level.spec, knockout.alive.length, place || knockout.sizes[0], knockout.champion === level.me);
+        this.st.levelEnd = { goals, ...starsOf(goals) };
+      }
+      if (this.st.settings.penalties) this.st.result.penalty = this.penaltyFor(next);
       this.dirty = true;
     }
+  }
+
+  /** A level, a step on: over the moment it's won or lost (one about not being found: when its time is up), and what it came to. */
+  private judged({ spec, me }: { spec: LevelSpec; me: string }, game: MatchState, now: number): MatchState {
+    const goals = judge(spec, game, me, now);
+    let next = game;
+    if (game.phase === "playing") {
+      const so = settled(goals);
+      if (so) next = callRound(game, so === "through" ? me : null);
+    } else if (isLimit(goals[0].k)) {
+      // (held out to the end: it's theirs, whoever has the most points)
+      next = { ...game, winnerId: goals[0].state === "lost" ? null : me };
+    }
+    if (next.phase === "over") {
+      const last = judge(spec, next, me, now);
+      this.st.levelEnd = { goals: last, ...starsOf(last) };
+      // (got through, if not first of everyone: the last shot is theirs all the same)
+      if (this.st.levelEnd.passed && next.winnerId !== me) next = { ...next, winnerId: me };
+    }
+    return next;
+  }
+
+  /** Who drinks: 混战's most spotted; in a gauntlet, the people who didn't make it through (coming back costs a sip); in the other modes, the last of the people. */
+  private penaltyFor(game: MatchState): Penalty | null {
+    const knockout = this.st.knockout;
+    const mode = game.mode ?? "classic";
+    if (!knockout?.modes && mode === "classic") return roundPenalty(game);
+    const people = (owners: readonly string[]) => owners.filter((owner) => {
+      const member = this.member(owner);
+      return member && person(member);
+    });
+    if (knockout?.modes) {
+      const who = people(knockout.last?.order.slice(knockout.last.through) ?? []);
+      return who.length ? { kind: "out", who, times: 0 } : null;
+    }
+    const order = people(stageRanking(game));
+    return order.length > 1 || (order.length && game.winnerId !== order[0]) ? { kind: "last", who: order.slice(-1), times: 0 } : null;
+  }
+
+  /** The computers look about them, once a step, and do what they'd do. */
+  private look(now: number): void {
+    if (now - this.lookedAt < SIMULATION_STEP_MS * 0.8) return;
+    this.lookedAt = now;
+    const who = this.st.members.flatMap((member) => (member.bot !== undefined && this.inRound(member.id) ? [{ id: member.id, level: member.bot }] : []));
+    if (!who.length) return;
+    this.computers.think(this.st.game!, who, {
+      move: (id, stick) => this.setInput(id, stick, now),
+      act: (id, what) => {
+        if (this.st.game?.phase === "playing") this.st.game = (what === "punch" ? startPunch : startDistract)(this.st.game, id, now);
+      }
+    }, now);
   }
 
   view(id: string, role: Role, now = Date.now()): RoomView {
     const me = this.member(id);
     const game = this.st.game;
     const asPlayer = role === "player" && me?.role === "player";
-    const nameOf = (owner: string | null) => (owner ? this.member(owner)?.name ?? null : null);
+    // (a computer goes by its flavour, in the language of whoever's looking)
+    const nameOf = (owner: string | null) => {
+      const member = this.member(owner);
+      return !member ? null : member.bot !== undefined ? COMPUTER_NAMES[me?.lang ?? "zh"][member.seat ?? 0] : member.name;
+    };
     const seatOf = (owner: string | null | undefined) => this.seatOf(owner) ?? 0;
     // (a round numbers its events from one: on a screen they go on from the round before's, or the
     // screens of a second round would wait for a number past the first round's last, as they did)
@@ -757,7 +1020,8 @@ export class Room {
     const knockout = this.st.knockout ?? null;
     // a knockout's stage: where everyone in it stands (live while it's on; once over, as it ended)
     const staged = knockout && game ? (game.phase === "playing" ? stageRanking(game) : knockout.last?.order ?? []) : [];
-    const cut = staged.length ? (game?.phase === "playing" ? knockoutCut(staged.length) : knockout?.last?.through ?? 0) : 0;
+    const cut = staged.length ? (game?.phase === "playing" ? cutOf(knockout, staged.length) : knockout?.last?.through ?? 0) : 0;
+    const mode: Mode = game?.mode ?? "classic";
     const players = this.st.members
       .filter((member) => member.role === "player")
       .sort((a, b) => a.joinedAt - b.joinedAt)
@@ -766,14 +1030,21 @@ export class Room {
         const rank = staged.indexOf(member.id);
         const out = knockout?.out[member.id];
         return {
-          ...(rank >= 0 ? { rank: rank + 1, through: rank < cut } : {}),
+          ...(rank >= 0 ? { rank: rank + 1, through: game?.phase === "over" && knockout?.modes ? knockout.alive.includes(member.id) : rank < cut } : {}),
           ...(out !== undefined ? { out } : {}),
-          ...(body?.kind === "trickster" ? { trickster: body.fooled ?? 0 } : {}),
-          name: member.name,
+          ...(body?.kind === "trickster" && !game?.roster?.includes(member.id) ? { trickster: body.fooled ?? 0 } : {}),
+          ...(member.bot !== undefined ? { bot: true as const } : {}),
+          ...(game?.hot && game.roster?.includes(member.id) ? { lives: game.hot.lives[member.id] ?? 0 } : {}),
+          ...(game?.crown && game.roster?.includes(member.id) ? { kept: Math.floor((game.crown.kept[member.id] ?? 0) / 100) } : {}),
+          ...(game?.statues && game.roster?.includes(member.id) ? { laps: game.home?.includes(member.id) ? game.statues.laps : body?.score ?? 0 } : {}),
+          ...(game?.fallen?.includes(member.id) ? { fallen: true as const } : {}),
+          ...(game?.home?.includes(member.id) ? { home: game.home.indexOf(member.id) + 1 } : {}),
+          name: nameOf(member.id) ?? "",
           seat: member.seat ?? 0,
           online: member.online,
           host: member.id === this.st.hostId,
-          inRound: body?.kind === "player",
+          // (in the other modes whoever began it is in it to the end: out, or home, all the same)
+          inRound: game?.roster ? game.roster.includes(member.id) : body?.kind === "player",
           you: asPlayer && member.id === id,
           score: body?.score ?? 0,
           tagged: body?.tagged ?? 0,
@@ -799,6 +1070,8 @@ export class Room {
       gameView = {
         phase: game.phase,
         arena: game.arena,
+        mode,
+        ...this.modeView(game, id, asPlayer, nameOf, now),
         drift: driftAt(game, now),
         moment: (() => {
           const moment = game.phase === "playing" ? momentAt(game, now) : null;
@@ -835,6 +1108,7 @@ export class Room {
         // (still while everyone gets ready)
         remainingMs: game.phase === "playing" ? Math.max(0, game.endsAt - Math.max(now, game.startedAt)) : 0,
         readyMs: game.phase === "playing" ? Math.max(0, game.startedAt - now) : 0,
+        intoMs: now - game.startedAt,
         scoreToWin: game.scoreToWin === undefined ? SCORE_TO_WIN : game.scoreToWin,
         thinning: game.phase === "playing" && game.endsAt - game.startedAt >= THIN_MS * 2 && now >= game.endsAt - THIN_MS,
         overtime: game.phase === "playing" && game.overtimeAt !== undefined ? { sinceMs: Math.max(0, now - game.overtimeAt) } : null,
@@ -858,7 +1132,7 @@ export class Room {
           if (game.phase === "over" && character.kind !== "npc") {
             avatar.n = nameOf(character.ownerId) ?? character.name;
             avatar.s = seatOf(character.ownerId);
-            if (character.kind === "trickster") avatar.k = 1;
+            if (character.kind === "trickster" && !game.roster?.includes(character.ownerId ?? "")) avatar.k = 1;
             if (character.ownerId === game.winnerId) {
               avatar.w = 1;
               avatar.p = "dance";
@@ -892,6 +1166,21 @@ export class Room {
             const whom = nameOf(event.target);
             if (whom) Object.assign(item, { whom, whomSeat: seatOf(event.target) });
           }
+          // (the other modes: who did it to whom is said by name, on every screen, but never which body, unless
+          // it's plain to see: one that goes off, glints, sneezes, moves too late or goes down for nothing)
+          if (NAMED.has(event.t)) {
+            const who = nameOf(event.actor);
+            if (who) Object.assign(item, { who, whoSeat: seatOf(event.actor) });
+            const whom = nameOf(event.target);
+            if (whom) Object.assign(item, { whom, whomSeat: seatOf(event.target) });
+          }
+          if (event.t === "shove" && (item.onYou || item.byYou)) {
+            const owner = item.onYou ? event.actor : event.target;
+            const other = nameOf(owner);
+            if (other) Object.assign(item, { name: other, nameSeat: seatOf(owner) });
+          }
+          if (event.body !== undefined) item.body = event.body;
+          if (event.n !== undefined) item.n = event.n;
           if (event.ended) item.ended = event.ended;
           // (which stall was tasted is for everyone; who tasted it, only for them)
           if (event.stall !== undefined) item.stall = event.stall;
@@ -900,9 +1189,10 @@ export class Room {
         me: mine
           ? {
               ...(mine.kind === "trickster" ? { trickster: true } : {}),
+              ...(game.hot?.holder === id && game.phase === "playing" ? { heat: r2(heatOf(game, now)), lean: ((lean) => (lean === null ? null : r2(lean)))(leanOf(game, now)) } : {}),
               punchReadyAt: mine.cooldownUntil,
               blendReadyAt: mine.blendCooldownUntil,
-              maxSpeed: r2(characterMaxSpeed(mine, game.arena, now)),
+              maxSpeed: r2(modeSpeed(game, id, characterMaxSpeed(mine, game.arena, now))),
               distracts: mine.distracts ?? 0,
               switches: mine.switches ?? 0,
               canPull:
@@ -924,8 +1214,8 @@ export class Room {
     // a knockout: the stage on (or, once a round is over, the one just played)
     const koStage = knockout ? Math.max(1, knockout.played + (game?.phase === "playing" ? 1 : 0)) : 0;
     const koPlayers = knockout ? knockout.sizes[koStage - 1] ?? knockout.alive.length : 0;
-    const koThrough = knockoutCut(koPlayers);
-    const koPath = knockout ? [...knockout.sizes.slice(0, koStage - 1), ...knockoutPath(koPlayers)] : [];
+    const koThrough = cutOf(knockout, koPlayers);
+    const koPath = knockout ? [...knockout.sizes.slice(0, koStage - 1), ...(knockout.modes ? gauntletPath(koPlayers) : knockoutPath(koPlayers))] : [];
     const knockoutView = knockout
       ? {
           stage: koStage,
@@ -934,12 +1224,36 @@ export class Room {
           final: koThrough <= 1,
           path: koPath,
           out: asPlayer ? knockout.out[id] ?? null : null,
-          done: knockout.done
+          done: knockout.done,
+          ...(knockout.modes ? { modes: knockout.modes.slice(0, Math.max(1, koPath.length - 1)) } : {}),
+          // (this phone's player, still in: whether they can still come back once, while there are computers to take from)
+          ...(knockout.modes && asPlayer && !knockout.done && knockout.alive.includes(id) && koThrough > 1 && knockout.alive.some((owner) => this.member(owner)?.bot !== undefined)
+            ? { spare: !knockout.spent?.includes(id) }
+            : {})
         }
       : null;
-    const koYou = (): "through" | "out" | "champion" | null => {
+    const place = (owner: string, more: Partial<PlaceView> & { n: number }): PlaceView => ({
+      name: nameOf(owner) ?? "?",
+      seat: seatOf(owner),
+      you: asPlayer && owner === id,
+      ...(this.member(owner)?.bot !== undefined ? { bot: true as const } : {}),
+      ...more
+    });
+    /** where someone came in the round just over; in a gauntlet's stage, whether they go on, and who came back in whose place */
+    const stood = (item: { owner: string; n: number }, index: number): PlaceView => {
+      const swap = knockout?.last?.back?.find((other) => other.who === item.owner || other.from === item.owner);
+      return place(item.owner, {
+        n: item.n,
+        ...(knockout?.last ? { through: knockout.modes ? knockout.alive.includes(item.owner) : index < knockout.last.through } : {}),
+        ...(swap ? { swap: nameOf(swap.who === item.owner ? swap.from : swap.who) ?? "?" } : {})
+      });
+    };
+    // (淘汰挑战赛: only whoever drew a punch, there's enough to read)
+    const tricked = (item: { fooled: number }) => item.fooled > 0 || !knockout?.modes;
+    const koYou = (): "through" | "back" | "out" | "champion" | null => {
       if (!knockout || !asPlayer || !knockout.last?.order.includes(id)) return null;
       if (knockout.champion === id) return "champion";
+      if (knockout.last.back?.some((item) => item.who === id)) return "back";
       return knockout.alive.includes(id) ? "through" : "out";
     };
     return {
@@ -954,13 +1268,16 @@ export class Room {
       screens: this.st.members.filter((member) => member.role === "screen" && member.online).length,
       speakers: this.st.members.filter((member) => member.role === "screen" && member.online && member.heard).length,
       stage: this.st.members.some((member) => member.role === "screen" && member.online && !!member.stage),
-      settings: { penalties: this.st.settings.penalties, custom: this.st.settings.custom, match: this.st.settings.match !== false },
+      settings: { penalties: this.st.settings.penalties, custom: this.st.settings.custom, match: this.st.settings.match !== false, play: this.st.settings.play ?? "classic" },
       match: matchView,
       knockout: knockoutView,
+      ...(this.st.level && asPlayer ? { level: this.levelView(id, now) } : {}),
       game: gameView,
       result: result
         ? {
             round: result.round,
+            mode: result.mode ?? "classic",
+            ...(result.order ? { board: result.order.map(stood) } : {}),
             winner: nameOf(result.winnerId),
             winnerSeat: result.winnerId ? seatOf(result.winnerId) : null,
             youWon: asPlayer && result.winnerId === id,
@@ -968,7 +1285,7 @@ export class Room {
               ? { kind: result.penalty.kind, who: result.penalty.who.map((owner) => nameOf(owner) ?? "?"), seats: result.penalty.who.map(seatOf), times: result.penalty.times }
               : null,
             overtime: !!result.overtime,
-            ...(result.tricksters ? { tricksters: result.tricksters.map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), n: item.fooled, you: asPlayer && item.owner === id })) } : {}),
+            ...(result.tricksters?.some(tricked) ? { tricksters: result.tricksters.filter(tricked).map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), n: item.fooled, you: asPlayer && item.owner === id })) } : {}),
             awards: (result.awards ?? []).map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), award: item.award, you: asPlayer && item.owner === id })),
             mine: asPlayer ? tallies(result.spottedBy ?? {}, id, nameOf, seatOf) : null,
             match: match
@@ -992,17 +1309,22 @@ export class Room {
                     you: koYou(),
                     next: knockout.done ? null : knockout.places[knockout.played] ?? null,
                     nextPlayers: knockout.done ? 0 : knockout.alive.length,
+                    ...(knockout.modes
+                      ? knockout.done
+                        ? { table: this.finalTable(knockout).map((item) => place(item.owner, { n: item.n, ...(item.out ? { out: item.out } : {}) })) }
+                        : { nextMode: knockout.modes[knockout.played] ?? "classic", ...(knockout.nextAt ? { nextInMs: Math.max(0, knockout.nextAt - now) } : {}) }
+                      : {}),
                     // (everyone else here plays the next stage as a trickster)
                     nextTricksters: knockout.done
                       ? 0
                       : Math.min(
-                          this.st.members.filter((member) => member.role === "player" && member.online && !knockout.alive.includes(member.id)).length,
+                          this.st.members.filter((member) => person(member) && member.online && !knockout.alive.includes(member.id)).length,
                           Math.max(0, MAX_PLAYERS - knockout.alive.length)
                         ),
                     done: knockout.done,
                     champion: nameOf(knockout.champion),
                     championSeat: knockout.champion ? seatOf(knockout.champion) : null,
-                    awards: knockout.done ? matchAwards(knockout.stats).map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), award: item.award, you: asPlayer && item.owner === id })) : []
+                    awards: knockout.done && !knockout.modes ? matchAwards(knockout.stats).map((item) => ({ name: nameOf(item.owner) ?? "?", seat: seatOf(item.owner), award: item.award, you: asPlayer && item.owner === id })) : []
                   }
                 : null
           }
@@ -1012,9 +1334,48 @@ export class Room {
     };
   }
 
+  /** The level that's on, for whoever's playing it. */
+  private levelView(id: string, now: number): LevelView | undefined {
+    const spec = levelAt(this.st.level ?? 0);
+    if (!spec) return undefined;
+    const { game, knockout, levelEnd } = this.st;
+    const goals = levelEnd?.goals ?? (spec.play === "gauntlet" ? judgeGauntlet(spec, knockout?.alive.length ?? GAUNTLET_SEATS, null, false) : game ? judge(spec, game, id, Math.max(now, game.startedAt)) : spec.goals.map((goal) => ({ ...goal, have: 0, state: "open" as const })));
+    const fists = game?.fists?.[id];
+    const hearts = heartsLeft(spec, game, id);
+    return {
+      id: this.st.level!,
+      goals,
+      twists: spec.twists ?? [],
+      ...(hearts !== null ? { hearts } : {}),
+      ...(fists !== undefined ? { fists } : {}),
+      ...(spec.look !== undefined ? { look: spec.look } : {}),
+      ...(levelEnd ? { end: { passed: levelEnd.passed, stars: levelEnd.stars } } : {})
+    };
+  }
+
+  /** 淘汰挑战赛, all over: everyone in it, the champion first, then the last out first; `n`: their place. */
+  private finalTable(knockout: Knockout): { owner: string; n: number; out?: number }[] {
+    const rest = [...knockout.alive.filter((owner) => owner !== knockout.champion), ...(knockout.gone ?? []).filter((owner) => owner !== knockout.champion && !knockout.alive.includes(owner))];
+    return [...(knockout.champion ? [knockout.champion] : []), ...rest].map((owner, index) => ({ owner, n: index + 1, ...(knockout.out[owner] ? { out: knockout.out[owner] } : {}) }));
+  }
+
+  /** What the round's mode shows: whose hands the dumpling is in, who wears the crown (names, never bodies), what the big dumpling is doing. */
+  private modeView(game: MatchState, id: string, asPlayer: boolean, nameOf: (owner: string | null) => string | null, now: number): Partial<GameView> {
+    const at = Math.max(now, game.startedAt);
+    const whose = (owner: string | null) => ({ name: nameOf(owner), seat: this.seatOf(owner) ?? 0, you: asPlayer && owner === id });
+    if (game.hot) {
+      const { holder, fuseAt, lasts } = game.hot;
+      return { keep: game.keep ?? 1, hot: { ...whose(holder), leftMs: holder ? Math.max(0, fuseAt - now) : 0, lastsMs: lasts, body: glowOf(game, now), lives: game.hot.began ?? livesFor(game.roster?.length ?? 2) } };
+    }
+    if (game.crown) return { keep: game.keep ?? 1, crown: { ...whose(game.crown.holder), goalMs: game.crown.goal } };
+    if (!game.statues) return {};
+    const beat = statueBeat(game.seed, game.startedAt, at, game.statues.quick);
+    return { keep: game.keep ?? 1, beat: { phase: beat.phase, n: beat.n, sinceMs: at - beat.since, ...(beat.phase === "call" ? { callMs: beat.endsAt - beat.since } : {}), laps: game.statues.laps } };
+  }
+
   expired(now: number): boolean {
     if (this.st.members.length === 0) return now - this.st.createdAt > EMPTY_TTL_MS && now - this.st.lastActivityAt > EMPTY_TTL_MS;
-    return this.st.members.every((member) => !member.online) && now - this.st.lastActivityAt > ROOM_TTL_MS;
+    return this.st.members.every((member) => !member.online || member.bot !== undefined) && now - this.st.lastActivityAt > ROOM_TTL_MS;
   }
 
   setInput(id: string, vector: Vector, now: number): void {

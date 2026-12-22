@@ -69,7 +69,7 @@ test("the people's file is one skinned wardrobe, packed, with nothing from outsi
 });
 
 test("pictures are WebP and within their budgets", () => {
-  const budget = (name: string) => (name === "crowd-toys.glb" ? 260_000 : name === "crowd-clips.bin" ? 90_000 : name.endsWith(".glb.gz") ? 300_000 : name.startsWith("thumb-") ? 44_000 : name.startsWith("how-") ? 60_000 : name === "share.jpg" ? 140_000 : name.endsWith("-floor.webp") ? 12_000 : 24_000);
+  const budget = (name: string) => (name === "crowd-toys.glb" ? 260_000 : name === "crowd-clips.bin" ? 90_000 : name.endsWith(".glb.gz") ? 300_000 : name.startsWith("thumb-") ? 44_000 : name.startsWith("how-") ? 60_000 : name.startsWith("map-") ? 50_000 : name === "share.jpg" ? 140_000 : name.endsWith("-floor.webp") ? 12_000 : 24_000);
   for (const [name, size] of Object.entries(sizes)) {
     // (a link's picture is a JPEG: chat apps don't all read WebP)
     assert.ok(/\.(webp|glb|glb\.gz)$/.test(name) || name === "crowd-clips.bin" || name === "share.jpg", `${name}: art ships as WebP or GLB (and the clips packed)`);
@@ -80,7 +80,8 @@ test("pictures are WebP and within their budgets", () => {
     }
   }
   const total = Object.values(sizes).reduce((sum, size) => sum + size, 0);
-  assert.ok(total < 1_750_000, `all the art is ${total} bytes`);
+  // (all of it together, though no screen loads more than the place it's at and the films it shows)
+  assert.ok(total < 2_000_000, `all the art is ${total} bytes`);
 });
 
 test("the announcer's calls are MP3s, small, all seventeen there, and credited", () => {
@@ -98,7 +99,7 @@ test("the announcer's calls are MP3s, small, all seventeen there, and credited",
 
 test("every art file is credited on the credits page and in DESIGN.md", () => {
   for (const name of Object.keys(sizes)) {
-    const listed = name.startsWith("thumb-") ? "thumb-*.webp" : name.startsWith("how-") ? "how-*.webp" : name.endsWith("-floor.webp") ? "*-floor.webp" : name;
+    const listed = name.startsWith("thumb-") ? "thumb-*.webp" : name.startsWith("how-") ? "how-*.webp" : name.startsWith("map-") ? "map-*.webp" : name.endsWith("-floor.webp") ? "*-floor.webp" : name;
     assert.ok(credits.includes(listed), `${name} is on the credits page`);
     assert.ok(design.includes(listed), `${name} is in DESIGN.md`);
   }

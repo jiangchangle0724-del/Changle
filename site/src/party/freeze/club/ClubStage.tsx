@@ -3,7 +3,8 @@
  * everyone's name under their feet. In the hold each of them is a button: a tap or a flick pushes
  * them over, another tap stands them up again. With no graphics chip, or one too slow for it, the
  * drawn club (Drawn.tsx) takes the same place with the same names and buttons, so nothing in the
- * game depends on the 3D.
+ * game depends on the 3D. It's also what everyone sees first: the 3D is 200 KB and a second or two of
+ * getting ready, and fades in over it.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { reduced } from "../../../lib/anim";
@@ -65,6 +66,9 @@ type Props = {
 const SLOW_MS = 42;
 const WATCH_MS = 1800;
 const WATCH_FRAMES = 14;
+/** the drawn club stays under the 3D while that fades in (club.css, --dur-emphasis) */
+const FADE_MS = 600;
+const nothing = () => {};
 
 type Mode = "3d" | "drawn";
 let known: Mode | null = null;
@@ -73,6 +77,12 @@ export function ClubStage(p: Props) {
   // (asked once a page: making and dropping a context each round would cost a phone some)
   const [mode, setMode] = useState<Mode>(() => (known ??= wants3d() ? "3d" : "drawn"));
   const [ready, setReady] = useState(false);
+  const [under, setUnder] = useState(true);
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.setTimeout(() => setUnder(false), FADE_MS);
+    return () => window.clearTimeout(id);
+  }, [ready]);
   const props = useMemo(
     () =>
       propsOf(
@@ -88,26 +98,31 @@ export function ClubStage(p: Props) {
   const [tags, setTags] = useState<Tag[]>([]);
   const put = useRef<(t: Tag[]) => void>(() => {});
   const club = useRef<Club | null>(null);
+  /** the names go by whichever club is seen: the drawn one until the 3D stands */
+  const drawn = (names: (t: Tag[]) => void) => <Drawn guests={guests} show={p.show} lit={p.lit} cut={p.cut} wide={!!p.wide} view={p.view} box={box} onTags={names} />;
   // (two layers, not one inside the other: the club is behind the page, the names and buttons over it)
   return (
     <>
       <div className={`fz-club is-${mode} ${p.wide ? "is-wide" : ""} ${ready || mode === "drawn" ? "is-ready" : ""}`} ref={box} role="img" aria-label={p.label}>
         {mode === "3d" ? (
-          <Live
-            {...p}
-            guests3={guests}
-            box={box}
-            club={club}
-            put={put}
-            onTags={setTags}
-            onReady={() => setReady(true)}
-            onFail={() => {
-              known = "drawn";
-              setMode("drawn");
-            }}
-          />
+          <>
+            {under && drawn(ready ? nothing : setTags)}
+            <Live
+              {...p}
+              guests3={guests}
+              box={box}
+              club={club}
+              put={put}
+              onTags={setTags}
+              onReady={() => setReady(true)}
+              onFail={() => {
+                known = "drawn";
+                setMode("drawn");
+              }}
+            />
+          </>
         ) : (
-          <Drawn guests={guests} show={p.show} lit={p.lit} cut={p.cut} wide={!!p.wide} view={p.view} box={box} onTags={setTags} />
+          drawn(setTags)
         )}
       </div>
       <Names {...p} tags={tags} put={put} club={club} />

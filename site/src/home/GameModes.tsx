@@ -170,7 +170,7 @@ function Modes({
               <strong>{tr(words.quickStart)}</strong>
               <small>
                 {need === (g.solo?.min ?? g.minPlayers)
-                  ? fill(tr(words.quickStartHint), { n: quickSeats(g, seats) })
+                  ? tr(g.unnamed ?? { zh: fill(words.quickStartHint.zh, { n: quickSeats(g, seats) }), en: fill(words.quickStartHint.en, { n: quickSeats(g, seats) }) })
                   : fill(tr(words.quickStartFill), { k: quickSeats(g, seats) - ((g.solo?.min ?? g.minPlayers) - need) })}
               </small>
             </span>
@@ -218,6 +218,16 @@ function Modes({
           <span>
             <strong>{zh ? "这台手机投屏到电视" : "Cast this phone to the TV"}</strong>
             <small>{zh ? "横过来投屏，电视放整场戏和配乐，这台手机不参加" : "Turn it sideways and cast it: the TV shows the whole show with its music. This phone doesn't play."}</small>
+          </span>
+        </button>
+      )}
+      {/* already at a big screen: it can be the table's, for any game played online (Punchline and Drama say it their own way above) */}
+      {!phoneHere && g.id !== "punchline" && g.id !== "drama" && (ONLINE_GAMES as readonly string[]).includes(g.id) && (
+        <button type="button" className="mode-btn" onClick={bigScreen}>
+          <Tv size={22} />
+          <span>
+            <strong>{zh ? "这块屏幕当大屏" : "Use this as the big screen"}</strong>
+            <small>{zh ? "接上电视更好，大家扫码入座，用手机玩" : "Better on a TV. Everyone scans to sit down and plays on their phone"}</small>
           </span>
         </button>
       )}

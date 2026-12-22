@@ -6,12 +6,13 @@
 // theatre's drill, counted big in the middle of the screen.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, DRILL_MS, DRILL_WINDOW, PUNCH_WINDUP_MS, SPOT_MS, THIN_MS, runCall, type ArenaId, type TagCall } from "../../engine";
+import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, DRILL_MS, DRILL_WINDOW, MATCH_MS, PUNCH_WINDUP_MS, SPOT_MS, THIN_MS, runCall, type ArenaId, type Mode, type TagCall } from "../../engine";
 import type { AvatarView, AwardView, EventView, GameView, RoomView } from "../../room/protocol";
 import { other, t, type Key } from "../i18n";
 import { callQueue } from "../callQueue";
 import type { DangoMood } from "../dango";
 import { freshEvents } from "../fresh";
+import { wallNow } from "../now";
 import { buzz, installAudioUnlock, loadVoices, say, setMusicMood, sfx, startMusic, stopMusic, type MusicMood } from "../sound";
 import { Icon, type IconName } from "./chrome";
 import { Dango, seatStyle } from "./Dango";
@@ -158,7 +159,25 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
 /** a screen that shows a round within this long of its start opens on the camera's sweep (Arena3D) */
 export const INTRO_WINDOW_MS = 2_500;
 
-type Blow = Exclude<EventView["t"], "bite" | "feast" | "decoy" | "lights" | "overtime" | "fooled">;
+type Blow = "tag" | "foul" | "swing" | "hide" | "blast" | "bike" | "over";
+/** what each event does to whoever it happened to: a blow, and which kind (missing: nothing anyone falls from) */
+const BLOWS: Partial<Record<EventView["t"], Blow>> = {
+  tag: "tag",
+  foul: "foul",
+  // (a punch a trickster drew falls just as a punch on a passer-by does)
+  fooled: "foul",
+  swing: "swing",
+  hide: "hide",
+  blast: "blast",
+  bike: "bike",
+  over: "over",
+  // (the other ways to play: handed on or taken as a tag is; knocked down for nothing, or seen moving; 砰！ has its own shake)
+  hot: "tag",
+  crown: "tag",
+  shove: "foul",
+  caught: "foul",
+  boom: "blast"
+};
 
 /**
  * What the arena shows of the round's events: the latest blow (the shake, how a body falls), and the
@@ -172,12 +191,12 @@ export function arenaEvents(game: GameView): { impactId: number; impactType: Blo
     const event = game.events[index];
     if (event.t === "bite") bite ??= event;
     else if (event.t === "feast") feast = bite ? feast : event.id;
-    else if (event.t !== "decoy" && event.t !== "lights" && event.t !== "overtime") blow ??= event;
+    // (the dumpling or the crown landing out of nowhere is no blow)
+    else if (BLOWS[event.t] && !((event.t === "hot" || event.t === "crown") && !event.who)) blow ??= event;
   }
   return {
     impactId: blow?.id ?? 0,
-    // (a punch a trickster drew falls just as a punch on a passer-by does)
-    impactType: (blow?.t === "fooled" ? "foul" : blow?.t ?? "swing") as Blow,
+    impactType: (blow && BLOWS[blow.t]) ?? "swing",
     flash: bite ? { id: bite.id, stall: bite.stall ?? 0, feast: feast > bite.id } : null
   };
 }
@@ -207,9 +226,9 @@ export function useThinningNews(game: GameView): boolean {
   const since = useRef<number | null>(null);
   const ready = game.phase === "playing" && game.thinning && !game.moment;
   if (!game.thinning) since.current = null;
-  else if (ready && since.current === null) since.current = Date.now();
+  else if (ready && since.current === null) since.current = wallNow();
   // (the room's frames come many times a second while a round is on, so this is looked at often enough)
-  return ready && since.current !== null && Date.now() - since.current < THINNING_SHOWN_MS;
+  return ready && since.current !== null && wallNow() - since.current < THINNING_SHOWN_MS;
 }
 
 /** On the big screen: the whole crowd stops, or starts to leave: say why, while it lasts (a phone has its short order: Order.tsx). */
@@ -242,7 +261,7 @@ export interface Drill {
 }
 
 /** How far into the theatre's drill this screen is (ms), or null outside one. */
-export function drillElapsed(game: GameView, receivedAt: number, at = Date.now()): number | null {
+export function drillElapsed(game: GameView, receivedAt: number, at = wallNow()): number | null {
   if (game.phase !== "playing" || game.moment?.kind !== "drill") return null;
   return DRILL_MS - game.moment.endsInMs + Math.max(0, at - receivedAt);
 }
@@ -404,7 +423,7 @@ export function useLotCall(view: RoomView, screen: boolean): void {
         : null
       : knockout.you === "champion"
         ? "champion"
-        : knockout.you === "through"
+        : knockout.you === "through" || knockout.you === "back"
           ? "qualified"
           : knockout.you === "out"
             ? "eliminated"
@@ -470,10 +489,31 @@ export function named(avatars: AvatarView[]): AvatarView[] {
   return avatars.map((avatar) => (avatar.k && avatar.n !== undefined ? { ...avatar, n: t("tricksterName", { name: avatar.n }) } : avatar));
 }
 
+/** the other ways to play have no clock to watch, or a far off one: about how long each lasts by itself, and as a stage of 淘汰挑战赛 */
+const LASTS_ABOUT: Record<Mode, readonly [number, number]> = { classic: [MATCH_MS, 90_000], hot: [150_000, 80_000], crown: [110_000, 75_000], statues: [110_000, 75_000] };
+
+export interface RoundClock {
+  leftMs: number;
+  wholeMs: number;
+  last: boolean;
+  overtime: boolean;
+  /** a gauntlet's stage: its share of the day */
+  part?: [number, number];
+}
+
 /** The round's clock as the arena's light reads it (daylight.ts): a match's last place and a knockout's final start late in the day. */
-export function clockOf(view: RoomView, game: GameView): { leftMs: number; last: boolean; overtime: boolean } {
+export function clockOf(view: RoomView, game: GameView): RoundClock {
   const { match, knockout } = view;
-  return { leftMs: game.remainingMs, last: !!knockout?.final || (!!match && match.of > 1 && match.index >= match.of), overtime: !!game.overtime };
+  const stage = knockout?.modes ? knockout : null;
+  const wholeMs = LASTS_ABOUT[game.mode][stage ? 1 : 0];
+  return {
+    leftMs: game.mode === "classic" && !stage ? game.remainingMs : wholeMs - Math.max(0, game.intoMs),
+    wholeMs,
+    last: !!knockout?.final || (!!match && match.of > 1 && match.index >= match.of),
+    overtime: !!game.overtime,
+    // (a level that's played after dark: the end of the day from the start)
+    ...(stage ? { part: [(stage.stage - 1) / stage.stages, stage.stage / stage.stages] as [number, number] } : view.level?.twists.includes("dark") ? { part: [0.9, 1] as [number, number] } : {})
+  };
 }
 
 /**

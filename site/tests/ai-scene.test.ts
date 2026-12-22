@@ -96,7 +96,7 @@ await ready!;
 
 let brief = "";
 const table = { ideas: ["老板的假发", "一只会说话的鹦鹉"], cast: 3, level: "all", family: false, lang: "zh" };
-type Line = Record<string, unknown> & { title?: { zh: string }; role?: { name: { zh: string }; dress: string }; lines?: number; scene?: { title: { zh: string }; roles: unknown[]; lines?: { roles: unknown[] }; art?: string; secrets?: unknown[] }; left?: number; off?: string; again?: boolean };
+type Line = Record<string, unknown> & { title?: { zh: string }; role?: { name: { zh: string }; dress: string }; lines?: number; scene?: { title: { zh: string }; setup: { en: string }; roles: unknown[]; lines?: { roles: unknown[] }; art?: string; secrets?: unknown[] }; left?: number; off?: string; again?: boolean; spare?: boolean; fault?: string };
 async function ask(body: unknown = table, device = "scene-test-phone") {
   const waits: Promise<unknown>[] = [];
   const res = await aiScene(body, env, hub as never, { token: "", device }, { waitUntil: (p: Promise<unknown>) => void waits.push(p) });
@@ -169,7 +169,16 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   assert.deepEqual((await ask()).lines, [{ off: "error" }]);
   assert.equal(requests.length, before + 1);
   assert.deepEqual(uses(), [2]);
-  console.log("ok   One more go for a scene with a hole in it; none for a server that's down; no scene, no use.");
+  // English in both halves, and the second try comes to nothing: the table plays the first, for one use
+  const plain = good.split("\n").map((x) => x.replace(/^(.*?): (.*) \|\| (.*)$/, "$1: $3 || $3").replace(/^老板 SAYS/, "Boss SAYS")).join("\n");
+  for (const [k, second] of [() => stream("I'd rather not write this one."), () => new Response("no", { status: 529 })].entries()) {
+    const answers = [() => stream(plain), second];
+    respond = async () => answers.shift()!();
+    const played = await ask({ ...table, lang: "en" }, `spare-test-phone-${k}`);
+    assert.deepEqual(played.lines.filter((l) => l.again).map((l) => l.fault), ["language"]);
+    assert.ok(played.lines.some((l) => l.spare) && played.lines.at(-1)!.scene?.setup.en === SCENES.find((x) => x.id === "office-party-speech")!.setup.en, JSON.stringify(played.lines.at(-1)).slice(0, 200));
+  }
+  console.log("ok   One more go for a scene with a hole in it, and the first if that's no better; none for a server that's down; no scene, no use.");
 }
 
 {
@@ -229,7 +238,9 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   // a title with a remark after it, or in English only: neither goes up in lights
   assert.deepEqual(fine(but(/^TITLE/, "TITLE: 假发下火锅（八个字） || The Wig Went In (fits, 19 characters)")).title, { zh: "假发下火锅", en: "The Wig Went In" });
   assert.equal(fine(but(/^TITLE/, "TITLE: The Wig || The Wig")).title.zh, SCENES.find((x) => x.id === "office-party-speech")!.ask.zh);
-  bad("language", /en 1/, but(/^SETUP/, (x) => x.replace(/\|\|.*/, "|| 全是中文")));
+  // the set-up in the table's own language only: read as it is; in the other's only: written again
+  fine(but(/^SETUP/, (x) => x.replace(/\|\|.*/, "|| 全是中文")));
+  bad("language", /^zh 1, en 0$/, but(/^SETUP/, "SETUP: All of it in English || All of it in English"));
   bad("words", /^$/, but(/^TWIST/, "TWIST: 有人掏出一把手枪 || Somebody waves a banana"));
   const wine = but(/^TWIST/, "TWIST: 有人端来一瓶红酒 || Somebody brings wine");
   fine(wine);
@@ -273,8 +284,77 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
     for (const role of r.scene.lines!.roles) for (const st of role.steps) assert.ok(Array.from(st.say.zh).length <= 34 && Array.from(st.ask.zh).length <= 22, st.say.zh + st.ask.zh);
     assert.ok(r.scene.art && r.scene.roles.every((y) => y.dress));
   }
-  assert.ok(sceneAsk({ ...table, ideas: SAMPLE_IDEAS }) && sceneAsk({ ...table, ideas: SAMPLE_4_IDEAS }));
+  for (const ideas of [SAMPLE_IDEAS.zh, SAMPLE_IDEAS.en, SAMPLE_4_IDEAS.zh, SAMPLE_4_IDEAS.en]) assert.ok(sceneAsk({ ...table, ideas }));
   console.log("ok   A scene is whole, in both languages, and nothing in it is off limits.");
+}
+
+{
+  // a table that all reads one language: asked for in that, written in that, half as long
+  const book = SCENES.find((x) => x.id === "office-party-speech")!;
+  const EN = Object.fromEntries(book.roles.map((r) => [r.name.zh, r.name.en]));
+  const half = (g: "zh" | "en", from = good) =>
+    from
+      .split("\n")
+      .map((x) => {
+        const m = /^(.*?): (.*) \|\| (.*)$/.exec(x);
+        if (!m) return x;
+        const key = g === "zh" ? m[1] : m[1].replace(/^(.*)(?= SAYS$)/, (y) => EN[y]).replace(/^ASKS (.*)$/, (_, y: string) => `ASKS ${EN[y] ?? "everybody"}`);
+        return `${key}: ${m[g === "zh" ? 2 : 3]}`;
+      })
+      .join("\n");
+  const texts = (x: unknown): { zh: string; en: string }[] => {
+    if (!x || typeof x !== "object") return [];
+    const t = x as { zh: string; en: string };
+    return typeof t.zh === "string" && typeof t.en === "string" ? [t] : Object.values(x).flatMap(texts);
+  };
+  for (const g of ["zh", "en"] as const) {
+    assert.ok(half(g).length < good.length && !half(g).includes("||"));
+    respond = async () => stream(half(g));
+    const { lines } = await ask({ ...table, lang: g, only: true }, `one-tongue-${g}`);
+    const one = (t: { zh: string; en: string }) => ({ zh: t[g], en: t[g] });
+    assert.deepEqual(lines[0], { title: one(book.title) });
+    assert.deepEqual(lines.filter((l) => l.role).map((l) => l.role!.name), book.roles.map((r) => one(r.name)));
+    assert.deepEqual(lines.filter((l) => l.lines).map((l) => l.lines), Array.from({ length: 12 }, (_, i) => i + 1));
+    assert.ok(!lines.some((l) => l.again || l.spare));
+    const s = lines.at(-1)!.scene as unknown as DramaScene;
+    const said = texts(s).filter((t) => t.zh);
+    assert.ok(said.length > 40 && said.every((t) => t.zh === t.en), JSON.stringify(said.find((t) => t.zh !== t.en)));
+    assert.deepEqual(s.lines!.roles.map((r) => r.steps.map((x) => [x.say, x.to])), SCRIPTS[book.id].roles.map((r, i) => r.steps.map((x, k) => [one(x.say), i < 2 ? i + 1 : k < 3 ? 0 : undefined])));
+    const sent = await requests.at(-1)!.json();
+    const [asked, reminder] = String(sent.messages[0].content).split("\n");
+    assert.deepEqual(JSON.parse(asked), { ideas: table.ideas, actors: 3, level: "all", family: false, language: g === "zh" ? "Chinese" : "English" });
+    assert.ok(reminder.endsWith(`All of it in ${g === "zh" ? "Chinese" : "English"}, from TITLE to SLIP 3.`), reminder);
+    // the brief says so too, and shows it nothing else (the game's own name apart)
+    const told: string = sent.system[0].text;
+    assert.ok(!told.includes("||") && told.length < brief.length);
+    if (g === "en") assert.equal(told.replace("戏精大赏", "").match(/[㐀-鿿]/), null);
+    const shown = told.split("\nFor {").slice(1).map((x) => x.slice(0, x.indexOf("\nEND")));
+    for (const [i, x] of shown.entries()) {
+      const r = checkedScene(readScript(x, g), { ...sceneAsk({ ...table, lang: g, only: true })!, cast: i + 3 });
+      assert.ok("scene" in r && !r.gaps.length, JSON.stringify(r).slice(0, 300));
+      assert.ok(r.scene.lines!.roles.every((y, j, all) => y.steps.every((st, k) => st.to === (j < all.length - 1 ? j + 1 : k < 3 ? 0 : undefined))));
+      if (g === "en") for (const role of r.scene.lines!.roles) for (const st of role.steps) assert.ok(st.say.en.split(" ").length <= 22 && st.ask.en.split(" ").length <= 14, st.say.en + st.ask.en);
+    }
+  }
+  const only = (lang: "zh" | "en") => sceneAsk({ ...table, lang, only: true })!;
+  assert.ok(!only("zh").both && sceneAsk(table)!.both && sceneAsk({ ...table, only: false })!.both && sceneAsk({ ...table, only: "yes" }) === null);
+  // in the other language: written again, first try or last; in both after all: the table's half
+  for (const last of [false, true]) {
+    const r = checkedScene(readScript(half("en"), "zh"), only("zh"), last);
+    assert.ok("fault" in r && r.fault === "language" && /^not zh \d\d$/.test(r.why), JSON.stringify(r).slice(0, 200));
+    assert.ok("fault" in checkedScene(readScript(half("zh"), "en"), only("en"), last));
+  }
+  for (const g of ["zh", "en"] as const) assert.deepEqual(checkedScene(readScript(good, g), only(g)), checkedScene(readScript(half(g), g), only(g)));
+  const tries = [stream(half("zh")), stream(half("en"))];
+  respond = async () => tries.shift()!;
+  const { lines } = await ask({ ...table, lang: "en", only: true }, "one-tongue-again");
+  assert.deepEqual(lines.filter((l) => l.again).map((l) => l.fault), ["language"]);
+  assert.ok(lines.at(-1)!.scene && String((await requests.at(-1)!.json()).messages[0].content).endsWith("A lot of the last try wasn't in English. Not this time."));
+  // in English too, an innocent's secret that is the crime all over again is left out, and a slip that names somebody
+  const deed = half("en").split("\n").find((x) => x.startsWith("DEED"))!;
+  const told = checkedScene(readScript(half("en").replace(/^SECRET: .*$/m, deed.replace("DEED: ", "SECRET: ")).replace(/^SLIP 2: .*$/m, "SLIP 2: In step 2, cough while the boss is talking."), "en"), only("en"));
+  assert.ok("scene" in told && told.gaps.join() === "1 secret,slip 2", JSON.stringify(told).slice(0, 300));
+  console.log("ok   A table that reads one language gets its scene in that alone.");
 }
 
 {

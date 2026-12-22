@@ -8,11 +8,22 @@
  *   node scripts/ios_scenes.mjs dist      one line per scene: its name, its address, seconds until the
  *                                         picture, and "film" when the whole of it is to be filmed
  *
- * Steps: ["wait", ms], ["click", selector, which] (and "look" after it: only wait until it's there), ["hold", selector, ms]
- * (0: and not let go). `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
+ * Steps: ["wait", ms], ["until", selector], ["click", selector, which] (and "look" after it: only wait until
+ * it's there), ["hold", selector, ms] (0: and not let go), ["flick", selector, [x, y], ms] (taken by its middle
+ * and thrown that far, in points), ["see", selector, words] (wait until it says so, 45 s at most), ["camera",
+ * which] (what the made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write
+ * those, what draws 3D here, and every error so far across the top of the page). `drive`: a script of the game's
+ * own instead (ios_look/), for one that takes more than that. `penalty`: the table's own, in place of drinking.
+ *
+ * The simulator has no camera. A scene with `camera: ["friends.jpg", ...]` gets a made-up one that sees
+ * these pictures (scripts/fixtures/freeze: computer-made people, nobody real).
+ *
+ * ONLY="freeze king": just the scenes whose names begin so (a line "ios-look: freeze" in the PR's text does it).
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { CODE, PID, player } from "./ios_look/table.mjs";
 
 const dist = process.argv[2] ?? "dist";
 const NAMES = ["阿强", "小美", "老王", "Kelly", "大卫", "思思", "Tom"];
@@ -25,8 +36,36 @@ function kept(phase, more = {}) {
   const data = { undercovers: null, withBlank: false, adult: false, phase, pair: { a: { zh: "珍珠奶茶", en: "Bubble tea" }, b: { zh: "杨枝甘露", en: "Mango pomelo sago" } }, flip: false, seats, dealIndex: 0, round: 2, order: seats.filter((s) => s.alive).map((s) => s.player.id), turn: 1, tied: [], eliminated: eliminated === undefined ? null : seats[eliminated], winner: null, guessed: null, redeals: 0, ...rest };
   return { "changle.game.undercover": { v: 3, at: "now", table: people(7).map((p) => `${p.id}:${p.name}`).join("|"), data } };
 }
+
+/** 尤克牌 in the middle of a hand: me and 芒果 against 芝麻 and 芋圆 (party/euchre/Euchre.tsx `Kept`, version 2) */
+function euchre(more = {}) {
+  const hands = [["JH", "JD", "AH", "KH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]];
+  const passes = [1, 2, 3].map((seat) => ({ seat, act: "pass" }));
+  const state = { phase: "bid1", dealer: 0, hands, kitty: ["AS", "9H", "10H"], upcard: "QH", turn: 0, trump: null, maker: null, alone: false, sitter: null, bids: passes, trick: [], lastTrick: null, seen: [], buried: null, tricks: [0, 0], score: [3, 4], result: null, winner: null, handNo: 5, target: 10, tally: { taken: [5, 6, 5, 4], named: [2, 1, 1, 0], made: [2, 1, 0, 0], alone: [0, 0, 0, 0] }, ...more };
+  return { "changle.game.euchre": { v: 2, at: "now", table: "", data: { target: 10, state, owed: null } } };
+}
+const hearts = { phase: "play", trump: "H", maker: 1, upcard: null, bids: [], tricks: [1, 0] };
+const card = ["click", ".eu-key[data-ok]", 0]; // any card that may be played
+
 const main = ".game-actions .btn-primary";
+const stamp = ".stamp-layer .stamp-foot button";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
+/** 哪个更划算's own keypad: digits, 下一步, a unit by its name (the driver looks an element up by its place in the row) */
+const keys = (list) => [...list].flatMap((k) => [["click", `.pad-key[data-key="${k}"]`, 0], ["wait", 130]]);
+/** 汇率's keypad */
+const cash = (list) => list.flatMap((k) => [["click", `.key[data-key="${k}"]`, 0], ["wait", 130]]);
+const next = ["click", ".pad-go", 0];
+const chip = (name) => ["click", ".pad-chip", ["克", "毫升", "磅", "公斤"].indexOf(name)];
+
+/** 七八九 with a few throws behind it (games/dice/local.ts `Kept`, version 2) */
+function thrown(more) {
+  const order = people(5).map((p) => p.id);
+  const s = { turn: "p0", level: 0.45, pot: 1, phase: "roll", dice: [5, 3], roll: 4, rolledAt: 0, outcome: null, dir: 1, full: true, again: 0, stays: false, pour: null, over: false, fling: { x: 20, z: -70, seed: 9 }, n: 5, order, ...more };
+  return { "changle.game.dice": { v: 2, at: "now", table: people(5).map((p) => `${p.id}:${p.name}`).join("|"), data: { s, told: { throws: 4, drunk: { p1: 0.4 }, spills: {}, bold: null, row: null } } } };
+}
+const dice = { path: "/g/seven-eight-nine/play", players: 5 };
+const live = ["until", ".dc-box[data-deep]"]; // the 3D table is up
+const seven = { phase: "pour", dice: [3, 4], outcome: "seven" };
 
 /** 真心话大冒险: the bottle spun, and whoever it picked has the two cards up */
 const TRUTH = "/g/truth-or-dare/play";
@@ -34,6 +73,23 @@ const spun = [["wait", 2600], ["click", ".td-dock button"], ["click", "button.td
 const pay = ".td-dock .ui-button-danger";
 
 const scenes = [
+  // an online table, from its link: the door, everyone round it, the host's hand, 随便转, 上菜, shouts (ios_look/table.mjs plays the others)
+  { name: "table-film", path: `/t/${CODE}`, players: 0, raw: { "lazysusan.pid": PID, "changle.dressed": "1" }, steps: [["wait", 3500], ["click", ".join-card button[type=submit]"], ["wait", 23500], ["report"]], seconds: 31, film: true },
+  { name: "dice-table", ...dice, steps: [live], seconds: 9 },
+  { name: "dice-report", ...dice, steps: [["wait", 10000], ["fps", "table"], ["report"]], seconds: 15 },
+  { name: "dice-hand", ...dice, steps: [live, ["wait", 900], ["hold", ".dc-grip", 0]], seconds: 10 },
+  { name: "dice-pour", ...dice, store: thrown(seven), steps: [goOn, live, ["wait", 1400], ["hold", ".dc-hold", 1300]], seconds: 10 },
+  { name: "dice-drink", ...dice, store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.85 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
+  { name: "dice-own", ...dice, penalty: "做 5 个深蹲", store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", pot: 5 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
+  {
+    // poured too much, drunk to the bottom, and thrown again by hand
+    name: "dice-film",
+    ...dice,
+    store: thrown(seven),
+    steps: [goOn, live, ["wait", 1200], ["hold", ".dc-hold", 1900], ["wait", 3600], ["until", ".dc-drink"], ["wait", 1300], ["click", ".dc-drink"], ["until", '.dc[data-phase="roll"]'], ["wait", 1500], ["flick", ".dc-grip", [40, -190], 420], ["wait", 6000]],
+    seconds: 26,
+    film: true,
+  },
   { name: "truth-table", path: TRUTH, players: 5, seconds: 7 },
   { name: "truth-pick", path: TRUTH, players: 7, steps: spun, seconds: 13 },
   { name: "truth-card", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 0]], seconds: 14 },
@@ -43,11 +99,28 @@ const scenes = [
   { name: "truth-extreme", path: TRUTH, players: 4, steps: [["wait", 2600], ["click", ".td-setup"], ["wait", 700], ["click", ".td-heat button", 2], ["wait", 500], ["click", ".game-setup-done button"]], seconds: 9 },
   // two rounds: a truth answered, then a dare refused
   { name: "truth-film", path: TRUTH, players: 6, steps: [...spun, ["click", "button.td-pick", 0], ["wait", 2600], ["click", ".td-dock button", 1], ["wait", 1800], ["click", ".td-dock button"], ["click", "button.td-pick:not(:empty)", 0, "look"], ["wait", 900], ["click", "button.td-pick", 1], ["wait", 2200], ["click", pay], ["wait", 2600]], seconds: 34, film: true },
+  // 戏精大赏: a whole night on one phone, to the awards and the poster (ios_look/drama.js)
+  { name: "drama-film", path: "/g/drama-queens/play", players: 4, drive: "drama", seconds: 175, film: true },
   { name: "undercover-setup", path: "/g/undercover/play", players: 7, seconds: 7 },
   { name: "undercover-word", path: "/g/undercover/play", players: 7, store: kept("deal", { round: 1 }), steps: [goOn, ["wait", 1500], ["hold", ".uc-card", 0]], seconds: 8 },
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
   { name: "undercover-vote", path: "/g/undercover/play", players: 7, store: kept("vote"), steps: [goOn, ["wait", 1200], ["click", ".uc-p-hit", 1]], seconds: 8 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
+  { name: "euchre-first", path: "/g/euchre/play", players: 0, seconds: 7 },
+  { name: "euchre-bid", path: "/g/euchre/play", players: 0, store: euchre(), steps: [goOn], seconds: 8 },
+  { name: "euchre-play", path: "/g/euchre/play", players: 0, store: euchre({ ...hearts, hands: [["9S", "QD", "KC", "9H"], ["9D", "10D", "QS", "KH"], ["10C", "9C", "QC", "KS"], ["10S", "JS", "JC", "KD"]], trick: [{ seat: 1, card: "AD" }, { seat: 2, card: "JD" }, { seat: 3, card: "AC" }] }), steps: [goOn], seconds: 8 },
+  { name: "euchre-end", path: "/g/euchre/play", players: 0, store: euchre({ phase: "hand", trump: "H", maker: 1, upcard: null, bids: [], hands: [[], [], [], []], tricks: [3, 2], score: [5, 4], result: { team: 0, points: 2, euchre: true, march: false, alone: false, makers: 1 } }), steps: [goOn], seconds: 10 },
+  { name: "euchre-won", path: "/g/euchre/play", players: 0, store: euchre({ phase: "end", trump: "H", maker: 0, upcard: null, bids: [], hands: [[], [], [], []], tricks: [4, 1], score: [10, 6], winner: 0, result: { team: 0, points: 1, euchre: false, march: false, alone: false, makers: 0 } }), steps: [goOn], seconds: 12 },
+  {
+    // one hand of 尤克牌: hearts ordered up, a card thrown away, five tricks
+    name: "euchre-film",
+    path: "/g/euchre/play",
+    players: 0,
+    store: euchre({ bids: [], turn: 1, upcard: "QH" }),
+    steps: [goOn, ["wait", 3000], ["click", ".eu-dock .eu-btn.is-main", 0], ["wait", 2600], ["click", ".eu-key", 5], ["wait", 1500], ...Array.from({ length: 5 }, () => [card, ["wait", 1800]]).flat()],
+    seconds: 40,
+    film: true,
+  },
   {
     // four people, from the deal to the truth
     name: "undercover-film",
@@ -57,6 +130,50 @@ const scenes = [
     seconds: 32,
     film: true,
   },
+  // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
+  { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },
+  {
+    name: "freeze-film",
+    path: "/g/freeze-dance/play",
+    players: 3,
+    steps: [["see", ".fz-club.is-ready", ""], ["wait", 1500], ["click", main], ["wait", 6500], ["fps", "dance"], ["click", ".fz-cut"], ["wait", 2200], ["fps", "wood"], ["click", ".fz-catch-btn", 1], ["wait", 3500], ["report"]],
+    seconds: 26,
+    film: true,
+  },
+  {
+    name: "freeze-mirror",
+    path: "/g/freeze-dance/play",
+    players: 3,
+    camera: ["friends.jpg", "friends-moved.jpg"],
+    steps: [["see", ".fz-club.is-ready", ""], ["click", ".fz-mirror"], ["see", ".fz-mirror-hint", "看到你们了"], ["wait", 2500], ["fps", "mirror"], ["click", main], ["wait", 6500], ["fps", "lights"], ["click", ".fz-cut"], ["wait", 1300], ["camera", 1], ["fps", "wood"], ["see", ".fz-cam-view.is-held", ""], ["wait", 1200], ["report"]],
+    seconds: 55,
+    film: true,
+  },
+  {
+    // two of three caught: the end, with its photos
+    name: "freeze-end",
+    path: "/g/freeze-dance/play",
+    players: 3,
+    camera: ["friends.jpg", "friends-moved.jpg"],
+    steps: [["see", ".fz-club.is-ready", ""], ["click", ".fz-mirror"], ["see", ".fz-mirror-hint", "看到你们了"], ["click", main], ["wait", 6000], ["click", ".fz-cut"], ["wait", 1500], ["camera", 1], ["see", ".fz-cam-view.is-held", ""], ["wait", 600], ["click", ".fz-pick", 0], ["click", ".fz-pick", 1], ["wait", 300], ["click", main], ["wait", 1800], ["click", stamp], ["wait", 6000], ["report"]],
+    seconds: 55,
+  },
+  // 哪个更划算 (/tools/price): the example, two tags typed in, the answer, four things, the picture to send, 换单位
+  { name: "price-example", path: "/tools/price", players: 0, seconds: 8 },
+  { name: "price-typing", path: "/tools/price", players: 0, steps: [["wait", 1500], ["click", ".shop-main"], ...keys("12"), ...keys([".99"]), next, ["wait", 500], chip("磅"), ["wait", 400], ...keys("21")], seconds: 10 },
+  { name: "price-film", path: "/tools/price", players: 0, steps: [["wait", 2600], ["click", ".shop-main"], ["wait", 500], ...keys("12"), ...keys([".99"]), next, ["wait", 500], chip("磅"), ["wait", 400], ...keys("21"), ...keys([".99"]), next, ["wait", 500], chip("公斤")], seconds: 17, film: true },
+  { name: "price-four", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "7.99", qty: "12×355", unit: "ml", cur: "CAD" }, { price: "3.29", qty: "2", unit: "l", cur: "CAD" }, { price: "2.49", qty: "591", unit: "ml", cur: "CAD" }, { price: "9.99", qty: "24×355", unit: "ml", cur: "CAD" }] } }, seconds: 9 },
+  { name: "price-share", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "12.99", qty: "1", unit: "lb", cur: "CAD" }, { price: "21.99", qty: "1", unit: "kg", cur: "CAD" }] } }, steps: [["wait", 1500], ["click", ".shop-move", 1]], seconds: 12 },
+  { name: "price-convert", path: "/tools/price", players: 0, steps: [["wait", 800], ["click", ".shop-modes button", 1]], seconds: 8 },
+  // 世界时间 and 汇率 (/tools/clock, /tools/currency): the page, a time found, the cities, the picture to send; a sum typed in, 税和小费, the year behind a rate
+  { name: "clock", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, seconds: 7 },
+  { name: "clock-film", path: "/tools/clock", players: 0, steps: [["wait", 5600], ["click", ".day-main"], ["wait", 2600], ["click", ".clock-offer .day-chip"], ["wait", 2400], ["click", ".clock-now .day-chip"], ["wait", 1800], ["click", ".day-tool", 0]], seconds: 18, film: true },
+  { name: "clock-meet", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-main"]], seconds: 8 },
+  { name: "clock-newyear", path: "/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney", players: 0, store: { "changle.clock.nudged": 1 }, seconds: 9, film: true },
+  { name: "clock-share", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-tool", 1]], seconds: 9 },
+  { name: "currency", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["1", "2", ".", "9", "9", "×", "3"])], seconds: 9 },
+  { name: "currency-till", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["4", "2", ".", "9", "9"]), ["click", ".day-tool", 0], ["wait", 900], ["click", ".till-pick button", 1], ["wait", 300], ["click", ".till-pick button", 5]], seconds: 10 },
+  { name: "currency-trend", path: "/tools/currency", players: 0, steps: [["wait", 1500], ["click", ".day-tool", 1]], seconds: 11 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
 ];
@@ -64,9 +181,29 @@ const scenes = [
 /* ---------------------------------------------------------------- the driver, in the page */
 const driver = async () => {
   const steps = JSON.parse(sessionStorage.getItem("ios.steps") ?? "[]");
+  const camera = JSON.parse(sessionStorage.getItem("ios.camera") ?? "[]");
   sessionStorage.removeItem("ios.steps");
+  sessionStorage.removeItem("ios.camera");
   if (!steps.length) return;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let sees = 0;
+  if (camera.length) {
+    const pictures = camera.map((src) => Object.assign(new Image(), { src }));
+    const c = Object.assign(document.createElement("canvas"), { width: 720, height: 960 });
+    const g = c.getContext("2d");
+    let n = 0;
+    const paint = () => {
+      n++;
+      // (held in a hand that shakes a little)
+      if (pictures[sees].complete) g.drawImage(pictures[sees], -20 + 4 * Math.sin(n / 9), -26 + 3 * Math.cos(n / 13), 760, 1013);
+    };
+    setInterval(paint, 40);
+    // (on the prototype: Safari may forget what's written on navigator.mediaDevices itself)
+    const getUserMedia = async () => (paint(), c.captureStream(25));
+    if (navigator.mediaDevices) MediaDevices.prototype.getUserMedia = getUserMedia;
+    else Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia } });
+  }
+  const notes = [];
   // a finger that isn't there can't be captured
   Element.prototype.setPointerCapture = () => {};
   const find = async (sel, i = 0) => {
@@ -78,17 +215,58 @@ const driver = async () => {
     document.title = `not found: ${sel}`;
     return null;
   };
-  for (const [what, a, b, look] of steps) {
+  for (const [what, a, b, more] of steps) {
     if (what === "wait") {
       await sleep(a);
       continue;
     }
+    if (what === "until") {
+      if (!(await find(a))) return;
+      continue;
+    }
+    if (what === "camera") {
+      sees = a;
+      continue;
+    }
+    if (what === "see") {
+      const t = performance.now();
+      while (performance.now() - t < 45000 && ![...document.querySelectorAll(a)].some((el) => el.textContent.includes(b))) await sleep(100);
+      notes.push(`${a} ${((performance.now() - t) / 1000).toFixed(1)}s`);
+      continue;
+    }
+    if (what === "fps") {
+      let frames = 0;
+      const t = performance.now();
+      while (performance.now() - t < 1000) {
+        await new Promise(requestAnimationFrame);
+        frames++;
+      }
+      notes.push(`${a} ${frames} fps`);
+      continue;
+    }
+    if (what === "report") {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      const by = gl?.getExtension("WEBGL_debug_renderer_info");
+      const box = document.createElement("pre");
+      box.style.cssText = "position:fixed;inset:0 0 auto;z-index:99999;margin:0;padding:52px 8px 6px;font:11px/1.3 ui-monospace,monospace;white-space:pre-wrap;background:#000d;color:#fff";
+      box.textContent = [...notes, gl ? `webgl2: ${gl.getParameter(by ? by.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}` : "no webgl2", `${innerWidth}x${innerHeight} @${devicePixelRatio}`, ...(window.iosErrors ?? [])].join("\n");
+      document.body.append(box);
+      continue;
+    }
     const el = await find(a, what === "click" ? b : 0);
     if (!el) return;
-    if (look) continue;
+    if (more === "look") continue;
     const r = el.getBoundingClientRect();
     const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 };
     el.dispatchEvent(new PointerEvent("pointerdown", at));
+    if (what === "flick") {
+      for (let t = 0; t <= more; t += 16) {
+        await sleep(16);
+        const k = (t / more) ** 2;
+        Object.assign(at, { clientX: r.left + r.width / 2 + b[0] * k, clientY: r.top + r.height / 2 + b[1] * k });
+        el.dispatchEvent(new PointerEvent("pointermove", at));
+      }
+    }
     if (what === "hold") {
       if (!b) return;
       await sleep(b);
@@ -98,22 +276,51 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
-writeFileSync(join(dist, "ios-king.js"), readFileSync(new URL("ios_look/king.js", import.meta.url)));
-const index = join(dist, "index.html");
-const html = readFileSync(index, "utf8");
-if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
+const DRIVES = ["king", "drama"];
+for (const d of DRIVES) writeFileSync(join(dist, `ios-${d}.js`), readFileSync(new URL(`ios_look/${d}.js`, import.meta.url)));
+// every error on the page, for ["report"]
+const listen = () => {
+  const said = (window.iosErrors = []);
+  const keep = (x) => said.length < 12 && said.push(String(x?.stack ?? x).slice(0, 300));
+  addEventListener("error", (e) => keep(e.error ?? e.message));
+  addEventListener("unhandledrejection", (e) => keep(e.reason));
+  const real = console.error;
+  console.error = (...x) => (keep(x.join(" ")), real(...x));
+};
+// a table's own first picture (openings.ts) stands in t.html: this one has the tape of the others in it
+mkdirSync(join(dist, "t"), { recursive: true });
+writeFileSync(join(dist, "t", `${CODE}.html`), readFileSync(join(dist, "t.html"), "utf8").replace("<head>", () => `<head><script>${player()}</script>`));
+// (a page with a file of its own opens from that file, not from index.html)
+for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("?")[0].slice(1)}.html`)])) {
+  const at = join(dist, file);
+  if (!existsSync(at)) continue;
+  const html = readFileSync(at, "utf8");
+  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script>`).replace("</body>", `${["driver", ...DRIVES].map((d) => `<script defer src="/ios-${d}.js"></script>`).join("")}</body>`));
+}
 
-for (const s of scenes) {
-  const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: "" };
+// the made-up camera's pictures, and the outline model's engine, which changle.ca gets from another part of the site (/party)
+const here = dirname(fileURLToPath(import.meta.url));
+cpSync(join(here, "fixtures", "freeze"), join(dist, "ios-camera"), { recursive: true });
+const engine = join(dist, "party", "camera", "wasm");
+if (!existsSync(engine)) {
+  mkdirSync(dirname(engine), { recursive: true });
+  cpSync(join(here, "..", "node_modules", "@mediapipe", "tasks-vision", "wasm"), engine, { recursive: true });
+}
+
+const only = (process.env.ONLY ?? "").split(/[\s,]+/).filter(Boolean);
+for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.startsWith(x))) : scenes) {
+  const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: s.penalty ?? "" };
   const page = () => {
     localStorage.clear();
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify(SCENE.settings));
     for (const [k, v] of Object.entries(SCENE.store ?? {})) localStorage.setItem(k, JSON.stringify({ ...v, at: Date.now() }));
+    for (const [k, v] of Object.entries(SCENE.raw ?? {})) localStorage.setItem(k, v);
     sessionStorage.setItem("lazysusan.entered", "1");
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
+    sessionStorage.setItem("ios.camera", JSON.stringify((SCENE.camera ?? []).map((x) => `/ios-camera/${x}`)));
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, drive: s.drive, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, raw: s.raw, steps: s.steps, camera: s.camera, drive: s.drive, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }

@@ -15,7 +15,9 @@ import { ScreenHints } from "../ui/ScreenHints";
 import type { GameHeaderProps } from "../ui/types";
 import { useGameRun } from "./GameRun";
 import { GameTally } from "./GameTally";
+import { rememberPlayed } from "./played";
 import { useKeeping } from "./Resume";
+import type { GameId } from "./registry";
 import { clearSaved, writeSavedDots } from "./saved";
 import "../ui/base.css";
 import "./GameShell.css";
@@ -65,6 +67,10 @@ export type GameShellProps = {
   bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
   figure?: ReactNode;
+  /** the game shows the penalty itself, on the whole screen behind the stamp's words (七八九) */
+  scene?: boolean;
+  /** and its own button there in place of Continue (hold to drink) */
+  drink?: ReactNode;
 };
 
 /**
@@ -91,6 +97,8 @@ export function GameShell({
   recap,
   bleed,
   figure,
+  scene = false,
+  drink,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -106,7 +114,13 @@ export function GameShell({
   const keeping = useKeeping();
   const game = keeping?.game ?? (run && gameFrom(location.pathname.split("/")[2] ?? ""));
   const counted = useRef(false);
-  useEffect(() => { if (game && !counted.current) track("start", game, "one"); counted.current = true; }, [game]);
+  useEffect(() => {
+    if (game && !counted.current) {
+      track("start", game, "one");
+      rememberPlayed(game);
+    }
+    counted.current = true;
+  }, [game]);
 
   // under way: someone's turn, a round, or a penalty so far; from then on leaving asks first
   const [started, setStarted] = useState(!!keeping?.dots);
@@ -126,6 +140,12 @@ export function GameShell({
     if (keeping) clearSaved(keeping.game);
     onBack();
   };
+  const next = run
+    ? (id: GameId) => {
+        if (keeping) clearSaved(keeping.game);
+        run.next(id);
+      }
+    : undefined;
   const again = run
     ? () => {
         if (keeping) clearSaved(keeping.game);
@@ -139,7 +159,7 @@ export function GameShell({
   useEffect(() => {
     if (!penalty) return;
     const names = penalty.who.length ? penalty.who : players.map((p) => p.name);
-    const n = DOTS[penalty.kind];
+    const n = penalty.much ? 1 : DOTS[penalty.kind];
     if (n) setDots((d) => Object.fromEntries([...Object.entries(d), ...names.map((name) => [name, (d[name] ?? 0) + n])]));
     // counted once per stamp
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -232,8 +252,8 @@ export function GameShell({
         </div>
         <div className="rules-text">{rules}</div>
       </Sheet>
-      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onLeave={leave} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} />
+      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={leave} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
       <ScreenHints lang={lang} />
     </div>
     </MotionConfig>

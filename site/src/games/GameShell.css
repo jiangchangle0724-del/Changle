@@ -41,15 +41,15 @@
 }
 
 /* the game stands in the middle of the room the bars leave it, however little there is of it
-   (林波舞, 戏精大赏, 木头人蹦迪, 谁是卧底 and 真心话大冒险 fill all of that room themselves) */
-.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td)))::before,
-.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td)))::after {
+   (林波舞, 戏精大赏, 木头人蹦迪, 谁是卧底, 真心话大冒险 and 你画我猜 fill all of that room themselves) */
+.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg)))::before,
+.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg)))::after {
   content: "";
   flex: 1 1 0;
   /* (the column's gap would push it off the middle) */
   margin-bottom: -16px;
 }
-.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td)))::after {
+.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg)))::after {
   margin: -16px 0 0;
 }
 .game-screen > .game-body > * {
@@ -207,9 +207,21 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
 }
-/* keep playing: the main one, last and the whole width */
+/* the next game above them, and keep playing, the main one, last: both the whole width */
+.game-tally-actions > .next-up,
 .game-tally-actions > :last-child {
   grid-column: 1 / -1;
+}
+.game-tally-actions > .next-up {
+  margin-bottom: var(--space-1);
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .game-tally-actions {
+    grid-template-columns: 1fr 1fr 1.4fr;
+  }
+  .game-tally-actions > :last-child {
+    grid-column: auto;
+  }
 }
 
 /* 这局还在，回来继续？ (Resume.tsx): the question in the middle, the two answers by the thumb */
@@ -256,7 +268,7 @@
     min-height: var(--tap-crowded);
   }
   .game-screen:has(
-      > .game-body :is(.tn-stage, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .eu-table),
+      > .game-body :is(.tn-stage, .deck-stack, .dm-stagebox),
       > .game-body > :is(.card-stage, .dice-stage, .wheel-svg),
       > .game-body .tn > .vinyl,
       > .game-body .pl > .sh-stage.is-phone,

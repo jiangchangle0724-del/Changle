@@ -1,12 +1,13 @@
 """
-Truth or Dare (whoever the bottle stops on), figures in Post-it (the note
-on each figure's forehead), Limbo (everyone under the bar, leaning back) and Freeze Dance
+Truth or Dare (whoever the bottle stops on), Post-it (a note on every forehead), figures in
+Limbo (everyone under the bar, leaning back) and Freeze Dance
 (dancing, frozen, the ones who moved toppling). Two players with drawn figures, two guests.
 
   python3 scripts/moments2_check.py [base_url] [out_dir]
 """
 import os
 import random
+import re
 import string
 import sys
 
@@ -39,9 +40,9 @@ def main():
         a.goto(BASE)
         a.wait_for_selector(".online-btn")
         a.click(".online-btn")
-        a.wait_for_selector("#online-name")
+        a.wait_for_selector(".join-open")
         a.get_by_role("button", name="开一桌", exact=True).click()
-        a.wait_for_selector(".lobby .faces", timeout=10000)
+        a.wait_for_selector(".lobby .rt-seat", timeout=10000)
         code = a.evaluate("location.pathname").split("/")[-1]
         for page, name in ((b, None), (c, "Cy"), (d, "Dee")):
             page.goto(BASE + f"#/r/{code}")
@@ -50,8 +51,8 @@ def main():
                 if name:
                     page.fill(".join-card input", name)
                 page.click(".join-card button[type=submit]")
-            page.wait_for_selector(".lobby .faces", timeout=10000)
-        a.wait_for_function("document.querySelectorAll('.lobby .face:not(.face-add)').length === 4", timeout=8000)
+            page.wait_for_selector(".lobby .rt-seat", timeout=10000)
+        a.wait_for_function("document.querySelectorAll('.lobby .rt-seat:not(.rt-stool)').length === 4", timeout=8000)
 
         # Truth or Dare: the spinner spins; whoever it stops on comes up over the two cards
         start(a, "Truth or Dare")
@@ -77,18 +78,18 @@ def main():
             check(False, "Truth or Dare: nobody could spin")
         to_lobby(a, (b, c, d))
 
-        # Post-it: everyone writes a note for the next person; then the wall
+        # Post-it: everyone writes a note for the next person; then the table, a note on each
         start(a, "Post-it Note")
         for i, pg in enumerate(pages):
-            pg.wait_for_selector(".pi-note-input", timeout=8000)
-            pg.fill(".pi-note-input", ["孙悟空", "Pikachu", "埃菲尔铁塔", "Batman"][i])
-            pg.click(".pi-note-form button[type=submit]")
+            pg.get_by_role("button", name=re.compile("打字|Type it")).click()
+            pg.fill(".pi-write-field", ["孙悟空", "Pikachu", "埃菲尔铁塔", "Batman"][i])
+            pg.click(".pi-write-go")
         try:
-            a.wait_for_selector(".forehead.has-figure", timeout=10000)
+            a.wait_for_selector(".pi-spot .pi-who-note", timeout=10000)
             a.wait_for_timeout(1200)
-            check(a.locator(".forehead.has-figure .fig").count() == 4, "Post-it: four figures, each with the note on the forehead")
+            check(a.locator(".pi-who-note").count() == 4, "Post-it: four at the table, a note on every forehead")
         except Exception:
-            check(False, "Post-it: the figures' wall")
+            check(False, "Post-it: the table")
         a.screenshot(path=f"{OUT}/2-postit.png")
         to_lobby(a, (b, c, d))
 

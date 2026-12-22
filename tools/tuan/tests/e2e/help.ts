@@ -69,11 +69,22 @@ export async function putAway(): Promise<void> {
   for (const context of phones.splice(0)) await context.close();
 }
 
-/** A phone of its own. `session`: signed in at changle.ca with that account (the site keeps the sign-in in the phone's storage). */
-export async function phone(browser: Browser, options: Parameters<Browser["newContext"]>[0] & { session?: string } = {}): Promise<Page> {
-  const { session, ...rest } = options;
+/** A page of the site's, stood in for: it takes part in the pages' slide, as the site's do. */
+export const ELSEWHERE = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><style>@view-transition{navigation:auto}</style><h1>elsewhere</h1>";
+
+/**
+ * A phone of its own. `session`: signed in at changle.ca with that account (the site keeps the sign-in
+ * in the phone's storage). `shut`: the front page asks for a sign-in (the rooms server's word on it).
+ */
+export async function phone(browser: Browser, options: Parameters<Browser["newContext"]>[0] & { session?: string; shut?: boolean } = {}): Promise<Page> {
+  const { session, shut = false, ...rest } = options;
   const context = await browser.newContext(rest);
   phones.push(context);
+  // (answered in the page and not with `route`: once that is on, Playwright's WebKit sends a picture's upload without its body)
+  await context.addInitScript((tuan) => {
+    const ask = window.fetch;
+    window.fetch = (what, how) => (String(what) === "https://rooms.changle.ca/api/doors" ? Promise.resolve(Response.json({ tuan })) : ask.call(window, what, how));
+  }, shut);
   if (session) await context.addInitScript((token) => localStorage.setItem("changle.session", token), session);
   return context.newPage();
 }

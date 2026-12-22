@@ -5,7 +5,7 @@
 //   POST /api/rooms            → { code }        a new room with a free 4-digit code; a changle.ca
 //                                                table sends { host, table, penalty } (see Opening)
 //   GET  /api/rooms/:code      → { exists, ... } check a code before joining
-//   GET  /api/rooms/:code/ws   → WebSocket       play (cid, name, lang, role in the query)
+//   GET  /api/rooms/:code/ws   → WebSocket       play (cid, key, name, lang, role in the query)
 //   /r/:code, /tv/:code        → the game's page (a phone, the big screen)
 //   /practice, /credits        → the same page: one phone against the crowd, and where the art comes from
 //   anything else              → the game's files (dist/client/hide)
@@ -15,6 +15,7 @@
 // changes (someone joins, a vote, a tag, the end of a round), so a round costs a few dozen writes, not
 // a write per frame. An alarm every few seconds keeps the round going if the object was restarted.
 import { DurableObject } from "cloudflare:workers";
+import { cutOff, doorOf, mayPass, Pace, pageFor, sealed, SeatKeys, smallBody, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { SIMULATION_STEP_MS } from "../engine";
 import type { ClientMsg, Lang, Role } from "../room/protocol";
 import { Room, type Opening, type RoomState, type TestSettings } from "../room/room";
@@ -22,6 +23,9 @@ import { Room, type Opening, type RoomState, type TestSettings } from "../room/r
 export interface Env {
   ROOMS: DurableObjectNamespace<HideRoom>;
   ASSETS: Fetcher;
+  /** the guard at the door (site/worker/guard.ts): how often one network may ask, and open a room */
+  ASKS?: Limiter;
+  OPENS?: Limiter;
   /** "1" on a computer running the game by itself (npm run dev, the browser tests): keeps the game's own start page */
   STANDALONE?: string;
   /** "1" only for the browser tests: a new room may ask for a short round and a face-to-face start */
@@ -41,6 +45,9 @@ const WATCHDOG_MS = 5_000;
 const PING = JSON.stringify({ t: "ping" } satisfies ClientMsg);
 const PONG = JSON.stringify({ t: "pong" });
 const ROOM_KEY = "room";
+/** what one phone may send: a burst, then this many a second (a thumb on the stick sends up to 20) */
+const BURST = 240;
+const PER_SECOND = 60;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -65,56 +72,72 @@ export default {
       const page = await env.ASSETS.fetch(new Request(new URL(`${BASE}/app`, url), req));
       const headers = new Headers(page.headers);
       headers.set("cache-control", "no-cache");
-      return new Response(page.body, { status: page.status, headers });
+      return pageFor(req, new Response(page.body, { status: page.status, headers }));
     }
     const parts = path.split("/").filter(Boolean);
     if (parts[0] !== "api") return env.ASSETS.fetch(req);
-
-    if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
-      const opening = (await req.json().catch(() => ({}))) as Opening & {
-        test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown; readyMs?: unknown };
-      };
-      let test: TestSettings | undefined;
-      if (env.ALLOW_TEST_SETTINGS === "1" && opening.test && typeof opening.test === "object") {
-        const roundMs = Number(opening.test.roundMs);
-        const overtimeMs = Number(opening.test.overtimeMs);
-        const readyMs = Number(opening.test.readyMs);
-        const stall = opening.test.stall;
-        test = {
-          ...(roundMs >= 1_000 && roundMs <= 600_000 ? { roundMs } : {}),
-          ...(overtimeMs >= 1_000 && overtimeMs <= 120_000 ? { overtimeMs } : {}),
-          ...(readyMs > 0 && readyMs <= 10_000 ? { readyMs } : {}),
-          ...(opening.test.duel === true ? { duel: true } : {}),
-          ...(opening.test.lights === true ? { lights: true } : {}),
-          ...(typeof stall === "number" && Number.isInteger(stall) && stall >= 0 && stall < 4 ? { stall } : {})
-        };
-      }
-      for (let attempt = 0; attempt < 40; attempt++) {
-        const code = roomCode();
-        const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-        if (await stub.init(code, { host: opening.host, table: opening.table, penalty: opening.penalty }, test)) return json({ code });
-      }
-      return json({ error: "busy" }, 503);
-    }
-
-    if (parts[1] === "rooms" && parts[2] && /^\d{4}$/.test(parts[2])) {
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(parts[2]));
-      if (parts.length === 3 && req.method === "GET") return json(await stub.info());
-      if (parts[3] === "ws") {
-        if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
-        return stub.fetch(req);
-      }
-    }
-    return json({ error: "notFound" }, 404);
+    // The guard at the door: before a room is woken, or a code tried.
+    const net = doorOf(req);
+    if (!(await mayPass(env.ASKS, net))) return tooFast();
+    if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST" && !(await mayPass(env.OPENS, net))) return tooFast();
+    return sealed(await answer(req, env, parts));
   }
 } satisfies ExportedHandler<Env>;
+
+/** Everything under /hide/api. */
+async function answer(req: Request, env: Env, parts: string[]): Promise<Response> {
+  if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
+    const opening = ((await smallBody(req)) ?? {}) as Opening & {
+      test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown; readyMs?: unknown; first?: unknown };
+    };
+    // (a new room opens on 淘汰挑战赛; a test's room on 混战, unless it asks for something else)
+    let play: unknown = "gauntlet";
+    let test: TestSettings | undefined;
+    if (env.ALLOW_TEST_SETTINGS === "1" && opening.test && typeof opening.test === "object") {
+      play = opening.play ?? "classic";
+      const roundMs = Number(opening.test.roundMs);
+      const overtimeMs = Number(opening.test.overtimeMs);
+      const readyMs = Number(opening.test.readyMs);
+      const stall = opening.test.stall;
+      test = {
+        ...(roundMs >= 1_000 && roundMs <= 600_000 ? { roundMs } : {}),
+        ...(overtimeMs >= 1_000 && overtimeMs <= 120_000 ? { overtimeMs } : {}),
+        ...(readyMs > 0 && readyMs <= 10_000 ? { readyMs } : {}),
+        ...(opening.test.duel === true ? { duel: true } : {}),
+        ...(opening.test.lights === true ? { lights: true } : {}),
+        ...(opening.test.first === true ? { first: true } : {}),
+        ...(typeof stall === "number" && Number.isInteger(stall) && stall >= 0 && stall < 4 ? { stall } : {})
+      };
+    }
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const code = roomCode();
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+      if (await stub.init(code, { host: opening.host, table: opening.table, penalty: opening.penalty, play }, test)) return json({ code });
+    }
+    return json({ error: "busy" }, 503);
+  }
+
+  if (parts[1] === "rooms" && parts[2] && /^\d{4}$/.test(parts[2])) {
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(parts[2]));
+    if (parts.length === 3 && req.method === "GET") return json(await stub.info());
+    if (parts[3] === "ws") {
+      if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
+      return stub.fetch(req);
+    }
+  }
+  return json({ error: "notFound" }, 404);
+}
 
 export class HideRoom extends DurableObject<Env> {
   private room: Room | null = null;
   private loop: ReturnType<typeof setInterval> | null = null;
+  private readonly pace = new Pace(BURST, PER_SECOND);
+  /** the phones' keys to their seats: an id alone (everyone in the room is sent it) opens none */
+  private readonly keys: SeatKeys;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.keys = new SeatKeys(ctx.storage);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.get<RoomState>(ROOM_KEY);
@@ -138,6 +161,7 @@ export class HideRoom extends DurableObject<Env> {
     if (this.room && !this.room.expired(Date.now())) return false;
     this.stopLoop();
     this.room = Room.create(code, Date.now(), Math.floor(randomUnit() * 0x7fffffff), opening, test);
+    await this.keys.forget();
     await this.commit();
     return true;
   }
@@ -152,23 +176,28 @@ export class HideRoom extends DurableObject<Env> {
     const role: Role = url.searchParams.get("role") === "screen" ? "screen" : "player";
     const lang: Lang = url.searchParams.get("lang") === "en" ? "en" : "zh";
     const name = url.searchParams.get("name") ?? "";
+    const key = url.searchParams.get("key");
+    const opens = await this.keys.opens(id, key);
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    const joined = this.room ? this.room.join(id, name, lang, role, Date.now()) : "noRoom";
+    const joined = !this.room ? "noRoom" : opens ? this.room.join(id, name, lang, role, Date.now()) : "identity";
     if (joined !== "ok") {
       server.send(JSON.stringify({ t: "fatal", key: joined }));
       server.close(4004, "room unavailable");
       return new Response(null, { status: 101, webSocket: client });
     }
     server.serializeAttachment({ id, role } satisfies Attachment);
+    await this.keys.keep(id, key, (seat) => !!this.room?.has(seat));
     await this.commit();
     return new Response(null, { status: 101, webSocket: client });
   }
 
   async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    const how = this.pace.next(socket);
+    if (how === "cut") return cutOff(socket);
     const attachment = socket.deserializeAttachment() as Attachment | null;
-    if (!this.room || !attachment || typeof data !== "string" || data.length > 2_048) return;
+    if (how === "skip" || !this.room || !attachment || typeof data !== "string" || data.length > 2_048) return;
     let message: ClientMsg;
     try {
       message = JSON.parse(data) as ClientMsg;
@@ -224,7 +253,9 @@ export class HideRoom extends DurableObject<Env> {
       return;
     }
     room.claimHost(now);
-    // the round goes on: restart the frames if this object was restarted in the middle of it
+    // a gauntlet's next stage, by itself; and the round goes on: restart the frames if this object was
+    // restarted in the middle of it
+    room.goOn(now);
     if (room.playing && !this.loop) this.startLoop();
     await this.commit();
   }

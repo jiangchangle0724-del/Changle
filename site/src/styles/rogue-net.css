@@ -31,6 +31,12 @@
   flex: 1;
   min-width: 0;
 }
+/* before the first card, the host's one line: how the kings play (games/rogueHouse.tsx) */
+.rgn-setup {
+  position: relative;
+  z-index: 101;
+  padding: 0 16px 8px;
+}
 .rgn-host {
   display: flex;
   align-items: center;
@@ -121,6 +127,12 @@
     grid-area: 3 / 2;
     min-height: var(--tap-crowded);
     padding: 0;
+  }
+  /* (over the row where the kept cards will be: there are none yet) */
+  .rgn-setup {
+    grid-area: 2 / 2;
+    align-self: end;
+    padding: 0 0 var(--space-2);
   }
   .rgn-acts > .btn {
     min-height: var(--tap-crowded);

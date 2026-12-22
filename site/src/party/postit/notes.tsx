@@ -3,6 +3,7 @@ import { MARKED } from "../../data/postit";
 import type { T } from "../../i18n";
 import { noteArt, POSTIT_ART, type PaperColor } from "./art";
 import { fit, pieces, type Layout } from "./paper/ink";
+import { path, PEN, unpack } from "./scribble";
 import "./notes.css";
 
 let pen: CanvasRenderingContext2D | null = null;
@@ -20,12 +21,44 @@ export function layOut(word: T, zh: boolean, box: { w: number; h: number; most?:
 /** Lines written in marker pen, sized by whatever they are on. */
 export function Written({ word, zh, box, className = "" }: { word: T; zh: boolean; box?: { w: number; h: number; most?: number }; className?: string }) {
   const { lines, size } = useMemo(() => layOut(word, zh, box), [word, zh, box]);
+  const text = zh ? word.zh : word.en;
   return (
     <span className={`pi-marker ${className}`} style={{ "--n": size } as CSSProperties} lang={zh ? "zh-CN" : "en"}>
+      {/* (the space a line was broken at stays at its end: read aloud, the words don't run together) */}
       {lines.map((l, i) => (
-        <span key={i}>{l}</span>
+        <span key={i}>{text.includes(`${l} ${lines[i + 1]}`) ? `${l} ` : l}</span>
       ))}
     </span>
+  );
+}
+
+/** Something drawn on a note with a finger, in the same pen. */
+export function Scribble({ ink }: { ink: string }) {
+  const lines = useMemo(() => unpack(ink).map(path), [ink]);
+  return (
+    <svg className="pi-scribble" viewBox="0 0 1000 880" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth={PEN} strokeLinecap="round" strokeLinejoin="round">
+        {lines.map((d, i) => (
+          <path key={i} d={d} />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/** nobody has told them yet: as big as the note takes it */
+export const ASK: T = { zh: "?", en: "?" };
+const ASK_BOX = { w: 90, h: 72, most: 60 };
+/** What a note says: drawn, written, or a question mark for whoever is wearing it. */
+export function NoteSays({ note, ink, zh, both = false }: { note: T | null | undefined; ink?: string; zh: boolean; /** the other language under it */ both?: boolean }) {
+  if (ink) return <Scribble ink={ink} />;
+  if (!note) return <Written word={ASK} zh={zh} box={ASK_BOX} />;
+  const two = both && note.zh !== note.en;
+  return (
+    <>
+      <Written word={note} zh={zh} box={two ? { w: 86, h: 50 } : { w: 86, h: 66 }} />
+      {two && <Written word={note} zh={!zh} box={{ w: 80, h: 17, most: 13 }} className="is-other" />}
+    </>
   );
 }
 

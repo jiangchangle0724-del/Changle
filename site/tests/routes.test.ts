@@ -60,6 +60,10 @@ const pages: Route[] = [
   { kind: "emailCancel" },
   { kind: "deleteCancel" },
   { kind: "admin" },
+  { kind: "signin" },
+  { kind: "signin", next: "/tuan/t/abc?from=wx" },
+  { kind: "privacy" },
+  { kind: "terms" },
   { kind: "user", id: "uabc12345" },
   { kind: "chat", id: "uabc12345" },
   { kind: "tv" },
@@ -72,6 +76,7 @@ const pages: Route[] = [
   { kind: "tool", id: "currency" },
   { kind: "tool", id: "clock" },
   { kind: "tool", id: "price" },
+  { kind: "tool", id: "clock", q: "t=20261223T0130Z&c=vancouver,china" },
   { kind: "finance" },
   { kind: "finance", handoff: "n0nce_made-up_for-a-test-0123456789ABCDEFGH" },
 ];
@@ -84,7 +89,9 @@ ok(same(at("/g/name-that-tune/play?c=%3Cscript%3E"), { kind: "game", id: "tune" 
 ok(same(at("/tools/currency/"), { kind: "tool", id: "currency" }), "/tools/currency/ is the currency page");
 ok(same(at("/tools/nope"), { kind: "home", tab: "party" }) && same(at("/tools/constructor"), { kind: "home", tab: "party" }), "/tools/<not a tool> is no page");
 ok(same(at("/tools"), { kind: "home", tab: "tools" }), "/tools is still the Tools tab");
-ok(titleOf({ kind: "tool", id: "price" }, "zh") === "单价换算 · 开席 Lazy Susan" && titleOf({ kind: "tool", id: "clock" }, "en") === "World clock · 开席 Lazy Susan", "a tool's page is titled with its name");
+ok(same(at("/tools/clock?t=20261223T0130Z&c=vancouver,china&from=friend&utm_source=wechat"), { kind: "tool", id: "clock", q: "t=20261223T0130Z&c=vancouver,china" }), "a time someone sent stays on the address, where it came from goes");
+ok(same(at("/tools/clock?t=%3Cscript%3E&c=a%20b"), { kind: "tool", id: "clock" }) && same(at("/tools/clock?from=friend"), { kind: "tool", id: "clock" }), "and what no tool could have written goes too");
+ok(titleOf({ kind: "tool", id: "price" }, "zh") === "哪个更划算 · 开席 Lazy Susan" && titleOf({ kind: "tool", id: "clock" }, "en") === "World clock · 开席 Lazy Susan", "a tool's page is titled with its name");
 
 // 心里有数's page here: the nonce it was opened with stays in the address (a sheet closing reads the address again), and only what could be a nonce is kept
 ok(same(at("/tools/finance/"), { kind: "finance" }) && pathOf(at("/tools/finance/")) === "/tools/finance", "/tools/finance is 心里有数's page");
@@ -139,6 +146,10 @@ const legacy: [string, string | null][] = [
   ["", null],
 ];
 for (const [hash, want] of legacy) ok(fromLegacyHash(hash) === want, `${hash || "(no hash)"} → ${want}`);
+
+// where signing in may lead afterwards: a page of ours, and nothing else
+for (const next of ["https://evil.test/", "//evil.test", "/\\evil.test", "/.//evil.test", "/a/../..//evil.test", "/\t/evil.test", "javascript:alert(1)", "eat", "/" + "x".repeat(300)]) ok(same(at(`/signin?next=${encodeURIComponent(next)}`), { kind: "signin" }), `/signin doesn't lead to ${next.slice(0, 24)}`);
+ok(same(at("/signin?next=/eat/&from=qr"), { kind: "signin", next: "/eat/" }), "/signin?next=/eat/ leads back to 随便");
 
 // titles
 ok(titleOf({ kind: "home", tab: "party" }, "zh") === "开席 Lazy Susan", "home's title");

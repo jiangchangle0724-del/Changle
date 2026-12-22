@@ -3,9 +3,7 @@
 // back button, switches, and a few line icons drawn on a 24 grid.
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef } from "preact/hooks";
-import { ARENAS, MATCH_MS, SCORE_TO_WIN } from "../../engine";
 import { other, t, type Key } from "../i18n";
-import { Frames } from "./Frames";
 
 /** Line icons, 24 x 24, stroked (drawn for this game). */
 const ICONS = {
@@ -19,6 +17,7 @@ const ICONS = {
   people: "M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.8 2.6 3 5.2",
   eye: "M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
   play: "M8 5.5v13l10.5-6.5z",
+  pause: "M9 6v12M15 6v12",
   // (as iOS draws them: Share, Add to Home Screen)
   share: "M12 3.5v11M8 7.5l4-4 4 4M8.5 10.5H6v10h12v-10h-2.5",
   addSquare: "M5 5h14v14H5zM12 8.5v7M8.5 12h7",
@@ -42,6 +41,13 @@ const ICONS = {
   sound: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11",
   // the crowd leaving at the end of a round: out through a door
   leave: "M10 4.5H5.5v15H10M14 8l4 4-4 4M18 12H9",
+  // what to play: a cup, a flame, someone standing stock still (arms out, one leg up)
+  cup: "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.4 4.6 3.4 4.9M17 6h3c0 3-1.4 4.6-3.4 4.9M12 14v4M8.5 20h7",
+  flame: "M12 3c.8 3.6 5.5 5.2 5.5 10.4a5.5 5.5 0 0 1-11 0c0-2.6 1.6-3.6 2-6 1.4.7 2 1.8 2.1 3.2C11.800 8.800 12.500 6.400 12 3z",
+  statue: "M12 6.500a2 2 0 1 0 0-4a2 2 0 0 0 0 4zM12 7v7M12 9l-6 1.500M12 9l6 1.500M12 14l-2.500 7.500M12 14l3.500 1.500-1.500 3.500",
+  // 闯关: a level not open yet, and the map of them (folded in three, the trail across it)
+  lock: "M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5.5 11h13v9h-13zM12 14.5v2.5",
+  map: "M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5l-5.5 2.5-6-2.5-5.5 2.5zM9 4v13.5M15 6.5V20",
   // the round's winner, on the results
   crown: "M4.5 19h15M5.5 16L3.5 7.5l5 3.5L12 4.5l3.5 6.5 5-3.5-2 8.5z",
   note: "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0zM9 10l10-2",
@@ -170,34 +176,6 @@ export function Sheet(props: { open: boolean; title: string; onClose: () => void
         </div>
         <div class="sheet-body">{props.children}</div>
       </section>
-    </div>
-  );
-}
-
-/** The rules, as the sheet behind the top bar's question mark shows them: three pictures, then the details for whoever wants them. */
-export function Rules({ custom }: { custom: string }) {
-  return (
-    <div class="rules-text">
-      <Frames />
-      <ul class="rules-list">
-        <li>{t("rule3")}</li>
-        <li>{t("rule4", { n: SCORE_TO_WIN, m: MATCH_MS / 60_000 })}</li>
-        <li>{t(custom ? "rulePenaltyCustom" : "rulePenalty")}</li>
-      </ul>
-      <details class="rules-more">
-        <summary>{t("rulesMore")}</summary>
-        <p>{t("rule1")}</p>
-        <p>{t("rule2")}</p>
-        <p>{t("ruleDistract")}</p>
-        {ARENAS.map((arena) => (
-          <p key={arena}>
-            <strong>{t(arena)}</strong>
-            {t(`${arena}Rule` as Key)}
-          </p>
-        ))}
-        <p>{t("ruleScreen")}</p>
-        <p class="rules-small">{t("ruleControls")}</p>
-      </details>
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { lookingAt } from "../look";
 import { replaceAddress } from "../nav";
 import { brandStyle, IconCheck, IconDown, LangSwitch, Sheet, Skeleton, svg, Toast, TopBar, useLang, useTitle } from "./common";
 import { ding } from "./ding";
-import { offerState, onReturn, TroublePanel, useMerchant } from "./My";
+import { offerState, onReturn, OwnerLocked, TroublePanel, useMerchant } from "./My";
 import { useSoundReady } from "./sound";
 
 export const PLACES = ["today", "orders", "goods", "shop", "site"] as const;
@@ -349,6 +349,7 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
         <section class="wb-title">
           <h1>{heading}</h1>
           {desk && !shut && line?.(desk)}
+          {home?.me.locked && (at === "today" || at === "site") && <OwnerLocked />}
         </section>
         {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home={at === "today"} /> : !home && <Skeleton />}
         {shut && at === "orders" && shop && booksOnly(shop) && can(shop.rights, "handle") ? (
@@ -360,7 +361,7 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
           </div>
         ) : shut ? (
           <div class="empty">
-            <p>{t("troubleForbidden")}</p>
+            {!(home.me.locked && at === "site") && <p>{t("troubleForbidden")}</p>}
             <a class="btn btn-quiet" href={AT.today.href}>
               {t("wbToday")}
             </a>

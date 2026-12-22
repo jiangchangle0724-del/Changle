@@ -18,6 +18,9 @@ import type { NetStats } from "./Room";
 import { BarsHint } from "./HomeScreen";
 import { Coach, intoRound, useCoach } from "./Coach";
 import { Heads, useFaces } from "./Heads";
+import { LevelGoals } from "./Levels";
+import { cardUp, ModeCard } from "./ModeCard";
+import { BeatCall, ModeCallBanner, ModeLineCard, modeLine, modeNotice, modeShow, staring, useModeCalls, useModeLine, useModeSounds } from "./modes";
 import { Order } from "./Order";
 import { QUESTS } from "./quest";
 import { Ready, useReady } from "./Ready";
@@ -39,6 +42,7 @@ import {
   useRoundSounds
 } from "./roundFx";
 import { freshEvents } from "../fresh";
+import { wallNow } from "../now";
 
 /** (a tag has no word of its own: the call says it on every screen, with both faces, and the point flies up into your chip) */
 const NOTICE: Partial<Record<EventView["t"], Key>> = { foul: "foul", fooled: "fooledYou", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
@@ -52,10 +56,12 @@ interface Notice {
   vars?: Record<string, string | number>;
   /** a smaller line under it (getting up in another body: who it was that spotted you) */
   sub?: string;
+  tone?: "good" | "bad";
 }
 
 /** The latest thing that happened to this phone's player, as a word on screen for a moment. */
-function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Notice | null {
+function useNotice(game: GameView): Notice | null {
+  const { events, me, arena, mode } = game;
   const [notice, setNotice] = useState<Notice | null>(null);
   const seen = useRef(events.length ? events[events.length - 1].id : 0);
   const timer = useRef(0);
@@ -65,6 +71,15 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
   useEffect(() => {
     const fresh = freshEvents(events, seen);
     if (!fresh.length) return;
+    // (the other ways to play have words of their own: modes.tsx)
+    const own = mode === "classic" ? undefined : [...fresh].reverse().find((event) => (event.onYou || event.byYou) && modeNotice(event, mode));
+    if (own) {
+      const said = modeNotice(own, mode)!;
+      setNotice({ key: said.key, id: own.id, vars: said.vars, tone: said.good ? "good" : said.bad ? "bad" : undefined });
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setNotice((now) => (now?.id === own.id ? null : now)), own.t === "hot" ? 1_200 : 2_200);
+      return;
+    }
     const mine = [...fresh].reverse().find((event) => NOTICE[event.t] && (event.onYou || event.byYou));
     if (!mine) return;
     // (the side quest's words are the place's own: a snack tasted, a view snapped, a door, a lantern)
@@ -101,11 +116,11 @@ function useJustChanged(value: number, lasts: number): boolean {
   useEffect(() => {
     if (last.current === value) return;
     last.current = value;
-    setUntil(Date.now() + lasts);
+    setUntil(wallNow() + lasts);
     const timer = window.setTimeout(() => setUntil(0), lasts);
     return () => window.clearTimeout(timer);
   }, [value]);
-  return until > Date.now();
+  return until > wallNow();
 }
 
 /**
@@ -151,7 +166,9 @@ export function moodOf(avatar: AvatarView | undefined, face: DangoMood | undefin
 export function roundLine(view: RoomView, game: GameView, short = false): string {
   const knockout = view.knockout;
   // (overtime: what ends it)
-  if (game.overtime) return t(knockout?.final ? "otFinal" : "otStage");
+  if (game.overtime) return t(game.mode === "crown" ? "otCrown" : knockout?.final ? "otFinal" : "otStage");
+  const own = modeLine(game, !!knockout);
+  if (own) return knockout && !short ? `${t(knockout.final ? "koFinalShort" : "cardStage", { i: knockout.stage })} · ${own}` : own;
   const what =
     game.scoreToWin !== null
       ? t("firstTo", { n: game.scoreToWin })
@@ -165,18 +182,18 @@ export function roundLine(view: RoomView, game: GameView, short = false): string
  * A trickster's round starts with who they are now and what to do, in the middle, for a few seconds
  * (each stage they play as one).
  */
-function TricksterIntro(props: { round: number }) {
+function TricksterIntro(props: { round: number; out?: boolean }) {
   const [shown, setShown] = useState(true);
   useEffect(() => {
     setShown(true);
     const timer = window.setTimeout(() => setShown(false), TRICK_INTRO_MS);
     return () => window.clearTimeout(timer);
-  }, [props.round]);
+  }, [props.round, !!props.out]);
   if (!shown) return null;
   return (
     <div class="trick-intro" role="status">
-      <strong>{t("trickIntro")}</strong>
-      <span>{t("trickIntroWhy")}</span>
+      <strong>{t(props.out ? "outNow" : "trickIntro")}</strong>
+      <span>{t(props.out ? "outNowWhy" : "trickIntroWhy")}</span>
     </div>
   );
 }
@@ -186,6 +203,7 @@ const TRICK_INTRO_MS = 6_000;
 
 /** A phone that isn't in the round: why (out of the knockout, or joined while one is on), or just watching. */
 function watchingLine(view: RoomView): string {
+  if (view.knockout?.modes && !view.knockout.done) return view.knockout.out ? t("gauntletWatching", { i: view.knockout.out }) : t("gauntletLate");
   if (view.knockout?.out) return t("koWatching", { i: view.knockout.out });
   if (view.knockout && !view.knockout.done) return t("koLate");
   return t("watching");
@@ -203,13 +221,15 @@ export function useClock(game: GameView | null, receivedAt: number): number {
   }, [game?.phase]);
   if (!game) return 0;
   // (full, and still, while everyone gets ready)
-  return Math.max(0, game.remainingMs - Math.max(0, Date.now() - receivedAt - game.readyMs));
+  return Math.max(0, game.remainingMs - Math.max(0, wallNow() - receivedAt - game.readyMs));
 }
 
 /** the crowd's front row, in the middle: who stands there stands behind what's said at the foot of a phone (world units) */
 const FOOT_ROW = 43;
 const FOOT_MIDDLE = 47;
 const FOOT_HALF = 21;
+
+const classicMode = (game: GameView) => game.mode === "classic";
 
 export function Play(props: {
   reconnecting: boolean;
@@ -244,14 +264,14 @@ export function Play(props: {
   punchReady.current = () => {
     const me = game.me;
     if (!me || game.phase !== "playing") return false;
-    if (Date.now() + props.serverOffset < me.punchReadyAt) return false;
+    if (wallNow() + props.serverOffset < me.punchReadyAt) return false;
     return game.avatars.find((avatar) => avatar.me)?.p !== "stunned";
   };
   const send = useCallback(
     (message: ClientMsg) => {
       const winds = message.t === "punch" && punchReady.current();
       const sent = props.send(message) !== false;
-      if (winds && sent) setPunchAt(Date.now());
+      if (winds && sent) setPunchAt(wallNow());
       return sent;
     },
     [props.send]
@@ -269,13 +289,20 @@ export function Play(props: {
   const remaining = useClock(game, props.receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
   useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final, won: !!view.result?.winner });
+  useModeSounds(view, game, props.receivedAt, { screen: false, alone: (view.speakers ?? view.screens) === 0 });
   const me = game.me;
+  const classic = classicMode(game);
+  const card = cardUp(game, props.receivedAt);
   const shown = arenaEvents(game);
   // (the camera's opening sweep when the arena comes up: only if the round has just begun, not for a
   // phone that comes in late; the next round on the same arena starts its own, Arena3D)
   const intro = game.phase === "playing" && (game.readyMs > READY_MS - INTRO_WINDOW_MS || (game.readyMs <= 0 && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS / 2));
   const ready = useReady(game, props.receivedAt);
-  const notice = useNotice(game.events, me, game.arena);
+  // (once it's over, who won has the screen)
+  const said = useNotice(game);
+  const notice = game.phase === "over" && !classicMode(game) ? null : said;
+  const call = useModeCalls(game, view.round);
+  const line = useModeLine(game);
   const drill = useDrill(game, props.receivedAt);
   // (the announcer is the big screen's, when one can be heard: a silent one, and the phones say every call)
   const callout = useCallout(game.events, { screen: false, screens: view.speakers ?? view.screens }, view.round, props.generation, game.phase === "over" && props.landed);
@@ -284,6 +311,8 @@ export function Play(props: {
   const fooled = useFooledCall(view.round, game.events, { screen: false, screens: view.screens });
   const you = view.players.find((player) => player.you);
   const seat = you?.seat ?? 0;
+  // (a round by yourself: the menu holds it)
+  const waits = !!props.music && game.phase === "playing";
   const trickster = !!me?.trickster;
   const faces = useFaces(game.events);
   const mine = game.avatars.find((avatar) => avatar.me);
@@ -301,14 +330,14 @@ export function Play(props: {
   const ordered = game.phase === "playing" && !!game.moment;
   const tip = useCoach(
     game,
-    { into: intoRound(game), moved: done.moved, reach, punched: done.punched, busy: ordered || !!notice || !!callout, bites: me?.bites ?? 0 },
-    !!me && !trickster
+    { into: intoRound(game), moved: done.moved, reach, punched: done.punched, busy: ordered || !!notice || !!callout || !classic, bites: me?.bites ?? 0 },
+    !!me && !trickster && !card
   );
   const quested = useJustChanged(me?.bites ?? 0, 2_600);
-  const atSpot = !!mine && besideSpot(mine) >= 0;
+  const atSpot = classic && !!mine && besideSpot(mine) >= 0;
   // what's said to you stands at the foot of the screen, unless that's where you are: then it's over the
   // crowd's heads instead (decided as it comes up, so it doesn't hop about while it's read)
-  const talking = ordered || !!notice || tip === "quest" || atSpot || quested;
+  const talking = ordered || !!notice || !!line || tip === "quest" || atSpot || quested;
   const talk = useRef({ up: false, on: false });
   if (!talk.current.on || !talking) talk.current.up = !!mine && mine.y > FOOT_ROW && Math.abs(mine.x - FOOT_MIDDLE) < FOOT_HALF;
   talk.current.on = talking;
@@ -332,16 +361,19 @@ export function Play(props: {
     ready: game.readyMs > 0,
     // (beside the card, or held upright, above it)
     aside: props.results ? (innerHeight > innerWidth ? { x: 0, y: 0.3 } : { x: -0.56, y: -0.32 }) : null,
-    you: me ? { seat, mood: moodOf(mine, faces.get(seat)) } : null,
-    aiming: reach && !!me && Date.now() + props.serverOffset >= me.punchReadyAt
+    you: me ? { seat, mood: game.hot?.you ? "shock" : moodOf(mine, faces.get(seat)) } : null,
+    show: modeShow(game),
+    hold: card,
+    aiming: reach && !!me && wallNow() + props.serverOffset >= me.punchReadyAt,
+    alike: view.level?.look ?? null
   } as const;
   return (
-    <section class={`play${me ? " is-playing" : " is-watching"}${trickster ? " is-trickster" : ""}${tip ? ` has-tip-${tip}` : ""}${game.phase === "over" ? " is-over" : ""}${props.results ? " is-done" : ""}${talk.current.up ? " talk-up" : ""}`}>
+    <section class={`play is-mode-${game.mode}${staring(game) ? " is-stare" : ""}${me ? " is-playing" : " is-watching"}${trickster ? " is-trickster" : ""}${tip ? ` has-tip-${tip}` : ""}${game.phase === "over" ? " is-over" : ""}${props.results ? " is-done" : ""}${talk.current.up ? " talk-up" : ""}`}>
       <div class="play-arena">
         <Arena {...arenaProps} label={t(game.arena)} youLabel={t("marker")} fallback={<ArenaFallback {...arenaProps} />} />
       </div>
       <header class="play-hud">
-        <IconButton icon="more" label={t("menu")} onClick={props.onMenu} class="hud-btn" />
+        <IconButton icon={waits ? "pause" : "more"} label={t(waits ? "pause" : "menu")} onClick={props.onMenu} class="hud-btn" />
         <Heads view={view} game={game} />
         {you && you.trickster !== undefined && (
           <div class="hud-trick" aria-label={`${t("trickFooled")} ${you.trickster}`}>
@@ -351,45 +383,50 @@ export function Play(props: {
           </div>
         )}
         <div class="hud-time">
-          <div
+          {/* (烫手团子: the clock that counts is its fuse's, round whoever has it) */}
+          {game.mode !== "hot" && <div
             class={`hud-clock tabular${game.overtime ? " is-overtime" : seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`}
             role="timer"
             aria-label={game.overtime ? t("otLabel") : t("secondsLeft", { n: seconds })}
           >
             {game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}
-          </div>
-          <span class="hud-goal">{trickster && !game.overtime ? t("trickLine") : roundLine(view, game, true)}</span>
+          </div>}
+          {(!view.level || view.knockout) && <span class="hud-goal">{trickster && !game.overtime ? t("trickLine") : roundLine(view, game, true)}</span>}
+          {view.level && !view.knockout && <LevelGoals key={view.round} level={view.level} playing={game.phase === "playing"} ready={game.readyMs <= 0} />}
         </div>
         {props.fullscreen && (
           <IconButton icon={props.fullscreen.on ? "exitFull" : "full"} label={t(props.fullscreen.on ? "exitFullscreen" : "fullscreen")} onClick={props.fullscreen.toggle} class="hud-btn hud-full" />
         )}
       </header>
-      <Ready game={game} left={ready} />
+      {card ? <ModeCard view={view} game={game} receivedAt={props.receivedAt} /> : <Ready game={game} left={ready} />}
       {game.phase === "over" && !props.results && <Victory view={view} />}
-      {!!me && !trickster && <Order game={game} />}
+      {!!me && !trickster && game.mode !== "statues" && <Order game={game} />}
+      {!ordered && !notice && <ModeLineCard line={line} />}
+      <BeatCall game={game} receivedAt={props.receivedAt} home={!me && !!you?.home} />
+      <ModeCallBanner call={call} />
       {/* (a word about your own punch takes the count's place) */}
       {!notice && <DrillCall drill={drill} />}
       <CalloutBanner callout={callout} />
       <OvertimeBanner shown={overtime} />
       <FooledBanner shown={fooled} />
-      {trickster && game.phase === "playing" && <TricksterIntro round={view.round} />}
-      {me && !trickster && game.phase === "playing" && game.readyMs <= 0 && !ordered && !tip && (atSpot || quested) && <Quest me={me} arena={game.arena} />}
+      {trickster && game.phase === "playing" && !card && <TricksterIntro key={you?.fallen ? "out" : "in"} round={view.round} out={you?.fallen} />}
+      {classic && me && !trickster && game.phase === "playing" && game.readyMs <= 0 && !ordered && !tip && (atSpot || quested) && <Quest me={me} arena={game.arena} />}
       {props.fullGuide && game.phase === "playing" && <BarsHint onMore={props.fullGuide} />}
       {/* (a word about your own punch or fall comes first) */}
       <Coach tip={notice ? null : tip} seat={seat} />
       {notice && (
-        <p class={`play-notice${BAD.includes(notice.key) ? " is-bad" : GOOD.includes(notice.key) ? " is-good" : ""}`} role="status" key={notice.id}>
+        <p class={`play-notice${notice.tone === "bad" || BAD.includes(notice.key) ? " is-bad" : notice.tone === "good" || GOOD.includes(notice.key) ? " is-good" : ""}`} role="status" key={notice.id}>
           {t(notice.key, notice.vars)}
           {notice.sub && <small class="play-notice-sub">{notice.sub}</small>}
         </p>
       )}
-      {game.phase === "playing" && !props.reconnecting &&
+      {game.phase === "playing" && !props.reconnecting && !card &&
         (me ? (
-          <Controls key={[view.round, trickster, props.generation].join(":")} me={me} now={Date.now() + props.serverOffset} send={send} drill={drill} reach={reach} onMove={onMove} />
+          <Controls key={[view.round, trickster, props.generation].join(":")} me={me} now={wallNow() + props.serverOffset} send={send} drill={drill} reach={reach} onMove={onMove} plain={game.mode === "statues"} />
         ) : (
           <p class="play-watching" role="status">
             <Icon name="eye" size={18} />
-            {watchingLine(view)}
+            {you?.home ? t("beatHome") : watchingLine(view)}
           </p>
         ))}
       {props.children}

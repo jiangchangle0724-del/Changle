@@ -7,7 +7,7 @@
 - 这份文件：规则，和为什么。
 
 `site/DESIGN.md` 写的是现在线上的样子和创意方向：夜里的一个房间，每个游戏一盏色灯。这个方向不变。
-例外：跟一单（`tools/tuan`）的页面从 2026-11-26 起是亮色的（Steve 定的：像 Uber Eats 那样干净明亮），只在它自己的 `styles.css` 里把语义颜色换成白底黑字，tokens 还是这一份。心里有数（`tools/moneylens`）从 2026-11-29 起也是亮色（Steve 定的：简洁明亮），做法一样，在它的 `web/app/styles.css` 里换。随便（`tools/suibian`）从 2026-12-02 起也是亮色（Steve 定的：白底、苹果的感觉），2026-12-21 整个重画成一张俯视的转盘桌子：白底加一点暖光（`--color-sun`），颜色留给菜，琥珀色只给往下走的那个主按钮，绿色是想吃和想去，红色是不要；菜是自己画的 SVG（`src/client/art/`），不用表情符号；骰子团子坐在桌头。语义颜色在它的 `src/client/styles.css` 里换，琥珀色当字和描边时调深（`--color-gel-ink`、`--color-gel-ring`）；字体用手机自己的（iPhone 上是 SF 和苹方，数字用 SF 圆体）。约时间（`tools/when`）从 2026-12-21 大升级起也是亮色：奶油色的底，琥珀色的圆桌从正上方看，字和唯一的主按钮是墨色，被选中的日子上有盘子，能来的人带着脸坐在桌边，定下以后整页变成桌子的琥珀色；颜色都从这份 tokens 调出来，在它的 `src/client/styles.css` 最上面换，菜和桌子是自己画的 SVG（`src/client/art/`）。玩什么（`tools/events`）从 2026-12-21 起跟着时间走：白天是暖白的纸色，天黑（城里亮灯）以后回到网站的夜色，由转盘转到几点决定（`<html data-sky="day|night">`）；两套语义颜色都写在它的 `src/view/style.ts` 里，值还是这一份 tokens。首屏是转盘上的小温哥华，盘边是钟点，拨一圈就是一天；分类用自己的 3D 玩具（`tools/events/art/`），不用图标；活动像一张票：上面海报，中间一条撕线，下面是时间、名字、地点。
+例外：跟一单（`tools/tuan`）的页面从 2026-11-26 起是亮色的（Steve 定的：像 Uber Eats 那样干净明亮），只在它自己的 `styles.css` 里把语义颜色换成白底黑字，tokens 还是这一份。心里有数（`tools/moneylens`）从 2026-11-29 起也是亮色（Steve 定的：简洁明亮），做法一样，在它的 `web/app/styles.css` 里换。随便（`tools/suibian`）从 2026-12-02 起也是亮色（Steve 定的：白底、苹果的感觉），2026-12-21 整个重画成一张俯视的转盘桌子：白底加一点暖光（`--color-sun`），颜色留给菜，琥珀色只给往下走的那个主按钮，绿色是想吃和想去，红色是不要；菜是自己画的 SVG（`src/client/art/`），不用表情符号；骰子团子坐在桌头。语义颜色在它的 `src/client/styles.css` 里换，琥珀色当字和描边时调深（`--color-gel-ink`、`--color-gel-ring`）；字体用手机自己的（iPhone 上是 SF 和苹方，数字用 SF 圆体）。约时间（`tools/when`）从 2026-12-21 大升级起也是亮色：奶油色的底，琥珀色的圆桌从正上方看，字和唯一的主按钮是墨色，被选中的日子上有盘子，能来的人带着脸坐在桌边，定下以后整页变成桌子的琥珀色；颜色都从这份 tokens 调出来，在它的 `src/client/styles.css` 最上面换，菜和桌子是自己画的 SVG（`src/client/art/`）。哪个更划算（主站里的 `/tools/price`）从 2026-12-22 大升级起也是亮色，是主站里唯一一页：奶油色的墙，琥珀色的货架，玻璃罐里的颜色是几盏色灯，墨色只留给最划算的那张价签和唯一的主按钮；颜色都从这份 tokens 调出来，写在 `site/src/tools/price/price.css` 最上面，页面打开时 `<html>` 上有 `data-page="price"`，离开就拿掉（墙的颜色在 `global.css`，第一眼就对）。汇率和世界时间（`/tools/currency`、`/tools/clock`）从 2026-12-22 起也是亮的：奶油色的底，白的按键和卡片，颜色留给钞票和窗外的天，琥珀色只给选中的那张和往下走的那一个按钮；颜色写在 `site/src/styles/day.css`，页面打开时 `<html>` 上是 `data-page="day"`。玩什么（`tools/events`）从 2026-12-21 起跟着时间走：白天是暖白的纸色，天黑（城里亮灯）以后回到网站的夜色，由转盘转到几点决定（`<html data-sky="day|night">`）；两套语义颜色都写在它的 `src/view/style.ts` 里，值还是这一份 tokens。首屏是转盘上的小温哥华，盘边是钟点，拨一圈就是一天；分类用自己的 3D 玩具（`tools/events/art/`），不用图标；活动像一张票：上面海报，中间一条撕线，下面是时间、名字、地点。
 迁移做完之前，看现状读它，写新东西按这份。旧值怎么换成新 token，见 [ui-inventory.md](ui-inventory.md)。
 整体方案在 [ui-plan.md](ui-plan.md)。
 
@@ -223,7 +223,7 @@
 | Tile | 网格里的一个游戏（`grid`，图在上字在下），或列表里的一个工具（`wide`，字在左图在右） | `site/src/ui/Tile.tsx` |
 | Art | 一个游戏或工具的 3D 图（docs/ART.md） | `site/src/ui/Art.tsx` |
 | Switch | 开和关：声音、音乐、全家模式 | `site/src/ui/Switch.tsx` |
-| Sheet | 从底下升起的弹层：菜单、玩家、设置、玩法、游戏介绍 | `site/src/ui/Sheet.tsx` |
+| Sheet | 从底下升起的弹层：菜单、玩家、设置、玩法、游戏介绍。跟着手指走（`ui/sheetdrag.ts`），里面自己要拖的部件写 `data-no-drag` | `site/src/ui/Sheet.tsx` |
 | Tabs | 同一页里切换视图，或者胶囊形的单选 | `site/src/ui/Tabs.tsx` |
 | Pill | 小标签（新、2 到 8 人），或能开关的筛选芯片 | `site/src/ui/Pill.tsx` |
 | RosterChip | 今晚在场的一个人：头像加名字 | `site/src/ui/RosterChip.tsx` |
@@ -265,7 +265,7 @@
 ## 已经落地的规则
 
 - 首页游戏卡的舞台光按类型上色；共用 Tile 支持工具的 amber 类型色。游戏房间、转桌面前那盘、游戏卡弹层用游戏自己的 gel。
-- 工具页每个工具一张 amber 的 Tile（Steve 2026-11-13：都像随便那样）。有自己 Worker 的（约时间、随便）点了去它的网址；汇率、世界时间、单价换算点了进站内自己的页 /tools/<id>，顶上是和游戏一样的 GameHeader（‹ 回工具页，中英文名），房间灯是工具的 amber（`site/src/tools/ToolPage.tsx`）。
+- 工具页每个工具一张 amber 的 Tile（Steve 2026-11-13：都像随便那样）。有自己 Worker 的（约时间、随便）点了去它的网址；汇率、世界时间、单价换算点了进站内自己的页 /tools/<id>，顶上是和游戏一样的 GameHeader（‹ 回工具页，中英文名），房间灯是工具的 amber（`site/src/tools/ToolPage.tsx`）。单价换算 2026-12-22 改成「哪个更划算」，有自己的顶栏（‹、两个页签、中EN）和亮的货架。汇率和世界时间的卡片写的是此刻的一句话（100 加元等于多少，爸妈家现在几点）。
 - 两清的账本各有一个小世界（2026-12-21）：转盘上的一个 3D 场景（15 个，Blender 做的，做法和源文件在 `tools/split/worlds/README.md`），看账本名挑，也能自己换。账本里的房间灯是它转盘那圈光的颜色（`site/src/split/split.css` 的 `.is-world-…`），按钮和选中的东西还是工具的 amber；账本列表和第一页还是 amber。它站的真是转盘：手指横着拨能转（`TurningWorld.tsx`，绕一圈的 48 张图），松手自己转回正面，记好一笔和全部两清时自己转一圈；少动的时候只跟手。
 - 中文正文行高 1.65、英文 1.5，正文跟着 `--leading`；页面允许双指缩放。只有大屏的画面不行（电视页 `.tv-fit`、只看的手机 `.watch`）：1600x900 的舞台缩小了放，iPhone 的 Safari 放大它时按原尺寸乘倍数去画，内存不够就崩（Steve 2026-11-21）。已经放大了的页面还能两指缩回来（`tv.css`、`Frame.tsx` 的 `useNoPinch`）。
 - 网页上的字不能选、不能复制，双击不放大（Steve 2026-11-05）；输入框里的字照常能选、能粘贴，双指照常能放大。写在 `global.css` 最后的 `@layer page-defaults`：每个元素都带 `touch-action: manipulation`（iPhone 的 Safari 进了能滚动的框就不认外面的设置），别处写了 `touch-action` 或 `user-select` 的照样算数。iPhone 的 Safari 只在点到「有人听点击」的东西附近时才看 touch-action，所以 `main.tsx` 让整页（`<html>`）听着点击（Steve 2026-11-20：哪儿都不许双击放大）。独立应用（/trip /hide /eat /when /tuan /go /party /hang-on）也是这两样：每个元素 `touch-action: manipulation`，再加这一行监听；新应用照做。要复制的东西（邀请链接、打赏邮箱、个人页的 ID）给一个复制按钮。

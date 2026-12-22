@@ -312,6 +312,10 @@ export type PenaltyCall = {
   say?: string;
   /** with a penalty of the table's own: how many times (7-8-9's pot); two sips is twice anyway */
   times?: number;
+  /** how much of it, in the game's own words (七八九: 喝一半，约 2 口), under the big word */
+  much?: string;
+  /** the glass it's drunk from, before and after (0 to 1), when the game knows */
+  glass?: [number, number];
 };
 
 /**

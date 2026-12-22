@@ -29,6 +29,7 @@ import { Carts, Me, warmMe } from "./ui/Me";
 import { bookPages, customPages, LazyBook, LazyCustom, LazyLine, LazyTable, linePages, tablePages } from "./ui/lazy";
 import { startApp } from "./ui/install";
 import { stopLooking } from "./look";
+import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
 
 // 示例店的商家后台 (T72): back on a buyer's page (or brought back to one), this tab's back office is its own again
 stopLooking();
@@ -221,6 +222,8 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     if (page === "shop") track({ kind: "view", page, shop: id });
     else if (page === "home" || page === "order" || page === "privacy") track({ kind: "view", page });
     else if (page !== "offer" && page !== "good") track({ kind: "view", page: "other" });
+    // (home, come to from another page: the door is there too)
+    if (page === "home") void atTheDoor("tuan", `${BASE}/`);
   }, []);
   switch (page) {
     case "privacy": return <Privacy title="privacyTitle" paragraphs={["privacyCount", "privacyOrders", "privacyKeep", "privacyStop"]} />;
@@ -270,10 +273,17 @@ function unavailable() {
   );
 }
 
-// An older service worker may fall back to the buyer shell for an offline merchant.
-if (parts[0] === "my") unavailable();
-else if (parts.length === 1 && parts[0] === "sell") {
-  render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
-  void import("./ui/Sell").then(({ Sell }) => render(<Sell />, root), unavailable);
-} else render(<BuyerApp />, root);
-document.getElementById("tuan-boot")?.remove();
+function start() {
+  // An older service worker may fall back to the buyer shell for an offline merchant.
+  if (parts[0] === "my") unavailable();
+  else if (parts.length === 1 && parts[0] === "sell") {
+    render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
+    void import("./ui/Sell").then(({ Sell }) => render(<Sell />, root), unavailable);
+  } else render(<BuyerApp />, root);
+  document.getElementById("tuan-boot")?.remove();
+}
+// The door (进门先登录, which the owner shuts in changle.ca's back office): with nobody signed in on this
+// phone the front page may have to wait for a sign-in, so the opening screen stays up till that's known.
+// A phone that found it open last time doesn't wait, and a shop's or a group buy's link never does.
+if (parts.length || signedIn() || shutLast("tuan") === false) start();
+else void atTheDoor("tuan", `${BASE}/`).then(gone => gone || start());

@@ -2,9 +2,10 @@ import encodeQR from "qr";
 import { MARKED } from "../../data/postit";
 import { seatArt } from "../../games/rogueArt";
 import type { T } from "../../i18n";
-import { noteArt, paperHex, POSTIT_ART, type PaperColor } from "./art";
-import { fit, line, LINE, pieces } from "./paper/ink";
+import { load, noteArt, paperHex, POSTIT_ART, type PaperColor } from "./art";
+import { fit, line, LINE, pieces, writeWord } from "./paper/ink";
 import { INK, markerReady } from "./paper/marker";
+import { drawInk } from "./paper/scribbled";
 import type { Standing } from "./Podium";
 
 /**
@@ -25,14 +26,6 @@ const ZH = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC
 const TEXT = `"Figtree Variable", "Figtree", -apple-system, ${ZH}`;
 const DISPLAY = `"Unbounded Variable", "Unbounded", ${ZH}`;
 
-const load = (src: string) =>
-  new Promise<HTMLImageElement | null>((done) => {
-    const img = new Image();
-    img.onload = () => done(img);
-    img.onerror = () => done(null);
-    img.src = src;
-  });
-
 /** Text no wider than `max`, smaller until it fits. */
 function shrink(ctx: CanvasRenderingContext2D, text: string, weight: number, px: number, family: string, max: number) {
   let size = px;
@@ -47,6 +40,55 @@ function box(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   ctx.fill();
 }
 
+const DAYS = { zh: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dated = (when: Date, zh: boolean) => (zh ? `${when.getMonth() + 1}月${when.getDate()}日 ${DAYS.zh[when.getDay()]}` : `${DAYS.en[when.getDay()]}, ${MONTHS[when.getMonth()]} ${when.getDate()}`);
+
+/** A clean sheet: the room at night, with a lamp the colour of the paper over the middle, and the headline in marker pen. */
+function begin(head: string, under: string, hex: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  ctx.imageSmoothingQuality = "high";
+  ctx.fillStyle = NIGHT;
+  ctx.fillRect(0, 0, W, H);
+  const lamp = ctx.createRadialGradient(W / 2, 470, 40, W / 2, 470, 760);
+  lamp.addColorStop(0, `${hex}66`);
+  lamp.addColorStop(0.55, `${hex}18`);
+  lamp.addColorStop(1, `${hex}00`);
+  ctx.fillStyle = lamp;
+  ctx.fillRect(0, 0, W, H);
+  const lay = fit(ctx, [{ text: head, space: false }], { w: W - 130, h: 130 }, 104, 1);
+  line(ctx, head, W / 2, 118, lay.size, hex);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = HAZE;
+  ctx.font = `700 34px ${TEXT}`;
+  ctx.fillText(under, W / 2, 218);
+  return { canvas, ctx };
+}
+
+/** The foot: the code to scan, and where. */
+function foot(ctx: CanvasRenderingContext2D, says: string) {
+  const qr = encodeQR(URL_PLAY, "raw", { border: 1, ecc: "medium" });
+  const tile = 168;
+  const [tx, ty] = [64, H - tile - 56];
+  ctx.fillStyle = "#ffffff";
+  box(ctx, tx, ty, tile, tile, 20);
+  const dot = (tile - 20) / qr.length;
+  ctx.fillStyle = NIGHT;
+  for (let r = 0; r < qr.length; r++) for (let c = 0; c < qr.length; c++) if (qr[r][c]) ctx.fillRect(tx + 10 + c * dot, ty + 10 + r * dot, dot + 0.5, dot + 0.5);
+  ctx.textAlign = "left";
+  ctx.fillStyle = MOON;
+  ctx.font = `800 42px ${DISPLAY}`;
+  ctx.fillText("changle.ca", tx + tile + 34, ty + 74);
+  ctx.fillStyle = HAZE;
+  shrink(ctx, says, 700, 32, TEXT, W - tx - tile - 34 - 48);
+  ctx.fillText(says, tx + tile + 34, ty + 124);
+}
+
 export async function paintPoster({ lang, rows, words, paper, deck, when = new Date() }: PosterInput): Promise<HTMLCanvasElement> {
   const zh = lang === "zh";
   const order = rows.slice().sort((a, b) => b.score - a.score);
@@ -59,38 +101,11 @@ export async function paintPoster({ lang, rows, words, paper, deck, when = new D
     markerReady().then(() => null),
     document.fonts?.load(`800 60px "Unbounded Variable"`).then(() => null, () => null),
   ]);
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas");
-  ctx.imageSmoothingQuality = "high";
-
-  /* the room, with a lamp the colour of the paper over the middle */
-  ctx.fillStyle = NIGHT;
-  ctx.fillRect(0, 0, W, H);
   const hex = paperHex(paper);
-  const lamp = ctx.createRadialGradient(W / 2, 470, 40, W / 2, 470, 760);
-  lamp.addColorStop(0, `${hex}66`);
-  lamp.addColorStop(0.55, `${hex}18`);
-  lamp.addColorStop(1, `${hex}00`);
-  ctx.fillStyle = lamp;
-  ctx.fillRect(0, 0, W, H);
-
-  /* the headline, in the same pen as the notes */
   const names = winners.map((r) => r.name);
   const who = names.length > 2 ? (zh ? `${names.slice(0, 2).join("、")}等 ${names.length} 人` : `${names.slice(0, 2).join(", ")} +${names.length - 2}`) : names.join(zh ? "、" : " & ");
   const head = !top ? (zh ? "一张都没撕下来" : "Not one note got") : zh ? `${who} 猜对 ${top} 个` : `${who}: ${top} right`;
-  const lay = fit(ctx, [{ text: head, space: false }], { w: W - 130, h: 130 }, 104, 1);
-  line(ctx, head, W / 2, 118, lay.size, hex);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = HAZE;
-  ctx.font = `700 34px ${TEXT}`;
-  const days = zh ? ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const date = zh ? `${when.getMonth() + 1}月${when.getDate()}日 ${days[when.getDay()]}` : `${days[when.getDay()]}, ${months[when.getMonth()]} ${when.getDate()}`;
-  ctx.fillText(`${zh ? "额头便利贴" : "Post-it Note"} · ${deck[lang]} · ${date}`, W / 2, 218);
+  const { canvas, ctx } = begin(head, `${zh ? "额头便利贴" : "Post-it Note"} · ${deck[lang]} · ${dated(when, zh)}`, hex);
 
   /* everyone, the winner in the middle and biggest, a pile of notes on each head */
   const many = order.length;
@@ -160,22 +175,66 @@ export async function paintPoster({ lang, rows, words, paper, deck, when = new D
     ctx.restore();
   });
 
-  /* the foot: the code to scan, and where */
-  const qr = encodeQR(URL_PLAY, "raw", { border: 1, ecc: "medium" });
-  const tile = 168;
-  const [tx, ty] = [64, H - tile - 56];
-  ctx.fillStyle = "#ffffff";
-  box(ctx, tx, ty, tile, tile, 20);
-  const dot = (tile - 20) / qr.length;
-  ctx.fillStyle = NIGHT;
-  for (let r = 0; r < qr.length; r++) for (let c = 0; c < qr.length; c++) if (qr[r][c]) ctx.fillRect(tx + 10 + c * dot, ty + 10 + r * dot, dot + 0.5, dot + 0.5);
-  ctx.textAlign = "left";
-  ctx.fillStyle = MOON;
-  ctx.font = `800 42px ${DISPLAY}`;
-  ctx.fillText("changle.ca", tx + tile + 34, ty + 74);
-  ctx.fillStyle = HAZE;
-  ctx.font = `700 32px ${TEXT}`;
-  ctx.fillText(zh ? "扫码就能玩，不用下载，一部手机就够" : "Scan to play. Nothing to install, one phone is enough", tx + tile + 34, ty + 124);
+  foot(ctx, zh ? "扫码就能玩，不用下载，一部手机就够" : "Scan to play. Nothing to install, one phone is enough");
+  return canvas;
+}
+
+/** Somebody at the table and the note they wore. `place`: first to get theirs is 1; `lost`: the last one still guessing. */
+export type Worn = { name: string; color: number; paper: PaperColor; note: T | null; ink?: string; place: number | null; lost: boolean };
+export type TableInput = { lang: "zh" | "en"; table: Worn[]; when?: Date };
+
+/** 战报 of a game online: everybody with their note on their forehead, for the picture nobody could take. */
+export async function paintTable({ lang, table, when = new Date() }: TableInput): Promise<HTMLCanvasElement> {
+  const zh = lang === "zh";
+  const [crown, bodies, notes] = await Promise.all([
+    load("/art/v1/rogue/crown.webp"),
+    Promise.all(table.map((p) => load(`${POSTIT_ART}/who-${((p.color % 15) + 15) % 15}.webp`))),
+    Promise.all(table.map((p) => load(`${POSTIT_ART}/stuck-${p.paper}.webp`))),
+    markerReady(),
+    document.fonts?.load(`800 60px "Unbounded Variable"`).catch(() => null),
+  ]);
+  const { canvas, ctx } = begin(zh ? "今晚我们额头上是……" : "Tonight we were…", `${zh ? "额头便利贴" : "Post-it Note"} · ${dated(when, zh)}`, paperHex("lemon"));
+  const n = table.length;
+  const cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4;
+  const rows = Math.ceil(n / cols);
+  const [top, bottom] = [250, H - 262];
+  const cell = Math.min((W - 70) / cols, (bottom - top) / rows / 1.12);
+  const y0 = top + (bottom - top - rows * cell * 1.12) / 2;
+  table.forEach((p, i) => {
+    const row = Math.floor(i / cols);
+    const inRow = row === rows - 1 ? n - cols * (rows - 1) : cols;
+    const x = W / 2 + ((i % cols) - (inRow - 1) / 2) * cell;
+    const y = y0 + row * cell * 1.12;
+    const size = cell * 0.98;
+    if (bodies[i]) ctx.drawImage(bodies[i]!, x - size / 2, y, size, size);
+    // the note a size up, as on the phones: it is what the picture is for
+    ctx.save();
+    ctx.translate(x, y + size * 0.55);
+    ctx.scale(1.2, 1.2);
+    ctx.translate(-x, -y - size * 0.55);
+    if (notes[i]) ctx.drawImage(notes[i]!, x - size / 2, y, size, size);
+    // where the note is in its picture: scripts/art/postit.py, stuck()
+    const [w, h] = [size * 0.385, size * 0.265];
+    ctx.translate(x - size / 2 + size * 0.4975, y + size * 0.3975);
+    ctx.rotate(-0.02);
+    ctx.translate(-w / 2, -h / 2);
+    if (p.ink) {
+      const k = h / 880;
+      ctx.translate((w - 1000 * k) / 2, 0);
+      drawInk(ctx, p.ink, 1000 * k);
+    } else if (p.note) {
+      // (the other language as well while the notes are big enough to read it on)
+      const one = zh ? p.note.zh : p.note.en;
+      writeWord(ctx, { x: w * 0.05, y: h * 0.05, w: w * 0.9, h: h * 0.9 }, n <= 4 ? p.note : { zh: one, en: one }, zh, MARKED.get(p.note.zh));
+    }
+    ctx.restore();
+    if (crown && p.place === 1) ctx.drawImage(crown, x - size * 0.32, y - size * 0.18, size * 0.62, size * 0.62);
+    ctx.textAlign = "center";
+    ctx.fillStyle = p.place === 1 ? paperHex("lemon") : p.lost ? "#ff8a9b" : MOON;
+    shrink(ctx, p.name, 800, Math.min(40, size * 0.12), TEXT, size * 0.86);
+    ctx.fillText(p.name, x, y + size * 0.95);
+  });
+  foot(ctx, zh ? "扫码开一桌，一人一部手机，不用下载" : "Scan to start a table. A phone each, nothing to install");
   return canvas;
 }
 

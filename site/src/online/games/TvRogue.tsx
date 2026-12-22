@@ -6,6 +6,8 @@ import { seatArt } from "../../games/rogueArt";
 import { BigCard } from "../../games/rogueBig";
 import { Deck, type DeckHandle, type Spot } from "../../games/rogueDeck";
 import { HouseContext } from "../../games/rogueCards";
+import { cupLine, KingsCup } from "../../games/rogueCup";
+import { CUP_ALL } from "../../data/rogue13";
 import { Hand, handSpot, type Held } from "../../games/rogueHand";
 import { Podium } from "../../games/rogueLog";
 import { gardenArt, GARDENS } from "../../games/rogueRound";
@@ -121,7 +123,9 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
             )
           ) : undefined;
         })()
-      : undefined;
+      : rule?.kind === "cup" && v.drawer
+        ? cupLine(zh, custom, tb.kings, v.cup ?? 0, name(v.drawer))
+        : undefined;
   const cards: Held[] = held.map((h) => ({ power: h.power, rank: h.rank, who: name(h.who), color: colors[h.who] ?? 0, used: h.used }));
   const front = Math.max(0, sat.findIndex((p) => p.id === (light ?? v.drawer ?? v.turn)));
 
@@ -141,6 +145,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
         <div ref={root} className="tvr-play">
           <div className="tvr-table">
             <RoundTable seats={seats} front={front} turn={light} moods={tb.faces} marks={marks} stock={v.stock} lit={tb.lit} sober={custom} max={262}>
+              {tb.cup && <KingsCup {...tb.cup} next={tb.kings === 1} sound={sound} />}
               {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={false} onDraw={noop} shuffling={shuffling} />}
             </RoundTable>
           </div>
@@ -164,7 +169,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
                 {zh ? <>{who(v.drawer)} 抽到</> : <>{who(v.drawer)} drew</>}
               </p>
             )}
-            <BigCard card={card} from={cameFrom.current.spot} to={() => (rule?.kind === "hold" ? handSpot(hand.current) : (top.current?.pileSpot() ?? top.current?.deckSpot() ?? null))} say={line} max={470} />
+            <BigCard card={card} from={cameFrom.current.spot} to={() => (rule?.kind === "hold" ? handSpot(hand.current) : (top.current?.pileSpot() ?? top.current?.deckSpot() ?? null))} say={line} act={rule?.kind === "cup" && !tb.kings && v.cup ? CUP_ALL : undefined} max={470} />
           </div>
           <div ref={hand} className="tvr-hand">
             {!over && <Hand cards={cards} />}
@@ -183,7 +188,7 @@ function Photo({ v, sound, face, name, art }: { v: RogueView; sound: boolean; fa
   if (it?.kind !== "camera") return null;
   return (
     <div className={`tvr-stop is-camera is-${it.phase}`} key={`cam-${it.by}`}>
-      <i className="tvr-flash" key={it.phase} aria-hidden="true" />
+      <i className="tvr-flash" key={`flash-${it.phase}`} aria-hidden="true" />
       <div className="rg-photo tvr-photo" key={it.phase}>
         <div className="rg-photo-pic">
           {it.phase === "freeze" ? (

@@ -1,89 +1,97 @@
-import { Crown, Dices, Play, Tv, UserPlus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { GAME_BY_ID, isNewGame } from "../games/registry";
-import { Tile } from "../ui/Tile";
-import { setLight, reduced } from "../lib/motion";
+import { BookOpenText, Check, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy, Tv, UserPlus } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { GAME_BY_ID, isNewGame, type GameId } from "../games/registry";
+import { mod } from "../home/round";
 import { haptic, sfx } from "../lib/sfx";
-import { runSweep } from "../lib/sweep";
+import { Tick } from "../lib/tick";
 import { track } from "../lib/track";
-import { ONLINE_GAMES, ONLINE_MIN } from "../shared/protocol";
+import { ONLINE_GAMES, ONLINE_MIN, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
+import { Tile } from "../ui/Tile";
 import { QUEUE } from "./config";
+import { loadScreen } from "./games/screens";
+import { amid, first } from "./names";
 import { NetFrame, useFrame } from "./NetFrame";
-import { PersonSheet, SeatFace } from "./People";
-import { useRoom, useRoomEvent } from "./RoomContext";
-import { useAccount } from "../account/AccountContext";
-import type { SeatView } from "../shared/protocol";
-import { RoomFigures } from "../components/Figure";
+import { read, write } from "./phone";
+import { useRoom } from "./RoomContext";
+import { canShare, useInvite } from "./share";
+import { CallCard } from "./table/CallCard";
+import { Emotes } from "./table/Emotes";
+import { Guest } from "./table/Guest";
+import { STOOL_UNTIL } from "./table/layout";
+import { cameBack, keepTonight, nextDish, plain, servable, settled } from "./table/menu";
+import { NightSheet } from "./table/Night";
+import { RoundTable } from "./table/RoundTable";
+import { useLastLook } from "./table/Serve";
+import { TableSign } from "./table/TableSign";
+import { useCrowd } from "./table/useCrowd";
+import { useTurning } from "./table/useTurning";
+import "./table/lobby.css";
 
-/** The online lobby: everyone at the table, the board of games, the host picks or spins. */
+const NOBODY: SeatView[] = [];
+const HowSheet = lazy(() => import("./table/HowSheet"));
+
+const indexOf = (id: GameId) => ONLINE_GAMES.indexOf(id);
+/** how often the host's phone tells the others where the table is while it turns */
+const TELL_MS = 90;
+
+/**
+ * The online lobby is the table itself: everyone sits round it as 骰子团子, the games are its dishes. The
+ * host turns it and every phone (and the TV) turns with it; the others tap the dish they'd like, and it
+ * shows over their head.
+ */
 export function Lobby({ onLeave }: { onLeave: () => void }) {
-  const { lang } = useStore();
-  const { room } = useRoom();
-  const center = (
-    <span className="lobby-title">
-      <span>{lang === "zh" ? "桌号" : "Table"}</span>
-      <strong>{room?.code ?? ""}</strong>
-    </span>
-  );
+  useLastLook(".lobby-screen");
   return (
-    <NetFrame center={center} onLeave={onLeave} className="lobby-screen" follow={false}>
-      <LobbyBoard />
+    <NetFrame center={null} onLeave={onLeave} className="lobby-screen" follow={false} dock={false} tv>
+      <LobbyTable />
     </NetFrame>
   );
 }
 
-function LobbyBoard() {
-  const { room, me, isHost, act, nameOf, code } = useRoom();
-  const { ui, lang } = useStore();
+function LobbyTable() {
+  const { room, me, isHost, act, nameOf, code, status, reconnect } = useRoom();
+  const { ui, tr, lang } = useStore();
+  const zh = lang === "zh";
   const frame = useFrame();
-  const [lit, setLit] = useState<number | null>(null);
-  const [sweeping, setSweeping] = useState(false);
-  const [person, setPerson] = useState<SeatView | null>(null);
-  const account = useAccount();
-  const tl = useRef<ReturnType<typeof runSweep> | null>(null);
-  const front = room?.front ?? 0;
-  const shown = sweeping && lit !== null ? lit : front;
-
-  useEffect(() => () => void tl.current?.kill(), []);
-  useEffect(() => {
-    if (!sweeping) setLight(GAME_BY_ID[ONLINE_GAMES[front]].gel, 0.5);
-  }, [front, sweeping]);
-
-  const play = (from: number, to: number, duration: number) => {
-    tl.current?.kill();
-    // a quick hop, or the phone asks for less motion: land on the game without the walk
-    if (duration < 0.5 || reduced()) {
-      setSweeping(false);
-      setLit(null);
-      sfx.tap();
-      return;
-    }
-    setSweeping(true);
-    tl.current = runSweep(ONLINE_GAMES.length, from, to, {
-      duration,
-      onStep: (idx, p) => {
-        // a hidden game has no tile to light (unless it's where the spin lands)
-        if (GAME_BY_ID[ONLINE_GAMES[idx]].hidden && idx !== to) return;
-        setLit(idx);
-        setLight(GAME_BY_ID[ONLINE_GAMES[idx]].gel, 0.16);
-        sfx.tick(1.1 - p * 0.6);
-      },
-      onDone: () => {
-        setSweeping(false);
-        setLit(null);
-        sfx.settle();
-        haptic([10, 40, 18]);
-      },
-    });
+  // (while this phone's line is down it can't know more than that: its own 团子 dozes off)
+  const down = status !== "open";
+  const all = room?.seats ?? NOBODY;
+  const seats = useMemo(() => (down ? all.map((s) => (s.id === me ? { ...s, on: false } : s)) : all), [all, down, me]);
+  const host = room?.host ?? "";
+  const stool = seats.length < STOOL_UNTIL;
+  const { crowd, say, wave } = useCrowd(seats, host, stool);
+  const { table, games, front, place, at, game, still, setStill, own, setOwn, onFront } = useTurning(wave, loadScreen);
+  const mine = seats.find((s) => s.id === me);
+  const played = room?.night?.games;
+  const had = useMemo(() => played?.map((x) => x.g) ?? [], [played]);
+  useEffect(() => void keepTonight(had), [had]);
+  const dress = () => {
+    write(globalThis.localStorage, DRESSED, "1");
+    frame.openDress();
   };
+  const [night, setNight] = useState(false);
+  // (undefined: never opened, so its pictures aren't fetched)
+  const [how, setHow] = useState<boolean>();
 
-  // every phone replays the host's spin from the same plan
-  useRoomEvent((e) => {
-    if (e.k === "spin" && e.scope === "lobby") play(shownRef.current, e.index, e.duration);
-  });
-  const shownRef = useRef(shown);
-  shownRef.current = shown;
+  /* ---------- this phone's hand on the table ---------- */
+  const turned = (i: number, stopped: boolean, byHand: boolean) => {
+    onFront(i, stopped);
+    if (!byHand) return;
+    window.clearTimeout(serving.current);
+    const id = games[i].id;
+    if (!isHost) setOwn(id !== front);
+    else if (stopped && id !== front) act({ a: "spin", scope: "lobby", index: indexOf(id), delta: 0, duration: 0.2 });
+  };
+  const told = useRef(0);
+  const alone = seats.filter((s) => s.on).length < 2 && !room?.screens;
+  const tell = (pos: number, v: number) => {
+    const now = performance.now();
+    if (alone || now - told.current < TELL_MS) return;
+    told.current = now;
+    const i = Math.round(pos);
+    act({ a: "turn", g: games[mod(i, games.length)].id, f: pos - i, v });
+  };
 
   // a table opened from a game's card starts with that game up
   useEffect(() => {
@@ -93,157 +101,300 @@ function LobbyBoard() {
       if (!raw) return;
       const q = JSON.parse(raw) as { code: string; game: string };
       sessionStorage.removeItem(QUEUE);
-      const idx = ONLINE_GAMES.indexOf(q.game as (typeof ONLINE_GAMES)[number]);
-      if (q.code === code && idx >= 0 && idx !== front) act({ a: "spin", scope: "lobby", index: idx, delta: 0, duration: 0.2 });
+      const id = q.game as GameId;
+      if (q.code === code && indexOf(id) >= 0 && id !== front) bring(id);
     } catch {
       /* fine */
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHost]);
 
-  if (!room) return null;
-  const id = ONLINE_GAMES[front];
-  const game = GAME_BY_ID[id];
-  const need = ONLINE_MIN[id];
-  // (someone just watching isn't a player)
-  const players = room.seats.filter((s) => !s.watch).length;
-  const enough = players >= need;
-  const host = nameOf(room.host);
-  // this phone is the TV: its seat only watches, and in a game it shows the big screen's view
-  const casting = !!room.seats.find((s) => s.id === me)?.watch;
-  // the board: every game on it, and a hidden one only while it is the game up (the DJ booth)
-  const onBoard = ONLINE_GAMES.map((_, i) => i).filter((i) => !GAME_BY_ID[ONLINE_GAMES[i]].hidden || i === front);
+  // 下一道: back from a game, the table turns itself to the next dish while everyone looks on (menu.ts); a hand on it first wins
+  const serving = useRef(0);
+  useEffect(() => {
+    const was = cameBack();
+    if (!was) return;
+    const next = was.to ?? (had[had.length - 1] === was.from ? nextDish(games, seats, had, was.from)?.id : undefined);
+    if (!isHost || !next || next === front) return void settled();
+    serving.current = window.setTimeout(() => {
+      settled();
+      bring(next);
+    }, SERVE_MS);
+    return () => window.clearTimeout(serving.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
+  // the first time: yours is the one you can dress up
+  useEffect(() => {
+    if (!mine || read(globalThis.localStorage, DRESSED)) return;
+    const id = window.setTimeout(() => say(me, zh ? "点我换装" : "Dress me up", "tip", 7000), 2600);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!mine]);
+
+  const [later, setLater] = useState(false);
+  const { copied, copy, share } = useInvite(code, lang);
+  if (!room || !game) return null;
+
+  /* ---------- who, and enough of them ---------- */
+  const players = seats.filter((s) => !s.watch);
+  const need = Math.max(0, ONLINE_MIN[game.id] - players.length);
+  const hostName = nameOf(host);
+  const casting = !!mine?.watch;
+  const wish = mine?.want === game.id;
+  const fans = seats.filter((s) => s.want === game.id);
+  // nobody else yet: the QR code is the table's centre until someone sits down (or the host would rather look round first)
+  const calling = isHost && seats.length === 1 && !room.screens && !later;
+
+  /** The host brings a game to the front for everyone. */
+  function bring(id: GameId) {
+    window.clearTimeout(serving.current);
+    table.current?.go(place(id));
+    if (id !== front) act({ a: "spin", scope: "lobby", index: indexOf(id), delta: 0, duration: 0.2 });
+  }
   const spin = () => {
-    if (sweeping) return;
-    // (never onto a game that needs its big screen first, like the DJ booth, or one with a stage of its
-    // own that everyone leaves the table for, like 一起跳: those are picked on purpose)
-    const spinnable = (i: number) => !GAME_BY_ID[ONLINE_GAMES[i]].hidden && !GAME_BY_ID[ONLINE_GAMES[i]].speaker && !GAME_BY_ID[ONLINE_GAMES[i]].stage;
-    const options = onBoard.filter((i) => players >= ONLINE_MIN[ONLINE_GAMES[i]] && i !== front && spinnable(i));
-    const pool = options.length ? options : onBoard.filter(spinnable);
-    const target = pool[Math.floor(Math.random() * pool.length)];
-    haptic(6);
-    act({ a: "spin", scope: "lobby", index: target, delta: 1, duration: 3.4 });
+    window.clearTimeout(serving.current);
+    const others = games.filter((g) => g.id !== game.id);
+    const enough = others.filter((g) => servable(g, players.length));
+    // several wishes: it lands on one of them, the more often wished the likelier; else on something new tonight
+    const wished = seats.flatMap((s) => enough.filter((g) => g.id === s.want));
+    const fresh = enough.filter((g) => !had.includes(g.id));
+    const pool = new Set(wished).size > 1 ? wished : fresh.length ? fresh : enough.length ? enough : others.filter(plain);
+    const g = pool[Math.floor(Math.random() * pool.length)];
+    act({ a: "spin", scope: "lobby", index: indexOf(g.id), delta: 1, duration: SPIN_S });
+    setStill(false);
+    table.current?.whirlTo(place(g.id));
+  };
+  const wishFor = (id: GameId) => {
+    const next = mine?.want === id ? null : id;
+    act({ a: "want", game: next });
+    haptic(next ? [8, 30, 8] : 6);
+    if (next) sfx.pop();
+    else sfx.tap();
+  };
+  const again = had.includes(game.id);
+  const start = () => {
+    act({ a: "start", game: game.id });
+    track(again ? "again" : "start", game.id, room.screens ? "tv" : "net");
+  };
+  const poke = (s: SeatView) => {
+    if (s.id === me) return dress();
+    haptic(12);
+    act({ a: "poke", pid: s.id });
   };
 
+  const people = game.minPlayers === game.maxPlayers ? `${game.minPlayers}` : `${ONLINE_MIN[game.id]}–${game.maxPlayers}`;
   return (
-    <div className="lobby">
-      <RoomFigures seats={room.seats} host={room.host} />
-      <section className="lobby-seats" aria-label={ui("atTable", { n: room.seats.length })}>
-        <ul className="faces">
-          {/* first, so it's on screen however long the table gets */}
-          <li className="face face-add">
-            <button type="button" className="face-dot" onClick={frame.openInvite} aria-label={ui("invite")}>
-              <UserPlus size={18} />
-            </button>
-            <span className="face-name">{ui("invite")}</span>
-          </li>
-          {room.seats.map((s) => {
-            const mine = s.id === me;
-            const tap = mine ? (account.status === "in" ? undefined : () => account.openSignIn()) : () => setPerson(s);
-            const label = mine ? (account.status === "in" ? ui("you") : lang === "zh" ? "登录后显示你的头像" : "Sign in to show your photo") : s.name;
-            return (
-              <li key={s.id} className={`face ${s.on ? "" : "is-away"} ${mine ? "is-me" : ""}`}>
-                <button type="button" className="face-dot" onClick={tap} disabled={!tap} aria-label={label}>
-                  <SeatFace seat={s} size={50} />
-                  {s.id === room.host && (
-                    <span className="face-crown" aria-label={ui("host")}>
-                      <Crown size={11} strokeWidth={2.6} />
-                    </span>
-                  )}
-                </button>
-                <span className="face-name">{mine ? ui("you") : s.name}</span>
-                {s.watch && <span className="face-watch">{lang === "zh" ? "投屏" : "TV"}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+    <div className="lobby" style={{ ["--gel" as string]: game.gel }}>
+      <div className="lobby-scene">
+        <div className="lobby-light" aria-hidden="true" />
+        <RoundTable
+          ref={table}
+          seats={seats}
+          host={host}
+          me={me}
+          you={ui("you")}
+          crowd={crowd}
+          watching={!still}
+          games={games}
+          first={at}
+          onFront={turned}
+          onTurn={isHost ? tell : undefined}
+          onOpen={(g) => (isHost ? sfx.settle() : wishFor(g.id))}
+          onBody={poke}
+          onTag={(s) => (s.id === me ? dress() : frame.openPerson(s))}
+          onWant={isHost ? bring : undefined}
+          wantLabel={(s) => (zh ? `${first(s.name)}想玩${s.want ? GAME_BY_ID[s.want].name.zh : ""}，转过去` : `${s.name} wants ${s.want ? GAME_BY_ID[s.want].name.en : ""}. Turn to it`)}
+          labelOf={(s) => (s.id === me ? (zh ? "你，点一下换装" : "You. Tap to dress up") : zh ? `拍一拍${amid(s.name).trimEnd()}` : `Boop ${s.name}`)}
+          stool={stool && !calling ? { label: zh ? "叫人" : "Invite", onTap: frame.openInvite } : undefined}
+          hub={calling ? <CallCard code={code} /> : <TableSign code={code} onTap={frame.openInvite} label={zh ? `桌号 ${code}，看二维码` : `Table ${code}. Show the QR code`} />}
+          className={calling ? "is-calling" : ""}
+        />
+        {!calling && (
+          <button type="button" className="corner-btn lobby-how-btn" onClick={() => setHow(true)}>
+            <i>
+              <BookOpenText aria-hidden="true" />
+            </i>
+            <span>{zh ? "怎么玩" : "Rules"}</span>
+          </button>
+        )}
+        {fans.length > 0 && still && !calling && (
+          <p className="lobby-fans" key={game.id}>
+            {fans.slice(0, 4).map((s) => (
+              <Guest key={s.id} c={s.c ?? 0} hat={s.h} />
+            ))}
+            {zh ? `${fans.map((s) => (s.id === me ? "你" : s.name)).slice(0, 2).join("、")}${fans.length > 2 ? ` 等 ${fans.length} 人` : ""}想玩` : fans.length === 1 ? (fans[0].id === me ? "You want this" : `${fans[0].name} wants this`) : `${fans.length} want this`}
+          </p>
+        )}
+        {mine && !calling && <Emotes c={mine.c ?? 0} hat={mine.h} />}
+      </div>
 
-      {/* Mirroring: a phone that is the TV sits out the games and shows the big screen's view (the
-          seat's `watch`). The host's own phone can't be it: the games wait on the host's buttons.
-          The host sets another phone from its face (PersonSheet). */}
-      {casting ? (
+      {casting && (
         <div className="lobby-cast is-on" role="status">
           <Tv size={18} aria-hidden="true" />
           <span className="lobby-cast-text">
-            <strong>{lang === "zh" ? "这台手机正在投屏电视" : "This phone is the TV"}</strong>
-            <small>{lang === "zh" ? "游戏开始后这里是大屏画面，你不参加游戏" : "When a game starts, this shows the big screen's view; you sit the games out"}</small>
+            <strong>{zh ? "这台手机正在投屏电视" : "This phone is the TV"}</strong>
+            <small>{zh ? "游戏开始后这里是大屏画面，你不参加游戏" : "When a game starts, this shows the big screen's view; you sit the games out"}</small>
           </span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => act({ a: "watch", on: false })}>
-            {lang === "zh" ? "回来玩" : "Play instead"}
+            {zh ? "回来玩" : "Play instead"}
           </button>
         </div>
-      ) : (
-        !isHost && (
-          <div className="lobby-cast">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => act({ a: "watch", on: true })}>
-              <Tv size={16} aria-hidden="true" />
-              {lang === "zh" ? "这台手机投屏电视" : "Mirror this phone to the TV"}
-            </button>
-          </div>
-        )
       )}
 
-      <div className="board-head">
-        <h2 className="section-title">{isHost ? ui("pickGame") : ui("waitHost", { name: host })}</h2>
-      </div>
-      {/* the home page's tiles: colored by kind (docs/DESIGN.md); the room light is the game that's up */}
-      <div className={`board ${sweeping ? "is-spinning" : ""}`}>
-        {onBoard.map((i) => {
-          const g = GAME_BY_ID[ONLINE_GAMES[i]];
-          return (
-            <div key={g.id} className="board-cell" data-tile={i}>
-              <Tile
-                name={g.name}
-                lang={lang}
-                art={g.id}
-                category={g.category}
-                players={{ min: ONLINE_MIN[ONLINE_GAMES[i]], max: g.maxPlayers }}
-                minutes={g.minutes}
-                drinking={g.drinking}
-                isNew={isNewGame(g)}
-                lit={i === shown}
-                pressed={i === shown}
-                disabled={!isHost || sweeping}
-                onOpen={() => {
-                  if (i !== front) act({ a: "spin", scope: "lobby", index: i, delta: 0, duration: 0.2 });
-                }}
-              />
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="lobby-dock" style={{ ["--gel" as string]: game.gel }}>
-        {!enough && (
-          <p className="lobby-need">
-            {ui("needN", { n: need, m: players })}
-            <button type="button" className="link-btn" onClick={frame.openInvite}>
-              {ui("invite")}
-            </button>
+      {calling ? (
+        <div className="pick lobby-pick">
+          <h2 className="pick-name">{zh ? "叫朋友来坐" : "Call your friends over"}</h2>
+          <p className="pick-line">{zh ? "扫桌上的码就能坐下，不用注册，不用下载" : "They scan the code and sit down. Nothing to install, no sign-up"}</p>
+        </div>
+      ) : (
+        <div className={still ? "pick lobby-pick" : "pick lobby-pick is-turning"}>
+          <h2 className="pick-name" key={game.id} aria-live={still ? "polite" : "off"}>
+            {tr(game.name)}
+          </h2>
+          <p className="pick-line" key={`${game.id}-line`}>
+            {tr(game.blurb)}
           </p>
-        )}
-        {isHost ? (
-          <div className="lobby-actions">
-            <button type="button" className="btn btn-ghost" onClick={spin} disabled={sweeping} aria-label={ui("spin")}>
-              <Dices size={18} />
-              {ui("spin")}
-            </button>
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => { act({ a: "start", game: id }); track("start", id, room.screens ? "tv" : "net"); }} disabled={sweeping || !enough}>
-              <Play size={18} />
-              {lang === "zh" ? `开始 ${game.name.zh}` : `Start ${game.name.en}`}
+          <p className="pick-meta">
+            <span lang={zh ? "en" : "zh-CN"}>{zh ? game.name.en : game.name.zh}</span>
+            <span className={need ? "is-off" : undefined}>{ui("playersCount", { n: people })}</span>
+            <span>{zh ? `${game.minutes} 分钟` : `${game.minutes} min`}</span>
+            {again && <span>{zh ? "今晚玩过" : "Played tonight"}</span>}
+          </p>
+        </div>
+      )}
+
+      <div className="lobby-dock">
+        {down ? (
+          // (nothing pressed here would reach the table: the one useful thing takes the buttons' place)
+          <div className="lobby-actions" role="status">
+            <button type="button" className="btn btn-lg lobby-down" onClick={() => { haptic(12); reconnect(); }}>
+              <RotateCw size={19} aria-hidden="true" />
+              {zh ? "网断了，正在重连" : "Reconnecting"}
             </button>
           </div>
+        ) : calling ? (
+          <>
+            <div className="lobby-actions">
+              <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
+                {canShare() ? <Share2 size={19} /> : copied ? <Check size={19} /> : <Link2 size={19} />}
+                {canShare() ? (zh ? "发给朋友" : "Send it to friends") : copied ? ui("copied") : ui("copyLink")}
+              </button>
+              {canShare() && (
+                <button type="button" className="btn btn-ghost btn-lg lobby-copy" onClick={() => void copy()} aria-label={ui("copyLink")}>
+                  {copied ? <Check size={20} /> : <Link2 size={20} />}
+                </button>
+              )}
+            </div>
+            <button type="button" className="link-btn lobby-later" onClick={() => setLater(true)}>
+              {zh ? "先挑游戏" : "Look at the games first"}
+            </button>
+          </>
+        ) : isHost ? (
+          <div className="lobby-actions">
+            <button type="button" className="btn btn-ghost btn-lg lobby-spin" onClick={spin} disabled={!still}>
+              <Dices size={20} aria-hidden="true" />
+              {zh ? "随便转" : "Surprise us"}
+              <Tick />
+            </button>
+            {need ? (
+              <button type="button" className="btn btn-primary btn-lg is-short" onClick={frame.openInvite}>
+                <UserPlus size={19} aria-hidden="true" />
+                {zh ? `还差 ${need} 人，叫人来` : `${need} more to play. Invite`}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary btn-lg" onClick={start} disabled={!still}>
+                <Play size={19} aria-hidden="true" />
+                {again ? (zh ? "再来一局" : "Play again") : zh ? "开始" : "Start"}
+                <Tick />
+              </button>
+            )}
+          </div>
         ) : (
-          <p className="lobby-wait">
-            <Crown size={15} strokeWidth={2.4} />
-            {lang === "zh" ? `${host} 在选，现在是 ${game.name.zh}` : `${host} is picking. Up now: ${game.name.en}`}
-          </p>
+          <>
+            <div className="lobby-actions">
+              <button type="button" className={`btn btn-lg ${wish ? "btn-ghost is-wished" : "btn-primary"}`} aria-pressed={wish} onClick={() => wishFor(game.id)} disabled={!still || casting}>
+                {wish ? <Check size={19} aria-hidden="true" /> : <Hand size={19} aria-hidden="true" />}
+                {wish ? (zh ? `${first(hostName)}知道你想玩了` : `${hostName} knows`) : zh ? "想玩这个" : "I want this one"}
+                <Tick />
+              </button>
+            </div>
+            <p className="lobby-wait">
+              {own ? (
+                <button type="button" className="link-btn" onClick={() => { setOwn(false); table.current?.go(place(front)); }}>
+                  {zh ? `${first(hostName)}选的是${GAME_BY_ID[front].name.zh}，转回去` : `${hostName} has ${GAME_BY_ID[front].name.en} up. Go back`}
+                </button>
+              ) : zh ? (
+                `等${amid(hostName)}开始`
+              ) : (
+                `Waiting for ${hostName} to start`
+              )}
+            </p>
+          </>
         )}
       </div>
-      <PersonSheet seat={person} onClose={() => setPerson(null)} />
+
+      <section className="lobby-all" aria-labelledby="lobby-games">
+        <div className="board-head">
+          <h2 className="section-title" id="lobby-games">
+            {zh ? "全部游戏" : "All games"} <small>{games.length}</small>
+          </h2>
+          {room.night && (
+            <button type="button" className="btn btn-ghost btn-sm lobby-night" onClick={() => setNight(true)}>
+              <Trophy size={16} aria-hidden="true" />
+              {zh ? `今晚 ${room.night.games.length} 局` : `Tonight: ${room.night.games.length}`}
+            </button>
+          )}
+        </div>
+        <p className="hint lobby-how">{isHost ? (zh ? "点一个，桌子就转过去" : "Tap one and the table turns to it") : zh ? "点一个想玩的，大家都看得到" : "Tap the one you'd like. Everyone sees it"}</p>
+        <div className="board">
+          {games.map((g) => {
+            const wants = seats.filter((s) => s.want === g.id);
+            return (
+              <div key={g.id} className="board-cell" data-tile={indexOf(g.id)}>
+                <Tile
+                  name={g.name}
+                  lang={lang}
+                  art={g.id}
+                  category={g.category}
+                  players={{ min: ONLINE_MIN[g.id], max: g.maxPlayers }}
+                  minutes={g.minutes}
+                  drinking={g.drinking}
+                  isNew={isNewGame(g)}
+                  lit={isHost ? g.id === game.id && still : mine?.want === g.id}
+                  pressed={isHost ? g.id === front : mine?.want === g.id}
+                  onOpen={() => {
+                    if (!isHost) return wishFor(g.id);
+                    sfx.tap();
+                    bring(g.id);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                />
+                {wants.length > 0 && (
+                  <span className="tile-fans" aria-hidden="true">
+                    {wants.slice(0, 4).map((s) => (
+                      <Guest key={s.id} c={s.c ?? 0} hat={s.h} />
+                    ))}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {how !== undefined && (
+        <Suspense fallback={null}>
+          <HowSheet open={how} onClose={() => setHow(false)} game={game} />
+        </Suspense>
+      )}
+      {room.night && <NightSheet open={night} onClose={() => setNight(false)} night={room.night} />}
     </div>
   );
 }
 
+const DRESSED = "changle.dressed";
+/** back at the table, this long before it turns to the next dish: everyone has seen where they are */
+const SERVE_MS = 1100;
+/** the host's 随便转: the table's own long turn (home/Table.tsx, WINDUP + WHIRL) */
+const SPIN_S = 3.24;

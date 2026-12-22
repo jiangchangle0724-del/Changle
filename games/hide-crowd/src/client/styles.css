@@ -977,6 +977,39 @@ a {
 .rules-small {
   font-size: var(--text-sm);
 }
+/* (each thing there is to play: its film, and what it is) */
+.rules-plays {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text);
+  list-style: none;
+}
+.rules-plays li {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.rules-plays .film {
+  border-radius: var(--r-panel);
+}
+.rules-plays .play-mark {
+  justify-self: center;
+  width: 72px;
+  height: 72px;
+}
+@media (max-width: 480px) {
+  .rules-plays li {
+    grid-template-columns: 100px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.rules-plays strong {
+  display: block;
+  color: var(--mode);
+}
 .rules-list {
   display: grid;
   gap: var(--space-2);
@@ -1247,6 +1280,13 @@ button.arena-option:active {
   }
   .has-warm .lobby-settings .switch-hint {
     display: none;
+  }
+  /* (only the penalty to set: the whole width, and room for what it is) */
+  .has-warm .lobby-settings:has(> :only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .has-warm .lobby-settings:has(> :only-child) .switch-hint {
+    display: block;
   }
   .has-warm .arena-option {
     aspect-ratio: auto;
@@ -1519,6 +1559,18 @@ button.arena-option:active {
   display: block;
   width: 100%;
   height: 100%;
+}
+.arena__cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+  pointer-events: none;
+}
+.arena__cover.is-gone {
+  opacity: 0;
 }
 /* the 3D view's edges fall a little into the night, so the eye goes to the crowd */
 .arena--3d::before {
@@ -2024,7 +2076,7 @@ button.arena-option:active {
   justify-content: center;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
-  margin: var(--space-3) 0 0;
+  margin: var(--space-3) 0;
   animation: fade-in var(--dur-enter) var(--ease-out) both;
   animation-delay: calc(var(--dur-emphasis) * 2);
 }
@@ -2439,6 +2491,9 @@ button.arena-option:active {
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
+.result-title.is-long {
+  font-size: var(--text-2xl);
+}
 .result-table-back {
   margin-top: auto;
   background: color-mix(in oklab, var(--color-bg) 66%, transparent);
@@ -2628,6 +2683,11 @@ button.arena-option:active {
   background: color-mix(in oklab, var(--color-danger) 20%, transparent);
   color: var(--color-danger);
 }
+/* (淘汰挑战赛: back in, in a computer's place) */
+.result-stamp.is-back {
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+}
 .result-table tr.is-winner .result-stamp.is-through {
   background: var(--gel);
 }
@@ -2735,9 +2795,15 @@ button.arena-option:active {
   animation: none;
 }
 .result-actions {
+  /* (always in sight: on a smaller phone still, the table scrolls under them) */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  background: var(--color-sheet);
+  box-shadow: 0 0 0 var(--space-1) var(--color-sheet);
 }
 .result-actions .btn {
   min-width: 0;
@@ -2783,6 +2849,23 @@ button.arena-option:active {
 }
 .result .result-table.is-many .result-stamp {
   padding-block: 1px;
+}
+/* (a small phone sideways, the browser's bars still there) */
+@media (orientation: landscape) and (max-height: 350px) {
+  .result {
+    padding-block: var(--space-2);
+  }
+  .result .result-table.is-many {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .result .result-table.is-many :is(th, td) {
+    padding-block: 0;
+    line-height: 1.4;
+  }
+  .result .result-table.is-many .result-face {
+    width: 20px;
+  }
 }
 
 .result-actions .result-share {
@@ -3489,6 +3572,8 @@ html.is-tv body::before {
 .tv-result-title {
   font: 800 var(--text-headline) / 1.12 var(--font-display);
   overflow-wrap: anywhere;
+  /* (Chinese breaks at its punctuation, as .result-title) */
+  word-break: keep-all;
 }
 .tv-result {
   padding: 40px 40px 32px;
@@ -3874,6 +3959,18 @@ html.is-tv body::before {
   font-weight: 800;
   white-space: nowrap;
   transform: translateX(-50%);
+}
+
+/* (the big screen without WebGL, an old television's browser: seen from the sofa) */
+.tv-arena .flat-avatar :is(.flat-avatar__shadow, .flat-avatar__turn) {
+  scale: 2.1;
+}
+.tv-arena .flat-avatar__you {
+  margin-bottom: 26px;
+  font-size: var(--text-md);
+}
+.tv-arena .flat-avatar__you .dango {
+  width: 36px;
 }
 
 /* ---------- the computer's own start page, and credits ---------- */
@@ -4948,5 +5045,1592 @@ html.is-tv body::before {
 :root[data-reduced="1"] .move-punch.is-cue,
 :root[data-reduced="1"] :is(.tip, .order, .quest, .head-face, .seat-face, .ready-place, .ready-count, .callout-side .dango, .arena-voters .dango, .head-gain, .victory),
 :root[data-reduced="1"] .flat-cracker {
+  animation: none;
+}
+
+/* ---------- the other ways to play, and 淘汰挑战赛 (ui/modes.tsx, ui/ModeCard.tsx) ---------- */
+/* each has a colour of its own: its card, its mark in the picker and on the road */
+:is(.play-option, .mode-card, .road-stop, .rules-plays li, .level, .level-sheet).is-gauntlet {
+  --mode: var(--gel-amber);
+}
+:is(.play-option, .mode-card, .rules-plays li, .level, .level-sheet).is-classic {
+  --mode: var(--gel);
+}
+:is(.play-option, .mode-card, .rules-plays li, .level, .level-sheet).is-hot {
+  --mode: var(--gel-coral);
+}
+:is(.play-option, .mode-card, .rules-plays li, .level, .level-sheet).is-crown {
+  --mode: var(--gel-lemon);
+}
+:is(.play-option, .mode-card, .rules-plays li, .level, .level-sheet).is-statues {
+  --mode: var(--gel-cyan);
+}
+
+/* the opening card: what this one is, over the whole picture, its film on the left */
+.mode-card {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  gap: var(--space-6);
+  padding: calc(var(--safe-top) + var(--space-4)) max(var(--space-8), var(--safe-right, 0px)) calc(var(--safe-bottom) + var(--space-4)) max(var(--space-8), var(--safe-left, 0px));
+  background: radial-gradient(120% 130% at 22% 50%, color-mix(in oklab, var(--mode) 30%, var(--color-bg)), color-mix(in oklab, var(--color-bg) 94%, transparent) 62%);
+  transition: opacity var(--dur-enter) var(--ease-out);
+  animation: fade-in var(--dur-exit) var(--ease-out) both;
+}
+.mode-card.is-going {
+  opacity: 0;
+}
+.mode-card .film {
+  justify-self: end;
+  width: min(100%, calc((100dvh - 110px) * 5 / 3));
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--mode) 22%, var(--color-raised));
+  box-shadow: inset 0 0 0 3px var(--mode), var(--shadow-float);
+  animation: card-film var(--dur-emphasis) var(--ease-pop) both;
+}
+.mode-card-text {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mode-card-text > * {
+  animation: card-line var(--dur-emphasis) var(--ease-out) both;
+}
+.mode-card-text > :nth-child(2) {
+  animation-delay: calc(var(--dur-exit) * 0.4);
+}
+.mode-card-text > :nth-child(3) {
+  animation-delay: calc(var(--dur-exit) * 0.9);
+}
+.mode-card-text > :nth-child(4) {
+  animation-delay: calc(var(--dur-exit) * 1.5);
+}
+.mode-card-stage {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+}
+.mode-card-stage b {
+  font-weight: 800;
+}
+.mode-card h2 {
+  display: grid;
+  gap: 2px;
+  color: var(--mode);
+  font: 800 var(--text-3xl) / 1 var(--font-display);
+}
+.mode-card h2 small {
+  color: var(--color-text-2);
+  font: 800 var(--text-xs) / var(--leading-tight) var(--font-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.mode-card-how {
+  max-width: 25em;
+  color: var(--color-text);
+  font: 700 var(--text-md) / var(--leading) var(--font-text);
+  text-wrap: pretty;
+}
+.mode-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.mode-card-spare {
+  color: var(--color-success);
+  font: 800 var(--text-sm) / 1.5 var(--font-text);
+}
+.mode-card-spare.is-spent {
+  color: var(--color-danger);
+}
+.mode-card-goal {
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--mode);
+  color: var(--color-on-accent);
+  font: 800 var(--text-sm) / 1.5 var(--font-text);
+}
+.mode-card-left {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: var(--mode);
+  transform-origin: 0 50%;
+  animation: order-left linear forwards;
+}
+.mode-card.is-tv {
+  gap: 72px;
+  padding: 90px 120px;
+}
+.mode-card.is-tv .film {
+  width: 100%;
+  box-shadow: inset 0 0 0 6px var(--mode), var(--shadow-float);
+}
+.mode-card.is-tv .mode-card-text {
+  gap: var(--space-6);
+}
+.mode-card.is-tv h2 {
+  gap: var(--space-2);
+  font-size: var(--text-stage-call);
+}
+.mode-card.is-tv h2 small {
+  font-size: var(--text-lg);
+}
+.mode-card.is-tv .mode-card-stage {
+  font-size: var(--text-xl);
+}
+.mode-card.is-tv .mode-card-how {
+  font-size: var(--text-xl);
+}
+.mode-card.is-tv .mode-card-goal {
+  font-size: var(--text-lg);
+}
+.mode-card.is-tv .mode-card-left {
+  height: 10px;
+}
+@keyframes card-film {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-shift) * -3)) rotate(-3deg);
+  }
+}
+@keyframes card-line {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-shift) * 2));
+  }
+}
+
+/* 淘汰挑战赛's road: a mark for each stage, the one that's on lit */
+.road {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.road-stop {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-text) 14%, transparent);
+  color: var(--color-text-2);
+}
+.road-stop + .road-stop::before {
+  content: none;
+}
+.road-stop.is-done {
+  background: color-mix(in oklab, var(--color-success) 30%, transparent);
+  color: var(--color-success);
+}
+.road-stop.is-on {
+  background: var(--color-text);
+  color: var(--color-bg);
+  animation: pip-on var(--dur-emphasis) var(--ease-pop);
+}
+.is-tv .road-stop,
+.result-next .road-stop {
+  width: 40px;
+  height: 40px;
+}
+.is-tv .road-stop .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* what to play: a card each, its mark in its own colour */
+.play-pick {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.play-options {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.play-option {
+  position: relative;
+  display: grid;
+  grid-column: span 2;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  min-height: 84px;
+  padding: var(--space-2) var(--space-1);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  text-align: center;
+  transition: transform var(--dur-exit) var(--ease-out), box-shadow var(--dur-enter) var(--ease-out), background-color var(--dur-enter) var(--ease-out);
+}
+/* (the gauntlet first, and wide) */
+.play-option.is-gauntlet {
+  grid-column: span 3;
+}
+.play-option.is-classic {
+  grid-column: span 3;
+}
+button.play-option:active {
+  transform: scale(0.97);
+}
+.play-option.is-mine {
+  background: color-mix(in oklab, var(--mode) 22%, var(--color-surface));
+  box-shadow: inset 0 0 0 3px var(--mode);
+}
+.play-mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--mode) 24%, transparent);
+  color: var(--mode);
+}
+.play-option.is-mine .play-mark {
+  background: var(--mode);
+  color: var(--color-on-accent);
+}
+.play-text {
+  display: grid;
+  gap: 1px;
+}
+.play-text strong {
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.play-text small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.play-line {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+@media (orientation: landscape) and (min-width: 640px) {
+  .play-options {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .play-option:is(*, .is-gauntlet, .is-classic) {
+    grid-column: auto;
+  }
+  /* (its name is the longest) */
+  .lobby .play-options {
+    grid-template-columns: 1.3fr repeat(4, minmax(0, 1fr));
+  }
+  .lobby .play-text strong {
+    font-size: var(--text-sm);
+  }
+}
+/* (practice: a row of them over the four places) */
+@media (orientation: landscape) {
+  .practice-pick .play-option {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    min-height: 54px;
+    padding: var(--space-1) var(--space-2);
+    text-align: start;
+  }
+  .practice-pick .pick-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+  .practice-pick .pick-options .arena-option {
+    height: clamp(120px, calc(100dvh - 262px), 420px);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  button.play-option:hover {
+    box-shadow: inset 0 0 0 3px var(--mode);
+  }
+}
+/* the films, one for each way to play: they step through as the punch does */
+.film:is(.is-hot, .is-crown, .is-statues, .is-classic) img {
+  animation: film-steps calc(var(--dur-emphasis) * 9) step-end infinite;
+}
+@keyframes film-steps {
+  0% {
+    transform: none;
+  }
+  14% {
+    transform: translateX(-12.5%);
+  }
+  26% {
+    transform: translateX(-25%);
+  }
+  38% {
+    transform: translateX(-37.5%);
+  }
+  48% {
+    transform: translateX(-50%);
+  }
+  56% {
+    transform: translateX(-62.5%);
+  }
+  66% {
+    transform: translateX(-75%);
+  }
+  78%,
+  100% {
+    transform: translateX(-87.5%);
+  }
+}
+.frames.is-modes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.frames.is-modes.is-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.frames.is-modes p {
+  display: grid;
+  gap: 2px;
+}
+.frames.is-modes.is-tv {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.frames.is-modes.is-tv.is-one {
+  width: 440px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tv-play {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  font: 800 var(--text-3xl) / 1 var(--font-display);
+  text-shadow: 0 3px 18px var(--color-bg);
+}
+.tv-play small {
+  color: var(--color-text-2);
+  font: 700 var(--text-md) / 1 var(--font-display);
+}
+/* (while the warm-up is played: small, under the title in its corner) */
+.tv-lobby.is-playing .tv-play {
+  position: absolute;
+  top: 152px;
+  left: 72px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 78%, transparent);
+  font-size: var(--text-lg);
+  text-shadow: none;
+  animation: fade-in var(--dur-emphasis) var(--ease-out) both;
+}
+.tv-lobby.is-playing .tv-play small {
+  display: none;
+}
+
+/* 木头人: what the big dumpling says, in a bubble beside it: 一, 二, 三 at its knocks, 停！, 走！ */
+.beat-say {
+  position: absolute;
+  top: calc(var(--safe-top) + 58px);
+  left: 59%;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  min-width: 76px;
+  height: 72px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font: 800 var(--text-3xl) / 1 var(--font-display);
+  white-space: nowrap;
+  box-shadow: var(--shadow-float);
+  transform-origin: 0 60%;
+  pointer-events: none;
+  animation: beat-say var(--dur-emphasis) var(--ease-pop) both;
+}
+.beat-say::before {
+  /* (its tail, to whoever's talking) */
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -14px;
+  border: 9px solid transparent;
+  border-inline-start-width: 0;
+  border-inline-end: 16px solid var(--color-text);
+}
+.beat-say.is-stop {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  box-shadow: var(--shadow-float), 0 0 44px color-mix(in oklab, var(--color-danger) 60%, transparent);
+}
+.beat-say.is-stop::before {
+  border-inline-end-color: var(--color-danger);
+}
+.beat-say.is-walk {
+  background: var(--color-success);
+  color: var(--color-on-accent);
+}
+.beat-say.is-walk::before {
+  border-inline-end-color: var(--color-success);
+}
+.beat-say.is-tv {
+  top: 176px;
+  left: 1130px;
+  min-width: 190px;
+  height: 170px;
+  padding: 0 var(--space-8);
+  border-radius: var(--r-sheet);
+  font-size: var(--text-stage-call);
+}
+.beat-say.is-tv::before {
+  left: -30px;
+  border-width: 20px;
+  border-inline-start-width: 0;
+  border-inline-end-width: 34px;
+}
+@keyframes beat-say {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(-6deg);
+  }
+}
+:is(.play-arena, .tv-arena)::after {
+  /* (everyone must stand still: the edges glow, whatever the picture shows) */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 0 5px var(--color-danger), inset 0 0 90px 12px color-mix(in oklab, var(--color-danger) 62%, transparent);
+  transition: opacity var(--dur-exit) var(--ease-out);
+}
+.play.is-stare .play-arena::after,
+.tv-arena.is-stare::after {
+  opacity: 1;
+}
+
+/* the flat arena's own marks for them (no WebGL: ui/ModeFlat.tsx) */
+.flat-line {
+  position: absolute;
+  z-index: 1;
+  top: 8%;
+  bottom: 8%;
+  width: 6px;
+  transform: translateX(-50%);
+  background: repeating-linear-gradient(180deg, var(--color-text) 0 14px, transparent 14px 26px);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.flat-line.is-finish {
+  width: 16px;
+  background: repeating-conic-gradient(var(--color-text) 0 25%, var(--color-bg) 0 50%) 0 0 / 16px 16px;
+}
+.flat-giant {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--safe-top) + 48px);
+  left: 50%;
+  width: 84px;
+  transform: translateX(-50%);
+  fill: var(--color-bg);
+  pointer-events: none;
+}
+.flat-giant rect {
+  fill: var(--color-text);
+}
+.flat-giant.is-call {
+  animation: flat-knock var(--dur-emphasis) var(--ease-out) infinite alternate;
+}
+.tv-arena .flat-giant {
+  top: 150px;
+  width: 170px;
+}
+@keyframes flat-knock {
+  to {
+    transform: translate(-50%, -10px);
+  }
+}
+.flat-avatar.is-marked {
+  z-index: 700 !important;
+}
+.flat-mark {
+  position: absolute;
+  bottom: calc(100% + 30px);
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font: 800 var(--text-md) / 1.4 var(--font-text);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.flat-mark.is-glint {
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+}
+.flat-mark.is-sneeze {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.flat-mark.is-boom {
+  background: var(--gel-coral);
+  color: var(--color-on-accent);
+  font-size: var(--text-2xl);
+}
+.flat-lean {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--gel-coral);
+  pointer-events: none;
+}
+.flat-lean::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 2px);
+  border: 12px solid transparent;
+  border-inline: 24px solid var(--gel-coral);
+  border-inline-end-width: 0;
+  transform: translateY(-50%);
+}
+.flat-lean.is-close {
+  box-shadow: 0 0 0 9px var(--gel-coral);
+}
+.flat-lean.is-close::after {
+  display: none;
+}
+.flat-avatar__you.is-burning {
+  isolation: isolate;
+}
+.flat-avatar__you.is-burning .flame {
+  position: absolute;
+  bottom: -2px;
+  left: -9px;
+  z-index: -1;
+  width: 44px;
+  height: 50px;
+}
+
+/* the calls: whose hands it's in now, burning; whose head it's on */
+.callout-face {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.flame {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 100%;
+  animation: flicker calc(var(--dur-exit) * 1.6) ease-in-out infinite alternate;
+}
+.flame-edge {
+  fill: var(--gel-coral);
+}
+.flame-core {
+  fill: var(--gel-lemon);
+}
+@keyframes flicker {
+  from {
+    transform: scale(1.04, 0.93) skewX(3deg);
+  }
+  to {
+    transform: scale(0.96, 1.07) skewX(-3deg);
+  }
+}
+.callout-face .flame {
+  position: absolute;
+  bottom: 24%;
+  width: 118%;
+}
+.callout-face .dango {
+  position: relative;
+}
+.callout:is(.is-hot, .is-lands) .callout-call {
+  color: var(--gel-tangerine);
+}
+.callout.is-boom .callout-call {
+  color: var(--color-danger);
+  font-size: var(--text-3xl);
+}
+.callout.is-tv.is-boom .callout-call {
+  font-size: var(--text-stage-call);
+}
+.callout:is(.is-crown, .is-crownLands) .callout-call {
+  color: var(--gel-lemon);
+}
+.callout.is-home .callout-call {
+  color: var(--color-success);
+}
+.callout.is-mode {
+  animation:
+    callout-in var(--dur-emphasis) var(--ease-pop) both,
+    fade-out var(--dur-exit) var(--ease-out) calc(var(--dur-emphasis) * 3 + var(--dur-exit)) forwards;
+}
+
+/* the top bar: the fuse burning down round whoever has it, the crown's seconds filling round whoever wears it */
+.head.is-burning,
+.head.is-crowned {
+  background: color-mix(in oklab, var(--seat) 26%, var(--color-bg));
+}
+.head::before {
+  content: none;
+}
+.head:is(.is-burning, .is-crowned)::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(var(--ring, var(--gel-tangerine)) calc(var(--left, 0) * 360deg), color-mix(in oklab, var(--color-bg) 70%, transparent) 0);
+}
+.head.is-crowned {
+  --ring: var(--gel-lemon);
+}
+.head.is-burning .head-face {
+  position: relative;
+}
+.head.is-burning .flame {
+  position: absolute;
+  bottom: 30%;
+  left: -12%;
+  width: 124%;
+}
+.head.is-burning .dango {
+  position: relative;
+}
+.heads {
+  isolation: isolate;
+}
+.head.is-fallen {
+  opacity: 0.45;
+  filter: saturate(0.35);
+}
+.head.is-home {
+  background: color-mix(in oklab, var(--color-success) 30%, var(--color-bg));
+}
+.head-pips.is-hot i.is-on {
+  background: var(--gel-coral);
+}
+.head-score.is-seconds {
+  min-width: 2ch;
+  animation: none;
+  text-align: end;
+}
+/* the big screen: whose hands it's in, in the clock's place */
+.tv-fuse {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  margin: 26px 0 4px;
+  border-radius: var(--r-pill);
+  background: conic-gradient(var(--gel-tangerine) calc(var(--left, 0) * 360deg), color-mix(in oklab, var(--color-text) 16%, transparent) 0);
+}
+.tv-fuse::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: inherit;
+  background: var(--color-bg);
+}
+.tv-fuse > * {
+  position: relative;
+}
+.tv-fuse .dango {
+  width: 74px;
+}
+.tv-fuse .flame {
+  position: absolute;
+  bottom: 44px;
+  width: 104px;
+}
+.tv-fuse.is-none .flame {
+  position: relative;
+  bottom: auto;
+  width: 48px;
+}
+.tv-fuse.is-last {
+  background: conic-gradient(var(--color-danger) calc(var(--left, 0) * 360deg), color-mix(in oklab, var(--color-text) 16%, transparent) 0);
+  animation: fuse-beat var(--dur-emphasis) var(--ease-out) infinite alternate;
+}
+@keyframes fuse-beat {
+  to {
+    transform: scale(1.09);
+  }
+}
+
+/* the line about you, for a moment, at the foot */
+.order.is-line.is-hot {
+  background: var(--gel-tangerine);
+  color: var(--color-on-accent);
+}
+.order.is-line.is-hot .order-icon {
+  color: var(--gel-tangerine);
+}
+.order.is-line .order-text small:empty {
+  display: none;
+}
+/* 木头人 on the big screen: whoever has just moved */
+.caught-list {
+  position: absolute;
+  right: 40px;
+  bottom: 40px;
+  display: grid;
+  justify-items: end;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.caught-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-6) var(--space-2) var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 82%, transparent);
+  box-shadow: inset 0 0 0 3px var(--seat);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  animation: card-line var(--dur-emphasis) var(--ease-pop) both;
+}
+.caught-list .dango {
+  width: 48px;
+}
+
+/* the results: a computer says so, how long until the next stage, where you came */
+.result-bot {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-text) 12%, transparent);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.result-table.is-board td {
+  white-space: nowrap;
+}
+.result-yours {
+  margin-top: var(--space-2);
+  font: 800 var(--text-lg) / var(--leading-tight) var(--font-text);
+}
+/* (the big screen: the road so far, what's next and where, and how long until it starts by itself) */
+.result-next.is-gauntlet {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: var(--space-4) 0 0;
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  text-align: start;
+  white-space: nowrap;
+}
+.result-next.is-gauntlet p {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.result-next.is-gauntlet strong {
+  font-weight: 800;
+}
+.result-next.is-gauntlet small {
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+}
+.result-next.is-gauntlet .result-countdown {
+  margin-inline-start: auto;
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--r-pill);
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.mode-card, .mode-card .film, .mode-card-text > *, .flame, .tv-fuse, .road-stop, .caught-list li, .beat-say, .flat-giant) {
+    animation: none;
+  }
+  .film:is(.is-hot, .is-crown, .is-statues, .is-classic) img {
+    animation: none;
+    transform: translateX(-62.5%);
+  }
+}
+:root[data-reduced="1"] :is(.mode-card, .mode-card .film, .mode-card-text > *, .flame, .tv-fuse, .road-stop, .caught-list li, .beat-say, .flat-giant) {
+  animation: none;
+}
+:root[data-reduced="1"] .film:is(.is-hot, .is-crown, .is-statues, .is-classic) img {
+  animation: none;
+  transform: translateX(-62.5%);
+}
+
+/* ---------- 闯关: the map, a level's sheet, its goals by the clock, its stars (ui/Levels.tsx) ---------- */
+/* the two halves of playing by yourself, in the top bar */
+.solo-tabs {
+  display: inline-grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.solo-tabs button {
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background-color var(--dur-exit) var(--ease-out), color var(--dur-exit) var(--ease-out);
+}
+.solo-tabs button.is-on {
+  background: var(--gel);
+  color: var(--on-gel);
+}
+.star {
+  flex: none;
+  fill: color-mix(in oklab, var(--color-text) 26%, transparent);
+}
+.star.is-on {
+  fill: var(--color-warning);
+}
+.heart {
+  flex: none;
+  fill: color-mix(in oklab, var(--color-text) 24%, transparent);
+}
+.heart.is-on {
+  fill: var(--color-danger);
+}
+/* a chapter: its place from the air, the trail across its floor */
+.page.is-map {
+  max-width: 960px;
+}
+.level-map {
+  gap: var(--space-4);
+}
+.chapter {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 16 / 7.4;
+  border-radius: var(--r-tile);
+  background: var(--color-raised);
+}
+.chapter-picture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chapter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(150deg, color-mix(in oklab, var(--color-bg) 78%, transparent), transparent 38%),
+    linear-gradient(transparent 58%, color-mix(in oklab, var(--color-bg) 46%, transparent));
+  pointer-events: none;
+}
+.chapter.is-shut .chapter-picture {
+  filter: saturate(0.35) brightness(0.5);
+}
+.chapter-head {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-4);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  text-shadow: 0 1px 10px var(--color-bg), 0 0 2px var(--color-bg);
+}
+.chapter-head small {
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.chapter-head h2 {
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+}
+.chapter-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-3) 3px var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 76%, transparent);
+  font-size: var(--text-sm);
+  text-shadow: none;
+}
+.chapter-stars.is-all {
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+}
+.chapter-stars.is-all .star {
+  fill: currentColor;
+}
+.chapter-board {
+  position: absolute;
+  inset: 57% 8% 66px;
+}
+.trail {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 7px;
+  filter: drop-shadow(0 1px 1px var(--color-bg));
+}
+.trail path {
+  stroke-dasharray: 0.1 14;
+  vector-effect: non-scaling-stroke;
+}
+.trail-ahead {
+  stroke: color-mix(in oklab, var(--color-text) 58%, transparent);
+}
+.trail-done {
+  stroke: var(--color-warning);
+}
+.trail.is-back {
+  display: none;
+}
+/* a level: a round plate on the floor, its number, how it's played, its stars */
+.level {
+  --plate: 54px;
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 68px;
+  margin: calc(var(--plate) / -2) 0 0 -34px;
+}
+.level.is-boss {
+  --plate: 66px;
+}
+.level-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--plate);
+  height: var(--plate);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 24%, color-mix(in oklab, var(--mode) 62%, var(--color-text)), var(--mode) 62%);
+  box-shadow: 0 5px 0 color-mix(in oklab, var(--mode) 52%, var(--color-bg)), 0 9px 14px color-mix(in oklab, var(--color-bg) 70%, transparent);
+  color: var(--color-on-accent);
+  transition: transform var(--dur-exit) var(--ease-out), box-shadow var(--dur-exit) var(--ease-out);
+}
+.level:active .level-disc {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--mode) 52%, var(--color-bg)), 0 3px 6px color-mix(in oklab, var(--color-bg) 70%, transparent);
+}
+.level-disc b {
+  font: 800 var(--text-lg) / 1 var(--font-display);
+}
+.level.is-boss .level-disc b {
+  font-size: var(--text-xl);
+}
+.level-kind {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--mode);
+}
+/* (not open yet: only its rim tells how it's played) */
+.level.is-shut .level-disc {
+  background: var(--color-raised);
+  color: var(--color-text-2);
+}
+.level.is-shut .level-kind {
+  color: var(--color-text-2);
+}
+.level-stars {
+  display: flex;
+  padding: 2px 5px;
+  margin-top: 3px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 76%, transparent);
+}
+.level.is-shut .level-stars {
+  visibility: hidden;
+}
+/* the one you're up to: it breathes, and your 团子 stands on it */
+.level.is-now {
+  z-index: 1;
+}
+.level.is-now .level-disc::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--color-text);
+  animation: level-here 1.5s var(--ease-out) infinite;
+}
+@keyframes level-here {
+  from {
+    opacity: 0.95;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.32);
+  }
+}
+.level-you {
+  position: absolute;
+  bottom: calc(100% - 15px);
+  left: 50%;
+  width: 46px;
+  margin-left: -23px;
+  filter: drop-shadow(0 3px 3px color-mix(in oklab, var(--color-bg) 60%, transparent));
+  pointer-events: none;
+}
+.level-you .dango {
+  display: block;
+  width: 100%;
+  transform-origin: 50% 100%;
+  animation: level-bob 0.9s ease-in-out infinite alternate;
+}
+@keyframes level-bob {
+  from {
+    transform: scale(1.05, 0.94);
+  }
+  to {
+    transform: translateY(-5px) scale(0.98, 1.03);
+  }
+}
+/* (held sideways on a phone: the chapters stand side by side, each as tall as the screen allows) */
+@media (orientation: landscape) and (max-height: 600px) {
+  .page.is-map {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    max-width: none;
+    height: 100dvh;
+    min-height: 0;
+    padding-inline: 0;
+    padding-bottom: 0;
+  }
+  .page.is-map .topbar {
+    margin-inline: max(var(--space-2), env(safe-area-inset-left)) max(var(--space-2), env(safe-area-inset-right));
+    margin-bottom: 0;
+  }
+  .level-map {
+    display: flex;
+    gap: var(--space-3);
+    overflow: auto hidden;
+    padding: var(--space-1) max(var(--gutter), env(safe-area-inset-right)) calc(var(--safe-bottom) + var(--space-3)) max(var(--gutter), env(safe-area-inset-left));
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .chapter {
+    flex: 0 0 min(93%, 900px);
+    height: 100%;
+    aspect-ratio: auto;
+    scroll-snap-align: center;
+  }
+}
+/* (a small phone: the wave starts higher, under a smaller title) */
+@media (orientation: landscape) and (max-height: 350px) {
+  .chapter-board {
+    inset-block: 54% 58px;
+  }
+  .level {
+    --plate: 48px;
+  }
+  .level.is-boss {
+    --plate: 56px;
+  }
+}
+/* (upright: there and back, two rows of four) */
+@media (max-width: 599px) {
+  .chapter {
+    aspect-ratio: auto;
+    height: 392px;
+  }
+  .chapter-board {
+    inset: 45% 13% 74px;
+  }
+  .level {
+    top: var(--py);
+    left: var(--px);
+  }
+  .trail.is-back {
+    display: block;
+  }
+  .trail.is-wave {
+    display: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .level:hover .level-disc {
+    transform: translateY(-3px);
+  }
+}
+/* what a level asks */
+.level-sheet {
+  display: grid;
+  gap: var(--space-4);
+}
+.level-sheet .film {
+  width: 100%;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--mode) 22%, var(--color-raised));
+  box-shadow: inset 0 0 0 3px var(--mode);
+}
+.level-sheet-film p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--mode);
+  font-weight: 800;
+}
+.level-sheet-film small {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.level-sheet-text {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+:is(.goal-list, .level-twists, .level-goals ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.goal-list {
+  display: grid;
+  gap: var(--space-2);
+}
+.goal-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.goal-list li.is-main {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.level-twists {
+  display: grid;
+  gap: var(--space-2);
+}
+.level-twists li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.level-twists b {
+  flex: none;
+  padding: 2px var(--space-2);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--color-warning) 22%, transparent);
+  color: var(--color-warning);
+  font-weight: 800;
+}
+.level-twists .is-hearts b {
+  background: color-mix(in oklab, var(--color-danger) 22%, transparent);
+  color: var(--color-danger);
+}
+.level-rivals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.level-rivals b {
+  padding: 2px var(--space-2);
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.level-rivals b.is-level-3 {
+  color: var(--color-danger);
+}
+.level-sheet-go {
+  position: sticky;
+  bottom: calc(-1 * var(--space-6) - var(--safe-bottom));
+  margin: var(--space-3) calc(-1 * var(--space-2)) 0;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  background: linear-gradient(transparent, var(--color-sheet) 26%);
+}
+@media (min-width: 600px) {
+  .level-sheet {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--space-6);
+  }
+}
+/* (held sideways on a phone: everything over the button, without a scroll) */
+@media (orientation: landscape) and (max-height: 600px) {
+  .sheet:has(.level-sheet) {
+    max-height: 94dvh;
+    padding-bottom: calc(var(--safe-bottom) + var(--space-3));
+  }
+  .sheet:has(.level-sheet) .sheet-head {
+    margin-bottom: var(--space-1);
+  }
+  .level-sheet {
+    grid-template-columns: minmax(0, min(250px, 52dvh)) minmax(0, 1fr);
+  }
+  .level-sheet-film small {
+    display: none;
+  }
+  .level-sheet-film p {
+    justify-content: center;
+    margin-top: var(--space-1);
+  }
+  .level-sheet-text {
+    gap: var(--space-2);
+  }
+  .level-sheet .goal-list {
+    gap: var(--space-1);
+  }
+  .level-sheet .level-twists {
+    gap: var(--space-1);
+  }
+  .level-sheet-go {
+    bottom: calc(-1 * var(--space-3) - var(--safe-bottom));
+    margin-top: var(--space-1);
+  }
+  .level-sheet-go .btn {
+    min-height: 50px;
+  }
+}
+/* its opening card: the goals in place of how it's won */
+.mode-card-text.is-level .mode-card-stage span {
+  color: var(--color-text-2);
+  font-weight: 700;
+}
+.mode-card-text.is-level .goal-list {
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.mode-card-text.is-level .goal-list .star {
+  fill: var(--color-warning);
+}
+/* its goals under the clock while it's on: one line, and the other two for a while */
+.hud-time {
+  position: relative;
+}
+.level-goals {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  width: max-content;
+  text-shadow: none;
+  pointer-events: none;
+}
+.play.is-mode-hot .level-goals {
+  top: -14px;
+}
+.level-main,
+.level-goals li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 72%, transparent);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+.level-main {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.level-goals ul {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--motion-shift)));
+  transition: opacity var(--dur-enter) var(--ease-out), transform var(--dur-enter) var(--ease-out), visibility 0s var(--dur-enter);
+}
+.level-goals ul.is-up {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+.level-goals li {
+  min-height: 22px;
+  padding: 1px 10px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.level-goals :is(.level-count, li b) {
+  color: var(--gel);
+}
+.level-count {
+  animation: point-pop var(--dur-emphasis) var(--ease-pop);
+}
+.level-kept {
+  display: inline-flex;
+  gap: 1px;
+}
+/* (hollow: still to be had) */
+:is(.level-goals, .level-asks) .star.is-open {
+  overflow: visible;
+  fill: transparent;
+  stroke: color-mix(in oklab, var(--color-text) 78%, transparent);
+  stroke-linejoin: round;
+  stroke-width: 2px;
+}
+.level-goals .star.is-done {
+  animation: star-lit var(--dur-emphasis) var(--ease-pop);
+}
+:is(.level-goals, .level-asks) .star.is-lost {
+  fill: color-mix(in oklab, var(--color-danger) 58%, var(--color-bg));
+  opacity: 0.75;
+}
+:is(.level-goals, .level-asks) .is-lost .level-goal-text {
+  color: var(--color-text-2);
+  text-decoration: line-through;
+}
+.level-hearts,
+.level-fists {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.level-hearts .heart:not(.is-on) {
+  animation: heart-gone var(--dur-emphasis) var(--ease-out);
+}
+.level-fists {
+  gap: 3px;
+  font-weight: 800;
+}
+.level-fists b {
+  animation: point-pop var(--dur-emphasis) var(--ease-pop);
+}
+.level-fists.is-low {
+  color: var(--color-danger);
+}
+/* (and in full while it's paused) */
+.menu-pause {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+.menu-pause .sheet-actions .btn {
+  flex: 1;
+}
+.level-asks {
+  display: grid;
+  gap: var(--space-2);
+}
+.level-asks p {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.level-asks li b {
+  color: var(--gel);
+}
+@keyframes star-lit {
+  from {
+    transform: scale(2.6) rotate(-30deg);
+  }
+}
+@keyframes heart-gone {
+  from {
+    fill: var(--color-danger);
+    transform: scale(1.7);
+  }
+}
+/* its stars, once it's over */
+.result.is-stars {
+  max-width: 460px;
+  padding: var(--space-4);
+}
+.big-stars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.big-star {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.big-star:nth-child(2) {
+  margin-bottom: var(--space-2);
+}
+.big-star:nth-child(2) .star {
+  width: 82px;
+  height: 82px;
+}
+.big-star:nth-child(1) .star {
+  rotate: -9deg;
+}
+.big-star:nth-child(3) .star {
+  rotate: 9deg;
+}
+.big-star .star {
+  fill: color-mix(in oklab, var(--color-text) 13%, transparent);
+}
+.big-star.is-on .star {
+  fill: var(--color-warning);
+  filter: drop-shadow(0 3px 0 color-mix(in oklab, var(--color-warning) 55%, var(--color-bg)));
+  animation: big-star-in var(--dur-emphasis) var(--ease-pop);
+}
+.big-star.is-on::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--color-warning);
+  opacity: 0;
+  animation: big-star-ring calc(var(--dur-emphasis) * 1.4) var(--ease-out);
+}
+@keyframes big-star-in {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(-24deg);
+  }
+}
+@keyframes big-star-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+.goal-list.is-over {
+  margin-bottom: var(--space-3);
+  text-align: start;
+}
+.goal-list.is-over li {
+  font-size: var(--text-sm);
+}
+.goal-list.is-over li.is-main {
+  font-size: var(--text-md);
+}
+.goal-list.is-over li.is-missed {
+  color: var(--color-text-2);
+}
+.goal-list.is-over :is(em, b) {
+  margin-inline-start: auto;
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.goal-list.is-over .is-got em {
+  padding: 1px var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+}
+.goal-list.is-over .is-had em {
+  color: var(--color-text-2);
+}
+.level-hint {
+  margin-bottom: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.level-hint.is-letby {
+  color: var(--color-warning);
+}
+/* (no room for its word beside two others) */
+@media (max-width: 640px) {
+  .level-to-map span {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .big-star .star {
+    width: 46px;
+    height: 46px;
+  }
+  .big-star:nth-child(2) .star {
+    width: 58px;
+    height: 58px;
+  }
+  .result.is-stars {
+    padding: var(--space-3);
+  }
+  :is(.big-stars, .goal-list.is-over, .level-hint) {
+    margin-bottom: var(--space-2);
+  }
+  .goal-list.is-over {
+    gap: 3px;
+  }
+}
+.result-layer.is-now :is(.big-star .star, .big-star::before) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.level.is-now .level-disc::before, .level-you .dango, .level-goals .star, .level-hearts .heart, .level-count, .level-fists b, .big-star .star, .big-star::before) {
+    animation: none;
+  }
+}
+:root[data-reduced="1"] :is(.level.is-now .level-disc::before, .level-you .dango, .level-goals .star, .level-hearts .heart, .level-count, .level-fists b, .big-star .star, .big-star::before) {
   animation: none;
 }

@@ -12,16 +12,18 @@ export type RuleFrame = {
   say: T;
   scene: Scene;
   /** A photograph of the game itself (a file under /art/v1/how, 1080 × 454, in each language), for one
-   * that looks like nothing drawn: it fills the stage, and the scene stands in until it has come. */
+   * that looks like nothing drawn: it fills the stage, and the scene stands in until it has come. One
+   * that shows a drink has another in `custom`, for the tables that don't. */
   photo?: T;
-  custom?: { say: T; scene?: Scene };
+  custom?: { say: T; scene?: Scene; photo?: T };
 };
 type Three = [RuleFrame, RuleFrame, RuleFrame];
 
 const t = (zh: string, en: string): T => ({ zh, en });
 const f = (zh: string, en: string, scene: Scene, custom?: { say: T; scene?: Scene }): RuleFrame => ({ say: t(zh, en), scene, custom });
-/** A frame that shows the game itself. */
-const real = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.webp`, `/art/v1/how/${photo}.webp`) });
+const how = (photo: string): T => t(`/art/v1/how/${photo}.webp`, `/art/v1/how/${photo}.webp`);
+/** A frame that shows the game itself (`dry`: the one for a table with a penalty of its own). */
+const real = (photo: string, frame: RuleFrame, dry?: string): RuleFrame => ({ ...frame, photo: how(photo), ...(frame.custom && dry ? { custom: { ...frame.custom, photo: how(dry) } } : {}) });
 /** One with the game's own words in it: a picture for each language. */
 const pages = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.zh.webp`, `/art/v1/how/${photo}.en.webp`) });
 
@@ -93,18 +95,25 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       { say: t("票最多的拿奖，也受罚", "Most votes wins the award and the penalty."), scene: { left: { prop: "trophy" }, center: { mascot: "shy", mark: "star" } } },
     ),
   ],
+  // (the court itself: scripts/art/king_how.py)
   king: [
-    f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } }),
-    f("拔到王冠的是国王", "The crown makes you king.", {
-      left: { prop: "slip", label: "2" },
-      center: { mascot: "cheer", wear: "crown" },
-      right: { prop: "slip", label: "3" },
-    }),
-    f(
-      "国王点号码，不做就喝",
-      "The king calls numbers. Obey, or drink.",
-      { left: { mascot: "point", wear: "crown" }, right: { prop: "slip", label: "3", mark: "!" } },
-      { say: t("国王点号码，不做就受罚", "The king calls numbers. Obey, or pay.") },
+    real("king-pull", f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } })),
+    real(
+      "king-crown",
+      f("拔到王冠的是国王", "The crown makes you king.", {
+        left: { prop: "slip", label: "2" },
+        center: { mascot: "cheer", wear: "crown" },
+        right: { prop: "slip", label: "3" },
+      }),
+    ),
+    real(
+      "king-call",
+      f(
+        "国王点号码，不做就喝",
+        "The king calls numbers. Obey, or drink.",
+        { left: { mascot: "point", wear: "crown" }, right: { prop: "slip", label: "3", mark: "!" } },
+        { say: t("国王点号码，不做就受罚", "The king calls numbers. Obey, or pay.") },
+      ),
     ),
   ],
   drama: [
@@ -142,18 +151,25 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       { say: t("最后一个没猜出的受罚", "Last one still guessing takes the penalty."), scene: { center: { mascot: "shy", wear: "note", mark: "!" } } },
     ),
   ],
+  // (the real 3D stage: scripts/art/how_limbo.py)
   limbo: [
-    f("手机贴胸口，屏幕朝外", "Phone on your chest, screen facing out.", {
-      left: { prop: "phone" },
-      center: { mascot: "idle" },
-      right: { prop: "bar" },
-    }),
-    f("往后仰，过了横杆再降", "Lean back under the bar. Then it drops.", { center: { mascot: "lean", motion: "sway" }, right: { prop: "bar" } }),
-    f(
-      "没过的出局，喝一口",
-      "Miss it and you're out: drink.",
-      { center: { mascot: "dizzy" }, right: { prop: "glass" } },
-      { say: t("没过的出局，受罚", "Miss it and you're out: penalty."), scene: { center: { mascot: "dizzy", mark: "cross" }, right: { prop: "bar" } } },
+    real(
+      "limbo-chest",
+      f("手机贴胸口，屏幕朝外", "Phone on your chest, screen facing out.", {
+        left: { prop: "phone" },
+        center: { mascot: "idle" },
+        right: { prop: "bar" },
+      }),
+    ),
+    real("limbo-under", f("往后仰，过了横杆再降", "Lean back under the bar. Then it drops.", { center: { mascot: "lean", motion: "sway" }, right: { prop: "bar" } })),
+    real(
+      "limbo-splash",
+      f(
+        "没过的出局，喝一口",
+        "Miss it and you're out: drink.",
+        { center: { mascot: "dizzy" }, right: { prop: "glass" } },
+        { say: t("没过的出局，受罚", "Miss it and you're out: penalty."), scene: { center: { mascot: "dizzy", mark: "cross" }, right: { prop: "bar" } } },
+      ),
     ),
   ],
   prompts: [
@@ -181,39 +197,49 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { mascot: "point", tint: 2, flip: true },
     }),
   ],
+  // (its own table: scripts/art/euchre_how.py)
   euchre: [
-    f("24 张牌，两人一队，缺人电脑补", "24 cards, teams of two. Bots fill in.", {
+    real("euchre-seats", f("四个人两队，缺人电脑来坐", "Two teams of two. Computers fill empty chairs.", {
       left: { mascot: "idle", tint: 0 },
       center: { prop: "card", label: "J" },
       right: { mascot: "idle", tint: 1, flip: true },
-    }),
-    f("叫主、跟牌、抢墩", "Call trump, follow suit, take tricks.", {
+    })),
+    pages("euchre-trick", f("一人出一张，最大的拿走这一墩", "Each plays a card; the highest takes the trick.", {
       left: { prop: "card", label: "A" },
       center: { prop: "card", label: "J", mark: "star", motion: "flip" },
       right: { prop: "card", label: "K" },
-    }),
-    f("先到 10 分的队赢", "First team to 10 points wins.", {
+    })),
+    pages("euchre-three", f("叫主的一队抢到三墩就得分", "Name trump, then win three tricks to score.", {
       left: { mascot: "cheer", tint: 0 },
       center: { prop: "trophy", motion: "pop" },
       right: { mascot: "cheer", tint: 1 },
-    }),
+    })),
   ],
+  // (the real 3D table: scripts/dice_still.py)
   dice: [
-    f("轮流掷两颗骰子", "Take turns rolling two dice.", { players: 4, center: { prop: "dice", motion: "shake" } }),
-    f(
-      "七倒酒，八喝一半，九全喝",
-      "7 tops up the glass, 8 drinks half, 9 all.",
-      { left: { prop: "dice", mark: 7 }, center: { prop: "dice", mark: 8 }, right: { prop: "dice", mark: 9 } },
-      { say: t("七加码，八罚一半，九全罚", "7 adds to the pot, 8 takes half, 9 takes all.") },
+    real("dice-throw", f("轮流掷两颗骰子，按点数来", "Take turns throwing two dice.", { players: 4, center: { prop: "dice", motion: "shake" } })),
+    real(
+      "dice-pour",
+      f(
+        "七倒酒，倒多少你定；八喝一半，九全喝",
+        "7: pour all you dare. 8: drink half. 9: all.",
+        { left: { prop: "dice", mark: 7 }, center: { prop: "dice", mark: 8 }, right: { prop: "dice", mark: 9 } },
+        { say: t("七放糖，几颗你定；八罚一半，九全罚", "7: add sweets. 8: take half. 9: take them all.") },
+      ),
+      "dice-sweets",
     ),
-    f(
-      "双一：指定别人喝完",
-      "Snake eyes: pick someone to finish it.",
-      { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { prop: "glass" } },
-      {
-        say: t("双一：指定别人全罚", "Snake eyes: pick someone to take it all."),
-        scene: { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { mascot: "shy", mark: "!", flip: true } },
-      },
+    real(
+      "dice-spill",
+      f(
+        "溢出来，自己喝光；双一，点别人喝",
+        "Spill it, drink it. Snake eyes: pick who drinks.",
+        { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { prop: "glass" } },
+        {
+          say: t("装不下，全归你；双一，点别人全罚", "Too many? All yours. Snake eyes: pick someone."),
+          scene: { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { mascot: "shy", mark: "!", flip: true } },
+        },
+      ),
+      "dice-toomany",
     ),
   ],
   freeze: [

@@ -36,6 +36,8 @@ export interface HomeModel {
   busy?: boolean;
   /** 电视上：键盘能不能加入、加入了没有。 */
   keyboard?: boolean;
+  /** 这是一台有鼠标、多半也有键盘的电脑：还没人来的时候，大键就是「用键盘玩」。 */
+  keys?: boolean;
   /** 手机锁着竖屏、画面自己转过来了（rotate.ts）：给一个转回去的键。 */
   turned?: boolean;
 }
@@ -66,10 +68,11 @@ export interface Home {
 }
 
 /** 开始键上写什么、按了做什么。人数不对的时候不是一个灰键，而是告诉人差什么、一按就去办。 */
-export function startOf(m: Menu, o: { offline?: boolean | 'host'; busy?: boolean; tv?: boolean } = {}): { text: string; act: 'start' | 'invite' | 'multi' | null; ic: IconName | null } {
+export function startOf(m: Menu, o: { offline?: boolean | 'host'; busy?: boolean; tv?: boolean; keys?: boolean } = {}): { text: string; act: 'start' | 'invite' | 'multi' | 'keys' | null; ic: IconName | null } {
   if (o.offline) return { text: o.offline === 'host' ? tr('等房主回来…', 'Waiting for the host…') : tr('正在重连…', 'Reconnecting…'), act: null, ic: null };
   if (m.side === 'solo' && m.players > 1) return { text: tr('人多了，换成多人', 'Switch to Multiplayer'), act: 'multi', ic: 'users' };
   if (m.players < m.min) {
+    if (o.keys && !m.players) return { text: tr('用键盘玩', 'Play with the keyboard'), act: 'keys', ic: 'keyboard' };
     if (o.tv && !m.players) return { text: tr('等人扫码进来', 'Waiting for players'), act: null, ic: null };
     const k = m.min - m.players;
     return { text: tr(`还差 ${k} 个人`, `${k} more to start`), act: 'invite', ic: 'invite' };
@@ -170,6 +173,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     if (startAct === 'start') act.start();
     else if (startAct === 'invite') act.invite();
     else if (startAct === 'multi') act.cmd({ do: 'side', side: 'multi' });
+    else if (startAct === 'keys') act.keyboard?.();
   });
   const why = h('p', { class: 'why', id: 'lobbyLine' });
   const deck = h('div', { class: 'deck' }, h('div', { class: 'level-row' }, prev, card, next), h('div', { class: 'go' }, start), why, ...(kind === 'tv' ? [kb] : []));
@@ -236,6 +240,8 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const others = m.people.filter((p) => !p.me);
     chat.hidden = !others.length;
     turn.hidden = !m.turned;
+    // 别人有几个：横着的窄屏照它收（home.css）
+    party.dataset.n = String(others.length);
     when('seats', m.people, () =>
       seats.replaceChildren(
         ...others.map((p) => {
@@ -248,7 +254,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const full = m.people.length >= MAX_SEATS;
     invite.hidden = kind === 'tv' || full;
     when('invite', [others.length], () => invite.replaceChildren(icon('invite'), others.length ? tr('邀请', 'Invite') : tr('邀请朋友', 'Invite friends')));
-    kb.hidden = kind !== 'tv' || m.keyboard === undefined;
+    kb.hidden = kind !== 'tv' || m.keyboard === undefined || (!!m.keys && !menu.players);
     when('kb', m.keyboard, () => kb.replaceChildren(icon('keyboard'), m.keyboard ? tr('键盘退出', 'Keyboard: leave') : tr('键盘也能玩', 'Play with keyboard')));
 
     when('card', [menu.level, menu.side, menu.mode, menu.tier, menu.holiday, menu.teams, menu.daily?.on, menu.custom?.on], () => {
@@ -271,7 +277,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     // 手机上点卡片进地图就行，左右两个键只会把关名挤断
     prev.hidden = next.hidden = alone || kind !== 'tv';
 
-    const s = startOf(menu, { ...(m.offline ? { offline: m.offline } : {}), ...(m.busy ? { busy: true } : {}), tv: kind === 'tv' });
+    const s = startOf(menu, { ...(m.offline ? { offline: m.offline } : {}), ...(m.busy ? { busy: true } : {}), tv: kind === 'tv', keys: !!m.keys && m.keyboard === false });
     startAct = s.act;
     start.disabled = !s.act;
     when('start', s, () => {
@@ -282,6 +288,10 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const line =
       kind === 'tv' && lost.length
         ? tr(`${lost.join('、')} 掉线了，等他回来`, `${lost.join(', ')} dropped out. Waiting for them`)
+        : s.act === 'keys'
+        ? tr('或者用手机扫左边的码，几个人一起玩', 'Or scan the code with your phones to play together')
+        : kind === 'tv' && m.keyboard && menu.players === 1
+        ? tr('按回车也能开始', 'Or press Enter')
         : kind === 'tv' && menu.players
         ? tr(`${menu.players} 个人到了，谁的手机上按「开始」都行`, `${menu.players} in. Anyone can press Start on their phone`)
         : kind !== 'tv' && menu.players > 1 && s.act === 'start'

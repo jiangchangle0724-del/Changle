@@ -1,16 +1,18 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { StoreProvider, useStore } from "./store";
 import { setSoundEnabled } from "./lib/sound";
 import { initAudio, startMusic, stopMusic } from "./lib/sfx";
 import { EASE, play, setLight } from "./lib/motion";
 import { Dock, type Place } from "./home/Dock";
 import { Home, loadTools } from "./home/Home";
+import { toPlace } from "./home/places";
 import { GAME_BY_ID, type GameId } from "./games/registry";
 import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
 import { back, go, titleOf, useRoute, type Route } from "./router";
 import { AccountProvider, useAccount } from "./account/AccountContext";
 import { ScreenGuard } from "./components/ScreenGuard";
+import { loadRoom, roomHere } from "./online/door";
 import { SiteGate } from "./components/SiteGate";
 import { api } from "./lib/api";
 // each game loads when it is opened: the front door stays light
@@ -40,7 +42,12 @@ const TvApp = lazy(() => import("./tv/TvApp").then((m) => ({ default: m.TvApp })
 const DjTestPage = lazy(() => import("./party/dj/TestPage").then((m) => ({ default: m.DjTestPage })));
 const ShowPreview = import.meta.env.DEV ? lazy(() => import("./party/punchline/show/Preview").then((m) => ({ default: m.ShowPreview }))) : null;
 // online tables load only when someone sits at one: the front door stays light
-const OnlineRoom = lazy(() => import("./online/OnlineRoom").then((m) => ({ default: m.OnlineRoom })));
+const LateRoom = lazy(() => loadRoom().then((Room) => ({ default: Room })));
+/** An online table: at once if its file is here already (online/door.ts), and the same one for as long as it's open. */
+function OnlineRoom(props: ComponentProps<typeof LateRoom>) {
+  const [Room] = useState(() => roomHere() ?? LateRoom);
+  return <Room {...props} />;
+}
 // accounts: profile, someone else's page, chat, and the sign-in sheet
 const MePage = lazy(() => import("./account/MePage").then((m) => ({ default: m.MePage })));
 const UserPage = lazy(() => import("./account/UserPage").then((m) => ({ default: m.UserPage })));
@@ -51,6 +58,8 @@ const MemberPage = lazy(() => import("./member/MemberPage").then((m) => ({ defau
 const FigurePage = lazy(() => import("./account/figure/FigurePage").then((m) => ({ default: m.FigurePage })));
 const EmailCancelPage = lazy(() => import("./account/EmailCancelPage").then((m) => ({ default: m.EmailCancelPage })));
 const SignInSheet = lazy(() => import("./account/SignIn").then((m) => ({ default: m.SignInSheet })));
+const SignInPage = lazy(() => import("./account/SignInPage").then((m) => ({ default: m.SignInPage })));
+const LegalPage = lazy(() => import("./account/LegalPage").then((m) => ({ default: m.LegalPage })));
 // 两清 (changle.ca/split): its screens and its arithmetic load when someone opens it
 const SplitApp = lazy(() => import("./split/SplitApp").then((m) => ({ default: m.SplitApp })));
 // a tool on its page (/tools/currency, /tools/clock, /tools/price): it and the tools' styles load when it opens
@@ -117,13 +126,14 @@ function Shell() {
   // 再来一局 in a game's tally: the same game again from nothing (a new key mounts it afresh)
   const [restarts, setRestarts] = useState(0);
   const gel = route.kind === "game" ? GAME_BY_ID[route.id].gel : "";
-  const run = useMemo(() => ({ gel, restart: () => setRestarts((n) => n + 1) }), [gel]);
+  // (and 下一道: the next game takes this one's place, so ‹ in it goes home as from any other)
+  const run = useMemo(() => ({ gel, restart: () => setRestarts((n) => n + 1), next: (id: GameId) => go({ kind: "game", id }, true) }), [gel]);
   // a game's or a page's shape while its own file downloads (GameLoading, PageLoading): a small file of
   // its own, fetched once this page has settled (at once when it opens on a game or a page of its own in
-  // the phone frame; the big screen never shows it), so the front door doesn't carry it; if even that
+  // the phone frame; the big screen and an online table never show it), so the front door doesn't carry it; if even that
   // fails, the old blank wait
   const [Loading, setLoading] = useState<typeof LoadingShapes | null>(null);
-  const opensElsewhere = useRef(route.kind !== "home" && route.kind !== "tv" && route.kind !== "djtest" && route.kind !== "dev");
+  const opensElsewhere = useRef(route.kind !== "home" && route.kind !== "room" && route.kind !== "tv" && route.kind !== "djtest" && route.kind !== "dev");
   useEffect(() => {
     let live = true;
     const timer = window.setTimeout(
@@ -192,15 +202,17 @@ function Shell() {
     );
   else if (route.kind === "room") screen = <OnlineRoom key={route.code} code={route.code} onExit={() => go({ kind: "home", tab: "party" }, true)} />;
   else if (route.kind === "me") screen = <MePage />;
-  else if (route.kind === "admin") screen = <AdminPage onBack={back} />;
+  else if (route.kind === "admin") screen = <AdminPage next={route.next} onBack={back} />;
   else if (route.kind === "member") screen = <MemberPage onBack={back} paid={route.paid} />;
   else if (route.kind === "figure") screen = <FigurePage onBack={back} />;
+  else if (route.kind === "signin") screen = <SignInPage next={route.next} onBack={back} />;
+  else if (route.kind === "privacy" || route.kind === "terms") screen = <LegalPage what={route.kind} onBack={back} />;
   else if (route.kind === "emailCancel") screen = <EmailCancelPage onBack={back} />;
   else if (route.kind === "deleteCancel") screen = <EmailCancelPage onBack={back} what="delete" />;
   else if (route.kind === "user") screen = <UserPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "chat") screen = <ChatPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "split") screen = <SplitApp id={route.id} onBack={back} />;
-  else if (route.kind === "tool") screen = <ToolPage id={route.id} />;
+  else if (route.kind === "tool") screen = <ToolPage key={route.id} id={route.id} q={route.q} />;
   else if (route.kind === "collection") screen = <CollectionPage id={route.id} />;
   else if (route.kind === "finance") screen = <Finance handoff={route.handoff} />;
   else if (route.kind === "cny") screen = <Cny tv={route.tv} />;
@@ -340,7 +352,8 @@ function Shell() {
                 <GameRun.Provider value={run}>{screen}</GameRun.Provider>
               </Suspense>
             ) : (
-              <Suspense fallback={Loading && <Loading.PageLoading lang={lang} />}>{screen}</Suspense>
+              // (an online table opened by its link has its own first picture until its file is here: scripts/openings.ts)
+              <Suspense fallback={route.kind !== "room" && Loading && <Loading.PageLoading lang={lang} />}>{screen}</Suspense>
             )}
           </ScreenGuard>
         </Scene>
@@ -371,7 +384,7 @@ function Scene({ sceneKey, children }: { sceneKey: string; children: React.React
       return;
     }
     if (!ref.current) return;
-    window.scrollTo(0, 0);
+    toPlace();
     // no transform may stay behind (play() leaves none): it would pin every full-screen layer in the game to this box
     play(ref.current, [{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 450, easing: EASE.settle });
   }, [sceneKey]);

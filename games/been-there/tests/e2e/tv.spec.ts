@@ -10,6 +10,32 @@ test.afterEach(closeAll);
 
 const RAIN = { at: Date.now(), cities: Object.fromEntries(Object.keys(COORDS).map((id) => [id, { t: 12, code: 63, day: true }])) };
 
+test("大屏等人的时候：只有一队就说还差一队，够了才请主人在手机上点开始；桌号的字母再宽也整个在屏幕里", async ({ browser, request, contextOptions }) => {
+  const code = await createRoom(request, {});
+  const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  track(ctx);
+  const tv: Phone = { name: "大屏", ctx, page: await ctx.newPage(), errors: [], log: [], taps: 0 };
+  watch(tv, tv.page);
+  // (the widest code a changle.ca table can have)
+  await tv.page.goto(`/trip/tv/${code}?table=WMWM`);
+  const wait = tv.page.locator(".tv-wait");
+  await expect(wait).toContainText("等第一个人扫码进来", { timeout: 20_000 });
+  const ends = () =>
+    tv.page.locator(".join-tv .code").evaluate((el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return Math.round(innerWidth - r.getBoundingClientRect().right);
+    });
+  await expect.poll(ends, { message: "room left of the screen's edge" }).toBeGreaterThan(16);
+  const p = await newPhone(browser, "东", contextOptions);
+  await joinWithTeam(p, code);
+  await expect(wait).toContainText("再来一队就能开始");
+  await p.page.getByRole("button", { name: "加一个电脑队" }).click();
+  await expect(wait).toContainText(/人齐了，东\s*在手机上点「开始」/);
+  expect(tv.errors).toEqual([]);
+  expect(p.errors).toEqual([]);
+});
+
 test("大屏：3D 地球加载，骰子落在桌上，棋子飞去别的地区时飞机沿航线飞", async ({ browser, request, contextOptions }) => {
   test.setTimeout(270_000);
   const code = await createRoom(request, {});

@@ -257,7 +257,8 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
               <b>{s.name}</b>
               {(s.drinks ?? 0) > 0 && (
                 <em className="tabular" aria-label={lang === "zh" ? `${s.drinks} 次` : `${s.drinks} times`}>
-                  <Mug />
+                  {/* (a table with a penalty of its own has no drinks to count) */}
+                  {sober ? "×" : <Mug />}
                   {s.drinks}
                 </em>
               )}

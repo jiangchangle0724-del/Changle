@@ -116,6 +116,8 @@ export function DeckPad({ v }: { v: DjView }) {
   // the page in the song's colour; its beat, for what pulses
   const now = nowOf(v, zh);
   const tint = useTint(now.yt);
+  // (the sheets in the song's colour too, as the page under them)
+  const lit = tint?.main ?? gel;
   const beat = useBeat(v);
   const { style: beatStyle } = useBeatStyle(beat, v.deck.song?.id ?? "dj");
   const style = useMemo(() => ({ ...(tint ? { "--tint": tint.main, "--tint-2": tint.second } : {}), ...beatStyle }) as CSSProperties, [tint, beatStyle]);
@@ -185,13 +187,13 @@ export function DeckPad({ v }: { v: DjView }) {
         <Dock v={v} me={me} g={g} zh={zh} nameOf={nameOf} tab={tab} go={go} count={ask.line.length} open={() => setSheet("now")} />
       </div>
 
-      <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={tint?.main ?? gel} on={sheet === "now"} close={() => setSheet(null)} />
-      <PartySheet v={v} g={g} zh={zh} gel={gel} on={sheet === "party"} close={() => setSheet(null)} />
-      <PlanSheet v={v} g={g} zh={zh} gel={gel} on={sheet === "plan"} close={() => setSheet(null)} sent={() => setPlanned((n) => n + 1)} />
+      <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={lit} on={sheet === "now"} close={() => setSheet(null)} />
+      <PartySheet v={v} g={g} zh={zh} gel={lit} on={sheet === "party"} close={() => setSheet(null)} />
+      <PlanSheet v={v} g={g} zh={zh} gel={lit} on={sheet === "plan"} close={() => setSheet(null)} sent={() => setPlanned((n) => n + 1)} />
       {near && <MidnightPhone near={near} v={v} zh={zh} gel={own ? colorOf(own) : gel} />}
-      <SongSheet r={find(pick)} mine={find(pick)?.by === me} host={isHost} g={g} zh={zh} gel={gel} close={() => setPick(null)} gift={(r) => setGift(r.id)} />
-      <GiftSheet r={find(gift)} g={g} zh={zh} gel={gel} close={() => setGift(null)} />
-      <NeedSheet ask={ask} zh={zh} gel={gel} />
+      <SongSheet r={find(pick)} mine={find(pick)?.by === me} host={isHost} g={g} zh={zh} gel={lit} close={() => setPick(null)} gift={(r) => setGift(r.id)} />
+      <GiftSheet r={find(gift)} g={g} zh={zh} gel={lit} close={() => setGift(null)} />
+      <NeedSheet ask={ask} zh={zh} gel={lit} />
 
       <canvas ref={bits} className="djr-bits" aria-hidden="true" />
       {boil > 0 && (

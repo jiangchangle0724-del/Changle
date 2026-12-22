@@ -1,10 +1,13 @@
 // What the room's server and the pages say to each other. Every word a player reads is chosen by
 // the page (src/client/i18n.ts) from these keys and numbers, in its own language.
-import type { ArenaId, AwardKey, MomentKind, Pose, TagCall } from "../engine";
+import type { ArenaId, AwardKey, MatchEvent, Mode, MomentKind, Pose, TagCall } from "../engine";
+import type { GoalNow, Twist } from "./levels";
 
 export type Lang = "zh" | "en";
 /** a phone in someone's hand, or a big screen (a TV, a computer, a phone mirrored to a TV) */
 export type Role = "player" | "screen";
+/** what the room plays: 淘汰挑战赛 (a stage each of the ways to play, a few out in each), or one of them by itself */
+export type Play = "gauntlet" | Mode;
 
 export type ClientMsg =
   | { t: "move"; x: number; y: number }
@@ -25,6 +28,10 @@ export type ClientMsg =
   | { t: "penalties"; on: boolean }
   /** the host: play a whole match (several places in a row, points add up) or one place at a time */
   | { t: "match"; on: boolean }
+  /** the host: what to play */
+  | { t: "play"; play: Play }
+  /** practice only (client practice.ts; a room on the server takes no notice): play this level, its card first or straight on */
+  | { t: "level"; id: number; card: boolean }
   /** the host: everyone goes back to the changle.ca table */
   | { t: "end" }
   | { t: "leave" }
@@ -78,6 +85,15 @@ export interface PlayerView {
    * the punches they've drawn
    */
   trickster?: number;
+  /** a computer, filling an empty place (room/computers.ts) */
+  bot?: true;
+  /** 烫手团子: how many more times it can go off in their hands; 抢皇冠: how long they've worn it (tenths of a second); 木头人: how many times across */
+  lives?: number;
+  kept?: number;
+  laps?: number;
+  /** out of the round that's on (烫手团子), or home already (木头人: which place) */
+  fallen?: true;
+  home?: number;
 }
 
 /**
@@ -118,7 +134,10 @@ export interface AvatarView {
 export interface EventView {
   /** higher than every event before it in this room, a round's on from the round before's */
   id: number;
-  t: "tag" | "foul" | "fooled" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "overtime" | "over";
+  t: MatchEvent["t"];
+  /** the other modes (engine modes.ts): the body it happened to (its number in the crowd), and a number (lives left, laps to go, which place) */
+  body?: number;
+  n?: number;
   /** bite: the night market's stall that was tasted (everyone sees which; only the taster's phone sees byYou) */
   stall?: number;
   /** this phone did it (a tag, a foul, a miss) or it happened to this phone's player (slipped away) */
@@ -197,16 +216,57 @@ export interface MeView {
   bites: number;
   at: number;
   tasting: number;
+  /** 烫手团子, in this phone's hands: how hot it is (0 to 1), and which way its flame leans (one of eight, as an angle; null: right beside someone) */
+  heat?: number;
+  lean?: number | null;
+}
+
+/** 烫手团子: whose hands it's in (by name, never which body), how long until it goes off, and, in its last seconds, the body it's in. */
+export interface HotView {
+  name: string | null;
+  seat: number;
+  you: boolean;
+  leftMs: number;
+  lastsMs: number;
+  body: number | null;
+  /** how many lives everyone began with */
+  lives: number;
+}
+
+/** 抢皇冠: who wears it (never which body), and how long wins (null: the round runs its whole time). */
+export interface CrownView {
+  name: string | null;
+  seat: number;
+  you: boolean;
+  goalMs: number | null;
+}
+
+/** 木头人: what the big dumpling is doing, since when (a call also says how long it lasts: its three knocks), and how many times across. */
+export interface BeatView {
+  phase: "go" | "call" | "stop";
+  n: number;
+  sinceMs: number;
+  callMs?: number;
+  laps: number;
 }
 
 export interface GameView {
   phase: "playing" | "over";
   arena: ArenaId;
+  /** how it's played */
+  mode: Mode;
+  hot?: HotView;
+  crown?: CrownView;
+  beat?: BeatView;
+  /** the other modes: how many go through (or win) */
+  keep?: number;
   drift: { x: number; y: number };
   endsAt: number;
   remainingMs: number;
-  /** getting ready: how long until the round starts (engine READY_MS), 0 once it has */
+  /** getting ready: how long until the round starts (engine READY_MS, and CARD_MS before it), 0 once it has */
   readyMs: number;
+  /** how long it has been on (less than nothing while everyone gets ready) */
+  intoMs: number;
   /** the points that end the round early (null: it runs its whole time, a knockout's stage) */
   scoreToWin: number | null;
   /** a knockout's stage in overtime (a dead tie at its cut when time ran out): since how long */
@@ -243,9 +303,9 @@ export interface AwardView {
   you: boolean;
 }
 
-/** The round's penalty, once it's over: who takes it, by name. */
+/** The round's penalty, once it's over: who takes it, by name (out: whoever just went out; last: whoever came last). */
 export interface PenaltyView {
-  kind: "sip" | "everyone";
+  kind: "sip" | "everyone" | "out" | "last";
   who: string[];
   /** their colours, in the same order */
   seats: number[];
@@ -253,8 +313,25 @@ export interface PenaltyView {
   times: number;
 }
 
+/** Where someone came in a round of the other modes or a stage of 淘汰挑战赛, best first: with the number that decided it (GameView mode: handed on, tenths of a second, times across, points). */
+export interface PlaceView {
+  name: string;
+  seat: number;
+  you: boolean;
+  bot?: true;
+  n: number;
+  /** a stage: they go through */
+  through?: boolean;
+  /** 淘汰挑战赛: someone who came back in this computer's place, or the computer who lost its place to them (gauntlet.ts comebacks): the other's name */
+  swap?: string;
+  /** 淘汰挑战赛's last table: the stage they went out in (missing: its champion) */
+  out?: number;
+}
+
 export interface ResultView {
   round: number;
+  mode: Mode;
+  board?: PlaceView[];
   winner: string | null;
   winnerSeat: number | null;
   youWon: boolean;
@@ -271,16 +348,20 @@ export interface ResultView {
   match?: { index: number; of: number; next: ArenaId | null; done: boolean; winner: string | null; winnerSeat: number | null; youWon: boolean; awards: AwardView[] } | null;
   /**
    * in a knockout: the stage just played (and whether it was the final), how many went through, this
-   * phone's lot (through, out, or champion; null on the big screen or for someone watching), the next
+   * phone's lot (through, back in a computer's place, out, or champion; null on the big screen or for someone watching), the next
    * stage's place and players, and once it's won, the champion and the knockout's titles
    */
   knockout?: {
     stage: number;
     final: boolean;
     through: number;
-    you: "through" | "out" | "champion" | null;
+    you: "through" | "back" | "out" | "champion" | null;
     next: ArenaId | null;
     nextPlayers: number;
+    /** 淘汰挑战赛: how the next stage is played, how long until it starts by itself, and once it's all over, where everyone came */
+    nextMode?: Mode;
+    nextInMs?: number;
+    table?: PlaceView[];
     /** how many will play the next stage as tricksters (everyone here who's out) */
     nextTricksters?: number;
     done: boolean;
@@ -318,6 +399,8 @@ export interface RoomView {
     custom: string;
     /** a whole match: several places in a row, the points add up */
     match: boolean;
+    /** what the room plays */
+    play: Play;
   };
   /** a match under way: which place this round is (1 the first) of how many */
   match: { index: number; of: number } | null;
@@ -325,13 +408,29 @@ export interface RoomView {
    * a knockout under way or just won: the stage on or just played (1 the first) of how many, how many
    * go through from it (1 in the final), the road (8, 5, 3, 1), and this phone: out in which stage, if it is
    */
-  knockout: { stage: number; stages: number; through: number; final: boolean; path: number[]; out: number | null; done: boolean } | null;
+  knockout: { stage: number; stages: number; through: number; final: boolean; path: number[]; out: number | null; done: boolean; /** 淘汰挑战赛: how each stage is played */ modes?: Mode[]; /** and whether this phone's player can still come back once (missing: nothing to say of it) */ spare?: boolean } | null;
+  /** 闯关 (practice only, room/levels.ts): the level that's on, or just over */
+  level?: LevelView;
   game: GameView | null;
   result: ResultView | null;
   /** the host took everyone back to the table: every page goes there */
   ended: boolean;
   /** the server's clock when it sent this */
   now: number;
+}
+
+/**
+ * A level: its number (1 the first), how its goals stand, what's odd about it, the hearts and the punches left
+ * if it has only so many, the look everyone wears if they all wear one, and once it's over what it came to.
+ */
+export interface LevelView {
+  id: number;
+  goals: GoalNow[];
+  twists: readonly Twist[];
+  hearts?: number;
+  fists?: number;
+  look?: number;
+  end?: { passed: boolean; stars: [boolean, boolean, boolean] };
 }
 
 export interface RoomInfo {

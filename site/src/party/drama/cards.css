@@ -204,6 +204,11 @@
   text-align: left;
   transform: rotateY(180deg);
 }
+/* (parts.tsx, RoleCard: only the side towards you is there) */
+.dm-card-inner:not(.is-front) > .dm-card-front,
+.dm-card-inner.is-front > .dm-card-back {
+  visibility: hidden;
+}
 .dm-card-front p,
 .dm-card-front h3 {
   margin: 0;

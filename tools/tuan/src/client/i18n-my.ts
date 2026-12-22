@@ -167,6 +167,8 @@ export const MY_STRINGS = {
   loadingItems: { zh: "正在打开商品", en: "Loading items" },
   myTitle: { zh: "商家后台", en: "My shop" },
   signedInAs: { zh: "已登录：{name}（{email}）", en: "Signed in as {name} ({email})" },
+  ownerLocked: { zh: "站长的部分锁着，用面容打开以后才看得到。", en: "The owner's part is locked. Open it with your face or fingerprint." },
+  ownerUnlock: { zh: "去打开", en: "Open it" },
   signInTitle: { zh: "商家请先登录", en: "Merchants sign in first" },
   signInStale: { zh: "登录过期了，请重新登录。", en: "Your sign-in has expired. Please sign in again." },
   signInHere: { zh: "用 changle.ca 的账号登录：填邮箱，收一个验证码。", en: "Sign in with your changle.ca account: your email, then a code we send to it." },

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 手机局检查：一部手机开房自己也玩，两部手机扫码进来，每部手机都看得到画面、按得动，倒数、结算、再来一次都跟着走；
-// 一部走直连、一部走绕路，快照的频率对；电视局的手柄不下载画面。
+// 一部走直连、一部走绕路，快照的频率对；电视局的手柄不下载画面。最后在手机上自己搭一关、试玩、分享。
 // npm run dev（或 wrangler dev）开着，然后 npm run phone-check。截图放在系统临时目录。
 // 第一部手机真画画面，第二部不画；房主默认不画（CI 的机器没显卡，三部都画就慢得像卡死），RENDER=1 房主也画（看截图用）。
 import assert from 'node:assert/strict';
@@ -373,6 +373,41 @@ try {
   await solo.page.locator('#restartBtn').tap();
   check('重来：从头开始', before > 1 && (await until(() => solo.page.evaluate(() => hangOn.sim.time < 1), 3000)) >= 0, `${before.toFixed(1)} s`);
 
+  // ---------- 晒一下：结算页出一张图 ----------
+  await solo.page.evaluate(() => { const g = hangOn.sim.level.goal; hangOn.sim.teleport(0, g.x + g.w / 2, g.y + g.h - 30); });
+  await until(() => solo.page.evaluate(() => hangOn.phase === 'results'), 12000);
+  await solo.page.locator('#cardBtn').tap();
+  const made = await until(() => solo.page.evaluate(() => { const i = document.querySelector('.card-img'); return !!i && i.naturalWidth === 1080 && i.naturalHeight === 1440; }), 8000);
+  check('结算页「晒一下」：画出一张竖图，能存', made >= 0 && (await solo.page.evaluate(() => /\.jpg$/.test(document.getElementById('cardSave').download))), `${made} ms`);
+  await screenshot(solo.page, 'share-card');
+
+  // ---------- 第一次玩：手把手教，做到了自己往下走 ----------
+  const first = await context(PHONE, 'first');
+  await first.page.goto(`${BASE}/hang-on/?lang=zh&level=table-01&render=0`);
+  await ready(first.page);
+  await first.page.locator('#startBtn').tap();
+  await until(() => first.page.evaluate(() => hangOn.phase === 'playing'), 8000);
+  const lesson = () => first.page.evaluate(() => document.querySelector('.coach')?.dataset.step ?? 'gone');
+  const reaches = (step, ms = 3000) => until(async () => (await lesson()) === step, ms);
+  const hold = (x, l, r) => first.page.evaluate(([x, l, r]) => { Object.assign(hangOn.touch.aim, { x, y: 0 }); Object.assign(hangOn.touch.grab, { l, r }); }, [x, l, r]);
+  check('第一次玩：开局先教推摇杆', (await reaches('reach')) >= 0);
+  await screenshot(first.page, 'first-lesson');
+  await hold(-1, false, false);
+  await sleep(800);
+  check('推反了不算会', (await lesson()) === 'reach');
+  await hold(1, false, false);
+  check('推对了：接着教按住手套', (await reaches('grab')) >= 0);
+  await hold(1, false, true);
+  check('抓住了：接着教左右手轮流', (await reaches('swap')) >= 0);
+  for (let k = 0; k < 12 && (await lesson()) === 'swap'; k++) {
+    await hold(1, k % 2 === 0, k % 2 === 1);
+    await sleep(450);
+  }
+  check('轮流抓了几下：会了，记下来，下次不再教', ['done', 'gone'].includes(await lesson()) && (await first.page.evaluate(() => localStorage.getItem('hang-on:taught'))) === '1', await lesson());
+  await hold(0, false, false);
+  check('教完自己收起来', (await reaches('gone', 6000)) >= 0);
+  await first.ctx.close();
+
   // ---------- 电视局的手柄不下载画面 ----------
   const tv = await context({ viewport: { width: 1280, height: 720 } }, 'tv');
   await tv.page.goto(`${BASE}/hang-on/?render=0&lang=zh&phone=0`);
@@ -398,6 +433,47 @@ try {
   await lost.page.locator('#joinBtn').tap();
   check('房间码不对：留在加入那页，写清楚', (await until(async () => /没有这个房间/.test((await lost.page.locator('#err').textContent()) ?? ''), 5000)) >= 0 && (await shown(lost.page, '#joinBtn')));
   await screenshot(lost.page, 'no-room');
+
+  // ---------- 自己做一关（编辑器，12-22 起手机上也能做）：搭、试玩、分享、别人打开 ----------
+  const maker = await context(PHONE, 'maker');
+  const make = maker.page;
+  await make.goto(`${BASE}/hang-on/editor/?lang=zh`);
+  assert(check('编辑器打开了，十五样工具都在', (await until(() => make.evaluate(() => !!window.editor && !document.getElementById('boot')), 20000)) >= 0 && (await make.locator('#tools .tool').count()) === 15));
+  const fingertip = await maker.ctx.newCDPSession(make);
+  const spotOf = (x, y) => make.evaluate(([x, y]) => editor.toScreen({ x, y }), [x, y]);
+  const drag = async (x0, y0, x1, y1) => {
+    const [a, b] = [await spotOf(x0, y0), await spotOf(x1, y1)];
+    const press = (type, p) => fingertip.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+    await press('touchStart', a);
+    for (let k = 1; k <= 5; k++) await press('touchMove', { x: a.x + ((b.x - a.x) * k) / 5, y: a.y + ((b.y - a.y) * k) / 5 });
+    await press('touchEnd');
+  };
+  await make.locator('[data-tool="rect"]').tap();
+  await drag(700, 420, 1000, 480);
+  const third = () => make.evaluate(() => editor.level.rects[2]);
+  check('拖一下，放好一块台子', JSON.stringify(await third()) === JSON.stringify({ x: 700, y: 420, w: 300, h: 60, kind: 'ground', material: 'wood' }), JSON.stringify(await third()));
+  await make.locator('[data-mat="ceramic"]').tap();
+  await drag(850, 450, 850, 350);
+  check('换成青花瓷，按住往上挪 100', JSON.stringify([(await third()).material, (await third()).y]) === '["ceramic",320]', JSON.stringify(await third()));
+  await make.locator('#delBtn').tap();
+  await make.locator('#undoBtn').tap();
+  check('删掉再撤销，还在', (await make.evaluate(() => editor.level.rects.length)) === 3);
+  await screenshot(make, 'editor');
+  await make.locator('#testBtn').tap();
+  assert(check('试玩：不换页就能玩，摇杆和手套都在', (await until(() => make.evaluate(() => (editor.sim?.time ?? 0) > 0.3), 20000)) >= 0 && (await shown(make, '#touch .grab.r'))));
+  await make.evaluate(() => { const g = editor.level.goal; editor.sim.teleport(0, g.x + g.w / 2, g.y + g.h / 2); });
+  check('到顶了：问要不要分享', (await until(() => shown(make, '#wonShare'), 12000)) >= 0);
+  await make.locator('#wonShare').tap();
+  check('分享：整关在链接里', (await until(() => shown(make, '#playUrl'), 5000)) >= 0);
+  const link = await make.locator('#playUrl').inputValue();
+  await screenshot(make, 'editor-share');
+  await maker.ctx.close();
+  const guest = await context(PHONE, 'guest');
+  await guest.page.goto(`${link}&render=0&lang=zh`);
+  await ready(guest.page);
+  const opened = await guest.page.evaluate(() => [hangOn.level.id.startsWith('custom-'), hangOn.level.rects.length, hangOn.level.rects[2]?.material]);
+  check('别人打开链接，就是这一关', JSON.stringify(opened) === '[true,3,"ceramic"]', JSON.stringify(opened));
+  await guest.ctx.close();
 
   check('页面无脚本错误', errors.length === 0, errors.join(' | '));
 } catch (error) {
