@@ -5,7 +5,7 @@
     python undercover.py --draft wear        small and quick, into scripts/art/out/uc only
 
 They are laid over each other in the page (site/src/party/undercover/), so what stands where is
-agreed here and in puppet.ts: a 团子's picture is FRAME units across, looked down on by PITCH, its
+agreed here and in stage.css and layout.ts: a 团子's picture is FRAME units across, looked down on by PITCH, its
 feet at FOOT of the way down; what it wears is WEAR_FRAME across round a middle WEAR_UP higher.
 
 A 团子's colour is put on afterwards: drawn once in white and once in black, the two say how much of
@@ -21,7 +21,7 @@ from models import INK, W, fedora, headphones, sd_box, sd_cap, sd_ell, sdf_mesh,
 
 OUT = os.path.join(HERE, "out", "uc")
 ART = os.path.join(HERE, "../../public/art/undercover/v1")
-# the colours of src/account/Avatar.tsx, in its order
+# SEAT_COLORS of src/shared/looks.ts, in its order
 COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"]
 PITCH = 24
 FRAME, MID = 1.62, 0.56

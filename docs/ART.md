@@ -32,3 +32,15 @@
 字用 `text(..., face=UNB)`，中文用 `CJK`；软的、不规则的形状用 `sdf_mesh`（像捏黏土）。骰子团子直接用 `dumpling(...)`，可以戴帽子、换表情。
 
 环境：Python 3.11，`pip install -r requirements.txt`（bpy 就是 Blender 本体），加系统里的 Noto 中文字体。没有显卡也能跑，一张大约一分钟。
+
+## 谁是卧底的舞台
+
+`site/scripts/art/undercover.py` 画团子分局那一套（灯、转桌、房间、15 种颜色的团子、手、帽子、笼子、词卡），图在
+`site/public/art/undercover/v1/`，自己一个版本号，不走 `lib/art.ts`。跟别的玩具不同，它们要叠在一起动，所以同一盏头顶的灯、
+说好的镜头（桌子往下看 30 度、离它 3.2 圈远；团子往下看 24 度），图的大小和网页里的算式（`src/party/undercover/layout.ts`、`stage.css`
+开头那段）对得上，改一边要改另一边。
+
+- `python undercover.py all`（全部）或 `python undercover.py skins wear table`，单画一顶帽子写它的名字（`python undercover.py crown`）；
+  `--draft` 出小样，在 `scripts/art/out/uc/`。要画的有：`skins` `arms` `wear` `table` `lamp` `room` `cards` `cage`。
+- 每种颜色两张：`skin/0-lit`（灯下）和 `skin/0-dim`（灯外），网页让它们一张叠一张地淡进淡出，不用现算光。
+- 加一顶帽子：写一个 `w_名字()`，登记进 `WEAR`，画出来，再在 `cast.ts` 里用上。
