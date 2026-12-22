@@ -1,4 +1,4 @@
-// The board's 3D layer: real travelers standing on the board in real light (world3d/main.ts, built on
+// The board's 3D layer: toy travelers standing on the board in real light (world3d/main.ts, built on
 // its own as world3d.js and loaded only here). It draws over the board, under everything else, with the
 // board's own camera; the board's 2D tokens hide while it shows (`.w3d` on the board's frame), and come
 // back whenever it can't: no WebGL, motion reduced, the setting off, a flat board, a slow phone, or a

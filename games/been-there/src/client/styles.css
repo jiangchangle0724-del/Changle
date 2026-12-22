@@ -2107,7 +2107,7 @@ button.trivia-opt:active {
 .chip .face {
   margin-right: -2px;
 }
-/* With the 3D board on, a team's face is its traveler's portrait (scripts/travelers/portrait.ts): a
+/* With the 3D board on, a team's face is its traveler's portrait (scripts/toys/portraits.ts): a
    strip of its six moods, on a round of the night lit by its team's colour, a ring of that colour
    round it. Sized by --size, so a place that sizes faces (a medal, the results) still can. */
 .face.portrait {

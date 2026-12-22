@@ -15,7 +15,7 @@ const ROLL = '.decide[data-kind="roll"]:not(.waiting) .btn.primary:not(.off)';
  * checked here is where things are and what they do. */
 const LIGHT = 'sessionStorage.setItem("bt.w3d.q", "2");';
 
-test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走过去；设置里关掉，2D 棋子回来", async ({
+test("立体棋盘：公仔旅行者站上棋盘，2D 棋子让开；掷骰走过去；设置里关掉，2D 棋子回来", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -111,7 +111,7 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
 
   // Off in the settings: the 2D tokens are back, and the drawn faces.
   await openMenu(p);
-  await p.page.getByText("立体棋盘和真人旅行者").click();
+  await p.page.getByText("立体棋盘和公仔旅行者").click();
   await p.page.keyboard.press("Escape");
   await expect(p.page.locator(".boardwrap.w3d")).toHaveCount(0, {
     timeout: 10_000,
@@ -629,7 +629,7 @@ test("立体棋盘中间的地球：升起来，平面地图让开；有队飞�
   await expect.poll(async () => (await globe())?.flying, { timeout: 15_000 }).toBe(false);
   // Off in the settings: the flat map is back.
   await openMenu(p);
-  await p.page.getByText("立体棋盘和真人旅行者").click();
+  await p.page.getByText("立体棋盘和公仔旅行者").click();
   await p.page.keyboard.press("Escape");
   await expect(p.page.locator(".boardwrap.globe3d")).toHaveCount(0, { timeout: 10_000 });
   await expect(p.page.locator(".roundboard .routemap")).toBeVisible();
