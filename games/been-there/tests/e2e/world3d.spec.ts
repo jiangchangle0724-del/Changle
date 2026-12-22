@@ -267,10 +267,13 @@ test("自己走完，电脑队也一口气走过六格：每帧都在圈上，�
     expect(end.off).toBeLessThan(1);
     expect(along(...end.pos)).toBeCloseTo(seat ? 6 : 4, 1);
   }
+  // Both landings were stamped with the real stamp, the computer team's too: the drawn one stays away.
+  expect(await p.page.evaluate(() => (window as unknown as { __w3dStamp: { hits: number } }).__w3dStamp.hits)).toBe(2);
+  await expect(p.page.locator(".other-stamp")).toHaveClass(/\breal\b/);
   expect(p.errors).toEqual([]);
 });
 
-test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝桌子（半秒，不是一下子拧过来），不在原地接着跑；骰子的点数在章落下之前收起；震动落在章碰到纸的那一刻", async ({ browser }) => {
+test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝桌子（半秒，不是一下子拧过来），不在原地接着跑；骰子的点数在章落下之前收起；一枚真的木柄章从空中落到棋子旁边，碰到棋盘的那一刻震动、溅墨点，抬走以后印子留在棋盘上", async ({ browser }) => {
   test.setTimeout(240_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   const p = await newPhone(browser, "落地", { ...iphone, locale: "zh-CN" });
@@ -286,11 +289,12 @@ test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝�
   await expect(p.page.locator(ROLL)).toBeVisible();
   // One frame a tick, whatever the machine (as in the walk's test above).
   await p.page.clock.pauseAt(await p.page.evaluate(() => Date.now() + 2000));
-  type Row = { rel: number | null; head: number; base: string; arrivals: number; dice: string | null; buzz: [number, string][]; land: number };
+  type Stamp = { key: number | null; up: number | null; hits: number; at: [number, number]; inks: [number, number][] };
+  type Row = { rel: number | null; head: number; base: string; arrivals: number; dice: string | null; buzz: [number, string][]; land: number; pos: [number, number]; stamp: Stamp; drops: number; drawn: boolean };
   const frame = async (ms: number): Promise<Row> => {
     await p.page.clock.fastForward(ms);
     return p.page.evaluate(() => {
-      const w = window as unknown as { __w3d?: { seat: number; head: number; base: string; arrivals: number }[]; __buzz: [number, string][] };
+      const w = window as unknown as { __w3d?: { seat: number; head: number; base: string; arrivals: number; pos: [number, number] }[]; __buzz: [number, string][]; __w3dStamp: Stamp; __w3dSparks: { stamp: number } };
       const me = (w.__w3d ?? []).find((t) => t.seat === 0);
       const ride = document.querySelector<HTMLElement>(".ride");
       const land = Number(ride?.dataset.land ?? 0);
@@ -303,6 +307,11 @@ test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝�
         arrivals: me?.arrivals ?? 0,
         dice: document.querySelector<HTMLElement>(".ride-dice")?.style.opacity ?? null,
         buzz: w.__buzz,
+        pos: me?.pos ?? [0, 0],
+        stamp: w.__w3dStamp,
+        drops: w.__w3dSparks.stamp,
+        // (the drawn stamp and its ink, laid over the board without the 3D one)
+        drawn: !!document.querySelector(".ride-ink.on"),
       };
     });
   };
@@ -356,6 +365,24 @@ test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝�
   for (let i = at + 1; i <= by700; i++) done += turn(rows[i - 1].head, rows[i].head);
   expect(Math.abs(done), "it had its back to the table: round to face it").toBeGreaterThan(2.2);
   expect(Math.abs(total)).toBeLessThan(Math.PI + 0.3);
+
+  // A real stamp drops out of the air beside it, touches the board when the drawn one did, 80 ms after
+  // the landing (the thump and the buzz are for then), throwing up a ring of ink, and is gone; its ink
+  // stays on the board, by the token.
+  const down = rows.findIndex((r) => r.stamp.up === 0);
+  expect(down).toBeGreaterThan(0);
+  expect(rows[down].rel!).toBeGreaterThanOrEqual(80);
+  expect(rows[down].rel!).toBeLessThan(80 + 40);
+  const falling = rows.slice(0, down).filter((r) => r.stamp.up !== null);
+  expect(falling.length).toBeGreaterThan(8);
+  for (let i = 1; i < falling.length; i++) expect(falling[i].stamp.up!, `at ${falling[i].rel} ms`).toBeLessThan(falling[i - 1].stamp.up!);
+  expect(rows[down - 1].drops).toBe(0);
+  expect(rows[down].drops).toBe(1);
+  const left = rows[rows.length - 1];
+  expect(left.stamp).toMatchObject({ up: null, hits: 1 });
+  expect(left.stamp.inks).toEqual([[left.stamp.key, 0.92]]);
+  expect(Math.hypot(left.stamp.at[0] - left.pos[0], left.stamp.at[1] - left.pos[1])).toBeLessThan(150);
+  expect(rows.some((r) => r.drawn), "the drawn one stays away").toBe(false);
 
   // The buzz for the landing: once, as the stamp touches the page, not as it starts down.
   const buzzes = rows[rows.length - 1].buzz.filter(([, pattern]) => pattern === "30").map(([when]) => when - rows[rows.length - 1].land);
@@ -1494,13 +1521,15 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
     const last = r.coins?.last;
     return !!last && last.from >= 0 && last.to >= 0 && r.coins!.flying === 0 && d.money.notes > 0 && rents(r.money).some((x) => rents(d.money).includes(x));
   };
+  let both = false;
   for (const end = Date.now() + 200_000; Date.now() < end; ) {
-    if (await paid()) break;
+    // (asked once: by the next look, another payment's coins may be on their way)
+    if ((both = await paid())) break;
     let acted = false;
     for (const p of [a, b]) if (await tap(p)) acted = true;
     if (!acted) await a.page.waitForTimeout(150);
   }
-  expect(await paid(), "a rent was paid on both screens").toBe(true);
+  expect(both, "a rent was paid on both screens").toBe(true);
   const r = await seen(real);
   const d = await seen(drawn);
   // The 3D screen: coins (four at least, all landed), never a banknote, and the amounts at both ends.
