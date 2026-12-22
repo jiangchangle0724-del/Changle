@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Choice, Toggle } from "../../games/Setup";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
+import { sfx } from "../../lib/sfx";
 import type { Trick } from "../../shared/engine/games/freezeRound";
 import { usePenaltyText, useStore } from "../../store";
 import type { Show, Sign } from "./club/ClubStage";
@@ -63,8 +64,38 @@ export function HowTo({ step }: { step: number }) {
   );
 }
 
+/** The phone standing up as the judge, before the game: who it sees, and what to try. */
+export function MirrorHint({ people, ready }: { people: number; ready: boolean }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <div className="fz-mirror-hint" role="status">
+      <p className="fz-line">{!ready || !people ? (zh ? "手机立起来，对着大家" : "Stand the phone up, facing everyone") : zh ? `看到 ${people} 个人` : people === 1 ? "I can see 1 person" : `I can see ${people} people`}</p>
+      <p className="hint">{zh ? "往后退，全身都进画面；人多就把手机横过来。变木头的时候试试别动" : "Step back until all of you fit, or lay the phone sideways. When it turns to wood, try not to move"}</p>
+    </div>
+  );
+}
+
+/** Three, two, one: time to get back in front of the phone that judges. Nothing when the music is about to start anyway. `quiet`: the voice is saying something. */
+export function CountIn({ to, quiet = false }: { to: number; quiet?: boolean }) {
+  const left = () => Math.ceil((to - performance.now()) / 1000);
+  const [n, setN] = useState(left);
+  useEffect(() => {
+    if (n <= 0 || n > 9) return;
+    if (!quiet && n <= 3) sfx.countdown(n);
+    const id = window.setTimeout(() => setN(left()), Math.max(16, to - (n - 1) * 1000 - performance.now() + 8));
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+  return n >= 1 && n <= 3 ? (
+    <span className="fz-count tabular" aria-hidden="true" key={n}>
+      {n}
+    </span>
+  ) : null;
+}
+
 /** The word that lands across the screen at the cut, and goes. */
-export function Splash({ k, children, tone = "wood" }: { k: string | number; children: ReactNode; tone?: "wood" | "bad" | "slow" }) {
+export function Splash({ k, children, tone = "wood" }: { k: string | number; children: ReactNode; tone?: "wood" | "bad" | "slow" | "good" }) {
   return (
     <span className={`fz-splash is-${tone}`} role="alert" key={k}>
       <span>{children}</span>
@@ -113,7 +144,7 @@ export function setupSays(s: Setup, zh: boolean, custom: boolean): string[] {
     modeName(s.mode, zh, custom),
     ...(s.track === undefined ? [] : [s.track === "mix" ? (zh ? "随机换歌" : "Mixed music") : (TRACKS.find((t) => t.id === s.track)?.name[zh ? "zh" : "en"] ?? "")]),
     ...(on.length === 3 ? [zh ? "花样全开" : "All the tricks"] : on.length ? on : [zh ? "没有花样" : "No tricks"]),
-    ...(s.cam ? [zh ? "摄像头当裁判" : "Camera judge"] : []),
+    ...(s.cam ? [zh ? "手机当裁判" : "Phone judges"] : []),
   ].filter(Boolean);
 }
 const modeName = (mode: Setup["mode"], zh: boolean, custom: boolean) => (mode === "out" ? (zh ? "淘汰赛" : "Knockout") : custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking");
@@ -157,8 +188,8 @@ export function Options({ setup, onChange, camNote }: { setup: Setup; onChange: 
       {setup.cam !== undefined && (
         <Toggle
           icon={<Camera aria-hidden="true" />}
-          label={zh ? "摄像头当裁判" : "Camera judge"}
-          note={!canSee ? (zh ? "这个浏览器打不开摄像头" : "This browser can't open a camera") : (camNote ?? (zh ? "手机对着大家，框出谁动了。画面只在这部手机上" : "Point the phone at the floor: it boxes whoever moves. The picture stays on this phone"))}
+          label={zh ? "手机当裁判" : "Phone judges"}
+          note={!canSee ? (zh ? "这个浏览器打不开摄像头" : "This browser can't open a camera") : (camNote ?? (zh ? "手机立起来对着大家：音乐一停，画面里的人全变木雕，框出谁动了。画面不出这部手机" : "Stand it up facing everyone: when the music stops you all turn to wood, and it boxes whoever moves. The picture stays on this phone"))}
           on={setup.cam}
           disabled={!canSee}
           onChange={(cam) => onChange({ cam })}

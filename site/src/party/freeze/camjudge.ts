@@ -11,7 +11,10 @@
  */
 export type Pt = { x: number; y: number; visibility?: number };
 export type Box = { x0: number; y0: number; x1: number; y1: number };
-export type Seen = { id: number; box: Box; moved: boolean; score: number };
+/** `pts`: their points now; `size`: how long they are from shoulders to hips */
+export type Seen = { id: number; box: Box; pts: Pt[]; size: number; moved: boolean; score: number };
+/** how far the whole picture has slid since the hold began (steady.ts): a phone in a hand is never quite still */
+export type Slide = { x: number; y: number };
 
 /** nose, shoulders, elbows, wrists, hips, knees, ankles */
 const JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
@@ -52,15 +55,31 @@ export function boxOf(p: Pt[]): Box {
   return { x0: Math.max(0, x0 - t * 0.15), y0: Math.max(0, y0 - t * 0.35), x1: Math.min(1, x1 + t * 0.15), y1: Math.min(1, y1 + t * 0.1) };
 }
 
-/** How far a body's points are from its still picture, in torso lengths: the mean of the three that strayed most. */
-export function strayOf(ref: Pt[], now: Pt[]) {
+const cover = (a: Box, b: Box) => {
+  const w = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0));
+  const h = Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  const area = (q: Box) => (q.x1 - q.x0) * (q.y1 - q.y0);
+  return (w * h) / Math.max(1e-6, area(a) + area(b) - w * h);
+};
+const sureOf = (p: Pt[]) => JOINTS.reduce((s, j) => s + (p[j]?.visibility ?? 1), 0);
+
+/** The model sometimes finds one person twice: the one it is surer of stays. */
+export function distinct(people: Pt[][]): Pt[][] {
+  const kept: Pt[][] = [];
+  for (const p of people.filter((q) => q.length >= 29).sort((a, b) => sureOf(b) - sureOf(a)))
+    if (!kept.some((q) => cover(boxOf(p), boxOf(q)) > 0.55 && Math.hypot(hipsOf(p).x - hipsOf(q).x, hipsOf(p).y - hipsOf(q).y) < torsoOf(q) * 0.7)) kept.push(p);
+  return kept;
+}
+
+/** How far a body's points are from its still picture, in torso lengths: the mean of the three that strayed most. What the whole picture slid by isn't theirs. */
+export function strayOf(ref: Pt[], now: Pt[], slide: Slide = { x: 0, y: 0 }) {
   const t = torsoOf(ref);
   const d: number[] = [];
   for (const j of JOINTS) {
     const a = ref[j];
     const b = now[j];
     if (!a || !b || (a.visibility ?? 1) < SURE || (b.visibility ?? 1) < SURE) continue;
-    d.push(Math.hypot(a.x - b.x, a.y - b.y) / t);
+    d.push(Math.hypot(b.x - a.x - slide.x, b.y - a.y - slide.y) / t);
   }
   if (!d.length) return 0;
   d.sort((x, y) => y - x);
@@ -68,13 +87,13 @@ export function strayOf(ref: Pt[], now: Pt[]) {
   return top.reduce((s, x) => s + x, 0) / top.length;
 }
 
-type Track = { id: number; pts: Pt[]; seenAt: number; ref: Pt[] | null; refAt: number; last: number; ema: number; noise: number; moved: boolean; peak: number };
+type Track = { id: number; pts: Pt[]; seenAt: number; ref: Pt[] | null; refAt: number; /** the picture's slide when `ref` was taken */ from: Slide; last: number; ema: number; noise: number; moved: boolean; peak: number };
 
 export function camJudge() {
   let tracks: Track[] = [];
   let nextId = 1;
   let armed = false;
-  const view = (tr: Track): Seen => ({ id: tr.id, box: boxOf(tr.pts), moved: tr.moved, score: tr.peak });
+  const view = (tr: Track): Seen => ({ id: tr.id, box: boxOf(tr.pts), pts: tr.pts, size: torsoOf(tr.pts), moved: tr.moved, score: tr.peak });
   return {
     /** start judging: each person's next frame is their still picture */
     arm() {
@@ -93,8 +112,8 @@ export function camJudge() {
     get armed() {
       return armed;
     },
-    /** One frame: everyone the model sees in it, at time `t` (ms). Gives back everyone followed. */
-    feed(people: Pt[][], t: number): Seen[] {
+    /** One frame: everyone the model sees in it, at time `t` (ms), and how far the picture has slid since the hold began. Gives back everyone followed. */
+    feed(people: Pt[][], t: number, slide: Slide = { x: 0, y: 0 }): Seen[] {
       // follow each body: the nearest hips from the last frame, within a torso and a half
       const free = new Set(tracks);
       const pairs = people
@@ -112,7 +131,7 @@ export function camJudge() {
         if (p.length < 29) return;
         let tr = taken.get(i);
         if (!tr) {
-          tr = { id: nextId++, pts: p, seenAt: t, ref: null, refAt: 0, last: 0, ema: 0, noise: 0, moved: false, peak: 0 };
+          tr = { id: nextId++, pts: p, seenAt: t, ref: null, refAt: 0, from: slide, last: 0, ema: 0, noise: 0, moved: false, peak: 0 };
           tracks.push(tr);
         }
         tr.pts = p;
@@ -121,12 +140,13 @@ export function camJudge() {
         if (!tr.ref) {
           tr.ref = p;
           tr.refAt = t;
+          tr.from = slide;
           tr.last = t;
           return;
         }
         const dt = Math.min(0.1, Math.max(0.001, (t - tr.last) / 1000));
         tr.last = t;
-        tr.ema += (strayOf(tr.ref, p) - tr.ema) * (1 - Math.exp(-dt / SMOOTH_S));
+        tr.ema += (strayOf(tr.ref, p, { x: slide.x - tr.from.x, y: slide.y - tr.from.y }) - tr.ema) * (1 - Math.exp(-dt / SMOOTH_S));
         if (t - tr.refAt < LEARN_MS) tr.noise = Math.max(tr.noise, tr.ema);
         else if (tr.ema > Math.min(BAR_TOP, Math.max(BAR, tr.noise * 2.5))) tr.moved = true;
         tr.peak = Math.max(tr.peak, tr.ema);
