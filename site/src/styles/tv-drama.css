@@ -55,7 +55,7 @@
     0 40px 90px -40px color-mix(in oklab, var(--gel) 60%, transparent);
 }
 .tvd .dm-cast {
-  --fig-h: 300px;
+  --fig-h: 320px;
   bottom: 6%;
   gap: 14px;
 }
@@ -63,7 +63,7 @@
   --fig-h: 262px;
 }
 .tvd-theatre.is-act .dm-cast {
-  --fig-h: 300px;
+  --fig-h: 320px;
   left: 12%;
   right: 12%;
 }
@@ -82,7 +82,6 @@
   font-size: 22px;
 }
 .tvd .dm-actor-trophy {
-  top: -88px;
   width: 92px;
 }
 .tvd .dm-actor-mask > svg {

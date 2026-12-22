@@ -1,6 +1,5 @@
 import { Clapperboard, Eye, Feather, Film, Mic, Sparkles, Star } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Figure } from "../../components/Figure";
 import { GROUPS, KINDS, pkStyle } from "../../data/drama";
 import { CSET_NAME } from "../../data/dramaClassics";
 import { READ_PASS, readKind, RSET_NAME } from "../../data/dramaReadings";
@@ -14,9 +13,10 @@ import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvPodium, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { Backdrop, Cast, clockText, Curtain, diffName, eagleLine, MaskArt, MiniMask, quietNote, quietRead, readBar, readHeadline, stageOf, TrophyArt, TwistBanner, type Actor } from "./parts";
+import { Backdrop, Cast, clockText, Curtain, diffName, eagleLine, MaskArt, MiniMask, quietNote, quietRead, readBar, readHeadline, stageOf, dressOf, TrophyArt, TwistBanner, useStartle, type Actor } from "./parts";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
+import { moodFaces, revealMoods } from "./moods";
 import { stepAt } from "./script";
 import { useNarration } from "./narrator";
 import { TossLayer } from "./toss";
@@ -42,10 +42,10 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const { zh } = useLang();
   const { seat, name } = useSeats();
   const { now } = useRoom();
-  // everyone on stage stands: their drawn figure, or their face on a little body
+  // everyone on stage is a puppet in their role's costume (or their own drawn figure)
   const actors: Actor[] = v.cast.map((c) => {
     const s = seat(c.pid);
-    return { pid: c.pid, role: c.role, name: name(c.pid), face: (size: number) => <SeatFace seat={s} size={size} />, body: s ? <Figure seat={s} /> : <SeatFace seat={s} size={120} /> };
+    return { pid: c.pid, role: c.role, name: name(c.pid), face: (size: number) => <SeatFace seat={s} size={size} />, seat: s ?? { id: c.pid, name: name(c.pid), on: false } };
   });
 
   // the house bells, then the game's theme off stage and the scene's own music on it, on the
@@ -157,13 +157,14 @@ function Theatre({ v, actors, sound, filming }: { v: DramaView; actors: Actor[];
   const { now } = useRoom();
   const { live, fresh } = useLiveCalls(v.calls, now);
   const acting = v.phase === "act";
+  const startled = useStartle(acting ? v.twist : null);
   // 舞台灯光: the last half minute
   const late = useReached(acting ? v.endsAt - 30_000 : null);
   return (
     <div className={`tvd-theatre is-${v.phase}`}>
       <Backdrop {...stageOf(v)} live={acting || reveal} twist={acting && !!v.twist} late={acting && late}>
         {reveal && <div className={`dm-spot-culprit ${step >= 1 && show ? "is-on" : ""}`} aria-hidden="true" />}
-        <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} />
+        <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} moods={acting ? moodFaces(live) : reveal ? revealMoods(v, step) : undefined} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
         {/* 台下送花、扔番茄、飘弹幕: the scene's, then the bows' (a fresh stage for them) */}
         {(acting || reveal) && <TossLayer key={v.phase} v={v} sound={sound} zh={zh} big />}
         <Curtain open={open} sound={sound} />

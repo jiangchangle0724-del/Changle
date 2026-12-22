@@ -1,6 +1,5 @@
 import { Clapperboard, Eye, House, Play, SkipForward, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Figure } from "../../components/Figure";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
@@ -15,10 +14,11 @@ import { useDramaMusic, useHeld } from "./score";
 import { loadLibrary, SceneWriter, TableScenes, writeFull } from "./writer";
 import { useStore } from "../../store";
 import { readKind } from "../../data/dramaReadings";
-import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, Marquee, Playbill, ReadingCard, ReadingHead, ReadingText, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, TwistBanner, type Actor, type Face } from "./parts";
+import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, Marquee, Playbill, ReadingCard, ReadingHead, ReadingText, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { useSettle } from "./ShellActions";
 import { StageCall } from "./StageCall";
 import { CallBanner, FromTheHouse, lockedText, moodTags, useLiveCalls } from "./calls";
+import { moodFaces } from "./moods";
 import { Prompter, ScriptBook, scriptFor } from "./script";
 import { dramaSfx } from "./sound";
 import { CheerPill, TossLayer, TossPad } from "./toss";
@@ -38,12 +38,12 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const players = seats.filter((s) => !s.watch);
   const acting = v.cast.some((c) => c.pid === me);
   const face: Face = (pid, size) => <SeatFace seat={seat(pid)} size={size} />;
-  // on stage, everyone stands: their drawn figure, or their face on a little body
+  // on stage, everyone is a puppet in their role's costume (or their own drawn figure)
   const actors: Actor[] = useMemo(
     () =>
       v.cast.map((c) => {
         const s = seat(c.pid);
-        return { pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), body: s ? <Figure seat={s} /> : face(c.pid, 56) };
+        return { pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: s ?? { id: c.pid, name: nameOf(c.pid), on: false } };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [v.cast, seats],
@@ -119,6 +119,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
 
   // 台下喊一嗓子: the calls still up (a mood stays on its actor a while), the newest on its banner
   const { live, fresh } = useLiveCalls(v.calls, now);
+  const startled = useStartle(v.phase === "act" ? v.twist : null);
   // 新手: this actor's lines, under the card and then on the prompter
   const myRole = v.cast.find((c) => c.pid === me);
   const myScript = scriptFor(v, myRole?.role);
@@ -138,7 +139,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const stage = (open: boolean, lit: boolean, extra?: ReactNode) => (
     <div className="dm-stagebox">
       <Backdrop {...stageOf(v)} live={lit} twist={v.phase === "act" && !!v.twist} late={v.phase === "act" && late}>
-        <Cast actors={actors} tags={v.phase === "act" ? moodTags(live, zh) : undefined} />
+        <Cast actors={actors} tags={v.phase === "act" ? moodTags(live, zh) : undefined} moods={v.phase === "act" ? moodFaces(live) : undefined} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
         {v.phase === "act" && <TossLayer v={v} sound={sound && !screen} zh={zh} />}
         <Curtain open={open} />
         {extra}
