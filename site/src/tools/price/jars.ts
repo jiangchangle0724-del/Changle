@@ -429,7 +429,7 @@ export class Jars {
   }
 
   private settle() {
-    this.sheetAt = this.sheetTo;
+    if (!this.held) this.sheetAt = this.sheetTo;
     this.onSheet(this.sheetAt);
     for (const j of this.jars.values()) {
       j.px = j.x;
@@ -538,7 +538,7 @@ export class Jars {
       j.r = j.w * (j.kind === "count" ? 0.128 : 0.078);
       const were = j.bits;
       j.bits = pile(g.ix * 2 - 2, g.inner - g.high + j.r, j.r, j.seed).map((b, i) => ({ ...b, on: were[i]?.on ?? false, size: were[i]?.size ?? 0, dy: 0, vy: 0, ox: 0, ov: 0, wait: 0 }));
-      j.shades = [0, 1, 2].map((k) => this.sweet(j.color, j.r, k, j.kind));
+      j.shades = [0, 1, 2, 3].map((k) => this.sweet(j.color, j.r, k, j.kind));
     }
     const p = this.pose(this.sheetTo);
     const to = this.box(j, p);
@@ -551,7 +551,7 @@ export class Jars {
     }
   }
 
-  /** One sweet, or one egg, drawn once. */
+  /** One sweet, or one egg, drawn once: three shades of it, and a dark one for the row behind. */
   private sweet(color: RGB, r: number, shade: number, kind: Kind) {
     const c = document.createElement("canvas");
     const s = (r * 1.13 + 2) * 2;
@@ -562,7 +562,8 @@ export class Jars {
     const egg = kind === "count";
     // (an egg is narrower than the ball it was packed as: drawn larger, so they touch)
     if (egg) x.scale(1.13, 1.13);
-    const base = egg ? mix(color, WHITE, [0.68, 0.8, 0.74][shade]) : mix(color, shade === 1 ? WHITE : this.look.ink, [0, 0.24, 0.1][shade]);
+    const light = egg ? mix(color, WHITE, [0.68, 0.8, 0.74, 0.7][shade]) : mix(color, shade === 1 ? WHITE : this.look.ink, [0, 0.24, 0.1, 0.1][shade]);
+    const base = shade === 3 ? mix(light, mix(color, this.look.ink, 0.5), 0.36) : light;
     const g = x.createRadialGradient(-r * 0.35, -r * 0.42, r * 0.1, 0, 0, r * 1.08);
     g.addColorStop(0, css(mix(base, WHITE, 0.55)));
     g.addColorStop(0.45, css(base));
@@ -571,7 +572,7 @@ export class Jars {
     x.beginPath();
     x.ellipse(0, 0, r * (egg ? 0.8 : 1), r, 0, 0, TAU);
     x.fill();
-    x.fillStyle = white(0.78);
+    x.fillStyle = white(shade === 3 ? 0.3 : 0.78);
     x.beginPath();
     x.ellipse(-r * 0.32, -r * 0.45, r * 0.2, r * 0.13, -0.6, 0, TAU);
     x.fill();
@@ -583,13 +584,13 @@ export class Jars {
   private paint() {
     if (!this.scene || !this.w) return;
     const x = this.ctx;
-    const { ink, amber } = this.look;
+    const { amber } = this.look;
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     x.clearRect(0, 0, this.w, this.h);
     const { floor } = this.pose();
     // the top of the shelf, seen a little from above
     const deep = 26;
-    let q = x.createLinearGradient(0, floor - deep, 0, floor + 10);
+    const q = x.createLinearGradient(0, floor - deep, 0, floor + 10);
     q.addColorStop(0, css(mix(amber, WHITE, 0.56)));
     q.addColorStop(1, css(mix(amber, WHITE, 0.24)));
     x.fillStyle = q;
@@ -600,7 +601,11 @@ export class Jars {
       this.shade(this.m.x, floor - 14, this.m.size * 0.27, Math.max(0, 1 - (this.standing().y - this.m.y) / 90) * 0.26);
       this.buddy();
     }
-    for (const id of this.order) this.jar(this.jars.get(id)!);
+    for (const id of this.order) {
+      const j = this.jars.get(id)!;
+      // (a page not laid out yet, or folded to nothing, has no room for one)
+      if (j.w > 24) this.jar(j);
+    }
     for (const d of this.drops) {
       x.fillStyle = css(d.c, 0.95);
       x.beginPath();
@@ -612,7 +617,6 @@ export class Jars {
       x.fill();
     }
     if (this.m.mode === "jump" && (this.m.jar || this.m.vy <= 0)) this.buddy();
-    void ink;
   }
 
   /** A soft round shadow on the shelf. */
@@ -876,22 +880,13 @@ export class Jars {
 
   private sweets(j: Jar, g: ReturnType<Jars["box"]>, inside: boolean) {
     const x = this.ctx;
-    const { ink } = this.look;
     const { ix, inner } = g;
-    const c = j.px;
-    const left = c - ix + 1;
+    const left = j.px - ix + 1;
     const s = (j.r * 1.13 + 2) * 2;
     const seen = j.bits.filter((b) => b.size > 0 && b.wait <= 0);
+    const put = (sprite: HTMLCanvasElement, px: number, py: number, size: number) => x.drawImage(sprite, px - (s / 2) * size, py - (s / 2) * size, s * size, s * size);
     // the row behind, darker, so the gaps in front aren't see-through
-    for (const b of seen) {
-      const px = left + (ix * 2 - 2 - b.x) + b.ox;
-      const py = inner - b.up + b.dy - j.r * 0.7;
-      x.drawImage(j.shades[2], px - (s / 2) * b.size, py - (s / 2) * b.size, s * b.size, s * b.size);
-      x.fillStyle = css(mix(j.color, ink, 0.5), 0.34 * b.size);
-      x.beginPath();
-      x.ellipse(px, py, j.r * (j.kind === "count" ? 0.8 : 1) * b.size, j.r * b.size, 0, 0, TAU);
-      x.fill();
-    }
+    for (const b of seen) put(j.shades[3], left + (ix * 2 - 2 - b.x) + b.ox, inner - b.up + b.dy - j.r * 0.7, b.size);
     const brim = inner - this.filled(j) - j.r * 0.7;
     let seated = !inside;
     for (const b of seen) {
@@ -900,11 +895,16 @@ export class Jars {
         this.buddy();
         seated = true;
       }
+      const px = left + b.x + b.ox;
+      const py = inner - b.up + b.dy;
+      if (j.kind !== "count") {
+        put(j.shades[b.shade], px, py, b.size);
+        continue;
+      }
       x.save();
-      x.translate(left + b.x + b.ox, inner - b.up + b.dy);
-      if (j.kind === "count") x.rotate(b.turn * 0.25 - 0.75);
-      x.scale(b.size, b.size);
-      x.drawImage(j.shades[b.shade], -s / 2, -s / 2, s, s);
+      x.translate(px, py);
+      x.rotate(b.turn * 0.25 - 0.75);
+      put(j.shades[b.shade], 0, 0, b.size);
       x.restore();
     }
     if (!seated) this.buddy();

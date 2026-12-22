@@ -149,7 +149,7 @@ export function Convert({ lang, rates, error, onRetry, onCompare }: { lang: Lang
     return (
       <li key={id} className="unit-row" data-on={s.src === id || undefined}>
         {extra}
-        <button type="button" className="unit-price tabular" data-at={on} data-fresh={(on && s.fresh) || undefined} aria-pressed={on} aria-label={`${label}: ${known ? `${symbol}${shown}` : say(lang, "packHint")}`} onClick={() => act({ t: "row", id })}>
+        <button type="button" className="unit-price tabular" data-at={on} data-fresh={(on && s.fresh) || undefined} aria-pressed={on} onClick={() => act({ t: "row", id })}>
           <span className="unit-name">
             {art}
             <span>
@@ -206,7 +206,8 @@ export function Convert({ lang, rates, error, onRetry, onCompare }: { lang: Lang
             say(lang, "pack"),
             <Package aria-hidden="true" />,
             null,
-            <button type="button" className="unit-size tabular" data-at={s.f === "qty"} data-fresh={(s.f === "qty" && s.fresh && sized) || undefined} aria-pressed={s.f === "qty"} aria-label={`${say(lang, "pack")}, ${say(lang, "size")}`} onClick={() => act({ t: "size" })}>
+            <button type="button" className="unit-size tabular" data-at={s.f === "qty"} data-fresh={(s.f === "qty" && s.fresh && sized) || undefined} aria-pressed={s.f === "qty"} onClick={() => act({ t: "size" })}>
+              <span className="ui-visually-hidden">{say(lang, "pack")}, </span>
               {s.qty || s.f === "qty" ? (
                 <>
                   <span className="tag-typed">{sizeFigure(s.qty)}</span>
@@ -235,7 +236,7 @@ export function Convert({ lang, rates, error, onRetry, onCompare }: { lang: Lang
             s.f === "qty" ? (
               <Chips key={`u${s.kind}`} label={say(lang, "unit")} value={s.unit} options={PACK_UNITS[s.kind].map((u) => ({ id: u.id, label: unitName(lang, u) }))} onPick={(id) => act({ t: "unit", id })} />
             ) : (
-              <Chips key="cur" label={say(lang, "currency")} value={s.cur} options={CURRENCIES.map((c) => ({ id: c.code, label: zh ? `${c.symbol} ${c.zh}` : `${c.symbol} ${c.code}`, name: c[lang] }))} onPick={(code) => act({ t: "cur", code: code as Code })} />
+              <Chips key="cur" label={say(lang, "currency")} value={s.cur} options={CURRENCIES.map((c) => ({ id: c.code, label: zh ? `${c.symbol} ${c.zh}` : `${c.symbol} ${c.code}`, ...(zh ? {} : { more: c.en }) }))} onPick={(code) => act({ t: "cur", code: code as Code })} />
             )
           }
         />

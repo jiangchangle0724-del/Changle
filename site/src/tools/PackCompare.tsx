@@ -1,4 +1,4 @@
-import { Camera, Clock3, Plus, Share2, Undo2, X } from "lucide-react";
+import { Camera, Clock3, Eraser, Plus, Share2, Undo2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentType, type CSSProperties, type MutableRefObject, type PointerEvent } from "react";
 import { CURRENCIES, CURRENCY_BY_CODE, isCode, type Code, type Rates } from "./money";
 import { BASES, basisOf, decimalsOf, judge, level, modern, roundMoney, sharedUnit, tagUnit, TAG_UNITS, type Look } from "./price/compare";
@@ -6,7 +6,7 @@ import { Jars, tokenColor, type Face, type Pose, type RGB } from "./price/jars";
 import { buzz, Chips, Keypad } from "./price/Keypad";
 import { keyOf, type Key } from "./price/keys";
 import { emptyPack, example, missing, shelf, start, type At, type Shelf } from "./price/shelf";
-import { amountParts, headline, money, perWord, readOut, roundSum, say, sizeFigure, unitName, useUpText, which, type Lang } from "./price/words";
+import { amountParts, headline, money, perWord, roundSum, say, sizeFigure, unitName, useUpText, which, type Lang } from "./price/words";
 import { keptPacks, MAX_PACKS, readPast, remember, sizeOf, type Kind, type Pack, type Past } from "./units";
 
 const KEY = "changle.price.compare";
@@ -16,7 +16,7 @@ const BASIS_KEY = "changle.price.basis";
 const SAME_TRIP = 30 * 60_000;
 
 /** Where price.css hides a tag's price per unit while the keypad is out, and how tall that line is. */
-const TINY = "(max-height: 600px)";
+const SHORT = "(max-height: 720px)";
 const PER_LINE = 28;
 /** Where price.css puts the keypad beside the shelf, for good. */
 const WIDE = "(min-width: 760px)";
@@ -70,6 +70,7 @@ function load(cur: Code): { shelf: Shelf; past: Past[] } {
   return { shelf: start(from), past };
 }
 
+const wideNow = () => typeof matchMedia === "function" && matchMedia(WIDE).matches;
 const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The verdict as it stood when the typing last paused: 1, 1. and 1.9 on the way to 1.89 aren't three answers. */
@@ -220,9 +221,9 @@ export function PackCompare({
     const W = stage.clientWidth;
     const H = stage.clientHeight;
     if (!W || !H) return;
-    // from the shelf's edge to the foot of the tags; a very short phone puts their last line away while typing
+    // from the shelf's edge to the foot of the tags; a phone's browser with its bars showing puts their last line away while typing
     const row = panel.current.offsetTop;
-    const line = matchMedia(TINY).matches && !wide ? PER_LINE : 0;
+    const line = matchMedia(SHORT).matches && !wide ? PER_LINE : 0;
     const style = getComputedStyle(head.current);
     // room for the words (price.css says how much, less with the keypad out), and over the rims
     const pose = (below: number, room: string): Pose => {
@@ -234,6 +235,8 @@ export function PackCompare({
     const open = wide ? shut : pose(padH + row - (out ? 0 : line), "--room-out");
     poses.current = { shut, open, pad: padH, wide };
     counter.current!.style.minHeight = `${H - open.floor + 60}px`;
+    // (a jar too short for its label keeps the drink in sight)
+    counter.current!.toggleAttribute("data-low", open.tall < 92);
     scene.resize(W, Math.ceil(Math.max(shut.floor, open.floor)) + 14);
     const left = stage.getBoundingClientRect().left;
     const items = [...tags.current.children] as HTMLElement[];
@@ -387,12 +390,16 @@ export function PackCompare({
     const r = canvas.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
-  const pull = useRef<{ y: number; from: number; last: number; t: number; v: number } | null>(null);
+  const pull = useRef<{ y: number; from: number; last: number; t: number; v: number; moved: boolean } | null>(null);
 
   const curOf = (p: Pack): Code => (isCode(p.cur) ? p.cur : s.cur);
-  const active = at ? packs[at.i] : null;
+  // the keys stay as they were while they go away
+  const lastAt = useRef<At>({ i: 0, f: "price" });
+  if (at) lastAt.current = at;
+  const pane = { i: Math.min(lastAt.current.i, n - 1), f: lastAt.current.f };
+  const active = packs[pane.i];
   const tip = shown.verdict === "win" ? useUpText(lang, shown, n) : null;
-  const spoken = at ? `${which(lang, at.i, n)} ${say(lang, at.f === "price" ? "price" : "size")} ${at.f === "price" ? active!.price : sizeFigure(active!.qty)}` : "";
+  const spoken = at ? `${which(lang, at.i, n)} ${say(lang, at.f === "price" ? "price" : "size")} ${at.f === "price" ? active.price : sizeFigure(active.qty)}` : "";
 
   return (
     <div className="shop-body shop-compare" ref={body} data-out={out || undefined}>
@@ -467,38 +474,47 @@ export function PackCompare({
                     </p>
                   )}
                   <div className="shop-tag">
-                    <button type="button" className="tag-price tabular" data-at={on("price")} data-fresh={(on("price") && s.fresh) || undefined} aria-pressed={on("price")} aria-label={`${name}, ${say(lang, "price")}${p.price ? `: ${CURRENCY_BY_CODE[c].symbol}${p.price}` : ""}`} onClick={() => field({ i, f: "price" })}>
-                      <span className="tag-cur">{CURRENCY_BY_CODE[c].symbol}</span>
+                    <button type="button" className="tag-price tabular" data-at={on("price")} data-fresh={(on("price") && s.fresh) || undefined} aria-pressed={on("price")} onClick={() => field({ i, f: "price" })}>
+                      <span className="ui-visually-hidden">{`${name}, ${say(lang, "price")}${p.price ? `: ${CURRENCY_BY_CODE[c].symbol}${p.price}` : ""}`}</span>
+                      <span className="tag-cur" aria-hidden="true">
+                        {CURRENCY_BY_CODE[c].symbol}
+                      </span>
                       {on("price") ? (
-                        <span className="tag-typed" style={{ "--len": Math.max(4, p.price.length) } as CSSProperties}>
+                        <span className="tag-typed" aria-hidden="true" style={{ "--len": Math.max(4, p.price.length) } as CSSProperties}>
                           {p.price}
                         </span>
                       ) : cost ? (
-                        <span className="tag-figure" style={{ "--len": p.price.length } as CSSProperties}>
+                        <span className="tag-figure" aria-hidden="true" style={{ "--len": p.price.length } as CSSProperties}>
                           {cost.whole}
                           {cost.cents && <sup>{cost.cents}</sup>}
                         </span>
                       ) : (
-                        <span className="tag-empty">{say(lang, "price")}</span>
+                        <span className="tag-empty" aria-hidden="true">
+                          {say(lang, "price")}
+                        </span>
                       )}
                     </button>
-                    <button type="button" className="tag-size tabular" data-at={on("qty")} data-fresh={(on("qty") && s.fresh) || undefined} aria-pressed={on("qty")} aria-label={`${name}, ${say(lang, "size")}${p.qty ? `: ${sizeFigure(p.qty)} ${unitName(lang, tagUnit(p.unit), sizeOf(p.qty))}` : ""}`} onClick={() => field({ i, f: "qty" })}>
+                    <button type="button" className="tag-size tabular" data-at={on("qty")} data-fresh={(on("qty") && s.fresh) || undefined} aria-pressed={on("qty")} onClick={() => field({ i, f: "qty" })}>
+                      <span className="ui-visually-hidden">{`${name}, ${say(lang, "size")}${p.qty ? ":" : ""}`}</span>
                       {p.qty || on("qty") ? (
                         <>
                           <span className="tag-typed">{sizeFigure(p.qty)}</span>
                           <span className="tag-unit">{unitName(lang, tagUnit(p.unit), sizeOf(p.qty))}</span>
                         </>
                       ) : (
-                        <span className="tag-empty">{say(lang, "size")}</span>
+                        <span className="tag-empty" aria-hidden="true">
+                          {say(lang, "size")}
+                        </span>
                       )}
                     </button>
-                    <button type="button" className="tag-per tabular" disabled={!now} onClick={nextUnit} aria-label={now ? readOut(lang, i, n, p, c, now) : undefined}>
-                      {now ? (
-                        <>
-                          <span>{perWord(lang, now.unit)}</span> <b>{now.price}</b>
-                        </>
-                      ) : null}
-                    </button>
+                    {now ? (
+                      <button type="button" className="tag-per tabular" onClick={nextUnit}>
+                        <span className="ui-visually-hidden">{name}, </span>
+                        <span>{perWord(lang, now.unit)}</span> <b>{now.price}</b>
+                      </button>
+                    ) : (
+                      <span className="tag-per" />
+                    )}
                     {won && shown.next !== null && <span className="tag-sticker">{say(lang, "cheaper", { pct: shown.pct })}</span>}
                     {n > 2 && at?.i === i && (
                       <button type="button" className="tag-remove" aria-label={`${say(lang, "remove")}: ${name}`} onClick={() => act({ t: "remove", i })}>
@@ -523,6 +539,12 @@ export function PackCompare({
                 <button type="button" className="shop-move" onClick={camera}>
                   <Camera aria-hidden="true" />
                   {say(lang, "snap")}
+                </button>
+              )}
+              {!done && !s.sample && packs.some((p) => !emptyPack(p)) && (
+                <button type="button" className="shop-move" onClick={() => (setNote(null), act({ t: "clear" }))}>
+                  <Eraser aria-hidden="true" />
+                  {say(lang, "clear")}
                 </button>
               )}
               {done && (
@@ -559,29 +581,35 @@ export function PackCompare({
         className="shop-pad"
         ref={pad}
         inert={!out && !poses.current?.wide}
-        data-field={at?.f}
       >
-        <div
+        {/* drag it down, flick it, or tap it: the keypad goes */}
+        <button
+          type="button"
           className="pad-grip"
-          aria-hidden="true"
+          aria-label={say(lang, "hidePad")}
+          onClick={() => {
+            if (!pull.current?.moved) act({ t: "hide" });
+            pull.current = null;
+          }}
           onPointerDown={(e) => {
-            if (poses.current?.wide) return;
             e.currentTarget.setPointerCapture(e.pointerId);
-            pull.current = { y: e.clientY, from: jars.current!.out, last: e.clientY, t: e.timeStamp, v: 0 };
+            pull.current = { y: e.clientY, from: jars.current?.out ?? 1, last: e.clientY, t: e.timeStamp, v: 0, moved: false };
           }}
           onPointerMove={(e) => {
             const p = pull.current;
             const h = poses.current?.pad;
-            if (!p || !h) return;
+            if (!p || !h || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            if (Math.abs(e.clientY - p.y) > 6) p.moved = true;
+            if (!p.moved) return;
             const dt = Math.max(1, e.timeStamp - p.t) / 1000;
             Object.assign(p, { v: p.v * 0.6 + ((p.last - e.clientY) / h / dt) * 0.4, last: e.clientY, t: e.timeStamp });
             jars.current?.drag(p.from + (p.y - e.clientY) / h);
           }}
-          onPointerUp={(e) => {
+          onPointerUp={() => {
             const p = pull.current;
-            pull.current = null;
-            if (!p || !jars.current) return;
-            const away = jars.current.out + p.v * 0.12 < 0.6 || (Math.abs(p.y - e.clientY) < 6 && e.timeStamp - p.t < 400);
+            if (!p?.moved || !jars.current) return;
+            // past a third of the way, or on its way there
+            const away = jars.current.out + p.v * 0.12 < 0.66;
             jars.current.sheet(away ? 0 : 1, p.v);
             if (away) act({ t: "hide" });
           }}
@@ -591,7 +619,7 @@ export function PackCompare({
           }}
         >
           <i />
-        </div>
+        </button>
         {reading ? (
           <div className="pad-reading" role="status">
             <img src={reading.url} alt="" />
@@ -603,8 +631,8 @@ export function PackCompare({
         ) : (
           <Keypad
             lang={lang}
-            last={at?.f === "qty" ? "×" : ".99"}
-            go={say(lang, !at || missing(filledAt(packs, at)) ? "next" : s.fix ? "done" : "see")}
+            last={pane.f === "qty" ? "×" : ".99"}
+            go={say(lang, at ? (missing(filledAt(packs, at)) ? "next" : s.fix ? "done" : "see") : wideNow() ? "next" : "see")}
             onKey={type}
             onGo={go}
             side={
@@ -620,10 +648,10 @@ export function PackCompare({
               )
             }
             strip={
-              at?.f === "qty" ? (
-                <Chips key="unit" label={say(lang, "unit")} value={active!.unit} options={TAG_UNITS.map((u) => ({ id: u.id, label: unitName(lang, u) }))} onPick={(id) => (setNote(null), act({ t: "unit", id }))} />
+              pane.f === "qty" ? (
+                <Chips key="unit" label={say(lang, "unit")} value={active.unit} options={TAG_UNITS.map((u) => ({ id: u.id, label: unitName(lang, u) }))} onPick={(id) => (setNote(null), act({ t: "unit", id }))} />
               ) : (
-                <Chips key="cur" label={say(lang, "currency")} value={active ? curOf(active) : s.cur} options={CURRENCIES.map((c) => ({ id: c.code, label: zh ? `${c.symbol} ${c.zh}` : `${c.symbol} ${c.code}`, name: c[lang] }))} onPick={(code) => act({ t: "cur", code: code as Code, all: !rates })} />
+                <Chips key="cur" label={say(lang, "currency")} value={curOf(active)} options={CURRENCIES.map((c) => ({ id: c.code, label: zh ? `${c.symbol} ${c.zh}` : `${c.symbol} ${c.code}`, ...(zh ? {} : { more: c.en }) }))} onPick={(code) => act({ t: "cur", code: code as Code, all: !rates })} />
               )
             }
           />

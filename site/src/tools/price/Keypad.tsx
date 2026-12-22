@@ -62,7 +62,8 @@ function usePress(act: (key: string) => void) {
   };
 }
 
-export type Chip = { id: string; label: string; name?: string };
+/** `more`: what a screen reader says after the label ("US$ USD", US dollar). */
+export type Chip = { id: string; label: string; more?: string };
 
 /** The row of choices above the keys, the picked one in sight. */
 export function Chips({ label, options, value, onPick }: { label: string; options: Chip[]; value: string; onPick: (id: string) => void }) {
@@ -77,8 +78,9 @@ export function Chips({ label, options, value, onPick }: { label: string; option
   return (
     <div className="pad-chips" role="group" aria-label={label} ref={row}>
       {options.map((o) => (
-        <button key={o.id} type="button" className="pad-chip" aria-pressed={o.id === value} aria-label={o.name} onClick={() => (buzz(6), onPick(o.id))}>
+        <button key={o.id} type="button" className="pad-chip" aria-pressed={o.id === value} onClick={() => (buzz(6), onPick(o.id))}>
           {o.label}
+          {o.more && <span className="ui-visually-hidden"> {o.more}</span>}
         </button>
       ))}
     </div>

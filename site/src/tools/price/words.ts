@@ -48,8 +48,6 @@ export function which(lang: Lang, i: number, n: number): string {
   if (n === 3) return lang === "zh" ? ["左边", "中间", "右边"][i] : ["left", "middle", "right"][i];
   return lang === "zh" ? `第 ${i + 1} 个` : `number ${i + 1}`;
 }
-/** 左边, or 第 2 个 (with "the" in English where it needs one). */
-const the = (lang: Lang, i: number, n: number) => (lang === "zh" || n > 3 ? which(lang, i, n) : `the ${which(lang, i, n)} one`);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const list = (lang: Lang, names: string[]) => (lang === "zh" ? (names.length === 2 ? names.join("和") : names.join("、")) : names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
@@ -97,16 +95,7 @@ export const perWord = (lang: Lang, unit: string) => (lang === "zh" ? `每${/^\d
 /** Only worth saying of a big pack that costs more: it has to be used up to be the bargain. */
 export function useUpText(lang: Lang, look: Look, n: number): string | null {
   if (!look.useUp || look.next === null) return null;
-  const b = the(lang, look.best[0], n);
-  return lang === "zh" ? `${b}量大，用掉 ${look.useUp}% 以上才真的省。` : `${cap(b)} is bigger: you save only if you use up ${look.useUp}% of it.`;
-}
-
-/** What the picture says, for someone who can't see it: each thing, its price, size and price per unit. */
-export function readOut(lang: Lang, i: number, n: number, p: Pack, cur: Code, per: { price: string; unit: string } | null) {
-  const name = cap(which(lang, i, n));
-  const price = p.price ? money(lang, Number(p.price), cur) : "";
-  if (!per) return lang === "zh" ? `${name}还没填完` : `${name}: not filled in yet`;
-  return lang === "zh" ? `${name}：${price}，${sizeText(lang, p)}，${perWord(lang, per.unit)} ${per.price}` : `${name}: ${price} for ${sizeText(lang, p)}, ${per.price} ${perWord(lang, per.unit)}`;
+  return lang === "zh" ? `${which(lang, look.best[0], n)}量大，用掉 ${look.useUp}% 以上才真的省。` : `Only cheaper if you use up ${look.useUp}% of it.`;
 }
 
 export const W = {
@@ -135,6 +124,7 @@ export const W = {
   carryOn: { zh: "接着填", en: "Carry on" },
   again: { zh: "再比一次", en: "New comparison" },
   add: { zh: "再放一个", en: "Add one" },
+  clear: { zh: "清空", en: "Clear" },
   remove: { zh: "拿走这个", en: "Take away" },
   share: { zh: "分享", en: "Share" },
   past: { zh: "最近比过的", en: "Recent" },
@@ -142,6 +132,7 @@ export const W = {
   pastClear: { zh: "清除记录", en: "Clear the list" },
   putBack: { zh: "放回来", en: "Put it back" },
   keypad: { zh: "数字键盘", en: "Keypad" },
+  hidePad: { zh: "收起键盘", en: "Hide the keypad" },
   reading: { zh: "正在看价签", en: "Reading the tags" },
   readingNote: { zh: "照片只用来读价格，读完就丢。", en: "The photo is only read for prices, then thrown away." },
   readDone: { zh: "数字是照片里读的，看一眼对不对。", en: "Read off your photo. Check the numbers." },

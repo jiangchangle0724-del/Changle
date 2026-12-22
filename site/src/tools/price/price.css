@@ -27,9 +27,25 @@
   --shelf: var(--gel-amber);
   --shelf-edge: color-mix(in oklab, var(--gel-amber) 70%, var(--color-paper));
   --shelf-key: color-mix(in oklab, var(--gel-amber) 55%, var(--color-paper));
-  --shelf-text-2: color-mix(in oklab, var(--night) 84%, var(--gel-amber));
   --shadow-tag: 0 1px 0 color-mix(in oklab, var(--night) 14%, transparent), 0 10px 18px -10px color-mix(in oklab, var(--night) 46%, transparent);
   --shadow-button: 0 1px 2px color-mix(in oklab, var(--night) 9%, transparent), 0 0 0 1px color-mix(in oklab, var(--night) 7%, transparent);
+}
+/* a browser too old to mix colors (before 2023): plain paper, amber and ink */
+@supports not (color: color-mix(in oklab, red, blue)) {
+  :root[data-page="price"] {
+    --cream: var(--color-paper);
+    --cream-2: var(--color-paper);
+    --color-raised: var(--haze);
+    --color-text-2: var(--line);
+    --color-text-3: var(--line);
+    --color-line: var(--haze);
+    --color-line-soft: var(--haze);
+    --color-scrim: var(--fog);
+    --shelf-edge: var(--color-paper);
+    --shelf-key: var(--gel-honey);
+    --shadow-tag: none;
+    --shadow-button: 0 0 0 1px var(--haze);
+  }
 }
 /* (its wall is in styles/global.css, there from the first paint) */
 :root[data-page="price"] body {
@@ -153,13 +169,16 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  overflow: clip;
 }
 
 /* ---------- 比一比: the answer, the jars, the tags ---------- */
+/* (clipped, not hidden: a hidden box can still be scrolled, by a focus on something under the keypad) */
 .shop-stage {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  overflow: clip;
 }
 .shop-jars {
   position: absolute;
@@ -296,6 +315,7 @@
   line-height: 1.25;
   white-space: nowrap;
   transform: translateX(-50%);
+  transition: opacity var(--dur-enter);
 }
 .jar-label b {
   color: var(--color-text);
@@ -320,9 +340,19 @@
   background: var(--color-paper);
   box-shadow: var(--shadow-tag);
   pointer-events: auto;
-  transition:
-    background-color var(--dur-enter),
-    color var(--dur-enter);
+  isolation: isolate;
+  transition: color var(--dur-exit);
+}
+/* the one to take fills up with ink */
+.shop-tag::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--night);
+  clip-path: inset(100% 0 0);
+  transition: clip-path var(--dur-emphasis) var(--ease-out);
 }
 .shop-tag button {
   position: relative;
@@ -363,8 +393,8 @@
 .tag-size {
   align-items: baseline;
   gap: 4px;
-  min-height: 38px;
-  padding-top: 9px !important;
+  min-height: var(--tap);
+  padding-top: 12px !important;
   font-size: var(--text-md);
   font-weight: 800;
   line-height: 1.25;
@@ -395,7 +425,7 @@
 .tag-per::after {
   content: "";
   position: absolute;
-  inset: 0 0 -14px;
+  inset: 0 0 -16px;
 }
 .tag-per b {
   color: var(--color-text);
@@ -430,8 +460,10 @@
 }
 /* the one to take */
 .shop-item[data-won] .shop-tag {
-  background: var(--night);
   color: var(--color-paper);
+}
+.shop-item[data-won] .shop-tag::before {
+  clip-path: inset(0);
 }
 .shop-item[data-won] .tag-per,
 .shop-item[data-won] .tag-per b {
@@ -576,6 +608,7 @@
   position: relative;
   display: grid;
   place-items: center;
+  width: 100%;
   height: 16px;
   margin-top: -4px;
   cursor: grab;
@@ -584,7 +617,10 @@
 .pad-grip::before {
   content: "";
   position: absolute;
-  inset: -2px 0 -4px;
+  inset: -12px 0 -5px;
+}
+.pad-grip:active {
+  cursor: grabbing;
 }
 .pad-grip i {
   width: 38px;
@@ -1042,7 +1078,7 @@
 /* a phone's browser with its bars showing leaves about 660: the words get out of the jars' way while typing */
 @media (max-height: 720px) {
   .shop {
-    --key: clamp(42px, 6.7vh, 50px);
+    --key: clamp(44px, 7.1vh, 50px);
   }
   .shop-say {
     --room: 74px;
@@ -1066,10 +1102,6 @@
   .tag-price {
     min-height: 44px;
   }
-  .shop-tag .tag-size {
-    min-height: 34px;
-    padding-top: 7px !important;
-  }
   .shop-tags {
     padding-bottom: 10px;
   }
@@ -1092,31 +1124,45 @@
   .shop-main {
     min-height: 52px;
   }
-  [data-out] .jar-label span {
+  [data-out] .jar-label span,
+  [data-out] .shop-tag .tag-per {
     display: none;
   }
 }
+[data-out] [data-low] .jar-label {
+  opacity: 0;
+}
 /* an iPhone SE in Safari, or a phone on its side */
 @media (max-height: 600px) {
+  .shop-tip {
+    display: none;
+  }
   .shop {
-    --key: 42px;
+    --key: 44px;
   }
   .shop-say {
     --room: 66px;
-    --room-out: 32px;
-  }
-  [data-out] .shop-tag .tag-per {
-    display: none;
+    --room-out: 34px;
   }
   .jar-label span {
     display: none;
   }
+  .shop-tags {
+    padding-top: calc(var(--above) + 13px);
+    padding-bottom: 6px;
+  }
   .pad-grip {
-    height: 10px;
+    height: 12px;
+  }
+  .pad-chips {
+    padding: 0 var(--space-4) 6px;
   }
 }
 /* a screen wide enough for both: the keypad beside the shelf, always there (PackCompare.tsx, WIDE) */
 @media (min-width: 760px) {
+  [data-out] .shop-tag .tag-per {
+    display: flex;
+  }
   .shop {
     --aside: clamp(340px, 34vw, 420px);
     --side: var(--space-8);

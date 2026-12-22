@@ -130,7 +130,7 @@ eq([en.title, en.line], ["The right one wins", "Same 1 L for $1.37 less."], "and
 eq(headline("zh", small, [p("5.49", "355"), p("12.49", "650")], per).line, "小的反而便宜。同样买 355 毫升，省 $1.33。", "the small one winning is worth saying");
 eq(headline("zh", five, Array(5).fill(p("5", "1", "lb")), per).title, "第 2 个和第 3 个一样划算", "a tie at the top names both");
 eq([which("zh", 1, 2), which("zh", 1, 3), which("en", 3, 4)], ["右边", "中间", "number 4"], "left and right, the middle, then numbers");
-eq([useUpText("zh", oil, 2), useUpText("en", oil, 2), useUpText("zh", small, 2)], ["右边量大，用掉 83% 以上才真的省。", "The right one is bigger: you save only if you use up 83% of it.", null], "a big pack has to be used up");
+eq([useUpText("zh", oil, 2), useUpText("en", oil, 2), useUpText("zh", small, 2)], ["右边量大，用掉 83% 以上才真的省。", "Only cheaper if you use up 83% of it.", null], "a big pack has to be used up");
 eq([money("en", 1234.5, "CAD"), money("zh", 0.01367, "CAD"), money("zh", 2481.4, "JPY"), roundSum("zh", 5, "USD")], ["$1,234.50", "$0.0137", "JP¥2,481", "US$5"], "money");
 eq([sizeText("zh", p("1", "12×355")), sizeText("en", p("1", "1", "each")), sizeText("en", p("1", "12", "each")), amountText("zh", 0.626, "volume", null), amountText("en", 1.25, "mass", null)], ["12 × 355 毫升", "1 item", "12 items", "626 毫升", "1.25 kg"], "sizes and amounts");
 ok(Object.values(W).every((w) => w.zh.trim() && w.en.trim()), "every word is there in both languages");

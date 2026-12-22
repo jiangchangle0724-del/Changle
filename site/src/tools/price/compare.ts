@@ -24,7 +24,7 @@ export const BASES: Record<Kind, Unit[]> = {
 };
 
 /** How full the best jar is: room left above it for whoever jumps in. */
-export const FULL = 0.8;
+export const FULL = 0.77;
 
 export type Verdict =
   /** nothing filled in; one thing filled in */

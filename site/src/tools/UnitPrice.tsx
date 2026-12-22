@@ -1,5 +1,5 @@
 import { ChevronLeft } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { useInsertionEffect, useRef, useState, type ComponentType } from "react";
 import { LangSwitch } from "../ui/LangSwitch";
 import type { FxState } from "./fx";
 import { isCode, type Code } from "./money";
@@ -32,7 +32,8 @@ const kept = (): { mode: Mode; cur: Code } => {
  * colors are the page's own while it is open (price/price.css, `data-page`), the status bar's too.
  */
 function useDaylight() {
-  useLayoutEffect(() => {
+  // (an insertion effect: the page has its size before the shelf measures itself, in a layout effect further in)
+  useInsertionEffect(() => {
     const root = document.documentElement;
     const paint = (c: RGB) => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", css(c));
     root.dataset.page = "price";
