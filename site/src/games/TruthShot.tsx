@@ -85,10 +85,12 @@ function ShotSheet({ kept, onClose }: { kept: Kept | null; onClose: () => void }
   const [unshared, setUnshared] = useState(false);
   const pick = useRef<HTMLInputElement>(null);
 
+  // another card starts afresh; the same one after its round keeps the photo taken while it was being done
+  const whose = card && `${card.kind} ${card.words.zh} ${card.name}`;
   useEffect(() => {
     setPhoto(null);
     setCode(true);
-  }, [card]);
+  }, [whose]);
   useEffect(() => {
     if (!card) return;
     let gone = false;

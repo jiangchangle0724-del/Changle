@@ -84,8 +84,9 @@ function sheer(color: string, a: number) {
   return `rgba(${[0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) || 0).join(", ")}, ${a})`;
 }
 
-const load = (src: string) =>
+const load = (src: string | undefined) =>
   new Promise<HTMLImageElement | null>((done) => {
+    if (!src) return done(null);
     const im = new Image();
     im.onload = () => done(im);
     im.onerror = () => done(null);
@@ -264,7 +265,7 @@ async function person(c: Pen, s: Shot, x: number, edge: number, across: number, 
   const pays = s.how === "paid";
   const sips = pays && !s.dry;
   const body = bodyOf(s.color, s.how === "done" ? "up" : "wow");
-  const pic = await load((sips ? body?.replace("-wow", "-sip") : body) ?? "");
+  const pic = await load(sips ? body?.replace("-wow", "-sip") : body);
   if (!pic) return;
   // (a mug has to be seen as well: a little smaller then, and further up)
   const size = across * (sips ? 0.93 : 1);
@@ -365,7 +366,7 @@ const line = (c: Pen, text: string, x: number, y: number, size: number, room: nu
 /** On the table: everything stands where the stage's picture has it. */
 async function onTheTable(c: Pen, s: Shot, p: Palette) {
   const k = p[s.kind];
-  const [stage] = await Promise.all([load(`/art/v1/truth/shot-${s.kind}.webp`), load(bodyOf(s.color, "wow") ?? "")]);
+  const [stage] = await Promise.all([load(`/art/v1/truth/shot-${s.kind}.webp`), load(bodyOf(s.color, "wow"))]);
   c.fillStyle = p.night;
   c.fillRect(0, 0, W, H);
   if (stage) c.drawImage(stage, 0, 0, W, H);
