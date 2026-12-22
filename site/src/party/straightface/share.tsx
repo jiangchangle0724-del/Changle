@@ -16,6 +16,7 @@ import { points, useSay } from "./say";
 import { useCalmSheet } from "./sheet";
 import { S } from "./text";
 import type { Who } from "./who";
+import { inWeChat } from "../../split/share";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -85,7 +86,7 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
         gel={game.gel}
         title={say(S.nightTitle)}
         footer={
-          state === "ready" && file ? (
+          state === "ready" && file && !inWeChat() ? (
             <div className="row sf-share-actions">
               {canShare && (
                 <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
@@ -113,7 +114,7 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
           )}
           {state === "ready" && file && (
             <>
-              <p className="hint">{say(S.shareHint)}</p>
+              <p className="hint">{say(inWeChat() ? S.shareHold : S.shareHint)}</p>
               <img className="sf-share-img" src={src} alt={say(S.shareAlt)} />
             </>
           )}

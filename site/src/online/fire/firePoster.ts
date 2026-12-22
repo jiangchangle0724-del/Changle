@@ -6,7 +6,8 @@ import { SEAT_COLORS } from "../../shared/looks";
 import type { SeatView } from "../../shared/protocol";
 import { seatColor } from "../../account/Avatar";
 import { TUCKED } from "../table/Guest";
-import { load, person, sharePicture } from "../table/nightPoster";
+import { load, person } from "../../games/posterKit";
+import { sharePicture } from "../table/nightPoster";
 
 /** Whoever scans it opens a table of their own. */
 const LINK = "https://changle.ca/?from=poster";
@@ -178,4 +179,4 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), o.words, "fire");
+export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), o.words, "fire", o.lang);

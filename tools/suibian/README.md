@@ -43,8 +43,9 @@ reduced motion all of it becomes a short fade. Nothing moves while the table is 
 
 **Smooth on a slow phone** (Steve, 2026-12-21: 「使用起来有点卡顿不够流畅」). What keeps it so: a tap redraws only what
 it changes (`kept()` in `ui/common.tsx`: a card that says the same thing isn't drawn again; the home table is a
-component of its own); a long list puts three cards on the screen at once and the others one a frame, and the phone
-skips the ones out of sight; nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
+component of its own); a long list puts three cards on the screen at once and the others one a frame, and none of
+them is skipped for being out of sight (`content-visibility` made Safari stand still three times as long in a scroll:
+measured, 2026-12-22); nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
 moving part writes on its own element, never a variable on the page, which would make the phone go over every
 element; no blur or CSS shadow on anything that moves. To see how smooth it is on an iPhone, put the label
 `ios-suibian` on a pull request (`.github/workflows/suibian-ios.yml`): Safari in Apple's simulator goes through the

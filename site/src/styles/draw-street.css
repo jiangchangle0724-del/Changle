@@ -166,6 +166,7 @@
 
 /* black letters on the lit panel, a rail under each line */
 .st-letters {
+  container-type: inline-size;
   position: absolute;
   display: grid;
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
@@ -207,6 +208,25 @@
 }
 :lang(en) .st-letters span {
   font-size: max(11px, calc(var(--u) * 12));
+}
+/* (on a phone an award in English is too long for one line) */
+.st-letters[data-two] li {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+}
+.st-letters[data-two] :is(b, span) {
+  max-width: 100%;
+  line-height: 1.2;
+}
+.st-letters[data-two] b {
+  font-size: max(13px, calc(var(--u) * 16));
+}
+/* (as big as the whole of it goes across: `--n` letters, each about half as wide as it is tall) */
+.st-letters[data-two] span {
+  font-size: 12px;
+  font-size: clamp(11px, calc((100cqw - var(--u) * 26) / var(--n) / 0.53), max(13px, calc(var(--u) * 15)));
 }
 
 /* ---------- the strip under it, over the wet road ---------- */
@@ -332,12 +352,23 @@
   display: none;
 }
 @media (min-width: 380px) {
-  .st-actions:has(.st-done) > .st-keep {
+  .st-actions:has(.st-done) > .st-keep:lang(zh) {
     width: auto;
     padding-inline: var(--space-4);
     white-space: nowrap;
   }
-  .st-actions:has(.st-done) > .st-keep .st-short {
+  .st-actions:has(.st-done) > .st-keep:lang(zh) .st-short {
+    display: inline;
+  }
+}
+/* (in English the button to go on needs the room first) */
+@media (min-width: 440px) {
+  .st-actions:has(.st-done) > .st-keep:lang(en) {
+    width: auto;
+    padding-inline: var(--space-4);
+    white-space: nowrap;
+  }
+  .st-actions:has(.st-done) > .st-keep:lang(en) .st-short {
     display: inline;
   }
 }

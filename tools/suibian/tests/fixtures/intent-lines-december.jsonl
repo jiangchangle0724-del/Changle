@@ -895,3 +895,22 @@
 {"text":"croissants","intent":{"words":"croissants"}}
 {"text":"bagels","intent":{"likes":["brunch"],"words":"bagels"}}
 {"text":"donuts","intent":{"likes":["cafe"],"words":"donuts"}}
+{"text":"坐天车去 不用停车 火锅","intent":{"likes":["hotpot"],"words":"火锅"}}
+{"text":"有没有停车位 火锅","intent":{"likes":["hotpot"],"words":"火锅","has":["parking"]}}
+{"text":"能不能带狗","intent":{"words":"可以带狗的餐厅","has":["dogs"]}}
+{"text":"不带狗 火锅","intent":{"likes":["hotpot"],"words":"火锅"}}
+{"text":"没有停车位也行 日料","intent":{"likes":["japanese"],"words":"日料"}}
+{"text":"no live music, just quiet italian","intent":{"likes":["italian"],"words":"italian","cant":"quiet"}}
+{"text":"do you know a place with parking, korean","intent":{"likes":["korean"],"words":"korean","has":["parking"]}}
+{"text":"开车去 要好停车 三个人 素里","intent":{"hood":"Surrey","has":["parking"]}}
+{"text":"想找能带狗的咖啡店","intent":{"likes":["cafe"],"words":"咖啡店","has":["dogs"]}}
+{"text":"可以看球的酒吧 周六","intent":{"day":4,"words":"酒吧","has":["sports"]}}
+{"text":"轮椅能进的中餐 列治文","intent":{"hood":"Richmond","likes":"chinese","words":"中餐","has":["access"]}}
+{"text":"奶奶坐轮椅 早茶","intent":{"occasion":"family","likes":["cantonese"],"words":"早茶","has":["access"]}}
+{"text":"有免费停车的韩国烤肉","intent":{"likes":["kbbq"],"words":"韩国烤肉","has":["parking"]}}
+{"text":"露天的 西餐","intent":{"likes":["western"],"words":"西餐","has":["patio"]}}
+{"text":"有户外座位的brunch","intent":{"likes":["brunch"],"words":"brunch","has":["patio"]}}
+{"text":"bring my dog, brunch","intent":{"likes":["brunch"],"words":"brunch","has":["dogs"]}}
+{"text":"rooftop drinks","intent":{"words":"rooftop bar","has":["patio"]}}
+{"text":"看世界杯 吃鸡翅","intent":{"likes":["western","korean"],"words":"鸡翅","has":["sports"]}}
+{"text":"downtown好停车的","intent":{"hood":"Downtown","has":["parking"]}}
