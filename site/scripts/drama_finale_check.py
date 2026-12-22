@@ -55,7 +55,7 @@ def main():
                     shot(fan, OUT, f"11-{k}")
             # while it's on: nobody is asked who's on next, a lone name is only a shadow, and whoever wins hears it's them
             if k.startswith("award"):
-                asked = asked or any(g.locator(".dm-gala").count() and g.locator(".dm-whoson").count() for g in phones)
+                asked = asked or any(g.evaluate("() => !!document.querySelector('.dm-cer.is-live') && !!document.querySelector('.dm-who')") for g in phones)
                 names = tv.evaluate("() => [...document.querySelectorAll('.tvd .dm-gala.is-secret:not(.is-open) .dm-plaque strong')].map((x) => x.textContent)")
                 shadow = shadow or any(x != "?" for x in names)
                 mine = mine or any(g.locator(".dm-gala-say.is-mine").count() for g in phones)

@@ -403,7 +403,7 @@ export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold, onLive, chi
         <AwardScene key={step.i} a={a} i={step.i} n={awards.length} open={step.open} guest={guest} icon={<AwardIcon k={a.key} />} cheer={mine ? "mine" : "table"} />
         {step.open ? (
           <p className={`dm-gala-say ${mine ? "is-mine" : ""}`} role="status" key="won">
-            <strong>{mine && a.winners.length === 1 ? (zh ? "是你！" : "It's you!") : named(a.winners, you, zh)}</strong>
+            <strong>{mine && a.winners.length === 1 ? (zh ? "是你！" : "It's you!") : named(mine ? [me, ...a.winners.filter((pid) => pid !== me)] : a.winners, you, zh)}</strong>
             <span>{a.stat(zh)}</span>
           </p>
         ) : (
