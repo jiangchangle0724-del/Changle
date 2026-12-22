@@ -98,6 +98,7 @@
 /* (the first one has the sheet's own corners) */
 .day:first-child > .day-head { border-start-start-radius: var(--r-panel); border-start-end-radius: var(--r-panel); }
 .day-out {
+  margin-inline-start: auto;
   font-variant-numeric: tabular-nums;
 }
 

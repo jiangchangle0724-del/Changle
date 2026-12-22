@@ -15,6 +15,7 @@ import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
 import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
 import { ownNames, shownName } from "../../../src/app/names";
+import { hold, lift } from "./lift";
 import { heldName, MerchantName } from "./MerchantName";
 import { Snack } from "./Snack";
 import { lineMerchant } from "../../../src/app/overview";
@@ -33,7 +34,7 @@ import { Info } from "./Info";
 import { monthName, monthText } from "./charts";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { AskEntry, SortPrompt } from "./Dashboard";
-import { answerLines, dayName, ledgerPositionIn, lineSheet, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
+import { answerLines, dayName, ledgerPositionIn, lineSheet, MORE, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 
 // Sort and the demo still take these from here.
 export { dayName, ledgerPositionIn, type LedgerPosition };
@@ -59,13 +60,29 @@ type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; 
 const undoKey = (undo: Undo): string => undo.kind + ("id" in undo ? undo.id : "rule" in undo ? undo.rule.id : "offer" in undo ? undo.offer.alias.id : "was" in undo ? undo.was.id : undo.lines.length) + ("now" in undo ? undo.now : "");
 
 /**
+ * The end of the lines drawn so far. More are there before it is reached, so that a finger scrolls on through years of
+ * them; whoever gets here first (the keys, a very quick finger) presses it.
+ */
+function MoreLines({ left, total, more }: { left: number; total: number; more: () => void }) {
+  const end = useRef<HTMLButtonElement>(null), now = useRef(more);
+  now.current = more;
+  useEffect(() => {
+    if (typeof IntersectionObserver !== "function") return;
+    const watch = new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) now.current(); }, { rootMargin: "0px 0px 1600px" });
+    watch.observe(end.current!);
+    return () => watch.disconnect();
+  }, []);
+  return <button type="button" class="btn btn-quiet btn-block" ref={end} onClick={more}>{t("ledgerMore", { n: Math.min(MORE, left), total })}</button>;
+}
+
+/**
  * `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). `share`: opened from a line of the overview's
  * income or spending lists (Overview.tsx): only the lines behind that figure at first, under its name, month and amount.
  */
 export function Ledger({ vault, account, card = null, share = null, at, remember, spent, all, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: LedgerPick | null; at?: LedgerPosition; remember?: (position: LedgerPosition) => void; spent?: (pick: LedgerPick) => void; all?: (position: LedgerPosition) => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
-  const [version, setVersion] = useState(0);
+  const [, setVersion] = useState(0);
   const [filter, setFilter] = useState<string>(at?.filter ?? account ?? "");
   /** A category-month or a merchant, until the person asks for all transactions. */
   const [only, setOnly] = useState<LinePick | null>(share && !("ask" in share) ? share : null);
@@ -154,14 +171,15 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
     };
   }, [vault]);
 
+  // (all of it worked out again only when the vault has changed, not each time a sync says it has nothing new)
+  const ready = room && typeof room === "object" ? room.store : null, changes = ready?.changes;
   // Hook stays before loading/error returns; a search changes neither the account nor the vault.
-  const duplicates = useMemo(() => room && typeof room === "object" ? twice(room.store, filter || undefined) : [], [room, filter, version]);
+  const duplicates = useMemo(() => ready ? twice(ready, filter || undefined) : [], [ready, filter, changes]);
   // (the same charge from two kinds of statement, worded a little differently: C61)
-  const nearly = useMemo(() => room && typeof room === "object" ? nearTwice(room.store, filter || undefined) : [], [room, filter, version]);
+  const nearly = useMemo(() => ready ? nearTwice(ready, filter || undefined) : [], [ready, filter, changes]);
 
-  const ready = room && typeof room === "object" ? room.store : null;
   const today = todayHere();
-  const index = useMemo(() => ready ? queryIndex(ready) : undefined, [ready, version]);
+  const index = useMemo(() => ready ? queryIndex(ready) : undefined, [ready, changes]);
   const unfiled = useMemo(() => sort && index ? index.rows.filter((r) => !r.account.closed && isUnsorted(r)).length : 0, [sort, index]);
   const result = useMemo(() => {
     if (!ready || !index) return null;
@@ -192,7 +210,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
     const now = accountNow(ready, today, a.id);
     return { id: a.id, name: heldName(a.name), kind: a.kind, currency: a.currency, index: Math.max(0, held.filter((x) => !x.closed).indexOf(a)),
       ...(now.balance === null ? { figure: pressed?.figure, said: pressed?.said } : { figure: amountText(now.balance, a.currency), said: standsUnder({ kind: a.kind, ...now }, today) }) };
-  }, [ready, version, filter, today]);
+  }, [ready, changes, filter, today]);
   const head = (face ?? pressed) && <CardHead card={(face ?? pressed)!} />;
   // (the account chosen is brought into sight among the others, sideways only: the page stays where it is)
   const loaded = !!result;
@@ -435,11 +453,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
             : putBack(store, undo.lines, undo.records))) setUndo(null);
         }}>{t("ledgerUndo")}</button>
       </Snack>}
-      {shown.total > shown.rows.length && (
-        <button type="button" class="btn btn-quiet btn-block" onClick={() => setMost(most + PAGE)}>
-          {t("ledgerMore", { n: Math.min(PAGE, shown.total - shown.rows.length), total: shown.total })}
-        </button>
-      )}
+      {shown.total > shown.rows.length && <MoreLines key={shown.rows.length} left={shown.total - shown.rows.length} total={shown.total} more={() => setMost(most + MORE)} />}
     </Shell>
   );
 }
@@ -636,7 +650,14 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
   const [copied, setCopied] = useState<Key | null>(null);
   const head = useRef<HTMLButtonElement>(null);
   const editor = useRef<HTMLDivElement>(null);
-  const press = useLinePress(() => setMenu(true), toggle);
+  // (pressed: it stays under the finger while another line closes, and its categories come into sight)
+  const pressed = useRef<(() => void) | null>(null);
+  const press = useLinePress(() => setMenu(true), () => { pressed.current = head.current && hold(head.current); toggle(); });
+  useLayoutEffect(() => {
+    pressed.current?.();
+    if (open && pressed.current && head.current) lift(head.current, editor.current?.querySelector(".tiles") ?? editor.current ?? head.current);
+    pressed.current = null;
+  }, [open]);
   const actions = (Object.keys(actionLabel) as Action[]).filter((a) =>
     a === "sort" ? !txn.splits?.length : a === "split" ? !txn.pair : a === "merchant" ? !!merchantLines : true);
   const run = (next?: Action) => {
