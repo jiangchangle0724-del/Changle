@@ -431,18 +431,25 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "phone", mark: "check" },
     }),
   ],
+  // (the game itself: games/hang-on/scripts/pictures.mjs)
   hangon: [
-    f("电视当大屏，手机当手柄", "The TV is the screen, phones are controllers.", {
-      left: { prop: "tv" },
-      center: { prop: "gamepad" },
-      right: { prop: "phone" },
-    }),
-    f("按住就抓，松开就放", "Hold to grab, let go to drop.", { left: { prop: "grab", motion: "pulse" }, center: { mascot: "cheer", motion: "sway" } }),
-    f("全队都爬到顶才过关", "The whole team must reach the top.", {
-      players: 3,
-      left: { prop: "mountain" },
-      center: { mascot: "cheer" },
-      right: { prop: "flag", motion: "sway" },
-    }),
+    real(
+      "hangon-climb",
+      f("每人一个糯米团，手拉手往上爬", "You're each a dumpling. Climb hand in hand.", {
+        players: 3,
+        left: { prop: "mountain" },
+        center: { prop: "grab", motion: "pulse" },
+      }),
+    ),
+    real("hangon-grab", f("按住就抓，松开就放", "Hold to grab, let go to drop.", { left: { prop: "grab", motion: "pulse" }, center: { mascot: "cheer", motion: "sway" } })),
+    real(
+      "hangon-top",
+      f("全队都爬到顶才过关", "The whole team must reach the top.", {
+        players: 3,
+        left: { prop: "mountain" },
+        center: { mascot: "cheer" },
+        right: { prop: "flag", motion: "sway" },
+      }),
+    ),
   ],
 };

@@ -1,7 +1,7 @@
 // Run with npx tsx tests/cny-dates.test.ts. All boundaries are midnight on this device.
 import { strict as assert } from "node:assert";
 import { GAME_BY_ID } from "../src/games/registry";
-import { homeSeason, parse, pathOf } from "../src/router";
+import { daysToEve, homeSeason, parse, pathOf } from "../src/router";
 import { cnyClock, dinnerGames } from "../src/season/cnyText";
 
 const eve = new Date(2027, 1, 5, 23, 59, 50);
@@ -26,6 +26,8 @@ assert.equal(homeSeason(new Date(2028, 1, 6)), undefined);
 assert.equal(homeSeason(new Date(2026, 11, 20)), "nye");
 assert.equal(homeSeason(new Date(2027, 0, 1)), "nye");
 assert.equal(homeSeason(new Date(2027, 0, 2)), undefined);
+// the home page's 跨年夜 counts to the night itself, whatever the hour
+assert.deepEqual([new Date(2026, 11, 20, 9), new Date(2026, 11, 22, 23, 59), new Date(2026, 11, 30, 0, 1), new Date(2026, 11, 31, 0, 1), new Date(2026, 11, 31, 23, 59)].map(daysToEve), [11, 9, 1, 0, 0]);
 console.log("ok   home invitation Jan 20 through Feb 20, 2027 inclusive");
 
 const games = dinnerGames();

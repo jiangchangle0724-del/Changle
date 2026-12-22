@@ -31,6 +31,7 @@ import { NextButton, StageBill, StageCut, useActCue, useLate, useTalking, useTop
 import { BallotForm, Hands } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
 import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { Press } from "./press";
 import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
 import { PhoneFinale, SkipCeremony } from "./ceremony";
@@ -462,7 +463,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     );
     body = (
       <>
-        <Reveal v={v} actors={actors} face={face} quick={heldFor.current === v.round}>
+        <Reveal v={v} actors={actors} face={face} quick={heldFor.current === v.round} paper={<Press key={v.round} v={v} table={ids} actors={actors} nameOf={nameOf} sound={sound} voice={sound && v.voice !== false} early={heldFor.current === v.round ? 1500 : 0} />}>
           {v.round < v.total && v.own && ideas(true)}
           {v.round < v.total && whosOn}
         </Reveal>
