@@ -1,6 +1,6 @@
 // One deck per currency: the total, then each account. The stack below still fans out to open an account's ledger.
 import type { ComponentChildren } from "preact";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { overviewData, paceOf, type Share } from "../../../src/app/overview";
 import { summarize } from "../../../src/core/analytics";
 import { addDays, addMonths, type Day } from "../../../src/core/dates";
@@ -54,25 +54,12 @@ const CARD_COLOURS = 6;
 const NAMED = 8;
 
 /**
- * The card's own light (C74): its periwinkle glow, and the month's largest category, faint, beside it. One soft hue
- * and a hint of another, where there used to be a spot for each of the four largest.
+ * The card's own light (C74): its periwinkle glow, and the month's largest category, faint, beside it. Two plain
+ * gradients (styles.css): a blur filter over colour this faint broke into bright stripes in some browsers.
  */
 export function Light({ shares }: { shares: Share[] }) {
-  const id = useId();
   const top = shares.filter((s) => s.amount > 0 && s.category !== null).sort((a, b) => b.amount - a.amount)[0];
-  return (
-    <svg class="wallet-light" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <defs>
-        <filter id={id} x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="14" />
-        </filter>
-      </defs>
-      <g filter={`url(#${id})`}>
-        <circle class="wallet-light-plain" cx={92} cy={6} r={42} />
-        {top && <circle class={`wallet-light-top ${categoryClass(top.category)}`} cx={108} cy={70} r={26} />}
-      </g>
-    </svg>
-  );
+  return <span class={top ? `wallet-light ${categoryClass(top.category)}` : "wallet-light"} aria-hidden="true" />;
 }
 
 /** Up, down, or level: which way the month stands against the last one, said with a sign beside the words. */
