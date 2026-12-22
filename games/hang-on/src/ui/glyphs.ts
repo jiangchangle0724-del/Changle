@@ -19,8 +19,8 @@ const GLOVE = {
   r: { hi: '#ffdca0', c: '#ffa53c', lo: '#d9761a' },
 } as const;
 
-/** 一只手套。画的是左手，右手翻过来。fist：握着的样子。 */
-export function glove(side: 'l' | 'r', fist: boolean): SVGSVGElement {
+/** 一只手套的线条（64 的格子）。画的是左手，右手翻过来。fist：握着的样子。 */
+export function gloveBody(side: 'l' | 'r', fist: boolean): string {
   const { hi, c, lo } = GLOVE[side];
   const flip = side === 'r' ? ' transform="translate(64 0) scale(-1 1)"' : '';
   const cuff = `<path d="M20 49h24v7a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4z" fill="#fff6e6" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/>`;
@@ -35,8 +35,9 @@ export function glove(side: 'l' | 'r', fist: boolean): SVGSVGElement {
     `<path d="M24.3 20.5v9M32.3 20v9.5M40.3 20.5v9" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>` +
     `<path d="M47 27.5c4.5 0 7 2.8 7 6.3s-2.6 6-6.5 6H36a5 5 0 0 1 0-10h4" fill="${c}" stroke="${INK}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<path d="M38 32.6h9" stroke="${hi}" stroke-width="2.8" stroke-linecap="round"/><path d="M20.2 25.5a5 5 0 0 1 1.2-2.4" stroke="${hi}" stroke-width="2.8" stroke-linecap="round" fill="none"/>`;
-  return svg(`<g${flip}>${cuff}${fist ? closed : open}</g>`, `g-glove ${fist ? 'fist' : 'open'}`);
+  return `<g${flip}>${cuff}${fist ? closed : open}</g>`;
 }
+export const glove = (side: 'l' | 'r', fist: boolean): SVGSVGElement => svg(gloveBody(side, fist), `g-glove ${fist ? 'fist' : 'open'}`);
 
 /** 红包：没拿到的只有一圈虚线。 */
 export function envelope(got = true): SVGSVGElement {

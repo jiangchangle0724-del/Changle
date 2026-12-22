@@ -27,6 +27,16 @@
 .serve-before:not(:empty) {
   background: var(--color-bg);
 }
+/* on the big screen the lobby has no wall of its own: the room behind the stage is still there (tv/Room.tsx), and
+   the game that is already up waits out of sight until the cloth covers both */
+@supports selector(:has(*)) {
+  .tv-canvas.has-room .serve-before:not(:empty) {
+    background: none;
+  }
+  .tv-canvas.has-room:has(> .serve > .serve-before:not(:empty)) > :not(.serve) {
+    visibility: hidden;
+  }
+}
 .serve-before *,
 .serve-before *::before,
 .serve-before *::after {
@@ -43,6 +53,20 @@
   inset: -12% -20%;
   border-radius: 50% / 12%;
   background: var(--gel);
+}
+/* a flat colour is a lot of nothing on a TV: rays behind the dish */
+.tv-canvas .serve-cloth::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 2600px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in oklab, var(--color-text) 20%, transparent) 0 9deg, transparent 9deg 18deg);
+  -webkit-mask: radial-gradient(closest-side, black, transparent);
+  mask: radial-gradient(closest-side, black, transparent);
+  transform: translate(-50%, -50%);
 }
 .serve-dish {
   position: absolute;

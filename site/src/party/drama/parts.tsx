@@ -659,6 +659,9 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
   const opens = classic ? first! : guide?.first;
   const title = pk ? card.secret : role;
   const [flipped, setFlipped] = useState(false);
+  // the side that's towards you; the other isn't there at all, whatever the browser makes of
+  // backface-visibility (WebKit showed the secret, mirrored, before anyone had turned the card)
+  const [front, setFront] = useState(false);
   const [backOk, setBackOk] = useState(true);
   const inner = useRef<HTMLDivElement>(null);
   const flip = () => {
@@ -666,13 +669,15 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
     setFlipped(true);
     sfx.flip();
     haptic(12);
-    if (inner.current && !reduced()) gsap.fromTo(inner.current, { rotateY: 0 }, { rotateY: 180, duration: 0.7, ease: "back.out(1.4)" });
+    const el = inner.current;
+    if (!el || reduced()) return setFront(true);
+    gsap.fromTo(el, { rotateY: 0 }, { rotateY: 180, duration: 0.7, ease: "back.out(1.4)", onUpdate: () => setFront(Number(gsap.getProperty(el, "rotateY")) > 90), onComplete: () => setFront(true) });
   };
   const tx = (x: T) => (zh ? x.zh : x.en);
   return (
     <div className="dm-cardwrap">
       <div className={`dm-card ${flipped ? "is-flipped" : ""}`}>
-        <div className="dm-card-inner" ref={inner} style={reduced() && flipped ? { transform: "rotateY(180deg)" } : undefined}>
+        <div className={`dm-card-inner ${front ? "is-front" : ""}`} ref={inner} style={reduced() && flipped ? { transform: "rotateY(180deg)" } : undefined}>
           <button type="button" className={`dm-card-back ${holder ? "is-handed" : ""}`} onClick={flip}>
             {backOk ? <img src={art("card-back")} alt="" onError={() => setBackOk(false)} /> : <DramaIcon size={64} strokeWidth={1.6} />}
             {holder && (
