@@ -582,7 +582,7 @@ p.dm-secret {
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-3) var(--space-6);
   text-align: center;
   background: radial-gradient(80% 60% at 50% 42%, color-mix(in oklab, var(--gel-honey) 20%, transparent), transparent 72%);
   box-shadow: none;

@@ -178,6 +178,8 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
     return r.scene;
   };
   assert.deepEqual(fine({}).lines!.roles.map((r) => r.steps), SCRIPTS["office-party-speech"].roles.map((r) => r.steps));
+  // whom each question is for, by their place; nobody in particular when it's for everyone
+  assert.deepEqual(fine({ script: good.script.map((x) => x.map((y, i) => ({ ...y, to: i ? good.roles[0].name.zh : "大家" }))) }).lines!.roles.map((r) => r.steps[2].to), [undefined, 0, 0]);
   // the conversation written in another order: still each role's own lines
   assert.deepEqual(fine({ script: good.script.map((x, k) => (k ? [...x].reverse() : x)) }).lines, fine({}).lines);
   bad("form", { title: { zh: "", en: "" } });
