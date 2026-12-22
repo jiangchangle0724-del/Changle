@@ -94,7 +94,7 @@ export function SettleView({
   useEffect(() => {
     if (!reminding || !ledgerKey || !onServer) return;
     let live = true;
-    void makeViewLink(ledger.id, ledgerKey).then((got) => live && setLink(got));
+    void makeViewLink(ledger, ledgerKey).then((got) => live && setLink(got));
     return () => {
       live = false;
     };
