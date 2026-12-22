@@ -6,7 +6,7 @@ import qrcode from "qrcode-generator";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { MAX_TEAMS, MAX_TEAM_SIZE, TIMING, TRIVIA_PRIZE, TRIVIA_WRONG, type RoomView, type TeamView } from "../../room/protocol";
 import { START_CASH, START_CASH_CHOICES, TARGETS, type CashChoice, type Mode, type StyleId } from "../../engine";
-import { backToTable, file, joinUrl, onChangle, tableFrom } from "../base";
+import { BASE, backToTable, file, joinUrl, onChangle, tableFrom } from "../base";
 import { CHARACTERS } from "../art/characters";
 import { colon, getLang, money, setLang, t, tx, type Key } from "../i18n";
 import { prefs } from "../prefs";
@@ -223,6 +223,12 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
             <button type="button" onClick={() => setRules(true)}>
               {t("gameRules")}
               {changed.length > 0 && <i class="dot" />}
+            </button>
+          )}
+          {/* (the other way to play: a table, everyone on their own phone; the site's card opens one) */}
+          {demo && (
+            <button type="button" onClick={() => location.assign(onChangle() ? "/g/been-there" : `${BASE}/`)}>
+              {t("ownPhones")}
             </button>
           )}
           {!demo && <LobbyWatch v={v} />}

@@ -57,7 +57,7 @@ test("开局前选玩多久：点「快局」，目标跟着变成看时间，�
   for (const size of [{ width: 667, height: 331 }, { width: 844, height: 340 }]) {
     await p.page.setViewportSize(size);
     await expect(p.page.getByRole("button", { name: "开始", exact: true }), `${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
-    await expect(p.page.getByRole("button", { name: "怎么玩" }), `${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
+    for (const name of ["怎么玩", "每人一部手机"]) await expect(p.page.getByRole("button", { name }), `${name} ${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
   }
   await p.page.setViewportSize({ width: 390, height: 664 });
   await start(p);
