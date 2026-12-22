@@ -194,7 +194,7 @@ export const GAMES: GameMeta[] = [
     category: "brain",
     minutes: 10,
     ready: true,
-    newUntil: "2026-12-01",
+    newUntil: "2027-01-15",
     solo: { min: 0, hint: t("举到额头上，大家给提示", "Hold it to your forehead, the room gives clues") },
   },
   {
@@ -422,6 +422,8 @@ export const GAMES: GameMeta[] = [
       join: "/party/join",
       note: t("投到电视上当舞台，这台不参与游玩；大家用自己的手机跳", "It's the stage on the TV, not a player; everyone dances with their own phone"),
       mirror: true,
+      // (one phone by itself, 12-22: games/party-server's /party/solo)
+      phone: { url: "/party/solo", note: t("不用电视：手机立起来，摄像头给你打分", "No TV needed. Stand your phone up: its camera scores you.") },
     },
     newUntil: "2026-12-05",
   },

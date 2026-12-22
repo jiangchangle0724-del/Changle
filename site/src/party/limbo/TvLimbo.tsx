@@ -173,6 +173,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
         floodTone={take ? takeLight(take).tone : "gel"}
         names={!ended}
         celebrate={!!winner && !take}
+        fire
         loud={sound ? 1 : 0}
         cut={replay.cut}
         wipe={replay.wipe}

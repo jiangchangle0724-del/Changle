@@ -48,6 +48,9 @@ export function bodyWidth(n: number): number {
 /** The part of the screen the picture may use: the whole of it, less the top bar, the words and buttons, and a column at a side. */
 export type Frame = { w: number; h: number; top: number; bottom: number; left: number; right: number };
 
+/** Wider than it is tall: a TV, a laptop, a phone on its side. */
+export const isWide = (f: { w: number; h: number }) => f.w > f.h * 1.05;
+
 export type Room = {
   /** one ring in px, the middle of the table on the screen, and one unit in px level with that middle */
   R: number;
@@ -65,7 +68,7 @@ const BELOW = 1.26;
 export function room(f: Frame, n: number): Room {
   const w = Math.max(1, f.w - f.left - f.right);
   const h = Math.max(1, f.h - f.top - f.bottom);
-  const wide = f.w > f.h * 1.05;
+  const wide = isWide(f);
   // whoever is going by the side is the furthest out: as big a ring as keeps them on the screen
   const reach = 1.039 + (1.09 * bodyWidth(n)) / 300;
   const R = Math.max(40, Math.min(wide ? w * 0.33 : (w / 2 - 2) / reach, h / (ABOVE + BELOW), wide ? f.h * 0.36 : 230));
