@@ -6,7 +6,7 @@ import { LIGHTS, setLight } from "../lib/motion";
 import { sfx } from "../lib/sfx";
 import { useStore } from "../store";
 import { API } from "../config";
-import { useAccount, useLive, type SelfUser } from "./AccountContext";
+import { isOwner, useAccount, useLive, type SelfUser } from "./AccountContext";
 import type { Drawn } from "./avatar/Maker";
 import { figureBody } from "./avatar/pics";
 import { Face } from "./avatar/Face";
@@ -217,7 +217,7 @@ function Profile() {
       {/* your membership, or the free uses you have left (docs/membership.md) */}
       <MemberRow me={me} lang={lang} />
       {/* the 3D figure, for the owner while it's a prototype: up here, where it's seen (Steve, Nov 18) */}
-      {me.master && (
+      {isOwner(me) && (
         <a className="me-3d" href="/me/figure">
           <span className="me-3d-icon" aria-hidden="true">
             <PersonStanding size={20} />
@@ -280,7 +280,7 @@ function Profile() {
       <MeLinks />
 
       <div className="me-foot">
-        {me.master && (
+        {isOwner(me) && (
           <a className="btn btn-moon btn-sm" href="/admin">
             <ShieldCheck size={15} />
             {zh ? "后台" : "Back office"}

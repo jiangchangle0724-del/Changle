@@ -10,8 +10,10 @@ export interface Who {
   /** lower case, as accounts keep it */
   email: string;
   name: string;
-  /** the site's owner */
+  /** the site's owner, his rights open on this phone */
   owner: boolean;
+  /** the site's owner, on a phone his key hasn't opened (site/worker/passkeys.ts) */
+  locked?: true;
   /** 示例店的商家后台 (T72): a visitor looking at this example shop's back office, which they may only read */
   look?: string;
 }
@@ -30,6 +32,8 @@ export type Asked = { ok: true; who: Who } | { ok: false; error: "signin" | "dow
 /** A session as the site makes them (site/worker/hub.ts). */
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,80}$/;
 const KEEP_SECONDS = 300;
+/** the owner's: gone soon after he locks his phones */
+const KEEP_OWNER_SECONDS = 30;
 
 /** Where an answer is kept: an address nobody can ask for, named by the session's fingerprint (never the session itself). */
 export const whoKey = (fingerprint: string): Request => new Request(`https://who.tuan.invalid/${fingerprint}`);
@@ -72,7 +76,9 @@ export async function whoIs(token: string, env: Env, ctx: ExecutionContext | und
   if (!user || typeof user.id !== "string" || typeof user.email !== "string" || !user.email) return { ok: false, error: "signin" };
 
   const who: Who = { id: user.id, email: user.email.toLowerCase(), name: typeof user.name === "string" ? user.name : "", owner: user.master === true };
-  const keep = cache.put(key, new Response(JSON.stringify(who), { headers: { "content-type": "application/json", "cache-control": `max-age=${KEEP_SECONDS}` } })).catch(() => {});
+  // (not kept: the next thing he does here is likely right after opening it)
+  if (user.owner === true && !who.owner) return { ok: true, who: { ...who, locked: true } };
+  const keep = cache.put(key, new Response(JSON.stringify(who), { headers: { "content-type": "application/json", "cache-control": `max-age=${who.owner ? KEEP_OWNER_SECONDS : KEEP_SECONDS}` } })).catch(() => {});
   if (ctx) ctx.waitUntil(keep);
   else await keep;
   return { ok: true, who };

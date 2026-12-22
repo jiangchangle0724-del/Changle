@@ -54,7 +54,7 @@ export type Route =
   | { kind: "figure" }
   | { kind: "emailCancel" }
   | { kind: "deleteCancel" }
-  | { kind: "admin" }
+  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
   | { kind: "member"; paid?: string }
   | { kind: "user"; id: string }
@@ -137,7 +137,10 @@ export function parse(pathname: string, search = ""): Route {
   if (p === "/me/figure") return { kind: "figure" };
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
   if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
-  if (p === "/admin") return { kind: "admin" };
+  if (p === "/admin") {
+    const next = new URLSearchParams(search).get("next") ?? "";
+    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}) };
+  }
   if (p === "/member") {
     const paid = new URLSearchParams(search).get("paid");
     return paid && /^cs_(test|live)_\w{10,200}$/.test(paid) ? { kind: "member", paid } : { kind: "member" };
@@ -181,7 +184,7 @@ export function pathOf(r: Route): string {
     case "deleteCancel":
       return "/me/delete-cancel";
     case "admin":
-      return "/admin";
+      return r.next ? `/admin?next=${r.next}` : "/admin";
     case "member":
       return r.paid ? `/member?paid=${r.paid}` : "/member";
     case "user":

@@ -61,7 +61,7 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const leave = () => (history.length > 1 ? history.back() : location.assign(`${BASE}/my`));
 
 /** As in runsOrAsked, helping at another shop does not count as running it. */
-export const mayApply = (home: MyHome) => !home.me.owner && home.shops.every((shop) => shop.role !== "full" && !shop.application);
+export const mayApply = (home: MyHome) => !home.me.owner && !home.me.locked && home.shops.every((shop) => shop.role !== "full" && !shop.application);
 
 /** On the merchant's home, for an account that runs no shop: what opening one is, and the way in. */
 export function ApplyIntro() {

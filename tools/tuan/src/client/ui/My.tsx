@@ -28,7 +28,7 @@ import { shopLink, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { Cheer, cheerDue } from "./Cheer";
 import { GiftSheet } from "./Gifts";
-import { FirstThings, OwnerPanel } from "./Owner";
+import { FirstThings, OwnerLocked, OwnerPanel } from "./Owner";
 import { Review } from "./Review";
 import { SignInForm } from "./SignIn";
 import { lookingAt } from "../look";
@@ -844,6 +844,7 @@ export function My() {
         <h1>{t("myTitle")}</h1>
         {/* (示例店的商家后台: nobody is signed in, and this phone isn't told of the shop's orders) */}
         {home && !looking && <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>}
+        {home?.me.locked && <OwnerLocked />}
         {home?.me.owner && <FirstThings home={home} loading={loading} focusNext={focusNext} />}
         {taking && !looking && <DingRow say={setToast} />}
       </section>

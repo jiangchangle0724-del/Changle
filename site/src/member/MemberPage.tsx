@@ -1,6 +1,6 @@
 import { CalendarDays, Clock, CreditCard, Crown, FlaskConical, Infinity as Forever, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useAccount } from "../account/AccountContext";
+import { isOwner, useAccount } from "../account/AccountContext";
 import { TopBar } from "../components/TopBar";
 import { api, ApiError } from "../lib/api";
 import { track } from "../lib/track";
@@ -195,7 +195,7 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
             </p>
             {manage}
           </>
-        ) : me.master ? (
+        ) : isOwner(me) ? (
           <>
             <p>
               <strong>{zh ? "站长账号：全部不限次" : "The owner's account: everything without limit"}</strong>

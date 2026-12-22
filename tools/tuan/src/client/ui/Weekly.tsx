@@ -11,6 +11,7 @@ import { useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
 import type { PosterParts } from "./poster";
 import { posterHeading, posterItem, shopParts } from "./ShopPoster";
 import { addressOf, XhsFields, xhsWords } from "./XhsSheet";
+import { OwnerLocked } from "./Owner";
 
 function words(): WeeklyWords {
   const { city, and, tags } = xhsWords();
@@ -164,6 +165,7 @@ function Roundup() {
 
   const why = trouble ?? readTrouble ?? (error ? troubleOf(error) : null);
   if (why) return <TroublePanel trouble={why} onRetry={() => { setTrouble(null); load(); }} />;
+  if (!loading && page?.me.locked) return <OwnerLocked />;
   if (!loading && page && !page.me.owner) return <p role="status">{t("weeklyOnlyOwner")}</p>;
   if (!plan) return <Skeleton />;
   if (!plan.picks.length) return <p role="status">{t("weeklyNone")}</p>;

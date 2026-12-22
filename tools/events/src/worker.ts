@@ -113,7 +113,7 @@ async function submitted(req: Request, env: Env, ctx?: ExecutionContext): Promis
 /** /go/api/admin/…: the owner's, signed in with changle.ca (src/owner.ts). */
 async function admin(req: Request, env: Env, path: string, ctx?: ExecutionContext): Promise<Response> {
   const who = await ownerOf(req, env);
-  if (!who.ok) return json({ error: who.status === 401 ? "signin" : who.status === 403 ? "owner only" : "down" }, who.status);
+  if (!who.ok) return json({ error: { 401: "signin", 403: "owner only", 423: "locked", 503: "down" }[who.status] }, who.status);
   await ensureSchema(env.DB);
   if (path === "/go/api/admin/submissions" && req.method === "GET") return json(await listSubmissions(env.DB));
   const poster = /^\/go\/api\/admin\/poster\/([a-z0-9]{6,16})$/.exec(path);
