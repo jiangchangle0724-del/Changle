@@ -151,7 +151,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.demo FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.demo, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens, pack, meal, taxed FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
@@ -194,7 +194,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
   if (!codes.length) return [];
   const { results } = await db
     .prepare(
-      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.pieces, o.created_at, o.slot_at, o.slot_end,
+      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.gst, o.pst, o.tip, o.pieces, o.created_at, o.slot_at, o.slot_end,
          f.title, f.kind, f.status AS offer_status, f.closes_at, f.opens_at, s.slug, s.name, s.status AS shop_status,
          COALESCE(json_extract(o.agreement, '$.rule.kind'), r.kind) AS rule_kind, json_extract(o.agreement, '$.slotWords') AS slot_words, v.stars
        FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
@@ -218,7 +218,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
       status,
       picked,
       how: r.how === "delivery" && r.rule_kind === "post" ? "post" : (r.how as How),
-      due: Math.max(0, (numOrNull(r.final) ?? num(r.goods) + num(r.fee)) - num(r.off) - num(r.refunded)),
+      due: dueOf({ goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), off: num(r.off), gst: num(r.gst), pst: num(r.pst), tip: num(r.tip), refunded: num(r.refunded) }),
       pieces: num(r.pieces),
       createdAt: num(r.created_at),
       stars,

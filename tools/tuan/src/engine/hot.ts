@@ -30,8 +30,9 @@ export function hotRanks(goods: readonly { id: string; name: string; variant: st
 
 /** The orders a good is in before its tile and its row say so. */
 export const SOLD_SHOWN = 10;
-/** The buyers (phone numbers) a shop has before its page says how many came back. */
+/** The buyers (phone numbers) a shop has before its page says how many came back; and the least share worth saying ("0% came back" says nothing good about a new shop). */
 export const REPEAT_BUYERS = 10;
+export const REPEAT_SHOWN = 10;
 
 /** A count as a shop window rounds it: 87, 300+, 2000+, then 1万+ (in English 10k+). */
 export function roundedCount(n: number, lang: "zh" | "en"): string {
@@ -41,5 +42,8 @@ export function roundedCount(n: number, lang: "zh" | "en"): string {
   return lang === "zh" ? `${Math.floor(n / 10_000)}万+` : `${Math.floor(n / 1000)}k+`;
 }
 
-/** 回头客: the share of a shop's buyers with two orders or more that stand, in percent (rounded), once it has enough buyers; else null. */
-export const repeatShare = (buyers: number, again: number): number | null => (buyers >= REPEAT_BUYERS ? Math.round((again * 100) / buyers) : null);
+/** 回头客: the share of a shop's buyers with two orders or more that stand, in percent (rounded), once it has enough buyers and enough of them came back; else null. */
+export function repeatShare(buyers: number, again: number): number | null {
+  const share = buyers >= REPEAT_BUYERS ? Math.round((again * 100) / buyers) : 0;
+  return share >= REPEAT_SHOWN ? share : null;
+}
