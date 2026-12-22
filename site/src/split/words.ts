@@ -137,6 +137,14 @@ export const W = {
   copyLink: { zh: "复制链接", en: "Copy link" },
   sendInvite: { zh: "发给朋友", en: "Share" },
   inviteLine: { zh: "来「{name}」一起记账：", en: 'Join the ledger "{name}" on All Square:' },
+  /** 邀请图: the invitation as a picture for the group (ticket.ts), a button's worth of words and its sheet */
+  asPicture: { zh: "存成图", en: "Picture" },
+  ticketTitle: { zh: "邀请图", en: "Invitation" },
+  ticketFailed: { zh: "图没做出来，用链接邀请吧。", en: "The picture couldn't be made. Send the link instead." },
+  ticketWho: { zh: "扫了就能看这个账本，也能改。只发给一起的人。", en: "Whoever scans it can view and edit. Send it only to the people in it." },
+  ticketBy: { zh: "一起记账吧", en: "You're invited" },
+  ticketScan: { zh: "长按或扫一扫，就加入", en: "Scan to join" },
+  ticketHow: { zh: "不用下载，也不用注册", en: "No app, no sign-up" },
   qrLabel: { zh: "邀请链接的二维码", en: "QR code of the invite link" },
   // (a ledger just started: the invitation is on its way to the server for a moment)
   inviteMaking: { zh: "正在准备邀请", en: "Getting the invitation ready" },

@@ -54,6 +54,8 @@
  *   npx tsx scripts/split_check.ts begin    who is in a new ledger (Start.tsx): one name, then several at once by commas,
  *                                           each a face in sight; one taken; your own behind your face; the next ledger
  *                                           offers everyone from the last one in a tap, and each of them
+ *   npx tsx scripts/split_check.ts ticket   邀请图 (ticket.ts): the invitation as a picture, its code read back as the
+ *                                           invitation itself; after 换邀请链接 a new one; shared, held in WeChat
  *   npx tsx scripts/split_check.ts place    a long list keeps its place: back from an expense opened at the bottom, back
  *                                           from 结清, and a new expense still comes into sight
  *   npx tsx scripts/split_check.ts kept     记一笔 closed unsaved keeps what was typed: back again it's there, said, with
@@ -98,7 +100,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "begin", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -752,8 +754,8 @@ async function walk(lang: Lang, width: number, height: number) {
     await shot("13e-invite-phone");
     await page.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true }).click();
     await shot("13f-invite-phone-copied");
-    const tall = await page.evaluate(`[...document.querySelectorAll("dialog[open] .split-pair .ui-button")].map((b) => b.getBoundingClientRect().height)`) as number[];
-    ok(tall.length === 2 && tall.every((h) => h < 56), `${lang} ${width}x${height}: 复制链接 and 发给朋友 sit side by side, each on one line (${tall.map(Math.round).join(", ")}px tall)`);
+    const row = (await page.evaluate(`[...document.querySelectorAll("dialog[open] .split-dock-row > *")].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), Math.round(r.right)]; })`)) as number[][];
+    ok(row.length === 3 && row.every(([top, tall, right]) => top === row[0][0] && tall === row[0][1] && tall < 72 && right <= width), `${lang} ${width}x${height}: 复制链接, 存成图 and 发给朋友 side by side, all as tall (${row.map((r) => r[1]).join(", ")}px)`);
     await page.evaluate("delete navigator.share");
     await page.keyboard.press("Escape");
     await closed(page);
@@ -6740,6 +6742,80 @@ async function turning() {
  * just signed in with no ledgers on it says it is looking, then that it couldn't, with 重试, which finds
  * what there is.
  */
+async function ticketing() {
+  if (!local) {
+    console.log("ticket: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  // (a share sheet that keeps what it was given; as a script of its own, for the page has no helpers)
+  await a.addInitScript(`
+    window.shared = [];
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (d) => { for (const f of d.files || []) window.shared.push([f.name, f.type, f.size]); } });
+  `);
+  const pa = await open(a, true);
+  await button(pa, "start").click();
+  const sheet = pa.locator("dialog[open]");
+  await sheet.locator("input").nth(0).fill("惠斯勒周末");
+  await nameMe(sheet, "Steve");
+  await sheet.locator("#split-who-else").fill("阿甲、阿乙");
+  await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+  const img = sheet.locator(".split-picture img");
+  const make = async () => {
+    await sheet.getByRole("button", { name: t("asPicture"), exact: true }).click({ timeout: 15_000 });
+    await img.waitFor({ timeout: 15_000 });
+    return img.evaluate((e) => ({ w: (e as HTMLImageElement).naturalWidth, h: (e as HTMLImageElement).naturalHeight, alt: (e as HTMLImageElement).alt, src: (e as HTMLImageElement).src }));
+  };
+  const invitation = async () => {
+    const h = (await keptBy(pa)).held[0];
+    return `${base}/split/${h.server.id}?from=qr#k=${h.key}`;
+  };
+  const first = await make();
+  writeFileSync(join(out, "ticket-zh.png"), Buffer.from(first.src.split(",")[1], "base64"));
+  ok(first.w === 1080 && first.h === 1440 && first.alt === ["惠斯勒周末", say("zh", "invitedBy", { who: "Steve" }), t("ticketScan"), t("ticketHow")].join("\n"), `存成图: a ticket, ${first.w}x${first.h}, that says ${first.alt.split("\n").join(" / ")}`);
+  ok(scanned(first.src) === (await invitation()) && !first.alt.includes("#k="), "its code, read back, is the invitation itself; the key is nowhere in its words");
+  ok((await sheet.locator(".split-invite-who").innerText()) === t("ticketWho"), "and the sheet says who to send it to");
+  await pa.screenshot({ path: join(out, "ticket-sheet-zh.png") });
+  const axe = await new AxeBuilder({ page: pa }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  ok(!axe.violations.length, `axe finds nothing on it (${axe.violations.map((v) => v.id).join()})`);
+  await sheet.getByRole("button", { name: t("pictureShare"), exact: true }).click();
+  await pa.waitForFunction("window.shared.length === 1");
+  const [file] = (await pa.evaluate("window.shared")) as [string, string, number][];
+  ok(/\.png$/.test(file[0]) && file[1] === "image/png" && file[2] > 100_000, `发给朋友 hands the phone the picture (${file.join(", ")})`);
+  await pa.keyboard.press("Escape");
+  await img.waitFor({ state: "detached" });
+  ok((await pa.locator("dialog[open]").count()) === 1 && (await sheet.locator(".split-ticket").isVisible()), "closed: the invitation is back");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  ok((await pa.locator(".split-checklist li").nth(1).locator(".ui-visually-hidden").textContent()) === t("stepDone"), "and closed again, the new ledger's list has 叫朋友进来 ticked: a picture sent is an invitation sent");
+  // a new invitation: the picture is of the new one
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: re(t("rekey")) }).click();
+  await sheet.getByRole("button", { name: t("rekeyYes"), exact: true }).click();
+  await sheet.getByText(t("rekeyDone")).waitFor({ timeout: 8000 });
+  const second = await make();
+  const now = scanned(second.src);
+  ok(now === (await invitation()) && now !== scanned(first.src), "after 换邀请链接, a new picture with the new invitation in its code");
+  await a.close();
+
+  // WeChat's own browser: no share sheet; the picture is held to send it or save it
+  const w = await phone(390, 664, "zh");
+  await w.addInitScript(`
+    const ua = navigator.userAgent;
+    Object.defineProperty(Navigator.prototype, "userAgent", { configurable: true, get: () => ua + " MicroMessenger/8.0.47(0x18002f2c) NetType/WIFI Language/zh_CN" });
+  `);
+  const pw = await open(w, true);
+  await button(pw, "start").click();
+  const held = pw.locator("dialog[open]");
+  await held.locator("input").nth(0).fill("微信");
+  await held.getByRole("button", { name: t("startIt"), exact: true }).click();
+  await held.getByRole("button", { name: t("asPicture"), exact: true }).click({ timeout: 15_000 });
+  await held.locator(".split-picture img").waitFor({ timeout: 15_000 });
+  ok((await held.locator(".split-picture-hint.is-loud", { hasText: t("pictureHold") }).count()) === 1 && (await held.locator(".ui-sheet-footer .ui-button").count()) === 0, "in WeChat: hold the picture to send it, said over it, with no button that can't work there");
+  await w.close();
+}
+
 async function beginning() {
   if (!local) {
     console.log("begin: skipped (it starts ledgers, so it needs the server on this machine)");
@@ -7609,6 +7685,7 @@ if (what === "all" || what === "swipe") await swiping();
 if (what === "all" || what === "motion") await turning();
 if (what === "all" || what === "enter") await entering();
 if (what === "all" || what === "begin") await beginning();
+if (what === "all" || what === "ticket") await ticketing();
 if (what === "all" || what === "place") await placing();
 if (what === "all" || what === "kept") await keeping();
 if (what === "all" || what === "tick") await ticking();

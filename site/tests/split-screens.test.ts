@@ -42,6 +42,7 @@ import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/his
 import { dayText, isStale, pictureOf, POSTER_URL, stepsPrint, type Made } from "../src/split/picture";
 import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
+import { ticketOf } from "../src/split/ticket";
 import { mineFirst, pictured } from "../src/split/Flow";
 import { GRAPH, graphOf, nameUnder } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
@@ -1966,6 +1967,11 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   ok(!m.faces.some((f) => "name" in f), "nobody's name is handed to the picture");
   eq(momentOf(l, plan, "en", 2026).lines.concat(momentOf(l, plan, "en", 2026).days), ["$90.00 spent in all", "3 people, 2 expenses", "Squared in 2 transfers", "Nov 14 to Nov 16"], "in English");
   eq(momentOf(l, plan, "zh", 2027).days, "2026年11月14日 至 2026年11月16日", "another year: with the year");
+  // 邀请图: the same family, but its code is the invitation, so the key is in the code and nowhere in the words
+  const link = inviteLink("https://changle.ca", l.id, "K".repeat(43), "qr");
+  const ticket = ticketOf(l, "s", link, "zh");
+  eq([ticket.name, ticket.world, ticket.by, ticket.faces, ticket.link], ["惠斯勒周末", "snow", "Steve 邀请你一起记账", m.faces, link], "邀请图: the ledger, its world, whose invitation it is, who is in already, and the invitation itself in its code");
+  eq([ticket.text.includes("KKK"), ticketOf(l, undefined, link, "zh").by, ticketOf(l, "s", link, "en").by], [false, "一起记账吧", "Steve invited you"], "its words never hold the key; not knowing who asks, it just invites");
   eq([m.text.split("\n"), m.grain === momentOf(l, plan, "en", 2026).grain, m.grain !== momentOf({ ...l, id: "trip8" }, plan, "zh", 2026).grain], [["惠斯勒周末", "全部两清", "一共花了 $90.00", "3 个人，2 笔", "2 次转账就两清了", "11月14日 至 11月16日"], true, true], "read out whole; the ink's grain the same for a ledger, another for another");
   // one transfer; nobody owing anybody; one day
   let one = addExpense(startLedger("x", "咖啡", "CAD", people), { id: "e1", at: Date.UTC(2026, 10, 14), payer: "s", amount: 900, note: "", split: { how: "equal", among: ["s", "w"] }, date: "2026-11-14" });
