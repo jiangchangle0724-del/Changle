@@ -44,10 +44,14 @@ def tumbler(liquid="#ff9a10", fill=0.42, loc=(0, 0, 0), rot=(0, 0, 0), k=1.0, fo
 
 
 def sip():
-    tumbler(fill=0.40, loc=(0, 0, 0.02), k=1.12)
-    # one drop, just let go
-    f = lambda X, Y, Z: smin(np.sqrt(X * X + Y * Y + (Z + 0.04) ** 2) - 0.17, sd_cap(X, Y, Z, (0, 0, 0.0), (0, 0, 0.30), 0.12, 0.012), 0.05)
-    sdf_mesh(f, (-0.3, -0.3, -0.3), (0.3, 0.3, 0.42), 90, mat("drop", "#ffb019", rough=0.08, coat=1, emit=0.35), (0, 0, 1.52))
+    tumbler(fill=0.44, loc=(-0.10, 0, 0.02), k=1.16)
+    # a striped straw with its bend: one pull on it, that's all
+    foot, bend, tip = np.array((-0.20, -0.02, 0.34)), np.array((0.26, 0.02, 1.56)), np.array((0.74, 0.02, 1.70))
+    n = 9
+    for i in range(n):
+        capsule(tuple(foot + (bend - foot) * i / n), tuple(foot + (bend - foot) * (i + 1) / n), 0.072 if i % 2 else 0.0725, mat("st%d" % (i % 2), "pink" if i % 2 else "#ffffff", rough=0.25, coat=1))
+    ball(0.074, tuple(bend), m=mat("st1", "pink", rough=0.25, coat=1))
+    for i in range(4): capsule(tuple(bend + (tip - bend) * i / 4), tuple(bend + (tip - bend) * (i + 1) / 4), 0.072 if i % 2 else 0.0725, mat("st%d" % (i % 2), "pink" if i % 2 else "#ffffff", rough=0.25, coat=1))
 
 
 def two():
@@ -93,6 +97,11 @@ def neighbors():
 
 # ---------------------------------------------------------------- what comes up
 def safe():
+    with Collect() as c: angel()
+    group([o for o in c.objs if o.parent is None], (0, 0, 0.05), (0, 0, 0), 0.9)
+
+
+def angel():
     dumpling((0, 0, 0.02), 1.0, arms="none", mood="happy")
     torus(0.40, 0.062, (0, 0.05, 1.56), (14, 0, 0), mat("halo", "#ffd24a", rough=0.15, metal=0.4, coat=1, emit=0.9))
     w = mat("wing", "#ffffff", rough=0.45, coat=0.3, sss=0.3)

@@ -1,4 +1,5 @@
 import type { Slice } from "../../data/wheel";
+import { toyPic, type StageSlice } from "./pictures";
 
 /**
  * 命运转盘 · what each slice looks like: the wheel's colours, in the order of the rainbow so that any
@@ -26,4 +27,23 @@ export function toyOf(s: Pick<Slice, "id" | "kind">): Toy {
   if (TASKS[s.id]) return TASKS[s.id];
   if (s.kind === "truth" || s.kind === "dare" || s.kind === "safe" || s.kind === "again") return s.kind;
   return "star";
+}
+
+/** What the disc shows for these slices (Stage.tsx): their words, colours and toys. */
+export function slicesOf<S extends Pick<Slice, "id" | "kind">>(list: readonly S[], label: (s: S) => string): StageSlice[] {
+  const colors = colorsFor(list.length);
+  return list.map((s, i) => ({ label: label(s), color: colors[i], pic: toyPic(toyOf(s)) }));
+}
+
+/** The disc's other side: everyone's name, each with 骰子团子 in a mood of its own. */
+const MOODS = ["idle", "wave", "wow", "cheer", "left", "dizzy", "right", "blink"];
+export function facesOf(people: readonly { name: string }[]): StageSlice[] {
+  const colors = colorsFor(people.length);
+  return people.map((p, i) => ({ label: p.name, color: colors[i], pic: `/art/v1/mascot/${MOODS[i % MOODS.length]}.webp` }));
+}
+
+/** Which landing sound a slice gets. */
+export function soundOf(s: Pick<Slice, "id" | "kind">): "drink" | "all" | "pick" | "safe" | "truth" | "dare" | "again" | "custom" {
+  if (s.kind === "drink") return s.id === "all" ? "all" : s.id === "pick" ? "pick" : "drink";
+  return s.kind;
 }

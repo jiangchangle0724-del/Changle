@@ -1,0 +1,213 @@
+/*
+ * 命运转盘 · what stands round the wheel (wheel/parts.tsx): the big button, the wheel's name under
+ * it, the card and the names that come up over its foot. While the eye is in close (a spin, and
+ * until its turn is over) the people, the name and the button step aside.
+ */
+
+/* ---------- the big button ---------- */
+.wheel-go {
+  position: relative;
+  min-height: 60px;
+  overflow: hidden;
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    opacity var(--dur-enter) var(--ease-out);
+}
+.wheel-go-words {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+}
+.wheel-go-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.72;
+}
+.wheel-go-say {
+  flex: none;
+}
+/* held down: it fills up while the wheel winds back */
+.wheel-go::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--gel-amber), var(--gel-pink));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.wheel-go.is-winding {
+  transform: scale(0.97);
+}
+.wheel-go.is-winding::before {
+  transform: scaleX(1);
+  transition: transform 900ms linear;
+}
+
+/* ---------- the wheel's name: the way to another one ---------- */
+.wheel-pick {
+  display: flex;
+  justify-content: center;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.wheel-pick-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--moon) 9%, transparent);
+  color: var(--color-text);
+  font: 700 var(--text-sm) / 1 var(--font-body);
+}
+.wheel-pick-name svg {
+  opacity: 0.7;
+}
+.wheel-pick-name:active {
+  background: color-mix(in oklab, var(--moon) 16%, transparent);
+}
+
+/* ---------- in close: only the wheel ---------- */
+.game-screen:has(.wheel-stage.is-close) > .game-roster,
+.wheel-pick.is-away {
+  opacity: 0;
+  pointer-events: none;
+}
+.game-roster {
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.game-screen:has(.wheel-stage.is-close) > .game-actions:has(.wheel-go) {
+  opacity: 0;
+  pointer-events: none;
+}
+.game-screen:has(.wheel-stage) > .game-actions {
+  background: none;
+  margin-top: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+
+/* the card's two buttons stand on the night, not on the wheel */
+.game-screen:has(.wheel-card) > .game-actions {
+  background: linear-gradient(to top, var(--color-bg) 78%, transparent);
+}
+
+/* nobody has to wait for the show */
+.wheel-skip {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+}
+
+/* ---------- one line over the foot of the wheel ---------- */
+.wheel-toast {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  z-index: 3;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 82%, transparent);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+/* ---------- the card, and the names ---------- */
+.wheel-over {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--r-sheet);
+  text-align: center;
+}
+.wheel-card {
+  padding-block: var(--space-4) var(--space-6);
+  background: linear-gradient(180deg, #ffffff, #efeafc);
+  color: var(--night);
+  box-shadow:
+    0 0 0 4px var(--slice, var(--gel)),
+    0 0 60px -6px var(--slice, var(--gel)),
+    0 30px 60px -20px rgba(6, 3, 20, 0.8);
+}
+.wheel-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  margin: 0;
+  font-weight: 800;
+}
+.wheel-card-kind {
+  flex: none;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  background: var(--slice, var(--gel));
+  font: 800 var(--text-md) / 1.2 var(--font-display);
+}
+.wheel-card-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-lg);
+}
+.wheel-card-text {
+  margin: 0;
+  font-size: clamp(1.375rem, 6.4vw, 1.875rem);
+  font-weight: 800;
+  line-height: 1.38;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.wheel-card-no {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading);
+  opacity: 0.72;
+}
+.wheel-ask {
+  background: color-mix(in oklab, var(--color-surface) 94%, var(--slice, var(--gel)));
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--slice, var(--gel)) 60%, transparent),
+    0 30px 60px -20px rgba(6, 3, 20, 0.8);
+}
+.wheel-ask-title {
+  margin: 0;
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  overflow-wrap: anywhere;
+}
+.wheel-ask .picker {
+  justify-content: center;
+}
+.wheel-fate {
+  width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel-go,
+  .wheel-go.is-winding::before,
+  .wheel-pick,
+  .game-roster,
+  .game-screen:has(.wheel-stage) > .game-actions {
+    transition: none;
+  }
+}

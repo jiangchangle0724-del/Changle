@@ -368,6 +368,16 @@ export function presetOf(list: readonly WheelSliceLike[]): Preset["id"] | null {
   return null;
 }
 
+const sameWheel = (a: readonly WheelSliceLike[], b: readonly WheelSliceLike[]) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.kind === b[i].kind && x.label.zh === b[i].label.zh && x.label.en === b[i].label.en);
+
+/** What the wheel on the screen is called: a ready-made one, one this phone keeps, or just the table's own. */
+export function wheelName(list: readonly WheelSliceLike[]): T {
+  const ready = PRESETS.find((p) => p.id === presetOf(list));
+  if (ready) return { zh: `${ready.name.zh}转盘`, en: `${ready.name.en} wheel` };
+  const mine = loadSavedWheels().find((w) => sameWheel(w.slices, list));
+  return mine ? { zh: mine.name, en: mine.name } : { zh: "我们的转盘", en: "Our own wheel" };
+}
+
 /* ------------------------------------------------------------------ the editor */
 
 /**

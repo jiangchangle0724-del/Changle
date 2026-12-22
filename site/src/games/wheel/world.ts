@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { BULBS, type Look } from "./engine";
+import { BULBS, OUTER, type Painter } from "./engine";
+import type { Spot } from "./face";
 import type { Ring } from "./spin";
 
 /**
@@ -12,8 +13,6 @@ import type { Ring } from "./spin";
  * The disc's radius is 1, the middle of the wheel is the origin, and it faces +z.
  */
 
-/** the whole wheel with its frame, in disc radii */
-export const OUTER = 1.2;
 const PEG_R = 1.0;
 const BULB_R = 1.092;
 const PIVOT = 1.135;
@@ -24,23 +23,11 @@ const DOME = 0.05;
 const DEG = Math.PI / 180;
 const FOV = 34;
 
-export type World = {
-  resize(w: number, h: number, dpr: number): void;
-  /** where the wheel sits in the canvas, in its pixels: the middle, and the radius out to the frame's edge; the room's own colour */
-  place(x: number, y: number, r: number): void;
-  setGel(hex: string): void;
-  setFace(face: HTMLCanvasElement, ring: Ring, colors: readonly string[]): void;
-  /** 骰子团子 on the hub, as it looks now: from the front, and looking up at the flapper */
-  setHost(front: HTMLImageElement | null, up: HTMLImageElement | null): void;
-  /** the toy that jumps off the slice when it lands */
-  setPop(img: CanvasImageSource | null): void;
-  /** a handful of sparks from under the flapper */
-  sparks(color: string, n: number, power: number): void;
-  render(look: Look, dt: number): void;
-  /** true while sparks are still flying */
-  busy(): boolean;
+/** (the checks also ask what a frame costs) */
+export type World = Painter & {
+  /** get everything onto the graphics chip before the first frame, without holding the page up */
+  warm(): Promise<unknown>;
   info(): { calls: number; tris: number };
-  dispose(): void;
 };
 
 /** A soft round spot: the bulbs' halos, the glow, the shadows. */
@@ -203,7 +190,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   key.position.set(-2.4, 3.6, 5);
   scene.add(key, new THREE.HemisphereLight("#e6e0ff", "#6a55b0", 1.0));
 
-  const gold = new THREE.MeshStandardMaterial({ color: "#ffc45a", metalness: 1, roughness: 0.24 });
+  // a little light of its own, so the side away from the lamps stays gold instead of going brown
+  const gold = new THREE.MeshStandardMaterial({ color: "#ffd070", metalness: 1, roughness: 0.23, envMapIntensity: 1.5, emissive: "#b8701a", emissiveIntensity: 0.42 });
   const lacquer = new THREE.MeshPhysicalMaterial({ color: "#2f1c70", roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.1 });
   const picture = (more: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...more });
   const added = (map: THREE.Texture) => picture({ map, blending: THREE.AdditiveBlending });
@@ -223,6 +211,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       256,
     ),
   );
+  glowMat.dithering = true;
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), glowMat);
   glow.position.z = -0.5;
   glow.renderOrder = -10;
@@ -250,22 +239,28 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const flipper = new THREE.Group();
   flipper.add(disc);
   scene.add(flipper);
-  const light = { a: { value: 0 }, half: { value: 0 }, k: { value: 0 } };
+  const light = { a: { value: 0 }, half: { value: 0 }, k: { value: 0 }, spot: { value: new THREE.Vector2(0.5, 0.3) }, tint: { value: new THREE.Color() }, pop: { value: 0 } };
   const faceMat = new THREE.MeshPhysicalMaterial({ roughness: 0.5, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.12, envMapIntensity: 0.32, emissive: "#ffffff", emissiveIntensity: 0.34 });
   faceMat.onBeforeCompile = (sh) => {
     // the slice that landed comes up and the others go down, inside the picture itself: no seams, and it follows the dome
     sh.uniforms.uLitA = light.a;
     sh.uniforms.uLitHalf = light.half;
     sh.uniforms.uLitK = light.k;
+    sh.uniforms.uSpot = light.spot;
+    sh.uniforms.uTint = light.tint;
+    sh.uniforms.uPop = light.pop;
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uLitA;\nuniform float uLitHalf;\nuniform float uLitK;")
+      .replace("#include <common>", "#include <common>\nuniform float uLitA;\nuniform float uLitHalf;\nuniform float uLitK;\nuniform float uPop;\nuniform vec2 uSpot;\nuniform vec3 uTint;")
       .replace(
         "#include <opaque_fragment>",
         `if (uLitK > 0.0) {
           vec2 p = vMapUv - 0.5;
           float d = abs(mod(atan(p.x, p.y) - uLitA + 9.42477796, 6.28318531) - 3.14159265);
           float on = smoothstep(uLitHalf + 0.004, uLitHalf - 0.004, d);
-          outgoingLight = mix(outgoingLight, mix(outgoingLight * 0.3, outgoingLight * 1.16 + 0.05, on), uLitK);
+          // where the toy was, once it has jumped off: the slice's own colour, a little brighter
+          float gone = smoothstep(0.62, 0.4, length(p - 0.5 * uSpot.x * vec2(sin(uLitA), cos(uLitA))) / (0.5 * uSpot.y)) * on * uPop;
+          outgoingLight = mix(outgoingLight, uTint * 1.08 + 0.05, gone);
+          outgoingLight = mix(outgoingLight, mix(outgoingLight * 0.3, outgoingLight * 1.2, on), uLitK);
         }
         #include <opaque_fragment>`,
       );
@@ -288,6 +283,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   let walls: THREE.InstancedMesh | null = null;
   let ringNow: Ring | null = null;
   let tint: readonly string[] = [];
+  let toys: readonly Spot[] = [];
   let gel = "#5b9bff";
   const glowNow = new THREE.Color(gel);
 
@@ -372,9 +368,9 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   hubRing.position.z = 0.07;
   hub.add(hubRing);
   const hostMats = [picture({ visible: false }), picture({ visible: false })];
-  const hostGeo = new THREE.PlaneGeometry(1.02, 1.02);
+  const hostGeo = new THREE.PlaneGeometry(0.94, 0.94);
   // squashes toward its feet, which are this far under the picture's middle
-  hostGeo.translate(0, 0.21, 0);
+  hostGeo.translate(0, 0.194, 0);
   const hosts = hostMats.map((m, i) => {
     const o = new THREE.Mesh(hostGeo, m);
     o.renderOrder = 6 + i;
@@ -386,9 +382,9 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const flap = new THREE.Group();
   flap.position.set(0, PIVOT, 0.1);
   scene.add(flap);
-  const bezel = new THREE.Mesh(new THREE.ExtrudeGeometry(drop(0.078, 0.082, 0.2), { depth: 0.016, bevelEnabled: true, bevelSize: 0.011, bevelThickness: 0.011, bevelSegments: 5, curveSegments: 26 }), gold);
+  const bezel = new THREE.Mesh(new THREE.ExtrudeGeometry(drop(0.078, 0.082, 0.19), { depth: 0.016, bevelEnabled: true, bevelSize: 0.011, bevelThickness: 0.011, bevelSegments: 5, curveSegments: 26 }), gold);
   const body = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(drop(0.063, 0.067, 0.172), { depth: 0.014, bevelEnabled: true, bevelSize: 0.009, bevelThickness: 0.013, bevelSegments: 6, curveSegments: 26 }),
+    new THREE.ExtrudeGeometry(drop(0.064, 0.068, 0.164), { depth: 0.014, bevelEnabled: true, bevelSize: 0.009, bevelThickness: 0.013, bevelSegments: 6, curveSegments: 26 }),
     new THREE.MeshPhysicalMaterial({ color: "#fdf7ff", roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, emissive: "#ffe9f4", emissiveIntensity: 0.14 }),
   );
   body.position.z = 0.023;
@@ -437,19 +433,25 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   let pr = 1;
   const at = new THREE.Vector3();
   const aim = new THREE.Vector3();
-  const texOf = (img: CanvasImageSource | null) => {
-    if (!img) return null;
+  const texOf = (img: CanvasImageSource) => {
     const t = new THREE.Texture(img as HTMLImageElement);
     t.colorSpace = THREE.SRGBColorSpace;
     t.needsUpdate = true;
     return t;
   };
+  // no picture yet is an empty one: a material that gains its first picture later would have to be
+  // built again, in the middle of a landing
+  const blank = document.createElement("canvas");
+  blank.width = blank.height = 4;
   const wear = (m: THREE.MeshBasicMaterial, img: CanvasImageSource | null) => {
     m.map?.dispose();
-    m.map = texOf(img);
+    m.map = texOf(img ?? blank);
     m.visible = !!img;
-    m.needsUpdate = true;
   };
+  for (const m of [...hostMats, popMat]) wear(m, null);
+  faceMat.map = faceMat.emissiveMap = texOf(blank);
+  bits.setColorAt(0, color.set("#ffffff"));
+  lamps.setColorAt(0, color.set("#000000"));
 
   return {
     resize(w, h, dpr) {
@@ -467,15 +469,15 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     setGel(hex) {
       gel = hex;
     },
-    setFace(source, ring, colors) {
+    setFace(source, ring, colors, spots) {
       tint = colors;
+      toys = spots;
       faceMat.map?.dispose();
       const tex = new THREE.CanvasTexture(source);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       faceMat.map = tex;
       faceMat.emissiveMap = tex;
-      faceMat.needsUpdate = true;
       ringNow = ring;
       for (const o of [pegs, walls]) {
         o?.removeFromParent();
@@ -526,7 +528,11 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       if (look.lit && ringNow) {
         light.a.value = ringNow.mid[look.lit.i] * DEG;
         light.half.value = (ringNow.wide[look.lit.i] / 2) * DEG;
+        const toy = toys[look.lit.i] ?? { y: 0.5, d: 0.4 };
+        light.spot.value.set(toy.y, Math.max(0.05, toy.d));
+        light.tint.value.set(tint[look.lit.i] ?? "#ffffff");
       }
+      light.pop.value = popMat.visible ? Math.min(1, look.pop * 5) : 0;
 
       // the whole wheel: far back, straight on, the wheel's middle at (px, py) and its frame pr wide.
       // up close: a little above the flapper, looking down along the disc
@@ -543,7 +549,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       for (const [i, o] of hosts.entries()) {
         o.visible = hostMats[i].visible && (i ? look.up > 0.01 : look.up < 0.99);
         hostMats[i].opacity = i ? look.up : 1 - look.up;
-        o.position.set(0, -0.165, 0.32);
+        o.position.set(0, -0.152, 0.32);
         o.quaternion.copy(eye.quaternion);
         o.rotateZ(look.lean);
         const s = (i ? 0.94 : 1) * (1 + 0.04 * k);
@@ -552,10 +558,12 @@ export function createWorld(canvas: HTMLCanvasElement): World {
 
       pop.visible = popMat.visible && look.pop > 0.001;
       if (pop.visible) {
+        // straight toward the eye, so it stays over its slice and only grows: 骰子团子 seems to hold it up
         const p = look.pop;
-        pop.position.set(0, 0.56 - 0.1 * p, 0.08 + 0.75 * p);
+        const toy = toys[look.lit?.i ?? 0] ?? { y: 0.5, d: 0.4 };
+        pop.position.set(0, toy.y + (0.38 - toy.y) * p, 0.06).lerp(eye.position, 0.3 * p);
         pop.quaternion.copy(eye.quaternion);
-        pop.scale.setScalar(0.36 + 0.34 * p);
+        pop.scale.setScalar(toy.d + (0.52 - toy.d) * p);
         popMat.opacity = Math.min(1, p * 6);
       }
 
@@ -596,6 +604,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       renderer.render(scene, eye);
     },
     busy: () => flying.length > 0,
+    warm: () => renderer.compileAsync(scene, eye),
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     dispose() {
       scene.traverse((o) => {

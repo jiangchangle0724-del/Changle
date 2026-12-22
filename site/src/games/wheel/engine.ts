@@ -1,3 +1,4 @@
+import type { Spot } from "./face";
 import { DISC, mod, near, turn, under, type Ring, type Turn } from "./spin";
 
 /**
@@ -40,6 +41,32 @@ export type Look = {
   /** seconds, for whatever drifts */
   t: number;
 };
+/**
+ * Whatever draws the wheel: three.js (world.ts), or a flat canvas where there's no graphics chip
+ * (flat.ts). Both sit at the same place in the page, so one can take over from the other mid-game.
+ */
+export type Painter = {
+  resize(w: number, h: number, dpr: number): void;
+  /** where the wheel sits in the canvas, in its pixels: the middle, and the radius out to the frame's edge */
+  place(x: number, y: number, r: number): void;
+  /** the room's own colour */
+  setGel(hex: string): void;
+  /** the picture on the disc, and where each slice's toy is on it */
+  setFace(face: HTMLCanvasElement, ring: Ring, colors: readonly string[], spots: readonly Spot[]): void;
+  /** 骰子团子 on the hub, as it looks now: from the front, and looking up at the flapper */
+  setHost(front: HTMLImageElement | null, up: HTMLImageElement | null): void;
+  /** the toy that jumps off the slice when it lands */
+  setPop(img: CanvasImageSource | null): void;
+  /** a handful of sparks from under the flapper */
+  sparks(color: string, n: number, power: number): void;
+  render(look: Look, dt: number): void;
+  /** true while sparks are still flying */
+  busy(): boolean;
+  dispose(): void;
+};
+/** the whole wheel with its frame, in disc radii */
+export const OUTER = 1.2;
+
 export type Mood = "idle" | "blink" | "left" | "right" | "wave" | "cheer" | "dizzy" | "wow";
 
 export type Cue = {
@@ -60,6 +87,8 @@ export const MIN_TRAVEL = 270;
 /** A finger's speed counts for a bit more than it is, so a normal flick is a good spin. */
 const LIFT = 1.45;
 const TOP_SPEED = 2300;
+/** the disc turning over (ms) */
+const FLIP = 620;
 /** how long the wheel's own light show goes on after it lands (s) */
 const SHOW = 1.6;
 
@@ -125,6 +154,10 @@ class Ringing {
   get moving() {
     return this.x !== this.to || this.v !== 0;
   }
+  jump(x: number) {
+    this.x = this.to = x;
+    this.v = 0;
+  }
 }
 
 type State =
@@ -154,11 +187,14 @@ export class Wheel {
   private up = new Follow(0, 0, 0.16);
   private glow = new Follow(0.32, 0.32, 0.3);
   private bulbs = new Float32Array(BULBS);
-  private mood: Mood = "idle";
+  /** what 骰子团子 is up to, and whether it can't bear to look (the last moments of a spin) */
+  mood: Mood = "idle";
+  hiding = false;
+  /** sparks asked for and not yet drawn */
+  bursts: { color: string; n: number; power: number }[] = [];
   private moodUntil = 0;
   private blinkAt = 3;
-  private flipAt = -99;
-  private flipMid: (() => void) | null = null;
+  private turning: { at: number; mid: (() => void) | null } | null = null;
   private last = 0;
   private charge = 0;
   private charging = false;
@@ -173,6 +209,13 @@ export class Wheel {
   get slice() {
     return under(this.ring, this.turned);
   }
+  /** the slice that is lit, while it is */
+  get landed() {
+    return this.litK.to ? this.litI : null;
+  }
+  get flipping() {
+    return this.turning !== null;
+  }
   get spinning() {
     return this.state.k === "run" && this.state.real;
   }
@@ -183,6 +226,11 @@ export class Wheel {
     if (this.state.k !== "rest") this.state = { k: "rest" };
     if (slice !== undefined) this.turned = -ring.mid[Math.min(slice, ring.mid.length - 1)];
     this.rub = { held: -1, side: 0 };
+    if (this.litI !== null && this.litI >= ring.mid.length) {
+      this.litI = null;
+      this.litK.jump(0);
+      this.popped.jump(0);
+    }
   }
 
   /** Sit at this angle at once, with nothing said (a game picked up again, a phone arriving mid-game). */
@@ -195,7 +243,7 @@ export class Wheel {
   /* ---------- the hand ---------- */
 
   grab(now: number) {
-    if (this.spinning) return false;
+    if (this.spinning || this.turning) return false;
     this.state = { k: "hand", trail: [{ t: now, a: this.turned }], went: 0 };
     this.stirred = now;
     return true;
@@ -253,12 +301,12 @@ export class Wheel {
 
   /* ---------- spinning ---------- */
 
-  /** Let it go at this speed (deg/s). Real only if it gets round far enough. */
-  fling(speed: number, now: number): Turn {
+  /** Let it go at this speed (deg/s). Real only if it gets round far enough. `quiet`: nobody did it, so nobody is told to push harder. */
+  fling(speed: number, now: number, quiet = false): Turn {
     const t = turn(this.ring, this.turned, speed);
     const real = Math.abs(t.to - t.from) >= MIN_TRAVEL;
     this.run(t, real, now);
-    if (!real && Math.abs(speed) > 30) this.cue.nudge?.();
+    if (!real && !quiet && Math.abs(speed) > 30) this.cue.nudge?.();
     return t;
   }
 
@@ -286,8 +334,12 @@ export class Wheel {
     this.litI = i;
     this.litK.to = 1;
     if (!show) this.litK.jump(1);
-    this.landedAt = show ? now / 1000 : -99;
+    this.landedAt = show && !this.still ? now / 1000 : -99;
     this.popped.to = show ? 1 : 0;
+    if (this.still) {
+      this.litK.jump(1);
+      this.popped.x = this.popped.to;
+    }
     this.stirred = now;
   }
   unlight() {
@@ -303,6 +355,9 @@ export class Wheel {
     this.mood = m;
     this.moodUntil = ms ? this.last + ms : 0;
   }
+  burst(color: string, n: number, power = 1) {
+    if (!this.still) this.bursts.push({ color, n, power });
+  }
   poke(now: number) {
     this.sq.v += 6;
     this.stirred = now;
@@ -315,8 +370,7 @@ export class Wheel {
       this.cue.flipped?.();
       return;
     }
-    this.flipAt = now / 1000;
-    this.flipMid = mid;
+    this.turning = { at: now, mid };
     this.stirred = now;
     this.sq.v -= 4;
   }
@@ -341,8 +395,7 @@ export class Wheel {
       this.flap.moving ||
       this.sq.moving ||
       this.up.moving ||
-      this.flipMid !== null ||
-      now / 1000 - this.flipAt < 0.8 ||
+      this.turning !== null ||
       now / 1000 - this.landedAt < SHOW ||
       now - this.stirred < 400
     );
@@ -351,7 +404,8 @@ export class Wheel {
   frame(now: number): Look {
     const dt = clamp((now - this.last) / 1000, 0, 0.05);
     this.last = now;
-    const t = now / 1000;
+    // (reduced motion: nothing drifts, winks or blinks either)
+    const t = this.still ? 0 : now / 1000;
     let speed = 0;
     let bend: number | null = null;
     const s = this.state;
@@ -380,6 +434,7 @@ export class Wheel {
         this.near.to = this.zoom * (0.9 * ease((at - 0.12) / 0.5) + 0.1 * ease(1 - left / 1.8));
         this.up.to = this.zoom ? ease((at - 0.35) / 0.4) : 0;
         this.leaning.to = clamp(-speed / 2600, -0.3, 0.3);
+        this.hiding = left < 1.5 && left > 0.12;
       }
     } else if (s.k === "hand") {
       if (this.rub.side) bend = near(this.ring.peg[this.rub.held] + this.turned) + this.rub.side * DISC.meet;
@@ -419,18 +474,20 @@ export class Wheel {
 
     // turning over
     let flip = 0;
-    const f = (t - this.flipAt) / 0.62;
-    if (f < 1) {
+    if (this.turning) {
+      const f = (now - this.turning.at) / FLIP;
       const k = ease(f);
-      if (k >= 0.5 && this.flipMid) {
-        const mid = this.flipMid;
-        this.flipMid = null;
+      if (k >= 0.5 && this.turning.mid) {
+        const mid = this.turning.mid;
+        this.turning.mid = null;
         mid();
       }
-      flip = this.flipMid ? k : k - 1;
-    } else if (this.flipAt > 0 && !this.flipMid && f < 1.5 && this.flipAt !== -99) {
-      this.flipAt = -99;
-      this.cue.flipped?.();
+      flip = this.turning.mid ? k : k - 1;
+      if (f >= 1) {
+        flip = 0;
+        this.turning = null;
+        this.cue.flipped?.();
+      }
     }
 
     this.shine(t, speed);
@@ -467,6 +524,7 @@ export class Wheel {
     this.rub = { held: -1, side: 0 };
     this.state = { k: "rest" };
     this.leaning.to = 0;
+    this.hiding = false;
     if (s.real) {
       this.near.to = this.still ? 0 : this.zoom * 1.05;
       this.cue.land?.(s.turn.index);

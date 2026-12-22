@@ -8,10 +8,13 @@ import type { Ring } from "./spin";
 
 export type FaceSlice = { label: string; color: string; toy: CanvasImageSource | null };
 
+/** Where a slice's toy sits: how far out from the middle, and how big (radii). */
+export type Spot = { y: number; d: number };
+
 const DEG = Math.PI / 180;
 const NIGHT = "#0e0c22";
 /** the words' ring and the toy's, in radii */
-const WORDS = 0.825;
+const WORDS = 0.805;
 const LINE = 1.08;
 
 /** A full-width character: Chinese, Japanese, Korean, full-width punctuation. */
@@ -21,26 +24,41 @@ const WIDE = /[ᄀ-ᅟ⺀-〿ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏�
 export function linesOf(text: string, max: number): string[][] {
   const out: string[][] = [[text]];
   if (max < 2) return out;
-  const words = text.split(/\s+/).filter(Boolean);
-  if (words.length > 1) {
-    for (let n = 2; n <= Math.min(max, words.length); n++) {
-      // every way to put the breaks; there are never many words on a slice
-      const cut = (from: number, left: number): string[][] => {
-        if (left === 1) return [[words.slice(from).join(" ")]];
-        const all: string[][] = [];
-        for (let k = from + 1; k <= words.length - left + 1; k++) for (const rest of cut(k, left - 1)) all.push([words.slice(from, k).join(" "), ...rest]);
-        return all;
-      };
-      out.push(...cut(0, n));
-    }
-  } else if (WIDE.test(text)) {
-    const chars = Array.from(text);
-    for (let n = 2; n <= Math.min(max, Math.floor(chars.length / 2)); n++) {
-      const per = Math.ceil(chars.length / n);
-      out.push(Array.from({ length: n }, (_, i) => chars.slice(i * per, (i + 1) * per).join("")).filter(Boolean));
-    }
+  const latin = text.split(/\s+/).filter(Boolean);
+  if (latin.length > 1) {
+    for (let n = 2; n <= Math.min(max, latin.length); n++) out.push(...cuts(latin, n, " "));
+  } else if (!WIDE.test(text)) {
+    // one long word: with a hyphen, as near the middle as it can
+    const k = Math.ceil(text.length / 2);
+    if (text.length > 8) out.push([`${text.slice(0, k)}-`, text.slice(k)]);
+  } else if (Array.from(text).length > 3) {
+    const parts = bits(text);
+    for (let n = 2; n <= Math.min(max, parts.length); n++) out.push(...cuts(parts, n, ""));
   }
   return out;
+}
+
+/** Every way to put a list on `n` lines, in order. (There are never many words on a slice.) */
+function cuts(parts: readonly string[], n: number, glue: string, from = 0): string[][] {
+  if (n === 1) return [[parts.slice(from).join(glue)]];
+  const all: string[][] = [];
+  for (let k = from + 1; k <= parts.length - n + 1; k++) for (const rest of cuts(parts, n - 1, glue, k)) all.push([parts.slice(from, k).join(glue), ...rest]);
+  return all;
+}
+
+/** Chinese in words where the browser knows them (指定 · 一人 · 喝), else in single characters. */
+let words: { segment(s: string): Iterable<{ segment: string }> } | null | undefined;
+function bits(text: string): string[] {
+  if (words === undefined) {
+    try {
+      words = new Intl.Segmenter("zh", { granularity: "word" });
+    } catch {
+      words = null;
+    }
+  }
+  const list = words ? Array.from(words.segment(text), (x) => x.segment) : Array.from(text);
+  // no line starts with a full stop or a closing bracket
+  return list.reduce<string[]>((all, x) => (all.length && /^[\p{P}\s]+$/u.test(x) ? [...all.slice(0, -1), all[all.length - 1] + x] : [...all, x]), []);
 }
 
 /** The biggest the label can be on a slice this wide, and how it breaks. Sizes are in radii. */
@@ -57,7 +75,7 @@ export function fit(text: string, wide: number, measure: (s: string) => number):
       size = Math.min(size, room(at - size * 0.45) / Math.max(0.001, measure(l)));
     });
     // one more line only when it buys clearly bigger words
-    if (size > best.size * (lines.length > best.lines.length ? 1.12 : 1)) best = { size, lines };
+    if (size > best.size * (lines.length > best.lines.length ? (lines.length > 2 ? 1.3 : 1.12) : 1)) best = { size, lines };
   }
   return best;
 }
@@ -68,7 +86,8 @@ const mix = (a: string, b: string, k: number) => {
   return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(",")})`;
 };
 
-export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonly FaceSlice[], font: string, size = 2048) {
+export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonly FaceSlice[], font: string, size = 2048): Spot[] {
+  const spots: Spot[] = [];
   canvas.width = canvas.height = size;
   const g = canvas.getContext("2d")!;
   const R = size / 2;
@@ -122,6 +141,7 @@ export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonl
     g.textBaseline = "middle";
     g.font = `800 ${em * R}px ${font}`;
     lines.forEach((l, k) => g.fillText(l, 0, -(WORDS - k * em * LINE) * R));
+    spots.push({ y: 0.5, d: 0 });
     if (s.toy) {
       const foot = WORDS - (lines.length - 1) * em * LINE - em * 0.62;
       const half = Math.min(wide, 120) / 2;
@@ -129,6 +149,7 @@ export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonl
       let d = Math.min(0.52, (foot - 0.2) * 1.12);
       for (let k = 0; k < 8; k++) d = Math.min(d, 2 * (foot - d * 0.62) * Math.tan(half * DEG) * 1.4);
       const y = foot - d / 2 - 0.004;
+      spots[i] = { y, d };
       g.shadowColor = "rgba(10,6,30,.42)";
       g.shadowBlur = R * 0.028;
       g.shadowOffsetY = R * 0.012;
@@ -137,4 +158,5 @@ export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonl
     g.restore();
   });
   g.restore();
+  return spots;
 }
