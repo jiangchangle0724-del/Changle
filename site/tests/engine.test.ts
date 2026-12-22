@@ -42,6 +42,7 @@ import { FIRST_TIME_TIPS as DRAMA_TIPS, GENERIC_BEATS as DRAMA_GENERIC_BEATS, GU
 import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NAME as DRAMA_CSET_NAME } from "../src/data/dramaClassics";
 import { DRAWN_ART as DRAMA_DRAWN_ART } from "../src/data/dramaArt";
 import { INNOCENT as DRAMA_INNOCENT, SCRIPTS as DRAMA_SCRIPTS } from "../src/data/dramaScripts";
+import { MORE_SCRIPTS as DRAMA_MORE_SCRIPTS } from "../src/data/dramaScripts2";
 import { SCRIPTED as DRAMA_SCRIPTED } from "../src/data/dramaScriptIds";
 import { READ_DRESS as DRAMA_READ_DRESS, READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
 import { CLASSIC_MOOD as DRAMA_CLASSIC_MOOD, MOODS as DRAMA_MOODS, READ_MOOD as DRAMA_READ_MOOD, SCENE_MOOD as DRAMA_SCENE_MOOD } from "../src/data/dramaMusic";
@@ -5503,7 +5504,8 @@ test("drama: scenes written at the table and from the public library", () => {
   ok(t.view<V>("p0").mine.length === 1, "a played scene can't be taken back");
   // the rest of the night: the library's scene comes up among the built-in ones
   let seen = false;
-  for (let r = 0; r < 30 && !seen; r++) {
+  // (a 新手 table plays every scene that has lines first, and since Dec 22 that's all of them it may play)
+  for (let r = 0; r < 90 && !seen; r++) {
     t.g("p0", "skip");
     seen = t.view<V>("p0").scene?.title.en === "Library cake";
   }
@@ -6503,6 +6505,9 @@ test("drama: 新手 scripts: one per role, four steps each, both languages, shor
   const ids = Object.keys(DRAMA_SCRIPTS);
   ok([...DRAMA_SCRIPTED].sort().join() === [...ids].sort().join(), "dramaScriptIds.ts lists the scenes with lines, no more and no fewer");
   ok(ids.length >= 10, `${ids.length} scenes have a 新手 script`);
+  // since Dec 22: a 新手 table that hasn't asked for spicy never has to make it up
+  const bare = DRAMA_SCENES.filter((x) => x.level === "all" && !(x.id in DRAMA_SCRIPTS)).map((x) => x.id);
+  ok(!bare.length, `every scene for everyone comes with its lines (${bare.join(", ")})`);
   ok(DRAMA_INNOCENT.length === 2 && DRAMA_INNOCENT.every((x) => fine(x, 60)), "and two things for everyone innocent, in both languages");
   for (const id of ids) {
     const sc = DRAMA_SCENES.find((x) => x.id === id);
@@ -6519,6 +6524,12 @@ test("drama: 新手 scripts: one per role, four steps each, both languages, shor
     const maybe = sc.roles.slice(min).map((r) => r.name.zh);
     const names = sp.roles.slice(0, min).flatMap((r) => [r.trait, ...r.steps.flatMap((st) => [st.say, st.ask])]).map((x) => x.zh);
     ok(maybe.every((n) => names.every((line) => !line.includes(n))), `${id}: the roles always on stage never name one that may not be`);
+    // whoever a question calls by name hears it, whether everyone is on stage or only some
+    if (id in DRAMA_MORE_SCRIPTS && sc.roles.length > 2) {
+      const cast = sc.roles.map((r, i) => ({ pid: `r${i}`, role: r.name })) as V<"drama">["cast"];
+      const lost = sp.roles.flatMap((r, i) => r.steps.slice(0, 3).filter((st) => [Math.max(min, i + 1), cast.length].some((n) => !dramaAskedOf(st.ask, cast.slice(0, n), `r${i}`))).map((st) => st.ask.zh));
+      ok(!lost.length, `${id}: each question in the first three steps finds the person it's for (${lost.join(" / ")})`);
+    }
   }
 });
 
