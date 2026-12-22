@@ -81,16 +81,18 @@ function startOf(by: ReportBy, now: number, spans: number): string {
   return shift(periodOf(vancouverDay(now), by), by, 1 - spans * REPORT_SPAN[by]);
 }
 
+/** The periods a report shows now, by their first days, oldest first; the first day of the same number before them; and which of them a day is in. */
+export function stretchesOf(by: ReportBy, now: number): { today: string; first: string; since: string; starts: string[]; startOf: (day: string) => string } {
+  const first = startOf(by, now, 1);
+  return { today: vancouverDay(now), first, since: startOf(by, now, 2), starts: Array.from({ length: REPORT_SPAN[by] }, (_, i) => shift(first, by, i)), startOf: (day) => periodOf(day, by) };
+}
+
 export const reportFrom = (by: ReportBy, now: number): number => vancouverTime(startOf(by, now, 1), 0);
 export const reportSince = (by: ReportBy, now: number): number => vancouverTime(startOf(by, now, 2), 0);
 
 export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number): Report {
-  const today = vancouverDay(now);
-  const first = startOf(by, now, 1);
-  const since = startOf(by, now, 2);
-  const periods = Array.from({ length: REPORT_SPAN[by] }, (_, i) => ({
-    day: shift(first, by, i), sales: 0, orders: 0,
-  }));
+  const { today, first, since, starts } = stretchesOf(by, now);
+  const periods = starts.map(day => ({ day, sales: 0, orders: 0 }));
   const byDay = new Map(periods.map(period => [period.day, period]));
   const total = { sales: 0, orders: 0, paid: 0, off: 0, refunded: 0, fee: 0, cancelled: 0 };
   const before = { sales: 0, orders: 0 };
@@ -121,26 +123,26 @@ export const averageOf = (sales: number, orders: number): number => orders ? Mat
 export const changeOf = (sales: number, before: number): number | null =>
   before ? Math.round(((sales - before) / before) * 100) : null;
 
-const money = (cents: number): string => (cents / 100).toFixed(2);
+export const moneyCell = (cents: number): string => (cents / 100).toFixed(2);
 const text = (value: string): string => /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 
 function field(value: string): string {
   return /[,"\n\r]|^ | $/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-function csv(headers: readonly string[], rows: string[][]): string {
+export function csv(headers: readonly string[], rows: string[][]): string {
   return "\uFEFF" + [headers, ...rows].map(row => row.map(field).join(",")).join("\r\n") + "\r\n";
 }
 
 export function periodsCsv(report: Report, words: ReportWords): string {
   return csv(words.periods, report.periods.map(({ day, orders, sales }) => [
     report.by === "month" ? day.slice(0, 7) : day,
-    String(orders), money(sales), money(averageOf(sales, orders)),
+    String(orders), moneyCell(sales), moneyCell(averageOf(sales, orders)),
   ]));
 }
 
 export function goodsCsv(goods: readonly ReportGood[], words: ReportWords): string {
   return csv(words.goods, goods.map(good => [
-    text(good.name), words.unit[good.unit], quantity(good.unit, good.qty), String(good.orders), money(good.amount),
+    text(good.name), words.unit[good.unit], quantity(good.unit, good.qty), String(good.orders), moneyCell(good.amount),
   ]));
 }

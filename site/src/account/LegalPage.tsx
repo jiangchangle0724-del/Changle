@@ -37,6 +37,13 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
         "Stripe：买会员时。卡号直接给它，我们看不到。",
       ],
     ],
+    [
+      "放的歌来自 YouTube",
+      [
+        "打碟这些放歌的地方，用的是 YouTube 的服务（YouTube API Services）。搜歌时，你打的字会送到 YouTube；歌的封面从 YouTube 拿；视频在电视上的 YouTube 播放器里放，它可能在那台电视上存东西。这些按 Google 的隐私政策：https://policies.google.com/privacy",
+        "搜到的结果最多留 28 天，不记是谁搜的。",
+      ],
+    ],
     ["留多久，怎么删", ["账号在，资料就在。在「我的」点「删除账号」，马上删掉；用过 MoneyLens 的等 7 天，怕是别人替你点的。", "领过生日会员的，那个邮箱留一个记号到年底，免得一年领两次。从记号看不出邮箱是什么。", "备份最多再留 30 天。"]],
     ["小工具自己的说明", ["随便：changle.ca/eat/privacy。温村好物：changle.ca/tuan/privacy。MoneyLens 在它自己的页面上。"]],
     ["对我们不满意", ["先写信给我们。还是不满意，可以找 BC 省信息和隐私专员（oipc.bc.ca）。"]],
@@ -65,6 +72,13 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
         "Stripe: buying a membership. Your card goes straight to it; we never see the number.",
       ],
     ],
+    [
+      "Songs come from YouTube",
+      [
+        "DJ Booth and the other places that play songs use YouTube API Services. A search sends your words to YouTube; the songs' pictures come from YouTube; the videos play in YouTube's own player on the TV, which may store things there. That's under Google's Privacy Policy: https://policies.google.com/privacy",
+        "What a search finds is kept 28 days at most, without who asked.",
+      ],
+    ],
     ["How long, and deleting it", ["As long as you have an account. Delete it on your page and it's gone at once; if you've used MoneyLens, after 7 days, in case someone else pressed it.", "If you took the birthday month, a mark of your mailbox stays till the year is out, so it's once a year. Nobody can read the address from it.", "Backups last up to 30 days more."]],
     ["The tools' own notes", ["Whatever's Fine: changle.ca/eat/privacy. Van Finds: changle.ca/tuan/privacy. MoneyLens has its own on its pages."]],
     ["Not happy with us", ["Write to us first. Still not happy? The Information and Privacy Commissioner for British Columbia is at oipc.bc.ca."]],
@@ -85,6 +99,7 @@ const TERMS: { zh: Part[]; en: Part[] } = {
     ],
     ["别捣乱", ["不攻击网站，不绕过次数限制，不去翻别人的资料。发现了漏洞，请先告诉我们，别公开。"]],
     ["工具说的，当参考", ["餐厅几点开、菜里有没有花生、活动改没改期、汇率、AI 说的话，都可能不准。过敏的人点菜前一定再问一次店家。", "温村好物上，钱和货是你和商家之间的事，我们不经手。"]],
+    ["放的歌来自 YouTube", ["打碟这些放歌的地方，用的是 YouTube 的服务。用它们，就是同意 YouTube 的服务条款：https://www.youtube.com/t/terms"]],
     ["会员", ["价钱、怎么取消、怎么退，都写在会员页上。"]],
     ["会变，也会坏", ["网站是一个人做的，会改版，偶尔会停。停掉大的东西，会提前说。", "你在 BC 省法律下的权利，这一页一个也不拿走。"]],
     ["有事写信", ["MAIL"]],
@@ -102,6 +117,7 @@ const TERMS: { zh: Part[]; en: Part[] } = {
     ],
     ["No mischief", ["Don't attack the site, get around its limits or go through other people's data. Found a hole? Tell us first, not the world."]],
     ["The tools are a guide", ["Opening hours, peanuts in a dish, an event's date, a rate, anything an AI says: all can be wrong. If you have an allergy, always ask the restaurant again.", "On Van Finds, the money and the goods are between you and the shop. We never touch either."]],
+    ["Songs come from YouTube", ["DJ Booth and the other places that play songs use YouTube API Services. By using them you agree to YouTube's Terms of Service: https://www.youtube.com/t/terms"]],
     ["Membership", ["Prices, cancelling and refunds are on the membership page."]],
     ["It changes, and it breaks", ["One person makes this. It will change, and now and then stop. Before anything big goes, we'll say so.", "Nothing here takes away a right you have under British Columbia's law."]],
     ["Write to us", ["MAIL"]],
@@ -113,18 +129,20 @@ export function LegalPage({ what, onBack }: { what: "privacy" | "terms"; onBack(
   const zh = lang === "zh";
   useEffect(() => setLight(LIGHTS.me), []);
   const parts = (what === "privacy" ? PRIVACY : TERMS)[lang];
-  const withMail = (line: string) => {
-    const [before, after] = line.split("MAIL");
-    return after === undefined ? (
-      line
-    ) : (
-      <>
-        {before}
-        <a href={`mailto:${MAIL}`}>{MAIL}</a>
-        {after}
-      </>
+  const withLinks = (line: string) =>
+    line.split(/(MAIL|https:\/\/\S+)/).map((x) =>
+      x === "MAIL" ? (
+        <a key={x} href={`mailto:${MAIL}`}>
+          {MAIL}
+        </a>
+      ) : x.startsWith("https://") ? (
+        <a key={x} href={x} target="_blank" rel="noopener">
+          {x.slice(8)}
+        </a>
+      ) : (
+        x
+      ),
     );
-  };
   return (
     <div className="screen legal">
       <TopBar onBack={onBack} title={what === "privacy" ? { zh: "隐私说明", en: "Privacy" } : { zh: "使用规则", en: "The rules" }} />
@@ -134,11 +152,11 @@ export function LegalPage({ what, onBack }: { what: "privacy" | "terms"; onBack(
         <section key={title}>
           <h2>{title}</h2>
           {lines.length === 1 ? (
-            <p>{withMail(lines[0])}</p>
+            <p>{withLinks(lines[0])}</p>
           ) : (
             <ul>
               {lines.map((l) => (
-                <li key={l}>{withMail(l)}</li>
+                <li key={l}>{withLinks(l)}</li>
               ))}
             </ul>
           )}

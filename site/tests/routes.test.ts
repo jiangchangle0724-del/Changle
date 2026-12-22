@@ -1,6 +1,7 @@
 /* The site's addresses (src/router.ts). Run with `npx tsx tests/routes.test.ts` */
 import { GAMES } from "../src/games/registry";
-import { fromLegacyHash, gameFrom, parse, pathOf, stageOf, titleOf, type Route } from "../src/router";
+import { fromLegacyHash, gameFrom, parse, pathOf, stageOf, type Route } from "../src/router";
+import { titleOf } from "../src/titles";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {

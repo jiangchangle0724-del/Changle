@@ -83,6 +83,7 @@ jobs:
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
       - run: npx tsx tests/routes.test.ts
+      - run: npx tsx tests/keep.test.ts
       - run: npx tsx tests/cny-dates.test.ts
       - run: npx tsx tests/toy.test.ts
       - run: npx tsx tests/collections.test.ts

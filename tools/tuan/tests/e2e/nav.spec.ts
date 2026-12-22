@@ -304,6 +304,8 @@ test.describe("T66 #14 merchant startup", () => {
     });
     await page.goto(url);
     await expect(page.locator(".item").first()).toBeVisible();
+    // (a buyer's other pages come in while the phone has nothing else to do, T93)
+    await page.waitForLoadState("networkidle");
     const buyer = new Set(scripts);
     const links = () => page.locator('head link[rel="modulepreload"], head script[type="module"][async][src]')
       .evaluateAll(nodes => nodes.map(node => node.getAttribute("href") ?? node.getAttribute("src")!));

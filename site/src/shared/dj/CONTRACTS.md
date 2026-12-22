@@ -207,6 +207,7 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `first` `{ yt }` or `{ id }` | anyone | 跨年 (below): this player wants a song as the new year's first, one they put forward (`[video id, title, singer]`, word-filtered) or one that is already (its video's id). One vote each; a song nobody wants any more goes; 12 at most. `first.list` in the view. |
 | `newyear` `{ key, yt? }` | the speaker | Midnight, as it counted it (`nye2027`, `cny2027`; only near that date, once each): the song on now ends and the new year's first goes in (`first: key` on it): the most wanted, else the next on the 歌单, else the speaker's own (`yt`). `first.done` is the key. |
 | `midnight` `{ on }` | the host | The countdown on (the default) or off: `first.on`. |
+| `here` `{ off }` | anyone | Near a new year: what this phone's clock is ahead of UTC, in minutes. The table's is what most say (`first.off`). |
 | `plan` `{ songs, name?, say? }` | anyone, and the shared phone | DJ 配歌 (below): the DJ's list for tonight, `[video id, title, singer]` each (12 at most, checked and word-filtered as a song found on YouTube is; none twice, none heard tonight or waiting), `name` in both languages, and `say`, the DJ's line for it. In place of the one before, whose songs waiting go. One a second a phone; an `fx` `plan`. |
 | `unplan` `{ yt? }` | whoever had it picked, the host | One song off the list, or all of it (its songs waiting go too). |
 | `tap` `{ on }` | the speaker | It wants a tap (its YouTube player's on the video before it plays with sound, an iPhone's or Safari's, the night's first song; or its own sound stopped, a phone's screen locked or a call), or doesn't any more: `deck.tap`, which the phones pass on. Gone with the song. |
@@ -1161,8 +1162,12 @@ why, for whoever works here next:
   has a card: put a song forward as the new year's first, vote with a tap. From eight the TV shows the
   time left and the song ahead. The last ten seconds take over the TV (the record with the number on
   it, a hit a second made in the page, everyone's 团子 jumping, the song's sound down) and every phone
-  (the same number, in its owner's colour), counted on the rooms server's clock to the device's own
-  midnight, so they change together. At midnight the year, fireworks, and that song. It's marked on the
+  (the same number, in its owner's colour), counted on the rooms server's clock to one midnight, so they
+  change together. Whose midnight (Dec 22): each phone says what its clock is ahead of UTC (`here`, near a
+  new year only; put right for B.C. and Alberta by `src/lib/here.ts`), and the table goes by what most of
+  them say (`mostSay`, `first.off` in the view); until one has, a device goes by its own. A TV's own clock
+  isn't asked: one on old time zone tables is an hour behind in Vancouver all winter, and a box from China
+  is on Beijing's. At midnight the year, fireworks, and that song. It's marked on the
   night's record (2027 第一首). The host's switch is in 派对设置, that evening only. Local runs move a
   page's clock with `?now=` and start the rooms server with `--var DEV_ANY_DAY:1`;
   `scripts/dj_midnight_check.py` plays it through, both new years, both languages, `--calm`.
@@ -1183,6 +1188,12 @@ why, for whoever works here next:
   at a birthday, a wedding or with children. Every list has a line of the DJ's (`say`): the phone shows it, the TV shows it with the
   list and says it (`announce.ts` `usePlanLine`, the 报幕 switch); the list's first song then comes in
   without a 报幕 of its own.
+- **Finding a song** (Dec 22; `SongBox.tsx`, `Singers.tsx`, `songs.ts`). By kind; by singer (歌手: a face
+  each, from a video of theirs, `faces.ts`; a tap for all we have of theirs); by typing: a name, a singer's
+  name or what people call them (all of theirs, `singerTyped`), pinyin or its first letters (`gbqq`,
+  `data/pinyin.ts`, made from our song lists and loaded with them). A search of YouTube costs one of the
+  site's hundred a day, so it's made only when we have nothing, or by its own button: never by the
+  keyboard's search key over songs of ours, and never for pinyin (`wordsFor`: the name it stands for).
 - **The party songs** (`data/djSongs.ts`) are made by `scripts/dj_songs/make.ts` from `wanted.txt`: add a
   line, run it, look at what it found. It asks `/yt/look` about every one: gone, kept from Canada, not a
   song's length. Run it once a month.

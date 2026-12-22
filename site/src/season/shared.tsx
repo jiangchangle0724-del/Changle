@@ -2,8 +2,8 @@ import { Check, Copy, ImageDown, Maximize } from "lucide-react";
 import QRCode from "qrcode";
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Lang, T } from "../i18n";
+import { askWhere, hereNow } from "../lib/here";
 import { reduced } from "../lib/motion";
-import { nyeNow } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import { nye } from "./nyeText";
@@ -12,16 +12,18 @@ type Season = { season?: "nye" | "cny" };
 
 // Read the wall clock at each whole second, including after the browser suspends a background tab.
 export function useClock() {
-  const [now, setNow] = useState(nyeNow);
+  const [now, setNow] = useState(hereNow);
   useEffect(() => {
     let timer: number;
     const tick = () => {
       window.clearTimeout(timer);
-      const date = nyeNow();
+      const date = hereNow();
       setNow(date);
       timer = window.setTimeout(tick, 1000 - date.getMilliseconds());
     };
     tick();
+    // (a TV on Los Angeles's time in Vancouver: an hour behind; the next tick has it right)
+    void askWhere();
     document.addEventListener("visibilitychange", tick);
     return () => {
       document.removeEventListener("visibilitychange", tick);
