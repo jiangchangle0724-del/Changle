@@ -29,4 +29,4 @@
   Strict-Transport-Security: max-age=63072000; includeSubDomains
   Cross-Origin-Resource-Policy: same-site
   Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), gyroscope=(self), accelerometer=(self), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), gyroscope=(self), accelerometer=(self), payment=(), usb=(), serial=(), hid=(), midi=(), browsing-topics=()

@@ -1466,7 +1466,12 @@ def tap(loc, timeout=8000):
 
 def wobble(pg, on=True):
     """A phone that won't hold still, so it locks no lean until the test leans it (lean())."""
-    pg.evaluate("(on) => { clearInterval(window.__wobble); if (on) window.__wobble = setInterval(() => { window.__beta = 65 + Math.random() * 25; }, 60); }", on)
+    # (another reading every time it's asked: a timer changing it falls behind on a busy machine, and then the phone holds still for a moment after all)
+    pg.evaluate("""(on) => {
+      delete window.__beta;
+      if (on) Object.defineProperty(window, "__beta", { get: () => 65 + Math.random() * 25, set: () => {}, configurable: true });
+      else window.__beta = 90;
+    }""", on)
 
 
 def lean(pg, deg):
@@ -1511,13 +1516,16 @@ def t_limbo(t):
     start.click()
     ok(t.wait_phase("go"), "limbo: bar one")
     ok(until(lambda: "20°" in word() and L("第 1 杆", "Bar 1") in word(), 3000), "limbo: how low it is, first")
+    ok(t.tv.locator(".tvlb .lbs-word.is-gel").count() == 1, "limbo: in the game's gel, the evening down behind it")
     ok(until(lambda: L("往后仰", "Lean back") in line(), 6000), "limbo: and what it asks")
     ok(until(lambda: t.tv.locator(".tvlb-count").count() == 1 and t.tv.locator(".tvlb-count").inner_text().strip() in ("1", "2", "3"), 8000), "limbo: the count in, as on the phones")
     shot([t.tv], "lb-02-count")
     ok(until(lambda: doing("lean") == 3, 8000), "limbo: everyone leaning")
-    gel = "() => getComputedStyle(document.querySelector('.tvlb .lbs-word.is-gel .lbs-letters')).color"
-    ok(until(lambda: t.tv.locator(".tvlb .lbs-word.is-gel").count() == 1, 3000) and t.tv.evaluate(gel) not in ("rgb(0, 0, 0)", "black"), "limbo: the bar's angle in the game's gel")
-    fresh_tv(t, ".tvlb .lbs-word.is-gel .lbs-letters", "color", t.tv.evaluate(gel), "limbo")
+    lit = "() => getComputedStyle(document.querySelector('.tvlb .lbs-word.is-moon .lbs-letters')).color"
+    ok(until(lambda: t.tv.locator(".tvlb .lbs-word.is-moon").count() == 1 and "20°" in word(), 3000), "limbo: the bar's angle over the evening, up again")
+    t.tv.wait_for_timeout(400)
+    ok(t.tv.evaluate(lit) not in ("rgb(0, 0, 0)", "black"), "limbo: in white")
+    fresh_tv(t, ".tvlb .lbs-word.is-moon .lbs-letters", "color", t.tv.evaluate(lit), "limbo")
     shot(t.screens, "lb-03-go")
     clear_stamps(t.players, wait=False)
     ok(until(lambda: steve.locator(".lb .gauge").count() == 1, 8000) and steve.get_by_role("button", name=L("我过了", "I made it")).count() == 0, "limbo: the phones measure, nothing to tap")
@@ -1546,7 +1554,7 @@ def t_limbo(t):
     # blind lean: the phones measure, and nobody's angle shows until the round is over
     tap(t.host.get_by_role("button", name=L("再来一局", "Play again")), 12000)
     ok(t.wait_phase("ready"), "limbo: again")
-    t.host.get_by_role("button", name=L("盲仰", "Blind lean")).click()
+    P.limbo_mode(t.host, L("盲仰", "Blind lean"))
     ok(until(lambda: view(t.tv)["mode"] == "blind"), "limbo: blind lean")
     for g in t.players:
         wobble(g)
@@ -1572,13 +1580,15 @@ def t_limbo(t):
     shot(t.screens, "lb-08-blind-result")
     clear_stamps(t.players)
     ok(until(lambda: view(t.tv)["phase"] == "go" and view(t.tv)["level"] == 1, 12000), "limbo blind: round two by itself")
-    ok(until(lambda: L("凭感觉", "by feel") in line(), 9000), "limbo blind: lean again")
+    ok(until(lambda: L("凭感觉", "by feel") in line(), 9000) and until(lambda: steve.locator(".lb-blind-target").count() == 1, 9000), "limbo blind: lean again")
     target = view(t.tv)["angle"]
     lean(steve, target)
     lean(mia, target + 12 if target + 12 <= 85 else target - 12)
     ok(until(lambda: view(t.tv)["phase"] == "end", 12000), "limbo blind: decided")
     clear_stamps(t.players)
-    ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and L("正好", "spot on") in line(), 5000), "limbo blind: the best feel, and how close")
+    # (locked while the reading was still settling, it can be a degree short)
+    close = lambda: re.search(r"正好|[少多] 1°|spot on|\(1° ", line())
+    ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and str(target) in line() and close(), 5000), f"limbo blind: the best feel, and how close ({line()})")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "lb-09-blind-end")
     t.end()

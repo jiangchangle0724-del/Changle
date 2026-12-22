@@ -41,6 +41,9 @@ test("someone who sits down is seen doing it: here now, then at the table", asyn
   const host = await open(browser, p, "host");
   const seat = host.locator("svg.table .seat", { hasText: "佳佳" });
   await expect(seat).not.toHaveAttribute("data-sits");
+  // one answer alone makes no best time
+  await expect(hero(host).locator(".hero-when")).toHaveText("等大家来坐");
+  await expect(hero(host).locator(".hero-who")).toHaveText("再有一个人填，最合适的时间就写在这里");
   const guest = await open(browser, p);
   await slot(guest, days[0], "eve").click();
   await sit(guest, "佳佳");

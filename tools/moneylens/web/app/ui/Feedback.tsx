@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
 import { getLang, t, type Key } from "../i18n";
 import { appVersion } from "../legal";
