@@ -345,6 +345,7 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
         <Pick name="hold" label={t("bsHold")} value={plan.hold} options={[5, 10, 15, 20, 30].map((value) => ({ value, words: t("longMinutes", { n: value }) })).concat({ value: 0, words: t("bsHoldNone") })} onChange={(hold) => set({ hold })} />
         <Tick name="ask" on={plan.ask} onChange={(ask) => set({ ask })} title={t("bsAsk")} hint={t(plan.ask ? "bsAskOn" : "bsAskOff")} />
         <Tick name="live" on={plan.live} onChange={(live) => set({ live })} title={t("bsLive")} hint={t("bsLiveHint")} />
+        <Tick name="line" on={plan.line} onChange={(line) => set({ line })} title={t("bsLine")} hint={t("bsLineHint")} />
         <details class="board-rest">
           <summary>
             {t("bsMoreRules")}
@@ -420,10 +421,11 @@ function DoorSign({ slug, name, plan, onClose }: { slug: string; name: string; p
           logo: shop.look.logo,
           accent: getComputedStyle(document.documentElement).getPropertyValue(BRAND_TOKENS[shop.look.color] ?? BRAND_TOKENS.amber).trim(),
           dark: shop.look.color === "ink",
-          head: t(plan.live ? "bsSignLive" : "bsSignHead"),
-          also: t(plan.live ? "bsSignLiveEn" : "bsSignHeadEn"),
+          head: t(plan.line ? "bsSignLine" : plan.live ? "bsSignLive" : "bsSignHead"),
+          also: t(plan.line ? "bsSignLineEn" : plan.live ? "bsSignLiveEn" : "bsSignHeadEn"),
           kinds: plan.kinds.map((kind) => [kind.name, priceLine(kind)].filter(Boolean).join(" ")),
-          link: `${location.origin}${BASE}/s/${slug}/book`,
+          // (with a line: the shop's page, which starts with what's free, a number to take and the times to book)
+          link: `${location.origin}${BASE}/s/${slug}${plan.line ? "" : "/book"}`,
           brand: t("posterBrand"),
         });
       }}

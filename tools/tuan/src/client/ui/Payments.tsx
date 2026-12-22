@@ -12,8 +12,9 @@ import { matchNotices, PASTE_MAX, readNotices, type Match, type Notice } from ".
 import { ApiFail, getMyPayments, moveOrders } from "../api";
 import { t } from "../i18n";
 import { IconCheck, money, Toast, Skeleton, useLang, useTitle } from "./common";
-import { sold, useSoundReady } from "./ding";
+import { sold } from "./ding";
 import { BackLink, useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { useSoundReady } from "./sound";
 
 /** The most codes one bulk move takes (the server's own limit). */
 const BULK_MAX = 200;

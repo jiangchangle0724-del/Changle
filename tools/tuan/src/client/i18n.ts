@@ -18,6 +18,7 @@ import type { MY_STRINGS } from "./i18n-my";
 import type { SELL_STRINGS } from "./i18n-sell";
 import type { BOOK_STRINGS } from "./i18n-book";
 import type { CUSTOM_STRINGS } from "./i18n-custom";
+import type { LINE_STRINGS } from "./i18n-line";
 import type { MAKE_STRINGS } from "./i18n-make";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
@@ -40,7 +41,7 @@ const STRINGS = {
   privacyLink: { zh: "隐私说明", en: "Privacy" },
   privacyTitle: { zh: "隐私说明", en: "Privacy" },
   privacyCount: { zh: "我们统计页面浏览、搜索次数和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, searches and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop. We also record random device and session IDs, city, language and how you arrived." },
-  privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单会另行保留你填写的内容，方便店家交货。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders separately keep what you enter so the shop can deliver." },
+  privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单、预约和排队取号会另行保留你填写的内容，方便店家交货和叫你。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders, bookings and numbers in a line separately keep what you enter, so the shop can deliver or call you." },
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
   privacyCustom: { zh: "定制时你发的图和留言，只有你和那家店看得到，也不会交给 AI。图片 13 个月后自动删除。", en: "The pictures and messages you send for something made to order are seen by you and that shop alone, and never go to an AI. Pictures are deleted after 13 months." },
   privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
@@ -845,6 +846,22 @@ const STRINGS = {
   meBookings: { zh: "预约", en: "Bookings" },
   pushOnBooking: { zh: "开始前一小时提醒你", en: "We'll remind you an hour before" },
 
+  // ---------- 排队等位 (T85): on a shop's page, home and 我的 (its own pages' words: i18n-line.ts) ----------
+  lineTake: { zh: "取号排队", en: "Join the line" },
+  lineAll: { zh: "现在去要等位", en: "There's a wait right now" },
+  lineSome: { zh: "{names}要等位", en: "{names}: there's a wait" },
+  lineWalkIn: { zh: "没预约也能来", en: "No booking? Come anyway" },
+  lineWaiting: { zh: "{n} 组在等", en: "{n} waiting" },
+  lineNobody: { zh: "没人在等", en: "Nobody waiting" },
+  lineAbout: { zh: "约 {time}", en: "about {time}" },
+  lineYours: { zh: "你的号", en: "Your number" },
+  lineNo: { zh: "{n} 号", en: "No. {n}" },
+  lineAhead: { zh: "前面 {n} 组", en: "{n} ahead of you" },
+  lineNext: { zh: "下一个就是你", en: "You're next" },
+  lineTurn: { zh: "到你了", en: "It's your turn" },
+  meLine: { zh: "排队中", en: "In line" },
+  pushOnLine: { zh: "快到你和到你的时候，都会通知你", en: "We'll tell you when you're next, and when it's your turn" },
+
   // ---------- 定制 (T83): on a shop's page, home and 我的 (its own pages' words: i18n-custom.ts) ----------
   customTitle: { zh: "定制", en: "Made to order" },
   customLine: { zh: "发几张图，说说想要的样子。店家报价，你点头才算数。", en: "Send pictures and say what you'd like. The shop names a price, and nothing is fixed until you say yes." },
@@ -869,11 +886,11 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS;
 export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyWords", "privacyPhotos", "privacyCustom", "privacyPromo"];
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
-/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side). */
+/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side). */
 export function addStrings(more: Record<string, Line>): void {
   Object.assign(lines, more);
 }

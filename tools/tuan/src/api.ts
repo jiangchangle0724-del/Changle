@@ -2,6 +2,7 @@
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { ShopTax } from "./engine/tax";
 import type { Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
+import type { LineError, Waiter } from "./engine/line";
 import type { CustomDay, CustomError, CustomMoveError, CustomNote, CustomPlan, CustomPlanError, CustomRequest } from "./engine/custom";
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
 import type { Permit } from "./engine/permits";
@@ -44,6 +45,7 @@ export type ApiErrorCode =
   | ApplyError
   | HelperError
   | BookingError
+  | LineError
   | PlanError
   | MoveError
   | CustomError
@@ -348,10 +350,31 @@ export interface ShopPage {
 export interface BookingNow {
   plan: BookingPlan;
   held: Held[];
+  /** 排队等位 (T85), where the shop has a line and it's open: how many wait for each kind, about how many minutes that is (null: nobody could say), and whether one's free for whoever walks in now */
+  line?: { kind: string; n: number; about: number | null; free: boolean }[];
 }
 /** The page someone books on (GET /tuan/api/shops/<slug>/booking). */
 export interface BookPage extends BookingNow {
   shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo">;
+  now: number;
+}
+/** 一个号 (T85, src/engine/line.ts), as whoever took it sees it (its code and the phone's last four open it, as an order). */
+export interface LinePage {
+  ticket: Pick<Waiter, "code" | "no" | "kind" | "what" | "people" | "name" | "status" | "calledAt" | "createdAt"> & { unit: BookingUnit; tail: string };
+  /** how many are before it; about how many minutes more, or null where nobody could say */
+  ahead: number;
+  about: number | null;
+  /** the place is kept so many minutes once it's called */
+  hold: number;
+  /** the evening it was taken on is over */
+  over: boolean;
+  shop: BookingPage["shop"];
+  address: string;
+  now: number;
+}
+/** What the shop did with one (POST /tuan/api/my/line/<code>). */
+export interface LineMoved {
+  waiter: Waiter;
   now: number;
 }
 /** A booking as the one who made it sees it (its code and the phone's last four open it, as an order). */
@@ -413,6 +436,8 @@ export interface BoardPage {
   day: string;
   /** (a name and a number only for those who may see the shop's customers) */
   bookings: Booking[];
+  /** 排队等位 (T85): who waits this evening, and who has just left the line; none where the shop has no line */
+  line: Waiter[];
   /** the days that can be looked at, each with how many are booked */
   days: { day: string; n: number }[];
   /** the newest one made on the site that's still to come, whatever its day: a new code here is a new booking */
@@ -1111,8 +1136,8 @@ export interface MyShop {
   application?: Application;
   /** 勋章 (src/engine/badges.ts): every badge, with how far to its next; for those who see its numbers, once it's live */
   badges?: Badge<ShopBadgeId>[];
-  /** 在线预约 (T80): whether it takes bookings, how many are still to come today, and how many wait for its word; absent: it never set them up */
-  booking?: { on: boolean; today: number; fresh: number };
+  /** 在线预约 (T80): whether it takes bookings, how many are still to come today, and how many wait for its word (and in line); absent: it never set them up */
+  booking?: { on: boolean; today: number; fresh: number; /** 排队等位 (T85): how many wait in line now */ waiting: number };
   /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
   custom?: { on: boolean; fresh: number; due: number; open: number };
 }

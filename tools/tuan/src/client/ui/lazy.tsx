@@ -1,5 +1,6 @@
-// Pages that come in a script of their own, with their words: 在线预约's (T80, ui/Book.tsx) and 定制's
-// (T83, ui/Custom.tsx). Most phones that open the site never book a table or ask for a cake. The script is
+// Pages that come in a script of their own, with their words: 在线预约's (T80, ui/Book.tsx), 排队等位's
+// (T85, ui/Line.tsx) and 定制's (T83, ui/Custom.tsx). Most phones that open the site never book a table,
+// wait for one or ask for a cake. The script is
 // asked for as a link to one is pressed (main.tsx warms it with the page's answer), so by the time the page
 // turns it's usually here and draws whole; else its shape shows while it comes.
 import type { ComponentChildren } from "preact";
@@ -55,4 +56,5 @@ function apart<T>(load: () => Promise<T>): { pages: Pages<T>; Lazy: (props: { re
 }
 
 export const { pages: bookPages, Lazy: LazyBook } = apart(() => import("./Book"));
+export const { pages: linePages, Lazy: LazyLine } = apart(() => import("./Line"));
 export const { pages: customPages, Lazy: LazyCustom } = apart(() => import("./Custom"));

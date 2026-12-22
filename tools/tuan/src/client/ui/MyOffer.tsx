@@ -36,9 +36,10 @@ import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
 import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
-import { ding, DingRow, useSoundReady } from "./ding";
+import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
 import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
+import { useSoundReady } from "./sound";
 
 type Tab = "orders" | "goods" | "places";
 type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";

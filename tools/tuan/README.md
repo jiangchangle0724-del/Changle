@@ -37,6 +37,8 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/s/<shop>` | A shop's own page: what it is, what it says about itself, its permit, how to reach it and pay it, the group buys taking orders (the one that closes soonest first) and the earlier ones. A group buy's page links here from the shop's name. A shop not yet opened isn't there. Its own goods read like a delivery app's store: how they get to the buyer under its name (`ui/Ways.tsx`, the same line and sheet as a group buy's), the goods by the parts of its list with its best sellers first (`src/engine/hot.ts`: the goods in the most orders that stand, two at least, four at most), a row of the parts that stays at the top and follows the scroll (`ui/Tabs.tsx`, the group buy's too), and past its name a slim bar with it. |
 | `/tuan/s/<shop>/book` | Booking a table, a room or someone's time there: which, the day, how long, the time, and who (在线预约, below). |
 | `/tuan/b/<booking code>` | A booking, as a ticket: when, where, the code to show at the desk, and its time to change or call off. |
+| `/tuan/s/<shop>/line` | Taking a number at a shop where every table is taken: what for, how many people, and a name to call (排队等位, below). The code on the shop's door leads to its page, which starts with this. |
+| `/tuan/q/<code>` | A number in a line: how many are before it, about how long, and 到你了 when the desk calls. Opens with the phone's last four digits, as an order. |
 | `/tuan/s/<shop>/custom` | Asking a shop to make something: pictures, a few words, what the shop needs to know, the day, and who to answer (定制, below). |
 | `/tuan/c/<code>` | Something asked for, as a ticket: the shop's price to say yes to, how far it's got, how to pay, and what the two of them write to each other. Opens with the phone's last four digits, as an order. |
 | `/tuan/o/<order code>` | An order: what it comes to, how to pay (with the code to put in the payment note), where it goes, and changing or cancelling it while the group buy is open. For an order to pick up, until it's handed over, a pickup code: a QR code of the order's place on the merchant's page (`/tuan/my/t/<group buy>?pick=<code>`), which the merchant scans with their phone's camera; drawn with `uqr`, fetched only for it (`src/client/ui/qr.ts`). |
@@ -770,6 +772,42 @@ what it comes to, and people pay there.
 * **An example shop's board** is played with: its bookings are made up from the date, the same for
   everyone (`sampleBookings`, nothing kept), and what's done on the board stays on that phone.
   Bookings visitors make at an example shop go after seven days, as their orders do.
+
+## 排队等位
+
+For whoever is at the door while every table is taken (T85): 在线预约's other half, for shops that turn
+it on in its settings (`BookingPlan.line`, 满了可以取号排队; on from the start for a pool hall, KTV, board
+games, a restaurant and courts). They take a number on their own phone and may wait anywhere; the desk
+calls them in (`src/engine/line.ts`; `migrations/0073_line.sql`; `src/server/line.ts`).
+
+* **A number** is the shop's next one that evening (1, 2, 3…), given in the statement that writes it,
+  for one kind of table: each kind has its own line, first come first called; where every kind is done
+  at the same chairs there's one line. One waiting for a phone number at a time; none in the last half
+  hour before closing. A line is an evening's (`lineDay`), past midnight with the shop open, and over
+  when it shuts.
+* **On the shop's page** (`WaitHere` in `ui/BookCard.tsx`; `line` in `BookingNow`), and on the page to
+  book on for today: how many wait for what, about how long, and the way to a number. With one free
+  and nobody waiting there's no number to take: it says to go in.
+* **About how long** (`aboutWait`): from when each table comes free, booked ones kept for whoever booked
+  them, and everyone before them staying two hours. Not said past four hours, nor where the shop
+  doesn't put its walk-ins on the board (`live` off).
+* **Nobody books past the line** (`lineHolds`): the next tables to come free are the line's, so the
+  times to book on the site start after them. The desk isn't held to that.
+* **Waiting** (`/tuan/q/<code>`, `ui/Line.tsx`): the number, large; a figure for everyone before it,
+  who step up as one goes in; what's left of the wait. Read again every twelve seconds. Called, the
+  ticket lights up with a sound and a buzz (`ringTurn` in `ui/sound.ts`) and how long the place is
+  kept. On the tool's other pages `ui/LineWatch.tsx` looks every fifteen seconds and says it over
+  them; 我的 and home show the number too. A phone that takes pushes is told that it's next, and that
+  it's its turn; an iPhone's Safari and WeChat can't be, and the page says so.
+* **The desk** (`ui/BoardLine.tsx`, on the board's 现在): who waits, for how long, and 叫号, 入座 (which
+  table, and its clock starts under their name), 过号 and 排回来. The one whose turn it could be is lit
+  (`turnsNow`); a table just closed offers it in its bill, and a free one in its sheet. 帮客人取号 writes
+  down someone with no phone in hand. 发短信 opens the phone's own messages with the words written.
+  It rings for a new number, and the shop's phones hear of one.
+  On a tablet or a computer (900 px and wider) whoever waits stands beside the tables.
+* **An example shop** plays along: the kind it has the fewest of is always taken (`fullKind`), two
+  people wait for it, and a visitor's number is called after some seventeen seconds. Visitors' numbers
+  go after seven days.
 
 ## 定制
 

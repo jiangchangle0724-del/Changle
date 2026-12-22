@@ -12,12 +12,13 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
-import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage } from "../api";
+import { TAIL_HEADER, type AiItem, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
 import { LINES_MAX } from "../engine/order";
 import { piecesOf, QTY_MAX } from "../engine/money";
+import type { LineStatus } from "../engine/line";
 import { dueOf } from "../engine/summary";
 import { OFFER_RE } from "../engine/ids";
 import { SOURCES, type How, type ShopKind, type Source, type Unit } from "../engine/types";
@@ -697,6 +698,38 @@ export function keepBookings(cards: readonly BookingCard[]): void {
   write("tuan.bookings", JSON.stringify(myBookings().map((one) => ({ ...one, card: now.get(one.code) ?? one.card }))));
 }
 
+// ---------- 排队等位 (T85) ----------
+/** A number in a shop's line, as it stands. */
+export const getNumber = buyerRead((code: string, tail: string): Promise<LinePage> => ask(`/line/${code}`, { tail }));
+export const setLinePush = (code: string, tail: string, input: PushInput): Promise<PushState> => ask(`/line/${code}/push`, { method: "POST", body: input, tail });
+/** This phone's numbers: each with the last four it opens with, and how it stood when last looked at. */
+export interface HeldNumber {
+  code: string;
+  tail: string;
+  no: number;
+  what: string;
+  status: LineStatus;
+  ahead: number;
+  /** when it was taken */
+  at: number;
+  shop: { slug: string; name: string; color: Color; logo: string | null };
+}
+const NUMBERS_KEPT = 5;
+/** A number is one evening's. */
+const NUMBER_LASTS = 16 * 3_600_000;
+export const myNumbers = (): HeldNumber[] => readJson<HeldNumber[]>("tuan.line", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.no === "number" && typeof one.shop?.slug === "string" && Date.now() - one.at < NUMBER_LASTS);
+/** The ones still waiting, or called and not seated yet. */
+export const numbersNow = (): HeldNumber[] => myNumbers().filter((one) => one.status === "waiting" || one.status === "called");
+export const numberTail = (code: string): string | null => myNumbers().find((one) => one.code === code)?.tail ?? null;
+/** Taken, or looked at again: kept as it stands. */
+export function rememberNumber({ ticket, shop, ahead, over }: LinePage): void {
+  const { code, tail, no, what, createdAt } = ticket;
+  const mine: HeldNumber = { code, tail, no, what, status: over ? "gone" : ticket.status, ahead, at: createdAt, shop: { slug: shop.slug, name: shop.name, color: shop.color, logo: shop.logo } };
+  write("tuan.line", JSON.stringify([mine, ...myNumbers().filter((one) => one.code !== code)].slice(0, NUMBERS_KEPT)));
+  dispatchEvent(new Event(LINE_MOVED));
+}
+/** Said on the page when one of this phone's numbers has moved (ui/BookCard.tsx draws them, ui/LineWatch.tsx looks at them). */
+export const LINE_MOVED = "tuan-line";
 
 // ---------- 定制 (T83) ----------
 /** What a shop makes to order, and the days one can be had. */

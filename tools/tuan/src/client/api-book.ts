@@ -1,8 +1,9 @@
 // 在线预约 (T80): what only its own pages ask for (ui/Book.tsx, and the shop's ui/Board.tsx and ui/BookSetup.tsx), so
 // that nobody downloads it with their first page. What the shop's page, home and 我的 need of it is in api.ts.
-import type { BoardMoved, BoardPage, BookingPage, BookingSetup } from "../api";
+import type { BoardMoved, BoardPage, BookingPage, BookingSetup, LineMoved } from "../api";
 import { BASE } from "../base";
 import type { BookingMove, BookingPlan } from "../engine/booking";
+import type { LineMove } from "../engine/line";
 import { ask, BOOKINGS_KEPT, merchant, myBookings, write, type HeldBooking } from "./api";
 
 export interface BookingInput {
@@ -31,6 +32,9 @@ export const saveBookSetup = (slug: string, plan: BookingPlan): Promise<BookingS
 export const boardPath = (slug: string, day = ""): string => `/my/shops/${slug}/bookings${day ? `?day=${day}` : ""}`;
 export const getBoard = (slug: string, day = ""): Promise<BoardPage> => merchant(boardPath(slug, day));
 export const findOnBoard = (slug: string, code: string): Promise<BoardPage> => ask(`/my/shops/${slug}/bookings?see=${encodeURIComponent(code)}`, { signedIn: true });
-export const addBooking = (slug: string, booking: { key: string; kind: string; place?: number; walkin?: boolean; at?: number; minutes?: number | null; people?: number; name?: string; phone?: string; note?: string }): Promise<BoardMoved> =>
+export const addBooking = (slug: string, booking: { key: string; kind: string; place?: number; walkin?: boolean; at?: number; minutes?: number | null; people?: number; name?: string; phone?: string; note?: string; /** 入座: the number in line it's opened for */ line?: string }): Promise<BoardMoved> =>
   ask(`/my/shops/${slug}/bookings`, { method: "POST", body: booking, signedIn: true });
+/** 排队等位 (T85): someone written down at the desk, and what's done with a number. */
+export const addToLine = (slug: string, one: { key: string; kind: string; people: number; name: string; phone: string }): Promise<LineMoved> => ask(`/my/shops/${slug}/line`, { method: "POST", body: one, signedIn: true });
+export const moveInLine = (code: string, move: LineMove): Promise<LineMoved> => ask(`/my/line/${code}`, { method: "POST", body: { do: move }, signedIn: true });
 export const moveBooking = (code: string, move: BookingMove): Promise<BoardMoved> => ask(`/my/bookings/${code}`, { method: "POST", body: move, signedIn: true });

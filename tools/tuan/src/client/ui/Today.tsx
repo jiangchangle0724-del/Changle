@@ -330,14 +330,15 @@ function Minding({ shop }: { shop: MyShop }) {
 function BookingDoor({ shop }: { shop: MyShop }) {
   const { booking } = shop;
   if (!booking || !can(shop.rights, "handle")) return null;
+  const now = booking.fresh || booking.waiting;
   return (
-    <a class="book-door" data-fresh={booking.fresh > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/bookings`}>
+    <a class="book-door" data-fresh={now > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/bookings`}>
       <span class="book-door-n" aria-hidden="true">
-        {booking.fresh || booking.today}
+        {now || booking.today}
       </span>
       <span class="book-door-what">
         <strong>{t("doorTitle")}</strong>
-        <span class="hint">{!booking.on ? t("doorOff") : booking.fresh > 0 ? t("doorFresh", { n: booking.fresh }) : booking.today > 0 ? t("doorToday", { n: booking.today }) : t("doorNone")}</span>
+        <span class="hint">{!booking.on ? t("doorOff") : booking.fresh > 0 ? t("doorFresh", { n: booking.fresh }) : booking.waiting > 0 ? t("doorWaiting", { n: booking.waiting }) : booking.today > 0 ? t("doorToday", { n: booking.today }) : t("doorNone")}</span>
       </span>
       <IconNext size={18} />
     </a>

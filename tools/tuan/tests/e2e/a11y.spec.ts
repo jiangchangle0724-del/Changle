@@ -340,6 +340,62 @@ test("在线预约 (T80): a hall's page, booking a table and its ticket; the boa
   await read(page, "its settings");
 });
 
+test("排队等位 (T85): a full hall's page, taking a number, waiting and called; the board's line and its sheets", async ({ browser, request }) => {
+  test.slow();
+  const slug = `line-${word()}`;
+  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "八号台球（测试）", kind: "play", contact: "微信 hall-test", members: ["leader@example.com"] } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const plan = {
+    on: true, unit: "table", shared: 0, kinds: [{ id: "pool", name: "中式八球", note: "", count: 1, price: 1800, seats: 6, minutes: null }, { id: "snooker", name: "斯诺克", note: "请穿软底鞋", count: 1, price: 2500, seats: 4, minutes: null }],
+    week: Array.from({ length: 7 }, () => ({ from: 0, to: 1440 })), shut: [], step: 30, least: 60, most: 240, lead: 0, ahead: 14, hold: 15, gap: 0, ask: false, live: true, line: true, address: "1234 Example Rd, Richmond", note: "",
+  };
+  const saved = await request.post(`/tuan/api/my/shops/${slug}/booking`, { headers: as(SESSION.leader), data: plan });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const key = () => `${word()}${word()}${word()}`;
+  const net = { "cf-connecting-ip": "198.51.100.80" };
+  expect((await request.post(`/tuan/api/my/shops/${slug}/bookings`, { headers: as(SESSION.leader), data: { key: key(), kind: "pool", place: 1, walkin: true, minutes: 60 } })).ok()).toBe(true);
+  for (const [n, name] of ["周老师", "Kevin"].entries()) expect((await request.post(`/tuan/api/shops/${slug}/line`, { headers: net, data: { key: key(), kind: "pool", people: 2, name, phone: `604555019${n}` } })).ok()).toBe(true);
+
+  const read = async (page: Page, where: string) => expect(await serious(page), where).toEqual([]);
+  const buyer = await phone(browser, { extraHTTPHeaders: net });
+  await buyer.goto(`/tuan/s/${slug}`);
+  await expect(buyer.locator(".wait-here")).toBeVisible();
+  await read(buyer, "a full hall's page");
+  await buyer.locator(".wait-here a").click();
+  await buyer.locator(".book-kind").nth(1).click();
+  await read(buyer, "a table that's free");
+  await buyer.locator(".book-kind").first().click();
+  await buyer.fill('input[name="name"]', "林小姐");
+  await buyer.fill('input[name="phone"]', "604 555 0142");
+  await read(buyer, "taking a number");
+  await buyer.locator('button[type="submit"]').click();
+  await expect(buyer.locator(".queue")).toBeVisible();
+  await read(buyer, "a number, waiting");
+  await buyer.goto("/tuan/me");
+  await expect(buyer.locator(".mine-ticket")).toBeVisible();
+
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/s/${slug}/bookings`);
+  const row = page.locator(".board-line > ul > li", { hasText: "林小姐" });
+  await row.locator(".minding-acts .btn").click();
+  await expect(row.locator(".btn-primary")).toBeVisible();
+  await read(page, "the board's line");
+  await row.locator(".minding-what").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await read(page, "one of them");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".scrim")).toHaveCount(0);
+  await buyer.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await expect(buyer.locator(".called")).toBeVisible();
+  await read(buyer, "called, over another page");
+  await buyer.locator(".called a").click();
+  await expect(buyer.locator(".ticket[data-called]")).toBeVisible();
+  await read(buyer, "a number, called");
+  await row.locator(".btn-quiet").click();
+  await page.locator(".board-line details summary").click();
+  await read(page, "one passed over");
+});
+
 test("定制 (T83): a shop's page, asking for a cake and its ticket; the shop's list, one of them, naming its price, and its settings", async ({ browser, request }) => {
   test.slow();
   const slug = `cake-${word()}`;

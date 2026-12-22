@@ -12,7 +12,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { TAIL_HEADER, type PushInput, type PushState } from "../../api";
 import { BASE } from "../../base";
-import { getPushKey, notePushed, pushedHere, setGoodsPush, setMinePush, setBookingPush, setCustomPush, setMyPush, setOpensPush, setOrderPush, setShopsPush } from "../api";
+import { getPushKey, notePushed, pushedHere, setGoodsPush, setMinePush, setBookingPush, setCustomPush, setLinePush, setMyPush, setOpensPush, setOrderPush, setShopsPush } from "../api";
 import { getLang, inWeChat, t } from "../i18n";
 import { IconBell } from "./common";
 import { onHomeScreen, onIPhone } from "./install";
@@ -32,7 +32,7 @@ async function promo(where: Promo, input: PushInput, action: PushInput["do"] | "
   return state;
 }
 
-export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "booking"; code: string; tail: string } | { kind: "custom"; code: string; tail: string } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
+export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "booking"; code: string; tail: string } | { kind: "custom"; code: string; tail: string } | { kind: "line"; code: string; tail: string } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
 
 /** This phone: can be told; can once the app is on its home screen; can't (WeChat, a browser without push). */
 export function pushCan(): "yes" | "install" | "no" {
@@ -47,11 +47,14 @@ const asked = (where: Exclude<PushWhere, Promo>): boolean => {
   if (where.kind === "opens") return kept.opens.includes(where.offerId);
   return where.kind === "merchant" ? kept.merchant : where.kind === "mine" ? kept.all : where.kind === "goods" || where.kind === "good" ? kept.goods : kept.orders.includes(refOf(where));
 };
-/** A booking (T80) and something made to order (T83) are noted beside the orders, under names no order's code can be. */
-const refOf = (where: { kind: "order" | "booking" | "custom"; code: string }): string => (where.kind === "booking" ? `b:${where.code}` : where.kind === "custom" ? `c:${where.code}` : where.code);
+/** A booking (T80), something made to order (T83) and a number in a line (T85) are noted beside the orders, under names no order's code can be. */
+type Coded = Extract<PushWhere, { kind: "order" | "booking" | "custom" | "line" }>;
+const REFS = { order: "", booking: "b:", custom: "c:", line: "q:" } as const;
+const refOf = (where: Coded): string => REFS[where.kind] + where.code;
+const coded = (where: PushWhere): where is Coded => where.kind in REFS;
 function note(where: PushWhere, on: boolean): void {
   const kept = pushedHere();
-  const codes = where.kind === "order" || where.kind === "booking" || where.kind === "custom" ? [refOf(where)] : where.kind === "mine" ? where.orders.map((one) => one.code) : [];
+  const codes = coded(where) ? [refOf(where)] : where.kind === "mine" ? where.orders.map((one) => one.code) : [];
   if (where.kind === "merchant") kept.merchant = on;
   if (where.kind === "mine") kept.all = on;
   if (where.kind === "goods") kept.goods = on;
@@ -96,6 +99,7 @@ function tell(where: PushWhere, input: PushInput) {
   if (where.kind === "opens") return setOpensPush(where.offerId, input);
   if (where.kind === "booking") return setBookingPush(where.code, where.tail, input);
   if (where.kind === "custom") return setCustomPush(where.code, where.tail, input);
+  if (where.kind === "line") return setLinePush(where.code, where.tail, input);
   return setOrderPush(where.code, where.tail, input);
 }
 
@@ -161,7 +165,7 @@ export function PushToggle({ where, label, say }: { where: PushWhere; label: str
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(where.kind === "promo");
   const [unknown, setUnknown] = useState(false);
-  const key = where.kind === "promo" ? `promo:${where.code}` : where.kind === "order" || where.kind === "booking" || where.kind === "custom" ? refOf(where) : where.kind === "mine" ? `mine:${where.orders.length}` : where.kind === "goods" ? `goods:${where.goods.length}` : where.kind === "good" ? `good:${where.itemId}` : where.kind === "shops" ? `shops:${where.shops.length}` : where.kind === "shop" ? `shop:${where.slug}` : where.kind === "opens" ? `opens:${where.offerId}` : where.kind;
+  const key = where.kind === "promo" ? `promo:${where.code}` : coded(where) ? refOf(where) : where.kind === "mine" ? `mine:${where.orders.length}` : where.kind === "goods" ? `goods:${where.goods.length}` : where.kind === "good" ? `good:${where.itemId}` : where.kind === "shops" ? `shops:${where.shops.length}` : where.kind === "shop" ? `shop:${where.slug}` : where.kind === "opens" ? `opens:${where.offerId}` : where.kind;
   useEffect(() => {
     let gone = false;
     void (async () => {
@@ -211,7 +215,7 @@ export function PushToggle({ where, label, say }: { where: PushWhere; label: str
         } else {
           const got = await turnOn(where);
           setOn(got === "on");
-          say(t(got === "on" ? (where.kind === "promo" ? "pushOnPromo" : where.kind === "merchant" ? "pushOnMerchant" : where.kind === "mine" ? "pushOnMine" : where.kind === "goods" ? "pushOnGoods" : where.kind === "shops" ? "pushOnShops" : where.kind === "opens" ? "pushOnOpens" : where.kind === "booking" ? "pushOnBooking" : where.kind === "custom" ? "pushOnCustom" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
+          say(t(got === "on" ? (where.kind === "promo" ? "pushOnPromo" : where.kind === "merchant" ? "pushOnMerchant" : where.kind === "mine" ? "pushOnMine" : where.kind === "goods" ? "pushOnGoods" : where.kind === "shops" ? "pushOnShops" : where.kind === "opens" ? "pushOnOpens" : where.kind === "booking" ? "pushOnBooking" : where.kind === "line" ? "pushOnLine" : where.kind === "custom" ? "pushOnCustom" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
         }
         setBusy(false);
       }}

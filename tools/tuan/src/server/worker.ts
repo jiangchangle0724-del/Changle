@@ -89,7 +89,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type MyBookingsPage, type WordsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type MyBookingsPage, type WordsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -102,7 +102,7 @@ import { dollars, finalGoods, WEIGHT_MAX } from "../engine/money";
 import { isArea, type PickupFilter, type PickupMatch } from "../engine/areas";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
 import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, quoteOf, sameQuote, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, lineMessage, shopLineMessage, actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { labelAt } from "../engine/label";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverDay, vancouverTime } from "../engine/time";
@@ -136,6 +136,8 @@ import { clearDemoVisits, freshenDemos } from "./demo";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, bookingSums, changeBooking, countsOf, heldOf, insertBooking, markBookingsTold, planOf, savePlan, toComeOf } from "./bookings";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsByCodes, customShops, customsOf, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
+import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
+import { changeWaiter, clearDemoLine, lineOf, lineSums, takeNumber, toldNext, waiterByCode, waiterByKey } from "./line";
 import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customPhotos, customRef, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, type CustomMove, type CustomPlan } from "../engine/custom";
 import { besides, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, spareNow, stretchOf, type Booking, type BookingMove, type BookingPlan, type Held, type Room } from "../engine/booking";
 import { ensureSchema } from "./schema";
@@ -353,6 +355,8 @@ const STATUS: Record<ApiErrorCode, number> = {
   codeused: 409, codeonce: 409, price: 409, slot: 400, slotfull: 409,
   // (在线预约, T80)
   kinds: 400, kindname: 400, count: 400, hours: 400, length: 400, kind: 409, time: 409, people: 400, state: 409,
+  // (排队等位, T85)
+  free: 409, shut: 409,
   // (定制, T83)
   ask: 400, choices: 400, days: 400, ways: 400, answers: 409, words: 400, day: 409, gone: 409,
   demo: 409, closed: 409, soldout: 409, perbuyer: 409, many: 409, helper: 409, helpers: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
@@ -528,7 +532,7 @@ async function shopData(db: D1Database, slug: string, now: number, filter?: Pick
   const badges = facts ? shopBadges(facts).filter((badge) => badge.level > 0).map(({ id, level, top }): BadgeMark => ({ id, level, top })) : [];
   // 在线预约 (T80): what can be booked there, and what's taken
   const plan = shop.status === "live" ? await planOf(db, shop.id) : null;
-  const booking = plan?.on ? { plan, held: await heldAhead(db, shop, plan, now) } : undefined;
+  const booking = plan?.on ? await bookingNow(db, shop, plan, now) : undefined;
   // 定制 (T83): what it makes to order
   const custom = shop.status === "live" ? await customPlanOf(db, shop.id) : null;
   return { windows: available.windows, shop: cardOf(shop, now), store, offers, reviews, again: repeatShare(buyers, again), badges, ...(booking ? { booking } : {}), ...(custom?.on ? { custom } : {}), now } satisfies ShopPage;
@@ -2170,6 +2174,11 @@ const roomFor = (plan: BookingPlan | null, one: Pick<Booking, "kind" | "place">)
   return plan && (kind || plan.shared) ? roomOf(plan, kind ?? { id: one.kind, count: one.place }) : { kind: one.kind, count: one.place };
 };
 
+/** What's taken at a shop from now on for whoever books on the site: the places its line has a claim to, too (T85). */
+async function takenAhead(db: D1Database, shop: Shop, plan: BookingPlan, now: number, but = ""): Promise<Held[]> {
+  const held = await heldAhead(db, shop, plan, now, but);
+  return plan.line ? [...held, ...lineHolds(plan, held, await waitersOf(db, shop, plan, now), now)] : held;
+}
 /** What's taken at a shop from now on, as far ahead as it can be booked; `but`: without this one. */
 async function heldAhead(db: D1Database, shop: Shop, plan: BookingPlan, now: number, but = ""): Promise<Held[]> {
   const days = bookingDays(plan, now).map((one) => one.day);
@@ -2193,7 +2202,7 @@ async function bookData(db: D1Database, slug: string, now: number): Promise<Book
   if (found instanceof Response) return null;
   const { shop, plan } = found;
   const { name, kind, look, contact, demo } = cardOf(shop, now);
-  return { shop: { slug: shop.slug, name, kind, look, contact, demo }, plan, held: await heldAhead(db, shop, plan, now), now };
+  return { shop: { slug: shop.slug, name, kind, look, contact, demo }, ...(await bookingNow(db, shop, plan, now)), now };
 }
 async function seeBook(db: D1Database, slug: string, now: number): Promise<Response> {
   const data = await bookData(db, slug, now);
@@ -2232,7 +2241,7 @@ async function placeBooking(req: Request, env: Env, ctx: ExecutionContext | unde
     const again = await bookingByKey(db, shop.id, input.key);
     // (sent before, its answer lost on the way: the same booking, to the same number only)
     if (again) return again.phone && again.phone === phoneDigits(input.phone) ? json(bookingPage(shop, plan, again, now) satisfies BookingPage) : refuse("inuse");
-    const read = readBooking(input, plan, await heldAhead(db, shop, plan, now), now);
+    const read = readBooking(input, plan, await takenAhead(db, shop, plan, now), now);
     if (typeof read === "string") return refuse(read);
     if ((await toComeOf(db, shop.id, read.phoneKey, now)) >= BOOKINGS_PER_PHONE) return refuse("many");
     const code = makeCode(rand, ORDER_LENGTH);
@@ -2278,7 +2287,7 @@ async function changeMyBooking(req: Request, env: Env, ctx: ExecutionContext | u
   } else {
     if (!plan?.on || shop.status !== "live") return refuse("off");
     if ((await bump(db, `book:${await networkOf(req)}`, now)) > BOOKINGS_PER_NETWORK) return refuse("limit");
-    const read = readBooking({ ...input, name: one.name, phone: one.phone, note: one.note }, plan, await heldAhead(db, shop, plan, now, one.code), now);
+    const read = readBooking({ ...input, name: one.name, phone: one.phone, note: one.note }, plan, await takenAhead(db, shop, plan, now, one.code), now);
     if (typeof read === "string") return refuse(read);
     // (the same table, where it's free then too)
     const places = read.kind.id === one.kind && read.places.includes(one.place) ? [one.place, ...read.places.filter((place) => place !== one.place)] : read.places;
@@ -2358,6 +2367,189 @@ async function tellBooker(env: Env, shop: Shop, one: Booking, event: "confirmed"
   await sendPushes(env, subs.map((sub) => ({ sub, message: bookingMessage(event, sub.lang, shop.name, one) })), now);
 }
 
+// ---------- 排队等位 (T85, src/engine/line.ts; kept by src/server/line.ts) ----------
+
+/** How long a place is kept for whoever's been called, in minutes, where the shop doesn't say. */
+const HOLD_USUAL = 10;
+/** Numbers one network may take in a day (a hall's own Wi-Fi is one network). */
+const NUMBERS_PER_NETWORK = 200;
+/** Whoever has left the line is on the board this much longer, to be put back. */
+const LINE_LEFT_MS = 20 * 60_000;
+
+/** Who's in a shop's line this evening, an example shop's made-up ones among them; `since`: and whoever has left it since then. */
+async function waitersOf(db: D1Database, shop: Shop, plan: BookingPlan, now: number, since?: number): Promise<Waiter[]> {
+  const line = await lineOf(db, shop.id, lineDay(plan, now), since);
+  // (a visitor's own stays there a quarter of an hour: whoever looks next isn't met by everyone before them)
+  return shop.demo ? [...sampleLine(plan, shop.id, now), ...line.filter((one) => now - one.createdAt < 15 * 60_000)] : line;
+}
+/** What can be booked at a shop and what's taken, and how its line stands while a number can be taken: for its own page, and the one to book on. */
+async function bookingNow(db: D1Database, shop: Shop, plan: BookingPlan, now: number): Promise<BookingNow> {
+  const held = await heldAhead(db, shop, plan, now);
+  if (lineOpen(plan, now) !== "open") return { plan, held };
+  const line = await waitersOf(db, shop, plan, now);
+  return {
+    plan,
+    held: [...held, ...lineHolds(plan, held, line, now)],
+    line: plan.kinds.map((kind) => {
+      const n = waitingFor(plan, kind.id, line).length;
+      return { kind: kind.id, n, about: shop.demo ? exampleWait(n) : aboutWait(plan, kind, held, line, n, now), free: noWait(plan, kind, held, line, now) };
+    }),
+  };
+}
+
+/** A number as whoever took it sees it. (An example shop moves its line along by itself.) */
+async function linePage(db: D1Database, shop: Shop, plan: BookingPlan | null, one: Waiter, now: number): Promise<LinePage> {
+  const { color, logo, wechat, phone, email, instagram } = shop.look;
+  const { code, no, kind, what, people, name, status, calledAt, createdAt } = one;
+  // (a number is one evening's: once that's over, so is its place in the line)
+  const over = (status === "waiting" || status === "called") && (!plan || lineOver(plan, one, now));
+  const theirs = plan?.kinds.find((each) => each.id === kind);
+  const live = plan && theirs && status === "waiting" && !over && !shop.demo ? { line: await lineOf(db, shop.id, one.day), held: await heldOf(db, shop.id, now, now + 86_400_000, now) } : null;
+  const ahead = live ? aheadOf(plan!, one, live.line) : shop.demo && status === "waiting" ? exampleAhead(one, now) : 0;
+  return {
+    ticket: { code, no, kind, what, people, name, status, calledAt, createdAt, unit: plan?.unit ?? "table", tail: tailOf(one.phone) },
+    ahead,
+    about: live ? aboutWait(plan!, theirs!, live.held, live.line, ahead, now) : shop.demo && status === "waiting" ? exampleWait(ahead) : null,
+    hold: plan?.hold || HOLD_USUAL,
+    over,
+    shop: { slug: shop.slug, name: shop.name, contact: shop.contact, demo: !!shop.demo, color, logo, look: { wechat, phone, email, instagram } },
+    address: plan?.address ?? "",
+    now,
+  };
+}
+
+/** Someone at the door takes a number, every table being taken. */
+async function joinLine(req: Request, env: Env, ctx: ExecutionContext | undefined, slug: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, BOOKING_BODY_MAX);
+  if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
+  if ((await bump(db, `line:${await networkOf(req)}`, now)) > NUMBERS_PER_NETWORK) return refuse("limit");
+  const found = await bookable(db, slug);
+  if (found instanceof Response) return found;
+  const { shop, plan } = found;
+  for (let tries = 0; tries < 5; tries++) {
+    const again = await waiterByKey(db, shop.id, input.key);
+    // (sent before, its answer lost on the way: the same number, to the same phone only)
+    if (again) return again.phone && again.phone === phoneDigits(input.phone) ? json((await linePage(db, shop, plan, again, now)) satisfies LinePage) : refuse("inuse");
+    const read = readWaiter(input, plan, await heldAhead(db, shop, plan, now), await waitersOf(db, shop, plan, now), now);
+    if (typeof read === "string") return refuse(read);
+    const code = makeCode(rand, ORDER_LENGTH);
+    if (!(await takeNumber(db, shop.id, code, input.key, read, now, shop.demo ? SAMPLE_NO : 0))) continue;
+    const one = await waiterByCode(db, code);
+    if (!one) continue;
+    if (!shop.demo) await afterwards(ctx, tellShopLine(env, shop, one, now));
+    return json((await linePage(db, shop, plan, one, now)) satisfies LinePage, 201);
+  }
+  return refuse("busy");
+}
+/** The shop's phones hear of a number taken: whoever took it may be anywhere, not at the desk. */
+async function tellShopLine(env: Env, shop: Shop, one: Waiter, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, shop.id, MEMBERS_PUSHED, true));
+  await sendPushes(env, subs.map((sub) => ({ sub, message: shopLineMessage(sub.lang, shop.slug, one) })), now, true);
+}
+
+/** A number someone holds: its code and the last four digits of theirs, wrong tries counted as an order's are. */
+async function findNumber(req: Request, db: D1Database, codeText: string, now: number): Promise<{ shop: Shop; plan: BookingPlan | null; one: Waiter } | Response> {
+  const network = `find:${await networkOf(req)}`;
+  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
+  const code = tidyOrderCode(codeText);
+  const one = ORDER_RE.test(code) ? await waiterByCode(db, code) : null;
+  const error = await checkTail(db, network, code, req.headers.get(TAIL_HEADER) ?? "", one?.phone || undefined, now);
+  if (error || !one) return refuse(error ?? "notfound");
+  const shop = await shopById(db, one.shopId);
+  return shop ? { shop, plan: await planOf(db, shop.id), one } : refuse("notfound");
+}
+async function seeNumber(req: Request, db: D1Database, codeText: string, now: number): Promise<Response> {
+  const found = await findNumber(req, db, codeText, now);
+  if (found instanceof Response) return found;
+  const { shop, plan } = found;
+  let { one } = found;
+  if (shop.demo && exampleCalls(one, now) && (await changeWaiter(db, one, { status: "called", calledAt: now }, now))) one = (await waiterByCode(db, one.code)) ?? one;
+  return json((await linePage(db, shop, plan, one, now)) satisfies LinePage);
+}
+/** 不等了. */
+async function leaveLine(req: Request, env: Env, ctx: ExecutionContext | undefined, codeText: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const move = readLineMove(await body(req, BOOKING_BODY_MAX));
+  if (move !== "leave") return refuse("bad");
+  const found = await findNumber(req, db, codeText, now);
+  if (found instanceof Response) return found;
+  const { shop, plan, one } = found;
+  const change = moveWaiter(one, move, "buyer", now);
+  if (change === "state") return refuse("state");
+  if (!(await changeWaiter(db, one, change, now))) return refuse("busy");
+  if (plan && !shop.demo) await afterwards(ctx, tellNext(env, shop, plan, one, now));
+  return json((await linePage(db, shop, plan, (await waiterByCode(db, one.code)) ?? one, now)) satisfies LinePage);
+}
+async function linePush(req: Request, env: Env, code: string, now: number): Promise<Response> {
+  const found = await findNumber(req, env.DB, code, now);
+  return found instanceof Response ? found : found.shop.demo ? refuse("demo") : pushSwitch(req, env, "order", lineRef(found.one.code), now);
+}
+
+/** Whose turn it is hears so… */
+async function tellCalled(env: Env, shop: Shop, plan: BookingPlan | null, one: Waiter, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "order", [lineRef(one.code)]);
+  await sendPushes(env, subs.map((sub) => ({ sub, message: lineMessage("called", sub.lang, shop.name, one, plan?.hold || HOLD_USUAL) })), now, true);
+}
+/** …and whoever is at the front now that one has left it, once. */
+async function tellNext(env: Env, shop: Shop, plan: BookingPlan, left: Waiter, now: number): Promise<void> {
+  const [next] = waitingFor(plan, left.kind, await lineOf(env.DB, shop.id, left.day));
+  if (!next || !(await toldNext(env.DB, next.code))) return;
+  const subs = await subsOf(env.DB, "order", [lineRef(next.code)]);
+  await sendPushes(env, subs.map((sub) => ({ sub, message: lineMessage("next", sub.lang, shop.name, next, plan.hold || HOLD_USUAL) })), now, true);
+}
+
+/** As the shop's people see one: a name and a number only for those who may see its customers. */
+const seeWaiter = (see: (one: Booking) => Booking, one: Waiter): Waiter => {
+  const { name, phone } = see({ code: one.code, name: one.name, phone: one.phone, note: "" } as Booking);
+  return { ...one, name, phone };
+};
+/** The desk writes someone down who has no phone in their hand. */
+async function addWaiter(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  const member = await boardFor(db, who, shop);
+  if (!member) return refuse("forbidden");
+  const plan = await planOf(db, shop.id);
+  if (!plan) return refuse("off");
+  const input = await body(req, BOOKING_BODY_MAX);
+  if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
+  for (let tries = 0; tries < 5; tries++) {
+    const again = await waiterByKey(db, shop.id, input.key);
+    if (again) return json({ waiter: seeWaiter(member.see, again), now } satisfies LineMoved);
+    const read = readWaiter(input, plan, [], await waitersOf(db, shop, plan, now), now, true);
+    if (typeof read === "string") return refuse(read);
+    const code = makeCode(rand, ORDER_LENGTH);
+    if (!(await takeNumber(db, shop.id, code, input.key, read, now))) continue;
+    const one = await waiterByCode(db, code);
+    if (one) return json({ waiter: seeWaiter(member.see, one), now } satisfies LineMoved, 201);
+  }
+  return refuse("busy");
+}
+/** 叫号, 过号, put back in line. (入座 goes with the table it opens: addOwnBooking.) */
+async function moveInLine(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, code: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const move = readLineMove(await body(req, BOOKING_BODY_MAX));
+  if (!move) return refuse("bad");
+  const one = ORDER_RE.test(code) ? await waiterByCode(db, code) : null;
+  const shop = one && (await shopById(db, one.shopId));
+  if (!one || !shop) return refuse("notfound");
+  const member = await boardFor(db, who, shop);
+  if (!member) return refuse("forbidden");
+  const change = moveWaiter(one, move, "shop", now);
+  if (change === "state") return refuse("state");
+  if (!(await changeWaiter(db, one, change, now))) return refuse("busy");
+  const fresh = await waiterByCode(db, code);
+  if (!fresh) return refuse("notfound");
+  const plan = await planOf(db, shop.id);
+  if (!shop.demo)
+    await afterwards(ctx, (async () => {
+      if (move === "call") await tellCalled(env, shop, plan, fresh, now);
+      if (plan && one.status === "waiting" && fresh.status !== "waiting") await tellNext(env, shop, plan, one, now);
+    })());
+  return json({ waiter: seeWaiter(member.see, fresh), now } satisfies LineMoved);
+}
+
 // ---------- the shop's side of it ----------
 
 /** What a shop takes bookings for: its own page of it. */
@@ -2400,7 +2592,7 @@ async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: nu
   const member = await boardFor(db, who, shop);
   if (!member) return refuse("forbidden");
   const plan = await planOf(db, shop.id);
-  if (!plan) return json({ name: shop.name, look: shop.look, demo: shop.demo === true, plan: null, day: vancouverDay(now), bookings: [], days: [], newest: null, rights: member.rights, now } satisfies BoardPage);
+  if (!plan) return json({ name: shop.name, look: shop.look, demo: shop.demo === true, plan: null, day: vancouverDay(now), bookings: [], line: [], days: [], newest: null, rights: member.rights, now } satisfies BoardPage);
   const days = boardDays(plan, now);
   // (a booking looked for by its code: its own day)
   const see = tidyOrderCode(url.searchParams.get("see") ?? "");
@@ -2413,18 +2605,19 @@ async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: nu
   // (tonight's board at a place open round the clock: whoever is due in the next hours stands on it too, though they come tomorrow)
   const until = day === today ? Math.max(stretch.until, now + BOARD_NEXT_MS) : stretch.until;
   const stretches = days.map((one) => ({ day: one, ...stretchOf(plan, one) }));
-  const [real, counts, newest] = await Promise.all([bookingsBetween(db, shop.id, from, until, now), countsOf(db, shop.id, stretches), newestOf(db, shop.id, now)]);
+  const [real, counts, newest, line] = await Promise.all([bookingsBetween(db, shop.id, from, until, now), countsOf(db, shop.id, stretches), newestOf(db, shop.id, now), plan.line ? waitersOf(db, shop, plan, now, now - LINE_LEFT_MS) : []]);
   // (…and so is whoever was due just before midnight and isn't here yet)
   const all = withSamples(shop, plan, [...new Set([day, today])], real, now).filter((one) => one.status === "here" || one.status === "new" || (one.at >= from && one.at < until) || (day === today && one.status === "confirmed" && one.at < from && one.end > now));
   if (shop.demo) for (const one of days) counts.set(one, (counts.get(one) ?? 0) + sampleBookings(plan, shop.id, one, now).filter((each) => each.source !== "walkin").length);
   return json({
-    name: shop.name, look: shop.look, demo: shop.demo === true, plan, day, bookings: all.sort((x, y) => x.at - y.at || x.place - y.place).map(member.see), days: days.map((one) => ({ day: one, n: counts.get(one) ?? 0 })),
+    name: shop.name, look: shop.look, demo: shop.demo === true, plan, day, bookings: all.sort((x, y) => x.at - y.at || x.place - y.place).map(member.see), line: line.map((one) => seeWaiter(member.see, one)), days: days.map((one) => ({ day: one, n: counts.get(one) ?? 0 })),
     newest: newest && { code: newest.code, day: dayOf(plan, newest.at), at: newest.at, end: newest.end, what: newest.what, name: member.see(newest).name }, rights: member.rights, now,
   } satisfies BoardPage);
 }
 
 /** 开台, or someone who called: the shop puts it on its own board. */
-async function addOwnBooking(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+async function addOwnBooking(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, slug: string, now: number): Promise<Response> {
+  const db = env.DB;
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   const member = await boardFor(db, who, shop);
@@ -2433,17 +2626,24 @@ async function addOwnBooking(req: Request, db: D1Database, who: Who, slug: strin
   if (!plan) return refuse("off");
   const input = await body(req, BOOKING_BODY_MAX);
   if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
+  // (入座, T85: for someone who waited in line, by the name and number they waited under)
+  const found = typeof input.line === "string" && ORDER_RE.test(input.line) ? await waiterByCode(db, input.line) : null;
+  const waiter = found?.shopId === shop.id ? found : null;
+  const wanted = waiter ? { ...input, name: waiter.name, phone: waiter.phone, people: waiter.people } : input;
   for (let tries = 0; tries < 3; tries++) {
     const again = await bookingByKey(db, shop.id, input.key);
     if (again) return json({ booking: member.see(again), now } satisfies BoardMoved);
-    const read = readOwnBooking(input, plan, await heldOf(db, shop.id, now - 86_400_000, now + 90 * 86_400_000, now), now);
+    const read = readOwnBooking(wanted, plan, await heldOf(db, shop.id, now - 86_400_000, now + 90 * 86_400_000, now), now);
     if (typeof read === "string") return refuse(read);
     const code = makeCode(rand, ORDER_LENGTH);
     const { kind, at, end, people, name, phone, phoneKey: key, note, walkin, loose } = read;
     // (a walk-in: the next one booked there is the shop's to mind, so its table only has to be free now)
     const place = await insertBooking(db, { code, shopId: shop.id, key: input.key, kind: kind.id, what: kind.name, price: kind.price, whole: kind.minutes !== null, at, end, loose, people, name, phone, phoneKey: key, note, status: walkin ? "here" : "confirmed", source: walkin ? "walkin" : "shop", hereAt: walkin ? now : null }, roomOf(plan, kind), read.places, 0, now, walkin ? now + 60_000 : end);
     const one = place === null ? null : await bookingByCode(db, code);
-    if (one) return json({ booking: member.see(one), now } satisfies BoardMoved, 201);
+    if (!one) continue;
+    const seat = waiter ? moveWaiter(waiter, "seat", "shop", now) : "state";
+    if (waiter && seat !== "state" && (await changeWaiter(db, waiter, seat, now)) && waiter.status === "waiting" && !shop.demo) await afterwards(ctx, tellNext(env, shop, plan, waiter, now));
+    return json({ booking: member.see(one), now } satisfies BoardMoved, 201);
   }
   return refuse("full");
 }
@@ -3209,8 +3409,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   // the carts and 我的: what this phone remembers, so nothing to find in a search
   if (n === 1 && (a === "cart" || a === "me" || a === "privacy")) return shell(env, url, null, 200);
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
-  // 在线预约 (T80): a booking's own page, as an order's; and the page to book on, with what's free in it
-  if (n === 2 && a === "b" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
+  // 在线预约 (T80): a booking's own page, as an order's; and the page to book on, with what's free in it; a number in line (T85), and the page to take one on
+  if (n === 2 && (a === "b" || a === "q") && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // 定制 (T83): the same of a request; and the page to ask on, with what the shop makes in it
   if (n === 2 && a === "c" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   if (n === 3 && a === "s" && SLUG_RE.test(b) && parts[2] === "custom") {
@@ -3227,7 +3427,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const shot = customPhotos(data.plan)[0] ?? data.shop.look.cover ?? data.shop.look.logo;
     return shell(env, url, `定制 · ${data.shop.name}`, 200, false, { goods: [], photo: shot, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, await bootOf(env.DB, async () => ({ path: `/shops/${b}/custom`, data }), "/s/:slug/custom"));
   }
-  if (n === 3 && a === "s" && SLUG_RE.test(b) && parts[2] === "book") {
+  if (n === 3 && a === "s" && SLUG_RE.test(b) && (parts[2] === "book" || parts[2] === "line")) {
     let data: BookPage | null = null;
     try {
       await ensureSchema(env.DB);
@@ -3237,7 +3437,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       return shell(env, url, null, 200);
     }
     if (!data) return shell(env, url, null, 404);
-    return shell(env, url, `在线预约 · ${data.shop.name}`, 200, false, { goods: [], photo: data.shop.look.cover ?? data.shop.look.logo, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book"));
+    return shell(env, url, `${parts[2] === "line" ? "取号排队" : "在线预约"} · ${data.shop.name}`, 200, false, { goods: [], photo: data.shop.look.cover ?? data.shop.look.logo, line: data.plan.kinds.map((kind) => kind.name).join("、") }, undefined, await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book"));
   }
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
@@ -3361,6 +3561,12 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "booking" && get) return seeBook(db, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "booking.ics" && get) return bookingCalendar(db, url, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "bookings" && post) return placeBooking(req, env, ctx, b, now);
+  // 排队等位 (T85): a number taken, looked at, given up, and the phone told
+  if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "line" && post) return joinLine(req, env, ctx, b, now);
+  if (a === "line" && b) {
+    if (n === 2) return get ? seeNumber(req, db, b, now) : leaveLine(req, env, ctx, b, now);
+    if (n === 3 && c === "push" && post) return linePush(req, env, b, now);
+  }
   if (n === 2 && a === "bookings" && b === "mine" && post) return seeMyBookings(req, db, now);
   if (a === "bookings" && b) {
     if (n === 2 && get) return seeBooking(req, db, b, now);
@@ -3486,13 +3692,14 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       const home: MyHome = { ai: !!env.ANTHROPIC_API_KEY && !who.look, me: { name: who.name, email: who.email, owner: who.owner }, shops: await shopsOf(db, who.email, who.owner, now, who.look ? { shopId: who.look, rights: LOOK_RIGHTS } : null), now };
       // 在线预约 (T80): how many are still to come today, and how many wait for the shop's word
       const books = await bookingSums(db, home.shops.map((shop) => shop.slug), now);
+      const lines = await lineSums(db, [...books.values()].filter((one) => one.plan.line).map(({ shopId, plan }) => ({ shopId, day: lineDay(plan, now) })));
       for (const shop of home.shops) {
         const at = books.get(shop.slug);
         if (!at || !can(shop.rights, "handle")) continue;
         const today = dayNow(at.plan, now);
         const { until } = stretchOf(at.plan, today);
         const samples = at.demo ? sampleBookings(at.plan, at.shopId, today, now).filter((one) => one.status === "confirmed").length : 0;
-        shop.booking = { on: at.plan.on, today: at.coming.filter((time) => time < until).length + samples, fresh: at.fresh };
+        shop.booking = { on: at.plan.on, today: at.coming.filter((time) => time < until).length + samples, fresh: at.fresh, waiting: (lines.get(at.shopId) ?? 0) + (at.demo ? sampleLine(at.plan, at.shopId, now).length : 0) };
       }
       // 定制 (T83): how many wait for the shop's word, and how many are due by the end of tomorrow
       const makes = await customSums(db, home.shops.map((shop) => shop.slug), vancouverDay(now + 86_400_000), now);
@@ -3525,8 +3732,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "reviews" && get) return myReviews(db, who, c);
     // 在线预约 (T80): what the shop takes bookings for, and its board
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "booking") return get ? mySetup(db, who, c, now) : saveSetup(req, db, who, c, now);
-    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "bookings") return get ? myBoard(db, who, c, url, now) : addOwnBooking(req, db, who, c, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "bookings") return get ? myBoard(db, who, c, url, now) : addOwnBooking(req, env, ctx, who, c, now);
     if (n === 3 && b === "bookings" && post) return moveOwnBooking(req, env, ctx, who, tidyOrderCode(c ?? ""), now);
+    // 排队等位 (T85)
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "line" && post) return addWaiter(req, db, who, c, now);
+    if (n === 3 && b === "line" && post) return moveInLine(req, env, ctx, who, tidyOrderCode(c ?? ""), now);
     // 定制 (T83): what the shop makes to order, and what it has been asked for
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "custom") return get ? myCustomSetup(db, who, c) : saveCustomSetup(req, db, who, c);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customs" && get) return myCustoms(db, who, c, now);
@@ -3642,6 +3852,7 @@ export default {
         // (and the orders visitors placed there a week ago and more go: Steve, 2026-12-20)
         await clearDemoVisits(env.DB, Date.now()).catch(() => console.error("tuan demo clearing failed"));
         await clearDemoBookings(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo bookings failed"));
+        await clearDemoLine(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo line failed"));
         await clearDemoCustoms(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo customs failed"));
       }
       await flush(env, Date.now());

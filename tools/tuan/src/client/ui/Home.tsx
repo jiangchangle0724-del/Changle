@@ -27,7 +27,7 @@ import { getLang, leftText, said, slotDayWords, t, whenText } from "../i18n";
 import { brandStyle, IconCalendar, IconNext, IconSearch, initial, Keep, KindIcon, kindWord, lineIn, TabBar, TopBar, useLang, useTitle } from "./common";
 import { CountSeal, Medal } from "./Badges";
 import { MineTicket, stageOf, toCome } from "./Ticket";
-import { MyBookings, unitCount } from "./BookCard";
+import { MyBookings, MyNumbers, unitCount } from "./BookCard";
 import { IconMade, MyCustoms } from "./CustomCard";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
@@ -450,6 +450,7 @@ export function Home({ search }: { search: URLSearchParams }) {
         </div>
       ) : searching && !nothing && <p class="hint center" role="status">{t("searching")}</p>}
 
+      {!q && <MyNumbers />}
       {!q && <MyBookings />}
       {!q && <MyCustoms />}
       {!q && <Mine />}

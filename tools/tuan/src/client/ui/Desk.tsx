@@ -14,8 +14,9 @@ import { clearPacking } from "../kept";
 import { lookingAt } from "../look";
 import { replaceAddress } from "../nav";
 import { brandStyle, IconCheck, IconDown, LangSwitch, Sheet, Skeleton, svg, Toast, TopBar, useLang, useTitle } from "./common";
-import { ding, useSoundReady } from "./ding";
+import { ding } from "./ding";
 import { offerState, onReturn, TroublePanel, useMerchant } from "./My";
+import { useSoundReady } from "./sound";
 
 export const PLACES = ["today", "orders", "goods", "shop", "site"] as const;
 export type Place = (typeof PLACES)[number];
@@ -151,6 +152,7 @@ function shopLine(shop: MyShop): string {
   if (shut) return t(shut);
   if (fresh) return t("offerFresh", { n: fresh });
   if (shop.booking?.fresh) return t("doorFresh", { n: shop.booking.fresh });
+  if (shop.booking?.waiting) return t("doorWaiting", { n: shop.booking.waiting });
   return t("wbNoneWaiting");
 }
 

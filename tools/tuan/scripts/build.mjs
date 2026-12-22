@@ -67,7 +67,7 @@ async function page(js, cssName, preload = [], file = "index.html", asyncModule)
 }
 
 /** The merchant's pages: none may be in what a buyer downloads. */
-const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "ShopEdit", "MyOffer", "Board", "BookSetup", "CustomDesk", "CustomSetup", "Words", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk"].map(name => `src/client/ui/${name}.tsx`);
+const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BookSetup", "CustomDesk", "CustomSetup", "Words", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk"].map(name => `src/client/ui/${name}.tsx`);
 const MERCHANT = [
   ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Editor.tsx",
   "src/client/nav-my.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",

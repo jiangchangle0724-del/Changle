@@ -27,6 +27,7 @@ export const MY_STRINGS = {
   doorTitle: { zh: "预约和开台", en: "Bookings" },
   doorToday: { zh: "今天还有 {n} 个要来", en: "{n} still to come today" },
   doorFresh: { zh: "{n} 个等你点接受", en: "{n} waiting for your yes" },
+  doorWaiting: { zh: "{n} 组在排队", en: "{n} waiting in line" },
   doorNone: { zh: "今天没有要来的了", en: "Nobody else booked today" },
   doorOff: { zh: "在线预约关着", en: "Online booking is off" },
   doorTile: { zh: "在线预约：台球、包厢、餐桌、美甲", en: "Take bookings: tables, rooms, chairs" },

@@ -6,6 +6,7 @@
 import { bookingClock, bookingWhen, type Booking } from "./booking";
 import type { CustomRequest } from "./custom";
 import type { Issue } from "./issue";
+import type { Waiter } from "./line";
 import { amountChanged } from "./summary";
 import { dollars } from "./money";
 import type { Sale } from "./sale";
@@ -200,6 +201,19 @@ export function bookingMessage(event: "confirmed" | "moved" | "cancelled" | "soo
   const zh = lang === "zh";
   const t = { confirmed: ["预约确认了", "Your booking is confirmed"], moved: ["商家改了你的预约时间", "The shop moved your booking"], cancelled: ["预约被商家取消了", "The shop cancelled your booking"], soon: ["快到你预约的时间了", "Your booking is coming up"] }[event][zh ? 0 : 1];
   return { t, b: `${shop} · ${event === "soon" ? bookingClock(booking.at, booking.end) : bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/b/${booking.code}`, g: `booking-${booking.code}` };
+}
+
+/** 排队等位 (T85): a shop's phones hear of a number taken: which, for what, how many people, nobody's name. (One word a shop: a newer one takes its place.) */
+export function shopLineMessage(lang: PushLang, slug: string, one: Pick<Waiter, "no" | "what" | "people">): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? `有人取号排队：${one.no} 号` : `In line: no. ${one.no}`, b: [one.what, one.people > 0 && (zh ? `${one.people} 人` : one.people === 1 ? "1 person" : `${one.people} people`)].filter(Boolean).join(" · "), u: `/tuan/my/s/${slug}/bookings`, g: `line-${slug}` };
+}
+
+/** …and whoever took a number hears that they're next, and that it's their turn: said at once, whatever the hour. */
+export function lineMessage(event: "called" | "next", lang: PushLang, shop: string, one: Pick<Waiter, "code" | "no" | "what">, hold: number): PushMessage {
+  const zh = lang === "zh";
+  const t = event === "called" ? (zh ? `到你了：${one.no} 号` : `It's your turn: no. ${one.no}`) : zh ? "下一个就是你" : "You're next";
+  return { t, b: `${shop} · ${event === "called" ? (zh ? `位置给你留 ${hold} 分钟` : `They keep it for ${hold} minutes`) : one.what}`, u: `/tuan/q/${one.code}`, g: `line-${one.code}` };
 }
 
 /** 定制 (T83): its shop's phones hear of one asked for, of a yes to their price, of one called off, and of a note on it: what and for when, nobody's name nor words. */
