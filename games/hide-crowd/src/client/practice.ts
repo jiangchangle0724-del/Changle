@@ -104,7 +104,7 @@ export function openPractice(
   onMessage: (message: ServerMsg) => void,
   onStatus: (status: ConnectionState) => void,
   options: { demo?: boolean } = {}
-): RoomConnection {
+): RoomConnection & { round(): MatchState | null } {
   const start = Date.now();
   const demo = !!options.demo;
   const room = Room.create("0000", start, Math.floor(Math.random() * 0x7fffffff), {}, demo ? { roundMs: DEMO_ROUND_MS } : undefined);
@@ -318,16 +318,18 @@ export function openPractice(
     close() {
       stopped = true;
       window.clearInterval(timer);
-    }
+    },
+    round: () => room.st.game
   };
 }
 
 /**
  * The big screen's lobby, while it waits for players (Steve, 2026-12-02: bold): a round of four
  * computer players, run in the page, shown behind the lobby as a big screen shows a round. Silent; it
- * stops when `close` is called. Each view as it comes.
+ * stops when `close` is called. Each view as it comes; `round`: the crowd as it stands, for the warm-up
+ * to walk on from once someone comes in (playground.ts).
  */
-export function openDemo(lang: Lang, onView: (view: RoomView) => void): () => void {
+export function openDemo(lang: Lang, onView: (view: RoomView) => void): { close(): void; round(): MatchState | null } {
   const connection = openPractice(lang, "", (message) => message.t === "view" && onView(message.view), () => undefined, { demo: true });
-  return () => connection.close();
+  return { close: () => connection.close(), round: () => connection.round() };
 }

@@ -202,6 +202,11 @@
   padding-top: var(--space-2);
   font-size: var(--text-2xl);
 }
+.hero-none + .hero-who {
+  margin-top: var(--space-1);
+  color: var(--color-text-2);
+  font-weight: 600;
+}
 .hero-date {
   margin-top: 2px;
   color: var(--color-text-2);

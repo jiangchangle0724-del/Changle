@@ -12,11 +12,24 @@
     <link rel="manifest" href="/trip/app.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>到此一游 · Been There, Bought That</title>
-    <link rel="stylesheet" href="/trip/app.css" />
+    <!-- How a link to it looks where it's sent. (The worker puts the room's number in the title.) -->
+    <meta name="description" content="掷骰子环游世界，买城市、盖房子、收租金。打开就玩，不用下载。 Roll the dice, buy the world's cities, collect the rent. Free, nothing to install." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="changle.ca" />
+    <meta property="og:title" content="到此一游 · Been There, Bought That" />
+    <meta property="og:description" content="掷骰子环游世界，买城市、盖房子、收租金。打开就玩，不用下载。 Roll the dice, buy the world's cities, collect the rent." />
+    <meta property="og:image" content="https://changle.ca%SHARE%" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+%BOOT_HEAD%
   </head>
   <body>
+%BOOT_BODY%
+    <!-- (after the picture above, which doesn't wait for it; the code below does) -->
+    <link rel="stylesheet" href="%CSS%" />
     <div id="app"></div>
     <noscript>请打开 JavaScript / Please turn on JavaScript</noscript>
-    <script src="/trip/app.js"></script>
+    <script src="%JS%"></script>
   </body>
 </html>
