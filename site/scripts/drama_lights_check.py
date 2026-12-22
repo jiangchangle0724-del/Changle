@@ -76,7 +76,7 @@ def main():
         tv.mouse.click(800, 450)
         phones = [join(browser, code, n) for n in ["Steve", "Mia", "小林", "Jay"]]
         host = phones[0]
-        ok(until(lambda: tv.locator(".tv-seat").count() == 4), "four phones at the TV's table")
+        ok(until(lambda: tv.locator(".tv-lobby .rt-seat:not(.rt-stool)").count() == 4), "four phones at the TV's table")
         host.locator(".lobby-actions .btn-primary").click()
         ok(until(lambda: (view(tv) or {}).get("id") == "drama"), "戏精大赏 opens on the TV")
         ok((view(host) or {}).get("voice") is True, "the narrator is on unless the host turns it off")

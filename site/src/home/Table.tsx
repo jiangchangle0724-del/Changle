@@ -296,7 +296,8 @@ export const Table = forwardRef<
     const eye = top.current?.parentElement;
     if (!eye) return;
     const size = () => {
-      unit.current = eye.getBoundingClientRect().width / 426;
+      // (in the page's own px: the TV's stage is scaled to its screen as a whole)
+      unit.current = parseFloat(getComputedStyle(eye).width) / 426;
       draw();
     };
     size();

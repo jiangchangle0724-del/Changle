@@ -5,6 +5,7 @@ import { haptic } from "../lib/sfx";
 import { REACTIONS } from "../shared/protocol";
 import { useReactionLabel } from "./reactions";
 import { useStore } from "../store";
+import { first } from "./names";
 import { useRoom, useRoomEvent } from "./RoomContext";
 
 /* ---------------- reactions ---------------- */
@@ -38,7 +39,8 @@ export function ReactionDock({ more = false }: { more?: boolean }) {
 
 export function ToastLayer() {
   const { me, nameOf } = useRoom();
-  const { ui } = useStore();
+  const { ui, lang } = useStore();
+  const called = (name: string) => (lang === "zh" ? first(name) : name);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const seq = useRef(0);
   const names = useRef(new Map<string, string>());
@@ -52,9 +54,9 @@ export function ToastLayer() {
   useRoomEvent((e) => {
     let text = "";
     // (in the lobby everyone sees them sit down)
-    if (e.k === "join" && e.pid !== me) text = playing.current ? ui("joinedT", { name: nameOf(e.pid) }) : "";
-    else if (e.k === "left" && e.pid !== me) text = ui("leftT", { name: names.current.get(e.pid) ?? nameOf(e.pid) });
-    else if (e.k === "host") text = e.pid === me ? ui("youHost") : ui("nowHost", { name: nameOf(e.pid) });
+    if (e.k === "join" && e.pid !== me) text = playing.current ? ui("joinedT", { name: called(nameOf(e.pid)) }) : "";
+    else if (e.k === "left" && e.pid !== me) text = ui("leftT", { name: called(names.current.get(e.pid) ?? nameOf(e.pid)) });
+    else if (e.k === "host") text = e.pid === me ? ui("youHost") : ui("nowHost", { name: called(nameOf(e.pid)) });
     if (!text) return;
     const id = ++seq.current;
     setToast({ id, text });

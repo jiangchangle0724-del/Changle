@@ -31,7 +31,7 @@ export const Guest = memo(function Guest({ c, hat, crown, mood = "idle", classNa
         {hat && !(crown && TUCKED.includes(hat)) && <Layer name={`hat-${hat}`} later={later} />}
         {crown && <Layer name="hat-crown" />}
       </span>
-      {mood === "sleep" && <span className="guest-zzz">z<i>z</i><b>z</b></span>}
+      {mood === "sleep" && <span className="guest-zzz"><i /><i /><i /></span>}
     </span>
   );
 });

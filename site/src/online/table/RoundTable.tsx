@@ -63,11 +63,12 @@ export const RoundTable = forwardRef<
     onBody?: (seat: SeatView) => void;
     onTag?: (seat: SeatView) => void;
     onWant?: (game: GameId) => void;
+    wantLabel?: (seat: SeatView) => string;
     labelOf?: (seat: SeatView) => string;
     className?: string;
     children?: ReactNode;
   }
->(function RoundTable({ seats, host, me, you, crowd = NOBODY, watching, games, first, onFront, onOpen, onTurn, hub, stool, ghost, onBody, onTag, onWant, labelOf, className = "", children }, table) {
+>(function RoundTable({ seats, host, me, you, crowd = NOBODY, watching, games, first, onFront, onOpen, onTurn, hub, stool, ghost, onBody, onTag, onWant, wantLabel, labelOf, className = "", children }, table) {
   useEffect(fetchFaces, []);
   const leaving = useLeaving(seats);
   const free = !!stool;
@@ -121,7 +122,7 @@ export const RoundTable = forwardRef<
         const Tag = onTag ? "button" : "span";
         return (
           <span key={s.id} className="rt-over" style={at(p)}>
-            {s.want && !say && <Want game={s.want} onTap={onWant} />}
+            {s.want && !say && <Want game={s.want} onTap={onWant} label={wantLabel?.(s)} />}
             {say && <Word key={say.n} say={say} x={p.x} />}
             {(s.name || mine) && (
             <Tag type={onTag ? "button" : undefined} data-tap="" className={`rt-tag ${mine ? "is-me" : ""} ${s.on ? "" : "is-away"} ${p.back ? "is-back" : ""}`} onClick={onTag ? () => onTag(s) : undefined}>
@@ -163,10 +164,10 @@ function Word({ say, x }: { say: Say; x: number }) {
   );
 }
 
-function Want({ game, onTap }: { game: GameId; onTap?: (game: GameId) => void }) {
+function Want({ game, onTap, label }: { game: GameId; onTap?: (game: GameId) => void; label?: string }) {
   const El = onTap ? "button" : "span";
   return (
-    <El type={onTap ? "button" : undefined} key={game} data-tap="" className="rt-want" onClick={onTap ? () => onTap(game) : undefined}>
+    <El type={onTap ? "button" : undefined} key={game} data-tap="" className="rt-want" onClick={onTap ? () => onTap(game) : undefined} aria-label={onTap ? label : undefined}>
       <span>
         <img src={art("thumb", game)} alt="" width={288} height={288} draggable={false} />
       </span>

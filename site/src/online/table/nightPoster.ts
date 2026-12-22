@@ -4,12 +4,11 @@ import type { Lang } from "../../i18n";
 import { ART, art } from "../../lib/art";
 import { trackShare } from "../../lib/track";
 import { fitName, recapDate } from "../../games/recapPoster";
-import type { GameId } from "../../games/registry";
 import { SEAT_COLORS } from "../../shared/looks";
 import type { NightPerson, NightView } from "../../shared/protocol";
 import { FACE, TUCKED, type Mood } from "./Guest";
 import { seating, type Place } from "./layout";
-import { nightAwards, nightLength } from "./nightAwards";
+import { nightAwards, nightLength, served } from "./nightAwards";
 
 /** What the picture's link says: whoever scans it opens a table of their own. */
 const LINK = "https://changle.ca/?from=poster";
@@ -28,13 +27,6 @@ const load = (src: string) =>
   });
 
 type Ctx = CanvasRenderingContext2D;
-
-/** What was played, the most played first: the front of the table, then out to both sides. */
-export function served(night: NightView): GameId[] {
-  const times = new Map<GameId, number>();
-  for (const { g } of night.games) times.set(g, (times.get(g) ?? 0) + 1);
-  return [...times].sort((a, b) => b[1] - a[1]).map(([g]) => g).slice(0, SEATS);
-}
 
 /** The table's top laid back and seen by the page's eye (table.css: 55 degrees, 420 away), a line at a time. */
 function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {

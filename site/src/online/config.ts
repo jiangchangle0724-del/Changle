@@ -1,7 +1,7 @@
 import { CODE_ALPHABET, CODE_RE } from "../shared/protocol";
 import type { Hat } from "../shared/looks";
 import { phoneId, read, write } from "./phone";
-export { phoneId } from "./phone";
+export { lastRoom, phoneId, saveLastRoom } from "./phone";
 
 /** Where the room server lives. Set VITE_ROOMS_URL at build time for a local server (ws://127.0.0.1:8787). */
 const ENV = ((import.meta.env.VITE_ROOMS_URL as string | undefined) ?? "").trim();
@@ -57,7 +57,6 @@ export function inviteLink(code: string, from?: "qr" | "friend" | "poster") {
 /* ---------- this phone ---------- */
 
 const NAME = "lazysusan.name";
-const LAST = "lazysusan.lastRoom";
 const INTENT = "lazysusan.intent";
 
 /**
@@ -108,13 +107,6 @@ export function screenId(): string {
 
 export const savedName = () => read(globalThis.localStorage, NAME) ?? "";
 export const saveName = (n: string) => write(globalThis.localStorage, NAME, n.trim().slice(0, 14));
-/** The table this phone sat at last and never left on purpose, for as long as an evening lasts. */
-const EVENING_MS = 5 * 3600_000;
-export function lastRoom(now = Date.now()) {
-  const [code, at] = (read(globalThis.localStorage, LAST) ?? "").split(" ");
-  return now - Number(at) < EVENING_MS ? code : "";
-}
-export const saveLastRoom = (code: string | null) => write(globalThis.localStorage, LAST, code && `${code} ${Date.now()}`);
 
 /** What the person asked for on the way in: open a new table (maybe with a game queued), or sit at an existing one. */
 export type Intent = { code: string; create: boolean; name: string; game?: string };

@@ -39,9 +39,9 @@ def main():
         a.goto(BASE)
         a.wait_for_selector(".online-btn")
         a.click(".online-btn")
-        a.wait_for_selector("#online-name")
+        a.wait_for_selector(".join-open")
         a.get_by_role("button", name="开一桌", exact=True).click()
-        a.wait_for_selector(".lobby .faces", timeout=10000)
+        a.wait_for_selector(".lobby .rt-seat", timeout=10000)
         code = a.evaluate("location.pathname").split("/")[-1]
         for page, name in ((b, None), (c, "Cy"), (d, "Dee")):
             page.goto(BASE + f"#/r/{code}")
@@ -50,8 +50,8 @@ def main():
                 if name:
                     page.fill(".join-card input", name)
                 page.click(".join-card button[type=submit]")
-            page.wait_for_selector(".lobby .faces", timeout=10000)
-        a.wait_for_function("document.querySelectorAll('.lobby .face:not(.face-add)').length === 4", timeout=8000)
+            page.wait_for_selector(".lobby .rt-seat", timeout=10000)
+        a.wait_for_function("document.querySelectorAll('.lobby .rt-seat:not(.rt-stool)').length === 4", timeout=8000)
 
         # Truth or Dare: the spinner spins; whoever it stops on steps into a spotlight
         start(a, "Truth or Dare")

@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, Music, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
+import { ChevronRight, LogOut, Music, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { seatColor } from "../account/Avatar";
 import { Sheet } from "../components/Sheet";
@@ -7,7 +7,6 @@ import { setSoundEnabled } from "../lib/sound";
 import { MAX_SEATS, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { LangSwitch } from "../ui/LangSwitch";
-import { Switch } from "../ui/Switch";
 import { useRoom } from "./RoomContext";
 import { Guest } from "./table/Guest";
 import "./table/sheets.css";
@@ -24,7 +23,7 @@ const PENALTIES: T[] = [
  * Everything about the table that is not the game: who is seated (tap someone for more), what a
  * penalty is here, this phone's sound and language, the TV, and the way out.
  */
-export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void }) {
+export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void }) {
   const { room, me, isHost, act } = useRoom();
   const { ui, sound, setSound, music, setMusic, lang, setLang } = useStore();
   const zh = lang === "zh";
@@ -89,7 +88,21 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </span>
         </div>
 
-        <OnTv />
+        <button
+          type="button"
+          className="ts-tv"
+          onClick={() => {
+            onClose();
+            onTv();
+          }}
+        >
+          <Tv aria-hidden="true" />
+          <span>
+            <b>{zh ? "投到电视" : "Put it on a TV"}</b>
+            <small>{room.screens ? (zh ? "电视正在显示这桌" : "A TV is showing this table") : zh ? "整局大家一起看" : "Everyone watches together"}</small>
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </button>
 
         <div className="ts-out">
           {isHost && room.game && (
@@ -177,56 +190,6 @@ function Penalty({ open }: { open: boolean }) {
             {ui("save")}
           </button>
         </form>
-      )}
-    </section>
-  );
-}
-
-/** The TV: another screen that shows this table, or this very phone mirrored to one. */
-function OnTv() {
-  const { room, me, isHost, act } = useRoom();
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const [more, setMore] = useState(false);
-  if (!room) return null;
-  const watching = !!room.seats.find((s) => s.id === me)?.watch;
-  const address = `${window.location.host.replace(/^www\./, "")}/tv/${room.code}`;
-  return (
-    <section className="ts-tv">
-      <button type="button" className="ts-tv-head" aria-expanded={more} onClick={() => setMore(!more)}>
-        <Tv aria-hidden="true" />
-        <span>
-          <b>{zh ? "放到电视上" : "Put it on a TV"}</b>
-          <small>{room.screens ? (zh ? "电视正在显示这桌" : "A TV is showing this table") : zh ? "整局大家一起看" : "Everyone watches together"}</small>
-        </span>
-        <ChevronDown aria-hidden="true" />
-      </button>
-      {more && (
-        <div className="ts-tv-more">
-          <p>
-            {zh ? "电视或电脑的浏览器打开" : "On a TV or computer, open"}
-            <b>{address}</b>
-          </p>
-          {window.matchMedia("(min-width: 900px) and (hover: hover)").matches && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.open(`${window.location.origin}/tv/${room.code}`, "_blank")}>
-              {zh ? "在新窗口打开" : "Open it here"}
-            </button>
-          )}
-          <div className="ts-tv-this">
-            <Switch on={watching} onChange={(on) => act({ a: "watch", on })}>
-              {zh ? "这台手机投屏" : "Mirror this phone"}
-            </Switch>
-            <small className="hint">
-              {isHost && !watching
-                ? zh
-                  ? "手机改成大屏画面，你就不参加游戏了；你是主人，最好换一台手机投"
-                  : "It shows the big screen's view and you sit the games out. You host, so another phone is the better pick"
-                : zh
-                  ? "手机改成大屏画面，再投到电视；你不参加游戏"
-                  : "It shows the big screen's view for you to mirror. You sit the games out"}
-            </small>
-          </div>
-        </div>
       )}
     </section>
   );

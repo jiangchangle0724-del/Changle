@@ -1,5 +1,6 @@
+import { SEATS } from "../../home/round";
 import type { Lang, T } from "../../i18n";
-import type { NightPerson, NightView } from "../../shared/protocol";
+import type { GameId, NightPerson, NightView } from "../../shared/protocol";
 import type { Mood } from "./Guest";
 
 export type NightAward = { key: "winner" | "worst" | "clean" | "loud" | "poker"; title: T; line: T; who: NightPerson[]; mood: Mood };
@@ -40,4 +41,11 @@ export function nightLength(night: NightView, lang: Lang) {
   const h = Math.floor(min / 60);
   if (lang === "zh") return h ? `${h} 小时 ${min % 60} 分钟` : `${min} 分钟`;
   return h ? `${h} h ${min % 60} min` : `${min} min`;
+}
+
+/** What was played, the most played first: the front of the table, then out to both sides. */
+export function served(night: NightView): GameId[] {
+  const times = new Map<GameId, number>();
+  for (const { g } of night.games) times.set(g, (times.get(g) ?? 0) + 1);
+  return [...times].sort((a, b) => b[1] - a[1]).map(([g]) => g).slice(0, SEATS);
 }

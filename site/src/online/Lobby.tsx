@@ -9,6 +9,7 @@ import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 import { QUEUE } from "./config";
 import { loadScreen } from "./games/screens";
+import { amid, first } from "./names";
 import { NetFrame, useFrame } from "./NetFrame";
 import { read, write } from "./phone";
 import { useRoom } from "./RoomContext";
@@ -40,7 +41,7 @@ const TELL_MS = 90;
 export function Lobby({ onLeave }: { onLeave: () => void }) {
   useLastLook(".lobby-screen");
   return (
-    <NetFrame center={null} onLeave={onLeave} className="lobby-screen" follow={false} dock={false}>
+    <NetFrame center={null} onLeave={onLeave} className="lobby-screen" follow={false} dock={false} tv>
       <LobbyTable />
     </NetFrame>
   );
@@ -180,7 +181,8 @@ function LobbyTable() {
           onBody={poke}
           onTag={(s) => (s.id === me ? dress() : frame.openPerson(s))}
           onWant={isHost ? bring : undefined}
-          labelOf={(s) => (s.id === me ? (zh ? "你，点一下换装" : "You. Tap to dress up") : zh ? `拍一拍 ${s.name}` : `Boop ${s.name}`)}
+          wantLabel={(s) => (zh ? `${first(s.name)}想玩${s.want ? GAME_BY_ID[s.want].name.zh : ""}，转过去` : `${s.name} wants ${s.want ? GAME_BY_ID[s.want].name.en : ""}. Turn to it`)}
+          labelOf={(s) => (s.id === me ? (zh ? "你，点一下换装" : "You. Tap to dress up") : zh ? `拍一拍${amid(s.name).trimEnd()}` : `Boop ${s.name}`)}
           stool={stool && !calling ? { label: zh ? "叫人" : "Invite", onTap: frame.openInvite } : undefined}
           hub={calling ? <CallCard code={code} /> : <TableSign code={code} onTap={frame.openInvite} label={zh ? `桌号 ${code}，看二维码` : `Table ${code}. Show the QR code`} />}
           className={calling ? "is-calling" : ""}
@@ -287,16 +289,16 @@ function LobbyTable() {
             <div className="lobby-actions">
               <button type="button" className={`btn btn-lg ${wish ? "btn-ghost is-wished" : "btn-primary"}`} aria-pressed={wish} onClick={() => wishFor(game.id)} disabled={!still || casting}>
                 {wish ? <Check size={19} aria-hidden="true" /> : <Hand size={19} aria-hidden="true" />}
-                {wish ? (zh ? `${hostName} 知道你想玩了` : `${hostName} knows`) : zh ? "想玩这个" : "I want this one"}
+                {wish ? (zh ? `${first(hostName)}知道你想玩了` : `${hostName} knows`) : zh ? "想玩这个" : "I want this one"}
               </button>
             </div>
             <p className="lobby-wait">
               {own ? (
                 <button type="button" className="link-btn" onClick={() => { setOwn(false); table.current?.go(place(front)); }}>
-                  {zh ? `${hostName} 选的是 ${GAME_BY_ID[front].name.zh}，转回去` : `${hostName} has ${GAME_BY_ID[front].name.en} up. Go back`}
+                  {zh ? `${first(hostName)}选的是${GAME_BY_ID[front].name.zh}，转回去` : `${hostName} has ${GAME_BY_ID[front].name.en} up. Go back`}
                 </button>
               ) : zh ? (
-                `等 ${hostName} 开始`
+                `等${amid(hostName)}开始`
               ) : (
                 `Waiting for ${hostName} to start`
               )}

@@ -73,7 +73,7 @@ export function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolea
         <div className="tv-qr">{qr ? <div dangerouslySetInnerHTML={{ __html: qr }} /> : <p className="tv-qr-fallback">{zh ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}</div>
         <p className="tv-or">
           {zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
-          <strong aria-label={code.split("").join(" ")}>{code}</strong>
+          <strong className="tv-code" aria-label={code.split("").join(" ")}>{code}</strong>
         </p>
         {nobody &&
           (joining ? (

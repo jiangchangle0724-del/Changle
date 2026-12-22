@@ -34,15 +34,21 @@ function row(n: number, step: number, r: number, size: number, back = false, shi
   });
 }
 
+/** From the middle of a row out: the middle place, then one to its right, one to its left, and so on. */
+function outward(list: Place[]) {
+  const across = [...list].sort((a, b) => a.x - b.x);
+  const middle = Math.floor((across.length - 1) / 2);
+  return across.map((_, i) => across[i % 2 ? middle + (i + 1) / 2 : middle - i / 2]);
+}
+
 /**
  * Everyone round the far side of the table, facing us. The first place is 主位, the middle of the far
- * side, where the host sits; the next ones go out from there to the right and the left in turn, so
- * someone new sits at an end and nobody else changes sides.
+ * side (half a place off it when they are an even number), where the host sits; the next ones go out
+ * from there to the right and the left in turn, so someone new sits at an end and nobody changes sides.
  */
 export function places(n: number): Place[] {
   if (n <= 0) return [];
   const { step, size, two } = plan(n);
-  const outward = (list: Place[]) => [...list].sort((a, b) => Math.abs(a.x) - Math.abs(b.x) || b.x - a.x);
   if (!two) return outward(row(n, step, 1.66, size));
   const front = Math.ceil((n + 1) / 2);
   const back = n - front;

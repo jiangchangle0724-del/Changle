@@ -21,6 +21,9 @@
 .net-screen[data-follow] .net-body {
   overflow-anchor: none;
 }
+.cast-btn.is-on {
+  color: var(--color-success);
+}
 .table-btn {
   display: inline-flex;
   align-items: center;
@@ -813,7 +816,8 @@ button.bowl:disabled {
 .lobby-cast {
   display: flex;
   justify-content: center;
-  margin: 0 0 12px;
+  /* (clear of the two corner buttons' names over it) */
+  margin: var(--space-6) 0 12px;
 }
 .lobby-cast.is-on {
   align-items: center;

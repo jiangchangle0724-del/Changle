@@ -6,6 +6,7 @@ import type { T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import { useStore } from "../../store";
+import { first } from "../names";
 import { useRoom } from "../RoomContext";
 import { Guest } from "./Guest";
 import { isIdea, nameIdea, saveLook, wardrobe } from "./look";
@@ -127,7 +128,7 @@ export function DressUp({ open, onClose }: { open: boolean; onClose: () => void 
           {SEAT_COLORS.map((hex, i) => {
             const by = taken.get(i);
             return (
-              <button key={hex} type="button" role="radio" aria-checked={c === i} className="dress-color" style={{ ["--av" as string]: hex }} disabled={!!by} onClick={() => wear({ c: i })} aria-label={by ? (zh ? `${by} 的颜色` : `${by}'s colour`) : `${zh ? "颜色" : "Colour"} ${i + 1}`}>
+              <button key={hex} type="button" role="radio" aria-checked={c === i} className="dress-color" style={{ ["--av" as string]: hex }} disabled={!!by} onClick={() => wear({ c: i })} aria-label={by ? (zh ? `${first(by)}的颜色` : `${by}'s colour`) : `${zh ? "颜色" : "Colour"} ${i + 1}`}>
                 {by && <Ban size={16} aria-hidden="true" />}
               </button>
             );

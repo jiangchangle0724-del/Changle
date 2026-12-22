@@ -7,6 +7,7 @@ import { api, ApiError } from "../lib/api";
 import { haptic, sfx } from "../lib/sfx";
 import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
+import { amid } from "./names";
 import { useRoom } from "./RoomContext";
 import { Guest, type Mood } from "./table/Guest";
 import { ToastProvider, useToast } from "../ui/Toast";
@@ -107,7 +108,7 @@ function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () 
 
           {sure ? (
             <div className="who-sure" role="alertdialog" aria-label={ui("kick")}>
-              <p className="hint">{zh ? `请 ${seat.name} 离席？TA 有桌号还能再坐回来。` : `Ask ${seat.name} to leave? With the code they can sit down again.`}</p>
+              <p className="hint">{zh ? `请${amid(seat.name)}离席？TA 有桌号还能再坐回来。` : `Ask ${seat.name} to leave? With the code they can sit down again.`}</p>
               <div>
                 <button type="button" className="btn btn-ghost" onClick={() => setSure(false)}>
                   {ui("stay")}

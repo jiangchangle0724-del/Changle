@@ -96,7 +96,7 @@ def seat_table(browser, names, lang="zh"):
     host.wait_for_timeout(400)
     # (the bar's 入座: a name, and a table of your own)
     host.locator(".dock-join").click()
-    host.locator("#online-name").fill(names[0])
+    host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
     host.wait_for_timeout(400)
     host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)

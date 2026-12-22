@@ -63,7 +63,7 @@ def main():
         names = ["Steve", "Mia", "小林", "Jay"]
         phones = [join(browser, code, n) for n in names]
         host = phones[0]
-        ok(until(lambda: tv.locator(".tv-seat").count() == len(names)), "four phones at the TV's table")
+        ok(until(lambda: tv.locator(".tv-lobby .rt-seat:not(.rt-stool)").count() == len(names)), "four phones at the TV's table")
         host.locator(".lobby-actions .btn-primary").click()
         ok(until(lambda: (view(tv) or {}).get("id") == "drama"), "戏精大赏 opens on the TV")
         host.wait_for_timeout(800)

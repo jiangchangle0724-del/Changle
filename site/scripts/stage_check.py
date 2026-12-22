@@ -114,9 +114,9 @@ def main():
         a.goto(BASE)
         a.wait_for_selector(".online-btn")
         a.click(".online-btn")
-        a.wait_for_selector("#online-name")
+        a.wait_for_selector(".join-open")
         a.get_by_role("button", name="开一桌", exact=True).click()
-        a.wait_for_selector(".lobby .faces", timeout=10000)
+        a.wait_for_selector(".lobby .rt-seat", timeout=10000)
         code = a.evaluate("location.pathname").split("/")[-1]
         for page, name in ((b, None), (c, "Lin")):
             page.goto(BASE + f"#/r/{code}")
@@ -125,8 +125,8 @@ def main():
                 if name:
                     page.fill(".join-card input", name)
                 page.click(".join-card button[type=submit]")
-            page.wait_for_selector(".lobby .faces", timeout=10000)
-        a.wait_for_function("document.querySelectorAll('.lobby .face:not(.face-add)').length === 3", timeout=8000)
+            page.wait_for_selector(".lobby .rt-seat", timeout=10000)
+        a.wait_for_function("document.querySelectorAll('.lobby .rt-seat:not(.rt-stool)').length === 3", timeout=8000)
 
         # a fourth phone only watches (for the TV): at the table, out of the game
         dctx, dpage = phone(browser)
@@ -134,7 +134,7 @@ def main():
         dpage.wait_for_selector(".join-card", timeout=10000)
         dpage.fill(".join-card input", "TV")
         dpage.click(".join-card button[type=submit]")
-        dpage.wait_for_selector(".lobby .faces", timeout=10000)
+        dpage.wait_for_selector(".lobby .rt-seat", timeout=10000)
         dpage.click(".table-btn")
         dpage.wait_for_selector(".table-watch button", timeout=5000)
         dpage.click(".table-watch button")

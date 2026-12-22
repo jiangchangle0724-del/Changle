@@ -4,7 +4,7 @@ import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
 import { homeSfx as sfx } from "../lib/homeAudio";
 import { go, pathOf, type Route } from "../router";
-import { read } from "../online/phone";
+import { lastRoom } from "../online/phone";
 import { useStore } from "../store";
 import "./dock.css";
 
@@ -56,7 +56,7 @@ export function Dock({ at }: { at: Place }) {
 
   return (
     <>
-      {read(globalThis.localStorage, "lazysusan.lastRoom") && (
+      {lastRoom() && (
         <Suspense fallback={null}>
           <BackToTable />
         </Suspense>

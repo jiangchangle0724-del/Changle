@@ -89,10 +89,10 @@ class Table:
         # the host opens the table from the game's own address
         host = phone(browser, "Steve", LANG, w=390, h=844)
         host.goto(BASE.rstrip("/") + "/g/last-card/play", wait_until="networkidle")
-        ok(until(lambda: host.locator(".sheet #online-name").count() == 1), "/g/last-card/play: the way to a table comes straight up")
+        ok(until(lambda: host.locator(".sheet .join-open").count() == 1), "/g/last-card/play: the way to a table comes straight up")
         host.wait_for_timeout(600)
         shot(host, "01-start")
-        host.locator("#online-name").fill("Steve")
+        host.evaluate("n => localStorage.setItem('lazysusan.name', n)", "Steve")
         host.locator(".sheet").get_by_role("button", name=L("开一桌", "Open a table"), exact=True).click()
         host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=8000)
         self.code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)

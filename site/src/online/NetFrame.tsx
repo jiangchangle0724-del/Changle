@@ -1,4 +1,4 @@
-import { ChevronLeft, CircleHelp, Eye, Users } from "lucide-react";
+import { ChevronLeft, CircleHelp, Eye, Tv, Users } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../games/registry";
 import { setLight } from "../lib/motion";
@@ -15,6 +15,7 @@ import { DressUp } from "./table/DressUp";
 import { ScreenHints } from "../ui/ScreenHints";
 import { useRoom } from "./RoomContext";
 import { GameExitSheet, LeaveSheet, TableSheet } from "./TableSheet";
+import { TvSheet } from "./TvSheet";
 import { SoundNudge } from "../components/SoundNudge";
 import { LangSwitch } from "../ui/LangSwitch";
 import { useActionsInView, useMoreBelow } from "./useActionsInView";
@@ -38,6 +39,7 @@ export function NetFrame({
   onLeave,
   dock = true,
   follow = true,
+  tv = false,
 }: {
   title?: T;
   center?: ReactNode;
@@ -49,6 +51,8 @@ export function NetFrame({
   dock?: boolean;
   /** Bring new actions into view (a game screen); the lobby is a list people scroll themselves. */
   follow?: boolean;
+  /** the lobby: 投到电视 has a button of its own beside the people (Steve 2026-11-18) */
+  tv?: boolean;
 }) {
   const { room, me, act, isHost, screen: bigScreen } = useRoom();
   const { ui, lang, setLang } = useStore();
@@ -59,6 +63,7 @@ export function NetFrame({
   const [rulesOpen, setRulesOpen] = useState(false);
   const [dressOpen, setDressOpen] = useState(false);
   const [person, setPerson] = useState<SeatView | null>(null);
+  const [tvOpen, setTvOpen] = useState(false);
   const online = room?.seats.filter((s) => s.on).length ?? 0;
   const gid = room?.game?.id;
   const gel = gid ? GAME_BY_ID[gid]?.gel : undefined;
@@ -96,7 +101,12 @@ export function NetFrame({
           </div>
           <div className="topbar-title">{center ?? (title && <BiTitle name={title} size="sm" />)}</div>
           <div className="topbar-side topbar-right">
-            <button className="table-btn" onClick={() => setTableOpen(true)} aria-label={`${ui("thisTable")} ${room?.code ?? ""}`}>
+            {tv && (
+              <button className={`icon-btn cast-btn ${room?.screens || room?.seats.some((s) => s.watch) ? "is-on" : ""}`} onClick={() => setTvOpen(true)} aria-label={lang === "zh" ? "投到电视" : "Put it on a TV"}>
+                <Tv size={21} aria-hidden="true" />
+              </button>
+            )}
+            <button className="table-btn" onClick={() => setTableOpen(true)} aria-label={`${online} ${lang === "zh" ? "个人，" : online === 1 ? "person, " : "people, "}${ui("thisTable")} ${room?.code ?? ""}`}>
               <Users size={17} />
               <span className="tabular">{online}</span>
             </button>
@@ -139,7 +149,8 @@ export function NetFrame({
           <div className="rules-text">{rules}</div>
         </Sheet>
       )}
-      <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} onPerson={setPerson} onDress={() => setDressOpen(true)} />
+      <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} onPerson={setPerson} onDress={() => setDressOpen(true)} onTv={() => setTvOpen(true)} />
+      <TvSheet open={tvOpen} onClose={() => setTvOpen(false)} />
       <PersonSheet seat={person} onClose={() => setPerson(null)} />
       <DressUp open={dressOpen} onClose={() => setDressOpen(false)} />
       {room && <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} code={room.code} />}

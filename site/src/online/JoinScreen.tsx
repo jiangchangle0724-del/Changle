@@ -8,6 +8,7 @@ import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { CodeBoxes } from "./CodeBoxes";
 import { fetchInfo, newCode, savedName, saveName, setIntent, tablePid, type RoomInfo } from "./config";
+import { first } from "./names";
 import { helloLook, nameIdea, savedLook } from "./table/look";
 import { TablePage } from "./table/TablePage";
 import "./sit.css";
@@ -74,7 +75,7 @@ export function JoinScreen({ code, onJoin, onBack }: { code: string; onJoin: (na
       host={host}
       ghost="me"
       you={name.trim() || idea}
-      title={full ? (zh ? "坐满了" : "This table is full") : !info ? (failed ? (zh ? "没连上" : "No connection") : `${ui("connecting")}…`) : info.host ? (zh ? `${info.host}${/[ -~]$/.test(info.host) ? " " : ""}的桌子` : `${info.host}'s table`) : zh ? "这桌等你来开" : "This table is yours to open"}
+      title={full ? (zh ? "坐满了" : "This table is full") : !info ? (failed ? (zh ? "没连上" : "No connection") : `${ui("connecting")}…`) : info.host ? (zh ? `${first(info.host)}的桌子` : `${info.host}'s table`) : zh ? "这桌等你来开" : "This table is yours to open"}
       line={
         failed && !info
           ? ui("errUnreachable")

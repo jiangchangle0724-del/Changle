@@ -12,6 +12,11 @@
 #root:has(.round-table) {
   overflow-x: clip;
 }
+/* (the table's flat top is a square laid back, and the square reaches up over the people: their taps are theirs) */
+.round-table .susan-eye,
+.round-table .susan-spot {
+  pointer-events: none;
+}
 .rt-seat,
 .rt-over {
   position: absolute;
