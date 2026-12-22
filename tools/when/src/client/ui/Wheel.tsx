@@ -115,7 +115,8 @@ export function Wheel({ at, onPick, lift = false }: { at: Activity; onPick: (act
   }, [at]);
 
   useLayoutEffect(place);
-  useEffect(() => {
+  // (before the page is first drawn: it isn't seen standing there and then thrown back)
+  useLayoutEffect(() => {
     // it comes in turning, once; but for someone back from a gathering it has just grown out of that one's table
     let there = true;
     void seen.then((carried) => {
