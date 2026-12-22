@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { usePenaltyText, useStore } from "../store";
+import { personColor } from "../lib/people";
 import { shuffle } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
@@ -204,7 +205,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     if (!picking) return;
     const t = window.setTimeout(() => {
       const el = pickRef.current;
-      const bar = el?.closest(".game-screen")?.querySelector(".game-actions");
+      const bar = el?.closest(".game-screen")?.querySelector(".game-foot");
       if (!el || !bar) return;
       const box = el.getBoundingClientRect();
       const under = box.bottom + 8 - bar.getBoundingClientRect().top;
@@ -449,7 +450,8 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
       status={n > 0 ? { kind: "round", current: n } : undefined}
-      roster={{}}
+      // (数手指 has a row of its own, everyone's glove under the deck; so has 谁做过, the faces to tap)
+      roster={fingers > 0 || picking ? undefined : {}}
       actions={actions}
       setup={setup}
       recap={<PromptsRecap lang={lang} people={players} tally={tally} />}
@@ -466,7 +468,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
                 </SwipeCard>
               ) : (
                 <motion.div key={`down-${mode}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <PromptBack mode={mode} spicy={spicy} hint={zh ? "点一下抽一张，念出来" : "Tap to draw a card, then read it out"} onDraw={settle(dealNext)} />
+                  <PromptBack mode={mode} hint={zh ? "点一下抽一张，念出来" : "Tap to draw a card, then read it out"} onDraw={settle(dealNext)} />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -481,7 +483,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             {card && !out.length && n <= 2 ? (zh ? " · 左右滑换下一张" : " · Swipe for the next one") : ""}
           </p>
         )}
-        {fingers > 0 && !picking && <Hands people={players} fingers={fingers} lost={lost} lang={lang} hot={hot} />}
+        {fingers > 0 && !picking && <Hands people={players.map((p, i) => ({ ...p, color: personColor(i) }))} fingers={fingers} lost={lost} lang={lang} hot={hot} />}
         {out.length > 0 && !penalty.call && (
           <section className="pd-awards" aria-label={zh ? "这局的称号" : "This game's titles"}>
             <p className="pd-awards-title">{zh ? "这局的称号" : "This game's titles"}</p>

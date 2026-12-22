@@ -169,7 +169,7 @@ export function GameShell({
       />
       {roster && players.length > 0 && (
         // a row that scrolls sideways can be reached from the keyboard too (arrow keys scroll it)
-        <div className="game-roster" role="list" aria-label={ui("players")} ref={rosterRow} tabIndex={0}>
+        <div className={`game-roster${players.length > 6 ? " is-many" : ""}`} role="list" aria-label={ui("players")} ref={rosterRow} tabIndex={0}>
           {players.map((p, i) => {
             const state = roster.out?.includes(p.id) ? "out" : roster.turn === p.id ? "turn" : "idle";
             return (
@@ -182,14 +182,18 @@ export function GameShell({
       )}
       <SoundNudge lang={lang} />
       <div className="game-body">{children}</div>
-      {setup && (
-        <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetupOpen(true)}>
-          <SlidersHorizontal aria-hidden="true" />
-          <span className="game-setup-says">{setup.says.filter(Boolean).join(" · ")}</span>
-          <span className="game-setup-change">{zh ? "换" : "Change"}</span>
-        </button>
+      {(setup || actions) && (
+        <div className="game-foot">
+          {setup && (
+            <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetupOpen(true)}>
+              <SlidersHorizontal aria-hidden="true" />
+              <span className="game-setup-says">{setup.says.filter(Boolean).join(" · ")}</span>
+              <span className="game-setup-change">{zh ? "换" : "Change"}</span>
+            </button>
+          )}
+          {actions && <div className="game-actions">{actions}</div>}
+        </div>
       )}
-      {actions && <div className="game-actions">{actions}</div>}
       <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={run?.gel}>
         <div className="game-setup-body">{setup?.children}</div>
         <div className="game-setup-done">

@@ -21,7 +21,7 @@
 }
 .game-toy-art {
   /* as big as the room allows, never bigger than it was drawn for */
-  width: min(300px, 78vw, 42dvh);
+  width: clamp(168px, 100svh - 372px, min(300px, 78vw));
   height: auto;
   aspect-ratio: 1;
   pointer-events: none;
@@ -39,13 +39,20 @@
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
+/* a phone on its side: the toy on the left like every game's big picture (styles/landscape.css), its line beside it */
 @media (orientation: landscape) and (max-height: 520px) {
   .game-toy {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    text-align: start;
+    display: contents;
+  }
+  .game-toy::before {
+    inset: 0 auto auto 0;
+    width: 44%;
   }
   .game-toy-art {
-    width: min(38vw, 62dvh);
+    object-fit: contain;
+  }
+  .game-toy-line {
+    margin-inline: auto;
+    text-align: center;
   }
 }

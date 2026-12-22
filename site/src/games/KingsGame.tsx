@@ -113,8 +113,9 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
 
   // each moment's buttons, at the bottom by the thumb (the main one on the right)
   const actions =
-    phase === "draw" && revealed ? (
-      <motion.button key={dealIndex} type="button" className="btn btn-primary btn-lg" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} onClick={confirm}>
+    phase === "draw" ? (
+      // (its room is kept while the stick is being pulled, so the cup never jumps)
+      <motion.button key={dealIndex} type="button" className="btn btn-primary btn-lg" initial={false} animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} disabled={!revealed} aria-hidden={!revealed} style={{ pointerEvents: revealed ? "auto" : "none" }} onClick={confirm}>
         {ui("gotIt")}
       </motion.button>
     ) : phase === "king" && king ? (
@@ -159,28 +160,32 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       <AnimatePresence mode="wait">
         {phase === "draw" && current && (
           <motion.div key={`draw-${dealIndex}`} className="stack" style={{ gap: 12 }} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-            <p className="turn-line">
-              <span className="hint">{ui("passPhone")}</span>
-              <span className="turn-name">{current.name}</span>
-              <span className="hint tabular">
-                {dealIndex + 1} / {players.length}
-              </span>
-            </p>
-            <p className="hint" style={{ textAlign: "center" }}>
-              {pulled === null ? (lang === "zh" ? "抽一支签，只能自己看" : "Draw a stick. Your eyes only.") : revealed ? (lang === "zh" ? "记住号码" : "Remember your number") : ""}
-            </p>
-
-            <StickCup count={players.length} gone={(i) => taken.includes(i)} pulled={pulled} token={revealed ? (myToken ?? null) : null} onPull={pull} />
-
-            <AnimatePresence>
-              {revealed && (
-                <motion.div key="tok" className="porcelain reveal-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
-                  <p className={`word-big ${myToken === "K" ? "zh-display king-red" : "en-display"}`}>
-                    {myToken === "K" ? (lang === "zh" ? "国王" : "King") : lang === "zh" ? `${myToken}号` : `No. ${myToken}`}
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {/* two lines of the same height either way, so the cup stays where it is */}
+            {revealed ? (
+              <>
+                <p className="turn-line">
+                  <span className="hint">{lang === "zh" ? `${current.name}，你是` : `${current.name}, you are`}</span>
+                  <span className="turn-name">{myToken === "K" ? (lang === "zh" ? "国王" : "the King") : lang === "zh" ? `${myToken} 号` : `No. ${myToken}`}</span>
+                </p>
+                <p className="hint" style={{ textAlign: "center" }}>
+                  {myToken === "K" ? (lang === "zh" ? "先别出声，等大家都抽完" : "Not a word until everyone has drawn") : lang === "zh" ? "记住号码，别说出来" : "Remember it. Tell no one."}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="turn-line">
+                  <span className="hint">{ui("passPhone")}</span>
+                  <span className="turn-name">{current.name}</span>
+                  <span className="hint tabular">
+                    {dealIndex + 1} / {players.length}
+                  </span>
+                </p>
+                <p className="hint" style={{ textAlign: "center" }}>
+                  {pulled === null ? (lang === "zh" ? "抽一支签，只能自己看" : "Draw a stick. Your eyes only.") : "\u00a0"}
+                </p>
+              </>
+            )}
+            <StickCup count={players.length} gone={(i) => taken.includes(i)} pulled={pulled} token={myToken ?? null} held={revealed} onPull={pull} />
           </motion.div>
         )}
 

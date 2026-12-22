@@ -93,7 +93,8 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
 
   return (
     <NetFrame title={UI.gameKing} rules={rules} onLeave={onLeave}>
-      {token !== null && (
+      {/* (while it is being drawn, the stick says it) */}
+      {token !== null && v.phase !== "deal" && (
         <p className="token-pill-row">
           <span className={`token-pill ${token === "K" ? "is-king" : ""}`}>
             {token === "K" && <Crown size={14} strokeWidth={2.6} />}
@@ -119,27 +120,27 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
                     : "Draw a stick. Only you can see it."
                   : ready
                     ? ui("answeredN", { n: v.ready.length, m: v.count })
-                    : "\u00a0"}
+                    : revealed
+                      ? lang === "zh"
+                        ? `你是${tokenText}，记住，别说出来`
+                        : `You're ${token === "K" ? "the King" : tokenText}. Tell no one.`
+                      : "\u00a0"}
             </p>
 
             <StickCup
               count={v.count}
               gone={(i) => ownerOf(i) !== undefined}
               pulled={v.pulled ? (stickOf.get(me ?? "") ?? null) : null}
-              token={revealed ? token : null}
+              token={token}
+              held={revealed && token !== null}
               onPull={inRound ? pull : undefined}
             />
 
-            <AnimatePresence>
-              {v.pulled && revealed && !ready && token !== null && (
-                <motion.div key="tok" className="porcelain reveal-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                  <p className={`word-big ${token === "K" ? "zh-display king-red" : "en-display"}`}>{tokenText}</p>
-                  <button type="button" className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={() => g("ready")}>
-                    {lang === "zh" ? "记住了" : "Got it"}
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {v.pulled && revealed && !ready && token !== null && (
+              <motion.button type="button" className="btn btn-primary btn-lg btn-block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} onClick={() => g("ready")}>
+                {lang === "zh" ? "记住了" : "Got it"}
+              </motion.button>
+            )}
             {ready && <Waiting>{lang === "zh" ? "等其他人看完自己的签" : "Waiting for everyone to check their stick"}</Waiting>}
           </motion.div>
         )}

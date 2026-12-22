@@ -1,9 +1,12 @@
 import { Check } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { NameFace } from "../party/common";
 import "./PlayerPicker.css";
 
 type Who = { id: string; name: string };
+
+/** How many side by side, so the rows come out even: four in one row, five as three and two, eight as four and four. */
+const across = (n: number) => (n <= 4 ? Math.max(n, 3) : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5);
 
 /** Tap a person: their face in the color they have everywhere tonight, big enough for a thumb. Used wherever a game says "pick someone". */
 export function PlayerPicker<P extends Who>({
@@ -24,7 +27,7 @@ export function PlayerPicker<P extends Who>({
   // a long table in smaller tiles, so nobody is below the fold
   const size = players.length > 8 ? 40 : 52;
   return (
-    <div className={players.length > 8 ? "who-picker is-many" : "who-picker"} role="group">
+    <div className={players.length > 8 ? "who-picker is-many" : "who-picker"} style={{ "--across": across(players.length) } as CSSProperties} role="group">
       {players.map((p) => {
         const on = !!selected?.includes(p.id);
         return (

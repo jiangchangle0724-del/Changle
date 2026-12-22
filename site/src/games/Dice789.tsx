@@ -129,7 +129,7 @@ function DiceGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   }
 
   const actions = assigning ? undefined : outcome ? (
-    <button type="button" className={`btn btn-lg ${outcome === "safe" || outcome === "seven" ? "btn-porcelain" : "btn-penalty"}`} onClick={resolve}>
+    <button type="button" className={`btn btn-lg ${outcome === "safe" || outcome === "seven" ? "btn-primary" : "btn-penalty"}`} onClick={resolve}>
       {outcome === "safe" || outcome === "seven" ? ui("next") : outcome === "ones" ? ui("pickOne") : custom ? ui("takePenalty") : ui("drink")}
     </button>
   ) : (

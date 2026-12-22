@@ -2082,7 +2082,9 @@ button.pl-answer:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fz-center {
+.fz-center,
+.dm-center,
+.tn-lead {
   text-align: center;
 }
 .fz-late-sensor {

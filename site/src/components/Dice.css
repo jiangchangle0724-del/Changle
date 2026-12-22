@@ -36,10 +36,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .die-face {
-    animation: die-land 280ms var(--ease-pop);
+    animation: die-land var(--dur-enter) var(--ease-pop);
   }
   .die.is-rolling .die-tumble {
-    animation: die-tumble 430ms steps(12) var(--die-delay) infinite;
+    animation: die-tumble var(--dur-emphasis) steps(12) var(--die-delay) infinite;
   }
   .die.is-rolling .die-toss {
     animation: die-toss 950ms var(--die-delay) both;

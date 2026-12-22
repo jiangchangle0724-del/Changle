@@ -302,7 +302,7 @@
   background:
     radial-gradient(70% 62% at 50% 44%, color-mix(in oklab, var(--color-paper) 46%, transparent), transparent 72%),
     linear-gradient(180deg, color-mix(in oklab, var(--color-paper) 16%, var(--gel)), var(--gel) 42%, color-mix(in oklab, var(--gel) 82%, var(--color-bg)));
-  box-shadow: var(--glow), inset 0 1.5px 0 color-mix(in oklab, var(--color-paper) 60%, transparent);
+  box-shadow: var(--glow), var(--shine);
   transform-origin: 50% 100%;
 }
 .cloche-dome:active {
@@ -585,6 +585,11 @@
 }
 .dice-under {
   min-height: 124px;
+}
+@media (max-height: 620px) {
+  .dice-under {
+    min-height: 0;
+  }
 }
 .dice-sum {
   font-family: var(--font-display);

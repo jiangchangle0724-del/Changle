@@ -129,6 +129,7 @@
   --shadow-sheet: 0 -20px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06); /* sheets and dialogs */
   /* not a shadow: light cast by a lit thing, always in its own color */
   --glow: 0 10px 30px -12px color-mix(in oklab, var(--gel) 70%, transparent);
+  --shine: inset 0 1.5px 0 color-mix(in oklab, var(--color-paper) 60%, transparent); /* the lamp along the top edge of a bright thing */
   /* glass: sheets and the top bar only, never more than two on one screen */
   --blur-scrim: blur(6px);
   --blur-glass: blur(16px) saturate(1.2);

@@ -2,7 +2,7 @@
 above), fill them (seen from the front, in layers) or throw them (a strip of frames). Each is drawn alone,
 centred on the point it turns about. site/src/ui/props.ts says where each one's middle and edges are."""
 from kit import *
-from models import W, cloche, sdf_mesh, smax
+from models import W, cloche, hand_glove, sdf_mesh, smax
 from table import RD, disc
 import numpy as np
 
@@ -170,6 +170,13 @@ def wheel_flap():
     sdf_mesh(f, (-0.2, -0.2, -0.12), (0.2, 0.46, 0.12), 170, mat("flap", "#ff4d6d", rough=0.16, coat=1)); ball(0.055, (0, 0, 0.06), (1, 1, 0.6), shiny("pin"))
 
 
+def hand(up):
+    """the glove with `up` fingers up, as people count: one is the index, four fold the thumb"""
+    fold = {0: (0, 1, 2, 3, 4), 1: (0, 1, 2, 4), 2: (0, 1, 4), 3: (0, 4), 4: (4,), 5: ()}[up]
+    studio(); g = hand_glove("mint", fold); g.scale = (0.92, 0.80, 0.92); g.rotation_euler = (math.radians(-10), math.radians(-4), math.radians(8))
+    bounce(); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 120, "#ffffff", 4.0); camera(14, 1.82, (0.06, 0, 0.78))
+
+
 TUMBLE = 12
 # name: (what to build, how large the picture is, how large it goes to the page)
 PROPS = {
@@ -178,5 +185,6 @@ PROPS = {
     **{f"tumble-{k}": ((lambda k=k: die_turning(k, TUMBLE)), 320, 256) for k in range(TUMBLE)},
     "glass": (glass, 620, 520), "beer": (beer, 620, 520), "foam": (foam, 620, 520),
     "cup": (cup, 760, 640), "stick": (stick, 900, 760), "stick-number": ((lambda: stick("number")), 900, 760), "stick-king": ((lambda: stick("king")), 900, 760),
+    **{f"hand-{n}": ((lambda n=n: hand(n)), 480, 288) for n in range(6)},
     "wheel": (wheel_rim, 1000, 900), "hub": (wheel_hub, 300, 240), "flap": (wheel_flap, 420, 320),
 }

@@ -10,14 +10,14 @@
   justify-items: center;
   align-content: center;
   gap: var(--space-2);
-  width: 84px;
+  /* (a hair less than its share, so rounding never sends the last one to the next row) */
+  width: min(96px, (100% - (var(--across) - 1) * var(--space-2)) / var(--across) - 0.1px);
   padding: var(--space-3) var(--space-1);
   border-radius: var(--r-panel);
   background: color-mix(in oklab, var(--color-surface) 82%, transparent);
   box-shadow: var(--shadow-flat);
 }
 .who-picker.is-many .who {
-  width: 66px;
   padding: var(--space-2) 2px;
   gap: var(--space-1);
 }
@@ -62,10 +62,10 @@
       background-color var(--dur-enter) var(--ease-out);
   }
   .who:nth-child(2n) {
-    animation-delay: 30ms;
+    animation-delay: calc(var(--dur-exit) / 5);
   }
   .who:nth-child(3n) {
-    animation-delay: 60ms;
+    animation-delay: calc(var(--dur-exit) / 2.5);
   }
   .who:active:not(:disabled) {
     scale: 0.94;

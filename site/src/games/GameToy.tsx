@@ -31,7 +31,7 @@ export function GameToy({ id, children, waiting }: { id: GameId; children?: Reac
   }, [waiting]);
   return (
     <div className="game-toy">
-      <img ref={toy} className="game-toy-art" src={art("dish", id)} alt="" width={448} height={448} decoding="sync" draggable={false} />
+      <img ref={toy} className="game-toy-art side-picture" src={art("dish", id)} alt="" width={448} height={448} decoding="sync" draggable={false} />
       {children && <div className="game-toy-line">{typeof children === "string" ? <Phrases>{children}</Phrases> : children}</div>}
     </div>
   );

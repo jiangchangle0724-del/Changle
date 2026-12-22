@@ -162,7 +162,7 @@ export function Stage({
   };
   const n = people.length;
   return (
-    <div className={`fz-stage is-${phase} ${slow ? "is-slow" : ""} ${compact ? "is-compact" : ""} ${caught ? "is-caught" : ""} ${n > 11 ? "is-packed" : n > 7 ? "is-crowded" : ""}`} style={style}>
+    <div className={`fz-stage side-picture is-${phase} ${slow ? "is-slow" : ""} ${compact ? "is-compact" : ""} ${caught ? "is-caught" : ""} ${n > 11 ? "is-packed" : n > 7 ? "is-crowded" : ""}`} style={style}>
       {/* new lights for each part of the round, so their animations start on its grid */}
       <StageLights key={`${round ?? 0}-${part}`} groove={groove} startPerf={startPerf} seg={seg} frozen={frozen} idle={phase === "idle"} />
       {phase !== "idle" && (
