@@ -15,7 +15,8 @@ import { applyMove as euApply, collectTrick as euCollect, fullDeck as euDeck, le
 import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as euMind, mindOfView as euMindOfView, Solver as EuSolver, Weigher as EuWeigher, whyCard as euWhy } from "../src/shared/euchreBrain";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
-import { nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { ceremonyAt, ceremonySteps, nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { GALA_AFTER_PAY, GALA_NOW } from "../src/shared/dramaTimes";
 import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { POT_MAX, potStep } from "../src/shared/engine/games/dice";
@@ -5060,6 +5061,8 @@ test("drama: one person can start: monologues and readings, the room guesses out
   ok(v.phase === "reveal" && v.result?.quiet === true && typeof v.result.answer === "number", "the clock reveals it too");
   t.g("p0", "next");
   ok(t.view<V>("p0").phase === "end" && !t.pens().length, "the curtain call: nobody's last, nobody pays");
+  const early = t.view<V>("p0");
+  ok(early.galaAt! - early.endsAt === GALA_NOW, "so the awards open almost at once");
 
   // a reading: nobody here to give stars, so it ends on the applause
   const u = setup(1);
@@ -5198,6 +5201,7 @@ test("drama: the act's stamp is the game's own: the host waits for it, and it ne
   t.g("p0", "next");
   v = t.view<V>("p0");
   ok(v.phase === "end" && v.stampAt! > 0, "the curtain call: last place's stamp is on its way");
+  ok(v.galaAt! - v.endsAt === GALA_AFTER_PAY, "and the awards wait until it has been seen");
   const atEnd = t.pens().length;
   t.g("p0", "more");
   ok(t.view<V>("p0").phase === "end", "three more acts wait for it too");
@@ -5748,6 +5752,9 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(a1.best.join() === one.actors[0] && a1.stars[one.actors[0]] === 5, "the best actor and the stars");
 
   const aw = nightAwards(v, t.ids);
+  const slow = ceremonySteps(aw.length, 2);
+  const soon = ceremonySteps(aw.length, 2, 0, GALA_NOW);
+  ok(slow[1].from === GALA_AFTER_PAY / 1000 && soon[1].from === GALA_NOW / 1000 && ceremonyAt(soon, 4) === 1 && ceremonyAt(slow, 4) === 0, "the ceremony opens when the room says, and everything after keeps its own time");
   const by = (k: string) => aw.find((a) => a.key === k);
   ok(aw[aw.length - 1].key === "best", "best actor is handed out last");
   ok(by("liar")?.winners.join() === one.target && by("liar")?.stat(true) === "骗过了 3 个人" && by("liar")?.stat(false) === "Fooled 3 people", "the culprit who got away: master of deception, in both languages");
@@ -5756,6 +5763,8 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(!nightAwards(v, t.ids.filter((id) => id !== one.target)).some((a) => a.key === "liar"), "only those still at the table win");
   const flat = nightAwards({ acts: [], night: { a: [1, 0], b: [1, 0], c: [1, 0], d: [1, 0] } }, ["a", "b", "c", "d"]);
   ok(!flat.length, "four level on roses: nobody stands out, no award");
+  const even = { acts: [], night: { a: [2, 1] as [number, number], b: [2, 0] as [number, number] } };
+  ok(nightAwards(even, ["a", "b"]).map((a) => a.key).join() === "tomato" && nightAwards(even, ["a", "b", "c"]).map((a) => a.key).join() === "tomato,fans", "two level is an award for two of three, not for both of two");
 });
 
 test("drama: 谢幕 in costume: everyone comes as the part they were best in, or their last, in what they wore; level points share a place", () => {

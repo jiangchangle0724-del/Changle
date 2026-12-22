@@ -181,7 +181,7 @@ export function Ticket({
             <span>
               {glued(reason(tally, view.people, lang))}
               {/* who was asked and hasn't said: "everyone" above is everyone who has */}
-              {!past && view.waiting.length > 0 && <small>{view.waiting.length > 3 ? t("notSaidMany", { n: view.waiting.length }) : t("notSaid", { names: view.waiting.join(lang === "zh" ? "、" : ", ") })}</small>}
+              {!past && view.left > 0 && <small>{view.waiting.length > 3 || view.waiting.length === 0 ? t("notSaidMany", { n: view.left }) : t("notSaid", { names: view.waiting.join(lang === "zh" ? "、" : ", ") })}</small>}
             </span>
           </button>
         </div>

@@ -170,7 +170,11 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
     let first = 0;
     let had = -1;
     let sure: Float32Array | null = null;
+    /** a slow phone looks less often: drawing comes first */
+    let rest = 0;
     const look = window.setInterval(() => {
+      if (rest-- > 0) return;
+      rest = 0;
       const lines = pad.current?.all() ?? [];
       if (!drawn(lines)) return;
       const now = performance.now();
@@ -179,6 +183,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
       if (points !== had) {
         had = points;
         sure = net.look(lines);
+        rest = Math.min(3, Math.floor((performance.now() - now) / 15));
         // its eyes are on the pen
         const last = lines[lines.length - 1];
         const x = last.p[last.p.length - 2] ?? 0.5;
