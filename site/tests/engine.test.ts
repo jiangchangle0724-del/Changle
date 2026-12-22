@@ -14,7 +14,8 @@ import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
 import { sortHand } from "../src/shared/euchre";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
-import { nightAwards } from "../src/party/drama/awards";
+import { nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, atFloor, barAngleAt, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
@@ -40,7 +41,7 @@ import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NA
 import { DRAWN_ART as DRAMA_DRAWN_ART } from "../src/data/dramaArt";
 import { INNOCENT as DRAMA_INNOCENT, SCRIPTS as DRAMA_SCRIPTS } from "../src/data/dramaScripts";
 import { SCRIPTED as DRAMA_SCRIPTED } from "../src/data/dramaScriptIds";
-import { READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
+import { READ_DRESS as DRAMA_READ_DRESS, READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
 import { CLASSIC_MOOD as DRAMA_CLASSIC_MOOD, MOODS as DRAMA_MOODS, READ_MOOD as DRAMA_READ_MOOD, SCENE_MOOD as DRAMA_SCENE_MOOD } from "../src/data/dramaMusic";
 import { actPiece as dramaActPiece, compose as dramaCompose, seedOf as dramaSeedOf, THEME as DRAMA_THEME } from "../src/party/drama/compose";
 import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
@@ -54,6 +55,7 @@ import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
+import { fairSeats } from "../src/shared/truthFair";
 import { KING_TOSS_MS } from "../src/shared/engine/games/king";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
 import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
@@ -668,6 +670,52 @@ test("truth: the bottle keeps count, chance picks, one swap a game", () => {
   delete st.slipN;
   t.act("p1", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
   ok(t.view<TV>("p0").picked?.p2 === 1 && t.view<TV>("p0").slips?.truth === 0, "a game under way when this shipped carries on");
+  ({ seed, clock } = was);
+});
+
+test("truth: whoever sits down late, drops off or leaves", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  const round = (by: string, index: number) => {
+    t.act(by, { a: "spin", scope: "truth", index, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g(`p${index}`, "pick", { kind: "truth" });
+    t.g(`p${index}`, "done");
+  };
+  round("p0", 1);
+  round("p1", 2);
+  round("p2", 0);
+  round("p0", 1);
+  round("p1", 2);
+  round("p2", 0);
+  ok(JSON.stringify(t.view<TV>("p0").head) === '{"p0":0,"p1":0,"p2":0}', "everyone there from the start is counted as they are");
+  t.eng.hello("p3", "P3", false);
+  let v = t.view<TV>("p0");
+  ok(v.head?.p3 === 2 && !v.picked?.p3, `who sits down after two turns each starts level with them (${JSON.stringify(v.head)})`);
+  ok(fairSeats(["p0", "p1", "p2", "p3"], { spinner: v.spinner, picked: v.picked, head: v.head }).length === 3, "so the bottle may still land on anyone but the one spinning");
+  // p1's phone sleeps through four rounds, then comes back
+  t.eng.setOnline("p1", false);
+  round("p0", 2);
+  round("p2", 3);
+  round("p3", 0);
+  round("p0", 2);
+  round("p2", 3);
+  round("p3", 0);
+  t.eng.setOnline("p1", true);
+  v = t.view<TV>("p0");
+  ok((v.picked?.p1 ?? 0) + (v.head?.p1 ?? 0) === 4, `back after a while: level again (${JSON.stringify([v.picked, v.head])})`);
+  // a whisper names p1, and p1 leaves
+  t.act("p0", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
+  clock += 1200;
+  t.g("p2", "pick", { kind: "secret" });
+  t.g("p2", "name", { who: "p1" });
+  clock += FLIP_MS + 100;
+  t.act("p1", { a: "leave" });
+  v = t.view<TV>("p0");
+  ok(v.phase === "spin" && v.spinner === "p2" && !v.named, `the one named has left: on to the next spin (${v.phase} ${v.spinner})`);
+  ok(v.head?.p1 === undefined, "and they start level again if they ever come back");
   ({ seed, clock } = was);
 });
 
@@ -5645,6 +5693,27 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(!flat.length, "four level on roses: nobody stands out, no award");
 });
 
+test("drama: 谢幕 in costume: everyone comes as the part they were best in, or their last, in what they wore; level points share a place", () => {
+  type Act = NonNullable<V<"drama">["acts"]>[number];
+  const role = (zh: string, en: string) => ({ zh, en });
+  const act = (x: Partial<Act>): Act => ({ mode: "show", title: role("一幕", "An act"), cast: [], culprit: null, caught: false, fooled: 0, best: [], stars: {}, right: [], early: [], cheer: {}, by: null, credit: null, ...x });
+  const parts = tonightsParts({
+    acts: [
+      act({ cast: [{ pid: "a", role: role("皇上", "The Emperor") }, { pid: "b", role: role("宫里的人", "Somebody at court") }], palace: true, best: ["a"] }),
+      act({ cast: [{ pid: "a", role: role("保安", "Security guard") }, { pid: "c", role: role("会说话的马桶", "The talking toilet"), dress: "chef" }], best: ["c"] }),
+      act({ mode: "read", cast: [{ pid: "d", role: DRAMA_READ_KINDS[0].name }] }),
+      act({ cast: [{ pid: "b", role: role("邻居", "Neighbour") }, { pid: "c", role: role("猫", "Cat"), dress: "spaceman" }] }),
+    ],
+  });
+  ok(parts.a.role.zh === "皇上" && parts.a.palace === true, "the best part, not the last one, and from the palace");
+  ok(parts.b.role.zh === "邻居" && parts.b.wears.zh === "邻居" && !parts.b.palace, "never best: the last one");
+  ok(parts.c.role.zh === "会说话的马桶" && costumeOf(parts.c.wears)?.outfit === "chef", "what the AI dressed them in, whatever the part is called");
+  ok(parts.d.wears === DRAMA_READ_DRESS[DRAMA_READ_KINDS[0].key], "a reader: dressed for how they read");
+  ok(!parts.e && partIn(act({ cast: [] }), { pid: "c", role: role("猫", "Cat"), dress: "spaceman" }).wears.zh === "猫", "never on stage: no part; a costume nobody has: by the part's name");
+  const { ranked, place, score } = ranking({ scores: { a: 3, b: 9, c: 9 } }, ["a", "b", "c", "d"]);
+  ok(ranked.join() === "b,c,a,d" && ranked.map(place).join() === "1,1,3,4" && score("d") === 0, "most points first, level ones share the place, nobody's left out");
+});
+
 test("drama: 新手 scripts: one per role, four steps each, both languages, short enough to read mid-scene, and never naming a role that may be off stage", () => {
   const cjk = /[一-鿿]/;
   const fine = (x: { zh: string; en: string }, most: number) => !!x.zh.trim() && !!x.en.trim() && cjk.test(x.zh) && !cjk.test(x.en) && [...x.zh].length <= most && x.en.length <= most * 3;
@@ -8719,7 +8788,9 @@ test("postit: every one-phone deck reads in both languages, on a shelf, with no 
     ok(d.words.length >= 25, `${d.id} has enough words for a few turns (${d.words.length})`);
     for (const w of d.words) {
       ok(!!w.zh.trim() && !!w.en.trim() && w.zh === w.zh.trim() && w.en === w.en.trim(), `${d.id}: a word in both languages (${JSON.stringify(w)})`);
-      // (the same word in two decks would come up twice for a table that plays both)
+      // (the same word in two decks would come up twice for a table that plays both; a holiday's deck
+      // is that holiday, whatever else has it: party/postit/words.ts keeps a word from coming twice in a night)
+      if (d.season) continue;
       for (const k of [w.zh, w.en.toLowerCase()]) {
         const was = seen.get(k);
         ok(!was || was === d.id, `${k} is in one deck only (${was}, ${d.id})`);
