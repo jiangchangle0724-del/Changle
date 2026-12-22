@@ -12,6 +12,7 @@ import { InviteSheet } from "./Invite";
 import { ConnectionBanner, ReactionDock } from "./Edges";
 import { PersonSheet } from "./table/WhoSheet";
 import { DressUp } from "./table/DressUp";
+import { FireSheet } from "./fire/FireSheet";
 import { isOver } from "./table/menu";
 import { NextDish } from "./table/NextDish";
 import { ScreenHints } from "../ui/ScreenHints";
@@ -66,6 +67,8 @@ export function NetFrame({
   const [dressOpen, setDressOpen] = useState(false);
   const [person, setPerson] = useState<SeatView | null>(null);
   const [tvOpen, setTvOpen] = useState(false);
+  /** 放烟花, for this person or (null) everyone; undefined: not asked for */
+  const [fireFor, setFireFor] = useState<string | null>();
   const online = room?.seats.filter((s) => s.on).length ?? 0;
   const gid = room?.game?.id;
   const gel = gid ? GAME_BY_ID[gid]?.gel : undefined;
@@ -152,9 +155,10 @@ export function NetFrame({
           <div className="rules-text">{rules}</div>
         </Sheet>
       )}
-      <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} onPerson={setPerson} onDress={() => setDressOpen(true)} onTv={() => setTvOpen(true)} />
+      <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} onPerson={setPerson} onDress={() => setDressOpen(true)} onTv={() => setTvOpen(true)} onFire={room?.playing ? undefined : () => setFireFor(null)} />
       <TvSheet open={tvOpen} onClose={() => setTvOpen(false)} />
-      <PersonSheet seat={person} onClose={() => setPerson(null)} />
+      <PersonSheet seat={person} onClose={() => setPerson(null)} onFire={room?.playing ? undefined : (s) => setFireFor(s.id)} />
+      <FireSheet to={room?.playing ? undefined : fireFor} onClose={() => setFireFor(undefined)} />
       <DressUp open={dressOpen} onClose={() => setDressOpen(false)} />
       {room && <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} code={room.code} />}
       {/* in a game, back means "back to the lobby" (for the host); in the lobby it means leaving */}

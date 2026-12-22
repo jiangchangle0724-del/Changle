@@ -1,0 +1,319 @@
+/* 放烟花 (FireShow.tsx): one sky for everyone at the table, over the city the big screen looks out on. */
+.fire {
+  --gone: 520ms;
+  /* the city's picture is 27:8, its water begins 73.5% down it, and that is where the sky's own water is (WATER) */
+  --city: max(clamp(200px, 38svh, 420px), 33vw);
+  position: fixed;
+  inset: 0;
+  z-index: 380;
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-text);
+  touch-action: none;
+}
+.fire-night,
+.fire-light,
+.fire-sky,
+.fire-tap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fire-night {
+  background: linear-gradient(var(--night) 0%, color-mix(in oklab, var(--night) 72%, var(--gel-violet)) 62%, var(--night) 82%);
+}
+.fire-city {
+  position: absolute;
+  left: 50%;
+  top: calc(66.5% - var(--city) * 0.735);
+  width: auto;
+  height: var(--city);
+  max-width: none;
+  transform: translateX(-46%);
+  -webkit-mask-image: linear-gradient(transparent, black 26%, black 78%, transparent);
+  mask-image: linear-gradient(transparent, black 26%, black 78%, transparent);
+}
+.fire-light {
+  opacity: 0;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.fire-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(env(safe-area-inset-top, 0px) + 9svh);
+  display: grid;
+  justify-items: center;
+  padding: 0 var(--space-4);
+  text-align: center;
+  transform-origin: 50% 0;
+  pointer-events: none;
+}
+.fire-name {
+  font: 900 var(--text-2xl) / 1.25 var(--font-display);
+}
+.fire-words strong {
+  font: 900 var(--text-4xl) / 1.12 var(--font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  text-shadow: 0 0 var(--space-6) var(--gel-pink);
+}
+.fire-words strong.is-long {
+  font-size: min(var(--text-3xl), 7.4vw);
+}
+.fire-words small {
+  margin-top: var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.fire-words small[data-gone] {
+  opacity: 0;
+}
+.fire[data-read] .fire-words {
+  transform: scale(0.68);
+}
+.fire-count {
+  font: 900 calc(2.6 * var(--text-4xl)) / 1.2 var(--font-display);
+}
+/* everyone on the shore, whoever it is for in the middle and a head taller */
+.fire-row {
+  --size: 104px;
+  --one: 0px;
+  --room: min(100vw, 560px);
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3) + var(--tap) + 26px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform: translateX(-50%);
+}
+.fire-row > span {
+  --step: min(var(--size) * 0.62, (var(--room) - var(--one) - 34px) / max(var(--n) - 1, 1));
+  position: relative;
+  flex: none;
+  width: var(--step);
+  height: var(--size);
+}
+.fire-row .guest {
+  width: var(--size);
+  margin-left: calc((var(--step) - var(--size)) / 2);
+}
+.fire-row:has(.is-one) {
+  --one: 99px;
+}
+.fire-row .is-one {
+  --size: 150px;
+  --step: calc(var(--size) * 0.66);
+  z-index: 1;
+  margin-bottom: calc(var(--size) * 0.2);
+}
+.fire-toy {
+  --toy: 108px;
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(var(--toy) * -0.36);
+  max-width: none;
+  width: var(--toy);
+  height: var(--toy);
+  transform: translateX(-50%);
+}
+.fire-hint {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  margin: 0;
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 70%, transparent);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.fire-tap {
+  border-radius: 0;
+  background: none;
+  touch-action: none;
+}
+.fire-tap:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: -6px;
+}
+.fire-keep {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-6);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font-size: var(--text-md);
+  font-weight: 800;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.fire-keep[aria-busy] {
+  opacity: 0.6;
+}
+.fire-out {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+  right: var(--space-3);
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-bg) 60%, transparent);
+}
+
+/* a phone on its side */
+@media (orientation: landscape) and (max-height: 520px) {
+  .fire:not(.is-screen) .fire-words {
+    top: 5svh;
+  }
+  .fire:not(.is-screen) .fire-row {
+    --size: 84px;
+    --room: 76vw;
+    bottom: 0;
+  }
+  .fire:not(.is-screen) .fire-keep {
+    right: var(--space-3);
+    left: auto;
+    transform: none;
+  }
+  .fire:not(.is-screen) .fire-row .is-one {
+    --size: 116px;
+  }
+  .fire:not(.is-screen) .fire-toy {
+    --toy: 80px;
+  }
+  .fire:not(.is-screen) .fire-hint {
+    top: 8px;
+    left: var(--space-4);
+    transform: none;
+  }
+}
+
+/* the big screen: the stage is 1600 across and at least 900 high */
+.fire.is-screen {
+  --city: 560px;
+  position: absolute;
+}
+.fire.is-screen .fire-city {
+  transform: translateX(-50%);
+}
+.fire.is-screen .fire-words {
+  top: 62px;
+}
+.fire.is-screen .fire-name {
+  font-size: calc(1.15 * var(--text-4xl));
+}
+.fire.is-screen .fire-words strong {
+  font-size: calc(2.1 * var(--text-4xl));
+}
+.fire.is-screen .fire-words strong.is-long {
+  font-size: calc(1.6 * var(--text-4xl));
+}
+.fire.is-screen .fire-count {
+  font-size: calc(5 * var(--text-4xl));
+}
+.fire.is-screen .fire-row {
+  --size: 210px;
+  --room: 1520px;
+  bottom: 26px;
+}
+.fire.is-screen .fire-row:has(.is-one) {
+  --one: 198px;
+}
+.fire.is-screen .fire-row .is-one {
+  --size: 300px;
+}
+.fire.is-screen .fire-toy {
+  --toy: 214px;
+}
+.fire.is-screen .fire-words small {
+  font-size: var(--text-2xl);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fire {
+    animation: fire-in var(--gone) var(--ease-out);
+  }
+  .fire[data-step="out"] {
+    opacity: 0;
+    transition: opacity var(--gone);
+  }
+  .fire-words,
+  .fire-words small {
+    transition:
+      transform calc(1.5 * var(--dur-emphasis)) var(--ease-pop),
+      opacity var(--dur-emphasis);
+  }
+  .fire-count {
+    animation: fire-beat var(--dur-emphasis) var(--ease-out);
+  }
+  .fire-name,
+  .fire-words strong,
+  .fire-words small {
+    animation: fire-say calc(1.4 * var(--dur-emphasis)) var(--ease-pop) backwards;
+  }
+  .fire-words strong {
+    animation-delay: calc(0.4 * var(--dur-emphasis));
+  }
+  .fire-words small {
+    animation-delay: calc(2.4 * var(--dur-emphasis));
+  }
+  .fire-hint {
+    animation: fire-hint 1.8s ease-in-out calc(4 * var(--dur-emphasis)) infinite backwards;
+  }
+  .fire[data-step="on"] .fire-toy {
+    animation: fire-toy calc(1.5 * var(--dur-emphasis)) var(--ease-pop) backwards;
+  }
+}
+.fire[data-step="count"] .fire-toy {
+  visibility: hidden;
+}
+@keyframes fire-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fire-beat {
+  from {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+@keyframes fire-say {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@keyframes fire-hint {
+  0% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+@keyframes fire-toy {
+  from {
+    transform: translate(-50%, 60%) scale(0.3);
+  }
+}

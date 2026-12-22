@@ -141,10 +141,22 @@ export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: Pena
 export function timesOf(p: { kind: PenaltyKind; times?: number; say?: unknown }): number {
   return p.times ?? (p.kind === "two" && !p.say ? 2 : 1);
 }
+/** What the table sets fireworks off for (online/fire): somebody's birthday, good news, thanks, a new face, a toast, or the season. */
+export const FIRE_SAYS = ["birthday", "congrats", "thanks", "welcome", "toast", "xmas", "newyear"] as const;
+export type FireSay = (typeof FIRE_SAYS)[number];
+/** From the tap to the first rocket: the show's own file and pictures come in that time, and everyone counts down. */
+export const FIRE_IN_MS = 4200;
+/** One show at a time, and a breath after it. */
+export const FIRE_AGAIN_MS = 25_000;
+
 export type RoomEvent =
   | PenaltyEvent
   | { k: "drank"; pid: string; pen: string }
   | { k: "react"; pid: string; r: Reaction }
+  /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
+  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string }
+  /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left) */
+  | { k: "spark"; pid: string; x: number; y: number }
   /** 拍一拍: `by` tapped `pid` on the head */
   | { k: "poke"; by: string; pid: string }
   /** the host's hand on the lazy Susan: the game nearest the front, how far past it the table is (dishes) and how fast it turns (dishes a second) */
@@ -1259,6 +1271,9 @@ export type Action =
   | { a: "makeHost"; pid: string }
   | { a: "rename"; name: string }
   | { a: "react"; r: Reaction }
+  /** 放烟花, for somebody at the table (`pid`) or for all of it: between games only */
+  | { a: "fire"; say: FireSay; pid?: string }
+  | { a: "spark"; x: number; y: number }
   /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */
   | { a: "look"; c?: number; h?: Hat | null }
   /** the game this player would like next (null: never mind) */

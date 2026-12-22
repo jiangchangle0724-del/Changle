@@ -1,0 +1,79 @@
+/* 放烟花: who for, what for (FireSheet.tsx) */
+.fire-pick {
+  display: grid;
+  gap: var(--space-4);
+}
+.fire-pick .hint {
+  margin: 0;
+  text-align: center;
+}
+.fire-who {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.fire-who::-webkit-scrollbar {
+  display: none;
+}
+.fire-who button {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  width: 76px;
+  padding: var(--space-1) 0 var(--space-2);
+  border-radius: var(--r-field);
+}
+.fire-who button[aria-checked="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.fire-who .guest,
+.fire-who .fire-all {
+  width: 64px;
+  height: 64px;
+}
+.fire-who b {
+  overflow: hidden;
+  max-width: 68px;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fire-says {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.fire-say {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: var(--space-3) var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.fire-say img {
+  width: 88px;
+  height: 88px;
+}
+.fire-say b {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.35;
+}
+.fire-say:disabled {
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fire-say {
+    transition: transform var(--dur-exit) var(--ease-out);
+  }
+  .fire-say:active {
+    transform: scale(0.96);
+  }
+}
