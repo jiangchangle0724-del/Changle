@@ -65,14 +65,18 @@ export type Layout = {
   face: Record<Rel, { x: number; y: number; size: number }>;
   /** the room under the bars */
   top: number;
+  /** how far from the screen's sides things stand: held sideways, clear of the camera */
+  side: number;
 };
 
 /**
- * The room to play in: `top` is the bottom of the game's bar, `safe` what the phone keeps at the bottom.
+ * The room to play in: `top` is the bottom of the game's bar, `safe` what the phone keeps at the bottom,
+ * `ends` what it keeps at its sides (the camera's end, held sideways).
  * `hand`: whether this screen holds cards (a TV and someone watching don't).
  */
-export function layoutOf(room: { w: number; h: number; top: number; safe: number }, how: { hand: boolean; tv?: boolean }): Layout {
+export function layoutOf(room: { w: number; h: number; top: number; safe: number; ends: number }, how: { hand: boolean; tv?: boolean }): Layout {
   const { w, h, top, safe } = room;
+  const side = Math.max(16, room.ends);
   const tv = !!how.tv;
   const wide = !tv && w > h * 1.25 && h < 560;
   if (tv) {
@@ -80,7 +84,7 @@ export function layoutOf(room: { w: number; h: number; top: number; safe: number
     const p = 176;
     const cy = top + p * 0.84 + R * 0.77;
     const cw = R * 0.44;
-    return { w, h, wide: false, tv, R, cx: w / 2, cy, cw, ch: cw * 1.4, lie: 1, hand: { x: 0, y: h }, line: h, dock: { left: 0, right: w, top: h - 90, h: 90 }, face: faces(R, p, false), top };
+    return { w, h, wide: false, tv, R, cx: w / 2, cy, cw, ch: cw * 1.4, lie: 1, hand: { x: 0, y: h }, line: h, dock: { left: 0, right: w, top: h - 90, h: 90 }, face: faces(R, p, false), top, side };
   }
   if (!how.hand) {
     // watching on a phone: the whole table in the middle of the room, a line of words under it
@@ -89,10 +93,10 @@ export function layoutOf(room: { w: number; h: number; top: number; safe: number
     const p = clamp(44, R * 0.56, 130);
     const cy = top + room / 2 - R * 0.12 + p * 0.3;
     const cw = R * 0.44;
-    return { w, h, wide, tv, R, cx: w / 2, cy, cw, ch: cw * 1.4, lie: 1, hand: { x: 0, y: h }, line: h, dock: { left: 16, right: w - 16, top: h - safe - 72, h: 56 }, face: faces(R, p, false), top };
+    return { w, h, wide, tv, R, cx: w / 2, cy, cw, ch: cw * 1.4, lie: 1, hand: { x: 0, y: h }, line: h, dock: { left: side, right: w - side, top: h - safe - 72, h: 56 }, face: faces(R, p, false), top, side };
   }
   // (held sideways, five cards leave room on their left for the whisper and on their right for the buttons)
-  const cw = wide ? clamp(60, Math.min(h * 0.25, w * 0.116), 112) : clamp(62, Math.min(w * 0.245, h * 0.15), 132);
+  const cw = wide ? clamp(60, Math.min(h * 0.25, (w - 2 * side + 32) * 0.116), 112) : clamp(62, Math.min(w * 0.245, h * 0.15), 132);
   const ch = cw * 1.4;
   // the hand sits a little under the screen's edge; held sideways, about a third of it does
   const crop = wide ? 0.4 : 0.05;
@@ -111,9 +115,10 @@ export function layoutOf(room: { w: number; h: number; top: number; safe: number
       lie: (R * 0.46) / cw,
       hand: { x: 0, y: mid - cy },
       line: handTop - 4,
-      dock: { left: w / 2 + Math.max(reach, R * 1.05), right: w - 16, top: h - safe * 0.6 - bh - 14, h: bh },
+      dock: { left: w / 2 + Math.max(reach, R * 1.05), right: w - side, top: h - safe * 0.6 - bh - 14, h: bh },
       face: faces(R, p, true),
       top,
+      side,
     };
   }
   const p = clamp(64, Math.min(w * 0.25, h * 0.135), 150);
@@ -129,6 +134,7 @@ export function layoutOf(room: { w: number; h: number; top: number; safe: number
     dock: { left: Math.max(12, w / 2 - 260), right: Math.min(w - 12, w / 2 + 260), top: handTop - lift - 8 - bh, h: bh },
     face: faces(R, p, false),
     top,
+    side,
   };
 }
 
@@ -153,7 +159,7 @@ export const besideRail = (L: Layout) => Math.max(12, L.w / 2 - L.R * 1.12 - 8);
  * at the sides come up to the lamps under the numbers: there the lamps go beside them.
  */
 export function scoreAt(L: Layout) {
-  const edge = L.tv ? 48 : Math.max(16, L.cx - Math.max(L.R * 1.7, 272));
+  const edge = L.tv ? 48 : Math.max(L.side, L.cx - Math.max(L.R * 1.7, 272));
   const f = L.face[1];
   const low = !L.tv && L.cx + f.x - f.size / 2 < edge + 64 && L.cy + f.y - f.size / 2 < L.top + 84;
   return { edge, low };

@@ -224,7 +224,7 @@ function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) =>
           );
         })}
       {/* (held sideways, beside the table: where a bid's buttons will be) */}
-      <div className="eu-lobby" style={L.wide ? { left: L.cx + L.R * 1.22 + 14, right: 16 } : undefined}>
+      <div className="eu-lobby" style={L.wide ? { left: L.cx + L.R * 1.22 + 14, right: L.side } : undefined}>
         {v.mySeat === null && !free && <p>{zh ? "四个座位都有人了，你这局在旁边看" : "All four seats are taken. You're watching this one."}</p>}
         {isHost ? (
           <>

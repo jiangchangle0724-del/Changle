@@ -105,11 +105,13 @@ export function Table({
       // (under the bar, and the line a host who only watches gets; not under "no sound yet", which comes and goes)
       const bars = tv ? [] : [...(spot.closest(".screen")?.querySelectorAll(":scope > header, :scope > .watch-strip") ?? [])];
       const top = tv ? 26 : Math.round(Math.max(0, ...bars.map((b) => b.getBoundingClientRect().bottom)) + 4);
-      const safe = parseFloat(getComputedStyle(spot).paddingBottom) || 0;
-      const sig = [w, h, top, safe, holds].join();
+      const keeps = getComputedStyle(spot);
+      const safe = parseFloat(keeps.paddingBottom) || 0;
+      const ends = Math.max(parseFloat(keeps.paddingLeft) || 0, parseFloat(keeps.paddingRight) || 0);
+      const sig = [w, h, top, safe, ends, holds].join();
       if (!w || !h || sig === last) return;
       last = sig;
-      setL(layoutOf({ w, h, top, safe }, { hand: holds, tv }));
+      setL(layoutOf({ w, h, top, safe, ends }, { hand: holds, tv }));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -623,7 +625,7 @@ export function Table({
             )}
             {me !== null && v.trump && !named && !over && <Ranks v={v} L={L} lang={lang} who={who} us={us} />}
             {corner && (
-              <div className="eu-corner" style={L.wide ? { right: 16, bottom: L.h - L.dock.top + 10 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
+              <div className="eu-corner" style={L.wide ? { right: L.side, bottom: L.h - L.dock.top + 10 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
                 {corner}
               </div>
             )}

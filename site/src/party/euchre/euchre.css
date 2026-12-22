@@ -31,9 +31,10 @@
   -webkit-user-select: none;
   user-select: none;
 }
+/* (nothing to see: Board.tsx reads from it how much the phone keeps at its edges) */
 .eu {
   height: 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 .eu-back {
   z-index: -1;
@@ -1860,7 +1861,7 @@
 }
 .eu-front.is-wide .eu-finale {
   left: auto;
-  right: 16px;
+  right: max(var(--gutter), env(safe-area-inset-right, 0px));
   width: 47%;
   transform: none;
   animation-name: eu-tell;
