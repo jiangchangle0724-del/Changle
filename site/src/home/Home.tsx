@@ -28,6 +28,7 @@ const ORDER: HomeTab[] = ["party", "tools", "wish"];
 export function Home({
   tab,
   game,
+  wish,
   openSettings,
   onTab,
   onCard,
@@ -36,6 +37,8 @@ export function Home({
   tab: HomeTab;
   /** the game whose card is open (its address is /g/<slug>) */
   game?: GameId;
+  /** arrived at one wish's address (/wish/<id>) */
+  wish?: number;
   /** arrived at changle.ca/settings */
   openSettings?: boolean;
   onTab: (t: HomeTab) => void;
@@ -111,7 +114,7 @@ export function Home({
           }
         >
           {tab === "tools" && <ToolsTab />}
-          {tab === "wish" && <WishlistTab />}
+          {tab === "wish" && <WishlistTab wish={wish} />}
         </Suspense>
       </Panel>
       {openSettings && (

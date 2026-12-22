@@ -6,6 +6,7 @@
  *   /tools/<tool>     a tool on its page                         of the game's own, 猜歌名's challenges)
  *                     (currency, clock, price)
  *   /games/<id>       games for an occasion
+ *   /wish/<number>    the wish jar with that wish's star out
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
@@ -43,7 +44,8 @@ export type CollectionId = keyof typeof COLLECTION_TITLES;
 const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwnProperty.call(COLLECTION_TITLES, s);
 
 export type Route =
-  | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login" }
+  /** `wish`: one wish's own address, on the wish tab */
+  | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login"; wish?: number }
   | { kind: "game"; id: GameId; c?: string }
   | { kind: "tool"; id: ToolId }
   | { kind: "collection"; id: CollectionId }
@@ -106,6 +108,7 @@ export function parse(pathname: string, search = ""): Route {
   if (p === "/") return { kind: "home", tab: "party" };
   if ((m = /^\/(nye|cny)(\/tv)?$/.exec(p))) return { kind: m[1] as "nye" | "cny", tv: !!m[2] };
   if (p === "/tools" || p === "/wish") return { kind: "home", tab: p.slice(1) as HomeTab };
+  if ((m = /^\/wish\/([1-9]\d{0,8})$/.exec(p))) return { kind: "home", tab: "wish", wish: Number(m[1]) };
   if (p === "/tools/finance") {
     const h = new URLSearchParams(search).get("handoff");
     // (kept in the address while the page is up, so that it is still there after a sheet closes; only what could be a nonce is kept)
@@ -161,7 +164,7 @@ export function parse(pathname: string, search = ""): Route {
 export function pathOf(r: Route): string {
   switch (r.kind) {
     case "home":
-      return r.game ? `/g/${GAME_BY_ID[r.game].slug}` : r.tab === "party" ? "/" : `/${r.tab}`;
+      return r.game ? `/g/${GAME_BY_ID[r.game].slug}` : r.tab === "party" ? "/" : `/${r.tab}${r.wish ? `/${r.wish}` : ""}`;
     case "game":
       return `/g/${GAME_BY_ID[r.id].slug}/play${r.c ? `?c=${r.c}` : ""}`;
     case "tool":
@@ -240,7 +243,7 @@ export function titleOf(r: Route, lang: Lang): string {
     case "home":
       if (r.game) return gameTitle(r.game);
       if (r.tab === "tools") return named("工具", "Tools");
-      if (r.tab === "wish") return named("心愿单", "Wishlist");
+      if (r.tab === "wish") return named("许愿罐", "The Wish Jar");
       return SITE;
     case "game":
       return gameTitle(r.id);

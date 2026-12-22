@@ -2,8 +2,6 @@
  * A folded paper star, puffed up: as high as it is far from its edge, so a ridge runs from the middle
  * out to each of its five tips. The same shape scripts/art/wishjar.py draws, in fewer pieces.
  */
-const TURNS = 60;
-const RINGS = 9;
 const THICK = 0.4;
 
 /** how far the edge is from the middle, every degree from a tip, its corners rounded */
@@ -31,8 +29,8 @@ function outline(n = 360, tip = 1, valley = 0.6, soft = 6) {
   return out.map((r) => r / most);
 }
 
-/** x, y, z and which way it faces, for every corner; and the triangles between them */
-export function paperStar(): { corners: Float32Array; faces: Uint16Array } {
+/** x, y, z and which way it faces, for every corner; and the triangles between them. `TURNS` round (a multiple of 5 that goes into 360), `RINGS` out from the middle: few for the heap, more for the one held up close. */
+export function paperStar(TURNS: number, RINGS: number): { corners: Float32Array; faces: Uint16Array } {
   const edge = outline();
   const n = edge.length;
   const rim = Array.from(edge, (r, i) => [r * Math.cos((2 * Math.PI * i) / n), r * Math.sin((2 * Math.PI * i) / n)]);

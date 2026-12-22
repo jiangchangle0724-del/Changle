@@ -1,290 +1,1093 @@
-/* The wishlist (home/WishlistTab.tsx): loaded with it, not with the home page. */
-/* ---------- wishlist ---------- */
+/*
+ * 许愿罐 (home/WishlistTab.tsx, home/wish/): loaded with it, not with the home page.
+ * The jar's stage is counted in --u like the table at home (home/table.css): one pixel of a 390px
+ * phone. home/wish/jar/shape.ts has where things are on it; the pictures are scripts/art/wishjar.py's.
+ */
 .wish {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  /* the paper the stars are folded from, and what is written on it */
+  --slip: #fff9ea;
+  --slip-shade: #faf0d8;
+  --slip-ink-2: #5b5170;
 }
-.wish-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  margin-bottom: 6px;
+
+/* ---------- a folded star in the page's own words: seven colours in one picture ---------- */
+.star-pic {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-lg);
+  aspect-ratio: 1;
+  background: url("/art/v1/jar/stars.webp") calc(var(--n, 0) * 100% / 6) 50% / 700% 100% no-repeat;
 }
-.wish-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-}
-.wish-form .field {
-  background: var(--dusk);
-}
-.wish-form .field textarea {
-  min-width: 0;
-}
-.wish-field-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 0 0 2px;
-}
-.wish-field-head .field-label {
-  margin: 0 0 0 2px;
-}
-.wish-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-.wish-count.is-ok {
-  color: var(--go);
-}
-.wish-field-hint {
-  margin: 0 0 7px 2px;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.wish-form-row {
-  display: flex;
-  gap: 8px;
-}
-/* the promise: a wish that goes live earns its maker the gold frame and the limited outfits */
-.wish-reward {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px 12px 12px;
-  border-radius: var(--r-field);
-  background: color-mix(in oklab, #ffcf5a 11%, var(--dusk));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, #ffcf5a 30%, transparent);
-}
-.wish-reward-face {
-  flex-shrink: 0;
-  margin: 5px;
-}
-/* signed out: a crown where your face would be, already in the frame */
-.avatar.wish-reward-crown {
-  width: 40px;
-  height: 40px;
-  background: var(--dusk-3);
-  color: #ffcf5a;
-}
-.wish-reward-text {
-  min-width: 0;
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-.wish-reward-signin {
-  margin-top: 2px;
-  color: var(--haze);
-}
-.wish-reward-signin .link-btn {
-  margin: -6px 0;
-  padding: 6px 0;
-  font-size: inherit;
-  color: #ffcf5a;
-  text-decoration-color: color-mix(in oklab, #ffcf5a 50%, transparent);
-}
-.wish-name {
-  flex: 1;
-  min-width: 0;
-}
-.form-error {
-  color: var(--stop);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.wish-sort {
-  display: flex;
-}
-.wish-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.wish-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  border-radius: var(--r-panel);
-  background: var(--dusk);
-  box-shadow: var(--shadow-flat);
-}
-.vote {
-  position: relative;
-  flex-shrink: 0;
-  width: 54px;
-  min-height: 58px;
-  border-radius: var(--r-field);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  background: var(--dusk-2);
-  color: var(--haze);
-  font-weight: 800;
-  font-size: var(--text-sm);
-  transition:
-    background-color var(--dur-enter),
-    color var(--dur-enter);
-}
-.vote.is-voted {
-  background: color-mix(in oklab, var(--gel-tangerine) 22%, var(--dusk-2));
-  color: var(--gel-tangerine);
-}
-.vote-plus {
-  position: absolute;
-  top: 2px;
-  font-weight: 800;
-  font-size: var(--text-sm);
-  color: var(--gel-tangerine);
+/* one on its way from the sheet to the jar (wish/send.ts) */
+.star-flight {
+  position: fixed;
+  z-index: 120;
+  width: 0;
+  height: 0;
   pointer-events: none;
 }
-.wish-body {
-  min-width: 0;
-  flex: 1;
+.star-flight > span {
+  display: block;
 }
-.wish-text {
-  font-size: var(--text-md);
-  line-height: var(--leading);
-  font-weight: 600;
-  overflow-wrap: anywhere;
+.star-flight .star-pic {
+  display: block;
+  margin: 0;
+  translate: -50% -50%;
 }
-.wish-desc {
-  margin-top: 3px;
-  color: var(--haze);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
+
+/* ---------- the first screen ---------- */
+.wish-hero {
+  position: relative;
+  --gel: var(--gel-amber);
 }
-/* the rules, folded away until asked for */
-.wish-rules-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--tap);
-  margin: 0 0 -6px;
-  padding: 0 10px 0 0;
-  color: var(--moon);
-  font-size: var(--text-sm);
-  font-weight: 700;
+.wish-words {
+  position: relative;
+  text-align: center;
 }
-.wish-chev {
-  color: var(--haze);
-  transition: transform var(--dur-emphasis) var(--ease-out);
+.wish-title {
+  font: 900 var(--text-2xl) / 1.15 var(--font-text);
+  letter-spacing: 0.01em;
+  text-wrap: balance;
 }
-[aria-expanded="true"] > .wish-chev {
-  transform: rotate(180deg);
+.wish-title:lang(en) {
+  font: 800 var(--text-xl) / 1.2 var(--font-display);
+  letter-spacing: -0.03em;
 }
-.wish-reveal[hidden] {
-  display: none;
-}
-.wish-rules {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: var(--r-small);
-  background: var(--dusk-2);
-  color: var(--haze);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-.wish-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin-top: 7px;
+.wish-sub {
+  margin-top: var(--space-1);
   color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-.wish-kind,
-.wish-status {
-  padding: 2px 9px;
-  border-radius: var(--r-pill);
-  background: var(--dusk-3);
-  color: var(--haze);
-}
-.wish-status.is-planned {
-  background: color-mix(in oklab, var(--gel-amber) 20%, transparent);
-  color: var(--gel-amber);
-}
-.wish-status.is-done {
-  background: color-mix(in oklab, var(--go) 20%, transparent);
-  color: var(--go);
-}
-/* what got made, folded away under the open wishes */
-.wish-made {
-  display: flex;
-  flex-direction: column;
-}
-.wish-made-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 50px;
-  padding: 0 14px 0 12px;
-  border-radius: var(--r-panel);
-  background: var(--dusk);
-  box-shadow: var(--shadow-flat);
-  color: var(--haze);
   font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+/* (a star hangs there while its paper is read) */
+.wish-hero:has(.jar-star) .wish-sub {
+  opacity: 0;
+}
+
+.jar {
+  /* as wide as the phone, smaller on a short one: the three buttons under it stay clear of the bar at
+     the bottom (292px is all that isn't the jar) */
+  --u: min(100vw / 390, 560px / 390, max(0.64px, (100svh - 292px) / 414));
+  position: relative;
+  isolation: isolate;
+  height: calc(var(--u) * 414);
+  margin: 0 calc(-1 * var(--gutter));
+  overflow: hidden;
+  overflow: visible clip;
+  overflow: clip visible;
+}
+.jar-scene,
+.jar-mascot,
+.jar-stars {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.jar-scene {
+  top: 0;
+  left: 50%;
+  width: calc(var(--u) * 561);
+  height: calc(var(--u) * 414);
+  transform: translateX(-50%);
+}
+/* the stars, and the sky over the jar they fall from: up to the top of the page (Jar.tsx measures it) */
+.jar-stars {
+  z-index: 2;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% + var(--over, 0px));
+}
+.jar-mascot {
+  z-index: 3;
+  left: 50%;
+  top: calc(var(--u) * 181);
+  width: calc(var(--u) * 156);
+  height: calc(var(--u) * 156);
+  margin-left: calc(var(--u) * 58);
+  transform-origin: 50% 78%;
+}
+/* he stands on the table: a little dark under him */
+.jar-shade {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: calc(var(--u) * 284);
+  width: calc(var(--u) * 100);
+  height: calc(var(--u) * 34);
+  margin-left: calc(var(--u) * 90);
+  background: radial-gradient(closest-side, var(--night), transparent);
+  opacity: 0.8;
+  pointer-events: none;
+}
+/* the night behind it all, warm where the jar stands (it fades out before its own edges do) */
+.jar-glow {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--u) * 640);
+  height: calc(var(--u) * 640);
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--gel-amber) 24%, transparent), transparent 62%),
+    radial-gradient(closest-side, color-mix(in srgb, var(--gel-violet) 30%, transparent), transparent);
+  transform: translate(-50%, -46%);
+  pointer-events: none;
+}
+/* the finger's own places: the glass, and the star that hangs over it */
+.jar-glass,
+.jar-star {
+  position: absolute;
+  left: 50%;
+  background: none;
+  -webkit-touch-callout: none;
+}
+.jar-glass {
+  z-index: 4;
+  top: calc(var(--u) * 40);
+  width: calc(var(--u) * 196);
+  height: calc(var(--u) * 262);
+  margin-left: calc(var(--u) * -98);
+  border-radius: var(--r-sheet);
+  cursor: pointer;
+  /* a finger moving up or down scrolls the page; sideways it stirs the stars */
+  touch-action: pan-y;
+}
+.jar-star {
+  z-index: 6;
+  top: calc(var(--u) * -10);
+  width: calc(var(--u) * 112);
+  height: calc(var(--u) * 104);
+  margin-left: calc(var(--u) * -56);
+  border-radius: var(--r-pill);
+  cursor: grab;
+  touch-action: none;
+}
+.jar-star:active {
+  cursor: grabbing;
+}
+/* light that rises out of the jar */
+.jar-motes {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: calc(var(--u) * 60);
+  pointer-events: none;
+}
+.jar-motes i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: var(--gel-lemon);
+  opacity: 0;
+}
+.jar-motes i:nth-child(1) {
+  left: calc(var(--u) * -44);
+}
+.jar-motes i:nth-child(2) {
+  left: calc(var(--u) * 26);
+  background: var(--gel-rose);
+}
+.jar-motes i:nth-child(3) {
+  left: calc(var(--u) * -8);
+  background: var(--gel-aqua);
+}
+.jar-motes i:nth-child(4) {
+  left: calc(var(--u) * 52);
+}
+.jar-motes i:nth-child(5) {
+  left: calc(var(--u) * -66);
+  background: var(--gel-violet);
+}
+
+/* ---------- the paper a star was folded from ---------- */
+.slip {
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--u) * 80);
+  left: 50%;
+  width: min(100vw - 2 * var(--gutter), 348px);
+  margin-left: calc(min(100vw - 2 * var(--gutter), 348px) / -2);
+  perspective: 900px;
+  transform-origin: 50% 0;
+}
+.slip-flat {
+  border-radius: var(--space-1);
+  background: var(--slip);
+  box-shadow: var(--shadow-float);
+}
+.slip-face {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 92px;
+  padding: var(--space-3) var(--space-8) var(--space-2) var(--space-6);
+  /* it was folded: every other piece still turns a little from the light */
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 6), var(--slip-shade) 0 calc(100% / 3));
+  color: var(--night);
+  text-align: center;
+}
+/* its two ends are dyed, the colour the star is */
+.slip-face::before,
+.slip-face::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: var(--space-3);
+  background: var(--paper);
+}
+.slip-face::after {
+  right: 0;
+  left: auto;
+}
+.slip-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font-size: var(--text-lg);
+  font-weight: 900;
+  line-height: 1.35;
+  text-wrap: balance;
+  /* a line ends where a phrase does; only a phrase too long for a line is cut */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.slip-text[data-size="xl"] {
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+}
+.slip-text[data-size="lg"] {
+  font-size: var(--text-xl);
+  line-height: 1.25;
+}
+.slip-text[data-size="sm"] {
+  font-size: var(--text-md);
+}
+/* whose it is, on the paper's last line; the button is at the other end of it */
+.slip-by {
+  display: flex;
+  align-self: end;
+  justify-self: start;
+  gap: var(--space-2);
+  max-width: 52%;
+  color: var(--slip-ink-2);
+  font-size: var(--text-xs);
   font-weight: 700;
   text-align: left;
 }
-.wish-made-tick,
-.wish-made-mark {
+.slip-by b {
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--night);
+  color: var(--paper);
+}
+.slip-folds {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.slip-fold {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--slip);
+  transform-origin: 0 50%;
+}
+.slip-fold > .slip-face {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.slip-fold > i {
+  position: absolute;
+  inset: 0;
+  background: var(--night);
+  opacity: 0;
+}
+.slip-close {
+  position: absolute;
+  top: calc(-1 * var(--space-4));
+  right: calc(-1 * var(--space-3));
   display: grid;
   place-items: center;
-  flex-shrink: 0;
+  width: var(--tap);
+  height: var(--tap);
+}
+.slip-close svg {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
   border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--go) 18%, transparent);
-  color: var(--go);
-}
-.wish-made-tick {
-  width: 26px;
-  height: 26px;
-}
-.wish-made-n {
-  color: var(--color-text-2);
-}
-.wish-made-head .wish-chev {
-  margin-left: auto;
-}
-.wish-made .wish-list {
-  padding-top: 8px;
-}
-.wish-made-mark {
-  width: 34px;
-  height: 34px;
-  margin: 1px 4px 0;
-}
-.wish-item.is-made {
-  background: color-mix(in oklab, var(--dusk) 60%, var(--night));
-}
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 32px 10px;
-  color: var(--haze);
-  text-align: center;
+  background: var(--color-raised);
+  color: var(--color-text);
 }
 
+/* ---------- 我也想要 ---------- */
+.want {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-6);
+  border-radius: var(--r-pill);
+  background: var(--paper, var(--gel));
+  color: var(--color-on-accent);
+  font-size: var(--text-md);
+  font-weight: 900;
+  white-space: nowrap;
+}
+.want svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.6;
+}
+.want b {
+  font-variant-numeric: tabular-nums;
+}
+.want[aria-pressed="true"] {
+  background: var(--color-on-accent);
+  color: var(--paper, var(--gel));
+}
+.want[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.slip > .want {
+  position: absolute;
+  right: var(--space-6);
+  bottom: calc(var(--tap-crowded) / -2);
+  outline: 4px solid var(--slip);
+  box-shadow: var(--shadow-float);
+}
+.want.is-small {
+  flex: none;
+  gap: var(--space-1);
+  min-width: 64px;
+  padding: 0 var(--space-3);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+.want.is-small[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--paper) 20%, var(--color-surface));
+  color: var(--paper);
+}
+
+/* ---------- the three buttons ---------- */
+.wish-go {
+  position: relative;
+  z-index: 7;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 420px;
+  margin: calc(var(--u, 1px) * -6) auto 0;
+}
+.wish-tilt {
+  position: absolute;
+  z-index: 8;
+  bottom: calc(60px + var(--space-2));
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 82%, transparent);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.wish-tilt svg {
+  width: 18px;
+  height: 18px;
+}
+/* it's in the jar: what next */
+.wish-after {
+  position: absolute;
+  z-index: 9;
+  inset: auto 0 0;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+}
+.wish-after strong {
+  padding-right: var(--tap);
+  font-size: var(--text-lg);
+  font-weight: 900;
+}
+.wish-after p {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.wish-after > div {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.wish-after .ui-button {
+  padding-inline: var(--space-2);
+}
+.wish-after-close {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+}
+
+/* ---------- everyone's wishes ---------- */
+.wishes {
+  margin-top: var(--space-8);
+  scroll-margin-top: var(--space-4);
+}
+.wishes > .section-title:not(:first-child) {
+  margin-top: var(--space-8);
+}
+.wish-hint {
+  margin-top: var(--space-1);
+}
+.wish-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wish-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 68px;
+  padding-right: var(--space-2);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.wish-row-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 68px;
+  padding: var(--space-2) 0 var(--space-2) var(--space-2);
+  border-radius: var(--r-panel);
+  text-align: left;
+}
+.wish-row-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.wish-row-text > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.wish-row-text small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.wish-row-text small b {
+  margin-right: var(--space-2);
+  color: var(--gel-honey);
+}
+.wish-row-go {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 64px;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  text-decoration: none;
+}
+.wish-row.is-blank {
+  animation: tab-loading calc(var(--dur-emphasis) * 3) var(--ease-out) infinite alternate;
+}
+.wish-all {
+  width: 100%;
+  min-height: var(--tap-crowded);
+  margin-top: var(--space-2);
+  border-radius: var(--r-panel);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.wish-off {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  text-align: center;
+}
+.wish-hidden {
+  margin-top: var(--space-6);
+}
+.wish-hidden summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.wish-tip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 76px;
+  margin-top: var(--space-8);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--gel-amber) 12%, var(--color-sheet));
+  outline: 1px solid color-mix(in oklab, var(--gel-amber) 32%, transparent);
+  outline-offset: -1px;
+  text-align: left;
+}
+.wish-tip .ui-art {
+  width: 68px;
+  margin-block: calc(-1 * var(--space-2));
+}
+.wish-tip > span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.wish-tip strong {
+  font-weight: 800;
+}
+.wish-tip small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.wish-tip svg {
+  color: var(--color-text-2);
+}
+
+/* ---------- writing one ---------- */
+.write {
+  --slip: #fff9ea;
+  --slip-shade: #faf0d8;
+  --slip-ink-2: #5b5170;
+  display: grid;
+  gap: var(--space-3);
+}
+.write-papers {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.write-papers button {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap);
+}
+.write-papers .star-pic {
+  width: 100%;
+  max-width: 44px;
+  opacity: 0.62;
+  transform: scale(0.72);
+}
+.write-papers [aria-checked="true"] .star-pic {
+  opacity: 1;
+  transform: none;
+}
+.write-strip {
+  position: relative;
+  /* (room for the ring round it: the sheet cuts off what sticks out) */
+  margin-inline: var(--space-1);
+  padding: var(--space-3) calc(var(--space-6) + var(--space-1));
+  border-radius: var(--space-1);
+  background:
+    linear-gradient(90deg, var(--paper) var(--space-3), transparent 0 calc(100% - var(--space-3)), var(--paper) 0),
+    repeating-linear-gradient(90deg, transparent 0 calc(100% / 6), var(--slip-shade) 0 calc(100% / 3)),
+    var(--slip);
+  box-shadow: var(--shadow-float);
+  perspective: 900px;
+}
+.write-ask {
+  display: block;
+  color: var(--slip-ink-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-align: center;
+}
+.write-strip textarea {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: var(--space-2) 0 var(--space-1);
+  border: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: var(--night);
+  caret-color: var(--night);
+  font: 900 var(--text-lg) / 1.35 var(--font-text);
+  text-align: center;
+  resize: none;
+  overflow: hidden;
+}
+.write-strip textarea[data-size="xl"],
+.write-strip textarea[data-size="lg"] {
+  font-size: var(--text-xl);
+}
+.write-strip textarea::placeholder {
+  color: color-mix(in srgb, var(--slip-ink-2) 84%, var(--slip));
+  font-weight: 700;
+  opacity: 1;
+}
+.write-strip:focus-within {
+  outline: 3px solid var(--color-text);
+}
+.write-strip[data-folding] {
+  background: none;
+  box-shadow: none;
+  outline: none;
+}
+.write-strip[data-folding] > :is(label, textarea) {
+  visibility: hidden;
+}
+.write-note {
+  min-height: 1.4em;
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: center;
+}
+.write-note.is-wrong {
+  color: var(--color-warning);
+  font-weight: 700;
+}
+.write-starts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.write-have {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 76px;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  text-decoration: none;
+}
+.write-have .ui-art {
+  width: 64px;
+}
+.write-have span {
+  display: grid;
+  flex: 1;
+}
+.write-have small {
+  color: var(--color-success);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.write-have strong {
+  font-size: var(--text-lg);
+}
+.write-have b {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font-size: var(--text-sm);
+}
+.write-near {
+  display: grid;
+  gap: var(--space-2);
+}
+.write-near .wish-row {
+  min-height: 60px;
+  padding-left: var(--space-2);
+}
+.write-near .wish-row-text {
+  flex: 1;
+}
+.write-more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.write-more svg {
+  width: 18px;
+  height: 18px;
+}
+.write-extra {
+  display: grid;
+  gap: var(--space-3);
+}
+/* the way out stays in sight however much is written */
+.write-send {
+  position: sticky;
+  bottom: 0;
+  margin-top: var(--space-1);
+  --gel: var(--paper);
+  --glow: none;
+}
+
+/* ---------- one wish, all of it ---------- */
+.wish-sheet-star {
+  position: absolute;
+  top: -68px;
+  right: 40px;
+  width: 116px;
+  pointer-events: none;
+}
+.wish-sheet {
+  display: grid;
+  gap: var(--space-4);
+}
+.wish-sheet-by {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.wish-sheet-note {
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  color: var(--color-warning);
+  font-size: var(--text-sm);
+}
+.wish-sheet-more {
+  display: grid;
+  gap: var(--space-2);
+  line-height: var(--leading);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.wish-sheet-orig {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.wish-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+.wish-steps::before,
+.wish-steps::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: calc(100% / 6);
+  height: 4px;
+  border-radius: var(--r-pill);
+}
+.wish-steps::before {
+  width: calc(100% * 2 / 3);
+  background: var(--color-raised);
+}
+.wish-steps::after {
+  width: calc(var(--at) * 100% / 3);
+  background: var(--gel);
+}
+.wish-steps li {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+.wish-steps li i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 4px solid var(--color-sheet);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-on-accent);
+}
+.wish-steps li[data-on] i {
+  background: var(--gel);
+}
+.wish-steps li[data-on] {
+  color: var(--color-text);
+}
+.wish-steps svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3.4;
+}
+.wish-sheet-do {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2);
+}
+.wish-sheet-do > .want {
+  min-height: 60px;
+  font-size: var(--text-lg);
+}
+.wish-sheet-do > .want[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--gel) 22%, var(--color-surface));
+}
+.wish-sheet-mine {
+  display: grid;
+  gap: var(--space-1);
+}
+.wish-sheet-mine > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  text-align: left;
+}
+.wish-sheet-mine [aria-pressed="true"] svg {
+  color: var(--gel);
+}
+.wish-sheet-mine > button > span {
+  display: grid;
+  gap: 2px;
+}
+.wish-sheet-mine small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.wish-sheet-mine > .is-out {
+  justify-content: center;
+  min-height: var(--tap);
+  background: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.wish-owner {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  outline: 1px dashed var(--color-line);
+}
+.wish-owner-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+}
+.wish-owner-steps button {
+  min-height: var(--tap-crowded);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.wish-owner-steps [aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.perk-face .ui-art {
+  width: 168px;
+}
+
+/* ---------- a computer: the jar on the left, the wishes on the right ---------- */
+@media (min-width: 720px) {
+  .jar {
+    overflow: visible;
+  }
+  #root:has(.jar) {
+    overflow-x: clip;
+  }
+}
+@media (min-width: 900px) and (min-height: 521px) {
+  .wish {
+    display: grid;
+    grid-template-columns: 440px minmax(0, 1fr);
+    gap: var(--space-12);
+    align-items: start;
+  }
+  .wish-hero {
+    position: sticky;
+    top: var(--space-4);
+  }
+  .jar {
+    --u: min(1.07px, (100dvh - 260px) / 414);
+    margin-inline: 0;
+  }
+  .wishes {
+    margin-top: 0;
+  }
+}
+/* a phone on its side: the jar on the left, as tall as the screen; its words and buttons on the right */
+@media (orientation: landscape) and (max-height: 520px) {
+  .wish-hero {
+    display: grid;
+    grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-6);
+  }
+  .jar {
+    --u: min((50vw - 40px) / 390, (100dvh - 84px) / 414);
+    grid-row: 1 / 3;
+    grid-column: 1;
+    margin-inline: 0;
+    overflow: visible;
+  }
+  .wish-words {
+    align-self: end;
+    grid-column: 2;
+  }
+  .wish-go {
+    align-self: start;
+    grid-column: 2;
+    width: 100%;
+    margin: var(--space-4) 0 0;
+  }
+  .slip {
+    width: min(48vw, 320px);
+    margin-left: calc(min(48vw, 320px) / -2);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jar-mascot {
+    transition: transform var(--dur-enter) var(--ease-pop);
+  }
+  .jar-mascot[data-mood="cheer"],
+  .jar-mascot[data-mood="wow"] {
+    animation: hop calc(1.6 * var(--dur-emphasis)) var(--ease-out) 2;
+  }
+  .jar-mascot[data-mood="dizzy"] {
+    animation: sway calc(2 * var(--dur-emphasis)) ease-in-out infinite;
+  }
+  .jar-motes i {
+    animation: mote 7s linear infinite;
+  }
+  .jar-motes i:nth-child(2) {
+    animation-delay: -1.5s;
+  }
+  .jar-motes i:nth-child(3) {
+    animation-delay: -3.1s;
+  }
+  .jar-motes i:nth-child(4) {
+    animation-delay: -4.6s;
+  }
+  .jar-motes i:nth-child(5) {
+    animation-delay: -5.8s;
+  }
+  .wish-sub {
+    transition: opacity var(--dur-enter) var(--ease-out);
+  }
+  .slip > .want,
+  .slip-close {
+    animation: want-in var(--dur-enter) var(--ease-pop) backwards;
+  }
+  .want[aria-pressed="true"] svg {
+    animation: want-lit var(--dur-emphasis) var(--ease-pop);
+  }
+  .want,
+  .wish-row-open,
+  .wish-row-go,
+  .wish-tip,
+  .wish-tilt,
+  .wish-all,
+  .write-papers .star-pic,
+  .write-have {
+    transition:
+      transform var(--dur-exit) var(--ease-out),
+      background-color var(--dur-enter) var(--ease-out),
+      opacity var(--dur-enter) var(--ease-out);
+  }
+  .want:active,
+  .wish-row-open:active,
+  .wish-row-go:active,
+  .wish-tip:active,
+  .wish-tilt:active,
+  .write-have:active {
+    transform: scale(0.96);
+  }
+  .wish-after {
+    animation: after-in var(--dur-emphasis) var(--ease-out) backwards;
+  }
+}
+@keyframes mote {
+  0% {
+    opacity: 0;
+    transform: translate(0, 40%);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -190px) scale(0.4);
+  }
+}
+@keyframes want-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes want-lit {
+  40% {
+    transform: scale(1.5) rotate(36deg);
+  }
+}
+@keyframes after-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+}

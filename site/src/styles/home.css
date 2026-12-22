@@ -379,8 +379,7 @@
   .app:has(> * .home) {
     max-width: 1160px;
   }
-  .home-tools .home-panel,
-  .home-wish .home-panel {
+  .home-tools .home-panel {
     width: min(100%, 760px);
     margin-inline: auto;
   }

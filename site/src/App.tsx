@@ -183,6 +183,7 @@ function Shell() {
       <Home
         tab={route.kind === "home" ? route.tab : "party"}
         game={route.kind === "home" ? route.game : route.kind === "game" ? route.id : undefined}
+        wish={route.kind === "home" ? route.wish : undefined}
         openSettings={route.kind === "home" && route.open === "settings"}
         onTab={(tab) => go({ kind: "home", tab }, true)}
         onCard={(id) => (id ? go({ kind: "home", tab: "party", game: id }) : back())}

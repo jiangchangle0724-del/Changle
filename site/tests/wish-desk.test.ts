@@ -152,6 +152,8 @@ ok("two ways of asking for the same thing are found alike, two different things 
   assert.deepEqual([j.wish(BEN, "密室逃脱 两人版").wish.votes, j.list(ANN).filter((w) => /密室/.test(w.text)).length], [2, 1]);
   ok("the same wish again is a vote for the first one, once");
 
+  assert.deepEqual([j.wish(phone("p1"), "粉色的星星", { paper: 2 }).wish.paper, j.wish(phone("p2"), "没有这种纸", { paper: 9 }).wish.paper! < 7, j.wish(phone("p3"), "也没有这种", { paper: "2" }).wish.paper! < 7], [2, true, true]);
+
   assert.equal(j.wish(ANN, "a").error, "too-short");
   assert.equal(j.wish(ANN, "加我微信 abc12345 一起玩").error, "links");
   assert.equal(j.wish(phone("", ""), "没有手机号的人").error, "no-device");

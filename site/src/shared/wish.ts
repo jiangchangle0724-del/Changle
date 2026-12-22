@@ -10,6 +10,8 @@ export const WISH_LONG: readonly [number, number] = [2, 80];
 export const WISH_MORE = 300;
 export const WISH_RULES = 600;
 export const WISH_NAME = 14;
+/** how many colours of paper there are (src/home/wish/jar/papers.ts has them) */
+export const WISH_PAPERS = 7;
 
 export type WishKind = "game" | "feature";
 export type WishStatus = "new" | "planned" | "done";
@@ -23,6 +25,8 @@ export type Wish = {
   desc?: string;
   rules?: string;
   kind: WishKind;
+  /** which of the PAPERS colours its star is folded from */
+  paper?: number;
   /** who wished, if they said */
   name: string;
   /** one of the site's own ideas, put in to choose from: nobody wished it */

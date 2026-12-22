@@ -9,7 +9,7 @@
  */
 import { ask, gate, type AiEnv, type Answer } from "./ai";
 import type { Call, Reply } from "./hub";
-import { core, cut, tidyLine, tidyLines, WISH_NAME, WISH_RULES, wishProblem, type Wish, type WishKind, type WishStatus } from "../src/shared/wish";
+import { core, cut, tidyLine, tidyLines, WISH_NAME, WISH_PAPERS, WISH_RULES, wishProblem, type Wish, type WishKind, type WishStatus } from "../src/shared/wish";
 
 type Row = Record<string, unknown>;
 type Value = string | number | null;
@@ -92,6 +92,8 @@ export function wishTables(sql: WishSql, now = Date.now()) {
     // its writer asked for a mail when it's live; its writer has been told
     ["mail", "INTEGER NOT NULL DEFAULT 0"],
     ["told", "INTEGER NOT NULL DEFAULT 0"],
+    // the colour of paper its writer chose (-1: whichever comes round)
+    ["paper", "INTEGER NOT NULL DEFAULT -1"],
   ])
     if (!has.has(col)) sql.exec(`ALTER TABLE wishes ADD COLUMN ${col} ${type}`);
   once(sql, "seeded", () => SEEDS.forEach((text, i) => sql.exec(`INSERT INTO wishes (text, kind, name, status, created_at, device) VALUES (?, 'game', 'Steve', 'done', ?, 'seed')`, text, now - (SEEDS.length - i) * 1000)));
@@ -123,6 +125,7 @@ function wishOf(r: Row, who: Asker): Wish {
     desc: String(r.description ?? ""),
     rules: String(r.rules ?? ""),
     kind: r.kind === "feature" ? "feature" : "game",
+    paper: Number(r.paper ?? -1) >= 0 ? Number(r.paper) : Number(r.id) % WISH_PAPERS,
     name: String(r.name ?? ""),
     ...(r.device === "house" ? { house: true } : {}),
     votes: Number(r.votes),
@@ -266,7 +269,7 @@ export function addWish(desk: Desk, who: Asker, b: Record<string, unknown>): { w
   const id = Number(
     sql
       .exec(
-        `INSERT INTO wishes (text, description, rules, kind, name, created_at, device, user_id, held, votes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING id`,
+        `INSERT INTO wishes (text, description, rules, kind, name, created_at, device, user_id, held, paper, votes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING id`,
         text,
         more,
         cut(tidyLines(b.rules), WISH_RULES),
@@ -276,6 +279,7 @@ export function addWish(desk: Desk, who: Asker, b: Record<string, unknown>): { w
         who.device,
         who.uid || null,
         rude ? 1 : ai ? 2 : 0,
+        Number.isInteger(b.paper) && Number(b.paper) >= 0 && Number(b.paper) < WISH_PAPERS ? Number(b.paper) : -1,
       )
       .toArray()[0].id,
   );
