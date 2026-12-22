@@ -6,6 +6,7 @@ import type { Engine, Pose } from "./engine";
 import { handX, stepOf } from "./scene";
 import { eu } from "./sounds";
 import { LIE, type Layout } from "./space";
+import { Tick } from "./Tick";
 
 /** A card let go over the table: how fast the finger was going (pixels a second), and how hard that is, 0 to 1. */
 export type Thrown = { v: { x: number; y: number }; hit: number };
@@ -68,6 +69,8 @@ export function Hand({
 }) {
   const grab = useRef<Grab | null>(null);
   const done = useRef(0);
+  /** a finger's tap, on its way to being a click */
+  const tap = useRef<{ card: ECard; id: number } | null>(null);
   const n = cards.length;
   const step = stepOf(L, n);
   const now = useRef({ L, cards, rest, legal, act });
@@ -103,6 +106,17 @@ export function Hand({
     }
     onPlay(c, t);
   };
+
+  /** Play what was tapped, in `ms`: right after the click, or without it if none comes. */
+  const tapped = (card: ECard, ms: number) => {
+    window.clearTimeout(tap.current?.id);
+    const id = window.setTimeout(() => {
+      tap.current = null;
+      play(card, null);
+    }, ms);
+    tap.current = { card, id };
+  };
+  useEffect(() => () => window.clearTimeout(tap.current?.id), []);
 
   const cardAt = (x: number) => {
     const s = now.current;
@@ -183,7 +197,8 @@ export function Hand({
     grab.current = null;
     done.current = performance.now();
     onCarry(false);
-    if (g.mode === "press") return play(g.card, null);
+    // (a finger's tap waits for its click, which is what an iPhone ticks at)
+    if (g.mode === "press") return e.pointerType === "touch" ? tapped(g.card, 90) : play(g.card, null);
     if (g.mode === "browse") return settle(g.card);
     // (a finger that stopped before letting go isn't throwing)
     const still = e.timeStamp - g.t > 90;
@@ -207,7 +222,7 @@ export function Hand({
   const top = L.cy + L.hand.y - L.ch / 2 - 16;
   const left = L.cx + handX(L, 0, n) - L.cw / 2;
   return (
-    <div className="eu-keys" role="group" aria-label={zh ? "你的牌" : "Your cards"} style={{ left, top, width: step * (n - 1) + L.cw, height: L.h - top }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
+    <div className="eu-keys" role="group" aria-label={zh ? "你的牌" : "Your cards"} style={{ left, top, width: step * (n - 1) + L.cw, height: L.h - top }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onClick={() => tap.current && tapped(tap.current.card, 0)}>
       {cards.map((c, i) => {
         const ok = act === "discard" || (act === "play" && legal.includes(c));
         return (
@@ -226,7 +241,9 @@ export function Hand({
               // (a finger or a mouse has already played it as it let go)
               if (performance.now() - done.current > 600) play(c, null);
             }}
-          />
+          >
+            <Tick />
+          </button>
         );
       })}
     </div>

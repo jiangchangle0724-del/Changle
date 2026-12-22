@@ -290,6 +290,8 @@ p {
 .app,
 .hero,
 .sheet,
+.ui-sheet,
+.net-screen,
 .game-card,
 .tv {
   --glow: 0 12px 32px -10px color-mix(in oklab, var(--gel) 72%, transparent);
@@ -722,6 +724,10 @@ p {
 .sheet:focus,
 .sheet:focus-visible {
   outline: none;
+}
+/* in hand (ui/sheetdrag) */
+.sheet.sheet-held {
+  will-change: transform;
 }
 .sheet-handle {
   width: 40px;

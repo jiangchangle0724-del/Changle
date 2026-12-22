@@ -153,6 +153,13 @@ export function momentText(at: number, lang: "zh" | "en"): string {
   return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${clockOf(at)}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${clockOf(at)}`;
 }
 
+/** A Vancouver day: "12月12日 周六", "Sat Dec 12". */
+export function dayWords(day: string, lang: "zh" | "en"): string {
+  const [, month, date] = day.split("-").map(Number);
+  const week = weekdayOf(day);
+  return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}`;
+}
+
 /** The weekday of a Vancouver date ("2026-12-05": 6, a Saturday). */
 export const weekdayOf = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();
 /** The Vancouver date so many days after this one. */

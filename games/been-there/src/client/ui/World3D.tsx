@@ -532,6 +532,7 @@ export function World3D({
         cheer: cheerRef.current ?? cheerForTest(),
         draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine, who: stage.draw.who, far: stage.draw.far, back: stage.draw.back } : drawForTest(),
         owners,
+        stamp: stage.stamp ? { ...stage.stamp, t: now - stage.stamp.land } : null,
         orbit: stage.orbit,
       };
     };
