@@ -2150,19 +2150,20 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-tabs .ui-tab[aria-selected="true"] {
   box-shadow: none;
 }
+/* (as wide as a tab: the two share the row, less the tabs' own gap between them) */
 .split-tab-ink {
   position: absolute;
   bottom: 0;
   left: 0;
+  width: calc(50% - var(--space-1) / 2);
   height: 2px;
   border-radius: var(--r-pill);
   background: var(--color-text);
   pointer-events: none;
+  transition: transform var(--dur-enter) var(--ease-out);
 }
-.split-tab-ink.is-placed {
-  transition:
-    transform var(--dur-enter) var(--ease-out),
-    width var(--dur-enter) var(--ease-out);
+.split-tab-ink.is-settle {
+  transform: translateX(calc(100% + var(--space-1)));
 }
 .split-panel.is-from-end {
   animation: split-panel-from-end var(--dur-enter) var(--ease-out) both;
@@ -4492,6 +4493,77 @@ label.split-field:focus-within {
 .split-ideas > * {
   flex: none;
 }
+/* who is in it: the faces so far and the names typed after them, in the one box */
+.split-party {
+  display: grid;
+  gap: 0;
+}
+.split-party > .split-chips {
+  gap: 0 var(--space-2);
+  margin: var(--space-1) 0 0 calc(var(--space-2) * -1);
+}
+.split-party > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--tap) + var(--space-2));
+}
+.split-party .ui-roster-info {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+/* people you know from your other ledgers, ready to be tapped in: no light and no colour until they are in */
+.split-known {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-2) calc(var(--gutter) * -1) 0;
+  padding-inline: var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.split-known::-webkit-scrollbar {
+  display: none;
+}
+.split-known-one {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4) 0 var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-pill);
+  color: var(--color-text);
+  background: transparent;
+  font: 600 var(--text-sm) / var(--leading-tight) var(--font-text);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.split-known-one:active {
+  transform: scale(0.95);
+}
+.split-known-one.is-table {
+  padding-inline: var(--space-3) var(--space-4);
+}
+.split-known-one > svg {
+  width: var(--text-lg);
+  height: var(--text-lg);
+  color: var(--gel);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .split-party li + li {
+    animation: split-seated var(--dur-enter) var(--ease-pop) backwards;
+  }
+}
+@keyframes split-seated {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
 .split-choice > .split-pills {
   margin-top: var(--space-3);
 }
@@ -4507,6 +4579,9 @@ label.split-field:focus-within {
 @media (max-height: 660px) {
   .split-start {
     gap: var(--space-2);
+  }
+  .split-start-world > button {
+    width: min(40%, calc(var(--space-12) * 3));
   }
   .split-start .field-label {
     margin-bottom: var(--space-1);
@@ -4989,7 +5064,7 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   .split-square.is-stamping .split-seal::after {
     animation: none;
   }
-  .split-tab-ink.is-placed {
+  .split-tab-ink {
     transition: none;
   }
   .split-swipe-act:active {

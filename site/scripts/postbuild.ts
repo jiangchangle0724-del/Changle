@@ -17,6 +17,7 @@ import { HOW } from "../src/games/how";
 import { GAMES } from "../src/games/registry";
 import { RULES_TEXT } from "../src/lib/ahead";
 import { gameTitle, pathOf } from "../src/router";
+import { WORLDS, type World } from "../src/split/worlds";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 
@@ -37,20 +38,20 @@ if (!/<title>[^<]*<\/title>/.test(html) || !/<meta name="description" content="[
 }
 const homeDescription = /<meta name="description" content="([^"]*)"/.exec(html)![1];
 
-/** Only the home page opens on the table drawn in index.html: every other page starts from an empty root. */
+/** Only the home page opens on the table drawn in index.html: every other page starts from an empty root (an online table has a picture of its own, below). */
 const SHELL = /<div id="root">[\s\S]*?<\/script>\s*<\/div>/;
 if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in #root: did index.html change?");
 
-/** index.html with this page's head: title, description, canonical, Open Graph and Twitter card. */
-function page(p: { title: string; description: string; path: string; image: string | null; head?: string[] }) {
+/** index.html with this page's head: title, description, canonical, Open Graph and Twitter card. (`path` null: a page that stands in for many addresses says none, or a chat app reads the card off the one it says.) */
+function page(p: { title: string; description: string; path: string | null; image: string | null; head?: string[] }) {
   const tags = [
     ...(p.head ?? []),
-    `<link rel="canonical" href="${SITE}${p.path}" />`,
+    ...(p.path === null ? [] : [`<link rel="canonical" href="${SITE}${p.path}" />`]),
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${esc(NAME)}" />`,
     `<meta property="og:title" content="${esc(p.title)}" />`,
     `<meta property="og:description" content="${esc(p.description)}" />`,
-    `<meta property="og:url" content="${SITE}${p.path}" />`,
+    ...(p.path === null ? [] : [`<meta property="og:url" content="${SITE}${p.path}" />`]),
     ...(p.image ? [`<meta property="og:image" content="${p.image}" />`, `<meta property="og:image:width" content="1200" />`, `<meta property="og:image:height" content="630" />`] : []),
     `<meta name="twitter:card" content="${p.image ? "summary_large_image" : "summary"}" />`,
   ];
@@ -99,7 +100,13 @@ for (const id of toolIds) {
 }
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
-write("split.html", page({ title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split", image: picture("default") }));
+const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split" };
+const splitCard = (world: World) => `${SITE}/og/split/${world}.jpg`;
+write("split.html", page({ ...SPLIT, image: splitCard("table") }));
+// (a link to a ledger names its little world, /split/<id>/snow, and a chat shows that world with it:
+// one page each, which nobody visits by its own address. The pictures: scripts/split_cards.ts)
+for (const world of WORLDS.filter((w) => w !== "table"))
+  write(`split-in/${world}.html`, page({ path: null, title: "两清 · 一起记账 All Square", description: "谁付了什么、该给谁多少，点开就看。不用下载，也不用注册。See who paid for what and who owes whom. No app, no sign-up.", image: splitCard(world) }));
 // An online table (/t/ABCD is this page, public/_redirects). An invite link's preview says 来坐. Whoever opens
 // it, mostly by scanning a code on a restaurant's slow Wi-Fi, sees the table before any script has run: the
 // page brings the table's own styles, and its first picture (TABLE) as index.html does for the home page.
@@ -170,7 +177,7 @@ const TABLE = `<div id="root"></div>
 const table = page({
   title: "来坐，就差你了 · We saved you a seat",
   description: "点开就能坐下，不用注册，不用下载。每人用自己的手机，一起玩。Open it and sit down: no account, no download. Everyone plays on their own phone.",
-  path: "/t",
+  path: null,
   image: picture("table"),
   head: [
     `<meta name="robots" content="noindex" />`,

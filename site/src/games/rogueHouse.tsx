@@ -12,10 +12,12 @@ import type { T } from "../i18n";
 import { haptic } from "../lib/sfx";
 import { usePenaltyText, useStore } from "../store";
 import { Button } from "../ui/Button";
+import { Switch } from "../ui/Switch";
 import { Tabs } from "../ui/Tabs";
 import { GAME_BY_ID } from "./registry";
 import { sceneOf } from "./rogueArt";
 import { CardFace } from "./rogueCards";
+import { setHost, useHost } from "./rogueHost";
 import "../styles/rogue-sheets.css";
 
 const EMPTY: House = {};
@@ -72,6 +74,7 @@ export function RogueRules({
   const { tr, lang } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
+  const host = useHost();
   const changed = RANKS.filter((rank) => ruleFor(rank, house).id !== VARIANTS[rank][0].id);
   // the card that is up is the one people open the rules for
   const [rank, setRank] = useState<Rank>(locked ?? "A");
@@ -171,6 +174,9 @@ export function RogueRules({
           </li>
         ))}
       </ul>
+      <Switch block on={host} onChange={setHost}>
+        {zh ? "主持人报牌" : "The host calls the cards"}
+      </Switch>
     </div>
   );
 }

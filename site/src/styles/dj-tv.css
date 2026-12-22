@@ -365,6 +365,7 @@
   width: var(--led-w);
   height: 64px;
   --rec: 64px;
+  transition: opacity 400ms linear;
 }
 .tvx-now-bar {
   position: absolute;
@@ -644,6 +645,17 @@
   z-index: 13;
   width: 1270px;
   height: 340px;
+}
+/* (with a song on, the song's name and time stand between them and their tags: a pointed hat that
+   jumps that high goes behind the words, and behind the video) */
+.tvx.is-scene-song:not(:has(.tvx-mid)) .dj-floor3d {
+  z-index: auto;
+}
+.tvx.is-scene-song:not(:has(.tvx-mid)) .dj-floor3d canvas {
+  z-index: 10;
+}
+.tvx.is-scene-song:not(:has(.tvx-mid)) .dj-f3-tag {
+  z-index: 13;
 }
 .tvx .dj-floor {
   right: 8px;
@@ -1626,6 +1638,10 @@
     dj-gift-fade 320ms linear both,
     dj-gift-out 420ms var(--ease-out) calc(var(--ms) - 420ms) forwards;
 }
+/* (its words stand where the song's name is: that waits) */
+.tvx:has(.tvx-plan) .tvx-now {
+  opacity: 0;
+}
 .tvx-plan-hand {
   position: relative;
   width: 1180px;
@@ -1678,13 +1694,17 @@
 .tvx-plan b {
   color: var(--color-text);
   font: 900 84px / 1.08 var(--font-display);
+  font-size: min(84px, calc(1160px / var(--w, 10)));
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+/* (what the DJ says about it, out loud too) */
 .tvx-plan em {
-  color: var(--color-text-2);
-  font: 700 30px / 1.2 var(--font-text);
+  max-width: 1160px;
+  color: var(--color-text);
+  font: 700 34px / 1.25 var(--font-text);
   font-style: normal;
+  text-wrap: balance;
 }
 @media (prefers-reduced-motion: reduce) {
   .tvx-plan-hand > span,

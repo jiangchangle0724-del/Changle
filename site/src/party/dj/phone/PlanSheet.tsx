@@ -88,7 +88,7 @@ export function PlanSheet({ v, g, zh, gel, on, close, sent }: { v: DjView; g: G;
   const play = () => {
     if (!got) return;
     haptic([15, 50, 30]);
-    g("plan", { songs: got.songs, ...(got.name ? { name: [got.name.zh, got.name.en] } : {}) });
+    g("plan", { songs: got.songs, ...(got.name ? { name: [got.name.zh, got.name.en] } : {}), ...(got.say ? { say: [got.say.zh, got.say.en] } : {}) });
     sent?.();
     close();
   };
@@ -189,7 +189,7 @@ export function PlanSheet({ v, g, zh, gel, on, close, sent }: { v: DjView; g: G;
   );
 }
 
-/** What the DJ came back with: the covers dealt out, and each song, to leave out if it isn't for tonight. */
+/** What the DJ came back with: the covers dealt out, what the DJ will say, and each song, to leave out if it isn't for tonight. */
 function Got({ got, zh, off }: { got: Picked; zh: boolean; off: (yt: string) => void }) {
   const n = got.songs.length;
   return (
@@ -201,6 +201,7 @@ function Got({ got, zh, off }: { got: Picked; zh: boolean; off: (yt: string) => 
           </span>
         ))}
       </div>
+      {got.say && <p className="djr-plan-line">{zh ? `“${got.say.zh}”` : `“${got.say.en}”`}</p>}
       <p className="djr-plan-note" role="status">
         {zh ? `${n} 首，没人点歌的时候放。谁点歌，谁先` : `${n} songs, for when nobody's asked for one. Anyone's pick goes first`}
       </p>

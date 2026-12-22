@@ -7,6 +7,22 @@
 # chat app's link preview says 两清 and not the home page; the address stays as it is. To /split, not
 # /split.html: Pages sends /split.html on to /split, and the ledger's id would be lost. (/split/api/*
 # is the 两清 Worker's own route and never reaches these files.)
+# A link that is sent names the ledger's little world after its id (/split/<id>/snow), and gets the page
+# whose picture is that world (scripts/postbuild.ts); a world with no line here gets the plain one.
+/split/:ledger/dinner /split-in/dinner 200
+/split/:ledger/snow /split-in/snow 200
+/split/:ledger/home /split-in/home 200
+/split/:ledger/road /split-in/road 200
+/split/:ledger/sea /split-in/sea 200
+/split/:ledger/city /split-in/city 200
+/split/:ledger/party /split-in/party 200
+/split/:ledger/camp /split-in/camp 200
+/split/:ledger/fly /split-in/fly 200
+/split/:ledger/newyear /split-in/newyear 200
+/split/:ledger/games /split-in/games 200
+/split/:ledger/shop /split-in/shop 200
+/split/:ledger/sport /split-in/sport 200
+/split/:ledger/music /split-in/music 200
 /split/* /split 200
 
 # An online table's own address (/t/ABCD, as invite links and QR codes have it) gets the table's page
