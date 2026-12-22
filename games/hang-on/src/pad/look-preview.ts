@@ -70,9 +70,11 @@ function canvasPen(ctx: CanvasRenderingContext2D): Pen {
 const INK = '#2a1f3a';
 const OUTLINE = '#3a2a2a';
 
-/** 手放哪儿：stand 两手垂在两边；peek 两手往下扒着一道边（加入那页，人扒在卡片上沿）。中心是身子的中心，身子半径 24。 */
-export type Pose = 'stand' | 'peek';
-export const HAND_AT: Record<Pose, readonly [number, number]> = { stand: [44, -4], peek: [39, 17] };
+/** 手放哪儿：stand 两手垂在两边；peek 两手往下扒着一道边（加入那页，人扒在卡片上沿）；cheer 两手举过头顶、张着嘴乐（到顶了）。中心是身子的中心，身子半径 24。 */
+export type Pose = 'stand' | 'peek' | 'cheer';
+export const HAND_AT: Record<Pose, readonly [number, number]> = { stand: [44, -4], peek: [39, 17], cheer: [36, -47] };
+/** 胳膊弯的那一下在哪。 */
+const ELBOW: Record<Pose, readonly [number, number]> = { stand: [38, -30], peek: [38, -18], cheer: [47, -12] };
 
 export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string, pose: Pose = 'stand'): void {
   const ctx = canvas.getContext('2d');
@@ -93,6 +95,7 @@ export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string, p
   };
   // 手套和短胳膊
   const [hx, hy] = HAND_AT[pose];
+  const [ex0, ey0] = ELBOW[pose];
   ctx.lineCap = 'round';
   for (const [side, glove] of [
     [-1, GLOVES[0]],
@@ -102,7 +105,7 @@ export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string, p
     ctx.lineWidth = 15;
     ctx.beginPath();
     ctx.moveTo(side * 14, -8);
-    ctx.quadraticCurveTo(side * 38, pose === 'peek' ? -18 : -30, side * hx, hy);
+    ctx.quadraticCurveTo(side * ex0, ey0, side * hx, hy);
     ctx.stroke();
     ctx.strokeStyle = ARM_COLORS[look.arms] ?? ARM_COLORS.noodle;
     ctx.lineWidth = 10;
@@ -144,12 +147,26 @@ export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string, p
     }
   }
   // 嘴
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(-5, 9);
-  ctx.quadraticCurveTo(0, 12.5, 5, 9);
-  ctx.stroke();
+  if (pose === 'cheer') {
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.moveTo(-7, 7.5);
+    ctx.quadraticCurveTo(0, 9.5, 7, 7.5);
+    ctx.quadraticCurveTo(5.5, 16, 0, 16);
+    ctx.quadraticCurveTo(-5.5, 16, -7, 7.5);
+    ctx.fill();
+    ctx.fillStyle = '#ff7d8e';
+    ctx.beginPath();
+    ctx.ellipse(0, 13.6, 3.6, 1.9, 0, 0, 7);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-5, 9);
+    ctx.quadraticCurveTo(0, 12.5, 5, 9);
+    ctx.stroke();
+  }
   // 脸上的小东西
   drawExtras(ctx, look, circle);
   // 眼镜

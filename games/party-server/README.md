@@ -282,7 +282,11 @@ instead, `site/src/party/dj/`.)
   nothing, and joins that room as its only player and host, so a dance is judged, scored and drawn
   exactly as it is with a TV. The two talk directly only for what a room can't do (`window.partySolo`):
   a tap on the phone's page turning the stage's sound on, the next song's video got ready, how much of
-  the screen the phone's page takes. What it shows is `src/client/phone/solo.tsx`:
+  the screen the phone's page takes. **What opens first**: `solo.html` draws the page before any script
+  (`.boot`: the ring of light, the songs' sheet waiting, with the measures of the real ones, in the
+  phone's language); the phone's page is in the same HTML, so its songs are up without waiting for the
+  stage's script or for a room (a song tapped by then starts once there's a room); the stage, heavy to
+  make, comes after them, around the same ring. What it shows is `src/client/phone/solo.tsx`:
   the songs under the coach showing them off (a tap on the stage picks the one it's showing); getting
   ready, with the camera: the phone stood up, its player far enough back to be seen head to toe (said
   out loud too, by the browser's own voice, as they're across the room), **both hands over the head for
@@ -388,8 +392,13 @@ the tally kept in the lobby, turning it off, and no page errors. About a minute.
 a pretend camera. Checked: one player, the host; it waits for the sign, and both hands up start the
 song; the video in sight, 200 px high or more, with nothing of ours over it; a word and the stars for the
 beats; a player like the coach scores; after the results both hands up dance it again, and one hand
-starts the next song, the one offered; the kept stars on the covers; Safari's one tap on the video asked
-for before the first song; no page errors. About two minutes.
+starts the next song, the one offered; the kept stars on the covers; a slow network (the sign given early
+counts), a next song that won't play here (another one), a room that takes its time (the songs are up
+all the same), no YouTube at all (it says so); Safari's one tap on the video asked for before the first
+song, with its player still by the phone; no page errors. About three minutes.
+
+`scripts/share.cjs` draws the picture a shared link shows (`assets/share.jpg`, every page's `og:image`)
+with the TV's own stage (`art/share.ts`): run it again after a costume, the dancer or the stage changes.
 
 `scripts/camera-check.cjs` (the same Worker) dances the short test dance in the camera mode: Ann's
 and Bob's cameras are pretend ones (no camera, no model: `partyDebug.camera`), Ann dancing the

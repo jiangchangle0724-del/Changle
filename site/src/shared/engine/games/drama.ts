@@ -14,7 +14,7 @@ import { isDress } from "../../../data/dramaSets";
 import { both, cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
-import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, SAY_GAP, TOSS_GAP } from "../../dramaTimes";
+import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, SAY_GAP, STAMP_AFTER, TOSS_GAP } from "../../dramaTimes";
 
 /**
  * 戏精大赏 · Drama Queens. Each round a few players act: in a scene, one of them is secretly the
@@ -757,6 +757,7 @@ function logAct(s: S, entry: Omit<ActLog, "mode" | "title" | "cast" | "palace" |
     cast: parts(s),
     ...(current(s)?.kind === "palace" ? { palace: true } : {}),
     culprit: s.mode === "show" ? s.culprit : null,
+    ...(s.mode === "show" && current(s) ? { label: current(s)!.culprit } : {}),
     cheer: s.cheer,
     by: s.cur?.by ?? null,
     credit: s.cur && !s.cur.by ? s.cur.credit : null,
@@ -843,10 +844,15 @@ function reveal(s: S, api: Api) {
     if (c) cards[pid] = c;
   }
   const say = losers.size ? penaltyText(s, api) : null;
-  s.result = { culprit: s.culprit, caught, counts, stars, cards, best, losers: [...losers], right, penalty: say, gained, answer: answerOf(s), ...(early.length ? { early } : {}) };
+  // the wrong one: whoever innocent had the most votes, if there was more than one
+  const most = Math.max(0, ...s.cast.filter((pid) => pid !== s.culprit).map((pid) => counts[pid] ?? 0));
+  const framed = s.mode === "show" && !solo && !caught && most > 1 ? { framed: { pid: s.cast.find((pid) => pid !== s.culprit && counts[pid] === most)!, votes: most } } : {};
+  // (a copy: the bows add theirs)
+  const thrown = Object.fromEntries(Object.entries(s.cheer).map(([pid, [roses, tomatoes]]) => [pid, [roses, tomatoes] as [number, number]]));
+  s.result = { culprit: s.culprit, caught, counts, stars, cards, best, losers: [...losers], right, penalty: say, gained, answer: answerOf(s), ...(early.length ? { early } : {}), ...framed, thrown };
   const target = s.mode === "show" && s.culprit ? (solo ? String(answerOf(s)) : s.culprit) : null;
   const fooled = target === null ? 0 : vs.filter((pid) => pid !== s.culprit && s.votes[pid]?.guess && s.votes[pid].guess !== target).length;
-  logAct(s, { caught, fooled, best, stars, right, early: early.map((e) => e.pid) });
+  logAct(s, { caught, fooled, best, stars, right, early: early.map((e) => e.pid), ...framed });
   s.phase = "reveal";
   api.fx(caught || s.mode !== "show" ? "reveal" : "wrong", s.culprit ?? undefined);
   if (best.length) api.fx("award", best[0]);
@@ -854,8 +860,8 @@ function reveal(s: S, api: Api) {
     const sc = current(s);
     const note =
       s.mode === "show" && sc ? sc.title : s.mode === "classic" && s.classic !== null ? CLASSICS[s.classic].title : reading && s.read !== null ? READINGS[s.read].title : PK_LINES[s.pk?.line ?? 0];
-    // after the reveal has played (drum roll, mask, cards, trophy) and been read
-    stampLater(s, api, [...losers], "sip", note, say, s.mode === "show" ? 8000 : 5500);
+    // after the reveal has played (drum roll, mask, cards, trophy, the paper) and been read
+    stampLater(s, api, [...losers], "sip", note, say, STAMP_AFTER);
   }
 }
 
