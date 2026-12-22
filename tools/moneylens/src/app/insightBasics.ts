@@ -1,6 +1,7 @@
 import { summarize, type Entry } from "../core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import type { Store } from "../vault/sync";
+import { txns } from "./ledger";
 import { onceFor } from "./once";
 import { overviewData } from "./overview";
 import { allKnown, reachOf, wholeBy } from "./reach";
@@ -34,12 +35,15 @@ export type Usual = { category: string; currency: string; amount: number };
 /** The three complete calendar months before this one, including months with no lines. */
 export const usualOf = (store: Store, today: Day): Usual[] => onceFor(store, `usual ${today}`, () => averages(store, today));
 
-/** The month they are the three before: this one, or an earlier one while a statement with something of the month before it is not in yet. */
+/**
+ * The month they are the three before: this one, or an earlier one while a statement with something of the month before
+ * it is not in yet. Only where the records go back that far: until then, a month that is partly in is better than none.
+ */
 function countedFrom(store: Store, today: Day): Day {
-  const known = allKnown(reachOf(store, today), today);
-  let first = `${monthOf(today)}-01`;
+  const now = `${monthOf(today)}-01`, known = allKnown(reachOf(store, today), today), held = new Set(txns(store).map((t) => monthOf(t.posted)));
+  let first = now;
   while (!wholeBy(monthOf(addDays(first, -1)), known)) first = addMonths(first, -1);
-  return first;
+  return Array.from({ length: USUAL_MONTHS }, (_, i) => monthOf(addMonths(first, -i - 1))).every((m) => held.has(m)) ? first : now;
 }
 
 function averages(store: Store, today: Day): Usual[] {
