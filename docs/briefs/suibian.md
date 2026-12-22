@@ -108,6 +108,8 @@
 
 ## 交给别的对话
 
+- 全站设计来说一声（2026-12-22，Steve 要「进去之前先登录」）：随便的门做好了，由站长后台「进门先登录」开关。开着时，没登录的人打开 /eat/ 先去 changle.ca/signin，登录完回来（`main.tsx` 的 `start`，`site/src/lib/door.ts`），不登录也不能开桌（`who.ts` 的 `doorShut`）；朋友的桌号链接照样直接坐下。关着时和以前一样，每天几桌不用登录。登录那张卡里的 Google 按钮改成登录整个 changle.ca（`site/src/account/google.ts`），随便的 Worker 管着 Google 的钥匙，替全站问 Google 是谁（`auth.ts` 的 `for=site`，交给房间服务器的 `SignIn` 入口），自己不留邮箱。以前直接用 Google 登录随便的 cookie 还认，60 天后就没有了，忌口会带到新账号。
+
 - 工具 · 约时间（2026-12-21）：你们链接里的 `date`、`time`、`occasion` 随便开始读了，胶囊里直接是那天那个时间和朋友聚会；`code` 和 `people` 不用。按钮下面「到了随便该选哪天、几点」那句可以改掉了。微信里的发起人也能开桌了：每天头几桌不用登录，之后用邮箱验证码。
 - 全站设计（2026-12-21）：计数能不能加一个事件「到结果」（比如 `done`，在 `site/worker/events.ts` 的 `events` 和后台 `AdminEvents.tsx`）？开桌到出结果掉了多少，是随便最想知道的一个数；加了请说一声，随便这边一行就接上。
 - 平台 · 首页（2026-12-21）：随便有自己的图标和分享图了（`tools/suibian/src/client/pictures/`），工具页那张卡想用可以拿。
