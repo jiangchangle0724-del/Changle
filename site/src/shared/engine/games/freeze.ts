@@ -1,18 +1,22 @@
 import type { FreezeView } from "../../protocol";
 import { t, type Api, type GameDef } from "../api";
+import { FREEZE_SONGS, planRound, type Trick } from "./freezeRound";
 
 /**
  * Freeze Dance. Every phone plays the same track and cuts out at the same moment. Freeze.
  * Phones held in hand feel the motion and report it; everyone else is judged by the host
  * (or owns up). Knockout mode: whoever moves is out, last dancer standing wins.
  * Drinking mode: whoever moves drinks, everyone keeps dancing.
- * Freeze poses (on by default): each round names a pose (定格造型) everyone snaps into when the
- * music cuts, from freeze dance's "dance move roulette". The judge catches whoever moved or isn't
- * in it. The pose shows while they dance, so the freeze is still instant.
- * Slow motion (on by default, from round 2, half the rounds): for a few bars the music drops to half
- * speed and everyone dances in slow motion, from Johann Sebastian Joust (slow music, slow moves). A
- * phone in the hand that moves fast then gives its owner away, as at the freeze. The cut can land in
- * the slow part. All on the bar grid, so every phone slows on the same beat.
+ * The tricks (all on by default) come one a round from round 2, then at random (freezeRound.ts):
+ * Freeze poses: a round names a pose (定格造型) everyone snaps into when the music cuts, from freeze
+ * dance's "dance move roulette". The judge catches whoever moved or isn't in it. The pose shows while
+ * they dance, so the freeze is still instant.
+ * Slow motion: for a few bars the music drops to half speed and everyone dances in slow motion, from
+ * Johann Sebastian Joust (slow music, slow moves). A phone in the hand that moves fast then gives its
+ * owner away, as at the freeze. The cut can land in the slow part. All on the bar grid, so every phone
+ * slows on the same beat.
+ * Fake stop (假停, Dec 21): the music drops out for a moment on a bar line and comes straight back.
+ * Nobody is judged; the phones only play it.
  * The camera (摄像头当裁判): a phone that isn't dancing (someone just watching, or out of the game)
  * stands on the table and judges through its camera. It boxes whoever moves in the hold but can't
  * tell who they are, so when it saw someone move, the judging waits (up to CHECK_MS) while its
@@ -23,7 +27,9 @@ type S = {
   phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
+  /** what an older page plays (one of the five it knows) */
   groove: string;
+  song: string;
   musicAt: number;
   stopAt: number;
   judgeAt: number;
@@ -48,21 +54,32 @@ type S = {
   fast: string[];
   /** the phone judging through its camera (not dancing), if any */
   cam: string | null;
+  /** fake stops on; this round's (server time; 0: none) */
+  fakes: boolean;
+  fakeAt: number;
+  fakeEnd: number;
+  /** the trick this round is the first to use */
+  fresh: Trick | null;
+  /** how often each has been caught, and the round each went out in */
+  falls: Record<string, number>;
+  outAt: Record<string, number>;
   /** how many the camera saw move in this hold (-1: it hasn't said) */
   camSaw: number;
   /** check: when the judging goes ahead without the camera's names */
   checkAt: number;
+  /** one left, and the last to fall drinking: when the winner is crowned (0: not yet) */
+  crownAt?: number;
 };
 
-const GROOVES = ["disco", "house", "funk", "electro", "hiphop"];
-/** the music starts this long after the tap, so every phone can line up on the same beat */
+/** the music starts this long after the tap, so every phone can line up on the same beat; longer when there's a new trick to read */
 const LEAD_MS = 1800;
-const FREEZE_MS = 3800;
-const BETWEEN_MS = 5500;
-/** how many poses the phones can draw (site/src/party/freeze/poses.tsx POSES) */
-export const POSE_COUNT = 12;
-/** each track's tempo (site/src/lib/music.ts GROOVES; the test checks they agree) */
-export const GROOVE_BPM: Record<string, number> = { disco: 118, house: 124, funk: 104, electro: 128, hiphop: 90 };
+const FRESH_MS = 1900;
+/** from the judging to the next round */
+export const BETWEEN_MS = 6000;
+/** the fallen are seen lying there this long before the drink is stamped over everything (it stays under five seconds) */
+const SEEN_MS = 1100;
+/** the last one to fall drinks first; then the winner turns to gold, with nothing in the way */
+export const CROWN_MS = 5800;
 /** a moment, after the music slows, to slow down before a held phone judges itself */
 export const SLOW_GRACE_MS = 1200;
 /** how long the judging waits for the camera's phone to name whoever it boxed */
@@ -70,32 +87,25 @@ export const CHECK_MS = 20000;
 
 function startRound(s: S, api: Api) {
   s.round += 1;
-  s.groove = s.round === 1 ? GROOVES[api.int(GROOVES.length)] : s.groove;
-  // switch tracks every few rounds
-  if (s.round > 1 && s.round % 3 === 1) s.groove = GROOVES[(GROOVES.indexOf(s.groove) + 1 + api.int(GROOVES.length - 1)) % GROOVES.length];
-  s.musicAt = api.now + LEAD_MS;
-  // shorter dances as the floor empties
-  const lo = s.round <= 2 ? 9000 : 6000;
-  const hi = s.round <= 2 ? 18000 : 15000;
-  s.stopAt = s.musicAt + lo + api.int(hi - lo);
-  s.slowAt = 0;
-  s.slowEnd = 0;
-  if (s.slowmo && s.round >= 2 && api.int(2) === 0) {
-    const bar = (4 * 60000) / (GROOVE_BPM[s.groove] ?? 120);
-    // after two or three bars, two or three bars of music at half speed (twice as long)
-    s.slowAt = s.musicAt + (2 + api.int(2)) * bar;
-    s.slowEnd = s.slowAt + (2 + api.int(2)) * 2 * bar;
-    // the cut lands in the slow part half the time, else a few seconds after it
-    s.stopAt = api.int(2) === 0 ? s.slowAt + 2500 + api.int(Math.max(1, s.slowEnd - s.slowAt - 3000)) : s.slowEnd + 2000 + api.int(5000);
-  }
-  s.judgeAt = s.stopAt + FREEZE_MS;
+  const plan = planRound(s.round, { poses: s.poses, slowmo: s.slowmo, fakes: s.fakes ?? true }, { song: s.round === 1 ? null : (s.song ?? null), pose: s.pose }, (n) => api.int(n));
+  s.song = plan.song;
+  s.groove = FREEZE_SONGS.find((x) => x.id === plan.song)?.old ?? "disco";
+  s.fresh = plan.fresh;
+  s.pose = plan.pose;
+  s.musicAt = api.now + LEAD_MS + (plan.fresh ? FRESH_MS : 0);
+  const at = (ms: number) => (ms ? s.musicAt + ms : 0);
+  s.stopAt = s.musicAt + plan.stop;
+  s.slowAt = at(plan.slowAt);
+  s.slowEnd = at(plan.slowEnd);
+  s.fakeAt = at(plan.fakeAt);
+  s.fakeEnd = at(plan.fakeEnd);
+  s.judgeAt = s.stopAt + plan.hold;
   s.moved = [];
   s.fast = [];
   s.camSaw = -1;
   s.checkAt = 0;
-  // a new pose each round, never the same twice running
-  s.pose = s.poses ? (s.pose < 0 ? api.int(POSE_COUNT) : (s.pose + 1 + api.int(POSE_COUNT - 1)) % POSE_COUNT) : -1;
   s.nextAt = 0;
+  s.crownAt = 0;
   s.phase = "dance";
   api.timer("stop", s.stopAt);
   api.timer("judge", s.judgeAt);
@@ -109,26 +119,41 @@ function done(s: S, api: Api) {
   judge(s, api);
 }
 
+/** Someone's the last one standing, and the last to fall is being dealt with. */
+const settled = (s: S) => s.phase === "result" && (s.crownAt ?? 0) > 0;
+
+function crown(s: S, api: Api) {
+  api.clear("crown");
+  s.crownAt = 0;
+  s.phase = "end";
+  s.winner = s.alive[0] ?? null;
+  api.fx("win", s.winner ?? undefined);
+  if (s.winner) api.won([s.winner]);
+}
+
 function judge(s: S, api: Api) {
   const caught = s.moved.filter((pid) => s.alive.includes(pid));
   s.phase = "result";
+  s.falls ??= {};
+  s.outAt ??= {};
+  for (const pid of caught) s.falls[pid] = (s.falls[pid] ?? 0) + 1;
   if (caught.length) {
     api.fx("out", caught[0]);
     if (s.mode === "out" && caught.length >= s.alive.length) {
       // everyone still dancing moved: nobody is out, they all drink and go again
-      api.penalty(caught, "sip", t("木头人蹦迪：全都动了，再来一次", "Freeze Dance: everyone moved, go again"), { delay: 600 });
+      api.penalty(caught, "sip", t("木头人蹦迪：全都动了，再来一次", "Freeze Dance: everyone moved, go again"), { delay: SEEN_MS });
     } else if (s.mode === "out") {
       s.alive = s.alive.filter((pid) => !caught.includes(pid));
       s.out.push(...caught);
-      api.penalty(caught, "two", t("木头人蹦迪：你动了，出局", "Freeze Dance: you moved, you're out"), { delay: 600 });
+      for (const pid of caught) s.outAt[pid] = s.round;
+      api.penalty(caught, "two", t("木头人蹦迪：你动了，出局", "Freeze Dance: you moved, you're out"), { delay: SEEN_MS });
     } else {
-      api.penalty(caught, "sip", t("木头人蹦迪：你动了", "Freeze Dance: you moved"), { delay: 600 });
+      api.penalty(caught, "sip", t("木头人蹦迪：你动了", "Freeze Dance: you moved"), { delay: SEEN_MS });
     }
   } else api.fx("correct");
   if (s.mode === "out" && s.alive.length <= 1) {
-    s.phase = "end";
-    s.winner = s.alive[0] ?? null;
-    api.fx("win", s.winner ?? undefined);
+    s.crownAt = api.now + CROWN_MS;
+    api.timer("crown", s.crownAt);
     return;
   }
   if (s.auto) {
@@ -148,6 +173,7 @@ export const freeze: GameDef<S> = {
       mode: "out",
       round: 0,
       groove: "disco",
+      song: "mirror-ball",
       musicAt: 0,
       stopAt: 0,
       judgeAt: 0,
@@ -164,6 +190,12 @@ export const freeze: GameDef<S> = {
       slowAt: 0,
       slowEnd: 0,
       fast: [],
+      fakes: true,
+      fakeAt: 0,
+      fakeEnd: 0,
+      fresh: null,
+      falls: {},
+      outAt: {},
       cam: null,
       camSaw: -1,
       checkAt: 0,
@@ -188,9 +220,25 @@ export const freeze: GameDef<S> = {
         s.slowmo = !!g.on;
         return;
       }
+      case "fakes": {
+        if (!host || s.phase !== "ready") return;
+        s.fakes = !!g.on;
+        return;
+      }
+      case "finish": {
+        // a game where nobody goes out ends when the host says so, with everyone's falls counted
+        if (!host || s.phase !== "result" || s.mode !== "drink") return;
+        api.clear("auto");
+        s.nextAt = 0;
+        s.phase = "end";
+        s.winner = null;
+        api.fx("win");
+        return;
+      }
       case "go": {
         if (!host || (s.phase !== "ready" && s.phase !== "result")) return;
-        startRound(s, api);
+        if (settled(s)) crown(s, api);
+        else startRound(s, api);
         return;
       }
       case "pause": {
@@ -200,7 +248,7 @@ export const freeze: GameDef<S> = {
         if (!s.auto) {
           api.clear("auto");
           s.nextAt = 0;
-        } else if (s.phase === "result") {
+        } else if (s.phase === "result" && !settled(s)) {
           s.nextAt = api.now + BETWEEN_MS;
           api.timer("auto", s.nextAt);
         }
@@ -256,7 +304,7 @@ export const freeze: GameDef<S> = {
       }
       case "again": {
         if (!host || s.phase !== "end") return;
-        Object.assign(s, { phase: "ready", round: 0, alive: api.ids(), out: [], moved: [], winner: null, auto: true, pose: -1, nextAt: 0, slowAt: 0, slowEnd: 0, fast: [], camSaw: -1, checkAt: 0 });
+        Object.assign(s, { phase: "ready", round: 0, alive: api.ids(), out: [], moved: [], winner: null, auto: true, pose: -1, nextAt: 0, slowAt: 0, slowEnd: 0, fakeAt: 0, fakeEnd: 0, fresh: null, falls: {}, outAt: {}, fast: [], camSaw: -1, checkAt: 0 });
         // someone out who held the camera dances again
         if (s.cam && s.alive.includes(s.cam)) s.cam = null;
         return;
@@ -276,6 +324,7 @@ export const freeze: GameDef<S> = {
         api.timer("check", s.checkAt);
       } else judge(s, api);
     } else if (key === "check" && s.phase === "check") judge(s, api);
+    else if (key === "crown" && settled(s)) crown(s, api);
     else if (key === "auto" && s.phase === "result" && s.auto) startRound(s, api);
   },
 
@@ -295,10 +344,14 @@ export const freeze: GameDef<S> = {
     s.sensors = s.sensors.filter((p) => p !== pid);
     s.moved = s.moved.filter((p) => p !== pid);
     if (s.mode === "out" && s.phase !== "ready" && s.phase !== "end" && s.alive.length <= 1) {
+      // (already on its way: the crown comes when it was going to)
+      if (settled(s) && s.alive.length) return;
       api.clear("stop");
       api.clear("judge");
       api.clear("check");
       api.clear("auto");
+      api.clear("crown");
+      s.crownAt = 0;
       s.phase = "end";
       s.winner = s.alive[0] ?? null;
       s.nextAt = 0;
@@ -312,6 +365,7 @@ export const freeze: GameDef<S> = {
       mode: s.mode,
       round: s.round,
       groove: s.groove,
+      song: s.song,
       musicAt: s.musicAt,
       stopAt: s.stopAt,
       judgeAt: s.judgeAt,
@@ -328,6 +382,12 @@ export const freeze: GameDef<S> = {
       slowAt: s.slowAt,
       slowEnd: s.slowEnd,
       fast: s.fast,
+      fakes: s.fakes ?? true,
+      fakeAt: s.fakeAt ?? 0,
+      fakeEnd: s.fakeEnd ?? 0,
+      fresh: s.phase === "dance" ? (s.fresh ?? null) : null,
+      falls: s.falls ?? {},
+      outAt: s.outAt ?? {},
       cam: s.cam,
       camSaw: s.camSaw,
       checkAt: s.checkAt,

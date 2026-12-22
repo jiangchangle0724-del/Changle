@@ -3,6 +3,7 @@
 // ridden token is. Written by the board, read by the layer (and the room's look, the other way);
 // nothing here draws.
 import type { Walk } from "../stride";
+import type { Free } from "./frame";
 import type { Cam } from "./Ride";
 
 export interface RideNow {
@@ -108,14 +109,14 @@ export const stage: {
   hand: { seat: number } | null;
   /** The card being drawn now. Written by the page, read by the layer. */
   draw: DrawNow | null;
-  /** How much of the board's box, from its bottom, a phone's play window is over (px: ui/Board.tsx
-   * useCover): a card is held up in what's left. Written by the board, read by the layer. */
-  cover: number;
+  /** The part of the board's box nothing of the page is over (px: ui/floats.ts): a card is held up in the
+   * middle of it. Written by the board, read by the layer. */
+  free?: Free;
   /** The payments the page has lately played or is about to (the last few seconds' worth): the layer
    * plays each on the board at the same moment, as coins from traveler to traveler (world3d/coins.ts).
    * Written by the page, read by the layer. */
   pays: PayNow[];
-} = { cam: null, ride: null, walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, cover: 0, pays: [] };
+} = { cam: null, ride: null, walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, pays: [] };
 
 /** The page is about to play these payments, at `at` (the performance clock). Old ones are dropped. */
 export function notePays(list: Omit<PayNow, "at">[], at: number): void {

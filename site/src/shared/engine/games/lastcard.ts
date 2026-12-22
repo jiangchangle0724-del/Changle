@@ -218,6 +218,7 @@ function endRound(s: S, winner: string, api: Api) {
   s.most = most > 0 ? others.filter((p) => count(s, p) === most) : [];
   log(s, { k: "win", p: winner });
   api.fx("win", winner);
+  api.won([winner]);
   if (s.most.length) api.penalty(s.most, "sip", note("这一轮剩的牌最多", "most cards left this round"), { delay: 1800 });
   if (s.target > 0 && s.wins[winner] >= s.target) {
     s.phase = "end";

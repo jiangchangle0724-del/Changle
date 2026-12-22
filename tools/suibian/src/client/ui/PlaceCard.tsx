@@ -5,7 +5,7 @@
 // ordering in) is one tap away. Without a photo it wears its cuisine's dish. Further down the list a
 // card starts small, the picture beside the words (`compact`).
 import { Bike, Camera, Car, ChevronDown, ChevronUp, Clock, Flame, Footprints, Heart, MapPin, Phone, Star, TriangleAlert, Hourglass, CalendarCheck } from "lucide-preact";
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CUISINES, DISHES, avoidTip, badgesFor, cuisinesOf, type CuisineId, type OccasionId, type Off, type Place, type Reason } from "../../engine";
 import type { CardView } from "../../room/protocol";
@@ -45,7 +45,7 @@ export const cuisinesOn = (c: CardView): CuisineId[] => (c.cuisines?.length ? c.
  * The short intro: its cuisines ("中式烧烤 · 串串、火锅"), how far, the price, what it mainly serves (unless
  * a cuisine already says it). In the order they matter: a folded card has one line for it.
  */
-export function intro(c: CardView): string {
+function intro(c: CardView): string[] {
   const p = c.place;
   const sep = t("listSep");
   const kind = cuisinesOn(c).map((x) => tx(CUISINES[x])).join(sep);
@@ -54,7 +54,7 @@ export function intro(c: CardView): string {
   if (pr) parts.push(pr);
   const dishes = (p.dishes ?? []).flatMap((d) => (DISHES[d] ? [tx(DISHES[d])] : [])).filter((d) => !kind.toLowerCase().includes(d.toLowerCase()));
   if (dishes.length) parts.push(t("mainly", { what: dishes.join(sep) }));
-  return parts.join(" · ");
+  return parts;
 }
 
 /** Why it is further down for this table, and what can still be ordered there. */
@@ -292,7 +292,7 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
           <h3>{p.name}</h3>
           <Stars p={p} />
         </div>
-        <p class="intro">{intro(c)}</p>
+        <p class="intro">{intro(c).map((part, i) => <Fragment key={i}>{i > 0 && " · "}<span>{part}</span></Fragment>)}</p>
         <Badges c={c} occasion={occasion} />
         <Facts c={c} />
         <Reasons c={c} occasion={occasion} />

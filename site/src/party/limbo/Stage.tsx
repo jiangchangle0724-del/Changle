@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { seatColor } from "../../account/Avatar";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Backdrop, type BackdropHandle, type Word } from "./Backdrop";
@@ -7,14 +7,17 @@ import { hourAt, hourOf } from "./hours";
 import type { Sway } from "./parts";
 import { wants3d } from "./scene3d/gl";
 import { Scene3D, freeOf, type SceneHandle, type StagePerson } from "./scene3d/Scene3D";
-import { SKY, type ShotName } from "./scene3d/shots";
+import { squeak } from "./music";
+import { MASCOT, SKY, type ShotName } from "./scene3d/shots";
 import "../../styles/limbo.css";
 
 export type { StagePerson } from "./scene3d/Scene3D";
 export type { Word } from "./Backdrop";
 
+export type Still = SceneHandle["still"];
+
 /** Someone's colour, as their avatar and their drawn figure have it. */
-export const seatHue = (seat: SeatView) => (seat.uid ? (seat.ac ?? 0) : colorFor(seat.id)) % AV_COLORS.length;
+export const seatHue = (seat: SeatView) => seatColor(seat);
 
 /** Over the giant word: the little sign above it, and the air round both (pixels). */
 const SIGN = 50;
@@ -47,7 +50,9 @@ export function LimboStage({
   names = false,
   celebrate = false,
   alone = false,
+  loud = 1,
   free,
+  still,
   onPick,
 }: {
   angle: number;
@@ -64,7 +69,11 @@ export function LimboStage({
   celebrate?: boolean;
   /** nothing at the top of the screen just now: the word may have that sky too */
   alone?: boolean;
+  /** how loud a splash is on this screen (0 to 1): the one whose player went in makes it, not the whole room's */
+  loud?: number;
   free: RefObject<HTMLElement | null>;
+  /** a picture of everybody as they are now, for a poster (poster.ts); there is none without a stage */
+  still?: RefObject<Still | null>;
   onPick?: (id: string) => void;
 }) {
   /** in 3D; or the same stage drawn flat, where there is no graphics chip or it is too slow; or, with neither, the sky and the word */
@@ -75,6 +84,7 @@ export function LimboStage({
   const stage = useRef<HTMLDivElement>(null);
   const backdrop = useRef<BackdropHandle>(null);
   const world = useRef<SceneHandle | null>(null);
+  useImperativeHandle(still, () => (...how) => world.current?.still(...how), []);
   const evening = hourOf(level);
   const hour = useMemo(() => hourAt(evening), [evening]);
   const swaying = !!sway && sway.bar.kind === "moving";
@@ -153,13 +163,14 @@ export function LimboStage({
         world.current?.release(e.timeStamp - t > 90 ? 0 : speed);
         return;
       }
-      if (e.type === "pointerup" && e.timeStamp - t0 < 500 && Math.abs(e.clientY - y0) < TAP && pick.current) {
+      if (e.type === "pointerup" && e.timeStamp - t0 < 500 && Math.abs(e.clientY - y0) < TAP) {
         const r = stage.current?.getBoundingClientRect();
         const who = r && world.current?.pick(e.clientX - r.left, e.clientY - r.top);
-        if (who) {
-          world.current?.hop(who);
-          pick.current(who);
-        }
+        if (!who || (who !== MASCOT && !pick.current)) return;
+        world.current?.hop(who);
+        // (the mascot is always there to be poked)
+        if (who === MASCOT) squeak();
+        else pick.current?.(who);
       }
     };
     el.addEventListener("pointerdown", down);
@@ -182,7 +193,7 @@ export function LimboStage({
           <Scene3D
             key={how}
             drawn={how === "drawn"}
-            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate }}
+            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, loud }}
             free={free}
             stage={stage}
             backdrop={backdrop}

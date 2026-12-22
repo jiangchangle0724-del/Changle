@@ -361,10 +361,10 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   width: var(--led-w);
-  height: 72px;
-  --rec: 72px;
+  height: 64px;
+  --rec: 64px;
 }
 .tvx-now-bar {
   position: absolute;
@@ -437,10 +437,11 @@
 }
 .tvx-now-side {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-  min-width: 170px;
+  align-items: center;
+  gap: 18px;
+}
+.tvx-now-side .tvx-by {
+  max-width: 250px;
 }
 .tvx-by {
   display: inline-flex;
@@ -461,7 +462,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  max-width: 420px;
+  max-width: 380px;
   overflow: hidden;
   padding: 7px 20px;
   border-radius: var(--r-pill);
@@ -595,6 +596,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tvx-line li em .djx-toy {
+  width: 36px;
+  height: 36px;
+  margin: -8px 2px -8px -6px;
+}
 .tvx-line li .tvx-by {
   gap: 8px;
   max-width: 170px;
@@ -621,6 +627,10 @@
   font-size: 23px;
   font-weight: 700;
   line-height: 1.3;
+}
+.tvx-line-empty b {
+  margin-bottom: -10px;
+  color: var(--color-text);
 }
 .tvx-line-empty svg {
   color: var(--gel);
@@ -1136,6 +1146,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tvx-end-songs em {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: var(--gel-honey);
+  color: var(--color-on-accent);
+  font: 900 18px / 1.2 var(--font-display);
+  white-space: nowrap;
+}
 .tvx-end-songs li > span {
   flex: none;
   max-width: 150px;
@@ -1365,6 +1384,311 @@
     animation: none;
   }
   .tvx-boil > span {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ 跨年 (party/dj/midnight/) */
+
+/* how long to midnight, and the song ahead for its first: under what's next, or in the record's empty corner */
+.tvx-mid-chip {
+  position: absolute;
+  top: 40px;
+  right: 40px;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 2px 8px;
+  width: 262px;
+  padding: 10px 16px 12px 8px;
+  border-radius: 24px;
+  background: color-mix(in oklab, var(--gel-honey) 16%, rgba(7, 4, 12, 0.72));
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel-honey) 46%, transparent);
+  color: var(--color-text);
+}
+.tvx.is-scene-song .tvx-mid-chip {
+  top: 524px;
+  right: 26px;
+}
+.tvx.is-covered .tvx-mid-chip {
+  z-index: 41;
+  top: 30px;
+  right: 30px;
+}
+.tvx-mid-chip .djx-toy {
+  width: 72px;
+  height: 72px;
+  margin: 0;
+}
+.tvx-mid-chip > span {
+  display: grid;
+}
+.tvx-mid-chip small {
+  color: var(--color-text-2);
+  font: 700 18px / 1.3 var(--font-text);
+}
+.tvx-mid-chip > span b {
+  color: var(--gel-honey);
+  font: 900 37px / 1.1 var(--font-display);
+}
+.tvx-mid-chip.is-soon > span b {
+  animation: tvx-soon 1s var(--ease-out) infinite;
+}
+@keyframes tvx-soon {
+  from {
+    transform: scale(1.12);
+  }
+  60% {
+    transform: none;
+  }
+}
+.tvx-mid-chip p {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding-left: 8px;
+}
+.tvx-mid-chip p b {
+  overflow: hidden;
+  font: 800 21px / 1.3 var(--font-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvx-mid-chip p em {
+  flex: none;
+  margin-left: auto;
+  color: var(--gel-honey);
+  font: 800 18px / 1.3 var(--font-text);
+}
+
+/* the last ten seconds, and the year: behind the front row, over all the rest */
+.tvx-mid {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--n) 46%, #07040c), color-mix(in oklab, var(--n) 14%, #07040c) 52%, #07040c 88%);
+  animation: tvx-dark 420ms linear both;
+}
+.tvx.is-covered .tvx-mid {
+  z-index: 46;
+}
+@keyframes tvx-dark {
+  from {
+    opacity: 0;
+  }
+}
+.tvx-mid.is-here {
+  animation: tvx-bright 9s linear both;
+}
+@keyframes tvx-bright {
+  0% {
+    filter: brightness(3.2);
+  }
+  6% {
+    filter: none;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.tvx-mid-disc {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 660px;
+  height: 660px;
+  margin-left: -330px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 40%, rgba(255, 255, 255, 0.05) 40.4%, transparent 41%),
+    repeating-radial-gradient(circle, #0c0915 0 5px, #15111f 6px 8px);
+  box-shadow: 0 30px 120px color-mix(in oklab, var(--n) 60%, transparent);
+}
+.tvx-mid-disc svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.tvx-mid-disc circle {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 18;
+}
+.tvx-mid-disc circle + circle {
+  stroke: var(--n);
+  stroke-linecap: round;
+  transition: stroke-dasharray 900ms var(--ease-out);
+}
+.tvx-mid-disc b {
+  position: relative;
+  color: var(--n);
+  font: 900 430px / 1 var(--font-display);
+  letter-spacing: -0.05em;
+  animation: tvx-count 960ms var(--ease-out) both;
+}
+.tvx-mid-disc b.is-ten {
+  font-size: 300px;
+}
+/* (there from its first frame: a slow TV may draw only a few each second) */
+@keyframes tvx-count {
+  from {
+    transform: scale(1.42);
+  }
+  22% {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0.93);
+  }
+}
+.tvx-mid :is(.tvx-mid-sky, .tvx-mid-paper) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tvx-mid-year {
+  position: absolute;
+  top: 118px;
+  right: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.tvx-mid-year b {
+  display: flex;
+  color: var(--gel-honey);
+  font: 900 400px / 1 var(--font-display);
+  letter-spacing: -0.05em;
+  filter: drop-shadow(0 12px 60px color-mix(in oklab, var(--gel-honey) 70%, transparent));
+}
+.tvx-mid-year b.is-long {
+  margin-block: 70px 24px;
+  font-size: 128px;
+}
+.tvx-mid-year b span {
+  animation: tvx-year 760ms cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--i) * 70ms) both;
+}
+@keyframes tvx-year {
+  from {
+    opacity: 0;
+    transform: translateY(160px) scale(0.4) rotate(-10deg);
+  }
+}
+.tvx-mid-year em {
+  color: var(--color-text);
+  font: 900 92px / 1.1 var(--font-display);
+  font-style: normal;
+  text-shadow: 0 4px 40px #07040c;
+  animation: tvx-rise 700ms var(--ease-out) 420ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvx-mid,
+  .tvx-mid.is-here,
+  .tvx-mid-disc b,
+  .tvx-mid-year b span,
+  .tvx-mid-year em,
+  .tvx-mid-chip.is-soon > span b {
+    animation: none;
+  }
+  .tvx-mid-disc circle + circle {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------ DJ 配歌 (tv/PlanCard.tsx) */
+
+/* tonight's list dealt out over the stage: its records like a hand of cards, its name under them */
+.tvx-plan {
+  position: absolute;
+  inset: 0;
+  z-index: 43;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  background: radial-gradient(62% 66% at 50% 52%, rgba(7, 4, 12, 0.94) 40%, rgba(7, 4, 12, 0));
+  pointer-events: none;
+  animation:
+    dj-gift-fade 320ms linear both,
+    dj-gift-out 420ms var(--ease-out) calc(var(--ms) - 420ms) forwards;
+}
+.tvx-plan-hand {
+  position: relative;
+  width: 1180px;
+  height: 300px;
+}
+.tvx-plan-hand > span {
+  --k: calc(var(--i) - (var(--n) - 1) / 2);
+  position: absolute;
+  top: 40px;
+  left: calc(50% - 100px);
+  transform: translate(calc(var(--k) * 126px), calc(var(--k) * var(--k) * 6px)) rotate(calc(var(--k) * 5deg));
+  transform-origin: 50% 160%;
+  animation: tvx-deal 720ms cubic-bezier(0.2, 1.25, 0.35, 1) calc(160ms + var(--i) * 70ms) both;
+}
+.tvx-plan-hand .djx-cover {
+  width: 200px;
+  height: 200px;
+  border-radius: 30px;
+  font-size: 78px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.16),
+    0 26px 50px -14px #07040c;
+}
+@keyframes tvx-deal {
+  from {
+    opacity: 0;
+    transform: translate(0, 420px) rotate(-24deg) scale(0.7);
+  }
+}
+.tvx-plan p {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin: 0;
+  animation: tvx-rise 620ms var(--ease-out) 520ms both;
+}
+.tvx-plan p > span {
+  display: grid;
+  gap: 8px;
+}
+.tvx-plan .djx-toy {
+  width: 190px;
+  height: 190px;
+  margin: 0;
+}
+.tvx-plan small {
+  color: var(--gel);
+  font: 800 34px / 1.1 var(--font-display);
+}
+.tvx-plan b {
+  color: var(--color-text);
+  font: 900 84px / 1.08 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.tvx-plan em {
+  color: var(--color-text-2);
+  font: 700 30px / 1.2 var(--font-text);
+  font-style: normal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvx-plan-hand > span,
+  .tvx-plan p {
     animation: none;
   }
 }

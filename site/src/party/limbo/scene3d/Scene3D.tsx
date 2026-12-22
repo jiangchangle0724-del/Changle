@@ -1,8 +1,10 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { reduced } from "../../../lib/anim";
 import { barAngleAt } from "../../../shared/engine/games/limbo";
+import { isXmas } from "../../dj/crowd/moves";
 import type { BackdropHandle } from "../Backdrop";
 import type { Hour } from "../hours";
+import { plop, splash } from "../music";
 import type { Sway } from "../parts";
 import type { FigurePose } from "./figure";
 import { RATIOS, ratio, watchFrames } from "./gl";
@@ -39,9 +41,11 @@ export type Scene = {
   floodTone: "gel" | "stop";
   names: boolean;
   celebrate: boolean;
+  /** how loud what falls in the water is here (0 to 1) */
+  loud: number;
 };
 
-export type SceneHandle = { drag(deg: number): void; release(speed: number): void; pick(x: number, y: number): string | null; hop(id: string): void };
+export type SceneHandle = Pick<World, "drag" | "release" | "pick" | "hop" | "still">;
 
 /** The free part of the stage in its own pixels: whatever `el` covers. */
 export function freeOf(el: HTMLElement | null, stage: HTMLElement) {
@@ -107,9 +111,9 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
         const stopNow = () => getComputedStyle(el).getPropertyValue("--stop").trim() || "#ff4d6d";
         let gel = gelNow();
         const stop = stopNow();
-        const w = createWorld(cv, { gel, hour: latest.current.hour, reduced: reduced(), drawn });
+        const w = createWorld(cv, { gel, hour: latest.current.hour, reduced: reduced(), drawn, festive: isXmas(new Date()), heard: (what) => (what === "splash" ? splash : plop)(latest.current.loud) });
         world = w;
-        handle.current = { drag: w.drag, release: w.release, pick: w.pick, hop: w.hop };
+        handle.current = { drag: w.drag, release: w.release, pick: w.pick, hop: w.hop, still: w.still };
 
         // how much of it this phone can draw: how sharp, and whether the water mirrors
         let tier = 0;
@@ -192,7 +196,7 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
             cb.current.onReady();
           }
           // (the checks read what it draws and what drawing it costs: limbo3d_check.py)
-          if (dev) dev.__limbo3d = { ...st, drawn, poses: latest.current.people.map((f) => ({ id: f.id, pose: f.pose, lean: f.lean, at: f.at })) };
+          if (dev) dev.__limbo3d = { ...st, drawn, poses: latest.current.people.map((f) => ({ id: f.id, pose: f.pose, lean: f.lean, at: f.at, hair: f.hair })) };
           return st;
         };
 

@@ -32,6 +32,7 @@ export function PenaltyStamp({
   actions,
   volume = 1,
   emptied = false,
+  figure,
 }: {
   call: PenaltyCall | null;
   onDone: () => void;
@@ -45,6 +46,8 @@ export function PenaltyStamp({
   volume?: number;
   /** Online: this phone said it drank; the glass goes down to the last drop. */
   emptied?: boolean;
+  /** The game's own picture over the names, in place of the glass (流氓十三张: whoever it landed on, drinking). */
+  figure?: ReactNode;
 }) {
   const { ui, lang, sound } = useStore();
   const local = usePenaltyText();
@@ -121,6 +124,7 @@ export function PenaltyStamp({
       .to(q(".stamp-seal"), { rotate: -3, duration: 0.6, ease: "elastic.out(1.2, 0.35)" }, ">")
       .fromTo(q(".stamp-second"), { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35 }, 0.36)
       .fromTo(q(".stamp-glass"), { x: 170, rotate: 10, opacity: 0 }, { x: 0, rotate: 0, opacity: 1, duration: 0.7, ease: "back.out(1.3)" }, 0.32)
+      .fromTo(q(".stamp-figure"), { y: 90, scale: 0.4, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.55, ease: "back.out(1.7)" }, 0.12)
       .fromTo(q(".stamp-note"), { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.5)
       .fromTo(q(".stamp-foot"), { y: 22, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, 0.7);
     if (!safe) tl.fromTo(q(".stamp-stage"), { x: -10 }, { x: 0, duration: 0.55, ease: "elastic.out(1.6, 0.18)" }, 0.14);
@@ -133,7 +137,7 @@ export function PenaltyStamp({
   // without covering a word of the stamp, and whatever comes next (the note, the buttons) moves down
   // until it is clear of the glass. Held sideways the stamp is laid out in columns instead (see
   // landscape.css) and none of this applies.
-  const glassShown = !!call && call.kind !== "safe" && !penalty.isCustom;
+  const glassShown = !!call && call.kind !== "safe" && !penalty.isCustom && !figure;
   useLayoutEffect(() => {
     const root = layer.current;
     if (!glassShown || !root) return;
@@ -202,12 +206,13 @@ export function PenaltyStamp({
     <div className={`stamp-layer ${safe ? "is-safe" : ""}`} ref={layer} role="alertdialog" aria-live="assertive">
       <div className="stamp-flash" aria-hidden="true" />
       <div className="stamp-stage">
+        {figure && !safe && <div className="stamp-figure">{figure}</div>}
         <div className="stamp-names">{nameNode ?? names}</div>
         <div className={`stamp-seal ${safe ? "stamp-safe" : ""} ${penalty.isCustom && !safe ? "stamp-custom" : ""}`}>
           <span className={`stamp-big ${lang === "zh" && !penalty.isCustom ? "zh-display" : "en-display"}`}>{big}</span>
           {second && <span className="stamp-second">{second}</span>}
         </div>
-        {!safe && !penalty.isCustom && (
+        {!safe && !penalty.isCustom && !figure && (
           <div className="stamp-glass">
             <Glass level={level} size={84} />
           </div>

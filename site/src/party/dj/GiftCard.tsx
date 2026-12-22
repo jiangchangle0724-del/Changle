@@ -8,6 +8,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useRoom } from "../../online/RoomContext";
 import type { DjView } from "../../shared/protocol";
 import { songName } from "./deck/words";
+import { Toy } from "./toys";
 
 /** how long the card stays up (ms) */
 const SHOW_MS = 9000;
@@ -66,7 +67,7 @@ export function GiftCard({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (p
       <div className="dj-gift-card">
         {gift.bday && (
           <span className="dj-gift-cake" aria-hidden="true">
-            🎂
+            <Toy name="cake" />
           </span>
         )}
         {gift.bday && <span className="dj-gift-bday">{zh ? "生日快乐" : "Happy birthday"}</span>}

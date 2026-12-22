@@ -503,7 +503,7 @@ html[data-turned="cw"] .ui-game-menu {
   opacity: 0;
   pointer-events: none;
 }
-.is-bleed .game-actions {
+.is-bleed .game-foot {
   background: none;
 }
 
@@ -887,6 +887,58 @@ html[data-turned="cw"] .ui-game-menu {
   color: var(--night);
 }
 
+/* the end's two buttons: the poster as wide as its words, again the rest */
+.lb-ends {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.lb-ends > * {
+  flex: 1;
+  min-width: 0;
+}
+:is(.lb-ends, .game-actions) > .lb-keep {
+  flex: none;
+}
+/* the poster in its sheet: its own shape while it's drawn, and small enough to be seen whole */
+.lb-poster {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+.lb-poster-frame {
+  display: grid;
+  place-items: center;
+  width: min(100%, 41dvh);
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: var(--color-raised);
+  color: var(--color-text-2);
+}
+.lb-poster img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+  animation: lb-develop 0.7s var(--ease-out) both;
+}
+.lb-poster .hint {
+  margin: 0;
+}
+.lb-poster .is-loud {
+  color: var(--color-text);
+  font-weight: 700;
+}
+@keyframes lb-develop {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+
 /* a real bar: who made it */
 .lb-people {
   align-self: stretch;
@@ -958,7 +1010,8 @@ html[data-turned="cw"] .ui-game-menu {
 @media (prefers-reduced-motion: reduce) {
   .lb-how li,
   .lb-board li,
-  .lb-record {
+  .lb-record,
+  .lb-poster img {
     animation: none;
   }
   .lb-cue-arrow {

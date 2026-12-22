@@ -208,6 +208,14 @@ export function barAsk(bar: LimboBar, angle: number, zh: boolean) {
   }
 }
 
+/** From a bar this deep on people do go over for real: somebody stands behind them (or something soft does). */
+const SPOT_DEG = 56;
+/** Said instead of how to hold the phone, which everyone knows by then; null for a bar that isn't deep. */
+export function spotLine(angle: number, alone: boolean, zh: boolean) {
+  if (angle < SPOT_DEG) return null;
+  return alone ? (zh ? "身后放张床或沙发，再开始" : "Have a bed or a sofa behind you") : zh ? "后面站个人护着，再开始" : "Have someone stand behind you";
+}
+
 /** The variants and party mode, in a line each (the big screen's lobby). */
 export function variantLine(m: LimboKind | "party", zh: boolean) {
   switch (m) {
@@ -241,6 +249,12 @@ export function bodyRules(zh: boolean) {
     ? `别仰过头：仰过横杆 ${FALL_DEG}° 以上还不回来，就算往后摔倒，出局（跟着动的杆没有这条，横杆低到 ${90 - FALL_DEG}° 以后也没有）。快到的时候手机会喊你回来一点。倒数的时候站直：手机会记下你站直时的读数，超过 ${STAND_FREE}° 的部分不算，胸口本来就斜的人起步不占便宜。`
     : `Don't overdo it: lean more than ${FALL_DEG}° past the bar and stay there, and you go over backwards and are out (a moving bar has no such line, nor does a bar at ${90 - FALL_DEG}° or deeper). The phone calls you back up as you get near. Stand straight during the count-in: the phone notes what it reads then, and anything over ${STAND_FREE}° doesn't count, so a sloping chest is no head start.`;
 }
+
+/** Looking after yourself. */
+export const careRules = (zh: boolean) =>
+  zh
+    ? `先清出一块空地。横杆低到 ${SPOT_DEG}° 以后，仰的人后面要站个人护着；一个人练，就在床或沙发前面仰。腰背不舒服的别硬仰。`
+    : `Clear some floor first. From the ${SPOT_DEG}° bar on, have someone stand behind whoever leans; on your own, practise in front of a bed or a sofa. If your back complains, don't push it.`;
 
 /** The other ways to play, a paragraph each. */
 export function modeRules(zh: boolean, drink: string, onePhone: boolean): string[] {

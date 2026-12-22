@@ -22,7 +22,7 @@ import { BOARD, CITIES, CITY_AT } from "../../engine";
 import { DUSK, MAP_FILES, lightDevice, mapUrl, sunNow } from "../art/satellite";
 import { COORDS } from "../art/geo";
 import { FLY_MS, GROUP_DOT, type Flight } from "../art/RouteMap";
-import { BASE } from "../base";
+import { file } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";
 import { CAM } from "./Ride";
 import { planMove, withTimes, type RidePlan } from "./ridePlan";
@@ -31,16 +31,17 @@ import { OWNER_PATH } from "../art/boardType";
 import { TEAM_COLORS, TEAM_LETTERS } from "./common";
 import { getLang } from "../i18n";
 import { FrameLog, TELL } from "./frames";
+import { reactionsNow } from "../reactions";
 import { reportFrames } from "../report";
 import { getState, serverNow } from "../store";
-import type { DanceView } from "../../room/protocol";
+import type { DanceView, TeamView } from "../../room/protocol";
 
 type WorldModule = { mountWorld: typeof mountWorld };
 let loading: Promise<WorldModule> | null = null;
-function loadWorld(): Promise<WorldModule> {
+export function loadWorld(): Promise<WorldModule> {
   loading ??= new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = `${BASE}/world3d.js`;
+    s.src = file("world3d.js");
     s.async = true;
     const fail = (why: string) => {
       loading = null;
@@ -141,11 +142,13 @@ export function World3D({
   rig,
   scale,
   dance,
+  teams,
   globe,
   startedAt,
   big,
   cheer,
   onShown,
+  onGone,
   onGlobe,
 }: {
   wrap: RefObject<HTMLDivElement>;
@@ -155,18 +158,20 @@ export function World3D({
   scale: number;
   /** Rio's dance in play, if any (the room's: its seat, when the lesson starts and how long it is). */
   dance: DanceView | null;
-  /** The globe in the middle (a phone's; not the big screen, which has its own): the team on turn's
-   * city and the latest flight. Null: no globe. */
+  /** The room's teams: whose traveler acts out a reaction. */
+  teams: TeamView[];
+  /** The globe in the middle: the team on turn's city and the latest flight. Null: no globe. */
   globe: { focus: string | null; flight: Flight | null; glows: { city: string; hotel: boolean }[]; visited: string[] } | null;
   /** When the game started (the server's clock): the room's day runs from it (world3d/room.ts). */
   startedAt: number;
-  /** The big screen's board, unframed in the page: the picture ends softly at its edges (styles.css
-   * .world3d.edge-soft), and what's read on it is sized for a room. */
+  /** The big screen's board: what's read on it is sized for a room. */
   big: boolean;
   /** A set just made (ui/Sets.tsx): fireworks over the middle of the board in these colours (the
    * team's, the set's), from `at` (Date.now() ms: as the set's spaces light up). */
   cheer?: { key: string; colors: string[]; at: number } | null;
   onShown: (on: boolean) => void;
+  /** The layer won't be coming after all (its files didn't arrive, the screen is too slow for it). */
+  onGone?: () => void;
   /** The globe has come up: the flat map steps aside. */
   onGlobe: (on: boolean) => void;
 }) {
@@ -178,6 +183,8 @@ export function World3D({
   onGlobeRef.current = onGlobe;
   const danceRef = useRef(dance);
   danceRef.current = dance;
+  const teamsRef = useRef(teams);
+  teamsRef.current = teams;
   const cheerRef = useRef(cheer);
   cheerRef.current = cheer;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -185,6 +192,8 @@ export function World3D({
   scaleRef.current = scale;
   const shownRef = useRef(onShown);
   shownRef.current = onShown;
+  const goneRef = useRef(onGone);
+  goneRef.current = onGone;
   // Board also sets the wrapper's class (on-ride, zoom, globe) on a render.
   useLayoutEffect(() => {
     if (stage.print && stage.print.svg === rig.current?.svg) wrap.current?.classList.add("printed");
@@ -392,6 +401,14 @@ export function World3D({
         d && d.at !== null && sNow >= d.at && sNow < d.at + d.ms
           ? d.seat
           : null;
+      // (what the teams' phones have just said, the newest of each)
+      const said = new Map<number, { id: number; r: string }>();
+      for (const x of reactionsNow()) {
+        const seat = teamsRef.current.find((tm) => tm.id === x.team)?.seat;
+        if (seat !== undefined && seat !== null) said.set(seat, x);
+      }
+      // (what the page lights on the board is over the picture, and would be over a card held up in it)
+      box.classList.toggle("card-up", !!stage.draw);
       const tokens: TokenIn[] = [];
       for (const el of Array.from(
         svg.querySelectorAll<SVGGElement>("[data-seat]"),
@@ -414,6 +431,7 @@ export function World3D({
           y: Number(el.dataset.y) || 0,
           k: Number(tok?.dataset.k) || 1,
           mood,
+          said: said.get(Number(el.dataset.seat)) ?? null,
           now: !!tok?.classList.contains("now"),
           hop: Math.max(0, hop || 0),
           dance: dancer === Number(el.dataset.seat),
@@ -510,7 +528,7 @@ export function World3D({
         // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)
         dice: stage.dice ?? (stage.hand ? null : tossNow()),
         hand: stage.hand ?? heldForTest(),
-        covered: stage.cover,
+        free: stage.free,
         cheer: cheerRef.current ?? cheerForTest(),
         draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine, who: stage.draw.who, far: stage.draw.far, back: stage.draw.back } : drawForTest(),
         owners,
@@ -523,6 +541,7 @@ export function World3D({
       api = null;
       show(false);
       cv.style.display = "none";
+      goneRef.current?.();
       onGlobeRef.current(false);
       stage.room = null;
       stage.diceAt = null;
@@ -537,7 +556,7 @@ export function World3D({
             svg: rig.current.svg, lang: getLang(),
             chips: TEAM_COLORS.map((color, i) => ({ color, path: OWNER_PATH[TEAM_LETTERS[i]] })),
           } : undefined,
-          assets: `${BASE}/3d/`,
+          assets: (name) => file(`3d/${name}`),
           read,
           light: lightDevice(),
           quality: (() => {
@@ -663,5 +682,5 @@ export function World3D({
       stage.diceAt = null;
     };
   }, []);
-  return <canvas class={`world3d${big ? " edge-soft" : ""}`} ref={canvas} aria-hidden="true" />;
+  return <canvas class="world3d" ref={canvas} aria-hidden="true" />;
 }

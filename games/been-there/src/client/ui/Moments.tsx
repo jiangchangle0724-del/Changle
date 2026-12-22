@@ -107,29 +107,6 @@ export function RollMoment({ v, short }: { v: RoomView; short?: boolean }) {
   );
 }
 
-/** The roll that brought `seat` to the landing with feed id `landId`, for the arrival card. */
-export function rollBefore(v: RoomView, seat: number, landId: number): Hit<Roll> | null {
-  for (let i = v.feed.length - 1; i >= 0; i--) {
-    const f = v.feed[i];
-    if (f.id >= landId) continue;
-    if (f.t !== "game") continue;
-    if (f.e.t === "land" && f.e.p === seat) return null;
-    if (f.e.t === "roll" && f.e.p === seat) return { id: f.id, at: f.at, x: f.e };
-  }
-  return null;
-}
-
-/** Small dice for the arrival card: they tumble once when the card appears. */
-export function MiniDice({ roll, size = 20 }: { roll: Hit<Roll>; size?: number }) {
-  if (reducedMotion()) return <span class="num">{thrown(roll.x)}</span>;
-  return (
-    <span class="mini-dice">
-      <Dice dice={roll.x.dice} seed={roll.id} size={size} />
-      <b class="num">{thrown(roll.x)}</b>
-    </span>
-  );
-}
-
 /** The card the team on turn drew this turn, if any. */
 export function cardThisTurn(v: RoomView): Hit<CardEvent> | null {
   const s = v.game!.s;

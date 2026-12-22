@@ -89,6 +89,9 @@ Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=htt
 ❄️、读场、语音报幕、10 分钟一首和今晚回顾用 `python3 scripts/dj_floor_check.py` 检查，
 电视的布局和左边跳舞的女生用 `python3 scripts/dj_dancer_check.py` 检查，舞池的 3D 小机器人用
 `python3 scripts/dj_floor3d_check.py` 检查，公用手机当音箱用 `python3 scripts/dj_shared_check.py` 检查，同样都要关掉它。
+新页面走完一整晚用 `python3 scripts/dj_party_check.py` 检查；跨年和春节的零点倒数用 `python3 scripts/dj_midnight_check.py`
+检查，服务器要加 `--var DEV_ANY_DAY:1` 启动（哪天都能过零点，只有本地认）。
+点歌页的歌（`src/data/djSongs.ts`）用 `npx tsx scripts/dj_songs/make.ts` 从 `scripts/dj_songs/wanted.txt` 做出来：加一行歌名再跑一遍，它去 YouTube 找视频，也会说哪首的视频没了（一个月跑一次）。
 弹幕用 `python3 scripts/dj_danmu_check.py` 检查，音效板（先选分类再点音效）用 `python3 scripts/dj_sfx_check.py` 检查。
 音效的文件（`public/media/sfx/`）和清单（`src/shared/dj/sfx.ts`）从 Steve 的音效文件夹做出来：
 `python3 scripts/sfx_make.py <音效文件夹>`（要 ffmpeg 和 numpy；哪个文件是哪个音效、叫什么、在哪一类写在 `scripts/sfx_catalog.py`）。

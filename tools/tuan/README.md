@@ -35,6 +35,8 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/t/<group buy>/<good>` | One of its goods on a page of its own (`ui/GoodPage.tsx`, Steve 2026-12-01), as a shop's product page is on Shopify or Taobao: its pictures edge to edge, what it is and costs (and cost before), its options (choosing one moves the address to it), what buyers who had it said and how many orders had it (`GET /tuan/api/offers/<group buy>/goods/<good>`: a good is known by its name, so every option of it counts, in any of the shop's group buys; the count from three orders), how it gets to the buyer, a button that shares or copies its link, and the rest of the group buy's goods along the foot. The cart, the weight picker and checkout are the group buy's, so the bar along the bottom adds it to that cart, then checks out. Tiles of a shop's goods (its page, home) open here. Its link's card has its price, its words' first line and its first picture; a shown shop's own goods may be found by search engines as its page may (schema.org `Product`, the first option's page as the one address, and in the sitemap); a group buy's goods may not. |
 | `/tuan/cart`, `/tuan/me` | The app's other two places along the bottom (the tabs: 首页 · 购物车 · 我的, `TabBar` in `ui/common.tsx`, on these three pages only). The carts: every cart on this phone with something in it, what it holds and comes to (read from its group buy's page), the way to checkout and to empty it. 我的 (`ui/Me.tsx`): this phone's orders, where each stands now (`POST /tuan/api/orders/mine`, each with its last four, thirty at most; a wrong one is left out and counted as a wrong try), filtered all, under way, to review, with the way to review one; the goods kept (a heart on a good's page; 60 at most, newest first, as they stand now by `POST /tuan/api/goods/look`: what each costs, whether it can be had, one cheaper than when it was kept said so, gone ones counted and cleared with a tap); the shops kept; the reviews written. Nothing is an account: it's what this phone remembers. |
 | `/tuan/s/<shop>` | A shop's own page: what it is, what it says about itself, its permit, how to reach it and pay it, the group buys taking orders (the one that closes soonest first) and the earlier ones. A group buy's page links here from the shop's name. A shop not yet opened isn't there. Its own goods read like a delivery app's store: how they get to the buyer under its name (`ui/Ways.tsx`, the same line and sheet as a group buy's), the goods by the parts of its list with its best sellers first (`src/engine/hot.ts`: the goods in the most orders that stand, two at least, four at most), a row of the parts that stays at the top and follows the scroll (`ui/Tabs.tsx`, the group buy's too), and past its name a slim bar with it. |
+| `/tuan/s/<shop>/book` | Booking a table, a room or someone's time there: which, the day, how long, the time, and who (在线预约, below). |
+| `/tuan/b/<booking code>` | A booking, as a ticket: when, where, the code to show at the desk, and its time to change or call off. |
 | `/tuan/o/<order code>` | An order: what it comes to, how to pay (with the code to put in the payment note), where it goes, and changing or cancelling it while the group buy is open. For an order to pick up, until it's handed over, a pickup code: a QR code of the order's place on the merchant's page (`/tuan/my/t/<group buy>?pick=<code>`), which the merchant scans with their phone's camera; drawn with `uqr`, fetched only for it (`src/client/ui/qr.ts`). |
 | `/tuan/my` | A merchant's home, signed in with their changle.ca account: their shops and the group buys in each, with what's waiting. An account that runs no shop sees the way in here (signed out, a line under signing in); a shop it asked for says where the asking stands (sent, being looked at, open; sent back with a word on what to change; turned down). A new shop that's open has its setup card on top until it's done (dress it, put goods up, take a first order): a bar a step, a row a step that's the way to do it, the next one ringed. A week without sales shows its numbers, not an empty chart. The site's owner gets the applications to answer at the top, and the panel that sets a shop up and starts a group buy from a document, typed in or filled in from a file. |
 | `/tuan/my/apply` | Asking to open a shop, a step at a time, the way delivery apps take a new shop in: what it sells (a tile a kind, one tap and on), its name and link (the card buyers will see drawn as it's typed; a name in Latin letters gives a link to start from), how buyers reach it and pay (all of it can wait), and last a word for the site's owner and the declaration (its line, and its small print under it). A bar along the top fills a segment a step; going on, the step slides off to the left as the next comes in (a view transition), going back the other way. What's typed is kept on this phone until it's sent, the step with it. It can be filled in signed out: signing in comes last, where it's sent, and then it's sent. Sent: a tick drawn in a green circle, a burst of paper, where it stands, and the way to a first group buy. An asking sent back opens at its last step, with the owner's word; an account with a shop is sent home. |
@@ -42,6 +44,8 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my/new/<shop>` | Starting a group buy in a shop: its name, the goods, when it closes, where the goods go. With `?from=<group buy>` it starts from that one. What's typed is kept on the phone until it's sent. |
 | `/tuan/my/t/<group buy>/edit` | Changing a group buy: the same page, filled in. What an order names (an item, a pickup point, a delivery area) can change but not go. Its 满减 and codes are set here too (below). |
 | `/tuan/my/s/<shop>` | What a shop says about itself, for its merchant to change: its name, what kind it is, the introduction, how to reach it, how to pay, the permit, and whether home shows the shop and its open group buys. Its address and who runs it stay with the site's owner. |
+| `/tuan/my/s/<shop>/bookings` | 预约和开台: a day's bookings and every table, for the desk (在线预约, below). |
+| `/tuan/my/s/<shop>/booking` | What can be booked at a shop, when, and by which rules. |
 | `/tuan/api/…` | The API (`src/server/worker.ts` lists it). |
 
 Every page is in Chinese and English, with a switch at the top right. A phone starts in the
@@ -718,6 +722,43 @@ nor one cancelled or handed over. Once the goods are in, the order page and its 
 booked rather than the point's hours. The merchant's list of orders goes by booked time when there
 are some (each time heads its orders, those with none last; or 按下单顺序), with the next time that
 has orders to hand over above it, a tap away (`slotGroups`, `nextSlot`).
+
+## 在线预约
+
+A shop may let people book a table, a room, a court or someone's time (T80; Steve, 2026-12-21: a
+friend's billiards hall, 人来了没位置). It says what can be booked (kinds: 中式八球 six at $18 an hour,
+斯诺克 two), when it's open each day of the week (past midnight too: 11:00 to 02:00 is one evening),
+how long a booking may be and by which rules (`BookingPlan` in `src/engine/booking.ts`, kept as JSON
+in `shops.booking`; the bookings in their own table, `migrations/0070_bookings.sql`,
+`src/server/bookings.ts`). Each booking holds one of its kind, so a time is full only once every one
+is taken; the table it's put at is the one that fits best, and the shop may move it. Where every kind
+is done at the same chairs (美甲: whoever is free does any of them), the plan says how many chairs
+there are (`shared`) and the kinds are full together. Two that stand never hold one place at one
+time: that's checked in the same statement that writes it. The site takes no money: it says about
+what it comes to, and people pay there.
+
+* **On the shop's page** (`ui/BookCard.tsx`), first of all it offers: how many are free this minute
+  (a mark a table), the next times free, and the way to book. Home marks the shop 可预约.
+* **Booking** (`/tuan/s/<shop>/book`, `ui/Book.tsx`): which kind, the day, how long, every time it
+  could start with how many are left, then a name and a number. Theirs at once, or once the shop
+  says so where it asks to (`ask`). At most three to come for one number at a shop.
+* **A booking's own page** (`/tuan/b/<code>`): a ticket with the day on its stub, the way there, a
+  file for the phone's calendar, a word to the phone an hour before, and its time to change or call
+  off until it starts. It opens with the last four digits, as an order does; 我的 and home show those
+  still to come.
+* **The board** (`/tuan/my/s/<shop>/bookings`, `ui/Board.tsx`; the right `handle`): every table as a
+  tile. A free one tapped is opened for whoever walked in, with no set end or for one, two or three
+  hours; one in use shows its time running and what that comes to, and is closed with the bill
+  (结台). Someone due, late, or waiting for the shop's yes is over the tables with one button. 时间表
+  is the day across all tables, 名单 the day's list; 记一笔预约 is for someone who called. Nearly
+  everything can be taken back. The customer's code scanned opens their booking (`?see=<code>`). It
+  reads again every fifteen seconds, and rings for a new booking.
+* **Its settings** (`/tuan/my/s/<shop>/booking`, `ui/BookSetup.tsx`; the right `page`): the first time
+  it asks only what kind of place it is and fills in what's usual there (`presetPlan`). It also draws
+  a sign for the door, a large code to scan (`drawSign` in `ui/poster.ts`).
+* **An example shop's board** is played with: its bookings are made up from the date, the same for
+  everyone (`sampleBookings`, nothing kept), and what's done on the board stays on that phone.
+  Bookings visitors make at an example shop go after seven days, as their orders do.
 
 ## 集点卡
 

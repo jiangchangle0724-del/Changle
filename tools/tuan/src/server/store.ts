@@ -146,6 +146,11 @@ export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | n
   return row ? shopOf(row) : null;
 }
 
+export async function shopById(db: D1Database, id: string): Promise<Shop | null> {
+  const slug = (await db.prepare("SELECT slug FROM shops WHERE id = ?").bind(id).first<Row>())?.slug;
+  return typeof slug === "string" ? shopBySlug(db, slug) : null;
+}
+
 /** A group buy with its shop, goods, pickup points and delivery areas; null when there's no such group buy. */
 export async function loadBook(db: D1Database, offerId: string): Promise<OfferBook | null> {
   const [offers, items, points, rules] = await db.batch<Row>([

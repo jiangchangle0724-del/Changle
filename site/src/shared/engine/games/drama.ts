@@ -4,13 +4,13 @@ import { HOT_SCENES } from "../../../data/dramaHot";
 /** the 辣 scenes of Dec 2, hotter than the spicy ones before: a 辣 table gets them first */
 const HOTTEST = new Set(HOT_SCENES.map((x) => x.id));
 import { CLASSICS, type ClassicScene, type ClassicSet } from "../../../data/dramaClassics";
-import { hasScript } from "../../../data/dramaScripts";
+import { hasScript, type RoleScript } from "../../../data/dramaScripts";
 import { READ_KINDS, READ_PASS, READINGS, readKind, type ReadKind, type ReadPiece, type ReadSet } from "../../../data/dramaReadings";
 import type { T } from "../../../i18n";
 import { DANMU, maskDanmu } from "../../dj/danmu";
-import { cueAt, cuePlan, FREE_MS, TURN_MS, type CuePlan } from "../../dramaCue";
+import { cueAt, cuePlan, FREE_MS, STEPS, TURN_MS, type CuePlan } from "../../dramaCue";
 import { isDress } from "../../../data/dramaSets";
-import { cleanScene, hasText, MOST_ROLES } from "../../dramaScene";
+import { cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
 
@@ -120,7 +120,7 @@ type S = {
   own: boolean;
   ideas: { n: number; by: string; text: string }[];
   ideaN: number;
-  writing: { at: number; title: T | null; roles: { name: T; dress: string }[] } | null;
+  writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null;
   /** a generic secret for each role its writer left blank, and a generic twist */
   fill: Record<string, number>;
   twistPick: number;
@@ -232,11 +232,7 @@ function ownWords(text: unknown, most: number = DANMU.chars): string {
 }
 /** the most on stage at once */
 export const MAX_CAST = 8;
-/** 现编一出: how many ideas a table holds, how many of them one person's, and how long one can be */
-export const IDEAS_MOST = 10;
-export const IDEAS_EACH = 2;
-export const IDEA_CHARS = 40;
-/** the writer never takes this long: past it, nobody is writing (the host's phone went away) */
+/** 现编一出: the writer never takes this long: past it, nobody is writing (the host's phone went away) */
 const WRITING_MS = 70_000;
 
 /**
@@ -578,6 +574,11 @@ function scripted(s: S): boolean {
   return s.mode === "show" && !!scene && (!!scene.lines || (s.diff === "starter" && !s.cur && hasScript(scene.id)));
 }
 
+/** A role's script for the cast it's played with: whom each question is for, by their place on stage (left out if they aren't on). */
+function onStage(r: RoleScript, on: number[]): RoleScript {
+  return { trait: r.trait, steps: r.steps.map(({ say, ask, to }) => ({ say, ask, ...(to !== undefined && on.includes(to) ? { to: on.indexOf(to) } : {}) })) };
+}
+
 /** 跟读: how the act on now is cut into cues. */
 function plan(s: S): CuePlan {
   return cuePlan({ mode: s.mode, cast: s.cast.length, script: scripted(s), lines: s.mode === "read" && s.read !== null ? READINGS[s.read].lines.length : undefined });
@@ -907,6 +908,8 @@ function finish(s: S, api: Api) {
   const ids = api.ids();
   const lo = Math.min(...ids.map((pid) => s.scores[pid] ?? 0));
   const last = ids.filter((pid) => (s.scores[pid] ?? 0) === lo);
+  const hi = Math.max(0, ...ids.map((pid) => s.scores[pid] ?? 0));
+  if (hi > Math.max(0, lo)) api.won(ids.filter((pid) => (s.scores[pid] ?? 0) === hi));
   if (last.length && last.length < ids.length) {
     const say = penaltyText(s, api);
     stampLater(s, api, last, "two", t("戏精大赏：最后一名", "Drama Queens: last place"), say, 3000);
@@ -1247,6 +1250,8 @@ export const drama: GameDef<S> = {
           at: s.writing?.at ?? api.now,
           title: hasText(title) ? title : null,
           roles: (Array.isArray(g.roles) ? (g.roles as { name?: unknown; dress?: unknown }[]) : []).slice(0, MOST_ROLES).map((r) => ({ name: pair(r?.name, 16), dress: isDress(r?.dress) ? r.dress : "" })).filter((r) => hasText(r.name)),
+          lines: intIn(g.lines, 0, MOST_ROLES * STEPS) ?? 0,
+          of: intIn(g.of, 0, MOST_ROLES * STEPS) ?? 0,
         };
         if (s.writing.at === api.now) api.timer("writing", api.now + WRITING_MS);
         return;
@@ -1264,6 +1269,10 @@ export const drama: GameDef<S> = {
           s.ideas = [];
           s.writing = null;
           api.clear("writing");
+          // and straight up with the curtain, if there's an act left to play it in
+          if (g.go !== true || !upNext(s, api).ok || (s.phase === "reveal" && (s.round >= s.total || !stampSettled(s, api)))) return;
+          s.round = s.phase === "setup" ? 1 : s.round + 1;
+          newRound(s, api);
           return;
         }
         // anyone at the table may add a scene; it's played next
@@ -1371,7 +1380,7 @@ export const drama: GameDef<S> = {
               ...(scene.art ? { art: scene.art } : {}),
               // (its lines, for whoever is on, in the order they speak; the culprit's extras for them alone)
               ...(scene.lines && (s.phase === "brief" || s.phase === "act")
-                ? { lines: { beats: scene.lines.beats, roles: s.roles.map((i) => scene.lines!.roles[i]), culprit: s.culprit === pid ? scene.lines.culprit : [] } }
+                ? { lines: { beats: scene.lines.beats, roles: s.roles.map((i) => onStage(scene.lines!.roles[i], s.roles)), culprit: s.culprit === pid ? scene.lines.culprit : [] } }
                 : {}),
             }
           : null,

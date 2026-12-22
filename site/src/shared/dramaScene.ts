@@ -16,6 +16,10 @@ import type { T } from "../i18n";
 import { clean } from "./engine/api";
 
 export const SCENE_LIMITS = { title: 30, setup: 220, name: 16, brief: 60, alibi: 110, culprit: 16, card: 180, ask: 40, twist: 150 } as const;
+/** 现编一出: how many ideas a table holds, how many of them one person's, and how long one can be. */
+export const IDEAS_MOST = 10;
+export const IDEAS_EACH = 2;
+export const IDEA_CHARS = 60;
 /** The most roles a scene can have, and how long its lines may be, in Chinese (English takes twice the letters). */
 export const MOST_ROLES = 6;
 const LINE_LIMITS = { trait: 90, say: 110, beat: 90 } as const;
@@ -74,9 +78,9 @@ function cleanLines(raw: unknown, roles: number): SceneLines | null {
   const lines: SceneLines = {
     beats: o.beats.slice(0, STEPS).map((b) => text(b, L.beat)),
     roles: o.roles.map((r: { trait?: unknown; steps?: unknown } | null) => {
-      const steps = Array.isArray(r?.steps) ? (r.steps as ({ say?: unknown; ask?: unknown } | null)[]) : [];
+      const steps = Array.isArray(r?.steps) ? (r.steps as ({ say?: unknown; ask?: unknown; to?: unknown } | null)[]) : [];
       if (steps.length < STEPS) whole = false;
-      return { trait: text(r?.trait, L.trait), steps: steps.slice(0, STEPS).map((x) => ({ say: text(x?.say, L.say), ask: text(x?.ask, L.say) })) };
+      return { trait: text(r?.trait, L.trait), steps: steps.slice(0, STEPS).map((x) => ({ say: text(x?.say, L.say), ask: text(x?.ask, L.say), ...(typeof x?.to === "number" && Number.isInteger(x.to) && x.to >= 0 && x.to < roles ? { to: x.to } : {}) })) };
     }),
     culprit: o.culprit.slice(0, 2).map((c) => text(c, L.say)),
   };

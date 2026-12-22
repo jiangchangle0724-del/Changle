@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { haptic } from "../../../lib/sfx";
 import { DANMU, DANMU_READY } from "../../../shared/dj/danmu";
 import type { DjView } from "../../../shared/protocol";
+import { WithToys } from "../toys";
 import type { G } from "./ask";
 import { useSendPhotos } from "./SendPhotos";
 
@@ -44,8 +45,8 @@ export function Composer({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
       {on && (
         <div className="djr-say-ready" role="group" aria-label={zh ? "现成的弹幕" : "Ready lines"}>
           {DANMU_READY.map((r, i) => (
-            <button key={i} type="button" className="djr-chip" disabled={ended} onClick={() => say({ p: i })}>
-              {zh ? r.zh : r.en}
+            <button key={i} type="button" className="djr-chip" aria-label={zh ? r.zh : r.en} disabled={ended} onClick={() => say({ p: i })}>
+              <WithToys text={zh ? r.zh : r.en} />
             </button>
           ))}
         </div>

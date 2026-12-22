@@ -2,11 +2,13 @@
 // penalty and the result. Back buttons lead to the changle.ca table the game came from; when the
 // host takes everyone back, every page follows by itself.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ARENAS } from "../../engine";
 import type { ClientMsg, Lang, Role, RoomView, ServerMsg } from "../../room/protocol";
 import { backToTable, BASE, onChangle, screenUrl, tableFrom } from "../base";
 import { afterGap } from "../fresh";
 import { t } from "../i18n";
 import { openRoomClient, type ConnectionState, type RoomConnection } from "../net";
+import { usePlacesAhead } from "../placeFiles";
 import { openPractice } from "../practice";
 import { identity, savedName } from "../prefs";
 import { IconButton, Rules, Sheet, TopBar } from "./chrome";
@@ -38,7 +40,11 @@ export interface Session {
   net: NetStats;
   /** false when it couldn't go out (the line is down) */
   send: (message: ClientMsg) => boolean;
+  /** what the room says besides its views, as it comes (the lobby's warm-up); returns how to stop listening */
+  listen: Listen;
 }
+
+export type Listen = (hear: (message: ServerMsg) => void) => () => void;
 
 export interface NetStats {
   trip: number;
@@ -58,6 +64,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
   const awaiting = useRef(false);
   const connection = useRef<RoomConnection | null>(null);
   const late = useRef<number[]>([]);
+  const listeners = useRef(new Set<(message: ServerMsg) => void>());
   useEffect(() => {
     const clock = newFrameClock();
     const visibleEvents = afterGap();
@@ -77,7 +84,10 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     const conn = open(
       (message) => {
         if (message.t === "fatal") return setFatal(message.key);
-        if (message.t !== "view") return;
+        if (message.t !== "view") {
+          for (const hear of listeners.current) hear(message);
+          return;
+        }
         if (awaiting.current) {
           awaiting.current = false;
           setStatus("online");
@@ -120,8 +130,12 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const send = useCallback((message: ClientMsg) => !awaiting.current && (connection.current?.send(message) ?? false), []);
+  const listen = useCallback<Listen>((hear) => {
+    listeners.current.add(hear);
+    return () => void listeners.current.delete(hear);
+  }, []);
   const net = { trip: connection.current?.roundTrip?.() ?? 0, late: late.current.length ? Math.max(...late.current) : 0 };
-  return { generation, view, status, fatal, receivedAt, offset: offset.current, net, send };
+  return { generation, view, status, fatal, receivedAt, offset: offset.current, net, send, listen };
 }
 
 export function useRoomSession(code: string, role: Role, lang: Lang): Session {
@@ -231,6 +245,10 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
   const { view } = session;
   const table = tableFrom(view);
   useWakeLock(props.role === "screen" || view?.phase === "playing");
+  // the next round's place, fetched while everyone's still in the lobby or on the results
+  const next = view?.result?.knockout?.next ?? view?.result?.match?.next ?? null;
+  const picked = view && view.phase === "lobby" ? ARENAS.filter((arena) => view.arenaVotes[arena] > 0).sort((a, b) => view.arenaVotes[b] - view.arenaVotes[a]) : [];
+  usePlacesAhead(!!view && view.phase !== "playing", next ? [next] : picked);
   // a big screen tells the room whether its sound can be heard (it has been clicked, and is on), now
   // and after every reconnection: the phones say the announcer's calls for one that can't
   const online = session.status === "online";
@@ -255,7 +273,7 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
   }, [view?.ended]);
 
   const fatalText = session.fatal ? t(session.fatal) : view?.ended ? t(props.role === "screen" ? "wentBack" : "ended") : null;
-  if (props.role === "screen") return <TvPage reconnecting={session.status === "offline"} generation={session.generation} view={view} receivedAt={session.receivedAt} net={session.net} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
+  if (props.role === "screen") return <TvPage reconnecting={session.status === "offline"} online={online} generation={session.generation} view={view} receivedAt={session.receivedAt} net={session.net} send={session.send} listen={session.listen} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
   return <PhoneRoom {...props} session={session} table={table} fatalText={fatalText} />;
 }
 
@@ -382,14 +400,14 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   if (view.phase === "lobby" || !view.game)
     return (
       <>
-      <main class={props.practice ? "page is-picking" : "page has-dock"} inert={upright}>
+      <main class={props.practice ? "page is-picking" : `page has-dock${view.stage ? " has-warm" : ""}`} inert={upright}>
         {top}
         {session.status === "offline" && (
           <p class="conn-banner" role="status">
             {t("reconnecting")}
           </p>
         )}
-        {props.practice ? <PracticePick view={view} send={send} /> : <Lobby view={view} table={table} send={send} onHomeGuide={home.wanted ? home.show : undefined} />}
+        {props.practice ? <PracticePick view={view} send={send} /> : <Lobby view={view} table={table} send={send} listen={session.listen} onHomeGuide={home.wanted ? home.show : undefined} />}
         {sheets}
       </main>
       {turn}

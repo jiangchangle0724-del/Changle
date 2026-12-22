@@ -279,6 +279,10 @@ try {
   assert.equal(await page.evaluate("document.documentElement.lang"), "zh-CN");
   assert.equal(await page.getByRole("link", { name: "工具", exact: true }).getAttribute("href"), "https://changle.ca/tools");
   await page.getByText("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。").waitFor();
+  // (by invitation still: whoever has none can look at the demo from here; and the way in is in sight before any scrolling)
+  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  const wayIn = (await page.getByRole("link", { name: "用 changle.ca 账号登录" }).boundingBox())!;
+  assert.ok(wayIn.y + wayIn.height <= page.viewportSize()!.height, "the way in is in sight before scrolling");
   await screen(page, "signed-out");
   // in English too, and the page remembers which
   await page.getByRole("button", { name: "English" }).click();
@@ -409,8 +413,11 @@ try {
   await noSecrets(page);
   await unreadable("created");
   await screen(page, "created");
-  // C54: the empty home shows the demo first, in this tab
+  // C54: the empty home shows the demo first, in this tab; before it, how to begin in three steps, the button clear of the tabs
   assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  assert.equal(await page.getByRole("region", { name: "三步看清自己的钱", exact: true }).locator("ol > li").count(), 3);
+  const begin = (await page.getByRole("button", { name: "导入第一份账单", exact: true }).boundingBox())!;
+  assert.ok(begin.y + begin.height <= (await page.locator(".nav").boundingBox())!.y, "the first step is in sight before scrolling");
   const firstVault = (await standing(page)).vault!;
   const opens = times("vault/open");
   await page.reload();
@@ -557,7 +564,7 @@ try {
   const pulling = phone.waitForRequest(`${ORIGIN}/api/sync/pull`);
   await goBack.click();
   await pulling;
-  await phone.locator(".dashboard-empty").waitFor();
+  await phone.locator(".start").waitFor();
   await foreground();
   await phone.getByRole("button", { name: "有新版本 · 点一下更新" }).click();
   await phone.getByText("同步完成后更新").waitFor();
@@ -733,7 +740,7 @@ try {
   assert.equal(times("sync/push"), pushedBefore);
   await page.getByRole("button", { name: "存进保险库（3 笔）" }).click();
   await title(page, "存好了").waitFor();
-  await page.getByText("新加了 3 笔，跳过了 0 笔已经有的。").waitFor();
+  await page.getByText("新加了 3 笔。", { exact: true }).waitFor();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await screen(page, "import-saved");
   // C54: lines left to sort, so sorting them is the way on (and "done" the quiet one); the sort takes the import's place
@@ -797,7 +804,7 @@ try {
   await page.getByRole("button", { name: "存进保险库（1 笔）" }).waitFor();
   await page.getByRole("checkbox", { name: "这笔是新的，也存" }).check();
   await page.getByRole("button", { name: "存进保险库（2 笔）" }).click();
-  await page.getByText("新加了 2 笔，跳过了 0 笔已经有的。").waitFor();
+  await page.getByText("新加了 2 笔。", { exact: true }).waitFor();
   await page.getByRole("button", { name: "好了" }).click();
   await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "5 笔交易" }).waitFor({ state: "attached" });
   // a table two readings fit: shown as the file has it, and read as the person says which column is which
@@ -863,9 +870,9 @@ try {
   const inboxSecret = (await page.locator("#inbox-header").inputValue()).replace(/^Bearer /, "");
   assert.match(inboxSecret, /^[a-z2-7]{32}$/);
   await screen(page, "inbox-on");
-  const posted = await page.evaluate(async ([secret, bytes]) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}`, "X-Name": encodeURIComponent("invented-card.pdf") }, body: new Uint8Array(bytes as number[]) })).status,
-    [inboxSecret, [...makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])]] as const);
-  assert.equal(posted, 201);
+  const postCard = (name: string): Promise<number> => page.evaluate(async ([secret, bytes, called]) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}`, "X-Name": encodeURIComponent(called as string) }, body: new Uint8Array(bytes as number[]) })).status,
+    [inboxSecret, [...makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])], name] as const);
+  assert.equal(await postCard("invented-card.pdf"), 201);
   await page.getByRole("button", { name: "首页", exact: true }).click();
   await page.getByRole("button", { name: "导入账单" }).click();
   const waiting = inboxPanel.locator(".inbox-drop");
@@ -880,13 +887,24 @@ try {
   await waiting.getByRole("button", { name: "删除", exact: true }).click();
   await inboxPanel.getByText("删掉了。").waitFor();
   await inboxPanel.getByText("还没收到账单。").waitFor();
+  // (C80: two waiting are taken together. The account holds every line of them, so nothing is saved, and the two wait no more)
+  for (const name of ["invented-card.pdf", "invented-card-again.pdf"]) assert.equal(await postCard(name), 201);
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await inboxPanel.getByRole("button", { name: "全部导入（2 份）", exact: true }).click();
+  await page.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
+  assert.equal(await page.getByRole("region", { name: "Maple 信用卡", exact: true }).getByText("都已经有了", { exact: true }).count(), 2);
+  await page.getByRole("button", { name: "好了", exact: true }).click();
+  await homeTitle(page).waitFor();
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await inboxPanel.getByText("还没收到账单。").waitFor();
   await inboxPanel.getByRole("button", { name: "关掉", exact: true }).click();
   await inboxPanel.getByText("关掉后地址和快捷指令都会失效，还没导入的账单会被删除。").waitFor();
   await inboxPanel.getByRole("group").getByRole("button", { name: "关掉", exact: true }).click();
   await inboxPanel.getByText("关掉了。").waitFor();
   assert.equal(await page.evaluate(async (secret) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}` }, body: "%PDF-1.4 invented" })).status, inboxSecret), 401);
   await page.getByRole("button", { name: "首页", exact: true }).click();
-  console.log("IMP-10: the inbox turned on, a Shortcut-style PDF waiting sealed, opened into the preview, deleted, turned off");
+  console.log("IMP-10: the inbox turned on, a Shortcut-style PDF waiting sealed, opened into the preview, deleted, two taken together, turned off");
   // A write that comes back 423: the vault was locked on the server meanwhile (here, told so from the page). What was
   // saved stays on this device and is said not to be on the server yet; opened again, the vault sends it.
   await page.getByRole("button", { name: "导入账单" }).click();
@@ -908,40 +926,49 @@ try {
   await homeTitle(page).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor({ state: "attached" });
-  // a file with two accounts in it: which of them goes into the account chosen is asked, and only that one is saved
+  // a file with two accounts in it (C80): both are in the list, each under its account. One is opened, named and saved
+  // there; back in the list it is ticked, and the other is left out
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
-  await page.getByRole("heading", { name: "文件里有几个账户" }).waitFor();
-  await page.getByText("选这次要导入的那一个。").waitFor();
-  await page.getByRole("button", { name: /····9012/ }).filter({ hasText: "5 笔" }).waitFor();
-  await screen(page, "import-which");
-  await page.getByRole("button", { name: /····4567/ }).filter({ hasText: "11 笔" }).click();
+  await page.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
+  const inList = (name: string | RegExp) => page.getByRole("region", { name });
+  await inList(/·9012$/).getByText("5 笔新的", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "一起存进保险库（16 笔）", exact: true }).waitFor();
+  await screen(page, "import-many");
+  await inList(/·4567$/).getByRole("button", { name: /11 笔新的/ }).click();
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();
   await page.getByText("新的 11 笔，账户里已经有的 0 笔，可能重复的 0 笔。").waitFor();
   await page.getByRole("button", { name: "换一个账户", exact: true }).click();
   await page.getByLabel("叫它什么").fill("Cedar 支票");
   await page.getByRole("button", { name: "用这个账户", exact: true }).click();
   await page.getByRole("button", { name: "存进保险库（11 笔）" }).click();
+  await page.getByText("存好了 1 份，新加了 11 笔。", { exact: true }).waitFor();
+  await inList("Cedar 支票").getByText("11 笔", { exact: true }).waitFor();
+  await inList(/·9012$/).getByText("5 笔新的", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "剩下的不存了", exact: true }).click();
+  await page.getByText("新加了 11 笔。", { exact: true }).waitFor();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
   await page.locator(".wallet-card").filter({ hasText: "Cedar 支票" }).filter({ hasText: "11 笔交易" }).waitFor({ state: "attached" });
   // a file whose account number is not the account's: the preview says so, and the person decides (here, not to)
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
-  await page.getByRole("button", { name: /····9012/ }).click();
+  await inList(/·9012$/).getByRole("button").click();
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();
   await page.getByRole("button", { name: "换一个账户", exact: true }).click();
   await page.getByRole("radio", { name: /^Cedar 支票/ }).check();
   await page.getByRole("button", { name: "用这个账户", exact: true }).click();
   await page.getByText("文件里账号的末四位是 9012，「Cedar 支票」记的是 4567。是同一个账户再存。").waitFor();
-  await page.getByRole("button", { name: "不存了" }).click();
+  await page.getByRole("button", { name: "回到清单", exact: true }).click();
+  await inList("Cedar 支票").getByText("都已经有了", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "首页", exact: true }).click();
   await homeTitle(page).waitFor();
   assert.equal(await page.evaluate("history.state"), null);
   // This device's copy refusing to be written (a full disk, a browser that refuses): the screen says it may not be
   // saved, instead of "saving" for good; and since nothing leaves before the copy has it, nothing was sent either.
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
-  await page.getByRole("button", { name: /····9012/ }).click();
+  await inList(/·9012$/).getByRole("button").click();
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();
   await page.getByRole("button", { name: "换一个账户", exact: true }).click();
   await page.getByLabel("叫它什么").fill("Cedar 信用卡");
@@ -971,10 +998,11 @@ try {
   // The file's institution and last four now identify the saved bank account without asking which vault account.
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
-  await page.getByRole("button", { name: /····4567/ }).click();
+  await inList("Cedar 支票").getByRole("button", { name: /都已经有了/ }).click();
   await page.getByText("存进：Cedar 支票（按卡号认出来的）", { exact: true }).waitFor();
   await page.getByText("新的 0 笔，账户里已经有的 11 笔，可能重复的 0 笔。").waitFor();
-  await page.getByRole("button", { name: "不存了" }).click();
+  await page.getByRole("button", { name: "回到清单", exact: true }).click();
+  await page.getByRole("button", { name: "好了", exact: true }).click();
   await homeTitle(page).waitFor();
 
   // ---- the transactions: an account's lines, newest first, searched; a category chosen for one, a rule made from it,
@@ -2551,10 +2579,14 @@ try {
   await putAway.getByText("Put away", { exact: true }).waitFor();
   assert.ok((await putAway.getByRole("button", { name: "Undo", exact: true }).boundingBox())!.height >= 48);
   await screen(page, "home-put-away-en");
+  // (the way back is sent too, and the home's own "Synced" says nothing of it: wait for its answer, or it would be
+  // taken for the next one's below and the page reloaded before that one was written down)
+  const undone = page.waitForResponse((r) => r.url() === ORIGIN + "/api/sync/push" && r.request().method() === "POST");
   await putAway.getByRole("button", { name: "Undo", exact: true }).click();
   await diningRise.waitFor();
   assert.equal(await putAway.count(), 0);
   assert.equal(await page.locator(".dashboard-insights .insight").count(), beforeDismiss);
+  assert.equal((await undone).status(), 200);
   await page.getByText("Synced", { exact: true }).waitFor();
   const noticeSaved = page.waitForResponse((r) => r.url() === ORIGIN + "/api/sync/push" && r.request().method() === "POST");
   await diningRise.locator(".insight-dismiss").click();
@@ -2698,7 +2730,7 @@ try {
   assert.deepEqual(deletedSurvey.counts,[]);
   assert.ok(Object.values(deletedSurvey.answered).every(n=>n===0));
   assert.equal(deletedSurvey.nps,null);
-  await place(page,"Help us improve (optional, about 2 minutes)");
+  await place(page,"Help us improve");
   await title(page,"Help us improve").waitFor();
   await page.locator("#survey-age").waitFor();
   assert.equal(await page.locator("#survey-age").inputValue(),"");
@@ -2940,6 +2972,36 @@ try {
     await title(cold, "Privacy and data").waitFor();
     assert.equal(await cold.evaluate("history.state?.moneylens"), "privacy", "one immediate More tap reopened the sheet");
     console.log("C67: rapid Owner, More and Privacy navigation passed");
+    // C80: a statement looked at is a step of the import's own list. A swipe from the edge leads back to the list, which
+    // still holds what was read, and the page is put back where it stands; one more leads out of the import.
+    await cold.getByRole("navigation").getByRole("button", { name: "Home", exact: true }).tap();
+    await homeTitle(cold).waitFor();
+    await settle();
+    await cold.getByRole("navigation").getByRole("button", { name: "Import", exact: true }).tap();
+    await cold.locator("#statement-file").waitFor({ state: "attached" });
+    await cold.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
+    await cold.getByRole("heading", { name: "2 statements", exact: true }).waitFor();
+    await settle();
+    await cold.locator(".many-row").first().tap();
+    await cold.getByRole("heading", { name: "Check before saving", exact: true }).waitFor();
+    assert.equal(await cold.evaluate("history.state?.looking !== undefined && history.state?.depth === 2"), true);
+    const swipe = async () => {
+      await touch("touchStart", 18, 500);
+      await touch("touchMove", 70, 500);
+      await touch("touchMove", 190, 500);
+      await lift();
+    };
+    await swipe();
+    await cold.getByRole("heading", { name: "2 statements", exact: true }).waitFor();
+    await settle();
+    assert.equal(await cold.evaluate("history.state?.moneylens + (history.state?.looking ?? '')"), "import");
+    assert.equal(await cold.locator(".previous-screen, main.swiping").count(), 0);
+    assert.ok(Math.abs((await cold.locator("main").boundingBox())!.x - left) < 1, "the page stands where it stood");
+    await swipe();
+    await homeTitle(cold).waitFor();
+    await settle();
+    assert.equal(await cold.evaluate("history.state?.moneylens ?? null"), null);
+    console.log("C80: a swipe from the edge leads from a statement to its list, and from the list out of the import");
     console.log("C67: category push/pop, heading focus, scroll restoration, reduced motion, sheet pulls and standalone edge gestures passed");
     await cdp.detach();
     await cold.emulateMedia({ reducedMotion: "reduce" });
@@ -3309,7 +3371,7 @@ try {
     const dashboardDemo = async (english = false): Promise<void> => {
       assert.equal(await demo.locator(".dashboard-amount").innerText(), "$2,221.83");
       assert.deepEqual(await demo.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$4,902.35", "+$2,680.52"]);
-      assert.equal(await demo.locator(".month-story").innerText(), english ? "$160.96 more than this time last month, mostly Subscriptions (+$72.00)." : "比上个月这时多花 $160.96，主要是订阅多了 $72.00。");
+      assert.equal(await demo.locator(".month-story").innerText(), english ? "$160.96 more than this time last month, mostly subscriptions (+$72.00)." : "比上个月这时多花 $160.96，主要是订阅多了 $72.00。");
       // (six months of bars, each a button that says its month and what it came to)
       assert.equal(await demo.locator(".months-row button").count(), 6);
       assert.equal(await demo.locator('.months-row button[aria-pressed="true"]').getAttribute("aria-label"), english ? "Nov 2026, $2,221.83 spent" : "2026年11月，花了 $2,221.83");
@@ -3882,8 +3944,9 @@ try {
     assert.ok(!demoRequests.some((url) => url.includes("/assets/Ask-")), "the demo must also defer Ask");
     const questionZh = "上个月外食花了多少";
     const questionEn = "How much did I spend on groceries this month?";
+    const questionHave = "我有多少钱";
     const nonsense = "Indigo planets sing backwards";
-    const questions = [questionZh, questionEn, nonsense];
+    const questions = [questionZh, questionEn, questionHave, nonsense];
     const revealsQuestion = (text: string) => questions.some((q) => text.includes(q) || text.includes(encodeURIComponent(q)));
     let leaked = false;
     demo.on("request", (r) => { if (revealsQuestion(r.url()) || revealsQuestion(r.postData() ?? "")) leaked = true; });
@@ -3902,8 +3965,8 @@ try {
     for (const ext of [".js", ".css"]) {
       assert.ok(demoRequests.some((url) => url.includes("/assets/Ask-") && url.endsWith(ext)), "Ask loaded its own " + ext);
     }
-    await askSheet.getByText("只在你的手机上算", { exact: true }).waitFor();
-    assert.equal(await suggestions.count(), 5);
+    await askSheet.getByText("只在这台设备上算", { exact: true }).waitFor();
+    assert.equal(await suggestions.count(), 6);
     await question.fill(questionZh);
     await askSheet.getByRole("button", { name: "问一问", exact: true }).click();
     // October's $35.33 meal and $18.00 refund both belong in the net figure.
@@ -3914,17 +3977,51 @@ try {
     for (const chip of await chips.all()) assert.ok((await chip.boundingBox())!.height >= 47.9);
     await privateStep();
     await screen(demo, "demo-ask-zh", true);
-    await askSheet.getByRole("button", { name: "看这些流水", exact: true }).click();
-    await title(demo, "流水").waitFor();
-    await demo.locator(".line-head").first().waitFor();
-    assert.deepEqual(await demo.locator(".line-head .line-amount").allTextContents(), ["+$18.00", "-$35.33"]);
+    const seeLines = async () => {
+      await askSheet.getByRole("button", { name: "看这些流水", exact: true }).click();
+      await title(demo, "流水").waitFor();
+      await demo.locator(".line-head").first().waitFor();
+      assert.deepEqual(await demo.locator(".line-head .line-amount").allTextContents(), ["+$18.00", "-$35.33"]);
+      await privateStep();
+    };
+    await seeLines();
+    // Back from the lines finds the answer they were opened from.
+    await demo.goBack();
+    await answer.filter({ hasText: "$17.33" }).waitFor();
+    assert.equal(await question.inputValue(), questionZh);
     await privateStep();
+    // What follows it, in a word: the same question with another time in it.
+    await question.fill("这个月呢");
+    await question.press("Enter");
+    await answer.filter({ hasText: "这个月外食花了" }).waitFor();
+    assert.equal(await question.inputValue(), "这个月外食花了多少");
+    // And what is offered next is asked with a press.
+    const next = askSheet.locator(".ask-next > .chips:not(.ask-chips) button");
+    assert.ok((await next.count()) >= 2);
+    for (const chip of await next.all()) assert.ok((await chip.boundingBox())!.height >= 43.9);
+    await next.filter({ hasText: "平均每个月" }).click();
+    await answer.filter({ hasText: "外食平均每个月花" }).waitFor();
+    // What a person has is what the accounts hold, the home's own figure, and leads to that screen.
+    await question.fill(questionHave);
+    await question.press("Enter");
+    await answer.filter({ hasText: "你一共有" }).waitFor();
+    const have = await answer.locator(".wallet-amount .sr-only").first().innerText();
+    assert.ok((await answer.locator(".ask-row").count()) >= 2, "an account for each part of it");
+    await screen(demo, "demo-ask-have-zh", true);
+    await askSheet.getByRole("button", { name: "关闭问一问", exact: true }).click();
+    await askSheet.waitFor({ state: "detached" });
+    await homeTitle(demo).waitFor();
+    assert.ok((await demo.locator("main").innerText()).includes(have.replace(/\.\d\d$/, "")), `the home says ${have} too`);
+    await demo.getByRole("button", { name: "问一问", exact: true }).click();
+    await askSheet.getByRole("button", { name: questionZh, exact: true }).click();
+    await answer.filter({ hasText: "$17.33" }).waitFor();
+    await seeLines();
 
     // Ask again directly from Transactions. The mixed basket contributes only its groceries split.
     await railLanguage(demo, "English");
     await title(demo, "Transactions").waitFor();
     await demo.getByRole("button", { name: "Ask", exact: true }).click();
-    await askSheet.getByText("Worked out on your phone", { exact: true }).waitFor();
+    await askSheet.getByText("Worked out on this device", { exact: true }).waitFor();
     await askSheet.getByRole("button", { name: questionZh, exact: true }).waitFor();
     await question.fill(questionEn);
     await question.press("Enter");
@@ -3948,6 +4045,44 @@ try {
     await railLanguage(demo, "中文");
     await title(demo, "流水").waitFor();
     console.log("C76: Ask loads on demand, answers in both languages, opens the exact lines and declines nonsense");
+
+    // C80: a month's files chosen together. Three months of a new account and a card's month go in with one press, oldest
+    // first. A CSV never says what kind of account it is: the first of a new account's is looked at, and the next of them
+    // then has nothing to ask. A file that is no statement is named, and left out.
+    const mapleIn = (month: string, closing: string) => bankV1().replaceAll("20261031", "20261030").replaceAll("202610", "2026" + month).replaceAll("1234.56", closing);
+    const birchIn = (month: string) => `Date,Description,Debit,Credit\n2026-${month}-03,BIRCH CAFE,12.50,\n2026-${month}-14,BIRCH TRANSIT,3.15,\n2026-${month}-29,BIRCH PAYROLL,,1200.00\n`;
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.getByText("可以一次选好几份：几张卡的、几个月的，一起存。", { exact: true }).waitFor();
+    await demo.setInputFiles("#statement-file", [
+      file("maple-10.ofx", mapleIn("10", "1234.56")), file("maple-08.ofx", mapleIn("08", "825.28")), file("cedar-10.ofx", CARD_OFX), file("maple-09.ofx", mapleIn("09", "1029.92")),
+      file("birch-09.csv", birchIn("09")), file("birch-10.csv", birchIn("10")), file("holiday.csv", "\u0000\u0001 invented, and no statement"),
+    ]);
+    await demo.getByRole("heading", { name: "7 份账单", exact: true }).waitFor();
+    const mapleRows = demo.getByRole("region", { name: "Maple Test Bank 支票账户 ·4567", exact: true }).locator(".many-row");
+    assert.deepEqual(await mapleRows.locator(".many-words > span:first-child").allInnerTexts(), ["8 月 1 日 – 30 日", "9 月 1 日 – 30 日", "10 月 1 日 – 30 日"]);
+    for (const row of await mapleRows.all()) assert.ok((await row.boundingBox())!.height >= 48);
+    await demo.getByText("holiday.csv", { exact: true }).waitFor();
+    await screen(demo, "demo-many-zh");
+    await demo.getByRole("button", { name: "一起存进保险库（38 笔）", exact: true }).click();
+    await demo.getByText("存好了 4 份，新加了 38 笔。", { exact: true }).waitFor();
+    assert.equal(await mapleRows.locator(".many-in").count(), 3);
+    const toCheck = demo.locator(".many-row").filter({ hasText: "是哪种账户只是猜的" });
+    assert.equal(await toCheck.count(), 2);
+    await screen(demo, "demo-many-some-zh");
+    await toCheck.first().click();
+    await demo.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
+    await demo.getByRole("button", { name: "回到清单", exact: true }).click();
+    await toCheck.first().click();
+    await demo.getByRole("button", { name: "存进保险库（3 笔）", exact: true }).click();
+    await demo.getByRole("button", { name: "一起存进保险库（3 笔）", exact: true }).click();
+    await demo.getByText("6 份账单，新加了 44 笔。", { exact: true }).waitFor();
+    await demo.getByText(/^有 1 个文件没读进来。/).waitFor();
+    await screen(demo, "demo-many-done-zh");
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    for (const [name, lines] of [["Maple Test Bank 支票账户 ·4567", 33], ["Cedar Test Cards 信用卡 ·9012", 5], ["支票账户 1", 6]] as const)
+      await demo.locator(".wallet-card").filter({ hasText: name }).filter({ hasText: `${lines} 笔交易` }).waitFor({ state: "attached" });
+    console.log("C80: seven files chosen together, four saved with one press, a CSV's account looked at once, one named and left out");
 
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");

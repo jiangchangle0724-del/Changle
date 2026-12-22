@@ -1,12 +1,12 @@
 import { useEffect } from "preact/hooks";
 import { installTextures } from "../art/texture";
 import { backToTable } from "../base";
+import { bootDone } from "../boot";
 import { has, t } from "../i18n";
 import { toast, useApp } from "../store";
 import { TABLE_LEAVE, followTable, followsTable } from "../table";
 import { Bgm } from "./Bgm";
 import { Btn } from "./common";
-import { Over } from "./Finale";
 import { Game } from "./Game";
 import { Lobby } from "./Lobby";
 import { Screen } from "./Screen";
@@ -18,6 +18,14 @@ export function App({ home, demo }: { home: () => void; demo?: boolean }) {
   const v = st.view;
   const screen = v ? `${v.you.role}:${v.phase}` : "";
   useEffect(() => window.scrollTo(0, 0), [screen]);
+  // The page's first picture gives way to the first screen (or to what's wrong, or, after a while, to
+  // the line that says it's still connecting).
+  const here = !!v || !!st.fatal;
+  useEffect(() => {
+    if (here) return bootDone();
+    const late = setTimeout(bootDone, 5000);
+    return () => clearTimeout(late);
+  }, [here]);
   // The table the game was started from can end it: its host takes everyone back to the lobby there.
   // Whoever is still in here (a phone, the big screen) is told, and follows (`table.ts`).
   const table = followsTable(v);
@@ -47,7 +55,6 @@ export function App({ home, demo }: { home: () => void; demo?: boolean }) {
   else if (!v) body = <main class="center-msg">{st.status === "reconnecting" ? t("reconnecting") : t("connecting")}</main>;
   else if (v.you.role === "screen") body = <Screen v={v} />;
   else if (v.phase === "lobby") body = <Lobby v={v} demo={demo} />;
-  else if (v.phase === "over") body = <Over v={v} />;
   else body = <Game v={v} />;
   return (
     <>

@@ -1,11 +1,15 @@
 /**
- * 木头人蹦迪's music, with its slow-motion stretch (慢动作): the shared grooves (lib/music.ts) on a
- * step grid that runs at half speed for a few bars. The stretch starts and ends on bar lines (the
+ * 木头人蹦迪's music: the night's own songs (lib/nightset.ts) and grooves (lib/music.ts), on a step grid
+ * that runs at half speed for the slow-motion stretch (慢动作), and drops out for a fake stop (假停). The stretch starts and ends on bar lines (the
  * server picks them online), so every phone slows on the same kick. In the slow part the music goes
  * dark and long, like a tape slowing down; a sweep down marks its start and a sweep up its end.
  */
-import { bus, burst, ctxTimeAt, tone } from "../../lib/audio/engine";
-import { GROOVES, playStep, type GrooveId } from "../../lib/music";
+import { bus, burst, crash, ctxTimeAt, tone } from "../../lib/audio/engine";
+import { GROOVES, playStep, type GrooveId, type Style } from "../../lib/music";
+import { sectionStyle, SONGS } from "../../lib/nightset";
+
+/** What a round plays, by its name (shared/engine/games/freezeRound.ts FREEZE_SONGS). */
+export const styleOf = (id: string): Style => SONGS.find((s) => s.id === id)?.style ?? GROOVES[id as GrooveId] ?? GROOVES.disco;
 
 /**
  * The step grid, in any unit: step `n`'s time from the first beat when `steps` steps from step
@@ -36,23 +40,18 @@ export function slowSteps(bpm: number, slowAt: number, slowEnd: number) {
   return { from: Math.round(slowAt / stepMs), steps: Math.round((slowEnd - slowAt) / (2 * stepMs)) };
 }
 
-/** When a round's slow stretch is (ms after its first beat), for one phone picking its own. */
-export function pickSlow(bpm: number, rand: (n: number) => number) {
-  const bar = (4 * 60000) / bpm;
-  const slowAt = (2 + rand(2)) * bar;
-  return { slowAt, slowEnd: slowAt + (2 + rand(2)) * 2 * bar };
-}
-
 export type FreezeGroove = { stop: (fade?: number) => void; stopAt: (perfMs: number) => void };
 
 /**
  * Play a groove from `startPerf` (its first beat, performance.now ms), slowing between `slowAtPerf`
  * and `slowEndPerf` if given. A phone that comes in late joins on the next step.
  */
-export function startFreezeGroove(id: GrooveId, o: { startPerf: number; slowAtPerf?: number; slowEndPerf?: number; volume?: number }): FreezeGroove | null {
+export function startFreezeGroove(id: string, o: { startPerf: number; slowAtPerf?: number; slowEndPerf?: number; fakeAtPerf?: number; fakeEndPerf?: number; volume?: number }): FreezeGroove | null {
   const b = bus();
   if (!b) return null;
-  const s = GROOVES[id];
+  const s = styleOf(id);
+  // two bars of groove, then the tune comes in over it
+  const opening = sectionStyle(s, { loops: 1, mute: ["lead"] });
   const stepS = 60 / s.bpm / 4;
   const sl = o.slowAtPerf && o.slowEndPerf ? slowSteps(s.bpm, o.slowAtPerf - o.startPerf, o.slowEndPerf - o.startPerf) : { from: 0, steps: 0 };
   const grid = slowGrid(stepS, sl.from, sl.steps);
@@ -66,6 +65,17 @@ export function startFreezeGroove(id: GrooveId, o: { startPerf: number; slowAtPe
   dark.Q.value = 0.9;
   dark.connect(out);
   const originCtx = ctxTimeAt(b, o.startPerf);
+  // the fake stop: everything gone at once, and back at once, still on the beat
+  if (o.fakeAtPerf && o.fakeEndPerf) {
+    const [off, on] = [ctxTimeAt(b, o.fakeAtPerf), ctxTimeAt(b, o.fakeEndPerf)];
+    const g = out.gain;
+    if (on > b.c.currentTime) {
+      if (off > b.c.currentTime) g.setValueAtTime(g.value, off);
+      g.setTargetAtTime(0, Math.max(b.c.currentTime, off), 0.012);
+      g.setValueAtTime(s.gain * (o.volume ?? 1), on);
+      crash(b, { at: on, abs: true, dest: out, peak: 0.16, decay: 1 });
+    }
+  }
   const now = b.c.currentTime;
   let step = originCtx < now + 0.02 ? grid.after(now + 0.03 - originCtx) : 0;
   let stopCtx = Infinity;
@@ -93,7 +103,7 @@ export function startFreezeGroove(id: GrooveId, o: { startPerf: number; slowAtPe
         burst(b, { at: t, abs: true, dest: out, dur, attack: dur * 0.8, f: 300, f2: 2600, q: 1.2, peak: 0.12, wet: 0.3 });
       }
       const swing = step % 2 === 1 ? (s.swing ?? 0) * len : 0;
-      playStep(b, s, step, t + swing, len, slow ? dark : out);
+      playStep(b, step < 32 ? opening : s, step, t + swing, len, slow ? dark : out);
       step++;
     }
   }, 25);

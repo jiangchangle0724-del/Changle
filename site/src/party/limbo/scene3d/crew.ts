@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { FACE_COLS, FACE_ROWS, FACES, faceSheet, type Face } from "./faces";
 import type { Parts, Rig } from "./figure";
 import { SKIN, type Look } from "./looks";
-import { HAIRS, SLOT, SLOTS, type Hair } from "./shapes";
+import { HAIRS, SLOT, SLOTS, santa, type Hair } from "./shapes";
 
 /**
  * Draws everybody. The figures (figure.ts) are skeletons that are never drawn themselves; every
@@ -26,6 +26,8 @@ export type Crew = {
   screen(row: number, color: THREE.Color, glow: number): void;
   begin(): void;
   put(rig: Rig, row: number, hair: number, face: Face, phone: boolean): void;
+  /** A Santa hat on a head (its middle at `head`), in somebody's row of the table (it's red in all of them). */
+  hat(head: THREE.Matrix4, row: number): void;
   /** Where this hairstyle's hanging part is fixed, from the head's middle (null: it has none). */
   pivot(hair: number): [number, number, number] | null;
   end(): void;
@@ -142,6 +144,7 @@ export function makeCrew(parts: Parts): Crew {
     }
     return h;
   };
+  let hats: Batch | null = null;
   const give = (b: Batch, m: THREE.Matrix4, row: number) => {
     if (b.n >= b.mesh.instanceMatrix.count) return;
     m.toArray(b.mesh.instanceMatrix.array, b.n * 16);
@@ -159,6 +162,7 @@ export function makeCrew(parts: Parts): Crew {
       set(row, SLOT.hair, look.hairColor);
       set(row, SLOT.shoe, look.shoe);
       set(row, SLOT.white, "#f7f4ff");
+      set(row, SLOT.hat, "#e8304a");
       set(row, SLOT.glow, "#b6e83a", 1);
     },
     screen(row, color, glow) {
@@ -188,6 +192,10 @@ export function makeCrew(parts: Parts): Crew {
         give(by.foot, meshes[k + 5].matrixWorld, row);
       }
       if (phone) give(by.phone, meshes[18].matrixWorld, row);
+    },
+    hat(head, row) {
+      hats ??= one(santa());
+      give(hats, head, row);
     },
     end() {
       for (const b of batches) {

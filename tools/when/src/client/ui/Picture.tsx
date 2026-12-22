@@ -3,24 +3,21 @@
 // nor download, so pressing and holding the picture is how it's saved or sent on: the page allows
 // that on the picture and nowhere else. Other browsers get buttons for both as well.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { dateLabel, dayLabel, deadlineLabel, forecastLine, reason, whenLabel } from "../../engine";
-import type { EventState, Lang, Person, Tally, Weather } from "../../engine";
-import inviteBg from "../art/invite-bg.webp";
-import resultBg from "../art/result-bg.webp";
+import { counted, dateLabel, dayLabel, daysRange, deadlineLabel, partLabel, reason, weatherSaid, weekdayLabel } from "../../engine";
+import type { EventState, Lang, Tally, Weather } from "../../engine";
 import { t } from "../i18n";
-import { drawPicture, type Picture } from "../picture";
+import { drawPicture, type Picture, type Seated } from "../picture";
+import { passed, track } from "../track";
 import { Sheet, inWeChat, useLang } from "./common";
+import { hoursOf, type View } from "./view";
 
 /** The tool's name on a picture: both of its names, whoever reads it. */
-const BRAND = "约时间 · When Works";
+const BRAND = "约时间 When Works";
 /** The address as people say it: without the https. */
 const bare = (link: string) => link.replace(/^https?:\/\//, "");
 
-/** Which days a gathering asks about, as its page says it. */
-export const daysLine = (state: EventState, lang: Lang): string => {
-  const first = state.days[0];
-  return state.days.length === 1 ? dayLabel(first, lang) : t("rangeTo", { from: dateLabel(first, lang), to: dateLabel(state.days[state.days.length - 1], lang) });
-};
+/** The first day asked about to the last, or the one there is. */
+export const daysLine = (state: EventState, lang: Lang): string => (state.days.length === 1 ? dayLabel(state.days[0], lang) : daysRange(state.days[0], state.days[state.days.length - 1], lang));
 
 /** Which days, and when to answer by while that is still ahead: the invitation's line under its question. */
 export function inviteLine(state: EventState, lang: Lang): string {
@@ -29,26 +26,36 @@ export function inviteLine(state: EventState, lang: Lang): string {
   return `${days}${lang === "zh" ? "，" : ". "}${t("deadlineMeta", { when: deadlineLabel(state.deadline, lang) })}`;
 }
 
-/** The invitation: what it is, which days (and by when), a code that leads to its page. */
-export function invitePicture(state: EventState, link: string, lang: Lang): Picture {
-  return { kind: "invite", brand: BRAND, title: state.title, headline: t("picAsk"), detail: inviteLine(state, lang), scan: t("picScanInvite"), url: link, site: bare(link), backdrop: inviteBg };
+/** The invitation: what it is, which days (and by when), who is at the table already, and a code in the middle of it. */
+export function invitePicture(state: EventState, view: View, link: string, lang: Lang): Picture {
+  const guests = state.people.map((p, i): Seated => ({ name: p.name, tone: i, at: Object.keys(p.answers).length > 0 ? "yes" : "no" })).filter((guest) => guest.at === "yes");
+  return { kind: "invite", brand: BRAND, title: state.title, activity: view.activity, ask: t("picAsk"), days: inviteLine(state, lang), guests, scan: t("picScanInvite"), url: passed(link, "qr"), site: bare(link) };
 }
 
-/** The result: when it is and who can make it, in the words the page uses, and its forecast where there is one. */
-export function resultPicture(state: EventState, tally: Tally, people: readonly Person[], link: string, lang: Lang, weather: Weather | null = null): Picture {
-  const headline = whenLabel(tally.day, tally.part, lang, state.settled?.from, state.settled?.to);
+/** The result: the ticket, with who can make it in the words the page uses, and its forecast where there is one. */
+export function resultPicture(state: EventState, tally: Tally, view: View, link: string, lang: Lang, weather: Weather | null = null): Picture {
+  const { day, part, from, to } = state.settled!;
+  const { yes, maybe } = counted(tally);
+  const hours = hoursOf(state.grain, part, lang, from, to);
   return {
     kind: "result",
     brand: BRAND,
     title: state.title,
-    label: t("picSet"),
-    headline,
-    detail: reason(tally, people, lang),
-    weather: weather ? forecastLine(weather, lang) : undefined,
+    activity: view.activity,
+    tag: t("picSet"),
+    num: String(Number(day.slice(8, 10))),
+    side: [
+      { text: lang === "zh" ? `${Number(day.slice(5, 7))}月` : dateLabel(day, "en").slice(0, 3), small: true },
+      { text: weekdayLabel(day, lang), small: false },
+      ...(part === "day" ? [] : [{ text: partLabel(part, lang), small: false }]),
+      ...(hours ? [{ text: hours, small: true }] : []),
+    ],
+    who: reason(tally, view.people, lang),
+    coming: state.people.flatMap((p, i): Seated[] => (yes.includes(p.id) || maybe.includes(p.id) ? [{ name: p.name, tone: i, at: yes.includes(p.id) ? "yes" : "maybe" }] : [])),
+    weather: weather ? weatherSaid(weather, lang) : undefined,
     scan: t("picScanResult"),
-    url: link,
+    url: passed(link, "qr"),
     site: bare(link),
-    backdrop: resultBg,
   };
 }
 
@@ -92,6 +99,7 @@ export function PictureSheet({ picture, title, alt, file, onClose }: { picture: 
     if (!toShare) return;
     try {
       await navigator.share({ files: [toShare], title: picture.title });
+      track("share");
     } catch {
       /* they closed the phone's share sheet */
     }
@@ -103,13 +111,13 @@ export function PictureSheet({ picture, title, alt, file, onClose }: { picture: 
       onClose={onClose}
       footer={
         ready && !inWeChat() ? (
-          <div class="row share-actions">
+          <div class="pair">
             {canShare && (
-              <button type="button" class="btn btn-primary" onClick={() => void share()}>
+              <button type="button" class="btn btn-ink btn-lg" onClick={() => void share()}>
                 {t("picShare")}
               </button>
             )}
-            <a class={`btn ${canShare ? "btn-quiet" : "btn-primary"}`} href={ready.src} download={file}>
+            <a class={`btn btn-lg ${canShare ? "btn-quiet" : "btn-ink"}`} href={ready.src} download={file} onClick={() => track("share")}>
               {t("picSave")}
             </a>
           </div>
@@ -126,7 +134,7 @@ export function PictureSheet({ picture, title, alt, file, onClose }: { picture: 
           <p class="problem" role="alert">
             {t("picFailed")}
           </p>
-          <button type="button" class="btn btn-primary btn-block" onClick={() => void draw()}>
+          <button type="button" class="btn btn-ink btn-block" onClick={() => void draw()}>
             {t("picRetry")}
           </button>
         </>

@@ -86,6 +86,15 @@ interface Trail {
 }
 
 const STAR_COLORS = [0xfff6e9, 0xffd166, 0xffffff];
+/**
+ * 画布在页面里占多大（页面的 CSS 让它铺满屏幕）：量画布自己，不问 innerWidth。iPhone 从桌面图标打开、横过来的时候，
+ * `resize` 先来，那一刻的 innerWidth 还是竖着的旧值，之后不再有 `resize`，画面就停在竖屏那么宽、右半边空着（12-21 Steve 的截图）。
+ * 画布还没显示出来（量到 0）时先用窗口的大小，显示出来以后 ResizeObserver 会再叫一次。
+ */
+function boxOf(canvas: HTMLCanvasElement): [number, number] {
+  const r = canvas.getBoundingClientRect();
+  return r.width >= 1 && r.height >= 1 ? [r.width, r.height] : [innerWidth, innerHeight];
+}
 /** 台子塌了掉下来的碎块，按世界（A14）：桌布和木头、码头的木板、后厨的瓷盘和蒸笼、雪块、老宅的朽木和瓦、太空站的面板。 */
 const CRUMBS: Record<WorldId, number[]> = {
   table: [0xe8d5b0, 0xb08050, 0xfff6e9],
@@ -164,6 +173,8 @@ export class Stage {
   private bubbleT = 0;
   private W = 1;
   private H = 1;
+  /** 画布在页面里的大小变了，下一帧开头跟上（在回调里就改的话，这一帧会闪一下空白）。 */
+  private stale = false;
 
   private constructor(
     app: Application,
@@ -196,15 +207,17 @@ export class Stage {
    */
   static async create(canvas: HTMLCanvasElement, opts: { plates?: Partial<Record<WorldId, string>>; compact?: boolean; fest?: FestId | null } = {}): Promise<Stage> {
     const smallTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+    const [width, height] = boxOf(canvas);
     const init = {
       canvas,
-      width: innerWidth,
-      height: innerHeight,
+      width,
+      height,
       // 手机上不开多重采样抗锯齿：iPhone 上整屏 2 倍大小要多占四十多 MB 显存，手机局玩久了容易被系统关掉（11-18）；
       // 2 倍分辨率下边缘看不太出来
       antialias: !smallTouch,
       resolution: Math.min(2, devicePixelRatio || 1),
-      autoDensity: true,
+      // 画布在页面里多大由 CSS 说了算（铺满）；Pixi 只管画多细，不往画布上写死宽高
+      autoDensity: false,
       backgroundAlpha: 1,
       background: '#1d2a4a',
       powerPreference: 'high-performance' as const,
@@ -222,13 +235,22 @@ export class Stage {
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const stage = new Stage(app, reduced, opts.plates ?? {}, !!opts.compact, smallTouch, opts.fest ?? null);
     stage.resize();
+    // 横过来、收起地址栏、分屏：画布的大小一变就会来，不用页面自己听 resize
+    new ResizeObserver(() => {
+      stage.stale = true;
+    }).observe(canvas);
     return stage;
   }
 
-  /** 画布永远铺满窗口（页面的 CSS 也这么写）。 */
+  /** 画面多宽（CSS 像素）：声音偏左偏右照它算。 */
+  get width(): number {
+    return this.W;
+  }
+
+  /** 照画布现在的大小重排（大小没变就什么都不做）。 */
   resize(): void {
-    const W = innerWidth;
-    const H = innerHeight;
+    this.stale = false;
+    const [W, H] = boxOf(this.app.canvas);
     if (W === this.W && H === this.H) return;
     this.W = W;
     this.H = H;
@@ -705,6 +727,7 @@ export class Stage {
   // ---------------------------------------------------------------- 镜头
 
   updateCamera(sim: SimView, dt: number, phonePlayer?: number): void {
+    if (this.stale) this.resize();
     const cam = this.cam;
     const level = sim.level;
     // 手机房主排在手柄后面；收到快照的手机由 PhoneView 明确传自己的座位。
@@ -831,6 +854,7 @@ export class Stage {
   // ---------------------------------------------------------------- 每帧
 
   draw(sim: SimView, dt: number): void {
+    if (this.stale) this.resize();
     this.t += dt;
     if (this.detail > 0 && !(typeof navigator !== 'undefined' && navigator.webdriver) && this.watch.tick(performance.now())) this.lessDetail();
     // 慢动作：摔死后 0.3 秒 0.25 倍，再 0.25 秒回到 1

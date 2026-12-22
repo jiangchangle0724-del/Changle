@@ -1,7 +1,7 @@
 // The finale's report card (战报, ui/ReportCard.tsx): on a phone under the standings, with the awards and
-// the dice against the long run, saved as a picture (downloaded where the phone can't share; on an
-// iPhone that can, one button for the share sheet); on the big screen in turn with the standings, and
-// nothing runs off the screen.
+// the dice against the long run, sent or saved as a picture (downloaded where the phone can't share; on an
+// iPhone that can, one button for the share sheet); on the big screen beside the table, in turn with the
+// standings, and nothing runs off the screen.
 import { readFile } from "node:fs/promises";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { closeAll, createRoom, fits, joinWithTeam, newPhone, playUntil, quizOff } from "./phones";
@@ -37,7 +37,7 @@ const apart = (page: Page, a: string, b: string) =>
     [a, b],
   );
 
-test("战报：结局里手机看到奖项和骰子图，能存成图片；大屏和名次轮流放，回桌子的按钮在角上，1366x768 和 1280x720 都不出屏幕", async ({ browser, request }) => {
+test("战报：结局里手机看到奖项和骰子图，能存成图片；大屏还在桌上，名次和战报轮流放在旁边，1366x768 和 1280x720 都不出屏幕", async ({ browser, request }) => {
   test.setTimeout(240_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   // (four rounds: every team throws three times or more, so the best average throw is always an award)
@@ -64,19 +64,21 @@ test("战报：结局里手机看到奖项和骰子图，能存成图片；大�
   // Where the phone can't share: the picture, and a download that downloads it (a blob address: a
   // data one downloaded nothing on an iPhone).
   await a.page.evaluate(() => Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true }));
-  await card.getByRole("button", { name: "存成图片" }).click();
+  await a.page.getByRole("button", { name: "分享战报" }).click();
   const sheet = a.page.locator(".sheet");
   const pic = sheet.locator("img.report-pic");
   await expect(pic).toBeVisible({ timeout: 10_000 });
   await expect.poll(() => pic.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1080);
-  expect(await pic.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+  expect(await pic.getAttribute("src")).toMatch(/^data:image\/jpeg;base64,/);
   await expect(sheet.getByText("长按图片存到相册")).toBeVisible();
   const link = sheet.getByRole("link", { name: "下载图片" });
   expect(await link.getAttribute("href")).toMatch(/^blob:/);
   const [download] = await Promise.all([a.page.waitForEvent("download"), link.click()]);
-  expect(download.suggestedFilename()).toBe("trip-report.png");
-  // (a PNG: its first eight bytes)
-  expect((await readFile(await download.path())).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  expect(download.suggestedFilename()).toBe("trip-report.jpg");
+  // (a JPEG: its first three bytes; and light enough to send)
+  const bytes = await readFile(await download.path());
+  expect(bytes.subarray(0, 3).toString("hex")).toBe("ffd8ff");
+  expect(bytes.length).toBeLessThan(600_000);
   await sheet.getByRole("button", { name: "关上" }).click();
 
   // An iPhone that can share: one button, the share sheet (whose 存储图像 puts it in Photos), no download.
@@ -88,28 +90,39 @@ test("战报：结局里手机看到奖项和骰子图，能存成图片；大�
       configurable: true,
     });
   });
-  await card.getByRole("button", { name: "存成图片" }).click();
+  await a.page.getByRole("button", { name: "分享战报" }).click();
   await expect(sheet.getByText("存储图像")).toBeVisible({ timeout: 10_000 });
   await expect(sheet.getByRole("link", { name: "下载图片" })).toHaveCount(0);
   await sheet.getByRole("button", { name: "存到相册或分享" }).click();
-  await expect.poll(() => a.page.evaluate(() => (window as unknown as { shared?: string[] }).shared)).toEqual(["trip-report.png image/png"]);
+  await expect.poll(() => a.page.evaluate(() => (window as unknown as { shared?: string[] }).shared)).toEqual(["trip-report.jpg image/jpeg"]);
   await sheet.getByRole("button", { name: "关上" }).click();
 
-  // The big screen: the standings first, then the report card in their place, beside the winners; the
-  // way back to the table in the corner, clear of the exit stamp.
-  await expect(tv.page.locator(".over.big")).toBeVisible({ timeout: 10_000 });
-  await expect(tv.page.locator(".over.big .over-again .btn")).toBeVisible({ timeout: 10_000 });
+  // The big screen: still the table, and who won over it. Beside it the standings first, then the report
+  // card in their place, and under them the way back to the table.
+  const end = tv.page.locator(".screen.finale");
+  await expect(end.locator(".boardwrap")).toBeVisible({ timeout: 10_000 });
+  await expect(end.locator(".fin-who")).toHaveText(/^(甲|乙)赢了！$/);
+  // (the two take turns, 12 s each: a slow machine may come here in the other's)
+  await expect(end.locator(".tv-side .fin-rank li")).toHaveCount(2, { timeout: 30_000 });
+  await expect(end.locator(".tv-again .btn")).toBeVisible({ timeout: 10_000 });
   await settled(tv.page);
-  expect(await apart(tv.page, ".over.big .over-again", ".over.big .exit-stamp")).toBe(true);
-  expect(await fitsWindow(tv.page)).toBe(true);
-  await expect(tv.page.locator(".over.big .report")).toBeVisible({ timeout: 30_000 });
-  await expect(tv.page.locator(".over.big .report-slot")).toHaveCount(1);
-  await expect(tv.page.locator(".over.big .report .award-row").first()).toBeVisible();
+  /** The words over the table, what's beside it and the way back: in sight, and clear of each other. */
+  const laidOut = async (what: string) => {
+    expect(await fitsWindow(tv.page), `${what}: nothing runs off the screen`).toBe(true);
+    expect(await apart(tv.page, ".screen.finale .fin-head h1", ".tv-side"), `${what}: the title beside the list`).toBe(true);
+    expect(await apart(tv.page, ".screen.finale .fin-who", ".tv-side"), `${what}: the winner's name beside the list`).toBe(true);
+    const [side, again] = [(await end.locator(".tv-side").boundingBox())!, (await end.locator(".tv-again").boundingBox())!];
+    const { width, height } = tv.page.viewportSize()!;
+    expect(side.x + side.width, `${what}: the list inside the screen`).toBeLessThanOrEqual(width + 1);
+    expect(again.y + again.height, `${what}: the way back inside the screen`).toBeLessThanOrEqual(height + 1);
+  };
+  await laidOut("1366x768, standings");
+  await expect(end.locator(".tv-side .report .award-row").first()).toBeVisible({ timeout: 30_000 });
+  await expect(end.locator(".tv-side .fin-rank")).toHaveCount(0);
   await settled(tv.page);
-  expect(await fitsWindow(tv.page)).toBe(true);
+  await laidOut("1366x768, report");
   await tv.page.setViewportSize({ width: 1280, height: 720 });
   await tv.page.waitForTimeout(400);
-  expect(await fitsWindow(tv.page)).toBe(true);
-  expect(await apart(tv.page, ".over.big .over-again", ".over.big .exit-stamp")).toBe(true);
+  await laidOut("1280x720, report");
   expect([...a.errors, ...b.errors, ...tv.errors]).toEqual([]);
 });

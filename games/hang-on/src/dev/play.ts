@@ -228,8 +228,6 @@ let acc = 0;
 const DT = CFG.step;
 let frameTimes: number[] = [];
 
-addEventListener('resize', () => stage.resize());
-
 function frame(now: number): void {
   const t0 = performance.now();
   const dt = Math.min(0.05, (now - last) / 1000);

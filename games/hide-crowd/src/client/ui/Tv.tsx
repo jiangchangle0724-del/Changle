@@ -6,7 +6,7 @@
 // played behind it.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { MATCH_MS, READY_MS, SCORE_TO_WIN } from "../../engine";
+import { ARENAS, MATCH_MS, READY_MS, SCORE_TO_WIN, type ArenaId, type MatchState } from "../../engine";
 import type { EventView, GameView, RoomView } from "../../room/protocol";
 import { BASE, joinUrl, onChangle } from "../base";
 import { currentLang, other, t } from "../i18n";
@@ -33,6 +33,7 @@ import {
   MomentBanner,
   OvertimeBanner,
   FooledBanner,
+  clockOf,
   named,
   useCallout,
   useDrill,
@@ -44,10 +45,12 @@ import {
 import { freshEvents } from "../fresh";
 import { useLanded } from "./useLanded";
 import { REPLAY_PACE, useHighlight, useReplay, type Clip, type Playing } from "./replay";
-import { openDemo } from "../practice";
+import type { ScreenPart } from "../camera";
+import { openPlayground, type Guest, type Playground } from "../playground";
+import { DEMO_ROUND_MS, openDemo } from "../practice";
 import { reducedNow } from "../prefs";
 import { installAudioUnlock, say, sfx, soundOn, unlockAudio } from "../sound";
-import type { NetStats } from "./Room";
+import type { Listen, NetStats, Session } from "./Room";
 
 const STAGE_W = 1920;
 const STAGE_H = 1080;
@@ -97,41 +100,155 @@ function TvSoundHint() {
   );
 }
 
-/**
- * While the big screen waits for players, four computer players play behind the lobby (practice.ts,
- * run in the page; silent, dimmed), round after round round the places (none with reduced motion).
- */
-function useDemo(): { view: RoomView; receivedAt: number } | null {
-  const [demo, setDemo] = useState<{ view: RoomView; receivedAt: number } | null>(null);
-  useEffect(() => {
-    if (reducedNow()) return;
-    return openDemo(currentLang(), (next) => setDemo({ view: next, receivedAt: Date.now() }));
-  }, []);
-  return demo;
+/** how much of the day is left as each place's title picture comes up: evening, its lamps coming on */
+const TITLE_FROM = 0.32;
+/** the part of the 1920 x 1080 stage the warm-up is played in: under the title, left of the code to scan, over the players along the foot */
+const WARM_STAGE = { left: 36, right: 1384, top: 178, bottom: 790 };
+/** a place voted ahead takes the screen after this long: a few taps in a row don't flick through them */
+const VOTE_SETTLES_MS = 1_200;
+/** a newcomer's 团子 lands this long after they come in (Arena3D's GUEST_DIVE_MS and marker.ts's dive) */
+const LANDS_AFTER_MS = 1_650;
+
+function warmPart(): ScreenPart {
+  const { innerWidth: width, innerHeight: height } = window;
+  const k = Math.min(width / STAGE_W, height / STAGE_H);
+  const x = (width - STAGE_W * k) / 2;
+  const y = (height - STAGE_H * k) / 2;
+  return { left: (x + WARM_STAGE.left * k) / width, right: (x + WARM_STAGE.right * k) / width, top: (y + WARM_STAGE.top * k) / height, bottom: (y + WARM_STAGE.bottom * k) / height };
 }
 
-/** The demo's crowd, behind the lobby; and which of the steps it is showing, lit for a moment. */
-function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
-  const game = props.demo.view.game;
-  if (!game) return null;
-  const shown = arenaEvents(game);
-  const arenaProps = {
-    avatars: game.avatars,
-    arena: game.arena,
-    drift: game.drift,
-    maxSpeed: 0,
-    receivedAt: props.demo.receivedAt,
-    impactId: shown.impactId,
-    impactType: shown.impactType,
-    flash: shown.flash,
-    moment: game.moment,
-    glance: null,
-    lights: game.lights ?? null,
-    intro: false,
-    bigScreen: true
-  } as const;
+/** The place most of the table wants (a tie leaves the one that's up), or null: nobody has voted. */
+function voted(view: RoomView, up: ArenaId | null): ArenaId | null {
+  const most = Math.max(...ARENAS.map((arena) => view.arenaVotes[arena]));
+  if (most <= 0) return null;
+  return up && view.arenaVotes[up] === most ? up : ARENAS.find((arena) => view.arenaVotes[arena] === most)!;
+}
+
+type ArenaView = Omit<Parameters<typeof Arena>[0], "label" | "youLabel" | "fallback">;
+
+/**
+ * The crowd behind the lobby. While the big screen waits for players, four computers play there (practice.ts,
+ * run in the page; silent), round after round round the places. As soon as someone's in, the crowd is
+ * everyone's to warm up in: their 团子 drops into it, their phone's stick walks it about (playground.ts), and
+ * while anyone's at it the camera shows the whole floor; the place voted for comes up as it's voted. (None of
+ * it with reduced motion.)
+ */
+function LobbyCrowd(props: { view: RoomView; online: boolean; send: Session["send"]; listen: Listen; onPlaying: (playing: boolean) => void }) {
+  const { view, online, send, listen } = props;
+  const [shown, setShown] = useState<ArenaView | null>(null);
+  const [part, setPart] = useState(warmPart);
+  const [playing, setPlaying] = useState(false);
+  const playground = useRef<Playground | null>(null);
+  /** the demo's round as it stood when the first player came in: the warm-up walks on from it */
+  const round = useRef<MatchState | null>(null);
+  const up = useRef<ArenaId | null>(null);
+  const guests: Guest[] = view.players.filter((player) => player.online).map((player) => ({ seat: player.seat, name: player.name }));
+  const peopled = guests.length > 0;
+  up.current = shown?.arena ?? null;
+
+  useEffect(() => {
+    const fit = () => setPart(warmPart());
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+
+  useEffect(() => {
+    if (reducedNow()) return;
+    if (!peopled) {
+      setPlaying(false);
+      const demo = openDemo(currentLang(), ({ game }) => {
+        if (!game) return;
+        const events = arenaEvents(game);
+        setShown({
+          avatars: game.avatars,
+          arena: game.arena,
+          drift: game.drift,
+          maxSpeed: 0,
+          receivedAt: Date.now(),
+          impactId: events.impactId,
+          impactType: events.impactType,
+          flash: events.flash,
+          moment: game.moment,
+          lights: game.lights ?? null,
+          // (a short round goes from the evening to the night)
+          clock: { leftMs: (game.remainingMs * MATCH_MS * TITLE_FROM) / DEMO_ROUND_MS }
+        });
+      });
+      return () => {
+        round.current = demo.round();
+        demo.close();
+      };
+    }
+    const from = round.current;
+    round.current = null;
+    let heard = 0;
+    const opened = openPlayground({
+      arena: voted(view, from?.arena ?? null) ?? from?.arena ?? ARENAS[Math.floor(Math.random() * ARENAS.length)],
+      from,
+      onFrame: ({ arena, avatars, impact, playing: now }) => {
+        setPlaying(now);
+        setShown({ avatars, arena, drift: { x: 0, y: 0 }, maxSpeed: 0, receivedAt: Date.now(), impactId: impact.id, impactType: impact.type, moment: null, clock: { leftMs: MATCH_MS * TITLE_FROM } });
+        if (impact.id === heard) return;
+        heard = impact.id;
+        if (impact.type === "tag") sfx.bonk();
+        else if (impact.type === "foul") sfx.oops();
+        else sfx.whoosh();
+        if (impact.type !== "swing") sfx.thud(0.33);
+      },
+      onBonk: (by, who) => send({ t: "bonk", by, who })
+    });
+    playground.current = opened;
+    return () => {
+      playground.current = null;
+      opened.close();
+    };
+  }, [peopled]);
+
+  // who's in the lobby: whoever's new drops into the crowd, a plop as they land
+  const seats = useRef(new Set<number>());
+  useEffect(() => {
+    playground.current?.gather(guests);
+    const fresh = guests.some((guest) => !seats.current.has(guest.seat));
+    seats.current = new Set(guests.map((guest) => guest.seat));
+    if (!fresh || !playground.current) return;
+    const timer = window.setTimeout(() => sfx.plop(), LANDS_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [guests.map((guest) => `${guest.seat} ${guest.name}`).join("|")]);
+
+  // the place voted for comes up as it's voted, everyone in it
+  const wanted = voted(view, up.current);
+  useEffect(() => {
+    if (!wanted || !peopled) return;
+    const timer = window.setTimeout(() => playground.current?.go(wanted), VOTE_SETTLES_MS);
+    return () => window.clearTimeout(timer);
+  }, [wanted, peopled]);
+
+  // the phones' sticks and punches; and the room's told there's a floor to play on (again after every
+  // reconnection, and should it ever think there's none)
+  useEffect(
+    () =>
+      listen((message) => {
+        if (message.t === "warm") playground.current?.stick(message.seat, message.x, message.y);
+        else if (message.t === "warmPunch") playground.current?.punch(message.seat);
+      }),
+    [listen]
+  );
+  useEffect(() => {
+    if (!online || reducedNow()) return;
+    // (a page nobody sees has its crowd standing still: no floor to play on until it's back)
+    const tell = () => send({ t: "stage", on: !document.hidden });
+    tell();
+    document.addEventListener("visibilitychange", tell);
+    return () => document.removeEventListener("visibilitychange", tell);
+  }, [online, view.stage]);
+
+  useEffect(() => props.onPlaying(playing), [playing]);
+
+  if (!shown) return null;
+  const arenaProps = { ...shown, title: true, stage: playing ? part : null, bigScreen: true };
   return (
-    <div class="tv-arena is-demo" aria-hidden="true">
+    // (a new element for each place: it comes up out of the dark)
+    <div key={shown.arena} class={`tv-arena is-demo${playing ? " is-stage" : ""}`} style={{ "--part": [part.top, 1 - part.right, 1 - part.bottom, part.left].map((edge) => `${(edge * 100).toFixed(2)}%`).join(" ") }} aria-hidden="true">
       <Arena {...arenaProps} label="" youLabel="" fallback={<ArenaFallback {...arenaProps} />} />
     </div>
   );
@@ -144,17 +261,18 @@ function goalLine(view: RoomView): string {
   return t(knockout ? "tvGoalKnockout" : !settings.penalties ? "tvGoalOff" : settings.custom ? "tvGoalCustom" : "tvGoal", { n: SCORE_TO_WIN, m: MATCH_MS / 60_000 });
 }
 
-function TvLobby({ view, table }: { view: RoomView; table: string | null }) {
+function TvLobby({ view, table, online, send, listen }: { view: RoomView; table: string | null; online: boolean; send: Session["send"]; listen: Listen }) {
   useEffect(() => {
     if (!location.search.includes("flat=1")) void preloadArena().catch(() => undefined);
   }, []);
-  const demo = useDemo();
+  // (while the warm-up is being played, the floor takes the middle of the screen: the title steps back, the films and the goal wait)
+  const [playing, setPlaying] = useState(false);
   const link = joinUrl(view.code, table);
   const host = onChangle() ? "changle.ca" : location.host;
   return (
     <>
-      {demo && <DemoBackdrop demo={demo} />}
-      <Stage class="tv-lobby">
+      <LobbyCrowd view={view} online={online} send={send} listen={listen} onPlaying={setPlaying} />
+      <Stage class={`tv-lobby${playing ? " is-playing" : ""}`}>
         <header class="tv-lobby-head">
           <h1 class="tv-title">
             <span>{t("title")}</span>
@@ -162,6 +280,9 @@ function TvLobby({ view, table }: { view: RoomView; table: string | null }) {
           </h1>
           <Frames tv />
           <p class="tv-goal">{goalLine(view)}</p>
+          <p class="tv-warm" aria-hidden={!playing}>
+            {t("tvWarm")}
+          </p>
         </header>
         <aside class="tv-join">
           <Qr text={link} />
@@ -342,10 +463,11 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
     moment: playing ? null : game.moment,
     glance: playing ? null : game.glance ?? null,
     lights: playing ? null : game.lights ?? null,
+    clock: clockOf(view, game),
     intro,
     replay: playing ? { focus: playing.clip.focus, angle: playing.clip.angle, pace: REPLAY_PACE, hit: playing.hit, tag: !playing.clip.fooled, names: replayNames(playing) } : null,
     // (the results stand on the right: whoever won dances on, on the left)
-    aside: over && !stamping ? { x: -0.5, y: -0.16 } : null,
+    aside: over && !stamping ? { x: -0.5, y: -0.34 } : null,
     bigScreen: true,
     net
   } as const;
@@ -399,7 +521,8 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
   );
 }
 
-export function TvPage({ reconnecting, generation, view, receivedAt, net, table, notice }: { reconnecting: boolean; generation: number; view: RoomView | null; receivedAt: number; net?: NetStats; table: string | null; notice: string | null }) {
+export function TvPage(props: { reconnecting: boolean; online: boolean; generation: number; view: RoomView | null; receivedAt: number; net?: NetStats; send: Session["send"]; listen: Listen; table: string | null; notice: string | null }) {
+  const { reconnecting, generation, view, receivedAt, net, table, notice } = props;
   useEffect(() => {
     document.documentElement.classList.add("is-tv");
     return () => document.documentElement.classList.remove("is-tv");
@@ -417,7 +540,7 @@ export function TvPage({ reconnecting, generation, view, receivedAt, net, table,
     );
   return (
     <main class={`tv is-${view.phase}`} data-phase={view.phase}>
-      {view.game ? <TvRound generation={generation} view={view} receivedAt={receivedAt} net={net} /> : <TvLobby view={view} table={table} />}
+      {view.game ? <TvRound generation={generation} view={view} receivedAt={receivedAt} net={net} /> : <TvLobby view={view} table={table} online={props.online} send={props.send} listen={props.listen} />}
       {reconnecting && <p class="conn-banner is-floating" role="status">{t("reconnecting")}</p>}
     </main>
   );

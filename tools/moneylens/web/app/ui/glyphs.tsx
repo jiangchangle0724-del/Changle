@@ -82,6 +82,8 @@ export const MARK = {
   mail: `${box(3, 5.5, 18, 13, 2)}M3.5 7l8.5 6.5L20.5 7`,
   agreed: "M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5ZM14 3.5V8h4M9 14l2 2 4-4",
   dot: circle(12, 12, 3),
+  /** something said: what a person thinks of it (More.tsx) */
+  words: "M6 4.5h12A2.5 2.5 0 0 1 20.5 7v7a2.5 2.5 0 0 1-2.5 2.5h-6L7.5 20v-3.5H6A2.5 2.5 0 0 1 3.5 14V7A2.5 2.5 0 0 1 6 4.5ZM8 9h8M8 12.5h5",
   // (what using MoneyLens means, said before it is first used: Consent.tsx)
   lock: `${box(5, 10.5, 14, 10, 2)}M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2`,
   look: `${circle(10.5, 10.5, 6)}M15 15l5 5`,

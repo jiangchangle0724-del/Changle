@@ -1,6 +1,7 @@
 // The phone as a controller: shaking it rolls the dice, a quick double tap answers once (and its
-// second half can't answer the question that comes up next), and the play window over the board
-// comes up for our move and goes away with the bar's button or a flick down.
+// second half can't answer the question that comes up next). A throw is the big round button alone, no
+// card over the table; a question's card can be put away to look at the table (its button, or pulled
+// down with a finger, which it follows) and brought back from the bar.
 // (The shake is played into the page as motion events.)
 import { expect, test } from "@playwright/test";
 import { closeAll, createRoom, explain, joinWithTeam, newPhone, quizOff, tap } from "./phones";
@@ -8,7 +9,7 @@ import { closeAll, createRoom, explain, joinWithTeam, newPhone, quizOff, tap } f
 test.afterEach(closeAll);
 
 test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口收起和打开", async ({ browser, browserName, request, contextOptions }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(200_000);
   const code = await createRoom(request, { mode: 60, test: { speed: 0.3 } });
   const p = await newPhone(browser, "摇", contextOptions);
   // The yes a person gives when the phone asks about motion (where this browser knows the question).
@@ -119,27 +120,60 @@ test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口�
   expect(fresh.length).toBeGreaterThanOrEqual(3);
   expect(fresh.filter((x) => x !== "none")).toEqual([]);
 
-  // The play window came up by itself for our roll. The bar's Play button puts it away and brings it
-  // back, and a flick down on its header puts it away. (The finger's touches are made by hand: not
-  // every browser lets a page build real ones.)
+  // A throw is one round button in the middle of the bar, whole on the screen, no card over the table.
+  // (One that follows a card drawn this turn keeps the card in sight: play on, throws too, to the next.)
   const win = p.page.locator(".playwin");
-  await expect(win).toHaveAttribute("data-open", "1");
-  await tab("行动").click();
+  const bare = p.page.locator('.playwin.bare[data-open="1"] .decide[data-kind="roll"]');
+  for (const end = Date.now() + 60_000; Date.now() < end && !(await bare.count()); ) if (!(await tap(p))) await p.page.waitForTimeout(150);
+  await expect(bare).toBeVisible();
+  const hero = (await roll.locator(".btn.primary").boundingBox())!;
+  const size = p.page.viewportSize()!;
+  expect(Math.min(hero.width, hero.height), "as big as a thumb wants").toBeGreaterThanOrEqual(80);
+  expect(Math.abs(hero.x + hero.width / 2 - size.width / 2), "in the middle").toBeLessThan(3);
+  // (it breathes: at its biggest a touch over its size)
+  expect(hero.y + hero.height, "on the screen").toBeLessThanOrEqual(size.height + 4);
+
+  // A question with a card (a city to buy, a pick): its own button puts it away, the bar's middle says
+  // there's something to answer and brings it back.
+  const card = p.page.locator('.playwin:not(.bare)[data-open="1"] .decide[data-kind]:not(.waiting)');
+  for (const end = Date.now() + 60_000; Date.now() < end && !(await card.count()); ) if (!(await tap(p, { skip: ["buy", "ban", "tango", "card-player", "card-route", "water", "jump", "debt"] }))) await p.page.waitForTimeout(120);
+  await expect(card).toBeVisible();
+  await p.page.locator(".playwin-x").click();
   await expect(win).toHaveAttribute("data-open", "0");
   await expect(tab("行动").locator(".badge")).toBeVisible();
   await tab("行动").click();
   await expect(win).toHaveAttribute("data-open", "1");
-  await p.page.evaluate(() => {
-    const head = document.querySelector(".playwin-head")!;
-    const touch = (type: string, y: number, down: boolean) => {
-      const e = new Event(type, { bubbles: true });
-      const at = [{ identifier: 1, target: head, clientX: 200, clientY: y }];
-      Object.defineProperties(e, { touches: { value: down ? at : [] }, changedTouches: { value: at } });
-      head.dispatchEvent(e);
-    };
-    touch("touchstart", 300, true);
-    touch("touchend", 400, false);
-  });
+  // Pulled down by its head it follows the finger, springs back if let go soon, and is gone with a flick.
+  // (The finger's touches are made by hand: not every browser lets a page build real ones.)
+  const pull = (steps: [number, number][], up: boolean) =>
+    p.page.evaluate(
+      async ({ steps, up }) => {
+        const head = document.querySelector(".playwin-head")!;
+        const win = document.querySelector<HTMLElement>(".playwin")!;
+        const touch = (type: string, y: number, down: boolean) => {
+          const e = new Event(type, { bubbles: true });
+          const at = [{ identifier: 1, target: head, clientX: 200, clientY: y }];
+          Object.defineProperties(e, { touches: { value: down ? at : [] }, changedTouches: { value: at } });
+          head.dispatchEvent(e);
+        };
+        touch("touchstart", 300, true);
+        for (const [y, wait] of steps) {
+          await new Promise((r) => setTimeout(r, wait));
+          touch("touchmove", y, true);
+        }
+        const drawn = new DOMMatrixReadOnly(getComputedStyle(win).transform).f;
+        if (up) touch("touchend", steps[steps.length - 1][0], false);
+        return drawn;
+      },
+      { steps, up },
+    );
+  const rest = (message: string) => expect.poll(() => win.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).f), { message }).toBeCloseTo(0, 0);
+  await rest("it's all the way up");
+  // (48 px, less the 6 that tell a pull from a tap)
+  expect(await pull([[308, 20], [330, 40], [348, 200], [348, 200]], true), "the card goes with the finger").toBeCloseTo(42, 0);
+  await expect(win).toHaveAttribute("data-open", "1");
+  await rest("let go soon, it springs back");
+  await pull([[310, 16], [360, 16], [430, 16]], true);
   await expect(win).toHaveAttribute("data-open", "0");
   expect(p.errors).toEqual([]);
 });

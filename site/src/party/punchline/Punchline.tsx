@@ -3,6 +3,7 @@ import { Hand, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { PUNCH_FINAL, PUNCH_PROMPTS, PUNCH_SAFETY } from "../../data/punchline";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { GameToy } from "../../games/GameToy";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import type { PenaltyCall } from "../../components/PenaltyStamp";
 import { GAME_BY_ID } from "../../games/registry";
@@ -403,19 +404,13 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       >
         <div className="pl">
           {phase.k === "setup" && (
-            <div className="stack" style={{ gap: 16 }}>
-              <PromptCard prompt={{ zh: "写最好笑的答案，大家投票", en: "Write the funniest answer. Everyone votes." }} kicker={zh ? `${players.length} 人，三轮` : `${players.length} players, three rounds`} />
-              <p className="hint" style={{ textAlign: "center" }}>
-                {zh
-                  ? "手机会在大家手里传一圈，每人写自己的答案，别让别人看到。写完以后手机上开演，大家举手投票。"
-                  : "The phone goes round the table and everyone writes their own answers. No peeking. Then the show plays on the phone and you vote by show of hands."}
-              </p>
-              {audience.length > 0 && (
-                <p className="hint" style={{ textAlign: "center" }}>
-                  {zh ? `超过 8 个人：${audience.map((p) => p.name).join("、")} 这局当观众，只投票，下一局先写。` : `More than eight: ${audience.map((p) => p.name).join(", ")} watch this one and vote, and write first next game.`}
-                </p>
-              )}
-            </div>
+            <GameToy id="punchline">
+              {zh ? "手机传一圈，每人偷偷写答案。写完开演，大家举手投票" : "Pass the phone round and write in secret. Then the show starts, and you vote by show of hands"}
+              <small>
+                {zh ? `${writers.length} 个人写，三轮` : `${writers.length} writers, three rounds`}
+                {audience.length > 0 && (zh ? `。${audience.map((p) => p.name).join("、")} 这局当观众，下一局先写` : `. ${audience.map((p) => p.name).join(", ")} watch this one and write first next game`)}
+              </small>
+            </GameToy>
           )}
 
           {phase.k === "pass" && writer && (

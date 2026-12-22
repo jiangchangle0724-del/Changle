@@ -252,6 +252,9 @@ function finish(s: S, api: Api) {
   s.awards = awardsOf(s, api);
   s.upnext = null;
   api.fx("win");
+  const ids = api.ids();
+  const hi = Math.max(0, ...ids.map((pid) => s.scores[pid] ?? 0));
+  if (hi) api.won(ids.filter((pid) => (s.scores[pid] ?? 0) === hi));
 }
 
 /** After the round that `from` drew: the next one this lap, or the lap's end. */

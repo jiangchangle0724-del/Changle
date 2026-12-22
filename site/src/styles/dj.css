@@ -1271,7 +1271,7 @@
   background: var(--color-paper);
   box-shadow: 0 24px 60px color-mix(in oklab, var(--night) 70%, transparent);
 }
-.dj-polaroid img {
+.dj-polaroid > img {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 5;
