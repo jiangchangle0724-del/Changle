@@ -5,6 +5,7 @@
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
 const minify = !watch && !process.env.PLAIN;
@@ -60,7 +61,11 @@ const pages = ["index.html", "privacy.html", "terms.html"];
 for (const file of pages) await copyFile(`src/client/${file}`, `${out}/${file}`);
 for (const file of (await readdir("src/client/pictures")).filter((f) => f.includes("."))) await copyFile(`src/client/pictures/${file}`, `${out}/${file}`);
 await copyFile("src/client/manifest.webmanifest", `${out}/manifest.webmanifest`);
-await copyFile("src/client/_headers", "dist/client/_headers");
+/** What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only. From elsewhere: Google's photos of a place. */
+async function said() {
+  const texts = await Promise.all(pages.map((file) => readFile(`${out}/${file}`, "utf8")));
+  await writeFile("dist/client/_headers", (await readFile("src/client/_headers", "utf8")) + pageHeaders("/eat/*", { pages: texts, more: { "img-src": ["https://*.googleusercontent.com"] }, may: ["geolocation"] }));
+}
 
 /** app.js → app.3f9c2a71.js, in every page: a phone keeps it until there's a new one, without asking. */
 async function named() {
@@ -73,10 +78,12 @@ async function named() {
 }
 
 if (watch) {
+  await said();
   await ctx.watch();
   console.log("watching…");
 } else {
   await ctx.rebuild();
   await ctx.dispose();
   await named();
+  await said();
 }
