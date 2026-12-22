@@ -146,6 +146,8 @@ export function GlassTable({
       const dt = Math.min(0.05, Math.max(0.004, real));
       at = t;
       const calm = reduced() || now.current.behind;
+      // just put on the table: what's in it is still rocking
+      if (!shown && !calm) sloshV = 2.3;
       const ang = -rotation.get() * RAD;
       const turned = ang - s.ang;
       // a jump (a screen catching up) isn't motion

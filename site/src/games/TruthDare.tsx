@@ -7,6 +7,7 @@ import { haptic, sfx } from "../lib/sfx";
 import { useSpinSound } from "../lib/useSpinSound";
 import { useTurntable } from "../lib/useTurntable";
 import { useWakeLock } from "../party/sensors";
+import { useBackCloses } from "../router";
 import { DARES, heatFor, limitsOf, promptText, SAY_NO, saysNo, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../data/truthDare";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
 import { GameShell, usePenalty } from "./GameShell";
@@ -305,6 +306,15 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     setWantSeats(false);
     setArranging(true);
   }, [wantSeats, phase, table.spinning]);
+  const seated = () => {
+    // (looked at and left as it was counts too: no more asking)
+    const now = { order: players.map((p) => p.id), hue };
+    setSeating(now);
+    writeSeating(now);
+    setArranging(false);
+  };
+  // the phone's back: done arranging, not out of the game
+  useBackCloses(arranging, seated);
   const moves: SeatMoves = {
     on: arranging,
     onHold: () => setArranging(true),
@@ -535,16 +545,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         <Button tone="quiet" size="lg" icon={Plus} onClick={() => setPeopleOpen(true)}>
           {zh ? "加人" : "Add"}
         </Button>
-        <Button
-          size="lg"
-          onClick={() => {
-            // (looked at and left as it was counts too: no more asking)
-            const now = { order: players.map((p) => p.id), hue };
-            setSeating(now);
-            writeSeating(now);
-            setArranging(false);
-          }}
-        >
+        <Button size="lg" onClick={seated}>
           {zh ? "坐好了" : "All seated"}
         </Button>
       </>

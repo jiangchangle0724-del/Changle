@@ -1831,6 +1831,10 @@ span.people-name {
   .td-glass .td-drawn {
     transition: opacity var(--dur-emphasis) var(--ease-out);
   }
+  /* everyone sits down, one just after the other (and whoever comes later, on their own) */
+  .td-seat {
+    animation: td-sit 420ms var(--ease-pop) calc(var(--i, 0) * 240ms / var(--n, 1)) backwards;
+  }
   .td-seat[data-face="near"] .dumpling {
     animation: td-shiver 160ms linear infinite;
   }
@@ -1884,6 +1888,12 @@ span.people-name {
   }
   50% {
     transform: translateX(1px);
+  }
+}
+@keyframes td-sit {
+  from {
+    opacity: 0;
+    scale: 0.3;
   }
 }
 @keyframes td-wiggle {
