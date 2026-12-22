@@ -10,6 +10,8 @@
 
 2.0（2026-12-22）的样子：两个答案各占半个屏幕，一粉一蓝，字有多大写多大；中间那条线就是票数，投一票推一下，全票就占满。台上是两个对话气泡喜剧演员，输的被拐杖钩下台。写答案像聊天，想不出来掷骰子拿三句现成的。结尾颁金话筒、放今晚最佳神回复、每人一个称号，能存成海报。
 
+单机还能选「开口说」：不打字，手机放中间，轮到谁，谁的名字占满屏幕，十五秒里当场说一句，说完点一下换下一个，两个人都说完大家举手。想不出来点骰子，念它给的那句（分数减半）。结尾的海报会先问「某某那句是怎么说的」。
+
 ## 文件
 
 - 规则（联机和大屏时在房间服务器上跑）：`site/src/shared/engine/games/punchline.ts`
@@ -18,7 +20,7 @@
   - 单机 `Punchline.tsx`，联机的手机 `NetPunch.tsx`，大屏 `TvPunch.tsx`
   - 写答案的聊天、骰子、幕布 `parts.tsx`；这台手机记住的选择和出过的题 `piles.ts`；主按钮 `ShellActions.tsx`
   - 海报 `Keepsake.tsx`（弹出来的那页）、`poster.ts`（画图，用到才下载）
-  - 舞台 `show/`（单机、联机、大屏共用）：入口 `Stage.tsx`；两个答案对决 `Duel.tsx`；最后一轮 `Final.tsx`；等大家写 `Backstage.tsx`；比分 `Race.tsx`；颁奖 `Ending.tsx`；小零件 `pieces.tsx`；字号和舞台大小 `fit.ts`；跟着房间的钟走的动画 `clock.ts`；举手数票 `hands.ts`；念题 `voice.ts`；桌上有人点「哈哈」`laughs.ts`；名字和头像 `who.tsx`
+  - 舞台 `show/`（单机、联机、大屏共用）：入口 `Stage.tsx`；两个答案对决 `Duel.tsx`；最后一轮 `Final.tsx`；等大家写 `Backstage.tsx`；比分 `Race.tsx`；颁奖 `Ending.tsx`；小零件 `pieces.tsx`；字号和舞台大小 `fit.ts`；跟着房间的钟走的动画 `clock.ts`；举手数票 `hands.ts`；念题 `voice.ts`；开口说的倒计时和提示 `Turn.tsx`；桌上有人点「哈哈」`laughs.ts`；名字和头像 `who.tsx`
   - 开发时的预览页 `show/Preview.tsx`：`/dev/show?scene=result&mode=tv&t=5&hold=1`，`scene` 有 write、write2、present、vote、result、sweep、fpresent、fvote、fresult、scores、end，加 `&worst=1` 是最长的字、最长的名字、写满八个人
 - 样式：`site/src/styles/show.css`（`.pn-` 开头，整套）；手机横拿时的几条在 `landscape.css`（共用文件，只改 `.pn` 那几段）。`party.css` 里 `.pl-` 开头的几段现在是别的游戏在用
 - 内容：`site/src/data/punchline.ts`：对决题 200 道（每道属于一个题包：脑洞、网上冲浪、打工人、谈恋爱、家里人、温哥华、过年），点名题 36 道（`{A}` 换成在座的人），决赛题 16 道，骰子的现成答案 90 句，主持人的写作提示，称号。加题只往每组最后加，不改原来的顺序，开着的桌发到一半的牌才不会乱
@@ -47,16 +49,16 @@
   - 主持人念题：用浏览器自己的声音，只有一台设备出声（大屏；没有大屏就是主人的手机；单机就是那台手机）。
   - 罚酒章等演完再盖；主人提前点「下一题」，先把揭晓一次放完、章盖在这一题上，再自己往下走，不会盖到下一题上。
   - 现成答案（骰子）分数减半，不进「今晚最佳」。
+  - 开口说：十五秒到了只响一声，不会自动换人，桌上的人说了算；最多 8 个人上台，和写的一样轮流。
 
 ## 现在
 
-- 2026-12-22 上线 2.0：单机、联机、大屏都换成新舞台。规则测试、`party_test.py punchline`、`tv_test.py`、`watch_test.py zh punchline` 都过；单机在 390×664、375×547、320×568、390×844、横屏 844×350、电脑 1280×720 上从头玩到海报，中英文、减少动态、自定义惩罚、写满 80 个字都走过；联机走过 3、4、10 人，有大屏和没大屏，有人交白卷。
+- 2026-12-22 上线 2.0：单机、联机、大屏都换成新舞台。规则测试、`party_test.py punchline`、`tv_test.py`、`watch_test.py zh punchline` 都过；单机在 390×664、375×547、320×568、390×844、横屏 844×350、电脑 1280×720 上从头玩到海报，中英文、减少动态、自定义惩罚、写满 80 个字都走过，开口说也在这几种屏幕上走过（3 到 9 人）；联机走过 3、4、10 人，有大屏和没大屏，有人交白卷。
 - 要在真手机上看的（云端试不了）：iPhone 上幕布拉开时键盘跟不跟着出来、念题的声音好不好听、拖那条线的手感。
 
 ## 还剩什么
 
-- 「开口说」：不打字，两个人当场各说一句，大家举手。适合懒得传手机的桌（下一步做）。
-- 联机也能选题包。
+- 联机也能选题包，联机加大屏也能「开口说」（大屏出题，手机投票）。
 - 网上的梗过一阵就旧了，隔几个月换一批。
 
 ## 交给别的对话
@@ -68,7 +70,7 @@
 
 最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-22 神回复 2.0：新舞台、聊天一样写答案、幕布、点名题和题包、念题、颁奖和海报
+- 2026-12-22 神回复 2.0：新舞台、聊天一样写答案、幕布、开口说、点名题和题包、念题、颁奖和海报
 - 2026-11-20 Punchline: the write button says how many are left and takes you to the empty box; names fit beside the club on a phone on its side
 - 2026-11-11 Punchline: 50 more prompts from life and memes on the Chinese internet, 6 finals, 6 stock answers
 - 2026-11-05 Punchline online: your prompts one at a time, so a small phone shows the box, its buttons and the host's button (#280)

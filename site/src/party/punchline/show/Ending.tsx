@@ -27,6 +27,8 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
   const winners = (v.winners ?? []).filter((p) => v.players.includes(p));
   const top = winners.length ? winners : ranked.slice(0, 1);
   const best = v.best?.[0];
+  /** (开口说: what they said is in the room, not on the phone) */
+  const bestText = best?.said ? tx(`${who(best.by).name}说的那句`, `What ${who(best.by).name} said`) : (best?.text ?? "");
   const [flipped, setFlipped] = useState(false);
   const open = usePassed(v.phaseAt + END_BEATS.best, now) || flipped;
   const flip = useRef<ReturnType<typeof Flip.getState> | null>(null);
@@ -48,7 +50,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
     const line = el.querySelector<HTMLElement>(".pn-best-line");
     const card = el.querySelector<HTMLElement>(".pn-best");
     if (line && card) fit(line, card.clientWidth - (tv ? 150 : 44), tv ? (ranked.length > 6 ? 176 : ranked.length > 4 ? 208 : 330) : wide ? 92 : 124, tv ? 40 : 18, tv ? (ranked.length > 4 ? 100 : 124) : 44, 0.8);
-  }, [box, room, open, names, lang, tv, wide, best?.text, ranked.length]);
+  }, [box, room, open, names, lang, tv, wide, bestText, ranked.length]);
 
   usePhaseTimeline(
     (tl, q) => {
@@ -82,7 +84,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
       cue(tl, voice, s(turn) + 0.3, () => best && say(`${tx("今晚最佳神回复", "The line of the night")}。${lang === "zh" ? best.prompt.zh : best.prompt.en}`, lang));
       tl.fromTo(q(".pn-best-line"), { scale: 0.4, opacity: 0, rotate: -4 }, { scale: 1, opacity: 1, rotate: 0, duration: 0.5, ease: "back.out(1.7)" }, s(line));
       cue(tl, sound, s(line), () => sfx.slam(0.9));
-      cue(tl, voice, s(line) + 0.1, () => best && say(best.text, lang));
+      cue(tl, voice, s(line) + 0.1, () => best && say(bestText, lang));
       tl.fromTo(q(".pn-best-by"), { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, s(line) + 0.7);
       cue(tl, sound, s(line) + 0.8, () => sfx.applause(2.2));
       tl.fromTo(q(".pn-prize"), { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, ease: "back.out(1.6)", stagger: 0.12 }, best ? s(titles) : s(line));
@@ -129,8 +131,8 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
               <b>{tx("今晚最佳神回复", "Line of the night")}</b>
               <span>{lang === "zh" ? best.prompt.zh : best.prompt.en}</span>
             </p>
-            <strong className="pn-best-line" lang={/[\u4e00-\u9fff]/.test(best.text) ? "zh-CN" : "en"}>
-              {best.text}
+            <strong className="pn-best-line" lang={/[\u4e00-\u9fff]/.test(bestText) ? "zh-CN" : "en"}>
+              {bestText}
             </strong>
             <p className="pn-best-by">
               {who(best.by).face(tv ? 54 : 28)}

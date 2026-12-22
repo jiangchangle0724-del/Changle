@@ -2803,6 +2803,13 @@ test("punchline: best lines and titles from a night's log", () => {
   const t = titlesOf(log, ["a", "b", "c", "d"], { a: 1350, b: 0, c: 1750, d: 1200 });
   ok(t.c === "king" && t.a === "sweep" && t.b === "crickets", `the titles fit what happened (${JSON.stringify(t)})`);
   ok(new Set(Object.values(t)).size === 4, "all different");
+  // 开口说: nobody wrote a word, and the night still has its lines and its titles
+  const said = [h2h(1, ["a", "b"], ["", ""], [3, 0], { said: true }), h2h(1, ["b", "c"], ["", "先睡一觉再说"], [1, 2], { said: true, safety: [false, true] }), h2h(1, ["c", "a"], ["", ""], [2, 1], { said: true })];
+  const lines = bestLines(said);
+  ok(lines[0].by === "a" && lines[0].said === true && lines[0].text === "" && lines[0].sweep, "the line of the night can be one that was only said");
+  ok(!lines.some((l) => l.votes === 2 && l.by === "c" && l.prompt === said[1].prompt && !l.said), "the die's line still isn't one");
+  const going = titlesOf(said, ["a", "b", "c"], { a: 1700, b: 400, c: 900 });
+  ok(["a", "b", "c"].every((x) => going[x] && !["brief", "novel"].includes(going[x])), `nobody is told how long their answers were (${JSON.stringify(going)})`);
   const quiet = titlesOf([], ["a", "b", "c"], {});
   ok(["a", "b", "c"].every((x) => quiet[x]), "nobody wrote a thing: everyone still goes home with something");
 });

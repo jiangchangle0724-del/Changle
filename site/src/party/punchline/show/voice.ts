@@ -85,8 +85,9 @@ export function useVoice(v: PunchView, on: boolean, lang: Lang) {
     const skipped = was?.phase === "present" && v.phase === "vote" && was.ends > 0 && v.phaseAt < was.ends - 500;
     if (skipped || v.phase === "present" || v.phase === "write" || v.phase === "scores" || v.phase === "end") hush();
     if (v.phase === "present" && v.match && reduced()) {
-      say(lang === "zh" ? v.match.prompt.zh : v.match.prompt.en, lang);
-      for (const a of v.match.answers) say(a.text, lang);
+      const { turn, prompt, answers } = v.match;
+      if (!turn) say(lang === "zh" ? prompt.zh : prompt.en, lang);
+      for (const a of turn === undefined ? answers : [answers[turn]]) say(a.text, lang);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phaseAt, v.phase, on]);

@@ -17,7 +17,8 @@ import { joined } from "./show/pieces";
  * 存海报: the night's best line as a picture to send to the group chat, and the next best ones a tap away.
  * It is drawn when it's asked for (poster.ts, loaded then). Handing it over works as the site's other
  * posters do: the phone's own share sheet where it takes a picture, a download on a computer, and in
- * WeChat's own browser, which does neither, a long press.
+ * WeChat's own browser, which does neither, a long press. A line that was said and never written (开口说)
+ * is asked for first, in the words of whoever remembers it.
  */
 
 type Made = { file: File; url: string };
@@ -41,22 +42,29 @@ export function Keepsake({ v, who }: { v: PunchView; who: Who }) {
   /** the phone said it could share the picture, then didn't */
   const [unshared, setUnshared] = useState(false);
   const [at, setAt] = useState(0);
+  /** 开口说: the words somebody put to a line at the end */
+  const [words, setWords] = useState<Record<number, string>>({});
+  const [asking, setAsking] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
   const turn = useRef(0);
   if (!lines.length) return null;
 
   const make = async (i: number) => {
     const mine = ++turn.current;
+    const line = lines[i];
+    const text = line.text || (words[i] ?? "").trim();
     setOpen(true);
     setAt(i);
     setMade(undefined);
     setUnshared(false);
-    const line = lines[i];
+    setAsking(!text);
+    if (!text) return;
     const d = new Date();
     const names = v.winners?.length ? joined(v.winners.map((p) => who(p).name), lang) : "";
     const p: Poster = {
       lang,
       prompt: zh ? line.prompt.zh : line.prompt.en,
-      line: line.text,
+      line: text,
       by: { name: who(line.by).name, color: who(line.by).color, mark: line.sweep ? (zh ? `${line.votes} 票，全票通过` : `All ${line.votes} votes`) : zh ? `${line.of} 个人里 ${line.votes} 个投了它` : `${line.votes} of ${line.of} voted for it` },
       sweep: line.sweep,
       king: names ? { name: names, score: zh ? `${v.scores[v.winners![0]] ?? 0} 分` : `${v.scores[v.winners![0]] ?? 0} points` } : null,
@@ -101,7 +109,11 @@ export function Keepsake({ v, who }: { v: PunchView; who: Who }) {
         gel={GAME_BY_ID.punchline.gel}
         title={zh ? "今晚最佳神回复" : "Line of the night"}
         footer={
-          made && !weChat ? (
+          asking ? (
+            <Button size="lg" block onClick={() => (words[at]?.trim() ? void make(at) : field.current?.focus())}>
+              {zh ? "做成海报" : "Make the poster"}
+            </Button>
+          ) : made && !weChat ? (
             <Button size="lg" block icon={shareable ? Share : Download} onClick={() => (shareable ? void share() : (saveFile(made.file), trackShare("punchline")))}>
               {shareable ? (zh ? "发给朋友" : "Send it") : zh ? "保存图片" : "Save the picture"}
             </Button>
@@ -109,7 +121,38 @@ export function Keepsake({ v, who }: { v: PunchView; who: Who }) {
         }
       >
         <div className={`pn-poster ${made ? "is-made" : ""}`}>
-          {made === null ? (
+          {asking ? (
+            <form
+              className="pn-recall"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (words[at]?.trim()) void make(at);
+              }}
+            >
+              <span>{zh ? lines[at].prompt.zh : lines[at].prompt.en}</span>
+              <label htmlFor="pn-recall">{zh ? `${who(lines[at].by).name}那句是怎么说的？` : `What did ${who(lines[at].by).name} say?`}</label>
+              <textarea
+                id="pn-recall"
+                ref={field}
+                rows={2}
+                maxLength={80}
+                enterKeyHint="done"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder={zh ? "记得多少写多少" : "As close as you remember"}
+                value={words[at] ?? ""}
+                onChange={(e) => {
+                  const text = e.target.value.replace(/\n/g, " ");
+                  setWords((w) => ({ ...w, [at]: text }));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  e.preventDefault();
+                  if (words[at]?.trim()) void make(at);
+                }}
+              />
+            </form>
+          ) : made === null ? (
             <p className="hint">{zh ? "这台手机画不出海报，截个屏也行。" : "This phone couldn't draw the poster. A screenshot works too."}</p>
           ) : (
             <>

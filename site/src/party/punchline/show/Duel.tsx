@@ -10,6 +10,7 @@ import { countUp, cue, dial, useCountdown, usePhaseTimeline, type Dial, type Tim
 import { fit, roomy, type Box } from "./fit";
 import { handsAt, raise, shareOf } from "./hands";
 import { Bubble, Comedian, Glove, Letters, pic, SIDES, type StageProps, type Tx } from "./pieces";
+import { onlyName, TurnCall, TurnClock, turnAt } from "./Turn";
 import { say } from "./voice";
 
 /**
@@ -101,8 +102,11 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
       // (upright, a sweep's sticker goes under the answer; side by side, next to the winner)
       const word = p.sweep === slot && !wide ? p.word.h : 0;
       const roomH = Math.max(1, rh - foot - word - p.pad * 0.6);
+      // (side by side on a phone, the handle on the line stands between the two counts)
+      const clear = p.pad + (wide ? 58 : 0);
       if (p.sweep === slot) {
-        if (wide) move(".pn-sweep", (x0 + x1) / 2 + rw * 0.25, y1 - foot * 0.56);
+        if (p.tv) move(".pn-sweep", (x0 + x1) / 2 + rw * 0.25, y1 - foot * 0.56);
+        else if (wide) move(".pn-sweep", slot ? x0 + clear + 62 * kf + p.word.w / 2 : x1 - clear - 62 * kf - p.word.w / 2, y1 - foot * 0.56);
         else move(".pn-sweep", w / 2, y1 - foot - word / 2 - 4);
       }
       const act = p.act * kf;
@@ -132,8 +136,6 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
         const slope = wide ? 0 : (slot ? 0 : lean * 0.62);
         const ax = slot ? x1 - p.pad * 0.6 - act : x0 + p.pad * 0.6;
         move(`.pn-act[data-slot="${slot}"]`, ax, y1 - act + slope - (slot || wide ? 2 : 4), kf);
-        // (side by side, the handle on the line stands between the two counts)
-        const clear = p.pad + (wide ? 58 : 0);
         move(`.pn-votes[data-slot="${slot}"]`, slot ? x0 + clear : x1 - clear, y1 - foot / 2 - (slot || wide ? 0 : lean * 0.5), kf);
       }
     }
@@ -149,21 +151,21 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     const bubble = el.querySelector<HTMLElement>(".pn-bubble");
     const ask = el.querySelector<HTMLElement>(".pn-ask");
     const { w, h } = box;
+    const desk = !tv && roomy(box);
     const pad = tv ? 56 : 18;
     // the prompt: as large as it can be in the top fifth
     if (ask && bubble) {
       const inner = Math.min(w - (tv ? 520 : 2 * 14 + 2 * 18), tv ? 1080 : wide ? w * 0.62 : 620);
-      const desk = !tv && roomy(box);
       fit(ask, inner, tv ? 150 : desk ? 90 : wide ? 46 : Math.max(50, box.h * 0.115), tv ? 34 : 15, tv ? 68 : desk ? 40 : wide ? 26 : 30, 0.8);
     }
     const bh = bubble?.offsetHeight ?? 0;
     const bubbleTop = tv ? 26 : box.top + (wide ? 0 : 4);
     if (bubble) bubble.style.top = `${bubbleTop}px`;
     const word = el.querySelector<HTMLElement>(".pn-word");
-    const top = bubbleTop + bh + (tv ? 18 : wide ? 8 : 15);
+    // (what the table should do hangs on the bubble's edge: on a phone on its side the words start under that)
+    const top = bubbleTop + bh + (tv ? 18 : wide ? (tally && !desk ? 20 : 8) : 15);
     const bottom = tv ? h : box.bottom - 6;
     const half = wide ? bottom - top : (bottom - top) / 2;
-    const desk = !tv && roomy(box);
     const act = tv ? 226 : desk ? Math.min(176, half * 0.32) : Math.min(wide ? 74 : 104, Math.max(50, half * 0.44));
     const foot = tv ? 344 : act * (wide ? 1 : 0.86);
     const lean = wide ? (tv ? 46 : 14) : Math.min(22, w * 0.045);
@@ -185,10 +187,18 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     (tl, q) => {
       const s = split.current!;
       wipe(q);
-      if (v.phase === "present") presentation(tl, q, s, m, { sound, voice, lang, tv, box });
+      if (v.phase === "present") (m.turn === undefined ? presentation : spoken)(tl, q, s, m, { sound, voice, lang, tv, box, tx, who });
       else if (v.phase === "vote") {
         lit(tl, q);
         tl.fromTo(s, { v: tally ? shareOf(tally.counts[0], tally.counts[1], tally.of) : 0.5 }, { v: tally ? shareOf(tally.counts[0], tally.counts[1], tally.of) : 0.5, duration: 0.01 }, 0);
+        if (m.turn !== undefined) {
+          tl.fromTo(q(".pn-vs"), { scale: 3.4, rotate: -34, opacity: 0 }, { scale: 1, rotate: 0, opacity: 1, duration: 0.4, ease: "back.out(2)" }, 0);
+          cue(tl, sound, 0.05, () => sfx.versus());
+          tl.to(q(".pn-vs"), { scale: 0, duration: 0.2, ease: "back.in(2)" }, 0.75);
+          tl.fromTo(q(".pn-line > .pn-call"), { scale: 0.3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.45, ease: "back.out(2.2)" }, 0.9);
+          tl.fromTo(q(".pn-bubble > .pn-call"), { scale: 0.3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.45, ease: "back.out(2.2)" }, 0.5);
+          return;
+        }
         if (tally) tl.fromTo(q(".pn-vs"), { scale: 1 }, { scale: 0, duration: 0.2, ease: "back.in(2)" }, 0);
         tl.fromTo(q(".pn-call"), { scale: 0.3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.45, ease: "back.out(2.2)" }, 0.05);
         cue(tl, sound, 0.05, () => sfx.woodblock(1.3, 0.9));
@@ -280,11 +290,12 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
           </div>
           <div className="pn-act" data-slot={slot}>
             <Comedian side={slot as 0 | 1} />
+            {v.phase === "present" && m.turn !== undefined && a.by && !onlyName(m, slot, who) && <span className="pn-tag pn-says">{who(a.by).name}</span>}
             {shown && a.by && (
               <>
                 <span className="pn-face">{who(a.by).face(tv ? 168 : 76)}</span>
                 <span className="pn-name">
-                  <b>{a.by === me ? tx("你", "You") : who(a.by).name}</b>
+                  {!onlyName(m, slot, who) && <b>{a.by === me ? tx("你", "You") : who(a.by).name}</b>}
                   <span className="pn-pts tabular">
                     +<i data-n={a.points ?? 0}>{a.points ?? 0}</i>
                   </span>
@@ -296,7 +307,9 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
             </span>
           </div>
           <div className="pn-votes" data-slot={slot}>
-            {tally ? (
+            {v.phase === "present" && m.turn === slot ? (
+              <TurnClock m={m} phaseAt={v.phaseAt} now={now} sound={sound} lang={lang} />
+            ) : tally ? (
               <Raised n={shown ? counts[slot] : tally.counts[slot]} tv={tv} />
             ) : (
               shown &&
@@ -332,7 +345,8 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
       {v.phase === "present" && <img className="pn-host" src={art("mascot", "point")} alt="" draggable={false} />}
       <Bubble t={m.prompt} lang={lang} at={m.of > 1 ? `${m.n}/${m.of}` : undefined}>
         {v.phase === "vote" && !tally && !tv && <Call v={v} m={m} tx={tx} now={now} wide={wide} />}
-        {v.phase === "vote" && tally && !tally.counts.some(Boolean) && <span className="pn-call is-how">{tx("没写的举手！点哪边，哪边加一只", "Hands up! Tap a side for each hand")}</span>}
+        {v.phase === "present" && m.turn !== undefined && <TurnCall m={m} phaseAt={v.phaseAt} now={now} who={who} tx={tx} />}
+        {v.phase === "vote" && tally && !tally.counts.some(Boolean) && <span className="pn-call is-how">{m.turn === undefined ? tx("没写的举手！点哪边，哪边加一只", "Hands up! Tap a side for each hand") : tx("别人举手！点哪边，哪边加一只", "Hands up! Tap a side for each hand")}</span>}
       </Bubble>
       {shown && m.sweep !== null && (
         <div className="pn-sweep">
@@ -516,18 +530,14 @@ function letOut(tl: Timeline, q: Q, slot: number, text: string, at: number) {
   tl.fromTo(bits, { opacity: 0, yPercent: 40, scale: 0.6 }, { opacity: 1, yPercent: 0, scale: 1, duration: 0.24, ease: "back.out(2)", stagger: { amount: over } }, at);
 }
 
-function presentation(tl: Timeline, q: Q, s: Dial, m: PunchMatch, o: { sound: boolean; voice: boolean; lang: "zh" | "en"; tv: boolean; box: Box }) {
-  const beats = presentBeats(
-    m.prompt,
-    m.answers.map((a) => a.text),
-    false,
-  );
-  const [a, b] = beats.answersAt.map((ms) => ms / 1000);
+type Told = { sound: boolean; voice: boolean; lang: "zh" | "en"; tv: boolean; box: Box; tx: Tx; who: StageProps["who"] };
+
+/** The prompt, in the middle of the dark room, read out; at `a` it goes up and the first answer has the whole stage. */
+function ask(tl: Timeline, q: Q, s: Dial, m: PunchMatch, o: Told, a: number) {
   const stage = q(".pn-band")[0]?.closest(".pn-stage");
   if (stage) tl.set(stage, { attr: { "data-lit": "0" } }, 0);
   tl.set(q(".pn-line, .pn-band, .pn-edge, .pn-say, .pn-act, .pn-votes"), { autoAlpha: 0 }, 0);
 
-  // the prompt, in the middle of the dark room, read out
   const bubble = q(".pn-bubble")[0];
   const down = bubble ? o.box.h * 0.4 - (bubble.offsetTop + bubble.offsetHeight / 2) : 0;
   const large = bubble ? Math.min(o.tv ? 1.5 : 1.12, (o.box.w - (o.tv ? 120 : 16)) / bubble.offsetWidth) : 1;
@@ -539,7 +549,6 @@ function presentation(tl: Timeline, q: Q, s: Dial, m: PunchMatch, o: { sound: bo
   tl.fromTo(host, { yPercent: 120, rotate: 12 }, { yPercent: 0, rotate: 0, duration: 0.55, ease: "back.out(1.7)" }, 0.2);
   tl.to(host, { yPercent: 130, duration: 0.35, ease: "back.in(1.6)" }, a - 0.45);
 
-  // the first answer has the whole stage
   tl.to(bubble, { y: 0, scale: 1, rotate: 0, duration: 0.5, ease: "power4.inOut" }, a - 0.42);
   tl.fromTo(s, { v: 1 }, { v: 1, duration: 0.01 }, 0);
   lit(tl, q, a - 0.02);
@@ -549,6 +558,16 @@ function presentation(tl: Timeline, q: Q, s: Dial, m: PunchMatch, o: { sound: bo
   enter(tl, q, 0, a);
   cue(tl, o.sound, a - 0.05, () => sfx.slam(0.6));
   letOut(tl, q, 0, m.answers[0].text, a + 0.12);
+}
+
+function presentation(tl: Timeline, q: Q, s: Dial, m: PunchMatch, o: Told) {
+  const beats = presentBeats(
+    m.prompt,
+    m.answers.map((a) => a.text),
+    false,
+  );
+  const [a, b] = beats.answersAt.map((ms) => ms / 1000);
+  ask(tl, q, s, m, o, a);
   cue(tl, o.voice, a + 0.1, () => say(m.answers[0].text, o.lang));
 
   // the second comes in and takes its half
@@ -567,6 +586,26 @@ function presentation(tl: Timeline, q: Q, s: Dial, m: PunchMatch, o: { sound: bo
   tl.set(q(".pn-line, .pn-votes"), { autoAlpha: 1 }, end);
   tl.fromTo(q(".pn-vs"), { scale: 3.4, rotate: -34, opacity: 0 }, { scale: 1, rotate: 0, opacity: 1, duration: 0.4, ease: "back.out(2)" }, end);
   cue(tl, o.sound, end + 0.05, () => sfx.versus());
+}
+
+/** 开口说: the prompt and whoever goes first, and at a tap the other one. */
+function spoken(tl: Timeline, q: Q, s: Dial, m: PunchMatch, o: Told) {
+  const at = turnAt(m) / 1000;
+  const name = (slot: number) => (m.answers[slot].by ? o.who(m.answers[slot].by!).name : "");
+  if (!m.turn) {
+    ask(tl, q, s, m, o, at);
+    tl.set(q('.pn-votes[data-slot="0"]'), { autoAlpha: 1 }, at);
+    cue(tl, o.voice, at + 0.1, () => say(o.tx(`${name(0)}，你先说`, `${name(0)}, you're first`), o.lang));
+    return;
+  }
+  lit(tl, q);
+  tl.set(q(".pn-line"), { autoAlpha: 0 }, 0);
+  tl.fromTo(s, { v: 1 }, { v: 0.5, duration: 0.55, ease: "back.out(1.25)" }, 0);
+  tl.set(q('.pn-votes[data-slot="0"]'), { autoAlpha: 0 }, 0);
+  enter(tl, q, 1, at);
+  cue(tl, o.sound, at, () => sfx.slam(0.9));
+  letOut(tl, q, 1, m.answers[1].text, at + 0.1);
+  cue(tl, o.voice, at + 0.1, () => say(o.tx(`${name(1)}，到你了`, `${name(1)}, your turn`), o.lang));
 }
 
 /** A comedian jumps up with the answer. */
