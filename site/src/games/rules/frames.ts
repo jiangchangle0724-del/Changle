@@ -340,25 +340,35 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       },
     ),
   ],
+  // (the game's own light board: scripts/art/draw_how.py)
   draw: [
-    f("轮到的人看词作画", "The drawer sees a word and draws it.", {
-      left: { mascot: "think" },
-      center: { prop: "palette" },
-      right: { prop: "pen", motion: "sway" },
-    }),
-    f("其他人抢着猜", "Everyone else guesses.", {
-      left: { mascot: "point", tint: 1, mark: "?" },
-      center: { prop: "palette" },
-      right: { mascot: "point", tint: 2, flip: true, mark: "?" },
-    }),
-    f(
-      "一分钟没人猜中，画的人喝",
-      "Nobody gets it in a minute? The drawer drinks.",
-      { left: { prop: "timer", motion: "pulse" }, center: { mascot: "drink" }, right: { prop: "glass" } },
-      {
-        say: t("一分钟没人猜中，画的人受罚", "Nobody in a minute? The drawer's penalty."),
-        scene: { left: { prop: "timer", motion: "pulse" }, center: { mascot: "shy", mark: "!" } },
-      },
+    pages(
+      "draw-word",
+      f("轮到的人看词作画", "The drawer sees a word and draws it.", {
+        left: { mascot: "think" },
+        center: { prop: "palette" },
+        right: { prop: "pen", motion: "sway" },
+      }),
+    ),
+    pages(
+      "draw-guess",
+      f("其他人抢着猜", "Everyone else guesses.", {
+        left: { mascot: "point", tint: 1, mark: "?" },
+        center: { prop: "palette" },
+        right: { mascot: "point", tint: 2, flip: true, mark: "?" },
+      }),
+    ),
+    real(
+      "draw-dark",
+      f(
+        "一分钟没人猜中，画的人喝",
+        "Nobody gets it in a minute? The drawer drinks.",
+        { left: { prop: "timer", motion: "pulse" }, center: { mascot: "drink" }, right: { prop: "glass" } },
+        {
+          say: t("一分钟没人猜中，画的人受罚", "Nobody in a minute? The drawer's penalty."),
+          scene: { left: { prop: "timer", motion: "pulse" }, center: { mascot: "shy", mark: "!" } },
+        },
+      ),
     ),
   ],
   // (its own pages on a TV and phones: scripts/art/how_dj.py)
