@@ -57,8 +57,9 @@ export function poolFor(heat: Heat, most: number): Command[] {
 }
 
 /**
- * Three orders to choose from: ones not used tonight while there are any, and not three of a kind
- * (one for a single number, one for two or more, and no two with the same picture when it can help it).
+ * Three orders to choose from: ones not used tonight while there are any, at least two of them at the
+ * table's own heat, and not three of a kind (one for a single number, one for two or more, and no two
+ * with the same picture when it can help it).
  */
 export function offerThree(heat: Heat, most: number, used: readonly string[], rand: () => number): Command[] {
   const all = poolFor(heat, most);
@@ -74,9 +75,10 @@ export function offerThree(heat: Heat, most: number, used: readonly string[], ra
     const other = list.filter((c) => !out.some((o) => o.toy === c.toy));
     if (other.length) list = other;
     if (!list.length) return false;
-    // the table's own heat comes up twice as often as the one below it
-    const bag = list.flatMap((c) => (c.heat === heat ? [c, c] : [c]));
-    out.push(bag[Math.floor(rand() * bag.length)]);
+    // the heat the table chose is what it gets; one from the heat below may slip in
+    const own = list.filter((c) => c.heat === heat);
+    if (own.length && (out.some((o) => o.heat !== heat) || rand() < 0.75)) list = own;
+    out.push(list[Math.floor(rand() * list.length)]);
     return true;
   };
   take((c) => c.people === 1);

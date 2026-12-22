@@ -152,11 +152,11 @@ export function makeCourt(kit: Kit) {
   const halo = add(kit.card, haloMat, [0, MOON.y, MOON.z - 0.3]);
   halo.scale.setScalar(MOON.r * 3.9);
   halo.renderOrder = -5;
-  const gate = add(keep(new THREE.TorusGeometry(MOON.r + 0.1, 0.13, 16, 96)), mat.goldSoft, [0, MOON.y, MOON.z + 0.05]);
+  const gate = add(keep(new THREE.TorusGeometry(MOON.r + 0.1, 0.13, 10, 90)), mat.goldSoft, [0, MOON.y, MOON.z + 0.05]);
   gate.renderOrder = -3;
   // a line of neon inside the gate
   const lineMat = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, toneMapped: false }));
-  add(keep(new THREE.TorusGeometry(MOON.r - 0.14, 0.035, 10, 96)), lineMat, [0, MOON.y, MOON.z + 0.14]);
+  add(keep(new THREE.TorusGeometry(MOON.r - 0.14, 0.035, 6, 90)), lineMat, [0, MOON.y, MOON.z + 0.14]);
   const lineGlow = kit.glow(0xff5fa2, 0.5, keep(ringGlow()));
   lineGlow.fog = false;
   const lg = add(kit.card, lineGlow, [0, MOON.y, MOON.z + 0.16]);
@@ -178,8 +178,8 @@ export function makeCourt(kit: Kit) {
   washAt.scale.setScalar(SIGN.s * 6.4);
 
   /* pillars and lanterns: where they stand depends on how wide the picture is */
-  const column = lathe([[0, 0], [0.42, 0], [0.42, 0.22], [0.31, 0.32], [0.29, 0.5], [0.29, 9], [0, 9]], 0.05, 40);
-  const cuffs = [0.36, 0.62, 3.4, 3.62].map((y) => new THREE.TorusGeometry(y > 1 ? 0.3 : 0.32, 0.035, 10, 44).rotateX(Math.PI / 2).translate(0, y, 0));
+  const column = lathe([[0, 0], [0.42, 0], [0.42, 0.22], [0.31, 0.32], [0.29, 0.5], [0.29, 9], [0, 9]], 0.05, 28);
+  const cuffs = [0.36, 0.62, 3.4, 3.62].map((y) => new THREE.TorusGeometry(y > 1 ? 0.3 : 0.32, 0.035, 6, 28).rotateX(Math.PI / 2).translate(0, y, 0));
   keep(column);
   cuffs.forEach(keep);
   const PILLARS = 6;
@@ -221,7 +221,7 @@ export function makeCourt(kit: Kit) {
     s.closePath();
     return s;
   })();
-  const cloudGeo = keep(slab(cloudShape, 0.3, 0.1, 26, 7));
+  const cloudGeo = keep(slab(cloudShape, 0.3, 0.1, 18, 5));
   const cloudMats = [0x6b3bd6, 0xd1478f, 0x4a2aa0].map((c) => kit.phys(c, { roughness: 0.4, emissive: c, emissiveIntensity: 0.18 }));
   const clouds = Array.from({ length: 6 }, (_, i) => add(cloudGeo, cloudMats[i % 3]));
 
@@ -398,7 +398,7 @@ function crownCurve(s: number) {
 }
 
 function neonCrown(s: number) {
-  const g = new THREE.TubeGeometry(crownCurve(s), 220, 0.046, 10, true);
+  const g = new THREE.TubeGeometry(crownCurve(s), 160, 0.046, 8, true);
   return g;
 }
 

@@ -72,13 +72,17 @@ export function makeStage(o: {
   scene.add(rimL, rimR);
 
   const court = makeCourt(kit);
+  court.group.name = "court";
   scene.add(court.group);
   const throne = makeThrone(kit);
+  throne.name = "throne";
   throne.position.set(0, DAIS.y, DAIS.z);
   scene.add(throne);
   const crown = makeCrown(kit);
+  crown.name = "crown";
   scene.add(crown);
   const cup = makeCup(kit);
+  cup.name = "cup";
   cup.position.set(0, 0, CUP_Z);
   scene.add(cup);
   const confetti = makeConfetti(kit);
@@ -429,7 +433,7 @@ export function makeStage(o: {
     frame(throneShot(), 0.6, settle);
   };
 
-  const callShot = (n: number): Shot => (wide > 0.55 ? { x: 0, y: 1.62, z: 1.7, yaw: 0, pitch: 0.12, w: 5.6, h: 3.4 } : { x: 0, y: 1.42, z: 2.3, yaw: 0, pitch: 0.13, w: n > 2 ? 3.75 : 3.05, h: 2.6 });
+  const callShot = (n: number): Shot => (wide > 0.55 ? { x: 0, y: 1.62, z: 1.7, yaw: 0, pitch: 0.12, w: 5.6, h: 3.4 } : { x: 0, y: 1.32, z: 2.3, yaw: 0, pitch: 0.13, w: n > 2 ? 3.75 : 3.05, h: 3.05 });
 
   function* calling(king: Person, s: Extract<Show, { at: "call" }>, settle: boolean): Script {
     const called = s.called.map((c) => ({ ...c, p: people.get(c.id) })).filter((c): c is Summoned & { p: Person } => !!c.p);

@@ -36,6 +36,7 @@ export function makeDeal(
 ) {
   const make = makeSlips(kit);
   const group = new THREE.Group();
+  group.name = "slips";
   o.cup.add(group);
   /** the one that's out of the cup */
   const mine = make.one(true);
@@ -326,9 +327,10 @@ export function makeDeal(
       // near enough to the slips, or the cup itself
       const near = nearest(x);
       if (near < 0) return false;
-      const h = headOf(sticks[near], v);
+      const { x: hx, y: hy } = headOf(sticks[near], v);
+      // (what's in v is gone after this: they share it)
       const u = perUnit();
-      if (y < h.y - u * 0.75 || y > h.y + u * 2.1 || Math.abs(x - h.x) > u * 0.9) return false;
+      if (y < hy - u * 0.75 || y > hy + u * 2.1 || Math.abs(x - hx) > u * 0.9) return false;
       grab = { id, x, y, x0: x, y0: y, base: 0 };
       locked = false;
       notch = 0;

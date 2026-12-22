@@ -1,0 +1,462 @@
+import { ArrowRight, Drum, Eye, Flag, GlassWater, RefreshCw, ThumbsDown } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { COMMANDS, commandText, offerThree, type Heat } from "../../data/king";
+import { GameShell, usePenalty } from "../../games/GameShell";
+import { Resume, useKeepProgress } from "../../games/Resume";
+import { UI, type T } from "../../i18n";
+import { reduced } from "../../lib/anim";
+import { durationOf } from "../../lib/duration";
+import { usePenaltyText, useStore } from "../../store";
+import { Choose, ownText, type Given } from "./Choose";
+import { Court, type CourtRef, type Show } from "./Court";
+import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
+import { Rules } from "./Rules";
+import { colorAt } from "./who";
+import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
+import { useDrumming } from "./useDrumming";
+import "./king.css";
+
+type Phase = "draw" | "drum" | "crown" | "order" | "call" | "judge" | "toss" | "cheer";
+type Kept = {
+  phase: Phase;
+  round: number;
+  /** bumps when the same round is dealt again */
+  deal: number;
+  hand: Hand;
+  /** who pulls, in order: from whoever has the phone */
+  queue: string[];
+  /** which slip each one took */
+  slots: Record<string, number>;
+  heat: Heat;
+  offer: string[];
+  used: string[];
+  seen: string[];
+  order: { id?: string; own?: string; nums: number[] } | null;
+  /** who's done with this order without doing it */
+  settled: string[];
+  revolt: { id: string; wins: boolean } | null;
+  last: string | null;
+  crowns: Record<string, number>;
+  calls: Record<string, number>;
+  revolts: { won: number; lost: number };
+  /** a penalty stamp was up when this was kept: it isn't given twice */
+  owed: boolean;
+};
+
+const byId = new Map(COMMANDS.map((c) => [c.id, c]));
+
+/** 国王游戏 on one phone: it goes round for the slips, lies in the middle for the crown, and the king gets it for the order. */
+export function KingsGame({ onBack }: { onBack: () => void }) {
+  return (
+    <Resume<Kept> game="king" version={2}>
+      {(saved) => <KingGame onBack={onBack} saved={saved} />}
+    </Resume>
+  );
+}
+
+function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
+  const { players, lang, sound, family } = useStore();
+  const pen = usePenaltyText();
+  const penalty = usePenalty();
+  const zh = lang === "zh";
+  const ids = useMemo(() => players.map((p) => p.id), [players]);
+  const n = ids.length;
+  const nameOf = (id: string | null | undefined) => players.find((p) => p.id === id)?.name ?? "";
+  const guests = useMemo(() => players.map((p, i) => ({ id: p.id, name: p.name, color: colorAt(i) })), [players]);
+
+  const [g, setG] = useState<Kept>(() => {
+    if (saved) {
+      // whatever was in the air when it was left comes to rest
+      const phase: Phase = saved.phase === "crown" ? "order" : saved.phase === "cheer" || saved.phase === "toss" || saved.phase === "judge" ? "call" : saved.phase;
+      const s = { ...saved, phase };
+      if (phase === "order" && !s.offer.length) Object.assign(s, offers(s, n));
+      return s;
+    }
+    return {
+      phase: "draw",
+      round: 1,
+      deal: 0,
+      hand: dealHand(ids, {}),
+      queue: ids,
+      slots: {},
+      heat: 2,
+      offer: [],
+      used: [],
+      seen: [],
+      order: null,
+      settled: [],
+      revolt: null,
+      last: null,
+      crowns: {},
+      calls: {},
+      revolts: { won: 0, lost: 0 },
+      owed: false,
+    };
+  });
+  const patch = useCallback((p: Partial<Kept> | ((g: Kept) => Partial<Kept>)) => setG((g) => ({ ...g, ...(typeof p === "function" ? p(g) : p) })), []);
+  const [played, setPlayed] = useState(!!saved);
+  useKeepProgress<Kept>({ ...g, owed: !!penalty.call }, played);
+
+  const king = kingOf(g.hand);
+  const heat: Heat = family ? 1 : g.heat;
+  const court = useRef<CourtRef>(null);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  const inDock = (buttons: ReactNode) => (dock ? createPortal(buttons, dock) : null);
+
+  /* ——— pulling a slip ——— */
+  const turn = Object.keys(g.slots).length;
+  const current = g.queue[Math.min(turn, n - 1)];
+  const next = g.queue[turn + 1];
+  const [out, setOut] = useState<number | null>(null);
+  const [up, setUp] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const passing = useRef(false);
+  // looked at: its face was up long enough to read
+  useEffect(() => {
+    if (!up) return;
+    const id = window.setTimeout(() => setSeen(true), 420);
+    return () => window.clearTimeout(id);
+  }, [up]);
+  const pass = () => {
+    if (out === null || passing.current) return;
+    passing.current = true;
+    const slot = out;
+    const id = current;
+    court.current?.handOver(id, () => {
+      passing.current = false;
+      setOut(null);
+      setSeen(false);
+      setUp(false);
+      patch((g) => {
+        const slots = { ...g.slots, [id]: slot };
+        return { slots, phase: Object.keys(slots).length >= n ? "drum" : "draw" };
+      });
+    });
+  };
+
+  /* ——— the crown ——— */
+  const drumming = useDrumming(g.phase === "drum", () => patch({ phase: "crown" }));
+  const crowned = () =>
+    patch((g) => {
+      if (g.phase !== "crown") return {};
+      const k = kingOf(g.hand)!;
+      return { phase: "order", crowns: { ...g.crowns, [k]: (g.crowns[k] ?? 0) + 1 }, ...offers({ ...g, heat }, n) };
+    });
+
+  /* ——— the order ——— */
+  const give = (o: Given) =>
+    patch((g) => {
+      const calls = { ...g.calls };
+      for (const x of o.nums) {
+        const id = holderOf(g.hand, x);
+        if (id) calls[id] = (calls[id] ?? 0) + 1;
+      }
+      return { phase: "call", order: o, calls, settled: [], revolt: null, used: "id" in o ? [...g.used, o.id].slice(-120) : g.used };
+    });
+  const cmd = g.order?.id ? byId.get(g.order.id) : undefined;
+  const words: T | null = g.order ? (cmd ? commandText(cmd, pen.isCustom) : ownText(g.order.own ?? "", g.order.nums.length)) : null;
+  const seconds = words ? durationOf(words) : null;
+  const called = (g.order?.nums ?? []).map((x) => ({ n: x, id: holderOf(g.hand, x)! })).filter((c) => c.id);
+  const people: Named[] = called.map((c) => ({ n: c.n, name: nameOf(c.id), color: colorAt(ids.indexOf(c.id)) }));
+  const [found, setFound] = useState(false);
+  useEffect(() => {
+    if (g.phase === "order" || g.phase === "draw") setFound(false);
+  }, [g.phase]);
+  const left = called.filter((c, i) => !g.settled.includes(c.id) && called.findIndex((x) => x.id === c.id) === i);
+
+  const nextRound = () => {
+    setOut(null);
+    setSeen(false);
+    setUp(false);
+    setPlayed(true);
+    patch((g) => {
+      const k = kingOf(g.hand);
+      const from = Math.max(0, ids.indexOf(k ?? ids[0]));
+      return { phase: "draw", round: g.round + 1, deal: g.deal + 1, hand: dealHand(ids, g.crowns), queue: ids.map((_, i) => ids[(from + i) % n]), slots: {}, order: null, offer: [], settled: [], revolt: null, last: k };
+    });
+  };
+  const again = () => {
+    setOut(null);
+    setSeen(false);
+    setUp(false);
+    passing.current = false;
+    patch((g) => ({ phase: "draw", deal: g.deal + 1, hand: dealHand(ids, g.crowns), slots: {}, order: null, offer: [], settled: [], revolt: null }));
+  };
+
+  /* ——— someone won't ——— */
+  const settle = (id: string) => patch((g) => ({ phase: "call", settled: [...g.settled, id] }));
+  const pay = (id: string) => penalty.show({ who: [nameOf(id)], kind: "sip", note: zh ? "抗旨不遵" : "Defied the king" }, () => settle(id));
+  const revolt = (id: string) => patch({ phase: "toss", revolt: { id, wins: Math.random() < 0.5 } });
+  const tossed = () => {
+    const r = g.revolt;
+    if (!r || g.phase !== "toss") return;
+    penalty.show({ who: [nameOf(r.wins ? king : r.id)], kind: "two", note: r.wins ? (zh ? "造反成功" : "Overthrown") : zh ? "造反失败" : "The revolt failed" }, () => {
+      patch((g) => ({ revolts: { won: g.revolts.won + (r.wins ? 1 : 0), lost: g.revolts.lost + (r.wins ? 0 : 1) } }));
+      settle(r.id);
+    });
+  };
+
+  const show: Show =
+    g.phase === "draw"
+      ? { at: "cup", turn: current, has: Object.keys(g.slots), total: n + 1, gone: Object.values(g.slots), key: `${g.deal}` }
+      : g.phase === "drum"
+        ? { at: "guess" }
+        : g.phase === "crown"
+          ? { at: "crown", king: king! }
+          : g.phase === "order"
+            ? { at: "order", king: king! }
+            : g.phase === "toss" && g.revolt
+              ? { at: "toss", king: king!, rebel: g.revolt.id, wins: g.revolt.wins }
+              : g.phase === "cheer"
+                ? { at: "cheer", king: king! }
+                : { at: "call", king: king!, called, found: true };
+  const onDone = (at: Show["at"]) => {
+    if (at === "crown") crowned();
+    else if (at === "call") setFound(true);
+    else if (at === "toss") tossed();
+    else if (at === "cheer") nextRound();
+  };
+
+  /* ——— what's said at the top ——— */
+  const Name = ({ id }: { id: string | null | undefined }) => <b style={{ color: colorAt(ids.indexOf(id ?? "")) }}>{nameOf(id)}</b>;
+  const self = !!king && called.some((c) => c.id === king);
+  // the words wait for the crown: it says when it has come down, on whom or for whom
+  const [landed, setLanded] = useState(false);
+  useEffect(() => setLanded(false), [g.phase]);
+  let say: ReactNode;
+  let hint: ReactNode = null;
+  let sayKey: string = g.phase;
+  if (g.phase === "draw") {
+    sayKey = `draw-${turn}-${out === null ? "in" : "out"}`;
+    if (out === null) {
+      say = zh ? <><Name id={current} />，拔一支签</> : <><Name id={current} />, pull a stick</>;
+      hint = zh ? "捏住一支往上拔，只有你能看" : "Pinch one and pull up. Your eyes only.";
+    } else {
+      say = up ? (zh ? "记住它" : "Remember it") : zh ? "别让人看见" : "Show nobody";
+      hint = up ? (zh ? "松手就藏起来" : "Let go to hide it") : zh ? "按住签可以再看" : "Hold the stick to look again";
+    }
+  } else if (g.phase === "drum") {
+    say = zh ? "谁是国王？" : "Who's the king?";
+    hint = zh ? "手机放桌子中间，大家一起敲屏幕" : "Phone in the middle. Everyone, drum on the screen";
+  } else if (g.phase === "crown") {
+    sayKey = landed ? "king" : "wait";
+    if (landed) say = zh ? (g.last === king ? <><Name id={king} /> 连任国王！</> : <><Name id={king} /> 是国王！</>) : g.last === king ? <><Name id={king} /> is king again!</> : <><Name id={king} /> is king!</>;
+    else say = zh ? "谁是国王？" : "Who's the king?";
+  } else if (g.phase === "order") {
+    say = zh ? <><Name id={king} />，下旨吧</> : <>Your order, <Name id={king} />?</>;
+    hint = zh ? "手机给国王，挑一道，点号，盖章" : "Hand the king the phone: pick, call numbers, seal";
+  } else if (g.phase === "call") {
+    sayKey = found ? "found" : "hunt";
+    if (!found) say = zh ? `谁是 ${called.map((c) => c.n).join("、")} 号？` : called.length > 1 ? `Who are ${called.map((c) => c.n).join(" and ")}?` : `Who's No. ${called[0]?.n}?`;
+    else if (self) say = zh ? "国王点到了自己！" : "The king called himself!";
+    else say = <>{[...new Set(called.map((c) => c.id))].map((id, i) => <span key={id}>{i > 0 && (zh ? "、" : " & ")}<Name id={id} /></span>)}{zh ? "，接旨！" : ", you're up!"}</>;
+  } else if (g.phase === "judge") {
+    say = zh ? "谁不做？" : "Who won't?";
+  } else if (g.phase === "toss" && landed) {
+    sayKey = "won";
+    say = g.revolt?.wins ? (zh ? "造反成功！" : "Overthrown!") : zh ? "造反失败！" : "The revolt failed!";
+    hint = zh ? <><Name id={g.revolt?.wins ? king : g.revolt?.id} />{pen.isCustom ? " 受罚两次" : " 喝两口"}</> : <><Name id={g.revolt?.wins ? king : g.revolt?.id} />{pen.isCustom ? " takes it twice" : " takes two sips"}</>;
+  } else if (g.phase === "toss") {
+    say = zh ? <><Name id={g.revolt?.id} /> 造反！</> : <><Name id={g.revolt?.id} /> revolts!</>;
+    hint = zh ? "皇冠落在谁头上，谁就赢" : "Whoever the crown lands on wins";
+  } else say = zh ? "遵旨！" : "As you wish!";
+
+  const calm = reduced();
+  const top = most(g.crowns);
+  const hit = most(g.calls);
+  const join = (x: string[]) => x.map(nameOf).join(zh ? "、" : ", ");
+
+  return (
+    <GameShell
+      title={UI.gameKing}
+      rules={<Rules custom={pen.isCustom} zh={zh} phone />}
+      onBack={onBack}
+      penalty={penalty.call}
+      onPenaltyDone={penalty.done}
+      status={{ kind: "round", current: g.round }}
+      right={g.phase !== "crown" && g.phase !== "toss" && g.phase !== "cheer" ? { icon: RefreshCw, label: zh ? "重新发签" : "Deal again", onClick: again } : undefined}
+      recap={
+        top.n > 0 && (
+          <ul className="kg-recap">
+            <li>{zh ? `戴皇冠最多：${join(top.ids)}，${top.n} 次` : `Most crowned: ${join(top.ids)}, ${top.n}×`}</li>
+            {hit.n > 0 && <li>{zh ? `被点名最多：${join(hit.ids)}，${hit.n} 次` : `Called the most: ${join(hit.ids)}, ${hit.n}×`}</li>}
+            {g.revolts.won + g.revolts.lost > 0 && <li>{zh ? `造反 ${g.revolts.won + g.revolts.lost} 次，成功 ${g.revolts.won} 次` : `Revolts: ${g.revolts.won + g.revolts.lost}, ${g.revolts.won} successful`}</li>}
+          </ul>
+        )
+      }
+      actions={<div className="kg-dock" ref={setDock} />}
+    >
+      <div className={`kg is-${g.phase}`} style={{ "--n": n } as CSSProperties}>
+        <div className="kg-says" aria-live="polite">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div key={sayKey} initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -12 }} transition={{ type: "spring", duration: 0.42, bounce: sayKey === "king" ? 0.42 : 0.12 }}>
+              <h2 className={`kg-say${sayKey === "king" || sayKey === "won" ? " is-big" : ""}`}>{say}</h2>
+              {hint && <p className="kg-hint">{hint}</p>}
+            </motion.div>
+          </AnimatePresence>
+          {g.phase === "draw" && out === null && (
+            <p className="kg-count tabular" aria-label={zh ? `第 ${turn + 1} 个，共 ${n} 个人` : `${turn + 1} of ${n}`}>
+              {g.queue.map((id, i) => (
+                <i key={id} className={i < turn ? "is-done" : i === turn ? "is-now" : ""} style={{ "--who": colorAt(ids.indexOf(id)) } as CSSProperties} />
+              ))}
+            </p>
+          )}
+        </div>
+
+        <Court
+          ref={court}
+          guests={guests}
+          show={show}
+          open={g.phase === "draw" && out === null}
+          mark={g.phase === "draw" ? (g.hand.holds[current] ?? null) : null}
+          drums={g.phase === "drum"}
+          sound={sound}
+          onOut={(slot) => {
+            setPlayed(true);
+            setSeen(false);
+            setOut(slot);
+          }}
+          onFace={setUp}
+          onDone={onDone}
+          onDrum={drumming.hit}
+          onCue={(c) => (c === "land" || c === "catch") && setLanded(true)}
+          label={zh ? "国王的大殿" : "The king's court"}
+        />
+
+        {g.phase === "order" && (
+          <Choose
+            offer={g.offer.map((id) => byId.get(id)!).filter(Boolean).map((c) => ({ id: c.id, text: commandText(c, pen.isCustom), people: c.people, heat: c.heat, toy: c.toy }))}
+            count={n}
+            heat={heat}
+            lang={lang}
+            hotter={!family}
+            onHeat={(h) => patch((g) => ({ heat: h, ...offers({ ...g, heat: h }, n) }))}
+            onMore={() => patch((g) => offers({ ...g, heat }, n))}
+            onGive={give}
+            dock={inDock}
+          />
+        )}
+        {(g.phase === "call" || g.phase === "cheer") && words && (
+          <Edict lang={lang} sealed slam={!found} say={plainWords(words, lang, g.order!.nums, found ? people : [])} foot={seconds !== null && found ? <OrderClock seconds={seconds} lang={lang} /> : undefined}>
+            <OrderWords text={words} lang={lang} nums={g.order!.nums} who={found ? people : []} />
+          </Edict>
+        )}
+        {g.phase === "judge" && (
+          <motion.div className="kg-panel" initial={calm ? { opacity: 0 } : { opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", duration: 0.45, bounce: 0.12 }}>
+            <ul className="kg-judge">
+              {left.map((c) => (
+                <li key={c.id}>
+                  <Name id={c.id} />
+                  <button type="button" className="btn btn-quiet" onClick={() => pay(c.id)}>
+                    <GlassWater size={18} aria-hidden="true" />
+                    {zh ? "认罚" : "Pay up"}
+                  </button>
+                  {c.id !== king && (
+                    <button type="button" className="btn kg-revolt" onClick={() => revolt(c.id)}>
+                      <Flag size={18} aria-hidden="true" />
+                      {zh ? "造反" : "Revolt"}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="kg-tip">{pen.line({ zh: "造反就抛皇冠：赢了国王喝两口，输了自己喝两口。", en: "Revolt and the crown is tossed: win and the king takes two sips, lose and it's two for you." }, { zh: "造反就抛皇冠：赢了国王受罚两次，输了自己受罚两次。", en: "Revolt and the crown is tossed: win and the king takes the penalty twice, lose and it's twice for you." })}</p>
+          </motion.div>
+        )}
+      </div>
+
+      {g.phase === "draw" &&
+        inDock(
+          out === null ? (
+            <button key="pull" type="button" className="btn btn-quiet btn-lg" onClick={() => court.current?.pull()}>
+              {zh ? "帮我拔一支" : "Pull one for me"}
+            </button>
+          ) : (
+            <>
+              <HoldButton key="look" primary={!seen} label={zh ? "按住再看一眼" : "Hold to look again"} onHold={(on) => court.current?.peek(on)}>
+                <Eye size={20} aria-hidden="true" />
+                {seen ? (zh ? "再看" : "Look") : zh ? "按住看签" : "Hold to look"}
+              </HoldButton>
+              {seen && (
+                <button key="pass" type="button" className="btn btn-primary btn-lg kg-wide" onClick={pass}>
+                  {next ? (zh ? `记住了，传给${/^[\x20-\x7e]/.test(nameOf(next)) ? " " : ""}${nameOf(next)}` : `Got it. Pass to ${nameOf(next)}`) : zh ? "记住了，放桌子中间" : "Got it. Put me in the middle"}
+                  <ArrowRight size={20} aria-hidden="true" />
+                </button>
+              )}
+            </>
+          ),
+        )}
+      {g.phase === "drum" &&
+        inDock(
+          <button key="drum" type="button" className="btn btn-primary btn-lg kg-drumbtn" onPointerDown={(e) => { e.preventDefault(); court.current?.drum(); }} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && court.current?.drum()}>
+            <Drum size={22} aria-hidden="true" />
+            {zh ? "敲！" : "Drum!"}
+          </button>,
+        )}
+      {(g.phase === "call" || g.phase === "cheer") &&
+        inDock(
+          <>
+            {left.length > 0 && (
+              <button key="no" type="button" className="btn btn-quiet btn-lg" onClick={() => patch({ phase: "judge" })} disabled={!found || g.phase === "cheer"}>
+                <ThumbsDown size={19} aria-hidden="true" />
+                {zh ? "有人不做" : "Someone won't"}
+              </button>
+            )}
+            <button key="yes" type="button" className="btn btn-primary btn-lg kg-wide" onClick={() => (left.length ? patch({ phase: "cheer" }) : nextRound())} disabled={!found || g.phase === "cheer"}>
+              {left.length ? (zh ? "做到了，下一轮" : "Done. Next round") : zh ? "下一轮" : "Next round"}
+            </button>
+          </>,
+        )}
+      {g.phase === "judge" &&
+        inDock(
+          <button key="back" type="button" className="btn btn-quiet btn-lg" onClick={() => patch({ phase: "call" })}>
+            {zh ? "都做，返回" : "They'll do it. Back"}
+          </button>,
+        )}
+    </GameShell>
+  );
+}
+
+/** Three new orders for this table, and the ones just seen remembered. */
+function offers(g: Pick<Kept, "heat" | "used" | "seen">, n: number) {
+  const offer = offerThree(g.heat, Math.min(3, n), [...g.used, ...g.seen], Math.random).map((c) => c.id);
+  return { offer, seen: [...g.seen, ...offer].slice(-9) };
+}
+
+/** Held down it shows, let go it hides: a finger, a mouse, or the space bar. */
+export function HoldButton({ children, onHold, primary = false, label }: { children: ReactNode; onHold: (on: boolean) => void; primary?: boolean; label?: string }) {
+  const on = useRef(false);
+  const set = (x: boolean) => {
+    if (on.current === x) return;
+    on.current = x;
+    onHold(x);
+  };
+  useEffect(() => () => { if (on.current) onHold(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <button
+      type="button"
+      className={`btn btn-lg ${primary ? "btn-primary kg-wide" : "btn-quiet kg-tight"}`}
+      aria-label={label}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        set(true);
+      }}
+      onPointerUp={() => set(false)}
+      onPointerCancel={() => set(false)}
+      onLostPointerCapture={() => set(false)}
+      onKeyDown={(e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          set(true);
+        }
+      }}
+      onKeyUp={() => set(false)}
+      onBlur={() => set(false)}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {children}
+    </button>
+  );
+}

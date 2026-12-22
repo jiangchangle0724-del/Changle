@@ -5,7 +5,8 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { canvasTexture, FACE, HUE, lathe, rounded, slab, type Kit } from "./kit";
+import { CROWN_LINE, crownPath, paintSlip, PX, PY, SLIP, type SlipSide } from "../slipArt";
+import { canvasTexture, HUE, lathe, rounded, slab, type Kit } from "./kit";
 import { clamp } from "./spring";
 
 const TAU = Math.PI * 2;
@@ -44,8 +45,8 @@ const R = 0.355;
 const flare = (y: number) => R + y * 0.2;
 
 function crownWall() {
-  const steps = 200;
-  const rows = 9;
+  const steps = 150;
+  const rows = 7;
   const thick = 0.034;
   const pos: number[] = [];
   const idx: number[] = [];
@@ -92,10 +93,11 @@ export function makeCrown(kit: Kit) {
     80,
   );
   gold.push(band);
-  const bead = new THREE.SphereGeometry(1, 14, 10);
+  const bead = new THREE.SphereGeometry(1, 16, 11);
+  const grain = new THREE.SphereGeometry(1, 8, 5);
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * TAU;
-    gold.push(bead.clone().scale(0.016, 0.016, 0.016).translate(Math.sin(a) * (R + 0.056), 0.122, Math.cos(a) * (R + 0.056)));
+    gold.push(grain.clone().scale(0.016, 0.016, 0.016).translate(Math.sin(a) * (R + 0.056), 0.122, Math.cos(a) * (R + 0.056)));
   }
   for (let i = 0; i < POINTS; i++) {
     const a = ((i + 0.5) / POINTS) * TAU + TURN;
@@ -123,153 +125,10 @@ export function makeCrown(kit: Kit) {
   return g;
 }
 
-/** The crown as a flat outline, for what's stamped, printed or bent out of neon. x −1…1, y −0.62…0.66 */
-export const CROWN_LINE: [number, number][] = [
-  [-0.78, -0.5],
-  [-0.98, 0.36],
-  [-0.48, -0.02],
-  [0, 0.62],
-  [0.48, -0.02],
-  [0.98, 0.36],
-  [0.78, -0.5],
-];
-/** Paint that outline with rounded corners. */
-export function crownPath(g: CanvasRenderingContext2D | Path2D, cx: number, cy: number, s: number, r = 0.09) {
-  const p = CROWN_LINE.map(([x, y]) => [cx + x * s, cy - y * s] as const);
-  const n = p.length;
-  const mid = (a: readonly [number, number], b: readonly [number, number]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
-  const start = mid(p[n - 1], p[0]);
-  g.moveTo(...start);
-  for (let i = 0; i < n; i++) {
-    const q = p[(i + 1) % n];
-    const m = mid(p[i], q);
-    g.arcTo(p[i][0], p[i][1], m[0], m[1], r * s);
-    g.lineTo(...m);
-  }
-  g.closePath();
-}
-
 /* ———————————————————————————— the slips ———————————————————————————— */
 
-export const SLIP = { w: 0.42, h: 1.78, d: 0.066, r: 0.17 };
-const PX = 300;
-const PY = Math.round((PX * SLIP.h) / SLIP.w);
-
-function slipFace(draw: (g: CanvasRenderingContext2D) => void) {
-  return canvasTexture(PX, PY, (g) => {
-    const wood = g.createLinearGradient(0, 0, PX, PY);
-    wood.addColorStop(0, "#fff6e2");
-    wood.addColorStop(0.5, "#ffe7bd");
-    wood.addColorStop(1, "#f6cf92");
-    g.fillStyle = wood;
-    g.fillRect(0, 0, PX, PY);
-    // the grain, barely there
-    for (let i = 0; i < 26; i++) {
-      const x = ((i * 53) % PX) + 4;
-      g.strokeStyle = `rgba(176, 112, 40, ${0.05 + (i % 4) * 0.022})`;
-      g.lineWidth = 1 + (i % 3);
-      g.beginPath();
-      g.moveTo(x, 0);
-      g.bezierCurveTo(x + 8, PY * 0.3, x - 10, PY * 0.7, x + 5, PY);
-      g.stroke();
-    }
-    draw(g);
-  });
-}
-
-/** What every slip shows the room: a red tip, a gold crown, all of them alike. */
-function slipBack() {
-  return slipFace((g) => {
-    const red = g.createLinearGradient(0, 0, 0, PY * 0.5);
-    red.addColorStop(0, "#f0264a");
-    red.addColorStop(1, "#b30f36");
-    g.fillStyle = red;
-    g.fillRect(0, 0, PX, PY * 0.47);
-    g.fillStyle = "#ffc24a";
-    g.fillRect(0, PY * 0.47, PX, 12);
-    g.fillStyle = "rgba(196, 23, 64, 0.85)";
-    g.fillRect(0, PY * 0.47 + 26, PX, 5);
-    g.strokeStyle = "rgba(255, 210, 120, 0.9)";
-    g.lineWidth = 7;
-    roundRect(g, 26, 26, PX - 52, PY * 0.47 - 52, 78);
-    g.stroke();
-    g.fillStyle = "#ffcf66";
-    g.beginPath();
-    crownPath(g, PX / 2, PY * 0.165, 78);
-    g.fill();
-    // a string of gold beads down to the band
-    for (let i = 0; i < 4; i++) {
-      g.beginPath();
-      g.arc(PX / 2, PY * 0.27 + i * 46, 9 - i, 0, TAU);
-      g.fill();
-    }
-  });
-}
-
-/** What only its owner sees: a number, or the crown. */
-export function slipFront(n: number | "king") {
-  return slipFace((g) => {
-    const king = n === "king";
-    const top = king ? ["#ffd676", "#ffab1f"] : ["#fffdf6", "#fff1d2"];
-    const fill = g.createLinearGradient(0, 0, 0, PY * 0.6);
-    fill.addColorStop(0, top[0]);
-    fill.addColorStop(1, top[1]);
-    g.fillStyle = fill;
-    g.fillRect(0, 0, PX, PY * 0.62);
-    g.fillStyle = king ? "#c41740" : "#e8304a";
-    g.fillRect(0, PY * 0.62, PX, 12);
-    g.strokeStyle = king ? "rgba(140, 20, 40, 0.55)" : "rgba(232, 48, 74, 0.6)";
-    g.lineWidth = 6;
-    roundRect(g, 24, 24, PX - 48, PY * 0.62 - 48, 80);
-    g.stroke();
-    if (king) {
-      g.fillStyle = "#c41740";
-      g.beginPath();
-      crownPath(g, PX / 2, PY * 0.225, 104);
-      g.fill();
-      g.fillStyle = "#ffd676";
-      for (const x of [-46, 0, 46]) {
-        g.beginPath();
-        g.arc(PX / 2 + x, PY * 0.225 + 30, 9, 0, TAU);
-        g.fill();
-      }
-      g.fillStyle = "#c41740";
-      g.textAlign = "center";
-      g.textBaseline = "alphabetic";
-      g.font = `900 118px ${FACE}`;
-      g.fillText("王", PX / 2, PY * 0.475);
-    } else {
-      const s = String(n);
-      const size = s.length > 1 ? 176 : 250;
-      g.font = `900 ${size}px ${FACE}`;
-      g.textAlign = "center";
-      g.textBaseline = "alphabetic";
-      const m = g.measureText(s);
-      const wide = m.width > PX - 76 ? (PX - 76) / m.width : 1;
-      g.save();
-      g.translate(PX / 2, PY * 0.3 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-      g.scale(wide, 1);
-      g.fillStyle = "#d3143f";
-      g.fillText(s, 0, 0);
-      g.restore();
-      // a line under it, so 6 and 9 are never mistaken
-      if (n === 6 || n === 9) {
-        g.fillStyle = "#d3143f";
-        g.fillRect(PX / 2 - 60, PY * 0.3 + m.actualBoundingBoxAscent / 2 + 34, 120, 14);
-      }
-    }
-  });
-}
-
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}
+export { CROWN_LINE, SLIP };
+const slipTex = (side: SlipSide) => canvasTexture(PX, PY, (g) => paintSlip(g, side));
 
 export type Slip = { root: THREE.Group; front: THREE.Mesh; body: THREE.Mesh; back: THREE.Mesh; show(n: number | "king" | null): void };
 
@@ -283,7 +142,7 @@ export function makeSlips(kit: Kit) {
   const p = face.attributes.position;
   const uv = face.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / SLIP.w + 0.5, p.getY(i) / SLIP.h + 0.5);
-  const backTex = keep(slipBack());
+  const backTex = keep(slipTex("back"));
   // the one in hand carries its own light: it has to be read in a dark room, by one pair of eyes
   const paper = (map: THREE.Texture, lit: boolean) =>
     keep(new THREE.MeshPhysicalMaterial({ map, color: lit ? 0x8a8a8a : 0xdcdcdc, roughness: 0.55, clearcoat: lit ? 0.35 : 0.16, clearcoatRoughness: 0.4, ...(lit ? { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.62 } : {}) }));
@@ -296,7 +155,7 @@ export function makeSlips(kit: Kit) {
     if (!m) {
       let pic = pics.get(n);
       if (!pic) {
-        pic = keep(slipFront(n));
+        pic = keep(slipTex(n));
         pics.set(n, pic);
       }
       m = paper(pic, lit);
@@ -304,7 +163,7 @@ export function makeSlips(kit: Kit) {
     }
     return m;
   };
-  const plain = keep(slipFace(() => {}));
+  const plain = keep(slipTex("blank"));
   const blanks = [false, true].map((lit) => paper(plain, lit));
   return {
     one(lit = false): Slip {
@@ -372,7 +231,7 @@ export function makeCup(kit: Kit) {
   );
   mesh(wall, mat.lacquer, g);
   const gold: THREE.BufferGeometry[] = [];
-  const hoop = (r: number, y: number, t: number, flat = 1) => gold.push(new THREE.TorusGeometry(r, t, 12, 84).rotateX(Math.PI / 2).scale(1, flat, 1).translate(0, y, 0));
+  const hoop = (r: number, y: number, t: number, flat = 1) => gold.push(new THREE.TorusGeometry(r, t, 8, 60).rotateX(Math.PI / 2).scale(1, flat, 1).translate(0, y, 0));
   hoop(0.644, CUP.rim, 0.04);
   hoop(0.652, 1.25, 0.013, 1.4);
   hoop(0.632, 0.48, 0.03);
@@ -380,7 +239,7 @@ export function makeCup(kit: Kit) {
   hoop(0.905, 0.355, 0.026);
   hoop(0.89, 0.04, 0.026);
   // little gold studs round the table, like a drum's
-  const stud = new THREE.SphereGeometry(0.034, 12, 8);
+  const stud = new THREE.SphereGeometry(0.034, 9, 6);
   for (let i = 0; i < 26; i++) gold.push(stud.clone().translate(Math.sin((i / 26) * TAU) * 0.872, 0.2, Math.cos((i / 26) * TAU) * 0.872));
   // the crown on its front, bent round it
   const badge = slab(crownShape(0.25, 0.1), 0.07, 0.03, 6, 5);
@@ -454,7 +313,7 @@ export function makeThrone(kit: Kit) {
   // the back's gold frame: a round moulding, so it always has a bright edge somewhere
   const frame = arch(1.76, 2.5);
   frame.holes.push(new THREE.Path(arch(1.64, 2.38).getPoints(20)));
-  const f = new THREE.ExtrudeGeometry(frame, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.095, bevelSegments: 9, curveSegments: 20 });
+  const f = new THREE.ExtrudeGeometry(frame, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.095, bevelSegments: 6, curveSegments: 14 });
   gold.push(moved(f, 0, 0.5, -0.52));
   // pearls all the way round it
   const line = new THREE.CurvePath<THREE.Vector3>();
@@ -467,7 +326,7 @@ export function makeThrone(kit: Kit) {
     line.add(new THREE.CubicBezierCurve3(at(0, h), at(-x * 0.5, h * 0.93), at(-x, h * 0.9), at(-x, h * 0.62)));
     line.add(new THREE.LineCurve3(at(-x, h * 0.62), at(-x, 0)));
   }
-  const pearl = new THREE.SphereGeometry(0.036, 12, 8);
+  const pearl = new THREE.SphereGeometry(0.036, 8, 6);
   const pearls = Array.from({ length: 53 }, (_, i) => {
     const q = line.getPointAt(i / 52);
     return pearl.clone().translate(q.x, q.y + 0.5, -0.35);
@@ -477,7 +336,7 @@ export function makeThrone(kit: Kit) {
   // its quilted middle: buttons where the stitches cross
   const W = 1.62;
   const H = 2.26;
-  const quilt = new THREE.PlaneGeometry(W, H, 56, 78);
+  const quilt = new THREE.PlaneGeometry(W, H, 42, 58);
   const q = quilt.attributes.position;
   const inside = arch(W, H).getPoints(24);
   const top = (x: number) => {
@@ -503,7 +362,7 @@ export function makeThrone(kit: Kit) {
   }
   quilt.computeVertexNormals();
   mesh(keep(quilt), mat.velvet, g);
-  const knob = new THREE.SphereGeometry(0.036, 14, 10);
+  const knob = new THREE.SphereGeometry(0.036, 9, 6);
   for (let a = -4; a <= 4; a++)
     for (let b = 0; b <= 12; b++) {
       if ((a + b) % 2) continue;
@@ -514,14 +373,14 @@ export function makeThrone(kit: Kit) {
     }
   // a crown for its crest, a ball on each shoulder
   gold.push(moved(slab(crownShape(0.3, 0.1), 0.12, 0.03, 6, 4), 0, 3.24, -0.5));
-  const ball = new THREE.SphereGeometry(1, 24, 16);
+  const ball = new THREE.SphereGeometry(1, 18, 12);
   gold.push(ball.clone().scale(0.1, 0.1, 0.1).translate(0, 3.53, -0.5));
   for (const s of [-1, 1]) {
     gold.push(ball.clone().scale(0.05, 0.05, 0.05).translate(0.29 * s, 3.37, -0.5));
     gold.push(ball.clone().scale(0.13, 0.13, 0.13).translate(0.9 * s, 2.22, -0.5));
     // the arms: a post, a scroll at the front
-    gold.push(new THREE.CapsuleGeometry(0.095, 0.78, 8, 18).rotateX(Math.PI / 2).translate(0.86 * s, 1.1, 0.02));
-    gold.push(new THREE.CapsuleGeometry(0.085, 0.5, 8, 18).translate(0.86 * s, 0.8, 0.4));
+    gold.push(new THREE.CapsuleGeometry(0.095, 0.78, 5, 14).rotateX(Math.PI / 2).translate(0.86 * s, 1.1, 0.02));
+    gold.push(new THREE.CapsuleGeometry(0.085, 0.5, 5, 14).translate(0.86 * s, 0.8, 0.4));
     gold.push(ball.clone().scale(0.15, 0.15, 0.15).translate(0.86 * s, 1.13, 0.45));
     gold.push(ball.clone().scale(0.13, 0.1, 0.13).translate(0.8 * s, 0.08, 0.5));
     gold.push(ball.clone().scale(0.13, 0.1, 0.13).translate(0.8 * s, 0.08, -0.5));
@@ -550,7 +409,7 @@ export function makeThrone(kit: Kit) {
 
 /** A round paper lantern: what glows, and its gold caps with a tassel, as two shapes to repeat. */
 export function lanternShapes() {
-  const paper = new THREE.SphereGeometry(0.42, 64, 14);
+  const paper = new THREE.SphereGeometry(0.42, 48, 12);
   const p = paper.attributes.position;
   const col = new Float32Array(p.count * 3);
   const hot = new THREE.Color(0xffa13d);
@@ -570,8 +429,8 @@ export function lanternShapes() {
   }
   paper.computeVertexNormals();
   paper.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const cap = lathe([[0, 0.05], [0.16, 0.05], [0.19, 0], [0.16, -0.05], [0, -0.05]], 0.02, 24);
-  const trim = melt([cap.clone().translate(0, 0.345, 0), cap.clone().translate(0, -0.345, 0), new THREE.SphereGeometry(0.05, 12, 8).translate(0, -0.45, 0), new THREE.CylinderGeometry(0.03, 0.075, 0.42, 12).translate(0, -0.68, 0), new THREE.CylinderGeometry(0.008, 0.008, 8, 5).translate(0, 4.35, 0)]);
+  const cap = lathe([[0, 0.05], [0.16, 0.05], [0.19, 0], [0.16, -0.05], [0, -0.05]], 0.02, 16);
+  const trim = melt([cap.clone().translate(0, 0.345, 0), cap.clone().translate(0, -0.345, 0), new THREE.SphereGeometry(0.05, 8, 6).translate(0, -0.45, 0), new THREE.CylinderGeometry(0.03, 0.075, 0.42, 12).translate(0, -0.68, 0), new THREE.CylinderGeometry(0.008, 0.008, 8, 5).translate(0, 4.35, 0)]);
   cap.dispose();
   return { paper, trim };
 }

@@ -26,7 +26,7 @@ function frontAt(x: number, y: number) {
 }
 
 function bodyGeometry() {
-  const g = new THREE.BoxGeometry(2, 2, 2, 22, 22, 22);
+  const g = new THREE.BoxGeometry(2, 2, 2, 16, 16, 16);
   const p = g.attributes.position as THREE.BufferAttribute;
   const n = g.attributes.normal as THREE.BufferAttribute;
   const d = new THREE.Vector3();
@@ -51,7 +51,7 @@ function bodyGeometry() {
 
 /** The patch of the front the face is printed on, following the body. */
 function faceGeometry() {
-  const g = new THREE.PlaneGeometry(FACE_BOX.w, FACE_BOX.h, 28, 14);
+  const g = new THREE.PlaneGeometry(FACE_BOX.w, FACE_BOX.h, 24, 12);
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
@@ -88,10 +88,10 @@ export const WEARS = ["bow", "cat", "bunny", "sprout", "beanie", "phones", "cone
 export type Wear = (typeof WEARS)[number];
 
 function wearables() {
-  const ball = new THREE.SphereGeometry(0.5, 22, 16);
-  const cone = new THREE.ConeGeometry(0.5, 1, 26);
+  const ball = new THREE.SphereGeometry(0.5, 18, 12);
+  const cone = new THREE.ConeGeometry(0.5, 1, 20);
   const drum = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
-  const ring = new THREE.TorusGeometry(0.5, 0.1, 12, 34);
+  const ring = new THREE.TorusGeometry(0.5, 0.1, 8, 28);
   const dome = new THREE.SphereGeometry(0.5, 26, 14, 0, Math.PI * 2, 0, Math.PI / 2);
   const pole = new THREE.CapsuleGeometry(0.5, 1, 6, 16);
   const arc = new THREE.TorusGeometry(0.57, 0.042, 10, 34, Math.PI);
@@ -120,9 +120,9 @@ function wearables() {
   const H = Math.PI / 2;
   const out: Record<Wear | "minister", THREE.BufferGeometry> = {
     bow: build([
-      [cone, 0xffffff, [0.08, 0.09, 0.16], [0.3, 0.27, 0.17], [0, 0, -H + 0.3]],
-      [cone, 0xffffff, [0.33, 0.01, 0.16], [0.3, 0.27, 0.17], [0, 0, H + 0.3]],
-      [ball, 0xffc24a, [0.205, 0.05, 0.19], 0.14],
+      [ball, 0xffffff, [0.075, 0.105, 0.15], [0.29, 0.21, 0.15], [0, 0, 0.42]],
+      [ball, 0xffffff, [0.335, 0.055, 0.15], [0.29, 0.21, 0.15], [0, 0, -0.62]],
+      [ball, 0xffc24a, [0.205, 0.055, 0.19], 0.135],
     ]),
     cat: build([
       [cone, 0x2c2955, [-0.29, 0.03, 0], [0.33, 0.34, 0.2], [0, 0, 0.26]],
@@ -222,9 +222,9 @@ export function makeFolk(kit: Kit) {
       return g;
     })(),
   );
-  const arm = keep(new THREE.CapsuleGeometry(0.078, 0.2, 8, 16));
+  const arm = keep(new THREE.CapsuleGeometry(0.078, 0.2, 5, 12));
   arm.translate(0, 0.13, 0);
-  const foot = new THREE.SphereGeometry(0.15, 22, 14);
+  const foot = new THREE.SphereGeometry(0.15, 16, 10);
   const feet = keep(
     mergeGeometries(
       [-1, 1].map((s) => {
