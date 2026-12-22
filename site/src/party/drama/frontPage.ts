@@ -83,6 +83,9 @@ export function frontPage(s: Story, table: string, nameOf: (pid: string) => stri
   const { beat, pid } = about;
   const base = hash(table);
   const pick = <X,>(list: X[], k = 0): X => list[(base + s.no + k) % list.length];
+  // (a duel's part is a style, a reading's is the piece: nobody plays those)
+  const parts = s.mode === "show" || s.mode === "classic";
+  const quotes = (list: T[]) => (parts ? list : list.filter((q) => !q.zh.includes("{r}")));
   const role = s.cast.find((c) => c.pid === pid)!.role;
   const stars = s.stars[pid] ?? 0;
   const [roses, tomatoes] = s.thrown?.[pid] ?? [0, 0];
@@ -99,7 +102,7 @@ export function frontPage(s: Story, table: string, nameOf: (pid: string) => stri
   };
   const face = beat === "caught" || beat === "escaped" || beat === "framed" ? beat : s.best.includes(pid) || stars >= 4 ? "best" : "other";
   const mood: Mood = beat === "caught" ? "scared" : beat === "escaped" ? "sly" : beat === "framed" ? "sad" : face === "best" ? "proud" : "shy";
-  return { head: say(pick(HEADS[beat]), true), pid, role, mood, caption: say(pick(CAPTIONS[face])), barred: beat === "caught", quote: say(pick(QUOTES[verdict], 1)), critic: pick(CRITICS), stars, filler: pick(FILLERS, 2) };
+  return { head: say(pick(HEADS[beat]), true), pid, role, mood, caption: say(pick(CAPTIONS[face])), barred: beat === "caught", quote: say(pick(quotes(QUOTES[verdict]), 1)), critic: pick(CRITICS), stars, filler: pick(FILLERS, 2) };
 }
 
 /** The act on now, at its reveal. */

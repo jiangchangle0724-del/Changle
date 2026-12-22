@@ -3,6 +3,7 @@ import { reduced } from "../../lib/anim";
 import { PAPER_AFTER } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import type { Actor } from "./parts";
+import type { Picture } from "./PictureSheet";
 
 /*
  * Sends 客厅日报 to press (Paper.tsx): the paper and everything it has to say is only downloaded once there's an
@@ -12,7 +13,7 @@ const load = () => import("./Paper");
 const Paper = lazy(() => load().catch(() => ({ default: () => null })));
 
 /** `early`: how much of the wait this screen skipped (the mask came off under a held thumb). */
-export function Press({ v, table, early = 0, ...rest }: { v: DramaView; table: string[]; actors: Actor[]; nameOf: (pid: string) => string; sound: boolean; voice: boolean; big?: boolean; early?: number }) {
+export function Press({ v, table, early = 0, ...rest }: { v: DramaView; table: string[]; actors: Actor[]; nameOf: (pid: string) => string; sound: boolean; voice: boolean; big?: boolean; early?: number; onOpen?: (id: string, p: Picture) => void }) {
   const [out, setOut] = useState(false);
   useEffect(() => {
     void load().catch(() => {});

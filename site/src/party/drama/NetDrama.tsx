@@ -20,6 +20,7 @@ import { Dock, HoldButton, NextButton, StageBill, StageCut, useActCue, useTalkin
 import { BallotForm } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
 import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { usePicture } from "./PictureSheet";
 import { Press } from "./press";
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
@@ -45,6 +46,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const seats = room?.seats ?? [];
   const [writing, setWriting] = useState(false);
   const [exiting, setExiting] = useState(false);
+  // 客厅日报's whole page: here, so that it's still open when the host has moved on
+  const [openPage, pageSheet] = usePicture();
   const seat = (id: string) => seats.find((s) => s.id === id);
   const mine = seat(me);
   const player = !!mine && !mine.watch;
@@ -476,7 +479,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
 
         {v.phase === "reveal" && v.result && !v.own?.writing && (
           <>
-            <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf} paper={<Press key={v.round} v={v} table={players.map((s) => s.id)} actors={actors} nameOf={nameOf} sound={sound && !screen} voice={sound && !screen && isHost && v.voice !== false} />}>
+            <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf} paper={<Press key={v.round} v={v} table={players.map((s) => s.id)} actors={actors} nameOf={nameOf} sound={sound && !screen} voice={sound && !screen && isHost && v.voice !== false} onOpen={openPage} />}>
               {player && !acting && on.length > 0 && isHost && <TossPad v={v} actors={on} onToss={toss} onSay={say} />}
               {player && !acting && on.length > 0 && !isHost && <SayStrip onSay={say} />}
               {v.round < v.total && v.own && ideas(true)}
@@ -521,6 +524,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
       </div>
       <SceneWriter open={writing} onClose={() => setWriting(false)} level={v.level} onAdd={(scene) => g("write", { scene })} full={() => writeFull(v, me, zh)} />
       <GameExitSheet open={exiting} onClose={() => setExiting(false)} onLeave={onLeave} />
+      {pageSheet}
     </NetFrame>
     </DramaActionHost.Provider>
   );

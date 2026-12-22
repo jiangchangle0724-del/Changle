@@ -31,6 +31,7 @@ import { NextButton, StageBill, StageCut, useActCue, useLate, useTalking, useTop
 import { BallotForm, Hands } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
 import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { usePicture } from "./PictureSheet";
 import { Press } from "./press";
 import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
@@ -115,6 +116,8 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const { players, lang, tr, sound, family } = useStore();
   const zh = lang === "zh";
   const penalty = usePenalty();
+  // 客厅日报's whole page: here, so that it's still open when the paper it came from is gone
+  const [openPage, pageSheet] = usePicture();
   const ids = useMemo(() => players.map((p) => p.id), [players]);
   const name = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p.name])), [players]);
   const nameOf = useCallback((pid: string) => name[pid] ?? "?", [name]);
@@ -463,7 +466,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     );
     body = (
       <>
-        <Reveal v={v} actors={actors} face={face} quick={heldFor.current === v.round} paper={<Press key={v.round} v={v} table={ids} actors={actors} nameOf={nameOf} sound={sound} voice={sound && v.voice !== false} early={heldFor.current === v.round ? 1500 : 0} />}>
+        <Reveal v={v} actors={actors} face={face} quick={heldFor.current === v.round} paper={<Press key={v.round} v={v} table={ids} actors={actors} nameOf={nameOf} sound={sound} voice={sound && v.voice !== false} early={heldFor.current === v.round ? 1500 : 0} onOpen={openPage} />}>
           {v.round < v.total && v.own && ideas(true)}
           {v.round < v.total && whosOn}
         </Reveal>
@@ -505,6 +508,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       >
         <div className={`dm ${v.phase === "act" ? "is-acting" : v.phase === "setup" ? `is-setup ${v.own ? "is-own" : ""}` : ""}`}>{body}</div>
         <SceneWriter open={writing} onClose={() => setWriting(false)} level={v.level} writers={players.map((p) => ({ id: p.id, name: p.name }))} onAdd={write} full={(by) => writeFull(v, by && ids.includes(by) ? by : host, zh)} />
+        {pageSheet}
       </GameShell>
     </DramaActionHost.Provider>
   );
