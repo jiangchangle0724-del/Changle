@@ -87,8 +87,8 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
       cue(tl, voice, s(line) + 0.1, () => best && say(bestText, lang));
       tl.fromTo(q(".pn-best-by"), { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35 }, s(line) + 0.7);
       cue(tl, sound, s(line) + 0.8, () => sfx.applause(2.2));
-      tl.fromTo(q(".pn-prize"), { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, ease: "back.out(1.6)", stagger: 0.12 }, best ? s(titles) : s(line));
-      ranked.forEach((_, i) => cue(tl, sound, (best ? s(titles) : s(line)) + i * 0.12, () => sfx.pluck(2 + i, 0.5)));
+      tl.fromTo(q(".pn-prize"), { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, ease: "back.out(1.6)", stagger: 0.12 }, best ? s(titles) : s(turn) + 0.7);
+      ranked.forEach((_, i) => cue(tl, sound, (best ? s(titles) : s(turn) + 0.7) + i * 0.12, () => sfx.pluck(2 + i, 0.5)));
     },
     root,
     v.phaseAt,

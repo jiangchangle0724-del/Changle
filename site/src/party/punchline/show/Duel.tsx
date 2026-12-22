@@ -407,10 +407,11 @@ export function Call({ v, m, tx, tally, now, wide, grip }: { v: StageProps["v"];
   const left = useCountdown(tally ? 0 : v.endsAt, now);
   if (tally) {
     const n = tally.counts[0] + tally.counts[1];
+    const at = n < tally.of ? `${n}/${tally.of}` : tx("数完了", "All in");
     return (
-      <button type="button" className={`pn-call is-grip ${wide ? "is-side" : ""}`} onPointerDown={grip} aria-label={tx(`数了 ${n} 只手，一共 ${tally.of} 只`, `${n} of ${tally.of} hands counted`)}>
+      <button type="button" className={`pn-call is-grip ${wide ? "is-side" : ""}`} onPointerDown={grip} aria-label={tx(`${at}，拖着它数手`, `${at}. Pull it to where the hands are`)}>
         <MoveVertical size={18} strokeWidth={2.8} aria-hidden="true" />
-        <span className="tabular">{n < tally.of ? `${n}/${tally.of}` : tx("数完了", "All in")}</span>
+        <span className="tabular">{at}</span>
       </button>
     );
   }

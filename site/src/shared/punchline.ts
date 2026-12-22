@@ -95,8 +95,8 @@ export function forfeitBeats(prompt: T, answer: string) {
   return { answerAt: answersAt[0], names: end, points: end + 700, stamp: end + 2600, end: end + 5200 };
 }
 
-/** The ending: the drums, who takes the golden mic, the night's best line, what everyone goes home with. */
-export const END_BEATS = { mic: 500, winner: 1900, best: 5200, line: 5900, titles: 9400, stamp: 12_500 };
+/** The ending: the drums, who takes the golden mic, the night's best line (what was asked, long enough to be read out, then the line), what everyone goes home with. */
+export const END_BEATS = { mic: 500, winner: 1900, best: 5200, line: 7600, titles: 10_400, stamp: 13_400 };
 
 /** The final's result: the hands go up together, the answers line up by them, then the names. */
 export const FINAL_BEATS = { votes: 1000, gap: 230, sort: 700, names: 1500 };
