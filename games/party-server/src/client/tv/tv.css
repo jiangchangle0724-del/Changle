@@ -84,7 +84,8 @@ ul {
 /* the stage's ring of light comes on with the page itself, before any script (screen.html, solo.html):
    where the lobby has it, gone in the haze where the floor will be. The stage comes up around it */
 .first-ring {
-  --ring: 83dvh;
+  --h: 1vh;
+  --ring: calc(83 * var(--h));
   position: absolute;
   left: 35.5%;
   top: 35.7%;
@@ -95,9 +96,14 @@ ul {
   mask: linear-gradient(#000 76%, transparent 94%);
   transition: opacity 700ms var(--ease-out);
 }
+@supports (height: 1dvh) {
+  .first-ring {
+    --h: 1dvh;
+  }
+}
 @media (max-aspect-ratio: 3 / 2) {
   .first-ring {
-    --ring: 76dvh;
+    --ring: calc(76 * var(--h));
     top: 42.6%;
   }
 }

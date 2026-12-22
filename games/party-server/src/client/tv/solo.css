@@ -161,7 +161,7 @@ html:not(.is-here) .solo-phone {
 }
 @media (orientation: portrait) {
   .solo .first-ring {
-    --ring: 51dvh;
+    --ring: calc(51 * var(--h));
     left: 50%;
     top: 20%;
   }
