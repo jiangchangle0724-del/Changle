@@ -5,8 +5,8 @@ import type { DramaView } from "../../shared/protocol";
 import { Bi, useConfetti, useLang, useSeats } from "../../tv/show";
 import { creditsSeconds, nightAwards, type Award } from "./awards";
 import { AwardIcon, creditBlocks, makePoster, NightLine, posterOf, useCeremony, useCeremonySounds } from "./ceremony";
-import { AwardScene, Bows, CHAMPAGNE, named, useGuests } from "./Gala";
-import { art, TrophyArt, type Actor } from "./parts";
+import { AwardScene, Bows, CHAMPAGNE, named, Opening, useGuests } from "./Gala";
+import { type Actor } from "./parts";
 import { colorOfSeat } from "./Puppet";
 import { lookFor, puppetSvg, svgUrl } from "./puppetArt";
 import { TossArt } from "./toss";
@@ -51,35 +51,20 @@ export function TvCeremony({ v, sound, clips = [], onReplay }: { v: DramaView; s
         <i />
         <i />
       </div>
-      {step.k === "pre" && (
-        <div className="tvd-pre">
-          <img className="tvd-pre-l" src={art("curtain")} alt="" draggable={false} />
-          <img className="tvd-pre-r" src={art("curtain")} alt="" draggable={false} />
-          <div className="tvd-pre-say">
-            <h1>
-              <Bi t={{ zh: "今晚的演出到此结束", en: "That's the show" }} />
-            </h1>
-            <p>{zh ? "颁奖典礼马上开始" : "The awards are next"}</p>
+      {(step.k === "pre" || step.k === "intro") && (
+        <>
+          <div className="tvd-theatre is-gala">
+            <Opening v={v} ids={ids} guest={guest} intro={step.k === "intro"} sound={sound} />
           </div>
-        </div>
-      )}
-      {step.k === "intro" && (
-        <div className="tvd-cer-intro">
-          <span className="tvd-cer-trophy" aria-hidden="true">
-            <TrophyArt />
-          </span>
-          <h1 className="tvd-cer-title">
-            <Bi t={{ zh: "颁奖典礼", en: "The Awards" }} />
-          </h1>
-          <p className="tvd-cer-night">
+          <div className="tvd-gala-say">
             <NightLine v={v} zh={zh} />
-          </p>
-        </div>
+          </div>
+        </>
       )}
       {step.k === "award" && awards[step.i] && (
         <>
           <div className="tvd-theatre is-gala" key={step.i}>
-            <AwardScene a={awards[step.i]} i={step.i} n={awards.length} open={step.open} guest={guest} icon={<AwardIcon k={awards[step.i].key} />} />
+            <AwardScene a={awards[step.i]} i={step.i} n={awards.length} open={step.open} guest={guest} icon={<AwardIcon k={awards[step.i].key} />} rise={!step.i} sound={sound} />
           </div>
           {step.open ? (
             <p className="tvd-gala-say">

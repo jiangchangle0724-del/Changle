@@ -13,6 +13,8 @@
  *  5. A turn's film (film.ts): its own time stops while the turn is paused, every word is on it from
  *     when it came up to when it went, and the picture is turned once, not twice. The microphone
  *     stays open while it films (lib/audio/core.ts).
+ *  6. A pad people write themselves (own.ts): a pasted list comes apart, a deck comes out of its link as
+ *     it went in and nothing else does, and a long phrase breaks between its words (paper/pieces.ts).
  */
 import { readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
@@ -21,6 +23,8 @@ import { setRecording, unlockAudio } from "../src/lib/audio/core";
 import { FilmClock, Script, turnOf } from "../src/party/postit/film";
 import { Head, type Go } from "../src/party/postit/head";
 import { padOf } from "../src/party/postit/art";
+import { asDeck, blank, giftIn, hasIt, OWN, packDeck, unpackDeck, wordsIn, type OwnDeck } from "../src/party/postit/own";
+import { pieces } from "../src/party/postit/paper/pieces";
 import { freshIn, pileOf } from "../src/party/postit/words";
 import { hasMark, pack, PACK_MAX, path, unpack, type Stroke } from "../src/party/postit/scribble";
 
@@ -207,6 +211,35 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   ok(open === "play-and-record" && audioSession.type === open, "an iPhone lets the microphone open, and a tap for sound doesn't cut it off");
   setRecording(false);
   ok(audioSession.type === "playback", "and it plays past the silent switch again after");
+}
+
+{
+  const list = wordsIn("1. 老王的假发\n2、楼下奶茶店\n- 阿May的狗\n3.14\n\n  New   York \t老王的假发, new york；KTV｜包厢");
+  ok(list.join("|") === "老王的假发|楼下奶茶店|阿May的狗|3.14|New York|KTV|包厢", `a pasted list comes apart: no numbers, no dashes, nothing twice (${list.join("|")})`);
+  ok(wordsIn("老王 小李 小张").length === 3 && wordsIn("New York City").length === 1 && wordsIn("周杰伦 演唱会").length === 1, "names in a row are a list, a phrase is not");
+  ok(wordsIn("a\u202eb\u0007c\u200b") [0] === "a b c" && wordsIn("好".repeat(80))[0].length === OWN.chars, "nothing hidden in it, and none longer than a note takes");
+  ok(wordsIn("Mia", ["mia"]).length === 0, "what is up already isn't put up again");
+
+  const zh = { name: "我们公司", words: ["老王的假发", "去年圣诞节那次唱歌", "🎂 生日蛋糕", "iPhone 充电线", "Karaoke"] };
+  const en = { name: "", words: ["Dave's wig", "That ski trip", "IKEA meatballs"] };
+  const round = [zh, en].every((d) => JSON.stringify(unpackDeck(packDeck(d))) === JSON.stringify(d));
+  ok(round && packDeck(zh)[0] === "w" && packDeck(en)[0] === "u" && /^[A-Za-z0-9_-]+$/.test(packDeck(zh)), "a deck comes out of its link as it went in, Chinese in two bytes each");
+  const most = { name: "满", words: Array.from({ length: OWN.words }, (_, i) => `第${i}个很长很长的词`) };
+  ok(packDeck(most).length < 4000 && unpackDeck(packDeck(most))?.words.length === OWN.words, `a full one still fits in a link (${packDeck(most).length} letters)`);
+  // (cut in its very last word, every word is there and nobody could tell)
+  const short = Array.from({ length: packDeck(zh).length - 1 }, (_, i) => packDeck(zh).slice(0, i));
+  ok([...short, "u***", "q" + packDeck(en).slice(1)].every((c) => (unpackDeck(c)?.words.length ?? zh.words.length) === zh.words.length) && giftIn("#pad=wAAA") === "broken" && giftIn("#/g/postit") === null && giftIn("") === null, "a link cut short is said to be, and any other is none of ours");
+  ok(unpackDeck(packDeck({ name: "x".repeat(90), words: Array.from({ length: 400 }, (_, i) => `w${i}`) }))?.words.length === OWN.words, "one somebody made by hand gets no more room than ours");
+
+  const mine: OwnDeck[] = [];
+  for (let i = 0; i < 8; i++) mine.push({ ...blank(mine), words: [`w${i}`] });
+  ok(new Set(mine.slice(0, 6).map((d) => padOf(d.id))).size === 6 && new Set(mine.map((d) => d.id)).size === 8, "each new pad is another colour until they run out");
+  ok(asDeck(mine[0]).group === "own" && wordsOf(asDeck({ ...mine[0], words: ["啤酒"] }), true).length === 1, "and family mode leaves what they wrote themselves alone");
+  ok(hasIt(mine, { words: ["w3"] }) === mine[3] && !hasIt(mine, { words: ["w3", "w4"] }), "the same pad sent twice is known");
+
+  const cut = (t: string) => pieces(t).map((p) => p.text).join("/");
+  ok(cut("公司年会抽奖") === "公司年会/抽奖" && cut("永远修不好的打印机") === "永远修/不好的/打印机" && cut("《泰坦尼克号》的结尾") === "《泰坦尼克号》的/结尾", `a long one breaks between its words (${cut("公司年会抽奖")}, ${cut("永远修不好的打印机")}, ${cut("《泰坦尼克号》的结尾")})`);
+  ok(cut("老王的假发") === "老王的假发" && cut("New York") === "New/York" && pieces("上次在温哥华岛露营的时候大家一起迷路的那个晚上").length <= 9, "a short one stays whole");
 }
 
 console.log(failed ? `${failed} failure(s)` : "all passed");

@@ -44,8 +44,9 @@ export function useCurtainFirst(game: GameId | null): boolean {
 const UP = 340;
 const LIFT = 930;
 const OFF = 370;
-/** a game whose file is slow in coming: the curtain waits for it this long, then shows how far it is */
+/** a game whose file is slow in coming: after so long the curtain says so, and after so long it goes up all the same (the game says how far it is) */
 const HOLD = 2200;
+const MOST = 9000;
 
 /**
  * 上菜: the host starts a game, and on every screen at the table its dish jumps off the lazy Susan and
@@ -59,6 +60,7 @@ export function Serve({ room, ready }: { room: RoomView; ready?: (id: GameId) =>
   const was = useRef(game);
   const from = useRef<typeof last>(null);
   const [up, setUp] = useState<GameId | null>(null);
+  const [late, setLate] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const before = useRef<HTMLDivElement>(null);
   const lid = useRef<HTMLDivElement>(null);
@@ -71,6 +73,7 @@ export function Serve({ room, ready }: { room: RoomView; ready?: (id: GameId) =>
     last = null;
     if (!idle || !game || !seen || Date.now() - seen.at > 1000) return setUp(null);
     from.current = seen;
+    setLate(false);
     setUp(game);
   }, [game]);
 
@@ -109,13 +112,16 @@ export function Serve({ room, ready }: { room: RoomView; ready?: (id: GameId) =>
       if (off) off.onfinish = gone;
       else gone();
     };
-    const id = window.setTimeout(() => {
-      before.current?.replaceChildren();
-      void Promise.race([ready?.(up), new Promise((ok) => window.setTimeout(ok, HOLD - LIFT))]).then(lift, lift);
-    }, LIFT);
+    const waits = [
+      window.setTimeout(() => {
+        before.current?.replaceChildren();
+        void Promise.race([ready?.(up), new Promise((ok) => waits.push(window.setTimeout(ok, MOST - LIFT)))]).then(lift, lift);
+      }, LIFT),
+      window.setTimeout(() => live && setLate(true), HOLD),
+    ];
     return () => {
       live = false;
-      window.clearTimeout(id);
+      waits.forEach((id) => window.clearTimeout(id));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [up]);
@@ -129,7 +135,10 @@ export function Serve({ room, ready }: { room: RoomView; ready?: (id: GameId) =>
       <div className="serve-lid" ref={lid}>
         <div className="serve-cloth" />
         <img className="serve-dish" ref={dish} src={art("dish", up)} alt="" decoding="sync" draggable={false} />
-        <strong className="serve-name">{meta.name[lang]}</strong>
+        <strong className="serve-name">
+          {meta.name[lang]}
+          {late && <small>{lang === "zh" ? "网有点慢，马上就好" : "Slow connection, nearly there"}</small>}
+        </strong>
         <div className="serve-crowd" style={{ ["--n" as string]: here.length }}>
           {here.map((s, i) => (
             <span key={s.id} style={{ ["--i" as string]: i }}>

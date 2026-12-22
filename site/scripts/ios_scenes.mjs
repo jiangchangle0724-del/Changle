@@ -37,6 +37,41 @@ function kept(phase, more = {}) {
   return { "changle.game.undercover": { v: 3, at: "now", table: people(7).map((p) => `${p.id}:${p.name}`).join("|"), data } };
 }
 
+/** 神回复 between four people, every answer in (party/punchline/Punchline.tsx `Kept`, version 2): the first round's four prompts, or `last`, the one they all answered */
+function punch(phase, tally = [], last = false) {
+  const four = people(4);
+  const ask = (zh, en, by, answers, counts) => ({ prompt: { zh, en }, authors: by.map((i) => `p${i}`), answers, counts });
+  const first = [
+    ask("老板凌晨两点发来的消息", "A message from your boss at 2 a.m.", [0, 1], ["在吗", "我也想辞职"], [0, 2]),
+    ask("老王的衣柜里藏着什么", "What 老王 keeps hidden in the closet", [1, 3], ["另一个老王", "我丢的那把伞"], [1, 1]),
+    ask("史上最敷衍的拜年短信", "The laziest New Year's text ever sent", [3, 2], ["同上", "收到请回复"], [2, 0]),
+    ask("给月亮写一句差评", "A one-star review of the moon", [2, 0], ["晚上太亮，白天又不来", "图片仅供参考"], [1, 1]),
+  ];
+  const all = [ask("给今晚的合照配一句文案", "A caption for tonight's group photo", [0, 1, 2, 3], ["谁眨眼了谁请客", "全员恶人", "拍照的人没入镜，因为他买单去了", "散会"], [5, 2, 4, 1])];
+  const none = (m) => m.answers.map(() => 0);
+  const data = {
+    round: last ? 2 : 1,
+    rounds: 2,
+    order: four,
+    matches: (last ? all : first).map((m) => ({ ...m, safety: m.answers.map(() => false), order: m.answers.map((_, i) => i), counts: none(m), points: none(m), sweep: null })),
+    phase: { at: 0, ...phase },
+    scores: last ? { p0: 500, p1: 1850, p2: 500, p3: 1850 } : {},
+    before: {},
+    tally,
+    drafts: {},
+    ideas: [],
+    about: [],
+    log: last ? first.map((m) => ({ ...m, round: 1, final: false, safety: [false, false], voters: 2, forfeit: false })) : [],
+    pending: null,
+    advancing: false,
+    writers: four.map((p) => p.id),
+    written: {},
+  };
+  return { "changle.game.punchline": { v: 2, at: "now", table: four.map((p) => `${p.id}:${p.name}`).join("|"), data } };
+}
+const go = ["click", ".pn-go:last-of-type"];
+const punchline = { path: "/g/punchline/play", players: 4 };
+
 /** 尤克牌 in the middle of a hand: me and 芒果 against 芝麻 and 芋圆 (party/euchre/Euchre.tsx `Kept`, version 2) */
 function euchre(more = {}) {
   const hands = [["JH", "JD", "AH", "KH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]];
@@ -115,7 +150,27 @@ const scenes = [
   { name: "undercover-word", path: "/g/undercover/play", players: 7, store: kept("deal", { round: 1 }), steps: [goOn, ["wait", 1500], ["hold", ".uc-card", 0]], seconds: 8 },
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
   { name: "undercover-vote", path: "/g/undercover/play", players: 7, store: kept("vote"), steps: [goOn, ["wait", 1200], ["click", ".uc-p-hit", 1]], seconds: 8 },
+  // the front door's own: who is here (somebody chosen), what's next after a game, the settings
+  { name: "home-who", path: "/", players: 6, steps: [["wait", 2600], ["click", ".crew-who"], ["wait", 1300], ["click", ".who-seat", 1]], seconds: 9 },
+  { name: "home-next", path: "/g/rogue-thirteen/play", players: 4, steps: [["wait", 2600], ["click", ".game-screen header button", 0]], seconds: 8 },
+  { name: "home-settings", path: "/settings", players: 4, seconds: 6 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
+  { name: "punchline-setup", ...punchline, seconds: 7 },
+  { name: "punchline-pass", ...punchline, store: punch({ k: "pass", i: 0 }), steps: [goOn], seconds: 7 },
+  { name: "punchline-write", ...punchline, store: punch({ k: "pass", i: 1 }), steps: [goOn, ["wait", 1200], go], seconds: 9 },
+  { name: "punchline-vote", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [0, 0]), steps: [goOn], seconds: 8 },
+  { name: "punchline-sweep", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [0, 2]), steps: [goOn, ["wait", 1200], go], seconds: 8 },
+  { name: "punchline-last", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [5, 2, 4, 1], true), steps: [goOn, ["wait", 1200], go], seconds: 14 },
+  { name: "punchline-end", ...punchline, store: punch({ k: "show", m: 0, step: "vote" }, [5, 2, 4, 1], true), steps: [goOn, ["wait", 1200], go, ["wait", 900], go], seconds: 16 },
+  {
+    // the first prompt, from the curtain to the stamp, and into the second
+    name: "punchline-film",
+    ...punchline,
+    store: punch({ k: "ready" }),
+    steps: [goOn, ["wait", 1200], go, ["wait", 8600], ["click", '.pn-band[data-slot="1"]'], ["wait", 600], ["click", '.pn-band[data-slot="1"]'], ["wait", 1100], go, ["wait", 6800], ["click", ".stamp-done"], ["wait", 700], go],
+    seconds: 32,
+    film: true,
+  },
   { name: "euchre-first", path: "/g/euchre/play", players: 0, seconds: 7 },
   { name: "euchre-bid", path: "/g/euchre/play", players: 0, store: euchre(), steps: [goOn], seconds: 8 },
   { name: "euchre-play", path: "/g/euchre/play", players: 0, store: euchre({ ...hearts, hands: [["9S", "QD", "KC", "9H"], ["9D", "10D", "QS", "KH"], ["10C", "9C", "QC", "KS"], ["10S", "JS", "JC", "KD"]], trick: [{ seat: 1, card: "AD" }, { seat: 2, card: "JD" }, { seat: 3, card: "AC" }] }), steps: [goOn], seconds: 8 },
@@ -199,6 +254,8 @@ const scenes = [
   { name: "currency-trend", path: "/tools/currency", players: 0, steps: [["wait", 1500], ["click", ".day-tool", 1]], seconds: 11 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
+  // 额头便利贴: the shelf, a pad of their own, a turn filmed and watched back, the piles (ios_look/postit.js pulls the sheets)
+  { name: "postit-film", path: "/g/post-it/play", players: 3, camera: ["friends.jpg"], steps: [["wait", 10]], drive: "postit", seconds: 118, film: true },
 ];
 
 /* ---------------------------------------------------------------- the driver, in the page */
@@ -299,7 +356,7 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
-const DRIVES = ["king", "drama"];
+const DRIVES = ["king", "drama", "postit"];
 for (const d of DRIVES) writeFileSync(join(dist, `ios-${d}.js`), readFileSync(new URL(`ios_look/${d}.js`, import.meta.url)));
 // every error on the page, for ["report"]
 const listen = () => {

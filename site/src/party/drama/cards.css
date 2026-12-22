@@ -127,6 +127,64 @@
 .dm-casting li.is-out {
   opacity: 0.3;
 }
+/* on a phone they're drawn on the stage: whoever the light stops on steps out in front of the curtain,
+   and stays there for the story */
+.dm-casting.is-staged {
+  align-content: start;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+}
+.dm-backdrop .dm-lots-title {
+  position: absolute;
+  z-index: 6;
+  top: 15%;
+  left: var(--space-3);
+  right: var(--space-3);
+  margin: 0;
+  background: linear-gradient(var(--moon) 8%, var(--gel-honey) 72%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--gel-honey);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 900;
+  line-height: var(--leading-tight);
+  text-align: center;
+  filter: drop-shadow(0 2px 6px var(--night));
+}
+.dm-stagebox.is-brief .dm-actor {
+  animation: dm-step-out 0.5s var(--ease-pop) calc(var(--i) * 90ms) both;
+}
+.dm-stagebox.is-brief .dm-actor.is-waiting {
+  visibility: hidden;
+  animation: none;
+}
+@keyframes dm-step-out {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.6);
+  }
+}
+/* the story's stage is as tall as the phone has room for */
+@media (orientation: portrait) {
+  .dm .dm-stagebox.is-brief .dm-backdrop {
+    aspect-ratio: auto;
+    height: clamp(min(65.6vw - 21px, 38svh), 100svh - 470px, 46svh);
+    max-height: none;
+  }
+}
+@media (orientation: portrait) and (min-height: 720px) {
+  .dm-stagebox.is-brief .dm-cast:is(.n1, .n2, .n3) {
+    --fig-h: clamp(106px, min(36vw, 20svh), 210px);
+  }
+  .dm-stagebox.is-brief .dm-cast.n4 {
+    --fig-h: clamp(90px, min(25vw, 17svh), 160px);
+  }
+  .dm-stagebox.is-brief .dm-cast:is(.n5, .n6) {
+    --fig-h: clamp(78px, min(21vw, 15svh), 130px);
+  }
+}
 .dm-casting-skip {
   margin: 0;
   color: var(--haze);
@@ -408,11 +466,11 @@
 }
 .dm-lineup.n2 {
   --cols: 2;
-  --fig-h: clamp(110px, 21svh, 170px);
+  --fig-h: clamp(110px, min(50vw, 27svh), 230px);
 }
 .dm-lineup.n3 {
   --cols: 3;
-  --fig-h: clamp(98px, 19svh, 152px);
+  --fig-h: clamp(98px, min(37vw, 22svh), 176px);
 }
 .dm-lineup:is(.n5, .n6) {
   --cols: 3;
@@ -684,6 +742,10 @@ p.dm-secret {
   text-shadow: 0 0 80px color-mix(in oklab, var(--gel-honey) 60%, transparent);
   animation: dm-count3 0.5s var(--ease-pop) both;
 }
+/* (a Chinese ！ keeps to the left of its square: without the empty half, the word is in the middle) */
+.dm-count3 strong.is-word:lang(zh) {
+  margin-right: -0.5em;
+}
 @keyframes dm-count3 {
   from {
     opacity: 0;
@@ -853,6 +915,7 @@ p.dm-secret {
 
 @media (prefers-reduced-motion: reduce) {
   .dm-casting li.is-in .dm-casting-face,
+  .dm-stagebox.is-brief .dm-actor,
   .dm-lineup-mask,
   .dm-count3 strong,
   .dm-rate-say.is-on,
