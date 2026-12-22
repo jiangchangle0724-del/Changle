@@ -59,7 +59,8 @@ function Sum({ left, today }: { left: Left; today: Day }) {
 /** A day as a small tile: its number, with the month when that is another one, and the day of the week under it. */
 export function DayTile({ day, today }: { day: Day; today: Day }) {
   const weekday = new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { weekday: "short", timeZone: "UTC" }), date = Number(day.slice(8));
-  return <span class="ahead-day" aria-hidden="true"><strong>{day.slice(0, 7) === today.slice(0, 7) ? date : `${Number(day.slice(5, 7))}/${date}`}</strong>{weekday.format(new Date(`${day}T00:00:00Z`))}</span>;
+  const far = day.slice(0, 7) !== today.slice(0, 7);
+  return <span class={far ? "ahead-day is-far" : "ahead-day"} aria-hidden="true"><strong>{far ? `${Number(day.slice(5, 7))}/${date}` : date}</strong>{weekday.format(new Date(`${day}T00:00:00Z`))}</span>;
 }
 
 /** Pay and bills by their days, soonest first. `open`: a bill's transactions, by its merchant. */

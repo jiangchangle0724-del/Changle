@@ -116,13 +116,13 @@ const offerName = (book: OfferBook, zh: boolean): string => (book.offer.kind ===
 const placeOf = (book: OfferBook, order: Order) => (order.how === "pickup" ? book.points.find((point) => point.id === order.pickupId) : undefined);
 const ruleOf = (book: OfferBook, order: Order) => (order.how === "delivery" ? book.rules.find((rule) => rule.id === order.ruleId) : undefined);
 
-/** A tap on the first sale opens the merchant's home for its celebration. */
+/** A tap opens the order itself; on the first sale, the merchant's home, for its celebration. */
 export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order, first = false): PushMessage {
   const zh = lang === "zh";
   return {
     t: first ? (zh ? "卖出第一单啦" : "Your first sale") : zh ? "新订单" : "New order",
     b: `#${order.seq}`,
-    u: first ? "/tuan/my" : `/tuan/my/t/${book.offer.id}`,
+    u: first ? "/tuan/my" : `/tuan/my/t/${book.offer.id}?order=${order.code}`,
     g: `order-${order.code}`,
   };
 }
@@ -220,8 +220,8 @@ export function issueAnswerMessage(lang: PushLang, _book: OfferBook, order: Orde
   };
 }
 
-export function questionMessage(lang: PushLang, id: string, _good: string, _words: string): PushMessage {
-  return { t: lang === "zh" ? "有人提问了" : "New product question", b: "", u: "/tuan/my", g: `question-${id}` };
+export function questionMessage(lang: PushLang, id: string, shop: string, _good: string, _words: string): PushMessage {
+  return { t: lang === "zh" ? "有人提问了" : "New product question", b: "", u: `/tuan/my/shop?shop=${shop}&open=questions`, g: `question-${id}` };
 }
 
 /** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", the shop and the group buy under it); a tap opens the order. */

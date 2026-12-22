@@ -234,6 +234,8 @@ The ring, flow ribbons, spending bars, budget meters, wallet strip and chart key
 
 **The Token Size Rule.** Font sizes come only from `--text-*`; line heights from `--leading` or `--leading-tight`. Chinese running text reads at 1.65.
 
+**The One Date Rule.** A day is said in words, never as it is stored (`dayText`: "12 月 1 日", "December 1", the year only when it is far). In Chinese every date has a space on each side of its numbers, whoever wrote it (`spaced` in `common.tsx` for the browser's own).
+
 **The Own Letters Rule.** Every size is in rem, so it follows the letters a person has set; an iPhone's Text Size is asked for and followed (`letters.ts`, up to 1.65 times). Whatever holds words grows with them (the bar, chips, rings). The tabs' names and the largest figures stop where a phone's width does (`--text-tab`, `--text-figure`), and in a narrow list the amount goes under the name (`@container (max-width: 14rem)`). Look at a new screen at 130% and 165%.
 
 ## Layout
@@ -322,6 +324,12 @@ One column of cards, each answering one question in the order a person asks it. 
 ### The month's rhythm (`pace.tsx`, `Rhythm`)
 - The month as a calendar (Monday first in Chinese, Sunday first in English), 40-unit days with 10-unit corners, at most 396px wide: each day that has come in one of five depths of cobalt by which quarter of the month's spending days it falls in (none: quiet grey), its number in ink, or paper on the two deepest; today ringed in ink, the days to come only outlined. A "less … more" key under it, and every day's running totals in a table folded under "see daily amounts". One picture with a spoken summary.
 
+### The calendar (`Coming.tsx`; drawn again on 2026-12-22)
+- Three parts that say the same thing and answer to each other. **What the account has**: the home's front card with the balance of the account pay lands in as a line, solid as far as its statements and lines go, dotted after that with the pay and the bills expected; a point where something lands (jade for pay, amber for a bill, a ring while it is still to come), a dashed line at zero when it goes below. The figure is the month's end; a finger along the line, or a day pressed, turns it into that day's.
+- **The days**: a sheet with a dot or a ring under each day something lands on, today in cobalt on its tint, the day pressed in ink, a day that would fall below zero on the warning tint. Swiped sideways, or stepped through with the same picker as the overview's, the next month's days come in from their side.
+- **The list**: what comes next (to the month's end and at least three weeks on), over what has gone by in a fold; a day pressed lists that day alone, each line saying whether it has landed. A bill opens its merchant's transactions, and back is the month and the day it was left at.
+- Everyday spending is not in the dotted part, so the words over the figure say "after bills", and the ⓘ says the real balance will be lower. From 900px the days stand beside the other two.
+
 ### The transactions (`Ledger.tsx`)
 - A month is one sheet under its name and what it came to ("12 月", "花了 $2,221.83"). Within it each day is said once, as a heading that stays in sight while its lines scroll by (14px Ink 2 at 600, the day and what went out that day).
 - A closed line says no more than its category's swatch, its name (600), its amount (700; money in in success ink), and under them the category and the account. Who filed it, the bank's words, the note and everything it can do wait until it is opened.
@@ -344,6 +352,9 @@ One column of cards, each answering one question in the order a person asks it. 
 - **What to ask next**: up to three questions as white chips, each about what was just asked. What the question was narrowed to stands after them in faint cobalt, each with a ×, only when there are two or more.
 - What it did not understand it says, naming the word. It never answers part of a question as if it were all of it.
 - A category's name in the middle of an English sentence is in small letters ("mostly subscriptions"), one the person named as they wrote it (`inSentence`).
+
+### Rules and names (`RulesNames.tsx`)
+- Two sheets of lines, a rule or a name each: its category's swatch (a tag for a name), the words tidied, and under them what it does in facts ("外食 · 分好 12 笔"). A rule opens in place to the category tiles the transactions have, with taking it away under them; a name has a bin at its end. What was done, and its undo, sit over the bottom bar.
 
 ### Quick sort (`Sort.tsx`)
 - The lines nothing has filed (no choice, rule, name or dictionary word; not a split, not a move between the person's own accounts), one at a time, newest first. On the home under the wallet, and in the transactions under the count, a row says how many (the tray's swatch, the count at 700, why it matters at 14px Ink 2, a chevron); pressing it lays the quick sort over the screen, with the transactions as the current place.

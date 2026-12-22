@@ -131,9 +131,8 @@ test("reduced motion fades without any sliding or scaling", async ({ browser, re
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { reducedMotion: "reduce" });
   await visit(page);
-  await page.locator(`a.store[href="/tuan/s/${slug}"]`).last().click();
-  await expect(page.locator("html")).toHaveAttribute("data-flip", "fade");
-  const motion = await page.waitForFunction(() => {
+  // (watched for from before the tap: the whole fade is over in a few frames)
+  const fading = page.waitForFunction(() => {
     // (only the outgoing snapshot fades: the page arriving is whole underneath it, so no white shows through)
     if (document.documentElement.dataset.flip !== "fade") return;
     const all = document.getAnimations();
@@ -143,8 +142,9 @@ test("reduced motion fades without any sliding or scaling", async ({ browser, re
     if (!brand.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return;
     return all.filter(a => a.effect instanceof KeyframeEffect && a.effect.getKeyframes()
       .some(frame => frame.transform && frame.transform !== "none")).map(a => a instanceof CSSAnimation ? a.animationName : a.id);
-  }, null, { timeout: 3000 });
-  expect(await motion.jsonValue()).toEqual([]);
+  }, null, { timeout: 15_000 });
+  await page.locator(`a.store[href="/tuan/s/${slug}"]`).last().click();
+  expect(await (await fading).jsonValue()).toEqual([]);
 });
 
 for (const outside of ["my", "sell"]) {
@@ -310,7 +310,8 @@ test.describe("T66 #14 merchant startup", () => {
     expect(await links()).not.toContainEqual(expect.stringMatching(/\/my-/));
     scripts.clear();
     await page.goto("/tuan/my");
-    await expect(page.locator(".panel-title").first()).toBeVisible();
+    await expect(page.locator(".wb-title h1")).toHaveText("今天");
+    await expect(page.locator(".wb-name")).toBeVisible();
     const cold = await links();
     expect(cold).toContainEqual(expect.stringMatching(/^\/tuan\/assets\/my-[A-Z0-9]+\.js$/));
     for (const path of scripts) {
@@ -329,7 +330,7 @@ test.describe("T66 #14 merchant startup", () => {
     await page.goto(home);
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.goto("/tuan/my");
-    await expect(page.locator(".panel-title").first()).toBeVisible();
+    await expect(page.locator(".wb-title h1")).toBeVisible();
     expect(await page.evaluate(async () => ({
       controlled: !!navigator.serviceWorker.controller,
       buyer: !!await caches.match("/tuan/"),
@@ -369,7 +370,7 @@ test.describe("T66 #14 merchant startup", () => {
   test("failed side chunk can be retried and order and item reads have steady labels", async ({ browser, request }) => {
     const { id } = await start(request);
     const page = await phone(browser, { session: SESSION.owner });
-    await page.goto("/tuan/my");
+    await page.goto("/tuan/my/owner");
     await expect(page.locator(".panel-title").first()).toBeVisible();
     await page.route("**/assets/*.js", route => route.abort());
     await page.locator('a[href="/tuan/my/owner/weekly"]').first().click();
@@ -414,7 +415,12 @@ test.describe("T66 #14 merchant home without the orders module", () => {
     const second = await shopOnly(request);
     const page = await phone(browser, { session: SESSION.leader });
     await page.goto("/tuan/my?shop=" + first.slug);
-    await expect(page.getByRole("button", { name: first.name })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".wb-name")).toHaveText(first.name);
+    const pick = async (name: string) => {
+      await page.locator(".wb-shop").click();
+      await page.getByRole("dialog").getByRole("button", { name }).click();
+      await expect(page.locator(".wb-name")).toHaveText(name);
+    };
     await page.evaluate(shop => {
       localStorage.setItem("tuan.packed", JSON.stringify({
         shop, signIn: sessionStorage.getItem("tuan.sign-in"),
@@ -422,9 +428,9 @@ test.describe("T66 #14 merchant home without the orders module", () => {
       }));
     }, first.slug);
     const saved = () => page.evaluate(() => localStorage.getItem("tuan.packed"));
-    await page.getByRole("button", { name: first.name }).click();
+    await pick(first.name);
     expect(await saved()).toContain("PEAR23");
-    await page.getByRole("button", { name: second.name }).click();
+    await pick(second.name);
     expect(await saved()).toBeNull();
   });
 });
@@ -444,7 +450,7 @@ test.describe("T66 #14 merchant entry failure", () => {
     expect(blocked).toBeGreaterThan(0);
     await page.unroute(script);
     await page.getByRole("button", { name: "再试一次" }).click();
-    await expect(page.locator(".panel-title").filter({ hasText: shop.name })).toBeVisible();
+    await expect(page.locator(".wb-name")).toHaveText(shop.name);
     await expect(page).toHaveURL("/tuan/my");
   });
 });

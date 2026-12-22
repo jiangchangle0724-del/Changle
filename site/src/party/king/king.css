@@ -1,0 +1,1303 @@
+/*
+ * 国王游戏 (party/king/): the night court behind the page, and what the page puts over it: a line at
+ * the top, the king's three orders, the gold silk edict with its red seal, the number coins. The
+ * phone's screens and the big screen share all of it. Loaded with the game, never with the home page.
+ */
+
+.kg,
+.kg-court,
+.kg-dock,
+.tvk2 {
+  /* the props' own colours: gold silk, seal red, lacquer (docs/DESIGN.md: a game's things keep theirs here) */
+  --kg-gold: #ffc24a;
+  --kg-silk-1: #fff0c9;
+  --kg-silk-2: #ffd98a;
+  --kg-silk-3: #f5b843;
+  --kg-seal: #c8102f;
+  --kg-lacquer: #a30f2c;
+  --kg-ink: #2a1322;
+  --kg-shade: 14, 12, 34;
+}
+
+/* ---------- the court, behind the whole page ---------- */
+.kg-court {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--night);
+  user-select: none;
+}
+.kg-court.is-tv {
+  position: absolute;
+}
+/* words sit at the top and buttons at the bottom: night gathers there */
+.kg-court::before,
+.kg-court::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 216px;
+  background: linear-gradient(to bottom, rgba(var(--kg-shade), 0.94) 14%, rgba(var(--kg-shade), 0.6) 58%, rgba(var(--kg-shade), 0));
+}
+.kg-court::after {
+  inset: auto 0 0;
+  height: 190px;
+  background: linear-gradient(to top, rgba(var(--kg-shade), 0.96) 22%, rgba(var(--kg-shade), 0.5) 62%, rgba(var(--kg-shade), 0));
+}
+.kg-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.kg-tags {
+  position: absolute;
+  inset: 0;
+  z-index: 61;
+  overflow: hidden;
+}
+.kg-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 132px;
+  padding: 5px 10px 6px;
+  border-radius: var(--r-pill);
+  background: rgba(var(--kg-shade), 0.82);
+  box-shadow: inset 0 0 0 1.5px var(--who, var(--line));
+  color: var(--moon);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+  will-change: transform;
+}
+.kg-tag[data-on] {
+  opacity: 1;
+}
+
+/* ---------- the page over it ---------- */
+/* (a stage behind it: the bar is a pane of night, without a blur to redraw every frame) */
+.game-screen:has(.kg) > .ui-game-header,
+.net-screen:has(.kg) > .topbar {
+  background: none;
+  /* (night, painted past its own edges to the screen's, and fading out below) */
+  border-image: linear-gradient(to bottom, rgba(14, 12, 34, 0.8) 66%, rgba(14, 12, 34, 0)) fill 0 / 0 / 40px 100vw 14px;
+  border-radius: 0;
+  backdrop-filter: none;
+}
+.game-screen:has(.kg) > .game-foot {
+  margin-top: 0;
+  background: none;
+}
+.game-screen:has(.kg) > .game-foot > .game-actions {
+  padding-top: var(--space-2);
+}
+.game-body:has(> .kg) {
+  padding-top: 0;
+}
+/* (it fills the room between the bars itself: nothing to stand in the middle of) */
+.game-screen.game-screen > .game-body:has(> .kg)::before,
+.game-screen.game-screen > .game-body:has(> .kg)::after {
+  content: none;
+}
+.kg {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  /* the panel slides in from under the edge of nothing */
+  position: relative;
+}
+.kg-says {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 92px;
+  padding-top: var(--space-4);
+  text-align: center;
+  pointer-events: none;
+}
+.kg-say {
+  margin: 0;
+  font: 900 clamp(1.625rem, 7.4vw, 2.125rem) / 1.16 var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 18px rgba(6, 5, 18, 0.75);
+}
+.kg-say b {
+  font-weight: inherit;
+}
+.kg-say.is-big {
+  font-size: clamp(2.125rem, 10vw, 3rem);
+  text-shadow:
+    0 0 34px color-mix(in oklab, var(--kg-gold) 55%, transparent),
+    0 2px 18px rgba(6, 5, 18, 0.75);
+}
+.kg-hint {
+  margin: var(--space-1) 0 0;
+  color: color-mix(in oklab, var(--moon) 82%, var(--haze));
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+  text-shadow: 0 1px 10px rgba(6, 5, 18, 0.9);
+}
+/* (while the king calls numbers, the panel says how) */
+.kg.is-order:has(.kg-numbers) .kg-hint,
+.kg.is-call .kg-hint {
+  display: none;
+}
+/* who has pulled: a bead each */
+.kg-count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+}
+.kg-count i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--moon) 26%, transparent);
+  transition: background var(--dur-enter), transform var(--dur-enter) var(--ease-pop);
+}
+.kg-count i.is-done {
+  background: var(--who);
+}
+.kg-count i.is-now {
+  background: var(--who);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--who) 34%, transparent);
+  transform: scale(1.15);
+}
+
+/* the part of the page nothing covers: the camera frames for it, fingers play in it */
+.kg-window {
+  position: relative;
+  /* (it takes what the words and buttons leave, and never less than this) */
+  flex: 1 0 210px;
+  margin: 0 calc(-1 * var(--gutter));
+  touch-action: pan-y;
+  overflow: clip;
+}
+.kg:is(.is-order, .is-judge) > .kg-window {
+  flex-basis: 128px;
+}
+.kg-window.is-open {
+  touch-action: none;
+  cursor: grab;
+}
+.kg-window.is-open:active {
+  cursor: grabbing;
+}
+.kg-window.is-drum {
+  touch-action: none;
+  cursor: pointer;
+}
+.kg-ripple {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  border: 5px solid var(--kg-gold);
+  box-shadow:
+    0 0 30px color-mix(in oklab, var(--kg-gold) 60%, transparent),
+    inset 0 0 30px color-mix(in oklab, var(--kg-gold) 50%, transparent);
+  transform: translate(-50%, -50%) scale(0.5);
+  pointer-events: none;
+}
+
+/* ---------- the dock ---------- */
+.kg-dock {
+  /* (gold, like the court's lamps; over the shadows of what's above it) */
+  --glow: 0 10px 30px -12px color-mix(in oklab, var(--kg-gold) 70%, transparent);
+  position: relative;
+  z-index: 3;
+  display: flex;
+  gap: var(--space-3);
+}
+.kg-dock > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.kg-dock > .kg-wide {
+  flex-grow: 1.55;
+}
+.kg-dock > .kg-tight:not(:only-child) {
+  flex: 0 0 auto;
+}
+.kg-dock .btn {
+  padding-inline: var(--space-4);
+}
+.kg-dock .btn-quiet {
+  background: rgba(59, 53, 104, 0.92);
+}
+.kg-drumbtn:active {
+  transform: scale(0.94);
+}
+
+/* online: the row of reactions sits under the page, so the dock is in it, and the court gives way first */
+.kg.is-net > .kg-window {
+  flex-basis: 170px;
+}
+.kg.is-net > .kg-dock {
+  min-height: 60px;
+  padding-bottom: var(--space-1);
+}
+.kg.is-net > .kg-dock:empty {
+  min-height: 0;
+}
+.net-screen.is-king .host-row {
+  position: relative;
+  z-index: 2;
+}
+/* my own slip, for as long as I hold the button */
+.kg-peek {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgba(14, 12, 34, 0.72);
+  pointer-events: none;
+}
+.kg-peek canvas {
+  height: min(62vh, 520px);
+  border-radius: 40% / 9.6%;
+  box-shadow:
+    0 0 0 2px rgba(255, 244, 220, 0.85),
+    0 40px 80px -20px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- the king's panel ---------- */
+.kg-panel {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: var(--space-3);
+  perspective: 900px;
+}
+.kg-heat {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(var(--kg-shade), 0.78);
+  box-shadow: var(--shadow-flat);
+}
+.kg-heat button {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--haze);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.kg-heat button.is-on {
+  background: var(--dusk-3);
+  color: var(--moon);
+}
+/* one, two or three little flames */
+.kg-chili {
+  --f: var(--gel-mint);
+  display: inline-block;
+  width: 7px;
+  height: 11px;
+  border-radius: 60% 40% 50% 50% / 72% 60% 44% 40%;
+  background: var(--f);
+}
+.kg-chili.is-2 {
+  --f: var(--gel-amber);
+  box-shadow: 9px 0 0 var(--f);
+  margin-right: 9px;
+}
+.kg-chili.is-3 {
+  --f: var(--stop);
+  box-shadow:
+    9px 0 0 var(--f),
+    18px 0 0 var(--f);
+  margin-right: 18px;
+}
+.kg-offers {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kg-offer {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 72px;
+  padding: 7px var(--space-4) 7px 9px;
+  border: 0;
+  border-radius: var(--r-panel);
+  background: linear-gradient(100deg, rgba(52, 41, 104, 0.96), rgba(38, 31, 78, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px color-mix(in oklab, var(--kg-gold) 26%, transparent),
+    0 10px 24px -12px rgba(0, 0, 0, 0.8);
+  color: var(--moon);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.38;
+  text-align: left;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  transition:
+    transform 120ms var(--ease-out),
+    box-shadow 120ms;
+}
+.kg-offer:active {
+  transform: scale(0.975);
+  box-shadow:
+    inset 0 0 0 2px var(--kg-gold),
+    0 6px 14px -8px rgba(0, 0, 0, 0.8);
+}
+.kg-offer .ui-art {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+@media (hover: hover) and (pointer: fine) {
+  .kg-offer:hover {
+    box-shadow:
+      inset 0 0 0 2px var(--kg-gold),
+      0 10px 24px -12px rgba(0, 0, 0, 0.8);
+  }
+}
+.kg-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  margin: 0 0 calc(-1 * var(--space-2)) -6px;
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(var(--kg-shade), 0.6);
+  color: var(--moon);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.kg-tip {
+  margin: 0;
+  color: color-mix(in oklab, var(--moon) 78%, var(--haze));
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 1px 8px rgba(6, 5, 18, 0.9);
+}
+.kg-own {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-field);
+  background: rgba(var(--kg-shade), 0.86);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--kg-gold) 55%, transparent);
+  color: var(--moon);
+  font-size: var(--text-md);
+}
+.kg-own::placeholder {
+  color: var(--haze);
+}
+
+/* ---------- number coins ---------- */
+.kg-coin {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.62em;
+  height: 1.62em;
+  margin: 0 0.12em;
+  padding: 0 0.3em;
+  border-radius: 1em;
+  background: var(--kg-seal);
+  color: var(--kg-silk-1);
+  font: 900 0.86em / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  vertical-align: -0.28em;
+}
+.kg-offer .kg-coin {
+  background: color-mix(in oklab, var(--kg-gold) 20%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--kg-gold);
+  color: var(--kg-gold);
+}
+.kg-order .kg-coin.is-blank {
+  background: rgba(200, 16, 47, 0.1);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--kg-seal) 55%, transparent);
+  color: color-mix(in oklab, var(--kg-seal) 70%, transparent);
+}
+.kg-order .kg-coin.is-next {
+  box-shadow: inset 0 0 0 2.5px var(--kg-seal);
+  color: var(--kg-seal);
+}
+.kg-coin.is-tiny {
+  min-width: 1.4em;
+  height: 1.4em;
+  margin: 0 0.28em 0 0;
+  padding: 0;
+  font-size: 0.68em;
+  vertical-align: 0.1em;
+}
+.kg-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.kg-coin.is-pick {
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, rgba(96, 84, 160, 0.98), rgba(48, 40, 94, 0.98) 72%);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--kg-gold) 60%, transparent),
+    inset 0 0 0 6px rgba(var(--kg-shade), 0.36),
+    0 8px 16px -8px rgba(0, 0, 0, 0.85);
+  color: var(--moon);
+  font-size: var(--text-lg);
+  transition:
+    transform 160ms var(--ease-pop),
+    background 140ms;
+}
+/* a big table: two or three rows of them, and the court gives them the room */
+.kg-numbers.is-many {
+  gap: 6px;
+}
+.kg-numbers.is-many .kg-coin.is-pick {
+  width: 46px;
+  height: 46px;
+  font-size: var(--text-md);
+}
+.kg.is-order:has(.is-many) > .kg-says {
+  display: none;
+}
+.kg.is-order:has(.is-many) > .kg-window {
+  flex-basis: 84px;
+}
+.kg-coin.is-pick:active {
+  transform: scale(0.9);
+}
+.kg-coin.is-pick.is-on {
+  background: radial-gradient(circle at 34% 24%, #fff3cf, #ffd470 36%, #f0a92c 88%);
+  box-shadow:
+    inset 0 0 0 2px #ffe9ae,
+    inset 0 0 0 6px rgba(150, 82, 6, 0.24),
+    0 10px 20px -8px color-mix(in oklab, var(--kg-gold) 70%, transparent);
+  color: var(--kg-ink);
+  transform: translateY(-3px) scale(1.06);
+}
+
+/* ---------- the edict ---------- */
+/* (how far it's unrolled, 0 to 1: one number, so the silk and its rollers can't come apart) */
+@property --kg-open {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+.kg-edict {
+  /* the seal comes down once it's open (UNROLL in Edict.tsx) */
+  --lag: 340ms;
+  position: relative;
+  z-index: 2;
+  /* (its rollers stand out past it, all round) */
+  margin: var(--space-2) 9px var(--space-3);
+}
+.kg-edict.is-still {
+  --lag: 0ms;
+}
+.kg-scroll {
+  position: relative;
+  animation: kg-unroll 420ms var(--ease-out) both;
+}
+.is-still > .kg-scroll {
+  animation-name: none;
+}
+.is-slam > .kg-scroll {
+  animation:
+    kg-unroll 420ms var(--ease-out) both,
+    kg-thud 380ms calc(var(--lag) + 190ms) both;
+}
+.is-slam.is-still > .kg-scroll {
+  animation: kg-thud 380ms 190ms both;
+}
+@keyframes kg-unroll {
+  from {
+    --kg-open: 0;
+  }
+}
+.kg-silk {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: 132px;
+  align-content: center;
+  padding: 26px 30px 24px;
+  background:
+    radial-gradient(130% 90% at 50% -10%, rgba(255, 255, 255, 0.72), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(168, 92, 12, 0.055) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, var(--kg-silk-1), var(--kg-silk-2) 62%, var(--kg-silk-3));
+  box-shadow:
+    inset 0 5px 0 -1px var(--kg-lacquer),
+    inset 0 -5px 0 -1px var(--kg-lacquer),
+    inset 0 9px 0 -2px #ffe9b0,
+    inset 0 -9px 0 -2px #ffe9b0,
+    0 24px 44px -18px rgba(0, 0, 0, 0.85);
+  color: var(--kg-ink);
+  text-align: center;
+  clip-path: inset(-20px calc((1 - var(--kg-open)) * 49%) -40px);
+}
+.kg-roller {
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  bottom: -7px;
+  width: 16px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #5e0a1e, #d81f45 38%, #ff7d92 50%, #b51234 66%, #5e0a1e);
+  box-shadow: 0 8px 18px -4px rgba(0, 0, 0, 0.7);
+}
+.kg-roller::before,
+.kg-roller::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #a56308, #ffd676 42%, #fff1c4 52%, #e09a20 70%, #8a4f04);
+}
+.kg-roller::before {
+  top: -5px;
+}
+.kg-roller::after {
+  bottom: -5px;
+}
+.kg-roller.is-l {
+  left: calc(-9px + (1 - var(--kg-open)) * 49%);
+}
+.kg-roller.is-r {
+  right: calc(-9px + (1 - var(--kg-open)) * 49%);
+}
+.kg-proclaim,
+.kg-amen {
+  margin: 0;
+  color: color-mix(in oklab, var(--kg-seal) 86%, var(--kg-ink));
+  font-size: var(--text-sm);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.kg-proclaim:lang(en) {
+  letter-spacing: 0.02em;
+}
+.kg-order {
+  margin: 0;
+  font: 900 clamp(1.25rem, 5.6vw, 1.5rem) / 1.5 var(--font-text);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* Chinese breaks after a comma or between words (Edict.tsx marks where), never inside one */
+.kg-order:lang(zh),
+.kg-offer:lang(zh) {
+  word-break: keep-all;
+}
+.kg-nb {
+  white-space: nowrap;
+}
+.kg-who {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0.16em;
+  padding: 0.02em 0.42em 0.02em 0.2em;
+  border-radius: 0.6em;
+  background: var(--who);
+  color: var(--night);
+  line-height: 1.36;
+  vertical-align: baseline;
+}
+.kg-amen {
+  justify-self: start;
+  margin-top: calc(-1 * var(--space-1));
+}
+/* the camera, in the court's own corner: under the words, whatever they are */
+.kg-keepit {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  pointer-events: auto;
+  animation: kg-keepit var(--dur-enter) var(--ease-out) both;
+}
+.kg-keepit button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(var(--kg-shade), 0.68);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--kg-gold) 46%, transparent);
+  color: var(--moon);
+  font: 800 var(--text-sm) / 1 var(--font-text);
+  transition: transform 120ms var(--ease-out);
+}
+.kg-keepit svg {
+  color: var(--kg-gold);
+}
+.kg-keepit button:active {
+  transform: scale(0.94);
+}
+/* (with three called, the third holds their number up right beside it: only the camera then) */
+.kg-keepit[data-small] button {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+.kg-keepit[data-small] button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@keyframes kg-keepit {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+/* the shutter */
+.kg-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #fff;
+  pointer-events: none;
+  animation: kg-flash 380ms var(--ease-out) both;
+}
+@keyframes kg-flash {
+  from {
+    opacity: 0.92;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.kg-keep {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+.kg-keep-frame {
+  display: grid;
+  place-items: center;
+  width: min(100%, 45dvh);
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: var(--color-raised);
+  color: var(--color-text-2);
+  text-align: center;
+}
+.kg-keep img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* (the one picture on the page a long press may save) */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+  animation: kg-develop 620ms var(--ease-out) both;
+}
+@keyframes kg-develop {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+    filter: brightness(1.9) saturate(0.4);
+  }
+}
+.kg-keep .hint {
+  margin: 0;
+}
+.kg-keep .is-loud {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.kg-keep-foot {
+  display: flex;
+  gap: var(--space-3);
+}
+.kg-keep-foot > * {
+  flex: 1 1 0;
+}
+.kg-seal {
+  position: absolute;
+  right: 14px;
+  bottom: 9px;
+  width: 50px;
+  height: 50px;
+  opacity: 0;
+  transform: rotate(-7deg);
+  mix-blend-mode: multiply;
+}
+.kg-edict.is-sealed .kg-silk {
+  padding-bottom: 34px;
+}
+.kg-edict[data-long] .kg-order {
+  font-size: clamp(1.125rem, 4.9vw, 1.3125rem);
+}
+.kg-edict.is-sealed .kg-order {
+  padding-inline: var(--space-2);
+}
+.kg-edict.is-sealed .kg-seal {
+  opacity: 0.92;
+}
+.kg-edict.is-slam .kg-seal {
+  animation: kg-slam 420ms calc(var(--lag) + 60ms) both;
+}
+@keyframes kg-slam {
+  from {
+    opacity: 0;
+    transform: rotate(9deg) scale(3.4);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.5);
+  }
+  42% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(0.92);
+  }
+  100% {
+    opacity: 0.92;
+    transform: rotate(-7deg) scale(1);
+  }
+}
+@keyframes kg-thud {
+  0% {
+    transform: none;
+  }
+  22% {
+    transform: translateY(7px) scale(0.985) rotate(0.4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* an order with a time in it: its clock drains as it runs */
+.kg-clock {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  min-width: 150px;
+  justify-content: center;
+  margin: var(--space-1) 0;
+  padding: 0 var(--space-6);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--kg-ink) calc(var(--left, 1) * 100%), rgba(42, 19, 34, 0.55) calc(var(--left, 1) * 100%));
+  color: var(--kg-silk-1);
+  font-weight: 800;
+}
+.kg-clock .tabular {
+  font: 900 var(--text-xl) / 1 var(--font-display);
+}
+.kg-clock:active {
+  transform: scale(0.97);
+}
+.kg-clock.is-done {
+  background: var(--kg-seal);
+}
+
+/* ---------- who won't ---------- */
+.kg-judge {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kg-judge li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: rgba(38, 31, 78, 0.94);
+  box-shadow: var(--shadow-flat);
+}
+.kg-judge li > b {
+  flex: 1 1 96px;
+  min-width: 0;
+  font: 900 var(--text-xl) / 1.2 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.kg-judge .btn {
+  flex: 0 1 auto;
+  padding-inline: var(--space-4);
+}
+.btn.kg-revolt {
+  background: var(--stop);
+  color: var(--color-on-danger);
+}
+
+.kg-recap,
+.kg-rules {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.3em;
+  line-height: var(--leading);
+}
+.kg-recap {
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-2);
+}
+
+/* ---------- the drawn court ---------- */
+.kf,
+.kf-bg {
+  position: absolute;
+  inset: 0;
+}
+/* (the 3D court is up behind it) */
+.kf.is-going {
+  opacity: 0;
+  transition: opacity 600ms var(--ease-out);
+}
+.kf-bg {
+  transition: transform 700ms var(--ease-out);
+}
+.kf-bg > img:not(.kf-worn) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.kf-bg > img + img {
+  opacity: 0;
+  transition: opacity 500ms;
+}
+.kf-bg > img.is-on {
+  opacity: 1;
+}
+/* (slid up, the floor runs out: it fades into the night) */
+.kf-bg::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 24%;
+  background: linear-gradient(to top, var(--night), transparent);
+}
+.kf-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--kg-shade), 0.2);
+}
+.kf-dim[data-at="guess"],
+.kf-dim[data-at="toss"] {
+  background: rgba(var(--kg-shade), 0.52);
+}
+.kf-cup,
+.kf-slip,
+.kf-mine,
+.kf-crown,
+.kf-person,
+.kf-plate {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.kf-cup img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.kf-cup {
+  z-index: 2;
+}
+/* the cup again, in front of the slips, with its mouth cut out */
+.kf-cup.is-front {
+  z-index: 5;
+  mask-image: radial-gradient(32% 6.6% at 50% 7.6%, transparent 97%, #000 100%), linear-gradient(#000, #000);
+  mask-size:
+    100% 100%,
+    100% 92%;
+  mask-position:
+    0 0,
+    0 100%;
+  mask-repeat: no-repeat;
+  mask-composite: intersect;
+}
+.kf-slip {
+  z-index: 4;
+  border-radius: 40% / 9.6%;
+  background-size: 100% 100%;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 236, 200, 0.7),
+    0 6px 14px -4px rgba(0, 0, 0, 0.6);
+  transform-origin: 50% 78%;
+  transition: transform 180ms var(--ease-out);
+  animation: kf-drop 380ms calc(var(--i) * 45ms) var(--ease-out) backwards;
+}
+/* (beside its own transform, which the finger moves) */
+@keyframes kf-drop {
+  from {
+    translate: 0 -46px;
+    opacity: 0;
+  }
+}
+.kf-slip.is-back {
+  z-index: 3;
+  filter: brightness(0.86);
+}
+.kf-slip[data-gone] {
+  visibility: hidden;
+}
+.kf-mine {
+  z-index: 50;
+  perspective: 900px;
+  transition: transform 320ms var(--ease-out);
+}
+.kf-mine.is-following {
+  transition: none;
+}
+.kf-side {
+  position: absolute;
+  inset: 0;
+  border-radius: 40% / 9.6%;
+  background-size: 100% 100%;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 244, 220, 0.85),
+    0 26px 50px -12px rgba(0, 0, 0, 0.8);
+  backface-visibility: hidden;
+  transition: transform 260ms var(--ease-out);
+}
+.kf-side.is-front {
+  transform: rotateY(-180deg);
+}
+.kf-mine.is-up .kf-side.is-front {
+  transform: rotateY(0deg);
+}
+.kf-mine.is-up .kf-side.is-back {
+  transform: rotateY(180deg);
+}
+.kf-person {
+  z-index: 10;
+  width: 0;
+  height: 0;
+  transition: transform 420ms var(--ease-out);
+}
+.kf-person canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  transform: translateX(-50%);
+}
+.kf-person .kf-worn {
+  position: absolute;
+  left: 0;
+  height: auto;
+  transform: translateX(-50%);
+}
+.kf-person .kg-tag {
+  top: 6px;
+  transform: translateX(-50%);
+}
+.kf-crown {
+  height: auto;
+  transition: transform 240ms cubic-bezier(0.3, -0.2, 0.4, 1.2);
+}
+.kf-crown.is-down {
+  filter: drop-shadow(0 0 26px var(--kg-gold));
+}
+.kf-called,
+.kf-toss {
+  position: static;
+}
+.kf-called > .kf-person,
+.kf-called > .kf-plate {
+  animation: kf-in 420ms calc(500ms + var(--i) * 120ms) var(--ease-out) both;
+}
+.kf-plate {
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  min-width: 1.5em;
+  height: 2em;
+  padding: 0 0.26em;
+  border-radius: 0.46em;
+  background: linear-gradient(180deg, #fffdf6, #ffe7bd);
+  box-shadow:
+    inset 0 0 0 3px rgba(232, 48, 74, 0.6),
+    0 16px 26px -10px rgba(0, 0, 0, 0.7);
+  color: #d3143f;
+  font-weight: 900;
+}
+.kf-tossed {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  top: 0;
+  height: auto;
+  transform: translate(var(--to), var(--down));
+  animation: kf-toss 1250ms both;
+}
+@keyframes kf-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes kf-toss {
+  0% {
+    transform: translate(var(--x), var(--down)) rotate(0);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  50% {
+    transform: translate(var(--x), var(--y)) rotate(540deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+  }
+  100% {
+    transform: translate(var(--to), var(--down)) rotate(720deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-edict > .kg-scroll,
+  .kg-edict.is-slam .kg-seal,
+  .kg-keepit,
+  .kg-keep img,
+  .kf-called > *,
+  .kf-slip,
+  .kf-tossed {
+    animation: none;
+  }
+  .kg-canvas,
+  .kf-bg,
+  .kf-person,
+  .kf-crown,
+  .kf-mine,
+  .kf-side,
+  .kf-slip,
+  .kf-bg > img + img,
+  .kg-coin.is-pick {
+    transition: none;
+  }
+}
+
+/* ---------- a small phone ---------- */
+@media (max-width: 350px) {
+  .kg-heat .kg-chili {
+    display: none;
+  }
+  .kg-judge li > b {
+    flex-basis: 100%;
+  }
+  .kg-judge .btn {
+    flex: 1;
+  }
+}
+@media (max-height: 700px) {
+  .kg {
+    gap: var(--space-1);
+  }
+  .kg-says {
+    min-height: 66px;
+    gap: var(--space-1);
+    padding-top: var(--space-2);
+  }
+  .kg > .kg-window {
+    flex-basis: 140px;
+  }
+  .kg.is-net > .kg-window {
+    flex-basis: 118px;
+  }
+  .kg:is(.is-order, .is-judge) > .kg-window {
+    flex-basis: 84px;
+  }
+  .kg-say.is-big {
+    font-size: clamp(1.375rem, 7vw, 1.875rem);
+  }
+  .kg.is-order > .kg-says {
+    min-height: 0;
+  }
+  .kg.is-order .kg-hint {
+    display: none;
+  }
+  .kg-panel {
+    gap: var(--space-2);
+  }
+  .kg-offer {
+    grid-template-columns: 42px minmax(0, 1fr);
+    min-height: 56px;
+    padding-block: 5px;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+  .kg-offer .ui-art {
+    width: 42px;
+    height: 42px;
+  }
+  .kg-silk {
+    min-height: 96px;
+    gap: var(--space-1);
+    padding: 16px 20px 14px;
+  }
+  .kg-order {
+    font-size: 1.125rem;
+    line-height: 1.42;
+  }
+  .kg-amen {
+    display: none;
+  }
+  .kg-edict {
+    margin-inline: 7px;
+  }
+  .kg-edict.is-sealed .kg-silk {
+    padding: 14px 58px 14px 18px;
+  }
+  .kg-seal {
+    right: 10px;
+    width: 46px;
+    height: 46px;
+  }
+  .kg-edict[data-long] .kg-order {
+    font-size: 1.0625rem;
+    line-height: 1.4;
+  }
+  .kg-coin.is-pick {
+    width: 48px;
+    height: 48px;
+  }
+  .game-screen:has(.kg) .kg-dock .btn-lg {
+    min-height: 54px;
+    font-size: var(--text-md);
+  }
+}
+
+/* (the smallest iPhone in Safari, its bars showing) */
+@media (max-height: 600px) {
+  .kg > .kg-window {
+    flex-basis: 116px;
+  }
+  .kg.is-net > .kg-window {
+    flex-basis: 96px;
+  }
+  .kg:is(.is-order, .is-judge) > .kg-window {
+    flex-basis: 56px;
+  }
+  /* calling the numbers says what it is by itself, and so do the names of who won't */
+  .kg.is-order:has(.kg-numbers) > .kg-says,
+  .kg.is-judge .kg-tip {
+    display: none;
+  }
+  .kg-judge li {
+    padding-block: var(--space-1);
+  }
+}
+
+/* ---------- a laptop: the court fills it, the page's column has room for the bar's buttons ---------- */
+@media (min-width: 900px) and (min-height: 521px) {
+  .app:has(.game-screen .kg, .net-screen .kg) {
+    max-width: 760px;
+  }
+  .kg > :is(.kg-panel, .kg-edict, .kg-dock),
+  .game-actions > .kg-dock {
+    width: 100%;
+    max-width: 540px;
+    margin-inline: auto;
+  }
+  .game-screen:has(.kg) > .game-foot > .game-actions {
+    justify-content: center;
+  }
+}
+
+/* ---------- a phone on its side: the court on the left, the words and buttons on the right ---------- */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  :where(html:not([data-turned])) :is(.game-body, .net-body) > .kg.kg {
+    /* (the whole width, not the narrow column a game's words get) */
+    max-width: none;
+    margin-inline: 0;
+  }
+  :where(html:not([data-turned])) .kg {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-4);
+  }
+  :where(html:not([data-turned])) .kg > .kg-dock {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  :where(html:not([data-turned])) .kg > .kg-window {
+    grid-column: 1;
+    grid-row: 1 / 9;
+    margin-right: 0;
+  }
+  :where(html:not([data-turned])) .kg > .kg-says {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 0;
+    padding-top: var(--space-1);
+  }
+  /* (the court is on the left here: its corner's beside the words, not under them) */
+  :where(html:not([data-turned])) .kg .kg-keepit {
+    top: 0;
+    right: calc(100% + var(--space-4));
+  }
+  :where(html:not([data-turned])) .kg > :is(.kg-panel, .kg-edict) {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+  }
+  :where(html:not([data-turned])) .kg .kg-say {
+    font-size: 1.375rem;
+  }
+  :where(html:not([data-turned])) .game-screen:has(.kg) > .game-foot {
+    margin-left: calc(54% + var(--space-2));
+  }
+  .kg-court::before {
+    height: 72px;
+  }
+  .kg-court::after {
+    height: 56px;
+  }
+}
