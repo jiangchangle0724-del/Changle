@@ -5456,6 +5456,27 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   y.g("p0", "write", { ai: true, go: true, scene: scene({ title: { zh: "第三出", en: "The third" } }) });
   ok(y.view<V>("p1").phase === "reveal" && y.view<V>("p1").round === 2, "two acts were two acts");
 
+  // a table that all reads one language is written for in that alone: every phone says what it reads
+  const three = setup(3);
+  three.act("p0", { a: "start", game: "drama" });
+  three.g("p0", "config", { own: true });
+  const own = (p = "p0") => three.view<V>(p).own!;
+  ok(own().tongue === null && own().only === null, "nobody has said yet");
+  for (const p of ["p0", "p1"]) three.g(p, "speak", { lang: "zh" });
+  three.g("p2", "speak", { lang: "fr" });
+  ok(own().tongue === "zh" && own("p2").tongue === null && own().only === null, "not while one of them hasn't");
+  three.eng.setOnline("p2", false);
+  ok(own().only === "zh", "(a phone that's gone dark isn't waited for)");
+  three.eng.setOnline("p2", true);
+  three.g("p2", "speak", { lang: "zh" });
+  ok(own().only === "zh", "all in Chinese");
+  three.g("p1", "speak", { lang: "en" });
+  ok(own().only === null && own("p1").tongue === "en", "one switched to English: both, then");
+  // in English alone, an English line has room in both halves
+  const inEnglish = "The Raccoon Who Ate Grandpa's Birthday Cake";
+  three.g("p0", "writing", { on: true, title: { zh: inEnglish, en: inEnglish }, of: 12 });
+  ok(own("p1").writing!.title!.zh === inEnglish, "a title isn't cut short for being in English");
+
   // two people: one alone on stage, with three secrets
   const solo = DRAMA_SCENES.find((x) => x.id === "solo-parents-evening")!;
   const u = setup(2);

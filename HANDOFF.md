@@ -45,7 +45,12 @@ installs on its own. Node 22, as in CI.
 4. The rooms Worker's Cloudflare settings: root directory `/site`, no build command, deploy command
    `npx wrangler deploy -c worker/wrangler.jsonc`, build watch paths `site/worker/*`,
    `site/src/shared/*`, `site/src/data/*`, `site/src/i18n.ts`, `site/package-lock.json`. If the
-   worker starts bundling another file, add its path there. By hand, if ever needed:
+   worker starts bundling another file, add its path there. The apps' Workers watch their own folder
+   and what they share (set 2026-12-22): `site/worker/guard.ts` every one but MoneyLens;
+   `site/scripts/headers.mjs` too for 随便, 到此一游, 藏在人群里 and 一起跳; `site/src/lib/door.ts` and
+   `site/src/shared/doors.ts` too for 随便, 玩什么 and 温村好物; `site/src/account/google.ts` too for 随便.
+   An app that starts using another file of the site's needs that path added, or a change there isn't
+   deployed. (A merge of twenty commits or more builds every Worker, whatever it changed.) By hand, if ever needed:
    `cd site && npx wrangler login && npx wrangler deploy -c worker/wrangler.jsonc`, or on the
    owner's Windows PC `site/deploy/pc-deploy.cmd` (installs, builds, deploys the rooms Worker and
    uploads the site).
@@ -214,8 +219,34 @@ page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of 
 Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
 load and run (a Content-Security-Policy). The site's is `site/scripts/csp.ts`, written into
 `dist/_headers` by the build: something new from outside (a picture, a sound, an API) is let in there,
-and `node site/scripts/csp_check.mjs` opens every page and lists what was turned away. Each Worker sets
-its own on its page. Never load a script from another address without adding it there first.
+and `node site/scripts/csp_check.mjs` opens every page and lists what was turned away. An app beside the
+site writes its own in its build, with `site/scripts/headers.mjs` (`games/*/scripts`, `tools/suibian/scripts/build.mjs`);
+约时间, 温村好物, 玩什么 and MoneyLens set theirs in the Worker. Never load a script from another address without
+adding it there first.
+
+Every server has the same guard at its door, `site/worker/guard.ts`: how often one network may ask, before
+a room is woken (`mayPass` with the `ratelimits` in its `wrangler.jsonc`; each `namespace_id` is used once
+across changle.ca: 7301-7302 MoneyLens, 7401-7403 the rooms server, 7501-7516 the others), how fast a live
+line may talk (`Pace`), the keys to a room's seats (`SeatKeys`), how long a body may be (`smallBody`), and
+what an answer says of itself (`sealed`). A new Worker starts with it: copy how `games/hide-crowd` does.
+
+The back office can be locked with a passkey (`site/worker/passkeys.ts`; the owner adds one in 后台 →
+安全): from then on a sign-in alone opens none of it, on any phone, till his face or fingerprint has,
+once a day. `GET /api/me` says `owner: true, master: false` on a phone still locked: an app with pages
+for the owner (`tools/tuan`, `tools/events`) goes by `master`, and sends him to `/admin?next=<its
+page>`. Every key lost: the secret `PASSKEYS_OFF` = `1` on `changle-rooms` lets a fresh sign-in take the
+old key off and add a new one; then delete the secret. What's changed in the back office is written
+down there (这里做过的事).
+
+Signing in is an emailed code, or Google (`GOOGLE_SIGN_IN` in `site/src/config.ts`). Google sends people
+back to one address, 随便's (`/eat/auth/callback`), whose Worker holds the key; it hands who they are to
+the rooms server (the `SignIn` entrypoint, `site/worker/signIn.ts`), and `/signin` gets a code good once
+(`site/worker/googleIn.ts`). An app sends someone to sign in with `/signin?next=<its page>`: a page of
+changle.ca, never another site. The tools whose doors Steve can shut (后台 → 进门先登录) are in
+`site/src/shared/doors.ts`; which are shut now: `GET https://rooms.changle.ca/api/doors`. Each tool's front
+page asks as it opens (`site/src/lib/door.ts`), and a link somebody shared never does. A new account
+gives a nickname, an age and a gender (`src/shared/profile.ts`; both can be 不想说), and a birthday if they
+like, told once.
 
 A file of the site's that isn't there answers 404 and nobody keeps the answer (`site/scripts/postbuild.ts`,
 "Missing files"; `node site/scripts/missing_files_check.mjs` asks, the live site too). Until 2026-12-22 it answered
@@ -226,7 +257,7 @@ for everyone near that data centre. A page that arrives before the app's files l
 
 | App | Secrets (Cloudflare) | Other variables |
 | --- | --- | --- |
-| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_FAKE_TAG`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
+| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md), `PASSKEYS_OFF` (only when every passkey is lost, see above) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_FAKE_TAG`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
 | site front end | none | `VITE_ROOMS_URL` (local dev: where the rooms server is) |
 | 随便 (`tools/suibian`) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `GOOGLE_PLACES_KEY` | `ALLOW_TEST_SETTINGS` (tests only) |
 | 约时间 (`tools/when`) | none | `ALLOW_TEST_SETTINGS` (local and tests only: lifts the daily allowances) |
