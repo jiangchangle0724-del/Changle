@@ -49,12 +49,11 @@ const pages = ["index.html", "privacy.html", "terms.html"];
 for (const file of pages) await copyFile(`src/client/${file}`, `${out}/${file}`);
 for (const file of await readdir("src/client/pictures")) await copyFile(`src/client/pictures/${file}`, `${out}/${file}`);
 await copyFile("src/client/manifest.webmanifest", `${out}/manifest.webmanifest`);
-// What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only (the
-// one line written in the plain pages by its fingerprint). From elsewhere: Google's photos of a place.
-const lines = (await Promise.all(pages.map((file) => readFile(`src/client/${file}`, "utf8")))).flatMap((html) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]));
-const inline = [...new Set(lines)].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
-const more = { "script-src": inline, "img-src": ["https://*.googleusercontent.com"] };
-await writeFile("dist/client/_headers", (await readFile("src/client/_headers", "utf8")) + pageHeaders("/eat/*", { more, may: ["geolocation"] }));
+/** What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only. From elsewhere: Google's photos of a place. */
+async function said() {
+  const texts = await Promise.all(pages.map((file) => readFile(`${out}/${file}`, "utf8")));
+  await writeFile("dist/client/_headers", (await readFile("src/client/_headers", "utf8")) + pageHeaders("/eat/*", { pages: texts, more: { "img-src": ["https://*.googleusercontent.com"] }, may: ["geolocation"] }));
+}
 
 /** app.js → app.3f9c2a71.js, in every page: a phone keeps it until there's a new one, without asking. */
 async function named() {
@@ -67,10 +66,12 @@ async function named() {
 }
 
 if (watch) {
+  await said();
   await ctx.watch();
   console.log("watching…");
 } else {
   await ctx.rebuild();
   await ctx.dispose();
   await named();
+  await said();
 }

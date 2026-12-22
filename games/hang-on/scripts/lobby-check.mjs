@@ -42,6 +42,8 @@ async function context(options) {
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
+  // (something of the page's own that its policy turns away: scripts/headers.mjs)
+  page.on('console', m => m.text().includes('Content Security Policy') && errors.push(m.text()));
   return { ctx, page };
 }
 console.log(`Screenshots: ${out}`);

@@ -12,6 +12,7 @@ import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvPodium, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TrophyArt, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
+import { useBook } from "./book";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
 import { moodFaces, revealMoods } from "./moods";
@@ -46,6 +47,8 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const { zh } = useLang();
   const { seat, name, players } = useSeats();
   const { now } = useRoom();
+  // every scene's lines: they come once this screen is in
+  useBook(`${v.round}|${v.phase}`);
   // everyone on stage is a puppet in their role's costume (or their own drawn figure)
   const actors: Actor[] = v.cast.map((c) => {
     const s = seat(c.pid);

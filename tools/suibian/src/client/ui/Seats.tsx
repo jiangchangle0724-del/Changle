@@ -9,6 +9,13 @@ import { buzz, play } from "../motion";
 import { HEAD, MINE, seating } from "../seats";
 import { Avatar, atTable, memberName } from "./common";
 
+/** 骰子团子 across the table, on its own: nobody has sat down yet. */
+export const Across = ({ face }: { face: Face }) => (
+  <ul class="seats" aria-hidden="true">
+    <li class="seat" style={`--at:${HEAD}deg`}><span class="seat-in"><Mascot face={face} /></span></li>
+  </ul>
+);
+
 export function Seats({ v, face = "hi", tick, onMe, onEmpty }: {
   v: RoomView;
   face?: Face;

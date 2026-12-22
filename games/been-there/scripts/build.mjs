@@ -69,15 +69,6 @@ for (const kind of ["photos", "sounds", "map", "music", "3d"]) {
   for (const f of names) await copyFile(`src/client/media/${kind}/${f}`, `${out}/${kind}/${f}`);
   marks[kind] = markOf(...(await Promise.all(names.map((f) => readFile(`src/client/media/${kind}/${f}`)))));
 }
-// What a browser may keep, and how long. A file's address changes when what's in it does, so none of
-// these is ever out of date for longer than it takes to open the page (which is always asked for anew).
-await writeFile(
-  "dist/client/_headers",
-  [
-    ...["3d", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
-    ...["app.js", "app.css", "demo.js", "world3d.js", "globe.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
-  ].join("\n"),
-);
 /** The same stylesheet with the fonts inside it, for the single-file pages. */
 async function inlineCss() {
   let css = await appCss();
@@ -146,18 +137,24 @@ await writeFile(`${out}/licences.txt`, LICENCES);
 const licenceBlock = () => `<script type="text/plain" id="licences">${LICENCES.replace(/<\//g, "<\\/")}</script>`;
 
 /**
- * What the pages say of themselves to a browser (site/scripts/headers.mjs): their own scripts only, and
- * no other site may show them. From elsewhere: Apple's half-minute song previews; and WebAssembly, for
- * the 3D models' decoder. The demo is one file, so its script is let in by its fingerprint.
+ * The `_headers` file. How long a browser may keep each file: its address changes when what's in it
+ * does, so none of these is ever out of date for longer than it takes to open the page (which is always
+ * asked for anew). And what the pages say of themselves (site/scripts/headers.mjs): their own scripts
+ * only, and no other site may show them. From elsewhere: Apple's half-minute song previews; and
+ * WebAssembly, for the 3D models' decoder.
  */
-async function headers(demoScript) {
+async function headers() {
   const songs = ["https://itunes.apple.com", "https://audio-ssl.itunes.apple.com"];
   const more = { "script-src": ["'wasm-unsafe-eval'"], "connect-src": songs, "media-src": songs, "img-src": ["https://rooms.changle.ca"] };
-  const may = ["gyroscope", "accelerometer"];
-  const print = `'sha256-${createHash("sha256").update(demoScript).digest("base64")}'`;
-  const policyOf = (text) => text.split("\n").find((line) => line.startsWith("  Content-Security-Policy:"));
-  const demo = pageHeaders("/trip/demo", { more: { ...more, "script-src": [...more["script-src"], print] }, may });
-  await writeFile("dist/client/_headers", `${pageHeaders("/trip/*", { more, may })}/trip/demo\n  ! Content-Security-Policy\n${policyOf(demo)}\n`);
+  const pages = await Promise.all(["app.html", "demo.html"].map((f) => readFile(`${out}/${f}`, "utf8")));
+  await writeFile(
+    "dist/client/_headers",
+    [
+      ...["3d", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
+      ...["app.js", "app.css", "demo.js", "world3d.js", "globe.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
+      pageHeaders("/trip/*", { pages, more, may: ["gyroscope", "accelerometer"] }),
+    ].join("\n"),
+  );
 }
 
 // Inside a claude.ai artifact the page is wrapped for us and :root already clears the phone's
@@ -181,7 +178,6 @@ async function demo() {
   // Artifact page (the artifact service adds the document skeleton).
   const artifact = `<title>到此一游试玩版</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>${css}${ARTIFACT_CSS}</style>\n${body}\n`;
   await writeFile("dist/demo.artifact.html", artifact);
-  await headers(js);
   console.log(`dist/demo.html ${(html.length / 1024).toFixed(0)} KB, dist/demo.artifact.html ${(artifact.length / 1024).toFixed(0)} KB`);
 }
 
@@ -220,6 +216,7 @@ const pages = () => ({ ...common, define: defines(), entryPoints: { app: "src/cl
 const writePages = async () => {
   await page("app.html", "app.js");
   await page("demo.html", "demo.js");
+  await headers();
 };
 if (watch) {
   await writePages();

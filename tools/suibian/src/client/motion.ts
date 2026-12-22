@@ -1,3 +1,5 @@
+import { options } from "preact";
+
 /** Small, disposable moves. The server's state and the voting rules never depend on motion. */
 export const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -42,6 +44,57 @@ export function play(el: HTMLElement, move: string, end?: (name: string) => void
   el.addEventListener("animationcancel", cancel);
   running.set(el, clean);
   return clean;
+}
+
+/** What `change` sets is on the page when this returns, not a moment later. */
+export function drawNow(change: () => void) {
+  const later = options.debounceRendering;
+  options.debounceRendering = (render) => render();
+  try {
+    change();
+  } finally {
+    options.debounceRendering = later;
+  }
+}
+
+/** Which slide is the latest: an older one's timer or end must not touch a newer one. */
+let slides = 0;
+
+/**
+ * `change` draws another screen, which slides in the way an iPhone pushes one, or, going back, slides
+ * away (Steve, 2026-12-02: Apple's style). The View Transitions API where the browser has it, never with
+ * reduced motion. The bar and the dock stay where they are (their own view-transition-name in styles.css).
+ */
+export function slide(way: "forward" | "back", change: () => void) {
+  const doc = document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<void>; ready: Promise<void> } };
+  if (!doc.startViewTransition || reduced() || document.hidden) return drawNow(change);
+  const root = document.documentElement;
+  const mine = ++slides;
+  root.dataset.nav = way;
+  let drawn = false;
+  let timer = 0;
+  const draw = () => {
+    clearTimeout(timer);
+    if (drawn) return;
+    drawn = true;
+    // The browser takes its picture of the new screen right after this.
+    drawNow(change);
+  };
+  const clear = () => {
+    if (mine === slides) delete root.dataset.nav;
+  };
+  try {
+    const move = doc.startViewTransition(draw);
+    // A transition the browser drops (the window resized, the phone turned) still shows the new screen.
+    move.ready.catch(() => {});
+    move.finished.then(clear, clear);
+  } catch {
+    draw();
+    clear();
+  }
+  // Never hold the page back, whatever the browser does.
+  timer = window.setTimeout(draw, 1000);
+  if (drawn) clearTimeout(timer);
 }
 
 /** Only the first six blocks travel; subsequent arrivals are quiet fades. */

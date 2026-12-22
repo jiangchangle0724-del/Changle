@@ -66,12 +66,12 @@ export const prefs = {
   set lang(v: Lang) {
     set("sb.lang", v);
   },
-  /** The last starting point and range, so the host doesn't pick them every time. */
-  get start(): { center: Center; range: RangeId } | null {
+  /** Where and how far last time, so the host doesn't pick them every time. `v`: 2 since an area means all of it (2026-12-21). */
+  get start(): { center: Center; range: RangeId; v?: number } | null {
     return json("sb.start");
   },
   set start(v: { center: Center; range: RangeId } | null) {
-    set("sb.start", JSON.stringify(v));
+    set("sb.start", JSON.stringify(v && { ...v, v: 2 }));
   },
   /** The last table this phone ate with, to ask how it was (a signed-in phone's is kept with the account). */
   get last(): { code: string; name: string; at: number } | null {
