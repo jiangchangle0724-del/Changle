@@ -99,12 +99,14 @@ function Keep({ kept, onClose }: { kept: Kept | null; onClose: () => void }) {
 
   const took = async (file: File | undefined) => {
     if (!file) return;
+    const before = made;
     setMade(undefined);
     try {
       const { photoOf } = await import("./edictPicture");
       setPhoto(await photoOf(file));
     } catch {
-      setMade(null);
+      // (not a picture this phone can open: what was there stays)
+      setMade(before);
     }
   };
 
