@@ -28,7 +28,10 @@
   --foot: calc(var(--sb) + max(8px, var(--pad) - var(--sb)));
   position: fixed;
   inset: 0;
+  /* (`clip` where it's known: what's hidden can still be scrolled, by a script or by a browser bringing
+     what was tapped into view, and a window on its way out made the page 50 px longer) */
   overflow: hidden;
+  overflow: clip;
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
@@ -1710,12 +1713,12 @@ html:has(.game) {
   color: #dcdaf0;
   font-size: 1.6rem;
 }
-.counts {
+.steppers {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.count {
+.stepper {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 46px 22px 46px;
   align-items: center;
@@ -1728,30 +1731,30 @@ html:has(.game) {
   white-space: nowrap;
 }
 @media (max-width: 420px) {
-  .count {
+  .stepper {
     grid-template-columns: minmax(0, 1fr) 44px 20px 44px;
     padding-left: 13px;
     font-size: 0.84rem;
   }
-  .count:lang(en) {
+  .stepper:lang(en) {
     font-size: 0.76rem;
     letter-spacing: -0.02em;
   }
 }
 @media (max-width: 359px) {
-  .count {
+  .stepper {
     grid-template-columns: minmax(0, 1fr) 40px 18px 40px;
     padding-left: 11px;
   }
-  .count:lang(en) {
+  .stepper:lang(en) {
     font-size: 0.68rem;
   }
 }
-.count b {
+.stepper b {
   font: 700 1.1rem/1 var(--ui);
   text-align: center;
 }
-.count button {
+.stepper button {
   height: 46px;
   padding: 0;
   border: 0;
@@ -1761,10 +1764,10 @@ html:has(.game) {
   font: 600 1.35rem/1 var(--font);
   cursor: pointer;
 }
-.count button:active {
+.stepper button:active {
   transform: scale(0.92);
 }
-.count button:disabled {
+.stepper button:disabled {
   background: none;
   color: var(--dim);
   cursor: default;
@@ -1976,10 +1979,10 @@ html:has(.game) {
   .lobby-card .teams b {
     margin-top: 2px;
   }
-  .count {
+  .stepper {
     height: 46px;
   }
-  .count button {
+  .stepper button {
     height: 42px;
   }
   .btn.big {

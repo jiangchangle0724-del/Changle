@@ -98,6 +98,13 @@ export const HelpIcon = (p: P) => (
     <path d="M12 16.6v.1" stroke-width="2.6" />
   </Icon>
 );
+/** Sound: a loudspeaker. */
+export const SoundIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 10v4h3.200l4.300 3.600V6.400L7.200 10z" />
+    <path d="M15 9.300a4 4 0 0 1 0 5.400M17.800 6.800a7.600 7.600 0 0 1 0 10.400" />
+  </Icon>
+);
 /** Full screen: four corners. */
 export const FullIcon = (p: P) => (
   <Icon {...p}>

@@ -153,7 +153,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
           )}
         </ul>
         {demo && (
-          <div class="counts">
+          <div class="steppers">
             <Count
               label={t("countPeople")}
               n={people.length}
@@ -252,7 +252,7 @@ function LangButton() {
 /** How many of something, with a button either side. */
 function Count({ label, n, less, more, lessLabel, moreLabel }: { label: string; n: number; less?: () => void; more?: () => void; lessLabel: string; moreLabel: string }) {
   return (
-    <div class="count">
+    <div class="stepper">
       <span>{label}</span>
       <button type="button" aria-label={lessLabel} disabled={!less} onClick={less}>
         −

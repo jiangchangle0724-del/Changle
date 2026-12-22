@@ -463,7 +463,7 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
       const q = (s: string) => document.querySelector(s);
       const pop = q(".quizpop:not(.settling)");
       return {
-        over: !!q("main.over"),
+        over: !!q(".game.finale"),
         quiz: !!pop && pop.getAttribute("data-state") === "ask" && !pop.getAnimations().some((x) => x.playState === "running"),
         auction: !!q('.playwin[data-open="1"] .decide.auction'),
         roll: !!q('.playwin[data-open="1"] .decide[data-kind="roll"]:not(.waiting)') && !q(".settling") && !q(".ride"),

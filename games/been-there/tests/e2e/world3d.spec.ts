@@ -4,7 +4,7 @@
 // software being slow anyway.)
 import { devices, expect, test } from "@playwright/test";
 import { stride } from "../../src/client/stride";
-import { closeAll, createRoom, joinWithTeam, newPhone, tap, track, watch, type Phone } from "./phones";
+import { closeAll, createRoom, joinWithTeam, newPhone, openMenu, tap, track, watch, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -110,7 +110,7 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   await expect.poll(leanNow, { timeout: 15_000 }).toBeCloseTo(38, 0);
 
   // Off in the settings: the 2D tokens are back, and the drawn faces.
-  await p.page.getByRole("button", { name: "设置" }).click();
+  await openMenu(p);
   await p.page.getByText("立体棋盘和真人旅行者").click();
   await p.page.keyboard.press("Escape");
   await expect(p.page.locator(".boardwrap.w3d")).toHaveCount(0, {
@@ -206,9 +206,9 @@ test("自己走完，电脑队也一口气走过六格：每帧都在圈上，�
   await p.page.goto("/trip/demo");
   test.skip(!(await p.page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))), "this browser has no WebGL2");
   // Leave one computer team, so the next throw can't cut its walk short.
-  const remove = p.page.getByRole("button", { name: "去掉" }).last();
-  await remove.click();
-  await remove.click();
+  const fewer = p.page.getByRole("button", { name: "少一个电脑队" });
+  await fewer.click();
+  await fewer.click();
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
   await expect(p.page.locator(ROLL)).toBeVisible();
@@ -497,8 +497,9 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
     .locator("nav.tabs")
     .getByRole("button", { name: "我的" })
     .click();
-  await p.page.locator(".p-mine .deed", { hasText: "开普敦" }).getByRole("button").click();
-  await p.page.locator(".p-mine .deed-open").getByRole("button", { name: /^盖房/ }).click();
+  const card = p.page.locator(".p-mine .deed", { hasText: "开普敦" }).getByRole("button");
+  if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
+  await p.page.locator(".p-mine .deed-open").getByRole("button", { name: /^盖在这里/ }).click();
   await expect.poll(town, { timeout: 15_000 }).toEqual({ 1: 3, 3: 3, 8: 1 });
   expect(p.errors).toEqual([]);
 });
@@ -601,7 +602,7 @@ test("立体棋盘中间的地球：升起来，平面地图让开；有队飞�
   expect(flew, `a flight flown on the globe (${JSON.stringify(await globe())})`).toBe(true);
   await expect.poll(async () => (await globe())?.flying, { timeout: 15_000 }).toBe(false);
   // Off in the settings: the flat map is back.
-  await p.page.getByRole("button", { name: "设置" }).click();
+  await openMenu(p);
   await p.page.getByText("立体棋盘和真人旅行者").click();
   await p.page.keyboard.press("Escape");
   await expect(p.page.locator(".boardwrap.globe3d")).toHaveCount(0, { timeout: 10_000 });

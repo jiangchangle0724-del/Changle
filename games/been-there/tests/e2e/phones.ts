@@ -133,6 +133,12 @@ export async function joinWithTeam(p: Phone, code: string) {
   await expect(p.page.locator(".teams li.mine b")).toHaveText(p.name.slice(0, 16));
 }
 
+/** Open 设置 in a game. (What's asked is put away first, if it's up: the bar is under it.) */
+export async function openMenu(p: Phone) {
+  if (await p.page.locator('.playwin:not(.bare)[data-open="1"]').count()) await p.page.locator(".playwin-x").click();
+  await p.page.locator(".menu-btn").click();
+}
+
 /** Open the lobby's 玩法设置 (on the host's phone), change something in it, and close it. */
 export async function withRules(host: Phone, change: (sheet: Locator) => Promise<void>) {
   await host.page.getByRole("button", { name: /^(玩法设置|Game rules)$/ }).click();

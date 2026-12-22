@@ -60,7 +60,7 @@ async function build(page: Page, at: 1 | 3, next: number) {
   // (its card opens what can be done there)
   const card = sheet.locator(".deed", { hasText: CITY[at] }).getByRole("button");
   if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
-  await sheet.locator(".deed-open").getByRole("button", { name: /^盖房/ }).click();
+  await sheet.locator(".deed-open").getByRole("button", { name: /^盖在这里/ }).click();
   const bldg = page.locator(`.roundboard .bldg[data-at="${at}"]`);
   if (next >= 5) await expect(bldg).toHaveClass(/\bhotel\b/);
   else await expect(bldg.locator(".b-front")).toHaveCount(next);

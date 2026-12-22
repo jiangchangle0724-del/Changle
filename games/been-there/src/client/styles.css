@@ -5858,11 +5858,9 @@ h2.departures {
 .samba-full.over {
   animation: samba-out 0.6s ease both;
 }
-/* The ready card: under the top bar (Samba.tsx sets its top) and under the sheets, so the menu stays in
-   reach while the team gets ready (the sound may still be off). Its Start button is the one thing here
-   that takes a tap. */
+/* The ready card: the whole phone, as the dance is. What takes a tap here is its Start button, and the
+   sound's when it's off. */
 .samba-full.ready {
-  z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -5899,6 +5897,24 @@ h2.departures {
   margin-top: 6px;
   font-size: 1.15rem;
 }
+.samba-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--moon);
+  font: 600 0.95rem/1 var(--font);
+  cursor: pointer;
+}
+.samba-sound svg {
+  width: 20px;
+  height: 20px;
+}
 .samba-auto {
   min-height: 1.4em;
   color: var(--haze);
@@ -5929,7 +5945,7 @@ h2.departures {
     width: min(44vw, 80vh);
   }
   .samba-full.ready .samba-fig {
-    grid-row: 1 / span 5;
+    grid-row: 1 / span 6;
     width: min(32vw, 60vh);
     margin: 0;
   }
