@@ -272,24 +272,57 @@ export function Line({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boo
   );
 }
 
+/** the video over the whole TV: how long before a song ends the next one is shown */
+const NEXT_S = 22;
+
 /**
- * The video over the whole TV: a song coming on says its name and whose it is at the bottom left for a
- * few seconds, as a music channel does. One dedicated has its own card (GiftCard.tsx).
+ * The video over the whole TV (唱歌模式, or asked for): a song coming on says its name and whose it is at
+ * the bottom left for a few seconds, as a music channel does; near its end, whose comes next at the
+ * bottom right, so whoever sings it is ready. The code to scan is up in the corner for both: someone who
+ * came late has it a few times a song. One dedicated has its own card as it comes on (GiftCard.tsx).
  */
-export function TitleCard({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (pid: string) => string }) {
+export function OverVideo({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boolean; nameOf: (pid: string) => string }) {
+  const { now } = useRoom();
   const h = headOf(v, zh);
-  const fresh = useFresh(v);
+  const fresh = useFresh(v) || !h.on;
+  const place = usePlace(v, now, 1000);
+  const d = v.deck;
+  const next = d.up && d.up.id !== h.r?.id ? d.up : (reqOrder(d.reqs, d.reqOn ?? {}, now())[0] ?? null);
+  const ending = h.on && !d.paused && !!place?.len && place.len - place.at < NEXT_S;
   const r = h.r;
-  if (!r || (!fresh && h.on) || (h.on && (r.to || r.note || r.bday))) return null;
+  const own = h.on && !!r && !!(r.to || r.note || r.bday);
   return (
-    <div key={r.id} className="tvx-card" role="status">
-      <Record yt={h.yt} name={h.title} spin large />
-      <span>
-        <small>{callOf(r, zh, nameOf)}</small>
-        <b>{h.title}</b>
-        {h.artist && <span>{h.artist}</span>}
-      </span>
-    </div>
+    <>
+      {(fresh || ending) && (
+        <div className="tvx-corner">
+          <Qr code={code} />
+          <span>
+            <small>{L(zh, "扫码点歌", "Scan to pick")}</small>
+            <b className="tabular">{code}</b>
+          </span>
+        </div>
+      )}
+      {fresh && r && !own && (
+        <div key={r.id} className="tvx-card" role="status">
+          <Record yt={h.yt} name={h.title} spin large />
+          <span>
+            <small>{callOf(r, zh, nameOf)}</small>
+            <b>{h.title}</b>
+            {h.artist && <span>{h.artist}</span>}
+          </span>
+        </div>
+      )}
+      {ending && next && (
+        <div key={next.id} className="tvx-card is-next" role="status">
+          <Cover yt={next.yt} name={next.text ?? "♪"} />
+          <span>
+            <small>{next.sing ? L(zh, "下一位准备", "Get ready") : L(zh, "下一首", "Up next")}</small>
+            <b>{next.sing ? nameOf(next.by) : (next.text ?? L(zh, "一首歌", "A song"))}</b>
+            <span>{next.sing ? (next.text ?? "") : callOf(next, zh, nameOf)}</span>
+          </span>
+        </div>
+      )}
+    </>
   );
 }
 

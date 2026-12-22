@@ -40,7 +40,7 @@ import "../../styles/dj-remote.css";
 import "../../styles/dj-tv.css";
 import { useDjNames } from "./names";
 import { useTint } from "./tint";
-import { Ambient, FileScreen, headOf, IdleScene, Line, NowStrip, tintStyle, TitleCard } from "./tv/Stage";
+import { Ambient, FileScreen, headOf, IdleScene, Line, NowStrip, OverVideo, tintStyle } from "./tv/Stage";
 import { TossLayer } from "./tv/Toss";
 import { appleTouch } from "./device";
 import { holdNewVersion } from "../../lib/freshness";
@@ -349,7 +349,7 @@ export default function TvDj({ v }: { v: DjView }) {
 
   return (
     <div
-      className={`dj-stage tvx is-${stage} is-scene-${scene} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${tint ? "is-tinted" : ""} ${boiling ? "is-boil" : ""} ${tools ? "is-tools" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`}
+      className={`dj-stage tvx is-${stage} is-scene-${scene} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${tint ? "is-tinted" : ""} ${boiling ? "is-boil" : ""} ${tools ? "is-tools" : ""} ${covered ? "is-covered" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`}
       style={tintStyle(tint)}
       ref={root}
     >
@@ -429,8 +429,8 @@ export default function TvDj({ v }: { v: DjView }) {
         />
       )}
       {/* a song file a phone sent, whole, in this page's own sound */}
-      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} zh={zh} nameOf={nameOf} done={(id) => g("songdone", { id })} />}
-      {live && v.deck && v.phase !== "end" && covered && <TitleCard v={v} zh={zh} nameOf={nameOf} />}
+      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
+      {live && v.deck && v.phase !== "end" && covered && <OverVideo v={v} code={code} zh={zh} nameOf={nameOf} />}
       {/* 甩表情 and 全场沸腾 (Dec 21) */}
       {v.phase !== "end" && <TossLayer v={v} zh={zh} nameOf={nameOf} fires={fires} light={light} covered={covered} onBoil={onBoil} />}
       {/* 弹幕 from the phones, across everything (the video too) */}

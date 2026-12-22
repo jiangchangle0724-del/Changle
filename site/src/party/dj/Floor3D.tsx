@@ -13,17 +13,20 @@ type Clock = {
 };
 
 /** How tall one stands along the front of the stage, by how many there are (the stage's pixels); bigger with no song on. */
-const tallFor = (n: number, roomy: boolean) => (n <= 4 ? (roomy ? 176 : 126) : n <= 6 ? (roomy ? 158 : 122) : n <= 8 ? (roomy ? 140 : 114) : 88);
+const tallFor = (n: number, roomy: boolean) => (n <= 4 ? (roomy ? 176 : 126) : n <= 6 ? (roomy ? 158 : 122) : n <= 8 ? (roomy ? 140 : 114) : roomy ? 92 : 79);
 /** more than this many: two rows, the back one on a step */
 const ONE_ROW = 8;
-/** from the box's foot up to the floor they stand on: room for their names */
-const FOOT = 60;
+/** from the box's foot up to the floor they stand on: room for their names (smaller ones in two rows) */
+const footFor = (two: boolean) => (two ? 47 : 60);
 
 /**
  * Where one's tags go, in the floor's own pixels: the name under its feet (over its head for the back
  * row), and the top of its head, for what it says and its flames.
  */
 type Tag = { id: string; x: number; y: number; head: number; px: number; back: boolean };
+
+/** what stands high on a head */
+const TALL = new Set<Prop>(["crown", "hat", "bunny", "star", "santa", "cap"]);
 
 /** How the floor turned out, for the checks (dj_floor3d_check.py). */
 type Is = "trying" | "watching" | "on" | "software" | "none" | "slow" | "failed";
@@ -271,7 +274,7 @@ export function Floor3D({
           const wide = Math.max(1, front.length);
           // (shoulder to shoulder with a little air, closer when there are many)
           const gap = Math.min(2.05, (w - 40) / px / wide);
-          const rise = two ? 0.62 : 0;
+          const rise = two ? 0.6 : 0;
           const deep = two ? 1.5 : 0;
           const put = (row: SeatView[], y: number, z: number) =>
             row.forEach((s, j) => {
@@ -289,7 +292,8 @@ export function Floor3D({
             edge.scale.set(across, 0.035, 0.03);
             edge.position.set(0, rise, -deep + 0.66);
           }
-          // the camera: one unit as many pixels as they're tall, the floor's line `FOOT` up from the foot
+          // the camera: one unit as many pixels as they're tall, the floor's line `foot` up from the foot
+          const foot = footFor(two);
           camera.aspect = w / hh;
           const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
           const dist = hh / px / (2 * tan);
@@ -304,7 +308,7 @@ export function Floor3D({
             camera.lookAt(0, look, 0);
             camera.updateProjectionMatrix();
             camera.updateMatrixWorld();
-            look += (hh - FOOT - at(0, 0, 0).y) / px;
+            look += (hh - foot - at(0, 0, 0).y) / px;
           }
           renderer.setSize(w, hh);
           seen.rows = two ? 2 : 1;
@@ -313,9 +317,10 @@ export function Floor3D({
             list.map((s) => {
               const b = bots.get(s.id)!;
               const up = back.includes(s);
-              const head = at(b.to.x, b.to.y + 1.22, b.to.z);
-              const foot = at(b.to.x, b.to.y, b.to.z + 0.45);
-              return { id: s.id, x: foot.x, y: up ? head.y : foot.y, head: head.y, px, back: up };
+              // (over what it wears: ears and hats go up a good third more)
+              const head = at(b.to.x, b.to.y + (TALL.has(b.prop!) ? 1.5 : 1.26), b.to.z);
+              const toe = at(b.to.x, b.to.y, b.to.z + 0.45);
+              return { id: s.id, x: toe.x, y: up ? head.y : toe.y, head: head.y, px, back: up };
             }),
           );
         };
@@ -475,7 +480,7 @@ export function Floor3D({
         if (!s) return null;
         return (
           <div key={tg.id} data-tag={tg.id} className={`dj-f3-tag ${tg.back ? "is-back" : ""} ${s.on ? "" : "is-away"}`} style={{ left: tg.x, top: tg.y, ["--tc" as string]: colorOf(s) }}>
-            <NameTag s={s} host={host} small={tg.px < 110} />
+            <NameTag s={s} host={host} small={tg.px < 100} />
             <Over id={tg.id} says={says} flames={flames} up={tg.y - tg.head} px={tg.px} />
           </div>
         );

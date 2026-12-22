@@ -635,8 +635,15 @@
   left: 330px;
   z-index: 13;
 }
+.tvx .dj-floor {
+  align-items: stretch;
+}
 .tvx .dj-row {
-  gap: clamp(10px, calc(var(--fig-h) * 0.22), 40px);
+  justify-content: space-evenly;
+  gap: 0;
+}
+.tvx .dj-row.is-back {
+  padding: 0 70px;
 }
 .tvx .dj-row.is-back {
   margin-bottom: -46px;
@@ -761,7 +768,80 @@
   transform-origin: 100% 100%;
 }
 
-/* the video over the whole TV: the song's name at the foot for a few seconds */
+/* someone away sleeps where they stand */
+.is-away .tvx-over::before,
+.is-away .tvx-over::after {
+  content: "z";
+  position: absolute;
+  bottom: -26px;
+  left: 34px;
+  color: var(--color-text);
+  font: 900 24px / 1 var(--font-display);
+  animation: tvx-z 2.8s linear infinite;
+}
+.is-away .tvx-over::after {
+  font-size: 33px;
+  animation-delay: -1.4s;
+}
+@keyframes tvx-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 12px) rotate(-8deg);
+  }
+  30%,
+  60% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(26px, -44px) rotate(12deg);
+  }
+}
+
+/* the video over the whole TV: the song's name at the foot for a few seconds, the next one's near its
+   end, the code to scan up in the corner with both */
+.dj-stage.tvx.is-covered {
+  /* (the dancer over the video: no beam or pool of light round her) */
+  --beam-k: 0;
+}
+.tvx-corner {
+  position: absolute;
+  top: 34px;
+  right: 34px;
+  z-index: 43;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px 12px 12px;
+  border-radius: 30px;
+  background: rgba(7, 4, 12, 0.84);
+  pointer-events: none;
+  animation: tvx-in 500ms linear both;
+}
+.tvx-corner .tvx-qr {
+  width: 124px;
+  height: 124px;
+  padding: 10px;
+  border-radius: 20px;
+}
+.tvx-corner > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tvx-corner small {
+  color: var(--color-text-2);
+  font-size: 23px;
+  font-weight: 700;
+}
+.tvx-corner b {
+  color: var(--color-text);
+  font: 900 34px / 1 var(--font-display);
+}
+/* (the dancer goes up there while someone sings: left of her) */
+.dj-stage.is-sing .tvx-corner {
+  right: 300px;
+}
 .tvx-card {
   position: absolute;
   bottom: 56px;
@@ -777,6 +857,27 @@
   pointer-events: none;
   animation: tvx-rise 700ms var(--ease-out) both;
   --rec: 170px;
+}
+.tvx-card.is-next {
+  right: 40px;
+  bottom: 40px;
+  left: auto;
+  max-width: 760px;
+  gap: 22px;
+  padding: 16px 44px 16px 16px;
+  border-radius: 34px;
+}
+.tvx-card.is-next .djx-cover {
+  width: 118px;
+  height: 118px;
+  border-radius: 24px;
+  font-size: 44px;
+}
+.tvx-card.is-next b {
+  font-size: 44px;
+}
+.tvx-card.is-next > span:last-child > span {
+  font-size: 25px;
 }
 .tvx-card > span:last-child {
   display: flex;
@@ -971,6 +1072,13 @@
 .tvx .dk-chips {
   top: 34px;
 }
+.tvx .dj-coach-svg {
+  translate: 0 -18px;
+}
+/* (in from the edge, so a step to the side stays on the screen) */
+.dj-stage.tvx:not(.is-sing) .dj-coach.is-over {
+  left: 40px;
+}
 .dj-stage.is-sing.tvx .dk-chips {
   top: 124px;
 }
@@ -988,6 +1096,8 @@
     transition: none;
   }
   .tvx-disc-turn,
+  .is-away .tvx-over::before,
+  .is-away .tvx-over::after,
   .du-eyes,
   .tvx-say.dk-chip,
   .tvx-now .djx-record,
