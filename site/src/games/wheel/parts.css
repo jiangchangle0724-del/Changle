@@ -211,3 +211,22 @@
     transition: none;
   }
 }
+
+/* a phone held sideways: the wheel on the left, the card or the names on the right (landscape.css
+   puts every game's big picture there); the wheel moves over when they come */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  :is(.game-body, .net-body):has(> .wheel-stage) {
+    position: static;
+    justify-content: center;
+  }
+  .wheel-over {
+    position: relative;
+    flex: none;
+  }
+  .wheel-stage {
+    min-height: 0;
+  }
+  .wheel-toast {
+    bottom: 0;
+  }
+}

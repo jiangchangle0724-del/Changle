@@ -1,6 +1,6 @@
 import { bus, burst, clap, crash, ctxTimeAt, duck, kick, midiHz, note, snare, strike, tone, voice, type Bus } from "../../lib/audio/engine";
 import { sfx } from "../../lib/sfx";
-import type { Turn } from "./spin";
+import type { Turn } from "../../shared/wheelSpin";
 
 /**
  * 命运转盘's own sounds, made here like the rest of the party's (lib/audio): nothing to download. The

@@ -1,4 +1,4 @@
-import type { Ring } from "./spin";
+import type { Ring } from "../../shared/wheelSpin";
 
 /**
  * 命运转盘 · the disc's face, painted once on a canvas whenever the slices change: the 3D wheel wears

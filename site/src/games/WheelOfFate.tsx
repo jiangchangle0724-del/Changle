@@ -1,22 +1,24 @@
-import { ChevronDown, Pencil, Shuffle } from "lucide-react";
+import { ChevronDown, Shuffle } from "lucide-react";
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
-import { DEFAULT_SLICES, sliceLabel, type Slice } from "../data/wheel";
+import { DEFAULT_SLICES, sliceLabel, widthOf, type Slice } from "../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { UI } from "../i18n";
-import { countLanding, emptyStats, SliceEditor, wheelName, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
+import { countLanding, emptyStats, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
 import { Wheel } from "./wheel/engine";
 import { colorsFor, facesOf, slicesOf, soundOf } from "./wheel/looks";
 import { GoButton, spinWords, WheelAsk, WheelCard, WheelToast } from "./wheel/parts";
+import { isSame, loadMine, readWheel, refresh, storeMine, wheelName } from "./wheel/presets";
+import { GiftSheet, WheelShop } from "./wheel/Shop";
 import { wheelSfx } from "./wheel/sound";
-import { ringOf } from "./wheel/spin";
-import { WheelStage } from "./wheel/Stage";
+import { ringOf, SHOW } from "../shared/wheelSpin";
+import { useSideways, WheelStage } from "./wheel/Stage";
 import "./wheel.css";
 
 const KEY = "lazysusan.wheel.v2";
@@ -45,7 +47,7 @@ const keep = (key: string, value: string) => {
 function loadSlices(): Slice[] {
   try {
     const parsed = JSON.parse(kept(KEY) ?? "null") as Slice[] | null;
-    if (Array.isArray(parsed) && parsed.length >= 2) return parsed;
+    if (Array.isArray(parsed) && parsed.length >= 2) return refresh(parsed);
   } catch {
     /* defaults */
   }
@@ -56,9 +58,6 @@ function loadSlices(): Slice[] {
 function decksFor(heat: Heat) {
   return { truths: new Deck(TRUTHS.filter((p) => p.heat === heat)), dares: new Deck(DARES.filter((p) => p.heat === heat)) };
 }
-
-/** How long the wheel shows off what it landed on before the penalty, the card or the names come by themselves (ms). */
-const SHOW = 1250;
 
 type Kept = {
   slices: Slice[];
@@ -76,15 +75,16 @@ type Kept = {
   doer?: string;
 };
 
-export function WheelOfFate({ onBack }: { onBack: () => void }) {
+/** `gift`: a wheel someone sent this phone, from the link's ?c=. */
+export function WheelOfFate({ onBack, gift }: { onBack: () => void; gift?: string }) {
   return (
     <Resume<Kept> game="wheel" version={1}>
-      {(saved) => <WheelGame onBack={onBack} saved={saved} />}
+      {(saved) => <WheelGame onBack={onBack} saved={saved} sent={gift} />}
     </Resume>
   );
 }
 
-function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
+function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | null; sent?: string }) {
   const { players, ui, tr, lang, sound, family } = useStore();
   const zh = lang === "zh";
   const still = useReducedMotion() ?? false;
@@ -94,8 +94,14 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [heatSet, setHeat] = useState<Heat>(() => saved?.heat ?? (kept(HEAT_KEY) === "2" ? 2 : 1));
   // a family table only ever gets the mild cards, whatever was set before
   const heat: Heat = family ? 1 : heatSet;
-  const [doer] = useState<Doer>(() => (kept(WHO_KEY) === "fate" ? "fate" : "self"));
+  const [doer, setDoer] = useState<Doer>(() => (kept(WHO_KEY) === "fate" ? "fate" : "self"));
   const [editing, setEditing] = useState(false);
+  /** each new wheel put on turns the disc over to it */
+  const [coat, setCoat] = useState(0);
+  const [gift, setGift] = useState(() => {
+    const g = sent ? readWheel(sent) : null;
+    return g && !isSame(g.slices, slices) ? g : null;
+  });
 
   /** the slice it stopped on, until its turn is over */
   const [result, setResult] = useState<Slice | null>(saved?.result ?? null);
@@ -145,8 +151,8 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   }, [slices, heatSet, doer]);
 
   /* ---------- the wheel ---------- */
-  const [wheel] = useState(() => new Wheel(ringOf(slices.map(() => 1))));
-  const side = names ? "who" : "what";
+  const [wheel] = useState(() => new Wheel(ringOf(slices.map(widthOf))));
+  const side = names ? "who" : `what${coat}`;
   const faces = names ? facesOf(names.list) : slicesOf(slices, label);
   // the disc is on its way back to the hand: nothing decided, nothing open
   const free = !inFlight && !result && !picking && !prompt && !names && !stamped;
@@ -221,12 +227,31 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
   // the first time on this phone: the disc stirs by itself now and then, so the hand knows it turns
   useEffect(() => {
-    if (taught || !free || still || editing) return;
+    if (taught || !free || still || editing || gift) return;
     const id = window.setInterval(() => {
       if (wheel.state.k === "rest") wheel.fling(150, performance.now(), true);
     }, 4200);
     return () => window.clearInterval(id);
-  }, [taught, free, still, editing, wheel]);
+  }, [taught, free, still, editing, gift, wheel]);
+
+  const wearWheel = (list: Slice[]) => {
+    if (isSame(list, slices)) return;
+    // (once the sheet is out of the way, so the disc is seen turning over)
+    window.setTimeout(() => {
+      setSlices(list);
+      setFront(0);
+      setAgain(false);
+      setCoat((n) => n + 1);
+      if (sound) wheelSfx.over();
+    }, 240);
+  };
+  const giftOver = () => {
+    setGift(null);
+    // the link has done its work: a reload doesn't ask again (the sheet's own step back in the history comes first)
+    window.setTimeout(() => {
+      if (location.search.includes("c=")) history.replaceState(history.state, "", location.pathname);
+    }, 500);
+  };
 
   /* ---------- what it means ---------- */
   /** the one the second spin stopped on, until the show is over */
@@ -350,6 +375,8 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
   /* ---------- the screen ---------- */
   const close = inFlight || showing || picking || !!prompt || !!names;
+  const sideways = useSideways();
+  useEffect(() => wheel.makeRoom(sideways && (picking || !!prompt)), [wheel, sideways, picking, prompt]);
   const words = spinWords(lang, me?.name, again);
 
   const actions = prompt ? (
@@ -393,17 +420,17 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       onPenaltyDone={penalty.done}
       roster={{ turn: me?.id }}
       actions={actions}
-      right={{ icon: Pencil, label: zh ? "改转盘" : "Edit the wheel", onClick: () => free && setEditing(true) }}
       recap={<WheelRecap stats={stats} lang={lang} />}
     >
       <WheelPulse color={tint} on={showing && result?.id === "all" && !names && !still} />
       <WheelStage
         wheel={wheel}
         slices={faces}
+        sizes={names ? undefined : slices.map(widthOf)}
         side={side}
         front={names ? 0 : front}
-        hand={free && !editing}
-        covered={stamped || editing}
+        hand={free && !editing && !gift}
+        covered={stamped}
         className={close ? "is-close" : ""}
         label={zh ? `转盘，${slices.length} 格：${slices.map(label).join("、")}` : `A wheel of ${slices.length}: ${slices.map(label).join(", ")}`}
         onPoke={() => {
@@ -454,19 +481,15 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         ) : null}
       </AnimatePresence>
 
-      <SliceEditor
-        open={editing}
-        onClose={() => setEditing(false)}
-        slices={slices}
-        heat={heatSet}
-        onSave={(list, h) => {
-          setSlices(list);
-          setFront(0);
-          setHeat(h);
+      <WheelShop open={editing} onClose={() => setEditing(false)} slices={slices} onUse={wearWheel} heat={heatSet} onHeat={setHeat} doer={doer} onDoer={setDoer} />
+      <GiftSheet
+        gift={gift}
+        onClose={giftOver}
+        onUse={(list, name) => {
+          if (name && !loadMine().some((w) => isSame(w.slices, list))) storeMine([{ id: `w${Date.now()}`, name, slices: list, heat: heatSet }, ...loadMine()]);
+          wearWheel(list);
+          giftOver();
         }}
-        onReset={() => setSlices(DEFAULT_SLICES)}
-        toSlice={(s) => s}
-        newSlice={() => ({ id: `custom-${Date.now()}`, kind: "custom", label: { zh: "新惩罚", en: "New penalty" } })}
       />
     </GameShell>
   );

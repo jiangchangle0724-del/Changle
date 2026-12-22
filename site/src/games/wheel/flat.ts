@@ -1,6 +1,6 @@
-import { BULBS, OUTER, type Painter } from "./engine";
+import { BULBS, OUTER, type Look, type Painter } from "./engine";
 import type { Spot } from "./face";
-import type { Ring } from "./spin";
+import type { Ring } from "../../shared/wheelSpin";
 
 /**
  * 命运转盘 drawn flat, on a 2D canvas: the same wheel, the same size, in the same place as the one in
@@ -46,7 +46,8 @@ function drop(g: CanvasRenderingContext2D, w: number, up: number, down: number) 
   g.closePath();
 }
 
-export function createFlat(canvas: HTMLCanvasElement): Painter {
+/** `bare`: only the wheel, nothing behind it (the little ones in the shop). */
+export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
   const g = canvas.getContext("2d")!;
   let W = 1;
   let H = 1;
@@ -90,6 +91,17 @@ export function createFlat(canvas: HTMLCanvasElement): Painter {
     g.arc(0, 0, r, a0, a1);
   };
 
+  /* the light behind, and the party out of focus */
+  const backdrop = (look: Look) => {
+    g.globalAlpha = Math.min(1, look.glow);
+    g.drawImage(glowOf(look.glowOf === null ? gel : (tint[look.glowOf] ?? gel)), -2.35, -2.35, 4.7, 4.7);
+    for (let i = 0; i < LAMPS; i++) {
+      const l = lampAt[i];
+      g.globalAlpha = 0.2 + 0.08 * Math.sin(look.t * 0.5 + l.p * 2);
+      g.drawImage(lamps[i % lamps.length], l.x + 0.1 * Math.sin(look.t * 0.11 + l.p) - l.s / 2, l.y + 0.08 * Math.cos(look.t * 0.09 + l.p * 1.3) - l.s / 2, l.s, l.s);
+    }
+  };
+
   return {
     resize(w, h, dpr) {
       W = w;
@@ -129,27 +141,19 @@ export function createFlat(canvas: HTMLCanvasElement): Painter {
       const k = look.near;
       const at = (a: number, b: number) => a + (b - a) * k;
       const R = at(pr / OUTER, H * NEAR_R);
-      const cx = at(px, W / 2);
+      const cx = at(px, W * (0.5 - 0.25 * look.aside));
       const cy = at(py, H * NEAR_Y);
       const base = () => g.setTransform(ratio * R, 0, 0, ratio * R, cx * ratio, cy * ratio);
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = 1;
       g.clearRect(0, 0, canvas.width, canvas.height);
 
-      /* the light behind, and the party out of focus */
       base();
-      g.globalAlpha = Math.min(1, look.glow);
-      g.drawImage(glowOf(look.glowOf === null ? gel : (tint[look.glowOf] ?? gel)), -2.35, -2.35, 4.7, 4.7);
-      for (let i = 0; i < LAMPS; i++) {
-        const l = lampAt[i];
-        g.globalAlpha = 0.2 + 0.08 * Math.sin(look.t * 0.5 + l.p * 2);
-        g.drawImage(lamps[i % lamps.length], l.x + 0.1 * Math.sin(look.t * 0.11 + l.p) - l.s / 2, l.y + 0.08 * Math.cos(look.t * 0.09 + l.p * 1.3) - l.s / 2, l.s, l.s);
-      }
+      if (!bare) backdrop(look);
       g.globalAlpha = 1;
 
       /* the disc */
-      const metal = gold();
-      const over = Math.cos(look.flip * Math.PI);
+      const metal = gold();      const over = Math.cos(look.flip * Math.PI);
       g.fillStyle = "#140d38";
       circle(1.03);
       g.fill();

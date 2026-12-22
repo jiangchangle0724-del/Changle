@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
 import { wants3d } from "../../party/limbo/scene3d/gl";
 import { OUTER, Wheel, type Painter } from "./engine";
 import { paintFace, type Spot } from "./face";
 import { createFlat } from "./flat";
 import { here, hostPic, picture, toyPic, type StageSlice } from "./pictures";
-import { near, ringOf, type Ring } from "./spin";
+import { near, ringOf, type Ring } from "../../shared/wheelSpin";
 import type { World } from "./world";
 import "./stage.css";
 
@@ -72,6 +72,20 @@ export type StageProps = {
   className?: string;
   children?: ReactNode;
 };
+
+const SIDEWAYS = "(orientation: landscape) and (max-height: 520px) and (pointer: coarse)";
+/** The phone is held sideways: what comes up over the wheel comes up beside it instead (styles/landscape.css). */
+export function useSideways() {
+  const [on, setOn] = useState(() => typeof window !== "undefined" && window.matchMedia(SIDEWAYS).matches);
+  useEffect(() => {
+    const m = window.matchMedia(SIDEWAYS);
+    const f = () => setOn(m.matches);
+    f();
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+  return on;
+}
 
 export function WheelStage({ wheel, slices, sizes, side = "", front, hand, covered = false, label, zoom = 1, onPoke, className = "", children }: StageProps) {
   const box = useRef<HTMLDivElement>(null);

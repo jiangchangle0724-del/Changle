@@ -1,5 +1,5 @@
 import type { Spot } from "./face";
-import { DISC, mod, near, turn, under, type Ring, type Turn } from "./spin";
+import { DISC, MIN_TRAVEL, mod, near, turn, under, type Ring, type Turn } from "../../shared/wheelSpin";
 
 /**
  * 命运转盘 · the wheel's own clock. It knows where the disc is (under a finger, coasting back from a
@@ -19,6 +19,8 @@ export type Look = {
   bend: number;
   /** how far in the eye is: 0 the whole wheel, 1 up close to the flapper */
   near: number;
+  /** up close, how far the flapper has moved over to the left, making room for what comes up on the right: 0 to 1 */
+  aside: number;
   /** the eye's own small sway, -1 to 1 each way */
   swayX: number;
   swayY: number;
@@ -67,6 +69,28 @@ export type Painter = {
 /** the whole wheel with its frame, in disc radii */
 export const OUTER = 1.2;
 
+/** A wheel that just stands there, all its bulbs on (the little ones in the shop). */
+export const restingLook = (turned: number): Look => ({
+  turned,
+  speed: 0,
+  bend: 0,
+  near: 0,
+  aside: 0,
+  swayX: 0,
+  swayY: 0,
+  bulbs: new Float32Array(BULBS).fill(0.8),
+  lit: null,
+  pop: 0,
+  glow: 0,
+  glowOf: null,
+  flip: 0,
+  squash: 0,
+  lean: 0,
+  up: 0,
+  mood: "idle",
+  t: 0,
+});
+
 export type Mood = "idle" | "blink" | "left" | "right" | "wave" | "cheer" | "dizzy" | "wow";
 
 export type Cue = {
@@ -82,8 +106,6 @@ export type Cue = {
   flipped?: () => void;
 };
 
-/** Less than this and the hand only nudged the wheel: a nudge decides nothing (the same rule online). */
-export const MIN_TRAVEL = 270;
 /** A finger's speed counts for a bit more than it is, so a normal flick is a good spin. */
 const LIFT = 1.45;
 const TOP_SPEED = 2300;
@@ -178,6 +200,7 @@ export class Wheel {
 
   private flap = new Ringing(0, 0, 900, 17);
   private near = new Follow(0, 0, 0.42);
+  private beside = new Follow(0, 0, 0.16);
   private popped = new Ringing(0, 0, 150, 13);
   private litK = new Follow(0, 0, 0.09);
   private litI: number | null = null;
@@ -346,6 +369,11 @@ export class Wheel {
     this.litK.to = 0;
     this.popped.to = 0;
   }
+  /** A card or the names are up on the right (a phone held sideways, the big screen): the wheel makes room. */
+  makeRoom(on: boolean) {
+    this.beside.to = on ? 1 : 0;
+    if (this.still) this.beside.jump(this.beside.to);
+  }
   /** Bring the eye back out to the whole wheel. */
   away() {
     this.near.to = 0;
@@ -390,6 +418,7 @@ export class Wheel {
       this.charging ||
       this.charge > 0 ||
       this.near.moving ||
+      this.beside.moving ||
       this.popped.moving ||
       this.litK.moving ||
       this.flap.moving ||
@@ -502,6 +531,7 @@ export class Wheel {
       speed,
       bend: this.flap.x,
       near: this.near.step(dt),
+      aside: this.beside.step(dt),
       swayX: sway * Math.sin(t * 0.42),
       swayY: sway * Math.sin(t * 0.31 + 1),
       bulbs: this.bulbs,

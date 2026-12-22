@@ -48,6 +48,7 @@ import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/dat
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
 import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
+import { SHOW as WHEEL_SHOW } from "../src/shared/wheelSpin";
 import { SONG_ROWS } from "../src/data/songs";
 import { CAT_BIT, decoysFor, DEFAULT_POOL, fourTitles, fromRow, inPool, moodOf, pickSong, poolSize, samePool, singersOf } from "../src/shared/songs";
 import { SPECIALS } from "../src/data/songPools";
@@ -96,6 +97,11 @@ function setup(n: number) {
   };
   const pens = () => events.filter((e): e is PenaltyEvent => e.k === "penalty");
   return { eng, ids, act, g, view, advance, events, pens };
+}
+
+/** 命运转盘: the wheel stops, shows what it stopped on, and what that means begins. */
+function wheelLands(t: ReturnType<typeof setup>) {
+  t.advance(t.view<Extract<GameView, { id: "wheel" }>>("p0").revealAt - clock + WHEEL_SHOW + 20);
 }
 
 function test(name: string, fn: () => void) {
@@ -1949,7 +1955,7 @@ test("dice + wheel", () => {
   t.act("p0", { a: "start", game: "wheel" });
   t.act("p0", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
   ok(t.view<Extract<GameView, { id: "wheel" }>>("p1").phase === "spinning", "wheel spinning");
-  t.advance(2500);
+  wheelLands(t);
   const last = t.pens().slice(-1)[0];
   ok(last && last.kind === "everyone" && last.who.length === 3, "everyone drinks slice");
 });
@@ -1963,12 +1969,12 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   const wv = () => one.view<V<"wheel">>("p0");
   const pick = wv().slices.findIndex((x) => x.id === "pick");
   one.act("p0", { a: "spin", scope: "wheel", index: pick, delta: 720, duration: 1 });
-  one.advance(1500);
+  wheelLands(one);
   ok(wv().phase === "result" && one.pens().slice(-1)[0]?.who.join() === "p0", `wheel alone: pick one is the spinner's sip (${wv().phase})`);
   one.g("p0", "next");
   const nb = wv().slices.findIndex((x) => x.id === "neighbors");
   one.act("p0", { a: "spin", scope: "wheel", index: nb, delta: 720, duration: 1 });
-  one.advance(1500);
+  wheelLands(one);
   ok(wv().phase === "result" && one.pens().slice(-1)[0]?.who.join() === "p0", "wheel alone: neighbours is the spinner's sip");
 
   // the host rewords 喝一杯 and 真心话: the words change, what the slices do doesn't
@@ -1980,20 +1986,20 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   const full = v().slices.findIndex((x) => x.id === "full");
   ok(full >= 0 && v().slices[full].kind === "drink" && v().slices[full].label.zh === "喝一杯啤酒", "wheel: the reworded glass keeps its id and kind");
   t.act("p0", { a: "spin", scope: "wheel", index: full, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   const glass = t.pens().slice(-1)[0];
   ok(glass?.kind === "full" && glass.who.join() === "p0" && glass.note?.zh === "喝一杯啤酒", `wheel: 喝一杯啤酒 still costs the glass, in the table's words (${glass?.kind} ${glass?.note?.zh})`);
   t.g("p0", "next");
   const truth = v().slices.findIndex((x) => x.id === "truth");
   t.act("p1", { a: "spin", scope: "wheel", index: truth, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   ok(v().phase === "prompt" && v().promptKind === "truth" && !!v().prompt, "wheel: 说实话 still deals a truth card");
   t.g("p1", "done");
   t.g("p1", "next");
 
   // 重置 while a result is on the screen: back to the spin, not an empty result
   t.act("p2", { a: "spin", scope: "wheel", index: 0, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   ok(v().phase === "result", "wheel: a sip shows as a result");
   t.g("p0", "reset");
   ok(v().phase === "spin" && v().result === null && v().turn === "p2" && v().slices[1].label.zh === "喝一杯", `wheel: reset mid-result goes back to p2's spin (${v().phase})`);
@@ -2008,7 +2014,7 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   const spicyDares = new Set(DARES.filter((p) => p.heat === 2).map((p) => p.zh));
   for (let n = 0; n < 4; n++) {
     t.act("p2", { a: "spin", scope: "wheel", index: dare, delta: 720, duration: 1 });
-    t.advance(1500);
+    wheelLands(t);
     ok(v().phase === "prompt" && !!v().prompt && spicyDares.has(v().prompt!.zh), `wheel: spicy deals a spicy dare (${v().prompt?.zh})`);
     t.g("p2", "done");
     t.g("p2", "next");
@@ -2020,7 +2026,7 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   t.g("p0", "slices", { slices: [...v().slices, { id: "task", kind: "custom", label: { zh: "学猫叫三声", en: "Meow three times" } }] });
   const task = v().slices.findIndex((x) => x.id === "task");
   t.act("p2", { a: "spin", scope: "wheel", index: task, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   const said = t.pens().slice(-1)[0];
   ok(task >= 0 && said?.say?.zh === "学猫叫三声" && said.who.join() === "p2" && !said.note, `wheel: a written slice lands as its own words (${said?.say?.zh})`);
   seed = diceWere;
@@ -7643,12 +7649,12 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   w.act("p0", { a: "penalty", text: PEN });
   w.act("p0", { a: "start", game: "wheel" });
   w.act("p0", { a: "spin", scope: "wheel", index: 0, delta: 900, duration: 2 }); // "sip"
-  w.advance(2500);
+  wheelLands(w);
   let last = w.pens().slice(-1)[0];
   ok(last?.kind === "sip" && last.note?.zh === "自己罚" && last.note.en === "You", `a sip slice is "you take the penalty" (${last?.note?.zh})`);
   w.g("p0", "next");
   w.act("p1", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
-  w.advance(2500);
+  wheelLands(w);
   last = w.pens().slice(-1)[0];
   ok(last?.kind === "everyone" && last.note?.zh === "全桌罚", `the whole table slice (${last?.note?.zh})`);
   ok(w.view<V<"wheel">>("p0").slices[0].label.zh === "喝一口", "the slices themselves are kept: each phone words them");
@@ -7719,7 +7725,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   const plain = setup(3);
   plain.act("p0", { a: "start", game: "wheel" });
   plain.act("p0", { a: "spin", scope: "wheel", index: 0, delta: 900, duration: 2 });
-  plain.advance(2500);
+  wheelLands(plain);
   ok(plain.pens().slice(-1)[0]?.note?.zh === "喝一口", "drinking table: a sip");
   plain.act("p0", { a: "start", game: "rogue" });
   plain.g("p1", "wc");
@@ -7812,7 +7818,7 @@ test("just watching: the players are the ring and every list; a watcher is never
   t.act("p0", { a: "start", game: "wheel" });
   const slot = t.view<V<"wheel">>("p0").slices.findIndex((x) => x.id === "pick");
   t.act("p0", { a: "spin", scope: "wheel", index: slot, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   ok(slot >= 0 && t.view<V<"wheel">>("p0").phase === "pick", "wheel: landed on pick someone");
   const p1Before = pensFor("p1");
   t.g("p0", "pick", { target: "p2" });

@@ -8,7 +8,8 @@
  *
  * Angles are degrees, clockwise. The flapper is at 0, the top. Only + - * / and square roots are used
  * on the way (every browser gives the same digits for those), so one fling is one landing on every
- * phone. No DOM here: tests/wheel.test.ts runs it as it is.
+ * phone, on the big screen, and in the rooms server, which works out for itself where it stopped
+ * (shared/engine/games/wheel.ts). No DOM here: tests/wheel.test.ts runs it as it is.
  */
 
 /** Where the slices are on the disc, clockwise from the middle of the first one. */
@@ -199,4 +200,25 @@ export function turn(ring: Ring, from: number, speed: number, feel: Feel = DISC)
       return { turned: kept[i] + (kept[i + 1] - kept[i]) * p, speed: speeds[i] + (speeds[i + 1] - speeds[i]) * p, bend: bends[i] + (bends[i + 1] - bends[i]) * p };
     },
   };
+}
+
+/** Less than this and the hand only nudged the wheel: a nudge decides nothing. */
+export const MIN_TRAVEL = 270;
+
+/** The disc takes this long to turn over to its other side, with a breath before it spins again (ms). */
+export const TURN_OVER = 1050;
+/** How long the wheel shows what it stopped on before what it means begins (ms). */
+export const SHOW = 1250;
+
+/**
+ * A speed that stops on slice `index` when the disc starts from `from`: for a phone that says where
+ * its wheel stopped and not how hard it was flung (one still on an older page). `rand` is 0 to 1.
+ */
+export function speedTo(ring: Ring, from: number, index: number, rand: () => number): number {
+  let speed = 0;
+  for (let i = 0; i < 400; i++) {
+    speed = 1100 + 700 * rand();
+    if (turn(ring, from, speed).index === index) return speed;
+  }
+  return speed;
 }

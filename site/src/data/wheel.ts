@@ -1,6 +1,17 @@
 import type { T } from "../i18n";
 
-export type Slice = { id: string; label: T; kind: "drink" | "safe" | "truth" | "dare" | "again" | "custom" };
+export type Slice = {
+  id: string;
+  label: T;
+  kind: "drink" | "safe" | "truth" | "dare" | "again" | "custom";
+  /** how wide it is next to the others: left out, 1 */
+  w?: number;
+};
+
+/** The three widths a slice can have. */
+export const WIDTHS = { small: 0.55, normal: 1, big: 1.7 } as const;
+/** A slice's width, whatever a link or an old phone says. */
+export const widthOf = (s: { w?: number }) => (s.w === WIDTHS.small || s.w === WIDTHS.big ? s.w : 1);
 
 const s = (id: string, zh: string, en: string, kind: Slice["kind"] = "drink"): Slice => ({ id, label: { zh, en }, kind });
 

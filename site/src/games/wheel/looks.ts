@@ -21,10 +21,15 @@ export function colorsFor(n: number): string[] {
 export type Toy = "sip" | "two" | "full" | "pick" | "neighbors" | "all" | "safe" | "truth" | "dare" | "again" | "star" | "sing" | "animal" | "praise" | "squat" | "mimic" | "joke" | "dance" | "photo";
 const BUILT_IN = new Set<string>(["sip", "two", "full", "pick", "neighbors", "all", "safe", "truth", "dare", "again"]);
 const TASKS: Record<string, Toy> = { "task-sing": "sing", "task-animal": "animal", "task-compliment": "praise", "task-squats": "squat", "task-impersonate": "mimic", "task-joke": "joke" };
+/** the toys a thing to do can have */
+export const OWN_TOYS: readonly Toy[] = ["star", "sing", "dance", "joke", "mimic", "animal", "praise", "photo", "squat"];
 
 export function toyOf(s: Pick<Slice, "id" | "kind">): Toy {
   if (BUILT_IN.has(s.id)) return s.id as Toy;
   if (TASKS[s.id]) return TASKS[s.id];
+  // one the table made: its toy is in its id (own-sing-3)
+  const own = /^own-([a-z]+)/.exec(s.id)?.[1] as Toy | undefined;
+  if (own && OWN_TOYS.includes(own)) return own;
   if (s.kind === "truth" || s.kind === "dare" || s.kind === "safe" || s.kind === "again") return s.kind;
   return "star";
 }
