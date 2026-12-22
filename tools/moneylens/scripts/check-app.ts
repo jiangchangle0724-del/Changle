@@ -3509,8 +3509,9 @@ try {
     const demoSourceCount = await demo.locator(".line-head").count();
     await demo.getByRole("button", { name: /^「.+」的每一笔$/ }).click();
     await title(demo, "流水").waitFor();
+    // (every month of it: the month goes once the merchant's own lines are there)
+    await demoOnly.locator(".ledger-only-month").waitFor({ state: "detached" });
     await demoOnly.locator(".hint").getByText(/^\d+ 笔$/).waitFor();
-    assert.equal(await demoOnly.locator(".ledger-only-month").count(), 0);
     assert.ok(await demo.locator(".line-head").count() > demoSourceCount);
     await screen(demo, "demo-merchant-lines-zh");
     await demo.goBack();
