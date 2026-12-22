@@ -3,7 +3,7 @@
 // Run with `npx tsx --test tests/minutes.test.ts`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { atTime, best, cleanTimes, counted, eatLink, mealLabel, mealTime, meet, MIN_SPAN, reason, resultText, resultWords, spanLabel, tally, toIcs, whenLabel } from "../src/engine";
+import { atTime, best, cleanTimes, counted, eatLink, mealTime, meet, MIN_SPAN, reason, resultText, resultWords, spanLabel, tally, toIcs, whenLabel } from "../src/engine";
 import { entriesOf } from "../src/engine/minutes";
 import type { Answers, Person, Times } from "../src/engine";
 import { EventRoom, memoryStore } from "../src/room/event";
@@ -169,7 +169,6 @@ test("the calendar, the words for the group and the meal start at the minutes th
   );
   assert.equal(mealTime("eve", at(19, 30)), "19:30");
   assert.equal(mealTime("dawn", at(1, 5)), "01:05");
-  assert.equal(mealLabel("eve", "en", at(19, 30)), "7:30 p.m.");
-  assert.match(eatLink({ code: "abcdefgh", day: SAT, part: "eve", from: at(19, 30), coming: 3 }), /&time=19%3A30&/);
-  assert.match(eatLink({ code: "abcdefgh", day: SAT, part: "eve", coming: 3 }), /&time=18%3A30&/, "no minutes: dinner at 18:30");
+  assert.match(eatLink({ day: SAT, part: "eve", from: at(19, 30) }), /&time=19%3A30&/);
+  assert.match(eatLink({ day: SAT, part: "eve" }), /&time=18%3A30&/, "no minutes: dinner at 18:30");
 });

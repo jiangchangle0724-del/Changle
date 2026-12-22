@@ -118,10 +118,8 @@ test("a weekend, from the home page to the ticket, on two phones", async ({ brow
   await expect(sheet(host).locator(".words-text")).toHaveText(/^"玩桌游"\nThe time is set: \w{3}, \w{3} \d+, evening\. 2 of 2 free\. See the link for details\.\n/);
   await closeSheet(host);
 
-  // on to 随便 with the day, dinner time and who can come: the host only, so one gathering opens one table
-  await host.getByRole("button", { name: "去哪吃" }).click();
-  await expect(sheet(host).getByRole("link", { name: "去随便开一桌" })).toHaveAttribute("href", `/eat/?from=when&code=${code}&date=${days[0]}&time=18%3A30&occasion=friends&people=2`);
-  await closeSheet(host);
+  // on to 随便 with the day and dinner time, in one tap: the host only, so one gathering opens one table
+  await expect(host.getByRole("link", { name: "去哪吃" })).toHaveAttribute("href", `/eat/?from=when&date=${days[0]}&time=18%3A30&occasion=friends`);
   await guest.getByRole("button", { name: "去哪吃" }).click();
   await expect(sheet(guest)).toContainText("等发起人");
   await expect(sheet(guest).locator("a")).toHaveCount(0);
@@ -315,11 +313,8 @@ test("inside WeChat the page says how to get out; an Android phone goes to Googl
   await expect(host.locator(".set-stuck")).toHaveCount(0);
   await host.getByRole("button", { name: "加到日历" }).click();
   await expect(host.locator(".set-stuck")).toContainText("在浏览器打开");
-  // and 随便 can't sign anyone in there: a note, and its link to copy
-  await host.getByRole("button", { name: "去哪吃" }).click();
-  await expect(sheet(host).locator(".note")).toContainText("微信里不能用 Google 登录");
-  await expect(sheet(host).getByRole("button", { name: "复制随便的链接" })).toBeVisible();
-  await closeSheet(host);
+  // 随便 opens there as anywhere (it needs no sign-in for that since 2026-12-21)
+  await expect(host.getByRole("link", { name: "去哪吃" })).toHaveAttribute("href", /^\/eat\/\?from=when&date=/);
   // passing it on there: copy the words, or WeChat's own menu
   await host.getByRole("button", { name: "发到群里" }).click();
   await expect(sheet(host).getByRole("button", { name: "复制，发到群里" })).toBeVisible();

@@ -242,11 +242,11 @@ else Google Calendar with the event filled in; the other of the two is the link 
 WeChat neither opens, so there the button says how to get to a browser. Without minutes the event runs
 for the slot's usual hours (`PART_HOURS`: the evening goes in as 18:00 to 22:00).
 
-**Where to eat** goes on to 随便 (changle.ca/eat). Only a host gets the link, so one gathering opens one
-table. It carries what is known: `/eat/?from=when&code=<code>&date=2026-11-21&time=18:30&occasion=friends&people=7`
-(`src/engine/after.ts` has the meal times). 随便 doesn't read these yet, so the page also says which day
-and time to pick there. 随便 plans meals for a week: for a day further off, the button waits. **What to
-play** goes to 开席, the site's home page.
+**Where to eat** goes straight on to 随便 (changle.ca/eat), which opens on the day and the meal's time:
+`/eat/?from=when&date=2026-11-21&time=18:30&occasion=friends` (`src/engine/after.ts` has the meal times).
+Only a host gets the link, so one gathering opens one table; everyone else is told to wait for the
+table's link. 随便 plans meals for a week: for a day further off, it says from when. **What to play** goes
+to 开席, the site's home page.
 
 ### Time
 

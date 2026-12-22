@@ -3,17 +3,20 @@
 // back, the hours and the whole choice.
 import { CalendarClock, Gamepad2, Utensils } from "lucide-preact";
 import { useState } from "preact/hooks";
-import { addDays, dayLabel, EAT_DAYS_AHEAD, eatLink, eatWhen, mealLabel } from "../../engine";
+import { addDays, dayLabel, EAT_DAYS_AHEAD, eatLink, eatWhen } from "../../engine";
 import { t } from "../i18n";
-import { CopyButton, inWeChat, Sheet, useLang } from "./common";
+import { Sheet, useLang } from "./common";
 import type { View } from "./view";
 
 const icon = { size: 26, strokeWidth: 2, "aria-hidden": true, focusable: "false" } as const;
 
 /** `onStarts` and `onTime`: not there where a time has no hours (a half day, a whole day). */
-export function After({ view, host, coming, onStarts, onTime, onReopen }: { view: View; host: boolean; coming: number; onStarts?: () => void; onTime?: () => void; onReopen: () => void }) {
+export function After({ view, host, onStarts, onTime, onReopen }: { view: View; host: boolean; onStarts?: () => void; onTime?: () => void; onReopen: () => void }) {
   useLang();
   const [eating, setEating] = useState(false);
+  const { day, part, from } = view.state.settled!;
+  // the host opens the table in 随便, which starts from this day and time (the minutes, where it was set to them)
+  const eat = host && eatWhen(day, view.today) === "open" ? eatLink({ day, part, from }) : null;
   return (
     <section class="next">
       <h2>{t("afterTitle")}</h2>
@@ -24,10 +27,17 @@ export function After({ view, host, coming, onStarts, onTime, onReopen }: { view
             {t("startTitle")}
           </button>
         )}
-        <button type="button" class="tile" onClick={() => setEating(true)}>
-          <Utensils {...icon} />
-          {t("afterEat")}
-        </button>
+        {eat ? (
+          <a class="tile" href={eat}>
+            <Utensils {...icon} />
+            {t("afterEat")}
+          </a>
+        ) : (
+          <button type="button" class="tile" onClick={() => setEating(true)}>
+            <Utensils {...icon} />
+            {t("afterEat")}
+          </button>
+        )}
         <a class="tile" href="/">
           <Gamepad2 {...icon} />
           {t("afterPlay")}
@@ -45,49 +55,20 @@ export function After({ view, host, coming, onStarts, onTime, onReopen }: { view
           </button>
         </p>
       )}
-      {eating && <EatSheet view={view} host={host} coming={coming} onClose={() => setEating(false)} />}
+      {eating && <EatSheet view={view} host={host} onClose={() => setEating(false)} />}
     </section>
   );
 }
 
 /**
- * Where to eat: the host opens a table in 随便, so one gathering doesn't end up with several, and
- * everyone votes there. 随便 plans a week ahead at most, and doesn't read what the link carries
- * yet, so this says what to pick there.
+ * Where to eat, for whoever can't go on yet: guests wait for the host's table, so one gathering
+ * doesn't end up with several; and 随便 plans a week ahead at most.
  */
-function EatSheet({ view, host, coming, onClose }: { view: View; host: boolean; coming: number; onClose: () => void }) {
+function EatSheet({ view, host, onClose }: { view: View; host: boolean; onClose: () => void }) {
   const lang = useLang();
-  const { day, part, from } = view.state.settled!;
-  const when = eatWhen(day, view.today);
-  // a time set to the minute: the meal starts when it does
-  const eat = eatLink({ code: view.state.code, day, part, from, coming });
   return (
-    <Sheet
-      title={t("afterEat")}
-      onClose={onClose}
-      footer={
-        host && when === "open" ? (
-          <a class="btn btn-ink btn-block btn-lg" href={eat}>
-            {t("eatGo")}
-          </a>
-        ) : undefined
-      }
-    >
-      {!host ? (
-        <p class="lead">{t("eatWait")}</p>
-      ) : when === "later" ? (
-        <p class="lead">{t("eatLaterNote", { day: dayLabel(addDays(day, -EAT_DAYS_AHEAD), lang) })}</p>
-      ) : (
-        <>
-          <p class="lead">{t("eatPick", { when: dayLabel(day, lang), time: mealLabel(part, lang, from) })}</p>
-          {inWeChat() && (
-            <>
-              <p class="note">{t("eatWeChat")}</p>
-              <CopyButton text={`${location.origin}${eat}`} label={t("eatCopy")} />
-            </>
-          )}
-        </>
-      )}
+    <Sheet title={t("afterEat")} onClose={onClose}>
+      <p class="lead">{host ? t("eatLaterNote", { day: dayLabel(addDays(view.state.settled!.day, -EAT_DAYS_AHEAD), lang) }) : t("eatWait")}</p>
     </Sheet>
   );
 }

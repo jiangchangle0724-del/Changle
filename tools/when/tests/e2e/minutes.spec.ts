@@ -95,9 +95,7 @@ test("part of an evening: by keys, by dragging, by typing; kept, shown, and the 
   for (const page of [host, guest]) await expect(page.locator(".ticket-hours")).toHaveText("19:30–20:30");
   // (Vancouver is UTC−7 all year)
   expect(await (await request.get(calendarFile(p.code))).text()).toMatch(/DTSTART:\d{8}T023000Z\r\nDTEND:\d{8}T033000Z\r\n/);
-  await host.getByRole("button", { name: "去哪吃" }).click();
-  await expect(sheet(host).locator("a")).toHaveAttribute("href", /&time=19%3A30&/);
-  await host.keyboard.press("Escape");
+  await expect(host.getByRole("link", { name: "去哪吃" })).toHaveAttribute("href", /&time=19%3A30&/);
 
   // the host moves it: earlier than Steve can come, and the sheet says so before it's set
   await host.getByRole("button", { name: "改几点到几点" }).click();

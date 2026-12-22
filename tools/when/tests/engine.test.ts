@@ -166,7 +166,7 @@ test("many maybes are counted, not listed", () => {
 // ---------- once the time is set ----------
 
 test("the words to paste back into the group chat", async () => {
-  const { eatLink, eatWhen, mealLabel, mealTime, resultText, resultWords } = await import("../src/engine");
+  const { eatLink, eatWhen, mealTime, resultText, resultWords } = await import("../src/engine");
   const people = [person("老王", free(`${SAT}:eve`)), person("Jenny", free(`${SAT}:eve`)), person("阿May", { [`${SAT}:eve`]: 1 })];
   const [t] = tally({ days: [SAT], grain: "half", people, minPeople: 1 }).filter((x) => x.slot === `${SAT}:eve`);
   const url = "https://changle.ca/when/abcdefgh";
@@ -181,11 +181,8 @@ test("the words to paste back into the group chat", async () => {
   assert.equal(mealTime("pm"), "12:00");
   assert.equal(mealTime("eve"), "18:30");
   assert.equal(mealTime("day"), "18:30");
-  assert.equal(mealLabel("eve", "zh"), "18:30");
-  assert.equal(mealLabel("eve", "en"), "6:30 p.m.");
-  assert.equal(mealLabel("am", "en"), "12:00 p.m.");
-  assert.equal(eatLink({ code: "abcdefgh", day: SAT, part: "eve", coming: 3 }), "/eat/?from=when&code=abcdefgh&date=2026-11-21&time=18%3A30&occasion=friends&people=3");
-  assert.match(eatLink({ code: "abcdefgh", day: SAT, part: "am", coming: 0 }), /time=12%3A00&occasion=friends&people=1$/);
+  assert.equal(eatLink({ day: SAT, part: "eve" }), "/eat/?from=when&date=2026-11-21&time=18%3A30&occasion=friends");
+  assert.match(eatLink({ day: SAT, part: "am" }), /time=12%3A00&occasion=friends$/);
 
   // 随便 plans today and the six days after
   assert.equal(eatWhen(SAT, "2026-11-22"), "past");

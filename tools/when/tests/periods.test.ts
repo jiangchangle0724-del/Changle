@@ -8,7 +8,6 @@ import {
   clock,
   clockShort,
   hoursLabel,
-  mealLabel,
   mealTime,
   parseSlot,
   partHeading,
@@ -176,13 +175,5 @@ test("the meal 随便 starts from, for each period", () => {
   assert.deepEqual(
     partsOf("periods").map((part) => mealTime(part)),
     ["00:30", "10:00", "12:00", "15:00", "18:30"],
-  );
-  assert.deepEqual(
-    partsOf("periods").map((part) => mealLabel(part, "zh")),
-    ["0:30", "10:00", "12:00", "15:00", "18:30"],
-  );
-  assert.deepEqual(
-    partsOf("periods").map((part) => mealLabel(part, "en")),
-    ["12:30 a.m.", "10:00 a.m.", "12:00 p.m.", "3:00 p.m.", "6:30 p.m."],
   );
 });

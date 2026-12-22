@@ -350,10 +350,6 @@ const STRINGS = {
   calGoogle: { zh: "用 Google 日历", en: "Use Google Calendar" },
   calFile: { zh: "下载日历文件", en: "Get a calendar file" },
   calWeChat: { zh: "微信里加不了日历。点右上角 ···，选「在浏览器打开」，再点一次。", en: "Calendars don't open inside WeChat. Tap ···, choose Open in browser, then tap this again." },
-  eatGo: { zh: "去随便开一桌", en: "Open a table in Whatever's Fine" },
-  eatPick: { zh: "用「随便」让大家投票选餐厅。到了那边，「什么时候吃」选 {when} {time}。", en: "Whatever's Fine lets everyone vote on a restaurant. Once there, set When to {time} on {when}." },
-  eatWeChat: { zh: "微信里不能用 Google 登录。到了随便，点右上角 ··· → 在浏览器打开，或者复制下面的链接。", en: "Google sign-in doesn't work inside WeChat. Once there, tap ··· → Open in browser, or copy the link below." },
-  eatCopy: { zh: "复制随便的链接", en: "Copy that link" },
   eatLaterNote: { zh: "「随便」只排一周以内的饭，{day} 起可以选。", en: "Whatever's Fine plans meals up to a week ahead. It opens for this one on {day}." },
   eatWait: { zh: "等发起人去「随便」开一桌。开好了，链接会发到群里，大家进去投票选餐厅。", en: "The host opens a table in Whatever's Fine and sends its link to the group. Everyone votes on a restaurant there." },
   // what time to start (几点开始), asked once the time is set

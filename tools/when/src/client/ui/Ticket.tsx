@@ -135,7 +135,7 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
         )}
       </div>
 
-      {!past && <After view={view} host={g.host} coming={coming.length} onStarts={window ? onStarts : undefined} onTime={window ? onTime : undefined} onReopen={() => void g.act({ do: "reopen" })} />}
+      {!past && <After view={view} host={g.host} onStarts={window ? onStarts : undefined} onTime={window ? onTime : undefined} onReopen={() => void g.act({ do: "reopen" })} />}
       {children}
       {weather && <WeatherCredit />}
     </div>
