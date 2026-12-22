@@ -78,7 +78,8 @@ export const Name = ({ who }: { who: { name: string; color: number } }) => (
 
 /** 三、二、一，指！ over everything; a tap skips it. */
 export function CountIn({ n, lang, onSkip }: { n: number; lang: "zh" | "en"; onSkip?: () => void }) {
-  const word = n > 0 ? String(n) : lang === "zh" ? "指！" : "Point!";
+  // (a Chinese ！ has half its square empty on the right: so big, the word would hang well to the left)
+  const word = n > 0 ? String(n) : lang === "zh" ? "指!" : "Point!";
   return (
     <button type="button" className="uc-count" onClick={onSkip} aria-label={lang === "zh" ? "数到一，一起指" : "Point on zero"}>
       <motion.span key={n} className={lang === "zh" ? "zh-display" : "en-display"} style={{ "--ems": wordEms(word).toFixed(2) } as CSSProperties} initial={{ scale: 1.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 520, damping: 24 }}>
