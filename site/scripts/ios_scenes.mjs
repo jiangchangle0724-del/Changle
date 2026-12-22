@@ -8,10 +8,17 @@
  *   node scripts/ios_scenes.mjs dist      one line per scene: its name, its address, seconds until the
  *                                         picture, and "film" when the whole of it is to be filmed
  *
- * Steps: ["wait", ms], ["click", selector, which], ["hold", selector, ms] (0: and not let go).
+ * Steps: ["wait", ms], ["click", selector, which], ["hold", selector, ms] (0: and not let go),
+ * ["see", selector, words] (wait until it says so, 45 s at most), ["camera", which] (what the made-up
+ * camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write those, what draws
+ * 3D here, and every error so far across the top of the page).
+ *
+ * The simulator has no camera. A scene with `camera: ["friends.jpg", ...]` gets a made-up one that sees
+ * these pictures (scripts/fixtures/freeze: computer-made people, nobody real).
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const dist = process.argv[2] ?? "dist";
 const NAMES = ["阿强", "小美", "老王", "Kelly", "大卫", "思思", "Tom"];
@@ -25,6 +32,7 @@ function kept(phase, more = {}) {
   return { "changle.game.undercover": { v: 3, at: "now", table: people(7).map((p) => `${p.id}:${p.name}`).join("|"), data } };
 }
 const main = ".game-actions .btn-primary";
+const stamp = ".stamp-layer .stamp-foot button";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
 
 const scenes = [
@@ -42,14 +50,61 @@ const scenes = [
     seconds: 32,
     film: true,
   },
+  // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
+  { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },
+  {
+    name: "freeze-film",
+    path: "/g/freeze-dance/play",
+    players: 3,
+    steps: [["see", ".fz-club.is-ready", ""], ["wait", 1500], ["click", main], ["wait", 6500], ["fps", "dance"], ["click", ".fz-cut"], ["wait", 2200], ["fps", "wood"], ["click", ".fz-catch-btn", 1], ["wait", 3500], ["report"]],
+    seconds: 26,
+    film: true,
+  },
+  {
+    name: "freeze-mirror",
+    path: "/g/freeze-dance/play",
+    players: 3,
+    camera: ["friends.jpg", "friends-moved.jpg"],
+    steps: [["see", ".fz-club.is-ready", ""], ["click", ".fz-mirror"], ["see", ".fz-mirror-hint", "看到你们了"], ["wait", 2500], ["fps", "mirror"], ["click", main], ["wait", 6500], ["fps", "lights"], ["click", ".fz-cut"], ["wait", 1300], ["camera", 1], ["fps", "wood"], ["see", ".fz-cam-view.is-held", ""], ["wait", 1200], ["report"]],
+    seconds: 55,
+    film: true,
+  },
+  {
+    // two of three caught: the end, with its photos
+    name: "freeze-end",
+    path: "/g/freeze-dance/play",
+    players: 3,
+    camera: ["friends.jpg", "friends-moved.jpg"],
+    steps: [["see", ".fz-club.is-ready", ""], ["click", ".fz-mirror"], ["see", ".fz-mirror-hint", "看到你们了"], ["click", main], ["wait", 6000], ["click", ".fz-cut"], ["wait", 1500], ["camera", 1], ["see", ".fz-cam-view.is-held", ""], ["wait", 600], ["click", ".fz-pick", 0], ["click", ".fz-pick", 1], ["wait", 300], ["click", main], ["wait", 1800], ["click", stamp], ["wait", 6000], ["report"]],
+    seconds: 55,
+  },
 ];
 
 /* ---------------------------------------------------------------- the driver, in the page */
 const driver = async () => {
   const steps = JSON.parse(sessionStorage.getItem("ios.steps") ?? "[]");
+  const camera = JSON.parse(sessionStorage.getItem("ios.camera") ?? "[]");
   sessionStorage.removeItem("ios.steps");
+  sessionStorage.removeItem("ios.camera");
   if (!steps.length) return;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let sees = 0;
+  if (camera.length) {
+    const pictures = camera.map((src) => Object.assign(new Image(), { src }));
+    const c = Object.assign(document.createElement("canvas"), { width: 720, height: 960 });
+    const g = c.getContext("2d");
+    let n = 0;
+    const paint = () => {
+      n++;
+      // (held in a hand that shakes a little)
+      if (pictures[sees].complete) g.drawImage(pictures[sees], -20 + 4 * Math.sin(n / 9), -26 + 3 * Math.cos(n / 13), 760, 1013);
+    };
+    setInterval(paint, 40);
+    const media = navigator.mediaDevices ?? {};
+    media.getUserMedia = async () => (paint(), c.captureStream(25));
+    if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: media });
+  }
+  const notes = [];
   // a finger that isn't there can't be captured
   Element.prototype.setPointerCapture = () => {};
   const find = async (sel, i = 0) => {
@@ -64,6 +119,35 @@ const driver = async () => {
   for (const [what, a, b] of steps) {
     if (what === "wait") {
       await sleep(a);
+      continue;
+    }
+    if (what === "camera") {
+      sees = a;
+      continue;
+    }
+    if (what === "see") {
+      const t = performance.now();
+      while (performance.now() - t < 45000 && ![...document.querySelectorAll(a)].some((el) => el.textContent.includes(b))) await sleep(100);
+      notes.push(`${a} ${((performance.now() - t) / 1000).toFixed(1)}s`);
+      continue;
+    }
+    if (what === "fps") {
+      let frames = 0;
+      const t = performance.now();
+      while (performance.now() - t < 1000) {
+        await new Promise(requestAnimationFrame);
+        frames++;
+      }
+      notes.push(`${a} ${frames} fps`);
+      continue;
+    }
+    if (what === "report") {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      const by = gl?.getExtension("WEBGL_debug_renderer_info");
+      const box = document.createElement("pre");
+      box.style.cssText = "position:fixed;inset:0 0 auto;z-index:99999;margin:0;padding:52px 8px 6px;font:11px/1.3 ui-monospace,monospace;white-space:pre-wrap;background:#000d;color:#fff";
+      box.textContent = [...notes, gl ? `webgl2: ${gl.getParameter(by ? by.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}` : "no webgl2", `${innerWidth}x${innerHeight} @${devicePixelRatio}`, ...(window.iosErrors ?? [])].join("\n");
+      document.body.append(box);
       continue;
     }
     const el = await find(a, what === "click" ? b : 0);
@@ -82,7 +166,24 @@ const driver = async () => {
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
 const index = join(dist, "index.html");
 const html = readFileSync(index, "utf8");
-if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("</body>", '<script defer src="/ios-driver.js"></script></body>'));
+const listen = () => {
+  const said = (window.iosErrors = []);
+  const keep = (x) => said.length < 12 && said.push(String(x?.stack ?? x).slice(0, 300));
+  addEventListener("error", (e) => keep(e.error ?? e.message));
+  addEventListener("unhandledrejection", (e) => keep(e.reason));
+  const real = console.error;
+  console.error = (...x) => (keep(x.join(" ")), real(...x));
+};
+if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("<head>", `<head><script>(${listen})()</script>`).replace("</body>", '<script defer src="/ios-driver.js"></script></body>'));
+
+// the made-up camera's pictures, and the outline model's engine, which changle.ca gets from another part of the site (/party)
+const here = dirname(fileURLToPath(import.meta.url));
+cpSync(join(here, "fixtures", "freeze"), join(dist, "ios-camera"), { recursive: true });
+const engine = join(dist, "party", "camera", "wasm");
+if (!existsSync(engine)) {
+  mkdirSync(dirname(engine), { recursive: true });
+  cpSync(join(here, "..", "node_modules", "@mediapipe", "tasks-vision", "wasm"), engine, { recursive: true });
+}
 
 for (const s of scenes) {
   const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: "" };
@@ -92,8 +193,9 @@ for (const s of scenes) {
     for (const [k, v] of Object.entries(SCENE.store ?? {})) localStorage.setItem(k, JSON.stringify({ ...v, at: Date.now() }));
     sessionStorage.setItem("lazysusan.entered", "1");
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
+    sessionStorage.setItem("ios.camera", JSON.stringify((SCENE.camera ?? []).map((x) => `/ios-camera/${x}`)));
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, camera: s.camera, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }
