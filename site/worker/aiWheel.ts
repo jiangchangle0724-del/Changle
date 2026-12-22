@@ -4,7 +4,7 @@
  * are ours by name, so they do what they always do, and the rest are things to do, short enough for a
  * slice, each with one of our toys. The words go to the model and nowhere else.
  */
-import { cutLabel, DEFAULT_SLICES, OWN_TOYS, WIDTHS, type OwnToy, type Slice } from "../src/data/wheel";
+import { cutLabel, DEFAULT_SLICES, LABEL_LETTERS, OWN_TOYS, WIDTHS, type OwnToy, type Slice } from "../src/data/wheel";
 import { ask, bad, BLOCK, FAMILY_BLOCK, gate, ok, text, type AiEnv, type Answer } from "./ai";
 import { standingOf } from "./membership";
 import type { Reply } from "./hub";
@@ -13,9 +13,9 @@ import type { Reply } from "./hub";
 export const SAY = { min: 2, max: 60 };
 const MOST = 10;
 const LEAST = 6;
-/** a slice is read at a glance: shorter than what somebody may type */
-const ZH = 9;
-const EN = 24;
+/** a slice is read at a glance: it's asked for something shorter, and a little over is still better than a slice less */
+const ZH = 12;
+const EN = LABEL_LETTERS;
 /** (the shelf's names are as long) */
 const NAME = 16;
 

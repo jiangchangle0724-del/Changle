@@ -9,6 +9,7 @@ import Stripe from "stripe";
 import { cleanChoices, type Choices } from "../src/shared/draw";
 import { cleanScene } from "../src/shared/dramaScene";
 import { checkLook } from "../src/shared/figureLook";
+import { BOOK_BYTES, mergeBooks, readBook } from "../src/shared/priceBook";
 import { COPY_LIMIT, COPY_MAX, emptyCopy, type CopyEdit, type CopyMap } from "../src/shared/copy";
 import { giveCode, googleTables, printOf, take, tie, TIE, tieOf, tiedTo, untie, waitForMail, type Claims } from "./googleIn";
 import { goneTables, heldUntil, nextDue, noteGone, noteHeld, sendGone } from "./goneNotices";
@@ -197,6 +198,8 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE TABLE IF NOT EXISTS figures (user_id TEXT PRIMARY KEY, mime TEXT NOT NULL, full BLOB NOT NULL, round BLOB NOT NULL, choices TEXT NOT NULL, shown INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL)`);
     // the 3D figure's look (/me/figure): a few dozen numbers, as src/shared/figureLook.ts checks them
     q(`CREATE TABLE IF NOT EXISTS looks (user_id TEXT PRIMARY KEY, look TEXT NOT NULL, updated_at INTEGER NOT NULL)`);
+    // 记价本 (/tools/price): what the things someone buys have cost, as src/shared/priceBook.ts checks it
+    q(`CREATE TABLE IF NOT EXISTS price_books (user_id TEXT PRIMARY KEY, book TEXT NOT NULL, updated_at INTEGER NOT NULL)`);
     // codes that take a signed-in account to an app on its own domain (handoffCodes.ts), and the
     // apps still to be told an account is gone (goneNotices.ts)
     // everyone's 公仔: what it wears and its portraits (toys.ts)
@@ -617,6 +620,17 @@ export class Hub extends DurableObject<HubEnv> {
       const at = Date.now();
       this.sql.exec(`INSERT INTO looks (user_id, look, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET look = excluded.look, updated_at = excluded.updated_at`, me.id, JSON.stringify(look), at);
       return ok({ look, at });
+    }
+    // the price book: each phone sends all of its own, and what is kept is that and the others' together
+    if (path === "/me/prices" && (m === "GET" || m === "PUT")) {
+      const r = this.one(`SELECT book FROM price_books WHERE user_id = ?`, me.id);
+      const book = r ? readBook(JSON.parse(String(r.book))) : [];
+      if (m === "GET") return ok({ book });
+      if (!Array.isArray(b.book) || JSON.stringify(b.book).length > BOOK_BYTES) return err(400, "bad");
+      if (!this.allow(`prices:${me.id}`, 300, 3600_000)) return err(429, "slow-down");
+      const both = mergeBooks(book, readBook(b.book));
+      this.sql.exec(`INSERT INTO price_books (user_id, book, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET book = excluded.book, updated_at = excluded.updated_at`, me.id, JSON.stringify(both), Date.now());
+      return ok({ book: both });
     }
     if (path === "/me/avatar" && m === "DELETE") {
       this.sql.exec(`DELETE FROM avatars WHERE user_id = ?`, me.id);
@@ -1894,6 +1908,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       `DELETE FROM avatars WHERE user_id = ?`,
       `DELETE FROM figures WHERE user_id = ?`,
       `DELETE FROM looks WHERE user_id = ?`,
+      `DELETE FROM price_books WHERE user_id = ?`,
       `DELETE FROM toys WHERE user_id = ?`,
       `DELETE FROM history WHERE user_id = ?`,
       `DELETE FROM friends WHERE a = ? OR b = ?`,

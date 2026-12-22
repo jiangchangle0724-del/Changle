@@ -273,7 +273,7 @@ export const GAMES: GameMeta[] = [
     id: "wheel",
     slug: "wheel-of-fate",
     name: t("命运转盘", "Wheel of Fate"),
-    blurb: t("惩罚由转盘定", "The wheel sets the penalty."),
+    blurb: t("转到什么做什么，大家一起写", "Spin it, do it. Everyone fills the wheel."),
     minPlayers: 1,
     maxPlayers: 15,
     gel: "#5b9bff",
