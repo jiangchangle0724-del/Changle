@@ -21,6 +21,7 @@ import { Depth } from './depth';
 import { Dumpling, STINK } from './dumpling';
 import { Festive } from './festive';
 import type { FestId } from '../fest';
+import type { PlateId } from './plates';
 import { moodOf } from './mood';
 import { Foreground } from './fore';
 import { FrameWatch } from './framewatch';
@@ -179,7 +180,7 @@ export class Stage {
   private constructor(
     app: Application,
     reduced: boolean,
-    private readonly plates: Partial<Record<WorldId, string>>,
+    private readonly plates: Partial<Record<PlateId, string>>,
     /** 手机屏幕：镜头拉近一点，糯米团别小得看不清。 */
     private readonly compact: boolean,
     smallTouch: boolean,
@@ -205,7 +206,7 @@ export class Stage {
    * 建画面：Pixi 要异步初始化。plates：每个世界的远景画地址（主机页和开发页给 `src/render/plates.ts` 的）；
    * compact：画在手机上（手机局），镜头近一些；fest：今天是哪个节日（`festNow`，不是就不给）。
    */
-  static async create(canvas: HTMLCanvasElement, opts: { plates?: Partial<Record<WorldId, string>>; compact?: boolean; fest?: FestId | null } = {}): Promise<Stage> {
+  static async create(canvas: HTMLCanvasElement, opts: { plates?: Partial<Record<PlateId, string>>; compact?: boolean; fest?: FestId | null } = {}): Promise<Stage> {
     const smallTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
     const [width, height] = boxOf(canvas);
     const init = {
@@ -290,7 +291,9 @@ export class Stage {
     this.backdrop?.destroy();
     this.depth?.view.destroy({ children: true });
     this.terrain?.view.destroy({ children: true });
-    this.backdrop = new Backdrop(this.world_, this.pal, this.screenFx, this.plates[this.world_]);
+    // 节日关有自己的远景画就用它（圣诞关的雪山小镇）；节日那几天，同一个世界的别的关也用
+    const festPlate = level.fest ?? (this.fest === 'xmas' && this.world_ === 'snow' ? this.fest : null);
+    this.backdrop = new Backdrop(this.world_, this.pal, this.screenFx, (festPlate && this.plates[festPlate]) || this.plates[this.world_]);
     this.backdrop.rain = this.world_ === 'van' && (level.teaches === 'ice' || level.rects.some((r) => r.material === 'ice'));
     this.backdrop.resize(this.W, this.H);
     this.backdrop.light = this.detail === 2;
