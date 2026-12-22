@@ -1,14 +1,13 @@
 import { Flag, PenLine, SlidersHorizontal, Trophy } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { AV_COLORS, seatColor } from "../../account/Avatar";
+import { seatColor } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
 import { MILD, type Mode } from "../../data/prompts";
 import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
 import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, Stamp, toggled } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople, type One } from "../../games/PromptPeople";
-import type { Face } from "../../games/TruthDumpling";
 import { Choice, More, Toggle } from "../../games/Setup";
 import { UI } from "../../i18n";
 import { art } from "../../lib/art";
@@ -23,14 +22,11 @@ import { SeatFace } from "../People";
 import { useCue, useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, joinNames, useYourTurn, Waiting } from "./common";
-import { fetchFaces, Guest, type Mood } from "../table/Guest";
 import { photoOf } from "./truthSeat";
 import "../../games/PromptDecks.css";
 import "../../games/GameShell.css";
 import "./NetPrompts.css";
 
-/** How the lobby's 骰子团子, hat and all, takes what the row under the card feels. */
-const MOOD: Record<Face, Mood> = { idle: "idle", near: "wow", picked: "wow", hit: "squeeze", laugh: "happy", phew: "happy", away: "sleep" };
 /** Taps on the button that deals closer together than this are one press. */
 const TAP_GAP = 600;
 
@@ -59,7 +55,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   const who = v.who ?? null;
   const aboutMe = never && !!who && who === me;
   const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
-  const people: One[] = players.map((s) => ({ id: s.id, name: s.name, color: AV_COLORS[seatColor(s)] }));
+  const people: One[] = players.map((s) => ({ id: s.id, name: s.name }));
   const face = (pid: string, size: number) => <SeatFace seat={seatOf(pid)} size={size} />;
   const names = (ids: readonly string[]) => joinNames(ids.map(nameOf), lang);
   const slips = v.slips ?? { never: 0, likely: 0, mine: 0 };
@@ -149,7 +145,6 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     setTold(false);
   }, [revealing]);
   useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
-  useEffect(fetchFaces, []);
 
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
   const deal = () => {
@@ -312,10 +307,11 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             lang={lang}
             face={face}
             photo={(pid, size) => photoOf(seatOf(pid), size)}
-            stand={(pid, mood) => {
+            look={(pid) => {
               const s = seatOf(pid);
-              return s && <Guest c={seatColor(s)} hat={s.h} crown={pid === room?.host} mood={s.on ? MOOD[mood] : "sleep"} />;
+              return s ? { c: seatColor(s), hat: s.h, crown: pid === room?.host, asleep: !s.on } : null;
             }}
+            tight
             turned={revealing ? turned : undefined}
             me={me}
             answered={v.phase === "answer" ? v.answered : undefined}

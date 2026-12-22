@@ -4,7 +4,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRe
 import { usePenaltyText, useStore } from "../store";
 import { art } from "../lib/art";
 import { confetti } from "../lib/confetti";
-import { personColor } from "../lib/people";
+import { personHue } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
 import { track } from "../lib/track";
 import { CARDS, MILD, type Cat, type Mode } from "../data/prompts";
@@ -366,7 +366,12 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const names = (list: readonly string[]) => list.map(nameOf).join(zh ? "、" : ", ");
   /** Names inside a Chinese sentence: a Latin one gets a space each side. */
   const inZh = (list: readonly string[]) => names(list).replace(/^(?=[\x21-\x7e])/, " ").replace(/(?<=[\x21-\x7e])$/, " ");
-  const people = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i) }));
+  const people = players.map((p) => ({ id: p.id, name: p.name }));
+  /** Everyone as they are on the home page tonight: their color, and what they put on. */
+  const look = (id: string) => {
+    const i = players.findIndex((p) => p.id === id);
+    return i < 0 ? null : { c: personHue(i), hat: players[i].h };
+  };
   /** The gold card: whoever got a title; at the end of 数手指, everyone still in it. */
   const glad = up.kind !== "titles" ? [] : over ? players.map((p) => p.id).filter((id) => !t.out.includes(id)) : awardsOf(players.map((p) => p.id), t.tally).flatMap((a) => a.who);
 
@@ -855,6 +860,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </div>
           <PromptPeople
             people={people}
+            look={look}
             picked={paid ? paid.who : chosen}
             named={up.who}
             star={paid?.kind === "only" ? paid.who[0] : null}
