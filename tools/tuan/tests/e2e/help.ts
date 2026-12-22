@@ -80,7 +80,11 @@ export async function phone(browser: Browser, options: Parameters<Browser["newCo
   const { session, shut = false, ...rest } = options;
   const context = await browser.newContext(rest);
   phones.push(context);
-  await context.route("https://rooms.changle.ca/api/doors", (route) => route.fulfill({ json: { tuan: shut }, headers: { "access-control-allow-origin": "*" } }));
+  // (answered in the page and not with `route`: once that is on, Playwright's WebKit sends a picture's upload without its body)
+  await context.addInitScript((tuan) => {
+    const ask = window.fetch;
+    window.fetch = (what, how) => (String(what) === "https://rooms.changle.ca/api/doors" ? Promise.resolve(Response.json({ tuan })) : ask.call(window, what, how));
+  }, shut);
   if (session) await context.addInitScript((token) => localStorage.setItem("changle.session", token), session);
   return context.newPage();
 }
