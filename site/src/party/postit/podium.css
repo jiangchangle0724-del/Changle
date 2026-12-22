@@ -1,7 +1,7 @@
 /* 额头便利贴: the end of a round, everyone with their notes piled on their head (Podium.tsx). */
 .pi-podium {
   display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 112px));
+  grid-template-columns: repeat(var(--cols), minmax(0, var(--wide, 124px)));
   justify-content: center;
   align-items: end;
   gap: var(--space-4) var(--space-2);

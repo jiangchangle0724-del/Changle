@@ -2,7 +2,7 @@ import { upOf } from "../sensors";
 
 /**
  * The phone on a forehead: what the head is doing, from the phone's own sense of which way is up.
- * Pure arithmetic, fed one reading at a time (useHead in Stage.tsx listens), so the tests can nod it.
+ * Pure arithmetic, fed one reading at a time (HeadsStage.tsx listens), so the tests can nod it.
  */
 
 /** How far the stage turns (degrees clockwise) so the word reads upright to the room. */

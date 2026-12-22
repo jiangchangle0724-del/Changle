@@ -55,7 +55,7 @@ export function Shelf({ decks, value, onPick, zh, family, day }: { decks: HeadsD
       if (!card || Math.abs(d) > 2.5) return;
       const a = Math.max(-1.5, Math.min(1.5, d));
       const far = Math.abs(a);
-      card.style.transform = reduced() ? `scale(${1 - far * 0.12})` : `perspective(900px) translate3d(${-a * 7}%, ${far * 2}%, ${-far * 110}px) rotateY(${-a * 26}deg)`;
+      card.style.transform = reduced() ? `scale(${1 - far * 0.12})` : `perspective(900px) translate3d(${-a * 15}%, ${far * 2}%, ${-far * 110}px) rotateY(${-a * 26}deg)`;
       card.style.opacity = String(1 - Math.min(1, far) * 0.42);
       const figure = card.lastElementChild as HTMLElement | null;
       if (figure && !reduced()) figure.style.transform = `translate3d(${a * -9}%, ${far * 5}%, 0) scale(${1 - far * 0.1})`;
@@ -141,7 +141,7 @@ export function Shelf({ decks, value, onPick, zh, family, day }: { decks: HeadsD
           items={places.map((g) => ({ key: g.id, label: g.name[lang] }))}
         />
       </div>
-      <div className="pi-shelf-row">
+      <div className="pi-shelf-row side-picture">
         <button type="button" className="pi-shelf-arrow is-prev" aria-label={zh ? "上一本" : "Previous"} disabled={i <= 0} onClick={() => goTo(i - 1)}>
           <ChevronLeft aria-hidden="true" />
         </button>

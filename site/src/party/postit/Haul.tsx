@@ -43,7 +43,7 @@ export function Haul({ who, turn, paper, zh, onFlip }: { who: string; turn: Answ
   return (
     <section className="pi-haul">
       <h2 className="pi-haul-title">
-        <span>{zh ? `${who} 猜对` : `${who} got`}</span>
+        <span>{zh ? `${who}${/[a-z0-9]$/i.test(who) ? " " : ""}猜对` : `${who} got`}</span>
         <strong className="tabular">{right}</strong>
         <span>{zh ? "个" : "right"}</span>
       </h2>

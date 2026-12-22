@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Share2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { decksFor, type HeadsDeck } from "../../data/postit";
 import { GameShell, usePenalty } from "../../games/GameShell";
@@ -9,6 +9,7 @@ import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { usePenaltyText, useStore } from "../../store";
+import { Button } from "../../ui/Button";
 import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { deckArt, noteArt, padOf, POSTIT_ART, warm } from "./art";
 import { BUZZ, buzz, paper, tick } from "./feel";
@@ -17,8 +18,9 @@ import { Who, Written } from "./notes";
 import type { Face } from "./paper/faces";
 import { markerReady } from "./paper/marker";
 import { Podium } from "./Podium";
+import { PosterSheet } from "./PosterSheet";
 import { Shelf } from "./Shelf";
-import { HeadsStage, type StageHandle } from "./Stage";
+import { HeadsStage, type StageHandle } from "./HeadsStage";
 import { markSeen, pileOf } from "./words";
 import "../../styles/party.css";
 import "./postit.css";
@@ -42,7 +44,9 @@ type Kept = { deck: string; seconds: number; phase: Phase; turns: Record<string,
 
 const COUNT_MS = 820;
 const TIME_MS = 1600;
-const QUESTION: T = { zh: "？", en: "?" };
+/** nobody knows yet: as big as the note takes it */
+const QUESTION: T = { zh: "?", en: "?" };
+const ASK = { w: 90, h: 72, most: 60 };
 const LAST_DECK = "changle.postit.deck";
 const lastDeck = () => {
   try {
@@ -66,7 +70,7 @@ export function Postit({ onBack }: { onBack: () => void }) {
 }
 
 function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, lang, tr, family } = useStore();
+  const { players, lang, family } = useStore();
   const zh = lang === "zh";
   const people = useMemo(() => (players.length ? players : [{ id: "me", name: zh ? "你" : "You" }]), [players, zh]);
   const alone = people.length === 1;
@@ -255,18 +259,23 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   const scoreOf = (id: string) => (turns[id] ?? []).filter((x) => x.ok).length;
   const scored = useRef(false);
+  const [poster, setPoster] = useState(false);
+  const [counted, setCounted] = useState(false);
+  const standings = people.map((p, n) => ({ id: p.id, name: p.name, color: n % 15, score: scoreOf(p.id) }));
   const shown = () => {
     if (scored.current) return;
     scored.current = true;
+    setCounted(true);
     const scores = people.map((p) => scoreOf(p.id));
     const lo = Math.min(...scores);
     if (people.length > 1 && lo < Math.max(...scores)) {
       const losers = people.filter((_, n) => scores[n] === lo).map((p) => p.name);
-      window.setTimeout(() => penalty.show({ who: losers, kind: "sip", note: zh ? "猜得最少" : "Fewest right" }), 1300);
+      window.setTimeout(() => penalty.show({ who: losers, kind: "sip", note: zh ? "猜得最少" : "Fewest right" }), 2400);
     }
   };
   const again = () => {
     scored.current = false;
+    setCounted(false);
     setTurns({});
     resume.current = null;
     track("again", "postit", "one");
@@ -274,6 +283,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   };
   const another = () => {
     scored.current = false;
+    setCounted(false);
     setTurns({});
     resume.current = null;
     setPhase({ k: "setup" });
@@ -311,7 +321,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           {zh ? "换一本词" : "Another deck"}
         </button>
         <button type="button" className="btn btn-primary btn-lg" onClick={again}>
-          {zh ? "再来一轮" : "Another round"}
+          {zh ? "再来一轮" : "Go again"}
         </button>
       </>
     ) : undefined;
@@ -319,7 +329,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const setup =
     phase.k === "setup"
       ? {
-          says: [tr(deck.name), zh ? `每人 ${seconds} 秒` : `${seconds}s each`],
+          says: [zh ? `每人 ${seconds} 秒` : `${seconds}s each`],
           children: <Choice label={zh ? "每人多久" : "Time each"} value={seconds} onPick={setSeconds} options={[45, 60, 90, 120].map((s) => ({ value: s, label: zh ? `${s} 秒` : `${s}s` }))} />,
         }
       : undefined;
@@ -352,8 +362,8 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
         {phase.k === "ready" && cur && (
           <div className="pass-curtain pi-hand" key={cur.id}>
-            <Who color={players.length ? i : 4} paper={color} className="pi-hand-who">
-              <Written word={QUESTION} zh={zh} box={{ w: 60, h: 60 }} />
+            <Who color={players.length ? i : 4} paper={color} className="pi-hand-who side-picture">
+              <Written word={QUESTION} zh={zh} box={ASK} />
             </Who>
             <p className="pass-lead">{resume.current?.i === i ? (zh ? `还有 ${resume.current.left} 秒，接着来` : `${resume.current.left}s left. Carry on`) : zh ? "轮到" : "Up next"}</p>
             <p className="pass-name">{cur.name}</p>
@@ -387,6 +397,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             paper={color}
             zh={zh}
             who={cur.name}
+            you={!players.length}
             left={left}
             score={score}
             run={run}
@@ -417,7 +428,18 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         {phase.k === "final" && (
           <>
             <h2 className="pl-board-title">{zh ? "看谁头上最高" : "Tallest pile wins"}</h2>
-            <Podium rows={people.map((p, n) => ({ id: p.id, name: p.name, color: n % 15, score: scoreOf(p.id) }))} paper={color} zh={zh} onDone={shown} />
+            <Podium rows={standings} paper={color} zh={zh} onDone={shown} />
+            {/* (its place is kept while the piles grow, so nothing moves when it turns up) */}
+            <div className={`pi-share ${counted ? "is-in" : ""}`}>
+              <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => setPoster(true)}>
+                {zh ? "发战报" : "Share the round"}
+              </Button>
+            </div>
+            <PosterSheet
+              open={poster}
+              onClose={() => setPoster(false)}
+              input={() => ({ lang, rows: standings, paper: color, deck: deck.name, words: people.slice().sort((a, b) => scoreOf(b.id) - scoreOf(a.id)).flatMap((p) => (turns[p.id] ?? []).filter((x) => x.ok).map((x) => x.word)) })}
+            />
           </>
         )}
       </div>

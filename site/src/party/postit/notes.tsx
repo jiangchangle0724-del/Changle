@@ -10,15 +10,15 @@ let pen: CanvasRenderingContext2D | null = null;
  * A word laid out on a small note: as big as it goes, broken only where it may be. Sizes are in
  * hundredths of the note's width (cqw), so one layout serves every size of note.
  */
-export function layOut(word: T, zh: boolean, box = { w: 80, h: 62 }): Layout {
+export function layOut(word: T, zh: boolean, box: { w: number; h: number; most?: number } = { w: 80, h: 62 }): Layout {
   pen ??= document.createElement("canvas").getContext("2d");
   const text = (zh ? word.zh : word.en) || word.zh || word.en;
   if (!pen || !text) return { lines: [text], size: 20 };
-  return fit(pen, pieces(text, zh ? MARKED.get(word.zh) : undefined), box, 36, 4);
+  return fit(pen, pieces(text, zh ? MARKED.get(word.zh) : undefined), box, box.most ?? 36, 4);
 }
 
 /** Lines written in marker pen, sized by whatever they are on. */
-export function Written({ word, zh, box, className = "" }: { word: T; zh: boolean; box?: { w: number; h: number }; className?: string }) {
+export function Written({ word, zh, box, className = "" }: { word: T; zh: boolean; box?: { w: number; h: number; most?: number }; className?: string }) {
   const { lines, size } = useMemo(() => layOut(word, zh, box), [word, zh, box]);
   return (
     <span className={`pi-marker ${className}`} style={{ "--n": size } as CSSProperties} lang={zh ? "zh-CN" : "en"}>

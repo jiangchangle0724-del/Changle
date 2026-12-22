@@ -3,7 +3,7 @@
  * script leans each pad as it goes by. Everything on a pad is sized by the pad (cqw).
  */
 .pi-shelf {
-  --pad-w: min(66vw, 280px, 38dvh);
+  --pad-w: min(68vw, 290px, 37dvh);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -181,6 +181,18 @@
   }
   .pi-shelf-arrow.is-next {
     right: var(--gutter);
+  }
+}
+/* a phone on its side: the pads on the left (styles/landscape.css, .side-picture), the rest beside them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi-shelf {
+    --pad-w: min(33vw, 100dvh - 104px);
+  }
+  .pi-shelf-row > .pi-shelf-track {
+    width: 100%;
+  }
+  .pi-shelf-tabs {
+    width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

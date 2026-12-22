@@ -28,6 +28,7 @@ export function fit(ctx: CanvasRenderingContext2D, ps: Piece[], box: Box, max: n
   const join = (a: Piece[]) => a.map((p, i) => (i && p.space ? " " : "") + p.text).join("");
   const width = (t: string) => ctx.measureText(t).width / 100 + NIB * 2;
   let best: Layout = { lines: [join(ps)], size: 0 };
+  let good = 0;
   const n = ps.length;
   const cuts = n > 1 && n <= 9 ? 1 << (n - 1) : 1;
   for (let m = 0; m < cuts; m++) {
@@ -35,10 +36,15 @@ export function fit(ctx: CanvasRenderingContext2D, ps: Piece[], box: Box, max: n
     for (let i = 1; i < n; i++) (m >> (i - 1)) & 1 ? lines.push([ps[i]]) : lines[lines.length - 1].push(ps[i]);
     if (lines.length > lineMax) continue;
     const text = lines.map(join);
-    const size = Math.min(max, box.w / Math.max(...text.map(width)), box.h / (text.length * LINE));
-    // another line has to earn its keep
-    const worth = size * (1 - 0.06 * (text.length - 1));
-    if (worth > best.size * (1 - 0.06 * (best.lines.length - 1)) + 0.01) best = { lines: text, size };
+    const wide = text.map(width);
+    const most = Math.max(...wide);
+    const size = Math.min(max, box.w / most, box.h / (text.length * LINE));
+    // another line has to earn its keep, and lines of one length beat a word left by itself
+    const worth = size * (1 - 0.06 * (text.length - 1)) * (1 - 0.05 * (1 - Math.min(...wide) / most));
+    if (worth > good + 0.01) {
+      good = worth;
+      best = { lines: text, size };
+    }
   }
   return best;
 }
@@ -99,7 +105,7 @@ export function writeWord(ctx: CanvasRenderingContext2D, box: Box & { x: number;
   // the second language first gets its room, then the big one takes what is left
   const share = two ? 0.24 : 0;
   const big = fit(ctx, pieces(main, zh ? marked : undefined), { w: box.w, h: box.h * (1 - share) }, box.h);
-  const small = two ? fit(ctx, pieces(other, zh ? undefined : marked), { w: box.w * 0.94, h: Math.max(box.h * share, 40) * 0.92 }, Math.min(big.size * 0.42, box.h * 0.16), 2) : null;
+  const small = two ? fit(ctx, pieces(other, zh ? undefined : marked), { w: box.w * 0.94, h: Math.max(box.h * share, 40) * 0.92 }, Math.min(big.size * (HAN.test(other) ? 0.78 : 0.44), box.h * 0.16), 2) : null;
   const bigH = big.lines.length * big.size * LINE;
   const gap = small ? Math.min(big.size * 0.22, box.h * 0.05) : 0;
   const all = bigH + (small ? gap + small.lines.length * small.size * LINE : 0);

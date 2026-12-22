@@ -10,7 +10,7 @@
   gap: var(--space-1);
 }
 .pi-hand-who {
-  width: min(58vw, 236px, 34dvh);
+  width: min(68vw, 280px, 36dvh);
   margin-bottom: calc(-1 * var(--space-2));
   animation: pi-hand-in var(--dur-emphasis) var(--ease-pop);
 }
@@ -56,6 +56,47 @@
 .pi-hand > .hint {
   max-width: 26em;
   text-wrap: balance;
+}
+/* a short phone: the pads say what this is by themselves */
+@media (max-height: 640px) {
+  .pi-pitch,
+  .pi-hand > .hint {
+    display: none;
+  }
+  .pi-hand-who {
+    width: min(68vw, 30dvh);
+  }
+}
+/* a phone on its side: whoever is up on the left (styles/landscape.css, .side-picture), the words beside them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi-hand-who.side-picture {
+    display: grid;
+    place-content: center;
+    aspect-ratio: auto;
+  }
+  .pi-hand-who.side-picture > img,
+  .pi-hand-who.side-picture > .pi-who-note {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(100%, 100dvh - 84px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+
+/* the round's picture: offered once the piles are counted */
+.pi-share {
+  align-self: center;
+  opacity: 0;
+  translate: 0 8px;
+}
+.pi-share.is-in {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    translate var(--dur-enter) var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
   .pi-hand-who,

@@ -59,10 +59,10 @@ export function Podium({ rows, paper, zh, onDone }: { rows: Standing[]; paper: P
   }, [over]);
   const cols = rows.length <= 4 ? rows.length : rows.length <= 6 ? 3 : 4;
   // a pile never grows higher than its row has room for
-  const step = Math.min(8, 96 / Math.max(1, top));
+  const step = Math.min(rows.length <= 2 ? 11 : 8, 96 / Math.max(1, top));
   const turns = useMemo(() => Array.from({ length: top }, (_, i) => ((i * 47) % 19) - 9), [top]);
   return (
-    <ol className="pi-podium" style={{ "--cols": cols, "--step": `${step}px`, "--tall": top } as CSSProperties} ref={root}>
+    <ol className="pi-podium" style={{ "--cols": cols, "--step": `${step}px`, "--tall": top, "--wide": rows.length <= 2 ? "172px" : undefined } as CSSProperties} ref={root}>
       {rows.map((r) => {
         const won = over && top > 0 && r.score === top;
         const last = over && rows.length > 1 && low < top && r.score === low;

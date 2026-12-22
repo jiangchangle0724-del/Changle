@@ -82,20 +82,20 @@
 }
 .pi-haul-tick {
   position: absolute;
-  right: -2%;
-  top: -7%;
+  right: -5px;
+  top: -9px;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--r-pill);
   background: var(--color-success);
   color: var(--color-on-accent);
   animation: pi-haul-tick var(--dur-enter) var(--ease-pop);
 }
 .pi-haul-tick > svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 @keyframes pi-haul-tick {
   from {
