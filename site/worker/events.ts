@@ -2,7 +2,7 @@
 import type { Reply } from "./hub";
 
 const calendar = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" });
-const events = ["visit", "start", "again", "join", "share", "pay"];
+const events = ["visit", "start", "again", "open", "join", "fill", "set", "share", "pay"];
 /** Only through the door for tools (tool.ts): how far people get inside one, as "<tool>-<step>". */
 const inside = ["step"];
 const modes = ["one", "net", "tv", "-"];
@@ -15,7 +15,8 @@ function item(e: string, i: unknown, door: boolean) {
   if (e === "visit" && !door) return paths.includes(i) ? i : "other";
   if (e === "join") return ["scan", "code", "link"].includes(i) ? i : "other";
   if (e === "pay") return ["month", "year", "life"].includes(i) ? i : "other";
-  // start, again, share: a game id (or "invite" on share); step, and a visit through the door: a tool's
+  // start, again, share: a game id (or "invite" on share). open, fill, set: a tool's own steps, by its id.
+  // step, and a visit through the door: a tool's on its own address
   return /^[a-z0-9-]{1,32}$/.test(i) ? i : "other";
 }
 

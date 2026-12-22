@@ -1,7 +1,8 @@
 /*
  * 戏精大赏's drawn props (Dec 2): the rose and the tomato thrown from the house, the splat a tomato
- * leaves, a petal. SVG markup with classes; their colours are the tokens, in drama.css
- * (.dm-art-*). No React here, so the poster (poster.ts) can draw them too.
+ * leaves, a petal; and what the awards hand out (Dec 22): the clapper, the quill, the magnifying glass,
+ * the eye that sees through it. SVG markup with classes; their colours are the tokens, in drama.css
+ * (.dm-art-*) and gala.css. No React here, so the poster (poster.ts) can draw them too.
  */
 
 const svg = (cls: string, box: number, body: string) => `<svg class="dm-art ${cls}" viewBox="0 0 ${box} ${box}" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -27,6 +28,41 @@ export const TOMATO = svg(
     '<path class="c" d="M21 18C16 28 16 44 23 56"/><path class="c" d="M43 18C48 28 48 44 41 56"/>' +
     '<ellipse class="sh" cx="20" cy="27" rx="7.5" ry="4.2" transform="rotate(-28 20 27)"/><ellipse class="sh2" cx="13" cy="37" rx="2" ry="4"/>' +
     '<path class="k" d="M32 14L22 9L27 16L15 17L27 20L22 26L32 21L42 26L37 20L49 17L37 16L42 9Z"/><path class="kd" d="M32 17C32 11 33 8 37 5"/>',
+);
+/* the awards' prizes, each with the pale edge a puppet has, to stand out on a dark stage */
+export const CLAPPER = svg(
+  "dm-art-prize",
+  64,
+  '<g transform="rotate(-17 10 25)"><rect class="edge" x="7" y="14" width="51" height="11" rx="3"/><rect class="w" x="7" y="14" width="51" height="11" rx="3"/>' +
+    '<path class="n" d="M14 14H22L17 25H9ZM30 14H38L33 25H25ZM46 14H54L49 25H41Z"/></g>' +
+    '<rect class="edge" x="7" y="26" width="51" height="33" rx="5"/><rect class="slate" x="7" y="26" width="51" height="33" rx="5"/>' +
+    '<path class="w" d="M12 26H53C56 26 58 28 58 31V36H7V31C7 28 9 26 12 26Z"/><path class="n" d="M9 36L14 26H22L17 36ZM25 36L30 26H38L33 36ZM41 36L46 26H54L49 36Z"/>' +
+    '<path class="line" d="M13 44H32M13 51H26"/>' +
+    '<path class="g" d="M46 40.5L48.1 45.1L53.1 45.7L49.4 49.1L50.4 54L46 51.5L41.6 54L42.6 49.1L38.9 45.7L43.9 45.1Z"/><circle class="g" cx="11" cy="25.5" r="3.2"/>',
+);
+export const QUILL = svg(
+  "dm-art-prize",
+  64,
+  '<path class="edge" d="M15 50C12 32 24 11 57 5C59 25 47 45 24 49Z"/>' +
+    '<path class="w" d="M15 50C12 32 24 11 57 5C59 25 47 45 24 49Z"/><path class="tint" d="M15 50C26 34 39 19 57 5C59 25 47 45 24 49Z"/>' +
+    '<path class="cut" d="M28 48.4L34 37.5M41 42.5L44 30M17.5 34L25 36.5"/>' +
+    '<path class="stem edge2" d="M7 60C17 43 32 24 52 9.5"/><path class="stem" d="M7 60C17 43 32 24 52 9.5"/><path class="nib" d="M7 60L10.6 54.2"/>',
+);
+export const LENS = svg(
+  "dm-art-prize",
+  64,
+  '<path class="grip edge2" d="M40 40L55 55"/><path class="grip" d="M41 41L55 55"/><path class="band" d="M39 39L43.5 43.5"/>' +
+    '<circle class="edge" cx="26" cy="26" r="20"/><circle class="glass" cx="26" cy="26" r="17"/><circle class="ring" cx="26" cy="26" r="18"/>' +
+    '<path class="glint" d="M15.5 25C16 19.5 20 15.5 25.5 15"/><circle class="w" cx="31" cy="14.8" r="1.7"/>',
+);
+export const EAGLE_EYE = svg(
+  "dm-art-prize",
+  64,
+  '<path class="flame" d="M10 35C5 25 11 18 13 10C19 14 21 19 20 24C20 14 26 9 28 2C36 8 38 15 37 22C40 18 41 13 40 9C50 15 57 25 54 35Z"/>' +
+    '<path class="flame2" d="M17 35C14 29 17 25 18 20C22 23 23 27 23 30C24 22 28 17 30 12C35 18 35 25 35 30C37 27 39 24 39 20C45 24 48 30 46 35Z"/>' +
+    '<path class="edge" d="M4 42C13 29 23 25 32 25C41 25 51 29 60 42C51 54 41 59 32 59C23 59 13 54 4 42Z"/>' +
+    '<path class="w" d="M4 42C13 29 23 25 32 25C41 25 51 29 60 42C51 54 41 59 32 59C23 59 13 54 4 42Z"/>' +
+    '<circle class="g" cx="32" cy="42" r="14"/><circle class="gd" cx="32" cy="42" r="10.4"/><circle class="n" cx="32" cy="42" r="6.6"/><circle class="w" cx="28.4" cy="37.6" r="3"/>',
 );
 /** a lumpy body with thick arms ending in drops, and a few drops flung further (drawn by splatBody) */
 export const SPLAT = svg("dm-art-splat", 100, splatBody());
@@ -111,7 +147,7 @@ export function standalone(markup: string): string {
   svg.setAttribute("height", "256");
   for (const el of Array.from(svg.querySelectorAll<SVGElement>("[class]"))) {
     const cs = getComputedStyle(el);
-    el.setAttribute("style", `fill:${cs.fill};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};stroke-linecap:${cs.strokeLinecap};opacity:${cs.opacity}`);
+    el.setAttribute("style", `fill:${cs.fill};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};stroke-linecap:${cs.strokeLinecap};stroke-linejoin:${cs.strokeLinejoin};opacity:${cs.opacity}`);
     el.removeAttribute("class");
   }
   svg.removeAttribute("class");

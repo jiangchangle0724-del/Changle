@@ -1,5 +1,6 @@
 import { DARES, heatFor, LIMITS, limitsOf, promptText, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../../../data/truthDare";
 import { TRUTH_FLIP_MS, type TruthTally, type TruthView } from "../../protocol";
+import { headStart } from "../../truthFair";
 import { clean, intIn, num, range, type Api, type GameDef } from "../api";
 
 type Kind = "truth" | "dare" | "secret";
@@ -31,6 +32,8 @@ type S = {
   decks: Record<string, number[]>;
   /** how often the bottle has picked each player this game (the spinning phone evens it out) */
   picked: Record<string, number>;
+  /** what whoever sat down (or came back) in the middle of it starts level with */
+  head: Record<string, number>;
   /** who has used their one free swap this game */
   swapped: string[];
   /** the table's own cards still to come */
@@ -54,9 +57,19 @@ function deckFor(list: { heat: number }[], heat: number, api: Api) {
   return api.shuffle(range(list.length).filter((i) => list[i].heat === heat));
 }
 
+/** Everyone here now, level with the others (truthFair): again whenever somebody comes, goes or comes back. */
+function level(s: S, api: Api) {
+  s.head = headStart(
+    s.head,
+    api.ids().filter((id) => api.online(id)),
+    s.picked,
+  );
+}
+
 /** A room started before these were kept gets them now. */
-function fill(s: S) {
+function fill(s: S, api: Api) {
   s.picked ??= {};
+  s.head ??= Object.fromEntries(api.ids().map((id) => [id, 0]));
   s.swapped ??= [];
   s.slips ??= [];
   s.slipN ??= 0;
@@ -150,6 +163,7 @@ export const truth: GameDef<S> = {
       rand: false,
       decks: { truth1: deckFor(TRUTHS, 1, api), dare1: deckFor(DARES, 1, api) },
       picked: {},
+      head: Object.fromEntries(api.ids().map((id) => [id, 0])),
       swapped: [],
       slips: [],
       slipN: 0,
@@ -161,7 +175,7 @@ export const truth: GameDef<S> = {
     };
   },
   act(s, pid, g, api) {
-    fill(s);
+    fill(s, api);
     const host = api.isHost(pid);
     switch (g.x) {
       case "spin": {
@@ -268,13 +282,24 @@ export const truth: GameDef<S> = {
       }
     }
   },
+  join(s, _pid, api) {
+    fill(s, api);
+    level(s, api);
+  },
+  presence(s, _pid, _on, api) {
+    fill(s, api);
+    level(s, api);
+  },
   leave(s, pid, api) {
-    fill(s);
+    fill(s, api);
+    level(s, api);
     if (s.spinner === pid) s.spinner = api.ids()[0] ?? "";
     if (s.chosen === pid) backToSpin(s, s.spinner);
+    // (the one a whisper named has gone, and the card would say nobody: on to the next spin)
+    else if (s.named === pid && s.chosen) backToSpin(s, s.chosen);
   },
   view(s, pid, api): TruthView {
-    fill(s);
+    fill(s, api);
     const p = s.prompt !== null && s.kind ? LISTS[s.kind][s.prompt] : null;
     // a whisper is read by the one picked only, until the coin opens it to everyone
     const unheard = s.kind === "secret" && pid !== s.chosen && s.coin !== "open";
@@ -288,6 +313,7 @@ export const truth: GameDef<S> = {
       kind: s.kind,
       prompt: unheard ? null : s.own !== null ? { zh: s.own, en: s.own } : p ? promptText(p, api.customPenalty) : null,
       picked: s.picked,
+      head: s.head,
       rand: s.rand,
       own: s.own !== null,
       slips: {

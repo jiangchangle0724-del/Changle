@@ -1,5 +1,5 @@
 import type { T } from "../i18n";
-import type { DramaRole, DramaScene } from "./drama";
+import type { DramaRole, DramaScene } from "./dramaKit";
 
 /**
  * 戏精大赏 · scenes for the casts the first library had none for: one actor (a monologue), and

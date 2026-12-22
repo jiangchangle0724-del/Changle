@@ -62,6 +62,14 @@ models under the Apache License 2.0, run with [kokoro-onnx](https://github.com/t
 the site's own. Pitched up and mixed by the script. The music (`site/src/lib/nightset.ts`,
 `site/src/lib/music.ts`) and every other sound in the game are the site's own code: no recordings.
 
+With the phone as the judge (手机当裁判, since 2026-12-22) the game finds people's outlines in the
+camera's picture, on the phone itself: `site/public/models/freeze/selfie_segmenter.tflite` is Google's
+[MediaPipe selfie segmenter](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter)
+(the square model, float 16, 250 KB, from Google's own `mediapipe-models` store), Apache License 2.0, run
+with `@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent anywhere. The lights and
+the wood drawn over it are the site's own code. The people in the tests' pictures
+(`site/scripts/fixtures/freeze/`) are made up: MakeHuman's figures (CC0), as in `/me/figure`.
+
 # 流氓十三张 · Rogue Thirteen: the host's voice and the pictures
 
 The host's lines (`site/public/sounds/rogue/host-*.mp3`, since 2026-12-22) were made by
@@ -80,6 +88,17 @@ product's name or picture as a reference. The prompts' main points are recorded 
 `tools/when/src/client/art/` 的四张图片由 Codex 于 2026-11-13 使用 OpenAI 内置图片生成工具绘制，
 属于 **AI 生成图片**。提示词只描述要画的东西，不使用其他产品的名称或图片作参考；提示词要点
 记录在 `tools/when/src/client/art/README.md`。
+
+# 额头便利贴 · Post-it Note: the marker pen, the paper and the pictures
+
+* **The marker pen** the notes are written with (`site/src/party/postit/paper/marker*.woff2`, since
+  2026-12-22) is [霞鹜漫黑 LXGW Marker Gothic](https://github.com/lxgw/LxgwMarkerGothic), SIL Open Font
+  License 1.1 (`paper/OFL-LXGWMarkerGothic.txt`), cut down by `site/scripts/marker_font.py` to the
+  characters the game writes. The font names no reserved name.
+* **The paper** is the site's own code (`paper/shaders.ts`), its sounds the site's own synthesised ones
+  (`feel.ts`): no pictures of paper, no recordings.
+* **The figures, the pads and the notes** (`site/public/art/v1/postit/`) are the site's own, modelled and
+  drawn by `site/scripts/art/postit.py`. The words in the decks are names and titles, nothing more.
 
 # 打碟 · DJ Booth: two skills for the assistant (not the site)
 

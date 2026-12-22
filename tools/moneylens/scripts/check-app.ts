@@ -3992,8 +3992,9 @@ try {
     const questionZh = "上个月外食花了多少";
     const questionEn = "How much did I spend on groceries this month?";
     const questionHave = "我有多少钱";
+    const questionAhead = "下个月底大约还有多少钱？";
     const nonsense = "Indigo planets sing backwards";
-    const questions = [questionZh, questionEn, questionHave, nonsense];
+    const questions = [questionZh, questionEn, questionHave, questionAhead, nonsense];
     const revealsQuestion = (text: string) => questions.some((q) => text.includes(q) || text.includes(encodeURIComponent(q)));
     let leaked = false;
     demo.on("request", (r) => { if (revealsQuestion(r.url()) || revealsQuestion(r.postData() ?? "")) leaked = true; });
@@ -4055,6 +4056,35 @@ try {
     const have = await answer.locator(".wallet-amount .sr-only").first().innerText();
     assert.ok((await answer.locator(".ask-row").count()) >= 2, "an account for each part of it");
     await screen(demo, "demo-ask-have-zh", true);
+    // How it will stand is what the calendar says: the next month's end, whether the rent is covered, the card's day.
+    await question.fill(questionAhead);
+    await question.press("Enter");
+    await answer.filter({ hasText: "12 月底，付完账单大约还有" }).waitFor();
+    const ahead = await answer.locator(".wallet-amount .sr-only").first().innerText();
+    assert.equal(await answer.locator(".ask-course").count(), 1);
+    assert.equal(await answer.locator(".ahead-row").count(), 5, "the first few of what lands by then");
+    await privateStep();
+    await screen(demo, "demo-ask-ahead-zh", true);
+    await question.fill("钱够付房租吗");
+    await question.press("Enter");
+    await answer.filter({ hasText: "够。12 月 1 日付完房租，大约还有" }).waitFor();
+    await question.fill("信用卡什么时候还");
+    await question.press("Enter");
+    assert.equal(await answer.locator(".ask-word").innerText(), "12 月 8 日");
+    // The calendar opens on that day; its whole month ends on the figure Ask gave, and Back finds the answer again.
+    await askSheet.getByRole("button", { name: "进出日历", exact: true }).click();
+    await title(demo, "进出日历").waitFor();
+    assert.equal(await demo.locator("#coming-month").inputValue(), "2026-12");
+    await demo.locator(".coming-picked").getByRole("heading", { name: /^12 月 8 日/ }).waitFor();
+    await demo.getByRole("button", { name: "整个月", exact: true }).click();
+    assert.equal(await demo.locator(".coming-balance .wallet-amount .sr-only").innerText(), ahead);
+    await demo.goBack();
+    await answer.filter({ hasText: "12 月 8 日" }).waitFor();
+    await privateStep();
+    // (asked once more, to be among the few that are kept as recent)
+    await question.fill(questionZh);
+    await question.press("Enter");
+    await answer.filter({ hasText: "$228.30" }).waitFor();
     await askSheet.getByRole("button", { name: "关闭问一问", exact: true }).click();
     await askSheet.waitFor({ state: "detached" });
     await homeTitle(demo).waitFor();
