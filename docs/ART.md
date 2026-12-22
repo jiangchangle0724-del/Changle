@@ -17,6 +17,10 @@
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，
   手套 `hand-0`…`hand-5`（伸几根手指）。每张都是正方形，正中就是它转动的那个点。画一样：`python draw.py bottle`。
+- `deck/`：猜歌名的唱片机，从正上方看（`site/scripts/art/deck.py`）：`base`（转盘、金边、一圈灯泡，亮不亮由网页画）、`vinyl`
+  （一张唱片，反光不转，网页只转中间的标签）、`arm`（唱臂，从转轴垂下来，网页来摆）。
+- `record/` 和 `label/`：猜歌名每张唱片的玩具，封套上一张大的（480）、唱片标签上一张小的（200），`site/scripts/art/records.py`。
+  加一张唱片：`records.py` 里画一个，`python draw.py record:名字`，再到 `site/src/data/records.ts` 登记。
 - `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`、菜还没端上来时的盖子 `cloche`。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**，再改 `lib/art.ts` 里的版本号；
   往 `v1/` 里加一张新名字的图不用。

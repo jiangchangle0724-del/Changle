@@ -50,6 +50,14 @@
   border-radius: var(--r-pill);
   background: var(--color-line);
 }
+/* (a sheet opens with the focus on its handle, and an iPhone draws that as a line round the whole top of
+   the sheet: the little bar shows it instead) */
+.ui-sheet .ui-sheet-handle:focus-visible {
+  outline: none;
+}
+.ui-sheet-handle:focus-visible span {
+  background: var(--color-text);
+}
 .ui-sheet-heading {
   display: flex;
   align-items: start;
