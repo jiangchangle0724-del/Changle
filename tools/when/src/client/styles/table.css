@@ -141,9 +141,6 @@
   display: flex;
   justify-content: center;
 }
-.hero[data-many] .hero-table {
-  bottom: 36px;
-}
 .hero-table .table {
   width: var(--table-w);
   height: auto;
@@ -182,6 +179,10 @@
   padding-bottom: 10px;
   animation: rise var(--dur-emphasis) var(--ease-out);
 }
+/* room for the dots */
+.hero[data-many] .hero-head {
+  padding-bottom: 26px;
+}
 .hero-kick {
   color: var(--color-text-2);
   font-size: var(--text-sm);
@@ -218,18 +219,23 @@
 .hero-page .wx-soon {
   margin-top: 2px;
 }
+/* under the words and over the table, where they're seen without scrolling: there is another time beside this one */
 .hero-dots {
-  position: relative;
+  position: absolute;
+  bottom: calc(var(--table-w) * 1.005);
+  left: 50%;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
+  align-items: flex-end;
+  height: 26px;
+  transform: translateX(-50%);
 }
+/* a thumb's height, which goes up over the words: under the dots somebody sits */
 .hero-dot {
   display: grid;
-  place-items: center;
+  place-items: end center;
   min-width: 26px;
   height: var(--tap);
+  padding-bottom: 9px;
 }
 .hero-dot i {
   width: 8px;
@@ -246,8 +252,9 @@
 .hero-go {
   display: none;
   place-items: center;
-  width: var(--tap);
-  height: var(--tap);
+  width: 32px;
+  height: 32px;
+  margin-bottom: -3px;
   border-radius: var(--r-pill);
 }
 .hero-next svg {

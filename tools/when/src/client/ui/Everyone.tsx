@@ -59,7 +59,7 @@ export function Everyone({
   const { state, top } = view;
   const now = top[Math.min(at, top.length - 1)];
   const weather = top.map((x) => view.weatherOf(x.day, x.part, x.meet?.from, x.meet?.to));
-  const full = (x: Tally) => view.people.length > 1 && x.yes.length === view.people.length && !x.meet;
+  const full = (x: Tally) => view.waiting.length === 0 && view.people.length > 1 && x.yes.length === view.people.length && !x.meet;
   const times: HeroTime[] = top.map((x, i) => ({
     key: x.slot,
     label: `${slotLabel(x.day, x.part, lang)}: ${reason(x, view.people, lang)}`,

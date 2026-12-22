@@ -2,7 +2,7 @@
 // everyone, and when to answer by (2026-11-14).
 import { expect, test } from "@playwright/test";
 import { addDays, dayLabel, vancouverDay } from "../../src/engine";
-import { ahead, catchCopies, closePhones, closeSheet, copied, done, manage, on, open, phone, plan, sheet, stateOf } from "./helpers";
+import { ahead, catchCopies, closePhones, closeSheet, copied, done, hero, manage, on, open, phone, plan, sheet, stateOf } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -124,6 +124,9 @@ test("only the host writes the list and the deadline; a guest sees them, and can
   const guest = await open(browser, p, "Sam");
   await expect(guest.getByRole("button", { name: "管理", exact: true })).toHaveCount(0);
   await expect(guest.locator(".missing p")).toHaveText("还差 1 个：May");
+  // both who answered can come; with one still to say, that isn't "everyone's here"
+  await expect(hero(guest).locator(".hero-who")).toHaveText("2 个人都能来");
+  await expect(hero(guest).locator(".hero-kick")).toHaveText("现在最合适");
   await guest.click(".bar-lang");
   await expect(guest.locator(".missing p")).toHaveText("Still to answer (1): May");
   await guest.getByRole("button", { name: "Nudge" }).click();

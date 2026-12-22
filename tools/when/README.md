@@ -96,7 +96,7 @@ and is told, with the way there.
 cream, the round table amber and seen from straight above, words and the one main button are ink. A
 day that is asked about has a plate on it. Everyone who can come sits at the table with a face: 有空
 smiles, 尽量来 has a flat mouth and stripes, whoever can't is a dashed ring off to the side. The time
-set, the amber fills the page and a ticket lies on it. The same drawing (`art/dishes.ts`, `art/scene.ts`)
+set, the amber fills the page and a ticket lies on it; choosing again, it draws back into the table. The same drawing (`art/dishes.ts`, `art/scene.ts`)
 makes the page, the pictures people send on and the link previews.
 
 **The home page** makes a gathering without typing a word: turn the table to what it's for (or tap the
@@ -127,8 +127,8 @@ browser leaves: Safari with both its bars leaves an iPhone 664 of its 844 pixels
   tapped is a draft kept on this phone, and survives the page being closed.
 
 **Everyone's** opens with the answer: the best time in large words over the table, and who can make it.
-A swipe goes to the second and third best, the turntable turning with the finger and people getting up
-and sitting down. Whoever is still to answer has a stool with a dashed ring, and a line under the table
+A swipe goes to the second and third best (dots under the words say they're there), the turntable turning
+with the finger and people getting up and sitting down. Whoever is still to answer has a stool with a dashed ring, and a line under the table
 with a button to nudge them. Under that, all the times: each cell fills like a cup with the share of
 people who are free (stripes for those who will try), with the number on it; full, it turns to ink; the
 best has a ring and a star. A tap says who. The names over the grid pick whose times it counts. With 15

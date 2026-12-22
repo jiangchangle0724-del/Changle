@@ -6,7 +6,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, counted, dayLabel, deadlineLabel, inviteText, linkCard, nudgeText, parseSlot, reason, resultText, resultWords, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
+import { activityOf, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, moveLink, recents, seated } from "../api";
@@ -45,25 +45,31 @@ type Open =
 const FLOOD_MS = 820;
 /** How much of that until the page is under it: the rest of the way it only slows down, out of sight, and the ticket needn't wait. */
 const COVERED = 0.76;
-/** The table's amber runs out over the whole page: the time is set. Done once nothing else of the page is to be seen. */
-function flood(): Promise<void> {
+/** The table on the page, and an amber disc that lies on it exactly; `far`: how many times its size it takes to cover the page. */
+function disc() {
   const table = document.querySelector<SVGSVGElement>(".hero .table");
-  if (!table || still() || typeof table.animate !== "function") return Promise.resolve();
+  if (!table || still() || typeof table.animate !== "function") return null;
   const box = table.getBoundingClientRect();
   const r = (box.width / VIEW.w) * TABLE_R;
   const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
-  const susan = table.querySelector<SVGGElement>(".susan");
-  susan?.animate([{ transform: susan.style.transform || "rotate(0deg)" }, { transform: "rotate(-540deg)" }], { duration: 760, easing: "cubic-bezier(0.5, 0, 0.9, 0.7)", fill: "forwards" });
   const drop = document.createElement("div");
   drop.className = "flood";
   Object.assign(drop.style, { left: `${x - r}px`, top: `${y - r}px`, width: `${r * 2}px`, height: `${r * 2}px` });
+  return { table, drop, far: (Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) / r) * 1.06 };
+}
+/** The table's amber runs out over the whole page: the time is set. Done once nothing else of the page is to be seen. */
+function flood(): Promise<void> {
+  const it = disc();
+  if (!it) return Promise.resolve();
+  const { table, drop, far } = it;
+  const susan = table.querySelector<SVGGElement>(".susan");
+  susan?.animate([{ transform: susan.style.transform || "rotate(0deg)" }, { transform: "rotate(-540deg)" }], { duration: 760, easing: "cubic-bezier(0.5, 0, 0.9, 0.7)", fill: "forwards" });
   document.body.appendChild(drop);
-  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   const run = drop.animate(
     [
       { transform: "scale(0.6)", opacity: 0 },
       { transform: "scale(1)", opacity: 1, offset: 0.35 },
-      { transform: `scale(${(far / r) * 1.06})`, opacity: 1 },
+      { transform: `scale(${far})`, opacity: 1 },
     ],
     { duration: FLOOD_MS, easing: "cubic-bezier(0.65, 0, 0.25, 1)", fill: "forwards" },
   );
@@ -76,6 +82,15 @@ function flood(): Promise<void> {
     run.oncancel = over;
     setTimeout(over, FLOOD_MS * COVERED);
   });
+}
+
+/** And back into the table, when the time is being chosen again. Called once the table is on the page. */
+function ebb() {
+  const it = disc();
+  if (!it) return;
+  document.body.appendChild(it.drop);
+  const run = it.drop.animate([{ transform: `scale(${it.far})`, opacity: 1 }, { transform: "scale(1)", opacity: 1, offset: 0.8 }, { transform: "scale(1)", opacity: 0 }], { duration: 560, easing: "cubic-bezier(0.3, 0, 0.2, 1)" });
+  run.onfinish = run.oncancel = () => it.drop.remove();
 }
 
 /** `moving`: a key someone's own "edit on another phone" link brought (换手机也能改). */
@@ -193,6 +208,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     scrollTo({ top: 0 });
   };
 
+  // the ticket has just gone, for the table: before that is seen, its amber is all over the page still
+  const lay = useRef(false);
+  useLayoutEffect(() => {
+    if (lay.current && !showTicket && state?.settled === null) ebb();
+    lay.current = showTicket;
+  });
+
   const showTicket = ticket === true && !!state?.settled && (stage === "all" || wide) && !g.proxy;
   /** Up to the ticket, to see what has just changed on it (once the sheet that changed it has gone). */
   const toTicket = () => setTimeout(() => scrollTo({ top: 0, behavior: still() ? "auto" : "smooth" }), 80);
@@ -285,6 +307,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // other gatherings this phone has opened, asked the same way, with days in common: what it filled in there can come over
   const others = recents().filter((r) => r.code !== code && r.grain === state.grain && !!r.days?.some((day) => state.days.includes(day)));
   const toneNext = state.people.length;
+  /** the names someone new can tap: whoever was asked and has no row yet (mine too, until it's saved) */
+  const unsaid = missing(state.invited, state.people);
 
   /** the ticket counts me among those who are coming */
   const who = view.settledTally && counted(view.settledTally);
@@ -526,8 +550,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onClose={() => setOpen(null)}
         />
       )}
-      {open?.kind === "come" && <NameSheet first name={g.name} waiting={view.waiting} tone={toneNext} busy={busy} onName={(as) => void come(as, open.start)} onClose={() => setOpen(null)} />}
-      {open?.kind === "name" && <NameSheet first name={g.name} waiting={view.waiting} tone={toneNext} busy={busy} onName={(as) => void finish(as)} onClose={() => setOpen(null)} />}
+      {open?.kind === "come" && <NameSheet first name={g.name} waiting={unsaid} tone={toneNext} busy={busy} onName={(as) => void come(as, open.start)} onClose={() => setOpen(null)} />}
+      {open?.kind === "name" && <NameSheet first name={g.name} waiting={unsaid} tone={toneNext} busy={busy} onName={(as) => void finish(as)} onClose={() => setOpen(null)} />}
       {open?.kind === "me" && g.me && (
         <NameSheet first={false} name={g.me.name} waiting={[]} tone={toneNext} busy={busy} onName={(as) => (setOpen(null), void g.nameMe(as))} onClose={() => setOpen(null)} onMove={() => setOpen({ kind: "move" })} />
       )}

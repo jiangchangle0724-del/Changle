@@ -1,7 +1,7 @@
 // Who this phone is in a gathering: saying it (last, once the times are filled in), changing it,
 // and taking it along to one's other phone.
 import { Smartphone } from "lucide-preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Person } from "../../engine";
 import { t } from "../i18n";
 import { CopyButton, Qr, Sheet, useLang } from "./common";
@@ -15,6 +15,17 @@ export function NameSheet({ first, name, waiting, tone, busy, onName, onClose, o
   useLang();
   const [typed, setTyped] = useState(name);
   const [asked, setAsked] = useState(false);
+  // the names to tap stay as they are while one is being saved: the sheet keeps its shape under the finger
+  const list = useRef({ names: waiting, tone });
+  if (!busy) list.current = { names: waiting, tone };
+  const listed = first && list.current.names.length > 0;
+  // most saves are over before there's anything to say about them
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) return setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 500);
+    return () => clearTimeout(timer);
+  }, [busy]);
   const clean = typed.trim();
   const send = (event: Event) => {
     event.preventDefault();
@@ -23,11 +34,11 @@ export function NameSheet({ first, name, waiting, tone, busy, onName, onClose, o
   };
   return (
     <Sheet title={t(first ? "whoTitle" : "rename")} onClose={onClose} class="sheet-name">
-      {first && waiting.length > 0 && (
+      {listed && (
         <div class="who-list" role="group" aria-label={t("whoPick")}>
-          {waiting.map((who, i) => (
+          {list.current.names.map((who, i) => (
             <button key={who} type="button" class="who" disabled={busy} onClick={() => onName(who)}>
-              <Face name={who} tone={tone + i} size={44} />
+              <Face name={who} tone={list.current.tone + i} size={44} />
               {who}
             </button>
           ))}
@@ -35,10 +46,10 @@ export function NameSheet({ first, name, waiting, tone, busy, onName, onClose, o
       )}
       <form class="who-form" onSubmit={send} noValidate>
         <label class="field">
-          <span class="field-label">{t(first && waiting.length > 0 ? "whoOther" : "nameLabel")}</span>
+          <span class="field-label">{t(listed ? "whoOther" : "nameLabel")}</span>
           <input
             type="text"
-            data-autofocus={first && waiting.length > 0 ? undefined : ""}
+            data-autofocus={listed ? undefined : ""}
             value={typed}
             maxLength={16}
             placeholder={t("namePlaceholder")}
@@ -54,7 +65,7 @@ export function NameSheet({ first, name, waiting, tone, busy, onName, onClose, o
           </p>
         )}
         <button type="submit" class="btn btn-ink btn-block btn-lg" disabled={busy} aria-busy={busy}>
-          {busy ? t("saving") : t(first ? "whoSit" : "nameSave")}
+          {slow ? t("saving") : t(first ? "whoSit" : "nameSave")}
         </button>
       </form>
       {onMove && (

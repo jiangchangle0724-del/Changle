@@ -3,7 +3,7 @@
 // away from it. Going from one time to another, people get up and sit down. The turntable in the
 // middle carries the dish the gathering is about, and one more small dish for each person coming.
 import type { Ref } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Activity } from "../../engine";
 import { dishArt, PLATE, SIDES, WOOD } from "../art/dishes";
 import { initialOf, MOUTH, shortName, toneOf } from "../people";
@@ -26,6 +26,9 @@ const SHOULDERS = "M-35 8C-37-8-22-17 0-17S37-8 35 8C33 17 20 20 0 20S-33 17-35 
 const STAR = "M0-6.500l1.900 4 4.400.500-3.300 3 .900 4.300L0 3.200l-3.900 2.100.900-4.300-3.300-3 4.400-.500z";
 const move = (x: number, y: number, turn = 0) => ({ transform: `translate(${x}px, ${y}px) rotate(${turn}deg)` });
 
+/** A sheet slides away in 260 ms; a moment later they sit down, where it can be seen. */
+const SIT_MS = 380;
+
 /**
  * `mine`: the first guest is whoever holds the phone, and sits at the bottom, nearest them.
  * `label`: what the picture says, for a screen reader. `susan`: the turntable's own element, for
@@ -34,13 +37,21 @@ const move = (x: number, y: number, turn = 0) => ({ transform: `translate(${x}px
 export function RoundTable({ guests, mine = false, activity, label, susan, sitDown = null, class: name = "" }: { guests: readonly Guest[]; mine?: boolean; activity: Activity; label: string; susan?: Ref<SVGGElement>; sitDown?: string | null; class?: string }) {
   const plan = seatPlan(guests.length, mine);
   const coming = guests.filter((guest) => guest.at === "yes" || guest.at === "maybe").length;
-  // somebody who joins stands outside for one frame, and then takes their seat
+  // whoever has just joined from this phone stands by their chair until the sheet that asked their name is out of the way
+  const [waits, setWaits] = useState(sitDown);
+  useEffect(() => {
+    if (!waits) return;
+    const timer = setTimeout(() => setWaits(null), SIT_MS);
+    return () => clearTimeout(timer);
+  }, [waits]);
+  // somebody else who joins stands outside for one frame, and then takes their seat
   const seen = useRef<Set<string> | null>(null);
   const [, settle] = useState(0);
-  const late = new Set(guests.filter((guest) => (seen.current ? !seen.current.has(guest.id) : guest.id === sitDown)).map((guest) => guest.id));
+  const late = new Set(guests.filter((guest) => guest.id === waits || (seen.current !== null && !seen.current.has(guest.id))).map((guest) => guest.id));
   useLayoutEffect(() => {
+    const joined = seen.current !== null && guests.some((guest) => !seen.current!.has(guest.id));
     seen.current = new Set(guests.map((guest) => guest.id));
-    if (late.size === 0) return;
+    if (!joined) return;
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => settle((n) => n + 1)));
     return () => cancelAnimationFrame(frame);
   });
