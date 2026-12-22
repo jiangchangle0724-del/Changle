@@ -33,6 +33,7 @@
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。
   打碟的三张是把游戏自己的页面放进 3D 的电视和手机里拍的（`scripts/art/how_dj.py`，2026-12-22），电视、手机、飞出去的光都能拿去用。
   木头人蹦迪的三张和它的分享图（`public/og/freeze-dance.png`）是在它自己的 3D 舞厅里拍的（`scripts/art/how_freeze.py`，2026-12-22）。
+  国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
 - 每个登录的人自己的公仔不在这里：它是手机上实时画的 3D，零件在 `site/public/models/toy/`，怎么做见 `site/scripts/toy/README.md`。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**：在 `lib/art.ts` 的 `REDRAWN` 和
   `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。

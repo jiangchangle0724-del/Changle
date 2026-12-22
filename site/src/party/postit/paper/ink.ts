@@ -117,17 +117,20 @@ export function writeWord(ctx: CanvasRenderingContext2D, box: Box & { x: number;
   }
   y += gap;
   if (!small) return;
-  // (fainter as a whole: written solid on a sheet of its own first, so strokes that cross don't show twice)
+  // (fainter as a whole: written solid on a sheet of its own first, so strokes that cross don't show
+  // twice; laid down where the paper is, which on the poster is neither at the corner nor straight)
   const m = ctx.getTransform();
+  const k = Math.hypot(m.a, m.b);
+  const pad = small.size * 0.2;
   const side = document.createElement("canvas");
-  side.width = ctx.canvas.width;
-  side.height = Math.ceil((small.lines.length * small.size * LINE + small.size * 0.4) * m.d);
+  side.width = Math.max(1, Math.ceil(box.w * k));
+  side.height = Math.max(1, Math.ceil((small.lines.length * small.size * LINE + pad * 2) * k));
   const sc = side.getContext("2d")!;
-  sc.setTransform(m.a, 0, 0, m.d, 0, small.size * 0.2 * m.d);
-  small.lines.forEach((l, i) => line(sc, l, x, (i + 0.5) * small.size * LINE, small.size));
+  sc.scale(k, k);
+  small.lines.forEach((l, i) => line(sc, l, box.w / 2, pad + (i + 0.5) * small.size * LINE, small.size));
   ctx.save();
   ctx.globalAlpha = 0.74;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(side, 0, Math.round((y - small.size * 0.2) * m.d));
+  // (on whole pixels, so it stays as sharp as the big word)
+  ctx.drawImage(side, Math.round(box.x * k) / k, Math.round((y - pad) * k) / k, side.width / k, side.height / k);
   ctx.restore();
 }

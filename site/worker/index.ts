@@ -8,6 +8,7 @@ import { freshRoom, RoomEngine, type Output, type Profile, type RoomData } from 
 import { CODE_RE, LINE_ASK, LINE_OK, type ClientMsg, type ErrorCode, type ServerMsg } from "../src/shared/protocol";
 import { drawPicture, drawReady, type Pic } from "./draw";
 import { aiScene, type SceneEnv } from "./aiScene";
+import { aiTag, type TagEnv } from "./aiTag";
 import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
@@ -21,7 +22,7 @@ export { Handoff } from "./handoff";
 export { Member } from "./member";
 export { SignIn } from "./signIn";
 
-export interface Env extends LyriaEnv, SceneEnv {
+export interface Env extends LyriaEnv, SceneEnv, TagEnv {
   ROOMS: DurableObjectNamespace<Room>;
   HUB: DurableObjectNamespace<Hub>;
   RESEND_API_KEY?: string;
@@ -295,6 +296,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   if (path === "/avatar/draw" && req.method === "POST") return cors(await drawAvatar(req, env, hub, token), req);
   // 现编一出: a scene for 戏精大赏, written while the table watches (a line of JSON at a time)
   if (path === "/ai/scene" && req.method === "POST") return cors(await aiScene(await req.json().catch(() => null), env, hub, { token, device: (req.headers.get("X-Device") ?? "").slice(0, 48) }, ctx), req);
+  // 拍价签: price tags read off a photo for 哪个更划算 (/tools/price)
+  if (path === "/ai/tag" && req.method === "POST") return cors(await aiTag(req, env, hub, { token, device: (req.headers.get("X-Device") ?? "").slice(0, 48) }), req);
   let body: unknown = undefined;
   let bytes: ArrayBuffer | undefined;
   if (req.method === "GET") body = Object.fromEntries(url.searchParams);

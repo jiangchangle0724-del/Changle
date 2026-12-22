@@ -1,12 +1,32 @@
+import { ChevronDown } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { PENALTIES } from "../games/penalties";
 import { sfx, unlockAudio } from "../lib/sfx";
 import { useStore } from "../store";
 import { setSoundEnabled } from "../lib/sound";
+import { Pill } from "../ui/Pill";
 import { Switch } from "../ui/Switch";
 import { Sheet } from "./Sheet";
 import { LangTab } from "./TopBar";
+import "./SettingsSheet.css";
 
+/** This phone's settings: what a table changes most comes first, and nothing has to be typed. */
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { ui, lang, sound, setSound, music, setMusic, family, setFamily, customPenalty, setCustomPenalty } = useStore();
+  const zh = lang === "zh";
+  const penaltyId = useId();
+  // words of the table's own: some are there already, or someone is about to write them
+  const [writing, setWriting] = useState(false);
+  useEffect(() => {
+    if (!open) setWriting(false);
+  }, [open]);
+  const ready = PENALTIES.some((p) => p[lang] === customPenalty);
+  const own = writing || (!!customPenalty && !ready);
+  const pick = (text: string) => {
+    setWriting(false);
+    setCustomPenalty(text);
+    if (sound) sfx.tap();
+  };
   const previews: { zh: string; en: string; play: () => void }[] = [
     { zh: "喝！", en: "Drink!", play: () => sfx.stamp() },
     { zh: "答对", en: "Correct", play: () => sfx.correct() },
@@ -20,13 +40,50 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
   ];
   return (
     <Sheet open={open} onClose={onClose} title={ui("settings")}>
-      <div className="settings-row">
-        <span>{ui("language")}</span>
-        <LangTab />
+      <div className="settings-penalty" role="group" aria-labelledby={penaltyId}>
+        <span id={penaltyId}>{zh ? "输了罚什么" : "What a penalty is"}</span>
+        <div className="picker">
+          <Pill kind="toggle" selected={!own && !customPenalty} onToggle={() => pick("")}>
+            {ui(family ? "familyPenalty" : "penaltyDefault")}
+          </Pill>
+          {PENALTIES.map((p) => (
+            <Pill key={p.en} kind="toggle" selected={!own && customPenalty === p[lang]} onToggle={() => pick(p[lang])}>
+              {p[lang]}
+            </Pill>
+          ))}
+          <Pill
+            kind="toggle"
+            selected={own}
+            onToggle={() => {
+              if (ready) setCustomPenalty("");
+              setWriting(true);
+            }}
+          >
+            {zh ? "自己写" : "Our own"}
+          </Pill>
+        </div>
+        {own && (
+          <label className="field">
+            <input
+              aria-label={ui("penaltyCustom")}
+              value={customPenalty}
+              onChange={(e) => {
+                // (still writing when the field is emptied, or happens to say one of the others)
+                setWriting(true);
+                setCustomPenalty(e.target.value);
+              }}
+              placeholder={ui("penaltyCustomPlaceholder")}
+              maxLength={24}
+              autoFocus={writing}
+              enterKeyHint="done"
+            />
+          </label>
+        )}
       </div>
       <div className="settings-row">
         <Switch block on={family} onChange={setFamily}>
           {ui("family")}
+          <span className="hint settings-line">{zh ? "收起喝酒的游戏，罚的也不是酒" : "No drinking games, and no drinking for a penalty"}</span>
         </Switch>
       </div>
       <div className="settings-row">
@@ -48,14 +105,20 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       <div className="settings-row">
         <Switch block on={music && sound} disabled={!sound} onChange={setMusic}>
           {ui("music")}
-          <span className="hint" style={{ display: "block", fontWeight: 500 }}>
-            {ui("musicHint")}
-          </span>
+          <span className="hint settings-line">{ui("musicHint")}</span>
         </Switch>
       </div>
+      <div className="settings-row">
+        <span>{ui("language")}</span>
+        <LangTab />
+      </div>
       {sound && (
-        <div className="stack" style={{ gap: 8, marginTop: 12 }}>
-          <span>{ui("soundPreview")}</span>
+        <details className="settings-hear">
+          <summary>
+            {zh ? "听不到声音？" : "No sound?"}
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
+          <p className="hint">{ui("silentHint")}</p>
           <div className="picker">
             {previews.map((p) => (
               <button
@@ -67,32 +130,16 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
                   p.play();
                 }}
               >
-                {lang === "zh" ? p.zh : p.en}
+                {zh ? p.zh : p.en}
               </button>
             ))}
           </div>
-          <p className="hint" style={{ fontSize: "var(--text-sm)" }}>
-            {ui("silentHint")}
-          </p>
-        </div>
+        </details>
       )}
-      <div className="stack" style={{ gap: 8, marginTop: 10 }}>
-        <span>{ui("penaltyCustom")}</span>
-        <label className="field">
-          <input
-            aria-label={ui("penaltyCustom")}
-            value={customPenalty}
-            onChange={(e) => setCustomPenalty(e.target.value)}
-            placeholder={ui(family ? "familyPenalty" : "penaltyCustomPlaceholder")}
-            maxLength={24}
-          />
-        </label>
-        {!family && <p className="hint">{ui("penaltyHelp")}</p>}
-      </div>
       {!family && (
         <p className="hint" style={{ marginTop: 22 }}>
           {ui("adultsOnly")}
-          {lang === "zh" ? "。" : ". "}
+          {zh ? "。" : ". "}
           {ui("responsible")}
         </p>
       )}

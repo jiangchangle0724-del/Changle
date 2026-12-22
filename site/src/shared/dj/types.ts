@@ -261,9 +261,12 @@ export type SongReq = {
    *  (Steve on Nov 2, his plan's 观众点歌: never downloaded, never mixed), and its title there */
   yt?: string;
   ytT?: string;
-  /** the big screen found its video won't play outside YouTube (removed, private, or embedding off)
-   *  while getting it ready: the video was taken off it, its remix plays alone */
+  /** its video won't play here (removed, private, kept from this country or from other sites) and no
+   *  other was found: its remix plays alone */
   ytNo?: boolean;
+  /** the video of it that wouldn't play here (Dec 22): the speaker finds another by its name (`find`),
+   *  once a song */
+  lost?: string;
   /** (a clip the DJ can play over its drums: no licensed source sets one now; LICENSES.md) */
   p?: string;
   /** one of the host's own songs (a night of them): its id in the room's `crate` */
@@ -679,8 +682,8 @@ export type DjCommand =
   | { x: "songdone"; id: string }
   /** (Dec 21) the speaker: how long the song playing whole is, in seconds (YouTube's player says) */
   | { x: "len"; id: string; s: number }
-  /** the speaker: the video of the song up next won't play here (YouTube's answer while getting it
-   *  ready): it comes off that song, which plays as the DJ's remix alone */
+  /** the speaker: a song's video won't play here (YouTube's answer, getting it ready or as it came on):
+   *  another is found by its name, once; none, and it plays as the DJ's remix alone */
   | { x: "nosong"; id: string }
   /** the speaker: its YouTube player wants a tap on the video (or doesn't any more) */
   | { x: "tap"; on: boolean };
