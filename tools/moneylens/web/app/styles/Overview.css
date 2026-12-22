@@ -11,15 +11,6 @@
   overflow-wrap: anywhere;
 }
 
-.overview-bar {
-  display: block;
-  width: 100%;
-  height: var(--space-2);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  fill: currentColor;
-}
-
 .chart-ring-shell { display: grid; place-items: center; min-width: 0; width: 100%; max-width: calc(var(--tap) * 6); justify-self: center; }
 .chart-ring-shell > .chart-ring, .chart-ring-shell > .chart-ring-total { grid-area: 1 / 1; }
 .chart-ring { max-width: calc(var(--tap) * 6); }
@@ -38,15 +29,10 @@
 .chart-segment.is-at { stroke-width: 26; }
 .chart-segment.is-dim { stroke-width: 16; opacity: 0.9; }
 
-.chart-list .overview-share-words { align-items: center; }
-.chart-list .overview-share.is-at { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--r-field); background: var(--color-raised); }
-
-.chart-list .overview-share.is-at.is-at, .chart-list .overview-share.is-at + .overview-share { border-top-color: transparent; }
-
-.share-pick-go { display: flex; align-items: center; gap: var(--space-2); }
-.share-pick-go > .overview-share-words { flex: 1; min-width: 0; }
-
-.overview-share.is-at .share-go { opacity: 1; }
+/* the line whose part of the ring is forward */
+.chart-list .spend-item { transition: background-color var(--dur-enter) var(--ease-out); }
+.chart-list .is-at { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--r-field); background: var(--color-raised); }
+.chart-list .is-at.is-at, .chart-list .is-at + .spend-item { border-top-color: transparent; }
 .chart-track { stroke: var(--color-raised); stroke-width: 20; }
 
 /* Monthly flows. Only the ribbons stretch horizontally. The two columns of labels stay at text size. */
@@ -103,9 +89,7 @@
 .flow-line { align-items: baseline; font-size: var(--text-sm); }
 .flow-line > :last-child, .flow-open strong { flex: none; max-width: 50%; font-variant-numeric: tabular-nums; }
 
-.overview-hero { gap: var(--space-1); }
-.overview-hero-amount { margin: 0; font-size: var(--text-3xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
-.overview-hero .overview-totals { margin-top: var(--space-3); }
+.overview-hero { padding-top: var(--space-4); }
 
 /* the overview's months: in a sheet under their heading; the table under the chart keeps its caption for screen
    readers, which the heading already says on the screen */
@@ -120,25 +104,31 @@
 .recurring-amount { font-weight: 700; }
 
 @media (min-width: 1180px) {
-  /* the overview on a wide screen: the month's spending across the top, where it went beside where it came from,
-     then the months and the regular payments across again */
+  /* the overview on a wide screen: the month's spending across the top; where it went, beside its days and its shops;
+     how it flowed, across again; then where it came from and the months, beside what comes back every month */
   .overview-currency {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
+    grid-auto-flow: dense;
+    align-items: start;
   }
   .overview-currency > * {
     grid-column: 1 / -1;
   }
-  .overview-currency > :is(.overview-where, .overview-shares) {
-    grid-column: auto;
+  .overview-currency > :is(.overview-where, .overview-shares, .overview-shares + .hint, .overview-flow-panel) {
+    grid-column: 1;
   }
+  .overview-currency > :is(.overview-days, .overview-merchants, .overview-again) {
+    grid-column: 2;
+  }
+  .overview-currency > .overview-where { grid-row: span 2; }
+  .overview-currency > .overview-again { grid-row: span 3; }
   .overview-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
     column-gap: var(--space-8);
   }
-  .overview-hero > * {
+  .overview-hero > :not(.wallet-light) {
     grid-column: 1;
   }
   .overview-hero > .overview-totals {
@@ -149,15 +139,11 @@
   }
 }
 
-.chart-list .overview-share + .overview-share {
-  border-top: 1px solid var(--color-line-soft);
-}
-
 /* (C55: a merchant's name wraps in its own column and the amount keeps to the right, however long the name is) */
-.merchant-words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); }
-.merchant-words > :last-child { white-space: nowrap; text-align: end; }
+.merchant-pick { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name amount"; }
+.merchant-pick.spend-pick { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name amount go"; }
 
 @media (prefers-reduced-motion: reduce) {
   .flow-svg { animation: none; }
-  .chart-segment { transition: none; }
+  .chart-segment, .chart-list .spend-item { transition: none; }
 }

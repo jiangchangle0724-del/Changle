@@ -27,5 +27,13 @@ export function wants3d(): boolean {
 /** Whether the first frames are timed (the checks' browsers are slow on purpose, and skip it unless they ask). */
 export const watchFrames = () => !(import.meta.env.DEV && (window as unknown as { __limboGl?: boolean }).__limboGl === true) || (import.meta.env.DEV && (window as unknown as { __limboWatch?: boolean }).__limboWatch === true);
 
-/** How sharp to draw: the screen's pixels, at most 2 (the scene is small; a phone keeps up). */
+/** How sharp to draw: the screen's pixels, at most 2. */
 export const ratio = () => Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+
+/** What a phone that can't keep up does without, a step at a time: how sharp the picture is (at most), and whether the water mirrors everyone. */
+export const RATIOS = [
+  { dpr: 2, mirror: true },
+  { dpr: 1.5, mirror: true },
+  { dpr: 1.25, mirror: false },
+  { dpr: 1, mirror: false },
+];

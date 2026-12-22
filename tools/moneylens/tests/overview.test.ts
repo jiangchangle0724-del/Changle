@@ -195,6 +195,8 @@ test("classification is bounded on both sides including the first day fourteen m
     if (key === "description") reads.set(v.id, (reads.get(v.id) ?? 0) + 1);
     return Reflect.get(target, key);
   } })));
+  // (what was read out of the book is kept until it changes: a change that changes no answer has it read again)
+  assert.ok(store.change(idOf(80), { category: "dining" }).ok);
   assert.deepEqual(read(store, "2026-11"), before);
   assert.equal(reads.get(old.id), 1);
   const future = list("txn").find((v) => v.posted === "2026-12-01")!;

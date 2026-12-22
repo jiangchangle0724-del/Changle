@@ -42,6 +42,7 @@ import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/his
 import { dayText, isStale, pictureOf, POSTER_URL, stepsPrint, type Made } from "../src/split/picture";
 import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
+import { mineFirst, pictured } from "../src/split/Flow";
 import { GRAPH, graphOf, nameUnder } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
 import { SAMPLE_ME, sampleLedger } from "../src/split/sample";
@@ -1152,6 +1153,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   // out of date: once who pays whom, or how much, is no longer what the picture says
   const made: Made = { at, print: stepsPrint(plan) };
   eq([isStale(made, plan), isStale(undefined, plan)], [false, false], "just made: up to date; never made: nothing to be out of date");
+  for (const m of l.members) eq(isStale(made, mineFirst(plan, m.id)), false, `just made, it is up to date for ${m.name} too, whose own transfers the page lists first`);
   eq(isStale(made, settlement(addTransfer(l, { id: "t1", at: 10, ...plan.steps[0] }))), false, "a transfer marked as paid since: what the picture says to pay is still right");
   eq(isStale(made, settlement(paid)), false, "everyone paid since: still right");
   const more = spend(l, "e4", "j", 5000);
@@ -1975,10 +1977,12 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const plan = (steps: { from: string; to: string; amount: number; paid?: string }[]) => ({ steps, others: [], clear: false });
   const w = () => 70;
   eq(
-    [graphOf(plan([]), roster, w), graphOf(plan([{ from: "a", to: "x", amount: 1 }]), roster, w), graphOf(plan(Array.from({ length: 9 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 }))), roster, w)],
-    [null, null, null],
-    "nobody pays anybody, or one pays one (the line says it), or more than eight: no picture",
+    [graphOf(plan([]), roster, w), graphOf(plan(Array.from({ length: 9 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 }))), roster, w)],
+    [null, null],
+    "nobody pays anybody, or more than eight pay: no picture",
   );
+  const one = graphOf(plan([{ from: "a", to: "x", amount: 1 }]), roster, w)!;
+  eq([one.nodes.map((n) => [n.id, n.y]), one.edges.length, one.edges[0].label.x > one.nodes[0].x && one.edges[0].label.x < one.nodes[1].x], [[["a", 40], ["x", 40]], 1, true], "one pays one: the two of them level, and the amount between them (there is something to push)");
   const g = graphOf(plan([{ from: "a", to: "x", amount: 3000 }, { from: "b", to: "x", amount: 2000 }, { from: "b", to: "y", amount: 1000, paid: "t1" }]), roster, w)!;
   eq(
     [g.width, g.height, g.nodes.map((n) => `${n.side}:${n.id}@${n.x},${n.y}`), g.edges.map((e) => [e.from.id, e.to.id, e.paid])],
@@ -2006,6 +2010,11 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const lop = graphOf(plan([{ from: "a", to: "y", amount: 1 }, { from: "b", to: "y", amount: 1 }, { from: "x", to: "y", amount: 1 }]), roster, w)!;
   const two = graphOf(plan([{ from: "a", to: "x", amount: 1 }, { from: "b", to: "x", amount: 1 }]), roster, w)!;
   eq([lop.nodes.filter((n) => n.side === "to").map((n) => n.y), two.nodes.filter((n) => n.side === "to").map((n) => n.y)], [[112], [76]], "the shorter side sits in the middle of the taller: one paid by three level with the second, one paid by two halfway between them");
+  // your own first, in the plan's order among themselves; and past what a picture holds, only yours are drawn
+  const mixed = plan([{ from: "a", to: "x", amount: 1 }, { from: "b", to: "y", amount: 2 }, { from: "y", to: "x", amount: 3 }, { from: "b", to: "x", amount: 4 }]);
+  eq([mineFirst(mixed, "b"), mineFirst(mixed, "x"), mineFirst(mixed, undefined)].map((p) => p.steps.map((s) => s.amount)), [[2, 4, 1, 3], [1, 3, 4, 2], [1, 2, 3, 4]], "结清 lists what you pay first, then what comes to you, then the rest");
+  const crowd = plan([...Array.from({ length: 9 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 })), { from: "a", to: "y", amount: 5 }]);
+  eq([pictured(crowd, "a").steps.map((s) => s.amount), pictured(crowd, undefined) === crowd, pictured(mixed, "a") === mixed], [[5], true, true], "ten transfers: only yours are drawn; four: all of them");
   // the plans of 2,000 random ledgers: every face and curve inside the box, every transfer drawn, and amounts clear of each other
   let bad = "";
   let drawn = 0;
@@ -2013,7 +2022,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     const l = randomLedger(seed);
     const p = settlement(l);
     const gr = graphOf(p, l.members.map((m) => m.id), (i) => 18 + String(p.steps[i].amount).length * 7.2);
-    if (p.steps.length < 2 || p.steps.length > GRAPH.most) {
+    if (!p.steps.length || p.steps.length > GRAPH.most) {
       if (gr) bad = `seed ${seed}: ${p.steps.length} transfers, yet a picture`;
       continue;
     }

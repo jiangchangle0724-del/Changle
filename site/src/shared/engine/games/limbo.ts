@@ -97,6 +97,8 @@ type S = {
 };
 
 const COUNT_MS = 3500;
+/** The first bar's: three seconds more, for the phones to get from everyone's hands onto their chests. */
+const FIRST_COUNT_MS = 6500;
 const WINDOW_MS = 15_000;
 const BETWEEN_MS = 7000;
 
@@ -186,8 +188,9 @@ function startLevel(s: S, api: Api) {
     s.locks = {};
     s.bar = classicBar();
   } else s.bar = barFor(kindFor(s.mode, s.phase === "ready" ? null : barOf(s).kind, api.int, s.level), s.level, api.int);
+  const first = s.phase === "ready";
   s.phase = "go";
-  s.startAt = api.now + COUNT_MS;
+  s.startAt = api.now + (first ? FIRST_COUNT_MS : COUNT_MS);
   s.endsAt = s.startAt + (s.mode === "blind" ? WINDOW_MS : barWindowMs(s.bar));
   s.passed = [];
   s.failed = [];

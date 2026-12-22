@@ -1,0 +1,113 @@
+import { Hand, Mic, Star, VenetianMask, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import type { T } from "../../i18n";
+import { useStore } from "../../store";
+import { FirstTimeTips } from "./parts";
+
+/*
+ * How to play (Dec 21: it was fourteen long paragraphs, which nobody reads at a party). Four lines are
+ * the game; everything else is folded under what someone would come looking for.
+ */
+
+const STEPS: { icon: LucideIcon; title: T; text: T }[] = [
+  {
+    icon: VenetianMask,
+    title: { zh: "偷看身份牌", en: "Peek at your card" },
+    text: { zh: "几个人上台，每人一张只有自己能看的牌。其中一个偷偷是坏人。", en: "A few go on stage, each with a card only they can see. One of them is secretly the culprit." },
+  },
+  {
+    icon: Mic,
+    title: { zh: "跟着念", en: "Read it out" },
+    text: { zh: "轮到谁，谁的手机就亮出那句词。念完点一下，轮到下一个。", en: "When it's your turn your line lights up. Say it, tap, and it's the next one's turn." },
+  },
+  {
+    icon: Hand,
+    title: { zh: "一起指", en: "Point" },
+    text: { zh: "数到三，大家一起指出坏人，再给演技打星。", en: "On three, everyone points at the culprit. Then stars for the acting." },
+  },
+  {
+    icon: Star,
+    title: { zh: "揭开面具", en: "Off comes the mask" },
+    text: { zh: "坏人被认出来，罚坏人；没认出来，罚被骗的人。星最少的也要罚。", en: "Caught, the culprit pays. Not caught, whoever they fooled pays. So does the actor with the fewest stars." },
+  },
+];
+
+const MORE: { title: T; lines: T[] }[] = [
+  {
+    title: { zh: "四种玩法", en: "Four ways to play" },
+    lines: [
+      { zh: "揪出坏人：演一出狗血剧，猜谁在撒谎。一个人上台就是独角戏，大家猜 TA 藏着哪个秘密。", en: "Find the culprit: act out a soap opera and guess who's lying. With one on stage it's a monologue: guess which secret they're hiding." },
+      { zh: "演技 PK：两个人用不同的状态说同一句台词，比谁更会演。", en: "Acting duel: two people say the same line in two different states." },
+      { zh: "名场面：重演有名的电影和电视剧片段，可以先看原片。", en: "Famous scenes: replay a moment from a film or a show. You can watch the original first." },
+      { zh: "朗读：哭着读、憋着笑读、用大臣腔读。平均不到 3 星要受罚。", en: "Read aloud: in tears, with a straight face, as a courtier. Under three stars on average pays." },
+    ],
+  },
+  {
+    title: { zh: "不上台的人做什么", en: "If you're not on stage" },
+    lines: [
+      { zh: "演得好送玫瑰，演砸了扔番茄：点一下，或者往上一甩。点台上的人，可以换个目标。", en: "Roses for the good bits, tomatoes for the rest: tap, or flick one up. Tap someone on the stage to aim at them." },
+      { zh: "喊「换个说法」，刚才那句就要换个说法再来一遍；喊「换个情绪」，TA 接下来 20 秒都得那样演。每一幕能喊两次。", en: "Call “New choice!” and the last line is said again, another way. Change someone's mood and they play the next 20 seconds that way. Two calls an act." },
+      { zh: "已经看出是谁了？点「我看出来了」锁定，猜对多得 1 分，不能改。", en: "Already know who it is? Lock it in: right, and it's one more point. No changing it." },
+    ],
+  },
+  {
+    title: { zh: "怎么算分", en: "Points" },
+    lines: [
+      { zh: "猜对 +1，提前锁定的再 +1。没被认出来的坏人 +3。演员按平均星数加分。", en: "A right guess +1, and +1 more if you locked it in early. A culprit who gets away with it +3. Actors get their average stars." },
+      { zh: "演完最后一幕有颁奖典礼，每个人都能存一张今晚的战报。", en: "After the last act come the awards, and a poster of the night for everyone to save." },
+    ],
+  },
+  {
+    title: { zh: "用大屏幕玩", en: "On a big screen" },
+    lines: [
+      { zh: "在电视或电脑上打开 changle.ca/tv，手机扫码加入。大屏放舞台和字幕，每个人的手机是自己的台词。", en: "Open changle.ca/tv on a TV or a computer and scan to join. The big screen has the stage and the subtitles; your phone has your lines." },
+      { zh: "那台设备有摄像头的话，可以录下名场面，投票时回放。录像只在那台设备上，不上传。", en: "If that device has a camera, it can film the best moments and play them back during the vote. They stay on that device." },
+    ],
+  },
+  {
+    title: { zh: "人少也能玩", en: "Just a few of you" },
+    lines: [
+      { zh: "两个人：一个演独角戏，一个猜。一个人：独角戏或朗读，屋里的人一起喊答案。没人当观众时，演员互相指。", en: "Two: one acts a monologue, the other guesses. One: a monologue or a reading, and the room shouts its guesses. With nobody watching, the actors judge each other." },
+    ],
+  },
+];
+
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="dm-fold">
+      <summary>{title}</summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
+export function Rules() {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const tx = (x: T) => (zh ? x.zh : x.en);
+  return (
+    <div className="dm-rules">
+      <ol>
+        {STEPS.map(({ icon: Icon, title, text }, i) => (
+          <li key={i}>
+            <span aria-hidden="true">
+              <Icon size={26} strokeWidth={2} />
+            </span>
+            <div>
+              <strong>{tx(title)}</strong>
+              <p>{tx(text)}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {MORE.map((m, i) => (
+        <Fold key={i} title={tx(m.title)}>
+          {m.lines.map((l, j) => (
+            <p key={j}>{tx(l)}</p>
+          ))}
+        </Fold>
+      ))}
+      <FirstTimeTips starter />
+    </div>
+  );
+}

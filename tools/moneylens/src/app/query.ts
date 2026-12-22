@@ -1,7 +1,7 @@
 /** Ledger queries. Everything here is derived from the open book and the caller's calendar day.
  * No clock, storage or network. The index lives for one revision of the book, not one keystroke. */
 import { receivedFrom, spentOn } from "../core/analytics";
-import { aliasFinder, classify, type CategoryKind } from "../core/classify";
+import { classify, entryFor, type CategoryKind } from "../core/classify";
 import { addDays, addMonths, dayNumber, monthOf, type Day } from "../core/dates";
 import { historyOf } from "./balances";
 import type { Account, ImportRecord, Txn } from "../core/model";
@@ -11,6 +11,7 @@ import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { ZH_NAMES } from "./dictionary-zh";
 import { accounts, bookOf, txns } from "./ledger";
+import { onceFor } from "./once";
 import { lineMerchant } from "./overview";
 import { numbers } from "./relationships";
 import { matchesSearch, type LinePick, type Shown } from "./transactions";
@@ -26,7 +27,9 @@ const aliases: Record<string, string[]> = {
   fees: ["fees", "手续费"], gifts: ["gifts", "礼物"], taxes: ["tax", "税款"],
 };
 
-export function queryIndex(store: Store) {
+export const queryIndex = (store: Store): Index => onceFor(store, "index", () => index(store));
+
+function index(store: Store) {
   const book = bookOf(store);
   const held = new Map(accounts(store).map((a) => [a.id, a]));
   const accountNames = new Map<string, Set<string>>();
@@ -43,17 +46,20 @@ export function queryIndex(store: Store) {
   }
   const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
   const merchants = new Map<string, Set<string>>();
+  // (the same few shops on line after line: each name is folded once)
+  const labels = new Map<string, string>();
+  const labelOf = (name: string): string => {
+    let label = labels.get(name);
+    if (label === undefined) labels.set(name, (label = merchantKey(name)));
+    return label;
+  };
   const wording = new Map<string, string>();
   const rows: Shown[] = [];
-  // Same longest phrase as classify, folded once for the whole ledger. Avoid normalizing the
-  // thousand dictionary entries again for each row when searching years of statements.
-  const dictionary = book.dictionary ?? [];
-  const find = aliasFinder(dictionary.map((entry, i) => ({ ...entry, id: String(i) })));
   for (const txn of txns(store)) {
     const account = held.get(txn.account);
     if (!account) continue;
-    const hit = find(txn);
-    const classified = classify(txn, { ...book, dictionary: hit ? [dictionary[Number(hit.id)]!] : [] });
+    const hit = entryFor(txn, book.dictionary ?? []);
+    const classified = classify(txn, book);
     // A guess may drop numbers or trailing words from a name ("Over 100 Club").
     // Keep the full wording recognizable too, even after the person gives it an alias.
     const names = [lineMerchant(txn, classified), txn.description];
@@ -61,7 +67,7 @@ export function queryIndex(store: Store) {
     // Keep the bank's words and both dictionary names searchable after a rename too.
     wording.set(txn.id, [txn.description, classified.merchant, hit?.name, hit && ZH_NAMES[hit.name]].join(" "));
     for (const name of names) {
-      const label = merchantKey(name);
+      const label = labelOf(name);
       if (!label) continue;
       if (!merchants.has(label)) merchants.set(label, new Set());
       merchants.get(label)!.add(txn.id);
@@ -73,7 +79,7 @@ export function queryIndex(store: Store) {
   return { rows, kinds, accountNames, categoryNames, merchants, wording };
 }
 
-type Index = ReturnType<typeof queryIndex>;
+type Index = ReturnType<typeof index>;
 type Candidate = { txn: Txn; account: Account };
 type Query = {
   search: string; today: Day; account?: string; share?: LinePick; keep?: ReadonlySet<string>;

@@ -7,6 +7,7 @@ import { youtube } from "./youtube";
 import { freshRoom, RoomEngine, type Output, type Profile, type RoomData } from "../src/shared/engine/room";
 import { CODE_RE, LINE_ASK, LINE_OK, type ClientMsg, type ErrorCode, type ServerMsg } from "../src/shared/protocol";
 import { drawPicture, drawReady, type Pic } from "./draw";
+import { aiScene, type SceneEnv } from "./aiScene";
 import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
@@ -18,7 +19,7 @@ export { Mail } from "./mail";
 export { Handoff } from "./handoff";
 export { Member } from "./member";
 
-export interface Env extends LyriaEnv {
+export interface Env extends LyriaEnv, SceneEnv {
   ROOMS: DurableObjectNamespace<Room>;
   HUB: DurableObjectNamespace<Hub>;
   RESEND_API_KEY?: string;
@@ -234,6 +235,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     return cors("error" in r ? json(r, 401) : json(r), req);
   }
   if (path === "/avatar/draw" && req.method === "POST") return cors(await drawAvatar(req, env, hub, token), req);
+  // 现编一出: a scene for 戏精大赏, written while the table watches (a line of JSON at a time)
+  if (path === "/ai/scene" && req.method === "POST") return cors(await aiScene(await req.json().catch(() => null), env, hub, { token, device: (req.headers.get("X-Device") ?? "").slice(0, 48) }, ctx), req);
   let body: unknown = undefined;
   let bytes: ArrayBuffer | undefined;
   if (req.method === "GET") body = Object.fromEntries(url.searchParams);

@@ -838,10 +838,27 @@ export type DramaView = {
   voice?: boolean;
   round: number;
   total: number;
-  /** `group`: whose everyday it's set in (none: anyone's) */
-  scene: { id: string; kind: string; title: T; setup: T; ask: T; culprit: T; group?: DramaGroupKey } | null;
-  /** who plays whom, in order (a famous scene: `brief` is how to play the part, `first` its opening line) */
-  cast: { pid: string; role: T; brief: T; first?: T }[];
+  /**
+   * `group`: whose everyday it's set in (none: anyone's). One written at the table by the AI: `art`, the
+   * built-in scene whose picture it borrows, and before and during the act its `lines`: the four steps,
+   * and for each of the cast, in order, what they say (`culprit`: on the culprit's own phone only).
+   */
+  scene: {
+    id: string;
+    kind: string;
+    title: T;
+    setup: T;
+    ask: T;
+    culprit: T;
+    group?: DramaGroupKey;
+    art?: string;
+    lines?: { beats: T[]; roles: { trait: T; steps: { say: T; ask: T }[] }[]; culprit: T[] };
+  } | null;
+  /**
+   * who plays whom, in order (a famous scene: `brief` is how to play the part, `first` its opening
+   * line); `dress`, what the role wears when its name doesn't say (`data/dramaSets.ts`)
+   */
+  cast: { pid: string; role: T; brief: T; first?: T; dress?: string }[];
   pk: { line: T; styles: Record<string, T> } | null;
   /** this phone's own card while acting */
   me: DramaCard | null;
@@ -927,12 +944,20 @@ export type DramaView = {
   scores: Record<string, number>;
   /** best-actor awards so far */
   awards: Record<string, number>;
-  /** who wrote the scene on now: someone at the table (`pid`), or a name from the public library */
-  credit: { pid: string | null; name: string } | null;
+  /**
+   * who wrote the scene on now: someone at the table (`pid`), a name from the public library, or the
+   * AI (`name` "AI"), from the ideas of `ideas`
+   */
+  credit: { pid: string | null; name: string; ideas?: string[] } | null;
   /** scenes written at this table: titles only until they are played */
   mine: { id: string; title: T; by: string | null; played: boolean }[];
   /** how many public-library scenes this table has drawn */
   lib: number;
+  /**
+   * 现编一出, when it's what's on: the ideas thrown in so far, and while the AI is writing, since when
+   * and what it has (the title, then the roles as they're named)
+   */
+  own?: { ideas: { n: number; by: string; text: string }[]; writing: { at: number; title: T | null; roles: { name: T; dress: string }[] } | null } | null;
   /** who wants to act in the next scene, and who only wants to watch (no entry: either) */
   want?: Record<string, "act" | "watch">;
   /** the next scene's cast: `lo` to `hi` actors (one number once anyone volunteers); `ok` false when nobody can go on */

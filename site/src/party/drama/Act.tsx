@@ -1,13 +1,15 @@
-import { Clapperboard, ScrollText } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Clapperboard, Fingerprint, ScrollText } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { readKind } from "../../data/dramaReadings";
 import type { T } from "../../i18n";
+import { haptic, sfx } from "../../lib/sfx";
 import { cuePlan } from "../../shared/dramaCue";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { liveCue, spokenMs, type LiveCue } from "./cues";
-import { Playbill, Roster, type Face } from "./parts";
+import { Playbill, Roster, useStampDue, type Face } from "./parts";
+import "./cards.css";
 
 /*
  * What both the one phone and everyone's own phone share while an act plays (Dec 21): the cue it is
@@ -105,7 +107,7 @@ export function StageCut({ onCut, clock }: { onCut: () => void; clock: boolean }
   const { lang } = useStore();
   const zh = lang === "zh";
   return (
-    <button type="button" className={`dm-stage-bill is-cut ${clock ? "has-clock" : ""}`} onClick={onCut} aria-label={zh ? "提前收场，去投票" : "End the scene here and vote"}>
+    <button type="button" className={`dm-stage-bill is-cut ${clock ? "has-clock" : ""}`} onClick={onCut} aria-label={zh ? "收场，去投票" : "Cut: end the scene here and vote"}>
       <span>
         <Clapperboard size={14} strokeWidth={2.4} aria-hidden="true" />
         {zh ? "收场" : "Cut"}
@@ -139,4 +141,85 @@ export function useTopOf(key: string) {
  */
 export function Dock({ children }: { children?: ReactNode }) {
   return children ? <div className="dm-dock">{children}</div> : null;
+}
+
+/** How long a truth takes to come out, held. */
+const HOLD_MS = 1300;
+
+/**
+ * 按住揭晓: the truth takes a held thumb, the drum rolling under it; let go too soon and it goes back.
+ * (A keyboard or a screen reader just presses it.)
+ */
+export function HoldButton({ label, onDone }: { label: string; onDone: () => void }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const [held, setHeld] = useState(false);
+  const [short, setShort] = useState(false);
+  const timer = useRef(0);
+  const beats = useRef<number[]>([]);
+  const done = useRef(false);
+  const stop = () => {
+    window.clearTimeout(timer.current);
+    beats.current.forEach((id) => window.clearTimeout(id));
+    beats.current = [];
+  };
+  useEffect(() => stop, []);
+  const start = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (done.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setHeld(true);
+    setShort(false);
+    // the drum comes faster as it nears
+    beats.current = [0, 300, 560, 780, 960, 1100, 1200].map((ms) => window.setTimeout(() => { sfx.heartbeat(0.7); haptic(10); }, ms));
+    timer.current = window.setTimeout(() => {
+      done.current = true;
+      haptic([20, 40, 60]);
+      onDone();
+    }, HOLD_MS);
+  };
+  const end = () => {
+    if (done.current || !held) return;
+    stop();
+    setHeld(false);
+    setShort(true);
+  };
+  return (
+    <button
+      type="button"
+      className={`btn btn-primary btn-lg dm-hold ${held ? "is-held" : ""}`}
+      style={{ ["--hold" as string]: `${HOLD_MS}ms` }}
+      onPointerDown={start}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => {
+        // (a click with no pointer behind it: Enter, or a screen reader)
+        if (e.detail === 0 && !done.current) {
+          done.current = true;
+          onDone();
+        }
+      }}
+    >
+      <span className="dm-hold-fill" aria-hidden="true" />
+      <Fingerprint size={20} aria-hidden="true" />
+      <span aria-live="polite">{short ? (zh ? "再按久一点，别松手" : "A little longer. Don't let go") : label}</span>
+    </button>
+  );
+}
+
+/**
+ * On to the next act, or the awards. The act's penalty is still on its way for a few seconds after
+ * the reveal (it would land on the next act): the button says so, and fills up as it comes.
+ */
+export function NextButton({ v, now, label, disabled, onClick }: { v: Pick<DramaView, "stampAt">; now: () => number; label: string; disabled?: boolean; onClick: () => void }) {
+  const { lang } = useStore();
+  const due = useStampDue(v.stampAt, now);
+  const total = useRef({ at: 0, ms: 0 });
+  if (due && v.stampAt && total.current.at !== v.stampAt) total.current = { at: v.stampAt, ms: Math.max(300, v.stampAt - now()) };
+  return (
+    <button type="button" className={`btn btn-primary btn-lg dm-main ${due ? "is-wait" : ""}`} disabled={disabled || due} style={due ? { ["--wait" as string]: `${total.current.ms}ms` } : undefined} onClick={onClick}>
+      {due && <span className="dm-wait-fill" key={v.stampAt} aria-hidden="true" />}
+      <span>{due ? (lang === "zh" ? "先看谁受罚……" : "First, who pays…") : label}</span>
+    </button>
+  );
 }

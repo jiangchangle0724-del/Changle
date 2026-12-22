@@ -27,16 +27,16 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 
 | Screen | What it shows |
 | --- | --- |
-| Phone, lobby | The table's code; on an iPhone in Safari, a line about playing full screen (hide Safari's toolbar, or the Home Screen); the arena vote (four rows with a picture of each place); who's here (your chip lit, the host marked); one panel with the whole-match switch and the penalty switch (the host's; lines for everyone else); the big screen (how many watch, or how to open one); Start under the thumb (the host) or "waiting for the host". |
-| Phone, a round | Sideways, the only way it's played: the arena fills the screen; a thin bar on top (menu, arena, the clock in minutes and seconds, your score, full screen), the scores down the right, the stick under the left thumb, Punch (big, the gel), Blend in (quiet) and over it Distract (small, its count in a gel dot) under the right. A new round opens on the camera's sweep into the game's view (2.4 s). When the ferry horn, the seawall's bike, the busker, the transit hall's lights going out, the gong, the theatre's drill, its follow spot, the night market's firecrackers or its fireworks go, a pill low in the middle says so while the crowd stands still, steps aside, dances, looks at its phones, punches, freezes in the light or scatters. In the drill the stage's count comes up big over the back of the crowd (三, 二, 一 in a disc, then 出拳！ in the gel), with a ring round Punch while it counts and a pulse on the call; a word about your own punch takes the count's place. Someone else's distraction turns the camera towards the swing for a moment (1.5 s). Every punch leaves a swoosh, stars circle a stunned head, a tagged player bursts into confetti as they go down, and a run kicks up dust. When the firecrackers land, a ring glows on the floor round each one while its fuse burns (how far its bang knocks people down), and a word says so if one knocks you down. At the night market, a strip low in the middle shows the four snacks: each lights up in its stall's colour once you've tasted it, and a ring fills round the one you're standing at. When you're tagged, the word names who did it (被 Mia 认出来了！ / Mia spotted you!) and their name comes up in red over the body they punched from, for 2.6 s; once you're up in another body, "new body, find yourself" carries "it was Mia" under it. When you tag someone, the word names them (打中 Mia！+1). |
-| Phone, held upright | One screen over everything (`ui/Sideways.tsx`): a phone outline turning sideways, "turn your phone sideways", and how to turn off the iPhone's Portrait Orientation Lock (elsewhere: auto-rotate). The room stays connected underneath; turning the phone picks up where it was. A computer's narrow window is left alone (it only applies to touch screens). |
-| Phone, the full-screen guide (an iPhone in Safari) | Safari on an iPhone can't make a page full screen (an iPad's can: there the full-screen button does it), so the game shows the two ways round it (`ui/HomeScreen.tsx`): quickest, Safari's page menu (the three lines at the left of the address bar, aA or ··· on older iOS) and Hide Toolbar, which leaves a sliver of address and gives the game the rest; all of the screen, changle.ca on the Home Screen. A little iPhone acts out the four taps to the Home Screen (Share, Add to Home Screen, Open as Web App and Add, the Home Screen with the new icon), two and a half seconds each, and the step it's on lights up beside it; with reduced motion it holds the first scene. It opens by itself once in the first lobby, then from the lobby's line, the menu and the full-screen button. Inside WeChat or another app's browser, a first step says to open the page in Safari. Added from the game, the Home Screen gets changle.ca itself (the site's manifest, icon and name 开席), never the room. |
+| Phone, lobby | Either way up (a guest scans the code with the phone upright and is in at once); sideways, who's in on the left, where to hide on the right. The table's code, and how to open the big screen or how many watch; the eight places at the table (`ui/Seats.tsx`), each player's 团子 with their name, yours glad and with a swap on it (a tap changes its flavour); the whole-match and penalty switches (the host's; lines for everyone else); on an iPhone in Safari, a line about playing full screen; the four places as pictures (`ArenaVote`: the 团子 of whoever picked each stand on it); how to play in three pictures (`ui/Frames.tsx`). Start under the thumb (the host) or "waiting for the host". |
+| Phone, a round | Sideways, the only way it's played: the arena fills the screen. Along the top everyone's 团子 with their points (`ui/Heads.tsx`: you first, or in a knockout in their order with the cut as a line; the leader crowned; a face glad after a tag, dizzy after being spotted, asleep while its phone is away; a point flies up into the chip it goes to), the clock with what the round's played to under it, the menu and full screen. The stick under the left thumb, Punch (big, the gel, a ring round it when it would reach someone), Blend in and Distract under the right (`ui/Controls.tsx`). The foot of the screen, between the thumbs, is the one place the game talks to you: the crowd's order as a moment comes (停下，看海 · 渡轮鸣笛了, a line running out with it, `ui/Order.tsx`), how you did once it's over (跟上了, or 大家都停着，就你在动), a word about you (打到路人了，愣一下), the side quest's four spots while you're at one, a first round's tip; a second one stands on the first. Over the crowd, high up, only the calls: who got whom. Your own body has your 团子 over it (below). |
+| Phone, held upright in a round | One screen over everything (`ui/Sideways.tsx`): a phone outline turning sideways, "turn your phone sideways", and how to turn off the iPhone's Portrait Orientation Lock (elsewhere: auto-rotate). The round goes on underneath; turning the phone picks up where it was. The lobby, practice's picker, the penalty and the results read either way up. A computer's narrow window is left alone (it only applies to touch screens). |
+| Phone, the full-screen guide (an iPhone in Safari) | Safari on an iPhone can't make a page full screen (an iPad's can: there the full-screen button does it), so the game shows the two ways round it (`ui/HomeScreen.tsx`): quickest, Safari's page menu (the three lines at the left of the address bar, aA or ··· on older iOS) and Hide Toolbar, which leaves a sliver of address and gives the game the rest; all of the screen, changle.ca on the Home Screen. A little iPhone acts out the four taps to the Home Screen (Share, Add to Home Screen, Open as Web App and Add, the Home Screen with the new icon), two and a half seconds each, and the step it's on lights up beside it; with reduced motion it holds the first scene. It opens from the lobby's line, the menu and the full-screen button (until 2026-12-21 it opened by itself over an iPhone's first lobby, before its owner had seen what they'd come to). Inside WeChat or another app's browser, a first step says to open the page in Safari. Added from the game, the Home Screen gets changle.ca itself (the site's manifest, icon and name 开席), never the room. |
 | Phone, a round in Safari's bars (an iPhone) | When Safari's toolbar and tab bar take part of the screen (held sideways, the page is over 60 points shorter than the screen), a line under the top bar shows the page menu's icon and says to choose Hide Toolbar, with More ways (the guide) and a close button. It goes when the bars do, after 15 s, or for good when closed (Steve, 2026-11-12, from an iPhone in Safari). |
 | Phone, joined mid-round | The arena and the scores, and "you're watching this round, you're in the next one". |
-| Phone, end of a round | The last blow lands first (1.4 s, in slow motion) and every player's name comes up over the body they were (the winner's in the gel, the winner dancing); when someone won, the camera comes down to them and confetti bursts over them (3.4 s in all), then the penalty stamp (when the host has penalties on; held sideways, the word on the left and the rest beside it), then the result, which plays in quickly (about a second and a half; a tap shows it all at once): the title pops, the rows come in best first (the winner's with a crown, the rest with their place), each filling its points a pip at a time, then who spotted you and whom you spotted (names, ×2 when more than once), then the round's titles stamping on: who won, everyone's tags and how often they were spotted, the round's titles (火眼金睛 Eagle Eye, 隐身大师 Ghost, 误伤专业户 Friendly Fire, 空气拳手 Air Puncher, 人肉沙包 Punching Bag, 夜市吃货 Foodie; yours outlined), the host's Play again (the same place) and Pick another arena (back to the lobby; in practice, the picker), and Back to the table. Held sideways the titles and the buttons sit beside the table, so Play again is in reach without scrolling. |
-| Big screen, lobby | A 1920 x 1080 stage: the title, the four arenas with their vote counts, three lines of how to play, a QR code to the changle.ca table with its code, who's here, the penalty, "waiting for the host", and "click for sound" until someone has clicked (a browser plays nothing before). Behind it all, dimmed, four computer players play (Steve, 2026-12-02: bold; `openDemo` in `practice.ts`, the practice rivals run in the page, watched as a big screen watches a round): 45-second rounds one after another round the places, silent, the winner's shot and confetti at the end of each. The step it's showing lights up for three seconds (走得像路人 during a moment, 认出对手就出拳 at a punch), and a line at the bottom says what's behind (背景是电脑在玩的演示：认出谁是真人了吗？). None with reduced motion. |
-| Big screen, a round | The arena at the screen's own size, and on the stage over it: the arena's name and rule (top left), the clock (top middle, minutes and seconds, red in the last ten seconds), the scores with a pip per tag (top right), and "nobody is marked" along the bottom (the ferry horn's, the bike's, the busker's, the lights', the gong's, the drill's, the spot's, the firecrackers' or the fireworks' pill takes its place while it lasts). In the drill, the stage's count big over the back of the crowd; a player's distraction turns the camera towards the swing for a moment. At the night market, "someone tasted all four: +2" for a moment when someone does (not who). The announcer's calls, big, with who made them (see "The announcer"). |
-| Big screen, end of a round | The last blow in slow motion, every player's name over their body and the winner dancing, the camera down to the winner and the confetti, the penalty stamp for seven seconds, then the result card with the round's titles, playing in the same way as a phone's (but nothing about who spotted whom). |
+| Phone, end of a round | The last blow lands first (1.4 s, in slow motion) and every player's name comes up over the body they were (the winner's in the gel, the winner dancing); when someone won, the camera comes down to them and confetti bursts over them (3.4 s in all), then the penalty stamp (when the host has penalties on: whoever takes it as their 团子, dizzy and swaying, the word, how much), then the result, a face beside every name, which plays in quickly (about a second and a half; a tap shows it all at once): the title pops, the rows come in best first (the winner's with a crown, the rest with their place), each filling its points a pip at a time, then who spotted you and whom you spotted (names, ×2 when more than once), then the round's titles stamping on: who won, everyone's tags and how often they were spotted, the round's titles (火眼金睛 Eagle Eye, 隐身大师 Ghost, 误伤专业户 Friendly Fire, 空气拳手 Air Puncher, 人肉沙包 Punching Bag, 夜市吃货 Foodie; yours outlined), the host's Play again (the same place) and Pick another arena (back to the lobby; in practice, the picker), and Back to the table. Held sideways the titles and the buttons sit beside the table, so Play again is in reach without scrolling. |
+| Big screen, lobby | A 1920 x 1080 stage over a game being played: four computer players hide in the places behind it, round after round (Steve, 2026-12-02: bold; `openDemo` in `practice.ts`, 45-second rounds run in the page, silent; none with reduced motion). The title, how to play in three pictures, one line on what the round's played to and what the last one takes; the QR code, big, with the table's code under it; along the bottom the eight places at the table, the four arenas with who picked each, "waiting for the host" and "click for sound" until someone has clicked (a browser plays nothing before). |
+| Big screen, a round | The arena at the screen's own size, and over it: the clock in the middle of the top with what the round's played to, the players either side of it (their 团子, big, names, a pip a point); along the bottom the crowd's moment, or "nobody is marked" for a round's first eight seconds; in a knockout, the tricksters in the corner with the punches each has drawn. In the drill, the stage's count big over the back of the crowd; a player's distraction turns the camera towards the swing for a moment. The announcer's calls, big, high over the crowd (see "The announcer"). |
+| Big screen, end of a round | The last blow in slow motion, every player's name over their body and the winner dancing, the camera down to the winner and the confetti, the round's best moment again, the penalty stamp for seven seconds, then the result card with the round's titles, playing in the same way as a phone's (but nothing about who spotted whom). |
 | Phone, the menu (⋯) | Language, sound, music, reduced motion, full screen (on an iPhone: the full-screen guide instead), this device as the big screen, where the art comes from, the way back to the table (in a round too; the host's asks first, since it takes everyone back), and the rules. |
 | Practice (`/hide/practice`) | One phone against three computer rivals hidden in the crowd (`src/client/practice.ts`): the game card's one-phone button. It opens on the four places to pick from (`PracticePick` in `ui/Lobby.tsx`): "pick a place to practise", a line with the round's length and target, and four picture cards in a row (held sideways), each with its name and one line about what happens there; a tap starts the round there. At the end, Play again keeps the place and Pick another arena comes back here, the place just played tagged 刚玩过 Just played. `?arena=market` on the address starts there at once (the tests and the capture scripts use it). No penalty. |
 | Credits (`/hide/credits`, and the menu) | Where every picture and model comes from. |
@@ -46,6 +46,53 @@ so a 720p TV shows exactly the same picture, smaller; its type is half as large 
 phone's (`html.is-tv`), to read from across a room. The arena underneath is drawn at the screen's
 own size, not scaled. `tests/e2e/tv.spec.ts` checks that nothing leaves the screen at 1920 x 1080
 and 1280 x 720.
+
+## Everyone's a 团子
+
+Steve, 2026-12-21: 「设计美观，触摸交互，用户体验，是否使用简单轻松易懂」. Until then a player was a name and
+the gel, the same green for everyone: on the big screen you couldn't tell whose point it was, on a phone
+you hunted for a small green 你 after every fall, and the calls were three lines of text. Now each player
+is one of eight 团子 (`src/client/dango.ts` has the drawing, the site's mascot 骰子团子's cousins: an
+original, drawn in code), and it's the same one everywhere:
+
+* **A colour and a flavour**: 草莓, 汽水, 芒果, 抹茶, 香芋, 橘子, 椰蓉, 巧克力 (`--seat-0` to `--seat-7`), given
+  by the room as you sit down (`Member.seat`), kept while you're in it, never two alike. In the lobby a
+  tap on your own takes the next free one.
+* **A face** for what's happening: calm, glad, dizzy, fierce, sly, asleep. In the lobby, along the top of
+  a round, in the calls (whoever made it on the left, glad; whoever they got on the right, dizzy), on the
+  penalty, beside every name in the results, over the two a replay is about.
+* **It is you, on your own phone** (`ui/marker.ts`): your 团子 floats over the head of the body you're
+  hiding in, a ring of its colour round your feet, drawn over everything. A round opens with it diving
+  into the body you were given; tagged, it's knocked out of that one, dizzy, and flies in an arc over the
+  crowd to the new one while the camera leans that way: you follow it with your eyes instead of
+  searching. And while a punch would reach someone, a thin ring under them says whom (a player or a
+  passer-by: it can't tell, and only your phone shows it).
+* The data only says which colour goes with which *name* (`seat`, `whoSeat`, `whomSeat`), never which
+  body: nothing on a screen marks a player (below).
+
+## A round opens, and the first one teaches
+
+* **Four seconds to find yourself** (`READY_MS`, engine `gettingReady`; `ui/Ready.tsx`). A round used to
+  be on before the camera had come down. Now the place's name and its two rules come up as the camera
+  sweeps in and your 团子 dives, then 3, 2, 1, 开始！ The crowd strolls and your stick works; nobody can
+  punch, blend, distract or taste yet, and the clock stands at 3:00.
+* **One line at a time, when it's needed** (`ui/Coach.tsx`, `tipFor`), said by your own 团子 beside what
+  it's about: push the stick, stroll and stop, whom the ring says you'd hit, the four spots. Each goes
+  once you've done it, and a phone that has learnt one never sees it again (`hc.tips`), whether the round
+  was practice or a table's. (Until then practice showed three paragraphs with a button to tap away,
+  and a table's rounds explained nothing.)
+* **The rules are three pictures** (`ui/Frames.tsx`): in the lobby, on the big screen, at the top of the
+  rules sheet; the rest folds away under 细说.
+* **You learn the moments by doing them**: the order says what to do, and after it your phone says how
+  you did (`addStep`, `verdictOf`; only yours).
+
+## The stick
+
+It comes up wherever the left thumb lands, anywhere on the screen's left side, and trails a thumb that
+wanders off. **Its middle walks at the crowd's pace** (`push`, `STROLL`: from 0.42 to 0.8 of the way out
+is the passers-by's 7.4, held): walking like a passer-by used to mean holding a stick at exactly 57 %.
+Out past the inner line is a run, its rim and knob turn amber, and a run shows. The keyboard and a gamepad
+drive the same knob.
 
 ## The arena: floor, camera, the rules' marks
 
@@ -354,9 +401,10 @@ game's does at the start and the end of a round, and players get the Steam origi
   overtime's above that; a tie goes to the later one). Played back at half speed, about eight seconds: a flash, bars
   top and bottom, 精彩回放 / REPLAY with a blinking red light, the HUD gone; the arena slows its
   animation to match and the camera eases down low and near to the blow (halfway between the one who
-  threw it and the one it hit, `focusOf`), drifting slowly round it; as it lands again the hit-stop,
-  the kick and the confetti come back, the call is said again ("First blood!"; a trickster's gets the
-  sad trombone) and the call shows big in the lower third with whose it was. Phones go straight to
+  threw it and the one it hit, `focusOf`) from its clearest side (`clearSide`: nobody in the way, the
+  two side by side), drifting slowly round it, the two of them named over their heads; as it lands again
+  the hit-stop, the kick and the confetti come back, the call is said again ("First blood!"; a
+  trickster's gets the sad trombone) and stands along the foot of the picture, clear of the blow. Phones go straight to
   their results; with reduced motion, or a round with no tag, there's no replay.
 * **Distract** (分心, `startDistract` in `src/engine`): twice a round, a player can draw every eye
   elsewhere. A passer-by at least 22 from them throws a punch at nothing (the wind-up, the punch, a
@@ -561,31 +609,13 @@ The big upgrade's fourth part, its third event (an event for each place).
   light (a strong tell, nearly a punch's).
 * With reduced motion: it doesn't flare in or out; the house lights fade.
 
-## A first practice, step by step
-
-The big upgrade's last part, the experience (Steve, 2026-11-18). A phone's first practice round shows
-three tips, one at a time, at the moments they matter (`ui/Coach.tsx`):
-
-1. after the camera's opening sweep (2.8 s): the green "You" is you; walk like a passer-by (stroll,
-   stop now and then, don't keep running);
-2. just before the first moment (8.6 s; the horn, the busker, the drill or the firecrackers): when the
-   whole crowd does something (stops, steps aside, dances, punches), do it too, and the pill says what;
-3. at 17.5 s: someone not acting like a passer-by? get close and press Punch (a ring round Punch, the
-   drill's cue); hit a passer-by and you're stunned.
-
-Each shows until it's tapped away (知道了 Got it, a 44 px target) or its moment has passed; a word
-about your own punch or fall takes its place meanwhile. Once a phone has been through them it never
-sees them again (`hc.coach`); online rounds don't have them (a table plays with friends who explain).
-The card sits under the top bar, the night on light like the words about your punches; with reduced
-motion it doesn't pop in and Punch's ring holds still.
-
 ## Longer rounds, and practice's picker
 
 Steve, 2026-11-13, from a practice round (电脑 3 won 3 to 0 before he had landed a punch): let the
 player pick the place as soon as they're in, and each place's round felt too short.
 
 * **The round**: 3 minutes and first to 5 tags (`MATCH_MS`, `SCORE_TO_WIN`; it was 75 s and first to
-  3). Every line that says so follows the numbers: the rules sheet, the big screen's three steps, the
+  3). Every line that says so follows the numbers: the rules sheet, the big screen's lobby, the
   practice picker's line, and the online table's rules on changle.ca (`site/src/party/hide/NetHide.tsx`).
 * **The clock** reads in minutes and seconds (3:00 down to 0:00) on the phone and the big screen, red
   in the last ten seconds as before.
@@ -638,8 +668,8 @@ passer-by (`Room.view` in `src/room/room.ts`, tested in `tests/room.test.ts` and
 **A tagged player slips back into the crowd.** When they get up (after 1.15 s), they swap who
 they are with a passer-by at least 24 units from whoever tagged them; every body stays where it
 is, so no screen sees anyone jump, and the passer-by gets up where the player fell. Without this a
-player could keep hitting the same rival as soon as they stood up. Their own phone says "new body,
-find yourself" and moves its marker.
+player could keep hitting the same rival as soon as they stood up. On their own phone their 团子 flies
+over to the new body.
 
 ## A whole match
 
@@ -724,10 +754,10 @@ wins. With the whole-match switch on and four or more players at the start, the 
 
 By the rules of Honor of Kings and League of Legends (Steve, 2026-11-25; every tag since 2026-12-04:
 "击中了都要显示哪个玩家有了一杀", "也要显示谁杀了谁"): every tag is called, and every phone and the big
-screen show it in the middle for 1.9 s on a dark band, with who got whom over it (Steve 击杀了 Mia;
-你击杀了 Mia on the tagger's phone, in the gel; Steve 击杀了你 on the phone of the one spotted, in
-red), the call big in the player's language and small in the other, and a stab that grows with the
-moment (`sfx.callout`); the one who made it feels it too. A tag's call (engine `tagCall`) is as big as
+screen show it high over the crowd for 1.9 s on a dark band: whoever made it on the left, their 团子
+glad, whoever they got on the right, dizzy, a name under each (你 on your own phone), and between them the
+call, big in the player's language and small in the other (a screen reader hears Steve 击杀了 Mia), with a
+stab that grows with the moment (`sfx.callout`); the one who made it feels it too. A tag's call (engine `tagCall`) is as big as
 the tagger's tags this round, and named two ways:
 
 * the round's first tag: 第一滴血 First Blood (red);
@@ -818,6 +848,8 @@ Every round ends in a penalty moment, as on the rest of changle.ca:
 | `src/client/tokens.css` | changle.ca's tokens, copied from the site. Don't edit here: copy the site's file over it. |
 | `src/client/styles.css` | The game's own colours (the gel, the arena and the crowd) at the top, then the frame: room light, top bar, buttons, panels, switches, sheets, the lobby, a round on a phone (upright and sideways), the result, the penalty stamp, the big screen, the flat arena. |
 | `src/client/fonts/` | The site's two fonts, subsets copied from `games/been-there` (SIL OFL 1.1, licences beside them). |
+| `src/client/dango.ts`, `ui/Dango.tsx`, `ui/marker.ts`, `ui/Heads.tsx`, `ui/Seats.tsx` | The 团子: the drawing (for the page and for a canvas), over your body in the arena, along the top of a round, round the lobby's table. |
+| `src/client/ui/Ready.tsx`, `ui/Order.tsx`, `ui/Coach.tsx`, `ui/Frames.tsx` | A round's opening count, the crowd's orders and how you did, a first round's tips, the rules in three pictures. |
 | `src/client/ui/chrome.tsx` | Top bar, bilingual title, icon buttons and line icons, the switch, the sheet, the rules. |
 | `src/client/ui/Lobby.tsx`, `Play.tsx`, `Controls.tsx`, `Result.tsx`, `Penalty.tsx`, `Menu.tsx` | The phone's screens. |
 | `src/client/ui/Tv.tsx` | The big screen. |
@@ -940,8 +972,9 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 ## What a design change has to keep
 
 1. **Nothing marks a player** on the big screen or in any phone's data (above).
-2. **It's played sideways** (844 x 390): nothing scrolls sideways, every button is at least 44 px, the
-   penalty stamp fits; held upright, the turn screen covers it and the round carries on underneath
+2. **A round is played sideways** (844 x 390, and 667 x 375 with eight players): nothing scrolls
+   sideways, every button is at least 44 px, the penalty stamp fits; held upright, the turn screen covers
+   a round and it carries on underneath; the lobby and the results read either way up
    (`tests/e2e/phone.spec.ts`).
 3. **Thumbs never zoom.** In a round the arena and the controls are `touch-action: none` and a touch
    on the controls is kept from the browser; a button waiting for its move stays a live target
@@ -956,7 +989,7 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
    the camera's shake, kicks, sweeps and glances, the blows' flash, squash, stretch and burst, the
    walk's bounce, the swooshes and the dust, the
    firecrackers' flight, flash, smoke and jolt, and the confetti, holds the dizzy stars, the turn screen's phone and the guide's little iPhone still, and brings the
-   drill's count up without a pop; the crowd still moves (that is the game).
+   drill's count up without a pop, and the 团子 is simply over the new body; the crowd still moves (that is the game).
 9. **The penalty follows the table**: the table's own penalty replaces every drink word.
 10. **The art stays credited and within budget** (`tests/arenaAssets.test.ts`).
 

@@ -1,7 +1,8 @@
 import { countUsage } from "./usage";
 // Savings goals, each edited under its row, as budgets are. Vault lifetime follows Budgets and Ledger.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { goalAccounts, goalsOf, nameOf, NAME_MAX, progressOf, removeGoal, setGoal, type Goal } from "../../../src/app/goals";
+import { cushionOf, goalAccounts, goalsOf, nameOf, NAME_MAX, progressOf, removeGoal, setGoal, type Goal } from "../../../src/app/goals";
+import { goalStep } from "../../../src/app/steps";
 import { isDay, type Day } from "../../../src/core/dates";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -10,9 +11,10 @@ import type { Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { dayText, goalShare, goalWords, percent, Ring } from "./meters";
+import { Info } from "./Info";
+import { heldName } from "./MerchantName";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-
-/** A day in the page's language: "2027 年 6 月 30 日", "June 30, 2027"; without the year when it is `today`'s. */
+import { Stepper } from "./Stepper";
 
 /** The editor's fields as typed. `id`: the goal changed, or none for a new one. */
 type Draft = { id: string | null; name: string; amount: string; account: string; by: string };
@@ -108,18 +110,20 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
   </Shell>;
   const held = goalAccounts(store);
   const goals = goalsOf(store);
-  const accountName = (id: string): string => held.find((a) => a.id === id)?.name ?? "";
+  const accountName = (id: string): string => heldName(held.find((a) => a.id === id)?.name ?? "");
   const close = (to: string): void => { setDraft(null); setBackTo(to); };
   const changed = (to: string, result: Changed): void => {
     setFailed(!result.ok);
     if (result.ok) { close(to); keep(store); }
   };
-  const start = (goal: Goal | null): void => {
+  // (a first goal to start from: the first account's currency, three months of what is usually spent)
+  const cushion = goals.length === 0 && held[0] ? cushionOf(store, today, held[0].currency) : null;
+  const start = (goal: Goal | null, from?: Pick<Draft, "name" | "amount">): void => {
     const key = goal?.id ?? NEW;
     if (draft && (draft.id ?? NEW) === key) return close(key);
     setDraft(goal
       ? { id: goal.id, name: goal.name, amount: toDecimalString(goal.target, goal.currency), account: goal.account, by: goal.by ?? "" }
-      : { id: null, name: "", amount: "", account: held[0]?.id ?? "", by: "" });
+      : { id: null, name: "", amount: "", account: held[0]?.id ?? "", by: "", ...from });
     setWrong({ name: false, amount: false }); setFailed(false);
   };
 
@@ -129,7 +133,11 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
     const account = held.find((a) => a.id === draft.account) ?? held[0];
     const currency = account?.currency ?? "CAD";
     const set = (fields: Partial<Draft>): void => setDraft({ ...draft, ...fields });
-    return <form class="panel goal-editor" id={panel} noValidate onSubmit={(e) => {
+    // (how far off it would be, and what a month of it comes to, as the amount and the day are chosen)
+    const target = parseAmount(draft.amount, currency);
+    const tried = target !== null && target > 0 && account
+      ? progressOf({ id: "", name: "", target, account: account.id, made: "", currency, ...(isDay(draft.by) ? { by: draft.by } : {}) }, store, today) : null;
+    return <form class={draft.id ? "goal-editor" : "panel goal-editor"} id={panel} noValidate onSubmit={(e) => {
       e.preventDefault();
       const name = nameOf(draft.name);
       const target = parseAmount(draft.amount, currency);
@@ -141,6 +149,7 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
       if (saved.ok) countUsage("goal-set");
       changed(key, saved);
     }}>
+      {!draft.id && <h2 class="sub">{t("goalsNew")}</h2>}
       <div class="field">
         <label class="field-label" for={panel + "-name"}>{t("goalsName")}</label>
         <input id={panel + "-name"} ref={nameField} autoComplete="off" value={draft.name} maxLength={NAME_MAX * 2} aria-invalid={wrong.name} aria-describedby={wrong.name ? panel + "-name-error" : undefined} onInput={(e) => { set({ name: e.currentTarget.value }); setWrong({ ...wrong, name: false }); }} />
@@ -148,40 +157,47 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
       </div>
       <div class="field">
         <label class="field-label" for={panel + "-amount"}>{t("goalsAmount")}</label>
-        <input id={panel + "-amount"} ref={amountField} inputMode="decimal" autoComplete="off" value={draft.amount} maxLength={40} aria-invalid={wrong.amount} aria-describedby={wrong.amount ? panel + "-amount-error" : undefined} onInput={(e) => { set({ amount: e.currentTarget.value }); setWrong({ ...wrong, amount: false }); }} />
+        <Stepper id={panel + "-amount"} field={amountField} value={draft.amount} currency={currency} step={goalStep} invalid={wrong.amount} describedBy={wrong.amount ? panel + "-amount-error" : undefined} change={(amount) => { set({ amount }); setWrong({ ...wrong, amount: false }); }} />
         {wrong.amount && <p class="field-error" id={panel + "-amount-error"} role="alert">{t("goalsAmountInvalid")}</p>}
       </div>
-      <div class="field">
+      {held.length > 1 && <div class="field">
         <label class="field-label" for={panel + "-account"}>{t("goalsAccount")}</label>
         <select id={panel + "-account"} value={account?.id ?? ""} onChange={(e) => set({ account: e.currentTarget.value })}>
-          {held.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}
+          {held.map((a) => <option key={a.id} value={a.id}>{heldName(a.name)}{held.some((b) => b.currency !== a.currency) && ` · ${a.currency}`}</option>)}
         </select>
-      </div>
+      </div>}
       <div class="field">
         <label class="field-label" for={panel + "-by"}>{t("goalsBy")}</label>
-        <input id={panel + "-by"} type="date" min="1900-01-01" max="2199-12-31" value={draft.by} aria-describedby={panel + "-by-hint"} onInput={(e) => set({ by: e.currentTarget.value })} />
-        <p class="hint" id={panel + "-by-hint"}>{t("goalsByHint")}</p>
+        <input id={panel + "-by"} type="date" min="1900-01-01" max="2199-12-31" value={draft.by} onInput={(e) => set({ by: e.currentTarget.value })} />
       </div>
+      {tried && <p class="goal-tried">{goalWords(tried, today)}</p>}
       {failed && <Note tone="error">{t("goalsFailed")}</Note>}
-      <div class="row"><button type="submit" class="btn btn-primary">{t("goalsSave")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => close(key)}>{t("goalsCancel")}</button></div>
-      {draft.id && <button type="button" class="btn btn-quiet" onClick={() => {
-        // (already removed on another device: gone either way)
-        const removed = removeGoal(store, draft.id!);
-        changed(NEW, removed.ok || removed.why === "unknown" ? { ok: true } : removed);
-      }}>{t("goalsRemove")}</button>}
+      <div class="row">
+        <button type="submit" class="btn btn-primary">{t("goalsSave")}</button>
+        <button type="button" class="btn btn-quiet" onClick={() => close(key)}>{t("goalsCancel")}</button>
+        {draft.id && <button type="button" class="goal-remove" onClick={() => {
+          // (already removed on another device: gone either way)
+          const removed = removeGoal(store, draft.id!);
+          changed(NEW, removed.ok || removed.why === "unknown" ? { ok: true } : removed);
+        }}>{t("goalsRemove")}</button>}
+      </div>
     </form>;
   };
 
   const editing = draft ? draft.id ?? NEW : null;
   const remember = (key: string) => (el: HTMLButtonElement | null): void => { if (el) rowButtons.current.set(key, el); else rowButtons.current.delete(key); };
-  return <Shell back={back} heading="goalsTitle">
+  return <Shell back={back} heading="goalsTitle" aside={goals.length > 0 && <Info topic="goals" title={t("goalsTitle")}>{t("goalsIntro")}</Info>}>
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && typeof room === "object" && room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-    <p>{t("goalsIntro")}</p>
     {held.length === 0 ? <p class="hint">{t("goalsNoAccount")}</p> : <>
-      {goals.length === 0 && <div class="empty-small"><EmptyArt /><p class="hint">{t("goalsEmpty")}</p></div>}
-      <ul class="list goal-rows">{goals.map((g) => {
+      {/* (none yet: three months of what is usually spent, for the day it is needed, is the one to start from) */}
+      {goals.length === 0 && editing !== NEW && <section class="wallet-front goal-start" aria-labelledby="goal-start">
+        <span class="wallet-light" aria-hidden="true" />
+        <h2 class="sub" id="goal-start">{t(cushion ? "goalsStart" : "goalsEmpty")}</h2>
+        <p>{cushion ? t("goalsStartWhy", { amount: amountText(cushion.amount, held[0]!.currency), month: amountText(cushion.month, held[0]!.currency) }) : t("goalsIntro")}</p>
+        {cushion && <button type="button" class="btn btn-primary" onClick={() => start(null, { name: t("goalsStartName"), amount: toDecimalString(cushion.amount, held[0]!.currency) })}>{t("goalsStartGo")}</button>}
+      </section>}
+      {goals.length > 0 && <ul class="list goal-rows">{goals.map((g) => {
         const open = editing === g.id;
         // (how far it has come, from the account's latest statement: a ring, and the same in words)
         const p = progressOf(g, store, today);
@@ -192,27 +208,16 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
             {p.state !== "none" && <svg class="goal-level" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d={levelWave(goalShare(p)) + "V100H0Z"} />{goalShare(p) < 100 && <path class="goal-crest" d={levelWave(goalShare(p))} />}</svg>}
             <Ring share={goalShare(p)} tone={tone} label={p.state === "none" ? "" : percent(p.saved, p.target)} />
             <span class="goal-row-main">
-              <span class="list-main">{g.name}</span>
+              <span class="list-main">{heldName(g.name)}</span>
               <span class="goal-row-amount">{p.state === "none" ? amountText(g.target, g.currency) : t("goalsSaved", { saved: amountText(p.saved, p.currency), target: amountText(p.target, p.currency) })}</span>
               <span class="list-sub goal-row-account">{g.by ? t("goalsRowBy", { account: accountName(g.account), day: dayText(g.by, today) }) : accountName(g.account)}</span>
-              <span class="list-sub goal-row-words">{goalWords(p, today)}</span>
+              <span class="list-sub goal-row-words">{p.state === "plan" ? t("goalsMonthly", { left: amountText(p.left, p.currency), perMonth: amountText(p.perMonth, p.currency) }) : goalWords(p, today)}</span>
             </span>
           </button>
           {open && editor(g.id)}
         </li>;
-      })}</ul>
-      <button type="button" class="btn btn-quiet goal-new" ref={remember(NEW)} aria-expanded={editing === NEW} aria-controls={editing === NEW ? "goal-" + NEW : undefined} onClick={() => start(null)}>{t("goalsNew")}</button>
-      {editing === NEW && editor(NEW)}
+      })}</ul>}
+      {editing === NEW ? editor(NEW) : <button type="button" class="btn btn-quiet goal-new" ref={remember(NEW)} onClick={() => start(null)}>{t("goalsNew")}</button>}
     </>}
   </Shell>;
-}
-
-/** C74: no goal yet: a small picture in the meters' own ring and bars. */
-function EmptyArt() {
-  return <svg class="empty-art" viewBox="0 0 120 44" aria-hidden="true" focusable="false">
-    <circle class="empty-ring" cx={22} cy={22} r={17} />
-    <circle class="empty-ring is-done" cx={22} cy={22} r={17} pathLength={100} stroke-dasharray="64 36" transform="rotate(-90 22 22)" />
-    <rect class="empty-track" x={52} y={12} width={68} height={7} rx={3.5} />
-    <rect class="empty-track" x={52} y={26} width={44} height={7} rx={3.5} />
-  </svg>;
 }
