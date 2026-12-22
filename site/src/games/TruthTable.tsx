@@ -704,7 +704,7 @@ export function TruthTable({
       };
 
   return (
-    <div ref={box} className="td-table" data-seating={moves?.on || undefined} data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n, "--low": low.toFixed(3), "--wide": wide.toFixed(3) } as CSSProperties} {...hands}>
+    <div ref={box} className="td-table" data-seating={moves?.on || undefined} data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n, "--low": low.toFixed(3), "--wide": wide.toFixed(3) } as CSSProperties} {...hands} onContextMenu={(e) => e.preventDefault()}>
       <GlassTable rotation={rotation} heat={heat} dry={dry} lang={lang} picked={pickedAt >= 0} pop={pop} behind={behind} />
       <ul className="td-seats">
         {seats.map((p, i) => {

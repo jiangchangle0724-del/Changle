@@ -128,6 +128,7 @@ def whisper_single(pg, who):
     ok("谁" in question, f"held, a question about the table ({question})")
     ok(not pg.locator(".td-hush-words .prompt-text").is_visible(), "let go, it's covered again")
     dock(pg).last.click()
+    pg.wait_for_timeout(400)  # (the third of a second after a change when taps do nothing: nobody finds a name that fast)
     chips = pg.locator(".whisper-chip")
     ok(chips.count() == len(NAMES), f"every name to tap ({chips.count()})")
     fits(pg, "the names")
@@ -226,9 +227,15 @@ def single(browser):
             T.clear_stamps([pg])
         else:
             pick(pg, "truth" if rnd % 2 else "dare")
-            dock(pg).last.click()
+            b = dock(pg).last.bounding_box()
+            pg.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+            if rnd == 3:
+                pg.wait_for_timeout(120)
+                pg.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
         ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin", 4000), f"round {rnd + 1}: back at the table")
         pg.wait_for_timeout(500)
+        if rnd == 3:
+            ok(dock(pg).last.is_enabled() and pg.locator(".td").get_attribute("data-phase") == "spin", "tapped twice, the next spin waits for a tap of its own")
         after = seat_at(pg, n)
         ok(after is not None and NAMES[after] == who, f"round {rnd + 1}: it still points at {who}")
         ok(who in dock(pg).last.inner_text(), f"round {rnd + 1}: and {who} spins next")
@@ -428,6 +435,7 @@ def whisper_online(everyone, pg, chosen):
     target = others[1]
     target_id = T.me(target)
     target_name = next(x["name"] for x in T.room(pg)["seats"] if x["id"] == target_id)
+    pg.wait_for_timeout(400)
     pg.locator(".whisper-chip", has_text=target_name).click()
     ok(T.until(lambda: all((T.view(g) or {}).get("named") == target_id for g in everyone)), f"{target_name} named on every phone")
     T.shot(others[0], "online-whisper-coin")
@@ -579,7 +587,7 @@ def whisper_small(browser):
         fits(pg, f"{lang} {w}x{h}, a whisper covered")
         ok(len(hold_to_read(pg, f"whisper-{lang}-{w}x{h}-read")) > 4, f"{lang} {w}x{h}: held, it reads")
         dock(pg).last.click()
-        pg.wait_for_timeout(300)
+        pg.wait_for_timeout(400)
         ok(pg.locator(".whisper-chip").count() == 15, f"{lang} {w}x{h}: fifteen names")
         shot(pg, f"whisper-{lang}-{w}x{h}-names")
         pg.locator(".whisper-chip").first.click()
