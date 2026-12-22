@@ -966,6 +966,8 @@ export interface Me {
   email: string;
   /** the site's owner: sets shops up, and may look after any of them */
   owner: boolean;
+  /** the owner, on a phone his key hasn't opened: /admin opens it */
+  locked?: true;
 }
 
 export interface MyOffer {
