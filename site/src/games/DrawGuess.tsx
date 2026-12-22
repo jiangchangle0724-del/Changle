@@ -217,7 +217,7 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   );
 
   return (
-    <GameShell title={UI.gameDraw} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: drawer?.id }} actions={actions}>
+    <GameShell title={UI.gameDraw} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={phase === "draw" ? undefined : { turn: drawer?.id }} actions={actions}>
       <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
       <AnimatePresence mode="wait">
         {phase === "word" && (

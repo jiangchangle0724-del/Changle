@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { Phrases } from "../components/Phrases";
 import { art } from "../lib/art";
 import { landing, takeOff } from "../lib/flight";
 import { EASE, play } from "../lib/motion";
@@ -31,7 +32,7 @@ export function GameToy({ id, children, waiting }: { id: GameId; children?: Reac
   return (
     <div className="game-toy">
       <img ref={toy} className="game-toy-art" src={art("dish", id)} alt="" width={448} height={448} decoding="sync" draggable={false} />
-      {children && <div className="game-toy-line">{children}</div>}
+      {children && <div className="game-toy-line">{typeof children === "string" ? <Phrases>{children}</Phrases> : children}</div>}
     </div>
   );
 }

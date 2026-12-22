@@ -118,7 +118,8 @@ button.ui-roster-person {
 .ui-roster-seat .ui-roster-person {
   position: relative;
   flex-direction: column;
-  gap: var(--space-1);
+  /* (room for the ring round whoever's turn it is) */
+  gap: var(--space-2);
   width: 56px;
   padding: 0;
 }

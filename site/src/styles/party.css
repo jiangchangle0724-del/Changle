@@ -18,42 +18,67 @@
 }
 
 .pass-curtain {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-  padding: 28px 20px 20px;
-  border-radius: var(--r-panel);
-  background:
-    radial-gradient(80% 60% at 50% 0%, color-mix(in oklab, var(--gel) 18%, transparent), transparent 70%),
-    var(--dusk-2);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 0;
   text-align: center;
 }
 .pass-curtain > .avatar {
-  box-shadow:
-    0 0 0 3px var(--dusk-2),
-    0 0 0 5.5px var(--av);
+  margin-bottom: 14px;
+  outline: 3px solid color-mix(in oklab, var(--av) 45%, transparent);
+  outline-offset: 5px;
 }
 .pass-lead {
-  margin-top: 6px;
   color: var(--haze);
-  font-size: 15px;
+  font-size: 16px;
 }
 .pass-name {
   font-family: var(--font-display);
-  font-size: 34px;
+  font-size: 40px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
+.pass-name:lang(zh-CN) {
+  letter-spacing: 0;
+}
 .pass-note {
-  margin-bottom: 8px;
+  max-width: 24em;
+  margin-top: 4px;
+  text-wrap: balance;
 }
 .pass-curtain .btn {
-  margin-top: 8px;
+  margin-top: 12px;
+}
+/* (under a title, a word or a stage: one line, so all of it stays on the screen) */
+:is(.sup, .pl, .sf-stage) > .pass-curtain:not(:only-child) {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  column-gap: 20px;
+  row-gap: 0;
+  padding: 16px 20px;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--dusk) 82%, transparent);
+  box-shadow: var(--shadow-flat);
+  text-align: start;
+}
+:is(.sup, .pl, .sf-stage) > .pass-curtain:not(:only-child) > .avatar {
+  grid-row: 1 / 4;
+  width: 64px !important;
+  height: 64px !important;
+  margin: 0;
+  font-size: 27px !important;
+  outline-offset: 3px;
+}
+:is(.sup, .pl, .sf-stage) > .pass-curtain:not(:only-child) > .pass-name {
+  font-size: 30px;
+}
+:is(.sup, .pl, .sf-stage) > .pass-curtain:not(:only-child) > .btn {
+  grid-column: 1 / -1;
+  margin-top: 16px;
 }
 
 .leaderboard {

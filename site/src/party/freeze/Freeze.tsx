@@ -1,6 +1,7 @@
 import { Camera, Check, Play, Snail } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Phrases } from "../../components/Phrases";
 import { Choice, Toggle } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
@@ -352,7 +353,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         {phase === "setup" && (
           <>
             <Stage groove={track === "mix" ? "disco" : track} phase="idle" people={players.map((p, i) => ({ seat: seatOf(p, i), pose: "idle" as const }))} />
-            <p className="hint fz-center">{zh ? "手机放在大家都听得到的地方。音乐一停，谁动谁输" : "Put the phone where everyone can hear it. When the music stops, whoever moves loses"}</p>
+            <p className="hint fz-center"><Phrases>{zh ? "手机放在大家都听得到的地方。音乐一停，谁动谁输" : "Put the phone where everyone can hear it. When the music stops, whoever moves loses"}</Phrases></p>
           </>
         )}
 

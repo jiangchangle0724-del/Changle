@@ -1,6 +1,7 @@
 import { Play, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GameShell, usePenalty, type GameShellProps } from "../../games/GameShell";
+import { Phrases } from "../../components/Phrases";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
@@ -256,7 +257,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         <div className="dm-stagebox">
           <Marquee />
         </div>
-        <p className="hint dm-center">{zh ? "上台的人里有一个是坏人。看戏的人来猜，再给演技打星" : "One of the actors is the culprit. The audience guesses who, then gives stars for the acting"}</p>
+        <p className="hint dm-center"><Phrases>{zh ? "上台的人里有一个是坏人。看戏的人来猜，再给演技打星" : "One of the actors is the culprit. The audience guesses who, then gives stars for the acting"}</Phrases></p>
       </>
     );
     setup = {

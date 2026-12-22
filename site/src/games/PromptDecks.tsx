@@ -4,7 +4,7 @@ import { usePenaltyText, useStore } from "../store";
 import { shuffle } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
-import { CARDS, CATS, MILD, type Cat, type Mode } from "../data/prompts";
+import { CARDS, MILD, type Cat, type Mode } from "../data/prompts";
 import { GameShell, usePenalty } from "./GameShell";
 import { Choice } from "./Setup";
 import { Resume, useKeepProgress } from "./Resume";
@@ -407,7 +407,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       : {
           says: [
             mode === "never" ? (zh ? "我从来没有" : "Never have I ever") : zh ? "谁最有可能" : "Most likely to",
-            packs.length === CATS.length ? (zh ? "全部分类" : "All categories") : CATS.filter((c) => packs.includes(c.id)).map((c) => (zh ? c.zh : c.en)).join(zh ? "、" : ", "),
+            spicy ? (zh ? "带辣" : "Spicy included") : packs.length === MILD.length ? (zh ? "不带辣" : "Nothing spicy") : zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`,
             fingers > 0 && (zh ? `数 ${fingers} 根手指` : `${fingers} fingers`),
           ],
           children: (

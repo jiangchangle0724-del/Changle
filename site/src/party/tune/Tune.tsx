@@ -3,6 +3,7 @@ import { Check, Eye, Music, Play, Radio, RotateCcw, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TUNES } from "../../data/tunes";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Phrases } from "../../components/Phrases";
 import { Choice, Toggle } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { clearSaved, readSaved, tableOf } from "../../games/saved";
@@ -249,11 +250,11 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
             <>
               <Vinyl spinning={false} label={<Music size={30} strokeWidth={2.4} />} />
               <p className="hint tn-lead">
-                {mode === "songs"
+                <Phrases>{mode === "songs"
                   ? zh ? "放一小段歌，谁先喊出歌名谁得分。喊得越早分越高" : "A few seconds of a song. First to shout its title scores, and sooner is worth more"
                   : mode === "melody"
                     ? zh ? "只放几个音，没人猜到就多放一点。不用联网" : "Just a few notes, then a few more if nobody has it. Works offline"
-                    : zh ? "手机平放在桌子中间，每人一个按钮。DJ 用自己的音乐 App 放歌" : "Lay the phone flat in the middle, a pad each. The DJ plays songs from their own music app"}
+                    : zh ? "手机平放在桌子中间，每人一个按钮。DJ 用自己的音乐 App 放歌" : "Lay the phone flat in the middle, a pad each. The DJ plays songs from their own music app"}</Phrases>
               </p>
             </>
           )}
