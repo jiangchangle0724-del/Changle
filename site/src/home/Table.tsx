@@ -90,7 +90,7 @@ export const Table = forwardRef<
   const [front, setFront] = useState(first);
   const [mood, setMood] = useState<Mood>("idle");
   const [, redraw] = useState(0);
-  // lids that came off a moment ago: only those dishes pop up, not each one that comes round again
+  // lids that are coming off: only these dishes have it lifted, not each one that comes round again
   const fresh = useRef(new Set<string>()).current;
   const unit = useRef(0);
   const m = useRef({ pos: first, v: 0, motion: { kind: "rest" } as Motion, raf: 0, front: first, moodUntil: 0, last: 0, mine: false }).current;
@@ -505,12 +505,13 @@ export const Table = forwardRef<
             data-front={here || undefined}
             data-ready={ready || undefined}
             data-fresh={fresh.has(g.id) || undefined}
+            // (the lids go up from the front one back)
+            style={{ ["--late" as string]: Math.abs(i - front) }}
             tabIndex={here ? 0 : -1}
             aria-hidden={!here}
             aria-label={ui("openPick", { name: g.name[lang] })}
             onClick={() => choose(i)}
           >
-            {!ready && <img className="susan-lid" src={`${ART}/table/cloche.webp`} alt="" decoding="sync" draggable={false} />}
             <img
               key={g.id}
               className="susan-toy"
@@ -524,9 +525,10 @@ export const Table = forwardRef<
                 arrived.set(g.id, e.currentTarget);
                 fresh.add(g.id);
                 redraw((k) => k + 1);
-                window.setTimeout(() => fresh.delete(g.id), 500);
+                window.setTimeout(() => fresh.delete(g.id), 900);
               }}
             />
+            {(!ready || fresh.has(g.id)) && <img className="susan-lid" src={`${ART}/table/cloche.webp`} alt="" decoding="sync" draggable={false} />}
           </button>
         );
       })}

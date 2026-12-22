@@ -16,7 +16,7 @@ const NOBODY: SeatView[] = [];
  * through, or when there is nothing to sit down at. The same picture in the same place as the lobby, so
  * going in doesn't change the scene, it fills it.
  */
-export function TablePage({ code, onBack, seats = NOBODY, host = "", ghost, you, title, line, quiet, children }: { code: string; onBack: () => void; seats?: SeatView[]; host?: string; /** the seat that is only a place kept for this phone */ ghost?: string; you?: string; title: ReactNode; line?: ReactNode; /** nobody will come: the lights are down */ quiet?: boolean; children?: ReactNode }) {
+export function TablePage({ code, onBack, seats = NOBODY, host = "", ghost, you, title, line, quiet, waiting, children }: { code: string; onBack: () => void; seats?: SeatView[]; host?: string; /** the seat that is only a place kept for this phone */ ghost?: string; you?: string; title: ReactNode; line?: ReactNode; /** nobody will come: the lights are down */ quiet?: boolean; /** any moment now: the bulbs round the rim are on the go */ waiting?: boolean; children?: ReactNode }) {
   const { lang, setLang } = useStore();
   const games = useMemo(() => dishes("truth"), []);
   useEffect(() => setLight(games[0].gel, 0.6), [games]);
@@ -26,7 +26,7 @@ export function TablePage({ code, onBack, seats = NOBODY, host = "", ghost, you,
       <div className="lobby">
         <div className={`lobby-scene ${quiet ? "is-quiet" : ""}`} inert>
           <div className="lobby-light" aria-hidden="true" />
-          <RoundTable seats={seats} host={host} me={ghost} you={you} ghost={ghost} games={games} first={0} hub={<TableSign code={code} label="" />} />
+          <RoundTable seats={seats} host={host} me={ghost} you={you} ghost={ghost} games={games} first={0} hub={<TableSign code={code} label="" />} className={waiting ? "is-waiting" : ""} />
         </div>
         <div className="pick lobby-pick">
           <h1 className="pick-name">{title}</h1>

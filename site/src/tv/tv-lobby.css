@@ -119,6 +119,10 @@
     0 0 0 10px color-mix(in oklab, var(--gel) 42%, transparent),
     0 30px 60px rgba(0, 0, 0, 0.45);
 }
+/* (its place, while the table is on its way: TvLoading.tsx) */
+.tv-qr.is-coming {
+  background: var(--color-surface);
+}
 .tv-qr > div,
 .tv-qr svg {
   display: block;
@@ -148,11 +152,19 @@
   .tv-lobby-light {
     transition: background var(--dur-emphasis);
   }
+  .tv-qr.is-coming {
+    animation: tv-coming calc(2 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
   .tv-up:not(.is-turning) h2 {
     animation: tv-up-in var(--dur-emphasis) var(--ease-pop);
   }
   .tv-up-line {
     animation: tv-line-in var(--dur-emphasis) var(--ease-out);
+  }
+}
+@keyframes tv-coming {
+  to {
+    opacity: 0.55;
   }
 }
 @keyframes tv-up-in {

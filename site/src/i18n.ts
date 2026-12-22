@@ -127,7 +127,6 @@ export const UI = {
   yourName: { zh: "你的名字", en: "Your name" },
   openTable: { zh: "开一桌", en: "Open a table" },
   haveCode: { zh: "朋友已经开桌了？输入桌号", en: "A friend opened one? Enter the code" },
-  connecting: { zh: "连接中", en: "Connecting" },
   reconnecting: { zh: "网断了，正在重连", en: "Connection lost. Reconnecting" },
   retryNow: { zh: "马上重试", en: "Retry now" },
   invite: { zh: "叫人", en: "Invite" },

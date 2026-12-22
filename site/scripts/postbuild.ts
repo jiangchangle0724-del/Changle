@@ -99,42 +99,88 @@ for (const id of toolIds) {
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
 write("split.html", page({ title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split", image: picture("default") }));
-// an online table (/t/ABCD is this page, public/_redirects): an invite link's preview says 来坐, and whoever
-// opens it on a phone's connection starts fetching the table and calling the rooms server before the
-// site's own script has run (without this they'd come one after another)
+// An online table (/t/ABCD is this page, public/_redirects). An invite link's preview says 来坐. Whoever opens
+// it, mostly by scanning a code on a restaurant's slow Wi-Fi, sees the table before any script has run: the
+// page brings the table's own styles, and its first picture (TABLE) as index.html does for the home page.
+// Meanwhile the table's scripts are fetched and the rooms server is called, not one after another.
 const MANIFEST = join(dist, ".vite/manifest.json");
 type Built = Record<string, { file: string; name?: string; isDynamicEntry?: boolean; css?: string[]; imports?: string[] }>;
 const built = JSON.parse(readFileSync(MANIFEST, "utf8")) as Built;
 rmSync(dirname(MANIFEST), { recursive: true });
 const room = Object.values(built).find((c) => c.name === "OnlineRoom" && c.isDynamicEntry);
 if (!room) throw new Error("no OnlineRoom in Vite's manifest: did src/online/OnlineRoom.tsx move?");
-const parts = new Set<string>();
+/** Its files, in the order Vite would load them: a part's own styles come after those of what it builds on. */
+const parts: string[] = [];
 const gather = (part: Built[string]) => {
-  for (const key of part.imports ?? []) {
-    const next = built[key];
-    if (!next || parts.has(next.file) || html.includes(next.file)) continue;
-    parts.add(next.file);
-    for (const css of next.css ?? []) parts.add(css);
-    gather(next);
-  }
+  if (parts.includes(part.file) || html.includes(part.file)) return;
+  parts.push(part.file);
+  for (const key of part.imports ?? []) if (built[key]) gather(built[key]);
+  for (const css of part.css ?? []) if (!parts.includes(css) && !html.includes(css)) parts.push(css);
 };
-parts.add(room.file);
-for (const css of room.css ?? []) parts.add(css);
 gather(room);
-write(
-  "t.html",
-  page({
-    title: "来坐，就差你了 · We saved you a seat",
-    description: "点开就能坐下，不用注册，不用下载。每人用自己的手机，一起玩。Open it and sit down: no account, no download. Everyone plays on their own phone.",
-    path: "/t",
-    image: picture("table"),
-    head: [
-      `<meta name="robots" content="noindex" />`,
-      `<link rel="preconnect" href="https://rooms.changle.ca" crossorigin />`,
-      ...[...parts].map((file) => (file.endsWith(".css") ? `<link rel="preload" as="style" href="/${file}" />` : `<link rel="modulepreload" crossorigin href="/${file}" />`)),
-    ],
-  }),
-);
+const laid = /<div class="lazy-susan">([\s\S]*?)\s*<img class="susan-mascot"/.exec(html)?.[1];
+if (!laid) throw new Error("no covered table in dist/index.html: did its first picture change?");
+/**
+ * The same picture as src/online/table/TablePage.tsx draws while a phone is being put through, so nothing moves when
+ * that takes over: the home page's covered dishes on the online table, with its number in the middle.
+ * It lies over the empty #root and goes the moment there is something in there.
+ */
+const TABLE_SCRIPT = `
+        (function () {
+          var shell = document.getElementById("shell"), root = document.getElementById("root");
+          var code = /^\\/t\\/([a-z0-9]{4})$/i.exec(location.pathname);
+          if (!code) return shell.remove();
+          code = code[1].toUpperCase();
+          var lang;
+          try { lang = JSON.parse(localStorage.getItem("lazysusan.settings.v1")).lang; } catch (e) {}
+          var zh = /^zh/i.test(lang || (navigator.languages || [])[0] || navigator.language || "zh");
+          document.documentElement.lang = zh ? "zh-CN" : "en";
+          var sign = shell.querySelector(".rt-sign-code"), line = shell.querySelector(".pick-line");
+          sign.textContent = code;
+          sign.style.setProperty("--wide", (code.match(/[MWQ]/g) || []).length);
+          shell.querySelector(".pick-name").textContent = zh ? "正在入座" : "Sitting down";
+          var slow = setTimeout(function () { line.textContent = zh ? "网有点慢，马上就好" : "Slow connection, nearly there"; }, 3000);
+          new MutationObserver(function (_, watch) {
+            if (!root.querySelector(".screen > *")) return;
+            watch.disconnect();
+            clearTimeout(slow);
+            shell.remove();
+          }).observe(root, { childList: true, subtree: true });
+        })();
+      `;
+const gel = GAMES.find((g) => g.id === "truth")!.gel;
+const TABLE = `<div id="root"></div>
+    <div id="shell" aria-hidden="true" style="position: absolute; inset: 0; overflow: hidden; --gel: ${gel}">
+      <div class="room-light"></div>
+      <div class="app"><div class="screen"><div class="screen net-screen lobby-screen door">
+        <header class="topbar topbar-fit"><div class="topbar-side"><span class="icon-btn"></span></div></header>
+        <div class="lobby">
+          <div class="lobby-scene">
+            <div class="lobby-light"></div>
+            <div class="lazy-susan round-table is-waiting">${laid}
+              <span class="rt-sign"><img src="/art/v1/table/sign.webp" alt="" width="384" height="384" decoding="sync" /><span class="rt-sign-code"></span></span>
+            </div>
+          </div>
+          <div class="pick lobby-pick"><p class="pick-name"></p><p class="pick-line"></p></div>
+        </div>
+      </div></div></div>
+      <script>${TABLE_SCRIPT}</script>
+    </div>`;
+const table = page({
+  title: "来坐，就差你了 · We saved you a seat",
+  description: "点开就能坐下，不用注册，不用下载。每人用自己的手机，一起玩。Open it and sit down: no account, no download. Everyone plays on their own phone.",
+  path: "/t",
+  image: picture("table"),
+  head: [
+    `<meta name="robots" content="noindex" />`,
+    `<link rel="preconnect" href="https://rooms.changle.ca" crossorigin />`,
+    ...parts.map((file) => (file.endsWith(".css") ? `<link rel="stylesheet" crossorigin href="/${file}" />` : `<link rel="modulepreload" crossorigin href="/${file}" />`)),
+  ],
+});
+// (the room is lit as the app lights it, or the light would glide there in front of everyone)
+const lit = table.replace('<html lang="zh-CN">', `<html lang="zh-CN" style="--light: ${gel}">`).replace('<div id="root"></div>', () => TABLE);
+if (!lit.includes("--light") || !lit.includes('id="shell"')) throw new Error("t.html has no first picture: did index.html change?");
+write("t.html", lit);
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default") }));
 write(
@@ -165,9 +211,9 @@ console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, 
 const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
-// The pages' policy (csp.ts), with the fingerprint of the script written in index.html itself: any other
-// script written into a page doesn't run.
-const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html and t.html themselves:
+// any other script written into a page doesn't run.
+const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).concat(TABLE_SCRIPT).map((script) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)

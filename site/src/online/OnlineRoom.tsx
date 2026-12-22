@@ -56,7 +56,7 @@ export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void 
 /** Not at the table (yet, or any more): the table itself, a line about why, what to do next. */
 function Notice({ code, title, line, onBack, waiting, children }: { code: string; title: string; line: string; onBack: () => void; waiting?: boolean; children?: ReactNode }) {
   return (
-    <TablePage code={code} onBack={onBack} quiet={!waiting} title={title} line={line}>
+    <TablePage code={code} onBack={onBack} quiet={!waiting} waiting={waiting} title={title} line={line}>
       <div className="join-card">{children}</div>
     </TablePage>
   );

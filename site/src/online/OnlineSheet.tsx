@@ -1,4 +1,5 @@
 import { ChevronRight, Plus, ScanLine } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { Sheet } from "../components/Sheet";
 import { GAME_BY_ID, type GameId } from "../games/registry";
@@ -8,6 +9,7 @@ import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { CodeBoxes } from "./CodeBoxes";
 import { newCode, queueGame, savedName, saveName, setIntent } from "./config";
+import { loadRoom, tableReady } from "./door";
 import { useLastTable } from "./lastTable";
 import { Seated, seatedLine } from "./table/BackToTable";
 import { nameIdea } from "./table/look";
@@ -25,13 +27,24 @@ export function OnlineSheet({ open, onClose, game, join, onScan }: { open: boole
   const last = useLastTable(open);
   const g = game ? GAME_BY_ID[game] : null;
   const known = savedName() || me?.name.slice(0, 14) || "";
+  // the table's file comes while the code is being typed; on a slow line, what was pressed says it's on its way
+  const [going, setGoing] = useState<"code" | "back" | "new">();
+  useEffect(() => {
+    if (open) loadRoom().catch(() => {});
+    else setGoing(undefined);
+  }, [open]);
+  const go = async (code: string, how: "code" | "back" | "new") => {
+    setGoing(how);
+    await tableReady();
+    onClose();
+    navigate(`/t/${code}`);
+  };
 
-  const sit = (code: string) => {
+  const sit = (code: string, how: "code" | "back" = "code") => {
     setJoinVia("code");
     // (without a name yet, the table's own door asks: everyone there is on it already)
     if (known) setIntent({ code, create: false, name: known });
-    onClose();
-    navigate(`/t/${code}`);
+    void go(code, how);
   };
   const start = () => {
     const code = newCode();
@@ -39,8 +52,7 @@ export function OnlineSheet({ open, onClose, game, join, onScan }: { open: boole
     saveName(name);
     setIntent({ code, create: true, name });
     if (game) queueGame(code, game);
-    onClose();
-    navigate(`/t/${code}`);
+    void go(code, "new");
   };
 
   const enter = (
@@ -66,9 +78,9 @@ export function OnlineSheet({ open, onClose, game, join, onScan }: { open: boole
       gel={g?.gel}
       art={<div className="join-art" aria-hidden="true"><Art name={g?.id ?? "join"} eager /></div>}
     >
-      <div className="join">
+      <div className="join" data-going={going} inert={!!going} aria-busy={!!going}>
         {last && (
-          <button type="button" className="sit-back" onClick={() => sit(last.code)}>
+          <button type="button" className="sit-back" onClick={() => sit(last.code, "back")}>
             <Seated info={last.info} />
             <span>
               <strong>{zh ? `回到 ${last.code} 桌` : `Back to table ${last.code}`}</strong>

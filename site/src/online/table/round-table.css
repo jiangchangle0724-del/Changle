@@ -240,6 +240,14 @@ button.rt-tag::after {
   .rt-drop {
     animation: rt-sit calc(1.5 * var(--dur-emphasis)) linear calc(var(--wait) * var(--each)) backwards;
   }
+  /* any moment now: the bulbs round the rim are on the go */
+  .round-table.is-waiting .susan-bulbs {
+    animation: bulbs calc(1.5 * var(--dur-emphasis)) steps(2, jump-none) infinite;
+  }
+  /* (they hop up once their picture is here, not before anyone can see it) */
+  .rt-drop:has(.guest:not([data-whole])) {
+    animation: none;
+  }
   .rt-seat.is-gone .rt-drop {
     animation: rt-go calc(0.9 * var(--dur-emphasis)) var(--ease-out) forwards;
   }
@@ -365,11 +373,20 @@ button.rt-tag::after {
   /* the picture is mostly air: only the plaque takes a tap */
   pointer-events: none;
 }
+/* (the plaque's face, under its picture: the number is never dark on the dark table while that is on its way) */
+.rt-sign::before {
+  content: "";
+  position: absolute;
+  inset: 29% 11% 33%;
+  border-radius: calc(var(--u) * 8);
+  background: var(--color-paper);
+}
 button.rt-sign > .rt-sign-code {
   pointer-events: auto;
   cursor: pointer;
 }
 .rt-sign img {
+  position: relative;
   width: 100%;
   height: 100%;
 }

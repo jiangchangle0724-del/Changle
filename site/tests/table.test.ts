@@ -2,6 +2,8 @@
  * The online table (src/online/table): who sits where, tonight's titles, names in a sentence, the way
  * back to a table. Run with `npx tsx tests/table.test.ts`
  */
+import { existsSync } from "node:fs";
+import { FIRST_SEEN } from "../src/online/games/pictures";
 import { lastRoom, saveLastRoom } from "../src/online/phone";
 import { amid, first } from "../src/online/names";
 import { places, seating, STOOL_UNTIL, toward } from "../src/online/table/layout";
@@ -18,6 +20,9 @@ function ok(cond: unknown, msg: string) {
     console.log("FAIL", msg);
   }
 }
+
+/* ---------- what is fetched before a game starts ---------- */
+for (const [id, names] of Object.entries(FIRST_SEEN)) for (const name of names) ok(existsSync(new URL(`../public/art/v1/prop/${name}.webp`, import.meta.url)), `${id}: its ${name} is there to fetch`);
 
 /* ---------- who sits where ---------- */
 // sizes are px of a 390px phone with the table at 0.77 of the home page's: half the screen is 253 of them

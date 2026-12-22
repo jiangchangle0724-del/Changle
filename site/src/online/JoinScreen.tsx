@@ -75,7 +75,8 @@ export function JoinScreen({ code, onJoin, onBack }: { code: string; onJoin: (na
       host={host}
       ghost="me"
       you={name.trim() || idea}
-      title={full ? (zh ? "坐满了" : "This table is full") : !info ? (failed ? (zh ? "没连上" : "No connection") : `${ui("connecting")}…`) : info.host ? (zh ? `${first(info.host)}的桌子` : `${info.host}'s table`) : zh ? "这桌等你来开" : "This table is yours to open"}
+      waiting={!info && !failed}
+      title={full ? (zh ? "坐满了" : "This table is full") : !info ? (failed ? (zh ? "没连上" : "No connection") : zh ? "正在入座" : "Sitting down") : info.host ? (zh ? `${first(info.host)}的桌子` : `${info.host}'s table`) : zh ? "这桌等你来开" : "This table is yours to open"}
       line={
         failed && !info
           ? ui("errUnreachable")
