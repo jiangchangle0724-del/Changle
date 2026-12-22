@@ -8,8 +8,9 @@
  *   node scripts/ios_scenes.mjs dist      one line per scene: its name, its address, seconds until the
  *                                         picture, and "film" when the whole of it is to be filmed
  *
- * Steps: ["wait", ms], ["click", selector, which], ["hold", selector, ms] (0: and not let go). `drive`: a
- * script of the game's own instead (ios_look/), for one that takes more than that.
+ * Steps: ["wait", ms], ["click", selector, which], ["hold", selector, ms] (0: and not let go), ["type",
+ * selector, words]. `drive`: a script of the game's own instead (ios_look/), for one that takes more than
+ * that. `wishes`: the wish jar's server is played in the page (ios_look/wishes.js).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,6 +44,17 @@ const scenes = [
     seconds: 32,
     film: true,
   },
+  // 许愿罐: its heap at rest, a star out with its paper open, and from the rain of stars to a wish of one's own
+  { name: "wish-jar", path: "/wish", wishes: true, seconds: 11 },
+  { name: "wish-star", path: "/wish/11", wishes: true, seconds: 11 },
+  {
+    name: "wish-film",
+    path: "/wish",
+    wishes: true,
+    steps: [["wait", 4200], ["click", ".jar-glass"], ["wait", 2400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["click", ".write-send button"], ["wait", 4000], ["click", ".wish-after-close"]],
+    seconds: 25,
+    film: true,
+  },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
 ];
@@ -71,6 +83,12 @@ const driver = async () => {
     }
     const el = await find(a, what === "click" ? b : 0);
     if (!el) return;
+    if (what === "type") {
+      // (the page hears of it as it does of a keyboard)
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, b);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      continue;
+    }
     const r = el.getBoundingClientRect();
     const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 };
     el.dispatchEvent(new PointerEvent("pointerdown", at));
@@ -84,12 +102,16 @@ const driver = async () => {
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
 writeFileSync(join(dist, "ios-king.js"), readFileSync(new URL("ios_look/king.js", import.meta.url)));
-const index = join(dist, "index.html");
-const html = readFileSync(index, "utf8");
-if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
+writeFileSync(join(dist, "ios-wishes.js"), readFileSync(new URL("ios_look/wishes.js", import.meta.url)));
+for (const name of ["index.html", "wish.html"]) {
+  const page = join(dist, name);
+  const html = readFileSync(page, "utf8");
+  if (html.includes("ios-driver.js")) continue;
+  writeFileSync(page, html.replace("<head>", '<head><script src="/ios-wishes.js"></script>').replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
+}
 
 for (const s of scenes) {
-  const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: "" };
+  const settings = { lang: s.lang ?? "zh", players: people(s.players ?? 0), sound: false, music: false, customPenalty: "" };
   const page = () => {
     localStorage.clear();
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify(SCENE.settings));
@@ -97,8 +119,10 @@ for (const s of scenes) {
     sessionStorage.setItem("lazysusan.entered", "1");
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
+    if (SCENE.wishes) sessionStorage.setItem("ios.wishes", "1");
+    else sessionStorage.removeItem("ios.wishes");
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, drive: s.drive, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, drive: s.drive, wishes: s.wishes, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }
