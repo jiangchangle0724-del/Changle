@@ -155,6 +155,13 @@ export function useStore() {
   return ctx;
 }
 
+/** Everything inside goes by these names instead of the table's (国王游戏: numbers are for its slips, so nobody can be called 3号 there). */
+export function PlayersAs({ players, children }: { players: Player[]; children: ReactNode }) {
+  const store = useStore();
+  const value = useMemo(() => ({ ...store, players }), [store, players]);
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
 /** Online: the table's penalty, which the host sets for every phone at the table ("" is drinking). */
 const TablePenaltyContext = createContext<string | null>(null);
 

@@ -3,8 +3,10 @@ import { test, expect, players } from './fixtures';
 import { axeKnown } from './axe-known';
 import { writeFile } from 'node:fs/promises';
 
-/** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn; `seat`: the name this phone sits down with */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; sideways?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'table' | 'dress' | 'night' | 'cast'; hide?: string[]; seat?: string };
+/** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert'; hide?: string[] };
+/** an online table's. `seat`: the name this phone sits down with */
+type TableScreen = Omit<Screen, 'action'> & { sideways?: boolean; seat?: string; action?: Screen['action'] | 'table' | 'dress' | 'night' | 'cast' };
 /**
  * 最佳称号 opens on an award drawn at random. Math.random is seeded here, but when the loading shape's
  * file lands while the game's first render is under way, React starts that render over and the deck is
@@ -15,14 +17,19 @@ type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; d
 const HIDE: Record<string, string[]> = { superlatives: ['.award-title'] };
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
-const screens: Screen[] = [
+const screens: TableScreen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },
     { name: `home-desktop-${lang}`, path: '/', ready: '.board', lang, desktop: true },
     { name: `home-empty-${lang}`, path: '/', ready: '.tonight', lang, empty: true },
     { name: `tools-${lang}`, path: '/tools', ready: '#tool-eat .ui-tile', lang },
     { name: `game-card-${lang}`, path: '/g/truth-or-dare', ready: '.rule-strip .rs-say.is-on', lang },
+    { name: `price-${lang}`, path: '/tools/price', ready: '.shop-main', lang },
+    { name: `price-convert-${lang}`, path: '/tools/price', ready: '.unit-list', lang, action: 'price-convert' as const },
   ]),
+  { name: 'price-typing', path: '/tools/price', ready: '.pad-go', action: 'price-typing' },
+  { name: 'price-answer', path: '/tools/price', ready: '.tag-sticker', action: 'price-answer' },
+  { name: 'price-desktop', path: '/tools/price', ready: '.shop-main', desktop: true },
   { name: 'wishlist', path: '/wish', ready: '.wish' },
   { name: 'players', path: '/', ready: '.sheet', action: 'players' },
   { name: 'settings', path: '/settings', ready: '.sheet' },
@@ -79,6 +86,24 @@ for (const screen of screens) {
     if (screen.action === 'cast') await page.locator('.cast-btn').click();
     if (screen.action === 'night') await page.locator('.lobby-night').click();
     if (screen.action === 'sheet') await page.getByRole('button', { name: '打开长内容弹层', exact: true }).click();
+    if (screen.action === 'price-convert') await page.locator('.shop-modes button').nth(1).tap();
+    if (screen.action === 'price-typing' || screen.action === 'price-answer') {
+      // two bags of beef off their tags, by finger: 12.99 a pound, and 21.99 for a kilo
+      const key = (k: string) => page.locator(`.pad-key[data-key="${k}"]`).tap();
+      const unit = (name: string) => page.locator('.pad-chip', { hasText: new RegExp(`^${name}$`) }).tap();
+      await page.locator('.shop-main').tap();
+      // an empty tag's fields can be picked, in any order
+      for (const field of ['.tag-size', '.tag-price']) await page.locator(field).nth(1).tap();
+      await page.locator('.tag-price').first().tap();
+      for (const k of ['1', '2', '.99']) await key(k);
+      await page.locator('.pad-go').tap();
+      await unit('磅');
+      for (const k of ['2', '1', '.99']) await key(k);
+      if (screen.action === 'price-answer') {
+        await page.locator('.pad-go').tap();
+        await unit('公斤');
+      }
+    }
     await expect(page.locator(screen.ready).first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     // Let legacy GSAP entry fades finish; screenshot() disables CSS/WAAPI animation.
