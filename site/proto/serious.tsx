@@ -1,8 +1,11 @@
 /* Dev only: 一本正经's pieces one at a time, for looking at them. ?s=book|peek|entry|lect|count|gavel|show|wrong|stand&n=5&lang=en&p=0.5
    ?s=pages|slips: every card's page in a hand, every card's slip on the TV (does it all fit?).
-   ?s=how&f=1|2|3: the three pictures on the game's card (public/art/v1/how/serious-*.webp), 1080 by 454. */
+   ?s=how&f=1|2|3: the three pictures on the game's card, 1080 by 454; ?s=how&f=link: the one its link
+   carries, 1200 by 630 (scripts/art/serious_how.py takes them all). */
 import { createRoot } from "react-dom/client";
 import { useMotionValue } from "motion/react";
+import "@fontsource-variable/unbounded/wght.css";
+import "@fontsource-variable/figtree/wght.css";
 import "../src/styles/global.css";
 import "../src/styles/tokens.css";
 import "../src/styles/components.css";
@@ -58,12 +61,12 @@ const Lines = () => (
     ))}
   </span>
 );
-/** The three pictures on the game's card, no words in them: one page of the four is printed; somebody explains; the books open. */
-function How({ f }: { f: number }) {
+/** The three pictures on the game's card, no words in them: one page of the four is printed; somebody explains; the books open. And the link's, with its name. */
+function How({ f }: { f: string }) {
   return (
     <div className={`how how-${f}`}>
       <span className="how-lamp" />
-      {f === 1 && (
+      {f === "1" && (
         <>
           <Book x={26} y={136} w={186} turn={-10} color="#ff5a93" letter="A" />
           <Book x={868} y={136} w={186} turn={10} color="#2ec5ff" letter="B" />
@@ -76,7 +79,7 @@ function How({ f }: { f: number }) {
           <img src={THING.halo} alt="" style={{ left: 445, top: -26, width: 190 }} />
         </>
       )}
-      {f === 2 && (
+      {f === "2" && (
         <>
           <span className="how-beam" />
           <Book x={24} y={186} w={150} turn={-8} color="#ffb01f" letter="K" className="is-next" />
@@ -89,7 +92,7 @@ function How({ f }: { f: number }) {
           <img src={THING.suspect} alt="" style={{ left: 712, top: 20, width: 132, rotate: "14deg" }} />
         </>
       )}
-      {f === 3 && (
+      {f === "3" && (
         <>
           <img src={THING.block} alt="" style={{ left: 20, top: 226, width: 270 }} />
           <img src={THING.gavel} alt="" style={{ left: 22, top: -10, width: 400, rotate: "10deg" }} />
@@ -103,6 +106,20 @@ function How({ f }: { f: number }) {
           {CONFETTI.map(([x, y, r, c], i) => (
             <i key={i} className="how-bit" style={{ left: x, top: y, rotate: `${r}deg`, background: c }} />
           ))}
+        </>
+      )}
+      {f === "link" && (
+        <>
+          <span className="how-rays" style={{ left: 918, top: 318 }} />
+          <Book x={640} y={228} w={218} turn={-9} open={1} color="#2ec5ff" letter="B" />
+          <img src={CAST.bluffer} alt="" style={{ left: 616, top: 254, width: 274 }} />
+          <Book x={992} y={228} w={218} turn={9} open={1} color="#ffb01f" letter="K" />
+          <img src={CAST.bluffer} alt="" style={{ left: 966, top: 254, width: 274 }} />
+          <Book x={772} y={112} w={292} open={1} color="#8f6bff" letter="S" className="is-true" />
+          <img src={CAST.honest} alt="" style={{ left: 728, top: 96, width: 384 }} />
+          <strong className="how-name">一本正经</strong>
+          <em className="how-name-en">In All Seriousness</em>
+          <span className="how-site">changle.ca</span>
         </>
       )}
     </div>
@@ -164,7 +181,7 @@ function Lab() {
         <PartPage honest={q.get("r") === "honest"} term={card.term} definition={card.definition} seeds={card.bluffSeeds.zh.map((zh, i) => ({ zh, en: card.bluffSeeds.en[i] }))} round={0} seat={2} />
       </PeekBook>
     );
-  if (s === "how") return <How f={Number(q.get("f") ?? 1)} />;
+  if (s === "how") return <How f={q.get("f") ?? "1"} />;
   if (s === "entry")
     return (
       <div style={{ display: "grid", gap: 24, width: "100%" }} onClick={() => setWipe(true)}>

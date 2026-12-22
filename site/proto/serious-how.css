@@ -97,3 +97,31 @@
   height: 10px;
   border-radius: 2px;
 }
+.how-link {
+  width: 1200px;
+  height: 630px;
+}
+.how-name {
+  left: 64px;
+  top: 190px;
+  color: #f7f3ff;
+  font-family: var(--font-display);
+  font-size: 134px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.how-name-en {
+  left: 68px;
+  top: 350px;
+  color: #b9a0ff;
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-style: normal;
+  font-weight: 800;
+}
+.how-site {
+  left: 70px;
+  top: 470px;
+  color: #d9d2ee;
+  font: 700 27px/1 var(--font-text);
+}
