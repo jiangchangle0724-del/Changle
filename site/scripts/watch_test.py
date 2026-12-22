@@ -724,6 +724,15 @@ def t_dj(browser):
     ok(until(lambda: tv.locator(".dj-floor .dj-dancer").count() == 1, 5000), "dj: one dancer on the big screen's floor: watching, Lu doesn't dance")
     ok("Steve" in tv.locator(".dj-floor").inner_text() and "Lu" not in tv.locator(".dj-floor").inner_text(), "dj: ...it's Steve")
     shot([tv], "dj-00-floor")
+    # 叫人 at the booth: the code comes up beside it, and no corner of ours is on it otherwise
+    ok(tv.locator(".tv-corner").count() == 0, "dj: the booth keeps its corners")
+    host.locator(".table-btn:visible").last.click()
+    host.wait_for_timeout(500)
+    host.locator(".sheet").get_by_role("button", name=re.compile(L("叫人", "Invite"))).first.click()
+    ok(until(lambda: L("点歌", "songs") in tv.locator(".tv-come.is-beside").inner_text(), 5000), "dj: 叫人 on Steve's phone: the code comes up beside the booth")
+    tv.wait_for_timeout(700)
+    shot([tv], "dj-02-call")
+    host.keyboard.press("Escape")
     g.keyboard.press("Escape")
     btn = g.get_by_role("button", name=L("打开音箱页", "Open the speaker page"))
     ok(until(lambda: btn.count() == 1, 5000), "dj: the watcher gets the way to the booth's speaker page")
@@ -767,6 +776,57 @@ def stand_in(pages, game, phase=None):
 def front(host, gid):
     host.locator(f'.lobby [data-tile="{P.GAME_INDEX[gid]}"]').click()
     ok(until(lambda: room(host)["front"] == P.GAME_INDEX[gid]), f"the table turns to {gid}")
+
+
+def t_call(browser):
+    """叫人 on a phone: the big screens hold the code up by themselves, with who is asking, then who has come."""
+    host, mia, w, code = small_table(browser, "call")
+    tv = screen(browser, "call-tv", 1440, 900, code)
+    ok(until(lambda: room(host)["screens"] == 1), "call: the big screen shows the table")
+    # (the first click a screen gets lets it play sound; from then on it's a click on the table)
+    for _ in range(2):
+        tv.mouse.click(620, 560)
+        tv.wait_for_timeout(1200)
+    front_is = lambda pg: pg.locator(".tv-neon").inner_text().split("\n")[0]
+    ok(front_is(tv) == front_is(w), f"call: a click on the screen's table doesn't turn it: the phones do ({front_is(tv)})")
+    ok(L("主人在手机上转桌子", "The host turns the table") in tv.locator(".tv-cue").inner_text(), "call: ...and it says so")
+    # (Lu's phone, that only watches, shows the lobby as the big screen does)
+    seen = lambda pg: pg.locator(".tv-come:not([data-going])")
+    says = lambda pg, words: until(lambda: words in seen(pg).locator("h2").inner_text(), 5000)
+    invite = L("叫人", "Invite")
+    ok(seen(tv).count() == 0, "call: nothing held up before anyone asks")
+    mia.locator(".rt-hub button, .rt-sign").first.click()
+    ok(says(tv, "Mia"), "call: Mia opens 叫人, and the big screen says so")
+    ok(until(lambda: tv.locator(".tv-come.is-lobby .tv-come-qr svg").bounding_box()["width"] > 480, 3000), "call: ...with a code to scan from across the room")
+    ok(says(w, "Mia"), "call: ...and so does a phone that is mirrored to a TV")
+    ok(mia.locator(".call-tv").count() == 1, "call: Mia's phone says it's up there too")
+    shot([tv, w, mia], "call-01-lobby")
+    zoe = sit(browser, code, "Zoe")
+    ok(until(lambda: seen(tv).count() == 0, 3000), "call: Zoe sits down: the code makes room for her at the table")
+    shot([tv], "call-02-zoe")
+    ok(says(tv, "Mia"), "call: Mia is still asking: it comes back")
+    mia.keyboard.press("Escape")
+    ok(until(lambda: seen(tv).count() == 0, 12000), "call: Mia closes it, and it goes")
+    # the same during a game, beside it
+    P.start_game(host, [host, mia, zoe], "king")
+    ok(until(lambda: tv.locator(".tvx, .kg-stage, canvas").count() > 0 and tv.locator(".tv-corner").count() == 1, 9000), "call: a game is on, the table's code in its corner")
+    host.locator(".table-btn:visible").last.click()
+    host.wait_for_timeout(500)
+    host.locator(".sheet").get_by_role("button", name=re.compile(invite)).first.click()
+    ok(says(tv, "Steve") and tv.locator(".tv-come.is-beside").count() == 1 and tv.locator(".tv-corner").count() == 0, "call: 叫人 during a game: the code stands beside it")
+    shot([tv, w], "call-03-game")
+    late = sit(browser, code, "Omar")
+    ok(says(tv, "Omar") and tv.locator(".tv-come svg").count() == 0, "call: Omar comes in: the screen shows him")
+    shot([tv], "call-04-omar")
+    host.keyboard.press("Escape")
+    ok(until(lambda: tv.locator(".tv-corner").count() == 1, 14000), "call: closed again: back in its corner")
+    # whoever is at the computer
+    tv.locator(".tv-corner").click()
+    ok(until(lambda: seen(tv).locator("svg").count() == 1, 3000), "call: a click on the corner brings it up too")
+    seen(tv).click()
+    ok(until(lambda: tv.locator(".tv-corner").count() == 1, 3000), "call: ...and another puts it away")
+    errs = [e for g in (host, mia, w, tv, zoe, late) for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e and "ViewTransition opt-in" not in e]
+    ok(not errs, f"call: no page errors {errs[:3]}")
 
 
 def at(pg, pattern, timeout=8000):
@@ -1712,7 +1772,7 @@ def main():
                     pass
         if t:
             no_errors(t)
-        for name, fn in (("dj", t_dj), ("hide", t_hide), ("trip-host", t_trip_host)):
+        for name, fn in (("call", t_call), ("dj", t_dj), ("hide", t_hide), ("trip-host", t_trip_host)):
             if GAMES and name not in GAMES:
                 continue
             print(f"--- {name}", flush=True)

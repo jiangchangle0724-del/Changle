@@ -146,14 +146,15 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   else if (room.playing) body = <TvNowPlaying room={room} id={room.playing} />;
   else body = <TvLobby room={room} audio={gate.armed} ask={ask && <FirstClick ask={ask} lobby />} onJoin={onJoin} onGel={setGel} />;
 
+  const light = on ? GAME_BY_ID[on].gel : gel;
   // (the DJ booth is drawn round a 16:9 video: its stage stays as it is)
   return (
-    <Fit outside={<TvTurn />} behind={<Room gel={on ? GAME_BY_ID[on].gel : gel} soft={!!on || !!stopped} />} grow={(!!on && on !== "dj") || !!stopped}>
+    <Fit outside={<TvTurn />} behind={<Room gel={light} soft={!!on || !!stopped} />} grow={(!!on && on !== "dj") || !!stopped} loose={!on && !stopped}>
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
         {room && <Serve room={room} ready={loadTvView} />}
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
-        {room?.playing && room.playing !== "dj" && <TvCorner code={code} />}
+        {room && <TvCorner room={room} on={on ?? null} chip={on !== "dj"} gel={light} sound={audio} />}
         {room && <Shouts />}
         {room && <TvPenalties room={room} sound={audio} />}
         <TvControls gate={gate} full={full} game={!!room?.playing} ask={room ? ask : null} />
