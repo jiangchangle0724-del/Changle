@@ -1,3 +1,6 @@
+/** Who a tap on the mascot is on (nobody's id at a table). */
+export const MASCOT = "~mascot";
+
 /** Which picture the game wants of the stage. */
 export type ShotName = "photo" | "ready" | "count" | "lean" | "pass" | "fail" | "fall" | "bar" | "table" | "top";
 

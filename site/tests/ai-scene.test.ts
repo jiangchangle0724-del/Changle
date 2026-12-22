@@ -10,6 +10,7 @@ import { sceneGuide } from "../src/data/dramaGuide";
 import { SCRIPTS } from "../src/data/dramaScripts";
 import { DRESSES, dressRole, PLACES } from "../src/data/dramaSets";
 import { DRAWN_ART } from "../src/data/dramaArt";
+import { ideasFor } from "../src/data/dramaIdeas";
 import { costumeOf } from "../src/party/drama/puppetArt";
 
 /** A library scene on the writer's form. */
@@ -17,9 +18,9 @@ function form(id: string) {
   const s = SCENES.find((x) => x.id === id)!;
   const b = SCRIPTS[id];
   return {
-    plan: "a plan",
+    plan: { story: "a story", clues: s.roles.map(() => "a clue"), gag: "a gag" },
     title: s.title,
-    roles: s.roles.map((r, i) => ({ name: r.name, dress: DRESSES[i], brief: r.brief, ...(s.roles.length > 1 ? { secret: r.alibi } : {}) })),
+    roles: s.roles.map((r, i) => ({ name: r.name, dress: DRESSES[i], brief: r.brief, habit: b.roles[i].trait, ...(s.roles.length > 1 ? { secret: r.alibi } : {}) })),
     kind: s.kind,
     place: "ktv",
     setup: s.setup,
@@ -29,7 +30,7 @@ function form(id: string) {
     deed: s.culpritCard,
     twist: s.twist,
     beats: sceneGuide(id)!.beats,
-    parts: b.roles.map((x) => ({ habit: x.trait, steps: x.steps })),
+    script: [0, 1, 2, 3].map((k) => s.roles.map((r, i) => ({ who: r.name.zh, to: "大家", ...b.roles[i].steps[k] }))),
     slips: b.culprit,
   };
 }
@@ -62,6 +63,8 @@ globalThis.fetch = async (input, init) => {
 
 const { Hub } = await import("../worker/hub");
 const { aiScene, checkedScene, sceneAsk } = await import("../worker/aiScene");
+const { BLOCK, FAMILY_BLOCK } = await import("../worker/ai");
+const { SAMPLE, SAMPLE_IDEAS } = await import("../worker/aiSceneSample");
 const db = new DatabaseSync(":memory:");
 let ready: Promise<unknown>;
 const ctx = {
@@ -100,7 +103,7 @@ assert.equal(requests.length, 0);
 console.log("ok   No key, no request.");
 
 env.ANTHROPIC_API_KEY = "fetch-stub";
-for (const body of [null, { ...table, ideas: "假发" }, { ...table, ideas: ["一".repeat(41)] }, { ...table, ideas: Array(11).fill("猫") }, { ...table, ideas: [""] }, { ...table, cast: 0 }, { ...table, cast: 7 }, { ...table, cast: 2.5 }, { ...table, level: "hot" }, { ...table, family: "no" }, { ...table, lang: "fr" }])
+for (const body of [null, { ...table, ideas: "假发" }, { ...table, ideas: ["一".repeat(61)] }, { ...table, ideas: Array(11).fill("猫") }, { ...table, ideas: [""] }, { ...table, cast: 0 }, { ...table, cast: 7 }, { ...table, cast: 2.5 }, { ...table, level: "hot" }, { ...table, family: "no" }, { ...table, lang: "fr" }])
   assert.equal((await ask(body)).status, 400, JSON.stringify(body));
 assert.deepEqual((await ask({ ...table, ideas: ["买一把手枪"] })).lines, [{ off: "words" }]);
 assert.deepEqual((await ask({ ...table, family: true, ideas: ["喝醉的叔叔"] })).lines, [{ off: "words" }]);
@@ -133,7 +136,7 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
 
 {
   // the first try has a hole in it: another go, both paid for, one use
-  const tries = [stream({ ...good, parts: good.parts.slice(0, 2) }), stream(good)];
+  const tries = [stream({ ...good, script: good.script.slice(0, 3) }), stream(good)];
   respond = async () => tries.shift()!;
   const { lines } = await ask();
   assert.equal(lines.filter((l) => l.again).length, 1);
@@ -167,33 +170,50 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
 
 {
   const three = sceneAsk(table)!;
-  const bad = (change: Record<string, unknown>, a = three) => assert.equal(checkedScene({ ...good, ...change }, a), null, JSON.stringify(change).slice(0, 120));
-  assert.ok(checkedScene(good, three));
-  bad({ title: { zh: "", en: "" } });
-  bad({ roles: good.roles.slice(0, 2) });
-  bad({ roles: [good.roles[0], good.roles[0], good.roles[2]] });
-  bad({ roles: good.roles.map((r) => ({ ...r, secret: { zh: "", en: "" } })) });
-  bad({ beats: good.beats.slice(0, 3) });
-  bad({ slips: good.slips.slice(0, 1) });
-  bad({ parts: good.parts.map((p, i) => (i ? p : { ...p, steps: p.steps.map((x, k) => (k ? x : { ...x, ask: { zh: "", en: "" } })) })) });
-  bad({ setup: { zh: good.setup.zh, en: good.setup.zh } });
-  bad({ twist: { zh: "有人掏出一把手枪", en: "Somebody waves a banana" } });
-  assert.ok(checkedScene({ ...good, twist: { zh: "有人端来一瓶红酒", en: "Somebody brings wine" } }, three));
-  assert.equal(checkedScene({ ...good, twist: { zh: "有人端来一瓶红酒", en: "Somebody brings wine" } }, { ...three, family: true }), null);
+  const check = (change: Record<string, unknown>, a = three) => checkedScene({ ...good, ...change }, a);
+  const bad = (fault: string, change: Record<string, unknown>, a = three) => assert.deepEqual(check(change, a), { fault }, JSON.stringify(change).slice(0, 120));
+  const fine = (change: Record<string, unknown>, a = three) => {
+    const r = check(change, a);
+    assert.ok("scene" in r, JSON.stringify(r));
+    return r.scene;
+  };
+  assert.deepEqual(fine({}).lines!.roles.map((r) => r.steps), SCRIPTS["office-party-speech"].roles.map((r) => r.steps));
+  // the conversation written in another order: still each role's own lines
+  assert.deepEqual(fine({ script: good.script.map((x, k) => (k ? [...x].reverse() : x)) }).lines, fine({}).lines);
+  bad("form", { title: { zh: "", en: "" } });
+  bad("form", { roles: good.roles.slice(0, 2) });
+  bad("same", { roles: [good.roles[0], good.roles[0], good.roles[2]] });
+  bad("form", { roles: good.roles.map((r) => ({ ...r, secret: { zh: "", en: "" } })) });
+  bad("form", { beats: good.beats.slice(0, 3) });
+  bad("form", { slips: good.slips.slice(0, 1) });
+  bad("form", { script: good.script.map((x, k) => (k ? x : x.slice(0, 2))) });
+  bad("form", { script: good.script.map((x, k) => (k ? x : x.map((y, i) => (i ? y : { ...y, ask: { zh: "", en: "" } })))) });
+  bad("language", { setup: { zh: good.setup.zh, en: good.setup.zh } });
+  bad("words", { twist: { zh: "有人掏出一把手枪", en: "Somebody waves a banana" } });
+  const wine = { twist: { zh: "有人端来一瓶红酒", en: "Somebody brings wine" } };
+  fine(wine);
+  bad("words", wine, { ...three, family: true });
   // a place or a costume it made up: the kind's own picture, and dressed by the role's name
-  const loose = checkedScene({ ...good, place: "the moon", roles: good.roles.map((r) => ({ ...r, dress: "astronaut" })) }, three)!;
+  const loose = fine({ place: "the moon", roles: good.roles.map((r) => ({ ...r, dress: "astronaut" })) });
   assert.equal(loose.art, undefined);
   assert.equal(loose.roles[0].dress, undefined);
+  // what we show it as an example is up to our own standard
+  const shown = checkedScene(SAMPLE, three);
+  assert.ok("scene" in shown, JSON.stringify(shown));
+  for (const r of shown.scene.lines!.roles) for (const st of r.steps) assert.ok(Array.from(st.say.zh).length <= 34 && Array.from(st.ask.zh).length <= 22, st.say.zh + st.ask.zh);
+  assert.ok(sceneAsk({ ...table, ideas: SAMPLE_IDEAS }));
   console.log("ok   A scene is whole, in both languages, and nothing in it is off limits.");
 }
 
 {
   const solo = form("solo-parents-evening");
   const one = { ...sceneAsk(table)!, cast: 1 };
-  const s = checkedScene(solo, one)!;
+  const r = checkedScene(solo, one);
+  assert.ok("scene" in r, JSON.stringify(r));
+  const s = r.scene;
   assert.equal(s.roles.length, 1);
   assert.equal(s.secrets!.length, 3);
-  assert.equal(checkedScene({ ...solo, secrets: solo.secrets!.slice(0, 2) }, one), null);
+  assert.deepEqual(checkedScene({ ...solo, secrets: solo.secrets!.slice(0, 2) }, one), { fault: "form" });
   respond = async () => stream(solo);
   const { lines } = await ask({ ...table, cast: 1 }, "a-third-test-phone");
   assert.equal(lines.at(-1)!.scene!.secrets!.length, 3);
@@ -203,6 +223,12 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   console.log("ok   One actor: a monologue, with three secrets.");
 }
 
+// what a table is offered is what the writer will take, as long as a phone may send
+for (const [level, family] of [["all", false], ["spicy", false], ["all", true]] as const)
+  for (const x of ideasFor(level, family)) for (const text of [x.zh, x.en]) {
+    assert.ok(sceneAsk({ ...table, ideas: [text], level, family }), `too long: ${text}`);
+    assert.ok(![...BLOCK, ...(family ? FAMILY_BLOCK : [])].some((re) => re.test(text)), `off limits: ${text}`);
+  }
 for (const d of DRESSES) assert.ok(costumeOf(dressRole(d)), `nothing to wear for ${d}`);
 for (const [place, id] of Object.entries(PLACES)) assert.ok(DRAWN_ART.has(`scene-${id}`), `no picture of ${place}`);
 console.log("ok   Every place has a picture and every costume is in the wardrobe.");

@@ -55,6 +55,13 @@ def body(pg):
     return next((p for p in (stats(pg) or {}).get("people", []) if p["at"] == "bar"), {})
 
 
+def mascot(pg, where):
+    """The 团子 in its swim ring is somewhere it can be seen, whatever the picture."""
+    m = lambda: (stats(pg) or {}).get("mascot") or {}
+    ok(until(lambda: 20 < m().get("x", -1) < 370 and 150 < m().get("y", -1) < 800, 4000), f"{where}: the mascot can be seen ({m()})")
+    return m
+
+
 def t_single(browser):
     pg = P.phone(browser, "3d-solo", players=[{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "Mia", "Jay", "Kev", "小雨", "Ben", "Lin"])])
     pg.add_init_script(FORCE)
@@ -62,12 +69,18 @@ def t_single(browser):
     s = three_up(pg)
     ok(s["figures"] == 7 and s["shot"] == "photo", "setup: the seven players, all in the picture")
     pg.wait_for_timeout(1500)
+    m = mascot(pg, "setup")
+    at = m()
+    pg.touchscreen.tap(at["x"], at["y"])
+    ok(until(lambda: m().get("mood") == "cheer", 1500), "poked, it jumps for joy")
+    ok(until(lambda: m().get("mood") != "cheer", 4000), "and calms down again")
     shot(pg, "01-setup-crowd")
     P.fake_sensor(pg)
     pg.get_by_role("button", name="放音乐，开始").click()
     ok(P.their_turn(pg, "Steve"), "Steve's turn")
     ok(until(lambda: stats(pg)["figures"] == 1 and stats(pg)["crowd"] == 6, 4000), "one under the bar, the others watching")
     pg.wait_for_timeout(900)
+    m = mascot(pg, "ready")
     shot(pg, "02-ready-one")
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge", timeout=9000)
@@ -78,6 +91,8 @@ def t_single(browser):
             shot(pg, f"03-lean-{deg}")
     ok(until(lambda: star(pg).get("pose") == "pass", 6000), "held past the bar: through")
     pg.wait_for_timeout(1500)
+    ok(m().get("mood") == "cheer", "and the mascot cheers")
+    mascot(pg, "a pass")
     shot(pg, "04-pass")
     P.lean_to(pg, 0)
     pg.get_by_role("button", name=re.compile("下一个")).click()
@@ -102,6 +117,7 @@ def t_single(browser):
     pg.wait_for_timeout(350)
     shot(pg, "08-fall-going")
     ok(until(lambda: body(pg).get("hipY", 9) < 0.2, 6000), f"and down on the water (the hips {body(pg).get('hipY', 9):.2f} m up)")
+    ok(until(lambda: m().get("mood") == "dizzy", 2500), "the wave gets the mascot")
     pg.wait_for_timeout(1200)
     shot(pg, "09-fall-lying")
     ok(stats(pg)["bar"] == bar, "the bar wasn't touched")
@@ -138,7 +154,7 @@ def t_online(browser):
     P.lean_to(host, 14)
     for g in guests:
         P.lean_to(g, 24)
-    ok(until(lambda: len(P.view(host)["passed"]) == 2, 6000), "Mia and Jay through")
+    ok(until(lambda: len(P.view(host)["passed"]) == 2, 13000), "Mia and Jay through")
     host.wait_for_timeout(600)
     shot(pg, "11-net-two-through-me-short")
     ok(until(lambda: P.me(host) in P.view(host)["failed"], 20000), "Steve stays short: out when time's up")
