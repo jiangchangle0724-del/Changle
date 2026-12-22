@@ -1,0 +1,99 @@
+/* Dev only: the three pictures on 一本正经's card (serious.tsx, ?s=how). */
+.how {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 1080px;
+  height: 454px;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(90% 120% at 50% 0%, #3b2c86 0%, #1b1442 46%, #0b0720 100%);
+}
+.how > * {
+  position: absolute;
+}
+.how img {
+  height: auto;
+}
+.how-lamp {
+  inset: 58% 6% -14%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #9d7bff66, transparent);
+}
+.how-book {
+  width: var(--dw);
+}
+.how-book .dict {
+  --dw: inherit;
+}
+.how-face {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #1b1030;
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.how .dict-title {
+  visibility: hidden;
+}
+.how-book.is-true .dict-page {
+  background-color: #ffd15c;
+  background-blend-mode: multiply;
+}
+.how-lines {
+  position: absolute;
+  inset: 15% 12% auto 13%;
+  display: grid;
+  gap: 15px;
+}
+.how-lines i {
+  height: 13px;
+  border-radius: 7px;
+  background: #4a2f10;
+}
+.how-lines i:first-child {
+  height: 26px;
+  margin-bottom: 8px;
+}
+.how-rays {
+  z-index: -1;
+  width: 900px;
+  height: 900px;
+  margin: -450px 0 0 -450px;
+  background: repeating-conic-gradient(#ffc93d55 0 8deg, transparent 8deg 20deg);
+  mask-image: radial-gradient(closest-side, black 20%, transparent 74%);
+}
+.how-beam {
+  inset: 0 auto 0 172px;
+  z-index: -1;
+  width: 700px;
+  background: linear-gradient(to bottom, #b69cff66, #b69cff14 88%, transparent);
+  clip-path: polygon(38% 0, 62% 0, 96% 100%, 4% 100%);
+}
+.how-book.is-next {
+  filter: brightness(0.62);
+}
+.how-clock {
+  left: 553px;
+  top: 416px;
+  translate: -50% -50%;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 44px;
+}
+.how-swish {
+  left: 742px;
+  top: 118px;
+  width: 190px;
+  height: 90px;
+  border-top: 7px solid #ffffff66;
+  border-radius: 50%;
+  rotate: 24deg;
+  mask-image: linear-gradient(to right, transparent 20%, black);
+}
+.how-bit {
+  width: 17px;
+  height: 10px;
+  border-radius: 2px;
+}

@@ -126,7 +126,8 @@ class Game:
         self.snap("shut", 700) if shots else pg.wait_for_timeout(650)
         parts, waits = [], []
         for i in range(self.n - 1):
-            book = pg.locator(".dict-title b").last.inner_text()
+            # (the plate says "Steve’s" in English)
+            book = pg.locator(".dict-title b").last.inner_text().removesuffix("’s")
             t0 = time.time()
             part, said = self.look(i, shots and part_new(parts, "?"))
             parts.append((book, part, said))
@@ -341,8 +342,10 @@ def others(b):
     g.snap("start")
     g.main()
     g.round(gavel="wrong")
-    said = " ".join(g.drinks) + g.text()
-    check(g.drinks and all("深蹲" in d for d in g.drinks) and not re.search(r"喝|酒", said), f"[side] the table's own penalty, nothing about drinking ({len(g.drinks)})")
+    # (the round's own word may well be about drinking: 酒泉)
+    said = " ".join(g.drinks) + g.pg.evaluate("() => { const all = document.querySelector('.app').cloneNode(true); all.querySelectorAll('.entry, .wordline').forEach((x) => x.remove()); return all.textContent; }")
+    slip = re.search(r".{0,8}[喝酒].{0,8}", said)
+    check(g.drinks and all("深蹲" in d for d in g.drinks) and not slip, f"[side] the table's own penalty, nothing about drinking ({len(g.drinks)}, {slip and slip.group(0)})")
     g.done()
 
     g = Game(b, "nine", "zh", 9, (393, 852))

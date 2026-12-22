@@ -107,7 +107,7 @@ export interface RoundState {
   speakOrder: string[];
   /** -1 before the first speaker */
   speakerIdx: number;
-  /** the judge's one tag (疑点); the tagged player can no longer be accused */
+  /** the judge's one tag (问号); the tagged player can no longer be accused */
   suspectId: string | null;
   /** pass mode: who holds the phone next to bet; online: everyone who has not bet */
   betQueue: string[];

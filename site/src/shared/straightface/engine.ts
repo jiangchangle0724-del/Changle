@@ -316,7 +316,7 @@ export function reduce(state: GameState, ev: GameEvent, deps: Deps): GameState {
       const r = need(state, ["accuse", "bets"], ev.type);
       if (ev.byPlayerId !== r.judgeId) throw new GameError("not_judge", "only the judge accuses");
       if (ev.targetId === r.judgeId || !r.speakOrder.includes(ev.targetId)) throw new GameError("bad_target", "accuse a speaker");
-      if (ev.targetId === r.suspectId) throw new GameError("tagged_target", "贴了疑点的人不能再被指认 / the tagged player cannot be accused");
+      if (ev.targetId === r.suspectId) throw new GameError("tagged_target", "贴了问号的人不能再被指认 / the tagged player cannot be accused");
       const accused = { ...r, accusedId: ev.targetId, betQueue: [] };
       const result = scoreRound(accused, state.players, state.options);
       const scores = { ...state.scores };
