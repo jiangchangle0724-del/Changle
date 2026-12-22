@@ -31,6 +31,8 @@
 .bs:nth-child(2):not(:last-child) .gly { width: clamp(68px, 18.5cqh, 124px); height: clamp(68px, 18.5cqh, 124px); }
 .bs:first-child:not(:last-child) .st { transform: rotate(-12deg); }
 .bs:last-child:not(:first-child) .st { transform: rotate(12deg); }
+/* 没拿到的那颗：暗底上也看得见是个空的 */
+.bs:not(.on) .gly path { fill: rgba(255, 246, 230, 0.1); stroke: #e9dcf7; stroke-opacity: 0.5; }
 .bs .new { position: absolute; right: -4px; top: 2px; padding: 2px 8px 3px; border: 2.5px solid var(--line); border-radius: 999px; background: var(--coral); color: var(--line); font: 800 12px/1.1 var(--fd); font-style: normal; }
 .bs .cap { padding: 1px 9px 2px; border-radius: 999px; background: rgba(24, 14, 38, 0.5); white-space: nowrap; font: 700 12.5px/1.35 var(--fb); color: #cdbfe0; }
 .bs.on .cap { color: var(--paper); }
@@ -113,7 +115,9 @@
 .results.tv .res-env, .results.tv .res-line { font-size: clamp(18px, 2.5cqh, 30px); }
 .results.tv .res-side .who { font-size: clamp(22px, 3cqh, 36px); }
 .results.tv .res-side .n { font-size: clamp(17px, 2.35cqh, 28px); }
-.results.fresh .bs { animation: slam 0.5s var(--pop) calc(0.25s + var(--i) * 0.28s) backwards; }
+.results.fresh .bs .st { animation: slam 0.5s var(--pop) calc(0.25s + var(--i) * 0.28s) backwards; }
+.results.fresh .bs .cap { animation: cap-in 0.25s ease-out calc(0.5s + var(--i) * 0.28s) backwards; }
+@keyframes cap-in { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes slam { 0% { opacity: 0; scale: 3; } 50% { opacity: 1; } }
 .results.fresh .res-head h2 { animation: drop 0.5s var(--pop) backwards; }
 .results.fresh .res-right { animation: rise 0.45s var(--pop) 0.35s backwards; }
