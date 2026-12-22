@@ -4,6 +4,7 @@ import { asFingers, fillWho, fingersLeft, WHO } from "../../shared/prompts";
 import { Bi, FacesIn, joinNames, RoundTag, TvBoard, TvClock, TvLineup, TvShow, useArrivals, useLang, useSeats, type Person } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import "../../styles/tv-prompts.css";
+import { warm } from "../../ui/props";
 
 const ANSWER_MS = 30_000;
 
@@ -139,3 +140,4 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
     </TvShow>
   );
 }
+TvPrompts.ahead = () => warm(["hand-5"]);

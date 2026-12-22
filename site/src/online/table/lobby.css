@@ -257,12 +257,10 @@
   gap: var(--space-3);
   justify-items: center;
 }
-.join-card .code-field {
+.join-card .sit-code {
   width: 100%;
   max-width: 320px;
-}
-.join-card .code-input {
-  min-width: 0;
+  text-align: center;
 }
 .join-card > .btn-block {
   min-height: 60px;
@@ -272,11 +270,14 @@
 .join-card .link-btn {
   min-height: var(--tap);
 }
-/* nobody will come: the lights are down. (On each picture: a filter round the whole scene lays the turning top flat in WebKit.) */
-.lobby-scene.is-quiet :is(.susan-base, .susan-top img, .rt-sign) {
+/* nobody will come: the lights are down. (On each part: a filter round the whole scene can lay the turning top flat in WebKit.) */
+.lobby-scene.is-quiet :is(.susan-base, .rt-sign) {
   filter: saturate(0.35) brightness(0.55);
 }
-.lobby-scene.is-quiet .lobby-light {
+.lobby-scene.is-quiet .susan-top {
+  opacity: 0.4;
+}
+.lobby-scene.is-quiet :is(.lobby-light, .susan-spot) {
   opacity: 0.14;
 }
 .lobby-scene.is-quiet .susan-dish {

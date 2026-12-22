@@ -12,6 +12,8 @@
   `cheers` `laugh` `rose` `cold`，`xmas`（圣诞树）`cake` `gift` `camera` `mic` `duet` `speaker` `guitar` `taxi`（红色的士）
   `lightstick` `tape`（磁带）`family` `crate`（唱片箱），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
 - 一个玩具三张：`dish`（摆在盘子上，给转桌，448）、`hero`（单独一个，大，640）、`thumb`（单独一个，小，288）。
+- 玩什么有自己的一套（`tools/events/art/`，README 写着怎么重画）：转盘上的小温哥华一天 48 张、12 个分类玩具、出门的团子（围巾、
+  雨伞、帽子、跨年帽）、会滚的骰子、太阳月亮云。网址 `/go/a/v1/…`，同一个域名的别的页面也能直接用，比如 `/go/a/v1/toy/festivals.webp`。
 - `mascot/`：骰子团子的表情：idle blink left right wave cheer dizzy wow point。
 - `guest/`：坐在联机桌边的人（`site/scripts/art/guests.py`，网页里 `<Guest c={4} hat="cat" mood="cheer" />`，`site/src/online/table/Guest.tsx`）：
   骰子团子换十五种颜色（`shared/looks.ts` 的 `SEAT_COLORS`，桌上没有两个人同色），头上戴一样东西。一层一张，都在同一个位置画的，叠起来就是一个人：

@@ -17,7 +17,7 @@ describe("商品问答", () => {
   });
 
   it("alerts the shop without showing the product or question", () => {
-    expect(questionMessage("zh", "0123456789abcdef", "五常大米 10kg", "煮粥好吃吗？")).toEqual({ t: "有人提问了", b: "", u: "/tuan/my", g: "question-0123456789abcdef" });
-    expect(questionMessage("en", "0123456789abcdef", "Rice", "Good for congee?")).toMatchObject({ t: "New product question", b: "" });
+    expect(questionMessage("zh", "0123456789abcdef", "rice", "五常大米 10kg", "煮粥好吃吗？")).toEqual({ t: "有人提问了", b: "", u: "/tuan/my/shop?shop=rice&open=questions", g: "question-0123456789abcdef" });
+    expect(questionMessage("en", "0123456789abcdef", "rice", "Rice", "Good for congee?")).toMatchObject({ t: "New product question", b: "" });
   });
 });

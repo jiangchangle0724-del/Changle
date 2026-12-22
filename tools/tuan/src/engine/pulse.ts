@@ -1,7 +1,8 @@
-// How a shop is doing, at the top of its panel on the merchant's home (My.tsx), the way a shop
+// How a shop is doing, at the top of its panel on the merchant's home (Today.tsx), the way a shop
 // admin's home opens (Steve 2026-11-30: learning from Shopify): today and the last seven days, what
 // came in and how many orders, a bar a day; what's waiting to be done; what sells best. Pure rules:
 // the server reads the orders (src/server/store.ts shopsOf).
+import type { NextHand } from "./desk";
 import { dueOf } from "./summary";
 import { vancouverDay, vancouverTime } from "./time";
 import { fullName, type Unit } from "./types";
@@ -51,6 +52,8 @@ export interface Pulse {
   best: { name: string; orders: number }[];
   /** goods taking orders that are running low, the fewest left first: what's left in thousandths of its unit (sold out: less than an order takes) */
   low: { name: string; unit: Unit; left: number; out: boolean }[];
+  /** 接下来 (T81): the next booked times orders are to be handed over at, the soonest first */
+  next: NextHand[];
 }
 
 /** Goods running low among these: sold out (less left than an order takes), or LOW_STEPS steps or fewer left; the fewest left first. */
@@ -73,7 +76,7 @@ function dayFrom(day: string, by: number): string {
 export const pulseSince = (now: number): number => vancouverTime(dayFrom(vancouverDay(now), -(PULSE_WINDOW - 1)), 0);
 
 /** The pulse of a shop from its orders since pulseSince(now) and its goods counted by orders (most first). */
-export function pulseOf(orders: readonly PulseOrder[], best: readonly { name: string; orders: number }[], now: number, stocked: readonly StockedGood[] = []): Pulse {
+export function pulseOf(orders: readonly PulseOrder[], best: readonly { name: string; orders: number }[], now: number, stocked: readonly StockedGood[] = [], next: NextHand[] = []): Pulse {
   const today = vancouverDay(now);
   const days = Array.from({ length: PULSE_DAYS }, (_, at) => ({ day: dayFrom(today, at - (PULSE_DAYS - 1)), sales: 0, orders: 0 }));
   const todo = { confirm: 0, pay: 0, hand: 0 };
@@ -89,5 +92,5 @@ export function pulseOf(orders: readonly PulseOrder[], best: readonly { name: st
     if (order.pickedAt === null) todo.hand += 1;
   }
   const week = days.reduce((sum, day) => ({ sales: sum.sales + day.sales, orders: sum.orders + day.orders }), { sales: 0, orders: 0 });
-  return { days, week, todo, best: best.filter((good) => good.orders > 0).slice(0, PULSE_BEST), low: lowOf(stocked) };
+  return { days, week, todo, best: best.filter((good) => good.orders > 0).slice(0, PULSE_BEST), low: lowOf(stocked), next };
 }

@@ -193,7 +193,7 @@ function Person({ seat, place, host, mood, pokes, wait, gone, ghost, label, onTa
   }, [pokes]);
   const El = onTap ? "button" : "span";
   return (
-    <El type={onTap ? "button" : undefined} data-tap="" data-seat={seat.id} className={`rt-seat ${gone ? "is-gone" : ""} ${ghost ? "is-ghost" : ""}`} style={at(place, { zIndex: place.z })} onClick={onTap && !gone ? () => onTap(seat) : undefined} aria-label={onTap ? label : undefined} disabled={onTap ? gone : undefined}>
+    <El type={onTap ? "button" : undefined} data-tap="" data-seat={seat.id} className={`rt-seat ${gone ? "is-gone" : ""} ${ghost ? "is-ghost" : ""} ${place.x > 150 ? "is-end" : ""}`} style={at(place, { zIndex: place.z })} onClick={onTap && !gone ? () => onTap(seat) : undefined} aria-label={onTap ? label : undefined} disabled={onTap ? gone : undefined}>
       <span className="rt-drop" style={{ ["--wait" as string]: wait }}>
         <span className="rt-body" ref={body}>
           <Guest c={seatColor(seat)} hat={seat.h} crown={host} mood={mood} />

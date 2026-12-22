@@ -401,5 +401,6 @@ button.rt-sign > .rt-sign-code {
   align-items: center;
   justify-content: center;
   color: var(--color-bg);
-  font: 800 calc(var(--u) * (26 - 2.4 * var(--wide))) / 1 var(--font-display);
+  /* as big as the plaque lets it be */
+  font: 800 calc(var(--u) * min(26, 92 / var(--run, 3.6))) / 1 var(--font-display);
 }

@@ -1,9 +1,12 @@
 import type { ComponentType } from "react";
 import type { GameId, GameView } from "../../shared/protocol";
-import { fetchPictures } from "./pictures";
 
-/** What a game's phone screen is given: the game as this seat sees it, and the way out. */
-export type NetScreen<K extends GameId = GameId> = ComponentType<{ v: Extract<GameView, { id: K }>; onLeave: () => void }>;
+/**
+ * What a game's phone screen is given: the game as this seat sees it, and the way out. `ahead`, on the
+ * component, fetches whatever its first scene needs besides its own files (pictures, a 3D stage): it runs while
+ * everyone is still looking at the game's dish, so that its curtain never goes up on an empty stage.
+ */
+export type NetScreen<K extends GameId = GameId> = ComponentType<{ v: Extract<GameView, { id: K }>; onLeave: () => void }> & { ahead?: () => void };
 
 /**
  * Every game's screen at an online table, each in a file of its own. Someone who scans a table's code
@@ -46,10 +49,10 @@ export const screenOf = (id: GameId) => here.get(id);
 export function loadScreen(id: GameId): Promise<NetScreen> {
   const under = coming.get(id);
   if (under) return under;
-  fetchPictures(id);
   const file = (FILES[id]() as Promise<NetScreen>).then(
     (screen) => {
       here.set(id, screen);
+      screen.ahead?.();
       return screen;
     },
     (error: unknown) => {

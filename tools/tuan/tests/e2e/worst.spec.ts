@@ -74,7 +74,8 @@ async function check(page: Page, screen: string) {
     const problems = new Set<string>();
     const describe = (el: Element) => el.localName + "." + el.className + " in " + el.parentElement?.className;
     const hidden = (el: Element) => el.closest("details:not([open]) > :not(summary)") ||
-      el.matches(".hidden-words, .first-said") || !el.getClientRects().length || getComputedStyle(el).visibility === "hidden";
+      // (a tab's count sits on its icon's corner, past its edge)
+      el.matches(".hidden-words, .first-said, .tabbar-icon") || !el.getClientRects().length || getComputedStyle(el).visibility === "hidden";
     if (document.documentElement.scrollWidth > phone.width) problems.add("page scroll");
     for (const el of root.querySelectorAll<HTMLElement>("*")) {
       if (!el.clientWidth || !el.clientHeight || hidden(el)) continue;
@@ -184,9 +185,18 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
     const mine = await phone(browser, { ...options, session: SESSION.helper2 });
     const path = "/tuan/my/t/" + id;
     await mine.goto("/tuan/my");
-    await mine.locator(".shop-tabs .tab", { hasText: name }).click();
+    // (the newest of its shops, or another chosen from the list)
+    if ((await mine.locator(".wb-name").textContent()) !== name) {
+      await mine.locator(".wb-shop").click();
+      await mine.locator(".wb-pick", { hasText: name }).click();
+    }
     await mine.locator('a[href="' + path + '"]').first().waitFor();
     await check(mine, "merchant");
+    for (const [tab, seen] of [["订单", ".wb-order"], ["商品", ".wb-ways"], ["店铺", ".wb-card"]]) {
+      await mine.locator(".tabbar-tab", { hasText: tab }).click();
+      await mine.locator(seen).first().waitFor();
+      await check(mine, "merchant-" + tab);
+    }
     await mine.goto(path);
     await expect(mine.locator(".orders .order")).toHaveCount(13);
     await check(mine, "orders");
