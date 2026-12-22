@@ -51,6 +51,8 @@ export function LimboStage({
   celebrate = false,
   alone = false,
   loud = 1,
+  cut = 0,
+  wipe = 0,
   free,
   still,
   onPick,
@@ -71,6 +73,9 @@ export function LimboStage({
   alone?: boolean;
   /** how loud a splash is on this screen (0 to 1): the one whose player went in makes it, not the whole room's */
   loud?: number;
+  /** goes up when the picture jumps to something else at once, behind a wipe of the bar's stripes (which goes by each time `wipe` does): replay.ts */
+  cut?: number;
+  wipe?: number;
   free: RefObject<HTMLElement | null>;
   /** a picture of everybody as they are now, for a poster (poster.ts); there is none without a stage */
   still?: RefObject<Still | null>;
@@ -193,7 +198,7 @@ export function LimboStage({
           <Scene3D
             key={how}
             drawn={how === "drawn"}
-            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, loud }}
+            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, loud, cut }}
             free={free}
             stage={stage}
             backdrop={backdrop}
@@ -203,6 +208,7 @@ export function LimboStage({
           />
         )}
       </div>
+      {wipe > 0 && <i className="lbs-wipe" key={wipe} aria-hidden="true" />}
     </div>
   );
 }

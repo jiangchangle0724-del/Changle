@@ -11,7 +11,9 @@ import { perfAt } from "../sensors";
 import type { Word } from "./Backdrop";
 import { barAsk, barTag, holdLine, modeName, spotLine, variantLine } from "./guide";
 import { useLimboMusic } from "./music";
+import { reduced } from "../../lib/motion";
 import { blindLine, useLinger, useMoment } from "./parts";
+import { highlights, takeLight, takeWord, useNetTape, useReplay } from "./replay";
 import { lookAt, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
 import { LimboStage, seatHue, type StagePerson } from "./Stage";
@@ -85,6 +87,10 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   /** nobody got under it and nobody leaned at all: the same bar again */
   const again = v.phase === "result" && !blind && v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id));
   const winner = ended ? seat(v.winner) : undefined;
+  // the champion, and then the best of the game played again, for the room
+  const tape = useNetTape(v, live && open, bar, played.current.angle);
+  const replay = useReplay(!!winner && !reduced(), () => highlights(tape.current.clips()).filter((h) => seat(h.who)));
+  const take = replay.take;
 
   // ---- who stands where, doing what: everyone leaning as their phone last said
   const colors = useMemo(() => tableColors(players.map((s) => ({ id: s.id, color: seatHue(s) }))), [players]);
@@ -92,6 +98,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
     const on = v.sensors.includes(s.id);
     // (in the photo a tick by a name: their phone is ready to judge)
     const p = { id: s.id, name: (lobby && on ? "✓ " : "") + name(s.id), color: colors[s.id], seat: i, hair: lookAt(v.looks, s.id, i) };
+    if (take) return s.id !== take.clip.who ? { ...p, at: "crowd", pose: "idle" } : { ...p, at: "bar", phone: true, full: true, pose: take.stage === "lean" ? "lean" : take.clip.how, lean: take.lean, side: take.side };
     if (lobby || (ended && !winner)) return { ...p, at: "photo", phone: on, pose: on ? "wave" : "idle" };
     if (ended) return s.id === v.winner ? { ...p, at: "top", pose: "champ", phone: true } : { ...p, at: "round", pose: "clap" };
     if (!onStage.includes(s.id)) return { ...p, at: "crowd", pose: "sit", sit: true };
@@ -99,7 +106,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
     const made = blind ? afterBar && !lost.includes(s.id) : v.passed.includes(s.id);
     return { ...p, at: "bar", phone: live, pose: made ? "pass" : missed ? (how || live ? (fell.includes(s.id) ? "fall" : "fail") : "idle") : live && open && !blind ? "lean" : "idle", lean: live && open && !blind ? v.leans?.[s.id] : undefined };
   });
-  const shot: ShotName = lobby || (ended && !winner) ? "photo" : ended ? "top" : "table";
+  const shot: ShotName = take ? (take.stage === "lean" ? "lean" : take.clip.how) : lobby || (ended && !winner) ? "photo" : ended ? "top" : "table";
 
   // ---- the one giant word, and the line under it all
   const barNo = blind ? tx(`盲仰第 ${v.level + 1} 轮`, `Blind round ${v.level + 1}`) : tx(`第 ${v.level + 1} 杆`, `Bar ${v.level + 1}`);
@@ -151,16 +158,21 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
     >
       {/* the slant and the sway are the bar being played; between bars the scene already shows the next one's angle */}
       <LimboStage
-        angle={shown.angle}
+        angle={take ? take.clip.angle : shown.angle}
         level={shown.level}
-        side={live && kind === "tilt" ? bar.side : 0}
+        side={take ? take.clip.side : live && kind === "tilt" ? bar.side : 0}
         sway={live && moving ? { bar, startAt: v.startAt, clock: now } : undefined}
         people={crew}
         shot={shot}
-        word={word}
+        word={take ? takeWord(take, name(take.clip.who), zh) : word}
+        near={take ? takeLight(take).near : 0}
+        flood={take ? takeLight(take).flood : 0}
+        floodTone={take ? takeLight(take).tone : "gel"}
         names={!ended}
-        celebrate={!!winner}
+        celebrate={!!winner && !take}
         loud={sound ? 1 : 0}
+        cut={replay.cut}
+        wipe={replay.wipe}
         free={free}
       />
       <div className="tvlb-free" ref={free} />

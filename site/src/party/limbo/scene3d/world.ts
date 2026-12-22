@@ -62,6 +62,8 @@ export type World = {
   /** What one of them is doing. A new "fail" knocks the bar (`full`: off its pegs), a new "pass" lights it. */
   pose(id: string, st: FigureState, full?: boolean): void;
   shot(name: ShotName, cut?: boolean): void;
+  /** The picture has just jumped somewhere else (behind a wipe): everybody and everything is in place already, nobody jogs there. */
+  cut(): void;
   /** Names over heads (the group photo, a table of phones). */
   names(on: boolean): void;
   /** A finger turning the picture (degrees), letting it go (degrees a second), and tapping someone (canvas pixels: whose id, or null). */
@@ -416,6 +418,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
   let size = { w: 1, h: 1, dpr: 1 };
   /** what the mascot's place was worked out for */
   let floats = "";
+  /** the next frame puts the plinth and the stands where they belong at once (`cut`) */
+  let snap = false;
 
   /** Everyone round the bar reacts: up and clapping, or hands to the head and then laughing. */
   let mood: { kind: "clap" | "gasp"; at: number } | null = null;
@@ -691,12 +695,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     const top = figures.some((f) => f.spec.at === "top" && !f.leaving);
     const rise = top ? 0 : -PLINTH_H - 0.05;
     if (top) plinth.visible = true;
-    plinth.position.y += (rise - plinth.position.y) * (reduced ? 1 : 1 - Math.exp(-5 * dt));
+    plinth.position.y += (rise - plinth.position.y) * (reduced || snap ? 1 : 1 - Math.exp(-5 * dt));
     if (!top && plinth.position.y < -PLINTH_H) plinth.visible = false;
     crown.group.visible = top;
     // (and the stands down out of the picture: it's the champion's)
     const down = top ? -2.6 : 0;
-    stands.group.position.y += (down - stands.group.position.y) * (reduced ? 1 : 1 - Math.exp(-3.2 * dt));
+    stands.group.position.y += (down - stands.group.position.y) * (reduced || snap ? 1 : 1 - Math.exp(-3.2 * dt));
+    snap = false;
     stands.group.visible = stands.group.position.y > -2.5;
 
     // paper and lanterns, as long as there's something to celebrate
@@ -954,6 +959,25 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         homes();
       }
       frameShot(cut);
+    },
+    cut() {
+      for (const f of figures) {
+        if (f.leaving) continue;
+        f.walk = null;
+        [f.x, f.z, f.yaw] = [f.home.x, f.home.z, f.home.yaw];
+        f.lift = f.spec.at === "top" ? PLINTH_H : 0;
+        f.cur = standing();
+        f.cur.z = Z_BEFORE;
+        f.cur.scale = 1;
+        f.swing = f.swingV = 0;
+        f.since = now;
+      }
+      mood = null;
+      knockAt = -1;
+      fallen = false;
+      snap = true;
+      floats = "";
+      frameShot(true);
     },
     names(on) {
       named = on;

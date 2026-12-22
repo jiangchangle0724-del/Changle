@@ -413,6 +413,30 @@ html[data-turned="cw"] .ui-game-menu {
   }
 }
 
+/* ---------- from one replay to the next: the bar's stripes go by ---------- */
+/* (replay.ts changes the picture as they cover it, halfway: WIPE_MS) */
+.lbs-wipe {
+  position: absolute;
+  inset: -12% 0;
+  background: repeating-linear-gradient(-45deg, var(--gel) 0 34px, color-mix(in oklab, var(--gel) 58%, var(--night)) 34px 68px);
+  transform: translateY(-104%);
+  animation: lbs-wipe 0.66s linear both;
+}
+@keyframes lbs-wipe {
+  from {
+    transform: translateY(-104%);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.5, 1);
+  }
+  44%,
+  56% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.7, 1);
+  }
+  to {
+    transform: translateY(104%);
+  }
+}
+
 /* ---------- the canvas, over the word ---------- */
 .lbs-scene {
   position: absolute;
