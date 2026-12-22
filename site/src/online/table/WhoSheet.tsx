@@ -1,4 +1,4 @@
-import { Check, Crown, Hand, LogOut, Tv, UserCheck, UserPlus } from "lucide-react";
+import { Check, Crown, Hand, LogOut, Sparkles, Tv, UserCheck, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount, type PublicUser } from "../../account/AccountContext";
 import { Avatar, seatColor } from "../../account/Avatar";
@@ -21,11 +21,11 @@ type Relation = "self" | "friends" | "sent" | "received" | "none" | "blocked";
  * Someone at the table, up close: who they are, a tap on the head, a friend request without leaving the
  * game, and for the host the table's own say over a seat (Steve 2026-11-23: kick anyone from anywhere).
  */
-export function PersonSheet({ seat, onClose }: { seat: SeatView | null; onClose: () => void }) {
-  return <ToastProvider><Person seat={seat} onClose={onClose} /></ToastProvider>;
+export function PersonSheet(props: { seat: SeatView | null; onClose: () => void; /** 放烟花 for them (between games) */ onFire?: (seat: SeatView) => void }) {
+  return <ToastProvider><Person {...props} /></ToastProvider>;
 }
 
-function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () => void }) {
+function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onClose: () => void; onFire?: (seat: SeatView) => void }) {
   const toast = useToast();
   const { me, status, openSignIn } = useAccount();
   const { room, isHost, me: mine, act } = useRoom();
@@ -95,7 +95,7 @@ function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () 
           <span className="who-me">
             <Sitter seat={seat} crown={seat.id === room?.host} mood={seat.on ? mood : "sleep"} />
           </span>
-          <h3 className="who-name">
+          <h3 className="who-called">
             {!!seat.uid && !!seat.av && !isSeated(seat.fg) && <Avatar uid={seat.uid} name={seat.name} av={seat.av} ac={seatColor(seat)} size={34} frame={seat.fr} />}
             {user?.name ?? seat.name}
           </h3>
@@ -129,6 +129,21 @@ function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () 
                 </i>
                 {zh ? "拍一拍" : "Boop"}
               </button>
+              {onFire && (
+                <button
+                  type="button"
+                  className="who-act"
+                  onClick={() => {
+                    onClose();
+                    onFire(seat);
+                  }}
+                >
+                  <i>
+                    <Sparkles aria-hidden="true" />
+                  </i>
+                  {zh ? "放烟花" : "Fireworks"}
+                </button>
+              )}
               {isHost && seat.id !== mine && (
                 <>
                   <button

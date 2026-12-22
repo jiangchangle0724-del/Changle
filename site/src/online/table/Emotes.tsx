@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "../../lib/sfx";
-import { Tick } from "../../lib/tick";
+import { afterTap, Tick } from "../../lib/tick";
 import { REACTIONS, type SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
+import { Art } from "../../ui/Art";
 import { useReactionLabel } from "../reactions";
 import { useRoom } from "../RoomContext";
 import { Sitter } from "./Sitter";
 
-/** Things to shout across the table: yourself in the corner; tap it and they line up beside it, and stay while you use them. */
-export function Emotes({ seat }: { seat: SeatView }) {
+/** Things to shout across the table: yourself in the corner; tap it and they line up beside it, and stay while you use them. `onFire`: 放烟花, above them. */
+export function Emotes({ seat, onFire }: { seat: SeatView; onFire?: () => void }) {
   const { act } = useRoom();
   const { lang } = useStore();
   const label = useReactionLabel();
@@ -44,6 +45,24 @@ export function Emotes({ seat }: { seat: SeatView }) {
             <Tick />
           </button>
         ))}
+        {onFire && (
+          <button
+            type="button"
+            className="emote emote-fire"
+            style={{ ["--i" as string]: REACTIONS.length + 1 }}
+            onClick={() => {
+              haptic(8);
+              afterTap(() => {
+                setOpen(false);
+                onFire();
+              });
+            }}
+          >
+            <Art name="rocket" />
+            {lang === "zh" ? "放烟花" : "Fireworks"}
+            <Tick />
+          </button>
+        )}
       </div>
       <button type="button" className="corner-btn emotes-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Sitter seat={seat} mood={open ? "happy" : "idle"} />

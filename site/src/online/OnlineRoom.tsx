@@ -12,6 +12,7 @@ import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
 import { loadScreen } from "./games/screens";
 import { Serve, useCurtainFirst } from "./table/Serve";
+import { Fireworks } from "./fire/Fireworks";
 import { Shouts } from "./table/Shouts";
 import { TablePage } from "./table/TablePage";
 import { ScreenGuard } from "../components/ScreenGuard";
@@ -177,6 +178,7 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
         </ScreenGuard>
         <Serve room={room} ready={loadScreen} />
         <Shouts />
+        {!mirrored && <Fireworks />}
         <ToastLayer />
         {played.current && (
           <Suspense fallback={null}>

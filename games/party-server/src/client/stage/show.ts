@@ -2,7 +2,7 @@
 // (troupe.ts), the camera that watches, and the moves' stickers. The page says once a frame what the
 // moment is (lobby, a title, a dance, the results) and gets back where each name goes. A device that
 // can't keep up is given less to draw, step by step, before it's given up on.
-import { Vector3 } from "three";
+import { Vector3, type Texture } from "three";
 import { poseOf, type Doing } from "../coach/moves";
 import { exaggerate, mix, type Pose } from "../coach/pose";
 import { faceOf, styleOf } from "../coach/style";
@@ -103,12 +103,22 @@ export class Show {
   constructor(
     pack: Pack,
     private readonly reduced: boolean,
+    env: Texture | null = null,
   ) {
-    this.world = new World(reduced);
+    this.world = new World(reduced, env);
     this.coach = new Dancer(pack);
     this.world.cast.add(this.coach.mesh);
     this.troupe = new Troupe(pack, this.world, reduced);
     this.stickers = new Stickers(this.world.renderer, pack, this.world.scene.environment);
+  }
+
+  /** Everything there is to get ready before the first picture, waited for without holding the page up (World.prime). */
+  async warm() {
+    this.putOn(null);
+    this.world.prime();
+    this.stickers.prime();
+    const from = performance.now();
+    while (!this.world.primed && performance.now() - from < 8000) await new Promise((ok) => setTimeout(ok, 12));
   }
 
   attach(host: HTMLElement) {

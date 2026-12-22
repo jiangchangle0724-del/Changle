@@ -9,11 +9,15 @@
  * So a new version takes the files of the last few along, fetched from the live site, which lists its own in
  * /kept.json. Pages stores a file once however many versions have it, so this costs a build some seconds and
  * nothing else. Only on Cloudflare's build of main (or with KEEP_FROM, to try it); whatever goes wrong here is
- * said and the build goes on without: then an open page loads itself afresh, as before.
+ * said (in the log, and in /kept.json's `said`) and the build goes on without: then an open page loads itself
+ * afresh, as before.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+/** The live site at the project's own address: at changle.ca the guard against bots turns the machine that builds away. */
+const LIVE = "https://changle-ets.pages.dev";
 
 /** How long a page may have been open, and how many updates may have gone by. (Pages takes 20,000 files; the site has 2,000 and changes 400 of them each time.) */
 export const HOURS = 72;
@@ -26,6 +30,8 @@ export type Kept = {
   files: string[];
   /** what it brought along, the latest first: when each version was replaced, and its files that no later one has */
   past: { gone: number; files: string[] }[];
+  /** how it went, for us */
+  said?: string;
 };
 
 /** What the new version (`entry`, `files`) brings along from the one that is live now. */
@@ -58,13 +64,18 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  const from = process.env.KEEP_FROM ?? (process.env.CF_PAGES_BRANCH === "main" ? "https://changle.ca" : "");
+  const from = process.env.KEEP_FROM ?? (process.env.CF_PAGES_BRANCH === "main" ? LIVE : "");
   if (!from) return;
   const assets = join(root, "dist/assets");
   const entry = entryOf(readFileSync(join(root, "dist/index.html"), "utf8"));
   const files = readdirSync(assets).filter(isFile).sort();
   const began = Date.now();
-  const fresh = (path: string) => fetch(`${from}${path}?z=${Math.random()}`, { signal: AbortSignal.timeout(15_000) }).then((r) => r.text());
+  let status = 0;
+  const fresh = (path: string) =>
+    fetch(`${from}${path}?z=${Math.random()}`, { signal: AbortSignal.timeout(15_000) }).then((r) => {
+      status = r.status;
+      return r.text();
+    });
 
   let live: Kept | null = null;
   // (the version before this one may not have reached every data centre yet: its page and its list have to be of one version)
@@ -104,12 +115,15 @@ async function main() {
   }));
   for (const v of kept.past) v.files = v.files.filter((f) => !missing.has(f));
   kept.past = kept.past.filter((v) => v.files.length);
+  kept.said = `${wanted.length - missing.size} files of the last ${kept.past.length} versions came along (${Math.round(bytes / 1e6)} MB, ${Math.round((Date.now() - began) / 1000)} s)${missing.size ? `; ${missing.size} were gone already` : ""}${live ? "" : `; no list at ${from} (${status})`}`;
   writeFileSync(join(root, "dist/kept.json"), JSON.stringify(kept));
-  console.log(`keep: ${wanted.length - missing.size} files of the last ${kept.past.length} versions came along (${Math.round(bytes / 1e6)} MB, ${Math.round((Date.now() - began) / 1000)} s)${missing.size ? `; ${missing.size} were gone already` : ""}${live ? "" : "; the live site has no list yet"}`);
+  console.log(`keep: ${kept.said}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   main().catch((e) => {
     // (the new version is whole without them)
-    console.warn(`keep: went on without the last versions' files: ${e instanceof Error ? e.message : String(e)}`);
+    const said = `went on without the last versions' files: ${e instanceof Error ? e.message : String(e)}`;
+    console.warn(`keep: ${said}`);
+    writeFileSync(join(root, "dist/kept.json"), JSON.stringify({ entry: entryOf(readFileSync(join(root, "dist/index.html"), "utf8")), files: readdirSync(join(root, "dist/assets")).filter(isFile).sort(), past: [], said }));
   });

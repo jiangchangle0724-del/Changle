@@ -36,6 +36,8 @@ jobs:
         working-directory: site
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2 # tests/tokens.test.ts asks what a change brings, so it looks at main before it too
       - uses: actions/setup-node@v6
         with:
           node-version: 22

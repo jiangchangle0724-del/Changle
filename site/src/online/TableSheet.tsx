@@ -1,4 +1,4 @@
-import { ChevronRight, LogOut, Music, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
+import { ChevronRight, LogOut, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
@@ -22,7 +22,7 @@ const PENALTIES: T[] = [
  * Everything about the table that is not the game: who is seated (tap someone for more), what a
  * penalty is here, this phone's sound and language, the TV, and the way out.
  */
-export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void }) {
+export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress, onTv, onFire }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void; onTv: () => void; /** 放烟花, between games */ onFire?: () => void }) {
   const { room, me, isHost, act } = useRoom();
   const { ui, sound, setSound, music, setMusic, lang, setLang } = useStore();
   const zh = lang === "zh";
@@ -87,6 +87,23 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </span>
         </div>
 
+        {onFire && (
+          <button
+            type="button"
+            className="ts-tv"
+            onClick={() => {
+              onClose();
+              onFire();
+            }}
+          >
+            <Sparkles aria-hidden="true" />
+            <span>
+              <b>{zh ? "放烟花" : "Fireworks"}</b>
+              <small>{zh ? "谁过生日，全桌手机一起放" : "A birthday? Every phone lights up at once"}</small>
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           className="ts-tv"

@@ -6,6 +6,9 @@ import {
   MAX_SEATS,
   ONLINE_GAMES,
   ONLINE_MIN,
+  FIRE_AGAIN_MS,
+  FIRE_IN_MS,
+  FIRE_SAYS,
   REACTIONS,
   type Action,
   type ErrorCode,
@@ -163,6 +166,9 @@ export class RoomEngine {
   private out: Output = blankOut();
   private lastReact = new Map<string, number>();
   private lastPoke = new Map<string, number>();
+  private lastSpark = new Map<string, number>();
+  /** when the next fireworks may start (kept in memory only: nothing is lost with it) */
+  private nextFire = 0;
   private lastTurn = 0;
   /** the game action being run asked to be light (see Output.light) */
   private lightAct = false;
@@ -529,6 +535,25 @@ export class RoomEngine {
         this.nightOf(pid).pokes += 1;
         this.out.soon = true;
         this.event({ k: "poke", by: pid, pid: a.pid });
+        return;
+      }
+      case "fire": {
+        const now = this.h.now();
+        if (d.game || now < this.nextFire || !FIRE_SAYS.includes(a.say) || (a.pid !== undefined && !d.seats.some((s) => s.id === a.pid))) return;
+        const at = now + FIRE_IN_MS;
+        this.nextFire = at + FIRE_AGAIN_MS;
+        this.out.soon = true;
+        this.event({ k: "fire", by: pid, say: a.say, at, ...(a.pid !== undefined ? { pid: a.pid } : {}) });
+        return;
+      }
+      case "spark": {
+        // a finger on the sky: passed on as it comes, nothing kept
+        const x = num(a.x, 0, 1);
+        const y = num(a.y, 0, 1);
+        const now = this.h.now();
+        if (x === null || y === null || now - (this.lastSpark.get(pid) ?? 0) < 110) return;
+        this.lastSpark.set(pid, now);
+        this.event({ k: "spark", pid, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
         return;
       }
       case "turn": {

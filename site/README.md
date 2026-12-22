@@ -110,7 +110,7 @@ Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=htt
 npx tsx tests/engine.test.ts        # 所有游戏的服务器规则
 npx tsx tests/dj.test.ts            # 打碟：音箱的播放器和试音版 DJ
 npx tsx tests/performer.test.ts     # 猜歌名台上两个小人：每个舞步逐帧检查手臂和腿
-npx tsx tests/tokens.test.ts        # 设计 token：和 global.css 同名的值一致，src/ui 里只用 token
+npx tsx tests/tokens.test.ts        # 设计 token：和 global.css 同名的值一致，src/ui 里只用 token；一个类名只在一份样式里
 npx tsx tests/routes.test.ts        # 每个页面的网址，和以前带 # 的旧链接
 npx tsx tests/drama-stage.test.ts   # 戏精大赏：每个角色都有戏服、画得出来，每种表情都有脸；联机的手机和大屏不带着整个剧本库
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts # 现编一出：AI 交的剧本怎么读、怎么查、第二稿和用量
@@ -142,6 +142,7 @@ python3 scripts/local_check.py      # 单机回归
 python3 scripts/party_test.py       # 七个新游戏，单机和联机
 python3 scripts/tv_test.py          # 大屏幕：开桌、扫码、整局神回复
 python3 scripts/to_tv_check.py      # 投到电视：输桌号、扫电视上的码、相机扫码进来，整桌搬上去
+python3 scripts/fire_check.py        # 放烟花：三部手机、一块电视、一部当电视的手机
 python3 scripts/watch_test.py       # 每个游戏自己的大屏画面：两台电视和一部只看的手机，每个阶段、没有秘密、没有报错
 python3 scripts/lastcard_check.py   # 最后一张：三部手机、一部只看的手机、两台电视，在手机上点着打两场，谁的手牌都不外泄
 npx tsx scripts/account_check.ts    # 两部手机：捏公仔、注册、名片、好友、聊天、换脸、屏蔽、删号

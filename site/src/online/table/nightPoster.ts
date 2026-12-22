@@ -20,7 +20,7 @@ const H = 1440;
 const U = 1.9;
 const HUB = { x: W / 2, y: 600 };
 
-const load = (src: string) =>
+export const load = (src: string) =>
   new Promise<HTMLImageElement>((ok, no) => {
     const img = new Image();
     img.onload = () => ok(img);
@@ -48,8 +48,11 @@ function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {
   }
 }
 
-/** Someone as they sit at the table (Guest.tsx), standing on (x, y), their box `size` wide. */
-function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mini: Moods | null | undefined, mood: Mood, crown: boolean, x: number, y: number, size: number, /** nothing hides what's under the line they stand on: it ends there */ ends = false) {
+/** The 公仔 of everyone at the table who shows one, to draw them as it (`person`). */
+export const minisOf = async (seats: readonly SeatView[]) => new Map(await Promise.all(seats.map(async (s) => [s.id, s.uid && isSeated(s.fg) ? await moodsOf(s.uid, s.fg).coming : null] as const)));
+
+/** Someone as they sit at the table (Sitter.tsx: `mini`, their 公仔; else 骰子团子), standing on (x, y), their box `size` wide. */
+export function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mini: Moods | null | undefined, mood: Mood, crown: boolean, x: number, y: number, size: number, /** nothing hides what's under the line they stand on: it ends there */ ends = false) {
   const left = x - size / 2;
   const top = y - size * 0.867;
   const put = (name: string) => ctx.drawImage(pic(name), left, top, size, size);
@@ -114,7 +117,7 @@ export async function drawNight(night: NightView, { lang, custom, seats = [] }: 
     if (p.h) names.add(`hat-${p.h}`);
   }
   for (const a of awards) names.add(`face-${FACE[a.mood]}`);
-  const [base, inlay, bulbs, sign, lid, dishes, guests, qr, own] = await Promise.all([
+  const [base, inlay, bulbs, sign, lid, dishes, guests, qr, minis] = await Promise.all([
     load(`${ART}/table/base.webp`),
     load(`${ART}/table/inlay.svg`),
     load(`${ART}/table/bulbs.svg`),
@@ -123,11 +126,10 @@ export async function drawNight(night: NightView, { lang, custom, seats = [] }: 
     Promise.all(games.map((g) => load(art("dish", g)))),
     Promise.all([...names].map(async (n) => [n, await load(art("guest", n))] as const)),
     QRCode.toCanvas(LINK, { margin: 3, scale: 6, errorCorrectionLevel: "M", color: { dark: ink, light: token("color-paper") } }),
-    Promise.all(seats.map(async (s) => [s.id, s.uid && isSeated(s.fg) ? await moodsOf(s.uid, s.fg).coming : null] as const)),
+    minisOf(seats),
     document.fonts.ready,
   ]);
   const pics = new Map(guests);
-  const minis = new Map(own);
   const pic = (n: string) => pics.get(n)!;
 
   const canvas = document.createElement("canvas");
@@ -276,14 +278,15 @@ export async function drawNight(night: NightView, { lang, custom, seats = [] }: 
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-/** Into the phone's own share sheet, or saved where there is none. */
-export async function shareNight(night: NightView, o: PosterOf) {
-  const file = await drawNight(night, o);
+export const shareNight = async (night: NightView, o: PosterOf) => sharePicture(await drawNight(night, o), o.lang === "zh" ? "今晚战绩" : "Tonight", "night");
+
+/** Into the phone's own share sheet, or saved where there is none. `as`: what the back office counts it as. */
+export async function sharePicture(file: File, title: string, as: string) {
   const files = [file];
   try {
     if (navigator.share && navigator.canShare?.({ files })) {
-      await navigator.share({ files, title: o.lang === "zh" ? "今晚战绩" : "Tonight" });
-      trackShare("night");
+      await navigator.share({ files, title });
+      trackShare(as);
       return;
     }
   } catch (error) {
@@ -295,5 +298,5 @@ export async function shareNight(night: NightView, o: PosterOf) {
   link.download = file.name;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  trackShare("night");
+  trackShare(as);
 }
