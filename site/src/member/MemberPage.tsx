@@ -5,12 +5,12 @@ import { TopBar } from "../components/TopBar";
 import { api, ApiError } from "../lib/api";
 import { track } from "../lib/track";
 import { go as goTo } from "../router";
-import { AI_LIVE, FREE_AI_A_DAY, LIFE_SLOTS, PRICES, type Standing } from "../shared/member";
+import { LIFE_SLOTS, PRICES, type Standing } from "../shared/member";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { ToastProvider, useToast } from "../ui/Toast";
-import { cad, leftText, payWhy, renewText, tierName, untilText } from "./words";
+import { cad, freeText, payWhy, renewText, tierName, untilText } from "./words";
 import "./member.css";
 
 type Plan = "month" | "year" | "life";
@@ -23,7 +23,7 @@ type Back = "checking" | "paid" | "pending" | "slow" | null;
 
 /**
  * changle.ca/member (docs/membership.md, Steve 2026-11-26): what a member gets, the three ways to
- * pay, how the free uses are counted, and where you stand. Paying goes to Stripe's own pages
+ * pay, what stays free, and where you stand. Paying goes to Stripe's own pages
  * (worker/stripe.ts): Checkout to buy, the billing page to change a card, switch or cancel.
  */
 export function MemberPage({ onBack, paid }: { onBack: () => void; paid?: string }) {
@@ -41,7 +41,6 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
   const toast = useToast();
   const { me, status, openSignIn, refresh } = useAccount();
   const [lifeLeft, setLifeLeft] = useState<number | null>(null);
-  const [standing, setStanding] = useState<Standing | null>(null);
   const [pay, setPay] = useState<PayMode>(null);
   const [mine, setMine] = useState<Mine | null>(null);
   const [busy, setBusy] = useState<Plan | "portal" | null>(null);
@@ -49,7 +48,6 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
 
   const took = (r: Mine) => {
     setMine(r);
-    setStanding(r.standing);
     setLifeLeft(r.lifeLeft);
     setPay(r.pay);
   };
@@ -64,7 +62,7 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
     return () => stop.abort();
   }, []);
   useEffect(() => {
-    if (!me) return setStanding(null);
+    if (!me) return;
     const stop = new AbortController();
     api<Mine>("/me/member", { signal: stop.signal })
       .then(took)
@@ -172,15 +170,15 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
         <h1>{zh ? "游戏和工具，全部免费" : "Every game and tool is free"}</h1>
         <p>
           {zh
-            ? `不限次数。会员是给想多用 AI 的人：AI 功能上线以后，每个账号每天送 ${FREE_AI_A_DAY} 次，会员不限次。`
-            : `Without limit. Membership is for people who want more AI: once AI features are out, every account gets ${FREE_AI_A_DAY} a day, and members use them without limit.`}
+            ? "不限次数。会员多一样：AI 替你干活，出题、写剧本、配歌、点评，想用就用。"
+            : "Without limit. Members get one thing more: an AI that writes the questions, the plays, the playlists and the comments, whenever you like."}
         </p>
       </header>
 
       <section className="member-you" aria-live="polite">
         {status === "loading" ? null : !me ? (
           <>
-            <p>{AI_LIVE ? (zh ? "登录以后，能看到今天还剩几次。" : "Sign in to see the free uses you have left today.") : zh ? "登录以后就能开会员。" : "Sign in to become a member."}</p>
+            <p>{zh ? "登录以后就能开会员。" : "Sign in to become a member."}</p>
             <Button tone="quiet" size="sm" icon={UserRound} onClick={() => openSignIn()}>
               {zh ? "登录 / 注册" : "Sign in or sign up"}
             </Button>
@@ -205,17 +203,7 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
         ) : (
           <>
             <p>
-              {sub?.status === "past_due"
-                ? renewText(sub, lang)
-                : !AI_LIVE
-                  ? zh
-                    ? "你用的是免费版：游戏和工具都不限次。"
-                    : "You're on the free plan: every game and tool without limit."
-                  : standing
-                    ? leftText(standing.left, lang)
-                    : zh
-                      ? "正在看你还剩几次"
-                      : "Checking your free uses"}
+              {sub?.status === "past_due" ? renewText(sub, lang) : freeText(lang)}
             </p>
             {manage}
           </>
@@ -290,8 +278,8 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
           <li>{zh ? "全部游戏和工具：免费，不限次。" : "Every game and tool: free, without limit."}</li>
           <li>
             {zh
-              ? `AI 功能（AI 主持人、战报卡，还在做）：每个账号每天送 ${FREE_AI_A_DAY} 次，会员不限次（正常使用）。`
-              : `AI features (an AI host and recap cards, on the way): ${FREE_AI_A_DAY} a day for every account; members without limit (fair use).`}
+              ? "AI 功能：会员专用，不限次（正常使用）。真心话大冒险的 AI 出题、戏精大赏的 AI 编剧、打碟的 AI 配歌、战报的 AI 点评、哪个更划算的拍照读价签。"
+              : "AI features: for members, without limit (fair use). New cards in Truth or Dare, plays written for your table in Drama Queens, playlists in the DJ booth, a line on the recap, price tags read from a photo."}
           </li>
           <li>{zh ? "跟一单开店：免费，不要会员（开店还是要站长审核）。" : "A shop on 跟一单: free, no membership needed (the owner still approves each shop)."}</li>
           <li>{zh ? "会员的名字旁边有一个小皇冠。" : "Members get a little crown by their name."}</li>

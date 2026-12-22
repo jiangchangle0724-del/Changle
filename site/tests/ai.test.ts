@@ -25,6 +25,8 @@ globalThis.fetch = async (input, init) => {
 };
 
 const { Hub } = await import("../worker/hub");
+// (what an AI does is the members' since 2026-12-22; three free ones a day here, to see them counted)
+(await import("../worker/membership")).allowance.free = 3;
 const db = new DatabaseSync(":memory:");
 let ready: Promise<unknown>;
 const ctx = {
@@ -271,7 +273,8 @@ if (process.argv.includes("--screenshots")) {
         viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
         locale: zh ? "zh-CN" : "en-CA", serviceWorkers: "block", reducedMotion: "reduce",
       });
-      let left = 3;
+      // null: a member's, without limit; 0: anyone else's (docs/membership.md)
+      let left: number | null = null;
       await page.routeWebSocket("**/*", (ws) => ws.close());
       await page.route("**/*", async (route) => {
         const request = route.request();
@@ -280,7 +283,7 @@ if (process.argv.includes("--screenshots")) {
         if (path.startsWith("/api/")) {
           const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true" };
           if (path === "/api/ai/status") return route.fulfill({ headers, json: { on: true, left } });
-          if (path === "/api/ai/cards") return route.fulfill({ headers, json: { cards, left: --left } });
+          if (path === "/api/ai/cards") return route.fulfill({ headers, json: { cards, left } });
           return route.fulfill({ headers, json: path === "/api/status" ? { paused: false } : {} });
         }
         const file = resolve(dist, path === play ? "index.html" : "." + decodeURIComponent(path));
@@ -309,11 +312,24 @@ if (process.argv.includes("--screenshots")) {
       await sheet.getByRole("button", { name: zh ? "出 10 张" : "Deal 10" }).click();
       await expect(sheet).toBeHidden();
       await show();
-      await expect(sheet).toContainText(zh ? "今天还剩 2 次" : "2 left today");
-      await page.evaluate(() => document.fonts.ready);
-      const path = `test-results/ai-${lang}.png`;
-      await page.screenshot({ path, animations: "disabled", caret: "hide" });
-      console.log("ok  ", path, "390x844 after a simulated deal");
+      await expect(sheet).toContainText(zh ? "会员不限次" : "Unlimited for members");
+      const picture = async (path: string, what: string) => {
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({ path, animations: "disabled", caret: "hide" });
+        console.log("ok  ", path, "390x844", what);
+      };
+      await picture(`test-results/ai-${lang}.png`, "after a member's simulated deal");
+      // anyone who isn't a member: their own cards first; the AI's half says whose it is, and the way in
+      left = 0;
+      const asked = page.waitForResponse((r) => r.url().endsWith("/api/ai/status"));
+      await page.goto(origin + play);
+      await asked;
+      await show();
+      await expect(sheet.getByRole("tab", { name: zh ? "自己写" : "Write your own" })).toHaveAttribute("aria-selected", "true");
+      await sheet.getByRole("tab", { name: zh ? "AI 出题" : "AI cards" }).click();
+      await expect(sheet.getByRole("link", { name: zh ? "看看会员" : "See membership" })).toHaveAttribute("href", "/member");
+      await expect(sheet.getByRole("button", { name: zh ? "出 10 张" : "Deal 10" })).toHaveCount(0);
+      await picture(`test-results/ai-members-${lang}.png`, "for someone who isn't a member");
       await page.close();
     }
   } finally {
