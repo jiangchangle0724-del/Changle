@@ -32,12 +32,14 @@
 .trophy { max-width: 100%; box-sizing: border-box; padding: 5px 15px 7px 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 3px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--line); box-shadow: 0 3px 0 var(--line); font: 800 15px/1.25 var(--fd); animation: trophy-in 0.35s var(--pop), trophy-out 0.4s ease-in 3.2s forwards; }
 @keyframes trophy-in { from { opacity: 0; transform: translateX(-24px) scale(0.85); } }
 @keyframes trophy-out { to { opacity: 0; } }
-.big-screen .trophies { left: 24px; top: auto; bottom: 22px; }
+.big-screen .trophies { left: 24px; top: auto; bottom: 22px; max-width: min(820px, 60cqw); }
 .big-screen .trophy { font-size: 22px; padding: 7px 22px 10px 17px; }
 
-/* 结算页上：左边底下排成一行，不盖住星星 */
+/* 结算页上：冒在右上角，不盖住左边的星星和底下蹦的人 */
+body[data-phase='results'] .trophies { left: auto; right: max(14px, var(--sr)); justify-items: end; }
+.big-screen[data-phase='results'] .trophies { right: 24px; top: 22px; bottom: auto; }
 @container frame (orientation: landscape) and (max-height: 520px) {
-  body[data-phase='results'] .trophies { top: auto; bottom: calc(9px + var(--sb)); display: flex; flex-wrap: wrap-reverse; gap: 5px 6px; max-width: 48cqw; }
+  body[data-phase='results'] .trophies { top: calc(5px + var(--st)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px 6px; max-width: 48cqw; }
   body[data-phase='results'] .trophy { padding: 3px 11px 5px 8px; border-width: 2.5px; font-size: 12.5px; }
 }
 
@@ -93,8 +95,10 @@ body.phone .crowd-vote .vrow { font-size: 15px; }
 /* 画面横着、手机锁着竖屏：整块转过来（src/ui/rotate.ts） */
 body.rot #frame { inset: auto; left: 0; top: 0; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg);
   --st: env(safe-area-inset-right, 0px); --sr: env(safe-area-inset-bottom, 0px); --sb: env(safe-area-inset-left, 0px); --sl: env(safe-area-inset-top, 0px); }
-.turn-hint { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 12px; background: rgba(24, 14, 38, 0.66); color: var(--paper); font: 800 26px/1.3 var(--fd); pointer-events: none; animation: turn-out 0.4s ease-in 2.1s forwards; }
-.turn-hint .ico { width: 76px; height: 76px; animation: turn-tip 1.1s ease-in-out 2; }
+.turn-hint { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 12px; background: rgba(24, 14, 38, 0.66); color: var(--paper); font: 800 26px/1.3 var(--fd); pointer-events: none; animation: turn-out 0.35s ease-in 1.75s forwards; }
+.turn-hint .ico { width: 76px; height: 76px; animation: turn-tip 0.95s ease-in-out 2; }
+/* 提示在的时候倒数的字先收着：两层字叠在一起谁也看不清，手机也还没转过来 */
+#frame:has(> .turn-hint) > .count { opacity: 0; }
 @keyframes turn-tip { 0% { transform: rotate(-90deg); } 55%, 100% { transform: none; } }
 @keyframes turn-out { to { opacity: 0; } }
 

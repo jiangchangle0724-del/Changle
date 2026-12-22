@@ -15,7 +15,11 @@ export interface Api {
   has(pid: string): boolean;
   /** Seated (playing or just watching) and with the app open right now. */
   online(pid: string): boolean;
+  /** What they are called at this table: "" once they have left (the rooms server knows; a one-phone stand-in needn't). */
+  name?(pid: string): string;
   isHost(pid: string): boolean;
+  /** A seat's name, for a line that has to say it (a card about someone at the table). In a room only. */
+  nameOf?(pid: string): string;
   /** Signed in with one of the site owner's accounts (only the rooms server knows; false elsewhere). */
   isOwner(pid: string): boolean;
   /** local runs only: a new year's midnight on any day (Host.anyDay) */

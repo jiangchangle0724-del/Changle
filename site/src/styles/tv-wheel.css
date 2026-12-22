@@ -54,6 +54,18 @@
   line-height: 1.3;
   text-wrap: balance;
 }
+/* 大家来写: who is still at it, and everybody in */
+.tvw-line.is-soft {
+  color: var(--haze);
+  font-size: 26px;
+}
+.tvw-ready {
+  margin: 40px 0 0;
+  color: var(--gel);
+  font: 800 64px / 1.15 var(--font-display);
+  text-wrap: balance;
+  animation: tvx-pop 0.55s var(--ease-pop) both;
+}
 .tvw-chip {
   max-width: 100%;
   margin: 0;

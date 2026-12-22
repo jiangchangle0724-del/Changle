@@ -10,8 +10,9 @@
 
 - 首页：`site/src/home/`（`Home.tsx`、`PartyTab.tsx`、转桌 `Table.tsx`、桌下的字和按钮 `Hero.tsx`、底下的栏 `Dock.tsx`、游戏卡 `GameSheet.tsx`）；图在 `public/art/`（docs/ART.md）
 - 共用部件：`site/src/components/`（惩罚印章、计时、设置、选人等）、`site/src/ui/`（弹层跟手在 `sheetdrag.ts`，算术在 `gesture.ts`、`move.ts`）
+- 今晚的人：`site/src/lib/crowd.ts`（几个人、号码位、每人的颜色和帽子，首页第一次下载就带着）、`lib/roster.ts`（名单弹层里改名、换座、加人、先走了）、`lib/regulars.ts`（来过的人，只存在这台手机上）、`lib/people.ts`（`personColor(第几个)`）；画面是 `home/Crew.tsx`（人数栏）、`components/PlayersSheet.tsx`（谁来了）、`components/WhoRing.tsx` 和 `ring.ts`（小圆桌）；团子是联机桌的 `online/table/Guest.tsx`
 - 哪桌人适合玩什么：`site/src/games/menu.ts`（首页转桌的顺序和「下一道」都从这里来）；玩过的几个在 `games/played.ts`；「下一道」是 `games/NextUp.tsx`
-- 网址：`site/src/router.ts`；页面分发：`site/src/App.tsx`
+- 网址：`site/src/router.ts`；页面分发：`site/src/App.tsx`（外壳、首页、联机桌、大屏）和 `site/src/screens.tsx`（别的每一个画面，加游戏加页面都在这里；它自己也是按需下载的，首页不用背着 340 个文件的名单）
 - 共用文案：`site/src/i18n.ts`
 - 搜索和分享卡片：`site/scripts/postbuild.ts`
 - CI：`.github/workflows/`
@@ -25,8 +26,8 @@
 
 ## 测试
 
-- `site/tests/routes.test.ts`（每个页面的网址和旧链接）、`collections.test.ts`（场合页和「下一道」挑什么）、`store.test.ts`（惩罚、号码位）
-- `site/tests/visual/phones.spec.ts`（首页在 6 种真手机的可视高度上不遮挡、每个地方记住位置、弹层跟手）、`night.spec.ts`（一局接一局）。CI 每次都跑
+- `site/tests/routes.test.ts`（每个页面的网址和旧链接）、`collections.test.ts`（场合页和「下一道」挑什么）、`store.test.ts`（惩罚）、`crowd.test.ts`（人数、名字、换座、颜色帽子、小圆桌的位置）
+- `site/tests/visual/phones.spec.ts`（首页在 6 种真手机的可视高度上不遮挡、每个地方记住位置、谁来了、弹层跟手）、`night.spec.ts`（一局接一局）。CI 每次都跑
 - 回归一套：`site/scripts/routes_check.py`、`local_check.py`、`net_test.py`、`party_test.py`、`tv_test.py`（要先在本地跑起房间服务器和网站，见 `HANDOFF.md`）
 
 ## 定过的事
@@ -41,7 +42,8 @@
 - 底栏切换：聚会和工具回到离开时的位置，转桌面前还是那一盘；没去过的从顶上开始；心愿和我的每次从顶上开始（`home/places.ts`）。
 - 弹层跟手是全站的（2026-12-22，从两清搬来）：把手或没往下滚的地方往下拖，跟着手指走，甩下去就关，放下弹回，升起时也能接住。里面自己要拖的部件写 `data-no-drag` 或 `touch-action: none`。
 - 小结底部是「下一道」：3 个这么多人在这台手机上马上能开的游戏，不重复今晚玩过的，种类岔开；点一下同一桌人接着开（2026-12-22，近 7 天开局 31 次、再来一局 2 次）。
-- 没人写名字时号码位显示数字，跟着语言走（只在首页换，玩到一半不换），人数随时能加减。
+- 没人写名字时号码位显示数字，跟着语言走（只在首页换，玩到一半不换），人数随时能加减。号码就是座位：走了一个人、换了座位，后面的号码跟着重排；玩到一半不重排（游戏按名字记人）。
+- 今晚每个人有自己的颜色和帽子，存在名单里（`Person.c`、`Person.h`），换座位、有人先走了都不变；游戏问颜色用 `personColor(第几个)` 或直接看 `c`，问帽子看 `h`。名单的顺序就是大家坐的顺序，从面前那位起顺时针（2026-12-22）。
 - 合并进 `main` 就自动上线，每个 Cloudflare 构建会作为检查挂在合并提交上。
 - 第一次打开网站跟手机的第一语言走：第一语言是中文就开中文，否则开英文；之后记住读者自己选的（Steve 11-02 定的，`site/src/store.tsx`）。
 - 「即将上线」（`SOON`）2026-12-21 拿掉了，一直是空的。还没好的游戏在 `registry.ts` 里写 `hidden: true`。
@@ -89,3 +91,4 @@
 - 2026-11-11 戏精对话转来：共用音效引擎 `burst()` 的噪音开头有一声咔哒（docs/briefs/drama.md 的「交给别的对话」）。在 Chrome 的离线引擎里用真的引擎代码量了：踩镲、拍手、军鼓、沙锤、镲、底鼓，整数和非整数的起点、按当前时刻和晚 10 毫秒排的、44.1 和 48 kHz、连着 12 下，开头都比声音本身轻得多，没量到咔哒，修了也不会让哪个游戏变轻。还是加了那一行（音量节点先设成 0），不靠时机，防 Safari 这种没法在这里测的浏览器。真 iPhone 上听一下还没做。
 - 2026-11-11 一起跳对话转来（docs/briefs/dance.md 的「交给别的对话」）：一起跳卡片的字按 Steve 11-11 说的改成「这台手机/电脑投屏电视」。`stage` 现在一起跳和抓紧了两个游戏用，所以加了 `mirror`（只有一起跳有）切换按钮、说明和「开始当舞台」，第二行字用各自的 `note`，抓紧了不变。首页预算 121 → 122（main 已经 121.0，这次加 0.2）。卡片上面那段介绍还写着「电视或电脑打开 changle.ca/party/screen」，没让改，没动。
 - 2026-12-22 Steve 要「完整扫描，迭代大升级」。扫描结果和施工单在 Project 文档 claude/home-upgrade-2026-12.md。这一批：小屏不遮挡、每个地方记住位置、弹层跟手搬成全站的、号码位、「下一道」、设置瘦身。CI 装中文字体那步加了时限和重试（以前三次卡到整个检查超时）。
+- 2026-12-22 工具对话（世界时间）顺手修了一处：顶上「跨年夜」的天数多算了一天（算到 1 月 1 日），31 号当晚还写「还有 1 天」。改成算到 31 号，当天写「就在今晚」；英文写的是 New Year，算到 1 月 1 日。和世界时间的「跨年还有 9 天」对上了（`router.ts` 的 `daysToEve`，`tests/cny-dates.test.ts`）。

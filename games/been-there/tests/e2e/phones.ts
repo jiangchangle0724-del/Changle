@@ -65,6 +65,8 @@ export async function newPhone(browser: Browser, name: string, contextOptions: P
 
 export function watch(phone: Phone, page: Page) {
   page.on("pageerror", (e) => phone.errors.push(`${phone.name}: ${e.message}`));
+  // (something of the page's own that its policy turns away: site/scripts/headers.mjs)
+  page.on("console", (m) => m.text().includes("Content Security Policy") && phone.errors.push(`${phone.name}: ${m.text()}`));
   page.on("console", (m) => (m.type() === "error" || m.type() === "warning") && phone.log.push(`console.${m.type()}: ${m.text()}`));
   page.on("requestfailed", (r) => phone.log.push(`request failed: ${r.url()} ${r.failure()?.errorText ?? ""}`));
   page.on("websocket", (ws) => {
