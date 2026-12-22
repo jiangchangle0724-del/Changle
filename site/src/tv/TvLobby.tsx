@@ -1,20 +1,28 @@
-import { useEffect, useState } from "react";
-import { GAME_BY_ID, type GameId } from "../games/registry";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { GameId } from "../games/registry";
+import { FRAMES } from "../games/rules/frames";
+import { reduced } from "../lib/motion";
 import { sfx } from "../lib/sfx";
 import { inviteLink } from "../online/config";
 import { playersOf } from "../online/players";
 import { useRoom, useRoomEvent } from "../online/RoomContext";
+import { nightAwards } from "../online/table/nightAwards";
 import { useCrowd } from "../online/table/useCrowd";
 import { useTurning } from "../online/table/useTurning";
 import { RoundTable } from "../online/table/RoundTable";
 import { useLastLook } from "../online/table/Serve";
 import { runOf, TableSign } from "../online/table/TableSign";
 import { ONLINE_MIN, type RoomView } from "../shared/protocol";
-import { useStore } from "../store";
+import { usePenaltyText, useStore } from "../store";
 import { JoinForm } from "./JoinForm";
+import { NeonSign } from "./NeonSign";
 import { siteHost, useQr, Wordmark } from "./parts";
 import { hasTvView, loadTvView } from "./views";
 import "./tv-lobby.css";
+
+type Line = { text: string; step?: number };
+/** How long a line stays under the table. */
+const LINE_MS = 3600;
 
 /** What the big screen will do once this game starts, when that isn't simply "show it". */
 function noteOf(id: GameId, zh: boolean) {
@@ -24,19 +32,36 @@ function noteOf(id: GameId, zh: boolean) {
   return hasTvView(id) ? "" : zh ? "这个游戏在手机上玩" : "This one plays on the phones";
 }
 
+/** Counts up every `ms`, from nought again whenever `key` changes. */
+function useTicks(ms: number, key: unknown = 0) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    setN(0);
+    const id = window.setInterval(() => setN((x) => x + 1), ms);
+    return () => window.clearInterval(id);
+  }, [ms, key]);
+  return n;
+}
+
 /**
- * The lobby on the TV: the same table the phones have, turning as the host turns it, with everyone round
- * it; beside it the code to sit down with, big enough to scan from the sofa.
+ * The lobby on the big screen: the phones' own table (online/table) standing in the private room
+ * (Room.tsx), turning as the host turns it, with everyone round it. The game it stops at lights up in
+ * neon in the window and gives the room its colour; the code to sit down with is always there, big
+ * enough to scan from the sofa. `onGel`: the colour of the dish at the front. `ask`: the screen itself wants
+ * its first click, and says so where the line under the table is (all the time while nobody has sat down,
+ * then taking turns with it). `mirrored`: on a phone that is mirrored to a TV (Watch.tsx), whose own page has
+ * the serving of the dish.
  */
-export function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolean; onJoin: (code: string) => void }) {
+export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: RoomView; audio: boolean; ask?: ReactNode; mirrored?: boolean; onJoin?: (code: string) => void; onGel: (gel: string) => void }) {
   const { code } = useRoom();
   const { lang, sound } = useStore();
   const zh = lang === "zh";
-  useLastLook(".tv-lobby");
+  const custom = usePenaltyText().isCustom;
+  useLastLook(mirrored ? "" : ".tv-lobby");
   const qr = useQr(inviteLink(code, "qr"));
   const nobody = !room.seats.length;
-  const { crowd, wave } = useCrowd(room.seats, room.host, nobody);
-  const { table, games, at, game, still, onFront } = useTurning(wave, loadTvView);
+  const { crowd, feel, say, wave } = useCrowd(room.seats, room.host, nobody);
+  const { table, games, at, game, front, place, still, onFront } = useTurning(wave, loadTvView);
   // (a seat that just watches isn't one of the players the game needs)
   const need = Math.max(0, ONLINE_MIN[game.id] - playersOf(room.seats).length);
   const [joining, setJoining] = useState(false);
@@ -48,52 +73,103 @@ export function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolea
     else if (e.k === "poke") sfx.boop(0.7);
     else if (e.k === "react") sfx.reaction(e.r, 0.9);
   });
-  // the empty table says who runs it, then who it is waiting for
-  const [call, setCall] = useState(0);
+  // (a dish going by in a long spin doesn't turn the whole room its colour: a TV would redraw it at every one)
   useEffect(() => {
-    const id = window.setInterval(() => setCall((n) => n + 1), 7000);
+    const id = window.setTimeout(() => onGel(game.gel), still ? 0 : 240);
+    return () => window.clearTimeout(id);
+  }, [game.gel, still, onGel]);
+
+  // nobody here yet: the table goes round by itself, showing what there is; the first to sit down finds it where the host has it
+  const here = useRef(at);
+  here.current = at;
+  useEffect(() => {
+    if (reduced()) return;
+    if (!nobody) return table.current?.go(place(front));
+    const id = window.setInterval(() => !document.hidden && table.current?.go((here.current + 1) % games.length), 4600);
     return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nobody, games.length]);
+
+  // back from a game: whoever won it, and whoever had it worst, says so at the table
+  const [last] = useState(() => room.night?.last ?? null);
+  useEffect(() => {
+    if (!last) return;
+    const id = window.setTimeout(() => {
+      for (const p of last.won.slice(0, 4)) {
+        feel(p, "cheer", 4600);
+        say(p, zh ? "我赢了" : "I won!", "nice", 4600);
+      }
+      const most = Math.max(0, ...Object.values(last.pens));
+      const worst = Object.keys(last.pens).filter((p) => last.pens[p] === most && !last.won.includes(p));
+      if (most > 0 && worst.length < 3)
+        for (const p of worst) {
+          feel(p, "dizzy", 4600);
+          say(p, custom ? (zh ? `被罚了 ${most} 次` : `${most} penalties`) : zh ? `喝了 ${most} 回` : `Drank ${most}×`, "drink", 4600);
+        }
+    }, 1100);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const awards = useMemo(() => (room.night ? nightAwards(room.night, custom).slice(0, 2) : []), [room.night, custom]);
   const wishes = room.seats.filter((s) => s.want === game.id).map((s) => s.name);
+  const some = wishes.slice(0, 4);
   const note = noteOf(game.id, zh);
-  const lines = nobody
-    ? [zh ? "第一个坐下的人当主人" : "The first to sit down hosts"]
-    : [zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone", zh ? "想玩哪个，在手机上点一下" : "Tap the one you'd like on your phone", ...(note ? [note] : [])];
+  // under the table, one line at a time, as subtitles: who wants it, how it is played, whose turn it is to do what
+  const lines: Line[] = nobody
+    ? [{ text: zh ? "第一个坐下的人当主人" : "The first to sit down hosts" }, { text: zh ? `桌上有 ${games.length} 个游戏，扫码就能玩` : `${games.length} games on the table. Scan and play` }]
+    : [
+        ...(wishes.length ? [{ text: zh ? `${some.join("、")}${wishes.length > 4 ? ` 等 ${wishes.length} 人` : ""}想玩这个` : `${some.join(", ")} ${wishes.length === 1 ? "wants" : "want"} this one` }] : []),
+        { text: zh ? game.blurb.zh : game.blurb.en },
+        ...(FRAMES[game.id] ?? []).map((f, i) => ({ step: i + 1, text: ((custom && f.custom) || f).say[lang] })),
+        ...(note ? [{ text: note }] : []),
+        // how the evening is going, once there is something to say about it
+        ...awards.map((a) => ({ text: `${a.title[lang]}${zh ? "：" : ": "}${a.who.slice(0, 3).map((p) => p.name).join(zh ? "、" : ", ")}${zh ? "，" : ", "}${zh ? a.line.zh : a.line.en.toLowerCase()}` })),
+        { text: zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone" },
+        { text: zh ? "想玩哪个，在手机上点一下" : "Tap the one you'd like on your phone" },
+      ];
+  const asks = useTicks(2 * LINE_MS, nobody) % 2 === 0;
+  const line = lines[useTicks(LINE_MS, `${game.id}${still}${nobody}`) % lines.length];
+
   return (
     <div className="tv-lobby" style={{ ["--gel" as string]: game.gel }}>
-      <div className="tv-lobby-light" aria-hidden="true" />
-      <header className="tv-head">
-        <Wordmark />
-      </header>
+      <NeonSign name={game.name[lang]} sub={game.name[zh ? "en" : "zh"]} lit={still} />
       <div className="tv-table">
         <RoundTable ref={table} seats={room.seats} host={room.host} crowd={crowd} watching={!still} games={games} first={at} onFront={onFront} hub={<TableSign code={code} label="" />} stool={nobody ? { label: zh ? "主人坐这里" : "The host's seat" } : undefined} />
       </div>
-      <aside className="tv-side">
-        <h1 className="tv-call">{zh ? "拿出手机，扫码入座" : "Scan to sit down"}</h1>
-        <div className="tv-qr">{qr ? <div dangerouslySetInnerHTML={{ __html: qr }} /> : <p className="tv-qr-fallback">{zh ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}</div>
-        <p className="tv-or">
-          {zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
-          <strong className="tv-code" style={{ ["--run" as string]: runOf(code).toFixed(2) }} aria-label={code.split("").join(" ")}>{code}</strong>
-        </p>
-        {nobody &&
-          (joining ? (
+      {nobody && onJoin && (
+        <div className="tv-other">
+          {joining ? (
             <JoinForm onJoin={onJoin} />
           ) : (
             <button type="button" className="tv-link" onClick={() => setJoining(true)}>
               {zh ? "已经开了桌？" : "Table already open?"}
             </button>
-          ))}
+          )}
+        </div>
+      )}
+      <aside className="tv-side">
+        <Wordmark />
+        <div className="tv-qr">{qr ? <div dangerouslySetInnerHTML={{ __html: qr }} /> : <p className="tv-qr-fallback">{zh ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}</div>
+        <h1 className="tv-call">{zh ? "拿出手机，扫码入座" : "Scan to sit down"}</h1>
+        <p className="tv-or">
+          {zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
+          <strong className="tv-code" style={{ ["--run" as string]: runOf(code).toFixed(2) }} aria-label={code.split("").join(" ")}>{code}</strong>
+        </p>
       </aside>
-      <footer className={`tv-up ${still ? "" : "is-turning"}`}>
-        <h2 key={game.id}>{zh ? game.name.zh : game.name.en}</h2>
-        <p>
-          <span>{zh ? GAME_BY_ID[game.id].blurb.zh : GAME_BY_ID[game.id].blurb.en}</span>
-          {!nobody && <b className={need ? "" : "is-ready"}>{need ? (zh ? `还差 ${need} 人` : `${need} more to start`) : zh ? "人够了" : "Ready to start"}</b>}
-        </p>
-        <p className="tv-up-line" key={`${wishes.length}-${call % lines.length}`}>
-          {wishes.length ? (zh ? `${wishes.slice(0, 4).join("、")}${wishes.length > 4 ? ` 等 ${wishes.length} 人` : ""}想玩这个` : `${wishes.slice(0, 4).join(", ")} ${wishes.length === 1 ? "wants" : "want"} this one`) : lines[call % lines.length]}
-        </p>
-      </footer>
+      {ask && (nobody || asks) ? (
+        ask
+      ) : (
+        <footer className="tv-cue">
+          {!nobody && <Status need={need} zh={zh} />}
+          {line.step ? <i className="tabular">{line.step}</i> : null}
+          <span key={line.text}>{line.text}</span>
+        </footer>
+      )}
     </div>
   );
+}
+
+function Status({ need, zh }: { need: number; zh: boolean }) {
+  return <b className={need ? "" : "is-ready"}>{need ? (zh ? `还差 ${need} 人` : `${need} more to start`) : zh ? "人够了" : "Ready to start"}</b>;
 }

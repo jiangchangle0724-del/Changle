@@ -18,8 +18,12 @@ concurrency:
 
 jobs:
   test:
+    # each browser on a machine of its own: one after the other they had come to take over 20 minutes (2026-12-22)
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     runs-on: ubuntu-latest
-    # the phones in two browsers take 13 to 19 minutes on GitHub's machines (2026-12-03): room to finish
     timeout-minutes: 30
     defaults:
       run:
@@ -32,16 +36,26 @@ jobs:
           cache: npm
           cache-dependency-path: tools/when/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      # What the browser needs of Ubuntu comes from a mirror inside Azure, and some machines get 50 kB
+      # a second from it (2026-12-22: WebKit's took 26 minutes and weren't done). After four minutes
+      # the rest comes from Ubuntu's own servers.
+      - name: npx playwright install --with-deps ${{ matrix.browser }}
+        run: |
+          timeout 240 npx playwright install --with-deps ${{ matrix.browser }} && exit 0
+          sudo pkill -x apt-get || true
+          sleep 5
+          sudo dpkg --configure -a
+          sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+          npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright test
+      - run: npx playwright test --project=${{ matrix.browser }}
         env:
           CI: "1"
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: tools/when/playwright-report
           retention-days: 7
