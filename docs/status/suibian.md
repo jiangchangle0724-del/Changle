@@ -4,8 +4,7 @@
 - 不登录也能开：全站每天 3 桌，之后用 changle.ca 账号（邮箱验证码）或 Google 登录；朋友加入永远不用登录。
 - 12-22 起：首页说一句，点箭头直接到餐厅页；名单只有想吃的店，关门的也在（写几点开，能一键去掉），别的店收在下面；说了在哪个区就只出那个区的店。
 - 规则：最多 4 次 Google 搜索，只有预算会去掉店，其他往后排写原因，一人一张否决，全桌都想去谁都能点「就吃这家」，两个人可以对决，房主能退一步、换范围、换时间、换一批。
-- 设计：白底加暖光，琥珀只给往下走的按钮，绿是想吃想去，红是不要；菜是自己画的 SVG；样式不写死值（tests/design.test.ts）。
+- 设计：白底加暖光，琥珀只给往下走的按钮，绿是想吃想去，红是不要；菜是自己画的 SVG；样式不写死值（tests/design.test.ts）。样子和规则写在 tools/suibian/README.md，历史在 docs/briefs/suibian.md。
 - 要 Steve 定：每天不登录的桌数（多开可能花钱）；Google Text Search 每天的上限；Google 登录什么时候拿掉。
 - 要 Steve 做：把 ANTHROPIC_API_KEY 放进 suibian Worker（先改隐私页那句）；20 家探店给 picks.json；和朋友真的用一顿。
 - 建议的下一步：约好的饭局（不用同时在线，到点出结果）、「还是这帮人」一键再开。
-- 详细历史在 docs/briefs/suibian.md，样子和规则在 tools/suibian/README.md。
