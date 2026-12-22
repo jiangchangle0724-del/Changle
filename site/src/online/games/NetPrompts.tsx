@@ -1,13 +1,14 @@
-import { PenLine, SlidersHorizontal, Trophy } from "lucide-react";
+import { Flag, PenLine, SlidersHorizontal, Trophy } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { AV_COLORS, seatColor } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
 import { MILD, type Mode } from "../../data/prompts";
+import { PromptAi, usePromptsAi } from "../../games/PromptAi";
 import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, Stamp, toggled } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople, type One } from "../../games/PromptPeople";
-import { Choice, Toggle } from "../../games/Setup";
+import { Choice, More, Toggle } from "../../games/Setup";
 import { UI } from "../../i18n";
 import { art } from "../../lib/art";
 import { confetti } from "../../lib/confetti";
@@ -35,7 +36,7 @@ const TAP_GAP = 600;
  */
 export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, offset } = useRoom();
-  const { lang, sound } = useStore();
+  const { lang, sound, family } = useStore();
   const zh = lang === "zh";
   const still = useReducedMotion() ?? false;
   const pen = usePenaltyText();
@@ -61,6 +62,25 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   const [setupOpen, setSetupOpen] = useState(false);
   const [ownOpen, setOwnOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
+  // AI 出题: the host asks from their own phone, and hands the ten to the table
+  const ai = usePromptsAi(isHost);
+  const [aiOpen, setAiOpen] = useState(false);
+  const askAi = async (theme: string) => {
+    const mode = v.mode;
+    const cards = await ai.deal({ game: mode, spicy: packs.includes("spicy"), family, theme, players: players.length });
+    if (!cards) return;
+    g("ai", { mode, cards: cards.map((c) => ({ zh: c.zh, en: c.en })) });
+    if (sound) sfx.shuffle();
+    haptic([10, 40, 14]);
+    setAiOpen(false);
+    setSetupOpen(false);
+  };
+  /** Not one to play: nobody drinks, the next one comes, and we hear about it. */
+  const flag = () => {
+    if (!v.card || !v.ai) return;
+    ai.report(v.card);
+    g(v.phase === "answer" ? "skip" : "draw");
+  };
 
   // whoever reads the next one deals it, straight from the reveal; the host can too
   // (a room on a server from before 12-22 passes the turn first)
@@ -145,6 +165,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   };
   const answering = players.length - (never && who ? 1 : 0);
   const ask = (): string => {
+    if (v.phase === "draw" && v.aiLeft) return zh ? `AI 写好了 ${v.aiLeft} 张，${myDeal ? "抽一张" : `等 ${nameOf(v.reader)} 抽`}` : `The AI wrote ${v.aiLeft}. ${myDeal ? "Draw one" : `${nameOf(v.reader)} draws`}`;
     if (v.phase === "draw") return myDeal ? (zh ? "你来念，抽一张" : "You read. Draw a card") : zh ? `等 ${nameOf(v.reader)} 抽一张` : `Waiting for ${nameOf(v.reader)} to draw`;
     if (v.phase === "reveal") return told ? verdict() : zh ? "亮答案" : "And…";
     if (watching) return zh ? `${v.answered.length} / ${answering} 人答了` : `${v.answered.length} of ${answering} in`;
@@ -223,7 +244,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
               transition={{ type: "spring", stiffness: 320, damping: 24 }}
             >
               {v.card ? (
-                <PromptCard mode={v.mode} card={v.card} lang={lang} name={who ? nameOf(who) : ""} from={v.own ? "own" : "deck"} twist={twist}>
+                <PromptCard mode={v.mode} card={v.card} lang={lang} name={who ? nameOf(who) : ""} from={v.ai ? "ai" : v.own ? "own" : "deck"} twist={twist}>
                   {stamp && (
                     <Stamp key={stamp} still={still}>
                       {stamp}
@@ -246,6 +267,10 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             {/* the host has answered and doesn't want to wait for the rest */}
             {v.phase === "answer" && isHost && (watching || aboutMe || v.mine !== null) ? (
               <HostButton onClick={() => g("force")}>{zh ? "直接开" : "Now"}</HostButton>
+            ) : v.ai && isHost ? (
+              <button type="button" className="pd-undo pn-pen" onClick={flag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
+                <Flag size={20} aria-hidden="true" />
+              </button>
             ) : !watching && (
               <button type="button" className="pd-undo pn-pen" onClick={() => setOwnOpen(true)} aria-label={zh ? "自己出题" : "Write your own card"}>
                 <PenLine size={20} aria-hidden="true" />
@@ -327,6 +352,21 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             <CatTiles packs={packs} onToggle={(c) => g("packs", { packs: toggled(packs, c) })} own={slips.never + slips.likely} onWrite={() => setOwnOpen(true)} />
             {packs.includes("spicy") && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>}
           </section>
+          {ai.status?.on && (
+            <div className="set-list">
+              <More
+                icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
+                label={zh ? "AI 出题" : "AI cards"}
+                note={zh ? "说说今晚都是什么人，照着你们写 10 张" : "Say who's here and it writes ten about you"}
+                count={v.aiLeft ?? 0}
+                onOpen={() => {
+                  ai.clear();
+                  ai.refresh();
+                  setAiOpen(true);
+                }}
+              />
+            </div>
+          )}
           <Choice
             label={zh ? "数手指" : "Fingers"}
             value={fingers}
@@ -347,6 +387,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
         onAdd={(mode, text) => g("add", { mode, text })}
         onClear={isHost ? () => g("clearOwn") : undefined}
       />
+      <PromptAi open={aiOpen && isHost} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} />
       <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
         <PromptsRecap lang={lang} people={people} tally={v.tally ?? {}} />
       </Sheet>

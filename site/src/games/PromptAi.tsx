@@ -11,8 +11,8 @@ type Off = "key" | "cap" | "limit" | "timeout" | "error";
 type Status = { on: boolean; left: number | null };
 type Deal = { cards: { zh: string; en: string }[]; left: number | null } | { off: Off };
 
-/** AI 出题 (worker/aiPrompts.ts): whether it's on tonight, how many uses are left today, and one deal at a time. */
-export function usePromptsAi() {
+/** AI 出题 (worker/aiPrompts.ts): whether it's on tonight, how many uses are left today, and one deal at a time. `wanted`: online only the host's phone asks. */
+export function usePromptsAi(wanted = true) {
   const [status, setStatus] = useState<Status | null>(null);
   const [off, setOff] = useState<Off | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,12 +32,12 @@ export function usePromptsAi() {
       .catch(() => {}); // the deck needs no connection
   }, []);
   useEffect(() => {
-    refresh();
+    if (wanted) refresh();
     return () => {
       checking.current?.abort();
       pending.current?.abort();
     };
-  }, [refresh]);
+  }, [refresh, wanted]);
 
   const deal = async (ask: { game: Mode; spicy: boolean; family: boolean; theme: string; players: number }): Promise<Prompt[] | null> => {
     if (pending.current || !status?.on || status.left === 0) return null;

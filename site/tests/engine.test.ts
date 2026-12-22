@@ -2343,6 +2343,35 @@ ucTest("prompts online (12-22): the named one's name on the stamp, one tap to th
   t.g("p0", "clearOwn");
   ok(v().slips?.likely === 0, "the host does");
 
+  // the AI's ten (the host's phone asked for them): next up, before the table's own and the deck's
+  const ten = Array.from({ length: 12 }, (_, i) => ({ zh: `跟室友抢过第${i + 1}次厕所`, en: `fought a roommate over the bathroom ${i + 1} times` }));
+  t.g("p1", "ai", { mode: "never", cards: ten });
+  ok(v().aiLeft === 0, "nobody but the host can hand them over");
+  t.g("p0", "ai", { mode: "never", cards: "ten" });
+  t.g("p0", "ai", { mode: "never", cards: [null, 7, { zh: "只有中文" }, { zh: " ", en: " " }] });
+  ok(v().aiLeft === 0, "and what isn't a card in both languages is no card");
+  t.g("p0", "ai", { mode: "never", cards: ten });
+  ok(v().aiLeft === 10 && v().ai === false, "ten at the most, waiting; the card that's out stays");
+  t.g("p1", "add", { mode: "never", text: "写在纸条上的" });
+  t.g("p0", "force");
+  t.g("p0", "draw");
+  ok(v().ai === true && v().own === false && v().card!.zh === ten[0].zh && v().card!.en === ten[0].en && !v().who && v().aiLeft === 9, "the first of them, in both languages, naming nobody");
+  const reads = v().reader;
+  t.g("p1", "skip");
+  ok(v().card!.zh === ten[0].zh, "only the host passes one over");
+  t.g("p0", "skip");
+  ok(v().phase === "answer" && v().card!.zh === ten[1].zh && v().reader === reads, "not one to play: the next one, for the same reader");
+  for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" || id === "p2" });
+  t.advance(6000);
+  ok(t.pens().at(-1)?.note?.zh === `我曾经${ten[1].zh}` && !t.pens().some((p) => p.note?.zh.includes(ten[0].zh)), "its words are on the stamp, and nobody drank to the other");
+  for (let i = 0; i < 9; i++) {
+    t.g("p0", "force");
+    t.g("p0", "draw");
+  }
+  ok(v().ai === false && v().aiLeft === 0 && v().own === true, "ten played: the table's own, then the deck");
+  t.g("p0", "skip");
+  ok(v().own === true, "nothing else is passed over that way");
+
   // the twists come and go with the host's switch, and never while counting fingers
   const run = (set: Record<string, unknown>) => {
     let k = 0;

@@ -100,7 +100,7 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
   const card = (
     <div className="tvpr-deck" key={`${v.n ?? 0}:${v.card.zh}`}>
       <PromptDeck>
-        <PromptCard mode={v.mode} card={v.card} lang={lang} name={v.who ? name(v.who) : ""} from={v.own ? "own" : "deck"} twist={v.twist ?? null} />
+        <PromptCard mode={v.mode} card={v.card} lang={lang} name={v.who ? name(v.who) : ""} from={v.ai ? "ai" : v.own ? "own" : "deck"} twist={v.twist ?? null} />
       </PromptDeck>
     </div>
   );

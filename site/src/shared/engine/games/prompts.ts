@@ -8,6 +8,9 @@ type Slip = { id: string; mode: Mode; text: string; by: string };
 /** The most of them a table can have waiting, and the longest one. */
 export const PROMPT_SLIPS = 60;
 export const PROMPT_SLIP_TEXT = 40;
+/** One the AI wrote for tonight (worker/aiPrompts.ts), and how many come at once. */
+type Written = { zh: string; en: string };
+export const PROMPT_AI = 10;
 
 /*
  * 我从来没有 and 谁最有可能 online. The host picks the 分类 (`packs`) the cards come from. A room
@@ -42,6 +45,9 @@ type S = {
   own?: string | null;
   slips?: Slip[];
   slipN?: number;
+  /** the AI's for tonight, sent over by the host's phone: waiting, per game, and the one that's out */
+  ai?: Partial<Record<Mode, Written[]>>;
+  aiCard?: Written | null;
   /** 加料卡: the one that's out, whether the host has them on, how long ago the last one was and which */
   twist?: "double" | "flip" | null;
   twists?: boolean;
@@ -66,7 +72,7 @@ function norm(s: S): N {
 }
 
 const ANSWER_MS = 30_000;
-const cardOf = (s: S): { zh: string; en: string; cat?: Cat } | undefined => (s.own ? { zh: s.own, en: s.own } : s.card === null ? undefined : CARDS[s.mode][s.card]);
+const cardOf = (s: S): { zh: string; en: string; cat?: Cat } | undefined => s.aiCard ?? (s.own ? { zh: s.own, en: s.own } : s.card === null ? undefined : CARDS[s.mode][s.card]);
 /** in the order the switches show them */
 const ordered = (packs: Cat[]) => CATS.map((k) => k.id).filter((id) => packs.includes(id));
 
@@ -80,16 +86,18 @@ function noteFor(s: S, api: Api) {
   return s.mode === "never" ? { zh: `我曾经${zh}`, en: `Never have I ever ${en}` } : { zh: `在座谁最有可能${zh}`, en: `Most likely to ${en}` };
 }
 
-/** The next card goes out: one the table wrote, turn about with the deck's, or the deck's. */
+/** The next card goes out: the AI's for tonight first; then one the table wrote, turn about with the deck's; or the deck's. */
 function draw(s: N, api: Api) {
   const ids = api.ids();
   const n = (s.n ?? 0) + 1;
   s.n = n;
   s.who = null;
   s.card = null;
+  s.aiCard = s.ai?.[s.mode]?.shift() ?? null;
   const waiting = (s.slips ?? []).filter((x) => x.mode === s.mode);
-  const slip = waiting.length && !s.own ? waiting[api.int(waiting.length)] : null;
-  if (slip) {
+  const slip = waiting.length && !s.own && !s.aiCard ? waiting[api.int(waiting.length)] : null;
+  if (s.aiCard) s.own = null;
+  else if (slip) {
     s.own = slip.text;
     s.slips = (s.slips ?? []).filter((x) => x.id !== slip.id);
   } else {
@@ -186,6 +194,7 @@ function toDraw(s: S, api: Api) {
   s.phase = "draw";
   s.card = null;
   s.own = null;
+  s.aiCard = null;
   s.who = null;
   s.twist = null;
   s.result = null;
@@ -267,6 +276,24 @@ export const prompts: GameDef<S> = {
         if (host) s.slips = [];
         return;
       }
+      case "ai": {
+        // tonight's ten, from the host's phone (it asked for them): next up, in place of any left over
+        if (!host || !Array.isArray(g.cards)) return;
+        const cards = (g.cards as unknown[]).slice(0, PROMPT_AI).flatMap((c) => {
+          const { zh, en } = (c ?? {}) as { zh?: unknown; en?: unknown };
+          const card = { zh: clean(zh, 60), en: clean(en, 140) };
+          return card.zh && card.en ? [card] : [];
+        });
+        if (cards.length) (s.ai ??= {})[g.mode === "likely" ? "likely" : "never"] = cards;
+        return;
+      }
+      case "skip": {
+        // one of the AI's isn't fit to play: it goes, nobody drinks, and the same reader has the next one
+        if (!host || !s.aiCard || s.phase !== "answer") return;
+        draw(s, api);
+        api.fx("card", pid);
+        return;
+      }
       case "twists": {
         if (host && typeof g.on === "boolean") s.twists = g.on;
         return;
@@ -330,6 +357,8 @@ export const prompts: GameDef<S> = {
       n: s.n ?? 0,
       card: c ? { zh: c.zh, en: c.en, ...(c.cat ? { cat: c.cat } : {}) } : null,
       own: !!s.own,
+      ai: !!s.aiCard,
+      aiLeft: s.ai?.[s.mode]?.length ?? 0,
       who: s.who ?? null,
       twist: s.twist ?? null,
       twists: s.twists !== false,

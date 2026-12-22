@@ -375,8 +375,10 @@ export type PromptsView = {
   /** cards dealt this game, with the one that's out (12-22) */
   n?: number;
   card: (T & { cat?: Cat }) | null;
-  /** the card that's out is one someone at the table wrote (12-22) */
+  /** the card that's out is one someone at the table wrote, or one the AI wrote for tonight; how many of those are still to come (12-22) */
   own?: boolean;
+  ai?: boolean;
+  aiLeft?: number;
   /** 点名卡: the player the card names ({who} in its text); they sit it out */
   who?: string | null;
   /** 加料卡 (12-22): two sips, or whoever hasn't (谁最有可能: the least likely); and whether they come at all */
