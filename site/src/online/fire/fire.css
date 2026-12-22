@@ -34,6 +34,10 @@
   -webkit-mask-image: linear-gradient(transparent, black 26%, black 78%, transparent);
   mask-image: linear-gradient(transparent, black 26%, black 78%, transparent);
 }
+/* (on a slow line it comes up behind them, rather than all at once) */
+.fire-city[data-late] {
+  opacity: 0;
+}
 .fire-light {
   opacity: 0;
   mix-blend-mode: screen;
@@ -310,6 +314,9 @@
   }
   .fire-hint {
     animation: fire-hint 1.8s ease-in-out calc(4 * var(--dur-emphasis)) infinite backwards;
+  }
+  .fire-city {
+    transition: opacity calc(1.5 * var(--dur-emphasis));
   }
   .fire-row > span {
     transition: translate calc(1.5 * var(--dur-emphasis)) var(--ease-pop);

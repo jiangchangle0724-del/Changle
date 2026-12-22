@@ -1,15 +1,34 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { ART, art } from "../../lib/art";
+import { midnightOf } from "../../shared/dj/midnight";
 import type { FireSay } from "../../shared/protocol";
 import { useRoom, useRoomEvent } from "../RoomContext";
+import { fetchFaces } from "../table/Guest";
 import { useEve } from "./eve";
+import { SAYS } from "./says";
 
 const load = () => import("./FireShow");
 const FireShow = lazy(load);
-/** (someone is about to set some off: their own phone has the show before the rest are told) */
-export const warmFire = () => void load().catch(() => {});
+/** the pictures asked for ahead, held on to: Safari forgets one that nothing holds */
+const held = new Map<string, HTMLImageElement>();
+/**
+ * The show and its city, before it starts: someone is about to set some off (their own phone has it before
+ * the rest are told), or everyone has just been told, four seconds ahead. Asked for all at once: one after
+ * another (the program, then what it draws) a slow line had the words and no city.
+ */
+export function warmFire(toy?: string) {
+  void load().catch(() => {});
+  fetchFaces();
+  for (const src of [CITY, toy && art("hero", toy)]) if (src && !held.has(src)) held.set(src, Object.assign(new Image(), { src, onerror: () => held.delete(src) }));
+}
 
 /** `eve`: a new year's midnight, its key (shared/dj/midnight.ts) */
 export type Fire = { say: FireSay; at: number; by: string; pid?: string; eve?: string };
+
+/** the city it goes up over, the big screen's own */
+export const CITY = `${ART}/tv/city.webp`;
+/** a phone that only has the show by now has missed it */
+const MISSED_MS = 9000;
 
 let last = 0;
 /** When the last ones at this phone's table went up (server time), for whoever wants the next. */
@@ -21,9 +40,12 @@ export const lastFire = () => last;
  * which watches while the phones send the rockets.
  */
 export function Fireworks({ screen = false }: { screen?: boolean }) {
-  const { room } = useRoom();
+  const { room, now } = useRoom();
   const [fire, setFire] = useState<Fire | null>(null);
   const eve = useRef("");
+  const playing = !!room?.playing;
+  const game = useRef(playing);
+  game.current = playing;
   useRoomEvent((e) => {
     if (e.k !== "fire") return;
     last = e.at;
@@ -32,11 +54,16 @@ export function Fireworks({ screen = false }: { screen?: boolean }) {
       if (eve.current === e.eve) return;
       eve.current = e.eve;
     }
-    setFire({ say: e.say, at: e.at, by: e.by, ...(e.pid ? { pid: e.pid } : {}), ...(e.eve ? { eve: e.eve } : {}) });
+    const told = { say: e.say, at: e.at, by: e.by, ...(e.pid ? { pid: e.pid } : {}), ...(e.eve ? { eve: e.eve } : {}) };
+    warmFire((e.eve && midnightOf(e.eve)?.kind) || SAYS[e.say].art);
+    // (up once this phone has the program for it; the others may be done by then)
+    void load().then(
+      () => now() - told.at < MISSED_MS && (told.eve || !game.current) && setFire(told),
+      () => {},
+    );
   });
-  useEve(screen, eve, setFire, warmFire);
+  useEve(screen, eve, setFire, () => warmFire());
   // (the host starts a game under it: that's what everyone is here for; midnight comes over a game)
-  const playing = !!room?.playing;
   useEffect(() => {
     if (playing) setFire((f) => (f?.eve ? f : null));
   }, [playing]);

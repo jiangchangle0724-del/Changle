@@ -1,7 +1,7 @@
 import { Camera, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { seatColor } from "../../account/Avatar";
-import { ART, art } from "../../lib/art";
+import { art } from "../../lib/art";
 import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { audioRunning, haptic } from "../../lib/sfx";
@@ -12,7 +12,7 @@ import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { useRoom, useRoomEvent } from "../RoomContext";
 import { Guest } from "../table/Guest";
-import type { Fire } from "./Fireworks";
+import { CITY, type Fire } from "./Fireworks";
 import { SAYS } from "./says";
 import { openSky, type Shape, type Sky } from "./sky";
 import { beat, birthday, boom, chord, whistle } from "./sound";
@@ -79,6 +79,8 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const heard = useRef(loud);
   heard.current = loud;
   const last = useRef({ spark: 0, mine: 0, flash: 0 });
+  /** the city is here */
+  const [come, setCome] = useState(false);
   /** the fullest the sky has been: their picture, if they want one */
   const kept = useRef<{ full: number; opened: number[]; pic: HTMLCanvasElement | null }>({ full: 0, opened: [], pic: null });
   const [keeping, setKeeping] = useState<"" | "busy" | "failed">("");
@@ -168,7 +170,9 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
 
   useEffect(() => {
     if (step !== "on") return;
-    const began = performance.now();
+    // (by the table's clock: a phone that comes in late is done when the others are)
+    const late = Math.max(0, now() - fire.at);
+    const began = performance.now() - late;
     haptic([40, 60, 90]);
     // the tune comes from one place: the TV, or whoever it's for and the host (from every phone at once it would be mush)
     if (heard.current && audioRunning() && (screen || me === fire.pid || me === room?.host)) fire.say === "birthday" ? birthday() : chord();
@@ -179,12 +183,12 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     const order = wide.map((s, i) => ({ s, i })).sort((a, b) => Math.abs(a.i - mid) - Math.abs(b.i - mid));
     order.forEach(({ s, i }, n) => {
       const x = wide.length < 2 ? 0.5 : 0.12 + (0.76 * i) / (wide.length - 1);
-      ids.push(window.setTimeout(() => send(s.id, n ? x : 0.5, n ? 0.25 + ((i * 7) % 5) * 0.036 : 0.21, n ? {} : { shape: fire.say === "thanks" ? "heart" : "star", size: 1.45 }), n * 170));
+      ids.push(window.setTimeout(() => send(s.id, n ? x : 0.5, n ? 0.25 + ((i * 7) % 5) * 0.036 : 0.21, n ? {} : { shape: fire.say === "thanks" ? "heart" : "star", size: 1.45 }), Math.max(0, n * 170 - late)));
     });
     // and again, until the sky is full: a table of two has a birthday too, and a year begins once (the same ones on every screen)
     for (let n = order.length; order.length && n < (year ? 30 : 9); n++) {
       const { s } = order[n % order.length];
-      ids.push(window.setTimeout(() => send(s.id, 0.1 + ((n * 37) % 80) / 100, 0.15 + ((n * 23) % 27) / 100, n % 6 === 5 ? { size: 1.3 } : {}), order.length * 170 + (n - order.length) * 230));
+      ids.push(window.setTimeout(() => send(s.id, 0.1 + ((n * 37) % 80) / 100, 0.15 + ((n * 23) % 27) / 100, n % 6 === 5 ? { size: 1.3 } : {}), Math.max(n * 40, order.length * 170 + (n - order.length) * 230 - late)));
     }
     // while nobody taps, one now and then
     const idle = window.setInterval(() => {
@@ -272,7 +276,7 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   return (
     <div className={`fire ${screen ? "is-screen" : ""}`} ref={root} data-step={step} data-read={read || undefined}>
       <div className="fire-night" aria-hidden="true" />
-      <img className="fire-city" src={`${ART}/tv/city.webp`} alt="" width={2160} height={640} draggable={false} />
+      <img className="fire-city" src={CITY} alt="" width={2160} height={640} draggable={false} data-late={!come || undefined} ref={(el) => void (el?.complete && el.naturalWidth && setCome(true))} onLoad={() => setCome(true)} />
       <canvas className="fire-sky" ref={canvas} aria-hidden="true" />
       <div className="fire-light" ref={light} aria-hidden="true" />
       <div className="fire-words" role="status" aria-label={step === "count" ? undefined : `${one ? `${one.name}, ` : year ? `${year.word[lang]}, ` : ""}${words}`}>
