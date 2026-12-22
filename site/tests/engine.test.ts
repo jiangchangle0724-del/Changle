@@ -126,6 +126,103 @@ test("room basics: join, errors, host transfer, kick", () => {
   ok(t.eng.hello("p2", "back", false) === "kicked", "the site owner's ban keeps them out");
 });
 
+test("looks: a colour nobody else at the table has, a hat from the list", () => {
+  const eng = new RoomEngine(freshRoom("ABCD", clock), host);
+  const seat = (id: string) => eng.view(id).seats.find((s) => s.id === id)!;
+  ok(eng.hello("a", "A", true, null, { c: 4, h: "egg" }) === null && seat("a").c === 4 && seat("a").h === "egg", "the first gets what it asked for");
+  eng.hello("b", "B", false, null, { c: 4, h: "nonsense" });
+  ok(seat("b").c !== 4 && seat("b").h === undefined, "pink is taken; a hat that isn't one is none");
+  // the next colour looks nothing like the first (pink's neighbours are rose, orchid and coral)
+  ok(![14, 10, 6].includes(seat("b").c!), "and the colour given instead looks nothing like it");
+  for (let i = 0; i < 13; i++) ok(eng.hello(`n${i}`, `N${i}`, false) === null, `n${i} sits`);
+  const all = eng.view("a").seats.map((s) => s.c);
+  ok(all.length === 15 && new Set(all).size === 15, "fifteen people, fifteen colours");
+  eng.act("b", { a: "look", c: 4 });
+  ok(seat("b").c !== 4, "nobody takes a colour someone has");
+  eng.act("n0", { a: "leave" });
+  const free = [...Array(15).keys()].find((c) => !eng.view("a").seats.some((s) => s.c === c))!;
+  eng.act("b", { a: "look", c: free, h: "cat" });
+  ok(seat("b").c === free && seat("b").h === "cat", "a free one, and a hat");
+  eng.act("b", { a: "look", h: null });
+  ok(seat("b").h === undefined && seat("b").c === free, "hat off, the colour stays");
+  eng.hello("b", "B", false, null, { c: 4, h: "ram" });
+  ok(seat("b").c === free && seat("b").h === undefined, "back after a drop: the seat keeps its looks");
+  const { table } = eng.info();
+  ok(table.length === 14 && table.filter((x) => x.host).length === 1 && !JSON.stringify(table).includes("name"), "the place card sees who is there, without names");
+  // a table stored before seats had colours
+  const old = freshRoom("OLDE", clock);
+  old.host = "x";
+  old.seats = [{ id: "x", name: "X", on: true, at: 0 }, { id: "y", name: "Y", on: true, at: 0, uid: "u", ac: 3 }, { id: "z", name: "Z", on: false, at: 0, uid: "v", ac: 3 }];
+  const e2 = new RoomEngine(old, host);
+  const cs = e2.view("x").seats.map((s) => s.c);
+  ok(cs.every((c) => typeof c === "number") && new Set(cs).size === 3, "an old table's seats get theirs");
+});
+
+test("lobby: wishes, pokes, the host's hand on the table", () => {
+  const t = setup(3);
+  const want = (id: string) => t.eng.view("p0").seats.find((s) => s.id === id)!.want;
+  t.act("p1", { a: "want", game: "wheel" });
+  t.act("p2", { a: "want", game: "king" });
+  ok(want("p1") === "wheel" && want("p2") === "king", "each has a wish");
+  ok(!t.act("p1", { a: "want", game: "wheel" }).changed, "the same again changes nothing");
+  t.act("p1", { a: "want", game: "nope" as never });
+  ok(want("p1") === undefined, "a game that isn't one is no wish");
+  t.act("p1", { a: "want", game: "wheel" });
+  t.act("p0", { a: "start", game: "wheel" });
+  ok(want("p1") === undefined && want("p2") === "king", "the game starts: that wish came true, the other waits");
+  t.act("p0", { a: "end" });
+
+  clock += 1000;
+  let o = t.act("p1", { a: "poke", pid: "p2" });
+  ok(o.events.some((e) => e.k === "poke" && e.by === "p1" && e.pid === "p2") && !o.changed && !o.persist && o.soon, "a poke goes round and isn't worth a save of its own");
+  ok(!t.act("p1", { a: "poke", pid: "p2" }).events.length, "not ten a second");
+  clock += 1000;
+  ok(!t.act("p1", { a: "poke", pid: "p1" }).events.length && !t.act("p1", { a: "poke", pid: "gone" }).events.length, "not yourself, not nobody");
+
+  o = t.act("p0", { a: "turn", g: "king", f: 0.25, v: -3 });
+  ok(o.events[0]?.k === "turn" && !o.changed && !o.persist && !o.light && !o.soon, "the table turning is passed on and nothing is stored");
+  ok(!t.act("p0", { a: "turn", g: "king", f: 0.3, v: -3 }).events.length, "at most 25 a second");
+  clock += 1000;
+  ok(!t.act("p1", { a: "turn", g: "king", f: 0, v: 0 }).events.length, "only the host's hand");
+  ok(!t.act("p0", { a: "turn", g: "king", f: NaN, v: 0 }).events.length, "only numbers");
+});
+
+test("tonight's record: games, penalties, wins, whoever left since", () => {
+  const t = setup(3);
+  const night = () => t.eng.view("p0").night;
+  ok(!night(), "nothing yet");
+  t.act("p0", { a: "start", game: "king" });
+  clock += 5_000;
+  t.act("p0", { a: "end" });
+  ok(!night(), "opened by mistake: not a game");
+  t.act("p0", { a: "start", game: "dice" });
+  const d = t.eng.d;
+  d.play!.tally = { p1: 3, p2: 1 };
+  d.play!.won = { p0: 1 };
+  clock += 90_000;
+  ok(t.eng.view("p0").night === undefined, "not sent while a game is on");
+  t.act("p0", { a: "end" });
+  let n = night()!;
+  ok(n.games.length === 1 && n.games[0].g === "dice" && n.games[0].ms === 90_000, "one game, a minute and a half");
+  ok(n.last?.g === "dice" && n.last.pens.p1 === 3 && n.last.won.join() === "p0", "the last one, its penalties and its winner");
+  clock += 1000;
+  t.act("p2", { a: "react", r: "cheers" });
+  t.act("p2", { a: "poke", pid: "p1" });
+  t.act("p1", { a: "rename", name: "Bao" });
+  t.act("p2", { a: "leave" });
+  n = night()!;
+  const of = (id: string) => n.people.find((p) => p.id === id)!;
+  ok(of("p1").pens === 3 && of("p1").name === "Bao" && of("p0").won === 1, "each person's evening, by the name they have now");
+  ok(of("p2").reacts === 1 && of("p2").pokes === 1 && of("p2").games === 1, "someone who left is still in it");
+  t.act("p0", { a: "start", game: "wheel" });
+  clock += 30_000;
+  t.act("p0", { a: "start", game: "rogue" });
+  clock += 30_000;
+  t.act("p0", { a: "end" });
+  n = night()!;
+  ok(n.games.map((g) => g.g).join() === "dice,wheel,rogue" && of("p0").games === 3, "one game straight into the next counts too");
+});
+
 test("a player back on a phone the table doesn't know gets their own seat, not a second one", () => {
   const t = setup(3);
   t.eng.hello("ash", "Ashley", false);
@@ -3042,6 +3139,31 @@ test("limbo: lean to pass, miss and drink, last one wins", () => {
   t.advance(16_000);
   v = t.view<V<"limbo">>("p0");
   ok(v.phase === "end" && v.winner === "p1", "time up: p0 misses, p1 wins");
+});
+
+test("limbo: how someone looks is their own to pick, everyone sees it, and it stays for the next game", () => {
+  // (the clock and the dice put back after: tests further down count on where they were)
+  const seedWas = seed, clockWas = clock;
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "limbo" });
+  const looks = () => JSON.stringify(t.view<V<"limbo">>("p2").looks);
+  ok(looks() === "{}", "nobody has picked yet");
+  t.g("p1", "look", { n: 7 });
+  ok(looks() === '{"p1":7}', "p1 picks one, and p2's phone sees it");
+  for (const n of [-1, 3.5, 64, "9x", null, undefined]) t.g("p1", "look", { n });
+  ok(looks() === '{"p1":7}', `anything that isn't one of them is let go (${looks()})`);
+  t.g("p1", "look", { n: 4 });
+  for (const p of ["p0", "p1", "p2"]) t.g(p, "sensor", { on: true });
+  t.g("p0", "go");
+  countedIn(t);
+  t.g("p1", "pass", { deg: 25 });
+  t.g("p0", "fail");
+  t.g("p2", "fail");
+  ok(t.view<V<"limbo">>("p0").phase === "end", "a game played through");
+  t.g("p0", "again");
+  ok(looks() === '{"p1":4}', "and p1 still looks the way they picked");
+  seed = seedWas;
+  clock = clockWas;
 });
 
 test("limbo: the bar goes down to the floor, and there the slowest under it is out, so the game ends", () => {
@@ -7992,12 +8114,13 @@ test("just watching: the players are the ring and every list; a watcher is never
   ok(nothing(t.g("p2", "vote", { target: "p0" })), "likely: the watcher's vote changes nothing");
   t.g("p0", "vote", { target: "p2" });
   ok(t.view<V<"prompts">>("p0").answered.length === 0, "likely: nobody can vote for the watcher");
-  t.g("p0", "vote", { target: "p1" });
-  t.g("p1", "vote", { target: "p0" });
-  t.g("p3", "vote", { target: "p0" });
+  // (a card can be about one of them, "who'd let p1's secret slip", and then nobody can vote for that one: which card comes is up to the dice)
+  const about = t.view<V<"prompts">>("p0").who;
+  const [most, other] = ["p0", "p1", "p3"].filter((p) => p !== about);
+  for (const p of ["p0", "p1", "p3"]) t.g(p, "vote", { target: p === most ? other : most });
   const pv = t.view<V<"prompts">>("p0");
   const counts = pv.result?.counts ?? {};
-  ok(pv.phase === "reveal" && !("p2" in counts) && pv.result?.top?.join() === "p0", "likely: in once the three players voted, and only their votes count");
+  ok(pv.phase === "reveal" && !("p2" in counts) && pv.result?.top?.join() === most, "likely: in once the three players voted, and only their votes count");
   // 我从来没有: the watcher doesn't answer
   t.g("p0", "next");
   t.g("p0", "mode", { mode: "never" });
