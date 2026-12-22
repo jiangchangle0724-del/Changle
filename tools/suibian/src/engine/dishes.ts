@@ -1,6 +1,7 @@
 // What a place mainly serves, for the card's short intro ("主打：牛肉面、小笼包"). Only what its name
 // or its Google type says: a place called 台北牛肉面 does beef noodles, a ramen_restaurant does ramen.
 // Nothing is guessed for places whose name and type say nothing more than the cuisine.
+import { EVERYTHING } from "./cuisines";
 import type { CuisineId, Text } from "./types";
 
 export const DISHES: Record<string, Text> = {
@@ -244,6 +245,8 @@ export function dishesFor(name: string, types: readonly string[] = [], cuisine?:
     if (x && !found.includes(x)) found.push(x);
   };
   for (const [re, d] of BY_NAME) if (re.test(name)) add(d);
-  for (const t of types) if (BY_TYPE[t]) add(BY_TYPE[t]);
+  // Tagged with three kinds of dish or more, it mainly does none of them ("mainly seafood", at Earls).
+  const tagged = [...new Set(types.flatMap((t) => BY_TYPE[t] ?? []))];
+  if (tagged.length < 3 && !EVERYTHING.test(name)) tagged.forEach(add);
   return found.filter((d) => !(COVERS[d] ?? []).some((x) => found.includes(x))).slice(0, MAX_DISHES);
 }
