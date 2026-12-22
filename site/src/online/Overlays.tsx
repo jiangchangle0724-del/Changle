@@ -54,8 +54,8 @@ export function NetPenaltyLayer() {
   // nobody drinks when the table has its own penalty (or the game named one): they did it
   const doneMark = custom || pen.say ? ui("doneMark") : ui("drankMark");
 
-  // 流氓十三张 shows whoever it landed on, drinking, in place of the glass
-  const colors = room.playing === "rogue" && pen.kind !== "safe" ? tableColors(playersOf(room.seats)) : null;
+  // 流氓十三张 and 最佳称号 show whoever it landed on, drinking, in place of the glass
+  const colors = (room.playing === "rogue" || room.playing === "superlatives") && pen.kind !== "safe" ? tableColors(playersOf(room.seats)) : null;
   const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={custom || pen.say ? "wow" : "drink"} /> : undefined;
 
   const names = everyone ? (

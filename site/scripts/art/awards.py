@@ -307,6 +307,32 @@ def tomato():
     tube([(0, 0, 1.22), (0.02, 0, 1.40), (0.10, 0, 1.52)], 0.055, gr, bez=True); camera(26, 2.0, (0, 0, 0.72)); webp(shoot("tomato", 240, 240, 48), "tomato", 80)
 
 
+def splat():
+    """where the tomato landed: a glossy blot with arms and drops, pulp and seeds in the middle"""
+    reset(); people_light(); red = mat("spl", "#f0301f", rough=0.14, coat=1.0, sss=0.12); pulp = mat("pulp", "#ff6a45", rough=0.2, coat=1.0, sss=0.25); seed = mat("seed", "#ffe2a0", rough=0.3, coat=0.8)
+    rng = np.random.default_rng(12); arms = []; n = 11
+    for i in range(n):
+        a = 2 * math.pi * (i + 0.5 * rng.random()) / n; far = (0.62, 0.86, 0.70, 0.95)[i % 4] * (0.9 + 0.2 * rng.random()); arms.append((math.cos(a) * far, math.sin(a) * far, 0.055 + 0.05 * rng.random()))
+    drops = [(1.04, 0.42, 0.06), (-0.98, 0.62, 0.05), (0.62, -0.98, 0.07), (-0.72, -0.86, 0.045), (0.16, 1.05, 0.05)]
+
+    def blot(k, core, reach, r0):
+        def f(X, Y, Z):
+            soft = np.exp(-(np.sqrt(X ** 2 + Z ** 2) - core) / 0.075)
+            for x, z, r in arms:
+                x, z = x * reach, z * reach; t = np.clip((X * x + Z * z) / (x * x + z * z), 0, 1); d = np.sqrt((X - t * x) ** 2 + (Z - t * z) ** 2)
+                soft = soft + np.exp(-(d - (0.15 * (1 - t) + 0.045 * t)) / 0.05) + np.exp(-(np.sqrt((X - x) ** 2 + (Z - z) ** 2) - r * k) / 0.05)
+            flat = -0.06 * np.log(soft)
+            if k == 1.0:
+                for x, z, r in drops: flat = np.minimum(flat, np.sqrt((X - x) ** 2 + (Z - z) ** 2) - r)
+            return np.sqrt(np.maximum(flat + r0, 0) ** 2 + Y ** 2) - r0
+        return f
+    sdf_mesh(blot(1.0, 0.40, 1.0, 0.09), (-1.25, -0.2, -1.25), (1.25, 0.2, 1.25), 190, red, (0, 0, 1.5))
+    sdf_mesh(blot(0.4, 0.27, 0.50, 0.06), (-1.0, -0.12, -1.0), (1.0, 0.12, 1.0), 150, pulp, (0, -0.075, 1.5))
+    for i in range(7):
+        a = 2 * math.pi * i / 7 + 0.4; d = 0.13 + 0.14 * (i % 2); ball(0.036, (d * math.cos(a), -0.14, 1.5 + d * math.sin(a)), (0.8, 0.5, 1.35), seed)
+    front(2.5, 2.5, 1.5); webp(shoot("splat", 240, 240, 48), "splat", 82)
+
+
 def slipper():
     """a plastic house slipper, as thrown by mothers"""
     reset(); people_light(); sole = [(0.02, -1.02), (0.32, -0.92), (0.42, -0.62), (0.36, -0.20), (0.42, 0.22), (0.50, 0.62), (0.36, 0.96), (0.04, 1.06), (-0.29, 0.94), (-0.42, 0.58), (-0.38, 0.18), (-0.30, -0.22), (-0.34, -0.62), (-0.26, -0.92)]
@@ -332,7 +358,7 @@ def drape():
     front(4.3, 6.9, 0.02); webp(shoot("drape", 860, 1380, 48), "drape", 78)
 
 
-DRAWN = {"tomato": tomato, "slipper": slipper, "drape": drape, "sign": sign, "podium": podium, "halo": halo, "envelope": envelope, "stage": stage, "tall": lambda: theatre(True), "wide": lambda: theatre(False)}
+DRAWN = {"tomato": tomato, "splat": splat, "slipper": slipper, "drape": drape, "sign": sign, "podium": podium, "halo": halo, "envelope": envelope, "stage": stage, "tall": lambda: theatre(True), "wide": lambda: theatre(False)}
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

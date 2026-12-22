@@ -25,10 +25,12 @@ function useFit(ref: RefObject<HTMLElement | null>, words: string) {
     let gone = false;
     // the first sign of a visit is measured before its font is in
     void document.fonts?.ready.then(() => !gone && fit());
-    window.addEventListener("resize", fit);
+    // (a phone turned round, a sign made smaller for the envelope)
+    const seen = new ResizeObserver(fit);
+    seen.observe(el);
     return () => {
       gone = true;
-      window.removeEventListener("resize", fit);
+      seen.disconnect();
     };
   }, [ref, words]);
 }

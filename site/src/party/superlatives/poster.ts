@@ -224,7 +224,7 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
     ctx.shadowBlur = 0;
   } else {
     const n = cast.length;
-    const wide = n <= 4 ? n : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5;
+    const wide = n === 4 ? 2 : n <= 3 ? n : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5;
     const rows = Math.ceil(n / wide);
     const top = sy + sh * 0.94;
     const tall = lip - 22 - top;
@@ -237,13 +237,13 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
     const whyPx = Math.round(24 * small);
     const showWhy = rows < 3;
     const under = nameH + titlePx * 1.18 * 2 + (showWhy ? whyPx * 1.5 : 0) + 14;
-    // (the arms are up a tenth over the head, the trophies a fifth under the feet)
-    const d = Math.min(cell * 0.6, (rowH - under) / 1.36, 250);
+    // (the arms are up a tenth over the head, the trophies a third under the feet)
+    const d = Math.min(cell * 0.6, (rowH - under) / 1.48, 250);
     cast.forEach((s, i) => {
       const row = Math.floor(i / wide);
       const inRow = row === rows - 1 ? n - row * wide : wide;
       const x = WIDTH / 2 + (i - row * wide - (inRow - 1) / 2) * cell;
-      const block = d * 1.3 + under;
+      const block = d * 1.42 + under;
       const floor = top + rowH * row + (rowH - block) / 2 + d * 1.1 + (rows === 1 ? 40 : 0);
       if (p.best.includes(s.id) && won(s.id)) {
         // whoever took the most stands in a light of their own
@@ -266,8 +266,8 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
       const cup = d * (row4 > 3 ? 0.64 : 0.74);
       const apart = cup * 0.6;
       // (an eighth of the picture under the cup is empty)
-      if (trophy) for (let c = 0; c < row4; c++) ctx.drawImage(trophy, x + (c - (row4 - 1) / 2) * apart - cup / 2, floor + d * 0.2 - cup * 0.875, cup, cup);
-      let y = floor + d * 0.2 + 6;
+      if (trophy) for (let c = 0; c < row4; c++) ctx.drawImage(trophy, x + (c - (row4 - 1) / 2) * apart - cup / 2, floor + d * 0.32 - cup * 0.875, cup, cup);
+      let y = floor + d * 0.32 + 5;
       const name = fit(ctx, s.name, (px) => `800 ${px}px ${body}`, cell - 50, Math.round(29 * small), 18);
       const nw = ctx.measureText(name).width + 34 * small;
       ctx.fillStyle = AV_COLORS[s.color];

@@ -23,22 +23,3 @@ export function flavorOf({ winners, counts, voted, streak, name }: { winners: st
   if (sorted.length > 1 && sorted[0] - sorted[1] === 1) return { kind: "close", text: { zh: "一票险胜", en: "Won by a single vote" } };
   return null;
 }
-
-/** The winner's moment, every time. */
-export const SPEECH: T = { zh: "请发表获奖感言", en: "Acceptance speech, please" };
-
-/**
- * The mind reader of the night: whoever voted with the room most often (a vote for the winner is
- * a hit). Nobody, if nobody hit once; several, if they tie.
- */
-export function mindReader(hits: Record<string, number>, of: number): { ids: string[]; hits: number; of: number } | null {
-  const best = Math.max(0, ...Object.values(hits));
-  if (best < 1 || of < 1) return null;
-  return { ids: Object.keys(hits).filter((id) => hits[id] === best), hits: best, of };
-}
-
-/** The mind reader's line. */
-export const mindLine = (names: string[], hits: number, of: number): T => ({
-  zh: `读心术奖：${names.join("、")}，${of} 个奖猜中 ${hits} 个`,
-  en: `Mind reader: ${names.join(", ")}, called ${hits} of ${of}`,
-});

@@ -4,8 +4,8 @@ import { sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
 
 /** Which packs of titles are in play, in the settings sheet: at least one stays on; no 18+ in family mode. */
-export function Packs({ picked, onChange }: { picked: readonly Pack[]; onChange: (next: Pack[]) => void }) {
-  const { lang, family } = useStore();
+export function Packs({ picked, onChange, family }: { picked: readonly Pack[]; onChange: (next: Pack[]) => void; family: boolean }) {
+  const { lang } = useStore();
   const zh = lang === "zh";
   return (
     <Several

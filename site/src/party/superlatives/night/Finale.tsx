@@ -22,7 +22,8 @@ const FLASHES = [1.05, 1.5, 1.86];
  */
 export function Finale({ people, titles, awards, best, tr, onPick, quiet, label }: { people: Star[]; titles: Record<string, LastTitle>; awards: Record<string, unknown[]>; best: string[]; tr: (t: T) => string; onPick?: (id: string) => void; quiet?: boolean; label: string }) {
   const root = useRef<HTMLDivElement>(null);
-  const wide = across(people.length);
+  // (four stand two by two: larger, and the photograph is a square of people, not a line)
+  const wide = people.length === 4 ? 2 : across(people.length);
   /** on a screen wider than tall: one row up to eight, then two */
   const beside = people.length <= 8 ? people.length : Math.ceil(people.length / 2);
   useLayoutEffect(() => {
@@ -36,7 +37,7 @@ export function Finale({ people, titles, awards, best, tr, onPick, quiet, label 
     tl.fromTo(q(".aw-last-cups > *"), { y: -46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: "bounce.out", stagger: 0.035 }, 0.55);
     tl.fromTo(q(".aw-last-words"), { opacity: 0, y: -10, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: "back.out(2)", stagger: 0.07 }, FLASHES[2] + 0.1);
     return () => {
-      tl.progress(1);
+      tl.progress(1, true);
       tl.kill();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

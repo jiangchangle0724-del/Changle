@@ -16,8 +16,6 @@
   --aw-velvet: #8c1230;
   --aw-plum: #4a1030;
   --aw-slip: #fffaf0;
-  --aw-tomato: #e8301f;
-  --aw-pulp: #ff7a4d;
 }
 
 /* ------------------------------------------------------------------ the theatre */
@@ -92,6 +90,72 @@
 .game-screen:has(.aw) > .game-foot .btn-ghost,
 .aw-foot .btn-ghost {
   background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+}
+
+/* online: the name and the round in the top bar, the seconds beside it */
+.aw-head {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.aw-head > strong {
+  font: 800 var(--text-lg) / 1.15 var(--font-display);
+}
+.aw-head.is-en > strong {
+  font-size: var(--text-md);
+}
+.aw-head > small {
+  color: var(--gel);
+  font: 800 var(--text-xs) / 1.2 var(--font-text);
+}
+.aw-head b {
+  margin-left: var(--space-2);
+  color: var(--color-text);
+}
+.aw-head .is-late {
+  color: var(--color-danger);
+}
+/* online: the theatre and its foot fill the screen between them */
+.net-body:has(> .aw) {
+  gap: 0;
+  padding: 0;
+}
+.net-body:has(> .aw)::after {
+  content: none;
+}
+.net-body > .aw {
+  flex: 1 0 auto;
+}
+/* (always as tall as its one row of buttons: the people over it don't move when one comes) */
+.net-body > .aw-foot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(84px + var(--safe-bottom));
+  margin-top: 0;
+}
+.aw-foot .net-wait,
+.aw-foot-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-align: center;
+}
+/* (the host's button says the winner's name: not before they land) */
+.aw[data-scene="win"] ~ .aw-foot > * {
+  animation: aw-fade var(--dur-enter) var(--ease-out) 0.66s both;
+}
+.aw-foot-note.is-loud {
+  color: var(--aw-lamp, var(--color-text));
+  font-size: var(--text-lg);
 }
 
 /* two lamps, slow; they meet on the winner */
@@ -299,6 +363,13 @@
   justify-content: center;
   gap: var(--space-2);
   margin-top: calc(-1 * var(--space-1));
+  /* (once the sign they hang from is down) */
+  animation: aw-fade var(--dur-enter) var(--ease-out) 0.72s both;
+}
+@keyframes aw-fade {
+  from {
+    opacity: 0;
+  }
 }
 .aw-tags .btn {
   min-height: var(--tap);
@@ -309,6 +380,7 @@
 
 /* ------------------------------------------------------------------ the cast */
 .aw-cast {
+  --across: var(--up);
   --cell: calc(var(--room) / var(--across));
   /* how tall each of them stands, head to foot */
   --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 27) / var(--rows)), 96px);
@@ -384,9 +456,6 @@
   }
 }
 .aw-name {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
   max-width: calc(100% - var(--space-1));
   margin-top: 2px;
   padding: 3px 11px 4px;
@@ -394,22 +463,40 @@
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--color-bg) 82%, transparent);
   font: 800 var(--text-sm) / 1.25 var(--font-text);
+  text-overflow: ellipsis;
   white-space: nowrap;
   transition:
     background-color var(--dur-enter),
     color var(--dur-enter);
 }
-.aw-name > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .aw-name.is-long {
   padding-inline: 7px;
   font-size: var(--text-xs);
 }
-.aw-name > svg {
-  flex: none;
-  color: var(--color-success);
+/* a tick over the shoulder of whoever has voted */
+.aw-done {
+  position: absolute;
+  left: calc(50% + var(--d) * 0.24);
+  top: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: max(20px, calc(var(--d) * 0.3));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-success);
+  color: var(--color-on-accent);
+  animation: aw-ticked 0.4s var(--ease-pop) both;
+}
+.aw-done > svg {
+  width: 64%;
+  height: 64%;
+}
+@keyframes aw-ticked {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
 }
 button.aw-star {
   -webkit-tap-highlight-color: transparent;
@@ -609,7 +696,9 @@ button.aw-star:disabled {
   max-width: 100%;
   margin: calc(-1 * var(--space-2)) 0 0;
   overflow: hidden;
-  font: 800 clamp(2rem, calc(var(--vw) * 11.5), 3.25rem) / 1.12 var(--font-display);
+  /* (a long name smaller, so that it stands on one line: 0.74 of its size is as wide as a letter gets) */
+  --most: clamp(2rem, calc(var(--vw) * 11.5), 3.25rem);
+  font: 800 max(1.375rem, min(var(--most), calc(var(--room) / (var(--wide, 6) * 0.74)))) / 1.12 var(--font-display);
   letter-spacing: -0.02em;
   text-align: center;
   text-shadow: 0 4px 22px var(--color-bg);
@@ -617,7 +706,7 @@ button.aw-star:disabled {
   overflow-wrap: anywhere;
 }
 .aw-winner:not([data-n="1"]) .aw-win-name {
-  font-size: clamp(1.5rem, calc(var(--vw) * 7.5), 2.25rem);
+  --most: clamp(1.5rem, calc(var(--vw) * 7.5), 2.25rem);
 }
 /* what they won, on a gold band */
 .aw-ribbon {
@@ -663,6 +752,14 @@ button.aw-star:disabled {
   z-index: 3;
   margin-top: var(--space-2);
 }
+/* on your own phone the whole stage is yours to throw at */
+.aw-pad {
+  position: absolute;
+  inset: 0 0 60px;
+  z-index: 3;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 .aw-house-hint {
   margin: 0;
   color: var(--aw-lamp);
@@ -679,6 +776,11 @@ button.aw-star:disabled {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  /* (a row holds as many as it was counted for, and the next one starts) */
+  max-width: calc(var(--n) * var(--fan) + 1px);
+  margin-inline: auto;
+}
+.aw-house {
   margin-inline: calc(-1 * var(--gutter) + 4px);
 }
 .aw-fan {
@@ -768,26 +870,14 @@ button.aw-star:disabled {
   top: 0;
   aspect-ratio: 1;
   height: auto;
-  translate: -50% -50%;
   will-change: transform;
 }
 .aw-splat {
   position: absolute;
   left: 0;
   top: 0;
+  height: auto;
   aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 58% 42% 52% 48% / 46% 56% 44% 54%;
-  background:
-    radial-gradient(circle at 40% 34%, var(--aw-lamp) 0 3%, transparent 4%),
-    radial-gradient(circle at 60% 44%, var(--aw-lamp) 0 3%, transparent 4%),
-    radial-gradient(circle at 44% 62%, var(--aw-lamp) 0 3%, transparent 4%),
-    radial-gradient(circle at 50% 50%, var(--aw-pulp) 0 27%, transparent 34%),
-    radial-gradient(circle at 50% 50%, var(--aw-tomato) 0 44%, transparent 45%),
-    radial-gradient(circle at 12% 40%, var(--aw-tomato) 0 10%, transparent 11%),
-    radial-gradient(circle at 84% 24%, var(--aw-tomato) 0 11%, transparent 12%),
-    radial-gradient(circle at 78% 84%, var(--aw-tomato) 0 9%, transparent 10%),
-    radial-gradient(circle at 26% 88%, var(--aw-tomato) 0 12%, transparent 13%);
 }
 
 /* ------------------------------------------------------------------ the envelope */
@@ -1082,6 +1172,10 @@ button.aw-star:disabled {
     0 6px 0 var(--aw-velvet),
     0 18px 40px color-mix(in oklab, var(--aw-ink) 70%, transparent);
 }
+/* (the mark stands at the left of its own square: without this the word looks pushed to the left) */
+.aw-count-word.zh-display {
+  padding-left: 0.56em;
+}
 .aw-count-word.en-display {
   font-size: clamp(3.5rem, 20vw, 7rem);
 }
@@ -1122,7 +1216,8 @@ button.aw-star:disabled {
   max-width: 100%;
   margin: 0;
   overflow: hidden;
-  font: 800 clamp(2.25rem, calc(var(--vw) * 13), 3.5rem) / 1.1 var(--font-display);
+  --most: clamp(2.25rem, calc(var(--vw) * 13), 3.5rem);
+  font: 800 max(1.375rem, min(var(--most), calc(var(--room) / (var(--wide, 6) * 0.74)))) / 1.1 var(--font-display);
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   text-shadow: 0 4px 24px color-mix(in oklab, var(--color-bg) 80%, transparent);
@@ -1235,6 +1330,14 @@ button.aw-star:disabled {
   }
 }
 
+/* one row of people leaves the sign room to be larger */
+.aw:has(.aw-cast[data-rows="1"]) .aw-cast {
+  --d: min(calc(var(--cell) * 0.78), calc(var(--vh) * 24), 110px);
+}
+.aw:has(.aw-finale[data-rows="1"]) .aw-sign.is-small {
+  width: min(82%, calc(var(--vh) * 40), 320px);
+}
+
 /* a phone in Safari, its bars showing: the sign and the people give up a little of their height */
 @media (max-height: 720px) and (max-aspect-ratio: 7/10) {
   .aw-sign:not(.is-small) {
@@ -1245,6 +1348,12 @@ button.aw-star:disabled {
   }
   .aw-cast {
     --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 24) / var(--rows)), 96px);
+  }
+  .aw-finale:is([data-rows="3"], [data-rows="4"]) {
+    --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 8.4), 80px);
+  }
+  .aw[data-scene]:has(.aw-cast[data-rows="1"]) .aw-sign:not(.is-small) {
+    width: min(100%, calc(var(--vh) * 47), 380px);
   }
   .aw-ask {
     margin: var(--space-1) 0;
@@ -1258,6 +1367,8 @@ button.aw-star:disabled {
   .aw-doll > .aw-blink,
   .aw-win-arm > img,
   .aw-fan,
+  .aw-tags,
+  .aw-done,
   .aw-env-hint > svg,
   .aw-star.is-on .aw-doll {
     animation: none;
@@ -1328,8 +1439,8 @@ button.aw-last:active .aw-last-doll {
 .aw-last-cups {
   position: absolute;
   left: 50%;
-  /* (an eighth of the picture under the cup is empty) */
-  bottom: calc(var(--d) * -0.29);
+  /* (an eighth of the picture under the cup is empty; the rim comes up to their chin, not over their smile) */
+  bottom: calc(var(--d) * -0.41);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1375,7 +1486,7 @@ button.aw-last:active .aw-last-doll {
   align-items: center;
   gap: 1px;
   width: 100%;
-  margin-top: calc(var(--d) * 0.2 + 2px);
+  margin-top: calc(var(--d) * 0.32 + 1px);
 }
 .aw-last-name {
   max-width: 100%;
@@ -1539,7 +1650,7 @@ button.aw-last:active .aw-last-doll {
   }
   .aw-win-name {
     margin-top: 0;
-    font-size: clamp(2rem, calc(var(--vh) * 12), 3.25rem);
+    --most: clamp(2rem, calc(var(--vh) * 12), 3.25rem);
   }
   .aw > .aw-house {
     grid-row: 1;
@@ -1547,6 +1658,9 @@ button.aw-last:active .aw-last-doll {
   }
   .aw-house-row {
     --fan: min(62px, calc(var(--room) / var(--n)));
+    margin-inline: auto;
+  }
+  .aw > .aw-house {
     margin-inline: 0;
   }
   .aw-fan {

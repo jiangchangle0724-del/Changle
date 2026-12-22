@@ -5,7 +5,7 @@ import { gsap, reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
 import type { SeatView } from "../../../shared/protocol";
 import { armArt, piece, winArt } from "../art";
-import type { Star } from "./Cast";
+import { widthOf, type Star } from "./Cast";
 import { Words } from "./Words";
 import { play, type Thrown } from "../sounds";
 import "./night.css";
@@ -47,11 +47,13 @@ export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: str
       const t = window.setTimeout(land, 0);
       return () => window.clearTimeout(t);
     }
+    /** from over the top of the screen, however small they stand */
+    const high = (el.querySelector<HTMLElement>(".aw-win-scene")?.offsetHeight ?? 400) * 1.6;
     const tl = gsap.timeline();
     tl.fromTo(q(".aw-ring"), { scale: 0.55, opacity: 0, rotate: -24 }, { scale: 1, opacity: 1, rotate: 0, duration: 0.62, ease: "back.out(1.5)" }, 0)
       .fromTo(q(".aw-podium"), { yPercent: 46, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.42 }, 0)
       // falling, faster and faster; flat for a moment; then up on its feet
-      .fromTo(q(".aw-win-fall"), { yPercent: -150 }, { yPercent: 0, duration: LAND - 0.08, ease: "power2.in", stagger: 0.07 }, 0.08)
+      .fromTo(q(".aw-win-fall"), { y: -high }, { y: 0, duration: LAND - 0.08, ease: "power2.in", stagger: 0.07 }, 0.08)
       .fromTo(q(".aw-win-body"), { scaleX: 0.9, scaleY: 1.12 }, { scaleX: 1.2, scaleY: 0.72, duration: 0.09, ease: "power1.out", stagger: 0.07 }, LAND)
       .to(q(".aw-win-body"), { scaleX: 1, scaleY: 1, duration: 0.9, ease: "elastic.out(1.1, 0.34)", stagger: 0.07 }, LAND + 0.09)
       .call(land, [], LAND)
@@ -62,7 +64,8 @@ export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: str
       .fromTo(q(".aw-said"), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3 }, LAND + 0.5)
       .add(() => el.classList.add("is-up"), LAND + 0.8);
     return () => {
-      tl.progress(1);
+      // (left before the landing: nothing of it goes off late)
+      tl.progress(1, true);
       tl.kill();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,7 +124,9 @@ export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: str
           ))}
         </span>
       </div>
-      <p className="aw-win-name">{names}</p>
+      <p className="aw-win-name" style={{ "--wide": widthOf(names) } as CSSProperties}>
+        {names}
+      </p>
       <p className="aw-ribbon">
         <Words>{title}</Words>
       </p>

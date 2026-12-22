@@ -1,565 +1,309 @@
 /*
- * 最佳称号 on the big screen (party/superlatives/TvSuper.tsx): an awards night in the tangerine
- * gel. A gold plaque for the award, the nominees standing on the stage, a spotlight and a sash
- * for the winner, the podium at the ceremony.
+ * 最佳称号 on the big screen (src/party/superlatives/TvSuper.tsx): the phones' little theatre
+ * (party/superlatives/night/night.css) on its wide stage, on the 1600x900 canvas. Everything here is where
+ * things stand and how large they are: the pieces measure themselves against --vw and --vh, which this
+ * canvas says for itself. Nothing smaller than 22px (tv-show.css).
  */
-
-.tvs {
-  --gold: #ffcf5a;
-  --gold-hi: #fff1b8;
-  --gold-lo: #b9861d;
-  --gold-mid: #e2a92c;
-  --gold-shine: #fff4c4;
-  --gold-ink: #5a3a08;
-  --beam: #fff1c9;
-  --sash: #7a1530;
-  --wood: #2b1a14;
-  --wood-dark: #1a1022;
-}
-
-/* gold dust on the back wall */
-.tvx-room > .tvs-glitter {
-  inset: 0 0 30% 0;
-  background-image:
-    radial-gradient(2px 2px at 12% 18%, color-mix(in oklab, var(--gold) 80%, transparent), transparent),
-    radial-gradient(1.5px 1.5px at 27% 42%, color-mix(in oklab, var(--gold-hi) 70%, transparent), transparent),
-    radial-gradient(2.5px 2.5px at 44% 12%, color-mix(in oklab, var(--gold) 70%, transparent), transparent),
-    radial-gradient(1.5px 1.5px at 63% 33%, color-mix(in oklab, var(--gold-hi) 70%, transparent), transparent),
-    radial-gradient(2px 2px at 78% 16%, color-mix(in oklab, var(--gold) 80%, transparent), transparent),
-    radial-gradient(1.5px 1.5px at 90% 46%, color-mix(in oklab, var(--gold-hi) 60%, transparent), transparent);
-  background-size: 420px 300px;
-  opacity: 0.7;
-  animation: tvs-dust 18s linear infinite;
-}
-@keyframes tvs-dust {
-  to {
-    background-position: 0 300px;
-  }
-}
-
-/* ---------- the vote ---------- */
-.tvs-vote {
+.aw.is-tv {
   position: absolute;
-  inset: 132px 40px 110px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-}
-.tvs-plaque-wrap {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  padding-top: 40px;
-  perspective: 1100px;
-}
-.tvs-plaque {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 820px;
-  max-width: min(1240px, 100%);
-  padding: 62px 80px 30px;
-  border-radius: 28px;
-  background:
-    radial-gradient(80% 120% at 50% 0%, color-mix(in oklab, var(--gel) 22%, transparent) 0%, transparent 70%),
-    linear-gradient(180deg, var(--wood) 0%, var(--wood-dark) 100%);
-  box-shadow:
-    0 0 0 3px var(--gold),
-    0 0 0 10px color-mix(in oklab, var(--gold) 16%, transparent),
-    0 34px 80px -30px var(--gel);
-  text-align: center;
-  transform-origin: 50% 0;
-}
-.tvs-plaque .tvx-bi {
-  align-items: center;
-}
-.tvs-plaque .tvx-bi {
-  font-size: 66px;
-}
-.tvs-plaque .tvx-bi-main {
-  color: var(--tvx-light);
-  text-shadow: 0 0 30px color-mix(in oklab, var(--gel) 45%, transparent);
-}
-/* the game's own trophy, standing on the plaque's top edge */
-.tvs-trophy {
-  position: absolute;
-  top: -148px;
-  left: 50%;
-  width: 230px;
-  height: 230px;
-  margin-left: -115px;
-  filter: drop-shadow(0 0 34px color-mix(in oklab, var(--gold) 55%, transparent));
-}
-.tvs-trophy img {
-  width: 100%;
-  height: 100%;
-}
-.tvs-own {
-  display: inline-flex;
-  align-items: center;
-  align-self: center;
-  gap: 8px;
-  margin-top: 4px;
-  padding: 4px 16px 5px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--gel) 20%, transparent);
-  color: var(--moon);
-  font-size: 24px;
-  font-weight: 700;
-}
-.tvs-ask {
-  display: flex;
-  align-items: center;
-  gap: 26px;
+  inset: 0;
+  z-index: 0;
   margin: 0;
-  font-size: 34px;
-  font-weight: 800;
+  /* (everyone stands clear of the table's code in the corner, tv/moments.tsx) */
+  padding: 88px 60px 132px;
+  --gutter: 60px;
+  --vw: 16px;
+  --vh: 9px;
+  --room: 1480px;
+  --aw-w: 1600px;
+  --aw-h: 900px;
+  --aw-lip: 0;
+  --aw-foot: 0px;
+}
+.aw.is-tv :is(.aw-set, .aw-drapes, .aw-paper, .aw-flash),
+.aw.is-tv::before {
+  position: absolute;
+}
+.aw.is-tv .aw-stage {
+  bottom: 0;
+}
+.aw.is-tv .aw-beam {
+  width: 560px;
+}
+/* (the frame's own room is behind this one; its bar is over it) */
+.tvs .tvx-room {
+  visibility: hidden;
+}
+
+/* ---------- the sign and the people under it ---------- */
+.aw.is-tv .aw-sign {
+  width: 620px;
+  margin-top: -34px;
+}
+.aw.is-tv .aw-sign.is-small {
+  width: 400px;
+}
+.aw.is-tv .aw-sign-second {
+  font-size: max(22px, 4.1cqw);
+}
+.aw.is-tv .aw-ask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin: 10px 0 0;
+  font-size: 36px;
 }
 .tvs-count {
-  padding: 6px 22px 8px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--dusk-2) 90%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 50%, transparent);
-  font-family: var(--font-display);
-  font-size: 34px;
+  padding: 2px 20px 4px;
+  border-radius: var(--r-pill);
+  background: var(--aw-gold);
+  color: var(--aw-ink);
+  font: 800 34px / 1.25 var(--font-display);
+  text-shadow: none;
 }
-.tvs-count b {
-  color: var(--gel);
-  font-size: 44px;
+.aw.is-tv .aw-cast {
+  --across: var(--beside);
+  --cell: min(250px, calc(var(--room) / var(--across)));
+  --d: min(calc(var(--cell) * 0.78), 178px);
+  gap: 8px 0;
 }
-.tvs-count small {
-  font-family: var(--font-text);
-  color: var(--haze);
+/* (nine or more stand in two rows, smaller) */
+.aw.is-tv .aw-cast:has(> :nth-child(9)) {
+  --d: 104px;
+}
+.aw.is-tv :is(.aw-star, .aw-last-cell) {
+  width: var(--cell);
+}
+.aw.is-tv:has(.aw-cast > :nth-child(9)) .aw-sign:not(.is-small) {
+  width: 470px;
+}
+.aw.is-tv .aw-star {
+  padding: 0;
+}
+.aw.is-tv .aw-name {
+  gap: 8px;
+  margin-top: 4px;
+  padding: 4px 18px 6px;
   font-size: 26px;
+}
+.aw.is-tv .aw-name.is-long {
+  padding-inline: 12px;
+  font-size: 22px;
 }
 
-/* ---------- the reveal ---------- */
-.tvs-reveal {
-  position: absolute;
-  inset: 0;
-}
-.tvs-goes {
-  position: absolute;
-  top: 138px;
-  left: 60px;
-  width: 940px;
-  margin: 0;
-  color: var(--haze);
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 800;
-  text-align: center;
-}
-.tvs-spot {
-  --fig-h: 350px;
-  position: absolute;
-  left: 60px;
-  width: 940px;
-  top: 200px;
-  bottom: 196px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 40px;
-  isolation: isolate;
-}
-.tvs-spot.is-many {
-  --fig-h: 290px;
-}
-.tvs-spot.n3 {
-  --fig-h: 250px;
-}
-.tvs-beam {
-  position: absolute;
-  left: 50%;
-  bottom: 36px;
-  width: 760px;
-  height: 760px;
-  margin-left: -380px;
-  background: linear-gradient(to bottom, color-mix(in oklab, var(--beam) 2%, transparent) 0%, color-mix(in oklab, var(--beam) 16%, transparent) 55%, color-mix(in oklab, var(--gold-hi) 30%, transparent) 100%);
-  clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 2%, black 24%, black 76%, transparent 98%);
-  mask-image: linear-gradient(90deg, transparent 2%, black 24%, black 76%, transparent 98%);
-  transform-origin: 50% 0;
-  z-index: -1;
-}
-.tvs-beam::after {
-  content: "";
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -40px;
-  height: 90px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--gold) 60%, transparent), transparent);
-}
-.tvs-winner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-}
-.tvs-winner-fig {
-  position: relative;
-  display: block;
-  width: fit-content;
-  height: var(--fig-h);
-}
-.tvs-sash {
-  position: absolute;
-  left: 20%;
-  top: 52%;
-  width: 64%;
-  height: calc(var(--fig-h) * 0.065);
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--gold), var(--gold-hi) 50%, var(--gold-mid));
-  transform: rotate(-28deg);
-  box-shadow: 0 3px 6px color-mix(in oklab, var(--tvx-ink) 35%, transparent);
-}
-.tvs-medal {
-  position: absolute;
-  left: 50%;
-  top: 62%;
-  width: calc(var(--fig-h) * 0.11);
-  aspect-ratio: 1;
-  margin-left: calc(var(--fig-h) * -0.055);
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, var(--gold-shine), var(--gold) 55%, var(--gold-lo));
-  box-shadow:
-    0 0 0 3px var(--sash),
-    0 4px 8px color-mix(in oklab, var(--tvx-ink) 45%, transparent);
-}
-.tvs-winner-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  max-width: 900px;
-  font-family: var(--font-display);
-  font-size: 64px;
-  font-weight: 900;
-  line-height: 1.05;
-  color: var(--tvx-light);
-  text-shadow: 0 0 30px color-mix(in oklab, var(--gel) 70%, transparent);
-  white-space: nowrap;
-}
-.tvs-spot.is-many .tvs-winner-name {
-  font-size: 44px;
-}
-.tvs-winner-name svg {
-  color: var(--gold);
-  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--gold) 80%, transparent));
-}
-.tvs-title-won {
-  position: absolute;
-  left: 60px;
-  width: 940px;
-  bottom: 118px;
-  margin: 0;
-  color: var(--gold);
-  font-family: var(--font-display);
-  font-size: 38px;
-  font-weight: 800;
-  text-align: center;
-  text-wrap: balance;
-}
-.tvs-votes {
-  position: absolute;
-  top: 190px;
-  right: 60px;
-  max-height: 560px;
-  width: 520px;
-  padding: 26px 28px;
-  overflow: hidden;
-  border-radius: 30px;
-  background: color-mix(in oklab, var(--dusk) 88%, transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--line-soft),
-    0 30px 60px -30px var(--tvx-ink);
-}
-.tvs-votes h2 {
-  margin: 0 0 18px;
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 800;
-}
-.tvs-votes ul {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.tvs-vote-row {
-  display: grid;
-  grid-template-columns: 50px minmax(0, 150px) 1fr auto;
-  align-items: center;
-  gap: 14px;
-}
-.tvs-vote-name {
-  overflow: hidden;
-  font-size: 26px;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tvs-vote-track {
-  height: 18px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--tvx-light) 6%, transparent);
-}
-.tvs-vote-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--gel) 55%, var(--dusk-3));
-  transform-origin: 0 50%;
-}
-.tvs-vote-row.is-top .tvs-vote-fill {
-  background: linear-gradient(90deg, var(--gel), var(--gold));
-  box-shadow: 0 0 18px -2px var(--gel);
-}
-.tvs-vote-n {
-  min-width: 40px;
-  font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 800;
-  text-align: right;
-}
-
-/* ---------- the ceremony ---------- */
-.tvs-ceremony {
-  position: absolute;
-  inset: 0;
-}
-.tvs-ceremony-title {
-  position: absolute;
-  top: 118px;
-  left: 40px;
-  width: 920px;
-  margin: 0;
-  text-align: center;
-}
-.tvs-ceremony-title .tvx-bi {
-  align-items: center;
-}
-.tvs-ceremony-title .tvx-bi {
-  font-size: 58px;
-}
-.tvs-ceremony-title .tvx-bi-main {
-  color: var(--tvx-light);
-  text-shadow: 0 0 30px color-mix(in oklab, var(--gel) 60%, transparent);
-}
-.tvs-podium {
-  position: absolute;
-  left: 40px;
-  width: 920px;
-  bottom: 108px;
-}
-.tvs-podium .tvx-place {
-  --fig-h: 176px;
-  width: 250px;
-}
-.tvs-podium .tvx-place[data-rank="1"] {
-  --fig-h: 206px;
-}
-.tvs-podium .tvx-place[data-rank="1"] .tvx-step {
-  height: 120px;
-}
-.tvs-podium .tvx-place[data-rank="2"] .tvx-step {
-  height: 88px;
-}
-.tvs-podium .tvx-place[data-rank="3"] .tvx-step {
-  height: 64px;
-}
-.tvs-podium .tvx-step b {
-  font-size: 44px;
-}
-.tvs-honours {
-  position: absolute;
-  top: 150px;
-  right: 60px;
-  bottom: 130px;
-  width: 560px;
-  padding: 26px 28px;
-  overflow: hidden;
-  border-radius: 30px;
-  background: color-mix(in oklab, var(--dusk) 88%, transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--line-soft),
-    0 30px 60px -30px var(--tvx-ink);
-  -webkit-mask-image: linear-gradient(to bottom, black 88%, transparent);
-  mask-image: linear-gradient(to bottom, black 88%, transparent);
-}
-.tvs-honours h2 {
-  margin: 0 0 16px;
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 800;
-}
-.tvs-honours ul {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.tvs-honours li {
-  display: grid;
-  grid-template-columns: 46px 1fr;
-  grid-template-areas:
-    "face name"
-    "face list";
-  align-items: center;
-  column-gap: 14px;
-  row-gap: 6px;
-}
-.tvs-honours li > :first-child {
-  grid-area: face;
-  align-self: start;
-}
-.tvs-honour-name {
-  grid-area: name;
-  font-size: 26px;
-  font-weight: 800;
-}
-.tvs-honour-list {
-  grid-area: list;
-  display: flex;
-  flex-wrap: wrap;
+/* ---------- before the show ---------- */
+.tvs-wait {
+  justify-content: flex-start;
   gap: 8px;
 }
-.tvs-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 5px 14px 6px 10px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--gel) 20%, var(--dusk-2));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gel) 40%, transparent);
-  font-size: 22px;
-  font-weight: 700;
-}
-.tvs-chip svg {
+.tvs-wait > * {
   flex: none;
-  color: var(--gold);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .tvx-room > .tvs-glitter {
-    animation: none;
-  }
+.tvs-cup {
+  width: 330px;
+  height: 306px;
 }
-
-/* ------------------------------------------------------------------ the setup: the packs lighting up */
-.tvs-setup {
-  justify-content: flex-start;
-  gap: 34px;
+/* (two rows of people under it) */
+.tvs-wait:has(.aw-cast > :nth-child(9)) .tvs-cup {
+  width: 230px;
+  height: 212px;
 }
-.tvs-packs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 16px 18px;
-  max-width: 1400px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.tvs-cup img {
+  width: 100%;
+  height: auto;
 }
-.tvs-packs li {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 30px 14px 26px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--dusk-2) 80%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--haze) 30%, transparent);
-  opacity: 0.45;
-  font-size: 30px;
-  font-weight: 800;
-  transition: opacity var(--dur-enter), background-color var(--dur-enter), box-shadow var(--dur-enter);
+.aw.is-tv .aw-pass-name.is-wide {
+  font-size: 78px;
 }
-.tvs-packs li.is-on {
-  opacity: 1;
-  background: color-mix(in oklab, var(--gel) 24%, var(--dusk-2));
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gold) 70%, transparent);
+.aw.is-tv .aw-pass-note {
+  padding: 8px 28px 10px;
+  font-size: 28px;
 }
-.tvs-packs li svg {
-  flex: none;
-  color: var(--gold);
-}
-.tvs-packs .tvx-bi-sub {
-  font-size: 18px;
-}
-.tvs-setup .tvx-lineup {
+.aw.is-tv .tvs-wait .aw-cast {
+  width: 100%;
   margin-top: auto;
 }
 
-/* under the title won: what the vote said (a tie, a streak, every vote, one vote in it) */
-.tvs-flavor {
+/* ---------- the envelope, and whose hands it is in ---------- */
+.aw.is-tv .aw-env {
+  margin-bottom: -40px;
+  padding-bottom: 0;
+}
+.aw.is-tv .aw-env-body {
+  width: 520px;
+}
+.tvs-host {
   position: absolute;
-  left: 60px;
-  width: 940px;
-  bottom: 62px;
-  margin: 0;
-  font-size: 30px;
-  font-weight: 800;
-  color: var(--moon);
-  text-align: center;
-}
-.tvs-flavor.is-unanimous {
-  color: var(--gold);
-}
-/* the mind reader of the night, above the honours */
-.tvs-mind {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 18px;
-  padding: 12px 18px;
-  border-radius: 18px;
-  background: color-mix(in oklab, var(--gel) 18%, var(--dusk-2));
-  font-size: 24px;
-  font-weight: 700;
-}
-.tvs-mind svg {
-  flex: none;
-  color: var(--gold);
-}
-
-/* ------------------------------------------------------------------ paranoia: the name called out */
-.tvs-whisper {
-  gap: 14px;
-}
-.tvs-whisper .tvs-plaque {
-  padding-top: 54px;
-  padding-bottom: 22px;
-}
-.tvs-dare {
+  left: 150px;
+  bottom: 132px;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
 }
-.tvs-says {
-  margin: 0;
-  font-size: 32px;
-  font-weight: 700;
-  color: var(--haze);
+.tvs-host .aw-doll {
+  --d: 210px;
 }
-.tvs-named {
+.tvs-host p {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 22px;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 84px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--gold);
+  text-shadow: 0 2px 16px var(--color-bg);
+}
+.tvs-host small {
+  color: var(--aw-lamp);
+  font: 700 26px / 1.3 var(--font-text);
+}
+.tvs-host strong {
+  font: 800 52px / 1.1 var(--font-display);
+}
+
+/* ---------- the winner on the left, what they won on the right, the house along the front ---------- */
+.aw.is-tv .aw-winner {
+  display: grid;
+  grid-template-columns: 720px minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto auto 1fr;
+  justify-items: center;
+  column-gap: 40px;
+  min-height: 0;
+}
+.aw.is-tv .aw-win-scene.aw-win-scene {
+  grid-row: 1 / -1;
+  align-self: center;
+  width: 610px;
+}
+.aw.is-tv .aw-winner > :not(.aw-win-scene) {
+  grid-column: 2;
+}
+.aw.is-tv .aw-win-name {
+  grid-row: 2;
+  margin: 0;
+  --most: 128px;
+  --room: 700px;
+}
+.aw.is-tv .aw-winner:not([data-n="1"]) .aw-win-name {
+  --most: 72px;
+}
+.aw.is-tv .aw-ribbon {
+  grid-row: 3;
+  margin-top: 18px;
+  padding: 12px 40px 15px;
+  border-radius: 18px;
+  font-size: 46px;
+}
+.aw.is-tv .aw-said {
+  grid-row: 4;
+  gap: 8px 24px;
+  margin-top: 22px;
+  font-size: 30px;
+}
+.aw.is-tv .aw-flavor {
+  padding: 4px 22px 7px;
+}
+.aw.is-tv .aw-house {
+  position: absolute;
+  inset: auto 300px 0 60px;
+  margin: 0;
+}
+.aw.is-tv .aw-house-row {
+  --fan: min(150px, calc(1240px / var(--n)));
+}
+.aw.is-tv .aw-house[data-rows="2"] .aw-house-row {
+  --fan: min(130px, calc(1240px / var(--n)));
+}
+.aw.is-tv .aw-house .aw-fan {
+  height: 128px;
+}
+.aw.is-tv .aw-house[data-rows="2"] .aw-fan {
+  height: 92px;
+}
+.aw.is-tv .aw-back-name {
+  bottom: 18%;
+  font-size: 25px;
+}
+.aw.is-tv .aw-house[data-rows="2"] .aw-back-name {
+  font-size: 22px;
+}
+.aw.is-tv .aw-back-n {
+  top: -26px;
+  font-size: 40px;
+}
+
+/* ---------- 偷偷问: the sign on the left, whoever it is about on the right ---------- */
+.aw.is-tv:has(.aw-named) {
+  display: grid;
+  grid-template-columns: 720px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 40px;
+}
+.aw.is-tv:has(.aw-named) .aw-sign {
+  justify-self: center;
+  width: 660px;
+}
+.aw.is-tv .aw-named {
+  flex: none;
+  justify-content: center;
+}
+.aw.is-tv .aw-pass-lead {
+  font-size: 34px;
+}
+.aw.is-tv .aw-named .aw-pass-name {
+  --most: 110px;
+  --room: 700px;
+}
+.aw.is-tv .aw-named .aw-doll {
+  --d: 250px;
+  margin: 30px 0 20px;
+}
+
+/* ---------- the photograph ---------- */
+.aw.is-tv .aw-finale {
+  --across: var(--beside);
+  --cell: min(330px, calc(var(--room) / var(--across)));
+  --d: min(calc(var(--cell) * 0.62), 180px);
+  gap: 18px 0;
+  margin: auto 0 0;
+  padding: 0;
+}
+.aw.is-tv .aw-finale[data-beside="2"] {
+  --d: 104px;
+}
+.aw.is-tv:has(.aw-finale[data-beside="2"]) .aw-sign.is-small {
+  width: 300px;
+}
+.aw.is-tv .aw-last-name {
+  padding: 3px 18px 5px;
+  font-size: 26px;
+}
+.aw.is-tv .aw-last-title {
+  margin-top: 6px;
+  font-size: 32px;
+}
+.aw.is-tv .aw-last-why {
+  display: block;
+  margin-top: 3px;
+  font-size: 23px;
+}
+.aw.is-tv .aw-finale[data-beside="2"] .aw-last-title {
+  font-size: 25px;
+}
+.aw.is-tv .aw-finale[data-beside="2"] .aw-last-why {
+  display: none;
+}
+.tvs-take {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  z-index: 3;
+  margin: 0;
+  padding: 8px 28px 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 82%, transparent);
+  color: var(--aw-lamp);
+  font: 700 26px / 1.3 var(--font-text);
+  translate: -50% 0;
+  white-space: nowrap;
 }

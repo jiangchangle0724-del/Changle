@@ -18,6 +18,6 @@ export const backArt = (color: number) => piece(`who/${color}-back`);
 
 /** Ask for a night's pictures before they are needed, so nothing turns up blank on the beat. */
 export function warmNight(colors: readonly number[]) {
-  for (const n of ["env-back", "env-front", "flap-out", "flap-in", "seal", "podium", "halo-0", "halo-1", "drape", "tomato", "slipper"]) warm(piece(n));
+  for (const n of ["env-back", "env-front", "flap-out", "flap-in", "seal", "podium", "halo-0", "halo-1", "drape", "tomato", "splat", "slipper"]) warm(piece(n));
   for (const c of colors) [winArt(c), armArt(c), backArt(c)].forEach(warm);
 }

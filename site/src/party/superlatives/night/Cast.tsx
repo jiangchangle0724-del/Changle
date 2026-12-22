@@ -10,8 +10,10 @@ export type Star = { id: string; name: string; color: number };
 /** How many side by side, so the rows come out even, as everywhere people are picked (components/PlayerPicker.tsx). */
 export const across = (n: number) => (n <= 4 ? Math.max(n, 3) : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5);
 
-/** a name too long to be set at full size under someone: a Chinese character takes nearly two letters */
-export const isLong = (name: string, most = 8) => Array.from(name).reduce((n, c) => n + (c > "\u2e80" ? 1.8 : 1), 0) > most;
+/** how wide a name is, in letters: a Chinese character takes nearly two (the display face's letters are wide) */
+export const widthOf = (name: string) => Array.from(name).reduce((n, c) => n + (c > "\u2e80" ? 1.4 : 1), 0);
+/** a name too long to be set at full size under someone */
+export const isLong = (name: string, most = 7) => widthOf(name) > most;
 
 /** a steady number from an id, so nobody breathes in time with anybody else */
 const beatOf = (id: string) => {
@@ -51,7 +53,7 @@ export function Cast({
   onPick?: (id: string) => void;
   picked?: string[];
   off?: string | null;
-  /** who has done their part (voted): a tick by their name */
+  /** who has done their part (voted): a tick over their shoulder */
   done?: string[];
   mood?: Mood;
   /** this phone's own player: "you" instead of their name */
@@ -62,16 +64,18 @@ export function Cast({
   const wide = across(people.length);
   const rows = Math.ceil(people.length / wide);
   return (
-    <div className={`aw-cast ${picked.length ? "has-pick" : ""} ${className}`} style={{ "--across": wide, "--rows": rows } as CSSProperties} role={onPick ? "group" : "list"} aria-label={label}>
+    <div className={`aw-cast ${picked.length ? "has-pick" : ""} ${className}`} data-rows={rows} style={{ "--up": wide, "--beside": people.length <= 8 ? people.length : Math.ceil(people.length / 2), "--rows": rows } as CSSProperties} role={onPick ? "group" : "list"} aria-label={label}>
       {people.map((p, i) => {
         const on = picked.includes(p.id);
         const inside = (
           <>
             <Doll star={p} mood={on ? "wow" : mood} />
-            <span className={`aw-name ${isLong(p.name) ? "is-long" : ""}`}>
-              {done.includes(p.id) && <Check size={14} strokeWidth={3.4} aria-hidden="true" />}
-              <span>{you?.id === p.id ? you.label : p.name}</span>
-            </span>
+            {done.includes(p.id) && (
+              <span className="aw-done" aria-hidden="true">
+                <Check strokeWidth={4} />
+              </span>
+            )}
+            <span className={`aw-name ${isLong(p.name) ? "is-long" : ""}`}>{you?.id === p.id ? you.label : p.name}</span>
           </>
         );
         const style = { "--tc": AV_COLORS[p.color], "--i": i } as CSSProperties;

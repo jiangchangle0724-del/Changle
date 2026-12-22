@@ -168,7 +168,7 @@ export const Envelope = forwardRef<EnvelopeHandle, { card: ReactNode; hint?: str
     if (!el || reduced()) return;
     const tl = gsap.timeline().fromTo(el.querySelector(".aw-env-body"), { yPercent: -120, rotate: -16, scale: 0.7, opacity: 0 }, { yPercent: 0, rotate: 0, scale: 1, opacity: 1, duration: 0.7, ease: "back.out(1.3)", clearProps: "transform,opacity" });
     return () => {
-      tl.progress(1);
+      tl.progress(1, true);
       tl.kill();
     };
   }, []);

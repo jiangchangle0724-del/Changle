@@ -16,24 +16,23 @@ import { track } from "../../lib/track";
 import { usePenaltyText, useStore } from "../../store";
 import { HIDDEN } from "../../shared/engine/games/superlatives";
 import { seatArt, piece, warm, warmNight } from "./art";
-import { flavorOf } from "./flavor";
 import { bestOf, lastTitles, type Won } from "./last";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast, Doll, type Star } from "./night/Cast";
 import { Count } from "./night/Count";
 import { Envelope, type EnvelopeHandle } from "./night/Envelope";
-import { Finale } from "./night/Finale";
 import { House, type HouseHandle } from "./night/House";
 import { Sign } from "./night/Sign";
 import { SlipTitle, SlipWinner } from "./night/Slip";
-import { paperFor, Theatre, usePaper, type Scene } from "./night/Theatre";
-import { Winner, type WinnerHandle } from "./night/Winner";
+import { Theatre, type Scene } from "./night/Theatre";
+import type { WinnerHandle } from "./night/Winner";
 import { Packs } from "./Packs";
 import { PosterSheet } from "./PosterSheet";
+import { modeName, modeNote, Rules, type Mode } from "./Rules";
 import { play } from "./sounds";
+import { BigName, FinaleScene, Named, payLine, Said, WinScene } from "./parts";
 import "../../styles/party.css";
 
-type Mode = "point" | "secret" | "whisper";
 type Tally = Record<string, number>;
 
 /**
@@ -88,7 +87,7 @@ type Kept = {
 };
 
 /** ms for the house curtain to close (night.css, .aw-drapes) */
-const CURTAIN = 620;
+const CURTAIN = 540;
 
 export function Superlatives({ onBack }: { onBack: () => void }) {
   return (
@@ -401,7 +400,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       paid ? (
         btn(round >= total ? (zh ? "全场大合照" : "The group photo") : zh ? "下一个奖" : "Next award", next)
       ) : (
-        btn(pen.line({ zh: `${and(phase.winners)} 喝一口`, en: `${and(phase.winners)}, drink` }, { zh: `${and(phase.winners)} 受罚`, en: `${and(phase.winners)}, pay up` }), () => pay(phase.winners))
+        btn(payLine(and(phase.winners), phase.winners.length, zh, pen.isCustom), () => pay(phase.winners))
       )
     ) : phase.k === "ask" ? (
       btn(picked[0] ? (zh ? `说出来了：${name(picked[0])}！` : `Said it: ${name(picked[0])}!`) : zh ? "先点一个人" : "Pick someone first", () => nameOut(phase.i, picked[0]), { off: !picked[0] })
@@ -416,7 +415,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         )}
         {btn(
           <>
-            <Eye size={18} aria-hidden="true" /> {pen.line({ zh: "喝一口看题", en: "Drink, see it" }, { zh: "受罚看题", en: "Pay, see it" })}
+            <Eye size={18} aria-hidden="true" /> {pen.line({ zh: "喝一口看题", en: "I'll drink" }, { zh: "受罚看题", en: "I'll pay" })}
           </>,
           () => look(phase.i, phase.named),
         )}
@@ -438,41 +437,19 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       </>
     );
 
-  const modes: Record<Mode, string> = { point: zh ? "一起指" : "Point", secret: zh ? "悄悄投" : "Secret vote", whisper: zh ? "偷偷问" : "Paranoia" };
-  const notes: Record<Mode, string> = {
-    point: zh ? "手机放中间，数到三一起指人" : "The phone in the middle: on three, everyone points",
-    secret: zh ? "手机传一圈，每人一口气投完，再一起拆信封" : "The phone goes round once, everyone votes on every award, then you open the envelopes",
-    whisper: pen.line({ zh: "一个人偷看题目，当众点名。被点的人喝一口才能看题", en: "One person reads the title alone and names someone, who drinks to see it" }, { zh: "一个人偷看题目，当众点名。被点的人受罚才能看题", en: "One person reads the title alone and names someone, who pays to see it" }),
-  };
   const setup =
     phase.k === "setup"
       ? {
-          says: [modes[mode], zh ? `${total} 个奖` : `${total} awards`, zh ? `${packs.length} 个题库` : `${packs.length} pack${packs.length > 1 ? "s" : ""}`],
+          says: [modeName(mode, zh), zh ? `${total} 个奖` : `${total} awards`, zh ? `${packs.length} 个题库` : `${packs.length} pack${packs.length > 1 ? "s" : ""}`],
           children: (
             <>
-              <Choice label={zh ? "怎么评" : "How to choose"} value={mode} onPick={setMode} note={notes[mode]} options={(["point", "secret", "whisper"] as const).map((m) => ({ value: m, label: modes[m] }))} />
+              <Choice label={zh ? "怎么评" : "How to choose"} value={mode} onPick={setMode} note={modeNote(mode, zh, pen.isCustom)} options={(["point", "secret", "whisper"] as const).map((m) => ({ value: m, label: modeName(m, zh) }))} />
               <Choice label={zh ? "几个奖" : "How many awards"} value={total} onPick={setTotal} options={[5, 8, 12].map((n) => ({ value: n, label: n }))} />
-              <Packs picked={packs} onChange={pickPacks} />
+              <Packs family={family} picked={packs} onChange={pickPacks} />
             </>
           ),
         }
       : undefined;
-
-  const rules = (
-    <>
-      <p>{zh ? "每轮一个称号，给全场最像的那个人。" : "Every round has one title, for whoever at the table fits it best."}</p>
-      <p>
-        <strong>{modes.point}</strong> {notes.point}{zh ? "，被指最多的上台领奖。" : ". Most fingers takes the award."}
-      </p>
-      <p>
-        <strong>{modes.secret}</strong> {notes.secret}{zh ? "。谁投了谁，永远没人知道。" : ". Nobody ever learns who voted for whom."}
-      </p>
-      <p>
-        <strong>{modes.whisper}</strong> {notes.whisper}{zh ? "。所有题目最后一起公布。" : ". Every title comes out at the end."}
-      </p>
-      <p>{pen.line({ zh: "拿奖的人喝一口，平手一起喝。最后拍一张大合照，每个人都有一个称号。", en: "Whoever wins drinks; a tie drinks together. The night ends with a group photo, and everyone goes home with a title." }, { zh: "拿奖的人受罚，平手一起受罚。最后拍一张大合照，每个人都有一个称号。", en: "Whoever wins takes the penalty; a tie takes it together. The night ends with a group photo, and everyone goes home with a title." })}</p>
-    </>
-  );
 
   const hidden = phase.k === "dare" || (phase.k === "peek" && !phase.seen);
   const signed = phase.k === "title" || phase.k === "pick" || phase.k === "ballot" || phase.k === "open" || phase.k === "ask" || phase.k === "dare" || (phase.k === "peek" && !phase.seen);
@@ -480,12 +457,12 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const drinkers = penalty.call?.kind === "everyone" ? stars : phase.k === "win" ? phase.winners.map((id) => star[id]) : "named" in phase ? [star[phase.named]] : [];
 
   return (
-    <GameShell setup={setup} title={GAME_BY_ID.superlatives.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={phase.k === "setup" ? undefined : { kind: "round", current: ballot ? first + ballot.n : phase.k === "pass" || phase.k === "doors" ? first : round, total }} actions={actions} figure={drinkers.length ? <Drinkers colors={drinkers.map((s) => s.color)} mood={pen.isCustom ? "wow" : "drink"} /> : undefined}>
+    <GameShell setup={setup} title={GAME_BY_ID.superlatives.name} rules={<Rules zh={zh} custom={pen.isCustom} />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={phase.k === "setup" ? undefined : { kind: "round", current: ballot ? first + ballot.n : phase.k === "pass" || phase.k === "doors" ? first : round, total }} actions={actions} figure={drinkers.length ? <Drinkers colors={drinkers.map((s) => s.color)} mood={pen.isCustom ? "wow" : "drink"} /> : undefined}>
       <Theatre scene={scene} shut={covering || curtained} inner={body}>
         {phase.k === "setup" && (
           <div className="aw-wait">
             <GameToy id="superlatives">
-              {mode === "point" ? (zh ? "看称号，想好是谁，数到三一起指" : "Read the title, think who, and on three everyone points") : mode === "secret" ? (zh ? "手机传一圈悄悄投票，再一起拆信封颁奖" : "Pass the phone round to vote, then open the envelopes together") : notes.whisper}
+              {mode === "point" ? (zh ? "看称号，想好是谁，数到三一起指" : "Read the title, think who, and on three everyone points") : mode === "secret" ? (zh ? "手机传一圈悄悄投票，再一起拆信封颁奖" : "Pass the phone round to vote, then open the envelopes together") : modeNote("whisper", zh, pen.isCustom)}
             </GameToy>
           </div>
         )}
@@ -547,7 +524,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           <div className="aw-pass" key={holder.id}>
             <Doll star={holder} />
             <p className="aw-pass-lead">{zh ? "把手机交给" : "Hand the phone to"}</p>
-            <h2 className="aw-pass-name">{holder.name}</h2>
+            <BigName>{holder.name}</BigName>
             <p className="aw-pass-note">
               {phase.k === "pass"
                 ? zh ? `一个人偷偷投，${slate.length} 个奖一口气投完` : `Vote in private: all ${slate.length} awards in one go`
@@ -599,19 +576,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             names={and(phase.winners)}
             title={tr(award.t)}
             handle={winnerRef}
-            said={(() => {
-              const f = flavorOf({ winners: phase.winners, counts: phase.counts, voted: mode === "secret" ? players.map((p) => p.id) : [], streak: streak?.n ?? 0, name });
-              const others = Object.entries(phase.counts).filter(([id]) => !phase.winners.includes(id)).sort((a, b) => b[1] - a[1]);
-              const n = phase.counts[phase.winners[0]];
-              return (
-                <>
-                  {f && <span className={`aw-flavor is-${f.kind}`}>{tr(f.text)}</span>}
-                  {!!n && <span>{zh ? `${n} 票` : `${n} vote${n > 1 ? "s" : ""}`}</span>}
-                  {others.length > 0 && <span className="is-quiet">{others.slice(0, 4).map(([id, k]) => `${name(id)} ${k}`).join(" · ")}</span>}
-                  {!f && !n && <span>{zh ? "请发表获奖感言" : "Acceptance speech, please"}</span>}
-                </>
-              );
-            })()}
+            said={<Said zh={zh} winners={phase.winners} counts={phase.counts} voted={mode === "secret" ? players.map((p) => p.id) : []} streak={streak?.n ?? 0} name={name} />}
           >
             <House ref={house} people={stars.filter((s) => !phase.winners.includes(s.id))} target={winnerRef} label={zh ? "点自己，往台上扔东西" : "Tap yourself to throw something at the stage"} hint={zh ? "点自己的团子，往台上扔花" : "Tap your own dumpling to throw flowers"} onToss={(from) => setThrew((t) => add(t, from))} />
           </WinScene>
@@ -626,12 +591,13 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         )}
 
         {(phase.k === "dare" || (phase.k === "peek" && !phase.seen)) && (
-          <div className="aw-named">
-            <p className="aw-pass-lead">{zh ? `${players[phase.i].name} 说的是` : `${players[phase.i].name} says`}</p>
-            <h2 className="aw-pass-name">{zh ? `${name(phase.named)}！` : `${name(phase.named)}!`}</h2>
-            <Doll star={star[phase.named]} mood="wow" />
-            <p className="aw-ask">{phase.k === "dare" ? pen.line({ zh: "想知道题目吗？喝一口就给你看", en: "Want to know the title? Drink and it's yours" }, { zh: "想知道题目吗？受罚就给你看", en: "Want to know the title? Pay up and it's yours" }) : zh ? "不想知道也行，最后大合照时揭晓" : "Fair enough. It comes out with the group photo"}</p>
-          </div>
+          <Named
+            star={star[phase.named]}
+            mood="wow"
+            lead={zh ? `${players[phase.i].name} 说的是` : `${players[phase.i].name} says`}
+            name={zh ? `${name(phase.named)}！` : `${name(phase.named)}!`}
+            line={phase.k === "dare" ? pen.line({ zh: "想知道题目吗？喝一口就给你看", en: "Want to know the title? Drink and it's yours" }, { zh: "想知道题目吗？受罚就给你看", en: "Want to know the title? Pay up and it's yours" }) : zh ? "不想知道也行，最后大合照时揭晓" : "Fair enough. It comes out with the group photo"}
+          />
         )}
         {phase.k === "peek" && phase.seen && (
           <Envelope key={`peek-${round}`} label={zh ? "装着题目的信封，往上拉开" : "The title's envelope: pull the card up"} hint={zh ? "往上拉，偷偷看" : "Pull it up and peek"} card={<SlipTitle main={tr(award.t)} second={award.own ? undefined : zh ? award.t.en : award.t.zh} />} />
@@ -650,40 +616,5 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         />
       )}
     </GameShell>
-  );
-}
-
-/** The winner on the podium with the house in front, and paper over all of it as they land. */
-export function WinScene({ winners, names, title, handle, said, quiet, children }: { winners: Parameters<typeof Winner>[0]["stars"]; names: string; title: string; handle: React.RefObject<WinnerHandle | null>; said?: React.ReactNode; quiet?: boolean; children?: React.ReactNode }) {
-  const paper = usePaper();
-  const rain = () => {
-    const colors = paperFor(AV_COLORS[winners[0]?.color ?? 0]);
-    paper({ count: 80, x: 0, y: 0.72, spread: 34, power: 25, angle: -66, colors });
-    paper({ count: 80, x: 1, y: 0.72, spread: 34, power: 25, angle: -114, colors });
-  };
-  return (
-    <>
-      <Winner ref={handle} stars={winners} names={names} title={title} said={said} quiet={quiet} onLand={rain} />
-      {children}
-    </>
-  );
-}
-
-/** The group photo, with a sign over it. */
-function FinaleScene({ people, last, awards, best, tr, zh, onPick }: { people: Star[]; last: ReturnType<typeof lastTitles>; awards: Record<string, Won[]>; best: string[]; tr: (t: T) => string; zh: boolean; onPick: (id: string) => void }) {
-  const paper = usePaper();
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      const colors = paperFor(AV_COLORS[0]);
-      paper({ count: 90, x: 0, y: 0.75, spread: 34, power: 26, angle: -66, colors });
-      paper({ count: 90, x: 1, y: 0.75, spread: 34, power: 26, angle: -114, colors });
-    }, 1900);
-    return () => window.clearTimeout(t);
-  }, [paper]);
-  return (
-    <>
-      <Sign className="is-small is-line" main={zh ? "今晚的称号" : "Tonight's Titles"} />
-      <Finale people={people} titles={last} awards={awards} best={best} tr={tr} onPick={onPick} label={zh ? "每个人今晚的称号" : "Everyone's title tonight"} />
-    </>
   );
 }

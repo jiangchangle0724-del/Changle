@@ -24,7 +24,7 @@ export const paperFor = (color: string) => ["#ffcf5a", "#ffe9b8", "#ffb82e", col
  * two lamps, and the house curtain, which shuts between one person's secret and the next. The game's own
  * things stand on it as children.
  */
-export function Theatre({ scene, shut = false, quiet, className = "", children, inner }: { scene: Scene; /** the house curtain is closed */ shut?: boolean; /** no sounds from here */ quiet?: boolean; className?: string; children: ReactNode; /** in front of the closed curtain */ inner?: RefObject<HTMLDivElement | null> }) {
+export function Theatre({ scene, shut = false, quiet, wide = false, className = "", children, inner }: { /** the big screen: always the wide picture, however its window stands */ wide?: boolean; scene: Scene; /** the house curtain is closed */ shut?: boolean; /** no sounds from here */ quiet?: boolean; className?: string; children: ReactNode; /** in front of the closed curtain */ inner?: RefObject<HTMLDivElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const was = useRef(shut);
   useEffect(() => {
@@ -41,8 +41,8 @@ export function Theatre({ scene, shut = false, quiet, className = "", children, 
       <div className={`aw ${className}`} data-scene={scene} data-shut={shut || undefined} ref={inner}>
         <div className="aw-set" aria-hidden="true">
           <picture>
-            <source media="(min-aspect-ratio: 7/10)" srcSet={piece("stage-wide")} />
-            <img className="aw-stage" src={piece("stage-tall")} alt="" draggable={false} decoding="async" />
+            {!wide && <source media="(min-aspect-ratio: 7/10)" srcSet={piece("stage-wide")} />}
+            <img className="aw-stage" src={piece(wide ? "stage-wide" : "stage-tall")} alt="" draggable={false} decoding="async" />
           </picture>
           <i className="aw-beam is-l" />
           <i className="aw-beam is-r" />

@@ -22,7 +22,7 @@ export function partsOf(line: string): string[] | null {
   for (const { segment } of dictionary.segment(line)) {
     const opens = /^[\p{Ps}\p{Pi}]+$/u.test(segment);
     const mark = !opens && /^[\p{P}\s]+$/u.test(segment);
-    const joins = i > 0 && (mark || waiting || ENDS.has(segment));
+    const joins: boolean = i > 0 && (mark || waiting || ENDS.has(segment));
     if (!joins) at.add(i);
     waiting = opens || (!joins && segment.length === 1);
     i += segment.length;

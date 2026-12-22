@@ -31,7 +31,7 @@ export type HouseHandle = {
  * one and they throw something at the stage: a rose, a kiss, a hand, a tomato, a slipper. The things fly in
  * a layer over the page and land on whoever `target` says; roses stay lying round the podium.
  */
-export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject<WinnerHandle | null>; onToss?: (from: string, kind: Thrown) => void; only?: string; label: string; quiet?: boolean; hint?: string }>(function House({ people, target, onToss, only, label, quiet, hint }, handle) {
+export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject<WinnerHandle | null>; onToss?: (from: string, kind: Thrown) => void; /** the one of them whose phone this is (nobody: "") */ only?: string; /** the whole stage throws for `only`: a tap anywhere */ pad?: boolean; label: string; quiet?: boolean; hint?: string }>(function House({ people, target, onToss, only, pad, label, quiet, hint }, handle) {
   const row = useRef<HTMLDivElement>(null);
   const air = useRef<HTMLDivElement>(null);
   const flying = useRef<HTMLElement[]>([]);
@@ -77,7 +77,7 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
       const drop = () => {
         flying.current = flying.current.filter((x) => x !== el);
       };
-      gsap.set(el, { x: x0, y: y0, scale: 1.15, rotate: Math.random() * 60 - 30 });
+      gsap.set(el, { xPercent: -50, yPercent: -50, x: x0, y: y0, scale: 1.15, rotate: Math.random() * 60 - 30 });
       gsap.to(el, { x: x1, duration: t, ease: "none" });
       gsap.to(el, { rotate: `+=${(Math.random() < 0.5 ? -1 : 1) * (kind === "slipper" ? 720 : 260)}`, scale: 0.74, duration: t, ease: "none" });
       gsap
@@ -99,11 +99,13 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
               if (old) gsap.to(old, { opacity: 0, duration: 0.3, onComplete: () => old.remove() });
             }
           } else if (kind === "tomato") {
-            const splat = document.createElement("i");
+            const splat = document.createElement("img");
+            splat.src = piece("splat");
+            splat.alt = "";
             splat.className = "aw-splat";
-            splat.style.width = `${Math.max(46, Math.min(170, a.width * 0.8))}px`;
+            splat.style.width = `${Math.max(70, Math.min(240, a.width * 1.35))}px`;
             layer.appendChild(splat);
-            gsap.set(splat, { x: x1, y: y1, rotate: Math.random() * 360 });
+            gsap.set(splat, { xPercent: -50, yPercent: -50, x: x1, y: y1, rotate: Math.random() * 360 });
             gsap.timeline({ onComplete: () => splat.remove() }).fromTo(splat, { scale: 0.2 }, { scale: 1, duration: 0.16, ease: "back.out(2.5)" }).to(splat, { y: y1 + 46, opacity: 0, duration: 1.1, ease: "power1.in" }, 0.7);
             el.remove();
             drop();
@@ -132,40 +134,43 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
   };
   const rows = people.length > 8 ? 2 : 1;
   return (
-    <div className="aw-house" data-rows={rows} style={{ "--n": Math.ceil(people.length / rows) } as CSSProperties}>
-      {hint && (
-        <p className="aw-house-hint" data-used={used || undefined}>
-          {hint}
-        </p>
-      )}
-      <div className="aw-house-row" role="group" aria-label={label} ref={row}>
-        {people.map((p, i) => {
-          const mine = !only || only === p.id;
-          const inside = (
-            <>
-              <img className="aw-back" src={backArt(p.color)} alt="" width={240} height={240} draggable={false} />
-              <span className={`aw-back-name ${isLong(p.name, 6) ? "is-long" : ""}`}>{p.name}</span>
-              {!!count[p.id] && (
-                <span key={count[p.id]} className="aw-back-n tabular" aria-hidden="true">
-                  {count[p.id]}
-                </span>
-              )}
-            </>
-          );
-          const style = { "--tc": AV_COLORS[p.color], "--i": i } as CSSProperties;
-          return mine ? (
-            // (the finger going down is the throw: a table mashing its own 团子 shouldn't wait for each lift)
-            <button key={p.id} type="button" data-who={p.id} className="aw-fan" style={style} aria-label={p.name} onPointerDown={() => throwOne(p.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && throwOne(p.id)}>
-              {inside}
-            </button>
-          ) : (
-            <span key={p.id} data-who={p.id} className="aw-fan" style={style}>
-              {inside}
-            </span>
-          );
-        })}
+    <>
+      {pad && only && <button type="button" className="aw-pad" aria-label={label} onPointerDown={() => throwOne(only)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && throwOne(only)} />}
+      <div className="aw-house" data-rows={rows} style={{ "--n": Math.ceil(people.length / rows) } as CSSProperties}>
+        {hint && (
+          <p className="aw-house-hint" data-used={used || undefined}>
+            {hint}
+          </p>
+        )}
+        <div className="aw-house-row" role="group" aria-label={label} ref={row}>
+          {people.map((p, i) => {
+            const mine = only === undefined || only === p.id;
+            const inside = (
+              <>
+                <img className="aw-back" src={backArt(p.color)} alt="" width={240} height={240} draggable={false} />
+                <span className={`aw-back-name ${isLong(p.name, 5) ? "is-long" : ""}`}>{p.name}</span>
+                {!!count[p.id] && (
+                  <span key={count[p.id]} className="aw-back-n tabular" aria-hidden="true">
+                    {count[p.id]}
+                  </span>
+                )}
+              </>
+            );
+            const style = { "--tc": AV_COLORS[p.color], "--i": i } as CSSProperties;
+            return mine ? (
+              // (the finger going down is the throw: a table mashing its own 团子 shouldn't wait for each lift)
+              <button key={p.id} type="button" data-who={p.id} className="aw-fan" style={style} aria-label={p.name} onPointerDown={() => throwOne(p.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && throwOne(p.id)}>
+                {inside}
+              </button>
+            ) : (
+              <span key={p.id} data-who={p.id} className="aw-fan" style={style}>
+                {inside}
+              </span>
+            );
+          })}
+        </div>
+        {createPortal(<div className="aw-air" ref={air} aria-hidden="true" />, document.body)}
       </div>
-      {createPortal(<div className="aw-air" ref={air} aria-hidden="true" />, document.body)}
-    </div>
+    </>
   );
 });
