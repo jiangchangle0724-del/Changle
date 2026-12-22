@@ -100,6 +100,7 @@
 
 ## 交给别的对话
 
+- 全站设计来说一声（2026-12-22，Steve 要「进去之前先登录」）：玩什么的门做好了，由站长后台「进门先登录」开关，现在关着没开。开着时，没登录的人打开 /go/ 先去 changle.ca/signin，登录完回到原来那一页（`src/client/app.ts` 开头两行，`site/src/lib/door.ts`）；别人发来的活动链接（/go/e/…）和清单（/go/s/…）照样直接看。
 - 网站（site）那边：`robots.txt` 加一行 `Sitemap: https://changle.ca/go/sitemap.xml`（玩什么的首页和本周末 12 月 12 日起可以收录）。在 Google Search Console 提交这个 sitemap 要 Steve 自己的账号。
 
 - 网站（site）那边：`changle.ca/go?…`（不带斜杠、带问号）会落到网站首页，Cloudflare 的路由 `changle.ca/go` 不认带问号的地址。玩什么这边 12 月 12 日已经让 `/go` 跳到 `/go/`，以后转发出去的都带斜杠；以前转发的、手打的 `changle.ca/go?…` 要网站那边加一条跳转（`/go?…` → `/go/?…`）。另一个办法是把玩什么的路由改成 `changle.ca/go*`，但那是改 Cloudflare 路由，要 Steve 同意，还得先确认网站没有以 `/go` 开头的别的地址。
