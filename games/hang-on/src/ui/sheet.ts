@@ -64,6 +64,9 @@ export function openSheet(o: SheetOptions): Sheet {
     const inner = o.body(() => sheet.close());
     body.replaceChildren(...(Array.isArray(inner) ? inner.filter((x): x is Node => !!x) : [inner]));
     body.scrollTop = y;
+    // 里面没有键、又长得要滚的（成就）：键盘也滚得动
+    if (body.querySelector('button, a[href], input')) body.removeAttribute('tabindex');
+    else body.tabIndex = 0;
   };
   const sheet: Sheet = {
     el,
