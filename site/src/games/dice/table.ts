@@ -1,6 +1,6 @@
 import { POUR_RATE, ROLL_MS, SWELL } from "../../shared/engine/games/dice";
 import type { DiceFling } from "../../shared/protocol";
-import { bowlAt, LIFT_MS, OPENING, poseAt, throwOf, type Hit, type Throw } from "./throw";
+import { bowlAt, LIFT_MS, OPENING, poseAt, RIM, throwOf, type Hit, type Throw } from "./throw";
 
 /*
  * What is happening on the table, moment by moment: where the dice are (lying, in somebody's hand, in
@@ -20,6 +20,8 @@ export type Eye = { x: number; y: number; z: number; /** degrees up from the tab
 export type Look = {
   dice: [Pose, Pose];
   eye: Eye;
+  /** how much of the picture's foot is kept clear for what the dice say (1: all of its lines) */
+  room: number;
   /** how far the eye has come into the glass: 1, and the phone is the glass */
   dive: number;
   /** beer: how much there is (1 is the rim), how thick the head on it, how it leans, and how lively it is */
@@ -145,6 +147,7 @@ export class Table {
   private shot: Shot = "table";
   private eye: Record<keyof Eye, Spring>;
   private dive = new Spring(0, 0.5);
+  private room = new Spring(0, 0.6);
 
   private level = new Spring(0.3, 0.55, 0.9);
   private head = new Spring(0.035, 0.7);
@@ -181,6 +184,7 @@ export class Table {
     this.look = {
       dice: this.dice,
       eye: { ...e },
+      room: 0,
       dive: 0,
       level: 0.3,
       head: 0.035,
@@ -216,6 +220,10 @@ export class Table {
     this.backAt = -1e9;
     this.mood.to = 0;
     if (!this.still) this.lights.x = Math.max(this.lights.x, 0.7);
+  }
+  /** Where the eye is, or is going. */
+  get at(): Shot {
+    return this.shot;
   }
   get flying() {
     const ms = this.last - this.thrownAt;
@@ -268,9 +276,12 @@ export class Table {
   get held() {
     return !!this.hand;
   }
-  /** Let go: they hang there for the blink it takes to know what they'll show. */
-  release(now: number) {
-    if (this.hand) this.letGo = now;
+  /** Let go: they hang there for the blink it takes to know what they'll show. Where the hand was, in hundredths of the bowl. */
+  release(now: number): [number, number] | undefined {
+    const h = this.hand;
+    if (!h) return;
+    this.letGo = now;
+    return [Math.round((h.x.x / RIM) * 100), Math.round((h.z.x / RIM) * 100)];
   }
   /** Put back where they lay (a call came in, the finger slid off the phone). */
   putBack(now: number) {
@@ -353,7 +364,7 @@ export class Table {
 
   /* ---------------- the eye, the lights ---------------- */
 
-  look_(shot: Shot) {
+  go(shot: Shot) {
     if (shot === this.shot) return;
     const was = this.shot;
     this.shot = shot;
@@ -373,7 +384,11 @@ export class Table {
     }
     this.dive.to = shot === "drink" ? 1 : 0;
     this.dive.response = shot === "drink" ? 0.62 : 0.4;
-    if (this.still) this.dive.set(this.dive.to);
+    this.room.to = shot === "bowl" || shot === "glass" ? 1 : 0;
+    if (this.still) {
+      this.dive.set(this.dive.to);
+      this.room.set(this.room.to);
+    }
     // the beer feels the glass being picked up, and put down
     if (!this.still && (shot === "drink" || was === "drink")) this.slosh(1.6, -2.2);
   }
@@ -411,7 +426,7 @@ export class Table {
 
     // over the bowl by the time they stop: the eye starts down as soon as they are out of the hand
     const air = now - this.thrownAt;
-    if (this.shot === "table" && air > LIFT_MS + 260 && air < ROLL_MS) this.look_("bowl");
+    if (this.shot === "table" && air > LIFT_MS + 260 && air < ROLL_MS) this.go("bowl");
     let moving = false;
     for (const k of Object.keys(this.eye) as (keyof Eye)[]) {
       const s = this.eye[k];
@@ -419,6 +434,7 @@ export class Table {
       if (!s.resting) moving = true;
     }
     L.dive = clamp(this.dive.step(dt));
+    L.room = this.room.step(dt);
 
     /* the beer */
     if (this.pour) {
@@ -484,6 +500,7 @@ export class Table {
       (!!this.sip && (this.sip.hold || this.sip.auto)) ||
       (since >= 0 && since < 2000) ||
       !this.dive.resting ||
+      !this.room.resting ||
       !this.level.resting ||
       !this.mood.resting ||
       !this.dir.resting ||
@@ -513,6 +530,8 @@ export class Table {
   }
 
   private diceNow(now: number, dt: number) {
+    // (let go, and nobody ever said what they show: the line is down. Back into the bowl)
+    if (this.hand && this.letGo > 0 && now - this.letGo > 2600) this.putBack(now);
     const h = this.hand;
     if (h) {
       const hx = h.x.step(dt);

@@ -10,6 +10,7 @@ import { useRoom, useRoomEvent } from "./RoomContext";
 import { SeatFace } from "./People";
 import { Drinkers } from "../games/rogueDrinkers";
 import { tableColors } from "./games/rogueColors";
+import { useStampOf } from "./ownStamp";
 import { playersOf } from "./players";
 
 /* ---------------- the penalty, on every phone ---------------- */
@@ -29,10 +30,13 @@ export function NetPenaltyLayer() {
   // object on every render replayed the whole stamp each time someone tapped "I drank".
   const penId = pen?.id ?? "";
   const call = useMemo(
-    () => (pen ? { who: pen.kind === "everyone" ? [] : pen.who.map((pid) => nameOf(pid)), kind: pen.kind, note: pen.note ? tr(pen.note) : undefined, say: pen.say ? tr(pen.say) : undefined, times: pen.times } : null),
+    () => (pen ? { who: pen.kind === "everyone" ? [] : pen.who.map((pid) => nameOf(pid)), kind: pen.kind, note: pen.note ? tr(pen.note) : undefined, say: pen.say ? tr(pen.say) : undefined, times: pen.times, much: pen.much ? tr(pen.much) : undefined, glass: pen.glass } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [penId],
   );
+
+  // (七八九 shows the drinking itself, behind the words)
+  const own = useStampOf(pen?.id);
 
   // a phone that is only watching lets the stamp go by itself
   useEffect(() => {
@@ -82,7 +86,9 @@ export function NetPenaltyLayer() {
   const buddyName = pen.buddy ? nameOf(pen.buddy) : "";
   const canBuddy = mine && !!pen.buddy && pen.buddy !== me && called !== pen.id;
 
-  const actions = mine ? (
+  const actions = mine && own?.button ? (
+    own.button
+  ) : mine ? (
     iDrank ? (
       <button type="button" className="btn btn-porcelain btn-lg stamp-done" onClick={() => dismissPen(pen.id)}>
         {ui("continue")}
@@ -133,6 +139,7 @@ export function NetPenaltyLayer() {
       volume={mine ? 1 : 0.7}
       emptied={mine && iDrank}
       figure={figure}
+      scene={!!own}
     />
   );
 }

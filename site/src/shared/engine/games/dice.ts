@@ -209,7 +209,10 @@ function finish(s: S, api: Api, who: string, delay = 0) {
 
 /** What a thrower's phone says about the throw: small whole numbers, so that every screen works out the same one. */
 function flingOf(g: Record<string, unknown>, api: Api): DiceFling {
-  return { x: intIn(g.x1, -100, 100) ?? 0, z: intIn(g.z1, -100, 100) ?? 0, seed: intIn(g.seed, 0, 0xffffff) ?? api.int(0xffffff) };
+  const f: DiceFling = { x: intIn(g.x1, -100, 100) ?? 0, z: intIn(g.z1, -100, 100) ?? 0, seed: intIn(g.seed, 0, 0xffffff) ?? api.int(0xffffff) };
+  const [a, b] = [intIn(g.fx, -100, 100), intIn(g.fz, -100, 100)];
+  if (g.fx !== undefined && a !== null && b !== null) f.from = [a, b];
+  return f;
 }
 
 export const dice: GameDef<S> = {
@@ -355,7 +358,7 @@ export const dice: GameDef<S> = {
     start(s, api.ids()[0] ?? "", api);
   },
 
-  view(s): DiceView {
+  view(s, _pid, api): DiceView {
     return {
       id: "dice",
       turn: s.turn,
@@ -372,6 +375,7 @@ export const dice: GameDef<S> = {
       pour: s.pour ?? null,
       over: !!s.over,
       fling: s.fling ?? null,
+      next: s.phase === "result" && s.again ? s.turn : onward(s, api),
     };
   },
 };

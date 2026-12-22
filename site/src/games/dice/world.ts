@@ -26,8 +26,8 @@ const DEG = Math.PI / 180;
 export type Box = { x: number; y: number; w: number; h: number };
 export type World = {
   resize(w: number, h: number, dpr: number): void;
-  /** the part of the screen that is the picture's own (the rest lies under words and buttons) */
-  place(box: Box): void;
+  /** the part of the screen that is the picture's own (the rest lies under words and buttons), and how much of its foot is for words at times */
+  place(box: Box, foot?: number): void;
   render(look: Look, now: number): void;
   /** the spot over the bowl, `height` up, that a point of the screen lies on */
   over(x: number, y: number, height: number): { x: number; z: number };
@@ -38,6 +38,8 @@ export type World = {
   gel(color: string): void;
   warm(): Promise<unknown>;
   info(): { calls: number; tris: number };
+  /** (scripts/dice_still.py photographs the table without what stands on it) */
+  scene: THREE.Scene;
   dispose(): void;
 };
 
@@ -357,6 +359,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  let shadowsOf = "";
   const scene = new THREE.Scene();
   const env = studio(renderer);
   scene.environment = env.texture;
@@ -413,7 +417,6 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
       uniforms: backUniforms,
-      depthTest: false,
       depthWrite: false,
       toneMapped: false,
       vertexShader: "varying vec2 vUv; void main(){ vUv = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }",
@@ -444,7 +447,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     }),
   );
   back.frustumCulled = false;
-  back.renderOrder = -100;
+  // (after everything solid, so only what shows of it is painted)
+  back.renderOrder = 50;
   scene.add(back);
 
   /* ---------------- the table: it turns, and brings the glass to the front ---------------- */
@@ -605,11 +609,13 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     const m = new THREE.Mesh(dieGeo, pip);
     m.castShadow = true;
     m.receiveShadow = true;
+    m.name = "die";
     scene.add(m);
     return m;
   });
   const dieShades = [0, 1].map(() => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.name = "die";
     m.renderOrder = 1;
     scene.add(m);
     return m;
@@ -617,9 +623,11 @@ export function createWorld(canvas: HTMLCanvasElement): World {
 
   /* ---------------- the glass ---------------- */
   const glass = new THREE.Group();
+  glass.name = "glass";
   glass.position.set(0, TABLE_Y, -G.at);
   susan.add(glass);
   const glassShade = shade(4.6, 4.6);
+  glassShade.name = "under";
   glassShade.position.y = 0.014;
   glass.add(glassShade);
   // its light on the lacquer
@@ -640,10 +648,12 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   pool.rotation.x = -Math.PI / 2;
   pool.position.y = 0.02;
   pool.renderOrder = 2;
+  pool.name = "under";
   glass.add(pool);
   const coaster = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.05, 10, 72), gold);
   coaster.rotation.x = Math.PI / 2;
   coaster.position.y = 0.03;
+  coaster.name = "under";
   glass.add(coaster);
 
   const beerUniforms = { uLevel: { value: 0.3 }, uLean: { value: new THREE.Vector2() }, uTime: time, uFizz: { value: 0.2 }, uHead: { value: 0.04 }, uLit: { value: 1 } };
@@ -1056,6 +1066,9 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           // the glass closes in from the sides as the eye comes to it
           float open = mix(0.2, 1.7, smoothstep(0.35, 1.0, uDive)) * max(uAspect, 0.8);
           float in_ = smoothstep(open, open - 0.12, abs(p.x)) * smoothstep(0.3, 0.75, uDive);
+          float tops = 0.05 * vnoise(vec2(p.x * 9.0, uTime * 0.2)) + 0.022 * vnoise(vec2(p.x * 24.0, 3.0 + uTime * 0.3));
+          float alpha = smoothstep(-edge, edge, d + tops) * in_;
+          if (alpha < 0.004) discard;
           vec3 deep = vec3(0.2, 0.024, 0.0), amber = vec3(0.62, 0.135, 0.002), gold = vec3(0.92, 0.36, 0.02);
           float down = clamp(d / 1.5, 0.0, 1.0);
           vec3 c = mix(gold, amber, smoothstep(0.0, 0.42, down));
@@ -1065,7 +1078,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           float ray = vnoise(vec2(p.x * 3.0 + uTime * 0.18, p.y * 0.8 - uTime * 0.12)) * vnoise(vec2(p.x * 5.0 - uTime * 0.21, 2.0));
           c += vec3(0.9, 0.34, 0.03) * ray * 0.6 * (1.0 - down);
           // bubbles, near and far
-          for (int i = 0; i < 3; i++) {
+          if (d > 0.0) for (int i = 0; i < 3; i++) {
             float s = 5.0 + float(i) * 5.5;
             vec2 g = vec2(p.x * s, p.y * s * 0.8 - uTime * (0.9 + 0.7 * uFizz) * (1.7 - 0.35 * float(i)));
             vec2 id = floor(g);
@@ -1080,13 +1093,13 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           // the head on top
           float froth = uFoam * (1.0 + 0.35 * vnoise(vec2(p.x * 4.0, uTime * 0.3)) + 0.18 * vnoise(vec2(p.x * 11.0, uTime * 0.5)));
           float inFoam = smoothstep(froth * 0.9 + 0.012, froth * 0.9 - 0.012, d);
+          if (inFoam > 0.0) {
           vec2 fp = vec2(p.x, p.y - line) * 13.0;
           vec2 b = bubbles(fp);
           vec2 b2 = bubbles(fp * 2.2 + 5.0);
           vec3 cream = mix(vec3(0.74, 0.36, 0.08), vec3(0.88, 0.78, 0.6), clamp(0.5 + 0.26 * smoothstep(1.0, 0.3, b.x) + 0.2 * smoothstep(0.9, 0.2, b2.x) + 0.4 * smoothstep(froth, 0.0, d), 0.0, 1.0));
           c = mix(c, cream, inFoam);
-          float tops = 0.05 * vnoise(vec2(p.x * 9.0, uTime * 0.2)) + 0.022 * vnoise(vec2(p.x * 24.0, 3.0 + uTime * 0.3));
-          float alpha = smoothstep(-edge, edge, d + tops) * in_;
+          }
           gl_FragColor = vec4(c, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -1102,13 +1115,15 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   let W = 1;
   let H = 1;
   let box: Box = { x: 0, y: 0, w: 1, h: 1 };
+  let foot_ = 0;
   let ppu = 60;
   const aim = new THREE.Vector3();
 
   /** The eye stands so far back that what has to fit does, in the box; and the box's middle is what it looks at. */
-  function stand(e: Eye, sx: number, sy: number) {
+  function stand(e: Eye, sx: number, sy: number, room = 0) {
     const f = H / (2 * Math.tan((FOV * DEG) / 2));
-    const d = Math.max((e.wide * f) / box.w, (e.tall * f) / box.h);
+    const tall = Math.max(40, box.h - foot_ * room);
+    const d = Math.max((e.wide * f) / box.w, (e.tall * f) / tall);
     ppu = f / d;
     aim.set(e.x, e.y, e.z);
     const up = e.up * DEG;
@@ -1118,7 +1133,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     eye.near = Math.max(0.3, d - 16);
     eye.far = d + 60;
     const mx = box.x + box.w / 2 + sx * ppu;
-    const my = box.y + box.h / 2 + sy * ppu;
+    const my = box.y + tall / 2 + sy * ppu;
     eye.setViewOffset(W, H, W / 2 - mx, H / 2 - my, W, H);
     eye.updateMatrixWorld();
   }
@@ -1130,7 +1145,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     const t = (now / 1000) % 1000;
     const dt = Math.min(0.1, Math.max(0, t - time.value));
     time.value = t;
-    stand(L.eye, L.shakeX, L.shakeY);
+    stand(L.eye, L.shakeX, L.shakeY, L.room);
 
     /* the light of the moment */
     if (L.mood > 0.02) toneTo = TONES[L.tone];
@@ -1252,6 +1267,12 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     lipNow.x = ((v3b.x + 1) / 2) * W;
     lipNow.y = ((1 - v3b.y) / 2) * H;
 
+    // the shadows are drawn again only when what casts them has moved
+    const casts = [L.dice[0], L.dice[1]].map((d) => `${d.p.x.toFixed(3)} ${d.p.y.toFixed(3)} ${d.p.z.toFixed(3)} ${d.q.x.toFixed(3)} ${d.q.y.toFixed(3)}`).join(" ") + ` ${L.susan.toFixed(3)} ${L.sweets?.join(" ") ?? ""}`;
+    if (casts !== shadowsOf) {
+      shadowsOf = casts;
+      renderer.shadowMap.needsUpdate = true;
+    }
     renderer.render(scene, eye);
   }
   const white = new THREE.Color();
@@ -1267,8 +1288,9 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       eye.aspect = w / h;
       eye.updateProjectionMatrix();
     },
-    place(b) {
+    place(b, foot = 0) {
       box = b;
+      foot_ = foot;
     },
     render,
     over(x, y, height) {
@@ -1290,6 +1312,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       await renderer.compileAsync(scene, eye);
       hidden.forEach((m, i) => (m.visible = was[i]));
     },
+    scene,
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     dispose() {
       env.dispose();

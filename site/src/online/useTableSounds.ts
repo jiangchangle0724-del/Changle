@@ -72,18 +72,6 @@ export function useTableSounds() {
         // after the stamp has landed on the one who called
         window.setTimeout(() => playPower("buddy"), 1400);
         return;
-      case "dice": {
-        sfx.dice(0.95, mine ? 1 : 0.8);
-        const [a, b] = e.data ?? [0, 0];
-        const sum = a + b;
-        window.setTimeout(() => {
-          if (a === 1 && b === 1) sfx.gong("small");
-          else if (sum === 7) sfx.pour(0.6);
-          else if (sum === 8 || sum === 9) sfx.drum();
-          else sfx.settle();
-        }, 980);
-        return;
-      }
       case "reveal":
         sfx.reveal();
         return;

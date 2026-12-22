@@ -312,22 +312,37 @@ function tryThrow(fling: DiceFling, seed: number) {
   const n = Math.sqrt(dx * dx + dz * dz);
   dx /= n;
   dz /= n;
-  // thrown along one side of the bowl, so they run round its wall before they drop to the middle
   const hand = rand() < 0.5 ? 1 : -1;
   const px = -dz * hand;
   const pz = dx * hand;
   const speed = 9.5 + 5 * hard;
+  /* the button throws them along one side of the bowl, so they run round its wall before they drop to
+     the middle; a hand lets go wherever it is, the two side by side as it held them, and they go on the
+     way it was going */
+  let cx = -dx * 1.25 + px * 1.15;
+  let cz = -dz * 1.25 + pz * 1.15;
+  let [ax, az] = [dx, dz];
+  if (fling.from) {
+    cx = (fling.from[0] / 100) * RIM;
+    cz = (fling.from[1] / 100) * RIM;
+    const r = Math.sqrt(cx * cx + cz * cz);
+    const most = 1.45;
+    if (r > most) {
+      cx *= most / r;
+      cz *= most / r;
+    }
+    [ax, az] = [1, 0];
+  }
   const dice: Body[] = [0, 1].map((i) => {
     const apart = i ? 0.62 : -0.62;
-    const side = 1.15 + between01(-0.1, 0.1);
-    const back = 1.25;
     const q: Q = [between01(-1, 1), between01(-1, 1), between01(-1, 1), between01(-1, 1)];
     const l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]) || 1;
     const go = speed * between01(0.9, 1.12);
+    const aside = fling.from ? between01(1.5, 5) : between01(-0.6, 0.9);
     return {
-      p: [-dx * back + px * side + dx * apart, 2.35 + 0.35 * i + between01(-0.1, 0.1), -dz * back + pz * side + dz * apart],
+      p: [cx + ax * apart + between01(-0.08, 0.08), 2.35 + 0.35 * i + between01(-0.1, 0.1), cz + az * apart + between01(-0.08, 0.08)],
       q: [q[0] / l, q[1] / l, q[2] / l, q[3] / l],
-      v: [dx * go + px * between01(-0.6, 0.9), between01(-4.5, -2.5), dz * go + pz * between01(-0.6, 0.9)],
+      v: [dx * go + px * aside, between01(-4.5, -2.5), dz * go + pz * aside],
       // rolling the way they fly, and a twist of their own
       w: [dz * go * 1.3 + between01(-7, 7), between01(-9, 9), -dx * go * 1.3 + between01(-7, 7)],
     };
@@ -396,7 +411,7 @@ const made = new Map<string, Throw>();
 
 /** The whole throw: `dice` is what it will show, `fling` how it left the hand. The same numbers, the same throw. */
 export function throwOf(dice: readonly [number, number], fling: DiceFling): Throw {
-  const key = `${dice[0]}${dice[1]} ${fling.x} ${fling.z} ${fling.seed}`;
+  const key = `${dice[0]}${dice[1]} ${fling.x} ${fling.z} ${fling.seed} ${fling.from ?? ""}`;
   const known = made.get(key);
   if (known) return known;
   let best: ReturnType<typeof tryThrow> | null = null;

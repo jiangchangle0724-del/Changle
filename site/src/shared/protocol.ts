@@ -372,8 +372,8 @@ export type PromptsView = {
 
 /** 七八九: `double` is any pair but the ones and the fours (the way round turns); `ones` is snake eyes */
 export type DiceOutcome = "seven" | "eight" | "nine" | "ones" | "double" | "safe";
-/** How the dice left the hand: which way and how hard (−100…100 across and away), and the throw's own number. */
-export type DiceFling = { x: number; z: number; seed: number };
+/** How the dice left the hand: which way and how hard (−100…100 across and away), over which spot of the bowl (none: a throw from the button), and the throw's own number. */
+export type DiceFling = { x: number; z: number; seed: number; from?: [number, number] };
 export type DiceView = {
   id: "dice";
   turn: string;
