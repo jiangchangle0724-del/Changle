@@ -154,6 +154,7 @@ export const IconBack = ({ size = 20 }: IconProps) => svg(size, <path d="M14.5 5
 export const IconClose = ({ size = 20 }: IconProps) => svg(size, <path d="M6 6l12 12M18 6L6 18" />);
 export const IconPlus = ({ size = 20 }: IconProps) => svg(size, <path d="M12 5v14M5 12h14" />, 2.8);
 export const IconMinus = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12h14" />, 2.8);
+export const IconDown = ({ size = 16 }: IconProps) => svg(size, <path d="M5.500 9l6.500 6.500L18.500 9" />);
 export const IconNext = ({ size = 18 }: IconProps) => svg(size, <path d="M9.5 5.5L16 12l-6.5 6.5" />);
 /** sending a link on (a good's page; 拼单, an order's) */
 export const IconShare = ({ size = 18 }: IconProps) =>
@@ -908,6 +909,36 @@ export function TaxLines({ gst = 0, pst = 0, tip = 0, rates }: { gst?: number; p
 
 export function MealNote({ meal }: { meal?: readonly MealLine[] | null }) {
   return meal?.length ? <span class="meal-note">{mealText(meal)}</span> : null;
+}
+
+/** A merchant's words where they stand among other things (a group buy's, a good's): a long one shows its first lines and a way to the rest. */
+export function Note({ text }: { text: string }) {
+  const box = useRef<HTMLParagraphElement>(null);
+  const [all, setAll] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && !all) setLong(el.scrollHeight > el.clientHeight + 1);
+  }, [text, all]);
+  return (
+    <>
+      <p ref={box} class={all ? "lines offer-note" : "lines offer-note offer-note-short"}>
+        {text}
+      </p>
+      {long && (
+        <button type="button" class="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? t("noteLess") : t("noteMore")}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Of a merchant's lines (often one in Chinese, one in English), the first in the reader's language, else the first. */
+export function lineIn(text: string, lang: "zh" | "en"): string {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const chinese = (line: string) => /[\u3400-\u9fff]/.test(line);
+  return lines.find((line) => chinese(line) === (lang === "zh")) ?? lines[0] ?? "";
 }
 
 export function Lines({ text, class: className }: { text: string; class?: string }) {

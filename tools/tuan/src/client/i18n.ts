@@ -11,7 +11,7 @@ import { slotText, weekdayOf } from "../engine/slots";
 import { roundedCount } from "../engine/hot";
 import { unitNames } from "../engine/label";
 import { weighed, type OrderStatus, type Unit } from "../engine/types";
-import { dollars } from "../engine/money";
+import { plainDollars } from "../engine/money";
 import type { BuyerOrder } from "../api";
 import type { InviteTerms } from "../engine/invite";
 import type { MY_STRINGS } from "./i18n-my";
@@ -78,7 +78,19 @@ const STRINGS = {
   limit: { zh: "这个网络今天试得太多了，明天再来", en: "Too many tries from this network today. Come back tomorrow." },
 
   // ---------- home ----------
-  homeLine: { zh: "私厨、烘焙、手作、手工皂……大温的小店都在这里，点开就能下单，不用注册。", en: "Home kitchens, bakers, makers and more from Greater Vancouver. Open a shop and order, no sign-up." },
+  homeLine: { zh: "点开就能下单，不用注册。", en: "Open a shop and order. No sign-up." },
+  homeWhen: { zh: "哪天取？", en: "Which day?" },
+  dayAny: { zh: "都行", en: "Any" },
+  // a group buy's ticket on home: a word over each fact on its stub
+  stubCloses: { zh: "截单", en: "Closes" },
+  stubPickup: { zh: "取货", en: "Pickup" },
+  stubDelivery: { zh: "送货", en: "Delivery" },
+  stubJoined: { zh: "已跟团", en: "Joined" },
+  stubGoods: { zh: "商品", en: "Goods" },
+  stubPlaces: { zh: "{n} 处可选", en: "{n} place(s)" },
+  stubAreas: { zh: "{n} 个区", en: "{n} area(s)" },
+  stubOrders: { zh: "{n} 单", en: "{n} order(s)" },
+  stubKinds: { zh: "{n} 样", en: "{n}" },
   homeTitle: { zh: "大温小店的好东西", en: "Good things from small shops nearby" },
   homeSearch: { zh: "搜店、商品或者团购", en: "Search shops and goods" },
   searching: { zh: "搜索中…", en: "Searching…" },
@@ -96,14 +108,8 @@ const STRINGS = {
   homeNone: { zh: "还没有开张的小店。小店开张以后会出现在这里。", en: "No shops are open yet. They'll show up here once they are." },
   homeNothing: { zh: "没有找到。换个词，或者看看全部。", en: "Nothing found. Try another word, or look at them all." },
   homeShops: { zh: "小店", en: "Shops" },
-  homeShopOpen: { zh: "{n} 个团在开", en: "{n} open" },
-  homeOrders: { zh: "已有 {n} 单", en: "{n} order(s) in" },
-  homeGoodsMore: { zh: "{goods} 等 {n} 样", en: "{goods} and more ({n} in all)" },
   homeAnd: { zh: "、", en: ", " },
-  homePickups: { zh: "{n} 个自提点", en: "{n} pickup point(s)" },
-  homeDelivers: { zh: "送到 {areas}", en: "Delivers to {areas}" },
   homeFree: { zh: "满 {amount} 免运费", en: "Free delivery from {amount}" },
-  homeWeighed: { zh: "称重计价", en: "Priced by weight" },
   homeCta: { zh: "在大温做小生意？", en: "Run a small business in Greater Vancouver?" },
   homeCtaLine: { zh: "在温村好物开一家店：装修店铺、展示商品、开团购，都在手机上，不抽成。", en: "Open a shop on Van Finds: dress your page, show your goods, run group buys, all on your phone, and no cut." },
   homeCtaButton: { zh: "看看怎么开店", en: "See how it works" },
@@ -147,12 +153,18 @@ const STRINGS = {
   hours: { zh: "{n} 小时", en: "{n}h" },
   minutes: { zh: "{n} 分钟", en: "{n}m" },
   howToGet: { zh: "怎么拿", en: "Pickup and delivery" },
-  pickupCount: { zh: "{n} 处自提", en: "{n} pickup point(s)" },
-  deliveryCount: { zh: "{n} 区送货", en: "{n} delivery area(s)" },
   pickup: { zh: "自提", en: "Pickup" },
   delivery: { zh: "送货", en: "Delivery" },
   post: { zh: "邮寄", en: "By post" },
   postCount: { zh: "可邮寄", en: "post" },
+  // 取货票 (Slip.tsx): when and where, on a shop's page and its goods'
+  slipFrom: { zh: "最早 {time} 可取", en: "Pickup from {time}" },
+  slipDoorFrom: { zh: "最早 {time} 送到", en: "Delivery from {time}" },
+  slipMore: { zh: "另有 {n} 处", en: "+{n} more" },
+  slipDoorToo: { zh: "也送货", en: "delivery too" },
+  // (a shop's card on home, where it says neither a day nor an area)
+  storePlaces: { zh: "{n} 处自提", en: "{n} pickup point(s)" },
+  storeDoor: { zh: "送货上门", en: "Delivery" },
   postLabel: { zh: "怎么寄", en: "How it's sent" },
   postAddressLabel: { zh: "邮寄地址", en: "Mailing address" },
   postAddressPlaceholder: { zh: "门牌号、街道、城市、省、邮编", en: "Number, street, city, province, postal code" },
@@ -254,6 +266,7 @@ const STRINGS = {
   pictureOf: { zh: "{name}，第 {n} 张，共 {of} 张", en: "{name}, picture {n} of {of}" },
   dealSpend: { zh: "满 {min} 减 {off}", en: "{off} off {min}+" },
   dealPercent: { zh: "{n} 折", en: "{p}% off" },
+  perkAuto: { zh: "结算时自动减", en: "Taken off at checkout" },
   dealCents: { zh: "减 {m}", en: "{m} off" },
   dealSpendLine: { zh: "满减（{deal}）", en: "Spend and save ({deal})" },
   // 多件优惠 (src/engine/multi.ts): every so-many-th one of a good cheaper
@@ -294,10 +307,10 @@ const STRINGS = {
   errCodeUsed: { zh: "这个优惠码已经用完了", en: "That code has been used up." },
   errCodeOnce: { zh: "这个电话号码已经用过这个优惠码了", en: "This phone number has used that code already." },
   soldTile: { zh: "已售 {n} 单", en: "{n} orders" },
-  shopAgain: { zh: "{p}% 的顾客回头买过", en: "{p}% of buyers came back" },
+  hotRank: { zh: "热卖第 {n}", en: "No. {n} seller" },
+  shopAgain: { zh: "回头客 {p}%", en: "{p}% come back" },
   goodShare: { zh: "分享", en: "Share" },
   goodCopyLink: { zh: "复制链接", en: "Copy the link" },
-  goodAbout: { zh: "商品介绍", en: "About it" },
   goodReviews: { zh: "买家评价", en: "Buyer reviews" },
   goodNoReviews: { zh: "还没有评价", en: "No reviews yet" },
   goodVisitShop: { zh: "去店里看评价", en: "See shop reviews" },
@@ -312,6 +325,7 @@ const STRINGS = {
   goodGoneGroup: { zh: "看这个团", en: "See the group buy" },
   saveLine: { zh: "省 {m}", en: "Save {m}" },
   saleTag: { zh: "限时 · 还剩 {left}", en: "Sale · {left} left" },
+  saleShort: { zh: "剩 {left}", en: "{left} left" },
   saleOn: { zh: "限时特价", en: "Limited-time price" },
   saleEnds: { zh: "距结束 {clock}", en: "Ends in {clock}" },
   saleClockDays: { zh: "{d} 天 {clock}", en: "{d}d {clock}" },
@@ -412,10 +426,9 @@ const STRINGS = {
   storeOpen: { zh: "随时下单", en: "Order any day" },
   storePaused: { zh: "暂停接单", en: "Not taking orders just now" },
   storePausedLine: { zh: "这家店暂时不接单，过几天再来看看。", en: "This shop isn't taking orders just now. Come back in a few days." },
-  homeGoods: { zh: "好物", en: "Finds" },
   homeSales: { zh: "限时特价", en: "Limited-time deals" },
   demoChip: { zh: "示例店", en: "Example" },
-  demoBanner: { zh: "示例店：可以下单试试，只是演示，不收款也不发货。", en: "An example shop: try ordering. It's only a demo, nothing is charged or sent." },
+  demoBanner: { zh: "示例店 · 下单只是演示", en: "Example shop · orders are a demo" },
   gstLine: { zh: "GST {r}", en: "GST {r}" },
   pstLine: { zh: "PST {r}", en: "PST {r}" },
   tipLine: { zh: "小费", en: "Tip" },
@@ -424,12 +437,12 @@ const STRINGS = {
   tipOwn: { zh: "其他", en: "Other" },
   tipAmount: { zh: "小费金额（加元）", en: "Tip ($)" },
   tipHint: { zh: "小费全部给商家。", en: "All of it goes to the shop." },
-  demoLook: { zh: "看看商家后台", en: "See its back office" },
+  demoLook: { zh: "看商家后台", en: "Back office" },
   demoCheckout: { zh: "示例店的订单只是演示，不会收款，也不会发货。名字和电话请不要填真的：电话可以填 604-555-0100 到 0199 之间任意一个。", en: "Orders at an example shop are only a demo: nobody is charged and nothing is sent. Don't use your real name or phone: any number from 604-555-0100 to 0199 will do." },
   demoOrder: { zh: "示例订单：只是演示，不会收款，也不会发货，7 天后自动删除。", en: "An example order: only a demo. Nobody is charged, nothing is sent, and it's deleted after 7 days." },
   demoOrderLook: { zh: "看看商家那边怎么显示", en: "See it as the shop does" },
   lookOnly: { zh: "示例后台只能看，不能改。开一家自己的店，就能用这些功能。", en: "The example back office is only to look at. Open a shop of your own to use this." },
-  demoOpenYours: { zh: "开一家自己的店", en: "Open your own shop" },
+  demoOpenYours: { zh: "我也开店", en: "Open a shop" },
   homeNew: { zh: "新开的店", en: "New shops" },
   homeNewTag: { zh: "新店", en: "New" },
   homeForYou: { zh: "为你推荐", en: "For you" },
@@ -445,8 +458,6 @@ const STRINGS = {
   shopGallery: { zh: "相册", en: "Photos" },
   shopHours: { zh: "营业时间", en: "Hours" },
   shopIntro: { zh: "店铺介绍", en: "About this shop" },
-  shopIntroLabel: { zh: "店铺介绍：{parts}", en: "About this shop: {parts}" },
-  shopIntroPhotos: { zh: "{n} 张照片", en: "{n} photo(s)" },
   mealTag: { zh: "套餐", en: "Set" },
   mealTitle: { zh: "套餐内容", en: "What's in it" },
   shopReach: { zh: "联系和付款", en: "Contact and paying" },
@@ -854,8 +865,7 @@ export function paymentHint(order: Pick<BuyerOrder, "status" | "paid" | "final" 
 }
 
 export function inviteRewardText({ off, min }: Pick<InviteTerms, "off" | "min">): string {
-  const amount = (cents: number) => dollars(cents).replace(/\.00$/, "");
-  return t(min ? "inviteRewardMin" : "inviteReward", { off: amount(off), min: amount(min) });
+  return t(min ? "inviteRewardMin" : "inviteReward", { off: plainDollars(off), min: plainDollars(min) });
 }
 
 export const inviteValidity = (days?: number) => days && days > 0 ? t("inviteValid", { n: days }) : "";
@@ -905,9 +915,11 @@ export function whenText(ms: number): string {
 export function leftText(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
   if (minutes >= 48 * 60) return t("days", { n: Math.floor(minutes / 1440) });
-  if (minutes >= 24 * 60) return `${t("days", { n: 1 })} ${t("hours", { n: Math.floor((minutes - 1440) / 60) })}`;
-  if (minutes >= 120) return t("hours", { n: Math.floor(minutes / 60) });
-  if (minutes >= 60) return `${t("hours", { n: 1 })} ${t("minutes", { n: minutes - 60 })}`;
+  // (a day or an hour to the dot has nothing after it: 1 天, not 1 天 0 小时)
+  const hours = Math.floor((minutes - 1440) / 60);
+  if (minutes >= 24 * 60) return hours ? `${t("days", { n: 1 })} ${t("hours", { n: hours })}` : t("days", { n: 1 });
+  if (minutes >= 120 || minutes === 60) return t("hours", { n: Math.floor(minutes / 60) });
+  if (minutes > 60) return `${t("hours", { n: 1 })} ${t("minutes", { n: minutes - 60 })}`;
   return t("minutes", { n: minutes });
 }
 
