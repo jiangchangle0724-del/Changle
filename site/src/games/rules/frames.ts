@@ -401,7 +401,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       players: 5,
       center: { mascot: "hide", tint: 1, mark: "?", motion: "sway" },
     }),
-    f("认出对手就出拳，先到 5 分赢", "Spot a rival and punch. First to 5 wins.", {
+    f("认出对手就出拳，每关换一种玩法", "Spot a rival and punch. A new game each stage.", {
       left: { mascot: "point", tint: 1, mark: "!" },
       center: { prop: "dare", motion: "pop" },
       right: { mascot: "dizzy", tint: 2, flip: true },
