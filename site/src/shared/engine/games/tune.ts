@@ -1,7 +1,9 @@
 import { LISTEN_MS, STAGE_GAPS, TUNES } from "../../../data/tunes";
+import { RECORD_IDS } from "../../../data/recordIds";
+import type { ListId } from "../../../data/records";
 import { SONG_ROWS } from "../../../data/songs";
 import type { TuneView } from "../../protocol";
-import { cardOf, checkRow, DEFAULT_HOOK_MS, DEFAULT_POOL, fourTitles, fromRow, HOOK_MAX_MS, moodOf, pickSong, poolSize, previewUrl, samePool, shownChoices, SNAP_GAPS, SNAP_MS, SNAP_QUIZ_MS, specialOf, type Song, type SongPool } from "../../songs";
+import { cardOf, checkRow, DEFAULT_HOOK_MS, DEFAULT_POOL, fourTitles, fromRow, HOOK_MAX_MS, knowRecord, moodOf, pickSong, poolSize, previewUrl, samePool, shownChoices, SNAP_GAPS, SNAP_MS, SNAP_QUIZ_MS, specialOf, type Song, type SongPool } from "../../songs";
 import { range, t, type Api, type GameDef } from "../api";
 
 /**
@@ -97,6 +99,7 @@ const HEARD_MAX = 1500;
 
 const CATALOG: Song[] = SONG_ROWS.map(fromRow);
 const CATALOG_IDS = new Set(CATALOG.map((x) => x.id));
+for (const [id, ids] of Object.entries(RECORD_IDS)) knowRecord(id as ListId, ids);
 const EXTRA_EACH = 12;
 const PLAYED_MAX = 600;
 

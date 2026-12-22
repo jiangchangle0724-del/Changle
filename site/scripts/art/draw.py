@@ -3,6 +3,8 @@
     python draw.py king dice          these toys: on a plate (dish), alone large (hero) and small (thumb)
     python draw.py mascot             骰子团子's moods
     python draw.py table              the lazy Susan: the disc, its inlay, its bulbs, the lid
+    python draw.py deck               猜歌名's record player from above: the disc, the record, the arm
+    python draw.py records            猜歌名's sleeves, all of them; or record:ktv for one
     python draw.py all
     python draw.py --draft king       small and quick, into scripts/art/out only
 
@@ -14,7 +16,9 @@ sys.path.insert(0, HERE)
 from PIL import Image
 from kit import *
 from inlay import inlay
+from deck import PARTS
 from models import ALL, GAMES
+from records import RECORDS
 from table import table
 
 OUT, ART = os.path.join(HERE, "out"), os.path.join(HERE, "../../public/art/v1")
@@ -26,7 +30,8 @@ MOODS = dict(
 args = sys.argv[1:]
 draft = "--draft" in args
 names = [a for a in args if not a.startswith("--")]
-if "all" in names: names = ["table", "mascot", *(n for n in ALL if n != "cloche")]
+if "all" in names: names = ["table", "mascot", "deck", "records", *(n for n in ALL if n != "cloche")]
+if "records" in names: names = [n for n in names if n != "records"] + [f"record:{n}" for n in RECORDS]
 px, samples = (lambda n: n // 2, 20) if draft else (lambda n: n, 40)
 
 
@@ -57,6 +62,15 @@ for name in names:
         png = f"{OUT}/table.png"; table(png, px(1296), samples * 2); webp(png, "table/base", 1296, 80)
         png = f"{OUT}/cloche.png"; toy("cloche", True, png); webp(png, "table/cloche", 448)
         if not draft: inlay(os.path.join(ART, "table"))
+    elif name == "deck":
+        for part, (fn, size) in PARTS.items():
+            png = f"{OUT}/deck-{part}.png"; fn(png, px(size), samples); webp(png, f"deck/{part}", size, 80)
+    elif name.startswith("record:"):
+        what = name[7:]; png = f"{OUT}/record-{what}.png"
+        reset(); studio()
+        with Collect() as c: RECORDS[what]()
+        group([o for o in c.objs if o.parent is None]); bounce(); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 120, "#ffffff", 4.0); camera(20, 2.7, (0, 0, 0.84)); render(png, px(720), samples)
+        webp(png, f"record/{what}", 480); webp(png, f"label/{what}", 200, 74)
     elif name == "mascot":
         for mood, pose in MOODS.items():
             png = f"{OUT}/mascot-{mood}.png"

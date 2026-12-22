@@ -1,0 +1,84 @@
+import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { DumplingArt } from "../dj/crowd/Dumpling";
+import { isXmas, propsOf, type Prop } from "../dj/crowd/moves";
+import { useStore } from "../../store";
+import "./buzzers.css";
+
+/** How someone looks on this phone: a colour nobody else has, and something of their own on their head. */
+export type Look = { color: string; prop: Prop };
+/** the site's gels, in an order that keeps the first few as far apart as they go */
+const COLORS = ["#ff5fa2", "#31b9ff", "#ffb82e", "#4be38f", "#b072ff", "#ff6b5e", "#b6e83a", "#2ed3d9", "#e765f0", "#ff8c42", "#8c86ff", "#f5df3b", "#5b9bff", "#22d3a6", "#ff9cc5"];
+
+export function looksOf(ids: string[]): Map<string, Look> {
+  const props = propsOf(ids, undefined, isXmas(new Date()));
+  return new Map(ids.map((id, i) => [id, { color: COLORS[i % COLORS.length], prop: props.get(id) ?? "sprout" }]));
+}
+export const useLooks = (people: { id: string }[]) => {
+  const key = people.map((p) => p.id).join("|");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => looksOf(people.map((p) => p.id)), [key]);
+};
+
+/** easy: standing about; bop: to the beat; up: hand up, it's theirs; win, lose; out: asleep till the next song */
+export type BuddyMood = "easy" | "bop" | "up" | "win" | "lose" | "out";
+
+/** Someone as a 骰子团子, as big as its box. */
+export function Buddy({ look, mood = "easy", i = 0, className = "" }: { look: Look; mood?: BuddyMood; i?: number; className?: string }) {
+  return (
+    <span className={`bd is-${mood} ${className}`} style={{ ["--tc" as string]: look.color, ["--i" as string]: i } as CSSProperties} aria-hidden="true">
+      <DumplingArt prop={look.prop} awake={mood !== "out"} />
+    </span>
+  );
+}
+
+export type Pad = { id: string; name: string; look: Look; score: number; mood: BuddyMood; plus?: number };
+
+/**
+ * One phone, everyone's buzzer (Dec 21): tap your own 团子 the moment you know the song. First touch
+ * wins; no holder of the phone, no judge. The grid keeps every one of them big enough for a hand coming
+ * in from across the table.
+ */
+export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; onBuzz?: (id: string, i: number) => void; /** they can be hit now */ live: boolean; /** the song's beat: seconds a beat, and how long ago one fell */ beat?: { len: number; since: number } | null; children?: ReactNode }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const n = pads.length;
+  const cols = n <= 3 ? n : n === 4 ? 4 : n <= 6 ? 3 : n <= 8 ? 4 : n <= 12 ? 4 : 5;
+  return (
+    <div
+      className={`bz ${live ? "is-live" : ""} n${n}`}
+      style={{ ["--cols" as string]: cols, ["--rows" as string]: Math.ceil(n / cols), ["--beat" as string]: `${beat?.len ?? 0.6}s`, ["--since" as string]: `${-(beat?.since ?? 0)}s` } as CSSProperties}
+      role="group"
+      aria-label={zh ? "抢答：点自己的团子" : "Buzz in: tap your own"}
+    >
+      {pads.map((p, i) => (
+        <button
+          key={p.id}
+          type="button"
+          className={`bz-pad is-${p.mood}`}
+          style={{ ["--tc" as string]: p.look.color } as CSSProperties}
+          disabled={p.mood === "out"}
+          aria-disabled={!live || undefined}
+          aria-label={zh ? `${p.name}，${p.score} 分${live ? "，抢答" : ""}` : `${p.name}, ${p.score} points${live ? ", buzz in" : ""}`}
+          onPointerDown={(e) => {
+            // on the touch, not the release: it's a race
+            if (!live || p.mood === "out") return;
+            e.preventDefault();
+            onBuzz?.(p.id, i);
+          }}
+          onClick={(e) => {
+            // a key press comes as a click with no pointer behind it
+            if (e.detail === 0 && live && p.mood !== "out") onBuzz?.(p.id, i);
+          }}
+        >
+          <Buddy look={p.look} mood={p.mood} i={i} />
+          <span className="bz-name">{p.name}</span>
+          <span className="bz-score tabular" key={p.score}>
+            {p.score}
+          </span>
+          {p.plus ? <span className="bz-plus tabular">+{p.plus}</span> : null}
+        </button>
+      ))}
+      {children}
+    </div>
+  );
+}

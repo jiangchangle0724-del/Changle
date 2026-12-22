@@ -146,7 +146,7 @@ export function useSongAudio(url: string | null): SongAudio {
 }
 
 /** Start a loaded preview at `offset` seconds, now or at a moment on the performance clock. */
-export function startSong(a: SongAudio, opts: { startPerf?: number; offset?: number; seconds?: number; fadeIn?: number; fadeOut?: number }): PreviewHandle | null {
+export function startSong(a: SongAudio, opts: { startPerf?: number; offset?: number; seconds?: number; fadeIn?: number; fadeOut?: number; wind?: number }): PreviewHandle | null {
   if (!isSfxEnabled()) return null;
   if (a.buf) return playPreview(a.buf, opts);
   if (a.status === "failed" && a.url) {

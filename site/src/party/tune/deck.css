@@ -1,0 +1,199 @@
+/* 猜歌名's record player (Deck.tsx). Its parts are pictures from scripts/art/deck.py, all the same 2.56 record
+   radii across; every size here is a share of that. */
+.tt {
+  /* the record's own colours come in from outside; wax and label ink are the prop's own */
+  --tt-ink: #0e0c22;
+  --tt-paper: #f5f4fd;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  user-select: none;
+  isolation: isolate;
+}
+.tt img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.tt-base,
+.tt-bulbs,
+.tt-disc,
+.tt-wax,
+.tt-rings,
+.tt-spin {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* the light it stands in: one soft pool of the record's colour, not a blur filter */
+.tt::before {
+  content: "";
+  position: absolute;
+  inset: -14%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--tt-gel) 46%, transparent) 40%, color-mix(in srgb, var(--tt-gel) 14%, transparent) 74%, transparent);
+  opacity: 0.7;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.tt.is-idle::before {
+  opacity: 0.45;
+}
+.tt.is-held::before {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--tt-hand) 56%, transparent) 40%, color-mix(in srgb, var(--tt-hand) 16%, transparent) 74%, transparent);
+  opacity: 0.9;
+}
+.tt-bulbs {
+  pointer-events: none;
+}
+.tt-disc {
+  border-radius: 50%;
+  clip-path: circle(39.4%);
+  touch-action: none;
+}
+.tt:not(.is-loose) .tt-disc {
+  touch-action: manipulation;
+}
+.tt.is-loose .tt-disc {
+  cursor: grab;
+}
+.tt.is-loose .tt-disc:active {
+  cursor: grabbing;
+}
+.tt-rings circle {
+  fill: none;
+}
+.tt-ring {
+  stroke: var(--tt-gel);
+  opacity: 0.1;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.tt-line {
+  stroke: var(--tt-gel);
+  opacity: 0.55;
+}
+.is-now > .tt-ring {
+  opacity: 0.34;
+}
+.is-past > .tt-ring,
+.is-past > .tt-line {
+  opacity: 0;
+}
+.tt-pts {
+  fill: var(--tt-paper);
+  font-family: var(--font-display);
+  font-size: 0.115px;
+  font-weight: 800;
+  text-anchor: middle;
+  opacity: 0.4;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.is-now > .tt-pts {
+  opacity: 1;
+}
+.is-past > .tt-pts {
+  opacity: 0;
+}
+.tt-spin {
+  will-change: transform;
+}
+/* what lets you see it turn: a few faint marks in the wax */
+.tt-dust {
+  position: absolute;
+  inset: 11.5%;
+  border-radius: 50%;
+  background: conic-gradient(from 20deg, transparent 0 8%, rgb(255 255 255 / 0.05) 9%, transparent 12% 41%, rgb(255 255 255 / 0.035) 43%, transparent 46% 70%, rgb(255 255 255 / 0.06) 71.5%, transparent 74%);
+}
+.tt-label {
+  position: absolute;
+  inset: 35.4%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--tt-gel) 78%, white), var(--tt-gel) 46%, var(--tt-deep));
+  color: var(--tt-ink);
+  font-family: var(--font-display);
+  font-size: calc(var(--tt-w, 380px) * 0.135);
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: inset 0 0 0 calc(var(--tt-w, 380px) * 0.006) rgb(255 255 255 / 0.35);
+}
+.tt-label img {
+  object-fit: contain;
+}
+.tt-label img.is-toy {
+  width: 92%;
+  height: 92%;
+}
+.tt-hole {
+  position: absolute;
+  inset: 49.1%;
+  border-radius: 50%;
+  background: var(--tt-ink);
+  box-shadow: 0 0 0 calc(var(--tt-w, 380px) * 0.005) rgb(255 255 255 / 0.5);
+}
+.tt-arm {
+  position: absolute;
+  left: 77.73%;
+  top: -2.34%;
+  width: 24.22%;
+  height: 67.19%;
+  transform-origin: 50% 20.93%;
+  transform: rotate(-16deg);
+  pointer-events: none;
+  filter: drop-shadow(5px 9px 6px rgb(0 0 0 / 0.5));
+  will-change: transform;
+}
+/* the price rides on the needle */
+.tt-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform;
+}
+.tt-tag b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  padding: 3px 11px 4px;
+  border-radius: var(--r-pill);
+  background: var(--tt-gel);
+  color: var(--tt-ink);
+  font-family: var(--font-display);
+  font-size: calc(var(--tt-w, 380px) * 0.062);
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45), 0 0 0 2px var(--tt-ink);
+  translate: -50% 26%;
+  animation: tt-tag-in var(--dur-emphasis) var(--ease-pop) both;
+}
+.tt-tag small {
+  font-family: var(--font-text);
+  font-size: 0.62em;
+  font-weight: 800;
+}
+@keyframes tt-tag-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+.tt.is-over .tt-tag,
+.tt.is-right .tt-tag,
+.tt.is-wrong .tt-tag {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-tag b {
+    animation: none;
+  }
+}
