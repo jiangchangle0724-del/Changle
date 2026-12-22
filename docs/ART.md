@@ -42,6 +42,9 @@
   木头人蹦迪的三张和它的分享图（`public/og/freeze-dance.png`）是在它自己的 3D 舞厅里拍的（`scripts/art/how_freeze.py`，2026-12-22）。
   你画我猜的三张和它的分享图（`public/og/draw-and-guess.png`）是游戏自己的霓虹墙和霓虹街拍的（`scripts/art/draw_how.py`，没有显卡也能跑，一分钟）。
   国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
+  一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
+- `prop/` 里一本正经的东西（`scripts/art/serious.py`）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
+  戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**：在 `lib/art.ts` 的 `REDRAWN` 和
   `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。
 - 看新图上线没有，在地址后面加 `?z=随机数`，别直接打开它的地址：没上线时网站拿首页顶替，Cloudflare 会把首页当成这张图存一年，
@@ -59,6 +62,13 @@
 
 环境：Python 3.11，`pip install -r requirements.txt`（bpy 就是 Blender 本体），加系统里的 Noto 中文字体。没有显卡也能跑，一张大约一分钟。
 
+## 许愿罐
+
+`site/scripts/art/wishjar.py` 画许愿罐（/wish）的静的部分，星星是网页现场画的（`src/home/wish/jar/`），夹在两张图中间。图在 `public/art/v1/jar/`：
+`scene`（转桌、罐子的背面、盖子）、`front`（罐子的正面，盖在星星上面）、`pile`（没有 WebGL 的手机看的一罐星星，摆法由 `wishpile.ts` 用同一套物理算好）、
+`stars`（七种颜色的折纸星，列表和按钮上用）。罐子的尺寸、镜头跟 `src/home/wish/jar/shape.ts` 是同一套数，七种纸的颜色跟 `papers.ts` 是同一套，改一边要改另一边，不然星星会从玻璃里掉出去。
+画：`python draw.py jar`。
+
 ## 神回复的舞台
 `site/scripts/art/show.py` 画神回复演出用的那一套，图在 `site/public/art/v1/show/`：两个对话气泡演员 `a-`、`b-`（idle、talk、wow、win、lose
 五个表情，同一个位置，网页换图就换表情）、金话筒 `mic`、王冠 `crown`、钩人下台的拐杖 `hook`、幕布 `curtain`（左右接得上，平铺用）、
@@ -71,7 +81,7 @@
 说好的镜头（桌子往下看 30 度、离它 3.2 圈远；团子往下看 24 度），图的大小和网页里的算式（`src/party/undercover/layout.ts`、`stage.css`
 开头那段）对得上，改一边要改另一边。
 
-- `python undercover.py all`（全部）或 `python undercover.py skins wear table`，单画一顶帽子写它的名字（`python undercover.py crown`）；
+- `python undercover.py all`（全部）或 `python undercover.py skins wear table`，单画一顶帽子写它的名字（`python undercover.py crown`，法官的假发是 `wig`）；
   `--draft` 出小样，在 `scripts/art/out/uc/`。要画的有：`skins` `arms` `wear` `table` `lamp` `room` `cards` `cage`。
 - 每种颜色两张：`skin/0-lit`（灯下）和 `skin/0-dim`（灯外），网页让它们一张叠一张地淡进淡出，不用现算光。
 - 加一顶帽子：写一个 `w_名字()`，登记进 `WEAR`，画出来，再在 `cast.ts` 里用上。

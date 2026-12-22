@@ -9,7 +9,7 @@ import { DAIS, makeBeam, makeConfetti, makeCourt, makeShocks } from "./court";
 import { makeDeal, type DealCue, type Mark } from "./deal";
 import { HUE, makeKit } from "./kit";
 import { makeFolk, makePerson, type Act, type Person } from "./people";
-import { makeCrown, makeCup, makeThrone, type Slip } from "./props";
+import { makeCloud, makeCrown, makeCup, makeThrone, type Slip } from "./props";
 import { CUP_Z, front, lines, photo, photoSize, THRONE } from "./spots";
 import { clamp, ease, mix, outCubic, Spring, Spring3 } from "./spring";
 
@@ -31,7 +31,7 @@ export type Show =
   /** done as told: a bow and a cheer */
   | { at: "cheer"; king: string };
 
-export type Cue = DealCue | "hop" | "whirl" | "land" | "sit" | "neon" | "beam" | "found" | "step" | "toss" | "catch" | "seal";
+export type Cue = DealCue | "hop" | "whirl" | "land" | "ride" | "sit" | "neon" | "beam" | "found" | "step" | "toss" | "catch" | "seal";
 
 export type Stage = ReturnType<typeof makeStage>;
 /** a photograph of the court, and whose name goes under whom in it */
@@ -90,6 +90,10 @@ export function makeStage(o: {
   cup.name = "cup";
   cup.position.set(0, 0, CUP_Z);
   scene.add(cup);
+  const cloud = makeCloud(kit);
+  cloud.name = "cloud";
+  cloud.visible = false;
+  scene.add(cloud);
   const confetti = makeConfetti(kit);
   scene.add(confetti.mesh);
   const shocks = makeShocks(kit);
@@ -103,6 +107,8 @@ export function makeStage(o: {
   const folk = makeFolk(kit);
   const people = new Map<string, Person>();
   let order: Guest[] = [];
+  /** who has just sat down: beside the cup for so many seconds yet, to say hello, then into the line */
+  const late = new Map<string, number>();
 
   /* the picture and the part of it nothing covers */
   let W = 390;
@@ -200,6 +206,22 @@ export function makeStage(o: {
   };
   const SEAT_CROWN = 1.35;
 
+  /* ——— the cloud: whoever's crowned is lifted over the others' heads, and rides it to the throne ——— */
+  const ride = { who: null as Person | null, at: new Spring3(0, 0, 0, 1.5, 0.66), size: new Spring(0, 0, 2.4, 0.6) };
+  const lift = (p: Person) => {
+    const { x, y, z } = p.root.position;
+    ride.who = p;
+    ride.at.set(x, y, z);
+    ride.at.tune(1.5, 0.66);
+    ride.at.to(x, y + 0.9, z);
+    ride.size.set(0.1);
+    ride.size.to = 1;
+  };
+  const alight = () => {
+    ride.who = null;
+    ride.size.to = 0;
+  };
+
   /* ——— scripts ——— */
   let script: Script | null = null;
   let wait = 0;
@@ -286,6 +308,9 @@ export function makeStage(o: {
         p.hat("own", first);
         p.raise(null);
       }
+    } else if (s.total !== was.total) {
+      // one more sat down (or got up): the slips are for whoever's here now
+      deal.fill(s.total, s.gone, true, was.total);
     }
     // the ones already gone
     for (const g of s.gone) deal.take(g);
@@ -293,6 +318,7 @@ export function makeStage(o: {
     const who = listed();
     const spots = lines(who.length, wide);
     who.forEach((p, i) => {
+      if (late.has(p.id)) return;
       const q = spots[i];
       const mine = p.id === s.turn;
       const x = mine ? (q.x < 0 ? -1 : 1) * mix(1.2, 1.6, wide) : q.x;
@@ -360,7 +386,8 @@ export function makeStage(o: {
     yield 0.62;
     wear(king);
     king.bump(1.5);
-    king.act("cheer", "wow");
+    king.act(calm ? "cheer" : "hail", "wow");
+    if (!calm) lift(king);
     shake.v += 26;
     headOf(king, V);
     shocks.hit(V.x, 0, V.z, HUE.honey, 1.5);
@@ -371,7 +398,7 @@ export function makeStage(o: {
     dark(0.8, false);
     o.cue("land");
     who.forEach((p) => p !== king && p.act("stand", "wow"));
-    frame({ ...shot, x: king.root.position.x * 0.5, y: 1.35, z: king.root.position.z, pitch: 0.16, w: wide > 0.55 ? 5.4 : 2.9, h: 2.9 }, 1);
+    frame({ ...shot, x: king.root.position.x * 0.6, y: 1.72, z: king.root.position.z, pitch: 0.16, w: wide > 0.55 ? 5.6 : 2.9, h: 3.1 }, 1);
     yield 0.75;
     king.feel("happy");
     who.forEach((p) => p !== king && p.act("clap", "giggle"));
@@ -380,13 +407,17 @@ export function makeStage(o: {
     const line = other(king);
     attend(line, "stand", [0, -4], { quick: 1.5 });
     frame(throneShot(), 0.5);
-    king.go(0, 0, 0.4, { quick: 1.5, high: 0.6, hops: 2 });
     beams[0].k.to = 0.55;
-    yield 0.7;
+    ride.at.tune(0.9, 0.94);
+    ride.at.to(0, DAIS.y + 0.72, DAIS.z + 1.35);
+    king.turn(0);
+    if (!calm) o.cue("ride");
+    yield 0.75;
     king.act("stand", "proud");
-    king.go(0, DAIS.y, DAIS.z + 1.4, { quick: 1.45, high: 0.75, hops: 3 });
-    yield 0.68;
-    king.go(THRONE.x, THRONE.y, THRONE.z, { quick: 1.1, high: 0.85, hops: 1 });
+    yield 0.63;
+    // off it, and onto the seat
+    alight();
+    king.go(THRONE.x, THRONE.y, THRONE.z, { quick: 1.1, high: 0.5, hops: 1 });
     yield 0.3;
     yield* seated(king);
     o.onDone("crown");
@@ -628,6 +659,7 @@ export function makeStage(o: {
     const find = (id: string) => people.get(id) ?? listed()[0];
     if (s.at !== "cup") deal.allow(false);
     if (s.at !== "crown" && s.at !== "toss") cr.fly = null;
+    if (s.at !== "crown") alight();
     switch (s.at) {
       case "cup":
         return setCup(s, was);
@@ -709,6 +741,7 @@ export function makeStage(o: {
       tagged.add(now.rebel);
     }
     if (now.at === "cup" && now.turn) tagged.add(now.turn);
+    if (now.at === "cup") for (const id of late.keys()) tagged.add(id);
   };
 
   /* ——— every frame ——— */
@@ -745,6 +778,27 @@ export function makeStage(o: {
     const c = cupUp.step(dt);
     cup.visible = c > 0.02;
     cup.position.y = (c - 1) * 2.9;
+    for (const [id, left] of late) {
+      if (left > dt && now?.at === "cup") {
+        late.set(id, left - dt);
+        continue;
+      }
+      // hello said: into the line
+      late.delete(id);
+      if (now?.at === "cup") setCup(now, now);
+      wantTags();
+    }
+    ride.size.step(dt);
+    cloud.visible = ride.size.x > 0.03;
+    if (cloud.visible) {
+      ride.at.step(dt);
+      const { x, y, z } = ride.at;
+      const bob = Math.sin(t * 2.7) * 0.025;
+      cloud.position.set(x.x, y.x + bob, z.x);
+      cloud.scale.setScalar(ride.size.x);
+      cloud.rotation.set(clamp(z.v * 0.03, -0.12, 0.12), 0, clamp(x.v * -0.05, -0.14, 0.14));
+      ride.who?.at(x.x, y.x + bob, z.x);
+    }
     for (const p of people.values()) p.step(dt, t, calm);
     // the crown
     cr.size.step(dt);
@@ -828,6 +882,7 @@ export function makeStage(o: {
       frame(shot, 0.9, at);
     },
     guests(list: Guest[]) {
+      const before = order.map((g) => g.id).join();
       order = list;
       const here = new Set(list.map((g) => g.id));
       for (const [id, p] of people)
@@ -835,6 +890,8 @@ export function makeStage(o: {
           scene.remove(p.root);
           p.dispose();
           people.delete(id);
+          late.delete(id);
+          if (ride.who === p) alight();
           tagOf.get(id)?.remove();
           tagOf.delete(id);
         }
@@ -846,6 +903,19 @@ export function makeStage(o: {
           scene.add(p.root);
           const q = lines(list.length, wide)[i];
           p.at(q.x, 0, q.z);
+          if (now?.at === "cup" && !calm) {
+            // up it pops, across the cup from whoever's turn it is
+            const turn = list.findIndex((x) => now!.at === "cup" && x.id === now!.turn);
+            const side = turn % 2 === 1 ? -1 : 1;
+            p.at(side * mix(1.2, 1.6, wide), 0, CUP_Z - 0.5);
+            p.turn(-side * 0.2, true);
+            p.grow(0.05, true);
+            p.grow(1);
+            p.act("cheer", "happy");
+            // (whoever was still at it makes room)
+            late.clear();
+            late.set(g.id, 1.25);
+          }
           const el = document.createElement("span");
           el.className = "kg-tag";
           o.tags.append(el);
@@ -856,6 +926,9 @@ export function makeStage(o: {
         el.textContent = g.name;
         el.style.setProperty("--who", g.color);
       });
+      // the lines close up, or make room
+      if (now?.at === "cup" && before !== list.map((g) => g.id).join()) setCup(now, now);
+      wantTags();
     },
     show(s: Show) {
       show(s);

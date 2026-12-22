@@ -71,8 +71,8 @@ import { canPlay, DECK_SIZE, FACES, faceOf, type LcColor, type LcKind } from "..
 import { LC_AWAY_MS } from "../src/shared/engine/games/lastcard";
 import { DRAW_WORDS } from "../src/data/drawGuess";
 import { INK_NAMES } from "../src/components/plateLabels";
-import { ADULT_PAIRS, WORD_PAIRS } from "../src/data/undercover";
-import { PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
+import { ADULT_PAIRS, VAN_PAIRS, WORD_PAIRS } from "../src/data/undercover";
+import { isPair, PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
 import { drawMatches, drawNear } from "../src/shared/engine/games/draw";
 import { bankOf, enPieces } from "../src/shared/engine/games/drawBank";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_BEFORE, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
@@ -993,11 +993,12 @@ ucTest("undercover: the word bank, and a table that deals every pair once before
   type V = Extract<GameView, { id: "undercover" }>;
   ok(WORD_PAIRS.length >= 480, `at least 480 everyday pairs (${WORD_PAIRS.length})`);
   ok(ADULT_PAIRS.length >= 140, `at least 140 adults-only pairs (${ADULT_PAIRS.length})`);
-  // both banks together: a word in the adults-only bank is never also an everyday word
+  ok(VAN_PAIRS.length >= 150, `at least 150 Vancouver pairs (${VAN_PAIRS.length})`);
+  // all the banks together: a word in one is never also in another
   const seenZh = new Map<string, number>();
   const seenEn = new Map<string, number>();
   const bad: string[] = [];
-  for (const { a, b } of [...WORD_PAIRS, ...ADULT_PAIRS]) {
+  for (const { a, b } of [...WORD_PAIRS, ...VAN_PAIRS, ...ADULT_PAIRS]) {
     for (const w of [a, b]) {
       if (!w.zh.trim() || !w.en.trim()) bad.push(`empty: ${w.zh}/${w.en}`);
       if (w.en.length > 20) bad.push(`too long for the card: ${w.en}`);
@@ -1087,6 +1088,164 @@ ucTest("undercover: 成人档 deals from the adults-only bank, only when the hos
   ok(dayZh.has(second.civ.zh) && dayZh.has(second.uc.zh), `then everyday words (${second.civ.zh}/${second.uc.zh})`);
   const s2 = t2.eng.d.game!.s as { used?: number[]; usedAdult?: number[]; bank?: string };
   ok(s2.bank === undefined && (s2.used ?? []).length === 1 && (s2.usedAdult ?? []).length === 1, "each bank remembers its own");
+});
+
+ucTest("undercover: 温哥华 is a bank of its own; an older phone still knows only 成人档", () => {
+  type V = Extract<GameView, { id: "undercover" }>;
+  const van = new Set(VAN_PAIRS.flatMap((p) => [p.a.zh, p.b.zh]));
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "undercover" });
+  ok(t.view<V>("p0").words === "daily", "everyday words when the game opens");
+  t.g("p1", "config", { words: "van" });
+  ok(t.view<V>("p1").words === "daily", "only the host picks the words");
+  t.g("p0", "config", { words: "nonsense" });
+  ok(t.view<V>("p0").words === "daily", "and only from what there is");
+  t.g("p0", "config", { words: "van" });
+  ok(t.view<V>("p1").words === "van" && !t.view<V>("p1").adult, "every phone sees which");
+  const dealt = new Set<string>();
+  for (let i = 0; i < 12; i++) {
+    t.g("p0", "deal");
+    const word = t.ids.map((id) => t.view<V>(id).myWord!.zh);
+    ok(word.every((w) => van.has(w)), `Vancouver words dealt (${[...new Set(word)].join("/")})`);
+    const st = t.eng.d.game!.s as { phase: string; pair: number };
+    dealt.add(String(st.pair));
+    st.phase = "end";
+    t.g("p0", "again");
+  }
+  ok(dealt.size === 12, `twelve games, twelve different pairs (${dealt.size})`);
+  const st = t.eng.d.game!.s as { usedVan?: number[]; used?: number[] };
+  ok(st.usedVan?.length === 12 && !(st.used ?? []).length, "remembered apart from the everyday ones");
+  // the page from before 2026-12-22, still open on the host's phone
+  t.g("p0", "config", { adult: true });
+  ok(t.view<V>("p0").words === "adult" && t.view<V>("p0").adult, "its 成人档 on is the adults-only words");
+  t.g("p0", "config", { adult: false });
+  ok(t.view<V>("p0").words === "daily", "and off is the everyday ones");
+  t.g("p0", "config", { words: "van" });
+  t.g("p0", "config", { adult: false });
+  ok(t.view<V>("p0").words === "van", "off when it wasn't on changes nothing");
+  // a table that was being played when the rooms server was updated
+  const old = t.eng.d.game!.s as { words?: string; adult?: boolean };
+  delete old.words;
+  old.adult = true;
+  ok(t.view<V>("p0").words === "adult", "a table from before keeps its choice");
+});
+
+ucTest("undercover: 自己出题: everyone writes a pair, one is drawn, and whoever wrote it judges", () => {
+  type V = Extract<GameView, { id: "undercover" }>;
+  type St = { roles: Record<string, string>; own?: Record<string, { civ: string; uc: string }>; judged?: string[]; phase: string };
+  const t = setup(6);
+  const st = () => t.eng.d.game!.s as St;
+  const end = () => {
+    st().phase = "end";
+    t.g("p0", "again");
+  };
+  t.act("p0", { a: "start", game: "undercover" });
+  t.g("p1", "own", { civ: "相机", uc: "手机壳" });
+  ok(!st().own, "nobody writes while the words come from a bank");
+  t.g("p0", "config", { words: "own" });
+  ok(t.view<V>("p0").maxSide === 1 && t.view<V>("p0").uc === 1, "one of the six will judge: the numbers are for five");
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "setup", "no pair yet, no game");
+
+  t.g("p1", "own", { civ: "  老板  ", uc: "班主任" });
+  t.g("p2", "own", { civ: "Tim's", uc: "Tim's " });
+  t.g("p3", "own", { civ: "我妈", uc: "" });
+  let v = t.view<V>("p1");
+  ok(v.own!.wrote.join() === "p1" && v.own!.mine?.civ === "老板" && v.own!.mine.uc === "班主任", "a pair handed in, tidied up; the same word twice, or only one, isn't a pair");
+  ok(t.view<V>("p2").own!.mine === null && !JSON.stringify(t.eng.view("p2")).includes("老板"), "nobody else's phone is sent it");
+  t.g("p2", "own", { civ: "火锅底料".repeat(9), uc: "麻辣烫" });
+  ok(t.view<V>("p2").own!.mine!.civ === "火锅底料火锅底料火锅", "a long one is cut to what fits on a card");
+  t.g("p2", "own", { civ: "", uc: "" });
+  ok(t.view<V>("p0").own!.wrote.join() === "p1", "and taken back");
+  t.g("p2", "own", { civ: "UBC", uc: "SFU" });
+
+  // the first game: one of the two is drawn, judges, and isn't in it
+  t.g("p0", "deal");
+  v = t.view<V>("p0");
+  const judge = v.judge!;
+  ok(v.phase === "word" && (judge === "p1" || judge === "p2") && !v.inGame.includes(judge) && v.inGame.length === 5, `the writer judges and the other five play (${judge})`);
+  const pair = judge === "p1" ? { civ: "老板", uc: "班主任" } : { civ: "UBC", uc: "SFU" };
+  const uc = Object.keys(st().roles).find((id) => st().roles[id] === "uc")!;
+  ok(t.view<V>(uc).myWord?.zh === pair.uc && t.ids.filter((id) => id !== judge && id !== uc).every((id) => t.view<V>(id).myWord?.zh === pair.civ && t.view<V>(id).myWord?.en === pair.civ), "the words go where the writer said, the same in both languages");
+  const jv = t.view<V>(judge);
+  ok(jv.secret?.roles[uc] === "uc" && jv.secret.civ.zh === pair.civ && jv.secret.uc.zh === pair.uc && jv.myWord === null, "the judge's phone knows it all");
+  ok(t.ids.filter((id) => id !== judge).every((id) => t.view<V>(id).secret === null && t.view<V>(id).roles === null), "and nobody else's does");
+  ok(!JSON.stringify(t.eng.view("someone-watching")).includes(pair.uc), "nor a screen that only watches");
+  // the judge has no say in it
+  t.g(judge, "ready");
+  for (const id of t.ids) t.g(id, "ready");
+  v = t.view<V>("p0");
+  ok(v.phase === "talk" && !v.order.includes(judge) && v.ready.length === 5, "the judge isn't waited for and doesn't describe");
+  t.g("p0", "force", { phase: "talk" });
+  t.g(judge, "vote", { target: uc });
+  ok(!t.view<V>("p0").voters.includes(judge) && !t.view<V>("p0").voted.length, "nor votes");
+
+  // the pair is used up; the next game is the other writer's, and then there is nothing left to deal
+  end();
+  v = t.view<V>("p0");
+  ok(v.judge === null && v.own!.wrote.length === 1 && v.own!.wrote[0] !== judge, "a pair is played once");
+  t.g(judge, "own", { civ: "前任", uc: "现任" });
+  t.g("p0", "deal");
+  const second = t.view<V>("p0").judge!;
+  ok(second !== judge, `whoever hasn't judged yet comes first (${second})`);
+  // 换一组词: only while somebody else's pair is waiting
+  t.g("p0", "redeal", { n: 0 });
+  v = t.view<V>("p0");
+  ok(v.judge === judge && v.redeals === 1 && v.inGame.includes(second), "a fresh pair is the next writer's, and the last judge is in");
+  t.g("p0", "redeal", { n: 1 });
+  ok(t.view<V>("p0").redeals === 1, "with nothing more written there is nothing to change it for");
+  // the judge walks off: the words are out, and the game goes on
+  t.g("p0", "force", { phase: "word" });
+  if (judge !== "p0") t.act("p0", { a: "kick", pid: judge });
+  ok(t.view<V>("p0").phase === "talk" && t.view<V>("p0").alive.length === 5, "the judge leaving changes nothing");
+  end();
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "setup", "nothing written, nothing to deal");
+  t.g("p0", "config", { words: "van" });
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "word" && t.view<V>("p0").judge === null && t.view<V>("p0").inGame.length === 5, "back to a bank: everyone is in it");
+
+  // five is the fewest: one writes, four play
+  const t4 = setup(4);
+  t4.act("p0", { a: "start", game: "undercover" });
+  t4.g("p0", "config", { words: "own" });
+  t4.g("p1", "own", { civ: "狗粮", uc: "猫粮" });
+  t4.g("p0", "deal");
+  ok(t4.view<V>("p0").phase === "setup", "four at the table can't: three would be left to play");
+
+  // the writer may be the one to say 意思对上了
+  const t7 = setup(8);
+  t7.act("p0", { a: "start", game: "undercover" });
+  t7.g("p0", "config", { words: "own", uc: 1, blank: true });
+  t7.g("p3", "own", { civ: "土豆", uc: "地瓜" });
+  t7.g("p0", "deal");
+  const s7 = t7.eng.d.game!.s as St;
+  const blank = Object.keys(s7.roles).find((id) => s7.roles[id] === "blank")!;
+  ok(!!blank && t7.view<V>("p3").judge === "p3", "seven playing: a blank fits");
+  t7.g("p0", "force", { phase: "word" });
+  t7.g("p0", "force", { phase: "talk" });
+  for (const id of t7.ids) t7.g(id, "vote", { target: id === blank ? t7.ids.find((x) => x !== blank && x !== "p3")! : blank });
+  t7.g(blank, "guess", { text: "马铃薯" });
+  ok(t7.view<V>("p0").guess?.right === false, "not the exact word");
+  t7.g(blank === "p1" ? "p2" : "p1", "guessOk");
+  ok(t7.view<V>("p0").guess?.right === false, "a player can't wave it through");
+  t7.g("p3", "guessOk");
+  ok(t7.view<V>("p0").guess?.right === true && t7.view<V>("p0").winner === "blank", "whoever wrote it can");
+});
+
+ucTest("undercover: 忌爆字 for words in letters: a whole word gives it away, a few letters inside another don't", () => {
+  const td = { zh: "TD", en: "TD" };
+  ok(!saysWord("something outdoors", td) && saysWord("很像 td 的那个", td) && saysWord("我说TD吧", td), "TD");
+  ok(saysWord("grouse grind 那条路", { zh: "Grouse Grind 步道", en: "Grouse Grind" }), "either name will do");
+  ok(saysWord("就是大统华", { zh: "大统华", en: "T&T" }) && saysWord("like T&T", { zh: "大统华", en: "T&T" }), "大统华 and T&T");
+  ok(!saysWord("I felt rogersome", { zh: "Rogers", en: "Rogers" }), "Rogers isn't in rogersome");
+});
+
+ucTest("undercover: 自己出题: an emoji is a word too", () => {
+  const peach = { zh: "🍑", en: "🍑" };
+  ok(isPair({ civ: "🍑", uc: "🍆" }) && isPair({ civ: "🍑", uc: "桃子" }) && !isPair({ civ: "🍑", uc: "🍑 " }) && !isPair({ civ: "🍑", uc: " " }), "two different ones make a pair");
+  ok(saysWord("看着像🍑", peach) && !saysWord("看着像桃子", peach) && !saysWord("🍆", peach), "typing it gives it away");
+  ok(sameWord(" 🍑", peach) && !sameWord("🍆", peach) && !sameWord("", peach), "the blank has to guess that one, and running out of time isn't a guess");
 });
 
 ucTest("undercover: the number of undercovers follows the table until the host sets it; a leave that decides the game ends it", () => {
