@@ -120,7 +120,7 @@
 - 流氓十三张：大屏的控制台会报两个孩子用了同一个 key（`freeze`、`judge`，两个人同时拿着同一种能力的时候）；`watch_test.py` 里它那段有时等不到「draw N」（main 上也这样）。
 - 命运转盘、789：`watch_test.py`、`dare_timer_check.py` 里它们那段还在找旧画面的按钮（「转一个」、`.picker .chip`），跑不过；`net_test.py` 的 prompts 和 lifecycle 也是（main 上也这样）。
 - 设计：手机顶栏的游戏名放不下会截断（英文 320 宽「Truth or …」）；认罚盖章 `.stamp-layer` 是对话框但没有名字（读屏只念“对话框”，axe aria-dialog-name）；联机顶栏的 `.table-btn` 读出来的名字和写的字对不上（axe label-content-name-mismatch）。都是共用的，这边没动。
-- 旧 iPhone（iOS 16.4 以前）打不开的还有：两清（`src/split/sentence.ts`、`FirstTime.tsx`）、猜歌名（`src/shared/songs.ts` 约 303 行、`src/party/tune/charts.ts` 30、31 行）、戏精大赏（`src/party/drama/puppetArt.ts` 约 517 行）、颁奖那一块（`ceremony`）。后三个文件联机的桌子一打开就会读到，所以那些手机整个联机都进不去，真心话大冒险联机也一样；单机没事。原因是正则里的后行断言，那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。
+- 两清：iOS 16.4 以前的 iPhone 还打不开（`src/split/` 的 `sentence.ts`、`words.ts`、`kinds.ts`、`FirstTime.tsx`）。原因是正则里的后行断言（`(?<=`、`(?<!`），那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。同样的毛病以前让那些手机进不了任何联机桌子和大屏，12-22 这边改了三个共用文件（`src/shared/songs.ts`、`src/party/tune/charts.ts`、`src/party/drama/puppetArt.ts`，95 万条文字比过，结果和以前一样）。查还有没有：`grep -lE '\(\?<[=!]' dist/assets/*.js`，现在只剩两清。
 - 首页下载量：`i18n.ts` 里四个没人用的词（again、penalty、seconds、used）这边删了，首页刚好在 115 KB 以内；谁再往首页加东西要先腾地方。
 
 ## 最近的改动
