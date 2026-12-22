@@ -1,0 +1,67 @@
+/* 猜歌名: a game pressed into a record (ScoreDisc.tsx). */
+.sd {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  container-type: inline-size;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.5), 0 0 70px color-mix(in srgb, var(--sd-gel) 34%, transparent);
+}
+.sd-wax {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.sd-wax img {
+  position: absolute;
+  inset: -14%;
+  width: 128%;
+}
+.sd-cuts {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sd-cuts path {
+  fill: none;
+  animation: sd-cut 480ms var(--ease-pop) calc(240ms + var(--i) * 70ms) both;
+}
+@keyframes sd-cut {
+  from {
+    stroke-width: 0;
+    opacity: 0;
+  }
+}
+.sd-label {
+  position: absolute;
+  inset: 27%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--sd-gel) 70%, white), var(--sd-gel) 46%, var(--sd-deep) 118%);
+  color: #0e0c22;
+  text-align: center;
+}
+.sd-label strong {
+  font-family: var(--font-display);
+  font-size: 19cqw;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.sd-label small {
+  margin-top: 0.4cqw;
+  font-size: 5.2cqw;
+  font-weight: 800;
+}
+.sd.is-still .sd-cuts path {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-cuts path {
+    animation: none;
+  }
+}

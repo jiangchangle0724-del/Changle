@@ -430,7 +430,20 @@ def t_undercover(t):
 
 def no_answer_yet(t, label):
     for pg in t.screens:
-        ok(pg.locator(".tvt-titles li.is-right, .tvt-song").count() == 0, f"{label}: the {pg._name} doesn't give the answer away")
+        ok(pg.locator(".tvt .fo-one.is-right, .tvt-song, .tvt .bl-cover").count() == 0, f"{label}: the {pg._name} doesn't give the answer away")
+
+
+def tn_record(host, words, how=()):
+    """The host turns the crate to a record, and changes the line above the button."""
+    host.locator(".crate-all").click()
+    host.locator(".crate-grid button", has_text=words).first.click()
+    host.wait_for_timeout(1200)
+    if how:
+        host.locator(".game-setup").click()
+        for w in how:
+            host.locator(".game-setup-body").get_by_role("button", name=re.compile(w)).first.click()
+        host.get_by_role("button", name=re.compile("^(好了|Done)$")).click()
+        host.wait_for_timeout(400)
 
 
 def t_tune(t):
@@ -438,98 +451,92 @@ def t_tune(t):
     mia, lin = players[1], players[2]
     t.start("tune")
     ok(t.wait_phase("ready"), "tune: ready")
-    host.get_by_role("button", name=L("旋律", "Melody")).click()
-    host.get_by_role("button", name=L("5 首", "5 songs")).click()
-    ok(until(lambda: view(t.tv)["mode"] == "melody" and view(t.tv)["total"] == 5), "tune: melodies, five songs")
+    host.wait_for_selector(".crate-all")
+    tn_record(host, L("八音盒", "Music Box"), ("^抢答|^Buzz", "^5$"))
+    ok(until(lambda: view(t.tv)["mode"] == "melody" and view(t.tv)["total"] == 5 and not view(t.tv)["quiz"]), "tune: the music box, a race, five songs")
     t.tv.wait_for_timeout(1500)
     shot(t.screens, "tn-01-ready")
-    ok(t.tv.locator(".tn-stage .tn-mate").count() == 3 and t.tv.locator(".tvt-names span").count() == 3, "tune: the three players on the stage, named")
-    host.get_by_role("button", name=L("放第一首", "Play the first one")).click()
+    on_floor = lambda n: ok(t.tv.locator(".tvt .dj-name").count() == n, f"tune: {n} on the floor, named")
+    ok(L("八音盒", "Music Box") in t.tv.locator(".tvt-ready .sl.is-now").inner_text(), "tune: the big screen's crate turned with the host's")
+    on_floor(3)
+    host.locator(".nt-acts .btn-primary").click()
     ok(t.wait_phase("listen"), "tune: the first song")
     t.tv.wait_for_timeout(2600)
     shot(t.screens, "tn-02-listen")
-    ok(t.tv.locator(".tvt-ladder li.is-now").count() == 1 and t.tv.locator(".vinyl.is-spinning").count() == 1, "tune: the record spins, the points count down")
+    ok(t.tv.locator(".tvt-line b").count() == 1 and t.tv.locator(".tvt-deck .tt.is-play").count() == 1, "tune: the record plays, and what it's worth now")
     no_answer_yet(t, "tune listen")
-    mia.locator(".buzz").dispatch_event("pointerdown")
+    mia.locator(".bz-pad").dispatch_event("pointerdown")
     ok(t.wait_phase("answer"), "tune: Mia buzzes in")
     t.tv.wait_for_timeout(700)
     # (ten seconds to answer: look first, then the pictures)
-    ok(t.tv.locator('.tn-mate[data-state="spot"]').count() == 1 and t.tv.locator(".tvt-titles li").count() == 4, "tune: Mia in the spotlight, the four titles up")
+    ok("Mia" in t.tv.locator(".tvt-who").inner_text() and t.tv.locator(".tvt .fo-one").count() == 4, "tune: Mia's name up big, the four titles under it")
     no_answer_yet(t, "tune answer")
     v = view(mia)
     # (ten seconds to answer: a picture only when there's time for one)
     if view(t.tv)["answerEndsAt"] - time.time() * 1000 > 6000:
         shot([t.tv], "tn-03-answer")
     right = P.tune_index(v)
-    mia.locator(".tn-option").nth(v["options"].index(next(o for o in v["options"] if o != right))).click()
+    mia.locator(".fo-one").nth(v["options"].index(next(o for o in v["options"] if o != right))).click()
     ok(until(lambda: view(t.tv)["phase"] == "listen" and me(mia) in view(t.tv)["locked"]), "tune: wrong, Mia is locked out and the music goes on")
-    # (the song runs on meanwhile: look first, then the pictures, and leave 小林 time to buzz)
-    ok(until(lambda: t.tv.locator(".tvt-locked").count() == 1, 3000), "tune: who's locked out")
+    ok(until(lambda: t.tv.locator(".tvt .tvx-say.is-out").count() == 1, 3000), "tune: who's sitting it out")
     t.tv.wait_for_timeout(900)
     shot([t.tv, t.watcher], "tn-04-locked")
-    lin.locator(".buzz").dispatch_event("pointerdown")
+    lin.locator(".bz-pad").dispatch_event("pointerdown")
     ok(until(lambda: view(t.tv)["phase"] == "answer" and view(t.tv)["buzzer"] == me(lin)), "tune: 小林 buzzes in, same song")
     v = view(lin)
-    clear_stamps([lin], wait=False)
-    lin.locator(".tn-option").nth(v["options"].index(P.tune_index(v))).click()
+    lin.locator(".fo-one").nth(v["options"].index(P.tune_index(v))).click()
     ok(t.wait_phase("reveal"), "tune: 小林 names it")
     # (the next song comes by itself in a few seconds: look first, then the pictures)
-    t.tv.wait_for_timeout(1200)
-    ok(t.tv.locator(".tvt-song").count() == 1 and t.tv.locator('.tn-mate[data-state="win"]').count() == 1, "tune: the title up in lights, 小林 cheering")
+    t.tv.wait_for_timeout(2400)
+    ok(t.tv.locator(".tvt-song").count() == 1 and t.tv.locator(".tvt .tvx-say.is-good").count() == 1 and t.tv.locator(".tvt-board li").count() == 3, "tune: the title big, 小林's points, the board")
     shown(t.tv, ".tvt-song")
     shot([t.tv], "tn-05-reveal")
     # the rest of the songs, quickly
-    for _ in range(30):
+    for _ in range(40):
         ph = view(host)["phase"]
         if ph == "end":
             break
-        clear_stamps(players)
-        if ph == "reveal":
-            name = L("看结果", "Final scores") if view(host)["round"] >= view(host)["total"] else L("下一首", "Next song")
-            try:
-                host.get_by_role("button", name=name).click(timeout=2000)
-            except Exception:
-                pass
-            until(lambda: view(host)["phase"] != "reveal", 3000)
-        elif ph == "listen":
-            try:
-                host.get_by_role("button", name=L("揭晓答案", "Reveal")).click(timeout=2000)
-            except Exception:
-                pass
-            until(lambda: view(host)["phase"] != "listen", 3000)
-        else:
-            time.sleep(0.3)
+        try:
+            if ph == "reveal":
+                host.locator(".nt-next").click(timeout=2500)
+            elif ph == "listen":
+                host.locator(".nt-skip").click(timeout=4000)
+        except Exception:
+            pass
+        until(lambda: view(host)["phase"] != ph, 3000)
     ok(t.wait_phase("end"), "tune: five songs, the end")
     t.tv.wait_for_timeout(2600)
-    ok(t.tv.locator(".tvx-podium .tvx-place").count() == 3, "tune: the podium")
+    ok(t.tv.locator(".tvt .fin-podium li").count() == 3, "tune: the podium")
     shot(t.screens, "tn-06-end")
-    # once more, as multiple choice
+    # once more, everyone picking
+    host.wait_for_timeout(2200)
     clear_stamps(players)
-    host.get_by_role("button", name=L("再来一局", "Play again")).click()
+    host.locator(".nt-acts .btn-primary").click()
     ok(t.wait_phase("ready"), "tune: again")
-    host.get_by_role("button", name=L("选择题", "Multiple choice")).click()
-    ok(until(lambda: view(t.tv)["quiz"]), "tune: multiple choice")
-    host.get_by_role("button", name=L("放第一首", "Play the first one")).click()
-    ok(t.wait_phase("listen"), "tune: a multiple-choice song")
-    t.tv.wait_for_timeout(2400)
+    host.wait_for_selector(".crate-all")
+    tn_record(host, L("八音盒", "Music Box"), ("^一起选|^Everyone",))
+    ok(until(lambda: view(t.tv)["quiz"]), "tune: everyone picks")
+    host.locator(".nt-acts .btn-primary").click()
+    ok(t.wait_phase("listen"), "tune: a song everyone answers")
+    until(lambda: mia.locator("button.fo-one:not([disabled])").count() == 4, 12000)
     v = view(mia)
     right = P.tune_index(v)
-    clear_stamps(players, wait=False)
-    mia.locator(".tn-quiz .tn-option").nth(v["options"].index(right)).click()
+    mia.locator(".fo-one").nth(v["options"].index(right)).click()
     ok(until(lambda: len(view(t.tv)["answered"]) == 1), "tune: Mia has picked")
     t.tv.wait_for_timeout(700)
     shot(t.screens, "tn-07-quiz")
-    ok(t.tv.locator(".tvt-titles li").count() == 4 and t.tv.locator(".tvt-answered .tvx-face-in").count() == 1, "tune: the four titles, and who has picked (not what)")
+    ok(t.tv.locator(".tvt .fo-one").count() == 4 and t.tv.locator(".tvt .tvx-say.is-in").count() == 1, "tune: the four titles, and who has picked (not what)")
     no_answer_yet(t, "tune quiz")
     views_clean(t, "tune quiz")
     for g in (host, lin):
         vv = view(g)
-        clear_stamps([g], wait=False)
-        g.locator(".tn-quiz .tn-option").nth(vv["options"].index(next(o for o in vv["options"] if o != right))).click()
+        g.locator(".fo-one").nth(vv["options"].index(next(o for o in vv["options"] if o != right))).click()
     ok(t.wait_phase("reveal"), "tune: everyone has picked")
-    t.tv.wait_for_timeout(600)
-    # (the next song comes by itself in a few seconds: look first, then the pictures)
-    ok(t.tv.locator(".tvt-titles li.is-right").count() == 1 and t.tv.locator(".tvt-got.is-yes").count() == 1, "tune: the right title lights up, and who got it")
+    t.tv.wait_for_timeout(500)
+    # (a second and a half on the titles, then the board: look first, then the pictures)
+    ok(t.tv.locator(".tvt .fo-one.is-right").count() == 1, "tune: the right title lights up")
+    t.tv.wait_for_timeout(2200)
+    ok(t.tv.locator(".tvt .tvx-say.is-good").count() == 1 and t.tv.locator(".tvt .tvx-say.is-sip").count() == 2, "tune: points for Mia, a sip for the other two")
     shot([t.tv, t.watcher], "tn-08-quiz-reveal")
     t.end()
 
@@ -739,7 +746,7 @@ def t_dj(browser):
     g.wait_for_timeout(400)
     shot([g], "dj-01-watch")
     ok(f"/tv/{code}" in g.evaluate("() => document.body.innerText"), "dj: it says where the speaker page is")
-    errs = [e for pg in (tv, g) for e in pg._errs if "favicon" not in e and "WebSocket" not in e]
+    errs = [e for pg in (tv, g) for e in pg._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
     ok(not errs, f"dj: no page errors {errs[:3]}")
     tv.context.close()
     g.context.close()
@@ -841,7 +848,7 @@ def at(pg, pattern, timeout=8000):
 
 def page_errors(pages, label):
     # (Chrome says "opt-in disabled" when the page it goes on to doesn't fade in as ours do: the stand-ins here)
-    errs = [(pg._name, e) for pg in pages for e in pg._errs if "favicon" not in e and "WebSocket" not in e and "ViewTransition opt-in" not in e]
+    errs = [(pg._name, e) for pg in pages for e in pg._errs if "favicon" not in e and "WebSocket" not in e and "ViewTransition opt-in" not in e and "navigator.vibrate" not in e]
     ok(not errs, f"{label}: no page errors {errs[:3]}")
 
 
