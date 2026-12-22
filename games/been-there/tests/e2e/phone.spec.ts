@@ -3,7 +3,7 @@
 // city; every key screen at 390x844, 375x667 and 320x568 with no sideways scrolling and its buttons at
 // least 44 px, inside the screen; and the keyboard never covering a trade's amounts.
 import { devices, expect, test, type Page } from "@playwright/test";
-import { closeAll, createRoom, explain, fits, joinWithTeam, newPhone, quizOff, tap, type Phone } from "./phones";
+import { closeAll, createRoom, explain, fits, joinWithTeam, newPhone, openMenu, quizOff, tap, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -71,7 +71,7 @@ const ZOOM_M = 1.5;
 
 /** Pick a size in the menu. */
 async function pickSize(p: Phone, label: string) {
-  await p.page.locator(".menu-btn").click();
+  await openMenu(p);
   await p.page.locator(".setting-row .seg").getByRole("button", { name: label, exact: true }).click();
   await expect(p.page.locator(".setting-row .seg").getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
   await p.page.keyboard.press("Escape");

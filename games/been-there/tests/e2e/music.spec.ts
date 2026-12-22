@@ -1,7 +1,7 @@
 // The game's music (bgm.ts): fetched only when the game starts, only by the device that plays it (in
 // the one-phone demo, that phone, which gets the mono file), and stopped by the menu's switch.
 import { devices, expect, test } from "@playwright/test";
-import { closeAll, flip, newPhone } from "./phones";
+import { closeAll, flip, newPhone, openMenu } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -25,7 +25,7 @@ test("背景音乐：大厅里不下载，开局以后放这台手机的单声�
   if (browserName === "chromium") await expect(p.page.locator("html")).toHaveAttribute("data-bgm", "playing", { timeout: 15_000 });
 
   // The menu's switch turns it off on this device, and it stays off.
-  await p.page.locator(".menu-btn").click();
+  await openMenu(p);
   await flip(p.page.locator(".sheet"), /背景音乐/, false);
   await expect(p.page.locator("html")).toHaveAttribute("data-bgm", "off");
   await p.page.keyboard.press("Escape");

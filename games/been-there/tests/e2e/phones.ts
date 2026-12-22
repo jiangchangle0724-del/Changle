@@ -133,10 +133,18 @@ export async function joinWithTeam(p: Phone, code: string) {
   await expect(p.page.locator(".teams li.mine b")).toHaveText(p.name.slice(0, 16));
 }
 
-/** Open 设置 in a game. (What's asked is put away first, if it's up: the bar is under it.) */
+/** Open 设置 in a game. (What's asked is put away first, if it's up: the bar is under it. A question can
+ * come up between the look and the tap, so both are tried till the menu is there.) */
 export async function openMenu(p: Phone) {
-  if (await p.page.locator('.playwin:not(.bare)[data-open="1"]').count()) await p.page.locator(".playwin-x").click();
-  await p.page.locator(".menu-btn").click();
+  const menu = p.page.locator(".sheet-bg:not([hidden]) .settings");
+  await expect(async () => {
+    // (on a slow page a tap can take, and its answer still come too late)
+    if (!(await menu.count())) {
+      if (await p.page.locator('.playwin:not(.bare)[data-open="1"]').count()) await p.page.locator(".playwin-x").click({ timeout: 5_000 });
+      await p.page.locator(".menu-btn").click({ timeout: 5_000 });
+    }
+    await expect(menu).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
 }
 
 /** Open the lobby's 玩法设置 (on the host's phone), change something in it, and close it. */
