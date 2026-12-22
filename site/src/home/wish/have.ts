@@ -41,6 +41,9 @@ const TOOLS: [string, Thing][] = [
   ["记账|存钱|看账单|budgeting|track spending", tool("finance", "心里有数", "MoneyLens", "/tools/finance")],
 ];
 
+/** everything here that isn't a game, for the owner to say what a wish became (Owner.tsx) */
+export const TOOLS_HERE = TOOLS.map(([, t]) => ({ to: t.href, name: t.name }));
+
 const plain = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[’`]/g, "'");
 /** is this name in it? (English ones as whole words: "dj" isn't in "adjust") */
 const names = (list: string, s: string) =>

@@ -3,6 +3,7 @@ import { GAMES } from "../../games/registry";
 import type { Lang } from "../../i18n";
 import type { Wish } from "../../shared/wish";
 import { Button } from "../../ui/Button";
+import { TOOLS_HERE } from "./have";
 import { changeWish, sorry } from "./send";
 import { W } from "./words";
 
@@ -53,15 +54,15 @@ export function Owner({ wish: w, lang, onChanged, onClose }: { wish: Wish; lang:
           }}
         >
           <option value="">{zh ? "先不写" : "Not yet"}</option>
-          {made && !GAMES.some((g) => `/g/${g.slug}` === made) && <option value={made}>{made}</option>}
+          {made && !GAMES.some((g) => `/g/${g.slug}` === made) && !TOOLS_HERE.some((t) => t.to === made) && <option value={made}>{made}</option>}
           {GAMES.filter((g) => !g.hidden).map((g) => (
             <option key={g.id} value={`/g/${g.slug}`}>
               {g.name[lang]}
             </option>
           ))}
-          {[["/tools", zh ? "工具" : "Tools"], ["/split", zh ? "两清" : "All Square"], ["/eat", zh ? "随便" : "Whatever"], ["/when", zh ? "约时间" : "When"], ["/go", zh ? "玩什么" : "What's On"]].map(([to, name]) => (
+          {TOOLS_HERE.map(({ to, name }) => (
             <option key={to} value={to}>
-              {name}
+              {name[lang]}
             </option>
           ))}
         </select>
