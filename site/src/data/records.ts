@@ -45,7 +45,7 @@ export const CRATE: Rec[] = [
   { id: "jpop", zh: "日语和动漫", en: "J-Pop & Anime", sub: { zh: "残酷天使的行动纲领、红莲华、First Love", en: "Evangelion, Demon Slayer, First Love" }, gel: "#ffa3c7", deep: "#6b4be0" },
   { id: "screen", zh: "影视金曲", en: "Film & TV", sub: { zh: "上海滩、好汉歌、Let It Go、泰坦尼克", en: "Titanic, Frozen, 上海滩" }, gel: "#ff5a6e", deep: "#7a1440" },
   { id: "kids", zh: "儿歌动画", en: "Kids & Cartoons", sub: { zh: "两只老虎、Baby Shark、冰雪奇缘，全家一起玩", en: "Baby Shark, Frozen, Moana: for the whole family" }, gel: "#b6e83a", deep: "#2f9b4e" },
-  { id: "singer", zh: "歌手专场", en: "One Singer", sub: { zh: "周杰伦、Taylor Swift、Beyond，近两百位随你挑", en: "Pick from nearly 200 singers: only their songs" }, gel: "#ffcf6b", deep: "#a14be0", kind: "singer" },
+  { id: "singer", zh: "歌手专场", en: "One Singer", sub: { zh: "周杰伦、Taylor Swift、Beyond，两百位随你挑", en: "Pick from nearly 200 singers: only their songs" }, gel: "#ffcf6b", deep: "#a14be0", kind: "singer" },
   { id: "world", zh: "今日全球榜", en: "Today's Charts", sub: { zh: "今天各国排行榜上的歌", en: "What the world is playing today" }, gel: "#5b9bff", deep: "#2c3bc2", pool: "global:any" },
   { id: "vpop", zh: "越南语", en: "V-Pop", sub: { zh: "Sơn Tùng M-TP、See Tình", en: "Sơn Tùng M-TP, See Tình" }, gel: "#22d3a6", deep: "#0a6b6b" },
   { id: "classic", zh: "世界名曲", en: "World Classics", sub: { zh: "致爱丽丝、四季、蓝色多瑙河", en: "Für Elise, The Four Seasons, The Blue Danube" }, gel: "#8c86ff", deep: "#33279b", pool: "world:any" },
