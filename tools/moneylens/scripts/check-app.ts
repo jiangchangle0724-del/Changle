@@ -3794,7 +3794,7 @@ try {
     await demo.getByRole("button", { name: "看 10 月的小结", exact: true }).click();
     await title(demo, "月度小结").waitFor();
     // (the $400 dinner entered above did all of it)
-    await demo.locator(".review-cover .month-story").getByText(/^比 9 月多花 \$[\d,]+\.\d\d，主要是外食多了 \$[\d,]+\.\d\d。$/).waitFor();
+    await demo.locator(".review-cover .month-story").getByText(/^比 9 月多花 \$[\d,]+\.\d\d，主要是外食多了\s\$[\d,]+\.\d\d。$/).waitFor();
     await demo.getByText(/^\d+ 个预算，守住了 \d+ 个。$/).waitFor();
     await demo.getByRole("heading", { name: "定期扣的钱", exact: true }).waitFor();
     await banner();
