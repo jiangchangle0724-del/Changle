@@ -16,7 +16,7 @@ import type { DjSong } from "../../../data/djSongs";
 import { EmptyState } from "../../../ui/EmptyState";
 import { Skeleton } from "../../../ui/Skeleton";
 import { haptic } from "../../../lib/sfx";
-import { Cover } from "../art";
+import { Cover, Singer } from "../art";
 import { Toy } from "../toys";
 import type { Near } from "../midnight/clock";
 import { FirstCard } from "../midnight/PhoneMidnight";
@@ -49,7 +49,7 @@ const SHELF = 12;
 type Wish = { kind: string; add: (p: Pick) => void; finding: string | null };
 
 /** One song, its picture and its +: a tap on the row asks for it. */
-export function SongRow({ p, ask, zh, note, wish }: { p: Pick; ask: Ask; zh: boolean; note?: string; wish?: Wish }) {
+export function SongRow({ p, ask, zh, note, wish, s }: { p: Pick; ask: Ask; zh: boolean; note?: string; wish?: Wish; s?: number }) {
   const id = pickId(p);
   const busy = wish ? (wish.finding === id ? "finding" : undefined) : ask.busy[id];
   const at = wish ? null : ask.inLine(p);
@@ -73,7 +73,7 @@ export function SongRow({ p, ask, zh, note, wish }: { p: Pick; ask: Ask; zh: boo
         <Cover yt={p.yt} name={p.t} />
         <span className="djr-song-text">
           <span className="djr-song-t">{p.t}</span>
-          <span className="djr-song-a">{busy === "failed" ? (zh ? "没点上，再点一次" : "That didn't go through. Tap again") : (note ?? p.a)}</span>
+          {busy === "failed" ? <span className="djr-song-a">{zh ? "没点上，再点一次" : "That didn't go through. Tap again"}</span> : <Singer a={note ?? p.a} s={s} zh={zh} />}
         </span>
         {at ? (
           <span className="djr-song-in">
@@ -329,7 +329,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
                 <ul className="djr-songs">
                   {!link && hits.map((e) => <SongRow key={e.local ?? e.id} p={pickOf(e)} ask={ask} zh={zh} wish={wish} />)}
                   {tubeRows.map(({ h, t, a }) => (
-                    <SongRow key={h.id} p={{ t, a, yt: h.id }} ask={ask} zh={zh} wish={wish} />
+                    <SongRow key={h.id} p={{ t, a, yt: h.id }} s={h.s} ask={ask} zh={zh} wish={wish} />
                   ))}
                 </ul>
               )}
