@@ -10,6 +10,7 @@ import type { FirstSong } from "./dj/midnight";
 import type { Plan } from "./dj/plan";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
+import type { BestLine, TitleId } from "./punchline";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
 
@@ -485,6 +486,9 @@ export type PunchView = {
   before: Record<string, number>;
   winners: string[] | null;
   last: string[] | null;
+  /** at the end: the night's best lines, best first, and what every writer goes home with (absent from a server not yet updated) */
+  best?: BestLine[];
+  titles?: Record<string, TitleId>;
 };
 
 export type PostitReply = "yes" | "no" | "maybe";
