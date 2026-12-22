@@ -135,3 +135,23 @@ export const FILLERS: T[] = [
   t("健康：笑到肚子疼属于正常现象。", "HEALTH: laughing till it hurts is normal."),
   t("启事：捡到假胡子一副，请失主自己长出来。", "FOUND: one fake moustache. Owner may grow another."),
 ];
+
+/* The whole page (party/drama/bigPage.ts): what the rest of it says. */
+export const ACT = t("第 {k} 幕", "Act {k}");
+export const MOTTO = t("免费赠阅 看完传给下一位", "Free. Read it, then pass it on.");
+export const STAMP = t("号外", "EXTRA");
+export const REVIEW = t("影评", "REVIEW");
+export const STORY = t("剧情", "THE STORY");
+export const BY = t("影评人 {x}", "{x}, critic");
+/** under the photograph: who's in it, and who took it */
+export const FROM_LEFT = t("左起：{x}。", "From left: {x}.");
+export const AS = t("{n} 饰 {r}", "{n} as {r}");
+export const PHOTO_BY = t("（本报记者 冰箱贴 摄）", "(Photo: F. Magnet)");
+export const TWIST = t("后来：{x}", "Then: {x}");
+export const VOTES = t("投票：{x}", "Votes: {x}");
+export const STARS = t("演技：{x}", "Acting: {x}");
+export const DUEL = t("同一句台词，谁演得更像", "One line, two takes");
+export const DUEL_LINE = t("台词是「{x}」。", "The line: “{x}”.");
+export const DUEL_STYLE = t("{n} 演「{x}」", "{n}: “{x}”");
+export const ALOUD = t("一个人，一张纸，全场听着。", "One person, one page, and the whole room listening.");
+export const SCAN = t("扫码，来客厅演一出", "Scan it. Put on a show.");

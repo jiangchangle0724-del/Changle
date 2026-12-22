@@ -16,6 +16,7 @@ import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as e
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
 import { ceremonyAt, ceremonySteps, nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { frontPage, storyOf, storyOfAct } from "../src/party/drama/frontPage";
 import { GALA_AFTER_PAY, GALA_NOW, STAMP_AFTER } from "../src/shared/dramaTimes";
 import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
@@ -76,7 +77,7 @@ import { ADULT_PAIRS, VAN_PAIRS, WORD_PAIRS } from "../src/data/undercover";
 import { isPair, PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
 import { drawMatches, drawNear } from "../src/shared/engine/games/draw";
 import { bankOf, enPieces } from "../src/shared/engine/games/drawBank";
-import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_BEFORE, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
+import { DRAW_GUESS_MAX, DRAW_ROUND_MS, FIRE_AGAIN_MS, FIRE_IN_MS, INK_BEFORE, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
 import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "../src/online/games/drawHint";
 
 let clock = 1_000_000;
@@ -210,6 +211,33 @@ test("lobby: wishes, pokes, the host's hand on the table", () => {
   clock += 1000;
   ok(!t.act("p1", { a: "turn", g: "king", f: 0, v: 0 }).events.length, "only the host's hand");
   ok(!t.act("p0", { a: "turn", g: "king", f: NaN, v: 0 }).events.length, "only numbers");
+});
+
+test("fireworks: anyone, for anyone, between games; everyone's finger goes round", () => {
+  const t = setup(3);
+  const fires = (o: Output) => o.events.filter((e) => e.k === "fire");
+  let o = t.act("p1", { a: "fire", say: "birthday", pid: "p2" });
+  const first = fires(o)[0];
+  ok(first?.k === "fire" && first.by === "p1" && first.pid === "p2" && first.say === "birthday" && first.at === clock + FIRE_IN_MS, "a guest sets them off for somebody: everyone hears of it with the same moment to count down to");
+  ok(o.soon && !o.changed && !o.persist, "at once, and nothing about it is kept");
+  ok(!fires(t.act("p0", { a: "fire", say: "toast" })).length, "one show at a time");
+  clock += FIRE_IN_MS + FIRE_AGAIN_MS;
+  o = t.act("p0", { a: "fire", say: "toast" });
+  ok(fires(o).length === 1 && !("pid" in fires(o)[0]), "a breath later the next one, for the whole table");
+  clock += FIRE_IN_MS + FIRE_AGAIN_MS;
+  ok(!fires(t.act("p0", { a: "fire", say: "toast", pid: "gone" })).length && !fires(t.act("p0", { a: "fire", say: "party" as never })).length, "not for nobody, and only words from the list");
+
+  o = t.act("p2", { a: "spark", x: 0.25019, y: 0.4 });
+  ok(o.events[0]?.k === "spark" && o.events[0].pid === "p2" && o.events[0].x === 0.25 && !o.changed && !o.persist && !o.light, "a finger on the sky is passed on and nothing is stored");
+  ok(!t.act("p2", { a: "spark", x: 0.3, y: 0.4 }).events.length, "at most nine a second from one phone");
+  ok(t.act("p1", { a: "spark", x: 1, y: 0 }).events.length === 1, "the next phone's own count");
+  clock += 1000;
+  ok(!t.act("p2", { a: "spark", x: NaN, y: 0.4 }).events.length && !t.act("p2", { a: "spark", x: 0.2, y: "high" as never }).events.length, "only numbers");
+
+  t.act("p0", { a: "start", game: "wheel" });
+  ok(!fires(t.act("p1", { a: "fire", say: "congrats", pid: "p2" })).length, "not over a game");
+  t.act("p0", { a: "end" });
+  ok(fires(t.act("p1", { a: "fire", say: "congrats", pid: "p2" })).length === 1, "back at the table: yes");
 });
 
 test("tonight's record: games, penalties, wins, whoever left since", () => {
@@ -6468,7 +6496,9 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(!t.view<V>("p0").acts?.length, "the log is for the curtain call only");
   // (for the front page: party/drama/frontPage.ts)
   const wronged = one.actors.find((a) => a !== one.target)!;
-  const r1 = t.view<V>("p0").result!;
+  const shown = t.view<V>("p0");
+  const r1 = shown.result!;
+  ok(JSON.stringify(frontPage(storyOf(shown)!, (p) => p)) === JSON.stringify(frontPage(storyOf(t.view<V>(one.watchers[2]))!, (p) => p)), "the same front page on every screen");
   ok(r1.framed?.pid === wronged && r1.framed.votes === 3, "the innocent everyone pointed at");
   // a rose for the bows
   t.advance(500);
@@ -6487,6 +6517,9 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(a1.mode === "show" && !!a1.title.zh && a1.cast.length === 2 && a1.cast.every((c) => !!c.role.zh && !!c.role.en), "what was played, and who played whom");
   ok(a1.culprit === one.target && !a1.caught && a1.fooled === 3, "act one: the culprit got away, fooling all three");
   ok(!!a1.label?.zh && !!a1.label.en && a1.framed?.pid === wronged && !a2.framed && !!a2.label, "and what they were called, and who was wronged");
+  ok(typeof a1.paper === "number" && a2.paper === a1.paper + 1, "the night's papers are numbered as they come out");
+  ok(JSON.stringify(frontPage(storyOfAct(a1, 0), (p) => p)) === JSON.stringify(frontPage(storyOf(shown)!, (p) => p)), "the act's front page again, word for word, however many roses the bows brought");
+  ok(!!a1.setup?.zh && !!a1.set?.scene && a1.counts?.[wronged] === 3 && a1.thrown?.[one.actors[0]]?.[0] === 1, "and what else the whole page tells");
   ok(a2.caught && a2.early.join() === two.watchers[0] && a2.right.length === 3, "act two: caught, and called early");
   ok(a1.cheer[one.actors[0]]?.[0] === 2 && a1.cheer[one.actors[1]]?.[1] === 1, "the act's roses (the bows' too) and tomatoes");
   ok(a1.best.join() === one.actors[0] && a1.stars[one.actors[0]] === 5, "the best actor and the stars");
@@ -6503,6 +6536,8 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(!nightAwards(v, t.ids.filter((id) => id !== one.target)).some((a) => a.key === "liar"), "only those still at the table win");
   const flat = nightAwards({ acts: [], night: { a: [1, 0], b: [1, 0], c: [1, 0], d: [1, 0] } }, ["a", "b", "c", "d"]);
   ok(!flat.length, "four level on roses: nobody stands out, no award");
+  const level = (night: Record<string, [number, number]>) => nightAwards({ acts: [], night }, ["a", "b", "c", "d"]).find((x) => x.key === "fans")?.winners.join();
+  ok(level({ a: [2, 0], b: [2, 0], c: [2, 0], d: [1, 0] }) === undefined && level({ a: [2, 0], b: [2, 0], c: [1, 0], d: [1, 0] }) === "a,b", "three level: nobody's either; two share it");
   const even = { acts: [], night: { a: [2, 1] as [number, number], b: [2, 0] as [number, number] } };
   ok(nightAwards(even, ["a", "b"]).map((a) => a.key).join() === "tomato" && nightAwards(even, ["a", "b", "c"]).map((a) => a.key).join() === "tomato,fans", "two level is an award for two of three, not for both of two");
 });
@@ -7076,6 +7111,12 @@ test("euchre: what your partner whispers: a move you may make, for the reason it
   const c = euAdvise(euMind(last, 0))!;
   ok(c.move.t === "call" && c.move.suit !== "H", "the dealer is told to name one");
   ok(euApply(last, 0, c.move), "...and may");
+  // two hearts in hand, and the nine on the table is the third: it says which, and that it isn't held yet
+  const e = euAdvise(euMind(euState({ upcard: "9H", hands: [["AH", "KH", "AS", "9D", "10D"], ["JH", "10H", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]] }), 0))!;
+  ok(e.move.t === "order" && e.why.k === "up-many" && e.why.n === 3 && e.why.mine && !e.why.jack, `three with the one turned up (${JSON.stringify(e.why)})`);
+  // two spades and the jack of clubs make three, which nobody new would count
+  const f = euAdvise(euMind(euState({ phase: "bid2", hands: [["AS", "KS", "JC", "9D", "10D"], ["9H", "10H", "QS", "KC", "AC"], ["10C", "9C", "QD", "KH", "AD"], ["10S", "JS", "QC", "JD", "KD"]] }), 0))!;
+  ok(f.move.t === "call" && f.move.suit === "S" && f.why.k === "call-many" && f.why.n === 3 && f.why.left, `three with the other jack (${JSON.stringify(f.why)})`);
   // a full hand to throw one from
   const six = euState({ phase: "discard", trump: "H", maker: 0, hands: [["JH", "JD", "AH", "KH", "QH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]] });
   const d = euAdvise(euMind(six, 0))!;

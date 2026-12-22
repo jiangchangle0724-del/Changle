@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { Delete } from "lucide-react";
+import { Tick } from "../../lib/tick";
 import type { Key } from "./keys";
 import { say, type Lang } from "./words";
 
-/** A tick under the finger, on phones that have one (iPhones don't let a page do it). */
+/** A buzz under the finger, on phones that have one (an iPhone's buttons have a `<Tick />` in them instead: lib/tick.tsx). */
 export function buzz(pattern: number | number[] = 8) {
   try {
     if ("vibrate" in navigator && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(pattern);
@@ -81,6 +82,7 @@ export function Chips({ label, options, value, onPick }: { label: string; option
         <button key={o.id} type="button" className="pad-chip" aria-pressed={o.id === value} onClick={() => (buzz(6), onPick(o.id))}>
           {o.label}
           {o.more && <span className="ui-visually-hidden"> {o.more}</span>}
+          <Tick />
         </button>
       ))}
     </div>
@@ -104,24 +106,30 @@ export function Keypad({ lang, last, strip, side, go, onKey, onGo }: { lang: Lan
         {DIGITS.map((d) => (
           <button key={d} type="button" className="pad-key" data-key={d} data-copy-off style={{ gridArea: `k${d}` }}>
             {d}
+            <Tick />
           </button>
         ))}
         <button type="button" className="pad-key is-dot" data-key="." data-copy-off style={{ gridArea: "dot" }} aria-label={say(lang, "point")}>
           .
+          <Tick />
         </button>
         <button type="button" className="pad-key" data-key="0" data-copy-off style={{ gridArea: "k0" }}>
           0
+          <Tick />
         </button>
         <button type="button" className="pad-key is-small" data-key={last} data-copy-off style={{ gridArea: "last" }} aria-label={say(lang, last === "×" ? "times" : "cents")}>
           {last}
+          <Tick />
         </button>
         <button type="button" className="pad-key" data-key="back" data-copy-off style={{ gridArea: "back" }} aria-label={say(lang, "erase")}>
           <Delete aria-hidden="true" />
+          <Tick />
         </button>
         {side}
         {/* (this one waits for the finger to lift: what it does moves the keys away from under it) */}
         <button type="button" className="pad-key pad-go" style={{ gridArea: "go" }} onClick={onGo}>
           {go}
+          <Tick />
         </button>
       </div>
     </>

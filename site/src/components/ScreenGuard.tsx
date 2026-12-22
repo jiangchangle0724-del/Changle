@@ -1,7 +1,11 @@
-import { Component, Suspense, type ErrorInfo, type ReactNode } from "react";
+import { Component, Suspense, useState, type ErrorInfo, type ReactNode } from "react";
+import { readPlayed } from "../games/played";
+import { GAME_BY_ID } from "../games/registry";
 import { isStaleBuild, loadAfresh } from "../lib/freshness";
 import { Guest } from "../online/table/Guest";
+import { go, pathOf } from "../router";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
 import { Sheet } from "./Sheet";
 
 type Door = { open: boolean; onClose: () => void };
@@ -86,6 +90,7 @@ function Broken({ wait, onRetry, onHome, compact }: { wait: State["wait"]; onRet
   const zh = lang === "zh";
   // (someone of tonight's: their pictures are on this phone already, signal or not)
   const { c = 0, h } = players[0] ?? {};
+  const [here] = useState(() => (navigator.serviceWorker?.controller ? readPlayed().filter((id) => pathOf({ kind: "game", id }) !== location.pathname).slice(0, 3) : []));
   const [title, line] =
     wait === "version"
       ? zh ? ["网站刚更新", "正在打开新版本……"] : ["The site was just updated", "Opening the new version…"]
@@ -102,6 +107,18 @@ function Broken({ wait, onRetry, onHome, compact }: { wait: State["wait"]; onRet
         <p className="hint" style={{ textAlign: "center" }}>
           {line}
         </p>
+        {/* (what this phone has played, its worker keeps: scripts/sw.template.js; an app's own browser may have no worker) */}
+        {wait === "signal" && onHome && here.length > 0 && (
+          <div className="broken-here">
+            <p className="hint">{zh ? "玩过的这几个，没信号也能玩" : "You've played these before: they work without one"}</p>
+            {here.map((id) => (
+              <button key={id} type="button" className="btn" onClick={() => go({ kind: "game", id }, true)}>
+                <Art name={id} eager />
+                {GAME_BY_ID[id].name[lang]}
+              </button>
+            ))}
+          </div>
+        )}
         {wait !== "version" && (
           <div className="stack" style={{ gap: 10, width: "100%" }}>
             {!wait && (

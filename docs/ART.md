@@ -11,6 +11,8 @@
 - 派对用的（`site/scripts/art/party.py`，打碟先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`fire` `clap` `heart` `popper`
   `cheers` `laugh` `rose` `cold`，`xmas`（圣诞树）`cake` `gift` `camera` `mic` `duet` `speaker` `guitar` `taxi`（红色的士）
   `lightstick` `tape`（磁带）`family` `crate`（唱片箱）`star`（戴墨镜唱歌的星星），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
+- 题卡用的（`site/scripts/art/cards.py`，我从来没有先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`cozy`（日常：抱枕头的团子）
+  `abroad`（海外：贴枫叶的行李箱）`desk`（职场校园：转圈眼的笔记本）`pencil`（自己出题）`oracle`（AI 出题）`count-1` `count-2` `count-3`（数到三的手套）。
 - 一个玩具三张：`dish`（摆在盘子上，给转桌，448）、`hero`（单独一个，大，640）、`thumb`（单独一个，小，288）。
 - 玩什么有自己的一套（`tools/events/art/`，README 写着怎么重画）：转盘上的小温哥华一天 48 张、12 个分类玩具、出门的团子（围巾、
   雨伞、帽子、跨年帽）、会滚的骰子、太阳月亮云。网址 `/go/a/v1/…`，同一个域名的别的页面也能直接用，比如 `/go/a/v1/toy/festivals.webp`。
@@ -58,10 +60,13 @@
   国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
   抓紧了的三张和它的分享图（`public/og/hang-on.jpg`）是游戏自己的画面，照验收用的回放摆好了拍（`games/hang-on/scripts/pictures.mjs`，2026-12-22）。
   一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
+  我从来没有的三张和它的分享图（`public/og/never-have-i-ever.png`）是用它自己的卡片、手套和真心话那桌的人摆出来拍的（`scripts/art/prompts_how.py`，2026-12-22）。
+  戏精大赏的三张和它的分享图（`public/og/drama-queens.png`）是游戏自己的布景、幕布、纸偶和番茄摆的（`scripts/art/drama_how.py`，舞台在 `drama_stage.tsx`，十秒，2026-12-22）。
 - `prop/` 里一本正经的东西（`scripts/art/serious.py`）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
   戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
+- 每个登录的人自己的公仔不在这里：它是手机上实时画的 3D，零件在 `site/public/models/toy/`，怎么做见 `site/scripts/toy/README.md`。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**：在 `lib/art.ts` 的 `REDRAWN` 和
-  `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。
+  `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个；同一天命运转盘的小转盘也重画了，跟游戏里转的那个一模一样，模型在 `models.py` 的 `wheel`，格子上的小玩具是 `wheel.py` 的），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。
 - 看新图上线没有，在地址后面加 `?z=随机数`，别直接打开它的地址：没上线时网站拿首页顶替，Cloudflare 会把首页当成这张图存一年，
   之后只能换文件名（2026-12-22 到此一游的卡片就这么坏过一次）。
 - 独立的小应用（/eat、/when……）同一个域名，直接写 `/art/v1/thumb/eat.webp` 就行。

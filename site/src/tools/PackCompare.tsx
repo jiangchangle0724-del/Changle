@@ -1,13 +1,16 @@
-import { Camera, Clock3, Eraser, Plus, Share2, Undo2, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentType, type CSSProperties, type MutableRefObject, type PointerEvent } from "react";
+import { BookmarkPlus, Camera, Check, Crown, Eraser, Plus, Share2, Undo2, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentType, type CSSProperties, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
+import { afterTap, Tick } from "../lib/tick";
+import { onShelf } from "../shared/priceBook";
 import { CURRENCIES, CURRENCY_BY_CODE, isCode, type Code, type Rates } from "./money";
+import { asMemo, GELS, gelOf, lowest, shopCalled, usualUnit } from "./price/book";
 import { BASES, basisOf, decimalsOf, judge, level, modern, roundMoney, sharedUnit, tagUnit, TAG_UNITS, type Look } from "./price/compare";
 import { Jars, tokenColor, type Face, type Pose, type RGB } from "./price/jars";
 import { buzz, Chips, Keypad } from "./price/Keypad";
 import { keyOf, type Key } from "./price/keys";
-import { emptyPack, example, missing, shelf, start, type At, type Shelf } from "./price/shelf";
-import { amountParts, ems, headline, money, perWord, roundSum, say, sizeFigure, sizeText, unitName, useUpText, which, type Lang } from "./price/words";
-import { MembersAiLine } from "../member/MembersAi";
+import { Slip, useNoted, type About, type NamerProps, type PriceBook } from "./price/noted";
+import { emptyPack, example, missing, shelf, start, startWith, type At, type Shelf } from "./price/shelf";
+import { aboutLine, amountParts, dayText, ems, headline, money, perWord, roundSum, say, sizeFigure, sizeText, unitName, useUpText, which, type Lang } from "./price/words";
 import { keptPacks, MAX_PACKS, readPast, remember, sizeOf, type Kind, type Pack, type Past } from "./units";
 
 const KEY = "changle.price.compare";
@@ -22,16 +25,13 @@ const PER_LINE = 28;
 /** Where price.css puts the keypad beside the shelf, for good. */
 const WIDE = "(min-width: 760px)";
 
-/** A jar's color goes by its place on the shelf. */
-const GELS = ["--gel-coral", "--gel-aqua", "--gel-violet", "--gel-lime", "--gel-rose", "--gel-blue"] as const;
-
 export type PastProps = { lang: Lang; open: boolean; list: Past[]; onClose: () => void; onPick: (e: Past) => void; onClear: () => void };
 /** What reading a photo came to: the tags on it, or why there are none. */
 export type Read = { packs: Pack[] } | { off: "none" | "limit" | "off" | "slow" };
-/** Reading photos, which is the members' (docs/membership.md), and how many are left today (undefined: not known; null: no limit). */
-export type Scan = { read: (photo: File) => Promise<Read>; left?: number | null };
-/** The comparison as it goes on a picture to send. */
-export type Picture = { lang: Lang; packs: Pack[]; look: Look; basis: string | undefined };
+/** Reading photos, which is the members' (docs/membership.md): how many are left today (undefined: not known; null: no limit), and what somebody who has none is shown (the way to membership). */
+export type Scan = { read: (photo: File) => Promise<Read>; left?: number | null; members?: ReactNode };
+/** The comparison as it goes on a picture to send. `about`: it is of one thing out of the price book, by its name, today's price seen in this shop. */
+export type Picture = { lang: Lang; packs: Pack[]; look: Look; basis: string | undefined; about?: { name: string; shop?: string } };
 export type ShareProps = { lang: Lang; open: boolean; picture: Picture; onClose: () => void };
 
 const read = (key: string): unknown => {
@@ -101,6 +101,9 @@ export function PackCompare({
   Share: SharePicture,
   onDone,
   brought,
+  book,
+  Namer,
+  about,
 }: {
   lang: Lang;
   /** the currency a new comparison starts in, when nothing is kept yet */
@@ -114,9 +117,21 @@ export function PackCompare({
   onDone?: () => void;
   /** a price from 换单位 to start with */
   brought?: MutableRefObject<Pack | null>;
+  /** where prices are written down (price/BookPage.tsx) */
+  book?: PriceBook;
+  Namer?: ComponentType<NamerProps>;
+  /** the shelf is about this one thing: what it costs today, next to the lowest price in the book */
+  about?: About & { onHome: () => void; /** every price seen for it (when there are any) */ onSeen?: () => void };
 }) {
   const zh = lang === "zh";
   const [from] = useState(() => {
+    if (about) {
+      const seen = onShelf(book?.items ?? []);
+      const low = lowest({ seen: seen.find((i) => i.id === about.id)?.seen ?? [] }, rates);
+      // the money the last price was in
+      const last = seen.flatMap((i) => i.seen).sort((a, b) => b.at - a.at)[0]?.cur;
+      return { shelf: startWith(low && asMemo(low), isCode(last) ? last : cur, usualUnit(about.name)), past: [] };
+    }
     const kept = load(cur);
     const p = brought?.current;
     if (!p || !isCode(p.cur)) return kept;
@@ -137,14 +152,19 @@ export function PackCompare({
   const [reading, setReading] = useState<{ url: string } | null>(null);
   // said once, in place of the line under the headline (or, for numbers off a photo, under it), until the next press
   const [note, setNote] = useState<string | null>(null);
+  // (what it says is in the language it was said in)
+  useEffect(() => setNote(null), [lang]);
   const checkIt = say(lang, "readDone");
   const { packs, at } = s;
   const n = packs.length;
 
+  // (what is on the shelf in 比一比 stays there while one thing's price is looked at)
   useEffect(() => {
-    if (!s.sample) write(KEY, { at: Date.now(), packs: s.packs });
-  }, [s.sample, s.packs]);
-  useEffect(() => write(PAST_KEY, past), [past]);
+    if (!s.sample && !about) write(KEY, { at: Date.now(), packs: s.packs });
+  }, [s.sample, s.packs, !about]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!about) write(PAST_KEY, past);
+  }, [past, !about]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const look = useMemo(() => judge(packs, rates), [packs, rates]);
   // while the last number is still being typed there is no answer yet ("1" on the way to "1 升" would name the
@@ -154,11 +174,36 @@ export function PackCompare({
   // (the settled look can be of fewer things than there are now)
   const shown = settled.per.length === n ? settled : sofar;
   const winners = shown.verdict === "win" ? shown.best : [];
+  const done = !s.sample && !missing(packs);
+  const gelAt = (i: number) => (about ? gelOf(about.name) : GELS[i]);
+  const nameOf = (i: number) => {
+    if (!about) return which(lang, i, n);
+    if (packs[i].memo) return say(lang, "before");
+    const k = packs.slice(0, i + 1).filter((p) => !p.memo).length;
+    return say(lang, "today") + (k > 1 ? ` ${k}` : "");
+  };
 
   /* what a price per unit is shown per, and each one's (by weight and by volume, each its own) */
   const unitOf = (l: Look, i: number) => basisOf(l.kinds[i], basis[l.kinds[i]], packs);
   const per = (l: Look, i: number) => (l.per[i] === null ? null : { price: money(lang, l.per[i]! * unitOf(l, i).size, l.cur), unit: unitName(lang, unitOf(l, i), 1) });
-  const words = headline(lang, shown, packs, (i) => per(shown, i) ?? { price: "", unit: "" });
+  const noted = useNoted({
+    lang,
+    book,
+    about,
+    packs,
+    look,
+    rates,
+    still: done && !at,
+    each: (v, i) => {
+      const [p, u] = [money(lang, v * unitOf(look, i).size, look.cur), perWord(lang, unitName(lang, unitOf(look, i), 1))];
+      return zh ? `${u} ${p}` : `${p} ${u}`;
+    },
+  });
+  const { noting, shop } = noted;
+  /** reading photos is the members', and this isn't one */
+  const notMine = scan?.left === 0;
+  const perText = (i: number) => per(shown, i) ?? { price: "", unit: "" };
+  const words = about ? aboutLine(lang, about.name, shown, packs, perText, noting) : headline(lang, shown, packs, perText, !!scan && !notMine);
 
   /* "$5 buys 626 mL" */
   const sum = useMemo(() => {
@@ -182,22 +227,25 @@ export function PackCompare({
   const main = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const jars = useRef<Jars | null>(null);
-  const poses = useRef<{ shut: Pose; open: Pose; pad: number; wide: boolean } | null>(null);
+  const poses = useRef<{ open: Pose; pad: number; wide: boolean; room: string } | null>(null);
   const [frame, setFrame] = useState(0);
   const out = !!at || !!reading;
+  // the page opens as it is, nothing slides in
+  const settledOnce = useRef(false);
 
   useLayoutEffect(() => {
     const style = getComputedStyle(document.documentElement);
     const scene = new Jars(canvas.current!, { ink: tokenColor("--night"), amber: tokenColor("--gel-amber"), font: style.getPropertyValue("--font-text"), faces, still: calm() });
     scene.onLand = () => buzz([14, 50, 22]);
-    scene.onSheet = (v) => {
+    scene.onSheet = (v, floor) => {
       const p = poses.current;
       if (!p || !counter.current || !pad.current) return;
-      counter.current.style.transform = `translate3d(0, ${p.shut.floor + (p.open.floor - p.shut.floor) * v}px, 0)`;
+      counter.current.style.transform = `translate3d(0, ${floor}px, 0)`;
       pad.current.style.transform = p.wide ? "" : `translate3d(0, ${(1 - v) * p.pad}px, 0)`;
       pad.current.style.visibility = !p.wide && v < 0.002 ? "hidden" : "visible";
     };
     jars.current = scene;
+    settledOnce.current = false;
     return () => {
       scene.stop();
       jars.current = null;
@@ -234,32 +282,39 @@ export function PackCompare({
     const padH = wide ? 0 : pad.current.offsetHeight;
     const shut = pose(panel.current.offsetHeight + row + (out ? line : 0), "--room");
     const open = wide ? shut : pose(padH + row - (out ? 0 : line), "--room-out");
-    poses.current = { shut, open, pad: padH, wide };
+    const room = `${W} ${H}`;
+    // more to press, or less, in the same room: the shelf glides to its new height
+    const glide = poses.current?.room === room;
+    poses.current = { open, pad: padH, wide, room };
     counter.current!.style.minHeight = `${H - open.floor + 60}px`;
+    counter.current!.style.setProperty("--tall", `${(out ? open : shut).tall}px`);
     // (a jar too short for its label keeps the drink in sight)
     counter.current!.toggleAttribute("data-low", open.tall < 92);
     scene.resize(W, Math.ceil(Math.max(shut.floor, open.floor)) + 14);
     const left = stage.getBoundingClientRect().left;
     const items = [...tags.current.children] as HTMLElement[];
+    const edge = tags.current.getBoundingClientRect();
     scene.show({
       shut,
       open,
       face,
-      win: winners.length ? String(winners[0]) : null,
+      clip: tags.current.scrollWidth > tags.current.clientWidth + 1 && edge.width < W - 1 ? [edge.left - left, edge.right - left] : undefined,
+      // (one on its own: whoever watched it being written down jumps in too)
+      win: winners.length ? String(winners[0]) : n === 1 && noting ? "0" : null,
       jars: items.map((el, i) => {
         const r = el.getBoundingClientRect();
         return {
           id: String(i),
           x: r.left - left + r.width / 2,
           w: Math.min(wide ? 184 : 150, r.width * 0.8),
-          color: tokenColor(GELS[i]) as RGB,
+          color: tokenColor(gelAt(i)) as RGB,
           kind: look.kinds[i],
           fill: level(look, i),
           short: look.verdict === "win" && look.per[i] !== null && !look.best.includes(i) ? say(lang, "less", { pct: Math.floor((1 - look.per[look.best[0]]! / look.per[i]!) * 100 + 1e-9) }) : undefined,
         };
       }),
-    });
-  }, [frame, look, face, winners.join(), n, lang, out]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, glide);
+  }, [frame, look, face, winners.join(), n, lang, out, noting]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // more things than fit side by side: the row scrolls, and the one being filled in is in sight, or the one to take
   const sight = at ? at.i : winners.length ? winners[0] : null;
@@ -273,13 +328,11 @@ export function PackCompare({
     row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: first || calm() ? "auto" : "smooth" });
   }, [sight, n]);
 
-  const settledOnce = useRef(false);
   useLayoutEffect(() => {
     // the keypad goes away with the focus of whoever pressed it from a keyboard: on to what comes next
     if (!out && !poses.current?.wide && pad.current?.contains(document.activeElement)) main.current?.focus({ preventScroll: true });
     jars.current?.sheet(out ? 1 : 0);
     if (!settledOnce.current && jars.current) {
-      // the page opens as it is, nothing slides in
       settledOnce.current = true;
       jars.current.place(out ? 1 : 0);
     }
@@ -296,8 +349,7 @@ export function PackCompare({
 
   /* ---------- what people do ---------- */
 
-  const done = !s.sample && !missing(packs);
-  const answered = done && (look.verdict === "win" || look.verdict === "same");
+  const answered = done && (look.verdict === "win" || look.verdict === "same" || noting);
   const told = useRef(false);
   useEffect(() => {
     if (answered && !at && !told.current) {
@@ -308,7 +360,7 @@ export function PackCompare({
   }, [answered, at, done, onDone]);
 
   const keep = () => {
-    if (answered) setPast((list) => remember(list, { at: Date.now(), kind: look.kind, cur: look.cur, packs: keptPacks(packs) }));
+    if (answered && !about) setPast((list) => remember(list, { at: Date.now(), kind: look.kind, cur: look.cur, packs: keptPacks(packs) }));
   };
   const again = () => {
     keep();
@@ -343,7 +395,7 @@ export function PackCompare({
 
   const photo = useRef<HTMLInputElement>(null);
   const camera = () => {
-    if (scan?.left === 0) return setNote(say(lang, "readLimit"));
+    if (notMine) return setNote(say(lang, "readLimit"));
     photo.current?.click();
   };
   const snap = async (file: File | undefined) => {
@@ -403,8 +455,18 @@ export function PackCompare({
   if (at) lastAt.current = at;
   const pane = { i: Math.min(lastAt.current.i, n - 1), f: lastAt.current.f };
   const active = packs[pane.i];
-  const tip = shown.verdict === "win" ? useUpText(lang, shown, n) : null;
-  const spoken = at ? `${which(lang, at.i, n)} ${say(lang, at.f === "price" ? "price" : "size")} ${at.f === "price" ? active.price : sizeFigure(active.qty)}` : "";
+  const tip = shown.verdict === "win" && !about ? useUpText(lang, shown, n) : null;
+  const spoken = at ? `${nameOf(at.i)} ${say(lang, at.f === "price" ? "price" : "size")} ${at.f === "price" ? active.price : sizeFigure(active.qty)}` : "";
+
+  // what is a press away whatever is on the shelf: the comparisons before this one, or everything this one thing has cost
+  const corner = about?.onSeen ? { label: say(lang, "seenAll"), go: about.onSeen } : PastList && past.length > 0 && !about ? { label: say(lang, "recent"), go: () => setShowPast(true) } : null;
+  const shareIt = SharePicture && answered && (
+    <button type="button" className="shop-move" onClick={() => setShowShare(true)}>
+      <Share2 aria-hidden="true" />
+      {say(lang, "share")}
+      <Tick />
+    </button>
+  );
 
   return (
     <div className="shop-body shop-compare" ref={body} data-out={out || undefined}>
@@ -430,13 +492,20 @@ export function PackCompare({
           onPointerUp={() => (finger.current = null)}
           onPointerCancel={() => (finger.current = null)}
         />
-        <div className="shop-say" ref={head} role="status">
+        {corner && (
+          <button type="button" className="shop-corner" onClick={corner.go}>
+            {corner.label}
+            <Tick />
+          </button>
+        )}
+        <div className="shop-say" ref={head} role="status" data-corner={!!corner || undefined}>
           {s.sample && <span className="shop-sample">{say(lang, "sample")}</span>}
           <h2 className={words.title.length < 8 && zh ? "is-big" : undefined} key={words.title}>
             {words.title}
           </h2>
           <p data-note={!!note || !!s.undo || undefined}>
             {note && note !== checkIt ? note : words.line}
+            {note === say(lang, "readLimit") && scan?.members}
             {s.undo && !note && at && (
               <button type="button" className="shop-undo" onClick={() => act({ t: "undo" })}>
                 <Undo2 aria-hidden="true" />
@@ -445,7 +514,6 @@ export function PackCompare({
             )}
           </p>
           {note === checkIt && <p className="shop-check">{note}</p>}
-          {note === say(lang, "readLimit") && <MembersAiLine>{zh ? "看看会员" : "See membership"}</MembersAiLine>}
         </div>
 
         <div className="shop-counter" ref={counter}>
@@ -469,9 +537,13 @@ export function PackCompare({
               const cost = p.price ? tagPrice(p.price, c) : null;
               const amount = buys(i);
               const on = (f: At["f"]) => at?.i === i && at.f === f;
-              const name = which(lang, i, n);
+              const where = p.where && shopCalled(p.where, lang);
+              const name = p.memo ? `${nameOf(i)}, ${dayText(lang, p.memo)}${where ? ` ${where}` : ""}` : nameOf(i);
+              // (what is remembered can't be typed over: its price and size are only to read)
+              const Part = (p.memo ? "span" : "button") as "button";
+              const press = (f: At["f"]) => (p.memo ? {} : { type: "button" as const, "aria-pressed": on(f), onClick: () => field({ i, f }) });
               return (
-                <li key={i} className="shop-item" data-won={won || undefined} style={{ "--gel": `var(${GELS[i]})` } as CSSProperties}>
+                <li key={i} className="shop-item" data-won={won || undefined} data-memo={!!p.memo || undefined}>
                   {amount && (
                     <p className="jar-label" aria-hidden="true">
                       <span>{say(lang, "buys", { sum: roundSum(lang, sum, look.cur) })}</span>
@@ -481,8 +553,14 @@ export function PackCompare({
                       </b>
                     </p>
                   )}
+                  {about && !i && <i className="jar-spot" aria-hidden="true" />}
                   <div className="shop-tag">
-                    <button type="button" className="tag-price tabular" data-at={on("price")} data-fresh={(on("price") && s.fresh) || undefined} aria-pressed={on("price")} onClick={() => field({ i, f: "price" })}>
+                    {about && (
+                      <span className="tag-when" aria-hidden="true">
+                        {p.memo ? dayText(lang, p.memo) : nameOf(i)} {p.memo ? where : shop}
+                      </span>
+                    )}
+                    <Part {...press("price")} className="tag-price tabular" data-at={on("price")} data-fresh={(on("price") && s.fresh) || undefined}>
                       <span className="ui-visually-hidden">{`${name}, ${say(lang, "price")}${p.price ? `: ${CURRENCY_BY_CODE[c].symbol}${p.price}` : ""}`}</span>
                       <span className="tag-cur" aria-hidden="true">
                         {CURRENCY_BY_CODE[c].symbol}
@@ -501,8 +579,9 @@ export function PackCompare({
                           {say(lang, "price")}
                         </span>
                       )}
-                    </button>
-                    <button type="button" className="tag-size tabular" style={{ "--ems": ems(sizeText(lang, p)) } as CSSProperties} data-at={on("qty")} data-fresh={(on("qty") && s.fresh) || undefined} aria-pressed={on("qty")} onClick={() => field({ i, f: "qty" })}>
+                      {!p.memo && <Tick />}
+                    </Part>
+                    <Part {...press("qty")} className="tag-size tabular" style={{ "--ems": ems(sizeText(lang, p)) } as CSSProperties} data-at={on("qty")} data-fresh={(on("qty") && s.fresh) || undefined}>
                       <span className="ui-visually-hidden">{`${name}, ${say(lang, "size")}${p.qty ? ":" : ""}`}</span>
                       {p.qty || on("qty") ? (
                         <>
@@ -514,17 +593,19 @@ export function PackCompare({
                           {say(lang, "size")}
                         </span>
                       )}
-                    </button>
+                      {!p.memo && <Tick />}
+                    </Part>
                     {now ? (
                       <button type="button" className="tag-per tabular" onClick={() => nextUnit(i)}>
                         <span className="ui-visually-hidden">{name}, </span>
                         <span>{perWord(lang, now.unit)}</span> <b>{now.price}</b>
+                        <Tick />
                       </button>
                     ) : (
                       <span className="tag-per" />
                     )}
                     {won && shown.next !== null && <span className="tag-sticker">{say(lang, "cheaper", { pct: shown.pct })}</span>}
-                    {n > 2 && at?.i === i && (
+                    {n > 2 && at?.i === i && !p.memo && (
                       <button type="button" className="tag-remove" aria-label={`${say(lang, "remove")}: ${name}`} onClick={() => act({ t: "remove", i })}>
                         <X aria-hidden="true" />
                       </button>
@@ -536,51 +617,56 @@ export function PackCompare({
           </ul>
 
           <div className="shop-panel" ref={panel} inert={out && !poses.current?.wide}>
-            {tip && !s.sample && (
+            {tip && !s.sample && !noted.slip && (
               <p className="shop-tip">
                 <i aria-hidden="true" style={{ "--part": `${shown.useUp}%` } as CSSProperties} />
                 {tip}
               </p>
             )}
+            <Slip lang={lang} noted={noted} about={!!about} onDrop={() => setNote(null)} />
             <div className="shop-moves">
               {scan && !done && (
                 <button type="button" className="shop-move" onClick={camera}>
                   <Camera aria-hidden="true" />
                   {say(lang, "snap")}
+                  {notMine && <Crown className="snap-crown" aria-hidden="true" />}
+                  <Tick />
                 </button>
               )}
-              {!done && !s.sample && packs.some((p) => !emptyPack(p)) && (
+              {!done && !s.sample && packs.some((p) => !p.memo && !emptyPack(p)) && (
                 <button type="button" className="shop-move" onClick={() => (setNote(null), act({ t: "clear" }))}>
                   <Eraser aria-hidden="true" />
                   {say(lang, "clear")}
+                  <Tick />
                 </button>
               )}
-              {done && (
+              {done && !about && !noted.slip && (
                 <>
                   {n < MAX_PACKS && (
                     <button type="button" className="shop-move" onClick={() => act({ t: "add" })}>
                       <Plus aria-hidden="true" />
                       {say(lang, "add")}
+                      <Tick />
                     </button>
                   )}
-                  {SharePicture && answered && (
-                    <button type="button" className="shop-move" onClick={() => setShowShare(true)}>
-                      <Share2 aria-hidden="true" />
-                      {say(lang, "share")}
+                  {book && Namer && answered && (
+                    <button type="button" className="shop-move" onClick={() => (noted.saved ? noted.askShop() : noted.name("price"))}>
+                      {noted.saved ? <Check aria-hidden="true" /> : <BookmarkPlus aria-hidden="true" />}
+                      <span className="move-text">{noted.saved ? (shop ?? say(lang, "noted")) : say(lang, "noteThis")}</span>
+                      <Tick />
                     </button>
                   )}
+                  {shareIt}
                 </>
               )}
-              {PastList && past.length > 0 && (
-                <button type="button" className="shop-move" onClick={() => setShowPast(true)}>
-                  <Clock3 aria-hidden="true" />
-                  {say(lang, "past")}
-                </button>
-              )}
             </div>
-            <button type="button" className="shop-main" ref={main} onClick={() => (done ? again() : act({ t: "go-on" }))}>
-              {say(lang, s.sample ? "start" : done ? "again" : packs.every(emptyPack) ? "type" : "carryOn")}
-            </button>
+            <div className="shop-last">
+              {done && about && n > 1 && shareIt}
+              <button type="button" className="shop-main" ref={main} onClick={() => (done ? (about ? afterTap(about.onHome) : again()) : act({ t: "go-on" }))}>
+                {say(lang, s.sample ? "start" : done ? (about ? "toBook" : "again") : packs.every((p) => p.memo || emptyPack(p)) ? "type" : "carryOn")}
+                <Tick />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -641,18 +727,21 @@ export function PackCompare({
           <Keypad
             lang={lang}
             last={pane.f === "qty" ? "×" : ".99"}
-            go={say(lang, at ? (missing(filledAt(packs, at)) ? "next" : s.fix ? "done" : "see") : wideNow() ? "next" : "see")}
+            go={say(lang, at && missing(filledAt(packs, at)) ? "next" : at && s.fix ? "done" : about ? (packs.some((p) => p.memo) ? "goodDeal" : "noteThis") : at || !wideNow() ? "see" : "next")}
             onKey={type}
             onGo={go}
             side={
               scan ? (
-                <button type="button" className="pad-key pad-snap" style={{ gridArea: "side" }} onClick={camera}>
+                <button type="button" className="pad-key pad-snap" data-members={notMine || undefined} style={{ gridArea: "side" }} onClick={camera}>
                   <Camera aria-hidden="true" />
                   <span>{say(lang, "snap")}</span>
+                  {notMine && <Crown className="snap-crown" aria-hidden="true" />}
+                  <Tick />
                 </button>
               ) : (
                 <button type="button" className="pad-key is-small" style={{ gridArea: "side" }} onClick={again}>
                   C
+                  <Tick />
                 </button>
               )
             }
@@ -671,7 +760,24 @@ export function PackCompare({
         {spoken}
       </p>
       {scan && <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (void snap(e.target.files?.[0]), (e.target.value = ""))} />}
-      {SharePicture && <SharePicture lang={lang} open={showShare} picture={{ lang, packs, look, basis: basis[look.kind] }} onClose={() => setShowShare(false)} />}
+      {SharePicture && (
+        <SharePicture
+          lang={lang}
+          open={showShare}
+          picture={{ lang, packs, look, basis: basis[look.kind], about: about && { name: about.name, shop } }}
+          onClose={() => setShowShare(false)}
+        />
+      )}
+      {Namer && book && (
+        <Namer
+          lang={lang}
+          open={!!noted.naming}
+          what={noted.naming ?? "price"}
+          items={book.items}
+          onClose={() => noted.name(null)}
+          onPick={(name) => (noted.naming === "shop" ? noted.pickShop(name, true) : setNote(noted.noteAs(name)))}
+        />
+      )}
       {PastList && (
         <PastList
           lang={lang}

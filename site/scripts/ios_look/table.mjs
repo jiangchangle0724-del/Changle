@@ -61,7 +61,19 @@ const play = (tape) => {
     }
   };
 };
-export const player = () => `(${play})(${JSON.stringify(readTape()).replace(/</g, "\\u003c")});`;
+export const player = (tape = readTape()) => `(${play})(${JSON.stringify(tape).replace(/</g, "\\u003c")});`;
+
+/** Another table, the same people: Ben's birthday (online/fire). Three seconds after sitting down somebody sets off fireworks, and then everybody taps. */
+export const FIRE = "BANG";
+export const fireTape = () => {
+  const tape = JSON.parse(JSON.stringify(readTape()).replaceAll(CODE, FIRE));
+  const who = [0, 1, 2, 3, 4].map((i) => `fake0${i}aaaaaaaaaaaa`);
+  const said = tape.said.filter(([ms]) => ms < 100);
+  const tell = (ms, e) => said.push([ms, JSON.stringify({ t: "event", e, now: tape.at + ms })]);
+  tell(3000, { k: "fire", by: who[0], say: "birthday", at: tape.at + 7200, pid: who[1] });
+  for (let i = 0; i < 44; i++) tell(9400 + i * 230, { k: "spark", pid: who[(i * 3) % 5], x: 0.1 + ((i * 37) % 80) / 100, y: 0.12 + ((i * 23) % 30) / 100 });
+  return { ...tape, said };
+};
 
 if (process.argv[1]?.endsWith("ios_look/table.mjs")) {
   const rooms = process.env.ROOMS ?? "ws://127.0.0.1:8787";

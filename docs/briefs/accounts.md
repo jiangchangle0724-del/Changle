@@ -4,12 +4,13 @@
 
 ## 它是什么
 
-可选的账号：邮箱验证码登录、个人页（名字、城市、简介）、照片或 AI 动漫头像、好友和聊天、游戏记录（战绩），以及站长后台（踢人、拉黑、全站暂停、审剧本和一本正经的卡片）。另外，房间服务器代别的 changle.ca Worker 发信的入口也在这里（跟一单的新订单通知是第一个用它的）。3D 小人（玩家头像的 3D 版，会动、能选动作、能捏脸）的小样也在这里：changle.ca/me/figure。
+可选的账号：邮箱验证码登录、「我的」（公仔、好友、最近的局、玩具架）、好友和聊天、游戏记录，以及站长后台（踢人、拉黑、全站暂停、审剧本和一本正经的卡片）。每个登录的人有一个「公仔」（My Mini）：骰子团子的表亲，点图换装、会 25 个动作、是他在每一桌的头像（changle.ca/me/toy，不登录也能先捏）。另外，房间服务器代别的 changle.ca Worker 发信的入口也在这里（跟一单的新订单通知是第一个用它的）。以前的写实 3D 小人（changle.ca/me/figure）2026-12-22 起由公仔代替：页面还在，没有入口，文件等 Steve 说删再删。
 
 ## 文件
 
-- 画面：`site/src/account/`（登录 `SignIn.tsx`、个人页 `MePage.tsx`、资料 `ProfileForm.tsx`、AI 头像编辑器 `avatar/`、好友 `Friends.tsx`、聊天 `ChatPage.tsx`、别人的页 `UserPage.tsx`、战绩 `History.tsx`、后台 `AdminPage.tsx` 和 `AdminScenes.tsx`；`AdminCards.tsx` 是一本正经那个对话的）
-- 3D 小人的小样：`site/src/account/figure/`（页面 `FigurePage.tsx`，动作和捏脸两页；React 的壳 `Figure3D.tsx`；three.js 的那一块 `FigureStage.ts`，和它一起懒加载的道具 `props.ts`、冒出来的东西 `fx.ts`；动作表和每个动作的表情 `moves.ts`；捏脸的滑杆、肤色、发型、存在手机上的那几十个数字 `look.ts`）、模型 `site/public/models/figure/`（男女各一个主文件，别的发型一款一个文件在 `hair/` 里，都 gzip 过，页面自己解压；来历和许可在 `LICENSES.md`）；`Figure3D.tsx` 借用打碟的 `party/dj/robot3d.ts` 里的 `glOf()`（有没有图形芯片）和 `ratioFor()`，没改那个文件
+- 画面：`site/src/account/`（登录和注册 `SignIn.tsx`、「我的」`MePage.tsx`、别人的页 `UserPage.tsx`、好友页 `Friends.tsx`、聊天 `ChatPage.tsx`、AI 头像编辑器 `avatar/`、后台 `AdminPage.tsx`（最上面那块和五页）、`AdminPeople.tsx`（人和桌）、`AdminEvents.tsx`（数据）、`AdminScenes.tsx`；`AdminCards.tsx` 是一本正经那个对话的）。「我的」的零件在 `account/me/`：舞台 `ToyHero.tsx`、还没有公仔时的 `InviteHero.tsx`、好友一排 `FriendsRow.tsx`、加好友和名片 `AddFriend.tsx` + `card.ts`、最近的局 `Nights.tsx` + `nights.ts`（按晚分组，纯函数）、合照 `photo.ts`、名片和合照的「存、发」`Handover.tsx`、玩具架 `Cabinet.tsx`、编辑资料 `EditProfile.tsx`、账号与安全 `Safety.tsx`；样式 `styles/me.css`
+- 公仔：`site/src/shared/toy.ts`（有哪些零件、`Toy` 这个样子、`checkToy`、`randomToy`，页面和服务器共用）；`site/src/account/toy/`（换装页 `ToyMaker.tsx`、React 的壳 `Toy3D.tsx`、舞台 `stage.ts`、动作 `moves.ts` 和不穿身体的 `rig.ts`、画脸 `face.ts`、头像图 `pictures.ts`、聊天贴纸 `Sticker.tsx` `StickerTray.tsx`，后台画小图的 `studio.ts`、会动的那一张 `theatre.ts`）；零件 `site/public/models/toy/` 由 `site/scripts/toy/` 算出来（怎么加一样东西看那里的 README）；服务器 `site/worker/toys.ts`（表 `toys`）
+- 以前的写实 3D 小人（没有入口了，等 Steve 说删）：`site/src/account/figure/`（页面 `FigurePage.tsx`，动作和捏脸两页；React 的壳 `Figure3D.tsx`；three.js 的那一块 `FigureStage.ts`，和它一起懒加载的道具 `props.ts`、冒出来的东西 `fx.ts`；动作表和每个动作的表情 `moves.ts`；捏脸的滑杆、肤色、发型、存在手机上的那几十个数字 `look.ts`）、模型 `site/public/models/figure/`（男女各一个主文件，别的发型一款一个文件在 `hair/` 里，都 gzip 过，页面自己解压；来历和许可在 `LICENSES.md`）；`Figure3D.tsx` 借用打碟的 `party/dj/robot3d.ts` 里的 `glOf()`（有没有图形芯片）和 `ratioFor()`，没改那个文件
 - 编动作：`site/src/account/figure/pose/`（`keys.ts` 写关键姿势，`anim.ts` 插值采样，`rig.ts` 解到骨头上，手和胳膊不穿身体）；页面拿到身体后现解，`body.ts` 从模型量出骨架和身体的形状，身材滑杆一动把骨架挪过去；`shape.ts` 在 CPU 上混滑杆的形状
 - 别的眼睛颜色：`site/public/models/figure/eyes/<颜色>.webp`（一张 4 KB，选了才下载）
 - 小人长什么样（`Look`，几十个数字）：`site/src/shared/figureLook.ts`（滑杆、颜色、发型的表，`checkLook` 检查，页面和服务器共用）；手机上存 `look.ts`（localStorage `figure.look`），账号上存 `useLookSync.ts` 和 hub 的 `looks` 表
@@ -20,7 +21,7 @@
 - 清空保险库发信（第 6 件）：`site/worker/eraseMail.ts`（表 `erase_mails`），hub 的 `mailErase` 和 `eraseNote`，入口 `handoff.ts` 的 `mailErase`
 - 本地替身：`site/scripts/fake_mail.mjs`（假的 Resend）、`site/scripts/mail_door/`（绑着 Mail 入口的替身 Worker，只给检查用）
 - Cloudflare 里的钥匙（只写名字）：`RESEND_API_KEY`（登录邮件和代发的信）、`GEMINI_API_KEY`（头像）
-- 共用文件里我们的几行：`site/worker/index.ts` 的 `export { Mail }`；`.github/workflows/site.yml` 的 `tests/mail.test.ts`、`tests/figure.test.ts` 两行；`HANDOFF.md` 房间服务器那一行和 Settings 表里的 `DEV_MAIL_URL`；`site/src/router.ts` 和 `App.tsx` 里 `/me/figure`（`kind: "figure"`）的几行
+- 共用文件里我们的几行：`site/worker/index.ts` 的 `export { Mail }`；`.github/workflows/site.yml` 的 `tests/mail.test.ts`、`tests/figure.test.ts` 两行；`HANDOFF.md` 房间服务器那一行和 Settings 表里的 `DEV_MAIL_URL`；`site/src/router.ts` 和 `App.tsx` 里 `/me/toy`、`/me/figure` 的几行；`_headers` 里 `/models/toy/*`
 
 - 登录和注册（2026-12-22，全站设计的对话做的）：单独一页 `/signin?next=`（`SignInPage.tsx`），和弹出来的 `SignIn.tsx` 共用步骤 `SignInSteps`；注册那一步 `SignUpForm.tsx`，年龄、性别、生日 `AboutYou.tsx`，会员有什么 `MemberPerks.tsx`；去 Google 和回来 `google.ts`；服务器 `site/worker/googleIn.ts`（表 `google_ids`、`google_codes`）和入口 `site/worker/signIn.ts`（`SignIn`）；两边共用 `site/src/shared/profile.ts`（年龄段、生日）和 `doors.ts`（工具的门）
 - 站长后台的锁（通行密钥，2026-12-22）：`site/worker/passkeys.ts`、`site/src/account/passkey.ts`、`AdminSecurity.tsx`；`/api/me` 的 `owner` 是「这是站长的账号」，`master` 是「而且这部手机上开着权限」；测试 `tests/passkeys.test.ts`
@@ -36,21 +37,33 @@
 
 - `npx tsx tests/mail.test.ts`：代发信的规矩（CI 里也跑）
 - `npx tsx tests/delete-wait.test.ts`：删号等 7 天的规矩；hub 里的那部分在 `tests/hub.test.ts`（都在 CI 里跑）
-- `npx tsx tests/figure.test.ts`：3D 小人的每个动作在男女两个身体上现解一遍，手和胳膊进身体最多 2.5 厘米（CI 里也跑）
+- `npx tsx tests/toy.test.ts`：公仔的零件都在、每个动作手不穿头和身体、存的样子查得住；`npx tsx tests/nights.test.ts`：按晚分组（都在 CI 里跑）
+- `npx tsx tests/figure.test.ts`：以前的写实小人，每个动作在男女两个身体上现解一遍，手和胳膊进身体最多 2.5 厘米（CI 里也跑）
 - `npx tsx tests/draw.test.ts`、`npx tsx tests/cutout.test.ts`：头像的提示词和抠图
 - `npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts`：Google 登录、年龄和生日、生日月的会员、工具的门；`tests/passkeys.test.ts`：站长后台的锁（都在 CI 里跑）
-- 手机尺寸的浏览器（要房间服务器和网站都在跑，`site/README.md`「自己跑起来」；注册那几步都在 `scripts/sign_up.py`，2026-12-22 按新首页和新注册改过，`account_check.py` 全过，别的几个里面用老首页按钮的地方还没改）：`python3 scripts/account_check.py`（登录、资料、好友、聊天、一桌人的头像、屏蔽后的角标；加 `--solo` 连单机战绩一起，多等一分钟）、`python3 scripts/admin_check.py`（后台：踢人、拉黑、暂停、每月头像、保持登录）、`python3 scripts/perk_check.py`（许愿的奖励）、`python3 scripts/stage_check.py`（头像上猜歌名的台）
+- 手机尺寸的浏览器（要房间服务器和网站都在跑，`site/README.md`「自己跑起来」；Python 的几个注册那几步都在 `scripts/sign_up.py`）：`npx tsx scripts/account_check.ts`（两部手机：不登录捏公仔再注册、名片的二维码、扫码加好友、聊天和贴纸、合照、换脸、屏蔽、删号，三十多条，带截图）、`python3 scripts/admin_check.py`（后台：踢人、拉黑、暂停、画头像只给会员、保持登录）、`python3 scripts/perk_check.py`（许愿的奖励）、`python3 scripts/stage_check.py`（头像上猜歌名的台）
 - `python3 scripts/mail_door_check.py`：代发信从头到尾（怎么跑在它开头）
 - `python3 scripts/figure_check.py`：3D 小人的小样，83 条（最后几条要房间服务器：存进账号、另一部手机登录拿到）（要网站的开发服务器，`VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev`；最后一步站长的入口要房间服务器，不开它页面会报连不上的错，最后一条就不过）。这台机器没有图形芯片，脚本用 `window.__figAnyGl`（只在开发构建里认）让页面照画；`__figSeek`、`__figCam`、`__figHeld`、`__figFloaters`、`__figFlashes`、`__figFace`、`__figBlinks`、`__figView`、`__figHair`、`__figSex`、`__figSkin`、`__figShapeSum` 也只在开发构建里有
-- 这四个浏览器脚本（account、admin、perk、stage）最后都有一条「页面里没有抛出错误」：页面报了错（哪怕被「这里出了点问题」接住了）就算失败。
+- 这几个浏览器脚本最后都有一条「页面里没有抛出错误」：页面报了错（哪怕被「这里出了点问题」接住了）就算失败。
 
 ## 定过的事
 
 - 不登录也能玩所有游戏。
 - 登录一次保持五年；Safari 一周不用会清本地存储，所以登录也放在只发给 `/api/auth` 的 cookie 里。
-- AI 头像每人每月一张（一个月里最多画 6 次，选定一张就算用掉）。
+- AI 头像：以前每人每月一张，12-22 起只给会员（见下）。
 - 许的愿上线后，许愿的人得到金色头像框和限量服饰。
 - 本地不发邮件：`site/worker/.dev.vars` 里写 `DEV_SHOW_CODES=1`；画头像不用钥匙：`DEV_FAKE_DRAW=1`；要看发出去的信：跑 `node scripts/fake_mail.mjs`，写 `DEV_MAIL_URL=http://127.0.0.1:8791/emails`。
+- 2026-12-22 Steve 说「用最新的模型对这个小程序进行完整的扫描，找出问题以及可以优化的地方，进行迭代大升级……设计美观，触摸交互，用户体验，是否使用简单轻松易懂……我希望这是你见过世面的最惊艳的产品」。扫完最大的问题是写实小人（像真人又不像，和首页的玩具不是一家），其次是「我的」只有一串一样的记录、没有好友可加、注册要填手机号。这个对话定的：
+  - 每个人是一个「公仔」（英文 My Mini），不是一张脸。只点图，没有滑杆；摇骰子换一整身；点它、拨它会有反应，连点三下演一个动作；转太快会晕。
+  - 公仔是登录后的头像：保存时手机画三张图（圆的、整个的、抠好的），走以前动漫头像那几条路，所以各游戏的舞台不用改就看得到。照片、动漫、只写名字还能选，在「编辑资料」里一点就换，换掉的都留着。
+  - 注册照 Steve 12-21 定的来（昵称、年龄、性别，生日选填；见下面那一条）。手机号、城市、简介注册时不问，在「编辑资料」里选填；编辑资料分两截：主页上看得到的，和「只有你自己看得到」的（年龄、生日、手机号）。
+  - 「我的」从上到下：公仔和名字、名片和换装、好友一排（谁发了消息谁在前）、最近的局（一晚一张票，点开看每局）、玩具架（每个游戏一个玩具，玩过才亮）、一张清单（会员、设置、账号与安全、打赏、后台）。退出登录、删号这些收进「账号与安全」。
+  - 加好友只有一个地方：名片（自己的公仔加二维码，可扫可发）、刚同桌过的人、输好友码。名片的链接是 `changle.ca/u/<id>?from=friend`，没登录的人打开看得到名字和公仔。
+  - 一晚的合照：「最近的局」点开就能拍，那一晚同桌、有账号的人的公仔和自己站一起（屏蔽了的不出现），没账号的客人是一颗写着名字的骰子团子，矮的站前排；手机上画好，不经过服务器，二维码是 `?from=poster`。
+  - 聊天贴纸：自己的公仔演 25 个动作里的一个。发出去的是一行字 `[toy:动作:样子]`，所以贴纸永远是发的那天的打扮；刚发、刚收到的演一遍，别的是静止的图；老版本的页面看到的就是那行字。
+  - AI 画动漫头像只给会员（Steve 12-22：「所有 AI 做的都是 VIP 才有的功能」；别的 AI 功能由「命运转盘」那个对话改）。会员一个月最多 20 张，防的是费用；站长和管理员不限。许的愿上线了的人也能画，因为答应过他们限量服饰。以前画好的那张一直是自己的，随时能换回去。
+  - 后台分成五页（以前十几块排成一长条）：现在、数据、内容、会员、设置，网址 `/admin?desk=`；电脑上在左边一列。最上面是全站的开关和四个数，下面「等你处理」只列真要他做的（等审的剧本、被报的卡、等着的删号和换邮箱、后台没上锁、付款还没开），点了就到那一块；数在 `/admin/overview` 的 `todo` 里。踢出、拉黑不再摆在每一行上，点人才出来，各写着会怎样。新加一块就放到它该在的那一页，要他处理的就给 `todo` 加一个数。
+  - 库里 `users.av`（头像图的编号）只涨不回头：不用头像时变成负的，不会再撞上手机里存着的旧图。
 - 2026-11-13 Steve 定的（跟一单的档案）：订单邮件由房间服务器代发，新 Worker 上不再放钥匙。
 - 2026-11-13 Steve 定的：头像「画成」的第三个选项就叫「中性」（10-30 他写的是「双性别」，今天确认用「中性」）；屏蔽要能解除，做成好友页里的「已屏蔽」名单。
 - 2026-11-13 Steve 提的 3D 小人（原话：生成 3D 版本的人的模型，要更真实拟人一些，人物会动，可以摆酷、照相、睡觉、挥刀……再多设计一些动作，玩家可以自己选；最后还能捏脸；这样在 DJ、跳舞、戏精里能有更完美的呈现）。当天给他讲了三条路（自己用 three.js 建并捏脸、AI 把现有头像转 3D、现成网页捏人服务已基本没了），他定「先做小样」。小样的规矩：不花钱、不开 R2、首页不碰（three.js 只在这一页懒加载）、模型 1 MB 以内。
@@ -97,6 +110,8 @@
   - Google 的按钮规矩要放它自己的 G 标志：现在是只有字的按钮，谁来做可以从 Google 品牌页下官方图放进去。
 
 ## 现在
+
+2026-12-22：公仔、新的「我的」、名片、合照、聊天贴纸，见「定过的事」。以下是以前的。
 
 2026-11-14：账号这块都在线上。代发信的入口上线了（#457），等跟一单那边接上。3D 小人的小样在 changle.ca/me/figure（站长 /me 名字下面有一行入口，别人只能靠网址）。3D 小人是 MakeHuman 的写实人模：21 个动作（手和胳膊不穿身体），捏脸、身材、衣服和眼睛颜色，登录了存进账号（#545、#551、#554），等 Steve 看。
 
@@ -158,13 +173,13 @@
 
 根治 MoneyLens 第 5 件的代价（只知道邮箱的人能把验证码要光、把清空往后拖）：12-02 想过，先不做。能根治的做法是「验证码只在要码的那台手机上能用，认识的手机单独算次数」，但这样在微信里要的码到 Safari 里就用不了，影响所有人登录；而被拖住的只有口令、恢复码都丢了还要重置的人，MoneyLens 也说不急。等用的人多了、真有人被拖再做。
 
-3D 小人，接下来（等 Steve 看捏脸）：
+接下来（12-22 排的，按这个顺序）：
 
-1. 别人看得到你的小人：现在只有你自己能取（`GET /api/me/look`）。小人进游戏时，加一条按人取的（比如 `GET /api/users/<id>/look`，好友或同桌才给），或者进房间时带上。
-2. 给 DJ、跳舞、戏精各自的对话一个「小人」组件去接：`FigureStage.ts` 的 `mountStage(el, { look, first, view, … })`，有 `play`、`setLook`、`view`。
-4. 张嘴的表情要牙齿和舌头（MakeHuman 的素材里有，没放进来，所以现在的表情都不张嘴）。
-5. 女的默认和男的一样高（眼睛都在 1.73 米，动作是按这个高度写的）；想要女的默认矮一点，`look.ts` 的 `defaultLook` 给女的一个负的身高就行。
-5. 头发是从贴图里挖出来的，手机上靠 alphaToCoverage 把边抹平，近看还有点硬；爆炸头那款文件 237 KB，最大，可以再压。
+1. 写实小人删不删，等 Steve 说：`src/account/figure/`、`public/models/figure/`、`scripts/figure/`、`shared/figureLook.ts`、hub 的 `looks` 表和 `/me/look`、路由 `/me/figure`、`tests/figure.test.ts`。
+2. 公仔进 3D 的场子（打碟的舞池、一起跳、戏精大赏）：`stage.ts` 的零件和动作能单独用；现在这些地方用的是抠好的图。先和那几个对话说好谁来接。
+3. 联机时桌子底下「干杯、好、哈哈」那排按钮，按了让自己的公仔演一下（房间那个对话的地方，动作和小图这边都有：`toy/studio.ts` 的 `everyMove`）。
+4. 一晚结束的战报页直接给合照（现在要到「我的」里拍）。
+5. 玩过一个游戏送公仔一样东西（要 Steve 定：现在什么都是开着的）。
 
 修掉的（留着备查）：
 
@@ -186,6 +201,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 账号：每个人一个公仔（换装页 /me/toy，25 个动作，当头像），「我的」重做（舞台、好友一排、最近的局、玩具架），名片和扫码加好友；一晚的合照，聊天里发自己公仔的贴纸；AI 画动漫头像只给会员
 - 2026-12-22 账号：登录单独一页（/signin）、注册改成昵称、年龄、性别、选填生日，生日月送会员，隐私说明和使用规则，后台「进门先登录」；Google 登录的服务器这一半（按钮等随便那边接好再开）
 - 2026-12-22 账号：站长后台加锁（通行密钥）和「这里做过的事」（#1904）
 - 2026-12-02 账号：后台看等着的删号和换邮箱（能取消）、最近 30 天换过的邮箱（能改回去）、今天代发的信

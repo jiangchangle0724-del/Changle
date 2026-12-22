@@ -1482,7 +1482,7 @@ def t_euchre(t):
 
 def ink(pg):
     """How many lines are on this screen's wall (the light board says so while developing)."""
-    return pg.evaluate("() => (window.__neon ? window.__neon.lines.length : -1)")
+    return pg.evaluate("() => (window.__neon ? window.__neon.lines.length + (window.__neon.live ? 1 : 0) : -1)")
 
 
 def say(pg, text):
@@ -1532,9 +1532,11 @@ def t_draw(t):
     t.watcher.wait_for_timeout(500)
     shot([t.watcher], "dr-03b-upright")
     t.watcher.set_viewport_size({"width": 844, "height": 390})
-    # the time is a button on the drawer's phone: tapped twice, the round is over
-    drawer.locator(".dg-clock").click()
-    drawer.locator(".dg-clock").click()
+    # the time is a button on the drawer's phone: tapped twice, the round is over (on a slow machine the minute may be up by now)
+    for _ in range(2):
+        if (view(drawer) or {}).get("phase") == "draw" and drawer.locator(".dg-clock").count():
+            drawer.locator(".dg-clock").dispatch_event("click")
+            drawer.wait_for_timeout(300)
     ok(t.wait_phase("result"), "draw: the round's over")
     ok(until(lambda: w["zh"] in t.tv.locator(".tvdr-word").inner_text() and w["en"] in t.tv.locator(".tvdr-word").inner_text(), 9000), "draw: once the lights are up, the word, in both languages")
     ok(t.tv.locator(".tvdr-scores li").count() == 3, "draw: everyone's score")

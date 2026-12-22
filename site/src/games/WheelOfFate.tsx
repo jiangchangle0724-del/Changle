@@ -367,7 +367,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     const whose = from ? putInBy(from, from === p.name) : undefined;
     const more = whose ?? line ?? stampNote(s, custom);
     const note = more && tr(more);
-    setStats((st) => ({ ...countLanding(st, p.name, s), luck }));
+    setStats((st) => ({ ...countLanding(st, p.name, s, from), luck }));
     const i = Math.max(0, players.findIndex((x) => x.id === p.id));
     const n = players.length;
     if (s.kind === "truth" || s.kind === "dare") {
