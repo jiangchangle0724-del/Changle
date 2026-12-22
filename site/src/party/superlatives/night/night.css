@@ -1393,6 +1393,46 @@ button.aw-star:disabled {
   }
 }
 
+/* a tablet standing in the middle of the table: everything on the stage is larger */
+@media (min-width: 700px) and (min-height: 900px) {
+  :where(.aw:not(.is-tv)) .aw-sign:not(.is-small) {
+    width: min(100%, calc(var(--vh) * 48), 500px);
+  }
+  :where(.aw:not(.is-tv)) .aw-sign.is-small {
+    width: 340px;
+  }
+  :where(.aw:not(.is-tv)) .aw-cast {
+    --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 26) / var(--rows)), 136px);
+  }
+  .aw:not(.is-tv) .aw-cast[data-n="4"] {
+    --d: min(calc(var(--vh) * 13), 148px);
+  }
+  :where(.aw:not(.is-tv)) .aw-win-scene {
+    width: min(100%, calc(var(--vh) * 48), 500px);
+  }
+  :where(.aw:not(.is-tv)) .aw-house-row {
+    --fan: min(112px, calc((var(--room) + 2 * var(--gutter) - 8px) / var(--n)));
+  }
+  :where(.aw:not(.is-tv)) .aw-fan {
+    height: calc(var(--fan) * 0.94);
+  }
+  :where(.aw:not(.is-tv)) .aw-env-body {
+    width: 460px;
+  }
+  :where(.aw:not(.is-tv)) .aw-finale {
+    --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 12), 124px);
+  }
+  :where(.aw:not(.is-tv)) :is(.aw-ask, .aw-env-hint) {
+    font-size: var(--text-xl);
+  }
+  :where(.aw:not(.is-tv)) :is(.aw-name, .aw-last-name) {
+    font-size: var(--text-md);
+  }
+  :where(.aw:not(.is-tv)) .aw-last-title {
+    font-size: var(--text-lg);
+  }
+}
+
 /* a phone in Safari, its bars showing: the sign and the people give up a little of their height */
 @media (max-height: 720px) and (max-aspect-ratio: 7/10) {
   :where(.aw:not(.is-tv)) .aw-sign:not(.is-small) {
