@@ -10,9 +10,13 @@ import type { Settlement } from "./core";
 
 /**
  * The box the picture is laid out in (SVG units: on a phone about one each to a pixel), its parts'
- * sizes, and the most transfers it draws (past eight a picture says less than the list under it).
+ * sizes (`grip`: how tall what a thumb can take an amount by is), and the most transfers it draws
+ * (past eight a picture says less than the list under it).
  */
-export const GRAPH = { width: 320, row: 72, pad: 22, r: 18, labelH: 24, most: 8 };
+export const GRAPH = { width: 320, row: 72, pad: 22, r: 18, labelH: 24, grip: 44, most: 8 };
+
+/** Is a plan of this many transfers drawn? One is too (2026-12-21): with two people it is the whole of it, and it can be pushed across. */
+export const drawable = (transfers: number) => transfers >= 1 && transfers <= GRAPH.most;
 
 export type GraphNode = { id: string; side: "from" | "to"; x: number; y: number };
 export type GraphEdge = {
@@ -55,13 +59,12 @@ export function nameUnder(name: string): string {
 const at = (t: number, p0: number, p1: number, p2: number, p3: number) => (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3;
 
 /**
- * The picture of a plan, or null when it isn't worth one: one transfer (the line under it says it
- * all) or none, or more than GRAPH.most. `roster` is the ledger's people in its order, which breaks
+ * The picture of a plan, or null when there is none to draw: no transfer, or more than GRAPH.most. `roster` is the ledger's people in its order, which breaks
  * ties in where they go; `labelWidth` says how wide an amount's pill is, for its text.
  */
 export function graphOf(plan: Settlement, roster: string[], labelWidth: (step: number) => number): Graph | null {
   const steps = plan.steps;
-  if (steps.length < 2 || steps.length > GRAPH.most) return null;
+  if (!drawable(steps.length)) return null;
   const { row, pad, r, labelH } = GRAPH;
   let width = GRAPH.width;
   const paying = new Set(steps.map((s) => s.from));

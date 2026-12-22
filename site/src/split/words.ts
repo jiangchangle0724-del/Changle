@@ -403,7 +403,8 @@ export const W = {
   remindEmail: { zh: "邮箱", en: "Email" },
   remindPhoneHint: { zh: "比如 604 555 0123", en: "e.g. 604 555 0123" },
   remindEmailHint: { zh: "比如 name@gmail.com", en: "e.g. name@gmail.com" },
-  remindWill: { zh: "提醒会这样说：", en: "The reminder says:" },
+  remindShare: { zh: "发给{who}", en: "Send to {who}" },
+  remindMore: { zh: "发短信或邮件", en: "By text or email" },
   remindSms: { zh: "发短信", en: "Text" },
   remindMail: { zh: "发邮件", en: "Email" },
   remindCopy: { zh: "复制这段话", en: "Copy it" },
@@ -724,6 +725,17 @@ export const W = {
   // the ring at a transfer's start (SettleView): what it does, for a screen reader; and the toast once it's done
   markPaidFor: { zh: "标成已转：{line}，{amount}", en: "Mark as paid: {line}, {amount}" },
   paidMarked: { zh: "标成已转了", en: "Marked as paid" },
+  // (on an open transfer: money that came to you, and money you sent)
+  receivedIt: { zh: "收到了", en: "I got it" },
+  sentIt: { zh: "转好了", en: "I've sent it" },
+  undoLast: { zh: "撤销最后一笔", en: "Undo the last one" },
+  // (under the picture, until an amount has been pushed across once; and when only your part of it is drawn)
+  pushHint: { zh: "钱转了？把金额推到对方那边", en: "Paid? Push the amount across" },
+  graphMine: { zh: "图里只画和你有关的，全部在下面", en: "Only yours are drawn. All of them are below" },
+  // (under a transfer in the list, what opening it is for)
+  rowRemind: { zh: "点开提醒一下", en: "Tap to send a reminder" },
+  rowPay: { zh: "点开看怎么付", en: "Tap to see how to pay" },
+  rowScan: { zh: "点开扫收款码", en: "Tap for their payment code" },
   copyAmount: { zh: "复制金额", en: "Copy the amount" },
   // 收款方式 (2026-11-26): how someone takes money, for whoever pays them
   payLabel: { zh: "收款方式", en: "Payment details" },
