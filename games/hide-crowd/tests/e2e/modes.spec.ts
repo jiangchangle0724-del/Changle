@@ -54,7 +54,7 @@ test("the host picks 烫手团子: the card says what it is, computers make up t
 
 test("淘汰挑战赛: eight in the crowd, results with who's through, the next stage by the host's thumb, or by itself", async ({ browser, request }) => {
   test.slow();
-  const code = await newRoom(request, { play: "gauntlet", test: { roundMs: 2_500, overtimeMs: 500 } });
+  const code = await newRoom(request, { play: "gauntlet", test: { roundMs: 2_500, overtimeMs: 1_000 } });
   const steve = await phone(browser, "Steve");
   const mia = await phone(browser, "Mia");
   const tv = await screen(browser);

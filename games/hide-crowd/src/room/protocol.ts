@@ -20,6 +20,8 @@ export type ClientMsg =
   | { t: "vote"; arena: ArenaId }
   /** between rounds: another flavour for your 团子 (the next one nobody has) */
   | { t: "seat" }
+  /** the hat your 团子 has on, won in 闯关 (0: none): only for show, so the phone's word is good enough */
+  | { t: "hat"; hat: number }
   /** the host: start a round (from the lobby, or again after one) */
   | { t: "start" }
   /** the host: back to the lobby after a round (to pick another arena) */
@@ -87,6 +89,8 @@ export interface PlayerView {
   trickster?: number;
   /** a computer, filling an empty place (room/computers.ts) */
   bot?: true;
+  /** the hat their 团子 has on (闯关's, client/dango.ts: 1 to 4; missing: none) */
+  hat?: number;
   /** 烫手团子: how many more times it can go off in their hands; 抢皇冠: how long they've worn it (tenths of a second); 木头人: how many times across */
   lives?: number;
   kept?: number;
