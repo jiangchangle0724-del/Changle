@@ -13,7 +13,7 @@ import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../split/
  * `seen`: it is on the screen already, so it goes straight out where it can. True once it is out of our hands, as
  * far as a page can tell; false if it was only looked at.
  */
-export async function handOut(file: File, o: { lang: Lang; title?: string; alt?: string; seen?: boolean }): Promise<boolean> {
+export async function handOut(file: File, o: { lang: Lang; title?: string; alt?: string; seen?: boolean; /** it has just come up (a sound for it) */ onShown?: () => void }): Promise<boolean> {
   if (o.seen && canShareFile(file)) {
     const how = await shareFile(file);
     if (how !== "refused") return how === "sent";

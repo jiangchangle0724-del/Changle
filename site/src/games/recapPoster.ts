@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
 import { handOut } from "../lib/handOut";
+import { haptic, sfx } from "../lib/sfx";
 import type { Mood } from "../online/table/mood";
 import { SEAT_COLORS, type Hat } from "../shared/looks";
 import { type Ctx, guestPics, inks, load, mix, pen, person } from "./posterKit";
@@ -324,5 +325,10 @@ export async function drawRecap(id: GameId, lang: Lang, scores: Score[], custom:
 }
 
 export async function shareRecap(id: GameId, lang: Lang, scores: Score[], custom: boolean, quote?: Quote) {
-  return handOut(await drawRecap(id, lang, scores, custom, quote), { lang, title: heading[lang] });
+  const onShown = () => {
+    haptic([20, 40, 60]);
+    if (scores.some((s) => s.count)) sfx.crown();
+    sfx.applause(1.4, 0.8);
+  };
+  return handOut(await drawRecap(id, lang, scores, custom, quote), { lang, title: heading[lang], onShown });
 }

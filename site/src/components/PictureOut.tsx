@@ -8,7 +8,7 @@ import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import "./picture-out.css";
 
-type Words = { lang: Lang; title?: string; alt?: string };
+type Words = { lang: Lang; title?: string; alt?: string; onShown?: () => void };
 
 /**
  * A picture on a sheet of its own, over whatever is up (a dialog too): to see, to send, to save; pressed and held it
@@ -25,6 +25,7 @@ export async function showPicture(file: File, o: Words): Promise<boolean> {
   return new Promise((out) => {
     const root = createRoot(document.createElement("div"));
     root.render(<Picture file={file} url={url} {...o} onOut={() => out(true)} onClosed={() => out(false)} onGone={() => root.unmount()} />);
+    o.onShown?.();
   });
 }
 
