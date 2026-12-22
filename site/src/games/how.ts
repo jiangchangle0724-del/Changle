@@ -105,12 +105,12 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   hide: {
     how: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 5 分的赢，被认出最多的喝一口。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 5 wins; whoever got spotted most takes a sip. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳，打到路人你会愣一下。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的喝一口。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; a passer-by stuns you. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes a sip. The TV shows the whole crowd and never marks who's human.",
     ),
     custom: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 5 分的赢，被认出最多的受罚。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 5 wins; whoever got spotted most takes the penalty. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳，打到路人你会愣一下。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的受罚。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; a passer-by stuns you. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes the penalty. The TV shows the whole crowd and never marks who's human.",
     ),
   },
   lastcard: {
