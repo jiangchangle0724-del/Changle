@@ -966,6 +966,7 @@ const STRINGS = {
   askPayNone: { zh: "还看不出工资什么时候来：要有三次按时的进账。", en: "No regular pay found yet: it takes three that came on time." },
   // (how they will stand, as the calendar has it)
   askThenNow: { zh: "{name}现在有 {amount}。", en: "{name} has {amount} now." },
+  askThenWas: { zh: "{name} 到 {day} 有 {amount}。", en: "{name} had {amount} on {day}." },
   askThenBoth: { zh: "到时会进 {came}、出 {gone}。", en: "By then {came} comes in and {gone} goes out." },
   askThenIn: { zh: "到时会进 {came}。", en: "By then {came} comes in." },
   askThenOut: { zh: "到时会出 {gone}。", en: "By then {gone} goes out." },

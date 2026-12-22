@@ -13,7 +13,7 @@ import { aheadOf } from "./left";
 import { accounts, BOOK, txns } from "./ledger";
 import { onceFor } from "./once";
 import { overviewData, paceOf } from "./overview";
-import { FRESH_DAYS, inUse, reachOf } from "./reach";
+import { allKnown, FRESH_DAYS, reachOf, wholeBy } from "./reach";
 import { comingRound, following, type Known } from "./series";
 import { nearTwice, twice, type LinePick } from "./transactions";
 
@@ -282,9 +282,8 @@ function findAll(store: Store, today: Day): Insight[] {
       now.net < 0 ? "notice" : "info", Math.abs(now.net), pick);
     // statements come in late, each on a day of its own: a month is only set against others when it is known as they
     // are, last month to its end, and this one to today for what is less than usual, or is carried on to its end
-    const known = [...reach].filter(([, r]) => r.currency === currency && r.spending && !r.excluded && inUse(r, today)).map(([id]) => seen(id)).sort()[0] ?? today;
-    const fresh = daysBetween(known, today) <= FRESH_DAYS;
-    if (known >= addDays(first, -1 - FRESH_DAYS)) changes(entries, kindOf, currency, today, now, fresh, put);
+    const known = allKnown(reach, today, currency), fresh = daysBetween(known, today) <= FRESH_DAYS;
+    if (wholeBy(monthOf(addDays(first, -1)), known)) changes(entries, kindOf, currency, today, now, fresh, put);
     unusual(peaks, month, put);
     if (fresh) recap(entries, kindOf, currency, today, put);
 

@@ -60,3 +60,9 @@ export function reachOf(store: Store, today: Day, lines: readonly Txn[] = txns(s
 
 /** An account with a line or a statement in the last two months is in use. */
 export const inUse = (reach: Reach, today: Day): boolean => daysBetween(reach.to, today) <= IN_USE_DAYS;
+
+/** The day that every account in use is known to (chequing accounts and cards; in one currency, or in all): today, when there is none. */
+export const allKnown = (reach: ReadonlyMap<string, Reach>, today: Day, currency?: string): Day =>
+  [...reach.values()].filter((r) => (currency === undefined || r.currency === currency) && r.spending && !r.excluded && inUse(r, today)).map((r) => r.seen).sort()[0] ?? today;
+/** Whether a month that is over is in the records to its end, when they go as far as `known`. */
+export const wholeBy = (month: string, known: Day): boolean => addDays(addMonths(`${month}-01`, 1), -1 - FRESH_DAYS) <= known;

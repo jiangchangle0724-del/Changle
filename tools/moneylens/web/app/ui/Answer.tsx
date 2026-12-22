@@ -5,6 +5,7 @@ import type { ComponentChildren } from "preact";
 import { useId, useMemo, useRef, useState } from "preact/hooks";
 import type { AskFigure, AskLine, AskResult, Bar, Told } from "../../../src/app/ask";
 import type { Then } from "../../../src/app/calendar";
+import { FRESH_DAYS } from "../../../src/app/reach";
 import type { HomeAccount } from "../../../src/app/home";
 import { shownName } from "../../../src/app/names";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../../../src/core/dates";
@@ -342,7 +343,9 @@ function Stands({ told, p, words, ways, accounts }: { told: Told; p: Pieces; wor
       return <>{told.thens.map((x) => {
         const { currency, items, daily, balance } = x, money = (n: number): string => amountText(n, currency), sum = (list: readonly Item[]): number => list.reduce((n, d) => n + d.amount, 0);
         const came = sum(items.filter((d) => d.kind === "pay")), gone = sum(items.filter((d) => d.kind !== "pay")), least = Math.min(...daily);
-        const now = together(t("askThenNow", { name: heldName(x.account.name), amount: money(x.now) }), t(came && gone ? "askThenBoth" : came ? "askThenIn" : gone ? "askThenOut" : "askThenSame", { came: money(came), gone: money(gone) }));
+        // (a balance from some while ago is not told as what there is now)
+        const old = daysBetween(x.asOf, today) > FRESH_DAYS, basis = t(old ? "askThenWas" : "askThenNow", { name: heldName(x.account.name), amount: money(x.now), day: dayText(x.asOf, today) });
+        const now = together(basis, t(came && gone ? "askThenBoth" : came ? "askThenIn" : gone ? "askThenOut" : "askThenSame", { came: money(came), gone: money(gone) }));
         const counted = items.length > 0 && t("askNotCounted"), dip = daily.findIndex((n) => n < 0), whole = on === addDays(addMonths(`${monthOf(on)}-01`, 1), -1);
         /** The day the answer is about: the last one; the first with too little; the lowest. */
         const at = why !== "enough" ? daily.length - 1 : least < 0 ? daily.findIndex((n) => n < 0) : daily.indexOf(least), day = addDays(today, at), short = daily[at]! < 0;
@@ -353,7 +356,7 @@ function Stands({ told, p, words, ways, accounts }: { told: Told; p: Pieces; wor
         if (why === "enough") {
           const due = items.filter((d) => d.day === day && d.kind !== "pay").sort((a, b) => b.amount - a.amount)[0];
           return <Card key={currency} said={tidied(t(short ? "askMayShort" : "askEnough", { day: dayText(short ? day : on, today) }))} figure={money(Math.abs(daily[at]!))} value={daily[at]!} tone={short ? "up" : "down"} {...calendar(day)}
-            story={amounts(joined(together(short ? due && t(due.kind === "card" ? "askShortCard" : "askShortFor", { name: due.kind === "bill" ? shownName(due.name, getLang(), own) : heldName(due.name), amount: money(due.amount) }) : t("askLowOn", { day: dayText(day, today) }), counted)))}>{picture}</Card>;
+            story={amounts(joined(together(short ? due && t(due.kind === "card" ? "askShortCard" : "askShortFor", { name: due.kind === "bill" ? shownName(due.name, getLang(), own) : heldName(due.name), amount: money(due.amount) }) : t("askLowOn", { day: dayText(day, today) }), old && basis, counted)))}>{picture}</Card>;
         }
         const card = bill && bill.kind !== "bill" ? heldName(bill.name) : null, figured = { figure: money(bill && short ? -balance : balance), value: balance, tone: bill ? (short ? "up" as const : "down" as const) : short ? "up" as const : undefined };
         return <Card key={currency} {...figured} {...calendar(on, !bill && whole)} story={amounts(joined(together(now, balance >= 0 && dip >= 0 && t("askDips", { day: dayText(addDays(today, dip), today), amount: money(-daily[dip]!) }), counted)))}

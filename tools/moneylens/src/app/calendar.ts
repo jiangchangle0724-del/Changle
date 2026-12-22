@@ -170,8 +170,9 @@ export type Then = {
   balance: number;
   /** In the records already, rather than projected. */
   known: boolean;
-  /** What it has as its last line leaves it. */
+  /** What it has as its last line leaves it, and that line's day. */
   now: number;
+  asOf: Day;
   /** What is still to land on it by then, soonest first. */
   items: Item[];
   /** Its balance at the end of each day from today to that one. */
@@ -187,7 +188,7 @@ export function thenOf(store: Store, today: Day, to: Day): Then[] {
     if (!account || !now || balance === undefined) return [];
     const items = [...before, ...days.flatMap((d) => d.items)].filter((d) => !d.landed && d.account === account.id && d.day > now.on && d.day <= to).sort((a, b) => a.day.localeCompare(b.day) || signed(b) - signed(a));
     const daily = Array.from({ length: daysBetween(today, to) + 1 }, (_, i) => total([now.amount, ...items.filter((d) => d.day <= addDays(today, i)).map(signed)]));
-    return [{ currency, account: { id: account.id, name: account.name }, day: to, balance, known: to <= account.known, now: now.amount, items, daily }];
+    return [{ currency, account: { id: account.id, name: account.name }, day: to, balance, known: to <= account.known, now: now.amount, asOf: now.on, items, daily }];
   });
 }
 

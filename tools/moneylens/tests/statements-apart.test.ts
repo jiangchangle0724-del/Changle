@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { ask, type AskFigure } from "../src/app/ask";
 import { cardsAhead, monthPlan } from "../src/app/calendar";
 import { homeOf } from "../src/app/home";
+import { usualKnown, usualOf } from "../src/app/insightBasics";
 import { insightsOf } from "../src/app/insights";
 import { accounts, groupOf } from "../src/app/ledger";
 import { openLedger } from "../src/app/relationships";
@@ -101,6 +102,18 @@ test("a month is set against another over the days the statements cover, in Ask 
     const usual = figure(store, "这个月比平时多吗", today);
     assert.ok(Math.abs(usual.value - usual.baseline!) <= 200, `${usual.value} ${usual.baseline}`);
   }
+});
+
+test("what a month usually comes to is taken from months that are all in", async () => {
+  // on January 5 one card's December stops at the 3rd: the three whole months are September to November, all alike
+  const day = "2027-01-05", store = await household(APART), usual = new Map(usualOf(store, day).map((u) => [u.category, u.amount]));
+  const november = overviewOf(store, { month: "2026-11", today: day }).currencies[0]!.spending;
+  for (const { category, amount } of november) if (category !== "utilities") assert.equal(usual.get(category!), amount, String(category));
+  assert.ok(usualKnown(store, day, "CAD"));
+  const average = figure(store, "平均每个月花多少", day), kept = figure(store, "平均每个月存多少", day);
+  assert.deepEqual([average.months, average.bars.at(-1)!.label], [5, "2026-11"]);
+  assert.deepEqual([kept.months, kept.bars.at(-1)!.label], [5, "2026-11"]);
+  assert.notEqual(figure(store, "哪个月花得最少", day).label, "2026-12", "a month with a card's statement missing did not have the least");
 });
 
 test("a subscription is still there while its card's next statement is not", async () => {

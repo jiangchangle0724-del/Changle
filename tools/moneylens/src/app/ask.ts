@@ -25,7 +25,7 @@ import { movedOf, standingOf, STARTS_BY, type Standing } from "./month";
 import { onceFor } from "./once";
 import { lineMerchant } from "./overview";
 import { inCategories, queryIndex, queryLines } from "./query";
-import { FRESH_DAYS, reachOf, type Reach } from "./reach";
+import { allKnown, FRESH_DAYS, reachOf, wholeBy, type Reach } from "./reach";
 import { nextOf, seriesOf, type Known, type Series } from "./series";
 import { nearTwice, twice, type Shown } from "./transactions";
 import { before, nextDay, unitOf, type Unit, type When } from "./when";
@@ -186,13 +186,14 @@ function active(lines: Line[], seen: Known): (Series & { category: string | null
 
 const lastOf = (month: string): Day => addDays(addMonths(`${month}-01`, 1), -1);
 /**
- * The months that are wholly in the records: not this one, nor a first one that they begin in the middle of, nor one
- * with hardly a line in it beside the others (a card whose first statement reaches a day or two back).
+ * The months that are wholly in the records: not this one, nor one that some account's statements do not go to the end
+ * of (`known`), nor a first one that they begin in the middle of, nor one with hardly a line in it beside the others (a
+ * card whose first statement reaches a day or two back).
  */
-function wholeMonths(index: Index, currency: string, today: Day): string[] {
+function wholeMonths(index: Index, currency: string, today: Day, known: Day): string[] {
   const days = index.rows.filter((r) => r.account.currency === currency).map((r) => r.txn.posted), first = days.reduce((a, b) => (b < a ? b : a), today);
   const months = group(days, monthOf), counts = [...months.values()].map((d) => d.length).sort((a, b) => a - b), usual = counts[Math.floor(counts.length / 2)] ?? 0;
-  return [...months].filter(([m, d]) => m !== monthOf(today) && d.length * 5 >= usual && (m !== monthOf(first) || Number(first.slice(8)) <= STARTS_BY)).map(([m]) => m).sort();
+  return [...months].filter(([m, d]) => m !== monthOf(today) && wholeBy(m, known) && d.length * 5 >= usual && (m !== monthOf(first) || Number(first.slice(8)) <= STARTS_BY)).map(([m]) => m).sort();
 }
 /** The month the home opens on: what "so far" is about when no time is said. */
 function openOn(store: Store, today: Day): When {
@@ -650,7 +651,9 @@ export function ask(question: string, store: Store, today: Day): AskResult {
   const rows = rowsOf(wanted);
   if (intent === "kept") {
     if (named.length || rest.length || out.length || parts.some((p) => p.kind === "amount" || p.when?.days)) return unknown(rest[0]?.text);
-    const at: When = when ?? (has("monthly", "average", "trend") ? { from: addMonths(`${current}-01`, -6), to: addDays(`${current}-01`, -1) } : openOn(store, today));
+    // (six whole months: last month is one of them once every account is known to its end)
+    const last = [1, 2, 3].map((back) => unitOf("month", back, today)).find((m) => wholeBy(monthOf(m.from), allKnown(reach, today))) ?? unitOf("month", 1, today);
+    const at: When = when ?? (has("monthly", "average", "trend") ? { from: addMonths(last.from, -5), to: last.to } : openOn(store, today));
     const inside = rowsOf([{ at: 0, end: 0, kind: "time", text: "", when: at }]);
     const results = [...group(inside, (r) => r.account.currency)].map(([currency, list]): AskFigure => {
       const sums = (of: Shown[]) => summarize(of.map(({ txn, classified }) => ({ ...txn, currency, category: classified.category })), (id) => index.kinds.get(id))[currency]!;
@@ -691,7 +694,7 @@ export function ask(question: string, store: Store, today: Day): AskResult {
     if (intent === "extreme") {
       const least = has("least"), extreme = has("month") ? "month" : has("merchant") ? "merchant" : "line";
       // (this month is not over, nor did the first one begin with the records: neither is the month that had the least)
-      const whole = wholeMonths(index, currency, today), over = monthly.filter((m) => whole.includes(m.label));
+      const whole = wholeMonths(index, currency, today, allKnown(reach, today, currency)), over = monthly.filter((m) => whole.includes(m.label));
       const options = extreme === "month" ? (least && over.length ? over : monthly) : extreme === "merchant" ? merchants(lines) : lines.filter((l) => l.value > 0).map((l) => ({ label: l.merchant, value: l.value, hits: [l] }));
       const best = [...options].sort(descending).at(least ? -1 : 0);
       if (!best) return made([], 0);
@@ -706,7 +709,7 @@ export function ask(question: string, store: Store, today: Day): AskResult {
       if (!has("monthly", "daily", "weekly") && (when || named.length || rest.length || parts.some((p) => p.kind === "amount"))) return made(lines, Math.round(sum(lines) / lines.length), { lines: shown });
       // over whole months that the book has lines for, the last twelve: this one is not over, and one with none of it counts too
       const inside = (m: string): boolean => !when || (`${m}-01` <= when.to && lastOf(m) >= when.from);
-      const whole = wholeMonths(index, currency, today).filter(inside).slice(-12), months = whole.length ? whole : [...new Set(lines.map(byMonth))].sort(), mine = lines.filter((l) => months.includes(byMonth(l)));
+      const whole = wholeMonths(index, currency, today, allKnown(reach, today, currency)).filter(inside).slice(-12), months = whole.length ? whole : [...new Set(lines.map(byMonth))].sort(), mine = lines.filter((l) => months.includes(byMonth(l)));
       const by = new Map(monthly.map((m) => [m.label, m.value])), chart = { chart: "months" as const, bars: months.map((label) => ({ label, value: by.get(label) ?? 0 })) };
       if (has("daily", "weekly")) {
         // (a month or less that is asked about by itself: its own days so far; else the days of those whole months)
