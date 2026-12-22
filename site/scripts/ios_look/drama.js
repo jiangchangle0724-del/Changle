@@ -51,9 +51,14 @@
   /** The big button at the bottom, once it takes a tap (0.6 s after a screen comes up). A forfeit in the way goes first. */
   const press = async (settle = 900) => {
     await wait(settle);
-    const pay = $(".stamp-layer button")[0];
-    if (pay) (tap(pay), await wait(900));
-    tap(await until(() => $(".game-actions .btn-primary").at(-1)));
+    for (;;) {
+      const pay = await until(() => $(".stamp-layer")[0] ?? $(".game-actions .btn-primary").at(-1), 30000);
+      if (!pay.matches(".stamp-layer")) return tap(pay);
+      await wait(1500);
+      tap(await until(() => $(".stamp-layer button")[0]));
+      await until(() => !$(".stamp-layer").length);
+      await wait(700);
+    }
   };
 
   const act = async (k) => {

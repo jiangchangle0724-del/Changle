@@ -1039,6 +1039,8 @@ export type DramaView = {
   crowd?: boolean;
   /** when this act's penalty stamp lands (0: none on its way): the host's next button waits for it */
   stampAt?: number;
+  /** 谢幕: when the awards open (`endsAt` is when the curtain came down) */
+  galaAt?: number;
   /** a monologue: three secrets, one of them the actor's, for the audience to choose from */
   options?: T[] | null;
   /** 名场面: the set the host picked (Chinese film and TV, or English) */

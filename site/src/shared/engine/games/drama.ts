@@ -14,7 +14,7 @@ import { isDress } from "../../../data/dramaSets";
 import { cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
-import { BRIEF_MS, CALL_GAP, CALLS_EACH, SAY_GAP, TOSS_GAP } from "../../dramaTimes";
+import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, SAY_GAP, TOSS_GAP } from "../../dramaTimes";
 
 /**
  * 戏精大赏 · Drama Queens. Each round a few players act: in a scene, one of them is secretly the
@@ -154,6 +154,8 @@ type S = {
   stamp: { ids: string[]; kind: PenaltyKind; note: T; say: T | null; at: number } | null;
   ready: string[];
   endsAt: number;
+  /** 谢幕: when the awards open: once last place has paid, or almost at once with nobody to */
+  galaAt?: number;
   actMs: number;
   twistAt: number;
   twisted: boolean;
@@ -907,10 +909,12 @@ function finish(s: S, api: Api) {
   const last = ids.filter((pid) => (s.scores[pid] ?? 0) === lo);
   const hi = Math.max(0, ...ids.map((pid) => s.scores[pid] ?? 0));
   if (hi > Math.max(0, lo)) api.won(ids.filter((pid) => (s.scores[pid] ?? 0) === hi));
-  if (last.length && last.length < ids.length) {
+  const pays = last.length > 0 && last.length < ids.length;
+  if (pays) {
     const say = penaltyText(s, api);
-    stampLater(s, api, last, "two", t("戏精大赏：最后一名", "Drama Queens: last place"), say, 3000);
+    stampLater(s, api, last, "two", t("戏精大赏：最后一名", "Drama Queens: last place"), say, LAST_PAYS);
   }
+  s.galaAt = api.now + (pays ? GALA_AFTER_PAY : GALA_NOW);
 }
 
 export const drama: GameDef<S> = {
@@ -1404,6 +1408,7 @@ export const drama: GameDef<S> = {
       me: (s.phase === "brief" || s.phase === "act" || s.phase === "vote") ? card(s, pid) : null,
       ready: s.ready,
       endsAt: s.endsAt,
+      ...(s.phase === "end" && s.galaAt ? { galaAt: s.galaAt } : {}),
       actMs: s.actMs,
       twistAt: s.twistAt,
       // 跟读: which cue the act is on, of how many
