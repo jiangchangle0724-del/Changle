@@ -1,6 +1,6 @@
 # 随便 in a real iPhone's Safari, before and after a change: put the label `ios-suibian` on a pull request and
 # this opens both versions in Apple's iPhone simulator, where the page goes through itself (tools/suibian/scripts/ios).
-# The run's summary says how long the screen stood still at each step; its artifact has pictures and a film
+# The run's summary says how long the screen stood still at each step; its artifact has a film
 # of each (`gh run download`). Chromium on Linux can't show what only Safari does. Free on a public repository.
 # Nothing here blocks a merge. "Before" is main as the pull request found it, or the commit named by a line
 # "ios-suibian: before <its 40 letters>" in the pull request's text.

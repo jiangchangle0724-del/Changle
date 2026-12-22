@@ -193,8 +193,8 @@ const S = {
     "有人对{what}严重过敏，这类菜常用，所以排在最后。去之前一定先问店里。",
     "Someone is severely allergic to {what}, which this kind of food often uses, so it's at the bottom. Ask the restaurant before you go.",
   ],
-  note_food: ["有人不吃{what}，这家主打的多半就是它。要去先看看还有什么别的。", "Someone doesn't eat {what}, and that's what this place looks to be about. See what else it has first."],
-  note_foodSevere: ["有人对{what}严重过敏，这家主打的多半就是它，所以排在最后，最好换一家。", "Someone is severely allergic to {what}, and that's what this place looks to be about, so it's at the bottom. Better pick another."],
+  note_food: ["有人不吃{what}，这家的招牌菜多半离不开它。要去先看看还有什么别的。", "Someone doesn't eat {what}, and most of what this place is known for has it. See what else it has first."],
+  note_foodSevere: ["有人对{what}严重过敏，这家的招牌菜多半离不开它，所以排在最后，最好换一家。", "Someone is severely allergic to {what}, and most of what this place is known for has it, so it's at the bottom. Better pick another."],
   note_halal: [
     "有人只吃清真：这家没写清真，排在后面。可以问有没有清真肉，或者点素菜。",
     "Someone eats halal: this place doesn't say it is, so it's further down. Ask about halal meat, or order vegetarian.",

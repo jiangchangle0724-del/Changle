@@ -47,7 +47,7 @@ export function matches<T>(line: string, entries: Name<T>[]): Found<T>[] {
 const FOOD: Partial<Record<CuisineId, string>> = {
   cantonese: "粤菜|广东菜|广式|粤式|早茶|点心|饮茶|烧腊|烧味|烧鹅|烧鸭|叉烧|肠粉|煲仔饭|顺德菜|潮州菜|潮汕菜|潮汕|客家菜|粥|砂锅粥|潮汕粥|虾饺|酒楼|dim sum|yum cha|congee|cantonese",
   hk_cafe: "茶餐厅|港式|港餐|茶记|冰室|菠萝包|hk cafe|hong kong cafe|hong kong style",
-  sichuan: "川菜|湘菜|川湘菜|四川菜|四川|重庆菜|重庆|湖南菜|湖南|贵州菜|麻辣|麻辣香锅|香锅|辣的|吃辣|辣一点|辣点|重口味|无辣不欢|辣子鸡|酸菜鱼|水煮鱼|烤鱼|毛血旺|麻婆豆腐|鱼香肉丝|回锅肉|口水鸡|szechuan|sichuan|spicy",
+  sichuan: "下饭|下饭菜|开胃|川菜|湘菜|川湘菜|四川菜|四川|重庆菜|重庆|湖南菜|湖南|贵州菜|麻辣|麻辣香锅|香锅|辣的|吃辣|辣一点|辣点|重口味|无辣不欢|辣子鸡|酸菜鱼|水煮鱼|烤鱼|毛血旺|麻婆豆腐|鱼香肉丝|回锅肉|口水鸡|szechuan|sichuan|spicy",
   hotpot: "火锅|小火锅|旋转火锅|旋转小火锅|涮锅|涮肉|涮羊肉|麻辣烫|冒菜|打边炉|羊蝎子|寿喜锅|寿喜烧|hot pot|hotpot|shabu shabu|shabu|sukiyaki",
   taiwanese: "台湾菜|台湾|台菜|台式|卤肉饭|盐酥鸡|三杯鸡|taiwanese",
   shanghai: "上海菜|上海|江浙菜|本帮菜|杭帮菜|淮扬菜|苏帮菜|小笼包|小笼|生煎|生煎包|xiaolongbao|xlb|soup dumplings|shanghainese",
@@ -72,35 +72,38 @@ const FOOD: Partial<Record<CuisineId, string>> = {
   mediterranean: "希腊菜|地中海菜|greek",
   middle_eastern: "中东菜|波斯菜|伊朗菜|土耳其菜|黎巴嫩菜|阿富汗菜|沙威玛|shawarma|kebab|kebabs|donair|falafel|persian",
   seafood: "海鲜|海鲜大餐|鱼|虾|大虾|生蚝|螃蟹|帝王蟹|珍宝蟹|龙虾|seafood|oyster|oysters|crab|lobster|fish and chips|fish & chips",
-  vegetarian: "素食|吃素|素菜|斋菜|vegan|vegetarian|plant based|plant-based",
+  vegetarian: "素食|吃素|吃斋|斋|素菜|斋菜|vegan|vegetarian|plant based|plant-based",
   brunch: "早午餐|早餐|早饭|早点|松饼|brunch|breakfast|egg benny|eggs benedict|pancake|pancakes",
-  cafe: "咖啡|咖啡店|咖啡厅|咖啡馆|甜品|甜点|奶茶|糖水|蛋糕|面包|下午茶|冰淇淋|coffee|cafe|dessert|desserts|bubble tea|boba|ice cream|gelato|bakery|high tea|afternoon tea",
+  cafe: "甜的|甜食|咖啡|咖啡店|咖啡厅|咖啡馆|甜品|甜点|奶茶|糖水|蛋糕|面包|下午茶|冰淇淋|coffee|cafe|dessert|desserts|bubble tea|boba|ice cream|gelato|bakery|high tea|afternoon tea",
   ayce: "自助|自助餐|放题|任吃|任食|吃到饱|无限量|all you can eat|all-you-can-eat|ayce|buffet|buffets",
 };
 const inGroup = (g: string) => MENU.filter((c) => CUISINES[c].group === g);
 /** Words for several kinds at once: any of them will do. Or for none on the menu: only the words are searched for. */
 const FOOD_GROUPS: [CuisineId[], string][] = [
-  [inGroup("chinese"), "中餐|中国菜|中餐馆|中国餐馆|华人餐厅|家常菜|炒菜|小炒|私房菜|chinese|chinese food"],
+  [inGroup("chinese"), "中餐|中国菜|中餐馆|中国餐馆|华人餐厅|家常菜|家乡菜|家乡味|家的味道|妈妈的味道|炒菜|小炒|私房菜|chinese|chinese food"],
   [["thai", "vietnamese", "sea", "filipino"], "东南亚菜|东南亚|southeast asian"],
   [["kbbq", "steak"], "bbq|barbecue"],
   [["noodles", "northern"], "饺子|水饺|锅贴|包子|dumplings|dumpling"],
   [["cantonese", "japanese"], "清淡|清淡的|清淡点|清淡一点|养胃"],
+  [["japanese", "vegetarian", "cantonese"], "健康的|健康点|健康一点|低卡|低脂|轻食|减肥餐|减脂餐|healthy|something light"],
+  [["hotpot", "noodles", "ramen"], "暖和的|暖和点|暖和一点|暖胃|暖胃的|暖身|暖身子|热乎的|热乎乎的|热腾腾的|soupy|warm and soupy|something warm"],
+  [["cantonese", "noodles"], "喝汤|喝点汤|喝碗汤"],
   [["kbbq", "steak", "chinese_bbq"], "吃肉|无肉不欢|meat"],
-  [[], "小龙虾|麻小|crawfish|crayfish|清真|halal|沙拉|salad|poke|酒吧|喝酒|喝一杯|喝两杯|喝点酒|小酌|鸡尾酒|精酿|啤酒|bar|bars|pub|pubs|cocktail|cocktails|beer|beers|beer garden|wine|wine bar|brewery|breweries|drinks|for drinks"],
+  [[], "sports bar|sports bars|小龙虾|麻小|crawfish|crayfish|清真|halal|沙拉|salad|poke|酒吧|喝酒|有酒|喝一杯|喝两杯|喝点酒|小酌|鸡尾酒|精酿|啤酒|bar|bars|pub|pubs|cocktail|cocktails|beer|beers|beer garden|wine|wine bar|brewery|breweries|drinks|for drinks"],
 ];
 export const FOODS: Name<CuisineId[] | null>[] = [
   ...MENU.flatMap((c) => names<CuisineId[] | null>([c], [CUISINES[c].zh, CUISINES[c].en].flatMap((s) => s.split(/\s*\/\s*|·/)))),
   ...FOOD_GROUPS.flatMap(([ids, words]) => list<CuisineId[] | null>(ids, words)),
   ...MENU.flatMap((c) => list<CuisineId[] | null>([c], FOOD[c] ?? "")),
   // 面 also means a side or a surface: 上面的规则 and 见面 aren't noodle requests.
-  ...names(null, ["上面", "下面", "前面", "后面", "里面", "外面", "对面", "方面", "见面", "会面", "碰面", "表面", "页面", "全面", "面前", "面积", "面试", "面子", "桌面", "微辣"]),
+  ...names(null, ["斋月", "皮蛋", "松花蛋", "咸蛋", "上面", "下面", "前面", "后面", "里面", "外面", "对面", "方面", "见面", "会面", "碰面", "表面", "页面", "全面", "面前", "面积", "面试", "面子", "桌面", "微辣"]),
 ];
 /** A country or a city by itself is its food, unless it's where someone is from ("带上海朋友"). */
 export const FROM_THERE = /^(?:人|来|朋友|同事|客户|同学|亲戚|室友|老板|阿姨|回来|那边)/;
 /** Wishes, not dishes: what Google is asked for is the cuisine they mean. */
-export const VAGUE = /^(?:辣的|吃辣|辣一点|辣点|重口味|麻辣|无辣不欢|spicy|清淡的?|清淡点|清淡一点|养胃|吃素|吃肉|无肉不欢|meat)$/;
+export const VAGUE = /^(?:辣的|吃辣|辣一点|辣点|重口味|麻辣|无辣不欢|spicy|清淡的?|清淡点|清淡一点|养胃|健康的|健康点|健康一点|低卡|低脂|轻食|减肥餐|减脂餐|暖和的|暖和点|暖和一点|暖胃的?|暖身子?|热乎的|热乎乎的|热腾腾的|soupy|warm and soupy|something warm|healthy|something light|喝点?汤|喝碗汤|甜的|甜食|吃斋|家乡味|家的味道|妈妈的味道|下饭菜?|开胃|吃素|吃肉|无肉不欢|meat)$/;
 /** Going for a drink is a bar. */
-export const DRINKS = /^(?:喝酒|喝一杯|喝两杯|喝点酒|小酌|drinks|for drinks)$/;
+export const DRINKS = /^(?:喝酒|有酒|喝一杯|喝两杯|喝点酒|小酌|drinks|for drinks)$/;
 
 // ---- what someone doesn't eat ----
 
@@ -120,7 +123,7 @@ export const ALLERGY_FOODS: Name<AllergenId[]>[] = [
   ...list<AllergenId[]>(["gluten"], "麸质|无麸质|小麦|面筋|gluten|wheat"),
 ];
 /** Others people say they don't eat: they go on the card as typed (their names in both languages, and which places are built on them: foods.ts). */
-export const OTHER_FOODS: Name<true>[] = list<true>(true, "牛肉|猪肉|羊肉|鸡肉|鸭肉|肥肉|红肉|内脏|下水|香菜|葱|洋葱|大蒜|蒜|姜|榴莲|茄子|苦瓜|蘑菇|菌菇|生的|生食|生冷|生冷的|beef|pork|lamb|mutton|chicken|duck|red meat|raw fish|raw food|cilantro|onion|onions|garlic|mushroom|mushrooms|offal|eggplant");
+export const OTHER_FOODS: Name<true>[] = list<true>(true, "牛|猪|羊|鸡|鸭|牛肉|猪肉|羊肉|鸡肉|鸭肉|肥肉|红肉|内脏|下水|香菜|葱|洋葱|大蒜|蒜|姜|榴莲|茄子|苦瓜|蘑菇|菌菇|生的|生食|生冷|生冷的|beef|pork|lamb|mutton|chicken|duck|red meat|raw fish|raw food|cilantro|onion|onions|garlic|mushroom|mushrooms|offal|eggplant");
 
 /** Every food there are words for, each word once. */
 export const EDIBLES: Name<Edible>[] = (() => {
@@ -143,9 +146,9 @@ export const ELSEWHERE = names(null, "whistler|惠斯勒|squamish|斯阔米什|a
 const OCCASIONS: Record<OccasionId, string> = {
   casual: "随便",
   friends: "朋友|聚会|聚餐|聚聚|聚一聚|约饭|饭局|闺蜜|兄弟|哥们|姐妹|死党|老友|室友|同学|friends|buddies|roommates|hangout|get together|get-together",
-  date: "约会|女朋友|男朋友|女友|男友|对象|老婆|老公|媳妇|情侣|二人世界|纪念日|相亲|浪漫|date|date night|girlfriend|boyfriend|wife|husband|anniversary|romantic",
+  date: "约会|有情调|情调|女朋友|男朋友|女友|男友|对象|老婆|老公|媳妇|情侣|二人世界|纪念日|相亲|浪漫|date|date night|girlfriend|boyfriend|wife|husband|anniversary|romantic",
   colleagues: "同事|公司聚餐|部门聚餐|团建|年会|colleagues|coworkers|co-workers|team dinner|team lunch|team building|work party",
-  family: "家人|家里人|一家人|全家|一家三口|一家四口|一家五口|爸妈|爸爸|妈妈|父母|家庭|带娃|孩子|小孩|小朋友|宝宝|儿子|女儿|老人|长辈|岳父|岳母|公公|婆婆|爷爷|奶奶|外公|外婆|亲戚|family|parents|kids|children|toddler|grandparents|in-laws",
+  family: "儿童友好|儿童椅|宝宝椅|儿童餐|亲子|kid friendly|kid-friendly|high chair|high chairs|kids menu|家人|家里人|一家人|全家|一家三口|一家四口|一家五口|爸妈|爸爸|妈妈|父母|家庭|带娃|孩子|小孩|小朋友|宝宝|儿子|女儿|老人|长辈|岳父|岳母|公公|婆婆|爷爷|奶奶|外公|外婆|亲戚|family|parents|kids|children|toddler|grandparents|in-laws",
   birthday: "生日|过生日|庆生|大寿|寿宴|birthday|bday|b-day",
   business: "商务|宴请|应酬|客户|谈生意|谈事情|business|client|clients",
   solo: "一个人|1个人|一人|自己吃|自己一个|一人食|solo|alone|by myself|just me|table for one",

@@ -1047,9 +1047,9 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   await page.locator(".topbar .back").click();
   await say(page, `${zh(on(10))}中午 市中心 台湾菜 不吃牛肉`);
   const noodles = page.locator(".place", { hasText: "台北牛肉面" });
-  await expect(noodles).toContainText("有人不吃牛肉，这家主打的多半就是它");
+  await expect(noodles).toContainText("有人不吃牛肉，这家的招牌菜多半离不开它");
   await page.locator(".round.lang").click();
-  await expect(noodles).toContainText("Someone doesn't eat beef, and that's what this place looks to be about");
+  await expect(noodles).toContainText("Someone doesn't eat beef, and most of what this place is known for has it");
   await expect(page.locator(".change-diet")).toHaveText("No beef");
   await page.locator(".round.lang").click();
 
@@ -1145,9 +1145,14 @@ test("the first place's two answers show without scrolling, on the smallest iPho
     await say(page, line);
     // (the line that says these are made-up places is only on a test server)
     await page.addStyleTag({ content: ".demo { display: none !important; }" });
+    // (all of the button with an iPhone's own letters; GitHub's computers have wider ones, so its middle is what's asked)
     const box = async (s: string) => (await page.locator(s).first().boundingBox())!;
-    const [answers, dock] = [await box(".place .approve"), await box(".dock")];
-    expect(answers.y + answers.height, `${viewport.width}x${viewport.height} ${locale}`).toBeLessThanOrEqual(dock.y);
+    await expect
+      .poll(async () => {
+        const [yes, dock] = [await box(".place .approve"), await box(".dock")];
+        return Math.round(yes.y + yes.height / 2 - dock.y);
+      }, { message: `${viewport.width}x${viewport.height} ${locale}: how far under the button` })
+      .toBeLessThan(0);
     await page.context().close();
   }
 });

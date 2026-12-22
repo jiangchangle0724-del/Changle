@@ -21,9 +21,9 @@ for (const fixture of fixtures.filter((f) => f.local !== false)) {
   });
 }
 
-// Three hundred things people say here, read on Tuesday 22 December 2026 at 14:10 and each looked over by eye that
-// day: dates and holidays, prices, what someone can't eat, traditional characters and Cantonese, places we don't
-// know. The whole answer is compared, so nothing may creep in either.
+// Five hundred things people say here, read on Tuesday 22 December 2026 at 14:10 and each looked over by eye that
+// day: dates and holidays, prices, what someone can't eat (never to be looked for), traditional characters and
+// Cantonese, places we don't know, what people say about a place that is no food (有面子, "quiet place to talk"). The whole answer is compared, so nothing may creep in either.
 const TUESDAY = vancouverMs({ y: 2026, m: 12, d: 22 }, 14 * 60 + 10);
 const december = readFileSync(new URL("./fixtures/intent-lines-december.jsonl", import.meta.url), "utf8").trim().split("\n").map((line) => JSON.parse(line) as { text: string; intent: Record<string, unknown> });
 

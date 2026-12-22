@@ -303,3 +303,197 @@
 {"text":"想吃附近的火锅","intent":{"near":true,"likes":["hotpot"],"words":"火锅"}}
 {"text":"螺蛳粉附近","intent":{"near":true,"words":"螺蛳粉"}}
 {"text":"附近螺蛳粉","intent":{"near":true,"words":"螺蛳粉"}}
+{"text":"不能吃辣 想吃川菜","intent":{"words":"川菜","likes":["sichuan"],"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"想吃川菜但不能吃辣","intent":{"words":"川菜","likes":["sichuan"],"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"我不能吃辣","intent":{"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"朋友不能吃辣 火锅","intent":{"occasion":"friends","words":"火锅","likes":["hotpot"],"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"约会 有情调 人均100","intent":{"occasion":"date","limits":{"budget":100}}}
+{"text":"找个有情调的地方","intent":{"occasion":"date"}}
+{"text":"找个安静的地方聊天","intent":{}}
+{"text":"环境好的西餐","intent":{"words":"西餐","likes":["western"]}}
+{"text":"氛围好一点的店","intent":{}}
+{"text":"有氛围感的餐厅","intent":{}}
+{"text":"高级一点的日料","intent":{"words":"日料","likes":["japanese"]}}
+{"text":"上档次的中餐","intent":{"words":"中餐","likes":"chinese"}}
+{"text":"有面子的地方请客户","intent":{"occasion":"business"}}
+{"text":"网红店","intent":{}}
+{"text":"地道的川菜","intent":{"words":"川菜","likes":["sichuan"]}}
+{"text":"正宗粤菜","intent":{"words":"粤菜","likes":["cantonese"]}}
+{"text":"干净卫生的","intent":{}}
+{"text":"服务好的火锅","intent":{"words":"火锅","likes":["hotpot"]}}
+{"text":"好停车的","intent":{}}
+{"text":"有停车位的韩国菜","intent":{"words":"韩国菜","likes":["korean"]}}
+{"text":"停车方便的地方","intent":{}}
+{"text":"要包间 10个人","intent":{"occasion":"friends"}}
+{"text":"有包厢的中餐","intent":{"words":"中餐","likes":"chinese"}}
+{"text":"有露台的餐厅","intent":{"words":"露台"}}
+{"text":"有patio的","intent":{"words":"patio"}}
+{"text":"不用排队的","intent":{}}
+{"text":"不用等位的火锅","intent":{"words":"火锅","likes":["hotpot"]}}
+{"text":"量大实惠的","intent":{"limits":{"budget":35}}}
+{"text":"性价比高的","intent":{"limits":{"budget":35}}}
+{"text":"健康一点的","intent":{"likes":["japanese","vegetarian","cantonese"]}}
+{"text":"低卡","intent":{"likes":["japanese","vegetarian","cantonese"]}}
+{"text":"暖和一点的","intent":{"likes":["hotpot","noodles","ramen"]}}
+{"text":"重口味的","intent":{"likes":["sichuan"]}}
+{"text":"下饭的","intent":{"likes":["sichuan"]}}
+{"text":"能坐久一点聊天的","intent":{}}
+{"text":"适合聊天","intent":{}}
+{"text":"儿童友好","intent":{"occasion":"family"}}
+{"text":"有儿童椅的","intent":{"occasion":"family"}}
+{"text":"有儿童餐","intent":{"occasion":"family"}}
+{"text":"能看球的","intent":{"words":"看球"}}
+{"text":"有现场音乐的","intent":{"words":"现场音乐"}}
+{"text":"有ktv的","intent":{"words":"ktv"}}
+{"text":"能喝酒的","intent":{"words":"酒吧"}}
+{"text":"能喝一杯的地方","intent":{"words":"酒吧"}}
+{"text":"有酒的","intent":{"words":"酒吧"}}
+{"text":"宵夜 烧烤 12点","intent":{"occasion":"latenight","minutes":1410,"day":0,"words":"烧烤","likes":["chinese_bbq"]}}
+{"text":"宵夜12点","intent":{"occasion":"latenight","minutes":1410,"day":0}}
+{"text":"半夜1点 吃烧烤","intent":{"occasion":"latenight","minutes":1410,"day":0,"words":"烧烤","likes":["chinese_bbq"]}}
+{"text":"凌晨两点吃什么","intent":{"occasion":"latenight","minutes":1410,"day":0}}
+{"text":"晚上12点还开着的","intent":{"minutes":1410,"day":0,"open":true}}
+{"text":"新开的店","intent":{}}
+{"text":"没去过的","intent":{}}
+{"text":"好吃的","intent":{}}
+{"text":"评分高的","intent":{}}
+{"text":"米其林","intent":{"words":"米其林"}}
+{"text":"出名的","intent":{}}
+{"text":"老字号","intent":{}}
+{"text":"本地人去的","intent":{}}
+{"text":"小朋友不能吃辣","intent":{"occasion":"family","limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"孩子吃不了辣 晚上吃饭","intent":{"occasion":"family","minutes":1110,"day":0,"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"不太能吃辣","intent":{"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"不敢吃辣的朋友 周六晚上","intent":{"occasion":"friends","day":4,"minutes":1110,"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"怕辣","intent":{"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"不吃辣 火锅","intent":{"words":"火锅","likes":["hotpot"],"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"不能吃太辣","intent":{"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"想吃辣","intent":{"likes":["sichuan"]}}
+{"text":"能吃辣的朋友 周五晚上","intent":{"occasion":"friends","day":3,"minutes":1110,"likes":["sichuan"]}}
+{"text":"吃辣","intent":{"likes":["sichuan"]}}
+{"text":"今晚吃辣的","intent":{"day":0,"minutes":1110,"likes":["sichuan"]}}
+{"text":"要不要吃辣","intent":{"likes":["sichuan"]}}
+{"text":"能不能吃辣","intent":{"likes":["sichuan"]}}
+{"text":"不能吃海鲜 日料","intent":{"bans":["seafood"],"words":"日料","likes":["japanese"],"limits":{"allergies":{"shellfish":"avoid","fish":"avoid"}}}}
+{"text":"不太能吃生的 日料","intent":{"words":"日料","likes":["japanese"],"limits":{"custom":[{"name":"生的","level":"avoid"}]}}}
+{"text":"受不了香菜 越南菜","intent":{"words":"越南菜","likes":["vietnamese"],"limits":{"custom":[{"name":"香菜","level":"avoid"}]}}}
+{"text":"不怎么吃羊肉","intent":{"limits":{"custom":[{"name":"羊肉","level":"avoid"}]}}}
+{"text":"不会吃螃蟹","intent":{"bans":["seafood"],"limits":{"allergies":{"shellfish":"avoid"}}}}
+{"text":"吃不惯生的","intent":{"limits":{"custom":[{"name":"生的","level":"avoid"}]}}}
+{"text":"不能吃火锅","intent":{"bans":["hotpot"]}}
+{"text":"今天不太想吃火锅","intent":{"day":0,"bans":["hotpot"]}}
+{"text":"不想吃辣","intent":{"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"cant eat spicy","intent":{"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"can't eat spicy food, thai","intent":{"words":"thai","likes":["thai"],"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"no spicy","intent":{"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"要不要吃火锅","intent":{"words":"火锅","likes":["hotpot"]}}
+{"text":"想不想吃日料","intent":{"words":"日料","likes":["japanese"]}}
+{"text":"不怎么想吃日料 别的都行","intent":{"bans":["japanese"]}}
+{"text":"老公不能吃辣 我想吃火锅","intent":{"occasion":"date","words":"火锅","likes":["hotpot"],"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"有酒的西餐","intent":{"words":"有酒的西餐","likes":["western"]}}
+{"text":"唔食辣 想食火锅","intent":{"words":"火锅","likes":["hotpot"],"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"唔食得辣","intent":{"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"我唔食牛 今晚食乜","intent":{"day":0,"minutes":1110,"limits":{"custom":[{"name":"牛","level":"avoid"}]}}}
+{"text":"听晚同屋企人食饭 有老人家","intent":{"occasion":"family","day":1,"minutes":1110}}
+{"text":"同女朋友食饭 要有情调","intent":{"occasion":"date"}}
+{"text":"想搵间静啲嘅餐厅倾偈","intent":{}}
+{"text":"平靓正","intent":{"limits":{"budget":35}}}
+{"text":"抵食嘅","intent":{"limits":{"budget":35}}}
+{"text":"kid friendly brunch sunday","intent":{"occasion":"family","day":5,"minutes":660,"words":"brunch","likes":["brunch"]}}
+{"text":"place with a patio for drinks after work","intent":{"day":0,"minutes":1110,"words":"bar"}}
+{"text":"quiet place to talk","intent":{}}
+{"text":"somewhere romantic for our anniversary friday","intent":{"occasion":"date","day":3}}
+{"text":"restaurants with high chairs near metrotown","intent":{"occasion":"family","hood":"Burnaby Metrotown"}}
+{"text":"not spicy, kids coming, saturday lunch","intent":{"occasion":"family","day":4,"minutes":720,"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"my wife is pregnant no raw fish, japanese tonight","intent":{"occasion":"date","day":0,"minutes":1110,"words":"japanese","likes":["japanese"],"limits":{"custom":[{"name":"raw fish","level":"avoid"}]}}}
+{"text":"i don't eat pork, ramen","intent":{"words":"ramen","likes":["ramen"],"limits":{"custom":[{"name":"pork","level":"avoid"}]}}}
+{"text":"vegetarian friend coming, korean bbq saturday","intent":{"day":4,"words":"korean bbq","likes":["kbbq"],"limits":{"vegetarian":true}}}
+{"text":"gluten free pizza","intent":{"words":"pizza","likes":["italian"],"limits":{"allergies":{"gluten":"avoid"}}}}
+{"text":"cheap eats near sfu","intent":{"hood":"Burnaby","limits":{"budget":20}}}
+{"text":"late night snacks after 11","intent":{"occasion":"latenight","minutes":1380,"day":0}}
+{"text":"live music dinner saturday","intent":{"day":4,"minutes":1110,"words":"live music"}}
+{"text":"best pho in vancouver","intent":{"hood":"Vancouver","words":"pho","likes":["vietnamese"]}}
+{"text":"hole in the wall chinese food","intent":{"words":"chinese food","likes":"chinese"}}
+{"text":"healthy lunch near yaletown","intent":{"minutes":720,"day":0,"hood":"Downtown","likes":["japanese","vegetarian","cantonese"]}}
+{"text":"something warm and soupy","intent":{"likes":["hotpot","noodles","ramen"]}}
+{"text":"soup dumplings richmond tonight 4 ppl","intent":{"day":0,"minutes":1110,"hood":"Richmond","words":"soup dumplings","likes":["shanghai"]}}
+{"text":"group of 12 for birthday dinner dec 30 7pm richmond, private room","intent":{"occasion":"birthday","day":8,"minutes":1140,"hood":"Richmond"}}
+{"text":"new year's eve dinner for two downtown under $150 each","intent":{"day":9,"minutes":1110,"hood":"Downtown","limits":{"budget":150}}}
+{"text":"boxing day brunch","intent":{"day":4,"minutes":660,"words":"brunch","likes":["brunch"]}}
+{"text":"hot pot, my friend is allergic to peanuts and sesame","intent":{"words":"hot pot","likes":["hotpot"],"limits":{"allergies":{"peanut":"severe","sesame":"severe"}}}}
+{"text":"不要海鲜 不要辣 其他都行","intent":{"bans":["seafood"],"limits":{"allergies":{"chili":"avoid"}}}}
+{"text":"除了火锅什么都行","intent":{"bans":["hotpot"]}}
+{"text":"昨天刚吃过火锅","intent":{"bans":["hotpot"]}}
+{"text":"刚吃完烤肉 想喝点汤","intent":{"bans":["kbbq"],"likes":["cantonese","noodles"]}}
+{"text":"上次那家湘菜馆","intent":{"words":"湘菜","likes":["sichuan"]}}
+{"text":"跟上次一样","intent":{}}
+{"text":"今天生日 一个人吃点好的","intent":{"occasion":"birthday","day":0}}
+{"text":"失恋了想吃点甜的","intent":{"likes":["cafe"]}}
+{"text":"吃腻了中餐","intent":{"bans":["cantonese","hk_cafe","sichuan","hotpot","taiwanese","shanghai","northern","noodles","chinese_bbq","chinese"]}}
+{"text":"换换口味","intent":{}}
+{"text":"想吃妈妈做的味道","intent":{"occasion":"family"}}
+{"text":"肚子饿死了 快","intent":{}}
+{"text":"赶时间 半小时内吃完","intent":{}}
+{"text":"在Brentwood看完电影吃饭 晚上9点半","intent":{"minutes":1290,"day":0,"hood":"Burnaby Brentwood"}}
+{"text":"打完羽毛球 吃点烧烤喝啤酒 晚上10点 列治文","intent":{"minutes":1320,"day":0,"hood":"Richmond","likes":["chinese_bbq"]}}
+{"text":"接机完在机场附近吃 晚上11点","intent":{"minutes":1380,"day":0,"hood":"Richmond"}}
+{"text":"孕妇能吃的","intent":{}}
+{"text":"哺乳期 清淡一点","intent":{"likes":["cantonese","japanese"]}}
+{"text":"痛风不能吃海鲜和内脏","intent":{"bans":["seafood"],"limits":{"allergies":{"shellfish":"avoid","fish":"avoid"},"custom":[{"name":"内脏","level":"avoid"}]}}}
+{"text":"糖尿病 少糖","intent":{}}
+{"text":"牙疼 吃点软的","intent":{}}
+{"text":"感冒了想喝粥","intent":{"words":"粥","likes":["cantonese"]}}
+{"text":"素食者 蛋奶可以","intent":{"likes":["vegetarian"]}}
+{"text":"吃斋 初一","intent":{"likes":["vegetarian"]}}
+{"text":"斋月 清真 日落后","intent":{"words":"清真","limits":{"halal":true}}}
+{"text":"不吃牛和羊","intent":{"limits":{"custom":[{"name":"牛","level":"avoid"},{"name":"羊","level":"avoid"}]}}}
+{"text":"不吃猪 拉面","intent":{"words":"拉面","likes":["ramen"],"limits":{"custom":[{"name":"猪","level":"avoid"}]}}}
+{"text":"不吃牛蛙","intent":{"limits":{"custom":[{"name":"牛蛙","level":"avoid"}]}}}
+{"text":"想吃牛蛙","intent":{"words":"牛蛙"}}
+{"text":"不吃鸡爪","intent":{"limits":{"custom":[{"name":"鸡爪","level":"avoid"}]}}}
+{"text":"想吃牛油果三明治","intent":{"words":"牛油果三明治"}}
+{"text":"我不吃牛，火锅","intent":{"words":"火锅","likes":["hotpot"],"limits":{"custom":[{"name":"牛","level":"avoid"}]}}}
+{"text":"芒果过敏","intent":{"limits":{"custom":[{"name":"芒果","level":"severe"}]}}}
+{"text":"对芒果过敏 今晚吃日料","intent":{"day":0,"minutes":1110,"words":"日料","likes":["japanese"],"limits":{"custom":[{"name":"芒果","level":"severe"}]}}}
+{"text":"不吃芒果","intent":{"limits":{"custom":[{"name":"芒果","level":"avoid"}]}}}
+{"text":"不吃皮蛋和折耳根 贵州菜","intent":{"words":"贵州菜","likes":["sichuan"],"limits":{"custom":[{"name":"皮蛋","level":"avoid"},{"name":"折耳根","level":"avoid"}]}}}
+{"text":"不想吃麦当劳","intent":{}}
+{"text":"不要兔子","intent":{}}
+{"text":"不吃鸡爪 点心","intent":{"words":"点心","likes":["cantonese"],"limits":{"custom":[{"name":"鸡爪","level":"avoid"}]}}}
+{"text":"不能吃桃子","intent":{"limits":{"custom":[{"name":"桃子","level":"avoid"}]}}}
+{"text":"我妈不吃兔肉 川菜","intent":{"words":"川菜","likes":["sichuan"],"limits":{"custom":[{"name":"兔肉","level":"avoid"}]}}}
+{"text":"不吃快餐","intent":{"limits":{"custom":[{"name":"快餐","level":"avoid"}]}}}
+{"text":"不吃外卖","intent":{"limits":{"custom":[{"name":"外卖","level":"avoid"}]}}}
+{"text":"不吃早餐","intent":{"bans":["brunch"]}}
+{"text":"不吃了","intent":{}}
+{"text":"不想吃饭","intent":{}}
+{"text":"吃不吃火锅","intent":{"words":"火锅","likes":["hotpot"]}}
+{"text":"不吃白不吃","intent":{}}
+{"text":"不想做饭","intent":{}}
+{"text":"不要排队","intent":{}}
+{"text":"不要太远","intent":{"near":true}}
+{"text":"不要连锁店","intent":{}}
+{"text":"不要太吵","intent":{}}
+{"text":"不要自助","intent":{"bans":["ayce"]}}
+{"text":"别去downtown","intent":{}}
+{"text":"不去市中心 火锅","intent":{"words":"火锅","likes":["hotpot"]}}
+{"text":"除了麦当劳","intent":{}}
+{"text":"allergic to mango","intent":{"limits":{"custom":[{"name":"mango","level":"severe"}]}}}
+{"text":"allergic to kiwi, sushi tonight","intent":{"day":0,"minutes":1110,"words":"sushi","likes":["japanese"],"limits":{"custom":[{"name":"kiwi","level":"severe"}]}}}
+{"text":"no olives, pizza","intent":{"words":"pizza","likes":["italian"],"limits":{"custom":[{"name":"olives","level":"avoid"}]}}}
+{"text":"don't eat olives","intent":{"limits":{"custom":[{"name":"olives","level":"avoid"}]}}}
+{"text":"no fast food","intent":{}}
+{"text":"no chains","intent":{}}
+{"text":"not mcdonalds","intent":{}}
+{"text":"不带孩子 约会","intent":{"occasion":"date"}}
+{"text":"without kids, date night","intent":{"occasion":"date"}}
+{"text":"anywhere but downtown","intent":{"range":"any"}}
+{"text":"not in richmond","intent":{}}
+{"text":"不要在温哥华 去本拿比","intent":{"hood":"Burnaby"}}
+{"text":"周六晚上不跟同事 跟朋友","intent":{"occasion":"friends","day":4,"minutes":1110}}
+{"text":"没有海鲜的","intent":{"bans":["seafood"]}}
+{"text":"有没有川菜","intent":{"words":"川菜","likes":["sichuan"]}}
+{"text":"no peanuts please","intent":{"limits":{"allergies":{"peanut":"avoid"}}}}
+{"text":"no beef or lamb","intent":{"limits":{"custom":[{"name":"beef","level":"avoid"},{"name":"lamb","level":"avoid"}]}}}
+{"text":"no pork, richmond","intent":{"hood":"Richmond","limits":{"custom":[{"name":"pork","level":"avoid"}]}}}
+{"text":"my friend doesn't eat cheese, italian saturday","intent":{"day":4,"words":"italian","likes":["italian"],"limits":{"custom":[{"name":"cheese","level":"avoid"}]}}}
