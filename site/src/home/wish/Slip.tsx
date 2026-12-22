@@ -4,6 +4,7 @@ import type { Lang } from "../../i18n";
 import { reduced } from "../../lib/motion";
 import { long, type Wish } from "../../shared/wish";
 import { labels } from "../../ui/labels";
+import { Clauses } from "./Clauses";
 import { PAPERS } from "./jar/papers";
 import { paper, said, W, whose } from "./words";
 
@@ -99,7 +100,7 @@ export function Slip({ wish, open, lang, onMore, onWant, onClose }: { wish: Wish
   const face = (
     <>
       <span className="slip-text" data-size={writing(text, lang)} data-copy-off>
-        {text}
+        <Clauses>{text}</Clauses>
       </span>
       <span className="slip-by">
         {w.status === "new" ? <i>{whose(w, lang)}</i> : <b>{W[w.status === "done" ? "done" : "planned"][lang]}</b>}

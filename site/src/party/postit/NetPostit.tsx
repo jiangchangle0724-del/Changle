@@ -334,7 +334,9 @@ function Asking({ v, zh, others, custom }: { v: PostitView; zh: boolean; others:
     <>
       {v.final && (
         <p className="pi-last" role="status">
-          {zh ? `别人都猜出来了。问完再猜，猜错或放弃，${custom ? "受罚" : "喝一杯"}。` : `Everyone else has theirs. Ask, then guess: miss or give up, and ${custom ? "the penalty is yours" : "it's the full glass"}.`}
+          {/* (broken between the two sentences, when it has to be) */}
+          <span>{zh ? "别人都猜出来了。" : "Everyone else has theirs. "}</span>
+          <span>{zh ? `问完再猜，猜错或放弃，${custom ? "受罚" : "喝一杯"}。` : `Ask, then guess: miss or give up, and ${custom ? "the penalty is yours" : "it's the full glass"}.`}</span>
         </p>
       )}
       {v.asking && (

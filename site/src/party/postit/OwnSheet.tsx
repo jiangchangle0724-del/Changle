@@ -1,4 +1,4 @@
-import { Plus, Share2, Trash2, Undo2 } from "lucide-react";
+import { Eye, Plus, Share2, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Sheet } from "../../components/Sheet";
 import { EASE, play, reduced } from "../../lib/motion";
@@ -7,8 +7,8 @@ import { canShare, copyText } from "../../online/share";
 import { Button } from "../../ui/Button";
 import { deckArt, padArt, padOf } from "./art";
 import { BUZZ, buzz, paper as sound, tick } from "./feel";
-import { NoteCard, Written } from "./notes";
-import { linkTo, nameOf, OWN, wordsIn, type Gift, type OwnDeck } from "./own";
+import { NoteCard, NoteSays } from "./notes";
+import { linkTo, nameOf, OWN, read, said as says, same, withWords, wordsIn, type Gift, type OwnDeck } from "./own";
 import "./paper/marker-more.css";
 import "./own.css";
 
@@ -71,6 +71,11 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
   const [name, setName] = useState(deck.name);
   /** the last one taken off, and where it was */
   const [off, setOff] = useState<{ word: string; at: number } | null>(null);
+  /** face down: a friend wrote them, and they are for guessing */
+  const shut = deck.shut ?? [];
+  /** turned up while the sheet was open: each turns over as it is looked at */
+  const [turned, setTurned] = useState<string[]>([]);
+  const lang = zh ? "zh" : "en";
   const [sure, setSure] = useState(false);
   /** for a screen reader */
   const [said, setSaid] = useState("");
@@ -105,31 +110,44 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
   const add = (more: string[]) => {
     const words = [...deck.words, ...more].slice(0, OWN.words);
     if (words.length === n) return;
-    onChange({ ...deck, words });
+    onChange(withWords(deck, words));
     setOff(null);
-    setSaid(zh ? `贴上了${words.slice(n).join("、")}，一共 ${words.length} 个` : `Stuck on ${words.slice(n).join(", ")}: ${words.length} in all`);
+    const names = words.slice(n).map((w) => says(w)[lang]);
+    setSaid(zh ? `贴上了${names.join("、")}，一共 ${words.length} 个` : `Stuck on ${names.join(", ")}: ${words.length} in all`);
     sound.stick();
     buzz(BUZZ.tick);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim() || full) return;
-    add(wordsIn(text, deck.words));
-    // (one that is up already is simply cleared: it is there to be seen)
+    const more = wordsIn(text, deck.words);
+    // (one that is up already is simply cleared: it is there to be seen. One lying face down shows itself)
+    const twice = wordsIn(text).map(same);
+    if (more.length) add(more);
+    else turn(shut.filter((w) => twice.includes(same(w))));
     setText("");
     field.current?.focus();
   };
   const take = (at: number, li: HTMLElement) => {
     fall(li.querySelector<HTMLElement>(".pi-note"));
     setOff({ word: deck.words[at], at });
-    setSaid(zh ? `撕掉了${deck.words[at]}` : `Took off ${deck.words[at]}`);
-    onChange({ ...deck, words: deck.words.filter((_, i) => i !== at) });
+    setSaid(zh ? `撕掉了${says(deck.words[at]).zh}` : `Took off ${says(deck.words[at]).en}`);
+    onChange(withWords(deck, deck.words.filter((_, i) => i !== at)));
     sound.tear();
     buzz(BUZZ.pass);
   };
+  /** Turned face up: somebody has read it now. */
+  const turn = (some: string[]) => {
+    if (!some.length) return;
+    onChange(read(deck, some));
+    setTurned([...turned, ...some]);
+    setSaid(some.length === 1 ? says(some[0])[lang] : zh ? "都翻开了" : "All face up");
+    sound.flip();
+    buzz(BUZZ.tick);
+  };
   const back = () => {
     if (!off) return;
-    onChange({ ...deck, words: [...deck.words.slice(0, off.at), off.word, ...deck.words.slice(off.at)] });
+    onChange(withWords(deck, [...deck.words.slice(0, off.at), off.word, ...deck.words.slice(off.at)]));
     setOff(null);
     sound.stick();
   };
@@ -161,25 +179,42 @@ function Write({ deck, people, zh, onChange, onClose }: { deck: OwnDeck; people:
         {n === 0 ? (
           <li className="pi-own-none">{zh ? "朋友的名字、公司的人、只有你们懂的梗。手机传一圈，每人写几个" : "Friends' names, people at work, jokes only you get. Pass the phone round, a few each"}</li>
         ) : (
-          deck.words.map((w, i) => (
-            <li key={w} data-w={w}>
-              <button type="button" aria-label={zh ? `撕掉：${w}` : `Take off: ${w}`} onClick={(e) => take(i, e.currentTarget)}>
-                <NoteCard paper={color}>
-                  <Written word={{ zh: w, en: w }} zh={zh} />
-                </NoteCard>
-              </button>
-            </li>
-          ))
+          deck.words.map((w, i) => {
+            const down = shut.includes(w);
+            const t = says(w);
+            return (
+              <li key={w} data-w={w}>
+                <button
+                  type="button"
+                  className={down ? "is-down" : turned.includes(w) ? "is-turned" : ""}
+                  aria-label={down ? (zh ? `第 ${i + 1} 张，没翻开。翻开看看` : `Note ${i + 1}, face down. Turn it over`) : zh ? `撕掉：${t.zh}` : `Take off: ${t.en}`}
+                  onClick={(e) => (down ? turn([w]) : take(i, e.currentTarget))}
+                >
+                  <NoteCard paper={color}>
+                    <NoteSays note={down ? null : t} zh={zh} both />
+                  </NoteCard>
+                </button>
+              </li>
+            );
+          })
         )}
       </ul>
 
       <div className="pi-own-says">
         {off ? (
           <>
-            <span>{zh ? `撕掉了「${off.word}」` : `Took off "${off.word}"`}</span>
+            <span>{zh ? `撕掉了「${says(off.word).zh}」` : `Took off "${says(off.word).en}"`}</span>
             <button type="button" onClick={back}>
               <Undo2 aria-hidden="true" />
               {zh ? "贴回去" : "Put it back"}
+            </button>
+          </>
+        ) : shut.length > 0 ? (
+          <>
+            <span>{zh ? `${shut.length} 张还没翻开，留着猜` : `${shut.length} face down, still to be guessed`}</span>
+            <button type="button" onClick={() => turn(shut)}>
+              <Eye aria-hidden="true" />
+              {zh ? "都翻开" : "Turn all"}
             </button>
           </>
         ) : names.length > 1 && !full ? (

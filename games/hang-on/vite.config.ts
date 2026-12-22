@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { stylesAhead } from '../../site/scripts/styles-ahead';
 
@@ -45,13 +46,30 @@ function wasmFile(): Plugin {
   };
 }
 
+/**
+ * 每个页面的头里写上是哪一版（闪退记录里用，src/report.ts），`<!--boot-->` 那里写上 src/boot.js。
+ * 版本写在页面上、不写进 JS：别的游戏一更新，这个 Worker 也重新出一遍，版本在 JS 里的话文件名就全跟着变，
+ * 来过的手机又得重下，开着的页面再要晚下的那几块（加入的手机的画面）就要不到了。
+ */
+function pageHead(): Plugin {
+  return {
+    name: 'page-head',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => ({
+        html: html.replace('<!--boot-->', () => `<script>\n${readFileSync(new URL('./src/boot.js', import.meta.url), 'utf8')}</script>`),
+        tags: [{ tag: 'meta', attrs: { name: 'build', content: BUILD }, injectTo: 'head' }],
+      }),
+    },
+  };
+}
+
 // 六个页面：/（主机）、/pad/（手柄）、/watch/（观众，11-26）、/editor/（关卡编辑器，11-26）、/play.html（物理开发页）、/music.html（背景音乐试听）。
 // build 出到 dist/hang-on，Worker 的静态资源根是 dist，所以线上就是 changle.ca/hang-on/、/hang-on/pad/、/hang-on/watch/、/hang-on/editor/。
 export default defineConfig({
   base: '/hang-on/',
   // stylesAhead（主站的）：晚加载的样式先下好再放上页面，iPhone 弱网时页面不会停住不画
-  plugins: [wasmFile(), stylesAhead()],
-  define: { __BUILD__: JSON.stringify(BUILD) },
+  plugins: [pageHead(), wasmFile(), stylesAhead()],
   build: {
     outDir: 'dist/hang-on',
     rollupOptions: { input: { host: 'index.html', pad: 'pad/index.html', watch: 'watch/index.html', editor: 'editor/index.html', play: 'play.html', music: 'music.html' } },

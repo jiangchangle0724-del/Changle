@@ -7,6 +7,8 @@ export const VIEW = { w: 390, h: 392 } as const;
 /** The table's edge, and where the turntable's is. */
 export const TABLE_R = 112;
 export const SUSAN_R = 66;
+/** The dish in the middle of it, on its plate. */
+export const DISH_R = 37;
 /** A table is set for at least this many. */
 export const FEWEST = 6;
 

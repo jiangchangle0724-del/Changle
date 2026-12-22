@@ -9,6 +9,7 @@
 import { reachOf } from "./areas";
 import { cuisinesOf } from "./cuisines";
 import { LAST_ORDER_BEFORE_CLOSE, MIN_MINUTES_BEFORE_CLOSE, PLANNED_FROM, distanceMeters, travelMinutes, vancouverClock, vancouverDay, vancouverMs } from "./clock";
+import { hasPoints, type HasId } from "./has";
 import { check, severeIn, type Concern } from "./limits";
 import { occasionFit, type Fit, type OccasionId } from "./occasion";
 import { NO_LIMITS, type Center, type CuisineId, type Limits, type Place, type RangeId } from "./types";
@@ -200,6 +201,8 @@ export const WEIGHTS = {
   fewRatings: 0.4,
   /** High in Google's answer to the table's own words. */
   asked: 0.6,
+  /** It has what the line asked of the place (好停车: has.ts): a good deal, but not more than the food. */
+  has: 0.7,
 };
 const PRIOR_RATING = 4.2;
 const PRIOR_COUNT = 80;
@@ -213,6 +216,8 @@ export interface ScoreContext {
   at?: number;
   /** What the meal is for (occasion.ts). */
   occasion?: OccasionId;
+  /** What the place should have (has.ts). */
+  has?: readonly HasId[];
 }
 
 /** How well a place suits the table's occasion and meal (occasion.ts). */
@@ -241,7 +246,7 @@ export function score(p: Place, ctx: ScoreContext): number {
   if (p.badges?.length) s += WEIGHTS.badges;
   if (n < FEW_RATINGS && !p.recommend) s -= WEIGHTS.fewRatings;
   if (p.asked) s += WEIGHTS.asked * Math.max(0, 1 - (p.asked - 1) / 20);
-  s += fitFor(p, ctx).points;
+  s += fitFor(p, ctx).points + WEIGHTS.has * hasPoints(p, ctx.has);
   return s;
 }
 

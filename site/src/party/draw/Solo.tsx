@@ -25,6 +25,7 @@ import { useFuse } from "./useFuse";
 import { sparks, useLights } from "./useLights";
 import { hushVoice, say, wakeVoice } from "./voice";
 import { Wall } from "./Wall";
+import { Word } from "./Word";
 import "../../styles/draw.css";
 import "../../styles/draw-wall.css";
 import "../../styles/draw-solo.css";
@@ -363,7 +364,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
           {drawing && (
             <>
               <span className="dg-peek is-word">
-                <span>{tr(EYE_WORDS[word])}</span>
+                <Word text={tr(EYE_WORDS[word])} most={9} />
               </span>
               <span className="dg-clock tabular" data-last={secs <= 5 ? "" : undefined}>
                 {secs}
@@ -373,7 +374,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
           )}
           {over && (
             <p className="dg-answer" lang={zh ? "zh-CN" : "en"} data-lost={phase === "no" ? "" : undefined}>
-              <b className={zh ? "zh-display" : "en-display"}>{tr(EYE_WORDS[word])}</b>
+              <Word as="b" text={tr(EYE_WORDS[word])} most={13} className={zh ? "zh-display" : "en-display"} />
               <small lang={zh ? "en" : "zh-CN"}>{zh ? EYE_WORDS[word].en : EYE_WORDS[word].zh}</small>
             </p>
           )}

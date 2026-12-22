@@ -9,15 +9,15 @@
 // itself 60 days after it was made.
 import { DurableObject } from "cloudflare:workers";
 import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
-import { BASE } from "../base";
-import { linkCard, type LinkCard } from "../engine/card";
+import { BASE, ours } from "../base";
+import { linkCard } from "../engine/card";
 import { toIcs } from "../engine/ics";
 import { ADMIN_RE, CODE_RE, KEY_RE, makeAdminCode, makeCode } from "../engine/ids";
 import { vancouverDay } from "../engine/time";
-import type { Here } from "../engine/types";
+import type { EventState, Here } from "../engine/types";
 import { NO_FORECAST, readForecast, WEATHER_SOURCE, type Forecast } from "../engine/weather";
 import { EventRoom, QUIET_MS, type ErrorCode, type Fail, type HostAction, type Meta, type Row, type Store } from "../room/event";
-import { KEY_HEADER, type ApiError, type Claimed, type Created, type Hello, type Hosted, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { GIVEN, KEY_HEADER, type ApiError, type Claimed, type Created, type Hello, type Hosted, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -101,14 +101,36 @@ const PAGE_HEADERS: Record<string, string> = {
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
 
-async function page(req: Request, env: Env, url: URL, card: LinkCard | null, status: number): Promise<Response> {
+/**
+ * Come to from another of this tool's own pages, so its script is on the phone already: the page
+ * waits for that (a moment) and is whole in its first frame, which the browser needs to carry
+ * things across to (src/client/carry.ts). Anyone else sees the opening screen while it loads.
+ */
+function fromHere(req: Request, url: URL): boolean {
+  const from = req.headers.get("referer") ?? "";
+  return URL.canParse(from) && new URL(from).origin === url.origin && ours(new URL(from).pathname);
+}
+
+/** `about`: the gathering the page is about. */
+async function page(req: Request, env: Env, url: URL, about: EventState | null, status: number): Promise<Response> {
   const file = await env.ASSETS.fetch(new Request(new URL(`${BASE}/`, url), { headers: req.headers }));
   const headers = new Headers(file.headers);
   for (const [name, value] of Object.entries(PAGE_HEADERS)) headers.set(name, value);
   const res = new Response(file.body, { status: file.ok ? status : file.status, headers });
-  if (!card) return res;
+  const near = fromHere(req, url);
+  if (!about && !near) return res;
+  const out = new HTMLRewriter();
+  if (near) out.on("script[src]", { element: (el) => void el.setAttribute("blocking", "render") });
+  if (!about) return out.transform(res);
+  // Someone opening it gets the gathering with the page (src/client/given.ts). A chat making its
+  // link preview gets only what the link says: nobody's name or times are in it.
+  if (req.headers.get("sec-fetch-dest") === "document") {
+    const text = JSON.stringify(about).replace(/</g, "\\u003c");
+    out.on("#app", { element: (el) => void el.before(`<script type="application/json" id="${GIVEN}">${text}</script>`, { html: true }) });
+  }
+  const card = linkCard(about);
   const say = (content: string) => ({ element: (el: Element) => void el.setAttribute("content", content) });
-  return new HTMLRewriter()
+  return out
     .on("title", { element: (el) => void el.setInnerContent(card.title) })
     .on('meta[property="og:title"]', say(card.title))
     .on('meta[name="description"]', say(card.line))
@@ -155,13 +177,16 @@ export default {
 /** The pages and the API, past the guard. */
 async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
-  if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return new Response("not found", { status: 404 });
+  if (!ours(url.pathname)) return new Response("not found", { status: 404 });
   const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean);
 
   if (parts.length === 0) return page(req, env, url, null, 200);
   if (parts.length === 1 && CODE_RE.test(parts[0])) {
-    const card = await env.EVENTS.get(env.EVENTS.idFromName(parts[0])).card();
-    return page(req, env, url, card, card ? 200 : 404);
+    const about = await env.EVENTS.get(env.EVENTS.idFromName(parts[0])).look();
+    const res = await page(req, env, url, about, about ? 200 : 404);
+    // friends' plans are for whoever has the link: a search engine that comes across one leaves it out
+    res.headers.set("x-robots-tag", "noindex");
+    return res;
   }
   if (parts[0] !== "api") return env.ASSETS.fetch(req);
 
@@ -417,9 +442,9 @@ export class EventDO extends DurableObject<Env> {
     if (set === null || set > soon) await this.ctx.storage.setAlarm(soon);
   }
 
-  /** What its link says in a chat; null when there's no such gathering. */
-  async card(): Promise<LinkCard | null> {
-    return (await this.live()) ? linkCard(this.room.state()!) : null;
+  /** The gathering as anyone with its link sees it; null when there's no such gathering. */
+  async look(): Promise<EventState | null> {
+    return (await this.live()) ? this.room.state() : null;
   }
 
   async create(input: Parameters<EventRoom["create"]>[0]): Promise<WithState | Fail> {
