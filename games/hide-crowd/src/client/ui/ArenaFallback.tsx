@@ -9,6 +9,7 @@ import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/pro
 import type { DangoMood } from "../dango";
 import { t } from "../i18n";
 import { Dango, seatStyle } from "./Dango";
+import type { ModeShow } from "./modeFx";
 import { reducedNow } from "../prefs";
 import { carried, drawn } from "../predict";
 
@@ -42,6 +43,8 @@ export function ArenaFallback(props: {
   lights?: { box: number; sinceMs: number } | null;
   /** this phone's player: their colour, and the face over their body */
   you?: { seat: number; mood: DangoMood } | null;
+  /** the other ways to play: what they have to show on the floor (modeFx.ts) */
+  show?: ModeShow | null;
 }) {
   const arenaRef = useRef<HTMLDivElement>(null);
   const avatarNodes = useRef<Array<HTMLDivElement | null>>([]);

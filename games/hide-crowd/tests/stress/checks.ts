@@ -9,7 +9,7 @@ const fields: Record<string, Set<string>> = Object.fromEntries(Object.entries({
   you: "role host vote", arenaVotes: "plaza gallery metro market", arenaVoters: "plaza gallery metro market", settings: "penalties custom match play",
   players: "name seat online host inRound you score tagged total rank through out trickster bot lives kept laps fallen home",
   match: "index of", knockout: "stage stages through final path out done modes",
-  game: "phase mode keep hot crown beat arena drift endsAt remainingMs readyMs scoreToWin overtime thinning avatars events me moment glance lights",
+  game: "phase mode keep hot crown beat arena drift endsAt remainingMs readyMs intoMs scoreToWin overtime thinning avatars events me moment glance lights",
   hot: "name seat you leftMs lastsMs body", crown: "name seat you goalMs", beat: "phase n sinceMs callMs laps",
   drift: "x y", overtime: "sinceMs", glance: "x y endsInMs", lights: "box sinceMs",
   moment: "kind endsInMs crackers bike spot", crackers: "x y landsInMs bangsInMs",

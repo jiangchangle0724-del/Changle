@@ -72,7 +72,7 @@ export default {
 
     if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
       const opening = (await req.json().catch(() => ({}))) as Opening & {
-        test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown; readyMs?: unknown };
+        test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown; readyMs?: unknown; first?: unknown };
       };
       // (a new room opens on 淘汰挑战赛; a test's room on 混战, unless it asks for something else)
       let play: unknown = "gauntlet";
@@ -89,6 +89,7 @@ export default {
           ...(readyMs > 0 && readyMs <= 10_000 ? { readyMs } : {}),
           ...(opening.test.duel === true ? { duel: true } : {}),
           ...(opening.test.lights === true ? { lights: true } : {}),
+          ...(opening.test.first === true ? { first: true } : {}),
           ...(typeof stall === "number" && Number.isInteger(stall) && stall >= 0 && stall < 4 ? { stall } : {})
         };
       }

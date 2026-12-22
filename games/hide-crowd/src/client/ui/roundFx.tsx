@@ -158,7 +158,25 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
 /** a screen that shows a round within this long of its start opens on the camera's sweep (Arena3D) */
 export const INTRO_WINDOW_MS = 2_500;
 
-type Blow = Exclude<EventView["t"], "bite" | "feast" | "decoy" | "lights" | "overtime" | "fooled">;
+type Blow = "tag" | "foul" | "swing" | "hide" | "blast" | "bike" | "over";
+/** what each event does to whoever it happened to: a blow, and which kind (missing: nothing anyone falls from) */
+const BLOWS: Partial<Record<EventView["t"], Blow>> = {
+  tag: "tag",
+  foul: "foul",
+  // (a punch a trickster drew falls just as a punch on a passer-by does)
+  fooled: "foul",
+  swing: "swing",
+  hide: "hide",
+  blast: "blast",
+  bike: "bike",
+  over: "over",
+  // (the other ways to play: handed on or taken as a tag is; knocked down for nothing, or seen moving; 砰！ has its own shake)
+  hot: "tag",
+  crown: "tag",
+  shove: "foul",
+  caught: "foul",
+  boom: "blast"
+};
 
 /**
  * What the arena shows of the round's events: the latest blow (the shake, how a body falls), and the
@@ -172,12 +190,12 @@ export function arenaEvents(game: GameView): { impactId: number; impactType: Blo
     const event = game.events[index];
     if (event.t === "bite") bite ??= event;
     else if (event.t === "feast") feast = bite ? feast : event.id;
-    else if (event.t !== "decoy" && event.t !== "lights" && event.t !== "overtime") blow ??= event;
+    // (the dumpling or the crown landing out of nowhere is no blow)
+    else if (BLOWS[event.t] && !((event.t === "hot" || event.t === "crown") && !event.who)) blow ??= event;
   }
   return {
     impactId: blow?.id ?? 0,
-    // (a punch a trickster drew falls just as a punch on a passer-by does)
-    impactType: (blow?.t === "fooled" ? "foul" : blow?.t ?? "swing") as Blow,
+    impactType: (blow && BLOWS[blow.t]) ?? "swing",
     flash: bite ? { id: bite.id, stall: bite.stall ?? 0, feast: feast > bite.id } : null
   };
 }

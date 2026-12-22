@@ -272,7 +272,7 @@ test("木头人: while it looks no passer-by moves, and a player who does goes b
       caught++;
       assert.equal(event.actor, "p0");
       const after = run(state, now, now + STUN_MS + step * 2);
-      assert.ok(bodyOf(after, "p0").x < START_X + 6, `back at ${bodyOf(after, "p0").x.toFixed(0)}`);
+      assert.ok(bodyOf(after, "p0").x < START_X + 12, `back at ${bodyOf(after, "p0").x.toFixed(0)}`);
     }
   }
   assert.ok(caught >= 5);

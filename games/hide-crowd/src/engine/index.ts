@@ -63,6 +63,8 @@ export const CROWD_PUNCH_REST_MS = 20_000;
  * else counts until then: no punches, no side quest, no clock.
  */
 export const READY_MS = 4_200;
+/** a round of the other ways to play, and every stage of 淘汰挑战赛, opens on a card that says what it is, this long, before that */
+export const CARD_MS = 4_600;
 export const STUN_MS = 1_150;
 export const NPC_FOUL_STUN_MS = 620;
 export const BLEND_MS = 1_450;
@@ -502,6 +504,8 @@ export interface MatchState {
   fallen?: string[];
   home?: string[];
   keep?: number;
+  /** a test's: whoever the dumpling, or the crown, lands on first */
+  first?: string;
   hot?: HotState;
   crown?: CrownState;
   statues?: StatuesState;
@@ -614,10 +618,10 @@ function slots(): Vector[] {
   return result;
 }
 
-/** 木头人: the players start at one side of the floor, with some of the crowd; the rest are on their way across, or round again (modes.ts marchStep). */
+/** 木头人: the players start at one side of the floor (clear of its near corner, where a phone's stick is), with some of the crowd; the rest are on their way across, or round again (modes.ts marchStep). */
 function startSlots(): Vector[] {
   const result: Vector[] = [];
-  for (let row = 0; row < 7; row++) for (let col = 0; col < 4; col++) result.push({ x: 6 + col * 5.4 + (row % 2) * 2.2, y: 8.5 + row * 6.8 });
+  for (let row = 0; row < 6; row++) for (let col = 0; col < 4; col++) result.push({ x: 6 + col * 5.4 + (row % 2) * 2.2, y: 8 + row * 6.2 });
   return result;
 }
 const AT_THE_START = 11;

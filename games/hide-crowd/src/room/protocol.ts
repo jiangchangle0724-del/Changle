@@ -258,8 +258,10 @@ export interface GameView {
   drift: { x: number; y: number };
   endsAt: number;
   remainingMs: number;
-  /** getting ready: how long until the round starts (engine READY_MS), 0 once it has */
+  /** getting ready: how long until the round starts (engine READY_MS, and CARD_MS before it), 0 once it has */
   readyMs: number;
+  /** how long it has been on (less than nothing while everyone gets ready) */
+  intoMs: number;
   /** the points that end the round early (null: it runs its whole time, a knockout's stage) */
   scoreToWin: number | null;
   /** a knockout's stage in overtime (a dead tie at its cut when time ran out): since how long */

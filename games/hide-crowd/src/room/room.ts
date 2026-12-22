@@ -14,6 +14,7 @@ import {
   SCORE_TO_WIN,
   INPUT_STALE_MS,
   READY_MS,
+  CARD_MS,
   STALLS,
   advanceMatch,
   characterForOwner,
@@ -106,6 +107,8 @@ export interface TestSettings {
   overtimeMs?: number;
   /** the time to get ready before a round (engine READY_MS): none in a test's room unless it says so */
   readyMs?: number;
+  /** 烫手团子, 抢皇冠: the first person in gets it first */
+  first?: boolean;
 }
 
 export interface Member {
@@ -780,13 +783,14 @@ export class Room {
     const tricksters = knockout ? online.filter((member) => person(member) && !players.includes(member)) : [];
     this.st.game = createMatch(players.map((player) => ({ id: player.id, name: player.name })), now, this.st.seed, arena, {
       scoreToWin: knockout ? null : SCORE_TO_WIN,
-      readyMs: this.st.test ? this.st.test.readyMs ?? 0 : READY_MS,
+      readyMs: this.st.test ? this.st.test.readyMs ?? 0 : READY_MS + (mode !== "classic" || knockout?.modes ? CARD_MS : 0),
       ...(mode !== "classic" ? { mode, keep: cut ?? 1 } : cut !== undefined ? { cut } : {}),
       ...(knockout?.modes ? stageRules(mode, players.length) : {}),
       ...(tricksters.length ? { tricksters: tricksters.map((member) => ({ id: member.id, name: member.name })) } : {}),
       ...(this.st.test?.overtimeMs ? { overtimeMs: this.st.test.overtimeMs } : {})
     });
     const test = this.st.test;
+    if (test?.first) this.st.game.first = people[0].id;
     if (test?.roundMs) this.st.game.endsAt = this.st.game.startedAt + test.roundMs;
     if (test?.duel) {
       const [one, two] = players.map((player) => characterForOwner(this.st.game!, player.id)!);
@@ -1027,6 +1031,7 @@ export class Room {
         // (still while everyone gets ready)
         remainingMs: game.phase === "playing" ? Math.max(0, game.endsAt - Math.max(now, game.startedAt)) : 0,
         readyMs: game.phase === "playing" ? Math.max(0, game.startedAt - now) : 0,
+        intoMs: now - game.startedAt,
         scoreToWin: game.scoreToWin === undefined ? SCORE_TO_WIN : game.scoreToWin,
         thinning: game.phase === "playing" && game.endsAt - game.startedAt >= THIN_MS * 2 && now >= game.endsAt - THIN_MS,
         overtime: game.phase === "playing" && game.overtimeAt !== undefined ? { sinceMs: Math.max(0, now - game.overtimeAt) } : null,

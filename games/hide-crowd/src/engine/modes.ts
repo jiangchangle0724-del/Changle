@@ -311,7 +311,9 @@ export function modeAway(state: MatchState, index: number, free: readonly { char
   const back = body.backTo ?? body.x - 16;
   body.backTo = undefined;
   const behind = free.filter(({ character }) => character.x < body.x - 2);
-  const nearest = behind.length ? behind.reduce((a, b) => (Math.abs(b.character.x - back) < Math.abs(a.character.x - back) ? b : a)) : null;
+  // (and not in the near corner, if there's anyone else: a phone's stick is over it)
+  const cost = ({ x, y }: Character) => Math.abs(x - back) + Math.max(0, y - 40) * 1.2;
+  const nearest = behind.length ? behind.reduce((a, b) => (cost(b.character) < cost(a.character) ? b : a)) : null;
   if (nearest && nearest.character.x < back + 9) return nearest.at;
   // (nobody about there: someone on their way round, out of the picture, comes in at the edge)
   const round = state.characters.findIndex((other) => other.kind === "npc" && !other.gone && (other.x < -12 || other.x > ARENA.width + 12));
@@ -331,6 +333,7 @@ export function modeTick(state: MatchState, elapsed: number, now: number): void 
 }
 
 function someone(state: MatchState, but: string | null, now: number): string | null {
+  if (state.first && !state.events.length) return state.first;
   const all = stillIn(state).filter((owner) => bodyOf(state, owner));
   const ready = all.filter((owner) => onFeet(bodyOf(state, owner), now));
   const others = (ready.length ? ready : all).filter((owner) => owner !== but);
