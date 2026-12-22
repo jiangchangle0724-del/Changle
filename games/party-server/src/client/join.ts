@@ -10,19 +10,25 @@ import type { RoomState } from "../../../party-base/src/index";
 import { METRONOME_ID, ROUTINES } from "../shared/catalog";
 import { LOOKS, lookAt, lookName } from "../shared/looks";
 import type { HostAction, How, Person, Results, RoutineInfo, ServerMsg, Team } from "../shared/protocol";
-import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
+import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
 import { SONGS, festiveSeason, songById } from "../shared/songs";
 import { BeatJudge, goldOk, ratingOf, type Batch, type Judged, type Verdict } from "../shared/taps";
 import type { PhoneCamera } from "./camera";
 import { ClockSync, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, getLang, setLang, tableUrl, tapTime, tr, wsUrl } from "./common";
 import { MotionSense } from "./motion";
 import { Phone } from "./phone/ui";
-import { live, type Do, type Mate, type PhoneView, type SheetOf } from "./phone/view";
+import { live, type Do, type Mate, type PhoneView, type SheetOf, type Solo } from "./phone/view";
 import { makeCard } from "./share";
+import type { Cover, SoloStage, VideoIs } from "./tv/solo";
 import { track as count } from "./track";
 import { awardName, danceName, difficultyName, goldAheadText, moveName, ratingWords, songArtist, stageName, teamName, teamOutcome, teamPoints } from "./words";
 
 const app = document.getElementById("app")!;
+
+/** One phone by itself (/party/solo, tv/solo.ts): this page lies over the stage, in a frame of its own. */
+const SOLO = new URLSearchParams(location.search).has("solo") && window.parent !== window;
+const stage = (): SoloStage | undefined => (SOLO ? window.parent.partySolo : undefined);
+document.documentElement.classList.toggle("is-solo", SOLO);
 
 const myId = loadId();
 let code = (new URLSearchParams(location.search).get("code") ?? "").toUpperCase();
@@ -139,7 +145,8 @@ function wakeMotion() {
   });
 }
 // (a phone that needn't ask starts by itself; one that must, with whatever tap comes first, a reload's too)
-for (const type of ["pointerup", "touchend"]) document.addEventListener(type, () => sock && wakeMotion(), { capture: true, passive: true });
+// (one phone by itself isn't held: the tap turns the stage's sound on instead)
+for (const type of ["pointerup", "touchend", "click"]) document.addEventListener(type, () => (SOLO ? stage()?.wake() : sock && wakeMotion()), { capture: true, passive: true });
 
 /**
  * The camera mode (as Just Dance's: the phone stands in front of its player and watches the whole
@@ -167,6 +174,7 @@ function loadCamera(): Promise<PhoneCamera | null> {
               camHow.beats.set(i, how);
               tracking.judge?.decide(i, t);
             },
+            shares: SOLO,
             // (the player's joints, for their dancer on the TV to move as they do)
             pose: (p: number[]) => {
               if (running() && sock?.isOpen) sock.send({ t: "pose", p });
@@ -230,7 +238,7 @@ function join(back = false) {
   void awake.on();
   if (!counted && !back) count("join", "tv", scanned ? "scan" : "code");
   counted = true;
-  history.replaceState(null, "", `?code=${code}${TABLE ? `&table=${TABLE}` : ""}${measure ? "&timing" : ""}`);
+  if (!SOLO) history.replaceState(null, "", `?code=${code}${TABLE ? `&table=${TABLE}` : ""}${measure ? "&timing" : ""}`);
   try {
     // a reload of this tab goes straight back in
     sessionStorage.setItem("party:room", code);
@@ -238,7 +246,7 @@ function join(back = false) {
     // fine: a reload shows the form again
   }
   fatal = null;
-  if (!MotionSense.asks()) wakeMotion();
+  if (!MotionSense.asks() && !SOLO) wakeMotion();
   sock = new RoomSocket(() => wsUrl(code, { id: myId, name: name.trim(), look: String(wishLook), lang: getLang() }), onMsg, (open) => {
     if (open) {
       burst(8);
@@ -274,6 +282,13 @@ function onMsg(m: ServerMsg) {
         endArmed = false;
         // (whatever was open belongs to the screen that's gone)
         if (before !== undefined && sheet) openSheet(null);
+      }
+      if (SOLO && state.phase !== before) {
+        phaseAt = performance.now();
+        if (state.phase === "learning" || state.phase === "dancing") {
+          ready = null;
+          stage()?.need(null);
+        }
       }
       if (state.phase === "results" && results) danced(results.routineId);
       if (state.phase === "ended") leaveForTable();
@@ -496,8 +511,139 @@ addEventListener("popstate", () => {
   if (sheet) {
     sheet = null;
     render();
-  }
+  } else if (ready) unready();
 });
+
+// ---------- one phone by itself: getting ready for the song picked
+
+/** The song picked, while its player stands the phone up and steps back. */
+let ready: { id: string; mode: Mode } | null = null;
+/** They'd rather not be watched (kept): the dance starts by itself, and nothing is scored. */
+let noCam = kept("party:solo-cam") === "0";
+/** When the room's phase last changed (page clock). */
+let phaseAt = 0;
+/** Both hands over the head this long (ms): start. After a dance a little longer, and not at once: people cheer. */
+const UP_MS = 900;
+const AGAIN_MS = 1500;
+const CHEER_MS = 5000;
+/** The camera rests when nothing needs it for this long (ms). */
+const REST_MS = 30000;
+
+function kept(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function keep(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // fine
+  }
+}
+
+const scoring = () => !noCam && camSupported();
+const videoNow = (): VideoIs => stage()?.video() ?? "none";
+function stepNow(video: VideoIs): "ask" | "tap" | "look" | "wait" {
+  if (scoring() && !cam?.on) return "ask";
+  if (video === "tap") return "tap";
+  return cam?.on ? "look" : "wait";
+}
+/**
+ * Getting ready, its player is across the room: what the camera sees is said out loud too, once each
+ * time it changes and holds (the browser's own voice; where there's none, the words and the frame's
+ * colour are there).
+ */
+let told = { what: "", at: 0 };
+let sees = { what: "", since: 0 };
+function sayOut() {
+  if (!ready || !cam?.on || typeof speechSynthesis === "undefined") return;
+  const local = performance.now();
+  const what = cam.status === "ok" ? "ok" : cam.status === "feet" ? "feet" : cam.status === "nobody" ? "nobody" : "";
+  if (what !== sees.what) sees = { what, since: local };
+  const holds = what === "ok" ? 500 : 2600;
+  if (!what || what === told.what || local - sees.since < holds || local - told.at < 2500) return;
+  told = { what, at: local };
+  const words = what === "ok" ? tr("看到你了，举起双手开始", "Got you. Raise both hands to start") : what === "feet" ? tr("再退后一点，让我看到你的脚", "A little further back, so I can see your feet") : tr("站到镜头前面来", "Come and stand in front of the camera");
+  const u = new SpeechSynthesisUtterance(words);
+  u.lang = getLang() === "zh" ? "zh-CN" : "en-CA";
+  u.rate = 1.05;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+/** The page the sheet left in the history goes. */
+function leaveHistory() {
+  if (!sheetInHistory) return;
+  sheetInHistory = false;
+  history.back();
+}
+function unready() {
+  ready = null;
+  stage()?.need(null);
+  leaveHistory();
+  render();
+}
+function go() {
+  const r = ready;
+  const video = videoNow();
+  if (!r || video === "loading" || video === "tap") return;
+  ready = null;
+  told = { what: "", at: 0 };
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  stage()?.chime();
+  leaveHistory();
+  act({ type: "START_LEARNING", routineId: r.id, mode: r.mode });
+  render();
+}
+/** How far along the raised hands are, 0 to 1. */
+const upNow = (ms: number) => (cam?.on ? Math.min(1, cam.handsUp() / ms) : 0);
+function soloNow(): Solo {
+  const video = ready ? videoNow() : "none";
+  const seen = cam?.on === true && (cam.status === "ok" || cam.status === "feet");
+  const round = (x: number) => Math.round(x * 20) / 20;
+  return {
+    demo: stage()?.demo() ?? null,
+    ready: ready ? { ...ready, step: stepNow(video), video, seen, up: round(upNow(UP_MS)) } : null,
+    up: state?.phase === "results" && cam?.on && !ready ? (performance.now() - phaseAt > CHEER_MS ? round(upNow(AGAIN_MS)) : 0) : null,
+    scoring: scoring(),
+  };
+}
+let soloShown = "";
+if (SOLO)
+  setInterval(() => {
+    const local = performance.now();
+    sayOut();
+    if (ready) {
+      const video = videoNow();
+      if (video === "bad") {
+        say(errorText("song_blocked", ""));
+        unready();
+      } else {
+        const step = stepNow(video);
+        if (step === "wait" || (step === "look" && upNow(UP_MS) >= 1)) go();
+      }
+    } else if (state?.phase === "results" && local - phaseAt > CHEER_MS && upNow(AGAIN_MS) >= 1) {
+      phaseAt = local;
+      stage()?.chime();
+      act({ type: "START_DANCING" });
+    }
+    // (the camera isn't left watching a room where nobody's dancing)
+    if (cam?.on && !ready && (state?.phase === "lobby" || state?.phase === "results") && local - phaseAt > REST_MS) doing.camera(false);
+    const key = JSON.stringify(soloNow());
+    if (key !== soloShown) {
+      soloShown = key;
+      render();
+    }
+  }, 100);
+/** How much of the screen this page takes from the stage under it. */
+function coverStage() {
+  if (!SOLO) return;
+  const bar = document.querySelector<HTMLElement>(".solo-bar");
+  const how: Cover = ready && !sheet ? "under" : bar && !sheet ? "bar" : "full";
+  stage()?.cover(how, bar ? bar.offsetHeight : 0);
+}
 
 /** The card to save or send, drawn. */
 let card: { src: string; files: File[] | null } | null = null;
@@ -530,8 +676,27 @@ const doing: Do = {
   },
   act,
   start(id, mode) {
+    if (SOLO) {
+      // (the sheet's place in the history is getting ready's now: back returns to the songs)
+      sheet = null;
+      ready = { id, mode };
+      phaseAt = performance.now();
+      stage()?.need(id);
+      // (let in before: on again in this same tap)
+      if (scoring() && !cam?.on && kept("party:solo-cam") === "1") doing.camera(true);
+      render();
+      return;
+    }
     act({ type: "START_LEARNING", routineId: id, mode });
     openSheet(null);
+  },
+  go,
+  unready,
+  noCamera() {
+    noCam = !noCam;
+    keep("party:solo-cam", noCam ? "0" : "1");
+    if (noCam && cam?.on) doing.camera(false);
+    render();
   },
   want(id) {
     sock?.send({ t: "want", id: people[myId]?.want === id ? null : id });
@@ -554,7 +719,7 @@ const doing: Do = {
   camera(on) {
     if (!on) {
       cam?.stop();
-      wakeMotion();
+      if (!SOLO) wakeMotion();
       tellHow();
       render();
       return;
@@ -568,6 +733,11 @@ const doing: Do = {
       camOpening = false;
       if (ok) motion.stop();
       else say(cameraProblem(c ? c.status : "failed"));
+      if (SOLO) {
+        if (ok) keep("party:solo-cam", "1");
+        // (it won't open: they follow along without it, this time)
+        else noCam = true;
+      }
       tellHow();
       render();
     })();
@@ -627,7 +797,7 @@ const doing: Do = {
       },
       { id: r.routineId, look: people[myId]?.look ?? wishLook, winner: t?.winner ?? null },
     );
-    count("share", "tv");
+    count("share", SOLO ? "one" : "tv");
     card = { src: canvas.toDataURL("image/jpeg", 0.92), files: null };
     openSheet({ kind: "card" });
     canvas.toBlob((blob) => {
@@ -700,6 +870,7 @@ function viewNow(): PhoneView {
             title: danceName(id) ?? "",
             artist: song ? songArtist(song) : "",
             lesson: phase === "learning",
+            teach: phase === "learning" && routine?.mode === "learn",
             paused: routine?.pausedAt !== undefined,
             held: routine?.heldAt !== undefined,
             // (the warm-up, the teaching or the dance is going: every button needs a short hold)
@@ -713,6 +884,7 @@ function viewNow(): PhoneView {
     calTaps,
     back: tableUrl(),
     measure,
+    solo: SOLO ? soloNow() : null,
   };
 }
 
@@ -724,6 +896,7 @@ function render() {
     lastBeat = null;
   }
   paint(h(Phone, { v, d: doing }), app);
+  coverStage();
   // (a new screen's lines start empty: filled at the next frame)
   if (live.stage && !live.stage.dataset.on) {
     live.stage.dataset.on = "1";
@@ -847,7 +1020,11 @@ function showCamera() {
   const st = cam.status;
   put(live.camStatus, st === "ok" ? tr("看到你了：头到脚都在", "Got you: head to toe") : st === "feet" ? tr("往后退一点：要看到你的脚", "Step back a little: it needs to see your feet") : st === "loading" ? tr("正在打开摄像头……", "Opening the camera…") : tr("看不到你：站到手机前面 2 到 3 米", "Can't see you: stand 2 to 3 m in front of the phone"));
   live.camStatus?.classList.toggle("is-ok", st === "ok");
-  put(live.camAlike, tr(`像老师 ${Math.round(cam.alike * 100)}%`, `Like the coach: ${Math.round(cam.alike * 100)}%`));
+  if (document.body.dataset.sees !== st) document.body.dataset.sees = st;
+  // (by itself: the bar has one line, so what stops it seeing you goes first)
+  if (SOLO && st !== "ok") put(live.camAlike, st === "feet" ? tr("退后一点，要看到脚", "Step back: it needs your feet") : tr("看不到你了", "Can't see you"));
+  else if (SOLO && !tracking.last) put(live.camAlike, tr("看到你了，准备好", "Got you: get ready"));
+  else put(live.camAlike, tr(`像老师 ${Math.round(cam.alike * 100)}%`, `Like the coach: ${Math.round(cam.alike * 100)}%`));
 }
 
 /** The move, the count and what's next, as the room hears them (when they change). */
@@ -961,6 +1138,7 @@ Object.assign(window, {
       render();
       return !!c;
     },
+    solo: () => (SOLO ? soloNow() : null),
     cameraState: () => (cam ? { on: cam.on, status: cam.status, alike: cam.alike } : null),
     cameraOff: () => {
       cam?.stop();
@@ -974,7 +1152,9 @@ render();
 requestAnimationFrame(frame);
 // this tab was in this room before a reload: back in without the form
 try {
-  if (code && sessionStorage.getItem("party:room") === code) join(true);
+  if (code && !SOLO && sessionStorage.getItem("party:room") === code) join(true);
 } catch {
   // no session storage: the form
 }
+// one phone by itself: straight onto its own stage
+if (SOLO) join(true);

@@ -41,6 +41,8 @@ export interface Moment {
   lesson: boolean;
   /** how much of the picture's width the words (and the video) take on the left and on the right */
   sides: readonly [left: number, right: number];
+  /** an upright screen: how much of its height the words (and the video) take at the top and at the bottom */
+  heights?: { top: number; bottom: number } | null;
   /** page clock (ms) */
   local: number;
 }
@@ -145,7 +147,14 @@ export class Show {
   /** Where the camera should be for this moment, on this shape of screen. */
   private aim(m: Moment): View {
     const asp = this.w / Math.max(1, this.h);
-    // (upright: the coach fills the width, low in the picture; there's a video over it)
+    // (upright: the coach head to toe, arms up, in the middle of what the words leave free)
+    if (m.heights) {
+      const { top, bottom } = m.heights;
+      const free = Math.max(0.2, 1 - top - bottom);
+      const need = m.scene === "lobby" ? 2.2 : 2.36;
+      const tall = Math.max(need / free, 1.74 / asp);
+      return { tall, y: need / 2 - 0.1 + tall * (0.5 - bottom - free / 2), eye: 1.5, pan: 0 };
+    }
     if (asp < 1) return { tall: Math.max(3.1, 1.96 / asp), y: Math.max(3.1, 1.96 / asp) * 0.31 + 0.02, eye: 1.5, pan: 0 };
     const narrow = asp < 1.5;
     const v: View =
@@ -187,7 +196,7 @@ export class Show {
     for (const f of ["tall", "y", "eye", "pan"] as const) this.view[f] += (want[f] - this.view[f]) * k;
     const v = { ...this.view };
     // a new song: close on its costume first, then back to where the whole dance fits
-    const close = m.scene === "title" && !this.reduced ? 1 - ease((this.secs - this.titleAt - 0.7) / 1.5) : 0;
+    const close = m.scene === "title" && !this.reduced && !m.heights ? 1 - ease((this.secs - this.titleAt - 0.7) / 1.5) : 0;
     v.tall = v.tall + (1.62 - v.tall) * close;
     v.y = v.y + (1.36 - v.y) * close;
     const frac = m.beat - Math.floor(m.beat);

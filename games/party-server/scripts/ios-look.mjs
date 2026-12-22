@@ -24,26 +24,25 @@ function newest(fits) {
   return found.at(-1);
 }
 
-/** Boot it in Chinese, as most players' phones are. */
+/** Boot it (GitHub's Macs take minutes for each). */
 function boot(d) {
-  const tries = (f) => {
-    try {
-      f();
-    } catch (e) {
-      console.log(String(e).split("\n")[0]);
-    }
-  };
-  tries(() => simctl("boot", d.udid));
+  try {
+    simctl("boot", d.udid);
+  } catch (e) {
+    console.log(String(e).split("\n")[0]);
+  }
+}
+function booted(d) {
   simctl("bootstatus", d.udid, "-b");
-  tries(() => simctl("spawn", d.udid, "defaults", "write", "Apple Global Domain", "AppleLanguages", "-array", "zh-Hans-CA", "en-CA"));
-  tries(() => simctl("shutdown", d.udid));
-  tries(() => simctl("boot", d.udid));
-  simctl("bootstatus", d.udid, "-b");
-  tries(() => simctl("status_bar", d.udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100"));
+  try {
+    simctl("status_bar", d.udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100");
+  } catch (e) {
+    console.log(String(e).split("\n")[0]);
+  }
 }
 
 async function wd(method, path, body) {
-  const res = await fetch(`http://127.0.0.1:${PORT}${path}`, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const res = await fetch(`http://localhost:${PORT}${path}`, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const { value } = await res.json();
   if (!res.ok) throw new Error(`${method} ${path}: ${value?.error} ${value?.message}`);
   return value;
@@ -75,15 +74,32 @@ async function safari(d) {
 const pad = newest(/^iPad (Air|Pro)/);
 const phone = newest(/^iPhone \d+( Pro)?$/);
 console.log(pad?.name, pad?.v, "·", phone?.name, phone?.v);
+const from = Date.now();
+const mins = () => `${((Date.now() - from) / 60000).toFixed(1)} min`;
 boot(pad);
 boot(phone);
+booted(pad);
+booted(phone);
+console.log("booted", mins());
 const driver = spawn("safaridriver", ["-p", String(PORT)], { stdio: "inherit" });
-await wait(3000);
+driver.on("exit", (code) => console.log("safaridriver ended", code));
+for (let k = 0; ; k++) {
+  if (await fetch(`http://localhost:${PORT}/status`).then((r) => r.ok, () => false)) break;
+  if (k > 90) throw new Error("safaridriver never answered");
+  await wait(1000);
+}
+console.log("safaridriver is up", mins());
+/** (the pages follow the phone's language: these simulators speak English, most players' phones Chinese) */
+const CHINESE = "localStorage.setItem('party:lang', 'zh')";
 
 const errors = "return (window.__errs ??= [], window.__errs)";
 try {
   const tv = await safari(pad);
   await tv.turn("LANDSCAPE");
+  await tv.go(`${BASE}/party/`);
+  await tv.js(CHINESE);
+  await wait(1500);
+  tv.shot("tv-0-start");
   await tv.go(`${BASE}/party/screen`);
   await tv.js('window.__errs = []; addEventListener("error", (e) => __errs.push(String(e.message)));');
   await tv.until("return /^#[A-Z0-9]{4}$/.test(location.hash)");
@@ -97,6 +113,11 @@ try {
   tv.shot("tv-2-lobby");
 
   const me = await safari(phone);
+  await me.go(`${BASE}/party/`);
+  await me.js(CHINESE);
+  await me.go(`${BASE}/party/`);
+  await wait(2500);
+  me.shot("phone-0-start");
   await me.go(`${BASE}/party/r/${code}`);
   await wait(2500);
   me.shot("phone-1-join");
@@ -147,6 +168,34 @@ try {
   await me.go(`${BASE}/party/moves`);
   await wait(6000);
   me.shot("phone-9-moves");
+
+  // one phone by itself (the simulator has no camera: it follows along)
+  await me.go(`${BASE}/party/solo`);
+  const inside = (script) => me.js(`const w = document.querySelector('.solo-phone')?.contentWindow; const d = w?.document; if (!d) return false; ${script}`);
+  await me.until("return !!document.querySelector('.solo-phone')?.contentDocument?.querySelector('.solo-list')", 60000);
+  await me.until("return window.partyDebug.stage() !== undefined", 60000);
+  await wait(4000);
+  me.shot("solo-1-songs");
+  await inside("d.querySelector('.pick[data-id=\"song-gangnam-style\"]').click(); return true");
+  await wait(1500);
+  me.shot("solo-2-sheet");
+  await inside("d.querySelector('.sheet-go.is-second').click(); return true");
+  await wait(6000);
+  me.shot("solo-3-ready");
+  await inside("d.querySelector('.solo-ready .chip').click(); return true");
+  await wait(1000);
+  await inside("w.partyDebug.act({ type: 'START_LEARNING', routineId: 'test-short', mode: 'dance' }); return true");
+  await wait(4500);
+  me.shot("solo-4-warmup");
+  await inside("w.partyDebug.act({ type: 'START_DANCING' }); return true");
+  await me.until("return window.partyDebug.state()?.phase === 'dancing'");
+  await inside("w.__t = w.setInterval(() => w.partyDebug.tap(), 500); return true");
+  await wait(8000);
+  me.shot("solo-5-dance");
+  await me.until("return window.partyDebug.state()?.phase === 'results'", 120000);
+  await wait(4000);
+  me.shot("solo-6-results");
+  console.log("one phone:", JSON.stringify(await me.js("return window.partyDebug.stage()")));
   await me.quit();
   await tv.quit();
 } finally {
