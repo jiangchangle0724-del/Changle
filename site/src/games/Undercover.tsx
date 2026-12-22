@@ -7,6 +7,7 @@ import { defaultUc, isPair, maxSide, maxUc } from "../shared/engine/games/underc
 import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
 import { reduced } from "../lib/motion";
+import { AnotherGame } from "../party/undercover/AnotherGame";
 import { castOf, type Member } from "../party/undercover/cast";
 import { Choices, saysOf, wordsFor, WordsRow } from "../party/undercover/Choices";
 import type { StageEngine, Shot } from "../party/undercover/engine";
@@ -716,18 +717,21 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       return (
         <Say k="end" head={winner === "civilians" ? (zh ? "结案：平民赢了" : "Case closed: civilians win") : winner === "blank" ? (zh ? "结案：白板一个人赢了" : "Case closed: the blank wins alone") : zh ? "结案：卧底赢了" : "Case closed: undercovers win"}>
           <WordPairCards civ={civWord} uc={ucWord} lang={lang} delay={0.35} />
-          <ShareCase
-            make={() => ({
-              lang,
-              winner: winner === "civilians" ? "civ" : winner === "blank" ? "blank" : "uc",
-              civ: civWord,
-              uc: ucWord,
-              people: cast.map((x) => {
-                const s = seatOf(x.id);
-                return s ? { who: x, role: SIDE[s.role], lost: lost(s) } : { who: x, role: "judge", lost: false };
-              }),
-            })}
-          />
+          <div className="uc-links">
+            <ShareCase
+              make={() => ({
+                lang,
+                winner: winner === "civilians" ? "civ" : winner === "blank" ? "blank" : "uc",
+                civ: civWord,
+                uc: ucWord,
+                people: cast.map((x) => {
+                  const s = seatOf(x.id);
+                  return s ? { who: x, role: SIDE[s.role], lost: lost(s) } : { who: x, role: "judge", lost: false };
+                }),
+              })}
+            />
+            <AnotherGame lang={lang} onAll={onBack} />
+          </div>
         </Say>
       );
     return null;

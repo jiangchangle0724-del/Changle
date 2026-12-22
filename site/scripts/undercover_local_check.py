@@ -422,6 +422,14 @@ def main():
         ok(until(lambda: T("法官", "Judge") in pg.locator(".uc-p-name", has_text="Kevin").inner_text()), "as the judge")
         pg.wait_for_timeout(1500)
         shot(pg, "17-own-end")
+        # another game with the same people is a tap away, in a sheet the phone's back button closes
+        tap(pg, "换个游戏", "Another game")
+        ok(until(lambda: pg.locator(".uc-next .next-up-dish").count() == 4), "three other games, and the way to all of them")
+        pg.wait_for_timeout(600)
+        shot(pg, "18-another")
+        pg.go_back()
+        ok(until(lambda: pg.locator(".uc-next").count() == 0 or not pg.locator(".uc-next").first.is_visible()), "and back to the photo")
+        pg.wait_for_timeout(400)
         tap(pg, "再来一局", "Play again")
         ok(until(lambda: "阿强" in head(pg)), f"and the next one round the table writes the next pair ({head(pg)})")
 

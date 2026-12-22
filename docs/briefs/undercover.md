@@ -16,7 +16,7 @@
   - `engine.ts`：`StageEngine`，一个循环管所有人和镜头：谁属于哪个位置、转桌跟手、甩、停、换画面时谁都不跳。没东西动就睡着，不费电。
   - `Stage.tsx`：把图、灯、转桌、人摆在一起；开场先等图到齐，黑着只有眼睛，再开灯。`stage.css` 是它的样子。
   - `Puppet.tsx`、`Face.tsx`：一个骰子团子，表情、手的姿势、帽子、身份的打扮（卧底礼帽加面罩、白板脸上一个问号、出局关在笼子里）。`cast.ts`：谁是什么颜色、戴什么。
-  - `SecretCard.tsx`：按住才看得见的词卡；`HoldButton.tsx`：按住逮捕；`useTruth.ts`：熄灯到开灯那一段；`useVerdict.ts` 加 `Yarn.tsx`：联机开票，每人一根线飞过去；`poster.ts` 加 `ShareCase.tsx`：结案报告图；`Choices.tsx`：开局前能选的（词从哪来、卧底人数、白板），第二局起桌上的四个词包按钮也在这里；`WriteWords.tsx`：自己出题时写词的两张卡；`Words.tsx`、`Stamp.tsx`、`Rounds.tsx`、`Left.tsx`：画面上的字；`sounds.ts`：警局自己的声音。
+  - `SecretCard.tsx`：按住才看得见的词卡；`HoldButton.tsx`：按住逮捕；`useTruth.ts`：熄灯到开灯那一段；`useVerdict.ts` 加 `Yarn.tsx`：联机开票，每人一根线飞过去；`poster.ts` 加 `ShareCase.tsx`：结案报告图；`AnotherGame.tsx`：结案以后换个游戏；`Choices.tsx`：开局前能选的（词从哪来、卧底人数、白板），第二局起桌上的四个词包按钮也在这里；`WriteWords.tsx`：自己出题时写词的两张卡；`Words.tsx`、`Stamp.tsx`、`Rounds.tsx`、`Left.tsx`：画面上的字；`sounds.ts`：警局自己的声音。
 - 单机画面：`site/src/games/Undercover.tsx`；联机：`site/src/online/games/NetUndercover.tsx`；电视：`site/src/online/games/TvUndercover.tsx`（样式 `site/src/styles/tv-undercover.css`）
 - 字和按钮的样式：`site/src/games/Undercover.css`（跟着游戏加载，不进首页的下载）
 - 图：`site/public/art/undercover/v1/`（792 KB，一局大约用一半），画图的脚本 `site/scripts/art/undercover.py`，用法在 docs/ART.md。改已经上线的图要放进新的 `v2/`。
@@ -44,6 +44,7 @@
   - 五个字以上的中文词在卡片上按词断行（早上九点 / 才天亮，办公室 / 恋情），不从名字中间断。规则在 `party/undercover/fit.ts`：浏览器自己会分词，分得不对的（多半是地名）写在 `BY_HAND` 里，加新词时看一眼。
   - 旧版手机只认识成人档的开和关，照样能玩（`adult` 还在，新的叫 `words`）。
   - 链接 `changle.ca/g/undercover?words=van` 打开，开局就是温哥华的词（发小红书用，后面加 `&from=xhs`）；`words=own` 是自己出题。成人档不能用链接打开。地址打开后会被整理干净，所以游戏读的是浏览器记着的最初地址（`Undercover.tsx` 的 `linked`）。
+- 2026-12-22 单机结案那一屏多一个「换个游戏」，挨着「存下结案报告」：点开是全站的「下一道」（`games/NextUp.tsx`，首页对话留的活），三个别的游戏，带着同一桌人一点就开。联机的由大厅那边放在主人的手机上。
 - 2026-12-22 大升级（Steve 12-21：用最新的模型完整扫描、迭代大升级，「我希望这是你见过世面的最惊艳的产品」）。先扫描出来的问题：游戏里没有自己的世界和角色，就是一屏屏表单；点一下就把人投出去，手滑就错；词掀开就一直亮着，下一个人可能看到；开局先看一屏设置和长说明；结束平平淡淡，罚酒马上盖住结果，没有能发出去的东西；联机打字框在表情下面，投票时看不到别人说过什么；电视是字母圆圈。改成：
   - 一个舞台从头到尾：团子分局 · 深夜审讯室。一盏灯、一张转桌，每个人是一只骰子团子（自己整晚的颜色）。手机、联机、电视同一个。
   - 开场：首页的玩具飞过来，黑着只有眼睛，灯一开，大家吓一跳。
