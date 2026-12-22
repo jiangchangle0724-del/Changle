@@ -1,7 +1,8 @@
 #!/bin/bash
 # 约时间 in Safari on Apple's iPhone simulator, going through itself (drive.js): a film of it at a fifth of its
 # speed (a Mac without a graphics card draws a few frames a second, so at full speed there is little to see),
-# and what the pages noted. macOS with Xcode only; .github/workflows/when-ios.yml runs it.
+# and what the pages noted. Then a friend with a finger (finger/): Apple's own test tool taps and types where a
+# script can't, on the phone's keyboard. macOS with Xcode only; .github/workflows/when-ios.yml runs it.
 # Usage: bash run.sh OUT [speed …]          (npm ci and npm run build done in tools/when)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -54,9 +55,28 @@ for speed in sys.argv[2:]:
     lines += [f"**Speed {speed}** · {r['screen']} · {r['agent']}" + (f" · stopped: {r['stopped']}" if r["stopped"] else ""), "", "| page | title | carried | what flew | whole at once | ms after the tap | took, ms | longest without a frame, ms |", "|---|---|---|---|---|---|---|---|"]
     for n in r["notes"]:
         if "error" in n: lines.append(f"| error | {n['error']} | | | | | | |"); continue
+        if "keyboard" in n: lines.append(f"| with the keyboard up | {n['keyboard']} | | | | | | |"); continue
         lines.append("| " + " | ".join(str(n.get(k, "–")) for k in ("page", "title", "carried", "flew", "whole", "afterTap", "took", "longest")) + " |")
     lines.append("")
 text = "\n".join(lines); print(text)
 if os.environ.get("GITHUB_STEP_SUMMARY"): open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(text + "\n")
 P
+
+# a friend with a finger, at a gathering of its own
+day() { date -j -v+"$1"d +%F; }
+KEY=$(printf 'h%.0s' $(seq 43))
+api() { curl -s -X POST "http://127.0.0.1:8787/when/api$1" -H "content-type: application/json" -H "x-when-key: $KEY" -d "$2"; }
+CODE=$(api /events "{\"title\":\"周五火锅\",\"days\":[$(for n in 3 4 5 6 7; do printf '"%s",' "$(day $n)"; done | sed 's/,$//')],\"grain\":\"periods\"}" | python3 -c 'import json, sys; print(json.load(sys.stdin)["code"])')
+api "/e/$CODE/me" "{\"name\":\"小李\",\"answers\":{\"$(day 4):eve\":2}}" > /dev/null
+command -v xcodegen > /dev/null || brew install --quiet xcodegen > "$OUT/xcodegen.log" 2>&1
+WORK=$(mktemp -d); cp "$HERE"/finger/* "$WORK"; cd "$WORK"
+xcodegen generate --quiet
+to=(-project Finger.xcodeproj -scheme Finger -destination "platform=iOS Simulator,id=$ID" -derivedDataPath "$WORK/built" -parallel-testing-enabled NO)
+xcodebuild build-for-testing "${to[@]}" > "$OUT/finger-build.log" 2>&1 || tail -40 "$OUT/finger-build.log"
+xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/finger.mp4" & film=$!
+TEST_RUNNER_PAGE="http://127.0.0.1:8787/when/$CODE" xcodebuild test-without-building "${to[@]}" -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+kill -INT $film; wait $film 2>/dev/null
+xcrun xcresulttool export attachments --path "$WORK/result.xcresult" --output-path "$OUT/finger" > /dev/null
+{ echo "**A friend with a finger**"; echo; echo "| when | what | where | a finger reaches it | the keys begin at |"; echo "|---|---|---|---|---|"
+  grep -o 'FINGER |.*' "$OUT/finger.log" | sed 's/^FINGER //'; echo; grep -E "error:|Test Case.*(passed|failed)" "$OUT/finger.log" | sed 's/^/    /'; } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 ls -la "$OUT"

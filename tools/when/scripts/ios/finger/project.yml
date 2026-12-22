@@ -1,0 +1,22 @@
+# A test bundle alone, with no app of its own: it drives Safari. `xcodegen` makes the Xcode project from this (run.sh).
+name: Finger
+options:
+  bundleIdPrefix: ca.changle.when
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  Finger:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Finger.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGNING_ALLOWED: NO
+      SWIFT_VERSION: "5.0"
+schemes:
+  Finger:
+    build:
+      targets:
+        Finger: [test]
+    test:
+      targets: [Finger]

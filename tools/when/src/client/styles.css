@@ -833,6 +833,23 @@ html.has-sheet body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  /* as much of it as a phone's keyboard covers (keys.ts): the sheet stands on the keys */
+  padding-bottom: var(--keys, 0px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scrim {
+    transition: padding-bottom var(--dur-enter) var(--ease-out);
+  }
+}
+/* (and the strip an iPhone keeps clear at the foot of the screen is behind them) */
+:root[data-keys] .scrim {
+  --safe-bottom: 0px;
+}
+.whole-page {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 .scrim-leaving {
   z-index: 39;
@@ -850,7 +867,7 @@ html.has-sheet body {
   width: 100%;
   max-width: var(--page-max);
   max-height: 88vh;
-  max-height: min(88dvh, 780px);
+  max-height: min(88dvh, 780px, calc(var(--seen, 100dvh) - var(--space-3)));
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   /* what's drawn on it has its color round it, whatever the page under it is */
   --color-bg: var(--color-sheet);
@@ -927,6 +944,87 @@ html.has-sheet body {
   .sheet-foot {
     padding-left: var(--space-4);
     padding-right: var(--space-4);
+  }
+}
+/* over a keyboard, or with the phone on its side, there's little height: what's asked and its button come first */
+:root[data-low] {
+  .sheet {
+    max-height: min(780px, calc(var(--seen, 100dvh) - var(--space-2)));
+  }
+  .sheet-head {
+    padding-top: var(--space-2);
+    padding-bottom: 0;
+  }
+  .sheet-head h2 {
+    font-size: var(--text-lg);
+  }
+  .sheet-body {
+    gap: var(--space-2);
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+  }
+  .sheet-body:last-child {
+    padding-bottom: calc(var(--safe-bottom) + var(--space-3));
+  }
+  .sheet-foot {
+    padding-top: var(--space-1);
+    padding-bottom: calc(var(--safe-bottom) + var(--space-3));
+  }
+  .who-form {
+    gap: var(--space-3);
+  }
+  /* (a long list goes on inside its own field) */
+  .sheet-body .field textarea {
+    max-height: max(var(--tap), calc(var(--seen, 100dvh) - 140px));
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+  /* a sentence has what it's understood as right under it, in few words, and the phrases to add after that */
+  .field:has(textarea:not(:placeholder-shown)) ~ .chips {
+    order: 1;
+  }
+  .say-heard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-height: 0;
+  }
+  .say-heard ul {
+    flex-flow: row wrap;
+    order: 1;
+    gap: var(--space-1) var(--space-3);
+    margin-bottom: 0;
+  }
+  .say-heard li {
+    gap: var(--space-1);
+    padding: 0;
+    background: none;
+    font-size: var(--text-sm);
+  }
+  .say-heard li small {
+    display: none;
+  }
+}
+:root[data-low="lowest"] {
+  .sheet-head {
+    display: none;
+  }
+  .sheet-body {
+    padding-top: var(--space-3);
+  }
+  /* (its button beside the field) */
+  .who-form {
+    flex-flow: row wrap;
+    align-items: flex-end;
+  }
+  .who-form > :not(.field, .btn) {
+    flex: 1 0 100%;
+  }
+  .who-form > .field {
+    flex: 1 1 0;
+  }
+  .who-form > .btn {
+    width: auto;
   }
 }
 /* on a computer it stands in the middle of the window */
@@ -1477,6 +1575,11 @@ html.has-sheet body {
 }
 .toast-wrap[data-low] {
   bottom: calc(var(--safe-bottom) + var(--space-4));
+}
+/* over a keyboard: at the top of what's left of the page, where it covers neither the field nor its button */
+:root[data-keys] .toast-wrap {
+  top: calc(var(--above) + var(--space-3));
+  bottom: auto;
 }
 .toast {
   display: flex;

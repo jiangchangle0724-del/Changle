@@ -7,6 +7,7 @@ import type { Activity } from "../../engine";
 import { copyText } from "../api";
 import { dishArt, PLATE } from "../art/dishes";
 import { getLang, onLang, setLang, t } from "../i18n";
+import { onKeys, showField } from "../keys";
 import { letGo, traced, type Trace } from "../letgo";
 
 /**
@@ -186,7 +187,8 @@ function slideAway(scrim: HTMLElement, from: number) {
   if (body && was) body.scrollTop = was.scrollTop;
   const panel = ghost.querySelector<HTMLElement>(".sheet")!;
   const wide = getComputedStyle(scrim).alignItems === "center";
-  const away = wide ? { transform: "scale(0.97)", opacity: 0 } : { transform: "translateY(100%)", opacity: 1 };
+  // (from on top of a keyboard it goes the height of that too: the keys go down with it)
+  const away = wide ? { transform: "scale(0.97)", opacity: 0 } : { transform: "translateY(calc(100% + var(--keys, 0px)))", opacity: 1 };
   panel.style.transform = "";
   panel.animate([{ transform: wide ? "none" : `translateY(${from}px)`, opacity: 1 }, away], { duration: wide ? 150 : 260, easing: "cubic-bezier(0.32, 0, 0.67, 0)", fill: "forwards" });
   const dim = ghost.querySelector<HTMLElement>(".scrim-dim")!.animate([{ opacity: getComputedStyle(scrim.querySelector(".scrim-dim")!).opacity }, { opacity: 0 }], { duration: wide ? 150 : 260, easing: "ease-out", fill: "forwards" });
@@ -279,6 +281,9 @@ export function Sheet({ title, sub, onClose, children, footer, class: name = "" 
       if (!gone.current && !still()) slideAway(whole, Math.max(0, down.current));
     };
   }, []);
+
+  // it stands on a phone's keyboard (keys.ts), with the field being typed in where it can be seen
+  useLayoutEffect(() => onKeys(() => showField(panel.current!.querySelector<HTMLElement>(".sheet-body")!)), []);
 
   useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;
