@@ -1,26 +1,14 @@
 import { Download, Share } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
 import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
-import type { LapProps } from "./LapEnd";
+import { forget, keep, thereIs, type Made, type Picture } from "./keep";
 
-/** Which picture: the whole street, or one drawing (its place in `pieces` on the street). */
-export type Picture = { what: "street" | number; zh: boolean; lap: number; alone?: LapProps["alone"]; top: { name: string; pts: number }[]; pieces: LapProps["pieces"] };
-
-type Made = { file: File; url: string; h: number };
-
-/** The picture as a data: address: what WeChat's long press saves and sends (it doesn't take a blob: one). */
-const dataUrlOf = (blob: Blob): Promise<string> =>
-  new Promise((done, fail) => {
-    const reader = new FileReader();
-    reader.onload = () => done(String(reader.result));
-    reader.onerror = () => fail(reader.error);
-    reader.readAsDataURL(blob);
-  });
+export type { Picture };
 
 /**
  * The street, or one sign on it, as a picture to keep. Handed over as the site's other pictures are: the
@@ -36,26 +24,28 @@ export function PictureSheet({ picture, onClose }: { picture: Picture | null; on
   const last = useRef(picture);
   if (picture) last.current = picture;
   const zh = last.current?.zh ?? true;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!picture) return;
-    let gone = false;
-    setMade(undefined);
+    const there = thereIs(picture);
+    setMade(there);
     setUnshared(false);
+    const lights = () => {
+      sfx.pluck(9, 0.6);
+      haptic(12);
+    };
+    if (there) {
+      const t = window.setTimeout(lights, 160);
+      return () => window.clearTimeout(t);
+    }
+    let gone = false;
     void (async () => {
       try {
-        const whole = picture.what === "street";
         // (the sheet first: the picture takes the graphics card a moment)
-        const [{ paintPoster, pictureOf }] = await Promise.all([import("./card"), new Promise((r) => setTimeout(r, 260))]);
-        const canvas = await paintPoster({ zh: picture.zh, whole, lap: picture.lap, alone: picture.alone, top: picture.top, pieces: picture.pieces });
-        const blob = await pictureOf(canvas);
-        const url = await dataUrlOf(blob);
+        await new Promise((r) => setTimeout(r, 260));
+        const m = await keep(picture);
         if (gone) return;
-        const d = new Date();
-        const two = (n: number) => String(n).padStart(2, "0");
-        const word = whole ? "street" : (picture.pieces[0]?.word.en ?? "drawing").replace(/\W+/g, "-").toLowerCase();
-        setMade({ file: new File([blob], `changle-draw-${word}-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.jpg`, { type: "image/jpeg" }), url, h: canvas.height });
-        sfx.pluck(9, 0.6);
-        haptic(12);
+        setMade(m);
+        lights();
       } catch {
         if (!gone) setMade(null);
       }
@@ -64,6 +54,7 @@ export function PictureSheet({ picture, onClose }: { picture: Picture | null; on
       gone = true;
     };
   }, [picture]);
+  useEffect(() => forget, []);
 
   const shareable = !!made && !unshared && canShareFile(made.file);
   const weChat = inWeChat();

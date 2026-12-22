@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { reduced, setLight } from "../../lib/motion";
 import { haptic } from "../../lib/sfx";
 import { Cinema } from "./Cinema";
+import { keep as makePicture } from "./keep";
 import type { LapProps } from "./LapEnd";
 import { holdStreet, streetWorks } from "./neon/ahead";
 import { streetPlan, type Street as Plan } from "./neon/plan";
@@ -12,6 +13,7 @@ import { PictureSheet, type Picture } from "./PictureSheet";
 import { resting, signsOf } from "./signs";
 import { drawSound } from "./sound";
 import { tuneOf } from "./tune";
+import { edges } from "./Wall";
 import "../../styles/draw-street.css";
 
 const GEL = "#ff5fa2";
@@ -53,6 +55,8 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
   /** the walk down the street at the beginning is over (or was cut short) */
   const arrived = useRef(false);
   const show = useRef({ on: false, t0: 0 });
+  /** the last time anything here moved for a finger */
+  const touched = useRef(0);
   const stopTune = useRef<(chord: boolean) => void>(() => {});
 
   const rows = awards.length;
@@ -82,6 +86,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
     canvas.className = "dg-wall st-street";
     canvas.setAttribute("aria-hidden", "true");
     document.body.append(canvas);
+    const noEdges = edges();
     street.current = s;
     if (import.meta.env.DEV) (window as unknown as { __street?: Street }).__street = s;
     const still = reduced();
@@ -160,7 +165,10 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       return moving;
     };
 
-    const awake = () => s.wake(400);
+    const awake = () => {
+      touched.current = performance.now();
+      s.wake(400);
+    };
     const el = walk.current;
     el?.addEventListener("scroll", awake, { passive: true });
     const seen = () => document.visibilityState === "visible" && s.wake();
@@ -180,6 +188,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", back);
       s.destroy();
+      noEdges();
       letGo();
       street.current = null;
     };
@@ -252,6 +261,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
 
   /** A finger on the street: it is theirs from here on. */
   const take = () => {
+    touched.current = performance.now();
     if (pan.current) {
       pan.current = null;
       walk.current?.classList.remove("is-led");
@@ -328,7 +338,24 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
   const seen = at > 0 ? pieces[at - 1] : null;
   const names = (list: string[]) => list.join(zh ? "、" : ", ");
   const by = (p: LapProps["pieces"][number]) => (zh ? `${p.by} 画` : `by ${p.by}`);
-  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, alone, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
+  const pictureOf = (what: Picture["what"]): Picture => ({ what, zh, lap, alone, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
+  const keep = (what: Picture["what"]) => setPicture(pictureOf(what));
+
+  // the picture of the street is made before anyone asks for it: the walk is over, no finger has been down for a
+  // while, nothing but the rain moves. (Not in the checks' browsers, which draw without a graphics chip)
+  const ahead = useRef(() => {});
+  ahead.current = () => void makePicture(pictureOf("street")).catch(() => {});
+  useEffect(() => {
+    if (navigator.webdriver) return;
+    const t = window.setInterval(() => {
+      const now = performance.now();
+      if (!arrived.current || pan.current || picture || document.visibilityState !== "visible") return;
+      if (now - Math.max(touched.current, show.current.t0) < 1600 || own.current.some((o) => o.is === "strike" || o.is === "run")) return;
+      window.clearInterval(t);
+      ahead.current();
+    }, 240);
+    return () => window.clearInterval(t);
+  }, [signs, picture]);
 
   return (
     <div ref={root} className="dg st" data-at={at}>

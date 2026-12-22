@@ -481,12 +481,34 @@ export class Street {
     this.flying(now, out, 1);
   }
 
-  /** The picture to keep, as it came out. */
-  pixels(): ImageData {
+  /**
+   * The picture to keep, as it came out. The graphics card says when it's done (looked for between `breath`s),
+   * and only then is it fetched: asked straight away, everything on the screen waits for it.
+   */
+  async pixels(breath: () => Promise<void>): Promise<ImageData> {
     const { gl, W, H } = this;
     const all = new Uint8ClampedArray(W * H * 4);
+    const bytes = new Uint8Array(all.buffer);
+    const hold = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, hold);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes.length, gl.STREAM_READ);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.out!.fb);
-    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(all.buffer));
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    for (let i = 0; done && i < 120 && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await breath();
+    if (this.gone) throw new Error("gone");
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, hold);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bytes);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.deleteSync(done);
+    gl.deleteBuffer(hold);
+    // (nothing in it is see-through: a phone that can't do it so is asked the plain way)
+    if (bytes[3] !== 255) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.out!.fb);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    }
     return new ImageData(all, W, H);
   }
 
