@@ -5,7 +5,6 @@
  * sign hangs over a 360px phone and a 1600px stage.
  */
 .aw,
-.aw-air,
 .aw-count {
   /* velvet, gold, lamplight, and the ink on lit panels: this game's own paint */
   --aw-ink: #1f1030;
@@ -857,11 +856,11 @@ button.aw-star:disabled {
     opacity: 0;
   }
 }
+/* what flies: over everything on the stage, in the stage's own measure (place.ts) */
 .aw-air {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 40;
-  overflow: hidden;
+  z-index: 5;
   pointer-events: none;
 }
 .aw-thrown {
@@ -1555,8 +1554,8 @@ button.aw-last:active .aw-last-doll {
   .aw > * {
     grid-column: 2;
   }
-  .aw > :is(.aw-set, .aw-drapes, .aw-paper) {
-    grid-column: 1 / -1;
+  .aw > :is(.aw-set, .aw-drapes, .aw-paper, .aw-air, .aw-pad) {
+    grid-area: auto;
   }
   .aw-gap {
     display: none;

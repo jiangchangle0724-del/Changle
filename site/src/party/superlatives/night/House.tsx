@@ -1,5 +1,4 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { createPortal } from "react-dom";
 import { AV_COLORS } from "../../../account/Avatar";
 import { gsap, reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
@@ -7,6 +6,7 @@ import { art } from "../../../lib/art";
 import { backArt, piece } from "../art";
 import { play, type Thrown } from "../sounds";
 import { isLong, type Star } from "./Cast";
+import { boxIn } from "./place";
 import type { WinnerHandle } from "./Winner";
 import "./night.css";
 
@@ -29,7 +29,7 @@ export type HouseHandle = {
 /**
  * The house: everyone who didn't win, seen from behind in the front row, their names on their backs. Tap
  * one and they throw something at the stage: a rose, a kiss, a hand, a tomato, a slipper. The things fly in
- * a layer over the page and land on whoever `target` says; roses stay lying round the podium.
+ * a layer over the stage and land on whoever `target` says; roses stay lying round the podium.
  */
 export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject<WinnerHandle | null>; onToss?: (from: string, kind: Thrown) => void; /** the one of them whose phone this is (nobody: "") */ only?: string; /** the whole stage throws for `only`: a tap anywhere */ pad?: boolean; label: string; quiet?: boolean; hint?: string }>(function House({ people, target, onToss, only, pad, label, quiet, hint }, handle) {
   const row = useRef<HTMLDivElement>(null);
@@ -54,7 +54,8 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
         if (!quiet) play(kind);
         return;
       }
-      const a = seat.getBoundingClientRect();
+      const a = boxIn(seat);
+      if (!a) return;
       const x0 = a.left + a.width / 2;
       const y0 = a.top + a.height * 0.2;
       const x1 = to.left + to.width * (0.15 + Math.random() * 0.7);
@@ -63,7 +64,6 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
       el.src = PICTURE[kind];
       el.alt = "";
       el.className = "aw-thrown";
-      // (as big as the hand that throws it: the big screen's canvas is scaled, this layer isn't)
       el.style.width = `${Math.max(44, Math.min(170, a.width * 0.92))}px`;
       layer.appendChild(el);
       flying.current.push(el);
@@ -90,7 +90,7 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
           if (kind === "rose") {
             // it falls at their feet, and stays there
             const at = target.current?.at() ?? to;
-            const floor = at.bottom + 6 + Math.random() * at.height * 0.32;
+            const floor = at.top + at.height + 6 + Math.random() * at.height * 0.32;
             gsap.to(el, { x: at.left + at.width * (Math.random() * 1.9 - 0.45), y: floor, rotate: Math.random() * 180 - 90, scale: 0.66, duration: 0.42, ease: "bounce.out" });
             lying.current.push(el);
             drop();
@@ -169,8 +169,8 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
             );
           })}
         </div>
-        {createPortal(<div className="aw-air" ref={air} aria-hidden="true" />, document.body)}
       </div>
+      <div className="aw-air" ref={air} aria-hidden="true" />
     </>
   );
 });

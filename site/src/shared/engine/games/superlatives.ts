@@ -150,8 +150,8 @@ function stampNow(s: S, api: Api) {
   s.stamped = true;
   if (s.phase === "reveal") api.penalty(s.winners, "sip", s.title);
   // (paranoia: the sip buys the title; the stamp doesn't say it, the one who paid reads it on their phone)
-  if (s.phase === "peek" && s.seen && s.named) api.penalty([s.named], "sip", t("偷偷问：喝一口看题", "Paranoia: a sip to see it"));
-  if (s.phase === "ceremony") api.penalty(api.ids(), "everyone", byPenalty(api, t("颁奖典礼，全场干杯", "Awards night: everyone drinks"), t("颁奖典礼，全场一起来", "Awards night: everyone joins in")));
+  if (s.phase === "peek" && s.seen && s.named) api.penalty([s.named], "sip", byPenalty(api, t("偷偷问：喝一口看题", "Paranoia: a sip to see it"), t("偷偷问：受罚才能看题", "Paranoia: the penalty buys a look")));
+  if (s.phase === "ceremony") api.penalty(api.ids(), "everyone", byPenalty(api, t("颁奖夜，全场干杯", "Awards night: everyone drinks"), t("颁奖夜，全场一起来", "Awards night: everyone joins in")));
 }
 
 /** The stamp is still on its way: the host's button waits for it (NetSuper), and so does the game. */

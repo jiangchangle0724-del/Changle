@@ -6,6 +6,7 @@ import { haptic } from "../../../lib/sfx";
 import type { SeatView } from "../../../shared/protocol";
 import { armArt, piece, winArt } from "../art";
 import { widthOf, type Star } from "./Cast";
+import { boxIn, type Box } from "./place";
 import { Words } from "./Words";
 import { play, type Thrown } from "../sounds";
 import "./night.css";
@@ -14,8 +15,8 @@ import "./night.css";
 export const LAND = 0.5;
 
 export type WinnerHandle = {
-  /** where a throw should land: the middle of whoever stands there (any of them, when they share it) */
-  at: () => DOMRect | null;
+  /** where a throw should land: the body of whoever stands there (any of them, when they share it) */
+  at: () => Box | null;
   /** something reached them */
   hit: (kind: Thrown) => void;
 };
@@ -73,8 +74,8 @@ export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: str
 
   useImperativeHandle(handle, () => ({
     at: () => {
-      const all = root.current?.querySelectorAll(".aw-win-mark");
-      return all?.length ? all[Math.floor(Math.random() * all.length)].getBoundingClientRect() : null;
+      const all = root.current?.querySelectorAll<HTMLElement>(".aw-win-mark");
+      return all?.length ? boxIn(all[Math.floor(Math.random() * all.length)]) : null;
     },
     hit: (kind) => {
       const bodies = root.current?.querySelectorAll<HTMLElement>(".aw-win-body");

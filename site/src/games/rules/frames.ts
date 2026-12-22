@@ -70,17 +70,23 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   superlatives: [
-    f("每轮一个称号", "One title each round.", { players: 4, center: { prop: "trophy", motion: "pop" } }),
-    f("大家投票，选最像的人", "Everyone votes for who fits it best.", {
-      left: { prop: "hand" },
-      center: { mascot: "shy", mark: 3 },
-      right: { prop: "hand" },
-    }),
-    f(
-      "票最多的拿奖，也要喝",
-      "Most votes wins the award, and a drink.",
-      { left: { prop: "trophy" }, center: { mascot: "drink", mark: "star" } },
-      { say: t("票最多的拿奖，也受罚", "Most votes wins the award and the penalty."), scene: { left: { prop: "trophy" }, center: { mascot: "shy", mark: "star" } } },
+    real("superlatives-title", f("看称号，想好最像谁", "Read the title. Who fits it best?", { players: 4, center: { prop: "trophy", motion: "pop" } })),
+    real(
+      "superlatives-point",
+      f("数到三一起指，或者悄悄投票", "On three, everyone points. Or vote in secret.", {
+        left: { prop: "hand" },
+        center: { mascot: "shy", mark: 3 },
+        right: { prop: "hand" },
+      }),
+    ),
+    real(
+      "superlatives-win",
+      f(
+        "票最多的上台领奖，也要喝",
+        "Most votes takes the trophy, and a drink.",
+        { left: { prop: "trophy" }, center: { mascot: "drink", mark: "star" } },
+        { say: t("票最多的上台领奖，也受罚", "Most votes takes the trophy and the penalty."), scene: { left: { prop: "trophy" }, center: { mascot: "shy", mark: "star" } } },
+      ),
     ),
   ],
   king: [
