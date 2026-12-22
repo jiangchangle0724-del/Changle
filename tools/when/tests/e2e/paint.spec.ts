@@ -1,167 +1,130 @@
-// 拖着涂 (2026-12-02), as When2meet, Crab Fit and Timeful let people drag over many slots: a press
-// that moves on paints the block from its slot to where it is, all as a tap makes the first. A
-// mouse drags at once; a finger holds still first, so a swipe still scrolls the page.
+// 划过去 (2026-12-21, after When2meet's and Timeful's dragging): a swipe across the grid paints every
+// cell it passes with the brush in hand; up and down scrolls the page as ever; held still first, a
+// finger paints any way. A mouse paints at once. Painted cells side by side run into one shape.
 import { expect, test, type Page } from "@playwright/test";
-import { at, cell, join, make, phone, saved } from "./helpers";
+import type { Day, Part } from "../../src/engine";
+import { ahead, closePhones, done, edit, on, open, plan, said, savedAs, slot } from "./helpers";
 
-const centre = async (page: Page, n: number) => {
-  const box = (await cell(page, n).boundingBox())!;
+test.afterEach(async ({ browser }) => {
+  await closePhones(browser);
+});
+const days = ahead(7);
+const centre = async (page: Page, day: Day, part: Part) => {
+  const box = (await slot(page, day, part).boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
-/** The slots of the grid marked so, by their place. */
-const marked = (page: Page, as: string) => page.locator(".grid .cell").evaluateAll((els, as) => els.flatMap((el, i) => (el.getAttribute("data-mine") === as ? [i] : [])), as);
-const block = (days: number[], parts: ("dawn" | "morning" | "noon" | "afternoon" | "eve")[]) => days.flatMap((d) => parts.map((p) => at(d, p))).sort((a, b) => a - b);
-/** Wait for the page to stop scrolling (a swipe flings it on a while). */
-const settle = async (page: Page) => {
-  let last = -1;
-  await expect
-    .poll(
-      async () => {
-        const now = await page.evaluate(() => scrollY);
-        const still = now === last;
-        last = now;
-        return still;
-      },
-      { intervals: [150] },
-    )
-    .toBe(true);
-};
-/** Scroll the grid's first days into the window (it starts below the fold of a phone). */
-const toGrid = (page: Page) => page.locator(".grid").evaluate((el) => el.scrollIntoView({ block: "start" }));
+/** What is marked on the grid now. */
+const marked = (page: Page) => page.locator(".grid-fill .cell").evaluateAll((els) => Object.fromEntries(els.flatMap((el) => (el.getAttribute("data-mine") === "no" ? [] : [[(el as HTMLElement).dataset.slot, el.getAttribute("data-mine") === "yes" ? 2 : 1]]))));
 
-test("a mouse drags a block free, again to could-move, and it can be taken back", async ({ browser }) => {
-  const page = await phone(browser);
-  const { url } = await make(page, "周末火锅");
-  await join(page, url, "Steve");
-  const undo = page.locator(".toast .link-btn");
-  await toGrid(page);
-
-  // three days of noon, afternoon and evening
-  let from = await centre(page, at(0, "noon"));
-  let to = await centre(page, at(2, "eve"));
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 8 });
-  // while it paints, the block is ringed and shows what it will be; the rest steps back
-  await expect(page.locator(".cell[data-paint]")).toHaveCount(9);
-  await expect(page.locator(".grid")).toHaveAttribute("data-painting", "");
+test("a mouse paints a block, with either brush, and takes it back", async ({ browser, request }) => {
+  const p = await plan(request, "周末火锅", { days, people: { Steve: {} } });
+  const page = await open(browser, p, "Steve");
+  await edit(page);
+  const drag = async (from: [Day, Part], to: [Day, Part]) => {
+    const [a, b] = [await centre(page, ...from), await centre(page, ...to)];
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+  };
+  // three days of noon, afternoon and evening; while it goes the bar says which, and shows them
+  await drag([days[1], "noon"], [days[3], "eve"]);
+  await expect(page.locator(".cell[data-under]")).toHaveCount(9);
+  await expect(said(page)).toContainText("中午到晚上");
+  await expect(said(page)).toContainText("有空");
   await page.mouse.up();
-  await expect(page.locator(".cell[data-paint]")).toHaveCount(0);
-  await expect(page.locator(".grid")).not.toHaveAttribute("data-painting", "");
-  expect(await marked(page, "yes")).toEqual(block([0, 1, 2], ["noon", "afternoon", "eve"]));
-  await expect(page.locator(".toast")).toContainText("涂上了 9 格有空");
-  await saved(page);
+  await expect(page.locator(".cell[data-under]")).toHaveCount(0);
+  expect(await marked(page)).toEqual(on(days, "noon:1-3 afternoon:1-3 eve:1-3"));
+  await expect(said(page)).toContainText("填了 9 格");
+  // side by side they are one shape: the middle one runs into all its neighbours
+  await expect(slot(page, days[2], "afternoon").locator(".paint")).toHaveAttribute("data-join", "rlbtc");
+  await savedAs(request, p.code, "Steve", on(days, "noon:1-3 afternoon:1-3 eve:1-3"));
 
-  // from a free slot the drag goes on round, as a tap would: could move things
-  await toGrid(page);
-  from = await centre(page, at(1, "eve"));
-  to = await centre(page, at(2, "afternoon"));
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 5 });
+  // the other brush over part of it
+  await page.getByRole("radio", { name: "尽量来" }).click();
+  await drag([days[2], "afternoon"], [days[3], "eve"]);
   await page.mouse.up();
-  expect(await marked(page, "maybe")).toEqual(block([1, 2], ["afternoon", "eve"]));
-  await expect(page.locator(".toast")).toContainText("涂上了 4 格「可以调」");
-  // undo brings back the free ones
-  await undo.click();
-  expect(await marked(page, "maybe")).toEqual([]);
-  expect(await marked(page, "yes")).toEqual(block([0, 1, 2], ["noon", "afternoon", "eve"]));
-  await saved(page);
+  expect(await marked(page)).toEqual({ ...on(days, "noon:1-3 afternoon:1-3 eve:1-3"), ...on(days, "afternoon?:2,3 eve?:2,3") });
+  await page.getByRole("button", { name: "撤销" }).click();
+  expect(await marked(page)).toEqual(on(days, "noon:1-3 afternoon:1-3 eve:1-3"));
 
-  // a press that never leaves its slot is a tap, as ever
-  await cell(page, at(4, "morning")).click();
-  await expect(cell(page, at(4, "morning"))).toHaveAttribute("data-mine", "yes");
-  await expect(page.locator(".toast")).not.toContainText("涂上了");
-  await saved(page);
-  // and all of it is what the server has after a reload
-  await page.reload();
-  await expect.poll(() => marked(page, "yes")).toEqual([...block([0, 1, 2], ["noon", "afternoon", "eve"]), at(4, "morning")].sort((a, b) => a - b));
+  // begun on a cell the brush would clear, a stroke clears
+  await page.getByRole("radio", { name: "有空" }).click();
+  await drag([days[1], "eve"], [days[3], "eve"]);
+  await expect(said(page)).toContainText("去掉");
+  await page.mouse.up();
+  expect(await marked(page)).toEqual(on(days, "noon:1-3 afternoon:1-3"));
+  await savedAs(request, p.code, "Steve", on(days, "noon:1-3 afternoon:1-3"));
 });
 
-test("a quick fill lights its slots up one after another", async ({ browser }) => {
-  const page = await phone(browser);
-  const { url } = await make(page, "周末火锅");
-  await join(page, url, "Steve");
-  await page.locator(".quick button").filter({ hasText: "晚上都行" }).click();
-  const waits = await page.locator(".grid .cell[data-wave]").evaluateAll((els) => els.map((el) => parseInt(getComputedStyle(el).getPropertyValue("--wave"))));
-  expect(waits.length).toBeGreaterThan(5);
-  // down the days, each evening a little later than the one before, up to a last
-  expect(waits[1]).toBeGreaterThan(waits[0]);
-  expect(Math.max(...waits)).toBeLessThanOrEqual(480);
-  expect(new Set(waits).size).toBeGreaterThan(3);
-  await expect(page.locator(".grid .cell[data-wave]")).toHaveCount(0, { timeout: 3000 });
+test("what one tap fills lights up one after another", async ({ browser, request }) => {
+  const p = await plan(request, "周末火锅", { days, people: { Steve: {} } });
+  const page = await open(browser, p, "Steve");
+  await edit(page);
+  await page.getByRole("button", { name: "晚上都行" }).click();
+  const waits = await page.locator('.cell[data-slot$=":eve"] .paint').evaluateAll((els) => els.map((el) => parseFloat((el as HTMLElement).style.animationDelay || "0")));
+  expect(waits).toHaveLength(7);
+  for (let i = 1; i < 7; i++) expect(waits[i]).toBeGreaterThan(waits[i - 1]);
+  expect(Math.max(...waits)).toBeLessThanOrEqual(420);
 });
 
 test.describe("a finger", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "real touches are sent through Chrome's own input");
 
   /** Real touches, as a phone sends them: the page scrolls and long-presses as it would. */
-  const touches = async (page: Page) => {
+  const finger = async (page: Page) => {
     const cdp = await page.context().newCDPSession(page);
-    const send = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", at?: { x: number; y: number }) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
     return {
-      async drag(from: { x: number; y: number }, to: { x: number; y: number }, holdMs: number, steps = 10) {
-        await send("touchStart", from.x, from.y);
+      async drag(from: { x: number; y: number }, to: { x: number; y: number }, holdMs = 0, steps = 10) {
+        await send("touchStart", from);
         if (holdMs) await page.waitForTimeout(holdMs);
-        for (let i = 1; i <= steps; i++) await send("touchMove", from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
+        for (let i = 1; i <= steps; i++) {
+          await send("touchMove", { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps });
+          await page.waitForTimeout(12);
+        }
         return () => send("touchEnd");
       },
     };
   };
 
-  test("held still, then dragged, paints and doesn't scroll; a swipe scrolls and paints nothing", async ({ browser }) => {
-    const page = await phone(browser);
-    const { url } = await make(page, "周末火锅");
-    await join(page, url, "Steve");
-    await toGrid(page);
-    const finger = await touches(page);
+  test("across paints; up and down scrolls and paints nothing; held still first, any way paints", async ({ browser, request }) => {
+    // two weeks on a small phone: there is something to scroll
+    const two = ahead(14);
+    const p = await plan(request, "周末火锅", { days: two });
+    const page = await open(browser, p, undefined, { viewport: { width: 390, height: 664 } });
+    const touch = await finger(page);
 
-    // a swipe up: the page scrolls, nothing is marked
-    const before = await page.evaluate(() => scrollY);
-    let from = await centre(page, at(3, "noon"));
-    let lift = await finger.drag(from, { x: from.x, y: from.y - 160 }, 0, 6);
+    // across the evenings, and a little down as a thumb goes: still a swipe, and the page stays put
+    const [a, b] = [await centre(page, two[2], "noon"), await centre(page, two[5], "noon")];
+    let lift = await touch.drag(a, { x: b.x, y: b.y + 12 });
+    await expect(page.locator(".cell[data-under]")).toHaveCount(4);
     await lift();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
-    expect(await marked(page, "yes")).toEqual([]);
+    expect(await marked(page)).toEqual(on(two, "noon:2-5"));
+    expect(await page.evaluate(() => scrollY)).toBe(0);
 
-    // hold still, then down the evening column for three days
-    await settle(page);
-    await toGrid(page);
-    await settle(page);
-    from = await centre(page, at(1, "eve"));
-    const to = await centre(page, at(3, "eve"));
-    const still = await page.evaluate(() => scrollY);
-    lift = await finger.drag(from, to, 450);
-    await expect(page.locator(".cell[data-paint]")).toHaveCount(3);
+    // up: the page scrolls, nothing is marked
+    lift = await touch.drag(a, { x: a.x + 6, y: a.y - 170 }, 0, 6);
     await lift();
-    expect(await page.evaluate(() => scrollY)).toBe(still);
-    expect(await marked(page, "yes")).toEqual(block([1, 2, 3], ["eve"]));
-    await expect(page.locator(".toast")).toContainText("涂上了 3 格有空");
-    await saved(page);
-
-    // held and let go without moving: a tap, once
-    from = await centre(page, at(5, "morning"));
-    lift = await finger.drag(from, from, 450, 1);
-    await lift();
-    await expect(cell(page, at(5, "morning"))).toHaveAttribute("data-mine", "yes");
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40);
+    expect(await marked(page)).toEqual(on(two, "noon:2-5"));
     await page.waitForTimeout(700);
-    await expect(cell(page, at(5, "morning"))).toHaveAttribute("data-mine", "yes");
-  });
 
-  test("dragged to the bottom of the window, the page scrolls along and the block grows", async ({ browser }) => {
-    const page = await phone(browser);
-    const { url } = await make(page, "周末火锅");
-    await join(page, url, "Steve");
-    await toGrid(page);
-    const finger = await touches(page);
-    const from = await centre(page, at(0, "eve"));
-    const bottom = await page.evaluate(() => innerHeight - 6);
-    const before = await page.evaluate(() => scrollY);
-    const lift = await finger.drag(from, { x: from.x, y: bottom }, 450, 12);
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 100);
+    // held still, then down a day: three periods of it, and the page stays where it was
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    const [c, d] = [await centre(page, two[0], "morning"), await centre(page, two[0], "afternoon")];
+    lift = await touch.drag(c, d, 420);
+    await expect(page.locator(".cell[data-under]")).toHaveCount(3);
     await lift();
-    const free = await marked(page, "yes");
-    expect(free.length).toBeGreaterThan(4);
-    expect(free.every((n) => n % 5 === 4)).toBe(true);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    expect(await marked(page)).toEqual(on(two, "noon:2-5 morning:0 noon:0 afternoon:0"));
+
+    // held and let go without moving is a tap, once
+    lift = await touch.drag(await centre(page, two[1], "morning"), await centre(page, two[1], "morning"), 420, 1);
+    await lift();
+    await expect(slot(page, two[1], "morning")).toHaveAttribute("data-mine", "yes");
+    await page.waitForTimeout(600);
+    await expect(slot(page, two[1], "morning")).toHaveAttribute("data-mine", "yes");
+    await expect(done(page)).toHaveText("填好了");
   });
 });

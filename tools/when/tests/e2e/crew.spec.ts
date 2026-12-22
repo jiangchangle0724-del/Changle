@@ -1,57 +1,61 @@
-// 同一帮人再约 (A4, 2026-11-19): a host's phone remembers the people of a gathering it hosts, and
-// the next time brings them along, from the home page or in the list's sheet.
-import { expect, test, type Page } from "@playwright/test";
-import { closePhones, join, make, phone, saved } from "./helpers";
+// 同一帮人再约 (2026-11-19): a host's phone remembers the people of a gathering it hosts, and brings them
+// along next time: under more options on the home page, in the list's sheet, and from the old
+// gathering's own "do it again".
+import { expect, test } from "@playwright/test";
+import { act, ahead, closePhones, manage, on, open, plan, sheet, stateOf } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
 });
 
-const hostPanel = (page: Page) => page.locator(".panel", { has: page.locator(".host-row") });
-const people = (page: Page) => page.locator(".panel", { has: page.locator(".panel-title", { hasText: "都有谁" }) });
+test("the same people again: chosen on the home page, or brought into the list", async ({ browser, request }) => {
+  const days = ahead(7);
+  // the list, and someone not on it who answered too
+  const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:1"), 老李: on(days, "eve:1") }, host: "Steve", invited: ["阿May", "小王"] });
+  const host = await open(browser, p, "host");
+  await expect(host.locator(".missing")).toContainText("还差 2 个：阿May、小王");
 
-test("the same people again: chosen on the home page, or brought into the list", async ({ browser }) => {
-  const host = await phone(browser);
-  // no gathering hosted yet: the home page doesn't ask
+  // next time: that gathering's people are offered (the list, then who else answered; not the host)
   await host.goto("/when/");
-  await expect(host.locator("#crew-label")).toHaveCount(0);
-
-  const { url } = await make(host, "周末火锅");
-  await join(host, url, "Steve");
-  await hostPanel(host).locator(".host-row").first().locator(".link-btn").click();
-  await host.locator(".sheet textarea").fill("阿May、小王");
-  await host.locator(".sheet-foot .btn").click();
-  // someone not on the list answers too
-  const lee = await phone(browser);
-  await join(lee, url, "老李");
-  await saved(lee);
-  await expect(people(host)).toContainText("老李");
-
-  // next time: the home page offers that gathering's people (the list, then who else answered; not the host)
-  await host.goto("/when/");
-  const chips = host.locator('.quick[aria-labelledby="crew-label"] button');
-  await expect(chips).toHaveText(["先不写", "周末火锅（3 人）"]);
+  await host.getByRole("button", { name: "更多选项" }).click();
+  const chips = sheet(host).locator('[aria-labelledby="crew-label"] .chip');
+  await expect(chips).toHaveText(["不是", "周末火锅（3 人）"]);
   await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
   await chips.nth(1).click();
-  await expect(host.locator("#crew-label ~ .hint")).toHaveText("阿May、小王、老李");
-  await host.fill('input[name="title"]', "再吃一次");
-  await host.click('button[type="submit"]');
-  await expect(host.locator(".admin-code")).toBeVisible();
-  await host.click(".sheet-foot .btn");
-  await expect(hostPanel(host).locator(".host-row").first()).toContainText("阿May、小王、老李");
-  await expect(people(host).locator(".hint", { hasText: "还差" })).toHaveText("还差 3 个：阿May、小王、老李");
+  await expect(sheet(host).locator(".hint").last()).toHaveText("阿May、小王、老李");
+  await sheet(host).getByRole("button", { name: "好了" }).click();
+  await expect(host.locator(".home-more .chip").last()).toHaveText("叫上次那 3 个人");
+  await host.locator('input[name="title"]').fill("再吃一次");
+  await host.getByRole("button", { name: "发给朋友" }).click();
+  await expect(sheet(host).locator("h2")).toHaveText("桌子摆好了");
+  expect((await stateOf(request, host.url().split("/").pop()!)).invited).toEqual(["阿May", "小王", "老李"]);
 
   // a third, made without it: the list's sheet brings it in, onto a name already typed
-  await host.goto("/when/");
-  await expect(chips).toHaveText(["先不写", "再吃一次（3 人）"], { timeout: 5000 });
-  await host.fill('input[name="title"]', "唱K");
-  await host.click('button[type="submit"]');
-  await expect(host.locator(".admin-code")).toBeVisible();
-  await host.click(".sheet-foot .btn");
-  await hostPanel(host).locator(".host-row").first().locator(".link-btn").click();
-  await host.locator(".sheet textarea").fill("Tom、阿may");
-  await host.locator(".sheet .quick button", { hasText: "再吃一次" }).click();
-  await expect(host.locator(".sheet textarea")).toHaveValue("Tom\n阿may\n小王\n老李");
-  await host.locator(".sheet-foot .btn").click();
-  await expect(hostPanel(host).locator(".host-row").first()).toContainText("Tom、阿may、小王、老李");
+  const third = await plan(request, "唱K", { days, people: { Steve: on(days, "eve:2") }, host: "Steve" });
+  await host.evaluate(([code, key]) => localStorage.setItem(`when.k.${code}`, key), [third.code, third.host] as const);
+  await host.goto(third.url);
+  await manage(host, /^要请谁/);
+  await sheet(host).locator("textarea").fill("Tom、阿may");
+  await sheet(host).getByRole("button", { name: "再吃一次（3 人）" }).click();
+  await expect(sheet(host).locator("textarea")).toHaveValue("Tom\n阿may\n小王\n老李");
+  await sheet(host).getByRole("button", { name: "存好" }).click();
+  await expect(host.locator(".missing")).toContainText("还差 4 个：Tom、阿may、小王、老李");
+});
+
+test("a gathering that has been: its page offers to do it again, with its title and its people", async ({ browser, request }) => {
+  const days = ahead(7);
+  const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:0"), 阿May: on(days, "eve:0") }, host: "Steve" });
+  await act(request, p, { do: "settle", slot: `${days[0]}:eve` });
+  const host = await open(browser, p, "host");
+  await expect(host.locator(".ticket-tag")).toHaveText("定了");
+  // three days on, by the phone's clock
+  await host.clock.install({ time: Date.now() + 3 * 86_400_000 });
+  await host.reload();
+  await expect(host.locator(".ticket-tag")).toHaveText("聚过了");
+  await expect(host.getByRole("link", { name: "加到日历" })).toHaveCount(0);
+  await expect(host.locator(".next")).toHaveCount(0);
+  await host.getByRole("link", { name: "再约一次" }).click();
+  await expect(host.locator('input[name="title"]')).toHaveValue("周末火锅");
+  await expect(host.locator(".home-more .chip").last()).toHaveText("叫上次那 1 个人");
+  await expect(host.locator('.wheel-dish[aria-pressed="true"]')).toHaveAccessibleName("吃火锅");
 });

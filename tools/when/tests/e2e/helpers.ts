@@ -1,15 +1,68 @@
-// What every browser test here starts from: a phone, a gathering, someone who has joined it. Each
-// phone is its own browser context, so each has its own storage, like a real phone.
-import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
-import { dayLabel, type Day } from "../../src/engine";
+// What every browser test here starts from: a gathering, and phones that open it as someone. Each
+// phone is its own browser context, so each has its own storage, like a real phone. A gathering is
+// made and filled in through the API (`plan`), which is quick; how people do it by hand is what
+// flow.spec.ts and its neighbours are about.
+import { expect, type APIRequestContext, type Browser, type BrowserContextOptions, type Locator, type Page } from "@playwright/test";
+import { addDays, vancouverDay, type Answers, type Day, type EventState, type Grain, type Part } from "../../src/engine";
 
 /** The header a phone sends its key in. */
 export const KEY = "x-when-key";
+export const newKey = (): string => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+/** `n` days from today, in Vancouver; tomorrow on, so no part of it has gone by. */
+export const day = (n: number): Day => addDays(vancouverDay(Date.now()), n);
+/** `count` days in a row, from tomorrow. */
+export const ahead = (count: number): Day[] => Array.from({ length: count }, (_, i) => day(i + 1));
+/** Answers in short: `on(days, "eve:0-2 noon:1 afternoon?:3")` is free on the first three evenings and the second noon, and will try on the fourth afternoon. */
+export function on(days: readonly Day[], words: string): Answers {
+  const out: Answers = {};
+  for (const word of words.split(" ").filter(Boolean)) {
+    const [part, which] = word.split(":");
+    for (const run of which.split(",")) {
+      const [from, to = from] = run.split("-").map(Number);
+      for (let i = from; i <= to; i++) out[`${days[i]}:${part.replace("?", "")}`] = part.endsWith("?") ? 1 : 2;
+    }
+  }
+  return out;
+}
+
+export type Plan = { code: string; url: string; adminCode: string; days: Day[]; host: string; keys: Record<string, string> };
+const post = async (request: APIRequestContext, path: string, key: string, data: unknown) => {
+  const res = await request.post(`/when/api${path}`, { headers: { [KEY]: key }, data });
+  expect(res.ok(), `${path}: ${res.status()} ${await res.text()}`).toBe(true);
+  return res.json();
+};
+
+/**
+ * A gathering, with people in it. `people`: who has answered, by name; the one named `host` runs it
+ * and answers from the same phone. Nobody has to be: a gathering always has its host's key.
+ */
+export async function plan(
+  request: APIRequestContext,
+  title: string,
+  { days = ahead(7), grain = "periods", people = {}, host = null, invited }: { days?: Day[]; grain?: Grain; people?: Record<string, Answers>; host?: string | null; invited?: string[] } = {},
+): Promise<Plan> {
+  const mine = newKey();
+  const made = await post(request, "/events", mine, { title, days, grain });
+  const keys: Record<string, string> = {};
+  for (const [name, answers] of Object.entries(people)) {
+    keys[name] = name === host ? mine : newKey();
+    await post(request, `/e/${made.code}/me`, keys[name], { name, answers });
+  }
+  if (invited) await post(request, `/e/${made.code}/host`, mine, { do: "edit", invited });
+  return { code: made.code, url: `/when/${made.code}`, adminCode: made.adminCode, days: made.state.days, host: mine, keys };
+}
+/** Something the host does, straight away: `act(request, p, { do: "settle", slot })`. */
+export const act = (request: APIRequestContext, p: Plan, action: Record<string, unknown>) => post(request, `/e/${p.code}/host`, p.host, action);
+/** The gathering as the server has it now. */
+export const stateOf = async (request: APIRequestContext, code: string): Promise<EventState> => (await (await request.get(`/when/api/e/${code}`)).json()).state;
+/** What the server has for someone, once it has `answers`. */
+export const savedAs = (request: APIRequestContext, code: string, name: string, answers: Answers) => expect.poll(async () => (await stateOf(request, code)).people.find((p) => p.name === name)?.answers).toEqual(answers);
 
 /** A new phone. `options` changes what kind (its size, what it says it is); the rest is in playwright.config.ts. */
 export async function phone(browser: Browser, options?: BrowserContextOptions): Promise<Page> {
   const page = await newcomer(browser, options);
-  // it has had 教一下 (the first-time lesson in dragging), so nothing is drawn over the tests
+  // it has had 教一下 (the first-time lesson in swiping), so nothing is drawn over the tests
   await page.addInitScript(() => {
     try {
       localStorage.setItem("when.taught", "1");
@@ -17,45 +70,67 @@ export async function phone(browser: Browser, options?: BrowserContextOptions): 
   });
   return page;
 }
-
-/** A phone that has never filled anything in: the first time it fills in, it's shown how to drag. */
+/** A phone that has never filled anything in: the first time it does, it's shown how to swipe. */
 export async function newcomer(browser: Browser, options?: BrowserContextOptions): Promise<Page> {
   const context = await browser.newContext(options);
   return context.newPage();
 }
 
-/**
- * Make a gathering on the home page and close its "it's ready" sheet; ends on the gathering's page.
- * With `days`, asks about just those (any within eight weeks) instead of the next two weeks.
- */
-export async function make(page: Page, title: string, days?: Day[]): Promise<{ url: string; code: string; adminCode: string }> {
-  await page.goto("/when/");
-  if (days) {
-    const more = page.locator(".row-between .link-btn");
-    while ((await more.count()) > 0) await more.click();
-    const picked = page.locator('.cal-day[aria-pressed="true"]');
-    while ((await picked.count()) > 0) await picked.first().click();
-    for (const day of days) await page.locator(`.cal-day[aria-label="${dayLabel(day, "zh")}"]`).click();
-  }
-  await page.fill('input[name="title"]', title);
-  await page.click('button[type="submit"]');
-  await expect(page.locator(".admin-code")).toBeVisible();
-  const adminCode = (await page.locator(".admin-code").innerText()).trim();
-  expect(adminCode).toMatch(/^\d{6}$/);
-  const url = page.url();
-  const code = url.split("/").pop()!;
-  expect(code).toMatch(/^[a-hjkmnp-z2-9]{8}$/);
-  await page.click(".sheet-foot .btn");
-  await expect(page.locator(".sheet")).toHaveCount(0);
-  return { url, code, adminCode };
+/** A phone with the gathering open: as `who` answered (or "host"), or as someone new when nobody is given. */
+export async function open(browser: Browser, p: Plan, who?: string, options?: BrowserContextOptions): Promise<Page> {
+  const page = await phone(browser, options);
+  await become(page, p, who);
+  await page.goto(p.url);
+  await expect(page.locator(".fill, .everyone, .ticket").first()).toBeVisible();
+  return page;
+}
+/** Make this phone that person's, before it opens the page. */
+export async function become(page: Page, p: Plan, who?: string) {
+  const key = who === "host" ? p.host : who ? p.keys[who] : undefined;
+  if (!key) return;
+  const name = who === "host" ? (Object.entries(p.keys).find(([, k]) => k === p.host)?.[0] ?? "") : who!;
+  await page.addInitScript(
+    ([code, key, name]) => {
+      try {
+        if (localStorage.getItem(`when.k.${code}`)) return;
+        localStorage.setItem(`when.k.${code}`, key);
+        if (name) localStorage.setItem("when.name", name);
+      } catch {}
+    },
+    [p.code, key, name] as const,
+  );
 }
 
-/** Open a gathering and give a name; ends on its grid, ready to fill in. */
-export async function join(page: Page, url: string, name: string): Promise<void> {
-  await page.goto(url);
-  await page.fill(".name-form input", name);
-  await page.click(".name-form .btn");
-  await expect(page.locator(".you")).toContainText(name);
+/** One cell of the grid in view: mine to fill in, or everyone's. */
+export const slot = (page: Page, day: Day, part: Part): Locator => page.locator(`.grid .cell[data-slot="${day}:${part}"]`);
+/** The time the table shows now: its words, over the round table (the second and third best wait beside it). */
+export const hero = (page: Page): Locator => page.locator('.hero-page:not([aria-hidden="true"])');
+/** The button under the thumb that says "done", and what the bar says beside it. */
+export const done = (page: Page): Locator => page.locator(".foot .btn").last();
+export const said = (page: Page): Locator => page.locator(".foot-say");
+/** The open sheet (one that is sliding away doesn't count). */
+export const sheet = (page: Page): Locator => page.locator(".scrim:not(.scrim-leaving) .sheet");
+export const closeSheet = async (page: Page) => {
+  await sheet(page).locator(".sheet-head .icon-btn").click();
+  await expect(sheet(page)).toHaveCount(0);
+};
+
+/** Say who I am and sit down: the last step of filling in for the first time. Ends on everyone's table. */
+export async function sit(page: Page, name: string) {
+  await done(page).click();
+  await sheet(page).locator('input[type="text"]').fill(name);
+  await sheet(page).getByRole("button", { name: /^(入座|Take a seat)$/ }).click();
+  await expect(page.locator(".everyone")).toBeVisible();
+}
+/** From everyone's table back to my times. */
+export async function edit(page: Page) {
+  await page.getByRole("button", { name: /^(改|填)我的时间$|^(Edit|Add) my times$/ }).first().click();
+  await expect(page.locator(".fill")).toBeVisible();
+}
+/** Open one of the host's tools. */
+export async function manage(page: Page, name: string | RegExp) {
+  await page.getByRole("button", { name: /^(管理|Manage)$/ }).click();
+  await sheet(page).getByRole("button", { name }).click();
 }
 
 /**
@@ -65,6 +140,8 @@ export async function join(page: Page, url: string, name: string): Promise<void>
 export const catchCopies = (page: Page) =>
   page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => void ((window as unknown as { copied: string }).copied = text) } });
+    // a phone that can share would open its own sheet: these tests read what is copied
+    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
   });
 export const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied?: string }).copied);
 
@@ -73,29 +150,20 @@ export const WECHAT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
 export const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
 export const calendarFile = (code: string) => `/when/api/e/${code}/calendar.ics`;
 
-/** The page has saved this phone's answers. */
-export const saved = (page: Page) => expect(page.locator(".status")).toHaveAttribute("data-state", "saved");
-/**
- * Where a slot sits in the grid of a gathering asked by the period, as every new one is: five to
- * a day (凌晨, 早上, 中午, 下午, 晚上), along each day and then down the days. For `cell`.
- */
-const PERIOD = { dawn: 0, morning: 1, noon: 2, afternoon: 3, eve: 4 } as const;
-export const at = (row: number, part: keyof typeof PERIOD) => row * 5 + PERIOD[part];
-/** The n-th slot of the grid, counting along each day and then down the days. */
-export const cell = (page: Page, n: number) => page.locator(".grid .cell").nth(n);
-
 /** Close the contexts made with phone(), including when a check failed. */
 export const closePhones = (browser: Browser) => Promise.all(browser.contexts().map((context) => context.close()));
 
-/** Read the whole visible result at once, so a convergence check has one deadline per phone. */
-export const everyone = (page: Page) => page.evaluate(() => ({
-  counts: [...document.querySelectorAll(".grid-all .cell")].map((el) => ({
-    yes: el.querySelector("b")?.textContent ?? "",
-    maybe: el.querySelector("small")?.textContent ?? "",
-  })),
-  best: [...document.querySelectorAll(".best-what")].map((el) => ({
-    slot: el.querySelector("b")?.textContent ?? "",
-    // the page keeps a number with what it counts ("2 个有空") with a no-break space
-    reason: (el.querySelector("span")?.textContent ?? "").replace(/\u00a0/g, " "),
-  })),
-}));
+/** Nothing on the page is wider than the phone. */
+export const fits = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+/** Every button in view can be pressed with a thumb: 44 high or more. */
+export async function thumbs(page: Page) {
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll("button, a[href]")]
+      .filter((el) => !el.closest("[aria-hidden=true], .wx-credit") && el.getClientRects().length > 0)
+      .map((el) => ({ el, box: el.getBoundingClientRect(), hit: getComputedStyle(el, "::after") }))
+      // a small mark may have a larger place to tap round it
+      .filter(({ box, hit }) => box.height > 0 && box.height < 43.5 && !(hit.content !== "none" && hit.position === "absolute" && parseFloat(hit.height) >= 43.5))
+      .map(({ el, box }) => `${el.className}: ${el.textContent} (${Math.round(box.height)})`),
+  );
+  expect(small).toEqual([]);
+}

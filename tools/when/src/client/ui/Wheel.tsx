@@ -67,7 +67,10 @@ export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activit
     }
   }, [front]);
 
+  /** where it is turning to, or stands */
+  const going = useRef(pos.current);
   const spin = (to: number) => {
+    going.current = to;
     cancelAnimationFrame(frame.current);
     if (still()) {
       pos.current = to;
@@ -186,7 +189,8 @@ export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activit
         if (!by) return;
         e.preventDefault();
         byHand.current = true;
-        const to = said.current + by;
+        // pressed again before it has got there: one further than where it's going
+        const to = going.current + by;
         spin(to);
         requestAnimationFrame(() => dishes.current.get(to)?.focus({ preventScroll: true }));
       }}

@@ -3,7 +3,7 @@
 // turntable turning with the finger, and people get up and sit down as the time changes. The
 // swiping is the browser's own scrolling, so it can be caught, reversed and flicked like any other.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { Activity } from "../../engine";
 import { t } from "../i18n";
 import { seatAt, seatPlan, VIEW } from "../seats";
@@ -46,10 +46,15 @@ export function Hero({ times, at, onAt, guests, mine, activity, sitDown, onGuest
     addEventListener("resize", keep);
     return () => removeEventListener("resize", keep);
   }, [at]);
-  // fewer times than before, and the one shown isn't there any more
-  useEffect(() => {
-    if (at > times.length - 1) onAt(Math.max(0, times.length - 1));
-  }, [times.length]);
+  // Answers came in and the best times are others now. Whoever was looking at the best still is;
+  // whoever had gone on to another time stays with that one, wherever it comes now.
+  const shown = useRef(times[at]?.key);
+  useLayoutEffect(() => {
+    const now = at === 0 ? 0 : Math.max(0, times.findIndex((time) => time.key === shown.current));
+    if (now !== at) onAt(now);
+    if (track.current) track.current.scrollLeft = now * track.current.clientWidth;
+  }, [times.map((time) => time.key).join()]);
+  useEffect(() => void (shown.current = times[at]?.key));
 
   /** The pages lie over the table, so a swipe anywhere moves them: a tap on a person is worked out from where it is. */
   const tapped = (e: MouseEvent) => {
@@ -66,9 +71,12 @@ export function Hero({ times, at, onAt, guests, mine, activity, sitDown, onGuest
         <RoundTable guests={guests} mine={mine} activity={activity} label={times[at]?.label ?? ""} susan={susan} sitDown={sitDown} />
       </div>
       <div class="hero-track" ref={track} onScroll={scrolled} onClick={tapped}>
+        {/* a page is a place, not a time: the browser keeps to the element it stands on when they change places */}
         {times.map((time, i) => (
-          <div class="hero-page" key={time.key} aria-hidden={i === at ? undefined : "true"}>
-            {time.head}
+          <div class="hero-page" key={i} aria-hidden={i === at ? undefined : "true"}>
+            <div class="hero-head" key={time.key}>
+              {time.head}
+            </div>
           </div>
         ))}
       </div>

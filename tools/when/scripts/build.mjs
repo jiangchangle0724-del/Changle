@@ -30,8 +30,9 @@ await writeFile(`${out}/licences.txt`, `约时间 · When Works: third-party fon
 // other apps fetch by name (the icon, a link's picture) is looked at again after a day.
 await writeFile("dist/client/_headers", "/when/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n/when/share/*\n  Cache-Control: public, max-age=86400\n  X-Content-Type-Options: nosniff\n");
 
-const css = async () =>
-  (await Promise.all(["fonts/fonts.css", "tokens.css", "styles.css", "styles/grid.css", "styles/table.css", "styles/home.css", "styles/event.css"].map((file) => readFile(`src/client/${file}`, "utf8")))).join("\n");
+// the stylesheets, in this order, as one (tests/design.test.ts reads the same list)
+const sheets = JSON.parse(await readFile("src/client/styles/order.json", "utf8"));
+const css = async () => (await Promise.all(sheets.map((file) => readFile(`src/client/${file}`, "utf8")))).join("\n");
 
 async function page(js, cssName) {
   const html = await readFile("src/client/index.html", "utf8");

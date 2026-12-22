@@ -112,6 +112,16 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const [only, setOnly] = useState<ReadonlySet<string>>(new Set());
   /** who has just joined from this phone: they take their seat when the table comes into view */
   const [sitDown, setSitDown] = useState<string | null>(null);
+  // this phone's first answer here, whichever way it was saved (a name given now, or known from before)
+  const had = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    if (had.current === false && g.me) {
+      track("join");
+      setSitDown("me");
+    }
+    had.current = !!g.me;
+  }, [state === undefined, g.me?.id]);
   const [filled, setFilled] = useState<{ row: Row; slots: SlotKey[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const title = useRef<HTMLElement>(null);
@@ -238,14 +248,11 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
   /** "Done": what was tapped is saved under a name (asked for now, if there isn't one), and the table comes up with me at it. */
   const finish = async (as: string) => {
-    const joining = !g.me;
     setBusy(true);
     const ok = await g.nameMe(as);
     setBusy(false);
     if (!ok) return;
-    if (joining) track("join");
     setOpen(null);
-    setSitDown("me");
     if (!wide) go("all");
   };
   const doneFilling = () => {

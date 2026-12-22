@@ -1,11 +1,18 @@
 // The pages follow changle.ca's design rules (docs/DESIGN.md in the repository): the same tokens
-// as the site, night colors, and no color or type size written out in the stylesheet.
+// as the site, and no color, type size or timing written out in the stylesheets. The page itself is
+// bright since 2026-12-21: games are the night, tools are the day kitchen (Steve, 2026-12-12).
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const here = (path: string) => new URL(path, import.meta.url);
-const styles = readFileSync(here("../src/client/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const sheets: string[] = JSON.parse(readFileSync(here("../src/client/styles/order.json"), "utf8"));
+/** This tool's own: all but the fonts and the site's tokens. */
+const styles = sheets
+  .slice(2)
+  .map((file) => readFileSync(here(`../src/client/${file}`), "utf8"))
+  .join("\n")
+  .replace(/\/\*[\s\S]*?\*\//g, "");
 const siteTokens = here("../../../site/src/styles/tokens.css");
 
 test("the tokens are the site's own, unchanged", { skip: !existsSync(siteTokens) && "the site isn't beside this tool" }, () => {
@@ -34,8 +41,9 @@ test("this is a tool: its light is the tools' amber", () => {
 });
 
 test("corners, shadows and timings come from the tokens", () => {
-  const shadows = [...styles.matchAll(/box-shadow:\s*([^;]+);/g)].map((m) => m[1].trim()).filter((value) => value !== "none" && !/^var\(--(shadow-[a-z]+|glow)\)$/.test(value) && !/^inset 0 0 0 [12]px var\(--[a-z0-9-]+\)$/.test(value));
-  assert.deepEqual(shadows, [], "shadows use --shadow-* (an inset ring of a token color is fine)");
+  const shadows = [...styles.matchAll(/box-shadow:\s*([^;]+);/g)].map((m) => m[1].trim())
+    .filter((value) => value !== "none" && !/^var\(--(shadow-[a-z]+|glow)\)$/.test(value) && !/^inset 0 0 0 [1-3]px var\(--[a-z0-9-]+\)$/.test(value) && value !== "0 0 0 100vmax var(--table)");
+  assert.deepEqual(shadows, [], "shadows use --shadow-* (an inset ring of a token color is fine, and the table's amber running to the window's edges)");
   const times = styles.match(/\b\d+(\.\d+)?m?s\b/g) ?? [];
   assert.deepEqual(times, [], "durations use --dur-*");
 });

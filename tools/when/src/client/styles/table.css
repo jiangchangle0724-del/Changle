@@ -168,6 +168,13 @@
   scroll-snap-stop: always;
   text-align: center;
 }
+/* the words over the table; another time in their place comes up from under the old one */
+.hero-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: rise var(--dur-emphasis) var(--ease-out);
+}
 .hero-kick {
   color: var(--color-text-2);
   font-size: var(--text-sm);
