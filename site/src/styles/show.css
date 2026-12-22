@@ -137,6 +137,31 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (the top middle is this show's: the TV's own line about full screen or sound waits in the corner, under the heading while everyone writes, and is only its icon where a prompt or the golden mic needs the room) */
+html.tv-mode:has(.pn-stage) .tv-gate:not(.is-lobby) {
+  top: 28px;
+  right: auto;
+  left: 32px;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  font-size: 18px;
+}
+html.tv-mode:has(.pn-back:not([hidden])) .tv-gate:not(.is-lobby) {
+  top: 128px;
+  left: 440px;
+}
+html.tv-mode:has(.pn-stage[data-lit="1"], .pn-end.is-open) .tv-gate:not(.is-lobby) {
+  top: 22px;
+  left: 22px;
+  gap: 0;
+  justify-content: center;
+  width: 56px;
+  min-height: 56px;
+  padding: 0;
+  font-size: 0;
+  animation: none;
+}
 .is-tv .pn-bubble {
   max-width: 1160px;
   padding: 18px 44px 20px;
@@ -305,8 +330,17 @@ button.pn-band:focus-visible {
   opacity: 0.6;
 }
 .pn-bit {
+  position: relative;
   display: inline-block;
   white-space: pre-wrap;
+}
+/* (a line ends between words, show/words.ts: an answer's are kept whole, a prompt's have the places marked) */
+.pn-whole {
+  white-space: nowrap;
+}
+.pn-soft {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 /* (who wrote it is read over the sticker) */
@@ -352,7 +386,7 @@ button.pn-band:focus-visible {
 }
 .pn-name {
   position: absolute;
-  bottom: 20px;
+  bottom: var(--name-up, 20px);
   left: calc(100% + 2px);
   display: grid;
   justify-items: start;
@@ -386,6 +420,13 @@ button.pn-band:focus-visible {
 }
 .pn-pts i {
   font-style: normal;
+}
+.pn-duel[data-short="1"] .pn-name b {
+  padding: 2px 10px;
+  font-size: var(--text-sm);
+}
+.pn-duel[data-short="1"] .pn-pts {
+  font-size: var(--text-lg);
 }
 .is-tv .pn-name,
 .is-tv .pn-act[data-slot="1"] .pn-name {
@@ -562,7 +603,7 @@ button.pn-band:focus-visible {
 /* the shared phone's: something to pull the line by */
 .pn-line > .pn-call.is-grip {
   gap: 6px;
-  height: 52px;
+  height: var(--grip, 52px);
   padding: 0 18px;
   font-size: var(--text-lg);
   pointer-events: auto;
@@ -603,6 +644,10 @@ button.pn-band:focus-visible {
   max-width: none;
   height: auto;
   filter: drop-shadow(0 14px 22px color-mix(in oklab, var(--night) 50%, transparent));
+}
+/* (a short phone: the answer it is for stays the larger of the two) */
+.pn-duel[data-short="1"]:not(.is-wide) .pn-word {
+  width: min(74cqw, 32cqh);
 }
 .is-tv .pn-word {
   width: 600px;
@@ -1047,6 +1092,7 @@ button.pn-row:active .pn-row-fill::after {
   color: var(--stop);
 }
 .pn-writers {
+  --w: 76px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -1056,7 +1102,6 @@ button.pn-row:active .pn-row-fill::after {
   list-style: none;
 }
 .pn-writer {
-  --w: 76px;
   display: grid;
   justify-items: center;
   gap: 6px;
@@ -1079,9 +1124,6 @@ button.pn-row:active .pn-row-fill::after {
 }
 .pn-back.is-tight .pn-clock {
   font-size: var(--text-xl);
-}
-.pn-back.is-tight .pn-writer {
-  --w: 66px;
 }
 /* what they are saying: dots while they write; once it's in, words blacked out */
 .pn-said {
@@ -2153,6 +2195,12 @@ button.pn-row:active .pn-row-fill::after {
     min-height: var(--tap);
     padding-block: 7px;
   }
+  .pn-in-bubble strong {
+    font-size: var(--text-lg);
+  }
+  .pn-out textarea {
+    min-height: 42px;
+  }
 }
 
 /* what you sent */
@@ -2413,7 +2461,7 @@ button.pn-row:active .pn-row-fill::after {
 /* the host's: how the table plays it, until the first prompt has been played */
 .pn-foot.is-early {
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 .pn-how {
   display: flex;
