@@ -999,7 +999,7 @@ export function useSweep(actors: { pid: string }[], on: boolean, key: string): s
  * every card turns over; the stars count up and the best actor takes the trophy. `quick`: a thumb held
  * for it already had the drum. `children`: what comes after (who's on next), once it's all out.
  */
-export function Reveal({ v, actors, me, face, nameOf, quick, children }: { v: DramaView; actors: Actor[]; me?: string; face: Face; nameOf?: (pid: string) => string; quick?: boolean; children?: ReactNode }) {
+export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: { v: DramaView; actors: Actor[]; me?: string; face: Face; nameOf?: (pid: string) => string; quick?: boolean; paper?: ReactNode; children?: ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const r = v.result!;
@@ -1053,6 +1053,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, children }: { v: Dr
           <div className={`dm-spot-culprit ${step >= 1 && v.mode === "show" && !options ? "is-on" : ""}`} aria-hidden="true" />
           <Cast actors={actors} culprit={step >= 1 && v.mode === "show" && !options ? r.culprit : null} best={step >= 3 ? r.best : []} moods={revealMoods(v, step)} speaking={swept} talking={false} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} />
         </Backdrop>
+        {paper}
       </div>
       <div className="dm-verdict" data-step={step}>
         {step === 0 && !(r.quiet && v.mode === "read") ? (
