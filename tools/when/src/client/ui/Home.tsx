@@ -205,7 +205,7 @@ export function Home() {
 
   const long = [...title].reduce((sum, ch) => sum + ((ch.codePointAt(0) ?? 0) >= 0x2e80 ? 2 : 1.1), 0);
   return (
-    <form class="page home" onSubmit={make} noValidate>
+    <form class="page home" data-been={recent.length > 0 ? "" : undefined} onSubmit={make} noValidate>
       <TopBar title={t("brand")} back="/tools" backLabel={t("backToTools")} />
       {recent.length > 0 && (
         <nav class="mine" aria-label={t("recentTitle")}>
@@ -303,11 +303,14 @@ export function Home() {
         </div>
       </div>
       <div class="home-go">
-        <ol class="steps" aria-label={t("stepsLabel")}>
-          <li aria-current="step">{t("step1")}</li>
-          <li>{t("step2")}</li>
-          <li>{t("step3")}</li>
-        </ol>
+        {/* how it goes, for someone who hasn't been here before; the others have the room for their days */}
+        {recent.length === 0 && (
+          <ol class="steps" aria-label={t("stepsLabel")}>
+            <li aria-current="step">{t("step1")}</li>
+            <li>{t("step2")}</li>
+            <li>{t("step3")}</li>
+          </ol>
+        )}
         {problem && (
           <p class="problem" role="alert">
             {t(problem)}

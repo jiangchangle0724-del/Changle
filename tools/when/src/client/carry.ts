@@ -59,6 +59,8 @@ const oneLine = (el: Element | null): Element | null => (el && el.getBoundingCli
 /** What the page left was about, for the next to know whether the same thing stands there: a dish turns into itself, words into the same words. `code`: the gathering it was. */
 type Left = { code?: string; title: string };
 const LEFT = "when.left";
+/** Twice what a crossing takes and more. */
+const LONGEST_MS = 1200;
 const sameDish = (left: Left | null, title: string): boolean => !left || activityOf(left.title) === activityOf(title);
 const sameWords = (left: Left | null, title: string): boolean => !left || left.title === title;
 
@@ -143,8 +145,8 @@ let crossing: Promise<unknown> | null = null;
 let see: (carried: boolean) => void;
 /** Known just before this page's first frame: whether things were carried across to it. Nothing on it makes an entrance of its own then. */
 export const seen = new Promise<boolean>((resolve) => (see = resolve));
-/** Once they have landed; at once when nothing was carried. */
-export const landed = (): Promise<unknown> => seen.then(() => crossing);
+/** Once they have landed; at once when nothing was carried, and in any case before long: what comes after mustn't hang on a browser. */
+export const landed = (): Promise<unknown> => seen.then(() => crossing && Promise.race([crossing, new Promise((late) => setTimeout(late, LONGEST_MS))]));
 
 /** Called once, before the page is drawn. */
 export function carry(): void {

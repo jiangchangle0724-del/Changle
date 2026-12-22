@@ -119,7 +119,9 @@ makes the page, the pictures people send on and the link previews.
 **The home page** makes a gathering without typing a word: turn the table to what it's for (or tap the
 title and write one), and send it. This weekend has its plates already; next weekend, both weeks or any
 other days are a tap or a swipe over the calendar. A title that names days ("下周末去徒步", "Badminton
-before Dec 20") moves the plates there by itself, and says so (`daysSaid` in `sentence.ts`). Under "more"
+before Dec 20") moves the plates there by itself, and says so (`daysSaid` in `sentence.ts`). The line
+that says how it goes, in three steps, is for someone who hasn't been here; the others have its room for
+their days. Under "more"
 is whether to ask by the period or the day, and, once this phone has hosted one, the same people as
 last time (`crewOf`; kept only in that phone's browser, `when.crews`, the three newest for 60 days). At
 the top are the gatherings this phone knows, and how those without a time stand now: how many more have

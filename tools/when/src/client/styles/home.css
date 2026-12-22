@@ -450,6 +450,12 @@
 .home-go .fine {
   color: inherit;
 }
+/* someone who has been here knows: on a low screen the days need the room more */
+@media (max-height: 660px) {
+  .home[data-been] .home-go .fine {
+    display: none;
+  }
+}
 .home .bar {
   position: relative;
 }
