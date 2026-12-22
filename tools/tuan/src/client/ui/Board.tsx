@@ -14,7 +14,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BoardPage } from "../../api";
 import { BASE } from "../../base";
-import { billOf, bookingClock, bookingDays, bookingPrice, dayNow, freePlaces, heldBy, hoursOn, markOf, momentOf, moveBooking as moveRule, openAt, readOwnBooking, roomOf, spareNow, standing, startTimes, stretchOf, usualLength, type Booking, type BookingKind, type BookingMove, type BookingPlan, type BookingUnit, type Held } from "../../engine/booking";
+import { billOf, bookingClock, bookingDays, bookingPrice, dayNow, freePlaces, heldBy, hoursOn, labelOf, markOf, momentOf, moveBooking as moveRule, openAt, readOwnBooking, roomOf, spareNow, standing, startTimes, stretchOf, usualLength, type Booking, type BookingKind, type BookingMove, type BookingPlan, type Held } from "../../engine/booking";
 import { due, floorNow, spotsOf, stateOf, type Spot, type SpotState } from "../../engine/floor";
 import { can } from "../../engine/helpers";
 import { moveWaiter, noWait, readWaiter, turnsNow, waitingFor, type LineMove, type Waiter } from "../../engine/line";
@@ -28,7 +28,7 @@ import { slotDayWords, t, type Key } from "../i18n";
 import { lookingAt } from "../look";
 import { replaceAddress } from "../nav";
 import { LinePart, NextUp, WaiterCard, WaiterForm } from "./BoardLine";
-import { minutesPast, Person, placeName, running, whoOf } from "./BoardParts";
+import { minutesPast, Person, placeOf, running, whoOf } from "./BoardParts";
 import { Facts, longText, unitCount, useClock, whenIn, whenShort } from "./BookCard";
 import { brandStyle, IconDown, IconNext, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { Columns, FloorBar, useWide } from "./Desk";
@@ -49,7 +49,7 @@ const EARLY = 2 * HOUR;
 /** "1 小时 24 分" */
 const spanText = (minutes: number): string => (minutes < 60 ? t("longMinutes", { n: minutes }) : minutes % 60 ? `${t("longHours", { n: Math.floor(minutes / 60) })} ${t("longMinutes", { n: minutes % 60 })}` : t("longHours", { n: minutes / 60 }));
 /** "中式八球 3 号台" */
-const whereOf = (one: Booking, unit: BookingUnit): string => `${one.what} ${placeName(unit, one.place)}`;
+const whereOf = (one: Booking, plan: BookingPlan): string => `${one.what} ${placeOf(plan, one.kind, one.place)}`;
 
 const heldIn = (bookings: readonly Booking[], now: number, but = ""): Held[] => bookings.filter((one) => one.code !== but).map((one) => heldBy(one, now)).filter((one): one is Held => one !== null);
 
@@ -338,13 +338,13 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
     const got = await act(one, { do: "here" });
     if (!got) return;
     onOpen(null);
-    undoable(t("bdCameSaid", { name: whoOf(one), place: placeName(plan.unit, got.place) }), got);
+    undoable(t("bdCameSaid", { name: whoOf(one), place: placeOf(plan, got.kind, got.place) }), got);
   };
   const start = async (kind: BookingKind, place: number, minutes: number | null) => {
     const got = await add({ key: newKey(), kind: kind.id, place, walkin: true, minutes });
     if (!got) return;
     onOpen(null);
-    undoable(t(plan.unit === "table" ? "bdOpenedTable" : "bdOpened", { place: placeName(plan.unit, place) }), got, { do: "cancel" });
+    undoable(t(plan.unit === "table" ? "bdOpenedTable" : "bdOpened", { place: placeOf(plan, got.kind, place) }), got, { do: "cancel" });
   };
   const drop = async (one: Booking, move: "noshow" | "cancel") => {
     const got = await act(one, { do: move });
@@ -372,7 +372,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
     const sat: Waiter = { ...one, status: "seated", calledAt: null };
     putWaiter(sat);
     onOpen(null);
-    say({ text: t("blSeatedSaid", { n: one.no, place: placeName(plan.unit, got.place) }), label: t("bdUndo"), run: () => (say(null), void act(got, { do: "cancel" }).then((gone) => gone && lineAct(sat, "back"))) });
+    say({ text: t("blSeatedSaid", { n: one.no, place: placeOf(plan, got.kind, got.place) }), label: t("bdUndo"), run: () => (say(null), void act(got, { do: "cancel" }).then((gone) => gone && lineAct(sat, "back"))) });
   };
 
   /** What the sheet over the board holds: a free table, a booking (or the bill of one done), where to move one, or a new one to write down. */
@@ -388,7 +388,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
       if (!spot || spot.here) return null;
       // (someone waiting for one like it: whoever's been called, else the first in line)
       const first = spot.kind && line.filter((one) => one.status === "called" && one.kind === spot.kind!.id).sort((a, b) => a.no - b.no).concat(waitingFor(plan, spot.kind.id, line))[0];
-      return { title: [spot.kind?.name, placeName(plan.unit, spot.place)].filter(Boolean).join(" · "), body: <>{first && <NextUp one={first} act={t("blSeat")} busy={busy} onAct={() => void seatAt(first, spot.place)} />}<FreeSpot key={`${what.kind}/${what.place}`} spot={spot} plan={plan} now={now} busy={busy} onStart={start} onAdd={() => onOpen({ what: "add", kind: spot.kind?.id, place: spot.place })} /></> };
+      return { title: [spot.kind?.name, placeOf(plan, what.kind, spot.place)].filter(Boolean).join(" · "), body: <>{first && <NextUp one={first} act={t("blSeat")} busy={busy} onAct={() => void seatAt(first, spot.place)} />}<FreeSpot key={`${what.kind}/${what.place}`} spot={spot} plan={plan} now={now} busy={busy} onStart={start} onAdd={() => onOpen({ what: "add", kind: spot.kind?.id, place: spot.place })} /></> };
     }
     if (what.what === "join")
       return {
@@ -413,7 +413,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
         body: (
           <div class="stack">
             <p class="hint">{free.length ? t("blSeatHint", { what: one.what }) : t("bdNoneFree")}</p>
-            <Places plan={plan} count={room.count} free={free} busy={busy} onPick={(place) => void seatAt(one, place)} />
+            <Places plan={plan} kind={one.kind} count={room.count} free={free} busy={busy} onPick={(place) => void seatAt(one, place)} />
           </div>
         ),
       };
@@ -422,7 +422,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
     if (!one) return null;
     const kind = plan.kinds.find((each) => each.id === one.kind) ?? null;
     const room = kind ? roomOf(plan, kind) : { kind: one.kind, count: one.place };
-    const title = `${one.what} · ${placeName(plan.unit, one.place)}`;
+    const title = `${one.what} · ${placeOf(plan, one.kind, one.place)}`;
     if (what.what === "swap") {
       const from = what.here || one.status === "here" ? now : one.at;
       const until = what.here || one.status === "here" ? now + MINUTE : one.end;
@@ -431,10 +431,11 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
         title: t("bdSwapTitle", { name: whoOf(one) }),
         body: (
           <div class="stack">
-            {what.here && <p>{t("bdTaken", { place: placeName(plan.unit, one.place) })}</p>}
+            {what.here && <p>{t("bdTaken", { place: placeOf(plan, one.kind, one.place) })}</p>}
             {free.length === 0 && <p class="hint">{t("bdNoneFree")}</p>}
             <Places
               plan={plan}
+              kind={one.kind}
               count={room.count}
               free={free}
               on={one.place}
@@ -443,7 +444,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
                 const got = await act(one, what.here ? { do: "here", place } : { do: "place", place });
                 if (!got) return;
                 onOpen(null);
-                say({ text: t(what.here ? "bdCameSaid" : "bdSwapped", { name: whoOf(one), place: placeName(plan.unit, got.place) }) });
+                say({ text: t(what.here ? "bdCameSaid" : "bdSwapped", { name: whoOf(one), place: placeOf(plan, got.kind, got.place) }) });
               }}
             />
           </div>
@@ -576,7 +577,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
             )}
             <div class="board-tiles" data-unit={plan.unit}>
               {spots.map((spot, n) => (
-                <Tile key={spot.place} spot={spot} state={states[at][n]} unit={plan.unit} now={now} until={stretch.until} onOpen={() => onOpen(spot.here ? { what: "booking", code: spot.here.code } : states[at][n] === "free" ? { what: "spot", kind: kind?.id ?? null, place: spot.place } : { what: "booking", code: spot.next!.code })} />
+                <Tile key={spot.place} spot={spot} state={states[at][n]} plan={plan} now={now} until={stretch.until} onOpen={() => onOpen(spot.here ? { what: "booking", code: spot.here.code } : states[at][n] === "free" ? { what: "spot", kind: kind?.id ?? null, place: spot.place } : { what: "booking", code: spot.next!.code })} />
               ))}
             </div>
           </section>
@@ -661,12 +662,12 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
 }
 
 /** Every place of a kind, the free ones to be picked. `on`: the one it's at already. */
-function Places({ plan, count, free, on, busy, onPick }: { plan: BookingPlan; count: number; free: readonly number[]; on?: number; busy: boolean; onPick: (place: number) => void }) {
+function Places({ plan, kind, count, free, on, busy, onPick }: { plan: BookingPlan; kind: string; count: number; free: readonly number[]; on?: number; busy: boolean; onPick: (place: number) => void }) {
   return (
     <div class="board-places">
       {Array.from({ length: count }, (_, at) => at + 1).map((place) => (
         <button type="button" key={place} class="slot" aria-pressed={on === undefined ? undefined : place === on} disabled={busy || !free.includes(place)} onClick={() => onPick(place)}>
-          {placeName(plan.unit, place)}
+          {placeOf(plan, kind, place)}
         </button>
       ))}
     </div>
@@ -705,7 +706,7 @@ function BoardDays({ days, day, today, onPick }: { days: BoardPage["days"]; day:
 }
 
 /** A table, seen from above: its number, and what it's doing. */
-function Tile({ spot, state, unit, now, until, onOpen }: { spot: Spot; state: SpotState; unit: BookingUnit; now: number; /** the day's end: who's next after it isn't said */ until: number; onOpen: () => void }) {
+function Tile({ spot, state, plan, now, until, onOpen }: { spot: Spot; state: SpotState; plan: BookingPlan; now: number; /** the day's end: who's next after it isn't said */ until: number; onOpen: () => void }) {
   const { here, next } = spot;
   const bill = here && billOf(here, now);
   const main = here ? running(now - (here.hereAt ?? here.at)) : state === "free" ? t("bdTileFree") : clockOf(next!.at);
@@ -713,10 +714,10 @@ function Tile({ spot, state, unit, now, until, onOpen }: { spot: Spot; state: Sp
   return (
     <button type="button" class="board-tile" data-state={state} onClick={onOpen}>
       <span class="tile-n" aria-hidden="true">
-        {spot.place}
+        {labelOf(plan, spot.kind?.id ?? null, spot.place)}
       </span>
       <span class="hidden-words">
-        {placeName(unit, spot.place)} {here && t("bdInUse")}{" "}
+        {placeOf(plan, spot.kind?.id ?? null, spot.place)} {here && t("bdInUse")}{" "}
       </span>
       <strong class="tile-main">{main}</strong>
       <span class="tile-more">{more}</span>
@@ -736,7 +737,7 @@ function Minding({ one, plan, now, busy, onOpen, onCame, onDrop, onYes }: { one:
         <strong class="minding-time">{asks ? whenShort(one.at, now) : clockOf(one.at)}</strong>
         <span>
           <strong>{whoOf(one)}</strong>
-          <Facts class={late ? "problem" : "hint"} parts={[late ? t("bdLate", { n: minutesPast(one.at, now) }) : !asks && t("bdIn", { n: Math.max(1, Math.round((one.at - now) / MINUTE)) }), asks ? one.what : whereOf(one, plan.unit), asks && one.people > 0 && t("bookPeopleN", { n: one.people })]} />
+          <Facts class={late ? "problem" : "hint"} parts={[late ? t("bdLate", { n: minutesPast(one.at, now) }) : !asks && t("bdIn", { n: Math.max(1, Math.round((one.at - now) / MINUTE)) }), asks ? one.what : whereOf(one, plan), asks && one.people > 0 && t("bookPeopleN", { n: one.people })]} />
         </span>
       </button>
       <div class="minding-acts">
@@ -767,7 +768,7 @@ function DayList({ plan, bookings, now, money: sums, onOpen }: { plan: BookingPl
           <strong class="minding-time">{clockOf(one.at)}</strong>
           <span>
             <strong>{whoOf(one)}</strong>
-            <Facts parts={[whereOf(one, plan.unit), one.people > 0 && t("bookPeopleN", { n: one.people }), bill ? spanText(bill.minutes) : !one.loose && longText(Math.round((one.end - one.at) / MINUTE))]} />
+            <Facts parts={[whereOf(one, plan), one.people > 0 && t("bookPeopleN", { n: one.people }), bill ? spanText(bill.minutes) : !one.loose && longText(Math.round((one.end - one.at) / MINUTE))]} />
           </span>
           {/* (booked and still to come is how most of them are: only the others say how they stand) */}
           {one.status !== "confirmed" && <span class={statusChip(one)}>{bill?.amount != null ? plainDollars(bill.amount) : t(STATUS_WORDS[one.status])}</span>}
@@ -830,12 +831,12 @@ function Timeline({ plan, day, bookings, now, groups, onOpen, onAdd }: { plan: B
           {kind && <h2 class="time-kind">{kind.name}</h2>}
           {spots.map(({ place: n, room }) => (
             <div class="time-row" key={n}>
-              <span class="time-place">{n}</span>
+              <span class="time-place">{labelOf(plan, kind?.id ?? null, n)}</span>
               <div class="time-lane">
                 <button
                   type="button"
                   class="time-empty"
-                  aria-label={t("bdAddAt", { place: [kind?.name, placeName(plan.unit, n)].filter(Boolean).join(" ") })}
+                  aria-label={t("bdAddAt", { place: [kind?.name, placeOf(plan, kind?.id ?? null, n)].filter(Boolean).join(" ") })}
                   onClick={(event) => {
                     const lane = event.currentTarget.getBoundingClientRect();
                     // (tapped with a finger: the half hour under it; with a key: the next one from now)
@@ -982,7 +983,7 @@ function Coming({ one, plan, color, now, busy, onSwap, onRetime, onDrop, onBack 
         </span>
         <div class="fact">
           <strong class="ticket-time">{bookingClock(one.at, one.end)}</strong>
-          <p>{whereOf(one, plan.unit)}</p>
+          <p>{whereOf(one, plan)}</p>
           <Facts parts={[t(one.source === "online" ? "bdOnline" : "bdByShop"), price !== null && t("bdAbout", { m: plainDollars(price) }), one.code.length === 6 && one.code]} />
         </div>
       </div>
@@ -1096,7 +1097,7 @@ function AddForm({ page, plan, now, held, asked, moving = false, busy, stale, on
               <option value="">{t("bdAuto")}</option>
               {Array.from({ length: room.count }, (_, n) => (
                 <option key={n} value={n + 1}>
-                  {placeName(plan.unit, n + 1)}
+                  {placeOf(plan, kind.id, n + 1)}
                 </option>
               ))}
             </select>

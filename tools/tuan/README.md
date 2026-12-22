@@ -747,7 +747,9 @@ in `shops.booking`; the bookings in their own table, `migrations/0070_bookings.s
 `src/server/bookings.ts`). Each booking holds one of its kind, so a time is full only once every one
 is taken; the table it's put at is the one that fits best, and the shop may move it. Where every kind
 is done at the same chairs (美甲: whoever is free does any of them), the plan says how many chairs
-there are (`shared`) and the kinds are full together. Two that stand never hold one place at one
+there are (`shared`) and the kinds are full together. A hall whose tables have numbers of
+their own painted on them, or a KTV with a room 301, types them once (`labels`, T88: "7-12", "A1 A2 A5";
+`readLabels`, `labelOf`), and the board, its words and the wall say those. Two that stand never hold one place at one
 time: that's checked in the same statement that writes it. The site takes no money: it says about
 what it comes to, and people pay there.
 
@@ -805,7 +807,8 @@ calls them in (`src/engine/line.ts`; `migrations/0073_line.sql`; `src/server/lin
   (`turnsNow`); a table just closed offers it in its bill, and a free one in its sheet. 帮客人取号 writes
   down someone with no phone in hand. 发短信 opens the phone's own messages with the words written.
   It rings for a new number, and the shop's phones hear of one.
-  On a tablet or a computer (900 px and wider) whoever waits stands beside the tables.
+  On a tablet or a computer (900 px and wider) whoever waits stands beside the tables; on a phone, where the
+  tables come under the line, only the next three are over them, and the rest a tap away.
 * **An example shop** plays along: the kind it has the fewest of is always taken (`fullKind`), two
   people wait for it, and a visitor's number is called after some seventeen seconds. Visitors' numbers
   go after seven days.

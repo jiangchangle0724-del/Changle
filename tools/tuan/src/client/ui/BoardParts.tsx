@@ -1,13 +1,14 @@
 // What the shop's board (Board.tsx) and the line on it (BoardLine.tsx) both say things with: which table,
 // how long ago, and who it is.
-import type { Booking, BookingUnit } from "../../engine/booking";
+import { labelOf, type Booking, type BookingPlan, type BookingUnit } from "../../engine/booking";
 import { phoneText } from "../../engine/phone";
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { Facts } from "./BookCard";
 import { IconPhone } from "./icons-my";
 
-/** "3 号台", "Room 3" */
-export const placeName = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "placeDesk" : unit === "room" ? "placeRoom" : unit === "court" ? "placeCourt" : unit === "seat" ? "placeSeat" : "placeTable", { n });
+const PLACES: Record<BookingUnit, Key> = { table: "placeTable", desk: "placeDesk", room: "placeRoom", court: "placeCourt", seat: "placeSeat" };
+/** One of a shop's places by the number that's on it: "3 号台", "Room 301" */
+export const placeOf = (plan: BookingPlan, kind: string | null, place: number): string => t(PLACES[plan.unit], { n: labelOf(plan, kind, place) });
 export const minutesPast = (since: number, now: number): number => Math.max(1, Math.round((now - since) / 60_000));
 
 /** How long since, as a clock runs: "1:24" */

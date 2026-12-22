@@ -7,7 +7,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { BookingSetup } from "../../api";
 import { BASE } from "../../base";
-import { BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingUnit, type PlanError } from "../../engine/booking";
+import { fitLabels, readLabels, BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingUnit, type PlanError } from "../../engine/booking";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, getShop } from "../api";
 import { getBookSetup, saveBookSetup } from "../api-book";
@@ -303,7 +303,7 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
               <button type="button" class="board-row" onClick={() => setEditing(one.id)}>
                 <span>
                   <strong>{one.name || t("bsNoName")}</strong>
-                  <Facts parts={[plan.shared ? "" : unitCount(plan.unit, one.count), one.minutes !== null ? longText(one.minutes) : "", one.price !== null ? priceLine(one) : t("bsNoPrice"), one.seats > 1 ? t("bookSeats", { n: one.seats }) : ""]} />
+                  <Facts parts={[plan.shared ? "" : unitCount(plan.unit, one.count), !plan.shared && one.labels && t("bsLabelled", { list: one.labels.length > 3 ? `${one.labels[0]}–${one.labels[one.labels.length - 1]}` : one.labels.join(" ") }), one.minutes !== null ? longText(one.minutes) : "", one.price !== null ? priceLine(one) : t("bsNoPrice"), one.seats > 1 ? t("bookSeats", { n: one.seats }) : ""]} />
                 </span>
                 <IconNext size={16} />
               </button>
@@ -527,6 +527,13 @@ function KindSheet({ kind, plan, onClose, onChange, onDrop }: { kind: BookingKin
   const [price, setPrice] = useState(kind.price === null ? "" : centsText(kind.price));
   const bad = price.trim() !== "" && cents(price) === null;
   const set = (next: Partial<BookingKind>) => onChange({ ...kind, ...next });
+  // 编号 (T88): the numbers on the tables; as many tables as numbers typed, and one more table takes the next number
+  const [labels, setLabels] = useState(kind.labels?.join(" ") ?? "");
+  const count = (next: number) => {
+    const fitted = kind.labels && fitLabels(kind.labels, next);
+    if (fitted) setLabels(fitted.join(" "));
+    set({ count: next, labels: fitted });
+  };
   return (
     <Sheet
       title={kind.name || t("bsAdd")}
@@ -545,8 +552,27 @@ function KindSheet({ kind, plan, onClose, onChange, onDrop }: { kind: BookingKin
         {!plan.shared && (
           <div class="book-long">
             <span class="field-label">{t("bsCount")}</span>
-            <Stepper text={unitCount(plan.unit, kind.count)} lessLabel={t("bsFewer")} moreLabel={t("bsMore")} onLess={() => set({ count: Math.max(1, kind.count - 1) })} onMore={() => set({ count: Math.min(BOOKING_COUNT_MAX, kind.count + 1) })} canLess={kind.count > 1} canMore={kind.count < BOOKING_COUNT_MAX} large />
+            <Stepper text={unitCount(plan.unit, kind.count)} lessLabel={t("bsFewer")} moreLabel={t("bsMore")} onLess={() => count(Math.max(1, kind.count - 1))} onMore={() => count(Math.min(BOOKING_COUNT_MAX, kind.count + 1))} canLess={kind.count > 1} canMore={kind.count < BOOKING_COUNT_MAX} large />
           </div>
+        )}
+        {!plan.shared && (
+          <label class="field">
+            <span class="field-label">{t("bsLabels")}</span>
+            <input
+              type="text"
+              name="kind-labels"
+              maxLength={400}
+              autocomplete="off"
+              placeholder={t("bsLabelsHint")}
+              value={labels}
+              onInput={(event) => {
+                setLabels(event.currentTarget.value);
+                const read = readLabels(event.currentTarget.value);
+                set(read.length ? { labels: read, count: read.length } : { labels: undefined });
+              }}
+            />
+            <span class="hint">{kind.labels && kind.labels.length > 1 ? t("bsLabelsRead", { list: kind.labels.length > 8 ? `${kind.labels.slice(0, 7).join(" ")} … ${kind.labels[kind.labels.length - 1]}` : kind.labels.join(" ") }) : t("bsLabelsLine")}</span>
+          </label>
         )}
         <Pick name="kind-minutes" label={t("bsMinutes")} value={kind.minutes ?? 0} options={[{ value: 0, words: t("bsMinutesFree") }, ...[15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300].map((value) => ({ value, words: longText(value) }))]} onChange={(value) => set({ minutes: value || null })} />
         <label class="field">

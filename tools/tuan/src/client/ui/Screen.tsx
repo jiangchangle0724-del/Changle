@@ -7,7 +7,7 @@ import { also } from "../i18n-screen";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ScreenPage } from "../../api";
 import { BASE } from "../../base";
-import { openAt, spareNow } from "../../engine/booking";
+import { labelOf, openAt, spareNow } from "../../engine/booking";
 import { newCalls, tilesOf, type ScreenCall } from "../../engine/screen";
 import { clockOf } from "../../engine/slots";
 import { ApiFail, ask, photoUrl, session } from "../api";
@@ -278,10 +278,10 @@ function Tables({ page: { plan, held, line, waiting }, clock, fit }: { page: Scr
                 </span>
               </h2>
               {live && tiles && (
-                <ol class="screen-tiles">
+                <ol class="screen-tiles" data-long={kind?.labels?.some((label) => label.length > 3) ? "" : undefined}>
                   {tables.map((free, at) => (
                     <li key={at} data-free={free ? "" : undefined}>
-                      <strong>{at + 1}</strong>
+                      <strong>{labelOf(plan, kind?.id ?? null, at + 1)}</strong>
                       {size !== "small" && <span>{t(free ? "scTileFree" : "scTileBusy")}</span>}
                     </li>
                   ))}

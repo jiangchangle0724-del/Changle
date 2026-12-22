@@ -11790,6 +11790,23 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   padding: var(--space-2) 0;
   border-top: 1px solid var(--color-line-soft);
 }
+.board-line-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  border: 0;
+  border-top: 1px solid var(--color-line-soft);
+  background: none;
+  color: var(--color-text-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.board-line-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
 .waiter-no {
   display: grid;
   flex-shrink: 0;
@@ -12546,6 +12563,10 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 .screen-tiles strong {
   font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
+}
+/* (the shop's own names for them, where they're long: VIP888) */
+.screen-tiles[data-long] strong {
+  font-size: var(--text-md);
 }
 .screen-tiles span {
   font-size: var(--text-sm);

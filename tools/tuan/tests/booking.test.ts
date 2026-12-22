@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type BookPage, type HomePage, type Made, type MyBookingsPage, type MyHome, type PushState, type ShopPage } from "../src/api";
-import { besides, billOf, bookingDays, bookingIcs, bookingPlanIn, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, freeNow, freePlaces, heldBy, hoursOn, lengthsOf, markOf, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readOwnBooking, roomOf, sampleBookings, soonest, spareNow, startTimes, stretchOf, usualLength, type Booking, type BookingPlan, type Held } from "../src/engine/booking";
+import { besides, billOf, bookingDays, bookingIcs, bookingPlanIn, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, fitLabels, freeNow, freePlaces, heldBy, hoursOn, labelOf, lengthsOf, markOf, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readLabels, readOwnBooking, roomOf, sampleBookings, soonest, spareNow, startTimes, stretchOf, usualLength, type Booking, type BookingPlan, type Held } from "../src/engine/booking";
 import { bookingNotice } from "../src/engine/notice";
 import { bookingMessage, shopBookingMessage } from "../src/engine/push";
 import { makeCode } from "../src/engine/ids";
@@ -45,6 +45,50 @@ const pool = HALL.kinds[0];
 const snooker = HALL.kinds[1];
 const two = roomOf(HALL, snooker);
 const booking = (more: Partial<Booking> = {}): Booking => ({ code: "ABC234", shopId: "s", kind: "snooker", what: "斯诺克", price: 2500, whole: false, place: 1, at: at(19 * 60), end: at(21 * 60), loose: false, people: 2, name: "王小明", phone: "6045550101", note: "", status: "confirmed", source: "online", hereAt: null, doneAt: null, byShop: false, rev: 0, createdAt: 0, updatedAt: 0, ...more });
+
+describe("the shop's own numbers for its tables (编号, T88)", () => {
+  it("are read as somebody types them", () => {
+    expect(readLabels("7 8 9")).toEqual(["7", "8", "9"]);
+    expect(readLabels("7-10")).toEqual(["7", "8", "9", "10"]);
+    expect(readLabels("７～９")).toEqual(["7", "8", "9"]);
+    expect(readLabels("1 到 3")).toEqual(["1", "2", "3"]);
+    expect(readLabels("A1-A3, B1-2")).toEqual(["A1", "A2", "A3", "B1", "B2"]);
+    expect(readLabels("301、302，305；301")).toEqual(["301", "302", "305"]);
+    expect(readLabels("01-03")).toEqual(["01", "02", "03"]);
+    expect(readLabels("VIP1 B-1 大包")).toEqual(["VIP1", "B-1", "大包"]);
+    expect(readLabels("  ")).toEqual([]);
+    expect(readLabels("1-500")).toHaveLength(60);
+  });
+
+  it("go on by themselves when there are more, and are let go when there are fewer", () => {
+    expect(fitLabels(["7", "8"], 4)).toEqual(["7", "8", "9", "10"]);
+    expect(fitLabels(["A8", "A9"], 4)).toEqual(["A8", "A9", "A10", "A11"]);
+    expect(fitLabels(["10", "9"], 3)).toEqual(["10", "9", "11"]);
+    expect(fitLabels(["大", "小"], 3)).toEqual(["大", "小", "3"]);
+    expect(fitLabels(["7", "8", "9"], 2)).toEqual(["7", "8"]);
+    expect(fitLabels([], 3)).toEqual([]);
+  });
+
+  it("are kept with their kind, only where they aren't what they'd be anyway, and each is one table", () => {
+    const kinds = (labels: unknown, count = 3) => {
+      const read = readBookingPlan({ ...HALL, kinds: [{ ...HALL.kinds[0], count, labels }] });
+      return typeof read === "string" ? read : read.kinds[0].labels;
+    };
+    expect(kinds(["7", "8", "9"])).toEqual(["7", "8", "9"]);
+    expect(kinds(["7"])).toEqual(["7", "8", "9"]);
+    expect(kinds(["1", "2", "3"])).toBeUndefined();
+    expect(kinds([])).toBeUndefined();
+    expect(kinds(undefined)).toBeUndefined();
+    expect(kinds(["7", "7", "9"])).toBe("bad");
+    expect(kinds(["7", "", "9"])).toBe("bad");
+    expect(kinds("7 8 9")).toBe("bad");
+    const plan = readBookingPlan({ ...HALL, kinds: [{ ...HALL.kinds[0], count: 3, labels: ["7", "8", "9"] }, { ...HALL.kinds[1] }] }) as BookingPlan;
+    expect([1, 3, 4].map((place) => labelOf(plan, HALL.kinds[0].id, place))).toEqual(["7", "9", "4"]);
+    expect(labelOf(plan, HALL.kinds[1].id, 2)).toBe("2");
+    // (chairs every kind shares are counted)
+    expect(labelOf({ ...plan, shared: 2 }, HALL.kinds[0].id, 1)).toBe("1");
+  });
+});
 
 describe("a plan", () => {
   it("is kept as it was sent, and one that doesn't hold says why", () => {

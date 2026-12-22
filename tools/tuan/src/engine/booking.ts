@@ -36,6 +36,8 @@ export interface BookingKind {
   seats: number;
   /** how long it takes, in minutes (a manicure, a dinner); null: as long as they like, between the plan's least and most */
   minutes: number | null;
+  /** 编号 (T88): what the shop calls each of them, in order, as it's painted on the table or the door ("7", "A3", "301"); absent: they're counted from 1 */
+  labels?: string[];
 }
 
 /** A day's hours, in minutes from its start; `to` past 1440 is after midnight. */
@@ -121,7 +123,11 @@ export function readBookingPlan(input: unknown): BookingPlan | PlanError {
     if (!whole(kind.seats, 0, BOOKING_SEATS_MAX)) return "bad";
     if (kind.price !== null && !whole(kind.price, 0, BOOKING_PRICE_MAX)) return "bad";
     if (kind.minutes !== null && (!whole(kind.minutes, 5, BOOKING_LENGTH_MAX) || kind.minutes % 5)) return "length";
-    kinds.push({ id: kind.id, name, note: cleanLine(kind.note, 60) ?? "", count: kind.count, price: kind.price as number | null, seats: kind.seats, minutes: kind.minutes as number | null });
+    const typed = kind.labels === undefined ? [] : kind.labels;
+    if (!Array.isArray(typed) || typed.length > BOOKING_COUNT_MAX) return "bad";
+    const labels = fitLabels(typed.map((label) => cleanLine(label, LABEL_MAX) ?? ""), kind.count);
+    if (labels.some((label) => !label) || new Set(labels).size < labels.length) return "bad";
+    kinds.push({ id: kind.id, name, note: cleanLine(kind.note, 60) ?? "", count: kind.count, price: kind.price as number | null, seats: kind.seats, minutes: kind.minutes as number | null, ...(labels.some((label, at) => label !== String(at + 1)) ? { labels } : {}) });
   }
   if (!Array.isArray(raw.week) || raw.week.length !== 7) return "hours";
   const week: (BookingHours | null)[] = [];
@@ -158,6 +164,38 @@ export function bookingPlanIn(kept: unknown): BookingPlan | null {
     return null;
   }
 }
+
+// ---------- 编号 (T88): the shop's own numbers for its tables ----------
+
+const LABEL_MAX = 6;
+/** The numbers on the tables as somebody types them: "7 8 9", "7-12", "A1-A6", "301、302". Each once, in the order typed. */
+export function readLabels(text: string): string[] {
+  const out: string[] = [];
+  const add = (label: string) => void (label && label.length <= LABEL_MAX && out.length < BOOKING_COUNT_MAX && !out.includes(label) && out.push(label));
+  const words = text.normalize("NFKC").replace(/\s*[-~\u2013\u2014\u301c至到]\s*/g, "-").split(/[\s,;、。.]+/);
+  for (const word of words) {
+    // ("A1-A6", "A1-6"; "B-1" is a name like any other)
+    const [, head, from, again, to] = /^(\D*)(\d{1,4})-(\D*)(\d{1,4})$/.exec(word) ?? [];
+    if (from === undefined || (again && again !== head) || Number(to) < Number(from)) add(word);
+    else for (let n = Number(from); n <= Number(to) && out.length < BOOKING_COUNT_MAX; n++) add(`${head}${String(n).padStart(from.length, "0")}`);
+  }
+  return out;
+}
+/** …made to go with as many as there are: past the last one it counts on from it (9: 10; A3: A4). */
+export function fitLabels(labels: readonly string[], count: number): string[] {
+  const out = labels.slice(0, count);
+  while (out.length && out.length < count) {
+    const [, head, last] = /^(.*?)(\d+)$/.exec(out[out.length - 1]) ?? ["", "", String(out.length)];
+    let n = Number(last) + 1;
+    const name = () => `${head}${String(n).padStart(last.length, "0")}`;
+    while (out.includes(name())) n++;
+    out.push(name());
+  }
+  return out;
+}
+/** What the shop calls one of its places. */
+export const labelOf = (plan: Pick<BookingPlan, "shared" | "kinds">, kind: string | null, place: number): string =>
+  (!plan.shared && plan.kinds.find((one) => one.id === kind)?.labels?.[place - 1]) || String(place);
 
 // ---------- a plan to start from ----------
 
