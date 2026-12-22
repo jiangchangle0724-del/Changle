@@ -200,8 +200,8 @@ test("the calendar's balance: a card paid off every month and money put by leave
   for (const day of ["2026-09-16", "2026-10-16", "2026-11-16"]) moved(day, 25000, savings, "transfer");
   const [plan] = monthPlan(store, today, "2026-12"), [before] = monthPlan(plain.store, today, "2026-12");
   const on = (day: Day) => plan!.days.find((d) => d.day === day)!;
-  assert.deepEqual(on("2026-12-16").items, [{ day: "2026-12-16", name: "Invented savings", amount: 25000, account: chequing, kind: "move", landed: false }]);
-  assert.deepEqual(on("2026-12-25").items, [{ day: "2026-12-25", name: "Invented card", amount: 48000, account: chequing, kind: "card", landed: false }], "the usual of three payments");
+  assert.deepEqual(on("2026-12-16").items, [{ day: "2026-12-16", name: "Invented savings", amount: 25000, account: chequing, kind: "move", landed: false, to: savings }]);
+  assert.deepEqual(on("2026-12-25").items, [{ day: "2026-12-25", name: "Invented card", amount: 48000, account: chequing, kind: "card", landed: false, to: card }], "the usual of three payments");
   // the pay on the 15th first; then each of them takes the balance down by itself
   const was = (day: Day) => before!.days.find((d) => d.day === day)!.balance!;
   assert.deepEqual(["2026-12-15", "2026-12-16", "2026-12-24", "2026-12-25", "2026-12-31"].map((d) => on(d).balance! - was(d)), [0, -25000, -25000, -73000, -73000]);

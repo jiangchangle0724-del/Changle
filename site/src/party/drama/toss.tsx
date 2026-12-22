@@ -1,12 +1,12 @@
 import { Flower2, MessageSquareText, SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { SAYS } from "../../data/drama";
+import { SAYS } from "../../data/dramaKit";
 import { gsap, reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
 import { SeatFace } from "../../online/People";
 import { useRoom, useRoomEvent } from "../../online/RoomContext";
 import { DANMU } from "../../shared/dj/danmu";
-import { SAY_FRESH, SAY_GAP, TOSS_GAP } from "../../shared/engine/games/drama";
+import { SAY_FRESH, SAY_GAP, TOSS_GAP } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";

@@ -7,6 +7,7 @@ import { listed, type LinePick } from "../../../src/app/transactions";
 import { receivedFrom, spentOn } from "../../../src/core/analytics";
 import { tidyName } from "../../../src/core/tidyname";
 import type { Rhythm as Repeat } from "../../../src/core/recurring";
+import { nextOf } from "../../../src/app/series";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -148,11 +149,11 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
             <Info topic={"recurring-" + c.currency} title={t("overviewRecurring")}>{t("overviewPattern")}</Info>
           </div>
           {/* (a charge on two lines: its name and what it takes; under them how often and when next, and what a year of it comes to;
-              a next day already behind the day the month is seen from is due and not seen, often a statement not yet imported) */}
+              a next day that the account's records have gone past is due and not seen) */}
           {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => {
             const words = <>
               <span class="recurring-line"><span class="list-main"><MerchantName name={r.merchant} own={own} /></span><span class="recurring-amount">{r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span></span>
-              <span class="recurring-line list-sub"><span>{t(RHYTHM[r.rhythm])} · {t(r.next < (view.asOf ?? today) ? "overviewDueUnseen" : "overviewNext", { day: dayText(r.next, today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
+              <span class="recurring-line list-sub"><span>{t(RHYTHM[r.rhythm])} · {t(r.next < r.through ? "overviewDueUnseen" : "overviewNext", { day: dayText(nextOf(r, view.asOf ?? today), today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
             </>;
             return <li class="list-item recurring" key={`${r.merchant}-${r.first}-${r.typical}`}>
               {spent ? <button type="button" class="share-pick income-pick recurring-pick" aria-describedby={"recurring-open-" + c.currency} onClick={() => (pin(), spent({ merchant: r.merchant, currency: c.currency }))}>
