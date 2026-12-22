@@ -1,6 +1,6 @@
 import { Lock, Star } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { readKind } from "../../data/dramaReadings";
+import { readKind } from "../../data/dramaReadingKinds";
 import type { T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
 import type { DramaView } from "../../shared/protocol";
