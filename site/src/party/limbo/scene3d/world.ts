@@ -761,7 +761,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     bits.step(now, dt);
     // (a phone's names are 22 pixels tall; a television's are read from the sofa)
     const line = posing ? (posing.under ? 30 : 36) : Math.max(22, Math.min(46, size.w / 38));
-    tags.end(camera, size.h, line);
+    tags.end(camera, size.h, line, director.horizon());
     c1.copy(lit.rim).lerp(floodColor, floodNow);
     water.update(now, gel, c1, lit.glitter * (1 - floodNow), reduced);
     if (renderer) {

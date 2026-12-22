@@ -11,6 +11,8 @@ const LINE = 64;
 const APART = 0.95;
 const APART_CROWD = 2.6;
 const GAP = 0.12;
+/** ...and this much of it is left under the giant word. */
+const UNDER = 0.1;
 
 export type Tags = {
   mesh: THREE.InstancedMesh;
@@ -18,8 +20,8 @@ export type Tags = {
   write(row: number, name: string, color: string): void;
   begin(): void;
   put(row: number, x: number, y: number, z: number): void;
-  /** `h`: how tall the canvas is; `line`: how tall a name is on it (pixels both). */
-  end(camera: THREE.PerspectiveCamera, h: number, line: number): void;
+  /** `h`: how tall the canvas is; `line`: how tall a name is on it; `horizon`: how far down it the horizon is, where the giant word stands (all pixels). */
+  end(camera: THREE.PerspectiveCamera, h: number, line: number, horizon: number): void;
   dispose(): void;
 };
 
@@ -52,6 +54,7 @@ export function makeTags(max: number): Tags {
   const m = new THREE.Matrix4();
   const s = new THREE.Vector3();
   const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
   /** Side by side as they are on the screen: no name over another, none over the edge (`edge` from the middle). (Everything counts in signs' heights; `go` is how far aside.) */
   const spread = (edge: number) => {
     const most = at.length > 6 ? APART_CROWD : APART;
@@ -103,7 +106,7 @@ export function makeTags(max: number): Tags {
     put(row, x, y, z) {
       at.push({ row, p: new THREE.Vector3(x, y, z), x: 0, y: 0, go: 0 });
     },
-    end(camera, h, line) {
+    end(camera, h, line, horizon) {
       // (the far ones first: a nearer name goes over a further one)
       at.sort((a, b) => b.p.distanceToSquared(camera.position) - a.p.distanceToSquared(camera.position));
       for (const a of at) {
@@ -113,11 +116,13 @@ export function makeTags(max: number): Tags {
       }
       if (at.length > 1) spread((h * camera.aspect) / line / 2 - 0.3);
       right.setFromMatrixColumn(camera.matrixWorld, 0);
-      at.forEach(({ row, p, go }, i) => {
+      up.setFromMatrixColumn(camera.matrixWorld, 1);
+      const sill = (h / 2 - horizon) / line - UNDER - 0.5;
+      at.forEach(({ row, p, y, go }, i) => {
         // as tall on the screen whatever the distance
         const d = p.distanceTo(camera.position);
         const k = (line / h) * 2 * Math.tan((camera.fov * Math.PI) / 360) * d;
-        p.addScaledVector(right, go * k);
+        p.addScaledVector(right, go * k).addScaledVector(up, Math.min(0, sill - y) * k);
         m.compose(p, camera.quaternion, s.set((k * W) / LINE, k, 1));
         mesh.setMatrixAt(i, m);
         (rows.array as Float32Array)[i] = row;
