@@ -1,0 +1,48 @@
+/* 流氓十三张 on the stamp: whoever it landed on, drinking (games/rogueDrinkers.tsx) */
+.stamp-figure {
+  margin-bottom: -22px;
+}
+.rg-drinkers {
+  display: flex;
+  justify-content: center;
+}
+.rg-drinkers img {
+  width: min(46vw, 25vh, 196px);
+  aspect-ratio: 1;
+  height: auto;
+  flex: none;
+}
+.rg-drinkers:not([data-n="1"]) img {
+  width: min(32vw, 20vh, 132px);
+}
+.rg-drinkers:not([data-n="1"]) img + img {
+  margin-left: -9%;
+}
+.rg-drinkers:is([data-n="4"], [data-n="5"], [data-n="6"], [data-n="7"]) img {
+  width: min(23vw, 16vh, 96px);
+}
+/* the big screen's: read from across the room */
+.tv-stamp .rg-drinkers img {
+  width: 340px;
+}
+.tv-stamp .rg-drinkers:not([data-n="1"]) img {
+  width: 250px;
+}
+.tv-stamp .rg-drinkers:is([data-n="4"], [data-n="5"], [data-n="6"], [data-n="7"]) img {
+  width: 170px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rg-drinkers img {
+    transform-origin: 50% 82%;
+    animation: rg-gulp 0.62s ease-in-out calc(var(--k, 0) * 90ms) infinite;
+  }
+}
+@keyframes rg-gulp {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.045, 0.955);
+  }
+}
