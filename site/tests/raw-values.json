@@ -33,9 +33,5 @@
   },
   "src/styles/landscape.css": {
     "font": 5
-  },
-  "src/online/table/lobby.css": {
-    "shadow": 2,
-    "time": 1
   }
 }
