@@ -8,7 +8,7 @@ import { END_BEATS } from "../../../shared/punchline";
 import { usePenaltyText } from "../../../store";
 import { cue, countUp, usePassed, usePhaseTimeline } from "./clock";
 import { fit, hemOf, roomy, type Box } from "./fit";
-import { joined, pic, type StageProps, type Tx } from "./pieces";
+import { joined, Letters, pic, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
 gsap.registerPlugin(Flip);
@@ -163,7 +163,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
               <span>{lang === "zh" ? best.prompt.zh : best.prompt.en}</span>
             </p>
             <strong className="pn-best-line" lang={/[\u4e00-\u9fff]/.test(bestText) ? "zh-CN" : "en"}>
-              {bestText}
+              <Letters text={bestText} />
             </strong>
             <p className="pn-best-by">
               {who(best.by).face(tv ? 54 : 28)}
