@@ -5,7 +5,7 @@ import { GROUPS, KINDS, PK_DEMO, pkSeeUrl, pkStyle, SCENES, type DramaKind, type
 import { DRAWN_ART } from "../../data/dramaArt";
 import { CLASSIC_TIPS, CSET_NAME } from "../../data/dramaClassics";
 import { READ_KINDS, READ_PASS, READ_TIPS, readKind, RSET_NAME, type ReadKind } from "../../data/dramaReadings";
-import { FIRST_TIME_TIPS, roleGuide, STARTER_TIP } from "../../data/dramaGuide";
+import { FIRST_TIME_TIPS, STARTER_TIP } from "../../data/dramaTips";
 import type { RoleScript } from "../../data/dramaScripts";
 import { dressRole, isDress } from "../../data/dramaSets";
 import type { T } from "../../i18n";
@@ -16,6 +16,7 @@ import type { DramaCard, DramaView, SeatView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Both, Leaderboard } from "../common";
 import { Pill } from "../../ui/Pill";
+import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";

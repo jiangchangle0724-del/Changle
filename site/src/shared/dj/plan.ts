@@ -6,8 +6,9 @@
  */
 import type { MoodKey } from "./moods";
 
-/** The DJ's list for tonight, as the room keeps it (`n`: how many songs it started with). */
-export type Plan = { name: { zh: string; en: string } | null; by: string; at: number; n: number; songs: [yt: string, t: string, a: string][] };
+type Two = { zh: string; en: string };
+/** The DJ's list for tonight, as the room keeps it (`n`: how many songs it started with; `say`: what the DJ says as it starts). */
+export type Plan = { name: Two | null; say?: Two | null; by: string; at: number; n: number; songs: [yt: string, t: string, a: string][] };
 
 export const PLAN = {
   /** songs in a list, the fewest that are one, and the most the room keeps */
@@ -19,8 +20,9 @@ export const PLAN = {
   max: 80,
   /** tonight's songs told to the AI, so it doesn't pick them again */
   played: 60,
-  /** its name, in characters */
+  /** its name, and the DJ's line, in characters (twice as many in English) */
   name: 24,
+  say: 48,
 } as const;
 
 /** The kinds a song has (data/djSongs.ts): the moods the phones show, and the slow ones, for a dinner. */
@@ -88,21 +90,22 @@ export function planOf(songs: readonly Song[], words: string, zh: boolean, avoid
   return out.slice(0, PLAN.songs);
 }
 
-const NAMES: Record<Kind, { zh: string; en: string }> = {
-  hot: { zh: "今晚就听这些", en: "Tonight's hits" },
-  xmas: { zh: "圣诞快乐局", en: "Christmas night" },
-  nye: { zh: "跨年倒数局", en: "Countdown night" },
-  cny: { zh: "过年热闹局", en: "New Year, all together" },
-  bday: { zh: "寿星最大局", en: "Birthday night" },
-  ktv: { zh: "人人都会唱", en: "Everyone sings" },
-  party: { zh: "嗨到停不下来", en: "Up all night" },
-  en: { zh: "英文金曲局", en: "All in English" },
-  yue: { zh: "粤语老友局", en: "Cantopop night" },
-  kpop: { zh: "K-pop 之夜", en: "K-pop night" },
-  duet: { zh: "两个人唱的", en: "Songs for two" },
-  slow: { zh: "慢慢听，慢慢聊", en: "Slow and sweet" },
-  old: { zh: "爸妈也会唱", en: "Mom and Dad's hits" },
-  kids: { zh: "一家老小局", en: "The whole family" },
+const NAMES: Record<Kind, [name: Two, say: Two]> = {
+  hot: [{ zh: "今晚就听这些", en: "Tonight's hits" }, { zh: "最近大家都在听的，先来几首", en: "The ones everybody's playing. Here we go" }],
+  xmas: [{ zh: "圣诞快乐局", en: "Christmas night" }, { zh: "圣诞快乐，铃铛先响起来", en: "Merry Christmas! Let's hear those bells" }],
+  nye: [{ zh: "跨年倒数局", en: "Countdown night" }, { zh: "今年最后几首歌，大声点", en: "The last songs of the year. Make them loud" }],
+  cny: [{ zh: "过年热闹局", en: "New Year, all together" }, { zh: "过年就要热热闹闹，音响开大", en: "New Year's no time to be quiet. Turn it up" }],
+  bday: [{ zh: "寿星最大局", en: "Birthday night" }, { zh: "今晚寿星最大，歌都是给你的", en: "It's your night. These are all for you" }],
+  ktv: [{ zh: "人人都会唱", en: "Everyone sings" }, { zh: "这几首没有人不会，话筒传起来", en: "You all know these. Pass the mic" }],
+  party: [{ zh: "嗨到停不下来", en: "Up all night" }, { zh: "椅子收一收，今晚没人坐着", en: "Move the chairs. Nobody's sitting tonight" }],
+  en: [{ zh: "英文金曲局", en: "All in English" }, { zh: "这几首英文歌，会哼就行", en: "Sing it, hum it, fake it. All welcome" }],
+  yue: [{ zh: "粤语老友局", en: "Cantopop night" }, { zh: "粤语歌一响，老友都坐近点", en: "Cantopop's on. Old friends, come closer" }],
+  kpop: [{ zh: "K-pop 之夜", en: "K-pop night" }, { zh: "会跳的站前面，不会的跟着晃", en: "Dancers up front. Everyone else, just bounce" }],
+  duet: [{ zh: "两个人唱的", en: "Songs for two" }, { zh: "一个人唱不了，快找个搭档", en: "You can't sing these alone. Grab a partner" }],
+  slow: [{ zh: "慢慢听，慢慢聊", en: "Slow and sweet" }, { zh: "先坐下，吃点喝点，慢慢来", en: "Sit down, eat something. No rush tonight" }],
+  old: [{ zh: "爸妈也会唱", en: "Mom and Dad's hits" }, { zh: "先放爸妈那会儿的歌，会唱的都跟上", en: "Mom and Dad's songs first. Sing if you know them" }],
+  kids: [{ zh: "一家老小局", en: "The whole family" }, { zh: "小朋友先唱，大人在后面跟着", en: "Kids sing first. Grown-ups, keep up" }],
 };
-/** What a list picked by the rules is called: after the first thing that was said. */
-export const planName = (words: string) => NAMES[moodsIn(words)[0]];
+/** What a list picked by the rules is called, and what the DJ says with it: after the first thing that was said. */
+export const planName = (words: string) => NAMES[moodsIn(words)[0]][0];
+export const planSay = (words: string) => NAMES[moodsIn(words)[0]][1];

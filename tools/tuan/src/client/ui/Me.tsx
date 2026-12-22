@@ -14,7 +14,7 @@ import { CartLines } from "./CartLines";
 import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
 import { dayText, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
-import { brandStyle, EmptyArt, Ghosts, IconNext, Keep, kindWord, money, priceText, Was, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
 import { BadgeCheer, BadgeWall, buyerHow, freshBadges, mayCheer, seeBadges, type BadgeView } from "./Badges";
 import { SaleTag } from "./Sale";
 import { StampCard } from "./Stamps";
@@ -179,7 +179,7 @@ export function Me() {
               <li key={`${one.offerId}:${one.itemId}`} ref={element => { if (element) row = element; }} class="saved-row">
                 <a class={now && !now.left ? "good good-out" : "good"} href={`${BASE}/t/${one.offerId}/${one.itemId}`}>
                   <span class="good-pic">
-                    {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" /> : <span class="good-initial">{[...name][0]}</span>}
+                    {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" /> : <span class="good-initial">{initial(name)}</span>}
                   </span>
                   <span class="good-name">{name}</span>
                   <span class="good-price">{priceText(price, unit)} <Was price={price} compareAt={now?.compareAt ?? null} /></span>
@@ -292,7 +292,7 @@ export function Me() {
               <li key={card.code} style={brandStyle(card.shop.color)}>
                 <a class="me-order" href={`${BASE}/o/${card.code}`}>
                   <span class="store-logo me-order-logo" aria-hidden="true">
-                    {card.shop.logo ? <img src={photoUrl(card.shop.logo, true)} alt="" decoding="async" /> : ([...card.shop.name.trim()][0] ?? "")}
+                    {card.shop.logo ? <img src={photoUrl(card.shop.logo, true)} alt="" decoding="async" /> : initial(card.shop.name)}
                   </span>
                   <span class="me-order-words">
                     <strong>{card.shop.name}</strong>
@@ -418,7 +418,7 @@ export function Me() {
               <li key={shop.slug}>
                 <a class="kept-card" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color ?? "amber")}>
                   <span class="store-logo kept-logo" aria-hidden="true">
-                    {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...(shop.name ?? shop.slug).trim()][0] ?? "")}
+                    {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : initial(shop.name ?? shop.slug)}
                   </span>
                   <strong class="kept-name">{shop.name ?? shop.slug}</strong>
                   {shop.kind && <span class="hint">{kindWord(shop.kind)}</span>}
@@ -492,7 +492,7 @@ function CartCard({ offerId, cart, onCart }: { offerId: string; cart: Cart; onCa
     <li class="me-cart" style={brandStyle(page.shop.look.color)}>
       <a class="me-cart-head" href={store ? `${BASE}/s/${page.shop.slug}` : `${BASE}/t/${offerId}`}>
         <span class="store-logo me-cart-logo" aria-hidden="true">
-          {page.shop.look.logo ? <img src={photoUrl(page.shop.look.logo, true)} alt="" decoding="async" /> : ([...page.shop.name.trim()][0] ?? "")}
+          {page.shop.look.logo ? <img src={photoUrl(page.shop.look.logo, true)} alt="" decoding="async" /> : initial(page.shop.name)}
         </span>
         <span class="me-cart-who">
           <strong>{page.shop.name}</strong>
@@ -598,7 +598,7 @@ function News({ shop }: { shop: ShopNews }) {
     <article class="news-shop">
       <a class="news-head" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
         <span class="store-logo news-logo" aria-hidden="true">
-          {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+          {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : initial(shop.name)}
         </span>
         <span class="news-who">
           <strong>{shop.name}</strong>

@@ -201,3 +201,11 @@ export function Rules({ custom }: { custom: string }) {
     </div>
   );
 }
+
+/** A Chinese line breaks between its clauses, never inside one (台上一喊全 / 场出拳 reads badly). */
+export const clauses = (text: string) =>
+  text.split(/(?<=，)/).map((part, index) => (
+    <span key={index} class="clause">
+      {part}
+    </span>
+  ));

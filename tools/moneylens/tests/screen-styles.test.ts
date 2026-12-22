@@ -40,11 +40,11 @@ test("each lazy screen has its classes before any other screen opens", () => {
 
   // Survey and research expose sections embedded on two other screens.
   const embedded: Record<string, string> = {
-    SurveyPrivacy: "Privacy", Research: "Privacy", OwnerSurvey: "Owner", OwnerResearch: "Owner",
+    SurveyPrivacy: "Privacy", Research: "Privacy", OwnerSurvey: "Owner", OwnerResearch: "Owner", BarList: "Owner",
     Ring: "Overview", MoneyFlow: "Overview", StepBar: "Import", CardHead: "Ledger", Rhythm: "Review", MonthLine: "Overview",
   };
   const unstyled = new Set<string>();
-  for (const file of [...lazy, "Research", "charts", "common", "Accounts", "pace", "pickers"]) {
+  for (const file of [...lazy, "Research", "bars", "charts", "common", "Accounts", "pace", "pickers"]) {
     const source = ts.createSourceFile(file + ".tsx", read(`ui/${file}.tsx`), ts.ScriptTarget.Latest);
     function visit(node: ts.Node, screen: string) {
       if (ts.isFunctionDeclaration(node) && node.name) screen = embedded[node.name.text] ?? screen;
@@ -62,12 +62,12 @@ test("each lazy screen has its classes before any other screen opens", () => {
   // Existing structural and browser-test hooks have no rule of their own.
   // Keep this list exact: moving a real rule out of reach must fail.
   assert.deepEqual([...unstyled].sort(), [
-    "Budgets.field-error", "Devices.device", "Erase.erase-what", "Goals.field-error", "Goals.goal-row-words",
+    "Budgets.field-error", "Erase.erase-what", "Goals.field-error", "Goals.goal-row-words",
     "Import.line", "Import.lines", "Import.saved-came", "Insights.insight",
     "Ledger.account-tools-open", "Ledger.ledger-chips",
     "Ledger.line-note", "Ledger.near-copies",
     "Overview.is-running", "Overview.month-line-area", "Overview.overview-money-flow", "Overview.recurring", "Overview.recurring-pick",
-    "Privacy.research-privacy", "Report.is-running", "Review.budget-progress", "Review.chart-table", "Review.rhythm", "Sort.sort-confirm", "Sort.sort-reason", "Sort.sort-undo",
+    "Report.is-running", "Review.budget-progress", "Review.chart-table", "Review.rhythm", "Sort.sort-confirm", "Sort.sort-reason", "Sort.sort-undo",
     "WorthDetails.field-error", "WorthDetails.is-running",
   ]);
 });

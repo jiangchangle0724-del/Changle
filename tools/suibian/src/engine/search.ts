@@ -1,17 +1,20 @@
-// Which Google searches one pick runs. Google gives at most 20 restaurants per search, so asking one
-// circle the same two ways brought back the same 40 places every time. Round 1 now comes before the
-// search, so it knows what the table wants: after the whole circle's most popular, it spends its
-// other searches on the occasion (a business dinner: fine dining, steakhouses, seafood, Cantonese
-// banquet rooms…), the cuisines liked the most (by Google's place types, or by words where Google
-// has none, like Sichuan), then on more of the area: the nearest when walking, smaller circles
-// inside a drive, other neighbourhoods for "any distance". Never more than SEARCHES_PER_PICK. For an
-// occasion, the searches that aren't for a liked cuisine leave out kinds of place plainly not for it
-// (no bagel shops or cafés for a business dinner, no bars for the family, no breakfast places at
-// dinner time).
+// Which Google searches one pick runs. Google gives at most 20 restaurants per search. Round 1 comes
+// before the search, so it knows what the table wants, and what it wants is what gets searched for
+// (Steve, 2026-12-21: 「我选了附近的川菜，结果竟然出现了这些餐厅？」; three of the four searches used to
+// be for anything at all): the words someone typed themselves ("酸菜鱼"), all you can eat of a food
+// when both were liked, then each cuisine by Google's place types or, where Google has none, by words;
+// with one or two things wanted, each is asked for a second way, in the other language. One search is
+// left for everything else around, for whoever changes their mind: the occasion's kinds of place, or
+// late at night the ones still open. With nothing wanted, all of them are for the area: its most
+// popular, the occasion's, then the nearest when walking, smaller circles inside a drive or a city,
+// other neighbourhoods for "any distance". Never more than SEARCHES_PER_PICK. For an occasion, the
+// searches that aren't for a liked cuisine leave out kinds of place plainly not for it (no bagel shops
+// or cafés for a business dinner, no bars for the family, no breakfast places at dinner time).
+import { NEIGHBOURHOODS, reachOf, type Box } from "./areas";
 import { CUISINES } from "./cuisines";
-import { NEIGHBOURHOODS, RANGES, distanceMeters } from "./clock";
+import { distanceMeters, vancouverClock } from "./clock";
 import { mealOf, type OccasionId } from "./occasion";
-import type { CuisineId, RangeId } from "./types";
+import type { Center, CuisineId, RangeId } from "./types";
 
 export interface Point {
   lat: number;
@@ -27,8 +30,14 @@ export interface SearchCall {
   types?: string[];
   /** a Text Search for these words, for a cuisine Google has no type for. */
   text?: string;
+  /** A Text Search is held to a rectangle: a city's own edges, where they are known. */
+  box?: Box;
+  /** A Text Search for places that are open right now (Nearby Search can't ask that). */
+  openNow?: boolean;
   /** The cuisine round 1 liked that this search is for. */
   cuisine?: CuisineId;
+  /** The words are the table's own, as someone typed them. */
+  words?: boolean;
   /** The occasion this search is for (its kinds of place). */
   occasion?: OccasionId;
   /** Google main types it leaves out (Nearby Search only): kinds of place plainly not for the occasion. */
@@ -40,6 +49,10 @@ export interface SearchCall {
 export interface PlanOptions {
   /** Round 1's liked cuisines, most liked first. */
   liked?: readonly CuisineId[];
+  /** The food in the line someone typed, in their own words (Intent.words). */
+  words?: string;
+  /** The meal is now: late at night, everything else around is asked for by what's still open. */
+  now?: boolean;
   /** What the meal is for, and when (ms since epoch; the meal decides what's left out at dinner). */
   occasion?: OccasionId;
   at?: number;
@@ -91,8 +104,8 @@ export function excludedFor(occasion: OccasionId | undefined, at: number | undef
 
 /** Google bills each search: this many at most for one pick (it was 2 until 2026-11-05). */
 export const SEARCHES_PER_PICK = 4;
-/** Of those, at most this many Text Searches (a separate Google quota). */
-export const TEXT_SEARCHES_PER_PICK = 2;
+/** Of those, at most this many Text Searches (a separate Google quota, with a free allowance of its own). */
+export const TEXT_SEARCHES_PER_PICK = 3;
 /** Google takes at most this many types in one search. */
 const MAX_TYPES = 50;
 
@@ -106,66 +119,118 @@ const ANCHOR_RADIUS = 3000;
 
 const RESTAURANT = ["restaurant"];
 
-/**
- * The searches for one pick:
- * - the whole circle's most popular;
- * - the occasion's kinds of place, most popular in the whole circle (OCCASION_TYPES);
- * - each cuisine round 1 liked, most liked first: its most popular in the whole circle (Text
- *   Searches, for cuisines Google has no type for, at most TEXT_SEARCHES_PER_PICK); cuisines past the
- *   last search join the last typed one;
- * - what's left, up to SEARCHES_PER_PICK: walking, the nearest; driving, parts of the circle at a
- *   random turn; any distance, other neighbourhoods picked at random.
- * Every search but a liked cuisine's leaves out what the occasion rules out (excludedFor()).
- */
-export function searchPlan(center: Point, range: RangeId, o: PlanOptions = {}, random: () => number = Math.random): SearchCall[] {
-  const r = RANGES[range];
-  const middle = { lat: center.lat, lng: center.lng };
+/** Most kitchens are shut from about here to about there (minutes after midnight). */
+const LATE_FROM = 21 * 60;
+const LATE_TO = 10 * 60 + 30;
+const isLate = (at: number) => {
+  const { minutes } = vancouverClock(at);
+  return minutes >= LATE_FROM || minutes < LATE_TO;
+};
+
+/** A food as it follows "all you can eat". */
+const AYCE_OF: Partial<Record<CuisineId, string>> = { japanese: "sushi", izakaya: "Japanese BBQ", cantonese: "dim sum", chinese_bbq: "Chinese BBQ skewers", steak: "barbecue", indian: "Indian buffet", italian: "pizza", chinese: "Chinese buffet" };
+const allYouCanEat = (c: CuisineId) => `all you can eat ${AYCE_OF[c] ?? CUISINES[c].en.split(" · ")[0]}`;
+
+/** What gets searched for what the table wants, the surest first: at most `room` of them, `texts` by words. */
+function wants(circle: Pick<SearchCall, "center" | "radius" | "rank" | "box">, o: PlanOptions, room: number, texts: number): SearchCall[] {
+  const { box, ...round } = circle;
+  const byWords = (text: string, more: Partial<SearchCall>): SearchCall => ({ ...round, text, ...more, ...(box ? { box } : {}) });
+  const liked = (o.liked ?? []).filter((c) => CUISINES[c]?.search);
+  const foods = liked.filter((c) => c !== "ayce");
+  const ayce = liked.includes("ayce");
+  const main = (c: CuisineId): SearchCall => {
+    const want = CUISINES[c].search!;
+    return want.types ? { ...round, types: [...want.types], cuisine: c } : byWords(want.text!, { cuisine: c });
+  };
+  const list: SearchCall[] = [];
+  if (o.words) list.push(byWords(o.words, { words: true }));
+  // 自助 and 烤肉 together are one thing: all-you-can-eat Korean BBQ. Google finds it by those words.
+  if (ayce) for (const c of foods.slice(0, 2)) list.push(byWords(allYouCanEat(c), { cuisine: c }));
+  list.push(...foods.map(main));
+  if (ayce && !foods.length) list.push(main("ayce"));
+  // One or two things wanted: each a second way, in the other language.
+  const few = foods.length ? foods : ayce ? (["ayce"] as const) : [];
+  if (few.length <= 2) for (const c of few) list.push(byWords(CUISINES[c].search!.more, { cuisine: c }));
+
+  const out: SearchCall[] = [];
+  for (const c of list) {
+    if (c.text) {
+      if (out.length < room && texts > 0 && !out.some((x) => x.text?.toLowerCase() === c.text!.toLowerCase())) {
+        out.push(c);
+        texts -= 1;
+      }
+    } else if (out.length < room) out.push(c);
+    else {
+      // No search left for it: the last search by type for something they like asks for this one too.
+      const last = [...out].reverse().find((x) => x.types);
+      if (last?.types && last.types.length + c.types!.length <= MAX_TYPES) last.types.push(...c.types!);
+    }
+  }
+  return out;
+}
+
+/** The searches for one pick (see the top of this file), at most SEARCHES_PER_PICK. */
+export function searchPlan(from: Center, range: RangeId, o: PlanOptions = {}, random: () => number = Math.random): SearchCall[] {
+  const reach = reachOf(from, range);
+  const middle = { lat: (reach.area ?? from).lat, lng: (reach.area ?? from).lng };
+  const circle = { center: middle, radius: reach.meters, rank: "POPULARITY" as const, ...(reach.area?.box ? { box: reach.area.box } : {}) };
+  const { box, ...round } = circle;
   const leftOut = excludedFor(o.occasion, o.at);
   /** A search not for a liked cuisine: it leaves out what the occasion rules out (never a type it asks for). */
   const general = (c: SearchCall): SearchCall => {
     const exclude = leftOut.filter((x) => !c.types?.includes(x));
     return exclude.length && c.types ? { ...c, exclude } : c;
   };
-  const calls: SearchCall[] = [general({ center: middle, radius: r.meters, rank: "POPULARITY", types: RESTAURANT })];
-  let texts = 0;
-  // Someone eats halal only: halal places get a search of their own, before the occasion's (Steve,
-  // 2026-12-03: the most popular nearby had none, and Hui Flavor, halal in its name, never came in).
-  // Google has no halal type to search by, so it's by words.
-  if (o.halal) {
-    calls.push({ center: middle, radius: r.meters, rank: "POPULARITY", text: "halal restaurant", halal: true });
-    texts += 1;
-  }
+  const calls: SearchCall[] = [];
+  // Someone eats halal only: halal places get a search of their own (Steve, 2026-12-03: the most
+  // popular nearby had none, and Hui Flavor, halal in its name, never came in). Google has no halal
+  // type to search by, so it's by words.
+  if (o.halal) calls.push({ ...round, text: "halal restaurant", halal: true, ...(box ? { box } : {}) });
   const kinds = o.occasion && OCCASION_TYPES[o.occasion];
-  if (kinds) calls.push(general({ center: middle, radius: r.meters, rank: "POPULARITY", types: [...kinds], occasion: o.occasion }));
-  for (const c of o.liked ?? []) {
-    const want = CUISINES[c]?.search;
-    if (!want) continue;
-    if (calls.length < SEARCHES_PER_PICK) {
-      if (want.types) calls.push({ center: middle, radius: r.meters, rank: "POPULARITY", types: [...want.types], cuisine: c });
-      else if (want.text && texts < TEXT_SEARCHES_PER_PICK) {
-        calls.push({ center: middle, radius: r.meters, rank: "POPULARITY", text: want.text, cuisine: c });
-        texts += 1;
-      }
-    } else if (want.types) {
-      // No search left for it: the last search for a liked cuisine by type asks for this one too.
-      const last = [...calls].reverse().find((x) => x.cuisine && x.types);
-      if (last?.types && last.types.length + want.types.length <= MAX_TYPES) last.types.push(...want.types);
-    }
-  }
-  if (r.mode === "walk" && calls.length < SEARCHES_PER_PICK) calls.push(general({ center: middle, radius: r.meters, rank: "DISTANCE", types: RESTAURANT }));
+  const late = !!o.now && o.at !== undefined && isLate(o.at);
+  const everything = general({ ...round, types: RESTAURANT });
+  const forOccasion = kinds ? general({ ...round, types: [...kinds], occasion: o.occasion }) : undefined;
+  const stillOpen: SearchCall | undefined = late ? { ...round, text: "restaurant", openNow: true, ...(box ? { box } : {}) } : undefined;
+
+  const wanted = wants(circle, o, SEARCHES_PER_PICK - 1 - calls.length, TEXT_SEARCHES_PER_PICK - calls.length - (stillOpen ? 1 : 0));
+  if (wanted.length) return [...calls, ...wanted, stillOpen ?? forOccasion ?? everything];
+
+  calls.unshift(everything);
+  if (stillOpen) calls.push(stillOpen);
+  if (forOccasion) calls.push(forOccasion);
+  if (reach.mode === "walk" && calls.length < SEARCHES_PER_PICK) calls.push(general({ ...round, rank: "DISTANCE", types: RESTAURANT }));
   const left = SEARCHES_PER_PICK - calls.length;
   if (left <= 0) return calls;
   if (range === "any") {
     // Other neighbourhoods inside the circle, not the one this pick starts from.
-    const others = NEIGHBOURHOODS.filter((n) => distanceMeters(middle, n) > ANCHOR_RADIUS && distanceMeters(middle, n) + ANCHOR_RADIUS <= r.meters);
+    const others = NEIGHBOURHOODS.filter((n) => !n.cities && distanceMeters(middle, n) > ANCHOR_RADIUS && distanceMeters(middle, n) + ANCHOR_RADIUS <= reach.meters);
     for (const n of shuffled(others, random).slice(0, left)) calls.push(general({ center: { lat: n.lat, lng: n.lng }, radius: ANCHOR_RADIUS, rank: "POPULARITY", types: RESTAURANT }));
-  } else if (r.meters >= SPLIT_FROM) {
+  } else if (reach.meters >= SPLIT_FROM) {
     const turn = random() * 2 * Math.PI;
     for (let i = 0; i < left; i++) {
-      calls.push(general({ center: offset(middle, PART_OFFSET * r.meters, turn + (i * 2 * Math.PI) / left), radius: PART_RADIUS * r.meters, rank: "POPULARITY", types: RESTAURANT }));
+      calls.push(general({ center: offset(middle, PART_OFFSET * reach.meters, turn + (i * 2 * Math.PI) / left), radius: PART_RADIUS * reach.meters, rank: "POPULARITY", types: RESTAURANT }));
     }
   }
   return calls;
+}
+
+/** Looking further when nothing wanted is inside: this many times as far, at least and at most this many meters. */
+const FURTHER = 3;
+const FURTHER_MIN = 12_000;
+const FURTHER_MAX = 25_000;
+
+/**
+ * Nothing the table wants is inside what it asked for (no 川菜 within a ten-minute walk): one more
+ * search, wider, so the answer is "the nearest one is there" and never a list of something else.
+ */
+export function furtherSearch(from: Center, range: RangeId, o: PlanOptions): SearchCall | undefined {
+  const reach = reachOf(from, range);
+  if (reach.mode === "any") return undefined;
+  const middle = { lat: (reach.area ?? from).lat, lng: (reach.area ?? from).lng };
+  const circle = { center: middle, radius: Math.min(FURTHER_MAX, Math.max(FURTHER_MIN, reach.meters * FURTHER)), rank: "DISTANCE" as const };
+  // By Google's type where it has one: only that search can ask for the nearest.
+  const typed = o.liked?.find((c) => CUISINES[c]?.search?.types);
+  return typed ? { ...circle, types: [...CUISINES[typed].search!.types!], cuisine: typed } : wants(circle, o, 1, 1)[0];
 }
 
 /** A point `meters` from `c` in the direction `angle` (0 = north, clockwise). */

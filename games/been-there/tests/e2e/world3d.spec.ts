@@ -1326,10 +1326,10 @@ test("买下一处，图钉落到棋盘上时溅起一把主人颜色的火花�
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
   await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
-  type Sparks = { pin: number; shell: number; busy: boolean };
+  type Sparks = { pin: number; coin: number; shell: number; busy: boolean };
   const sparks = () => p.page.evaluate(() => (window as unknown as { __w3dSparks?: Sparks }).__w3dSparks ?? null);
   // Nothing alight on a board nobody has bought anything on.
-  await expect.poll(sparks, { timeout: 30_000 }).toEqual({ pin: 0, shell: 0, busy: false });
+  await expect.poll(sparks, { timeout: 30_000 }).toEqual({ pin: 0, coin: 0, shell: 0, busy: false });
   // Played on, buying what's offered: the first pin put in throws its sparks, once.
   for (const end = Date.now() + 120_000; Date.now() < end; ) {
     const pins = await p.page.evaluate(() => ((window as unknown as { __w3dPins?: unknown[] }).__w3dPins ?? []).length);
@@ -1338,6 +1338,7 @@ test("买下一处，图钉落到棋盘上时溅起一把主人颜色的火花�
   }
   await expect.poll(async () => (await sparks())?.pin, { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
   const pins = await p.page.evaluate(() => ((window as unknown as { __w3dPins?: unknown[] }).__w3dPins ?? []).length);
+  // (a payment's last coin glints where it lands: counted apart)
   expect((await sparks())!.pin).toBeLessThanOrEqual(pins);
   // A set made (a long game's work: told to the layer here as the page tells it): five shells go up
   // over the middle, one after another, and it all goes out.
