@@ -1094,7 +1094,11 @@ button.arena-option:active {
   filter: drop-shadow(0 0 2px var(--color-bg));
   animation: seat-in var(--dur-emphasis) var(--ease-pop) both;
 }
-/* the rules in three pictures (ui/Frames.tsx) */
+/*
+ * The rules in three little films (ui/Frames.tsx, tools/studio): a film is its drawings side by side, the
+ * strip stepping one drawing at a time behind its window. The walk goes round and round; the punch waits,
+ * lands, and holds on what came of it.
+ */
 .frames {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1106,62 +1110,156 @@ button.arena-option:active {
 .frames li {
   display: grid;
   align-content: start;
-  gap: var(--space-2);
-  padding: var(--space-2);
+  overflow: hidden;
   border-radius: var(--r-panel);
   background: var(--color-surface);
   box-shadow: var(--shadow-flat);
 }
 .frames p {
+  padding: var(--space-2) var(--space-2) var(--space-3);
   color: var(--color-text);
   font-size: var(--text-xs);
   font-weight: 700;
   line-height: 1.4;
   text-align: center;
+  text-wrap: balance;
 }
-.frame {
+.film {
+  position: relative;
   display: block;
+  overflow: hidden;
+  aspect-ratio: 5 / 3;
+  background: var(--color-raised);
+}
+.film img {
+  display: block;
+  width: calc(100% * var(--shots));
+  max-width: none;
+  height: 100%;
+}
+.film.is-walk img {
+  animation: film-walk calc(var(--dur-emphasis) * 2.4) steps(8) infinite;
+}
+.film.is-punch img {
+  animation: film-punch calc(var(--dur-emphasis) * 9) step-end infinite;
+}
+@keyframes film-walk {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes film-punch {
+  0% {
+    transform: none;
+  }
+  26% {
+    transform: translateX(-12.5%);
+  }
+  29% {
+    transform: translateX(-25%);
+  }
+  32% {
+    transform: translateX(-37.5%);
+  }
+  35% {
+    transform: translateX(-50%);
+  }
+  39% {
+    transform: translateX(-62.5%);
+  }
+  44% {
+    transform: translateX(-75%);
+  }
+  50%,
+  100% {
+    transform: translateX(-87.5%);
+  }
+}
+.film-over {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
-  border-radius: var(--r-field);
-  background: color-mix(in oklab, var(--gel) 16%, var(--color-bg));
+  height: 100%;
 }
-.frame-coat {
-  fill: var(--look);
+.film-tail {
+  fill: var(--seat);
+  stroke: var(--color-bg);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
-.frame-head {
-  fill: var(--look-skin);
-}
-.frame-hair,
-.frame-fist {
-  fill: var(--look-ink);
-}
-.frame-fist {
-  fill: var(--look-skin);
-}
-.frame-legs,
-.frame-eyes,
-.frame-arm,
-.frame-dash {
+.film-ring {
   fill: none;
-  stroke: var(--look-ink);
-  stroke-width: 6;
-  stroke-linecap: round;
+  stroke: var(--seat);
+  stroke-width: 5;
+  animation: film-ring calc(var(--dur-emphasis) * 9) var(--ease-out) infinite;
 }
-.frame-eyes {
-  stroke-width: 3;
+.film-dive {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: film-dive calc(var(--dur-emphasis) * 9) var(--ease-out) infinite;
 }
-.frame-arm {
-  stroke: var(--look);
-  stroke-width: 9;
+@keyframes film-dive {
+  0%,
+  38% {
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  19% {
+    transform: translateY(-6px);
+    animation-timing-function: ease-in-out;
+  }
+  46% {
+    opacity: 1;
+    transform: translateY(52px) scale(0.42);
+  }
+  49%,
+  74% {
+    opacity: 0;
+    transform: translateY(66px) scale(0.2);
+  }
+  77% {
+    opacity: 1;
+  }
+  84%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }
-.frame-dash {
-  stroke: color-mix(in oklab, var(--gel) 45%, transparent);
-  stroke-width: 3;
-  stroke-dasharray: 2 9;
+@keyframes film-ring {
+  0%,
+  44% {
+    opacity: 0.92;
+  }
+  50%,
+  74% {
+    opacity: 0;
+  }
+  82%,
+  100% {
+    opacity: 0.92;
+  }
 }
-.frame-bang {
-  fill: var(--gel-lemon);
+@media (prefers-reduced-motion: reduce) {
+  .film :is(img, .film-dive, .film-ring) {
+    animation: none;
+  }
+  .film.is-walk img {
+    transform: translateX(-25%);
+  }
+  .film.is-punch img {
+    transform: translateX(-37.5%);
+  }
+}
+[data-reduced="1"] .film :is(img, .film-dive, .film-ring) {
+  animation: none;
+}
+[data-reduced="1"] .film.is-walk img {
+  transform: translateX(-25%);
+}
+[data-reduced="1"] .film.is-punch img {
+  transform: translateX(-37.5%);
 }
 
 /* ---------- practice: the four places to pick from ---------- */
@@ -2888,16 +2986,19 @@ html.is-tv body::before {
   gap: var(--space-4);
 }
 .frames.is-tv li {
-  padding: var(--space-3);
-  background: color-mix(in oklab, var(--color-bg) 78%, transparent);
+  background: color-mix(in oklab, var(--color-bg) 82%, transparent);
 }
 .frames.is-tv p {
   font-size: var(--text-sm);
 }
 .tv-goal {
+  justify-self: start;
+  width: fit-content;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 72%, transparent);
   font-size: var(--text-lg);
   font-weight: 700;
-  text-shadow: 0 2px 12px var(--color-bg);
 }
 .tv-lobby-foot {
   grid-column: 1 / -1;
@@ -4318,7 +4419,7 @@ html.is-tv body::before {
   flex: none;
   justify-items: center;
   gap: 2px;
-  width: 76px;
+  width: 92px;
 }
 .callout-side .dango {
   width: 50px;

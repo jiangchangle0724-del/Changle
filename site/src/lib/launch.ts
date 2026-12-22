@@ -5,6 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { Mascot } from "../home/Mascot";
 import type { T } from "../i18n";
 import { navigate } from "../router";
+import { RULES_TEXT, workers } from "./ahead";
 import { EASE, play, reduced } from "./motion";
 
 const night = { background: "var(--color-bg)", color: "var(--color-text)" };
@@ -19,20 +20,11 @@ export const colors = {
   split: night, finance: night, currency: night, clock: night, price: night,
 };
 
-const workers = ["/eat", "/when", "/go", "/tuan/"];
-export const rules = {
-  prefetch: [
-    { source: "list", urls: workers, eagerness: "moderate" },
-    // What's On also carries the language. Speculation matches a whole URL, including its query.
-    { source: "document", where: { selector_matches: "#tool-go a[href^='/go/?lang=']" }, eagerness: "moderate" },
-  ],
-};
-
 /** Installed for the visible tab only. A failed warm-up can still be retried on tap. */
 export function warmTools(loadSplit: () => Promise<unknown>) {
   const script = document.createElement("script");
   script.type = "speculationrules";
-  script.textContent = JSON.stringify(rules);
+  script.textContent = RULES_TEXT;
   document.head.append(script);
   const warm = () => {
     // ToolPage is already in ToolsTab (also the router’s entry for it). Only these two are separate chunks.
