@@ -183,16 +183,15 @@ def main():
         pg.evaluate("""async () => {
           const dares = (await import('/src/data/truthDare.ts')).DARES;
           dares.splice(0, dares.length, ...dares.filter((d) => d.zh.includes('对视 20 秒')));
-          const slices = (await import('/src/data/wheel.ts')).DEFAULT_SLICES;
-          const dare = slices.find((x) => x.kind === 'dare' || x.id === 'dare');
-          slices.splice(0, slices.length, dare, dare, dare, dare);
+          // (the wheel this phone has on: nothing but dares)
+          const dare = (await import('/src/data/wheel.ts')).DEFAULT_SLICES.find((x) => x.kind === 'dare');
+          localStorage.setItem('lazysusan.wheel.v2', JSON.stringify([dare, dare, dare, dare]));
         }""")
         pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/wheel-of-fate/play'); dispatchEvent(new Event('changle:navigate')); }")
-        pg.get_by_role("button", name="转一个", exact=True).click()
-        pg.get_by_role("button", name="继续", exact=True).click(timeout=15000)
-        pg.get_by_role("group", name="倒计时").wait_for(timeout=5000)
+        pg.locator(".wheel-go").click()  # (the card comes by itself once it has landed)
+        pg.get_by_role("group", name="倒计时").wait_for(timeout=25000)
         pg.wait_for_timeout(600)
-        check(ring(pg) == "20" and pg.locator(".porcelain .dare-timer").count() == 1, f"wheel of fate: the dare's card has a countdown at 20 ({ring(pg)})")
+        check(ring(pg) == "20" and pg.locator(".wheel-card .dare-timer").count() == 1, f"wheel of fate: the dare's card has a countdown at 20 ({ring(pg)})")
         pg.screenshot(path=str(OUT / "wheel-ready-zh.png"), full_page=True)
         all_errors += errors
         ctx.close()

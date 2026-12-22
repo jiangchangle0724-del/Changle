@@ -36,6 +36,7 @@ function phone(start = LATE, from: Center = HERE) {
       likes: i.likes ?? [],
       bans: i.bans ?? [],
       words: i.words,
+      has: i.has,
       limits: i.limits ? mergeLimits([cleanLimits(limits), i.limits]) : limits,
       lang: "zh" as const,
     };
@@ -174,6 +175,24 @@ test("清真火锅: halal counts for the whole pick; what someone can't eat goes
   assert.equal(v.you.limits?.allergies.peanut, "severe");
   assert.equal(v.cards[0].place.name, "Halal Corner Lanzhou", list(v).join("\n"));
   assert.equal(v.cards[0].place.halal, "yes");
+});
+
+test("周六晚上richmond好停车的火锅: the one with a free lot comes first and says so; the same search answers it", async () => {
+  const s = phone(at(21, 23, 22));
+  await s.say("周六晚上richmond吃火锅");
+  // The same food, place and time, and somewhere to leave the car: no new search, another order.
+  assert.ok(s.room.ask(ME, KEY, s.choices("周六晚上richmond好停车的火锅")));
+  assert.equal(s.room.st.searches, 1);
+  const v = s.room.view(ME);
+  assert.deepEqual(v.has, ["parking"]);
+  const wanted = v.cards.filter((c) => c.wanted);
+  assert.deepEqual(wanted.map((c) => c.place.name), ["Copper Pot 铜锅涮肉", "Dragon Boat Hot Pot 龙船火锅", "Morning Steam Pot 晨火锅"], "a meter is less than a free lot; closed goes last all the same");
+  assert.deepEqual(wanted.map((c) => c.has), [["parking"], ["parking"], undefined]);
+  assert.deepEqual(wanted[0].place.traits?.parking, ["freeLot", "paidStreet"]);
+  // A new meal at the table asks for nothing yet.
+  s.room.handle(ME, { t: "ballot", approve: [wanted[0].place.id], veto: null, done: true });
+  s.room.handle(ME, { t: "again" });
+  assert.deepEqual(s.room.view(ME).has, []);
 });
 
 test("another line at the same table: the code stays, the same question costs nothing, and it stops at the table's searches", async () => {

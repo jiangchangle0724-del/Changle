@@ -1,7 +1,9 @@
 import { LISTEN_MS, STAGE_GAPS, TUNES } from "../../../data/tunes";
+import { RECORD_IDS } from "../../../data/recordIds";
+import type { ListId } from "../../../data/records";
 import { SONG_ROWS } from "../../../data/songs";
 import type { TuneView } from "../../protocol";
-import { cardOf, checkRow, DEFAULT_HOOK_MS, DEFAULT_POOL, fourTitles, fromRow, HOOK_MAX_MS, moodOf, pickSong, poolSize, previewUrl, samePool, shownChoices, SNAP_GAPS, SNAP_MS, SNAP_QUIZ_MS, specialOf, type Song, type SongPool } from "../../songs";
+import { cardOf, checkRow, DEFAULT_HOOK_MS, fourTitles, fromRow, HOOK_MAX_MS, knowMates, knowRecord, matesOf, moodOf, pickSong, poolSize, previewUrl, samePool, shownChoices, SNAP_GAPS, SNAP_MS, SNAP_QUIZ_MS, specialOf, type Song, type SongPool } from "../../songs";
 import { range, t, type Api, type GameDef } from "../api";
 
 /**
@@ -15,6 +17,8 @@ import { range, t, type Api, type GameDef } from "../api";
  * Hard: the four titles come without their singers, and the wrong ones are the same singer's.
  * One second (snap): every phone plays one second of the song, then three, then the rest, each from
  * the same spot (the hook the host's phone found in the preview); the points go 3, 2, 1 with them.
+ * A record (pool "#<list>", src/data/records.ts): songs picked by hand because everyone knows them; a
+ * table starts on 人人会唱, everyone answering at once.
  * A singer special (pool "@<singer>"): only that singer's songs, the four titles all theirs (so no
  * singer on them). A game never plays a title twice, so a game of a small pool (one singer, a decade
  * in one category) is no longer than the songs it has.
@@ -86,6 +90,8 @@ const SONG_LEAD_MS = 2500;
 const SONG_MS = 29_500;
 /** a quiz round: the four titles are up from the start, so it needn't run the whole preview */
 const QUIZ_MS = 20_000;
+/** ...so its prices last less long too: 3 points for 6 seconds, 2 to 13 */
+const QUIZ_GAPS = [0, 6000, 13_000];
 const QUIZ_MELODY_MS = 16_000;
 const ANSWER_MS = 10_000;
 const DJ_ANSWER_MS = 30_000;
@@ -93,10 +99,22 @@ const DJ_LISTEN_MS = 120_000;
 const NEXT_MS = 7500;
 /** a real song gets a little longer at the reveal: it keeps playing */
 const SONG_NEXT_MS = 9500;
+/** the last screen's own show first (the podium, the record of the night), then last place's stamp */
+const END_STAMP_MS = 3600;
 const HEARD_MAX = 1500;
 
 const CATALOG: Song[] = SONG_ROWS.map(fromRow);
 const CATALOG_IDS = new Set(CATALOG.map((x) => x.id));
+/** what a new table has on: the record everyone knows */
+const FIRST_POOL = "#hits";
+for (const [id, ids] of Object.entries(RECORD_IDS)) knowRecord(id as ListId, ids);
+const ON_RECORDS = new Set(Object.values(RECORD_IDS).flat());
+const mates = new Map<number, Song[]>();
+knowMates((s) => {
+  let m = mates.get(s.id);
+  if (!m) mates.set(s.id, (m = matesOf(s, CATALOG, (id) => ON_RECORDS.has(id))));
+  return m;
+});
 const EXTRA_EACH = 12;
 const PLAYED_MAX = 600;
 
@@ -108,6 +126,12 @@ function pick(s: S, api: Api, exclude: number[] = []) {
   const game = new Set([...(s.game ?? []), ...exclude]);
   return pickSong(songsOf(s), s.pool, new Set(s.heard), played, () => api.rand(), undefined, game);
 }
+
+const byId = new Map(CATALOG.map((x) => [x.id, x]));
+const cardFor = (s: S, id: number) => {
+  const song = byId.get(id) ?? s.extra.find((x) => x.id === id);
+  return song ? cardOf(song) : null;
+};
 
 /** the songs a game plays: as many as the host picked, or all the pool has if fewer (one singer, a small decade) */
 const roundsOf = (s: S) => (s.mode === "songs" && s.size ? Math.min(s.total, s.size) : s.total);
@@ -166,7 +190,7 @@ function go(s: S, api: Api) {
     s.tune = -1;
     const t0 = api.now + SONG_LEAD_MS;
     s.startAt = t0;
-    s.stageAt = (s.snap ? SNAP_GAPS : STAGE_GAPS).map((g) => t0 + g);
+    s.stageAt = (s.snap ? SNAP_GAPS : s.quiz ? QUIZ_GAPS : STAGE_GAPS).map((g) => t0 + g);
     s.endsAt = t0 + (s.snap ? (s.quiz ? SNAP_QUIZ_MS : SNAP_MS) : s.quiz ? QUIZ_MS : SONG_MS);
     s.hook = s.snap ? (s.nextHook?.id === song.id ? s.nextHook.at : DEFAULT_HOOK_MS) : 0;
     s.nextHook = null;
@@ -215,7 +239,8 @@ function settleQuiz(s: S, api: Api) {
   const missed = ids.filter((pid) => !right.includes(pid));
   if (right.length) api.fx("correct", right[0]);
   else api.fx("wrong");
-  if (missed.length && missed.length < ids.length + 1) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { delay: 900 });
+  // (quiet: the reveal is the song's moment, on every phone. The game's own screen says who drinks)
+  if (missed.length) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { quiet: true });
 }
 
 function finish(s: S, api: Api) {
@@ -229,7 +254,7 @@ function finish(s: S, api: Api) {
   const hi = Math.max(...vals);
   api.fx("win");
   if (hi > 0) api.won(ids.filter((pid) => (s.scores[pid] ?? 0) === hi));
-  if (lo < hi) api.penalty(ids.filter((pid) => (s.scores[pid] ?? 0) === lo), "two", t("猜歌名：最后一名", "Name That Tune: last place"), { delay: 2200 });
+  if (lo < hi) api.penalty(ids.filter((pid) => (s.scores[pid] ?? 0) === lo), "two", t("猜歌名：最后一名", "Name That Tune: last place"), { delay: END_STAMP_MS });
 }
 
 function points(s: S, at: number) {
@@ -263,7 +288,8 @@ function resolve(s: S, api: Api, ok: boolean) {
     return;
   }
   api.fx("wrong", pid);
-  api.penalty([pid], "sip", t("猜歌名：猜错了", "Name That Tune: wrong answer"), { delay: 700 });
+  // (quiet: the song's already back on, and everyone else still has to be able to hit their buzzer)
+  api.penalty([pid], "sip", t("猜歌名：猜错了", "Name That Tune: wrong answer"), { quiet: true });
   s.locked.push(pid);
   s.buzzer = null;
   resume(s, api);
@@ -290,8 +316,8 @@ export const tune: GameDef<S> = {
   init(api) {
     return {
       mode: "songs",
-      pool: DEFAULT_POOL,
-      quiz: false,
+      pool: FIRST_POOL,
+      quiz: true,
       hard: false,
       snap: false,
       hook: 0,
@@ -406,7 +432,8 @@ export const tune: GameDef<S> = {
         return;
       }
       case "buzz": {
-        if (s.quiz || s.phase !== "listen" || s.locked.includes(pid) || !players(s, api).includes(pid)) return;
+        // (the host's own songs are always a race: there are no titles to pick from)
+        if ((s.quiz && s.mode !== "dj") || s.phase !== "listen" || s.locked.includes(pid) || !players(s, api).includes(pid)) return;
         if (s.mode !== "dj" && api.now < s.stageAt[0] - 300) return;
         s.buzzer = pid;
         s.phase = "answer";
@@ -495,6 +522,7 @@ export const tune: GameDef<S> = {
       seed: s.seed ?? 0,
       // (at the end, for a challenge link: the songs, and who scored on each)
       log: s.phase === "end" && s.mode === "songs" ? (s.log ?? []) : null,
+      cards: s.phase === "end" && s.mode === "songs" ? (s.log ?? []).map((r) => cardFor(s, r.id)) : null,
       phase: s.phase,
       round: s.round,
       // (the setup shows the host's pick; a game of one singer's songs says how many it really is)

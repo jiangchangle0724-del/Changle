@@ -10,6 +10,7 @@ import { activityOf, counted, dayLabel, deadlineLabel, deadlineSoon, inviteText,
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, seated } from "../api";
+import { landed } from "../carry";
 import { useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
@@ -127,6 +128,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       const now = Date.now();
       if (state.settled || mine || slotsOf(state.days, state.grain).every((slot) => (({ day, part }) => slotOver(day, part, state.grain, now))(parseSlot(slot)!))) setStage("all");
     },
+    // whichever way it was saved: a name given now, or known from before
+    joined: () => {
+      if (!g.host) (track("join"), track("fill"));
+      setSitDown("me");
+      // the answer went through by itself after a failure: nobody has to be asked their name again
+      setOpen((now) => (now?.kind === "come" ? null : now));
+    },
     moveAsk: (ask) => setOpen({ kind: "moveAsk", ...ask }),
   });
   const { state } = g;
@@ -143,19 +151,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const [only, setOnly] = useState<ReadonlySet<string>>(new Set());
   /** who has just joined from this phone: they take their seat when the table comes into view */
   const [sitDown, setSitDown] = useState<string | null>(null);
-  // this phone's first answer here, whichever way it was saved (a name given now, or known from before)
-  const had = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!state) return;
-    if (g.me) seated(code);
-    if (had.current === false && g.me) {
-      if (!g.host) (track("join"), track("fill"));
-      setSitDown("me");
-      // the answer went through by itself after a failure: nobody has to be asked their name again
-      setOpen((now) => (now?.kind === "come" ? null : now));
-    }
-    had.current = !!g.me;
-  }, [state === undefined, g.me?.id]);
+    if (g.me) seated(code, g.me.id);
+  }, [g.me?.id]);
   const [filled, setFilled] = useState<{ row: Row; slots: SlotKey[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const title = useRef<HTMLElement>(null);
@@ -165,7 +163,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     try {
       if (sessionStorage.getItem(`when.fresh.${code}`)) {
         sessionStorage.removeItem(`when.fresh.${code}`);
-        setOpen({ kind: "share", what: "made" });
+        // once its dish has landed beside the title
+        void landed().then(() => setOpen((now) => now ?? { kind: "share", what: "made" }));
       }
     } catch {
       // private mode: the same sheet is one tap away
@@ -545,7 +544,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         onShare={passOn}
         onNudge={nudge}
         onSeats={() => setOpen({ kind: "seats" })}
-        onAuto={(on) => void g.act({ do: "edit", auto: on })}
+        // (whatever was just said offered the same, or doesn't hold any more)
+        onAuto={(on) => (setToast(null), void g.act({ do: "edit", auto: on }))}
         onDeadline={() => setOpen({ kind: "deadline" })}
         onManage={() => setOpen({ kind: "manage" })}
         onPick={(x) => void settle(x)}

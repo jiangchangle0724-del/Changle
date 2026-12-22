@@ -82,7 +82,8 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
     return s ? { name: s.name, look: lookOf(s, room?.host) } : { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
   });
   const sides: [string, string] = v.mySeat === null ? (zh ? ["A 队", "B 队"] : ["Team A", "Team B"]) : zh ? ["我们", "对方"] : ["Us", "Them"];
-  const wait = v.mySeat === null && !watching ? (zh ? "座位满了，你这局在旁边看" : "The seats are full. You're watching this one.") : "";
+  const full = v.seats.every((s) => s.pid);
+  const wait = v.mySeat === null && !watching ? (zh ? `${full ? "座位满了，" : ""}你这局在旁边看` : `${full ? "The seats are full. " : ""}You're watching this one.`) : "";
 
   return (
     <NetFrame title={GAME_BY_ID.euchre.name} rules={<EuchreRules />} onLeave={onLeave} dock={false}>
@@ -99,6 +100,7 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
         shout={shout}
         note={v.phase === "setup" || ended ? undefined : wait}
         chairs={v.phase !== "setup" || watching || v.seats.every((s, seat) => s.pid || seat === v.mySeat) ? null : v.mySeat === null && !v.seats[0].pid ? "all" : "far"}
+        deals={isHost && v.mySeat === null}
         corner={v.phase === "setup" || ended ? null : <Reactions />}
       >
         {v.phase === "setup"

@@ -1,0 +1,125 @@
+/* 猜歌名: the mixer (parts.tsx), the singers (SingerSheet.tsx), a friend's challenge (ChallengeParts.tsx). */
+
+/* 自己调一张: three questions, any number of answers to each */
+.tn-pool {
+  display: grid;
+  gap: var(--space-4);
+}
+.tn-pool h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+.tn-pool-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tn-pool-row .chip[aria-pressed="true"] {
+  background: var(--gel);
+  color: var(--on-gel);
+  box-shadow: none;
+}
+/* a tick on every pick, so it reads as "pick several" */
+.tn-pool-row .chip[aria-pressed="true"]::before {
+  content: "✓";
+  content: "✓" / ""; /* seen, not read out: the button's name stays the language */
+  margin-right: 4px;
+  font-weight: 800;
+}
+.tn-pool-row .chip-all {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.tn-pool-hint {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* the singers to pick from, by language or found by name */
+.tn-singer-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.tn-singer-langs,
+.tn-singers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tn-singer-sheet .ui-pill-toggle[aria-pressed="true"] {
+  --ui-tone: var(--gel);
+  color: var(--on-gel);
+}
+.tn-singers .ui-pill small {
+  font-weight: 500;
+}
+
+/* a friend's challenge: who, how it plays, the score to beat; afterwards, theirs against ours */
+.tn-challenge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+.tn-challenge h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+.tn-challenge-how {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.tn-challenge-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+}
+.tn-challenge-bar strong {
+  color: var(--gel);
+  font: 900 var(--text-4xl) / var(--leading-tight) var(--font-display);
+}
+.tn-challenge-bar span,
+.tn-challenge-vs span {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.tn-challenge-vs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  width: 100%;
+}
+.tn-challenge-vs p {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--dusk);
+}
+.tn-challenge-vs strong {
+  font: 900 var(--text-3xl) / var(--leading-tight) var(--font-display);
+}
+.tn-challenge-result {
+  padding-top: var(--space-2);
+}
+.tn-challenge-result.is-won .tn-challenge-vs p:first-child {
+  box-shadow: inset 0 0 0 2px var(--gel);
+}

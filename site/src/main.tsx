@@ -12,6 +12,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { missed } from "./lib/freshness";
+import { watchPictures } from "./lib/pictures";
 
 // A double tap never zooms. iPhone Safari honours touch-action (global.css gives it to every element)
 // only on a tap near something that listens for clicks, so the page itself listens.
@@ -29,6 +30,8 @@ window.addEventListener("keydown", (e) => /^(Tab|Arrow)/.test(e.key) && finger(f
 window.addEventListener("vite:preloadError", (e) => {
   void missed((e as Event & { payload?: unknown }).payload);
 });
+
+watchPictures();
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   const register = () => {

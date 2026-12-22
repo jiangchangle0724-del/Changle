@@ -11,7 +11,7 @@ import "./wheel.css";
 export type WheelSliceLike = Pick<Slice, "id" | "kind" | "label">;
 
 /** What each person's spins came to tonight (one phone keeps it with the game). */
-type Had = { safe: number; drink: number; dare: number; truth: number; all: number; /** 大家来写: slices of theirs that came up for somebody else */ put?: number };
+type Had = { safe: number; drink: number; dare: number; truth: number; all: number; /** things to do, in the table's own words (or an AI's) */ did?: number; /** 大家来写: slices of theirs that came up for somebody else */ put?: number };
 export type WheelStats = { spins: number; by: Record<string, Had>; luck?: Luck };
 
 export const emptyStats = (): WheelStats => ({ spins: 0, by: {} });
@@ -25,6 +25,7 @@ export function countLanding(stats: WheelStats, name: string, slice: WheelSliceL
   if (slice.kind === "safe") next.safe++;
   else if (slice.kind === "truth") next.truth++;
   else if (slice.kind === "dare") next.dare++;
+  else if (slice.kind === "custom") next.did = (next.did ?? 0) + 1;
   else if (slice.id === "all") next.all++;
   else if (slice.kind === "drink" && slice.id !== "pick" && slice.id !== "neighbors") next.drink++;
   const by = { ...stats.by, [name]: next };
@@ -32,12 +33,16 @@ export function countLanding(stats: WheelStats, name: string, slice: WheelSliceL
   return { ...stats, spins: stats.spins + (slice.kind === "again" ? 0 : 1), by };
 }
 
+/** Somebody had a thing to do tonight: then what the wheel handed out weren't all drinks. */
+export const someDid = (stats: WheelStats) => Object.values(stats.by).some((h) => !!h.did);
+
 /** The wheel's own lines in the tally: how many spins, and who the wheel favoured or picked on. */
 export function WheelRecap({ stats, lang }: { stats: WheelStats; lang: Lang }) {
   const zh = lang === "zh";
   const names = Object.keys(stats.by);
   const awards: { key: keyof Had; zh: string; en: string }[] = [
     { key: "put", zh: "最会整人（塞的格子中得最多）", en: "Got everyone (their slices came up most)" },
+    { key: "did", zh: "节目最多（要做的事中得最多）", en: "Star of the show (most things to do)" },
     { key: "safe", zh: "转盘最偏心（免罪最多）", en: "The wheel's favourite (most Safe)" },
     { key: "drink", zh: "今晚最惨（自己喝最多）", en: "Roughest night (drank the most)" },
     { key: "all", zh: "害全桌喝最多", en: "Made the whole table drink most" },

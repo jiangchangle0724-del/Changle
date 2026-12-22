@@ -7,6 +7,7 @@ import { DINNER, LUNCH, RANGES, RANGE_MODES, vancouverClock } from "./clock";
 import { cuisinesNamed, MENU } from "./cuisines";
 import { NUMBER, dayOf, daysSaid, numberOf, type DaySaid } from "./days";
 import { CANT, CANT_IDS, cleanIntent, cleanWords, type Intent } from "./intent";
+import { HAS, HAS_IDS } from "./has";
 import { MAX_CUSTOM } from "./limits";
 import { NO_LIMITS } from "./types";
 import type { AllergyLevel, CuisineId, CustomItem, Limits, RangeId } from "./types";
@@ -514,6 +515,7 @@ export function readLine(text: string, now: number): Intent {
   }
   result.limits = { ...foods.limits, custom: [...foods.limits.custom, ...no.custom].slice(0, MAX_CUSTOM), budget: money.budget ?? 0 };
   result.open = open.length > 0;
+  result.has = HAS_IDS.filter((id) => HAS[id].said.test(line));
 
   // ---- where ----
   // Two areas in a line are usually one inside the other ("metrotown, burnaby"): the smaller one.

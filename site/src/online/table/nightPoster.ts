@@ -3,14 +3,15 @@ import { SEATS, spot, STEP, FRONT } from "../../home/round";
 import type { Lang } from "../../i18n";
 import { ART, art } from "../../lib/art";
 import { trackShare } from "../../lib/track";
-import { fitName, recapDate } from "../../games/recapPoster";
+import { type Ctx, fitName, load } from "../../games/posterKit";
+import { recapDate } from "../../games/recapPoster";
+import { handOut } from "../../lib/handOut";
 import { SEAT_COLORS } from "../../shared/looks";
 import type { NightPerson, NightView, SeatView } from "../../shared/protocol";
-import { isSeated } from "../../shared/seat";
-import { FACE, TUCKED, type Mood } from "./Guest";
+import { FACE, type Mood } from "./Guest";
 import { seating, type Place } from "./layout";
-import { CROWN, drawMood, moodsOf, type Moods } from "./moods";
 import { nightAwards, nightLength, served } from "./nightAwards";
+import { minisOf, sitter } from "./sitterPicture";
 
 /** What the picture's link says: whoever scans it opens a table of their own. */
 const LINK = "https://changle.ca/?from=poster";
@@ -19,16 +20,6 @@ const H = 1440;
 /** one px of a 390px phone's table, on the picture */
 const U = 1.9;
 const HUB = { x: W / 2, y: 600 };
-
-export const load = (src: string) =>
-  new Promise<HTMLImageElement>((ok, no) => {
-    const img = new Image();
-    img.onload = () => ok(img);
-    img.onerror = no;
-    img.src = src;
-  });
-
-type Ctx = CanvasRenderingContext2D;
 
 /** The table's top laid back and seen by the page's eye (table.css: 55 degrees, 420 away), a line at a time. */
 function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {
@@ -46,50 +37,6 @@ function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {
     const row = Math.max(0, (y0 + half) * px);
     ctx.drawImage(flat, 0, row, flat.width, Math.min(flat.height - row, Math.max(1, (y1 - y0) * px)), HUB.x - half * k, HUB.y + y, size * k, 1.6);
   }
-}
-
-/** The 公仔 of everyone at the table who shows one, to draw them as it (`person`). */
-export const minisOf = async (seats: readonly SeatView[]) => new Map(await Promise.all(seats.map(async (s) => [s.id, s.uid && isSeated(s.fg) ? await moodsOf(s.uid, s.fg).coming : null] as const)));
-
-/** Someone as they sit at the table (Sitter.tsx: `mini`, their 公仔; else 骰子团子), standing on (x, y), their box `size` wide. */
-export function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mini: Moods | null | undefined, mood: Mood, crown: boolean, x: number, y: number, size: number, /** nothing hides what's under the line they stand on: it ends there, or softly, as on the page (guest.css) */ ends?: "line" | "softly") {
-  const left = x - size / 2;
-  const top = y - size * 0.867;
-  const put = (name: string) => ctx.drawImage(pic(name), left, top, size, size);
-  if (mini) {
-    const own = document.createElement("canvas");
-    own.width = own.height = Math.ceil(size);
-    const g = own.getContext("2d")!;
-    drawMood(g, mini, mood, 0, 0, size);
-    if (ends) {
-      g.globalCompositeOperation = "destination-in";
-      const fade = g.createLinearGradient(0, size * (ends === "line" ? 0.866 : 0.8), 0, size * (ends === "line" ? 0.868 : 0.94));
-      fade.addColorStop(0, "black");
-      fade.addColorStop(1, "transparent");
-      g.fillStyle = fade;
-      g.fillRect(0, 0, size, size);
-    }
-    ctx.drawImage(own, left, top);
-    const k = size * CROWN.size;
-    if (crown) ctx.drawImage(pic("hat-crown"), x - k / 2, top + size * (mini.top + CROWN.sink) - k * CROWN.head, k, k);
-    return;
-  }
-  const arm = (side: 1 | -1, deg: number) => {
-    ctx.save();
-    ctx.translate(x + side * size * 0.233, top + size * 0.608);
-    ctx.rotate((side * deg * Math.PI) / 180);
-    ctx.drawImage(pic(`arm-${who.c}`), -size / 2, -size * 0.608, size, size);
-    ctx.restore();
-  };
-  if (mood === "cheer" || mood === "dizzy" || mood === "wave") {
-    const deg = mood === "dizzy" ? 82 : 32;
-    if (mood !== "wave") arm(-1, deg);
-    arm(1, deg);
-  }
-  put(`body-${who.c}`);
-  put(`face-${FACE[mood]}`);
-  if (who.h && !(crown && TUCKED.includes(who.h))) put(`hat-${who.h}`);
-  if (crown) put("hat-crown");
 }
 
 /** `seats`: who is still at the table, to show the ones who have a 公仔 as it */
@@ -184,7 +131,7 @@ export async function drawNight(night: NightView, { lang, custom, seats = [] }: 
   for (const p of [...order].sort((a, b) => at.get(a.id)!.z - at.get(b.id)!.z)) {
     const place = at.get(p.id)!;
     const { x, y } = px(place);
-    person(ctx, pic, p, minis.get(p.id), moodOf(p), p.id === best?.id, x, y, 190 * U * place.k);
+    sitter(ctx, pic, p, minis.get(p.id), moodOf(p), p.id === best?.id, x, y, 190 * U * place.k);
   }
 
   /* ---------- the table ---------- */
@@ -255,7 +202,7 @@ export async function drawNight(night: NightView, { lang, custom, seats = [] }: 
     box(x, y, w, high, 34, SEAT_COLORS[p.c]);
     // (in a window of night: their own colour on their own colour would be nobody)
     box(x + 9, y + 9, 150, high - 18, 26, ink);
-    person(ctx, pic, p, minis.get(p.id), a.mood, a.key === "winner", x + 84, y + high - 1, 196, "line");
+    sitter(ctx, pic, p, minis.get(p.id), a.mood, a.key === "winner", x + 84, y + high - 1, 196, "line");
     const tx = x + 182;
     const tw = w - 182 - 24;
     const more = a.who.length > 1 ? (zh ? ` 等 ${a.who.length} 人` : ` +${a.who.length - 1}`) : "";
@@ -283,25 +230,10 @@ export async function drawNight(night: NightView, { lang, custom, seats = [] }: 
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-export const shareNight = async (night: NightView, o: PosterOf) => sharePicture(await drawNight(night, o), o.lang === "zh" ? "今晚战绩" : "Tonight", "night");
+/** 今晚战绩 drawn and handed out. */
+export const shareNight = async (night: NightView, o: PosterOf) => sharePicture(await drawNight(night, o), o.lang === "zh" ? "今晚战绩" : "Tonight", "night", o.lang);
 
-/** Into the phone's own share sheet, or saved where there is none. `as`: what the back office counts it as. */
-export async function sharePicture(file: File, title: string, as: string) {
-  const files = [file];
-  try {
-    if (navigator.share && navigator.canShare?.({ files })) {
-      await navigator.share({ files, title });
-      trackShare(as);
-      return;
-    }
-  } catch (error) {
-    // closing the share sheet must not start a download (or count as a share)
-    if (error instanceof DOMException && error.name === "AbortError") return;
-  }
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = file.name;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  trackShare(as);
+/** Out of this phone, as it can (lib/handOut). `as`: what the back office counts it as. */
+export async function sharePicture(file: File, title: string, as: string, lang: Lang) {
+  if (await handOut(file, { lang, title })) trackShare(as);
 }

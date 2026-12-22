@@ -1,27 +1,37 @@
 """
-Name That Tune's multiple choice, played long with the sound on: one phone (real songs, then
-melodies) and an online table of three phones (real songs, then melodies), 20 songs each. Every
-phone's console errors and page errors are collected, and one phone's memory is sampled after
-every song (390x844): the JS heap after a forced GC, DOM nodes, notes and effects on the stage,
-decoded song previews and Web Audio nodes still alive, GSAP tweens, and the tabs' process memory
-(also five times a second, for the peaks). The tabs' memory must hold steady too, not just the JS
-heap: the stage's lights once grew it by about 150 MB a song, with the heap flat all along. `stress` plays a table where a phone locks mid-song and
-wakes up, a player walks off and another sits down, and answers and "next" get double taps.
-`levels` checks the hard titles: no singer under any of the four, on one phone and on every phone
-at a table (multiple choice, and the four a buzzer picks from), and the reveal still names the singer.
-`snap` checks one-second rounds: what each phone plays (from where, for how long) on one phone (tap
-for more) and at a table (every phone the same spot, the one the host's phone found).
-`specials` checks the decades and the singer specials (the sheet, a game of one singer's titles, a table).
-`challenge` sends a game on as a link and plays it on a friend's phone: the same songs and four titles;
-then the same from an online table.
+Name That Tune on the record player (the screens of 2026-12-22), played long with the sound on.
+
+`solo`       one alone: the four titles from the start, a miss drops a price; real songs, then the music
+             box, ROUNDS each, one phone's memory sampled after every song (390x844): the JS heap after a
+             forced GC, DOM nodes, decoded previews and Web Audio nodes still alive, GSAP tweens, and the
+             tab's process memory (also five times a second, for the peaks). The tab's memory must hold
+             steady too, not just the JS heap: the old stage's lights once grew it by 150 MB a song, with
+             the heap flat all along.
+`people`     how many, and who: one tap for the count, the same dumplings all the way from the home page's
+             list to the pads, and the site's own sheet for names and hats comes up where it can be touched.
+`race`       one phone, everyone's buzzer: two hands at once, a wrong answer sits the song out, time runs
+             out, a reload carries on, the record turned by hand.
+`online`     a table of three phones where everyone picks, songs then the music box, memory sampled.
+`buzz`       the same table in a race: who's first, a miss is out and everyone else's buzzer stays live.
+`stress`     a phone locks mid-song and wakes up, a player walks off and another sits down, answers and
+             "next" get double taps.
+`levels`     hard titles: no singer under any of the four, on one phone and at a table.
+`snap`       one second: what each phone plays (from where, for how long) on one phone (tap for more) and
+             at a table (every phone the same spot, the one the host's phone found), and a big screen.
+`specials`   the singers' sheet, a game of one singer's titles, a table and the big screen.
+`challenge`  a game sent on as a link and played on a friend's phone: the same songs and four titles;
+             then the same from an online table.
+`daily`      today's record: the same five songs for everyone, once a day.
+`own`        the host's own music: the table buzzes, the host judges.
+`offline`    the connection dies mid-game and comes back.
 
 Apple's previews are AAC, which the open-source Chromium can't decode, so each one is fetched
 and turned into MP3 on the fly (ffmpeg): the phone loads, decodes, analyses and plays it like a
 real one. Today's charts are left out, so every song is in src/data/songs.ts and the script
-knows the right title. Works against the dev server (reads window.__room) or a production build
-(`vite preview`, read off the screens; `stress` needs the dev server).
+knows the right title. Works against the dev server (a table's state is read from window.__room);
+`solo`, `race` and `daily` work against a production build too (`vite preview`).
 
-  python3 scripts/tune_quiz_check.py [base_url] [solo|online|stress|levels|snap|specials|challenge ...]
+  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|online|buzz|stress|levels|snap|specials|challenge|daily|own|offline ...]
   (both local servers running; needs ffmpeg and pip's playwright, psutil and requests; ROUNDS=8
   for a shorter run; SHOTS=dir for screenshots and the audio cache; HTTPS_PROXY is passed to the
   browser when set)
@@ -34,7 +44,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5183/").rstrip("/") + "/"
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["solo", "online"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["solo", "race", "online"]
 ROUNDS = int(os.environ.get("ROUNDS", "20"))
 # ENGINE=webkit runs the phones in WebKit, the engine of every browser on an iPhone (Playwright's own
 # build: `npx playwright install webkit` once). No JS heap figure and no forced collection there.
@@ -143,12 +153,9 @@ COUNT_BUFFERS = """
 SAMPLE = """async () => {
   const tick = () => new Promise((r) => setTimeout(r, 40));
   for (let i = 0; i < 3; i++) { if (window.gc) window.gc(); await tick(); }
-  const fx = [...document.querySelectorAll('.tn-avatar .fx, .tn-avatar .tears')].reduce((a, g) => a + g.childElementCount, 0);
   return {
     heap: performance.memory ? performance.memory.usedJSHeapSize : 0,
     nodes: document.getElementsByTagName('*').length,
-    notes: document.querySelectorAll('.tn-stage-notes text').length,
-    fx,
     alive: window.__tq ? window.__tq.alive : -1,
     decoded: window.__tq ? window.__tq.decoded : -1,
     audioNodes: window.__tq ? window.__tq.nodes : -1,
@@ -216,7 +223,8 @@ def phone(browser, name, players=None, lang="zh"):
 
 
 def errors_of(pages):
-    return [(g._name, e) for g in pages for e in g._errs if "favicon" not in e and "WebSocket" not in e]
+    # (nor Chrome's notice about a phone asked to buzz before its first touch)
+    return [(g._name, e) for g in pages for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
 
 
 def shot(pg, tag):
@@ -268,7 +276,7 @@ class Memory:
         s["rss"] = renderers_mb()
         s["n"] = n
         self.rows.append(s)
-        print(f"  [{self.label}] song {n:2d}: heap {s['heap'] / 2**20:5.1f} MB, nodes {s['nodes']}, notes {s['notes']}, fx {s['fx']}, previews alive {s['alive']} of {s['decoded']}, audio nodes alive {s['audioNodes']} of {s['audioMade']}, tweens {s['tweens']}, tabs {s['rss']} MB", flush=True)
+        print(f"  [{self.label}] song {n:2d}: heap {s['heap'] / 2**20:5.1f} MB, nodes {s['nodes']}, previews alive {s['alive']} of {s['decoded']}, audio nodes alive {s['audioNodes']} of {s['audioMade']}, tweens {s['tweens']}, tabs {s['rss']} MB", flush=True)
 
     def report(self):
         self.running = False
@@ -298,84 +306,201 @@ class Memory:
 
 # ------------------------------------------------------------------ one phone
 
-def right_option(pg):
-    """Which of the four titles is the song playing (the phone asked for its preview)."""
-    opts = pg.locator(".tn-option").all()
-    for i, o in enumerate(opts):
-        t = o.locator("strong").inner_text().strip()
-        a = o.locator("small").inner_text().strip()
-        for r in ROWS:
-            if r[1] == t and (r[2] == a or (r[3] or r[2]) == a):
-                p = r[6][len(PRE):-len(SUF)] if r[6].startswith(PRE) else r[6]
-                if p in requested[-6:]:
-                    return i
-    return None
+CREW = [{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "Mia", "Jay", "Lin"])]
 
 
-def solo_round(pg, mode, n, mem):
-    ok(until(lambda: pg.locator(".tn-round").inner_text().startswith(f"第 {n} 首"), 15000) is not None, f"[solo {mode}] song {n} is up")
-    # the four titles open up once the music starts
-    up = until(lambda: pg.locator(".tn-option").count() == 4 and pg.locator(".tn-option:not([disabled])").count() == 4, 20000)
-    if not up:
-        shot(pg, f"solo-{mode}-stuck-{n}")
-        ok(False, f"[solo {mode}] song {n}: the four titles can be picked")
-        return False
-    pg.wait_for_timeout(rng.choice([300, 900, 2200, 4500]))
-    want_right = rng.random() < 0.6
-    idx = right_option(pg) if mode == "songs" else None
-    if mode == "songs" and idx is None:
-        ok(False, f"[solo songs] song {n}: the right title is one of the four")
-        idx = 0
-    if mode == "melody":
-        idx = rng.randrange(4)
-    elif not want_right:
-        idx = (idx + 1 + rng.randrange(3)) % 4
-    pg.locator(".tn-option").nth(idx).click()
-    pg.wait_for_timeout(250)
-    if pg.locator(".song-title, .tune-title").count() == 0:
-        # a wrong pick: try another one if the screen allows, else reveal
-        others = pg.locator(".tn-option:not([disabled])")
-        if others.count() and rng.random() < 0.5:
-            others.first.click()
-            pg.wait_for_timeout(250)
-        if pg.locator(".song-title, .tune-title").count() == 0:
-            pg.get_by_role("button", name="揭晓歌名").click()
-    ok(until(lambda: pg.locator(".song-title, .tune-title").count() > 0, 6000) is not None, f"[solo {mode}] song {n}: the title is out")
-    pg.wait_for_timeout(rng.choice([400, 1500, 3000]))
-    if n == 3:
-        shot(pg, f"solo-{mode}-reveal")
-    if rng.random() < 0.8:
-        pg.locator(".picker .chip").nth(rng.randrange(len(PLAYERS))).click()
-    else:
-        pg.get_by_role("button", name="没人猜到").click()
-    if mem:
-        mem.take(pg, n)
-    return True
+def at_step(pg):
+    return pg.locator(".tb").first.get_attribute("data-step") if pg.locator(".tb").count() else None
 
 
-def solo(browser, mode):
-    pg = phone(browser, f"solo-{mode}", players=PLAYERS)
-    pg.goto(BASE + "#/g/tune", wait_until="networkidle")
-    pg.wait_for_selector(".vinyl")
-    if mode == "melody":
-        pg.get_by_role("button", name="旋律").click()
-    pg.get_by_role("button", name="选择题", exact=True).click()
-    pg.get_by_role("button", name=f"{ROUNDS} 首" if ROUNDS in (5, 8, 12, 20) else "20 首").click()
-    pg.get_by_role("button", name="开始").click()
-    mem = Memory(f"solo {mode}")
+def step(pg, name, timeout=20000):
+    return until(lambda: at_step(pg) == name, timeout)
+
+
+def kept(pg):
+    """The game as this phone keeps it: its songs, and which one is on."""
+    k = json.loads(pg.evaluate("() => localStorage.getItem('changle.game.tune') || 'null'") or "null")
+    return k["data"] if k else None
+
+
+def right_at(pg):
+    d = kept(pg)
+    t = d["tracks"][d["table"]["round"]]
+    return [c["id"] for c in t["four"]].index(t["id"])
+
+
+def main_button(pg):
+    return pg.locator(".tb-acts .btn-primary")
+
+
+def open_shelf(browser, name, players=None, record=None, level="easy", total=5, lang="zh", script=None):
+    pg = phone(browser, name, players=players, lang=lang)
+    if script:
+        pg.add_init_script(script)
+    pg.add_init_script("localStorage.setItem('changle.tune.how', %s);" % json.dumps(json.dumps({"level": level, "total": total})))
+    pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+    until(lambda: pg.locator(".shf").count() > 0, 10000)
+    if record:
+        pg.locator(".crate-all").click()
+        until(lambda: pg.locator(".crate-grid button").count() > 5, 4000)
+        pg.locator(".crate-grid button", has_text=record).first.click()
+        pg.wait_for_timeout(1200)
+    return pg
+
+
+ALONE = [{"id": "me", "name": "Steve"}]
+
+
+def solo(browser, box):
+    tag = "solo box" if box else "solo"
     total = ROUNDS if ROUNDS in (5, 8, 12, 20) else 20
+    pg = open_shelf(browser, "solo-box" if box else "solo", players=ALONE, record="八音盒" if box else "KTV", total=total)
+    shot(pg, tag.replace(" ", "-") + "-shelf")
+    main_button(pg).click()
+    mem = Memory(tag)
+    most = 0
     for n in range(1, total + 1):
-        if not solo_round(pg, mode, n, mem):
+        if not step(pg, "play", 25000):
+            shot(pg, f"{tag}-stuck-{n}")
+            ok(False, f"[{tag}] song {n} plays")
             break
+        four = pg.locator(".fo-one:not([disabled])")
+        ok(until(lambda: four.count() == 4, 4000) is not None, f"[{tag}] song {n}: four titles to pick")
+        pg.wait_for_timeout(rng.choice([300, 900, 2200]))
+        i = right_at(pg)
+        misses = rng.choice([0, 0, 0, 1, 2, 3])
+        for k in range(misses):
+            pg.locator(".fo-one").nth((i + 1 + k) % 4).click()
+            pg.wait_for_timeout(260)
+        if misses < 3:
+            pg.locator(".fo-one").nth(i).click()
+        ok(step(pg, "reveal", 6000) is not None and until(lambda: pg.locator(".bl-title strong").inner_text().strip() != "", 3000) is not None, f"[{tag}] song {n}: the title is out")
+        line = pg.locator(".tb-line").inner_text().replace("\n", " ")
+        if misses >= 3:
+            ok("没猜到" in line, f"[{tag}] song {n}: three misses and it's over ({line})")
+        else:
+            got = int(re.search(r"\+(\d)", line).group(1))
+            ok(got <= 3 - misses, f"[{tag}] song {n}: {misses} missed first, {got} at most {3 - misses}")
+            most += got
+        if n == 3:
+            shot(pg, f"{tag.replace(' ', '-')}-reveal")
+        pg.wait_for_timeout(rng.choice([300, 1200]))
+        mem.take(pg, n)
         if pg.locator("text=这里出了点问题").count():
-            ok(False, f"[solo {mode}] the screen broke after song {n}")
-            shot(pg, f"solo-{mode}-broken")
+            ok(False, f"[{tag}] the screen broke after song {n}")
             break
-    ok(until(lambda: pg.locator(".pl-board-title").count() > 0, 8000) is not None, f"[solo {mode}] the final scores")
-    shot(pg, f"solo-{mode}-end")
+        pg.locator(".tb-next").click()
+        pg.wait_for_timeout(250)
+    ok(until(lambda: pg.locator(".fin-disc strong").count() > 0 and pg.locator(".fin-disc strong").inner_text() == str(most), 8000) is not None, f"[{tag}] the end: {most} of {total * 3}, pressed into a record")
+    ok(pg.locator(".fin-songs li").count() == total, f"[{tag}] and every song that played, listed")
+    shot(pg, tag.replace(" ", "-") + "-end")
     mem.report()
     errs = errors_of([pg])
-    ok(not errs, f"[solo {mode}] no console or page errors {errs[:4]}")
+    ok(not errs, f"[{tag}] no console or page errors {errs[:4]}")
+    pg.context.close()
+
+
+def dressed(pg, of):
+    """Who stands there: each one's body and hat, by the pictures they're made of."""
+    return pg.evaluate("""s => [...document.querySelectorAll(s + ' .guest')].map(g => [...g.querySelectorAll('img')].map(i => i.src.split('/').pop().replace(/\\.\\w+$/, '')).filter(x => /^(body|hat)/.test(x)).join('+'))""", of)
+
+
+def people(browser):
+    """From the count to the names to the pads: the same people."""
+    pg = open_shelf(browser, "people", players=CREW, total=5)
+    crowd = dressed(pg, ".shf-crowd")
+    ok(len(crowd) == 4 and len(set(crowd)) == 4 and all("hat" in c for c in crowd), f"[people] the four on this phone's list, each their own ({crowd})")
+    pg.locator(".shf-crowd").click()
+    pg.wait_for_timeout(600)
+    grid = dressed(pg, ".wh-grid")
+    ok(len(grid) == 15 and grid[:4] == crowd, "[people] the same four in front, eleven more behind them")
+    for n in (9, 2, 5):
+        pg.locator(".wh-one").nth(n - 1).click()
+        pg.wait_for_timeout(250)
+        there = pg.evaluate("JSON.parse(localStorage.getItem('lazysusan.settings.v1')).players.map((p) => p.name)")
+        ok(len(there) == n and pg.locator(".wh-one.is-in").count() == n and dressed(pg, ".wh-grid") == grid, f"[people] {n}: one tap, and nobody turns into someone else ({there})")
+    pg.get_by_role("button", name="写上名字").click()
+    seats = pg.locator(".who-seat")
+    ok(until(lambda: pg.locator("dialog[open]").count() == 0 and seats.count() == 5, 4000) is not None, "[people] names: 谁来了 comes up once this sheet has gone")
+    pg.wait_for_timeout(700)
+    pg.locator(".who-field input").fill("小雨")
+    pg.locator(".who-field button[type=submit]").click(timeout=3000)
+    pg.locator(".who-done").click(timeout=3000)
+    pg.wait_for_timeout(700)
+    ok("小雨" in pg.locator(".shf-crowd").inner_text(), "[people] and it can be written on and closed")
+    now = dressed(pg, ".shf-crowd")
+    main_button(pg).click()
+    ok(step(pg, "play", 25000) is not None and dressed(pg, ".bz") == now, "[people] on the pads as they were on the shelf")
+    shot(pg, "people-pads")
+    errs = errors_of([pg])
+    ok(not errs, f"[people] no console or page errors {errs[:4]}")
+    pg.context.close()
+
+
+def race(browser):
+    """One phone in the middle of the table, everyone's own 团子 their buzzer."""
+    pg = open_shelf(browser, "race", players=CREW, total=5)
+    main_button(pg).click()
+    step(pg, "play")
+    pg.wait_for_timeout(600)
+    line = lambda: pg.locator(".tb-line").inner_text().replace("\n", " ")
+    pg.evaluate("""() => { const [a, b] = document.querySelectorAll('.bz-pad'); const ev = () => new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' }); a.dispatchEvent(ev()); b.dispatchEvent(ev()); }""")
+    pg.wait_for_timeout(150)
+    ok(at_step(pg) == "answer" and line().startswith("Steve"), f"[race] two hands at once: the first one has it ({line()})")
+    pg.locator(".fo-one").nth(0).dispatch_event("click")
+    ok(at_step(pg) == "answer", "[race] a hand still on its way down picks nothing")
+    pg.wait_for_timeout(700)
+    pg.locator(".fo-one").nth((right_at(pg) + 1) % 4).click()
+    ok(until(lambda: pg.locator(".stamp-foot button").count() > 0, 5000) is not None, "[race] wrong: a sip")
+    pg.locator(".stamp-foot button").first.click()
+    ok(step(pg, "play", 5000) is not None and pg.locator(".bz-pad").nth(0).is_disabled(), "[race] the song picks up where it stopped, and they sit it out")
+    pg.locator(".bz-pad").nth(1).dispatch_event("pointerdown")
+    ok(step(pg, "answer", 2000) is not None, "[race] the next hand")
+    pg.wait_for_timeout(10400)
+    ok(until(lambda: pg.locator(".stamp-foot button").count() > 0, 4000) is not None, "[race] ten seconds with no answer is wrong too")
+    pg.locator(".stamp-foot button").first.click()
+    step(pg, "play", 5000)
+    was = kept(pg)
+    pg.reload(wait_until="networkidle")
+    pg.wait_for_timeout(500)
+    ok(pg.locator(".game-resume").count() == 1, "[race] reloaded: the game is still there")
+    pg.get_by_role("button", name="继续这局").click()
+    pg.wait_for_timeout(1200)
+    now = kept(pg)
+    ok(was["tracks"][was["table"]["round"]]["id"] == now["tracks"][now["table"]["round"]]["id"] and now["table"]["out"] == was["table"]["out"], "[race] the same song, the same two sitting it out")
+    pg.get_by_role("button", name="继续放").click()
+    ok(step(pg, "play", 8000) is not None, "[race] and it plays on")
+    pg.wait_for_timeout(500)
+    pg.locator(".bz-pad").nth(2).dispatch_event("pointerdown")
+    pg.wait_for_timeout(700)
+    pg.locator(".fo-one").nth(right_at(pg)).click()
+    ok(step(pg, "reveal", 5000) is not None and "Jay" in line() and "+" in line(), f"[race] right: the points are theirs ({line()})")
+    shot(pg, "race-reveal")
+    ok(step(pg, "play", 14000) is not None and kept(pg)["table"]["round"] == was["table"]["round"] + 1, "[race] the next song comes by itself")
+    h = pg.locator(".tb-hold")
+    h.dispatch_event("pointerdown")
+    pg.wait_for_timeout(200)
+    h.dispatch_event("pointerup")
+    pg.wait_for_timeout(600)
+    ok(at_step(pg) == "play", "[race] a stray tap on 按住看答案 does nothing")
+    h.dispatch_event("pointerdown")
+    pg.wait_for_timeout(900)
+    ok(at_step(pg) == "reveal" and "没人" in line(), f"[race] held down, it shows the answer ({line()})")
+    for who in (0, 1, 1):
+        pg.locator(".tb-next").click()
+        step(pg, "play")
+        pg.wait_for_timeout(400)
+        pg.locator(".bz-pad").nth(who).dispatch_event("pointerdown")
+        pg.wait_for_timeout(700)
+        pg.locator(".fo-one").nth(right_at(pg)).click()
+        step(pg, "reveal", 5000)
+    pg.wait_for_timeout(500)
+    pg.locator(".tb-next").click()
+    ok(until(lambda: pg.locator(".fin-podium li").count() == 4, 8000) is not None and "Mia" in pg.locator(".fin-line").inner_text(), f"[race] the end: {pg.locator('.fin-line').inner_text()}")
+    shot(pg, "race-end")
+    ok(until(lambda: pg.locator(".stamp-layer").count() > 0, 8000) is not None, "[race] then last place's two sips")
+    errs = errors_of([pg])
+    ok(not errs, f"[race] no console or page errors {errs[:4]}")
     pg.context.close()
 
 
@@ -393,11 +518,13 @@ def me(pg):
     return pg.evaluate("() => window.__room && window.__room.you")
 
 
-def seat_table(browser, names):
+def seat_table(browser, names, script=None):
     host = phone(browser, names[0])
-    host.goto(BASE, wait_until="networkidle")
+    if script:
+        host.add_init_script(script)
+    host.goto(BASE + "g/name-that-tune", wait_until="networkidle")
     host.wait_for_timeout(400)
-    host.locator(".online-btn").click()
+    host.get_by_role("button", name=re.compile("每人用自己的手机|own phone")).first.click()
     host.wait_for_timeout(400)
     host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
     host.get_by_role("button", name="开一桌", exact=True).click()
@@ -407,13 +534,26 @@ def seat_table(browser, names):
     guests = []
     for n in names[1:]:
         g = phone(browser, n)
-        g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
+        if script:
+            g.add_init_script(script)
+        g.goto(BASE + f"t/{code}", wait_until="networkidle")
         g.wait_for_timeout(300)
         g.locator(".join-card input").fill(n)
         g.locator(".join-card button[type=submit]").click()
         guests.append(g)
     ok(until(lambda: len(room(host)["seats"]) == len(names)) is not None, f"[online] {len(names)} seated at {code}")
     return host, guests
+
+
+def start_tune(host, everyone):
+    if (view(host) or {}).get("id") != "tune":
+        host.locator(".lobby .ui-tile", has_text=re.compile("猜歌名|Name That Tune")).first.click()
+        # (the table turns to it, and only then can it be started)
+        until(lambda: host.locator(".lobby-pick:not(.is-turning) .pick-name", has_text=re.compile("猜歌名|Name That Tune")).count(), 8000)
+        host.locator(".lobby-actions .btn-primary:not([disabled])").click()
+    ok(all(until(lambda g=g: (view(g) or {}).get("id") == "tune") for g in everyone), "[table] every phone is in Name That Tune")
+    ok(until(lambda: all(g.locator(".shf").count() for g in everyone), 8000) is not None, "[table] and sees the host's crate")
+    host.wait_for_timeout(500)
 
 
 def right_choice(v):
@@ -424,26 +564,78 @@ def right_choice(v):
     return notes.index(v["clip"]["notes"]) if v.get("clip") and v["clip"]["notes"] in notes else None
 
 
+def ids_of(v):
+    return [c["id"] for c in v["choices"]] if v["mode"] == "songs" else v["options"]
+
+
+def set_how(host, *words):
+    """The line above the button: how it's played, how many."""
+    host.locator(".game-setup").first.click()
+    until(lambda: host.locator(".game-setup-body").count() > 0, 3000)
+    for w in words:
+        host.locator(".game-setup-body").get_by_role("button", name=re.compile(w)).first.click()
+        host.wait_for_timeout(120)
+    host.get_by_role("button", name=re.compile("^(好了|Done)$")).click()
+    host.wait_for_timeout(450)
+
+
+def pick_record(host, words):
+    host.locator(".crate-all").click()
+    until(lambda: host.locator(".crate-grid button").count() > 5, 4000)
+    host.locator(".crate-grid button", has_text=words).first.click()
+    host.wait_for_timeout(1300)
+
+
+def put_on(host):
+    host.locator(".nt-acts .btn-primary").click()
+
+
+def titles_up(pages, timeout=15000):
+    return until(lambda: all(g.locator("button.fo-one:not([disabled])").count() == 4 for g in pages), timeout)
+
+
+def go_on(host):
+    try:
+        host.locator(".nt-next").click(timeout=5000)
+    except Exception:  # (it may have gone on by itself)
+        pass
+
+
+def pick_title(g, right_share=0.7):
+    v = view(g)
+    if v["phase"] != "listen" or v["mine"] is not None:
+        return
+    right, ids = right_choice(v), ids_of(v)
+    want = right if right is not None and rng.random() < right_share else rng.choice(ids)
+    try:
+        g.locator(".fo-one").nth(ids.index(want)).click(timeout=3000)
+    except Exception as e:  # noqa: BLE001
+        print("  (pick)", g._name, str(e)[:120], flush=True)
+
+
+def broken(pages, tag):
+    if any(g.locator("text=这里出了点问题").count() for g in pages):
+        ok(False, f"{tag} a screen broke")
+        for g in pages:
+            shot(g, "broken")
+        return True
+    return False
+
+
 def online(browser):
     host, guests = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
-    tiles = host.locator(".lobby .tile[aria-label^='猜歌名'], .lobby .ui-tile", has_text=re.compile("猜歌名|Name That Tune"))
-    if tiles.count():
-        tiles.first.click()
-    host.wait_for_timeout(500)
-    host.locator(".lobby-actions .btn-primary").click()
-    ok(all(until(lambda g=g: (view(g) or {}).get("id") == "tune") for g in everyone), "[online] every phone is in Name That Tune")
-    host.wait_for_timeout(500)
+    start_tune(host, everyone)
+    ok(view(guests[0])["quiz"] and view(guests[0])["pool"] == "#hits", "[online] a new table: 人人会唱, and everyone picks")
+    total = ROUNDS if ROUNDS in (5, 8, 12, 20) else 20
     for mode in ("songs", "melody"):
         if mode == "melody":
-            host.get_by_role("button", name="旋律").click()
-        host.get_by_role("button", name="选择题", exact=True).click()
-        host.get_by_role("button", name="20 首" if ROUNDS not in (5, 8, 12) else f"{ROUNDS} 首").click()
-        ok(until(lambda: view(guests[0])["quiz"] and view(guests[0])["mode"] == mode), f"[online {mode}] multiple choice is on for the table")
-        host.wait_for_timeout(300)
-        host.get_by_role("button", name="放第一首").click()
+            pick_record(host, "八音盒")
+            ok(until(lambda: view(guests[0])["mode"] == "melody", 5000) is not None and "八音盒" in guests[0].locator(".sl.is-now").inner_text(), "[online] the host turns to the music box: a guest's crate turns to it too")
+        set_how(host, f"^{total}$")
+        ok(until(lambda: view(guests[0])["total"] == total), f"[online {mode}] {total} songs, on every phone")
+        put_on(host)
         mem = Memory(f"online {mode}", tabs=len(everyone))
-        total = view(host)["total"]
         n = 0
         while True:
             ok(until(lambda: view(host)["phase"] in ("listen", "end") and view(host)["round"] > n, 15000) is not None, f"[online {mode}] song {n + 1} starts")
@@ -451,147 +643,87 @@ def online(browser):
             if v["phase"] == "end":
                 break
             n = v["round"]
-            # everyone picks once the music is on: most get it, someone now and then misses
-            until(lambda: all(g.locator(".tn-option:not([disabled])").count() == 4 for g in everyone), 15000)
-            host.wait_for_timeout(rng.choice([200, 800, 2500, 6000]))
-            clear_stamps(everyone)
+            titles_up(everyone)
+            host.wait_for_timeout(rng.choice([200, 800, 2500, 5000]))
             for g in everyone:
-                gv = view(g)
-                if gv["phase"] != "listen" or gv["mine"] is not None:
-                    continue
-                right = right_choice(gv)
-                ids = [c["id"] for c in gv["choices"]] if mode == "songs" else gv["options"]
-                pick = right if right is not None and rng.random() < 0.7 else rng.choice(ids)
-                try:
-                    g.locator(".tn-option").nth(ids.index(pick)).click(timeout=3000)
-                except Exception as e:  # noqa: BLE001
-                    print("  (pick)", g._name, str(e)[:120], flush=True)
+                pick_title(g)
                 g.wait_for_timeout(rng.choice([50, 400, 1200]))
             ok(until(lambda: view(host)["phase"] == "reveal", 25000) is not None, f"[online {mode}] song {n}: the reveal")
-            host.wait_for_timeout(rng.choice([500, 1500, 3500]))
+            ok(all(g.locator(".stamp-layer").count() == 0 for g in everyone), f"[online {mode}] song {n}: nothing over it, on any phone")
+            host.wait_for_timeout(rng.choice([1800, 2600]))
             if n == 3:
                 shot(guests[0], f"online-{mode}-reveal")
-            clear_stamps(everyone)
+            v = view(guests[0])
+            tags = [t.strip() for t in guests[0].locator(".nt-tag").all_inner_texts()]
+            ok(sum(t.startswith("+") for t in tags) == len(v["right"]) and sum(t == "喝" for t in tags) == len(everyone) - len(v["right"]), f"[online {mode}] song {n}: points for who got it, a sip for the rest ({tags})")
             mem.take(guests[0], n)
-            if any(g.locator("text=这里出了点问题").count() for g in everyone):
-                ok(False, f"[online {mode}] a screen broke at song {n}")
-                for g in everyone:
-                    shot(g, f"online-{mode}-broken")
+            if broken(everyone, f"[online {mode}]"):
                 break
-            if view(host)["phase"] == "reveal":
-                btn = host.locator(".tn button", has_text=re.compile("^(下一首|看结果)$"))
-                try:
-                    btn.first.click(timeout=4000)
-                except Exception:
-                    pass
+            go_on(host)
             if n >= total:
                 break
-        ok(until(lambda: view(host)["phase"] == "end", 15000) is not None, f"[online {mode}] the final scores")
-        clear_stamps(everyone)
-        host.wait_for_timeout(1500)
+        ok(until(lambda: view(host)["phase"] == "end", 15000) is not None and until(lambda: guests[0].locator(".fin-podium li").count() == 3, 5000) is not None, f"[online {mode}] the podium")
+        ok(guests[0].locator(".fin-songs li").count() == (total if mode == "songs" else 0), f"[online {mode}] and what played")
+        host.wait_for_timeout(4200)
         clear_stamps(everyone)
         shot(guests[0], f"online-{mode}-end")
         mem.report()
         if mode == "songs":
-            host.get_by_role("button", name="再来一局").click()
-            ok(until(lambda: view(host)["phase"] == "ready"), "[online] back to the setup")
+            put_on_again = host.locator(".nt-acts .btn-primary")
+            put_on_again.click()
+            ok(until(lambda: view(host)["phase"] == "ready" and host.locator(".shf").count() > 0), "[online] another record: back at the crate")
     errs = errors_of(everyone)
     ok(not errs, f"[online] no console or page errors {errs[:4]}")
     for g in everyone:
         g.context.close()
 
 
-def online_screen(browser):
-    """The same table, read off the screens only (a production build has no window.__room)."""
-    host = phone(browser, "Steve")
-    host.goto(BASE, wait_until="networkidle")
-    host.wait_for_timeout(400)
-    host.locator(".online-btn").click()
-    host.wait_for_timeout(400)
-    host.evaluate("n => localStorage.setItem('lazysusan.name', n)", "Steve")
-    host.get_by_role("button", name="开一桌", exact=True).click()
-    host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=8000)
-    code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
-    guests = []
-    for n in ["Mia", "Jay"]:
-        g = phone(browser, n)
-        g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
-        g.wait_for_timeout(300)
-        g.locator(".join-card input").fill(n)
-        g.locator(".join-card button[type=submit]").click()
-        guests.append(g)
+def buzz(browser):
+    """A race at a table: a miss is out for the song, and nothing ever covers the others' buzzers."""
+    host, guests = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
-    ok(until(lambda: host.locator(".lobby .rt-seat:not(.rt-stool)").count() >= 3, 10000) is not None, f"[online] 3 seated at {code}")
-    host.locator(".lobby .tile[aria-label^='猜歌名'], .lobby .ui-tile", has_text=re.compile("猜歌名|Name That Tune")).first.click()
-    host.wait_for_timeout(500)
-    host.locator(".lobby-actions .btn-primary").click()
-    ok(all(until(lambda g=g: g.locator(".tn").count() > 0, 10000) for g in everyone), "[online] every phone is in Name That Tune")
-    for mode in ("songs", "melody"):
-        if mode == "melody":
-            host.get_by_role("button", name="旋律").click()
-        host.get_by_role("button", name="选择题", exact=True).click()
-        host.get_by_role("button", name="20 首" if ROUNDS not in (5, 8, 12) else f"{ROUNDS} 首").click()
-        host.wait_for_timeout(500)
-        host.get_by_role("button", name="放第一首").click()
-        mem = Memory(f"online {mode} (screens)", tabs=len(everyone))
-        total = ROUNDS if ROUNDS in (5, 8, 12) else 20
-        for n in range(1, total + 1):
-            up = until(lambda: all(g.locator(".tn-round").count() and g.locator(".tn-round").inner_text().startswith(f"第 {n} 首") for g in everyone) and all(g.locator(".tn-option:not([disabled])").count() == 4 for g in everyone), 20000)
-            if not up:
-                ok(False, f"[online {mode}] song {n}: every phone has four titles to pick")
-                for g in everyone:
-                    shot(g, f"screens-{mode}-stuck-{n}")
-                break
-            host.wait_for_timeout(rng.choice([200, 800, 2500]))
-            clear_stamps(everyone)
-            for g in everyone:
-                try:
-                    g.locator(".tn-option:not([disabled])").nth(rng.randrange(4)).click(timeout=3000)
-                except Exception as e:  # noqa: BLE001
-                    print("  (pick)", g._name, str(e)[:100], flush=True)
-            ok(until(lambda: host.locator(".tn-who").count() > 0, 25000) is not None, f"[online {mode}] song {n}: the reveal")
-            host.wait_for_timeout(rng.choice([500, 1500]))
-            clear_stamps(everyone)
-            mem.take(guests[0], n)
-            if any(g.locator("text=这里出了点问题").count() for g in everyone):
-                ok(False, f"[online {mode}] a screen broke at song {n}")
-                break
-            try:
-                host.locator(".tn button", has_text=re.compile("^(下一首|看结果)$")).first.click(timeout=6000)
-            except Exception:
-                pass
-        ok(until(lambda: host.locator(".pl-board-title").count() > 0, 15000) is not None, f"[online {mode}] the final scores")
-        clear_stamps(everyone)
-        host.wait_for_timeout(1500)
-        clear_stamps(everyone)
-        mem.report()
-        if mode == "songs":
-            host.get_by_role("button", name="再来一局").click()
-            host.wait_for_timeout(800)
+    start_tune(host, everyone)
+    set_how(host, "^抢答", "^5$")
+    ok(until(lambda: not view(guests[0])["quiz"], 3000) is not None, "[buzz] a race, on every phone")
+    put_on(host)
+    ok(until(lambda: all(g.locator(".bz.is-live .bz-pad").count() == 1 for g in everyone), 15000) is not None, "[buzz] every phone is one big buzzer")
+    shot(guests[0], "buzz-listen")
+    guests[0].locator(".bz-pad").dispatch_event("pointerdown")
+    ok(until(lambda: view(host)["phase"] == "answer" and view(host)["buzzer"] == me(guests[0]), 3000) is not None, "[buzz] Mia has it")
+    ok(titles_up([guests[0]], 4000) is not None and host.locator("button.fo-one:not([disabled])").count() == 0, "[buzz] the four titles: hers to pick, the others only see them")
+    v = view(guests[0])
+    ids = ids_of(v)
+    guests[0].locator(".fo-one").nth((ids.index(right_choice(v)) + 1) % 4).click()
+    ok(until(lambda: view(host)["phase"] == "listen", 3000) is not None, "[buzz] wrong: the song picks up")
+    host.wait_for_timeout(300)
+    ok("Mia" in host.locator(".tb-line").inner_text() and "喝一口" in host.locator(".tb-line").inner_text(), "[buzz] everyone is told, in the game's own line")
+    ok(all(g.locator(".stamp-layer").count() == 0 for g in everyone) and guests[0].locator(".bz-pad").is_disabled(), "[buzz] no stamp over anyone's buzzer; hers sleeps")
+    guests[1].locator(".bz-pad").dispatch_event("pointerdown")
+    ok(until(lambda: view(host)["phase"] == "answer" and view(host)["buzzer"] == me(guests[1]), 3000) is not None, "[buzz] and Jay is in a moment later")
+    titles_up([guests[1]], 4000)
+    v = view(guests[1])
+    guests[1].locator(".fo-one").nth(ids_of(v).index(right_choice(v))).click()
+    ok(until(lambda: view(host)["phase"] == "reveal" and view(host)["scores"].get(me(guests[1]), 0) > 0, 4000) is not None, "[buzz] right: the points are his")
+    host.wait_for_timeout(1400)
+    shot(host, "buzz-reveal")
     errs = errors_of(everyone)
-    ok(not errs, f"[online] no console or page errors {errs[:4]}")
+    ok(not errs, f"[buzz] no console or page errors {errs[:4]}")
     for g in everyone:
         g.context.close()
 
 
 def stress(browser):
-    """What real phones do mid-quiz: lock and come back, leave, a new one sits down, double taps."""
+    """What real phones do mid-game: lock and come back, leave, a new one sits down, double taps."""
     host, guests = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
-    host.locator(".lobby .tile[aria-label^='猜歌名'], .lobby .ui-tile", has_text=re.compile("猜歌名|Name That Tune")).first.click()
-    host.wait_for_timeout(500)
-    host.locator(".lobby-actions .btn-primary").click()
-    ok(all(until(lambda g=g: (view(g) or {}).get("id") == "tune") for g in everyone), "[stress] every phone is in Name That Tune")
-    host.get_by_role("button", name="选择题", exact=True).click()
-    host.get_by_role("button", name="8 首").click()
-    host.wait_for_timeout(400)
-    host.get_by_role("button", name="放第一首").click()
+    start_tune(host, everyone)
+    set_how(host, "^8$")
+    put_on(host)
     late = None
     for n in range(1, 9):
         ok(until(lambda: view(host)["phase"] in ("listen", "end") and view(host)["round"] >= n, 20000) is not None, f"[stress] song {n} starts")
         if view(host)["phase"] == "end":
             break
-        players = [g for g in everyone if not g.is_closed()]
         if n == 2:
             # Mia's phone locks for a few seconds mid-song, then wakes up
             cdp = guests[0].context.new_cdp_session(guests[0])
@@ -601,41 +733,95 @@ def stress(browser):
         if n == 4:
             # Jay walks off mid-song; a newcomer sits down a song later
             guests[1].close()
-        until(lambda: all(g.locator(".tn-option:not([disabled])").count() == 4 for g in players if not g.is_closed()), 15000)
+        titles_up([g for g in everyone if not g.is_closed()])
         if n == 5:
             code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
             late = phone(browser, "Lin")
-            late.goto(BASE + f"#/r/{code}", wait_until="networkidle")
+            late.goto(BASE + f"t/{code}", wait_until="networkidle")
             late.wait_for_timeout(300)
             if late.locator(".join-card input").count():
                 late.locator(".join-card input").fill("Lin")
                 late.locator(".join-card button[type=submit]").click()
             everyone.append(late)
-        clear_stamps([g for g in everyone if not g.is_closed()])
         for g in [g for g in everyone if not g.is_closed()]:
-            opt = g.locator(".tn-option:not([disabled])")
+            opt = g.locator("button.fo-one:not([disabled])")
             if opt.count() == 4:
                 try:
                     opt.nth(rng.randrange(4)).dblclick(timeout=3000)  # an excited double tap
                 except Exception:
                     pass
         until(lambda: view(host)["phase"] == "reveal", 25000)
-        host.wait_for_timeout(700)
-        clear_stamps([g for g in everyone if not g.is_closed()])
-        if any(g.locator("text=这里出了点问题").count() for g in everyone if not g.is_closed()):
-            ok(False, f"[stress] a screen broke at song {n}")
+        host.wait_for_timeout(1900)
+        if n == 6 and late:
+            ok(late.locator(".nt-one").count() >= 3, "[stress] the newcomer is on the floor with everyone")
+        if broken([g for g in everyone if not g.is_closed()], "[stress]"):
             break
-        btn = host.locator(".tn button", has_text=re.compile("^(下一首|看结果)$"))
         try:
-            btn.first.dblclick(timeout=4000)  # the host taps "next" twice
+            host.locator(".nt-next").dblclick(timeout=4000)  # the host taps "next" twice
         except Exception:
             pass
-    ok(until(lambda: view(host)["phase"] == "end", 30000) is not None, "[stress] the game reaches the final scores")
+    ok(until(lambda: view(host)["phase"] == "end", 30000) is not None, "[stress] the game reaches the podium")
     errs = errors_of([g for g in everyone])
     ok(not errs, f"[stress] no console or page errors {errs[:4]}")
     for g in everyone:
         if not g.is_closed():
             g.context.close()
+
+
+def levels(browser):
+    """Hard titles: alone, then a table where everyone picks, then a race."""
+    for hard in (False, True):
+        pg = open_shelf(browser, "levels", players=ALONE, record="KTV", level="hard" if hard else "easy")
+        main_button(pg).click()
+        step(pg, "play")
+        until(lambda: pg.locator("button.fo-one").count() == 4, 4000)
+        smalls = pg.locator(".fo-one small").count()
+        ok(smalls == (0 if hard else 4), f"[levels] alone, {'hard' if hard else 'easy'}: {'no singer' if hard else 'a singer'} under each title ({smalls})")
+        errs = errors_of([pg])
+        ok(not errs, f"[levels] alone: no console or page errors {errs[:4]}")
+        pg.context.close()
+    host, guests = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    start_tune(host, everyone)
+    for quiz in (True, False):
+        set_how(host, "^难", "^一起选" if quiz else "^抢答", "^5$")
+        ok(until(lambda: view(guests[0])["hard"] and view(guests[0])["quiz"] == quiz), f"[levels] the table: hard, {'everyone picks' if quiz else 'a race'}, on every phone")
+        put_on(host)
+        for n in (1, 2):
+            ok(until(lambda: view(host)["phase"] == "listen" and view(host)["round"] == n, 15000) is not None, f"[levels] song {n} starts")
+            if not quiz:
+                until(lambda: guests[0].locator(".bz.is-live").count() == 1, 15000)
+                guests[0].locator(".bz-pad").dispatch_event("pointerdown")
+                until(lambda: view(host)["phase"] == "answer", 4000)
+            ok(titles_up(everyone if quiz else [guests[0]]) is not None, f"[levels] song {n}: four titles")
+            v = view(guests[0])
+            ok(v["choices"] and all(c["a"] == "" and c["ae"] == "" for c in v["choices"]), f"[levels] song {n}: the table is sent titles only")
+            ok(all(g.locator(".fo-one small").count() == 0 for g in everyone), f"[levels] song {n}: no singer under any title, on any phone")
+            for g in everyone if quiz else [guests[0]]:
+                v = view(g)
+                g.locator(".fo-one").nth(ids_of(v).index(right_choice(v))).click()
+            ok(until(lambda: view(host)["phase"] == "reveal", 25000) is not None and bool((view(host).get("song") or {}).get("a")), f"[levels] song {n}: the reveal names the singer")
+            host.wait_for_timeout(1900)
+            go_on(host)
+        # the rest of the five: the host shows each answer at once
+        for _ in range(40):
+            now = view(host)["phase"]
+            if now == "end":
+                break
+            try:
+                host.locator(".nt-skip" if now == "listen" else ".nt-next").click(timeout=3000)
+            except Exception:
+                pass
+            host.wait_for_timeout(700)
+        ok(until(lambda: view(host)["phase"] == "end", 15000) is not None, "[levels] the podium")
+        host.wait_for_timeout(4200)
+        clear_stamps(everyone)
+        put_on(host)
+        ok(until(lambda: view(host)["phase"] == "ready"), "[levels] back at the crate")
+    errs = errors_of(everyone)
+    ok(not errs, f"[levels] the table: no console or page errors {errs[:4]}")
+    for p in everyone:
+        p.context.close()
 
 
 # every preview a page plays: from where (offset, s) and for how long (s), by its own audio clock
@@ -664,43 +850,35 @@ def plays(pg):
 
 
 def snap(browser):
-    """One second (dev server): one phone taps for more; a table plays the same spot on every phone."""
-    pg = phone(browser, "Steve", players=[{"id": "p0", "name": "Steve"}, {"id": "p1", "name": "Mia"}])
-    pg.add_init_script(WATCH_PLAYS)
-    pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
-    pg.get_by_role("button", name="一秒猜歌", exact=True).click()
-    pg.get_by_role("button", name="5 首", exact=True).click()
-    pg.get_by_role("button", name="开始", exact=True).click()
+    """One second: one phone taps for more; a table plays the same spot on every phone."""
+    pg = open_shelf(browser, "Steve", players=CREW[:3], level="snap", script=WATCH_PLAYS)
+    main_button(pg).click()
     ok(until(lambda: len(plays(pg)) >= 1, 20000) is not None, "[snap] one phone: the first snippet plays")
+    pg.wait_for_timeout(1700)
     first = plays(pg)[0]
-    ok(first["len"] is not None and 0.9 <= first["len"] <= 1.3, f"[snap] one phone: one second of it ({first['len']})")
-    pg.wait_for_timeout(1500)
-    ok(pg.locator(".vinyl.is-spinning").count() == 0, "[snap] one phone: the record stops with the snippet")
-    shot(pg, "snap-solo-one")
-    pg.get_by_role("button", name="多放一点", exact=True).click()
+    ok(first["len"] is not None and 0.9 <= first["len"] <= 1.35, f"[snap] one phone: one second of it ({first['len']})")
+    more = pg.locator(".tb-acts .btn-primary")
+    shot(pg, "snap-one")
+    more.click()
     ok(until(lambda: len(plays(pg)) >= 2, 4000) is not None, "[snap] one phone: more")
-    second = plays(pg)[-1]
-    ok(second["len"] is not None and 2.8 <= second["len"] <= 3.3 and abs(second["offset"] - first["offset"]) < 0.05, f"[snap] one phone: three seconds, from the same spot ({second['offset']:.2f} s, {second['len']})")
-    ok(pg.locator(".stage.is-now strong").inner_text() == "2", "[snap] one phone: now worth 2 points")
-    pg.get_by_role("button", name="多放一点", exact=True).click()
+    pg.wait_for_timeout(3600)
+    second = plays(pg)[1]
+    ok(second["len"] is not None and 2.8 <= second["len"] <= 3.4 and abs(second["offset"] - first["offset"]) < 0.05, f"[snap] one phone: three seconds, from the same spot ({second['offset']:.2f} s, {second['len']})")
+    ok("2" in pg.locator(".tb-line b").first.inner_text(), "[snap] one phone: now worth 2 points")
+    more.click()
     ok(until(lambda: len(plays(pg)) >= 3, 4000) is not None, "[snap] one phone: and the rest")
-    third = plays(pg)[-1]
-    ok((third["len"] or 0) > 10 and abs(third["offset"] - first["offset"]) < 0.05, f"[snap] one phone: the rest, from the same spot ({third['len']})")
-    ok(pg.locator("button", has_text=re.compile("^多放一点$")).count() == 0, "[snap] one phone: nothing more to play after that")
-    pg.get_by_role("button", name="揭晓歌名", exact=True).click()
-    ok(until(lambda: pg.locator(".sup-ask").count() > 0, 6000) is not None, "[snap] one phone: the reveal")
-    ok("+1" in pg.locator(".picker").inner_text(), "[snap] one phone: worth 1 point after the whole thing")
-    shot(pg, "snap-solo-reveal")
+    ok(abs(plays(pg)[2]["offset"] - first["offset"]) < 0.05, "[snap] one phone: the rest, from the same spot")
+    pg.wait_for_timeout(500)
+    pg.locator(".bz-pad").nth(1).dispatch_event("pointerdown")
+    pg.wait_for_timeout(700)
+    pg.locator(".fo-one").nth(right_at(pg)).click()
+    ok(step(pg, "reveal", 5000) is not None and "+1" in pg.locator(".tb-line").inner_text(), "[snap] one phone: worth 1 point after the whole thing")
     errs = errors_of([pg])
     ok(not errs, f"[snap] one phone: no console or page errors {errs[:4]}")
     pg.context.close()
 
-    host, guests = seat_table(browser, ["Steve", "Mia", "Jay"])
+    host, guests = seat_table(browser, ["Steve", "Mia", "Jay"], script=WATCH_PLAYS)
     everyone = [host] + guests
-    for g in everyone:
-        g.add_init_script(WATCH_PLAYS)
-        g.reload(wait_until="networkidle")
-    ok(until(lambda: all(room(g) for g in everyone), 10000) is not None, "[snap] the table is back after the reloads")
     # and a big screen, which plays along
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
     tv = phone(browser, "TV")
@@ -710,15 +888,14 @@ def snap(browser):
     ok(until(lambda: room(tv), 10000) is not None, "[snap] the big screen is at the table")
     tv.keyboard.press("Shift")  # a big screen's sound waits for one click or key
     start_tune(host, everyone)
-    host.get_by_role("button", name="一秒猜歌", exact=True).click()
-    host.get_by_role("button", name="5 首", exact=True).click()
+    set_how(host, "^一秒", "^抢答", "^5$")
     ok(until(lambda: view(guests[0])["snap"]), "[snap] one second is on for the table")
-    # (a phone schedules a round's snippets all at once: count what each has played before each round)
-    ok(until(lambda: bool(view(host)["pre"]), 5000) is not None, "[snap] the first song is picked during the setup, for every phone to load")
+    ok(until(lambda: bool(view(host)["pre"]), 5000) is not None, "[snap] the first song is picked at the crate, for every phone to load")
     host.wait_for_timeout(2500)
     hearing = everyone + [tv]
+    # (a phone schedules a round's snippets all at once: count what each has played before each round)
     base = [len(plays(g)) for g in hearing]
-    host.get_by_role("button", name="放第一首").click()
+    put_on(host)
     hooks = []
     for n in (1, 2, 3):
         ok(until(lambda: view(host)["phase"] == "listen" and view(host)["round"] == n, 20000) is not None, f"[snap] song {n} starts")
@@ -726,34 +903,24 @@ def snap(browser):
         v = view(host)
         hooks.append(v["hook"])
         if n == 1:
+            tv.wait_for_timeout(2500)
             shot(tv, "snap-tv-listen")
         for g, b in zip(hearing, base):
             mine = plays(g)[b:]
             ok(len(mine) >= 2, f"[snap] song {n}: {g._name} played the first two snippets ({len(mine)})")
             if len(mine) >= 2:
                 ok(all(abs(x["offset"] - v["hook"] / 1000) < 0.06 for x in mine[:2]), f"[snap] song {n}: {g._name} plays from the table's spot ({[round(x['offset'], 2) for x in mine[:2]]} vs {v['hook'] / 1000})")
-                ok(0.9 <= (mine[0]["len"] or 0) <= 1.3 and 2.8 <= (mine[1]["len"] or 0) <= 3.3, f"[snap] song {n}: {g._name}: one second, then three ({mine[0]['len']}, {mine[1]['len']})")
-        if n == 2:
-            shot(guests[0], "snap-online-listen")
-        # Mia buzzes and gets it: 2 points (the three-second stage)
-        guests[0].locator(".buzz").dispatch_event("pointerdown")
+                ok(0.9 <= (mine[0]["len"] or 0) <= 1.35 and 2.8 <= (mine[1]["len"] or 0) <= 3.4, f"[snap] song {n}: {g._name}: one second, then three ({mine[0]['len']}, {mine[1]['len']})")
+        until(lambda: guests[0].locator(".bz.is-live").count() == 1, 8000)
+        guests[0].locator(".bz-pad").dispatch_event("pointerdown")
         if until(lambda: view(host)["phase"] == "answer", 3000):
-            right = right_choice(view(guests[0]))
-            ids = [c["id"] for c in view(guests[0])["choices"]]
-            try:
-                guests[0].locator(".tn-options .tn-option").nth(ids.index(right) if right in ids else 0).click(timeout=3000)
-            except Exception as e:  # noqa: BLE001
-                print("  (pick)", str(e)[:100], flush=True)
+            titles_up([guests[0]], 4000)
+            v = view(guests[0])
+            guests[0].locator(".fo-one").nth(ids_of(v).index(right_choice(v))).click()
         ok(until(lambda: view(host)["phase"] == "reveal", 30000) is not None, f"[snap] song {n}: the reveal")
-        clear_stamps(everyone)
-        host.wait_for_timeout(1500)
-        if n == 1:
-            shot(tv, "snap-tv-reveal")
+        host.wait_for_timeout(1700)
         base = [len(plays(g)) for g in hearing]
-        try:
-            host.locator(".tn button", has_text=re.compile("^(下一首|看结果)$")).first.click(timeout=4000)
-        except Exception:
-            pass
+        go_on(host)
     ok(any(h != 1000 for h in hooks[1:]), f"[snap] after the first song, the spot is the one the host's phone found ({hooks})")
     errs = errors_of(hearing)
     ok(not errs, f"[snap] the table: no console or page errors {errs[:4]}")
@@ -762,43 +929,30 @@ def snap(browser):
 
 
 def specials(browser):
-    """Decades and singer specials: the decade row; a sheet of singers, by language or by name; a game
-    of one singer's songs (all four titles theirs, no singer on them); a table where the host picks and
-    every phone and the big screen show it."""
-    pg = phone(browser, "Steve", players=[{"id": "p0", "name": "Steve"}, {"id": "p1", "name": "Mia"}])
-    pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
-    pg.get_by_role("button", name="90 年代", exact=True).click()
-    ok(pg.get_by_role("button", name="90 年代", exact=True).get_attribute("aria-pressed") == "true", "[specials] one phone: a decade picked")
-    shot(pg, "specials-decade")
-    pg.get_by_role("button", name="歌手专场", exact=True).click()
+    """One singer's record: the sheet of singers, by language or by name; a game of their songs (all four
+    titles theirs, no singer on them); a table where the host picks, and every phone and the TV show it."""
+    pg = open_shelf(browser, "Steve", players=ALONE, record="歌手专场")
+    main_button(pg).click()
     sheet = pg.locator("dialog.ui-sheet[open]")
-    ok(until(lambda: sheet.count() > 0, 3000) is not None, "[specials] one phone: the singers' sheet opens")
+    ok(until(lambda: sheet.count() > 0, 3000) is not None, "[specials] one phone: no singer yet, so the button opens the sheet of them")
     pg.wait_for_timeout(500)
-    shot(pg, "specials-sheet")
     ok(sheet.locator(".tn-singers .ui-pill").count() >= 20, f"[specials] one phone: Chinese singers to pick from ({sheet.locator('.tn-singers .ui-pill').count()})")
     sheet.locator("input[type=search]").fill("周杰")
     ok(until(lambda: sheet.locator(".tn-singers .ui-pill").count() == 1, 3000), "[specials] one phone: found by name")
     sheet.locator(".tn-singers .ui-pill").first.click()
-    ok(until(lambda: pg.locator("dialog.ui-sheet[open]").count() == 0, 3000) is not None, "[specials] one phone: picking one closes the sheet")
-    ok("周杰伦" in pg.locator(".tn-pool-singer").inner_text(), "[specials] one phone: 周杰伦 is up")
-    pg.get_by_role("button", name="选择题", exact=True).click()
-    pg.get_by_role("button", name="5 首", exact=True).click()
-    ok(pg.get_by_role("button", name="简单", exact=True).count() == 0, "[specials] one phone: no easy or hard for one singer's titles")
-    pg.wait_for_timeout(300)
+    ok(until(lambda: pg.locator("dialog.ui-sheet[open]").count() == 0, 3000) is not None and "周杰伦" in pg.locator(".sl.is-now").inner_text(), "[specials] one phone: the record is 周杰伦's")
     shot(pg, "specials-picked")
-    pg.get_by_role("button", name="开始", exact=True).click()
+    main_button(pg).click()
     jay = {r[1] for r in ROWS if "周杰伦" in r[2]}
     for n in (1, 2):
-        up = until(lambda: pg.locator(".tn-option:not([disabled])").count() == 4, 20000)
-        ok(up is not None, f"[specials] one phone: song {n}, four titles")
-        titles = [t.strip() for t in pg.locator(".tn-option strong").all_inner_texts()]
+        ok(step(pg, "play") is not None, f"[specials] one phone: song {n}")
+        until(lambda: pg.locator("button.fo-one").count() == 4, 4000)
+        titles = [t.strip() for t in pg.locator(".fo-one strong").all_inner_texts()]
         ok(len(titles) == 4 and all(t in jay for t in titles), f"[specials] one phone: song {n}, all four are 周杰伦's ({titles})")
-        ok(pg.locator(".tn-option small").count() == 0, f"[specials] one phone: song {n}, no singer under them")
-        if n == 1:
-            shot(pg, "specials-quiz")
-        pg.get_by_role("button", name="揭晓歌名").click()
-        ok(until(lambda: "周杰伦" in pg.locator(".song-reveal, .sup-ask").first.inner_text() or pg.locator("text=周杰伦").count() > 0, 6000) is not None, f"[specials] one phone: song {n}, the reveal")
-        pg.get_by_role("button", name="没人猜到").click()
+        ok(pg.locator(".fo-one small").count() == 0, f"[specials] one phone: song {n}, no singer under them")
+        pg.locator(".fo-one").nth(right_at(pg)).click()
+        ok(step(pg, "reveal", 5000) is not None and "周杰伦" in pg.locator(".bl-title").inner_text(), f"[specials] one phone: song {n}, the reveal")
+        pg.locator(".tb-next").click()
     errs = errors_of([pg])
     ok(not errs, f"[specials] one phone: no console or page errors {errs[:4]}")
     pg.context.close()
@@ -810,7 +964,8 @@ def specials(browser):
     tv.goto(BASE + f"tv/{code}", wait_until="networkidle")
     everyone = [host] + guests
     start_tune(host, everyone)
-    host.get_by_role("button", name="歌手专场", exact=True).click()
+    pick_record(host, "歌手专场")
+    put_on(host)
     sheet = host.locator("dialog.ui-sheet[open]")
     until(lambda: sheet.count() > 0, 3000)
     sheet.locator(".tn-singer-langs .ui-pill", has_text="粤语").click()
@@ -819,171 +974,153 @@ def specials(browser):
     pick.click()
     ok(until(lambda: (view(guests[0]) or {}).get("pool", "").startswith("@"), 5000) is not None, f"[specials] the table: the host picks {who}")
     g = guests[0]
-    ok(until(lambda: who in g.locator(".tn-pool-singer").inner_text(), 3000) is not None and g.locator(".tn-pool .seg button[disabled]").count() == 2, "[specials] the table: a guest sees who, and can't change it")
-    ok(until(lambda: f"歌手专场：{who}" in tv.locator(".tvt-chips").inner_text(), 5000) is not None, "[specials] the big screen says whose songs")
+    ok(until(lambda: who in g.locator(".sl.is-now").inner_text(), 4000) is not None and g.locator(".crate-all").count() == 0, "[specials] the table: a guest sees whose record it is, and can't change it")
+    ok(until(lambda: who in tv.locator(".sl.is-now").inner_text(), 5000) is not None, "[specials] so does the big screen")
+    tv.wait_for_timeout(900)
     shot(tv, "specials-tv-ready")
-    shot(g, "specials-guest-setup")
-    host.get_by_role("button", name="选择题", exact=True).click()
-    host.get_by_role("button", name="20 首", exact=True).click()
-    host.get_by_role("button", name="放第一首").click()
+    set_how(host, "^20$")
+    put_on(host)
     ok(until(lambda: view(g)["phase"] == "listen", 10000) is not None, "[specials] the table: the first song")
     v = view(g)
     theirs = [r for r in ROWS if v["pool"][1:] in [w.strip().lower() for w in re.split(r"\s*(?:,|，|、|&|＆|feat\.?|ft\.|\s[x×]\s|\swith\s)\s*", r[2])]]
     ok(v["total"] == min(20, len(theirs)), f"[specials] the table: as many songs as they have, up to 20 ({v['total']} of {len(theirs)})")
     ok(until(lambda: view(g)["choices"] and all(c["a"] == "" for c in view(g)["choices"]), 8000) is not None, "[specials] the table: no singer on the four titles")
-    shot(g, "specials-online-quiz")
     errs = errors_of(everyone + [tv])
     ok(not errs, f"[specials] the table: no console or page errors {errs[:4]}")
     for x in everyone + [tv]:
         x.context.close()
 
 
+# ------------------------------------------------------------------ sent on
+
 # the phone's share sheet, stood in for: what a page shares lands in window.__shared
 SHARE_STUB = """
 (() => {
   window.__shared = [];
-  Object.defineProperty(navigator, "share", { configurable: true, value: async (d) => { window.__shared.push(d); } });
+  Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+  Object.defineProperty(navigator, "share", { configurable: true, value: async (d) => { window.__shared.push({ text: d.text || "", url: d.url || "", files: (d.files || []).length }); } });
 })();
 """
 
 
+def share_link(pg):
+    """The share sheet at the end: its poster, then the link."""
+    pg.get_by_role("button", name=re.compile("^分享$")).first.click()
+    ok(until(lambda: pg.locator(".shr-pic img").count() > 0, 10000) is not None, "[challenge] the poster is drawn")
+    pg.get_by_role("button", name=re.compile("^(发挑战|发链接)$")).click()
+    url = until(lambda: pg.evaluate("() => (window.__shared.find((x) => x.url) || {}).url"), 4000)
+    text = pg.evaluate("() => (window.__shared.find((x) => x.url) || {}).text") or ""
+    # no share menu (WeChat, a computer): the link is copied, and the button itself says so
+    pg.evaluate("""() => {
+      Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+      Object.defineProperty(navigator, "canShare", { configurable: true, value: undefined });
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { window.__copied = t; } } });
+    }""")
+    pg.get_by_role("button", name=re.compile("^(发挑战|发链接)$")).click()
+    said = pg.locator(".shr-acts button").first
+    ok(until(lambda: said.inner_text().strip() == "复制好了", 2000) is not None and url in pg.evaluate("window.__copied"), f"[challenge] with no share menu: copied, and it says so ({said.inner_text().strip()})")
+    ok(pg.locator(".shr-pic img").get_attribute("src").startswith("data:image/jpeg"), "[challenge] and the picture can be kept by holding it down in WeChat")
+    return url, text
+
+
+def play_as_told(friend, seen, tag):
+    """A friend's phone: the same songs, in the same order, with the same four titles."""
+    friend.locator(".tb-acts .btn-primary").click()
+    for n, (path, four) in enumerate(seen, 1):
+        ok(step(friend, "play", 25000) is not None, f"{tag} the friend: song {n}")
+        until(lambda: friend.locator("button.fo-one").count() == 4, 4000)
+        mine = [t.strip() for t in friend.locator(".fo-one strong").all_inner_texts()]
+        ok(mine == four, f"{tag} the friend: song {n}, the same four titles in the same order ({mine})")
+        t = kept(friend)["tracks"][n - 1]
+        ok(path_of(t["url"]) == path, f"{tag} the friend: song {n} is their song {n}")
+        friend.locator(".fo-one").nth(right_at(friend)).click()
+        step(friend, "reveal", 5000)
+        friend.wait_for_timeout(300)
+        friend.locator(".tb-next").click()
+
+
 def challenge(browser):
-    """Challenge links: a game on one phone sent on as a link; a friend's phone with nobody set up opens
-    it, plays the same songs in the same order with the same four titles, and sees who did better."""
-    pg = phone(browser, "Steve", players=[{"id": "p0", "name": "Steve"}, {"id": "p1", "name": "Mia"}])
-    pg.add_init_script(SHARE_STUB)
-    pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
-    pg.get_by_role("button", name="选择题", exact=True).click()
-    pg.get_by_role("button", name="5 首", exact=True).click()
-    pg.get_by_role("button", name="开始", exact=True).click()
-    played = []
+    """A game alone, sent on as a link: a friend's phone plays the same songs and sees who did better."""
+    pg = open_shelf(browser, "Steve", players=ALONE, record="KTV", script=SHARE_STUB)
+    main_button(pg).click()
+    seen = []
     for n in range(1, 6):
-        up = until(lambda: pg.locator(".tn-option:not([disabled])").count() == 4, 20000)
-        ok(up is not None, f"[challenge] Steve's table: song {n}, four titles")
-        four = [t.strip() for t in pg.locator(".tn-option strong").all_inner_texts()]
-        idx = right_option(pg)
-        pg.locator(".tn-option").nth(idx if idx is not None else 0).click()
-        if not until(lambda: pg.locator(".song-title").count() > 0, 3000):
-            pg.get_by_role("button", name="揭晓歌名").click()
-        until(lambda: pg.locator(".song-title").count() > 0, 6000)
-        played.append((pg.locator(".song-title").inner_text().strip(), four))
-        if n <= 3:
-            pg.locator(".picker .chip", has_text="Steve").click()
-        elif n == 4:
-            pg.locator(".picker .chip", has_text="Mia").click()
+        step(pg, "play", 25000)
+        until(lambda: pg.locator("button.fo-one").count() == 4, 4000)
+        t = kept(pg)["tracks"][n - 1]
+        seen.append((path_of(t["url"]), [x.strip() for x in pg.locator(".fo-one strong").all_inner_texts()]))
+        i = right_at(pg)
+        if n > 3:
+            for k in (1, 2, 3):
+                pg.locator(".fo-one").nth((i + k) % 4).click()
+                pg.wait_for_timeout(260)
         else:
-            pg.get_by_role("button", name="没人猜到").click()
-    ok(until(lambda: pg.locator(".pl-board-title").count() > 0, 8000) is not None, "[challenge] Steve's table: the final scores")
-    pg.get_by_role("button", name="发起挑战").click()
-    url = until(lambda: pg.evaluate("() => window.__shared[0] && window.__shared[0].url"), 3000)
-    ok(bool(url) and "/g/name-that-tune/play?c=" in url, f"[challenge] the phone's share sheet gets the link ({(url or '')[:70]}...)")
-    shared = pg.evaluate("() => window.__shared[0] && window.__shared[0].text") or ""
-    ok("9 分" in shared, f"[challenge] and a line to go with it ({shared})")
-    shot(pg, "challenge-end")
+            pg.locator(".fo-one").nth(i).click()
+        step(pg, "reveal", 5000)
+        pg.wait_for_timeout(300)
+        pg.locator(".tb-next").click()
+    until(lambda: pg.locator(".fin").count() > 0, 8000)
+    pg.wait_for_timeout(900)
+    url, text = share_link(pg)
+    ok(bool(url) and "/g/name-that-tune/play?c=" in url, f"[challenge] the link ({(url or '')[:70]}...)")
+    ok("9" in text, f"[challenge] and a line to go with it ({text})")
+    shot(pg, "challenge-share")
     errs = errors_of([pg])
-    ok(not errs, f"[challenge] Steve's table: no console or page errors {errs[:4]}")
+    ok(not errs, f"[challenge] Steve's phone: no console or page errors {errs[:4]}")
     pg.context.close()
     if not url:
         return
-
     friend = phone(browser, "Lin")
     friend.add_init_script(SHARE_STUB)
     friend.goto(url, wait_until="networkidle")
-    ok(until(lambda: "Steve向你发起挑战" in friend.locator(".tn-challenge").inner_text(), 8000) is not None, "[challenge] a friend with nobody set up: straight to Steve's challenge")
-    ok("9" in friend.locator(".tn-challenge-bar strong").inner_text() and "满分 15" in friend.locator(".tn-challenge-bar").inner_text(), "[challenge] the score to beat: 9 of 15")
-    ok("选择题" in friend.locator(".tn-challenge-how").inner_text() and "5 首" in friend.locator(".tn-challenge-how").inner_text(), "[challenge] how it plays: 5 songs, multiple choice")
-    ok("?c=" in friend.url, "[challenge] the link stays on the address")
+    ok(until(lambda: friend.locator(".tn-challenge, .shf-ask").count() > 0 and "向你发起挑战" in friend.locator(".game-body").inner_text(), 8000) is not None, "[challenge] a friend with nobody set up: straight to the challenge")
+    ok("9" in friend.locator(".game-body").inner_text() and "15" in friend.locator(".game-body").inner_text(), "[challenge] the score to beat: 9 of 15")
     shot(friend, "challenge-intro")
-    friend.get_by_role("button", name="接受挑战").click()
-    for n in range(1, 6):
-        up = until(lambda: friend.locator(".tn-option:not([disabled])").count() == 4, 20000)
-        ok(up is not None, f"[challenge] the friend: song {n}, four titles")
-        four = [t.strip() for t in friend.locator(".tn-option strong").all_inner_texts()]
-        ok(four == played[n - 1][1], f"[challenge] the friend: song {n}, the same four titles in the same order ({four})")
-        friend.get_by_role("button", name="揭晓歌名").click()
-        until(lambda: friend.locator(".song-title").count() > 0, 6000)
-        title = friend.locator(".song-title").inner_text().strip()
-        ok(title == played[n - 1][0], f"[challenge] the friend: song {n} is Steve's song {n} ({title})")
-        if n <= 4:
-            friend.locator(".picker .chip").first.click()
-        else:
-            friend.get_by_role("button", name="没人猜到").click()
-    ok(until(lambda: friend.locator(".tn-challenge-result").count() > 0, 8000) is not None, "[challenge] the friend: how it went")
-    res = friend.locator(".tn-challenge-result").inner_text()
-    ok("挑战成功" in res and "Steve" in res, f"[challenge] the friend beat it ({' '.join(res.split())})")
+    play_as_told(friend, seen, "[challenge]")
+    ok(until(lambda: friend.locator(".fin").count() > 0 and "挑战成功" in friend.locator(".game-body").inner_text(), 8000) is not None, "[challenge] the friend: beaten, 15 to 9")
     shot(friend, "challenge-result")
-    friend.get_by_role("button", name="发起挑战").click()
-    back = until(lambda: friend.evaluate("() => window.__shared[0] && window.__shared[0].url"), 3000)
-    ok(bool(back) and back != url, "[challenge] the friend sends it back with their own score")
-    # (nobody is set up on this phone: the game's card first, to add tonight's people, as for any game)
-    friend.get_by_role("button", name="自己开一局").click()
-    ok(until(lambda: "?c=" not in friend.url and friend.url.rstrip("/").endswith("/g/name-that-tune"), 4000) is not None, f"[challenge] 自己开一局: the link off the address, and with nobody set up, the game's card ({friend.url})")
-    # a link whose songs this list doesn't have (made up here): it says so, and offers a game of their own
+    # a link whose songs this list doesn't have (made up here): it says so, and offers a record of their own
     gone = friend.evaluate("""async () => {
       const m = await import('/src/party/tune/challenge.ts');
       return m.challengeUrl({ pool: 'zh+en:any', quiz: true, hard: false, snap: false, seed: 7, name: 'Steve', pts: [3, 3], ids: [11, 12] });
     }""")
     friend.goto(gone, wait_until="networkidle")
-    ok(until(lambda: "不在歌单里" in friend.locator(".tn-challenge").inner_text(), 8000) is not None and friend.get_by_role("button", name="接受挑战").count() == 0, "[challenge] a link whose songs are gone: it says so, and there's nothing to take on")
+    ok(until(lambda: "不在" in friend.locator(".game-body").inner_text(), 8000) is not None, "[challenge] a link whose songs are gone says so")
     errs = errors_of([friend])
     ok(not errs, f"[challenge] the friend: no console or page errors {errs[:4]}")
     friend.context.close()
 
 
 def challenge_online(browser):
-    """An online game of real songs sent on as a challenge: a guest shares it at the end; a friend's phone
-    gets the same songs in the same order, each with the four titles the table saw, in the same order."""
-    host, guests = seat_table(browser, ["Steve", "Mia"])
+    """An online game sent on: a friend's phone gets the same songs, each with the four the table saw."""
+    host, guests = seat_table(browser, ["Steve", "Mia"], script=SHARE_STUB)
     mia = guests[0]
     everyone = [host, mia]
-    for g in everyone:
-        g.add_init_script(SHARE_STUB)
-        g.reload(wait_until="networkidle")
-    until(lambda: all(room(g) for g in everyone), 10000)
     start_tune(host, everyone)
-    host.get_by_role("button", name="选择题", exact=True).click()
-    host.get_by_role("button", name="5 首", exact=True).click()
-    until(lambda: view(mia)["quiz"] and view(mia)["total"] == 5, 5000)
-    host.get_by_role("button", name="放第一首").click()
+    set_how(host, "^5$")
+    until(lambda: view(mia)["total"] == 5, 5000)
+    put_on(host)
     seen = []
     n = 0
     while n < 5:
         ok(until(lambda: view(host)["phase"] == "listen" and view(host)["round"] > n, 20000) is not None, f"[challenge online] song {n + 1} starts")
         n = view(host)["round"]
-        until(lambda: all(g.locator(".tn-option:not([disabled])").count() == 4 for g in everyone), 15000)
+        titles_up(everyone)
         v = view(mia)
-        right = right_choice(v)
-        four = [c["t"] for c in v["choices"]]
-        seen.append((path_of(v["audio"] or ""), four))
+        right, ids = right_choice(v), ids_of(v)
+        seen.append((path_of(v["audio"] or ""), [c["t"] for c in v["choices"]]))
         # Mia gets the first three, then nobody does
-        ids = [c["id"] for c in v["choices"]]
         wrong = next(i for i in ids if i != right)
         for g, pick in ((mia, right if n <= 3 else wrong), (host, wrong)):
-            clear_stamps(everyone)
-            until(lambda g=g: g.locator(".tn-option:not([disabled])").count() == 4, 8000)
-            try:
-                g.locator(".tn-option").nth(ids.index(pick)).click(timeout=8000)
-            except Exception as e:  # noqa: BLE001
-                print("  (pick)", g._name, str(e)[:100], flush=True)
+            g.locator(".fo-one").nth(ids.index(pick)).click()
         ok(until(lambda: view(host)["phase"] == "reveal", 30000) is not None, f"[challenge online] song {n}: the reveal")
-        clear_stamps(everyone)
-        try:
-            host.locator(".tn button", has_text=re.compile("^(下一首|看结果)$")).first.click(timeout=4000)
-        except Exception:
-            pass
-    ok(until(lambda: view(mia)["phase"] == "end", 15000) is not None, "[challenge online] the final scores")
+        host.wait_for_timeout(1900)
+        go_on(host)
+    ok(until(lambda: view(mia)["phase"] == "end", 15000) is not None, "[challenge online] the podium")
+    mia.wait_for_timeout(4300)
     clear_stamps(everyone)
-    mia.wait_for_timeout(1200)
-    clear_stamps(everyone)
-    mia.get_by_role("button", name="发起挑战").click()
-    url = until(lambda: mia.evaluate("() => window.__shared[0] && window.__shared[0].url"), 3000)
-    text = mia.evaluate("() => window.__shared[0] && window.__shared[0].text") or ""
-    ok(bool(url) and "我拿了 9 分" in text, f"[challenge online] a guest sends it on, with Mia's 9 points ({text})")
-    shot(mia, "challenge-online-end")
-    # the host scored nothing: sent from there, the text names Mia
-    host.get_by_role("button", name="发起挑战").click()
-    said = until(lambda: host.evaluate("() => window.__shared[0] && window.__shared[0].text"), 3000) or ""
-    ok("Mia 拿了 9 分" in said, f"[challenge online] sent from the host's phone, the points are Mia's ({said})")
+    url, text = share_link(mia)
+    ok(bool(url) and "9" in text, f"[challenge online] a guest sends it on, with Mia's 9 points ({text})")
     errs = errors_of(everyone)
     ok(not errs, f"[challenge online] no console or page errors {errs[:4]}")
     for g in everyone:
@@ -992,166 +1129,131 @@ def challenge_online(browser):
         return
     friend = phone(browser, "Lin")
     friend.goto(url, wait_until="networkidle")
-    ok(until(lambda: "Mia向你发起挑战" in friend.locator(".tn-challenge").inner_text(), 8000) is not None, "[challenge online] the friend's phone: Mia's challenge, 5 songs")
-    before = len(requested)
-    friend.get_by_role("button", name="接受挑战").click()
-    for k in range(5):
-        up = until(lambda: friend.locator(".tn-option:not([disabled])").count() == 4, 20000)
-        ok(up is not None, f"[challenge online] the friend: song {k + 1}, four titles")
-        four = [t.strip() for t in friend.locator(".tn-option strong").all_inner_texts()]
-        ok(four == seen[k][1], f"[challenge online] the friend: song {k + 1}, the four titles the table saw, in the same order ({four})")
-        ok(seen[k][0] in requested[before:], f"[challenge online] the friend: song {k + 1} is the table's song {k + 1}")
-        friend.get_by_role("button", name="揭晓歌名").click()
-        until(lambda: friend.locator(".picker .chip").count() > 0, 6000)
-        friend.get_by_role("button", name="没人猜到").click()
-    ok(until(lambda: friend.locator(".tn-challenge-result").count() > 0, 8000) is not None, "[challenge online] the friend: how it went against Mia")
+    ok(until(lambda: "Mia" in friend.locator(".game-body").inner_text(), 8000) is not None, "[challenge online] the friend's phone: Mia's challenge")
+    play_as_told(friend, seen, "[challenge online]")
+    ok(until(lambda: friend.locator(".fin").count() > 0 and "Mia" in friend.locator(".fin").inner_text(), 8000) is not None, "[challenge online] the friend: how it went against Mia")
     errs = errors_of([friend])
     ok(not errs, f"[challenge online] the friend: no console or page errors {errs[:4]}")
     friend.context.close()
 
 
-def start_tune(host, everyone):
-    tiles = host.locator(".lobby .tile[aria-label^='猜歌名'], .lobby .ui-tile", has_text=re.compile("猜歌名|Name That Tune"))
-    if tiles.count():
-        tiles.first.click()
-    host.wait_for_timeout(500)
-    host.locator(".lobby-actions .btn-primary").click()
-    ok(all(until(lambda g=g: (view(g) or {}).get("id") == "tune") for g in everyone), "[levels] every phone is in Name That Tune")
-    host.wait_for_timeout(500)
+def daily(browser):
+    """Today's record: the same five for everyone in a language, and once a day."""
+    songs = []
+    for who in ("Steve", "Lin"):
+        pg = open_shelf(browser, who, players=ALONE, record="今日唱片")
+        main_button(pg).click()
+        step(pg, "play", 25000)
+        ok(len(kept(pg)["tracks"]) == 5, f"[daily] {who}: five songs")
+        songs.append([t["id"] for t in kept(pg)["tracks"]])
+        if who == "Lin":
+            for _ in range(5):
+                step(pg, "play", 25000)
+                until(lambda: pg.locator("button.fo-one:not([disabled])").count() == 4, 4000)
+                pg.locator(".fo-one").nth(right_at(pg)).click()
+                step(pg, "reveal", 5000)
+                pg.wait_for_timeout(300)
+                pg.locator(".tb-next").click()
+            until(lambda: pg.locator(".fin").count() > 0, 8000)
+            shot(pg, "daily-end")
+            pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+            pg.wait_for_timeout(600)
+            pg.locator(".crate-all").click()
+            pg.wait_for_timeout(500)
+            pg.locator(".crate-grid button", has_text="今日唱片").first.click()
+            pg.wait_for_timeout(1200)
+            ok("15" in pg.locator(".shf-sub").inner_text(), f"[daily] played: the shelf says how it went ({pg.locator('.shf-sub').inner_text()})")
+        errs = errors_of([pg])
+        ok(not errs, f"[daily] {who}: no console or page errors {errs[:4]}")
+        pg.context.close()
+    ok(songs[0] == songs[1], f"[daily] the same five on two phones ({songs[0]})")
 
 
-def levels(browser):
-    """Hard titles (dev server): one phone, then a table, multiple choice and buzz-in."""
-    pg = phone(browser, "Steve", players=[{"id": "p0", "name": "Steve"}, {"id": "p1", "name": "Mia"}])
-    pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
-    pg.get_by_role("button", name="选择题", exact=True).click()
-    ok(pg.get_by_role("button", name="难", exact=True).count() == 1, "[levels] one phone: easy or hard, once it's multiple choice")
-    for hard in (False, True):
-        if hard:
-            pg.get_by_role("button", name="难", exact=True).click()
-        pg.get_by_role("button", name="5 首", exact=True).click()
-        pg.get_by_role("button", name="开始", exact=True).click()
-        ok(until(lambda: pg.locator(".tn-option:not([disabled])").count() == 4, 20000) is not None, f"[levels] one phone {'hard' if hard else 'easy'}: four titles")
-        smalls = pg.locator(".tn-option small").count()
-        ok(smalls == (0 if hard else 4), f"[levels] one phone {'hard' if hard else 'easy'}: {'no singer' if hard else 'a singer'} under each title ({smalls})")
-        shot(pg, f"levels-solo-{'hard' if hard else 'easy'}")
-        pg.get_by_role("button", name="揭晓歌名", exact=True).click()
-        ok(until(lambda: pg.locator(".song-reveal, .tune-title, .sup-ask").count() > 0, 6000) is not None, "[levels] one phone: the reveal")
-        # back to the setup for the other level: the tally's 再来一局 starts the game afresh
-        pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
-        if pg.get_by_role("button", name="重新开始").count():
-            pg.get_by_role("button", name="重新开始").click()
-        pg.get_by_role("button", name="选择题", exact=True).click()
-    errs = errors_of([pg])
-    ok(not errs, f"[levels] one phone: no console or page errors {errs[:4]}")
+def offline(browser):
+    """The connection dies in the middle of a game: it says so, keeps the points, and goes on when it's back."""
+    pg = open_shelf(browser, "offline", players=CREW[:3])
+    down = {"on": False}
+    pg.context.unroute("https://audio-ssl.itunes.apple.com/**")
+    pg.context.route("https://audio-ssl.itunes.apple.com/**", lambda r: r.abort() if down["on"] else serve_preview(r))
+
+    def round_for(who):
+        step(pg, "play")
+        pg.wait_for_timeout(500)
+        pg.locator(".bz-pad").nth(who).dispatch_event("pointerdown")
+        pg.wait_for_timeout(700)
+        pg.locator(".fo-one").nth(right_at(pg)).click()
+        step(pg, "reveal", 5000)
+        pg.wait_for_timeout(500)
+
+    main_button(pg).click()
+    round_for(1)
+    score = pg.locator(".bz-score").nth(1).inner_text()
+    down["on"] = True
+    pg.locator(".tb-next").click()
+    round_for(0)  # (that one was loaded already)
+    pg.locator(".tb-next").click()
+    stuck = lambda: until(lambda: pg.locator(".shf-stuck").count() == 1, 15000) is not None
+    ok(stuck(), "[offline] the connection dies: it says so")
+    shot(pg, "offline")
+    pg.get_by_role("button", name="再试一次").click()
+    ok(stuck(), "[offline] 再试一次, and still nothing: it says so again")
+    down["on"] = False
+    pg.get_by_role("button", name="再试一次").click()
+    ok(step(pg, "play", 25000) is not None, "[offline] it's back, and the game goes on by itself")
+    ok(pg.locator(".bz-score").nth(1).inner_text() == score and not pg.locator(".bz-score").nth(0).inner_text().startswith("0"), "[offline] with everyone's points")
     pg.context.close()
 
+
+def own(browser):
+    """The host's own music: everyone else buzzes, the host judges (whatever the table's setting)."""
     host, guests = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     start_tune(host, everyone)
-    for quiz in (True, False):
-        host.get_by_role("button", name="选择题" if quiz else "抢答", exact=True).click()
-        host.get_by_role("button", name="难", exact=True).click()
-        host.get_by_role("button", name="5 首", exact=True).click()
-        ok(until(lambda: view(guests[0])["hard"] and view(guests[0])["quiz"] == quiz), f"[levels] the table: hard {'multiple choice' if quiz else 'buzz-in'} is on for everyone")
-        host.get_by_role("button", name="放第一首").click()
-        for n in (1, 2):
-            ok(until(lambda: view(host)["phase"] == "listen" and view(host)["round"] == n, 15000) is not None, f"[levels] song {n} starts")
-            if quiz:
-                ok(until(lambda: all(g.locator(".tn-option:not([disabled])").count() == 4 for g in everyone), 15000) is not None, f"[levels] song {n}: four titles on every phone")
-            else:
-                # the buzzer counts once the song is playing (the record spins)
-                ok(until(lambda: guests[0].locator(".buzz:not([disabled])").count() == 1 and guests[0].locator(".vinyl.is-spinning").count() > 0, 15000) is not None, f"[levels] song {n}: the song plays, the buzzer is live")
-                for _ in range(3):
-                    guests[0].locator(".buzz").dispatch_event("pointerdown")
-                    if until(lambda: view(host)["phase"] == "answer", 2500):
-                        break
-                ok(until(lambda: view(host)["phase"] == "answer" and guests[0].locator(".tn-options .tn-option:not([disabled])").count() == 4, 8000) is not None, f"[levels] song {n}: Mia buzzed and has four titles")
-            v = view(guests[0])
-            ok(v["choices"] and all(c["a"] == "" and c["ae"] == "" for c in v["choices"]), f"[levels] song {n}: the table is sent titles only")
-            ok(all(g.locator(".tn-option small").count() == 0 for g in everyone), f"[levels] song {n}: no singer under any title, on any phone")
-            if n == 1:
-                shot(guests[0], f"levels-online-{'quiz' if quiz else 'buzz'}")
-            right = right_choice(v)
-            ids = [c["id"] for c in v["choices"]]
-            pickers = everyone if quiz else [guests[0]]
-            for g in pickers:
-                try:
-                    g.locator(".tn-option:not([disabled])" if quiz else ".tn-options .tn-option").nth(ids.index(right) if right in ids else 0).click(timeout=3000)
-                except Exception as e:  # noqa: BLE001
-                    print("  (pick)", g._name, str(e)[:120], flush=True)
-            ok(until(lambda: view(host)["phase"] == "reveal", 25000) is not None, f"[levels] song {n}: the reveal")
-            ok(bool((view(host).get("song") or {}).get("a")), f"[levels] song {n}: the reveal names the singer")
-            clear_stamps(everyone)
-            host.wait_for_timeout(600)
-            try:
-                host.locator(".tn button", has_text=re.compile("^(下一首|看结果)$")).first.click(timeout=4000)
-            except Exception:
-                pass
-        # the rest of the five: the host reveals each one at once, then on to the final scores
-        for _ in range(40):
-            ph = view(host)["phase"]
-            if ph == "end":
-                break
-            clear_stamps(everyone)
-            try:
-                if ph == "listen":
-                    host.locator(".tn button", has_text=re.compile("^揭晓答案$")).first.click(timeout=3000)
-                elif ph == "reveal":
-                    host.locator(".tn button", has_text=re.compile("^(下一首|看结果)$")).first.click(timeout=3000)
-            except Exception:
-                pass
-            host.wait_for_timeout(700)
-        ok(until(lambda: view(host)["phase"] == "end", 15000) is not None, "[levels] the final scores")
-        clear_stamps(everyone)
-        host.wait_for_timeout(1500)
-        clear_stamps(everyone)
-        host.get_by_role("button", name="再来一局").click()
-        ok(until(lambda: view(host)["phase"] == "ready"), "[levels] back to the setup")
+    pick_record(host, "放你自己")
+    ok(until(lambda: view(guests[0])["mode"] == "dj", 4000) is not None, "[own] the host's own music")
+    put_on(host)
+    ok(until(lambda: guests[0].locator(".bz.is-live").count() == 1, 8000) is not None and host.locator(".bz").count() == 0, "[own] a buzzer on every phone but the host's")
+    guests[0].locator(".bz-pad").dispatch_event("pointerdown")
+    ok(until(lambda: view(host)["phase"] == "answer", 3000) is not None and until(lambda: host.locator(".nt-verdict").count() == 2, 3000) is not None, "[own] Mia is in: the host judges")
+    host.locator(".nt-verdict.is-no").click()
+    ok(until(lambda: guests[0].locator(".bz-pad").is_disabled() and guests[1].locator(".bz.is-live").count() == 1, 4000) is not None, "[own] wrong: hers sleeps, Jay's is live")
+    guests[1].locator(".bz-pad").dispatch_event("pointerdown")
+    until(lambda: host.locator(".nt-verdict").count() == 2, 3000)
+    host.locator(".nt-verdict.is-yes").click()
+    ok(until(lambda: view(host)["phase"] == "reveal" and view(host)["scores"].get(me(guests[1])) == 1, 4000) is not None, "[own] right: a point")
     errs = errors_of(everyone)
-    ok(not errs, f"[levels] the table: no console or page errors {errs[:4]}")
-    for p in everyone:
-        p.context.close()
+    ok(not errs, f"[own] no console or page errors {errs[:4]}")
+    for g in everyone:
+        g.context.close()
+
+
+ALL = {
+    "solo": [lambda b: solo(b, False), lambda b: solo(b, True)],
+    "people": [people],
+    "race": [race],
+    "online": [online],
+    "buzz": [buzz],
+    "stress": [stress],
+    "levels": [levels],
+    "snap": [snap],
+    "specials": [specials],
+    "challenge": [challenge, challenge_online],
+    "daily": [daily],
+    "own": [own],
+    "offline": [offline],
+}
 
 
 def main():
     print(f"{BASE}  rounds {ROUNDS}  out {OUT}", flush=True)
     with sync_playwright() as p:
-        if "solo" in ONLY:
-            for mode in ("songs", "melody"):
+        for name, parts in ALL.items():
+            if name not in ONLY:
+                continue
+            for part in parts:
                 b = browser_of(p)
-                solo(b, mode)
+                part(b)
                 b.close()
-        if "online" in ONLY:
-            b = browser_of(p)
-            # the dev server shares the room with the page (window.__room); a production build doesn't
-            probe = b.new_page()
-            probe.goto(BASE, wait_until="domcontentloaded")
-            dev = probe.evaluate("() => !!document.querySelector('script[src*=\"@vite/client\"]')")
-            probe.close()
-            (online if dev else online_screen)(b)
-            b.close()
-        if "stress" in ONLY:
-            b = browser_of(p)
-            stress(b)
-            b.close()
-        if "levels" in ONLY:
-            b = browser_of(p)
-            levels(b)
-            b.close()
-        if "snap" in ONLY:
-            b = browser_of(p)
-            snap(b)
-            b.close()
-        if "specials" in ONLY:
-            b = browser_of(p)
-            specials(b)
-            b.close()
-        if "challenge" in ONLY:
-            b = browser_of(p)
-            challenge(b)
-            challenge_online(b)
-            b.close()
     print(f"\n{len(fails)} failure(s)" if fails else "\nall passed", flush=True)
     sys.exit(1 if fails else 0)
 

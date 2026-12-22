@@ -101,6 +101,20 @@ export async function become(page: Page, p: Plan, who?: string) {
   );
 }
 
+/** From now on this phone's looks at a gathering wait until they are let go (saving isn't held up). */
+export async function hold(page: Page): Promise<() => void> {
+  let release!: () => void;
+  const released = new Promise<void>((ready) => (release = ready));
+  await page.route(/\/when\/api\/e\/[a-z0-9]+$/, async (route) => (await released, await route.continue()));
+  return release;
+}
+/** The pages this phone opens come without the gathering in them, as for a browser that doesn't say what it asks for (Safari before 16.4): they have to ask. */
+export const bare = (page: Page) =>
+  page.route(/\/when\/[a-z0-9]{8}$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/<script type="application\/json"[^]*?<\/script>/, "") });
+  });
+
 /** One cell of the grid in view: mine to fill in, or everyone's. */
 export const slot = (page: Page, day: Day, part: Part): Locator => page.locator(`.grid .cell[data-slot="${day}:${part}"]`);
 /** The time the table shows now: its words, over the round table (the second and third best wait beside it). */

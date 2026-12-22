@@ -12,6 +12,8 @@ export interface OptionsInput {
   cmd: (c: PadCmd) => void;
   /** 这台设备上玩的人的长辈小孩模式；没有自己玩的人（电视）不写。 */
   easy?: { on: () => boolean; set: (on: boolean) => void };
+  /** 影子：一个人闯关时和自己最快的一次一起出发（跑物理的那台才有）。 */
+  shadow?: { on: () => boolean; set: (on: boolean) => void };
   touch: boolean;
   /** 连得怎么样（一行一个：名字、直连还是绕路、延迟）。 */
   links?: () => { name: string; text: string; bad: boolean }[];
@@ -56,6 +58,7 @@ export function openOptions(o: OptionsInput): Sheet {
           {},
           h('h3', { text: tr('这台设备', 'This device') }),
           ...settingRows({ touch: o.touch }),
+          o.shadow ? toggleRow('shadow', tr('影子', 'Shadow'), o.shadow.on(), o.shadow.set, tr('一个人闯关时，和自己最快的一次一起跑', 'Solo, your own best run climbs beside you')) : null,
           o.teach
             ? actionRow('hand', tr('再教我一遍怎么玩', 'Teach me again'), taught() ? '' : tr('下一局就教', 'Next game'), () => {
                 teachAgain();
