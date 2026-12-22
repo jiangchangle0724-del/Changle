@@ -1,4 +1,4 @@
-import { DEFAULT_SLICES, sliceLabel, stampNote, widthOf } from "../../../data/wheel";
+import { DEFAULT_SLICES, NO_LUCK, sliceLabel, stampNote, widthOf, withLuck, type Luck } from "../../../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat } from "../../../data/truthDare";
 import type { WheelSliceKind, WheelSliceView, WheelView } from "../../protocol";
 import { MIN_TRAVEL, ringOf, SHOW, speedTo, turn, TURN_OVER, type Ring } from "../../wheelSpin";
@@ -27,6 +27,7 @@ type S = {
   doer?: string | null;
   who?: "self" | "fate";
   again?: boolean;
+  luck?: Luck;
   /** which turn this is, so a timer left over from the last one does nothing */
   n?: number;
   /** who sat here, in order, when this turn began: whoever comes after one who leaves */
@@ -79,10 +80,12 @@ function askFate(s: S, api: Api, list: string[], why: "pick" | "doer") {
 /** What the slice does to `pid`. */
 function settle(s: S, api: Api, pid: string) {
   const slice = s.slices[s.result!];
-  const note = stampNote(slice, api.customPenalty);
+  const { luck, line } = withLuck(s.luck ?? NO_LUCK, pid, slice, api.customPenalty);
+  s.luck = luck;
+  const note = line ?? stampNote(slice, api.customPenalty);
   switch (slice.kind) {
     case "safe":
-      api.penalty([pid], "safe");
+      api.penalty([pid], "safe", line);
       return over(s, api, NEXT_AFTER_PENALTY);
     case "truth":
     case "dare": {

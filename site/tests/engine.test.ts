@@ -7656,7 +7656,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   w.act("p1", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
   wheelLands(w);
   last = w.pens().slice(-1)[0];
-  ok(last?.kind === "everyone" && last.note?.zh === "全桌罚", `the whole table slice (${last?.note?.zh})`);
+  ok(last?.kind === "everyone" && !!last.note && !drinks(last.note), `the whole table slice (${last?.note?.zh})`);
   ok(w.view<V<"wheel">>("p0").slices[0].label.zh === "喝一口", "the slices themselves are kept: each phone words them");
 
   // rogue: the card's title, the bathroom pass and the buddy

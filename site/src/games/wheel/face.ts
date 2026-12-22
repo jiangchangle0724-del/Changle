@@ -16,6 +16,8 @@ const NIGHT = "#0e0c22";
 /** the words' ring and the toy's, in radii */
 const WORDS = 0.805;
 const LINE = 1.08;
+/** nothing is written past this */
+const RIM = 0.945;
 
 /** A full-width character: Chinese, Japanese, Korean, full-width punctuation. */
 const WIDE = /[ᄀ-ᅟ⺀-〿ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/;
@@ -72,7 +74,10 @@ export function fit(text: string, wide: number, measure: (s: string) => number):
     lines.forEach((l, i) => {
       // the lower lines have less room: the slice narrows toward the middle
       const at = WORDS - i * size * LINE;
-      size = Math.min(size, room(at - size * 0.45) / Math.max(0.001, measure(l)));
+      const w = Math.max(0.001, measure(l));
+      size = Math.min(size, room(at - size * 0.45) / w);
+      // and a long word on a wide slice stays clear of the rim at both its ends
+      while (size > 0.02 && Math.hypot((w * size) / 2, at + size * 0.38) > RIM) size *= 0.96;
     });
     // one more line only when it buys clearly bigger words
     if (size > best.size * (lines.length > best.lines.length ? (lines.length > 2 ? 1.3 : 1.12) : 1)) best = { size, lines };

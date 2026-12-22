@@ -20,7 +20,7 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
   const { seat, name } = useSeats();
   const custom = usePenaltyText().isCustom;
   const label = (s: WheelSliceView) => sliceLabel(s, custom);
-  const w = useNetWheel({ v, label: (s) => tr(label(s)), hand: false, sound, vol: 1 });
+  const w = useNetWheel({ v, label: (s) => tr(label(s)), dry: custom, hand: false, sound, vol: 1 });
 
   const landed = !w.moving && w.landed !== null;
   const result = v.result !== null ? v.slices[v.result] : null;

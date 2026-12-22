@@ -258,7 +258,23 @@ def photo():
     group(c.objs, (0, 0, 0.12), (0, -6, 14))
 
 
-TOYS = dict(sip=sip, two=two, full=full, pick=pick, neighbors=neighbors, all=everyone, safe=safe, truth=truth, dare=dare, again=again, star=own, sing=sing, animal=animal, praise=praise, squat=squat, mimic=mimic, joke=joke, dance=dance, photo=photo)
+# ---------------------------------------------------------------- the same slices at a table that doesn't drink
+def me():
+    """it's you: 骰子团子 caught, with a big mark over it"""
+    dumpling((0, 0, 0.02), 0.98, arms="cheer", mood="wow")
+    m = mat("bang", "#ff3f6e", rough=0.18, coat=1, emit=0.45)
+    lathe(round_profile([(0, 0.0), (0.055, 0.0), (0.125, 0.36), (0, 0.40)], 0.05), m, 64, (0, -0.05, 1.42))
+    ball(0.075, (0, -0.05, 1.30), m=m)
+
+
+def crowd():
+    """everyone at once: three of them, arms up"""
+    dumpling((-0.50, 0.22, 0.10), 0.62, arms="cheer", mood="happy", tint="aqua")
+    dumpling((0.50, 0.22, 0.10), 0.62, arms="cheer", mood="squeeze", tint="amber")
+    dumpling((0, -0.30, 0.0), 0.80, arms="cheer", mood="happy")
+
+
+TOYS = dict(me=me, crowd=crowd, sip=sip, two=two, full=full, pick=pick, neighbors=neighbors, all=everyone, safe=safe, truth=truth, dare=dare, again=again, star=own, sing=sing, animal=animal, praise=praise, squat=squat, mimic=mimic, joke=joke, dance=dance, photo=photo)
 
 
 # ---------------------------------------------------------------- 骰子团子 on the hub

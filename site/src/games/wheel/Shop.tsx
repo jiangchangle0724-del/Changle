@@ -160,7 +160,7 @@ export function WheelShop({ open, onClose, slices, onUse, heat, onHeat, doer, on
   const tile = (id: string, name: string, blurb: string, list: Slice[], from: SavedWheel | null) => (
     <div key={id} className={`ws-tile ${now === id ? "is-on" : ""}`}>
       <button type="button" className="ws-use" aria-pressed={now === id} onClick={() => use(list)}>
-        <SmallWheel slices={slicesOf(list, label)} sizes={list.map(widthOf)} />
+        <SmallWheel slices={slicesOf(list, label, custom)} sizes={list.map(widthOf)} />
         <b>{name}</b>
         {blurb && <small>{blurb}</small>}
       </button>
@@ -249,13 +249,13 @@ export function WheelShop({ open, onClose, slices, onUse, heat, onHeat, doer, on
         <button type="button" aria-label={zh ? "上一格" : "Previous slice"} onClick={() => setAt(mod(i - 1, n))}>
           <ChevronLeft size={26} aria-hidden="true" />
         </button>
-        <SmallWheel className="ws-big" slices={slicesOf(draft.slices, label)} sizes={draft.slices.map(widthOf)} front={i} onPick={setAt} />
+        <SmallWheel className="ws-big" slices={slicesOf(draft.slices, label, custom)} sizes={draft.slices.map(widthOf)} front={i} onPick={setAt} />
         <button type="button" aria-label={zh ? "下一格" : "Next slice"} onClick={() => setAt(mod(i + 1, n))}>
           <ChevronRight size={26} aria-hidden="true" />
         </button>
       </div>
       <div className="field ws-words">
-        <img src={toyPic(toyOf(cur))} alt="" width={40} height={40} />
+        <img src={toyPic(toyOf(cur, custom))} alt="" width={40} height={40} />
         <input
           value={label(cur)}
           maxLength={LABEL_MAX}
@@ -279,7 +279,7 @@ export function WheelShop({ open, onClose, slices, onUse, heat, onHeat, doer, on
       </div>
       <Tray
         title={zh ? "点一下就换上" : "Tap to put it on"}
-        items={DEFAULT_SLICES.map((x) => ({ key: x.id, toy: toyOf(x), text: label(x), on: cur.id === x.id, pick: () => put({ ...x, label: { ...x.label }, ...(widthOf(cur) !== 1 ? { w: cur.w } : {}) }) }))}
+        items={DEFAULT_SLICES.map((x) => ({ key: x.id, toy: toyOf(x, custom), text: label(x), on: cur.id === x.id, pick: () => put({ ...x, label: { ...x.label }, ...(widthOf(cur) !== 1 ? { w: cur.w } : {}) }) }))}
       />
       <Tray title={zh ? "要做的事" : "Things to do"} items={IDEAS.map((x) => ({ key: x.label.en, toy: x.toy, text: tr(x.label), on: cur.kind === "custom" && cur.label.zh === x.label.zh, pick: () => put(ownSlice(x.toy, x.label as T, cur.w)) }))} />
       <Choice
@@ -340,7 +340,7 @@ export function WheelShop({ open, onClose, slices, onUse, heat, onHeat, doer, on
       ) : page === "send" ? (
         <div className="ws-make">
           {back}
-          <SendWheel name={tr(wheelName(slices))} slices={slices} label={label} />
+          <SendWheel name={tr(wheelName(slices))} slices={slices} label={label} dry={custom} />
         </div>
       ) : (
         shelf
@@ -381,7 +381,7 @@ function Tray({ title, items }: { title: string; items: { key: string; toy: Toy;
 }
 
 /** A wheel to give away: a code to scan across the table, or a link. */
-function SendWheel({ name, slices, label }: { name: string; slices: Slice[]; label: (s: Slice) => string }) {
+function SendWheel({ name, slices, label, dry }: { name: string; slices: Slice[]; label: (s: Slice) => string; dry: boolean }) {
   const { ui, lang } = useStore();
   const zh = lang === "zh";
   const [qr, setQr] = useState("");
@@ -400,7 +400,7 @@ function SendWheel({ name, slices, label }: { name: string; slices: Slice[]; lab
   }, [name, slices]);
   return (
     <div className="ws-send">
-      <SmallWheel slices={slicesOf(slices, label)} sizes={slices.map(widthOf)} />
+      <SmallWheel slices={slicesOf(slices, label, dry)} sizes={slices.map(widthOf)} />
       <p className="ws-send-name">{name}</p>
       {qr && <div className="ws-qr" role="img" aria-label={zh ? "扫一下，这个转盘就到那部手机上" : "Scan it and the wheel is on that phone too"} dangerouslySetInnerHTML={{ __html: qr }} />}
       <p className="hint">{zh ? "扫一下，这个转盘就到那部手机上" : "Scan it and the wheel is on that phone too"}</p>
@@ -448,7 +448,7 @@ export function GiftSheet({ gift, onUse, onClose }: { gift: { name: string; slic
     <Sheet open={!!gift} onClose={onClose} gel={gel} title={zh ? "朋友给你的转盘" : "A wheel from a friend"}>
       {gift && (
         <div className="ws-send">
-          <SmallWheel className="ws-big" slices={slicesOf(gift.slices, (s) => tr(sliceLabel(s, custom)))} sizes={gift.slices.map(widthOf)} />
+          <SmallWheel className="ws-big" slices={slicesOf(gift.slices, (s) => tr(sliceLabel(s, custom)), custom)} sizes={gift.slices.map(widthOf)} />
           <p className="ws-send-name">{gift.name || (zh ? "没起名的转盘" : "A wheel with no name")}</p>
           <div className="ws-send-ways">
             <button type="button" className="btn btn-ghost btn-lg" onClick={onClose}>

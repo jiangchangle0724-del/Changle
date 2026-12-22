@@ -16,7 +16,7 @@ import { useRoom } from "./RoomContext";
  * (`v.fate`) comes after the disc has turned over. The phone whose turn it is spins at once and tells
  * the table; it doesn't wait to hear it back.
  */
-export function useNetWheel({ v, label, hand, sound, vol }: { v: WheelView; label: (s: WheelSliceView) => string; /** this phone's hand may spin it now */ hand: boolean; sound: boolean; vol: number }) {
+export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView; label: (s: WheelSliceView) => string; /** the table plays for a penalty of its own */ dry: boolean; /** this phone's hand may spin it now */ hand: boolean; sound: boolean; vol: number }) {
   const { now, nameOf, g } = useRoom();
   const still = useReducedMotion() ?? false;
   const sizes = useMemo(() => v.slices.map(widthOf), [v.slices]);
@@ -30,7 +30,7 @@ export function useNetWheel({ v, label, hand, sound, vol }: { v: WheelView; labe
   const [names, setNames] = useState(v.fate);
   if (v.fate && v.fate.at !== names?.at) setNames(v.fate);
   else if (!v.fate && names && (v.phase === "spin" || v.phase === "spinning")) setNames(null);
-  const what = slicesOf(v.slices, label);
+  const what = slicesOf(v.slices, label, dry);
   const faces = names ? facesOf(names.list.map((id) => ({ name: nameOf(id) }))) : what;
   const side = names ? `who${names.at}` : JSON.stringify(v.slices);
   const last = useRef(0);
@@ -59,6 +59,7 @@ export function useNetWheel({ v, label, hand, sound, vol }: { v: WheelView; labe
         else wheelSfx.spin(t, performance.now() - late * 1000, vol);
       },
       land: (i) => {
+        wheelSfx.hush();
         setMoving(false);
         setLanded(i);
         wheel.light(i, performance.now());

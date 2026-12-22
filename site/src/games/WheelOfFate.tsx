@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
-import { DEFAULT_SLICES, sliceLabel, stampNote, widthOf, type Slice } from "../data/wheel";
+import { DEFAULT_SLICES, NO_LUCK, sliceLabel, stampNote, widthOf, withLuck, type Slice } from "../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -153,11 +153,13 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   /* ---------- the wheel ---------- */
   const [wheel] = useState(() => new Wheel(ringOf(slices.map(widthOf))));
   const side = names ? "who" : `what${coat}`;
-  const faces = names ? facesOf(names.list) : slicesOf(slices, label);
+  const faces = names ? facesOf(names.list) : slicesOf(slices, label, custom);
   // the disc is on its way back to the hand: nothing decided, nothing open
   const free = !inFlight && !result && !picking && !prompt && !names && !stamped;
 
   const settled = (i: number) => {
+    // (a phone put away mid-spin comes back with its clicks still to play: it has landed, no more of them)
+    wheelSfx.hush();
     setInFlight(false);
     const now = performance.now();
     wheel.light(i, now);
@@ -289,9 +291,10 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   /** What `s` does to `p`. */
   const settle = (s: Slice, p: Player) => {
     const say = label(s);
-    const more = stampNote(s, custom);
+    const { luck, line } = withLuck(stats.luck ?? NO_LUCK, p.name, s, custom);
+    const more = line ?? stampNote(s, custom);
     const note = more && tr(more);
-    setStats((st) => countLanding(st, p.name, s));
+    setStats((st) => ({ ...countLanding(st, p.name, s), luck }));
     const i = Math.max(0, players.findIndex((x) => x.id === p.id));
     const n = players.length;
     if (s.kind === "truth" || s.kind === "dare") {
@@ -302,8 +305,8 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       return;
     }
     // (the wheel has just said what it is, in words as big as the screen: the stamp says it once more and no third time)
-    if (s.kind === "safe") return penalty.show({ who: [p.name], kind: "safe" }, finish);
-    if (s.id === "all") return penalty.show({ who: n > 1 && n <= 8 ? players.map((x) => x.name) : [], kind: "everyone" }, finish);
+    if (s.kind === "safe") return penalty.show({ who: [p.name], kind: "safe", note: line && tr(line) }, finish);
+    if (s.id === "all") return penalty.show({ who: n > 1 && n <= 8 ? players.map((x) => x.name) : [], kind: "everyone", note: line && tr(line) }, finish);
     if (s.id === "neighbors") {
       const both = n > 1 ? [players[(i - 1 + n) % n].name, players[(i + 1) % n].name].filter((x, k, a) => a.indexOf(x) === k) : [p.name];
       return penalty.show({ who: both, kind: "sip", note }, finish);

@@ -6,9 +6,10 @@
  *     slice comes up as often as it is wide; a good fling lasts a good while and no fling lasts for ever.
  *  3. The rooms server and the phones work out the same landing; a nudge is no spin; a phone on an
  *     older page still lands where it says; the turn moves on by itself; a second spin picks someone.
+ *     Tonight's luck says so when somebody is on a streak, and nothing the rest of the time.
  *  4. A wheel sent as a link comes back as it was, and a link somebody made up can't do harm.
  */
-import { DEFAULT_SLICES, widthOf, WIDTHS, type Slice } from "../src/data/wheel";
+import { DEFAULT_SLICES, NO_LUCK, widthOf, WIDTHS, withLuck, type Slice } from "../src/data/wheel";
 import { OWN_TOYS, toyOf } from "../src/games/wheel/looks";
 import { isSame, LABEL_MAX, NAME_MAX, ownSlice, packWheel, presetOf, PRESETS, readWheel, refresh, SLICES_MAX, wheelLink } from "../src/games/wheel/presets";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
@@ -196,6 +197,25 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   // widths go to the table, and nothing else does
   l.g("p0", "slices", { slices: [{ id: "sip", kind: "drink", label: { zh: "喝一口", en: "A sip" }, w: WIDTHS.big }, { id: "own-sing-1", kind: "custom", label: { zh: "唱", en: "Sing" }, w: 99 }] });
   ok(l.v().slices.length === 2 && l.v().slices[0].w === WIDTHS.big && l.v().slices[1].w === undefined, "a slice can be wide or narrow, not anything");
+}
+
+/* ---------- tonight's luck ---------- */
+{
+  const play = (list: string[], custom = false) => {
+    let luck = NO_LUCK;
+    const said: string[] = [];
+    for (const id of list) {
+      const r = withLuck(luck, "阿明", DEFAULT_SLICES.find((x) => x.id === id)!, custom);
+      luck = r.luck;
+      said.push(r.line ? `${r.line.zh}|${r.line.en}` : "");
+    }
+    return said;
+  };
+  ok(play(["safe", "sip", "safe", "safe", "safe"]).join() === ",,,今晚第 3 次免罪了|Safe number 3 tonight,今晚第 4 次免罪了|Safe number 4 tonight", "the third 免罪 of the night is worth a line");
+  ok(play(["sip", "full", "pick", "two", "sip"])[3].startsWith("连着第 3 把喝") && play(["sip", "full", "pick", "two", "sip"])[4].startsWith("连着第 4 把喝"), "so is a third drink in a row; handing one out doesn't break it");
+  ok(play(["sip", "sip", "again", "dare", "sip", "sip"]).every((x) => !x), "a dare does");
+  ok(play(["all", "all"])[0].startsWith("今晚第一次全桌喝") && !play(["all", "all"])[1], "the first round for the whole table, and only the first");
+  ok([...play(["sip", "sip", "sip", "all"], true)].every((x) => !/喝|drink|round/i.test(x)), "a table with its own penalty is never told it drinks");
 }
 
 /* ---------- 4. a wheel as a link ---------- */

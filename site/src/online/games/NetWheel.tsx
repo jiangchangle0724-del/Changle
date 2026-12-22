@@ -37,7 +37,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const mySpin = v.phase === "spin" && mine;
   const [editing, setEditing] = useState(false);
   const loud = (room?.screens ?? 0) > 0 ? 0.3 : 0.55;
-  const w = useNetWheel({ v, label, hand: mySpin, sound, vol: mine ? 1 : loud });
+  const w = useNetWheel({ v, label, dry: custom, hand: mySpin, sound, vol: mine ? 1 : loud });
   useYourTurn(mySpin);
 
   const result = v.result !== null ? v.slices[v.result] : null;

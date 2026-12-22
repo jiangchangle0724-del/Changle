@@ -1,4 +1,4 @@
-import type { Slice } from "../data/wheel";
+import type { Luck, Slice } from "../data/wheel";
 import type { Lang } from "../i18n";
 import "./wheel.css";
 
@@ -11,7 +11,7 @@ import "./wheel.css";
 export type WheelSliceLike = Pick<Slice, "id" | "kind" | "label">;
 
 /** What each person's spins came to tonight (one phone keeps it with the game). */
-export type WheelStats = { spins: number; by: Record<string, { safe: number; drink: number; dare: number; truth: number; all: number }> };
+export type WheelStats = { spins: number; by: Record<string, { safe: number; drink: number; dare: number; truth: number; all: number }>; luck?: Luck };
 
 export const emptyStats = (): WheelStats => ({ spins: 0, by: {} });
 
@@ -24,7 +24,7 @@ export function countLanding(stats: WheelStats, name: string, slice: WheelSliceL
   else if (slice.kind === "dare") next.dare++;
   else if (slice.id === "all") next.all++;
   else if (slice.kind === "drink" && slice.id !== "pick" && slice.id !== "neighbors") next.drink++;
-  return { spins: stats.spins + (slice.kind === "again" ? 0 : 1), by: { ...stats.by, [name]: next } };
+  return { ...stats, spins: stats.spins + (slice.kind === "again" ? 0 : 1), by: { ...stats.by, [name]: next } };
 }
 
 /** The wheel's own lines in the tally: how many spins, and who the wheel favoured or picked on. */

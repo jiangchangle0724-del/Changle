@@ -402,14 +402,10 @@ export class Wheel {
     this.stirred = now;
     this.feel(Math.random() < 0.5 ? "wow" : "cheer", 900);
   }
-  /** Turn the disc over; `mid` runs at the moment it is edge-on, to put the other picture on. */
+  /** Turn the disc over; `mid` runs at the moment it is edge-on, to put the other picture on (always from a frame, never from inside this call). */
   flip(mid: () => void, now: number) {
-    if (this.still) {
-      mid();
-      this.cue.flipped?.();
-      return;
-    }
-    this.turning = { at: now, mid };
+    // (reduced motion: the other side is simply up at the next frame)
+    this.turning = { at: this.still ? now - FLIP : now, mid };
     this.stirred = now;
     this.sq.v -= 4;
   }

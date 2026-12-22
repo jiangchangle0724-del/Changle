@@ -18,13 +18,16 @@ export function colorsFor(n: number): string[] {
 }
 
 /** The toy on a slice. A slice the table wrote itself picks one by what it says, or gets the star. */
-export type Toy = "sip" | "two" | "full" | "pick" | "neighbors" | "all" | "safe" | "truth" | "dare" | "again" | "star" | "sing" | "animal" | "praise" | "squat" | "mimic" | "joke" | "dance" | "photo";
+export type Toy = "me" | "crowd" | "sip" | "two" | "full" | "pick" | "neighbors" | "all" | "safe" | "truth" | "dare" | "again" | "star" | "sing" | "animal" | "praise" | "squat" | "mimic" | "joke" | "dance" | "photo";
 const BUILT_IN = new Set<string>(["sip", "two", "full", "pick", "neighbors", "all", "safe", "truth", "dare", "again"]);
 const TASKS: Record<string, Toy> = { "task-sing": "sing", "task-animal": "animal", "task-compliment": "praise", "task-squats": "squat", "task-impersonate": "mimic", "task-joke": "joke" };
+const DRY: Record<string, Toy> = { sip: "me", two: "me", full: "me", all: "crowd" };
 /** the toys a thing to do can have */
 export const OWN_TOYS: readonly Toy[] = ["star", "sing", "dance", "joke", "mimic", "animal", "praise", "photo", "squat"];
 
-export function toyOf(s: Pick<Slice, "id" | "kind">): Toy {
+export function toyOf(s: Pick<Slice, "id" | "kind">, dry = false): Toy {
+  // a table with a penalty of its own (a family's, say) gets no glasses
+  if (dry && DRY[s.id]) return DRY[s.id];
   if (BUILT_IN.has(s.id)) return s.id as Toy;
   if (TASKS[s.id]) return TASKS[s.id];
   // one the table made: its toy is in its id (own-sing-3)
@@ -34,10 +37,10 @@ export function toyOf(s: Pick<Slice, "id" | "kind">): Toy {
   return "star";
 }
 
-/** What the disc shows for these slices (Stage.tsx): their words, colours and toys. */
-export function slicesOf<S extends Pick<Slice, "id" | "kind">>(list: readonly S[], label: (s: S) => string): StageSlice[] {
+/** What the disc shows for these slices (Stage.tsx): their words, colours and toys. `dry`: the table plays for a penalty of its own. */
+export function slicesOf<S extends Pick<Slice, "id" | "kind">>(list: readonly S[], label: (s: S) => string, dry: boolean): StageSlice[] {
   const colors = colorsFor(list.length);
-  return list.map((s, i) => ({ label: label(s), color: colors[i], pic: toyPic(toyOf(s)) }));
+  return list.map((s, i) => ({ label: label(s), color: colors[i], pic: toyPic(toyOf(s, dry)) }));
 }
 
 /** The disc's other side: everyone's name, each with 骰子团子 in a mood of its own. */
