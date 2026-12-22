@@ -1,3 +1,4 @@
+import type { Pack } from "../data/punchline";
 import type { T } from "../i18n";
 
 /**
@@ -5,6 +6,18 @@ import type { T } from "../i18n";
  * beat of the presentation lasts (so every phone and the TV land on the same moment) and how
  * votes turn into points.
  */
+
+/** How a table plays it. Everything has a good default (HOW); on one phone it is this phone's, at an online table the host's. */
+export type How = {
+  /** 开口说: nobody writes, two at a time say it out loud */
+  say: boolean;
+  /** what the prompts are about; none picked: all of them */
+  packs: Pack[];
+  /** some are about somebody at the table */
+  named: boolean;
+  rounds: 2 | 3;
+};
+export const HOW: How = { say: false, packs: [], named: true, rounds: 3 };
 
 /** At most this many people write; anyone else at the table is the audience and votes. */
 export const MAX_WRITERS = 8;
@@ -61,6 +74,10 @@ export function readMs(text: string) {
 export const askMs = (prompt: T) => 700 + Math.max(readMs(prompt.zh), readMs(prompt.en));
 /** 开口说: how long someone has to come up with it. Only the buzzer goes when it's over. */
 export const SAY_MS = 15_000;
+/** ...and after how long the show goes on without them (online: a phone put down, a line dropped). */
+export const SAY_LIMIT_MS = 40_000;
+/** ...and how long the round's name stands there first: there is no writing for it to stand in front of. */
+export const SAY_TITLE_MS = 3600;
 
 /**
  * The presentation before a vote, in ms after it starts: the prompt lands and is read, then each

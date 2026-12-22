@@ -51,6 +51,7 @@
   命运转盘的三张和它的分享图（`public/og/wheel-of-fate.png`）是游戏自己的 3D 转盘、小玩具和人摆好了拍的（`scripts/art/wheel_how.py`，舞台在 `wheel_stage.tsx`，没有显卡也能跑，半分钟）。
   你画我猜的三张和它的分享图（`public/og/draw-and-guess.png`）是游戏自己的霓虹墙和霓虹街拍的（`scripts/art/draw_how.py`，没有显卡也能跑，一分钟）。
   国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
+  抓紧了的三张和它的分享图（`public/og/hang-on.jpg`）是游戏自己的画面，照验收用的回放摆好了拍（`games/hang-on/scripts/pictures.mjs`，2026-12-22）。
   一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
 - `prop/` 里一本正经的东西（`scripts/art/serious.py`）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
   戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
