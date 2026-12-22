@@ -24,8 +24,8 @@ export function glKind(): GlKind {
   }
 }
 
-/** The checks' browsers draw in software: `?gl=any` lets them have the coach anyway. */
-export const anyGl = () => new URLSearchParams(location.search).get("gl") === "any";
+/** The checks' browsers draw in software: `?gl=any` lets them have the coach anyway (the least of it; `?gl=full`: all of it, for pictures). */
+export const anyGl = () => /^(any|full)$/.test(new URLSearchParams(location.search).get("gl") ?? "");
 
 /** Whether to draw the coach in 3D here. */
 export function canCoach(): boolean {
