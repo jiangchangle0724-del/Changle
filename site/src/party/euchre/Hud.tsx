@@ -26,7 +26,7 @@ export const TablePic = memo(function TablePic({ L, trump, lamps }: { L: Layout;
   if (trump) last.current = trump;
   return (
     <>
-      <img className="eu-table" src={tablePic} alt="" draggable={false} style={{ left: L.cx - w / 2, top: L.cy + PIC.mid * L.R - h / 2, width: w, height: h }} />
+      <img className="eu-table" src={tablePic} alt="" draggable={false} fetchPriority="high" style={{ left: L.cx - w / 2, top: L.cy + PIC.mid * L.R - h / 2, width: w, height: h }} />
       <div className={`eu-emblem ${trump ? "is-lit" : ""} ${last.current === "H" || last.current === "D" ? "is-red" : "is-ink"}`} style={lay(L, 0, -0.02, 1.04)}>
         <i />
         <Suit suit={last.current} plain />

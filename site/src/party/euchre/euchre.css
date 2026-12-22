@@ -15,7 +15,10 @@
   --eu-gold: #ffcf6b;
   --eu-gold-2: #c98a2b;
   --eu-gold-ink: #4a2c00;
+  --eu-cloth: #069c84;
+  --eu-cloth-2: #024744;
   --eu-cloth-dark: #03231f;
+  --eu-rail: #3a1f86;
   --eu-rose: #ff5c86;
   /* ours is the lamps' own gold, theirs the pink of the rail's light: apart in lightness too */
   --eu-us: var(--gel-honey);
@@ -234,6 +237,8 @@
 .eu-table {
   position: absolute;
   max-width: none;
+  /* (its own shape in its own colours, all inside the picture's edge: something to sit at till the picture has come) */
+  background: radial-gradient(ellipse 41% 37% at 50% 50%, var(--eu-cloth), var(--eu-cloth-2) 73%, var(--eu-rail) 77%, color-mix(in oklab, var(--eu-rail) 45%, var(--color-bg)) 97%, transparent 98%);
 }
 .eu-emblem {
   position: absolute;
@@ -479,6 +484,10 @@
 .ec-index b {
   font: 800 0.29em / 0.95 var(--font-display);
   letter-spacing: -0.03em;
+}
+/* (the rules sheet paints every bold word its own colour) */
+.ec-face .ec-index b {
+  color: inherit;
 }
 .ec-index b.is-ten {
   letter-spacing: -0.14em;
@@ -1419,14 +1428,52 @@
 .eu-rules {
   display: grid;
   gap: var(--space-3);
+  padding-top: var(--space-2);
 }
 .eu-rules p {
   margin: 0;
 }
-.eu-rules b:first-child {
+.eu-rules p > b:first-child {
   display: block;
   color: var(--color-text);
   font-size: var(--text-md);
+}
+/* what a hand scores: the tricks as the table shows them, then the points */
+.eu-rules-score {
+  display: grid;
+  gap: 1px;
+  margin: calc(var(--space-2) * -1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.eu-rules-score li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 7px 0;
+  border-top: 1px solid var(--color-line);
+  line-height: 1.3;
+}
+.eu-rules-score li:first-child {
+  border-top: 0;
+}
+.eu-rules-score span {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+.eu-rules-score i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-raised);
+}
+.eu-rules-score i.is-on {
+  background: var(--gel-honey);
+}
+.eu-rules-score strong {
+  margin-left: auto;
+  white-space: nowrap;
 }
 .eu-rules-order {
   --eu-paper: #ffffff;

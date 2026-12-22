@@ -41,8 +41,34 @@ export function EuchreRules() {
       </p>
       <p>
         <b>{zh ? "得分" : "Scoring"}</b>
-        {zh ? "叫主的一队拿到三墩得 1 分，五墩全拿 2 分。说了单干（队友歇着）还全拿，4 分。拿不到三墩叫“被尤克”，对方得 2 分。" : "The team that named trump scores 1 for three tricks and 2 for all five, or 4 for all five played alone, with the partner sitting out. Fall short and you're “euchred”: 2 points to the others."}
+        {zh ? "看叫主的一队拿了几墩：" : "It goes by the tricks of the team that named trump:"}
       </p>
+      <ul className="eu-rules-score">
+        {(zh
+          ? ([
+              [3, "三墩或四墩", "1 分"],
+              [5, "五墩全拿", "2 分"],
+              [5, "单干全拿（队友歇着）", "4 分"],
+              [2, "不到三墩，叫“被尤克”", "对方 2 分"],
+            ] as const)
+          : ([
+              [3, "Three or four", "1 point"],
+              [5, "All five", "2 points"],
+              [5, "All five alone, partner out", "4 points"],
+              [2, "Under three: “euchred”", "2 to the others"],
+            ] as const)
+        ).map(([n, how, score]) => (
+          <li key={how}>
+            <span aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((k) => (
+                <i key={k} className={k < n ? "is-on" : undefined} />
+              ))}
+            </span>
+            {how}
+            <strong>{score}</strong>
+          </li>
+        ))}
+      </ul>
       <p>{custom ? (zh ? "惩罚：被尤克的一队受罚，最后输的一队也受罚。" : "Penalties: the team that gets euchred takes one, and so does the team that loses the game.") : zh ? "罚酒：被尤克的一队喝一口，最后输的一队喝两口。" : "Drinks: get euchred, take a sip. The team that loses the game drinks two."}</p>
     </div>
   );

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { haptic, sfx } from "../../lib/sfx";
 import { team, trickWinner, type EMove } from "../../shared/euchre";
 import type { ECard, ESuit, EuchreView } from "../../shared/protocol";
-import { cardPics, warm, type Mood } from "./art";
+import { afterTable, cardPics, warm, type Mood } from "./art";
 import { cardName, Face } from "./Cards";
 import { useWhisper } from "./coach";
 import { Ask, askOf, Bids, ledSuit, Row } from "./Dock";
@@ -112,7 +112,7 @@ export function Table({
     ro.observe(spot.parentElement!);
     return () => ro.disconnect();
   }, [tv, holds]);
-  useEffect(() => warm(cardPics()), []);
+  useEffect(() => afterTable(() => warm(cardPics())), []);
   // held upright the table is at its biggest: no hint to turn the phone (ui/ScreenHints.tsx); held sideways, the one about the toolbar may come
   useEffect(() => {
     if (tv) return;

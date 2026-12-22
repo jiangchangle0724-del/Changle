@@ -26,7 +26,7 @@ export const eu = {
     tone(b, { f: near(190, 0.1), f2: 92, glide: 0.06, peak: 0.13 * k * vol, attack: 0.002, decay: 0.08 + hit * 0.06, wet: 0.1 });
     burst(b, { dur: 0.003, decay: 0.012, type: "highpass", f: 3600, q: 0.7, peak: 0.055 * k * vol, wet: 0.1 });
     if (hit > 0.35) {
-      kick(b, { peak: 0.62 * hit * vol, tone: 1.1 });
+      kick(b, { peak: 0.44 * hit * vol, tone: 1.1 });
       burst(b, { at: 0.004, dur: 0.02, decay: 0.12, type: "lowpass", f: 900, q: 0.6, peak: 0.24 * hit * vol, wet: 0.3 });
     }
   },
@@ -35,8 +35,8 @@ export const eu = {
   turn(vol = 1) {
     const b = bus();
     if (!b) return;
-    burst(b, { dur: 0.09, attack: 0.03, f: 1500, f2: 3600, q: 0.9, hp: 700, peak: 0.07 * vol, wet: 0.15 });
-    burst(b, { at: 0.2, dur: 0.006, decay: 0.035, type: "lowpass", f: 1700, q: 0.8, peak: 0.2 * vol, wet: 0.14 });
+    burst(b, { dur: 0.09, attack: 0.03, f: 1500, f2: 3600, q: 0.9, hp: 700, peak: 0.1 * vol, wet: 0.15 });
+    burst(b, { at: 0.2, dur: 0.006, decay: 0.035, type: "lowpass", f: 1700, q: 0.8, peak: 0.32 * vol, wet: 0.14 });
   },
 
   /** A finger takes hold of a card, or slides on to the next one. */

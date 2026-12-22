@@ -33,6 +33,26 @@ export function warm(paths: string[]) {
   }
 }
 
+let table: Promise<void> | null = null;
+/**
+ * The table comes first: what isn't on the screen yet (the other faces, the other cards) is asked for once
+ * it is here, so on a slow line nobody floats in the dark. Returns how to change one's mind.
+ */
+export function afterTable(then: () => void): () => void {
+  table ??= new Promise((done) => {
+    if (typeof Image === "undefined") return done();
+    const img = new Image();
+    img.fetchPriority = "high";
+    img.onload = img.onerror = () => done();
+    img.src = tablePic;
+  });
+  let on = true;
+  void table.then(() => on && then());
+  return () => {
+    on = false;
+  };
+}
+
 const SUITS: ESuit[] = ["S", "H", "D", "C"];
 /** Everything a hand can show: the courts, the aces, the coins. */
 export const cardPics = () => [...SUITS.flatMap((s) => ["J", "Q", "K"].map((r) => courtPic(r, s))), ...SUITS.map(suitPic), ...SUITS.map(coinPic), coinPic("P")];

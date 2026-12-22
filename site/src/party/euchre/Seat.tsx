@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { botPic, MOODS, warm, type BotId, type Mood } from "./art";
+import { afterTable, botPic, MOODS, warm, type BotId, type Mood } from "./art";
 import { Suit } from "./Cards";
 import { Trim } from "./Moments";
 import type { ESuit } from "../../shared/protocol";
@@ -19,10 +19,16 @@ export const Figure = memo(function Figure({ rel, who, mood, turn, dim, L }: { r
   const bot = who.bot;
   useEffect(() => {
     if (!bot) return;
-    warm(MOODS.map((m) => botPic(bot, facing, m)));
     // (the other faces come in once the table is up, not with it)
-    const id = window.setTimeout(() => setAll(true), 600);
-    return () => window.clearTimeout(id);
+    let id = 0;
+    const stop = afterTable(() => {
+      warm(MOODS.map((m) => botPic(bot, facing, m)));
+      id = window.setTimeout(() => setAll(true), 600);
+    });
+    return () => {
+      stop();
+      window.clearTimeout(id);
+    };
   }, [bot, facing]);
   const size = bot ? p.size : p.size * 0.78;
   const style = { left: L.cx + p.x - size / 2, top: L.cy + p.y - size / 2 - (bot ? 0 : p.size * 0.04), width: size, height: size, ["--n" as string]: rel } as CSSProperties;
