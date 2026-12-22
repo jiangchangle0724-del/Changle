@@ -29,6 +29,14 @@ function alone(name: string, others: readonly Person[]) {
   }
 }
 
+/** Someone new, at the end, while a game is on: it knows everybody else by name, so nobody else's changes. */
+export const joined = (people: Person[], name: string, lang: Lang): Person[] =>
+  name.trim() && people.length < MOST ? dressed([...people, { ...someone(lang, people.length + 1), name: alone(name.trim().slice(0, LONGEST), people) }]) : people;
+
+/** Another name for one of them, and nothing else (a game is on, as above). */
+export const renamed = (people: Person[], id: string, name: string): Person[] =>
+  name.trim() ? people.map((p) => (p.id === id ? { ...p, name: alone(name.trim().slice(0, LONGEST), people.filter((x) => x.id !== id)) } : p)) : people;
+
 /** The names in what someone typed or pasted: 小明、阿美 大刘. (3号 is a place, not a name.) */
 export const namesIn = (text: string) =>
   (seatNumber(text.trim()) ? "" : text)

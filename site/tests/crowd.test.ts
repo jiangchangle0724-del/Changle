@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { angleAt, placeOf, round, RX, RY, sizeFor, spot } from "../src/components/ring";
 import { dressed, freshHat, MOST, numbered, toCount, type Person } from "../src/lib/crowd";
 import { initialOf, keepHues, personColor, personHue, seatNumber } from "../src/lib/people";
-import { moved, namesIn, welcomed, without, written } from "../src/lib/roster";
+import { joined, moved, namesIn, renamed, welcomed, without, written } from "../src/lib/roster";
 import { SEAT_COLORS } from "../src/shared/looks";
 
 const names = (list: Person[]) => list.map((p) => p.name);
@@ -86,6 +86,18 @@ assert.equal(welcomed([a, b], { name: "E", c: a.c }, "zh")[2].c === a.c, false, 
 const full = written([], Array.from({ length: 15 }, (_, i) => `n${i}`).join(" "), "zh");
 assert.equal(welcomed(full, { name: "E" }, "zh"), full, "no room");
 console.log("ok  Someone who has been here before");
+
+// ---------- while a game is on, nobody else's name changes ----------
+const later = joined(four.filter((p) => p !== four[1]), " Eve ", "zh");
+assert.deepEqual(names(later), ["1号", "3号", "4号", "Eve"]);
+assert.deepEqual(later.slice(0, 3).map((p) => p.c), [four[0], four[2], four[3]].map((p) => p.c), "one left, and nobody else's color changed");
+proper(later, "someone new");
+assert.equal(joined(four, "  ", "zh"), four);
+assert.equal(joined(full, "one more", "zh"), full);
+assert.deepEqual(names(joined(later, "eve", "zh")).pop(), "eve 2");
+assert.deepEqual(names(renamed(later, later[1].id, "Leo Ma")), ["1号", "Leo Ma", "4号", "Eve"]);
+assert.deepEqual(names(renamed(later, later[0].id, "Eve")), ["Eve 2", "3号", "4号", "Eve"]);
+console.log("ok  In the middle of a game: someone comes, someone is called something else");
 
 // ---------- the little table ----------
 for (const n of [1, 2, 3, 4, 7, 11, 15]) {
