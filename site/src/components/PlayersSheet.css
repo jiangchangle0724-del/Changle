@@ -6,6 +6,7 @@
 .who-count button {
   display: grid;
   place-items: center;
+  flex: none;
   width: var(--tap);
   height: var(--tap);
   border-radius: var(--r-pill);
@@ -20,8 +21,13 @@
   color: var(--color-text);
   font: 900 var(--text-lg) / 1.2 var(--font-text);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   text-align: center;
   text-shadow: 0 0 6px var(--color-bg), 0 0 6px var(--color-bg);
+}
+/* the keyboard is up: names now, the count when it has gone */
+.who-count[data-small] button {
+  display: none;
 }
 .who-hint {
   margin: 0 0 var(--space-2);

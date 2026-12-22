@@ -6,6 +6,8 @@
  */
 export const RX = 148;
 export const RY = 80;
+/** how far below the middle of its box the table stands: heads and hats need the room above */
+export const LOW = 18;
 const TURN = Math.PI * 2;
 const STEPS = 360;
 /** how far along the drawn ellipse each step is: places are even there, not in angle, so nobody bunches up at the sides */
@@ -50,4 +52,7 @@ export function spot(u: number) {
 }
 
 /** How big everyone is, by how many there are: a table for four has room, one for fifteen is a crowd. */
-export const sizeFor = (n: number) => (n <= 4 ? 1.12 : n <= 6 ? 1.04 : n <= 8 ? 0.94 : n <= 10 ? 0.84 : n <= 12 ? 0.76 : 0.7);
+export const sizeFor = (n: number) => (n <= 4 ? 1.04 : n <= 6 ? 1 : n <= 8 ? 0.94 : n <= 10 ? 0.84 : n <= 12 ? 0.76 : 0.7);
+
+/** How wide a name may be: as far as it is to the next one, at the front of the table. */
+export const nameRoom = (n: number) => Math.min(76, Math.floor(whole / n) - 3);

@@ -5,7 +5,7 @@ import { play, reduced } from "../lib/motion";
 import { seatNumber } from "../lib/people";
 import { fetchFaces, Guest } from "../online/table/Guest";
 import { useStore } from "../store";
-import { part, placeOf, round, sizeFor, spot } from "./ring";
+import { LOW, nameRoom, part, placeOf, round, sizeFor, spot } from "./ring";
 import "./WhoRing.css";
 
 /** Where somebody is: their place on the way round and how fast they go, how far off it a finger left them, how big. */
@@ -54,7 +54,7 @@ export function WhoRing({ people, chosen, onChoose, onMove, hub }: { people: Per
       const s = spot(b.u);
       const h = hand.current?.id === id && hand.current.on ? hand.current : null;
       b.x = h ? h.x : m.w / 2 + s.x * m.unit + b.dx;
-      b.y = h ? h.y : m.h / 2 + (s.y + 10) * m.unit + b.dy;
+      b.y = h ? h.y : m.h / 2 + (s.y + LOW) * m.unit + b.dy;
       el.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px) scale(${(b.k * s.k * m.unit * (h ? 1.12 : 1)).toFixed(3)})`;
       el.style.zIndex = String(h ? 200 : s.z);
       const tag = names.get(id);
@@ -185,7 +185,7 @@ export function WhoRing({ people, chosen, onChoose, onMove, hub }: { people: Per
     const b = bodies.get(h.id);
     if (!b) return;
     // the place on the table's edge nearest to the finger: whoever stands there makes room
-    b.u = placeOf((h.x - m.w / 2) / m.unit, (h.y - m.h / 2) / m.unit - 10);
+    b.u = placeOf((h.x - m.w / 2) / m.unit, (h.y - m.h / 2) / m.unit - LOW);
     b.v = 0;
     const n = now.people.length;
     const to = Math.round(b.u * n) % n;
@@ -206,7 +206,7 @@ export function WhoRing({ people, chosen, onChoose, onMove, hub }: { people: Per
       // put down where the finger left them, they walk to their place from there
       const s = spot(b.u);
       b.dx = h.x - (m.w / 2 + s.x * m.unit);
-      b.dy = h.y - (m.h / 2 + (s.y + 10) * m.unit);
+      b.dy = h.y - (m.h / 2 + (s.y + LOW) * m.unit);
     }
     run();
   };
@@ -245,7 +245,7 @@ export function WhoRing({ people, chosen, onChoose, onMove, hub }: { people: Per
   }, [people, stood]);
 
   return (
-    <div className="who" ref={box} onClick={(e) => e.target === e.currentTarget && onChoose(undefined)}>
+    <div className="who" ref={box} style={{ ["--low" as string]: LOW, ["--name" as string]: nameRoom(people.length) }} onClick={(e) => e.target === e.currentTarget && onChoose(undefined)}>
       <img className="who-table" src="/art/v1/table/base.webp" alt="" width={648} height={492} draggable={false} />
       <div className="who-hub">{hub}</div>
       {people.map((p, i) => (

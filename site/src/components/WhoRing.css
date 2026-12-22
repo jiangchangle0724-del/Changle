@@ -9,7 +9,7 @@
 .who-table {
   position: absolute;
   left: 50%;
-  top: calc(50% + 20 * var(--u));
+  top: calc(50% + (var(--low) + 10) * var(--u));
   width: calc(250 * var(--u));
   height: auto;
   transform: translate(-50%, -46%);
@@ -19,7 +19,7 @@
   position: absolute;
   z-index: 95;
   left: 50%;
-  top: calc(50% - 6 * var(--u));
+  top: calc(50% + (var(--low) - 16) * var(--u));
   transform: translate(-50%, -50%);
 }
 .who-seat {
@@ -59,8 +59,10 @@
   position: absolute;
   left: 0;
   top: 0;
-  max-width: 76px;
-  padding: 0 7px;
+  max-width: calc(var(--name) * var(--u));
+  min-width: 26px;
+  padding: 0 min(7px, calc(var(--name) * 0.1px));
+  text-align: center;
   overflow: hidden;
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--color-bg) 84%, transparent);

@@ -12,19 +12,16 @@ import { WhoRing } from "./WhoRing";
 import "./PlayersSheet.css";
 
 /** How much of its height the little table gets: less on a short screen, least with the keyboard up. */
-function useTall() {
-  const by = () => {
-    const h = window.visualViewport?.height ?? window.innerHeight;
-    return h < 460 ? 0.6 : h < 580 ? 0.76 : h < 700 ? 0.92 : 1;
-  };
-  const [tall, setTall] = useState(by);
+function useTall(typing: boolean) {
+  const room = () => window.visualViewport?.height ?? window.innerHeight;
+  const [h, setH] = useState(room);
   useEffect(() => {
     const vv = window.visualViewport;
-    const size = () => setTall(by());
+    const size = () => setH(room());
     vv?.addEventListener("resize", size);
     return () => vv?.removeEventListener("resize", size);
   }, []);
-  return tall;
+  return h < 460 ? (typing ? 0.6 : 0.76) : h < 600 ? 0.72 : h < 700 ? 0.92 : 1;
 }
 
 /**
@@ -35,7 +32,8 @@ function useTall() {
 export function PlayersSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { players, lang, ui, setCount, setPlayers } = useStore();
   const zh = lang === "zh";
-  const tall = useTall();
+  const [typing, setTyping] = useState(false);
+  const tall = useTall(typing);
   const [chosen, setChosen] = useState<string>();
   const [text, setText] = useState("");
   const [known, setKnown] = useState<Regular[]>([]);
@@ -128,7 +126,7 @@ export function PlayersSheet({ open, onClose }: { open: boolean; onClose: () => 
           onChoose={choose}
           onMove={(id, to) => setPlayers((list) => moved(list, id, to, lang))}
           hub={
-            <div className="who-count" role="group" aria-label={zh ? "今晚几个人" : "How many of us"}>
+            <div className="who-count" data-small={tall < 0.7 || undefined} role="group" aria-label={zh ? "今晚几个人" : "How many of us"}>
               <button type="button" onClick={() => count(players.length - 1)} disabled={players.length <= 1} aria-label={zh ? "少一个人" : "One fewer"}>
                 <Minus size={20} aria-hidden="true" />
               </button>
@@ -154,6 +152,8 @@ export function PlayersSheet({ open, onClose }: { open: boolean; onClose: () => 
             ref={field}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
             // one name, or everyone's at once
             maxLength={LONGEST * 8}
             placeholder={who ? (zh ? `第 ${number} 个叫什么？` : `Who is number ${number}?`) : zh ? "写名字，可以一次写几个" : "A name, or several at once"}
@@ -161,11 +161,7 @@ export function PlayersSheet({ open, onClose }: { open: boolean; onClose: () => 
             enterKeyHint={who ? "next" : "done"}
             autoComplete="off"
           />
-          {who && !text.trim() && players.length > 1 ? (
-            <button type="button" className="btn btn-quiet btn-sm" onClick={leave}>
-              {zh ? "先走了" : "Has left"}
-            </button>
-          ) : who && text.trim() === who.name && players.length > 1 ? (
+          {who && players.length > 1 && (!text.trim() || text.trim() === who.name) ? (
             <button type="button" className="btn btn-quiet btn-sm" onClick={leave}>
               {zh ? "先走了" : "Has left"}
             </button>
