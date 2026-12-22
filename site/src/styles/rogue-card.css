@@ -1,0 +1,479 @@
+/*
+ * 流氓十三张's cards (games/rogueFace.tsx). Everything is measured in the card's own width (cqw), so one
+ * set of rules draws the big card in front, the small ones on the table and in hand, and the TV's.
+ */
+.rgc {
+  --paper: var(--color-paper);
+  --ink: #17142e;
+  --red: #dc2546;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  container-type: inline-size;
+  color: var(--ink);
+}
+.rgc-in {
+  position: absolute;
+  inset: 0;
+  border-radius: 7.5cqw;
+  background: var(--paper);
+}
+/* the picture's window: the rank's colour, a light behind the actor, rays */
+.rgc-scene {
+  position: absolute;
+  left: 4cqw;
+  top: 4cqw;
+  width: 92cqw;
+  height: 87cqw;
+  overflow: hidden;
+  border-radius: 4.6cqw;
+  background:
+    radial-gradient(70% 62% at 50% 52%, color-mix(in oklab, white 46%, var(--rc)) 0%, transparent 100%),
+    linear-gradient(color-mix(in oklab, white 8%, var(--rc)), color-mix(in oklab, black 10%, var(--rc)));
+  isolation: isolate;
+}
+.rgc-rays {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 170cqw;
+  height: 170cqw;
+  margin: -85cqw 0 0 -85cqw;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.17) 0 7.5deg, transparent 7.5deg 22.5deg);
+  mask-image: radial-gradient(closest-side, transparent 18%, black 46%, transparent 88%);
+}
+/* the card's own coordinates inside the window, so the actor and its shadow agree */
+.rgc-stage {
+  position: absolute;
+  left: -4cqw;
+  top: -4cqw;
+  width: 100cqw;
+  height: 140cqw;
+}
+.rgc-actor,
+.rgc-shade {
+  position: absolute;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.rgc-shade {
+  opacity: 0.8;
+}
+/* the index, in a corner of paper, in a real deck's red and black */
+.rgc-index {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.6cqw;
+  width: 22cqw;
+  height: 28cqw;
+  padding: 5.4cqw 1cqw 0 2.4cqw;
+  border-radius: 7.5cqw 0 6cqw 0;
+  background: var(--paper);
+  line-height: 1;
+}
+.rgc-index b {
+  font: 800 11.6cqw / 1 var(--font-display);
+  letter-spacing: -0.06em;
+}
+.rgc-index span {
+  font-size: 9cqw;
+  line-height: 0.9;
+}
+.rgc-index.is-red {
+  color: var(--red);
+}
+/* a card you hold on to says so */
+.rgc-keep {
+  position: absolute;
+  right: 7cqw;
+  top: 81cqw;
+  padding: 1.4cqw 3.6cqw 1.6cqw;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--color-paper);
+  font-size: 4.8cqw;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.rgc-words {
+  position: absolute;
+  left: 6cqw;
+  right: 6cqw;
+  top: 92cqw;
+  bottom: 3.5cqw;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+}
+.rgc-name {
+  margin: 0;
+  font: 900 13.4cqw / 1.1 var(--font-text);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.rgc-name.is-en {
+  font: 800 9.8cqw / 1.1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.rgc-name.is-long {
+  font-size: 10cqw;
+}
+.rgc-name.is-en.is-long {
+  font-size: 7.6cqw;
+}
+.rgc-other {
+  margin: 0;
+  font: 700 4.1cqw / 1.3 var(--font-text);
+  opacity: 0.6;
+}
+.rgc-line {
+  margin: 2cqw 0 0;
+  font-size: 6.7cqw;
+  font-weight: 700;
+  line-height: 1.32;
+  text-wrap: balance;
+}
+.rgc-line:lang(en) {
+  font-size: 5.8cqw;
+  line-height: 1.25;
+}
+.rgc-line strong {
+  font-weight: 900;
+}
+/* small: the picture fills the card, the rank stays in its corner */
+.rgc.is-small .rgc-in {
+  border-radius: 10cqw;
+}
+.rgc.is-small .rgc-scene {
+  left: 6cqw;
+  top: 6cqw;
+  width: 88cqw;
+  height: 128cqw;
+  border-radius: 6cqw;
+}
+.rgc.is-small .rgc-stage {
+  left: -6cqw;
+  top: -6cqw;
+}
+.rgc.is-small .rgc-index {
+  width: 38cqw;
+  height: 34cqw;
+  padding: 9cqw 0 0 3cqw;
+  border-radius: 10cqw 0 10cqw 0;
+}
+.rgc.is-small .rgc-index b {
+  font-size: 22cqw;
+}
+.rgc.is-small .rgc-index span {
+  display: none;
+}
+.rgc-back {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- the big card in front (games/rogueBig.tsx) ---------- */
+.rgb {
+  position: absolute;
+  z-index: 100;
+  inset: 0;
+  pointer-events: none;
+  perspective: 1100px;
+}
+.rgb-fly {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -48%;
+  will-change: transform;
+}
+.rgb-card {
+  position: relative;
+  transform: rotateX(calc(var(--ly, 0) * -9deg)) rotateY(calc(var(--lx, 0) * 11deg));
+  transform-style: preserve-3d;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.rgb-over {
+  position: relative;
+  aspect-ratio: 5 / 7;
+  transform-style: preserve-3d;
+}
+.rgb-side {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.rgb-side.is-back {
+  transform: rotateY(180deg);
+}
+.rgb-side > .rgc > .rgc-in,
+.rgb-side.is-back > svg {
+  box-shadow: 0 26px 60px -16px rgba(0, 0, 0, 0.75);
+}
+.rgb-side.is-back > svg {
+  border-radius: 7.5% / 5.4%;
+}
+/* its colour on the air behind it */
+.rgb-glow {
+  position: absolute;
+  inset: -34% -40%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--rc) 62%, transparent), transparent);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.rgb-card.is-down .rgb-glow {
+  opacity: 0.75;
+}
+.rgb-card .rgc-actor {
+  translate: calc(var(--lx, 0) * 2.6cqw) calc(var(--ly, 0) * 2.2cqw);
+}
+.rgb-card .rgc-shade {
+  translate: calc(var(--lx, 0) * -1cqw) 0;
+}
+.rgb-card .rgc-rays {
+  translate: calc(var(--lx, 0) * -2.6cqw) calc(var(--ly, 0) * -2cqw);
+}
+.rgb-burst {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.rgb-burst i,
+.rgb-burst b {
+  position: absolute;
+  display: block;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* until it has turned over the actor waits below its window; then up it comes */
+  .rgb-card .rgc-actor {
+    transform-origin: 50% 92%;
+    opacity: 0;
+    transform: translateY(30%) scale(0.55, 0.7);
+  }
+  .rgb-card.is-down .rgc-actor {
+    opacity: 1;
+    transform: none;
+    animation: rgb-up 0.56s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  .rgb-card .rgc-shade {
+    opacity: 0;
+  }
+  .rgb-card.is-down .rgc-shade {
+    opacity: 0.8;
+    transition: opacity 0.3s 0.12s;
+  }
+  .rgb-card.is-down .rgc-rays {
+    animation: rgb-spin 38s linear infinite;
+  }
+  .rgb-card .rgc-name,
+  .rgb-card .rgc-other,
+  .rgb-card .rgc-line,
+  .rgb-card .rgc-keep {
+    opacity: 0;
+  }
+  .rgb-card.is-down .rgc-name {
+    opacity: 1;
+    animation: rgb-slam 0.36s var(--ease-pop) 0.1s both;
+  }
+  .rgb-card.is-down :is(.rgc-other, .rgc-line) {
+    opacity: 1;
+    animation: rgb-rise 0.32s var(--ease-out) 0.26s both;
+  }
+  .rgb-card.is-down .rgc-other {
+    animation-name: rgb-rise-dim;
+    opacity: 0.6;
+  }
+  .rgb-card.is-down .rgc-keep {
+    opacity: 1;
+    animation: rgb-slam 0.36s var(--ease-pop) 0.42s both;
+  }
+  /* sparks in the card's colour, and rings */
+  .rgb-burst i {
+    width: 9px;
+    height: 9px;
+    margin: -4.5px;
+    border-radius: 50%;
+    background: color-mix(in oklab, white 45%, var(--rc));
+    rotate: var(--a);
+    animation: rgb-spark 0.72s cubic-bezier(0.15, 0.7, 0.4, 1) var(--d) both;
+  }
+  .rgb-burst i:nth-child(3n) {
+    border-radius: 2px;
+  }
+  .rgb-burst.is-king i {
+    background: #ffd76b;
+    box-shadow: 0 0 8px 1px rgba(255, 205, 90, 0.8);
+    animation-duration: 1.05s;
+  }
+  .rgb-burst b {
+    width: 220px;
+    height: 220px;
+    margin: -110px;
+    border-radius: 50%;
+    border: 5px solid color-mix(in oklab, white 55%, var(--rc));
+    animation: rgb-ring 0.7s var(--ease-out) var(--d) both;
+  }
+}
+@keyframes rgb-up {
+  0% {
+    opacity: 0;
+    transform: translateY(30%) scale(0.55, 0.7);
+  }
+  30% {
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(-7%) scale(0.97, 1.05);
+  }
+  78% {
+    transform: translateY(0) scale(1.05, 0.95);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes rgb-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes rgb-slam {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes rgb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(3cqw);
+  }
+}
+@keyframes rgb-rise-dim {
+  from {
+    opacity: 0;
+    transform: translateY(3cqw);
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+@keyframes rgb-spark {
+  0% {
+    opacity: 0;
+    transform: translateY(-40px) scale(0.4);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--far) * -260px)) scale(var(--s));
+  }
+}
+@keyframes rgb-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+/* ---------- what each actor goes on doing, for as long as its card is up ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .rgb-card.is-down .rgc-actor {
+    animation:
+      rgb-up 0.56s cubic-bezier(0.3, 1.5, 0.5, 1) both,
+      var(--act, rga-bob) var(--beat, 1.6s) ease-in-out 0.75s infinite;
+  }
+  .rgc[data-way="point"] { --act: rga-poke; --beat: 1.5s; }
+  .rgc[data-way="buddy"], .rgc[data-way="waterfall"], .rgc[data-way="round"] { --act: rga-bounce; --beat: 0.9s; }
+  .rgc[data-way="grab"], .rgc[data-way="categories"], .rgc[data-way="heaven"] { --act: rga-jump; --beat: 0.95s; }
+  .rgc[data-way="camera"] { --act: rga-snap; --beat: 2.2s; }
+  .rgc[data-way="sevens"], .rgc[data-way="truth"], .rgc[data-way="cup"] { --act: rga-shiver; --beat: 1.8s; }
+  .rgc[data-way="nose"], .rgc[data-way="rhyme"] { --act: rga-rock; --beat: 1.1s; }
+  .rgc[data-way="me"] { --act: rga-gulp; --beat: 1.3s; }
+  .rgc[data-way="trouble"], .rgc[data-way="you"] { --act: rga-mad; --beat: 0.8s; }
+  .rgc[data-way="left"] { --act: rga-shove-left; --beat: 1.4s; }
+  .rgc[data-way="right"] { --act: rga-shove-right; --beat: 1.4s; }
+  .rgc[data-way="king"], .rgc[data-way="rulemaker"], .rgc[data-way="floor"] { --act: rga-stomp; --beat: 1.3s; }
+}
+@keyframes rga-bob {
+  50% { transform: translateY(-2.4%) scale(0.995, 1.012); }
+}
+@keyframes rga-poke {
+  0%, 46%, 100% { transform: none; }
+  58% { transform: scale(0.96); }
+  70% { transform: scale(1.09) rotate(-2deg); }
+  80% { transform: scale(1.05); }
+}
+@keyframes rga-bounce {
+  0%, 100% { transform: scale(1.035, 0.955); }
+  45% { transform: translateY(-5%) scale(0.98, 1.03); }
+}
+@keyframes rga-jump {
+  0%, 100% { transform: scale(1.05, 0.93); }
+  40% { transform: translateY(-9%) scale(0.97, 1.05); }
+  80% { transform: none; }
+}
+@keyframes rga-snap {
+  0%, 58%, 100% { transform: none; filter: none; }
+  62% { transform: scale(1.04) rotate(1.5deg); filter: brightness(2.2); }
+  72% { transform: none; filter: none; }
+}
+@keyframes rga-shiver {
+  0%, 60%, 100% { transform: none; }
+  64%, 72%, 80%, 88% { transform: translateX(-1%) rotate(-0.8deg); }
+  68%, 76%, 84%, 92% { transform: translateX(1%) rotate(0.8deg); }
+}
+@keyframes rga-rock {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg) translateY(-2%); }
+}
+@keyframes rga-gulp {
+  0%, 100% { transform: none; }
+  40% { transform: scale(1.04, 0.95); }
+  62% { transform: scale(0.98, 1.03); }
+}
+@keyframes rga-mad {
+  0%, 100% { transform: rotate(-5deg) translateX(-1%); }
+  25% { transform: rotate(3deg) translateY(-4%); }
+  50% { transform: rotate(6deg) translateX(1.5%); }
+  75% { transform: rotate(-2deg) translateY(-3%); }
+}
+@keyframes rga-shove-left {
+  0%, 40%, 100% { transform: none; }
+  52% { transform: translateX(3%); }
+  66% { transform: translateX(-6%) rotate(-2deg); }
+}
+@keyframes rga-shove-right {
+  0%, 40%, 100% { transform: none; }
+  52% { transform: translateX(-3%); }
+  66% { transform: translateX(6%) rotate(2deg); }
+}
+@keyframes rga-stomp {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(-5%) rotate(-1.5deg); }
+  46% { transform: translateY(0) scale(1.05, 0.93); }
+  60% { transform: none; }
+}

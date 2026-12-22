@@ -60,6 +60,7 @@ export function GameShell({
   roster,
   actions,
   recap,
+  figure,
 }: {
   title: T;
   rules: ReactNode;
@@ -72,11 +73,13 @@ export function GameShell({
   /** round 3 (of 10), or the seconds left: in the top bar */
   status?: GameHeaderProps["status"];
   /** tonight's people under the top bar: whose turn it is (a player id) and who is out; each penalty adds a dot by its names */
-  roster?: { turn?: string; out?: string[] };
+  roster?: { turn?: string; out?: string[]; /** the game shows tonight's people itself (流氓十三张's table): no row of names */ hidden?: boolean };
   /** the screen's one or two buttons, at the bottom by the thumb; the main one goes last (on the right) */
   actions?: ReactNode;
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…) */
   recap?: ReactNode;
+  /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
+  figure?: ReactNode;
 }) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -152,7 +155,7 @@ export function GameShell({
         extra={right}
         onLang={() => setLang(lang === "zh" ? "en" : "zh")}
       />
-      {roster && players.length > 0 && (
+      {roster && !roster.hidden && players.length > 0 && (
         // a row that scrolls sideways can be reached from the keyboard too (arrow keys scroll it)
         <div className="game-roster" role="list" aria-label={ui("players")} ref={rosterRow} tabIndex={0}>
           {players.map((p) => {
@@ -177,7 +180,7 @@ export function GameShell({
         <div className="rules-text">{rules}</div>
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onLeave={leave} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} />
       <ScreenHints lang={lang} />
     </div>
     </MotionConfig>

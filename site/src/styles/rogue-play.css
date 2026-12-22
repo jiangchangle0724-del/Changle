@@ -1,0 +1,421 @@
+/*
+ * 流氓十三张 as it is played (games/Rogue13.tsx, online/games/NetRogue.tsx): the line that says what is
+ * on, the table, the row of kept cards by the thumb, the rounds' clock, and whoever drinks on the stamp.
+ * One screen, never scrolled: the table takes whatever room is left.
+ */
+.rgp {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 330px;
+  margin-inline: calc(-1 * var(--gutter));
+}
+.rgp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 72px;
+}
+.rgp-say {
+  margin: 0;
+  color: var(--moon);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.rgp-say b {
+  font-weight: 900;
+}
+.rgp-left {
+  position: absolute;
+  right: var(--space-2);
+  top: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--haze);
+  font: 700 var(--text-sm) / 1 var(--font-text);
+  -webkit-tap-highlight-color: transparent;
+}
+.rgp-left:active {
+  background: var(--dusk-2);
+}
+.rgp-hand {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  height: 104px;
+  transition: opacity var(--dur-enter);
+}
+.rgp.is-up .rgp-hand,
+.rgp.is-round .rgp-hand {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+/* ---------- the kept cards (games/rogueHand.tsx) ---------- */
+.rgh {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.rgh-slot {
+  flex: none;
+}
+.rgh-one {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 68px;
+  padding: 4px 0 2px;
+  border: 0;
+  background: none;
+  color: var(--haze);
+  font: 800 var(--text-xs) / 1.2 var(--font-text);
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.rgh-card {
+  position: relative;
+  display: block;
+  width: 50px;
+  border-radius: 6px;
+  box-shadow: 0 8px 16px -6px rgba(0, 0, 0, 0.75);
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.rgh-slot:nth-child(odd) .rgh-card {
+  rotate: -3deg;
+}
+.rgh-slot:nth-child(even) .rgh-card {
+  rotate: 2.5deg;
+}
+.rgh-face {
+  position: absolute;
+  right: -9px;
+  bottom: -6px;
+  width: 27px;
+  height: 27px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--tc) 34%, var(--night));
+  box-shadow: 0 0 0 2px var(--night);
+}
+.rgh-face img {
+  position: absolute;
+  left: -34%;
+  top: -30%;
+  width: 168%;
+  height: 168%;
+  max-width: none;
+}
+.rgh-do {
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rgh-one.is-live {
+  color: var(--moon);
+  cursor: pointer;
+}
+.rgh-one.is-live .rgh-do {
+  padding: 3px 8px 4px;
+  margin-top: 1px;
+  border-radius: var(--r-pill);
+  background: var(--dusk-3);
+}
+.rgh-one.is-live.is-mine .rgh-do {
+  background: var(--gel);
+  color: var(--on-gel);
+}
+.rgh-one.is-live:active .rgh-card {
+  transform: translateY(2px) scale(0.94);
+}
+.rgh-one.is-used .rgh-card {
+  filter: grayscale(1) brightness(0.62);
+}
+.rgh-one:focus-visible {
+  outline: 3px solid var(--moon);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+/* ---------- a round's clock, in the middle of the table (games/rogueRound.tsx) ---------- */
+.rgl {
+  position: absolute;
+  left: 0;
+  top: calc(var(--rim) * -0.1);
+  display: grid;
+  place-items: center;
+  width: calc(var(--rim) * 1.18);
+  height: calc(var(--rim) * 1.18);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 34%, var(--dusk-3), var(--night) 78%);
+  color: var(--moon);
+  box-shadow:
+    0 14px 30px -8px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  translate: -50% -50%;
+}
+.rgl.is-button {
+  background: radial-gradient(circle at 50% 30%, color-mix(in oklab, white 26%, var(--gel)), var(--gel) 72%);
+  color: var(--on-gel);
+  -webkit-tap-highlight-color: transparent;
+}
+.rgl.is-button:active {
+  scale: 0.94;
+}
+.rgl svg {
+  position: absolute;
+  inset: -7%;
+  width: 114%;
+  height: 114%;
+  rotate: -90deg;
+}
+.rgl circle {
+  fill: none;
+  stroke-width: 5;
+}
+.rgl-track {
+  stroke: color-mix(in oklab, var(--night) 60%, transparent);
+}
+.rgl-burn {
+  stroke: var(--moon);
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  animation: rgl-burn linear both;
+}
+.rgl-in {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  font: 800 var(--text-md) / 1.15 var(--font-text);
+}
+.rgl-in img {
+  width: calc(var(--rim) * 0.58);
+  height: calc(var(--rim) * 0.58);
+  margin: calc(var(--rim) * -0.08) 0 -4px;
+  object-fit: contain;
+}
+.rgl-in em {
+  position: absolute;
+  right: -14%;
+  top: 0;
+  min-width: 26px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--night);
+  color: var(--moon);
+  font: 800 var(--text-sm) / 26px var(--font-display);
+  text-align: center;
+}
+.rgl-in strong {
+  font: 800 calc(var(--rim) * 0.46) / 1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.rgl-in strong.is-go {
+  color: var(--gel);
+  font-size: calc(var(--rim) * 0.62);
+}
+.rgl-in strong.is-wait {
+  opacity: 0.5;
+}
+@keyframes rgl-burn {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  60% {
+    stroke: var(--moon);
+  }
+  78%,
+  100% {
+    stroke: var(--stop);
+  }
+  100% {
+    stroke-dashoffset: 100;
+  }
+}
+.rgl.is-button .rgl-burn {
+  animation-name: rgl-burn-on;
+}
+@keyframes rgl-burn-on {
+  0% {
+    stroke-dashoffset: 0;
+    stroke: var(--moon);
+  }
+  100% {
+    stroke-dashoffset: 100;
+    stroke: var(--moon);
+  }
+}
+
+/* ---------- by the thumb ---------- */
+/* a card that answers by itself fills its button as it is about to */
+.rg-auto {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.rg-auto::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.34);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  animation: rg-fill var(--auto, 3s) linear both;
+}
+@keyframes rg-fill {
+  to {
+    transform: none;
+  }
+}
+.rg-gardens {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+.rg-garden {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 0 0 9px;
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--dusk-3);
+  color: var(--moon);
+  font: 800 var(--text-md) / 1.2 var(--font-text);
+  box-shadow: var(--shadow-flat);
+  -webkit-tap-highlight-color: transparent;
+}
+.rg-garden img {
+  height: 62px;
+  margin-top: -16px;
+  width: auto;
+}
+.rg-garden:active {
+  scale: 0.95;
+}
+.btn.rg-fault {
+  padding-inline: 10px;
+  font-size: var(--text-md);
+}
+.btn.rg-count {
+  font: 800 var(--text-2xl) / 1 var(--font-display);
+}
+
+/* the people as faces to touch, over the photo */
+.rg-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 6px;
+}
+.rg-face-pick {
+  display: grid;
+  justify-items: center;
+  width: 76px;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: var(--r-field);
+  background: none;
+  color: var(--moon);
+  font: 800 var(--text-xs) / 1.2 var(--font-text);
+  -webkit-tap-highlight-color: transparent;
+}
+.rg-face-pick img {
+  width: 72px;
+  height: 72px;
+  margin-bottom: -8px;
+}
+.rg-face-pick span {
+  max-width: 74px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rg-face-pick:active img {
+  scale: 0.9;
+}
+.rg-photo-sub {
+  width: 70%;
+}
+
+/* ---------- on the stamp: whoever it landed on, drinking (components/PenaltyStamp.tsx) ---------- */
+.stamp-figure {
+  margin-bottom: -22px;
+}
+.rg-drinkers {
+  display: flex;
+  justify-content: center;
+}
+.rg-drinkers img {
+  width: min(46vw, 25vh, 196px);
+  aspect-ratio: 1;
+  height: auto;
+  flex: none;
+}
+.rg-drinkers:not([data-n="1"]) img {
+  width: min(32vw, 20vh, 132px);
+}
+.rg-drinkers:not([data-n="1"]) img + img {
+  margin-left: -9%;
+}
+.rg-drinkers:is([data-n="4"], [data-n="5"], [data-n="6"], [data-n="7"]) img {
+  width: min(23vw, 16vh, 96px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rgp-say {
+    animation: rgp-say 0.3s var(--ease-out) both;
+  }
+  .rg-drinkers img {
+    transform-origin: 50% 82%;
+    animation: rg-gulp 0.62s ease-in-out calc(var(--k, 0) * 90ms) infinite;
+  }
+  .rgl-in strong.is-go {
+    animation: rgt-pop 0.3s var(--ease-pop) both;
+  }
+}
+@keyframes rgp-say {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+}
+@keyframes rg-gulp {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.045, 0.955);
+  }
+}
+
+/* short phones: the row of kept cards gives the table its room */
+@media (orientation: portrait) and (max-height: 700px) {
+  .rgp-bar {
+    min-height: 42px;
+  }
+  .rgp-hand {
+    height: 88px;
+  }
+  .rgh-card {
+    width: 42px;
+  }
+}
