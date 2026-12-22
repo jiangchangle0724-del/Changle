@@ -106,7 +106,7 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
         ? <div class="import-go"><button type="button" class="btn btn-primary btn-block" onClick={keep}>{t("manySave", { n: lines })}</button></div>
         : open.length === 0 && <button type="button" class="btn btn-primary btn-block" onClick={finish}>{t("importDone")}</button>)}
       {!reading && done.statements === 0 && <button type="button" class="btn btn-quiet btn-block" onClick={other}>{t("manyOther")}</button>}
-      {!reading && done.statements > 0 && open.length > 0 && <button type="button" class="btn btn-quiet btn-block" onClick={finish}>{t("manyLater")}</button>}
+      {!reading && done.statements > 0 && open.length + plain.length > 0 && <button type="button" class="btn btn-quiet btn-block" onClick={finish}>{t("manyLater")}</button>}
     </>
   );
 }
