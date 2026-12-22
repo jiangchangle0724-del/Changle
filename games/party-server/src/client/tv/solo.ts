@@ -23,6 +23,8 @@ export interface SoloStage {
   /** The song the coach is showing between dances. */
   demo(): string | null;
   cover(how: Cover, px: number): void;
+  /** The phone's page is in its room and has drawn itself: what stood in for it can go. */
+  here(): void;
   /** A sound: the camera has seen the player's sign. */
   chime(): void;
 }
@@ -60,6 +62,19 @@ export function openPhone(code: string, stage: SoloStage) {
   });
   f.src = src;
   document.body.append(f);
+}
+
+/** The phone's page is in its room: it takes over from what solo.html drew before any script was there. */
+export function phoneHere() {
+  document.documentElement.classList.add("is-here");
+  bootOff();
+}
+/** What solo.html drew (the songs' sheet, waiting) fades out. */
+export function bootOff() {
+  const boot = document.querySelector(".boot:not(.is-off)");
+  if (!boot) return;
+  boot.classList.add("is-off");
+  setTimeout(() => boot.remove(), 400);
 }
 
 export function coverWith(how: Cover, px: number) {

@@ -1,6 +1,7 @@
 // One phone by itself, /party/solo, in Chromium on an upright phone's screen, against the Worker
 // running locally with ALLOW_TEST_SETTINGS (npm run build && npx wrangler dev --var ALLOW_TEST_SETTINGS:1):
-//   1. the page opens its own stage and its own phone page over it, with nobody else in the room
+//   1. the page opens its own stage and its own phone page over it, with nobody else in the room; what
+//      it drew before any script was there has gone
 //   2. a song picked: its video got ready (a pretend YouTube player: song-yt-check.cjs's) while the
 //      player steps back in front of a pretend camera; both hands up starts it; the video is in sight,
 //      200 px high or more, and nothing of ours lies over it
@@ -43,6 +44,9 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
   const { p, phone } = await open();
   const said = {};
   said.players = await p.evaluate(() => window.partyDebug.state().players.map((x) => x.isHost));
+  // (what the page drew before any script has given way to the songs)
+  await p.waitForTimeout(600);
+  said.first = await p.evaluate(() => !document.querySelector(".boot") && getComputedStyle(document.querySelector(".solo-phone")).opacity === "1");
   await shot(p, "lobby");
 
   // ---- a song: picked, got ready, started by raised hands
@@ -159,6 +163,7 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
   console.log(JSON.stringify({ ...said, errors }, null, 1));
   const checks = {
     "one player, the host": said.players.length === 1 && said.players[0] === true,
+    "the page drawn before any script gives way to the songs": said.first === true,
     "it waits for the sign": said.waits === "lobby",
     "the video is 200 px high or more, in sight, nothing over it": said.video.height >= 200 && said.video.width >= 200 && said.video.inSight && said.video.over.length === 0,
     "a word for the beats": !!said.word,

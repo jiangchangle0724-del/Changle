@@ -985,6 +985,7 @@ function render() {
   }
   paint(h(Phone, { v, d: doing }), app);
   coverStage();
+  if (SOLO && v.screen !== "join" && v.screen !== "joining") stage()?.here();
   // (a new screen's lines start empty: filled at the next frame)
   if (live.stage && !live.stage.dataset.on) {
     live.stage.dataset.on = "1";

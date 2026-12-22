@@ -36,7 +36,7 @@ import { Tube, tapFirst } from "./tube";
 import { playTuneBeat, tuneFor } from "./tunes";
 import { LOBBY_BEAT_MS, demoAt, demoOrder, type Demo } from "./tv/demo";
 import { Hud, type HudView, type Mood } from "./tv/hud";
-import { SOLO, columnShare, coverWith, heightTaken, openPhone, over, underShare, type SoloStage } from "./tv/solo";
+import { SOLO, bootOff, columnShare, coverWith, heightTaken, openPhone, over, phoneHere, underShare, type SoloStage } from "./tv/solo";
 import { allPerfectText, awardName, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
@@ -199,6 +199,7 @@ const forPhone: SoloStage = {
   },
   demo: () => demoNow(pageClock())?.song ?? null,
   cover: coverWith,
+  here: phoneHere,
   chime: () => synth.sparkle(),
 };
 
@@ -372,7 +373,7 @@ function sideways() {
   else turn();
 }
 
-async function openRoom() {
+async function openRoom(tries = 0): Promise<void> {
   rejoining = false;
   try {
     const res = await fetch("/party/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ speakerAt: pageClock() }) });
@@ -381,8 +382,11 @@ async function openRoom() {
     history.replaceState(null, "", `#${c}`);
     connect(c);
   } catch {
+    // (a moment without a network: asked for again before anyone's told)
+    if (tries < 3) return void setTimeout(() => void openRoom(tries + 1), 700 * 2 ** tries);
     fatal = { t: "fatal", key: "noRoom" };
     render();
+    addEventListener("online", () => location.reload(), { once: true });
   }
 }
 
@@ -828,6 +832,7 @@ function calText(): string {
 
 let lightOf = "";
 function render() {
+  if (SOLO && fatal) bootOff();
   const v = hudView(pageClock());
   shown = keyOf(v);
   const song = state?.phase === "lobby" ? (soloSong ? soonNow() : (v.demo?.id ?? null)) : (currentSong()?.song.id ?? null);
@@ -1143,8 +1148,9 @@ setInterval(() => {
 
 // ---------- the stage, behind everything
 
-const worldBox = el("div", "world");
-document.body.prepend(worldBox);
+// (it's in the page already, with its ring of light on)
+const worldBox = document.querySelector<HTMLElement>(".world") ?? el("div", "world");
+if (!worldBox.isConnected) document.body.prepend(worldBox);
 
 function goFlat() {
   flat = { coach: new Crowd(reducedMotion), crowd: new Crowd(reducedMotion) };
