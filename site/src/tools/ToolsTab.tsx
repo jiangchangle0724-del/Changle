@@ -36,7 +36,7 @@ const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T }[] = [
   {
     id: "price",
     icon: Scale,
-    line: { zh: "一斤一磅一公斤多少钱，两个包装哪个划算", en: "The price per kg, lb or jin, and which pack is the better buy." },
+    line: { zh: "两样东西，看一眼就知道买哪个；斤、磅、公斤也能换", en: "Two price tags, one answer. And any price per kg, lb or jin." },
   },
 ];
 

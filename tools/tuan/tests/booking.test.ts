@@ -34,6 +34,7 @@ const HALL: BookingPlan = {
   gap: 0,
   ask: false,
   live: true,
+  line: false,
   address: "8888 Example Rd, Richmond",
   note: "",
 };

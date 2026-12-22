@@ -533,6 +533,8 @@ export type PunchView = {
 };
 
 export type PostitReply = "yes" | "no" | "maybe";
+/** something a player has found out: their question (null: asked out loud), and how many said what. `id`: it came off a card (data/postitQuestions.ts) */
+export type PostitClue = { id?: string; q: T | null; yes: number; no: number; maybe: number };
 export type PostitView = {
   id: "postit";
   phase: "write" | "play" | "end";
@@ -552,9 +554,25 @@ export type PostitView = {
   pick?: string;
   asking: string | null;
   replies: Record<string, PostitReply>;
-  guess: { by: string; text: string; ok: boolean; at: number } | null;
+  /** `spoken`: said out loud and judged by the table (`text` is then the note's own word when right, empty when wrong) */
+  guess: { by: string; text: string; ok: boolean; at: number; spoken?: boolean } | null;
   solved: string[];
   tries: Record<string, number>;
+  // (a server not yet updated sends none of these: the phone then keeps to what it does send)
+  /** the question in both languages, when it came off a card or was asked out loud */
+  askingT?: T | null;
+  /** the card it came off (data/postitQuestions.ts) */
+  askingId?: string | null;
+  spoken?: boolean;
+  /** notes drawn with a finger, by whose forehead they are on; hidden as `notes` are */
+  inks?: Record<string, string>;
+  /** who wrote each note, once it has been guessed */
+  by?: Record<string, string>;
+  clues?: Record<string, PostitClue[]>;
+  /** a guess said out loud, waiting for the others to say right or wrong (`text`: typed, about a drawn note) */
+  claim?: { by: string; at: number; yes: string[]; no: string[]; text?: string } | null;
+  /** the table said no: when the turn moves on by itself (the server's clock) */
+  moveAt?: number | null;
 };
 
 export type FreezeView = {

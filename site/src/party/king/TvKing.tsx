@@ -7,6 +7,7 @@ import { RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { Court } from "./Court";
 import { Edict, OrderWords, plainWords, type Named } from "./Edict";
+import { Say } from "./Say";
 import { useKingShow } from "./useKingShow";
 import "./king.css";
 import "../../styles/tv-king.css";
@@ -88,7 +89,7 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
       <div className="tvk2-says" aria-live="polite">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div key={key} initial={calm ? { opacity: 0 } : { opacity: 0, y: 26, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -20 }} transition={{ type: "spring", duration: 0.5, bounce: big ? 0.42 : 0.14 }}>
-            <h2 className={`tvk2-say${big ? " is-big" : ""}`}>{say}</h2>
+            <Say className={`tvk2-say${big ? " is-big" : ""}`}>{say}</Say>
             {hint && <p className="tvk2-hint">{hint}</p>}
           </motion.div>
         </AnimatePresence>

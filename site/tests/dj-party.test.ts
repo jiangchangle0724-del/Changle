@@ -8,6 +8,7 @@ import { clockOf } from "../src/party/dj/now";
 import { pickOf, saidSong, searchBook, tidy, type Book, type Entry } from "../src/party/dj/phone/songs";
 import { honorsOf, statsOf, type Poster } from "../src/party/dj/poster";
 import { huesOf, lightOf } from "../src/party/dj/tint";
+import { fitAlone, fitBeside } from "../src/party/dj/tv/fit";
 import { BOIL, fillOf, meterAdd, meterAt, resting } from "../src/shared/dj/boil";
 import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, wants } from "../src/shared/dj/midnight";
 import { pickKnown } from "../src/shared/dj/autonext";
@@ -248,6 +249,21 @@ test("DJ 配歌 by the rules: always a whole list, no song twice, no more than t
   ok(l.slice(0, 3).every((s) => kindsOf(s).includes("old")) && l.slice(3, 6).every((s) => kindsOf(s).includes("slow")) && l.slice(6).every((s) => kindsOf(s).includes("ktv")), `each kind its share, in order: ${l.map((s) => s[1]).join()}`);
   ok(planOf(DJ_SONGS, "跳舞", false, new Set(), seq()).every((s) => !/\p{Script=Han}/u.test(s[1])), "on an English page, English songs first");
   ok(planOf(DJ_SONGS.slice(0, 3), "随便", true).length <= 3, "a short catalogue: what there is");
+});
+
+test("a song's name on the TV: whole, a little smaller, then its row to itself; cut only when it's a sentence", () => {
+  eq(fitBeside(500, 200, 100, 20), { two: false, k: 1 }, "room for both: as big as they come");
+  eq(fitBeside(300, 200, 100, 20), { two: false, k: 300 / 320 }, "a little too long: both a little smaller");
+  eq(fitBeside(388, 368, 161, 20), { two: true, k: 0.8 }, "Uptown Funk, Mark Ronson: two rows, the name no bigger than its row's own size");
+  eq(fitBeside(388, 600, 161, 20), { two: true, k: 388 / 600 }, "BIRDS OF A FEATHER: as big as the row takes");
+  eq(fitBeside(388, 2000, 161, 20), { two: true, k: 0.5 }, "a sentence: half its size, then cut");
+  eq(fitBeside(451, 200, 100, 20, true).two, true, "on two rows it stays there, more room or not (no jump while it's on)");
+  eq(fitBeside(388, 600, 0, 20), { two: false, k: 388 / 600 }, "no singer known: one row");
+  eq([fitBeside(0, 200, 100, 20), fitBeside(300, 0, 0, 20)], [{ two: false, k: 1 }, { two: false, k: 1 }], "not laid out yet: left alone");
+  eq(fitAlone(170, 150, true), { two: false, k: 1 }, "up next, a short one");
+  eq(fitAlone(170, 180, true), { two: false, k: 170 / 180 }, "seven characters: a little smaller");
+  eq(fitAlone(170, 300, true), { two: true, k: 0.88 }, "longer: a second row");
+  eq(fitAlone(560, 700), { two: false, k: 0.8 }, "a card over the video: one row");
 });
 
 test("自动续歌 from our own songs, no search spent: like the last few, not the singer just heard, nothing heard tonight, a holiday's only on it", () => {
