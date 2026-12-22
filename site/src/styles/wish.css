@@ -1025,6 +1025,13 @@
     width: 100%;
     margin: var(--space-4) 0 0;
   }
+  /* (over its buttons, not over the jar the star is falling into) */
+  .wish-after {
+    left: calc(50% + var(--space-3));
+  }
+  .wish-hero:has(.wish-after) .wish-sub {
+    opacity: 0;
+  }
   .slip {
     width: min(48vw, 320px);
     margin-left: calc(min(48vw, 320px) / -2);
