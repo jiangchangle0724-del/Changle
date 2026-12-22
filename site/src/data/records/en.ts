@@ -278,5 +278,6 @@ const rows: SongRow[] = [
   [966411602,"See You Again","Wiz Khalifa","",1,2015,"AudioPreview221/v4/ef/54/3d/ef543d55-58cb-320e-8dc7-084336d961d0/mzaf_15679467696516524072","1|Music124/v4/e6/8a/68/e68a688e-129e-cb9d-938f-bc3ee37059ae/075679930910.jpg","us",0,16,0],
   [268994189,"Girlfriend","Avril Lavigne","",1,2007,"AudioPreview221/v4/f6/ef/45/f6ef4517-5e98-f818-693b-58aa9693d5bb/mzaf_13919108699754439175","1|Music124/v4/41/f0/45/41f04530-b881-6fa6-4da1-6e2001b9fe07/888880378958.jpg","us",0,2,2],
   [714601673,"You're Beautiful","James Blunt","",1,2004,"AudioPreview211/v4/59/50/7f/59507f2b-591d-f93e-3372-1b77b20b4ad9/mzaf_11337861972947919226","1|Music124/v4/32/bf/13/32bf1302-fbfe-945a-44bc-c0aeaee12711/075678375224.jpg","us",0,2,0],
+  [1773293184,"Never Gonna Give You Up","Rick Astley","",1,1987,"AudioPreview221/v4/ae/6a/21/ae6a2188-3402-214d-be3e-10473798d770/mzaf_1639432720182834181","1|Music221/v4/db/9e/2a/db9e2ae0-cb9f-f2a9-2774-de399dff2580/4099964133639.jpg","us",0,3,0],
 ];
 export default rows;

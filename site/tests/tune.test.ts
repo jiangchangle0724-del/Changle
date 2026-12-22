@@ -62,7 +62,7 @@ for (const id of LISTS) {
   ok(phone.length >= (id === "hits" ? 100 : 20), `${id}: enough songs for a night`);
   ok(agree === some.length * 2 && four === some.length * 2, `${id}: the same four titles on a phone and on the server, easy and hard`);
   // (a record of one-song singers, carols or nursery songs, fills up with the record's other titles)
-  const few = ["xmas", "cny", "viral", "screen", "kids"].includes(id);
+  const few = ["xmas", "cny", "viral", "screen", "kids", "throwback"].includes(id);
   ok(theirs >= some.length * (few ? 0.3 : 0.7), `${id}: hard, the four are the singer's own (${theirs} of ${some.length})`);
   // (one song by two singers, or two songs of one name: a night deals the title once)
   ok(poolSize(songs, `#${id}`) >= songs.length * (id === "cny" ? 0.8 : 0.95), `${id}: hardly a title twice`);

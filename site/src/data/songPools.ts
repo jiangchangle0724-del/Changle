@@ -11,8 +11,8 @@ export const POOL_ERAS: Record<string, string[]> = {"mix":["pre80","80s","90s","
 
 /**
  * Singer specials (歌手专场): singers with at least 15 different songs in the list, 10 of them
- * their own: 195 in all.
- * 52 Chinese, 62 English, 29 Cantonese, 16 Korean, 18 Japanese, 18 Vietnamese.
+ * their own: 196 in all.
+ * 52 Chinese, 63 English, 29 Cantonese, 16 Korean, 18 Japanese, 18 Vietnamese.
  * [the name as singersOf folds it (the pool is "@" and this), the name shown, the English one
  * ("" = the same), language, how many different songs the pool has]
  */
@@ -122,6 +122,7 @@ export const SPECIALS: [string, string, string, number, number][] = [
   ["elton john","Elton John","",1,17],
   ["green day","Green Day","",1,17],
   ["jason mraz","Jason Mraz","",1,17],
+  ["mariah carey","Mariah Carey","",1,17],
   ["vance joy","Vance Joy","",1,17],
   ["whitney houston","Whitney Houston","",1,17],
   ["bryan adams","Bryan Adams","",1,16],
@@ -160,22 +161,22 @@ export const SPECIALS: [string, string, string, number, number][] = [
   ["周国贤","周国贤","Endy Chow",2,16],
   ["洪嘉豪","洪嘉豪","Hung Kaho",2,15],
   ["蓝奕邦","蓝奕邦","Pong Nan",2,15],
-  ["bts","BTS","",3,23],
-  ["bigbang","BIGBANG","",3,18],
-  ["blackpink","BLACKPINK","",3,17],
+  ["bts","BTS","",3,28],
+  ["twice","TWICE","",3,20],
+  ["bigbang","BIGBANG","",3,19],
+  ["blackpink","BLACKPINK","",3,19],
+  ["stray kids","Stray Kids","",3,19],
   ["i-dle","i-dle","",3,17],
   ["itzy","ITZY","",3,17],
-  ["stray kids","Stray Kids","",3,17],
+  ["ive","IVE","",3,17],
+  ["le sserafim","LE SSERAFIM","",3,17],
   ["2ne1","2NE1","",3,16],
   ["aespa","aespa","",3,16],
   ["exo","EXO","",3,16],
   ["girls' generation","Girls' Generation","",3,16],
-  ["ive","IVE","",3,16],
-  ["le sserafim","LE SSERAFIM","",3,16],
   ["mamamoo","MAMAMOO","",3,16],
   ["newjeans","NewJeans","",3,16],
   ["psy","PSY","",3,16],
-  ["twice","TWICE","",3,16],
   ["mrs. green apple","Mrs. GREEN APPLE","",4,24],
   ["radwimps","RADWIMPS","",4,22],
   ["one ok rock","ONE OK ROCK","",4,20],
