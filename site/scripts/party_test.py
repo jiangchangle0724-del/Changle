@@ -591,7 +591,7 @@ def t_freeze_single(browser):
     pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
     pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
     ok(pg.locator(".fz-how li").count() == 3, "the rules are three pictures")
-    ok(pg.locator(".fz-foot button, .game-foot button").count() == 2 and "淘汰赛 · 随机换歌 · 花样全开" in pg.locator(".game-setup").inner_text(), "before the music there's one line of what's chosen, and one big button")
+    ok(pg.locator(".fz-foot button, .game-foot button").count() == 3 and pg.locator(".game-foot .btn-primary").count() == 1 and "淘汰赛 · 随机换歌 · 花样全开" in pg.locator(".game-setup").inner_text(), "before the music there's one line of what's chosen, one big button, and a small one that lets the phone judge")
     ok(pg.locator(".fz-tag").count() == 4, "everyone's on the floor, by name")
     ok(pg.evaluate("() => document.documentElement.scrollHeight <= innerHeight"), "all of it on one screen")
     shot(pg, "fz-setup")
