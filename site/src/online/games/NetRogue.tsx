@@ -1,146 +1,382 @@
-import { Camera, DoorOpen, Hand } from "lucide-react";
+/**
+ * 流氓十三张 with everyone on their own phone (made over Dec 22): the same round table as on one phone,
+ * with your own seat always at the front, so left and right on the screen are left and right in the
+ * room. The light goes round to whoever's turn it is; the card drawn comes up big on every phone at
+ * once and goes back by itself; whoever is next simply draws. Nothing scrolls: the line that says
+ * what is on, the table, the cards being kept, and what this phone can press.
+ */
+import { Layers } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AV_COLORS } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
-import { POWER_RANK, ROGUE_MS, RANKS, ruleFor, ruleWords, SUITS, type House, type Rank, type Rule } from "../../data/rogue13";
+import { POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
+import { seatArt } from "../../games/rogueArt";
+import { BigCard, TURN_MS } from "../../games/rogueBig";
 import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
-import { HeldCard, HouseContext, RogueTable, type LeaveTo } from "../../games/rogueCards";
+import { Deck, type DeckHandle, type Spot } from "../../games/rogueDeck";
+import { HouseContext } from "../../games/rogueCards";
+import { Hand, handSpot, type Held } from "../../games/rogueHand";
 import { RogueRules } from "../../games/rogueHouse";
 import { RogueLog } from "../../games/rogueLog";
+import { Faces, GardenPick, SevensStart } from "../../games/rogueParts";
+import { Dial, gardenArt, GARDENS } from "../../games/rogueRound";
 import { ShakeHint, useShakeToShuffle } from "../../games/rogueShake";
-import { playPower, playSting, stingOf } from "../../games/rogueSounds";
+import { playPower, playSting, stingOf, warmHi } from "../../games/rogueSounds";
+import { RoundTable } from "../../games/rogueTable";
+import { warmCards } from "../../games/rogueWarm";
 import { UI, type T } from "../../i18n";
-import { haptic } from "../../lib/sfx";
-import type { RogueHolders, RogueView } from "../../shared/protocol";
+import { haptic, sfx } from "../../lib/sfx";
+import type { RogueView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
 import { useReached, useRoom, useRoomEvent } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
-import { HostButton, HostRow, SeatPicker, TurnLine, useYourTurn, Waiting } from "./common";
+import { HostButton, useYourTurn } from "./common";
+import { useHostOnline, useOnlineTable } from "./rogueOnline";
+import "../../styles/rogue-play.css";
+import "../../styles/rogue-net.css";
 
 const t = (zh: string, en: string): T => ({ zh, en });
-
-const NO_HOUSE: House = {};
 
 /** How each card plays when everyone has their own phone, by the rule's id (the classic ones, and the troublemaker's cousins). */
 const ONLINE_HOW: Record<string, T> = {
   buddy: t("以后谁被罚，他的手机上会多一个喊陪酒的按钮，一按你就得陪他喝。", "From now on, anyone who gets a penalty can call you from their phone, and you drink with them."),
-  gardens: t("选一个园。从下一位开始轮流说一样，说完在自己手机上按一下。", "Pick a garden. Starting with the next player, each names one thing, then taps their phone."),
-  grab: t("所有人抢着按下一个数字。两个人同时按到同一个数，两个都喝；最后没抢到的也喝。", "Everyone races to tap the next number. Two on the same number both drink; whoever is left drinks too."),
-  camera: t("照相机牌摆在你的手机上，什么时候点你挑，只能点一次。点了你的摄像头打开，大家定住几秒，到点咔嚓一下，照片在你手机上。", "The camera card sits on your phone. Tap it whenever you like, once: your camera opens, everyone holds still, click, and the photo is on your phone."),
-  nose: t("摸鼻子牌摆在你的手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的喝。", "The nose card sits on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest drinks."),
-  sevens: t("你选一个开始的数，大家轮流在手机上报数，遇到 7 的倍数或带 7 的要按过。", "Pick a starting number. Everyone counts in turn on their phone; on a seven, tap pass."),
-  wc: t("WC 票摆在你的手机上。别人要去厕所，得先在手机上点上厕所，喝一口再去。", "The pass sits on your phone. Anyone else who needs the bathroom taps it on theirs and drinks first."),
-  trouble: t("神经病牌摆在你的手机上。谁接了你的话，点那张牌，点他，他喝。", "The troublemaker card sits on your phone. Whoever answers you: tap the card, tap them, and they drink."),
-  question: t("问题大师牌摆在你的手机上。谁答了你的问题，点那张牌，点他，他喝。", "The question master's card sits on your phone. Whoever answers you: tap the card, tap them, and they drink."),
-  rulemaker: t("规矩牌摆在你的手机上。谁犯规了，点那张牌，点他，他喝。", "The rule's card sits on your phone. Whoever breaks it: tap the card, tap them, and they drink."),
+  gardens: t("选一个园。从下一位开始，灯到谁谁说一样，说完在自己手机上按一下。", "Pick a garden. Starting with the next player, whoever the light is on names one, then taps their phone."),
+  grab: t("数字一亮，所有人抢着按。两个人同时按到同一个数，两个都喝；最后没抢到的也喝。", "When the number lights up, everyone races to tap it. Two on the same number both drink; whoever is left drinks too."),
+  camera: t("照相机牌在你手机上，什么时候点你挑，只能点一次。点了你的摄像头打开，大家定住几秒，到点咔嚓一下，照片在你手机上。", "The camera card is on your phone. Tap it whenever you like, once: your camera opens, everyone holds still, click, and the photo is on your phone."),
+  nose: t("摸鼻子牌在你手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的喝。", "The nose card is on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest drinks."),
+  sevens: t("大家轮流在手机上报数，遇到 7 的倍数或带 7 的要按过。", "Everyone counts in turn on their phone; on a seven, tap pass."),
+  wc: t("WC 票在你手机上。别人要去厕所，点一下那张票，喝一口再去。", "The pass is on your phone. Anyone else who needs the bathroom taps it on theirs and drinks first."),
+  trouble: t("神经病牌在你手机上。谁接了你的话，点那张牌，点他，他喝。", "The troublemaker card is on your phone. Whoever answers you: tap the card, touch them, and they drink."),
+  question: t("问题大师牌在你手机上。谁答了你的问题，点那张牌，点他，他喝。", "The question master's card is on your phone. Whoever answers you: tap the card, touch them, and they drink."),
+  rulemaker: t("规矩牌在你手机上。谁犯规了，点那张牌，点他，他喝。", "The rule's card is on your phone. Whoever breaks it: tap the card, touch them, and they drink."),
 };
 /** The rounds played off the screen: the drawer names the loser on their phone afterwards. */
-const JUDGE_HOW = t("玩完了，抽牌的人在手机上点出输的人；没人输就跳过。", "Once it's played, the drawer taps whoever lost on their phone, or skips if nobody did.");
+const JUDGE_HOW = t("玩完了，抽牌的人在桌上点出输的人；没人输就跳过。", "Once it's played, the drawer touches whoever lost, or skips if nobody did.");
 
 /** The same, when the host has set the table's own penalty instead of drinking. */
 const ONLINE_HOW_CUSTOM: Record<string, T> = {
   buddy: t("以后谁被罚，他的手机上会多一个喊陪罚的按钮，一按你就得陪他一起受罚。", "From now on, anyone who gets a penalty can call you from their phone, and you take it with them."),
-  grab: t("所有人抢着按下一个数字。两个人同时按到同一个数，两个都受罚；最后没抢到的也受罚。", "Everyone races to tap the next number. Two on the same number both take the penalty, and so does whoever is left."),
-  nose: t("摸鼻子牌摆在你的手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的受罚。", "The nose card sits on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest takes the penalty."),
-  wc: t("WC 票摆在你的手机上。别人要去厕所，得先在手机上点上厕所，受完罚再去。", "The pass sits on your phone. Anyone else who needs the bathroom taps it on theirs and takes the penalty first."),
-  trouble: t("神经病牌摆在你的手机上。谁接了你的话，点那张牌，点他，他受罚。", "The troublemaker card sits on your phone. Whoever answers you: tap the card, tap them, and they take the penalty."),
-  question: t("问题大师牌摆在你的手机上。谁答了你的问题，点那张牌，点他，他受罚。", "The question master's card sits on your phone. Whoever answers you: tap the card, tap them, and they take the penalty."),
-  rulemaker: t("规矩牌摆在你的手机上。谁犯规了，点那张牌，点他，他受罚。", "The rule's card sits on your phone. Whoever breaks it: tap the card, tap them, and they take the penalty."),
+  grab: t("数字一亮，所有人抢着按。两个人同时按到同一个数，两个都受罚；最后没抢到的也受罚。", "When the number lights up, everyone races to tap it. Two on the same number both take the penalty, and so does whoever is left."),
+  nose: t("摸鼻子牌在你手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的受罚。", "The nose card is on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest takes the penalty."),
+  wc: t("WC 票在你手机上。别人要去厕所，点一下那张票，受完罚再去。", "The pass is on your phone. Anyone else who needs the bathroom taps it on theirs and takes the penalty first."),
+  trouble: t("神经病牌在你手机上。谁接了你的话，点那张牌，点他，他受罚。", "The troublemaker card is on your phone. Whoever answers you: tap the card, touch them, and they take the penalty."),
+  question: t("问题大师牌在你手机上。谁答了你的问题，点那张牌，点他，他受罚。", "The question master's card is on your phone. Whoever answers you: tap the card, touch them, and they take the penalty."),
+  rulemaker: t("规矩牌在你手机上。谁犯规了，点那张牌，点他，他受罚。", "The rule's card is on your phone. Whoever breaks it: tap the card, touch them, and they take the penalty."),
 };
-
 const onlineHow = (rule: Rule, custom: boolean): T | undefined => (custom ? ONLINE_HOW_CUSTOM[rule.id] ?? ONLINE_HOW[rule.id] : ONLINE_HOW[rule.id]) ?? (rule.kind === "judge" ? JUDGE_HOW : undefined);
 
-const GARDENS: T[] = [t("蔬菜园", "Vegetables"), t("水果园", "Fruits"), t("动物园", "Animals")];
-
-const DECK_SIZE = RANKS.length * SUITS.length;
-/** The deck has run out: the pile comes back onto the deck, then the deck riffles, then the card comes (as on one phone). */
-const GATHER_MS = 380;
-const RIFFLE_MS = 820;
-
-/**
- * What the table shows beyond the server's view: how many cards lie on the pile, where the card
- * up goes when it leaves (a power's card down to the tray, the rest onto the pile), and the
- * moment a fresh deck is dealt from, when the pile gathers back and the deck riffles before the
- * card turns over. `openedOn`: the card already up when this phone arrived (dealt without ceremony).
- */
-export function useTable(v: RogueView, cardKey: string, openedOn: string) {
-  const [holding, setHolding] = useState<string | null>(null);
-  const [shuffling, setShuffling] = useState(false);
-  const lastRank = useRef<Rank | null>(null);
-  if (v.card) lastRank.current = v.card.rank;
-  useEffect(() => {
-    if (!cardKey || cardKey === openedOn || !v.reshuffled) return;
-    setHolding(cardKey);
-    const a = window.setTimeout(() => setShuffling(true), GATHER_MS);
-    const b = window.setTimeout(() => {
-      setShuffling(false);
-      setHolding(null);
-    }, GATHER_MS + RIFFLE_MS);
-    return () => {
-      window.clearTimeout(a);
-      window.clearTimeout(b);
-      setShuffling(false);
-      setHolding(null);
-    };
-    // a fresh deck's first card is what starts this
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardKey]);
-  const held = holding === cardKey && !!cardKey;
-  const drawn = held ? 0 : Math.max(0, DECK_SIZE - v.left - (v.card ? 1 : 0));
-  const leaveTo: LeaveTo = lastRank.current && ruleFor(lastRank.current, v.house).kind === "hold" ? "tray" : "pile";
-  return { holding: held, shuffling, drawn, leaveTo };
-}
+/** The host may move the table along when someone's phone has gone quiet this long (at once if it is asleep). */
+const SLOW_MS = 12000;
 
 export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) {
-  const { me, isHost, g, nameOf } = useRoom();
-  const { ui, tr, lang } = useStore();
-  const custom = usePenaltyText().isCustom;
-  const house = v.house ?? NO_HOUSE;
-  const rule = v.card ? ruleFor(v.card.rank, house) : null;
-  const words = rule ? ruleWords(rule, custom) : null;
-  const how = rule ? onlineHow(rule, custom) : undefined;
-  const myTurn = v.turn === me;
+  const { me, isHost, g, nameOf, offset, pens, room } = useRoom();
+  const { tr, lang, sound } = useStore();
+  const zh = lang === "zh";
+  const pen = usePenaltyText();
+  const custom = pen.isCustom;
+  const players = usePlayers();
+  const watching = useWatching();
+  const tb = useOnlineTable(v, players, custom);
+  const { house, rule, up, shuffling, idle, upNext, light, held, seats, people, sat, colors } = tb;
   const drawer = v.drawer === me;
-  const drawerActs = drawer || isHost;
-  // while the table plays a round of the card, the card steps back so the round fits on screen
-  const live = v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
-  useYourTurn(myTurn && v.phase === "draw");
+  const busy = !!v.interrupt;
+  const pay = custom ? (zh ? "受罚" : "pays") : zh ? "喝" : "drinks";
 
-  // a power's card comes up: its own sound on every phone, once the card has turned over (using the
-  // power later is an effect of its own; a phone that opens on a card already up stays quiet)
-  const cardKey = v.card ? `${v.card.rank}${v.card.suit}-${v.left}` : "";
-  const openedOn = useRef(cardKey);
-  const table = useTable(v, cardKey, openedOn.current);
+  useYourTurn(upNext === me && idle && !busy);
+  // the pictures this deck can turn up, and her voice, before they are needed
   useEffect(() => {
-    if (!cardKey || cardKey === openedOn.current || !v.card) return;
-    const rule = ruleFor(v.card.rank, house);
+    warmHi();
+    warmCards(house);
+  }, [house]);
+
+  /* ---------------- the card's moment: its power's cue or its kind's sting, as it lands ---------------- */
+  const openedOn = useRef(tb.cardKey);
+  useEffect(() => {
+    if (!up || !rule || tb.cardKey === openedOn.current) return;
     const sting = stingOf(rule);
-    const delay = 480 + (v.reshuffled ? GATHER_MS + RIFFLE_MS : 0);
-    // a power's card has its power's cue; any other its kind's sting and buzz
-    const id = window.setTimeout(() => (rule.power ? playPower(rule.power!) : sting && playSting(sting)), delay);
+    const id = window.setTimeout(() => (rule.power ? playPower(rule.power) : sting && playSting(sting)), TURN_MS);
     return () => window.clearTimeout(id);
-    // the card is what changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardKey]);
-  // the card and what it asks come up together, once the table has dealt it
-  const up = !!v.card && !table.holding;
-  // the 牌谱, off the pile: what is left of each rank, and the cards turned so far; when the deck
-  // has run out it opens by itself as the deck's recap, and the next drawer can deal from it
-  const [logOpen, setLogOpen] = useState(false);
-  const out = v.left === 0 && !v.card && v.phase === "draw" && !table.holding;
-  useEffect(() => setLogOpen(out), [out]);
-  const seats = usePlayers();
-  const recap = useMemo(() => (out ? seats.map((p) => ({ name: p.name, n: v.tally?.[p.id] ?? 0 })) : null), [out, seats, v.tally]);
-  const canDeal = out && (myTurn || isHost) && !v.interrupt;
-  const deal = () => {
+  }, [up, tb.cardKey]);
+
+  // one voice for the table: the big screen's when there is one, else the phone the moment belongs to
+  const alone = sound && !room?.screens;
+  useHostOnline(v, tb, { lang, custom }, { card: alone && drawer, power: alone && v.interrupt?.by === me, deck: alone && isHost });
+
+  /* ---------------- where the card comes from, and where it goes ---------------- */
+  const root = useRef<HTMLDivElement>(null);
+  const hand = useRef<HTMLDivElement>(null);
+  const top = useRef<DeckHandle>(null);
+  const pulled = useRef<Spot | null>(null);
+  const cameFrom = useRef<{ key: string; spot: Spot | null }>({ key: "", spot: null });
+  if (up && cameFrom.current.key !== tb.cardKey) {
+    cameFrom.current = { key: tb.cardKey, spot: pulled.current ?? top.current?.deckSpot() ?? null };
+    pulled.current = null;
+  }
+  const draw = (spot: Spot | null) => {
+    pulled.current = spot;
     g("draw");
+  };
+
+  /* ---------------- what this phone is asking its owner ---------------- */
+  const [ask, setAsk] = useState<"trouble" | "wc" | null>(null);
+  const [swap, setSwap] = useState<string | null>(null);
+  // the drawer has read the card and is ready to name whoever lost
+  const [naming, setNaming] = useState("");
+  useEffect(() => setAsk(null), [tb.cardKey, v.phase]);
+  // (before the first card the host can have two people change places)
+  const seating = isHost && v.phase === "draw" && !v.log?.length && !shuffling && sat.length > 2 && !busy;
+
+  const mine = upNext === me && idle && !busy && !watching;
+  // someone's phone has gone quiet: the host can draw for them, or pass them by
+  const away = !!upNext && !sat.find((p) => p.id === upNext)?.on;
+  const stuckKey = `${v.phase}-${v.turn}-${v.drawer}-${up}`;
+  const [slow, setSlow] = useState("");
+  useEffect(() => {
+    if (!isHost) return;
+    const id = window.setTimeout(() => setSlow(stuckKey), away ? 1500 : SLOW_MS);
+    return () => window.clearTimeout(id);
+  }, [isHost, stuckKey, away]);
+  const helpOut = isHost && slow === stuckKey && !busy;
+  /** What the drawer has to press is the drawer's; the host's too once the drawer's phone has gone quiet. */
+  const drawerActs = drawer || (helpOut && !!v.drawer);
+  const judging = v.phase === "judge" && drawerActs && naming === tb.cardKey;
+
+  const name = (id: string | null | undefined, you = true): ReactNode => (id ? <b style={{ color: AV_COLORS[colors[id] ?? 0] }}>{id === me && you ? (zh ? "你" : "You") : nameOf(id)}</b> : null);
+  const everyone = sat.map((p) => p.id);
+
+  let say: ReactNode = null;
+  let pick: string[] | null = null;
+  let onPick: ((id: string) => void) | undefined;
+  let pickWord: string | undefined;
+  let middle: ReactNode = null;
+  let acts: ReactNode = null;
+  const tip = (words: string) => <p className="rg-tip">{words}</p>;
+  const ghost = (words: string, onClick: () => void, now = false) => (
+    <button type="button" className={`btn btn-lg btn-ghost rg-fault ${now ? "is-now" : ""}`} onClick={onClick}>
+      {words}
+    </button>
+  );
+
+  const nose = v.interrupt?.kind === "nose" ? v.interrupt : null;
+  if (ask === "trouble") {
+    const cousin = ruleFor(POWER_RANK.trouble, house).id;
+    say = zh ? (cousin === "rulemaker" ? "谁犯规了？" : cousin === "question" ? "谁答了？" : "谁接话了？") : cousin === "rulemaker" ? "Who broke it?" : "Who answered?";
+    pick = everyone.filter((id) => id !== me);
+    onPick = (id) => {
+      g("trouble", { target: id });
+      setAsk(null);
+    };
+    acts = ghost(zh ? "没人" : "Nobody did", () => setAsk(null));
+  } else if (ask === "wc") {
+    const first = custom ? (zh ? "先受罚再去？" : "Penalty first, then go?") : zh ? "先喝一口再去？" : "Drink first, then go?";
+    say = first;
+    acts = (
+      <>
+        {ghost(zh ? "不去了" : "Never mind", () => setAsk(null))}
+        <button
+          type="button"
+          className="btn btn-lg btn-penalty"
+          onClick={() => {
+            g("wc");
+            setAsk(null);
+          }}
+        >
+          {custom ? (zh ? "我受罚" : "I'll take it") : zh ? "我喝" : "I'll drink"}
+        </button>
+      </>
+    );
+  } else if (nose) {
+    say = zh ? "摸鼻子！" : "Noses!";
+    acts = tip(nose.by === me ? (zh ? "看谁最慢" : "See who's slowest") : zh ? `最后一个摸到的${pay}` : `The last one ${pay}`);
+  } else if (up && v.card) {
+    say = zh ? <>{name(v.drawer)} 抽到</> : <>{name(v.drawer)} drew</>;
+    if (v.phase === "garden-pick") acts = drawerActs ? <GardenPick onPick={(kind) => g("garden", { kind })} /> : tip(zh ? `${nameOf(v.drawer)} 在选园子` : `${nameOf(v.drawer)} is choosing the garden`);
+    else if (v.phase === "sevens-start") acts = drawerActs ? <SevensStart onStart={(n) => g("sevens", { start: n })} /> : tip(zh ? `${nameOf(v.drawer)} 在选从几开始` : `${nameOf(v.drawer)} is picking the start`);
+    else if (v.phase === "grab") acts = tip(zh ? "手指准备好，数字一亮就抢" : "Finger ready: tap the number the moment it lights up");
+    else if (v.phase === "judge")
+      acts = drawerActs ? (
+        <button
+          type="button"
+          className="btn btn-lg btn-primary"
+          onClick={() => {
+            setNaming(tb.cardKey);
+            tb.letGo();
+          }}
+        >
+          {zh ? "玩完了，点输的人" : "Played it. Who lost?"}
+        </button>
+      ) : (
+        tip(zh ? `玩完了，${nameOf(v.drawer)} 来点输的人` : `${nameOf(v.drawer)} names the loser once it's played`)
+      );
+    else if (rule?.kind === "hold")
+      acts = drawer ? (
+        <button type="button" className="btn btn-lg btn-primary" onClick={tb.letGo}>
+          {zh ? "收下" : "Keep it"}
+        </button>
+      ) : (
+        tip(zh ? `${nameOf(v.drawer)} 收下了` : `${nameOf(v.drawer)} keeps it`)
+      );
+    else if (rule?.kind === "pick")
+      acts = drawer ? (
+        <button type="button" className="btn btn-lg btn-penalty" onClick={tb.letGo}>
+          {zh ? "指定一个人" : "Pick someone"}
+        </button>
+      ) : (
+        tip(custom ? (zh ? `${nameOf(v.drawer)} 在指定谁受罚` : `${nameOf(v.drawer)} is choosing who pays`) : zh ? `${nameOf(v.drawer)} 在指定谁喝` : `${nameOf(v.drawer)} is choosing who drinks`)
+      );
+  } else if (v.phase === "pick") {
+    say = drawerActs ? (zh ? `点谁${pay}？` : `Who ${pay}?`) : zh ? <>{name(v.drawer)} 在点人</> : <>{name(v.drawer)} is choosing</>;
+    if (drawerActs) {
+      pick = everyone.filter((id) => id !== v.drawer);
+      onPick = (id) => g("pick", { target: id });
+      acts = ghost(zh ? "拿不定？随便点一个" : "Can't decide? Pick for me", () => g("pick", { target: pick![Math.floor(Math.random() * pick!.length)] }));
+    } else acts = tip(zh ? "会是谁呢" : "Who will it be?");
+  } else if (judging) {
+    say = zh ? "点一下输的人" : "Tap whoever lost";
+    pick = everyone;
+    onPick = (id) => g("judge", { target: id });
+    acts = ghost(zh ? "没人输" : "Nobody lost", () => g("judge", {}));
+  } else if (v.phase === "garden" && v.garden) {
+    const gd = v.garden;
+    const speaking = gd.speaker === me;
+    const one = tr(GARDENS[gd.kind]?.one ?? GARDENS[0].one);
+    say = zh ? <>{name(gd.speaker)} 说{one}</> : <>{name(gd.speaker)}: {one}</>;
+    middle = (
+      <NetDial key={`${gd.speaker}-${gd.said}`} total={7000} endsAt={gd.endsAt} onTap={speaking ? () => g("said") : undefined} label={zh ? "说了，下一个" : "Said it, next"}>
+        <img src={gardenArt(gd.kind)} alt="" draggable={false} />
+        <span>{speaking ? (zh ? "说了" : "Said it") : zh ? "在说" : "naming"}</span>
+        <em className="tabular" data-t={gd.said} />
+      </NetDial>
+    );
+    // the judge names who it was: the one who just finished (the word just heard), or the one speaking now
+    const last = gd.last && gd.last !== me ? gd.last : null;
+    // (nobody judges themselves: while it is the drawer's own word, the host does)
+    const judge = drawer || (isHost && (gd.speaker === v.drawer || gd.last === v.drawer)) || drawerActs;
+    acts = speaking ? (
+      <button type="button" className="btn btn-lg btn-primary" onClick={() => g("said")}>
+        {zh ? "说了，下一个" : "Said it. Next"}
+      </button>
+    ) : judge ? (
+      <>
+        {last && ghost(zh ? `${nameOf(last)} 重复了` : `${nameOf(last)} repeated`, () => g("repeat", { who: last }))}
+        {ghost(zh ? `${nameOf(gd.speaker)} 说错了` : `${nameOf(gd.speaker)} fumbled`, () => g("repeat", { who: gd.speaker }), true)}
+      </>
+    ) : (
+      tip(zh ? "听好了，说过的不能再说" : "Listen up: no repeats")
+    );
+  } else if (v.phase === "grab" && v.grab) {
+    const gr = v.grab;
+    const got = gr.claimed[me];
+    const racing = got === undefined && !watching;
+    say = racing ? (zh ? "抢！" : "Grab it!") : got !== undefined ? (zh ? `你抢到了 ${got}` : `You got ${got}`) : zh ? "抢数字" : "The race is on";
+    middle = (
+      <NetDial key={`g${gr.next}`} total={15000} endsAt={gr.endsAt} onDown={racing ? () => (haptic(12), g("grab", { n: gr.next })) : undefined} label={zh ? `抢 ${gr.next}` : `Grab ${gr.next}`}>
+        <strong className="tabular is-num">{gr.next}</strong>
+      </NetDial>
+    );
+    acts = tip(racing ? (zh ? `点中间的数字，剩下的那个${pay}` : `Tap the number. Whoever is left ${pay}`) : zh ? "看谁剩下" : "See who is left");
+  } else if (v.phase === "sevens" && v.sevens) {
+    const sv = v.sevens;
+    const speaking = sv.speaker === me;
+    const last = tb.said;
+    say = speaking ? (zh ? <>到{name(me)}，报数还是过？</> : <>{name(me)}: the number, or pass?</>) : zh ? <>到 {name(sv.speaker)}</> : <>{name(sv.speaker)} is up</>;
+    middle = (
+      <NetDial key={sv.n} total={5200} endsAt={sv.endsAt}>
+        <strong className={last?.pass ? "is-word" : "tabular"}>{last ? (last.pass ? (zh ? "过" : "pass") : last.n) : ""}</strong>
+        <span>{zh ? "刚才说的" : "just said"}</span>
+      </NetDial>
+    );
+    acts = speaking ? (
+      <>
+        <button type="button" className="btn btn-lg btn-porcelain rg-count tabular" onClick={() => g("say", { pass: false })}>
+          {sv.n}
+        </button>
+        <button type="button" className="btn btn-lg btn-gold rg-count" onClick={() => g("say", { pass: true })}>
+          {zh ? "过" : "Pass"}
+        </button>
+      </>
+    ) : (
+      tip(zh ? "碰到 7 的倍数或带 7 的，说“过”" : "Sevens and anything with a 7: say pass")
+    );
+  } else if (shuffling) {
+    say = zh ? "洗牌中" : "Shuffling";
+    acts = tip(zh ? "新的一副，留着的牌都收回去了" : "A fresh deck: the kept cards are back in it");
+  } else {
+    if (seating) {
+      pick = everyone;
+      pickWord = zh ? "换位置" : "swap seats";
+      onPick = (id) => {
+        if (!swap) return setSwap(id);
+        if (swap !== id) g("seat", { a: swap, b: id });
+        setSwap(null);
+      };
+    }
+    say = swap ? zh ? <>{name(swap, false)} 和谁换位置？</> : <>Swap {name(swap, false)} with?</> : mine ? (zh ? "轮到你了" : "Your turn") : zh ? <>轮到 {name(upNext)}</> : <>{name(upNext)}&rsquo;s turn</>;
+    acts = mine ? (
+      <button type="button" className="btn btn-lg btn-primary" onClick={() => (v.left === 0 ? deal() : top.current?.take())}>
+        {v.left === 0 ? (zh ? "洗牌，下一副" : "Shuffle, next deck") : zh ? "抽牌" : "Draw"}
+      </button>
+    ) : helpOut && upNext ? (
+      <div className="rgn-host">
+        <HostButton onClick={() => (v.left === 0 ? deal() : draw(null))}>{v.left === 0 ? (zh ? "洗牌，下一副" : "Shuffle, next deck") : zh ? `替 ${nameOf(upNext)} 抽` : `Draw for ${nameOf(upNext)}`}</HostButton>
+        <HostButton onClick={() => (v.phase === "done" ? g("next") : g("skip", { at: `${v.phase}:${v.turn}` }))}>{zh ? "跳过" : "Skip"}</HostButton>
+      </div>
+    ) : (
+      tip(watching ? (zh ? "你在旁观" : "You're watching") : seating ? (zh ? "坐的顺序不对？点两个人换位置" : "Sitting in another order? Tap two people to swap") : upNext === tb.beside(me, -1) ? (zh ? "下一个就是你" : "You're next") : "")
+    );
+  }
+  // a card whose drawer has gone quiet: the host may end it
+  const endCard = helpOut && v.phase !== "draw" && v.phase !== "done" && !drawer;
+
+  /* ---------------- the cards being kept ---------------- */
+  const action = (p: Power, who: string, used: boolean): { words?: string; onTap?: () => void; off?: boolean } => {
+    if (watching) return {};
+    if (p === "wc") return { words: zh ? "上厕所" : "WC", onTap: () => (who === me && !used ? g("wc") : setAsk((a) => (a === "wc" ? null : "wc"))) };
+    if (who !== me) return {};
+    // (a timed round's buttons would be covered while its clock ran on)
+    const wait = busy || v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
+    if (p === "camera") return used ? {} : { words: zh ? "拍照" : "Shoot", onTap: () => g("camera"), off: wait };
+    if (p === "nose") return used ? {} : { words: zh ? "喊摸鼻子" : "Call it", onTap: () => g("nose"), off: wait };
+    if (p === "trouble") return { words: tr(ruleFor(POWER_RANK.trouble, house).action ?? t("谁接话了", "Got one")), onTap: () => setAsk((a) => (a === "trouble" ? null : "trouble")) };
+    return { words: zh ? "你陪着喝" : "You're it" };
+  };
+  const cards: Held[] = held.map((h) => {
+    const a = action(h.power, h.who, h.used);
+    return { power: h.power, rank: h.rank, who: h.who === me ? (zh ? "你" : "You") : nameOf(h.who), color: colors[h.who] ?? 0, mine: h.who === me, used: h.used, action: a.words, onTap: a.onTap, disabled: a.off };
+  });
+
+  /* ---------------- the log; the end of a deck ---------------- */
+  const [logOpen, setLogOpen] = useState(false);
+  const out = v.left === 0 && idle && !busy && !pens.length;
+  useEffect(() => setLogOpen(out), [out]);
+  const canDeal = out && (upNext === me || isHost);
+  const deal = () => {
+    g("shuffle");
     haptic(10);
   };
-  // a shake of the phone deals the next deck too
   const shake = useShakeToShuffle(canDeal, deal);
 
-  // the rules, which the host can change rank by rank (每张牌可换玩法); the card up waits for its round to end
+  const line: ReactNode =
+    rule && (rule.kind === "left" || rule.kind === "right") && v.drawer
+      ? (() => {
+          const id = tb.beside(v.drawer, rule.kind === "left" ? -1 : 1);
+          if (!id) return undefined;
+          const who = id === me ? (zh ? "你" : "You") : nameOf(id);
+          return zh ? (
+            <>
+              {rule.kind === "left" ? "左边" : "右边"}的 <strong>{who}</strong> {custom ? "受罚" : "喝一口"}
+            </>
+          ) : (
+            <>
+              <strong>{who}</strong>, on the {rule.kind}, {custom ? (id === me ? "pay" : "pays") : id === me ? "drink" : "drinks"}
+            </>
+          );
+        })()
+      : undefined;
+
   const rules = (
     <RogueRules
       house={house}
@@ -150,411 +386,95 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
       how={(r) => onlineHow(r, custom)}
     />
   );
+  // your own seat is at the front; someone watching has the table turn to whoever's turn it is
+  const mySeat = sat.findIndex((p) => p.id === me);
+  const front = mySeat >= 0 ? mySeat : Math.max(0, sat.findIndex((p) => p.id === (light ?? upNext)));
+  const marks = { ...tb.marks };
+  if (tb.said) marks[tb.said.pid] = tb.said.pass ? (zh ? "过" : "pass") : tb.said.n;
+  const big = up && v.card ? { ...v.card, key: tb.cardKey } : null;
+  const round = v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
+  const plates = useMemo(() => seats.map((s) => (s.id === me ? { ...s, me: true, name: zh ? "你" : "You" } : s)), [seats, me, zh]);
 
   return (
     <HouseContext.Provider value={house}>
       <NetFrame title={UI.gameRogue} rules={rules} onLeave={onLeave}>
-        <TurnLine
-          pid={v.phase === "draw" ? v.turn : v.drawer}
-          lead={v.phase === "draw" ? undefined : lang === "zh" ? "抽牌的是" : "Drawn by"}
-          mineText={v.phase === "draw" ? undefined : lang === "zh" ? "你抽的牌" : "Your card"}
-          extra={<span className="hint tabular">{ui("remaining", { n: v.left })}</span>}
-        />
-
-        <div className={`card-stage ${live ? "card-stage-small" : ""}`}>
-          <RogueTable
-            card={up && v.card ? { rank: v.card.rank, suit: v.card.suit } : null}
-            remaining={v.left}
-            drawn={table.drawn}
-            canDraw={v.phase === "draw" && (myTurn || isHost) && !v.interrupt && !table.holding}
-            onDraw={() => {
-              g("draw");
-              haptic(10);
-            }}
-            drawLabel={lang === "zh" ? "下滑抽牌" : "Swipe down"}
-            shuffling={table.shuffling}
-            leaveTo={table.leaveTo}
-            onPile={() => setLogOpen(true)}
+        <div ref={root} className={`rgp is-net ${big ? "is-up" : ""} ${round && !up ? "is-round" : ""}`}>
+          <div className="rgp-bar">
+            <p className="rgp-say" role="status" key={big ? "up" : `${v.phase}${light ?? ""}${ask ?? ""}${swap ?? ""}`}>
+              {say}
+            </p>
+            {endCard ? (
+              <button type="button" className="rgp-left" onClick={() => g("skip", { at: `${v.phase}:${v.turn}` })}>
+                {zh ? "结束" : "End"}
+              </button>
+            ) : (
+              <button type="button" className="rgp-left tabular" onClick={() => setLogOpen(true)} aria-label={zh ? `牌谱，还剩 ${v.left} 张` : `Card log, ${v.left} left`}>
+                <Layers size={16} strokeWidth={2.4} aria-hidden="true" />
+                {v.left}
+              </button>
+            )}
+          </div>
+          <RoundTable
+            seats={plates}
+            front={front}
+            turn={light}
+            pick={pick}
+            onPick={onPick}
+            pickWord={pickWord ?? (zh ? `他${pay}` : pay)}
+            seating={seating && !ask}
+            chosen={swap}
+            moods={tb.faces}
+            marks={marks}
+            stock={v.stock}
+            lit={tb.lit}
+            sober={custom}
+            dim={!!big}
+          >
+            {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={mine && !ask} onDraw={draw} onPile={() => setLogOpen(true)} shuffling={shuffling} />}
+          </RoundTable>
+          <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up)}>
+            {canDeal ? <ShakeHint shake={shake} /> : <Hand cards={cards} />}
+          </div>
+          <div className="rgn-acts">{acts}</div>
+          <BigCard
+            card={big}
+            from={cameFrom.current.spot}
+            to={() => (rule?.kind === "hold" ? handSpot(hand.current) : (top.current?.pileSpot() ?? top.current?.deckSpot() ?? null))}
+            say={line}
+            onTap={drawer && (rule?.kind === "hold" || rule?.kind === "pick") ? tb.letGo : undefined}
           />
         </div>
-        <RogueLog
-          open={logOpen}
-          onClose={() => setLogOpen(false)}
-          stock={v.stock ?? []}
-          log={v.log ?? []}
-          nameOf={nameOf}
-          recap={recap}
-          onShuffle={canDeal ? deal : undefined}
-          recapExtra={<ShakeHint shake={shake} />}
-          deck={v.deck ?? 1}
-        />
-        {canDeal && <ShakeHint shake={shake} />}
-
-        <AnimatePresence mode="wait">
-          {up && v.card && rule && words && (
-            <motion.div
-              key={`${v.card.rank}${v.card.suit}-${v.left}`}
-              className="porcelain rule-card"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ delay: 0.35, duration: 0.3 }}
-            >
-              <h2 className={`rule-title ${lang === "zh" ? "zh-display" : "en-display"}`}>{tr(words.title)}</h2>
-              {!live && <p className="rule-body">{tr(words.rule)}</p>}
-              {how && <p className={`hint-ink ${live ? "" : "rule-online"}`}>{tr(how)}</p>}
-              {v.reshuffled && <p className="hint-ink">{ui("deckReshuffled")}</p>}
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {up && v.card && rule && (
-          <motion.div key={`panel-${v.phase}-${v.left}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.25 }}>
-            <PhasePanel v={v} drawerActs={drawerActs} />
-          </motion.div>
-        )}
-
-        <Powers v={v} />
-
-        <HostRow>
-          {v.phase === "draw" && !myTurn && <HostButton onClick={() => g("skip", { at: `${v.phase}:${v.turn}` })}>{ui("skip")}</HostButton>}
-          {(v.phase === "garden" || v.phase === "grab" || v.phase === "sevens" || v.phase === "garden-pick" || v.phase === "sevens-start" || v.phase === "pick") && !drawer && (
-            <HostButton onClick={() => g("skip", { at: `${v.phase}:${v.turn}` })}>{lang === "zh" ? "结束这张牌" : "End this card"}</HostButton>
-          )}
-        </HostRow>
-
-        <Interrupts v={v} />
+        <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={v.stock ?? []} log={v.log ?? []} people={people} recap={out} onShuffle={canDeal ? deal : undefined} recapExtra={canDeal ? <ShakeHint shake={shake} /> : undefined} deck={v.deck ?? 1} />
+        <Interrupts v={v} colors={colors} sound={sound} offset={offset} />
       </NetFrame>
     </HouseContext.Provider>
   );
 }
 
-/* ---------------- what this card asks of the table ---------------- */
-
-function PhasePanel({ v, drawerActs }: { v: RogueView; drawerActs: boolean }) {
-  const { me, g, nameOf, offset, isHost } = useRoom();
-  const { ui, tr, lang } = useStore();
-  const pen = usePenaltyText();
-  const drawerName = nameOf(v.drawer);
-
-  switch (v.phase) {
-    case "pick":
-      return drawerActs ? (
-        <div className="stack" style={{ gap: 10 }}>
-          <p className="hint" style={{ textAlign: "center" }}>
-            {ui("chooseTarget")}
-          </p>
-          <SeatPicker exclude={v.drawer ? [v.drawer] : []} onPick={(pid) => g("pick", { target: pid })} />
-        </div>
-      ) : (
-        <Waiting>{pen.line(t(`${drawerName} 在指定谁喝`, `${drawerName} is choosing who drinks`), t(`${drawerName} 在指定谁受罚`, `${drawerName} is choosing who takes the penalty`))}</Waiting>
-      );
-
-    case "judge":
-      return drawerActs ? (
-        <div className="stack" style={{ gap: 10 }}>
-          <p className="hint" style={{ textAlign: "center" }}>
-            {lang === "zh" ? "玩完了，点一下输的人" : "Played it? Tap whoever lost"}
-          </p>
-          <SeatPicker onPick={(pid) => g("judge", { target: pid })} />
-          <button type="button" className="btn btn-ghost" style={{ color: "var(--haze)" }} onClick={() => g("judge", {})}>
-            {lang === "zh" ? "没人输" : "Nobody lost"}
-          </button>
-        </div>
-      ) : (
-        <Waiting>{lang === "zh" ? `玩完了 ${drawerName} 点出输的人` : `${drawerName} names the loser once it's played`}</Waiting>
-      );
-
-    case "done": {
-      const canNext = v.drawer === me || v.turn === me || isHost;
-      return canNext ? (
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("next")}>
-          {lang === "zh" ? "下一位抽牌" : "Next player draws"}
-        </button>
-      ) : (
-        <Waiting>{lang === "zh" ? `等 ${drawerName} 传给下一位` : `Waiting for ${drawerName} to pass it on`}</Waiting>
-      );
-    }
-
-    case "garden-pick":
-      return drawerActs ? (
-        <div className="row garden-pick" style={{ gap: 8 }}>
-          {GARDENS.map((name, kind) => (
-            <button key={kind} type="button" className="btn btn-block btn-porcelain" onClick={() => g("garden", { kind })}>
-              {tr(name)}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <Waiting>{lang === "zh" ? `${drawerName} 在选园子` : `${drawerName} is choosing the garden`}</Waiting>
-      );
-
-    case "garden": {
-      const gd = v.garden!;
-      const speaking = gd.speaker === me;
-      return (
-        <div className="stack game-panel" style={{ gap: 12 }}>
-          <div className="row draw-head">
-            <TimerArc key={`${gd.speaker}-${gd.said}`} seconds={7} running endsAt={gd.endsAt} offset={offset} size={56} />
-            <div className="draw-word">
-              <span className={`draw-word-main ${lang === "zh" ? "zh-display" : "en-display"}`}>{tr(GARDENS[gd.kind])}</span>
-              <span className="hint tabular">{lang === "zh" ? `已经说了 ${gd.said} 个` : `${gd.said} named so far`}</span>
-            </div>
-          </div>
-          {speaking ? (
-            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("said")}>
-              {lang === "zh" ? "我说完了，下一个" : "Said it. Next"}
-            </button>
-          ) : (
-            <Waiting>{lang === "zh" ? `轮到 ${nameOf(gd.speaker)} 说` : `${nameOf(gd.speaker)} is up`}</Waiting>
-          )}
-          {/* the judge names who it was: the one who just finished (the word just heard), or the one speaking now */}
-          {drawerActs && gd.last && gd.last !== me && (
-            <button type="button" className="btn btn-penalty btn-block" onClick={() => g("repeat", { who: gd.last })}>
-              {lang === "zh" ? `${nameOf(gd.last)} 刚才重复了或说错了` : `${nameOf(gd.last)} repeated or fumbled`}
-            </button>
-          )}
-          {drawerActs && !speaking && (
-            <button type="button" className={`btn btn-block ${gd.last && gd.last !== me ? "btn-ghost" : "btn-penalty"}`} onClick={() => g("repeat", { who: gd.speaker })}>
-              {lang === "zh" ? `${nameOf(gd.speaker)} 重复了或说错了` : `${nameOf(gd.speaker)} repeated or fumbled`}
-            </button>
-          )}
-        </div>
-      );
-    }
-
-    case "grab":
-      return <GrabPanel v={v} />;
-
-    case "sevens-start":
-      return drawerActs ? (
-        <div className="stack" style={{ gap: 10 }}>
-          <p className="hint" style={{ textAlign: "center" }}>
-            {lang === "zh" ? "从几开始数？" : "Start counting from?"}
-          </p>
-          <div className="num-grid">
-            {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
-              // (not a seven: the first number is said out loud, and those are a 过)
-              <button key={n} type="button" className="num-btn tabular" disabled={n % 7 === 0 || String(n).includes("7")} onClick={() => g("sevens", { start: n })}>
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <Waiting>{lang === "zh" ? `${drawerName} 在选从几开始` : `${drawerName} is picking the start`}</Waiting>
-      );
-
-    case "sevens":
-      return <SevensPanel v={v} />;
-
-    default:
-      return null;
-  }
-}
-
-function GrabPanel({ v }: { v: RogueView }) {
-  const { me, g, nameOf, offset } = useRoom();
-  const { lang } = useStore();
-  const gr = v.grab!;
-  const mine = gr.claimed[me];
-  const watching = useWatching();
-  const order = Object.entries(gr.claimed).sort((a, b) => a[1] - b[1]);
+/** The round's clock in the middle of the table, by the room's own time. */
+export function NetDial({ total, endsAt, onTap, onDown, label, children }: { total: number; endsAt: number; onTap?: () => void; onDown?: () => void; label?: string; children: ReactNode }) {
+  const { now } = useRoom();
+  // (the dial runs on this page's clock: the room's end, brought over once)
+  const [span] = useState(() => {
+    const ends = performance.now() + (endsAt - now());
+    return { from: ends - total, ends };
+  });
   return (
-    <div className="stack game-panel" style={{ gap: 12 }}>
-      <div className="row draw-head">
-        <TimerArc seconds={15} running endsAt={gr.endsAt} offset={offset} size={56} />
-        <p className="hint">{lang === "zh" ? "抢着按下一个数字" : "Race for the next number"}</p>
-      </div>
-      {watching ? null : mine === undefined ? (
-        <motion.button
-          key={gr.next}
-          type="button"
-          className="grab-btn en-display"
-          initial={{ scale: 0.85, opacity: 0.4 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 500, damping: 20 }}
-          whileTap={{ scale: 0.92 }}
-          onPointerDown={() => {
-            g("grab", { n: gr.next });
-            haptic(12);
-          }}
-        >
-          {gr.next}
-        </motion.button>
-      ) : (
-        <p className="grab-mine">
-          {lang === "zh" ? "你抢到了" : "You got"} <span className="en-display">{mine}</span>
-        </p>
-      )}
-      <div className="grab-claims">
-        {order.map(([pid, n]) => (
-          <motion.span key={pid} className={`called-chip ${pid === me ? "is-me" : ""}`} layout initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-            <span className="en-display">{n}</span>
-            <span className="called-who">{nameOf(pid)}</span>
-          </motion.span>
-        ))}
-      </div>
-    </div>
+    <Dial from={span.from} ends={span.ends} onTap={onTap} onDown={onDown} label={label}>
+      {children}
+    </Dial>
   );
 }
 
-function SevensPanel({ v }: { v: RogueView }) {
-  const { me, g, nameOf, offset } = useRoom();
-  const { lang } = useStore();
-  const sv = v.sevens!;
-  const speaking = sv.speaker === me;
-  return (
-    <div className="stack game-panel" style={{ gap: 12 }}>
-      <div className="sevens-log">
-        {sv.log.map((x, i) => (
-          <span key={i} className="sevens-entry">
-            <span className="en-display">{x.pass ? (lang === "zh" ? "过" : "pass") : x.n}</span>
-            <span className="called-who">{nameOf(x.pid)}</span>
-          </span>
-        ))}
-      </div>
-      <div className="row draw-head">
-        <TimerArc key={`${sv.n}`} seconds={5} running endsAt={sv.endsAt} offset={offset} size={56} />
-        <p className={speaking ? "turn-name" : "hint"}>{speaking ? (lang === "zh" ? "到你了：报数还是过？" : "You're up: say it or pass?") : lang === "zh" ? `轮到 ${nameOf(sv.speaker)}` : `${nameOf(sv.speaker)} is up`}</p>
-      </div>
-      {speaking && (
-        <div className="row" style={{ gap: 10 }}>
-          <button type="button" className="btn btn-porcelain btn-lg btn-block en-display sevens-num" onClick={() => g("say", { pass: false })}>
-            {sv.n}
-          </button>
-          <button type="button" className="btn btn-gold btn-lg btn-block" onClick={() => g("say", { pass: true })}>
-            {lang === "zh" ? "过" : "Pass"}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
+/* ---------------- the camera and the nose: they stop the whole table ---------------- */
 
-/* ---------------- standing powers ---------------- */
-
-const BADGE: Record<keyof RogueHolders, Rank> = { buddy: "2", camera: "5", nose: "6", wc: "8", trouble: "10" };
-
-function Powers({ v }: { v: RogueView }) {
+function Interrupts({ v, colors, sound, offset }: { v: RogueView; colors: Record<string, number>; sound: boolean; offset: number }) {
   const { me, g, nameOf } = useRoom();
-  const { ui, tr, lang } = useStore();
-  const pen = usePenaltyText();
-  // the 10's way at this table: the troublemaker, or one of its cousins with words of its own
-  const troubleRule = ruleFor(POWER_RANK.trouble, v.house);
-  const watching = useWatching();
-  const [troubleOpen, setTroubleOpen] = useState(false);
-  const [wcAsk, setWcAsk] = useState(false);
-  const held = (Object.keys(BADGE) as (keyof RogueHolders)[]).filter((k) => v.holders[k]);
-  // while another power is on, or a timed round (三园, 抢数字, 逢七过) that the camera or the nose would cover
-  const busy = !!v.interrupt || v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
-  const iHave = (k: keyof RogueHolders) => v.holders[k] === me;
-  const myWc = iHave("wc") && !v.wcUsed;
-  // the pass is good for one visit, the camera and the nose for one call each, until the next card of theirs
-  const spent = (k: keyof RogueHolders) => (k === "wc" ? !!v.wcUsed : k === "camera" || k === "nose" ? !!v.used?.[k] : false);
-  const you = lang === "zh" ? "你" : "you";
-  const bathroom = lang === "zh" ? "上厕所" : "Bathroom";
-  const askBathroom = () => (myWc ? g("wc") : setWcAsk((a) => !a));
-
-  /** What a tap on a held card does on this phone: the holder's own powers, and the pass for anyone. */
-  const action = (k: keyof RogueHolders): { words: string; onTap: () => void; disabled?: boolean; quiet?: boolean } | null => {
-    if (k === "wc") return watching ? null : { words: bathroom, onTap: askBathroom, quiet: true };
-    if (!iHave(k)) return null;
-    switch (k) {
-      case "camera":
-        return { words: lang === "zh" ? "拍照" : "Shoot", onTap: () => g("camera"), disabled: busy || spent("camera") };
-      case "nose":
-        return { words: lang === "zh" ? "喊摸鼻子" : "Call it", onTap: () => g("nose"), disabled: busy || spent("nose") };
-      case "trouble":
-        return { words: tr(troubleRule.action ?? t("谁接话了", "Who answered?")), onTap: () => setTroubleOpen((o) => !o) };
-      default:
-        return null;
-    }
-  };
-
-  return (
-    <div className="stack" style={{ gap: 10 }}>
-      {/* the powers out on the table: whose, and what a tap does on this phone */}
-      {held.length > 0 && (
-        <div className="rg-tray">
-          {held.map((k) => {
-            const who = v.holders[k] === me ? you : nameOf(v.holders[k]);
-            const act = action(k);
-            return act ? (
-              <HeldCard key={k} rank={BADGE[k]} who={who} mine={iHave(k)} action={act.words} quiet={act.quiet} used={spent(k)} disabled={act.disabled} onTap={act.onTap} />
-            ) : (
-              <HeldCard key={k} rank={BADGE[k]} who={who} mine={iHave(k)} used={spent(k)} />
-            );
-          })}
-        </div>
-      )}
-
-      {/* no pass at the table: the bathroom still asks for a drink first (someone just watching goes when they like) */}
-      {!v.holders.wc && !watching && (
-        <div className="power-dock">
-          <button type="button" className="power-btn power-quiet" onClick={askBathroom}>
-            <DoorOpen size={18} />
-            {bathroom}
-          </button>
-        </div>
-      )}
-
-      <AnimatePresence>
-        {troubleOpen && iHave("trouble") && (
-          <motion.div key="trouble" className="stack" style={{ gap: 8 }} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
-            <p className="hint">
-              {troubleRule.id === "rulemaker"
-                ? pen.line(t("点犯规的人，他喝", "Tap whoever broke the rule. They drink."), t("点犯规的人，他受罚", "Tap whoever broke the rule. They take the penalty."))
-                : pen.line(t("点接了你话的人，他喝", "Tap whoever answered you. They drink."), t("点接了你话的人，他受罚", "Tap whoever answered you. They take the penalty."))}
-            </p>
-            <SeatPicker
-              exclude={[me]}
-              onPick={(pid) => {
-                g("trouble", { target: pid });
-                setTroubleOpen(false);
-              }}
-            />
-          </motion.div>
-        )}
-        {wcAsk && !myWc && (
-          <motion.div key="wc" className="wc-ask" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <span>
-              {(() => {
-                // the pass: nobody's, someone else's, or your own and used up
-                const first = pen.isCustom ? (lang === "zh" ? "先受罚再去？" : "Penalty first, then go?") : lang === "zh" ? "先喝一口再去？" : "Drink first, then go?";
-                if (!v.holders.wc) return lang === "zh" ? `没人有 WC 票，${first}` : `No pass at the table. ${first}`;
-                if (v.holders.wc === me) return lang === "zh" ? `你的 WC 票用过了，${first}` : `Your pass is used up. ${first}`;
-                return lang === "zh" ? `WC 票在 ${nameOf(v.holders.wc)} 手上，${first}` : `${nameOf(v.holders.wc)} holds the pass. ${first}`;
-              })()}
-            </span>
-            <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setWcAsk(false)}>
-                {lang === "zh" ? "不去了" : "Never mind"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-penalty btn-sm"
-                onClick={() => {
-                  g("wc");
-                  setWcAsk(false);
-                }}
-              >
-                {pen.isCustom ? ui("iTakeIt") : lang === "zh" ? "我喝" : "I'll drink"}
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/* ---------------- camera and nose: they stop the whole table ---------------- */
-
-function Interrupts({ v }: { v: RogueView }) {
-  const { me, g, nameOf, offset } = useRoom();
   const { lang } = useStore();
+  const zh = lang === "zh";
   const pen = usePenaltyText();
+  const players = usePlayers();
+  const watching = useWatching();
   const it = v.interrupt;
   const [flash, setFlash] = useState(0);
   useRoomEvent((e) => {
@@ -585,115 +505,86 @@ function Interrupts({ v }: { v: RogueView }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mine, camKey, freezeOver]);
   useEffect(() => () => releaseShot(shot), [shot]);
-  const tapped = it?.kind === "nose" && it.tapped.includes(me);
-  const watching = useWatching();
-  const tapRef = useRef(false);
-  useEffect(() => {
-    tapRef.current = false;
-  }, [it?.kind === "nose" ? it.endsAt : 0]);
 
+  const noseAt = it?.kind === "nose" ? it.endsAt : 0;
+  const [touched, setTouched] = useState(0);
+  const mustTouch = it?.kind === "nose" && it.by !== me && !watching && !it.tapped.includes(me) && touched !== noseAt;
+  const freezing = it?.kind === "camera" && it.phase === "freeze" && !freezeOver;
+  const live = mine && vf.status === "on";
   return (
     <>
       <AnimatePresence>
-        {flash > 0 && (
-          <motion.div key={flash} className="camera-flash" initial={{ opacity: 0.95 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: "easeOut" }} onAnimationComplete={() => setFlash(0)} />
-        )}
+        {flash > 0 && <motion.div key={flash} className="camera-flash" initial={{ opacity: 0.95 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: "easeOut" }} onAnimationComplete={() => setFlash(0)} />}
       </AnimatePresence>
       <AnimatePresence>
-        {it && (
-          <motion.div key={it.kind === "camera" ? `camera-${it.by}` : `nose-${it.endsAt}`} className="interrupt-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            {it.kind === "camera" ? (
-              it.phase === "freeze" && !freezeOver ? (
-                <div className="interrupt-stage">
-                  {/* the table holds still until the seconds run out; on the holder's phone the camera's picture fills the frame */}
-                  <div className="rg-photo">
-                    <div className="rg-photo-pic">
-                      {!(mine && vf.status === "on") && <p className={`interrupt-big ${lang === "zh" ? "zh-display" : "en-display"}`}>{lang === "zh" ? "定格" : "Freeze"}</p>}
-                      {mine && <Viewfinder vf={vf} />}
-                      <div className={mine && vf.status === "on" ? "rg-pic-timer" : undefined}>
-                        <TimerArc seconds={ROGUE_MS.freeze / 1000} running endsAt={it.endsAt} offset={offset} size={mine && vf.status === "on" ? 48 : 64} ticking={false} />
-                      </div>
-                    </div>
-                    <p className="rg-photo-line">{mine ? (lang === "zh" ? "对准大家，到点自动拍" : "Point it at the table: it shoots when the time is up") : lang === "zh" ? `${nameOf(it.by)} 在拍照，别动` : `${nameOf(it.by)} is taking a photo. Don't move.`}</p>
-                  </div>
-                  {mine && vf.status === "on" && <p className="hint">{lang === "zh" ? "照片只留在你的手机上" : "The photo stays on your phone"}</p>}
-                </div>
-              ) : it.by === me ? (
-                <div className="interrupt-stage">
-                  <div className="rg-photo">
-                    <div className="rg-photo-pic">
-                      {shot ? (
-                        <Snapshot shot={shot} />
-                      ) : (
-                        <>
-                          <Camera size={44} />
-                          <p className="interrupt-sub">{lang === "zh" ? "谁动了？" : "Who moved?"}</p>
-                          {/* the camera stays up until its still is taken (the snap needs the picture on screen) */}
-                          <Viewfinder vf={vf} />
-                        </>
-                      )}
-                      {/* no answer by the deadline: nobody moved, and the table goes on without the holder */}
-                      {it.phase === "judge" && (
-                        <div className={shot ? "rg-pic-timer" : undefined}>
-                          <TimerArc seconds={ROGUE_MS.judge / 1000} running endsAt={it.endsAt} offset={offset} size={48} ticking={false} />
-                        </div>
-                      )}
-                    </div>
-                    <p className="rg-photo-line">{shot ? (lang === "zh" ? "谁动了？" : "Who moved?") : lang === "zh" ? "你的照片" : "Your photo"}</p>
-                  </div>
-                  <SeatPicker exclude={[me]} onPick={(pid) => g("moved", { target: pid })} />
-                  <div className="rg-photo-actions">
-                    <button type="button" className="btn btn-ghost" onClick={() => g("moved", {})}>
-                      {lang === "zh" ? "没人动" : "Nobody moved"}
-                    </button>
-                    {shot && <SavePhoto shot={shot} name={`changle-rogue-${Date.now()}`} />}
-                  </div>
-                </div>
-              ) : (
-                <div className="interrupt-stage">
-                  <div className="rg-photo">
-                    <div className="rg-photo-pic">
-                      <Camera size={44} />
-                      {it.phase === "judge" && <TimerArc seconds={ROGUE_MS.judge / 1000} running endsAt={it.endsAt} offset={offset} size={48} ticking={false} />}
-                    </div>
-                    <p className="rg-photo-line">{lang === "zh" ? `${nameOf(it.by)} 在看照片，谁动了谁${pen.isCustom ? "受罚" : "喝"}` : `${nameOf(it.by)} is checking the photo`}</p>
-                  </div>
-                  {it.phase === "judge" && <p className="hint">{lang === "zh" ? "到点没判，算没人动" : "No call by then: nobody moved"}</p>}
-                </div>
-              )
-            ) : it.by === me ? (
+        {mustTouch && it?.kind === "nose" && (
+          <motion.div key={`nose-${noseAt}`} className="interrupt-layer rgn-nose" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <p className="rgn-shout">{zh ? "摸鼻子！" : "Touch your nose!"}</p>
+            <button
+              type="button"
+              className="rgn-face"
+              aria-label={zh ? "摸鼻子" : "Touch your nose"}
+              onPointerDown={() => {
+                setTouched(noseAt);
+                g("tap");
+                haptic([14, 20, 14]);
+                if (sound) sfx.pop();
+              }}
+              onClick={(e) => e.detail === 0 && (setTouched(noseAt), g("tap"))}
+            >
+              <img src={seatArt(colors[me] ?? 0, "wow")} alt="" draggable={false} />
+              <i />
+            </button>
+            <p className="rgn-small">
+              {zh ? `${nameOf(it.by)} 喊的，最慢的${pen.isCustom ? "受罚" : "喝"}` : `${nameOf(it.by)} called it: the slowest ${pen.isCustom ? "pays" : "drinks"}`}
+            </p>
+            <TimerArc seconds={ROGUE_MS.nose / 1000} running endsAt={it.endsAt} offset={offset} size={56} />
+          </motion.div>
+        )}
+        {it?.kind === "camera" && (
+          <motion.div key={`camera-${it.by}`} className="interrupt-layer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            {freezing ? (
               <div className="interrupt-stage">
-                <Hand size={52} className="rg-wiggle" />
-                <p className={`interrupt-big ${lang === "zh" ? "zh-display" : "en-display"}`}>{lang === "zh" ? "摸鼻子" : "Nose"}</p>
-                <p className="interrupt-sub tabular">
-                  {pen.line(t(`已经摸到 ${it.tapped.length} 个，最慢的喝`, `${it.tapped.length} touched. The slowest drinks.`), t(`已经摸到 ${it.tapped.length} 个，最慢的受罚`, `${it.tapped.length} touched. The slowest takes the penalty.`))}
-                </p>
-                <TimerArc seconds={ROGUE_MS.nose / 1000} running endsAt={it.endsAt} offset={offset} size={72} />
+                {/* the table holds still until the seconds run out; on the holder's phone the camera's picture fills the frame */}
+                <div className="rg-photo">
+                  <div className="rg-photo-pic">
+                    {!live && <p className={`interrupt-big ${zh ? "zh-display" : "en-display"}`}>{zh ? "定格" : "Freeze"}</p>}
+                    {mine && <Viewfinder vf={vf} />}
+                    <div className={live ? "rg-pic-timer" : undefined}>
+                      <TimerArc seconds={ROGUE_MS.freeze / 1000} running endsAt={it.endsAt} offset={offset} size={live ? 48 : 64} ticking={false} />
+                    </div>
+                  </div>
+                  <p className="rg-photo-line">{mine ? (zh ? "对准大家，到点自动拍" : "Point it at everyone. It shoots by itself.") : zh ? `${nameOf(it.by)} 在拍照，别动` : `${nameOf(it.by)} is taking a photo. Don't move.`}</p>
+                </div>
+                {live && <p className="hint">{zh ? "照片只留在你的手机上" : "The photo stays on your phone"}</p>}
               </div>
             ) : (
               <div className="interrupt-stage">
-                <p className="interrupt-sub">{lang === "zh" ? `${nameOf(it.by)} 喊摸鼻子` : `${nameOf(it.by)} says: nose!`}</p>
-                {watching ? null : tapped ? (
-                  <p className={`interrupt-big ${lang === "zh" ? "zh-display" : "en-display"}`}>{lang === "zh" ? "摸到了" : "Got it"}</p>
-                ) : (
-                  <motion.button
-                    type="button"
-                    className="nose-btn"
-                    initial={{ scale: 0.6 }}
-                    animate={{ scale: [1, 1.06, 1] }}
-                    transition={{ duration: 0.5, repeat: Infinity }}
-                    onPointerDown={() => {
-                      if (tapRef.current) return;
-                      tapRef.current = true;
-                      g("tap");
-                      haptic(20);
-                    }}
-                  >
-                    <Hand size={56} />
-                    <span>{lang === "zh" ? "摸鼻子" : "Touch"}</span>
-                  </motion.button>
+                <div className="rg-photo">
+                  <div className="rg-photo-pic">
+                    {mine && shot ? <Snapshot shot={shot} /> : <img className="rg-photo-sub" src={seatArt(colors[it.by] ?? 0, "wow")} alt="" />}
+                    {/* the camera stays up until its still is taken (the snap needs the picture on screen) */}
+                    {mine && !shot && <Viewfinder vf={vf} />}
+                    {/* no answer by the deadline: nobody moved, and the table goes on without the holder */}
+                    {it.phase === "judge" && (
+                      <div className="rg-pic-timer">
+                        <TimerArc seconds={ROGUE_MS.judge / 1000} running endsAt={it.endsAt} offset={offset} size={48} ticking={false} />
+                      </div>
+                    )}
+                  </div>
+                  <p className="rg-photo-line">{mine ? (zh ? "谁动了？" : "Who moved?") : zh ? `${nameOf(it.by)} 在看照片，看谁动了` : `${nameOf(it.by)} is checking who moved`}</p>
+                </div>
+                {mine && (
+                  <>
+                    <Faces people={players.filter((p) => p.id !== me)} colorOf={(id) => colors[id] ?? 0} onPick={(p) => g("moved", { target: p.id })} />
+                    <div className="rg-photo-actions">
+                      <button type="button" className="btn btn-ghost" onClick={() => g("moved", {})}>
+                        {zh ? "没人动" : "Nobody moved"}
+                      </button>
+                      {shot && <SavePhoto shot={shot} name={`changle-rogue-${Date.now()}`} />}
+                    </div>
+                  </>
                 )}
-                <TimerArc seconds={ROGUE_MS.nose / 1000} running endsAt={it.endsAt} offset={offset} size={64} />
               </div>
             )}
           </motion.div>

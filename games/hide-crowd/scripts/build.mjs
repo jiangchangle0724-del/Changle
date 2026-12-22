@@ -34,7 +34,7 @@ await writeFile("dist/client/_headers", ["/hide/art/*", "/hide/fonts/*", "/hide/
 
 // app.html, not index.html: the bare /hide leads to the game's card on changle.ca, which the Worker
 // decides, so no file may answer it first.
-await writeFile(`${out}/app.html`, markFonts(await readFile("src/client/index.html", "utf8")));
+await writeFile(`${out}/app.html`, markFonts(await readFile("src/client/index.html", "utf8")).replace("art/share.jpg", `art/share.jpg?v=${artMarks["share.jpg"]}`));
 const css = async () =>
   markFonts(await readFile("src/client/fonts/fonts.css", "utf8")) + "\n" + (await readFile("src/client/tokens.css", "utf8")) + "\n" + (await readFile("src/client/styles.css", "utf8"));
 await writeFile(`${out}/app.css`, await css());

@@ -1,7 +1,11 @@
 import { Check } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Glass } from "../components/Glass";
+import { ROGUE_MS } from "../data/rogue13";
+import { Drinkers } from "../games/rogueDrinkers";
 import { playPower } from "../games/rogueSounds";
+import { tableColors } from "../online/games/rogueColors";
+import { playersOf } from "../online/players";
 import { t } from "../i18n";
 import { gsap, reduced } from "../lib/anim";
 import { sfx } from "../lib/sfx";
@@ -60,6 +64,11 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   useRoomEvent((e) => {
     if (e.k === "penalty") setQueue((q) => [...q, e].slice(-4));
   });
+  // 流氓十三张: the next player draws without waiting, and the new card takes the screen
+  const deal = room.game?.id === "rogue" ? room.game.left : null;
+  useEffect(() => {
+    if (deal !== null) setQueue([]);
+  }, [deal]);
   const cur = queue[0] ?? null;
   const ref = useRef<HTMLDivElement>(null);
   const [level, setLevel] = useState(1);
@@ -120,6 +129,8 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   const seats = cur.who.map((pid) => room.seats.find((s) => s.id === pid)).filter(Boolean) as SeatView[];
   const done = drank[cur.id] ?? [];
   const mark = custom ? ui("doneMark") : ui("drankMark");
+  // 流氓十三张 shows whoever it landed on, drinking, in place of the glass (as on the phones)
+  const colors = room.playing === "rogue" && !safe ? tableColors(playersOf(room.seats)) : null;
   return (
     <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom && !safe ? "is-custom" : ""}`} ref={ref} role="status">
       <i className="tv-stamp-flash" aria-hidden="true" />
@@ -132,7 +143,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
         ) : (
           seats.map((s) => (
             <span key={s.id} className={`tv-stamp-name ${done.includes(s.id) ? "is-done" : ""}`}>
-              <SeatFace seat={s} size={72} />
+              {!colors && <SeatFace seat={s} size={72} />}
               {s.name}
               {done.includes(s.id) && <Check size={44} strokeWidth={3} aria-label={mark} />}
             </span>
@@ -144,10 +155,16 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
           <span className={`tv-stamp-big ${lang === "zh" && !custom ? "zh-display" : "en-display"}`}>{big}</span>
           {second && <span className="tv-stamp-second">{second}</span>}
         </div>
-        {glass && (
+        {colors ? (
           <div className="tv-stamp-glass">
-            <Glass level={level} size={180} />
+            <Drinkers colors={cur.who.map((id) => colors[id] ?? 0)} mood={custom ? "wow" : "drink"} />
           </div>
+        ) : (
+          glass && (
+            <div className="tv-stamp-glass">
+              <Glass level={level} size={180} />
+            </div>
+          )
         )}
       </div>
       {/* what brought it on (the award, the slice of the wheel), as under the phones' stamp */}
@@ -208,7 +225,8 @@ export function useScreenFx(on: boolean) {
         sfx.shuffle();
         return;
       case "camera":
-        playPower("camera");
+        // (the shutter goes at the end of the freeze, as on the phones: useTableSounds)
+        window.setTimeout(() => playPower("camera"), ROGUE_MS.freeze);
         return;
       case "nose":
         playPower("nose");

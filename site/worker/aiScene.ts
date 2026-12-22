@@ -20,7 +20,7 @@ import { DRESSES, isDress, PLACE_NAMES, PLACES, type Dress, type Place } from ".
 import type { T } from "../src/i18n";
 import { cleanScene, IDEA_CHARS, IDEAS_MOST, MOST_ROLES } from "../src/shared/dramaScene";
 import { BLOCK, FAMILY_BLOCK, type AiEnv, type Answer, type Off } from "./ai";
-import { SAMPLE, SAMPLE_IDEAS } from "./aiSceneSample";
+import { SAMPLE, SAMPLE_4, SAMPLE_4_IDEAS, SAMPLE_IDEAS } from "./aiSceneSample";
 
 /** What a phone asks for. */
 export type SceneAsk = { ideas: string[]; cast: number; level: "all" | "spicy"; family: boolean; lang: "zh" | "en" };
@@ -32,7 +32,7 @@ export type SceneHub = {
 };
 
 /** Longer than it has ever needed; past it, the table plays a scene from the book instead. */
-const LIMIT_MS = 45_000;
+const LIMIT_MS = 55_000;
 
 /** What was asked for, if it makes sense. */
 export function sceneAsk(b: unknown): SceneAsk | null {
@@ -43,9 +43,15 @@ export function sceneAsk(b: unknown): SceneAsk | null {
   return { ideas: (o.ideas as string[]).map((x) => x.trim()), cast: o.cast, level: o.family ? "all" : o.level, family: o.family, lang: o.lang };
 }
 
+/** Never funny here: somebody's pet on the menu. (狗粮 is only sweethearts showing off, and a hot dog is a hot dog.) */
+const PETS = [
+  /[吃炖煮涮烤啃](了|掉|过|的是|的|一|整|只|条|块|口|盘|锅|你家|我家|他家|隔壁|邻居|家){0,4}(泰迪|宠物|小?狗(?!粮)|小?猫(?!粮))|(狗|猫|泰迪|宠物).{0,4}当成.{0,4}(肉|菜|火锅|排骨)/,
+  /\b(eat|eats|ate|eaten|eating|cook|cooks|cooked|cooking|boiled|fried)\s+(up\s+)?((the|a|my|your|our|his|her|their|some|somebody's|neighbou?r'?s)\s+){0,2}(dog|cat|pupp(y|ie)|kitten|pet)s?\b(?! food)/i,
+];
+
 const offLimits = (words: string, family: boolean) => {
   const w = words.normalize("NFKC");
-  return BLOCK.some((re) => re.test(w)) || (family && FAMILY_BLOCK.some((re) => re.test(w)));
+  return BLOCK.some((re) => re.test(w)) || PETS.some((re) => re.test(w)) || (family && FAMILY_BLOCK.some((re) => re.test(w)));
 };
 
 /* ------------------------------------------------------------------ the script it hands in */
@@ -134,15 +140,16 @@ HABIT: the one thing they keep doing: a catchphrase in 「」 (“ ” in Englis
 ROLE 2: (and WEARS, KNOWN, SECRET, HABIT; the same for every role, in the order they speak)`;
   return `What to write
 A script, one thing to a line, each line starting with the word it starts with below. Nothing before it, nothing
-after it, no other lines, no markdown. Whatever the players read is in Chinese, then " || ", then in English.
+after it, no other lines, no markdown, no remarks on your own writing. Whatever the players read is in Chinese,
+then " || ", then in English: always both, whichever language the table is in.
 
 STORY: your notes, a few words: how the ideas become one situation, and what really happened
 CLUES: your notes: ${solo ? "for each of the three secrets, something about the actor that points to it" : "for each role in turn, something everyone can see that makes them look guilty → the embarrassing thing that really explains it"}
 GAG: your notes: the running joke, and how it pays off in step 4
-TITLE: the show's name, like a headline that makes people laugh: at most 12 characters in Chinese, 6 words in English
+TITLE: the show's name, like a headline that makes people laugh, short enough for a poster
 SETUP: what everybody in the room hears first: where we are, what has just happened, what nobody can explain
 CULPRIT: ${solo ? "what the audience is after: 家长的秘密 || The parent's secret" : "what to call whoever did it: 换致辞的人 || The speech switcher"}
-QUESTION: the audience's question when they vote
+QUESTION: the audience's question when they vote${solo ? "" : ", asking who: 稿子是谁换的？ || Who swapped the speech?"}
 ${solo ? `REAL: what they are really hiding, a few words
 OTHER 1: another thing they might be hiding
 OTHER 2: and another
@@ -244,8 +251,9 @@ const VOICE = `How it should sound
 - SETUP: two sentences, at most 70 characters in Chinese. SECRET, DEED: at most 60. TWIST, STEP: at most 45.
   HABIT, SLIP: at most 40. KNOWN: at most 14. Role names: at most 5 characters, all different.
 
-Never: anything sexual, bloody or frightening; weapons, drugs, self-harm; mocking anyone's body, age,
-illness, accent, race, nationality, religion or orientation; politics; a real public figure, a real company's
+Never: anything sexual, bloody or frightening; weapons, drugs, self-harm; a hair harmed on anybody's head, or on any
+animal's (nobody ever eats a pet, not even as a joke or by mistake); mocking anyone's body, age, illness, accent, race,
+nationality, religion or orientation, or a stereotype of any of them; politics; a real public figure, a real company's
 misdeeds, or anyone who might be at the table. If an idea names a real person, write an invented one in the
 same job. If an idea can't be used decently, use what is harmless about it.`;
 
@@ -269,17 +277,23 @@ How a scene works
   makes everything worse, settles nothing, and turns the scene on its head. 3: they have to deal with the twist
   together, at once, and do it badly. 4: the last round: an oath, a dare, a pose, everyone's final word.
 - The lines are ONE conversation, round and round the roles in their order. What a role SAYS answers what they have
-  just been asked, before anything else; then they ASK the next to speak, calling them by the role's name: 安保员，…… /
-  Guard, .... So whoever is asked is always the one who speaks next, and the last role of a step asks the first, who
+  just been asked, before anything else; then they ASK the next to speak, calling them what that person would call
+  them. So whoever is asked is always the one who speaks next, and the last role of a step asks the first, who
   answers as the next step begins (in step 3 they react to the twist instead). Read it back: wherever a line doesn't
-  answer the question just before it, write that line again.
-- The slips work whichever role turns out to be the culprit.
+  answer the question just before it, write that line again. Nobody is left out of a step.
+- Step 3 is about YOUR twist, and step 4 ends on a dare of your own, something the whole room can do on the spot.
+- The slips work whichever role turns out to be the culprit: they name nobody.
 
 ${layout(false)}
 
-One that works, for {"ideas":${JSON.stringify(SAMPLE_IDEAS)},"actors":3}. Learn its rhythm; take none of its story, roles,
-catchphrases or wording:
+Two that work. Learn their rhythm; take nothing else from them: not the story, the roles, the twist, the ending,
+the catchphrases or the wording.
+
+For {"ideas":${JSON.stringify(SAMPLE_IDEAS)},"actors":3}:
 ${scriptOf(SAMPLE)}
+
+For {"ideas":${JSON.stringify(SAMPLE_4_IDEAS)},"actors":4}:
+${scriptOf(SAMPLE_4)}
 
 ${VOICE}`;
 
@@ -308,10 +322,18 @@ ${VOICE}`;
 /** What was wrong with it: a part missing, two roles the same, half in one language, or something off limits. */
 export type Fault = "form" | "same" | "language" | "words";
 
-/** For a gap of one or two: what somebody says who has nothing to say, asks who has nothing to ask, and does. */
+/** For a gap or two: what somebody says who has nothing to say, asks who has nothing to ask, and does. */
 const SPARE = {
-  say: { zh: "（张了张嘴）我……我没什么好说的！", en: "(opens and closes mouth) I... I've got nothing to say!" },
-  ask: { zh: "你呢？你怎么说？", en: "What about you? Well?" },
+  say: [
+    { zh: "（使劲摇头）别看我！真不是我！", en: "(shakes head hard) Don't look at me! It wasn't me!" },
+    { zh: "我……我先喝口水，你们接着说！", en: "I... need some water. You all carry on!" },
+    { zh: "（张了张嘴）我没什么好说的！", en: "(opens mouth, closes it) No comment!" },
+  ],
+  ask: [
+    { zh: "你呢？你怎么说？", en: "What about you? Well?" },
+    { zh: "看我干嘛？该你说了！", en: "What are you looking at? Your turn!" },
+    { zh: "要不，你先说？", en: "How about you go first?" },
+  ],
   habit: { zh: "说话前先看大家一眼", en: "Look round at everyone before you speak" },
   slips: [
     { zh: "第二步说话的时候，飞快看一眼门口。", en: "In step 2, sneak a look at the door while you talk." },
@@ -320,18 +342,41 @@ const SPARE = {
 };
 /** How many gaps are filled in like that. A scene with more has to be written again. */
 const MOST_GAPS = 3;
+const HAN = /[㐀-鿿]/;
 
-/** A script → a scene the room can play (`gaps`: what had to be filled), or what's wrong with it. */
-export function checkedScene(o: Script, ask: SceneAsk): { scene: DramaScene; gaps: string[] } | { fault: Fault; why: string } {
+/** The title is the biggest thing on every screen: no remarks after it, and in Chinese it is in Chinese. */
+function titleOf(o: Script): T | undefined {
+  const t = o.texts.TITLE;
+  if (!t) return undefined;
+  const bare = (x: string) => x.replace(/\s*[（(【[][^）)】\]]*[）)】\]]?\s*$/, "").trim();
+  const zh = bare(t.zh);
+  const en = bare(t.en);
+  const ask = o.texts.QUESTION?.zh ?? "";
+  return { zh: HAN.test(zh) ? zh : HAN.test(ask) && Array.from(ask).length <= 14 ? ask : zh || en, en: en || zh };
+}
+
+/** Whether an innocent's secret is the crime itself, told over again: the two share a good few characters in a row. */
+function sameStory(secret: T, deed: T | undefined): boolean {
+  const a = Array.from(secret.zh.replace(/[^㐀-鿿]/g, ""));
+  const b = (deed?.zh ?? "").replace(/[^㐀-鿿]/g, "");
+  return a.some((_, i) => i + 6 <= a.length && b.includes(a.slice(i, i + 6).join("")));
+}
+
+/**
+ * A script → a scene the room can play (`gaps`: what had to be filled), or what's wrong with it. `last`: there
+ * won't be another try, so a scene that's whole in the table's own language will do.
+ */
+export function checkedScene(o: Script, ask: SceneAsk, last = false): { scene: DramaScene; gaps: string[] } | { fault: Fault; why: string } {
   const bad = (fault: Fault, why: string) => ({ fault, why });
   const solo = ask.cast === 1;
   const roles = o.roles.slice(0, ask.cast);
   if (roles.length < ask.cast) return bad("form", `roles ${roles.length}`);
   if (new Set(roles.map((r) => r.name.zh)).size !== ask.cast) return bad("same", roles.map((r) => r.name.zh).join(","));
+  // (somebody left out of a step is one gap, though they neither say nor ask anything)
   const gaps: string[] = [];
   const or = (x: T | null | undefined, where: string, spare: T | null) => {
     if (x) return x;
-    gaps.push(where);
+    if (gaps[gaps.length - 1] !== where) gaps.push(where);
     return spare;
   };
   const seatOf = (name: string) => roles.findIndex((r) => !!name && (name === r.name.zh || name.toLowerCase() === r.name.en.toLowerCase()));
@@ -347,19 +392,23 @@ export function checkedScene(o: Script, ask: SceneAsk): { scene: DramaScene; gap
         const t = lines[j];
         const last = solo || (k === STEPS - 1 && j === ask.cast - 1);
         const to = seatOf(t?.to ?? "");
-        return { say: or(t?.say, `${k + 1}.${j + 1} says`, SPARE.say), ask: or(t?.ask, `${k + 1}.${j + 1} asks`, SPARE.ask), to: to >= 0 && to !== j ? to : last ? -1 : (j + 1) % ask.cast };
+        const at = `${k + 1}.${j + 1}`;
+        return { say: or(t?.say, at, SPARE.say[(k + j) % 3]), ask: or(t?.ask, at, SPARE.ask[(k + j) % 3]), to: to >= 0 && to !== j ? to : last ? -1 : (j + 1) % ask.cast };
       }),
     };
   });
+  // (what gives the crime away is left out, and the room finds something else for them to hide)
+  const secretOf = (x: Role) => (x.secret && !sameStory(x.secret, o.texts.DEED) ? x.secret : null);
+  const slip = (x: T | undefined) => (x && !roles.some((r) => x.zh.includes(r.name.zh)) ? x : null);
   const place = Object.prototype.hasOwnProperty.call(PLACES, o.words.PLACE ?? "") ? PLACES[o.words.PLACE as Place] : undefined;
   const r = cleanScene({
-    title: o.texts.TITLE,
+    title: titleOf(o),
     setup: o.texts.SETUP,
     kind: o.words.KIND,
     level: ask.level,
     diff: "easy",
     // (a secret or a twist nobody wrote: the room finds one, as it does for a scene a player wrote)
-    roles: roles.map((x, j) => ({ name: x.name, brief: x.brief, alibi: solo ? "" : or(x.secret, `${j + 1} secret`, null), dress: x.dress })),
+    roles: roles.map((x, j) => ({ name: x.name, brief: x.brief, alibi: solo ? "" : or(secretOf(x), `${j + 1} secret`, null), dress: x.dress })),
     culprit: o.texts.CULPRIT,
     culpritCard: o.texts.DEED,
     ask: o.texts.QUESTION,
@@ -369,7 +418,7 @@ export function checkedScene(o: Script, ask: SceneAsk): { scene: DramaScene; gap
     lines: {
       beats: steps.map((x) => x.beat),
       roles: roles.map((x, j) => ({ trait: or(x.habit, `${j + 1} habit`, SPARE.habit), steps: steps.map((k) => k.lines[j]) })),
-      culprit: [or(o.texts["SLIP 2"], "slip 2", SPARE.slips[0]), or(o.texts["SLIP 3"], "slip 3", SPARE.slips[1])],
+      culprit: [or(solo ? o.texts["SLIP 2"] : slip(o.texts["SLIP 2"]), "slip 2", SPARE.slips[0]), or(solo ? o.texts["SLIP 3"] : slip(o.texts["SLIP 3"]), "slip 3", SPARE.slips[1])],
     },
   });
   if ("error" in r) return bad("form", r.error);
@@ -385,11 +434,12 @@ export function checkedScene(o: Script, ask: SceneAsk): { scene: DramaScene; gap
   };
   walk(s);
   // both languages, each its own (a bare LOL in the Chinese is fine, and a dish's own name in the English; more isn't)
-  const han = /[㐀-鿿]/;
   const texts = all.filter((t) => t.zh || t.en);
-  const noZh = texts.filter((t) => !han.test(t.zh)).length;
-  const noEn = texts.filter((t) => han.test(t.en)).length;
-  if (!han.test(s.setup.zh) || han.test(s.setup.en) || noZh > 3 || noEn > 2) return bad("language", `zh ${noZh}, en ${noEn}`);
+  const noZh = texts.filter((t) => !HAN.test(t.zh)).length;
+  const noEn = texts.filter((t) => HAN.test(t.en)).length;
+  const zhGood = HAN.test(s.setup.zh) && noZh <= 3;
+  const enGood = !HAN.test(s.setup.en) && noEn <= 2;
+  if (!(zhGood && enGood) && !(last && (ask.lang === "zh" ? zhGood : enGood))) return bad("language", `zh ${noZh}, en ${noEn}`);
   if (offLimits(texts.map((t) => `${t.zh} ${t.en}`).join("\n"), ask.family)) return bad("words", "");
   return { scene: s, gaps };
 }
@@ -416,9 +466,10 @@ function reader(tell: Tell, ask: SceneAsk) {
   return (soFar: string) => {
     // (the last line may still be going)
     const s = readScript(soFar.slice(0, soFar.lastIndexOf("\n") + 1));
-    if (!title && s.texts.TITLE) {
+    // (once the question is there too: the title may need it)
+    if (!title && s.texts.TITLE && s.texts.QUESTION) {
       title = true;
-      const t = short(s.texts.TITLE);
+      const t = short(titleOf(s));
       if (t) tell({ title: t });
     }
     // (a role is cast once we know what they wear)
@@ -431,6 +482,14 @@ function reader(tell: Tell, ask: SceneAsk) {
     if (said > lines) tell({ lines: (lines = said) });
   };
 }
+
+/** What's easily forgotten, last thing before it writes. */
+const order = ({ cast, lang }: SceneAsk) =>
+  `${
+    cast === 1
+      ? "One actor: ROLE 1 SAYS and ASKS once in every step."
+      : `${cast} actors, ROLE 1 to ROLE ${cast}. In every one of the four steps all ${cast} of them speak, once each and in that order: ${cast * STEPS} SAYS lines in all, each with its ASKS. Nobody's SECRET is the DEED, or a way of doing it.`
+  } A story of your own, with nothing from the example${cast === 1 ? "" : "s"} in it. Every line is written twice, 中文 || English${lang === "en" ? ": Chinese characters first, even at an English table (somebody's phone is in Chinese), never the English twice" : ""}.`;
 
 /** One go at it: the script as far as it got, and what it cost. */
 async function write(env: SceneEnv, ask: SceneAsk, tell: Tell, signal: AbortSignal): Promise<{ script: Script; usage: Answer["usage"]; failed?: boolean; cut?: boolean }> {
@@ -447,7 +506,7 @@ async function write(env: SceneEnv, ask: SceneAsk, tell: Tell, signal: AbortSign
       // (its notes come first in the script, where the table can see that it has begun)
       thinking: { type: "disabled" },
       system: [{ type: "text", text: ask.cast === 1 ? SOLO : ENSEMBLE, cache_control: { type: "ephemeral" } }],
-      messages: [{ role: "user", content: JSON.stringify({ ideas: ask.ideas, actors: ask.cast, level: ask.level, family: ask.family, table: ask.lang === "zh" ? "Chinese" : "English" }) }],
+      messages: [{ role: "user", content: `${JSON.stringify({ ideas: ask.ideas, actors: ask.cast, level: ask.level, family: ask.family, table: ask.lang === "zh" ? "Chinese" : "English" })}\n${order(ask)}` }],
     }),
   });
   if (!res.ok || !res.body) return { script: none, usage, failed: true };
@@ -538,7 +597,7 @@ export async function aiScene(body: unknown, env: SceneEnv, hub: SceneHub, who: 
           const r = await write(env, ask, tell, stop);
           usage.push(r.usage);
           if (r.failed) break;
-          const c = checkedScene(r.script, ask);
+          const c = checkedScene(r.script, ask, go === 1);
           if ("scene" in c) scene = c.scene;
           else wrong = r.cut ? { ...c, why: `cut off: ${c.why}` } : c;
           if ("scene" in c && c.gaps.length) tell({ gaps: c.gaps });

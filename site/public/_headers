@@ -18,6 +18,8 @@
   Cache-Control: public, max-age=86400
 /split/*
   X-Robots-Tag: noindex
+/split-in/*
+  X-Robots-Tag: noindex
 /.well-known/security.txt
   Content-Type: text/plain; charset=utf-8
 /*
@@ -29,4 +31,4 @@
   Strict-Transport-Security: max-age=63072000; includeSubDomains
   Cross-Origin-Resource-Policy: same-site
   Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), gyroscope=(self), accelerometer=(self), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), gyroscope=(self), accelerometer=(self), payment=(), usb=(), serial=(), hid=(), midi=(), browsing-topics=()

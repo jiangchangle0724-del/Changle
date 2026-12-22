@@ -134,6 +134,9 @@ export function dateText(at: number): string {
   return new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
 }
 
+/** The time of day alone, where the day is already said. */
+export const timeText = (at: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
+
 /** Sentences one after another, as the page's language writes them: in Chinese with nothing between, in English with a space. */
 export const sentences = (...said: string[]): string => said.join(getLang() === "zh" ? "" : " ");
 
@@ -170,8 +173,9 @@ export function Note({ tone = "plain", quiet = false, children }: { tone?: "plai
 
 export type Sync = "working" | "done" | "offline" | { pending: number } | { why: string };
 
-/** A device's calendar day, without converting it to UTC. */
-export const todayHere = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** The day a moment was, on this device's calendar (without converting it to UTC). */
+export const dayHere = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const todayHere = (): string => dayHere(Date.now());
 
 /** Hand a file made on this device to the browser, then release its temporary URL. */
 export function downloadText(text: string, name: string, type: string): void {
@@ -215,6 +219,9 @@ const SYNC_WHY: Record<Exclude<Trouble, "offline"> | "device", Key> = {
 
 /** 所有同步屏幕通往同一处恢复入口。 All syncing screens use the same recovery destination. */
 export const SyncRecovery = createContext<(() => void) | null>(null);
+/** The places an answer leads to (Ask.tsx), which can be asked for on more than one screen. */
+export type WayTo = "worth" | "coming" | "budgets" | "goals";
+export const WaysTo = createContext<(place: WayTo) => void>(() => {});
 
 export function SyncLine({ sync, recovery = false, open = false }: { sync: Sync; recovery?: boolean; open?: boolean }) {
   const resolve = useContext(SyncRecovery);

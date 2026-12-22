@@ -32,11 +32,13 @@ import { GROUPS as DRAMA_GROUPS, PK_LINES as DRAMA_PK_LINES, PK_STYLES as DRAMA_
 import { HOT_SCENES as DRAMA_HOT } from "../src/data/dramaHot";
 import { castSize as dramaCastSize, MAX_CAST as DRAMA_MAX_CAST, sceneSizes as dramaSizes } from "../src/shared/engine/games/drama";
 import { cueAt as dramaCueAt, cuePlan as dramaCuePlan, FREE_MS as DRAMA_FREE_MS, STEPS as DRAMA_STEPS, TURN_MS as DRAMA_TURN_MS } from "../src/shared/dramaCue";
+import { openBook as openDramaBook } from "../src/party/drama/book";
 import { askedOf as dramaAskedOf, bitsMs as dramaBitsMs, bitsOf as dramaBitsOf, cueOf as dramaCueOf, liveCue as dramaLiveCue, nextTurn as dramaNextTurn } from "../src/party/drama/cues";
 import { FIRST_TIME_TIPS as DRAMA_TIPS, GENERIC_BEATS as DRAMA_GENERIC_BEATS, GUIDES as DRAMA_GUIDES, roleGuide as dramaRoleGuide } from "../src/data/dramaGuide";
 import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NAME as DRAMA_CSET_NAME } from "../src/data/dramaClassics";
 import { DRAWN_ART as DRAMA_DRAWN_ART } from "../src/data/dramaArt";
 import { INNOCENT as DRAMA_INNOCENT, SCRIPTS as DRAMA_SCRIPTS } from "../src/data/dramaScripts";
+import { SCRIPTED as DRAMA_SCRIPTED } from "../src/data/dramaScriptIds";
 import { READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
 import { CLASSIC_MOOD as DRAMA_CLASSIC_MOOD, MOODS as DRAMA_MOODS, READ_MOOD as DRAMA_READ_MOOD, SCENE_MOOD as DRAMA_SCENE_MOOD } from "../src/data/dramaMusic";
 import { actPiece as dramaActPiece, compose as dramaCompose, seedOf as dramaSeedOf, THEME as DRAMA_THEME } from "../src/party/drama/compose";
@@ -48,11 +50,12 @@ import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_
 import { awardsOf, deal, fillWho, fold, hasWho, leftIn, pickWho } from "../src/shared/prompts";
 import { guessMatches } from "../src/data/postit";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
-import { RANKS as ROGUE_RANKS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
+import { RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
 import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
+import { SHOW as WHEEL_SHOW } from "../src/shared/wheelSpin";
 import { SONG_ROWS } from "../src/data/songs";
 import { CAT_BIT, decoysFor, DEFAULT_POOL, fourTitles, fromRow, inPool, moodOf, pickSong, poolSize, samePool, singersOf } from "../src/shared/songs";
 import { SPECIALS } from "../src/data/songPools";
@@ -62,7 +65,7 @@ import { LC_AWAY_MS } from "../src/shared/engine/games/lastcard";
 import { DRAW_WORDS } from "../src/data/drawGuess";
 import { INK_NAMES } from "../src/components/plateLabels";
 import { ADULT_PAIRS, WORD_PAIRS } from "../src/data/undercover";
-import { sameWord, saysWord } from "../src/shared/engine/games/undercover";
+import { PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
 import { drawMatches, drawNear } from "../src/shared/engine/games/draw";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
 import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "../src/online/games/drawHint";
@@ -103,6 +106,11 @@ function setup(n: number) {
   return { eng, ids, act, g, view, advance, events, pens };
 }
 
+/** 命运转盘: the wheel stops, shows what it stopped on, and what that means begins. */
+function wheelLands(t: ReturnType<typeof setup>) {
+  t.advance(t.view<Extract<GameView, { id: "wheel" }>>("p0").revealAt - clock + WHEEL_SHOW + 20);
+}
+
 function test(name: string, fn: () => void) {
   const before = failures;
   try {
@@ -113,6 +121,9 @@ function test(name: string, fn: () => void) {
   }
   console.log(`${failures === before ? "ok  " : "FAIL"} ${name}`);
 }
+
+// (a phone opens 戏精大赏's book once it's in: here it's open from the start)
+await openDramaBook();
 
 test("room basics: join, errors, host transfer, kick", () => {
   const t = setup(3);
@@ -518,6 +529,9 @@ test("rogue: draw cycle, grab collision, nose, sevens", () => {
         break;
       case "grab": {
         const next = v.grab!.next;
+        t.g(t.ids.find((id) => v.grab!.claimed[id] === undefined)!, "grab", { n: next });
+        ok(t.view<Extract<GameView, { id: "rogue" }>>("p0").grab!.next === next, "the number isn't open yet: the table is still reading the card");
+        t.advance(ROGUE_MS.ready);
         const free = t.ids.filter((id) => v.grab!.claimed[id] === undefined);
         t.g(free[0], "grab", { n: next });
         clock += 100;
@@ -857,6 +871,8 @@ test("undercover: words private, vote, win", () => {
   ok(r.phase === "reveal" && r.out?.pid === ucId && r.out.role === "uc", "undercover voted out");
   ok(r.winner === "civ", "civilians win");
   t.g("p0", "next");
+  ok(!t.pens().length, "the end screen first");
+  t.advance(PAY_MS);
   ok(t.pens().some((p) => p.who.includes(ucId)), "loser drinks");
   ok(t.view<Extract<GameView, { id: "undercover" }>>(civId).roles !== null, "roles revealed at end");
 });
@@ -1059,6 +1075,7 @@ ucTest("undercover: the number of undercovers follows the table until the host s
   const hostNow = t2.eng.d.host;
   const end = t2.view<V>(hostNow);
   ok(end.phase === "end" && end.winner === "civ" && end.out === null && end.roles !== null && end.pair !== null, `the undercover left: civilians win on the spot (${end.phase}, ${end.winner}, out ${JSON.stringify(end.out)})`);
+  t2.advance(PAY_MS);
   ok(t2.pens().length === pensBefore, "nobody left at the table loses, so no penalty");
   ok(t2.eng.d.timers.every((x) => x.key !== "g:talk" && x.key !== "g:vote"), `the talk timer is gone (${t2.eng.d.timers.map((x) => x.key).join(",") || "none"})`);
   t2.g(hostNow, "again");
@@ -1076,6 +1093,7 @@ ucTest("undercover: the number of undercovers follows the table until the host s
   t3.act(civs[1], { a: "leave" });
   const v3 = t3.view<V>(t3.eng.d.host);
   ok(v3.phase === "end" && v3.winner === "uc" && v3.out === null, `two gone, one each side: the undercover wins now (${v3.phase}, ${v3.winner})`);
+  t3.advance(PAY_MS);
   const pen = t3.pens().at(-1);
   ok(!!pen && pen.who.length === 1 && pen.who[0] === civs[2], `the civilian still at the table drinks (${JSON.stringify(pen?.who)})`);
 
@@ -1196,6 +1214,7 @@ ucTest("undercover: what other tables taught us (the blank never opens, ties go 
   ok(v3.guess?.right === true && v3.winner === "blank", "the host counts it: the blank wins");
   const pensBefore = t3.pens().length;
   t3.g("p0", "next");
+  t3.advance(PAY_MS);
   const pen = t3.pens().at(-1)!;
   ok(t3.pens().length === pensBefore + 1 && pen.who.length === 6 && !pen.who.includes(blank), `everyone but the blank drinks (${pen.who})`);
 
@@ -1219,7 +1238,7 @@ ucTest("undercover: what other tables taught us (the blank never opens, ties go 
   t5.g("p0", "force", { phase: "talk" });
   const blank5 = t5.ids.find((id) => st(t5).roles[id] === "blank")!;
   for (const id of t5.ids) t5.g(id, "vote", { target: id === blank5 ? t5.ids.find((x) => x !== blank5)! : blank5 });
-  t5.advance(46_000);
+  t5.advance(51_000);
   const v5 = t5.view<V>("p0");
   ok(v5.phase === "reveal" && v5.guess?.right === false && v5.guess.text === "", `no guess in time: a miss (${v5.phase})`);
 
@@ -2051,7 +2070,7 @@ test("dice + wheel", () => {
   t.act("p0", { a: "start", game: "wheel" });
   t.act("p0", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
   ok(t.view<Extract<GameView, { id: "wheel" }>>("p1").phase === "spinning", "wheel spinning");
-  t.advance(2500);
+  wheelLands(t);
   const last = t.pens().slice(-1)[0];
   ok(last && last.kind === "everyone" && last.who.length === 3, "everyone drinks slice");
 });
@@ -2065,12 +2084,12 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   const wv = () => one.view<V<"wheel">>("p0");
   const pick = wv().slices.findIndex((x) => x.id === "pick");
   one.act("p0", { a: "spin", scope: "wheel", index: pick, delta: 720, duration: 1 });
-  one.advance(1500);
+  wheelLands(one);
   ok(wv().phase === "result" && one.pens().slice(-1)[0]?.who.join() === "p0", `wheel alone: pick one is the spinner's sip (${wv().phase})`);
   one.g("p0", "next");
   const nb = wv().slices.findIndex((x) => x.id === "neighbors");
   one.act("p0", { a: "spin", scope: "wheel", index: nb, delta: 720, duration: 1 });
-  one.advance(1500);
+  wheelLands(one);
   ok(wv().phase === "result" && one.pens().slice(-1)[0]?.who.join() === "p0", "wheel alone: neighbours is the spinner's sip");
 
   // the host rewords 喝一杯 and 真心话: the words change, what the slices do doesn't
@@ -2082,20 +2101,20 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   const full = v().slices.findIndex((x) => x.id === "full");
   ok(full >= 0 && v().slices[full].kind === "drink" && v().slices[full].label.zh === "喝一杯啤酒", "wheel: the reworded glass keeps its id and kind");
   t.act("p0", { a: "spin", scope: "wheel", index: full, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   const glass = t.pens().slice(-1)[0];
   ok(glass?.kind === "full" && glass.who.join() === "p0" && glass.note?.zh === "喝一杯啤酒", `wheel: 喝一杯啤酒 still costs the glass, in the table's words (${glass?.kind} ${glass?.note?.zh})`);
   t.g("p0", "next");
   const truth = v().slices.findIndex((x) => x.id === "truth");
   t.act("p1", { a: "spin", scope: "wheel", index: truth, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   ok(v().phase === "prompt" && v().promptKind === "truth" && !!v().prompt, "wheel: 说实话 still deals a truth card");
   t.g("p1", "done");
   t.g("p1", "next");
 
   // 重置 while a result is on the screen: back to the spin, not an empty result
   t.act("p2", { a: "spin", scope: "wheel", index: 0, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   ok(v().phase === "result", "wheel: a sip shows as a result");
   t.g("p0", "reset");
   ok(v().phase === "spin" && v().result === null && v().turn === "p2" && v().slices[1].label.zh === "喝一杯", `wheel: reset mid-result goes back to p2's spin (${v().phase})`);
@@ -2110,7 +2129,7 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   const spicyDares = new Set(DARES.filter((p) => p.heat === 2).map((p) => p.zh));
   for (let n = 0; n < 4; n++) {
     t.act("p2", { a: "spin", scope: "wheel", index: dare, delta: 720, duration: 1 });
-    t.advance(1500);
+    wheelLands(t);
     ok(v().phase === "prompt" && !!v().prompt && spicyDares.has(v().prompt!.zh), `wheel: spicy deals a spicy dare (${v().prompt?.zh})`);
     t.g("p2", "done");
     t.g("p2", "next");
@@ -2122,7 +2141,7 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   t.g("p0", "slices", { slices: [...v().slices, { id: "task", kind: "custom", label: { zh: "学猫叫三声", en: "Meow three times" } }] });
   const task = v().slices.findIndex((x) => x.id === "task");
   t.act("p2", { a: "spin", scope: "wheel", index: task, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   const said = t.pens().slice(-1)[0];
   ok(task >= 0 && said?.say?.zh === "学猫叫三声" && said.who.join() === "p2" && !said.note, `wheel: a written slice lands as its own words (${said?.say?.zh})`);
   seed = diceWere;
@@ -5467,6 +5486,7 @@ test("drama: 新手 scripts: one per role, four steps each, both languages, shor
   const cjk = /[一-鿿]/;
   const fine = (x: { zh: string; en: string }, most: number) => !!x.zh.trim() && !!x.en.trim() && cjk.test(x.zh) && !cjk.test(x.en) && [...x.zh].length <= most && x.en.length <= most * 3;
   const ids = Object.keys(DRAMA_SCRIPTS);
+  ok([...DRAMA_SCRIPTED].sort().join() === [...ids].sort().join(), "dramaScriptIds.ts lists the scenes with lines, no more and no fewer");
   ok(ids.length >= 10, `${ids.length} scenes have a 新手 script`);
   ok(DRAMA_INNOCENT.length === 2 && DRAMA_INNOCENT.every((x) => fine(x, 60)), "and two things for everyone innocent, in both languages");
   for (const id of ids) {
@@ -8192,14 +8212,14 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   w.act("p0", { a: "penalty", text: PEN });
   w.act("p0", { a: "start", game: "wheel" });
   w.act("p0", { a: "spin", scope: "wheel", index: 0, delta: 900, duration: 2 }); // "sip"
-  w.advance(2500);
+  wheelLands(w);
   let last = w.pens().slice(-1)[0];
-  ok(last?.kind === "sip" && last.note?.zh === "自己罚" && last.note.en === "You", `a sip slice is "you take the penalty" (${last?.note?.zh})`);
+  ok(last?.kind === "sip" && last.who.join() === "p0" && !last.note, `a sip slice is the spinner's penalty, and the stamp needs no more words (${last?.note?.zh})`);
   w.g("p0", "next");
   w.act("p1", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
-  w.advance(2500);
+  wheelLands(w);
   last = w.pens().slice(-1)[0];
-  ok(last?.kind === "everyone" && last.note?.zh === "全桌罚", `the whole table slice (${last?.note?.zh})`);
+  ok(last?.kind === "everyone" && !!last.note && !drinks(last.note), `the whole table slice (${last?.note?.zh})`);
   ok(w.view<V<"wheel">>("p0").slices[0].label.zh === "喝一口", "the slices themselves are kept: each phone words them");
 
   // rogue: the card's title, the bathroom pass and the buddy
@@ -8209,7 +8229,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   const rs = r.eng.d.game!.s as { deck: number[]; holders: Record<string, string> };
   rs.deck.push(8); // the nine of spades, "drink yourself"
   r.g("p0", "draw");
-  r.advance(1200);
+  r.advance(ROGUE_MS.told + 100);
   ok(r.pens().slice(-1)[0]?.note?.zh === "自罚", `a nine is 自罚 (${r.pens().slice(-1)[0]?.note?.zh})`);
   r.g("p1", "wc");
   ok(r.pens().slice(-1)[0]?.note?.zh === "没有 WC 票：先受罚再去", "no bathroom pass: penalty first");
@@ -8268,8 +8288,8 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   const plain = setup(3);
   plain.act("p0", { a: "start", game: "wheel" });
   plain.act("p0", { a: "spin", scope: "wheel", index: 0, delta: 900, duration: 2 });
-  plain.advance(2500);
-  ok(plain.pens().slice(-1)[0]?.note?.zh === "喝一口", "drinking table: a sip");
+  wheelLands(plain);
+  ok(plain.pens().slice(-1)[0]?.kind === "sip", "drinking table: a sip");
   plain.act("p0", { a: "start", game: "rogue" });
   plain.g("p1", "wc");
   ok(plain.pens().slice(-1)[0]?.note?.zh === "没有 WC 票：先喝再去", "drinking table: drink first");
@@ -8361,7 +8381,7 @@ test("just watching: the players are the ring and every list; a watcher is never
   t.act("p0", { a: "start", game: "wheel" });
   const slot = t.view<V<"wheel">>("p0").slices.findIndex((x) => x.id === "pick");
   t.act("p0", { a: "spin", scope: "wheel", index: slot, delta: 720, duration: 1 });
-  t.advance(1500);
+  wheelLands(t);
   ok(slot >= 0 && t.view<V<"wheel">>("p0").phase === "pick", "wheel: landed on pick someone");
   const p1Before = pensFor("p1");
   t.g("p0", "pick", { target: "p2" });
@@ -9070,7 +9090,7 @@ test("rogue: the camera and the nose wait while a timed round is on", () => {
   t.g("p2", "camera");
   t.g("p3", "nose");
   ok(rv().interrupt === null, "neither the camera nor the nose goes off during it");
-  t.advance(16000);
+  t.advance(16000 + ROGUE_MS.ready);
   ok(rv().phase === "done", "the round ends on its own clock");
   t.g("p2", "camera");
   ok(rv().interrupt?.kind === "camera", "now the camera works");
@@ -9138,6 +9158,7 @@ test("rogue: sevens never starts on a seven; a phone that is away sits out the g
   u.g(d, "draw");
   const free = u.ids.filter((id) => id !== d && id !== "p3");
   const before = u.pens().length;
+  u.advance(ROGUE_MS.ready);
   u.g(free[0], "grab", { n: 2 });
   u.advance(1000);
   const last = u.pens().slice(before)[0];
@@ -9270,6 +9291,64 @@ test("rogue: 牌谱和剩牌 (Steve, 11-26): the deck's log says who drew each c
   ok(rv().deck === 2, "the night's second deck");
 });
 
+test("rogue: the next player draws straight on; the host moves people to where they sit; a new deck is shuffled first, and last deck's king wears the crown (Dec 22)", () => {
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "rogue" });
+  const s = t.eng.d.game!.s as { deck: number[]; phase: string; tally: Record<string, number> };
+  const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  const last = () => t.pens().slice(-1)[0];
+  ok(rv().order!.join() === "p0,p1,p2,p3", "they sit as they joined");
+  t.g("p1", "seat", { a: "p1", b: "p3" });
+  ok(rv().order!.join() === "p0,p1,p2,p3", "a guest moves nobody");
+  t.g("p0", "seat", { a: "p1", b: "p3" });
+  t.g("p0", "seat", { a: "p0", b: "p9" });
+  ok(rv().order!.join() === "p0,p3,p2,p1" && rv().turn === "p0", `the host has p1 and p3 change places (${rv().order})`);
+  t.g("p0", "seat", { a: "p0", b: "p2" });
+  ok(rv().order!.join() === "p2,p3,p0,p1" && rv().turn === "p2", "whoever sits first draws first");
+  // the right-hand card goes to whoever sits there now, not to whoever joined next
+  s.deck.push(11); // the queen of spades: right
+  t.g("p2", "draw");
+  t.advance(ROGUE_MS.told - 200);
+  const waited = t.pens().length;
+  t.advance(300);
+  ok(waited === 0 && last()?.who.join() === "p3", `the queen lands on the right-hand neighbour, once the table has read the card (${last()?.who})`);
+  t.g("p0", "seat", { a: "p0", b: "p3" });
+  ok(rv().order!.join() === "p2,p3,p0,p1", "no moving once a card is out");
+  // done: the next player just draws; anyone else can't
+  s.deck.push(10); // the jack of spades: left
+  t.g("p1", "draw");
+  ok(rv().phase === "done" && rv().drawer === "p2", "somebody further round can't draw yet");
+  t.g("p3", "draw");
+  ok(rv().drawer === "p3" && rv().card?.rank === "J", "the next player's draw moves the turn on by itself: nobody has to press anything first");
+  t.advance(ROGUE_MS.told + 100);
+  // the deck runs out: whoever it landed on most has the crown for the next
+  s.deck.length = 0;
+  s.tally = { p1: 4, p2: 1, p3: 4 };
+  s.phase = "draw";
+  const up = rv().turn;
+  const other = t.ids.find((id) => id !== up && id !== "p0")!;
+  t.g(other, "shuffle");
+  ok(rv().deck === 1, "whoever isn't next can't shuffle");
+  t.g(up, "shuffle");
+  ok(rv().deck === 2 && rv().kings!.join() === "p1,p3", `two kings this time (${rv().kings})`);
+  ok(rv().card === null && rv().left === 52 && rv().log!.length === 0 && rv().turn === up && rv().phase === "draw", "a full deck on the table, its first card for whoever was next");
+  t.g(up, "shuffle");
+  ok(rv().deck === 2, "a second tap shuffles nothing");
+  // people may move again before its first card, and the turn stays with its person
+  const [a, b] = [up, rv().order![(rv().order!.indexOf(up) + 2) % 4]];
+  t.g("p0", "seat", { a, b });
+  ok(rv().turn === up && rv().order!.indexOf(up) !== -1, `moved, and still ${up}'s turn`);
+  s.deck.push(8); // the nine of spades
+  t.g(up, "draw");
+  ok(rv().drawer === up && rv().left === 52 && rv().log!.length === 1, "and they pull the first card");
+  t.advance(ROGUE_MS.told + 100);
+  // straight from the last card: the next player shuffles, and the turn has moved on to them
+  s.deck.length = 0;
+  const next = rv().order![(rv().order!.indexOf(up) + 1) % 4];
+  t.g(next, "shuffle");
+  ok(rv().deck === 3 && rv().turn === next && rv().drawer === null, "off a finished card, the next player's shuffle moves the turn on");
+});
+
 test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; the card then plays that way (everyone, both sides, a judged round, the 10's cousins); the card up waits; a held power goes back when its rank changes; the classic choice clears the entry", () => {
   const t = setup(4);
   t.act("p0", { a: "start", game: "rogue" });
@@ -9288,7 +9367,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   let d = rv().turn;
   const before = t.pens().length;
   t.g(d, "draw");
-  t.advance(1200); // (the card's own penalty lands once the card has turned over)
+  t.advance(ROGUE_MS.told + 100); // (the card's own penalty lands once the card has turned over)
   ok(rv().phase === "done" && t.pens().length === before + 1 && last().kind === "everyone" && last().who.length === 4, "an ace is a waterfall: everyone, at once");
   ok(rv().log![rv().log!.length - 1].hit.length === 4 && t.ids.every((id) => rv().tally![id] === 1), "everyone on the ace's line and in the tally");
   t.g(d, "next");
@@ -9297,7 +9376,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   s.deck.push(7);
   d = rv().turn;
   t.g(d, "draw");
-  t.advance(1200);
+  t.advance(ROGUE_MS.told + 100);
   ok(last().who.length === 2 && !last().who.includes(d) && rv().holders.wc === undefined, "an 8 hits both neighbours and hands out no pass");
   t.g(d, "next");
   // 9 as a judged round: the drawer names the loser, or nobody
@@ -9375,7 +9454,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   dj = rv().turn;
   const pk = t.pens().length;
   t.g(dj, "draw");
-  t.advance(1200);
+  t.advance(ROGUE_MS.told + 100);
   ok(t.pens().length === pk + 1 && t.pens()[t.pens().length - 1].kind === "everyone" && t.pens()[t.pens().length - 1].note?.zh === "国王请客", "the written king: everyone, under its own name");
 });
 
@@ -9878,9 +9957,10 @@ test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song
   const left = () => (v().plan?.songs ?? []).map((x) => x[1].slice(5)).join();
   ok(v().plan === null, "none to start with");
   ok(nothing(g("p2", "plan", {})) && nothing(g("p2", "plan", { songs: [] })) && nothing(g("p2", "plan", { songs: [["bad", "x", "y"], "no", null] })) && nothing(g("p2", "unplan")), "nonsense, or none to drop: nothing");
-  const said = g("p2", "plan", { songs: [...songs(1, 2, 2, 3, 4, 5), ["nope", "x", "y"]], name: ["傻逼 爸妈也会唱", "Mom knows this one"] });
+  const said = g("p2", "plan", { songs: [...songs(1, 2, 2, 3, 4, 5), ["nope", "x", "y"]], name: ["傻逼 爸妈也会唱", "Mom knows this one"], say: ["先放爸妈的老歌", "Mom and Dad first"] });
   ok(said.events.some((x) => x.k === "fx" && x.fx === "plan" && x.pid === "p2"), "the room hears of it");
   ok(v().plan!.n === 5 && v().plan!.by === "p2" && v().plan!.name?.zh === "** 爸妈也会唱" && v("p3").plan!.name?.en === "Mom knows this one", "each song once, only real ones; its name, word-filtered, everyone's to see");
+  ok(v("p3").plan!.say?.zh === "先放爸妈的老歌" && v().plan!.say?.en === "Mom and Dad first", "and what the DJ says about it");
   ok(deck().up?.yt === vid(1) && deck().up?.auto === true && deck().up?.plan === true && left() === "2,3,4,5", `with nothing on, its first is up at once (${left()})`);
   land();
   ok(deck().song?.yt === vid(1) && deck().up?.yt === vid(2) && left() === "3,4,5", "on whole, the next up behind it");
@@ -9911,7 +9991,7 @@ test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song
   // a new one takes its place, without what the table's heard
   ok(nothing(g("p3", "unplan")), "someone else can't drop it");
   g("p3", "plan", { songs: songs(1, 2, 6, 7, 8, 9) });
-  ok(v().plan!.by === "p3" && v().plan!.name === null && v().plan!.n === 4 && deck().up?.yt === vid(6) && !deck().reqs.some((r) => r.plan) && left() === "7,8,9", `in its place, the old one's gone, none heard tonight (${left()})`);
+  ok(v().plan!.by === "p3" && v().plan!.name === null && v().plan!.say === null && v().plan!.n === 4 && deck().up?.yt === vid(6) && !deck().reqs.some((r) => r.plan) && left() === "7,8,9", `in its place, the old one's gone, none heard tonight (${left()})`);
   ok(nothing(g("p2", "unplan", { yt: vid(7) })), "not Ben's now");
   g("p3", "unplan", { yt: vid(7) });
   ok(left() === "8,9" && nothing(g("p3", "unplan", { yt: vid(7) })), "one song off it, by whoever had it picked");

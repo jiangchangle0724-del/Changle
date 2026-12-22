@@ -29,11 +29,11 @@ import { Good, tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
-import { t, whenText, type Key } from "../i18n";
+import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
 import { DockGoal, Perks } from "./Deals";
 import { Slip } from "./Slip";
 import { BookCard } from "./BookCard";
-import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
 
 /** A sharp copy behind the large picture, without a second accessible name. */
@@ -508,10 +508,16 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       <section class="shop-head">
         <div class="shop-title">
           <span class="shop-logo" aria-hidden="true">
-            {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+            {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : initial(shop.name)}
           </span>
           <div class="shop-who">
             <h1 ref={nameRef}>{shop.name}</h1>
+            {/* (said in another language, its own name beside it: what its sign and its WeChat say) */}
+            {translated(shop.name) && !asWritten() && (
+              <p class="shop-own" translate={false}>
+                {shop.name}
+              </p>
+            )}
             {/* what buyers say (the way to their reviews), its kind, how many come back */}
             <p class="shop-facts">
               {page.reviews.count > 0 && (
@@ -541,6 +547,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         {/* 店铺公告: the line the shop hung, while it hangs */}
         <Announce notice={page.shop.notice} />
+        <Translated of={[shop.name, shop.tagline, shop.about, page.shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)]} />
         {/* what vouches for it (its permits, 卫生许可 checked or on file; the badges it has earned), then what it tells of itself */}
         <ul class="shop-chips" data-scroll-row="chips">
           {(health > 0 || !!shop.permits?.kinds.length || !!shop.permit) && (
@@ -712,7 +719,7 @@ function Buy({ offer }: { offer: Offer }) {
           <strong class="buy-title">{offer.title}</strong>
           {offer.opensAt !== null ? <span class="hint buy-soon">{t("opensAt", { when: whenText(offer.opensAt) })}</span> : <span class="hint">{t("closesAt", { when: whenText(offer.closesAt) })}</span>}
           {offer.pickup && <span class="hint">{pickupText(offer.pickup, false)}</span>}
-          {offer.goods.length > 0 && <span class="buy-goods">{offer.goods.join(t("homeAnd"))}</span>}
+          {offer.goods.length > 0 && <span class="buy-goods">{offer.goods.map(said).join(t("homeAnd"))}</span>}
         </span>
       </a>
     </li>

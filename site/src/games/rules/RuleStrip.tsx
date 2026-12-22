@@ -63,18 +63,34 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
   const shown = (f: RuleFrame) => (isCustom && f.custom ? { say: f.custom.say, scene: f.custom.scene ?? f.scene } : f);
   const { scene } = shown(frames[at]);
 
-  // photographs of the game: all three are asked for as the card opens, so a step never waits for one
-  const [lost, setLost] = useState(false);
+  // photographs of the game: all three are asked for as the card opens, so a step seldom waits for one
+  const [here, setHere] = useState<readonly string[]>([]);
   useEffect(() => {
-    setLost(false);
-    for (const { photo } of frames) if (photo) new Image().src = photo;
-  }, [frames]);
-  const photo = lost ? undefined : frames[at].photo;
+    let open = true;
+    for (const { photo } of frames) {
+      if (!photo) continue;
+      const src = tr(photo);
+      const img = new Image();
+      img.onload = () => open && setHere((all) => (all.includes(src) ? all : [...all, src]));
+      img.src = src;
+    }
+    return () => {
+      open = false;
+    };
+  }, [frames, tr]);
+  const shot = frames[at].photo;
+  const asked = shot && tr(shot);
+  const photo = asked && here.includes(asked) ? asked : undefined;
+  // a frame that came on before its photograph shows its drawing, and keeps it under the photograph
+  // while that fades in
+  const early = useRef<{ at: number; id: string; yes: boolean }>({ at: -1, id: "", yes: false });
+  if (early.current.at !== at || early.current.id !== id) early.current = { at, id, yes: !photo };
+  const drawn = !photo || early.current.yes;
 
   return (
     <section className="rule-strip" aria-label={tr(words.how)} style={{ ["--gel" as string]: gel }}>
       <div
-        className={photo ? "rs-stage has-photo" : "rs-stage"}
+        className="rs-stage"
         aria-hidden="true"
         onPointerDown={(e) => {
           swipe.current = { x: e.clientX, y: e.clientY };
@@ -96,12 +112,10 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
       >
         <div
           key={at}
-          className={`rs-scene${scene.players && !photo ? " has-players" : ""}`}
+          className={`rs-scene${scene.players && drawn ? " has-players" : ""}`}
           style={{ "--rs-from": dir < 0 ? "calc(-1 * var(--space-3))" : "var(--space-3)" } as CSSProperties}
         >
-          {photo ? (
-            <img className="rs-photo" src={photo} alt="" width={1080} height={454} decoding="async" draggable={false} onError={() => setLost(true)} />
-          ) : (
+          {drawn && (
             <>
               {scene.left && (
                 <span className="rs-slot rs-left">
@@ -121,6 +135,7 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
               {scene.players && <Players n={scene.players} />}
             </>
           )}
+          {photo && <img className={drawn ? "rs-photo is-late" : "rs-photo"} src={photo} alt="" width={1080} height={454} decoding="sync" draggable={false} />}
         </div>
       </div>
       {/* all three captions share one cell, so the strip is as tall as the longest and never jumps */}

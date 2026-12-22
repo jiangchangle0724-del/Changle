@@ -26,6 +26,7 @@ import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
+import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
 import type { Sale } from "./engine/sale";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
@@ -459,6 +460,31 @@ export interface GiftView extends Gift {
   invite?: boolean;
   tail: string;
   proof: string;
+}
+
+/**
+ * 商家的话，两种语言 (T82, src/engine/words.ts): what a merchant wrote, said in the other language, by the text
+ * as they wrote it. Any answer to a buyer may carry it, beside what it says.
+ */
+export interface Worded {
+  saying?: Record<string, string>;
+}
+/** One of a shop's texts and what's shown in its place to someone reading the other language. */
+export interface ShopWord {
+  kind: WordKind;
+  text: string;
+  /** "" while there's none */
+  said: string;
+  /** the shop's own wording */
+  own: boolean;
+  /** not said yet; false with no `said`: no translation could stand in its place */
+  waits: boolean;
+}
+/** The shop's own list of them (GET, POST /tuan/api/my/shops/<slug>/words); `on`: the site can translate. */
+export interface WordsPage {
+  name: string;
+  on: boolean;
+  words: ShopWord[];
 }
 
 /** 顾客名单: one of a shop's customers (src/server/store.ts customersOf); `key`, their number's last ten digits. */

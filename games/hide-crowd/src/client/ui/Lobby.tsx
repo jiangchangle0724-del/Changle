@@ -8,12 +8,14 @@ import { art, screenUrl } from "../base";
 import { t } from "../i18n";
 import { usePlacesAhead } from "../placeFiles";
 import { preloadArena } from "./Arena";
-import { Icon, Switch } from "./chrome";
+import { clauses, Icon, Switch } from "./chrome";
 import { Dango } from "./Dango";
 import { InviteSheet } from "./InviteSheet";
 import { Frames } from "./Frames";
 import { HomeTip } from "./HomeScreen";
+import type { Listen } from "./Room";
 import { Seats } from "./Seats";
+import { WarmPad } from "./WarmPad";
 
 export const ARENA_THUMBS: Record<ArenaId, string> = {
   plaza: art("thumb-plaza.webp"),
@@ -28,13 +30,6 @@ export const ARENA_SHORT: Record<ArenaId, "plazaShort" | "metroShort" | "gallery
   gallery: "galleryShort",
   market: "marketShort"
 };
-
-/** A Chinese line breaks between its clauses, never inside one (台上一喊全 / 场出拳 reads badly). */
-const clauses = (text: string) => text.split(/(?<=，)/).map((part, index) => (
-  <span key={index} class="clause">
-    {part}
-  </span>
-));
 
 /**
  * Practice opens here (Steve, 2026-11-13: pick the place yourself as soon as you're in): the four
@@ -135,7 +130,7 @@ export function penaltyLine(view: RoomView): string {
   return view.settings.custom ? t("penaltyOnCustom", { text: view.settings.custom }) : t("penaltyOn");
 }
 
-export function Lobby(props: { view: RoomView; table: string | null; send: (message: ClientMsg) => void; onHomeGuide?: () => void }) {
+export function Lobby(props: { view: RoomView; table: string | null; send: (message: ClientMsg) => boolean | void; listen: Listen; onHomeGuide?: () => void }) {
   const { view, table, send } = props;
   const [inviting, setInviting] = useState(false);
   useEffect(() => {
@@ -143,6 +138,7 @@ export function Lobby(props: { view: RoomView; table: string | null; send: (mess
   }, []);
   const online = view.players.filter((player) => player.online).length;
   const need = Math.max(0, MIN_PLAYERS - online);
+  const own = view.players.find((player) => player.you);
   return (
     <>
       <div class="page-body lobby">
@@ -187,7 +183,9 @@ export function Lobby(props: { view: RoomView; table: string | null; send: (mess
           </section>
         </div>
       </div>
-      <div class="dock">
+      <div class={`dock${view.stage ? " has-warm" : ""}`}>
+        {/* (a big screen is up: everyone's already in its crowd, their stick and their fist either side of Start) */}
+        {view.stage && own && <WarmPad seat={own.seat} quiet={view.speakers === 0} send={send} listen={props.listen} />}
         {/* (one short: the button does what's needed, it calls them) */}
         {view.you.host ? (
           <button type="button" class="btn btn-primary btn-lg btn-block" onClick={() => (need > 0 ? setInviting(true) : send({ t: "start" }))}>

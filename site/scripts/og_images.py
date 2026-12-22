@@ -9,6 +9,9 @@ import struct
 from playwright.sync_api import sync_playwright
 
 SITE = Path(__file__).resolve().parents[1]
+# these games take their own picture, in the game itself (games/hide-crowd/tools/places/pictures.mjs,
+# scripts/art/rogue_how.py)
+OWN = {'hide-in-the-crowd', 'rogue-thirteen'}
 
 
 def main():
@@ -26,6 +29,8 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         for card in page.locator('.card').all():
             slug = card.get_attribute('data-slug')
+            if slug in OWN:
+                continue
             image = card.screenshot(path=str(out / f'{slug}.png'), animations='disabled')
             assert struct.unpack('>II', image[16:24]) == (1200, 630), slug
             assert len(image) < 300_000, f'{slug}: {len(image)} bytes exceeds 300 KB'

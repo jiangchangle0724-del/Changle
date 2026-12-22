@@ -112,16 +112,18 @@ let compass = false;
  * Whether the phone has just been put on somebody's chest (measure.ts `handover`), through a game's
  * turns: `ready` and `count` it watches, as `play` starts it learns the chest it's on, and from `done`
  * on it waits for the phone to leave that chest first (unless it's the `same` player again: somebody
- * practising alone). `can` is false on a phone that can't tell.
+ * practising alone). `can` is false on a phone that can't tell. `on`, `off` and `taken` go up each time
+ * it goes onto a chest, comes off again before the lean, and is taken off the last player's after it.
  */
 export function useChest(on: boolean, stage: "ready" | "count" | "play" | "done", turn: number, same = false) {
-  const [st, setSt] = useState({ can: compass, k: 0, on: 0, off: 0 });
+  const [st, setSt] = useState({ can: compass, k: 0, on: 0, off: 0, taken: 0 });
   const hand = useRef(handover());
   const now = useRef(stage);
   const learnt = useRef(-1);
   useEffect(() => {
     now.current = stage;
-    if (stage === "done") hand.current.over();
+    // (no telling how it faced on that chest: as good as off it already)
+    if (stage === "done" && !hand.current.over()) setSt((s) => ({ ...s, taken: s.taken + 1 }));
   }, [stage, turn]);
   const n = useRef(turn);
   n.current = turn;
@@ -151,6 +153,7 @@ export function useChest(on: boolean, stage: "ready" | "count" | "play" | "done"
       }
       const r = hand.current.add(h, performance.now(), alone.current);
       if (r.off) setSt((s) => ({ ...s, k: 0, off: s.off + 1 }));
+      if (r.taken) setSt((s) => ({ ...s, taken: s.taken + 1 }));
       const k = Math.round(r.on * 20) / 20;
       if (k !== was) {
         was = k;

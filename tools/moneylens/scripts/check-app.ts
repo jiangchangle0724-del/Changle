@@ -279,6 +279,10 @@ try {
   assert.equal(await page.evaluate("document.documentElement.lang"), "zh-CN");
   assert.equal(await page.getByRole("link", { name: "工具", exact: true }).getAttribute("href"), "https://changle.ca/tools");
   await page.getByText("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。").waitFor();
+  // (by invitation still: whoever has none can look at the demo from here; and the way in is in sight before any scrolling)
+  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  const wayIn = (await page.getByRole("link", { name: "用 changle.ca 账号登录" }).boundingBox())!;
+  assert.ok(wayIn.y + wayIn.height <= page.viewportSize()!.height, "the way in is in sight before scrolling");
   await screen(page, "signed-out");
   // in English too, and the page remembers which
   await page.getByRole("button", { name: "English" }).click();
@@ -409,8 +413,11 @@ try {
   await noSecrets(page);
   await unreadable("created");
   await screen(page, "created");
-  // C54: the empty home shows the demo first, in this tab
+  // C54: the empty home shows the demo first, in this tab; before it, how to begin in three steps, the button clear of the tabs
   assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  assert.equal(await page.getByRole("region", { name: "三步看清自己的钱", exact: true }).locator("ol > li").count(), 3);
+  const begin = (await page.getByRole("button", { name: "导入第一份账单", exact: true }).boundingBox())!;
+  assert.ok(begin.y + begin.height <= (await page.locator(".nav").boundingBox())!.y, "the first step is in sight before scrolling");
   const firstVault = (await standing(page)).vault!;
   const opens = times("vault/open");
   await page.reload();
@@ -557,7 +564,7 @@ try {
   const pulling = phone.waitForRequest(`${ORIGIN}/api/sync/pull`);
   await goBack.click();
   await pulling;
-  await phone.locator(".dashboard-empty").waitFor();
+  await phone.locator(".start").waitFor();
   await foreground();
   await phone.getByRole("button", { name: "有新版本 · 点一下更新" }).click();
   await phone.getByText("同步完成后更新").waitFor();
@@ -2169,6 +2176,11 @@ try {
   await homeTitle(page).waitFor();
   await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
+  // (the latest ten, under the day each was; the rest a press away)
+  await page.locator(".record-day").first().waitFor();
+  assert.equal(await page.locator(".record-day li").count(), 10);
+  await page.getByRole("button", { name: /^看全部 \d+ 条$/ }).click();
+  assert.ok((await page.locator(".record-day li").count()) > 10);
   await page.getByText("导出了交易（CSV）", { exact: true }).first().waitFor();
   await page.getByText("导出了分类、规则、预算和目标（JSON）", { exact: true }).first().waitFor();
   await screen(page, "devices-exported");
@@ -2572,10 +2584,14 @@ try {
   await putAway.getByText("Put away", { exact: true }).waitFor();
   assert.ok((await putAway.getByRole("button", { name: "Undo", exact: true }).boundingBox())!.height >= 48);
   await screen(page, "home-put-away-en");
+  // (the way back is sent too, and the home's own "Synced" says nothing of it: wait for its answer, or it would be
+  // taken for the next one's below and the page reloaded before that one was written down)
+  const undone = page.waitForResponse((r) => r.url() === ORIGIN + "/api/sync/push" && r.request().method() === "POST");
   await putAway.getByRole("button", { name: "Undo", exact: true }).click();
   await diningRise.waitFor();
   assert.equal(await putAway.count(), 0);
   assert.equal(await page.locator(".dashboard-insights .insight").count(), beforeDismiss);
+  assert.equal((await undone).status(), 200);
   await page.getByText("Synced", { exact: true }).waitFor();
   const noticeSaved = page.waitForResponse((r) => r.url() === ORIGIN + "/api/sync/push" && r.request().method() === "POST");
   await diningRise.locator(".insight-dismiss").click();
@@ -2620,20 +2636,28 @@ try {
   await screen(page, "survey-invite-en");
   await page.locator(".survey-invite").getByRole("button", {name:"Answer",exact:true}).click();
   await title(page,"Help us improve").waitFor();
-  await page.locator("#survey-age").waitFor();
-  assert.equal(await page.locator("#survey-age").inputValue(),"");
-  assert.equal(await page.locator('input[name="wants"]:checked').count(),0);
+  /** One answer of one question, a chip under its heading. */
+  const surveyChip = (question: string, answer: string) => page.getByRole("group",{name:question,exact:true}).getByRole("button",{name:answer,exact:true});
+  const surveyWants = "What you'd want most (up to 3)", surveyPicked = page.locator('.survey-question [aria-pressed="true"]');
+  await surveyChip("Age","25–34").waitFor();
+  assert.equal(await page.locator(".survey-question").count(),10);
+  assert.equal(await surveyPicked.count(),0,"nothing is answered for the person");
+  // (taken back by pressing it again, and the save in sight all the way)
+  await surveyChip("Age","19–24").click();
+  assert.equal(await surveyPicked.count(),1);
+  await surveyChip("Age","19–24").click();
+  assert.equal(await surveyPicked.count(),0);
+  await page.getByText("0 of 10 answered. Any number will do.",{exact:true}).waitFor();
   await screen(page,"survey-en");
   await railLanguage(page, "中文");
   await screen(page,"survey-zh");
   await railLanguage(page, "English");
-  await page.locator("#survey-age").selectOption("25-34");
-  await page.locator("#survey-city").selectOption("vancouver");
-  await page.locator("#survey-recommend").selectOption("10");
-  await page.locator('input[name="wants"][value="ai"]').check();
-  await page.locator('input[name="wants"][value="bank"]').check();
-  await page.locator('input[name="wants"][value="other"]').check();
-  assert.equal(await page.locator('input[name="wants"][value="tax"]').isDisabled(),true);
+  await surveyChip("Age","25–34").click();
+  await surveyChip("City","Vancouver").click();
+  await page.locator(".survey-scale").getByRole("button",{name:"10",exact:true}).click();
+  for (const want of ["AI sorting","Bank connection","Other"]) await surveyChip(surveyWants,want).click();
+  assert.equal(await surveyChip(surveyWants,"Help at tax time").isDisabled(),true);
+  await page.getByText("4 of 10 answered. Any number will do.",{exact:true}).waitFor();
   await page.locator("#survey-other").fill("Invented C57 request: clearer help");
   await page.getByRole("button",{name:"Save answers",exact:true}).click();
   await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
@@ -2647,8 +2671,9 @@ try {
   await railLanguage(page, "English");
   await page.getByRole("button",{name:"Change survey answers",exact:true}).click();
   await title(page,"Help us improve").waitFor();
-  await page.waitForFunction(()=>document.querySelector<HTMLSelectElement>("#survey-age")?.value === "25-34");
-  await page.locator("#survey-age").selectOption("35-44");
+  await page.locator('.survey-question [aria-pressed="true"]').getByText("25–34",{exact:true}).waitFor();
+  await surveyChip("Age","35–44").click();
+  assert.equal(await surveyChip("Age","25–34").getAttribute("aria-pressed"),"false","one age at a time");
   await page.getByRole("button",{name:"Save answers",exact:true}).click();
   await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
   await seedResearch(server); // twenty invented complete contributors, before the first owner report
@@ -2697,7 +2722,13 @@ try {
   await page.getByText("Joined. Only ended months’ category totals and your demographic choices are sent.",{exact:true}).waitFor();
   await place(page,"Owner");
   const reportSection=page.locator(".research-owner");
-  if(new Date().getUTCDate()>=8){await reportSection.locator("tbody tr").first().waitFor();assert.ok((await reportSection.locator("tbody").innerText()).includes("±"));await reportSection.locator("#research-dimension-0").selectOption("age");await reportSection.locator("tbody tr").first().waitFor();await reportSection.locator("#research-period").selectOption("12");await reportSection.locator("tbody tr").first().waitFor();}
+  if(new Date().getUTCDate()>=8){
+    // each group's bars, and the whole table a press away
+    const table=async()=>{await reportSection.locator(".spend-fill").first().waitFor();await reportSection.locator("summary").click();await reportSection.locator("tbody tr").first().waitFor();};
+    await table();assert.ok((await reportSection.locator("tbody").innerText()).includes("±"));
+    await reportSection.locator("#research-dimension-0").selectOption("age");await table();
+    await reportSection.locator("#research-period").selectOption("12");await table();
+  }
   else await reportSection.getByText("The first figures come out on the 8th.",{exact:true}).waitFor();
   await screen(page,"research-owner-en");
   await railLanguage(page, "中文");await screen(page,"research-owner-zh");
@@ -2719,10 +2750,10 @@ try {
   assert.deepEqual(deletedSurvey.counts,[]);
   assert.ok(Object.values(deletedSurvey.answered).every(n=>n===0));
   assert.equal(deletedSurvey.nps,null);
-  await place(page,"Help us improve (optional, about 2 minutes)");
+  await place(page,"Help us improve");
   await title(page,"Help us improve").waitFor();
-  await page.locator("#survey-age").waitFor();
-  assert.equal(await page.locator("#survey-age").inputValue(),"");
+  await surveyChip("Age","25–34").waitFor();
+  assert.equal(await surveyPicked.count(),0);
   await page.getByRole("button",{name:"Save answers",exact:true}).click(); // every question skipped
   await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
   await place(page,"Privacy and data");
@@ -3360,7 +3391,7 @@ try {
     const dashboardDemo = async (english = false): Promise<void> => {
       assert.equal(await demo.locator(".dashboard-amount").innerText(), "$2,221.83");
       assert.deepEqual(await demo.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$4,902.35", "+$2,680.52"]);
-      assert.equal(await demo.locator(".month-story").innerText(), english ? "$160.96 more than this time last month, mostly Subscriptions (+$72.00)." : "比上个月这时多花 $160.96，主要是订阅多了 $72.00。");
+      assert.equal(await demo.locator(".month-story").innerText(), english ? "$160.96 more than this time last month, mostly subscriptions (+$72.00)." : "比上个月这时多花 $160.96，主要是订阅多了 $72.00。");
       // (six months of bars, each a button that says its month and what it came to)
       assert.equal(await demo.locator(".months-row button").count(), 6);
       assert.equal(await demo.locator('.months-row button[aria-pressed="true"]').getAttribute("aria-label"), english ? "Nov 2026, $2,221.83 spent" : "2026年11月，花了 $2,221.83");
@@ -3933,8 +3964,9 @@ try {
     assert.ok(!demoRequests.some((url) => url.includes("/assets/Ask-")), "the demo must also defer Ask");
     const questionZh = "上个月外食花了多少";
     const questionEn = "How much did I spend on groceries this month?";
+    const questionHave = "我有多少钱";
     const nonsense = "Indigo planets sing backwards";
-    const questions = [questionZh, questionEn, nonsense];
+    const questions = [questionZh, questionEn, questionHave, nonsense];
     const revealsQuestion = (text: string) => questions.some((q) => text.includes(q) || text.includes(encodeURIComponent(q)));
     let leaked = false;
     demo.on("request", (r) => { if (revealsQuestion(r.url()) || revealsQuestion(r.postData() ?? "")) leaked = true; });
@@ -3953,8 +3985,8 @@ try {
     for (const ext of [".js", ".css"]) {
       assert.ok(demoRequests.some((url) => url.includes("/assets/Ask-") && url.endsWith(ext)), "Ask loaded its own " + ext);
     }
-    await askSheet.getByText("只在你的手机上算", { exact: true }).waitFor();
-    assert.equal(await suggestions.count(), 5);
+    await askSheet.getByText("只在这台设备上算", { exact: true }).waitFor();
+    assert.equal(await suggestions.count(), 6);
     await question.fill(questionZh);
     await askSheet.getByRole("button", { name: "问一问", exact: true }).click();
     // October's $35.33 meal and $18.00 refund both belong in the net figure.
@@ -3965,17 +3997,51 @@ try {
     for (const chip of await chips.all()) assert.ok((await chip.boundingBox())!.height >= 47.9);
     await privateStep();
     await screen(demo, "demo-ask-zh", true);
-    await askSheet.getByRole("button", { name: "看这些流水", exact: true }).click();
-    await title(demo, "流水").waitFor();
-    await demo.locator(".line-head").first().waitFor();
-    assert.deepEqual(await demo.locator(".line-head .line-amount").allTextContents(), ["+$18.00", "-$35.33"]);
+    const seeLines = async () => {
+      await askSheet.getByRole("button", { name: "看这些流水", exact: true }).click();
+      await title(demo, "流水").waitFor();
+      await demo.locator(".line-head").first().waitFor();
+      assert.deepEqual(await demo.locator(".line-head .line-amount").allTextContents(), ["+$18.00", "-$35.33"]);
+      await privateStep();
+    };
+    await seeLines();
+    // Back from the lines finds the answer they were opened from.
+    await demo.goBack();
+    await answer.filter({ hasText: "$17.33" }).waitFor();
+    assert.equal(await question.inputValue(), questionZh);
     await privateStep();
+    // What follows it, in a word: the same question with another time in it.
+    await question.fill("这个月呢");
+    await question.press("Enter");
+    await answer.filter({ hasText: "这个月外食花了" }).waitFor();
+    assert.equal(await question.inputValue(), "这个月外食花了多少");
+    // And what is offered next is asked with a press.
+    const next = askSheet.locator(".ask-next > .chips:not(.ask-chips) button");
+    assert.ok((await next.count()) >= 2);
+    for (const chip of await next.all()) assert.ok((await chip.boundingBox())!.height >= 43.9);
+    await next.filter({ hasText: "平均每个月" }).click();
+    await answer.filter({ hasText: "外食平均每个月花" }).waitFor();
+    // What a person has is what the accounts hold, the home's own figure, and leads to that screen.
+    await question.fill(questionHave);
+    await question.press("Enter");
+    await answer.filter({ hasText: "你一共有" }).waitFor();
+    const have = await answer.locator(".wallet-amount .sr-only").first().innerText();
+    assert.ok((await answer.locator(".ask-row").count()) >= 2, "an account for each part of it");
+    await screen(demo, "demo-ask-have-zh", true);
+    await askSheet.getByRole("button", { name: "关闭问一问", exact: true }).click();
+    await askSheet.waitFor({ state: "detached" });
+    await homeTitle(demo).waitFor();
+    assert.ok((await demo.locator("main").innerText()).includes(have.replace(/\.\d\d$/, "")), `the home says ${have} too`);
+    await demo.getByRole("button", { name: "问一问", exact: true }).click();
+    await askSheet.getByRole("button", { name: questionZh, exact: true }).click();
+    await answer.filter({ hasText: "$17.33" }).waitFor();
+    await seeLines();
 
     // Ask again directly from Transactions. The mixed basket contributes only its groceries split.
     await railLanguage(demo, "English");
     await title(demo, "Transactions").waitFor();
     await demo.getByRole("button", { name: "Ask", exact: true }).click();
-    await askSheet.getByText("Worked out on your phone", { exact: true }).waitFor();
+    await askSheet.getByText("Worked out on this device", { exact: true }).waitFor();
     await askSheet.getByRole("button", { name: questionZh, exact: true }).waitFor();
     await question.fill(questionEn);
     await question.press("Enter");

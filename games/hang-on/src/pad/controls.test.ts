@@ -15,8 +15,9 @@ class FakeEl extends EventTarget {
     super();
     this.classes = new Set(classes);
   }
-  getBoundingClientRect(): { left: number; top: number } {
-    return { left: 0, top: 0 };
+  box = { left: 0, top: 0, width: 0, height: 0 };
+  getBoundingClientRect(): { left: number; top: number; width: number; height: number } {
+    return this.box;
   }
   setPointerCapture(): void {}
 }
@@ -61,7 +62,7 @@ describe('phone controls', () => {
     // 旧手指的消息不再算
     ptr(zone, 'pointermove', 1, 200, 60);
     expect(controls.aim).toEqual({ x: 0, y: 1 });
-    expect(parts['.stick']!.hidden).toBe(false);
+    expect(parts['.stick']!.classList.contains('on')).toBe(true);
   });
 
   it('losing pointer capture centres the stick', () => {
@@ -83,11 +84,61 @@ describe('phone controls', () => {
     controls.reset();
     expect(controls.aim).toEqual({ x: 0, y: 0 });
     expect(controls.grab).toEqual({ l: false, r: false });
-    expect(parts['.stick']!.hidden).toBe(true);
+    expect(parts['.stick']!.classList.contains('on')).toBe(false);
     expect(parts['.grab:not(.r)']!.classList.contains('down')).toBe(false);
     // 复位以后新按下去照样好用
     ptr(zone, 'pointerdown', 7, 10, 10);
     ptr(zone, 'pointermove', 7, 64, 10);
     expect(controls.aim).toEqual({ x: 1, y: 0 });
+  });
+
+  // 3.0：推过头了圆心跟着走，往回一推马上反向
+  it('drags the centre along so turning back answers at once', () => {
+    const { controls, zone, ptr } = setup();
+    ptr(zone, 'pointerdown', 1, 100, 100);
+    ptr(zone, 'pointermove', 1, 300, 100);
+    expect(controls.aim).toEqual({ x: 1, y: 0 });
+    // 圆心现在在 244：往回挪到 200 就已经是反方向的满格
+    ptr(zone, 'pointermove', 1, 200, 100);
+    expect(controls.aim).toEqual({ x: -1, y: 0 });
+  });
+
+  it('a tiny wobble does not count, and three quarters of the ring is already full', () => {
+    const { controls, zone, ptr } = setup();
+    ptr(zone, 'pointerdown', 1, 100, 100);
+    ptr(zone, 'pointermove', 1, 103, 100);
+    expect(controls.aim).toEqual({ x: 0, y: 0 });
+    ptr(zone, 'pointermove', 1, 142, 100);
+    expect(controls.aim).toEqual({ x: 1, y: 0 });
+  });
+
+  // 一根拇指在两只手套上滚：左 → 两只 → 右，中间不会有一下两只都松开
+  it('one thumb rolls from the left glove over both to the right one', () => {
+    const { controls, parts, ptr } = setup();
+    const l = parts['.grab:not(.r)']!;
+    parts['.grab:not(.r)']!.box = { left: 0, top: 40, width: 80, height: 80 };
+    parts['.grab.r']!.box = { left: 78, top: 0, width: 80, height: 80 };
+    ptr(l, 'pointerdown', 1, 40, 80);
+    expect(controls.grab).toEqual({ l: true, r: false });
+    ptr(l, 'pointermove', 1, 79, 60);
+    expect(controls.grab).toEqual({ l: true, r: true });
+    ptr(l, 'pointermove', 1, 118, 40);
+    expect(controls.grab).toEqual({ l: false, r: true });
+    // 滑到外面去了，近的那只还握着
+    ptr(l, 'pointermove', 1, 260, 40);
+    expect(controls.grab).toEqual({ l: false, r: true });
+    ptr(l, 'pointerup', 1);
+    expect(controls.grab).toEqual({ l: false, r: false });
+  });
+
+  it('two fingers hold one hand each; lifting one keeps the other', () => {
+    const { controls, parts, ptr } = setup();
+    const l = parts['.grab:not(.r)']!;
+    const r = parts['.grab.r']!;
+    ptr(l, 'pointerdown', 1);
+    ptr(r, 'pointerdown', 2);
+    expect(controls.grab).toEqual({ l: true, r: true });
+    ptr(l, 'pointerup', 1);
+    expect(controls.grab).toEqual({ l: false, r: true });
   });
 });

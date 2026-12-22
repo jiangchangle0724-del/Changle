@@ -181,13 +181,13 @@
 
 /* ---------- the page of ledgers ---------- */
 /* Scoped to the card or icon, never the page's tool buttons. */
-:is(.split-ledger, .split-kind-mark, .split-kind-choice, .split-review-bar).is-tangerine { --gel: var(--gel-tangerine); }
-:is(.split-ledger, .split-kind-mark, .split-kind-choice, .split-review-bar).is-lime { --gel: var(--gel-lime); }
-:is(.split-ledger, .split-kind-mark, .split-kind-choice, .split-review-bar).is-blue { --gel: var(--gel-blue); }
-:is(.split-ledger, .split-kind-mark, .split-kind-choice, .split-review-bar).is-violet { --gel: var(--gel-violet); }
-:is(.split-ledger, .split-kind-mark, .split-kind-choice, .split-review-bar).is-pink { --gel: var(--gel-pink); }
-:is(.split-ledger, .split-kind-mark, .split-kind-choice, .split-review-bar).is-cyan { --gel: var(--gel-cyan); }
-:is(.split-kind-choice, .split-review-bar).is-neutral { --gel: var(--color-text-3); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice, .is-kind).is-tangerine { --gel: var(--gel-tangerine); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice, .is-kind).is-lime { --gel: var(--gel-lime); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice, .is-kind).is-blue { --gel: var(--gel-blue); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice, .is-kind).is-violet { --gel: var(--gel-violet); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice, .is-kind).is-pink { --gel: var(--gel-pink); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice, .is-kind).is-cyan { --gel: var(--gel-cyan); }
+:is(.split-kind-choice, .is-kind).is-neutral { --gel: var(--color-text-3); }
 /* where you stand over all of them, on top of the list: what comes in, what goes out, side by side while both fit */
 .split-together {
   display: grid;
@@ -367,8 +367,8 @@
   width: var(--text-sm);
   height: var(--text-sm);
 }
-/* invitations from friends, over the ledgers: each like a ledger's card, with who sent it, 加入, and
-   a way to turn it down */
+/* invitations from friends, over the ledgers: each like the card the ledger will have, its little world
+   standing on it, with who sent it, 加入, and a way to turn it down */
 .split-invitations {
   margin: var(--space-2) 0 var(--space-6);
 }
@@ -379,42 +379,56 @@
   font-weight: 600;
 }
 .split-invitation {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
-  gap: var(--space-3);
+  align-items: center;
+  min-height: calc(var(--space-12) * 3.25);
   padding: var(--pad-card);
-  padding-inline-end: var(--space-2);
-  border-radius: var(--r-panel);
-  background: var(--color-surface);
+  border-radius: var(--r-tile);
+  background:
+    radial-gradient(ellipse 62% 120% at 86% 72%, color-mix(in oklab, var(--world) 24%, transparent), transparent),
+    var(--color-surface);
   box-shadow: var(--shadow-flat);
 }
+.split-invitation > .split-world {
+  position: absolute;
+  inset-block-end: calc(var(--space-2) * -1);
+  inset-inline-end: calc(var(--space-2) * -1);
+  width: calc(var(--space-12) * 3.5);
+}
+.split-invitation > .ui-button {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+}
 .split-invitation-text {
+  position: relative;
   display: grid;
   justify-items: start;
-  gap: var(--space-1);
-  min-width: 0;
+  gap: var(--space-2);
+  max-width: calc(100% - var(--space-12) * 2.75);
 }
-.split-invitation-text strong {
-  font: 700 var(--text-lg) / var(--leading-tight) var(--font-display);
-  overflow-wrap: anywhere;
-}
-.split-invitation-text > span {
+.split-invitation-by {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-text-2);
   font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.split-invitation-by > :first-child {
+  flex: none;
+}
+.split-invitation-text strong {
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  overflow-wrap: anywhere;
 }
 .split-invitation-text .split-ledger-flag {
   display: flex;
   align-items: flex-start;
   gap: var(--space-1);
+  font-size: var(--text-sm);
   line-height: var(--leading);
-}
-.split-invitation-text .split-ledger-flag.is-loud {
-  color: var(--color-text);
-  font-weight: 700;
-}
-.split-invitation-text > .ui-button {
-  margin-top: var(--space-2);
 }
 .split-fine {
   margin: var(--space-4) 0 0;
@@ -427,12 +441,15 @@
 }
 
 /* The first page: the turntable goes from one ledger's little world to the next (FirstTime.tsx). */
+/* (as wide as the phone, and cut off there: the world whose turn is next waits at the side, and the
+   page could be pushed sideways by the bit of it that reached past the screen, 2026-12-22) */
 .split-first {
   display: grid;
   justify-items: center;
   gap: var(--space-6);
-  margin-block: auto;
-  padding-block: var(--space-4);
+  margin: auto calc(-1 * var(--gutter));
+  padding: var(--space-4) var(--gutter);
+  overflow-x: clip;
   text-align: center;
 }
 .split-show {
@@ -1036,8 +1053,30 @@
 button.split-hero-world {
   cursor: pointer;
 }
-button.split-hero-world:active .split-world {
+button.split-hero-world:active > .split-turning {
   transform: scale(1.04);
+}
+/* turned with a finger (TurningWorld.tsx): across is the turntable's, up and down the page's. While it
+   turns, one of its 48 pictures stands in for the still one, and gives it back as it comes to rest */
+.split-turning {
+  position: relative;
+  display: block;
+  touch-action: pan-y;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.split-turning > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.split-turning.is-turning > canvas {
+  opacity: 1;
+}
+.split-turning.is-turning > .split-world {
+  visibility: hidden;
 }
 /* (the words lie over the world's edge, and let a tap through to it) */
 .split-hero-said {
@@ -1385,30 +1424,146 @@ button.split-hero-world:active .split-world {
   max-width: var(--page-max);
   margin-inline: auto;
 }
-.split-review-pages {
+.split-review-story {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   margin: 0 calc(-1 * var(--gutter));
+}
+/* how far through it you are: a step a page, in the world's light */
+.split-review-steps {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  width: 100%;
+  max-width: calc(var(--page-max) + var(--gutter) * 2);
+  margin: 0 auto;
+  padding: 0 var(--gutter) var(--space-2);
+}
+.split-review-steps > span {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  transition: background var(--dur-enter) var(--ease-out);
+}
+.split-review-steps > .is-done {
+  background: var(--world);
+}
+.split-review-scene {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+/* the ledger's world, over the pages as they go by (its place and size on each are useStage's, as is how
+   far each page has faded); it lets every touch through to them */
+.split-review-stage {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  z-index: 1;
+  transform-origin: top;
+  pointer-events: none;
+}
+.split-review-stage .split-turning {
+  width: 100%;
+}
+/* round the edge of its turntable: the whole, or each part of it in its own colour */
+.split-review-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.split-review-ring {
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.split-review-ring.is-on {
+  opacity: 1;
+}
+.split-review-ring path {
+  fill: none;
+  stroke: var(--tone, var(--gel, var(--world)));
+  stroke-width: 26;
+  /* (one dash as long as the whole of its own part, drawn in from its start) */
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+.split-review-ring > .is-whole {
+  --gel: var(--world);
+}
+.split-review-ring .split-review-ring-glow {
+  stroke-width: 74;
+  opacity: 0.2;
+}
+.split-review-ring.is-on path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset calc(var(--dur-emphasis) * 1.5) var(--ease-out) var(--dur-exit);
+}
+.split-review-ring.is-on > :nth-child(2) path {
+  transition-delay: calc(var(--dur-exit) * 2);
+}
+.split-review-ring.is-on > :nth-child(n + 3) path {
+  transition-delay: calc(var(--dur-exit) * 3);
+}
+/* squared: the seal comes down on its edge */
+.split-review-stage > .split-seal {
+  position: absolute;
+  inset-block-end: 2%;
+  inset-inline-end: 0;
+  width: calc(var(--space-12) * 2.75);
+  margin: 0;
+  background: color-mix(in oklab, var(--color-bg) 82%, transparent);
+  opacity: 0;
+}
+.split-review-stage > .split-seal > :first-child {
+  font-size: var(--text-2xl);
+}
+.split-review-stage.is-stamping > .split-seal {
+  opacity: 1;
+  animation: split-stamp var(--dur-emphasis) var(--ease-pop) both;
+}
+.split-review-pages {
+  /* (how much of each page is the world's: worked out for the screen in useStage) */
+  --stage-cover: calc(var(--space-12) * 7);
+  --stage: calc(var(--space-12) * 4);
+  --stage-end: calc(var(--space-12) * 6);
+  flex: 1;
+  min-width: 0;
   padding: 0 var(--gutter) var(--safe-bottom);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-snap-type: y proximity;
+  scroll-snap-type: y mandatory;
+}
+.split-review-pages:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 .split-review-page {
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: var(--space-4);
   width: 100%;
   max-width: var(--page-max);
   min-height: 100%;
   margin: 0 auto;
-  padding: var(--space-6) 0;
+  padding: calc(var(--stage) + var(--space-3)) 0 var(--space-6);
+  text-align: center;
   scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 .split-review-page.is-cover {
-  align-items: center;
-  text-align: center;
+  justify-content: flex-start;
+  padding-block-start: var(--stage-cover);
+}
+.split-review-page.is-end {
+  padding-block-start: var(--stage-end);
 }
 /* each page comes up into place the first time it is in view, a line after a line */
 .split-review-page > * {
@@ -1431,15 +1586,14 @@ button.split-hero-world:active .split-world {
 .split-review-page.is-in > :nth-child(n + 4) {
   transition-delay: calc(var(--dur-exit) * 3);
 }
-.split-review-page > .split-world {
-  width: min(88%, calc(var(--space-12) * 7));
-  margin: 0 auto calc(var(--space-4) * -1);
-}
 .split-review-name {
   margin: 0;
   font: 800 var(--text-3xl) / var(--leading-tight) var(--font-display);
   overflow-wrap: anywhere;
   text-wrap: balance;
+}
+.split-review-name.is-long {
+  font-size: var(--text-2xl);
 }
 .split-review-head {
   margin: 0;
@@ -1458,128 +1612,152 @@ button.split-hero-world:active .split-world {
   font-size: var(--text-md);
   line-height: var(--leading);
   font-variant-numeric: tabular-nums;
+  text-wrap: balance;
 }
 .split-review-on {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  margin: var(--space-8) 0 0;
-  color: var(--color-text-3);
+  margin: auto 0 0;
+  color: var(--color-text-2);
   font-size: var(--text-sm);
 }
 .split-review-on svg {
   width: var(--text-md);
   height: var(--text-md);
 }
+/* what it comes to in bubble teas */
+.split-review-teas {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3) var(--space-6) var(--space-3) var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--world) 14%, var(--color-surface));
+  box-shadow: var(--shadow-flat);
+  text-align: start;
+}
+.split-review-teas > svg {
+  flex: none;
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  color: var(--world);
+}
+.split-review-teas > span {
+  display: grid;
+  line-height: var(--leading-tight);
+}
+.split-review-teas strong {
+  font-size: var(--text-lg);
+}
+.split-review-teas small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
 .split-review-list {
   display: grid;
-  gap: var(--space-4);
-  margin: var(--space-2) 0 0;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
   padding: 0;
   list-style: none;
+  text-align: start;
 }
 .split-review-list > li {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto calc(var(--space-12) + var(--space-1));
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-3);
 }
 .split-review-what {
-  min-width: 0;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 .split-review-sum {
-  display: grid;
-  justify-items: end;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.split-review-sum small {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
+/* (its share, in the colour it has on the ring) */
+.split-review-part {
+  color: var(--tone, var(--gel));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
-/* a bar as long as its share of the longest; it grows to that once its page is in view */
-.split-review-bar {
-  display: block;
-  grid-column: 1 / -1;
-  width: 100%;
-  height: var(--space-2);
+/* the dearest thing, by its kind */
+.split-review-mark > .split-kind-mark {
+  width: calc(var(--space-12) * 1.5);
+  height: calc(var(--space-12) * 1.5);
+  border-radius: var(--r-panel);
 }
-.split-review-bar-track {
-  fill: var(--color-raised);
+.split-review-mark > .split-kind-mark > svg {
+  width: var(--space-8);
+  height: var(--space-8);
 }
-.split-review-bar-fill {
-  fill: var(--color-text-3);
-  transform: scaleX(0);
-  transform-box: fill-box;
-  transform-origin: left;
-  transition: transform var(--dur-emphasis) var(--ease-out) calc(var(--dur-exit) * 3);
-}
-.split-review-bar.is-top .split-review-bar-fill {
-  fill: var(--gel);
-}
-/* (2026-12-20) a kind's bar in its kind's colour, a person's in their face's; the top one whole, the
-   rest a little quieter, so the colour says whose and the strength says who led */
-.split-review-bar.is-kind .split-review-bar-fill {
-  fill: var(--gel);
-}
-.split-review-bar[class*="is-tone-"] .split-review-bar-fill {
-  fill: var(--tone);
-}
-.split-review-bar:not(.is-top):is(.is-kind, [class*="is-tone-"]) .split-review-bar-fill {
-  opacity: 0.55;
-}
-.is-in .split-review-bar-fill {
-  transform: none;
-}
+/* the spending over time: a bar a day (or a month), grown from the foot, the dearest lit with its sum over it */
 .split-review-chart {
-  display: grid;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 0;
+  width: 100%;
+  margin: 0;
 }
 .split-review-chart svg {
   display: block;
   width: 100%;
-  height: calc(var(--space-12) * 3);
+  height: auto;
+  overflow: visible;
 }
 .split-review-chart rect {
-  fill: var(--color-text-3);
+  fill: color-mix(in oklab, var(--world) 38%, var(--color-raised));
   transform: scaleY(0);
   transform-box: fill-box;
   transform-origin: bottom;
   transition: transform var(--dur-emphasis) var(--ease-out) calc(var(--dur-exit) * 2);
 }
-.split-review-chart rect.is-top {
-  fill: var(--gel);
+.split-review-chart .is-top rect {
+  fill: var(--world);
 }
 .is-in .split-review-chart rect {
   transform: none;
 }
-.split-review-axis {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  color: var(--color-text-3);
-  font-size: var(--text-xs);
+.split-review-chart text {
+  fill: var(--color-text-2);
+  color: var(--color-text-2);
+  font: 600 var(--text-xs) / 1 var(--font-text);
+  text-anchor: middle;
 }
-.split-review-end {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-6);
-  text-align: center;
+.split-review-chart .is-first {
+  text-anchor: start;
 }
-.split-review-end .split-square {
-  padding: 0;
+.split-review-chart .is-last {
+  text-anchor: end;
 }
-.split-review-end .split-seal {
-  margin: 0;
+.split-review-chart .is-top text {
+  fill: var(--color-text);
+  color: var(--color-text);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 .split-review-acts {
   display: grid;
   gap: var(--space-3);
   width: 100%;
+}
+/* a short screen: closer together, so a page is still one screen */
+@media (max-height: 620px) {
+  .split-review-page {
+    gap: var(--space-2);
+    padding-block-end: var(--space-3);
+  }
+  .split-review-lead {
+    font-size: var(--text-xl);
+  }
+  .split-review-list {
+    gap: var(--space-1);
+  }
+  .split-review-list > li > :is(.split-kind-mark, .split-face) {
+    width: var(--space-8);
+    height: var(--space-8);
+  }
 }
 /* ---------- 谁该付下一笔 (LedgerPage.tsx, NextPayer; next.ts): whoever owes the most, under where you stand ---------- */
 .split-next {
@@ -1972,19 +2150,20 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-tabs .ui-tab[aria-selected="true"] {
   box-shadow: none;
 }
+/* (as wide as a tab: the two share the row, less the tabs' own gap between them) */
 .split-tab-ink {
   position: absolute;
   bottom: 0;
   left: 0;
+  width: calc(50% - var(--space-1) / 2);
   height: 2px;
   border-radius: var(--r-pill);
   background: var(--color-text);
   pointer-events: none;
+  transition: transform var(--dur-enter) var(--ease-out);
 }
-.split-tab-ink.is-placed {
-  transition:
-    transform var(--dur-enter) var(--ease-out),
-    width var(--dur-enter) var(--ease-out);
+.split-tab-ink.is-settle {
+  transform: translateX(calc(100% + var(--space-1)));
 }
 .split-panel.is-from-end {
   animation: split-panel-from-end var(--dur-enter) var(--ease-out) both;
@@ -2748,6 +2927,55 @@ html[data-split-turn="down"]::view-transition-new(root) {
   }
 }
 
+/* a transfer opened: from one face to the other, the line between them drawn in as it comes up */
+.split-from-to {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.split-from-to > .split-face {
+  width: calc(var(--space-12) + var(--space-2));
+  height: calc(var(--space-12) + var(--space-2));
+  font-size: var(--text-xl);
+}
+.split-from-to > svg {
+  width: calc(var(--space-12) * 2);
+  height: var(--space-6);
+}
+.split-from-to path {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 3;
+  stroke-dasharray: 1 1;
+}
+.split-from-to .is-tip {
+  fill: var(--tone);
+  stroke: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .split-from-to path:not(.is-tip) {
+    animation: split-draw var(--dur-enter) linear var(--dur-enter) backwards;
+  }
+  .split-from-to g:last-child path:not(.is-tip) {
+    animation-delay: calc(var(--dur-enter) * 2);
+  }
+  .split-from-to .is-tip {
+    animation: split-tip var(--dur-enter) var(--ease-pop) calc(var(--dur-enter) * 3) backwards;
+    transform-box: fill-box;
+    transform-origin: left;
+  }
+}
+@keyframes split-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes split-tip {
+  from {
+    transform: scale(0);
+  }
+}
 /* one transfer, opened: the amount, a way to copy it, and marking it */
 .split-step {
   display: grid;
@@ -4265,6 +4493,77 @@ label.split-field:focus-within {
 .split-ideas > * {
   flex: none;
 }
+/* who is in it: the faces so far and the names typed after them, in the one box */
+.split-party {
+  display: grid;
+  gap: 0;
+}
+.split-party > .split-chips {
+  gap: 0 var(--space-2);
+  margin: var(--space-1) 0 0 calc(var(--space-2) * -1);
+}
+.split-party > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--tap) + var(--space-2));
+}
+.split-party .ui-roster-info {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+/* people you know from your other ledgers, ready to be tapped in: no light and no colour until they are in */
+.split-known {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-2) calc(var(--gutter) * -1) 0;
+  padding-inline: var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.split-known::-webkit-scrollbar {
+  display: none;
+}
+.split-known-one {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4) 0 var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-pill);
+  color: var(--color-text);
+  background: transparent;
+  font: 600 var(--text-sm) / var(--leading-tight) var(--font-text);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.split-known-one:active {
+  transform: scale(0.95);
+}
+.split-known-one.is-table {
+  padding-inline: var(--space-3) var(--space-4);
+}
+.split-known-one > svg {
+  width: var(--text-lg);
+  height: var(--text-lg);
+  color: var(--gel);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .split-party li + li {
+    animation: split-seated var(--dur-enter) var(--ease-pop) backwards;
+  }
+}
+@keyframes split-seated {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
 .split-choice > .split-pills {
   margin-top: var(--space-3);
 }
@@ -4280,6 +4579,9 @@ label.split-field:focus-within {
 @media (max-height: 660px) {
   .split-start {
     gap: var(--space-2);
+  }
+  .split-start-world > button {
+    width: min(40%, calc(var(--space-12) * 3));
   }
   .split-start .field-label {
     margin-bottom: var(--space-1);
@@ -4762,17 +5064,19 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   .split-square.is-stamping .split-seal::after {
     animation: none;
   }
-  .split-tab-ink.is-placed {
+  .split-tab-ink {
     transition: none;
   }
   .split-swipe-act:active {
     transform: none;
   }
   .split-review-page > *,
-  .split-review-bar-fill,
   .split-review-chart rect {
     opacity: 1;
     transform: none;
+    transition: none;
+  }
+  .split-review-ring.is-on path {
     transition: none;
   }
   .split-key:active:not(:disabled),
