@@ -6,7 +6,6 @@ import { Mascot } from "../home/Mascot";
 import type { T } from "../i18n";
 import { navigate } from "../router";
 import { RULES_TEXT, workers } from "./ahead";
-import { quietly } from "./freshness";
 import { EASE, play, reduced } from "./motion";
 
 const night = { background: "var(--color-bg)", color: "var(--color-text)" };
@@ -32,7 +31,7 @@ export function warmTools(loadPages: () => Promise<unknown>) {
   document.head.append(script);
   const warm = () => {
     // ToolPage is already in ToolsTab (also the router’s entry for it). 两清, each tool on that page and this are separate chunks.
-    void quietly(() => Promise.allSettled([loadPages(), import("../tools/Finance")]));
+    void Promise.allSettled([loadPages(), import("../tools/Finance")]);
   };
   const idle = typeof window.requestIdleCallback === "function";
   const id = idle ? window.requestIdleCallback(warm) : window.setTimeout(warm, 1500);

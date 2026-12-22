@@ -2,7 +2,6 @@ import { Music } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { loadScreens } from "../elsewhere";
 import type { GameId } from "../games/registry";
-import { quietly } from "../lib/freshness";
 import { EASE, LIGHTS, play, setLight } from "../lib/motion";
 import { unlockAudio } from "../lib/sfx";
 import { useStore } from "../store";
@@ -83,7 +82,7 @@ export function Home({
     // (Safari has no requestIdleCallback)
     const idle = (cb: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(cb, { timeout: 4000 }) : (window as Window).setTimeout(cb, 700));
     const next = ([load, ...rest]: (() => Promise<unknown>)[]) =>
-      idle(() => live && load && void quietly(load).then(() => next(rest), () => {}));
+      idle(() => live && load && void load().then(() => next(rest), () => {}));
     // what a tap on the table needs first
     const id = window.setTimeout(() => next([loadScreens, () => import("./GameModes"), () => import("../games/rules/RuleStrip"), loadSheetDrag, loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
     return () => {

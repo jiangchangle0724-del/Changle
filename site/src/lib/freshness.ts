@@ -28,50 +28,22 @@ export function isStaleBuild(error: unknown): boolean {
   return /dynamically imported module|importing a module script failed|not a valid javascript mime type|unable to preload css/i.test(message);
 }
 
-let ahead = 0;
-/**
- * Fetch a part of the site before anybody asks for it. When that fails, nobody was waiting: the page they are
- * looking at stays, and opening that part tries again.
- */
-export async function quietly<T>(load: () => Promise<T>): Promise<T> {
-  ahead++;
-  try {
-    return await load();
-  } finally {
-    ahead--;
-  }
-}
-
-/** One of the site's files didn't come (Vite says so, whoever asked for it). */
-export function fileMissing() {
-  if (!ahead) loadNewVersion();
-}
-
-/**
- * Load the site afresh, as it is now. False when it already did in the last minute (or can't tell).
- * `broken`: a screen somebody is looking at can't open without it. For a minute after an update a data centre
- * can have the new page but not every file of it yet (seen on /wish, 2026-12-22: 4 opens of 11 failed), so
- * then it tries up to four times in that minute, waiting a little longer each time. The files that did come are
- * kept, so every try needs fewer.
- */
-export function loadNewVersion(broken = false): boolean {
+/** Load the site afresh, as it is now. False when it already did in the last minute (or can't tell). */
+export function loadNewVersion(): boolean {
   if (reloading) return true;
   if (held) {
     waiting = true;
     return false;
   }
-  let times: number[] = [];
   try {
-    times = times.concat(JSON.parse(sessionStorage.getItem(KEY) ?? "[]")).filter((at) => Date.now() - at < 60_000);
-    if (times.length >= (broken ? 4 : 1)) return false;
-    sessionStorage.setItem(KEY, JSON.stringify([...times, Date.now()]));
+    if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 60_000) return false;
+    sessionStorage.setItem(KEY, String(Date.now()));
   } catch {
     // (no session storage: it couldn't tell a second time from the first, so it doesn't try)
     return false;
   }
   reloading = true;
-  if (times.length) setTimeout(() => location.reload(), 2000 * times.length);
-  else location.reload();
+  location.reload();
   return true;
 }
 

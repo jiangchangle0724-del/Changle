@@ -88,7 +88,6 @@ jobs:
       - run: npx tsx tests/truth.test.ts
       - run: npx tsx tests/king.test.ts
       - run: npx tsx tests/store.test.ts
-      - run: npx tsx tests/freshness.test.ts
       - run: npx tsx tests/crowd.test.ts
       - run: npx tsx tests/tools.test.ts
       - run: npx tsx tests/clock.test.ts

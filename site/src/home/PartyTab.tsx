@@ -5,7 +5,6 @@ import { readPlayed, rememberPlayed } from "../games/played";
 import { GAME_BY_ID, isNewGame, type GameId, type GameMeta } from "../games/registry";
 import type { T } from "../i18n";
 import { takeOff } from "../lib/flight";
-import { quietly } from "../lib/freshness";
 import { homeSfx as sfx } from "../lib/homeAudio";
 import { setLight } from "../lib/motion";
 import { COLLECTION_TITLES, homeSeason, nyeNow, pathOf, type CollectionId } from "../router";
@@ -56,7 +55,8 @@ export function PartyTab({
   // (fetched while the page is idle, so the first tap opens it at once)
   useEffect(() => {
     const id = setTimeout(() => {
-      void quietly(() => Promise.allSettled([import("../components/PlayersSheet"), import("../online/OnlineSheet")]));
+      void import("../components/PlayersSheet");
+      void import("../online/OnlineSheet");
     }, 2500);
     return () => clearTimeout(id);
   }, []);

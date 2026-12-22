@@ -20,7 +20,7 @@ export class ScreenGuard extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("screen", error, info.componentStack);
-    if (isStaleBuild(error) && loadNewVersion(true)) this.forceUpdate();
+    if (isStaleBuild(error) && loadNewVersion()) this.forceUpdate();
   }
 
   render() {
