@@ -32,9 +32,10 @@ answers). Nothing else: no accounts, no email, no phone numbers. It deletes itse
 was made (an alarm). While a page is open, its socket carries the fingerprint of that phone's key
 (below); it goes with the socket.
 
-The site's own counter gets daily totals (a visit, a gathering made, someone filling in for the first
-time, something passed on) and nothing about any gathering or person (`src/client/track.ts`; AGENTS.md,
-"Counting what people do"). Links passed on carry `?from=friend`, codes `?from=qr`.
+The site's own counter gets daily totals (a visit, a gathering made, its link opened for the first time
+by a guest, a guest filling in for the first time, the time set, something passed on) and nothing about
+any gathering or person (`src/client/track.ts`; AGENTS.md, "Counting what people do"). The back office
+shows them as steps, so it can be seen where people drop out. Links passed on carry `?from=friend`, codes `?from=qr`.
 
 ### Who may change what
 
@@ -104,7 +105,10 @@ title and write one), and send it. This weekend has its plates already; next wee
 other days are a tap or a swipe over the calendar. A title that names days ("下周末去徒步", "Badminton
 before Dec 20") moves the plates there by itself, and says so (`daysSaid` in `sentence.ts`). Under "more"
 is whether to ask by the period or the day, and, once this phone has hosted one, the same people as
-last time (`crewOf`; kept only in that phone's browser, `when.crews`, the three newest for 60 days).
+last time (`crewOf`; kept only in that phone's browser, `when.crews`, the three newest for 60 days). At
+the top are the gatherings this phone knows, and how those without a time stand now: how many more have
+filled in since it last looked, or that everyone has and the time can be set (`useRecents`; the five
+newest are asked about as the page opens).
 
 **My times** is one question and a grid: days across, periods down, seven days to a band, so a week is
 on the screen at once, evenings included, above the button (`room.ts` measures how much height the
@@ -138,8 +142,14 @@ says who is free. The host has one main button, 就定周六晚上, and everythi
 how few is too few, filling in for someone, another phone) behind 管理. When everyone who answered is
 busy, it says so and offers other days, with the same people and title.
 
+A guest who has filled in is done, and the bar at the bottom says so; its button tells the group, which is
+how the host hears of it: a page in WeChat can't notify anyone. The words list who has filled in, one to a
+line as a group counts itself in, then the best time so far. With everyone who was asked in, that button
+is the page's one amber thing, and the words ask the host to set the time.
+
 **The ticket** has the date, what it is, the weather, who's coming and who hasn't said; adding it to the
-calendar and telling the group; then what's left: what time to start, where to eat, what to play. Whoever
+calendar and telling the group; then what's left: what time to start, where to eat, what to play, and, for
+a guest, a gathering of their own (before there is a ticket, that stands at the end of the page). Whoever
 it doesn't count yet, a friend who opens the link late or one who had said no, has one thing to do, under
 the thumb: 我也来. It asks their name if the phone doesn't know it, marks them free for the time that's
 set (all of it) and leaves their other answers alone; a start time tapped on the way is saved too. The
@@ -153,7 +163,8 @@ A phone held sideways has the question on the left and the grid beside it.
 beside it, Escape and the phone's back button close it too. The page under it is ready at once.
 
 **A link in a chat** shows the gathering's name and a picture of its table with the right dish on it
-(WeChat shows only the title), and once the time is set, the time (`card.ts`, `worker.ts`).
+(WeChat shows only the title): how many have filled in, from the second on, and once the time is set, the
+time (`card.ts`, `worker.ts`).
 
 ### Periods of the day
 
@@ -214,9 +225,11 @@ A page in WeChat can't send anyone a notification, so the page gives words to pa
   name counts as answered once someone of that name has a row; letters match in any case or width.
 - **Answer by** (截止时间): one of the coming evenings with a tap, or any day and time. When it comes, every
   page marks it passed and who is still to answer. Answers are still taken after it.
-- **The words** (`src/engine/copy.ts`): an invitation, a nudge, the result; three tones (正经, 轻松, 搞笑),
+- **The words** (`src/engine/copy.ts`): an invitation; from the second answer on, how far it has got
+  (`rollText`); a nudge, by name where the host wrote a list; the result. Three tones (正经, 轻松, 搞笑),
   three lines each, in the page's language or the other one. The tone a phone last picked stays
-  (`when.tone`).
+  (`when.tone`). They never start with `#接龙`: WeChat turns that into a list of its own, where people sign
+  up without opening the link.
 
 ### What time to start (几点开始)
 

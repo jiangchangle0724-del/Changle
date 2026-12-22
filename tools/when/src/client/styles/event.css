@@ -274,6 +274,38 @@
 .person[aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px var(--night);
 }
+/* a gathering of one's own: the first page's kind of row, at the end of someone else's */
+.own {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-6) var(--space-2) var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  line-height: 1.3;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.own:active {
+  transform: scale(0.97);
+}
+.own .plate {
+  flex: none;
+}
+.own span {
+  display: flex;
+  flex-direction: column;
+}
+.own b {
+  font-size: var(--text-md);
+}
+.own small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
 .table-side > .fine,
 .table-side > .link-btn {
   margin: var(--space-2) 0;

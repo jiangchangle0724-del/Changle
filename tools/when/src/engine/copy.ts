@@ -1,7 +1,8 @@
 // Short messages to paste into the group chat. The page chooses the tone and variant.
 import { whenLabel } from "./minutes";
+import { reason, type Tally } from "./rank";
 import { clock, daysRange } from "./slots";
-import type { Day, Lang, Part } from "./types";
+import type { Day, Lang, Part, Person } from "./types";
 import { forecastLine, type Weather } from "./weather";
 
 export type Tone = "plain" | "easy" | "funny";
@@ -13,13 +14,22 @@ export type NudgeWords = { title: string; url: string; missing: string[]; deadli
 /** `missing`: who was asked and hasn't said a thing: the link is where they still can (我也来). */
 export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[] };
 
-type Variants<Words> = Record<Lang, Record<Tone, readonly ((words: Words) => string)[]>>;
+/**
+ * How far it has got, for the group: who has filled in, one to a line, the way a group chat counts
+ * itself in (接龙), and the time that suits the most of them so far. `missing`: who was asked and
+ * hasn't. `best`: null while no time suits enough of them. `ask`: whom the last line is for: whoever
+ * is still to fill in, or the host, once nobody who was asked is missing; no one, where the host is
+ * the one passing that on.
+ */
+export type RollWords = { title: string; url: string; people: readonly Person[]; missing: readonly string[]; best: Tally | null; ask: "rest" | "host" | null; deadline?: string };
+
+type Variants<Words, Said = string> = Record<Lang, Record<Tone, readonly ((words: Words) => Said)[]>>;
 
 function message(title: string, body: string, url: string, lang: Lang): string {
   return `${lang === "zh" ? `「${title}」` : `"${title}"`}\n${body}\n${url}`;
 }
 
-function choose<Words>(variants: Variants<Words>, words: Words, tone: Tone, lang: Lang, pick: number): string {
+function choose<Words, Said>(variants: Variants<Words, Said>, words: Words, tone: Tone, lang: Lang, pick: number): Said {
   const choices = variants[lang][tone];
   const index = Number.isFinite(pick) ? Math.trunc(pick) : 0;
   return choices[((index % choices.length) + choices.length) % choices.length](words);
@@ -123,6 +133,112 @@ const NUDGES: Variants<{ who: string }> = {
 export function nudgeText(words: NudgeWords, tone: Tone, lang: Lang, pick = 0): string {
   const body = choose(NUDGES, { who: missingPeople(words.missing, lang) }, tone, lang, pick);
   return message(words.title, body + answerBy(words.deadline, lang), words.url, lang);
+}
+
+/** The line over the names, and the one after them. */
+type Ends = readonly [over: string, after: string];
+
+const ROLLS: Variants<number, Ends> = {
+  zh: {
+    plain: [
+      (n) => [`已经有 ${n} 位填好了：`, "还没填的，请点链接选有空的时间。"],
+      (n) => [`目前填好的有 ${n} 位：`, "其他朋友方便时，请点链接填一下。"],
+      (n) => [`${n} 位已经填好：`, "这里没有你的名字，就请点链接补上。"],
+    ],
+    easy: [
+      (n) => [`${n} 个人填好了：`, "还没填的点一下链接，十来秒就好。"],
+      (n) => [`已经有 ${n} 个人啦：`, "下一个是谁？点链接接着填。"],
+      (n) => [`来报到的有 ${n} 个：`, "没看到自己？点链接填一下。"],
+    ],
+    funny: [
+      (n) => [`桌边坐了 ${n} 个：`, "椅子还空着，点链接来坐。"],
+      (n) => [`${n} 本日历已经到场：`, "别的日历别躲了，点链接。"],
+      (n) => [`已经入座 ${n} 位：`, "好位子不等人，点链接占一个。"],
+    ],
+  },
+  en: {
+    plain: [
+      (n) => [`${n} have answered so far:`, "If you haven't yet, please add your free times at the link."],
+      (n) => [`Answers so far (${n}):`, "Everyone else, please use the link when you can."],
+      (n) => [`We've heard from ${n}:`, "If your name isn't here, please add your times below."],
+    ],
+    easy: [
+      (n) => [`${n} of us are in:`, "Haven't yet? Tap the link, it only takes a few seconds."],
+      (n) => [`We've got ${n} already:`, "Who's next? The link's below."],
+      (n) => [`${n} down:`, "Don't see your name? Pop your times in below."],
+    ],
+    funny: [
+      (n) => [`${n} chairs taken:`, "Yours is still empty. Claim it below."],
+      (n) => [`${n} calendars have shown up:`, "The rest can stop hiding. The link's below."],
+      (n) => [`Seated so far, ${n}:`, "The good seats are going. Grab one below."],
+    ],
+  },
+};
+
+/** Nobody who was asked is missing: the next step is the host's. */
+const ROLLS_DONE: Variants<number, Ends> = {
+  zh: {
+    plain: [
+      (n) => [`${n} 位都填好了：`, "请发起人点链接定时间。"],
+      (n) => [`大家都填好了，一共 ${n} 位：`, "可以定时间了，请发起人点链接。"],
+      () => ["都填好了，一位不差：", "请发起人点链接选一个时间。"],
+    ],
+    easy: [
+      () => ["大家都填好了：", "发起人来定一下吧，点链接就行。"],
+      (n) => [`${n} 个人全填好啦：`, "就等发起人定时间了，点链接。"],
+      () => ["都填好了，一个不差：", "发起人，挑个时间定下来吧，点链接。"],
+    ],
+    funny: [
+      () => ["人都坐齐了：", "就等发起人拍板，点链接。"],
+      (n) => [`${n} 本日历全部到场：`, "发起人，该你落锤了，点链接。"],
+      () => ["一把空椅子都没有了：", "发起人再不定，菜要凉了，点链接。"],
+    ],
+  },
+  en: {
+    plain: [
+      (n) => [`All ${n} have answered:`, "Could the host please set the time at the link?"],
+      (n) => [`Everyone has answered (${n}):`, "It's ready for the host to set the time below."],
+      () => ["Nobody is missing:", "Host, please choose the time at the link."],
+    ],
+    easy: [
+      () => ["Everyone's in:", "Over to the host. Tap the link and set the time."],
+      (n) => [`That's all ${n} of us:`, "Host, pick a time and we're on. The link's below."],
+      () => ["All done, nobody missing:", "Host, the link's below. Set it and we're set."],
+    ],
+    funny: [
+      () => ["Every chair is taken:", "All eyes on the host. Set the time below."],
+      (n) => [`All ${n} calendars are at the table:`, "Host, bring down the gavel. The link's below."],
+      () => ["Not one empty chair:", "Host, set it before the food gets cold. The link's below."],
+    ],
+  },
+};
+
+/** Up to this many stand one to a line, numbered; more of them run on in one, and past `ROLL_MOST` the rest are only counted. */
+const ROLL_LINES = 8;
+const ROLL_MOST = 30;
+function rollNames(names: readonly string[], lang: Lang): string {
+  if (names.length <= ROLL_LINES) return names.map((name, i) => `${i + 1}. ${name}`).join("\n");
+  const run = names.slice(0, ROLL_MOST).join(lang === "zh" ? "、" : ", ");
+  if (names.length <= ROLL_MOST) return run;
+  return lang === "zh" ? `${run}，还有 ${names.length - ROLL_MOST} 个` : `${run} and ${names.length - ROLL_MOST} more`;
+}
+
+/** Who has filled in, the time that suits the most of them, and what the group does next. */
+export function rollText({ title, url, people, missing, best, ask, deadline }: RollWords, tone: Tone, lang: Lang, pick = 0): string {
+  const zh = lang === "zh";
+  const [over, after] = choose(ask === "rest" ? ROLLS : ROLLS_DONE, people.length, tone, lang, pick);
+  const lines = [over, rollNames(people.map((p) => p.name), lang)];
+  if (missing.length) lines.push(missing.length > 5 ? (zh ? `还差 ${missing.length} 个` : `${missing.length} still to answer`) : zh ? `还差 ${missing.length} 个：${missing.join("、")}` : `Still to answer: ${missing.join(", ")}`);
+  if (best) {
+    const when = whenLabel(best.day, best.part, lang, best.meet?.from, best.meet?.to);
+    const who = reason(best, people, lang);
+    if (zh) lines.push(`${ask === "rest" ? "现在最合适" : "最合适"}：${when}，${who}。`);
+    else lines.push(`${ask === "rest" ? "Best so far" : "Best time"}: ${when}. ${who}.`);
+  } else if (ask !== "rest") lines.push(zh ? "这几天还没凑上，得换几天。" : "No time suits enough of us. Other days, then?");
+  // the host is asked for a time only where there's one to set
+  if (ask === "rest") lines.push(after + answerBy(deadline, lang));
+  else if (ask === "host" && best) lines.push(after);
+  return message(title, lines.join("\n"), url, lang);
 }
 
 // Keep the wording and the three-name boundary in agreement with rank.ts's reason().

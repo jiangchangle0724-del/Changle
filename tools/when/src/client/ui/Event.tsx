@@ -6,11 +6,11 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
+import { activityOf, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, rollText, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
-import { crews, moveLink, recents, seated } from "../api";
-import { useGathering, type Row } from "../gathering";
+import { crews, looked, moveLink, recents, seated } from "../api";
+import { UNNAMED, useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
 import { TABLE_R, VIEW } from "../seats";
@@ -22,6 +22,7 @@ import { Fill } from "./Fill";
 import { useFinished } from "./Here";
 import { AdminSheet, ClaimSheet, DeadlineSheet, InvitedSheet, ManageSheet, PersonSheet, ProxySheet } from "./Host";
 import { MoveAskSheet, MoveSheet, NameSheet } from "./Me";
+import { Plate } from "./Plate";
 import { inviteLine, invitePicture, PictureSheet, resultPicture } from "./Picture";
 import { usePings } from "./pings";
 import { QrSheet, ShareSheet } from "./Share";
@@ -38,7 +39,7 @@ type Open =
   | { kind: "person"; id: string }
   | { kind: "come"; start?: number }
   | { kind: "moveAsk"; key: string; here: string; there: string }
-  | { kind: "share"; what: "made" | "invite" | "nudge" | "result" }
+  | { kind: "share"; what: "made" | "invite" | "roll" | "nudge" | "result" }
   | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "qr" | "picture" | "invited" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" }
   | null;
 
@@ -143,7 +144,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (!state) return;
     if (g.me) seated(code);
     if (had.current === false && g.me) {
-      track("join");
+      if (!g.host) (track("join"), track("fill"));
       setSitDown("me");
       // the answer went through by itself after a failure: nobody has to be asked their name again
       setOpen((now) => (now?.kind === "come" ? null : now));
@@ -173,6 +174,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
   // opened on this phone before: its name is known already, and whether the table comes first
   const [known] = useState(() => recents().find((r) => r.code === code));
+  useEffect(() => {
+    if (state && !known && !g.host && !g.me) track("open");
+  }, [state === undefined]);
+  // what this phone has seen of it: the first page says what's new since
+  useEffect(() => {
+    if (state) looked(code, state.people.length, state.settled?.day);
+  }, [state?.people.length, state?.settled?.day]);
   // still opening after 2 seconds: the page says the network is slow (the site's rule for loading)
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -319,6 +327,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     setOpen(null);
     setBusy(true);
     const ok = await g.act({ do: "settle", slot: x.slot, ...(x.meet ? { from: x.meet.from, to: x.meet.to } : {}) });
+    if (ok && !state.settled) track("set");
     if (!ok || state.settled) setBusy(false);
   };
 
@@ -415,8 +424,12 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     g.put(next.answers, next.times);
   };
 
+  /** Passing it on: an invitation until two have answered; how far it has got from then on; the answer, once there is one. */
+  const passOn = () => setOpen({ kind: "share", what: state.settled ? "result" : view.answered >= 2 ? "roll" : "invite" });
+  /** By name, where the host wrote down who to ask; to the whole group otherwise. */
+  const nudge = () => (view.waiting.length > 0 ? setOpen({ kind: "share", what: "nudge" }) : passOn());
   const onGuest = (id: string) => {
-    if (id.startsWith("waiting:")) return setOpen({ kind: "share", what: "nudge" });
+    if (id.startsWith("waiting:")) return nudge();
     if (g.host && state.people.some((p) => p.id === id)) return setOpen({ kind: "person", id });
     setOnly(new Set(only.has(id) && only.size === 1 ? [] : [id]));
     document.querySelector(".all")?.scrollIntoView({ block: "start", behavior: still() ? "auto" : "smooth" });
@@ -433,7 +446,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       just={filled}
       onDone={doneFilling}
       onSee={() => go("all")}
-      onShare={() => setOpen({ kind: "share", what: "invite" })}
+      onShare={passOn}
       onMe={() => setOpen({ kind: "me" })}
       onSay={() => setOpen({ kind: "say" })}
       onCopy={() => setOpen({ kind: "copy" })}
@@ -442,6 +455,16 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   );
   const rest = (
     <>
+      {/* a guest who's done here may have a gathering of their own to plan (on the ticket it's among what's next) */}
+      {!g.host && g.me && !showTicket && (
+        <a class="own" href={home}>
+          <Plate activity="own" size={44} covered={false} />
+          <span>
+            <b>{t("ownOne")}</b>
+            <small>{t("ownLine")}</small>
+          </span>
+        </a>
+      )}
       {!g.host && (
         <button type="button" class="link-btn center" onClick={() => setOpen({ kind: "claim" })}>
           {t("iAmHost")}
@@ -482,8 +505,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         busy={busy}
         onFill={() => go("fill")}
         onGuest={onGuest}
-        onShare={() => setOpen({ kind: "share", what: "invite" })}
-        onNudge={() => setOpen({ kind: "share", what: "nudge" })}
+        onShare={passOn}
+        onNudge={nudge}
         onManage={() => setOpen({ kind: "manage" })}
         onPick={(x) => void settle(x)}
         {...all}
@@ -575,12 +598,19 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       )}
       {open?.kind === "share" && (
         <ShareSheet
-          title={t(open.what === "made" ? "madeTitle" : open.what === "nudge" ? "wordsNudgeTitle" : open.what === "result" ? "afterTell" : "wordsInviteTitle")}
+          title={t(open.what === "made" ? "madeTitle" : open.what === "nudge" ? "wordsNudgeTitle" : open.what === "invite" ? "wordsInviteTitle" : "afterTell")}
           lead={open.what === "made" ? t("madeLine") : undefined}
           name={state.title}
           link={link}
+          whole={open.what === "roll"}
           write={(tone, inLang, pick) => {
             const url = passed(link, "friend");
+            if (open.what === "roll") {
+              // what I've tapped without a name yet isn't anyone's answer: the best time that counts it isn't the group's
+              const named = people.filter((p) => p.id !== UNNAMED);
+              const best = named.length === people.length ? (view.top[0] ?? null) : null;
+              return rollText({ title: state.title, url, people: named, missing: view.waiting, best, ask: !view.allIn ? "rest" : g.host ? null : "host", deadline: answerBy(inLang) }, tone, inLang, pick);
+            }
             if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang) }, tone, inLang, pick);
             if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting }), tone, inLang, pick);
             return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang) }, tone, inLang, pick);

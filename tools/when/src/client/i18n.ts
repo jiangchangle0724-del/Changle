@@ -44,6 +44,8 @@ const STRINGS = {
   recentMine: { zh: "我约的", en: "Yours" },
   recentAsked: { zh: "朋友约的", en: "You're invited" },
   recentSet: { zh: "定了 {day}", en: "Set for {day}" },
+  recentMore: { zh: "又有 {n} 个人填好了", en: "{n} more answered" },
+  recentReady: { zh: "都填好了，去定时间", en: "Ready to set the time" },
   footNote: { zh: "不用登录，60 天后自动删除", en: "No sign-in. Deleted after 60 days." },
 
   // ---------- a gathering ----------
@@ -206,8 +208,13 @@ const STRINGS = {
   outFew: { zh: "不到 {n} 个人，所以不推荐。", en: "Fewer than {n} people, so it isn't suggested." },
   pick: { zh: "就定这个", en: "Set this one" },
   youreIn: { zh: "你坐下了", en: "You're in" },
-  youreInLine: { zh: "等发起人定时间", en: "Next, the host sets the time" },
+  youreInLine: { zh: "等发起人定时间", en: "Waiting for the host" },
   callMore: { zh: "再叫人", en: "Invite" },
+  allIn: { zh: "大家都填好了", en: "Everyone's in" },
+  allInLine: { zh: "叫发起人来定时间", en: "Over to the host" },
+  allInNone: { zh: "叫发起人换几天", en: "Time for other days" },
+  ownOne: { zh: "我也约一局", en: "Plan my own" },
+  ownLine: { zh: "选几天，发个链接就行", en: "Pick some days and send a link" },
   missingLine: { zh: "还差 {n} 个：{names}", en: "Still to answer ({n}): {names}" },
   missingLate: { zh: "已经截止，还差 {n} 个：{names}", en: "Past the deadline, still to answer ({n}): {names}" },
   missingNone: { zh: "名单上的人都填了", en: "Everyone on the list has answered" },
@@ -344,6 +351,7 @@ const STRINGS = {
   setTimeCount: { zh: "这个时间：{why}", en: "At this time: {why}" },
   again: { zh: "再约一次", en: "Do it again" },
   afterTitle: { zh: "接着定", en: "What's next" },
+  afterGuest: { zh: "接下来", en: "What's next" },
   // someone the ticket doesn't count yet: a friend who opens the link late, or who had said no
   notSaid: { zh: "{names} 还没说", en: "{names} yet to answer" },
   notSaidMany: { zh: "还有 {n} 个没说", en: "{n} yet to answer" },

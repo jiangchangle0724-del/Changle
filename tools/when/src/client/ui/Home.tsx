@@ -4,9 +4,9 @@
 import { ChevronDown, Pencil, Settings2 } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, activityTitle, addDays, calendarWeeks, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, MAX_AHEAD, MAX_DAYS, pickOf, vancouverDay } from "../../engine";
-import type { Activity, Day, Grain } from "../../engine";
-import { adoptKey, api, ApiFail, crews, keepAdminCode, newKey, recents, remember, type Crew } from "../api";
+import { activityOf, activityTitle, addDays, calendarWeeks, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, MAX_AHEAD, MAX_DAYS, missing, pickOf, vancouverDay } from "../../engine";
+import type { Activity, Day, EventState, Grain, Lang } from "../../engine";
+import { adoptKey, api, ApiFail, crews, forget, keepAdminCode, newKey, recents, remember, type Crew, type Recent } from "../api";
 import { t, type Key } from "../i18n";
 import { track } from "../track";
 import { Sheet, TopBar, useLang } from "./common";
@@ -18,6 +18,8 @@ const PICK_WORD = { weekend: "pickWeekend", nextWeekend: "pickNext", weekendAfte
 /** How far ahead the calendar shows at first, and how much more each time. */
 const AHEAD = 11;
 const MORE = 14;
+/** How many of the gatherings on this phone are looked up again as the page opens. */
+const LOOK = 5;
 
 /** The gathering this one is made again from: a link from an old one's page ("?again=<code>"), as this phone remembers it. */
 function again(): { title: string; crew: Crew | null } | null {
@@ -26,6 +28,44 @@ function again(): { title: string; crew: Crew | null } | null {
   history.replaceState(history.state, "", location.pathname);
   const old = recents().find((r) => r.code === code);
   return old ? { title: old.title, crew: crews().find((c) => c.code === code) ?? null } : null;
+}
+
+/**
+ * The gatherings on this phone, and how the ones without a time yet stand now: whoever made one
+ * sees from here that more have filled in, or that it can be set.
+ */
+function useRecents(today: Day): { recent: Recent[]; now: Readonly<Record<string, EventState>> } {
+  const [recent, setRecent] = useState(recents);
+  const [now, setNow] = useState<Readonly<Record<string, EventState>>>({});
+  useEffect(() => {
+    const look = () => {
+      const list = recents();
+      setRecent(list);
+      const open = list.filter((r) => !r.settled && (!r.days?.length || r.days[r.days.length - 1] >= today));
+      for (const { code } of open.slice(0, LOOK))
+        api.get(code).then(
+          ({ state }) => setNow((before) => ({ ...before, [code]: state })),
+          // gone after its 60 days; anything else, and the line under it stays as it was
+          (error) => error instanceof ApiFail && error.status === 404 && (forget(code), setRecent(recents())),
+        );
+    };
+    look();
+    // back from one of them with the page as it was left: it has been looked at since
+    const back = (e: PageTransitionEvent) => e.persisted && look();
+    addEventListener("pageshow", back);
+    return () => removeEventListener("pageshow", back);
+  }, []);
+  return { recent, now };
+}
+/** The line under one of them; `news`: something this phone hasn't seen yet, or the host's to do. */
+function standing(r: Recent, state: EventState | undefined, lang: Lang): { text: string; news: boolean } {
+  const settled = state ? state.settled?.day : r.settled;
+  if (settled) return { text: t("recentSet", { day: dateLabel(settled, lang) }), news: !r.settled };
+  const n = state?.people.length ?? 0;
+  if (!state || n < 2) return { text: t(r.mine ? "recentMine" : "recentAsked"), news: false };
+  if (state.invited.length > 0 && missing(state.invited, state.people).length === 0) return { text: t(r.mine ? "recentReady" : "allIn"), news: r.mine };
+  const more = n - (r.n ?? n);
+  return more > 0 ? { text: t("recentMore", { n: more }), news: true } : { text: t("answered", { n }), news: false };
 }
 
 export function Home() {
@@ -46,7 +86,7 @@ export function Home() {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Key | null>(null);
-  const recent = useMemo(() => recents(), []);
+  const { recent, now } = useRecents(today);
   const crewList = useMemo(() => crews(), []);
   const field = useRef<HTMLInputElement>(null);
   const weeks = useMemo(() => calendarWeeks(today, ahead), [today, ahead]);
@@ -167,17 +207,20 @@ export function Home() {
       {recent.length > 0 && (
         <nav class="mine" aria-label={t("recentTitle")}>
           <ul>
-            {recent.map((r) => (
-              <li key={r.code}>
-                <a href={`${BASE}/${r.code}`}>
-                  <Plate activity={activityOf(r.title)} size={40} />
-                  <span>
-                    <b>{r.title}</b>
-                    <small>{r.settled ? t("recentSet", { day: dateLabel(r.settled, lang) }) : t(r.mine ? "recentMine" : "recentAsked")}</small>
-                  </span>
-                </a>
-              </li>
-            ))}
+            {recent.map((r) => {
+              const { text, news } = standing(r, now[r.code], lang);
+              return (
+                <li key={r.code}>
+                  <a href={`${BASE}/${r.code}`} data-news={news ? "" : undefined}>
+                    <Plate activity={activityOf(r.title)} size={40} />
+                    <span>
+                      <b>{r.title}</b>
+                      <small>{text}</small>
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </nav>
       )}

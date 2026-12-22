@@ -107,6 +107,8 @@ export function Everyone({
   // before two people have answered there is nothing to decide: the thing to do is to ask more of them
   const deciding = g.host && !!now && view.answered >= 2;
   const waits = !g.host && !!g.me && !wide && !view.done;
+  // from two answers on, what's passed on is how far it has got
+  const telling = view.answered >= 2 ? "afterTell" : "share";
 
   return (
     <section class="everyone">
@@ -137,7 +139,7 @@ export function Everyone({
           <p data-late={late && view.waiting.length > 0 ? "" : undefined}>
             {view.waiting.length > 0 ? t(late ? "missingLate" : "missingLine", { n: view.waiting.length, names }) : state.invited.length > 0 ? t("missingNone") : t("answered", { n: view.answered })}
           </p>
-          {!(state.invited.length > 0 && view.waiting.length === 0) && (
+          {(view.waiting.length > 0 || (state.invited.length === 0 && g.host)) && (
             <button type="button" class="chip" onClick={onNudge}>
               {t("wordsNudge")}
             </button>
@@ -148,17 +150,18 @@ export function Everyone({
       <AllTimes g={g} view={view} {...rest} />
       {!alone && weather.some(Boolean) && <WeatherCredit />}
 
-      <Foot class={waits ? "" : "foot-plain"}>
+      <Foot class={waits ? "foot-wait" : "foot-plain"}>
         {waits ? (
-          // a guest who has filled in is done: say what happens next, and leave passing it on at hand
+          // a guest who has filled in is done: say what happens next, and leave telling the group at
+          // hand. That's how the host hears of it: with nobody missing, it's the thing to do
           <>
             <div class="foot-say">
-              <b>{t("youreIn")}</b>
-              <small>{t("youreInLine")}</small>
+              <b>{t(view.allIn ? "allIn" : "youreIn")}</b>
+              <small>{t(!view.allIn ? "youreInLine" : now ? "allInLine" : "allInNone")}</small>
             </div>
-            <button type="button" class="btn btn-ghost" onClick={onShare}>
+            <button type="button" class={`btn ${view.allIn ? "btn-amber" : "btn-ghost"}`} onClick={onShare}>
               <Send size={20} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-              {t("callMore")}
+              {t(view.answered >= 2 ? telling : "callMore")}
             </button>
           </>
         ) : view.done || (nobody && g.host) ? (
@@ -168,7 +171,7 @@ export function Everyone({
           </a>
         ) : deciding ? (
           <>
-            <button type="button" class="btn btn-white btn-round" aria-label={t("share")} onClick={onShare}>
+            <button type="button" class="btn btn-white btn-round" aria-label={t(telling)} onClick={onShare}>
               <Send size={22} strokeWidth={2.3} aria-hidden="true" focusable="false" />
             </button>
             <button type="button" class="btn btn-ink btn-lg" disabled={busy} aria-busy={busy} onClick={() => onPick(now)}>
@@ -177,7 +180,7 @@ export function Everyone({
           </>
         ) : !g.me && !wide && !view.done ? (
           <>
-            <button type="button" class="btn btn-white btn-round" aria-label={t("share")} onClick={onShare}>
+            <button type="button" class="btn btn-white btn-round" aria-label={t(telling)} onClick={onShare}>
               <Send size={22} strokeWidth={2.3} aria-hidden="true" focusable="false" />
             </button>
             <button type="button" class="btn btn-ink btn-lg" onClick={onFill}>
@@ -187,7 +190,7 @@ export function Everyone({
         ) : (
           <button type="button" class="btn btn-ink btn-lg" onClick={onShare}>
             <Send size={20} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-            {t("shareSend")}
+            {t(telling)}
           </button>
         )}
       </Foot>

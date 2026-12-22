@@ -50,6 +50,8 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     answered,
     tones,
     waiting,
+    /** the host wrote down who to ask, and every one of them has answered */
+    allIn: state.invited.length > 0 && waiting.length === 0 && answered >= 2,
     mine: mine !== null,
     guestsAt,
     activity: activityOf(state.title),

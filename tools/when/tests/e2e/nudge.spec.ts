@@ -58,10 +58,10 @@ test("the host's list, who's still to answer as people come in, the words to nud
   await expect.poll(() => copied(host)).toBe(await words.innerText());
   await sheet(host).getByRole("button", { name: "用英文" }).click();
   await expect(words).toHaveText(new RegExp(`^"周末火锅"\\n.*小王, 老李.*Please reply by ${dayLabel(tomorrow, "en")}, 8 pm\\.\\n`, "s"));
-  // the tone stays as picked on this phone: the invitation starts with it, with the days asked
+  // the tone stays as picked on this phone: what the host tells the whole group starts with it, and says by when too
   await sheet(host).getByRole("button", { name: "搞笑" }).click();
   await closeSheet(host);
-  await host.getByRole("button", { name: "发给朋友" }).last().click();
+  await host.getByRole("button", { name: "发到群里" }).click();
   await expect(sheet(host).locator('.words .chip[aria-pressed="true"]')).toHaveText("搞笑");
   await expect(words).toContainText(`请在${by}前填好。`);
   await closeSheet(host);

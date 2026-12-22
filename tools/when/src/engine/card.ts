@@ -1,7 +1,8 @@
 // What a link to a gathering says in a chat before anyone opens it: WeChat reads the page's title,
-// the others the tags the server fills in (src/server/worker.ts). Before the time is set it asks;
-// afterwards it's the answer.
+// the others the tags the server fills in (src/server/worker.ts). Before the time is set it asks,
+// and says how many have answered once a few have; afterwards it's the answer.
 import { activityOf, type Activity } from "./activity";
+import { missing } from "./invited";
 import { whenLabel } from "./minutes";
 import type { EventState, Lang } from "./types";
 
@@ -17,11 +18,16 @@ export interface LinkCard {
   picture: Activity;
 }
 
-export function linkCard({ title, settled }: Pick<EventState, "title" | "settled">, lang: Lang = langOf(title)): LinkCard {
+export function linkCard({ title, settled, people = [], invited = [] }: Pick<EventState, "title" | "settled"> & Partial<Pick<EventState, "people" | "invited">>, lang: Lang = langOf(title)): LinkCard {
   const picture = activityOf(title);
+  const zh = lang === "zh";
   if (settled) {
     const when = whenLabel(settled.day, settled.part, lang, settled.from, settled.to);
-    return { title: `${title} · ${when}`, line: lang === "zh" ? "时间定了。点开加到日历，看看都有谁来。" : "It's set. Open it for your calendar and who's coming.", picture };
+    return { title: `${title} · ${when}`, line: zh ? "时间定了。点开加到日历，看看都有谁来。" : "It's set. Open it for your calendar and who's coming.", picture };
   }
-  return { title: `${title} · ${lang === "zh" ? "你什么时候有空？" : "When are you free?"}`, line: lang === "zh" ? "点一下你有空的时间就行，不用登录。" : "Tap the times that suit you. No sign-in.", picture };
+  // nobody who was asked is missing: the link goes to the host now
+  if (invited.length > 0 && people.length >= 2 && missing(invited, people).length === 0) return { title: `${title} · ${zh ? "大家都填好了" : "Everyone has answered"}`, line: zh ? "点开看哪个时间最合适，定下来。" : "Open it to see which time suits best, and set it.", picture };
+  // one answer is most often the host's own: it says nothing yet
+  const ask = people.length >= 2 ? (zh ? `${people.length} 个人填好了，你呢？` : `${people.length} have answered. You?`) : zh ? "你什么时候有空？" : "When are you free?";
+  return { title: `${title} · ${ask}`, line: zh ? "点一下你有空的时间就行，不用登录。" : "Tap the times that suit you. No sign-in.", picture };
 }
