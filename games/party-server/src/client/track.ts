@@ -8,8 +8,9 @@ type Mode = "tv" | "one";
 
 const FROM = ["xhs", "wx", "qr", "poster", "venue", "friend"];
 
-/** Where this visit came from: the site keeps it for the tab; a link straight here carries it. */
-function source(): string {
+/** Where this visit came from: the site keeps it for the tab; a link straight here carries it (the
+ * start page asks too, so the page after it isn't counted as coming from inside). */
+export function source(): string {
   try {
     const kept = sessionStorage.getItem("changle.src");
     if (kept) return kept;
