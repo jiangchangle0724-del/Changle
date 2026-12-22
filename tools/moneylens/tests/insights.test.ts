@@ -151,7 +151,7 @@ test("the delayed home compares the same cents as the budget, including a refund
   assert.equal(insightText(rise!, () => "Dining", TODAY, new Set()),
     "Dining is at $300.00, $99.99 more than usual by now.");
   setLang("zh");
-  assert.equal(insightText(rise!, () => "外食", TODAY, new Set()), "外食花了 $300.00，比平时这时多 $99.99。");
+  assert.equal(insightText(rise!, () => "外食", TODAY, new Set()), "外食花了 $300.00，比平时这时多\u00a0$99.99。");
 });
 
 test("missing months do not turn an ordinary purchase into a rise", async () => {
