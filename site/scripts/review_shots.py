@@ -58,8 +58,8 @@ with sync_playwright() as p:
     # truth: choice on the chosen phone
     start_game(host, everyone, "truth")
     v = view(host)
-    by_pid(everyone, v["spinner"]).get_by_role("button", name="转瓶子").click()
-    until(lambda: all(g.locator(".choose-box").count() for g in everyone), 9000)
+    by_pid(everyone, v["spinner"]).locator(".td-dock .ui-button").last.click()
+    until(lambda: all(g.locator(".td-picks").count() for g in everyone), 12000)
     time.sleep(0.8)
     chosen = by_pid(everyone, view(host)["chosen"])
     keep(chosen, "mobile-truth-chosen.png")

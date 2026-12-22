@@ -1,4 +1,4 @@
-// 商家发券 (src/engine/gifts.ts), for a shop's people, from their home (My.tsx): who gets it (each
+// 商家发券 (src/engine/gifts.ts), for a shop's people, from 店铺 (MyShopTab.tsx): who gets it (each
 // choice with how many buyers it reaches), what it takes off and from how much, for how long, a line
 // to say with it; the ticket as buyers will see it on 我的券; then the sendings so far, each with how
 // many were used. Only the merchant's pages download it.

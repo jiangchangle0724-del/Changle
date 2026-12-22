@@ -31,9 +31,10 @@ export interface Spot {
 export function wings(sides: readonly (1 | -1)[], wide: number): Spot[] {
   const count = { r: 0, l: 0 };
   const most = Math.max(sides.filter((x) => x > 0).length, sides.filter((x) => x < 0).length);
-  const s = most <= 1 ? 0.72 : most <= 2 ? 0.66 : most <= 4 ? 0.62 : 0.56;
+  // (no taller than lets their names clear the card of moves over them)
+  const s = most <= 1 ? 0.63 : most <= 4 ? 0.61 : 0.56;
   const far = Math.max(...WING.slice(0, Math.max(1, most)).map(([x, z]) => x / (1 + -z * 0.15)));
-  const k = Math.min(1.06, Math.max(0.42, (wide - 0.36) / far));
+  const k = Math.min(1.06, Math.max(0.42, (wide - 0.48) / far));
   return sides.map((side) => {
     const i = side > 0 ? count.r++ : count.l++;
     const [x, z] = WING[Math.min(i, WING.length - 1)]!;

@@ -25,7 +25,8 @@ TS = os.path.join(HERE, "src/party/freeze/voiceLines.ts")
 RATE = 24000
 GAP = 0.28
 
-# line: (words, speed). The poses are in the order of src/party/freeze/poses.tsx
+# line: (words, speed). The poses are in the order of src/party/freeze/poses.tsx. New lines go at the end:
+# a page opened before an update still finds the old ones where they were
 LINES = {
     "zh": {
         "freeze": ("木头人！", 1.12),
@@ -36,6 +37,8 @@ LINES = {
         "newFake": ("新花样，假停！小心，别被骗了！", 1.2),
         "win": ("最后的木头人！", 1.05),
         **{f"pose{i}": (w + "！", 0.94) for i, w in enumerate(["金鸡独立", "超人起飞", "举手投降", "迪斯科指天", "稻草人", "自拍", "大力士", "芭蕾", "招财猫", "扎马步", "小茶壶", "冲浪"])},
+        "caught": ("啊哈！有人动了！", 1.08),
+        "clear": ("没人动！接着跳！", 1.14),
     },
     "en": {
         "freeze": ("Freeze!", 1.0),
@@ -46,6 +49,8 @@ LINES = {
         "newFake": ("New trick: fake stops! Don't be fooled!", 1.12),
         "win": ("Last one standing!", 1.0),
         **{f"pose{i}": (w + "!", 0.84) for i, w in enumerate(["Flamingo", "Superman", "Hands up", "Disco point", "Scarecrow", "Selfie", "Strongman", "Ballerina", "Lucky cat", "Horse stance", "Teapot", "Surfer"])},
+        "caught": ("Somebody moved!", 1.0),
+        "clear": ("Nobody moved! Keep dancing!", 1.1),
     },
 }
 # who says it (voice, semitones up), and the crowd for the big word (voice, semitones up, seconds late)

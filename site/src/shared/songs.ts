@@ -300,7 +300,8 @@ export function cleanTitle(name: string, lang: number): string {
       t = t.replace(/\s*[(（[【《][^(（[【《)）\]】》]*[)）\]】》]/g, "");
     }
   } else {
-    t = t.replace(/(?<=\S)\s*[([][^)\]]*[)\]]/g, "");
+    // (no `(?<=\S)`: an iPhone before iOS 16.4 can't read it, and every online table opens with this file)
+    t = t.replace(/(\S)(?:\s*[([][^)\]]*[)\]])+/g, "$1");
   }
   t = t.replace(/\s+-\s+.*$/, "").trim();
   return t || name.trim();

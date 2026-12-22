@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Clapperboard, Hand, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { MOODS, PK_DEMO, pkStyle } from "../../data/drama";
+import { MOODS, PK_DEMO, pkStyle } from "../../data/dramaKit";
 import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
 import type { T } from "../../i18n";
