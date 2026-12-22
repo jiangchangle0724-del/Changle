@@ -63,8 +63,8 @@ export interface PhoneView {
 export interface Solo {
   /** the song the coach is showing on the stage behind this page */
   demo: string | null;
-  /** getting ready for the song picked, or null */
-  ready: { id: string; mode: Mode; step: "ask" | "tap" | "look" | "wait"; video: VideoIs; seen: boolean; up: number } | null;
+  /** getting ready for the song picked, or null (`slow`: its video is taking its time) */
+  ready: { id: string; mode: Mode; step: "ask" | "tap" | "look" | "wait"; video: VideoIs; slow: boolean; seen: boolean; up: number } | null;
   /** at the results: how far along (0 to 1) the sign for the same song again (both hands up) and the next one (one hand) are, or null when the camera isn't watching for them */
   signs: { both: number; one: number } | null;
   /** the camera is to score the dances */

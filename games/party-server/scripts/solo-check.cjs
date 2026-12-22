@@ -7,7 +7,10 @@
 //   3. the short test dance, danced like the coach: the word and the stars on the stage, the results
 //   4. both hands up again: the same dance once more; after that one hand up: the next song, by itself;
 //      then stop, back to the songs, whose covers wear the stars they've had on this phone
-//   5. a browser that wants a tap on the video first (Safari) asks for it, once
+//   5. a slow network: the sign given before the song is there counts, and it starts once it is
+//   6. a next song whose video won't play here: another one, by itself; YouTube not to be reached at
+//      all: it says so, and it's back to the songs
+//   7. a browser that wants a tap on the video first (Safari) asks for it, once
 // Usage: BASE=http://127.0.0.1:8787 node scripts/solo-check.cjs [folder for the screenshots]
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -22,13 +25,14 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
 (async () => {
   const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
   const errors = [];
-  const open = async (userAgent) => {
+  const open = async (userAgent, noYouTube) => {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: "zh-CN", ...(userAgent ? { userAgent } : {}) });
-    await c.addInitScript(FAKE_YT);
+    if (!noYouTube) await c.addInitScript(FAKE_YT);
+    await c.route(/youtube\.com/, (r) => r.abort());
     await c.addInitScript(() => localStorage.setItem("party:best", '{"song-apt":92,"song-ymca":40}'));
     const p = await c.newPage();
     p.on("pageerror", (e) => errors.push(String(e)));
-    p.on("console", (m) => m.type() === "error" && !/youtube|favicon/i.test(m.text()) && errors.push(m.text()));
+    p.on("console", (m) => m.type() === "error" && !/youtube|favicon/i.test(`${m.text()} ${m.location().url}`) && errors.push(m.text()));
     await p.goto(`${BASE}/party/solo`);
     await p.waitForFunction(() => window.partyDebug?.state()?.players.length === 1, null, { timeout: 15000 });
     const phone = p.frames().find((f) => /\/party\/join/.test(f.url()));
@@ -104,6 +108,44 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
   await phone.locator(".solo-list").waitFor();
   said.kept = await phone.evaluate(() => [document.querySelector('.pick[data-id="song-apt"]').querySelectorAll(".pick-best .is-on").length, document.querySelector('.pick[data-id="song-ymca"]').querySelectorAll(".pick-best .is-on").length, document.querySelectorAll('.pick[data-id="song-macarena"] .pick-best').length, document.querySelector(".top-got").textContent]);
 
+  // ---- a slow network: both hands before the song is there, and down again; it starts by itself
+  await p.evaluate(() => (window.__fakeLag = 5000));
+  await phone.evaluate(() => window.partyDebug.camera({}));
+  await phone.locator('.pick[data-id="song-ymca"]').first().click();
+  await phone.getByRole("button", { name: /直接跳/ }).click();
+  await phone.waitForFunction(() => window.partyDebug.solo()?.ready?.step === "look", null, { timeout: 8000 });
+  await phone.evaluate(() => window.partyDebug.camera({ up: true }));
+  said.early = await phone.waitForFunction(() => window.partyDebug.solo()?.ready?.step === "wait" && window.partyDebug.solo().ready.video === "loading", null, { timeout: 8000 }).then(() => true, () => false);
+  await phone.evaluate(() => window.partyDebug.camera({}));
+  await shot(p, "early");
+  await p.waitForFunction(() => window.partyDebug.state().phase !== "lobby", null, { timeout: 20000 }).then(() => (said.startsWhenHere = true), () => (said.startsWhenHere = false));
+  await p.evaluate(() => delete window.__fakeLag);
+  await phone.getByRole("button", { name: "停下" }).click();
+  await p.waitForFunction(() => window.partyDebug.state().phase === "lobby");
+
+  // ---- the next song's video won't play here: another
+  await phone.evaluate(() => window.partyDebug.camera({ lagMs: 20 }));
+  await phone.evaluate(() => window.partyDebug.act({ type: "START_LEARNING", routineId: "test-short", mode: "dance" }));
+  await phone.evaluate(() => window.partyDebug.act({ type: "START_DANCING" }));
+  await phone.getByRole("button", { name: "看结果" }).click({ timeout: 60000 });
+  await phone.locator(".solo-go.is-next").waitFor();
+  said.refused = await phone.locator(".solo-go.is-next").getAttribute("data-id");
+  await p.evaluate((id) => (window.__fakeBad = [window.partyDebug.videoOf(id)]), said.refused);
+  await phone.evaluate(() => window.partyDebug.camera({ up: "one" }));
+  await p.waitForFunction(() => window.partyDebug.state().phase === "learning", null, { timeout: 30000 }).catch(() => {});
+  said.instead = await p.evaluate(() => (window.partyDebug.state().phase === "learning" ? window.partyDebug.routine().routineId : null));
+  await p.context().close();
+
+  // ---- no YouTube at all
+  const n = await open(undefined, true);
+  await n.phone.locator('.pick[data-id="song-ymca"]').first().click();
+  await n.phone.getByRole("button", { name: /直接跳/ }).click();
+  said.offline = await n.phone.getByText("连不上 YouTube").first().waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await n.p.waitForTimeout(400);
+  said.offlineBack = await n.phone.evaluate(() => window.partyDebug.solo().ready === null && !!document.querySelector(".solo-list"));
+  await shot(n.p, "offline");
+  await n.p.context().close();
+
   // ---- Safari: the video wants one tap
   const s = await open(SAFARI);
   await s.phone.locator('.pick[data-id="song-ymca"]').first().click();
@@ -125,6 +167,9 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
     "both hands up: again": said.again === true,
     "one hand up: the next song, the one offered, by itself": !!said.offered && said.next === said.offered,
     "the stars each song has had are on its cover, and counted": JSON.stringify(said.kept) === JSON.stringify([5, 2, 0, "7"]),
+    "a slow network: the sign counts before the song is there": said.early === true && said.startsWhenHere === true,
+    "a next song that won't play here: another, by itself": !!said.instead && said.instead !== said.refused,
+    "no YouTube: it says so, back to the songs": said.offline === true && said.offlineBack === true,
     "Safari: a tap on the video first, then it starts": said.asksForTap === true && said.startsAfterTap === true,
     "no page errors": errors.length === 0,
   };

@@ -179,7 +179,7 @@ const SETUP_VIDEO = SONGS[0]!.videoId;
 function setupStep(): "sound" | "video" | "done" | "none" {
   if (!sock || fatal) return "none";
   if (!synth.running) return "sound";
-  if (!tube.armed && tube.status !== "bad" && tube.status !== "offline") return "video";
+  if (!tube.armed && !tube.failedLately) return "video";
   return "done";
 }
 
@@ -194,7 +194,7 @@ const forPhone: SoloStage = {
   },
   video() {
     if (!soloSong || !songById(soloSong)) return "none";
-    if (tube.status === "bad" || tube.status === "offline") return "bad";
+    if (tube.status === "bad" || tube.status === "offline") return tube.status;
     return !tube.ready ? "loading" : tube.armed ? "ready" : "tap";
   },
   demo: () => demoNow(pageClock())?.song ?? null,
@@ -1191,6 +1191,7 @@ Object.assign(window, {
     state: () => state,
     pulses: () => Object.fromEntries(pulses),
     tube: () => ({ status: tube.status, zero: tube.zero() }),
+    videoOf: (id: string) => songById(id)?.videoId ?? null,
     /** the dance's end, for the checks: the song fades out */
     fade: () => tube.fadeOut(),
     routine: () => routine,

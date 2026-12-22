@@ -375,7 +375,7 @@ function errorText(code: string, message: string): string {
     case "song_blocked":
       return tr("YouTube 不让这首歌在别的网站放，换一首吧", "YouTube won't play this song outside YouTube: pick another");
     case "song_offline":
-      return tr("电视连不上 YouTube", "The TV can't reach YouTube");
+      return SOLO ? tr("连不上 YouTube，看看网络再试", "Can't reach YouTube: check the connection and try again") : tr("电视连不上 YouTube", "The TV can't reach YouTube");
     case "not_for_songs":
       return tr("跳歌的时候不能回到上一段", "A song can't go back a part");
     default:
@@ -535,8 +535,12 @@ addEventListener("popstate", () => {
 
 // ---------- one phone by itself: getting ready for the song picked
 
-/** The song picked, while its player stands the phone up and steps back. `auto`: picked by a raised hand, so they're back there already and it starts by itself. */
-let ready: { id: string; mode: Mode; auto?: boolean } | null = null;
+/**
+ * The song picked, while its player stands the phone up and steps back. `auto`: the word's been given
+ * (both hands, or the button), so it starts by itself once its video is there. `next`: the one offered
+ * after a dance, taken with a raised hand, so its player is back there already.
+ */
+let ready: { id: string; mode: Mode; auto: boolean; next: boolean } | null = null;
 /** They'd rather not be watched (kept): the dance starts by itself, and nothing is scored. */
 let noCam = kept("party:solo-cam") === "0";
 /** When the room's phase last changed (page clock). */
@@ -547,6 +551,8 @@ const AGAIN_MS = 1500;
 const CHEER_MS = 5000;
 /** The camera rests when nothing needs it for this long (ms). */
 const REST_MS = 30000;
+/** The song's video still isn't here after this long: it's said that the connection is slow. */
+const SLOW_MS = 8000;
 
 function kept(key: string): string | null {
   try {
@@ -633,11 +639,19 @@ function unready() {
 function go() {
   const r = ready;
   const video = videoNow();
-  if (!r || video === "loading" || video === "tap") return;
+  if (!r || video === "tap") return;
+  if (!r.auto) stage()?.chime();
+  if (video === "loading") {
+    // (the word's been given and the song isn't here yet: it starts by itself once it is)
+    if (!r.auto) {
+      r.auto = true;
+      render();
+    }
+    return;
+  }
   ready = null;
   told = { what: "", at: 0 };
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-  if (!r.auto) stage()?.chime();
   leaveHistory();
   act({ type: "START_LEARNING", routineId: r.id, mode: r.mode });
   render();
@@ -650,10 +664,10 @@ function signsNow(ms: number): { up: number; both: number; one: number } {
   return { up: part(s.up), both: part(s.both), one: part(s.one) };
 }
 /** The next song, or the picked one, got ready on the stage: the camera, the video, its player. */
-function startSolo(id: string, mode: Mode, auto = false) {
+function startSolo(id: string, mode: Mode, next = false) {
   // (the sheet's place in the history is getting ready's now: back returns to the songs)
   sheet = null;
-  ready = { id, mode, auto };
+  ready = { id, mode, auto: next, next };
   phaseAt = performance.now();
   stage()?.need(id);
   // (let in before: on again in this same tap)
@@ -667,7 +681,7 @@ function soloNow(): Solo {
   const after = state?.phase === "results" && cam?.on && !ready ? (performance.now() - phaseAt > CHEER_MS ? signsNow(AGAIN_MS) : { both: 0, one: 0 }) : null;
   return {
     demo: stage()?.demo() ?? null,
-    ready: ready ? { id: ready.id, mode: ready.mode, step: stepNow(video), video, seen, up: round(signsNow(UP_MS).up) } : null,
+    ready: ready ? { id: ready.id, mode: ready.mode, step: stepNow(video), video, slow: video === "loading" && performance.now() - phaseAt > SLOW_MS, seen, up: round(signsNow(UP_MS).up) } : null,
     signs: after && { both: round(after.both), one: round(after.one) },
     scoring: scoring(),
   };
@@ -679,12 +693,21 @@ if (SOLO)
     sayOut();
     if (ready) {
       const video = videoNow();
-      if (video === "bad") {
-        // (not offered again tonight)
-        gone.add(ready.id);
-        after = after.filter((id) => id !== ready!.id);
-        say(errorText("song_blocked", ""));
-        unready();
+      if (video === "bad" || video === "offline") {
+        const { id, next } = ready;
+        // (a song that won't play here isn't offered again tonight, and a player across the room who
+        // asked for the next one gets another. No YouTube at all: another wouldn't come either)
+        if (video === "bad") {
+          gone.add(id);
+          after = after.filter((x) => x !== id);
+        }
+        if (video === "bad" && next && gone.size <= 3) startSolo(afterNow()[0]!, "dance", true);
+        else {
+          const why = errorText(video === "bad" ? "song_blocked" : "song_offline", "");
+          if (cam?.on) talk(why);
+          say(why);
+          unready();
+        }
       } else {
         const step = stepNow(video);
         if (step === "wait" || (step === "look" && signsNow(UP_MS).up >= 1)) go();

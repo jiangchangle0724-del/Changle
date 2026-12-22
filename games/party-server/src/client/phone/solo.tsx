@@ -116,7 +116,7 @@ export function SoloReady({ v, d }: P) {
             <HandsUp part={r.up} />
           </div>
           <h1 class="cam-status" ref={set("camStatus")} />
-          <p>{r.seen ? (r.video === "loading" ? tr("歌快准备好了……", "The song is almost ready…") : tr("举起双手，不用碰手机就开始", "Raise both hands to start: no need to touch the phone")) : tr("手机靠稳，屏幕朝着你", "Lean the phone on something, its screen facing you")}</p>
+          <p>{r.seen ? tr("举起双手，不用碰手机就开始", "Raise both hands to start: no need to touch the phone") : tr("手机靠稳，屏幕朝着你", "Lean the phone on something, its screen facing you")}</p>
           <button type="button" class="link" onClick={d.go}>{tr("不举手，直接开始", "Start without the sign")}</button>
         </div>
       )}
@@ -124,7 +124,7 @@ export function SoloReady({ v, d }: P) {
         <div class="solo-ready-mid is-wait">
           <img src={cover(r.id)} alt="" width="480" height="600" />
           <h1>{title}</h1>
-          <p>{tr("歌马上就来，准备好……", "The song is on its way: get ready…")}</p>
+          <p>{r.slow ? tr("网有点慢，歌还在路上……", "A slow connection: the song is still on its way…") : tr("歌一来就开始，准备好……", "It starts the moment the song is here: get ready…")}</p>
         </div>
       )}
     </main>

@@ -36,6 +36,7 @@ const TV_DELAY = 150;
 
 const FAKE_YT = `(() => {
   const LAG = 300;
+  // (for solo-check: a slow network, window.__fakeLag; videos that won't play outside YouTube, __fakeBad)
   class Player {
     constructor(el, o) {
       this.o = o; this.state = -1; this.at = 0; this.t0 = 0; this.muted = false; this.rep = { t: 0, at: 0 };
@@ -58,7 +59,7 @@ const FAKE_YT = `(() => {
         // the truth, for the check: the speaker's time when the video was at 0:00
         window.__fakeZero = window.partyDebug.now() - this.at * 1000;
         this.rep = { t: this.cur(), at: performance.now() };
-      }, LAG);
+      }, window.__fakeLag ?? LAG);
     }
     pauseVideo() { this.at = this.cur(); this.state = 2; clearTimeout(this.tm); this.rep = { t: this.at, at: performance.now() }; window.__pauses = (window.__pauses ?? 0) + 1; }
     seekTo(s) { (window.__seeks ??= []).push(s); this.at = s; if (this.state === 1) { this.t0 = performance.now(); window.__fakeZero = window.partyDebug.now() - s * 1000; } this.rep = { t: s, at: performance.now() }; }
@@ -71,7 +72,10 @@ const FAKE_YT = `(() => {
     mute() { this.muted = true; }
     unMute() { this.muted = false; }
     isMuted() { return this.muted; }
-    cueVideoById() { this.at = 0; this.state = 5; }
+    cueVideoById(id) {
+      this.at = 0; this.state = 5; clearTimeout(this.tm);
+      if ((window.__fakeBad ?? []).includes(id)) { this.state = -1; setTimeout(() => this.o.events.onError?.({ data: 150 }), 60); }
+    }
     getPlayerState() { return this.state; }
     // (stale between its reports, like the real one's)
     getCurrentTime() { return this.state === 1 ? this.rep.t : this.at; }
