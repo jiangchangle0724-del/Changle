@@ -104,7 +104,7 @@ export function Moment({
         </svg>
       )}
       <span className="moment-fig">
-        <Figure seat={seat} />
+        <Figure seat={seat} crown={kind === "king" || kind === "winner"} mood={kind === "out" ? "dizzy" : kind === "picked" ? "wow" : "cheer"} />
         {kind === "king" && (
           <svg className="moment-crown" viewBox="0 0 64 44">
             <path d="M4 40 L8 10 L22 24 L32 4 L42 24 L56 10 L60 40 Z" fill="#ffcf5a" stroke="#b9861d" strokeWidth="2.5" strokeLinejoin="round" />

@@ -379,7 +379,7 @@ export function TvPodium({ rows, unit, sound, className = "", burstX = 0.5 }: { 
     [key],
   );
   return (
-    <div className={`tvx-podium ${className}`} ref={root}>
+    <div className={`tvx-podium ${rest.length > 4 ? "is-packed" : ""} ${className}`} ref={root}>
       <div className="tvx-steps">
         {top.map((r) => {
           const rank = place(r);
@@ -417,7 +417,7 @@ export function TvPodium({ rows, unit, sound, className = "", burstX = 0.5 }: { 
           {rest.map((r) => (
             <li key={r.seat.id}>
               <span className="tvx-rest-rank tabular">{place(r)}</span>
-              <SeatFace seat={r.seat} size={44} />
+              <SeatFace seat={r.seat} size={rest.length > 4 ? 36 : 44} />
               <span className="tvx-rest-name">{r.seat.name}</span>
               <span className="tvx-rest-score tabular">{r.score}</span>
             </li>

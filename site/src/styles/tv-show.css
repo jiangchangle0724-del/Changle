@@ -656,6 +656,38 @@
   font-weight: 800;
 }
 
+/* a big table: two or three rows of everyone else, so the steps above them come down a size */
+.tvx-podium.is-packed {
+  gap: 12px;
+}
+.tvx-podium.is-packed .tvx-place {
+  --fig-h: 146px;
+  width: 236px;
+}
+.tvx-podium.is-packed .tvx-place[data-rank="1"] {
+  --fig-h: 166px;
+}
+.tvx-podium.is-packed .tvx-place[data-rank="1"] .tvx-step {
+  height: 116px;
+}
+.tvx-podium.is-packed .tvx-place[data-rank="2"] .tvx-step {
+  height: 98px;
+}
+.tvx-podium.is-packed .tvx-place[data-rank="3"] .tvx-step {
+  height: 84px;
+}
+.tvx-podium.is-packed .tvx-rest {
+  gap: 6px 10px;
+}
+.tvx-podium.is-packed .tvx-rest li {
+  gap: 8px;
+  padding: 3px 14px 3px 6px;
+  font-size: 22px;
+}
+.tvx-podium.is-packed .tvx-rest-name {
+  max-width: 150px;
+}
+
 /* ---------- the scores ---------- */
 .tvx-board {
   padding: 24px 28px;

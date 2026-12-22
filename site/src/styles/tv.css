@@ -145,12 +145,12 @@ html.tv-mode .room-light {
   gap: 10px;
   transition: opacity 0.5s;
 }
-/* (bottom left: the table's code and QR take the bottom right corner) */
+/* (in a game: top middle, the one edge that no game's picture needs for long) */
 .tv-controls.is-game {
-  top: auto;
+  top: 18px;
   right: auto;
-  left: 26px;
-  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 .tv-controls.is-idle {
   opacity: 0;
@@ -178,7 +178,7 @@ html.tv-mode.is-still * {
 }
 .tv-gate {
   position: absolute;
-  top: 40px;
+  top: 90px;
   left: 0;
   right: 0;
   z-index: 30;

@@ -58,6 +58,10 @@
   transform: translateX(-50%);
 }
 
+/* its crown is one of its own hats, and it has no chest for a sash or a medal */
+.fig-guest ~ :is(.moment-crown, .moment-sash, .moment-medal) {
+  display: none;
+}
 /* and small, for a face (SeatFace): standing in a round of their colour, hat and ears out over its edge */
 .avatar.seat-guest {
   position: relative;
