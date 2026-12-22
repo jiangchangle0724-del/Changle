@@ -8114,12 +8114,13 @@ test("just watching: the players are the ring and every list; a watcher is never
   ok(nothing(t.g("p2", "vote", { target: "p0" })), "likely: the watcher's vote changes nothing");
   t.g("p0", "vote", { target: "p2" });
   ok(t.view<V<"prompts">>("p0").answered.length === 0, "likely: nobody can vote for the watcher");
-  t.g("p0", "vote", { target: "p1" });
-  t.g("p1", "vote", { target: "p0" });
-  t.g("p3", "vote", { target: "p0" });
+  // (a card can be about one of them, "who'd let p1's secret slip", and then nobody can vote for that one: which card comes is up to the dice)
+  const about = t.view<V<"prompts">>("p0").who;
+  const [most, other] = ["p0", "p1", "p3"].filter((p) => p !== about);
+  for (const p of ["p0", "p1", "p3"]) t.g(p, "vote", { target: p === most ? other : most });
   const pv = t.view<V<"prompts">>("p0");
   const counts = pv.result?.counts ?? {};
-  ok(pv.phase === "reveal" && !("p2" in counts) && pv.result?.top?.join() === "p0", "likely: in once the three players voted, and only their votes count");
+  ok(pv.phase === "reveal" && !("p2" in counts) && pv.result?.top?.join() === most, "likely: in once the three players voted, and only their votes count");
   // 我从来没有: the watcher doesn't answer
   t.g("p0", "next");
   t.g("p0", "mode", { mode: "never" });
