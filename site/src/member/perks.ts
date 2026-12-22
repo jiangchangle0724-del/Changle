@@ -1,5 +1,3 @@
-import { FREE_AI_A_DAY } from "../shared/member";
-
 /**
  * What a member gets, the one list of it: the membership page and the last step of signing up both
  * read it. Only what's there today; what's coming says so (`soon`). `everyone`: not members alone.
@@ -10,8 +8,8 @@ export const PERKS: Perk[] = [
   {
     id: "ai",
     art: "rocket",
-    zh: ["AI 不限次", `出题、写剧本、配歌、点评，想用就用。不是会员每天 ${FREE_AI_A_DAY} 次。`],
-    en: ["AI without limit", `Questions, scenes, playlists, comments, whenever you like. Everyone else has ${FREE_AI_A_DAY} a day.`],
+    zh: ["全部 AI 功能", "出题、写剧本、配歌、点评、拍照读价签，会员专用，想用就用。"],
+    en: ["Everything the AI does", "Questions, plays, playlists, comments, price tags from a photo: for members, whenever you like."],
   },
   {
     id: "crown",
