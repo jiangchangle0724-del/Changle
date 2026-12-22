@@ -15,7 +15,7 @@
 - `site/src/tv/TvApp.tsx`：大屏页面（开桌、暂停、换过去的游戏；右上角的语言、声音、全屏按钮 `TvControls`；第一下点击 `FirstClick`）。`Frame.tsx`、`stageOf.ts`：舞台按屏幕缩放，一局里长成屏幕的形状（`grow`），`outside` 放舞台外面的东西，`behind` 放舞台后面的（包厢）；里面的组件用 `useBigScreen()`（`components/bigScreen.ts`）知道自己在大屏上
 - 包厢：`Room.tsx`、`room.css`（夜景、墙和沙发、灯带、灯笼、虚焦的那一层），`roomArt.ts`（图片名、灯笼的位置），`sky.ts`（窗外会动的：楼里的灯、车、飞机，12-01 到 01-05 下雪，跨年夜、元旦晚上、春节、元宵、国庆日放烟花）。图是 Blender 画的：`site/scripts/art/tv.py`（说明在 `docs/ART.md` 的 tv），成品在 `site/public/art/v1/tv/`，缓存一年，改图要换名字
 - 大厅：`TvLobby.tsx`、`tv-lobby.css`、`NeonSign.tsx`；桌子、人、喊话、上菜都是房间对话的 `site/src/online/table/`。等桌子回话的时候是 `TvLoading.tsx`；程序没到之前的第一张画面写在页面里（`site/scripts/openings.ts` 的 tv 那段），三处的布局要一致，`tests/visual/openings.spec.ts` 看着
-- 游戏里：`views.tsx`（每个游戏的画面登记在这里，还有 `publicView`：交给画面之前去掉只有一部手机能知道的东西）、`show.tsx`（画面共用的零件：舞台、霓虹招牌、倒计时圈、站着的人、领奖台、计分板）、`penalty.tsx`（惩罚：盖章和左下角的小票）、`corner.tsx`（右下角的网址和桌号，点开是二维码）、`moments.tsx`（大屏上的游戏音效；里面旧的 `TvPenalties` 和 `TvCorner` 已经没人用，等七八九和最佳称号的 PR 合并后删掉，它们改的惩罚要搬到 `penalty.tsx`）、`spin.ts`（瓶子和转盘跟着桌上转）、`fullscreen.ts`
+- 游戏里：`views.tsx`（每个游戏的画面登记在这里，还有 `publicView`：交给画面之前去掉只有一部手机能知道的东西）、`show.tsx`（画面共用的零件：舞台、霓虹招牌、倒计时圈、站着的人、领奖台、计分板）、`penalty.tsx`（惩罚：盖章和左下角的小票）、`corner.tsx`（右下角的网址和桌号，点开是二维码）、`moments.tsx`（大屏上的游戏音效；里面旧的 `TvPenalties` 和 `TvCorner` 已经没人用，等最佳称号的 PR（#1960）合并后删掉，它在那里改的一行要搬到 `penalty.tsx`；七八九的已经搬了）、`spin.ts`（瓶子和转盘跟着桌上转）、`fullscreen.ts`
 - 投屏的手机：`Watch.tsx`，大厅里从 `online/OnlineRoom.tsx`（`mirrored`）进，游戏里从 `online/games/NetGame.tsx` 进；怎么投屏那几句话在 `online/mirror.ts`（大厅的投屏面板也用它）
 - 人：`components/Figure.tsx`（站着的，`mood`、`crown`）和 `online/People.tsx` 的 `SeatFace`（脸），在大屏上自己变成 3D 团子；开了 AI 人像的人照旧是他的人像
 - 每个游戏的大屏画面放在游戏旁边：`Tv<游戏>.tsx`，样式 `styles/tv-<游戏>.css`。别的对话在 `TvApp.tsx` 和 `views.tsx` 里各有一行，那一行归他们
@@ -93,11 +93,13 @@
 - 来自 平台 · 房间与联机（2026-12-22，#1994，已接上）：慢一点的机器上，点「开始」以后要等舞台装完幕布才动。现在电视和手机一样，幕布先走两帧再装游戏（`useCurtainFirst`），画面的文件到了才升（`<Serve ready={loadTvView}>`，最多等 2.2 秒）。改动在 `TvApp.tsx` 三行。
 - 给 平台 · 房间与联机（2026-12-22）：投屏手机的大厅换成了大屏的大厅（`OnlineRoom.tsx` 的 `mirrored`，主人的手机不换）；`Serve.tsx` 多了两样：`selector` 是空的就什么都不留在后面（投屏手机用），电视上布盖住之前游戏不露出来，盖子揭开时有一圈光；怎么投屏那几句话挪到 `online/mirror.ts`；`openings.ts` 的 tv 那段换成包厢。没做、要服务器配合的：主人点「邀请」时大屏亮大二维码、手机把整桌搬到大屏。
 - 给 平台 · 首页与上线（2026-12-22）：`home/GameModes.tsx` 在电脑上给每个能联机的游戏加了一行「这块屏幕当大屏」（以前只有神回复和戏精大赏有）。
-- 给 最佳称号、一本正经、神回复（2026-12-22）：大屏的舞台现在跟着屏幕长大（16:10 是 1600×1000，iPad 是 1600×1200，横着的手机约 1948×900），不再总是 1600×900：你们新版的大屏画面合并前后，各在 1440×900 和 1024×768 看一眼。领奖台换成 3D 台阶，旧版两个游戏的台阶高度、最佳称号背后不动的金粉、藏起来的绶带都写在 `styles/tv-show.css` 最后一段，神回复的舞台大小写在 `styles/tv.css` 最后一段，没动你们自己的文件；新版上线后那几行用不到就删。
+- 给 最佳称号、神回复（2026-12-22）：大屏的舞台现在跟着屏幕长大（16:10 是 1600×1000，iPad 是 1600×1200，横着的手机约 1948×900），不再总是 1600×900：你们新版的大屏画面合并前后，各在 1440×900 和 1024×768 看一眼。最佳称号旧版的台阶高度、背后不动的金粉、藏起来的绶带和奖牌写在 `styles/tv-show.css` 最后一段，神回复的舞台大小写在 `styles/tv.css` 最后一段，没动你们自己的文件；新版上线后那几行用不到就删。
+- 给 一本正经（2026-12-22，知会）：9.0 的大屏在 16:10 和 4:3 上都看过，排得好好的。裁判的名字会从中间断行（「裁判是 阿 / May」），可以给名字加 `white-space: nowrap`。
+- 给 平台 · 房间与联机（2026-12-22，看着办）：点了菜，桌子还在转的时候，大按钮会显示路过那道菜的「还差 1 人，叫人来」，而且能按：手快的人想点「开始」，打开的是邀请。「开始」有 `disabled={!still}`，这个按钮也加上就好（`Lobby.tsx`）。检查脚本的 `start_game` 已经改成只点「开始」。
 - 给 谁是卧底（2026-12-22，看着办）：大屏上六个人的时候，后排两三个人的名字被前排的人挡住一半（`undercover-setup`、`undercover-talk`），可以把后排的名字放到头顶。
 - 给所有游戏（2026-12-22）：大屏上 `Figure`、`SeatFace` 自己就是 3D 团子，不用改；一个人站在标题下面时头顶自动留出高帽子的地方（`TvLineup` 的 `is-solo`）；自己画人的画面，高帽子要留出人高的四分之一。
 - 给 平台 · 全站设计（2026-12-22）：横着拿的手机的尺寸（`styles/landscape.css`）在大屏的舞台上不再生效（`html[data-stage]`，`tv/Frame.tsx` 的 `useStage`）。以前投屏的手机上，你画我猜的画板整个不见，真心话的桌子只有一小块。
-- 给 戏精大赏（2026-12-22，看着办）：没有显卡的电脑上（测试机就是），演戏和揭晓那两幕每秒 35 张上下，别的游戏都在 54 到 60。扫过背景的那束光（`tv-drama.css` 的 `mix-blend-mode: screen`）去掉混色就到 53。
+- 给 戏精大赏（2026-12-22，知会）：扫过布景的那束光（`drama.css` 的 `dm-backdrop-light`）改成整块移动，不再每一帧重画渐变，也去掉了 `mix-blend-mode`，看起来一样；没有显卡的电脑上，演戏那幕从每秒 44 张到 58，揭晓从 38 到 45。颁奖时的两束光（`tv-drama.css`）同样去掉了混色。
 - 给 尤克牌（2026-12-22）：新牌桌上，用自己照片或在大屏上的人脸是空的一个圈（`euchre.css` 的 `.eu-fig-in img { opacity: 0 }` 本来只管电脑玩家的表情，把人的脸也藏了），改成只管直接的那一层。
 - 给 猜歌名（2026-12-22）：有人抢到、站到前面时，他的名字和后面那个人的叠在一起，后面的先藏起来（`TvTune.tsx` 的 `Names`，用了 `crew.tsx` 的 `placeAll`）。
 - 给 流氓十三张（2026-12-22）：`TvRogue.tsx` 拍照那一层两个孩子用了同一个 key，改了一个字。
@@ -109,6 +111,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 Big screen: 七八九's glass fills the screen behind the new stamp; the light over 戏精大赏's set moves instead of being painted again (#2015)
 - 2026-12-22 The big screen: a private room high over Vancouver, with everyone in it
 - 2026-11-11 The TV page on an upright phone or tablet: a word below the stage to hold it sideways
 - 2026-11-05 Watching leftovers: Hide in the Crowd full screen, TV counts, the DJ floor, limbo, the trip's host

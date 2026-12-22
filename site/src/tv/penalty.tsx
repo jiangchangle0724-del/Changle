@@ -13,8 +13,8 @@ import { useRoom, useRoomEvent } from "../online/RoomContext";
 import { timesOf, type PenaltyEvent, type RoomView, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 
-/** How long a penalty has the whole screen, by what there is to read on it. */
-const SPLASH = { drink: 2500, custom: 3600, safe: 1900 };
+/** How long a penalty has the whole screen, by what there is to read on it (`scene`: 七八九 drinks it, for as long as its glass takes: TvDice.tsx). */
+const SPLASH = { drink: 2500, custom: 3600, safe: 1900, scene: 4300 };
 /** Then who still owes it stays in the corner: this long, or until everyone has. */
 const OWED_MS = 9000;
 
@@ -31,7 +31,7 @@ function usePenaltyWords(p: PenaltyEvent | null, room: RoomView) {
     safe,
     custom: safe ? "" : custom,
     big: safe ? ui("safe") : custom || (zh ? "喝" : "Drink"),
-    second: !p ? "" : safe ? (zh ? "Safe" : "免罪") : custom ? (n > 1 ? `×${n}` : "") : p.kind === "full" ? ui("finish") : p.kind === "everyone" ? ui("everyoneDrinks") : p.kind === "two" ? ui("twoSips") : ui("sip"),
+    second: !p ? "" : safe ? (zh ? "Safe" : "免罪") : custom ? (n > 1 ? `×${n}` : "") : p.much ? t(lang, p.much) : p.kind === "full" ? ui("finish") : p.kind === "everyone" ? ui("everyoneDrinks") : p.kind === "two" ? ui("twoSips") : ui("sip"),
     mark: custom ? ui("doneMark") : ui("drankMark"),
   };
 }
@@ -63,21 +63,24 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   const ref = useRef<HTMLDivElement>(null);
   const [level, setLevel] = useState(1);
   const { safe, custom, big, second } = usePenaltyWords(cur, room);
-  const glass = !!cur && !safe && !custom;
+  // 七八九 shows it itself, behind the words
+  const scene = !!(cur?.glass || cur?.times) && room.playing === "dice";
+  const glass = !!cur && !safe && !custom && !scene;
   useLayoutEffect(() => {
     if (!cur) return;
-    setLevel(1);
     const kind = cur.kind;
+    const [from, to] = cur.glass ?? [1, kind === "safe" ? 1 : kind === "full" ? 0.02 : kind === "two" ? 0.5 : 0.72];
+    setLevel(from);
     const timers: number[] = [];
     if (sound) {
       if (kind === "safe") timers.push(window.setTimeout(() => sfx.safe(), 120));
       else {
         timers.push(window.setTimeout(() => sfx.stamp(0.7), 90));
         if (kind === "everyone") timers.push(window.setTimeout(() => sfx.clink(0.6), 560));
-        if (!custom) timers.push(window.setTimeout(() => sfx.pour(kind === "full" ? 1.2 : kind === "two" ? 0.8 : 0.55, 0.6), 760));
+        if (!custom && !scene) timers.push(window.setTimeout(() => sfx.pour(kind === "full" ? 1.2 : kind === "two" ? 0.8 : 0.55, 0.6), 760));
       }
     }
-    timers.push(window.setTimeout(() => setLevel(kind === "safe" ? 1 : kind === "full" ? 0.02 : kind === "two" ? 0.5 : 0.72), 700));
+    timers.push(window.setTimeout(() => setLevel(to), 700));
     const el = ref.current;
     const still = reduced();
     const tl = gsap.timeline();
@@ -93,7 +96,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
         .fromTo(q(".tv-stamp-note"), { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.5);
       if (!safe) tl.fromTo(q(".tv-stamp-row"), { x: -16 }, { x: 0, duration: 0.55, ease: "elastic.out(1.6, 0.18)" }, 0.14);
     }
-    const life = safe ? SPLASH.safe : custom || cur.note ? SPLASH.custom : SPLASH.drink;
+    const life = safe ? SPLASH.safe : scene ? SPLASH.scene : custom || cur.note ? SPLASH.custom : SPLASH.drink;
     const next = () => {
       setQueue((q) => q.slice(1));
       if (!safe) setOwed((o) => [...o.filter((x) => x.id !== cur.id), cur].slice(-3));
@@ -114,6 +117,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   const seats = (cur?.who ?? []).map((pid) => room.seats.find((s) => s.id === pid)).filter(Boolean) as SeatView[];
   // 流氓十三张 and 真心话大冒险 show whoever it landed on, drinking, in place of the glass (as on the phones)
   const colors = cur && (room.playing === "rogue" || room.playing === "truth") && !safe ? tableColors(playersOf(room.seats)) : null;
+  const before = level === (cur?.glass?.[0] ?? 1);
   // (more than eight would stand too small to tell apart: the count says the rest)
   const shown = seats.slice(0, 8);
   return (
@@ -124,7 +128,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
         ))}
       </div>
       {cur && (
-        <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom ? "is-custom" : ""}`} ref={ref} role="status" key={cur.id}>
+        <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom ? "is-custom" : ""} ${scene ? "is-scene" : ""}`} ref={ref} role="status" key={cur.id}>
           <i className="tv-stamp-flash" aria-hidden="true" />
           <div className="tv-stamp-row">
             <ul className={`tv-stamp-who n${shown.length > 4 ? "many" : shown.length}`}>
@@ -132,7 +136,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
                 <li key={s.id}>
                   {!colors && (
                     <span className="tv-stamp-fig">
-                      <Figure seat={s} mood={safe ? "cheer" : level === 1 ? "wow" : cur.kind === "full" ? "dizzy" : "squeeze"} />
+                      <Figure seat={s} mood={safe ? "cheer" : before ? "wow" : cur.kind === "full" ? "dizzy" : "squeeze"} />
                     </span>
                   )}
                   <b>{s.name}</b>

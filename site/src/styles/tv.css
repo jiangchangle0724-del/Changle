@@ -728,6 +728,10 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
   gap: 12px;
   pointer-events: none;
 }
+/* (七八九 has what each throw does along the bottom: above it) */
+:is(.tv-canvas, .watch-canvas):has(.tvdc) .tv-owed {
+  bottom: 158px;
+}
 .tv-owes {
   display: flex;
   align-items: center;

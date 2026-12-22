@@ -1051,6 +1051,10 @@ export type DramaView = {
     left?: boolean;
     /** 当场识破: right guesses locked in during the act (one more point each), earliest first; `at`: ms into the act */
     early?: { pid: string; at: number }[];
+    /** the culprit got away, and an innocent had most of the votes (two or more) */
+    framed?: { pid: string; votes: number };
+    /** roses and tomatoes by the end of the act, before the bows add theirs */
+    thrown?: Record<string, [number, number]>;
   } | null;
   /**
    * 台下喊一嗓子, this act (everyone sees who called what): `again`, whoever just spoke says it again
@@ -1095,6 +1099,9 @@ export type DramaView = {
     by: string | null;
     credit: string | null;
     quiet?: boolean;
+    /** what the culprit was called, and an innocent with most of the votes: for the paper (party/drama/frontPage.ts) */
+    label?: T;
+    framed?: { pid: string; votes: number };
   }[];
   scores: Record<string, number>;
   /** best-actor awards so far */
