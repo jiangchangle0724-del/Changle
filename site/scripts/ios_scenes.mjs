@@ -206,6 +206,7 @@ const scenes = [
   { name: "home-next", path: "/g/rogue-thirteen/play", players: 4, steps: [["wait", 2600], ["click", ".game-screen header button", 0]], seconds: 8 },
   { name: "home-settings", path: "/settings", players: 4, seconds: 6 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
+  { name: "undercover-report", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn, ["wait", 2000], ["fps", "at rest"], ["click", main], ["fps", "the table turns"], ["wait", 900], ["fps", "still again"], ["report"]], seconds: 13 },
   { name: "undercover-write", path: "/g/undercover/play?words=own", players: 7, steps: [["wait", 2600], ["click", main]], seconds: 8 },
   { name: "undercover-judge", path: "/g/undercover/play", players: 7, store: kept("reveal", { wrote: 3, out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
   { name: "punchline-setup", ...punchline, seconds: 7 },
