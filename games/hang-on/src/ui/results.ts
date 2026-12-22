@@ -44,13 +44,15 @@ export interface ResultsActions {
   rain(): void;
   replay(): void;
   board(): void;
+  /** 晒一下：出一张这一局的图（电视上没有这一项）。 */
+  card?(m: ResultsModel): void;
 }
 export interface ResultsView {
   readonly el: HTMLElement;
   set(m: ResultsModel | null): void;
 }
 
-const time = (s: number): string => (s >= 60 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}` : s.toFixed(1));
+export const time = (s: number): string => (s >= 60 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}` : s.toFixed(1));
 
 export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { tv?: boolean } = {}): ResultsView {
   const el = h('section', { class: opts.tv ? 'results tv' : 'results', id: 'results', hidden: true, aria: { live: 'polite' } });
@@ -160,6 +162,7 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
         key('lobbyBtn2', 'key', [icon('home'), tr('大厅', 'Lobby')], act.lobby),
         m.replay ? extra('replayBtn', 'film', tr(`回放：${m.replay.zh}`, `Replay: ${m.replay.en}`), act.replay) : null,
         m.board ? extra('dailyBoardBtn', 'trophy', tr('今日排行', "Today's board"), act.board) : null,
+        act.card ? extra('cardBtn', 'camera', tr('晒一下', 'Show it off'), () => act.card?.(m)) : null,
       ),
     );
     el.classList.toggle('fresh', fresh && !reducedMotion());
