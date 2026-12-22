@@ -9,19 +9,19 @@ import { BOOK, groupOf } from "./ledger";
 
 /** Where the demo's person spends, every name invented. (The grocer has no category of its own: its name's does.) */
 const SHOPS = {
-  grocer: { text: "芽灯 Sproutlamp", category: undefined },
-  market: { text: "麦垛市场 · Haybale market", category: "groceries" },
-  supper: { text: "绒勺小馆 · Velvetspoon meal", category: "dining" },
-  coffee: { text: "晚雾咖啡 · Duskfog coffee", category: "dining" },
-  noodles: { text: "竹灯汤面 · Bamboolight noodles", category: "dining" },
-  ride: { text: "萤火车行 · Glowcab ride", category: "transport" },
-  sundries: { text: "穗袋杂物 · Tasselpouch sundries", category: "shopping" },
-  home: { text: "羽箱家居 · Quillcrate home", category: "shopping" },
-  cinema: { text: "月镜影院 · Moonmirror cinema", category: "entertainment" },
-  courts: { text: "石阶球馆 · Stonestep courts", category: "entertainment" },
-  pharmacy: { text: "蕨瓣药房 · Fernpetal pharmacy", category: "health" },
-  travel: { text: "灯舟旅行 · Driftlantern travel", category: "travel" },
-  gifts: { text: "丝结礼物 · Tulleknot gifts", category: "gifts" },
+  grocer: { text: "芽灯 SPROUTLAMP", category: undefined },
+  market: { text: "麦垛市场 HAYBALE MARKET", category: "groceries" },
+  supper: { text: "绒勺小馆 VELVETSPOON MEAL", category: "dining" },
+  coffee: { text: "晚雾咖啡 DUSKFOG COFFEE", category: "dining" },
+  noodles: { text: "竹灯汤面 BAMBOOLIGHT NOODLES", category: "dining" },
+  ride: { text: "萤火车行 GLOWCAB RIDE", category: "transport" },
+  sundries: { text: "穗袋杂物 TASSELPOUCH SUNDRIES", category: "shopping" },
+  home: { text: "羽箱家居 QUILLCRATE HOME", category: "shopping" },
+  cinema: { text: "月镜影院 MOONMIRROR CINEMA", category: "entertainment" },
+  courts: { text: "石阶球馆 STONESTEP COURTS", category: "entertainment" },
+  pharmacy: { text: "蕨瓣药房 FERNPETAL PHARMACY", category: "health" },
+  travel: { text: "灯舟旅行 DRIFTLANTERN TRAVEL", category: "travel" },
+  gifts: { text: "丝结礼物 TULLEKNOT GIFTS", category: "gifts" },
 } as const;
 
 /**
@@ -77,7 +77,7 @@ export function fillDemo(store: Store, today: Day): void {
     [savings, "savings", "演示储蓄 · Demo savings"],
   ]) put("account", BOOK, { id: account!, kind: kind!, name: name!, currency: "CAD" });
   put("rule", BOOK, { id: id(), text: "绒云 Rufflecloud", category: "subscriptions", made: `${today}T00:00:00.000Z` });
-  put("alias", BOOK, { id: id(), phrase: "芽灯 Sproutlamp", name: "芽灯 · Sproutlamp", category: "groceries" });
+  put("alias", BOOK, { id: id(), phrase: "芽灯 SPROUTLAMP", name: "芽灯 Sproutlamp", category: "groceries" });
 
   type Line = Txn & { pairKind?: "transfer" | "card-payment" };
   const line = (account: string, posted: Day, amount: number, description: string, extra: Partial<Line> = {}): Line =>
@@ -99,7 +99,7 @@ export function fillDemo(store: Store, today: Day): void {
   // One older statement is necessary evidence for the yearly detector (two charges 355–375 days apart).
   const yearlyDay = addMonths(first, -12);
   balances.set(credit, -owed + 7200);
-  statement(credit, yearlyDay, yearlyDay, [line(credit, yearlyDay, -7200, "苔盒年费 · Mossparcel annual", { category: "subscriptions" })]);
+  statement(credit, yearlyDay, yearlyDay, [line(credit, yearlyDay, -7200, "苔盒年费 MOSSPARCEL ANNUAL", { category: "subscriptions" })]);
   // six months, so that the overview's months before the chosen one are all there (review)
   for (let offset = -5; offset <= 0; offset++) {
     const start = addMonths(first, offset);
@@ -110,32 +110,32 @@ export function fillDemo(store: Store, today: Day): void {
       if (day(n) <= end) into.push(line(account, day(n), amount, text, extra));
     };
     // what comes round, each on a day of its own, as it does
-    add(bank, chequing, 1, 245000, "云砾工坊工资 · Cloudpebble pay", { category: "pay" });
-    add(bank, chequing, 15, 245000, "云砾工坊工资 · Cloudpebble pay", { category: "pay" });
-    add(bank, chequing, 1, -175000, "月窝房租 · Moonburrow rent", { category: "housing" });
-    add(bank, chequing, 2, -5600, "纸轨通勤 · Paperrail transit", { category: "transport" });
-    add(bank, chequing, 5, -6500, "溪网宽带 · Brooknet internet", { category: "utilities" });
-    add(bank, chequing, 12, -(4800 + (offset + 5) * 500), "萤线电话 · Glowthread phone", { category: "utilities" });
-    add(card, credit, 9, -1299, "绒云 Rufflecloud", {});
-    add(card, credit, 18, -699, "铃蕨音乐 · Bellfern music", { category: "subscriptions" });
-    if (offset === 0) add(card, credit, 1, -7200, "苔盒年费 · Mossparcel annual", { category: "subscriptions" });
+    add(bank, chequing, 1, 245000, "云砾工坊工资 CLOUDPEBBLE PAY", { category: "pay" });
+    add(bank, chequing, 15, 245000, "云砾工坊工资 CLOUDPEBBLE PAY", { category: "pay" });
+    add(bank, chequing, 1, -175000, "月窝房租 MOONBURROW RENT", { category: "housing" });
+    add(bank, chequing, 2, -5600, "纸轨通勤 PAPERRAIL TRANSIT", { category: "transport" });
+    add(bank, chequing, 5, -6500, "溪网宽带 BROOKNET INTERNET", { category: "utilities" });
+    add(bank, chequing, 12, -(4800 + (offset + 5) * 500), "萤线电话 GLOWTHREAD PHONE", { category: "utilities" });
+    add(card, credit, 9, -1299, "绒云 RUFFLECLOUD", {});
+    add(card, credit, 18, -699, "铃蕨音乐 BELLFERN MUSIC", { category: "subscriptions" });
+    if (offset === 0) add(card, credit, 1, -7200, "苔盒年费 MOSSPARCEL ANNUAL", { category: "subscriptions" });
     // and what a month is made of besides, never twice the same
     for (const [n, shop, cents] of MONTHS[offset + 5]!) add(card, credit, n, -cents, SHOPS[shop].text, SHOPS[shop].category ? { category: SHOPS[shop].category } : {});
-    if (offset === -1) add(card, credit, 26, 1800, "绒勺退款 · Velvetspoon refund", { category: "dining" });
+    if (offset === -1) add(card, credit, 26, 1800, "绒勺退款 VELVETSPOON REFUND", { category: "dining" });
     // The split is on day one of the current month, so even a demo opened on the first has one to inspect.
     if (offset === 0) {
       // Market stalls and one mixed basket: even on day one the demo has lines to look through.
       let food = 3200;
-      for (const [stall, cents] of [["面包 · Hearthbun", 425], ["梨 · Pearbell", 360], ["鸡蛋 · Nestglow", 525], ["香草 · Mintwish", 130], ["蔬菜 · Greenloom", 395], ["蜂蜜 · Goldenjar", 415], ["豆腐 · Beanlane", 250]] as const) {
+      for (const [stall, cents] of [["面包 HEARTHBUN", 425], ["梨 PEARBELL", 360], ["鸡蛋 NESTGLOW", 525], ["香草 MINTWISH", 130], ["蔬菜 GREENLOOM", 395], ["蜂蜜 GOLDENJAR", 415], ["豆腐 BEANLANE", 250]] as const) {
         food -= cents;
         add(card, credit, 1, -cents, stall, { category: "groceries" });
       }
-      add(card, credit, 1, -food - 1800, "风袋杂货 · Windpouch basket", { splits: [{ category: "groceries", amount: -food }, { category: "shopping", amount: -1800 }], note: "分开记下食物和家用品 · Food and household items kept apart" });
+      add(card, credit, 1, -food - 1800, "风袋杂货 WINDPOUCH BASKET", { splits: [{ category: "groceries", amount: -food }, { category: "shopping", amount: -1800 }], note: "分开记下食物和家用品 · Food and household items kept apart" });
     }
     const spent = -card.reduce((sum, l) => sum + l.amount, 0);
     for (const [n, other, into, amount, pairKind, description] of [
-      [8, credit, card, owed, "card-payment", "演示还卡 · Demo card payment"],
-      [16, savings, saved, 35000, "transfer", "演示存钱 · Demo savings move"],
+      [8, credit, card, owed, "card-payment", "演示还卡 DEMO CARD PAYMENT"],
+      [16, savings, saved, 35000, "transfer", "演示存钱 DEMO SAVINGS MOVE"],
     ] as const) {
       if (day(n) > end) continue;
       const a = line(chequing, day(n), -amount, description, { pairKind });
@@ -144,7 +144,7 @@ export function fillDemo(store: Store, today: Day): void {
       bank.push(a); into.push(b);
     }
     owed = spent;
-    add(saved, savings, 1, 235 + offset * 7, "演示利息 · Demo interest", { category: "interest" });
+    add(saved, savings, 1, 235 + offset * 7, "演示利息 DEMO INTEREST", { category: "interest" });
     for (const [account, lines] of [[chequing, bank], [credit, card], [savings, saved]] as const) {
       lines.sort((a, b) => a.posted.localeCompare(b.posted) || a.id.localeCompare(b.id));
       statement(account, start, end, lines);
@@ -152,7 +152,7 @@ export function fillDemo(store: Store, today: Day): void {
     // A complete small statement imported twice, with no paired line whose copy could break reciprocity.
     if (offset === 0) {
       const opening = balances.get(credit)!;
-      const sample = [line(credit, today, -950, "穗袋杂物 · Tasselpouch sundries", { category: "shopping" })];
+      const sample = [line(credit, today, -950, "穗袋杂物 TASSELPOUCH SUNDRIES", { category: "shopping" })];
       statement(credit, today, today, sample);
       const closing = balances.get(credit)!;
       balances.set(credit, opening);
@@ -166,7 +166,7 @@ export function fillDemo(store: Store, today: Day): void {
     const amount = usual.find((u) => u.category === category && u.currency === "CAD")?.amount;
     if (amount !== undefined) put("budget", BOOK, { id: id(), category, currency: "CAD", amount: Math.max(100, Math.round(amount * scale / 100) * 100), made: today + "T00:00:00.000Z" });
   }
-  for (const account of [chequing, credit, savings]) put("txn", groupOf(account), { ...line(account, today, -425, "手记零用 · Entered sundry"), category: "other" });
+  for (const account of [chequing, credit, savings]) put("txn", groupOf(account), { ...line(account, today, -425, "手记零用 ENTERED SUNDRY"), category: "other" });
   // One goal on the savings account (C28): $20,000.00, above its balance, by June 30 of next year.
   put("goal", BOOK, { id: id(), name: "应急备用金 · Emergency fund", target: 2000000, account: savings, by: `${Number(today.slice(0, 4)) + 1}-06-30`, made: today + "T00:00:00.000Z" });
 }

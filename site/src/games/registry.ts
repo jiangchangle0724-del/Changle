@@ -85,6 +85,8 @@ export type GameMeta = {
   newUntil?: string;
   /** one-phone play needs a different number of names (0: none, the game asks for itself), or works differently */
   solo?: { min: number; hint: T };
+  /** 马上开始's line where people without a name aren't called 1号, 2号… */
+  unnamed?: T;
 };
 
 const t = (zh: string, en: string): T => ({ zh, en });
@@ -156,6 +158,7 @@ export const GAMES: GameMeta[] = [
     slug: "kings-game",
     name: t("国王游戏", "King's Game"),
     blurb: t("抽签，国王说了算", "Draw a stick. The king decides."),
+    unnamed: t("不用填名字，每人一只团子，一部手机传着玩", "No names needed: everyone's a little character, one phone passed around"),
     minPlayers: 3,
     maxPlayers: 15,
     gel: "#ffb82e",

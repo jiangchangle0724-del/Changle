@@ -1,4 +1,4 @@
-// 编造的账户、商户和交易 / Invented accounts, merchants and transactions only (SEC-12).
+// 编造的账户、商家和交易 / Invented accounts, merchants and transactions only (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOOK, groupOf } from "../src/app/ledger";
@@ -28,7 +28,7 @@ async function fixture() {
   return { store, line };
 }
 
-test("商户名与扣款来源一致 / personal, dictionary and guessed merchant lines include money back, with unchanged recurring charges", async () => {
+test("商家名与扣款来源一致 / personal, dictionary and guessed merchant lines include money back, with unchanged recurring charges", async () => {
   const { store, line } = await fixture();
   assert.ok(store.add("alias", BOOK, { id: idOf(9), phrase: "INVENTED CLOUD", name: "我的云端", made: 1 }).ok);
   for (const month of ["09", "10", "11"]) {
@@ -71,7 +71,7 @@ test("商户名与扣款来源一致 / personal, dictionary and guessed merchant
   assert.equal(listed(store, { share: { merchant: "Netflix", currency: "CAD" } }).spent, 3800);
 });
 
-test("非周期商户的退款和零额 / a nonrecurring merchant includes income, split and zero lines, with a negative net", async () => {
+test("非周期商家的退款和零额 / a nonrecurring merchant includes income, split and zero lines, with a negative net", async () => {
   const { store, line } = await fixture();
   const older = line("2020-01-02", -200, "INVENTED ONEOFF");
   const split = line("2026-11-01", -100, "INVENTED ONEOFF", { splits: [{ category: "dining", amount: -50 }, { category: "shopping", amount: -50 }] });

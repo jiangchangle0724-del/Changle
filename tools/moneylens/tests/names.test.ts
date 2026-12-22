@@ -40,6 +40,9 @@ test("a dictionary name in the page's language, a Chinese one keeping its Englis
   // a statement that names it in both languages: the two apart on a Chinese page, as it has them on an English one
   assert.deepEqual(nameParts("枫叶小馆 MAPLE DINER", "zh"), { name: "枫叶小馆", english: "Maple Diner" });
   assert.deepEqual(nameParts("枫叶小馆 MAPLE DINER", "en"), { name: "枫叶小馆 Maple Diner" });
+  assert.deepEqual(nameParts("枫叶小馆 · Maple Diner", "zh"), { name: "枫叶小馆", english: "Maple Diner" }, "with a mark between the two");
+  assert.deepEqual(nameParts("枫叶·小馆 MAPLE DINER", "zh"), { name: "枫叶·小馆", english: "Maple Diner" }, "not one inside the Chinese");
+  assert.equal(shownName("MIRA'S PIZZA", "zh"), "Mira's Pizza");
   assert.equal(shownName("Costco", "zh", new Set(["Costco"])), "Costco", "a name the person gave stays as they wrote it");
 });
 

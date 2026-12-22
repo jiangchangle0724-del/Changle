@@ -17,6 +17,7 @@ Made with imagegen for the three example shops on 温村好物.
 ## 云朵烘焙 · Cloud Nine Bakery
 
 - `cloud-cover.jpg` — a white marble counter with breads and a cake in soft morning light
+- `cloud-cake.jpg` — the cake on its stand, cut from the cover: the face of what it makes to order (定制)
 - `cloud-logo.jpg` — one swirl of whipped cream on a pale pink background
 - `cloud-toast.jpg` — a tall Hokkaido milk bread loaf, one slice cut
 - `cloud-basque.jpg` — a 6-inch burnt basque cheesecake with a slice out

@@ -20,7 +20,8 @@ import { SaleTag } from "./Sale";
 import { StampCard } from "./Stamps";
 import { Stars } from "./Reviews";
 import { MineTicket, stageOf, standing, toCome } from "./Ticket";
-import { MyBookings } from "./BookCard";
+import { MyBookings, MyNumbers } from "./BookCard";
+import { MyCustoms } from "./CustomCard";
 import { InstallCard } from "./install";
 import { pushCan, PushToggle } from "./push";
 
@@ -227,7 +228,9 @@ export function Me() {
         <p class="hint">{t("meHint")}</p>
       </section>
       {savedFirst && saved}
+      <MyNumbers />
       <MyBookings />
+      <MyCustoms />
 
       {(failed && !cards) || cards === null || going.length > 0 || !past.length ? (
         <section class="home-block" aria-labelledby="me-orders">

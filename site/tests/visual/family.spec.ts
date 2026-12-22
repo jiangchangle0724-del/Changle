@@ -73,15 +73,25 @@ test('settings and board share one switch without overwriting a typed penalty', 
   const settings = page.getByRole('dialog');
   const field = settings.getByRole('textbox');
   const switchButton = settings.getByRole('button', { name: /全家模式/ });
+  const penalty = (name: string) => settings.getByRole('button', { name, exact: true });
   await page.goto('/settings');
+  // a penalty to pick from first; words of their own are a tap away
+  await expect(field).toHaveCount(0);
+  await expect(penalty('喝酒')).toHaveAttribute('aria-pressed', 'true');
+  await penalty('唱一句').click();
+  await expect(penalty('唱一句')).toHaveAttribute('aria-pressed', 'true');
+  await penalty('自己写').click();
   await field.fill('学猫叫');
   await switchButton.click();
   await expect(switchButton).toHaveAttribute('aria-pressed', 'true');
   await expect(field).toHaveValue('学猫叫');
   await field.clear();
-  await expect(field).toHaveAttribute('placeholder', '表演一个小节目');
+  // (still writing: the field stays, and nobody drinks for a penalty now)
+  await expect(field).toBeVisible();
+  await expect(penalty('表演一个小节目')).toBeVisible();
+  await expect(penalty('喝酒')).toHaveCount(0);
   await settings.getByRole('button', { name: 'EN', exact: true }).click();
-  await expect(field).toHaveAttribute('placeholder', 'Do a little performance');
+  await expect(penalty('Do a little performance')).toBeVisible();
   await settings.getByRole('button', { name: '中', exact: true }).click();
   await field.fill('学猫叫');
   await page.goto('/');

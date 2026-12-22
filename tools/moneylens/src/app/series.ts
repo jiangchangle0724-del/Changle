@@ -87,14 +87,29 @@ export function eachKnown<L extends Charge & { account: string }, T>(lines: read
 
 /**
  * What still comes round among some charges, the most expensive over a year first. One whose price has changed is told
- * at its newest, not at its usual one.
+ * at its newest, not at its usual one (`costNext`).
  */
 export function seriesOf(charges: readonly (Charge & { account: string })[], known: Known): Series[] {
   const sizes = new Map(charges.map((c) => [c.id, -c.amount]));
   return eachKnown(charges, known, comingRound).filter(([r]) => r.active).map(([r, through]): Series => {
-    const newest = sizes.get(r.ids.at(-1)!)!;
-    return { ...r, through, ...(r.varies || newest === r.typical ? {} : { typical: newest, yearly: (r.yearly / r.typical) * newest }) };
+    const next = costNext(r, r.ids.map((id) => sizes.get(id)!));
+    return { ...r, through, ...(next === r.typical ? {} : { typical: next, yearly: (r.yearly / r.typical) * next }) };
   }).sort((a, b) => b.yearly - a.yearly || (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0) || (a.first < b.first ? -1 : 1));
+}
+
+/** A charge this many times the usual, or this small a part of it, is taken for a new price only once it has come twice. */
+const ONE_OFF = 2;
+
+/**
+ * What a series is expected to take next, by its charges, oldest first (as amounts above zero): a bill that varies, its
+ * usual; a fixed price that has changed, its newest, unless that is so far from the usual that it may be a one-off.
+ */
+export function costNext(r: Recurring, sizes: readonly number[]): number {
+  const newest = sizes.at(-1), before = sizes.at(-2);
+  if (r.varies || newest === undefined) return r.typical;
+  const far = newest > r.typical * ONE_OFF || newest * ONE_OFF < r.typical;
+  const twice = before !== undefined && Math.abs(newest - before) * 20 <= newest;
+  return far && !twice ? r.typical : newest;
 }
 
 /** The next day it is expected, seen from `today`. One that a statement not in yet may hold is not said to be due on a day gone by. */
