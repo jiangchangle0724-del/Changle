@@ -5,12 +5,13 @@ import { Sheet } from "../components/Sheet";
 import { useStore } from "../store";
 import { useAccount, useLive } from "./AccountContext";
 import { Avatar } from "./Avatar";
+import { Called } from "./Called";
 
 /**
  * The news when a game someone wished for goes live: their face in its new gold frame, and the
  * limited outfits now theirs in the AI avatar maker.
  */
-export function PerkNews() {
+function WishCame() {
   const { me } = useAccount();
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -34,5 +35,15 @@ export function PerkNews() {
         </a>
       </div>
     </Sheet>
+  );
+}
+
+/** What comes up over any page for someone signed in (App.tsx loads it once the page is there): a wish come true, a friend calling. */
+export function PerkNews() {
+  return (
+    <>
+      <WishCame />
+      <Called />
+    </>
   );
 }

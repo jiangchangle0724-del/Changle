@@ -2,13 +2,16 @@ import { Check, Link2, Share2 } from "lucide-react";
 import { Sheet } from "../components/Sheet";
 import { useStore } from "../store";
 import { canShare, useInvite } from "./share";
+import { useRoom } from "./RoomContext";
 import { CallCard } from "./table/CallCard";
+import { CallFriends } from "./table/CallFriends";
 
 /** 叫人: the table's QR code at the size of a hand to hold out, and the link to send. */
 export function InviteSheet({ open, onClose, code }: { open: boolean; onClose: () => void; code: string }) {
   const { ui, lang } = useStore();
   const { copied, copy, share } = useInvite(code, lang);
   const zh = lang === "zh";
+  const { room } = useRoom();
   return (
     <Sheet open={open} onClose={onClose} title={ui("invite")}>
       <div className="call">
@@ -26,6 +29,7 @@ export function InviteSheet({ open, onClose, code }: { open: boolean; onClose: (
             </button>
           )}
         </div>
+        {open && <CallFriends code={code} seats={room?.seats ?? []} />}
       </div>
     </Sheet>
   );

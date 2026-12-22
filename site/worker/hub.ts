@@ -27,6 +27,7 @@ import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, 
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
+import { tableIn } from "../src/shared/calls";
 import { checkToy, type Toy } from "../src/shared/toy";
 import { hideToy, keepToy, seatToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
 import { doorsFrom, isDoor, type Doors } from "../src/shared/doors";
@@ -788,11 +789,14 @@ export class Hub extends DurableObject<HubEnv> {
       const body = clean(b.body, 1000);
       if (!body) return err(400, "empty");
       if (!this.allow(`msg:${me.id}`, 120, 60_000)) return err(429, "slow-down");
+      // (a call over to a table pops up in front of whatever they're doing: a few, not a stream of them)
+      const call = !!tableIn(body);
+      if (call && !this.allow(`call:${me.id}:${mm[1]}`, 3, 10 * 60_000)) return err(429, "slow-down");
       const [a, z] = pair(me.id, mm[1]);
       const now = Date.now();
       const r = this.sql.exec(`INSERT INTO messages (a, b, from_id, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`, a, z, me.id, body, now).one();
       const msg = { id: Number(r.id), from: me.id, body, at: now, read: false };
-      this.push(mm[1], { t: "msg", with: me.id, msg });
+      this.push(mm[1], { t: "msg", with: me.id, msg, ...(call ? { who: this.publicView(me) } : {}) });
       this.push(me.id, { t: "msg", with: mm[1], msg });
       return ok({ message: msg });
     }

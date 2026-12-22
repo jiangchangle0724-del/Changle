@@ -16,6 +16,13 @@
   margin: calc(var(--u) * -100) 0 0 -106px;
   cursor: default;
 }
+/* (on the shortest phones it would stand on the words under the table) */
+@media (orientation: portrait) and (max-height: 600px) {
+  .round-table .call-card {
+    width: calc(100svh - 386px);
+    margin-left: calc((100svh - 386px) / -2);
+  }
+}
 /* 叫人 */
 .call {
   display: grid;
@@ -55,4 +62,86 @@
 .call-code small {
   font: 700 var(--text-sm) / 1 var(--font-text);
   letter-spacing: 0;
+}
+
+/* 叫好友 (CallFriends.tsx): your friends in a row, a tap calls one over */
+.call-friends {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+.call-friends > p {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.call-friends > ul {
+  display: flex;
+  gap: var(--space-1);
+  /* (to the edges of the page, so it's plain there are more) */
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+.call-friends > ul::-webkit-scrollbar {
+  display: none;
+}
+/* (a few stand in the middle; more begin at the left) */
+.call-friends li:first-child {
+  margin-inline-start: auto;
+}
+.call-friends li:last-child {
+  margin-inline-end: auto;
+}
+.call-friends button {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 76px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 700 var(--text-xs) / 1.4 var(--font-text);
+  cursor: pointer;
+}
+.call-face {
+  position: relative;
+  display: grid;
+  transition: transform var(--dur-enter) var(--ease-pop);
+}
+.call-friends button:active .call-face {
+  transform: scale(0.9);
+}
+.call-friends .is-going .call-face {
+  opacity: 0.6;
+}
+.call-face > svg {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 3px solid var(--color-bg);
+  border-radius: 50%;
+  background: var(--color-success);
+  color: var(--color-bg);
+  stroke-width: 4;
+}
+.call-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-gone > .call-name {
+  color: var(--color-success);
+}
+.is-failed > .call-name,
+.is-wait > .call-name {
+  color: var(--color-warning);
 }

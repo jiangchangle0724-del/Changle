@@ -98,6 +98,7 @@ jobs:
       - run: npx tsx tests/figure.test.ts
       - run: npx tsx tests/toy.test.ts
       - run: npx tsx tests/nights.test.ts
+      - run: npx tsx tests/calls.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
       - run: npx tsx tests/limbo-figure.test.ts

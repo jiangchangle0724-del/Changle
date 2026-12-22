@@ -17,7 +17,8 @@ export const isOwner = (me: SelfUser | null | undefined) => !!(me?.owner || me?.
 export type ChatMsg = { id: number; from: string; body: string; at: number; read: boolean };
 
 export type LiveEvent =
-  | { t: "msg"; with: string; msg: ChatMsg }
+  /** `who`: with a call over to a table (shared/calls.ts), whose it is */
+  | { t: "msg"; with: string; msg: ChatMsg; who?: PublicUser }
   | { t: "friends" }
   | { t: "unread"; n: number }
   | { t: "hello"; unread: number; requests?: number; paused?: boolean }
