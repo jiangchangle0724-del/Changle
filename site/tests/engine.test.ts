@@ -58,6 +58,7 @@ import * as promptsTable from "../src/games/promptsTable";
 import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
+import { lastTitles } from "../src/party/superlatives/last";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
@@ -2929,6 +2930,19 @@ test("superlatives: at the turn of the year a table starts with 年终盘点, an
   }
   ok(year.size >= 30 && met.join() === "true,false,true,false,true,false,true,false", "the first title is the year's, then every other one");
 }, Date.UTC(2026, 11, 31, 20)));
+
+test("superlatives: everybody goes home with a title of their own, those who shared every award too", () => {
+  const a = (zh: string, n: number) => ({ zh, en: zh, n });
+  const both = [a("厨神", 2), a("睡神", 3), a("舞王", 2)];
+  const night = (awards: Record<string, ReturnType<typeof a>[]>) => lastTitles({ ids: ["p0", "p1", "p2", "p3"], awards, hits: { p3: 3 }, nods: { p0: 7, p1: 7, p2: 3, p3: 1 }, threw: {}, rounds: 4 });
+  let v = night({ p0: both, p1: both });
+  ok(v.p0.title.zh === "睡神" && v.p1.title.zh === "舞王", "both won the same three: one takes the biggest, the other the next");
+  v = night({ p0: both, p2: [a("睡神", 3)] });
+  ok(v.p2.title.zh === "睡神" && v.p0.title.zh === "舞王", "whoever has only that one keeps it");
+  v = night({ p0: [a("厨神", 2)], p1: [a("厨神", 2)] });
+  ok(v.p0.title.zh === "厨神" && v.p1.title.zh === "厨神", "one award between two is both of theirs");
+  ok(new Set(Object.values(v).map((x) => x.title.zh)).size === 3 && v.p3.title.zh === "读心术大师", "and the rest have theirs");
+});
 
 test("superlatives: the host's family mode: no 18+ pack, no titles about drinking", ownDice(() => {
   const t = setup(3);
