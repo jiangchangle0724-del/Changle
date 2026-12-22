@@ -1,8 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { stylesAhead } from "./scripts/styles-ahead";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), stylesAhead()],
   build: {
     target: "es2020",
     assetsInlineLimit: 0,
