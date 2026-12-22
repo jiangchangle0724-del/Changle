@@ -98,8 +98,8 @@ export const NOTE: Record<"eight" | "nine" | "ones" | "over", ReturnType<typeof 
 export const NOTE_CUSTOM: typeof NOTE = {
   eight: t("八，罚一半", "Eight: half the pot"),
   nine: t("九，全罚", "Nine: the whole pot"),
-  ones: t("双一，点到你了", "Snake eyes: they picked you"),
-  over: t("装不下了，全归你", "Too many: all of it is yours"),
+  ones: t("双一，点到你，全罚", "Snake eyes: they picked you for all of it"),
+  over: t("装不下了，全罚你", "Too many: you take them all"),
 };
 /** What it comes to, under the stamp's big word: half of the glass, or all of it, and about how many sips. */
 export const much = (o: "half" | "all", amount: number) => {
