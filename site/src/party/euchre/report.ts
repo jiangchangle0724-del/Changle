@@ -5,15 +5,16 @@
  * a download takes it.
  */
 import encodeQR from "qr";
-import { AV_COLORS, initialOf } from "../../lib/people";
+import { art } from "../../lib/art";
 import { isRed, rankOf, suitOf, team } from "../../shared/euchre";
 import type { ECard, EuchreView } from "../../shared/protocol";
 import { botPic, courtPic, suitPic, tablePic, type BotId } from "./art";
 import { SUIT_PATH } from "./Cards";
 import { bestOf } from "./Finale";
+import type { Look } from "./Seat";
 import { seen, PIC, TRICK, type Rel } from "./space";
 
-export type Player = { name: string; bot?: BotId; /** a person's own colour (AV_COLORS) */ color: number };
+export type Player = { name: string; bot?: BotId; /** a person, as they sit at the table */ look?: Look };
 export type ReportInput = { lang: "zh" | "en"; v: EuchreView; players: Player[]; when?: Date };
 
 const W = 1080;
@@ -40,6 +41,28 @@ const load = (src: string) =>
     img.onerror = () => done(null);
     img.src = src;
   });
+
+/** Someone's 团子 as one picture (online/table/Guest.tsx lays the same layers over one another): arms up if they won. */
+async function guestPic({ c, hat, crown }: Look, won: boolean): Promise<HTMLCanvasElement | null> {
+  const top = crown ? "crown" : hat;
+  const [arm, body, face, on] = await Promise.all([won ? load(art("guest", `arm-${c}`)) : null, load(art("guest", `body-${c}`)), load(art("guest", won ? "face-happy" : "face-dizzy")), top ? load(art("guest", `hat-${top}`)) : null]);
+  if (!body) return null;
+  const d = 360;
+  const pic = document.createElement("canvas");
+  pic.width = pic.height = d;
+  const g = pic.getContext("2d");
+  if (!g) return null;
+  if (arm)
+    for (const side of [-1, 1]) {
+      g.save();
+      g.translate(d / 2 + side * 0.233 * d, 0.608 * d);
+      g.rotate((side * 32 * Math.PI) / 180);
+      g.drawImage(arm, -d / 2, -0.608 * d, d, d);
+      g.restore();
+    }
+  for (const layer of [body, face, on]) if (layer) g.drawImage(layer, 0, 0, d, d);
+  return pic;
+}
 
 async function fontsReady() {
   try {
@@ -69,7 +92,7 @@ export async function renderReport({ lang, v, players, when = new Date() }: Repo
   const last = v.lastTrick;
   const [table, ...rest] = await Promise.all([
     load(tablePic),
-    ...players.map((p, i) => (p.bot ? load(botPic(p.bot, (i - base + 4) % 2 ? "side" : "front", team(i) === v.winner ? "happy" : "sad")) : Promise.resolve(null))),
+    ...players.map((p, i) => (p.bot ? load(botPic(p.bot, (i - base + 4) % 2 ? "side" : "front", team(i) === v.winner ? "happy" : "sad")) : guestPic(p.look ?? { c: 0 }, team(i) === v.winner))),
     ...(last?.plays ?? []).map((p) => (["J", "Q", "K"].includes(rankOf(p.card)) ? load(courtPic(rankOf(p.card), suitOf(p.card))) : load(suitPic(suitOf(p.card))))),
     fontsReady().then(() => null),
   ]);
@@ -150,30 +173,17 @@ export async function renderReport({ lang, v, players, when = new Date() }: Repo
     const pic = faces[seat];
     if (pic) {
       ctx.save();
-      ctx.translate(x, y);
-      if (rel === 3) ctx.scale(-1, 1);
-      ctx.drawImage(pic, -at.size / 2, -at.size / 2, at.size, at.size);
+      // (a guest's picture stands lower in its box, with room over it for a hat)
+      const d = p.bot ? at.size : at.size * 1.14;
+      ctx.translate(p.bot ? x : x + (rel === 1 ? 14 : rel === 3 ? -14 : 0), p.bot || rel === 0 ? y : y - at.size * (rel === 2 ? 0.13 : 0.02));
+      if (rel === 3 && p.bot) ctx.scale(-1, 1);
+      ctx.drawImage(pic, -d / 2, -d / 2, d, d);
       ctx.restore();
-    } else {
-      const r = at.size * 0.36;
-      ctx.beginPath();
-      ctx.arc(x, y, r + 7, 0, 7);
-      ctx.fillStyle = MOON;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, 7);
-      ctx.fillStyle = AV_COLORS[p.color % AV_COLORS.length];
-      ctx.fill();
-      ctx.fillStyle = NIGHT;
-      font(800, r * 0.9, DISPLAY);
-      ctx.textBaseline = "middle";
-      ctx.fillText(initialOf(p.name), x, y + r * 0.06);
-      ctx.textBaseline = "alphabetic";
     }
   };
   for (const rel of [2, 1, 3] as Rel[]) sit(rel);
   if (table) ctx.drawImage(table, cx - (PIC.w * R) / 2, cy + PIC.mid * R - (PIC.h * R) / 2, PIC.w * R, PIC.h * R);
-  const cardAt = (card: ECard, pic: HTMLImageElement | null, rel: Rel, best: boolean) => {
+  const cardAt = (card: ECard, pic: CanvasImageSource | null, rel: Rel, best: boolean) => {
     const t = TRICK[rel];
     const p = seen(t.u * 1.06, t.v * 1.02 - 0.05, 0, R);
     const w = R * 0.45 * p.s;

@@ -35,7 +35,7 @@ function whenUp(wheel: Wheel, ring: Ring, then: () => void) {
  * the table; it doesn't wait to hear it back.
  */
 export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView; label: (s: WheelSliceView) => string; /** the table plays for a penalty of its own */ dry: boolean; /** this phone's hand may spin it now */ hand: boolean; sound: boolean; vol: number }) {
-  const { now, nameOf, g, room } = useRoom();
+  const { now, nameOf, g, room, me } = useRoom();
   const still = useReducedMotion() ?? false;
   const sizes = useMemo(() => v.slices.map(widthOf), [v.slices]);
   const [wheel] = useState(() => new Wheel(ringOf(sizes)));
@@ -47,17 +47,26 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
   // the names stay up until the next turn, also once the table has done with them
   const [names, setNames] = useState(v.fate);
   if (v.fate && v.fate.at !== names?.at) setNames(v.fate);
-  else if (!v.fate && names && (v.phase === "spin" || v.phase === "spinning")) setNames(null);
+  else if (!v.fate && names && (v.phase === "spin" || v.phase === "spinning" || v.phase === "write")) setNames(null);
   const what = slicesOf(v.slices, label, dry);
   const colorOf = (id: string) => {
     const seat = room?.seats.find((s) => s.id === id);
     return seat && AV_COLORS[seatColor(seat)];
   };
-  const faces = names ? facesOf(names.list.map((id) => ({ name: nameOf(id), color: colorOf(id) }))) : what;
-  const side = names ? `who${names.at}` : JSON.stringify(v.slices);
+  /** 大家来写: everyone's name is up while they write, and whoever is done is cheering */
+  const writing = v.phase === "write" && v.write ? v.write : null;
+  const people = writing ? Object.keys(writing.in) : [];
+  const done = (id: string) => !!writing && writing.in[id] >= writing.each;
+  const faces = writing
+    ? facesOf(people.map((id) => ({ name: nameOf(id), color: colorOf(id), mood: done(id) ? "cheer" : "idle" })))
+    : names
+      ? facesOf(names.list.map((id) => ({ name: nameOf(id), color: colorOf(id) })))
+      : what;
+  // (the table's own wheel stays the same side when one of its slices is changed: only new words on it)
+  const side = writing ? "write" : names ? `who${names.at}` : v.wrote ? `ours${v.wrote}` : JSON.stringify(v.slices);
   const last = useRef(0);
   if (v.result !== null) last.current = v.result;
-  const front = names ? 0 : Math.min(last.current, v.slices.length - 1);
+  const front = writing ? Math.max(0, people.indexOf(me)) : names ? 0 : Math.min(last.current, v.slices.length - 1);
 
   /** the speed this phone's own hand has just sent: the table will say it back */
   const own = useRef<number | null>(null);
@@ -171,6 +180,19 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fateAt]);
 
+  /* 大家来写: another one is in */
+  const ready = people.filter(done).join();
+  const had = useRef(ready);
+  useEffect(() => {
+    const fresh = ready.split(",").filter((id) => id && !had.current.split(",").includes(id));
+    had.current = ready;
+    if (!fresh.length || !writing) return;
+    for (const id of fresh) wheel.burst(colorOf(id) ?? "#ffffff", 22, 0.9);
+    wheel.feel("cheer", 900);
+    if (sound) wheelSfx.pop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
   // this hand's spin came too late (the host had just skipped the turn): the table never spun, so the wheel lets it go
   const alone = !moving && landed !== null && v.phase === "spin";
   useEffect(() => {
@@ -183,5 +205,5 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
     return () => window.clearTimeout(id);
   }, [alone, wheel]);
 
-  return { wheel, faces, sizes: names ? undefined : sizes, side, front, moving, landed, names, nudged: nudged > 0, still, close: moving || landed !== null || v.phase !== "spin" };
+  return { wheel, faces, sizes: names || writing ? undefined : sizes, side, front, moving, landed, names, nudged: nudged > 0, still, close: moving || landed !== null || (v.phase !== "spin" && v.phase !== "write") };
 }
