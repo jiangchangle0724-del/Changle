@@ -15,6 +15,7 @@
 }
 .coming i.is-pay { background: var(--pay); color: var(--pay); }
 .coming i.is-bill { background: var(--bill); color: var(--bill); }
+.coming i.is-move { background: var(--color-text-2); color: var(--color-text-2); }
 .coming i.is-ahead { border: 2px solid currentColor; background: none; }
 
 /* ---------- what the account has on each day (its line is pace.css's) ---------- */
@@ -29,9 +30,11 @@
 .coming-point { stroke: var(--color-paper); stroke-width: 2; }
 .coming-point.is-pay { fill: var(--pay); }
 .coming-point.is-bill { fill: var(--bill); }
+.coming-point.is-move { fill: var(--color-text-2); }
 .coming-point.is-ahead { fill: var(--color-paper); }
 .coming-point.is-ahead.is-pay { stroke: var(--pay); }
 .coming-point.is-ahead.is-bill { stroke: var(--bill); }
+.coming-point.is-ahead.is-move { stroke: var(--color-text-2); }
 .coming-zero { stroke: var(--color-warning); stroke-width: 1; stroke-dasharray: 4 4; }
 .coming-low {
   margin-top: var(--space-3);

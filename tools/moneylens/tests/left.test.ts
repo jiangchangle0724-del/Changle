@@ -184,3 +184,28 @@ test("the calendar: its days match findRecurring and the pay; the balance from t
   const low = await household(today, { opening: -250000 });
   assert.deepEqual(monthPlan(low.store, today, "2026-12")[0]!.low, ["2026-12-12", "2026-12-13", "2026-12-14"]);
 });
+
+test("the calendar's balance: a card paid off every month and money put by leave the account too, and are in no figure of what is left", async () => {
+  const today = "2026-12-10";
+  const plain = await household(today), { store, chequing, card } = await household(today);
+  const savings = store.list("account").find((a) => a.name === "Invented savings")!.id;
+  let n = 9000;
+  const moved = (day: Day, amount: number, to: string, pairKind: "card-payment" | "transfer") => {
+    const out = idOf(++n), into = idOf(++n);
+    for (const [id, account, sum, pair] of [[out, chequing, -amount, into], [into, to, amount, out]] as const)
+      assert.ok(store.add("txn", groupOf(account), { id, account, posted: day, amount: sum, description: "Invented move", pair, pairKind } as unknown as Value).ok);
+  };
+  for (const [day, amount] of [["2026-09-25", 41000], ["2026-10-25", 56000], ["2026-11-25", 48000]] as const) moved(day, amount, card, "card-payment");
+  for (const day of ["2026-09-16", "2026-10-16", "2026-11-16"]) moved(day, 25000, savings, "transfer");
+  const [plan] = monthPlan(store, today, "2026-12"), [before] = monthPlan(plain.store, today, "2026-12");
+  const on = (day: Day) => plan!.days.find((d) => d.day === day)!;
+  assert.deepEqual(on("2026-12-16").items, [{ day: "2026-12-16", name: "Invented savings", amount: 25000, account: chequing, kind: "move", landed: false }]);
+  assert.deepEqual(on("2026-12-25").items, [{ day: "2026-12-25", name: "Invented card", amount: 48000, account: chequing, kind: "card", landed: false }], "the usual of three payments");
+  // the pay on the 15th first; then each of them takes the balance down by itself
+  const was = (day: Day) => before!.days.find((d) => d.day === day)!.balance!;
+  assert.deepEqual(["2026-12-15", "2026-12-16", "2026-12-24", "2026-12-25", "2026-12-31"].map((d) => on(d).balance! - was(d)), [0, -25000, -25000, -73000, -73000]);
+  // what is left to spend is what it was: paying the card is not spending twice
+  const figures = (s: typeof store) => (({ left, spent, earned, bills, perDay }) => ({ left, spent, earned, bills, perDay }))(one(leftToSpend(s, today), "CAD"));
+  assert.deepEqual(figures(store).left, figures(plain.store).left);
+  assert.deepEqual(figures(store).bills.map((b) => [b.day, b.name, b.amount]), figures(plain.store).bills.map((b) => [b.day, b.name, b.amount]));
+});
