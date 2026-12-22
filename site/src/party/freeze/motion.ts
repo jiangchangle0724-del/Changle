@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 /**
  * How a phone held in the hand judges itself in 木头人蹦迪.
@@ -70,36 +70,63 @@ export function freezeJudge() {
   };
 }
 
-/** While `on`, calls `onMove` once when the held phone moves; gives back how still it is (0 to 1). */
-export function useFreezeWatch(on: boolean, onMove: () => void) {
+/**
+ * While `on`, calls `onMove` once when the held phone moves. What it gives back is read every frame by
+ * the club: how near it is to giving itself away (0 still, 1 caught), which shows as cracks.
+ */
+export function useFreezeWatch(on: boolean, onMove: () => void): RefObject<number> {
   const cb = useRef(onMove);
   cb.current = onMove;
-  const [still, setStill] = useState(1);
+  const shaky = useRef(0);
   useEffect(() => {
-    if (!on) {
-      setStill(1);
-      return;
-    }
+    shaky.current = 0;
+    if (!on) return;
     const judge = freezeJudge();
     const prev = { p: null as Prev };
     let fired = false;
-    let shown = 0;
     const fn = (e: DeviceMotionEvent) => {
-      const t = performance.now();
-      const moved = judge.feed(strengthOf(readingOf(e, prev)), t);
-      if (t - shown > 90) {
-        shown = t;
-        setStill(judge.still);
-      }
+      const moved = judge.feed(strengthOf(readingOf(e, prev)), performance.now());
+      // (a hand's own tremor shows nothing)
+      shaky.current = Math.max(0, Math.min(1, (1 - judge.still - 0.3) / 0.7));
       if (moved && !fired) {
         fired = true;
         cb.current();
       }
     };
     window.addEventListener("devicemotion", fn);
+    return () => {
+      window.removeEventListener("devicemotion", fn);
+      shaky.current = 0;
+    };
+  }, [on]);
+  return shaky;
+}
+
+/** How much the phone in the hand is moving, 0 still to 1 dancing, read every frame (below 0 while off): the ready room's 团子 follows it. */
+export function useEnergy(on: boolean): RefObject<number> {
+  const energy = useRef(-1);
+  useEffect(() => {
+    if (!on) {
+      energy.current = -1;
+      return;
+    }
+    const prev = { p: null as Prev };
+    let ema = 0;
+    let last = 0;
+    energy.current = 0.4;
+    const fn = (e: DeviceMotionEvent) => {
+      const t = performance.now();
+      const dt = last ? Math.min(0.1, (t - last) / 1000) : 1 / 60;
+      last = t;
+      const s = strengthOf(readingOf(e, prev));
+      // up at once, down over a third of a second
+      ema += (s - ema) * (1 - Math.exp(-dt / (s > ema ? 0.05 : 0.3)));
+      energy.current = Math.max(0, Math.min(1, (ema - 0.35) / 2.2));
+    };
+    window.addEventListener("devicemotion", fn);
     return () => window.removeEventListener("devicemotion", fn);
   }, [on]);
-  return still;
+  return energy;
 }
 
 /**

@@ -1607,3 +1607,88 @@
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------------ DJ 配歌 (tv/PlanCard.tsx) */
+
+/* tonight's list dealt out over the stage: its records like a hand of cards, its name under them */
+.tvx-plan {
+  position: absolute;
+  inset: 0;
+  z-index: 43;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  background: radial-gradient(62% 66% at 50% 52%, rgba(7, 4, 12, 0.94) 40%, rgba(7, 4, 12, 0));
+  pointer-events: none;
+  animation:
+    dj-gift-fade 320ms linear both,
+    dj-gift-out 420ms var(--ease-out) calc(var(--ms) - 420ms) forwards;
+}
+.tvx-plan-hand {
+  position: relative;
+  width: 1180px;
+  height: 300px;
+}
+.tvx-plan-hand > span {
+  --k: calc(var(--i) - (var(--n) - 1) / 2);
+  position: absolute;
+  top: 40px;
+  left: calc(50% - 100px);
+  transform: translate(calc(var(--k) * 126px), calc(var(--k) * var(--k) * 6px)) rotate(calc(var(--k) * 5deg));
+  transform-origin: 50% 160%;
+  animation: tvx-deal 720ms cubic-bezier(0.2, 1.25, 0.35, 1) calc(160ms + var(--i) * 70ms) both;
+}
+.tvx-plan-hand .djx-cover {
+  width: 200px;
+  height: 200px;
+  border-radius: 30px;
+  font-size: 78px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.16),
+    0 26px 50px -14px #07040c;
+}
+@keyframes tvx-deal {
+  from {
+    opacity: 0;
+    transform: translate(0, 420px) rotate(-24deg) scale(0.7);
+  }
+}
+.tvx-plan p {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin: 0;
+  animation: tvx-rise 620ms var(--ease-out) 520ms both;
+}
+.tvx-plan p > span {
+  display: grid;
+  gap: 8px;
+}
+.tvx-plan .djx-toy {
+  width: 190px;
+  height: 190px;
+  margin: 0;
+}
+.tvx-plan small {
+  color: var(--gel);
+  font: 800 34px / 1.1 var(--font-display);
+}
+.tvx-plan b {
+  color: var(--color-text);
+  font: 900 84px / 1.08 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.tvx-plan em {
+  color: var(--color-text-2);
+  font: 700 30px / 1.2 var(--font-text);
+  font-style: normal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvx-plan-hand > span,
+  .tvx-plan p {
+    animation: none;
+  }
+}

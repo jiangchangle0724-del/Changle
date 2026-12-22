@@ -18,7 +18,7 @@ const S = {
   rulePenaltyCustom: ["每局结束，被认出来次数最多的人受罚；谁都没被认出来，全桌一起受罚。", "At the end of each round, whoever got spotted most takes the penalty. If nobody got spotted, the whole table takes it."],
   ruleScreen: ["大屏放在电视或电脑上，看得到整个人群，但不会标出谁是真人。", "Put the big screen on a TV or a computer: it shows the whole crowd and never marks who's human."],
   ruleControls: ["电脑上：方向键或 WASD 走，空格出拳，Shift 融入，E 分心。手柄：左摇杆走，A 出拳，X 融入，Y 分心。", "On a computer: arrow keys or WASD to walk, Space to punch, Shift to blend in, E to distract. A gamepad: left stick to walk, A to punch, X to blend in, Y to distract."],
-  // (the rules in three pictures: ui/Frames.tsx)
+  // (the rules in three little films: ui/Frames.tsx)
   frame1: ["你是颗团子，藏在路人堆里", "You're a dumpling, hiding among the passers-by"],
   frame2: ["走走停停，装成路人", "Stroll and stop, just like them"],
   frame3: ["认出别的团子，出拳！", "Spot another dumpling: punch!"],
@@ -422,8 +422,8 @@ const S = {
   justPlayed: ["刚玩过", "Just played"],
   // credits page
   creditsIntro: ["这个游戏里每张图、每个模型、每句播报从哪里来，能不能用。音效和音乐是你的手机当场合成的。", "Where every picture, model and announcer's line in this game comes from, and why we may use it. The sounds and the music are made by your phone on the spot."],
-  creditsBackdrops: ["大厅里四个场地的小图", "The lobby's pictures of the four arenas"],
-  creditsBackdropsBody: ["四张都是这个游戏自己的画面：傍晚，灯亮了，从人群旁边拍的。没有用照片，也没有用别的游戏的美术。", "All four are pictures of the game itself: in the evening, with the lamps lit, from beside the crowd. No photos, and no art from other games."],
+  creditsBackdrops: ["大厅里的场地图、怎么玩的三段小片、发链接时的图", "The lobby's pictures of the places, how to play in three little films, and a link's picture"],
+  creditsBackdropsBody: ["都是这个游戏自己的画面，小片是游戏里的小人演的。没有用照片，也没有用别的游戏的美术。", "All of the game itself; its own people act out the films. No photos, and no art from other games."],
   creditsPeople: ["人群里的人", "The people in the crowd"],
   creditsPeopleBody: ["小人和他们的衣服、帽子、头发、包是用代码从零捏出来的（游戏代码里的 tools/people），一共三十二种打扮，没有导入别人的模型或贴图。他们走路、出拳、跳舞这些动作来自 Quaternius 的 Universal Animation Library 1 和 2（CC0，公共领域），按小人的身材改过。", "The little people, their clothes, hats, hair and bags are sculpted from scratch in code (tools/people in the game's code), thirty-two outfits in all, with no outside models or textures. The way they walk, punch and dance is from Quaternius's Universal Animation Library 1 and 2 (CC0, public domain), adjusted to their proportions."],
   creditsSets: ["四个场地的立体布景", "The four places in 3D"],

@@ -1,0 +1,90 @@
+/**
+ * 打碟's DJ 配歌 (worker/aiSongs.ts): real Hub routes, in-memory SQLite, a stand-in for fetch.
+ * npx tsx --import ./tests/support/cloudflare.mjs tests/ai-songs.test.ts
+ */
+import assert from "node:assert/strict";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { DJ_SONGS } from "../src/data/djSongs";
+import { PLAN } from "../src/shared/dj/plan";
+
+const usage = { input_tokens: 100, cache_read_input_tokens: 6000, output_tokens: 60 };
+const pick = (input: unknown) => Response.json({ content: [{ type: "tool_use", name: "pick_songs", input }], usage });
+const NAME = { name_zh: "爸妈也会唱", name_en: "Mom knows this one" };
+const eight = [1, 5, 9, 13, 17, 21, 25, 29];
+const row = (n: number) => DJ_SONGS[n - 1].slice(0, 3);
+const requests: Request[] = [];
+let respond: () => Promise<Response> = async () => pick({ songs: eight, ...NAME });
+globalThis.fetch = async (input, init) => {
+  requests.push(new Request(input, init));
+  return respond();
+};
+
+const { Hub } = await import("../worker/hub");
+const db = new DatabaseSync(":memory:");
+let ready: Promise<unknown>;
+const ctx = {
+  storage: {
+    sql: {
+      exec(query: string, ...args: SQLInputValue[]) {
+        if (!args.length && /;\s*\S/.test(query)) return db.exec(query);
+        const rows = db.prepare(query).all(...args).map((r) => ({ ...r }));
+        return { one: () => rows[0], toArray: () => rows, [Symbol.iterator]: () => rows[Symbol.iterator]() };
+      },
+    },
+    getAlarm: async () => null,
+  },
+  blockConcurrencyWhile: (f: () => Promise<unknown>) => (ready = f()),
+  getWebSockets: () => [],
+};
+const env = { DEV_SHOW_CODES: "1", MASTER_EMAIL: "owner@example.test", ANTHROPIC_API_KEY: "" };
+const hub = new Hub(ctx as never, env);
+await ready!;
+
+const call = (body: unknown, device = "songs-test-phone") => hub.call({ method: "POST", path: "/ai/songs", body, token: "", device, ip: "192.0.2.1" });
+async function songs(body: unknown = { words: "爸妈也在，先吃饭再唱 K", played: [] }, device?: string) {
+  const r = await call(body, device);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  return r.json as Record<string, unknown>;
+}
+const uses = () => db.prepare("SELECT n FROM uses").all().map((r) => Number((r as { n: number }).n));
+
+assert.deepEqual(await songs(), { off: "key" });
+assert.equal(requests.length, 0);
+console.log("ok   No key, no request.");
+
+env.ANTHROPIC_API_KEY = "fetch-stub";
+assert.equal((await call({ words: "跳舞", played: [] }, "")).status, 401);
+for (const body of [{}, { words: "跳", played: [] }, { words: "跳舞" }, { words: "跳舞", played: "x" }, { words: "跳舞", played: [1] }, { words: "跳舞", played: Array(PLAN.played + 1).fill("abcdefghijk") }, { words: "x".repeat(PLAN.max + 1), played: [] }, { words: { a: 1 }, played: [] }])
+  assert.equal((await call(body)).status, 400, JSON.stringify(body).slice(0, 60));
+assert.equal(requests.length, 0);
+console.log("ok   Nonsense never leaves the hub.");
+
+assert.deepEqual(await songs(), { songs: eight.map(row), name: { zh: "爸妈也会唱", en: "Mom knows this one" }, left: 2 });
+const sent = await requests[0].json();
+assert.equal(sent.model, "claude-haiku-5-5");
+assert.deepEqual(sent.tool_choice, { type: "tool", name: "pick_songs" });
+assert.deepEqual(JSON.parse(sent.messages[0].content), { words: "爸妈也在，先吃饭再唱 K", played: [] });
+assert.ok(sent.system[0].text.includes(`${DJ_SONGS.length}|${DJ_SONGS.at(-1)![1]}|`) && sent.system[0].cache_control, "the whole list, numbered, kept between calls");
+assert.deepEqual(uses(), [1]);
+console.log("ok   The words and our own list go out; eight of our songs and a name come back; a use taken.");
+
+// what the table heard is said by number, and never comes back, whatever it answers; nor one twice, nor one that isn't there
+respond = async () => pick({ songs: [1, 5, 5, 9, 13, 17, 21, 0, 9999, 2.5, "7"], ...NAME });
+assert.deepEqual((await songs({ words: "跳舞", played: [DJ_SONGS[0][0], "notonourlst"] })).songs, [5, 9, 13, 17, 21].map(row));
+assert.deepEqual(JSON.parse((await requests.at(-1)!.json()).messages[0].content).played, [1]);
+console.log("ok   None heard tonight, none twice, only songs off the list.");
+
+const taken = uses();
+for (const input of [{ songs: [1, 5, 9, 13], ...NAME }, { songs: "1,5,9,13,17", ...NAME }, { ...NAME }]) {
+  respond = async () => pick(input);
+  assert.deepEqual(await songs(), { off: "error" });
+}
+respond = async () => new Response("overloaded", { status: 529 });
+assert.deepEqual(await songs(), { off: "error" });
+assert.deepEqual(uses(), taken);
+console.log("ok   Too few, or no answer: none, and no use taken (the phone's rules pick then).");
+
+respond = async () => pick({ songs: eight, name_zh: "脱衣舞之夜", name_en: "Strip night" });
+assert.deepEqual(await songs(), { songs: eight.map(row), name: null, left: 0 });
+assert.deepEqual(await songs(), { off: "limit" });
+console.log("ok   A name that won't do is left off; three free uses a day, shared with the other AI.");

@@ -33,7 +33,10 @@ export type Rule = {
   id: string;
   rank: Rank;
   title: T;
+  /** the whole rule, for the rules sheet */
   rule: T;
+  /** the card's own line: one breath, read off the card from across the table */
+  line: T;
   kind: RuleKind;
   /** For standing powers: which one this card gives. */
   power?: Power;
@@ -46,7 +49,7 @@ export type Rule = {
   /** A power with a line of its own under the penalty it hands out. */
   note?: T;
   /** The card when the table plays for its own penalty instead of drinks (what it leaves out stays). */
-  custom?: { title?: T; rule: T; badge?: T };
+  custom?: { title?: T; rule: T; line: T; badge?: T };
 };
 
 /** A way the table wrote itself (Steve, 12-02): its own words, and who pays. */
@@ -86,7 +89,15 @@ export function customWay(x: unknown): CustomWay | null {
 export const HOUSE_KEY = "changle.rogue.house";
 
 /** The powers' clocks, in ms: the camera's freeze, then how long its holder has to say who moved (after that nobody did), and the nose's window. */
-export const ROGUE_MS = { freeze: 3500, judge: 20000, nose: 6000 };
+export const ROGUE_MS = {
+  freeze: 3500,
+  judge: 20000,
+  nose: 6000,
+  /** a card that tells who pays: from the draw to the stamp, so the table has seen what it says */
+  told: 2700,
+  /** 抢数字: from the draw to the number, the same moment on every phone */
+  ready: 2400,
+};
 
 /** The line under a penalty a power or a round handed out (the same words on one phone and online). */
 export const ROGUE_NOTES = {
@@ -95,6 +106,7 @@ export const ROGUE_NOTES = {
   grabLast: { zh: "抢数字：最后一个", en: "Grab the Number: last one left" },
   grabCollide: { zh: "抢数字：撞数了", en: "Grab the Number: same number" },
   grabNone: { zh: "抢数字：没抢到", en: "Grab the Number: never grabbed" },
+  grabEarly: { zh: "抢数字：抢跑了", en: "Grab the Number: too early" },
   sevensWrong: { zh: "逢七过：说错了", en: "Sevens: wrong call" },
   sevensSlow: { zh: "逢七过：没接上", en: "Sevens: too slow" },
   camera: { zh: "照相机：动了", en: "Camera: you moved" },
@@ -106,9 +118,9 @@ export const ROGUE_NOTES = {
 } satisfies Record<string, T>;
 
 /** A card's words for the table's penalty: drinking, or the host's own (`custom`). */
-export function ruleWords(r: Rule, custom: boolean): { title: T; rule: T; badge?: T } {
+export function ruleWords(r: Rule, custom: boolean): { title: T; rule: T; line: T; badge?: T } {
   if (!custom || !r.custom) return r;
-  return { title: r.custom.title ?? r.title, rule: r.custom.rule, badge: r.custom.badge ?? r.badge };
+  return { title: r.custom.title ?? r.title, rule: r.custom.rule, line: r.custom.line, badge: r.custom.badge ?? r.badge };
 }
 
 export const RULES: Rule[] = [
@@ -118,7 +130,8 @@ export const RULES: Rule[] = [
     kind: "pick",
     title: { zh: "指定", en: "Point" },
     rule: { zh: "指定在座任何一个人喝一口。", en: "Point at anyone at the table. They drink." },
-    custom: { rule: { zh: "指定在座任何一个人受罚。", en: "Point at anyone at the table. They take the penalty." } },
+    line: { zh: "点一个人，他喝一口", en: "Pick anyone. They drink." },
+    custom: { line: { zh: "点一个人，他受罚", en: "Pick anyone. They take the penalty." }, rule: { zh: "指定在座任何一个人受罚。", en: "Point at anyone at the table. They take the penalty." } },
   },
   {
     id: "buddy",
@@ -131,7 +144,9 @@ export const RULES: Rule[] = [
       zh: "从现在起你负责陪酒：谁被罚酒时喊一声“陪酒”，你就得起身双手举杯，大声说“谢谢老板！”，陪着一起喝。直到下一张 2 被抽出。",
       en: "You're the drinking buddy. Whenever someone is penalized and shouts “buddy!”, you stand, raise your glass with both hands, shout “thank you, boss!” and drink with them. Lasts until the next 2 is drawn.",
     },
+    line: { zh: "谁被罚，你都陪他喝", en: "Whoever pays, you drink with them." },
     custom: {
+      line: { zh: "谁被罚，你都陪他一起", en: "Whoever pays, you pay with them." },
       title: { zh: "陪罚", en: "Penalty Buddy" },
       badge: { zh: "陪罚", en: "Buddy" },
       rule: {
@@ -150,7 +165,9 @@ export const RULES: Rule[] = [
       zh: "你选一个园：蔬菜园、水果园或动物园。从下一个人开始，每人说出园里的一样东西，说不出或重复别人说过的，喝。",
       en: "Choose a garden: vegetables, fruits or animals. Starting with the next player, each person names one thing from it. Stall or repeat and you drink.",
     },
+    line: { zh: "轮流说一样，说不出就喝", en: "Name one each. Go blank and you drink." },
     custom: {
+      line: { zh: "轮流说一样，说不出就受罚", en: "Name one each. Go blank and you pay." },
       rule: {
         zh: "你选一个园：蔬菜园、水果园或动物园。从下一个人开始，每人说出园里的一样东西，说不出或重复别人说过的，受罚。",
         en: "Choose a garden: vegetables, fruits or animals. Starting with the next player, each person names one thing from it. Stall or repeat and you take the penalty.",
@@ -167,7 +184,9 @@ export const RULES: Rule[] = [
       zh: "你喊“1”，其他人抢着喊“2”、“3”……往下数。两个人同时喊同一个数，两个都喝；最后一个始终没开口的，也喝。",
       en: "You shout “1”. Everyone else races to shout “2”, “3” and so on. Two voices on one number both drink; the last person who never spoke drinks too.",
     },
+    line: { zh: "喊“抢”就抢，最后一个喝", en: "On “go”, grab one. The last one drinks." },
     custom: {
+      line: { zh: "喊“抢”就抢，最后一个受罚", en: "On “go”, grab one. The last one pays." },
       rule: {
         zh: "你喊“1”，其他人抢着喊“2”、“3”……往下数。两个人同时喊同一个数，两个都受罚；最后一个始终没开口的，也受罚。",
         en: "You shout “1”. Everyone else races to shout “2”, “3” and so on. Two voices on one number both take the penalty, and so does the last person who never spoke.",
@@ -185,7 +204,9 @@ export const RULES: Rule[] = [
       zh: "在这副牌发完之前，你有一次机会喊“照相机”，什么时候喊你挑。所有人立刻定格不动，动了的喝。",
       en: "Until this deck runs out you have one “camera!” to call, whenever you like. Everyone freezes. Whoever moves drinks.",
     },
+    line: { zh: "留着，随时喊定格，谁动谁喝", en: "Keep it. Shout freeze any time: whoever moves drinks." },
     custom: {
+      line: { zh: "留着，随时喊定格，谁动谁受罚", en: "Keep it. Shout freeze any time: whoever moves pays." },
       rule: {
         zh: "在这副牌发完之前，你有一次机会喊“照相机”，什么时候喊你挑。所有人立刻定格不动，动了的受罚。",
         en: "Until this deck runs out you have one “camera!” to call, whenever you like. Everyone freezes. Whoever moves takes the penalty.",
@@ -203,7 +224,9 @@ export const RULES: Rule[] = [
       zh: "在这副牌发完之前，你有一次机会喊“摸鼻子”，什么时候喊你挑。所有人都得摸鼻子，最后一个摸到的喝。",
       en: "Until this deck runs out you have one “nose!” to call, whenever you like. Everyone touches their nose. The last one drinks.",
     },
+    line: { zh: "留着，随时喊摸鼻子，最慢的喝", en: "Keep it. Call noses any time: the slowest drinks." },
     custom: {
+      line: { zh: "留着，随时喊摸鼻子，最慢的受罚", en: "Keep it. Call noses any time: the slowest pays." },
       rule: {
         zh: "在这副牌发完之前，你有一次机会喊“摸鼻子”，什么时候喊你挑。所有人都得摸鼻子，最后一个摸到的受罚。",
         en: "Until this deck runs out you have one “nose!” to call, whenever you like. Everyone touches their nose. The last one takes the penalty.",
@@ -220,7 +243,9 @@ export const RULES: Rule[] = [
       zh: "你从 1 到 20 之间任选一个数开始，大家依次往下数。遇到 7 的倍数或带 7 的数（7、14、17、21……）要说“过”。说错了或把数报出来的，喝。",
       en: "Start counting from any number between 1 and 20, going around the table. On multiples of 7 or numbers containing 7 (7, 14, 17, 21…) say “pass” instead. Slip up and you drink.",
     },
+    line: { zh: "轮流数数，碰到 7 就说“过”", en: "Count round the table. On a seven, say pass." },
     custom: {
+      line: { zh: "轮流数数，碰到 7 就说“过”", en: "Count round the table. On a seven, say pass." },
       rule: {
         zh: "你从 1 到 20 之间任选一个数开始，大家依次往下数。遇到 7 的倍数或带 7 的数（7、14、17、21……）要说“过”。说错了或把数报出来的，受罚。",
         en: "Start counting from any number between 1 and 20, going around the table. On multiples of 7 or numbers containing 7 (7, 14, 17, 21…) say “pass” instead. Slip up and you take the penalty.",
@@ -238,7 +263,9 @@ export const RULES: Rule[] = [
       zh: "你拿到了唯一一张上厕所的票。其他人想去厕所，得先喝一口。",
       en: "You hold the only bathroom pass. Anyone else who needs to go drinks first.",
     },
+    line: { zh: "只有你能上厕所，别人先喝再去", en: "Only you may go. Anyone else drinks first." },
     custom: {
+      line: { zh: "只有你能上厕所，别人先受罚再去", en: "Only you may go. Anyone else pays first." },
       rule: {
         zh: "你拿到了唯一一张上厕所的票。其他人想去厕所，得先受罚。",
         en: "You hold the only bathroom pass. Anyone else who needs to go takes the penalty first.",
@@ -251,7 +278,8 @@ export const RULES: Rule[] = [
     kind: "self-sip",
     title: { zh: "自己喝", en: "Your Round" },
     rule: { zh: "自己喝一口。", en: "You take a sip." },
-    custom: { title: { zh: "自罚", en: "On You" }, rule: { zh: "你自己受罚。", en: "You take the penalty." } },
+    line: { zh: "自己喝一口", en: "You drink." },
+    custom: { line: { zh: "你自己受罚", en: "You take the penalty." }, title: { zh: "自罚", en: "On You" }, rule: { zh: "你自己受罚。", en: "You take the penalty." } },
   },
   {
     id: "trouble",
@@ -260,13 +288,15 @@ export const RULES: Rule[] = [
     power: "trouble",
     title: { zh: "神经病", en: "Troublemaker" },
     badge: { zh: "神经病", en: "Trouble" },
-    action: { zh: "谁接话了", en: "Who answered?" },
+    action: { zh: "谁接话了", en: "Got one" },
     note: { zh: "神经病：接了话", en: "Troublemaker: you answered" },
     rule: {
       zh: "在这副牌发完之前，你可以随时搭讪任何人。谁接了你的话，谁喝。",
       en: "Until this deck runs out, you may strike up a conversation with anyone at any time. Whoever answers you drinks.",
     },
+    line: { zh: "随便找人说话，谁接话谁喝", en: "Talk to anyone. Whoever answers drinks." },
     custom: {
+      line: { zh: "随便找人说话，谁接话谁受罚", en: "Talk to anyone. Whoever answers pays." },
       rule: {
         zh: "在这副牌发完之前，你可以随时搭讪任何人。谁接了你的话，谁受罚。",
         en: "Until this deck runs out, you may strike up a conversation with anyone at any time. Whoever answers you takes the penalty.",
@@ -279,7 +309,8 @@ export const RULES: Rule[] = [
     kind: "left",
     title: { zh: "左边", en: "Left" },
     rule: { zh: "你左边的人喝一口。", en: "The person on your left drinks." },
-    custom: { rule: { zh: "你左边的人受罚。", en: "The person on your left takes the penalty." } },
+    line: { zh: "左边的人喝一口", en: "The one on your left drinks." },
+    custom: { line: { zh: "左边的人受罚", en: "The one on your left pays." }, rule: { zh: "你左边的人受罚。", en: "The person on your left takes the penalty." } },
   },
   {
     id: "right",
@@ -287,7 +318,8 @@ export const RULES: Rule[] = [
     kind: "right",
     title: { zh: "右边", en: "Right" },
     rule: { zh: "你右边的人喝一口。", en: "The person on your right drinks." },
-    custom: { rule: { zh: "你右边的人受罚。", en: "The person on your right takes the penalty." } },
+    line: { zh: "右边的人喝一口", en: "The one on your right drinks." },
+    custom: { line: { zh: "右边的人受罚", en: "The one on your right pays." }, rule: { zh: "你右边的人受罚。", en: "The person on your right takes the penalty." } },
   },
   {
     id: "king",
@@ -295,8 +327,9 @@ export const RULES: Rule[] = [
     kind: "self-full",
     title: { zh: "国王", en: "King" },
     rule: { zh: "自己喝一杯。", en: "You finish your drink." },
+    line: { zh: "自己干一杯", en: "Finish your drink." },
     // a sip and a whole glass are the same penalty once it isn't drinking
-    custom: { rule: { zh: "你自己受罚。", en: "You take the penalty." } },
+    custom: { line: { zh: "你自己受罚", en: "You take the penalty." }, rule: { zh: "你自己受罚。", en: "You take the penalty." } },
   },
 ];
 
@@ -306,34 +339,39 @@ export const RULE_BY_RANK: Record<Rank, Rule> = Object.fromEntries(RULES.map((r)
 /* ---------- the other ways a rank can play (每张牌可换玩法) ---------- */
 
 /** The rounds the table plays off the screen, then the drawer names who lost: the same words for every rank that offers one. */
-const judge = (id: string, title: T, rule: T, custom: T): Omit<Rule, "rank"> => ({ id, kind: "judge", title, rule, custom: { rule: custom } });
+const judge = (id: string, title: T, line: [T, T], rule: T, custom: T): Omit<Rule, "rank"> => ({ id, kind: "judge", title, rule, line: line[0], custom: { rule: custom, line: line[1] } });
 const RHYME = judge(
   "rhyme",
   { zh: "押韵", en: "Rhyme" },
+  [{ zh: "你说个词，轮流押韵，接不上喝", en: "Say a word. Rhyme in turn. Stall and you drink." }, { zh: "你说个词，轮流押韵，接不上受罚", en: "Say a word. Rhyme in turn. Stall and you pay." }],
   { zh: "你说一个词，从下一个人开始轮流说一个押韵的词，接不上或重复的，喝。", en: "Say a word. From the next player on, each says one that rhymes. Stall or repeat and you drink." },
   { zh: "你说一个词，从下一个人开始轮流说一个押韵的词，接不上或重复的，受罚。", en: "Say a word. From the next player on, each says one that rhymes. Stall or repeat and you take the penalty." },
 );
 const CATEGORIES = judge(
   "categories",
   { zh: "分类", en: "Categories" },
+  [{ zh: "你出一类，轮流说一个，接不上喝", en: "Name a category, one each. Stall and you drink." }, { zh: "你出一类，轮流说一个，接不上受罚", en: "Name a category, one each. Stall and you pay." }],
   { zh: "你出一个类别（比如汽车牌子），从下一个人开始轮流说一个，接不上或重复的，喝。", en: "Name a category (car brands, say). From the next player on, each names one. Stall or repeat and you drink." },
   { zh: "你出一个类别（比如汽车牌子），从下一个人开始轮流说一个，接不上或重复的，受罚。", en: "Name a category (car brands, say). From the next player on, each names one. Stall or repeat and you take the penalty." },
 );
 const HEAVEN = judge(
   "heaven",
   { zh: "举手", en: "Heaven" },
+  [{ zh: "你一举手大家都举，最慢的喝", en: "Raise a hand and all follow. The last one up drinks." }, { zh: "你一举手大家都举，最慢的受罚", en: "Raise a hand and all follow. The last one up pays." }],
   { zh: "这张牌打完之前，你随时可以举手，大家得跟着举，最后一个举的喝。", en: "Before this card is done, raise a hand whenever you like. Everyone follows; the last hand up drinks." },
   { zh: "这张牌打完之前，你随时可以举手，大家得跟着举，最后一个举的受罚。", en: "Before this card is done, raise a hand whenever you like. Everyone follows; the last hand up takes the penalty." },
 );
 const FLOOR = judge(
   "floor",
   { zh: "摸地", en: "Floor" },
+  [{ zh: "你一摸地大家都摸，最慢的喝", en: "Touch the floor and all follow. The last one down drinks." }, { zh: "你一摸地大家都摸，最慢的受罚", en: "Touch the floor and all follow. The last one down pays." }],
   { zh: "这张牌打完之前，你随时可以摸地板，大家得跟着摸，最后一个摸到的喝。", en: "Before this card is done, touch the floor whenever you like. Everyone follows; the last hand down drinks." },
   { zh: "这张牌打完之前，你随时可以摸地板，大家得跟着摸，最后一个摸到的受罚。", en: "Before this card is done, touch the floor whenever you like. Everyone follows; the last hand down takes the penalty." },
 );
 const TRUTH = judge(
   "truth",
   { zh: "真心话", en: "Truth" },
+  [{ zh: "问一个人一个问题，不答就喝", en: "Ask anyone anything. Dodge it and they drink." }, { zh: "问一个人一个问题，不答就受罚", en: "Ask anyone anything. Dodge it and they pay." }],
   { zh: "你问在座一个人一个问题，不肯答的，喝。", en: "Ask anyone at the table one question. Dodge it and you drink." },
   { zh: "你问在座一个人一个问题，不肯答的，受罚。", en: "Ask anyone at the table one question. Dodge it and you take the penalty." },
 );
@@ -342,9 +380,10 @@ const WATERFALL: Omit<Rule, "rank"> = {
   kind: "all",
   title: { zh: "瀑布", en: "Waterfall" },
   rule: { zh: "全场一起喝：你先开始，下一个人等你开始了才能开始，等你停了才能停，依次往下传。", en: "Everyone drinks: you start; each next player starts after the one before, and may only stop once they have stopped." },
-  custom: { rule: { zh: "全场一起受罚，从你开始依次往下。", en: "Everyone takes the penalty, starting with you, round the table." } },
+  line: { zh: "从你开始，一个接一个，全场喝", en: "Everyone drinks, one after another, from you." },
+  custom: { line: { zh: "从你开始，全场一起受罚", en: "Everyone takes the penalty, from you." }, rule: { zh: "全场一起受罚，从你开始依次往下。", en: "Everyone takes the penalty, starting with you, round the table." } },
 };
-const ME: Omit<Rule, "rank"> = { id: "me", kind: "self-sip", title: { zh: "自己喝", en: "Me" }, rule: { zh: "自己喝一口。", en: "You take a sip." }, custom: { title: { zh: "自罚", en: "On You" }, rule: { zh: "你自己受罚。", en: "You take the penalty." } } };
+const ME: Omit<Rule, "rank"> = { id: "me", kind: "self-sip", title: { zh: "自己喝", en: "Me" }, rule: { zh: "自己喝一口。", en: "You take a sip." }, line: { zh: "自己喝一口", en: "You drink." }, custom: { line: { zh: "你自己受罚", en: "You take the penalty." }, title: { zh: "自罚", en: "On You" }, rule: { zh: "你自己受罚。", en: "You take the penalty." } } };
 
 /**
  * Every way each rank can play, the classic one first. A power stays with its classic rank (two
@@ -357,7 +396,7 @@ export const VARIANTS: Record<Rank, Rule[]> = Object.fromEntries(
       rank === "A"
         ? [WATERFALL]
         : rank === "2"
-          ? [{ id: "you", kind: "pick", title: { zh: "点名", en: "Two Is You" }, rule: { zh: "点一个人，他喝一口。", en: "Point at someone. They drink." }, custom: { rule: { zh: "点一个人，他受罚。", en: "Point at someone. They take the penalty." } } }]
+          ? [{ id: "you", kind: "pick", title: { zh: "点名", en: "Two Is You" }, rule: { zh: "点一个人，他喝一口。", en: "Point at someone. They drink." }, line: { zh: "点一个人，他喝一口", en: "Point at someone. They drink." }, custom: { line: { zh: "点一个人，他受罚", en: "Point at someone. They take the penalty." }, rule: { zh: "点一个人，他受罚。", en: "Point at someone. They take the penalty." } } }]
           : rank === "3"
             ? [ME, RHYME]
             : rank === "4"
@@ -369,7 +408,7 @@ export const VARIANTS: Record<Rank, Rule[]> = Object.fromEntries(
                   : rank === "7"
                     ? [HEAVEN]
                     : rank === "8"
-                      ? [{ id: "sides", kind: "sides", title: { zh: "左右", en: "Neighbours" }, rule: { zh: "你左右两边的人各喝一口。", en: "Both your neighbours drink." }, custom: { rule: { zh: "你左右两边的人都受罚。", en: "Both your neighbours take the penalty." } } }]
+                      ? [{ id: "sides", kind: "sides", title: { zh: "左右", en: "Neighbours" }, rule: { zh: "你左右两边的人各喝一口。", en: "Both your neighbours drink." }, line: { zh: "左右两边，一人一口", en: "Both your neighbours drink." }, custom: { line: { zh: "左右两边都受罚", en: "Both your neighbours pay." }, rule: { zh: "你左右两边的人都受罚。", en: "Both your neighbours take the penalty." } } }]
                       : rank === "9"
                         ? [RHYME]
                         : rank === "10"
@@ -380,10 +419,11 @@ export const VARIANTS: Record<Rank, Rule[]> = Object.fromEntries(
                                 power: "trouble",
                                 title: { zh: "问题大师", en: "Question Master" },
                                 badge: { zh: "问题大师", en: "Q-Master" },
-                                action: { zh: "谁答了", en: "Who answered?" },
+                                action: { zh: "谁答了", en: "Got one" },
                                 note: { zh: "问题大师：答了问题", en: "Question master: you answered" },
                                 rule: { zh: "在这副牌发完之前，你是问题大师：谁回答了你的问题，谁喝。", en: "Until this deck runs out you're the question master: whoever answers a question of yours drinks." },
-                                custom: { rule: { zh: "在这副牌发完之前，你是问题大师：谁回答了你的问题，谁受罚。", en: "Until this deck runs out you're the question master: whoever answers a question of yours takes the penalty." } },
+                                line: { zh: "你问的话，谁答谁喝", en: "Ask away. Whoever answers drinks." },
+                                custom: { line: { zh: "你问的话，谁答谁受罚", en: "Ask away. Whoever answers pays." }, rule: { zh: "在这副牌发完之前，你是问题大师：谁回答了你的问题，谁受罚。", en: "Until this deck runs out you're the question master: whoever answers a question of yours takes the penalty." } },
                               },
                               {
                                 id: "rulemaker",
@@ -391,17 +431,18 @@ export const VARIANTS: Record<Rank, Rule[]> = Object.fromEntries(
                                 power: "trouble",
                                 title: { zh: "定规矩", en: "Rule Maker" },
                                 badge: { zh: "规矩", en: "Rule" },
-                                action: { zh: "谁犯规了", en: "Who broke it?" },
+                                action: { zh: "谁犯规了", en: "Broken!" },
                                 note: { zh: "定规矩：犯规了", en: "Rule maker: you broke the rule" },
                                 rule: { zh: "你定一条规矩（比如不许叫名字），这副牌发完之前谁犯规谁喝。", en: "Make a rule (no first names, say). Until this deck runs out, break it and you drink." },
-                                custom: { rule: { zh: "你定一条规矩（比如不许叫名字），这副牌发完之前谁犯规谁受罚。", en: "Make a rule (no first names, say). Until this deck runs out, break it and you take the penalty." } },
+                                line: { zh: "你定条规矩，谁犯谁喝", en: "Make a rule. Break it and you drink." },
+                                custom: { line: { zh: "你定条规矩，谁犯谁受罚", en: "Make a rule. Break it and you pay." }, rule: { zh: "你定一条规矩（比如不许叫名字），这副牌发完之前谁犯规谁受罚。", en: "Make a rule (no first names, say). Until this deck runs out, break it and you take the penalty." } },
                               },
                             ]
                           : rank === "J"
                             ? [CATEGORIES]
                             : rank === "Q"
                               ? [TRUTH]
-                              : [{ id: "round", kind: "all", title: { zh: "国王请客", en: "King's Round" }, rule: { zh: "全场每人喝一口。", en: "Everyone takes a sip." }, custom: { rule: { zh: "全场每人都受罚。", en: "Everyone takes the penalty." } } }];
+                              : [{ id: "round", kind: "all", title: { zh: "国王请客", en: "King's Round" }, rule: { zh: "全场每人喝一口。", en: "Everyone takes a sip." }, line: { zh: "全场每人喝一口", en: "Everyone takes a sip." }, custom: { line: { zh: "全场都受罚", en: "Everyone takes the penalty." }, rule: { zh: "全场每人都受罚。", en: "Everyone takes the penalty." } } }];
     return [rank, [RULE_BY_RANK[rank], ...more.map((m) => ({ ...m, rank }))]];
   }),
 ) as Record<Rank, Rule[]>;
@@ -412,7 +453,8 @@ export function ruleFor(rank: Rank, house?: House | null): Rule {
   if (way && typeof way === "object") {
     // the table's own words, the same in both languages (they are whatever was typed)
     const t = { zh: way.title, en: way.title };
-    return { id: "custom", rank, kind: way.kind, title: t, rule: { zh: way.rule, en: way.rule } };
+    const said = { zh: way.rule, en: way.rule };
+    return { id: "custom", rank, kind: way.kind, title: t, rule: said, line: said };
   }
   return (way && VARIANTS[rank].find((r) => r.id === way)) || RULE_BY_RANK[rank];
 }

@@ -399,8 +399,11 @@ export function Qr({ text, label, activity }: { text: string; label: string; act
   );
 }
 
-/** "3 个人里 2 个有空": a number stays on the line of what it counts (with the Chinese lines' keep-all, the lines end at "人里" and not at "有" or before "个"). */
-export const glued = (text: string): string => text.replace(/(\d) (?=个)/g, "$1\u00a0");
+/**
+ * "3 个人里 2 个有空，老王 尽量来": a number stays on the line of what it counts, and a name with what's
+ * said of it (with the Chinese lines' keep-all, a line ends at a comma, not before "个" or "尽量来").
+ */
+export const glued = (text: string): string => text.replace(/(\d) (?=个)/g, "$1\u00a0").replace(/ (?=尽量来)/g, "\u00a0").replace(/ will try/g, "\u00a0will\u00a0try");
 
 /** Text whose times stay on one line: a line never ends at "19:30–". */
 export function Keep({ text }: { text: string }) {

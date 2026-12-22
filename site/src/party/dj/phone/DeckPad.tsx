@@ -20,6 +20,7 @@ import { useBeat, useBeatStyle } from "./beat";
 import { Composer } from "./DanmuPad";
 import { GiftSheet } from "./GiftFields";
 import { NeedSheet } from "./NeedSheet";
+import { PlanSheet } from "./PlanSheet";
 import { PartySheet } from "./PartySheet";
 import { Dock, NowSheet, type Tab } from "./Player";
 import { QueueList } from "./QueueList";
@@ -65,7 +66,15 @@ export function DeckPad({ v }: { v: DjView }) {
     window.scrollTo(0, places.current[tab]);
   }, [tab]);
 
-  const [sheet, setSheet] = useState<"now" | "party" | null>(null);
+  const [sheet, setSheet] = useState<"now" | "party" | "plan" | null>(null);
+  // DJ 配歌: a list just handed to the room, said here for a moment
+  const [planned, setPlanned] = useState(0);
+  useEffect(() => {
+    if (!planned) return;
+    const t = window.setTimeout(() => setPlanned(0), 6000);
+    return () => window.clearTimeout(t);
+  }, [planned]);
+  const plan = v.deck.local ? undefined : () => setSheet("plan");
   const [pick, setPick] = useState<string | null>(null);
   const [gift, setGift] = useState<string | null>(null);
   const find = (id: string | null): ReqView | null => (id ? (ask.line.find((r) => r.id === id) ?? null) : null);
@@ -133,10 +142,10 @@ export function DeckPad({ v }: { v: DjView }) {
         </p>
       )}
       <div id="djr-panel-songs" role="tabpanel" aria-labelledby="djr-tab-songs" className="djr-panel" hidden={tab !== "songs"}>
-        <SongBox v={v} g={g} zh={zh} ask={ask} near={near} />
+        <SongBox v={v} g={g} zh={zh} ask={ask} near={near} plan={plan} />
       </div>
       <div id="djr-panel-queue" role="tabpanel" aria-labelledby="djr-tab-queue" className="djr-panel" hidden={tab !== "queue"}>
-        <QueueList v={v} me={me} g={g} zh={zh} ask={ask} host={isHost} open={(r) => setPick(r.id)} settings={isHost ? () => setSheet("party") : undefined} go={() => go("songs")} />
+        <QueueList v={v} me={me} g={g} zh={zh} ask={ask} host={isHost} open={(r) => setPick(r.id)} settings={isHost ? () => setSheet("party") : undefined} go={() => go("songs")} plan={plan} />
       </div>
       <div id="djr-panel-vibe" role="tabpanel" aria-labelledby="djr-tab-vibe" className="djr-panel" hidden={tab !== "vibe"}>
         <TossPad v={v} g={g} zh={zh} nameOf={nameOf} me={me} meter={meter} others={others} />
@@ -147,6 +156,11 @@ export function DeckPad({ v }: { v: DjView }) {
       <div className="djr-bottom">
         {ask.last ? (
           <AskedCard ask={ask} g={g} zh={zh} gift={(r) => setGift(r.id)} />
+        ) : planned > 0 && v.plan?.by === me ? (
+          <button type="button" className="djr-nudge" onClick={() => go("queue")}>
+            <Toy name="crate" />
+            {zh ? `接着放${v.plan.name ? `「${v.plan.name.zh}」` : "这些"}，谁点歌谁先` : `${v.plan.name ? `"${v.plan.name.en}"` : "Your list"} is on. Anyone's pick goes first`}
+          </button>
         ) : live && v.deck.tap ? (
           <p className="djr-nudge is-warn" role="status">
             <Hand size={22} aria-hidden="true" />
@@ -173,6 +187,7 @@ export function DeckPad({ v }: { v: DjView }) {
 
       <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={tint?.main ?? gel} on={sheet === "now"} close={() => setSheet(null)} />
       <PartySheet v={v} g={g} zh={zh} gel={gel} on={sheet === "party"} close={() => setSheet(null)} />
+      <PlanSheet v={v} g={g} zh={zh} gel={gel} on={sheet === "plan"} close={() => setSheet(null)} sent={() => setPlanned((n) => n + 1)} />
       {near && <MidnightPhone near={near} v={v} zh={zh} gel={own ? colorOf(own) : gel} />}
       <SongSheet r={find(pick)} mine={find(pick)?.by === me} host={isHost} g={g} zh={zh} gel={gel} close={() => setPick(null)} gift={(r) => setGift(r.id)} />
       <GiftSheet r={find(gift)} g={g} zh={zh} gel={gel} close={() => setGift(null)} />
