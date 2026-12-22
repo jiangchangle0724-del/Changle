@@ -1,0 +1,86 @@
+// One phone (or tablet, or laptop) by itself, /party/solo: the TV's page is the stage, and the phone's
+// page, in a frame of its own laid over it, is everything there is to touch: the songs, the camera that
+// watches its player, the results. The two are in the same room as ever, so a dance goes just as it does
+// with a TV; they only talk to each other here for what a room can't do: a tap that turns this page's
+// sound on, a video to have ready, how much of the screen the phone's page takes.
+import { el } from "../common";
+
+/** This page is one device by itself (solo.html). */
+export const SOLO = document.documentElement.classList.contains("solo");
+
+/** How much of the screen the phone's page takes: all of it (see-through where it shows nothing), what's under the song's video, or a bar along the bottom. */
+export type Cover = "full" | "under" | "bar";
+/** The video of the song about to be danced: held ready, on its way, waiting for the tap iPhones and Safari want, not to be had here, or none (a practice dance's own tune). */
+export type VideoIs = "none" | "loading" | "tap" | "ready" | "bad";
+
+/** What the stage does for the phone's page over it (join.ts calls these on its parent). */
+export interface SoloStage {
+  /** Called in a tap on the phone's page itself: the sound on, the screen kept awake. */
+  wake(): void;
+  /** The song whose video to have ready, or null. */
+  need(id: string | null): void;
+  video(): VideoIs;
+  /** The song the coach is showing between dances. */
+  demo(): string | null;
+  cover(how: Cover, px: number): void;
+  /** A sound: the camera has seen the player's sign. */
+  chime(): void;
+}
+
+declare global {
+  interface Window {
+    partySolo?: SoloStage;
+  }
+}
+
+/** What the phone's page covers now. */
+export const over = { how: "full" as Cover, bar: 0 };
+let frame: HTMLIFrameElement | null = null;
+
+export function openPhone(code: string, stage: SoloStage) {
+  window.partySolo = stage;
+  const src = `/party/join?code=${code}&solo`;
+  if (frame) {
+    frame.src = src;
+    return;
+  }
+  frame = el("iframe", "solo-phone");
+  frame.allow = "camera; screen-wake-lock; web-share; clipboard-write";
+  frame.title = "一起跳 · Dance Along";
+  frame.src = src;
+  document.body.append(frame);
+}
+
+export function coverWith(how: Cover, px: number) {
+  if (how === over.how && Math.abs(px - over.bar) < 1) return;
+  over.how = how;
+  over.bar = px;
+  document.documentElement.dataset.cover = how;
+  document.documentElement.style.setProperty("--bar", `${Math.round(px)}px`);
+}
+
+const upright = () => innerHeight > innerWidth;
+
+/**
+ * How much of an upright screen's height the words, the video and the phone's page take at the top and
+ * at the bottom, for the stage's camera (null: a screen on its side is laid out as the TV is).
+ * `words`: the strip of moves is up.
+ */
+export function heightTaken(scene: "lobby" | "results" | "run", words: boolean): { top: number; bottom: number } | null {
+  if (!upright()) return null;
+  const h = innerHeight;
+  const video = document.body.classList.contains("has-tube") ? (document.querySelector(".tube-box")?.getBoundingClientRect().bottom ?? 0) : 0;
+  // (getting ready: under a song's video the coach is out of sight, already where the dance will have it)
+  if (over.how === "under") return video ? { top: video / h, bottom: 0.14 } : { top: 0.03, bottom: 0.66 };
+  if (scene !== "run") return { top: 0.085, bottom: scene === "lobby" ? 0.54 : 0.56 };
+  const strip = words ? (document.querySelector(".card")?.getBoundingClientRect().height ?? 76) + 14 : 0;
+  // (in a lesson, what to do on this count lies over the bar)
+  const line = words ? (document.querySelector(".coach-steps .is-now")?.getBoundingClientRect().height ?? 0) : 0;
+  return { top: (Math.max(video, 14) + strip) / h, bottom: (over.bar + (line ? line + 14 : 0)) / h };
+}
+
+/** On its side: the share of the width the phone's page takes on the right between dances (phone.css .is-solo has the same column). */
+export const columnShare = () => (upright() ? 0 : Math.min(460, Math.max(330, innerWidth * 0.38)) / innerWidth);
+
+/** On its side, getting ready: the share of the width the phone's page takes, beside the song's video (solo.css `under`). */
+export const underShare = () => (upright() ? 0 : 1 - (2 * 48 * Math.min(innerWidth / 1920, innerHeight / 1080) + Math.max(470 * Math.min(innerWidth / 1920, innerHeight / 1080), 356)) / innerWidth);

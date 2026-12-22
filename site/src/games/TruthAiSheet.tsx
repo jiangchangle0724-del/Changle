@@ -1,7 +1,7 @@
 import { Sparkles } from "lucide-react";
 import { useId, useState } from "react";
 import type { Lang } from "../i18n";
-import { Button, Sheet } from "../ui";
+import { Button } from "../ui";
 import type { AiOff } from "./truthAi";
 
 const notices: Record<AiOff, { zh: string; en: string }> = {
@@ -12,17 +12,15 @@ const notices: Record<AiOff, { zh: string; en: string }> = {
   error: { zh: "这次没出成题，先用题库吧", en: "Couldn't deal AI cards. Keep playing with the deck." },
 };
 
-export function TruthAiSheet({
-  open, onClose, lang, left, off, busy, onDeal,
-}: {
-  open: boolean;
-  onClose: () => void;
-  lang: Lang;
+export type AiDeal = {
   left: number | null;
   off: AiOff | null;
   busy: boolean;
   onDeal: (theme: string) => void;
-}) {
+};
+
+/** AI 出题, one half of the 加题 sheet (TruthOwn.tsx): what tonight is, if they care to say, and ten cards at the table's heat. */
+export function TruthAiForm({ lang, left, off, busy, onDeal }: AiDeal & { lang: Lang }) {
   const zh = lang === "zh";
   const [theme, setTheme] = useState("");
   const field = useId();
@@ -32,33 +30,31 @@ export function TruthAiSheet({
   const reason = off ?? (left === 0 ? "limit" : null);
 
   return (
-    <Sheet open={open} onClose={onClose} lang={lang} title={zh ? "AI 出题" : "AI cards"}>
-      <form className="own-form" onSubmit={(event) => {
-        event.preventDefault();
-        onDeal(theme);
-      }}>
-        <label htmlFor={field}>
-          {zh ? "今晚是什么局？" : "What's tonight?"} <span className="own-lead">{zh ? "选填" : "Optional"}</span>
-        </label>
-        <div className="field">
-          <input
-            id={field}
-            maxLength={40}
-            autoComplete="off"
-            enterKeyHint="done"
-            placeholder={zh ? "同学聚会、公司年会、家庭聚会" : "reunion, office party, family"}
-            value={theme}
-            onChange={(event) => setTheme(event.target.value)}
-            disabled={busy}
-          />
-        </div>
-        <p className="own-count" role="status">
-          {reason ? notices[reason][lang] : busy ? (zh ? "正在出题…" : "Dealing…") : remaining}
-        </p>
-        <Button type="submit" block icon={Sparkles} busy={busy} disabled={reason === "limit" || reason === "cap" || reason === "key"}>
-          {zh ? "出 10 张" : "Deal 10"}
-        </Button>
-      </form>
-    </Sheet>
+    <form className="own-form" onSubmit={(event) => {
+      event.preventDefault();
+      onDeal(theme);
+    }}>
+      <label htmlFor={field}>
+        {zh ? "今晚是什么局？" : "What's tonight?"} <span className="own-lead">{zh ? "选填" : "Optional"}</span>
+      </label>
+      <div className="field">
+        <input
+          id={field}
+          maxLength={40}
+          autoComplete="off"
+          enterKeyHint="done"
+          placeholder={zh ? "同学聚会、公司年会、家庭聚会" : "reunion, office party, family"}
+          value={theme}
+          onChange={(event) => setTheme(event.target.value)}
+          disabled={busy}
+        />
+      </div>
+      <p className="own-count" role="status">
+        {reason ? notices[reason][lang] : busy ? (zh ? "正在出题…" : "Dealing…") : remaining}
+      </p>
+      <Button type="submit" block icon={Sparkles} busy={busy} disabled={reason === "limit" || reason === "cap" || reason === "key"}>
+        {zh ? "出 10 张" : "Deal 10"}
+      </Button>
+    </form>
   );
 }

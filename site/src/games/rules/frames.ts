@@ -26,14 +26,18 @@ const real = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo:
 const pages = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.zh.webp`, `/art/v1/how/${photo}.en.webp`) });
 
 export const FRAMES: Partial<Record<GameId, Three>> = {
+  // (the game's own bottle, people and cards: scripts/art/truth_how.py)
   truth: [
-    f("转瓶子，停在谁面前就是谁", "Spin the bottle. It picks someone.", { players: 4, center: { prop: "bottle", motion: "spin" } }),
-    f("选真心话，或者大冒险", "Pick truth or dare.", { left: { prop: "ask" }, center: { mascot: "think", mark: "?" }, right: { prop: "dare" } }),
-    f("都不想做？就认罚", "Won't do either? Take the penalty.", {
-      left: { prop: "ask", mark: "cross" },
-      center: { mascot: "shy", mark: "!" },
-      right: { prop: "dare", mark: "cross" },
-    }),
+    real("truth-spin", f("转瓶子，停在谁面前就是谁", "Spin the bottle. It picks someone.", { players: 4, center: { prop: "bottle", motion: "spin" } })),
+    pages("truth-pick", f("选真心话，或者大冒险", "Pick truth or dare.", { left: { prop: "ask" }, center: { mascot: "think", mark: "?" }, right: { prop: "dare" } })),
+    real(
+      "truth-pay",
+      f("都不想做？就认罚", "Won't do either? Take the penalty.", {
+        left: { prop: "ask", mark: "cross" },
+        center: { mascot: "shy", mark: "!" },
+        right: { prop: "dare", mark: "cross" },
+      }),
+    ),
   ],
   // (the real table and its cards: scripts/art/rogue_how.py)
   rogue: [

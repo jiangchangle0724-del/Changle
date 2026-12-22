@@ -1,4 +1,5 @@
-"""Countdowns under timed dares (components/DareTimer.tsx) and king's orders (party/king/Edict.tsx), on one phone.
+"""Countdowns on timed dares (真心话大冒险's own bar on the card, games/TruthCard.tsx TruthFuse) and on
+king's orders (party/king/Edict.tsx), on one phone.
 
 Run with Vite running (npm run dev): python scripts/dare_timer_check.py [--base http://127.0.0.1:5173]
 Python Playwright, Chromium, a 390x844 touch phone. No server, account or network needed: the decks
@@ -13,6 +14,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 import king_moves as K
+import truth_play as TD
 
 OUT = Path(__file__).resolve().parents[1] / "local-shots" / "dare-timer"
 PLAYERS = [{"id": f"p{i}", "name": n} for i, n in enumerate(["小明", "Ann", "Ben"])]
@@ -59,16 +61,27 @@ def status(pg):
 
 
 def truth_dare(browser, base, lang, narrow):
+    """A timed dare of 真心话大冒险: the whole bar on its card is the button."""
     ctx, pg, errors = phone(browser, lang)
-    zh = lang == "zh"
     open_game(pg, base, "/src/data/truthDare.ts", ["DARES", narrow], "/g/truth-or-dare/play")
-    pg.locator(".game-actions .btn-primary").click()
-    pg.get_by_role("button", name="大冒险" if zh else "Dare", exact=True).click(timeout=15000)
-    pg.locator(".cloche-dome").click()
-    timer = pg.get_by_role("group", name="倒计时" if zh else "Countdown")
+    TD.ready(pg)
+    TD.spin(pg)
+    TD.up(pg)
+    TD.pick(pg, "dare")
+    timer = pg.get_by_role("group", name="倒计时" if lang == "zh" else "Countdown")
     timer.wait_for(timeout=5000)
-    pg.wait_for_timeout(500)
     return ctx, pg, errors, timer
+
+
+def bar(pg):
+    """What the bar says, and the seconds at its end while it runs."""
+    left = pg.locator(".td-fuse-bar b")
+    return pg.locator(".td-fuse-says").inner_text().strip(), left.inner_text().strip() if left.count() else None
+
+
+def burnt(pg):
+    """How much of the bar is left (0 to 1), as drawn."""
+    return pg.evaluate("() => { const f = document.querySelector('.td-fuse-fill').getBoundingClientRect(), b = document.querySelector('.td-fuse-bar').getBoundingClientRect(); return f.width / b.width; }")
 
 
 def main():
@@ -82,53 +95,49 @@ def main():
 
         # 1. a ten-second dare, in Chinese: start, pause, resume, time's up, again
         ctx, pg, errors, timer = truth_dare(browser, base, "zh", "十秒")
-        check(status(pg) == "倒计时 10 秒" and ring(pg) == "10", f"truth or dare: waits at 10 seconds ({status(pg)} / {ring(pg)})")
+        check(bar(pg) == ("开始计时 10 秒", None), f"truth or dare: waits at 10 seconds ({bar(pg)})")
         pg.screenshot(path=str(OUT / "truth-ready-zh.png"), full_page=True)
-        pg.get_by_role("button", name="开始", exact=True).click()
+        timer.get_by_role("button").click()
         pg.wait_for_timeout(2300)
-        running = int(ring(pg))
-        check(status(pg) == "计时中" and 6 <= running <= 8, f"counting down after Start ({running})")
+        says, left = bar(pg)
+        check(says == "暂停" and 6 <= int(left) <= 8 and 0.6 < burnt(pg) < 0.85, f"counting down after Start ({left}, {burnt(pg):.2f} of the bar)")
         pg.screenshot(path=str(OUT / "truth-running-zh.png"), full_page=True)
-        pg.get_by_role("button", name="暂停", exact=True).click()
-        held = ring(pg)
+        timer.get_by_role("button").click()
+        says, held = bar(pg)
+        drawn = burnt(pg)
         pg.wait_for_timeout(1500)
-        check(status(pg) == "已暂停" and ring(pg) == held, f"Pause holds the time ({held})")
+        check(says == "继续" and bar(pg)[1] == held and abs(burnt(pg) - drawn) < 0.01, f"Pause holds the time ({held}, {drawn:.2f} of the bar)")
         pg.screenshot(path=str(OUT / "truth-paused-zh.png"), full_page=True)
-        pg.get_by_role("button", name="继续", exact=True).click()
-        pg.wait_for_function("() => document.querySelector('.dare-timer-status')?.textContent.includes('时间到')", timeout=12000)
-        check(ring(pg) == "0", "Resume runs on to time's up")
+        timer.get_by_role("button").click()
+        pg.wait_for_function("() => document.querySelector('.td-fuse')?.dataset.state === 'done'", timeout=12000)
+        check(bar(pg)[0] == "时间到！再来一次" and burnt(pg) < 0.02, "Resume runs on to time's up")
         pg.screenshot(path=str(OUT / "truth-done-zh.png"), full_page=True)
-        pg.get_by_role("button", name="再来一次", exact=True).click()
+        timer.get_by_role("button").click()
         pg.wait_for_timeout(300)
-        check(status(pg) == "倒计时 10 秒" and ring(pg) == "10", "Again sets it back to 10, waiting for Start")
-        pg.get_by_role("button", name="开始", exact=True).click()
-        pg.wait_for_timeout(1200)
-        pg.get_by_role("button", name="重新计时").click()
-        pg.wait_for_timeout(300)
-        check(ring(pg) == "10" and status(pg) == "倒计时 10 秒", "Start over while running goes back to 10")
-        targets = pg.evaluate("() => [...document.querySelectorAll('.dare-timer button')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })")
-        check(all(w >= 44 and h >= 44 for w, h in targets), f"timer buttons are at least 44x44 ({targets})")
-        pg.get_by_role("button", name="做完了", exact=True).click()
-        pg.wait_for_timeout(400)
-        check(pg.locator(".dare-timer").count() == 0, "Done it: the countdown goes with the card")
+        check(bar(pg) == ("开始计时 10 秒", None), "Again sets it back to 10, waiting for Start")
+        w, h = pg.evaluate("() => { const r = document.querySelector('.td-fuse-bar').getBoundingClientRect(); return [r.width, r.height]; }")
+        check(w >= 200 and h >= 44, f"the whole bar is the button ({w:.0f}x{h:.0f})")
+        TD.done(pg)
+        pg.wait_for_timeout(900)
+        check(pg.locator(".td-fuse").count() == 0, "Done it: the countdown goes with the card")
         all_errors += errors
         ctx.close()
 
         # 2. a one-minute dare reads as a clock
         ctx, pg, errors, timer = truth_dare(browser, base, "zh", "一分钟")
-        check(ring(pg) == "1:00" and status(pg) == "倒计时 1 分钟", f"one minute reads 1:00 ({ring(pg)} / {status(pg)})")
-        pg.get_by_role("button", name="开始", exact=True).click()
+        check(bar(pg)[0] == "开始计时 1 分钟", f"one minute waits ({bar(pg)})")
+        timer.get_by_role("button").click()
         pg.wait_for_timeout(1600)
-        check(ring(pg) in ("0:59", "0:58"), f"and counts 0:59 ({ring(pg)})")
+        check(bar(pg)[1] in ("0:59", "0:58"), f"and counts 0:59 ({bar(pg)})")
         all_errors += errors
         ctx.close()
 
         # 3. English
         ctx, pg, errors, timer = truth_dare(browser, base, "en", "对视")
-        check(status(pg) == "20 seconds countdown" and ring(pg) == "20", f"English: {status(pg)} / {ring(pg)}")
-        pg.get_by_role("button", name="Start", exact=True).click()
+        check(bar(pg)[0] == "Start 20 seconds", f"English: {bar(pg)}")
+        timer.get_by_role("button").click()
         pg.wait_for_timeout(1200)
-        check(pg.get_by_role("button", name="Pause", exact=True).count() == 1 and status(pg) == "Counting down", "English: Pause while counting")
+        check(bar(pg)[0] == "Pause", "English: Pause while counting")
         pg.screenshot(path=str(OUT / "truth-running-en.png"), full_page=True)
         all_errors += errors
         ctx.close()
@@ -136,11 +145,11 @@ def main():
         # 4. a truth has no countdown
         ctx, pg, errors = phone(browser, "zh")
         open_game(pg, base, "/src/data/truthDare.ts", ["DARES", "."], "/g/truth-or-dare/play")
-        pg.locator(".game-actions .btn-primary").click()
-        pg.get_by_role("button", name="真心话", exact=True).click(timeout=15000)
-        pg.locator(".cloche-dome").click()
-        pg.wait_for_timeout(900)
-        check(pg.locator(".dare-timer").count() == 0, "a truth gets no countdown")
+        TD.ready(pg)
+        TD.spin(pg)
+        TD.up(pg)
+        TD.pick(pg, "truth")
+        check(pg.locator(".td-fuse").count() == 0, "a truth gets no countdown")
         all_errors += errors
         ctx.close()
 
