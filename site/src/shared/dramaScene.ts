@@ -78,9 +78,9 @@ function cleanLines(raw: unknown, roles: number): SceneLines | null {
   const lines: SceneLines = {
     beats: o.beats.slice(0, STEPS).map((b) => text(b, L.beat)),
     roles: o.roles.map((r: { trait?: unknown; steps?: unknown } | null) => {
-      const steps = Array.isArray(r?.steps) ? (r.steps as ({ say?: unknown; ask?: unknown } | null)[]) : [];
+      const steps = Array.isArray(r?.steps) ? (r.steps as ({ say?: unknown; ask?: unknown; to?: unknown } | null)[]) : [];
       if (steps.length < STEPS) whole = false;
-      return { trait: text(r?.trait, L.trait), steps: steps.slice(0, STEPS).map((x) => ({ say: text(x?.say, L.say), ask: text(x?.ask, L.say) })) };
+      return { trait: text(r?.trait, L.trait), steps: steps.slice(0, STEPS).map((x) => ({ say: text(x?.say, L.say), ask: text(x?.ask, L.say), ...(typeof x?.to === "number" && Number.isInteger(x.to) && x.to >= 0 && x.to < roles ? { to: x.to } : {}) })) };
     }),
     culprit: o.culprit.slice(0, 2).map((c) => text(c, L.say)),
   };

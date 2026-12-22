@@ -11,13 +11,14 @@ import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvPodium, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, dressIn, dressOf, TrophyArt, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
+import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TrophyArt, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
 import { moodFaces, revealMoods } from "./moods";
 import { useActCue, useTalking, useTwistHold } from "./Act";
 import { Casting, castingWait, useCasting } from "./Casting";
-import { Posters, summary } from "./Setup";
+import { Slips, Writing } from "./Own";
+import { Posters, showOf, summary } from "./Setup";
 import { ASK_GAP_MS, type LiveCue } from "./cues";
 import { Ktv, ktvMs } from "./Ktv";
 import { colorOfSeat } from "./Puppet";
@@ -112,8 +113,9 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const staged = v.phase === "brief" || v.phase === "act" || v.phase === "vote" || v.phase === "reveal";
   return (
     <TvShow game="drama" className={`tvd is-${v.phase}`} phase={v.phase} round={tag} clock={clock}>
-      {v.phase === "setup" && <Setup v={v} cam={cam} />}
-      {staged && <Theatre v={v} cue={cue} holding={hold.holding} actors={casting.on ? [] : actors} sound={sound} filming={cam.state === "on"} />}
+      {v.own?.writing && <Writing v={v} sound={sound} big />}
+      {v.phase === "setup" && !v.own?.writing && <Setup v={v} cam={cam} />}
+      {staged && !v.own?.writing && <Theatre v={v} cue={cue} holding={hold.holding} actors={casting.on ? [] : actors} sound={sound} filming={cam.state === "on"} />}
       {v.phase === "brief" &&
         (casting.on ? (
           <div className="tvd-casting">
@@ -125,17 +127,18 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
       {v.phase === "act" && cue && <NowPlaying v={v} c={cue} />}
       {v.phase === "act" && cue && <Subtitles v={v} c={cue} actors={actors} holding={hold.holding} sound={sound} />}
       {v.phase === "vote" && <Vote v={v} sound={sound} />}
-      {v.phase === "reveal" && v.result && <Truths v={v} actors={actors} />}
+      {v.phase === "reveal" && v.result && !v.own?.writing && <Truths v={v} actors={actors} />}
       {v.phase === "vote" && cam.state === "on" && <VoteReplay v={v} cam={cam} onPlaying={setReplaying} />}
       {v.phase === "end" && <TvCeremony v={v} sound={sound} podium={<Finale v={v} sound={sound} />} clips={clips} onReplay={setReplaying} />}
     </TvShow>
   );
 }
 
-/** Who wrote the scene on now: someone at the table, or a name from the public library. */
+/** Who wrote the scene on now: someone at the table, a name from the public library, or the AI and whose ideas it had. */
 function useCredit(v: DramaView) {
   const { name } = useSeats();
-  return v.credit ? (v.credit.pid ? name(v.credit.pid) : v.credit.name) : null;
+  const { zh } = useLang();
+  return creditOf(v, name, zh, true);
 }
 
 /* ------------------------------------------------------------------ the theatre */
@@ -271,7 +274,7 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
   return (
     <>
       <div className="tvd-theatre is-setup">
-        <Posters mode={v.mode} />
+        <Posters mode={showOf(v)} />
       </div>
       <aside className="tvd-side tvd-bill">
         <p className="tvd-act">{zh ? "今晚上演" : "Tonight"}</p>
@@ -280,6 +283,7 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
             <li key={x}>{x}</li>
           ))}
         </ul>
+        {v.own && <Slips v={v} />}
         {keen.length > 0 && (
           <div className="tvd-keen">
             <p>
@@ -289,17 +293,24 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
             <FacesIn seats={keen} size={64} />
           </div>
         )}
-        <p className="tvd-note">
-          {alone
-            ? zh
-              ? "一个人也能演：独角戏或者朗读，大家看着大屏幕一起喊答案。"
-              : "One person can play too: monologues or readings. Everyone shouts the answer at the screen."
-            : keen.length
-              ? zh ? "还想上台的，在手机上点「我要上台」" : "Want in? Tap “I'll act” on your phone"
-              : zh ? "想上台的，在手机上点「我要上台」。没人点就抽签！" : "Tap “I'll act” on your phone to go on. Nobody? We'll draw lots!"}
-        </p>
+        {/* (ideas are coming in: nobody needs telling, and the slips want the room) */}
+        {!v.own?.ideas.length && (
+          <p className="tvd-note">
+            {v.own
+              ? zh
+                ? "拿出手机，丢一个点子：一个人、一件怪事、一句话。"
+                : "Phones out: throw in an idea. A person, a mishap, a sentence."
+              : alone
+                ? zh
+                  ? "一个人也能演：独角戏或者朗读，大家看着大屏幕一起喊答案。"
+                  : "One person can play too: monologues or readings. Everyone shouts the answer at the screen."
+                : keen.length
+                  ? zh ? "还想上台的，在手机上点「我要上台」" : "Want in? Tap “I'll act” on your phone"
+                  : zh ? "想上台的，在手机上点「我要上台」。没人点就抽签！" : "Tap “I'll act” on your phone to go on. Nobody? We'll draw lots!"}
+          </p>
+        )}
         <CameraPanel cam={cam} />
-        <p className="tvd-wait">{zh ? "等主人开演" : "Waiting for the host to raise the curtain"}</p>
+        <p className="tvd-wait">{v.own ? (zh ? "点子够了，主人就开写" : "Ideas in? The host gets it written") : zh ? "等主人开演" : "Waiting for the host to raise the curtain"}</p>
       </aside>
     </>
   );

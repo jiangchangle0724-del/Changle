@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { GAME_BY_ID } from "../../games/registry";
 import { recapLink } from "../../games/recapPoster";
 import { useRoom } from "../../online/RoomContext";
+import { firstName } from "../../shared/dj/midnight";
 import type { DjView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { useQr } from "../../tv/parts";
@@ -17,6 +18,7 @@ import { AUTO_BY } from "./deck/words";
 import { useDjNames } from "./names";
 import type { Photo } from "./PhotoWall";
 import { honorsOf, posterOf, statsOf } from "./poster";
+import { Toy } from "./toys";
 
 /** the photos on it at most, the latest; the songs named, with photos beside them and without */
 const PHOTOS = 4;
@@ -59,7 +61,8 @@ export function PosterCard({ v, photos }: { v: DjView; photos: Photo[] }) {
   }, [grooves, p.date, count]);
   const color = new Map((grooves ?? []).map((g) => [g.id, g.main]));
   const shown = photos.slice(-PHOTOS);
-  const named = songs.slice(0, shown.length ? SONGS : SONGS_WIDE);
+  // (the new year's first song first, whenever it played: 跨年)
+  const named = [...songs.filter((r) => r.first), ...songs.filter((r) => !r.first)].slice(0, shown.length ? SONGS : SONGS_WIDE);
   const rest = songs.length - named.length;
   // the room in the first song's colours
   const lit = grooves?.[0] ? ({ "--gel": grooves[0].main, "--gel-2": grooves[0].second } as CSSProperties) : undefined;
@@ -86,7 +89,7 @@ export function PosterCard({ v, photos }: { v: DjView; photos: Photo[] }) {
               <li key={r.id}>
                 <i style={{ background: color.get(r.id) ?? "transparent" }} aria-hidden="true" />
                 <b>{r.text ?? (zh ? "一首歌" : "A song")}</b>
-                <span>{r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : nameOf(r.by)}</span>
+                {r.first ? <em>{firstName(r.first, zh)}</em> : <span>{r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : nameOf(r.by)}</span>}
               </li>
             ))}
           </ol>
@@ -95,7 +98,7 @@ export function PosterCard({ v, photos }: { v: DjView; photos: Photo[] }) {
         <ul className="tvx-end-honors">
           {honorsOf(p, zh, nameOf).map((h) => (
             <li key={h.what}>
-              <span aria-hidden="true">{h.face}</span>
+              <Toy name={h.toy} />
               <span>
                 <small>{h.what}</small>
                 <b>{h.who}</b>

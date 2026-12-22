@@ -37,6 +37,8 @@ export interface Env extends LyriaEnv, SceneEnv {
   DEV_FAKE_DRAW?: string;
   /** local runs only: every table may try Lyria (the DJ booth's private test), not just the owner's */
   DEV_LYRIA_ANYONE?: string;
+  /** local runs only: the DJ booth takes a new year's midnight on any day (scripts/dj_midnight_check.py) */
+  DEV_ANY_DAY?: string;
   /** the DJ booth's Lyria test: hours a month, all tables together (default 20) */
   DJ_LYRIA_HOURS?: string;
   DEV_COUNT_WRITES?: string;
@@ -396,7 +398,7 @@ export class Room extends DurableObject<Env> {
     const live = new Set(socks.filter((s) => !s.screen).map((s) => s.pid));
     for (const seat of data.seats) seat.on = live.has(seat.id);
     data.screens = socks.filter((s) => s.screen).length;
-    this.engine = new RoomEngine(data, { now: () => Date.now(), rand: () => Math.random() });
+    this.engine = new RoomEngine(data, { now: () => Date.now(), rand: () => Math.random(), anyDay: this.env.DEV_ANY_DAY === "1" });
     return this.engine;
   }
 

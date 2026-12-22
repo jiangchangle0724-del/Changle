@@ -353,7 +353,7 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "dj-booth",
     name: t("打碟", "DJ Booth"),
-    blurb: t("电视当音箱，大家用手机一起打碟", "The TV is the speaker. Everyone DJs from their phone."),
+    blurb: t("扫码点歌，电视放整首 MV", "Scan, pick a song, the TV plays it"),
     minPlayers: 1,
     maxPlayers: 15,
     gel: "#ff5ad8",
@@ -361,7 +361,8 @@ export const GAMES: GameMeta[] = [
     minutes: 30,
     ready: true,
     speaker: "/dj",
-    newUntil: "2026-12-01",
+    // (made over on Dec 21)
+    newUntil: "2027-01-03",
   },
   // its own Worker at changle.ca/hide (games/hide-crowd), started from a table like 到此一游; its gel
   // fills the green gap between Limbo's lime and the mint, its card sits last so the board stays put
