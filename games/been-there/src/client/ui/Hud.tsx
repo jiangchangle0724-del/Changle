@@ -8,6 +8,7 @@ import { colon, money, t, tx } from "../i18n";
 import { moodOf } from "./Board";
 import { TEAM_COLORS, TEAM_LETTERS, TeamFace, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
 import { useHeld } from "./held";
+import { Tip } from "./Tip";
 import { CityIcon, LogIcon, MenuIcon, RobotIcon, SwapIcon } from "./icons";
 import { Cash } from "./Moments";
 import { currentNews } from "./News";
@@ -154,6 +155,8 @@ export function Dock({
   needs,
   playOpen,
   onPlay,
+  tip,
+  onTip,
   children,
 }: {
   v: RoomView;
@@ -165,6 +168,9 @@ export function Dock({
   needs: boolean;
   playOpen: boolean;
   onPlay: () => void;
+  /** A new player's tip about one of the bar's buttons (ui/tips.ts): a tap on it opens it. */
+  tip?: "build" | "deal" | null;
+  onTip?: () => void;
   children?: ComponentChildren;
 }) {
   const s = v.game!.s;
@@ -196,6 +202,17 @@ export function Dock({
         <MenuIcon />
         <span>{t("menu")}</span>
       </button>
+      {tip && (
+        <Tip
+          at={tip === "build" ? "mine" : "trade"}
+          onClick={() => {
+            onTip?.();
+            onPanel(tip === "build" ? "mine" : "trade");
+          }}
+        >
+          {t(`tip_${tip}` as const)}
+        </Tip>
+      )}
       {children}
     </nav>
   );

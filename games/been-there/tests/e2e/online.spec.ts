@@ -69,7 +69,7 @@ test("手机锁屏 60 秒后回来，回到原来的座位", async ({ browser, r
   await locked.page.goto(`/trip/r/${code}`);
   await expect(locked.page.locator(".game")).toBeVisible();
   await expect(locked.page.locator(".wallet .face-letter")).toHaveText(seat);
-  await expect(locked.page.getByText("电脑在替你们玩")).toHaveCount(0);
+  await expect(locked.page.getByText("电脑在替你玩")).toHaveCount(0);
   // …and plays on from that seat.
   const before = locked.taps;
   await playUntil(phones, async () => locked.taps > before, 120_000);
@@ -127,13 +127,13 @@ test("两人同时出价不出错", async ({ browser, request, contextOptions })
   const leads = phones.map((p) => p.page.locator(".decide.auction .lot-bid:has(b)"));
   await expect(leads[0]).toContainText("$10");
   // (The toast is only up for 3.5 s, so it's looked at first.)
-  const loser = (await leads[0].innerText()).includes("你们最高") ? y : x;
+  const loser = (await leads[0].innerText()).includes("你最高") ? y : x;
   await expect(loser.page.locator(".toasts")).toContainText("慢了一步");
   for (const l of leads) await expect(l).toContainText("$10");
   // A new city's postcard never lies over an auction.
   for (const p of phones) expect(await p.page.locator(".postcard").count()).toBe(0);
   const texts = await Promise.all(leads.map((l) => l.innerText()));
-  expect(texts.filter((s) => s.includes("你们最高"))).toHaveLength(1);
+  expect(texts.filter((s) => s.includes("你最高"))).toHaveLength(1);
   // The auction closes after the countdown and the city goes to the leader: every board stamps it 成交.
   await expect(x.page.locator(".decide.auction")).toHaveCount(0, { timeout: 20_000 });
   for (const p of phones) await expect.poll(() => p.page.evaluate(() => (window as unknown as { __stamps: string[] }).__stamps)).toEqual(["成交"]);

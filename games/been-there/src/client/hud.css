@@ -1077,7 +1077,7 @@ html:has(.game) {
 }
 .playwin.bare .playwin-head,
 .playwin.bare .playwin-body > :not(.settle),
-.playwin.bare .decide > :not(.hero, .roll-more, .idle, .acting) {
+.playwin.bare .decide > :not(.hero, .end-turn, .roll-more, .idle, .acting) {
   display: none;
 }
 .playwin.bare .playwin-body {
@@ -1096,6 +1096,13 @@ html:has(.game) {
   display: grid;
   justify-items: center;
   gap: 4px;
+}
+/* (on a card, it's one row) */
+.playwin:not(.bare) .btn.hero .hero-in {
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 }
 .playwin.bare .btn.hero {
   position: relative;
@@ -1147,6 +1154,37 @@ html:has(.game) {
 }
 .playwin.bare .settling .decide {
   animation: none;
+}
+/* With nothing left to do the turn ends by itself: the ring round the button runs down (ui/Decision.tsx EndTurn). */
+.end-turn {
+  position: relative;
+}
+.end-ring {
+  position: absolute;
+  z-index: 1;
+  inset: -7px;
+  width: calc(100% + 14px);
+  height: calc(100% + 14px);
+  overflow: visible;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.end-ring circle {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: run-down var(--end) linear both;
+}
+@keyframes run-down {
+  to {
+    stroke-dashoffset: 1;
+  }
+}
+.end-turn:has(.end-ring) .btn.hero::before {
+  animation: none;
+  opacity: 0;
 }
 .playwin.bare .roll-more {
   position: absolute;
@@ -1367,6 +1405,10 @@ html:has(.game) {
 .sheet.half {
   max-height: min(58vh, calc(100vh - 210px));
   max-height: min(58dvh, calc(100dvh - 210px));
+}
+.sheet.half.tall {
+  max-height: min(76vh, calc(100vh - 92px));
+  max-height: min(76dvh, calc(100dvh - 92px));
 }
 .kb-open .sheet.half {
   max-height: min(58dvh, calc(var(--vvh, 100vh) - 12px));
@@ -2098,6 +2140,7 @@ input.switch:checked::after {
 }
 /* A choice of a few, each a card: the chosen one ringed. */
 .radio.card {
+  position: relative;
   display: block;
   padding: 12px 14px;
   border-radius: 18px;
@@ -2106,7 +2149,12 @@ input.switch:checked::after {
 }
 .radio.card input {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   opacity: 0;
+  cursor: pointer;
 }
 .radio.card:has(input:checked) {
   background: rgba(255, 209, 102, 0.12);
@@ -2454,3 +2502,756 @@ input.switch:checked::after {
     --glass: #0f0d24;
   }
 }
+
+/* ---------- a team's cities on their shelves (ui/Deeds.tsx) ---------- */
+.p-mine,
+.p-trade {
+  min-width: 0;
+}
+.assets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.none-yet {
+  padding: 22px 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #d5d2ec;
+  font: 600 0.92rem/1.5 var(--font);
+  text-align: center;
+  text-wrap: balance;
+}
+.deeds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  border-radius: 22px;
+  background: linear-gradient(color-mix(in oklab, var(--g, #6a66a3) 20%, #1b1839), #1b1839 72%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.shelf.full {
+  box-shadow:
+    inset 0 0 0 1.5px var(--gold),
+    0 12px 34px -20px var(--gold);
+}
+.shelf > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+.shelf .set-name {
+  margin: 0;
+  padding: 5px 11px;
+  font-size: 0.8rem;
+}
+.shelf-n {
+  color: var(--haze);
+  font: 700 0.8rem/1 var(--ui);
+}
+.shelf > header em {
+  margin-left: auto;
+  color: var(--gold);
+  font: 800 0.8rem/1 var(--font);
+}
+.shelf > header em.soon {
+  color: var(--haze);
+  font-weight: 600;
+}
+.shelf > header .btn.slim {
+  min-height: 44px;
+  margin: -7px -2px -7px auto;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, 0.16);
+  box-shadow: none;
+  color: var(--gold);
+  font-size: 0.82rem;
+}
+.shelf > ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelf > ul > .deed {
+  flex: 0 1 100px;
+  min-width: 84px;
+}
+.assets .deed,
+.deed {
+  display: block;
+  padding: 0;
+  border-radius: 16px;
+  background: none;
+  box-shadow: none;
+}
+.deed > button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 122px;
+  padding: 8px 2px 7px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--moon);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease-out), background-color 0.2s;
+}
+.deed > button:active {
+  transform: scale(0.95);
+}
+.deed > button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+.deed-pic {
+  position: relative;
+  display: grid;
+}
+.deed-pic .place-pic {
+  width: 62px;
+  height: 74px;
+  border-width: 2.5px;
+  border-radius: 10px;
+}
+.deed-pic .place-pic.poster::after {
+  border-radius: 7px;
+}
+/* (its buildings stand in front of the picture's foot) */
+.deed-pic .lot {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 78px;
+  height: 61px;
+  overflow: visible;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.deed b {
+  max-width: 100%;
+  margin-top: 3px;
+  overflow: hidden;
+  font: 800 0.8rem/1.15 var(--font);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deed small {
+  max-width: 100%;
+  overflow: hidden;
+  color: #c9c6e4;
+  font: 600 0.72rem/1.15 var(--font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A city of the set the team hasn't: a pale outline of it, with the face of whoever has it. */
+.deed.missing .place-pic {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+.deed.missing .place-pic > * {
+  opacity: 0.26;
+  filter: grayscale(0.7);
+}
+.deed.missing b,
+.deed.missing small {
+  color: var(--haze);
+}
+.deed-pic .face-ring {
+  position: absolute;
+  right: -9px;
+  bottom: -7px;
+  background: #14112e;
+}
+.deed-pic .face-ring .face-letter {
+  display: none;
+}
+.deed.mort .place-pic > * {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.deed.mort .deed-pic::after {
+  content: "";
+  position: absolute;
+  inset: 34px 4px auto;
+  height: 5px;
+  border-radius: 9px;
+  background: var(--stop);
+  transform: rotate(-24deg);
+}
+.deed.mort small {
+  color: color-mix(in oklab, var(--stop) 60%, #fff);
+}
+/* The card that's open: what can be done with it. */
+.deed-open {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  animation: said 0.24s var(--ease-out);
+}
+.deed-open > p:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font: 700 0.95rem/1.2 var(--font);
+}
+.deed-open > p:first-child span {
+  color: #d5d2ec;
+  font: 600 0.82rem/1.2 var(--font);
+}
+.deed-open .choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+.build-next {
+  min-height: 56px;
+}
+.shelf-why {
+  margin: 0;
+  text-align: center;
+}
+.held {
+  display: grid;
+  gap: 10px;
+}
+.held h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font: 800 1rem/1.2 var(--font);
+}
+.held h3 small {
+  color: var(--haze);
+  font: 600 0.8rem/1 var(--font);
+}
+.held ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.assets .held li {
+  display: grid;
+  gap: 3px;
+  padding: 11px 14px;
+  border-radius: 16px;
+  background: #fbf3df;
+  box-shadow: none;
+  color: #2a2140;
+}
+.held li b {
+  font: 800 0.92rem/1.25 var(--font);
+}
+.held li span {
+  color: #5a4f73;
+  font: 500 0.82rem/1.4 var(--font);
+}
+.held .stamps {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+.assets-notes {
+  color: var(--gold);
+  font: 700 0.86rem/1.4 var(--font);
+}
+
+/* ---------- more to pay than there is (ui/Decision.tsx Debt) ---------- */
+.debt-way {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--stop) 26%, #1c1838);
+  font: 700 0.88rem/1 var(--font);
+}
+.debt-way i {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--go) 62%, #1c1838);
+  transform: scaleX(var(--have));
+  transform-origin: 0 50%;
+  transition: transform 0.5s var(--ease-out);
+}
+.debt-way span,
+.debt-way b {
+  position: relative;
+}
+.debt-way b {
+  font-weight: 800;
+}
+
+/* ---------- the trades (ui/Trade.tsx) ---------- */
+.trade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.offers li {
+  border-radius: 20px;
+}
+.deal {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.partners {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
+  gap: 6px;
+}
+.btn.partner {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 84px;
+  padding: 8px 2px;
+  border-radius: 20px;
+  background: none;
+  box-shadow: none;
+}
+.btn.partner b {
+  max-width: 100%;
+  overflow: hidden;
+  font: 700 0.8rem/1.1 var(--font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* (picked: a slim row, so the table is what's looked at) */
+.partners.picked .btn.partner {
+  grid-template-columns: auto minmax(0, auto);
+  justify-content: center;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 6px;
+}
+.partners.picked .face-letter {
+  display: none;
+}
+.btn.partner[aria-pressed="true"] {
+  background: rgba(255, 209, 102, 0.14);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.deal-tip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 14px 10px 12px;
+  border: 0;
+  border-radius: 20px;
+  background: linear-gradient(100deg, rgba(255, 209, 102, 0.22), rgba(255, 209, 102, 0.08));
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--gold) 60%, transparent);
+  color: var(--moon);
+  text-align: left;
+  cursor: pointer;
+}
+.deal-tip:active {
+  transform: scale(0.98);
+}
+.deal-tip span:not(.place-pic) {
+  display: grid;
+  gap: 3px;
+}
+.deal-tip b {
+  font: 800 0.95rem/1.3 var(--font);
+}
+.deal-tip small {
+  color: var(--haze);
+  font: 600 0.8rem/1.2 var(--font);
+}
+.deal-tip em {
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #2c1c05;
+  font: 800 0.86rem/1 var(--font);
+}
+.sides fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.sides legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  float: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font: 800 0.92rem/1 var(--font);
+}
+.sides legend .face-letter {
+  display: none;
+}
+.purse {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  height: 48px;
+  border-radius: 999px;
+  background: rgba(8, 6, 24, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.purse button {
+  height: 44px;
+  margin: 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--moon);
+  font: 600 1.3rem/1 var(--font);
+  cursor: pointer;
+}
+.purse button:active {
+  transform: scale(0.92);
+}
+.purse button:disabled {
+  background: none;
+  color: var(--dim);
+}
+.purse label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  font: 700 1rem/1 var(--ui);
+}
+.purse i {
+  color: var(--haze);
+  font-style: normal;
+}
+.sides .purse input[type="number"] {
+  width: 5ch;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--moon);
+  font: 700 16px/1 var(--ui);
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.sides .purse input::-webkit-outer-spin-button,
+.sides .purse input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.table-cards {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.table-cards > .muted {
+  padding: 12px 4px;
+  font-size: 0.84rem;
+  text-align: center;
+}
+.mini {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 56px;
+  padding: 5px 8px 5px 6px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 3px 0 0 var(--g, transparent);
+  color: var(--moon);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease-out);
+}
+.mini.card {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 12px;
+  background: #fbf3df;
+  color: #2a2140;
+}
+.mini:active {
+  transform: scale(0.97);
+}
+.mini[aria-pressed="true"] {
+  background: rgba(255, 209, 102, 0.2);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.mini.card[aria-pressed="true"] {
+  background: #ffe9ad;
+}
+.mini .place-pic {
+  width: 34px;
+  height: 42px;
+}
+.mini > span:last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.mini b {
+  overflow: hidden;
+  font: 700 0.86rem/1.15 var(--font);
+  text-overflow: ellipsis;
+}
+.mini small {
+  color: var(--haze);
+  font: 600 0.76rem/1 var(--font);
+}
+/* (always in reach: it stays at the sheet's foot while the cities scroll under it) */
+.trade-foot {
+  --foot-pad: calc(20px + env(safe-area-inset-bottom, 0px));
+  position: sticky;
+  z-index: 2;
+  /* (browsers stick it to the inside of the sheet's own padding) */
+  bottom: calc(-1 * var(--foot-pad));
+  display: grid;
+  gap: 8px;
+  margin: 0 -18px calc(-1 * var(--foot-pad));
+  padding: 26px 18px var(--foot-pad);
+  background: linear-gradient(transparent, var(--dusk) 26px);
+}
+.says {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  font: 800 0.92rem/1.2 var(--font);
+}
+.says.yes {
+  color: #7fe3a2;
+}
+.says.no {
+  color: #ffb4a6;
+}
+.says button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, 0.18);
+  color: var(--gold);
+  font: 800 0.88rem/1 var(--font);
+  cursor: pointer;
+}
+
+/* ---------- a new player's tips, each said when it first matters (ui/tips.ts, ui/Tip.tsx) ---------- */
+.tip {
+  position: relative;
+  z-index: 3;
+  width: max-content;
+  max-width: min(270px, calc(100vw - 40px));
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(#ffe39a, var(--gold));
+  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.7);
+  color: #2c1c05;
+  font: 800 0.92rem/1.35 var(--font);
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+  pointer-events: auto;
+  animation:
+    tip-in 0.42s var(--rise) both,
+    tip-bob 1.7s ease-in-out 0.6s infinite;
+}
+.tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 0 0 4px 0;
+  background: var(--gold);
+  transform: rotate(45deg);
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.86);
+  }
+}
+@keyframes tip-bob {
+  50% {
+    translate: 0 -5px;
+  }
+}
+/* (under the wallet, its tail up) */
+.tip.at-wallet {
+  position: absolute;
+  top: calc(var(--st) + 80px);
+  left: calc(var(--pad) + var(--sl));
+}
+.tip.at-wallet::after {
+  top: -6px;
+  bottom: auto;
+  left: 40px;
+  border-radius: 4px 0 0 0;
+  background: #ffe39a;
+}
+/* (over the bar's own buttons) */
+/* (over the bar's left half, clear of the big round button in its middle) */
+.tabs > .tip {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  max-width: calc(50% - 54px);
+  padding: 9px 11px;
+  border-radius: 16px;
+  font-size: 0.84rem;
+}
+.tabs > .tip.at-mine::after {
+  left: calc(11% + 6px);
+}
+.tabs > .tip.at-trade::after {
+  left: auto;
+  right: calc(8% + 20px);
+}
+.buy-tip.lit {
+  background: linear-gradient(#ffe39a, var(--gold));
+  color: #2c1c05;
+  font-weight: 800;
+}
+@media (min-aspect-ratio: 11/10) and (min-width: 560px) {
+  .tabs > .tip {
+    max-width: 210px;
+  }
+  .status .tip.at-hero::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    animation: none;
+  }
+}
+:root[data-reduced="1"] .tip {
+  animation: none;
+}
+
+/* ---------- the menu, in groups (ui/Settings.tsx) ---------- */
+.settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.set-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+.set-tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 82px;
+  padding: 10px 6px;
+  border: 0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--moon);
+  font: 700 0.86rem/1.2 var(--font);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.14s var(--ease-out);
+}
+.set-tile:active {
+  transform: scale(0.95);
+}
+.set-tile[aria-pressed="true"] {
+  background: rgba(255, 209, 102, 0.16);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.set-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.set-group > h3 {
+  margin: 0;
+  color: var(--haze);
+  font: 700 0.82rem/1 var(--font);
+}
+.set-group .setting-row {
+  min-height: 44px;
+}
+.set-group .setting-row b {
+  font: 700 1rem/1.3 var(--font);
+}
+.set-group .setting-row small {
+  color: var(--haze);
+  font: 500 0.82rem/1.45 var(--font);
+}
+.set-group .btn {
+  justify-self: start;
+}
+.set-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+}
+.set-foot button {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--haze);
+  font: 600 0.88rem/1 var(--font);
+  cursor: pointer;
+}
+

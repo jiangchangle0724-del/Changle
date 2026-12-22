@@ -90,6 +90,30 @@ export const TvIcon = (p: P) => (
     <path d="M8.5 20h7" />
   </Icon>
 );
+/** How the game goes: a question. */
+export const HelpIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8.8" />
+    <path d="M9.6 9.7a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.9" />
+    <path d="M12 16.6v.1" stroke-width="2.6" />
+  </Icon>
+);
+/** Full screen: four corners. */
+export const FullIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 9V5.5A1.5 1.5 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15" />
+  </Icon>
+);
+export const PauseIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M9 5.500v13M15 5.500v13" stroke-width="3" />
+  </Icon>
+);
+export const PlayIcon = (p: P) => (
+  <Icon {...p} fill>
+    <path d="M8 5.200a1 1 0 0 1 1.500-.9l10 6.800a1 1 0 0 1 0 1.700l-10 6.800a1 1 0 0 1-1.500-.9z" />
+  </Icon>
+);
 /** The computer: playing for a team that's away, or a team of its own. */
 export const RobotIcon = (p: P) => (
   <Icon {...p}>

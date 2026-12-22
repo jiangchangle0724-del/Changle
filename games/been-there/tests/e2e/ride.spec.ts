@@ -217,7 +217,7 @@ test("关掉第一视角，或手机设了减少动态：同样的节拍在静�
   await probe(p);
   const rest = await atRest(p);
   await p.page.locator(".menu-btn").click();
-  await p.page.getByRole("checkbox", { name: /第一视角走棋/ }).uncheck();
+  await p.page.getByRole("switch", { name: /第一视角走棋/ }).uncheck();
   await p.page.keyboard.press("Escape");
   const ride = p.page.locator(".stage .ride");
   await roll.click();
@@ -231,7 +231,7 @@ test("关掉第一视角，或手机设了减少动态：同样的节拍在静�
   // Reduced motion (the phone's setting), with first-person on again: still as it rests, the dice don't
   // tumble.
   await p.page.locator(".menu-btn").click();
-  await p.page.getByRole("checkbox", { name: /第一视角走棋/ }).check();
+  await p.page.getByRole("switch", { name: /第一视角走棋/ }).check();
   await p.page.keyboard.press("Escape");
   await p.page.emulateMedia({ reducedMotion: "reduce" });
   const again = await untilOurRoll(p);

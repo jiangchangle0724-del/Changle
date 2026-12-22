@@ -12,19 +12,22 @@ import {
   canSell,
   groupAt,
   priceOf,
+  raisePlan,
   rentAt,
   type Action,
   type Pending,
 } from "../../engine";
 import { TIMING, type RoomView } from "../../room/protocol";
-import { cardTitle, colon, groupName, money, spaceName, t, tx, type Key } from "../i18n";
+import { cardTitle, colon, getLang, groupName, money, spaceName, t, tx, type Key } from "../i18n";
 import { BUZZ, allowShake, buzz, onShake } from "../controls";
 import { prefs } from "../prefs";
 import { send } from "../store";
-import { Assets } from "./Assets";
 import { Btn, Countdown, HapticBtn, SeatChip, moneyOrHidden, seatName, teamOf, useCountdown, useShakeState } from "./common";
 import { Fuse, PlacePic, SetDots, TeamOption, Where, otherName, wouldComplete } from "./AskParts";
+import { Deeds } from "./Deeds";
 import { FaceRing } from "./Hud";
+import { isNew, tell } from "./Tip";
+import { canBuildNow, nothingLeft } from "./tips";
 import { sfx } from "../sound";
 import { startThrow } from "./throwing";
 import { SambaLesson, useDanceClock } from "./Samba";
@@ -130,7 +133,8 @@ function useSettled(key: unknown, ms = 350) {
   return settled === key;
 }
 
-export function Decision({ v }: { v: RoomView }) {
+/** `live`: the player is looking at it, with nothing else up (the turn may end by itself then). */
+export function Decision({ v, live = true }: { v: RoomView; live?: boolean }) {
   const g = v.game!;
   const acting = v.you.seats.find((x) => g.mustAct.includes(x));
   // Each question of ours comes in fresh (its own state, its slide-in) and settles before it takes a
@@ -150,12 +154,12 @@ export function Decision({ v }: { v: RoomView }) {
   const idle = useIdleWarn(v);
   return (
     <div key={key} class={settled ? "settle" : "settle settling"}>
-      <Panel v={v} acting={acting} act={act} idle={idle} />
+      <Panel v={v} acting={acting} act={act} idle={idle} live={live && settled} />
     </div>
   );
 }
 
-function Panel({ v, acting, act, idle }: { v: RoomView; acting: number | undefined; act: (a: Action) => void; idle: IdleWarn | null }) {
+function Panel({ v, acting, act, idle, live }: { v: RoomView; acting: number | undefined; act: (a: Action) => void; idle: IdleWarn | null; live: boolean }) {
   const g = v.game!;
   const s = g.s;
   const pd = s.pending;
@@ -179,7 +183,7 @@ function Panel({ v, acting, act, idle }: { v: RoomView; acting: number | undefin
           <SeatChip v={v} seat={acting} />
         </p>
       )}
-      <Ask v={v} pd={pd} seat={acting} act={act} />
+      <Ask v={v} pd={pd} seat={acting} act={act} live={live} />
       {SIMULTANEOUS.includes(pd.k) && <Votes v={v} />}
     </div>
   );
@@ -195,7 +199,8 @@ const SHAKE_SAID = 3;
 function ShakeToRoll({ roll }: { roll: () => void }) {
   const state = useShakeState();
   const [tried, setTried] = useState(false);
-  const [say] = useState(() => prefs.shakeSaid < SHAKE_SAID);
+  // (not on the very first throw: one thing at a time)
+  const [say] = useState(() => prefs.shakeSaid < SHAKE_SAID && !isNew("throw"));
   useEffect(() => {
     if (say && state !== "off") prefs.shakeSaid += 1;
   }, []);
@@ -300,6 +305,11 @@ function Buy({ v, at, price, seat, act }: { v: RoomView; at: number; price: numb
   const route = BOARD[at].k === "route";
   const left = me.cash - price;
   const set = wouldComplete(s, seat, at);
+  // (the very first city: what buying one is for, in place of its rule)
+  const [first] = useState(() => isNew("buy"));
+  useEffect(() => {
+    if (first) return () => tell("buy");
+  }, []);
   return (
     <>
       <div class="buy">
@@ -320,6 +330,8 @@ function Buy({ v, at, price, seat, act }: { v: RoomView; at: number; price: numb
       </div>
       {set ? (
         <p class="buy-tip gold">{t("completesSet", { set: groupName(groupAt(at)!) })}</p>
+      ) : first ? (
+        <p class="buy-tip lit">{t("tip_buy")}</p>
       ) : (
         city && (
           <p class="buy-tip">
@@ -342,9 +354,129 @@ function Buy({ v, at, price, seat, act }: { v: RoomView; at: number; price: numb
   );
 }
 
-function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act: (a: Action) => void }) {
+/**
+ * More to pay than there is in cash. The way out is worked out (engine/helper.ts raisePlan: what to
+ * mortgage or sell so that the least is lost) and one button does it and pays; whoever would rather
+ * choose opens their cities. Only when all of it wouldn't be enough is there going broke.
+ */
+function Debt({ v, amount, to, seat, act }: { v: RoomView; amount: number; to: number; seat: number; act: (a: Action) => void }) {
+  const s = v.game!.s;
+  const cash = s.ps[seat].cash;
+  const [own, setOwn] = useState(false);
   const [sure, setSure] = useState(false);
   const sureSettled = useSettled(sure);
+  const plan = raisePlan(s, seat, amount);
+  const sells = plan.ops.filter((x) => x.k === "sell").length;
+  const pledged = plan.ops.filter((x) => x.k === "mortgage").map((x) => spaceName(x.at));
+  const zh = getLang() === "zh";
+  const steps = [sells > 0 && (sells === 1 ? t("raiseSellOne") : t("raiseSell", { n: sells })), pledged.length > 0 && t("raiseMortgage", { list: pledged.join(zh ? "、" : ", ") })];
+  const line = steps.filter(Boolean).join(zh ? "，" : ", ");
+  const how = line.slice(0, 1).toUpperCase() + line.slice(1);
+  const covered = cash >= amount;
+  const broke = (
+    <Btn kind="danger" onClick={() => setSure(true)}>
+      {t("goBroke")}
+    </Btn>
+  );
+  return (
+    <>
+      <p class="ask">{to >= 0 ? t("debtTo", { amount: money(amount), team: seatName(v, to) }) : t("debtBank", { amount: money(amount) })}</p>
+      <div class="debt-way" style={{ "--have": Math.max(0, Math.min(1, cash / amount)) }}>
+        <i />
+        <span>{t("debtHave", { cash: money(cash) })}</span>
+        <b>{covered ? t("debtEnough") : t("shortBy", { amount: money(amount - cash) })}</b>
+      </div>
+      {!covered && !own && <p class="buy-tip">{plan.enough ? how : t("raiseNot", { amount: money(plan.cash) })}</p>}
+      {sure ? (
+        <div class={sureSettled ? "confirm" : "confirm settling"} role="alertdialog" aria-label={t("confirmBroke")}>
+          <p>{t("confirmBroke")}</p>
+          <div class="choices">
+            <Btn onClick={() => setSure(false)}>{t("keepPlaying")}</Btn>
+            <Btn kind="danger" onClick={() => act({ bankrupt: true })}>
+              {t("confirmBrokeYes")}
+            </Btn>
+          </div>
+        </div>
+      ) : covered ? (
+        <div class="choices answers">
+          <HapticBtn kind="primary" onClick={() => act({ pay: true })}>
+            {t("pay", { amount: money(amount) })}
+          </HapticBtn>
+        </div>
+      ) : plan.enough ? (
+        <div class="choices answers">
+          <Btn aria-expanded={own} onClick={() => setOwn(!own)}>
+            {own ? t("raiseBack") : t("raiseOwn")}
+          </Btn>
+          <HapticBtn kind="primary" onClick={() => act({ raise: true })}>
+            <span class="two">
+              <span>{t("raiseDo")}</span>
+              <small>{t("leftAfterPay", { amount: money(plan.cash - amount) })}</small>
+            </span>
+          </HapticBtn>
+        </div>
+      ) : (
+        <div class="choices answers">{broke}</div>
+      )}
+      {own && !covered && (
+        <>
+          <p class="hint">{t("raiseOwnHint")}</p>
+          <Deeds v={v} seat={seat} />
+          {!sure && broke}
+        </>
+      )}
+    </>
+  );
+}
+
+/** How long the end of a turn with nothing left to do waits before it goes by itself (ms). */
+const END_MS = 4000;
+
+/**
+ * The end of the turn: the big round button. With nothing left to do (ui/tips.ts nothingLeft) the ring
+ * round it runs down and the turn ends by itself; a touch anywhere else on the screen stops it, and
+ * then it waits to be pressed.
+ */
+function EndTurn({ v, seat, act, live }: { v: RoomView; seat: number; act: (a: Action) => void; live: boolean }) {
+  const g = v.game!;
+  const [stopped, setStopped] = useState(false);
+  const offers = g.trades.filter((o) => o.to === seat || o.from === seat).length;
+  const going = live && !stopped && prefs.autoEnd && !g.paused && nothingLeft(g.s, seat, offers);
+  const latest = useRef(act);
+  latest.current = act;
+  const button = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!going) return;
+    const id = window.setTimeout(() => !document.hidden && latest.current({}), END_MS);
+    const stop = (e: Event) => {
+      if (!button.current?.contains(e.target as Node)) setStopped(true);
+    };
+    addEventListener("pointerdown", stop, true);
+    addEventListener("keydown", stop, true);
+    return () => {
+      clearTimeout(id);
+      removeEventListener("pointerdown", stop, true);
+      removeEventListener("keydown", stop, true);
+    };
+  }, [going]);
+  return (
+    <div class="end-turn" ref={button}>
+      <Btn kind="primary" wide class="hero" onClick={() => act({})}>
+        <span class="hero-in">
+          <NextIcon size={28} />
+          <span>{t("endTurn")}</span>
+        </span>
+      </Btn>
+      {going && (
+        <svg class="end-ring" viewBox="0 0 100 100" aria-hidden="true" style={{ "--end": `${END_MS}ms` }}>
+          <circle cx="50" cy="50" r="47" pathLength={1} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: number; act: (a: Action) => void; live: boolean }) {
   const g = v.game!;
   const s = g.s;
   const me = s.ps[seat];
@@ -391,7 +523,7 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
           {/* (one line under the dice where they fit: shaking, and where building is) */}
           <div class="roll-more hint">
             <ShakeToRoll roll={() => throwDice(pd.jail ? { how: "roll" } : {})} />
-            <span>{t("manageFirst")}</span>
+            {canBuildNow(s, seat) && <span>{t("manageFirst")}</span>}
           </div>
         </>
       );
@@ -399,13 +531,8 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
     case "end":
       return (
         <>
-          <Btn kind="primary" wide class="hero" onClick={() => act({})}>
-            <span class="hero-in">
-              <NextIcon size={28} />
-              <span>{t("endTurn")}</span>
-            </span>
-          </Btn>
-          <p class="hint">{t("manageFirst")}</p>
+          <EndTurn v={v} seat={seat} act={act} live={live} />
+          {canBuildNow(s, seat) && <p class="hint center">{t("manageFirst")}</p>}
         </>
       );
     case "permit": {
@@ -426,34 +553,7 @@ function Ask({ v, pd, seat, act }: { v: RoomView; pd: Pending; seat: number; act
     case "buy":
       return <Buy v={v} at={pd.at} price={pd.price} seat={seat} act={act} />;
     case "debt":
-      return (
-        <>
-          <p class="ask">{t("debtTitle", { amount: money(pd.amount), cash: money(me.cash) })}</p>
-          <p class="muted">{t("debtHint")}</p>
-          <div class="choices">
-            <Btn kind="primary" disabled={me.cash < pd.amount} onClick={() => act({ pay: true })}>
-              {t("pay", { amount: money(pd.amount) })}
-            </Btn>
-            {!sure && (
-              <Btn kind="danger" onClick={() => setSure(true)}>
-                {t("goBroke")}
-              </Btn>
-            )}
-          </div>
-          {sure && (
-            <div class={sureSettled ? "confirm" : "confirm settling"} role="alertdialog" aria-label={t("confirmBroke")}>
-              <p>{t("confirmBroke")}</p>
-              <div class="choices">
-                <Btn kind="danger" onClick={() => act({ bankrupt: true })}>
-                  {t("confirmBrokeYes")}
-                </Btn>
-                <Btn onClick={() => setSure(false)}>{t("keepPlaying")}</Btn>
-              </div>
-            </div>
-          )}
-          <Assets v={v} seat={seat} compact />
-        </>
-      );
+      return <Debt v={v} amount={pd.amount} to={pd.to} seat={seat} act={act} />;
     case "card-route":
       return (
         <>

@@ -28,8 +28,10 @@ import { ArrivalFrame } from "./Photo";
 import { moveInPlay, planMove, rideEnd, rideMode, rideReady, rideUrgent, useRide, type RidePlan } from "./ridePlan";
 import { SettingsSheet } from "./Settings";
 import { spot } from "./spot";
+import { Tip, useTip } from "./Tip";
 import { Touchdown } from "./Touchdown";
-import { Trade } from "./Trade";
+import { Trade, type DealWith } from "./Trade";
+import { Deeds } from "./Deeds";
 import { QuizPop, TriviaCard } from "./Trivia";
 import { IdleNote, useIdleWarn } from "./TurnClock";
 import { useWakeLock } from "../wake";
@@ -68,7 +70,7 @@ export function Game({ v }: { v: RoomView }) {
   const side = useSide();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [rival, setRival] = useState<number | null>(null);
-  const [dealWith, setDealWith] = useState<{ seat: number; key: number } | null>(null);
+  const [dealWith, setDealWith] = useState<DealWith | null>(null);
   const [menu, setMenu] = useState(false);
   const [fsGuide, setFsGuide] = useState(false);
   const mySeat = useMySeat(v);
@@ -110,6 +112,9 @@ export function Game({ v }: { v: RoomView }) {
   const open = asked && (!riding || urgent);
   // (only the big round button: no card over the table)
   const bare = open && isBare(v);
+  // (a new player's tips, one at a time, while nothing else is up)
+  const quiet = riding || !!ride || panel !== null || rival !== null || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
+  const [tip, hideTip] = useTip(s, mySeat, quiet);
   const card = useRef<HTMLElement>(null);
   useSheetDrag(card, () => setAway(askKey), open && !bare && !side);
   // Rio: the dancing team's phone shows the lesson full screen while it dances.
@@ -120,13 +125,18 @@ export function Game({ v }: { v: RoomView }) {
     setRival(null);
   };
   const toggle = (x: Panel) => show(panel === x ? null : x);
+  /** The trades, opened on this city: whoever has it is asked for it. */
+  const askFor = (at: number) => {
+    setDealWith({ seat: s.deeds[at]!.owner, want: at, key: (dealWith?.key ?? 0) + 1 });
+    show("trade");
+  };
   // (the sheets leave the board to be seen above them, or beside them: ui/common.tsx Sheet)
   const sheetUp = panel !== null || rival !== null;
   // What this phone has to answer is always first on the card. Each part is keyed, so it keeps its state (a half-made bid, a chosen option). (The quiz here
   // is only the card for a phone it isn't for, to read: the one to answer pops up, QuizPop.)
   const parts: Record<Part, preact.JSX.Element | null> = {
     card: <TurnCard key="card" v={v} wait={riding && !urgent} />,
-    decision: <Decision key="decision" v={v} />,
+    decision: <Decision key="decision" v={v} live={bare && !quiet} />,
     trivia: <TriviaCard key="trivia" v={v} />,
   };
   // A new question goes back to the top of the card (the player may have scrolled down in the last one).
@@ -162,6 +172,11 @@ export function Game({ v }: { v: RoomView }) {
         ) : (
           <b class="watching">{t("spectators")}</b>
         )}
+        {tip === "goal" && s.cfg.end.kind === "target" && (
+          <Tip at="wallet" onClick={hideTip}>
+            {t("tip_goal", { amount: money(s.cfg.end.amount) })}
+          </Tip>
+        )}
         <Rivals v={v} skip={mySeat} until={holdUntil} onPick={(seat) => (setPanel(null), setRival(seat))} />
         {side && <FullscreenButton onGuide={() => setFsGuide(true)} />}
         <div class="under-top">
@@ -170,7 +185,13 @@ export function Game({ v }: { v: RoomView }) {
         </div>
       </header>
       <div class="status">
-        <Banner v={v} onOpen={asked ? undefined : () => setAway("")} />
+        {tip === "throw" ? (
+          <Tip at="hero" onClick={hideTip}>
+            {t("tip_throw")}
+          </Tip>
+        ) : (
+          <Banner v={v} onOpen={asked ? undefined : () => setAway("")} />
+        )}
         <Feed v={v} n={side ? 3 : 1} said />
       </div>
       {/* Always built, up or not: a half-made choice survives a look at the board. */}
@@ -201,14 +222,16 @@ export function Game({ v }: { v: RoomView }) {
         needs={needs}
         playOpen={open}
         onPlay={() => setAway(asked ? askKey : "")}
+        tip={tip === "build" || tip === "deal" ? tip : null}
+        onTip={hideTip}
       />
       {panel === "mine" && (
-        <Sheet title={t("tab_mine")} onClose={() => setPanel(null)} half>
-          <div class="p-mine">{mySeat !== undefined ? <Assets v={v} seat={mySeat} /> : <Bets v={v} />}</div>
+        <Sheet title={t("mine")} onClose={() => setPanel(null)} half>
+          <div class="p-mine">{mySeat !== undefined ? <Assets v={v} seat={mySeat} onWant={askFor} /> : <Bets v={v} />}</div>
         </Sheet>
       )}
       {/* (kept built while closed, like the card: a half-made offer survives) */}
-      <Sheet title={t("tab_trade")} onClose={() => setPanel(null)} hidden={panel !== "trade"} half>
+      <Sheet title={t("tab_trade")} onClose={() => setPanel(null)} hidden={panel !== "trade"} half tall>
         <div class="p-trade">
           <Trade key={mySeat} v={v} seat={mySeat} shown={panel === "trade"} dealWith={dealWith} />
         </div>
@@ -409,20 +432,7 @@ function RivalSheet({ v, seat, onClose, onTrade }: { v: RoomView; seat: number; 
         </div>
         {v.settings.hideCash && !g.s.over && <p class="hint cash-note">{t("cashHiddenNote")}</p>}
         {cities.length ? (
-          <ul class="rival-cities">
-            {cities.map(({ at, d }) => {
-              const grp = groupAt(at);
-              return (
-                <li key={at} class={d.mort ? "mort" : ""}>
-                  <button type="button" onClick={() => spot([at])}>
-                    {grp !== null ? <GroupIcon group={grp} size={13} /> : <span class="glyph">{BOARD[at].k === "route" ? "✈︎" : "◎"}</span>}
-                    <span>{spaceName(at)}</span>
-                    {d.houses > 0 && <small class="num">{d.houses === 5 ? t("hotel") : t("houses", { n: d.houses })}</small>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <Deeds v={v} seat={seat} />
         ) : (
           <p class="muted">{t("rivalNone")}</p>
         )}

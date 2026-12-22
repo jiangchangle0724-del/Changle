@@ -3,13 +3,15 @@ import { useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
 import { BUZZ, allowShake, buzz, canBuzz, canShake } from "../controls";
 import { BASE, backToTable, tableFrom } from "../base";
-import { isIPhone, toggleFullscreen } from "../fullscreen";
+import { toggleFullscreen } from "../fullscreen";
 import { getLang, setLang, t, type Key } from "../i18n";
 import { MAP_SIZES, prefs } from "../prefs";
 import { setMuted } from "../sound";
 import { getState, send, update } from "../store";
 import { setMapSize } from "./Board";
-import { TvIcon } from "./icons";
+import { HowTo } from "./HowTo";
+import { FullIcon, HelpIcon, PauseIcon, PlayIcon, TvIcon } from "./icons";
+import { Switch } from "./Switch";
 import { Btn, Sheet, useShakeState } from "./common";
 import { Credits } from "./Credits";
 import { FullscreenGuide, useFullscreen } from "./Fullscreen";
@@ -105,10 +107,12 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
   const [credits, setCredits] = useState(false);
   const [guide, setGuide] = useState(false);
   const [watch, setWatch] = useState(false);
+  const [how, setHow] = useState(false);
   const fs = useFullscreen();
   const shake = useShakeState();
   const table = v && !v.settings.hotseat ? tableFrom(v) : null;
   if (guide) return <FullscreenGuide onClose={() => setGuide(false)} />;
+  if (how) return <HowTo onClose={() => setHow(false)} />;
   if (credits)
     return (
       <Sheet title={t("credits")} onClose={onClose}>
@@ -120,174 +124,156 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
         <Credits />
       </Sheet>
     );
+  const playing = g && !g.s.over;
   return (
     <Sheet title={t("menu")} onClose={onClose}>
       <div class="settings">
-        <p>
-          {t("language")} <LangToggle />
-        </p>
-        <MapSizeSetting />
-        <label class="radio">
-          <input type="checkbox" checked={!prefs.muted} onChange={toggleMute} />
-          <span>
-            <b>{t("sound")}</b>
-            <small>{t("muteHint")}</small>
-          </span>
-        </label>
-        <label class={`radio${prefs.muted ? " off" : ""}`}>
-          <input
-            type="checkbox"
-            checked={prefs.music && !prefs.muted}
+        <div class="set-tiles">
+          {playing && v!.you.host && (
+            <button type="button" class="set-tile" aria-pressed={g.paused} onClick={() => send({ t: "pause", on: !g.paused })}>
+              {g.paused ? <PlayIcon /> : <PauseIcon />}
+              {g.paused ? t("resume") : t("pause")}
+            </button>
+          )}
+          <button type="button" class="set-tile" onClick={() => setHow(true)}>
+            <HelpIcon />
+            {t("howTo")}
+          </button>
+          {fs.offer === "toggle" && (
+            <button type="button" class="set-tile" aria-pressed={fs.on} onClick={() => void toggleFullscreen()}>
+              <FullIcon />
+              {t("fullscreen")}
+            </button>
+          )}
+          {fs.offer === "iphone" && (
+            <button type="button" class="set-tile" onClick={() => setGuide(true)}>
+              <FullIcon />
+              {t("fullscreenHow")}
+            </button>
+          )}
+          {v && !v.settings.hotseat && (
+            <button type="button" class="set-tile" aria-pressed={watch} onClick={() => setWatch(!watch)}>
+              <TvIcon />
+              {t("tvShort")}
+            </button>
+          )}
+        </div>
+        {watch && v && <WatchTv v={v} open onOpen={() => {}} />}
+        <section class="set-group">
+          <h3>{t("setSound")}</h3>
+          <Switch on={!prefs.muted} onChange={toggleMute} label={t("sound")} hint={matchMedia("(pointer: fine)").matches ? t("muteHint") : undefined} />
+          <Switch
+            on={prefs.music && !prefs.muted}
             disabled={prefs.muted}
-            onChange={(e) => {
-              prefs.music = (e.target as HTMLInputElement).checked;
+            onChange={(on) => {
+              prefs.music = on;
               refresh();
             }}
+            label={t("musicSetting")}
           />
-          <span>
-            <b>{t("musicSetting")}</b>
-            <small>{t("musicHint")}</small>
-          </span>
-        </label>
-        {fs.offer === "toggle" && (
-          <label class="radio">
-            <input type="checkbox" checked={fs.on} onChange={() => void toggleFullscreen()} />
-            <span>
-              <b>{t("fullscreen")}</b>
-            </span>
-          </label>
-        )}
-        {fs.offer === "iphone" && (
-          <Btn kind="quiet" onClick={() => setGuide(true)}>
-            {t("fullscreenHow")} →
-          </Btn>
-        )}
-        <label class="radio">
-          <input type="checkbox" checked={prefs.reduced} onChange={(e) => setReduced((e.target as HTMLInputElement).checked)} />
-          <span>
-            <b>{t("reduceMotion")}</b>
-          </span>
-        </label>
-        <label class={`radio${prefs.reduced ? " off" : ""}`}>
-          <input
-            type="checkbox"
-            checked={prefs.ride && !prefs.reduced}
-            disabled={prefs.reduced}
-            onChange={(e) => {
-              prefs.ride = (e.target as HTMLInputElement).checked;
-              refresh();
-            }}
-          />
-          <span>
-            <b>{t("rideSetting")}</b>
-            <small>{t("rideHint")}</small>
-          </span>
-        </label>
-        {canDraw3d() && (
-          <label class={`radio${prefs.reduced ? " off" : ""}`}>
-            <input
-              type="checkbox"
-              checked={world3dWanted()}
-              disabled={prefs.reduced}
-              onChange={(e) => {
-                setWorld3d((e.target as HTMLInputElement).checked);
-                refresh();
-              }}
-            />
-            <span>
-              <b>{t("world3dSetting")}</b>
-              <small>{t("world3dHint")}</small>
-            </span>
-          </label>
-        )}
-        {canBuzz && (
-          <label class="radio">
-            <input
-              type="checkbox"
-              checked={prefs.haptics}
-              onChange={(e) => {
-                prefs.haptics = (e.target as HTMLInputElement).checked;
+          {canBuzz && (
+            <Switch
+              on={prefs.haptics}
+              onChange={(on) => {
+                prefs.haptics = on;
                 buzz(BUZZ.tap);
                 refresh();
               }}
+              label={t("vibration")}
+              hint={t("vibrationHint")}
             />
-            <span>
-              <b>{t("vibration")}</b>
-              <small>{t("vibrationHint")}</small>
-            </span>
-          </label>
-        )}
-        {!canBuzz && isIPhone() && (
-          <div class="radio off">
-            <span>
-              <b>{t("vibration")}</b>
-              <small>{t("vibrationIphone")}</small>
-            </span>
-          </div>
-        )}
-        {canShake && (
-          <label class="radio">
-            <input
-              type="checkbox"
-              checked={prefs.shake}
-              onChange={(e) => {
-                prefs.shake = (e.target as HTMLInputElement).checked;
-                // On an iPhone the yes to motion has to come from this tap.
-                if (prefs.shake) void allowShake().then(refresh);
-                refresh();
-              }}
-            />
-            <span>
-              <b>{t("shakeSetting")}</b>
-              {shake === "ask" && <small>{t("shakeAsk")}</small>}
-              {shake === "no" && <small>{t("shakeFix")}</small>}
-            </span>
-          </label>
-        )}
-        {(shake === "ask" || shake === "no") && (
-          // (straight from the tap, so an iPhone puts up its question)
-          <Btn kind="ghost" onClick={() => void allowShake().then(refresh)}>
-            📳 {shake === "ask" ? t("shakeAllow") : t("shakeAgain")}
-          </Btn>
-        )}
-        <label class="radio">
-          <input
-            type="checkbox"
-            checked={prefs.speed}
-            onChange={(e) => {
-              prefs.speed = (e.target as HTMLInputElement).checked;
+          )}
+        </section>
+        <section class="set-group">
+          <h3>{t("setPlay")}</h3>
+          <Switch
+            on={prefs.autoEnd}
+            onChange={(on) => {
+              prefs.autoEnd = on;
               refresh();
             }}
+            label={t("autoEnd")}
+            hint={t("autoEndHint")}
           />
-          <span>
-            <b>{t("speedTest")}</b>
-            <small>{t("speedHint")}</small>
-          </span>
-        </label>
-        {v && !v.settings.hotseat && <WatchTv v={v} open={watch} onOpen={() => setWatch(true)} />}
-        {g && !g.s.over && myTeam && !v.settings.hotseat && (
-          <label class="radio">
-            <input type="checkbox" checked={myTeam.autoplay} onChange={(e) => send({ t: "autoplay", on: (e.target as HTMLInputElement).checked })} />
-            <span>
-              <b>{t("autoplay")}</b>
-            </span>
-          </label>
-        )}
-        {g && !g.s.over && v.you.host && (
-          <div class="choices">
-            <Btn onClick={() => send({ t: "pause", on: !g.paused })}>{g.paused ? t("resume") : t("pause")}</Btn>
-            {!v.settings.hotseat && <Btn onClick={() => send({ t: "save" })}>{t("save")}</Btn>}
+          {canShake && (
+            <Switch
+              on={prefs.shake}
+              onChange={(on) => {
+                prefs.shake = on;
+                // On an iPhone the yes to motion has to come from this tap.
+                if (on) void allowShake().then(refresh);
+                refresh();
+              }}
+              label={t("shakeSetting")}
+              hint={shake === "ask" ? t("shakeAsk") : shake === "no" ? t("shakeFix") : undefined}
+            />
+          )}
+          {(shake === "ask" || shake === "no") && (
+            // (straight from the tap, so an iPhone puts up its question)
+            <Btn kind="ghost" onClick={() => void allowShake().then(refresh)}>
+              {shake === "ask" ? t("shakeAllow") : t("shakeAgain")}
+            </Btn>
+          )}
+          {playing && myTeam && !v!.settings.hotseat && <Switch on={myTeam.autoplay} onChange={(on) => send({ t: "autoplay", on })} label={t("autoplay")} />}
+        </section>
+        <section class="set-group">
+          <h3>{t("setLook")}</h3>
+          <MapSizeSetting />
+          <Switch
+            on={prefs.ride && !prefs.reduced}
+            disabled={prefs.reduced}
+            onChange={(on) => {
+              prefs.ride = on;
+              refresh();
+            }}
+            label={t("rideSetting")}
+            hint={t("rideHint")}
+          />
+          {canDraw3d() && (
+            <Switch
+              on={world3dWanted()}
+              disabled={prefs.reduced}
+              onChange={(on) => {
+                setWorld3d(on);
+                refresh();
+              }}
+              label={t("world3dSetting")}
+              hint={t("world3dHint")}
+            />
+          )}
+          <Switch on={prefs.reduced} onChange={setReduced} label={t("reduceMotion")} />
+          <div class="setting-row">
+            <b>{t("language")}</b>
+            <LangToggle />
           </div>
-        )}
+        </section>
         {getState().saved && <p class="saved">{t("savedAs", { code: getState().saved! })}</p>}
-        <Btn kind="quiet" onClick={() => setCredits(true)}>
-          {t("credits")} →
-        </Btn>
-        {table && (
-          <Btn kind="ghost" onClick={() => backToTable(table, { over: g?.s.over ? v?.code : undefined })}>
-            {t("backToTable")}
-          </Btn>
-        )}
+        <nav class="set-foot">
+          {playing && v!.you.host && !v!.settings.hotseat && (
+            <button type="button" onClick={() => send({ t: "save" })}>
+              {t("save")}
+            </button>
+          )}
+          <button
+            type="button"
+            aria-pressed={prefs.speed}
+            onClick={() => {
+              prefs.speed = !prefs.speed;
+              refresh();
+            }}
+          >
+            {t("speedTest")}
+            {prefs.speed ? " ✓" : ""}
+          </button>
+          <button type="button" onClick={() => setCredits(true)}>
+            {t("credits")}
+          </button>
+          {table && (
+            <button type="button" onClick={() => backToTable(table, { over: g?.s.over ? v?.code : undefined })}>
+              {t("backToTable")}
+            </button>
+          )}
+        </nav>
       </div>
     </Sheet>
   );
