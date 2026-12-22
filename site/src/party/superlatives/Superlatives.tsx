@@ -9,7 +9,7 @@ import { Choice } from "../../games/Setup";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
-import { AV_COLORS } from "../../lib/people";
+import { personHue } from "../../lib/people";
 import { Deck } from "../../lib/random";
 import { haptic, sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
@@ -19,7 +19,7 @@ import { seatArt, piece, warm, warmNight } from "./art";
 import { bestOf, lastTitles, type Won } from "./last";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast, Doll, type Star } from "./night/Cast";
-import { dressed, hatArt } from "./night/Hat";
+import { hatArt } from "./night/Hat";
 import { Count } from "./night/Count";
 import { Envelope, type EnvelopeHandle } from "./night/Envelope";
 import { House, type HouseHandle } from "./night/House";
@@ -142,10 +142,8 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
   const penalty = usePenalty();
   const pen = usePenaltyText();
-  const stars: Star[] = useMemo(() => {
-    const hats = dressed(players.map((p) => p.id));
-    return players.map((p, i) => ({ id: p.id, name: p.name, color: i % AV_COLORS.length, hat: hats[p.id] }));
-  }, [players]);
+  // (the color and the hat they have on the home page, lib/crowd.ts)
+  const stars: Star[] = useMemo(() => players.map((p, i) => ({ id: p.id, name: p.name, color: personHue(i), hat: p.h })), [players]);
   const star = useMemo(() => Object.fromEntries(stars.map((s) => [s.id, s])), [stars]);
   const name = (id: string) => star[id]?.name ?? "?";
   const and = (ids: string[]) => ids.map(name).join(zh ? "、" : " & ");
