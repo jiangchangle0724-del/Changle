@@ -146,7 +146,7 @@ export function PhoneFinale({ v }: { v: RoomView }) {
         <h1>{t("gameOver")}</h1>
         {won !== null && (
           <>
-            <p class="fin-who">{ours && (alone || v.you.seats.length === 1) ? t("youWin") : t("winner", { team: seatName(v, won) })}</p>
+            <p class={`fin-who${ours && (alone || v.you.seats.length === 1) ? "" : " named"}`}>{ours && (alone || v.you.seats.length === 1) ? t("youWin") : t("winner", { team: seatName(v, won) })}</p>
             <p class="fin-why">{t(`reason_${s.reason}` as Key)}</p>
           </>
         )}
@@ -162,10 +162,10 @@ export function PhoneFinale({ v }: { v: RoomView }) {
                 <FaceRing color={team?.color ?? 0} size={42} p={wayTo(v, g.worth[seat])} mood={seat === won ? "happy" : p.out || rank === order.length - 1 ? "sad" : "idle"} />
                 <span class="fin-name">
                   <b>{seatName(v, seat)}</b>
+                  {/* (the rent only where there's room for all of it: it drops to a line nobody sees) */}
                   <small>
-                    {p.out
-                      ? t("out")
-                      : `${t("finalCities", { n: s.deeds.filter((d) => d?.owner === seat).length })} · ${t("rentCollected", { amount: money(s.stats.rentByOwner[seat] ?? 0) })}`}
+                    <span>{p.out ? t("out") : t("finalCities", { n: s.deeds.filter((d) => d?.owner === seat).length })}</span>
+                    {!p.out && <span>{t("finRent", { amount: money(s.stats.rentByOwner[seat] ?? 0) })}</span>}
                   </small>
                 </span>
                 <CountUp to={g.worth[seat]} at={at(rank)} />

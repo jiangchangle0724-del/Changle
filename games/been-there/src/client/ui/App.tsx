@@ -6,7 +6,6 @@ import { toast, useApp } from "../store";
 import { TABLE_LEAVE, followTable, followsTable } from "../table";
 import { Bgm } from "./Bgm";
 import { Btn } from "./common";
-import { Over } from "./Finale";
 import { Game } from "./Game";
 import { Lobby } from "./Lobby";
 import { Screen } from "./Screen";

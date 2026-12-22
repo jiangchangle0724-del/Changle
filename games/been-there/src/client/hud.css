@@ -3415,6 +3415,9 @@ input.switch:checked::after {
 
 /* ---------- the end of the game over the living table (ui/Finale.tsx PhoneFinale) ---------- */
 .game.finale {
+  /* (the whole screen, not the column `.over` is on the big one) */
+  max-width: none;
+  margin: 0;
   min-height: 0;
   padding: 0;
 }
@@ -3456,6 +3459,11 @@ input.switch:checked::after {
 }
 .fin-who:lang(en) {
   font: 800 clamp(1.9rem, 9.4vw, 3rem) / 1.05 var(--display);
+}
+/* (a team's name is whatever someone typed: the display font has only the game's own characters) */
+.fin-who.named {
+  font: 800 clamp(1.7rem, 8.4vw, 2.7rem) / 1.12 var(--font);
+  overflow-wrap: anywhere;
 }
 @keyframes fin-who {
   from {
@@ -3547,10 +3555,13 @@ input.switch:checked::after {
   white-space: nowrap;
 }
 .fin-name small {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.9em;
+  height: 1.2em;
   overflow: hidden;
   color: var(--haze);
   font: 600 0.76rem/1.2 var(--font);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .fin-rank li > .num:last-child {
@@ -3566,7 +3577,7 @@ input.switch:checked::after {
   bottom: calc(-1 * (var(--sb) + 18px));
   order: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
   margin: 0 -14px calc(-1 * (var(--sb) + 18px));
   padding: 18px 14px calc(var(--sb) + 14px);
@@ -3574,6 +3585,8 @@ input.switch:checked::after {
 }
 .fin-go .btn {
   min-height: 56px;
+  padding-inline: 20px;
+  white-space: nowrap;
 }
 .fin-share {
   display: inline-flex;

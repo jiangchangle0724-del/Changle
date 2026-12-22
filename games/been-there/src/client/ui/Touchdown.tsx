@@ -42,14 +42,12 @@ function latestStamp(v: RoomView, seats: number[] | null): Landing | null {
   return null;
 }
 
-/** Something is up on a clock: an auction, Shanghai's quiz, Seoul's silence or a table vote; and on a
- * phone (`mine`), a waiting players' question this phone can still answer. */
-export function onClock(v: RoomView, mine = false): boolean {
+/** Something is up on a clock: an auction, Shanghai's quiz, Seoul's silence or a table vote. */
+function onClock(v: RoomView): boolean {
   const g = v.game;
   if (!g) return false;
   const now = serverNow();
-  const question = mine && !!g.trivia?.open && g.trivia.answerFor !== null;
-  return !!g.auction || !!g.quiz || (g.silenceUntil ?? 0) > now || (g.deadline ?? 0) > now || question;
+  return !!g.auction || !!g.quiz || (g.silenceUntil ?? 0) > now || (g.deadline ?? 0) > now;
 }
 
 /** Whether the landing's team has thrown the dice again since. */

@@ -49,6 +49,14 @@ export async function newPhone(browser: Browser, name: string, contextOptions: P
   const ctx = await browser.newContext(contextOptions);
   track(ctx);
   await quietApple(ctx);
+  // (someone who has played before: a new player's tips have been said. first.spec.ts looks at those.)
+  await ctx.addInitScript(() => {
+    try {
+      localStorage.getItem("bt.told") ?? localStorage.setItem("bt.told", JSON.stringify({ throw: 9, goal: 9, build: 9, deal: 9, buy: 9, auction: 9 }));
+    } catch {
+      // (a page with no storage of its own)
+    }
+  });
   const page = await ctx.newPage();
   const phone: Phone = { name, ctx, page, errors: [], log: [], taps: 0 };
   watch(phone, page);

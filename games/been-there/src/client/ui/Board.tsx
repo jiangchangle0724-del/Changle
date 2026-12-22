@@ -854,7 +854,7 @@ export function Board({
 
 /** The end of the game: how close the view comes to the winner, how far round it goes each way (degrees)
  * and how long there and back takes (ms); the fireworks, one lot every so often, so many in all. */
-const FINALE = { zoom: 2.7, swing: 16, ms: 18_000, fireEvery: 2600, fires: 7 };
+const FINALE = { zoom: 3.5, swing: 16, ms: 18_000, fireEvery: 2600, fires: 7 };
 /** A dance with no end to it. */
 const ALWAYS: DanceView = { seat: 0, at: 0, count: 0, ms: 1e12, short: false, auto: null };
 
