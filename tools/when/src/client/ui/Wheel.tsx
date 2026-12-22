@@ -39,16 +39,19 @@ export function Wheel({ at, onPick }: { at: Activity; onPick: (activity: Activit
     const dish = box.current!.querySelector<HTMLElement>(".wheel-dish")!.offsetWidth;
     const whole = getComputedStyle(box.current!).getPropertyValue("--wheel-whole").trim() === "1";
     const r = top.offsetWidth / 2 - (whole ? 4 : 10);
-    return { r, step: whole ? 360 / N : (2 * Math.asin((APART * dish) / 2 / r) * 180) / Math.PI, x: top.offsetLeft + top.offsetWidth / 2, y: top.offsetTop + top.offsetWidth / 2, whole };
+    return { r, step: whole ? 360 / N : (2 * Math.asin((APART * dish) / 2 / r) * 180) / Math.PI, x: top.offsetLeft + top.offsetWidth / 2, y: top.offsetTop + top.offsetWidth / 2, whole, dish, h: box.current!.offsetHeight };
   };
   /** measured once: only the window's size changes it */
   const sized = useRef<ReturnType<typeof measure> | null>(null);
   const shape = () => (sized.current ??= measure());
   const place = () => {
-    const { r, step, whole } = shape();
+    const { r, step, whole, y, dish, h } = shape();
     for (const [k, el] of dishes.current) {
       const off = k - pos.current;
       const near = Math.max(0, 1 - Math.abs(off));
+      // far enough round to be cut off by the bottom of the wheel: gone before it is
+      const foot = y - r * Math.cos((off * step * Math.PI) / 180) + dish / 2;
+      el.style.opacity = whole || foot < h - 18 ? "" : String(Math.max(0, (h - 4 - foot) / 14));
       el.style.transform = `rotate(${off * step}deg) translateY(${-r}px) scale(${1 + (whole ? 0.2 : 0.32) * near})`;
       el.style.zIndex = String(10 - Math.round(Math.abs(off)));
       el.style.visibility = !whole && Math.abs(off) * step > 80 ? "hidden" : "";

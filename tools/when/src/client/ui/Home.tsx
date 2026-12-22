@@ -181,7 +181,7 @@ export function Home() {
           </ul>
         </nav>
       )}
-      <div class="home-turn">
+      <div class="home-turn" data-offer={offered && touched.current ? "" : undefined}>
         <h1 class="home-ask">{t("homeAsk")}</h1>
         <Wheel at={activity} onPick={onPick} />
         <div class="home-name">

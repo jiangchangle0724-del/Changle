@@ -2,25 +2,40 @@
    with the dishes standing round its rim. On a wide screen the whole table is in view. */
 .home {
   --wheel-whole: 0;
+  /* the title and the top of the days lie on the wheel, which goes on under them: the dishes at the
+     sides stand lower than the one in front, and are whole */
+  --name: 56px;
+  --under: 0px;
+  /* the days fade out under the button's part, not off at an edge */
+  --fade: 22px;
   max-width: none;
 }
-/* the amber runs to the window's edges whatever the page's width, and its parts overlap by a hair:
-   a seam between two of them would show */
-.home-name,
+@media (min-width: 440px) {
+  .home {
+    --under: 52px;
+  }
+}
+.home-turn[data-offer] {
+  --name: 104px;
+}
+/* the amber runs to the window's edges, and its parts overlap by a hair: a seam between two of them would show */
 .home-table,
 .home-go {
   position: relative;
   z-index: 1;
-  margin-top: -1px;
-  background: var(--table);
-  box-shadow: 0 0 0 100vmax var(--table);
-  clip-path: inset(0 -100vmax);
+  margin: -1px calc(var(--gutter) * -1) 0;
 }
 .home-name {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   align-self: stretch;
+  pointer-events: none;
+}
+.home-name > * {
+  pointer-events: auto;
 }
 .home-turn {
   position: relative;
@@ -100,7 +115,8 @@
   position: relative;
   z-index: 1;
   align-self: stretch;
-  height: 172px;
+  height: calc(172px + var(--name) + var(--under));
+  margin-bottom: calc((var(--name) + var(--under)) * -1);
   overflow: hidden;
   cursor: grab;
   touch-action: pan-y pinch-zoom;
@@ -223,7 +239,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-top: var(--space-4);
+  padding: var(--space-4) var(--gutter) var(--fade);
+  background: linear-gradient(transparent var(--under), var(--table) var(--under));
 }
 .picks {
   display: flex;
@@ -333,7 +350,9 @@
   flex-direction: column;
   justify-content: flex-end;
   gap: 10px;
-  padding: var(--space-4) 0 calc(var(--safe-bottom) + var(--space-3));
+  margin-top: calc(var(--fade) * -1 - 1px);
+  padding: calc(var(--fade) + 4px) var(--gutter) calc(var(--safe-bottom) + var(--space-3));
+  background: linear-gradient(transparent, var(--table) var(--fade));
 }
 .steps {
   display: flex;
@@ -397,7 +416,7 @@
   .wheel {
     --dish: 128px;
     --table-r: 78vw;
-    height: 236px;
+    height: calc(236px + var(--name) + var(--under));
   }
   .wheel-top {
     top: 78px;
@@ -407,7 +426,7 @@
   }
   .home-go {
     justify-content: flex-start;
-    padding-top: var(--space-8);
+    padding-top: calc(var(--fade) + var(--space-6));
   }
   .home-go .btn-block {
     align-self: center;
@@ -444,6 +463,7 @@
     align-self: center;
     width: calc(var(--table-r) * 2 + var(--dish) + 24px);
     height: calc(var(--table-r) * 2 + var(--dish) + 24px);
+    margin: 0;
     overflow: visible;
   }
   .wheel-top {
@@ -464,15 +484,14 @@
   .home-name .what {
     font-size: var(--text-2xl);
   }
-  .home-name,
   .home-table,
   .home-go {
+    margin: 0;
     background: none;
-    box-shadow: none;
-    clip-path: none;
   }
   .home-table {
     grid-area: 4 / 2 / 5 / 3;
+    padding: var(--space-4) 0 0;
   }
   .home-when {
     position: static;
