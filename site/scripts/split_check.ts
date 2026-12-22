@@ -6804,6 +6804,37 @@ async function beginning() {
   const axe = await new AxeBuilder({ page: pa }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   ok(!axe.violations.length, `axe finds nothing on it (${axe.violations.map((v) => v.id).join()})`);
   await pa.screenshot({ path: join(out, "begin-same.png") });
+
+  // and wherever someone is added later: in 记一笔, and among the members
+  for (const who of ["阿丙", "Mary Ann", "小己"]) await sheet.locator(".split-party li", { hasText: who }).getByRole("button").click();
+  await sheet.locator("input").nth(0).fill("周五火锅");
+  await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+  await pastInvite(pa);
+  await button(pa, "addExpense").click();
+  await type(pa, "90");
+  await pa.locator(".split-cell", { hasText: t("addOne") }).click();
+  await known.first().waitFor();
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "begin-expense.png") });
+  await known.filter({ hasText: "Mary Ann" }).click();
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  const latest = async () => (await keptBy(pa)).held.find((h) => h.server.name === "周五火锅")!;
+  const inIt = async () => {
+    await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.waiting.length === 0)`);
+    return (await latest()).server.members.map((m) => m.name).join("|");
+  };
+  ok((await inIt()) === "Check|阿乙|阿甲|Mary Ann", `记一笔, 加人: Mary Ann from the other ledger, in it and in on the expense (${await inIt()})`);
+  await pa.getByRole("button", { name: t("more"), exact: true }).click();
+  await sheet.getByRole("button", { name: re(t("members")) }).click();
+  await sheet.locator("#split-add-person").waitFor();
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "begin-members.png") });
+  await sheet.locator("#split-add-person").fill("小庚、小辛");
+  await sheet.locator("#split-add-person").press("Enter");
+  await known.filter({ hasText: "小己" }).click();
+  ok((await inIt()) === "Check|阿乙|阿甲|Mary Ann|小庚|小辛|小己", `成员: two typed at once, and one tapped (${await inIt()})`);
   await a.close();
 }
 

@@ -5,8 +5,8 @@
  * have shared ledgers with are a tap away (familiar.ts), and anyone can come in by the link later and
  * say their own name. The currency is the one most ledgers settle in until it is changed.
  */
-import { ChevronDown, Users } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
 import type { Lang } from "../i18n";
@@ -19,17 +19,18 @@ import { Pill } from "../ui/Pill";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
 import { MAX_MEMBERS } from "./core";
-import { familiar, namesIn } from "./familiar";
+import { freshNames } from "./familiar";
 import { PickFriends } from "./Friends";
 import { currencyName } from "./format";
 import { justStarted, pickFriends } from "./invites";
 import { enterGoesTo } from "./keys";
+import { Known } from "./Known";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
 import { keepInSight } from "./parts";
 import { markOf, TONES } from "./people";
 import type { Person } from "./shape";
-import { newId, useSaved } from "./store";
-import { listed, openLedger, record } from "./syncing";
+import { newId } from "./store";
+import { openLedger, record } from "./syncing";
 import { turn } from "./turns";
 import { NAME_IDEAS, say } from "./words";
 import { WorldPicture, WorldStrip } from "./World";
@@ -100,32 +101,28 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
   const elseField = useRef<HTMLInputElement>(null);
 
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-  const isIn = (name: string, among: Other[]) => same(name, tidy(me, NAME_MAX)) || among.some((o) => same(o.name, name));
+  const here = [tidy(me, NAME_MAX), ...others.map((o) => o.name)].filter(Boolean);
   const room = MAX_MEMBERS - 1 - others.length;
-  /** the names typed that are nobody's here yet, each once, as many as there is room for */
-  const freshOf = (text: string) => namesIn(text).reduce<Other[]>((list, name) => (isIn(name, [...others, ...list]) || list.length >= room ? list : [...list, { name }]), []);
-  const typed = namesIn(next);
-  const fresh = freshOf(next);
+  const fresh = freshNames(next, here, room);
+  const clashing = others.some((o) => same(o.name, tidy(me, NAME_MAX)));
   const full = room <= 0;
-  const taken = !full && ((typed.length > 0 && !fresh.length) || others.some((o) => same(o.name, tidy(me, NAME_MAX))));
-  const add = (names: Other[]) => {
-    if (!names.length) return;
+  const taken = clashing || (!full && !fresh.length && !!tidy(next, NAME_MAX));
+  const add = (people: Other[]) => {
+    if (!people.length) return;
     haptic(8);
-    setOthers([...others, ...names]);
+    setOthers([...others, ...people]);
     setNext("");
     if (elseField.current) keepInSight(elseField.current);
   };
   // (a comma after a name puts it in the box, as it does in a letter's address)
-  const type = (text: string) => (/[,，、;；]\s*$/.test(text) && freshOf(text).length ? add(freshOf(text)) : setNext(text));
+  const type = (text: string) => {
+    const names = /[,，、;；]\s*$/.test(text) ? freshNames(text, here, room) : [];
+    if (names.length) add(names.map((n) => ({ name: n })));
+    else setNext(text);
+  };
   // a name typed but not added yet still counts: people forget the Add button
-  const everyoneElse: Other[] = [...others, ...fresh];
-  const ready = !!tidy(name, LEDGER_NAME_MAX) && !!tidy(me, NAME_MAX) && !everyoneElse.some((o) => same(o.name, tidy(me, NAME_MAX)));
-  // whoever you have shared ledgers with, less those already in this one
-  const saved = useSaved();
-  const account = user?.id ?? null;
-  const before = useMemo(() => familiar(saved.ledgers.flatMap((ledger, i) => (listed(saved.held[i], account) ? [{ ledger, me: saved.me[ledger.id] }] : [])), known), [saved, account, known]);
-  const offered = before.people.filter((n) => !isIn(n, others));
-  const table = freshOf(before.last.join(","));
+  const everyoneElse: Other[] = [...others, ...fresh.map((n) => ({ name: n }))];
+  const ready = !!tidy(name, LEDGER_NAME_MAX) && !!tidy(me, NAME_MAX) && !clashing;
   const friends = new Set(others.flatMap((o) => (o.friend ? [o.friend.id] : [])));
   /** A friend picked, or picked again to take back. A name typed that is theirs becomes them; one that is someone else's here can't be had twice. */
   const pick = (friend: Person) => {
@@ -201,7 +198,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              add(fresh);
+              add(fresh.map((n) => ({ name: n })));
             }}
           >
             <label htmlFor="split-who-else" className="field-label">
@@ -238,25 +235,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
               </div>
             </div>
           </form>
-          {/* the people you have shared ledgers with, a tap away: everyone from the last one at once, or one by one */}
-          {(offered.length > 0 || table.length > 1) && !full && (
-            <div className="split-known" role="group" aria-label={say(lang, "knownPeople")}>
-              {table.length > 1 && (
-                <button type="button" className="split-known-one is-table" onClick={() => add(table)}>
-                  <Users aria-hidden="true" />
-                  {say(lang, "sameTable")}
-                </button>
-              )}
-              {offered.map((n) => (
-                <button key={n} type="button" className="split-known-one" onClick={() => add([{ name: n }])}>
-                  <span className="split-face" aria-hidden="true">
-                    {markOf(n)}
-                  </span>
-                  {n}
-                </button>
-              ))}
-            </div>
-          )}
+          <Known table here={here} room={room} onAdd={(names) => add(names.map((n) => ({ name: n })))} lang={lang} />
           <p className="split-note" id="split-who-else-note" role="status">
             {taken ? say(lang, "nameTaken") : full ? say(lang, "full", { n: MAX_MEMBERS }) : say(lang, "moreLater")}
           </p>

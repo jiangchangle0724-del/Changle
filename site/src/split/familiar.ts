@@ -49,3 +49,11 @@ export function namesIn(text: string): string[] {
     .map((name) => tidy(name, NAME_MAX))
     .filter(Boolean);
 }
+
+/** The names typed that are nobody's here yet, each once, as many as there is room for. */
+export function freshNames(text: string, here: string[], room: number): string[] {
+  const taken = new Set(here.map(plain));
+  return namesIn(text)
+    .filter((name) => !taken.has(plain(name)) && !!taken.add(plain(name)))
+    .slice(0, Math.max(0, room));
+}
