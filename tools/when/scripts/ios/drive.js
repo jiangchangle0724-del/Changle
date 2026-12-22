@@ -8,6 +8,8 @@
   const kept = (name, value) => (value === undefined ? JSON.parse(sessionStorage.getItem(`drive.${name}`) ?? "null") : sessionStorage.setItem(`drive.${name}`, JSON.stringify(value)));
   if (asked) kept("speed", Number(asked)), kept("step", 0), kept("notes", []), kept("left", null);
   if (kept("step") === null) return;
+  // slowed down, the sheet that waits for a new gathering's dish to land would come before it has
+  if (kept("speed") !== 1) for (const name of Object.keys(sessionStorage)) if (name.startsWith("when.fresh.")) sessionStorage.removeItem(name);
   const note = (what) => kept("notes", [...kept("notes"), what]);
   addEventListener("error", (e) => note({ error: `${e.message} (${location.pathname})` }));
   addEventListener("unhandledrejection", (e) => note({ error: `${e.reason?.stack ?? e.reason} (${location.pathname})` }));
@@ -64,7 +66,12 @@
   const STEPS = [
     async () => (await there(".home .wheel"), await wait(2000), await leave(() => q(".home-go .btn").click())),
     // its page: the sheet to send it on, then the list on the home page
-    async () => (await there(".sheet .sheet-head"), await wait(1800), await tap(".sheet .sheet-head .icon-btn"), await wait(900), await back()),
+    async () => {
+      if (kept("speed") === 1) await there(".sheet .sheet-head"), await wait(1800), await tap(".sheet .sheet-head .icon-btn");
+      await there(".grid .cell");
+      await wait(900);
+      await back();
+    },
     first,
     async () => {
       await there(".grid .cell");
