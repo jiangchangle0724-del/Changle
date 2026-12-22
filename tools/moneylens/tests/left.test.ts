@@ -164,12 +164,22 @@ test("the calendar: its days match findRecurring and the pay; the balance from t
   for (const d of plan.days) for (const i of d.items) if (i.kind === "bill" && !i.landed) assert.ok(recurring.some((r) => r.merchant === i.name), i.name);
   // November 30th: 350,000; December 1st's pay; rent on the 12th takes it below zero until the 15th's pay
   assert.equal(plan.account?.id, chequing);
+  assert.equal(plan.account?.known, "2026-12-10", "known as far as the lines reach, projected after them");
   assert.equal(plan.days[0]!.balance, 350000 + 200000);
   assert.equal(plan.days[11]!.balance, 550000 - 300000);
   assert.deepEqual(plan.low, []);
   const [january] = monthPlan(store, today, "2027-01", data);
   assert.deepEqual(january!.days.filter((d) => d.items.length).map((d) => d.day), ["2027-01-01", "2027-01-05", "2027-01-12", "2027-01-15", "2027-01-20"]);
   assert.ok(january!.days.every((d) => typeof d.balance === "number"), "next month's balance is projected too");
+  assert.equal(january!.account?.known, "2026-12-31", "and none of it is known");
+  // a month gone by, as its statement and lines have it: 450,000, the rent on the 12th, the pay on the 13th
+  const [november] = monthPlan(store, today, "2026-11", data);
+  assert.deepEqual([0, 10, 11, 12, 29].map((i) => november!.days[i]!.balance), [450000, 450000, 150000, 350000, 350000]);
+  assert.deepEqual([november!.account?.known, november!.low], ["2026-11-30", []]);
+  // before the first line nothing is known, and nothing is said
+  const [august] = monthPlan(store, today, "2026-08", data);
+  assert.equal(august!.account, undefined);
+  assert.ok(august!.days.every((d) => d.balance === undefined));
   // from 50,000 on November 30th: the rent on the 12th is more than is there until the 15th's pay
   const low = await household(today, { opening: -250000 });
   assert.deepEqual(monthPlan(low.store, today, "2026-12")[0]!.low, ["2026-12-12", "2026-12-13", "2026-12-14"]);

@@ -15,9 +15,9 @@ import { add, exponentOf, total } from "../core/money";
 import { findRecurring, type Charge, type Recurring, type Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
-import { netWorth } from "./balances";
+import { historyOf, netWorth } from "./balances";
 import { goalsOf, progressOf } from "./goals";
-import { accounts, txns } from "./ledger";
+import { accounts, imports, storedTxns, txns } from "./ledger";
 import { onceFor } from "./once";
 import { overviewData } from "./overview";
 import { inUse, reachOf } from "./reach";
@@ -258,23 +258,24 @@ export function leftToSpend(store: Store, today: Day, data: Data = leftData(stor
 
 export const isLeft = (x: Left | NoLeft): x is Left => !("missing" in x);
 
-/** One day in the calendar: what lands on it, and the account's balance at its end when it is projected. */
+/** One day in the calendar: what lands on it, and the account's balance at its end where it is known or projected. */
 export type PlanDay = { day: Day; items: Due[]; balance?: number };
 export type Plan = {
   currency: string;
   month: string;
   through: Day;
   days: PlanDay[];
-  /** The account whose balance is projected: the one most pay lands in, with a known balance. */
-  account?: { id: string; name: string };
+  /** The account whose balance is told, the one most pay lands in: known to the end of the day `known`, projected after it. */
+  account?: { id: string; name: string; known: Day };
   /** The days its projected balance is below zero. */
   low: Day[];
 };
 
 /**
  * A month's calendar in each currency: the pay and the bills on each day (in the lines up to `through`, expected
- * after it), and, for this month and the next, the balance of the account most pay lands in, from its known balance
- * (C63) with what lands on it after that.
+ * after it), and the balance of the account most pay lands in: on the days gone by as its statements and lines have it
+ * (C63: a day they do not reach has none), and, for this month and the next, from its last known balance with the pay
+ * and the bills that land on it after that. Nothing else is guessed: everyday spending is not in it.
  */
 export function monthPlan(store: Store, today: Day, month: string, data: Data = leftData(store, today)): Plan[] {
   const first = `${month}-01`, end = addDays(addMonths(first, 1), -1);
@@ -295,6 +296,15 @@ export function monthPlan(store: Store, today: Day, month: string, data: Data = 
     for (const p of pays) if (held.get(p.account)?.kind !== "credit") paid.set(p.account, (paid.get(p.account) ?? 0) + p.typical);
     const main = [...paid].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
     const known = main ? holdings.find((h) => h.account.id === main)?.today : null;
+    if (main && first <= today) {
+      const history = historyOf(held.get(main)!, imports(store).filter((r) => r.account === main), storedTxns(store).filter((l) => l.account === main));
+      for (const at of days) {
+        const balance = at.day <= today ? history.on(at.day) : null;
+        if (!balance) continue;
+        at.balance = balance.amount;
+        plan.account = { id: main, name: held.get(main)!.name, known: at.day };
+      }
+    }
     if (ahead && main && known) {
       // from the balance a statement states (its anchor): the account's own lines after it, then what is still to come
       // after the last of them (else what has landed and what was expected would both be counted)
@@ -309,12 +319,13 @@ export function monthPlan(store: Store, today: Day, month: string, data: Data = 
       for (const d of items(addDays(from, 1), end)) if (!d.landed && d.account === main && d.day > seen) move(d.day, d.kind === "pay" ? d.amount : -d.amount);
       for (let day = addDays(from, 1); day <= end; day = addDays(day, 1)) {
         balance = add(balance, moves.get(day) ?? 0);
-        if (day < first) continue;
+        // (a day the records reach is told as they have it: a late bill is still to come after them, not in the past)
+        if (day < first || (plan.account && day <= plan.account.known)) continue;
         const at = days[daysBetween(first, day)]!;
         at.balance = balance;
         if (balance < 0) plan.low.push(day);
       }
-      plan.account = { id: main, name: held.get(main)!.name };
+      plan.account ??= { id: main, name: held.get(main)!.name, known: addDays(first, -1) };
     }
     out.push(plan);
   }
