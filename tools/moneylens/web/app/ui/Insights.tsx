@@ -1,8 +1,8 @@
 // The findings, their wording and actions load together once the home has painted: a sentence each, the most telling
-// three first. A tick puts one away for the month, and the next takes its place; "all" shows the rest, and how to stop
-// a kind of them or have it back.
+// three first. A tick puts one away for the month: a line says so in its place, with a way to have it back or to stop
+// that kind of finding, and the next one moves up. "All" shows the rest, and the kinds that were stopped.
 import { useId, useMemo, useRef, useState } from "preact/hooks";
-import { dismissInsight, insightsOf, restoreKind, visibleInsights, type Insight } from "../../../src/app/insights";
+import { dismissInsight, insightsOf, restoreInsight, restoreKind, visibleInsights, type Insight } from "../../../src/app/insights";
 import { shownName } from "../../../src/app/names";
 import type { Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
@@ -38,24 +38,6 @@ export function insightText(i: Insight, categoryText: (id: string | null) => str
   }
 }
 
-/** Two amounts side by side as bars, each named: what an insight sets against what. */
-export function Pair({ a, b, aName, bName, tone }: { a: number; b: number; aName: string; bName: string; tone: string }) {
-  const top = Math.max(a, b, 1);
-  return (
-    <div class="insight-pair" aria-hidden="true">
-      {[[aName, a, "is-a"], [bName, b, "is-b"]].map(([name, amount, which]) => (
-        <span key={which as string} class={`insight-pair-row ${which} ${tone}`}>
-          <span>{name}</span>
-          <svg viewBox="0 0 100 6" preserveAspectRatio="none" focusable="false">
-            <rect class="insight-pair-track" x={0} y={0} width={100} height={6} />
-            <rect class="insight-pair-fill" x={0} y={0} width={Math.max(2, ((amount as number) / top) * 100)} height={6} />
-          </svg>
-        </span>
-      ))}
-    </div>
-  );
-}
-
 /** The amounts in a sentence, set apart from its words. */
 const amounts = (text: string) => text.split(/(-?(?:US|CA)?[$€£¥][\d,]+(?:\.\d+)?)/).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part);
 
@@ -70,6 +52,8 @@ export function Noticed({ store, today, own, categoryText, many, open }: {
   many: boolean; open: (item: Insight) => void;
 }) {
   const [all, expand] = useState(false);
+  // the one just put away, and where it stood
+  const [gone, setGone] = useState<{ item: Insight; at: number } | null>(null);
   const [sync, setSync] = useState<Sync>("done");
   const [refused, setRefused] = useState(false);
   const revision = useRef(0);
@@ -81,20 +65,21 @@ export function Noticed({ store, today, own, categoryText, many, open }: {
   const found = useMemo(() => insightsOf(store, today), [store, today, store.changes]);
   const { visible, muted } = visibleInsights(store, found);
   const shown = all ? visible : visible.slice(0, FIRST);
-  useFlip(list, shown.map((i) => i.id).join());
+  useFlip(list, shown.map((i) => i.id).join() + (gone?.item.id ?? ""));
   if (!found.length && !muted.length && sync === "done") return null;
 
   // A choice updates the rows immediately. Follow the same flush/sync path as a
   // home edit, using only the memory room in the demo. Ignore stale completions.
-  const save = async (ok: boolean, index: number) => {
+  const save = async (ok: boolean, index: number, away: typeof gone = null) => {
     setRefused(!ok);
     if (!ok) return;
+    setGone(away);
     const version = ++revision.current;
     redraw(version);
     setSync("working");
     requestAnimationFrame(() => {
-      const next = section.current?.querySelectorAll<HTMLButtonElement>(".insight-pick");
-      (next?.[index] ?? toggle.current)?.focus({ preventScroll: true });
+      const next = section.current?.querySelectorAll<HTMLButtonElement>(away ? ".insight-back" : ".insight-pick");
+      (next?.[away ? 0 : index] ?? toggle.current)?.focus({ preventScroll: true });
     });
     try {
       await store.flush();
@@ -117,14 +102,19 @@ export function Noticed({ store, today, own, categoryText, many, open }: {
         <span class="insight-words" id={id}>{amounts(insightText(i, categoryText, today, own))}{many && ` · ${i.currency}`}</span>
       </button>
       <button type="button" class="insight-dismiss" aria-label={t("insightDismiss")} aria-describedby={monthHint + " " + id}
-        onClick={() => void save(dismissInsight(store, i, "month"), index)}><IconCheck /></button>
-      {all && <button type="button" class="insight-mute" aria-describedby={id} onClick={() => void save(dismissInsight(store, i, "kind"), index)}>{t("insightMute")}</button>}
+        onClick={() => void save(dismissInsight(store, i, "month"), index, { item: i, at: index })}><IconCheck /></button>
     </li>;
   };
+  const rows = shown.map(row);
+  if (gone) rows.splice(Math.min(gone.at, rows.length), 0, <li class="insight-gone" key="gone" data-key="gone">
+    <span role="status">{t("insightGone")}</span>
+    <button type="button" class="insight-back" onClick={() => void save(restoreInsight(store, gone.item), gone.at)}>{t("insightBack")}</button>
+    <button type="button" class="insight-mute" onClick={() => void save(restoreInsight(store, gone.item) && dismissInsight(store, gone.item, "kind"), gone.at)}>{t("insightMute")}</button>
+  </li>);
   return <section class="panel dashboard-insights" ref={section} aria-labelledby="dashboard-insights">
     <div class="panel-head">
       <h2 class="sub" id="dashboard-insights">{t("dashInsights")}</h2>
-      {(visible.length > FIRST || muted.length > 0 || all) && <button type="button" ref={toggle} class="more-link insight-all" aria-expanded={all} onClick={() => expand(!all)}>
+      {(visible.length > FIRST || muted.length > 0 || all) && <button type="button" ref={toggle} class="more-link insight-all" aria-expanded={all} onClick={() => (expand(!all), setGone(null))}>
         {t(all ? "insightFewer" : visible.length ? "insightAll" : "insightMuted", { n: visible.length })}
       </button>}
     </div>
@@ -132,8 +122,8 @@ export function Noticed({ store, today, own, categoryText, many, open }: {
     <span id={monthHint} class="sr-only">{t("insightDismissHint")}</span>
     {refused && <p role="alert">{t("notSavedTitle")}</p>}
     {sync !== "working" && sync !== "done" && <SyncLine sync={sync} />}
+    {rows.length > 0 && <ul class="insight-lines" ref={list} aria-labelledby="dashboard-insights">{rows}</ul>}
     {!visible.length && <p class="hint" role="status">{t("insightDone")}</p>}
-    {shown.length > 0 && <ul class={all ? "insight-lines insight-full" : "insight-lines"} ref={list} aria-labelledby="dashboard-insights">{shown.map(row)}</ul>}
     {all && muted.length > 0 && <section class="insight-muted" aria-labelledby="insight-muted">
       <h3 class="sub" id="insight-muted">{t("insightMuted")}</h3>
       <ul class="list">{muted.map((kind) => <li class="insight-top" key={kind}>

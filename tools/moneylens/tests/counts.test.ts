@@ -26,7 +26,7 @@ test("English picks use one only for 1, including 0, 2 and 21 as other", () => {
 test("two different counts in a string choose independently", () => {
   setLang("en");
   for (const n of [1, 2]) for (const m of [1, 2]) {
-    assert.equal(t("reviewStillRun", { n, days: m, from: "invented day" }), `${n} ${n === 1 ? "day" : "days"} with nothing spent; the longest run, ${m} ${m === 1 ? "day" : "days"} from invented day.`);
+    assert.equal(t("insightBoth", { n, near: m }), `Transactions has ${n} possible ${n === 1 ? "copy" : "copies"} and ${m} similar ${m === 1 ? "entry" : "entries"} to check this month.`);
   }
 });
 

@@ -100,11 +100,6 @@ export function dayText(day: Day, today: Day): string {
   return new Intl.DateTimeFormat("en-CA", { ...(year ? { year: "numeric" } : {}), month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-/** A budget at a glance (the home's rows): what is left, or how far over. How the days stand, its bar's mark says. */
-export function budgetBrief(p: Progress): string {
-  return p.state === "over" ? t("budgetsOver", { amount: amountText(-p.left, p.currency) }) : t("budgetsWithin", { left: amountText(p.left, p.currency) });
-}
-
 /** What a budget's line under its bar says: what is left, or how far over, in the person's own numbers. */
 export function budgetWords(p: Progress): string {
   const amount = (n: number): string => amountText(n, p.currency);
@@ -147,18 +142,6 @@ export function goalWords(p: GoalProgress, today: Day): string {
     case "past": return t("goalsPast", { day: dayText(p.by, today), left: amount(p.left) });
     case "plan": return t("goalsPlan", { day: dayText(p.by, today), left: amount(p.left), perMonth: amount(p.perMonth) });
   }
-}
-
-/** A goal's bar, for the home's list: how much is saved, with a quiet notch at each quarter of the way. */
-export function GoalMeter({ p }: { p: GoalProgress }) {
-  return (
-    <span class="budget-meter goal-meter" ref={useMeter<HTMLSpanElement>()} aria-hidden="true">
-      <svg class="budget-bar" viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
-        <rect class="goal-saved" x={0} y={0} width={goalShare(p)} height={8} />
-        {[25, 50, 75].map((at) => <line key={at} class="goal-step" x1={at} x2={at} y1={0} y2={8} />)}
-      </svg>
-    </span>
-  );
 }
 
 /**

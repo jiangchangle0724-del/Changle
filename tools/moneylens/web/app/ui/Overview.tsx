@@ -186,6 +186,11 @@ function MonthHero({ c, month, categoryText }: { c: CurrencyView; month: string;
     {at === null ? c.standing && <Story standing={c.standing} month={month} currency={c.currency} categoryText={categoryText} />
       : <p class="month-story">{diff !== null && differenceText(diff, c.currency)}</p>}
     {last > 0 && <MonthLine current={c.current} previous={before ? c.previous : []} month={month} currency={c.currency} at={at} onAt={setAt} />}
+    {/* (which line is which month, and what the one before had come to by the same day) */}
+    {last > 0 && then !== undefined && <p class="month-line-key">
+      <span class="month-line-key-now">{monthName(month)}</span>
+      <span class="month-line-key-then">{monthName(monthBefore(month))} {amountText(then, c.currency)}</span>
+    </p>}
     <dl class="overview-totals">
       <div><dt>{t("overviewIn")}</dt><dd>{amountText(c.totals.income, c.currency)}</dd></div>
       <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c.totals.net, c.currency)}</dd></div>

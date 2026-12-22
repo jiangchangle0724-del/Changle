@@ -1,6 +1,6 @@
 // The same home for the open vault and the invented demo (2026-12-21: one glance, then what to do about it). The month
 // leads: its figure, how it stands and the months before it. Then what there is to do, the accounts, what is left and
-// what lands next, where the month went, what the records show, and the budgets and goals. Everything is worked out
+// what lands next, where the month went, the budgets and goals, and what the records show. Everything is worked out
 // once (src/app/home.ts); choosing another month only draws again.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { reminderOf } from "../../../src/app/exports";
@@ -19,6 +19,7 @@ import { Spend, monthName } from "./charts";
 import { todayHere, useLang } from "./common";
 import { Chevron, MARK, Sign, Swatch } from "./glyphs";
 import type { LedgerPick } from "./ledger-shared";
+import { heldName } from "./MerchantName";
 import { dayText, useSpendBars } from "./meters";
 import { MonthCard } from "./MonthCard";
 import { Plans } from "./Plans";
@@ -127,7 +128,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   // what there is to do, the most pressing first
   const ready = home.statements.filter((s) => s.missing.length > 0 || s.behind);
   const readyOf = (s: StatementDue): string => {
-    const name = home.accounts.find((a) => a.id === s.account)?.name ?? "", day = dayText(s.missing[0] ?? s.last, today);
+    const name = heldName(home.accounts.find((a) => a.id === s.account)?.name ?? ""), day = dayText(s.missing[0] ?? s.last, today);
     return s.missing.length > 1 ? t("todoSince", { name, day, n: s.missing.length }) : `${name} ${day}`;
   };
   const due = review ? reviewDue(store, today) : null;
@@ -169,10 +170,11 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
         </button></h2>
         <Spend rows={shares} total={total} currency={currency} categoryText={categoryText} most={5} rest={() => overview(month)} open={spent ? (category) => spent({ month, currency, category }) : undefined} />
       </section>}
+      {home.lines > 0 && <Plans budgets={home.budgets} goals={home.goals} goalReady={home.goalReady} categoryText={categoryText} toBudgets={budgets} toGoals={goals} />}
+      {/* (last: they come once the home has painted, and grow when all of them are asked for, so nothing is under them) */}
       {(home.active || store.list("notice").some((n) => n.muted)) &&
         <Noticed store={store} today={today} own={home.own} categoryText={categoryText} many={many}
           open={(i) => i.kind === "copies" || !spent ? ledger(null) : spent(i.pick)} />}
-      {home.lines > 0 && <Plans budgets={home.budgets} goals={home.goals} goalReady={home.goalReady} categoryText={categoryText} toBudgets={budgets} toGoals={goals} />}
     </div>
   </div>;
 }

@@ -84,6 +84,34 @@
   to { clip-path: inset(0); }
 }
 
+.month-line-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.month-line-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.month-line-key-now::before,
+.month-line-key-then::before {
+  content: "";
+  width: var(--space-4);
+  border-radius: var(--r-pill);
+}
+.month-line-key-now::before {
+  height: 3px;
+  background: var(--cobalt);
+}
+.month-line-key-then::before {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--color-text-2) 0 3px, transparent 3px 6px);
+}
+
 /* ---------- the month as a calendar (pace.tsx, Rhythm): each day as deep as what it cost ---------- */
 .rhythm-svg,
 .rhythm-key {

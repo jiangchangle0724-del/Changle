@@ -3,9 +3,9 @@
 // only the common fields, buttons and notices.
 export function screenStyles(file: string): string[] {
   if (file === "Consent" || file === "PullSync") return [];
-  // (the month day by day, and the findings' cards, are drawn on two screens each)
+  // (the month day by day is drawn on both)
   if (file === "Overview") return ["Pace", "Overview"];
-  if (file === "Review") return ["Pace", "Insights", "Review"];
+  if (file === "Review") return ["Pace", "Review"];
   if (file === "Erase") return ["Stored"];
   if (file === "Privacy") return ["Stored", "Privacy"];
   return [file];

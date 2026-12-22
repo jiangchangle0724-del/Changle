@@ -8,6 +8,7 @@ import { t } from "../first-words";
 import { monthName } from "./charts";
 import { amountText, kindText, moneyText } from "./common";
 import { Chevron } from "./glyphs";
+import { heldName } from "./MerchantName";
 import { dayText } from "./meters";
 
 /** A card lifted out of the row: what the account's transactions show at their head while they are read. */
@@ -39,9 +40,10 @@ export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeA
       const figure = amountText(a.balance ?? a.spent, a.currency);
       const under = a.balance === null ? t("monthSpent", { month: monthName(a.month) }) : a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind);
       const due = a.due && (a.due.missing.length > 0 || a.due.behind);
+      const name = heldName(a.name);
       return <li key={a.id} class={`wallet-card ${cardClass(i)}`}>
-        <button type="button" class="wallet-card-face" onClick={() => open(a.id, { id: a.id, name: a.name, kind: a.kind, currency: a.currency, index: i, figure, said: under })}>
-          <span class="wallet-card-name">{a.name}</span>
+        <button type="button" class="wallet-card-face" onClick={() => open(a.id, { id: a.id, name, kind: a.kind, currency: a.currency, index: i, figure, said: under })}>
+          <span class="wallet-card-name">{name}</span>
           <span class="wallet-card-figure">{figure}</span>
           <span class="wallet-card-facts">{due ? <span class="wallet-card-due">{t("cardDue")}</span> : under}</span>
           <span class="sr-only">{t("homeAccountLines", { n: a.lines })}</span>

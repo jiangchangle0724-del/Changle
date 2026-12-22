@@ -5,6 +5,7 @@ import type { Goal, GoalProgress } from "../../../src/app/goals";
 import { t } from "../first-words";
 import { amountText } from "./common";
 import { signOf } from "./glyphs";
+import { heldName } from "./MerchantName";
 import { Dial, goalShare, percent } from "./meters";
 
 /** Budgets shown before the rest are left to their page (the ones over come first: `progressOf`). */
@@ -28,7 +29,7 @@ export function Plans({ budgets, goals, goalReady, categoryText, toBudgets, toGo
       </button></li>)}
       {goals.map(({ goal, p }) => <li key={goal.id}><button type="button" class={`plan goal-${p.state}`} onClick={toGoals}>
         <Dial share={goalShare(p)} tone="goal" sign={TARGET} />
-        <span class="plan-name">{goal.name}</span>
+        <span class="plan-name">{heldName(goal.name)}</span>
         <span class="plan-words">{p.state === "none" ? t("chartMissing") : p.state === "reached" ? t("goalsReached") : percent(p.saved, p.target)}</span>
         {p.state !== "none" && <span class="sr-only">{t("goalsSaved", { saved: amountText(p.saved, p.currency), target: amountText(p.target, p.currency) })}</span>}
       </button></li>)}

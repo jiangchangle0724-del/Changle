@@ -8,7 +8,7 @@ import { getLang, t } from "../first-words";
 import { amountText } from "./common";
 import { Chevron } from "./glyphs";
 import { Info } from "./Info";
-import { MerchantName } from "./MerchantName";
+import { heldName, MerchantName } from "./MerchantName";
 import { dayText } from "./meters";
 
 /** The most that is listed here; the calendar has all of it. */
@@ -45,7 +45,7 @@ function Sum({ left, today }: { left: Left; today: Day }) {
       {left.expected.map((d, i) => row(`in-${i}`, <>{t("leftIn")} · {dayText(d.day, today)} · <MerchantName name={d.name} /></>, d.amount))}
       {row("spent", t("leftSpent"), -left.spent)}
       {left.bills.map((d, i) => row(`bill-${i}`, <>{t("leftBill")} · {dayText(d.day, today)} · <MerchantName name={d.name} /></>, -d.amount))}
-      {left.goals.map((g) => row(`goal-${g.id}`, <>{t("leftGoal")} · {g.name}</>, -g.amount))}
+      {left.goals.map((g) => row(`goal-${g.id}`, <>{t("leftGoal")} · {heldName(g.name)}</>, -g.amount))}
       {row("left", t(left.left < 0 ? "leftOver" : "leftLabel"), left.left, true)}
     </dl>
     <p>{left.perDay !== null && left.left >= 0 ? t("leftDays", { amount: money(left.perDay), n: left.daysLeft }) : t("leftHowThrough", { day: dayText(left.through, today) })}</p>

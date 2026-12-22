@@ -107,8 +107,9 @@ function Months({ months, month, choose, currency, running }: { months: MonthSum
         </g>;
       })}
     </svg>
+    {/* (the name read out begins with the word that is seen: "Nov 2026", 2026年11月) */}
     <div class="months-row">{months.map((m) => <button type="button" key={m.month} aria-pressed={m.month === month} onClick={() => choose(m.month)}
-      aria-label={t("monthsOne", { month: monthText(m.month), amount: amountText(m.spending, currency) })}>
+      aria-label={t("monthsOne", { month: getLang() === "zh" ? monthText(m.month) : `${shortMonth(m.month)} ${m.month.slice(0, 4)}`, amount: amountText(m.spending, currency) })}>
       <span aria-hidden="true">{shortMonth(m.month)}</span>
     </button>)}</div>
   </div>;
