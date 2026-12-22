@@ -93,18 +93,6 @@
   .lang { min-height: 44px; min-width: 56px; border-radius: 999px; border: 2px solid rgba(42,31,58,.2); background: transparent; color: var(--card-ink); font-weight: 700; font-size: 14px; cursor: pointer; }
   .lang:focus-visible { outline: 3px solid var(--p3); outline-offset: 2px; }
   .bar .chip.btn { min-height: 44px; padding: 4px 14px; font-size: 13px; font-weight: 700; background: var(--panel); color: var(--ink); border: 0; }
-  .bar .summon { background: var(--warn); color: var(--card-ink); font-weight: 800; border: 0; border-radius: 999px; padding: 6px 16px; min-height: 44px; font-size: 14px; }
-  .bar .summon:disabled { opacity: .35; }
-
-  /* 道具（A9）：抓键上面一条道具键，按一下用；用了以后从左往右慢慢充满，满了才能再用 */
-  .itembtn { grid-column: 1 / -1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border-radius: 18px;
-    border: 3px solid var(--ink); background: rgba(255,246,233,.12); color: var(--ink); font-family: var(--font-display); font-weight: 800; font-size: 20px; touch-action: none; }
-  .itembtn .ic { font-size: 26px; line-height: 1; position: relative; }
-  .itembtn .nm { position: relative; }
-  .itembtn .fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--ready, 1) * 100%); background: rgba(255,246,233,.22); transition: width .25s linear; }
-  .itembtn:disabled { opacity: .6; border-style: dashed; }
-  .itembtn.on { border-color: var(--p3); background: rgba(142,197,232,.3); }
-  .itembtn:focus-visible { outline: 3px solid var(--p3); outline-offset: 2px; }
   .itemtip { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(50% + 40px); background: var(--warn); color: var(--card-ink); font-weight: 700; font-size: 14px;
     border-radius: 999px; padding: 8px 14px; pointer-events: none; opacity: 0; transition: opacity .2s; max-width: 70vw; text-align: center; }
   .itemtip.on { opacity: 1; }
@@ -122,7 +110,7 @@
   .iopt .nm { font-weight: 800; font-size: 16px; }
   .iopt .hint { font-size: 13px; opacity: .75; line-height: 1.45; }
   @media (min-width: 560px) { .ilist { grid-template-columns: 1fr 1fr 1fr; } .iopt { grid-template-columns: 1fr; text-align: center; } .iopt .ic { grid-row: auto; } }
-  @media (prefers-reduced-motion: reduce) { .itembtn .fill, .itemtip { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .itemtip { transition: none; } }
 
   /* 手柄当遥控：电视局里大厅、结算的时候，摇杆和抓键那块换成菜单（开始、选关、下一关……） */
   #menu { overflow: auto; padding: 0 max(12px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); min-height: 0; }
@@ -174,8 +162,12 @@
   .fs p { margin: 0; font-size: 13px; opacity: .75; line-height: 1.6; }
   .fs .btn { background: var(--card-ink); color: var(--ink); }
 
-  /* 手柄 */
-  #pad { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr; }
+  /* 整块画面：界面都在里面，大小按它算（cqw / cqh） */
+  #frame { position: fixed; inset: 0; overflow: hidden; container: frame / size; }
+  /* 手柄。玩的时候顶上那一条是 src/ui/hud.ts，摇杆和手套是 src/ui/thumb.ts；下面这一条（.bar）只在大厅和结算用 */
+  #pad { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; container-type: size; }
+  #pad:not(.touch) { background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--mine) 42%, #2c2148) 0%, #2c2148 58%, #1c1430 100%); }
+  body:is([data-phase="countdown"], [data-phase="playing"]) .bar { display: none; }
   .bar { display: flex; align-items: center; gap: 8px; padding: calc(6px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px)); font-size: 13px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
   .bar .me { display: inline-flex; align-items: center; gap: 8px; background: var(--mine); color: var(--card-ink); border-radius: 999px; padding: 4px 12px 4px 6px; font-weight: 700; }
   .bar .me .dot { width: 14px; height: 14px; border-radius: 50%; background: rgba(0,0,0,.25); }
@@ -195,12 +187,10 @@
     /* 小手机横着（iPhone SE 667 宽）：😀 加进来以后顶栏还是一行，键挨紧一点 */
     .bar { gap: 6px; }
     .bar .chip.btn { padding-inline: 10px; }
-    .bar .summon { padding-inline: 12px; }
     /* 放屁键（11-25）：直连时不写「直连」，省出 💨 的地方；名字太长截短 */
     .bar #path.direct { display: none; }
     .bar .me #meName { display: inline-block; max-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
-  /* 表情（11-25）：顶栏的 😀 打开一排，两行四个，挂在顶栏下面；点一句就收起来 */
   /* 成就（11-25）：谁解锁了什么，一条一条冒出来，3.6 秒没了 */
   .trophies { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); z-index: 26; display: grid; justify-items: start; gap: 8px; pointer-events: none; max-width: min(560px, calc(100vw - 32px)); }
   .trophy { background: var(--card); color: var(--card-ink); border-radius: 999px; font-weight: 800; box-shadow: 0 6px 18px rgba(0,0,0,.35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
@@ -220,7 +210,7 @@
   .achv .ok { font-weight: 900; font-size: 18px; text-align: center; }
   @media (min-width: 640px) { .achv-list { grid-template-columns: 1fr 1fr; } }
   /* 手机局：画面上冒在顶栏下面；电视局：拿到的人自己手机上的提示 */
-  .trophies { top: calc(60px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); }
+  .trophies { top: calc(64px + var(--st)); left: max(14px, var(--sl)); }
   .trophy { padding: 6px 14px; font-size: 14px; }
   .achv-dlg .achv-wrap { padding: 16px 18px 18px; display: grid; gap: 10px; }
   .achv-dlg h2 { font-family: var(--font-display); font-weight: 800; font-size: 20px; margin: 0; }
@@ -233,25 +223,6 @@
   /* 红包雨（11-26）的彩蛋键：金色，一眼看得到 */
   .btn.rainbtn, .mcard .row .btn.rainbtn { background: #f6c453; color: var(--card-ink); }
   .bar .chip.btn.emo { font-size: 18px; min-width: 44px; padding-inline: 0; justify-content: center; }
-  .emotes { position: fixed; left: 50%; transform: translateX(-50%); z-index: 30; display: grid; grid-template-columns: repeat(4, minmax(84px, 1fr)); gap: 8px;
-    padding: 10px; background: var(--card); color: var(--card-ink); border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35); width: max-content; max-width: calc(100vw - 24px); }
-  .emote { min-height: 48px; border: 0; border-radius: 14px; background: #fff; color: var(--card-ink); font-family: inherit; font-weight: 700; font-size: 16px; line-height: 1.2; padding: 6px 10px; cursor: pointer; }
-  .emote:active { transform: scale(.96); }
-  .emote.nope, .bar .emo.nope { animation: emote-nope .3s; }
-  @keyframes emote-nope { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-  @media (prefers-reduced-motion: reduce) { .emote:active { transform: none; } .emote.nope, .bar .emo.nope { animation: none; opacity: .6; } }
-  .zones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 max(12px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); min-height: 0; }
-  .stickzone { position: relative; border-radius: 22px; background: rgba(255,255,255,.06); border: 2px dashed rgba(255,255,255,.22); overflow: hidden; }
-  .stickzone .hint { position: absolute; inset: 0; padding: 16px; box-sizing: border-box; display: grid; place-items: center; font-size: 14px; color: var(--ink-soft); text-align: center; line-height: 1.5; pointer-events: none; }
-  .stick { position: absolute; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); pointer-events: none; }
-  .stick .knob { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.3); }
-  .grabs { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 10px; }
-  .grab { border-radius: 22px; border: 3px solid var(--glove-l); background: rgba(99,179,237,.14); color: var(--ink); font-family: var(--font-display); font-weight: 800; font-size: 26px; display: grid; place-items: center; line-height: 1.1; text-align: center; touch-action: none; }
-  .grab span, .grab small { display: block; }
-  .grab small { font-family: var(--font-body); font-weight: 500; font-size: 12px; opacity: .8; margin-top: 4px; }
-  .grab.r { border-color: var(--glove-r); background: rgba(246,173,85,.14); }
-  .grab.down { background: var(--glove-l); color: var(--card-ink); }
-  .grab.r.down { background: var(--glove-r); }
   .flash { position: fixed; inset: 0; background: var(--bad); opacity: 0; pointer-events: none; transition: opacity .25s; }
   .flash.on { opacity: .6; transition: none; }
   .turn { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); text-align: center; padding: 24px; font-size: 18px; line-height: 1.6; z-index: 5; }
@@ -260,7 +231,7 @@
   @media (prefers-reduced-motion: reduce) { .flash { transition: none; } }
 
   /* 手机局（body.viewing）：画面铺在后面，手柄缩到角上（src/pad/touch.css），上面一条半透明 */
-  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .vonly { display: none !important; }
   body.viewing .vonly { display: inline-flex !important; }
   body.viewing .bar { background: linear-gradient(rgba(16, 20, 40, .7), rgba(16, 20, 40, 0)); padding-bottom: 14px; }
@@ -271,13 +242,10 @@
     padding: 8px 16px; font-size: 14px; white-space: nowrap; pointer-events: none; }
   .vwait.bad { top: 50%; transform: translate(-50%, -50%); background: var(--bad); color: var(--card-ink); font-weight: 700; white-space: normal; text-align: center; max-width: calc(100vw - 48px); }
   /* 抢金元宝的比分（results.ts 的 renderGoldScore）：颜色点、截短的名字、局数 */
-  .gold-score { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .gold-score { gap: 10px; white-space: nowrap; }
   .gold-score .gs { display: inline-flex; align-items: center; gap: 4px; }
   .gold-score .gs i { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 2px rgba(0,0,0,.2); }
   .gold-score .gs .nm { max-width: 5.5em; overflow: hidden; text-overflow: ellipsis; }
-  .vcount { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
-  .vcount .count { font-family: var(--font-display); font-size: 96px; font-weight: 800; line-height: 1; text-align: center; text-shadow: 0 8px 30px rgba(0,0,0,.4); }
-  .vcount small { display: block; font-size: 18px; font-family: var(--font-body); font-weight: 700; margin-top: 8px; text-shadow: 0 2px 10px rgba(0,0,0,.4); }
   .vres { position: fixed; inset: 0; display: flex; overflow: auto; background: rgba(10, 12, 30, .55); padding: 12px max(12px, env(safe-area-inset-right, 0px)) 12px max(12px, env(safe-area-inset-left, 0px)); box-sizing: border-box; }
   .vres .card { max-width: 460px; padding: 16px 20px; }
   .vres h2 { font-family: var(--font-display); font-weight: 800; font-size: 22px; margin: 0; }
@@ -322,6 +290,7 @@
 </style>
 </head>
 <body>
+<div id="frame">
 <div id="join">
   <form class="card" id="joinForm">
     <div class="top"><h1>抓紧了 · Hang On</h1><button class="lang" id="langBtn" type="button">EN</button></div>
@@ -354,25 +323,11 @@
     <span class="chip" id="path">连接中</span>
     <button class="chip btn" id="lookBtn2" type="button" data-en="Look">样子</button>
     <button class="chip btn" id="itemBtn2" type="button" data-en="Item">道具</button>
-    <button class="chip btn emo" id="emoteBtn" type="button" aria-label="表情" data-en-label="Emotes">😀</button>
-    <button class="chip btn emo" id="fartBtn" type="button" aria-label="放屁" data-en-label="Toot">💨</button>
-    <button class="summon" id="summonBtn" type="button" disabled data-en="Summon">召唤队友</button>
-    <button class="chip btn back" id="backBtn" type="button" hidden data-en="Lobby">回大厅</button>
+    <button class="chip btn emo" id="emoteBtn2" type="button" aria-label="表情" data-en-label="Emotes">😀</button>
     <button class="chip btn back" id="tableBtn2" type="button" hidden data-en="Table">回桌上</button>
     <button class="chip btn" id="fsBtn" type="button" hidden data-en="Full screen">全屏</button>
     <button class="chip btn vonly" id="muteBtn" type="button" aria-pressed="false">🔊 声音</button>
     <span class="conn" id="conn">连接中…</span>
-  </div>
-  <div class="zones">
-    <div class="stickzone" id="stickzone">
-      <div class="hint"><span><span data-en="Hold and drag here">这边按住拖动</span><br><span data-en="= direction">= 方向</span></span></div>
-      <div class="stick" id="stick" hidden><div class="knob" id="knob"></div></div>
-    </div>
-    <div class="grabs">
-      <button class="itembtn" id="itemUse" type="button" hidden><span class="fill" aria-hidden="true"></span><span class="ic" id="itemUseIcon" aria-hidden="true">🧊</span><span class="nm" id="itemUseName">速冻</span></button>
-      <button class="grab" id="grabL" type="button" aria-label="左手抓" data-en-label="Left hand: grab"><span data-en="Left">左手</span><small data-en="hold = grab">按住 = 抓</small></button>
-      <button class="grab r" id="grabR" type="button" aria-label="右手抓" data-en-label="Right hand: grab"><span data-en="Right">右手</span><small data-en="hold = grab">按住 = 抓</small></button>
-    </div>
   </div>
   <!-- 手柄当遥控（电视局）：大厅里开局、选玩法、选关；结算时下一关、再来一次、回大厅。谁按都行 -->
   <div id="menu" hidden>
@@ -467,8 +422,7 @@
 <!-- 手机局：等开始、倒数、结算、横幅（src/pad/view.ts 管） -->
 <div class="vwait" id="vWait" hidden><span data-en="Waiting for the host to start">等房主开始</span> · <span id="vLevel"></span></div>
 <div class="vwait bad" id="vHost" hidden data-en="The host's phone dropped out. Waiting for it to come back…">房主的手机断线了，等它回来……</div>
-<div class="vwait" id="vGold" hidden title="抢元宝的比分" data-en-title="Gold score"><span id="vGoldIcon" aria-hidden="true">🪙 </span><span id="vGoldScore"></span></div>
-<div class="vcount" id="vCount" hidden><div class="count"><span id="vCountNum">3</span><small id="vCountLevel"></small></div></div>
+<div class="count" id="vCount" hidden><span class="n" id="vCountNum">3</span><b id="vCountLevel"></b></div>
 <div class="vres" id="vResults" hidden>
   <div class="card">
     <div class="res-a">
@@ -496,6 +450,7 @@
 <div class="flash" id="flash"></div>
 <div class="turn" id="turn" hidden><div><span data-en="Turn your phone sideways">把手机横过来</span><br><small data-en="Left thumb drags to aim, right thumb holds the two big buttons">左手拖方向，右手两个大键抓</small></div></div>
 
+</div>
 <script type="module" src="/src/pad/main.ts"></script>
 </body>
 </html>
