@@ -116,6 +116,10 @@ test("a TV on the wall: the free tables, and a number called comes up large and 
 test("opened from the shop's settings: what it's for, the address for the TV; and it fits a tablet and a phone", async ({ browser, request }) => {
   const slug = await hall(request);
   const page = await phone(browser, { session: SESSION.leader, viewport: { width: 820, height: 1180 } });
+  // (where a browser really fills the screen, its window can't be given another size: here it only says it has)
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.resolve();
+  });
   await page.goto(`/tuan/my/s/${slug}/booking`);
   await page.getByRole("link", { name: "店里的大屏" }).click();
   const intro = page.getByRole("dialog", { name: "店里的大屏" });
