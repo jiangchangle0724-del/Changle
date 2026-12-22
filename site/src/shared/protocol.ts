@@ -7,6 +7,7 @@ import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
+import type { Plan } from "./dj/plan";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { StraightFaceView } from "./straightface/types";
@@ -120,6 +121,8 @@ export type Fx =
   | "drop"
   | "ask"
   | "req"
+  /** 打碟's DJ 配歌: a player had the DJ pick tonight's list */
+  | "plan"
   | "pad"
   | "song"
   | "mix"
@@ -1069,6 +1072,8 @@ export type DjView = {
   /** 跨年 (shared/dj/midnight.ts, Dec 21): the songs wanted as the new year's first, the last midnight
    *  counted down to here, and whether the host has it on (left out by a server a moment behind) */
   first?: { list: FirstSong[]; done: string | null; on: boolean };
+  /** DJ 配歌 (shared/dj/plan.ts, Dec 21): what's left of the DJ's list for tonight, its name and who had it picked */
+  plan?: Plan | null;
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */

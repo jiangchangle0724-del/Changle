@@ -20,8 +20,10 @@ import type { Speaker } from "./speaker/speaker";
  * one its player sings (唱歌模式, Dec 2) calls them up, as a KTV host would, and the speaker's own
  * pick when the 歌单 ran out (Dec 2) says so.
  */
-export function announceText(name: string, zh: boolean, gift: { to?: string; bday?: true; sing?: true; auto?: true } = {}): string {
-  const { to, bday, sing, auto } = gift;
+export function announceText(name: string, zh: boolean, gift: { to?: string; bday?: true; sing?: true; auto?: true; plan?: true } = {}): string {
+  const { to, bday, sing, auto, plan } = gift;
+  // (DJ 配歌: one of the DJ's list for tonight)
+  if (plan) return zh ? "下面这首，DJ 给今晚配的" : "Next up, from the DJ's list for tonight";
   // (歌单空了自动续歌: the speaker's own pick)
   if (auto) return zh ? "下面这首，DJ 猜你们会喜欢" : "Next up, one the DJ thinks you'll like";
   if (zh) return `${sing ? `下面有请 ${name} 演唱` : `下面这首来自 ${name}`}${bday ? (to ? `，祝 ${to} 生日快乐` : "，一首生日歌") : to ? `，点给 ${to}` : ""}`;
