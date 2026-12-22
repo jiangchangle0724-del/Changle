@@ -27,6 +27,7 @@ import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
 import { amountOf, inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
@@ -1481,15 +1482,7 @@ const csvWords = (): CsvWords => ({
 
 /** Save the orders as a spreadsheet (CSV, which Excel, Numbers and Google Sheets open): "本周大米团 订单 2026-11-14.csv". */
 function download(page: MyOfferPage) {
-  const text = ordersCsv(page, page.orders, csvWords());
-  const title = page.offer.title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim().slice(0, 60);
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  link.download = `${title} ${t("csvFile")} ${vancouverClock(page.now).slice(0, 10)}.csv`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  saveCsv(`${page.offer.title.trim().slice(0, 60)} ${t("csvFile")} ${vancouverClock(page.now).slice(0, 10)}.csv`, ordersCsv(page, page.orders, csvWords()));
 }
 
 function changedLine(row: AmountChange): string {

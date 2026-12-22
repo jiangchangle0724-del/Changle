@@ -177,6 +177,7 @@ function shopLine(shop: MyShop): string {
   const shut = shutWord(shop);
   if (shut) return t(shut);
   if (fresh) return t("offerFresh", { n: fresh });
+  if (shop.booking?.wants) return t("doorWants", { n: shop.booking.wants });
   if (shop.booking?.fresh) return t("doorFresh", { n: shop.booking.fresh });
   if (shop.booking?.waiting) return t("doorWaiting", { n: shop.booking.waiting });
   return t("wbNoneWaiting");

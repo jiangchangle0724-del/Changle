@@ -365,7 +365,7 @@ function Floor({ shop, now }: { shop: MyShop; now: number }) {
         <IconNext size={18} />
       </a>
     );
-  const asks = [floor.fresh > 0 && t("doorFresh", { n: floor.fresh }), floor.waiting > 0 && t("doorWaiting", { n: floor.waiting })].filter((one): one is string => !!one);
+  const asks = [floor.wants > 0 && t("doorWants", { n: floor.wants }), floor.fresh > 0 && t("doorFresh", { n: floor.fresh }), floor.waiting > 0 && t("doorWaiting", { n: floor.waiting })].filter((one): one is string => !!one);
   const more = floor.today - floor.coming.length;
   return (
     <section class="floor" aria-labelledby="floor-title">

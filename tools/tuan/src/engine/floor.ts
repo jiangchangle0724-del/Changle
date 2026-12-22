@@ -108,6 +108,12 @@ export function floorOf(rows: readonly FloorRow[], by: ReportBy, now: number): F
   return { periods, total, before, kinds: [...kinds.values()].sort((a, b) => b.amount - a.amount || b.minutes - a.minutes || a.what.localeCompare(b.what)) };
 }
 
+/** What was brought to a shop's tables (桌码, T91): what it came to, and the things that made the most. */
+export interface FloorExtras {
+  amount: number;
+  things: { name: string; n: number; amount: number }[];
+}
+
 /** The periods as a spreadsheet's text: `headers` the period, how many times, the hours, the sales. */
 export const floorCsv = (floor: FloorReport, by: ReportBy, headers: readonly string[]): string =>
   csv(headers, floor.periods.map(({ day, n, minutes, amount }) => [by === "month" ? day.slice(0, 7) : day, String(n), String(Math.round(minutes / 6) / 10), moneyCell(amount)]));

@@ -118,6 +118,10 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
       const { Screen } = await import("./ui/Screen");
       return <Screen slug={id} query={query} />;
     }
+    case "codes": {
+      const { TableSetup } = await import("./ui/TableSetup");
+      return <TableSetup slug={id} />;
+    }
     case "customs": {
       const { Customs } = await import("./ui/CustomDesk");
       return <Customs slug={id} />;

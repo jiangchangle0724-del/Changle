@@ -23,6 +23,7 @@ export const MERCHANT_ROUTES = {
   bookings: "my/s/:shop/bookings",
   booking: "my/s/:shop/booking",
   screen: "my/s/:shop/screen",
+  codes: "my/s/:shop/codes",
   customs: "my/s/:shop/customs",
   custom: "my/s/:shop/customs/:custom",
   makes: "my/s/:shop/custom",

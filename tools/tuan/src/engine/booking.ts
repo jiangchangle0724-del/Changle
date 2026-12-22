@@ -327,6 +327,13 @@ export type BookingStatus = (typeof BOOKING_STATES)[number];
 /** Who put it on the board: the one who came, on the site; the shop, for someone who called; the shop, for someone who walked in. */
 export type BookingSource = "online" | "shop" | "walkin";
 
+/** Something brought to a table and on its bill (桌码, T91): its name and price as they were. */
+export interface Extra {
+  name: string;
+  price: number;
+  n: number;
+}
+
 export interface Booking {
   code: string;
   shopId: string;
@@ -355,6 +362,8 @@ export interface Booking {
   /** 计费 (T89), settled when it's closed: the minutes charged for by the shop's rule then, and what it came to (or what the shop wrote there); null: not closed, or closed before there were rules */
   billed?: number | null;
   amount?: number | null;
+  /** what else is on its bill */
+  extras?: Extra[];
   /** a cancelled one: the shop did it, not the one who booked */
   byShop: boolean;
   rev: number;
@@ -506,19 +515,61 @@ export function bookingPrice(kind: Priced & { minutes?: number | null; whole?: b
   return kind.whole || (kind.minutes !== null && kind.minutes !== undefined) ? priceAt(kind, at, rule) : sumOf(piecesOf(kind, at, charged(minutes, rule), rule));
 }
 
-/** 结台: how long they were there, in whole minutes; how many of them are charged for, in what pieces; and what that comes to: as it was settled when it was closed, else by the rule now. `amount` null: no price is said. */
-export function billOf(one: Pick<Booking, "price" | "rates" | "whole" | "at" | "hereAt" | "doneAt" | "billed" | "amount">, now: number, rule: BillRule): { minutes: number; billed: number; pieces: Piece[]; worked: number | null; amount: number | null } {
+// ---------- what else is on the bill (桌码, T91) ----------
+
+/** The most different things on one bill, and the most of each. */
+const EXTRAS_MAX = 60;
+export const EXTRA_MAX = 99;
+export const extrasSum = (extras: readonly Extra[] = []): number => extras.reduce((sum, one) => sum + one.price * one.n, 0);
+/** …as they're sent, or kept; null where they don't hold. */
+export function readExtras(input: unknown): Extra[] | null {
+  if (!Array.isArray(input) || input.length > EXTRAS_MAX) return null;
+  const out: Extra[] = [];
+  for (const one of input as unknown[]) {
+    const { name, price, n } = (one ?? {}) as Record<string, unknown>;
+    const said = cleanLine(name, MENU_NAME_MAX);
+    if (!said || !whole(price, 0, BOOKING_PRICE_MAX) || !whole(n, 1, EXTRA_MAX)) return null;
+    out.push({ name: said, price, n });
+  }
+  return out;
+}
+export const MENU_NAME_MAX = 30;
+/** …with some more of them, or some taken off again: the same thing at the same price is one line. */
+export function withExtras(had: readonly Extra[] = [], more: readonly Extra[], by: 1 | -1 = 1): Extra[] {
+  const out = had.map((one) => ({ ...one }));
+  for (const one of more) {
+    const same = out.find((other) => other.name === one.name && other.price === one.price);
+    if (same) same.n = Math.min(EXTRA_MAX, same.n + by * one.n);
+    else if (by > 0 && out.length < EXTRAS_MAX) out.push({ ...one });
+  }
+  return out.filter((one) => one.n > 0);
+}
+
+/** What one's bill says. */
+export interface Bill {
+  /** how long they were there, in whole minutes, and how many of them are charged for, in what pieces (none where the price is for the whole of it) */
+  minutes: number;
+  billed: number;
+  pieces: Piece[];
+  /** what the time comes to; null: no price is said */
+  time: number | null;
+  extras: number;
+  /** both together; null where there's nothing to add up */
+  worked: number | null;
+  /** …or what was really taken, as the shop wrote it when it was closed */
+  amount: number | null;
+}
+/** 结台: as it was settled when it was closed, else by the rule and the clock now. */
+export function billOf(one: Pick<Booking, "price" | "rates" | "whole" | "at" | "hereAt" | "doneAt" | "billed" | "amount" | "extras">, now: number, rule: BillRule): Bill {
   const from = one.hereAt ?? one.at;
   const minutes = Math.max(0, Math.round(((one.doneAt ?? now) - from) / MINUTE));
-  if (one.whole) {
-    const worked = priceAt(one, one.at, rule);
-    return { minutes, billed: minutes, pieces: [], worked, amount: one.amount ?? worked };
-  }
   // (closed before there were rules: to the minute)
-  const billed = one.doneAt === null ? charged(minutes, rule) : (one.billed ?? minutes);
-  const pieces = piecesOf(one, from, billed, rule);
-  const worked = one.price === null ? null : sumOf(pieces);
-  return { minutes, billed, pieces, worked, amount: one.amount ?? worked };
+  const billed = one.whole ? minutes : one.doneAt === null ? charged(minutes, rule) : (one.billed ?? minutes);
+  const pieces = one.whole ? [] : piecesOf(one, from, billed, rule);
+  const time = one.whole ? priceAt(one, one.at, rule) : one.price === null ? null : sumOf(pieces);
+  const extras = extrasSum(one.extras);
+  const worked = time === null && !one.extras?.length ? null : (time ?? 0) + extras;
+  return { minutes, billed, pieces, time, extras, worked, amount: one.amount ?? worked };
 }
 
 // ---------- a booking as it's sent ----------
@@ -617,12 +668,13 @@ export type BookingMove =
   | { do: "back" } // the last of those, taken back
   | { do: "place"; place: number } // 换台
   | { do: "until"; end: number } // 加时
-  | { do: "charge"; amount: number } // 改金额: what was taken for one that's closed, where that isn't what its time comes to
+  | { do: "charge"; amount: number } // 改金额: what was taken for one that's closed, where that isn't what it comes to
+  | { do: "extras"; extras: Extra[] } // 加东西: what else is on its bill, all of it
   | { do: "time"; at: number; minutes: number }; // 改时间, for someone who called
 
 export type MoveError = "bad" | "state" | "full" | "time";
 /** What a move changes. */
-export type BookingChange = Partial<Pick<Booking, "status" | "place" | "at" | "end" | "loose" | "hereAt" | "doneAt" | "billed" | "amount" | "byShop">>;
+export type BookingChange = Partial<Pick<Booking, "status" | "place" | "at" | "end" | "loose" | "hereAt" | "doneAt" | "billed" | "amount" | "extras" | "byShop">>;
 
 export function readMove(input: unknown): BookingMove | null {
   if (!input || typeof input !== "object") return null;
@@ -642,6 +694,10 @@ export function readMove(input: unknown): BookingMove | null {
       return typeof raw.end === "number" && Number.isSafeInteger(raw.end) ? { do: "until", end: raw.end } : null;
     case "charge":
       return whole(raw.amount, 0, BOOKING_PRICE_MAX) ? { do: "charge", amount: raw.amount } : null;
+    case "extras": {
+      const extras = readExtras(raw.extras);
+      return extras && { do: "extras", extras };
+    }
     case "time":
       return typeof raw.at === "number" && Number.isSafeInteger(raw.at) && whole(raw.minutes, 5, BOOKING_LENGTH_MAX) ? { do: "time", at: raw.at, minutes: raw.minutes } : null;
     default:
@@ -672,6 +728,9 @@ export function moveBooking(one: Booking, move: BookingMove, room: Room, held: r
     }
     case "charge":
       return one.status === "done" ? { amount: move.amount } : "state";
+    case "extras":
+      // (one closed already comes to something else with it)
+      return one.status === "here" ? { extras: move.extras } : one.status === "done" ? { extras: move.extras, amount: billOf({ ...one, extras: move.extras, amount: null }, now, rule).worked } : "state";
     case "noshow":
       return waiting ? { status: "noshow" } : "state";
     case "cancel":

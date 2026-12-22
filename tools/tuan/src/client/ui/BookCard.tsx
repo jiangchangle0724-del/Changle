@@ -21,6 +21,8 @@ import { brandStyle, IconClock, IconNext } from "./common";
 export const unitCount = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "unitDesk" : unit === "room" ? "unitRoom" : unit === "court" ? "unitCourt" : unit === "seat" ? "unitSeat" : "unitTable", { n });
 /** "1.5 小时", "45 minutes" */
 export const longText = (minutes: number): string => (minutes >= 60 && minutes % 30 === 0 ? t("longHours", { n: minutes / 60 }) : t("longMinutes", { n: minutes }));
+/** To the minute: "1 小时 24 分钟" */
+export const spanText = (minutes: number): string => (minutes < 60 ? t("longMinutes", { n: minutes }) : minutes % 60 ? `${t("longHours", { n: Math.floor(minutes / 60) })} ${t("longMinutes", { n: minutes % 60 })}` : t("longHours", { n: minutes / 60 }));
 /** About so long, as people say it: past an hour, to the next half. */
 export const aboutText = (minutes: number): string => longText(minutes < 60 ? minutes : Math.ceil(minutes / 30) * 30);
 /** "今天 19:00", "明天 14:00", "周六 12月26日 14:00" */

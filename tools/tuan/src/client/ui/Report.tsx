@@ -13,6 +13,7 @@ import { vancouverClock } from "../../engine/time";
 import { UNITS, type Source, type Unit } from "../../engine/types";
 import { getMyReport } from "../api";
 import { amountOf, t, unitName, type Key } from "../i18n";
+import { saveCsv } from "../save";
 import { money, Skeleton, useLang, useTitle } from "./common";
 import { floorWord, timesText, timesWord } from "./Desk";
 import { IconDownload } from "./icons-my";
@@ -140,7 +141,7 @@ export function Report({ slug }: { slug: string }) {
             {(report.total.off > 0 || report.total.refunded > 0 || report.total.fee > 0 || report.total.cancelled > 0) && (
               <p class="hint">{t("reportExtra", { off: money(report.total.off), back: money(report.total.refunded), fee: money(report.total.fee), n: report.total.cancelled })}</p>
             )}
-            <button type="button" class="btn btn-quiet" onClick={() => save(`${t("reportFile")} ${vancouverClock(page.now).slice(0, 10)}.csv`, periodsCsv(report, words()))}>
+            <button type="button" class="btn btn-quiet" onClick={() => saveCsv(`${t("reportFile")} ${vancouverClock(page.now).slice(0, 10)}.csv`, periodsCsv(report, words()))}>
               <IconDownload />
               {t("reportExport")}
             </button>
@@ -162,7 +163,7 @@ export function Report({ slug }: { slug: string }) {
                     </li>
                   ))}
                 </ol>
-                <button type="button" class="btn btn-quiet" onClick={() => save(`${t("reportGoodsFile")} ${vancouverClock(page.now).slice(0, 10)}.csv`, goodsCsv(page.goods, words()))}>
+                <button type="button" class="btn btn-quiet" onClick={() => saveCsv(`${t("reportGoodsFile")} ${vancouverClock(page.now).slice(0, 10)}.csv`, goodsCsv(page.goods, words()))}>
                   <IconDownload />
                   {t("reportExportGoods")}
                 </button>
@@ -183,7 +184,7 @@ const hoursText = (minutes: number): string => t("hoursN", { n: minutes < 6000 ?
 
 /** What its tables came to: a bar a period, by kind, and the hours of the day people come. With no prices set, how many times and how long. `alone`: a hall that lists no goods, so this is its report. */
 function FloorPart({ floor, by, name, now, alone = false }: { floor: FloorSales; by: ReportBy; name: string; now: number; alone?: boolean }) {
-  const { unit, total, before, kinds, hours, priced } = floor;
+  const { unit, total, before, kinds, hours, priced, brought } = floor;
   const [picked, setPicked] = useState<number | null>(null);
   useEffect(() => setPicked(null), [by]);
   const periods = floor.periods.map(({ day, n, amount }) => ({ day, orders: n, sales: priced ? amount : n }));
@@ -216,7 +217,7 @@ function FloorPart({ floor, by, name, now, alone = false }: { floor: FloorSales;
             <span class="hint">{t("reportFloorEach")}</span>
           </p>
         </div>
-        <p class="hint">{t(priced ? "reportFloorLead" : "reportFloorNoPrice")}</p>
+        <p class="hint">{t(brought.things.length ? "reportFloorAll" : priced ? "reportFloorLead" : "reportFloorNoPrice")}</p>
       </section>
 
       <section class="panel">
@@ -231,7 +232,22 @@ function FloorPart({ floor, by, name, now, alone = false }: { floor: FloorSales;
             </li>
           ))}
         </ol>
-        <button type="button" class="btn btn-quiet" onClick={() => save(`${name} ${floorWord(unit)} ${vancouverClock(now).slice(0, 10)}.csv`, floorCsv(floor, by, [t("reportColPeriod"), timesWord(unit, 2), t("reportColHours"), t("reportColSales")]))}>
+        {brought.things.length > 0 && (
+          <>
+            <h2 class="panel-title">{t("reportBrought", { m: money(brought.amount) })}</h2>
+            <ol class="rep-goods">
+              {brought.things.map((one) => (
+                <li key={one.name} style={{ "--w": one.amount / Math.max(1, brought.things[0].amount) }}>
+                  <span class="rep-good">{one.name}</span>
+                  <strong>{money(one.amount)}</strong>
+                  <span class="hint rep-good-line">×{one.n}</span>
+                  <span class="rep-good-bar" aria-hidden="true" />
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+        <button type="button" class="btn btn-quiet" onClick={() => saveCsv(`${name} ${floorWord(unit)} ${vancouverClock(now).slice(0, 10)}.csv`, floorCsv(floor, by, [t("reportColPeriod"), timesWord(unit, 2), t("reportColHours"), t("reportColSales")]))}>
           <IconDownload />
           {t("reportExport")}
         </button>
@@ -373,13 +389,3 @@ const words = (): ReportWords => ({
   unit: Object.fromEntries(UNITS.map((unit) => [unit, unitName(unit)])) as Record<Unit, string>,
 });
 
-/** Save a spreadsheet's text as a file the phone keeps (CSV: Excel, Numbers and Google Sheets open it). */
-function save(name: string, text: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  link.download = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ");
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}

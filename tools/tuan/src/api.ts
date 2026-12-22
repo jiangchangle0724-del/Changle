@@ -1,9 +1,10 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { ShopTax } from "./engine/tax";
-import type { Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
-import type { FloorNow, FloorReport } from "./engine/floor";
+import type { BillRule, Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
+import type { FloorExtras, FloorNow, FloorReport } from "./engine/floor";
 import type { LineError, Waiter } from "./engine/line";
+import type { CodesError, MenuItem, TableCodes, TableWant, WantError } from "./engine/table";
 import type { ScreenCall } from "./engine/screen";
 import type { CustomDay, CustomError, CustomMoveError, CustomNote, CustomPlan, CustomPlanError, CustomRequest } from "./engine/custom";
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
@@ -47,6 +48,8 @@ export type ApiErrorCode =
   | ApplyError
   | HelperError
   | BookingError
+  | WantError
+  | CodesError
   | LineError
   | PlanError
   | MoveError
@@ -414,6 +417,8 @@ export interface BookingPage {
   words: string;
   /** may still be changed or cancelled by the one who made it: until it starts */
   mayChange: boolean;
+  /** 桌码 (T91): they're there now, and their table has a page: its address in the shop's ("x7k2-pool-3") */
+  table?: string;
   now: number;
 }
 /** 我的 and home: a phone's bookings, each as its ticket shows it (POST /tuan/api/bookings/mine). */
@@ -445,6 +450,9 @@ export interface BoardPage {
   bookings: Booking[];
   /** 排队等位 (T85): who waits this evening, and who has just left the line; none where the shop has no line */
   line: Waiter[];
+  /** 桌码 (T91): what its tables ask for that nobody has seen to, and what can be put on a bill; null: it has no codes */
+  codes: TableCodes | null;
+  wants: TableWant[];
   /** the days that can be looked at, each with how many are booked */
   days: { day: string; n: number }[];
   /** the newest one made on the site that's still to come, whatever its day: a new code here is a new booking */
@@ -454,6 +462,45 @@ export interface BoardPage {
 }
 export interface BoardMoved {
   booking: Booking;
+  now: number;
+}
+
+// ---------- 桌码 (T91, src/engine/table.ts) ----------
+
+/** A table as whoever plays there sees it, by the code on it (GET, and POST what it asks for, /tuan/api/shops/<slug>/table/<x7k2-pool-3>). Nobody's name is in it. */
+export interface TablePage {
+  shop: Pick<ShopCard, "slug" | "name" | "demo"> & { color: Color; logo: string | null };
+  /** its kind's name ("" where every kind is done at the same places), what the shop calls it, and what one is called */
+  what: string;
+  label: string;
+  unit: BookingUnit;
+  /** the shop starts a clock when somebody sits down: `stay` says how it runs */
+  live: boolean;
+  /** whoever has it now, since when and till when (null: as long as they like), what their time costs and what's on their bill */
+  stay: (Pick<Booking, "at" | "price" | "rates" | "whole" | "extras"> & { since: number; until: number | null }) | null;
+  /** …or whoever had it till a moment ago: how long, and what it came to */
+  over: { at: number; minutes: number; amount: number | null } | null;
+  /** how time is charged there */
+  rule: BillRule;
+  menu: MenuItem[];
+  /** what it asked for since they came, the newest first */
+  wants: Pick<TableWant, "id" | "what" | "lines" | "status" | "createdAt" | "updatedAt">[];
+  /** when somebody else has it booked today, or null */
+  next: number | null;
+  now: number;
+}
+/** The shop's own page of its codes (GET, POST /tuan/api/my/shops/<slug>/codes); `codes` null: it never made any. */
+export interface CodesSetup {
+  name: string;
+  look: Pick<ShopLook, "color" | "logo">;
+  demo: boolean;
+  plan: BookingPlan | null;
+  codes: TableCodes | null;
+}
+/** Something a table wanted, seen to (POST /tuan/api/my/wants/<id>); `booking`: whose bill it went on. */
+export interface WantMoved {
+  want: TableWant;
+  booking: Booking | null;
   now: number;
 }
 
@@ -711,6 +758,8 @@ export interface FloorSales extends FloorReport {
   unit: BookingUnit;
   priced: boolean;
   hours: number[];
+  /** 桌码 (T91): what was brought to them, in the sums above too */
+  brought: FloorExtras;
 }
 
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
@@ -1126,6 +1175,8 @@ export interface ShopFloor {
   today: number;
   fresh: number;
   waiting: number;
+  /** 桌码 (T91): what its tables ask for that nobody has seen to */
+  wants: number;
   /** somebody has booked with it on the site, ever */
   first: boolean;
   unit: BookingUnit;

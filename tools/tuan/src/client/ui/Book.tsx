@@ -604,6 +604,12 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
           </section>
         </div>
 
+        {/* (桌码, T91: they're there, and their table has a page of its own) */}
+        {page.table && (
+          <a class="btn btn-primary btn-block" href={`${BASE}/s/${shop.slug}/${page.table}`}>
+            {t("bkTable")}
+          </a>
+        )}
         {coming && (
           <div class="book-acts">
             {/* (WeChat's own browser can't take a calendar file) */}
