@@ -91,6 +91,8 @@ globalThis.fetch = async (input, init) => {
 const no = () => new Response("no", { status: 529 });
 
 const { Hub } = await import("../worker/hub");
+// (what an AI does is the members' since 2026-12-22; three free ones a day here, to see them counted)
+(await import("../worker/membership")).allowance.free = 3;
 const { aiScene, checkedScene, inBoth, linesOf, readScript, sceneAsk } = await import("../worker/aiScene");
 const { BLOCK, FAMILY_BLOCK } = await import("../worker/ai");
 const { SAMPLE_4_IDEAS, SAMPLE_IDEAS } = await import("../worker/aiSceneSample");

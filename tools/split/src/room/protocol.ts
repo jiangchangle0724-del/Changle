@@ -1,6 +1,6 @@
 // What the phones and the server say to each other. Every address is under /split/api.
 //
-//   POST /split/api/ledgers                 make a ledger, signed in MakeBody → Snapshot (201; 200 when it was made already)
+//   POST /split/api/ledgers                 make a ledger            MakeBody → Snapshot (201; 200 when it was made already)
 //   GET  /split/api/ledgers/<id>            the ledger as it stands  → Snapshot
 //   GET  /split/api/ledgers/<id>?since=<n>  the record after change n → Since
 //   POST /split/api/ledgers/<id>/changes    send changes             PushBody → Pushed
@@ -26,6 +26,10 @@
 //   GET    /split/api/me/invites            the invitations from friends waiting for me → MyInvites
 //   DELETE /split/api/me/invites/<id>       the one to this ledger goes (said no to, or used) → { ok: true }
 //
+//   GET    /split/api/phone/ledgers         the ledgers of this phone, nobody signed in on it, keys and all → MyLedgers
+//   PUT    /split/api/phone/ledgers/<id>    keep one there (or update it)        { me? } → MineBody
+//   DELETE /split/api/phone/ledgers/<id>    take one off it (the ledger stays)   → { ok: true }
+//
 // Every request but the owner's two carries the key from the invitation link in the KEY_HEADER. A
 // browser can't put a header on a WebSocket, so the live connection gives it as its second
 // protocol name, after LIVE_PROTOCOL. Neither ever goes in an address, so it is in no log.
@@ -34,14 +38,19 @@
 // invitation carries. The owner's three requests carry that one instead (and the new key for the
 // invitation in the NEXT_HEADER). A ledger made with no owner's key has no owner.
 //
+// Making a ledger needs no sign-in (Steve, 2026-12-22; it did until then). Made signed in, it is
+// kept in "my ledgers" too, and counts against the account's day.
+//
 // "My ledgers" are a changle.ca account's: the request carries the site's sign-in
 // (`Authorization: Bearer <session>`, as the site's pages keep it), and nothing else says whose.
-// Making a ledger needs one (401 "signin" without): it is kept there too, and counts against the
-// account's day. Asking again for a ledger already made, with its key, makes nothing, and needs
-// none. Keeping one
-// takes its key in the KEY_HEADER, which has to open it, and the owner's key in the OWNER_HEADER
-// when the phone has it, which has to be the owner's. A sign-in that is nobody's gets 401
-// "signin"; when the rooms server can't say whose it is, 503 "down".
+// Keeping one takes its key in the KEY_HEADER, which has to open it, and the owner's key in the
+// OWNER_HEADER when the phone has it, which has to be the owner's. A sign-in that is nobody's gets
+// 401 "signin"; when the rooms server can't say whose it is, 503 "down".
+//
+// A phone nobody is signed in on has a list of the same kind (src/server/phone.ts), kept the same
+// way: a spare, for a phone that loses what it kept. Which phone it is, a cookie says that only this
+// server sets and reads; the first ledger kept gives it one. A ledger kept in an account's list
+// leaves the phone's.
 //
 // A ledger's files (receipt photos, and PDFs): whoever holds the key reads them and takes one off,
 // as they can change any expense. Storing one also needs a sign-in, and is charged to that account:

@@ -7,7 +7,7 @@ const events = ["visit", "start", "again", "open", "join", "fill", "set", "share
 const inside = ["step"];
 const modes = ["one", "net", "tv", "-"];
 const sources = ["xhs", "wx", "qr", "poster", "venue", "friend", "search", "internal", "direct"];
-const paths = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t"];
+const paths = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t", "wish"];
 
 function item(e: string, i: unknown, door: boolean) {
   if (typeof i !== "string") return "other";

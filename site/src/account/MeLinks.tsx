@@ -2,6 +2,7 @@ import { Beer, ChevronRight, Crown, SlidersHorizontal } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { TipSheet } from "../home/Tip";
 import { homeSfx as sfx } from "../lib/homeAudio";
+import { freeText } from "../member/words";
 import { useStore } from "../store";
 
 const SettingsSheet = lazy(() => import("../components/SettingsSheet").then((m) => ({ default: m.SettingsSheet })));
@@ -31,7 +32,7 @@ export function MeLinks({ member }: { /** the membership row, for someone who do
         {member && (
           <a href="/member">
             <Crown className="me-link-icon" aria-hidden="true" />
-            {words(zh ? "会员" : "Membership", zh ? "游戏和工具都免费；会员 AI 不限次" : "Games and tools are free; members get unlimited AI")}
+            {words(zh ? "会员" : "Membership", freeText(lang))}
           </a>
         )}
         <button

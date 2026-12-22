@@ -9,7 +9,7 @@ import { songById } from "../../shared/songs";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
 import { awardName, danceName, remindWords, songArtist, songTitle } from "../words";
-import { Slot, SongCard, Stars, themeVars } from "./bits";
+import { Slot, SongCard, Stars, cover, themeVars } from "./bits";
 import { Shelves } from "./ui";
 import { live, type Do, type PhoneView } from "./view";
 
@@ -27,14 +27,16 @@ export function SoloLobby({ v, d }: P) {
   const song = id ? songById(id) : null;
   return (
     <main class="solo-page">
-      <button type="button" class="solo-now" onClick={() => song && d.pick(song.id)} disabled={!song}>
-        {song && (
+      {song ? (
+        <button type="button" class="solo-now" onClick={() => d.pick(song.id)}>
           <span class="solo-now-in" key={song.id} style={themeVars(song.id)}>
             <span class="solo-now-song"><b>{songTitle(song)}</b><i>{songArtist(song)}</i></span>
             <span class="solo-now-go">{tr("跳这首", "Dance this")}</span>
           </span>
-        )}
-      </button>
+        </button>
+      ) : (
+        <div class="solo-now" />
+      )}
       <section class="solo-list">
         <div class="lobby-head">
           <h1>{tr("选一首，马上跳", "Pick one and dance")}</h1>
@@ -67,14 +69,14 @@ function StandBack() {
   );
 }
 
-/** Two hands going up, and a ring that fills while they stay there. */
-function HandsUp({ part }: { part: number }) {
+/** Both hands going up (or one), and a ring that fills while they stay there. */
+function HandsUp({ part, one }: { part: number; one?: boolean }) {
   return (
     <svg class="hands-up" viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">
-      <circle cx="36" cy="36" r="32" fill="rgba(14,12,34,0.7)" stroke="rgba(255,255,255,0.25)" stroke-width="5" />
+      <circle cx="36" cy="36" r="32" fill="rgba(14,12,34,0.88)" stroke="rgba(255,255,255,0.25)" stroke-width="5" />
       <circle cx="36" cy="36" r="32" fill="none" stroke="var(--gel-lemon)" stroke-width="5" stroke-linecap="round" pathLength="1" stroke-dasharray={`${part.toFixed(3)} 2`} transform="rotate(-90 36 36)" />
       <circle cx="36" cy="28" r="6.5" fill="#fff" />
-      <path d="M36 38v13M36 40l-11-9 1.500-13M36 40l11-9-1.500-13" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+      <path d={one ? "M36 38v13M36 40l-9 10M36 40l11-9-1.500-15" : "M36 38v13M36 40l-11-9 1.500-13M36 40l11-9-1.500-13"} fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   );
 }
@@ -102,9 +104,9 @@ export function SoloReady({ v, d }: P) {
       )}
       {r.step === "tap" && (
         <div class="solo-ready-mid">
-          <span class="tap-up" aria-hidden="true" />
-          <h1>{tr("点一下上面的视频", "Tap the video above")}</h1>
-          <p>{tr("点过一次，歌才能出声。只要这一次。", "One tap and the songs can play with sound. Just this once.")}</p>
+          <span class={r.video === "soon" ? "tap-up is-soon" : "tap-up"} aria-hidden="true" />
+          <h1>{r.video === "soon" ? tr("先别走开，视频马上来", "Stay here: the video is coming") : tr("点一下上面的视频", "Tap the video above")}</h1>
+          <p>{r.slow ? tr("网有点慢，视频还在路上……", "A slow connection: the video is still on its way…") : tr("点过一次，歌才能出声。只要这一次。", "One tap and the songs can play with sound. Just this once.")}</p>
         </div>
       )}
       {r.step === "look" && (
@@ -114,13 +116,15 @@ export function SoloReady({ v, d }: P) {
             <HandsUp part={r.up} />
           </div>
           <h1 class="cam-status" ref={set("camStatus")} />
-          <p>{r.seen ? (r.video === "loading" ? tr("歌快准备好了……", "The song is almost ready…") : tr("举起双手，不用碰手机就开始", "Raise both hands to start: no need to touch the phone")) : tr("手机靠稳，屏幕朝着你", "Lean the phone on something, its screen facing you")}</p>
+          <p>{r.seen ? tr("举起双手，不用碰手机就开始", "Raise both hands to start: no need to touch the phone") : tr("手机靠稳，屏幕朝着你", "Lean the phone on something, its screen facing you")}</p>
           <button type="button" class="link" onClick={d.go}>{tr("不举手，直接开始", "Start without the sign")}</button>
         </div>
       )}
       {r.step === "wait" && (
-        <div class="solo-ready-mid">
-          <h1>{tr("歌马上就来……", "The song is on its way…")}</h1>
+        <div class="solo-ready-mid is-wait">
+          <img src={cover(r.id)} alt="" width="480" height="600" />
+          <h1>{title}</h1>
+          <p>{r.slow ? tr("网有点慢，歌还在路上……", "A slow connection: the song is still on its way…") : tr("歌一来就开始，准备好……", "It starts the moment the song is here: get ready…")}</p>
         </div>
       )}
     </main>
@@ -140,6 +144,7 @@ export function SoloBar({ v, d }: P) {
     );
   return (
     <main class="solo-bar">
+      <h1 class="sr">{r.title}</h1>
       {cam && <Slot el={v.camera.view} cls="solo-cam" />}
       <div class="solo-side">
         <p class="solo-says">{cam ? <span ref={set("camAlike")} /> : <span>{tr("跟着老师发光的手跳", "Follow the coach's glowing hand")}</span>}</p>
@@ -151,6 +156,29 @@ export function SoloBar({ v, d }: P) {
         </div>
       </div>
     </main>
+  );
+}
+
+/** What next, big enough to see from where they dance: the same song again, or the next one. A tap, or the sign for it while the camera's still watching. */
+function NextUp({ v, d }: P) {
+  const signs = v.solo!.signs;
+  const next = v.after[0];
+  return (
+    <div class="solo-next">
+      <button type="button" class="solo-go is-again" onClick={() => d.act({ type: "START_DANCING" })}>
+        {signs && <HandsUp part={signs.both} />}
+        <b>{tr("再跳一遍", "Again")}</b>
+        <small>{signs ? tr("举双手", "Both hands up") : tr("这一首", "This one")}</small>
+      </button>
+      {next && (
+        <button type="button" class="solo-go is-next" data-id={next} style={themeVars(next)} onClick={() => d.start(next, "dance")}>
+          <img src={cover(next)} alt="" width="480" height="600" />
+          {signs && <HandsUp part={signs.one} one />}
+          <b>{danceName(next)}</b>
+          <small>{signs ? tr("下一首 · 举一只手", "Next · one hand up") : tr("下一首", "Next")}</small>
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -172,7 +200,6 @@ export function SoloAfter({ v, d }: P) {
   const key = r ? `${r.routineId}|${p?.participation}|${r.together}` : "";
   const fresh = seen.current !== key;
   seen.current = key;
-  const up = v.solo!.up;
   return (
     <main class="solo-page is-after" style={themeVars(r?.routineId ?? null)}>
       <div class="solo-gap" />
@@ -182,21 +209,20 @@ export function SoloAfter({ v, d }: P) {
         <p class="after-score">{!p ? tr("打开摄像头跳，每一拍都有分", "Dance with the camera on and every beat scores") : r!.difficulty === "easy" ? tr(`你跟上了 ${p.participation}% 的拍子`, `You moved on ${p.participation}% of the beats`) : tr(`得分 ${p.participation}`, `Score ${p.participation}`)}</p>
         {p && (
           <p class="after-tags">
+            {v.record && <span class="is-award">{tr("新纪录！", "A new best!")}</span>}
             {p.bestStreak >= 4 && <span>{tr(`连着 ${p.bestStreak} 拍`, `${p.bestStreak} in a row`)}</span>}
             {r!.golds > 0 && <span class="is-gold">{tr(`金色 ${p.gold} / ${r!.golds}`, `Gold ${p.gold} of ${r!.golds}`)}</span>}
             {r!.awards.steady === v.me?.id && p.participation >= 75 && <span class="is-award">{awardName("steady")}</span>}
           </p>
         )}
-        <button type="button" class="btn big solo-again" onClick={() => d.act({ type: "START_DANCING" })}>
-          <span>{tr("再跳一遍", "Dance it again")}</span>
-          {up !== null && <small>{tr("或者举起双手", "or raise both hands")}</small>}
-          {up !== null && <i style={{ transform: `scaleX(${up.toFixed(3)})` }} aria-hidden="true" />}
-        </button>
+        <NextUp v={v} d={d} />
         {p && <ShareBtn d={d} />}
         {r?.remind && <p class="remind"><strong class="remind-title">{remindWords(r.remind).title}</strong><span class="remind-text">{remindWords(r.remind).text}</span></p>}
-        <h2 class="shelf-title">{tr("下一首", "Next")}</h2>
-        <div class="again-row">{v.after.map((id) => <SongCard key={id} id={id} onTap={() => d.pick(id)} />)}</div>
-        <button type="button" class="btn quiet" onClick={() => d.act({ type: "BACK_TO_LOBBY" })}>{tr("看全部的歌", "All the songs")}</button>
+        <h2 class="shelf-title">{tr("或者跳这些", "Or one of these")}</h2>
+        <div class="again-row">
+          {v.after.slice(1).map((id) => <SongCard key={id} id={id} onTap={() => d.pick(id)} />)}
+          <button type="button" class="pick is-all" onClick={() => d.act({ type: "BACK_TO_LOBBY" })}><b>{tr("看全部的歌", "All the songs")}</b></button>
+        </div>
       </section>
     </main>
   );

@@ -1,6 +1,8 @@
 import { Camera, CameraOff, Check, Play, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { NextUp } from "../../games/NextUp";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { audioRunning } from "../../lib/audio/engine";
@@ -64,6 +66,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   useEffect(() => holdBackground(), []);
   const { players, lang } = useStore();
   const zh = lang === "zh";
+  const host = useGameRun();
   useEffect(() => loadVoice(lang), [lang]);
   const [setup, setSetup] = useState<Setup>({
     mode: saved?.mode ?? "out",
@@ -527,7 +530,12 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
               )}
             </>
           )}
-          {phase === "end" && <FreezeEnd winner={winner ? name[winner] : null} people={players.map((p) => ({ name: p.name, falls: falls[p.id] ?? 0, outAt: outAt[p.id] }))} rounds={round} shots={shots.current} mode={mode} />}
+          {phase === "end" && (
+            <FreezeEnd winner={winner ? name[winner] : null} people={players.map((p) => ({ name: p.name, falls: falls[p.id] ?? 0, outAt: outAt[p.id] }))} rounds={round} shots={shots.current} mode={mode}>
+              {/* the same people, another game: three a tap away (where the screen has the room; ‹ has them too) */}
+              {host && <NextUp after="freeze" onStart={host.next} onAll={onBack} />}
+            </FreezeEnd>
+          )}
         </div>
       </div>
     </GameShell>

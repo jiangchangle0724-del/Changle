@@ -1,5 +1,6 @@
 import { Music } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { loadScreens } from "../elsewhere";
 import type { GameId } from "../games/registry";
 import { EASE, LIGHTS, play, setLight } from "../lib/motion";
 import { unlockAudio } from "../lib/sfx";
@@ -30,6 +31,7 @@ const ORDER: HomeTab[] = ["party", "tools", "wish"];
 export function Home({
   tab,
   game,
+  wish,
   openSettings,
   onTab,
   onCard,
@@ -38,6 +40,8 @@ export function Home({
   tab: HomeTab;
   /** the game whose card is open (its address is /g/<slug>) */
   game?: GameId;
+  /** arrived at one wish's address (/wish/<id>) */
+  wish?: number;
   /** arrived at changle.ca/settings */
   openSettings?: boolean;
   onTab: (t: HomeTab) => void;
@@ -80,7 +84,7 @@ export function Home({
     const next = ([load, ...rest]: (() => Promise<unknown>)[]) =>
       idle(() => live && load && void load().then(() => next(rest), () => {}));
     // what a tap on the table needs first
-    const id = window.setTimeout(() => next([() => import("./GameModes"), () => import("../games/rules/RuleStrip"), loadSheetDrag, loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
+    const id = window.setTimeout(() => next([loadScreens, () => import("./GameModes"), () => import("../games/rules/RuleStrip"), loadSheetDrag, loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
     return () => {
       live = false;
       window.clearTimeout(id);
@@ -110,13 +114,13 @@ export function Home({
         {/* a tab whose file is still on the way (a slow network, right after opening): its shape, not a blank (C5) */}
         <Suspense
           fallback={
-            <div className="tab-loading" aria-busy="true">
+            <div className={tab === "wish" ? "tab-loading is-jar" : "tab-loading"} aria-busy="true">
               <span className="ui-visually-hidden">{labels.loading[lang]}</span>
             </div>
           }
         >
           {tab === "tools" && <ToolsTab />}
-          {tab === "wish" && <WishlistTab />}
+          {tab === "wish" && <WishlistTab wish={wish} />}
         </Suspense>
       </Panel>
       {openSettings && (
