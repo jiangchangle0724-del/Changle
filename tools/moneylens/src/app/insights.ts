@@ -367,6 +367,11 @@ export function dismissInsight(store: Store, item: Insight, scope: "month" | "ki
   return store.add("notice", BOOK, scope === "month" ? { id, dismissed: item.id } : { id, muted: item.kind }).ok;
 }
 
+/** One put away for the month, back again (every copy of that choice). */
+export function restoreInsight(store: Store, item: Insight): boolean {
+  return store.list("notice").filter((n) => n.dismissed === item.id).every((n) => store.remove(n.id).ok);
+}
+
 export function restoreKind(store: Store, kind: Insight["kind"]): boolean {
   return store.list("notice").filter((n) => n.muted === kind).every((n) => store.remove(n.id).ok);
 }

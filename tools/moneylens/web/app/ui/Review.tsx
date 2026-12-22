@@ -1,29 +1,27 @@
-// A month gone by, told (src/app/review.ts): on a card like the wallet's, what was spent, against the month before, and
-// what came in and was left; then where it went, what was unlike the usual, its days, how its budgets ended and what is
-// paid on a schedule. Read-only, like the overview and the year report it sits beside: reading it changes nothing.
+// A month gone by, told (src/app/review.ts): on the home's own card, what was spent, against the month before, and what
+// came in and was left; then where it went, what was unlike the usual, its days, how its budgets ended and what is paid
+// on a schedule. Read-only, like the overview and the year report it sits beside: reading it changes nothing.
 // Vault lifetime follows the year report.
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import type { SharePick } from "../../../src/app/transactions";
 import { reviewable, reviewOf, type Change, type MonthReview } from "../../../src/app/review";
-import { addMonths, monthOf } from "../../../src/core/dates";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
-import { Spend, monthName, monthText } from "./charts";
-import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { Pair } from "./Insights";
+import { categoryClass, Spend, monthName, monthText } from "./charts";
+import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { PeriodPick } from "./pickers";
 import { Figure } from "./figure";
-import { Swatch } from "./glyphs";
+import { Chevron, Swatch } from "./glyphs";
 import { dayName } from "./ledger-shared";
 import { BudgetMeter } from "./meters";
 import { Rhythm } from "./pace";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { percent } from "./shares";
-import { Light } from "./Wallet";
+import { Light, Story } from "./MonthCard";
 import { Info } from "./Info";
 
-/** The most categories named where the money went; the rest are said together. */
+/** The most categories named where the money went; the rest are one row, which shows them. */
 const NAMED = 5;
 
 /** `month`: the month to tell first (otherwise the latest gone by); another can be chosen from the list. */
@@ -82,7 +80,7 @@ export function Review({ vault, month, picked, spent, back, locked, gone, signed
   const today = todayHere();
   const months = useMemo(() => (room && typeof room === "object" ? reviewable(room.store, today) : []), [room, version, today]);
   const shown = chosen && months.includes(chosen) ? chosen : months[0];
-  const reviews = useMemo(() => (room && typeof room === "object" && shown ? reviewOf(room.store, shown) : []), [room, version, shown]);
+  const reviews = useMemo(() => (room && typeof room === "object" && shown ? reviewOf(room.store, shown, todayHere()) : []), [room, version, shown]);
 
   if (room === "taken" || room === "broken")
     return (
@@ -127,28 +125,23 @@ export function Review({ vault, month, picked, spent, back, locked, gone, signed
 
 /** One currency's month, told: the cover, then each of its parts that has something to say. */
 function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; month: string; many: boolean; categoryText: (id: string | null) => string; spent?: (share: SharePick) => void }) {
+  const [every, setEvery] = useState(false);
   const amount = (n: number): string => amountText(n, r.currency);
-  const before = monthName(monthOf(addMonths(`${month}-01`, -1)));
-  const named = r.shares.slice(0, NAMED);
-  const top = r.shares.slice(0, 3);
   const id = (part: string): string => `review-${part}-${r.currency}`;
   return (
     <div class="review" aria-label={many ? r.currency : undefined} role={many ? "group" : undefined}>
-      {/* the cover: the month, what was spent, against the month before; what came in and was left */}
-      <article class="review-cover" aria-labelledby={id("cover")}>
+      {/* the cover: what was spent, against the month before; what came in and was left */}
+      <article class="wallet-front review-cover" aria-label={many ? `${monthText(month)} · ${r.currency}` : monthText(month)}>
         <Light shares={r.shares} />
-        <p class="review-month" id={id("cover")}>
-          {monthText(month)}
+        <p class="month-name">
+          {t("reviewSpentIn", { month: monthName(month) })}
           {many ? ` · ${r.currency}` : ""}
         </p>
-        <p class="wallet-label">{t("reviewSpentIn", { month: monthName(month) })}</p>
         <p class="wallet-amount">
           <Figure text={amount(r.spending)} value={r.spending} minor />
         </p>
-        {r.before !== null && r.before !== r.spending && (
-          <p class={`wallet-ahead ${r.spending > r.before ? "is-up" : "is-down"}`}>{t(r.spending > r.before ? "reviewMore" : "reviewLess", { month: before, amount: amount(Math.abs(r.spending - r.before)) })}</p>
-        )}
-        <dl class="review-flow">
+        {r.standing && <Story standing={r.standing} month={month} currency={r.currency} categoryText={categoryText} />}
+        <dl class="overview-totals wallet-totals">
           <div>
             <dt>{t("overviewIn")}</dt>
             <dd>{amount(r.income)}</dd>
@@ -160,13 +153,12 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
         </dl>
       </article>
 
-      {named.length > 0 && (
+      {r.shares.length > 0 && (
         <section class="panel review-part" aria-labelledby={id("where")}>
           <h2 class="sub" id={id("where")}>
             {t("reviewWhere")}
           </h2>
-          <Spend rows={named} total={r.spending} currency={r.currency} categoryText={categoryText} most={NAMED} open={spent ? (category) => spent({ month, currency: r.currency, category }) : undefined} />
-          {r.shares.length > 3 && <p class="hint">{t("reviewTop", { share: percent(top.reduce((sum, s) => sum + s.amount, 0), r.spending) })}</p>}
+          <Spend rows={r.shares} total={r.spending} currency={r.currency} categoryText={categoryText} most={every ? Infinity : NAMED} rest={() => setEvery(true)} open={spent ? (category) => spent({ month, currency: r.currency, category }) : undefined} />
         </section>
       )}
 
@@ -189,11 +181,21 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
         <h2 class="sub" id={id("days")}>
           {t("reviewDays")}
         </h2>
+        <dl class="review-facts">
+          {r.busiest && (
+            <div>
+              <dt>{t("reviewBusiest")}</dt>
+              <dd>{amount(r.busiest.amount)}</dd>
+              <dd>{dayName(r.busiest.day)}</dd>
+            </div>
+          )}
+          <div>
+            <dt>{t("reviewStill")}</dt>
+            <dd>{t("reviewStillDays", { n: r.still })}</dd>
+            {r.run && <dd>{t("reviewStillRun", { n: r.run.days })}</dd>}
+          </div>
+        </dl>
         <Rhythm current={r.pace} previous={r.previous} month={month} currency={r.currency} ended />
-        <ul class="review-facts">
-          {r.busiest && <li>{t("reviewBusiest", { day: dayName(r.busiest.day), amount: amount(r.busiest.amount) })}</li>}
-          <li>{r.run ? t("reviewStillRun", { n: r.still, days: r.run.days, from: dayName(r.run.from) }) : t("reviewStill", { n: r.still })}</li>
-        </ul>
       </section>
 
       {r.budgets.length > 0 && (
@@ -230,28 +232,27 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
   );
 }
 
-/** What was unlike the usual in one category: its swatch and how far off, the two amounts as bars, and in words. */
+/** What was unlike the usual in one category: how far off, and the two amounts as bars, each with its figure. */
 function ChangeTold({ c, month, categoryText, open }: { c: Change; month: string; categoryText: (id: string | null) => string; open?: () => void }) {
-  const hint = useId();
-  const n = c.usual === 0 ? 0 : Math.round((Math.abs(c.now - c.usual) / c.usual) * 100);
+  const hint = useId(), rise = c.kind === "rise";
   const amount = (v: number): string => amountText(v, c.currency);
+  const top = Math.max(c.now, c.usual, 1);
   const words = <>
-      <div class="insight-top">
-        <Swatch category={c.category} />
-        <strong class={`insight-figure ${c.kind === "rise" ? "is-up" : "is-down"}`} aria-hidden="true">
-          {c.kind === "rise" ? "+" : "−"}
-          {t("overviewPercent", { n })}
-        </strong>
-      </div>
-      <Pair a={c.now} b={c.usual} aName={month} bName={t("insightUsual")} tone={`is-${c.kind}`} />
-      <p>{t(c.kind === "rise" ? "reviewRise" : "reviewFall", { category: categoryText(c.category), now: amount(c.now), usual: amount(c.usual), n })}</p>
+    <Swatch category={c.category} />
+    <span class="change-name">{categoryText(c.category)}</span>
+    <strong class={rise ? "is-up" : "is-down"}>{rise ? "+" : "−"}{amount(Math.abs(c.now - c.usual))}</strong>
+    <span class="change-pair">
+      {[{ name: month, value: c.now, ink: categoryClass(c.category) }, { name: t("insightUsual"), value: c.usual, ink: "change-usual" }].map((x) => <span key={x.ink}>
+        <span>{x.name}</span>
+        <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class={x.ink} width={Math.max(1.5, x.value / top * 100)} height={6} /></svg>
+        <span>{amount(x.value)}</span>
+      </span>)}
+    </span>
   </>;
-  return <li class={`insight insight-${c.kind}`}>
+  return <li>
     {open ? <>
       <span id={hint} class="sr-only">{t("spendOpenHint")}</span>
-      <button type="button" class="share-pick insight-pick" onClick={open} aria-describedby={hint}>
-        {words}<span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
-      </button>
-    </> : words}
+      <button type="button" class="share-pick change" onClick={open} aria-describedby={hint}>{words}<Chevron /></button>
+    </> : <div class="change">{words}</div>}
   </li>;
 }

@@ -9,7 +9,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import type { Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { dayText, EmptyArt, goalShare, goalWords, percent, Ring } from "./meters";
+import { dayText, goalShare, goalWords, percent, Ring } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 /** A day in the page's language: "2027 年 6 月 30 日", "June 30, 2027"; without the year when it is `today`'s. */
@@ -180,7 +180,7 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
     {!isDemo() && typeof room === "object" && room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
     <p>{t("goalsIntro")}</p>
     {held.length === 0 ? <p class="hint">{t("goalsNoAccount")}</p> : <>
-      {goals.length === 0 && <div class="empty-small"><EmptyArt kind="goals" /><p class="hint">{t("goalsEmpty")}</p></div>}
+      {goals.length === 0 && <div class="empty-small"><EmptyArt /><p class="hint">{t("goalsEmpty")}</p></div>}
       <ul class="list goal-rows">{goals.map((g) => {
         const open = editing === g.id;
         // (how far it has come, from the account's latest statement: a ring, and the same in words)
@@ -205,4 +205,14 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
       {editing === NEW && editor(NEW)}
     </>}
   </Shell>;
+}
+
+/** C74: no goal yet: a small picture in the meters' own ring and bars. */
+function EmptyArt() {
+  return <svg class="empty-art" viewBox="0 0 120 44" aria-hidden="true" focusable="false">
+    <circle class="empty-ring" cx={22} cy={22} r={17} />
+    <circle class="empty-ring is-done" cx={22} cy={22} r={17} pathLength={100} stroke-dasharray="64 36" transform="rotate(-90 22 22)" />
+    <rect class="empty-track" x={52} y={12} width={68} height={7} rx={3.5} />
+    <rect class="empty-track" x={52} y={26} width={44} height={7} rx={3.5} />
+  </svg>;
 }

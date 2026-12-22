@@ -75,7 +75,8 @@ async function page(metafile, cssName, styles, demo = false) {
   // Link only the demo's static screens. Its Ask sheet uses the app's on-demand loader too.
   if (demo) for (const file of styles) {
     const name = file.split(/[-.]/)[0];
-    if (name === "Stored" || inputs.has(`web/app/ui/${name}.tsx`)) {
+    // (Stored and Pace are named after what they style: parts of several screens)
+    if (name === "Stored" || inputs.has(`web/app/ui/${name}.tsx`) || inputs.has(`web/app/ui/${name.toLowerCase()}.tsx`)) {
       links.push('<link rel="stylesheet" href="/assets/' + file + '" />');
     }
   }

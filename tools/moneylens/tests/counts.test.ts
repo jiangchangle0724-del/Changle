@@ -17,6 +17,7 @@ test("English picks use one only for 1, including 0, 2 and 21 as other", () => {
   setLang("en");
   for (const n of [0, 1, 2, 21]) {
     assert.equal(t("ledgerCount", { n }), `${n} ${n === 1 ? "transaction" : "transactions"}`);
+    assert.equal(t("todoStatements", { n }), `${n} ${n === 1 ? "statement" : "statements"} ready to import`);
     assert.equal(t("sortPrompt", { n }), `${n} ${n === 1 ? "line isn't" : "lines aren't"} filed yet`);
     assert.equal(t("sortSkippedLeft", { n }), `The ${n} skipped ${n === 1 ? "line is" : "lines are"} still unfiled.`);
   }
@@ -25,8 +26,7 @@ test("English picks use one only for 1, including 0, 2 and 21 as other", () => {
 test("two different counts in a string choose independently", () => {
   setLang("en");
   for (const n of [1, 2]) for (const m of [1, 2]) {
-    assert.equal(t("walletCounts", { n, m }), `${n} ${n === 1 ? "account" : "accounts"} · ${m} ${m === 1 ? "transaction" : "transactions"}`);
-    assert.equal(t("reviewStillRun", { n, days: m, from: "invented day" }), `${n} ${n === 1 ? "day" : "days"} with nothing spent; the longest run, ${m} ${m === 1 ? "day" : "days"} from invented day.`);
+    assert.equal(t("insightBoth", { n, near: m }), `Transactions has ${n} possible ${n === 1 ? "copy" : "copies"} and ${m} similar ${m === 1 ? "entry" : "entries"} to check this month.`);
   }
 });
 
@@ -44,7 +44,7 @@ const strings = [...source.matchAll(/^  (\w+): \{ zh: ("(?:[^"\\]|\\.)*"), en: (
   .map((m) => ({ key: m[1]! as Key, zh: JSON.parse(m[2]!) as string, en: JSON.parse(m[3]!) as string }));
 const counted = strings.filter(({ en }) => /\{\w+:/.test(en));
 // Secret-screen copy is gone in C38; the remaining count-bearing strings are all still checked.
-for (const key of ["ledgerCount", "walletCounts", "sortDone"]) assert.ok(counted.some((line) => line.key === key));
+for (const key of ["ledgerCount", "todoStatements", "sortDone"]) assert.ok(counted.some((line) => line.key === key));
 
 for (const { key, zh, en } of counted) test(`${key}: every pick is filled in English and shares Chinese placeholders`, () => {
   const picks = [...en.matchAll(/\{(\w+):([^{}|]*)\|([^{}|]*)\}/g)];
