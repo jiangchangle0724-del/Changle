@@ -10,7 +10,8 @@
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
- *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/figure: the 3D figure's prototype;
+ *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/toy: making your 公仔;
+ *                                                             /me/figure: the lifelike figure before it, unlinked;
  *                                                             /me/email-cancel#<link>: cancels a waiting 换邮箱;
  *                                                             /me/delete-cancel#<link>: a waiting deletion)
  *   /dj               the DJ booth's speaker (a big screen)    /dj/test           its sound check
@@ -43,6 +44,9 @@ export const COLLECTION_TITLES = {
 export type CollectionId = keyof typeof COLLECTION_TITLES;
 const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwnProperty.call(COLLECTION_TITLES, s);
 
+/** a desk of the back office (account/AdminPage.tsx) */
+export type AdminDesk = "now" | "numbers" | "content" | "members" | "settings";
+
 export type Route =
   /** `wish`: one wish's own address, on the wish tab */
   | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login"; wish?: number }
@@ -55,12 +59,14 @@ export type Route =
   | { kind: "room"; code: string }
   | { kind: "me"; tab?: "friends" }
   | { kind: "figure" }
+  /** making your 公仔 */
+  | { kind: "toy" }
   | { kind: "emailCancel" }
   /** a page of its own to sign in on. `next`: where they were going (a tool's door sent them) */
   | { kind: "signin"; next?: string }
   | { kind: "privacy" | "terms" }
   | { kind: "deleteCancel" }
-  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string }
+  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string; desk?: AdminDesk }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
   | { kind: "member"; paid?: string }
   | { kind: "user"; id: string }
@@ -171,11 +177,14 @@ export function parse(pathname: string, search = ""): Route {
   }
   if (p === "/me/friends") return { kind: "me", tab: "friends" };
   if (p === "/me/figure") return { kind: "figure" };
+  if (p === "/me/toy") return { kind: "toy" };
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
   if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
   if (p === "/admin") {
-    const next = new URLSearchParams(search).get("next") ?? "";
-    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}) };
+    const q = new URLSearchParams(search);
+    const next = q.get("next") ?? "";
+    const desk = q.get("desk") ?? "";
+    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}), ...(/^(numbers|content|members|settings)$/.test(desk) ? { desk: desk as AdminDesk } : {}) };
   }
   if (p === "/member") {
     const paid = new URLSearchParams(search).get("paid");
@@ -216,6 +225,8 @@ export function pathOf(r: Route): string {
       return r.tab === "friends" ? "/me/friends" : "/me";
     case "figure":
       return "/me/figure";
+    case "toy":
+      return "/me/toy";
     case "emailCancel":
       return "/me/email-cancel";
     case "signin":
@@ -226,7 +237,7 @@ export function pathOf(r: Route): string {
     case "deleteCancel":
       return "/me/delete-cancel";
     case "admin":
-      return r.next ? `/admin?next=${r.next}` : "/admin";
+      return r.next ? `/admin?next=${r.next}` : r.desk && r.desk !== "now" ? `/admin?desk=${r.desk}` : "/admin";
     case "member":
       return r.paid ? `/member?paid=${r.paid}` : "/member";
     case "user":

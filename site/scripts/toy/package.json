@@ -1,0 +1,12 @@
+{
+  "name": "toy-build",
+  "private": true,
+  "type": "module",
+  "description": "Builds site/public/models/toy/ (everyone's vinyl toy): see README.md",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "meshoptimizer": "1.3.0"
+  }
+}

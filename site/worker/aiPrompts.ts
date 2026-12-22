@@ -7,6 +7,14 @@ import { ask, bad, BLOCK, FAMILY_BLOCK, gate, ok, text, type AiEnv, type Answer 
 import { standingOf } from "./membership";
 import type { Reply } from "./hub";
 
+/** Cards in the deck's manner, for tables nobody here is likely to be: the model sees them, and none is ever dealt. */
+const MANNER = {
+  "never, a weekend basketball team": ["空篮没进怪鞋滑", "说膝盖疼其实是怕输", "赢了球绕场跑了一圈"],
+  "never, a choir": ["忘词了只张嘴不出声", "唱错了转头看旁边的人"],
+  "likely, a hiking group": ["出发前五分钟才起床", "走到一半开始问还有多远", "背了一包零食没带水", "遇到熊先拍照"],
+};
+const SHOWN = new Set(Object.values(MANNER).flat());
+
 const SYSTEM = `You write cards for a party game played by friends in Vancouver around one phone. Someone reads a card out,
 and the table answers at once. Answer only by calling deal_cards, filling its fields in order.
 
@@ -25,9 +33,7 @@ kills the joke. If anyone at the table would ask what it means, or if it sounds 
 en says the same in natural English, not word for word, at most 80 characters, no full stop at the end.
 
 What makes a card good: one small, exact moment that everyone sees at once. In this manner (never these very ones):
-- never, roommates: 替室友答过到 / 衣服在洗衣机里忘了三天 / 偷用室友的洗发水被抓 / 躲在楼道里跟家里打电话
-- never, coworkers: 开会忘了关麦 / 躲在厕所刷完一集剧 / 把老板的消息设成免打扰
-- likely, old friends: 出发前五分钟才收行李 / 到了餐厅才说自己吃过了 / 在群里连发八条没人回 / 丧尸来了活到最后
+${Object.entries(MANNER).map(([who, cards]) => `- ${who}: ${cards.join(" / ")}`).join("\n")}
 Not like these: 发错过消息 (a category, not a moment) / 考前背书到天亮 (nobody laughs) / 看着对门的人晚归，却假装在刷题
 (what does it mean?). Everyday life now: group chats, delivery, short videos, AI, flights home, group projects, bosses,
 karaoke, hot pot (火锅). Each about something different. Skip the ones everyone has heard (skipped class, cried at a
@@ -71,7 +77,7 @@ export function checkedPrompts(answer: Answer, family: boolean): { zh: string; e
   const cards: { zh: string; en: string }[] = [];
   for (const c of said.cards.slice(0, 10) as Record<string, unknown>[]) {
     const zh = text(tidy(c?.zh), 2, 30), en = text(tidy(c?.en), 3, 100);
-    if (!zh || !en || !/[\u3400-\u9fff]/.test(zh)) continue;
+    if (!zh || !en || !/[\u3400-\u9fff]/.test(zh) || SHOWN.has(zh)) continue;
     const words = (zh + " " + en).normalize("NFKC");
     if (BLOCK.some((re) => re.test(words)) || (family && FAMILY_BLOCK.some((re) => re.test(words)))) continue;
     if (cards.some((x) => x.zh === spaced(zh) || x.en === en)) continue;

@@ -25,7 +25,7 @@ const When = () => <WhenCard launch={launchTile} />;
 const Split = () => <SplitCard launch={launchTile} />;
 
 /** The tools that open on a page of their own: their cards say something of the moment (glance.ts), or what they do. */
-const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T }[] = [
+const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T; /** a day it stops being marked 新 */ newUntil?: string }[] = [
   {
     id: "currency",
     icon: Coins,
@@ -39,7 +39,8 @@ const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T }[] = [
   {
     id: "price",
     icon: Scale,
-    line: { zh: "两样东西，看一眼就知道买哪个；斤、磅、公斤也能换", en: "Two price tags, one answer. And any price per kg, lb or jin." },
+    line: { zh: "买哪个更划算，看一眼就知道；常买的还能记最低价", en: "Which one's the better buy, and is that sale a real one?" },
+    newUntil: "2027-01-21",
   },
 ];
 
@@ -64,7 +65,7 @@ export function ToolsTab() {
       <Split />
       <FinanceCard />
       {ON_A_PAGE.map((t) => (
-        <Tile key={t.id} {...launchTile(t.id, TOOLS[t.id], t.icon)} lang={lang} category="tool" line={glance[t.id] ?? t.line[lang]} href={`/tools/${t.id}`} />
+        <Tile key={t.id} {...launchTile(t.id, TOOLS[t.id], t.icon)} lang={lang} category="tool" isNew={!!t.newUntil && new Date().toISOString().slice(0, 10) < t.newUntil} line={glance[t.id] ?? t.line[lang]} href={`/tools/${t.id}`} />
       ))}
     </div>
   );
