@@ -1529,6 +1529,9 @@ def t_limbo(t):
     ok(until(lambda: t.tv.locator(".tvlb-count").count() == 1 and t.tv.locator(".tvlb-count").inner_text().strip() in ("1", "2", "3"), 8000), "limbo: the count in, as on the phones")
     shot([t.tv], "lb-02-count")
     ok(until(lambda: doing("lean") == 3, 8000), "limbo: everyone leaning")
+    # (first of all: the bar is open for fifteen seconds, and looking at everything else takes seven pages longer than that some days)
+    for pg in (steve, mia):
+        lean(pg, view(t.tv)["angle"] + 4)
     lit = "() => getComputedStyle(document.querySelector('.tvlb .lbs-word.is-moon .lbs-letters')).color"
     ok(until(lambda: t.tv.locator(".tvlb .lbs-word.is-moon").count() == 1 and "20°" in word(), 3000), "limbo: the bar's angle over the evening, up again")
     t.tv.wait_for_timeout(400)
@@ -1536,11 +1539,9 @@ def t_limbo(t):
     fresh_tv(t, ".tvlb .lbs-word.is-moon .lbs-letters", "color", t.tv.evaluate(lit), "limbo")
     shot(t.screens, "lb-03-go")
     clear_stamps(t.players, wait=False)
-    ok(until(lambda: steve.locator(".lb .gauge").count() == 1, 8000) and steve.get_by_role("button", name=L("我过了", "I made it")).count() == 0, "limbo: the phones measure, nothing to tap")
-    for pg in (steve, mia):
-        lean(pg, view(t.tv)["angle"] + 4)
+    ok(steve.get_by_role("button", name=L("我过了", "I made it")).count() == 0, "limbo: the phones measure, nothing to tap")
     # (seven pages draw their own stage in software here: they take their time)
-    ok(until(lambda: doing("pass") == 2, 12000), "limbo: who's made it, as they make it")
+    ok(until(lambda: len(view(t.tv)["passed"]) == 2 and (doing("pass") == 2 or view(t.tv)["phase"] != "go"), 12000), "limbo: who's made it, as they make it")
     ok(t.wait_phase("result", 20000), "limbo: Lin stays upright, time's up: the bar's done")
     ok(until(lambda: t.tv.locator(".tvlb-how.is-out").count() == 1 and NAMES[2] in word(), 6000), "limbo: who didn't make it")
     ok(doing("fail") == 1, "limbo: ...sitting down under the bar")
@@ -1557,6 +1558,8 @@ def t_limbo(t):
     ok(t.wait_phase("end", 20000), "limbo: Mia stays upright, time's up: one left under the bar")
     clear_stamps(t.players)
     ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and NAMES[0] in word(), 5000) and until(lambda: doing("champ") == 1, 2000), "limbo: Steve is crowned")
+    # (seven pages draw in software here: a rocket on its way up will do)
+    ok(until(lambda: t.tv.evaluate("() => window.__limbo3d.stars") > 0, 8000, 40), "limbo: with fireworks over him")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "lb-05-end")
     # blind lean: the phones measure, and nobody's angle shows until the round is over
