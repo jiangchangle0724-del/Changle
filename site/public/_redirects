@@ -8,3 +8,7 @@
 # /split.html: Pages sends /split.html on to /split, and the ledger's id would be lost. (/split/api/*
 # is the 两清 Worker's own route and never reaches these files.)
 /split/* /split 200
+
+# An online table's own address (/t/ABCD, as invite links and QR codes have it) gets the table's page
+# (dist/t.html, scripts/postbuild.ts), for the same reason: a chat app's preview says 来坐.
+/t/* /t 200

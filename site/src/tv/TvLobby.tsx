@@ -13,7 +13,7 @@ import { ONLINE_MIN, type RoomView } from "../shared/protocol";
 import { useStore } from "../store";
 import { JoinForm } from "./JoinForm";
 import { siteHost, useQr, Wordmark } from "./parts";
-import { hasTvView } from "./views";
+import { hasTvView, loadTvView } from "./views";
 import "./tv-lobby.css";
 
 /** What the big screen will do once this game starts, when that isn't simply "show it". */
@@ -36,7 +36,7 @@ export function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolea
   const qr = useQr(inviteLink(code, "qr"));
   const nobody = !room.seats.length;
   const { crowd, wave } = useCrowd(room.seats, room.host, nobody);
-  const { table, games, at, game, still, onFront } = useTurning(wave);
+  const { table, games, at, game, still, onFront } = useTurning(wave, loadTvView);
   // (a seat that just watches isn't one of the players the game needs)
   const need = Math.max(0, ONLINE_MIN[game.id] - playersOf(room.seats).length);
   const [joining, setJoining] = useState(false);

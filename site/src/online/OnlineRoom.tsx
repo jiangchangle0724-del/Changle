@@ -1,10 +1,10 @@
 import { MotionConfig } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { TablePenalty, useStore } from "../store";
 import { isCode, newCode, readIntent, savedName, setIntent } from "./config";
 import { JoinScreen, NoTable } from "./JoinScreen";
 import { Lobby } from "./Lobby";
-import { NetPenaltyLayer, ToastLayer } from "./Overlays";
+import { ToastLayer } from "./Overlays";
 import { RoomProvider, useRoom } from "./RoomContext";
 import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
@@ -15,6 +15,9 @@ import { ScreenGuard } from "../components/ScreenGuard";
 import { siteNotice } from "../lib/api";
 import { takeJoinVia, track } from "../lib/track";
 import { navigate } from "../router";
+
+// a penalty only ever comes out of a game
+const NetPenaltyLayer = lazy(() => import("./NetPenalty"));
 
 type Session = { name: string; create: boolean; n: number };
 
@@ -63,6 +66,9 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
   const { room, stopped, status, code, leave } = useRoom();
   const { ui, lang } = useStore();
   const zh = lang === "zh";
+  // (kept once a game has been on: the last stamp may still be up when the lobby comes back)
+  const played = useRef(false);
+  if (room?.playing) played.current = true;
   useTableSounds();
   useEffect(() => { if (room) onSeat(); }, [!!room, onSeat]);
 
@@ -150,7 +156,11 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
         <Serve room={room} />
         <Shouts />
         <ToastLayer />
-        <NetPenaltyLayer />
+        {played.current && (
+          <Suspense fallback={null}>
+            <NetPenaltyLayer />
+          </Suspense>
+        )}
       </TablePenalty>
     </MotionConfig>
   );

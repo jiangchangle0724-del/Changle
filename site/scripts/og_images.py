@@ -1,6 +1,6 @@
-"""Run Vite dev, then python scripts/og_images.py [--base http://127.0.0.1:5173].
+"""Run Vite dev, then python scripts/og_images.py [--base http://127.0.0.1:5173] [--icons].
 
-Exports registry-driven share cards and favicon-derived app icons. Requires Python
+Exports the share cards (og.html) and, with --icons, the favicon-derived app icons. Requires Python
 Playwright/Chromium; no image library, extra npm dependencies or remote fonts.
 """
 import argparse
@@ -14,6 +14,7 @@ SITE = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', default='http://127.0.0.1:5173')
+    parser.add_argument('--icons', action='store_true', help='the app icons too')
     args = parser.parse_args()
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -26,10 +27,19 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         for card in page.locator('.card').all():
             slug = card.get_attribute('data-slug')
-            image = card.screenshot(path=str(out / f'{slug}.png'), animations='disabled')
+            image = card.screenshot(animations='disabled')
             assert struct.unpack('>II', image[16:24]) == (1200, 630), slug
+            name = f'{slug}.png'
+            if len(image) > 300_000:
+                # the whole table is half a megabyte as a PNG
+                name = f'{slug}.jpg'
+                image = card.screenshot(animations='disabled', type='jpeg', quality=88)
+            (out / name).write_bytes(image)
             assert len(image) < 300_000, f'{slug}: {len(image)} bytes exceeds 300 KB'
-            print(f'PASS og/{slug}.png: 1200x630, {len(image)} bytes')
+            print(f'PASS og/{name}: 1200x630, {len(image)} bytes')
+        if not args.icons:
+            assert not errors, '\n'.join(errors)
+            return browser.close()
         # SVG is rendered inline so its text can use the machine's CJK font.
         svg = (SITE / 'public/favicon.svg').read_text(encoding='utf-8')
         icons = SITE / 'public/icons'

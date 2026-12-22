@@ -1,5 +1,5 @@
-import { BookOpenText, Check, Dices, Hand, Link2, Play, Share2, Trophy, Tv, UserPlus } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { BookOpenText, Check, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy, Tv, UserPlus } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID, isNewGame, type GameId, type GameMeta } from "../games/registry";
 import { mod } from "../home/round";
 import { haptic, sfx } from "../lib/sfx";
@@ -7,12 +7,13 @@ import { track } from "../lib/track";
 import { ONLINE_GAMES, ONLINE_MIN, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
-import { inviteLink, QUEUE } from "./config";
+import { QUEUE } from "./config";
+import { loadScreen } from "./games/screens";
 import { NetFrame, useFrame } from "./NetFrame";
 import { read, write } from "./phone";
-import { useQr } from "./qr";
 import { useRoom } from "./RoomContext";
 import { canShare, useInvite } from "./share";
+import { CallCard } from "./table/CallCard";
 import { Emotes } from "./table/Emotes";
 import { Guest } from "./table/Guest";
 import { STOOL_UNTIL } from "./table/layout";
@@ -46,15 +47,18 @@ export function Lobby({ onLeave }: { onLeave: () => void }) {
 }
 
 function LobbyTable() {
-  const { room, me, isHost, act, nameOf, code } = useRoom();
+  const { room, me, isHost, act, nameOf, code, status, reconnect } = useRoom();
   const { ui, tr, lang } = useStore();
   const zh = lang === "zh";
   const frame = useFrame();
-  const seats = room?.seats ?? NOBODY;
+  // (while this phone's line is down it can't know more than that: its own 团子 dozes off)
+  const down = status !== "open";
+  const all = room?.seats ?? NOBODY;
+  const seats = useMemo(() => (down ? all.map((s) => (s.id === me ? { ...s, on: false } : s)) : all), [all, down, me]);
   const host = room?.host ?? "";
   const stool = seats.length < STOOL_UNTIL;
   const { crowd, say, wave } = useCrowd(seats, host, stool);
-  const { table, games, front, place, at, game, still, setStill, own, setOwn, onFront } = useTurning(wave);
+  const { table, games, front, place, at, game, still, setStill, own, setOwn, onFront } = useTurning(wave, loadScreen);
   const mine = seats.find((s) => s.id === me);
   const dress = () => {
     write(globalThis.localStorage, DRESSED, "1");
@@ -235,7 +239,15 @@ function LobbyTable() {
       )}
 
       <div className="lobby-dock">
-        {calling ? (
+        {down ? (
+          // (nothing pressed here would reach the table: the one useful thing takes the buttons' place)
+          <div className="lobby-actions" role="status">
+            <button type="button" className="btn btn-lg lobby-down" onClick={() => { haptic(12); reconnect(); }}>
+              <RotateCw size={19} aria-hidden="true" />
+              {zh ? "网断了，正在重连" : "Reconnecting"}
+            </button>
+          </div>
+        ) : calling ? (
           <>
             <div className="lobby-actions">
               <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
@@ -355,18 +367,3 @@ function LobbyTable() {
 const DRESSED = "changle.dressed";
 /** the host's 随便转: the table's own long turn (home/Table.tsx, WINDUP + WHIRL) */
 const SPIN_S = 3.24;
-
-/** The table's middle while the host sits alone: the QR code, big enough to scan from the next chair. */
-function CallCard({ code }: { code: string }) {
-  const { lang } = useStore();
-  const qr = useQr(inviteLink(code, "qr"));
-  return (
-    <div className="call-card" data-tap="">
-      <div className="call-qr" role="img" aria-label={lang === "zh" ? "这桌的二维码" : "This table's QR code"} dangerouslySetInnerHTML={{ __html: qr }} />
-      <p className="call-code">
-        <small>{lang === "zh" ? "桌号" : "Table"}</small>
-        {code}
-      </p>
-    </div>
-  );
-}

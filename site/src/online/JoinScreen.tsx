@@ -6,10 +6,11 @@ import { navigate } from "../router";
 import { freeColor, seedColor } from "../shared/looks";
 import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
-import { useCodeField } from "./codeField";
-import { fetchInfo, isCode, newCode, savedName, saveName, setIntent, tablePid, type RoomInfo } from "./config";
+import { CodeBoxes } from "./CodeBoxes";
+import { fetchInfo, newCode, savedName, saveName, setIntent, tablePid, type RoomInfo } from "./config";
 import { helloLook, nameIdea, savedLook } from "./table/look";
 import { TablePage } from "./table/TablePage";
+import "./sit.css";
 
 /** While they look at the table from the door, who is there is asked again this often (and for this long). */
 const LOOK_MS = 5_000;
@@ -73,7 +74,7 @@ export function JoinScreen({ code, onJoin, onBack }: { code: string; onJoin: (na
       host={host}
       ghost="me"
       you={name.trim() || idea}
-      title={full ? (zh ? "坐满了" : "This table is full") : !info ? (failed ? (zh ? "没连上" : "No connection") : `${ui("connecting")}…`) : info.host ? (zh ? `${info.host} 的桌子` : `${info.host}'s table`) : zh ? "这桌等你来开" : "This table is yours to open"}
+      title={full ? (zh ? "坐满了" : "This table is full") : !info ? (failed ? (zh ? "没连上" : "No connection") : `${ui("connecting")}…`) : info.host ? (zh ? `${info.host}${/[ -~]$/.test(info.host) ? " " : ""}的桌子` : `${info.host}'s table`) : zh ? "这桌等你来开" : "This table is yours to open"}
       line={
         failed && !info
           ? ui("errUnreachable")
@@ -141,7 +142,6 @@ export function JoinScreen({ code, onJoin, onBack }: { code: string; onJoin: (na
 export function NoTable({ code, onBack }: { code: string; onBack: () => void }) {
   const { lang, ui } = useStore();
   const zh = lang === "zh";
-  const { code: typed, field } = useCodeField();
   const open = () => {
     const next = newCode();
     const name = savedName() || nameIdea(lang);
@@ -155,18 +155,10 @@ export function NoTable({ code, onBack }: { code: string; onBack: () => void }) 
         <button type="button" className="btn btn-primary btn-lg btn-block" onClick={open}>
           {ui("openTable")}
         </button>
-        <form
-          className="field code-field"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (isCode(typed)) navigate(`/t/${typed}`, true);
-          }}
-        >
-          <input {...field} placeholder={zh ? "再输一次桌号" : "Type the code again"} aria-label={ui("codePlaceholder")} maxLength={4} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} className="code-input" />
-          <button type="submit" className="btn btn-moon btn-sm" disabled={!isCode(typed)}>
-            {ui("takeSeat")}
-          </button>
-        </form>
+        <div className="sit-code">
+          <h2 className="field-label">{zh ? "再输一次桌号" : "Type the code again"}</h2>
+          <CodeBoxes label={zh ? "四位桌号" : "Four-letter table code"} onCode={(next) => navigate(`/t/${next}`, true)} />
+        </div>
       </div>
     </TablePage>
   );

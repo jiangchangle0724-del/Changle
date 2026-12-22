@@ -10,9 +10,10 @@ import { dishes } from "./menu";
 /**
  * The lazy Susan every phone at a table (and the TV) sees turn together: the host's hand, a spin that
  * stops on the same game everywhere, and catching up after a dropped line. `own`: a guest has turned
- * their own table to look at another dish; it goes back as soon as the host's moves.
+ * their own table to look at another dish; it goes back as soon as the host's moves. `load`: fetches
+ * what this screen shows once a game starts.
  */
-export function useTurning(landed: () => void) {
+export function useTurning(landed: () => void, load: (id: GameId) => Promise<unknown>) {
   const { room, me } = useRoom();
   const table = useRef<TableHandle>(null);
   const front = ONLINE_GAMES[room?.front ?? 0] ?? "truth";
@@ -51,6 +52,13 @@ export function useTurning(landed: () => void) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [front]);
   useEffect(() => setLight(GAME_BY_ID[front].gel, 0.6), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the game everyone is looking at: its file comes now, so it's there when the host starts it
+  useEffect(() => {
+    if (!still) return;
+    const id = window.setTimeout(() => void load(front).catch(() => {}), 350);
+    return () => window.clearTimeout(id);
+  }, [front, still, load]);
 
   const onFront = (i: number, stopped: boolean) => {
     setAt(i);

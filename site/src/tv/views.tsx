@@ -4,33 +4,37 @@ import type { GameId, GameView } from "../shared/protocol";
 /** What a game's big-screen view is given: the game as the room sees it, and whether this screen plays the show's sounds. */
 export type TvViewProps<V extends GameView = GameView> = { v: V; sound: boolean };
 
-type ViewOf<K extends GameId> = LazyExoticComponent<ComponentType<TvViewProps<Extract<GameView, { id: K }>>>>;
+type View<K extends GameId = GameId> = ComponentType<TvViewProps<Extract<GameView, { id: K }>>>;
 
 /**
  * Every game's big-screen view: one component per game, in its own file next to the game. The TV
  * (changle.ca/tv) shows it, and so does a phone that only watches (full screen, to mirror to a
  * TV). A game that isn't here yet shows its phone screen on the TV instead (TvGame in TvApp).
  */
-const VIEWS: { [K in GameId]?: ViewOf<K> } = {
-  punchline: lazy(() => import("../party/punchline/TvPunch")),
-  superlatives: lazy(() => import("../party/superlatives/TvSuper")),
-  undercover: lazy(() => import("../online/games/TvUndercover")),
-  tune: lazy(() => import("../party/tune/TvTune")),
-  drama: lazy(() => import("../party/drama/TvDrama")),
-  truth: lazy(() => import("../online/games/TvTruth")),
-  wheel: lazy(() => import("../online/games/TvWheel")),
-  dice: lazy(() => import("../online/games/TvDice")),
-  rogue: lazy(() => import("../online/games/TvRogue")),
-  king: lazy(() => import("../online/games/TvKing")),
-  prompts: lazy(() => import("../online/games/TvPrompts")),
-  postit: lazy(() => import("../party/postit/TvPostit")),
-  freeze: lazy(() => import("../party/freeze/TvFreeze")),
-  euchre: lazy(() => import("../party/euchre/TvEuchre")),
-  draw: lazy(() => import("../online/games/TvDraw")),
-  limbo: lazy(() => import("../party/limbo/TvLimbo")),
-  lastcard: lazy(() => import("../party/lastcard/TvLastCard")),
-  straightface: lazy(() => import("../party/straightface/TvStraightFace")),
+const FILES: { [K in GameId]?: () => Promise<{ default: View<K> }> } = {
+  punchline: () => import("../party/punchline/TvPunch"),
+  superlatives: () => import("../party/superlatives/TvSuper"),
+  undercover: () => import("../online/games/TvUndercover"),
+  tune: () => import("../party/tune/TvTune"),
+  drama: () => import("../party/drama/TvDrama"),
+  truth: () => import("../online/games/TvTruth"),
+  wheel: () => import("../online/games/TvWheel"),
+  dice: () => import("../online/games/TvDice"),
+  rogue: () => import("../online/games/TvRogue"),
+  king: () => import("../online/games/TvKing"),
+  prompts: () => import("../online/games/TvPrompts"),
+  postit: () => import("../party/postit/TvPostit"),
+  freeze: () => import("../party/freeze/TvFreeze"),
+  euchre: () => import("../party/euchre/TvEuchre"),
+  draw: () => import("../online/games/TvDraw"),
+  limbo: () => import("../party/limbo/TvLimbo"),
+  lastcard: () => import("../party/lastcard/TvLastCard"),
+  straightface: () => import("../party/straightface/TvStraightFace"),
 };
+const VIEWS = Object.fromEntries(Object.entries(FILES).map(([id, file]) => [id, lazy(file as () => Promise<{ default: View }>)])) as { [K in GameId]?: LazyExoticComponent<View> };
+
+/** The file of the game at the front of the table, while the lobby is still up. */
+export const loadTvView = async (id: GameId) => FILES[id]?.();
 
 export const hasTvView = (id: GameId | null | undefined): boolean => !!id && !!VIEWS[id];
 

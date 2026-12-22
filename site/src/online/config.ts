@@ -108,8 +108,13 @@ export function screenId(): string {
 
 export const savedName = () => read(globalThis.localStorage, NAME) ?? "";
 export const saveName = (n: string) => write(globalThis.localStorage, NAME, n.trim().slice(0, 14));
-export const lastRoom = () => read(globalThis.localStorage, LAST) ?? "";
-export const saveLastRoom = (code: string | null) => write(globalThis.localStorage, LAST, code);
+/** The table this phone sat at last and never left on purpose, for as long as an evening lasts. */
+const EVENING_MS = 5 * 3600_000;
+export function lastRoom(now = Date.now()) {
+  const [code, at] = (read(globalThis.localStorage, LAST) ?? "").split(" ");
+  return now - Number(at) < EVENING_MS ? code : "";
+}
+export const saveLastRoom = (code: string | null) => write(globalThis.localStorage, LAST, code && `${code} ${Date.now()}`);
 
 /** What the person asked for on the way in: open a new table (maybe with a game queued), or sit at an existing one. */
 export type Intent = { code: string; create: boolean; name: string; game?: string };

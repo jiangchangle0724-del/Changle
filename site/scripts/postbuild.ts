@@ -6,9 +6,9 @@
  * /g/truth-or-dare; every other address falls back to index.html. (Never add a dist/404.html:
  * Pages would stop falling back to index.html, and /t/ABCD, /me and the rest would break.)
  *
- * A share picture is used when there is one: public/og/<slug>.png, else public/og/default.png.
+ * A share picture is used when there is one: public/og/<slug>.jpg or .png, else public/og/default.jpg.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,10 @@ const dist = join(root, "dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const picture = (name: string) => (existsSync(join(root, "public/og", `${name}.png`)) ? `${SITE}/og/${name}.png` : null);
+const picture = (name: string) => {
+  const file = [`${name}.jpg`, `${name}.png`].find((f) => existsSync(join(root, "public/og", f)));
+  return file ? `${SITE}/og/${file}` : null;
+};
 
 if (!/<title>[^<]*<\/title>/.test(html) || !/<meta name="description" content="[^"]*"/.test(html)) {
   throw new Error("dist/index.html has no <title> or description to replace: did index.html change?");
@@ -37,8 +40,9 @@ const SHELL = /<div id="root">[\s\S]*?<\/script>\s*<\/div>/;
 if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in #root: did index.html change?");
 
 /** index.html with this page's head: title, description, canonical, Open Graph and Twitter card. */
-function page(p: { title: string; description: string; path: string; image: string | null }) {
+function page(p: { title: string; description: string; path: string; image: string | null; head?: string[] }) {
   const tags = [
+    ...(p.head ?? []),
     `<link rel="canonical" href="${SITE}${p.path}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${esc(NAME)}" />`,
@@ -94,6 +98,42 @@ for (const id of toolIds) {
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
 write("split.html", page({ title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split", image: picture("default") }));
+// an online table (/t/ABCD is this page, public/_redirects): an invite link's preview says 来坐, and whoever
+// opens it on a phone's connection starts fetching the table and calling the rooms server before the
+// site's own script has run (without this they'd come one after another)
+const MANIFEST = join(dist, ".vite/manifest.json");
+type Built = Record<string, { file: string; name?: string; isDynamicEntry?: boolean; css?: string[]; imports?: string[] }>;
+const built = JSON.parse(readFileSync(MANIFEST, "utf8")) as Built;
+rmSync(dirname(MANIFEST), { recursive: true });
+const room = Object.values(built).find((c) => c.name === "OnlineRoom" && c.isDynamicEntry);
+if (!room) throw new Error("no OnlineRoom in Vite's manifest: did src/online/OnlineRoom.tsx move?");
+const parts = new Set<string>();
+const gather = (part: Built[string]) => {
+  for (const key of part.imports ?? []) {
+    const next = built[key];
+    if (!next || parts.has(next.file) || html.includes(next.file)) continue;
+    parts.add(next.file);
+    for (const css of next.css ?? []) parts.add(css);
+    gather(next);
+  }
+};
+parts.add(room.file);
+for (const css of room.css ?? []) parts.add(css);
+gather(room);
+write(
+  "t.html",
+  page({
+    title: "来坐，就差你了 · We saved you a seat",
+    description: "点开就能坐下，不用注册，不用下载。每人用自己的手机，一起玩。Open it and sit down: no account, no download. Everyone plays on their own phone.",
+    path: "/t",
+    image: picture("table"),
+    head: [
+      `<meta name="robots" content="noindex" />`,
+      `<link rel="preconnect" href="https://rooms.changle.ca" crossorigin />`,
+      ...[...parts].map((file) => (file.endsWith(".css") ? `<link rel="preload" as="style" href="/${file}" />` : `<link rel="modulepreload" crossorigin href="/${file}" />`)),
+    ],
+  }),
+);
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default") }));
 write(
