@@ -7,6 +7,7 @@ import { buzz, Chips, Keypad } from "./price/Keypad";
 import { keyOf, type Key } from "./price/keys";
 import { emptyPack, example, missing, shelf, start, type At, type Shelf } from "./price/shelf";
 import { amountParts, ems, headline, money, perWord, roundSum, say, sizeFigure, sizeText, unitName, useUpText, which, type Lang } from "./price/words";
+import { MembersAiLine } from "../member/MembersAi";
 import { keptPacks, MAX_PACKS, readPast, remember, sizeOf, type Kind, type Pack, type Past } from "./units";
 
 const KEY = "changle.price.compare";
@@ -27,7 +28,7 @@ const GELS = ["--gel-coral", "--gel-aqua", "--gel-violet", "--gel-lime", "--gel-
 export type PastProps = { lang: Lang; open: boolean; list: Past[]; onClose: () => void; onPick: (e: Past) => void; onClear: () => void };
 /** What reading a photo came to: the tags on it, or why there are none. */
 export type Read = { packs: Pack[] } | { off: "none" | "limit" | "off" | "slow" };
-/** Reading photos, and how many are left today (undefined: not known; null: no limit). */
+/** Reading photos, which is the members' (docs/membership.md), and how many are left today (undefined: not known; null: no limit). */
 export type Scan = { read: (photo: File) => Promise<Read>; left?: number | null };
 /** The comparison as it goes on a picture to send. */
 export type Picture = { lang: Lang; packs: Pack[]; look: Look; basis: string | undefined };
@@ -444,6 +445,7 @@ export function PackCompare({
             )}
           </p>
           {note === checkIt && <p className="shop-check">{note}</p>}
+          {note === say(lang, "readLimit") && <MembersAiLine>{zh ? "看看会员" : "See membership"}</MembersAiLine>}
         </div>
 
         <div className="shop-counter" ref={counter}>

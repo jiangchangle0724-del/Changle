@@ -24,7 +24,7 @@
 | 猜歌名 Name That Tune | 手机放旋律，或者当抢答器 | 2+ |
 | 神回复 Punchline | 两人对决，大家投票，手机上整场演出 | 3+（超过 8 人的当观众） |
 | 你画我猜 Draw & Guess | 在手机上画 | 2+ |
-| 一本正经 In All Seriousness | 一个冷门词，只有老实人知道真意思，其他人现编，裁判找老实人。17 个词包，中文局 9 个、英文局 5 个、都能玩 3 个，开局按桌上的语言选好；图标和角色图是 ChatGPT 生的。一部手机传着玩，或者联机每人一部、电视当大屏 | 3 到 9 |
+| 一本正经 In All Seriousness | 一个冷门词，每人一本词典，只有老实人那本印了释义，其他人现编，裁判找老实人。400 张卡、21 个词包，中文局 11 个、英文局 6 个、都能玩 4 个，开局按桌上的语言选好；词典、讲台和团子是自己画的 3D。一部手机传着玩，或者联机每人一部、电视当大屏 | 3 到 9 |
 | 最后一张 Last Card | 没有单机，只能每人用自己的手机：每人 7 张，跟颜色、数字或符号出牌，有跳过、反转、+2、变色、+4，剩一张要喊「最后一张！」，先出完的赢。还没上首页：手机打开 `changle.ca/g/last-card/play` 开一桌 | 2 到 10 |
 
 **大屏幕**：电视或电脑的浏览器打开 `changle.ca/tv`，屏幕上出现桌号和二维码，大家用手机扫码入座。神回复会在大屏幕上整场演出（开场、对决、投票揭晓、比分、颁奖），手机变成遥控器；其他游戏（最佳称号、谁是卧底、猜歌名、戏精大赏、真心话大冒险、命运转盘、七八九、流氓十三张、国王游戏、我从来没有、额头便利贴、木头人蹦迪、尤克牌、你画我猜、林波舞、最后一张）在大屏幕上也有自己的画面（轮到谁、谁投了票、揭晓、领奖台），不会出现任何人的词、手牌和票，真心话大冒险的题目也等被指到的人念出来，额头便利贴上还没猜出来的词、你画我猜的词（这一轮结束前）也不会上屏；到此一游开始以后，大屏幕自己去它的大屏页面，打碟时大屏幕就是音箱。已经开好的桌，在大屏幕上打开 `changle.ca/tv/桌号`。按 M 静音。座位设成「只看」的手机，在这些游戏里整屏显示大屏画面，横过来投屏到电视就行。
@@ -39,7 +39,7 @@
 
 **戏精大赏的玩家剧本**：设置页的“写一个”让玩家自己写剧本，写好的下一幕先演，编剧亲自上台。登录的人可以同时投稿到公共剧本库：站长在后台（`/admin`）的“剧本投稿”里通过以后，所有桌都会抽到，剧本上署编剧的名字；不通过或下架的不会出现。投稿每人每天最多 5 个。
 
-**心愿单**：大家提想玩的游戏和功能，许愿要写名字、介绍（10 到 300 字）和规则（10 到 600 字），大家点赞，票多的先做；做出来的收进下面的「已经做出来了」。许的愿上线后，许愿的人（登录后许的）得到金色头像框和限量服饰。页面最下面有 e-Transfer 打赏。
+**许愿罐**（心愿，`/wish`）：一罐折纸星，每颗是一个想玩的游戏或想要的工具。摇一颗出来读，想要就点亮它；写一句话折成星星放进去，不用登录。想要的人多就先做，做出来的收进「已经成真的」。许的愿上线后，许愿的人（登录了的）得到金色头像框和限量服饰。每个愿望有自己的网址（`/wish/<编号>`）。页面最下面有 e-Transfer 打赏。怎么做的、怎么测：`docs/briefs/wishlist.md`。
 
 设置里可以把“喝酒”换成别的惩罚（比如做十个深蹲），所有游戏都会跟着换。
 
@@ -51,7 +51,7 @@
 - `src/data/undercover.ts` 卧底词组
 - `src/data/drawGuess.ts` 你画我猜词库
 - `src/data/king.ts` 国王的圣旨（150 道，三档尺度；画面、3D 大殿和声音在 `src/party/king/`）
-- `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。演技 PK 的每个演法（`PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
+- `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。联机的手机和大屏不带剧本库（服务器发牌）：画面只从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿种类、演法、情绪这些小东西。演技 PK 的每个演法（`dramaKit.ts` 的 `PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
 - `src/data/rogue13.ts` 十三张牌的规则
 - `src/data/wheel.ts` 转盘默认的格子（现成的几套和「要做的事」在 `src/games/wheel/presets.ts`）
@@ -79,6 +79,8 @@ VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev -- --port 5173            # 网�
 本地要看发出去的邮件（比如别的 Worker 经房间服务器代发的通知，`worker/mail.ts`）：先跑 `node scripts/fake_mail.mjs`（一个假的
 Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=http://127.0.0.1:8791/emails`；整条链路用
 `python3 scripts/mail_door_check.py` 检查（它还要 `npx wrangler dev -c scripts/mail_door/wrangler.jsonc --port 8788`，一个替身 Worker）。
+戏精大赏的现编一出本地不连 Anthropic：在 `worker/.dev.vars` 里写 `DEV_FAKE_SCENE=1` 和随便一个 `ANTHROPIC_API_KEY=local`，
+它就照真的速度交一个内置剧本。
 打碟的 Lyria 本地不连 Google：先跑 `node scripts/fake_lyria.mjs`（一个假的 Lyria），再在 `worker/.dev.vars` 里写
 `DEV_LYRIA_URL=ws://127.0.0.1:8790` 和 `DEV_LYRIA_ANYONE=1`（任何桌子都能试），整条链路用
 `python3 scripts/dj_lyria_check.py` 检查。
@@ -109,6 +111,8 @@ npx tsx tests/dj.test.ts            # 打碟：音箱的播放器和试音版 DJ
 npx tsx tests/performer.test.ts     # 猜歌名台上两个小人：每个舞步逐帧检查手臂和腿
 npx tsx tests/tokens.test.ts        # 设计 token：和 global.css 同名的值一致，src/ui 里只用 token
 npx tsx tests/routes.test.ts        # 每个页面的网址，和以前带 # 的旧链接
+npx tsx tests/drama-stage.test.ts   # 戏精大赏：每个角色都有戏服、画得出来，每种表情都有脸；联机的手机和大屏不带着整个剧本库
+npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts # 现编一出：AI 交的剧本怎么读、怎么查、第二稿和用量
 npx tsx tests/duration.test.ts      # 带时间的大冒险和国王命令：读出几秒，中英文说的时间一样
 npx tsx tests/king.test.ts          # 国王游戏：150 道圣旨（三档、几个人、中英文、不许有的词）、发签（多一支是国王自己的）、三选一、留影图上的断行
 npx tsx tests/hide.test.ts          # 藏在人群里在桌上的替身规则：主人开局、只开一次
@@ -124,6 +128,7 @@ npx tsx tests/figure.test.ts        # 3D 小人：每个动作有中英文名和
 npx tsx scripts/euchre_lab.ts       # 尤克牌电脑玩家的试验台：stats 自己打自己看叫主和得分的比例，cards 比两种出牌法，fit 重算叫主的数字
 npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多少（gzip），超过预算 CI 不让合并
 npx tsx scripts/split_check.ts      # 两清（npm run dev 在跑，旁边 tools/split 里再开 npm run dev -- --var ALLOW_TEST_SETTINGS:1）：每一屏拍图、axe、不超宽、按得到；记一笔在真手机的高度上放得下；后退键、两个标签页、动效；断网再连上、两部手机、没存上的那一笔；发邀请、点开、选自己是哪一位；锁账本、换邀请链接；用别的货币记一笔、改汇率、没有汇率可查（walk、fits、behave 一次跑一种；ONLY=zh-320x568 只走一种大小）
+python3 scripts/webkit.py <地址> <图.png> [390x844] [zh|en] # 用 Safari 的引擎（WebKit）开一页拍下来，在脚本里还能点、打字、一帧一帧拍：只有 Safari 会画错的地方在这里就看得到，不用等苹果的机器。先用 apt-get 装两个包，命令在文件开头
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
 python3 scripts/king_check.py       # 国王游戏：一部手机用手指拔签、留影、造反再到下一轮，小手机和横屏；三部手机加一部只看的加电视（谁的号码只在自己手机上）。加 3d 用处理器画 3D 大殿（慢）
@@ -138,6 +143,9 @@ python3 scripts/lastcard_check.py   # 最后一张：三部手机、一部只看
 python3 scripts/account_check.py    # 登录、资料、好友、聊天
 python3 scripts/mail_door_check.py  # 别的 Worker 经房间服务器发信（Mail 入口）：从 Service Binding 进来、查收件人、每天的上限、假 Resend 收到的信；公网进不来
 python3 scripts/figure_check.py     # 3D 小人的小样（/me/figure）：没有图形芯片时的说明、小人加载和画出来、21 个动作（道具、特效、表情）、拖动转圈、捏脸（滑杆、肤色、发型、换身体、刷新后还在）、英文、站长 /me 上的入口
+python3 scripts/drama_check.py      # 戏精大赏：每种玩法、整桌带电视、小手机和横屏、减少动态、axe；后面加 en 和要跑的几段（posters fits table……），全跑约 15 分钟
+python3 scripts/drama_finale_check.py # 戏精大赏的谢幕：颁奖、合影、片尾字幕、战报（可加 en）；单机的是 drama_solo_finale_check.py
+python3 scripts/drama_toss_check.py # 戏精大赏台下扔玫瑰番茄；旁白和灯光是 drama_lights_check.py，录像回放是 drama_replay_check.py
 python3 scripts/tune_quiz_check.py  # 猜歌名选择题连玩 20 首（单机和联机），看报错和内存
 python3 scripts/dj_check.py         # 打碟：音箱在 WebKit（Safari 的内核）和 Chromium 里出声，一桌手机按 🔥
 ```

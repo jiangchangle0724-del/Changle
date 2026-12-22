@@ -125,6 +125,41 @@ export function makeCrown(kit: Kit) {
   return g;
 }
 
+/**
+ * 祥云: a little cloud that comes up under whoever's crowned, so they show over everyone's heads
+ * wherever they stood, and takes them up to the throne. They stand on it at 0.
+ */
+export function makeCloud(kit: Kit) {
+  const { keep, mat } = kit;
+  const g = new THREE.Group();
+  const puff = new THREE.SphereGeometry(1, 24, 16);
+  const puffs = [
+    [0, -0.3, 0, 0.46],
+    [-0.44, -0.33, 0.04, 0.36],
+    [0.45, -0.34, 0.03, 0.35],
+    [-0.8, -0.42, 0, 0.23],
+    [0.82, -0.43, 0, 0.22],
+    [-0.21, -0.36, 0.3, 0.34],
+    [0.24, -0.37, 0.29, 0.32],
+    [-0.3, -0.35, -0.26, 0.34],
+    [0.3, -0.35, -0.26, 0.34],
+  ];
+  mesh(keep(melt(puffs.map(([x, y, z, r]) => puff.clone().scale(r, r * 0.8, r).translate(x, y, z)))), kit.phys(0xfff0fb, { roughness: 0.42, emissive: 0xff9fd6, emissiveIntensity: 0.2 }), g);
+  // the curls clouds are drawn with, in gold
+  const curl = (x: number, y: number, z: number, r: number, way: number) => {
+    const line = new THREE.CatmullRomCurve3(
+      Array.from({ length: 26 }, (_, i) => {
+        const u = i / 25;
+        const a = u * Math.PI * 3.3 * way + (way > 0 ? Math.PI : 0);
+        return new THREE.Vector3(x + Math.cos(a) * r * (1 - u * 0.86), y + Math.sin(a) * r * (1 - u * 0.86), z);
+      }),
+    );
+    return new THREE.TubeGeometry(line, 52, 0.021, 8, false);
+  };
+  mesh(keep(melt([curl(-0.5, -0.33, 0.52, 0.16, 1), curl(0.2, -0.38, 0.62, 0.15, -1), curl(0.66, -0.38, 0.36, 0.12, -1)])), mat.gold, g);
+  return g;
+}
+
 /* ———————————————————————————— the slips ———————————————————————————— */
 
 export { CROWN_LINE, SLIP };

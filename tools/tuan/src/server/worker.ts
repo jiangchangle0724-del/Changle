@@ -123,6 +123,7 @@ import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, sha256, used } from "./gate";
+import { doorOf as whereFrom, mayPass, sealed, tooFast } from "../../../../site/worker/guard";
 import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
@@ -3266,6 +3267,9 @@ const PAGE_HEADERS: Record<string, string> = {
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
   "x-robots-tag": "noindex, nofollow",
+  "strict-transport-security": "max-age=63072000; includeSubDomains",
+  "cross-origin-opener-policy": "same-origin-allow-popups",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
 const plain = (text: string, status: number) => new Response(text, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" } });
 
@@ -3689,7 +3693,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       return refuse("notfound");
     }
     if (n === 1 && get) {
-      const home: MyHome = { ai: !!env.ANTHROPIC_API_KEY && !who.look, me: { name: who.name, email: who.email, owner: who.owner }, shops: await shopsOf(db, who.email, who.owner, now, who.look ? { shopId: who.look, rights: LOOK_RIGHTS } : null), now };
+      const home: MyHome = { ai: !!env.ANTHROPIC_API_KEY && !who.look, me: { name: who.name, email: who.email, owner: who.owner, ...(who.locked ? { locked: who.locked } : {}) }, shops: await shopsOf(db, who.email, who.owner, now, who.look ? { shopId: who.look, rights: LOOK_RIGHTS } : null), now };
       // 在线预约 (T80): how many are still to come today, and how many wait for the shop's word
       const books = await bookingSums(db, home.shops.map((shop) => shop.slug), now);
       const lines = await lineSums(db, [...books.values()].filter((one) => one.plan.line).map(({ shopId, plan }) => ({ shopId, day: lineDay(plan, now) })));
@@ -3822,17 +3826,20 @@ export default {
       return servePhoto(req, env, ctx, id, size === "s" ? "s" : size === "m" ? "m" : "l");
     }
     if (url.pathname === `${BASE}/api/e` && req.method === "POST") {
-      await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));
+      if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));
       return new Response(null, { status: 204 });
     }
     if (parts[0] !== "api") return page(req, env, url, parts);
+    // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
+    const net = whereFrom(req);
+    if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
     try {
       const res = await api(req, env, ctx, url, parts.slice(1));
       const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;
       if (saved) await afterwards(ctx, sayAfter(env, saved));
       // (a shop's own people read what they wrote; a visitor to an example shop's back office, what it says in their language)
-      if (parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push" || (parts[1] === "my" && !lookSlug(tokenOf(req) ?? ""))) return res;
-      return await worded(env.DB, res);
+      if (parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push" || (parts[1] === "my" && !lookSlug(tokenOf(req) ?? ""))) return sealed(res);
+      return sealed(await worded(env.DB, res));
     } catch (e) {
       console.error("tuan", req.method, apiRoute(parts), errorKind(e));
       return refuse("failed");

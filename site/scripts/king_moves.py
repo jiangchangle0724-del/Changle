@@ -67,8 +67,11 @@ def order(king, two=True, timeout=60000):
     pick = next((i for i in range(offers.count()) if offers.nth(i).locator(".kg-coin").count() == 2), 0) if two else 0
     offers.nth(pick).click()
     king.wait_for_selector(".kg-numbers")
-    want = king.locator(".kg-order .is-blank").count()
-    for i in range(want):
-        king.locator(".kg-numbers button").nth(i).click()
-    king.get_by_role("button", name=SEAL).click()
+    # (someone may be in the order twice: as many as it takes, not as many as there are blanks)
+    seal = king.get_by_role("button", name=SEAL)
+    want = 0
+    while seal.is_disabled() and want < 3:
+        king.locator(".kg-numbers button").nth(want).click()
+        want += 1
+    seal.click()
     return want

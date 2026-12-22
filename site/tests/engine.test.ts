@@ -15,10 +15,11 @@ import { applyMove as euApply, collectTrick as euCollect, fullDeck as euDeck, le
 import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as euMind, mindOfView as euMindOfView, Solver as EuSolver, Weigher as EuWeigher, whyCard as euWhy } from "../src/shared/euchreBrain";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
-import { nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { ceremonyAt, ceremonySteps, nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { GALA_AFTER_PAY, GALA_NOW } from "../src/shared/dramaTimes";
 import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
-import { potStep } from "../src/shared/engine/games/dice";
+import { POT_MAX, potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, atFloor, barAngleAt, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
 import { BETWEEN_MS, CHECK_MS, CROWN_MS, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
 import { FREEZE_SONGS, planRound, POSE_COUNT, songBpm, tricksOn } from "../src/shared/engine/games/freezeRound";
@@ -70,8 +71,8 @@ import { canPlay, DECK_SIZE, FACES, faceOf, type LcColor, type LcKind } from "..
 import { LC_AWAY_MS } from "../src/shared/engine/games/lastcard";
 import { DRAW_WORDS } from "../src/data/drawGuess";
 import { INK_NAMES } from "../src/components/plateLabels";
-import { ADULT_PAIRS, WORD_PAIRS } from "../src/data/undercover";
-import { PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
+import { ADULT_PAIRS, VAN_PAIRS, WORD_PAIRS } from "../src/data/undercover";
+import { isPair, PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
 import { drawMatches, drawNear } from "../src/shared/engine/games/draw";
 import { bankOf, enPieces } from "../src/shared/engine/games/drawBank";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_BEFORE, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
@@ -453,15 +454,14 @@ test("turns pass over phones that are away", () => {
   t.act("p0", { a: "start", game: "dice" });
   t.eng.setOnline("p1", false);
   t.eng.flush();
-  t.g("p0", "roll");
-  t.g("p0", "assign", { target: "p2" });
-  t.g("p0", "next");
+  // (the dice are thrown for whoever's turn it is by the host's skip here: what they show doesn't matter.
+  // The tests after this one count on four numbers drawn from the shared random sequence)
+  for (let i = 0; i < 4; i++) host.rand();
+  t.g("p0", "skip", { at: "roll:p0" });
   ok(t.view<{ id: "dice"; turn: string }>("p0").turn === "p2", "p1 is away, so p2 rolls next");
   for (const id of ["p0", "p2", "p3"]) t.eng.setOnline(id, false);
   t.eng.flush();
-  t.g("p2", "roll");
-  t.g("p2", "assign", { target: "p3" });
-  t.g("p2", "next");
+  t.g(t.eng.d.host, "skip", { at: "roll:p2" });
   ok(t.view<{ id: "dice"; turn: string }>("p0").turn === "p3", "with everyone away, order is plain seat order");
 });
 
@@ -993,11 +993,12 @@ ucTest("undercover: the word bank, and a table that deals every pair once before
   type V = Extract<GameView, { id: "undercover" }>;
   ok(WORD_PAIRS.length >= 480, `at least 480 everyday pairs (${WORD_PAIRS.length})`);
   ok(ADULT_PAIRS.length >= 140, `at least 140 adults-only pairs (${ADULT_PAIRS.length})`);
-  // both banks together: a word in the adults-only bank is never also an everyday word
+  ok(VAN_PAIRS.length >= 150, `at least 150 Vancouver pairs (${VAN_PAIRS.length})`);
+  // all the banks together: a word in one is never also in another
   const seenZh = new Map<string, number>();
   const seenEn = new Map<string, number>();
   const bad: string[] = [];
-  for (const { a, b } of [...WORD_PAIRS, ...ADULT_PAIRS]) {
+  for (const { a, b } of [...WORD_PAIRS, ...VAN_PAIRS, ...ADULT_PAIRS]) {
     for (const w of [a, b]) {
       if (!w.zh.trim() || !w.en.trim()) bad.push(`empty: ${w.zh}/${w.en}`);
       if (w.en.length > 20) bad.push(`too long for the card: ${w.en}`);
@@ -1087,6 +1088,164 @@ ucTest("undercover: 成人档 deals from the adults-only bank, only when the hos
   ok(dayZh.has(second.civ.zh) && dayZh.has(second.uc.zh), `then everyday words (${second.civ.zh}/${second.uc.zh})`);
   const s2 = t2.eng.d.game!.s as { used?: number[]; usedAdult?: number[]; bank?: string };
   ok(s2.bank === undefined && (s2.used ?? []).length === 1 && (s2.usedAdult ?? []).length === 1, "each bank remembers its own");
+});
+
+ucTest("undercover: 温哥华 is a bank of its own; an older phone still knows only 成人档", () => {
+  type V = Extract<GameView, { id: "undercover" }>;
+  const van = new Set(VAN_PAIRS.flatMap((p) => [p.a.zh, p.b.zh]));
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "undercover" });
+  ok(t.view<V>("p0").words === "daily", "everyday words when the game opens");
+  t.g("p1", "config", { words: "van" });
+  ok(t.view<V>("p1").words === "daily", "only the host picks the words");
+  t.g("p0", "config", { words: "nonsense" });
+  ok(t.view<V>("p0").words === "daily", "and only from what there is");
+  t.g("p0", "config", { words: "van" });
+  ok(t.view<V>("p1").words === "van" && !t.view<V>("p1").adult, "every phone sees which");
+  const dealt = new Set<string>();
+  for (let i = 0; i < 12; i++) {
+    t.g("p0", "deal");
+    const word = t.ids.map((id) => t.view<V>(id).myWord!.zh);
+    ok(word.every((w) => van.has(w)), `Vancouver words dealt (${[...new Set(word)].join("/")})`);
+    const st = t.eng.d.game!.s as { phase: string; pair: number };
+    dealt.add(String(st.pair));
+    st.phase = "end";
+    t.g("p0", "again");
+  }
+  ok(dealt.size === 12, `twelve games, twelve different pairs (${dealt.size})`);
+  const st = t.eng.d.game!.s as { usedVan?: number[]; used?: number[] };
+  ok(st.usedVan?.length === 12 && !(st.used ?? []).length, "remembered apart from the everyday ones");
+  // the page from before 2026-12-22, still open on the host's phone
+  t.g("p0", "config", { adult: true });
+  ok(t.view<V>("p0").words === "adult" && t.view<V>("p0").adult, "its 成人档 on is the adults-only words");
+  t.g("p0", "config", { adult: false });
+  ok(t.view<V>("p0").words === "daily", "and off is the everyday ones");
+  t.g("p0", "config", { words: "van" });
+  t.g("p0", "config", { adult: false });
+  ok(t.view<V>("p0").words === "van", "off when it wasn't on changes nothing");
+  // a table that was being played when the rooms server was updated
+  const old = t.eng.d.game!.s as { words?: string; adult?: boolean };
+  delete old.words;
+  old.adult = true;
+  ok(t.view<V>("p0").words === "adult", "a table from before keeps its choice");
+});
+
+ucTest("undercover: 自己出题: everyone writes a pair, one is drawn, and whoever wrote it judges", () => {
+  type V = Extract<GameView, { id: "undercover" }>;
+  type St = { roles: Record<string, string>; own?: Record<string, { civ: string; uc: string }>; judged?: string[]; phase: string };
+  const t = setup(6);
+  const st = () => t.eng.d.game!.s as St;
+  const end = () => {
+    st().phase = "end";
+    t.g("p0", "again");
+  };
+  t.act("p0", { a: "start", game: "undercover" });
+  t.g("p1", "own", { civ: "相机", uc: "手机壳" });
+  ok(!st().own, "nobody writes while the words come from a bank");
+  t.g("p0", "config", { words: "own" });
+  ok(t.view<V>("p0").maxSide === 1 && t.view<V>("p0").uc === 1, "one of the six will judge: the numbers are for five");
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "setup", "no pair yet, no game");
+
+  t.g("p1", "own", { civ: "  老板  ", uc: "班主任" });
+  t.g("p2", "own", { civ: "Tim's", uc: "Tim's " });
+  t.g("p3", "own", { civ: "我妈", uc: "" });
+  let v = t.view<V>("p1");
+  ok(v.own!.wrote.join() === "p1" && v.own!.mine?.civ === "老板" && v.own!.mine.uc === "班主任", "a pair handed in, tidied up; the same word twice, or only one, isn't a pair");
+  ok(t.view<V>("p2").own!.mine === null && !JSON.stringify(t.eng.view("p2")).includes("老板"), "nobody else's phone is sent it");
+  t.g("p2", "own", { civ: "火锅底料".repeat(9), uc: "麻辣烫" });
+  ok(t.view<V>("p2").own!.mine!.civ === "火锅底料火锅底料火锅", "a long one is cut to what fits on a card");
+  t.g("p2", "own", { civ: "", uc: "" });
+  ok(t.view<V>("p0").own!.wrote.join() === "p1", "and taken back");
+  t.g("p2", "own", { civ: "UBC", uc: "SFU" });
+
+  // the first game: one of the two is drawn, judges, and isn't in it
+  t.g("p0", "deal");
+  v = t.view<V>("p0");
+  const judge = v.judge!;
+  ok(v.phase === "word" && (judge === "p1" || judge === "p2") && !v.inGame.includes(judge) && v.inGame.length === 5, `the writer judges and the other five play (${judge})`);
+  const pair = judge === "p1" ? { civ: "老板", uc: "班主任" } : { civ: "UBC", uc: "SFU" };
+  const uc = Object.keys(st().roles).find((id) => st().roles[id] === "uc")!;
+  ok(t.view<V>(uc).myWord?.zh === pair.uc && t.ids.filter((id) => id !== judge && id !== uc).every((id) => t.view<V>(id).myWord?.zh === pair.civ && t.view<V>(id).myWord?.en === pair.civ), "the words go where the writer said, the same in both languages");
+  const jv = t.view<V>(judge);
+  ok(jv.secret?.roles[uc] === "uc" && jv.secret.civ.zh === pair.civ && jv.secret.uc.zh === pair.uc && jv.myWord === null, "the judge's phone knows it all");
+  ok(t.ids.filter((id) => id !== judge).every((id) => t.view<V>(id).secret === null && t.view<V>(id).roles === null), "and nobody else's does");
+  ok(!JSON.stringify(t.eng.view("someone-watching")).includes(pair.uc), "nor a screen that only watches");
+  // the judge has no say in it
+  t.g(judge, "ready");
+  for (const id of t.ids) t.g(id, "ready");
+  v = t.view<V>("p0");
+  ok(v.phase === "talk" && !v.order.includes(judge) && v.ready.length === 5, "the judge isn't waited for and doesn't describe");
+  t.g("p0", "force", { phase: "talk" });
+  t.g(judge, "vote", { target: uc });
+  ok(!t.view<V>("p0").voters.includes(judge) && !t.view<V>("p0").voted.length, "nor votes");
+
+  // the pair is used up; the next game is the other writer's, and then there is nothing left to deal
+  end();
+  v = t.view<V>("p0");
+  ok(v.judge === null && v.own!.wrote.length === 1 && v.own!.wrote[0] !== judge, "a pair is played once");
+  t.g(judge, "own", { civ: "前任", uc: "现任" });
+  t.g("p0", "deal");
+  const second = t.view<V>("p0").judge!;
+  ok(second !== judge, `whoever hasn't judged yet comes first (${second})`);
+  // 换一组词: only while somebody else's pair is waiting
+  t.g("p0", "redeal", { n: 0 });
+  v = t.view<V>("p0");
+  ok(v.judge === judge && v.redeals === 1 && v.inGame.includes(second), "a fresh pair is the next writer's, and the last judge is in");
+  t.g("p0", "redeal", { n: 1 });
+  ok(t.view<V>("p0").redeals === 1, "with nothing more written there is nothing to change it for");
+  // the judge walks off: the words are out, and the game goes on
+  t.g("p0", "force", { phase: "word" });
+  if (judge !== "p0") t.act("p0", { a: "kick", pid: judge });
+  ok(t.view<V>("p0").phase === "talk" && t.view<V>("p0").alive.length === 5, "the judge leaving changes nothing");
+  end();
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "setup", "nothing written, nothing to deal");
+  t.g("p0", "config", { words: "van" });
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "word" && t.view<V>("p0").judge === null && t.view<V>("p0").inGame.length === 5, "back to a bank: everyone is in it");
+
+  // five is the fewest: one writes, four play
+  const t4 = setup(4);
+  t4.act("p0", { a: "start", game: "undercover" });
+  t4.g("p0", "config", { words: "own" });
+  t4.g("p1", "own", { civ: "狗粮", uc: "猫粮" });
+  t4.g("p0", "deal");
+  ok(t4.view<V>("p0").phase === "setup", "four at the table can't: three would be left to play");
+
+  // the writer may be the one to say 意思对上了
+  const t7 = setup(8);
+  t7.act("p0", { a: "start", game: "undercover" });
+  t7.g("p0", "config", { words: "own", uc: 1, blank: true });
+  t7.g("p3", "own", { civ: "土豆", uc: "地瓜" });
+  t7.g("p0", "deal");
+  const s7 = t7.eng.d.game!.s as St;
+  const blank = Object.keys(s7.roles).find((id) => s7.roles[id] === "blank")!;
+  ok(!!blank && t7.view<V>("p3").judge === "p3", "seven playing: a blank fits");
+  t7.g("p0", "force", { phase: "word" });
+  t7.g("p0", "force", { phase: "talk" });
+  for (const id of t7.ids) t7.g(id, "vote", { target: id === blank ? t7.ids.find((x) => x !== blank && x !== "p3")! : blank });
+  t7.g(blank, "guess", { text: "马铃薯" });
+  ok(t7.view<V>("p0").guess?.right === false, "not the exact word");
+  t7.g(blank === "p1" ? "p2" : "p1", "guessOk");
+  ok(t7.view<V>("p0").guess?.right === false, "a player can't wave it through");
+  t7.g("p3", "guessOk");
+  ok(t7.view<V>("p0").guess?.right === true && t7.view<V>("p0").winner === "blank", "whoever wrote it can");
+});
+
+ucTest("undercover: 忌爆字 for words in letters: a whole word gives it away, a few letters inside another don't", () => {
+  const td = { zh: "TD", en: "TD" };
+  ok(!saysWord("something outdoors", td) && saysWord("很像 td 的那个", td) && saysWord("我说TD吧", td), "TD");
+  ok(saysWord("grouse grind 那条路", { zh: "Grouse Grind 步道", en: "Grouse Grind" }), "either name will do");
+  ok(saysWord("就是大统华", { zh: "大统华", en: "T&T" }) && saysWord("like T&T", { zh: "大统华", en: "T&T" }), "大统华 and T&T");
+  ok(!saysWord("I felt rogersome", { zh: "Rogers", en: "Rogers" }), "Rogers isn't in rogersome");
+});
+
+ucTest("undercover: 自己出题: an emoji is a word too", () => {
+  const peach = { zh: "🍑", en: "🍑" };
+  ok(isPair({ civ: "🍑", uc: "🍆" }) && isPair({ civ: "🍑", uc: "桃子" }) && !isPair({ civ: "🍑", uc: "🍑 " }) && !isPair({ civ: "🍑", uc: " " }), "two different ones make a pair");
+  ok(saysWord("看着像🍑", peach) && !saysWord("看着像桃子", peach) && !saysWord("🍆", peach), "typing it gives it away");
+  ok(sameWord(" 🍑", peach) && !sameWord("🍆", peach) && !sameWord("", peach), "the blank has to guess that one, and running out of time isn't a guess");
 });
 
 ucTest("undercover: the number of undercovers follows the table until the host sets it; a leave that decides the game ends it", () => {
@@ -1257,8 +1416,8 @@ ucTest("undercover: what other tables taught us (the blank never opens, ties go 
   let v3 = t3.view<V>("p0");
   ok(v3.phase === "guess" && v3.out?.pid === blank && v3.out.role === "blank", `the blank is out and gets a guess (${v3.phase})`);
   ok(t3.eng.d.timers.some((x) => x.key === "g:guess"), "the guess has a clock");
-  t3.g("p0", "guess", { text: word.zh });
-  ok(t3.view<V>("p0").phase === "guess" || blank === "p0", "only the blank can guess");
+  t3.g(t3.ids.find((id) => id !== blank)!, "guess", { text: word.zh });
+  ok(t3.view<V>("p0").phase === "guess", "only the blank can guess");
   t3.g(blank, "guess", { text: "完全不对的词" });
   v3 = t3.view<V>("p0");
   ok(v3.phase === "reveal" && v3.guess?.right === false && v3.winner === null, `a wrong guess: the game goes on (${v3.winner})`);
@@ -2317,14 +2476,19 @@ test("prompts: 分类, 数手指, story time, the titles, and rooms from before 
 test("dice + wheel", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "dice" });
+  // (the tests after this one count on where eighteen numbers drawn here leave the shared random sequence)
+  const were = seed;
   for (let i = 0; i < 20; i++) {
     const v = t.view<Extract<GameView, { id: "dice" }>>("p0");
-    if (v.phase === "roll") t.g(v.turn, "roll");
-    else if (v.phase === "assign") t.g(v.turn, "assign", { target: "p2" });
+    if (v.phase === "roll") t.g(v.turn, "roll", { x1: 0, z1: -60, seed: 1 });
+    else if (v.phase === "assign") t.g(v.turn, "assign", { target: t.ids.find((id) => id !== v.turn) });
+    else if (v.phase === "pour") t.g(v.turn, "pour", { on: false, level: 0.5 });
     else t.g(v.turn, "next");
     t.advance(1500);
   }
   ok(t.view<Extract<GameView, { id: "dice" }>>("p0").roll >= 6, "dice rolled");
+  seed = were;
+  for (let i = 0; i < 18; i++) host.rand();
   t.act("p0", { a: "start", game: "wheel" });
   t.act("p0", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
   ok(t.view<Extract<GameView, { id: "wheel" }>>("p1").phase === "spinning", "wheel spinning");
@@ -5056,6 +5220,8 @@ test("drama: one person can start: monologues and readings, the room guesses out
   ok(v.phase === "reveal" && v.result?.quiet === true && typeof v.result.answer === "number", "the clock reveals it too");
   t.g("p0", "next");
   ok(t.view<V>("p0").phase === "end" && !t.pens().length, "the curtain call: nobody's last, nobody pays");
+  const early = t.view<V>("p0");
+  ok(early.galaAt! - early.endsAt === GALA_NOW, "so the awards open almost at once");
 
   // a reading: nobody here to give stars, so it ends on the applause
   const u = setup(1);
@@ -5194,6 +5360,7 @@ test("drama: the act's stamp is the game's own: the host waits for it, and it ne
   t.g("p0", "next");
   v = t.view<V>("p0");
   ok(v.phase === "end" && v.stampAt! > 0, "the curtain call: last place's stamp is on its way");
+  ok(v.galaAt! - v.endsAt === GALA_AFTER_PAY, "and the awards wait until it has been seen");
   const atEnd = t.pens().length;
   t.g("p0", "more");
   ok(t.view<V>("p0").phase === "end", "three more acts wait for it too");
@@ -5744,6 +5911,9 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(a1.best.join() === one.actors[0] && a1.stars[one.actors[0]] === 5, "the best actor and the stars");
 
   const aw = nightAwards(v, t.ids);
+  const slow = ceremonySteps(aw.length, 2);
+  const soon = ceremonySteps(aw.length, 2, 0, GALA_NOW);
+  ok(slow[1].from === GALA_AFTER_PAY / 1000 && soon[1].from === GALA_NOW / 1000 && ceremonyAt(soon, 4) === 1 && ceremonyAt(slow, 4) === 0, "the ceremony opens when the room says, and everything after keeps its own time");
   const by = (k: string) => aw.find((a) => a.key === k);
   ok(aw[aw.length - 1].key === "best", "best actor is handed out last");
   ok(by("liar")?.winners.join() === one.target && by("liar")?.stat(true) === "骗过了 3 个人" && by("liar")?.stat(false) === "Fooled 3 people", "the culprit who got away: master of deception, in both languages");
@@ -5752,6 +5922,8 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(!nightAwards(v, t.ids.filter((id) => id !== one.target)).some((a) => a.key === "liar"), "only those still at the table win");
   const flat = nightAwards({ acts: [], night: { a: [1, 0], b: [1, 0], c: [1, 0], d: [1, 0] } }, ["a", "b", "c", "d"]);
   ok(!flat.length, "four level on roses: nobody stands out, no award");
+  const even = { acts: [], night: { a: [2, 1] as [number, number], b: [2, 0] as [number, number] } };
+  ok(nightAwards(even, ["a", "b"]).map((a) => a.key).join() === "tomato" && nightAwards(even, ["a", "b", "c"]).map((a) => a.key).join() === "tomato,fans", "two level is an award for two of three, not for both of two");
 });
 
 test("drama: 谢幕 in costume: everyone comes as the part they were best in, or their last, in what they wore; level points share a place", () => {
@@ -8645,7 +8817,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   for (let i = 0; i < 200 && d.pens().length < 3; i++) {
     const v = d.view<V<"dice">>("p0");
     if (v.phase === "roll") d.g(v.turn, "roll");
-    else if (v.phase === "assign") d.g(v.turn, "assign", { target: "p2" });
+    else if (v.phase === "assign") d.g(v.turn, "assign", { target: d.ids.find((id) => id !== v.turn) });
     else d.g(v.turn, "next");
     d.advance(1500);
   }
@@ -8767,28 +8939,29 @@ test("seven eight nine: with the table's own penalty the glass is a pot, counted
   for (let i = 0; i < 400 && (given < 6 || more < 1); i++) {
     const v = d.view<V<"dice">>("p0");
     const before = d.pens().length;
-    if (v.phase === "roll") d.g(v.turn, "roll");
-    else if (v.phase === "assign") d.g(v.turn, "assign", { target: "p2" });
-    else d.g(v.turn, "next");
-    d.advance(1500);
-    const after = d.view<V<"dice">>("p1");
-    const fresh = d.pens().slice(before);
+    let take = 0;
     if (v.phase === "roll") {
-      const o = after.outcome!;
-      const step = potStep(pot, o === "ones" ? "safe" : o);
-      if (o === "eight" || o === "nine") {
-        ok(fresh.length === 1 && fresh[0].times === step.take, `${o} with ${pot} in the pot: ${step.take} times (${fresh[0]?.times})`);
-        given++;
-        if (step.take > 1) more++;
-      } else ok(fresh.length === 0, `${o}: nobody takes anything yet`);
-      pot = step.pot;
+      d.g(v.turn, "roll");
+      const o = d.view<V<"dice">>("p1").outcome!;
+      if (o === "eight" || o === "nine") ({ take, pot } = potStep(pot, o));
+    } else if (v.phase === "pour") {
+      // three dropped in at a time: more than six in the glass, and they're all whoever's who did it
+      d.g(v.turn, "pour", { on: true });
+      d.advance(1300);
+      d.g(v.turn, "pour", { on: false, add: 3 });
+      if (pot + 3 > POT_MAX) [take, pot] = [POT_MAX, 1];
+      else pot += 3;
+      ok(d.view<V<"dice">>("p2").over === take > 0, `a pot of ${pot}: ${take ? "over" : "it holds"}`);
     } else if (v.phase === "assign") {
-      ok(fresh.length === 1 && fresh[0].kind === "full" && fresh[0].times === pot && fresh[0].who[0] === "p2", `double ones: the whole pot (${pot}) to the one picked (${fresh[0]?.times})`);
-      given++;
-      if (pot > 1) more++;
-      pot = 1;
-    }
-    ok(after.pot === pot, `the pot reads ${pot} (${after.pot})`);
+      [take, pot] = [pot, 1];
+      d.g(v.turn, "assign", { target: d.ids.find((id) => id !== v.turn) });
+    } else d.g(v.turn, "next");
+    d.advance(2600);
+    const fresh = d.pens().slice(before);
+    ok(take ? fresh.length === 1 && fresh[0].times === take : !fresh.length, `${v.phase} ${v.outcome ?? ""}: ${take} times (${fresh.map((p) => p.times)})`);
+    if (take) given++;
+    if (take > 1) more++;
+    ok(d.view<V<"dice">>("p1").pot === pot, `the pot reads ${pot} (${d.view<V<"dice">>("p1").pot})`);
   }
   ok(given >= 6 && more >= 1, `the dice gave out penalties (${given}, ${more} of them more than once)`);
 

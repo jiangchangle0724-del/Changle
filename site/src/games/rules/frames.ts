@@ -12,16 +12,18 @@ export type RuleFrame = {
   say: T;
   scene: Scene;
   /** A photograph of the game itself (a file under /art/v1/how, 1080 × 454, in each language), for one
-   * that looks like nothing drawn: it fills the stage, and the scene stands in until it has come. */
+   * that looks like nothing drawn: it fills the stage, and the scene stands in until it has come. One
+   * that shows a drink has another in `custom`, for the tables that don't. */
   photo?: T;
-  custom?: { say: T; scene?: Scene };
+  custom?: { say: T; scene?: Scene; photo?: T };
 };
 type Three = [RuleFrame, RuleFrame, RuleFrame];
 
 const t = (zh: string, en: string): T => ({ zh, en });
 const f = (zh: string, en: string, scene: Scene, custom?: { say: T; scene?: Scene }): RuleFrame => ({ say: t(zh, en), scene, custom });
-/** A frame that shows the game itself. */
-const real = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.webp`, `/art/v1/how/${photo}.webp`) });
+const how = (photo: string): T => t(`/art/v1/how/${photo}.webp`, `/art/v1/how/${photo}.webp`);
+/** A frame that shows the game itself (`dry`: the one for a table with a penalty of its own). */
+const real = (photo: string, frame: RuleFrame, dry?: string): RuleFrame => ({ ...frame, photo: how(photo), ...(frame.custom && dry ? { custom: { ...frame.custom, photo: how(dry) } } : {}) });
 /** One with the game's own words in it: a picture for each language. */
 const pages = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: t(`/art/v1/how/${photo}.zh.webp`, `/art/v1/how/${photo}.en.webp`) });
 
@@ -97,7 +99,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   king: [
     real("king-pull", f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } })),
     real(
-      "king-crown",
+      "king-cloud",
       f("拔到王冠的是国王", "The crown makes you king.", {
         left: { prop: "slip", label: "2" },
         center: { mascot: "cheer", wear: "crown" },
@@ -213,22 +215,31 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { mascot: "cheer", tint: 1 },
     })),
   ],
+  // (the real 3D table: scripts/dice_still.py)
   dice: [
-    f("轮流掷两颗骰子", "Take turns rolling two dice.", { players: 4, center: { prop: "dice", motion: "shake" } }),
-    f(
-      "七倒酒，八喝一半，九全喝",
-      "7 tops up the glass, 8 drinks half, 9 all.",
-      { left: { prop: "dice", mark: 7 }, center: { prop: "dice", mark: 8 }, right: { prop: "dice", mark: 9 } },
-      { say: t("七加码，八罚一半，九全罚", "7 adds to the pot, 8 takes half, 9 takes all.") },
+    real("dice-throw", f("轮流掷两颗骰子，按点数来", "Take turns throwing two dice.", { players: 4, center: { prop: "dice", motion: "shake" } })),
+    real(
+      "dice-pour",
+      f(
+        "七倒酒，倒多少你定；八喝一半，九全喝",
+        "7: pour all you dare. 8: drink half. 9: all.",
+        { left: { prop: "dice", mark: 7 }, center: { prop: "dice", mark: 8 }, right: { prop: "dice", mark: 9 } },
+        { say: t("七放糖，几颗你定；八罚一半，九全罚", "7: add sweets. 8: take half. 9: take them all.") },
+      ),
+      "dice-sweets",
     ),
-    f(
-      "双一：指定别人喝完",
-      "Snake eyes: pick someone to finish it.",
-      { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { prop: "glass" } },
-      {
-        say: t("双一：指定别人全罚", "Snake eyes: pick someone to take it all."),
-        scene: { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { mascot: "shy", mark: "!", flip: true } },
-      },
+    real(
+      "dice-spill",
+      f(
+        "溢出来，自己喝光；双一，点别人喝",
+        "Spill it, drink it. Snake eyes: pick who drinks.",
+        { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { prop: "glass" } },
+        {
+          say: t("装不下，全归你；双一，点别人全罚", "Too many? All yours. Snake eyes: pick someone."),
+          scene: { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { mascot: "shy", mark: "!", flip: true } },
+        },
+      ),
+      "dice-toomany",
     ),
   ],
   freeze: [
@@ -283,21 +294,31 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "hand" },
     }),
   ],
+  // (its own 3D things: proto/serious.tsx, ?s=how)
   straightface: [
-    f("只有老实人看过真释义", "Only the honest one knows the real meaning.", {
-      left: { prop: "book" },
-      center: { mascot: "think", mark: "check" },
-      right: { mascot: "think", tint: 1, mark: "?", flip: true },
-    }),
-    f("大家一本正经地解释", "Everyone explains it with a straight face.", {
-      left: { mascot: "point", tint: 0 },
-      center: { mascot: "point", tint: 1 },
-      right: { mascot: "point", tint: 2, flip: true },
-    }),
-    f("裁判指认老实人，被指的得分", "The judge names the honest one, who scores.", {
-      left: { mascot: "point", mark: "check" },
-      right: { mascot: "cheer", tint: 1, mark: "star" },
-    }),
+    real(
+      "serious-books",
+      f("每人一本词典，只有一本印了释义", "A dictionary each. Only one has the meaning.", {
+        left: { prop: "book" },
+        center: { mascot: "think", mark: "check" },
+        right: { mascot: "think", tint: 1, mark: "?", flip: true },
+      }),
+    ),
+    real(
+      "serious-stand",
+      f("轮流上台，一本正经地解释", "Take the stand and keep a straight face.", {
+        left: { mascot: "point", tint: 0 },
+        center: { mascot: "point", tint: 1 },
+        right: { mascot: "point", tint: 2, flip: true },
+      }),
+    ),
+    real(
+      "serious-open",
+      f("裁判指认老实人，翻开词典见分晓", "The judge names the honest one. Books open!", {
+        left: { mascot: "point", mark: "check" },
+        right: { mascot: "cheer", tint: 1, mark: "star" },
+      }),
+    ),
   ],
   tune: [
     f("放一段 30 秒的真歌", "A real song plays for 30 seconds.", {
@@ -329,25 +350,35 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       },
     ),
   ],
+  // (the game's own light board: scripts/art/draw_how.py)
   draw: [
-    f("轮到的人看词作画", "The drawer sees a word and draws it.", {
-      left: { mascot: "think" },
-      center: { prop: "palette" },
-      right: { prop: "pen", motion: "sway" },
-    }),
-    f("其他人抢着猜", "Everyone else guesses.", {
-      left: { mascot: "point", tint: 1, mark: "?" },
-      center: { prop: "palette" },
-      right: { mascot: "point", tint: 2, flip: true, mark: "?" },
-    }),
-    f(
-      "一分钟没人猜中，画的人喝",
-      "Nobody gets it in a minute? The drawer drinks.",
-      { left: { prop: "timer", motion: "pulse" }, center: { mascot: "drink" }, right: { prop: "glass" } },
-      {
-        say: t("一分钟没人猜中，画的人受罚", "Nobody in a minute? The drawer's penalty."),
-        scene: { left: { prop: "timer", motion: "pulse" }, center: { mascot: "shy", mark: "!" } },
-      },
+    pages(
+      "draw-word",
+      f("轮到的人看词作画", "The drawer sees a word and draws it.", {
+        left: { mascot: "think" },
+        center: { prop: "palette" },
+        right: { prop: "pen", motion: "sway" },
+      }),
+    ),
+    pages(
+      "draw-guess",
+      f("其他人抢着猜", "Everyone else guesses.", {
+        left: { mascot: "point", tint: 1, mark: "?" },
+        center: { prop: "palette" },
+        right: { mascot: "point", tint: 2, flip: true, mark: "?" },
+      }),
+    ),
+    real(
+      "draw-dark",
+      f(
+        "一分钟没人猜中，画的人喝",
+        "Nobody gets it in a minute? The drawer drinks.",
+        { left: { prop: "timer", motion: "pulse" }, center: { mascot: "drink" }, right: { prop: "glass" } },
+        {
+          say: t("一分钟没人猜中，画的人受罚", "Nobody in a minute? The drawer's penalty."),
+          scene: { left: { prop: "timer", motion: "pulse" }, center: { mascot: "shy", mark: "!" } },
+        },
+      ),
     ),
   ],
   // (its own pages on a TV and phones: scripts/art/how_dj.py)

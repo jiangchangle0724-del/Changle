@@ -1,0 +1,263 @@
+airplane|airplane|飞机|Airplane|1
+alarm clock|alarm clock|闹钟|Alarm clock|1
+ambulance|ambulance|救护车|Ambulance|1
+angel|angel|天使|Angel|1
+ant|ant|蚂蚁|Ant|1
+apple|apple|苹果|Apple|1
+axe|axe|斧头|Axe|1
+backpack|backpack|书包|Backpack|1
+banana|banana|香蕉|Banana|1
+bandage|bandage|创可贴|Band-aid|1
+baseball|baseball|棒球|Baseball|1
+basket|basket|篮子|Basket|1
+basketball|basketball|篮球|Basketball|1
+bat|bat|蝙蝠|Bat|1
+bathtub|bathtub|浴缸|Bathtub|1
+bear|bear|熊|Bear|1
+bed|bed|床|Bed|1
+bee|bee|蜜蜂|Bee|1
+bench|bench|长椅|Bench|1
+bicycle|bicycle|自行车|Bicycle|1
+binoculars|binoculars|望远镜|Binoculars|1
+bird|bird|小鸟|Bird|1
+book|book|书|Book|1
+boomerang|boomerang|回旋镖|Boomerang|1
+bowtie|bowtie|领结|Bow tie|1
+brain|brain|大脑|Brain|1
+bread|bread|面包|Bread|1
+bridge|bridge|桥|Bridge|1
+broccoli|broccoli|西兰花|Broccoli|1
+broom|broom|扫把|Broom|1
+bucket|bucket|水桶|Bucket|1
+bus|bus,school bus|公交车|Bus|1
+butterfly|butterfly|蝴蝶|Butterfly|1
+cactus|cactus|仙人掌|Cactus|1
+cake|cake,birthday cake|蛋糕|Cake|1
+calculator|calculator|计算器|Calculator|1
+calendar|calendar|日历|Calendar|1
+camel|camel|骆驼|Camel|1
+camera|camera|相机|Camera|1
+campfire|campfire|篝火|Campfire|1
+candle|candle|蜡烛|Candle|1
+canoe|canoe|独木舟|Canoe|1
+car|car|汽车|Car|1
+carrot|carrot|胡萝卜|Carrot|1
+castle|castle|城堡|Castle|1
+cat|cat|猫|Cat|1
+cell phone|cell phone|手机|Phone|1
+chair|chair|椅子|Chair|1
+church|church|教堂|Church|1
+circle|circle|圆圈|A circle|0
+clock|clock|钟表|Clock|1
+cloud|cloud|云|Cloud|1
+compass|compass|指南针|Compass|1
+computer|computer,laptop|电脑|Computer|1
+cookie|cookie|饼干|Cookie|1
+couch|couch|沙发|Sofa|1
+cow|cow|奶牛|Cow|1
+crab|crab|螃蟹|Crab|1
+crocodile|crocodile|鳄鱼|Crocodile|1
+crown|crown|王冠|Crown|1
+cruise ship|cruise ship|邮轮|Cruise ship|1
+cup|cup,coffee cup,mug|杯子|Cup|1
+diamond|diamond|钻石|Diamond|1
+dog|dog|狗|Dog|1
+dolphin|dolphin|海豚|Dolphin|1
+donut|donut|甜甜圈|Donut|1
+door|door|门|Door|1
+dragon|dragon|龙|Dragon|1
+drums|drums|鼓|Drum|1
+duck|duck|鸭子|Duck|1
+dumbbell|dumbbell|哑铃|Dumbbell|1
+ear|ear|耳朵|Ear|1
+elephant|elephant|大象|Elephant|1
+envelope|envelope|信封|Envelope|1
+eye|eye|眼睛|Eye|1
+eyeglasses|eyeglasses|眼镜|Glasses|1
+fan|fan|电风扇|Fan|1
+feather|feather|羽毛|Feather|1
+fence|fence|栅栏|Fence|1
+fire hydrant|fire hydrant|消防栓|Fire hydrant|1
+fireplace|fireplace|壁炉|Fireplace|1
+firetruck|firetruck|消防车|Fire truck|1
+fish|fish|鱼|Fish|1
+flamingo|flamingo|火烈鸟|Flamingo|1
+flashlight|flashlight|手电筒|Flashlight|1
+flip flops|flip flops|人字拖|Flip-flops|1
+floor lamp|floor lamp|落地灯|Floor lamp|1
+flower|flower|花|Flower|1
+flying saucer|flying saucer|飞碟|UFO|1
+foot|foot|脚|Foot|1
+fork|fork|叉子|Fork|1
+frog|frog|青蛙|Frog|1
+frying pan|frying pan|平底锅|Frying pan|1
+giraffe|giraffe|长颈鹿|Giraffe|1
+grapes|grapes|葡萄|Grapes|1
+guitar|guitar|吉他|Guitar|1
+hamburger|hamburger|汉堡|Hamburger|1
+hammer|hammer|锤子|Hammer|1
+hand|hand|手|Hand|1
+harp|harp|竖琴|Harp|1
+hat|hat|帽子|Hat|1
+headphones|headphones|耳机|Headphones|1
+hedgehog|hedgehog|刺猬|Hedgehog|1
+helicopter|helicopter|直升机|Helicopter|1
+helmet|helmet|头盔|Helmet|1
+hockey stick|hockey stick|冰球棍|Hockey stick|1
+horse|horse|马|Horse|1
+hospital|hospital|医院|Hospital|1
+hot air balloon|hot air balloon|热气球|Hot air balloon|1
+hot dog|hot dog|热狗|Hot dog|1
+hourglass|hourglass|沙漏|Hourglass|1
+house|house|房子|House|1
+house plant|house plant|盆栽|Potted plant|1
+ice cream|ice cream|冰淇淋|Ice cream|1
+jacket|jacket|外套|Jacket|1
+jail|jail|监狱|Jail|1
+kangaroo|kangaroo|袋鼠|Kangaroo|1
+key|key|钥匙|Key|1
+keyboard|keyboard|键盘|Keyboard|1
+knife|knife|刀|Knife|1
+ladder|ladder|梯子|Ladder|1
+lantern|lantern|灯笼|Lantern|1
+leaf|leaf|树叶|Leaf|1
+light bulb|light bulb|灯泡|Light bulb|1
+lighthouse|lighthouse|灯塔|Lighthouse|1
+lightning|lightning|闪电|Lightning|1
+line|line|一条线|A line|0
+lion|lion|狮子|Lion|1
+lipstick|lipstick|口红|Lipstick|1
+lobster|lobster|龙虾|Lobster|1
+lollipop|lollipop|棒棒糖|Lollipop|1
+mailbox|mailbox|邮箱|Mailbox|1
+map|map|地图|Map|1
+megaphone|megaphone|大喇叭|Megaphone|1
+mermaid|mermaid|美人鱼|Mermaid|1
+microphone|microphone|麦克风|Microphone|1
+microwave|microwave|微波炉|Microwave|1
+monkey|monkey|猴子|Monkey|1
+moon|moon|月亮|Moon|1
+mosquito|mosquito|蚊子|Mosquito|1
+motorbike|motorbike|摩托车|Motorcycle|1
+mountain|mountain|山|Mountain|1
+mouse|mouse|老鼠|Mouse|1
+moustache|moustache|八字胡|Mustache|1
+mouth|mouth|嘴巴|Mouth|1
+mushroom|mushroom|蘑菇|Mushroom|1
+necklace|necklace|项链|Necklace|1
+nose|nose|鼻子|Nose|1
+octopus|octopus|章鱼|Octopus|1
+onion|onion|洋葱|Onion|1
+owl|owl|猫头鹰|Owl|1
+paintbrush|paintbrush|画笔|Paintbrush|1
+palm tree|palm tree|椰子树|Palm tree|1
+panda|panda|熊猫|Panda|1
+pants|pants|裤子|Pants|1
+paper clip|paper clip|回形针|Paper clip|1
+parachute|parachute|降落伞|Parachute|1
+parrot|parrot|鹦鹉|Parrot|1
+passport|passport|护照|Passport|1
+peanut|peanut|花生|Peanut|1
+pear|pear|梨|Pear|1
+pencil|pencil|铅笔|Pencil|1
+penguin|penguin|企鹅|Penguin|1
+piano|piano|钢琴|Piano|1
+pig|pig|猪|Pig|1
+pillow|pillow|枕头|Pillow|1
+pineapple|pineapple|菠萝|Pineapple|1
+pizza|pizza|披萨|Pizza|1
+popsicle|popsicle|冰棍|Popsicle|1
+power outlet|power outlet|插座|Power outlet|1
+purse|purse|手提包|Handbag|1
+rabbit|rabbit|兔子|Rabbit|1
+raccoon|raccoon|浣熊|Raccoon|1
+rain|rain|下雨|Rain|1
+rainbow|rainbow|彩虹|Rainbow|1
+remote control|remote control|遥控器|Remote control|1
+rhinoceros|rhinoceros|犀牛|Rhino|1
+roller coaster|roller coaster|过山车|Roller coaster|1
+rollerskates|rollerskates|溜冰鞋|Roller skates|1
+sailboat|sailboat|帆船|Sailboat|1
+sandwich|sandwich|三明治|Sandwich|1
+saw|saw|锯子|Saw|1
+saxophone|saxophone|萨克斯|Saxophone|1
+scissors|scissors|剪刀|Scissors|1
+scorpion|scorpion|蝎子|Scorpion|1
+screwdriver|screwdriver|螺丝刀|Screwdriver|1
+sea turtle|sea turtle|乌龟|Turtle|1
+see saw|see saw|跷跷板|Seesaw|1
+shark|shark|鲨鱼|Shark|1
+sheep|sheep|绵羊|Sheep|1
+shoe|shoe|鞋子|Shoe|1
+shorts|shorts|短裤|Shorts|1
+shovel|shovel|铲子|Shovel|1
+skateboard|skateboard|滑板|Skateboard|1
+skull|skull|骷髅|Skull|1
+skyscraper|skyscraper|高楼|Skyscraper|1
+smiley face|smiley face,face|笑脸|Smiley face|1
+snail|snail|蜗牛|Snail|1
+snake|snake|蛇|Snake|1
+snowflake|snowflake|雪花|Snowflake|1
+snowman|snowman|雪人|Snowman|1
+soccer ball|soccer ball|足球|Soccer ball|1
+sock|sock|袜子|Socks|1
+spider|spider|蜘蛛|Spider|1
+spoon|spoon|勺子|Spoon|1
+square|square|方块|A square|0
+squirrel|squirrel|松鼠|Squirrel|1
+stairs|stairs|楼梯|Stairs|1
+star|star|星星|Star|1
+steak|steak|牛排|Steak|1
+stethoscope|stethoscope|听诊器|Stethoscope|1
+stop sign|stop sign|停车标志|Stop sign|1
+strawberry|strawberry|草莓|Strawberry|1
+streetlight|streetlight|路灯|Streetlight|1
+submarine|submarine|潜水艇|Submarine|1
+suitcase|suitcase|行李箱|Suitcase|1
+sun|sun|太阳|Sun|1
+swan|swan|天鹅|Swan|1
+sweater|sweater|毛衣|Sweater|1
+swing set|swing set|秋千|Swing|1
+sword|sword|宝剑|Sword|1
+syringe|syringe|针筒|Syringe|1
+table|table|桌子|Table|1
+teapot|teapot|茶壶|Teapot|1
+teddy-bear|teddy-bear|泰迪熊|Teddy bear|1
+telephone|telephone|电话|Telephone|1
+television|television|电视|TV|1
+tennis racquet|tennis racquet|网球拍|Tennis racket|1
+tent|tent|帐篷|Tent|1
+The Eiffel Tower|The Eiffel Tower|埃菲尔铁塔|Eiffel Tower|1
+The Great Wall of China|The Great Wall of China|长城|Great Wall|1
+The Mona Lisa|The Mona Lisa|蒙娜丽莎|Mona Lisa|1
+tiger|tiger|老虎|Tiger|1
+toaster|toaster|烤面包机|Toaster|1
+toilet|toilet|马桶|Toilet|1
+tooth|tooth|牙齿|Tooth|1
+toothbrush|toothbrush|牙刷|Toothbrush|1
+toothpaste|toothpaste|牙膏|Toothpaste|1
+tornado|tornado,hurricane|龙卷风|Tornado|1
+tractor|tractor|拖拉机|Tractor|1
+traffic light|traffic light|红绿灯|Traffic light|1
+train|train|火车|Train|1
+tree|tree|树|Tree|1
+triangle|triangle|三角形|A triangle|0
+truck|truck,pickup truck|卡车|Truck|1
+trumpet|trumpet,trombone|小号|Trumpet|1
+t-shirt|t-shirt|T恤|T-shirt|1
+umbrella|umbrella|雨伞|Umbrella|1
+underwear|underwear|内裤|Underwear|1
+vase|vase|花瓶|Vase|1
+violin|violin,cello|小提琴|Violin|1
+washing machine|washing machine|洗衣机|Washing machine|1
+watermelon|watermelon|西瓜|Watermelon|1
+waterslide|waterslide|滑梯|Slide|1
+whale|whale|鲸鱼|Whale|1
+wheel|wheel|轮子|Wheel|1
+windmill|windmill|风车|Windmill|1
+wine bottle|wine bottle|酒瓶|Wine bottle|1
+wine glass|wine glass|红酒杯|Wine glass|1
+wristwatch|wristwatch|手表|Watch|1
+yoga|yoga|瑜伽|Yoga|1
+zebra|zebra|斑马|Zebra|1
+zigzag|zigzag,squiggle|弯弯的线|A squiggle|0

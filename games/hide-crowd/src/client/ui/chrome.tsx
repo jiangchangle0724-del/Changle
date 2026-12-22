@@ -2,7 +2,7 @@
 // code): the top bar, bilingual titles, sheets that rise from the bottom and close on the phone's
 // back button, switches, and a few line icons drawn on a 24 grid.
 import type { ComponentChildren } from "preact";
-import { useEffect, useId, useRef } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
 import { other, t, type Key } from "../i18n";
 
 /** Line icons, 24 x 24, stroked (drawn for this game). */
@@ -17,6 +17,7 @@ const ICONS = {
   people: "M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.8 2.6 3 5.2",
   eye: "M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
   play: "M8 5.5v13l10.5-6.5z",
+  pause: "M9 6v12M15 6v12",
   // (as iOS draws them: Share, Add to Home Screen)
   share: "M12 3.5v11M8 7.5l4-4 4 4M8.5 10.5H6v10h12v-10h-2.5",
   addSquare: "M5 5h14v14H5zM12 8.5v7M8.5 12h7",
@@ -44,6 +45,9 @@ const ICONS = {
   cup: "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.4 4.6 3.4 4.9M17 6h3c0 3-1.4 4.6-3.4 4.9M12 14v4M8.5 20h7",
   flame: "M12 3c.8 3.6 5.5 5.2 5.5 10.4a5.5 5.5 0 0 1-11 0c0-2.6 1.6-3.6 2-6 1.4.7 2 1.8 2.1 3.2C11.800 8.800 12.500 6.400 12 3z",
   statue: "M12 6.500a2 2 0 1 0 0-4a2 2 0 0 0 0 4zM12 7v7M12 9l-6 1.500M12 9l6 1.500M12 14l-2.500 7.500M12 14l3.500 1.500-1.500 3.500",
+  // 闯关: a level not open yet, and the map of them (folded in three, the trail across it)
+  lock: "M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5.5 11h13v9h-13zM12 14.5v2.5",
+  map: "M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5l-5.5 2.5-6-2.5-5.5 2.5zM9 4v13.5M15 6.5V20",
   // the round's winner, on the results
   crown: "M4.5 19h15M5.5 16L3.5 7.5l5 3.5L12 4.5l3.5 6.5 5-3.5-2 8.5z",
   note: "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0zM9 10l10-2",
@@ -158,6 +162,10 @@ export function Sheet(props: { open: boolean; title: string; onClose: () => void
       if (opener?.isConnected) opener.focus();
     };
   }, [props.open, titleId]);
+  // (another page of the same sheet, the menu's hats say: from its top)
+  useLayoutEffect(() => {
+    if (panel.current) panel.current.scrollTop = 0;
+  }, [props.title]);
   if (!props.open) return null;
   return (
     <div class="sheet-layer">

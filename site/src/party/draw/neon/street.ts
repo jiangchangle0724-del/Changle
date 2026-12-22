@@ -1,0 +1,474 @@
+import type { Ink } from "../Replay";
+import { Card, hex, linear, Spread, type Batch, type Program, type Target } from "./card";
+import { DOWN_F, FULL_V, INK_F, SPARK_F, SPARK_V, UP_F } from "./glsl";
+import { FLOATS, LINES, Pieces } from "./pieces";
+import type { Plan } from "./plan";
+import { BOX_V, GLIMMER_F, LOT_F, SKY_F, SLOTS, TILE, TILE_F, TILE_PX, TUBE_V, VIEW_F, WORD_F, WORD_V } from "./streetGlsl";
+
+/** One thing hanging on the street: a drawing, the word it is of, and the color most of it is in. */
+export type Sign = { lines: readonly Ink[]; word: string; color: string };
+
+/** How lit a sign is right now: as the board's Look (neon.ts), one for each. */
+export type Lit = { lit: number; ahead: number; behind: number; gain: number; head: number; wide: number };
+export const DARK: Lit = { lit: 0, ahead: 1, behind: 1, gain: 0, head: -1, wide: 0.1 };
+export const ON: Lit = { lit: 1.2, ahead: 1, behind: 1, gain: 0, head: -1, wide: 0.1 };
+
+type Spark = { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; bright: number; c: [number, number, number] };
+
+/** the words are written this big (px) in the picture they are taken from, a line each */
+const LETTER = 76;
+const LINE = 104;
+
+/**
+ * The street of a lap's drawings (你画我猜): every one of them a neon sign on a brick house, the city
+ * behind, a wet road in front with all of it upside down, and rain. What stands where is a `Plan`
+ * (plan.ts); `cam` is how far along the street the view is; how it is drawn is in streetGlsl.ts.
+ *
+ * It draws itself while something moves (`wake`), and half as often while only the rain does.
+ */
+export class Street {
+  cam = 0;
+  /** how lit each sign is */
+  lit: Lit[] = [];
+  /** the cinema's panel and bulbs, 0..1 */
+  show = 1;
+  /** rain, 0 (none: nothing on the street moves by itself) to 1 */
+  rain = 1;
+  /** called before each picture: move `cam` and `lit` here. True: something is moving, keep going at full speed. */
+  tick: ((now: number) => boolean) | null = null;
+  private moving = false;
+
+  private gl: WebGL2RenderingContext;
+  private card!: Card;
+  private prog!: Record<"tile" | "sky" | "lot" | "tube" | "word" | "glimmer" | "down" | "up" | "view" | "spark", Program>;
+  private w = 0;
+  private h = 0;
+  private dpr = 1;
+  private quality = 1;
+  private plan: Plan | null = null;
+  private signs: Sign[] = [];
+  private batches: { b: Batch; n: number }[] = [];
+  private sparkBatch!: Batch;
+  private sparks: Spark[] = [];
+  private brick: WebGLTexture | null = null;
+  private words: { tex: WebGLTexture; w: number; h: number; wide: number[] } | null = null;
+  /** two pictures drawn at once: the houses, and the signs on them (with their depth) */
+  private houses: { a: WebGLTexture; b: WebGLTexture; fb: WebGLFramebuffer } | null = null;
+  private tubes: { a: WebGLTexture; b: WebGLTexture; fb: WebGLFramebuffer; z: WebGLRenderbuffer } | null = null;
+  private light: Spread | null = null;
+  private raf = 0;
+  private until = 0;
+  private drawn = 0;
+  private last = 0;
+  private slow = 0;
+  private seen = 0;
+  private gone = false;
+  private born = performance.now();
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    /** one picture to keep, not a street to walk along: as sharp as asked, whatever it takes */
+    private still = false,
+  ) {
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: still });
+    if (!gl) throw new Error("no webgl2");
+    this.gl = gl;
+    this.setup();
+    canvas.addEventListener("webglcontextlost", this.onLost);
+    canvas.addEventListener("webglcontextrestored", this.onBack);
+  }
+
+  private onLost = (e: Event) => {
+    e.preventDefault();
+    this.gone = true;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  };
+  private onBack = () => {
+    this.gone = false;
+    this.setup();
+    this.sizeUp();
+    this.hang();
+    this.wake();
+  };
+
+  private setup() {
+    const gl = this.gl;
+    const card = (this.card = new Card(gl));
+    const piece = ["aLine", "aMore", "aColor"];
+    this.prog = {
+      tile: card.program(FULL_V, TILE_F),
+      sky: card.program(BOX_V, SKY_F),
+      lot: card.program(BOX_V, LOT_F),
+      tube: card.program(TUBE_V, INK_F, piece),
+      word: card.program(WORD_V, WORD_F),
+      glimmer: card.program(FULL_V, GLIMMER_F),
+      down: card.program(FULL_V, DOWN_F),
+      up: card.program(FULL_V, UP_F),
+      view: card.program(FULL_V, VIEW_F),
+      spark: card.program(SPARK_V, SPARK_F, piece),
+    };
+    this.sparkBatch = card.batch();
+    this.batches = [];
+    this.words = null;
+    this.houses = null;
+    this.tubes = null;
+    this.light = null;
+    // the brickwork, once
+    const t = card.target(TILE[0] * TILE_PX, TILE[1] * TILE_PX, false);
+    gl.useProgram(this.prog.tile.p);
+    gl.uniform1f(this.prog.tile.u("uFlip"), 1);
+    card.pass(t);
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.deleteFramebuffer(t.fb);
+    this.brick = t.tex;
+  }
+
+  /** The canvas is this big (street px); `dpr`: canvas px to one of them. */
+  resize(w: number, h: number, dpr = Math.min(2, window.devicePixelRatio || 1)) {
+    if (w === this.w && h === this.h && dpr === this.dpr) return;
+    this.w = w;
+    this.h = h;
+    this.dpr = dpr;
+    this.sizeUp();
+    this.wake();
+  }
+
+  private get px() {
+    return this.dpr * this.quality;
+  }
+  /** how much of the street is in view, across */
+  get wide() {
+    return this.w;
+  }
+
+  private sizeUp() {
+    if (this.gone || !this.w || !this.h) return;
+    const { gl, card } = this;
+    const W = (this.canvas.width = Math.max(8, Math.round(this.w * this.px)));
+    const H = (this.canvas.height = Math.max(8, Math.round(this.h * this.px)));
+    for (const t of [this.houses, this.tubes]) {
+      if (!t) continue;
+      gl.deleteTexture(t.a);
+      gl.deleteTexture(t.b);
+      gl.deleteFramebuffer(t.fb);
+    }
+    if (this.tubes) gl.deleteRenderbuffer(this.tubes.z);
+    this.light?.drop();
+    const two = () => {
+      const a = card.texture(W, H, false, false);
+      const b = card.texture(W, H, false, false);
+      const fb = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, a, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, b, 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      return { a, b, fb };
+    };
+    this.houses = two();
+    const t = two();
+    const z = gl.createRenderbuffer()!;
+    gl.bindRenderbuffer(gl.RENDERBUFFER, z);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, z);
+    this.tubes = { ...t, z };
+    this.light = new Spread(card, this.prog, W, H);
+  }
+
+  /** What hangs there, and where it all stands. */
+  set(signs: readonly Sign[], plan: Plan) {
+    const same = signs.length === this.signs.length && signs.every((s, i) => s.lines === this.signs[i].lines && s.word === this.signs[i].word && s.color === this.signs[i].color);
+    this.plan = plan;
+    if (!same) {
+      this.signs = signs.slice(0, SLOTS);
+      this.hang();
+    }
+    while (this.lit.length < this.signs.length) this.lit.push({ ...ON });
+    this.lit.length = this.signs.length;
+    this.wake();
+  }
+
+  /** The tubes and the words, onto the graphics card. */
+  private hang() {
+    if (this.gone) return;
+    const gl = this.gl;
+    for (const { b } of this.batches) {
+      gl.deleteBuffer(b.buf);
+      gl.deleteVertexArray(b.vao);
+    }
+    this.batches = this.signs.map((s) => {
+      const all = new Pieces();
+      all.lay(s.lines, true);
+      const b = this.card.batch();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
+      gl.bufferData(gl.ARRAY_BUFFER, all.data.subarray(0, all.count * FLOATS), gl.STATIC_DRAW);
+      return { b, n: all.count };
+    });
+    this.letters();
+  }
+
+  /** The words, written once (and again when the letters they are written in have come). */
+  letters() {
+    if (this.gone) return;
+    const gl = this.gl;
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    const face = (typeof getComputedStyle === "function" && getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim()) || "sans-serif";
+    const font = `800 ${LETTER}px ${face}`;
+    ctx.font = font;
+    const wide = this.signs.map((s) => Math.ceil(ctx.measureText(s.word).width));
+    c.width = Math.min(2048, Math.max(64, ...wide) + 24);
+    c.height = Math.max(1, this.signs.length) * LINE;
+    ctx.font = font;
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff";
+    this.signs.forEach((s, i) => ctx.fillText(s.word, 12, (i + 0.5) * LINE, c.width - 24));
+    if (this.words) gl.deleteTexture(this.words.tex);
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.words = { tex, w: c.width, h: c.height, wide: wide.map((n) => Math.min(n, c.width - 24)) };
+    this.wake();
+  }
+
+  /** A few sparks from a place on a sign (0..1 of it). */
+  spark(sign: number, x: number, y: number, color: string) {
+    const s = this.plan?.signs[sign];
+    if (!s) return;
+    if (this.sparks.length > 160) this.sparks.shift();
+    const [r, g, b] = linear(color);
+    const m = Math.max(r, g, b, 1e-3);
+    this.sparks.push({ x: s.x + x * s.size, y: s.y + y * s.size, vx: (Math.random() - 0.5) * 240, vy: -30 - Math.random() * 190, born: performance.now(), life: 0.5 + Math.random() * 0.8, size: 1 + Math.random() * 0.7, bright: 1.2, c: [r / m, g / m, b / m] });
+    this.wake();
+  }
+
+  /** Something changed: draw, and keep drawing at full speed for `ms`. */
+  wake(ms = 500) {
+    this.until = Math.max(this.until, performance.now() + ms);
+    if (!this.raf && !this.gone && !this.still) this.raf = requestAnimationFrame(this.loop);
+  }
+
+  private loop = (now: number) => {
+    this.raf = 0;
+    if (this.gone) return;
+    const busy = now < this.until || this.moving || this.sparks.length > 0;
+    // (only the rain is moving: thirty pictures a second do)
+    if (busy || now - this.drawn > 31) {
+      this.drawn = now;
+      this.frame(now);
+      if (busy) this.pace(now);
+    }
+    if (busy || this.moving || this.rain > 0) this.raf = requestAnimationFrame(this.loop);
+  };
+
+  /** A phone that can't keep up gets a smaller picture, not a slower one. */
+  private pace(now: number) {
+    const gap = now - this.last;
+    this.last = now;
+    if (gap > 100 || this.quality <= 0.5) return;
+    this.slow += gap;
+    if (++this.seen < 40) return;
+    const mean = this.slow / this.seen;
+    this.seen = 0;
+    this.slow = 0;
+    if (mean > 24 && this.px > 0.9 && !navigator.webdriver) {
+      this.quality *= 0.78;
+      this.sizeUp();
+    }
+  }
+
+  private box(p: Program, x: number, y: number, w: number, h: number) {
+    const gl = this.gl;
+    gl.uniform4f(p.u("uBox"), x, y, w, h);
+    gl.uniform2f(p.u("uView"), this.w, this.h);
+    gl.uniform1f(p.u("uCam"), this.cam);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  private standing(plan: Plan, time: number) {
+    const { gl, card } = this;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.houses!.fb);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindVertexArray(card.none);
+    const seen = plan.lots.filter((l) => l.x + l.w > this.cam - 2 && l.x < this.cam + this.w + 2);
+    let p = this.prog.sky;
+    gl.useProgram(p.p);
+    gl.uniform1f(p.u("uFoot"), plan.city);
+    gl.uniform1f(p.u("uTime"), time);
+    this.box(p, this.cam, 0, this.w, plan.ground);
+    p = this.prog.lot;
+    gl.useProgram(p.p);
+    gl.uniform1f(p.u("uTime"), time);
+    card.read(p, "uBrick", 0, this.brick!);
+    for (const l of seen) {
+      gl.uniform4f(p.u("uLot"), l.own, l.shop, l.foot, l.panel ? this.show : 1);
+      gl.uniform3f(p.u("uTint"), ...hex(l.tint));
+      const [x, y, w, h] = l.panel ?? [0, 0, 0, 0];
+      gl.uniform4f(p.u("uPanel"), x, y, w, h);
+      this.box(p, l.x, l.top, l.w, plan.ground - l.top);
+    }
+  }
+
+  private hanging(plan: Plan) {
+    const { gl, card, px } = this;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.tubes!.fb);
+    gl.viewport(0, 0, W, H);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LESS);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clearDepth(1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const near = (x0: number, x1: number) => x1 > this.cam - 8 && x0 < this.cam + this.w + 8;
+    let p = this.prog.tube;
+    gl.useProgram(p.p);
+    gl.uniform2f(p.u("uRes"), W, H);
+    gl.uniform1f(p.u("uLines"), LINES);
+    plan.signs.forEach((s, i) => {
+      const b = this.batches[i];
+      if (!b?.n || !near(s.x, s.x + s.size)) return;
+      gl.uniform3f(p.u("uAt"), (s.x - this.cam) * px, s.y * px, s.size * px);
+      gl.uniform1f(p.u("uSlot"), i);
+      gl.bindVertexArray(b.b.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n);
+    });
+    const words = this.words;
+    if (words) {
+      p = this.prog.word;
+      gl.useProgram(p.p);
+      gl.bindVertexArray(card.none);
+      gl.uniform2f(p.u("uRes"), W, H);
+      card.read(p, "uWords", 0, words.tex);
+      plan.signs.forEach((s, i) => {
+        if (!this.signs[i]?.word || !near(s.word.x - s.word.max / 2, s.word.x + s.word.max / 2)) return;
+        const wide = words.wide[i] + 24;
+        const k = Math.min(s.word.h / (LETTER * 0.86), s.word.max / wide);
+        gl.uniform4f(p.u("uBox"), (s.word.x - this.cam - (wide * k) / 2) * px, (s.word.y - (LINE * k) / 2) * px, wide * k * px, LINE * k * px);
+        gl.uniform4f(p.u("uFrom"), 0, (i * LINE) / words.h, wide / words.w, LINE / words.h);
+        gl.uniform3f(p.u("uColor"), ...hex(this.signs[i].color));
+        gl.uniform1f(p.u("uSlot"), i);
+        gl.uniform1f(p.u("uR"), 2.2 * px);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      });
+    }
+    gl.disable(gl.DEPTH_TEST);
+  }
+
+  private burn(p: Program) {
+    const gl = this.gl;
+    const a = new Float32Array(SLOTS * 4);
+    const b = new Float32Array(SLOTS * 2);
+    for (let i = 0; i < SLOTS; i++) {
+      const l = this.lit[i] ?? DARK;
+      a.set([l.lit, l.ahead, l.behind, l.gain], i * 4);
+      b.set([l.head, Math.max(0.001, l.wide)], i * 2);
+    }
+    gl.uniform4fv(p.u("uSign"), a);
+    gl.uniform2fv(p.u("uHead"), b);
+  }
+
+  private flying(now: number, t: Target | null, gain: number) {
+    const n = this.sparks.length;
+    if (!n) return;
+    const { gl, px } = this;
+    const d = new Float32Array(n * FLOATS);
+    const c = new Uint32Array(d.buffer);
+    this.sparks.forEach((s, i) => {
+      const age = Math.max(0, (now - s.born) / 1000);
+      const at = (u: number) => [(s.x - this.cam + s.vx * u) * px, (s.y + s.vy * u + 210 * u * u) * px];
+      const left = Math.max(0, 1 - age / s.life);
+      d.set([...at(age), ...at(Math.max(0, age - 0.045)), s.size * px * (0.6 + 0.4 * left), s.bright * left, 0, 0], i * FLOATS);
+      c[i * FLOATS + 8] = ((Math.round(s.c[2] * 255) << 16) | (Math.round(s.c[1] * 255) << 8) | Math.round(s.c[0] * 255)) >>> 0;
+    });
+    const p = this.prog.spark;
+    gl.useProgram(p.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null);
+    gl.viewport(0, 0, t ? t.w : this.canvas.width, t ? t.h : this.canvas.height);
+    gl.uniform2f(p.u("uRes"), this.canvas.width, this.canvas.height);
+    gl.uniform1f(p.u("uFlip"), t ? 1 : -1);
+    gl.uniform1f(p.u("uGain"), gain);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.bindVertexArray(this.sparkBatch.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.sparkBatch.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, d, gl.STREAM_DRAW);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    gl.disable(gl.BLEND);
+  }
+
+  /** One picture, now. */
+  frame(now = performance.now()) {
+    this.moving = this.tick?.(now) ?? false;
+    const plan = this.plan;
+    if (this.gone || !plan || !this.light || !this.houses || !this.tubes || this.gl.isContextLost()) return;
+    const { gl, card } = this;
+    const { down, up } = this.light;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const time = this.rain > 0 ? ((now - this.born) / 1000) % 600 : 7;
+    this.sparks = this.sparks.filter((s) => now - s.born < s.life * 1000);
+    this.standing(plan, time);
+    this.hanging(plan);
+
+    let p = this.prog.glimmer;
+    gl.useProgram(p.p);
+    gl.uniform1f(p.u("uFlip"), 1);
+    gl.uniform2f(p.u("uRes"), W, H);
+    this.burn(p);
+    card.read(p, "uC0", 0, this.tubes.a);
+    card.read(p, "uC1", 1, this.tubes.b);
+    card.read(p, "uW1", 2, this.houses.b);
+    card.pass(down[0]);
+    this.flying(now, down[0], 2.2);
+    this.light.run();
+
+    p = this.prog.view;
+    gl.useProgram(p.p);
+    gl.uniform1f(p.u("uFlip"), -1);
+    gl.uniform2f(p.u("uRes"), W, H);
+    gl.uniform1f(p.u("uPx"), this.px);
+    gl.uniform1f(p.u("uCam"), this.cam);
+    gl.uniform1f(p.u("uGround"), plan.ground);
+    gl.uniform1f(p.u("uReach"), plan.reach);
+    gl.uniform1f(p.u("uTime"), time);
+    gl.uniform1f(p.u("uRain"), this.rain);
+    this.burn(p);
+    card.read(p, "uC0", 0, this.tubes.a);
+    card.read(p, "uC1", 1, this.tubes.b);
+    card.read(p, "uW0", 2, this.houses.a);
+    card.read(p, "uW1", 3, this.houses.b);
+    card.read(p, "uGlow", 4, down[0].tex);
+    card.read(p, "uNear", 5, up[0].tex);
+    card.read(p, "uFar", 6, up[1].tex);
+    gl.uniform2f(p.u("uFarPx"), 1 / up[1].w, 1 / up[1].h);
+    gl.uniform3f(p.u("uRoom"), 0.0125, 0.0118, 0.026);
+    gl.uniform2f(p.u("uAmount"), 1.2, 0.17);
+    card.pass(null);
+    this.flying(now, null, 1);
+  }
+
+  /** Finished with it: the graphics card forgets everything. */
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.gone = true;
+    this.canvas.removeEventListener("webglcontextlost", this.onLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.onBack);
+    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+}

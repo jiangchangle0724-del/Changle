@@ -6,9 +6,11 @@ import { lastRoom, saveLastRoom } from "../src/online/phone";
 import { amid, first } from "../src/online/names";
 import { places, seating, STOOL_UNTIL, toward } from "../src/online/table/layout";
 import { isIdea, nameIdea, wardrobe, inSeason } from "../src/online/table/look";
+import { dishes, isOver, nextDish, servable } from "../src/online/table/menu";
 import { nightAwards, nightLength, served } from "../src/online/table/nightAwards";
 import { HATS } from "../src/shared/looks";
-import { MAX_SEATS, type NightPerson, type NightView } from "../src/shared/protocol";
+import { GAME_BY_ID, type GameId } from "../src/games/registry";
+import { MAX_SEATS, ONLINE_GAMES, ONLINE_MIN, type GameView, type NightPerson, type NightView, type SeatView } from "../src/shared/protocol";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -51,6 +53,31 @@ const who = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}` })
   ok(stool.stool && Math.abs(stool.stool.x) > 100, "the empty stool stands at the end of the row");
 }
 ok(toward(-150, 100) === "right" && toward(150, 0) === "left" && toward(10, 0) === "down", "eyes go the right way");
+
+/* ---------- what comes next ---------- */
+{
+  const menu = dishes("truth");
+  const seated = (n: number, more: Record<number, Partial<SeatView>> = {}): SeatView[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `p${i}`, on: true, ...more[i] }));
+  const next = (n: number, had: GameId[], more?: Record<number, Partial<SeatView>>) => nextDish(menu, seated(n, more), had, had[had.length - 1])?.id;
+  // a whole evening of saying yes: everything once, never twice running, and always something this many can play
+  for (const n of [2, 4, 7, 15]) {
+    const had: GameId[] = ["truth"];
+    for (let i = 0; i < 40; i++) had.push(next(n, had) as GameId);
+    const all = menu.filter((g) => servable(g, n)).length;
+    ok(had.every((id) => id && servable(GAME_BY_ID[id], n)), `${n} at the table: only dishes for ${n}, none that needs a stage of its own`);
+    ok(new Set(had.slice(0, all)).size === all, `${n}: every one of the ${all} once before any comes round again`);
+    ok(had.every((id, i) => !i || id !== had[i - 1]), `${n}: never the same one twice running`);
+  }
+  const first = next(6, ["truth"]) as GameId;
+  ok(GAME_BY_ID[first].category !== GAME_BY_ID.truth.category, `after 真心话大冒险, another kind of game (${first})`);
+  ok(next(6, ["truth"], { 1: { want: "draw" }, 2: { want: "king" }, 3: { want: "king" } }) === "king", "what somebody asked for comes first, the most asked for before the rest");
+  ok(next(6, ["king", "truth"], { 2: { want: "king" } }) === "king", "asked for again: it comes again");
+  ok(next(6, ["truth"], { 2: { want: "truth" } }) !== "truth", "but not the one they have just had");
+  ok(next(6, ["truth"], { 1: { want: "euchre" } }) !== "euchre", "nor one that seats four, for six");
+  ok(next(4, ["truth"], { 0: { watch: true }, 1: { watch: true } }) === next(2, ["truth"]), "whoever only watches isn't counted");
+  ok(ONLINE_GAMES.every((id) => !servable(GAME_BY_ID[id], ONLINE_MIN[id] - 1)), "too few people: never served");
+  ok(isOver({ id: "tune", phase: "end" } as GameView) && isOver({ id: "superlatives", phase: "ceremony" } as GameView) && !isOver({ id: "truth", phase: "card" } as GameView) && !isOver(null), "a game's last screen is known for one");
+}
 
 /* ---------- tonight ---------- */
 const person = (id: string, p: Partial<NightPerson>): NightPerson => ({ id, name: id, c: 0, games: 3, won: 0, pens: 0, reacts: 0, pokes: 0, ...p });
