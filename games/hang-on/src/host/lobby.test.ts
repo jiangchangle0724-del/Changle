@@ -110,6 +110,7 @@ vi.mock('../ui/sheet', () => ({ sheetHost() {}, closeSheets() {}, guardBack() {}
 vi.mock('../ui/front', () => ({ mountFront: (_el: unknown, o: unknown) => ((harness.front = o), { set() {}, scene: () => null, spin() {}, openBoard() {}, openInvite() {}, refresh() {}, remove() {} }) }));
 vi.mock('../ui/results', () => ({ mountResults: (_el: unknown, o: unknown) => ((harness.keys = o), { set: (m: unknown) => (harness.result = m) }) }));
 vi.mock('../ui/rotate', () => ({ mountRotation: () => ({ play() {}, on: false, toggle() {} }) }));
+vi.mock('../ui/coach', () => ({ taught: () => true, teachAgain() {}, openCoach: () => ({ open: false, frame() {}, close() {} }) }));
 vi.mock('../ui/full-help', () => ({ needsFullHelp: () => false, openFullHelp() {} }));
 vi.mock('../ui/invite', () => ({ qrSvg: () => '' }));
 vi.mock('../ui/daily-board', () => ({ boardTitle: () => '', fetchBoard: async () => ({}) }));
