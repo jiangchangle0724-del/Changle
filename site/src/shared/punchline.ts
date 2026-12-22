@@ -76,6 +76,8 @@ export function presentBeats(prompt: T, answers: string[], final: boolean) {
   }
   return { answersAt, end: at + (final ? 700 : 500) };
 }
+/** How long all of that takes: the vote opens then. */
+export const presentMs = (prompt: T, answers: string[], final: boolean) => presentBeats(prompt, answers, final).end;
 
 /**
  * The result, beat by beat (ms after it starts): the drums, the votes one by one (each pushes the line

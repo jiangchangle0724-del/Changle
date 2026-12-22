@@ -13,8 +13,8 @@ import { SFX, SFX_CATS, SFX_TIMES } from "../src/shared/dj/sfx";
 import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
 import { applyMove as euApply, collectTrick as euCollect, fullDeck as euDeck, legalPlays as euLegal, newGame as euNew, nextHand as euNext, pauseFor as euPause, sortHand, SUITS as EU_SUITS, team as euTeam, trickWinner as euWinner, viewOf as euView, type EState } from "../src/shared/euchre";
 import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as euMind, mindOfView as euMindOfView, Solver as EuSolver, Weigher as EuWeigher, whyCard as euWhy } from "../src/shared/euchreBrain";
-import { bestLines, headToHeadPoints, namedOf, nextWriters, presentBeats, RESULT_BEATS, titlesOf, type Played } from "../src/shared/punchline";
-import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, PUNCH_TITLES, withName } from "../src/data/punchline";
+import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
+import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
 import { ceremonyAt, ceremonySteps, nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
 import { GALA_AFTER_PAY, GALA_NOW } from "../src/shared/dramaTimes";
 import { costumeOf } from "../src/party/drama/puppetArt";
@@ -2633,6 +2633,8 @@ test("superlatives: a skipped title is a new ballot; the winner who leaves still
   ok(t.view<V<"superlatives">>("p0").phase === "vote", "and the host moves on");
 }));
 
+import { bestLines, namedOf, presentBeats, RESULT_BEATS, titlesOf, type Played } from "../src/shared/punchline";
+import { PUNCH_NAMED, PUNCH_SAFETY, PUNCH_TITLES, withName } from "../src/data/punchline";
 test("punchline: writers and audience, the show's phases, sweep, safety, final picks", () => {
   const t = setup(10);
   t.act("p0", { a: "start", game: "punchline" });

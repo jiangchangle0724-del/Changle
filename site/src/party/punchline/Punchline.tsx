@@ -15,7 +15,7 @@ import { personColor } from "../../lib/people";
 import { shuffle } from "../../lib/random";
 import { haptic, sfx } from "../../lib/sfx";
 import type { PunchMatch, PunchView } from "../../shared/protocol";
-import { bestLines, countWriters, END_BEATS, finalPoints, HANDS_BEATS, headToHeadPoints, MAX_WRITERS, namedOf, nextWriters, presentBeats, titlesOf, type Played } from "../../shared/punchline";
+import { bestLines, countWriters, END_BEATS, finalPoints, HANDS_BEATS, headToHeadPoints, MAX_WRITERS, namedOf, nextWriters, presentMs, titlesOf, type Played } from "../../shared/punchline";
 import { usePenaltyText, useStore, type Player } from "../../store";
 import { NameFace } from "../common";
 import { useWakeLock } from "../sensors";
@@ -269,7 +269,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   useEffect(() => {
     if (!showKey || phase.k !== "show" || phase.turn !== undefined) return;
     const m = matches[phase.m];
-    const ms = presentBeats(m.prompt, m.order.map((i) => m.answers[i]), final).end;
+    const ms = presentMs(m.prompt, m.order.map((i) => m.answers[i]), final);
     const id = window.setTimeout(() => setPhase((p) => (p.k === "show" && p.at === showKey ? { ...p, step: "vote", at: Date.now() } : p)), ms);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -409,7 +409,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       ...base,
       phase: phase.step,
       phaseAt: phase.at,
-      endsAt: phase.step === "present" && !out ? phase.at + presentBeats(m.prompt, m.order.map((i) => m.answers[i]), final).end : 0,
+      endsAt: phase.step === "present" && !out ? phase.at + presentMs(m.prompt, m.order.map((i) => m.answers[i]), final) : 0,
       match: {
         k: phase.m,
         n: phase.m + 1,

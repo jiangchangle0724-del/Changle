@@ -77,7 +77,7 @@
   }
 
   /* ---- the big picture on the left, when the screen has one ---- */
-  .game-body:has(> .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .dm-stagebox, .side-picture),
+  .game-body:has(> .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .dm-stagebox, .pl > .sh-stage.is-phone, .side-picture),
   .net-body:has(> .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .dm-stagebox, .side-picture) {
     padding-left: calc(44% + 20px);
   }

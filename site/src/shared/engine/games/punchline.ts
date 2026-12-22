@@ -15,7 +15,7 @@ import {
   MAX_WRITERS,
   namedOf,
   nextWriters,
-  presentBeats,
+  presentMs,
   RESULT_BEATS,
   RESULT_MS,
   ROUNDS,
@@ -243,7 +243,7 @@ function present(s: S, i: number, api: Api) {
   if (i >= s.matches.length) return endRound(s, api);
   s.cur = i;
   const m = s.matches[i];
-  setPhase(s, "present", presentBeats(m.prompt, m.order.map((ai) => m.answers[ai]), isFinal(s)).end, "present", api);
+  setPhase(s, "present", presentMs(m.prompt, m.order.map((ai) => m.answers[ai]), isFinal(s)), "present", api);
 }
 
 function openVote(s: S, api: Api) {
