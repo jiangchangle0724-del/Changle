@@ -33,7 +33,7 @@ function Qr({ code }: { code: string }) {
 /** The turntable's arm: beside the record till the sound starts, then its needle on the groove. */
 function Arm({ down }: { down: boolean }) {
   return (
-    <svg className={`tvx-arm${down ? " is-down" : ""}`} viewBox="0 0 720 720" aria-hidden="true">
+    <svg className={`tvx-arm${down ? " is-down" : ""}`} viewBox="0 0 800 720" aria-hidden="true">
       <defs>
         <linearGradient id="tvx-metal" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#8f8ba6" />

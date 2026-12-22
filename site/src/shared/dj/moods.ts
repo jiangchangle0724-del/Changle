@@ -44,6 +44,11 @@ export function moodsOn(month: number, day: number, zh: boolean): DjMood[] {
   return [...first, ...on.filter((m) => m.key === "en"), ...on.filter((m) => !first.includes(m) && m.key !== "en")];
 }
 
+/** a mood with fewer songs than this isn't shown yet */
+const FEW = 4;
+/** Whether there are songs enough in a mood to show it. */
+export const hasSongs = (all: readonly (readonly [string, string, string, string])[], mood: MoodKey) => all.filter((s) => s[3].split(" ").includes(mood)).length >= FEW;
+
 const HAN = /\p{Script=Han}/u;
 
 /**

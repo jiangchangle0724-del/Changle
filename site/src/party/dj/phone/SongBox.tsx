@@ -8,7 +8,7 @@ import { Baby, Cake, Check, ChevronRight, Clapperboard, Disc3, Flame, Globe, Hea
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { DECK } from "../../../shared/dj/types";
-import { moodsOn, songsOf, type MoodKey } from "../../../shared/dj/moods";
+import { hasSongs, moodsOn, songsOf, type MoodKey } from "../../../shared/dj/moods";
 import { listLinkOf } from "../../../shared/dj/playlists";
 import { ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
 import type { DjView } from "../../../shared/protocol";
@@ -57,7 +57,7 @@ export function SongRow({ p, ask, zh, note }: { p: Pick; ask: Ask; zh: boolean; 
   const place = at ? (at.n === 0 ? (zh ? "下一首" : "Up next") : zh ? `第 ${at.n + 1} 首` : `No. ${at.n + 1}`) : null;
   return (
     <li>
-      <button ref={row} type="button" className={`djr-song${at ? " is-in" : ""}`} onClick={press} disabled={ask.shut && !at} aria-label={`${p.t} ${note ?? p.a}${at ? ` ${place}` : zh ? "，点这首" : ", ask for it"}`}>
+      <button ref={row} type="button" className={`djr-song${at ? " is-in" : ""}`} onClick={press} disabled={ask.shut && !at}>
         <Cover yt={p.yt} name={p.t} />
         <span className="djr-song-text">
           <span className="djr-song-t">{p.t}</span>
@@ -69,8 +69,9 @@ export function SongRow({ p, ask, zh, note }: { p: Pick; ask: Ask; zh: boolean; 
             {place}
           </span>
         ) : (
-          <span className={`djr-plus${busy === "finding" || busy === "sending" ? " is-busy" : ""}`} aria-hidden="true">
-            {busy === "finding" || busy === "sending" ? <Loader2 size={22} /> : <Plus size={24} strokeWidth={2.6} />}
+          <span className={`djr-plus${busy === "finding" || busy === "sending" ? " is-busy" : ""}`}>
+            {busy === "finding" || busy === "sending" ? <Loader2 size={22} aria-hidden="true" /> : <Plus size={24} strokeWidth={2.6} aria-hidden="true" />}
+            <span className="ui-visually-hidden">{busy === "finding" || busy === "sending" ? (zh ? "正在点" : "Asking") : zh ? "点这首" : "Ask for it"}</span>
           </span>
         )}
       </button>
@@ -111,7 +112,6 @@ export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh
   const typed = q.trim();
   const box = useRef<HTMLInputElement>(null);
   const [date] = useState(() => new Date());
-  const moods = useMemo(() => moodsOn(date.getMonth() + 1, date.getDate(), zh), [date, zh]);
   const [mood, setMood] = useState<MoodKey>("hot");
   const [turn, setTurn] = useState(0);
   const [songs, setSongs] = useState<DjSong[] | null>(null);
@@ -125,6 +125,7 @@ export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh
       gone = true;
     };
   }, []);
+  const moods = useMemo(() => moodsOn(date.getMonth() + 1, date.getDate(), zh).filter((m) => !songs || hasSongs(songs, m.key)), [date, zh, songs]);
   const shelf = useMemo(() => (songs ? songsOf(songs, mood, zh, turn, SHELF) : []), [songs, mood, zh, turn]);
 
   // the site's own list, or on a night of the big screen's own files, those
