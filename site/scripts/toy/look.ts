@@ -15,7 +15,38 @@ const stage = new ToyStage({ canvas, toy: base, color: "#b072ff", still: q.has("
 Object.assign(window, { stage, base, randomToy, MOVES });
 await stage.ready;
 const what = q.get("sheet");
-if (what) {
+const strips = q.get("strip")?.split(",") as MoveId[] | undefined;
+if (strips) {
+  // a move as it really runs (springs, hair, what floats out), frame by frame: ?strip=wave,flip&n=12&every=0.12&from=0.2
+  stage.stop();
+  const n = Number(q.get("n") ?? 12);
+  const every = Number(q.get("every") ?? 0.12);
+  const sheet = document.getElementById("sheet")!;
+  const cell = Number(q.get("cell") ?? 130);
+  canvas.style.cssText = `width:${cell}px;height:${Math.round(cell * 1.25)}px;position:fixed;left:-999px`;
+  stage.resize();
+  sheet.style.gridTemplateColumns = `repeat(${n}, ${cell}px)`;
+  const run = (s: number) => { for (let i = 0; i < Math.round(s * 60); i++) stage.step(1 / 60); };
+  run(1.5);
+  for (const id of strips) {
+    const poke = id.startsWith("!") ? id.slice(1) : "";
+    if (poke === "spin") Object.assign(stage, { spin: 24, windup: 0 });
+    else if (poke) (stage.play("idle"), stage.poke(poke as "head"));
+    else stage.play(id);
+    await new Promise((ok) => setTimeout(ok, 250));
+    run(Number(q.get("from") ?? 0.1));
+    for (let i = 0; i < n; i++) {
+      stage.draw();
+      const f = document.createElement("figure");
+      const img = new Image();
+      img.src = canvas.toDataURL();
+      f.append(img, Object.assign(document.createElement("figcaption"), { textContent: i ? "" : id }));
+      sheet.append(f);
+      await img.decode();
+      run(every);
+    }
+  }
+} else if (what) {
   canvas.style.display = "none";
   const cell = Number(q.get("cell") ?? 240);
   const yaw = Number(q.get("yaw") ?? 26);

@@ -5,7 +5,7 @@ export const PARTS = {
     "messy": "hair-messy.c64b0a96.bin",
     "curtain": "hair-curtain.0e630776.bin",
     "sidepart": "hair-sidepart.be195883.bin",
-    "slick": "hair-slick.53d42ccf.bin",
+    "slick": "hair-slick.e7a78e9c.bin",
     "crop": "hair-crop.21be5d37.bin",
     "spiky": "hair-spiky.501f9063.bin",
     "curly": "hair-curly.32f6b4c3.bin",
@@ -27,25 +27,25 @@ export const PARTS = {
     "bun-low": "hair-bun-low.04d1e4d5.bin",
     "buns-low": "hair-buns-low.a2ac9de7.bin"
   },
-  "hairLo": "hair-lo.75bc68c5.bin",
+  "hairLo": "hair-lo.bad4a636.bin",
   "wear": {
     "tee": "wear-tee.845dd437.bin",
     "hoodie": "wear-hoodie.54d18ac3.bin",
     "varsity": "wear-varsity.6f4e49a1.bin",
     "puffer": "wear-puffer.abcfacab.bin",
-    "overalls": "wear-overalls.5118e21f.bin",
-    "suit": "wear-suit.b2f2d84f.bin",
+    "overalls": "wear-overalls.f4bc324a.bin",
+    "suit": "wear-suit.ce0f94df.bin",
     "dress": "wear-dress.1feb8828.bin",
     "tang": "wear-tang.1b608d18.bin",
     "jersey": "wear-jersey.4b37dc7f.bin",
     "raincoat": "wear-raincoat.5c282318.bin",
     "bear": "wear-bear.2a5680ad.bin",
-    "hero": "wear-hero.b4174a6f.bin",
+    "hero": "wear-hero.2c80d050.bin",
     "chef": "wear-chef.167ad663.bin",
     "robe": "wear-robe.17df629d.bin",
     "sport": "wear-sport.05f500d1.bin"
   },
-  "wearLo": "wear-lo.bb6f7079.bin",
+  "wearLo": "wear-lo.1b5197b8.bin",
   "tops": {
     "cap": "tops-cap.fbce0100.bin",
     "bucket": "tops-bucket.26d4dea7.bin",
@@ -80,8 +80,8 @@ export const PARTS = {
   "beards": {
     "handlebar": "beards-handlebar.5ff5cdf9.bin",
     "goatee": "beards-goatee.44fe7b1a.bin",
-    "beard": "beards-beard.d002fc81.bin"
+    "beard": "beards-beard.78829b58.bin"
   },
-  "beardsLo": "beards-lo.7ba7407c.bin",
+  "beardsLo": "beards-lo.1bd4df63.bin",
   "props": "props.d8490105.bin"
 } as const;

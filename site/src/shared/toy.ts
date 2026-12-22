@@ -8,7 +8,7 @@
  */
 
 /** the skin: the toy's own colours, like a photo's, so they live here as data and not as design tokens */
-export const TOY_SKINS = ["#ffe6d6", "#ffd2b3", "#f3ba93", "#dd9f73", "#c28253", "#a3673f", "#81502f", "#5f3823", "#432818"] as const;
+export const TOY_SKINS = ["#ffe6d6", "#ffd2b3", "#f3ba93", "#dd9f73", "#c28253", "#a76b42", "#8a5735", "#6f4529", "#56341f"] as const;
 export const TOY_HAIR = ["#2b2024", "#4a2c20", "#7a4326", "#a2542c", "#c98a4b", "#ecc873", "#f1e8d8", "#b9b6c9", "#c93b32", "#f08a3c", "#ff8fb8", "#8a63e8", "#4a86ff", "#43d6a0"] as const;
 export const TOY_EYES = ["#6b3f6e", "#7a4a26", "#2f6fd0", "#2c9a6b", "#8d8fa6", "#c9862b", "#d23f6e", "#7b4be0"] as const;
 

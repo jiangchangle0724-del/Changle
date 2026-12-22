@@ -157,8 +157,10 @@ export function makeRig(): Rig {
     a.arm.quaternion.copy(qa);
     qf.setFromUnitVectors(a.restF, dir(up2, fwd2, a.s, t));
     a.fore.quaternion.copy(qa.invert().multiply(qf));
-    // a short arm stretches a little when it reaches up or out, or it would never clear that head
-    const k = 1 + 0.16 * step(60, 130, up);
+    // short arms stretch when they reach up or out, or they would never clear that head
+    const far = step(55, 118, up);
+    const k = 1 + 0.2 * far;
+    a.arm.scale.setScalar(1 + 0.13 * far);
     a.fore.position.set((JOINT.elbow.x - JOINT.shoulder.x) * a.s * k, (JOINT.elbow.y - JOINT.shoulder.y) * k, JOINT.elbow.z * k);
   };
   return {

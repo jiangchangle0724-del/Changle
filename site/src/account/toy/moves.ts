@@ -17,8 +17,8 @@ export type Out = {
   tip: number;
   /** a camera flash, 0 to 1 */
   flash: number;
-  /** a blade's path through the air, 0 to 1 */
-  slash: number;
+  /** a blade cutting the air */
+  slash: boolean;
 };
 type Fx = { kind: FxKind; /** seconds between two */ every: number; from: "head" | "mouth" | "eyes" | "handR" | "handL" | "hands" | "top"; colors?: readonly string[]; /** only in this part of the loop */ when?: [number, number] };
 export type Move = {
@@ -90,7 +90,7 @@ export const MOVES = [
     id: "wave", zh: "挥手", en: "Wave", loop: 4,
     run(t, p, o) {
       if (t < 0.6) hop(p, t / 0.6, 0.12);
-      arm(p, "R", 128, 14, 150 + 27 * wave(t, 1.9), 16);
+      arm(p, "R", 112, 16, 128 + 24 * wave(t, 1.9), 18);
       p[P.chR] = 4;
       p[P.hdR] = -8 + 2 * wave(t, 0.95);
       p[P.hipR] = -3;
@@ -102,8 +102,8 @@ export const MOVES = [
     run(t, p, o) {
       hop(p, (t % 0.75) / 0.75, 0.24, 0.15);
       const s = wave(t, 2.67) * 9;
-      arm(p, "L", 134 + s, 14, 158, 10);
-      arm(p, "R", 134 - s, 14, 158, 10);
+      arm(p, "L", 116 + s, 12, 130 + s, 14);
+      arm(p, "R", 116 - s, 12, 130 - s, 14);
       p[P.legLo] = p[P.legRo] = 9 * abs(sin(((t % 0.75) / 0.75) * PI));
       p[P.hdP] = -6;
       o.mood = { eye: "smile", mouth: "grin" };
@@ -150,7 +150,7 @@ export const MOVES = [
       const b = (t * 112) / 60;
       const up = floor(b) % 2 === 0;
       bounce(p, b, 0.05);
-      if (up) arm(p, "R", 138, 6, 146, 4);
+      if (up) arm(p, "R", 120, 6, 128, 4);
       else arm(p, "R", 50, 104, 48, 146);
       arm(p, "L", 60, -14, 48, 130);
       p[P.hipR] = up ? 12 : -9;
@@ -215,10 +215,10 @@ export const MOVES = [
       p[P.pitch] = -360 * (k <= 0 ? 0 : k >= 1 ? 0 : k * k * (3 - 2 * k) * 0.35 + k * 0.65);
       if (t > 1.06) p[P.sq] -= 0.2 * exp(-6.5 * (t - 1.06)) * cos((t - 1.06) * 15);
       if (t < 0.4) arm(p, "both", 44, -52, 40, -40);
-      else if (k < 0.3) arm(p, "both", 140, 24, 158, 20);
+      else if (k < 0.3) arm(p, "both", 124, 24, 136, 20);
       else if (k < 0.94) (arm(p, "both", 62, 62, 80, 118), (p[P.legLs] = p[P.legRs] = 62), (p[P.hdP] = 12));
       else if (t < 1.32) arm(p, "both", 78, 26, 82, 40);
-      else (arm(p, "both", 130, 10, 154, 6), (p[P.hdP] = -7));
+      else (arm(p, "both", 116, 10, 130, 8), (p[P.hdP] = -7));
       o.mood = t < 0.44 ? { brow: "angry", mouth: "flat" } : t < 1.1 ? { eye: "wide", mouth: "o" } : { eye: "smile", mouth: "grin" };
     },
   },
@@ -226,7 +226,7 @@ export const MOVES = [
     id: "heart", zh: "比心", en: "Finger heart", loop: 4, fx: { kind: "heart", every: 0.5, from: "handR", colors: RED },
     run(t, p, o) {
       const s = wave(t, 0.75);
-      arm(p, "R", 92, 58, 150, 62);
+      arm(p, "R", 94, 46, 128, 44);
       arm(p, "L", 58, -10, 46, 128);
       p[P.chR] = -4 + 2 * s;
       p[P.chY] = 8;
@@ -346,8 +346,8 @@ export const MOVES = [
     id: "photo", zh: "自拍", en: "Selfie", loop: 3.6, prop: { id: "phone", at: "R", hold: "face" }, fx: { kind: "spark", every: 0.07, from: "handR", colors: ["#ffffff", "#ffe27a"], when: [1.5, 1.72] },
     run(t, p, o) {
       const second = t > 2.1;
-      arm(p, "R", 104, 44, 112, 42);
-      arm(p, "L", 112, second ? 30 : 48, 158, second ? 20 : 74);
+      arm(p, "R", 104, 40, 110, 36);
+      arm(p, "L", 108, second ? 24 : 40, 132, second ? 16 : 50);
       p[P.chY] = -12;
       p[P.hdY] = -18;
       p[P.hdR] = second ? -12 : 11;
@@ -400,7 +400,7 @@ export const MOVES = [
       else if (t < 1.45) (arm(p, "R", 52, 116, 44, 160), arm(p, "L", 66, -34, 60, -20), (p[P.chY] = 38), (p[P.hipY] = 14));
       else if (t < 1.95) (arm(p, "R", 118, 0, 126, -14), arm(p, "L", 80, 50, 90, 70), (p[P.chY] = -26), (p[P.hipY] = -8));
       else (arm(p, "R", 122, 30, 172, 40), arm(p, "L", 78, 70, 88, 92), (p[P.chY] = 6));
-      o.slash = t > 0.55 && t < 0.86 ? (t - 0.55) / 0.31 : t > 1.45 && t < 1.76 ? 1 + (t - 1.45) / 0.31 : 0;
+      o.slash = (t > 0.55 && t < 0.86) || (t > 1.45 && t < 1.76);
       o.mood = { brow: "angry", mouth: t > 1.95 ? "smirk" : t > 0.5 && t < 0.9 ? "open" : "flat" };
       o.open = t > 0.5 && t < 0.9 ? 0.6 : 0;
     },
@@ -472,7 +472,7 @@ export const MOVES = [
 export type MoveId = (typeof MOVES)[number]["id"];
 export const MOVE: Record<MoveId, Move> = Object.fromEntries(MOVES.map((m) => [m.id, m])) as Record<MoveId, Move>;
 
-export const newOut = (): Out => ({ mood: {}, open: 0, lookX: 0, lookY: 0, tip: 0, flash: 0, slash: 0 });
+export const newOut = (): Out => ({ mood: {}, open: 0, lookX: 0, lookY: 0, tip: 0, flash: 0, slash: false });
 
 /** where a move wants everything, `t` seconds in */
 export function runMove(id: MoveId, t: number, p: Pose): Out {

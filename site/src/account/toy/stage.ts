@@ -5,6 +5,8 @@
 import {
   AdditiveBlending,
   Bone,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   Color,
   DirectionalLight,
@@ -19,7 +21,6 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   Quaternion,
-  RingGeometry,
   Scene,
   ShaderMaterial,
   Skeleton,
@@ -164,7 +165,7 @@ export class ToyStage {
   private readonly motes: Mote[] = [];
   private readonly moteMesh = new Map<FxKind, InstancedMesh>();
   private fxIn = 0;
-  private trail: Mesh | null = null;
+  private trail: Mesh<BufferGeometry, ShaderMaterial> | null = null;
   private view: View;
   private readonly at = { y: 1.05, d: 7, pitch: 6, x: 0 };
   private readonly lens = { y: 1.05, d: 7, pitch: 6 };
@@ -966,14 +967,21 @@ export class ToyStage {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    this.swipe(o.slash);
+    this.swipe(o.slash && this.held === "sword" ? true : false, dt);
   }
 
-  /** a blade's path, gone as soon as it's seen */
-  private swipe(s: number) {
-    if (s <= 0 && !this.trail) return;
+  /** a blade's path through the air: a ribbon between where the hilt and the tip have just been */
+  private readonly path: number[] = [];
+  private swipe(on: boolean, dt: number) {
+    if (!on && !this.path.length) return;
+    const N = 16;
     if (!this.trail) {
-      const g = new RingGeometry(0.55, 1.02, 48, 1, 0, 2.5);
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(new Float32Array(N * 6), 3));
+      g.setAttribute("a", new BufferAttribute(new Float32Array(N * 2), 1));
+      const idx: number[] = [];
+      for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+      g.setIndex(idx);
       this.trail = new Mesh(
         g,
         new ShaderMaterial({
@@ -981,21 +989,33 @@ export class ToyStage {
           depthWrite: false,
           side: DoubleSide,
           blending: AdditiveBlending,
-          uniforms: { u: { value: 0 } },
-          vertexShader: "varying vec2 q;void main(){q=vec2(atan(position.y,position.x)/2.5,(length(position.xy)-.55)/.47);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-          fragmentShader: "uniform float u;varying vec2 q;void main(){float a=smoothstep(u-.7,u,q.x)*step(q.x,u)*(1.-smoothstep(.75,1.6,u))*smoothstep(0.,.5,q.y)*(1.-smoothstep(.86,1.,q.y));gl_FragColor=vec4(mix(vec3(.55,.8,1.),vec3(1.),q.y),a*.9);}",
+          vertexShader: "attribute float a;varying float k;void main(){k=a;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+          fragmentShader: "varying float k;void main(){gl_FragColor=vec4(mix(vec3(.45,.72,1.),vec3(1.),k*k),k*.85);}",
         }),
       );
       this.trail.frustumCulled = false;
       this.table.add(this.trail);
     }
-    const second = s > 1;
-    this.trail.visible = s > 0;
-    const u = (this.trail.material as ShaderMaterial).uniforms.u;
-    u.value = (second ? s - 1 : s) * 1.6;
-    this.trail.position.set(0, second ? 0.72 : 0.78, 0.12);
-    this.trail.rotation.set(-1.15, 0, second ? -0.3 : 2.9, "XYZ");
-    if (!second) this.trail.rotation.set(Math.PI - 1.15, 0.2, 2.6, "XYZ");
+    if (on) {
+      const hilt = tmpA.set(0, 0.12, 0).applyMatrix4(this.propG.matrixWorld);
+      const tip = tmpB.set(0, 0.68, 0).applyMatrix4(this.propG.matrixWorld);
+      this.table.worldToLocal(hilt);
+      this.table.worldToLocal(tip);
+      this.path.unshift(hilt.x, hilt.y, hilt.z, tip.x, tip.y, tip.z);
+      if (this.path.length > N * 6) this.path.length = N * 6;
+    } else this.path.length = Math.max(0, this.path.length - 6 * Math.max(1, Math.round(dt * 90)));
+    const n = this.path.length / 6;
+    const pos = this.trail.geometry.getAttribute("position") as BufferAttribute;
+    const a = this.trail.geometry.getAttribute("a") as BufferAttribute;
+    for (let i = 0; i < N; i++) {
+      const j = Math.min(i, n - 1);
+      for (let c = 0; c < 6; c++) (pos.array as Float32Array)[i * 6 + c] = n ? this.path[j * 6 + c] : 0;
+      const k = n > 1 && i < n ? (1 - i / (n - 1)) ** 1.4 : 0;
+      a.setX(i * 2, k * 0.12);
+      a.setX(i * 2 + 1, k);
+    }
+    pos.needsUpdate = a.needsUpdate = true;
+    this.trail.visible = n > 1;
   }
 
   // ---- pictures ----
@@ -1077,7 +1097,7 @@ export class ToyStage {
       if (slot === "head") mesh.geometry.dispose();
     }
     for (const m of this.moteMesh.values()) ((m.material as MeshPhysicalMaterial).dispose(), m.dispose());
-    if (this.trail) (this.trail.geometry.dispose(), (this.trail.material as ShaderMaterial).dispose());
+    if (this.trail) (this.trail.geometry.dispose(), this.trail.material.dispose());
     this.stand.dispose();
     this.env.dispose();
     this.faceT.dispose();

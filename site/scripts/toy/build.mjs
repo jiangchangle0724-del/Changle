@@ -26,9 +26,10 @@ const HAIR = [-1.14, 0.36, -1.1, 1.14, 2.6, 0.84];
 const { uni, step } = S;
 
 /** How much each point goes with an arm, the forearm, a leg, the foot (the rest is the body). */
-function rigOf(m, { skirt = false } = {}) {
+function rigOf(m, { skirt = false, cape = false } = {}) {
   const n = m.P.length / 3;
   const w = new Float32Array(n * 4);
+  if (cape) return w;
   const arm = B.sleeve(0);
   for (let v = 0; v < n; v++) {
     const [x, y, z] = [m.P[v * 3], m.P[v * 3 + 1], m.P[v * 3 + 2]];
@@ -88,7 +89,7 @@ const jobs = {
   wear(id, lo) {
     const parts = wear[id]();
     const whole = uni(0, B.head, B.hands, ...parts.map((p) => p.f));
-    return { parts: parts.map((p) => ({ slot: p.slot, flags: p.flags, m: packed(mesh(p.f, p.b, lo ? Math.min(0.026, (p.h ?? 0.02) * 1.5) : Math.min(0.0145, p.h ?? 1), lo ? 0.007 : 0.0015, whole, { rig: { skirt: p.flags?.skirt }, wN: 0.12 })) })) };
+    return { parts: parts.map((p) => ({ slot: p.slot, flags: p.flags, m: packed(mesh(p.f, p.b, lo ? Math.min(0.026, (p.h ?? 0.02) * 1.5) : Math.min(0.0145, p.h ?? 1), lo ? 0.007 : 0.0015, whole, { rig: { skirt: p.flags?.skirt, cape: p.flags?.cape }, wN: 0.12 })) })) };
   },
   tops(id, lo) {
     const t = tops[id]();

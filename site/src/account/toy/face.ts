@@ -202,7 +202,7 @@ function drawBrow(g: CanvasRenderingContext2D, brow: BrowId, side: -1 | 1, col: 
 
 function drawMouth(g: CanvasRenderingContext2D, mouth: AnyMouth, open: number) {
   const w = 0.0172;
-  const smile = (r = 0.054, d = 0.058) => line(g, w, INK, () => (g.moveTo(-r, 0.012), g.quadraticCurveTo(0, 0.012 - d * 2, r, 0.012)));
+  const smile = (r = 0.056, d = 0.036) => line(g, w, INK, () => (g.moveTo(-r, 0.012), g.bezierCurveTo(-r * 0.62, 0.012 - d * 1.34, r * 0.62, 0.012 - d * 1.34, r, 0.012)));
   // a mouth with an inside: a D on its back, tongue at the bottom
   const inside = (r: number, h: number, top: "tongue" | "teeth" | "fang") => {
     g.save();
@@ -268,7 +268,7 @@ function drawMouth(g: CanvasRenderingContext2D, mouth: AnyMouth, open: number) {
       g.fillStyle = "#ff6f8c";
       g.fill();
       line(g, 0.0075, "#d9436a", () => (g.moveTo(0.026, -0.034), g.lineTo(0.0275, -0.062)));
-      return smile(0.064, 0.05);
+      return smile(0.066, 0.034);
     case "smirk":
       line(g, w, INK, () => (g.moveTo(-0.05, -0.012), g.bezierCurveTo(-0.01, -0.03, 0.036, -0.022, 0.066, 0.024)));
       return line(g, 0.011, INK, () => (g.moveTo(0.06, 0.036), g.quadraticCurveTo(0.08, 0.026, 0.08, 0.008)));
