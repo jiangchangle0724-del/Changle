@@ -113,7 +113,8 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
     if (!folding) return;
     const at = () => {
       const r = strip.current!.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      // (closed while it was being sent: up from the bottom of the screen, where the sheet was)
+      return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight * 0.8 };
     };
     const done = () => {
       const from = at();
