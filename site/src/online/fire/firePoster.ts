@@ -20,13 +20,24 @@ const SHORE = 1000;
 export type Kept = { pic: HTMLCanvasElement; water: number };
 
 /** This table's fireworks as a picture: their own sky, over the city, with everyone under it. */
-export async function drawFire({ kept, row, one, host, say, lang }: { kept: Kept | null; row: SeatView[]; one?: SeatView; host: string; say: FireSay; lang: Lang }) {
+export async function drawFire({ kept, row, back, one, host, say, lang }: {
+  kept: Kept | null;
+  /** as they stood on the phone */
+  row: SeatView[];
+  back: { left: SeatView[]; right: SeatView[] };
+  one?: SeatView;
+  host: string;
+  say: FireSay;
+  lang: Lang;
+}) {
+  const behind = [...back.left, ...back.right];
+  const people = row.length + behind.length;
   const zh = lang === "zh";
   const style = getComputedStyle(document.documentElement);
   const token = (key: string) => style.getPropertyValue(`--${key}`).trim();
   const [ink, moon, soft, violet, pink, display, body] = ["color-bg", "color-text", "color-text-2", "gel-violet", "gel-pink", "font-display", "font-text"].map(token);
   const names = new Set<string>(["hat-crown", "face-happy"]);
-  for (const s of row) {
+  for (const s of [...row, ...behind]) {
     names.add(`body-${seatColor(s)}`).add(`arm-${seatColor(s)}`);
     if (s.h && !(s.id === host && TUCKED.includes(s.h))) names.add(`hat-${s.h}`);
   }
@@ -105,24 +116,27 @@ export async function drawFire({ kept, row, one, host, say, lang }: { kept: Kept
   if (one) line(one.name, 158, 72, 820);
   line(SAYS[say].say[lang], one ? 292 : 236, zh ? 148 : 116, 960, pink);
 
-  /* ---------- everyone on the shore ---------- */
+  /* ---------- everyone on the shore, a big table in two rows ---------- */
   const big = 330;
-  const size = Math.min(230, (W * 1.35) / Math.max(4, row.length));
-  const step = Math.min(size * 0.64, (W - 90 - (one ? big * 0.62 : 0)) / Math.max(1, row.length - (one ? 1 : 0)));
-  const total = row.reduce((sum, s) => sum + (s.id === one?.id ? big * 0.62 : step), 0);
-  const ground = 1236;
-  let x = W / 2 - total / 2;
-  let middle = W / 2;
-  const at = row.map((s) => {
-    const own = s.id === one?.id ? big * 0.62 : step;
-    const mid = x + own / 2;
-    x += own;
-    if (s.id === one?.id) middle = mid;
-    return { s, mid };
-  });
+  const mid = one ? big * 0.62 : 0;
   const pic = (n: string) => pics.get(n)!;
-  for (const { s, mid } of at) if (s.id !== one?.id) person(c, pic, { c: seatColor(s), h: s.h }, "cheer", s.id === host, mid, ground, size);
-  if (one) person(c, pic, { c: seatColor(one), h: one.h }, "cheer", one.id === host, middle, ground - 26, big);
+  const ground = 1236;
+  // where each of a row stands, left to right, with room in the middle for whoever it is for
+  const places = (left: number, right: number, size: number) => {
+    const step = Math.min(size * 0.64, (W - 80 - mid) / Math.max(1, left + right));
+    const from = W / 2 - ((left + right) * step + mid) / 2;
+    return Array.from({ length: left + right }, (_, i) => from + (i + 0.5) * step + (i >= left ? mid : 0));
+  };
+  const at = one ? row.findIndex((s) => s.id === one.id) : row.length;
+  const front = row.filter((s) => s.id !== one?.id);
+  const size = behind.length ? 206 : 230;
+  const stand = (list: SeatView[], xs: number[], y: number) => list.forEach((s, i) => person(c, pic, { c: seatColor(s), h: s.h }, "cheer", s.id === host, xs[i], y, size));
+  const fore = places(at, front.length - at, size);
+  stand(behind, places(back.left.length, back.right.length, size), ground - size * 0.56);
+  stand(front, fore, ground);
+  // (between the two halves of the front row)
+  const middle = one && front.length ? ((fore[at - 1] ?? fore[at] - mid) + (fore[at] ?? fore[at - 1] + mid)) / 2 : W / 2;
+  if (one) person(c, pic, { c: seatColor(one), h: one.h }, "cheer", one.id === host, middle, ground - 84, big);
   const t = one ? 208 : 190;
   c.drawImage(toy, middle - t / 2, ground - t * 0.62, t, t);
 
@@ -145,7 +159,7 @@ export async function drawFire({ kept, row, one, host, say, lang }: { kept: Kept
   c.fillStyle = soft;
   c.font = `700 29px ${body}`;
   const when = recapDate(Date.now()).replaceAll("-", ".");
-  c.fillText(zh ? `${when}，${row.length} 部手机一起放的` : `${when}. Set off from ${row.length} ${row.length === 1 ? "phone" : "phones"}`, 58, foot + 110);
+  c.fillText(zh ? `${when}，${people} 部手机一起放的` : `${when}. Set off from ${people} ${people === 1 ? "phone" : "phones"}`, 58, foot + 110);
 
   const blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("no picture"))), "image/png"));
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });

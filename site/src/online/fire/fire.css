@@ -56,12 +56,12 @@
 }
 .fire-words strong {
   font: 900 var(--text-4xl) / 1.12 var(--font-display);
+  /* (on one line at any width: --em is about how wide the words are, in ems) */
+  --fit: calc(100vw - 2 * var(--space-4));
+  font-size: min(var(--text-4xl), var(--fit) / var(--em));
   letter-spacing: -0.03em;
-  text-wrap: balance;
+  white-space: nowrap;
   text-shadow: 0 0 var(--space-6) var(--gel-pink);
-}
-.fire-words strong.is-long {
-  font-size: min(var(--text-3xl), 7.4vw);
 }
 .fire-words small {
   margin-top: var(--space-2);
@@ -77,18 +77,31 @@
 .fire-count {
   font: 900 calc(2.6 * var(--text-4xl)) / 1.2 var(--font-display);
 }
-/* everyone on the shore, whoever it is for in the middle and a head taller */
-.fire-row {
-  --size: 104px;
+/* everyone on the shore, whoever it is for in the middle and a head taller; a big table stands in two rows on a phone */
+.fire-people {
+  --size: min(104px, 16.5svh);
+  --big: min(150px, 24svh);
   --one: 0px;
   --room: min(100vw, 560px);
   position: absolute;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3) + var(--tap) + 26px);
+  transform: translateX(-50%);
+}
+.fire-people.has-one {
+  --one: calc(var(--big) * 0.66);
+}
+.fire-row {
+  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  transform: translateX(-50%);
+}
+.fire-row.is-back {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--size) * 0.56);
+  left: 0;
 }
 .fire-row > span {
   --step: min(var(--size) * 0.62, (var(--room) - var(--one) - 34px) / max(var(--n) - 1, 1));
@@ -101,21 +114,19 @@
   width: var(--size);
   margin-left: calc((var(--step) - var(--size)) / 2);
 }
-.fire-row:has(.is-one) {
-  --one: 99px;
-}
 .fire-row .is-one {
-  --size: 150px;
-  --step: calc(var(--size) * 0.66);
+  --size: var(--big);
+  --step: var(--one);
   z-index: 1;
-  margin-bottom: calc(var(--size) * 0.2);
+  /* (up behind the toy, so that it hides no face) */
+  margin-bottom: calc(var(--size) * 0.31);
 }
 .fire-toy {
   --toy: 108px;
   position: absolute;
   z-index: 2;
   left: 50%;
-  bottom: calc(var(--toy) * -0.36);
+  bottom: calc(var(--toy) * -0.5);
   max-width: none;
   width: var(--toy);
   height: var(--toy);
@@ -182,18 +193,16 @@
   .fire:not(.is-screen) .fire-words {
     top: 5svh;
   }
-  .fire:not(.is-screen) .fire-row {
+  .fire:not(.is-screen) .fire-people {
     --size: 84px;
-    --room: 76vw;
+    --big: 116px;
+    --room: 62vw;
     bottom: 0;
   }
   .fire:not(.is-screen) .fire-keep {
     right: var(--space-3);
     left: auto;
     transform: none;
-  }
-  .fire:not(.is-screen) .fire-row .is-one {
-    --size: 116px;
   }
   .fire:not(.is-screen) .fire-toy {
     --toy: 80px;
@@ -220,24 +229,17 @@
   font-size: calc(1.15 * var(--text-4xl));
 }
 .fire.is-screen .fire-words strong {
-  font-size: calc(2.1 * var(--text-4xl));
-}
-.fire.is-screen .fire-words strong.is-long {
-  font-size: calc(1.6 * var(--text-4xl));
+  --fit: 1240px;
+  font-size: min(2.1 * var(--text-4xl), var(--fit) / var(--em));
 }
 .fire.is-screen .fire-count {
   font-size: calc(5 * var(--text-4xl));
 }
-.fire.is-screen .fire-row {
+.fire.is-screen .fire-people {
   --size: 210px;
+  --big: 300px;
   --room: 1520px;
   bottom: 26px;
-}
-.fire.is-screen .fire-row:has(.is-one) {
-  --one: 198px;
-}
-.fire.is-screen .fire-row .is-one {
-  --size: 300px;
 }
 .fire.is-screen .fire-toy {
   --toy: 214px;
