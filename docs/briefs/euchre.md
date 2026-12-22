@@ -23,7 +23,7 @@
 
 - `Board.tsx`：桌子本身（`Table`），手机、联机、电视都用它。它自己从前后两个画面看出刚才发生了什么：发、翻、甩、收、亮灯、报分
 - `space.ts`：眼睛在哪、每样东西站哪（数字和 `scripts/art/euchre.py` 的镜头是同一套，改一边要改两边）；`scene.ts`：每张牌此刻在哪、怎么躺、发牌的顺序和时间
-- `engine.ts`：牌怎么动（一个循环写所有牌的 transform，弹簧、抛物、手里拿着三种）；`Hand.tsx`：手指（点、滑着看、拖出去、往上甩）；`Tick.tsx`：点牌和按钮时 iPhone 轻震一下（手指点的是一个看不见的开关，和两清那个一样，所以按下去的事要晚一拍做：`afterTick`）
+- `engine.ts`：牌怎么动（一个循环写所有牌的 transform，弹簧、抛物、手里拿着三种）；`Hand.tsx`：手指（点、滑着看、拖出去、往上甩）；`Tick.tsx`：iPhone 上手里有感觉（全站的 `lib/tick.tsx`：牌上面铺一个看不见的开关）：点一下震一下，滑到一张震一下，拖出桌沿、能松手出牌的那一刻震一下。所以 iPhone 上点牌要等开关先翻完再出，约几毫秒
 - `Cards.tsx` 牌面，`Seat.tsx` 坐着的人和气泡，`Hud.tsx` 桌子、灯、五个筹码位、庄和主牌硬币、比分，`Dock.tsx` 问你的话和按钮，`Ranks.tsx` 左下角的主牌按钮（七张主牌从大到小，出过的变淡），`Moments.tsx` 叫主、一手结束、甩牌震桌，`Finale.tsx` 一局结束，`report.ts` 战报长图
 - `coach.ts` 悄悄话什么时候想，`words.ts` 桌上所有的话（中英），`sounds.ts` 声音，`streak.ts` 单机连赢几局（记在这部手机上），`Rules.tsx` 玩法，`art.ts` 图的路径（桌子的图先下，别的脸和牌等它到了再下）
 - `Euchre.tsx` 单机，`NetEuchre.tsx` 联机，`TvEuchre.tsx` 电视；`euchre.css`，电视的字号在 `src/styles/tv-euchre.css`
@@ -56,7 +56,6 @@
 ## 交给别的对话
 
 - 平台 · 联机大厅（#1878）：尤克牌先下的大图是 `site/src/party/euchre/art.ts` 的 `tablePic`（67 KB），别的图等它到了自己会下。桌上的人喊的话已经从自己椅子上冒出来（`NetEuchre.tsx` 的 `shout`），新的喊话浮层上线时两个只留一个就好。
-- 全站设计：iPhone 轻震的 `Tick` 现在有两份（两清的 `split/parts.tsx`、尤克牌的 `Tick.tsx`），想给全站用的话可以搬进 `ui/`。
 
 ## 最近的改动
 

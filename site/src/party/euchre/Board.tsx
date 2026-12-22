@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { team, trickWinner, type EMove } from "../../shared/euchre";
 import type { ECard, ESuit, EuchreView } from "../../shared/protocol";
 import { afterTable, cardPics, warm, type Mood } from "./art";
@@ -16,7 +17,6 @@ import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
 import { besideRail, EYE, layoutOf, TRICK, type Layout, type Rel } from "./space";
-import { afterTick, Tick } from "./Tick";
 import { callOut, chatter, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Chat, type Lang } from "./words";
 import "../../ui/base.css";
 import "./euchre.css";
@@ -611,14 +611,14 @@ export function Table({
             {!live && <Order L={L} zh={zh} />}
             {named && <Named key={named.id} L={L} suit={named.suit} title={namedTitle(named.suit, lang)} who={named.seat === me ? (zh ? "你叫的，要拿 3 墩" : "You called it: take 3 tricks") : zh ? `${who(named.seat).name}叫的，要拿 3 墩` : `${who(named.seat).name} needs 3 tricks`} alone={named.alone ? (zh ? "单干！" : "Alone!") : null} />}
             {end && !children && <HandEnd L={L} end={end} />}
-            {me !== null && live && cards.length > 0 && (
+            {me !== null && live && !over && (
               <Hand L={L} cards={cards} keyOf={keyOf} engine={engine} rest={(c) => handPose({ key: keyOf(c), card: c, place: { at: "hand", i: cards.indexOf(c), n: cards.length } }, L)} legal={v.legal} act={act} trump={wouldBe} zh={zh} onPlay={playCard} onNo={refuse} onCarry={carry} />
             )}
             {me !== null && <div className={`eu-asks ${ask && !named ? "is-on" : ""}`}>{asked.current && <Ask L={L} {...asked.current} coach={coach} no={no?.text ?? null} lang={lang} />}</div>}
             {myTurn && bidding && <Bids v={v} lang={lang} alone={alone} setAlone={setAlone} onMove={send} advice={advice} L={L} />}
             {ended && next && !children && (
               <Row L={L} className="is-next">
-                <button type="button" className="eu-btn is-main" onClick={() => afterTick(next.onPress)}>
+                <button type="button" className="eu-btn is-main" onClick={() => afterTap(next.onPress)}>
                   <Tick />
                   {next.label}
                 </button>

@@ -930,15 +930,12 @@
   filter: grayscale(0.7);
 }
 
-/* what an iPhone ticks at (Tick.tsx): over the whole button, and nothing to see */
-.eu-tick {
+/* over the cards' buttons, for an iPhone's finger (Tick.tsx); nothing to see, and in nobody else's way */
+.eu-feel {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  cursor: inherit;
-}
-.eu-tick input {
-  display: none;
+  z-index: 1;
+  pointer-events: none;
 }
 
 /* ---------- the buttons ---------- */
