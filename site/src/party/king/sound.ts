@@ -104,6 +104,11 @@ export function playCue(c: Cue, k = 0, sound = true) {
       chord(b, [60, 64, 67], 0.3, 0.1, 0.085);
       chord(b, [65, 69, 72], 0.42, 0.18, 0.09);
       return chord(b, [67, 71, 74, 79], 0.64, 0.75, 0.085);
+    case "ride":
+      // up on the cloud: air under it, and a run of plucked strings
+      burst(b, { dur: 1.1, attack: 0.5, f: 420, f2: 1500, q: 0.8, peak: 0.05, wet: 0.45 });
+      [67, 69, 72, 74, 76, 79, 81, 84].forEach((m, i) => note(b, "pluck", { f: midiHz(m), at: 0.06 + i * 0.085, peak: 0.07 + i * 0.005, dur: 0.5 }));
+      return;
     case "sit":
       kick(b, { peak: 0.6, tone: 0.8 });
       return taiko(b, 0.62, 0.45);

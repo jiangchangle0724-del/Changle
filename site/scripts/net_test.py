@@ -1,12 +1,13 @@
 """Online tables: four phones (browser contexts) at one table against a local room server.
 
 usage: python3 scripts/net_test.py [base_url] [game ...]
-games: rogue truth undercover draw king prompts dice wheel lifecycle
+games: rogue truth undercover draw king prompts dice wheel lobby next lifecycle
 """
 import os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 import king_moves as K
+import slow
 import truth_play as TD
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
@@ -25,6 +26,7 @@ def ok(cond, msg):
 def phone(browser, name, lang="zh"):
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
     pg = ctx.new_page()
+    slow.ease(pg)
     pg.add_init_script(
         "sessionStorage.setItem('lazysusan.entered','1');"
         "if(!localStorage.getItem('lazysusan.settings.v1')) localStorage.setItem('lazysusan.settings.v1', JSON.stringify({lang:'%s',sound:false,music:false,customPenalty:'',players:[]}));" % lang
@@ -261,7 +263,15 @@ def t_undercover(host, everyone):
     end_game(host, everyone)
 
 def ink(pg):
-    return pg.evaluate("""() => { const c = document.querySelector('.plate-canvas'); if (!c) return -1; const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for (let i=3;i<d.length;i+=4) if (d[i]>0) n++; return n; }""")
+    """How many lines are on this phone's wall (the light board says so while developing)."""
+    return pg.evaluate("() => (window.__neon ? window.__neon.lines.length : -1)")
+
+def say(pg, text):
+    """Type a guess. Past halfway the pieces to tap are up instead of the field: their last key brings it back."""
+    if pg.locator(".dg-guess input").count() == 0:
+        pg.locator(".dg-tile.is-key").last.click()
+    pg.locator(".dg-guess input").fill(text)
+    pg.locator(".dg-guess input").press("Enter")
 
 def t_draw(host, everyone):
     start_game(host, everyone, "draw")
@@ -269,13 +279,14 @@ def t_draw(host, everyone):
     drawer = by_pid(everyone, v["drawer"])
     guessers = [g for g in everyone if g is not drawer]
     shot(guessers[0], "draw-pick-wait")
-    drawer.get_by_role("button", name=re.compile("简单")).click()
-    time.sleep(0.8)
-    word = drawer.locator(".draw-word-main").inner_text().strip()
+    ok(all(g.locator(".draw-choice").count() == 0 for g in guessers), "[draw] only the drawer sees the three words")
+    drawer.locator(".draw-choice").first.click()
+    ok(until(lambda: view(host)["phase"] == "draw"), "[draw] one tap on a word starts the round")
+    word = drawer.locator(".dg-peek.is-word").inner_text().strip()
     ok(bool(word), f"[draw] drawer sees the word {word!r}")
-    ok(all(g.locator(".draw-word-main").count() == 0 for g in guessers), "[draw] guessers do not see the word")
+    ok(all(g.locator(".dg-peek.is-word").count() == 0 for g in guessers), "[draw] guessers do not see the word")
     ok(all(not (view(g) or {}).get("word") for g in guessers), "[draw] the word never reaches a guesser's phone")
-    box = drawer.locator(".plate-canvas").bounding_box()
+    box = drawer.locator(".dg-pad").bounding_box()
     cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     drawer.mouse.move(cx - 70, cy - 30)
     drawer.mouse.down()
@@ -283,28 +294,27 @@ def t_draw(host, everyone):
         drawer.mouse.move(cx - 70 + i * 9, cy - 30 + ((i % 4) - 2) * 12)
         drawer.wait_for_timeout(16)
     drawer.mouse.up()
-    time.sleep(0.8)
-    inks = [ink(g) for g in guessers]
-    ok(all(n > 200 for n in inks), f"[draw] the stroke shows up on every guesser's plate {inks}")
+    ok(until(lambda: all(ink(g) == 1 for g in guessers), 5000), f"[draw] the stroke shows up on every guesser's wall {[ink(g) for g in guessers]}")
     shot(drawer, "draw-drawer")
     shot(guessers[0], "draw-guesser")
-    guessers[0].get_by_placeholder("猜是什么").fill("完全不对")
-    guessers[0].get_by_role("button", name="猜").click()
-    ok(until(lambda: "完全不对" in drawer.locator(".guess-list").inner_text()), "[draw] wrong guesses show on the drawer's phone")
-    guessers[1].get_by_placeholder("猜是什么").fill(word)
-    guessers[1].get_by_role("button", name="猜").click()
-    ok(until(lambda: "猜中了" in drawer.locator(".guess-list").inner_text()), "[draw] a right guess is announced")
-    ok(word not in drawer.locator(".guess-list").inner_text(), "[draw] the right answer itself is not shown in the feed")
+    say(guessers[0], "完全不对")
+    ok(until(lambda: "完全不对" in drawer.locator(".dg").inner_text()), "[draw] wrong guesses show on the drawer's phone")
+    ok(until(lambda: "完全不对" in guessers[1].locator(".dg-people").inner_text(), 3000), "[draw] and over the guesser's head on everyone else's")
+    say(guessers[1], word)
+    ok(until(lambda: view(host)["solved"] == [me(guessers[1])]), "[draw] a right guess counts")
+    ok(all(word not in g.locator(".dg").inner_text() for g in guessers[2:]), "[draw] what it was isn't shown to those still guessing")
     shot(guessers[2], "draw-after-correct")
-    drawer.get_by_role("button", name=re.compile("结束这轮")).click()
+    # the time is a button on the drawer's phone: tapped twice, the round is over
+    drawer.locator(".dg-clock").click()
+    drawer.locator(".dg-clock").click()
     ok(until(lambda: view(host)["phase"] == "result"), "[draw] round over")
-    time.sleep(0.6)
+    ok(until(lambda: all(word in g.locator(".dg-answer").inner_text() for g in everyone), 9000), "[draw] now the word, on every phone")
     shot(guessers[0], "draw-result")
-    sc = view(host)["scores"]
-    ok(sc.get(me(guessers[1]), 0) == 2 and sc.get(me(drawer), 0) == 1, f"[draw] scores: first guesser 2, drawer 1 {sc}")
-    drawer.get_by_role("button", name="下一位画").click()
+    v = view(host)
+    ok(v["scores"].get(me(guessers[1]), 0) == 2 * v["d"] and v["scores"].get(me(drawer), 0) == v["d"], f"[draw] scores: the first to guess twice the word's points, the drawer once {v['scores']}")
+    host.locator(".dg-rack .btn-primary").click()
     ok(until(lambda: view(host)["phase"] == "pick" and view(host)["drawer"] != me(drawer)), "[draw] next drawer")
-    ok(until(lambda: all(ink(g) == 0 for g in everyone)), "[draw] plates wiped for the next round")
+    ok(until(lambda: all(ink(g) == 0 for g in everyone)), "[draw] walls wiped for the next round")
     end_game(host, everyone)
 
 def t_king(host, everyone):
@@ -348,41 +358,46 @@ def t_king(host, everyone):
 
 def t_prompts(host, everyone):
     start_game(host, everyone, "prompts")
-    v = view(host)
-    reader = by_pid(everyone, v["reader"])
-    reader.get_by_role("button", name="抽一张").click()
-    ok(until(lambda: view(host)["phase"] == "answer"), "[prompts] card drawn, everyone answers")
+    def answer_all(tap):
+        """Everyone answers; on a card that names someone, that player has nothing to answer."""
+        for g in everyone:
+            tap(g)
+            time.sleep(0.2)
+    def deal():
+        v = view(host)
+        by_pid(everyone, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pn-foot .btn").first.click()
+        return until(lambda: view(host)["phase"] == "answer")
+    ok(deal(), "[prompts] card drawn, everyone answers")
     time.sleep(0.4)
     shot(everyone[2], "prompts-answer")
-    yes = everyone[:2]
-    for g in everyone:
-        g.get_by_role("button", name="我做过" if g in yes else "没做过").click()
-        time.sleep(0.2)
+    named = view(host).get("who")
+    able = [g for g in everyone if me(g) != named]
+    yes = able[:2]
+    answer_all(lambda g: g in able and g.locator(".pn-answer.is-yes" if g in yes else ".pn-answer.is-no").click())
     ok(until(lambda: view(host)["phase"] == "reveal"), "[prompts] all answered: reveal")
-    time.sleep(0.3)
+    time.sleep(1.2)
     r = view(host)["result"]
     ok(sorted(r["yes"]) == sorted(me(g) for g in yes), "[prompts] the two who have are named")
     shot(everyone[3], "prompts-reveal")
-    ok(until(lambda: stamps_up(yes), 4000), "[prompts] the ones who have get the stamp")
-    shot(yes[0], "prompts-stamp")
+    lit = [g.locator(".pd-one.is-on").count() for g in everyone]
+    ok(set(lit) == {2}, f"[prompts] their two faces are lit on every phone {lit}")
+    # (the stamp lands once the last face has turned: wait for it, or it stays up over the next card)
+    ok(until(lambda: stamps_up(yes), 5000), "[prompts] the ones who have get the stamp")
     clear_stamps(everyone)
-    host.locator(".heat-tab button", has_text="谁最有可能").click()
+    host.locator(".game-setup").click()
+    host.locator(".seg button", has_text="谁最有可能").click()
     ok(until(lambda: view(host)["mode"] == "likely"), "[prompts] host switched to Most Likely To")
-    v = view(host)
-    by_pid(everyone, v["reader"]).get_by_role("button", name="抽一张").click()
-    ok(until(lambda: view(host)["phase"] == "answer"), "[prompts] likely card drawn")
-    target = everyone[3]
-    for g in everyone:
-        if g is target:
-            g.locator(".picker .chip:not([disabled])").first.click()
-        else:
-            g.locator(".picker .chip", has_text=target._name).click()
-        time.sleep(0.2)
+    host.get_by_role("button", name="好了", exact=True).click()
+    time.sleep(0.5)
+    ok(deal(), "[prompts] likely card drawn")
+    named = view(host).get("who")
+    able = [g for g in everyone if me(g) != named]
+    target, other = able[-1], able[0]
+    answer_all(lambda g: g.locator(".pd-one", has_text=(other if g is target else target)._name).first.click())
     ok(until(lambda: view(host)["phase"] == "reveal"), "[prompts] votes in: reveal")
-    time.sleep(0.4)
+    time.sleep(1.4)
     shot(everyone[0], "prompts-likely-reveal")
     ok(view(host)["result"]["top"] == [me(target)], "[prompts] most votes drinks")
-    # (the stamp lands a moment after the reveal: wait for it, or it stays up into the next game)
     ok(until(lambda: stamps_up([target]), 5000), "[prompts] the one voted for gets the stamp")
     clear_stamps(everyone)
     end_game(host, everyone)
@@ -607,6 +622,38 @@ def t_lobby(host, everyone):
     ok(until(lambda: host.locator(".rt-say-cheers").count() == 1, 3000), "[lobby] a shout goes over the head of whoever shouted")
 
 
+def t_next(host, everyone):
+    """下一道: back from a game the table turns itself to the next dish, on every phone, what somebody asked for first; what's been played says so"""
+    showing = lambda: {g.locator(".pick-name").first.inner_text() for g in everyone}
+    front = lambda: ORDER[room(host)["front"]]
+    wishes = lambda: {s["want"] for s in room(host)["seats"] if s.get("want")}
+    def play(gid, ms):
+        start_game(host, everyone, gid)
+        host.wait_for_timeout(ms)
+        end_game(host, everyone)
+    play("wheel", 1500)
+    host.wait_for_timeout(2500)
+    ok(front() == "wheel", "[next] a game opened by mistake: the table stays where it is")
+    asked = wishes()
+    play("dice", 20500)
+    ok(until(lambda: front() in asked, 5000), f"[next] back from a game, the table turns to what somebody asked for ({front()} of {asked})")
+    host.wait_for_timeout(1800)
+    ok(len(showing()) == 1, f"[next] ...on every phone {showing()}")
+    for g in everyone[1:]:  # (nobody asks for anything any more)
+        want = next(s for s in room(g)["seats"] if s["id"] == me(g)).get("want")
+        if want:
+            g.locator(f'.board-cell[data-tile="{GAME_INDEX[want]}"] button').first.click()
+    until(lambda: not wishes())
+    play("truth", 20500)
+    ok(until(lambda: front() == "undercover", 5000), f"[next] nobody asked: the first dish nobody has had tonight, of another kind ({front()})")
+    host.locator(f'.board-cell[data-tile="{GAME_INDEX["dice"]}"] button').first.click()
+    ok(until(lambda: "再来一局" in host.locator(".lobby-actions .btn-primary").inner_text(), 5000), "[next] turned back to by hand: 再来一局")
+    ok(until(lambda: all("今晚玩过" in g.locator(".pick-meta").inner_text() for g in everyone), 5000), "[next] every phone says it's been played tonight")
+    host.wait_for_timeout(2500)
+    ok(front() == "dice", "[next] ...and there it stays")
+    shot(host, "next-again")
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     host, guests, code = seat_table(browser, ["Steve", "小雨", "Ben", "Cat"])
@@ -633,6 +680,13 @@ with sync_playwright() as p:
             t_lobby(host, everyone)
         except Exception as e:
             ok(False, f"[lobby] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
+    if not ONLY or "next" in ONLY:
+        print("--- next")
+        try:
+            t_next(host, everyone)
+        except Exception as e:
+            shot(host, "crash-next")
+            ok(False, f"[next] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
     if not ONLY or "lifecycle" in ONLY:
         print("--- lifecycle")
         try:

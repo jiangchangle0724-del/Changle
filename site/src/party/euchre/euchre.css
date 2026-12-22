@@ -179,6 +179,10 @@
 .eu-fig[data-mood="sad"] .eu-fig-in {
   animation: eu-slump 0.6s var(--ease-out) forwards;
 }
+/* (a guest breathes, waves and hops by themselves: online/table/guest.css) */
+.eu-fig.is-guest .eu-fig-in {
+  animation: none;
+}
 @keyframes eu-breathe {
   from {
     transform: none;
@@ -931,15 +935,12 @@
   filter: grayscale(0.7);
 }
 
-/* what an iPhone ticks at (Tick.tsx): over the whole button, and nothing to see */
-.eu-tick {
+/* over the cards' buttons, for an iPhone's finger (Tick.tsx); nothing to see, and in nobody else's way */
+.eu-feel {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  cursor: inherit;
-}
-.eu-tick input {
-  display: none;
+  z-index: 1;
+  pointer-events: none;
 }
 
 /* ---------- the buttons ---------- */
@@ -1432,6 +1433,11 @@
   place-items: center;
   height: 62px;
 }
+/* (as tall as the sweets beside it: its picture keeps room for a hat) */
+.eu-seatguest > .guest {
+  width: 118%;
+  margin: -14% -9% 0;
+}
 .eu-finale li b {
   max-width: 100%;
   overflow: hidden;
@@ -1450,7 +1456,7 @@
   background: var(--eu-side);
   vertical-align: 0.08em;
 }
-.eu-finale li span:not(.eu-seatpic) {
+.eu-finale li > span:not(.eu-seatpic, .eu-seatguest) {
   display: grid;
   font-size: var(--text-md);
   font-weight: 800;
@@ -1677,6 +1683,7 @@
   font-weight: 700;
 }
 .eu-react {
+  position: relative;
   display: grid;
   justify-items: end;
   gap: var(--space-2);
@@ -1698,8 +1705,17 @@
   box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-line);
   color: var(--color-text);
 }
+/* this phone's own 团子 looks out of it, hat and all */
+.eu-react-open .guest {
+  width: 62px;
+  margin: -17px -7px 0;
+}
 .eu-react.is-open .eu-react-open {
-  color: var(--eu-gold);
+  box-shadow: var(--shadow-float), inset 0 0 0 2px var(--eu-gold);
+}
+.eu-said {
+  right: 0;
+  bottom: calc(var(--tap-crowded) + 18px);
 }
 
 /* ---------- a phone held sideways ---------- */

@@ -92,10 +92,38 @@
   color: var(--color-text);
   transition: color var(--dur-enter) var(--ease-out);
 }
-.heads-right {
+.heads-right,
+.heads-left {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
+}
+/* whoever is looking at the phone is being filmed: it says so */
+.heads-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-2);
+  font: 700 var(--text-sm) / 1.2 var(--font-text);
+  white-space: nowrap;
+}
+.heads-rec > i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--color-danger);
+  animation: heads-rec 1.6s var(--ease-out) infinite;
+}
+@keyframes heads-rec {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (max-width: 380px) and (orientation: portrait) {
+  .heads-rec > span {
+    display: none;
+  }
 }
 .heads-score {
   display: inline-flex;
@@ -306,5 +334,8 @@
   .is-last .heads-band::before {
     animation: none;
     opacity: 0.2;
+  }
+  .heads-rec > i {
+    animation: none;
   }
 }

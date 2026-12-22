@@ -3,7 +3,10 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { moveAnim } from "../src/client/coach/moves";
+import { Group } from "three";
+import { moveAnim, poseOf } from "../src/client/coach/moves";
+import { over } from "../src/client/coach/pose";
+import { Bones } from "../src/client/stage/bones";
 import { costumeOf, costumed, everyLook, playerDress } from "../src/client/stage/dress";
 import { HAND_SHAPES, handedMoves, handsOf } from "../src/client/stage/hands";
 import { unpack } from "../src/client/stage/pack";
@@ -38,6 +41,29 @@ describe("the dancer's file", () => {
     for (const s of SONGS) for (const w of costumeOf(s.id).wear) assert.ok(has(w), `${s.id}: ${w}`);
     for (const d of everyLook()) for (const w of d.wear) assert.ok(has(w), w);
     for (const h of HAND_SHAPES) assert.ok([...pack.groups.keys()].some((g) => g.includes(h)), `a ${h} hand`);
+  });
+});
+
+describe("the dancer's bones", () => {
+  /** How far each bone is from where it was, turned within its own body (radians). */
+  const apart = (a: Bones, b: Bones) => Math.max(...a.list.filter((x) => x.name !== "root").map((x, i) => x.quaternion.angleTo(b.list.filter((y) => y.name !== "root")[i]!.quaternion)));
+  const posed = (turn: number, stand = 0, id = "clap-2x", p = 1.5) => {
+    const bones = new Bones(pack);
+    const mesh = new Group();
+    mesh.add(bones.root);
+    const pose = poseOf({ kind: "move", id }, p, 0);
+    // (posed once as the turntable stood a moment ago, then as it stands now)
+    mesh.rotation.y = stand / 2;
+    bones.apply(over(pose, { turn }), 0);
+    mesh.rotation.y = stand;
+    bones.apply(over(pose, { turn }), 0);
+    return bones;
+  };
+  it("turned round, sleeves and trouser legs turn with the body", () => {
+    for (const id of ["clap-2x", "raise-arms", "horse-lasso"]) for (const turn of [0.7, Math.PI / 2, Math.PI, -2]) assert.ok(apart(posed(0, 0, id), posed(turn, 0, id)) < 0.01, `${id} turned ${turn.toFixed(1)}: ${apart(posed(0, 0, id), posed(turn, 0, id)).toFixed(2)}`);
+  });
+  it("and on a turning turntable too", () => {
+    for (const stand of [0.6, 2, Math.PI]) assert.ok(apart(posed(0), posed(0, stand)) < 0.01, `the turntable at ${stand}: ${apart(posed(0), posed(0, stand)).toFixed(2)}`);
   });
 });
 

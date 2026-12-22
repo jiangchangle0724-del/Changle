@@ -175,6 +175,20 @@ export const truthSfx = {
     }
   },
 
+  /** A card kept as a picture: the shutter, there and back... */
+  snap() {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.004, decay: 0.03, type: "highpass", f: 3600, q: 0.8, peak: 0.24, wet: 0.1 });
+    burst(b, { at: 0.075, dur: 0.006, decay: 0.045, type: "bandpass", f: 2000, q: 0.9, peak: 0.2, wet: 0.12 });
+  },
+  /** ...and it's there. */
+  developed() {
+    const b = bus();
+    if (!b) return;
+    [79, 84, 91].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: i * 0.07, peak: 0.045 }));
+  },
+
   /** Done: two glasses touch and the table claps. */
   done() {
     sfx.clink(0.8);

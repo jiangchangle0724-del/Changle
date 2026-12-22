@@ -3,7 +3,6 @@
 // them). Their faces follow the round: glad for a moment after a tag, dizzy after being spotted, asleep
 // while their phone is away; points fly up into whoever they go to. The best so far wears the crown.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { livesFor } from "../../engine";
 import type { EventView, GameView, PlayerView, RoomView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { freshEvents } from "../fresh";
@@ -88,7 +87,7 @@ export function Heads(props: { view: RoomView; game: GameView; names?: boolean; 
   const knockout = game.scoreToWin === null ? view.knockout : null;
   const { mode, hot, crown, beat } = game;
   // (烫手团子: pips only when there's more than one life to lose)
-  const lives = mode === "hot" ? livesFor(view.players.filter((player) => player.inRound).length) : 0;
+  const lives = hot?.lives ?? 0;
   const ahead = mode === "classic" ? leader(view.players.filter((player) => player.inRound)) : null;
   return (
     <ol class={`heads${names ? " has-names" : ""}${players.length > 5 ? " is-many" : ""}`} aria-label={props.label ?? t("score")}>

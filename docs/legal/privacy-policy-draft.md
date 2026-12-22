@@ -39,7 +39,7 @@ We only collect personal information needed to run the features you choose to us
 - **When Works (`/when`):** Gathering title, dates, participant names, availability, and a hashed phone key for editing your own response. A per-network daily creation limit is kept for 2 days.
 - **What's On (`/go`):** If you submit an event at `/go/submit`, we store the submitted link, text, optional poster image, optional contact info, and a hashed IP address (`network`) for daily rate-limiting.
 - **Count Me In (`/tuan`):** For merchants: your changle.ca email, shop details, and shop application notes. For buyers (no sign-in required): your name, phone number, optional WeChat ID, delivery address, and order notes, which are shared directly with the merchant of that group buy.
-- **All Square (`/split`):** Shared expense ledgers, participant names, expense details, and optional receipt photos/PDFs.
+- **All Square (`/split`):** Shared expense ledgers, participant names, expense details, and optional receipt photos/PDFs. It works without an account. A phone nobody is signed in on that holds a ledger gets an `HttpOnly` cookie, `split_phone` (a random ID, sent only to `/split/api`, valid for 400 days from its last use), and we keep that phone's list of ledgers under it, so they can be brought back if the browser clears its storage.
 - **MoneyLens (`money.changle.ca`):** Currently restricted to the site owner during private development. When opened to eligible users, it will be governed by a separate MoneyLens Privacy Supplement.
 - **In-Site Tools (Currency, World Clock, Unit Price, Pack Compare):** Preferences and inputs are stored locally in your browser's `localStorage` only.
 
@@ -145,7 +145,7 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 - **约时间 (`/when`)：** 聚会名称、日期、参与者姓名、空闲时间，以及用于修改本人回复的手机密钥哈希值。按网络地址计的每日创建次数限制记录保留 2 天。
 - **玩什么 (`/go`)：** 如您在 `/go/submit` 投稿活动，我们会保存您提交的链接、文字、可选海报图片、可选联系方式，以及用于每日防刷限流的 IP 哈希值（`network`）。
 - **跟一单 (`/tuan`)：** 商家：您的 changle.ca 邮箱、店铺信息及开店申请备注。买家（无需登录）：您的姓名、手机号、可选微信号、配送地址及订单备注，这些信息会直接提供给该团购的商家。
-- **两清 (`/split`)：** 共享账本、成员名字、消费记录及可选上传的小票照片/PDF。
+- **两清 (`/split`)：** 共享账本、成员名字、消费记录及可选上传的小票照片/PDF。不登录也能使用：没有登录的手机持有账本时，会得到一个 `HttpOnly` Cookie `split_phone`（随机编号，只发送给 `/split/api`，自最后一次使用起有效期 400 天），我们用它保存这部手机的账本清单，以便浏览器清空存储后找回账本。
 - **心里有数 / MoneyLens (`money.changle.ca`)：** 目前在内测阶段仅对站长本人开放。正式向符合条件的用户开放时，将适用单独的《MoneyLens 隐私补充说明》。
 - **站内小工具（汇率、世界时间、单价换算、装数对比）：** 您的偏好与输入仅保存在本地浏览器的 `localStorage` 中。
 
