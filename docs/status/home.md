@@ -6,5 +6,6 @@
 - 现状：首页第一次下载约 111 KB（预算 112）：别的画面的名单搬到 `screens.tsx`，加游戏加页面在那里加，不再占首页。
 - 现状：第三批「更新和没信号」：新版带着前 12 版的旧文件（`scripts/keep.ts`，changle.ca/kept.json），开着的页面不再因为网站更新重新载入；没信号会说清楚，有了自己打开（`lib/freshness.ts`、`ScreenGuard.tsx`）。
 - 现状：带走的图先给大家看再发，微信里长按（以前点了没反应；`lib/handOut.ts`，新游戏都用它）；今晚战报改成领奖台（`games/recapPoster.ts`）；没下载到的图自己再要（`lib/pictures.ts`）。
+- 现状：跨年页 `/nye`、`/nye/tv` 重做：温哥华夜景，点天空放烟花，零点全城齐放；分享图 `og/nye.jpg` 写着年份，每年 12 月重画（`scripts/nye_og.mjs`）。
 - 待办：各游戏自己的结束页也放上「下一道」（`games/NextUp.tsx`，由各游戏的对话接）；老 python 回归脚本的选择器过期。
 - 待办：真 iPhone 锁屏回来的声音、微信里打开，没在真机上试过。

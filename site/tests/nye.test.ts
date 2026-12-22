@@ -42,15 +42,7 @@ async function open(locale: string, tv = false, userAgent?: string) {
 async function shot(page: Page, name: string, fullPage = false) {
   if (!shots) return;
   await page.evaluate(() => document.fonts.ready);
-  // Stop the confetti mid-flight so even a slow screenshot captures the burst.
-  await page.locator(".nye-confetti").evaluateAll(nodes => {
-    for (const animation of nodes[0]?.getAnimations({ subtree: true }) ?? []) {
-      animation.pause();
-      animation.currentTime = 2000;
-    }
-  });
-  const animations = await page.locator(".nye-confetti").count() ? "allow" : "disabled";
-  await page.screenshot({ path: join(shots, name + ".png"), fullPage, animations });
+  await page.screenshot({ path: join(shots, name + ".png"), fullPage });
 }
 
 // Decode actual rendered pixels, including the TV's quiet zone, using the site's own scanner.
@@ -70,17 +62,22 @@ async function checkQr(page: Page, bytes: Buffer, source: "poster" | "tv") {
     return { width, height, url: qr?.data };
   }, "data:image/png;base64," + bytes.toString("base64"));
   assert.equal(result.url, "https://changle.ca/nye?from=" + source);
-  if (source === "poster") assert.deepEqual([result.width, result.height], [1080, 1350]);
+  if (source === "poster") assert.deepEqual([result.width, result.height], [1080, 1440]);
 }
 
 async function phone(lang: "zh" | "en") {
   const page = await open(lang === "zh" ? "zh-CN" : "en-CA");
   await page.clock.setFixedTime(new Date("2026-11-01T12:00:00Z"));
   await page.goto("/nye?now=2026-12-29T20:55:54");
-  await expect(page.locator(".nye-value")).toHaveText(["02", "03", "04", "06"]);
+  await expect(page.locator(".nye-days")).toHaveText(lang === "zh" ? "2天" : "2Days");
+  await expect(page.locator(".nye-hms")).toHaveText("03:04:06");
   await expect(page.locator(".nye-until")).toHaveText(lang === "zh" ? "距离 2027 还有" : "Until 2027");
-  await expect(page.locator(".nye-five article")).toHaveCount(5);
-  await expect(page.locator(".nye-kids article")).toHaveCount(3);
+  await expect(page.locator(".nye-board .ui-tile")).toHaveCount(6);
+  // a tap anywhere in the sky sends one up; what said so has done its work
+  await expect(page.locator(".nye-tap")).toBeVisible();
+  await page.locator(".nye-sky").tap({ position: { x: 60, y: 160 } });
+  await expect(page.locator(".nye-tap")).toHaveCount(0);
+  await expect(page.locator('.nye-shore .guest[data-mood="cheer"]')).toHaveCount(6);
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   // Every shown button is a 48px target. Poll past layout that is still settling, and name any that is short.
@@ -103,23 +100,25 @@ async function phone(lang: "zh" | "en") {
   await share.last().click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("copied"))).toBe("https://changle.ca/nye?from=wx");
 
-  const slugs = ["truth-or-dare", "undercover", "kings-game", "draw-and-guess", "never-have-i-ever", "draw-and-guess", "post-it", "in-all-seriousness"];
-  for (const [i, slug] of slugs.entries()) {
-    const button = page.locator(".nye-five article button, .nye-kids article button").nth(i);
-    await expect(button).toContainText(lang === "zh" ? "玩" : "Play");
-    await button.click();
+  const card = async (slug: string, i: number) => {
+    await page.locator(".nye-board .ui-tile").nth(i).click();
     await expect(page).toHaveURL("/g/" + slug);
     await expect(page.locator(".game-card-names")).toBeVisible();
-    // Post-it starts in solo mode, so the card offers that directly without filling empty seats.
-    const start = slug === "post-it" ? (lang === "zh" ? "一部手机玩" : "Play on this phone") : (lang === "zh" ? "马上开始" : "Start now");
-    await expect(page.locator(".game-card-modes .mode-primary strong")).toHaveText(start);
-    if (i === 0) await shot(page, "game-card-" + lang);
+    if (i === 0) await shot(page, "game-card-" + slug + "-" + lang);
     await page.goBack();
-  }
-  await page.locator(".nye-tv-link button").click();
+  };
+  for (const [i, slug] of ["truth-or-dare", "undercover", "kings-game", "dj-booth", "never-have-i-ever", "draw-and-guess"].entries()) await card(slug, i);
+  // with children: other games, by the family's rules
+  const family = () => page.evaluate(() => JSON.parse(localStorage.getItem("lazysusan.settings.v1")!).family);
+  assert(!(await family()));
+  await page.getByRole("radio", { name: lang === "zh" ? "带小朋友" : "With kids" }).click();
+  await expect(page.locator(".nye-note")).toBeVisible();
+  await card("draw-and-guess", 0);
+  assert.equal(await family(), true);
+  await page.locator(".nye-tv-card").click();
   await expect(page).toHaveURL("/nye/tv");
   await page.close();
-  console.log("ok phone", lang, "8 games, TV link, copy, poster 1080×1350 and QR");
+  console.log("ok phone", lang, "the sky, 6 games and the children's, TV link, copy, poster 1080×1440 and QR");
 }
 
 async function dates() {
@@ -132,16 +131,19 @@ async function dates() {
     if (date.startsWith("2026")) await shot(page, show ? "banner-on" : "banner-off");
   }
   await page.goto("/nye?now=2026-12-31T23:59:50");
-  await expect(page.locator(".nye-value")).toHaveText(["00", "00", "00", "10"]);
+  await expect(page.locator(".nye-final")).toHaveText(/^(10|9|8)$/);
+  await expect(page.locator(".nye-tap")).toHaveCount(0);
   await shot(page, "phone-final");
   await page.goto("/nye?now=2027-01-01T00:00:05");
-  await expect(page.locator(".nye-happy")).toHaveText("新年快乐，2027");
-  await expect(page.locator(".nye-confetti")).toBeVisible();
+  await expect(page.locator(".nye-year")).toHaveText("2027");
+  await expect(page.locator(".nye-until")).toHaveText("新年快乐");
+  await expect(page.locator('.nye-shore .guest[data-mood="cheer"]')).toHaveCount(6);
   await shot(page, "phone-midnight");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/nye?now=2027-01-01T23:59:59");
-  await expect(page.locator(".nye-happy")).toHaveText("新年快乐，2027");
-  await expect(page.locator(".nye-confetti")).toBeHidden();
+  await expect(page.locator(".nye-year")).toHaveText("2027");
+  await expect(page.locator(".nye-sky[data-calm]")).toBeVisible();
+  await expect(page.locator(".nye-tap")).toHaveCount(0);
   await shot(page, "phone-reduced");
   await page.goto("/nye?now=2027-01-02T00:00:00");
   await expect(page.locator(".nye-until")).toContainText("2028");
@@ -157,9 +159,8 @@ async function wechat() {
   await page.evaluate(() => localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ lang: "en", customPenalty: "Clap twice" })));
   await page.goto("/nye?now=2026-12-31T23:00:00");
   await expect(page.locator(".nye-until")).toHaveText("Until 2027");
-  await expect(page.locator(".nye-five article").last()).toContainText("takes the penalty");
   await page.close();
-  console.log("ok WeChat defaults, saved preference, custom penalty text");
+  console.log("ok WeChat defaults, saved preference");
 }
 
 async function tv() {
@@ -181,11 +182,14 @@ async function tv() {
   await expect(page.locator(".nye-final")).toHaveText("1");
   await page.clock.fastForward(6000);
   await expect(page.locator(".nye-year")).toHaveText("2027");
-  await expect(page.locator(".nye-confetti")).toBeVisible();
+  await expect(page.locator(".nye-scan"), "nothing beside it").toHaveCount(0);
   await shot(page, "tv-midnight");
   await page.clock.fastForward(6000);
-  await expect(page.locator(".nye-happy")).toHaveText("Happy New Year");
-  const greeting = await page.locator(".nye-happy").boundingBox();
+  await expect(page.locator(".nye-until")).toHaveText("Happy New Year");
+  // (it lands with a bounce: measure it once it lies still)
+  await page.locator(".nye-year").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const greeting = await page.locator(".nye-year").boundingBox();
+  console.log("  the year is", Math.round(greeting!.width), "px wide of 1920");
   assert(greeting && greeting.width < 1920 * 0.95, "leave room at the TV's edges");
   await expect(page.locator(".nye-qr svg")).toBeVisible();
   await shot(page, "tv-greeting");
