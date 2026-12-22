@@ -103,8 +103,8 @@ export function reviewsNotice(shop: string, fresh: readonly { stars: number; nam
   const subject = clip(`温村好物 新评价 ${n} 条 · ${n} new review${n === 1 ? "" : "s"} · ${shop}`, SUBJECT_MAX);
   const listed = Math.min(fresh.length, REVIEWS_NOTICE_MAX);
   const rest = n - listed;
-  const zh = [`「${shop}」有 ${n} 条新评价。`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, true)), ...(rest > 0 ? [`还有 ${rest} 条没列出来。`] : []), "", "到「我的团」看全部评价，每条都能回复。"];
-  const en = [`${n} new review${n === 1 ? "" : "s"} of ${shop}.`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, false)), ...(rest > 0 ? [`${rest} more not listed here.`] : []), "", "See them all, and answer each, under My group buys."];
+  const zh = [`「${shop}」有 ${n} 条新评价。`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, true)), ...(rest > 0 ? [`还有 ${rest} 条没列出来。`] : []), "", "打开看全部评价，每条都能回复。"];
+  const en = [`${n} new review${n === 1 ? "" : "s"} of ${shop}.`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, false)), ...(rest > 0 ? [`${rest} more not listed here.`] : []), "", "Open it to see them all and answer each."];
   return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
 }
 
@@ -150,7 +150,7 @@ export function summaryNotice(shop: string, day: string, pulse: Pulse): { subjec
     ...(low.length ? [`库存不多：${low.map((good) => leftText(good, true)).join("、")}。`] : []),
     ...(best.length ? [`近 30 天卖得最好：${best.map((good) => clip(good.name, 20)).join("、")}。`] : []),
     "",
-    "不想再收？在「我的团」点「装修店铺」，取消「每日小结邮件」。",
+    "不想再收？打开商家后台的「店铺」，点「装修店铺」，取消「每日小结邮件」。",
   ];
   const en = [
     yesterday.orders ? `${shop} yesterday (${dateEn}): ${yesterday.orders} order${s(yesterday.orders)}, ${dollars(yesterday.sales)}.` : `${shop} yesterday (${dateEn}): no new orders.`,
@@ -159,7 +159,7 @@ export function summaryNotice(shop: string, day: string, pulse: Pulse): { subjec
     ...(low.length ? [`Running low: ${low.map((good) => leftText(good, false)).join("; ")}.`] : []),
     ...(best.length ? [`Best sellers, last 30 days: ${best.map((good) => clip(good.name, 20)).join(", ")}.`] : []),
     "",
-    "To stop these, open My group buys, then Dress your shop, and untick the daily summary.",
+    "To stop these, open My shop, then Shop, Dress your shop, and untick the daily summary.",
   ];
   return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
 }

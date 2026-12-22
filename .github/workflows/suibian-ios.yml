@@ -1,0 +1,58 @@
+# 随便 in a real iPhone's Safari, before and after a change: put the label `ios-suibian` on a pull request and
+# this opens both versions in Apple's iPhone simulator, where the page goes through itself (tools/suibian/scripts/ios).
+# The run's summary says how long the screen stood still at each step; its artifact has pictures and a film
+# of each (`gh run download`). Chromium on Linux can't show what only Safari does. Free on a public repository.
+# Nothing here blocks a merge.
+name: suibian ios
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: suibian-ios-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    if: github.event.label.name == 'ios-suibian' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-suibian" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: after
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: before
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: after/tools/suibian/package-lock.json
+      - run: npm ci
+        working-directory: before/tools/suibian
+      - run: npm ci
+        working-directory: after/tools/suibian
+      - run: bash after/tools/suibian/scripts/ios/run.sh ios-out before before/tools/suibian after after/tools/suibian
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: suibian-ios-${{ github.run_id }}
+          path: ios-out/
+          retention-days: 14

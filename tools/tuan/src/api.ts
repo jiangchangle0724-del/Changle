@@ -24,6 +24,7 @@ import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
+import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { WordKind } from "./engine/words";
@@ -524,6 +525,18 @@ export interface PayOrder {
 }
 
 /** 收款对账, for the shop's people (helpers too): its orders of the last PAY_DAYS days, the newest first. The pasted bank notices never leave the phone. */
+/** 商家后台 · 订单 (T81, src/engine/desk.ts): a shop's orders of the last 30 days, from all its group buys on one list. */
+export interface DeskPage {
+  name: string;
+  /** what its group buys are called, by their ids ("" for the shop's own goods) */
+  offers: Record<string, string>;
+  orders: DeskOrder[];
+  /** there are older ones than the list holds: each group buy's own page has them */
+  more: boolean;
+  rights: readonly Right[];
+  now: number;
+}
+
 export interface PaymentsPage {
   name: string;
   orders: PayOrder[];
@@ -973,6 +986,9 @@ export interface MyOffer {
   unweighed: number;
   /** Has a priced item in stock and a way to receive it. Check opening times separately. */
   orderable: boolean;
+  /** the first of its goods with a picture (T81), and how many goods it has */
+  photo: string | null;
+  goods: number;
 }
 
 export interface MyShop {
@@ -989,8 +1005,10 @@ export interface MyShop {
   /** 店员账号: this account's part in it. A helper gets its group buys and what waits to be done, and nothing of how it's doing (its numbers, reviews and questions come empty). */
   role: MemberRole;
   rights: readonly Right[];
-  /** its page has a cover or a logo: the first of a new shop's steps (My.tsx) */
+  /** its page has a cover or a logo: the first of a new shop's steps (Today.tsx) */
   dressed: boolean;
+  /** 商家后台 (T81): its face, over its own pages */
+  look: Pick<ShopLook, "color" | "logo" | "cover">;
   /** A merchant-uploaded cover that this shop can reuse on its goods. */
   cover?: string;
   /** 卖出第一单: when its first order came in (null: none yet, a helper's view, or before this was kept) */

@@ -240,6 +240,17 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   assert.ok("scene" in told && told.gaps.join() === "1 secret" && told.scene.roles[0].alibi.zh === "", JSON.stringify(told).slice(0, 200));
   const named = check(but(/^SLIP 2/, "SLIP 2: 第二步老板说话时，你咳嗽一声。 || In step 2, cough when the boss speaks."));
   assert.ok("scene" in named && named.gaps.join() === "slip 2" && !named.scene.lines!.culprit[0].zh.includes("老板"));
+  // the English first, as it likes to for an English table: the same scene, whoever is named in either
+  const turned = good.split("\n").map((x) => x.replace(/^([^:]*): (.*) \|\| (.*)$/, "$1: $3 || $2").replace(/^老板 SAYS/, "Boss SAYS")).join("\n");
+  assert.ok(turned.includes("Boss SAYS: ") && !/^SETUP: [㐀-鿿]/m.test(turned));
+  assert.deepEqual(fine(turned), whole);
+  assert.deepEqual(check(turned, { ...three, lang: "en" }), check(good, { ...three, lang: "en" }));
+  // the odd line with only the table's own language is no reason to have everyone wait for another scene
+  const says = (n: number, to: string) => { let k = 0; return but(/ SAYS:/, (x) => (k++ < n ? x.replace(/^(.*?): (.*) \|\| (.*)$/, to) : x)); };
+  fine(says(8, "$1: $2 || $2"));
+  assert.ok("scene" in check(says(8, "$1: $3 || $3"), { ...three, lang: "en" }));
+  bad("language", /^zh 8, en 0$/, says(8, "$1: $3 || $3"));
+  bad("language", /^zh 0, en 8$/, says(8, "$1: $2 || $2"), { ...three, lang: "en" });
   // an English table's scene with no Chinese in it: written again, and if that's no better, played as it is
   const english = but(/ \|\| /, (x) => x.replace(/^([A-Z0-9 ]+|.* SAYS|ASKS .*?): .* \|\| (.*)$/, "$1: $2 || $2"), but(/^ROLE /, (x) => x));
   const en = { ...three, lang: "en" as const };

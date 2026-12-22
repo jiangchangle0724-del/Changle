@@ -127,12 +127,14 @@ const FAKE_YT = `(() => {
   // ---- the TV: nothing to press, and its host's language (Bob, in English, isn't the host)
   const noButtons = await speaker.evaluate(() => document.querySelectorAll("#app button").length === 0);
   const zhAtFirst = await speaker.evaluate(() => document.documentElement.lang === "zh-CN" && /一起跳/.test(document.querySelector(".brand")?.textContent ?? ""));
-  await ann.locator(".bar .chip", { hasText: "EN" }).click();
+  await ann.locator(".top .chip.is-round").click();
+  await ann.locator(".btn.lang", { hasText: "English" }).click();
   await speaker.waitForFunction(() => document.querySelector(".brand")?.textContent === "Dance Along", null, { timeout: 5000 }).catch(() => {});
   const followsHost = await speaker.evaluate(() => document.querySelector(".brand")?.textContent === "Dance Along");
-  await ann.locator(".bar .chip", { hasText: "中文" }).click();
+  await ann.locator(".btn.lang", { hasText: "中文" }).click();
   await speaker.waitForFunction(() => document.querySelector(".brand")?.textContent === "一起跳", null, { timeout: 5000 }).catch(() => {});
   const backToZh = await speaker.evaluate(() => document.querySelector(".brand")?.textContent === "一起跳");
+  await ann.keyboard.press("Escape");
 
   // ---- the host measures the TV's delay from the lobby: Ann taps TV_DELAY ms after each click
   await ann.evaluate(() => window.partyDebug.act({ type: "START_CALIBRATION" }));
@@ -176,7 +178,7 @@ const FAKE_YT = `(() => {
   await speaker.waitForFunction(() => window.partyDebug.state() && window.partyDebug.tube().status === "ready", null, { timeout: 5000 });
   const heldAt = await speaker.evaluate(() => window.__fakeYt.cur());
   await ann.waitForFunction(() => /暂停了/.test(document.body.innerText));
-  const pauseShown = await ann.evaluate(() => [...document.querySelectorAll(".host-panel button")].some((b) => b.textContent === "继续"));
+  const pauseShown = await ann.evaluate(() => [...document.querySelectorAll(".run-host button")].some((b) => b.textContent === "继续"));
   await speaker.waitForTimeout(2500);
   const stillHeld = await speaker.evaluate(() => window.__fakeYt.cur());
   await speaker.screenshot({ path: (process.env.SHOT || "/tmp/song-yt.png").replace(/\.png$/, "-paused.png") });

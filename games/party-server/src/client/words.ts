@@ -74,7 +74,7 @@ export function bodyHint(m: Move): string {
 }
 
 export function awardName(k: keyof Results["awards"]): string {
-  return k === "steady" ? tr("最稳", "Steadiest") : k === "hype" ? tr("最嗨", "On fire") : tr("最努力", "Hardest worker");
+  return k === "steady" ? tr("最稳", "Steadiest") : k === "hype" ? tr("最嗨", "Wildest") : tr("最努力", "Hardest worker");
 }
 export function awardWhy(k: keyof Results["awards"]): string {
   return k === "steady" ? tr("离拍子最近", "closest to the beat") : k === "hype" ? tr("连着踩准最多拍", "the longest run on the beat") : tr("动得最多", "moved on the most beats");
@@ -113,11 +113,13 @@ export function teamWinsLine(wins: readonly [number, number]): string {
  * What the results say every few dances (Results.remind), on the TV and the phones: have some water,
  * or rest a few minutes. A word on its own line, then what to do.
  */
+export function remindWords(r: NonNullable<Results["remind"]>): { title: string; text: string } {
+  return r === "rest"
+    ? { title: tr("休息一下", "Time for a rest"), text: tr("跳了半个小时，坐下歇几分钟，喝点水再跳。", "Half an hour of dancing: sit down for a few minutes and have some water.") }
+    : { title: tr("喝水时间", "Water break"), text: tr("大家喝口水，歇口气再跳下一首。", "Everyone have a drink and catch your breath before the next one.") };
+}
 export function remindBox(r: NonNullable<Results["remind"]>): HTMLElement {
-  const [title, text] =
-    r === "rest"
-      ? [tr("休息一下", "Time for a rest"), tr("跳了半个小时，坐下歇几分钟，喝点水再跳。", "Half an hour of dancing: sit down for a few minutes and have some water.")]
-      : [tr("喝水时间", "Water break"), tr("大家喝口水，歇口气再跳下一首。", "Everyone have a drink and catch your breath before the next one.")];
+  const { title, text } = remindWords(r);
   const box = el("p", "remind");
   box.append(el("strong", "remind-title", title), el("span", "remind-text", text));
   return box;

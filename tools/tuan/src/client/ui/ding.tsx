@@ -1,4 +1,4 @@
-// A new order, said out loud on the merchant's pages (My.tsx, MyOffer.tsx), as a takeaway app's
+// A new order, said out loud on the merchant's pages (Desk.tsx, MyOffer.tsx), as a takeaway app's
 // tablet does: a short chime made here with Web Audio (no file to fetch), a buzz where the phone
 // can, and while the page is out of sight, how many came in its tab's title until it's looked at.
 // The chime and the buzz are the merchant's to turn off, kept on this phone (on unless turned off).
