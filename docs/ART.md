@@ -33,7 +33,8 @@
 - `euchre/`：尤克牌的牌桌（`site/scripts/art/euchre.py`）：桌子 `table`，四个电脑玩家 `bot/mochi-front-happy` 这样的名字（麻薯、芝麻、芒果、
   芋圆，正面和侧面，8 种表情），人头牌 `court/JH`，花色 `suit/H`，主牌硬币 `coin/H`（`P` 是庄家的），牌背 `back.svg`。
 - `truth/`：没有脸的骰子团子（`site/scripts/art/truth.py`，真心话大冒险用）：每个人的颜色（0 到 14，和 `personColor` 一样的顺序）加白色 `m`，
-  三个姿势 `rest` `wow` `up`。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
+  三个姿势 `rest` `wow` `up`，还有一张有脸的 `sip`（端着啤酒喝，题卡图片上认罚的人）。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
+  `shot-truth` `shot-dare` 是题卡存成图片时的舞台（1080 × 1440，`site/scripts/art/truth_shot.py`）：转桌、灯泡、躺在卡片上的玻璃瓶，卡片空着，手机把题画上去。
   这个游戏「看图就会」的图和分享链接时的大图（`public/og/truth-or-dare.png`）是用游戏自己的瓶子、人和牌拍的：`site/scripts/art/truth_how.py`。
 - `how/`：游戏卡片「看图就会」里的实景图，1080 × 454，不到 80 KB（`src/games/rules/frames.ts`：图里没有字用 `real`，有字的中英各一张用 `pages`）。
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。
