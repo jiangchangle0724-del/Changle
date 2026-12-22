@@ -46,7 +46,7 @@
 
 ## 交给别的对话
 
-- 来自 平台 · 房间与联机（12-22 下午）：一步几分那排小牌子的 `.stage`（`styles/party.css`，`party/tune/parts.tsx`）和舞台游戏的 `.stage`（`styles/stage.css`）同名。同一桌先玩抓紧了、木头人这类，再玩猜歌名，小牌子会变样。换个自己的名字就好，改完同样更新 `site/tests/style-names.json`。
+- 来自 平台 · 房间与联机（12-22 下午）：一步几分那排小牌子的 `.stage`（`styles/party.css`，`party/tune/parts.tsx`）和舞台游戏的 `.stage`（`styles/stage.css`）同名。同一桌先玩抓紧了、木头人这类，再玩猜歌名，小牌子会变样。换个自己的名字就好。
 - 平台（路由、首页）知道一下：挑战链接让 `site/src/router.ts` 给游戏地址留下 `?c=`（游戏自己的链接，现在只有猜歌名用），`site/src/App.tsx` 打开带 `?c=` 的游戏不再先跳到卡片加人。都是一两行，测试在 `site/tests/routes.test.ts`。首页 JS 压缩后没变（119.3 KB，预算 120 KB），没压缩多 0.2 KB。
 
 ## 最近的改动
