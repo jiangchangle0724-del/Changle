@@ -26,8 +26,9 @@
   gap: var(--space-4);
   text-align: center;
 }
+/* (as big as leaves the button under it on a short screen, and on a phone on its side whole) */
 .call .call-card {
-  width: min(100%, 300px);
+  width: min(100%, 300px, max(180px, 100svh - 322px));
 }
 .call .hint {
   text-wrap: balance;
