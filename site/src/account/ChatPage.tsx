@@ -412,7 +412,9 @@ function ChatHead({ onBack, user }: { onBack: () => void; user?: PublicUser | nu
         <a className="chat-who" href={`/u/${user.id}`}>
           <Avatar uid={user.id} name={user.name} av={user.av} ac={user.ac} size={36} frame={user.frame} />
           <span>
-            <strong>{user.name}</strong>
+            <strong role="heading" aria-level={1}>
+              {user.name}
+            </strong>
             <small>{user.city}</small>
           </span>
         </a>
