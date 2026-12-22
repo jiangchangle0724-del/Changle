@@ -11,6 +11,7 @@ import {
   closingTime,
   doorOf,
   inReach,
+  shares,
   isOpen,
   openingTime,
   reachOf,
@@ -30,6 +31,7 @@ import {
   NO_VOTES_POOL,
   TOP_COUNT,
   avoidTip,
+  builtOn,
   check,
   counts,
   cleanBallot,
@@ -37,6 +39,7 @@ import {
   dishesFor,
   eligible,
   estimateWait,
+  foodName,
   guessCuisine,
   cuisineGuess,
   cuisinesOf,
@@ -66,6 +69,7 @@ import {
   type Place,
   type RangeId,
 } from "../src/engine";
+import { OTHER_FOODS } from "../src/engine/words";
 
 const NOW = Date.parse("2026-10-23T02:00:00Z"); // Thursday 7 pm in Vancouver
 const center = { lat: 49.2827, lng: -123.1207 };
@@ -712,7 +716,7 @@ test("what a place mainly serves comes from its name and Google type, at most th
   assert.equal(guessCuisine("台北牛肉面", "chinese_restaurant"), "taiwanese");
 });
 
-test("typed items: cleaned, merged without duplicates, and only ever warn", () => {
+test("typed items: cleaned, merged without duplicates, and never leave a place out", () => {
   const a = cleanLimits({ custom: [{ name: "  香菜 ", level: "avoid" }, { name: "Pork", level: "severe" }, { name: "" }, { name: "香菜" }, 42] });
   assert.deepEqual(a.custom, [
     { name: "香菜", level: "avoid" },
@@ -729,6 +733,34 @@ test("typed items: cleaned, merged without duplicates, and only ever warn", () =
   const v = check(place({ cuisine: "sichuan" }), table);
   assert.equal(v.ok, true);
   assert.deepEqual(v.warnings[0], { k: "custom", name: "香菜", level: "severe" });
+});
+
+test("someone doesn't eat beef: places built on it go further down and say so, the others don't (2026-12-22)", () => {
+  const at = (name: string, more: Partial<Place> = {}) => place({ name, cuisine: "chinese", dishes: dishesFor(name), ...more });
+  for (const [name, food] of [
+    ["台北牛肉面", "牛肉"], ["台北牛肉面 Taipei Beef Noodle", "beef"], ["Lanzhou Noodle", "牛"], ["Baco Burger", "beef"], ["Gyu-Kaku", "牛肉"], ["Pho Tan", "牛肉"], ["The Keg Steakhouse", "red meat"],
+    ["豚骨拉麵", "猪肉"], ["Saku Tonkatsu", "pork"], ["小肥羊火锅", "羊肉"], ["小肥羊火鍋", "lamb"], ["Church's Chicken", "鸡肉"], ["鸡公煲", "chicken"], ["全聚德烤鸭", "duck"],
+    ["Kishimoto Sushi", "生的"], ["云南野生菌火锅", "蘑菇"], ["老北京卤煮", "内脏"], ["牛蛙王", "牛蛙"], ["Tofu House", "tofu"],
+  ]) assert.ok(builtOn(at(name), food), `${name} · ${food}`);
+  for (const [name, food] of [
+    ["羊城小馆", "羊肉"], ["鸡西大冷面", "鸡肉"], ["鸡尾酒吧", "鸡肉"], ["鸡蛋仔", "鸡肉"], ["牛奶甜品", "牛肉"], ["海底捞火锅", "牛肉"], ["Hamilton Street Grill", "pork"], ["蜀香川菜", "香菜"], ["辣府火锅", "辣"], ["Tom's Diner", "to"],
+  ]) assert.ok(!builtOn(at(name), food), `${name} · ${food}`);
+  assert.ok(builtOn(place({ name: "Hy's", cuisine: "steak" }), "牛肉"), "a steakhouse, whatever it's called");
+  // Known for two things, one of them something else: there is something else to eat.
+  assert.ok(!builtOn(place({ name: "Golden Dragon", dishes: ["ramen", "sushi"] }), "猪肉"));
+
+  const beef = at("台北牛肉面", { rating: 4.9, ratings: 3000 });
+  const other = at("蜀香川菜", { rating: 4.0, ratings: 300 });
+  const no = (level: "avoid" | "severe"): Limits => ({ ...none, custom: [{ name: "牛肉", level }] });
+  assert.deepEqual(ranked([beef, other]), [beef.id, other.id]);
+  assert.deepEqual(ranked([beef, other], { limits: no("avoid") }), [other.id, beef.id], "further down");
+  assert.deepEqual(check(beef, no("avoid")).concerns, [{ k: "food", name: "牛肉", level: "avoid" }], "and it says why");
+  assert.deepEqual(check(other, no("avoid")).concerns, []);
+  const pasta = place({ name: "Pasta", cuisine: "italian", rating: 3.6, ratings: 40 });
+  assert.equal(ranked([beef, pasta], { likes: { chinese: 2 }, limits: no("severe") }).at(-1), beef.id, "an allergy: at the bottom, even of what the table wants");
+  // In the reader's language, whichever it was said in.
+  assert.deepEqual([foodName("牛"), foodName("pork"), foodName("螺蛳粉")], [{ zh: "牛肉", en: "Beef" }, { zh: "猪肉", en: "Pork" }, undefined]);
+  for (const n of OTHER_FOODS) assert.ok(foodName(n.word), `${n.word} has a name in both languages`);
 });
 
 test("queue mentions in Chinese and English reviews", () => {
@@ -758,6 +790,20 @@ test("areas: naming Richmond means in Richmond, by the city in the address (Stev
   assert.equal(cityOf("5137 Kingsway, Burnaby"), "burnaby");
   assert.equal(cityOf("1550 E 27th St, North Vancouver"), "north vancouver");
   assert.equal(cityOf("Metropolis at Metrotown"), undefined);
+});
+
+test("areas: 「别去 downtown」 is asked back where the capsule is on downtown, or on the whole city around it", () => {
+  const on = (en: string) => ({ lat: areaOf(en)!.lat, lng: areaOf(en)!.lng, label: en });
+  const downtown = areaOf("Downtown")!;
+  assert.equal(shares(on("Downtown"), downtown), true);
+  assert.equal(shares(on("Vancouver"), downtown), true, "the whole city has it in it");
+  assert.equal(shares(on("Kitsilano"), downtown), false);
+  assert.equal(shares(on("Richmond"), downtown), false);
+  assert.equal(shares(on("Steveston"), areaOf("Richmond")!), true);
+  assert.equal(shares(on("Port Moody"), areaOf("Coquitlam")!), false, "two cities next door");
+  // From a phone's own position: by whether it's in it.
+  assert.equal(shares({ lat: 49.2838, lng: -123.1187 }, downtown), true);
+  assert.equal(shares({ lat: 49.2266, lng: -123.003 }, downtown), false);
 });
 
 test("areas: each knows its own middle, and names phones kept from before still mean something", () => {
@@ -912,10 +958,11 @@ test("Vancouver wall-clock times both ways, in every season", () => {
   assert.deepEqual(vancouverDay(vancouverMs({ y: 2026, m: 10, d: 31 }, 20 * 60), 1), { y: 2026, m: 11, d: 1 });
 });
 
-test("a planned time from a phone: at least a quarter hour ahead and within the week Google has hours for", () => {
+test("a planned time from a phone: at least a quarter hour ahead and within four weeks", () => {
   assert.equal(cleanAt(NOW + 5 * 60_000, NOW), null, "that's now");
   assert.equal(cleanAt(NOW - 3600_000, NOW), null);
-  assert.equal(cleanAt(NOW + 9 * 24 * 3600_000, NOW), null, "beyond Google's week");
+  assert.equal(cleanAt(NOW + 9 * 24 * 3600_000, NOW), NOW + 9 * 24 * 3600_000, "next week's Saturday");
+  assert.equal(cleanAt(NOW + 29 * 24 * 3600_000, NOW), null, "beyond the four weeks");
   assert.equal(cleanAt("tomorrow", NOW), null);
   assert.equal(cleanAt(NOW + 3600_000 + 1234, NOW), NOW + 3600_000);
   // A plan whose time has come is now.
@@ -981,4 +1028,20 @@ test("halal (Steve, 2026-12-03): a place that says so leads its reasons with it;
   assert.deepEqual(check(place({ halal: "maybe", cuisine: "cantonese" }), halal).concerns, [{ k: "halal", likely: true }]);
   assert.deepEqual(check(place({ cuisine: "cantonese" }), halal).concerns, [{ k: "halal", likely: false }]);
   assert.deepEqual(check(place({ halal: "yes", cuisine: "cantonese" }), halal).concerns, []);
+});
+
+test("closed places: the ones that open soon before the ones shut the next day too", () => {
+  const h = 3600_000;
+  const soon = place({ id: "soon", cuisine: "sichuan", rating: 3.9, ratings: 200, openNow: false, hours: [[NOW + 3 * h, NOW + 10 * h]] });
+  const tomorrow = place({ id: "tomorrow", cuisine: "sichuan", rating: 4.8, ratings: 900, openNow: false, hours: [[NOW + 27 * h, NOW + 34 * h]] });
+  const away = place({ id: "away", cuisine: "sichuan", rating: 4.9, ratings: 900, openNow: false, hours: [] });
+  assert.deepEqual(ranked([away, tomorrow, soon], { likes: { sichuan: 1 } }), ["soon", "away", "tomorrow"]);
+});
+
+test("a Japanese grill is grilling at the table: 自助烤肉 finds the one that is all you can eat first", () => {
+  assert.ok(dishesFor("Gyubee Japanese Grill", ["japanese_restaurant"]).includes("yakiniku"));
+  assert.ok(dishesFor("Gyu-Kaku Japanese BBQ", ["japanese_restaurant"]).includes("yakiniku"));
+  const all = place({ id: "all", cuisine: "izakaya", also: ["ayce"], dishes: ["yakiniku"], rating: 4.2, ratings: 500 });
+  const dishes = place({ id: "dishes", cuisine: "izakaya", dishes: ["yakiniku"], rating: 4.8, ratings: 4000 });
+  assert.deepEqual(ranked([dishes, all], { likes: { ayce: 1, kbbq: 1 }, people: [["ayce", "kbbq"]] }), ["all", "dishes"]);
 });
