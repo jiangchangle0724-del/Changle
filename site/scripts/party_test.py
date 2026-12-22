@@ -1044,6 +1044,52 @@ def t_freeze_camera(browser):
     pg.context.close()
 
 
+def t_freeze_camera_late(browser):
+    """What sees people is 3 MB: on a slow connection the phone says how far it's come and the game goes on without it; when it never comes, it says so and can be asked again."""
+    pg = phone(browser, "solo-cam-late", players=PLAYERS[:3], sound=True)
+    held = []
+    pg.route("**/vision_wasm*.wasm", lambda r: held.append(r))
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.evaluate(PLAIN_PICTURE)
+    pg.evaluate(FAKE_FRIENDS, friends())
+    mirror = pg.locator(".fz-mirror")
+    mirror.click()
+    ok(until(lambda: re.search(r"裁判在路上 \d+%", pg.locator(".fz-cam-note").inner_text()) and len(held) == 1, 9000), "still on its way: it says so, and how far")
+    shot(pg, "fz-cam-late")
+    pg.get_by_role("button", name="放音乐").click()
+    pg.wait_for_selector(".fz-cut:not([disabled])", timeout=9000)
+    pg.wait_for_timeout(400)
+    ok(fz_cut(pg), "the music needn't wait for it")
+    ok("裁判还没到" in pg.locator(".fz-foot").inner_text(), "and at the cut they're told to judge by eye")
+    pg.wait_for_timeout(600)
+    pg.locator(".fz-pick").first.click()
+    ok("推倒 1 个" in pg.locator(".game-actions").inner_text(), "by tapping a name")
+    held.pop().abort()
+    ok(until(lambda: pg.locator(".fz-club").count() == 1, 6000), "it never came: the club is back, and the game goes on")
+    pg.locator(".game-actions button.btn-primary").click()
+    clear_stamps([pg])
+    ok(until(lambda: fz_phase(pg) == "dance" and "裁判没请来" in pg.locator(".fz-foot").inner_text(), 6000), "with a word about why")
+    pg.context.close()
+
+    pg = phone(browser, "solo-cam-lost", players=PLAYERS[:3], sound=True)
+    pg.route("**/vision_wasm*.wasm", lambda r: held.append(r))
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.evaluate(PLAIN_PICTURE)
+    pg.evaluate(FAKE_FRIENDS, friends())
+    mirror = pg.locator(".fz-mirror")
+    mirror.click()
+    ok(until(lambda: "裁判在路上" in pg.locator(".fz-cam-note").inner_text() and len(held) == 1, 9000), "another phone, before its game")
+    held.pop().abort()
+    ok(until(lambda: "再试一次" in mirror.inner_text() and "裁判没请来" in pg.locator(".fz-foot").inner_text(), 6000), "before the game: why, and the button tries again")
+    pg.unroute("**/vision_wasm*.wasm")
+    mirror.click()
+    ok(until(lambda: pg.locator(".fz-mirror-hint").count() == 1 and "看到你们了" in pg.locator(".fz-mirror-hint").inner_text(), 25000), "and this time it sees them")
+    ok("关摄像头" in mirror.inner_text(), "the button turns it off again")
+    pg.context.close()
+
+
 def t_freeze_online_camera(browser):
     """A phone just watching stands on the table as the camera; when it saw someone move, the table waits for its names."""
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay", "Lu"])
@@ -2473,7 +2519,7 @@ TESTS = {
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_online_camera],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],

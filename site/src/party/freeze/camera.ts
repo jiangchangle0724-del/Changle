@@ -19,19 +19,67 @@ import { makeWoodCam, type Lights, type WoodCam } from "./woodcam";
 
 const WASM = "/party/camera/wasm";
 const OUTLINES = "/models/freeze/selfie_segmenter.tflite";
+/** what the model runs on, unpacked (about 3 MB on the way here) */
+const ENGINE_BYTES = 11_153_617;
+/** nothing more of it for this long: the connection is gone */
+const STALL_MS = 15_000;
 
-export type CamStatus = "off" | "loading" | "denied" | "noCamera" | "failed" | "on";
+/** "loading": the camera, and what sees people in its picture, are on their way; "lost": the second never came (the network) */
+export type CamStatus = "off" | "loading" | "denied" | "noCamera" | "failed" | "lost" | "on";
+
+class Lost extends Error {}
+
+/** how much of the engine is here, 0 to 1, and who wants to know */
+let come = 0;
+let onCome: (() => void) | null = null;
+
+/** The engine, fetched here so the phone can say how far it's come: 3 MB is a second at home and half a minute in a basement bar. Its address in memory. */
+async function fetchEngine(url: string): Promise<string> {
+  const stop = new AbortController();
+  let stall = 0;
+  const alive = () => {
+    window.clearTimeout(stall);
+    stall = window.setTimeout(() => stop.abort(), STALL_MS);
+  };
+  alive();
+  try {
+    const r = await fetch(url, { signal: stop.signal });
+    if (!r.ok || !r.body) throw new Error(String(r.status));
+    const reader = r.body.getReader();
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      alive();
+      parts.push(value);
+      got += value.byteLength;
+      const now = Math.min(0.99, got / ENGINE_BYTES);
+      if (Math.floor(now * 100) === Math.floor(come * 100)) continue;
+      come = now;
+      onCome?.();
+    }
+    return URL.createObjectURL(new Blob(parts, { type: "application/wasm" }));
+  } catch (e) {
+    throw new Lost(String(e));
+  } finally {
+    window.clearTimeout(stall);
+  }
+}
 
 let model: Promise<ImageSegmenter> | null = null;
 function loadModel(): Promise<ImageSegmenter> {
   model ??= (async () => {
+    come = 0;
     const { FilesetResolver, ImageSegmenter } = await import("@mediapipe/tasks-vision");
     const files = await FilesetResolver.forVisionTasks(WASM);
-    const make = (delegate: "GPU" | "CPU") => ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetPath: OUTLINES, delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
+    const engine = await fetchEngine(files.wasmBinaryPath.toString());
+    const make = (delegate: "GPU" | "CPU") =>
+      ImageSegmenter.createFromOptions({ ...files, wasmBinaryPath: engine }, { baseOptions: { modelAssetPath: OUTLINES, delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
     try {
-      return await make("GPU");
-    } catch {
-      return await make("CPU");
+      return await make("GPU").catch(() => make("CPU"));
+    } finally {
+      URL.revokeObjectURL(engine);
     }
   })();
   model.catch(() => {
@@ -78,6 +126,10 @@ export class FreezeCamera {
   here = false;
   /** the photo is up: the end of the hold, still */
   held = false;
+  /** while it's loading: how much of what sees people is here, 0 to 1 (null: the camera itself isn't on yet) */
+  get coming(): number | null {
+    return this.stream ? come : null;
+  }
   /** told the moment someone new is caught moving */
   onCatch: (() => void) | null = null;
   /** how many screens are using it (it stops when none is) */
@@ -166,6 +218,10 @@ export class FreezeCamera {
     this.facing = facing;
     this.status = "loading";
     this.aimUntil = Infinity;
+    // (on its way already while the browser asks for the camera)
+    onCome = () => this.tell();
+    const lines = loadModel();
+    lines.catch(() => {});
     this.tell();
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
@@ -206,12 +262,13 @@ export class FreezeCamera {
       }
     }
     if (this.wood) this.tick();
+    this.tell();
     try {
-      this.lines = await loadModel();
-    } catch {
+      this.lines = await lines;
+    } catch (e) {
       if (this.stream !== mine) return false;
       this.stop();
-      this.status = "failed";
+      this.status = e instanceof Lost || navigator.onLine === false ? "lost" : "failed";
       this.tell();
       return false;
     }

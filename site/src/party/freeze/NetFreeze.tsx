@@ -141,7 +141,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   useMirrorDemo(fc.get(), isCam && v.phase === "ready" && fc.status === "on");
   // a camera that can't see stands down, and doesn't keep the table waiting
   useEffect(() => {
-    if (isCam && (fc.status === "denied" || fc.status === "noCamera" || fc.status === "failed")) g("cam", { on: false });
+    if (isCam && fc.down) g("cam", { on: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCam, fc.status]);
   useEffect(() => {
@@ -244,17 +244,25 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   // the camera, offered to a phone that isn't dancing; its phone can stand it down
   const camOffer =
     offFloor && !isCam && FreezeCamera.supported() && v.phase !== "freeze" && v.phase !== "check" && v.phase !== "end" ? (
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm fz-cam-offer"
-        onClick={() => {
-          fc.start();
-          g("cam", { on: true });
-        }}
-      >
-        <Camera size={16} />
-        {v.cam ? (zh ? "换我的手机当摄像头裁判" : "Make my phone the camera judge") : zh ? "立在桌上，当摄像头裁判" : "Stand it up as the camera judge"}
-      </button>
+      <>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm fz-cam-offer"
+          onClick={() => {
+            fc.start();
+            g("cam", { on: true });
+          }}
+        >
+          <Camera size={16} />
+          {v.cam ? (zh ? "换我的手机当摄像头裁判" : "Make my phone the camera judge") : zh ? "立在桌上，当摄像头裁判" : "Stand it up as the camera judge"}
+        </button>
+        {/* (it just stood down: why) */}
+        {fc.down && (
+          <p className="hint fz-center" role="status">
+            {camTrouble(fc.status, zh)}
+          </p>
+        )}
+      </>
     ) : null;
   const camControls = isCam ? (
     <>
