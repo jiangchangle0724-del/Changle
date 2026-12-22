@@ -1,0 +1,107 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { seatColor } from "../../account/Avatar";
+import { GAME_BY_ID, type GameId } from "../../games/registry";
+import { art } from "../../lib/art";
+import { EASE, play, reduced } from "../../lib/motion";
+import type { RoomView } from "../../shared/protocol";
+import { useStore } from "../../store";
+import { Guest } from "./Guest";
+import "./serve.css";
+
+/** The lobby as it looked when it went, and where its front dish was: the serving starts from there. */
+let last: { at: number; dish: DOMRect; page: HTMLElement; box: DOMRect } | null = null;
+
+/** For the lobby (`selector`: its whole page; none: nothing to leave): leaves its picture behind as it goes. */
+export function useLastLook(selector: string) {
+  useLayoutEffect(
+    () => () => {
+      const page = selector ? document.querySelector<HTMLElement>(selector) : null;
+      const dish = page?.querySelector(".susan-dish[data-front]");
+      last = page && dish && !reduced() ? { at: Date.now(), dish: dish.getBoundingClientRect(), page: page.cloneNode(true) as HTMLElement, box: page.getBoundingClientRect() } : null;
+    },
+    [selector],
+  );
+}
+
+const UP = 340;
+const LIFT = 930;
+const DONE = 1300;
+
+/**
+ * 上菜: the host starts a game, and on every screen at the table its dish jumps off the lazy Susan and
+ * everyone cheers, before the game is there. The game itself is up from the first moment, underneath, so
+ * nothing in it waits for this. Only for whoever was looking at the table; never with reduced motion.
+ */
+export function Serve({ room }: { room: RoomView }) {
+  const { lang } = useStore();
+  const game = room.playing;
+  const was = useRef(game);
+  const from = useRef<typeof last>(null);
+  const [up, setUp] = useState<GameId | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const before = useRef<HTMLDivElement>(null);
+  const lid = useRef<HTMLDivElement>(null);
+  const dish = useRef<HTMLImageElement>(null);
+
+  useLayoutEffect(() => {
+    const idle = !was.current;
+    was.current = game;
+    const seen = last;
+    last = null;
+    if (!idle || !game || !seen || Date.now() - seen.at > 1000) return setUp(null);
+    from.current = seen;
+    setUp(game);
+    const id = window.setTimeout(() => setUp(null), DONE);
+    return () => window.clearTimeout(id);
+  }, [game]);
+
+  useLayoutEffect(() => {
+    const el = root.current;
+    const start = from.current;
+    if (!up || !el || !start || !before.current || !dish.current) return;
+    const box = el.getBoundingClientRect();
+    // (the TV's stage is drawn at 1600x900 and scaled to the screen)
+    const k = box.width / el.offsetWidth || 1;
+    // (where it stood, as wide as it was: its own margins may come from what it stood in)
+    Object.assign(start.page.style, { position: "relative", margin: "0", left: `${(start.box.left - box.left) / k}px`, top: `${(start.box.top - box.top) / k}px`, width: `${start.box.width / k}px`, height: `${start.box.height / k}px` });
+    before.current.replaceChildren(start.page);
+    const d = dish.current;
+    const x = (start.dish.left + start.dish.width / 2 - box.left) / k - (d.offsetLeft + d.offsetWidth / 2);
+    const y = (start.dish.top + start.dish.height / 2 - box.top) / k - (d.offsetTop + d.offsetHeight / 2);
+    const s = start.dish.width / k / d.offsetWidth;
+    play(
+      d,
+      [
+        { transform: `translate(${x}px, ${y}px) scale(${s})`, easing: "ease-out" },
+        { transform: `translate(${x}px, ${y + 14}px) scale(${s * 1.12}, ${s * 0.86})`, offset: 0.14, easing: EASE.settle },
+        { transform: "translate(0, -7%) scale(1.07, 1.05)", offset: 0.68, easing: "ease-in-out" },
+        { transform: "none" },
+      ],
+      { duration: 620 },
+    );
+    play(lid.current, [{ transform: "none", easing: EASE.leave }, { transform: "translateY(-125%)" }], { duration: DONE - LIFT, delay: LIFT, fill: "forwards" });
+    const id = window.setTimeout(() => before.current?.replaceChildren(), UP + 20);
+    return () => window.clearTimeout(id);
+  }, [up]);
+
+  if (!up) return null;
+  const meta = GAME_BY_ID[up];
+  const here = room.seats.filter((s) => s.on).slice(0, 15);
+  return (
+    <div className="serve" ref={root} aria-hidden="true" style={{ ["--gel" as string]: meta.gel }}>
+      <div className="serve-before" ref={before} />
+      <div className="serve-lid" ref={lid}>
+        <div className="serve-cloth" />
+        <img className="serve-dish" ref={dish} src={art("dish", up)} alt="" decoding="sync" draggable={false} />
+        <strong className="serve-name">{meta.name[lang]}</strong>
+        <div className="serve-crowd" style={{ ["--n" as string]: here.length }}>
+          {here.map((s, i) => (
+            <span key={s.id} style={{ ["--i" as string]: i }}>
+              <Guest c={seatColor(s)} hat={s.h} crown={s.id === room.host} mood="cheer" />
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

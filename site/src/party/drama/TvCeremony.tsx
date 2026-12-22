@@ -34,13 +34,19 @@ export function TvCeremony({ v, sound, clips = [], onReplay }: { v: DramaView; s
   }, [step.k]);
   useCeremonySounds(step, index, sound, v.voice !== false ? { zh, awards, name } : null);
   const burst = useConfetti();
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (step.k === "award" && step.open) burst({ x: 0.5, y: 0.42, count: 160, colors: CHAMPAGNE });
+    if (step.k !== "award" || !step.open) return;
+    // out of whoever has it, not over the award's name
+    const show = root.current?.closest(".tvx")?.getBoundingClientRect();
+    const who = Array.from(root.current?.querySelectorAll(".dm-actor.is-best .dm-actor-figure") ?? [], (el) => el.getBoundingClientRect());
+    if (!show || !who.length) return;
+    for (const r of who) burst({ x: (r.left + r.width / 2 - show.left) / show.width, y: (r.top + r.height * 0.4 - show.top) / show.height, count: Math.round(180 / who.length), spread: 110, colors: CHAMPAGNE });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
   const lit = step.k === "intro" || (step.k === "award" && step.open);
   return (
-    <div className={`tvd-cer is-${step.k}`}>
+    <div className={`tvd-cer is-${step.k}`} ref={root}>
       <div className={`tvd-cer-beams ${lit ? "is-on" : ""}`} aria-hidden="true">
         <i />
         <i />

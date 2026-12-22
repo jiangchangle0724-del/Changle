@@ -1,0 +1,147 @@
+/* 关卡编辑器 3.0（12-22）：画面就是游戏自己的画面，工具压在上面。颜色、键、纸都用 src/ui/ui.css 的。 */
+#ed { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; outline: none; }
+#ed.select { cursor: default; }
+#ed.hand { cursor: grab; }
+body.playing #ed, body.playing .ed-ui { display: none; }
+.ed-ui { position: absolute; inset: 0; pointer-events: none; }
+.ed-ui > * { pointer-events: auto; }
+
+/* 顶上：回去、这一关、我的关 / 新的 / 语言、分享、试玩 */
+.ed-top { position: absolute; z-index: 6; left: max(12px, var(--sl)); right: max(12px, var(--sr)); top: calc(10px + var(--st)); display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.ed-top > * { pointer-events: auto; }
+.ed-top .grow { flex: 1; pointer-events: none; }
+.ed-top a.disc { text-decoration: none; }
+.ed-top .key { min-height: 48px; }
+.ed-level { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; box-sizing: border-box; padding: 4px 14px 7px 5px; border: 3.5px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: inset 0 -4px 0 var(--paper-3), 0 4px 0 var(--line); color: var(--line); text-align: left; cursor: pointer; transition: transform 0.09s; }
+.ed-level:active { transform: translateY(3px); }
+.ed-level .shot { flex: none; width: 58px; height: 36px; border-radius: 10px; border: 2.5px solid var(--line); }
+.ed-level .tx { min-width: 0; display: grid; }
+.ed-level b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 17px/1.2 var(--fd); }
+.ed-level small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/1.3 var(--fb); color: var(--soft); }
+.ed-level .ico { width: 18px; height: 18px; opacity: 0.6; }
+.ed-top .ic { display: grid; justify-items: center; gap: 0; margin-bottom: -18px; }
+.ed-top .ic span { margin-top: 3px; font: 800 12.5px/1.2 var(--fd); color: var(--paper); -webkit-text-stroke: 3.5px var(--line); paint-order: stroke fill; }
+.shot { position: relative; display: block; overflow: hidden; background: var(--w); }
+.shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/*
+ * 工具：左边一栏，三列，一眼看全；矮的一列；竖着的手机横在底下。
+ * 滚的那一层（.roll）自己不带底色：不透明的滚动层压在 WebGL 画布上，Chrome 会把底下那一块算错，露出一个黑框。
+ */
+.ed-tools { position: absolute; z-index: 5; left: max(12px, var(--sl)); top: calc(78px + var(--st)); max-height: calc(100% - 92px - var(--st) - var(--sb)); display: flex; box-sizing: border-box; width: 208px; border: 4px solid var(--line); border-radius: 26px; background: var(--paper); box-shadow: 0 5px 0 var(--line), 0 16px 30px rgba(20, 10, 34, 0.34); overflow: hidden; }
+.roll { overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.roll::-webkit-scrollbar { display: none; }
+.ed-tools .roll { flex: 1; min-width: 0; padding: 8px 8px 11px; }
+.ed-tools h3 { margin: 9px 4px 4px; font: 800 13px/1.2 var(--fd); color: var(--soft); }
+.ed-tools .grp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tool { position: relative; display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 62px; padding: 4px 2px 6px; border: 3px solid transparent; border-radius: 17px; background: var(--paper-2); color: var(--line); font: 800 13px/1.15 var(--fd); cursor: pointer; transition: transform 0.09s, background 0.12s; -webkit-tap-highlight-color: transparent; }
+.tool .pic { width: 34px; height: 34px; margin: 0; }
+.tool span { white-space: nowrap; }
+:lang(en) .tool { font-size: 12px; letter-spacing: -0.01em; }
+.tool:active { transform: scale(0.94); }
+.tool[aria-checked='true'] { background: var(--sun); border-color: var(--line); box-shadow: inset 0 -4px 0 var(--sun-2); }
+.tool.full { opacity: 0.45; }
+.tool:focus-visible, .mat:focus-visible, .ed-level:focus-visible, .ed-card:focus-visible { outline: 3.5px solid var(--sky); outline-offset: 2px; }
+
+/* 底下：材料一排，撤销重做那一组 */
+.ed-picks { position: absolute; z-index: 5; left: calc(236px + var(--sl)); right: calc(196px + var(--sr)); bottom: calc(14px + var(--sb)); display: flex; justify-content: center; pointer-events: none; }
+.ed-picks > div { display: flex; max-width: 100%; box-sizing: border-box; border: 3.5px solid var(--line); border-radius: 24px; background: var(--paper); box-shadow: 0 4px 0 var(--line); overflow: hidden; pointer-events: auto; }
+.ed-picks .roll { display: flex; align-items: center; gap: 7px; padding: 6px 12px 7px; }
+.mat { flex: none; display: grid; justify-items: center; gap: 2px; min-width: 48px; padding: 0; border: 0; background: none; color: var(--soft); font: 800 11.5px/1.15 var(--fd); white-space: nowrap; cursor: pointer; }
+.mat i { display: block; width: 38px; height: 38px; box-sizing: border-box; border: 3px solid var(--line); border-radius: 13px; background: var(--m) center / 130px; transition: transform 0.12s var(--pop); }
+.mat[aria-checked='true'] { color: var(--line); }
+.mat[aria-checked='true'] i { box-shadow: 0 0 0 3.5px var(--sun), 0 0 0 6px var(--line); transform: scale(0.9); }
+.ed-steps { position: absolute; z-index: 5; right: max(12px, var(--sr)); bottom: calc(16px + var(--sb)); display: flex; gap: 9px; }
+.ed-steps .disc:disabled { opacity: 0.5; filter: saturate(0.3); cursor: default; }
+
+/* 选中的那样：旁边跟着一个小条，再来一个、删掉 */
+.ed-sel { position: absolute; z-index: 4; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 4px 5px 6px 13px; border: 3px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: 0 3px 0 var(--line); color: var(--line); font: 800 14px/1.2 var(--fd); white-space: nowrap; will-change: transform; }
+.ed-sel button { display: grid; place-items: center; width: 44px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: var(--paper-2); cursor: pointer; }
+.ed-sel button:active { transform: scale(0.92); }
+.ed-sel .pic { width: 26px; height: 26px; margin: 0; }
+
+/* 提示：这个工具怎么用；出生点底下没台子这种要紧的 */
+.ed-tip { position: absolute; z-index: 5; left: 50%; top: calc(86px + var(--st)); transform: translateX(-50%); width: max-content; max-width: min(620px, calc(100cqw - 480px)); box-sizing: border-box; padding: 6px 16px 8px; border-radius: 999px; background: var(--veil); color: var(--paper); font: 700 14px/1.45 var(--fb); text-align: center; text-wrap: balance; pointer-events: none; transition: opacity 0.25s; }
+.ed-tip.off { opacity: 0; }
+.ed-tip.warn { border: 3px solid var(--line); background: var(--sun); color: var(--line); font: 800 15px/1.4 var(--fd); }
+
+.note.ed-note { bottom: calc(88px + var(--sb)); }
+
+/* 试玩的时候顶上一条 */
+.ed-play { position: absolute; z-index: 20; left: max(12px, var(--sl)); top: calc(10px + var(--st)); display: flex; align-items: center; gap: 9px; }
+.ed-keys { position: absolute; z-index: 20; left: 50%; bottom: calc(16px + var(--sb)); transform: translateX(-50%); max-width: calc(100cqw - 32px); box-sizing: border-box; padding: 6px 16px 8px; border-radius: 999px; background: var(--veil); color: var(--paper); font: 700 14px/1.45 var(--fb); text-align: center; pointer-events: none; }
+
+/* 纸里：这一关、新的一关、我的关 */
+.ed-name { width: 100%; box-sizing: border-box; min-height: 52px; padding: 6px 16px 8px; border: 3.5px solid var(--line); border-radius: 18px; background: #fff; color: var(--line); font: 800 20px/1.2 var(--fd); outline: none; -webkit-user-select: text; user-select: text; }
+.ed-name:focus { box-shadow: 0 0 0 3.5px var(--sun); }
+.ed-sheet h3 { margin: 16px 0 8px; font: 800 16px/1.2 var(--fd); }
+.ed-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 11px; }
+.ed-card { position: relative; display: grid; gap: 5px; padding: 6px 6px 9px; border: 3.5px solid transparent; border-radius: 20px; background: var(--paper-2); color: var(--line); font: 800 15px/1.2 var(--fd); text-align: left; cursor: pointer; transition: transform 0.09s; min-width: 0; }
+button.ed-card:active { transform: scale(0.97); }
+.ed-card > .shot, .ed-card > .mini { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 13px; display: block; box-shadow: 0 0 0 2.5px var(--line); }
+.ed-card > span:not(.shot, .mini) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; }
+.ed-card[aria-checked='true'] { border-color: var(--line); background: var(--sun); }
+.ed-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 9px; }
+.ed-size { display: grid; justify-items: center; align-content: end; gap: 6px; min-height: 86px; padding: 8px 4px 9px; border: 3.5px solid transparent; border-radius: 18px; background: var(--paper-2); color: var(--line); font: 800 13.5px/1.2 var(--fd); cursor: pointer; }
+.ed-size i { display: block; border: 3px solid var(--line); border-radius: 6px; background: repeating-linear-gradient(90deg, #fff 0 calc(100% / var(--n) - 1.5px), var(--paper-3) 0 calc(100% / var(--n))); }
+.ed-size[aria-checked='true'] { border-color: var(--line); background: var(--sun); }
+.ed-mine li { list-style: none; }
+.ed-mine { margin: 0; padding: 0; }
+.ed-mine .two { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 0 1px; }
+.ed-mine .key { min-width: 0; }
+.ed-empty { display: grid; justify-items: center; gap: 10px; padding: 18px 10px 8px; text-align: center; }
+.ed-empty .pic { width: 74px; height: 74px; margin: 0; }
+.ed-share { display: grid; gap: 14px; }
+.ed-share .pic-big { position: relative; align-self: start; }
+.ed-share .pic-big canvas { display: block; width: 100%; height: auto; border: 4px solid var(--line); border-radius: 20px; }
+.ed-share .pic-big b { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 14px 7px; border: 3px solid var(--line); border-radius: 14px; background: var(--sun); font: 800 19px/1.2 var(--fd); }
+.ed-share p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--soft); }
+.ed-share .acts { display: grid; gap: 10px; align-content: start; }
+.ed-share .url { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: var(--paper-2); color: var(--line); font: 500 13px/1.3 var(--fb); text-overflow: ellipsis; -webkit-user-select: text; user-select: text; }
+.ed-won { display: grid; gap: 14px; justify-items: center; text-align: center; }
+.ed-won .stars3 { display: flex; align-items: end; justify-content: center; gap: 2px; margin-top: 2px; }
+.ed-won .stars3 .gly { width: 60px; height: 60px; }
+.ed-won .stars3 .gly:nth-child(2) { width: 82px; height: 82px; }
+.ed-won p { margin: 0; font: 700 16px/1.5 var(--fb); }
+.ed-won .foot { width: 100%; margin-top: 2px; }
+@container frame (min-width: 640px) { .ed-share { grid-template-columns: 1.15fr 1fr; gap: 20px; } }
+
+/* 矮的（横着的手机）：工具一列小一号，字小一点 */
+@container frame (max-height: 520px) and (min-aspect-ratio: 1 / 1) {
+  .ed-top { top: calc(7px + var(--st)); gap: 7px; }
+  .ed-top .key { min-height: 44px; }
+  .ed-top .disc { width: 44px; height: 44px; }
+  .ed-top .ic { margin: 0; }
+  .ed-top .ic span { display: none; }
+  .ed-level { min-height: 46px; padding: 2px 11px 5px 4px; }
+  .ed-level b { font-size: 15px; }
+  .ed-tools { top: calc(60px + var(--st)); max-height: calc(100% - 68px - var(--st) - var(--sb)); width: 78px; border-width: 3.5px; border-radius: 22px; }
+  .ed-tools .roll { padding: 5px 5px 8px; }
+  .ed-tools .grp { grid-template-columns: 1fr; gap: 5px; }
+  .ed-tools h3 { margin: 6px 2px 3px; font-size: 11px; text-align: center; }
+  .tool { min-height: 56px; }
+  .ed-picks { left: calc(102px + var(--sl)); right: calc(180px + var(--sr)); bottom: calc(8px + var(--sb)); }
+  .ed-steps { bottom: calc(10px + var(--sb)); gap: 7px; }
+  .ed-steps .disc { width: 46px; height: 46px; }
+  .ed-tip { top: calc(62px + var(--st)); max-width: calc(100cqw - 220px); font-size: 13px; }
+}
+/* 竖着：工具横在底下一排，上面是材料，再上面是撤销那一组 */
+@container frame (max-aspect-ratio: 1 / 1) {
+  .ed-tools { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: none; border-width: 4px 0 0; border-radius: 24px 24px 0 0; box-shadow: 0 -8px 24px rgba(20, 10, 34, 0.3); }
+  .ed-tools .roll { display: flex; align-items: center; gap: 6px; padding: 8px max(10px, var(--sr)) calc(10px + var(--sb)) max(10px, var(--sl)); }
+  .ed-tools h3 { display: none; }
+  .ed-tools .grp { display: flex; gap: 6px; }
+  .ed-tools .grp:not(:last-child)::after { content: ''; align-self: center; width: 3px; height: 34px; margin: 0 2px; border-radius: 2px; background: var(--paper-3); }
+  .tool { flex: none; width: 62px; min-height: 62px; }
+  .ed-picks { left: max(10px, var(--sl)); right: max(10px, var(--sr)); bottom: calc(98px + var(--sb)); }
+  .ed-steps { bottom: calc(172px + var(--sb)); flex-direction: column; }
+  .ed-tip { top: calc(72px + var(--st)); max-width: calc(100cqw - 90px); }
+  .ed-top .ic { position: absolute; right: 0; top: 64px; margin: 0; }
+  .ed-top .ic.b { top: 134px; }
+  .ed-top .ic.c { top: 204px; }
+  .ed-top .grow { display: none; }
+  .ed-level { flex: 1; padding-left: 14px; }
+  .ed-level .shot, .ed-level .ico { display: none; }
+  .note.ed-note { bottom: calc(186px + var(--sb)); }
+}
+@media (prefers-reduced-motion: reduce) { .tool, .mat i, .ed-level, .ed-card, .ed-tip { transition: none; } }

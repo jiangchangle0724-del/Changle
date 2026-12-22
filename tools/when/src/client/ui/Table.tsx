@@ -14,7 +14,7 @@ export type Guest = {
   name: string;
   /** which color is theirs: the order they joined in */
   tone: number;
-  /** free then; will try; can't; hasn't answered (someone on the host's list) */
+  /** free then; will try; can't; hasn't answered (someone on the host's list, or a chair nobody has taken: that one has no name) */
   at: "yes" | "maybe" | "no" | "waiting";
   /** has the page open right now */
   here?: boolean;
@@ -32,10 +32,11 @@ const SIT_MS = 380;
 /**
  * `mine`: the first guest is whoever holds the phone, and sits at the bottom, nearest them.
  * `label`: what the picture says, for a screen reader. `susan`: the turntable's own element, for
- * whoever turns it. `sitDown`: a guest who has just joined comes in from outside.
+ * whoever turns it. `sitDown`: a guest who has just joined comes in from outside. `exact`: it is set
+ * for these guests and no more.
  */
-export function RoundTable({ guests, mine = false, activity, label, susan, sitDown = null, class: name = "" }: { guests: readonly Guest[]; mine?: boolean; activity: Activity; label: string; susan?: Ref<SVGGElement>; sitDown?: string | null; class?: string }) {
-  const plan = seatPlan(guests.length, mine);
+export function RoundTable({ guests, mine = false, exact = false, activity, label, susan, sitDown = null, class: name = "" }: { guests: readonly Guest[]; mine?: boolean; exact?: boolean; activity: Activity; label: string; susan?: Ref<SVGGElement>; sitDown?: string | null; class?: string }) {
+  const plan = seatPlan(guests.length, mine, exact);
   const coming = guests.filter((guest) => guest.at === "yes" || guest.at === "maybe").length;
   // whoever has just joined from this phone stands by their chair until the sheet that asked their name is out of the way
   const [waits, setWaits] = useState(sitDown);
@@ -113,7 +114,7 @@ export function RoundTable({ guests, mine = false, activity, label, susan, sitDo
       </g>
       {places.map(({ guest, seat, sits, out, x, y, tone }, i) => (
         <g key={guest.id} class="seat" data-sits={sits ? "" : undefined} data-out={out ? "" : undefined} style={move(x, y)}>
-          <circle class="seat-away" r={(HEAD_R - 2) * s} />
+          <circle class={guest.name ? "seat-away" : "seat-away seat-chair"} style={guest.name ? undefined : { "--i": String(i) }} r={(HEAD_R - 2) * s} />
           <g class="seat-head">
             <circle r={HEAD_R * s} fill={tone.head} class="seat-face" data-me={mine && i === 0 ? "" : undefined} />
             {plan.names && (
@@ -125,12 +126,12 @@ export function RoundTable({ guests, mine = false, activity, label, susan, sitDo
             )}
           </g>
           {/* a face for whoever is there, over their name; the initial where the seat is empty, or the table too full for names */}
-          {!(plan.names && sits) && (
+          {!(plan.names && sits) && guest.name && (
             <text class="seat-initial" y={6 * s} font-size={17 * s}>
               {initialOf(guest.name)}
             </text>
           )}
-          {plan.names && (
+          {plan.names && guest.name && (
             <text class="seat-name" y={nameAt(seat, sits, s)} font-size={13.5}>
               {shortName(guest.name)}
             </text>

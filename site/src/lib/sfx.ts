@@ -498,6 +498,23 @@ export const sfx = {
     note(b, "marimba", { f: midiHz(83), at: 0.1, peak: 0.15 });
   },
 
+  /** Someone drops onto their chair: a soft thump, and a note a step higher for each one there. */
+  sit(n = 1, vol = 1) {
+    const b = bus();
+    if (!b) return;
+    tone(b, { f: 170, f2: 82, glide: 0.09, at: 0.26, peak: 0.2 * vol, attack: 0.002, decay: 0.14, wet: 0.12 });
+    note(b, "marimba", { f: PENTA[Math.max(0, Math.min(PENTA.length - 1, n - 1))], at: 0.3, peak: 0.17 * vol });
+  },
+
+  /** 拍一拍: a rubbery boop. */
+  boop(vol = 1) {
+    const b = bus();
+    if (!b) return;
+    const f = 230 * (1 + (Math.random() - 0.5) * 0.16);
+    tone(b, { f, f2: f * 2.3, glide: 0.075, type: "triangle", peak: 0.2 * vol, attack: 0.003, decay: 0.12, wet: 0.12 });
+    tone(b, { f: f * 1.7, f2: f * 2.6, glide: 0.06, at: 0.13, type: "triangle", peak: 0.09 * vol, attack: 0.003, decay: 0.09, wet: 0.2 });
+  },
+
   leave() {
     const b = bus();
     if (!b) return;
