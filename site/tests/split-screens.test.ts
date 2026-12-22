@@ -1153,6 +1153,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   // out of date: once who pays whom, or how much, is no longer what the picture says
   const made: Made = { at, print: stepsPrint(plan) };
   eq([isStale(made, plan), isStale(undefined, plan)], [false, false], "just made: up to date; never made: nothing to be out of date");
+  for (const m of l.members) eq(isStale(made, mineFirst(plan, m.id)), false, `just made, it is up to date for ${m.name} too, whose own transfers the page lists first`);
   eq(isStale(made, settlement(addTransfer(l, { id: "t1", at: 10, ...plan.steps[0] }))), false, "a transfer marked as paid since: what the picture says to pay is still right");
   eq(isStale(made, settlement(paid)), false, "everyone paid since: still right");
   const more = spend(l, "e4", "j", 5000);
