@@ -1,41 +1,11 @@
 import { Crown } from "lucide-react";
-import { motion } from "motion/react";
-import { PorcelainDefs } from "../../components/Dish";
+import { StickCup } from "../../games/StickCup";
 import { Moment } from "../../components/Figure";
 import type { KingView } from "../../shared/protocol";
 import { Bi, DoneBadge, FacesIn, RoundTag, TvLineup, TvShow, useLang, useSeats, type Person } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { SeatFace } from "../People";
 import "../../styles/tv-king.css";
-
-/**
- * The phones' cup of sticks (NetKing.tsx), drawn the same: as each one draws, a stick lifts out of
- * the cup and goes, as it does on every phone (never which number it was).
- */
-function StickCup({ count, pulled }: { count: number; pulled: number }) {
-  const sticks = Array.from({ length: count }, (_, i) => ({ i, h: 150 + ((i * 37) % 5) * 6, x: 60 + (240 / Math.max(1, count - 1)) * i }));
-  return (
-    <svg viewBox="0 0 360 300" className="tvk-cup" aria-hidden="true">
-      <PorcelainDefs />
-      <ellipse cx={180} cy={170} rx={140} ry={16} fill="var(--dusk-3)" />
-      <ellipse cx={180} cy={170} rx={132} ry={11} fill="var(--night)" />
-      {sticks.map((s) => {
-        // (the phones take the drawn ones from the right)
-        const gone = s.i >= count - pulled;
-        return (
-          <motion.g key={s.i} initial={false} animate={{ y: gone ? -90 : 0, opacity: gone ? 0 : 1 }} transition={{ type: "spring", stiffness: 220, damping: 20 }}>
-            <rect x={s.x - 5} y={170 - s.h} width={10} height={s.h + 110} rx={4} fill="url(#bamboo)" />
-          </motion.g>
-        );
-      })}
-      <path d="M 40 170 L 320 170 L 300 290 L 60 290 Z" fill="url(#plate)" filter="url(#dishShadow)" />
-      <path d="M 40 170 A 140 16 0 0 0 320 170" fill="var(--dusk-3)" />
-      <path d="M 52 184 L 308 184" stroke="var(--gel)" strokeWidth={2} opacity={0.9} />
-      <path d="M 56 196 L 304 196" stroke="var(--gel)" strokeWidth={1} opacity={0.5} />
-      <path d="M 70 276 L 290 276" stroke="var(--line)" strokeWidth={1} opacity={0.7} />
-    </svg>
-  );
-}
 
 /**
  * 国王游戏 on the big screen: everyone drawing their stick from the phones' cup (never which one:
@@ -65,7 +35,8 @@ export default function TvKing({ v }: TvViewProps<KingView>) {
           <p className="tvk-line">{tx("每人在手机上抽一根，偷偷看一眼：有一根是国王", "Everyone draws one on their phone and peeks: one of them is the king")}</p>
           <p className="tvk-count tabular">{tx(`${v.ready.length}/${table.length} 人看好了`, `${v.ready.length} of ${table.length} ready`)}</p>
         </div>
-        <StickCup count={v.count} pulled={v.pulledIds.length} />
+        {/* (the phones take the drawn ones from the right) */}
+        <StickCup className="tvk-cup" count={v.count} gone={(i) => i >= v.count - v.pulledIds.length} />
         <TvLineup people={people} big={220} className="tvk-line-up" />
       </TvShow>
     );

@@ -12,9 +12,10 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
-import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck } from "../api";
+import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
+import type { BookingMove, BookingPlan } from "../engine/booking";
 import { CODE_RE } from "../engine/deals";
 import { LINES_MAX } from "../engine/order";
 import { piecesOf, QTY_MAX } from "../engine/money";
@@ -661,6 +662,53 @@ export const reviewOrder = (code: string, tail: string, review: { stars: number;
 /** A shop's reviews, a page at a time: the newest first after `before`; or (有用) the most helpful first after `skip` of them. */
 export const getShopReviews = (slug: string, after: { before: number } | { skip: number }, shots = false): Promise<ReviewsPage> =>
   ask(`/shops/${slug}/reviews?${"skip" in after ? `sort=helpful&skip=${after.skip}` : `before=${after.before}`}${shots ? "&photos=1" : ""}`);
+
+// ---------- 在线预约 (T80) ----------
+/** What can be booked at a shop and what's taken, for its page to book on. */
+export const getBook = buyerRead((slug: string): Promise<BookPage> => ask(`/shops/${slug}/booking`));
+export interface BookingInput {
+  kind: string;
+  at: number;
+  minutes: number;
+  people: number;
+}
+export const placeBooking = (slug: string, booking: BookingInput & { key: string; name: string; phone: string; note: string }): Promise<BookingPage> => ask(`/shops/${slug}/bookings`, { method: "POST", body: booking });
+export const getBooking = buyerRead((code: string, tail: string): Promise<BookingPage> => ask(`/bookings/${code}`, { tail }));
+export const changeBooking = (code: string, tail: string, move: { do: "cancel" } | ({ do: "move" } & BookingInput)): Promise<BookingPage> => ask(`/bookings/${code}`, { method: "POST", body: move, tail });
+export const setBookingPush = (code: string, tail: string, input: PushInput): Promise<PushState> => ask(`/bookings/${code}/push`, { method: "POST", body: input, tail });
+export const lookBookings = buyerRead((bookings: { code: string; tail: string }[]): Promise<MyBookingsPage> => ask("/bookings/mine", { method: "POST", body: { bookings } }));
+/** 加到日历: the time at that shop as a calendar file; the address holds nothing about whose it is. */
+export const bookingIcsUrl = (slug: string, one: { at: number; end: number; kind: string }, lang: string): string => `${BASE}/api/shops/${slug}/booking.ics?at=${one.at}&end=${one.end}&kind=${one.kind}&lang=${lang}`;
+
+/** This phone's bookings: each with the last four it opens with, and its ticket as last known. */
+export interface HeldBooking {
+  code: string;
+  tail: string;
+  card: BookingCard;
+}
+const BOOKINGS_KEPT = 20;
+export const myBookings = (): HeldBooking[] => readJson<HeldBooking[]>("tuan.bookings", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.at === "number");
+export const bookingTail = (code: string): string | null => myBookings().find((one) => one.code === code)?.tail ?? null;
+export function rememberBooking({ booking, shop }: BookingPage): void {
+  const { code, what, unit, at, end, people, status, byShop, tail } = booking;
+  const mine: HeldBooking = { code, tail, card: { code, what, unit, at, end, people, status, byShop, shop: { slug: shop.slug, name: shop.name, color: shop.color, logo: shop.logo } } };
+  write("tuan.bookings", JSON.stringify([mine, ...myBookings().filter((one) => one.code !== code)].slice(0, BOOKINGS_KEPT)));
+}
+export function keepBookings(cards: readonly BookingCard[]): void {
+  const now = new Map(cards.map((card) => [card.code, card]));
+  write("tuan.bookings", JSON.stringify(myBookings().map((one) => ({ ...one, card: now.get(one.code) ?? one.card }))));
+}
+
+/** The shop's side: what it takes bookings for, and its board for a day. */
+export const getBookSetup = (slug: string): Promise<BookingSetup> => merchant(`/my/shops/${slug}/booking`);
+export const saveBookSetup = (slug: string, plan: BookingPlan): Promise<BookingSetup> => ask(`/my/shops/${slug}/booking`, { method: "POST", body: plan, signedIn: true });
+/** A shop's board: a day's (today's: ""), or the day of a booking looked for by its code. */
+export const boardPath = (slug: string, day = ""): string => `/my/shops/${slug}/bookings${day ? `?day=${day}` : ""}`;
+export const getBoard = (slug: string, day = ""): Promise<BoardPage> => merchant(boardPath(slug, day));
+export const findOnBoard = (slug: string, code: string): Promise<BoardPage> => ask(`/my/shops/${slug}/bookings?see=${encodeURIComponent(code)}`, { signedIn: true });
+export const addBooking = (slug: string, booking: { key: string; kind: string; place?: number; walkin?: boolean; at?: number; minutes?: number | null; people?: number; name?: string; phone?: string; note?: string }): Promise<BoardMoved> =>
+  ask(`/my/shops/${slug}/bookings`, { method: "POST", body: booking, signedIn: true });
+export const moveBooking = (code: string, move: BookingMove): Promise<BoardMoved> => ask(`/my/bookings/${code}`, { method: "POST", body: move, signedIn: true });
 
 /** 有用: this phone's word for itself (made once, kept); the reviews it said helped it; the ones written on it. */
 export function voterId(): string {

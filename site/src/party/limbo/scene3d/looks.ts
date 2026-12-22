@@ -4,7 +4,8 @@ import { AV_COLORS, colorFor } from "../../../account/Avatar";
  * Who looks like what on the limbo stage. Everyone keeps the colour the rest of the site gives them,
  * unless someone at the table has it already: then the nearest free one (four people in three oranges
  * could not be told apart). The hairstyle goes by the seat, so no two alike until there are more
- * people than styles, and a tap on someone changes it; that choice stays on this phone, by name.
+ * people than styles, and a tap on someone changes it; that choice stays on this phone, by name. At a
+ * table everyone picks their own, and the room tells the other phones and the TV (just its number).
  */
 
 export type Look = { hair: number; shirt: string; trim: string; shorts: string; hairColor: string; shoe: string };
@@ -66,11 +67,15 @@ const read = (): Kept => {
   }
 };
 
-/** The hairstyle this phone remembers for a name, or the seat's. */
-export function lookOf(name: string, seat: number) {
+/** The hairstyle this phone remembers for a name, if it does. */
+export function styleOf(name: string): number | null {
   const k = read()[name];
-  return typeof k === "number" && Number.isInteger(k) && k >= 0 ? k % STYLES : seat % STYLES;
+  return typeof k === "number" && Number.isInteger(k) && k >= 0 ? k % STYLES : null;
 }
+/** The same, or else the seat's. */
+export const lookOf = (name: string, seat: number) => styleOf(name) ?? seat % STYLES;
+/** At a table: what they picked on their own phone (the room says), or else the seat's. */
+export const lookAt = (looks: Record<string, number> | undefined, id: string, seat: number) => (looks?.[id] ?? seat) % STYLES;
 /** Remember a hairstyle for a name on this phone (nothing leaves it). */
 export function keepStyle(name: string, style: number) {
   const all = { ...read() };

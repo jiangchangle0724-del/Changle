@@ -9,10 +9,10 @@ import type { TvViewProps } from "../../tv/views";
 import { useSecondsLeft } from "../common";
 import { perfAt } from "../sensors";
 import type { Word } from "./Backdrop";
-import { barAsk, barTag, holdLine, modeName, variantLine } from "./guide";
+import { barAsk, barTag, holdLine, modeName, spotLine, variantLine } from "./guide";
 import { useLimboMusic } from "./music";
 import { blindLine, useLinger, useMoment } from "./parts";
-import { lookOf, tableColors } from "./scene3d/looks";
+import { lookAt, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
 import { LimboStage, seatHue, type StagePerson } from "./Stage";
 import "../../styles/party.css";
@@ -91,7 +91,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const crew: StagePerson[] = players.map((s, i) => {
     const on = v.sensors.includes(s.id);
     // (in the photo a tick by a name: their phone is ready to judge)
-    const p = { id: s.id, name: (lobby && on ? "✓ " : "") + name(s.id), color: colors[s.id], seat: i, hair: lookOf(s.name, i) };
+    const p = { id: s.id, name: (lobby && on ? "✓ " : "") + name(s.id), color: colors[s.id], seat: i, hair: lookAt(v.looks, s.id, i) };
     if (lobby || (ended && !winner)) return { ...p, at: "photo", phone: on, pose: on ? "wave" : "idle" };
     if (ended) return s.id === v.winner ? { ...p, at: "top", pose: "champ", phone: true } : { ...p, at: "round", pose: "clap" };
     if (!onStage.includes(s.id)) return { ...p, at: "crowd", pose: "sit", sit: true };
@@ -135,7 +135,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
           ? tx(`凭感觉往后仰 ${v.angle}°，停住就锁定`, `Lean back ${v.angle}° by feel, and hold still`)
           : moving && stopped
             ? tx("横杆停了，谁跟住了？", "The bar has stopped. Who kept up?")
-            : barAsk(bar, v.angle, zh)
+            : ((open ? null : spotLine(v.angle, false, zh)) ?? barAsk(bar, v.angle, zh))
         : !how
           ? blind ? "" : atFloor(v.level, v.mode) ? tx("杆子到底了：都过的话，最慢的出局", "The bar's on the floor: if everyone gets under, the slowest is out") : ""
           : "";
@@ -160,6 +160,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
         word={word}
         names={!ended}
         celebrate={!!winner}
+        loud={sound ? 1 : 0}
         free={free}
       />
       <div className="tvlb-free" ref={free} />

@@ -1,0 +1,58 @@
+/* a game's toy on its plate, waiting for the table to start (GameToy.tsx) */
+.game-toy {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+/* the lamp over it: the game's own light, soft at every edge */
+.game-toy::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  /* (no wider than the screen: a phone would make the whole page wider to fit it) */
+  inset: -14% calc(-1 * var(--gutter)) auto;
+  aspect-ratio: 1;
+  background-color: var(--gel);
+  opacity: 0.34;
+  mask-image: radial-gradient(closest-side, black, transparent);
+  pointer-events: none;
+}
+.game-toy-art {
+  /* as big as the room allows, never bigger than it was drawn for */
+  width: clamp(168px, 100svh - 372px, min(300px, 78vw));
+  height: auto;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.game-toy-line {
+  max-width: 21em;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+.game-toy-line small {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+/* a phone on its side: the toy on the left like every game's big picture (styles/landscape.css), its line beside it */
+@media (orientation: landscape) and (max-height: 520px) {
+  .game-toy {
+    display: contents;
+  }
+  .game-toy::before {
+    inset: 0 auto auto 0;
+    width: 44%;
+  }
+  .game-toy-art {
+    object-fit: contain;
+  }
+  .game-toy-line {
+    margin-inline: auto;
+    text-align: center;
+  }
+}

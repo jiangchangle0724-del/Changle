@@ -30,6 +30,10 @@
   /* the box is mostly air: only the body takes a tap (.rt-hit) */
   pointer-events: none;
 }
+/* (one after another, this far apart) */
+.rt-drop {
+  --each: 70ms;
+}
 .rt-drop,
 .rt-body {
   position: relative;
@@ -98,7 +102,8 @@ button.rt-seat > .rt-hit {
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--color-bg) 78%, transparent);
   color: var(--color-text);
-  font: 700 var(--text-xs) / 20px var(--font-text);
+  font: 700 var(--text-xs) / 1 var(--font-text);
+  line-height: 20px;
   white-space: nowrap;
   transform: translate(-50%, 0);
   pointer-events: auto;
@@ -184,13 +189,15 @@ button.rt-tag::after {
   transform: scale(1.12);
 }
 .rt-say {
+  --tip: 3px;
   z-index: 2;
   left: var(--dx, 0px);
   padding: 0 var(--space-3);
   border-radius: var(--r-field);
   background: var(--color-text);
   color: var(--color-on-accent);
-  font: 900 var(--text-md) / 34px var(--font-text);
+  font: 900 var(--text-md) / 1 var(--font-text);
+  line-height: 34px;
   white-space: nowrap;
   transform: translateX(-50%);
 }
@@ -201,7 +208,7 @@ button.rt-tag::after {
   bottom: -5px;
   width: 12px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: var(--tip);
   background: inherit;
   transform: rotate(45deg);
 }
@@ -226,7 +233,7 @@ button.rt-tag::after {
   }
   /* someone sits down: they drop in, squash and settle */
   .rt-drop {
-    animation: rt-sit calc(1.5 * var(--dur-emphasis)) linear calc(var(--wait) * 70ms) backwards;
+    animation: rt-sit calc(1.5 * var(--dur-emphasis)) linear calc(var(--wait) * var(--each)) backwards;
   }
   .rt-seat.is-gone .rt-drop {
     animation: rt-go calc(0.9 * var(--dur-emphasis)) var(--ease-out) forwards;

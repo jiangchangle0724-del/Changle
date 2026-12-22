@@ -44,13 +44,15 @@
   height: var(--s);
 }
 .shout-word {
+  --round: 0.9em;
+  --tip: 0.15em;
   position: absolute;
   left: 0;
   bottom: calc(var(--s) * 0.7);
   display: grid;
   justify-items: center;
   padding: 0.35em 0.8em 0.3em;
-  border-radius: 0.9em;
+  border-radius: var(--round);
   background: var(--color-text);
   color: var(--color-on-accent);
   font-size: var(--word);
@@ -65,7 +67,7 @@
   bottom: -0.28em;
   width: 0.7em;
   height: 0.7em;
-  border-radius: 0.15em;
+  border-radius: var(--tip);
   background: inherit;
   transform: rotate(45deg);
 }

@@ -7,6 +7,7 @@ import { isXmas, jumpAt, moveAt, poseAt, propsOf, REST, type Prop } from "./crow
 import { colorOf } from "./crowd/who";
 import type { Flame, Say } from "./Floor";
 import { anyGl, glOf, ratioFor, SLOW_MS, WATCH_FRAMES, WATCH_MS, watchFrames } from "./robot3d";
+import { Toy } from "./toys";
 
 type Clock = {
   /** beats since the stream's first downbeat at what the speakers sound now (NaN: no music) */
@@ -517,7 +518,7 @@ export function Over({ id, says, flames, up, px }: { id: string; says: Say[]; fl
         .filter((f) => f.pid === id)
         .map((f) => (
           <span key={f.id} className="dj-flame">
-            🔥
+            <Toy name="fire" />
           </span>
         ))}
     </span>

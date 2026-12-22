@@ -142,7 +142,8 @@ label.btn {
   .drop.is-over .drop-icon { transform: translateY(calc(var(--space-1) * -1)); }
 }
 .drop-title { margin: 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight); }
-.drop-or { margin: 0; color: var(--color-text-2); }
+.drop-or, .drop-many { margin: 0; color: var(--color-text-2); }
+.drop-many { font-size: var(--text-sm); text-wrap: balance; }
 /* (no file can be dragged on a phone: only the button is offered there) */
 @media (hover: none) { .drop-or { display: none; } }
 .drop-kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -183,8 +184,36 @@ label.btn {
 .statement-words .hint { font-weight: 400; }
 .statement-list .wallet-card-due { flex: none; font-size: var(--text-xs); }
 
+/* ---------- several at once (Many.tsx): under each account its statements, and what each waits for at its end ---------- */
+.many-account { display: grid; }
+.many-account + .many-account, .many-account + .many-list { padding-top: var(--space-4); border-top: 1px solid var(--color-line-soft); }
+.many-name { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-md); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.many-name > span:last-child { min-width: 0; }
+.many-new { display: inline-block; padding-inline: var(--space-2); border-radius: var(--r-pill); background: var(--color-raised); color: var(--color-text-2); font-size: var(--text-xs); }
+.many-list { display: grid; list-style: none; }
+.many-list > li + li { border-top: 1px solid var(--color-line-soft); }
+.many-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding-block: var(--space-2); text-align: start; font-variant-numeric: tabular-nums; }
+.many-words { display: grid; flex: 1; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.many-why { color: var(--color-warning); font-weight: 600; }
+.many-why.is-refused { color: var(--color-danger); }
+.many-count, .many-check, .many-none, .many-in { flex: none; font-size: var(--text-sm); }
+.many-count { font-weight: 700; }
+.many-check { padding: var(--space-1) var(--space-3); border-radius: var(--r-pill); background: var(--gel-amber); color: var(--night); font-weight: 800; }
+.many-none { color: var(--color-text-2); }
+.many-in { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--success-ink); font-weight: 700; }
+.many-waits { display: grid; gap: var(--space-3); }
+.many-wait { background: var(--color-raised); box-shadow: none; }
+/* the way on stays in reach over a phone's bar, however long the statement or the list */
+.import-go { position: sticky; bottom: calc(var(--safe-bottom) + var(--space-3)); z-index: 5; }
+.page-nav .import-go { bottom: calc(var(--tabs-h) + var(--safe-bottom) + var(--space-6)); }
+.import-go > .btn { box-shadow: var(--shadow-lift); }
+@media (min-width: 900px) { .page-nav .import-go { bottom: var(--space-4); } }
+/* (each takes its place as it is read) */
+.many-come { animation: many-come var(--dur-enter) var(--ease-out) both; }
+@keyframes many-come { from { opacity: 0; transform: translateY(var(--space-2)); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .step.is-now::before { animation: none; }
+  .step.is-now::before, .many-come { animation: none; }
   .drop, .drop-icon { transition: none; }
 }
 

@@ -63,6 +63,8 @@ export type RoomData = {
 export interface Host {
   now(): number;
   rand(): number;
+  /** local runs only: a new year's midnight on any day (the DJ booth's countdown, checked before it comes) */
+  anyDay?: boolean;
 }
 
 export type Output = {
@@ -915,6 +917,7 @@ export class RoomEngine {
       online: (pid: string) => this.d.seats.some((s) => s.id === pid && s.on),
       isHost: (pid: string) => pid === this.d.host,
       isOwner: (pid: string) => this.d.seats.some((s) => s.id === pid && !!s.owner),
+      anyDay: !!h.anyDay,
       next: (after, among) => step(after, among, 1),
       prev: (before, among) => step(before, among, -1),
       penalty: (who, kind, note, opts) => this.penalty(who, kind, note, opts),

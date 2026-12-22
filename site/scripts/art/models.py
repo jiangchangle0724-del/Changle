@@ -196,6 +196,7 @@ def limbo():
     g = dumpling((0, 0, 0), 0.86, arms="cheer", mood="squeeze"); g.rotation_euler = (math.radians(-54), 0, 0); g.location = (0.0, -0.62, 0.06)
 
 def hand_glove(cuff="mint", fold=()):
+    """a white glove; `fold`: 0 little finger, 1 ring, 2 middle, 3 index, 4 thumb"""
     w = mat("glove", "#fffdfa", rough=0.35, coat=0.55, sss=0.25)
     F = [(-0.30, 0.50, -9), (-0.10, 0.62, -2), (0.11, 0.58, 4), (0.30, 0.43, 12)]
     def f(X, Y, Z):
@@ -204,6 +205,7 @@ def hand_glove(cuff="mint", fold=()):
             r = 0.112 if i else 0.105; s = math.sin(math.radians(a)); c = math.cos(math.radians(a))
             if i in fold: d = smin(d, sd_cap(X, Y, Z, (x, -0.02, 0.86), (x, -0.20, 0.88), r), 0.05)
             else: d = smin(d, sd_cap(X, Y, Z, (x, 0, 0.82), (x + s * L, -0.02, 0.86 + c * L), r, r * 0.95), 0.055)
+        if 4 in fold: return smin(d, sd_cap(X, Y, Z, (0.33, -0.08, 0.52), (0.04, -0.24, 0.72), 0.12, 0.105), 0.05)  # the thumb over the palm
         return smin(d, sd_cap(X, Y, Z, (0.28, -0.02, 0.52), (0.64, -0.10, 0.86), 0.12, 0.108), 0.08)
     with Collect() as c:
         sdf_mesh(f, (-0.7, -0.45, 0.1), (0.95, 0.4, 1.75), 130, w)

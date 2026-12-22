@@ -485,3 +485,95 @@ export async function drawCover({ title, dates, count, photos, brand, find, addr
   } else lines(ctx, find, width, 2).forEach((line, i) => ctx.fillText(line, PAD, foot + 70 + i * 44));
   return new Promise((done, fail) => canvas.toBlob((blob) => blob ? done(blob) : fail(new Error("no picture")), "image/png"));
 }
+
+/**
+ * 门口的预约码 (在线预约, T80): a sign to print for a shop's door, read by whoever finds it full: the shop's
+ * colour edge to edge, what the code is for in both languages, and the code itself as large as it goes.
+ */
+export async function drawSign({ name, logo, accent, dark, head, also, kinds, link, brand }: {
+  name: string;
+  logo: string | null;
+  /** the shop's colour ("#rrggbb"), and whether it's its darkest (paper words on it, not ink) */
+  accent: string;
+  dark: boolean;
+  /** what the code is for, in Chinese and under it in English */
+  head: string;
+  also: string;
+  /** "中式八球 $18 / 小时": each kept whole */
+  kinds: string[];
+  link: string;
+  brand: string;
+}): Promise<Blob> {
+  const c = look();
+  const display = (size: number) => `800 ${size}px ${c.display}`;
+  const body = (weight: number, size: number) => `${weight} ${size}px ${c.body}`;
+  const logoImg = logo ? await picture(logo) : null;
+  await Promise.allSettled([document.fonts.load(display(88), name + head), document.fonts.load(body(700, 36), also + kinds.join("") + link + brand)]);
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  const width = W - PAD * 2;
+  const ink = dark ? c.paper : c.night;
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = "middle";
+  // whose door it is
+  const LOGO = 112;
+  let x = PAD;
+  if (logoImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(PAD + LOGO / 2, PAD + LOGO / 2, LOGO / 2, 0, Math.PI * 2);
+    ctx.clip();
+    const side = Math.min(logoImg.naturalWidth, logoImg.naturalHeight);
+    ctx.drawImage(logoImg, (logoImg.naturalWidth - side) / 2, (logoImg.naturalHeight - side) / 2, side, side, PAD, PAD, LOGO, LOGO);
+    ctx.restore();
+    x += LOGO + 28;
+  }
+  ctx.fillStyle = ink;
+  ctx.font = display(56);
+  ctx.fillText(lines(ctx, name, W - PAD - x, 1)[0] ?? "", x, PAD + LOGO / 2);
+  // what the code is for
+  ctx.textBaseline = "top";
+  let y = PAD + LOGO + 48;
+  ctx.font = display(92);
+  ctx.font = display(Math.min(92, Math.floor((92 * width) / ctx.measureText(head).width)));
+  ctx.fillText(head, PAD, y, width);
+  y += 122;
+  ctx.font = body(700, 42);
+  ctx.font = body(700, Math.min(42, Math.floor((42 * width) / ctx.measureText(also).width)));
+  ctx.fillText(also, PAD, y, width);
+  y += 92;
+  // the code: ink on paper whatever the shop's colour, as scanners want it
+  const CARD = 700;
+  const QR = 580;
+  const cx = (W - CARD) / 2;
+  ctx.fillStyle = c.paper;
+  rounded(ctx, cx, y, CARD, CARD, 56);
+  ctx.fill();
+  const qr = encode(scanned(link), { ecc: "M", border: 0 });
+  const dot = Math.floor(QR / qr.size);
+  const drawn = dot * qr.size;
+  ctx.fillStyle = c.night;
+  for (let row = 0; row < qr.size; row++) for (let col = 0; col < qr.size; col++) if (qr.data[row][col]) ctx.fillRect(cx + (CARD - drawn) / 2 + col * dot, y + (CARD - drawn) / 2 + row * dot, dot, dot);
+  y += CARD + 44;
+  // what there is and what it costs, as many as fit two lines
+  ctx.fillStyle = ink;
+  ctx.font = body(700, 34);
+  ctx.textAlign = "center";
+  const rows: string[] = [];
+  for (const kind of kinds) {
+    const row = rows[rows.length - 1];
+    if (row !== undefined && ctx.measureText(`${row}   ${kind}`).width <= width) rows[rows.length - 1] = `${row}   ${kind}`;
+    else rows.push(kind);
+  }
+  for (const row of rows.slice(0, 2)) {
+    ctx.fillText(row, W / 2, y, width);
+    y += 52;
+  }
+  ctx.font = body(700, 28);
+  ctx.fillText(`${brand} · ${link.replace(/^https?:\/\//, "")}`, W / 2, H - PAD - 8, width);
+  return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("no picture"))), "image/png"));
+}

@@ -1,39 +1,43 @@
-import { motion } from "motion/react";
-import type { Player } from "../store";
+import { Check } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
+import { NameFace } from "../party/common";
+import "./PlayerPicker.css";
 
-/** Tap a name. Used wherever a game says "pick someone". */
-export function PlayerPicker({
+type Who = { id: string; name: string };
+
+/** How many side by side, so the rows come out even: four in one row, five as three and two, eight as four and four. */
+const across = (n: number) => (n <= 4 ? Math.max(n, 3) : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5);
+
+/** Tap a person: their face in the color they have everywhere tonight, big enough for a thumb. Used wherever a game says "pick someone". */
+export function PlayerPicker<P extends Who>({
   players,
   onPick,
   selected,
   exclude,
-  tone = "lacquer",
+  face,
 }: {
-  players: Player[];
-  onPick: (p: Player) => void;
+  players: P[];
+  onPick: (p: P) => void;
+  /** more than one can be picked: these are */
   selected?: string[];
   exclude?: string[];
-  tone?: "lacquer" | "porcelain";
+  /** their face, when it isn't one from this phone's list (an online seat's) */
+  face?: (p: P, size: number) => ReactNode;
 }) {
+  // a long table in smaller tiles, so nobody is below the fold
+  const size = players.length > 8 ? 40 : 52;
   return (
-    <div className="picker" role="group">
-      {players.map((p, i) => {
-        const off = exclude?.includes(p.id);
-        const on = selected?.includes(p.id);
+    <div className={players.length > 8 ? "who-picker is-many" : "who-picker"} style={{ "--across": across(players.length) } as CSSProperties} role="group">
+      {players.map((p) => {
+        const on = !!selected?.includes(p.id);
         return (
-          <motion.button
-            key={p.id}
-            type="button"
-            className={`chip ${tone === "porcelain" ? "chip-porcelain" : ""} ${on ? "chip-selected" : ""}`}
-            disabled={off}
-            onClick={() => onPick(p)}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: off ? 0.35 : 1, y: 0 }}
-            transition={{ delay: i * 0.03 }}
-            whileTap={{ scale: 0.95 }}
-          >
-            {p.name}
-          </motion.button>
+          <button key={p.id} type="button" className="who" aria-pressed={selected ? on : undefined} disabled={exclude?.includes(p.id)} onClick={() => onPick(p)}>
+            <span className="who-face">
+              {face ? face(p, size) : <NameFace name={p.name} size={size} />}
+              {on && <Check className="who-check" strokeWidth={3.5} aria-hidden="true" />}
+            </span>
+            <span className="who-name">{p.name}</span>
+          </button>
         );
       })}
     </div>

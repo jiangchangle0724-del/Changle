@@ -19,7 +19,7 @@ import "./tv-lobby.css";
 /** What the big screen will do once this game starts, when that isn't simply "show it". */
 function noteOf(id: GameId, zh: boolean) {
   if (id === "punchline") return "";
-  if (id === "dj") return zh ? "音乐从这块屏幕出来" : "The music comes out of this screen";
+  if (id === "dj") return zh ? "歌从这块屏幕放，大家用手机点歌" : "The songs play here; everyone picks them on their phone";
   if (id === "trip" || id === "hide" || id === "dance" || id === "hangon") return zh ? "开始以后，这块屏幕自己换过去" : "This screen changes over by itself when it starts";
   return hasTvView(id) ? "" : zh ? "这个游戏在手机上玩" : "This one plays on the phones";
 }

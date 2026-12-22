@@ -366,54 +366,57 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         hint={!taught && !inFlight && !result}
       />
 
-      <AnimatePresence mode="wait">
-        {prompt && result ? (
-          <motion.div ref={under} key="prompt" className="porcelain rule-card wheel-card" style={{ "--slice": tint } as CSSProperties} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
-            <p className="hint-ink">{label(result)}</p>
-            <p className="prompt-text">{tr(promptText(prompt, custom))}</p>
-            <p className="hint-ink prompt-other">{lang === "zh" ? promptText(prompt, custom).en : promptText(prompt, custom).zh}</p>
-            {durationOf(prompt) !== null && <DareTimer seconds={durationOf(prompt)!} lang={lang} resetKey={drawn} />}
-          </motion.div>
-        ) : picking ? (
-          <motion.div ref={under} key="pick" className="stack" style={{ gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
-            <p className="hint" style={{ textAlign: "center" }}>
-              {ui("chooseTarget")}
-            </p>
-            <PlayerPicker players={players} exclude={players.length > 1 ? [me.id] : undefined} onPick={(p) => pickOne(p.name)} />
-            {targets.length > 1 && (
-              <FateButton
-                lang={lang}
-                onPick={() => {
-                  const p = fatePick(targets);
-                  if (p) pickOne(p.name);
-                }}
-              />
-            )}
-          </motion.div>
-        ) : result ? (
-          <motion.div
-            key="result"
-            className="stack"
-            style={{ gap: 10, alignItems: "center" }}
-            initial={{ opacity: 0, y: 10, scale: still ? 1 : 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={still ? { duration: 0.2 } : { type: "spring", stiffness: 420, damping: 26 }}
-          >
-            <p className={`wheel-result is-tinted ${lang === "zh" ? "zh-display" : "en-display"}`} style={{ "--slice": tint } as CSSProperties} role="status">
-              {label(result)}
-            </p>
-          </motion.div>
-        ) : nudged ? (
-          <motion.p key="nudge" className="hint" style={{ textAlign: "center" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="status">
-            {lang === "zh" ? "再用力一点" : "Harder than that"}
-          </motion.p>
-        ) : !taught && !inFlight ? (
-          <motion.p key="teach" className="hint" style={{ textAlign: "center" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            {lang === "zh" ? "用手指把转盘甩起来，或者按下面的按钮" : "Fling the wheel with a finger, or tap the button below"}
-          </motion.p>
-        ) : null}
-      </AnimatePresence>
+      {/* (one line's room is always kept, so the wheel stays put while it spins) */}
+      <div className="wheel-under">
+        <AnimatePresence mode="wait">
+          {prompt && result ? (
+            <motion.div ref={under} key="prompt" className="porcelain rule-card wheel-card" style={{ "--slice": tint } as CSSProperties} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
+              <p className="hint-ink">{label(result)}</p>
+              <p className="prompt-text">{tr(promptText(prompt, custom))}</p>
+              <p className="hint-ink prompt-other">{lang === "zh" ? promptText(prompt, custom).en : promptText(prompt, custom).zh}</p>
+              {durationOf(prompt) !== null && <DareTimer seconds={durationOf(prompt)!} lang={lang} resetKey={drawn} />}
+            </motion.div>
+          ) : picking ? (
+            <motion.div ref={under} key="pick" className="stack" style={{ gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
+              <p className="hint" style={{ textAlign: "center" }}>
+                {ui("chooseTarget")}
+              </p>
+              <PlayerPicker players={players} exclude={players.length > 1 ? [me.id] : undefined} onPick={(p) => pickOne(p.name)} />
+              {targets.length > 1 && (
+                <FateButton
+                  lang={lang}
+                  onPick={() => {
+                    const p = fatePick(targets);
+                    if (p) pickOne(p.name);
+                  }}
+                />
+              )}
+            </motion.div>
+          ) : result ? (
+            <motion.div
+              key="result"
+              className="stack"
+              style={{ gap: 10, alignItems: "center" }}
+              initial={{ opacity: 0, y: 10, scale: still ? 1 : 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={still ? { duration: 0.2 } : { type: "spring", stiffness: 420, damping: 26 }}
+            >
+              <p className={`wheel-result is-tinted ${lang === "zh" ? "zh-display" : "en-display"}`} style={{ "--slice": tint } as CSSProperties} role="status">
+                {label(result)}
+              </p>
+            </motion.div>
+          ) : nudged ? (
+            <motion.p key="nudge" className="hint" style={{ textAlign: "center" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="status">
+              {lang === "zh" ? "再用力一点" : "Harder than that"}
+            </motion.p>
+          ) : !taught && !inFlight ? (
+            <motion.p key="teach" className="hint" style={{ textAlign: "center" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {lang === "zh" ? "用手指把转盘甩起来，或者按下面的按钮" : "Fling the wheel with a finger, or tap the button below"}
+            </motion.p>
+          ) : null}
+        </AnimatePresence>
+      </div>
 
       <SliceEditor
         open={editing}

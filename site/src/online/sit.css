@@ -47,18 +47,18 @@
   height: 64px;
   border-radius: var(--r-field);
   background: var(--color-surface);
-  box-shadow: inset 0 0 0 2px transparent;
   color: var(--color-text);
   font: 800 var(--text-2xl) / 1 var(--font-display);
 }
 .code-boxes input:focus ~ .is-next {
-  box-shadow: inset 0 0 0 2px var(--color-text);
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
 }
 .code-boxes input:focus-visible ~ .is-next::before {
   content: "";
   width: 3px;
   height: 28px;
-  border-radius: 2px;
+  border-radius: var(--r-pill);
   background: var(--color-text);
 }
 .sit-row .join-scan {
