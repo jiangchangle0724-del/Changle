@@ -7,17 +7,20 @@
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-text); }
-      /* Export geometry is fixed by Open Graph; all design values come from tokens.css. */
-      .card { width: 1200px; height: 630px; position: relative; overflow: hidden; display: grid; place-items: center; background: var(--color-bg); }
-      .card::before, .card::after { content: ""; position: absolute; width: 24%; height: 80%; border: var(--space-1) solid var(--card-color); border-radius: var(--r-pill); opacity: .25; transform: rotate(25deg); }
-      .card::before { left: -12%; } .card::after { right: -12%; }
-      .safe { width: 570px; height: 570px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-6); text-align: center; }
-      .icon { color: var(--card-color); width: 120px; height: 120px; display: grid; place-items: center; }
-      .icon svg { width: 100%; height: 100%; stroke-width: 1.5; }
-      h1 { font: 800 var(--text-4xl)/var(--leading-tight) var(--font-display); margin: 0; text-wrap: balance; }
-      .english { font: 600 var(--text-2xl)/var(--leading-tight) var(--font-display); color: var(--color-text-2); margin: 0; text-wrap: balance; }
-      .wordmark { font: 700 var(--text-2xl)/var(--leading-tight) var(--font-display); color: var(--card-color); margin-top: var(--space-4); }
-      .address { font-size: var(--text-lg); color: var(--color-text-2); }
+      /* Export geometry is fixed by Open Graph (1200x630); the middle 600 is all some chat apps show. */
+      .card { width: 1200px; height: 630px; position: relative; overflow: hidden; background: var(--color-bg); }
+      /* a game: its dish served on its own color, as every phone at a table sees it start (online/table/Serve.tsx) */
+      .served { display: grid; justify-items: center; align-content: center; background: var(--gel); color: var(--color-on-accent); text-align: center; }
+      .served img { width: 430px; height: 430px; margin: -64px 0 -66px; }
+      .served h1 { margin: 0; font: 900 78px/1.12 var(--font-display); letter-spacing: -0.02em; white-space: nowrap; }
+      .served p { margin: 6px 0 0; font: 800 34px/1.2 var(--font-display); letter-spacing: -0.02em; white-space: nowrap; }
+      .served small { position: absolute; left: 44px; top: 36px; font: 900 34px/1 var(--font-display); letter-spacing: -0.045em; }
+      /* the table, with everyone round it */
+      .seated-card::before { content: ""; position: absolute; inset: -160px 100px -60px; background: radial-gradient(50% 50% at 50% 50%, color-mix(in oklab, var(--gel) 62%, transparent), transparent); }
+      .seated-card .round-table { --u: 1.27px; --hub: 262; position: absolute; left: 0; right: 0; top: 0; height: 630px; margin: 0; }
+      .seated-card .rt-tag { min-height: 30px; padding: 0 14px; font-size: 20px; line-height: 30px; }
+      .seated-card h1 { position: absolute; top: 208px; left: 56px; margin: 0; font: 900 84px/1.14 var(--font-display); letter-spacing: -0.02em; }
+      .seated-card p { position: absolute; bottom: 44px; right: 48px; margin: 0; font: 800 34px/1.2 var(--font-display); letter-spacing: -0.03em; text-align: right; }
     </style>
   </head>
   <body>
@@ -26,37 +29,33 @@
       import '@fontsource-variable/unbounded/wght.css';
       import '@fontsource-variable/figtree/wght.css';
       import './src/styles/tokens.css';
+      import './src/styles/global.css';
       import React from 'react';
-      import { renderToStaticMarkup } from 'react-dom/server';
-      import { Disc3 } from 'lucide-react';
+      import { createRoot } from 'react-dom/client';
       import { GAMES } from './src/games/registry';
+      import { art } from './src/lib/art';
+      import { StoreProvider } from './src/store';
+      import { RoundTable } from './src/online/table/RoundTable';
+      import { TableSign } from './src/online/table/TableSign';
 
-      // each game's kind from the registry (Steve's five, 2026-11-02): its card wears that color
-      const category = g => g.category;
-      const cards = [{ slug: 'default', name: { zh: '开席', en: 'Lazy Susan' }, icon: Disc3, category: 'brain' }, ...GAMES.filter(g => g.ready && !g.hidden)];
-      for (const g of cards) {
-        const card = document.createElement('article');
-        card.className = 'card';
-        card.dataset.slug = g.slug;
-        card.style.setProperty('--card-color', `var(--type-${category(g)})`);
-        const safe = document.createElement('div');
-        safe.className = 'safe';
-        const icon = document.createElement('div');
-        icon.className = 'icon';
-        icon.innerHTML = renderToStaticMarkup(React.createElement(g.icon));
-        safe.append(icon);
-        for (const [tag, cls, lang, content] of [
-          ['h1', '', 'zh-CN', g.name.zh], ['p', 'english', 'en', g.name.en],
-          ['div', 'wordmark', 'en', 'changle'], ['div', 'address', 'en', 'changle.ca'],
-        ]) {
-          const el = document.createElement(tag);
-          el.className = cls; el.lang = lang; el.textContent = content; safe.append(el);
-        }
-        card.append(safe);
-        document.querySelector('#cards').append(card);
-      }
+      const h = React.createElement;
+      const shown = GAMES.filter(g => g.ready && !g.hidden);
+      const HATS = ['party', 'chef', 'cat', 'steamer', 'bunny', 'shades', 'egg'];
+      const seats = n => HATS.slice(0, n).map((hat, i) => ({ id: `s${i}`, name: '', on: true, c: [4, 1, 9, 2, 10, 3, 5][i], h: hat }));
+      const moods = { s0: 'happy', s1: 'wave', s2: 'cheer', s3: 'happy', s4: 'cheer', s5: 'happy', s6: 'wave' };
+      const Table = ({ slug, n, sign, stool, zh, en }) => h('article', { className: 'card seated-card', 'data-slug': slug, style: { '--gel': '#b072ff' } },
+        h(RoundTable, { seats: seats(n), host: 's0', crowd: { moods, says: {}, pokes: {} }, games: shown, first: Math.max(0, shown.findIndex(g => g.id === 'king')), stool: stool && { label: stool }, hub: h(TableSign, { code: sign, label: '' }) }),
+        h('h1', { lang: 'zh-CN', style: { whiteSpace: 'pre' } }, zh), h('p', { lang: 'en', style: { whiteSpace: 'pre' } }, en));
+      createRoot(document.querySelector('#cards')).render(h(StoreProvider, null,
+        h(Table, { slug: 'default', n: 7, sign: '开席', zh: '聚会\n游戏', en: 'Party\ngames on\nyour phones' }),
+        h(Table, { slug: 'table', n: 6, sign: '来坐', stool: '你', zh: '就差\n你了', en: 'We saved\nyou a seat' }),
+        shown.map(g => h('article', { key: g.id, className: 'card served', 'data-slug': g.slug, style: { '--gel': g.gel } },
+          h('small', null, 'changle.'), h('img', { src: art('dish', g.id), alt: '' }), h('h1', { lang: 'zh-CN' }, g.name.zh), h('p', { lang: 'en' }, g.name.en)))));
       await document.fonts.ready;
-      document.documentElement.dataset.ready = 'true';
+      setTimeout(async () => {
+        await Promise.all([...document.images].map(i => i.decode().catch(() => {})));
+        document.documentElement.dataset.ready = 'true';
+      }, 2500);
     </script>
   </body>
 </html>

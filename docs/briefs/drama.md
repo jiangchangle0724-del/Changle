@@ -376,6 +376,7 @@ Steve 11-05 下午的要求，接下来的几步（每步一个 PR，合并前�
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22）：在联机桌上开始戏精大赏，手机要下 786 KB 的代码（别的游戏 38 到 110 KB），其中 `ceremony` 572 KB 到最后颁奖才用。让它到时候再下（开演以后预先取），详见 rooms.md 的「交给别的对话」。
 - 分账那个对话（`site/src/split/`，11-29）：文件夹里有 `photos.ts` 和 `Photos.tsx`，名字只差大小写。Windows 和 Mac 的磁盘默认不分大小写，`./Photos` 会被认成 `photos.ts`，在 Steve 的电脑上 `tsc --noEmit` 报 TS1149、TS2305、TS2307（Antigravity 只能把那个文件夹设成区分大小写才过）。CI 在 Linux 上不受影响。把其中一个改名就好。
 - 平台 · 全站设计（11-23）：Steve 说进了游戏也要能换语言。其实两种玩法都有，只是藏着：联机在顶上人数按钮打开的「这桌」里，单机在「玩法」(?) 里，他没找到。请在所有游戏的顶栏放一个看得见的「中 / EN」（联机的 `online/NetFrame.tsx`，单机的 `ui/GameHeader.tsx`），DESIGN.md 顶栏那一条跟着改。戏精大赏这边不用改：游戏里的字（朗读的词也是）当场跟着语言换。已把这段交给 Steve 转过去。
 - 房间与联机（或全站设计）：11-05 的 8ecdd652 把联机大厅的游戏换成首页的方块以后，`data-tile` 挂在外面那层 `.board-cell` 上，方块自己的 class 是 `.ui-tile`；`site/scripts/` 里的 `party_test.py`、`net_test.py`、`watch_test.py`、`live_check.py`、`live_tune_check.py` 还在找 `.lobby .tile[data-tile="N"]`，所以这些脚本里每个联机测试都卡在大厅选游戏这一步（30 秒超时）。改成 `.lobby [data-tile="N"] .ui-tile` 就好（这个对话 11-12 在临时副本里这样改过，戏精的联机测试全过）。另外 `party_test.py` 的 `ORDER` 里有 `limbo-coach`、`limbo-band`，`ONLINE_GAMES` 里没有，林波舞后面的游戏序号都差两位。

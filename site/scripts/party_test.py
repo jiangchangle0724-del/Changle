@@ -96,7 +96,7 @@ def seat_table(browser, names, lang="zh"):
     host.wait_for_timeout(400)
     # (the bar's 入座: a name, and a table of your own)
     host.locator(".dock-join").click()
-    host.locator("#online-name").fill(names[0])
+    host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
     host.wait_for_timeout(400)
     host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)
@@ -1212,7 +1212,7 @@ def t_freeze_online_camera(browser):
     everyone = [host] + guests
     lu.locator(".table-btn").click()
     lu.wait_for_timeout(500)
-    lu.locator(".table-watch button").click()
+    lu.locator(".ts-tv").click(); lu.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(lu) and s.get("watch") for s in room(host)["seats"])), "Lu just watches")
     lu.keyboard.press("Escape")
     lu.wait_for_timeout(400)

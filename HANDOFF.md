@@ -149,7 +149,7 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
    shows the game's toy. People are picked with `PlayerPicker`, colored by `personColor`. What stands on
    the table is a drawn 3D prop (`ui/props.ts`, docs/ART.md); add the class `side-picture` to the big
    one and a phone held sideways puts it on the left.
-5. **Online screen**: `Net<Name>.tsx` beside it; add a `case` in `site/src/online/games/NetGame.tsx`.
+5. **Online screen**: `Net<Name>.tsx` beside it; add a line in `site/src/online/games/screens.ts` (each game is a file of its own there, fetched while its dish is at the front of the table: never import one from the lobby).
 6. **Content**: `site/src/data/<id>.ts`, every line as `{ zh, en }`; buttons and hints in
    `site/src/i18n.ts`.
 7. **Tests**: a `test("<id>: ...")` block in `site/tests/engine.test.ts`. The browser scripts find
