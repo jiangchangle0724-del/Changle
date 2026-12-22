@@ -231,15 +231,16 @@ A page in WeChat can't send anyone a notification, so the page gives words to pa
 - **坐满就自动定** (`auto`, a switch under the table, off until the host turns it on): once everyone's in, the
   server sets the best of the times all of them are free (`everyonesTime` in `rank.ts`), at the stretch they
   share. Nobody "will try" at such a time; with none, it's left to the host. The last one in is seen sitting
-  down, then every page turns into the ticket. Choosing again turns it off.
+  down, then every page turns into the ticket. Choosing again turns it off. The switch lies below the table,
+  so it's also offered in one tap once the host has said how many, or who.
 - **Answer by** (截止时间): one of the coming evenings with a tap, or any day and time. When it comes, every
   page marks it passed and who is still to answer. Answers are still taken after it.
 - **到点就自动定** (the same switch, `auto`, with a deadline): one person who never answers would hold the time up
   for good, so when the deadline comes the best time as things stand is set, the one over the table
   (`leadingTime`). It takes two answers and a time that will do; otherwise it stays open. The gathering's alarm
   wakes it then, with no page open (`settleIfDue` in `event.ts`), and a deadline has its say once: turned on
-  after it, or chosen again, nothing sets itself until there's another. The page offers it in one tap where the
-  deadline is set, and offers a deadline where the switch is on without one.
+  after it, or chosen again, nothing sets itself until there's another. It's offered in one tap once a deadline
+  is set; and where the switch is on without one, a deadline is.
 - **The words** (`src/engine/copy.ts`): an invitation; from the second answer on, how far it has got
   (`rollText`); a nudge, by name where the host wrote a list; the result. Three tones (正经, 轻松, 搞笑),
   three lines each, in the page's language or the other one. The tone a phone last picked stays

@@ -101,7 +101,7 @@ test("deadlines are optional and used literally in every invitation and nudge", 
       for (const deadline of [deadlines[lang], '周四，"🙂 8 点', "Thursday 8 p.m."]) {
         const withDeadline = call(deadline);
         assert.equal(withDeadline.split(deadline).length, 2);
-        assert.ok(withDeadline.includes(lang === "zh" ? `${deadline}前` : `by ${deadline}`));
+        assert.ok(withDeadline.includes(lang === "zh" ? `${deadline} 前` : `by ${deadline}`));
       }
     }
   }
@@ -109,7 +109,7 @@ test("deadlines are optional and used literally in every invitation and nudge", 
 
 test("where the time sets itself at the deadline, the words for the group say so", () => {
   const at: Record<Lang, string> = { zh: "11月19日 周四 20:00", en: "Thu, Nov 19, 8 pm" };
-  const says: Record<Lang, RegExp> = { zh: /最晚11月19日 周四 20:00自动定时间，在那之前填好。\n/, en: / The time gets set Thu, Nov 19, 8 pm, so please reply before then\.\n/ };
+  const says: Record<Lang, RegExp> = { zh: /最晚 11月19日 周四 20:00 自动定时间，在那之前填好。\n/, en: / The time gets set Thu, Nov 19, 8 pm, so please reply before then\.\n/ };
   for (const lang of languages) for (const tone of tones) for (const pick of picks) {
     const auto = { deadline: at[lang], auto: true };
     for (const text of [inviteText({ ...invite, ...auto }, tone, lang, pick), nudgeText({ ...nudge, ...auto }, tone, lang, pick), rollText({ ...roll, ...auto }, tone, lang, pick)]) {

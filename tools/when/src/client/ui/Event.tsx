@@ -45,6 +45,9 @@ type Open =
 
 /** 坐满就自动定: whoever was the last one in is seen sitting down before the time sets itself. */
 const SEEN_MS = 1100;
+/** The chairs go round the table one after another (`.seat-chair` in table.css): what's said of them waits until they stand. */
+const CHAIRS_MS = 900;
+const CHAIR_MS = 60;
 const FLOOD_MS = 820;
 /** How much of that until the page is under it: the rest of the way it only slows down, out of sight, and the ticket needn't wait. */
 const COVERED = 0.76;
@@ -191,6 +194,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     return () => clearTimeout(timer);
   }, [state === undefined]);
 
+  /** the page as it is now, for what is said a moment later */
+  const latest = useRef({ state, open });
+  latest.current = { state, open };
   /** what I've just filled in is on its way: it may be the last answer, the one that sets the time */
   const filling = useRef(false);
   // 定下来: with the table in view its amber runs out over the page and the ticket drops in, on every
@@ -338,12 +344,26 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (!ok || state.settled) setBusy(false);
   };
 
-  /** A deadline; and, one tap further, the time set by itself when it comes (到点就自动定). */
+  type Said = [key: Key, vars?: Record<string, string | number>];
+  /** What the host has just said, and beside it, one tap away, what follows from it: the time can set itself. */
+  const offerAuto = (what: Said, label: Key, then: Said) => say(...what, { label: t(label), run: () => void g.act({ do: "edit", auto: true }).then((ok) => (ok ? say(...then) : setToast(null))) }, 8000);
   const answersBy = async (at: number) => {
+    setOpen(null);
     const when = deadlineSoon(at, Date.now(), lang);
     if (!(await g.act({ do: "edit", deadline: at }))) return;
+    if (state.settled) return say("deadlineSet", { when });
     if (state.auto) return say("deadlineSets", { when });
-    say("deadlineSet", { when }, { label: t("autoDue"), run: () => void g.act({ do: "edit", auto: true }).then((ok) => (ok ? say("deadlineSets", { when }) : setToast(null))) }, 8000);
+    offerAuto(["deadlineSet", { when }], "autoDue", ["deadlineSets", { when }]);
+  };
+  /** Who comes, or how many: offered once the chairs have gone round the table, if any is free. */
+  const whoComes = async (who: { seats: number } | { invited: string[] }) => {
+    setOpen(null);
+    const [n, free] = "seats" in who ? [who.seats, who.seats - view.answered] : [who.invited.length, missing(who.invited, state.people).length];
+    if (!(await g.act({ do: "edit", ...who })) || free <= 0) return;
+    setTimeout(() => {
+      const { state: now, open: covered } = latest.current;
+      if (now && !now.auto && !now.settled && !covered) offerAuto(["seats" in who ? "seatsN" : n === 1 ? "invitedCountOne" : "invitedCount", { n }], "autoTitle", ["autoSoon"]);
+    }, CHAIRS_MS + n * CHAIR_MS);
   };
 
   /** "Done": what was tapped is saved under a name (asked for now, if there isn't one), and the table comes up with me at it. */
@@ -669,10 +689,10 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       )}
       {open?.kind === "proxy" && <ProxySheet people={people} onStart={(name) => void fillFor(people.find((p) => p.proxy && sameName(p.name, name)) ?? { name })} onClose={() => setOpen(null)} />}
       {open?.kind === "claim" && <ClaimSheet code={code} onDone={() => (setOpen(null), g.becomeHost(), say("claimOk"))} onClose={() => setOpen(null)} />}
-      {open?.kind === "invited" && <InvitedSheet invited={state.invited} crews={crews().filter((c) => c.code !== code)} onSave={(list) => (setOpen(null), void g.act({ do: "edit", invited: list }))} onSeats={() => setOpen({ kind: "seats" })} onClose={() => setOpen(null)} />}
-      {open?.kind === "seats" && <SeatsSheet seats={state.seats} answered={view.answered} onSet={(n) => (setOpen(null), void g.act({ do: "edit", seats: n }))} onNames={() => setOpen({ kind: "invited" })} onClose={() => setOpen(null)} />}
+      {open?.kind === "invited" && <InvitedSheet invited={state.invited} crews={crews().filter((c) => c.code !== code)} onSave={(list) => void whoComes({ invited: list })} onSeats={() => setOpen({ kind: "seats" })} onClose={() => setOpen(null)} />}
+      {open?.kind === "seats" && <SeatsSheet seats={state.seats} answered={view.answered} onSet={(n) => void whoComes({ seats: n })} onNames={() => setOpen({ kind: "invited" })} onClose={() => setOpen(null)} />}
       {open?.kind === "deadline" && (
-        <DeadlineSheet state={state} onSet={(at) => (setOpen(null), void answersBy(at))} onClear={() => (setOpen(null), void g.act({ do: "edit", deadline: null }))} onClose={() => setOpen(null)} />
+        <DeadlineSheet state={state} onSet={(at) => void answersBy(at)} onClear={() => (setOpen(null), void g.act({ do: "edit", deadline: null }))} onClose={() => setOpen(null)} />
       )}
       {open?.kind === "starts" && window && (
         <StartSheet

@@ -275,7 +275,7 @@ const STRINGS = {
   deadlineGo: { zh: "就到这个时候", en: "Answer by then" },
   deadlineClear: { zh: "不设截止", en: "No deadline" },
   deadlinePast: { zh: "这个时间已经过了", en: "That time has passed" },
-  deadlineMeta: { zh: "{when}前填好", en: "Answer by {when}" },
+  deadlineMeta: { zh: "{when} 前填好", en: "Answer by {when}" },
   deadlineAuto: { zh: "{when}，到点自动定", en: "{when}, then it's set" },
   deadlineOver: { zh: "已经截止", en: "Past the deadline" },
   minPeople: { zh: "至少几个人", en: "Least number of people" },

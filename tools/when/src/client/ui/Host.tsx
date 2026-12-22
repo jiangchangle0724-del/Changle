@@ -34,7 +34,7 @@ export function ManageSheet({ state, late, onAct, onOpen, onClose }: { state: Ev
             <CalendarX2 {...icon} />
             <span>
               <b>{t("deadlineTitle")}</b>
-              <small>{state.deadline === null ? t("deadlineWhy") : late ? t("deadlineOver") : state.auto ? t("deadlineAuto", { when: deadlineLabel(state.deadline, lang) }) : deadlineLabel(state.deadline, lang)}</small>
+              <small>{state.deadline === null ? t("deadlineWhy") : late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineAuto", { when: deadlineLabel(state.deadline, lang) }) : deadlineLabel(state.deadline, lang)}</small>
             </span>
             <ChevronRight {...icon} />
           </button>

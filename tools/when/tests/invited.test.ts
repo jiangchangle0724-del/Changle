@@ -60,7 +60,7 @@ test("the deadline in words, and the days it can fall on, in Vancouver time", ()
   assert.deepEqual(deadlineDays("2026-11-23", ["2026-11-21", "2026-11-22"]), ["2026-11-23"], "every day asked has gone: today");
   // in the group messages: the page's words as they are
   const words = { title: "周末火锅", url: "https://changle.ca/when/abcdefgh", deadline: deadlineLabel(thu8pm, "zh") };
-  assert.match(nudgeText({ ...words, missing: ["小王"] }, "plain", "zh"), /^「周末火锅」\n小王，.*请在11月19日 周四 20:00前填好。\nhttps:\/\/changle\.ca\/when\/abcdefgh$/);
+  assert.match(nudgeText({ ...words, missing: ["小王"] }, "plain", "zh"), /^「周末火锅」\n小王，.*请在 11月19日 周四 20:00 前填好。\nhttps:\/\/changle\.ca\/when\/abcdefgh$/);
   assert.match(inviteText({ ...words, days: [SAT, SUN], deadline: deadlineLabel(thu8pm, "en") }, "plain", "en"), /Please reply by Thu, Nov 19, 8 pm\.\nhttps:/);
 });
 

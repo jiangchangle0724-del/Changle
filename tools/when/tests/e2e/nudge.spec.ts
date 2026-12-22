@@ -38,7 +38,7 @@ test("the host's list, who's still to answer as people come in, the words to nud
 
   // someone on the list comes in, tapping her name: the line follows on every page
   const may = await open(browser, p);
-  await expect(may.locator(".meta")).toContainText(`${by}前填好`);
+  await expect(may.locator(".meta")).toContainText(`${by} 前填好`);
   await done(may).click();
   await sheet(may).getByRole("button", { name: "阿May" }).click();
   for (const page of [host, may]) await expect(page.locator(".missing p")).toHaveText("还差 2 个：小王、老李");
@@ -47,7 +47,7 @@ test("the host's list, who's still to answer as people come in, the words to nud
   await host.getByRole("button", { name: "催一下" }).click();
   const words = sheet(host).locator(".words-text");
   await sheet(host).getByRole("button", { name: "正经" }).click();
-  await expect(words).toHaveText(new RegExp(`^「周末火锅」\\n小王、老李，.+请在${by}前填好。\\n\\S+${p.url}\\?from=friend$`));
+  await expect(words).toHaveText(new RegExp(`^「周末火锅」\\n小王、老李，.+请在 ${by} 前填好。\\n\\S+${p.url}\\?from=friend$`));
   const plain = await words.innerText();
   await sheet(host).getByRole("button", { name: "轻松" }).click();
   await expect(words).not.toHaveText(plain);
@@ -63,7 +63,7 @@ test("the host's list, who's still to answer as people come in, the words to nud
   await closeSheet(host);
   await host.getByRole("button", { name: "发到群里" }).click();
   await expect(sheet(host).locator('.words .chip[aria-pressed="true"]')).toHaveText("搞笑");
-  await expect(words).toContainText(`请在${by}前填好。`);
+  await expect(words).toContainText(`请在 ${by} 前填好。`);
   await closeSheet(host);
 
   // a phone whose clock is past the deadline: it says so, marks who's still to answer, and the

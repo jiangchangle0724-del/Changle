@@ -1,5 +1,6 @@
 // When to answer by: a moment, shown and picked in Vancouver time like everything else here. It
-// only marks who is still to answer; answers are taken after it as before.
+// marks who is still to answer, and is when the time sets itself where the host asked for that
+// (src/room/event.ts); answers are taken after it as before.
 import { clock, dateLabel, dayLabel, weekdayLabel } from "./slots";
 import { addDays, daysBetween, instant, VANCOUVER_OFFSET_MS, vancouverDay } from "./time";
 import type { Day, Lang } from "./types";

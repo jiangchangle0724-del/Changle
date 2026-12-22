@@ -29,7 +29,7 @@ test("a table that may never fill: the host adds a deadline from under the switc
   const wang = await open(browser, p, "老王");
   await expect(said(wang)).toHaveText("你坐下了最晚明天 20:00 自动定");
   await done(wang).click();
-  await expect(sheet(wang).locator(".words-text")).toContainText(/还差 2 个，坐满就自动定时间\n[^]*最晚\d+月\d+日 周. 20:00自动定时间，在那之前填好。\n/);
+  await expect(sheet(wang).locator(".words-text")).toContainText(/还差 2 个，坐满就自动定时间\n[^]*最晚 \d+月\d+日 周. 20:00 自动定时间，在那之前填好。\n/);
   await closeSheet(wang);
   const late = await open(browser, p);
   await expect(late.locator(".meta")).toContainText("明天 20:00 自动定时间");

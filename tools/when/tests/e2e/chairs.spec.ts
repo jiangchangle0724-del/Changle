@@ -120,6 +120,39 @@ test("坐满就自动定: the last one sits down, and the time sets itself on ev
   expect(await stateOf(request, p.code)).toMatchObject({ settled: null, auto: false });
 });
 
+test("having said how many, or who, the host is offered it in one tap; not when it's on already, nor over a sheet", async ({ browser, request }) => {
+  const p = await plan(request, "周末火锅", { days, people: { 佳佳: on(days, "eve:2") }, host: "佳佳" });
+  const host = await open(browser, p, "host");
+  const toast = host.locator(".toast");
+  await hero(host).getByRole("button", { name: "连你一共几个人？" }).click();
+  await sheet(host).getByRole("button", { name: "5", exact: true }).click();
+  await expect(toast).toContainText("一共 5 个人");
+  await toast.getByRole("button", { name: "坐满就自动定" }).click();
+  await expect(toast).toHaveText("坐满就自动定时间");
+  await expect(host.getByRole("switch", { name: /^坐满就自动定/ })).toHaveAttribute("aria-checked", "true");
+  await expect(toast).toHaveCount(0);
+  // on already: nothing to offer
+  await manage(host, "要请谁");
+  await sheet(host).getByRole("button", { name: "3", exact: true }).click();
+  await expect(chairs(host)).toHaveCount(2);
+  await host.waitForTimeout(1500);
+  await expect(toast).toHaveCount(0);
+
+  // names say it as well, and a sheet opened meanwhile isn't talked over
+  await act(request, p, { do: "edit", auto: false, seats: 0 });
+  await manage(host, "要请谁");
+  await sheet(host).locator("textarea").fill("佳佳、老王、小北");
+  await sheet(host).getByRole("button", { name: "存好" }).click();
+  await host.getByRole("button", { name: "管理" }).click();
+  await host.waitForTimeout(1500);
+  await expect(toast).toHaveCount(0);
+  await closeSheet(host);
+  await manage(host, "要请谁");
+  await sheet(host).getByRole("button", { name: "存好" }).click();
+  await expect(toast).toContainText("3 个名字");
+  await expect(toast.getByRole("button", { name: "坐满就自动定" })).toBeVisible();
+});
+
 test("the one chair left is whoever's looking: a host who hasn't filled in is told so, and can", async ({ browser, request }) => {
   const p = await plan(request, "周末火锅", { days, people: { 老王: on(days, "eve:2"), 小北: on(days, "eve:2") } });
   await act(request, p, { do: "edit", seats: 3 });

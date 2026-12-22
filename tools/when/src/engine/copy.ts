@@ -41,9 +41,9 @@ const dateRange = (days: Day[], lang: Lang): string => (days.length ? daysRange(
 
 function answerBy(deadline: string | undefined, lang: Lang, auto = false): string {
   if (!deadline) return "";
-  if (auto) return lang === "zh" ? `最晚${deadline}自动定时间，在那之前填好。` : ` The time gets set ${deadline}, so please reply before then.`;
+  if (auto) return lang === "zh" ? `最晚 ${deadline} 自动定时间，在那之前填好。` : ` The time gets set ${deadline}, so please reply before then.`;
   // a deadline that ends in a full stop of its own ("Thursday 8 p.m.") doesn't get a second one
-  return lang === "zh" ? `请在${deadline}前填好。` : ` Please reply by ${deadline}${deadline.endsWith(".") ? "" : "."}`;
+  return lang === "zh" ? `请在 ${deadline} 前填好。` : ` Please reply by ${deadline}${deadline.endsWith(".") ? "" : "."}`;
 }
 
 const INVITES: Variants<{ dates: string }> = {

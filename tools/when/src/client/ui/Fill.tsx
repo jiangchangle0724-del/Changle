@@ -179,7 +179,7 @@ export function Fill({
   const meta = (
     <p class="meta">
       <span>{view.answered === 0 ? t("answeredNone") : t("answered", { n: view.answered })}</span>
-      {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : state.auto ? t("deadlineSets", { when: deadlineSoon(state.deadline, Date.now(), lang) }) : t("deadlineMeta", { when: deadlineLabel(state.deadline, lang) })}</span>}
+      {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineSets", { when: deadlineSoon(state.deadline, Date.now(), lang) }) : t("deadlineMeta", { when: deadlineLabel(state.deadline, lang) })}</span>}
     </p>
   );
   const see =
