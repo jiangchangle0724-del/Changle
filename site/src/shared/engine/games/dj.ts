@@ -385,8 +385,10 @@ function retarget(s: RoomState, r: SongReq | null) {
 }
 
 /** Whether another video can be looked for in the place of one that won't play: once a song, by the
- *  name it goes by. (One from another app's playlist was found by its name to begin with.) */
-const mend = (r: SongReq) => !!r.text && !r.lost && !r.from;
+ *  name it goes by. (One from another app's playlist was found by its name to begin with.) Two of those
+ *  refused as well, and it's YouTube that won't play on this screen, whatever the video: no more
+ *  searches for it, they're the whole site's (till one does play: `len`). */
+const mend = (r: SongReq, d: RoomState["deck"]) => !!r.text && !r.lost && !r.from && (d.lostN ?? 0) < 2;
 
 /** `r` is up next: its style (or the host's song) on the deck off the air, the picks waiting for it. */
 function putUp(s: RoomState, r: SongReq, api: Api) {
@@ -1765,6 +1767,7 @@ export const dj: GameDef<RoomState> = {
         const sec = within(g.s, 5, 6 * 3600);
         if (!fromSpeaker(s, sid, api) || !song || song.id !== g.id || sec === null || song.len === Math.round(sec)) return false;
         song.len = Math.round(sec);
+        delete s.deck.lostN;
         return true;
       }
       // (the shared phone: its own songs dressed, one moved up, one again)
@@ -1781,9 +1784,11 @@ export const dj: GameDef<RoomState> = {
         // the air it's over
         const d = s.deck;
         if (!fromSpeaker(s, sid, api)) return false;
+        const no = d.up?.id === g.id ? d.up : d.song?.id === g.id ? d.heard.at(-1) : null;
+        if (no?.lost && no.yt && no.id === g.id) d.lostN = (d.lostN ?? 0) + 1;
         if (d.up && d.up.id === g.id && d.up.yt) {
           const { yt: _yt, ytT: _ytT, ...rest } = d.up;
-          if (mend(d.up) && (!d.drop || d.drop.quiet)) {
+          if (mend(d.up, d) && (!d.drop || d.drop.quiet)) {
             d.up = { ...rest, find: true, lost: d.up.yt };
             // (one player, one video: with a song on, the next is first tried between the two, its quiet
             // switch on the way already. That waits for the other video, the DJ playing on)
@@ -1797,7 +1802,7 @@ export const dj: GameDef<RoomState> = {
         }
         if (!d.song?.yt || d.song.id !== g.id) return false;
         const on = d.heard.at(-1);
-        if (on?.id === d.song.id && on.yt && !d.paused && !d.drop && mend(on)) {
+        if (on?.id === d.song.id && on.yt && !d.paused && !d.drop && mend(on, d)) {
           const { yt, ytT: _t, ...rest } = on;
           // (nobody heard it: it goes back up next, and what was up next waits right after it)
           d.heard = d.heard.slice(0, -1);
@@ -1980,6 +1985,6 @@ const SONG_ID = /^[a-z0-9]{1,12}$/i;
  * only to them and the host; now everyone reads it, word-filtered as it came in: `fromYt`, `ask`.)
  */
 function deckView(s: RoomState): DeckView {
-  const { pending: _pending, padAt: _padAt, voteAt: _voteAt, reqAt: _reqAt, mixAt: _mixAt, gridFrom: _gridFrom, speakerAt: _speakerAt, decksAt: _decksAt, srcAt: _srcAt, crateAt: _crateAt, ctlAt: _ctlAt, ...rest } = s.deck;
+  const { pending: _pending, padAt: _padAt, voteAt: _voteAt, reqAt: _reqAt, mixAt: _mixAt, gridFrom: _gridFrom, speakerAt: _speakerAt, decksAt: _decksAt, srcAt: _srcAt, crateAt: _crateAt, ctlAt: _ctlAt, lostN: _lostN, ...rest } = s.deck;
   return rest;
 }
