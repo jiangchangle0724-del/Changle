@@ -2,7 +2,7 @@
 import type { Reply } from "./hub";
 
 const calendar = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" });
-const events = ["visit", "start", "again", "join", "share", "pay"];
+const events = ["visit", "start", "again", "open", "join", "fill", "set", "share", "pay"];
 const modes = ["one", "net", "tv", "-"];
 const sources = ["xhs", "wx", "qr", "poster", "venue", "friend", "search", "internal", "direct"];
 const paths = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t", "wish"];
@@ -12,7 +12,7 @@ function item(e: string, i: unknown) {
   if (e === "visit") return paths.includes(i) ? i : "other";
   if (e === "join") return ["scan", "code", "link"].includes(i) ? i : "other";
   if (e === "pay") return ["month", "year", "life"].includes(i) ? i : "other";
-  // start, again, share: a game id (or "invite" on share)
+  // start, again, share: a game id (or "invite" on share). open, fill, set: a tool's own steps, by its id
   return /^[a-z0-9-]{1,32}$/.test(i) ? i : "other";
 }
 
