@@ -22,7 +22,7 @@ import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
 import { CATEGORY_GEL } from "./categories";
 import { expensesOf, type Ledger, type Settlement } from "./core";
-import { mineFirst, pictured, SettleGraph, stepKey, useGraph, usePlanLayout, type Line } from "./Flow";
+import { FromTo, mineFirst, pictured, SettleGraph, stepKey, useGraph, usePlanLayout, type Line } from "./Flow";
 import { money, percent } from "./format";
 import { byKind } from "./kinds";
 import { whenText } from "./history";
@@ -344,6 +344,7 @@ export function SettleView({
       >
         {line && (
           <div className="split-step" onFocus={(e) => e.target instanceof HTMLInputElement && keepInSight(e.target)}>
+            <FromTo ledger={ledger} line={line} />
             <p className={`split-figure ${sizeClass(money(line.amount, ledger.currency, lang))}${way(line)}`}>{money(line.amount, ledger.currency, lang)}</p>
             {!reminding && (
               <>

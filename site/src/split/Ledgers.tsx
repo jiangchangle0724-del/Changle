@@ -133,7 +133,8 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
       )}
       <div className={empty ? "split-first-actions" : "split-dock"}>
         {/* (while the page is still finding out who is signed in, it says what it will do, and does it once it knows) */}
-        <Button tone={unfound ? "quiet" : "primary"} size="lg" block icon={account || status === "loading" ? Plus : LogIn} onClick={start}>
+        {/* (one main button: with an invitation waiting, that is its 加入) */}
+        <Button tone={unfound || invitations.waiting.length ? "quiet" : "primary"} size="lg" block icon={account || status === "loading" ? Plus : LogIn} onClick={start}>
           {say(lang, account || status === "loading" ? "start" : "startSignIn")}
         </Button>
         {empty && (

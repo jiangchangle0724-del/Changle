@@ -21,6 +21,7 @@ import { axis, FLICK, rubber, SLOP, trail } from "./gesture";
 import { drawable, GRAPH, graphOf, nameUnder } from "./graph";
 import { nameFor } from "./lines";
 import { leave, settle, type Moving } from "./move";
+import { Face } from "./parts";
 import { markOf, tonesOf } from "./people";
 import { change, timings } from "./reveal";
 import { say } from "./words";
@@ -507,5 +508,30 @@ export function SettleGraph({
       )}
       {part && <p className="split-graph-hint">{say(lang, "graphMine")}</p>}
     </>
+  );
+}
+
+/**
+ * A transfer, opened: the face that pays, the face that is paid, and the line from one to the other,
+ * drawn in as the sheet comes up, as it is on 结清's picture and on the ones sent. Never read out: the
+ * sheet's title says who they are.
+ */
+export function FromTo({ ledger, line }: { ledger: Ledger; line: Line }) {
+  const tones = tonesOf(ledger.members);
+  const nameOf = (id: string) => ledger.members.find((m) => m.id === id)?.name ?? "";
+  return (
+    <div className="split-from-to" aria-hidden="true">
+      <Face name={nameOf(line.from)} ledger={ledger} id={line.from} />
+      <svg viewBox="0 0 96 24">
+        <g className={`is-tone-${tones[line.from] ?? 0}`}>
+          <path d="M2 12H48" pathLength={1} />
+        </g>
+        <g className={`is-tone-${tones[line.to] ?? 0}`}>
+          <path d="M48 12H84" pathLength={1} />
+          <path className="is-tip" d="M81 3 95 12 81 21Z" />
+        </g>
+      </svg>
+      <Face name={nameOf(line.to)} ledger={ledger} id={line.to} />
+    </div>
   );
 }

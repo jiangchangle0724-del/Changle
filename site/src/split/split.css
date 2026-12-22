@@ -326,8 +326,8 @@
   width: var(--text-sm);
   height: var(--text-sm);
 }
-/* invitations from friends, over the ledgers: each like a ledger's card, with who sent it, 加入, and
-   a way to turn it down */
+/* invitations from friends, over the ledgers: each like the card the ledger will have, its little world
+   standing on it, with who sent it, 加入, and a way to turn it down */
 .split-invitations {
   margin: var(--space-2) 0 var(--space-6);
 }
@@ -338,42 +338,56 @@
   font-weight: 600;
 }
 .split-invitation {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
-  gap: var(--space-3);
+  align-items: center;
+  min-height: calc(var(--space-12) * 3.25);
   padding: var(--pad-card);
-  padding-inline-end: var(--space-2);
-  border-radius: var(--r-panel);
-  background: var(--color-surface);
+  border-radius: var(--r-tile);
+  background:
+    radial-gradient(ellipse 62% 120% at 86% 72%, color-mix(in oklab, var(--world) 24%, transparent), transparent),
+    var(--color-surface);
   box-shadow: var(--shadow-flat);
 }
+.split-invitation > .split-world {
+  position: absolute;
+  inset-block-end: calc(var(--space-2) * -1);
+  inset-inline-end: calc(var(--space-2) * -1);
+  width: calc(var(--space-12) * 3.5);
+}
+.split-invitation > .ui-button {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+}
 .split-invitation-text {
+  position: relative;
   display: grid;
   justify-items: start;
-  gap: var(--space-1);
-  min-width: 0;
+  gap: var(--space-2);
+  max-width: calc(100% - var(--space-12) * 2.75);
 }
-.split-invitation-text strong {
-  font: 700 var(--text-lg) / var(--leading-tight) var(--font-display);
-  overflow-wrap: anywhere;
-}
-.split-invitation-text > span {
+.split-invitation-by {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-text-2);
   font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.split-invitation-by > .avatar {
+  flex: none;
+}
+.split-invitation-text strong {
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  overflow-wrap: anywhere;
 }
 .split-invitation-text .split-ledger-flag {
   display: flex;
   align-items: flex-start;
   gap: var(--space-1);
+  font-size: var(--text-sm);
   line-height: var(--leading);
-}
-.split-invitation-text .split-ledger-flag.is-loud {
-  color: var(--color-text);
-  font-weight: 700;
-}
-.split-invitation-text > .ui-button {
-  margin-top: var(--space-2);
 }
 .split-fine {
   margin: var(--space-4) 0 0;
@@ -2705,6 +2719,55 @@ html[data-split-turn="down"]::view-transition-new(root) {
   }
 }
 
+/* a transfer opened: from one face to the other, the line between them drawn in as it comes up */
+.split-from-to {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.split-from-to > .split-face {
+  width: calc(var(--space-12) + var(--space-2));
+  height: calc(var(--space-12) + var(--space-2));
+  font-size: var(--text-xl);
+}
+.split-from-to > svg {
+  width: calc(var(--space-12) * 2);
+  height: var(--space-6);
+}
+.split-from-to path {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 3;
+  stroke-dasharray: 1 1;
+}
+.split-from-to .is-tip {
+  fill: var(--tone);
+  stroke: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .split-from-to path:not(.is-tip) {
+    animation: split-draw var(--dur-enter) linear var(--dur-enter) backwards;
+  }
+  .split-from-to g:last-child path:not(.is-tip) {
+    animation-delay: calc(var(--dur-enter) * 2);
+  }
+  .split-from-to .is-tip {
+    animation: split-tip var(--dur-enter) var(--ease-pop) calc(var(--dur-enter) * 3) backwards;
+    transform-box: fill-box;
+    transform-origin: left;
+  }
+}
+@keyframes split-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes split-tip {
+  from {
+    transform: scale(0);
+  }
+}
 /* one transfer, opened: the amount, a way to copy it, and marking it */
 .split-step {
   display: grid;
