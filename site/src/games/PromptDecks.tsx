@@ -9,13 +9,13 @@ import { haptic, sfx } from "../lib/sfx";
 import { track } from "../lib/track";
 import { CARDS, MILD, type Cat, type Mode } from "../data/prompts";
 import { UI } from "../i18n";
-import { FINGERS, type Fingers } from "../shared/prompts";
+import { awardsOf, FINGERS, type Fingers } from "../shared/prompts";
 import type { PromptsTally } from "../shared/protocol";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Choice, More, Toggle } from "./Setup";
 import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, sayOf, Stamp, TitlesCard, toggled } from "./PromptCard";
-import { PromptAi, usePromptsAi } from "./PromptAi";
+import { PromptAi, PromptAiNote, usePromptsAi } from "./PromptAi";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
 import { freshFirst, markSeen, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
@@ -348,6 +348,8 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   /** Names inside a Chinese sentence: a Latin one gets a space each side. */
   const inZh = (list: readonly string[]) => names(list).replace(/^(?=[\x21-\x7e])/, " ").replace(/(?<=[\x21-\x7e])$/, " ");
   const people = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i) }));
+  /** The gold card: whoever got a title; at the end of 数手指, everyone still in it. */
+  const glad = up.kind !== "titles" ? [] : over ? players.map((p) => p.id).filter((id) => !t.out.includes(id)) : awardsOf(players.map((p) => p.id), t.tally).flatMap((a) => a.who);
 
   /* ---------- what happens ---------- */
 
@@ -423,8 +425,8 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   /** The next card, thrown or by the button. Whoever was tapped drinks to this one on the way. */
   const toss = (dir = -1, v: Speed = { x: dir * FLICK.x, y: FLICK.y }) => {
     const was = live.current;
-    if (over && was.up.kind !== "titles") return;
-    if (over) return restart(dir, v);
+    // (the last finger is down: this card stays till the whole screen has said so)
+    if (was.out.length) return was.up.kind === "card" ? home(place(was.up.key), v) : restart(dir, v);
     let now = was;
     if (was.picked.length && !was.paid) {
       now = pay(was, house);
@@ -689,7 +691,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             <More
               icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
               label={zh ? "AI 出题" : "AI cards"}
-              note={zh ? "说说今晚都是什么人，照着你们写 10 张" : "Say who's here and it writes ten about you"}
+              note={<PromptAiNote lang={lang} left={ai.status.left} />}
               count={waiting}
               onOpen={() => {
                 ai.clear();
@@ -828,6 +830,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             lost={t.lost}
             custom={pen.isCustom}
             calling={calling}
+            glad={glad}
             lang={lang}
             onTap={onCard && !counting ? onTap : undefined}
           />
@@ -854,7 +857,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         </AnimatePresence>
       </div>
       <PromptOwn open={ownOpen} onClose={() => setOwnOpen(false)} lang={lang} sound={sound} mode={t.mode} list={own} onAdd={addOwn} onRemove={removeOwn} />
-      <PromptAi open={aiOpen} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} />
+      <PromptAi open={aiOpen} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} onOwn={() => (setAiOpen(false), setOwnOpen(true))} />
     </GameShell>
   );
 }

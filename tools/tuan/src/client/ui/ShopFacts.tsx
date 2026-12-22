@@ -7,9 +7,9 @@ import { NO_PAY, PAY_WAYS, readPayWays, type PayWays } from "../../engine/pay";
 import { NO_TAX, type ShopTax } from "../../engine/tax";
 import { PERMIT_GROUPS, permitChoices, readPermits, type Permit } from "../../engine/permits";
 import { cleanLine } from "../../engine/text";
+import { cents } from "../cents";
 import { t } from "../i18n";
 import { IconCheck, IconNext, payLabels, permitLabels } from "./common";
-import { cents } from "./Editor";
 
 export interface Facts {
   pay: string;

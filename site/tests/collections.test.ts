@@ -3,7 +3,8 @@ import { strict as assert } from "node:assert";
 import { COLLECTIONS } from "../src/games/collections";
 import { fits, nextUp } from "../src/games/menu";
 import { GAMES, GAME_BY_ID, type GameId, type GameMeta } from "../src/games/registry";
-import { parse, pathOf, titleOf } from "../src/router";
+import { parse, pathOf } from "../src/router";
+import { titleOf } from "../src/titles";
 
 const titles = {
   nianhui: { zh: "年会和团建游戏", en: "Office party games" },

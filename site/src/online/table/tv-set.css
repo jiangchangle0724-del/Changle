@@ -1,0 +1,149 @@
+/* The TV a table goes up on (TvSet.tsx): the set, its glass (shares of the picture, from scripts/art/telly.py), its people. */
+.tv-set {
+  /* its own clock: one after another they leap, and come up inside once the first is through; the set feels it */
+  --each: 70ms;
+  --through: 260ms;
+  --thud: 240ms;
+  --wide: clamp(150px, 36svh, 272px);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  width: 100%;
+  height: calc(var(--wide) * 0.94 + 28px);
+}
+/* the camera in its place: its square and the line under it are as tall as the TV was, so nothing below moves */
+.tv-set .scan-view {
+  width: calc(var(--wide) * 0.9);
+}
+.tv-set .scan-status {
+  margin-top: var(--space-2);
+}
+.tv-set:has(.scan-view) {
+  height: auto;
+  align-content: start;
+}
+.tv-set[data-small] {
+  --wide: 140px;
+}
+.tv-set-box {
+  position: relative;
+  display: block;
+  width: var(--wide);
+  margin-bottom: 26px;
+  transform-origin: 50% 96%;
+}
+.tv-set-box > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.tv-set-glass {
+  position: absolute;
+  left: 9.77%;
+  top: 30.23%;
+  width: 80.47%;
+  height: 47.58%;
+  overflow: hidden;
+  border-radius: 3.5% / 6%;
+}
+.tv-set-glass > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* the light on the glass */
+.tv-set-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(118deg, color-mix(in srgb, var(--color-text) 20%, transparent), transparent 34%);
+}
+.tv-set-out,
+.tv-set-in {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  justify-content: center;
+  transform: translateX(-50%);
+}
+/* (the row is never wider than what it stands in front of) */
+.tv-set-out {
+  --size: calc(var(--wide) * 0.287);
+  --room: calc(var(--wide) * 1.18);
+  bottom: -6px;
+}
+.tv-set-in {
+  --size: calc(var(--wide) * 0.243);
+  --room: calc(var(--wide) * 0.735);
+  bottom: -10px;
+}
+.tv-set-out > span,
+.tv-set-in > span {
+  --step: min(var(--size) * 0.66, var(--room) / var(--n));
+  flex: none;
+  width: var(--step);
+  height: var(--size);
+}
+.tv-set :is(.tv-set-out, .tv-set-in) .guest {
+  width: var(--size);
+  margin-left: calc((var(--step) - var(--size)) / 2);
+}
+.tv-set[data-on] .tv-set-out {
+  visibility: hidden;
+}
+/* at the door (ScreenDoor.tsx) it is the whole scene */
+.lobby-scene.screen-door-set {
+  margin-top: 0;
+  padding-top: var(--space-4);
+}
+.screen-door .tv-set {
+  --wide: min(330px, 46svh);
+}
+.screen-door .pick {
+  margin-top: var(--space-4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* each crouches, leaps and is gone; and a moment later comes up on the other side of the glass */
+  .tv-set[data-on] .tv-set-out {
+    visibility: visible;
+  }
+  .tv-set[data-on] .tv-set-out > span {
+    animation: tv-set-leap var(--dur-emphasis) var(--ease-out) calc(var(--i) * var(--each)) forwards;
+  }
+  .tv-set-in > span {
+    animation: tv-set-rise var(--dur-emphasis) var(--ease-pop) calc(var(--through) + var(--i) * var(--each)) backwards;
+  }
+  .tv-set[data-on] .tv-set-box {
+    animation: tv-set-hop calc(1.5 * var(--dur-emphasis)) var(--ease-out) var(--thud);
+  }
+}
+@keyframes tv-set-leap {
+  22% {
+    transform: translateY(7%) scale(1.14, 0.8);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-128%) scale(0.62);
+    opacity: 0;
+  }
+}
+@keyframes tv-set-rise {
+  from {
+    transform: translateY(110%);
+  }
+}
+@keyframes tv-set-hop {
+  20% {
+    transform: scale(1.05, 0.94);
+  }
+  48% {
+    transform: translateY(-4%) scale(0.98, 1.04);
+  }
+  72% {
+    transform: scale(1.02, 0.98);
+  }
+}

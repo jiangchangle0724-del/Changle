@@ -12,6 +12,7 @@ import { fullName } from "../../engine/types";
 import { ApiFail, allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, settle, shopNews, type Cart, type KeptGood } from "../api";
 import { CartLines } from "./CartLines";
 import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
+import { came } from "../came";
 import { dayText, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
@@ -627,3 +628,5 @@ function News({ shop }: { shop: ShopNews }) {
     </article>
   );
 }
+
+came("me", { Carts, Me, warmMe });

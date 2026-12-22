@@ -116,3 +116,15 @@ export function readLook(input: unknown, lenient = false): { ok: true; look: Sho
 
 /** The pictures a look names, each once: every one must be the shop's own. */
 export const photosOf = (look: ShopLook): string[] => [...new Set([look.cover, look.logo, ...look.gallery].filter((id): id is string => id !== null))];
+
+/** Whether a shop's contact line only says again what its buttons have (its WeChat, number, mail or Instagram): beside them it isn't shown a second time. Anything more in it ("请备注姓名") and it is. */
+export function onlyRepeats(contact: string, { wechat, instagram, phone, email }: Pick<ShopLook, "wechat" | "instagram" | "phone" | "email">): boolean {
+  const plain = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const digits = phone.replace(/\D/g, "").slice(-10);
+  const known = [wechat, instagram, email].filter(Boolean).map(plain);
+  // (a number is typed in many ways: 604-555-0100, (604) 555 0100)
+  if (digits) known.push(`(?:\\+?1[\\s.-]*)?\\(?${[...digits].join("[\\s().-]*")}`);
+  if (!known.length) return false;
+  const left = contact.replace(new RegExp(known.join("|"), "gi"), " ").replace(/微信号?|we ?chat|weixin|电话|手机|phone|call|text|tel|短信|邮箱|e-?mail|instagram|ins|加|请|或|or|and|和|id/gi, " ");
+  return !/[\p{L}\p{N}]/u.test(left);
+}

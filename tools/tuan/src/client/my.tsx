@@ -114,6 +114,14 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
       const { BookSetup } = await import("./ui/BookSetup");
       return <BookSetup slug={id} />;
     }
+    case "screen": {
+      const { Screen } = await import("./ui/Screen");
+      return <Screen slug={id} query={query} />;
+    }
+    case "codes": {
+      const { TableSetup } = await import("./ui/TableSetup");
+      return <TableSetup slug={id} />;
+    }
     case "customs": {
       const { Customs } = await import("./ui/CustomDesk");
       return <Customs slug={id} />;
@@ -131,7 +139,7 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
       return <Words slug={id} />;
     }
     default: {
-      const { NotFound } = await import("./ui/Home");
+      const { NotFound } = await import("./ui/NotFound");
       return <NotFound />;
     }
   }
@@ -237,8 +245,10 @@ function MyApp() {
   const looking = lookingAt();
   const [words, setWords] = useState(false);
   useLayoutEffect(() => { if (looking) void dictionary.then(() => setWords(true), () => {}); }, []);
+  const route = merchantRoute(partsOf(path.split("?")[0]));
+  // (店里的大屏 is for the wall: nothing of the back office is over it)
   return <>
-    {looking && words && <LookBar slug={looking} play={["bookings", "list", "customs", "custom"].includes(merchantRoute(partsOf(path.split("?")[0])) ?? "")} />}
+    {looking && words && route !== "screen" && <LookBar slug={looking} play={["bookings", "list", "customs", "custom"].includes(route ?? "")} />}
     <MyPage key={path} path={path} />
   </>;
 }

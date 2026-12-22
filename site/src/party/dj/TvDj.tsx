@@ -352,7 +352,7 @@ export default function TvDj({ v }: { v: DjView }) {
   useEffect(() => () => window.clearTimeout(boilTimer.current), []);
   // 跨年 and 春节 (Dec 21): the last ten seconds and midnight over the stage; the room told, with a song
   // for the night in case nobody put one forward and nothing's on the 歌单
-  const near = useMidnight(v.first?.on === false || v.phase === "end");
+  const near = useMidnight(v.first?.on === false || v.phase === "end", v.first?.off);
   const counting = !!near && near.left <= MIDNIGHT.countS && near.left > 0;
   const midnight = () => {
     const on = near?.on;

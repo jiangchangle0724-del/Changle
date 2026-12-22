@@ -1,10 +1,13 @@
-// Pages that come in a script of their own, with their words: 在线预约's (T80, ui/Book.tsx), 排队等位's
-// (T85, ui/Line.tsx) and 定制's (T83, ui/Custom.tsx). Most phones that open the site never book a table,
-// wait for one or ask for a cake. The script is
-// asked for as a link to one is pressed (main.tsx warms it with the page's answer), so by the time the page
-// turns it's usually here and draws whole; else its shape shows while it comes.
+// A buyer's pages, each a script of its own (T93): home, a shop, a group buy with its goods and its checkout, an
+// order, 我的 with the carts; and those few people ever open, with their words: 在线预约's (T80, ui/Book.tsx), 排队等位's
+// (T85, ui/Line.tsx), 定制's (T83, ui/Custom.tsx) and a table's own (桌码, T91, ui/TableTop.tsx). The page opened first
+// comes with its script and its styles: the server puts them in before the app's own (src/server/worker.ts shell), so
+// it's drawn whole with the first frame. The other usual ones are fetched after that, while the phone has nothing else
+// to do (`restOfPages`), so by the time a page turns it's here; the rest as a link to one is pressed (main.tsx warms it
+// with the page's answer). Else its shape shows while it comes.
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { script, type PageScript, type PageScripts } from "../came";
 import { t } from "../i18n";
 import { Ghosts, TopBar } from "./common";
 
@@ -14,23 +17,60 @@ interface Pages<T> {
   ready: () => T | null;
 }
 
-function apart<T>(load: () => Promise<T>): { pages: Pages<T>; Lazy: (props: { render: (pages: T) => ComponentChildren }) => ComponentChildren } {
-  let here: T | null = null;
+// The styles come in three sizes, each the same rules in the same order, the next with more of them: the first page's
+// own; the usual pages'; every page's ("other"). A larger one goes in after the ones before it, and nothing looks
+// different for it. Never the other way round: a rule said again later on would win over one that's meant to follow it.
+type Sheet = "usual" | "other";
+const RARE: readonly string[] = ["book", "line", "custom", "table"];
+/** The page whose own styles came with it ("": the usual ones did); undefined where they're all in one sheet (npm run dev). */
+const own = document.querySelector<HTMLElement>('link[rel="stylesheet"][data-for]')?.dataset.for;
+const asked: Partial<Record<Sheet, Promise<void>>> = {};
+const worn = new Set<Sheet>();
+const dressed = (name: PageScript): boolean => own === undefined || own === name || worn.has("other") || (!RARE.includes(name) && (own === "" || worn.has("usual")));
+function wear(name: PageScript | "usual"): Promise<void> {
+  const sheet: Sheet = RARE.includes(name) || asked.other || RARE.includes(own ?? "") ? "other" : "usual";
+  return (asked[sheet] ??= new Promise<void>((done, fail) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = document.querySelector<HTMLMetaElement>(`meta[name="${sheet}-styles"]`)!.content;
+    link.onload = () => {
+      worn.add(sheet);
+      done();
+    };
+    link.onerror = () => {
+      // (no network just then: asked for again next time)
+      link.remove();
+      delete asked[sheet];
+      fail(new Error("styles"));
+    };
+    document.head.append(link);
+  }));
+}
+
+function apart<K extends PageScript>(name: K, load: () => Promise<unknown>): { pages: Pages<PageScripts[K]>; Lazy: (props: { render: (pages: PageScripts[K]) => ComponentChildren }) => ComponentChildren } {
+  type T = PageScripts[K];
   let coming: Promise<T> | null = null;
+  const ready = (): T | null => (dressed(name) ? script(name) : null);
   const pages: Pages<T> = Object.assign(
-    () =>
-      (coming ??= load().then(
-        (got) => (here = got),
-        (e) => {
-          // (no network just then: asked for again next time)
-          coming = null;
-          throw e;
-        },
-      )),
-    { ready: () => here },
+    () => {
+      const here = ready();
+      return here
+        ? Promise.resolve(here)
+        : (coming ??= Promise.all([load(), dressed(name) || wear(name)]).then(
+            () => script(name)!,
+            (e) => {
+              coming = null;
+              throw e;
+            },
+          ));
+    },
+    { ready },
   );
   function Lazy({ render }: { render: (pages: T) => ComponentChildren }) {
-    const [got, setGot] = useState<{ pages: T } | null>(() => (here ? { pages: here } : null));
+    const [got, setGot] = useState<{ pages: T } | null>(() => {
+      const here = ready();
+      return here && { pages: here };
+    });
     const [failed, setFailed] = useState(false);
     useEffect(() => {
       if (!got) pages().then((came) => setGot({ pages: came }), () => setFailed(true));
@@ -55,6 +95,31 @@ function apart<T>(load: () => Promise<T>): { pages: Pages<T>; Lazy: (props: { re
   return { pages, Lazy };
 }
 
-export const { pages: bookPages, Lazy: LazyBook } = apart(() => import("./Book"));
-export const { pages: linePages, Lazy: LazyLine } = apart(() => import("./Line"));
-export const { pages: customPages, Lazy: LazyCustom } = apart(() => import("./Custom"));
+export const { pages: homePages, Lazy: LazyHome } = apart("home", () => import("./Home"));
+export const { pages: shopPages, Lazy: LazyShop } = apart("shop", () => import("./Shop"));
+export const { pages: offerPages, Lazy: LazyOffer } = apart("offer", () => import("./Offer"));
+export const { pages: orderPages, Lazy: LazyOrder } = apart("order", () => import("./Order"));
+export const { pages: mePages, Lazy: LazyMe } = apart("me", () => import("./Me"));
+export const { pages: privacyPages, Lazy: LazyPrivacy } = apart("privacy", () => import("./Privacy"));
+export const { pages: bookPages, Lazy: LazyBook } = apart("book", () => import("./Book"));
+export const { pages: linePages, Lazy: LazyLine } = apart("line", () => import("./Line"));
+export const { pages: customPages, Lazy: LazyCustom } = apart("custom", () => import("./Custom"));
+export const { pages: tablePages, Lazy: LazyTable } = apart("table", () => import("./TableTop"));
+
+const PAGES: { [K in PageScript]: Pages<PageScripts[K]> } = { home: homePages, shop: shopPages, offer: offerPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages };
+export const pagesOf = (name: PageScript): Pages<unknown> => PAGES[name];
+
+/** The usual pages' scripts, one after another once the phone has nothing else to do; not where it's asked to save data. */
+export function restOfPages(): void {
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+  if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
+  const rest: (() => Promise<unknown>)[] = [...(own ? [() => wear("usual")] : []), offerPages, shopPages, homePages, orderPages, mePages];
+  const next = () => {
+    const one = rest.shift();
+    if (one) idle(() => void one().then(next, () => undefined));
+  };
+  // (iPhone Safari has no requestIdleCallback)
+  const idle = (run: () => void) => void (typeof requestIdleCallback === "function" ? requestIdleCallback(run, { timeout: 3_000 }) : setTimeout(run, 400));
+  if (document.readyState === "complete") next();
+  else addEventListener("load", next, { once: true });
+}

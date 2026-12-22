@@ -147,10 +147,11 @@ export const GAMES: GameMeta[] = [
     maxPlayers: 15,
     gel: "#ff8c42",
     category: "brain",
-    minutes: 15,
+    family: true,
+    minutes: 10,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 3, hint: t("传手机偷偷投票、一起指，或者偷偷问", "Pass it round for secret votes, point together, or play paranoia") },
+    solo: { min: 3, hint: t("数到三一起指，或者传手机悄悄投票", "Point together on three, or pass it round for secret votes") },
   },
   {
     id: "king",

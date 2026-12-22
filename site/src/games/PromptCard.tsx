@@ -54,30 +54,47 @@ export function words(text: string): string[] {
   return out;
 }
 
-const Words = ({ text, lang }: { text: string; lang: Lang }) =>
-  lang === "zh"
-    ? words(text).map((w, i) => (
-        <Fragment key={i}>
-          {i > 0 && <wbr />}
-          {w}
-        </Fragment>
-      ))
-    : text;
+/**
+ * The same with a named player in it. The name never breaks, and neither the one character that leads
+ * into it (跟, 被, 帮) nor what hangs on it (的, 了) is left alone on a line.
+ */
+function pieces(text: string, lang: Lang): string[] {
+  if (lang !== "zh") return text.split(" ");
+  const at = text.indexOf(WHO);
+  if (at < 0) return words(text);
+  const before = words(text.slice(0, at)).filter(Boolean);
+  const after = words(text.slice(at + WHO.length)).filter(Boolean);
+  const lead = before.length && before[before.length - 1].length === 1 ? before.pop() : "";
+  const hang = after.length && HANGS.test(after[0]) ? after.shift() : "";
+  return [...before, `${lead}${WHO}${hang}`, ...after];
+}
 
 /** A card's line with the named player's name lit up (Chinese spaces a Latin name). */
 export function Named({ text, name, lang }: { text: string; name: string; lang: Lang }) {
-  const at = text.indexOf(WHO);
-  if (at < 0) return <Words text={text} lang={lang} />;
-  const before = text.slice(0, at);
-  const after = text.slice(at + WHO.length);
   const spaced = lang === "zh" && /^[\x20-\x7e]/.test(name) && /[\x20-\x7e]$/.test(name);
+  const list = pieces(text, lang);
   return (
     <>
-      <Words text={before} lang={lang} />
-      {spaced && before ? " " : <wbr />}
-      <span className="pd-who">{name}</span>
-      {spaced && after ? " " : ""}
-      <Words text={after} lang={lang} />
+      {list.map((piece, i) => {
+        const [lead, hang] = piece.split(WHO);
+        const beside = hang === undefined ? list[i - 1]?.endsWith(WHO) : !lead;
+        return (
+          <Fragment key={i}>
+            {i > 0 && (lang !== "zh" || (spaced && beside) ? " " : <wbr />)}
+            {hang === undefined ? (
+              piece
+            ) : (
+              <>
+                {lead}
+                {spaced && lead && "\u00a0"}
+                <span className="pd-who">{name}</span>
+                {spaced && hang && "\u00a0"}
+                {hang}
+              </>
+            )}
+          </Fragment>
+        );
+      })}
     </>
   );
 }
@@ -106,9 +123,16 @@ export const TOY: Record<Look, string> = {
 
 /** How much room a line takes, in Chinese characters (a Latin letter is about half of one). */
 const wide = (text: string) => [...text].reduce((n, c) => n + (/[⺀-￯“”…—]/.test(c) ? 1 : 0.55), 0);
+/** And a name, letter by letter: it stays whole, and it can be all capitals, or an emoji. */
+const nameWide = (name: string) =>
+  [...name].reduce((n, c) => n + (c > "\uffff" ? 1.25 : /[⺀-￯MW@]/.test(c) ? 1 : /[mw]/.test(c) ? 0.9 : /[A-Z0-9]/.test(c) ? 0.7 : /[fijltI' .]/.test(c) ? 0.4 : 0.58), 0);
+/** A line with the named player in it. */
+const wideOf = (text: string, name: string) => (text.includes(WHO) ? wide(text.replace(WHO, "")) + nameWide(name) : wide(text));
+/** The same as printed: the name stands in a box of its own, and a Latin one between two spaces. */
+const roomOf = (text: string, name: string) => wideOf(text, name) + (!text.includes(WHO) ? 0 : /^[\x20-\x7e]*$/.test(name) ? 0.8 : 0.4);
 /** How big a line prints, from 1 (a word or two) to 5. */
-export function sizeOf(text: string) {
-  const w = wide(text);
+export function sizeOf(text: string, name = "") {
+  const w = wideOf(text, name);
   return w <= 4 ? 1 : w <= 8 ? 2 : w <= 13 ? 3 : w <= 19 ? 4 : 5;
 }
 /** What a line of two halves holds at each size, printed a little smaller than usual at the most. */
@@ -122,23 +146,26 @@ export function halves(text: string, name = ""): { a: string; b: string; w: numb
   const at = text.indexOf("，");
   if (at < 2 || at !== text.lastIndexOf("，") || text.length - at < 4) return null;
   const [a, b] = [text.slice(0, at + 1), text.slice(at + 1)];
-  const w = Math.max(wide(a.replace(WHO, name)), wide(b.replace(WHO, name)));
-  return w <= HALF[sizeOf(text.replace(WHO, name))] ? { a, b, w } : null;
+  const w = Math.max(roomOf(a, name), roomOf(b, name));
+  return w <= HALF[sizeOf(text, name)] ? { a, b, w } : null;
 }
 /** What a tall card's line holds at the three biggest sizes, printed a little smaller than usual at the most. */
 const HOLDS = [0, 4, 6.2, 7.8];
 /**
  * A short Chinese line stands on one line (酒后表白), a middling one on two (成为最年轻的 / 经理): how wide
- * it is at its best, for a tall card to print it that small and no smaller. Null: it runs as it likes.
+ * it is at its best, for a tall card to print it that small and no smaller. Any other line runs as it
+ * likes, with the named player's name whole on one line. Null: nothing to keep to.
  */
-export function snug(text: string, name = ""): number | null {
-  const full = text.replace(WHO, name);
-  const size = sizeOf(full);
-  if (size > 3) return null;
-  const parts = words(full).map(wide);
+export function snug(text: string, name = "", lang: Lang = "zh"): number | null {
+  const size = sizeOf(text, name);
+  const list = pieces(text, lang);
+  const held = list.find((p) => p.includes(WHO));
+  const whole = held ? roomOf(held, name) : null;
+  if (lang !== "zh" || size > 3) return whole;
+  const parts = list.map((p) => roomOf(p, name));
   const sum = (from: number, to: number) => parts.slice(from, to).reduce((n, w) => n + w, 0);
   const w = size === 1 || parts.length < 2 ? sum(0, parts.length) : Math.min(...parts.slice(1).map((_, i) => Math.max(sum(0, i + 1), sum(i + 1, parts.length))));
-  return w <= HOLDS[size] ? w : null;
+  return w <= HOLDS[size] ? w : whole;
 }
 
 /** What every card is made of: its color, the light behind its toy, and the toy, which stands out over the top edge. */
@@ -179,7 +206,7 @@ export function PromptCard({
   const text = zh ? card.zh : card.en;
   const label = name || (zh ? "TA" : "them");
   const two = zh ? halves(text, label) : null;
-  const w = two ? two.w : zh ? snug(text, label) : null;
+  const w = two ? two.w : snug(text, label, lang);
   const kind = from === "own" ? (zh ? "你们写的" : "Yours") : from === "ai" ? (zh ? "AI 出的" : "From AI") : card.cat ? catName(card.cat, lang) : "";
   return (
     <Stock look={look} toyStyle={toyStyle}>
@@ -187,7 +214,7 @@ export function PromptCard({
         {kind && <span className="pd-cat">{kind}</span>}
         {twist && <TwistTag mode={mode} twist={twist} lang={lang} />}
         <p className="pd-lead">{leadOf(mode, lang)}</p>
-        <p className="pd-text" data-size={sizeOf(text.replace(WHO, label))} style={w ? ({ "--w": w } as CSSProperties) : undefined} lang={zh ? "zh-CN" : "en"}>
+        <p className="pd-text" data-size={sizeOf(text, label)} style={w ? ({ "--w": w } as CSSProperties) : undefined} lang={zh ? "zh-CN" : "en"}>
           {two ? (
             <>
               <Named text={two.a} name={label} lang={lang} />
