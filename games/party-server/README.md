@@ -397,6 +397,9 @@ counts), a next song that won't play here (another one), a room that takes its t
 all the same), no YouTube at all (it says so); Safari's one tap on the video asked for before the first
 song, with its player still by the phone; no page errors. About three minutes.
 
+`scripts/share.cjs` draws the picture a shared link shows (`assets/share.jpg`, every page's `og:image`)
+with the TV's own stage (`art/share.ts`): run it again after a costume, the dancer or the stage changes.
+
 `scripts/camera-check.cjs` (the same Worker) dances the short test dance in the camera mode: Ann's
 and Bob's cameras are pretend ones (no camera, no model: `partyDebug.camera`), Ann dancing the
 coach's moves and Bob standing still; Cat's is Chromium's fake camera playing `CAMERA_Y4M` (a
