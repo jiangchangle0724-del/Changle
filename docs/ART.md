@@ -40,6 +40,7 @@
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。
   打碟的三张是把游戏自己的页面放进 3D 的电视和手机里拍的（`scripts/art/how_dj.py`，2026-12-22），电视、手机、飞出去的光都能拿去用。
   木头人蹦迪的三张和它的分享图（`public/og/freeze-dance.png`）是在它自己的 3D 舞厅里拍的（`scripts/art/how_freeze.py`，2026-12-22）。
+  命运转盘的三张和它的分享图（`public/og/wheel-of-fate.png`）是游戏自己的 3D 转盘、小玩具和人摆好了拍的（`scripts/art/wheel_how.py`，舞台在 `wheel_stage.tsx`，没有显卡也能跑，半分钟）。
   你画我猜的三张和它的分享图（`public/og/draw-and-guess.png`）是游戏自己的霓虹墙和霓虹街拍的（`scripts/art/draw_how.py`，没有显卡也能跑，一分钟）。
   国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
   一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。

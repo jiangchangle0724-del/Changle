@@ -23,6 +23,7 @@ import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { wishNews, wishRoute, wishTables, type Desk } from "./wishes";
 import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
 import { aiSongs } from "./aiSongs";
+import { aiWheel } from "./aiWheel";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
@@ -337,6 +338,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/ai/cards" && m === "POST") return aiCards(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/wheel" && m === "POST") return aiWheel(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----

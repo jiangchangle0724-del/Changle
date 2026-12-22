@@ -101,6 +101,7 @@ npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the su
 npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 44 cities, words that read on every sky, a time for everyone, the drag
 npx tsx tests/money.test.ts     # 汇率: its keypad, tax and tip, the year behind a rate
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
+npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts    # 命运转盘's wheel from one line, for members
 npx tsx scripts/euchre_lab.ts    # not a test: Euchre's computer players against each other (stats, cards, fit)
 npm run build
 ```
