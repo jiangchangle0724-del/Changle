@@ -1,68 +1,212 @@
-import { COMMANDS, commandText } from "../../../data/king";
-import { fill } from "../../../i18n";
-import type { KingView } from "../../protocol";
-import { range, t, type Api, type GameDef } from "../api";
+import { COMMANDS, commandText, offerThree, type Command, type Heat } from "../../../data/king";
+import { fill, type T } from "../../../i18n";
+import type { KingOffer, KingView } from "../../protocol";
+import { clean, intIn, range, t, type Api, type GameDef } from "../api";
+
+/** The king's own words, at most. */
+export const KING_OWN_MAX = 60;
+/** The crown is in the air this long after a revolt before anyone's told to drink. */
+export const KING_TOSS_MS = 3400;
 
 type S = {
+  /** 2 since King's Game 2.0; a game saved before that has none (`mend`) */
+  v?: 2;
   phase: "deal" | "crown" | "command";
   round: number;
+  /** every deal, a round dealt again too */
+  deal: number;
+  at: number;
   tokens: Record<string, number | "K">;
+  /** the slip nobody took: the king's own number, and nobody looks */
+  spare: number;
+  slots: Record<string, number>;
   pulled: string[];
   ready: string[];
   king: string | null;
-  cmd: { c: number; nums: number[] } | null;
+  last: string | null;
+  heat: Heat;
+  /** the orders offered (ids), those given tonight, and those seen lately */
+  offer: string[];
+  used: string[];
+  seen: string[];
+  cmd: { c?: string | number; own?: string; nums: number[] } | null;
   stepped: Record<string, string>;
   refused: string[];
-  deck: number[];
+  revolt: { who: string; wins: boolean; at: number } | null;
+  crowns: Record<string, number>;
 };
 
 const REFUSE = t("国王游戏：抗旨不遵", "King's Game: defied the king");
+const LOST = t("国王游戏：造反失败", "King's Game: the revolt failed");
+const OVERTHROWN = t("国王游戏：造反成功", "King's Game: overthrown");
+
+const byId = new Map(COMMANDS.map((c) => [c.id, c]));
+const orderOf = (c: string | number | undefined): Command => (typeof c === "string" ? byId.get(c) : COMMANDS[(c ?? 0) % COMMANDS.length]) ?? COMMANDS[0];
+
+/** A game saved by the version before: the same hand goes on, with what's new filled in. */
+function mend(s: S) {
+  if (s.v === 2) return s;
+  s.v = 2;
+  s.deal ??= s.round ?? 1;
+  s.at ??= 0;
+  s.spare ??= Object.keys(s.tokens ?? {}).length;
+  s.slots ??= Object.fromEntries((s.pulled ?? []).map((id, i) => [id, i]));
+  s.last ??= null;
+  s.heat ??= 2;
+  s.offer ??= [];
+  s.used ??= [];
+  s.seen ??= [];
+  s.revolt ??= null;
+  s.crowns ??= {};
+  return s;
+}
 
 function deal(s: S, api: Api) {
   const ids = api.ids();
-  const toks: (number | "K")[] = api.shuffle(["K" as const, ...range(Math.max(0, ids.length - 1)).map((i) => i + 1)]);
+  // whoever has worn it less tonight is likelier now (never certain: nobody can count it out)
+  const least = Math.min(...ids.map((id) => s.crowns[id] ?? 0));
+  const weight = ids.map((id) => 0.45 ** ((s.crowns[id] ?? 0) - least));
+  let at = api.rand() * weight.reduce((a, b) => a + b, 0);
+  let k = ids.findIndex((_, i) => (at -= weight[i]) < 0);
+  if (k < 0) k = 0;
+  const nums = api.shuffle(range(ids.length).map((i) => i + 1));
   s.tokens = {};
-  ids.forEach((id, i) => (s.tokens[id] = toks[i]));
+  ids.forEach((id, i) => (s.tokens[id] = i === k ? "K" : nums.pop()!));
+  s.spare = nums.pop() ?? 1;
+  s.slots = {};
   s.pulled = [];
   s.ready = [];
+  s.last = s.king ?? s.last;
   s.king = null;
   s.cmd = null;
+  s.offer = [];
   s.stepped = {};
   s.refused = [];
+  s.revolt = null;
   s.phase = "deal";
+  s.deal += 1;
+  s.at = api.now;
+}
+
+/** How many numbers can be called: everyone but the king holds one, and the king's own lies in the cup. */
+const count = (s: S) => Object.keys(s.tokens).length;
+
+function offer(s: S, api: Api) {
+  const three = offerThree(s.heat, Math.min(3, count(s)), [...s.used, ...s.seen], () => api.rand());
+  s.offer = three.map((c) => c.id);
+  s.seen = [...s.seen, ...s.offer].slice(-9);
+}
+
+function take(s: S, pid: string, want: number | null) {
+  const gone = new Set(Object.values(s.slots));
+  const free = range(count(s) + 1).filter((i) => !gone.has(i));
+  // two hands on one slip: the second gets the one beside it
+  const slot = want === null ? free[0] : free.sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
+  s.slots[pid] = slot ?? 0;
+  s.pulled.push(pid);
 }
 
 function crown(s: S, api: Api) {
+  // whoever hadn't pulled one is handed one: everyone has to know their number
+  for (const id of Object.keys(s.tokens)) if (!s.pulled.includes(id)) take(s, id, null);
   const king = Object.keys(s.tokens).find((id) => s.tokens[id] === "K") ?? null;
   s.king = king;
+  if (king) s.crowns[king] = (s.crowns[king] ?? 0) + 1;
   s.phase = "crown";
-  api.fx("crown", king ?? undefined);
+  s.at = api.now;
+  offer(s, api);
 }
 
-/** The command as the phones read it, in the words of the table's penalty (it can change mid-round). */
-function cmdText(s: S, custom: boolean) {
-  if (!s.cmd) return null;
-  const c = commandText(COMMANDS[s.cmd.c], custom);
-  const [a, b, cc] = s.cmd.nums;
-  const vars = { a: a ?? 1, b: b ?? a ?? 1, c: cc ?? b ?? a ?? 1 };
-  return { zh: fill(c.zh, vars), en: fill(c.en, vars) };
+/** Who holds a number; the slip left over is the king's. */
+function holder(s: S, n: number): string | null {
+  if (n === s.spare) return s.king;
+  return Object.keys(s.tokens).find((id) => s.tokens[id] === n) ?? null;
 }
+
+function issue(s: S, cmd: NonNullable<S["cmd"]>, api: Api) {
+  s.cmd = cmd;
+  if (typeof cmd.c === "string") s.used = [...s.used, cmd.c].slice(-120);
+  s.offer = [];
+  s.refused = [];
+  s.revolt = null;
+  s.phase = "command";
+  s.at = api.now;
+  // (the lamps find them on every screen; nobody has to own up)
+  s.stepped = {};
+  for (const n of cmd.nums) {
+    const id = holder(s, n);
+    if (id) s.stepped[String(n)] = id;
+  }
+}
+
+/** The numbers a king may call: whole, on the table, no two alike. */
+function numbers(s: S, raw: unknown, want: number | null): number[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: number[] = [];
+  for (const x of raw.slice(0, 3)) {
+    const n = intIn(x, 1, count(s));
+    if (n === null || n !== Number(x) || out.includes(n)) return null;
+    out.push(n);
+  }
+  return out.length && (want === null || out.length === want) ? out : null;
+}
+
+/** The order's words with their blanks, as this table says them (its own penalty can change mid-round). */
+function words(s: S, custom: boolean): T | null {
+  if (!s.cmd) return null;
+  if (s.cmd.own !== undefined) {
+    const who = ["{a}", "{b}", "{c}"].slice(0, s.cmd.nums.length);
+    return { zh: `${who.map((x) => `${x}号`).join("、")}：${s.cmd.own}`, en: `${who.length > 1 ? "Nos." : "No."} ${who.join(", ")}: ${s.cmd.own}` };
+  }
+  return commandText(orderOf(s.cmd.c), custom);
+}
+
+const called = (s: S) => (s.cmd ? s.cmd.nums.map((n) => ({ n, id: holder(s, n) })).filter((c): c is { n: number; id: string } => !!c.id) : []);
+
+const offered = (id: string, custom: boolean): KingOffer => {
+  const c = orderOf(id);
+  return { id: c.id, text: commandText(c, custom), people: c.people, heat: c.heat, toy: c.toy };
+};
 
 export const king: GameDef<S> = {
   id: "king",
   min: 3,
   init(api) {
-    const s: S = { phase: "deal", round: 1, tokens: {}, pulled: [], ready: [], king: null, cmd: null, stepped: {}, refused: [], deck: api.shuffle(range(COMMANDS.length)) };
+    const s: S = {
+      v: 2,
+      phase: "deal",
+      round: 1,
+      deal: 0,
+      at: api.now,
+      tokens: {},
+      spare: 1,
+      slots: {},
+      pulled: [],
+      ready: [],
+      king: null,
+      last: null,
+      heat: 2,
+      offer: [],
+      used: [],
+      seen: [],
+      cmd: null,
+      stepped: {},
+      refused: [],
+      revolt: null,
+      crowns: {},
+    };
     deal(s, api);
     return s;
   },
 
   act(s, pid, g, api) {
+    mend(s);
     const host = api.isHost(pid);
+    const rules = pid === s.king || host;
     switch (g.x) {
       case "pull": {
         if (s.phase !== "deal" || s.tokens[pid] === undefined || s.pulled.includes(pid)) return;
-        s.pulled.push(pid);
+        take(s, pid, intIn(g.slot, 0, count(s)));
         return;
       }
       case "ready": {
@@ -76,40 +220,65 @@ export const king: GameDef<S> = {
         crown(s, api);
         return;
       }
+      case "heat": {
+        const n = intIn(g.n, 1, 3) as Heat | null;
+        // before there's a king, the host sets it; then whoever wears the crown
+        if (n === null || n === s.heat || !rules || s.phase === "command") return;
+        s.heat = n;
+        if (s.phase === "crown") offer(s, api);
+        return;
+      }
+      case "reroll": {
+        if (s.phase !== "crown" || !rules) return;
+        offer(s, api);
+        return;
+      }
+      case "issue": {
+        if (s.phase !== "crown" || !rules) return;
+        const own = clean(g.own, KING_OWN_MAX);
+        if (own) {
+          const nums = numbers(s, g.nums, null);
+          if (nums) issue(s, { own, nums }, api);
+          return;
+        }
+        const c = typeof g.id === "string" && s.offer.includes(g.id) ? byId.get(g.id) : undefined;
+        const nums = c && numbers(s, g.nums, c.people);
+        if (c && nums) issue(s, { c: c.id, nums }, api);
+        return;
+      }
+      // the old button, and the host's when the king has wandered off: any order, any numbers
       case "command": {
-        if (s.phase !== "crown" || (pid !== s.king && !host)) return;
-        if (!s.deck.length) s.deck = api.shuffle(range(COMMANDS.length));
-        const numbers = Object.values(s.tokens).filter((x): x is number => typeof x === "number");
-        // a command that needs more numbers than the table has waits for a bigger table
-        let at = s.deck.length - 1;
-        while (at > 0 && COMMANDS[s.deck[at]].people > numbers.length) at -= 1;
-        const c = s.deck.splice(at, 1)[0] ?? 0;
-        const people = Math.min(COMMANDS[c].people, Math.max(1, numbers.length));
-        s.cmd = { c, nums: api.shuffle(numbers).slice(0, people) };
-        s.stepped = {};
-        s.refused = [];
-        s.phase = "command";
-        api.fx("card", s.king ?? undefined);
+        if (s.phase !== "crown" || !rules) return;
+        if (!s.offer.length) offer(s, api);
+        const c = byId.get(s.offer[api.int(s.offer.length)])!;
+        issue(s, { c: c.id, nums: api.shuffle(range(count(s)).map((i) => i + 1)).slice(0, c.people) }, api);
         return;
       }
       case "step": {
-        const tok = s.tokens[pid];
-        if (s.phase !== "command" || !s.cmd || typeof tok !== "number" || !s.cmd.nums.includes(tok)) return;
-        if (s.stepped[String(tok)]) return;
-        s.stepped[String(tok)] = pid;
-        api.fx("called", pid, [tok]);
+        // (a page from before 2.0: they're all out already)
         return;
       }
       case "refuse": {
-        const target = String(g.target ?? "");
-        if (s.phase !== "command" || (pid !== s.king && !host) || !api.has(target) || target === s.king) return;
-        if (s.refused.includes(target)) return;
+        const target = g.target === undefined ? pid : String(g.target);
+        if (s.phase !== "command" || (target !== pid && !rules) || !api.has(target) || s.refused.includes(target)) return;
+        // someone who was called; a king who called on himself can only laugh it off as one of them
+        if (!called(s).some((c) => c.id === target)) return;
         s.refused.push(target);
         api.penalty([target], "sip", REFUSE);
         return;
       }
+      case "revolt": {
+        const target = g.target === undefined ? pid : String(g.target);
+        if (s.phase !== "command" || (target !== pid && !rules) || !api.has(target) || s.refused.includes(target)) return;
+        if (!s.king || target === s.king || !api.has(s.king) || !called(s).some((c) => c.id === target)) return;
+        const wins = api.rand() < 0.5;
+        s.refused.push(target);
+        s.revolt = { who: target, wins, at: api.now };
+        api.penalty([wins ? s.king : target], "two", wins ? OVERTHROWN : LOST, { delay: KING_TOSS_MS });
+        return;
+      }
       case "next": {
-        if ((s.phase !== "command" && s.phase !== "crown") || (pid !== s.king && !host)) return;
+        if (s.phase === "deal" || !rules) return;
         s.round += 1;
         deal(s, api);
         return;
@@ -123,19 +292,33 @@ export const king: GameDef<S> = {
   },
 
   leave(s, pid, api) {
+    mend(s);
     if (s.king === pid) {
+      s.king = null;
       s.round += 1;
       deal(s, api);
       return;
     }
+    // before anyone's king, the crown may be in the hand that just left: a new deal
+    if (s.phase === "deal" && s.tokens[pid] === "K" && api.ids().length) {
+      deal(s, api);
+      return;
+    }
     delete s.tokens[pid];
+    delete s.slots[pid];
     s.pulled = s.pulled.filter((x) => x !== pid);
     s.ready = s.ready.filter((x) => x !== pid);
+    for (const n of Object.keys(s.stepped)) if (s.stepped[n] === pid) delete s.stepped[n];
     if (s.phase === "deal" && Object.keys(s.tokens).length && Object.keys(s.tokens).every((id) => s.ready.includes(id))) crown(s, api);
   },
 
   view(s, pid, api): KingView {
+    mend(s);
     const pulled = s.pulled.includes(pid);
+    const raw = words(s, api.customPenalty);
+    const nums = s.cmd?.nums ?? [];
+    const vars = { a: nums[0] ?? 1, b: nums[1] ?? nums[0] ?? 1, c: nums[2] ?? nums[1] ?? nums[0] ?? 1 };
+    const crowned = s.phase !== "deal";
     return {
       id: "king",
       phase: s.phase,
@@ -143,13 +326,22 @@ export const king: GameDef<S> = {
       inRound: Object.keys(s.tokens),
       ready: s.ready,
       pulledIds: s.pulled,
-      king: s.phase === "deal" ? null : s.king,
-      cmd: s.cmd ? { text: cmdText(s, api.customPenalty)!, nums: s.cmd.nums } : null,
+      king: crowned ? s.king : null,
+      cmd: raw ? { text: { zh: fill(raw.zh, vars), en: fill(raw.en, vars) }, nums, raw, ...(s.cmd!.own !== undefined ? { own: true } : { toy: orderOf(s.cmd!.c).toy }) } : null,
       stepped: s.stepped,
       refused: s.refused,
       myToken: pulled ? s.tokens[pid] ?? null : null,
       pulled,
-      count: Object.keys(s.tokens).length,
+      count: count(s),
+      deal: s.deal,
+      at: s.at,
+      slots: s.slots,
+      slips: count(s) + 1,
+      heat: s.heat,
+      offer: s.phase === "crown" && (pid === s.king || api.isHost(pid)) ? s.offer.map((id) => offered(id, api.customPenalty)) : null,
+      called: called(s),
+      revolt: s.revolt,
+      last: s.last,
     };
   },
 };
