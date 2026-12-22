@@ -1,104 +1,86 @@
 /**
- * 点给谁 (Steve on Dec 2: "点歌时写一句话、点给谁…再加一个生日模式"): under the song being asked for, who
- * it's for and a line to them, both left out if they like; a few ready lines, and the 🎂 that makes it
- * a birthday song (cake and confetti on the TV, every phone lit when it plays). Sent with the song,
- * then cleared.
+ * 点给谁 (Steve on Dec 2: "点歌时写一句话、点给谁…再加一个生日模式"), a sheet of its own since Dec 21: for a
+ * song already on the 歌单, who it's for (a tap on someone at the table, or a name), a line (ready ones
+ * or their own), and 🎂, a birthday song (cake and confetti on the TV, every phone lit).
  */
-import { Gift as GiftIcon, X } from "lucide-react";
+import { Cake, Gift as GiftIcon } from "lucide-react";
 import { useState } from "react";
+import { SeatFace } from "../../../online/People";
+import { useRoom } from "../../../online/RoomContext";
 import { GIFT } from "../../../shared/dj/types";
+import type { ReqView } from "../../../shared/protocol";
+import { useStore } from "../../../store";
+import { Button } from "../../../ui/Button";
+import { Sheet } from "../../../ui/Sheet";
+import { haptic } from "../../../lib/sfx";
+import type { G } from "./ask";
 
-export type Gift = { to: string; note: string; bday: boolean };
-export const NO_GIFT: Gift = { to: "", note: "", bday: false };
-
-/** what goes with a song asked for: only what they filled in */
-export const giftOf = (g: Gift) => ({ ...(g.to.trim() ? { to: g.to.trim() } : {}), ...(g.note.trim() ? { note: g.note.trim() } : {}), ...(g.bday ? { bday: true } : {}) });
-
-const READY: { k: string; zh: string; en: string; bday?: true }[] = [
-  { k: "🎂", zh: "生日快乐！", en: "Happy birthday!", bday: true },
-  { k: "❤️", zh: "这首送给你", en: "This one's for you" },
-  { k: "🍻", zh: "干杯！", en: "Cheers!" },
-  { k: "🎉", zh: "一起嗨起来！", en: "Let's go!" },
+const READY: { zh: string; en: string }[] = [
+  { zh: "这首送给你", en: "This one's for you" },
+  { zh: "生日快乐！", en: "Happy birthday!" },
+  { zh: "干杯！", en: "Cheers!" },
+  { zh: "一起嗨起来！", en: "Let's go!" },
+  { zh: "我爱你们", en: "Love you all" },
 ];
 
-export function GiftFields({ gift, set, zh, disabled }: { gift: Gift; set: (g: Gift) => void; zh: boolean; disabled: boolean }) {
-  const [open, setOpen] = useState(false);
-  const has = !!(gift.to.trim() || gift.note.trim() || gift.bday);
-  if (!open)
-    return has ? (
-      <span className="djk-gift-set">
-        <button type="button" className="djk-gift-sum" onClick={() => setOpen(true)} disabled={disabled}>
-          <span aria-hidden="true">{gift.bday ? "🎂" : "🎁"}</span>
-          <span className="djk-gift-sum-t">
-            {gift.to.trim() ? (zh ? `点给 ${gift.to.trim()}` : `For ${gift.to.trim()}`) : zh ? "点给大家" : "For everyone"}
-            {gift.note.trim() && <small>{gift.note.trim()}</small>}
-          </span>
-        </button>
-        <button type="button" className="djk-gift-x" aria-label={zh ? "不点给谁了" : "No dedication"} onClick={() => set(NO_GIFT)}>
-          <X size={18} aria-hidden="true" />
-        </button>
-      </span>
-    ) : (
-      <button type="button" className="djk-gift-open" onClick={() => setOpen(true)} disabled={disabled}>
-        <GiftIcon size={18} aria-hidden="true" />
-        {zh ? "点给谁、说一句（可不填）" : "Dedicate it, add a line (optional)"}
-      </button>
-    );
+export function GiftSheet({ r, g, zh, gel, close }: { r: ReqView | null; g: G; zh: boolean; gel?: string; close: () => void }) {
+  const { lang } = useStore();
   return (
-    <fieldset className="djk-gift">
-      <legend className="djk-gift-head">
-        <GiftIcon size={18} aria-hidden="true" />
-        {zh ? "点给谁" : "Dedicate it"}
-        <button type="button" className="djk-gift-done" onClick={() => setOpen(false)}>
-          {zh ? "好了" : "Done"}
-        </button>
-      </legend>
-      <input
-        className="djk-req-input"
-        type="text"
-        value={gift.to}
-        maxLength={GIFT.to}
-        placeholder={zh ? "点给谁（名字）" : "Who it's for (a name)"}
-        aria-label={zh ? "点给谁" : "Who it's for"}
-        autoComplete="off"
-        enterKeyHint="next"
-        onChange={(e) => set({ ...gift, to: e.target.value })}
-        disabled={disabled}
-      />
-      <input
-        className="djk-req-input"
-        type="text"
-        value={gift.note}
-        maxLength={GIFT.note}
-        placeholder={zh ? "说一句，电视上大字显示" : "A line, big on the TV"}
-        aria-label={zh ? "说一句" : "A line to them"}
-        autoComplete="off"
-        enterKeyHint="done"
-        onChange={(e) => set({ ...gift, note: e.target.value })}
-        disabled={disabled}
-      />
-      <span className="djk-gift-ready" role="group" aria-label={zh ? "现成的话" : "Ready lines"}>
-        {READY.map((r) => {
-          const on = r.bday ? gift.bday : gift.note === (zh ? r.zh : r.en);
+    <Sheet open={!!r} onClose={close} lang={lang} title={zh ? "点给谁" : "Dedicate it"} gel={gel}>
+      {r && <GiftForm key={r.id} r={r} g={g} zh={zh} close={close} />}
+    </Sheet>
+  );
+}
+
+function GiftForm({ r, g, zh, close }: { r: ReqView; g: G; zh: boolean; close: () => void }) {
+  const { room, me } = useRoom();
+  const [to, setTo] = useState(r.to ?? "");
+  const [note, setNote] = useState(r.note ?? "");
+  const [bday, setBday] = useState(!!r.bday);
+  const others = (room?.seats ?? []).filter((s) => s.id !== me);
+  return (
+    <form
+      className="djr-gift"
+      onSubmit={(e) => {
+        e.preventDefault();
+        haptic(15);
+        g("dress", { id: r.id, to: to.trim(), note: note.trim(), bday });
+        close();
+      }}
+    >
+      {others.length > 0 && (
+        <div className="djr-gift-who" role="group" aria-label={zh ? "桌上的人" : "People here"}>
+          {others.map((s) => (
+            <button key={s.id} type="button" aria-pressed={to === s.name} onClick={() => setTo(to === s.name ? "" : s.name)}>
+              <SeatFace seat={s} size={48} />
+              <span>{s.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <input className="djr-field" type="text" value={to} maxLength={GIFT.to} placeholder={zh ? "或者写个名字" : "Or write a name"} aria-label={zh ? "点给谁" : "Who it's for"} autoComplete="off" enterKeyHint="next" onChange={(e) => setTo(e.target.value)} />
+      <input className="djr-field" type="text" value={note} maxLength={GIFT.note} placeholder={zh ? "说一句，电视上大字显示" : "A line, big on the TV"} aria-label={zh ? "说一句" : "A line to them"} autoComplete="off" enterKeyHint="done" onChange={(e) => setNote(e.target.value)} />
+      <div className="djr-chips" role="group" aria-label={zh ? "现成的话" : "Ready lines"}>
+        {READY.map((x) => {
+          const line = zh ? x.zh : x.en;
           return (
-            <button
-              key={r.k}
-              type="button"
-              className="djk-gift-chip"
-              aria-pressed={on}
-              disabled={disabled}
-              onClick={() => {
-                const line = zh ? r.zh : r.en;
-                if (r.bday) set({ ...gift, bday: !gift.bday, note: !gift.bday && !gift.note.trim() ? line : gift.note });
-                else set({ ...gift, note: on ? "" : line });
-              }}
-            >
-              <span aria-hidden="true">{r.k}</span>
-              {r.bday ? (zh ? "生日歌" : "Birthday") : zh ? r.zh : r.en}
+            <button key={x.en} type="button" className="djr-chip" aria-pressed={note === line} onClick={() => setNote(note === line ? "" : line)}>
+              {line}
             </button>
           );
         })}
-      </span>
-    </fieldset>
+      </div>
+      <button type="button" role="switch" aria-checked={bday} className="djr-switch" onClick={() => setBday(!bday)}>
+        <Cake size={22} aria-hidden="true" />
+        <span>
+          {zh ? "这是生日歌" : "It's a birthday song"}
+          <small>{zh ? "电视上出蛋糕和彩纸，每台手机都亮" : "Cake and confetti on the TV, every phone lights up"}</small>
+        </span>
+        <i aria-hidden="true" />
+      </button>
+      <Button type="submit" tone="primary" size="lg" block icon={GiftIcon}>
+        {zh ? "就这样" : "Done"}
+      </Button>
+    </form>
   );
 }

@@ -222,10 +222,14 @@ const SEAL = (() => {
   return `${path}Z`;
 })();
 
-/** A small seal in the text's color: how many badges a shop has, on its card on home. */
-export const IconSeal = ({ size = 14 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-    <path d={SEAL} fill="currentColor" />
+/** A small seal with how many badges a shop has in its middle, on its card on home (T77: the bare seal read as a dot). */
+export const CountSeal = ({ n }: { n: number }) => (
+  <svg class="count-seal" width={24} height={24} viewBox="0 0 64 64" role="img" aria-label={t("homeBadges", { n })} focusable="false">
+    <path class="count-seal-edge" d={SEAL} />
+    <circle class="count-seal-disc" cx="32" cy="32" r="19" />
+    <text class="count-seal-n" x="32" y="42" text-anchor="middle">
+      {n}
+    </text>
   </svg>
 );
 
@@ -342,41 +346,65 @@ const BUYER_HOW: Record<BuyerBadgeId, Key> = {
 };
 export const buyerHow = (badge: BadgeView): string => t(BUYER_HOW[badge.id as BuyerBadgeId]);
 
-/** A shop's badges on its page: the ones earned, small, sideways; one tapped says what it means (nothing of the numbers). 卫生许可 has its own mark (HealthMark). */
-export function BadgeRow({ badges }: { badges: readonly BadgeView[] }) {
-  const [open, setOpen] = useState<BadgeView | null>(null);
+/** 店铺勋章 on a shop's page: the first of the ones it has earned, overlapping, and how many; tapped, each with what it's for (nothing of the numbers). 卫生许可 has its own mark (HealthMark). */
+export function BadgeStack({ badges }: { badges: readonly BadgeView[] }) {
+  const [open, setOpen] = useState(false);
   const shown = badges.filter((badge) => badge.level > 0 && badge.id !== "health");
   if (!shown.length) return null;
   return (
-    <div class="badge-row-wrap">
-      <p class="badge-row-title">{t("badgesShop")}</p>
-      <ul class="badge-row" data-scroll-row="badges">
-        {shown.map((badge, at) => (
-          <li key={badge.id} style={{ "--at": Math.min(at, 8) }}>
-            <button type="button" class="badge-mini" onClick={() => setOpen(badge)}>
-              <Medal kind="shop" badge={badge} size="sm" />
-              <span>{levelLabel("shop", badge.id, badge.level)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {open && <BadgeSheet kind="shop" badge={open} about={t("badgeAboutShop")} onClose={() => setOpen(null)} />}
-    </div>
+    <>
+      <button type="button" class="shop-chip" onClick={() => setOpen(true)}>
+        <span class="badge-chip-seals">
+          {shown.slice(0, 3).map((badge) => (
+            <Medal key={badge.id} kind="shop" badge={badge} size="xs" />
+          ))}
+        </span>
+        {t("homeBadges", { n: shown.length })}
+      </button>
+      {/* (on the body: the page's head is a layer of its own, under the row of parts and the cart) */}
+      {open && createPortal(
+        <Sheet title={t("badgesShop")} onClose={() => setOpen(false)}>
+          <ul class="badge-wall">
+            {shown.map((badge, at) => (
+              <li key={badge.id} style={{ "--at": Math.min(at, 8) }}>
+                <span class="badge-cell">
+                  <Medal kind="shop" badge={badge} />
+                  <span class="badge-name">{levelLabel("shop", badge.id, badge.level)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p class="hint">{t("badgeAboutShop")}</p>
+        </Sheet>,
+        document.body,
+      )}
+    </>
   );
 }
 
-/** 卫生许可 on a shop's page: 已登记, or 已核实 by Van Finds; tapped, what that means. */
-export function HealthMark({ level }: { level: number }) {
+/** 卫生许可 on a shop's page: 已登记, or 已核实 by Van Finds (`level` 0: permits, but no health permit among them); tapped, what that means and its permits (`children`). */
+export function HealthMark({ level, children }: { level: number; children?: ComponentChildren }) {
   const [open, setOpen] = useState(false);
-  if (level <= 0) return null;
-  const badge: BadgeView = { id: "health", level, top: 2 };
+  const badge: BadgeView = { id: "health", level: Math.max(1, level), top: 2 };
   return (
     <>
-      <button type="button" class={level >= 2 ? "health-mark health-mark-on" : "health-mark"} onClick={() => setOpen(true)}>
-        <Medal kind="shop" badge={badge} size="xs" />
-        {levelLabel("shop", "health", level)}
+      <button type="button" class={level >= 2 ? "shop-chip shop-chip-good" : "shop-chip"} onClick={() => setOpen(true)}>
+        {level > 0 && <Medal kind="shop" badge={badge} size="xs" />}
+        {t(level >= 2 ? "healthShort2" : level ? "healthShort1" : "permit")}
       </button>
-      {open && <BadgeSheet kind="shop" badge={badge} about={t(level >= 2 ? "badgeAboutHealth2" : "badgeAboutHealth1")} onClose={() => setOpen(false)} />}
+      {open && createPortal(
+        <Sheet title={t(level > 0 ? "bHealth" : "permit")} onClose={() => setOpen(false)}>
+          {level > 0 && (
+            <div class="badge-detail">
+              <Medal kind="shop" badge={badge} size="lg" />
+              <p class="badge-detail-level">{levelLabel("shop", "health", level)}</p>
+              <p class="badge-detail-about">{t(level >= 2 ? "badgeAboutHealth2" : "badgeAboutHealth1")}</p>
+            </div>
+          )}
+          {children}
+        </Sheet>,
+        document.body,
+      )}
     </>
   );
 }

@@ -1,29 +1,32 @@
-import { MessageSquareText, Send } from "lucide-react";
+import { Camera, Loader2, SendHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
 import { haptic } from "../../../lib/sfx";
 import { DANMU, DANMU_READY } from "../../../shared/dj/danmu";
 import type { DjView } from "../../../shared/protocol";
-import type { G } from "./Player";
+import type { G } from "./ask";
+import { useSendPhotos } from "./SendPhotos";
 
 /**
- * 弹幕 on a phone (Steve on Nov 13: "再加一个玩家可以发弹幕的功能，可以推荐几个弹幕表情之类的，也可以自定义"):
- * a tap on a ready one, or a line of one's own, flies across the TV with this player's face and
- * name. One a second and a half (the room takes no more); the host can turn them off.
+ * 弹幕 and 照片 on a phone, as a chat's own line (Dec 21; before, two cards with a paragraph each): a
+ * camera, a line of one's own, 发; over it the ready ones, a tap each. Everything flies across the TV
+ * with this player's face and name (Steve on Nov 13: "再加一个玩家可以发弹幕的功能，可以推荐几个弹幕表情
+ * 之类的，也可以自定义"; the photos, Dec 2). One line a second and a half; the host can turn them off.
  */
-export function DanmuPad({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
+export function Composer({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
   const [text, setText] = useState("");
   const [note, setNote] = useState<{ n: number; said: string } | null>(null);
   const last = useRef(0);
   const seq = useRef(0);
+  const pick = useRef<HTMLInputElement>(null);
   const on = v.danmuOn !== false;
   const ended = v.phase === "end";
-
   const tell = (said: string) => {
     const n = ++seq.current;
     setNote({ n, said });
-    window.setTimeout(() => setNote((x) => (x?.n === n ? null : x)), 2500);
+    window.setTimeout(() => setNote((x) => (x?.n === n ? null : x)), 2600);
   };
-  const say = (data: { p: number } | { t: string }, shown: string) => {
+  const photos = useSendPhotos(v, zh, tell);
+  const say = (data: { p: number } | { t: string }) => {
     const t = performance.now();
     if (t - last.current < DANMU.gapMs) {
       tell(zh ? "慢一点，一秒半一条" : "Easy: one every second and a half");
@@ -32,58 +35,62 @@ export function DanmuPad({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
     last.current = t;
     haptic(12);
     g("say", data);
-    tell(zh ? `发到电视了：${shown}` : `On the TV: ${shown}`);
+    tell(zh ? "飘过电视了" : "On the TV");
     return true;
   };
   const own = text.trim();
-
   return (
-    <section className="djk-danmu" aria-label={zh ? "弹幕" : "Comments on the TV"}>
-      <span className="djk-danmu-title">
-        <MessageSquareText size={22} aria-hidden="true" />
-        {zh ? "发弹幕" : "Comments on the TV"}
-      </span>
-      {!on ? (
-        <p className="djk-danmu-note">{zh ? "主人关了弹幕" : "The host turned comments off"}</p>
-      ) : (
-        <>
-          <p className="djk-danmu-note">{zh ? "点一个，或者自己写一句，从电视上飘过去，带着你的名字。" : "Tap one or write your own: it flies across the TV with your name."}</p>
-          <div className="djk-danmu-ready" role="group" aria-label={zh ? "现成的弹幕" : "Ready ones"}>
-            {DANMU_READY.map((r, i) => (
-              <button key={i} type="button" className="djk-danmu-chip" disabled={ended} onClick={() => say({ p: i }, zh ? r.zh : r.en)}>
-                {zh ? r.zh : r.en}
-              </button>
-            ))}
-          </div>
-          <form
-            className="djk-danmu-own"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (own && say({ t: own }, own)) setText("");
-            }}
-          >
-            <input
-              className="djk-danmu-input"
-              type="text"
-              value={text}
-              maxLength={DANMU.chars * 2}
-              placeholder={zh ? `自己写一句（${DANMU.chars} 个字以内）` : `Your own words (${DANMU.chars} characters at most)`}
-              aria-label={zh ? "自己写的弹幕" : "Your own comment"}
-              enterKeyHint="send"
-              autoComplete="off"
-              disabled={ended}
-              onChange={(e) => setText(Array.from(e.target.value).slice(0, DANMU.chars).join(""))}
-            />
-            <button type="submit" className="btn btn-primary" disabled={!own || ended}>
-              <Send size={18} aria-hidden="true" />
-              {zh ? "发送" : "Send"}
+    <section className="djr-say" aria-label={zh ? "发弹幕和照片" : "Lines and photos on the TV"}>
+      {on && (
+        <div className="djr-say-ready" role="group" aria-label={zh ? "现成的弹幕" : "Ready lines"}>
+          {DANMU_READY.map((r, i) => (
+            <button key={i} type="button" className="djr-chip" disabled={ended} onClick={() => say({ p: i })}>
+              {zh ? r.zh : r.en}
             </button>
-          </form>
-          <p className="djk-danmu-sent" role="status">
-            {note?.said ?? ""}
-          </p>
-        </>
+          ))}
+        </div>
       )}
+      <form
+        className="djr-say-own"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (own && say({ t: own })) setText("");
+        }}
+      >
+        <button type="button" className="djr-say-btn" onClick={() => pick.current?.click()} disabled={photos.busy || !photos.can} aria-label={zh ? "照片上电视" : "A photo on the TV"}>
+          {photos.busy ? <Loader2 className="djr-spin" size={22} aria-hidden="true" /> : <Camera size={24} aria-hidden="true" />}
+        </button>
+        <input
+          ref={pick}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            if (files.length) void photos.send(files);
+          }}
+        />
+        <input
+          className={`djr-say-in${note ? " is-said" : ""}`}
+          type="text"
+          value={text}
+          maxLength={DANMU.chars * 2}
+          placeholder={note ? note.said : on ? (zh ? "说一句，飘过电视" : "Say something on the TV") : zh ? "主人关了弹幕，照片还能发" : "Lines are off; photos still work"}
+          aria-label={zh ? "说一句，飘过电视" : "A line across the TV"}
+          enterKeyHint="send"
+          autoComplete="off"
+          disabled={ended || !on}
+          onChange={(e) => setText(Array.from(e.target.value).slice(0, DANMU.chars).join(""))}
+        />
+        <button type="submit" className="djr-say-btn is-send" disabled={!own || ended || !on} aria-label={zh ? "发送" : "Send"}>
+          <SendHorizontal size={22} aria-hidden="true" />
+        </button>
+      </form>
+      <span className="ui-visually-hidden" role="status">
+        {note?.said ?? ""}
+      </span>
     </section>
   );
 }

@@ -36,13 +36,15 @@ export async function shopOnly(request: APIRequestContext): Promise<{ slug: stri
 /** Everything the merchant sees of a group buy. */
 export const sheets = async (request: APIRequestContext, id: string) => (await (await request.get(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader) })).json()) as MyOfferPage;
 
-/** A shop's own goods, to order any day, started and opened with the sample's goods: their group buy's id. */
-export async function storeOf(request: APIRequestContext, slug: string): Promise<string> {
+/** A shop's own goods, to order any day, started and opened with the sample's goods (and so many more, 小料 1, 小料 2…: a big enough list has its best sellers and its own search): their group buy's id. */
+export async function storeOf(request: APIRequestContext, slug: string, more = 0): Promise<string> {
   const made = await request.post(`/tuan/api/my/shops/${slug}/store`, { headers: as(SESSION.leader), data: {} });
   expect(made.ok(), await made.text()).toBe(true);
   const { id } = (await made.json()) as Made;
   const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as MyOfferDoc;
-  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { ...offerDoc(Date.now() + DAY), title: doc.offer.title, open: true } });
+  const sample = offerDoc(Date.now() + DAY);
+  const extra = Array.from({ length: more }, (_, n) => ({ section: "小料", name: `小料 ${n + 1}`, price: 300, unit: "each" as const }));
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { ...sample, items: [...sample.items, ...extra], title: doc.offer.title, open: true } });
   expect(saved.ok(), await saved.text()).toBe(true);
   return id;
 }
@@ -106,7 +108,8 @@ export async function still(page: Page): Promise<void> {
  * Every button, link and field in sight is at least 44 by 44 (a choice's whole row counts for its
  * radio or its tick box), and nothing reaches past the screen's edges (but what scrolls sideways inside
  * its own strip: the section chips, this phone's orders on home, home's finds once there are more
- * than a few, demo shops, the cart's 凑单, and checkout's days to book).
+ * than a few, demo shops, the cart's 凑单, checkout's days to book, and on a shop's page its chips, its
+ * first shelf and its latest reviews).
  */
 export async function fits(page: Page, where: string): Promise<void> {
   // (sizes are measured when nothing is still moving: a stepper popping in is smaller for a moment)
@@ -121,7 +124,7 @@ export async function fits(page: Page, where: string): Promise<void> {
       if (box.width < 43.5 || box.height < 43.5) small.push(`${name(el)} ${Math.round(box.width)}×${Math.round(box.height)}`);
     }
     const wide: string[] = [];
-    const strips = ".tabs, .again, .goods-row, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .badge-row";
+    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days";
     for (const el of document.querySelectorAll("#app *")) {
       if (el.closest(strips) && !el.matches(strips)) continue;
       const box = el.getBoundingClientRect();

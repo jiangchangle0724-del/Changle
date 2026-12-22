@@ -3,8 +3,8 @@
  * their phones (toss.tsx, calls.tsx). One screen each: the stage, one card, one thing to press.
  */
 
-.dm,
-.tvd {
+/* (on the page: the bottom buttons sit outside the game's own box) */
+:root {
   --marquee: #fff1c9;
   /* the curtain's red, on paper: the words already read */
   --velvet: #9b1238;
@@ -547,7 +547,8 @@
 }
 .is-mine > .dm-tele {
   max-height: none;
-  height: min(58svh, 560px);
+  /* (all of it, the way out and the button on one screen) */
+  height: clamp(210px, 100svh - 326px, 560px);
   padding-block: 10% 40%;
   cursor: pointer;
 }

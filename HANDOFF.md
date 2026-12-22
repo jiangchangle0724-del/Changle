@@ -78,6 +78,7 @@ npx tsc --noEmit
 npx tsx tests/engine.test.ts    # every game's rules, as the rooms server runs them
 npx tsx tests/dj.test.ts        # the DJ booth's player (on a pretend audio thread) and stand-in DJ
 npx tsx tests/dj-presets.test.ts # the DJ booth's 12 style presets for Lyria
+npx tsx tests/dj-party.test.ts  # the DJ booth's phone and TV pages: the songs, the names, the colours, the crowd, the poster
 npx tsx tests/trip.test.ts
 npx tsx tests/hide.test.ts      # 藏在人群里's stand-in rules at a table
 npx tsx tests/draw.test.ts
@@ -126,10 +127,13 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
    another player's view.
 3. **Card on the board**: `site/src/games/registry.ts`, the same id in its `GameId` and an entry in
    `GAMES`: its `slug` (its address, changle.ca/g/<slug>: English words joined by `-`, never changed
-   once live), name, blurb and how-to in Chinese and English, min and max players, `gel` (its stage
-   color; the board runs in spectrum order, so place it by color), a lucide icon, `ready: true`,
-   `isNew: true`, and `solo` if one-phone play differs. `npm run build` then writes its page for
-   search engines and share cards (`site/scripts/postbuild.ts`).
+   once live), name and blurb in Chinese and English, min and max players, `gel` (its stage color),
+   `ready: true`, `isNew: true`, and `solo` if one-phone play differs. How to play goes in
+   `site/src/games/how.ts` (loaded with the card, not with the home page) and its line icon, for the
+   few places that still use one, in `site/src/games/icons.ts`. Its look is a 3D toy: model it and
+   draw its three pictures as `docs/ART.md` says, before the game shows (a missing picture is
+   remembered by phones). `npm run build` then writes its page for search engines and share cards
+   (`site/scripts/postbuild.ts`).
 4. **One-phone screen**: `site/src/games/<Name>.tsx` or `site/src/party/<id>/<Name>.tsx`; lazy-load it
    and add a `case` in `site/src/App.tsx`.
 5. **Online screen**: `Net<Name>.tsx` beside it; add a `case` in `site/src/online/games/NetGame.tsx`.
@@ -143,8 +147,8 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
 Two hooks for a game that a big screen runs (the DJ booth, `site/src/shared/dj/CONTRACTS.md`):
 `GameDef.auto` starts the game when a big screen opens a table for it, and `GameDef.screen` hears
 the game actions a big screen sends (`RoomEngine.screenAct`; a screen never acts for a seat). A
-game not ready for the board yet gets `hidden: true` in the registry: no tile anywhere (not even
-coming soon), only its own address, and a table's lobby shows it only while it is the game up.
+game not ready for the board yet gets `hidden: true` in the registry: no tile anywhere,
+only its own address, and a table's lobby shows it only while it is the game up.
 
 House rules for a game (the full set is in `site/PRODUCT.md`): Chinese and English are both
 first-class and switch mid-game; one action per screen, big targets, contrast for a dim room;

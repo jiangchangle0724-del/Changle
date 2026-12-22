@@ -278,6 +278,8 @@ export interface ShopGood {
   meal?: MealLine[];
   /** the part of the list it's in ("" for none): a shop's page shows its goods by part */
   section: string;
+  /** on its shop's page, the start of its words: a row says what it is under its price */
+  detail?: string;
   /** on its shop's page, its place among the shop's best sellers (src/engine/hot.ts): 1 for the most orders, 0 for none */
   hot?: number;
   /** cents, per unit, now: on sale, its sale's price */

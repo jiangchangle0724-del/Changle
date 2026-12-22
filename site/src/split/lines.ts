@@ -6,7 +6,7 @@
  */
 import type { Lang } from "../i18n";
 import type { Sent } from "./changes";
-import { balances, claimed, expensesOf, type Expense, type Ledger, type Settlement } from "./core";
+import { balances, claimed, expensesOf, type Expense, type Ledger, type Settlement, type Member } from "./core";
 import type { Category } from "./categories";
 import type { Person } from "./people";
 import { summaryOf, type Most } from "./summary";
@@ -27,6 +27,12 @@ const nameOf = (l: Ledger, id: string) => l.members.find((m) => m.id === id)?.na
  * lose it, and someone who joins by a link, later, hasn't said yet. It never guesses.)
  */
 export const mine = (l: Ledger, me: string | undefined) => (me && l.members.some((m) => m.id === me) ? me : undefined);
+
+/** The people in the order they sit in on every page that shows their faces: you first, then as they came in. */
+export function seated(l: Ledger, me: string | undefined): Member[] {
+  const you = mine(l, me);
+  return you ? [...l.members.filter((m) => m.id === you), ...l.members.filter((m) => m.id !== you)] : l.members;
+}
 
 /** Each kind of spending's name (categories.ts). */
 export const CATEGORY_WORD: Record<Category, Word> = { food: "catFood", groceries: "catGroceries", transport: "catTransport", lodging: "catLodging", fun: "catFun", shopping: "catShopping", other: "catOther" };

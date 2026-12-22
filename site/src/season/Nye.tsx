@@ -1,10 +1,12 @@
 import { Tv, Users } from "lucide-react";
 import { useEffect } from "react";
+import { HOW } from "../games/how";
 import { GAME_BY_ID, type GameMeta } from "../games/registry";
 import { t, type Lang } from "../i18n";
 import { setLight } from "../lib/motion";
 import { back, go, nyeNow } from "../router";
 import { usePenaltyText, useStore } from "../store";
+import { Art } from "../ui/Art";
 import { Button } from "../ui/Button";
 import { GameHeader } from "../ui/GameHeader";
 import { Countdown } from "./NyeTv";
@@ -18,11 +20,11 @@ const link = "https://changle.ca/nye?from=";
 function Pick({ game, small }: { game: GameMeta; small?: boolean }) {
   const { lang, tr, ui } = useStore();
   const { isCustom } = usePenaltyText();
-  const how = tr(isCustom && game.howCustom ? game.howCustom : game.how);
+  const how = tr((isCustom && HOW[game.id].custom) || HOW[game.id].how);
   const other = lang === "zh" ? "en" : "zh";
   return (
     <article className={`nye-pick ui-category-${game.category}`}>
-      <game.icon className="nye-icon" aria-hidden="true" strokeWidth={1.8} />
+      <Art name={game.id} className="nye-icon" />
       <h3>
         {tr(game.name)}
         {!small && <small lang={other === "zh" ? "zh-CN" : "en"}>{game.name[other]}</small>}

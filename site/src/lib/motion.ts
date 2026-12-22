@@ -34,14 +34,16 @@ export function play(el: Element | null | undefined, keyframes: Keyframe[], opti
 let currentLight = "";
 
 /**
- * Turn the room light to a color (a game's gel, or a section's tone). It glides because --light
- * is registered as a color (@property in styles/global.css); a browser without that just switches.
+ * Turn the room light to a color (a game's gel, or a section's tone). The light itself glides
+ * (.room-light in styles/global.css): --light is registered as a color there, so a browser can move
+ * between two. The page's own --light switches at once: a transition on :root made the browser work
+ * out the style of every element again on each frame of it, a third of a slow phone's time.
  */
 export function setLight(color: string, seconds = 0.9) {
   if (typeof document === "undefined" || color === currentLight) return;
   currentLight = color;
   const root = document.documentElement;
-  root.style.transition = reduced() ? "" : `--light ${seconds}s ${EASE.cross}`;
+  root.style.setProperty("--light-glide", `${reduced() ? 0 : seconds}s`);
   root.style.setProperty("--light", color);
 }
 
