@@ -1,36 +1,165 @@
 /* The tip jar (home/Tip.tsx): loaded with the pages that show it. */
-/* ---------- tip jar ---------- */
+/* (it stands clear of the title: English fills the line) */
 .tip-art {
   position: absolute;
-  top: -84px;
-  right: 44px;
+  top: -118px;
+  right: 20px;
   width: 168px;
   pointer-events: none;
 }
 .tip {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  gap: var(--space-4);
 }
 .tip-body {
-  font-size: var(--text-md);
   line-height: var(--leading);
 }
-.tip-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: var(--r-panel);
-  background: var(--dusk-2);
+/* what to do, in three small pictures joined by a line */
+.tip-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
 }
-.tip-email {
+.tip-steps::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: calc(100% / 6);
+  width: calc(100% * 2 / 3);
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: repeating-linear-gradient(90deg, var(--color-raised) 0 8px, transparent 8px 15px);
+}
+.tip-steps li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+}
+.tip-steps i {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+.tip-steps svg {
+  width: 24px;
+  height: 24px;
+}
+/* (e-Transfer stays in one piece) */
+.tip-steps span span {
+  white-space: nowrap;
+}
+.tip-steps [data-now] {
+  color: var(--color-text);
+}
+.tip-steps [data-now] i {
+  background: var(--gel);
+  color: var(--color-on-accent);
+}
+.tip-steps [data-done] i {
+  background: var(--color-success);
+  color: var(--color-on-accent);
+}
+/* the address and its button are one thing to press */
+.tip-copy {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-surface);
+  text-align: left;
+}
+.tip-copy > span {
+  display: grid;
+  gap: 2px;
+}
+.tip-copy small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.tip-copy strong {
   font-size: var(--text-lg);
   font-weight: 800;
   overflow-wrap: anywhere;
 }
-.tip-thanks {
-  color: var(--gel-amber);
-  font-weight: 800;
+.tip-copy b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 60px;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--color-on-accent);
+  font-size: var(--text-lg);
+  font-weight: 900;
 }
-
+.tip-copy b svg {
+  width: 20px;
+  height: 20px;
+}
+.tip-confetti {
+  bottom: 46px;
+  left: 50%;
+}
+.tip-next {
+  min-height: 1.5em;
+  margin-top: calc(-1 * var(--space-1));
+  color: var(--gel);
+  font-weight: 800;
+  text-align: center;
+}
+.tip-share {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.tip-share svg {
+  width: 18px;
+  height: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tip-copy {
+    transition: transform var(--dur-exit) var(--ease-out);
+  }
+  .tip-copy:active {
+    transform: scale(0.98);
+  }
+  .tip-steps i {
+    transition: background-color var(--dur-emphasis) var(--ease-out);
+  }
+  .tip-steps [data-now] i {
+    animation: tip-now calc(var(--dur-emphasis) * 4) var(--ease-out) infinite;
+  }
+}
+@keyframes tip-now {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--gel) 60%, transparent);
+  }
+  60%,
+  100% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--gel) 0%, transparent);
+  }
+}

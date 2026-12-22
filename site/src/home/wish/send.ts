@@ -1,5 +1,6 @@
 import type { Lang } from "../../i18n";
 import { api, ApiError } from "../../lib/api";
+import { copyText } from "../../lib/clipboard";
 import { reduced } from "../../lib/motion";
 import { track } from "../../lib/track";
 import type { Wish } from "../../shared/wish";
@@ -35,30 +36,9 @@ export async function shareWish(w: Wish, lang: Lang): Promise<"shared" | "copied
       if ((e as Error).name === "AbortError") return "no";
     }
   }
-  const copied = await copy(`${text}\n${url}`);
+  const copied = await copyText(`${text}\n${url}`);
   if (copied) track("share", "wish", "-");
   return copied ? "copied" : "no";
-}
-
-export async function copy(s: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(s);
-    return true;
-  } catch {
-    const t = document.createElement("textarea");
-    t.value = s;
-    t.style.cssText = "position:fixed;opacity:0";
-    document.body.appendChild(t);
-    t.select();
-    let ok = false;
-    try {
-      ok = document.execCommand("copy");
-    } catch {
-      /* nothing to copy with */
-    }
-    t.remove();
-    return ok;
-  }
 }
 
 /** A folded star goes from one place on the screen to another, in an arc, turning once. */

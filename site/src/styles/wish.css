@@ -935,9 +935,6 @@
   background: var(--color-text);
   color: var(--color-on-accent);
 }
-.perk-face .ui-art {
-  width: 168px;
-}
 
 /* ---------- a computer: the jar on the left, the wishes on the right ---------- */
 @media (min-width: 720px) {

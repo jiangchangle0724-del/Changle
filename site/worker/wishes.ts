@@ -41,6 +41,8 @@ const DAY = 24 * HOUR;
 
 // the first wishes; every one of these games is on the site now, so they count as made
 const SEEDS = ["Punchline 神回复", "Euchre 尤克牌", "Freeze Dance 木头人蹦迪", "Limbo 林波舞", "Name That Tune 猜歌名", "Post-it Note 额头便利贴", "Superlatives 最佳称号"];
+/** and where each of them is */
+const SEEDS_AT = ["punchline", "euchre", "freeze-dance", "limbo", "name-that-tune", "post-it", "superlatives"];
 
 /**
  * The site's own ideas, so there is something in the jar to choose from: they say they're ours
@@ -104,6 +106,8 @@ export function wishTables(sql: WishSql, now = Date.now()) {
     HOUSE.forEach(([kind, zh, en], i) => sql.exec(`INSERT INTO wishes (text, zh, en, kind, created_at, device) VALUES (?, ?, ?, ?, ?, 'house')`, zh, zh, en, kind, now - (HOUSE.length - i) * 60_000));
     // (the wishes from before could only be read in the language they were written in)
     sql.exec(`UPDATE wishes SET en = 'Werewolf' WHERE text = '狼人杀' AND en = ''`);
+    // (and what the first seven became couldn't be tapped)
+    SEEDS.forEach((text, i) => sql.exec(`UPDATE wishes SET made = ? WHERE device = 'seed' AND text = ? AND made = ''`, `/g/${SEEDS_AT[i]}`, text));
   });
 }
 

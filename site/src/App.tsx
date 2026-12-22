@@ -145,6 +145,9 @@ function Shell() {
   }, [short, route]);
   // changle.ca/login: the sign-in sheet over home, once
   const wantsLogin = route.kind === "home" && route.open === "login";
+  // (only an account with news needs the sheet it comes in; it stays to be closed)
+  const hadNews = useRef(false);
+  if (me?.wish) hadNews.current = true;
   const loginShown = useRef(false);
   useEffect(() => {
     if (!wantsLogin || loginShown.current) return;
@@ -330,7 +333,7 @@ function Shell() {
       }
     >
       <div className="room-light" aria-hidden="true" />
-      {me && <Suspense fallback={null}><PerkNews /></Suspense>}
+      {hadNews.current && <Suspense fallback={null}><PerkNews /></Suspense>}
       <CopyEditing />
       <main className="app" style={route.kind === "game" ? ({ ["--gel" as string]: GAME_BY_ID[route.id].gel } as React.CSSProperties) : undefined}>
         <Scene sceneKey={key}>

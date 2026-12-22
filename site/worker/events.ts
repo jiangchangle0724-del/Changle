@@ -5,7 +5,7 @@ const calendar = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver
 const events = ["visit", "start", "again", "join", "share", "pay"];
 const modes = ["one", "net", "tv", "-"];
 const sources = ["xhs", "wx", "qr", "poster", "venue", "friend", "search", "internal", "direct"];
-const paths = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t"];
+const paths = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t", "wish"];
 
 function item(e: string, i: unknown) {
   if (typeof i !== "string") return "other";

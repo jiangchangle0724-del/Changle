@@ -8,3 +8,6 @@
 # /split.html: Pages sends /split.html on to /split, and the ledger's id would be lost. (/split/api/*
 # is the 两清 Worker's own route and never reaches these files.)
 /split/* /split 200
+
+# 许愿罐: one wish's own address (/wish/<id>, as shared) gets the wish page and its preview, the same way
+/wish/* /wish 200
