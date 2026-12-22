@@ -35,7 +35,7 @@
 - `site/tests/stage.test.ts`（一起跳、抓紧了的桌上版本：引擎、在桌单里的位置、每台手机和舞台的网址）
 - `site/tests/table.test.ts`（座位、今晚的称号、名字、回桌；CI）；`site/tests/visual` 里 `table-*` 十一张截图带无障碍检查（CI，桌子是 `tables.ts` 编的）
 - `site/tests/visual/openings.spec.ts`（第一张画面和程序接手后的画面逐个部件对位置，手机竖横、小手机、电视各一遍；CI）
-- 真 iPhone 的 Safari：PR 正文写一行 `ios-look: table`，再贴 `ios-look` 标签，录下从链接进门、坐下、跟着主人转、上菜、喊话的一分钟（`scripts/ios_look/table.mjs`：别人的动作是录好的，改了协议要重录，写在文件开头）
+- 真 iPhone 的 Safari：PR 正文写一行 `ios-look: table`，再贴 `ios-look` 标签，录下从链接进门、坐下、跟着主人转、上菜、喊话的一分钟（`scripts/ios_look/table.mjs`：别人的动作是录好的，改了协议要重录，写在文件开头；`ios-look: table-fire` 录放烟花）
 - `site/scripts/net_test.py`（`lobby` `next` `lifecycle` 三段 12-22 写的，全过；真心话、我从来没有、国王、卧底几段还在找这些游戏改版前的按钮，要各自更新。四部手机一桌，全部游戏；`ORDER` 要和 `ONLINE_GAMES` 一样，加游戏时两边都加）
 - `site/scripts/watch_players_check.py`（三个玩家加一个只看的座位：瓶子停在服务器选的人上，名单和计数里没有只看的人，只看的手机显示大屏画面）
 - `site/scripts/stale_tap_check.py`（锁屏回来那一下点的按钮：桌上翻了卡就丢掉，没翻就算）
