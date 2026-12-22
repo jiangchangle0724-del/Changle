@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type Ref, type RefObject, type SyntheticEvent } from "react";
 import { EASE, reduced } from "../lib/motion";
 import "./TruthDare.css";
 
@@ -104,4 +104,23 @@ export function useKeyFocus(box: RefObject<HTMLElement | null>, moment: string) 
     }, 60);
     return () => window.clearTimeout(id);
   }, [box, moment]);
+}
+
+/**
+ * The second tap of a quick double tap must not press what has just come up under the thumb: 答完了
+ * twice would spin the bottle for the next round. For a moment after `moment` changes, taps do
+ * nothing. Goes on the whole table as onClickCapture.
+ */
+export function useNoDoubleTap(moment: string) {
+  const since = useRef(0);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) first.current = false;
+    else since.current = performance.now();
+  }, [moment]);
+  return (e: SyntheticEvent) => {
+    if (performance.now() - since.current > 320) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
 }

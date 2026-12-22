@@ -22,7 +22,7 @@ import { readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
 import { TruthPeople } from "./TruthPeople";
 import { TruthRecap } from "./TruthRecap";
-import { carryFrom, useCarry, useKeyFocus, WhoUp } from "./TruthReveal";
+import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "./TruthReveal";
 import { TruthRules } from "./TruthRules";
 import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNames, WhisperRead } from "./TruthWhisper";
@@ -525,6 +525,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   );
   const whole = useRef<HTMLDivElement>(null);
   useKeyFocus(whole, `${phase}-${showing}-${drawn}-${asked}-${flipping}-${table.spinning}`);
+  const calmly = useNoDoubleTap(`${phase}-${showing}-${drawn}-${asked}-${named}-${flipping}-${arranging}`);
   const doneWord = kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做到了" : "Done it";
 
   // each moment's buttons, always at the bottom by the thumb (the main one on the right)
@@ -636,7 +637,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       recap={<TruthRecap lang={lang} people={players.map((p) => ({ ...p, face: <Dumpling color={colorOf(p.id)} face="phew" /> }))} picked={picked} tally={tally} />}
     >
       <TruthRoom heat={heat} mood={roomMood} flash={pop} />
-      <div ref={whole} className="td" data-phase={phase} data-up={showing ? "" : undefined} data-heat={heat}>
+      <div ref={whole} onClickCapture={calmly} className="td" data-phase={phase} data-up={showing ? "" : undefined} data-heat={heat}>
         {arranging ? (
           <p className="td-top td-seat-says" role="status">
             {zh ? "按住小人，拖到 TA 真实坐的位置" : "Drag everyone to their real seat"}

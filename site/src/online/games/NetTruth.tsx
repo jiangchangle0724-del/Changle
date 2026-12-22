@@ -15,7 +15,7 @@ import { Dumpling, seatColor, type Face } from "../../games/TruthDumpling";
 import { TruthLimits, readLimits, writeLimits } from "../../games/TruthLimits";
 import { TruthOwn } from "../../games/TruthOwn";
 import { TruthRecap } from "../../games/TruthRecap";
-import { carryFrom, useCarry, useKeyFocus, WhoUp } from "../../games/TruthReveal";
+import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "../../games/TruthReveal";
 import { TruthRules } from "../../games/TruthRules";
 import { hop, seatUnder, TruthTable } from "../../games/TruthTable";
 import { WhisperCoin, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
@@ -251,6 +251,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   );
   const whole = useRef<HTMLDivElement>(null);
   useKeyFocus(whole, `${v.phase}-${showing}-${open}-${asked}-${!!coin}`);
+  const calmly = useNoDoubleTap(`${v.phase}-${showing}-${open}-${cardKey}-${asked}-${v.named}-${!!coin}`);
   const seconds = v.prompt && !secret ? durationOf(v.prompt) : null;
   const doneWord = v.kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做到了" : "Done it";
   const pass = () => {
@@ -457,7 +458,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   return (
     <NetFrame title={UI.gameTruth} rules={<TruthRules lang={lang} net />} onLeave={onLeave}>
       <TruthRoom heat={v.heat} mood={roomMood} flash={pop} />
-      <div ref={whole} className="td is-net" data-phase={v.phase} data-up={showing ? "" : undefined} data-heat={v.heat}>
+      <div ref={whole} onClickCapture={calmly} className="td is-net" data-phase={v.phase} data-up={showing ? "" : undefined} data-heat={v.heat}>
         <div className="td-top" inert={showing || undefined}>
           {isHost ? (
             <span className="lang-tab heat-tab" role="group" aria-label={ui("heat")}>
