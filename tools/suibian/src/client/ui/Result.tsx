@@ -17,7 +17,7 @@ import { api } from "../net";
 import { prefs } from "../prefs";
 import { send, serverNow, useApp } from "../store";
 import { track } from "../track";
-import { opensLabel, whenLabel } from "../when";
+import { opensLabel, whenInside, whenLabel } from "../when";
 import { Btn, Dock, Message, TableLimits, atTable, colorOf, memberName } from "./common";
 import { leads } from "./Lobby";
 import { PlaceCard } from "./PlaceCard";
@@ -64,7 +64,7 @@ export function Result({ v }: { v: RoomView; home: () => void }) {
     <Reveal key={r.winner} show={first} dish={r.tied.length > 1 ? null : win.cuisines[0] ?? p.cuisine}>
       <section class="ask center" data-reveal-move="headline">
         <h2 class="won-title">{shut ? t("winnerShut") : v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner")}</h2>
-        {shut && <p class="won-shut">{!opens ? t("winnerShutAsk") : v.at ? t("winnerShutThen", { when: whenLabel(v.at), next: opens }) : t("winnerShutNow", { when: opens })}</p>}
+        {shut && <p class="won-shut">{!opens ? t("winnerShutAsk") : v.at ? t("winnerShutThen", { when: whenInside(v.at), next: opens }) : t("winnerShutNow", { when: opens })}</p>}
       </section>
       {/* What could hurt someone comes before anything nice about the place. */}
       {v.winner?.unsafe === "severe" && <Message error>{t("winnerUnsafe")}</Message>}

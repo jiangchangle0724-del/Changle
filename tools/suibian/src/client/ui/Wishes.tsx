@@ -67,8 +67,8 @@ export function Wishes(p: {
     <div class="wishes">
       <Wish icon={Clock} say="when" ask={t("when")} label={whenLabel(p.at)} onClick={p.setAt && (() => setOpen("when"))} />
       {w && <Wish icon={MapPin} say="where" ask={t("where")} label={w.hood === "gps" ? t("nearMe") : hoodShort(w.hood)} onClick={() => setOpen("where")} />}
-      {/* On the home page the capsule before it says which area: here only that it's all of it. */}
-      {p.range && <Wish icon={rangeIcon(p.range)} say="range" ask={t("range")} label={rangeShort(p.range, w ? null : area)} full={p.range === "area" && area ? hoodShort(area) : tx(RANGES[p.range])} onClick={p.setRange && (() => setOpen("range"))} />}
+      {/* On the home page the capsule before it says which area, and an area is all of it: nothing to add. */}
+      {p.range && !(w && p.range === "area") && <Wish icon={rangeIcon(p.range)} say="range" ask={t("range")} label={rangeShort(p.range, area)} full={p.range === "area" && area ? hoodShort(area) : tx(RANGES[p.range])} onClick={p.setRange && (() => setOpen("range"))} />}
       <Wish icon={OCCASION_ICON[p.occasion][0]} say="occasion" ask={t("occasion")} label={p.occasion === "casual" ? t("occShort_casual") : tx(OCCASIONS[p.occasion])} onClick={p.setOccasion && (() => setOpen("occasion"))} />
       {p.children}
       {open === "when" && p.setAt && (

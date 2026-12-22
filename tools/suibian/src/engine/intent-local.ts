@@ -206,7 +206,13 @@ export function isFoodWord(words: string): boolean {
 
 /** Read only named choices, without a request, a key or the host computer's timezone. */
 export function readLine(text: string, now: number): Intent {
-  const line = text.trim().toLowerCase();
+  const typed = text.trim();
+  const line = typed.toLowerCase();
+  // The food goes on as it was typed: "Malaysian", not "malaysian".
+  const asTyped = (words: string | undefined) => {
+    const at = words && typed.length === line.length ? line.indexOf(words) : -1;
+    return at < 0 ? words : typed.slice(at, at + words!.length);
+  };
   const result: Intent = {};
   const foods = matches(line, FOODS).filter((n): n is Found<CuisineId[]> => n.value !== null);
   const wanted = foods.filter((n) => !REFUSED.test(line.slice(0, n.start)));
@@ -214,9 +220,9 @@ export function readLine(text: string, now: number): Intent {
   result.bans = foods.filter((n) => !wanted.includes(n)).flatMap((n) => n.value);
   // Foods said in one breath are one thing to search for, as typed; several apart are choices.
   if (wanted.length && wanted.every((n, i) => !i || JOINED.test(line.slice(wanted[i - 1].end, n.start)))) {
-    result.words = cleanWords(line.slice(wanted[0].start, wanted[wanted.length - 1].end));
+    result.words = asTyped(cleanWords(line.slice(wanted[0].start, wanted[wanted.length - 1].end)));
   } else if (!foods.length) {
-    result.words = unknownFood(line);
+    result.words = asTyped(unknownFood(line));
     if (result.words) result.likes = cuisinesNamed(result.words).filter((c) => MENU.includes(c)).slice(0, 2);
   }
 

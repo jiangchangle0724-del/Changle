@@ -362,6 +362,7 @@ export function reasonsFor(p: Place, c: ReasonContext): Reason[] {
   if ((p.rating ?? 0) >= 4.5 && (p.ratings ?? 0) >= 200) out.push("topRated");
   if (c.limits.budget > 0 && p.price !== undefined && p.price <= c.limits.budget) out.push("budget");
   const reach = reachOf(c.center, c.range);
-  if (!reach.area && travelMinutes(distanceMeters(c.center, p), reach.drive) <= 10) out.push("near");
+  // Ten minutes on foot is close by; by car it takes five to be worth saying.
+  if (!reach.area && travelMinutes(distanceMeters(c.center, p), reach.drive) <= (reach.drive ? 5 : 10)) out.push("near");
   return out.slice(0, 3);
 }

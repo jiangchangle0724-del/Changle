@@ -22,6 +22,8 @@ export interface Where {
   center: () => Center | null;
   /** The same for an area or "gps" just picked, waiting for the phone's position if that's what it takes; null: it can't be had. */
   settle: (hood: string) => Promise<Center | null>;
+  /** The area it's in, or was before "gps". */
+  area: () => Center;
   /** True when GPS was chosen and we don't have a position yet. */
   waiting: boolean;
 }
@@ -45,6 +47,8 @@ export function useWhere(say: (msg: string, error?: boolean) => void): Where {
   // someone picked an area must not switch them back.
   const chosen = useRef(hood);
   chosen.current = hood;
+  const area = useRef(hood === "gps" ? NEIGHBOURHOODS[0].en : hood);
+  if (hood !== "gps") area.current = hood;
   const asking = useRef<Promise<Center | null> | null>(null);
 
   /** Asks for the phone's position, once at a time. */
@@ -53,7 +57,7 @@ export function useWhere(say: (msg: string, error?: boolean) => void): Where {
     const missed = (why: "noLocation" | "outsideVancouver") => {
       if (chosen.current !== "gps") return null;
       say(t(why), true);
-      setHood(NEIGHBOURHOODS[0].en);
+      setHood(area.current);
       setRange("area");
       return null;
     };
@@ -105,6 +109,7 @@ export function useWhere(say: (msg: string, error?: boolean) => void): Where {
       return v === "gps" ? (gps ? Promise.resolve(gps) : locate()) : Promise.resolve(at(v));
     },
     center: () => (hood === "gps" ? gps : at(hood)),
+    area: () => at(area.current)!,
     waiting: hood === "gps" && !gps,
   };
 }

@@ -50,19 +50,11 @@ export function useDiet() {
 }
 
 export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
-  const { me } = useApp();
   const [inviting, setInviting] = useState(false);
   const lead = leads(v);
   const others = atTable(v).length - 1;
   const answered = !!v.you.limits;
 
-  // A signed-in phone with no name yet goes by its account's (it can still be changed: your own seat).
-  useEffect(() => {
-    const n = me?.user?.name?.trim().slice(0, 16);
-    if (!n || v.you.name || prefs.name) return;
-    prefs.name = n;
-    send({ t: "name", name: n });
-  }, [me?.user?.name]);
   if (v.error) return <NoLuck v={v} ask={ask} />;
   return (
     <>

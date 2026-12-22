@@ -8,9 +8,10 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { CUISINES, NO_LIMITS, OCCASIONS, RANGES, areaOf, cleanAt, intentAt, isOccasion, vancouverMs, type Center, type CuisineId, type Intent, type OccasionId, type RangeId } from "../../engine";
 import { Chopsticks, Mascot, type Face } from "../art/mascot";
+import { askedTable, draft, keepLikes, opening } from "../draft";
 import { dishName, getLang, hoodShort, t, tx, type Key } from "../i18n";
 import { laid } from "../laid";
-import { buzz, play } from "../motion";
+import { buzz, play, slide } from "../motion";
 import { api } from "../net";
 import { identity, prefs } from "../prefs";
 import { keepSession, signIn, siteSession } from "../session";
@@ -18,7 +19,9 @@ import { loadMe, toast, update, useApp } from "../store";
 import { track, typedCode } from "../track";
 import { dayLabel, timeLabel } from "../when";
 import { Btn, DemoBanner, Message, TopBar } from "./common";
-import { SayIt, askedTable, draft, keepLikes } from "./SayIt";
+import { Looking } from "./Finding";
+import { SayIt } from "./SayIt";
+import { Across } from "./Seats";
 import { SignIn } from "./SignIn";
 import { Susan, type How, type SusanHandle } from "./Susan";
 import { Wishes } from "./Wishes";
@@ -49,7 +52,7 @@ function fromLink(): { at: number | null; occasion: OccasionId } {
   return { at, occasion: isOccasion(occasion) ? occasion : "casual" };
 }
 
-export function Home({ go }: { go: (path: string) => void }) {
+export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
   const { me } = useApp();
   const link = useMemo(fromLink, []);
   /** Back from the places: what was chosen is still chosen. */
@@ -60,11 +63,15 @@ export function Home({ go }: { go: (path: string) => void }) {
   const [err, setErr] = useState(new URLSearchParams(location.search).get("login") === "failed" ? t("loginFailed") : "");
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const where = useWhere((text, error = false) => setNote(text ? { text, error } : null));
-  /** Opening a table, or looking for places. */
+  /** Opening a table, or finding out where the phone is for a line that says 附近. */
   const [busy, setBusy] = useState<"table" | "places" | null>(null);
+  /** Looking for places: the search is on screen from the tap on, before the table has even opened. */
+  const [looking, setLooking] = useState<Start | null>(null);
   const [at, setAt] = useState<number | null>(link.at ?? was?.at ?? null);
   const [occasion, setOccasion] = useState<OccasionId>(link.occasion !== "casual" ? link.occasion : (was?.occasion ?? "casual"));
   const [signing, setSigning] = useState<Key | null>(null);
+  /** The time and the occasion a line set go with that line; the ones tapped stay. */
+  const said = useRef(was?.said ?? { at: false, occasion: false });
 
   // A phone that never chose a place starts from the area it seems to be in (by its network, as the
   // server sees it; nothing is kept), instead of always Downtown.
@@ -145,22 +152,39 @@ export function Home({ go }: { go: (path: string) => void }) {
    * is asked again while it's still only mine, so changing a word doesn't use up another table.
    */
   const see = async (s: Start) => {
-    setBusy("places");
     setErr("");
+    const shown = new Promise<void>((done) =>
+      slide("forward", () => {
+        setBusy(null);
+        setLooking(s);
+        scrollTo({ top: 0, behavior: "instant" });
+        done();
+      }),
+    );
     prefs.start = { center: s.center, range: s.range };
-    draft.set({ at: s.at, occasion: s.occasion, likes: s.likes });
+    draft.set({ at: s.at, occasion: s.occasion, likes: s.likes, said: said.current });
     const { cid, key } = identity();
     const { halal, ...rest } = s;
     const limits = { ...NO_LIMITS, ...me?.card, ...(halal ? { halal: true } : {}) };
     const body = JSON.stringify({ cid, key, go: true, name: prefs.name, lang: getLang(), limits, ...rest });
+    const sit = (code: string) => {
+      opening.code = code;
+      go(`/r/${code}`, true);
+    };
     const mine = askedTable.get();
-    if (mine && (await api(`/api/rooms/${mine}/ask`, { method: "POST", body })).ok) return go(`/r/${mine}`);
-    const res = await api<{ code?: string; error?: string }>("/api/rooms", { method: "POST", body });
-    setBusy(null);
-    if (!res.ok || !res.data.code) return refused(res);
+    const again = !!mine && (await api(`/api/rooms/${mine}/ask`, { method: "POST", body })).ok;
+    const res = again ? null : await api<{ code?: string; error?: string }>("/api/rooms", { method: "POST", body });
+    await shown;
+    if (!res) return sit(mine!);
+    if (!res.ok || !res.data.code) {
+      return slide("back", () => {
+        setLooking(null);
+        refused(res);
+      });
+    }
     askedTable.set(res.data.code);
     track("start");
-    go(`/r/${res.data.code}`);
+    sit(res.data.code);
   };
 
   /** The dishes picked on the table, and what the capsules say: straight to the places. */
@@ -188,17 +212,20 @@ export function Home({ go }: { go: (path: string) => void }) {
     if (!words.length) return words;
 
     // What it doesn't say stays as the capsules have it, but the food: a line is about its own.
-    const next = { at: i.day === undefined ? at : intentAt(i, Date.now()), occasion: i.occasion ?? occasion };
+    const next = { at: i.day !== undefined ? intentAt(i, Date.now()) : said.current.at ? null : at, occasion: i.occasion ?? (said.current.occasion ? "casual" : occasion) };
+    said.current = { at: i.day !== undefined, occasion: !!i.occasion };
     setAt(next.at);
     setOccasion(next.occasion);
     if (foods.length) serve(foods.slice(0, PLATES));
     else setPicks([]);
-    const hood = i.hood ?? (i.near ? "gps" : where.hood);
+    // "走路十分钟" with no place in it is from here, like 附近.
+    const hood = i.hood ?? (i.near || i.range ? "gps" : where.hood);
     setBusy("places");
-    void where.settle(hood).then((c) => {
+    void where.settle(hood).then((here) => {
+      const c = here ?? (i.near ? null : where.area());
       if (!c) return setBusy(null);
       // A line that names how far means it; one that names an area means all of it.
-      const range = i.range ?? (i.hood ? "area" : i.near && where.hood !== "gps" ? AROUND : where.range);
+      const range = i.range ?? (i.hood || !here ? "area" : i.near && where.hood !== "gps" ? AROUND : where.range);
       where.setRange(range);
       void see({ center: c, range, likes: foods, bans: i.bans, words: i.words, halal: i.halal, ...next });
     });
@@ -224,6 +251,15 @@ export function Home({ go }: { go: (path: string) => void }) {
   const last = kept?.code && Date.now() - kept.at < 3 * 24 * 3600_000 ? kept : null;
   const askRating = last && !(me?.user && me.last?.rated) && !prefs.rated(last.code, last.name) ? last : null;
 
+  if (looking) {
+    // The table's own searching screen (Table.tsx draws the same), so nothing changes when it's there.
+    return (
+      <main class="page phase-finding">
+        <TopBar title="title" noBack step={1} />
+        <Looking liked={looking.likes} at={looking.at}><Across face="think" /></Looking>
+      </main>
+    );
+  }
   return (
     <main class="home">
       <TopBar title="title" tools />
@@ -258,7 +294,16 @@ export function Home({ go }: { go: (path: string) => void }) {
         </div>
       </section>
 
-      <Wishes at={at} setAt={setAt} where={where} range={where.range} setRange={where.setRange} occasion={occasion} setOccasion={setOccasion} note={note} />
+      <Wishes
+        at={at}
+        setAt={(v) => (said.current.at = false, setAt(v))}
+        where={where}
+        range={where.range}
+        setRange={where.setRange}
+        occasion={occasion}
+        setOccasion={(o) => (said.current.occasion = false, setOccasion(o))}
+        note={note}
+      />
       {note && <p class={`small center ${note.error ? "error-text" : "muted"}`} role="status">{note.text}</p>}
       {err && <Message error>{err}</Message>}
       <SayIt ask={say} ai={!!me?.ai} busy={busy === "places"} />
@@ -347,7 +392,7 @@ function Account({ sign }: { sign: () => void }) {
       {me?.loginEnabled && !me.user && <Btn kind="quiet" onClick={sign}>{t("signKeep")}</Btn>}
       {me?.user && (
         <>
-          <span>{t("hi", { name: me.user.name })}</span>
+          {me.user.name && <span>{t("hi", { name: me.user.name })}</span>}
           <Btn kind="quiet" onClick={() => void out()}>{t("logout")}</Btn>
           <Btn
             kind="quiet"

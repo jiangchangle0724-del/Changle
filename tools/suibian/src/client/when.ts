@@ -32,5 +32,11 @@ export function dayLabel(ms: number, now = Date.now(), full = false): string {
 /** The meal's time, or "now". `full`: with its date, for words that someone reads another day. */
 export const whenLabel = (at: number | null | undefined, now = Date.now(), full = false) => (at ? `${dayLabel(at, now, full)} ${timeLabel(at)}` : t("whenNow"));
 
+/** The same inside an English sentence: "tomorrow 11:00 a.m." */
+export function whenInside(ms: number, now = Date.now()): string {
+  const s = whenLabel(ms, now);
+  return s.startsWith(t("today")) || s.startsWith(t("tomorrow")) ? s[0].toLowerCase() + s.slice(1) : s;
+}
+
 /** When a place opens next: "11:00", "明天 11:00". */
-export const opensLabel = (ms: number, now = Date.now()) => (sameDay(vancouverDay(ms), vancouverDay(now)) ? timeLabel(ms) : whenLabel(ms, now));
+export const opensLabel = (ms: number, now = Date.now()) => (sameDay(vancouverDay(ms), vancouverDay(now)) ? timeLabel(ms) : whenInside(ms, now));

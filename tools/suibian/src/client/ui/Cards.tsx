@@ -12,8 +12,8 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RANGES, TOP_COUNT, reachOf, type RangeId } from "../../engine";
 import type { CardView, RoomView } from "../../room/protocol";
 import { Mascot } from "../art/mascot";
-import { dishName, hoodShort, t, tx } from "../i18n";
-import { buzz, fillFrom, flyTo, play } from "../motion";
+import { dishName, getLang, hoodShort, t, tx } from "../i18n";
+import { buzz, fillFrom, flyTo, play, reduced } from "../motion";
 import { radarEdge } from "../radar";
 import { send } from "../store";
 import { whenLabel } from "../when";
@@ -38,13 +38,13 @@ const isOpen = (c: CardView) => c.door !== "closed" && c.door !== "closing";
 
 /** What the table asked for, in words: the line's own ("自助烤肉"), or what round 1 liked, most first. Empty: nothing in particular. */
 export function wanting(v: RoomView): string {
-  if (v.words) return v.words;
+  if (v.words) return getLang() === "en" ? v.words[0].toUpperCase() + v.words.slice(1) : v.words;
   const liked = v.chips.filter((c) => c.likes > c.bans).sort((a, b) => b.likes - a.likes).map((c) => dishName(c.cuisine));
   return liked.slice(0, 2).join(t("listSep")) + (liked.length > 2 ? t("andMore", { n: liked.length }) : "");
 }
 
-/** Where it looked, in words: "列治文", "走路 10 分钟以内". */
-const lookedIn = (v: RoomView) => (v.range === "area" && v.area ? hoodShort(v.area) : t("withinRange", { range: tx(RANGES[v.range]) }));
+/** Where it looked, in words: "列治文", "走路 10 分钟以内"; "in Richmond", "within a 10 min walk". */
+const lookedIn = (v: RoomView) => (v.range === "any" ? t("inCity") : v.range === "area" && v.area ? t("inArea", { area: hoodShort(v.area) }) : t("withinRange", { range: tx(RANGES[v.range]) }));
 
 export function Cards({ v }: { v: RoomView }) {
   const [view, setView] = useState<View>("list");
@@ -81,7 +81,9 @@ export function Cards({ v }: { v: RoomView }) {
   const kept = (cs: CardView[]) => (openOnly ? cs.filter((c) => c.door !== "closed") : cs);
   const list = kept(main);
   const more = kept(rest);
-  const looking = others ? [...list, ...more] : list;
+  // 只看开着的, and none of what they want is: what else is open is what there is to see.
+  const unfolded = others || (openOnly && !list.length);
+  const looking = unfolded ? [...list, ...more] : list;
 
   // How many want each place: the server's count, with this phone's own answer as it is right now.
   const theirs = (id: string) => (v.heat[id] ?? 0) - (v.you.ballot.approve.includes(id) ? 1 : 0);
@@ -166,8 +168,7 @@ export function Cards({ v }: { v: RoomView }) {
   /** The rest of what's around, brought to the finger that asked for it. */
   const unfold = () => {
     setOthers(true);
-    setView("list");
-    requestAnimationFrame(() => document.querySelector(".others")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    requestAnimationFrame(() => document.querySelector(".others")?.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }));
   };
   const listed = {
     matched: v.match, heat, occasion: v.occasion, veto, action: votes, order,
@@ -186,7 +187,7 @@ export function Cards({ v }: { v: RoomView }) {
         />
       </section>
       <Filters v={v} order={order} setOrder={setOrder} openOnly={openOnly} setOpenOnly={setOpenOnly} />
-      <Outlook v={v} wanted={wanted} main={main} open={rest.filter(isOpen).length} hidden={openOnly && !list.length ? main.length : 0} showClosed={() => setOpenOnly(false)} unfold={unfold} />
+      <Outlook v={v} wanted={wanted} main={main} open={rest.filter(isOpen).length} hidden={openOnly && !list.length ? main.length : 0} setOpenOnly={setOpenOnly} />
       {!looking.length ? null : view === "swipe" ? (
         <SwipeDeck
           key={`${v.round}-${v.batch}-${openOnly}-${others}-${v.at ?? 0}`}
@@ -216,10 +217,10 @@ export function Cards({ v }: { v: RoomView }) {
           />
           {more.length > 0 && (
             <section class="others">
-              {others ? <h2>{t("othersTitle")}</h2> : (
-                <button type="button" class="btn wide press others-show" onClick={() => setOthers(true)}>{t("othersShow", { n: more.length })}<ChevronDown aria-hidden="true" /></button>
+              {unfolded ? <h2>{t("othersTitle")}</h2> : (
+                <button type="button" class="btn wide press others-show" onClick={unfold}>{t("othersShow", { n: more.length })}<ChevronDown aria-hidden="true" /></button>
               )}
-              {others && <RankedList {...listed} cards={more} top={0} foot={<Count list={rest} overBudget={v.overBudget} />} />}
+              {unfolded && <RankedList {...listed} cards={more} top={0} foot={<Count list={rest} overBudget={v.overBudget} />} />}
             </section>
           )}
         </>
@@ -301,7 +302,7 @@ function Count({ list, overBudget }: { list: CardView[]; overBudget: number }) {
  * When the list isn't what they hoped: all of it closed then, none of it inside, or none at all. It says
  * so in a line, with the next thing to tap: another time, what's still open, further away.
  */
-function Outlook({ v, wanted, main, open, hidden, showClosed, unfold }: {
+function Outlook({ v, wanted, main, open, hidden, setOpenOnly }: {
   v: RoomView;
   wanted: CardView[];
   /** The list: what was wanted, or everything. */
@@ -310,8 +311,7 @@ function Outlook({ v, wanted, main, open, hidden, showClosed, unfold }: {
   open: number;
   /** Closed places the switch has taken away, when nothing is left. */
   hidden: number;
-  showClosed: () => void;
-  unfold: () => void;
+  setOpenOnly: (on: boolean) => void;
 }) {
   const [further, setFurther] = useState(false);
   const lead = leads(v);
@@ -322,14 +322,14 @@ function Outlook({ v, wanted, main, open, hidden, showClosed, unfold }: {
       <div class="outlook-words">
         <b>{title}</b>
         {hint && <p class="small">{hint}</p>}
-        <div class="outlook-act">{act}</div>
       </div>
+      <div class="outlook-act">{act}</div>
       {further && <RangeSheet v={v} close={() => setFurther(false)} />}
     </div>
   );
-  const seeOpen = open > 0 && <button type="button" class="wish press see-open" onClick={unfold}><DoorOpen aria-hidden="true" /><span>{t("othersOpen", { n: open })}</span></button>;
+  const seeOpen = open > 0 && <button type="button" class="wish press see-open" onClick={() => setOpenOnly(true)}><DoorOpen aria-hidden="true" /><span>{t("othersOpen", { n: open })}</span></button>;
   const look = lead && v.searchesLeft > 0 && v.range !== "any" && <button type="button" class="wish press look-further" onClick={() => setFurther(true)}><span>{t("lookFurther")}</span></button>;
-  if (hidden) return line(t("openNone"), null, <><button type="button" class="wish press" onClick={showClosed}><span>{t("openNoneShow", { n: hidden })}</span></button>{seeOpen}</>);
+  if (hidden) return line(what ? t("openNone", { what }) : t("openNoneAny"), null, <button type="button" class="wish press" onClick={() => setOpenOnly(false)}><span>{t("openNoneShow", { n: hidden })}</span></button>);
   if (what && !wanted.length && main.length) return line(t("noneFound", { what, where: lookedIn(v) }), t("noneHint"), look);
   if (main.length && !main.some(isOpen)) {
     return line(what ? t(v.at ? "allShutThen" : "allShut", { what }) : t(v.at ? "allShutAnyThen" : "allShutAny"), t("shutHint"), <>
