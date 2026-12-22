@@ -60,7 +60,7 @@ export function WishSheet({
           <span>{whose(w, lang)}</span>
           {!w.house && <span>{ago(w.at, lang)}</span>}
         </p>
-        {w.held && <p className="wish-sheet-note">{W.held[lang]}</p>}
+        {w.held && <p className="wish-sheet-note">{(w.mine ? W.held : W.heldOwner)[lang]}</p>}
         {(w.desc || w.rules) && (
           <div className="wish-sheet-more">
             {w.desc && <p>{w.desc}</p>}

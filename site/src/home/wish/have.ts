@@ -1,34 +1,32 @@
-import { GAME_BY_ID, type GameId } from "../../games/registry";
+import { GAME_BY_ID, GAMES, type GameId } from "../../games/registry";
 import type { Lang } from "../../i18n";
 
 /**
- * What the site has already, by the names people call it: someone writing "数字炸弹" or "分账" should
- * hear that it's here before they wish for it. Games by their id; everything else says where it is.
+ * What the site has already, by the names people call it: someone writing "大富翁" or "分账" should
+ * hear that it's here before they wish for it. A game goes by its own two names without being listed
+ * here; these are what else it's called. Everything else says where it is.
  */
 type Thing = { art: string; name: Record<Lang, string>; href: string; game: boolean };
-const GAMES: Partial<Record<GameId, string>> = {
-  truth: "真心话|大冒险|truth or dare",
-  rogue: "流氓十三张|十三张|rogue thirteen",
-  trip: "到此一游|大富翁|been there",
-  superlatives: "最佳称号|谁最可能|most likely to|superlatives",
-  king: "国王游戏|king's game|kings game|king game",
-  drama: "戏精|即兴表演|演短剧|drama queens|improv",
+const ALSO: Partial<Record<GameId, string>> = {
+  truth: "真心话|大冒险",
+  rogue: "十三张",
+  trip: "大富翁",
+  superlatives: "谁最可能|most likely to",
+  king: "kings game|king game",
+  drama: "戏精|即兴表演|演短剧|improv",
   postit: "额头|便利贴|猜我是谁|我是谁|who am i|post-it|post it",
   limbo: "林波|limbo",
-  prompts: "我从来没有|从来没有过|never have i ever",
+  prompts: "从来没有过",
   euchre: "尤克牌|尤克里牌|euchre",
-  dice: "七八九|seven eight nine",
-  freeze: "木头人|freeze dance",
-  wheel: "命运转盘|大转盘|幸运转盘|wheel of fate|spin the wheel",
-  undercover: "卧底|undercover",
-  straightface: "一本正经|憋笑|不许笑|谁先笑|in all seriousness|straight face|don't laugh|try not to laugh",
-  tune: "猜歌|听歌猜|name that tune|guess the song",
-  punchline: "神回复|punchline",
-  draw: "你画我猜|画画猜|我画你猜|draw and guess|draw & guess",
+  freeze: "木头人",
+  wheel: "大转盘|幸运转盘|spin the wheel",
+  undercover: "卧底",
+  straightface: "憋笑|不许笑|谁先笑|straight face|don't laugh|try not to laugh",
+  tune: "猜歌|听歌猜|guess the song",
+  draw: "画画猜|我画你猜|draw & guess",
   dj: "打碟|dj",
-  hide: "藏在人群|躲猫猫|捉迷藏|hide and seek|hide in the crowd",
-  dance: "一起跳|跟着跳|体感跳舞|dance along|dancing game",
-  hangon: "抓紧了|hang on",
+  hide: "藏在人群|躲猫猫|捉迷藏|hide and seek",
+  dance: "跟着跳|体感跳舞|dancing game",
 };
 const tool = (art: string, zh: string, en: string, href: string): Thing => ({ art, name: { zh, en }, href, game: false });
 const TOOLS: [string, Thing][] = [
@@ -52,10 +50,8 @@ const names = (list: string, s: string) =>
 export function already(text: string): Thing | null {
   const s = plain(text);
   if (s.trim().length < 2) return null;
-  for (const [id, list] of Object.entries(GAMES) as [GameId, string][]) {
-    const g = GAME_BY_ID[id];
-    if (g && !g.hidden && names(list, s)) return { art: id, name: g.name, href: `/g/${g.slug}`, game: true };
-  }
+  for (const g of GAMES)
+    if (g.ready && !g.hidden && names([plain(g.name.zh), plain(g.name.en), ALSO[g.id]].filter(Boolean).join("|"), s)) return { art: g.id, name: g.name, href: `/g/${g.slug}`, game: true };
   for (const [list, thing] of TOOLS) if (names(list, s)) return thing;
   return null;
 }

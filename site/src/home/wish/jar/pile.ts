@@ -136,9 +136,11 @@ export class Pile {
     this.wake();
   }
 
-  /** `dt` seconds on. True while anything moves. */
-  step(dt: number): boolean {
+  /** `dt` seconds on (stage.ts gives it sixtieths). True while anything moves. */
+  step(dt = 1 / 60): boolean {
     if (this.asleep) return false;
+    // (speeds are read off the distance gone: no time at all would make them endless)
+    if (!(dt > 0.001)) return true;
     const h = Math.min(dt, 1 / 30) / STEPS;
     this.calm += h * STEPS;
     for (let s = 0; s < STEPS; s++) this.sub(h);
@@ -148,6 +150,7 @@ export class Pile {
       let far = 0;
       for (let k = 0; k < this.n * 3; k++) far = Math.max(far, Math.abs(this.x[k] - this.last[k]));
       this.last.set(this.x);
+      if (!(far < 50)) this.rescue();
       this.quiet = far < 0.006 && !this.finger.on ? this.quiet + 1 : 0;
       if (this.quiet > 1) {
         this.v.fill(0, 0, this.n * 3);
@@ -157,6 +160,19 @@ export class Pile {
       }
     }
     return true;
+  }
+
+  /** (should a star ever get nowhere that can be worked out: in at the top again) */
+  private rescue() {
+    for (let i = 0; i < this.n; i++) {
+      if ([...this.x.subarray(i * 3, i * 3 + 3), ...this.q.subarray(i * 4, i * 4 + 4)].every((c) => Math.abs(c) < 50)) continue;
+      // (each a little to its own side, and turned its own way: one exactly on another would balance there)
+      this.x.set([0.1 * Math.cos(i * 2.4), 0.1 * Math.sin(i * 2.4), MOUTH.z + 0.3 + i * 0.25], i * 3);
+      this.v.set([0, 0, -1], i * 3);
+      this.spin.set([0, 0, 0], i * 3);
+      this.q.set([Math.sin(i), 0, 0, Math.cos(i)], i * 4);
+      this.entering[i] = 1;
+    }
   }
 
   private sub(h: number) {
@@ -516,12 +532,13 @@ export class Pile {
     return [r * Math.cos(a), r * Math.sin(a), MOUTH.z + size + k * size * 1.7];
   }
 
-  /** drop them in and let them lie, all at once, before anyone looks */
-  settle(rnd: () => number, seconds = 6) {
+  /** drop them in and let them lie, all at once, before anyone looks (`most`: 1 only lets what lies there close up) */
+  settle(rnd: () => number, seconds = 6, most = 3) {
     const hit = this.onHit;
     this.onHit = null;
+    this.frames = 0;
     // (a tap on the table twice, as you would, so none hang in the neck)
-    for (let taps = 0; taps < 3; taps++) {
+    for (let taps = 0; taps < most; taps++) {
       if (taps) this.knock(1.1, 0, rnd);
       for (let t = 0; t < seconds && !this.asleep; t += 1 / 60) this.step(1 / 60);
     }

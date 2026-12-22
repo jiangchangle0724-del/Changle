@@ -6,14 +6,38 @@ import { track } from "../../lib/track";
 import type { Wish } from "../../shared/wish";
 import { fill, said, W } from "./words";
 
+/**
+ * This phone's secret for the wishes it makes: with it they can be taken back, or put on an account.
+ * (The phone's id can't do that: everyone at a table with you gets to know it, online/phone.ts.)
+ */
+const KEY = "changle.wishkey";
+let made = "";
+function key(): string {
+  try {
+    const kept = localStorage.getItem(KEY);
+    if (kept) return kept;
+  } catch {
+    /* it lasts as long as the page */
+  }
+  if (!made) {
+    made = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    try {
+      localStorage.setItem(KEY, made);
+    } catch {
+      /* the same */
+    }
+  }
+  return made;
+}
+
 /** What the page asks of the server (worker/wishes.ts), and how it says that something didn't work. */
 export const fetchWishes = (all: boolean, signal?: AbortSignal) => api<{ wishes: Wish[] }>(`/wishes${all ? "?all=1" : ""}`, { signal }).then((d) => d.wishes);
-export const sendWish = (w: { text: string; desc: string; name: string; paper: number }) => api<{ wish: Wish; same?: boolean }>("/wishes", { body: w });
+export const sendWish = (w: { text: string; desc: string; name: string; paper: number }) => api<{ wish: Wish; same?: boolean }>("/wishes", { body: { ...w, key: key() } });
 export const sendVote = (id: number, up: boolean) => api<{ votes: number; voted: boolean }>(`/wishes/${id}/vote`, { body: { up } });
-export const tellMe = (id: number, on: boolean) => api<{ wish: Wish }>(`/wishes/${id}/mail`, { body: { on } }).then((d) => d.wish);
-export const claimWishes = () => api<{ ids: number[] }>("/wishes/claim", { method: "POST" });
+export const tellMe = (id: number, on: boolean) => api<{ wish: Wish }>(`/wishes/${id}/mail`, { body: { on, key: key() } }).then((d) => d.wish);
+export const claimWishes = () => api<{ ids: number[] }>("/wishes/claim", { body: { key: key() } });
 export const seenNews = (id: number) => api(`/wishes/${id}/told`, { method: "POST" });
-export const takeOut = (id: number) => api(`/wishes/${id}`, { method: "DELETE" });
+export const takeOut = (id: number) => api(`/wishes/${id}`, { method: "DELETE", body: { key: key() } });
 export const changeWish = (id: number, b: { status?: Wish["status"]; made?: string; hide?: boolean; held?: boolean; kind?: Wish["kind"] }) => api(`/wishes/${id}`, { method: "PUT", body: b });
 
 export function sorry(e: unknown, lang: Lang): string {

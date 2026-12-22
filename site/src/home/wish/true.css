@@ -30,10 +30,21 @@
   left: 50%;
 }
 .true-lead {
+  color: var(--color-text-2);
+  font-weight: 700;
+  line-height: var(--leading);
+}
+.true-lead span {
+  display: block;
+  color: var(--color-text);
   font-size: var(--text-lg);
   font-weight: 800;
   line-height: 1.4;
   text-wrap: balance;
+}
+/* (its glow would be cut off at the sheet's edges) */
+.true .btn {
+  box-shadow: none;
 }
 .true-gift {
   display: grid;

@@ -252,14 +252,18 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
         )}
         {more && (
           <div className="write-extra">
-            <label className="field">
-              <span className="field-label">{W.detail[lang]}</span>
-              <textarea rows={3} value={desc} maxLength={WISH_MORE * 2} placeholder={W.detailHint[lang]} onChange={(e) => edit({ desc: cut(e.target.value, WISH_MORE) })} />
+            <label className="field-label" htmlFor="wish-more">
+              {W.detail[lang]}
             </label>
-            <label className="field">
-              <span className="field-label">{W.name[lang]}</span>
-              <input value={name} maxLength={WISH_NAME} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
+            <div className="field">
+              <textarea id="wish-more" rows={3} value={desc} maxLength={WISH_MORE * 2} placeholder={W.detailHint[lang]} onChange={(e) => edit({ desc: cut(e.target.value, WISH_MORE) })} />
+            </div>
+            <label className="field-label" htmlFor="wish-name">
+              {W.name[lang]}
             </label>
+            <div className="field">
+              <input id="wish-name" value={name} maxLength={WISH_NAME} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
+            </div>
           </div>
         )}
         <div className="write-send">

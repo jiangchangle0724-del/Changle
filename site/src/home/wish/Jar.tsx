@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { art } from "../../lib/art";
 import { haptic } from "../../lib/homeAudio";
 import { reduced } from "../../lib/motion";
@@ -12,6 +12,8 @@ const MOODS: Mood[] = ["idle", "blink", "left", "wave", "cheer", "dizzy", "wow",
 export type JarHandle = {
   /** bring out this star, or any but `not`; gives which one it is */
   take: (id?: number | null, not?: number | null) => number | null;
+  /** the same for the one somebody came for, once the others have come down */
+  arrive: (id: number) => void;
   /** put back what is out */
   home: () => void;
   /** a new star falls in, from this place on the screen */
@@ -52,6 +54,8 @@ export const Jar = forwardRef<
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<JarStage | null>(null);
   const [plain, setPlain] = useState(false);
+  /** the star is in the hand: its button stays, though its paper has folded away */
+  const [held, setHeld] = useState(false);
   const [mood, setMood] = useState<Mood>("idle");
   const moodEnds = useRef(0);
   const says = useRef({ onOut, onOff, onIn, onShaken });
@@ -84,6 +88,7 @@ export const Jar = forwardRef<
         feel("dizzy", 1600);
         says.current.onShaken();
       },
+      dark: () => setPlain(true),
     });
     stage.current = s;
     setPlain(!s.alive);
@@ -118,11 +123,8 @@ export const Jar = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      take: (id, not) => {
-        const got = stage.current?.take(id, not) ?? null;
-        if (stage.current && !stage.current.alive && got !== null) says.current.onOut(got);
-        return got;
-      },
+      take: (id, not) => stage.current?.take(id, not) ?? null,
+      arrive: (id) => stage.current?.arrive(id),
       home: () => stage.current?.home(),
       drop: (star, from) => {
         stage.current?.drop(star, from);
@@ -172,7 +174,7 @@ export const Jar = forwardRef<
       if (e.button) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       press.current = { x: e.clientX, y: e.clientY, moved: false, star: stage.current?.star(e.clientX, e.clientY) ?? null };
-      stage.current?.press(e.clientX, e.clientY);
+      stage.current?.press(e.clientX, e.clientY, e.timeStamp);
       haptic(4);
       if (performance.now() > moodEnds.current) feel("left", 900);
     },
@@ -180,13 +182,13 @@ export const Jar = forwardRef<
       const p = press.current;
       if (!p) return;
       if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 9) p.moved = true;
-      if (p.moved) stage.current?.draw(e.clientX, e.clientY);
+      if (p.moved) stage.current?.draw(e.clientX, e.clientY, e.timeStamp);
     },
-    onPointerUp: () => {
+    onPointerUp: (e: React.PointerEvent) => {
       const p = press.current;
       press.current = null;
       if (!p) return;
-      stage.current?.lift(p.moved);
+      stage.current?.lift(p.moved, e.timeStamp);
       // (a stroke isn't a tap: the click that follows it is let go)
       tapped.current = p.moved ? undefined : p.star;
       if (p.moved) window.setTimeout(() => (tapped.current = undefined), 60);
@@ -222,22 +224,24 @@ export const Jar = forwardRef<
       if (!h) return;
       if (!h.moved && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 7) {
         h.moved = true;
-        stage.current?.grab(e.clientX, e.clientY);
+        if (stage.current?.grab(e.clientX, e.clientY, e.timeStamp)) setHeld(true);
       }
-      if (h.moved) stage.current?.carry(e.clientX, e.clientY);
+      if (h.moved) stage.current?.carry(e.clientX, e.clientY, e.timeStamp);
     },
-    onPointerUp: () => {
+    onPointerUp: (e: React.PointerEvent) => {
       const h = hold.current;
       hold.current = null;
+      setHeld(false);
       if (h?.moved) {
-        stage.current?.letGo();
+        stage.current?.letGo(e.timeStamp);
         skip.current = true;
         window.setTimeout(() => (skip.current = false), 60);
       }
     },
-    onPointerCancel: () => {
-      if (hold.current?.moved) stage.current?.letGo();
+    onPointerCancel: (e: React.PointerEvent) => {
+      if (hold.current?.moved) stage.current?.letGo(e.timeStamp);
       hold.current = null;
+      setHeld(false);
     },
     onClick: () => {
       if (skip.current) return;
@@ -252,6 +256,7 @@ export const Jar = forwardRef<
       {plain && !stars?.length && <img className="jar-scene" src={`${PICTURES}/front.webp`} alt="" width={1296} height={956} draggable={false} />}
       <span className="jar-shade" aria-hidden="true" />
       <canvas className="jar-stars" ref={canvas} aria-hidden="true" />
+      {plain && out !== null && <span className="star-pic jar-star-pic" style={{ ["--n" as string]: stars?.find((s) => s.id === out)?.paper ?? 0 } as CSSProperties} aria-hidden="true" />}
       <span className="jar-motes" aria-hidden="true">
         <i />
         <i />
@@ -261,7 +266,7 @@ export const Jar = forwardRef<
       </span>
       <img className="jar-mascot" data-mood={mood} src={art("mascot", mood)} alt="" width={300} height={300} decoding="sync" draggable={false} />
       <button type="button" className="jar-glass" aria-label={label} {...glass} />
-      {out !== null && <button type="button" className="jar-star" aria-label={backLabel} {...star} />}
+      {(out !== null || held) && <button type="button" className="jar-star" aria-label={backLabel} {...star} />}
       {children}
     </div>
   );

@@ -108,7 +108,8 @@ export function parse(pathname: string, search = ""): Route {
   if (p === "/") return { kind: "home", tab: "party" };
   if ((m = /^\/(nye|cny)(\/tv)?$/.exec(p))) return { kind: m[1] as "nye" | "cny", tv: !!m[2] };
   if (p === "/tools" || p === "/wish") return { kind: "home", tab: p.slice(1) as HomeTab };
-  if ((m = /^\/wish\/([1-9]\d{0,8})$/.exec(p))) return { kind: "home", tab: "wish", wish: Number(m[1]) };
+  // (a full stop a chat took for part of the link does no harm; one that has no number is the jar)
+  if ((m = /^\/wish\/([1-9]\d{0,8})?/.exec(p))) return { kind: "home", tab: "wish", ...(m[1] ? { wish: Number(m[1]) } : {}) };
   if (p === "/tools/finance") {
     const h = new URLSearchParams(search).get("handoff");
     // (kept in the address while the page is up, so that it is still there after a sheet closes; only what could be a nonce is kept)

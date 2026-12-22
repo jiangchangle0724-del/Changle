@@ -168,6 +168,16 @@
 .jar-star:active {
   cursor: grabbing;
 }
+/* the star that is out, where the phone can't draw a live one */
+.jar-star-pic {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: calc(var(--u) * -34);
+  width: calc(var(--u) * 150);
+  margin-left: calc(var(--u) * -75);
+  pointer-events: none;
+}
 /* light that rises out of the jar */
 .jar-motes {
   position: absolute;
@@ -283,8 +293,14 @@
   font-weight: 700;
   text-align: left;
 }
+.slip-by > * {
+  overflow: hidden;
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .slip-by b {
-  padding: 0 var(--space-2);
+  padding: 2px var(--space-3);
   border-radius: var(--r-pill);
   background: var(--night);
   color: var(--paper);
@@ -334,6 +350,7 @@
 
 /* ---------- 我也想要 ---------- */
 .want {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -393,6 +410,12 @@
   gap: var(--space-2);
   max-width: 420px;
   margin: calc(var(--u, 1px) * -6) auto 0;
+}
+/* (room for its words on the narrowest phones) */
+@media (max-width: 350px) {
+  .wish-go .pick-side {
+    width: 58px;
+  }
 }
 .wish-tilt {
   position: absolute;
@@ -759,9 +782,8 @@
   width: 18px;
   height: 18px;
 }
-.write-extra {
-  display: grid;
-  gap: var(--space-3);
+.write-extra .field + .field-label {
+  margin-top: var(--space-3);
 }
 /* the way out stays in sight however much is written */
 .write-send {
@@ -787,7 +809,6 @@
 .wish-sheet-by {
   display: flex;
   gap: var(--space-3);
-  margin-top: calc(-1 * var(--space-2));
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -931,6 +952,9 @@
   font-size: var(--text-sm);
   font-weight: 700;
 }
+.wish-owner .field-label {
+  margin: var(--space-1) 0 calc(-1 * var(--space-1));
+}
 .wish-owner-steps [aria-pressed="true"] {
   background: var(--color-text);
   color: var(--color-on-accent);
@@ -968,8 +992,12 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .wish-hero {
     display: grid;
-    grid-template: 1fr auto / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template: 1fr 1fr / minmax(0, 1fr) minmax(0, 1fr);
     column-gap: var(--space-6);
+  }
+  /* (the light goes on past the first third of the screen, where styles/landscape.css would cut it off) */
+  .room-light:has(~ .app .wish) {
+    height: auto;
   }
   .jar {
     --u: min((50vw - 40px) / 390, (100dvh - 84px) / 414);
@@ -991,6 +1019,9 @@
   .slip {
     width: min(48vw, 320px);
     margin-left: calc(min(48vw, 320px) / -2);
+  }
+  .wish-go .pick-side {
+    width: 60px;
   }
 }
 

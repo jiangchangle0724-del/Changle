@@ -315,4 +315,30 @@ ok("two ways of asking for the same thing are found alike, two different things 
   for (const [m, p] of [["GET", "/wishes/1"], ["POST", "/wishes/x"], ["POST", "/wishes/1/nope"], ["PUT", "/wishes"], ["PUT", "/wishes/99999"]]) assert.ok(j.call(BOSS, m, p, {}).status >= 400, `${m} ${p}`);
   ok("hidden by the owner and put back; its writer can take it out until it's being built");
 }
+
+// ---- somebody who only knows a phone's id ----
+{
+  const j = jar();
+  const KEY = "a1".repeat(20);
+  const { wish } = j.call(ANN, "POST", "/wishes", { text: "桌上冰球", key: KEY }).json as { wish: Wish };
+  // (a table tells everyone everyone's phone id: that alone takes nothing, neither back nor onto an account)
+  const thief = phone("phone-ann", "uthiefffffff");
+  assert.equal(j.call(ANN, "DELETE", `/wishes/${wish.id}`).status, 403);
+  assert.equal(j.call(ANN, "DELETE", `/wishes/${wish.id}`, { key: "b2".repeat(20) }).status, 403);
+  assert.deepEqual(j.call(thief, "POST", "/wishes/claim", { key: "b2".repeat(20) }).json, { ids: [] });
+  assert.equal(j.call(thief, "POST", `/wishes/${wish.id}/mail`, { on: true }).status, 403);
+  assert.ok(!JSON.stringify([j.list(ANN), j.list(BOSS, true)]).includes(KEY), "the secret never comes back out");
+  assert.deepEqual(j.call(phone("phone-ann", "uannaaaaaaaa"), "POST", "/wishes/claim", { key: KEY }).json, { ids: [wish.id] });
+  assert.equal(j.call(ANN, "DELETE", `/wishes/${wish.id}`, { key: KEY }).status, 200);
+  // the site's own ideas are nobody's phone's
+  for (const device of ["house", "seed"]) {
+    const x = phone(device, "uthiefffffff");
+    assert.ok(!j.list(x).some((w) => w.mine), device);
+    assert.deepEqual(j.call(x, "POST", "/wishes/claim").json, { error: "no-device" });
+    const id = j.list(BEN).find((w) => (device === "house" ? w.house : w.status === "done"))!.id;
+    assert.equal(j.call(x, "DELETE", `/wishes/${id}`).status, 403);
+    assert.equal(j.call(x, "POST", `/wishes/${id}/mail`, { on: true }).status, 403);
+  }
+  ok("a phone's id opens nothing: taking a wish back or claiming it needs that phone's own secret");
+}
 console.log(`${n} passed`);

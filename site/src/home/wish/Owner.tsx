@@ -40,9 +40,12 @@ export function Owner({ wish: w, lang, onChanged, onClose }: { wish: Wish; lang:
           </button>
         ))}
       </div>
-      <label className="field">
-        <span className="field-label">{zh ? "做成了哪一个（点「能玩了」之前填）" : "What it became (before you mark it live)"}</span>
+      <label className="field-label" htmlFor="wish-made">
+        {zh ? "做成了哪一个（点「能玩了」之前选好）" : "What it became (choose before you mark it live)"}
+      </label>
+      <div className="field">
         <select
+          id="wish-made"
           value={made}
           onChange={(e) => {
             setMade(e.target.value);
@@ -62,7 +65,7 @@ export function Owner({ wish: w, lang, onChanged, onClose }: { wish: Wish; lang:
             </option>
           ))}
         </select>
-      </label>
+      </div>
       <Button tone="quiet" block busy={busy} onClick={() => void change({ hide: !w.hidden }, !w.hidden)}>
         {w.hidden ? (zh ? "放回罐子里" : "Put it back in the jar") : zh ? "藏起来（随时能放回来）" : "Hide it (you can undo this)"}
       </Button>

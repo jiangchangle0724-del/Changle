@@ -1,0 +1,138 @@
+/*
+ * 许愿罐's jar (src/home/wish): the heap of stars comes to rest and stays in the glass whatever is done to
+ * it, at any speed the phone draws; a wish for something the site has already is met with it (every game
+ * goes by its own names); the words on the paper get the size they fit in.
+ *   npx tsx tests/wish-jar.test.ts
+ */
+import assert from "node:assert/strict";
+import { GAMES } from "../src/games/registry";
+import { already, gameAt } from "../src/home/wish/have";
+import { PAPERS } from "../src/home/wish/jar/papers";
+import { anyTurn, MOST, Pile, sizeFor } from "../src/home/wish/jar/pile";
+import { FLOOR, MOUTH, offPicture, onPicture, widthAt } from "../src/home/wish/jar/shape";
+import { STARTS, W } from "../src/home/wish/words";
+import { WISH_PAPERS, wishProblem } from "../src/shared/wish";
+
+let n = 0;
+const ok = (what: string) => console.log(`ok   ${++n}. ${what}`);
+/** the same "random" numbers every run */
+const seeded = (seed: number) => () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+
+function jarful(count: number, seed: number) {
+  const rnd = seeded(seed);
+  const p = new Pile();
+  const size = sizeFor(count);
+  for (let k = 0; k < count; k++) p.add(k, size * (0.85 + rnd() * 0.3), Pile.above(k, size, rnd), anyTurn(rnd));
+  return { p, rnd };
+}
+const outside = (p: Pile) => {
+  let far = 0;
+  for (let i = 0; i < p.n; i++) {
+    const [x, y, z] = p.x.subarray(i * 3, i * 3 + 3);
+    if (!(z >= FLOOR && z <= MOUTH.z && Math.hypot(x, y) <= widthAt(z))) far++;
+  }
+  return far;
+};
+/** how long until it sleeps, in seconds */
+function rest(p: Pile, most: number, dt = 1 / 60) {
+  let t = 0;
+  while (!p.asleep && t < most) {
+    p.step(dt);
+    t += dt;
+  }
+  return t;
+}
+
+for (const count of [1, 2, 5, 12, 27, 48, MOST])
+  for (let seed = 1; seed <= 4; seed++) {
+    const { p, rnd } = jarful(count, seed * 97 + count);
+    assert.ok(rest(p, 9) < 8, `${count} stars (seed ${seed}) come to rest`);
+    assert.equal(outside(p), 0, `${count} stars (seed ${seed}) all lie in the jar`);
+    // shaken as hard as a phone can be, a dozen times running
+    for (let k = 0; k < 12; k++) {
+      p.knock(5, k % 2 ? 1 : -1, rnd);
+      for (let f = 0; f < 14; f++) p.step();
+      assert.equal(outside(p), 0, `${count} stars (seed ${seed}): shaken, none gets out`);
+    }
+    assert.ok(rest(p, 9) < 8, `${count} stars (seed ${seed}) lie down again`);
+  }
+ok(`1 to ${MOST} stars come to rest in the jar, and no shaking gets one out`);
+
+{
+  const { p, rnd } = jarful(27, 5);
+  p.settle(rnd);
+  assert.ok(p.asleep && !outside(p));
+  // a finger goes in and stirs, the phone is tilted, one is taken, one falls in
+  Object.assign(p.finger, { x: 0.1, y: -0.3, z: 0.3, r: 0.17, on: true });
+  p.wake();
+  for (let f = 0; f < 40; f++) {
+    p.stir(f % 20 < 10 ? 1.4 : -1.4);
+    p.step();
+  }
+  p.finger.on = false;
+  p.down[0] = 0.5;
+  p.down[2] = -Math.sqrt(0.75);
+  p.wake();
+  for (let f = 0; f < 90; f++) p.step();
+  assert.equal(outside(p), 0, "stirred and tilted, all are in it");
+  p.down[0] = 0;
+  p.down[2] = -1;
+  const gone = p.who[3];
+  p.remove(3);
+  assert.equal(p.at(gone), -1);
+  assert.equal(new Set(p.who.subarray(0, p.n)).size, 26, "one out: the others are who they were");
+  p.add(gone, 0.2, [0.2, 0.1, 2.6], [0, 0, 0, 1], [0, 0, -2.4]);
+  assert.ok(rest(p, 9) < 8);
+  assert.equal(outside(p), 0, "and one more falls in");
+  ok("stirred, tilted, one out, one in: the heap takes it");
+}
+
+{
+  // whatever the screen does: no time gone (two frames in one), a hair, a long wait
+  for (const dt of [0, 1e-7, 1 / 240, 1 / 90, 1 / 30, 3, Number.NaN]) {
+    const { p, rnd } = jarful(27, 8);
+    for (let f = 0; f < 200; f++) p.step(dt);
+    p.knock(4, 1, rnd);
+    for (let f = 0; f < 30; f++) p.step(f % 3 ? 1 / 60 : dt);
+    assert.ok([...p.x.subarray(0, p.n * 3), ...p.q.subarray(0, p.n * 4)].every(Number.isFinite), `steps of ${dt}s`);
+    assert.ok(rest(p, 12) < 11 && !outside(p), `after steps of ${dt}s they lie in the jar`);
+  }
+  const { p } = jarful(12, 3);
+  rest(p, 9);
+  p.x[7] = Number.NaN;
+  p.q[21] = Number.POSITIVE_INFINITY;
+  p.wake();
+  assert.ok(rest(p, 9) < 8 && !outside(p), "a star that got lost comes in at the top again");
+  ok("no step, however short or long, sends a star nowhere");
+}
+
+{
+  for (const [x, y] of [[0, 0.27], [-0.4, 0.6], [0.5, 0.9]] as const) {
+    const o = onPicture(...offPicture(x, y, 5.25));
+    assert.ok(Math.abs(o.x - x) < 1e-6 && Math.abs(o.y - y) < 1e-6 && Math.abs(o.depth - 5.25) < 1e-6);
+  }
+  ok("where a finger is on the picture is where the star goes");
+}
+
+{
+  assert.equal(PAPERS.length, WISH_PAPERS);
+  const open = GAMES.filter((g) => g.ready && !g.hidden);
+  for (const g of open)
+    for (const name of [g.name.zh, g.name.en]) {
+      const got = already(`想玩${name}`);
+      assert.equal(got?.href, `/g/${g.slug}`, `"${name}" is a game we have (src/home/wish/have.ts lists the names each goes by)`);
+      assert.equal(gameAt(`/g/${g.slug}`), g.id);
+    }
+  for (const s of ["狼人杀", "掼蛋", "adjust the volume", "a quiz about dogs", "桌上冰球", ""]) assert.equal(already(s), null, s);
+  assert.equal(already("能不能加个分账的")?.href, "/split");
+  assert.equal(gameAt("/tools"), null);
+  ok(`all ${open.length} games are known by both their names; what we don't have isn't claimed`);
+}
+
+{
+  for (const [k, t] of [...Object.entries(W), ...STARTS.map((s, i) => [`start ${i}`, s] as const)]) assert.ok(t.zh.trim() && t.en.trim() && t.zh !== t.en, `${k} is in both languages`);
+  // (a start, sent as it is, is a wish)
+  for (const s of STARTS) for (const t of [s.zh, s.en]) assert.equal(wishProblem(t), null, t);
+  ok("every word on the page is in both languages, and every start makes a wish");
+}
+console.log(`${n} passed`);

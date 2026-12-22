@@ -77,9 +77,10 @@ export function Slip({ wish, open, lang, onMore, onWant, onClose }: { wish: Wish
     // out of the star, and back into it
     const star = { transform: "translateY(-34%) scale(0.88)", opacity: 0.4 };
     runs.push(root.current.animate(shut ? [{ transform: "none", opacity: 1 }, star] : [star, { transform: "none", opacity: 1, offset: 0.7 }, { transform: "none", opacity: 1 }], { duration: ms, easing: shut ? "ease-in" : "cubic-bezier(0.16, 1, 0.3, 1)", fill: "both" }));
+    // (another star may have come out, or this one left, in the moment between the end and here)
     runs[runs.length - 1].onfinish = () => {
-      if (shut) setShown(null);
-      else setWay("flat");
+      if (!shut) setWay((w) => (w === "opening" ? "flat" : w));
+      else if (last.current === null) setShown(null);
       runs.forEach((r) => r.cancel());
     };
     return () => runs.forEach((r) => r.cancel());
@@ -94,8 +95,7 @@ export function Slip({ wish, open, lang, onMore, onWant, onClose }: { wish: Wish
         {text}
       </span>
       <span className="slip-by">
-        {whose(w, lang)}
-        {w.status !== "new" && <b>{W[w.status === "done" ? "done" : "planned"][lang]}</b>}
+        {w.status === "new" ? <i>{whose(w, lang)}</i> : <b>{W[w.status === "done" ? "done" : "planned"][lang]}</b>}
       </span>
     </>
   );
@@ -141,12 +141,17 @@ export function WantButton({ wish: w, lang, onWant, small }: { wish: Wish; lang:
       type="button"
       className={small ? "want is-small" : "want"}
       aria-pressed={w.voted}
-      aria-label={small ? `${W.want[lang]}: ${said(w, lang)} (${w.votes})` : undefined}
       onClick={() => onWant(w)}
       style={small ? ({ ["--paper" as string]: PAPERS[paper(w)] } as CSSProperties) : undefined}
     >
       <Star aria-hidden="true" key={String(w.voted)} />
-      {!small && <span>{(w.voted ? W.wanted : W.want)[lang]}</span>}
+      {small ? (
+        <span className="ui-visually-hidden">
+          {W.want[lang]}: {said(w, lang)}
+        </span>
+      ) : (
+        <span>{(w.voted ? W.wanted : W.want)[lang]}</span>
+      )}
       {(w.votes > 0 || small) && (
         <b key={w.votes}>{w.votes}</b>
       )}

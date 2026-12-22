@@ -72,11 +72,14 @@ function Wishes({ first }: { first?: number }) {
 
   /* ---------------- the wishes ---------------- */
 
+  /** goes up with everything this phone changes: a list asked for before that is out of date when it comes */
+  const changes = useRef(0);
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      const before = changes.current;
       try {
         const list = await fetchWishes(admin, signal);
-        if (signal?.aborted) return;
+        if (signal?.aborted || (before !== changes.current && now.current.length)) return;
         setWishes(list);
         // (the order is set when the list arrives, not by a vote: a wish that jumped as you voted left a quick second tap on someone else's)
         setOrder((was) => {
@@ -115,7 +118,10 @@ function Wishes({ first }: { first?: number }) {
     };
   }, [load]);
 
-  const patch = (id: number, d: Partial<Wish>) => setWishes((l) => l && l.map((w) => (w.id === id ? { ...w, ...d } : w)));
+  const patch = (id: number, d: Partial<Wish>) => {
+    changes.current++;
+    setWishes((l) => l && l.map((w) => (w.id === id ? { ...w, ...d } : w)));
+  };
 
   // what is in the jar: everything still to be made (yours, then the sixty most wanted)
   const inJar = useMemo(
@@ -133,6 +139,7 @@ function Wishes({ first }: { first?: number }) {
 
   const last = useRef<number | null>(null);
   const take = (id: number | null) => {
+    if (failed) return void load();
     if (inJar && !inJar.length) return write();
     const got = jar.current?.take(id, last.current) ?? null;
     if (got === null) return;
@@ -157,16 +164,24 @@ function Wishes({ first }: { first?: number }) {
   };
 
   // arrived by a link to one wish: once the stars have come down, it comes out
-  const arrived = useRef(false);
+  const arrived = useRef(!first);
   useEffect(() => {
-    if (!first || !wishes || arrived.current) return;
+    if (!first || !wishes) return;
+    if (arrived.current) {
+      // (a sheet closed over an address the page has moved on from since)
+      if (first !== out) readdress(out === null ? "/wish" : `/wish/${out}`);
+      return;
+    }
     arrived.current = true;
     const w = wishes.find((x) => x.id === first && !x.hidden);
     if (!w) {
       toast(W.notHere[lang]);
       readdress("/wish");
-    } else if (w.status === "done") setDetail(w.id);
-    else window.setTimeout(() => take(w.id), reduced() ? 0 : 1300);
+    } else if (!inJar?.some((x) => x.id === w.id)) setDetail(w.id); // (it came true, or it waits for the owner, or sixty others are wanted more)
+    else {
+      last.current = w.id;
+      jar.current?.arrive(w.id);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first, wishes]);
 
@@ -216,6 +231,7 @@ function Wishes({ first }: { first?: number }) {
     landing.current = { id: r.wish.id, same: r.same };
     const to = jar.current?.mouth();
     if (to) await flyStar(paper(r.wish), from, to);
+    changes.current++;
     // (one that was there already is lit, not dropped in again)
     const there = now.current.some((w) => w.id === r.wish.id);
     if (!there) jar.current?.drop(starOf(r.wish), to);
@@ -267,9 +283,9 @@ function Wishes({ first }: { first?: number }) {
   const remove = async (w: Wish) => {
     try {
       await takeOut(w.id);
+      changes.current++;
       setDetail(null);
       setAfter(null);
-      if (out === w.id) jar.current?.home();
       setWishes((l) => l && l.filter((x) => x.id !== w.id));
       toast(W.gone[lang]);
     } catch (e) {
@@ -353,7 +369,7 @@ function Wishes({ first }: { first?: number }) {
       <section className="wish-hero" aria-label={heading}>
         <div className="wish-words">
           <h2 className="wish-title">{heading}</h2>
-          <p className="wish-sub">{W.sub[lang]}</p>
+          <p className="wish-sub">{W[failed ? "offline" : "sub"][lang]}</p>
         </div>
         <Jar
           ref={jar}
@@ -370,6 +386,10 @@ function Wishes({ first }: { first?: number }) {
         >
           <Slip wish={w} open={!!w} lang={lang} onMore={() => w && open(w)} onWant={want} onClose={putBack} />
         </Jar>
+        {/* (what is on the paper, for someone who can't see it open) */}
+        <p className="ui-visually-hidden" aria-live="polite">
+          {w ? `${said(w, lang)} ${whose(w, lang)}` : ""}
+        </p>
         <div className="wish-go">
           <button
             type="button"

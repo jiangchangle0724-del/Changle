@@ -20,7 +20,10 @@ export function TrueSheet({ wish, lang, onClose, children }: { wish: Pick<Wish, 
             <Art name={toy ?? "wish"} set="hero" eager />
             <Confetti className="true-confetti" n={22} />
           </span>
-          <p className="true-lead">{fill(W.trueBody[lang], { w: said(wish, lang) })}</p>
+          <p className="true-lead">
+            <span>{fill(W.trueName[lang], { w: said(wish, lang) })}</span>
+            {W.trueBody[lang]}
+          </p>
           {wish.made && (
             <a className="btn btn-primary btn-lg btn-block" href={wish.made} onClick={onClose}>
               <Sparkles size={18} aria-hidden="true" />

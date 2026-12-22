@@ -33,6 +33,8 @@ export type JarSays = {
   touch(paper: number, hard: number): void;
   /** the phone was shaken, and has stopped */
   shaken(): void;
+  /** the phone has stopped drawing it, for good: show the picture of a jar instead */
+  dark(): void;
 };
 
 type Flyer = {
@@ -47,7 +49,8 @@ type Flyer = {
   /** how it was turned when it set off, and how it is now */
   from: Turn;
   now: Turn;
-  phase: "rise" | "hover" | "held" | "home";
+  /** ("gone": its wish isn't in the jar any more, so it flies away) */
+  phase: "rise" | "hover" | "held" | "home" | "gone";
   /** seconds in this phase */
   t: number;
   /** has it said it's out, since it last set off? */
@@ -61,15 +64,25 @@ const HOVER = { y: 0.27, depth: 5.25, size: 0.285 };
 const ABOVE: V3 = [0, 0, 1.74];
 /** a star whose foot is this high shows above the lip: it is drawn in front of the glass from here on */
 const CLEAR = 1.17;
+/** a star that hangs there this long (seconds) has stopped bobbing: nothing is drawn until something happens */
+const REST = 16;
 /** the small ones' numbers start here */
 const LITTLE = 1_000_000;
 const FEW = 30;
+
+const isOut = (f: Flyer) => f.phase !== "home" && f.phase !== "gone";
 
 const lights = PAPERS.map(asLight);
 /** the same star every time for the same number: 0 to 1 */
 const chance = (id: number) => {
   const s = Math.sin(id * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
+};
+
+/** where nothing is seen to fall, the heap lies the same way every time */
+const steady = () => {
+  let s = 1222;
+  return () => ((s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296);
 };
 
 /** the heap as it lay when the page was left, so it lies like that when you come back (this visit) */
@@ -82,9 +95,14 @@ export class JarStage {
   private stars = new Map<number, JarStar>();
   /** on their way: what falls in, and when */
   private queue: { who: number; at: number }[] = [];
+  /** the one somebody came for: it comes last, and stays out */
+  private due: { id: number; at: number } | null = null;
   private flash = new Map<number, number>();
   private seen = new Float32Array(MOST * 4);
   private raf = 0;
+  private busy = false;
+  /** seconds the heap is behind */
+  private owed = 0;
   private then = 0;
   private clock = 0;
   private lamp = 0;
@@ -94,7 +112,11 @@ export class JarStage {
   private wide = 1;
   private slow = 0;
   private dots = 2.5;
-  private readonly still = reduced();
+  /** nothing moves by itself: asked for in the phone's settings, or there is nothing to draw it with */
+  private still = reduced();
+  private readonly rnd = this.still ? steady() : Math.random;
+  private odd = false;
+  private gaveUp = 0;
   private filled = false;
   private grabbed: { dx: number; dy: number; track: { x: number; y: number; t: number }[] } | null = null;
   private stroke: { x: number; t: number; speed: number } | null = null;
@@ -106,6 +128,7 @@ export class JarStage {
     private says: JarSays,
   ) {
     this.view = JarView.on(canvas);
+    if (!this.view) this.still = true;
     this.pile.onHit = ({ i, speed }) => {
       if (speed > 0.7) this.says.touch(this.paperOf(this.pile.who[i]), Math.min(1, (speed - 0.5) / 4));
     };
@@ -123,8 +146,18 @@ export class JarStage {
     e.preventDefault();
     cancelAnimationFrame(this.raf);
     this.raf = 0;
+    window.clearTimeout(this.gaveUp);
+    // (it comes back by itself, as a rule; a page in the background gets it back when it's looked at)
+    this.gaveUp = window.setTimeout(() => {
+      if (document.visibilityState === "hidden" || !this.view) return;
+      this.view = null;
+      this.still = true;
+      this.home();
+      this.says.dark();
+    }, 4000);
   };
   private found = () => {
+    window.clearTimeout(this.gaveUp);
     this.view?.again();
     this.go();
   };
@@ -134,6 +167,7 @@ export class JarStage {
 
   free() {
     cancelAnimationFrame(this.raf);
+    window.clearTimeout(this.gaveUp);
     this.keep();
     this.listen(false);
     this.canvas.removeEventListener("webglcontextlost", this.lost);
@@ -188,6 +222,15 @@ export class JarStage {
     const { pile } = this;
     const base = sizeFor(this.stars.size);
     const all = this.wanted();
+    // (one that was taken out of the list while it was out flies away)
+    for (const f of this.flyers) {
+      if (this.stars.has(f.id)) continue;
+      if (f.said) this.says.off(f.id);
+      f.said = false;
+      f.phase = "gone";
+      f.t = 0;
+    }
+    if (this.still) this.flyers = this.flyers.filter((f) => f.phase !== "gone");
     const out = new Set(this.flyers.map((f) => f.id));
     for (let i = pile.n - 1; i >= 0; i--) if (!all.includes(pile.who[i])) pile.remove(i);
     for (let i = 0; i < pile.n; i++) {
@@ -197,7 +240,7 @@ export class JarStage {
         pile.wake();
       }
     }
-    const waiting = new Set(this.queue.map((q) => q.who));
+    const waiting = new Set([...this.queue.map((q) => q.who), this.due?.id]);
     const fresh = all.filter((who) => pile.at(who) < 0 && !out.has(who) && !waiting.has(who));
     if (!this.filled) {
       if (!all.length) return this.go();
@@ -207,16 +250,17 @@ export class JarStage {
         fresh.forEach((who, k) => {
           const at = old?.get(who);
           const size = this.sizeOf(who, base);
-          pile.add(who, size, at ? [at[0], at[1], at[2]] : Pile.above(k, size, Math.random), at ? [at[3], at[4], at[5], at[6]] : anyTurn(Math.random));
+          pile.add(who, size, at ? [at[0], at[1], at[2]] : Pile.above(k, size, this.rnd), at ? [at[3], at[4], at[5], at[6]] : anyTurn(this.rnd));
         });
-        if (!old) pile.settle(Math.random);
+        if (!old) pile.settle(this.rnd);
         pile.bury();
         this.lamp = this.light();
         return this.go();
       }
     }
-    // (the big ones first, the small ones over them)
-    fresh.forEach((who, k) => this.queue.push({ who, at: this.clock + (this.still ? 0 : 0.15 + k * 0.075) }));
+    // (the big ones first, the small ones over them; however many there are, it's soon over)
+    const gap = Math.min(0.075, 1.7 / fresh.length);
+    fresh.forEach((who, k) => this.queue.push({ who, at: this.clock + (this.still ? 0 : 0.15 + k * gap) }));
     this.go();
   }
 
@@ -240,7 +284,7 @@ export class JarStage {
 
   /** the star that is out, or on its way */
   get outside(): number | null {
-    const f = this.flyers.find((x) => x.phase !== "home");
+    const f = this.flyers.find(isOut);
     return f ? f.id : null;
   }
 
@@ -248,32 +292,45 @@ export class JarStage {
   take(id?: number | null, not?: number | null): number | null {
     const { pile } = this;
     const was = this.outside;
-    if (id != null && id === was) return id;
-    let i = id == null ? -1 : pile.at(id);
+    this.due = null;
     if (id == null) {
-      const big = Array.from({ length: pile.n }, (_, k) => k).filter((k) => pile.who[k] < LITTLE && pile.who[k] !== not && pile.who[k] !== was);
+      const could = (k: number) => k < LITTLE && k !== not && k !== was;
+      const lying = Array.from({ length: pile.n }, (_, k) => pile.who[k]).filter(could);
+      // (nothing has landed yet: one of those on their way)
+      const any = lying.length ? lying : this.queue.map((q) => q.who).filter(could);
       // (whatever is out comes round again only when there's nothing else)
-      if (!big.length) return was;
-      i = big[Math.floor(Math.random() * big.length)];
+      if (!any.length) return was;
+      id = any[Math.floor(Math.random() * any.length)];
     }
+    if (id === was) return id;
+    const i = pile.at(id);
     if (i < 0) {
-      // still falling in, or not here: put it straight over the jar
-      if (id == null || !this.stars.has(id)) return null;
+      if (!this.stars.has(id)) return null;
+      // on its way in: it stops over the jar instead
       this.queue = this.queue.filter((q) => q.who !== id);
       this.home();
-      this.launch(id, sizeFor(this.stars.size), [ABOVE[0], ABOVE[1], ABOVE[2]], [0, 0, 0, 1]);
+      this.launch(id, this.sizeOf(id, sizeFor(this.stars.size)), offPicture(0, -this.over - 0.3, HOVER.depth), anyTurn(Math.random));
       return id;
     }
-    const who = pile.who[i];
+    const who = id;
     const at: V3 = [pile.x[i * 3], pile.x[i * 3 + 1], pile.x[i * 3 + 2]];
     const turn = [...pile.q.subarray(i * 4, i * 4 + 4)] as Turn;
     const size = pile.size[i];
     this.home();
     pile.remove(pile.at(who));
     // the others jump as it goes
-    if (!this.still) pile.knock(0.9);
+    if (this.still) pile.settle(this.rnd, 4, 1);
+    else pile.knock(0.9);
     this.launch(who, size, at, turn);
     return who;
+  }
+
+  /** Someone followed a link to this one: once the others have come down, it comes last and stays out. */
+  arrive(id: number) {
+    if (this.still || !this.queue.length) return void this.take(id);
+    this.queue = this.queue.filter((q) => q.who !== id);
+    this.due = { id, at: (this.queue.at(-1)?.at ?? this.clock) + 0.5 };
+    this.go();
   }
 
   private launch(id: number, small: number, p: V3, from: Turn) {
@@ -290,7 +347,7 @@ export class JarStage {
   /** Put whatever is out back in. */
   home() {
     for (const f of this.flyers) {
-      if (f.phase === "home") continue;
+      if (!isOut(f)) continue;
       if (f.said) this.says.off(f.id);
       f.said = false;
       f.phase = "home";
@@ -309,8 +366,8 @@ export class JarStage {
     const c = at ? this.point(at.x, at.y) : { x: 0, y: -this.over };
     const p = offPicture(c.x, c.y, HOVER.depth);
     if (this.still) {
-      this.pile.add(star.id, small, [0, 0, 1.1], anyTurn(Math.random));
-      this.pile.settle(Math.random, 2);
+      this.pile.add(star.id, small, [0, 0, 1.1], anyTurn(this.rnd));
+      this.pile.settle(this.rnd, 4, 1);
       this.says.in(star.id);
       return this.go();
     }
@@ -336,20 +393,25 @@ export class JarStage {
   private land(f: Flyer) {
     const i = this.pile.add(f.id, f.small, this.still ? [0, 0, 1.05] : [f.p[0] * 0.5, f.p[1] * 0.5, f.p[2]], f.now, [0, 0, -2.6]);
     if (i >= 0 && !this.still) this.pile.spin.set([5 - 10 * Math.random(), 4 - 8 * Math.random(), 6 - 12 * Math.random()], i * 3);
-    if (this.still) this.pile.settle(Math.random, 2);
+    if (this.still) this.pile.settle(this.rnd, 4, 1);
     this.says.in(f.id);
   }
 
   private fly(f: Flyer, dt: number) {
     f.t += dt;
     const up = f.phase !== "home";
+    // (how much it still bobs and sways)
+    const lively = f.phase === "hover" ? Math.max(0, Math.min(1, (REST - f.t) / 3)) : 1;
     let to: V3 = ABOVE;
     let w = 15;
     let damp = 1;
     if (f.phase === "rise" && f.p[2] - f.size * 0.9 < CLEAR) w = 13;
-    else if (up) {
+    else if (f.phase === "gone") {
+      to = offPicture(0.3, -this.over - 0.7, HOVER.depth);
+      w = 4;
+    } else if (up) {
       // (it bobs as it hangs there)
-      const bob = f.phase === "hover" ? Math.sin(f.t * 1.9) * 0.022 : 0;
+      const bob = f.phase === "hover" ? Math.sin(f.t * 1.9) * 0.022 * lively : 0;
       to = offPicture(0, HOVER.y + bob, HOVER.depth);
       w = 9.5;
       damp = 0.74;
@@ -365,18 +427,20 @@ export class JarStage {
     if (up) {
       const k = Math.min(1, f.t / 0.95);
       const e = f.phase === "rise" || f.phase === "hover" ? 1 - (1 - k) ** 3 : 1;
-      const sway = Math.max(-0.5, Math.min(0.5, -f.v[0] * 0.16)) + Math.sin(f.t * 1.3 + 1) * 0.07;
+      const sway = Math.max(-0.5, Math.min(0.5, -f.v[0] * 0.16)) + Math.sin(f.t * 1.3 + 1) * 0.07 * lively;
       const want = then(facing(f.p[1], f.p[2], f.lean * 0.6 + sway), about(2, (1 - e) * Math.PI * 2));
       f.now = f.phase === "rise" ? between(f.from, want, Math.min(1, f.t / 0.5)) : want;
     } else f.now = then(about(0, -dt * 7), f.now);
-    if (f.phase === "rise") {
-      const [, y] = [0, onPicture(...f.p).y];
-      if (!f.said && f.t > 0.34 && Math.abs(y - HOVER.y) < 0.12) this.say(f);
-      if (f.t > 1.1) {
-        f.phase = "hover";
-        f.t = 1.1;
-      }
+    // (its paper opens as it gets there: up from the jar, or back from wherever a finger let it go)
+    if (!f.said && (f.phase === "hover" || (f.phase === "rise" && f.t > 0.34))) {
+      const o = onPicture(...f.p);
+      if (Math.hypot(o.x, o.y - HOVER.y) < 0.12) this.say(f);
     }
+    if (f.phase === "rise" && f.t > 1.1) {
+      f.phase = "hover";
+      f.t = 1.1;
+    }
+    if (f.phase === "gone" && f.t > 1.2) return false;
     if (f.phase === "home" && ((Math.hypot(f.p[0], f.p[1]) < 0.14 && f.p[2] - f.small > CLEAR - 0.1) || f.t > 0.7)) {
       this.land(f);
       return false;
@@ -408,10 +472,12 @@ export class JarStage {
     return best !== null && best >= LITTLE ? Math.floor((best - LITTLE) / 100) : best;
   }
 
+  // (`t`: when the finger was there, by the event itself: a busy phone hands them over late)
+
   /** a finger on the glass: the stars behind it move over */
-  press(clientX: number, clientY: number) {
+  press(clientX: number, clientY: number, t: number) {
     this.touchAt(clientX, clientY);
-    this.stroke = { x: clientX, t: performance.now(), speed: 0 };
+    this.stroke = { x: clientX, t, speed: 0 };
   }
 
   private touchAt(clientX: number, clientY: number) {
@@ -431,22 +497,21 @@ export class JarStage {
   }
 
   /** it moves across: they go round with it */
-  draw(clientX: number, clientY: number) {
+  draw(clientX: number, clientY: number, t: number) {
     if (!this.stroke || this.still) return;
     this.touchAt(clientX, clientY);
-    const now = performance.now();
-    const dt = Math.max(8, now - this.stroke.t);
+    const dt = Math.max(8, t - this.stroke.t);
     const speed = (clientX - this.stroke.x) / this.unit / (dt / 1000);
-    this.stroke = { x: clientX, t: now, speed: this.stroke.speed * 0.6 + speed * 0.4 };
+    this.stroke = { x: clientX, t, speed: this.stroke.speed * 0.6 + speed * 0.4 };
     this.pile.stir(Math.max(-1.4, Math.min(1.4, speed * 0.16)));
   }
 
   /** it lets go: a flick throws them */
-  lift(thrown: boolean) {
+  lift(thrown: boolean, t = 0) {
     this.pile.finger.on = false;
     const s = this.stroke;
     this.stroke = null;
-    if (thrown && s && Math.abs(s.speed) > 1.6 && performance.now() - s.t < 90) this.knock(Math.min(3.4, Math.abs(s.speed) * 0.55), Math.sign(s.speed));
+    if (thrown && s && Math.abs(s.speed) > 1.6 && t - s.t < 90) this.knock(Math.min(3.4, Math.abs(s.speed) * 0.55), Math.sign(s.speed));
     this.pile.wake();
     this.go();
   }
@@ -458,12 +523,12 @@ export class JarStage {
   }
 
   /** the star that is out, under a finger: it goes where the finger goes */
-  grab(clientX: number, clientY: number) {
-    const f = this.flyers.find((x) => x.phase !== "home");
+  grab(clientX: number, clientY: number, t: number) {
+    const f = this.flyers.find(isOut);
     if (!f || this.still) return false;
     const at = this.point(clientX, clientY);
     const o = onPicture(...f.p);
-    this.grabbed = { dx: o.x - at.x, dy: o.y - at.y, track: [{ ...at, t: performance.now() }] };
+    this.grabbed = { dx: o.x - at.x, dy: o.y - at.y, track: [{ ...at, t }] };
     f.phase = "held";
     f.t = 1.1;
     f.v = [0, 0, 0];
@@ -471,12 +536,11 @@ export class JarStage {
     return true;
   }
 
-  carry(clientX: number, clientY: number) {
+  carry(clientX: number, clientY: number, t: number) {
     const f = this.flyers.find((x) => x.phase === "held");
     if (!f || !this.grabbed) return;
     const at = this.point(clientX, clientY);
     const g = this.grabbed;
-    const t = performance.now();
     g.track.push({ ...at, t });
     while (g.track.length > 2 && t - g.track[0].t > 90) g.track.shift();
     f.p = offPicture(at.x + g.dx, at.y + g.dy, HOVER.depth);
@@ -492,10 +556,13 @@ export class JarStage {
   }
 
   /** Let go: over the jar, or thrown down at it, it goes in; anywhere else it comes back to where it hung. True: it went in. */
-  letGo(): boolean {
+  letGo(t: number): boolean {
     const f = this.flyers.find((x) => x.phase === "held");
+    const moved = this.grabbed?.track.at(-1)?.t ?? 0;
     this.grabbed = null;
     if (!f) return false;
+    // (a finger that had stopped before it let go throws nothing)
+    if (t - moved > 80) f.v = [0, 0, 0];
     const o = onPicture(...f.p);
     // where it would get to by itself
     const x = o.x + f.v[0] * 0.16;
@@ -570,7 +637,8 @@ export class JarStage {
   }
 
   private go() {
-    if (this.raf || !this.view) return;
+    // (what a frame sets off itself is seen to at its end)
+    if (this.raf || this.busy || !this.view) return;
     this.then = 0;
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -578,12 +646,34 @@ export class JarStage {
   private frame = (now: number) => {
     this.raf = 0;
     if (!this.view || document.visibilityState === "hidden") return;
+    // nothing but a star bobbing over the jar: every other frame will do
+    const calm = this.pile.asleep && !this.queue.length && !this.flash.size && this.flyers.length > 0 && this.flyers.every((f) => f.phase === "hover" && f.t > 2);
+    this.odd = calm && !this.odd;
+    if (this.odd && this.then) {
+      this.raf = requestAnimationFrame(this.frame);
+      return;
+    }
     const past = this.then ? (now - this.then) / 1000 : 1 / 60;
     this.then = now;
-    const dt = Math.min(1 / 24, past);
-    this.clock += dt;
+    let more = false;
+    this.busy = true;
+    try {
+      more = this.tick(past, calm);
+    } finally {
+      this.busy = false;
+    }
+    if (more) this.raf = requestAnimationFrame(this.frame);
+    else this.then = 0;
+  };
+
+  /** One frame, `past` seconds after the last. True while there is more to come. */
+  private tick(past: number, calm: boolean): boolean {
+    const dt = Math.max(0, Math.min(1 / 24, past));
+    // (on a phone that is slow to draw, only the heap goes slower: working it out is what takes the time)
+    const real = Math.max(0, Math.min(0.12, past));
+    this.clock += real;
     // a phone that can't keep up draws fewer dots
-    if (past > 0.026 && past < 0.2) this.slow++;
+    if (!calm && past > 0.026 && past < 0.2) this.slow++;
     else this.slow = Math.max(0, this.slow - 0.5);
     if (this.slow > 14 && this.dots > 1.2) {
       this.dots = Math.max(1.2, this.dots * 0.75);
@@ -598,8 +688,21 @@ export class JarStage {
       const i = this.pile.n - 1;
       this.pile.spin.set([6 - 12 * Math.random(), 6 - 12 * Math.random(), 6 - 12 * Math.random()], i * 3);
     }
-    this.pile.step(dt);
-    this.flyers = this.flyers.filter((f) => this.fly(f, dt / 2) && this.fly(f, dt / 2));
+    if (this.due && this.due.at <= this.clock) this.take(this.due.id);
+    // the heap goes on by sixtieths of a second, whatever the screen does: one a frame, or two on a slow
+    // phone, or one now and then on a screen that draws more often than that
+    let steps = Math.round(dt * 60);
+    if (dt < 0.0125) {
+      this.owed += dt;
+      steps = this.owed > 0.0146 ? 1 : 0;
+      this.owed -= steps / 60;
+    }
+    while (steps-- > 0) this.pile.step();
+    const bits = Math.max(1, Math.ceil(real * 120));
+    this.flyers = this.flyers.filter((f) => {
+      for (let k = 0; k < bits; k++) if (!this.fly(f, real / bits)) return false;
+      return true;
+    });
     this.unhang();
     for (const [id, k] of this.flash) {
       if (k <= 0.01) this.flash.delete(id);
@@ -608,9 +711,8 @@ export class JarStage {
     const lamp = this.light() + 0.5 * Math.max(0, ...this.flash.values());
     this.lamp += (lamp - this.lamp) * (this.still ? 1 : 1 - Math.exp(-dt * 6));
     this.paint();
-    if (!this.pile.asleep || this.flyers.some((f) => !(this.still && f.phase === "hover")) || this.queue.length || this.flash.size || Math.abs(lamp - this.lamp) > 0.01) this.raf = requestAnimationFrame(this.frame);
-    else this.then = 0;
-  };
+    return !this.pile.asleep || this.flyers.some((f) => !(f.phase === "hover" && (this.still || f.t > REST))) || !!this.queue.length || !!this.due || !!this.flash.size || Math.abs(lamp - this.lamp) > 0.01;
+  }
 
   /** (now and then two of them catch each other in the neck: a little tap on the jar, as you would) */
   private unhang() {

@@ -32,8 +32,12 @@ export type Desk = {
   /** the account's phones look again */
   nudge(uid: string): void;
 };
-/** Who's asking: a phone, and the account on it if there is one. */
-export type Asker = { device: string; ip: string; uid: string; admin: boolean };
+/**
+ * Who's asking: a phone, and the account on it if there is one. `key`: this phone's own secret for its
+ * wishes (src/home/wish/send.ts). The phone's id is no secret (a table sends everyone everyone's), so
+ * it only says which wishes are shown as yours; taking one back, or onto an account, needs the key.
+ */
+export type Asker = { device: string; ip: string; uid: string; admin: boolean; key?: string };
 
 const SITE = "https://changle.ca";
 const HOUR = 3600_000;
@@ -96,6 +100,8 @@ export function wishTables(sql: WishSql, now = Date.now()) {
     ["told", "INTEGER NOT NULL DEFAULT 0"],
     // the colour of paper its writer chose (-1: whichever comes round)
     ["paper", "INTEGER NOT NULL DEFAULT -1"],
+    // the writing phone's secret (Asker.key); empty on the wishes from before Dec 22
+    ["mkey", "TEXT NOT NULL DEFAULT ''"],
   ])
     if (!has.has(col)) sql.exec(`ALTER TABLE wishes ADD COLUMN ${col} ${type}`);
   once(sql, "seeded", () => SEEDS.forEach((text, i) => sql.exec(`INSERT INTO wishes (text, kind, name, status, created_at, device) VALUES (?, 'game', 'Steve', 'done', ?, 'seed')`, text, now - (SEEDS.length - i) * 1000)));
@@ -113,7 +119,11 @@ export function wishTables(sql: WishSql, now = Date.now()) {
 
 /* ---------------- reading them ---------------- */
 
+/** the site's own wishes have these for a phone: no real one goes by them */
+const OURS = new Set(["house", "seed"]);
 const isMine = (r: Row, who: Asker) => (!!who.device && r.device === who.device) || (!!who.uid && r.user_id === who.uid);
+/** Theirs to change, not only to see as theirs: their account's, or this phone's by its secret. */
+const owns = (r: Row, who: Asker) => (!!who.uid && r.user_id === who.uid) || (!!who.device && r.device === who.device && (r.mkey ? r.mkey === who.key : !r.user_id));
 
 function wishOf(r: Row, who: Asker): Wish {
   const mine = isMine(r, who);
@@ -273,7 +283,7 @@ export function addWish(desk: Desk, who: Asker, b: Record<string, unknown>): { w
   const id = Number(
     sql
       .exec(
-        `INSERT INTO wishes (text, description, rules, kind, name, created_at, device, user_id, held, paper, votes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING id`,
+        `INSERT INTO wishes (text, description, rules, kind, name, created_at, device, user_id, held, paper, mkey, votes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING id`,
         text,
         more,
         cut(tidyLines(b.rules), WISH_RULES),
@@ -284,6 +294,7 @@ export function addWish(desk: Desk, who: Asker, b: Record<string, unknown>): { w
         who.uid || null,
         rude ? 1 : ai ? 2 : 0,
         Number.isInteger(b.paper) && Number(b.paper) >= 0 && Number(b.paper) < WISH_PAPERS ? Number(b.paper) : -1,
+        who.key ?? "",
       )
       .toArray()[0].id,
   );
@@ -362,8 +373,9 @@ const ok = (json: unknown): Reply => ({ status: 200, json });
 const no = (error: string): Reply => ({ status: error === "slow-down" ? 429 : error === "not-found" ? 404 : error === "forbidden" ? 403 : error === "signin" ? 401 : 400, json: { error } });
 
 /** Everything under /api/wishes. */
-export function wishRoute(desk: Desk, c: Pick<Call, "method" | "path">, who: Asker, b: Record<string, unknown>): Reply {
+export function wishRoute(desk: Desk, c: Pick<Call, "method" | "path">, asker: Asker, b: Record<string, unknown>): Reply {
   const { sql } = desk;
+  const who: Asker = { ...asker, device: OURS.has(asker.device) ? "" : asker.device, key: typeof b.key === "string" && /^[a-f0-9]{32,64}$/.test(b.key) ? b.key : "" };
   const m = c.method;
   const [, , a, what] = c.path.split("/");
   if (!a) {
@@ -378,7 +390,8 @@ export function wishRoute(desk: Desk, c: Pick<Call, "method" | "path">, who: Ask
   if (a === "claim" && m === "POST") {
     if (!who.uid) return no("signin");
     if (!who.device) return no("no-device");
-    const mine = sql.exec(`UPDATE wishes SET user_id = ? WHERE device = ? AND user_id IS NULL AND hidden = 0 RETURNING id, status`, who.uid, who.device).toArray();
+    // (the wishes from before Dec 22 have no key to ask for)
+    const mine = sql.exec(`UPDATE wishes SET user_id = ? WHERE device = ? AND mkey IN ('', ?) AND user_id IS NULL AND hidden = 0 RETURNING id, status`, who.uid, who.device, who.key ?? "").toArray();
     for (const r of mine) if (r.status === "done") cameTrue(desk, Number(r.id));
     return ok({ ids: mine.map((r) => Number(r.id)) });
   }
@@ -394,6 +407,7 @@ export function wishRoute(desk: Desk, c: Pick<Call, "method" | "path">, who: Ask
   if (what === "mail" && m === "POST") {
     if (!isMine(w, who)) return no("forbidden");
     if (!who.uid) return no("signin");
+    if (!owns(w, who)) return no("forbidden");
     sql.exec(`UPDATE wishes SET mail = ?, user_id = COALESCE(user_id, ?) WHERE id = ?`, b.on === false ? 0 : 1, who.uid, id);
     return ok({ wish: wishOf(oneWish(sql, who, id), who) });
   }
@@ -407,7 +421,7 @@ export function wishRoute(desk: Desk, c: Pick<Call, "method" | "path">, who: Ask
   if (m === "PUT" || m === "DELETE") {
     // its writer takes it back out of the jar, while nobody is building it yet
     if (!who.admin) {
-      if (m !== "DELETE" || !isMine(w, who) || w.status !== "new") return no("forbidden");
+      if (m !== "DELETE" || !owns(w, who) || w.status !== "new") return no("forbidden");
       sql.exec(`UPDATE wishes SET hidden = 1 WHERE id = ?`, id);
       return ok({ ok: true });
     }
