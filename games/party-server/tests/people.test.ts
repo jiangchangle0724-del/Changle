@@ -65,7 +65,7 @@ describe("团子", () => {
     s.connect(player(2), "   ", { look: 0, lang: "en" });
     s.connect(player(3), "小美", { look: 1, lang: "zh" });
     s.connect(player(4), "");
-    assert.deepEqual(s.d.state.players.map((p) => p.name), ["葡萄团子", "Strawberry Dumpling".slice(0, 16), "小美", "Player"]);
+    assert.deepEqual(s.d.state.players.map((p) => p.name), ["葡萄团子", "Strawberry", "小美", "Player"]);
   });
 
   it("another one, please: free ones only, everyone hears; it's kept through a drop and given up on leaving", () => {

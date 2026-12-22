@@ -12,7 +12,8 @@ import { SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
 import { awardName, danceName, difficultyName, remindWords, routineName, showMinutes, songArtist, songTitle, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
-import { Face, Hold, Sheet, Slot, SongCard, Stars, cover, face, themeVars } from "./bits";
+import { starsInAll } from "./best";
+import { Face, Hold, Sheet, Slot, SongCard, Star, Stars, cover, face, themeVars } from "./bits";
 import { SoloAfter, SoloBar, SoloLobby, SoloReady } from "./solo";
 import { live, type Do, type Mate, type PhoneView } from "./view";
 
@@ -40,13 +41,14 @@ function HoldIt() {
 function Join({ v, d }: P) {
   const wish = lookName(v.look, getLang());
   return (
-    <form
+    <main><form
       class="join"
       onSubmit={(e) => {
         e.preventDefault();
         d.join();
       }}
     >
+      {!v.codeKnown && <h1 class="sr">{tr("输入房间码", "Enter the room code")}</h1>}
       {!v.codeKnown ? (
         <label class="join-code">
           <span>{tr("大屏上的房间码", "The code on the big screen")}</span>
@@ -83,7 +85,7 @@ function Join({ v, d }: P) {
           <button type="button" class="link" onClick={() => d.setCode("")}>{tr("换一个", "Change")}</button>
         </p>
       )}
-    </form>
+    </form></main>
   );
 }
 
@@ -415,7 +417,7 @@ function Run({ v, d }: P) {
     <main class={`run${r.paused || r.held ? " is-still" : ""}${off ? " is-off" : ""}${cam ? " is-cam" : ""}`} style={{ "--c": me?.color ?? "#8f7bff" } as JSX.CSSProperties}>
       <div class="run-flash" ref={set("flash")} aria-hidden="true" />
       <header class="run-top">
-        <p class="run-song">{r.title}</p>
+        <h1 class="run-song">{r.title}</h1>
         {me?.team !== undefined && <span class={`team-chip t${me.team}`}>{teamName(me.team)}</span>}
       </header>
       <div class="run-mid">
@@ -490,6 +492,7 @@ function After({ v, d }: P) {
         <p class="after-score">{p ? (r!.difficulty === "easy" ? tr(`你跟上了 ${p.participation}% 的拍子`, `You moved on ${p.participation}% of the beats`) : tr(`得分 ${p.participation}`, `Score ${p.participation}`)) : tr("下一首拿着手机跳，或者开摄像头跳。", "Dance the next one with it in your hand, or use its camera.")}</p>
         {p && (
           <p class="after-tags">
+            {v.record && <span class="is-award">{tr("新纪录！", "A new best!")}</span>}
             {won.map((k) => <span key={k} class="is-award">{awardName(k)}</span>)}
             {p.bestStreak >= 4 && <span>{tr(`连着 ${p.bestStreak} 拍`, `${p.bestStreak} in a row`)}</span>}
             {r!.golds > 0 && <span class="is-gold">{tr(`金色 ${p.gold} / ${r!.golds}`, `Gold ${p.gold} of ${r!.golds}`)}</span>}
@@ -559,6 +562,7 @@ function Dots() {
 }
 
 function Top({ v, d, children }: P & { children?: ComponentChildren }) {
+  const got = v.solo ? starsInAll(SONGS.map((s) => s.id)) : 0;
   return (
     <header class="top">
       <span class="brand">{tr("一起跳", "Dance Along")}</span>
@@ -567,7 +571,7 @@ function Top({ v, d, children }: P & { children?: ComponentChildren }) {
         <button type="button" class="chip" onClick={d.lang}>{getLang() === "zh" ? "EN" : "中文"}</button>
       ) : (
         <>
-          {!v.solo && <span class="top-room">{`${tr("房间", "Room")} ${v.code}`}</span>}
+          {v.solo ? got > 0 && <span class="top-got" role="img" aria-label={tr(`一共 ${got} 颗星`, `${got} stars in all`)}><Star on />{got}</span> : <span class="top-room">{`${tr("房间", "Room")} ${v.code}`}</span>}
           <button type="button" class="chip is-round" aria-label={tr("更多", "More")} onClick={() => d.open({ kind: "more" })}><Dots /></button>
         </>
       )}

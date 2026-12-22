@@ -51,7 +51,7 @@
 - `src/data/undercover.ts` 卧底词组
 - `src/data/drawGuess.ts` 你画我猜词库
 - `src/data/king.ts` 国王的圣旨（150 道，三档尺度；画面、3D 大殿和声音在 `src/party/king/`）
-- `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。演技 PK 的每个演法（`PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
+- `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。联机的手机和大屏不带剧本库（服务器发牌）：画面只从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿种类、演法、情绪这些小东西。演技 PK 的每个演法（`dramaKit.ts` 的 `PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
 - `src/data/rogue13.ts` 十三张牌的规则
 - `src/data/wheel.ts` 转盘默认的格子（现成的几套和「要做的事」在 `src/games/wheel/presets.ts`）
@@ -79,6 +79,8 @@ VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev -- --port 5173            # 网�
 本地要看发出去的邮件（比如别的 Worker 经房间服务器代发的通知，`worker/mail.ts`）：先跑 `node scripts/fake_mail.mjs`（一个假的
 Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=http://127.0.0.1:8791/emails`；整条链路用
 `python3 scripts/mail_door_check.py` 检查（它还要 `npx wrangler dev -c scripts/mail_door/wrangler.jsonc --port 8788`，一个替身 Worker）。
+戏精大赏的现编一出本地不连 Anthropic：在 `worker/.dev.vars` 里写 `DEV_FAKE_SCENE=1` 和随便一个 `ANTHROPIC_API_KEY=local`，
+它就照真的速度交一个内置剧本。
 打碟的 Lyria 本地不连 Google：先跑 `node scripts/fake_lyria.mjs`（一个假的 Lyria），再在 `worker/.dev.vars` 里写
 `DEV_LYRIA_URL=ws://127.0.0.1:8790` 和 `DEV_LYRIA_ANYONE=1`（任何桌子都能试），整条链路用
 `python3 scripts/dj_lyria_check.py` 检查。
@@ -109,6 +111,8 @@ npx tsx tests/dj.test.ts            # 打碟：音箱的播放器和试音版 DJ
 npx tsx tests/performer.test.ts     # 猜歌名台上两个小人：每个舞步逐帧检查手臂和腿
 npx tsx tests/tokens.test.ts        # 设计 token：和 global.css 同名的值一致，src/ui 里只用 token
 npx tsx tests/routes.test.ts        # 每个页面的网址，和以前带 # 的旧链接
+npx tsx tests/drama-stage.test.ts   # 戏精大赏：每个角色都有戏服、画得出来，每种表情都有脸；联机的手机和大屏不带着整个剧本库
+npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts # 现编一出：AI 交的剧本怎么读、怎么查、第二稿和用量
 npx tsx tests/duration.test.ts      # 带时间的大冒险和国王命令：读出几秒，中英文说的时间一样
 npx tsx tests/king.test.ts          # 国王游戏：150 道圣旨（三档、几个人、中英文、不许有的词）、发签（多一支是国王自己的）、三选一、留影图上的断行
 npx tsx tests/hide.test.ts          # 藏在人群里在桌上的替身规则：主人开局、只开一次
@@ -139,6 +143,9 @@ python3 scripts/lastcard_check.py   # 最后一张：三部手机、一部只看
 python3 scripts/account_check.py    # 登录、资料、好友、聊天
 python3 scripts/mail_door_check.py  # 别的 Worker 经房间服务器发信（Mail 入口）：从 Service Binding 进来、查收件人、每天的上限、假 Resend 收到的信；公网进不来
 python3 scripts/figure_check.py     # 3D 小人的小样（/me/figure）：没有图形芯片时的说明、小人加载和画出来、21 个动作（道具、特效、表情）、拖动转圈、捏脸（滑杆、肤色、发型、换身体、刷新后还在）、英文、站长 /me 上的入口
+python3 scripts/drama_check.py      # 戏精大赏：每种玩法、整桌带电视、小手机和横屏、减少动态、axe；后面加 en 和要跑的几段（posters fits table……），全跑约 15 分钟
+python3 scripts/drama_finale_check.py # 戏精大赏的谢幕：颁奖、合影、片尾字幕、战报（可加 en）；单机的是 drama_solo_finale_check.py
+python3 scripts/drama_toss_check.py # 戏精大赏台下扔玫瑰番茄；旁白和灯光是 drama_lights_check.py，录像回放是 drama_replay_check.py
 python3 scripts/tune_quiz_check.py  # 猜歌名选择题连玩 20 首（单机和联机），看报错和内存
 python3 scripts/dj_check.py         # 打碟：音箱在 WebKit（Safari 的内核）和 Chromium 里出声，一桌手机按 🔥
 ```

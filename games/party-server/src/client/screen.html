@@ -7,10 +7,18 @@
     <meta name="robots" content="noindex" />
     <title>一起跳 · Dance Along</title>
     <link rel="icon" href="/favicon.svg" />
-    <link rel="preload" href="/party/dancer.gz?v=__DANCER__" as="fetch" crossorigin />
     <link rel="stylesheet" href="/party/tv.css?v=__TVCSS__" />
+    <link rel="preload" href="/party/stage.js?v=__STAGE__" as="script" fetchpriority="low" />
+    <link rel="preload" href="/party/dancer.gz?v=__DANCER__" as="fetch" crossorigin fetchpriority="low" />
   </head>
   <body class="is-screen" data-mood="connecting">
+    <div class="world">
+      <svg class="first-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+      </svg>
+    </div>
     <div id="app"></div>
     <script src="/party/screen.js?v=__SCREEN__"></script>
   </body>

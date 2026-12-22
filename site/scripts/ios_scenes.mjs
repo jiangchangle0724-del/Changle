@@ -12,10 +12,8 @@
  * it's there), ["hold", selector, ms] (0: and not let go), ["flick", selector, [x, y], ms] (taken by its middle
  * and thrown that far, in points), ["see", selector, words] (wait until it says so, 45 s at most), ["camera",
  * which] (what the made-up camera sees, below), ["fps", name] (count a second of frames) and ["report"] (write
- * those, what draws 3D here, and every error so far across the top of the page), ["type", selector, words],
- * ["scroll", px]. `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
- * `penalty`: the table's own, in place of drinking. `wishes`: the wish jar's server is played in the page
- * (ios_look/wishes.js).
+ * those, what draws 3D here, and every error so far across the top of the page). `drive`: a script of the game's
+ * own instead (ios_look/), for one that takes more than that. `penalty`: the table's own, in place of drinking.
  *
  * The simulator has no camera. A scene with `camera: ["friends.jpg", ...]` gets a made-up one that sees
  * these pictures (scripts/fixtures/freeze: computer-made people, nobody real).
@@ -98,6 +96,8 @@ const scenes = [
   { name: "truth-extreme", path: TRUTH, players: 4, steps: [["wait", 2600], ["click", ".td-setup"], ["wait", 700], ["click", ".td-heat button", 2], ["wait", 500], ["click", ".game-setup-done button"]], seconds: 9 },
   // two rounds: a truth answered, then a dare refused
   { name: "truth-film", path: TRUTH, players: 6, steps: [...spun, ["click", "button.td-pick", 0], ["wait", 2600], ["click", ".td-dock button", 1], ["wait", 1800], ["click", ".td-dock button"], ["click", "button.td-pick:not(:empty)", 0, "look"], ["wait", 900], ["click", "button.td-pick", 1], ["wait", 2200], ["click", pay], ["wait", 2600]], seconds: 34, film: true },
+  // 戏精大赏: a whole night on one phone, to the awards and the poster (ios_look/drama.js)
+  { name: "drama-film", path: "/g/drama-queens/play", players: 4, drive: "drama", seconds: 175, film: true },
   { name: "undercover-setup", path: "/g/undercover/play", players: 7, seconds: 7 },
   { name: "undercover-word", path: "/g/undercover/play", players: 7, store: kept("deal", { round: 1 }), steps: [goOn, ["wait", 1500], ["hold", ".uc-card", 0]], seconds: 8 },
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
@@ -125,17 +125,6 @@ const scenes = [
     players: 4,
     steps: [["wait", 2600], ["click", main], ...Array.from({ length: 4 }, () => [["wait", 700], ["hold", ".uc-card", 800], ["wait", 300], ["click", main]]).flat(), ["wait", 4200], ["click", ".game-actions .btn-ghost"], ["wait", 900], ["click", main], ["wait", 3700], ["click", ".uc-p-hit", 1], ["wait", 1100], ["hold", ".uc-hold", 1000]],
     seconds: 32,
-    film: true,
-  },
-  // 许愿罐: its heap at rest, a star out with its paper open, and from the rain of stars to a wish of one's own
-  { name: "wish-jar", path: "/wish", wishes: true, seconds: 11 },
-  { name: "wish-star", path: "/wish/11", wishes: true, seconds: 11 },
-  {
-    name: "wish-film",
-    path: "/wish",
-    wishes: true,
-    steps: [["wait", 4200], ["click", ".jar-glass"], ["wait", 2400], ["click", ".slip .want"], ["wait", 1500], ["click", ".wish-go .pick-side"], ["wait", 2600], ["scroll", 220], ["wait", 500], ["click", ".pick-start"], ["wait", 1500], ["type", "#wish-text", "桌上冰球"], ["wait", 900], ["click", ".write-papers button", 3], ["wait", 800], ["click", ".write-send button"], ["wait", 4000], ["click", ".wish-after-close"]],
-    seconds: 26,
     film: true,
   },
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
@@ -228,10 +217,6 @@ const driver = async () => {
       await sleep(a);
       continue;
     }
-    if (what === "scroll") {
-      window.scrollTo(0, a);
-      continue;
-    }
     if (what === "until") {
       if (!(await find(a))) return;
       continue;
@@ -268,12 +253,6 @@ const driver = async () => {
     const el = await find(a, what === "click" ? b : 0);
     if (!el) return;
     if (more === "look") continue;
-    if (what === "type") {
-      // (the page hears of it as it does of a keyboard)
-      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, b);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      continue;
-    }
     const r = el.getBoundingClientRect();
     const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 };
     el.dispatchEvent(new PointerEvent("pointerdown", at));
@@ -294,8 +273,8 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
-writeFileSync(join(dist, "ios-king.js"), readFileSync(new URL("ios_look/king.js", import.meta.url)));
-writeFileSync(join(dist, "ios-wishes.js"), readFileSync(new URL("ios_look/wishes.js", import.meta.url)));
+const DRIVES = ["king", "drama"];
+for (const d of DRIVES) writeFileSync(join(dist, `ios-${d}.js`), readFileSync(new URL(`ios_look/${d}.js`, import.meta.url)));
 // every error on the page, for ["report"]
 const listen = () => {
   const said = (window.iosErrors = []);
@@ -310,7 +289,7 @@ for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("
   const at = join(dist, file);
   if (!existsSync(at)) continue;
   const html = readFileSync(at, "utf8");
-  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script><script src="/ios-wishes.js"></script>`).replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
+  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script>`).replace("</body>", `${["driver", ...DRIVES].map((d) => `<script defer src="/ios-${d}.js"></script>`).join("")}</body>`));
 }
 
 // the made-up camera's pictures, and the outline model's engine, which changle.ca gets from another part of the site (/party)
@@ -324,7 +303,7 @@ if (!existsSync(engine)) {
 
 const only = (process.env.ONLY ?? "").split(/[\s,]+/).filter(Boolean);
 for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.startsWith(x))) : scenes) {
-  const settings = { lang: s.lang ?? "zh", players: people(s.players ?? 0), sound: false, music: false, customPenalty: s.penalty ?? "" };
+  const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: s.penalty ?? "" };
   const page = () => {
     localStorage.clear();
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify(SCENE.settings));
@@ -333,10 +312,8 @@ for (const s of only.length ? scenes.filter((s) => only.some((x) => s.name.start
     sessionStorage.setItem("ios.steps", JSON.stringify(SCENE.steps ?? []));
     sessionStorage.setItem("ios.camera", JSON.stringify((SCENE.camera ?? []).map((x) => `/ios-camera/${x}`)));
     if (SCENE.drive) sessionStorage.setItem("ios.drive", SCENE.drive);
-    if (SCENE.wishes) sessionStorage.setItem("ios.wishes", "1");
-    else sessionStorage.removeItem("ios.wishes");
     location.replace(SCENE.path);
   };
-  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, camera: s.camera, drive: s.drive, wishes: s.wishes, path: s.path })};(${page})()</script>`);
+  writeFileSync(join(dist, `ios-${s.name}.html`), `<!doctype html><meta charset="utf-8"><title>${s.name}</title><body style="background:#0f0b21"><script>const SCENE=${JSON.stringify({ settings, store: s.store, steps: s.steps, camera: s.camera, drive: s.drive, path: s.path })};(${page})()</script>`);
   console.log([s.name, `/ios-${s.name}.html`, s.seconds, s.film ? "film" : ""].join("\t"));
 }
