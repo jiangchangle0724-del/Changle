@@ -8,6 +8,8 @@
   text-align: center;
 }
 .fire-who {
+  /* (four and a half of them on a phone, so it shows there are more) */
+  --each: clamp(66px, (100% - 4 * var(--space-2)) / 4.55, 84px);
   display: flex;
   gap: var(--space-2);
   padding: 0 0 var(--space-1);
@@ -22,7 +24,7 @@
   display: grid;
   flex: none;
   justify-items: center;
-  width: 76px;
+  width: var(--each);
   padding: var(--space-1) 0 var(--space-2);
   border-radius: var(--r-field);
 }
@@ -37,7 +39,7 @@
 }
 .fire-who b {
   overflow: hidden;
-  max-width: 68px;
+  max-width: 100%;
   font-size: var(--text-sm);
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -60,6 +62,15 @@
 .fire-say img {
   width: 88px;
   height: 88px;
+}
+/* one over: the last lies across both columns */
+.fire-say:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
 }
 .fire-say b {
   font-size: var(--text-lg);

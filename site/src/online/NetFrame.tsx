@@ -23,8 +23,8 @@ import { SoundNudge } from "../components/SoundNudge";
 import { LangSwitch } from "../ui/LangSwitch";
 import { useActionsInView, useMoreBelow } from "./useActionsInView";
 
-type Frame = { openInvite: () => void; openTable: () => void; /** 换装: this phone's own look and name */ openDress: () => void; openPerson: (s: SeatView) => void };
-const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {}, openDress: () => {}, openPerson: () => {} });
+type Frame = { openInvite: () => void; openTable: () => void; /** 换装: this phone's own look and name */ openDress: () => void; openPerson: (s: SeatView) => void; /** 放烟花, for the whole table */ openFire: () => void };
+const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {}, openDress: () => {}, openPerson: () => {}, openFire: () => {} });
 export const useFrame = () => useContext(FrameCtx);
 
 /**
@@ -89,7 +89,7 @@ export function NetFrame({
   const more = useMoreBelow(bodyRef, following && dock);
 
   return (
-    <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true), openDress: () => setDressOpen(true), openPerson: setPerson }}>
+    <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true), openDress: () => setDressOpen(true), openPerson: setPerson, openFire: () => setFireFor(null) }}>
       <div
         ref={screenRef}
         className={`screen net-screen ${className}`}
