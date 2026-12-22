@@ -31,6 +31,7 @@ import type { Moment, Scene, Show as Show3D } from "./stage/show";
 import { loadStage } from "./stage/load";
 import type { PlayerNow } from "./stage/troupe";
 import { Synth, playBeat } from "./synth";
+import { track } from "./track";
 import { Tube, tapFirst } from "./tube";
 import { playTuneBeat, tuneFor } from "./tunes";
 import { LOBBY_BEAT_MS, demoAt, demoOrder, type Demo } from "./tv/demo";
@@ -138,6 +139,8 @@ let popStep = 0;
 let cheer = "";
 /** When the last dance ended (speaker time), for the results' moves to keep a beat. */
 let endedAt = 0;
+/** How many dances this page has seen begin. */
+let danced = 0;
 /** The lobby's beat 0 (speaker time), and when anybody last did anything in it. */
 let lobbyAt = 0;
 let stirredAt = 0;
@@ -382,6 +385,11 @@ function onMsg(m: ServerMsg) {
       learned = m.learned === true;
       rejoining = false;
       if (state.phase === "ended") leaveForTable();
+      // (a dance begins: the first, or another; from a table the site has counted the first)
+      if (state.phase === "dancing" && (before === "learning" || before === "results") && routine?.routineId !== METRONOME_ID) {
+        if (danced++) track("again", "tv");
+        else if (!TABLE) track("start", "tv");
+      }
       // (this page has no buttons: it speaks its host's language)
       if (m.lang && m.lang !== getLang()) setLang(m.lang, false);
       if (state.phase !== "dancing") floor = null;
@@ -930,7 +938,7 @@ function sidesNow(mood: Mood): [number, number] {
   const u = Math.min(w / 1920, innerHeight / 1080);
   if (mood === "lobby" || mood === "connecting") return [0, (584 * u) / w];
   // (many dancers: a list of them down the left)
-  if (mood === "results") return [(results?.players.length ?? 0) > 9 ? (518 * u) / w : 0, 0];
+  if (mood === "results") return [(results?.players.length ?? 0) > 9 ? (568 * u) / w : 0, 0];
   const video = document.body.classList.contains("has-tube");
   return [video || (mood === "learn" && playing.steps) ? (48 * u + Math.max(470 * u, video ? 356 : 0)) / w : 0, mood === "title" ? 0 : (568 * u) / w];
 }

@@ -7,10 +7,8 @@ import type { Face } from "../coach/style";
 import type { Pose } from "../coach/pose";
 import { Bones, type Build } from "./bones";
 import type { Dress, SlotName } from "./dress";
+import { HAND_SHAPES, type HandShape } from "./hands";
 import type { Pack, Piece } from "./pack";
-
-export type HandShape = "open" | "fist" | "point" | "thumb" | "vee";
-export const HAND_SHAPES: readonly HandShape[] = ["open", "fist", "point", "thumb", "vee"];
 
 const SLOTS_MAX = 24;
 /** the switches: 0 is always on; then the face's features; then each side's hand shapes */

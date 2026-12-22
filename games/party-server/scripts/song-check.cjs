@@ -38,7 +38,7 @@ async function hold(page, name) {
   watch(speaker, "speaker");
   await speaker.goto(`${BASE}/party/screen`);
   // (the room opens by itself; a tap anywhere turns its sound on, where a browser wants one)
-  await speaker.locator(".bar").click();
+  await speaker.mouse.click(300, 200);
   await speaker.waitForFunction(() => /^#[A-Z0-9]{4}$/.test(location.hash));
   const code = (await speaker.evaluate(() => location.hash)).slice(1);
 
@@ -63,6 +63,7 @@ async function hold(page, name) {
   for (const p of phones) truths.push(await truthOf(p));
 
   // calibration: Ann (the host) taps TV_DELAY ms after each click
+  await ann.locator(".top .chip.is-round").click();
   await ann.getByRole("button", { name: "校准电视延迟" }).click();
   await speaker.waitForFunction(() => window.partyDebug.cal()?.clicks?.length === 8);
   const clickTimes = await speaker.evaluate(() => window.partyDebug.cal().clicks);
@@ -119,7 +120,7 @@ async function hold(page, name) {
   await tapAlong(1, BOB_LATE);
   // the speaker shows the warm-up, the moves being taught; the phones the move and the button
   await speaker.waitForTimeout(4500);
-  const warmText = await speaker.locator(".coach .phase").textContent();
+  const warmText = await speaker.locator(".now .phase").textContent();
   const leadEnd = run1.find((b) => b.stage === "countdown").t;
   const msToLeadEnd = leadEnd - (await speaker.evaluate(() => window.partyDebug.now()));
   console.log(`(the warm-up and teaching: ${Math.round(msToLeadEnd / 1000)} s more)`);
@@ -127,7 +128,7 @@ async function hold(page, name) {
   // first beat to follow is judged once its window has closed)
   const firstFollow = run1.find((b) => b.stage === "follow").t + audioOffsetMs;
   await speaker.waitForFunction((t) => window.partyDebug.now() > t + 1200, firstFollow, { timeout: msToLeadEnd + 5000, polling: 100 });
-  const followText = await ann.locator(".dance-stage").textContent();
+  const followText = await ann.locator(".run-stage").textContent();
   const annVerdictInFollow = await ann.evaluate(() => window.partyDebug.judged()?.verdict ?? null);
   // the room moves on to the dance by itself
   await speaker.waitForFunction(() => window.partyDebug.state()?.phase === "dancing", null, { timeout: msToLeadEnd + 10000, polling: 100 });
@@ -138,10 +139,15 @@ async function hold(page, name) {
   await hold(ann, "看结果");
   await speaker.waitForFunction(() => window.partyDebug.state()?.phase === "results" && window.partyDebug.results());
   const results1 = await speaker.evaluate(() => window.partyDebug.results());
-  const tvAwards = await speaker.locator(".award-who").allTextContents();
-  const annLine = await ann.locator(".my-score").textContent();
-  const bobLine = await bob.locator(".my-score").textContent();
-  const catLine = await cat.locator(".my-results .lead").first().textContent();
+  const tvAwards = await speaker.evaluate(() => {
+    // (each award is over its winner's head; the star of the night's own are on their plaque)
+    const over = [...document.querySelectorAll(".tag")].flatMap((t) => [...t.querySelectorAll(".award")].map(() => t.querySelector(".tag-name")?.textContent));
+    const star = document.querySelector(".star-of");
+    return [...over, ...[...(star?.querySelectorAll(".award") ?? [])].map(() => star.querySelector("b").textContent)];
+  });
+  const annLine = await ann.locator(".after-score").textContent();
+  const bobLine = await bob.locator(".after-score").textContent();
+  const catLine = await cat.locator(".after-title").textContent();
 
   // ---- 2: the same dance again, straight in; 这一段再来 in the middle of it
   await ann.getByRole("button", { name: "再跳一遍" }).click();
@@ -152,7 +158,7 @@ async function hold(page, name) {
   const beat10 = run2.find((b) => b.danceBeat === 10).t + audioOffsetMs;
   await speaker.waitForFunction((t) => window.partyDebug.now() > t + 100, beat10, { timeout: 20000, polling: 50 });
   const plansBeforeRestart = await speaker.evaluate(() => window.partyDebug.plans());
-  await hold(ann, "这一段再来");
+  await hold(ann, "这段再来");
   await speaker.waitForFunction((n) => window.partyDebug.plans() > n, plansBeforeRestart, { timeout: 5000 });
   const run3 = await speaker.evaluate(() => window.partyDebug.run());
   const restartedFrom = run3.find((b) => b.stage === "dance").danceBeat;
@@ -169,11 +175,12 @@ async function hold(page, name) {
   const results2 = await speaker.evaluate(() => window.partyDebug.results());
 
   // ---- 3: back to the lobby, the end
-  await ann.getByRole("button", { name: "换一支舞" }).click();
+  await ann.getByRole("button", { name: "看全部的歌" }).click();
   await speaker.waitForFunction(() => window.partyDebug.state()?.phase === "lobby");
+  await ann.locator(".top .chip.is-round").click();
   await ann.getByRole("button", { name: "结束房间" }).click();
   await ann.getByRole("button", { name: "确定结束房间" }).click();
-  const ended = await bob.getByText("The room has ended").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const ended = await bob.getByText("That's a wrap: good dancing!").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
 
   const who = (r, id) => r.players.find((p) => p.id === id)?.name ?? null;
   const ids = await Promise.all(phones.map((p) => p.evaluate(() => window.partyDebug.myId)));

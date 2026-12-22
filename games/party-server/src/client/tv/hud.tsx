@@ -323,14 +323,18 @@ function ResultsBoard({ v, r, fresh }: { v: HudView; r: Results; fresh: boolean 
         )}
       </div>
       {!r.players.length && <p class="results-none lead">{tr("这一首没有人的手机在动。拿着手机跳，就能上榜。", "No phone moved this time. Dance with yours in your hand to get on the board.")}</p>}
-      {list.length > HEADS && (
+      {(v.flat || list.length > HEADS) && (
         <ol class="stars">
           {list.map((p, i) => {
-            const { stars } = starsOf(p.participation);
+            const { stars, superstar } = starsOf(p.participation);
             const mine = r.teams?.of[p.id];
             return (
               <li key={p.id} class="star-row" style={{ "--c": v.players.find((x) => x.id === p.id)?.color ?? "#f5f4fd", "--i": i }}>
                 <span class={`star-name${mine !== undefined ? ` t${mine}` : ""}`}>{p.name}</span>
+                <span class="star-tags">
+                  {superstar && <span class="star-badge">{tr("超级巨星", "SUPERSTAR")}</span>}
+                  {AWARDS.filter((k) => r.awards[k] === p.id).map((k) => <span key={k} class="award">{awardName(k)}</span>)}
+                </span>
                 <Stars n={stars} base={0.5 + i * 0.12} fresh={fresh} />
               </li>
             );
@@ -370,7 +374,7 @@ export function Hud({ v, from, fresh, tagsRef }: { v: HudView; from: Stickers | 
   }, []);
   const running = v.mood === "dance" || v.mood === "learn";
   const r = v.mood === "results" ? v.results : null;
-  const heads = !!r && r.players.length <= HEADS;
+  const heads = !!r && !v.flat && r.players.length <= HEADS;
   return (
     <div class={`hud is-${v.mood}`} ref={root}>
       <div class={`tags${v.mood === "title" ? " is-hidden" : ""}`} ref={tagsRef}>

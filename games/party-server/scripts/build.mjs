@@ -38,7 +38,7 @@ const marks = { DANCER: mark(await readFile("assets/dancer/dancer.gz")), COVERS:
 const marked = (text) => Object.entries(marks).reduce((t, [k, v]) => t.replaceAll(`__${k}__`, v), text);
 
 // ---------- the styles: the fonts, changle.ca's tokens, then each kind of page's own
-const sheets = { "tv.css": ["src/client/tv/tv.css"], "party.css": ["src/client/party.css"] };
+const sheets = { "tv.css": ["src/client/tv/tv.css"], "phone.css": ["src/client/phone/phone.css"], "party.css": ["src/client/party.css"] };
 async function styles() {
   for (const [name, own] of Object.entries(sheets)) {
     const css = (await Promise.all(["src/client/fonts/fonts.css", "src/client/tokens.css", ...own].map((f) => readFile(f, "utf8")))).join("\n");
@@ -50,7 +50,7 @@ async function styles() {
 
 // ---------- the scripts. stage: the TV's 3D (three.js), which the TV loads behind its page; camera:
 // the phone's camera mode, loaded when a player turns it on
-const scripts = { screen: "src/client/screen.ts", stage: "src/client/stage/main.ts", join: "src/client/join.ts", moves: "src/client/moves.ts", camera: "src/client/camera.ts" };
+const scripts = { screen: "src/client/screen.ts", stage: "src/client/stage/main.ts", join: "src/client/join.ts", moves: "src/client/moves.tsx", camera: "src/client/camera.ts" };
 const pages = { "index.html": "src/client/index.html", "screen.html": "src/client/screen.html", "join.html": "src/client/join.html", "moves.html": "src/client/moves.html" };
 async function finish() {
   await styles();
@@ -63,7 +63,7 @@ async function finish() {
   }
   for (const [name, from] of Object.entries(pages)) await writeFile(`${out}/${name}`, marked(await readFile(from, "utf8")));
   const forGood = "  cache-control: public, max-age=31536000, immutable\n";
-  await writeFile(`${root}/_headers`, ["/party/fonts/*", "/party/covers/*", "/party/people/*", "/party/dancer.gz", "/party/stage.js", "/party/screen.js", "/party/join.js", "/party/moves.js", "/party/tv.css", "/party/party.css", "/party/phone.css"].map((p) => `${p}\n${forGood}`).join("\n"));
+  await writeFile(`${root}/_headers`, ["/party/fonts/*", "/party/covers/*", "/party/people/*", "/party/dancer.gz", "/party/stage.js", "/party/screen.js", "/party/join.js", "/party/moves.js", "/party/camera.js", "/party/tv.css", "/party/party.css", "/party/phone.css"].map((p) => `${p}\n${forGood}`).join("\n"));
 }
 
 const ctx = await esbuild.context({

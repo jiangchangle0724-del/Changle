@@ -2,7 +2,9 @@
 // (coach/*moves.ts) say where a hand is and which way its palm faces; this says its shape, for both
 // hands or each, and by the count when it changes in the middle of a move. Unlisted: open.
 import type { Doing } from "../coach/moves";
-import type { HandShape } from "./dancer";
+
+export type HandShape = "open" | "fist" | "point" | "thumb" | "vee";
+export const HAND_SHAPES: readonly HandShape[] = ["open", "fist", "point", "thumb", "vee"];
 
 type Pair = HandShape | [R: HandShape, L: HandShape];
 const HANDS: Record<string, Pair | [count: number, Pair][]> = {

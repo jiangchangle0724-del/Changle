@@ -335,7 +335,11 @@ body.has-tube .tube-box {
 .team-tag.t1 {
   background: var(--team1);
 }
-/* ---------- a name over each player */
+/* ---------- a name over each player (without the stage, the flat dancers have their own) */
+body.is-flat .tags,
+body.is-flat .star-of {
+  display: none;
+}
 .tags {
   position: absolute;
   inset: 0;
@@ -417,7 +421,8 @@ body.has-tube .tube-box {
   box-shadow: 0 0 0 calc(5 * var(--u)) #fff;
   animation: now-in 320ms var(--ease-pop) both;
 }
-.is-results .tag-word {
+.is-results .tag-word,
+.is-lobby .tag-word {
   display: none;
 }
 .tag-word {
@@ -896,10 +901,13 @@ body.has-tube .lesson {
   top: calc(44 * var(--u));
   left: 50%;
   translate: -50% 0;
-  width: calc(700 * var(--u));
+  width: calc(740 * var(--u));
   display: flex;
   align-items: center;
   gap: calc(18 * var(--u));
+  padding: calc(8 * var(--u)) calc(28 * var(--u));
+  border-radius: 999px;
+  background: rgba(14, 12, 34, 0.78);
   font-size: calc(36 * var(--u));
   font-weight: 800;
 }
@@ -1027,7 +1035,7 @@ body.has-tube .lesson {
   position: absolute;
   left: var(--edge);
   top: calc(170 * var(--u));
-  width: calc(470 * var(--u));
+  width: calc(520 * var(--u));
   display: grid;
   gap: calc(8 * var(--u));
 }
@@ -1059,6 +1067,16 @@ body.has-tube .lesson {
 }
 .star-row .star {
   font-size: calc(30 * var(--u));
+}
+.star-row .star-tags {
+  flex: 1;
+  flex-direction: row;
+  justify-content: flex-end;
+}
+.star-row .star-tags > * {
+  padding: 0 calc(10 * var(--u));
+  font-size: calc(19 * var(--u));
+  white-space: nowrap;
 }
 .results-floor {
   position: absolute;

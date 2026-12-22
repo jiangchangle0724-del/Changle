@@ -13,7 +13,8 @@ import { handsOf } from "./hands";
 import type { Pack } from "./pack";
 import { printOf } from "./print";
 import { Stickers } from "./stickers";
-import { Troupe, type Line, type PlayerNow } from "./troupe";
+import type { Line } from "./places";
+import { Troupe, type PlayerNow } from "./troupe";
 import { World } from "./world";
 
 export type Scene = "lobby" | "title" | "learn" | "dance" | "still" | "results";
@@ -211,7 +212,8 @@ export class Show {
     feet.push([this.coach.mesh.position.x + pose.rx + pose.px, this.coach.mesh.position.z + pose.rz + pose.pz, 0.98 * this.coach.mesh.scale.x]);
 
     // ---- everybody
-    const line: Line = m.scene === "results" ? "bow" : m.lesson && (m.scene === "learn" || m.scene === "title") ? "class" : "wings";
+    // (a small screen: the video takes the left side, so nobody stands behind it)
+    const line: Line = m.scene === "results" ? "bow" : m.lesson || (m.sides[0] > 0.36 && m.scene !== "lobby") ? "class" : "wings";
     const wide = this.view.tall * (this.w / Math.max(1, this.h)) * (line === "class" ? 0.5 - v.pan : 0.5 - Math.abs(v.pan));
     feet.push(...this.troupe.frame({ players: m.players, line, away: m.scene === "title" && !this.reduced, star: m.star, scene: m.scene === "title" ? "still" : m.scene === "learn" ? "dance" : m.scene, doing: m.doing, p: m.p, secs: this.secs, local: now, dt, wide, frac }));
     this.world.frame(dt, { at: m.beat, on: m.on, hype: m.hype, gold: m.gold }, m.lit, feet);

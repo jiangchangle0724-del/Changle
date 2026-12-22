@@ -12,6 +12,7 @@ async function open(reduced: boolean): Promise<Show | null> {
   if (!res.ok) throw new Error(`dancer ${res.status}`);
   const show = new Show(unpack(new Uint8Array(await res.arrayBuffer())), reduced);
   show.patient = show.stickers.atOnce = anyGl();
+  if (/[?&]gl=any(&|$)/.test(location.search)) show.world.level = 3;
   return show;
 }
 
