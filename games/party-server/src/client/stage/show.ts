@@ -177,6 +177,7 @@ export class Show {
     if (!this.host) return;
     const now = m.local;
     if (this.patient && this.busy(now)) return;
+    const from = performance.now();
     const gap = this.last ? now - this.last : 0;
     const dt = this.last ? Math.min(0.1, gap / 1000) : 0;
     this.last = now;
@@ -229,6 +230,7 @@ export class Show {
     this.world.frame(dt, { at: m.beat, on: m.on, hype: m.hype, gold: m.gold }, m.lit, feet);
     this.stickers.tick();
     this.fresh = false;
+    if (this.timing) this.timed(from);
     if (this.patient) this.drawing = { done: this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0), since: now };
   }
 
@@ -318,16 +320,31 @@ export class Show {
     return out;
   }
 
-  /** How fast it's coming, and what to leave out when it isn't fast enough. */
+  /**
+   * How fast the pictures are coming, and what to leave out when it's not fast enough. A page the
+   * browser holds back (its window covered, a call in front of it) is slow too, whatever is drawn: so
+   * before leaving anything out, the next few pictures are timed to their last pixel.
+   */
   private pace(gap: number) {
-    if (this.patient || gap <= 0 || gap > 1000) return;
+    if (this.patient || gap <= 0 || gap > 1000 || this.timing) return;
     this.gaps.push(gap);
     if (this.gaps.length < 75) return;
     const mid = [...this.gaps].sort((a, b) => a - b)[37]!;
     this.gaps = [];
     // (a 60 or 50 Hz screen's own pace is fine; under 45 pictures a second, less to draw)
-    if (mid <= 22) return;
-    if (!this.world.lighten() && mid > 55) this.tooSlow = true;
+    if (mid > 22) this.timing = [];
+  }
+  private timing: number[] | null = null;
+  /** A picture just drawn, begun at `from`: how long it took, the graphics chip's part too. */
+  private timed(from: number) {
+    const t = this.timing!;
+    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4));
+    t.push(performance.now() - from);
+    if (t.length < 5) return;
+    this.timing = null;
+    const took = t.sort((a, b) => a - b)[2]!;
+    if (took < 13) return;
+    if (!this.world.lighten() && took > 40) this.tooSlow = true;
   }
 
   dispose() {
