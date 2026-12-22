@@ -1,29 +1,47 @@
-import { Brush } from "lucide-react";
+import { Brush, Check } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useStore } from "../../store";
 
-export type Seat = { id: string; name: string; pts: number; face: (size: number) => ReactNode };
+/** What someone just said, over their head: a wrong guess, a nearly right one. */
+export type Bubble = { key: number; text: string; near?: boolean };
+
+export type Seat = {
+  id: string;
+  name: string;
+  pts: number;
+  face: (size: number) => ReactNode;
+  /** online: has got it this round, has something to say, is the reader */
+  done?: boolean;
+  bubble?: Bubble | null;
+  me?: boolean;
+};
+
+/** how wide a guess reads: a Chinese character counts two letters */
+const widthOf = (text: string) => Array.from(text).reduce((n, c) => n + (c > "\u2e80" ? 2 : 1), 0);
 
 /** how many side by side: everyone in one row up to seven, more in two even rows */
 const across = (n: number) => (n <= 7 ? n : Math.ceil(n / 2));
 
 /**
- * Everyone at the table, along the bottom of the board the whole game long (你画我猜 on one phone): whose
- * turn it is to draw wears the brush, the points are under the names. While the drawing is up, whoever
- * guessed it is tapped right here (`onPick`): there is no list to open.
+ * Everyone at the table, along the bottom of the board the whole game long (你画我猜): whose turn it is
+ * to draw wears the brush, the points are under the names. On one phone, while the drawing is up,
+ * whoever guessed it is tapped right here (`onPick`): there is no list to open. Online each guess pops
+ * up over the head of whoever typed it.
  */
-export function People({ seats, drawer, gain, onPick, says }: { seats: Seat[]; drawer?: string; gain?: { ids: string[]; pts: number } | null; onPick?: (id: string) => void; says?: string }) {
+export function People({ seats, drawer, gain, onPick, says }: { seats: Seat[]; drawer?: string; gain?: Record<string, number> | null; onPick?: (id: string) => void; says?: string }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const many = seats.length > 7;
   return (
     <section className="dg-people" data-picking={onPick ? "" : undefined} data-many={many ? "" : undefined} style={{ "--across": across(seats.length) } as CSSProperties} aria-label={says ?? (zh ? "玩家" : "Players")}>
-      <p className="dg-says" aria-hidden="true">
-        {says}
-      </p>
+      {says !== undefined && (
+        <p className="dg-says" aria-hidden="true">
+          {says}
+        </p>
+      )}
       <ul>
         {seats.map((s) => {
-          const won = gain?.ids.includes(s.id);
+          const won = gain?.[s.id];
           const body = (
             <>
               <span className="dg-face">
@@ -33,10 +51,20 @@ export function People({ seats, drawer, gain, onPick, says }: { seats: Seat[]; d
                     <Brush size={many ? 11 : 13} strokeWidth={2.6} aria-label={zh ? "在画" : "drawing"} />
                   </span>
                 )}
-                {won && (
+                {s.done && (
+                  <span className="dg-brush is-done">
+                    <Check size={many ? 12 : 14} strokeWidth={3.4} aria-label={zh ? "猜中了" : "got it"} />
+                  </span>
+                )}
+                {!!won && (
                   <b className="dg-gain" aria-hidden="true">
-                    +{gain!.pts}
+                    +{won}
                   </b>
+                )}
+                {s.bubble && (
+                  <span className="dg-bubble" key={s.bubble.key} data-near={s.bubble.near ? "" : undefined} data-long={widthOf(s.bubble.text) > 10 ? "" : undefined}>
+                    {s.bubble.text}
+                  </span>
                 )}
               </span>
               <span className="dg-name">{s.name}</span>
@@ -47,7 +75,7 @@ export function People({ seats, drawer, gain, onPick, says }: { seats: Seat[]; d
             </>
           );
           return (
-            <li key={s.id} data-won={won ? "" : undefined} data-drawing={s.id === drawer ? "" : undefined}>
+            <li key={s.id} data-won={won ? "" : undefined} data-drawing={s.id === drawer ? "" : undefined} data-done={s.done ? "" : undefined} data-me={s.me ? "" : undefined}>
               {onPick && s.id !== drawer ? (
                 <button type="button" onClick={() => onPick(s.id)} aria-label={zh ? `${s.name} 猜中了` : `${s.name} got it`}>
                   {body}

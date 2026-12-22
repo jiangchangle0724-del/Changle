@@ -156,8 +156,8 @@ void inked(vec2 px, out vec4 a, out vec4 b) {
   if (u.x > 0. && u.y > 0. && u.x < 1. && u.y < 1.) {
     a = texture(uC0, u);
     b = texture(uC1, u);
-    // (no board on the wall right now: no tube round it either)
-    if (b.a > .5 && uFuse.y < 0.) a = vec4(0.);
+    // (no board on the wall right now: no tube round it either, down to its thinnest edge)
+    if (b.a > 0. && uFuse.y < 0.) a = vec4(0.);
   }
   if (uTailC.a > 0.) {
     vec2 pa = px - uTail.xy, ba = uTail.zw - uTail.xy;

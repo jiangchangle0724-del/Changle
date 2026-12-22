@@ -20,11 +20,27 @@ function glows(): boolean {
   }
 }
 
+/** the bricks on the big screen's stage, against a phone's */
+const STAGE_BRICKS = 1.7;
+
+/** where an element stands on its page, before anything is scaled or turned */
+function spot(el: HTMLElement): [number, number] {
+  let x = 0;
+  let y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) {
+    x += e.offsetLeft;
+    y += e.offsetTop;
+  }
+  return [x, y];
+}
+
 /**
  * The brick wall behind the whole screen, with the board `at` (a square on the page) as the part you
  * draw on. `onNeon` gets the light board to draw with, or null where the board is drawn flat.
+ * `inside`: the wall fills that element instead (the big screen's stage), its bricks as big as a wall
+ * across the room needs them.
  */
-export function Wall({ at, onNeon }: { at: RefObject<HTMLElement | null>; onNeon: (n: Neon | null) => void }) {
+export function Wall({ at, onNeon, inside }: { at: RefObject<HTMLElement | null>; onNeon: (n: Neon | null) => void; inside?: RefObject<HTMLElement | null> }) {
   useLayoutEffect(() => {
     if (!glows()) {
       onNeon(null);
@@ -32,9 +48,9 @@ export function Wall({ at, onNeon }: { at: RefObject<HTMLElement | null>; onNeon
     }
     // (a canvas of its own each time: once a canvas has given its graphics back it can't have them again)
     const canvas = document.createElement("canvas");
-    canvas.className = "dg-wall";
+    canvas.className = inside ? "dg-wall is-inside" : "dg-wall";
     canvas.setAttribute("aria-hidden", "true");
-    document.body.append(canvas);
+    (inside?.current ?? document.body).append(canvas);
     let neon: Neon;
     try {
       neon = new Neon(canvas);
@@ -43,19 +59,36 @@ export function Wall({ at, onNeon }: { at: RefObject<HTMLElement | null>; onNeon
       onNeon(null);
       return;
     }
+    let watched: HTMLElement | null = null;
     const fit = () => {
       const c = canvas.getBoundingClientRect();
       if (c.width < 2 || c.height < 2) return;
-      neon.resize(c.width, c.height);
-      const b = at.current?.getBoundingClientRect();
-      if (b && b.width > 2) neon.place({ x: b.left - c.left, y: b.top - c.top, size: b.width });
+      // (the big screen's stage is laid out at one size and shown at another, on its side on a phone that
+      // only watches: `k` screen pixels to one of its own)
+      const k = inside ? Math.sqrt((c.width * c.height) / (canvas.offsetWidth * canvas.offsetHeight)) : 1;
+      if (inside) neon.resize(canvas.offsetWidth * k, canvas.offsetHeight * k, undefined, STAGE_BRICKS * k);
+      else neon.resize(c.width, c.height);
+      // (the board goes and comes back with the lap's end: watch the one that is there)
+      if (at.current !== watched) {
+        if (watched) ro.unobserve(watched);
+        watched = at.current;
+        if (watched) ro.observe(watched);
+      }
+      if (!watched?.offsetWidth) return;
+      if (inside) {
+        const [bx, by] = spot(watched);
+        const [cx, cy] = spot(canvas);
+        neon.place({ x: (bx - cx) * k, y: (by - cy) * k, size: watched.offsetWidth * k });
+      } else {
+        const b = watched.getBoundingClientRect();
+        neon.place({ x: b.left - c.left, y: b.top - c.top, size: b.width });
+      }
     };
+    const ro = new ResizeObserver(fit);
     fit();
     // (the screen slides in when it opens, and the page can scroll on a small phone: the board is where it is)
     neon.before = fit;
-    const ro = new ResizeObserver(fit);
     ro.observe(canvas);
-    if (at.current) ro.observe(at.current);
     window.addEventListener("scroll", fit, { passive: true, capture: true });
     window.addEventListener("resize", fit);
     neon.wake(1200);

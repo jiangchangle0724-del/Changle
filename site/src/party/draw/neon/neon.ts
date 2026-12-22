@@ -46,7 +46,7 @@ type Spark = { x: number; y: number; vx: number; vy: number; born: number; life:
 
 const FLOATS = 9; // a piece: two ends, radius, line, where it starts and ends along the drawing, color
 const LINES = 4096; // how many lines the depth can tell apart
-const PAD = 22; // css px round the board that belong to its picture: the tube round it lives there
+const PAD = 22; // css px round the board that belong to its picture: the tube round it lives there (these three times `scale`)
 const GAP = 7; // from the board's edge to the middle of that tube
 const TUBE = 2.6; // its radius
 const HOT = 256; // seconds a line's age is told over
@@ -232,7 +232,7 @@ export class Neon {
 
   /* ---------------------------------------------------------------- size and place */
 
-  /** The canvas is this big (css px); `scale` makes the bricks bigger (a television). */
+  /** The canvas is this big (css px); `scale` makes the bricks, the tube round the board and the sparks bigger (a television). */
   resize(w: number, h: number, dpr = Math.min(2, window.devicePixelRatio || 1), scale = 1) {
     if (w === this.w && h === this.h && dpr === this.dpr && scale === this.scale) return;
     this.w = w;
@@ -245,6 +245,9 @@ export class Neon {
 
   private get px() {
     return this.dpr * this.quality;
+  }
+  private get pad() {
+    return PAD * this.scale;
   }
 
   private sizeUp() {
@@ -290,7 +293,7 @@ export class Neon {
   private inkSize() {
     if (this.gone || !this.w) return;
     const gl = this.gl;
-    const size = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, Math.round((this.at.size + 2 * PAD) * this.px));
+    const size = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, Math.round((this.at.size + 2 * this.pad) * this.px));
     if (this.ink?.size !== size) {
       if (this.ink) {
         gl.deleteTexture(this.ink.c0);
@@ -352,8 +355,8 @@ export class Neon {
     this.inked = 0;
     // the tube: round the board from the top middle, clockwise
     const s = this.at.size;
-    const g = GAP / s;
-    const c = 20 / s;
+    const g = (GAP * this.scale) / s;
+    const c = (20 * this.scale) / s;
     const round: number[] = [0.5, -g];
     const corner = (cx: number, cy: number, from: number) => {
       for (let i = 0; i <= 10; i++) {
@@ -371,7 +374,7 @@ export class Neon {
     this.room(round.length);
     for (let i = 2, along = 0; i < round.length; i += 2) {
       const l = Math.hypot(round[i] - round[i - 2], round[i + 1] - round[i - 1]);
-      this.add(round[i - 2], round[i - 1], round[i], round[i + 1], TUBE / s, 0, along / whole, (along + l) / whole, this.packed("#ffffff", 255));
+      this.add(round[i - 2], round[i - 1], round[i], round[i + 1], (TUBE * this.scale) / s, 0, along / whole, (along + l) / whole, this.packed("#ffffff", 255));
       along += l;
     }
     this.framed = this.count;
@@ -664,8 +667,8 @@ export class Neon {
     }
     const p = this.prog.ink;
     gl.useProgram(p.p);
-    const px = ink.size / (this.at.size + 2 * PAD);
-    gl.uniform3f(p.u("uMap"), this.at.size * px, PAD * px, ink.size);
+    const px = ink.size / (this.at.size + 2 * this.pad);
+    gl.uniform3f(p.u("uMap"), this.at.size * px, this.pad * px, ink.size);
     gl.uniform1f(p.u("uLines"), LINES);
     gl.bindVertexArray(this.vao);
     // (WebGL has no first instance: the pieces are read from where the new ones start)
@@ -684,7 +687,14 @@ export class Neon {
     const l = this.look;
     const px = this.px;
     const a = this.at;
-    const size = (a.size + 2 * PAD) * px;
+    const pad = this.pad;
+    // (the board's picture goes on the canvas pixel for pixel; only in the moment before it is redone at
+    // a new size is it stretched)
+    const want = (a.size + 2 * pad) * px;
+    const own = this.ink?.size ?? want;
+    const exact = Math.abs(want - own) < 1.5;
+    const size = exact ? own : want;
+    const corner = (v: number) => (exact ? Math.round((v - pad) * px) : (v - pad) * px);
     gl.uniform2f(p.u("uRes"), this.canvas.width, this.canvas.height);
     gl.uniform1f(p.u("uLit"), l.lit);
     gl.uniform4f(p.u("uRun"), l.head, Math.max(0.001, l.wide), l.gain, 0);
@@ -692,7 +702,7 @@ export class Neon {
     gl.uniform2f(p.u("uHot"), this.age(now), this.ordered ? 0 : 0.9 * l.lit);
     gl.uniform4f(p.u("uFuse"), l.fuse, l.frame, l.tip, 0.006);
     gl.uniform3fv(p.u("uFrameC"), pure(l.frameColor));
-    gl.uniform4f(p.u("uAt"), (a.x - PAD) * px, (a.y - PAD) * px, size, 1 / size);
+    gl.uniform4f(p.u("uAt"), corner(a.x), corner(a.y), size, 1 / size);
     const live = this.live;
     const tail = live && live.ink.c !== INK_ERASER ? live.t.tail() : null;
     if (live && tail) {
@@ -718,7 +728,7 @@ export class Neon {
       const [x1, y1] = at(Math.max(0, age - 0.045));
       const o = i * FLOATS;
       const left = Math.max(0, 1 - age / s.life);
-      d.set([x, y, x1, y1, s.size * px * (0.6 + 0.4 * left), s.bright * left * (0.75 + 0.25 * Math.sin(now * 0.09 + i * 7)), 0, 0], o);
+      d.set([x, y, x1, y1, s.size * this.scale * px * (0.6 + 0.4 * left), s.bright * left * (0.75 + 0.25 * Math.sin(now * 0.09 + i * 7)), 0, 0], o);
       b[o + 8] = ((Math.round(s.c[2] * 255) << 16) | (Math.round(s.c[1] * 255) << 8) | Math.round(s.c[0] * 255)) >>> 0;
     });
     const p = this.prog.spark;

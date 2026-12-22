@@ -6,11 +6,15 @@ import type { Neon } from "./neon/neon";
 const RED = "#ff4453";
 
 /**
- * The round's clock (你画我猜 on one phone): the tube round the board burns down like a fuse, throwing
- * sparks where it burns; the last ten seconds it is red and beats once a second. Returns the seconds
- * left. It waits while `running` is off and goes on from there; a new `round` starts it over.
+ * The round's clock (你画我猜): the tube round the board burns down like a fuse, throwing sparks where it
+ * burns; the last ten seconds it is red and beats once a second. Returns the seconds left. It waits
+ * while `running` is off and goes on from there; a new `round` starts it over. Online the table's
+ * server says when it ends (`endsAt`, with this phone's `offset` to its clock), and nothing waits.
  */
-export function useFuse(neon: Neon | null, { seconds, running, round, gel, onEnd }: { seconds: number; running: boolean; round: number; gel: string; onEnd: () => void }): number {
+export function useFuse(
+  neon: Neon | null,
+  { seconds, running, round, gel, onEnd, endsAt, offset = 0, quiet }: { seconds: number; running: boolean; round: number; gel: string; onEnd?: () => void; endsAt?: number; offset?: number; /** no ticking: the big screen ticks for the room */ quiet?: boolean },
+): number {
   const [secs, setSecs] = useState(seconds);
   const left = useRef(seconds * 1000);
   const end = useRef(onEnd);
@@ -23,27 +27,29 @@ export function useFuse(neon: Neon | null, { seconds, running, round, gel, onEnd
 
   useEffect(() => {
     if (!running) return;
-    const from = left.current;
+    const online = endsAt !== undefined;
+    const from = online ? Math.max(0, Math.min(seconds * 1000, endsAt - (Date.now() + offset))) : left.current;
+    setSecs(Math.ceil(from / 1000));
     const t0 = performance.now();
     const still = reduced();
-    const fresh = from >= seconds * 1000;
+    const fresh = from >= seconds * 1000 - 600;
     let raf = 0;
     let said = Math.ceil(from / 1000);
     let sparked = 0;
     const step = () => {
       const now = performance.now();
-      const l = Math.max(0, from - (now - t0));
+      const l = online ? Math.max(0, endsAt - (Date.now() + offset)) : Math.max(0, from - (now - t0));
       left.current = l;
       const whole = Math.ceil(l / 1000);
       const news = whole !== said;
       if (news) {
         said = whole;
         setSecs(whole);
-        if (whole > 0 && whole <= 10) {
+        if (whole > 0 && whole <= 10 && !quiet) {
           sfx.countdown(whole);
           haptic(8);
         }
-        if (!whole) {
+        if (!whole && !quiet) {
           sfx.timeUp();
           haptic([30, 40, 60]);
         }
@@ -68,7 +74,7 @@ export function useFuse(neon: Neon | null, { seconds, running, round, gel, onEnd
       }
       if (!l) {
         if (neon) Object.assign(neon.look, { fuse: 0, tip: 0 });
-        end.current();
+        end.current?.();
         return;
       }
       raf = requestAnimationFrame(step);
@@ -78,7 +84,7 @@ export function useFuse(neon: Neon | null, { seconds, running, round, gel, onEnd
       cancelAnimationFrame(raf);
       if (neon) neon.look.tip = 0;
     };
-  }, [running, round, neon, seconds, gel]);
+  }, [running, round, neon, seconds, gel, endsAt, offset, quiet]);
 
   return secs;
 }

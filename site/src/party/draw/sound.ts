@@ -76,14 +76,16 @@ export const drawSound = {
   /**
    * Somebody got it: the power cuts out, the drawing plays its tune as light runs through it, and a
    * chord brings the whole sign on (in step with neon/show.ts). Returns a way to stop it early:
-   * `true` plays the last chord at once.
+   * `true` plays the last chord at once. `soft`: this phone is one of many at the table playing it, so
+   * only the melody, quietly.
    */
-  tune(notes: readonly TuneNote[]): (chord: boolean) => void {
+  tune(notes: readonly TuneNote[], soft = false): (chord: boolean) => void {
     const b = bus();
     if (!b) return () => {};
     const gate = b.c.createGain();
+    gate.gain.value = soft ? 0.4 : 1;
     gate.connect(b.dry);
-    duck(b, 4, 0.2);
+    if (!soft) duck(b, 4, 0.2);
     // the power goes
     burst(b, { dur: 0.006, decay: 0.03, f: 1500, q: 1, peak: 0.24, wet: 0.2 });
     tone(b, { f: 210, f2: 42, glide: 0.34, type: "sawtooth", peak: 0.1, attack: 0.003, decay: 0.4, wet: 0.15 });
@@ -95,13 +97,13 @@ export const drawSound = {
       note(b, v.inst, { f: SCALE[n.deg], at: from + n.step * step, peak: v.peak * n.loud, dur: step * 1.6, wet: 0.35, dest: gate });
     }
     // under it, a bass going round, and a shaker
-    [48, 45, 41, 43].forEach((m, i) => {
+    if (!soft) [48, 45, 41, 43].forEach((m, i) => {
       const at = from + i * 4 * step;
       note(b, "bass", { f: midiHz(m), at, dur: step * 1.6, peak: 0.2, dest: gate });
       note(b, "bass", { f: midiHz(m), at: at + step * 3, dur: step * 0.8, peak: 0.13, dest: gate });
       kick(b, { at, peak: 0.32, dest: gate });
     });
-    for (let i = 0; i < STEPS; i++) shaker(b, { at: from + i * step, peak: i % 2 ? 0.05 : 0.025, dest: gate });
+    if (!soft) for (let i = 0; i < STEPS; i++) shaker(b, { at: from + i * step, peak: i % 2 ? 0.05 : 0.025, dest: gate });
     chordAt(b, RUN[1] / 1000, gate);
     let over = false;
     return (chord) => {
@@ -109,7 +111,7 @@ export const drawSound = {
       over = true;
       gate.gain.setTargetAtTime(0, b.c.currentTime, 0.02);
       window.setTimeout(() => gate.disconnect(), 400);
-      if (chord) chordAt(b, 0);
+      if (chord && !soft) chordAt(b, 0);
     };
   },
 

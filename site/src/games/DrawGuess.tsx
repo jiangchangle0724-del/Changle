@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { usePenaltyText, useStore } from "../store";
 import { Deck } from "../lib/random";
 import { DRAW_WORDS, type Difficulty, type DrawWord } from "../data/drawGuess";
-import { reduced, setLight } from "../lib/motion";
+import { reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
@@ -16,13 +16,13 @@ import { NameFace } from "../party/common";
 import { LapEnd, soloAwards, type Piece, type SoloRound } from "../party/draw/LapEnd";
 import { digit } from "../party/draw/neon/digits";
 import { CALM, type Neon } from "../party/draw/neon/neon";
-import { FULL_MS, lightsOff, lightsOn, lit, mainColor, written } from "../party/draw/neon/show";
+import { mainColor, written } from "../party/draw/neon/show";
 import { PadTools, Pens } from "../party/draw/Pens";
 import { People } from "../party/draw/People";
 import type { Ink } from "../party/draw/Replay";
 import { drawSound } from "../party/draw/sound";
-import { tuneOf } from "../party/draw/tune";
 import { useFuse } from "../party/draw/useFuse";
+import { useLights } from "../party/draw/useLights";
 import { Wall } from "../party/draw/Wall";
 import { WordCards } from "../party/draw/WordCards";
 import { UI } from "../i18n";
@@ -114,8 +114,8 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const [neon, setNeon] = useState<Neon | null>(null);
   const [tool, setTool] = useState<Tool>({ color: INK_COLORS[0], width: BRUSHES[1], erasing: false });
   const [inkNow, setInkNow] = useState({ empty: true, canUndo: false });
-  const stopTune = useRef<(chord: boolean) => void>(() => {});
-  const fullOn = useRef<() => void>(() => {});
+  const lights = useLights(neon, GEL);
+  const { calm } = lights;
 
   const drawing = phase === "draw";
   const secs = useFuse(neon, { seconds: SECONDS, running: drawing && !timeUp, round, gel: GEL, onEnd: () => setTimeUp(true) });
@@ -142,14 +142,6 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const drawer = turn.current;
   const nextDrawer = players.length ? players[(turn.index + 1) % players.length] : null;
 
-  /** The wall as it is between rounds: nothing on it, the tube round the board glowing. */
-  const calm = useCallback(() => {
-    setLight(GEL);
-    if (!neon) return;
-    neon.tick = null;
-    Object.assign(neon.look, CALM, { gel: GEL, frameColor: GEL });
-    neon.wake();
-  }, [neon]);
   useEffect(() => {
     if (!neon) return;
     calm();
@@ -160,7 +152,6 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     // (only when the wall goes up)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [neon]);
-  useEffect(() => () => stopTune.current(false), []);
   // the word cards are three signs of their own: the tube round them steps back
   useEffect(() => {
     if (!neon || phase !== "word") return;
@@ -270,65 +261,15 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     keepRound(id);
     setWon({ by: by.name, id, pts: word.d, color });
     setPhase("show");
-    let done = false;
-    fullOn.current = () => {
-      if (done) return;
-      done = true;
-      setLight(color, 0.5);
-      haptic([18, 30, 40]);
+    lights.on(lines, color, () => {
       setPhase("result");
-      if (!neon) {
-        if (!reduced()) confetti(burst.current, { x: 0.5, y: 0.3, count: 160, spread: 110, power: 18 });
-        return;
-      }
-      if (reduced()) return;
-      // sparks off the whole sign
-      const drawn = lines.filter((l) => l.p.length >= 2);
-      for (let i = 0; i < 46 && drawn.length; i++) {
-        const l = drawn[Math.floor(Math.random() * drawn.length)];
-        const k = Math.floor((Math.random() * l.p.length) / 2) * 2;
-        neon.spark({ x: l.p[k], y: l.p[k + 1], vx: (Math.random() - 0.5) * 320, vy: -60 - Math.random() * 260, life: 0.7 + Math.random() * 0.9, size: 1.1 + Math.random() * 0.8, bright: 1.2, color: l.c.startsWith("#") ? l.c : color, board: true });
-      }
-    };
-    if (!neon || reduced()) {
-      sfx.correct();
-      if (neon) {
-        neon.tick = null;
-        Object.assign(neon.look, lit(color));
-        neon.wake();
-      }
-      window.setTimeout(() => fullOn.current(), 120);
-      return;
-    }
-    neon.set(lines, true);
-    stopTune.current = drawSound.tune(tuneOf(lines));
-    const t0 = performance.now();
-    neon.tick = (now) => {
-      const ms = now - t0;
-      const { look, going } = lightsOn(ms, color);
-      Object.assign(neon.look, look);
-      if (ms >= FULL_MS) fullOn.current();
-      return going;
-    };
-    neon.wake();
-  };
-
-  /** A tap during the show: straight to its end. */
-  const skip = () => {
-    if (phase !== "show" || !won) return;
-    stopTune.current(true);
-    if (neon) {
-      neon.tick = null;
-      Object.assign(neon.look, lit(won.color));
-      neon.wake(1600);
-    }
-    fullOn.current();
+      if (!neon && !reduced()) confetti(burst.current, { x: 0.5, y: 0.3, count: 160, spread: 110, power: 18 });
+    });
   };
 
   /** The wrong face: the points go back, and the same drawing goes on from where the clock stood. */
   const oops = () => {
     if (!won || !drawer || phase !== "result") return;
-    stopTune.current(false);
     award([drawer.id, won.id], -won.pts);
     logRef.current = logRef.current.slice(0, -1);
     setLog(logRef.current);
@@ -345,39 +286,10 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     pad.current?.lift();
     keepRound(null);
     setPhase("dark");
-    const land = () => penalty.show({ who: [drawer.name], kind: "sip", note: tr(word) }, nextTurn);
-    if (!neon || reduced()) {
-      land();
-      return;
-    }
-    drawSound.short();
-    const t0 = performance.now();
-    let popped = false;
-    let landed = false;
-    neon.tick = (now) => {
-      const { look, going, pop } = lightsOff(now - t0);
-      Object.assign(neon.look, look);
-      if (pop && !popped) {
-        popped = true;
-        haptic([40, 30, 80]);
-        const lines = pad.current?.ink().filter((l) => l.p.length >= 2) ?? [];
-        for (let i = 0; i < 26; i++) {
-          const l = lines[Math.floor(Math.random() * lines.length)];
-          const k = l ? Math.floor((Math.random() * l.p.length) / 2) * 2 : 0;
-          neon.spark({ x: l ? l.p[k] : Math.random(), y: l ? l.p[k + 1] : 0, vx: (Math.random() - 0.5) * 260, vy: -20 - Math.random() * 160, life: 0.5 + Math.random() * 0.8, bright: 1.4, board: true });
-        }
-      }
-      if (!going && !landed) {
-        landed = true;
-        land();
-      }
-      return going;
-    };
-    neon.wake();
+    lights.off(pad.current?.ink() ?? [], () => penalty.show({ who: [drawer.name], kind: "sip", note: tr(word) }, nextTurn));
   };
 
   const nextTurn = () => {
-    stopTune.current(false);
     pad.current?.reset();
     calm();
     setChoices(dealThree());
@@ -557,7 +469,7 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
                 {secs}
               </span>
             )}
-            {phase === "show" && <button type="button" className="dg-skip" onClick={skip} aria-label={zh ? "跳过" : "Skip"} />}
+            {phase === "show" && <button type="button" className="dg-skip" onClick={lights.skip} aria-label={zh ? "跳过" : "Skip"} />}
           </div>
         </div>
 
@@ -598,9 +510,9 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
         <People
           seats={seats}
           drawer={drawer?.id}
-          gain={phase === "result" && won && drawer ? { ids: [drawer.id, won.id], pts: won.pts } : null}
+          gain={phase === "result" && won && drawer ? { [drawer.id]: won.pts, [won.id]: won.pts } : null}
           onPick={drawing ? got : undefined}
-          says={drawing ? (timeUp ? (zh ? "谁猜中了？点一下" : "Who got it? Tap them") : zh ? "谁猜中，就点谁" : "Tap whoever gets it") : undefined}
+          says={drawing ? (timeUp ? (zh ? "谁猜中了？点一下" : "Who got it? Tap them") : zh ? "谁猜中，就点谁" : "Tap whoever gets it") : ""}
         />
         <p className="ui-visually-hidden" aria-live="polite">
           {phase === "result" && won && word ? (zh ? `答案是${word.zh}。${won.by} 猜中了，${drawer?.name} 和 ${won.by} 各得 ${won.pts} 分` : `The word was ${word.en}. ${won.by} got it: ${won.pts} each for ${drawer?.name} and ${won.by}`) : ""}

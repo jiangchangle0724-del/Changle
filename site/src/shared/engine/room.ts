@@ -971,7 +971,7 @@ function points(raw: unknown, max: number): number[] {
     const x = Number(raw[i]);
     const y = Number(raw[i + 1]);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    out.push(Math.round(Math.min(1, Math.max(0, x)) * 1000) / 1000, Math.round(Math.min(1, Math.max(0, y)) * 1000) / 1000);
+    out.push(Math.round(Math.min(1, Math.max(0, x)) * 1e4) / 1e4, Math.round(Math.min(1, Math.max(0, y)) * 1e4) / 1e4);
   }
   return out;
 }

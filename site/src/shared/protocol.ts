@@ -295,6 +295,9 @@ export type DrawView = {
    * one character) and another letter.
    */
   hint: { zh: number; latin: number; en: string; step?: number; kind?: T | null; zhShown?: string | null } | null;
+  /** From halfway, for the players still guessing: pieces to tap in order instead of typing, and how many make the answer (none from an older server). */
+  bank?: { zh: string[]; en: string[]; zhN: number; enN: number };
+  /** The word: on the drawer's phone, on the phone of whoever has got it, and everywhere once the round is over. */
   word: T | null;
   /** `n`: each guess's own number, for the screens to tell guesses apart (none from a game begun on an older server).
    * `near`: a wrong guess that's nearly right, on the phones of the one who typed it and the drawer only. */

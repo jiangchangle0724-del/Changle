@@ -19,6 +19,10 @@
   height: 100lvh;
   pointer-events: none;
 }
+.dg-wall.is-inside {
+  position: absolute;
+  height: 100%;
+}
 
 .dg {
   /* a panel over the bricks */
@@ -514,7 +518,7 @@
 }
 .dg-gain {
   position: absolute;
-  top: -20px;
+  top: -23px;
   left: 50%;
   translate: -50% 0;
   color: color-mix(in oklab, var(--ink) 30%, white);
@@ -527,6 +531,476 @@
 }
 .dg-people li[data-won] .dg-pts {
   color: color-mix(in oklab, var(--ink) 40%, white);
+}
+
+/* ---------- online: the same wall in the room's frame ---------- */
+.net-screen:has(.dg) > .net-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.net-screen:has(.dg) > .react-dock {
+  margin-top: var(--space-2);
+  background: none;
+}
+.net-screen:has(.dg) > .react-dock::before {
+  content: none;
+}
+.net-screen:has(.dg) .react-btn {
+  background: color-mix(in oklab, var(--night) 74%, transparent);
+}
+.net-screen:has(.dg) .bi-title > :first-child {
+  white-space: nowrap;
+}
+.dg.is-net .dg-stage {
+  min-height: 214px;
+}
+@media (max-width: 374px) {
+  .net-screen:has(.dg) .bi-title > :first-child {
+    font-size: var(--text-sm);
+  }
+}
+
+/* the foot: everyone, and one row for whatever this phone has to do. Whatever covers the two of them
+   (the pens, the pieces to tap) has exactly their height, so the board never changes size */
+.dg-foot {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dg-foot[data-cover] > :not(.dg-cover) {
+  visibility: hidden;
+}
+.dg-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* the drawer's word stays up: it's their own phone */
+.dg-peek.is-word {
+  color: var(--gel);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.dg-peek.is-word:active {
+  background: var(--pane);
+  color: var(--gel);
+}
+.dg-clock.is-side {
+  position: relative;
+  top: auto;
+  left: auto;
+  flex: none;
+  translate: none;
+}
+.dg-clock[data-sure] {
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--stop);
+  color: var(--night);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-shadow: none;
+  white-space: nowrap;
+}
+.dg-kind {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  min-width: 60px;
+  font-weight: 800;
+}
+.dg-kind small {
+  font-size: var(--text-sm);
+  text-shadow: var(--breath);
+}
+.dg-kind > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 11px 5px 8px;
+  border-radius: var(--r-pill);
+  background: var(--gel-amber);
+  box-shadow: 0 0 18px -4px var(--gel-amber);
+  color: var(--night);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* the word as blanks: a place for each character or letter, as wide as there is room for */
+.dg-slots {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 0 var(--space-2);
+}
+.dg-slots > span {
+  display: inline-flex;
+  gap: 0.16em;
+  font-family: var(--font-display);
+  /* (each place is a letter's width and a gap: as many of them as go across) */
+  font-size: clamp(11px, calc(100cqw / var(--n) * 0.78), 24px);
+  font-weight: 800;
+  line-height: 1;
+}
+.dg-slots i {
+  --edge: color-mix(in oklab, var(--moon) 55%, transparent);
+  display: grid;
+  place-items: center;
+  min-width: 1.08em;
+  height: 1.36em;
+  border-radius: 0.26em;
+  background: color-mix(in oklab, var(--night) 70%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  font-style: normal;
+}
+.dg-slots[data-pieces] i {
+  min-width: 2em;
+  padding: 0 0.2em;
+}
+.dg-slots i[data-on] {
+  --edge: var(--gel);
+  color: color-mix(in oklab, var(--gel) 22%, white);
+  text-shadow: 0 0 10px var(--gel);
+}
+.dg-slots i[data-mark] {
+  --edge: transparent;
+  min-width: 0.4em;
+  background: none;
+}
+.dg-slots[data-no] i {
+  --edge: var(--stop);
+}
+
+/* the drawer's three words, over the board they are about to draw on */
+.dg-words {
+  position: absolute;
+  inset: 0;
+}
+
+/* waiting for the word: the lid, and who is choosing */
+.dg-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.dg-wait .net-wait {
+  margin: 0;
+  color: var(--moon);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-shadow: var(--breath);
+}
+
+/* how this phone's own guess did */
+.dg-echo {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  max-width: 88%;
+  margin: 0;
+  overflow: hidden;
+  padding: 9px 18px;
+  border-radius: var(--r-pill);
+  background: var(--stop);
+  color: var(--night);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  translate: -50% 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.dg-echo[data-near] {
+  background: var(--gel-amber);
+  box-shadow: 0 0 30px -4px var(--gel-amber);
+}
+
+/* a guess goes up over the head of whoever made it */
+.dg-foot .dg-people {
+  position: relative;
+  z-index: 1;
+}
+.dg-foot .dg-people:not([data-many]) ul {
+  grid-template-columns: repeat(var(--across), minmax(0, 124px));
+}
+/* (a bubble is as wide as its own place in the row, so two at once don't cover each other) */
+.dg-foot .dg-people li {
+  container-type: inline-size;
+}
+.dg-bubble {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  width: max-content;
+  max-width: min(100cqw + 6px, 150px);
+  padding: 5px 11px;
+  border-radius: 15px 15px 15px 4px;
+  background: var(--moon);
+  box-shadow: 0 6px 18px -6px var(--night);
+  color: var(--night);
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.dg-bubble[data-long] {
+  font-size: var(--text-sm);
+}
+.dg-bubble[data-near] {
+  background: var(--gel-amber);
+}
+.dg-people:not([data-many]) li:first-child:not(:last-child) .dg-bubble {
+  left: 0;
+  translate: 0;
+}
+.dg-people:not([data-many]) li:last-child:not(:first-child) .dg-bubble {
+  right: 0;
+  left: auto;
+  border-radius: 15px 15px 4px 15px;
+  translate: 0;
+}
+.dg-brush.is-done {
+  background: var(--go);
+}
+.dg-people li[data-done] .dg-name {
+  color: var(--go);
+}
+.dg-people li[data-me] .dg-name {
+  color: var(--gel);
+}
+
+/* the box to type in */
+.dg-guess {
+  gap: var(--space-2);
+}
+.dg-guess input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 82%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 65%, transparent);
+  color: var(--moon);
+  /* (any smaller and an iPhone zooms the page in on the box) */
+  font-family: inherit;
+  font-size: max(17px, var(--text-md));
+  font-weight: 700;
+}
+.dg-guess input::placeholder {
+  color: var(--haze);
+  opacity: 1;
+}
+.dg-guess input:focus {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2.5px var(--gel),
+    0 0 26px -6px var(--gel);
+}
+.dg-guess .btn {
+  flex: none;
+  min-height: 52px;
+}
+.dg-guess .btn-ghost {
+  background: var(--pane);
+}
+
+/* the pieces to tap */
+.dg-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--row), minmax(0, 1fr));
+  gap: 6px;
+}
+.dg-tile {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 54px;
+  border-radius: 13px;
+  background: linear-gradient(color-mix(in oklab, var(--gel) 26%, var(--dusk-3)), color-mix(in oklab, var(--gel) 12%, var(--dusk)));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--gel) 60%, transparent),
+    inset 0 0 0 1px color-mix(in oklab, var(--gel) 40%, transparent),
+    0 5px 0 -1px color-mix(in oklab, var(--gel) 20%, var(--night));
+  color: var(--moon);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+.dg-tile[data-long] {
+  font-size: var(--text-md);
+}
+.dg-tile:disabled:not(.is-key) {
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: none;
+  color: transparent;
+}
+.dg-tile.is-key {
+  background: var(--pane);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.dg-tile.is-key:disabled {
+  opacity: 0.4;
+}
+.dg-lately {
+  display: flex;
+  align-items: center;
+  /* (the newest first: what doesn't fit is the oldest) */
+  justify-content: safe center;
+  gap: var(--space-3);
+  height: 26px;
+  margin: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, black calc(100% - 28px), transparent);
+  font-weight: 800;
+  text-shadow: var(--breath);
+  white-space: nowrap;
+}
+.dg-lately small {
+  margin-inline-end: 5px;
+  color: var(--haze);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* on the drawer's phone: what they are guessing, to tap when it's close enough */
+.dg-said {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.dg-said ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dg-said button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--pane);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.dg-said button small {
+  max-width: 5em;
+  overflow: hidden;
+  color: var(--haze);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-said button svg {
+  flex: none;
+  color: var(--go);
+}
+.dg-said button[data-near] {
+  background: var(--gel-amber);
+  color: var(--night);
+}
+.dg-said button[data-near] :is(small, svg) {
+  color: inherit;
+}
+.dg-said button:active {
+  background: var(--go);
+  color: var(--night);
+}
+.dg-said .dg-line {
+  color: var(--haze);
+  font-size: var(--text-sm);
+}
+
+.dg-answer.is-got {
+  --ink: var(--go);
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.dg-line.is-outcome {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 46%;
+  font-size: var(--text-md);
+  text-align: start;
+}
+.dg-rack > .btn-lg span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-rack .net-wait {
+  flex: 0 1 auto;
+  margin: 0;
+  text-shadow: var(--breath);
+}
+
+/* the keyboard is up: the hint, the board, the last guesses and the box, in just the part of the screen
+   that is left (party/draw/useTyping.ts); the rest of the page is under them */
+.dg.is-typing {
+  position: fixed;
+  top: var(--vvt, 0px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  height: var(--vvh, 100dvh);
+  max-width: 760px;
+  margin-inline: auto;
+  gap: 4px;
+  padding: 4px var(--space-3) 8px;
+}
+.net-screen:has(.dg.is-typing) > :not(.net-body) {
+  visibility: hidden;
+}
+.dg.is-typing .dg-stage {
+  min-height: 0;
+}
+.dg.is-typing .dg-people {
+  display: none;
+}
+.dg.is-typing .dg-guess {
+  flex-wrap: wrap;
+  gap: 4px var(--space-2);
+  height: auto;
+}
+.dg.is-typing .dg-lately {
+  flex: 1 0 100%;
+}
+.dg.is-typing .dg-lately:empty {
+  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -595,6 +1069,31 @@
   .dg-tip {
     animation: dg-in var(--dur-emphasis) var(--ease-out) 300ms backwards;
   }
+  .dg-bubble {
+    animation: dg-say 420ms var(--ease-pop) backwards;
+  }
+  .dg-echo {
+    animation: dg-say 360ms var(--ease-pop) backwards;
+  }
+  .dg-slots[data-no] > span {
+    animation: dg-no 380ms ease-in-out;
+  }
+  .dg-tile {
+    transition:
+      transform 70ms ease-out,
+      box-shadow 70ms ease-out;
+  }
+  .dg-tile:not(.is-key):active {
+    box-shadow:
+      inset 0 0 0 2px var(--gel),
+      0 0 18px -2px var(--gel);
+    transform: translateY(4px);
+  }
+  .dg-tiles > *,
+  .dg-said li,
+  .dg-lately span {
+    animation: dg-in 260ms var(--ease-out) backwards;
+  }
   /* while the lights are out, everything but the board steps back */
   .dg-rack,
   .dg-people {
@@ -613,6 +1112,22 @@
 @keyframes dg-fade {
   from {
     opacity: 0;
+  }
+}
+@keyframes dg-say {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.6);
+  }
+}
+@keyframes dg-no {
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
   }
 }
 @keyframes dg-pen {
@@ -674,6 +1189,13 @@
   }
 }
 
+/* so short that the board would be a stamp (an SE in Safari again): the reactions make way for it */
+@media (max-height: 600px) and (orientation: portrait) {
+  .net-screen:has(.dg) > .react-dock {
+    display: none;
+  }
+}
+
 /* a tablet or a computer: the wall is wide, so the board may be */
 @media (min-width: 720px) and (min-height: 700px) {
   .app:has(.dg) {
@@ -699,7 +1221,7 @@
 
 /* a phone on its side: the board on the left as tall as the screen allows, the rest beside it */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  :where(html:not([data-turned])) .game-body > .dg {
+  :where(html:not([data-turned])) :is(.game-body, .net-body) > .dg {
     display: grid;
     grid-template: auto auto 1fr / auto minmax(0, 1fr);
     gap: var(--space-2) var(--space-6);
@@ -714,10 +1236,31 @@
     margin: 0;
     aspect-ratio: 1;
   }
-  :where(html:not([data-turned])) .dg-people {
+  :where(html:not([data-turned])) :is(.dg-people, .dg-foot) {
     align-self: end;
   }
   :where(html:not([data-turned])) .dg-rack {
     height: 60px;
+  }
+  /* online: the reactions go under the right half only, so the board can be as tall as the screen */
+  :where(html:not([data-turned])) .net-screen:has(.dg) > .react-dock {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    margin: 0;
+    padding: 0;
+  }
+  :where(html:not([data-turned])) .net-screen:has(.dg):has(> .react-dock) .dg-foot {
+    margin-bottom: 50px;
+  }
+  :where(html:not([data-turned])) .net-body > .dg.is-net {
+    grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+  :where(html:not([data-turned])) .dg.is-net .dg-stage {
+    min-height: 0;
+  }
+  :where(html:not([data-turned])) .net-body:has(> .dg)::after {
+    content: none;
   }
 }

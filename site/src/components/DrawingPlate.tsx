@@ -20,6 +20,23 @@ export type DrawingPlateHandle = {
   wipe: () => void;
   /** the finger is lifted for it: whatever is being drawn stays as far as it got */
   lift: () => void;
+  /** put these lines up (this phone came back to a drawing it had begun) */
+  load: (lines: readonly Ink[]) => void;
+};
+
+/**
+ * Where the drawing goes besides this screen (online: to everyone at the table). It is told what
+ * happens as it happens, line by line.
+ */
+export type Wire = {
+  begin: (ink: Ink) => void;
+  more: (p: number[]) => void;
+  end: () => void;
+  /** the last so many lines are taken back */
+  back: (n: number) => void;
+  wipe: () => void;
+  /** these lines go up at once (a wipe undone, a line that became a true shape) */
+  put: (lines: readonly Ink[]) => void;
 };
 
 /** nearer than this to the last point is no news (board widths) */
@@ -51,8 +68,8 @@ type Stroke = {
  * One finger draws; a palm or a second finger doesn't spoil the line. Two fingers tapped together take
  * the last line back. A line held still at its end becomes a true shape. While a pen draws, a hand on the glass doesn't.
  */
-export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; tool: Tool; disabled?: boolean; label: string; onChange?: (now: { empty: boolean; canUndo: boolean }) => void }>(function DrawingPlate(
-  { neon, tool, disabled, label, onChange },
+export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; tool: Tool; disabled?: boolean; label: string; wire?: Wire; onChange?: (now: { empty: boolean; canUndo: boolean }) => void }>(function DrawingPlate(
+  { neon, tool, disabled, label, wire, onChange },
   ref,
 ) {
   const surface = useRef<HTMLDivElement>(null);
@@ -60,8 +77,8 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
   const lines = useRef<Ink[]>([]);
   const past = useRef<Ink[][]>([]);
   const now = useRef<Stroke | null>(null);
-  const live = useRef({ neon, tool, disabled, onChange });
-  live.current = { neon, tool, disabled, onChange };
+  const live = useRef({ neon, tool, disabled, onChange, wire });
+  live.current = { neon, tool, disabled, onChange, wire };
 
   const paint = () => {
     const c = flat.current;
@@ -92,6 +109,12 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
     if (!s || !s.p.length) return;
     lines.current = [...lines.current, asInk(s)];
     live.current.neon?.finish();
+    live.current.wire?.end();
+    // (the table saw the line as it was drawn: the shape takes its place)
+    if (s.goal) {
+      live.current.wire?.back(1);
+      live.current.wire?.put([asInk(s)]);
+    }
     if (!live.current.neon) paint();
     tell();
   };
@@ -99,7 +122,13 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
   const undo = () => {
     if (!past.current.length) return;
     finish();
+    const was = lines.current;
     lines.current = past.current.pop() ?? [];
+    const w = live.current.wire;
+    if (w) {
+      if (was.length >= lines.current.length) w.back(was.length - lines.current.length);
+      else w.put(lines.current.slice(was.length));
+    }
     show();
     drawSound.off();
     haptic(8);
@@ -122,11 +151,21 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
       remember();
       lines.current = [];
       show();
+      live.current.wire?.wipe();
       drawSound.wipe();
       haptic(14);
       tell();
     },
     lift: finish,
+    load: (some) => {
+      now.current = null;
+      const all = some.map((l) => ({ c: l.c, w: l.w, p: [...l.p] }));
+      lines.current = all;
+      // (each of them can still be taken back)
+      past.current = all.map((_, i) => all.slice(0, i));
+      show();
+      tell();
+    },
   }));
 
   // the light board arrived, or the board is drawn flat: put up what there is
@@ -166,6 +205,7 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
       const i = asInk(s);
       if (n) n.begin(i.c, i.w, s.p[0], s.p[1]);
       else paint();
+      live.current.wire?.begin({ ...i, p: [...i.p] });
       if (!s.tool.erasing) drawSound.pen(s.tool.color, y, true);
     };
 
@@ -189,16 +229,21 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
           fresh.push(ex, ey);
         }
         if (!inside(x, y)) {
-          if (fresh.length) live.current.neon?.extend(fresh.splice(0));
+          if (fresh.length) {
+            live.current.wire?.more([...fresh]);
+            live.current.neon?.extend(fresh.splice(0));
+          }
           const i = asInk(s);
           lines.current = [...lines.current, i];
           live.current.neon?.finish();
+          live.current.wire?.end();
           s.p = [];
           s.out = true;
         }
       }
       if (fresh.length) {
         live.current.neon?.extend(fresh);
+        live.current.wire?.more(fresh);
         if (!s.tool.erasing) drawSound.pen(s.tool.color, fresh[fresh.length - 1]);
       }
       if (!live.current.neon) paint();
@@ -253,6 +298,8 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
           now.current = null;
           lines.current = past.current.pop() ?? lines.current;
           live.current.neon?.cancel();
+          live.current.wire?.end();
+          live.current.wire?.back(1);
           if (!live.current.neon) paint();
           two = { at: performance.now(), ids: new Set([s.id, e.pointerId]), from: new Map([[s.id, s.held], [e.pointerId, [e.clientX, e.clientY]]]), still: true };
         }
