@@ -176,7 +176,7 @@ from PIL import Image
 src, out, w, h = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 im = Image.open(src).convert('RGB').resize((w, h), Image.LANCZOS)
 if out.endswith('.jpg'): im.save(out, quality=86, optimize=True, progressive=True)
-elif out.endswith('.webp'): im.save(out, 'WEBP', quality=82, method=6)
+elif out.endswith('.webp'): im.save(out, 'WEBP', quality=90, method=6)
 else: im.save(out, optimize=True)`,
     png,
     LOOK ? join(LOOK, out.split('/').slice(-2).join('-')) : out,
