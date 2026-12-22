@@ -2925,6 +2925,105 @@ test("punchline: a game saved before 2.0 plays on", () => {
   ok(t.view<PV>("p0").phase === "end" && !!t.view<PV>("p0").titles, "to the end, titles and all");
 });
 
+test("punchline: the host chooses how the table plays it, until the first prompt has been played", () => {
+  type PV = V<"punchline">;
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "punchline" });
+  const all = (pid = "p0") => t.view<PV>(pid);
+  const asked = () => (t.eng.d.game!.s as { matches: { prompt: { zh: string } }[] }).matches.map((m) => m.prompt.zh);
+  ok(!all().how!.say && !all().how!.packs.length && all().how!.rounds === 3 && all().how!.named, "it starts with everything as it always was");
+  t.g("p1", "answer", { k: all("p1").mine[0].k, text: "先写一句" });
+  t.g("p1", "choose", { say: true, packs: ["van"], rounds: 2, named: false });
+  ok(!all().how!.say && all("p1").mine[0].done, "nobody but the host");
+  t.g("p0", "choose", { say: false, packs: ["van", "nonsense", 7], rounds: 2, named: false });
+  ok(all().how!.packs.join() === "van" && all().rounds === 2 && !all().how!.named, "the host does: packs there really are, two rounds, nobody by name");
+  ok(all().phase === "write" && t.ids.every((pid) => all(pid).mine.length === 2 && all(pid).mine.every((m) => !m.done)), "and everybody starts over");
+  ok(asked().every((zh) => PUNCH_PROMPTS.some((c) => c.zh === zh && c.in === "van")), `every prompt is from the pack (${asked()[0]})`);
+  const step = all().step;
+  t.g("p0", "choose", { say: false, packs: ["van"], rounds: 2, named: false });
+  ok(all().step === step && clock - all().phaseAt < 5, "the same again changes nothing");
+  // a whole pack goes round before anything comes twice
+  const size = PUNCH_PROMPTS.filter((c) => c.in === "van").length;
+  const had = new Set<string>();
+  for (let game = 0; had.size + 4 <= size - 4 && game < 40; game++) {
+    asked().forEach((zh) => {
+      ok(!had.has(zh), `not seen before while there are others (${zh})`);
+      had.add(zh);
+    });
+    t.g("p0", "choose", { say: false, packs: ["van"], rounds: game % 2 ? 2 : 3, named: false });
+  }
+  ok(had.size > 8, `${had.size} of ${size} dealt without a repeat`);
+  // once a prompt has been played, that's how this game goes
+  for (const pid of t.ids) for (const m of all(pid).mine) t.g(pid, "answer", { k: m.k, text: `${pid} ${m.k}` });
+  for (let i = 0; i < 3 && all().phase !== "result"; i++) t.g("p0", "next");
+  t.g("p0", "choose", { say: true, packs: [], rounds: 3, named: true });
+  ok(!all().how!.say && all().phase === "result", "not in the middle of it");
+});
+
+test("punchline: 开口说 at an online table: the stage in turn, votes on the phones, nobody writes", () => {
+  type PV = V<"punchline">;
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "punchline" });
+  const v = (pid = "p0") => t.view<PV>(pid);
+  t.g("p0", "choose", { say: true, packs: [], rounds: 2, named: true });
+  ok(v().phase === "write" && !v().writing.length && t.ids.every((pid) => !v(pid).mine.length), "the round's name, and nothing to write");
+  t.g("p1", "answer", { k: 0, text: "偷偷写" });
+  t.advance(3700);
+  ok(v().phase === "present" && v().match!.turn === 0, "then the first one has the stage");
+  const m = v().match!;
+  const [a, b] = m.answers.map((x) => x.by!);
+  const nameOf = (pid: string) => t.eng.d.seats.find((s) => s.id === pid)!.name;
+  ok(m.answers[0].text === nameOf(a) && m.answers[1].text === nameOf(b), "what is up there is who it is");
+  const other = t.ids.find((pid) => pid !== a && pid !== b && pid !== "p0")!;
+  t.g(other, "said", { step: v().step });
+  t.g(b, "said", { step: v().step });
+  ok(v().match!.turn === 0, "nobody else can end their turn");
+  const step = v().step;
+  t.g(a, "said", { step });
+  ok(v().match!.turn === 1, "they can: the other one's turn");
+  t.g(b, "said", { step });
+  ok(v().match!.turn === 1, "(a tap from before it was theirs isn't theirs)");
+  t.g(a, "line", { idea: 3, lang: "zh" });
+  t.g(b, "line", { idea: "x", lang: "zh" });
+  ok(v().match!.answers[1].text === nameOf(b), "the die is for whoever is on, and gives what it has");
+  t.g(b, "line", { idea: 3, lang: "zh" });
+  ok(v().match!.answers[1].text === PUNCH_SAFETY[3].zh, "nothing comes to mind: a line to read out");
+  t.g(b, "line", { idea: 4, lang: "zh" });
+  ok(v().match!.answers[1].text === PUNCH_SAFETY[3].zh, "once");
+  t.g(b, "said", { step: v().step });
+  ok(v().phase === "vote" && v().match!.turn === 2, "both have said theirs: the vote");
+  ok(!v(a).match!.canVote && !v(b).match!.canVote && v(other).match!.canVote, "everyone else votes");
+  for (const pid of t.ids) if (v(pid).match!.canVote) t.g(pid, "vote", { slot: 1 });
+  ok(v().phase === "result" && v().match!.answers[1].points === headToHeadPoints([0, 2], 1, [false, true]).points[1], "a line off the die is worth half");
+  // a phone put down doesn't stop the show, the host can move it on, and so can someone leaving
+  for (let i = 0; i < 20 && !(v().phase === "present" && v().match!.k === 1); i++) t.advance(4000);
+  t.advance(60_000);
+  ok(v().phase === "present" && v().match!.k === 1 && v().match!.turn === 1, "after a while the next one is up");
+  t.g("p0", "next", { step: v().step });
+  ok(v().phase === "vote", "the host moves it on");
+  t.g("p0", "next");
+  for (let i = 0; i < 20 && !(v().phase === "present" && v().match!.k === 2); i++) t.advance(4000);
+  const on = v().match!.answers[0].by!;
+  if (on !== "p0") {
+    t.act(on, { a: "leave" });
+    ok(v().phase === "present" && v().match!.turn === 1, "whoever is on leaves: the next one's turn");
+  }
+  // to the end: the last round goes through everybody, and what is kept says it was said
+  for (let i = 0; i < 200 && v().phase !== "end"; i++) {
+    const cur = v();
+    if (cur.phase === "vote") {
+      for (const pid of t.ids) if (v(pid)?.match?.canVote && v().phase === "vote") t.g(pid, "vote", { slot: cur.match!.answers.findIndex((x, s) => x.text && v(pid).match!.mine !== s) });
+      if (v().phase === "vote") t.g("p0", "next");
+    } else if (cur.phase === "present" && cur.match!.turn !== undefined) {
+      ok(cur.match!.turn < cur.match!.answers.length && !!cur.match!.answers[cur.match!.turn].by, "somebody is on");
+      t.g("p0", "next", { step: cur.step });
+    } else t.advance(5000);
+  }
+  ok(v().phase === "end" && !!v().best?.length && v().best!.every((l) => l.said && !l.text), `the best of what was said, in nobody's words (${JSON.stringify(v().best?.[0])})`);
+  t.g("p0", "again");
+  ok(v().how!.say && v().rounds === 2 && !v().writing.length, "playing again goes on the same way");
+});
+
 // (this game throws the shared dice more with every pile of prompts it gets, and some tests further down are
 // written for the throws that came next: they go on from where the dice stood when they were)
 seed = 1118681671;
