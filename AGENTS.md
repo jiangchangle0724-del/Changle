@@ -100,7 +100,8 @@ friend). Never send a name, an id, an email or anything else about a person.
 * New screens use `site/src/ui/`; interfaces are in `types.ts`, previews in `site/ui-preview.html`.
 * Night colors only. Text on bright gels, kind colors, success, warning and danger is night-colored.
   The exceptions are 跟一单 (`tools/tuan`), bright since 2026-11-26, 心里有数 (`tools/moneylens`), bright
-  since 2026-11-29, and 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call): see their READMEs.
+  since 2026-11-29, 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call), and 约时间
+  (`tools/when`), bright since its 2026-12-21 upgrade: see their READMEs.
 * A game, a tool or an occasion is shown by its 3D toy (`<Art name="king" />`, [docs/ART.md](docs/ART.md)),
   never by a stock picture or a line icon; line icons are for what a button does.
 * Game cards use their kind's color: `category` in `site/src/games/registry.ts` (drink, brain, body,
