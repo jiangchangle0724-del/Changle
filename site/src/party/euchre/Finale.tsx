@@ -24,6 +24,17 @@ export function SeatPic({ who, seat, size, mood }: { who: Who; seat: number; siz
   return who.bot ? <img src={botPic(who.bot, "front", mood)} width={size} height={size} alt="" draggable={false} data-seat={seat} /> : <span className="eu-seatpic">{who.face?.(Math.round(size * 0.74))}</span>;
 }
 
+let artist: Promise<typeof import("./report")> | null = null;
+/**
+ * The code that draws the picture to send round: fetched a moment after the table (Board.tsx) and kept. The
+ * site is updated many times a day, and a file asked for only at the end of a game may be gone by then.
+ */
+export const loadReport = () =>
+  (artist ??= import("./report").catch((e) => {
+    artist = null;
+    throw e;
+  }));
+
 /** The picture to send round (report.ts), drawn while the confetti falls: a phone's share sheet opens only straight from the tap. */
 function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mode: "one" | "net") {
   const [busy, setBusy] = useState(false);
@@ -31,7 +42,7 @@ function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mod
   const made = useRef<Promise<Blob> | null>(null);
   const draw = () => {
     if (!players) return Promise.reject(new Error("nobody"));
-    return (made.current ??= import("./report").then((r) => r.renderReport({ lang, v, players })));
+    return (made.current ??= loadReport().then((r) => r.renderReport({ lang, v, players })));
   };
   useEffect(() => {
     made.current = null;
@@ -46,7 +57,7 @@ function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mod
     setFailed(false);
     try {
       const blob = await draw();
-      const { sharePicture } = await import("./report");
+      const { sharePicture } = await loadReport();
       if (await sharePicture(blob)) track("share", "euchre", mode);
     } catch {
       made.current = null;

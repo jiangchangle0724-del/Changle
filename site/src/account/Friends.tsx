@@ -110,7 +110,7 @@ export function FriendsPage({ me }: { me: SelfUser }) {
                   <small className={u.unread ? "is-unread" : ""}>{u.last ? `${u.last.from === me.id ? (zh ? "你：" : "You: ") : ""}${lineOf(u.last.body, lang)}` : zh ? "打个招呼" : "Say hi"}</small>,
                   <span className="person-side">
                     {u.last && <small className="muted">{ago(u.last.at, lang)}</small>}
-                    {u.unread > 0 && <span className="badge tabular">{u.unread}</span>}
+                    {u.unread > 0 && <span className="badge tabular">{u.unread > 99 ? "99+" : u.unread}</span>}
                   </span>,
                 ),
               )}

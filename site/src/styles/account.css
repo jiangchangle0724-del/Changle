@@ -303,8 +303,13 @@ form.email-change .ui-otp + .field-label {
   line-height: 1.3;
 }
 .person-main strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: var(--text-md);
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .person-main small {
   overflow: hidden;
@@ -800,12 +805,15 @@ button.face-dot:disabled {
   min-width: 0;
   line-height: 1.2;
 }
-.chat-who strong {
+.chat-who strong,
+.chat-who small {
   overflow: hidden;
-  font-size: var(--text-md);
-  font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.chat-who strong {
+  font-size: var(--text-md);
+  font-weight: 800;
 }
 .chat-who small {
   color: var(--haze);

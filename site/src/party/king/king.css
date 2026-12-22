@@ -302,6 +302,7 @@
   box-shadow: var(--shadow-flat);
 }
 .kg-heat button {
+  position: relative;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -344,6 +345,7 @@
   list-style: none;
 }
 .kg-offer {
+  position: relative;
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
@@ -472,6 +474,7 @@
   gap: var(--space-2);
 }
 .kg-coin.is-pick {
+  position: relative;
   width: 52px;
   height: 52px;
   margin: 0;
@@ -660,6 +663,7 @@
   animation: kg-keepit var(--dur-enter) var(--ease-out) both;
 }
 .kg-keepit button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;

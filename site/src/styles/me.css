@@ -18,6 +18,11 @@
 .screen.me > .topbar .ui-button {
   white-space: nowrap;
 }
+@media (max-width: 359px) {
+  .screen.me > .topbar .ui-button {
+    padding-inline: var(--space-3);
+  }
+}
 .me-rest {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -29,6 +34,8 @@
 /* ---------- the stage ---------- */
 .me-hero {
   --toy-dice: 76px;
+  /* (what's left once the name, the facts and the two buttons have their place above the bar) */
+  --stage: clamp(240px, calc(100svh - 370px), 410px);
   position: relative;
   container-type: inline-size;
   margin-inline: calc(var(--gutter) * -1);
@@ -61,6 +68,11 @@
   text-align: center;
   white-space: nowrap;
 }
+/* the head comes up over the name: as far as the camera leaves room above it, but never over more than
+   the feet of the letters, however tall the hat and however small a long name sets */
+.hero-name.is-behind {
+  margin-bottom: calc(-1 * min(var(--stage) * 0.155, var(--stage) * 0.083 + 0.35em));
+}
 .hero-name .member-mark {
   flex: none;
   letter-spacing: 0;
@@ -69,12 +81,8 @@
   --beside: 36px;
 }
 .hero-stage {
-  /* (what's left once the name, the facts and the two buttons have their place above the bar) */
-  --stage: clamp(240px, calc(100svh - 370px), 410px);
   position: relative;
   height: var(--stage);
-  /* its head comes up over the name (the camera leaves about this much above it) */
-  margin-top: calc(var(--stage) * -0.155);
 }
 /* (the canvas reaches up behind the bar: that's where it falls from, and it fades in there rather
    than being cut by an edge; ToyHero.tsx HEAD is the same number) */
@@ -184,6 +192,7 @@
 .hero-foot {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-3);
 }
@@ -195,6 +204,8 @@
 }
 .hero-tags .tag {
   min-height: 32px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 /* (small to look at, a full 44 to hit) */
 .hero-tags .tag-code {
@@ -517,6 +528,7 @@ a.me-sec-head {
 .night-with {
   color: var(--color-text);
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .night-crew {
   display: flex;
@@ -964,12 +976,12 @@ img.card-pic {
   }
 }
 @media (min-width: 900px) and (min-height: 521px) {
-  .hero-stage {
+  .me-hero {
     --stage: min(56svh, 520px);
   }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .hero-stage {
+  .me-hero {
     --stage: 58svh;
   }
   /* (taller than the screen: it scrolls with the rest) */

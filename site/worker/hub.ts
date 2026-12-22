@@ -1196,6 +1196,11 @@ export class Hub extends DurableObject<HubEnv> {
     return closeCall(this.sql, g.uid, g.usage, g.ok, g.master, Date.now());
   }
 
+  /** A tool on its own address counts one of its events (tool.ts, events.ts). */
+  async toolEvent(ip: string, event: Record<string, unknown>): Promise<void> {
+    recordEvent(this.sql, ip, event, true);
+  }
+
   /** The figure someone chose, to redraw from (the phone needn't fetch and send it back). */
   async savedFigure(token: string): Promise<{ mime: string; b64: string } | null> {
     const u = await this.session(token);
