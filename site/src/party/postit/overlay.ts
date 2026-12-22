@@ -95,9 +95,11 @@ export async function dresser(film: Film, { zh, paper, you = false }: Look): Pro
 
   return (ctx, W, H, t) => {
     const k = Math.min(W, H);
-    const n = Math.round(k * 0.5);
+    // a tall picture has room under everybody for the note; in a wide one it keeps to the corner, off their faces
+    const wide = W > H * 1.15;
+    const n = Math.round(k * (wide ? 0.44 : 0.5));
     const p = Math.ceil(n * PIC);
-    const [nx, ny] = [W / 2, H - k * 0.115 - n * 0.44];
+    const [nx, ny] = wide ? [k * 0.07 + n * 0.5, H - k * 0.075 - n * 0.44] : [W / 2, H - k * 0.115 - n * 0.44];
     const over = t >= film.over;
     const end = clamp((t - film.over) / 420);
 
@@ -171,9 +173,9 @@ export async function dresser(film: Film, { zh, paper, you = false }: Look): Pro
     ctx.translate(W - pad, pad + size * 0.55);
     ctx.scale(beat, beat);
     ctx.fillText(String(right), 0, 0);
-    const wide = ctx.measureText(String(right)).width;
+    const digits = ctx.measureText(String(right)).width;
     ctx.shadowColor = "transparent";
-    tick(ctx, -wide - size * 0.62, 0, size * 0.36);
+    tick(ctx, -digits - size * 0.62, 0, size * 0.36);
     ctx.restore();
 
     // whose turn it is, for a moment

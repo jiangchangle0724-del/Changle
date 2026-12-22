@@ -222,7 +222,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   useEffect(() => {
     if (phase.k !== "time") return;
     const id = window.setTimeout(() => {
-      void film.cut();
+      void film.cut(people[phase.i].id);
       setPhase({ k: "done", i: phase.i });
     }, TIME_MS);
     return () => window.clearTimeout(id);
@@ -369,7 +369,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   return (
     <GameShell title={GAME_BY_ID.postit.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: cur?.id }} actions={actions} setup={setup}>
-      <div className="pi">
+      <div className={phase.k === "final" ? "pi is-final" : "pi"}>
         {phase.k === "setup" && (
           <>
             <p className="pi-pitch">{zh ? "手机举到额头上，大家给提示，你来猜" : "Phone to your forehead. They give clues, you guess"}</p>
@@ -394,7 +394,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
                 {zh ? "仰头，跳过" : "Tip back: pass"}
               </span>
             </div>
-            <p className="hint">
+            <p className={`hint ${sensors === "none" || sensors === "denied" ? "is-needed" : ""}`}>
               {sensors === "none" || sensors === "denied"
                 ? zh
                   ? "这部手机没有动作感应，旁边的人帮你点：下半边猜对，上半边跳过。"
@@ -423,7 +423,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             total={seconds}
             feels={feels}
             paused={paused}
-            filming={film.state === "on"}
+            filming={film.rolling}
             onRaised={raised}
             onAnswer={answer}
             onPause={pause}
@@ -444,7 +444,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             paper={color}
             zh={zh}
             onFlip={(n) => setTurns((t) => ({ ...t, [cur.id]: (t[cur.id] ?? []).map((x, m) => (m === n ? { ...x, ok: !x.ok } : x)) }))}
-            film={film.films[cur.id] ? <FilmCard film={film.films[cur.id]} zh={zh} onOpen={() => setWatch(cur.id)} /> : film.cutting === cur.id ? <span className="pi-film is-coming" aria-hidden="true" /> : undefined}
+            film={film.films[cur.id] ? <FilmCard film={film.films[cur.id]} zh={zh} onOpen={() => setWatch(cur.id)} /> : film.cutting === cur.id ? <span className="pi-film is-coming" aria-hidden="true" /> : film.lost === cur.id ? <p className="pi-film-lost">{zh ? "这轮没录上：摄像头可能正被别的 App 用着" : "This turn wasn't filmed: another app may have the camera"}</p> : undefined}
           />
         )}
 
@@ -455,7 +455,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             {filmed.length > 0 && (
               <div className="pi-films">
                 {filmed.map((f) => (
-                  <FilmCard key={f.id} film={f} zh={zh} says={players.length ? f.who : undefined} more={zh ? `回放，猜对 ${scoreOf(f.id)} 个` : `Replay, ${scoreOf(f.id)} right`} onOpen={() => setWatch(f.id)} />
+                  <FilmCard key={f.id} film={f} zh={zh} says={players.length ? f.who : undefined} more={zh ? `猜对 ${scoreOf(f.id)} 个` : `${scoreOf(f.id)} right`} onOpen={() => setWatch(f.id)} />
                 ))}
               </div>
             )}

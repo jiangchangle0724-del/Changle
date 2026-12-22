@@ -108,19 +108,19 @@ function closeCamera(stream: MediaStream | null) {
   session("playback");
 }
 
-/** The picture's own size, once it is recorded. */
-const sizeOf = (url: string) =>
-  new Promise<{ w: number; h: number } | null>((done) => {
+/** What was recorded: the picture's own size, and how long it really runs (null: it doesn't say). */
+const lookAt = (url: string) =>
+  new Promise<{ w: number; h: number; ms: number | null } | null>((done) => {
     const v = document.createElement("video");
-    const end = (size: { w: number; h: number } | null) => {
+    const end = (what: { w: number; h: number; ms: number | null } | null) => {
       window.clearTimeout(id);
       v.removeAttribute("src");
-      done(size);
+      done(what);
     };
     const id = window.setTimeout(() => end(null), 2500);
     v.muted = v.playsInline = true;
     v.preload = "metadata";
-    v.onloadedmetadata = () => end(v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null);
+    v.onloadedmetadata = () => end(v.videoWidth ? { w: v.videoWidth, h: v.videoHeight, ms: Number.isFinite(v.duration) ? v.duration * 1000 : null } : null);
     v.onerror = () => end(null);
     v.src = url;
     v.load();
@@ -133,7 +133,7 @@ const sizeOf = (url: string) =>
 export const turnOf = (held: Turn, size: { w: number; h: number }): Turn => ((held === 90 || held === -90) && size.w > size.h ? 0 : held);
 
 /** One turn being filmed. */
-class Reel {
+export class Reel {
   readonly clock = new FilmClock();
   readonly script = new Script();
   over = Infinity;
@@ -201,10 +201,13 @@ class Reel {
     if (blob.size < 4000 || ms < 1000) return null;
     const over = Math.min(this.over, ms);
     this.script.end(null, over);
-    const shots = this.script.shots.map((s) => ({ ...s, to: Math.min(s.to, ms) }));
     const url = URL.createObjectURL(blob);
-    const size = (await sizeOf(url)) ?? { w: 720, h: 1280 };
-    return { id: this.id, who: this.who, blob, url, ms, over, total: this.total, turn: turnOf(this.turn, size), ...size, shots };
+    const seen = (await lookAt(url)) ?? { w: 720, h: 1280, ms: null };
+    // (a busy phone hears that it films a moment after it began to: the film is that much longer than our
+    // clock says, all of it at the start, and the words are put back by as much)
+    const lead = seen.ms === null ? 0 : Math.max(0, Math.min(2000, seen.ms - ms));
+    const shots = this.script.shots.map((s, i) => ({ ...s, from: i ? s.from + lead : s.from, to: Math.min(s.to, ms) + lead }));
+    return { id: this.id, who: this.who, blob, url, ms: ms + lead, over: over + lead, total: this.total + lead, turn: turnOf(this.turn, seen), w: seen.w, h: seen.h, shots };
   }
 }
 
@@ -217,6 +220,10 @@ export function useFilm() {
   const [films, setFilms] = useState<Record<string, Film>>({});
   /** a turn whose film is being put away */
   const [cutting, setCutting] = useState<string | null>(null);
+  /** the camera is running, now */
+  const [rolling, setRolling] = useState(false);
+  /** a turn that was to be filmed, and wasn't (the camera was busy, or gave nothing) */
+  const [lost, setLost] = useState<string | null>(null);
   const on = useRef(false);
   const live = useRef(true);
   /** the camera, open or on its way */
@@ -264,6 +271,7 @@ export function useFilm() {
 
   const roll = useCallback((o: { id: string; who: string; total: number; turn: Turn; word: T | null }) => {
     if (!on.current || !camera.current) return;
+    setLost(null);
     early.current = { id: o.id, word: o.word };
     const since = performance.now();
     const mine = camera.current;
@@ -274,6 +282,7 @@ export function useFilm() {
         const r = new Reel(stream, filmType()!, o.id, o.who, o.total, since, o.turn);
         if (early.current.word) r.script.word(early.current.word, 0);
         reel.current = r;
+        setRolling(true);
       } catch {
         reel.current = null;
       }
@@ -300,8 +309,9 @@ export function useFilm() {
     r.script.end(null, r.over);
   }, []);
   /** The turn is done: the film is kept, and the camera goes off. */
-  const cut = useCallback(async () => {
+  const cut = useCallback(async (id: string) => {
     const r = reel.current;
+    setRolling(false);
     reel.current = null;
     early.current = null;
     if (r) setCutting(r.id);
@@ -309,7 +319,7 @@ export function useFilm() {
     shut();
     if (!live.current) return void (film && URL.revokeObjectURL(film.url));
     setCutting(null);
-    if (!film) return;
+    if (!film) return void (on.current && setLost(id));
     setFilms((all) => {
       if (all[film.id]) URL.revokeObjectURL(all[film.id].url);
       return { ...all, [film.id]: film };
@@ -318,6 +328,7 @@ export function useFilm() {
   /** The turn was left half way: nothing is kept of it. */
   const cancel = useCallback(() => {
     const r = reel.current;
+    setRolling(false);
     reel.current = null;
     early.current = null;
     if (r) void r.stop().then((f) => f && URL.revokeObjectURL(f.url));
@@ -345,5 +356,5 @@ export function useFilm() {
     };
   }, [shut]);
 
-  return useMemo(() => ({ state, films, cutting, turnOn, turnOff, arm, roll, word, answer, pause, resume, timeUp, cut, cancel, drop }), [state, films, cutting, turnOn, turnOff, arm, roll, word, answer, pause, resume, timeUp, cut, cancel, drop]);
+  return useMemo(() => ({ state, films, cutting, rolling, lost, turnOn, turnOff, arm, roll, word, answer, pause, resume, timeUp, cut, cancel, drop }), [state, films, cutting, rolling, lost, turnOn, turnOff, arm, roll, word, answer, pause, resume, timeUp, cut, cancel, drop]);
 }

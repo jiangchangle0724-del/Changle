@@ -11,7 +11,7 @@ import type { PaperColor } from "./art";
 import { BUZZ, buzz, tick } from "./feel";
 import type { Film, Filming } from "./film";
 import { NoteCard, Written } from "./notes";
-import { dresser, rightBy, type Dress } from "./overlay";
+import { dresser, type Dress } from "./overlay";
 import "./paper/marker-more.css";
 import "./replay.css";
 
@@ -220,12 +220,24 @@ function Player({ film, paper, zh, you, onDrop }: { film: Film; paper: PaperColo
             preload="auto"
             style={{ rotate: `${film.turn}deg` }}
             className={side ? "is-side" : ""}
+            onLoadedMetadata={(e) => {
+              // (some browsers write a film without saying how long it is, and can't be jumped about in until
+              // they have been to its end once)
+              const v = e.currentTarget;
+              if (v.duration !== Infinity) return;
+              const back = () => {
+                v.removeEventListener("seeked", back);
+                v.currentTime = 0;
+              };
+              v.addEventListener("seeked", back);
+              v.currentTime = span / 1000 + 60;
+            }}
             onPlay={() => (setPlaying(true), setEnded(false))}
             onPause={() => setPlaying(false)}
             onEnded={() => (setPlaying(false), setEnded(true))}
           />
           <canvas ref={over} aria-hidden="true" />
-          <button type="button" className={`pi-replay-tap ${playing ? "" : "is-still"}`} aria-label={playing ? (zh ? "暂停" : "Pause") : zh ? "播放" : "Play"} onClick={toggle}>
+          <button type="button" className={`pi-replay-tap ${playing ? "" : "is-still"} ${ended ? "is-over" : ""}`} aria-label={playing ? (zh ? "暂停" : "Pause") : zh ? "播放" : "Play"} onClick={toggle}>
             <i aria-hidden="true">{ended ? <RotateCcw strokeWidth={2.6} /> : <Play fill="currentColor" strokeWidth={0} />}</i>
           </button>
         </div>
@@ -353,7 +365,7 @@ function Keep({ film, zh, paper, you, onDrop, onStart }: { film: Film; zh: boole
         made.at === "yes" && made.bare && <p>{zh ? "这部手机没法把词写进视频，存的是原片" : "This phone can't write the words in: this is the film as it was shot"}</p>
       )}
       <div>
-        <Button tone="quiet" size="lg" icon={Trash2} onClick={() => (sure ? onDrop() : (tick(), setSure(true)))}>
+        <Button tone="quiet" size="lg" icon={sure ? undefined : Trash2} onClick={() => (sure ? onDrop() : (tick(), setSure(true)))}>
           {sure ? (zh ? "真的删掉" : "Really delete") : zh ? "删掉" : "Delete"}
         </Button>
         {!weChat &&
@@ -373,5 +385,3 @@ function Keep({ film, zh, paper, you, onDrop, onStart }: { film: Film; zh: boole
     </div>
   );
 }
-
-export { rightBy };

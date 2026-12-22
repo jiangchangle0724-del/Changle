@@ -10,10 +10,13 @@
  *  3. The marker pen (scripts/marker_font.py) has every character the decks and the question cards write.
  *  4. A note drawn with a finger (scribble.ts) comes out the other end as it went in, near enough, in
  *     few enough characters.
+ *  5. A turn's film (film.ts): its own time stops while the turn is paused, every word is on it from
+ *     when it came up to when it went, and the picture is turned once, not twice.
  */
 import { readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
 import { QUESTIONS } from "../src/data/postitQuestions";
+import { FilmClock, Script, turnOf } from "../src/party/postit/film";
 import { Head, type Go } from "../src/party/postit/head";
 import { padOf } from "../src/party/postit/art";
 import { freshIn, pileOf } from "../src/party/postit/words";
@@ -160,6 +163,39 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   ok(unpack("").length === 0 && unpack("A.~~~.????").every((s) => s.every(([x, y]) => x >= 0 && x <= 1000 && y >= 0 && y <= 1000)), "nonsense is nothing, or stays on the note");
   ok(hasMark(drawn) && !hasMark([[[5, 5]]]) && !hasMark([]), "a stray touch is not a drawing");
   ok(path([[1, 1]]).startsWith("M1 1l") && !path(loop(5, 5, 3, 1)).includes("NaN"), "and it draws");
+}
+
+{
+  const clock = new FilmClock();
+  ok(clock.at(500) === 0, "nothing has been filmed before the camera runs");
+  clock.start(1000);
+  clock.start(1200);
+  ok(clock.at(1500) === 500, "started once, however often it is said");
+  clock.stop(2000);
+  ok(clock.at(9000) === 1000, "a pause isn't in the film");
+  clock.start(9000);
+  clock.stop(9400);
+  clock.stop(9900);
+  ok(clock.at(20000) === 1400, "and what comes after it follows straight on");
+
+  const w = HEADS_DECKS[0].words;
+  const script = new Script();
+  script.word(w[0], -30);
+  script.answer(true, 2000);
+  script.word(w[1], 2000);
+  script.answer(false, 3500);
+  script.word(w[2], 3500);
+  script.end(null, 6000);
+  script.answer(true, 6400);
+  ok(script.shots.map((s) => `${s.from}-${s.to} ${s.ok}`).join() === "0-2000 true,2000-3500 false,3500-6000 null", "every word from when it came up to when it went, and the last one still up at the gong");
+  const late = new Script();
+  late.word(w[0], 0);
+  late.word(w[1], 900);
+  ok(late.shots[0].to === 900 && late.shots[0].ok === null, "a word nobody answered ends where the next begins");
+
+  ok(turnOf(90, { w: 720, h: 1280 }) === 90 && turnOf(-90, { w: 720, h: 1280 }) === -90, "a phone on its side, its picture lying down: turned like the words");
+  ok(turnOf(90, { w: 1280, h: 720 }) === 0, "stood up by the browser already: left alone");
+  ok(turnOf(0, { w: 1280, h: 720 }) === 0 && turnOf(180, { w: 720, h: 1280 }) === 180, "a laptop's, and one held upside down");
 }
 
 console.log(failed ? `${failed} failure(s)` : "all passed");

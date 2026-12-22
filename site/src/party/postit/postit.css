@@ -57,14 +57,27 @@
   max-width: 26em;
   text-wrap: balance;
 }
-/* a short phone: the pads say what this is by themselves */
+/* a short phone (Safari's bars take a fifth of it): all there is to switch is over the button. The next
+   screen says to hold it up, with a picture; without a motion sensor it is only said here */
+@media (max-height: 740px) and (orientation: portrait) {
+  .pi-hand-who {
+    width: min(64vw, 30dvh);
+  }
+  .pi-hand > .hint:not(.is-needed) {
+    display: none;
+  }
+}
+/* the shortest: the pads say what this is by themselves */
 @media (max-height: 640px) {
   .pi-pitch,
-  .pi-hand > .hint {
+  .pi-hand > .hint:not(.is-needed) {
     display: none;
   }
   .pi-hand-who {
-    width: min(68vw, 30dvh);
+    width: min(60vw, 23dvh);
+  }
+  .pi-hand > .pi-how {
+    margin-block: var(--space-2);
   }
 }
 /* a phone on its side: whoever is up on the left (styles/landscape.css, .side-picture), the words beside them */
@@ -82,6 +95,42 @@
     width: min(100%, 100dvh - 84px);
     height: auto;
     aspect-ratio: 1;
+  }
+}
+
+/* the end of the round on a phone on its side: the piles on the left, what to do with them beside them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi.is-final {
+    display: grid;
+    grid-template: auto auto 1fr / minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-6);
+  }
+  .pi.is-final > .pl-board-title,
+  .pi.is-final > .pi-podium {
+    grid-column: 1;
+  }
+  .pi.is-final > .pl-board-title {
+    display: none;
+  }
+  .pi.is-final > .pi-podium {
+    grid-row: 1 / -1;
+  }
+  .pi.is-final > :is(.pi-films, .pi-share) {
+    grid-column: 2;
+    justify-self: center;
+  }
+  .pi-films .pi-film-still {
+    width: 48px;
+    height: 48px;
+  }
+  .pi.is-final > .pi-films {
+    flex-direction: column;
+    max-height: 136px;
+    overflow: hidden auto;
+    width: 216px;
+    margin: 0;
+    padding: 0;
   }
 }
 

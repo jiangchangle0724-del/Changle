@@ -1,13 +1,16 @@
 /* 额头便利贴: the end of a round, everyone with their notes piled on their head (Podium.tsx). */
 .pi-podium {
+  /* (on a phone on its side, no wider than leaves room for the pile) */
+  --one: min(var(--wide, 124px), 27dvh);
   display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, var(--wide, 124px)));
+  grid-template-columns: repeat(var(--cols), minmax(0, var(--one)));
   justify-content: center;
   align-items: end;
   gap: var(--space-4) var(--space-2);
   width: 100%;
   margin: 0;
-  padding: 0;
+  /* (the crown is a head taller than the tallest pile) */
+  padding: calc(var(--one) * 0.3) 0 0;
   list-style: none;
 }
 .pi-podium > li {
