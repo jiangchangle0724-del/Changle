@@ -1,6 +1,6 @@
 import type { T } from "../../../i18n";
 import { Ink } from "./engine";
-import { INK, marker } from "./marker";
+import { INK, marker, NIB } from "./marker";
 
 /**
  * Words written on a note with a marker pen: laid out as big as the note allows, on as few lines as
@@ -12,9 +12,7 @@ export type Box = { w: number; h: number };
 export type Piece = { text: string; space: boolean };
 
 const HAN = /[㐀-鿿豈-﫿]/;
-const LINE = 1.12;
-/** the pen's own width on top of the letter's, in ems: a fat, round-ended marker */
-const NIB = 0.036;
+export const LINE = 1.12;
 
 /** The pieces of a word: English at its spaces, Chinese at its marks (or by itself when it has none). */
 export function pieces(text: string, marked?: string): Piece[] {
@@ -22,7 +20,7 @@ export function pieces(text: string, marked?: string): Piece[] {
   return text.split(/\s+/).filter(Boolean).map((t) => ({ text: t, space: true }));
 }
 
-type Layout = { lines: string[]; size: number };
+export type Layout = { lines: string[]; size: number };
 
 /** The biggest the pieces can be written in a box: every way of breaking them into lines, or near enough. */
 export function fit(ctx: CanvasRenderingContext2D, ps: Piece[], box: Box, max: number, lineMax = 4): Layout {
