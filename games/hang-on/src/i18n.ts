@@ -78,7 +78,7 @@ export function applyStatic(root: ParentNode = document): void {
 export function langButton(btn: HTMLButtonElement): void {
   const render = (): void => {
     btn.textContent = lang === 'zh' ? 'EN' : '中文';
-    btn.setAttribute('aria-label', lang === 'zh' ? 'Switch to English' : '切换到中文');
+    btn.setAttribute('aria-label', lang === 'zh' ? 'EN：Switch to English' : '中文：切换到中文');
   };
   render();
   btn.addEventListener('click', () => setLang(lang === 'zh' ? 'en' : 'zh'));
