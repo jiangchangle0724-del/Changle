@@ -44,6 +44,10 @@
 }
 
 /* ---------- where the card lies ---------- */
+/* (a card on its way out, or a toy past the phone's edge, doesn't make the page wider) */
+#root:has(.pd-table) {
+  overflow-x: clip;
+}
 .pd-deck {
   position: relative;
   container-type: size;
