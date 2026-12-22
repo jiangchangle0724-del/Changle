@@ -801,7 +801,7 @@ export function Arena3D(props: Props) {
   const showFps = asked.get("fps") === "1";
   // (?hour=0 to 1 holds the light at one hour: for the lobby's pictures and for looking at it)
   const hourAsked = asked.has("hour") ? Math.min(1, Math.max(0, Number(asked.get("hour")) || 0)) : null;
-  // (and ?look=x,y,z,x,y,z stands the camera at a point, looking at another: tools/places/pictures.mjs)
+  // (and ?look=x,y,z,x,y,z stands the camera at a point, looking at another, without your 团子 unless &me: tools/places/pictures.mjs)
   const lookAsked = (asked.get("look") ?? "").split(",").map(Number);
   const posing = lookAsked.length === 6 && lookAsked.every(Number.isFinite);
   targets.current = props.avatars;
@@ -1232,7 +1232,7 @@ export function Arena3D(props: Props) {
       if (elapsed >= 1_000 && fpsSamples > 0) {
         const p95 = percentile95(frameTimes);
         const previousQuality = qualityState.level;
-        qualityState = observeRenderQuality(qualityState, p95);
+        qualityState = observeRenderQuality(qualityState, p95, fpsTotalMs / fpsSamples);
         if (qualityState.level !== previousQuality) {
           sizeShadows(qualityState.level);
           // (the glow goes when the big screen's chip can't keep up, and comes back when it can)
@@ -1657,7 +1657,7 @@ export function Arena3D(props: Props) {
         standInHeads.instanceMatrix.needsUpdate = true;
       }
       // this phone's own body (once the names are out, yours is among them)
-      const own = posing ? null : you.current;
+      const own = posing && !asked.has("me") ? null : you.current;
       if (own && localVisual && !over && !replay) {
         if (!marker || markerSeat !== own.seat) {
           marker?.dispose();

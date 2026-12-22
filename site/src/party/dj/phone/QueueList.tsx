@@ -10,9 +10,11 @@ import { useRoom } from "../../../online/RoomContext";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { haptic } from "../../../lib/sfx";
 import { Cover } from "../art";
-import { AUTO_BY } from "../deck/words";
+import { Toy } from "../toys";
+import { djBy } from "../deck/words";
 import { useDjNames } from "../names";
 import type { Ask, G } from "./ask";
+import { SongRow } from "./SongBox";
 
 /** how far (of its width) or how fast (px a ms) a row goes to be taken off */
 const FAR = 0.38;
@@ -88,7 +90,7 @@ function Row({ r, n, me, host, zh, open, off }: { r: ReqView; n: number; me: str
             <span className="djr-song-t">{nameOfSong(r, zh)}</span>
             <span className="djr-q-by">
               {seat && <SeatFace seat={seat} size={20} />}
-              <span>{r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : mine ? (zh ? "你点的" : "Yours") : nameOf(r.by)}</span>
+              <span>{r.auto ? djBy(r, zh) : mine ? (zh ? "你点的" : "Yours") : nameOf(r.by)}</span>
               {tag === "sing" && <Mic size={15} aria-label={zh ? "要唱" : "sings it"} />}
               {tag === "gift" && <Gift size={15} aria-label={zh ? "点给人的" : "dedicated"} />}
               {(r.to || r.bday) && <em>{r.to ?? (zh ? "生日" : "birthday")}</em>}
@@ -101,7 +103,58 @@ function Row({ r, n, me, host, zh, open, off }: { r: ReqView; n: number; me: str
   );
 }
 
-export function QueueList({ v, me, g, zh, ask, host, open, settings, go }: { v: DjView; me: string; g: G; zh: boolean; ask: Ask; host: boolean; open: (r: ReqView) => void; settings?: () => void; go?: () => void }) {
+/**
+ * DJ 配歌 (Dec 21): what plays when nobody's song waits: the DJ's list for tonight, each a tap to ask for
+ * as one's own (it comes sooner), or the button that has one picked.
+ */
+function PlanPart({ v, me, g, zh, ask, host, plan }: { v: DjView; me: string; g: G; zh: boolean; ask: Ask; host: boolean; plan: () => void }) {
+  const p = v.plan;
+  if (v.phase === "end" || v.deck.local) return null;
+  if (!p?.songs.length)
+    return (
+      <button type="button" className="djr-way djr-plan-way" onClick={plan}>
+        <Toy name="crate" />
+        <span>
+          {zh ? "让 DJ 配一份歌单" : "Have the DJ pick a list"}
+          <small>{zh ? "说一句今晚什么局，没人点歌的时候就放它" : "Say what tonight is like. It plays when nobody's asked for a song"}</small>
+        </span>
+      </button>
+    );
+  return (
+    <section className="djr-planned">
+      <header>
+        <Toy name="crate" />
+        <h3>
+          {(p.name && (zh ? p.name.zh : p.name.en)) || (zh ? "DJ 配的歌单" : "The DJ's list")}
+          <small>{zh ? `没人点歌时放，${p.songs.length} 首` : `${p.songs.length} songs between requests`}</small>
+        </h3>
+        <button type="button" className="djr-head-btn" onClick={plan}>
+          {zh ? "换一份" : "Change"}
+        </button>
+      </header>
+      <ul className="djr-songs">
+        {p.songs.map(([yt, t, a]) => (
+          <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} />
+        ))}
+      </ul>
+      {(p.by === me || host) && (
+        <button
+          type="button"
+          className="djr-turn"
+          onClick={() => {
+            haptic(12);
+            g("unplan");
+          }}
+        >
+          <Trash2 size={18} aria-hidden="true" />
+          {zh ? "不放这份了" : "Drop this list"}
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function QueueList({ v, me, g, zh, ask, host, open, settings, go, plan }: { v: DjView; me: string; g: G; zh: boolean; ask: Ask; host: boolean; open: (r: ReqView) => void; settings?: () => void; go?: () => void; plan?: () => void }) {
   const nameOf = useDjNames(zh);
   const [gone, setGone] = useState<ReqView | null>(null);
   const timer = useRef(0);
@@ -184,6 +237,7 @@ export function QueueList({ v, me, g, zh, ask, host, open, settings, go }: { v: 
           )}
         </div>
       )}
+      {plan && <PlanPart v={v} me={me} g={g} zh={zh} ask={ask} host={host} plan={plan} />}
       {played.length > 0 && (
         <section className="djr-played">
           <h3>{zh ? "今晚放过的" : "Played tonight"}</h3>
@@ -195,7 +249,7 @@ export function QueueList({ v, me, g, zh, ask, host, open, settings, go }: { v: 
                   <Cover yt={r.yt} name={nameOfSong(r, zh)} />
                   <span className="djr-song-text">
                     <span className="djr-song-t">{nameOfSong(r, zh)}</span>
-                    <span className="djr-song-a">{r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : zh ? `${nameOf(r.by)} 点的` : `${nameOf(r.by)}'s`}</span>
+                    <span className="djr-song-a">{r.auto ? djBy(r, zh) : zh ? `${nameOf(r.by)} 点的` : `${nameOf(r.by)}'s`}</span>
                   </span>
                   <button type="button" className="djr-again" disabled={!!at || ask.shut} onClick={() => ask.add({ t: r.text ?? "", a: r.artist ?? "", yt: r.yt, song: r.song, again: r.id })}>
                     <RotateCcw size={18} aria-hidden="true" />

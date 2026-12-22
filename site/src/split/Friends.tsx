@@ -21,11 +21,15 @@ import { heldOf, meOf, useSaved } from "./store";
 import { shown } from "./sync";
 import { iAm, joinLedger } from "./syncing";
 import { say, type Word } from "./words";
+import { WorldPicture } from "./World";
+import { worldFor } from "./worldname";
 
 /** How many friends show as pills while starting a ledger, before the rest are asked for. */
 const FIRST_PILLS = 6;
 /** A friend's face in the invitation sheet: a finger's worth, as everyone's at the ledger's own table (Seats.tsx). */
 const FACE = 48;
+/** The face of whoever sent an invitation, beside their name on it. */
+const BY = 24;
 
 /**
  * The signed-in account's friends, read again each time `on` turns on (a sheet opening): null until
@@ -251,12 +255,17 @@ function InvitationCard({ invitation: i, lang, onGone }: { invitation: Invitatio
     setState(how);
   };
   const problem = state === "key" ? "inviteStale" : state === "gone" ? "inviteGone" : state === "away" ? "joinAway" : null;
+  const world = worldFor(i.name);
   return (
-    <div className="split-invitation">
-      <Avatar uid={i.from.id} name={i.from.name || i.name} av={i.from.av} ac={i.from.ac} size={FACE} />
+    <div className={`split-invitation is-world-${world}`}>
+      {/* (the world its name asks for: what its own card will look like) */}
+      <WorldPicture world={world} />
       <div className="split-invitation-text">
+        <span className="split-invitation-by">
+          <Avatar uid={i.from.id} name={i.from.name || i.name} av={i.from.av} ac={i.from.ac} size={BY} />
+          {say(lang, "invitedBy", { who: i.from.name || "?" })}
+        </span>
         <strong>{i.name}</strong>
-        <span>{say(lang, "invitedBy", { who: i.from.name || "?" })}</span>
         {problem && (
           <span className="split-ledger-flag is-loud">
             <CircleAlert aria-hidden="true" />
@@ -264,7 +273,7 @@ function InvitationCard({ invitation: i, lang, onGone }: { invitation: Invitatio
           </span>
         )}
         {state !== "key" && state !== "gone" && (
-          <Button tone="quiet" size="sm" busy={state === "opening"} onClick={() => void join()}>
+          <Button size="md" busy={state === "opening"} onClick={() => void join()}>
             {say(lang, "inviteJoin")}
           </Button>
         )}

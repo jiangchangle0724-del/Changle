@@ -198,6 +198,12 @@ line in `ToolsTab.tsx`, its screen in `ToolPage.tsx`, and its share description 
 `scripts/postbuild.ts`. The rates come from the rooms server's `/api/fx` (`site/worker/index.ts`),
 with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.md`.
 
+Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
+load and run (a Content-Security-Policy). The site's is `site/scripts/csp.ts`, written into
+`dist/_headers` by the build: something new from outside (a picture, a sound, an API) is let in there,
+and `node site/scripts/csp_check.mjs` opens every page and lists what was turned away. Each Worker sets
+its own on its page. Never load a script from another address without adding it there first.
+
 ## Settings (names only, never the values)
 
 | App | Secrets (Cloudflare) | Other variables |

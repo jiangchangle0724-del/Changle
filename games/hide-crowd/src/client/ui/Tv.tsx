@@ -112,7 +112,7 @@ function useDemo(): { view: RoomView; receivedAt: number } | null {
 }
 
 /** how much of the day is left as each place's title picture comes up: evening, its lamps coming on */
-const TITLE_FROM = 0.4;
+const TITLE_FROM = 0.32;
 
 /** The demo's crowd, behind the lobby; and which of the steps it is showing, lit for a moment. */
 function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
