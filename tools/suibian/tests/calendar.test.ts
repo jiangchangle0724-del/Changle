@@ -16,6 +16,12 @@ test("an .ics for iPhone and Mac: the meal's start and end in UTC, its text esca
   assert.match(text, /END:VCALENDAR\r\n$/);
 });
 
+test("what a calendar would read as its own punctuation is escaped", () => {
+  const text = ics({ ...meal, title: "Fish; chips, and \\ more", note: "one\ntwo" }, Date.parse("2026-12-03T00:00:00Z"));
+  assert.match(text, /\r\nSUMMARY:Fish\\; chips\\, and \\\\ more\r\n/);
+  assert.match(text, /\r\nDESCRIPTION:one\\ntwo\\nhttps:/);
+});
+
 test("Google Calendar's page for everyone else", () => {
   const url = new URL(googleCalendarUrl(meal));
   assert.equal(url.hostname, "calendar.google.com");

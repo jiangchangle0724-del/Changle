@@ -1,161 +1,272 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+// One by one: the same places as a deck of cards (rebuilt 2026-12-21). The top card is the finger while
+// it's held; let go, it flies on at the finger's speed or springs back; the next one is already there
+// to take, nothing waits for anything. Right is 想去, left is 跳过 (it doesn't vote), up is the one veto.
+// The buttons under it do the same, and 撤销 brings the last card back from where it went, its vote undone.
+import { Ban, Heart, Undo2, X } from "lucide-preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { OccasionId } from "../../engine";
 import type { CardView } from "../../room/protocol";
+import { Mascot } from "../art/mascot";
 import { t } from "../i18n";
-import { duration, reduced } from "../motion";
+import { buzz, reduced } from "../motion";
+import { Trail, reach, spring, type Run } from "../physics";
 import { Btn } from "./common";
 import { PlaceCard } from "./PlaceCard";
 
 type Action = "approve" | "skip" | "veto";
-type Drag = { pointer: number; x: number; y: number; sampleX: number; sampleY: number; time: number; vx: number; vy: number };
+interface Hold { id: number; x: number; y: number; atX: number; atY: number; low: boolean; trail: Trail; past: boolean }
+interface Gone { id: string; action: Action; approve: string[]; veto: string | null }
 
-/** A local walk through the same cards. Only the two vote callbacks change a ballot. */
+/** Cards drawn under the top one, so the next is there before it's needed. */
+const UNDER = 2;
+
 export function SwipeDeck(p: {
   cards: CardView[];
   occasion: OccasionId;
   approve: string[];
   veto: string | null;
-  done: boolean;
   matched: string[];
   heat: (id: string) => number;
   onApprove: (id: string) => void;
   onVeto: (id: string) => void;
+  /** Votes put back as they were (撤销). */
+  onUndo: (approve: string[], veto: string | null) => void;
   onOpen: (id: string) => void;
   onList: () => void;
 }) {
   const [index, setIndex] = useState(0);
-  const [leaving, setLeaving] = useState(false);
-  const surface = useRef<HTMLDivElement>(null);
+  const [flying, setFlying] = useState<string[]>([]);
+  const past = useRef<Gone[]>([]);
+  const stack = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLHeadingElement>(null);
-  const drag = useRef<Drag | null>(null);
-  const busy = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  const finish = useRef<(() => void) | null>(null);
+  /** Where the top card is, and what moves it. */
+  const pos = useRef({ x: 0, y: 0, low: false });
+  const runs = useRef<Run[]>([]);
+  const lift = useRef<{ run: Run | null; at: number }>({ run: null, at: 0 });
+  const hold = useRef<Hold | null>(null);
+  /** A card brought back comes in from where it went out. */
+  const back = useRef<{ x: number; y: number } | null>(null);
   const card = p.cards[index];
   const id = card?.place.id;
-  const canVeto = !p.done && p.veto === null;
+  const canVeto = p.veto === null;
+  const el = (cardId: string | undefined) => (cardId ? stack.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(cardId)}"]`) ?? null : null);
+  const size = () => ({ w: stack.current?.offsetWidth || 360, h: stack.current?.offsetHeight || 420 });
 
-  useEffect(() => { if (id) p.onOpen(id); }, [id]);
-  useEffect(() => {
-    if (!card && index > 0) end.current?.focus({ preventScroll: true });
-  }, [index, !!card]);
-  useEffect(() => {
-    const media = matchMedia("(prefers-reduced-motion: reduce)");
-    const change = () => {
-      if (!media.matches) return;
-      drag.current = null;
-      if (surface.current) surface.current.style.transform = "";
-      finish.current?.();
-    };
-    media.addEventListener("change", change);
-    return () => { clearTimeout(timer.current); media.removeEventListener("change", change); };
-  }, []);
+  /** The cards underneath come up as the top one goes: 0 at rest, 1 when it's gone. */
+  const raise = (k: number) => {
+    lift.current.at = k;
+    for (let d = 1; d <= UNDER; d++) {
+      const under = el(p.cards[index + d]?.place.id);
+      if (under) under.style.transform = `translateY(${(d - k) * 11}px) scale(${1 - (d - k) * 0.045})`;
+    }
+  };
+  const place = (target: HTMLElement | null, x: number, y: number, low: boolean) => {
+    if (!target) return;
+    const { w } = size();
+    target.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0) rotate(${(x / w) * (low ? -11 : 11)}deg)` : "";
+    const up = -y > Math.abs(x);
+    const far = (n: number) => String(Math.min(1, Math.max(0, n / (w * 0.28))));
+    target.style.setProperty("--like", up ? "0" : far(x));
+    target.style.setProperty("--skip", up ? "0" : far(-x));
+    target.style.setProperty("--veto", up ? far(-y) : "0");
+  };
+  const show = (x: number, y: number) => {
+    Object.assign(pos.current, { x, y });
+    place(el(id), x, y, pos.current.low);
+    raise(Math.min(1, Math.hypot(x, y) / (size().w * 0.6)));
+  };
+  const halt = () => {
+    runs.current.forEach((r) => r.stop());
+    runs.current = [];
+  };
+  const settle = (vx = 0, vy = 0) => {
+    halt();
+    if (reduced()) return show(0, 0);
+    // Across and up are two springs of their own, so each keeps its own speed.
+    const thrown = Math.hypot(vx, vy) > 0.2 ? 0.8 : 1;
+    runs.current = [
+      spring({ from: pos.current.x, to: 0, v: vx, response: 330, damping: thrown }, (x) => show(x, pos.current.y)),
+      spring({ from: pos.current.y, to: 0, v: vy, response: 330, damping: thrown }, (y) => show(pos.current.x, y)),
+    ];
+  };
 
-  /** How far the drag has gone toward each answer (0 to 1): the stamps on the card show it. */
-  const lean = (el: HTMLElement | null, like = 0, skip = 0, veto = 0) => {
-    el?.style.setProperty("--like", String(like));
-    el?.style.setProperty("--skip", String(skip));
-    el?.style.setProperty("--veto", String(veto));
-  };
-  const reset = () => {
-    drag.current = null;
-    surface.current?.classList.remove("dragging");
-    if (surface.current) surface.current.style.transform = "";
-    lean(surface.current);
-  };
-  const act = (action: Action) => {
-    if (!id || busy.current || (action === "approve" && p.done) || (action === "veto" && !canVeto)) return reset();
-    busy.current = true;
-    drag.current = null;
+  const act = (action: Action, vx = 0, vy = 0) => {
+    if (!id || (action === "veto" && !canVeto)) return settle(vx, vy);
+    past.current.push({ id, action, approve: p.approve, veto: p.veto });
     if (action === "approve") p.onApprove(id);
     if (action === "veto") p.onVeto(id);
-    const next = () => {
-      if (!busy.current) return;
-      clearTimeout(timer.current);
-      finish.current = null;
-      busy.current = false;
-      setLeaving(false);
-      setIndex((n) => n + 1);
-    };
-    finish.current = next;
-    const el = surface.current;
-    if (reduced() || !el) return next();
-    el.classList.remove("dragging");
-    lean(el, action === "approve" ? 1 : 0, action === "skip" ? 1 : 0, action === "veto" ? 1 : 0);
-    // The card leaves the viewport; the controls stay in place for repeated keyboard use.
-    const travel = Math.max(innerWidth, innerHeight) + el.offsetHeight;
-    el.style.transform = action === "veto"
-      ? `translateY(${-travel}px)`
-      : `translateX(${action === "approve" ? travel : -travel}px) rotate(${action === "approve" ? 12 : -12}deg)`;
-    setLeaving(true);
-    timer.current = setTimeout(next, duration("exit"));
+    buzz(action === "veto" ? [16, 30, 16] : action === "approve" ? 10 : 5);
+    halt();
+    const target = el(id);
+    if (!reduced() && target) {
+      const { w, h } = size();
+      const from = { ...pos.current };
+      const to = action === "veto" ? { x: from.x * 1.4, y: -h * 1.7 } : { x: (action === "approve" ? 1 : -1) * w * 1.7, y: from.y + vy * 220 + (from.y ? 0 : 24) };
+      // The stamp stays on what was decided while it flies.
+      const mark = (x: number, y: number) => {
+        place(target, x, y, from.low);
+        target.style.setProperty("--like", action === "approve" ? "1" : "0");
+        target.style.setProperty("--skip", action === "skip" ? "1" : "0");
+        target.style.setProperty("--veto", action === "veto" ? "1" : "0");
+      };
+      const now = { ...from };
+      setFlying((f) => [...f, id]);
+      const land = () => setFlying((f) => f.filter((x) => x !== id));
+      const response = 420;
+      const go = action === "veto" ? "y" : "x";
+      spring({ from: now.x, to: to.x, v: vx, response, near: 4 }, (x) => mark((now.x = x), now.y), go === "x" ? land : undefined);
+      spring({ from: now.y, to: to.y, v: vy, response, near: 4 }, (y) => mark(now.x, (now.y = y)), go === "y" ? land : undefined);
+    }
+    pos.current = { x: 0, y: 0, low: false };
+    setIndex((n) => n + 1);
   };
-  const release = (e: PointerEvent, cancel = false) => {
-    const d = drag.current;
-    if (!d || d.pointer !== e.pointerId) return;
-    if (cancel) return reset();
-    const dx = e.clientX - d.x;
-    const dy = e.clientY - d.y;
-    const up = dy < 0 && Math.abs(dy) > Math.abs(dx);
-    const distance = up ? -dy : Math.abs(dx);
-    const speed = e.timeStamp - d.time < 100 ? (up ? -d.vy : Math.sign(dx) * d.vx) : 0;
-    const width = surface.current?.offsetWidth ?? 0;
-    if (distance > width * 0.3 || (distance > 24 && speed > 0.6)) act(up ? "veto" : dx > 0 ? "approve" : "skip");
-    else reset();
+  const undo = () => {
+    const last = past.current.pop();
+    if (!last) return;
+    p.onUndo(last.approve, last.veto);
+    const { w, h } = size();
+    back.current = last.action === "veto" ? { x: 0, y: -h * 1.2 } : { x: (last.action === "approve" ? 1 : -1) * w * 1.2, y: 0 };
+    setFlying((f) => f.filter((x) => x !== last.id));
+    setIndex((n) => Math.max(0, n - 1));
   };
 
-  return <section class="swipe-deck" aria-label={t("viewSwipe")}>
-    {card ? <>
-      <p class="swipe-progress muted small" role="status" aria-atomic="true">{t("swipeProgress", { n: index + 1, total: p.cards.length, name: card.place.name })}</p>
-      <p class="muted small" id="swipe-hint">{t("swipeHint")}</p>
-      <div class="swipe-actions">
-        <Btn kind="quiet" disabled={leaving} onClick={() => act("skip")}>{t("swipeSkip")}</Btn>
-        <Btn kind="quiet" disabled={leaving || !canVeto} onClick={() => act("veto")}>{t(p.veto === null ? "veto" : "vetoUsed")}</Btn>
-        <Btn kind="primary" pressed={p.approve.includes(id!)} disabled={leaving || p.done} onClick={() => act("approve")}>{t("approve")}</Btn>
-      </div>
-      <div class="swipe-window">
-        <div
-          key={id}
-          ref={surface}
-          class={`swipe-card${leaving ? " leaving" : ""}`}
-          aria-describedby="swipe-hint"
-          onPointerDown={(e) => {
-            if (!e.isPrimary || e.button !== 0 || busy.current || (e.target as Element).closest("button, a, input, summary")) return;
-            drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, sampleX: e.clientX, sampleY: e.clientY, time: e.timeStamp, vx: 0, vy: 0 };
-            e.currentTarget.setPointerCapture(e.pointerId);
-            e.currentTarget.classList.add("dragging");
-          }}
-          onPointerMove={(e) => {
-            const d = drag.current;
-            if (!d || d.pointer !== e.pointerId) return;
-            const dt = e.timeStamp - d.time;
-            if (dt > 0) {
-              d.vx = (e.clientX - d.sampleX) / dt;
-              d.vy = (e.clientY - d.sampleY) / dt;
-              d.sampleX = e.clientX; d.sampleY = e.clientY; d.time = e.timeStamp;
-            }
-            if (reduced()) return;
-            const dx = e.clientX - d.x;
-            const dy = Math.min(0, e.clientY - d.y);
-            const w = e.currentTarget.offsetWidth;
-            e.currentTarget.style.transform = `translate(${dx}px, ${dy}px) rotate(${Math.max(-8, Math.min(8, dx / w * 12))}deg)`;
-            const up = -dy > Math.abs(dx);
-            const far = (n: number) => Math.min(1, Math.max(0, n / (w * 0.3)));
-            lean(e.currentTarget, up ? 0 : far(dx), up ? 0 : far(-dx), up ? far(-dy) : 0);
-          }}
-          onPointerUp={(e) => release(e)}
-          onPointerCancel={(e) => release(e, true)}
-          onLostPointerCapture={(e) => release(e, true)}
-        >
-          <PlaceCard c={card} ranked occasion={p.occasion} vetoed={p.veto === id} matched={p.matched.includes(id!)} heat={p.heat(id!)} />
-          <span class="swipe-stamp like" aria-hidden="true">{t("approve")}</span>
-          <span class="swipe-stamp skip" aria-hidden="true">{t("swipeSkip")}</span>
-          <span class="swipe-stamp veto" aria-hidden="true">{t("veto")}</span>
+  // A new top card: the ones under it rise the rest of the way; one brought back flies in.
+  useLayoutEffect(() => {
+    const from = back.current;
+    back.current = null;
+    lift.current.run?.stop();
+    if (from && !reduced()) {
+      show(from.x, from.y);
+      return settle();
+    }
+    const top = el(id);
+    const left = Math.max(0, 1 - lift.current.at);
+    if (!top) return;
+    if (reduced() || !index) {
+      top.style.transform = "";
+      return raise(0);
+    }
+    lift.current.run = spring({ from: left, to: 0, response: 300, near: 0.004 }, (k) => {
+      if (!hold.current && !pos.current.x && !pos.current.y) top.style.transform = k ? `translateY(${k * 11}px) scale(${1 - k * 0.045})` : "";
+      raise(-k);
+    });
+    lift.current.at = 0;
+  }, [id]);
+  // Its photo, and the next one's, before they're on top.
+  useEffect(() => {
+    if (id) p.onOpen(id);
+    const next = p.cards[index + 1]?.place.id;
+    if (next) p.onOpen(next);
+  }, [id]);
+  useEffect(() => { if (!card && index > 0) end.current?.focus({ preventScroll: true }); }, [!!card]);
+  useEffect(() => halt, []);
+
+  const down = (e: PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0 || hold.current || (e.target as Element).closest("a, button")) return;
+    halt();
+    lift.current.run?.stop();
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const low = e.clientY > box.top + box.height * 0.6;
+    // Caught on its way back: from where it is.
+    pos.current.low = pos.current.x || pos.current.y ? pos.current.low : low;
+    hold.current = { id: e.pointerId, x: e.clientX, y: e.clientY, atX: pos.current.x, atY: pos.current.y, low, trail: new Trail(), past: false };
+    hold.current.trail.add(e.clientX, e.clientY, e.timeStamp);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent) => {
+    const h = hold.current;
+    if (!h || h.id !== e.pointerId) return;
+    h.trail.add(e.clientX, e.clientY, e.timeStamp);
+    if (reduced()) return;
+    const x = h.atX + e.clientX - h.x;
+    const y = h.atY + e.clientY - h.y;
+    // Down is nowhere to go, and up is only for who still has a veto: the card gives a little.
+    show(x, y > 0 ? y * 0.35 : canVeto || Math.abs(x) > -y ? y : y * 0.35);
+    const over = decide(x, y, 0, 0) !== null;
+    if (over !== h.past) {
+      h.past = over;
+      if (over) buzz(6);
+    }
+  };
+  /** What letting go here, at this speed, would do. */
+  const decide = (x: number, y: number, vx: number, vy: number): Action | null => {
+    const { w } = size();
+    const tx = x + reach(vx, 220);
+    const ty = y + reach(vy, 220);
+    if (-ty > Math.abs(tx) && -ty > w * 0.34) return "veto";
+    if (Math.abs(tx) > w * 0.34 && Math.sign(tx) === Math.sign(x || tx)) return tx > 0 ? "approve" : "skip";
+    return null;
+  };
+  const up = (e: PointerEvent, cancel = false) => {
+    const h = hold.current;
+    if (!h || h.id !== e.pointerId) return;
+    hold.current = null;
+    const v = h.trail.speed(e.timeStamp);
+    const x = reduced() ? h.atX + e.clientX - h.x : pos.current.x;
+    const y = reduced() ? h.atY + e.clientY - h.y : pos.current.y;
+    const what = cancel ? null : decide(x, y, v.x, v.y);
+    if (what) act(what, v.x, v.y);
+    else settle(v.x, v.y);
+  };
+
+  const shown = [...p.cards.slice(index, index + 1 + UNDER).reverse(), ...p.cards.filter((c) => flying.includes(c.place.id) && p.cards.indexOf(c) < index)];
+  return (
+    <section class="deck" aria-label={t("viewSwipe")}>
+      {card || flying.length > 0 ? (
+        <div class="deck-stack" ref={stack}>
+          {shown.map((c) => {
+            const cid = c.place.id;
+            const top = cid === id;
+            const out = !top && flying.includes(cid) && p.cards.indexOf(c) < index;
+            return (
+              <div
+                key={cid}
+                data-card={cid}
+                class={`deck-card${top ? " top" : out ? " out" : " under"}`}
+                aria-hidden={top ? undefined : "true"}
+                aria-describedby={top ? "deck-hint" : undefined}
+                {...(top ? { onPointerDown: down, onPointerMove: move, onPointerUp: (e: PointerEvent) => up(e), onPointerCancel: (e: PointerEvent) => up(e, true) } : {})}
+              >
+                <PlaceCard c={c} ranked plain occasion={p.occasion} vetoed={p.veto === cid && !out} matched={p.matched.includes(cid)} heat={p.heat(cid)} />
+                <span class="deck-stamp like" aria-hidden="true"><Heart />{t("approve")}</span>
+                <span class="deck-stamp skip" aria-hidden="true">{t("swipeSkip")}</span>
+                <span class="deck-stamp veto" aria-hidden="true">{t("veto")}</span>
+              </div>
+            );
+          })}
         </div>
-      </div>
-    </> : <div class="swipe-end center">
-      <h3 ref={end} tabIndex={-1}>{t("swipeFinished")}</h3>
-      <Btn kind="quiet" wide onClick={p.onList}>{t("swipeBack")}</Btn>
-    </div>}
-  </section>;
+      ) : null}
+      {card ? (
+        <>
+          <p class="sr" role="status" aria-atomic="true">{t("swipeProgress", { n: index + 1, total: p.cards.length, name: card.place.name })}</p>
+          <p class="sr" id="deck-hint">{t("swipeHint")}</p>
+          <div class="deck-actions">
+            <DeckButton kind="undo" label={t("undo")} disabled={!past.current.length} onClick={undo}><Undo2 aria-hidden="true" /></DeckButton>
+            <DeckButton kind="skip" label={t("swipeSkip")} onClick={() => act("skip")}><X aria-hidden="true" /></DeckButton>
+            <DeckButton kind="like" label={t("approve")} pressed={p.approve.includes(id!)} onClick={() => act("approve")}><Heart aria-hidden="true" /></DeckButton>
+            <DeckButton kind="veto" label={t(canVeto ? "veto" : "vetoUsed")} disabled={!canVeto} onClick={() => act("veto")}><Ban aria-hidden="true" /></DeckButton>
+          </div>
+        </>
+      ) : (
+        <div class="say-page">
+          <Mascot face="yum" />
+          <h2 ref={end} tabIndex={-1}>{t("swipeFinished")}</h2>
+          <p>{t("picked", { n: p.approve.length })}</p>
+          <div class="two">
+            <Btn wide disabled={!past.current.length} onClick={undo}><Undo2 aria-hidden="true" />{t("undo")}</Btn>
+            <Btn wide onClick={p.onList}>{t("swipeBack")}</Btn>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DeckButton({ kind, label, pressed, disabled, onClick, children }: { kind: string; label: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: preact.ComponentChildren }) {
+  return (
+    <button type="button" class={`deck-button ${kind} press`} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+      <span class="deck-face">{children}</span>
+      <span>{label}</span>
+    </button>
+  );
 }
