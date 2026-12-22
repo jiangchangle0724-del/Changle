@@ -14,7 +14,7 @@ import { Called } from "./night/Words";
 
 /** The button that sends the winners their sip (or whatever this table does): by name, or how many they are (more than two, or two long names). */
 export function payLine(names: string, n: number, zh: boolean, custom: boolean): string {
-  if (n > 2 || (n > 1 && widthOf(names) > 20)) return zh ? `${n} 个人一起${custom ? "受罚" : "喝"}` : `All ${n} ${custom ? "pay up" : "drink"}`;
+  if (n > 2 || (n > 1 && widthOf(names) > 20)) return zh ? `${n > 2 ? `${n} ` : "两"}个人一起${custom ? "受罚" : "喝"}` : `${n > 2 ? `All ${n}` : "Both"} ${custom ? "pay up" : "drink"}`;
   return zh ? `${names} ${custom ? "受罚" : "喝一口"}` : `${names}, ${custom ? "pay up" : "drink"}`;
 }
 
