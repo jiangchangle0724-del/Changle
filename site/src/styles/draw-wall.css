@@ -1244,6 +1244,10 @@
   .dg-clock:not(.is-side) {
     font-size: var(--text-xl);
   }
+  .dg-peek:not(.is-word) {
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+  }
 }
 
 /* so short that the board would be a stamp (an SE in Safari again): the reactions make way for it */
