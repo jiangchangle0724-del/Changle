@@ -15,7 +15,7 @@ import { useWakeLock } from "../sensors";
 import { Keepsake } from "./Keepsake";
 import { Chat, isHalf, Sent, useIdeas, type Draft } from "./parts";
 import { Go } from "./ShellActions";
-import { TITLE_S } from "./show/Backstage";
+import { titleS } from "./show/Backstage";
 import { useCountdown } from "./show/clock";
 import { Comedian, pic, ROWS, SIDES } from "./show/pieces";
 import { useLaughs } from "./show/laughs";
@@ -58,12 +58,13 @@ export function NetPunch({ v, onLeave }: { v: PunchView; onLeave: () => void }) 
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const [again, setAgain] = useState(false);
   const ideas = useIdeas();
-  const key = (k: number) => `${v.round}:${k}`;
+  // (by its words: the table's next game has a first round with a first prompt too, and nobody has answered that one)
+  const key = (k: number) => `${v.round}:${k}:${v.mine.find((p) => p.k === k)?.prompt.zh ?? ""}`;
   const asks = v.mine.map((p) => ({ k: p.k, prompt: p.prompt }));
   const done = Object.fromEntries(v.mine.map((p) => [p.k, p.done || !!sent[key(p.k)]]));
   const mine = Object.fromEntries(v.mine.map((p) => [p.k, drafts[key(p.k)] ?? { text: p.text }]));
   const all = asks.every((a) => done[a.k]);
-  const titled = useReached(v.phase === "write" && !tv ? v.phaseAt + TITLE_S * 1000 : 0);
+  const titled = useReached(v.phase === "write" && !tv ? v.phaseAt + titleS(v.round) * 1000 : 0);
   const left = useCountdown(v.phase === "write" ? v.endsAt : 0, now);
   const seat = room?.seats.find((s) => s.id === me);
   const color = seat ? AV_COLORS[seatColor(seat)] : "var(--gel-orchid)";

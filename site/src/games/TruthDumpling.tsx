@@ -13,11 +13,22 @@ import { AV_COLORS } from "../lib/people";
  */
 export type Face = "idle" | "near" | "phew" | "hit" | "picked" | "laugh" | "away";
 
+/** The faces' lines and shapes in a box of 56 (a card kept as a picture draws them too, truthPicture.ts). */
+export const FACE = {
+  glad: "M14.2 36.2Q18.2 30 22.2 36.2M33.8 36.2Q37.8 30 41.8 36.2",
+  ouch: "M14.8 31L21.4 34.6L14.8 38.2M41.2 31L34.6 34.6L41.2 38.2",
+  shut: "M14.2 34.6Q18.2 37 22.2 34.6M33.8 34.6Q37.8 37 41.8 34.6",
+  smile: "M23.6 40Q28 44 32.4 40",
+  grin: "M21.8 39.4H34.2Q34.2 47 28 47T21.8 39.4Z",
+  tongue: "M24.2 45.1Q28 42 31.8 45.1Q30.4 47 28 47T24.2 45.1Z",
+  wobble: "M22 42.4Q24 39.9 26 42.4T30 42.4T34 42.4",
+};
+
 /** rest: arms down; wow: hands come up; up: hooray, it's somebody else */
 const POSES = ["rest", "wow", "up"] as const;
 type Pose = (typeof POSES)[number];
 /** (without a color: the site's own, white) */
-const bodyOf = (color: string | undefined, pose: Pose) => {
+export const bodyOf = (color: string | undefined, pose: Pose) => {
   const i = color ? AV_COLORS.indexOf(color) : "m";
   return i === -1 ? undefined : `/art/v1/truth/${i}-${pose}.webp`;
 };
@@ -93,16 +104,16 @@ export function Dumpling({ color, face, className = "" }: { color?: string; face
           <circle cx="17.4" cy="32.4" r="1" className="dp-glint" />
           <circle cx="36.6" cy="32.4" r="1" className="dp-glint" />
         </g>
-        <path d="M14.2 36.2Q18.2 30 22.2 36.2M33.8 36.2Q37.8 30 41.8 36.2" className="dp-line dp-glad" />
-        <path d="M14.8 31L21.4 34.6L14.8 38.2M41.2 31L34.6 34.6L41.2 38.2" className="dp-line dp-ouch" />
-        <path d="M14.2 34.6Q18.2 37 22.2 34.6M33.8 34.6Q37.8 37 41.8 34.6" className="dp-line dp-shut" />
+        <path d={FACE.glad} className="dp-line dp-glad" />
+        <path d={FACE.ouch} className="dp-line dp-ouch" />
+        <path d={FACE.shut} className="dp-line dp-shut" />
 
         <g className="dp-mouth">
-          <path d="M23.6 40Q28 44 32.4 40" className="dp-line dp-smile" />
+          <path d={FACE.smile} className="dp-line dp-smile" />
           <ellipse cx="28" cy="42" rx="2.8" ry="3.4" className="dp-ink dp-oh" />
-          <path d="M21.8 39.4H34.2Q34.2 47 28 47T21.8 39.4Z" className="dp-ink dp-grin" />
-          <path d="M24.2 45.1Q28 42 31.8 45.1Q30.4 47 28 47T24.2 45.1Z" className="dp-tongue dp-grin" />
-          <path d="M22 42.4Q24 39.9 26 42.4T30 42.4T34 42.4" className="dp-line dp-wobble" />
+          <path d={FACE.grin} className="dp-ink dp-grin" />
+          <path d={FACE.tongue} className="dp-tongue dp-grin" />
+          <path d={FACE.wobble} className="dp-line dp-wobble" />
         </g>
         <g className="dp-sweat">
           <path d="M45.6 9.5Q50.4 16 47.2 18.5A2.9 2.9 0 0 1 42.8 16Q43 13 45.6 9.5Z" className="dp-drop" />

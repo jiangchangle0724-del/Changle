@@ -1,5 +1,5 @@
 import { ArrowRight, Eye, RefreshCw, SkipForward, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { Deck } from "../lib/random";
 import { DRAW_WORDS, type Difficulty, type DrawWord } from "../data/drawGuess";
@@ -13,10 +13,13 @@ import { DrawingPlate, type DrawingPlateHandle, type Tool } from "../components/
 import { BRUSHES, PLATE_LABELS } from "../components/plateLabels";
 import { INK_COLORS } from "../shared/protocol";
 import { NameFace } from "../party/common";
-import { LapEnd, soloAwards, type Piece, type SoloRound } from "../party/draw/LapEnd";
+import { Another } from "../party/draw/Another";
+import { awardLines, soloAwards, type SoloRound } from "../party/draw/awards";
+import { LapEnd, type Piece } from "../party/draw/LapEnd";
 import { digit } from "../party/draw/neon/digits";
 import { CALM, type Neon } from "../party/draw/neon/neon";
 import { mainColor, written } from "../party/draw/neon/show";
+import { pack, unpack } from "../party/draw/pack";
 import { PadTools, Pens } from "../party/draw/Pens";
 import { People } from "../party/draw/People";
 import type { Ink } from "../party/draw/Replay";
@@ -25,6 +28,7 @@ import { useFuse } from "../party/draw/useFuse";
 import { useLights } from "../party/draw/useLights";
 import { Wall } from "../party/draw/Wall";
 import { WordCards } from "../party/draw/WordCards";
+import { go } from "../router";
 import { UI } from "../i18n";
 import "../styles/draw.css";
 import "../styles/draw-wall.css";
@@ -55,11 +59,17 @@ type Kept = {
   scores: Record<string, number>;
   turn: number;
   cards: Record<Difficulty, number[]>;
-  /** this lap's rounds so far (everyone draws once a lap) */
+  /** this lap's rounds so far (everyone draws once a lap), and their drawings (pack.ts) */
   log?: SoloRound[];
+  art?: string[];
+  lapNo?: number;
 };
 
-export function DrawGuess({ onBack }: { onBack: () => void }) {
+const Solo = lazy(() => import("../party/draw/Solo").then((m) => ({ default: m.Solo })));
+
+/** `alone`: 画给团子猜, for one (party/draw/Solo.tsx). */
+export function DrawGuess({ onBack, alone }: { onBack: () => void; alone?: boolean }) {
+  if (alone) return <Solo onBack={onBack} onMore={() => go({ kind: "home", tab: "party", game: "draw" })} />;
   return (
     <Resume<Kept> game="draw" version={2}>
       {(saved) => <DrawGame onBack={onBack} saved={saved} />}
@@ -95,12 +105,14 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const [scores, setScores] = useState<Record<string, number>>(saved?.scores ?? {});
   /** who got it and what it was worth to the two of them */
   const [won, setWon] = useState<{ by: string; id: string; pts: number; color: string } | null>(null);
-  // this lap's rounds, and their drawings (kept on this phone only while it's open)
+  // this lap's rounds, and their drawings
   const [log, setLog] = useState<SoloRound[]>(saved?.log ?? []);
   const logRef = useRef(log);
   logRef.current = log;
-  const gallery = useRef(new Map<number, readonly Ink[]>());
-  const [lapNo, setLapNo] = useState(1);
+  const [firstArt] = useState(() => new Map<number, readonly Ink[]>((saved?.art ?? []).flatMap((s, i) => (unpack(s)?.length ? [[i, unpack(s)!]] : []))));
+  const gallery = useRef(firstArt);
+  const art = useRef<string[]>(saved?.art ?? []);
+  const [lapNo, setLapNo] = useState(saved?.lapNo ?? 1);
   const began = useRef(0);
   const turn = useTurnOrder(saved?.turn ?? 0);
   const penalty = usePenalty();
@@ -135,6 +147,8 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       turn: over ? (turn.index + 1) % Math.max(1, players.length) : turn.index,
       cards: { 1: decks.current[1].keep(), 2: decks.current[2].keep(), 3: decks.current[3].keep() },
       log,
+      art: art.current.slice(0, log.length),
+      lapNo,
     },
     played,
   );
@@ -145,10 +159,6 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   useEffect(() => {
     if (!neon) return;
     calm();
-    if (phase === "lap") {
-      neon.look.frame = -1;
-      neon.look.gelLight = 0.09;
-    }
     // (only when the wall goes up)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [neon]);
@@ -242,7 +252,9 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
 
   const keepRound = (got: string | null) => {
     if (!word || !drawer) return;
-    gallery.current.set(logRef.current.length, pad.current?.ink() ?? []);
+    const lines = pad.current?.ink() ?? [];
+    gallery.current.set(logRef.current.length, lines);
+    art.current = [...art.current.slice(0, logRef.current.length), pack(lines)];
     const next = [...logRef.current, { word: { zh: word.zh, en: word.en }, drawer: drawer.id, got, ms: got && began.current ? Date.now() - began.current : null }];
     logRef.current = next;
     setLog(next);
@@ -302,13 +314,12 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     // everyone has drawn this lap: the lap's end, before the next drawer's lid
     if (logRef.current.length >= players.length) {
       setPhase("lap");
-      if (neon) Object.assign(neon.look, { frame: -1, gelLight: 0.09 });
-      if (!reduced()) window.setTimeout(() => confetti(burst.current, { x: 0.5, y: 0.2, count: 180, spread: 120, power: 18 }), 300);
     } else setPhase("word");
   };
 
   const anotherLap = () => {
-    gallery.current.clear();
+    gallery.current = new Map();
+    art.current = [];
     logRef.current = [];
     setLog([]);
     setLapNo((n) => n + 1);
@@ -348,23 +359,20 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
         onBack={onBack}
         penalty={penalty.call}
         onPenaltyDone={penalty.done}
-        roster={{ turn: drawer?.id }}
-        actions={
-          <button type="button" className="btn btn-lg btn-primary" onClick={anotherLap}>
-            {zh ? "再来一圈" : "Another lap"}
-          </button>
-        }
+        roster={{ turn: drawer?.id, hidden: true }}
       >
-        <Wall at={board} onNeon={setNeon} />
-        <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
         <LapEnd
           zh={zh}
           lap={lapNo}
           top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <NameFace name={p.name} size={52} /> }))}
-          awards={soloAwards(
-            log,
-            players.map((p) => p.id),
-          ).map((a) => ({ a, who: players.find((p) => p.id === a.pid)?.name ?? "" }))}
+          awards={awardLines(
+            soloAwards(
+              log,
+              players.map((p) => p.id),
+            ),
+            zh,
+            (pid) => players.find((p) => p.id === pid)?.name ?? "",
+          )}
           pieces={log.map(
             (r, i): Piece => ({
               key: `${i}`,
@@ -374,7 +382,14 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
               got: r.got ? [players.find((p) => p.id === r.got)?.name ?? ""] : [],
             }),
           )}
-          actions={null}
+          actions={
+            <>
+              <Another zh={zh} onAll={onBack} />
+              <button type="button" className="btn btn-lg btn-primary" onClick={anotherLap}>
+                {zh ? "再来一圈" : "Go again"}
+              </button>
+            </>
+          }
         />
       </GameShell>
     );

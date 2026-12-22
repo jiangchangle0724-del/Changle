@@ -7,6 +7,8 @@ Screenshots go to $SHOTS (default: scratchpad/party).
 import base64, json, math, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
+import slow
+
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
 OUT = os.environ.get("SHOTS", "/tmp/claude-0/-home-claude/9e141460-a70a-5df4-ae5a-70d27259d966/scratchpad/party")
@@ -28,6 +30,7 @@ def ok(cond, msg):
 def phone(browser, name, lang="zh", players=None, w=390, h=844, sound=False):
     ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, has_touch=True, is_mobile=True)
     pg = ctx.new_page()
+    slow.ease(pg)
     settings = {"lang": lang, "sound": sound, "music": sound, "customPenalty": "", "players": players or []}
     pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     errs = []
@@ -607,6 +610,32 @@ def t_punchline_online(browser):
     clear_stamps(everyone)
     host.get_by_role("button", name="下一题").click()
     ok(until(lambda: view(host)["phase"] in ("present", "vote", "result") and view(host)["match"]["n"] == 2), "next matchup")
+    # on to the end, the host pressing on, and then once more from the start
+    for _ in range(90):
+        v = view(host)
+        if v["phase"] == "end":
+            break
+        if v["phase"] == "write":
+            host.wait_for_timeout(3800)
+            for g in everyone:
+                n = write_answers(g, answers, n)
+            until(lambda: view(host)["phase"] != "write")
+        else:
+            clear_stamps(everyone)
+            host.wait_for_timeout(650)
+            if view(host)["phase"] == v["phase"] and host.locator(".pn-foot .host-btn").count():
+                host.locator(".pn-foot .host-btn").first.click()
+            host.wait_for_timeout(200)
+    ok(view(host)["phase"] == "end", "three rounds, to the prizes")
+    host.wait_for_timeout(13800)
+    clear_stamps(everyone)
+    host.get_by_role("button", name="再来一局").click()
+    ok(until(lambda: view(host)["phase"] == "write" and view(host)["round"] == 1), "the host plays again")
+    host.wait_for_timeout(3900)
+    for g in everyone:
+        ok(until(lambda: g.locator(".pn-chat textarea").count() == 1), f"{g._name}: new prompts to answer, though the last game had a first and a second one too")
+        n = write_answers(g, answers, n)
+    ok(until(lambda: view(host)["phase"] == "present"), "and with everyone's in, the show starts")
     errors(everyone)
     for g in everyone:
         g.context.close()

@@ -38,6 +38,8 @@ export async function phone(browser: Browser, path = "/go/?lang=zh", o: Phone = 
   page.on("console", (m) => /Content Security Policy|Content-Security-Policy/i.test(m.text()) && errors.push(m.text()));
   // the map's tiles are another site's
   await page.route("https://**", (r) => r.abort());
+  // (the rooms server's word on the door: open. Safari's engine calls a question that gets no answer an error on the page)
+  await page.route("https://rooms.changle.ca/api/doors", (r) => r.fulfill({ json: {}, headers: { "access-control-allow-origin": "*" } }));
   await page.clock.setFixedTime(new Date(`${at}:00-07:00`));
   await page.addInitScript(
     ([k, seen]) => {

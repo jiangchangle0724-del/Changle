@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deckFile, pickLang, renderEventPage, renderOffline, renderPage, renderPlan } from "../../src/hub";
-import { CSP } from "../../src/safety";
+import { policy } from "../../src/safety";
 import { LEAFLET_CSS, LEAFLET_JS } from "../../src/vendor/leaflet";
 import { renderWeekly } from "../../src/weekly";
 import { pub, T0, weather } from "./list";
@@ -15,6 +15,7 @@ import { pub, T0, weather } from "./list";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const TYPE: Record<string, string> = { ".js": "text/javascript", ".webp": "image/webp", ".woff2": "font/woff2", ".png": "image/png" };
 const PORT = Number(process.env.PORT ?? 8796);
+const CSP = await policy();
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
