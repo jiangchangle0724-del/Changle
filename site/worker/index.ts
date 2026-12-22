@@ -49,8 +49,8 @@ export interface Env extends LyriaEnv, SceneEnv {
   DOORS?: Limiter;
 }
 
-/** `screen`: a TV or computer showing the table, with no seat at it */
-type Attachment = { pid: string; screen?: boolean };
+/** `screen`: a TV or computer showing the table, with no seat at it; `late`: a phone let in to its seat by its name (Room.opens) */
+type Attachment = { pid: string; screen?: boolean; late?: boolean };
 
 const IDLE_FORGET = 8 * 60 * 60 * 1000; // a table nobody has touched for eight hours is cleared
 const IDLE_RECHECK = 30 * 60 * 1000; // past that, while someone is still connected, check every half hour
@@ -417,11 +417,14 @@ export class Room extends DurableObject<Env> {
   /** how many messages each line may still send now (see PER_SECOND) */
   private allowance = new WeakMap<WebSocket, { left: number; at: number }>();
   /**
-   * Each seat's key, as a fingerprint. A seat's id is no secret (everyone at the table is sent it, to
-   * say whose turn it is), so the id alone doesn't open the seat: the phone that sat down there shows
-   * its key every time it comes back. Kept beside the table's own data, and never sent to anyone.
+   * The keys to each seat, as fingerprints. A seat's id is no secret (everyone at the table is sent
+   * it, to say whose turn it is), so the id alone doesn't open the seat: the phone that sat down there
+   * shows its key every time it comes back. First its key, then those of phones let in later under the
+   * same name (`opens`). Kept beside the table's own data, and never sent to anyone.
    */
-  private keys: Record<string, string> = {};
+  private keys: Record<string, string[]> = {};
+  /** seats whose first phone was put out by one let in later: when it comes back, the later ones' keys are gone */
+  private putOut = new Set<string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -443,7 +446,7 @@ export class Room extends DurableObject<Env> {
   private async load(code?: string): Promise<RoomEngine> {
     if (this.engine) return this.engine;
     const data = (await this.ctx.storage.get<RoomData>("room")) ?? freshRoom(code ?? "", Date.now());
-    this.keys = (await this.ctx.storage.get<Record<string, string>>("keys")) ?? {};
+    this.keys = (await this.ctx.storage.get<Record<string, string[]>>("keys")) ?? {};
     if (!data.code && code) data.code = code;
     if (!data.strokes) data.strokes = (await this.ctx.storage.get("strokes")) ?? [];
     // after a cold start, presence comes from the sockets that are actually still open
@@ -456,10 +459,10 @@ export class Room extends DurableObject<Env> {
   }
 
   private sockets() {
-    const out: { ws: WebSocket; pid: string; screen: boolean }[] = [];
+    const out: { ws: WebSocket; pid: string; screen: boolean; late: boolean }[] = [];
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment() as Attachment | null;
-      if (a?.pid) out.push({ ws, pid: a.pid, screen: !!a.screen });
+      if (a?.pid) out.push({ ws, pid: a.pid, screen: !!a.screen, late: !!a.late });
     }
     return out;
   }
@@ -492,12 +495,30 @@ export class Room extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** The key that opens a seat from now on; the seats that are gone take theirs with them. */
-  private async keepKey(pid: string, print: string) {
+  /**
+   * The keys that open a seat once this phone is in it, or null: it isn't its seat. Its own key, or one
+   * the seat has none of yet. Else only someone plainly the same person (RoomEngine.sameSitter): the
+   * account the seat belongs to, whose key then comes first; or, the first phone gone, the same name,
+   * after the first, which still opens the seat (and, put out by the other, shuts it out for good).
+   */
+  private opens(engine: RoomEngine, pid: string, print: string, name: string, who: Profile | null): string[] | null {
+    const held = this.keys[pid] ?? [];
+    if (!held.length) return print ? [print] : [];
+    if (!engine.d.seats.some((s) => s.id === pid)) return print ? [print] : [];
+    if (print && held[0] === print) return this.putOut.delete(pid) ? [print] : held;
+    if (held.includes(print)) return held;
+    const by = engine.sameSitter(pid, name, who);
+    if (!by) return null;
+    if (!print) return held;
+    return by === "account" ? [print, ...held].slice(0, 3) : [held[0], ...[...held.slice(1), print].slice(-2)];
+  }
+
+  /** A seat's keys from now on; the seats that are gone take theirs with them. */
+  private async keepKeys(pid: string, list: string[]) {
     const seats = new Set((this.engine?.d.seats ?? []).map((s) => s.id));
     const keys = Object.fromEntries(Object.entries(this.keys).filter(([id]) => id !== pid && seats.has(id)));
-    if (print && seats.has(pid)) keys[pid] = print;
-    if (keys[pid] === this.keys[pid] && Object.keys(keys).length === Object.keys(this.keys).length) return;
+    if (list.length && seats.has(pid)) keys[pid] = list;
+    if (JSON.stringify(Object.entries(keys).sort()) === JSON.stringify(Object.entries(this.keys).sort())) return;
     this.keys = keys;
     await this.ctx.storage.put("keys", keys);
   }
@@ -539,14 +560,16 @@ export class Room extends DurableObject<Env> {
       // someone back on a phone the table doesn't know, as the seat that dropped: that seat is theirs
       const mine = !block && !screen ? engine.claim(pid, String(msg.name ?? ""), !!msg.create, who) : null;
       if (mine) {
-        await this.keepKey(mine, print);
+        await this.keepKeys(mine, this.opens(engine, mine, print, String(msg.name ?? ""), who) ?? []);
+        // (said to the table, like anyone sitting down: if it isn't them, their friends see it)
+        engine.satDown(mine);
+        await this.commit(engine.flush());
         this.send(ws, { t: "adopt", pid: mine });
         return;
       }
-      // someone else's seat, by its id but without its key: theirs only if they are plainly the same
-      // person on another browser (the rule above); anybody else sits down as somebody new
-      const held = this.keys[pid];
-      if (!block && !screen && held && held !== print && engine.d.seats.some((s) => s.id === pid) && !engine.sameSitter(pid, String(msg.name ?? ""), who)) {
+      // someone else's seat, by its id but without its key: they sit down as somebody new
+      const keys = block || screen ? [] : this.opens(engine, pid, print, String(msg.name ?? ""), who);
+      if (!keys) {
         this.send(ws, { t: "adopt", pid: strangerId() });
         return;
       }
@@ -562,12 +585,15 @@ export class Room extends DurableObject<Env> {
         engine.flush();
         return;
       }
-      ws.serializeAttachment({ pid, screen } satisfies Attachment);
-      if (!screen) await this.keepKey(pid, print || (this.keys[pid] ?? ""));
+      const late = !!print && keys.indexOf(print) > 0;
+      if (late && !this.keys[pid]?.includes(print)) engine.satDown(pid);
+      ws.serializeAttachment({ pid, screen, ...(late ? { late } : {}) } satisfies Attachment);
+      if (!screen) await this.keepKeys(pid, keys);
       // one of the site owner's accounts (the DJ booth's private Lyria test listens to it)
       if (!screen) engine.setOwner(pid, owner || this.env.DEV_LYRIA_ANYONE === "1");
       // one socket per phone (or screen): an older one for the same id is retired
       for (const s of this.sockets()) if (s.pid === pid && s.ws !== ws) {
+        if (late && !s.late) this.putOut.add(pid);
         try {
           s.ws.serializeAttachment({ pid: "" } satisfies Attachment);
           s.ws.close(4000, "replaced");

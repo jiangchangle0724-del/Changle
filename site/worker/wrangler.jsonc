@@ -31,7 +31,7 @@
   // in, and the tables' doors. Thirty phones on one Wi-Fi stay far below; a script doesn't.
   "ratelimits": [
     { "name": "ASKS", "namespace_id": "7401", "simple": { "limit": 900, "period": 60 } },
-    { "name": "SIGNS", "namespace_id": "7402", "simple": { "limit": 60, "period": 60 } },
+    { "name": "SIGNS", "namespace_id": "7402", "simple": { "limit": 150, "period": 60 } },
     { "name": "DOORS", "namespace_id": "7403", "simple": { "limit": 400, "period": 60 } }
   ],
   "vars": {

@@ -1145,7 +1145,7 @@ function fakeStripe(live: boolean) {
   const { hub, s } = await hubOn({ MONEY: { accountGone: async () => {}, accountChanged: async () => {}, accountHeld: async (id: string, until: number) => void held.push([id, until]) } });
   const heldOf = (id: string) => held.filter(([who]) => who === id).map(([, until]) => until);
   const askCode = (email: string, device = "someone-0001") => req(hub, "POST", "/auth/code", { email, lang: "zh" }, "", device);
-  const roomy = () => s.db.prepare("UPDATE codes SET sent_at = ?").run(Date.now() - 60_000); // (past the 45 s spacing)
+  const roomy = () => s.db.prepare("UPDATE asks SET sent_at = ?").run(Date.now() - 60_000); // (past the 45 s spacing)
   const ann = await join(hub, "ann@example.test");
   await hub.redeemHandoff(String((await codeFor(hub, ann.token)).json.code), "moneylens");
   const ben = await join(hub, "ben@example.test", "ben-phone-0001"); // (never used MoneyLens)
@@ -1460,7 +1460,7 @@ function fakeStripe(live: boolean) {
   const { hub, s } = await hubOn();
   const knock = (path: string, body: unknown, phone: string, ip: string, place = "") => hub.call({ method: "POST", path, token: "", device: "test-phone-0009", ip, body, phone, place } as Call) as Promise<{ status: number; json: Row }>;
   const code = async (email: string, phone: string, ip: string) => {
-    s.db.prepare("UPDATE codes SET sent_at = 0").run(); // (45 seconds pass)
+    s.db.prepare("UPDATE asks SET sent_at = 0").run(); // (45 seconds pass)
     return knock("/auth/code", { email, lang: "zh" }, phone, ip);
   };
   const hers = "ann-own-phone-cookie-000001";
@@ -1485,14 +1485,38 @@ function fakeStripe(live: boolean) {
   s.db.prepare("DELETE FROM gates").run();
   for (let i = 0; i < 6; i++) assert.equal((await code("ben@example.test", stranger, `198.51.104.${i}`)).status, 200);
   const again = await hubOn({}, s);
-  s.db.prepare("UPDATE codes SET sent_at = 0").run();
+  s.db.prepare("UPDATE asks SET sent_at = 0").run();
   assert.equal(((await again.hub.call({ method: "POST", path: "/auth/code", token: "", device: "x", ip: "198.51.105.1", body: { email: "ben@example.test" }, phone: stranger } as Call)) as { status: number }).status, 429);
   ok("six codes an hour to one address, asleep or not");
 
-  for (let i = 0; i < 60; i++) await code(`new${i}@example.test`, stranger, `198.51.${106 + Math.floor(i / 10)}.${i}`);
-  assert.equal((await code("one-more@example.test", stranger, "198.51.120.1")).json.error, "today");
-  assert.equal((await code("ann@example.test", hers, "198.51.100.1")).status, 200);
-  ok("the day's codes for newcomers used up: whoever has an account still gets one");
+  // each asking its own: a stranger's codes and wrong tries aren't hers
+  s.db.prepare("DELETE FROM gates").run();
+  s.db.prepare("DELETE FROM asks").run();
+  const v2 = (email: string, phone: string, ip: string) => knock("/auth/code", { email, lang: "zh", v: 2 }, phone, ip);
+  const mine = await v2("ann@example.test", hers, "198.51.100.1");
+  for (let i = 0; i < 6; i++) {
+    s.db.prepare("UPDATE asks SET sent_at = 0 WHERE known = 0").run();
+    assert.equal((await v2("ann@example.test", stranger, `198.51.106.${i}`)).status, 200);
+  }
+  s.db.prepare("UPDATE asks SET sent_at = 0 WHERE known = 0").run();
+  assert.equal((await v2("ann@example.test", stranger, "198.51.106.9")).json.error, "slow-down");
+  for (let i = 0; i < 5; i++) assert.equal((await knock("/auth/verify", { email: "ann@example.test", code: "000000" }, stranger, "198.51.106.9")).json.error, "no-code", "not told which asking: nothing to try it against");
+  assert.equal((await knock("/auth/verify", { email: "ann@example.test", code: mine.json.dev, ask: mine.json.ask }, hers, "198.51.100.1")).status, 200);
+  ok("a stranger asking for codes to her address all day uses up their own: hers still opens");
+  const both = await Promise.all([v2("ann@example.test", hers, "198.51.100.1"), v2("ann@example.test", hers, "198.51.100.1")]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 429]);
+  ok("two asked for at the same moment: one is sent");
+
+  s.db.prepare("DELETE FROM gates").run();
+  for (let i = 0; i < 60; i++) assert.equal((await code(`new${i}@example.test`, stranger, `198.51.${107 + Math.floor(i / 10)}.${i}`)).json.busy, undefined);
+  const late = await code("one-more@example.test", stranger, "198.51.120.1");
+  const annToo = await code("ann@example.test", stranger, "198.51.120.2");
+  assert.deepEqual([late.status, late.json.sent, late.json.busy, typeof late.json.ask], [200, true, true, "string"]);
+  assert.deepEqual([annToo.status, annToo.json.sent, annToo.json.busy], [200, true, true]);
+  assert.equal(late.json.dev, undefined, "nothing sent");
+  assert.ok(annToo.json.dev, "sent");
+  assert.equal((await code("ann@example.test", hers, "198.51.100.1")).json.busy, undefined);
+  ok("the day's codes for newcomers used up: whoever has an account is still sent one, and everyone asking is told the same");
 }
 {
   const { hub, s } = await hubOn({ ADMIN_EMAILS: "boss@example.test,boss-too@example.test" });
@@ -1500,7 +1524,7 @@ function fakeStripe(live: boolean) {
   assert.ok(boss.id);
   s.db.prepare("DELETE FROM mail_out").run();
   const from = async (phone: string, place: string) => {
-    s.db.prepare("UPDATE codes SET sent_at = 0").run();
+    s.db.prepare("UPDATE asks SET sent_at = 0").run();
     const c = (await hub.call({ method: "POST", path: "/auth/code", token: "", device: "d", ip: "198.51.100.7", body: { email: "boss@example.test" }, phone } as Call)) as { json: Row };
     await hub.call({ method: "POST", path: "/auth/verify", token: "", device: "d", ip: "198.51.100.7", body: { email: "boss@example.test", code: c.json.dev }, phone, place } as Call);
     return (s.db.prepare("SELECT to_addr, text FROM mail_out ORDER BY id").all() as Row[]).map((r) => [String(r.to_addr), String(r.text)]);

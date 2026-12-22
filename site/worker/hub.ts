@@ -20,7 +20,7 @@ import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./noti
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
 import { eventReport, eventSchema, recordEvent } from "./events";
-import { forgetPhones, GATES, gateTables, knowPhone, knowsPhone, opensAt, pass, shut } from "./signGates";
+import { forgetPhones, GATES, gateTables, knowPhone, knowsPhone, opensAt, pass, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
@@ -213,7 +213,15 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE TABLE IF NOT EXISTS draws (k TEXT PRIMARY KEY, day TEXT NOT NULL, n INTEGER NOT NULL)`);
     // notices sent for other Workers, counted per day (k: the app; worker/notice.ts)
     q(`CREATE TABLE IF NOT EXISTS mails (k TEXT PRIMARY KEY, day TEXT NOT NULL, n INTEGER NOT NULL)`);
+    // sign-in codes waiting to be typed back, each under the asking of its own (`ask`, which only the page
+    // that asked is given): someone else asking for codes to the same address, or typing wrong ones,
+    // spends their own and not hers. `known`: asked on a phone the account knows (signGates.ts); `alone`:
+    // by a page from before Dec 22, which types the code back without saying which asking it's from
+    q(`CREATE TABLE IF NOT EXISTS asks (ask TEXT PRIMARY KEY, email TEXT NOT NULL, hash TEXT NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL, known INTEGER NOT NULL DEFAULT 0, alone INTEGER NOT NULL DEFAULT 0)`);
+    q(`CREATE INDEX IF NOT EXISTS asks_email ON asks (email, sent_at)`);
+    // (what they were kept in till Dec 22, one an address: the last of those expire here)
     q(`CREATE TABLE IF NOT EXISTS codes (email TEXT PRIMARY KEY, hash TEXT NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL)`);
+    this.sql.exec(`DELETE FROM codes WHERE expires < ?`, Date.now());
     q(`CREATE TABLE IF NOT EXISTS tickets (hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL)`);
     q(`CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER NOT NULL, expires INTEGER NOT NULL)`);
     q(`CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`);
@@ -368,8 +376,8 @@ export class Hub extends DurableObject<HubEnv> {
     }
 
     // ---- sign in ----
-    if (path === "/auth/code" && m === "POST") return this.sendCode(String(b.email ?? ""), c.ip, b.lang === "en" ? "en" : "zh", c.phone);
-    if (path === "/auth/verify" && m === "POST") return this.verify(String(b.email ?? ""), String(b.code ?? ""), c);
+    if (path === "/auth/code" && m === "POST") return this.sendCode(b, c);
+    if (path === "/auth/verify" && m === "POST") return this.verify(b, c);
     if (path === "/auth/signup" && m === "POST") return this.signup(String(b.ticket ?? ""), b, c.phone);
     // a deletion waiting its 7 days, cancelled by the link mailed to the account's address, and a
     // change waiting its three days, by the one mailed to the address the account has now (only a
@@ -950,9 +958,11 @@ export class Hub extends DurableObject<HubEnv> {
 
   /** A session kept in the sign-in cookie: still good? (For a phone whose storage was wiped.) */
   async restore(token: string, phone = ""): Promise<{ token: string; user: unknown } | null> {
+    // (its fingerprint first: nothing waits between finding the session alive and knowing its phone)
+    const print = phone ? await sha(phone) : "";
     const u = await this.session(token);
-    // (a phone signed in from before the account kept count of its phones is one of them)
-    if (u && phone) knowPhone(this.sql, u.id, await sha(phone));
+    // a phone signed in from before the account kept count of its phones is one of them
+    if (u && print) knowPhone(this.sql, u.id, print);
     return u ? { token, user: this.selfView(u) } : null;
   }
 
@@ -1058,47 +1068,53 @@ export class Hub extends DurableObject<HubEnv> {
     return u ? { uid: u.id, name: u.name, av: u.av, ac: u.ac, fg: this.figure(u.id).fg, ...(u.perks.includes("wish") ? { fr: "gold" } : {}) } : null;
   }
 
-  private async sendCode(raw: string, ip: string, lang: "zh" | "en", phone?: string): Promise<Reply> {
-    const email = raw.trim().toLowerCase();
+  /**
+   * A code to sign in with, mailed. What's counted, and why, is in signGates.ts: a phone the account
+   * knows has its own allowance, so nobody else can use hers up by asking for codes to her address.
+   */
+  private async sendCode(b: Record<string, unknown>, c: Call): Promise<Reply> {
+    const email = String(b.email ?? "").trim().toLowerCase();
+    const lang = b.lang === "en" ? "en" : "zh";
     if (!EMAIL_RE.test(email)) return err(400, "email");
-    if (this.isBanned(`e:${email}`)) return err(403, "banned");
-    const print = phone ? await sha(phone) : "";
+    const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    const ask = randomToken(18);
+    const print = c.phone ? await sha(c.phone) : "";
+    const hash = await sha(`${this.pepper}|${ask}|${email}|${code}`);
+
+    // (nothing waits from here until the code is kept: two asked for at once are counted one after the other)
     const now = Date.now();
-    const prev = this.one(`SELECT sent_at FROM codes WHERE email = ?`, email);
-    if (prev && now - Number(prev.sent_at) < 45_000) return err(429, "wait");
-    const there = this.one(`SELECT id FROM users WHERE email = ?`, email);
-    // (signGates.ts: what's counted, and why. An address out of codes, or shut to phones it doesn't know:
-    // its account, if it has used MoneyLens, is kept out till then)
-    const full = (["code", "codeDay"] as const).find((g) => shut(this.sql, g, email, now)) ?? (!this.knownHere(there, print) && shut(this.sql, "wrong", email, now) ? "wrong" : null);
+    if (this.isBanned(`e:${email}`)) return err(403, "banned");
+    const known = this.knownHere(email, print);
+    const last = Number(this.one(`SELECT MAX(sent_at) AS at FROM asks WHERE email = ? AND known = ?`, email, known ? 1 : 0)?.at ?? 0);
+    if (now - last < 45_000) return err(429, "wait");
+    const gates: Gate[] = known ? ["own", "ownDay"] : ["code", "codeDay"];
+    const full = gates.find((g) => shut(this.sql, g, email, now)) ?? (!known && shut(this.sql, "wrong", email, now) ? "wrong" : null);
     if (full) {
+      // (an address out of codes: its account, if it has used MoneyLens, is kept out till then)
       this.heldByEmail(email, opensAt(this.sql, full, email, now));
       return err(429, "slow-down");
     }
-    if (!pass(this.sql, "net", ip, now)) return err(429, "slow-down");
-    if (!there && !pass(this.sql, "strangers", "all", now)) {
-      this.alarmOwner("strangers", "今天给新人发的验证码到上限了", `今天已经给 ${GATES.strangers.max} 个没有账号的邮箱发过验证码，今天不再发新的，已有账号的人照常登录。\n\n平时没有这么多人注册的话，可能有人在用程序乱发。`);
-      return err(429, "today");
-    }
-    pass(this.sql, "code", email, now);
-    pass(this.sql, "codeDay", email, now);
-    const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-    const hash = await sha(`${this.pepper}|${email}|${code}`);
-    this.sql.exec(
-      `INSERT INTO codes (email, hash, expires, attempts, sent_at) VALUES (?, ?, ?, 0, ?) ON CONFLICT(email) DO UPDATE SET hash = excluded.hash, expires = excluded.expires, attempts = 0, sent_at = excluded.sent_at`,
-      email,
-      hash,
-      now + CODE_TTL,
-      now,
-    );
-    if (this.env.DEV_SHOW_CODES === "1") return ok({ sent: true, dev: code });
+    if (!known && !pass(this.sql, "net", c.ip, now)) return err(429, "slow-down");
+    const there = !!this.one(`SELECT 1 AS x FROM users WHERE email = ?`, email);
+    // the day's codes for newcomers used up: only whoever has an account is sent one. Everybody asking is
+    // told the same (`busy`), so nobody learns here which addresses have an account
+    const busy = !known && !(there ? !shut(this.sql, "strangers", "all", now) : pass(this.sql, "strangers", "all", now));
+    if (busy && !there)
+      this.alarmOwner("strangers", "今天给新人发的验证码到上限了", `今天已经给没有账号的邮箱发过 ${GATES.strangers.max} 次验证码，今天不再发新的，已有账号的人照常登录。\n\n平时没有这么多人注册的话，可能有人在用程序乱发。`);
+    for (const g of gates) pass(this.sql, g, email, now);
+    const sent = { sent: true, ask, ...(busy ? { busy: true } : {}) };
+    if (busy && !there) return ok(sent);
+    this.sql.exec(`DELETE FROM asks WHERE expires < ?`, now);
+    this.sql.exec(`INSERT INTO asks (ask, email, hash, expires, attempts, sent_at, known, alone) VALUES (?, ?, ?, ?, 0, ?, ?, ?)`, ask, email, hash, now + CODE_TTL, now, known ? 1 : 0, b.v === 2 ? 0 : 1);
+    if (this.env.DEV_SHOW_CODES === "1") return ok({ ...sent, dev: code });
     try {
       await this.mail(email, code, lang);
     } catch (e) {
       console.error("mail", e);
-      this.sql.exec(`DELETE FROM codes WHERE email = ?`, email);
+      this.sql.exec(`DELETE FROM asks WHERE ask = ?`, ask);
       return err(503, String((e as Error).message) === "no-mail" ? "no-mail" : "mail-failed");
     }
-    return ok({ sent: true });
+    return ok(sent);
   }
 
   /* ================= 换邮箱 (emailChange.ts) ================= */
@@ -1116,7 +1132,7 @@ export class Hub extends DurableObject<HubEnv> {
   private async emailStart(me: U, raw: string, ip: string, lang: "zh" | "en"): Promise<Reply> {
     const r = await startEmail(this.sql, { id: me.id, email: me.email, admin: this.isAdmin(me) }, raw, {
       // (a sign-in code to the address moments ago counts as one of these)
-      recent: (email) => !!this.one(`SELECT 1 AS x FROM codes WHERE email = ? AND sent_at > ?`, email, Date.now() - 45_000),
+      recent: (email) => !!this.one(`SELECT 1 AS x FROM asks WHERE email = ? AND sent_at > ?`, email, Date.now() - 45_000),
       // the address's hourly limit shared with its sign-in codes, and 20 an hour per IP (with sign-in's)
       allow: (email) => !shut(this.sql, "code", email) && !shut(this.sql, "codeDay", email) && pass(this.sql, "net", ip) && pass(this.sql, "code", email) && pass(this.sql, "codeDay", email),
       hash: this.emailHash(me.id),
@@ -1498,49 +1514,56 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     return { status: "sent" };
   }
 
-  /** whether a phone (its cookie's fingerprint) has signed in to this account before */
-  private knownHere(owner: Row | null, print: string) {
+  /** whether the account an address signs in to has been signed in to on this phone (its cookie's fingerprint) */
+  private knownHere(email: string, print: string) {
+    const owner = this.one(`SELECT id FROM users WHERE email = ?`, email);
     return !!owner && knowsPhone(this.sql, String(owner.id), print);
   }
 
-  private async verify(raw: string, code: string, c: Call): Promise<Reply> {
-    const email = raw.trim().toLowerCase();
+  /** the asking a code is typed back for: the one named, or (a page from before Dec 22) the address's last */
+  private askOf(email: string, ask: string): Row | null {
+    if (ask) return this.one(`SELECT ask, hash, expires, attempts FROM asks WHERE ask = ? AND email = ?`, ask, email);
+    return this.one(`SELECT ask, hash, expires, attempts FROM asks WHERE email = ? AND alone = 1 ORDER BY sent_at DESC LIMIT 1`, email);
+  }
+
+  private async verify(b: Record<string, unknown>, c: Call): Promise<Reply> {
+    const email = String(b.email ?? "").trim().toLowerCase();
     if (!EMAIL_RE.test(email)) return err(400, "email");
+    const asked = this.askOf(email, typeof b.ask === "string" ? b.ask.slice(0, 64) : "");
+    const ask = String(asked?.ask ?? "");
+    const hash = await sha(`${this.pepper}|${ask}|${email}|${String(b.code ?? "").replace(/\D/g, "").slice(0, 12)}`);
     const print = c.phone ? await sha(c.phone) : "";
-    if (!pass(this.sql, "tries", c.ip)) return err(429, "slow-down");
+    const ticket = randomToken(32);
+    const ticketHash = await sha(ticket);
+
+    // (nothing waits from here until the answer is known: codes tried alongside each other all count)
+    const now = Date.now();
+    const known = this.knownHere(email, print);
+    if (!known && !pass(this.sql, "tries", c.ip, now)) return err(429, "slow-down");
     if (this.isBanned(`e:${email}`)) return err(403, "banned");
-    const known = this.knownHere(this.one(`SELECT id FROM users WHERE email = ?`, email), print);
-    if (!known && shut(this.sql, "wrong", email)) return err(429, "slow-down");
-    const row = this.one(`SELECT hash, expires, attempts FROM codes WHERE email = ?`, email);
+    if (!known && shut(this.sql, "wrong", email, now)) return err(429, "slow-down");
+    const row = ask ? this.askOf(email, ask) : null;
     if (!row) return err(400, "no-code");
-    if (Number(row.expires) < Date.now()) return err(400, "expired");
+    if (Number(row.expires) < now) return err(400, "expired");
     if (Number(row.attempts) >= 5) return err(429, "too-many");
-    const hash = await sha(`${this.pepper}|${email}|${code.replace(/\D/g, "")}`);
-    // (read again after the wait: tries made alongside count, so no more than five are ever checked,
-    // and a code sent meanwhile is the one checked)
-    const fresh = this.one(`SELECT hash, expires, attempts FROM codes WHERE email = ?`, email);
-    if (!fresh) return err(400, "no-code");
-    if (Number(fresh.expires) < Date.now()) return err(400, "expired");
-    if (Number(fresh.attempts) >= 5) return err(429, "too-many");
-    if (hash !== fresh.hash) {
-      this.sql.exec(`UPDATE codes SET attempts = attempts + 1 WHERE email = ?`, email);
-      if (!known) pass(this.sql, "wrong", email);
+    if (hash !== row.hash) {
+      this.sql.exec(`UPDATE asks SET attempts = attempts + 1 WHERE ask = ?`, ask);
+      if (!known) pass(this.sql, "wrong", email, now);
       // (the fifth wrong try kills the code: whoever waited for it was kept out)
-      if (Number(fresh.attempts) + 1 === 5) this.heldByEmail(email, Date.now());
+      if (Number(row.attempts) + 1 === 5) this.heldByEmail(email, now);
       return err(400, "wrong");
     }
-    this.sql.exec(`DELETE FROM codes WHERE email = ?`, email);
+    this.sql.exec(`DELETE FROM asks WHERE email = ?`, email);
     const found = this.one(`SELECT * FROM users WHERE email = ?`, email);
     if (found) {
       const user = asUser(found);
       // someone in the owner's account on a phone it has never been on: he hears at once, at every
       // address of his, in case it wasn't him
       if (!known && this.isAdmin(user)) this.newPhoneNote(user, c.place ?? "");
-      knowPhone(this.sql, user.id, print);
+      if (print) knowPhone(this.sql, user.id, print, now);
       return ok({ token: await this.newSession(user.id), user: this.selfView(user) });
     }
-    const ticket = randomToken(32);
-    this.sql.exec(`INSERT INTO tickets (hash, email, expires) VALUES (?, ?, ?)`, await sha(ticket), email, Date.now() + TICKET_TTL);
+    this.sql.exec(`INSERT INTO tickets (hash, email, expires) VALUES (?, ?, ?)`, ticketHash, email, now + TICKET_TTL);
     return ok({ ticket, email });
   }
 

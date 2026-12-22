@@ -16,14 +16,21 @@ export type Limiter = { limit(o: { key: string }): Promise<{ success: boolean }>
 export function networkOf(ip: string | null | undefined): string {
   const a = (ip ?? "").trim().toLowerCase();
   if (!a.includes(":")) return a;
-  const v4 = /:((?:\d{1,3}\.){3}\d{1,3})$/.exec(a);
-  if (v4) return v4[1];
-  const [head, tail] = a.split("::");
+  // (its last 32 bits may be written as an IPv4 address: two groups like the others)
+  const v4 = /:(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(a);
+  const hex = (hi: string, lo: string) => (Number(hi) * 256 + Number(lo)).toString(16);
+  const full = v4 ? `${a.slice(0, v4.index)}:${hex(v4[1], v4[2])}:${hex(v4[3], v4[4])}` : a;
+  const [head, tail] = full.split("::");
   const front = head ? head.split(":") : [];
   const back = tail ? tail.split(":") : [];
   // (`::` stands for as many groups of zeros as are missing)
   const all = tail === undefined ? front : [...front, ...Array<string>(Math.max(0, 8 - front.length - back.length)).fill("0"), ...back];
-  return `${all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+  const groups = all.map((x) => x.replace(/^0+(?=.)/, ""));
+  // an IPv4 address dressed as an IPv6 one (::ffff:1.2.3.4) is that IPv4 address
+  if (groups.length === 8 && groups.slice(0, 5).every((g) => g === "0") && groups[5] === "ffff") {
+    return groups.slice(6).flatMap((g) => [parseInt(g, 16) >> 8, parseInt(g, 16) & 255]).join(".");
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
 }
 
 /** Whether this one goes through. A guard that can't count lets everyone in: the party comes first. */

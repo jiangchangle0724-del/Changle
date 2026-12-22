@@ -23,6 +23,8 @@ assert.notEqual(networkOf("2604:3d08:1234:5600::1"), networkOf("2604:3d08:1234:5
 assert.equal(networkOf("2001:0db8::1"), "2001:db8:0:0::/64");
 assert.equal(networkOf("::1"), "0:0:0:0::/64");
 assert.equal(networkOf("::ffff:24.86.10.9"), "24.86.10.9");
+assert.equal(networkOf("::ffff:1856:a09"), "24.86.10.9");
+assert.equal(networkOf("2604:3d08:1234:5600::24.86.10.9"), "2604:3d08:1234:5600::/64");
 assert.equal(networkOf(null), "");
 ok("a home is one network: an IPv4 address, or the first half of an IPv6 one");
 
@@ -96,7 +98,7 @@ assert.match(await keyPrint("k".repeat(24)), /^[0-9a-f]{32}$/);
 assert.ok(validPid(strangerId()));
 (globalThis as Record<string, unknown>).WebSocketRequestResponsePair = class {};
 
-type Sent = { t: string; pid?: string; code?: string; room?: { you: string; seats: { id: string; name: string; on: boolean }[] } };
+type Sent = { t: string; pid?: string; code?: string; e?: { k: string; pid: string }; room?: { you: string; seats: { id: string; name: string; on: boolean }[] } };
 class Line {
   sent: Sent[] = [];
   at: unknown = { pid: "" };
@@ -164,12 +166,33 @@ const K = (x: string) => x.repeat(24);
   assert.ok(adopt(await t.hello("ann-id", "Eve", K("e"))) !== "ann-id");
   const other = await t.hello("ann-id", "Ann", K("w"));
   assert.equal(seat(other), "ann-id");
-  ok("Ann back under her name on another browser, her first one gone: it's her seat, with the new key");
+  ok("Ann back under her name on another browser, her first one gone: it's her seat");
   await t.leave(other);
   const third = await t.hello("safari", "ann", K("s"));
   assert.equal(adopt(third), "ann-id");
   assert.equal(seat(await t.hello("ann-id", "ann", K("s"))), "ann-id");
   ok("a phone that had forgotten the table is handed its seat, and its key opens it");
+}
+{
+  // someone sits down under Ann's name while her phone is asleep
+  const t = table();
+  const ann = await t.hello("ann-id", "Ann", K("a"), { create: true });
+  const bob = await t.hello("bob-id", "Bob", K("b"));
+  await t.leave(ann);
+  const eve = await t.hello("ann-id", "Ann", K("e"));
+  assert.equal(seat(eve), "ann-id");
+  assert.ok(bob.sent.some((m) => m.t === "event" && m.e?.k === "join" && m.e.pid === "ann-id"));
+  ok("and the table is told someone sat down there");
+  const back = await t.hello("ann-id", "Ann", K("a"));
+  assert.equal(seat(back), "ann-id");
+  assert.equal(eve.closed, 4000);
+  ok("the phone that sat down first always gets its seat back");
+  const eve2 = await t.hello("ann-id", "Ann", K("e"));
+  assert.equal(seat(eve2), "ann-id");
+  assert.equal(back.closed, 4000);
+  assert.equal(seat(await t.hello("ann-id", "Ann", K("a"))), "ann-id");
+  assert.ok(adopt(await t.hello("ann-id", "Ann", K("e"))) !== "ann-id");
+  ok("put out of it by the other, it comes back and the other's key no longer opens it");
 }
 {
   const t = table();

@@ -3,10 +3,12 @@
  * it forgets that within minutes of the last request: a script only had to wait it out. What keeps a
  * stranger from guessing a code is counted here, in the database, until its time is up:
  *
- *   - codes sent to one address: six an hour, fifteen a day
- *   - codes asked for from one network: twenty an hour, all addresses together
- *   - codes typed wrong for one address, by phones it has never signed in on: twenty a day. Then only
- *     the phones it knows get in till tomorrow, so guessing gets nowhere and doesn't shut the owner out
+ *   - codes to one address: six an hour, fifteen a day; and as many again for the phones its account
+ *     knows, counted apart, so nobody can use up hers by asking for codes to her address
+ *   - codes typed wrong for one address, by phones it doesn't know: twenty a day. Then only the phones
+ *     it knows get in till tomorrow, so guessing gets nowhere and doesn't shut her out
+ *   - from one network, phones that aren't known: sixty codes and a hundred and fifty tries an hour
+ *     (thirty guests signing up at one party, twice over)
  *   - codes to addresses with no account yet: sixty a day (Resend's free day is a hundred mails for the
  *     whole site; whoever has an account can always sign in with what's left)
  *
@@ -25,12 +27,14 @@ export const PHONE_KEPT = 400 * DAY;
 const PHONES_MAX = 12;
 
 export const GATES = {
-  /** codes to one address */
+  /** codes to one address: asked for by anyone, and by a phone its account knows */
   code: { max: 6, ms: HOUR },
   codeDay: { max: 15, ms: DAY },
+  own: { max: 6, ms: HOUR },
+  ownDay: { max: 15, ms: DAY },
   /** codes asked for, and codes typed, from one network */
-  net: { max: 20, ms: HOUR },
-  tries: { max: 40, ms: HOUR },
+  net: { max: 60, ms: HOUR },
+  tries: { max: 150, ms: HOUR },
   /** wrong codes for one address, from phones it doesn't know */
   wrong: { max: 20, ms: DAY },
   /** codes to addresses with no account */

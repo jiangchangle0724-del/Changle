@@ -272,17 +272,22 @@ export class RoomEngine {
     return same && !d.banned.includes(same.id) ? same.id : null;
   }
 
+  /** Said to the table: someone sat down there (a seat its own person took again on another phone, too). */
+  satDown(pid: string) {
+    this.event({ k: "join", pid });
+  }
+
   /**
    * Whether a phone that knows a seat's id but not its key (worker/index.ts) is still plainly the
    * person who sat there, by `claim`'s own rule: the seat's phone has dropped, and it's the same
    * account, or (a seat without one) the same name.
    */
-  sameSitter(pid: string, rawName: string, who?: Profile | null): boolean {
+  sameSitter(pid: string, rawName: string, who?: Profile | null): "account" | "name" | null {
     const s = this.d.seats.find((x) => x.id === pid);
-    if (!s || s.on) return false;
-    if (s.uid) return s.uid === who?.uid;
+    if (!s || s.on) return null;
+    if (s.uid) return s.uid === who?.uid ? "account" : null;
     const k = nameKey(clean(rawName, 14));
-    return !!k && nameKey(s.name) === k;
+    return k && nameKey(s.name) === k ? "name" : null;
   }
 
   /**
