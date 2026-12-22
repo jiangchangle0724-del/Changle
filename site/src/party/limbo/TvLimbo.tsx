@@ -116,7 +116,8 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
     if (lobby) return { text: "LIMBO", id: "limbo", over: modeName(v.mode, zh) };
     if (ended) return winner ? { text: name(winner.id), id: "champ", className: "tvlb-champ", enter: "slam", over: blind ? tx("手感之王", "Perfect feel") : tx("林波之王", "Limbo champion") } : { text: "LIMBO", id: "over", over: tx("这局结束了", "That's the game") };
     if (live && !open && count <= 3) return { text: String(count || 1), id: `count${count || 1}`, enter: "slam", className: "tvlb-count tabular", over: `${barNo} · ${v.angle}°` };
-    if (live) return { text: `${v.angle}°`, id: `bar${v.level}`, fit: "88°", tone: "gel", enter: "slam", className: "tvlb-angle tabular", over: barNo + (tag ? ` · ${tag}` : "") };
+    // (in the game's colour while it's news; the evening comes up again for the leaning)
+    if (live) return { text: `${v.angle}°`, id: `bar${v.level}`, fit: "88°", tone: open ? "moon" : "gel", enter: "slam", className: "tvlb-angle tabular", over: barNo + (tag ? ` · ${tag}` : "") };
     if (how)
       return {
         text: again ? tx("再来", "Again") : lost.length ? tx("出局", "Out") : moving ? tx("都跟住了", "All kept up") : blind ? tx("平手", "All level") : tx("全过了", "All under!"),

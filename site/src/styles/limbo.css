@@ -388,6 +388,7 @@ html[data-turned="cw"] .ui-game-menu {
   line-height: 1;
   text-align: center;
   white-space: nowrap;
+  transition: color 0.16s linear;
   /* (white on a low sun: a breath of night behind it) */
   filter: drop-shadow(0 2px 14px color-mix(in oklab, var(--sky-top) 62%, transparent));
 }
