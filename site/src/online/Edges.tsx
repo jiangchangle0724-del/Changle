@@ -1,7 +1,8 @@
 import { RotateCw, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { haptic } from "../lib/sfx";
+import { Tick } from "../lib/tick";
 import { REACTIONS } from "../shared/protocol";
 import { useReactionLabel } from "./reactions";
 import { useStore } from "../store";
@@ -10,13 +11,14 @@ import { useRoom, useRoomEvent } from "./RoomContext";
 
 /* ---------------- reactions ---------------- */
 
-/** Four things anyone can call out across the table, at any moment. */
-export function ReactionDock({ more = false }: { more?: boolean }) {
+/** Four things anyone can call out across the table, at any moment; over them, at a game's end, the host's way on (`next`). */
+export function ReactionDock({ more = false, next }: { more?: boolean; next?: ReactNode }) {
   const { act } = useRoom();
   const { ui } = useStore();
   const label = useReactionLabel();
   return (
-    <div className={`react-dock ${more ? "is-more" : ""}`} role="group" aria-label={ui("reactCheers")}>
+    <div className={`react-dock ${more ? "is-more" : ""} ${next ? "has-next" : ""}`} role="group" aria-label={ui("reactCheers")}>
+      {next}
       {REACTIONS.map((r) => (
         <motion.button
           key={r}
@@ -29,6 +31,7 @@ export function ReactionDock({ more = false }: { more?: boolean }) {
           }}
         >
           {label(r)}
+          <Tick />
         </motion.button>
       ))}
     </div>

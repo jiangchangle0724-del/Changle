@@ -6,9 +6,13 @@ name: when
 on:
   push:
     branches: [main]
-    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css"]
+    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/scripts/headers.mjs"]
   pull_request:
-    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css"]
+    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css", "site/worker/guard.ts", "site/scripts/headers.mjs"]
+
+# (a job reads the code, and changes nothing in the repository)
+permissions:
+  contents: read
 
 # One run per change: a branch's pushes are checked through its pull request, and main after each
 # merge. A newer push to the same pull request stops the older run (HANDOFF.md, CI).

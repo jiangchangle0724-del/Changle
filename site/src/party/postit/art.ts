@@ -29,6 +29,15 @@ export const padOf = (deck: string): PaperColor => PAD[deck] ?? "lemon";
 const WORN: PaperColor[] = ["lemon", "pink", "aqua", "lemon", "lime", "lilac", "aqua", "peach", "pink", "aqua", "lime", "peach", "lilac", "lemon", "aqua"];
 export const paperOn = (color: number): PaperColor => WORN[((color % 15) + 15) % 15];
 
+/** A picture to draw with, or null if it never came. */
+export const load = (src: string) =>
+  new Promise<HTMLImageElement | null>((done) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    img.src = src;
+  });
+
 /** Pictures asked for ahead of time, held so the browser keeps them at hand. */
 const held = new Map<string, HTMLImageElement>();
 export function warm(...srcs: string[]) {

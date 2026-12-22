@@ -18,6 +18,11 @@
     { "pattern": "changle.ca/hang-on/*", "zone_name": "changle.ca" }
   ],
   // 一个房间一个 Durable Object。SQLite 的 Durable Object 免费计划也能用。
+  // 门口的守卫（site/worker/guard.ts）：一个网络一分钟能问多少次、开几间房
+  "ratelimits": [
+    { "name": "ASKS", "namespace_id": "7507", "simple": { "limit": 600, "period": 60 } },
+    { "name": "OPENS", "namespace_id": "7508", "simple": { "limit": 20, "period": 60 } }
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "HangOnRoom" },

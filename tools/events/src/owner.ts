@@ -1,14 +1,14 @@
 // The site's owner, for /go/admin: the page sends the changle.ca session the site keeps on the phone
 // (localStorage "changle.session"), and the Worker asks the rooms server whose it is, Worker to
 // Worker (the ROOMS binding, as 跟一单 does: tools/tuan/src/server/who.ts). Only the owner ("master")
-// is let in. The owner's sign-in email is remembered, so a new submission can be mailed to them
+// is let in; once he keeps his rights behind a key (site/worker/passkeys.ts), only on a phone it opened. The owner's sign-in email is remembered, so a new submission can be mailed to them
 // through the rooms server's mail door (the MAIL binding, site/worker/mail.ts).
 import type { Submission } from "./submit";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,80}$/;
 const OWNER_EMAIL = "owner:email";
 
-export type Owner = { ok: true; email: string } | { ok: false; status: 401 | 403 | 503 };
+export type Owner = { ok: true; email: string } | { ok: false; status: 401 | 403 | 423 | 503 };
 
 /** The session a request carries ("Authorization: Bearer …"), or null. */
 export function tokenOf(req: Request): string | null {
@@ -17,7 +17,7 @@ export function tokenOf(req: Request): string | null {
   return TOKEN_RE.test(token) ? token : null;
 }
 
-/** Whether the request is the owner's: 401 not signed in, 403 someone else, 503 the rooms server can't say. */
+/** Whether the request is the owner's: 401 not signed in, 403 someone else, 423 his, on a phone still locked, 503 the rooms server can't say. */
 export async function ownerOf(req: Request, env: Pick<Env, "ROOMS" | "CACHE">): Promise<Owner> {
   const token = tokenOf(req);
   if (!token) return { ok: false, status: 401 };
@@ -29,7 +29,8 @@ export async function ownerOf(req: Request, env: Pick<Env, "ROOMS" | "CACHE">): 
   }
   if (res.status === 401 || res.status === 403) return { ok: false, status: 401 };
   if (!res.ok) return { ok: false, status: 503 };
-  const user = ((await res.json().catch(() => null)) as { user?: { email?: unknown; master?: unknown } } | null)?.user;
+  const user = ((await res.json().catch(() => null)) as { user?: { email?: unknown; master?: unknown; owner?: unknown } } | null)?.user;
+  if (user?.owner === true && user.master !== true) return { ok: false, status: 423 };
   if (!user || user.master !== true || typeof user.email !== "string") return { ok: false, status: 403 };
   const email = user.email.toLowerCase();
   if ((await env.CACHE.get(OWNER_EMAIL)) !== email) await env.CACHE.put(OWNER_EMAIL, email);

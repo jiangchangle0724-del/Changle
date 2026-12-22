@@ -1,4 +1,4 @@
-// One phone: practice against the computer (it opens on the four places to pick from), the screens a
+// One phone: practice against the computer (its free half: what to play, and the four places), the screens a
 // phone shows (the lobby either way up; a round sideways: an upright phone is asked to turn), a first
 // round's tips, and an iPhone's ways to full screen (hide Safari's toolbar, or the Home Screen).
 import { expect, type Page } from "@playwright/test";
@@ -10,7 +10,8 @@ const sheetReady = (page: Page) => expect.poll(() => page.evaluate(() => !!docum
 test("practice: pick what to play and a place, then one phone against three computer rivals hidden in the crowd", async ({ browser }) => {
   const me = await phone(browser, "Steve");
   await me.goto("/hide/practice?flat=1");
-  // it opens on what there is to play and the four places, and waits
+  // (it opens on the levels: levels.spec.ts) the other half is what there is to play and the four places, and waits
+  await me.getByRole("tab", { name: "自由玩" }).click();
   await expect(me.getByRole("heading", { name: "一个人玩" })).toBeVisible();
   await expect(me.getByRole("radio", { name: /淘汰挑战赛/ })).toBeChecked();
   await expect(me.locator(".pick-options .arena-option")).toHaveCount(4);
