@@ -40,6 +40,10 @@ const $ = <T extends HTMLElement>(id: string): T => {
 export type HomeBox = { left: number; top: number; width: number; height: number } | null;
 
 export class PhoneView {
+  /** 到顶那一刻的画面（晒图用）。 */
+  get photo(): HTMLCanvasElement | null {
+    return this.stage?.photo ?? null;
+  }
   /** 现在画的是哪一关（闪退记录用）。 */
   get levelId(): string {
     return this.sim.level.id;

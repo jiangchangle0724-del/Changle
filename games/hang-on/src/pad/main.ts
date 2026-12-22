@@ -431,6 +431,8 @@ const results = mountResults(frameEl, {
   rain: () => send({ do: 'rain' }),
   replay: () => send({ do: 'replay' }),
   board: () => front?.openBoard(),
+  // 图和画图的东西用到才下
+  card: (m) => void import('../ui/share-card').then((c) => menu && c.openCard(c.cardOf(m, { photo: view?.photo ?? null, menu, ...(view ? { world: view.sim.level.world ?? 'table' } : {}) }), room?.hostPlays ? 'net' : 'tv', () => undefined)),
 });
 function resultsModel(m: Menu): ResultsModel | null {
   if (!m.results) return null;

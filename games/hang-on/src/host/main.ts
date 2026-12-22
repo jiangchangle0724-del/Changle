@@ -51,7 +51,7 @@ import { mountFront } from '../ui/front';
 import type { HomeModel } from '../ui/home';
 import { needsFullHelp, openFullHelp } from '../ui/full-help';
 import { qrSvg } from '../ui/invite';
-import { mountResults } from '../ui/results';
+import { mountResults, type ResultsModel } from '../ui/results';
 import { mountRotation } from '../ui/rotate';
 import { enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
@@ -1279,6 +1279,10 @@ function showResults(): void {
     ...(crowdLine() ? { crowd: crowdLine() } : {}),
   });
 }
+/** 晒一下：这一局的图（图和画图的东西用到才下）。 */
+function openMyCard(m: ResultsModel): void {
+  void import('../ui/share-card').then((c) => c.openCard(c.cardOf(m, { photo: stage.photo, menu: menuFor(), world: level.fest === 'xmas' ? 'xmas' : (level.world ?? 'table') }), whereNow(), () => undefined));
+}
 /** 下一关：红包雨下完了先换回闯关。 */
 function playNext(): void {
   if (mode === 'rain') endRain();
@@ -1640,7 +1644,7 @@ const front = mountFront($('frame'), {
 });
 const results = mountResults(
   $('frame'),
-  { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard() },
+  { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard } : {}) },
   { tv: !phoneMode },
 );
 const rotation = mountRotation($('frame'), () => touch.reset());

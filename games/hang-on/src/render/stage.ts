@@ -385,6 +385,8 @@ export class Stage {
    * 坐不住的场地一屏就看全了，减弱动效时不扫。
    */
   intro(seconds = 2.6): void {
+    this.photo = null;
+    this.wonT = 0;
     if (this.reduced) return;
     this.introDur = seconds;
     this.introT = seconds;
@@ -929,6 +931,37 @@ export class Stage {
     this.dark?.update(sim, this.world, dt);
     drawFogAndRings(this.fogG, sim, this.W, this.H, p => this.world.toGlobal(p), this.world.scale.x, this.reduced);
     this.app.renderer.render(this.app.stage);
+    // 晒图用：到顶以后纸屑撒开、大家跳起来的那一下，自己拍一张。刚画完马上拿，画布上才还有东西
+    if (sim.won && !this.photo && !this.home) {
+      this.wonT += dt;
+      if (this.wonT > 0.75) this.snap(sim);
+    }
+  }
+
+  /** 到顶那一刻的画面（晒图用，src/ui/share-card.ts），宽 : 高 = 1.6；下一局开局扔掉。 */
+  photo: HTMLCanvasElement | null = null;
+  private wonT = 0;
+  private snap(sim: SimView): void {
+    const src = this.app.canvas;
+    const k = src.width / Math.max(1, this.W);
+    const ps = sim.players.filter((p) => !p.dead);
+    const xs = ps.map((p) => p.body.x);
+    const ys = ps.map((p) => p.body.y);
+    const at = ps.length ? this.toScreen({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }) : { x: this.W / 2, y: this.H / 2 };
+    const spread = ps.length ? Math.max(...xs) - Math.min(...xs) : 0;
+    // 大家占多宽就裁多宽，四周留一圈；不超出画面
+    const w = Math.max(Math.min(this.W, 360), Math.min(this.W, this.H * 1.6, (spread + 560) * this.cam.z));
+    const h = w / 1.6;
+    const x = Math.max(0, Math.min(this.W - w, at.x - w / 2));
+    const y = Math.max(0, Math.min(Math.max(0, this.H - h), at.y - h * 0.58));
+    const c = document.createElement('canvas');
+    c.width = 1056;
+    c.height = 660;
+    const g = c.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, x * k, y * k, w * k, h * k, 0, 0, c.width, c.height);
+    this.photo = c;
   }
 
   /** 一直掉帧：降一级（先关近景光斑和斜光，再不画台子的侧面）。截图、测试用的无头浏览器不降，画面才稳。 */

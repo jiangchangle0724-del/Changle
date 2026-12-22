@@ -373,6 +373,14 @@ try {
   await solo.page.locator('#restartBtn').tap();
   check('重来：从头开始', before > 1 && (await until(() => solo.page.evaluate(() => hangOn.sim.time < 1), 3000)) >= 0, `${before.toFixed(1)} s`);
 
+  // ---------- 晒一下：结算页出一张图 ----------
+  await solo.page.evaluate(() => { const g = hangOn.sim.level.goal; hangOn.sim.teleport(0, g.x + g.w / 2, g.y + g.h - 30); });
+  await until(() => solo.page.evaluate(() => hangOn.phase === 'results'), 12000);
+  await solo.page.locator('#cardBtn').tap();
+  const made = await until(() => solo.page.evaluate(() => { const i = document.querySelector('.card-img'); return !!i && i.naturalWidth === 1080 && i.naturalHeight === 1440; }), 8000);
+  check('结算页「晒一下」：画出一张竖图，能存', made >= 0 && (await solo.page.evaluate(() => /\.jpg$/.test(document.getElementById('cardSave').download))), `${made} ms`);
+  await screenshot(solo.page, 'share-card');
+
   // ---------- 第一次玩：手把手教，做到了自己往下走 ----------
   const first = await context(PHONE, 'first');
   await first.page.goto(`${BASE}/hang-on/?lang=zh&level=table-01&render=0`);
