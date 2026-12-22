@@ -53,6 +53,18 @@
 .pi-own-wall button:active {
   scale: 0.94;
 }
+/* face down, from a friend: nothing on it but that there is something under it */
+.pi-own-wall .is-down .pi-note-on {
+  opacity: 0.42;
+}
+.pi-own-wall .is-turned .pi-note {
+  animation: pi-own-turn var(--dur-enter) var(--ease-out);
+}
+@keyframes pi-own-turn {
+  from {
+    transform: perspective(300px) rotateY(82deg);
+  }
+}
 .pi-own-none {
   grid-column: 1 / -1;
   padding: 0 var(--space-6);
@@ -234,7 +246,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pi-own-wall > li,
+  .pi-own-wall > li:not(.pi-own-none),
+  .pi-own-wall .is-turned .pi-note,
   .pi-gift-pad {
     animation: none;
   }
