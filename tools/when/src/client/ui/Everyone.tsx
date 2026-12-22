@@ -189,8 +189,8 @@ export function Everyone({
           )}
         </div>
       )}
-      {/* 坐满就自动定, 到点就自动定: the host needn't come back at all */}
-      {!view.done && g.host && (view.left > 0 || by) && (
+      {/* 坐满就自动定, 到点就自动定: the host needn't come back at all. With everyone in and a time for all of them there's nothing to wait for: the button sets it */}
+      {!view.done && g.host && (view.left > 0 || (by && !view.ready)) && (
         <button type="button" class="auto" role="switch" aria-checked={state.auto} onClick={() => onAuto(!state.auto)}>
           <span>
             <b>{t(view.left > 0 ? "autoTitle" : "autoDue")}</b>

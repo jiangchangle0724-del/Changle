@@ -62,6 +62,21 @@ test("a deadline behind 管理 offers it in one tap; when it comes, every page t
   expect(await (await request.get(`/when/${p.code}`)).text(), "what the link says in a chat").toContain("时间定了");
 });
 
+test("everyone's in and free at the same time: a deadline is only a deadline, the button sets it", async ({ browser, request }) => {
+  const p = await plan(request, "周末火锅", { days, people: { 佳佳: on(days, "eve:2"), 老王: on(days, "eve:2") }, host: "佳佳" });
+  await act(request, p, { do: "edit", seats: 2 });
+  const host = await open(browser, p, "host");
+  await expect(hero(host)).toContainText("人齐了");
+  await manage(host, "截止时间");
+  await sheet(host).getByRole("button", { name: /^明晚/ }).click();
+  await expect(host.locator(".toast")).toHaveText("明天 20:00 截止");
+  await expect(host.getByRole("switch")).toHaveCount(0);
+  expect(await stateOf(request, p.code)).toMatchObject({ settled: null, auto: false });
+  // one of them can't after all: now there is something to wait for
+  await request.post(`/when/api/e/${p.code}/me`, { headers: { "x-when-key": p.keys["老王"] }, data: { name: "老王", answers: on(days, "noon:4") } });
+  await expect(host.getByRole("switch", { name: /^到点就自动定/ })).toHaveAttribute("aria-checked", "false");
+});
+
 test("nobody has the page open: the time is set all the same, by the first look at the latest", async ({ request }) => {
   const p = await plan(request, "周末火锅", { days, people: { 佳佳: on(days, "eve:2"), 老王: on(days, "eve:2") }, host: "佳佳" });
   const due = Date.now() + 1500;

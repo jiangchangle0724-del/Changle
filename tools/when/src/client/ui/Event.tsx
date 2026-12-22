@@ -351,7 +351,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     setOpen(null);
     const when = deadlineSoon(at, Date.now(), lang);
     if (!(await g.act({ do: "edit", deadline: at }))) return;
-    if (state.settled) return say("deadlineSet", { when });
+    if (state.settled || view.ready) return say("deadlineSet", { when });
     if (state.auto) return say("deadlineSets", { when });
     offerAuto(["deadlineSet", { when }], "autoDue", ["deadlineSets", { when }]);
   };

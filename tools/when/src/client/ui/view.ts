@@ -25,6 +25,7 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
   tones.set(UNNAMED, state.people.length);
   const left = leftOf(state, named);
   const waiting = left.names;
+  const top = best(ahead);
   const mine = g.me?.id ?? (people.some((p) => p.id === UNNAMED) ? UNNAMED : null);
   const looking = new Set(g.here?.ids ?? []);
 
@@ -49,7 +50,7 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     /** every time asked about has gone by */
     done: ahead.length === 0,
     tallies,
-    top: best(ahead),
+    top,
     /** the best three have none though someone answered: because of who must be there, or too few */
     none: ahead.some((x) => x.yes.length + x.maybe.length > 0) ? (ahead.some((x) => x.out === "must") ? ("must" as const) : ("few" as const)) : null,
     answered,
@@ -61,6 +62,8 @@ export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast;
     known: left.known,
     /** and every one of them has answered */
     allIn: everyoneIn(state, named),
+    /** they have, and all of them can make the best time: it's there to be set, with nothing to wait for */
+    ready: everyoneIn(state, named) && !!top[0] && counted(top[0]).yes.length === people.length,
     /** who has answered, by name */
     named,
     mine: mine !== null,

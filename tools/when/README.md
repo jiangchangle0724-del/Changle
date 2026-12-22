@@ -245,7 +245,8 @@ A page in WeChat can't send anyone a notification, so the page gives words to pa
   (`leadingTime`). It takes two answers and a time that will do; otherwise it stays open. The gathering's alarm
   wakes it then, with no page open (`settleIfDue` in `event.ts`), and a deadline has its say once: turned on
   after it, or chosen again, nothing sets itself until there's another. It's offered in one tap once a deadline
-  is set; and where the switch is on without one, a deadline is.
+  is set; and where the switch is on without one, a deadline is. With everyone in and a time for all of them
+  neither is: there's nothing to wait for, and turning it on would set the time on the spot.
 - **The words** (`src/engine/copy.ts`): an invitation; from the second answer on, how far it has got
   (`rollText`); a nudge, by name where the host wrote a list; the result. Three tones (正经, 轻松, 搞笑),
   three lines each, in the page's language or the other one. The tone a phone last picked stays
