@@ -177,6 +177,9 @@ export function Message({ children, error = false, class: extra = "" }: { childr
 
 const letter = (name: string) => Array.from(name.trim())[0] ?? "?";
 /** The same person wears the same color on every phone: their place in the table's order. */
+/** Who's at this meal: not the ones left over from the table's last one. */
+export const atTable = (v: RoomView): MemberView[] => v.members.filter((m) => !m.absent);
+
 export const colorOf = (v: RoomView, m: MemberView) => AVATAR_GELS[Math.max(0, v.members.findIndex((x) => x.id === m.id)) % AVATAR_GELS.length];
 
 /** Someone at the table: their letter on their color, and a tick once they're set. */
