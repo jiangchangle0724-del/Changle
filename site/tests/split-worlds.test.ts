@@ -1,0 +1,46 @@
+/**
+ * 小世界 (src/split/worlds.ts, worldname.ts): which little world a ledger's name asks for. `npx tsx tests/split-worlds.test.ts`
+ */
+import { WORLD_WORD } from "../src/split/lines";
+import { worldFor, worldOf } from "../src/split/worldname";
+import { isWorld, WORLDS, type World } from "../src/split/worlds";
+import { W } from "../src/split/words";
+
+let failed = 0;
+const eq = (got: unknown, want: unknown, msg: string) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) failed++;
+  console.log(ok ? "ok  " : "FAIL", msg, ok ? "" : `→ ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);
+};
+
+// what people really call their ledgers, in both languages
+const NAMES: Record<World, string[]> = {
+  table: ["", "周末", "我们的账", "123", "Steve & Amy", "ABC", "十二月", "Q4", "barn", "carla", "seaborn"],
+  dinner: ["周五火锅", "海底捞", "川味海鲜", "吃吃喝喝", "Dim sum Sunday", "Friday dinner", "奶茶", "团建", "BBQ @ Jason's", "聚会"],
+  snow: ["惠斯勒周末", "Whistler weekend", "北海道滑雪", "Big White ski trip", "班夫", "snowboard gang"],
+  home: ["合租 1205", "室友", "房租水电", "Apartment 1205", "Roommates", "家用", "Kits house bills"],
+  road: ["落日自驾", "加州公路", "拼车", "Road trip", "油费", "Utah"],
+  sea: ["Tofino", "海边三天", "三亚", "Maui", "Bowen Island", "冲浪", "Galiano kayaking"],
+  city: ["东京五日", "上海", "NYC", "Seattle weekend", "拉斯维加斯", "Tokyo 2027", "迪士尼"],
+  party: ["Ashley 生日", "小雪生日", "Amy's birthday", "圣诞派对", "婚礼份子", "Halloween"],
+  camp: ["Golden Ears 露营", "周末徒步", "Camping at Porteau", "野餐", "Hiking"],
+  fly: ["日本机票", "欧洲两周", "Spring vacation", "蜜月", "Italy", "回国"],
+  newyear: ["跨年", "年夜饭", "春节", "New Year's Eve", "CNY 2027", "元旦"],
+  games: ["周三麻将", "德州扑克", "桌游夜", "Board games", "剧本杀", "poker"],
+  shop: ["Costco", "超市", "团购", "Groceries", "T&T", "宜家"],
+  sport: ["羽毛球", "周日篮球", "Badminton Tuesdays", "gym", "pickleball"],
+  music: ["KTV", "演唱会", "Concert", "酒吧", "karaoke night", "k歌"],
+};
+for (const world of WORLDS) eq(NAMES[world].map((n) => [n, worldFor(n)]).filter(([, w]) => w !== world), [], `${world}: ${NAMES[world].filter(Boolean).slice(0, 4).join("、")}…`);
+
+eq(worldOf({ name: "惠斯勒周末", world: "party" }), "party", "the one picked, whatever the name says");
+eq(worldOf({ name: "惠斯勒周末", world: "mars" }), "snow", "one there is no picture of: the one the name asks for");
+eq([isWorld("snow"), isWorld("Snow"), isWorld(""), isWorld(null), isWorld("constructor")], [true, false, false, false, false], "a world is one of the list, exactly");
+eq(WORLDS.filter((w) => !W[WORLD_WORD[w]]?.zh || !W[WORLD_WORD[w]]?.en), [], "every world has a name in both languages");
+eq(new Set(WORLDS.map((w) => W[WORLD_WORD[w]].zh)).size, WORLDS.length, "no two worlds are called the same");
+
+if (failed) {
+  console.error(`\n${failed} failed`);
+  process.exit(1);
+}
+console.log("\nall good");

@@ -323,7 +323,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
 /**
  * Who is in the ledger. At rest a line is a name, and their 收款方式 under it when they have said.
  * Opened, it is that person's name and 收款方式 to change, "this is me", and taking them off the
- * ledger (only someone no entry names yet, and never the last two).
+ * ledger (only someone no entry names yet, and never the last one).
  * In a locked ledger the people are as they are. A line is still there to tap, for "this is me":
  * that is this phone's own business, and changes nothing in the ledger.
  */
@@ -387,7 +387,7 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
           const clash = !!to && nameTaken(ledger, to, m.id);
           const pay = tidy(open.pay, PAY_MAX);
           // why this one stays on the ledger, when they do (you yourself always stay, and need no telling)
-          const stays = m.id === me ? "" : ledger.members.length <= 2 ? say(lang, "lastTwo") : inAnyEntry(ledger, m.id) ? say(lang, "hasEntries") : "";
+          const stays = m.id === me ? "" : ledger.members.length <= 1 ? say(lang, "lastOne") : inAnyEntry(ledger, m.id) ? say(lang, "hasEntries") : "";
           return (
             <li key={m.id}>
               <form
