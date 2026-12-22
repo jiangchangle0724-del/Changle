@@ -157,7 +157,7 @@ test("the sample CSV goes through the real reader with no unresolved questions; 
   }
   assert.ok(!Object.hasOwn(demo.inputs, "web/app/ui/App.tsx"));
   const appText = bundled.outputFiles!.find((o) => o.path.replaceAll("\\", "/").endsWith("app/main.js"))!.text;
-  assert.ok(!appText.includes("Cloudpebble"));
+  assert.ok(!/cloudpebble/i.test(appText));
   assert.ok(!appText.includes("class MemoryRemote"));
 });
 
