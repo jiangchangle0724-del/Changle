@@ -145,7 +145,8 @@ class Table:
         self.host.evaluate("() => 0")
         self.host.locator(".topbar .icon-btn").first.click()
         self.host.wait_for_timeout(400)
-        self.host.get_by_role("button", name=L("回大厅", "To the lobby")).click()
+        # (the sheet's: 戏精大赏 has one on the page as well)
+        self.host.get_by_role("button", name=L("回大厅", "To the lobby")).last.click()
         ok(until(lambda: not view(self.host), 5000), "back to the lobby")
         self.host.wait_for_timeout(500)
 
@@ -508,22 +509,29 @@ def no_culprit(t, label):
 def drama_vote(audience, cast_n):
     for k, g in enumerate(audience):
         clear_stamps([g], wait=False)
-        g.locator(".dm-suspect").nth(k % cast_n).click()
-        rows = g.locator(".dm-rates li")
+        g.locator("button.dm-suspect, button.dm-secret").nth(k % cast_n).click()
+        rows = g.locator(".dm-stars")
         for r in range(rows.count()):
             rows.nth(r).locator(".dm-star").nth((r + k + 2) % 5).click()
-        g.get_by_role("button", name=L("交卷", "Send my vote")).click()
+        drama_press(g)
+
+
+def drama_press(g):
+    """The big button at the bottom (it takes no tap for a moment after it comes up)."""
+    g.wait_for_timeout(750)
+    g.locator(".dm-dock .btn-primary:visible").last.click()
 
 
 def t_drama(t):
     host, players = t.host, t.players[:3]
     t.start("drama")
     ok(t.wait_phase("setup"), "drama: the poster is up")
-    host.get_by_role("button", name="3", exact=True).click()
-    ok(until(lambda: view(t.tv)["total"] == 3), "drama: three acts")
+    ok(view(t.tv)["total"] == 3 and t.tv.locator(".tvd-bill").count() == 1, "drama: three acts, and tonight's poster")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "dm-01-setup")
-    host.get_by_role("button", name=L("开演", "Curtain up")).click()
+    for g in [p for p in players if p is not host][:2]:
+        g.locator(".dm-who-me button").first.click()
+    drama_press(host)
     ok(t.wait_phase("brief"), "drama: a scene is dealt")
     v = view(host)
     cast = [c["pid"] for c in v["cast"]]
@@ -531,21 +539,21 @@ def t_drama(t):
     audience = [g for g in players if me(g) not in cast]
     secrets = cards_of(actors)
     ok(len(actors) == 2 and len(secrets) >= 2, f"drama: two actors with their cards ({len(secrets)} strings)")
+    until(lambda: t.tv.locator(".dm-casting").count() == 0, 9000)
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "dm-02-brief")
-    ok(t.tv.locator(".tvd-roster li").count() == 2 and t.tv.locator(".tvd-title").count() == 1, "drama: the playbill and who plays whom")
+    ok(t.tv.locator(".tvd-theatre .dm-plaque").count() == 2 and t.tv.locator(".tvd-title").count() == 1, "drama: the playbill and who plays whom")
     no_secrets(t, secrets, "drama brief")
     no_culprit(t, "drama brief")
     views_clean(t, "drama brief")
     actors[0].locator(".dm-card-back").click()
-    actors[0].wait_for_timeout(800)
-    actors[0].locator(".dm-cardwrap .btn-primary").click()
+    actors[0].wait_for_timeout(300)
+    drama_press(actors[0])
     ok(until(lambda: len(view(t.tv)["ready"]) == 1), "drama: one actor is ready")
-    t.tv.wait_for_timeout(600)
-    ok(t.tv.locator(".tvd-roster li.is-ready").count() == 1, "drama: their line on the playbill lights up")
+    ok(until(lambda: t.tv.locator(".tvd-ready li.is-ready, .tvd-roster li.is-ready").count() == 1, 3000), "drama: and the TV ticks them off")
     actors[1].locator(".dm-card-back").click()
-    actors[1].wait_for_timeout(800)
-    actors[1].locator(".dm-cardwrap .btn-primary").click()
+    actors[1].wait_for_timeout(300)
+    drama_press(actors[1])
     ok(t.wait_phase("act"), "drama: action")
     t.tv.wait_for_timeout(500)
     shot([t.tv], "dm-03-slate")
@@ -554,11 +562,8 @@ def t_drama(t):
     ok(t.tv.locator(".tvd-theatre.is-act .dm-actor").count() == 2, "drama: the curtain open, the cast on stage")
     no_secrets(t, secrets, "drama act")
     no_culprit(t, "drama act")
-    if os.environ.get("TWIST"):
-        ok(until(lambda: view(t.tv).get("twist"), 60000), "drama: the plot twist lands")
-        t.tv.wait_for_timeout(1200)
-        shot(t.screens, "dm-04b-twist")
-    actors[0].get_by_role("button", name=L("演完了，开始投票", "That's a wrap: vote")).click()
+    actors[0].wait_for_timeout(750)
+    actors[0].locator(".dm-stage-bill.is-cut").click()
     ok(t.wait_phase("vote"), "drama: the audience votes")
     t.tv.wait_for_timeout(1500)
     shot(t.screens, "dm-05-vote")
@@ -579,25 +584,20 @@ def t_drama(t):
         if ph == "end":
             break
         clear_stamps(players)
-        if ph == "reveal":
-            name = L("颁奖", "On to the awards") if view(host)["round"] >= view(host)["total"] else L("下一幕", "Next act")
-            try:
-                host.get_by_role("button", name=name).click(timeout=2000)
-            except Exception:
-                pass
-            until(lambda: view(host)["phase"] != "reveal", 3000)
-        elif ph == "brief":
-            try:
-                host.get_by_role("button", name=L("直接开演", "Start now")).click(timeout=2000)
-            except Exception:
-                pass
-            until(lambda: view(host)["phase"] != "brief", 3000)
-        elif ph == "act":
-            try:
-                host.get_by_role("button", name=L("演完了，开始投票", "That's a wrap: vote")).click(timeout=2000)
-            except Exception:
-                pass
-            until(lambda: view(host)["phase"] != "act", 3000)
+        try:
+            if ph == "reveal":
+                drama_press(host)
+            elif ph == "brief":
+                # (the host's way past the cards, whether they hold one or not)
+                host.wait_for_timeout(750)
+                host.get_by_role("button", name=L("直接开演", "Start without waiting")).click(timeout=2000)
+            elif ph == "act":
+                host.wait_for_timeout(750)
+                host.locator(".dm-stage-bill.is-cut").click(timeout=2000)
+        except Exception:
+            pass
+        if ph in ("reveal", "brief", "act"):
+            until(lambda: view(host)["phase"] != ph, 3000)
         elif ph == "vote":
             vv = view(host)
             aud = [g for g in players if me(g) not in [c["pid"] for c in vv["cast"]]]
@@ -609,8 +609,8 @@ def t_drama(t):
         else:
             time.sleep(0.3)
     ok(t.wait_phase("end"), "drama: three acts, the curtain call")
-    t.tv.wait_for_timeout(2800)
-    ok(t.tv.locator(".tvx-podium .tvx-place").count() == 3, "drama: the podium")
+    ok(until(lambda: t.tv.locator(".tvx-podium .tvx-place").count() == 3, 120000, 500), "drama: the awards, then the podium")
+    t.tv.wait_for_timeout(1500)
     shot(t.screens, "dm-08-finale")
     t.end()
 
@@ -823,7 +823,7 @@ def by_pid(t, pid):
 
 def pull_deck(pg):
     """流氓十三张 draws by pulling the top card down and letting go (a tap only nudges it)."""
-    b = pg.locator(".rg-top").bounding_box()
+    b = pg.locator(".rgd-top").bounding_box()
     x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
     pg.mouse.move(x, y)
     pg.mouse.down()
@@ -986,30 +986,35 @@ def t_rogue(t):
     for r in range(16):
         clear_stamps(t.players)
         v = view(t.host)
-        if v["phase"] != "draw" or v["interrupt"]:
+        # (a card that is done with needs nothing pressed: whoever is next simply draws)
+        up = v["turn"] if v["phase"] == "draw" else v["order"][(v["order"].index(v["drawer"]) + 1) % len(v["order"])] if v["phase"] == "done" else None
+        if not up or v["interrupt"]:
             break
-        pull_deck(by_pid(t, v["turn"]))
-        ok(until(lambda: view(t.tv)["phase"] != "draw", 4000), f"rogue: draw {r}")
+        left, turn = v["left"], by_pid(t, up)
+        until(lambda: turn.locator(".rgd-grab.is-on").count(), 6000)
+        pull_deck(turn)
+        ok(until(lambda: view(t.tv)["left"] == left - 1, 4000), f"rogue: draw {r}")
         t.tv.wait_for_timeout(1000)
         v = view(t.tv)
         rank, phase = v["card"]["rank"], v["phase"]
         seen.add(rank)
-        ok(t.tv.locator(".tvr-title").count() == 1 and t.tv.locator(".tvr-card .rg-flyer").count() == 1, f"rogue: {rank} and its rule on the screens ({phase})")
+        ok(t.tv.locator(".tvr-card .rgb-card .rgc-line").count() == 1, f"rogue: {rank} and its line on the screens ({phase})")
         if "card" not in seen:
             seen.add("card")
             shot(t.screens, "rg-02-card")
         drawer = by_pid(t, v["drawer"])
         if phase == "pick":
-            drawer.locator(".picker .chip:not([disabled])").first.click()
+            until(lambda: drawer.locator("button.rgt-touch").count(), 5000)
+            drawer.locator("button.rgt-touch").first.click()
         elif phase == "garden-pick":
             drawer.get_by_role("button", name=L("水果园", "Fruits")).click()
             until(lambda: view(t.tv)["phase"] == "garden")
             for _ in range(2):
                 sp = by_pid(t, view(t.host)["garden"]["speaker"])
                 clear_stamps([sp], wait=False)
-                sp.get_by_role("button", name=re.compile(L("我说完了", "Said it"))).click()
+                sp.locator(".rgn-acts .btn-primary").click()
                 time.sleep(0.5)
-            ok(until(lambda: t.tv.locator(".tvr-game .tvr-big").count() == 1, 3000), "rogue: the garden, whose turn to name one, the clock")
+            ok(until(lambda: t.tv.locator(".tvr-say h1").count() == 1 and t.tv.locator(".rgl").count() == 1, 3000), "rogue: the garden, whose turn to name one, the clock")
             shot(t.screens if "garden" not in seen else [t.tv], "rg-03-garden")
             seen.add("garden")
             try:
@@ -1017,18 +1022,18 @@ def t_rogue(t):
             except Exception:
                 pass
         elif phase == "grab":
-            ok(until(lambda: t.tv.locator(".tvr-next").count() == 1, 3000), "rogue: the race for the next number")
+            ok(until(lambda: t.tv.locator(".rgl .is-num").count() == 1, 5000), "rogue: the race for the next number")
             for g in t.players:
                 clear_stamps([g], wait=False)
-                if g.locator(".grab-btn").count():
-                    g.locator(".grab-btn").dispatch_event("pointerdown")
+                if g.locator(".rgl.is-button").count():
+                    g.locator(".rgl.is-button").dispatch_event("pointerdown")
                     time.sleep(0.5)
                     if "grab" not in seen:
                         seen.add("grab")
                         t.tv.wait_for_timeout(400)
                         shot([t.tv, t.watcher], "rg-04-grab")
         elif phase == "sevens-start":
-            drawer.locator(".num-btn", has_text=re.compile(r"^5$")).click()
+            drawer.locator(".rgn-acts .btn-primary").click()
             until(lambda: view(t.tv)["phase"] == "sevens")
             for _ in range(3):
                 sv = view(t.host)["sevens"]
@@ -1036,12 +1041,9 @@ def t_rogue(t):
                     break
                 sp = by_pid(t, sv["speaker"])
                 clear_stamps([sp], wait=False)
-                if sv["n"] % 7 == 0 or "7" in str(sv["n"]):
-                    sp.get_by_role("button", name=L("过", "Pass")).click()
-                else:
-                    sp.locator(".sevens-num").click()
+                sp.locator(".rg-count").nth(1 if sv["n"] % 7 == 0 or "7" in str(sv["n"]) else 0).click()
                 time.sleep(0.5)
-            ok(until(lambda: t.tv.locator(".tvr-log li.is-next").count() == 1, 3000), "rogue: counting sevens, who's next and what's been said")
+            ok(until(lambda: t.tv.locator(".rgl strong").count() == 1 and t.tv.locator(".rgt-mark").count() == 1, 3000), "rogue: counting sevens, who's next and what's been said")
             shot(t.screens if "sevens" not in seen else [t.tv], "rg-05-sevens")
             seen.add("sevens")
             sv = view(t.host)["sevens"]
@@ -1049,45 +1051,44 @@ def t_rogue(t):
                 sp = by_pid(t, sv["speaker"])
                 clear_stamps([sp], wait=False)
                 # a wrong call ends the count
-                if sv["n"] % 7 == 0 or "7" in str(sv["n"]):
-                    sp.locator(".sevens-num").click()
-                else:
-                    sp.get_by_role("button", name=L("过", "Pass")).click()
+                sp.locator(".rg-count").nth(0 if sv["n"] % 7 == 0 or "7" in str(sv["n"]) else 1).click()
         if not until(lambda: view(t.tv)["phase"] == "done", 8000):
             # (a round that didn't wrap up by itself: the host ends the card)
             try:
-                t.host.get_by_role("button", name=L("结束这张牌", "End this card")).click(timeout=3000)
+                t.host.get_by_role("button", name=L("结束", "End"), exact=True).click(timeout=16000)
             except Exception:
                 pass
             ok(until(lambda: view(t.tv)["phase"] == "done", 4000), f"rogue: {rank} done")
         clear_stamps(t.players)
         holders = view(t.host)["holders"]
-        if holders and "powers" not in seen and t.tv.locator(".tvr-powers .rg-held").count():
+        if holders and "powers" not in seen and t.tv.locator(".tvr-hand .rgh-slot").count():
             seen.add("powers")
             shot([t.tv], "rg-06-powers")
         if holders.get("camera") and "camera" not in seen:
             seen.add("camera")
             cam = by_pid(t, holders["camera"])
-            cam.locator("button.rg-held", has_text=L("拍照", "Shoot")).click()
+            until(lambda: cam.locator('[data-power="camera"] button:not([disabled])').count(), 6000)
+            cam.locator('[data-power="camera"] button').click()
             ok(until(lambda: t.tv.locator(".tvr-stop.is-camera").count() == 1, 3000), "rogue: the camera stops the whole screen")
             t.tv.wait_for_timeout(500)
             shot(t.screens, "rg-07-camera")
             ok(until(lambda: cam.get_by_text(L("谁动了？", "Who moved?")).count(), 6000), "rogue: then the camera holder judges")
-            cam.locator(".interrupt-stage .picker .chip:not([disabled])").first.click()
+            cam.locator(".rg-face-pick").first.click()
             until(lambda: not view(t.tv)["interrupt"], 4000)
             clear_stamps(t.players)
         if holders.get("nose") and "nose" not in seen:
             seen.add("nose")
             nose = by_pid(t, holders["nose"])
-            nose.locator("button.rg-held", has_text=L("喊摸鼻子", "Call it")).click()
-            ok(until(lambda: t.tv.locator(".tvr-stop.is-nose").count() == 1, 3000), "rogue: the nose stops the whole screen")
+            until(lambda: nose.locator('[data-power="nose"] button:not([disabled])').count(), 6000)
+            nose.locator('[data-power="nose"] button').click()
+            ok(until(lambda: t.tv.locator(".tvr-say .tvx-clock").count() == 1, 3000), "rogue: the nose, and its clock, on the screens")
             others = [g for g in t.players if g is not nose]
 
             def tap(g):
                 # (six seconds to tap: on a busy machine the moment can be gone already)
-                if g.locator(".nose-btn").count():
+                if g.locator(".rgn-face").count():
                     try:
-                        g.locator(".nose-btn").dispatch_event("pointerdown", timeout=2000)
+                        g.locator(".rgn-face").dispatch_event("pointerdown", timeout=2000)
                     except Exception:
                         pass
 
@@ -1098,10 +1099,6 @@ def t_rogue(t):
                 tap(g)
             until(lambda: not view(t.tv)["interrupt"], 6000)
             clear_stamps(t.players)
-        v = view(t.host)
-        if v["phase"] == "done":
-            by_pid(t, v["drawer"]).get_by_role("button", name=L("下一位抽牌", "Next player draws")).click()
-            until(lambda: view(t.tv)["phase"] == "draw", 4000)
     print("  rogue seen:", sorted(seen), flush=True)
     t.end()
 
@@ -1469,7 +1466,12 @@ def tap(loc, timeout=8000):
 
 def wobble(pg, on=True):
     """A phone that won't hold still, so it locks no lean until the test leans it (lean())."""
-    pg.evaluate("(on) => { clearInterval(window.__wobble); if (on) window.__wobble = setInterval(() => { window.__beta = 65 + Math.random() * 25; }, 60); }", on)
+    # (another reading every time it's asked: a timer changing it falls behind on a busy machine, and then the phone holds still for a moment after all)
+    pg.evaluate("""(on) => {
+      delete window.__beta;
+      if (on) Object.defineProperty(window, "__beta", { get: () => 65 + Math.random() * 25, set: () => {}, configurable: true });
+      else window.__beta = 90;
+    }""", on)
 
 
 def lean(pg, deg):
@@ -1514,13 +1516,16 @@ def t_limbo(t):
     start.click()
     ok(t.wait_phase("go"), "limbo: bar one")
     ok(until(lambda: "20°" in word() and L("第 1 杆", "Bar 1") in word(), 3000), "limbo: how low it is, first")
+    ok(t.tv.locator(".tvlb .lbs-word.is-gel").count() == 1, "limbo: in the game's gel, the evening down behind it")
     ok(until(lambda: L("往后仰", "Lean back") in line(), 6000), "limbo: and what it asks")
     ok(until(lambda: t.tv.locator(".tvlb-count").count() == 1 and t.tv.locator(".tvlb-count").inner_text().strip() in ("1", "2", "3"), 8000), "limbo: the count in, as on the phones")
     shot([t.tv], "lb-02-count")
     ok(until(lambda: doing("lean") == 3, 8000), "limbo: everyone leaning")
-    gel = "() => getComputedStyle(document.querySelector('.tvlb .lbs-word.is-gel .lbs-letters')).color"
-    ok(until(lambda: t.tv.locator(".tvlb .lbs-word.is-gel").count() == 1, 3000) and t.tv.evaluate(gel) not in ("rgb(0, 0, 0)", "black"), "limbo: the bar's angle in the game's gel")
-    fresh_tv(t, ".tvlb .lbs-word.is-gel .lbs-letters", "color", t.tv.evaluate(gel), "limbo")
+    lit = "() => getComputedStyle(document.querySelector('.tvlb .lbs-word.is-moon .lbs-letters')).color"
+    ok(until(lambda: t.tv.locator(".tvlb .lbs-word.is-moon").count() == 1 and "20°" in word(), 3000), "limbo: the bar's angle over the evening, up again")
+    t.tv.wait_for_timeout(400)
+    ok(t.tv.evaluate(lit) not in ("rgb(0, 0, 0)", "black"), "limbo: in white")
+    fresh_tv(t, ".tvlb .lbs-word.is-moon .lbs-letters", "color", t.tv.evaluate(lit), "limbo")
     shot(t.screens, "lb-03-go")
     clear_stamps(t.players, wait=False)
     ok(until(lambda: steve.locator(".lb .gauge").count() == 1, 8000) and steve.get_by_role("button", name=L("我过了", "I made it")).count() == 0, "limbo: the phones measure, nothing to tap")
@@ -1549,7 +1554,7 @@ def t_limbo(t):
     # blind lean: the phones measure, and nobody's angle shows until the round is over
     tap(t.host.get_by_role("button", name=L("再来一局", "Play again")), 12000)
     ok(t.wait_phase("ready"), "limbo: again")
-    t.host.get_by_role("button", name=L("盲仰", "Blind lean")).click()
+    P.limbo_mode(t.host, L("盲仰", "Blind lean"))
     ok(until(lambda: view(t.tv)["mode"] == "blind"), "limbo: blind lean")
     for g in t.players:
         wobble(g)
@@ -1575,13 +1580,15 @@ def t_limbo(t):
     shot(t.screens, "lb-08-blind-result")
     clear_stamps(t.players)
     ok(until(lambda: view(t.tv)["phase"] == "go" and view(t.tv)["level"] == 1, 12000), "limbo blind: round two by itself")
-    ok(until(lambda: L("凭感觉", "by feel") in line(), 9000), "limbo blind: lean again")
+    ok(until(lambda: L("凭感觉", "by feel") in line(), 9000) and until(lambda: steve.locator(".lb-blind-target").count() == 1, 9000), "limbo blind: lean again")
     target = view(t.tv)["angle"]
     lean(steve, target)
     lean(mia, target + 12 if target + 12 <= 85 else target - 12)
     ok(until(lambda: view(t.tv)["phase"] == "end", 12000), "limbo blind: decided")
     clear_stamps(t.players)
-    ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and L("正好", "spot on") in line(), 5000), "limbo blind: the best feel, and how close")
+    # (locked while the reading was still settling, it can be a degree short)
+    close = lambda: re.search(r"正好|[少多] 1°|spot on|\(1° ", line())
+    ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and str(target) in line() and close(), 5000), f"limbo blind: the best feel, and how close ({line()})")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "lb-09-blind-end")
     t.end()

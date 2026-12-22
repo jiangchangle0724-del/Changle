@@ -11,6 +11,7 @@ import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 const BASE = process.argv[2] ?? "http://127.0.0.1:5180";
+const LIVE = BASE.startsWith("https://changle.ca");
 const paths = [...readFileSync(new URL("../dist/sitemap.xml", import.meta.url), "utf8").matchAll(/<loc>https:\/\/changle\.ca([^<]*)<\/loc>/g)].map((m) => m[1]);
 const own = paths.filter((p) => !/^\/(eat|trip|go|tuan)/.test(p));
 const more = ["/login", "/me", "/settings", "/member", "/wish", "/friends", "/admin", "/tv", "/nye/tv", "/cny/tv", "/t/ABCD", "/me/face", "/scenes", "/privacy"];
@@ -23,6 +24,8 @@ async function person(kind) {
   await ctx.route(/cdn-cgi\/rum|beacon\.min\.js/, (r) => r.abort());
   await ctx.route("**/api/ev", (r) => r.fulfill({ status: 204, body: "" }));
   await ctx.exposeBinding("__turnedAway", ({ page }, v) => {
+    // (on the live site: the script Cloudflare writes into each page itself, csp.ts)
+    if (LIVE && v.d === "script-src-elem" && v.u.startsWith("inline") && !/\.js:/.test(v.u)) return;
     const key = `${v.d}  ${v.u}`;
     if (!turned.has(key)) turned.set(key, new URL(page.url()).pathname);
   });

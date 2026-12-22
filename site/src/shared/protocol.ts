@@ -184,9 +184,14 @@ export type RogueView = {
   house?: House;
   /** which deck of the night this is, from 1 */
   deck?: number;
+  /** the players in the order they sit (left and right are read off this) */
+  order?: string[];
+  /** whom the last deck landed on most: the crown is theirs for this one */
+  kings?: string[];
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
-  grab: { next: number; claimed: Record<string, number>; endsAt: number } | null;
+  /** `opens`: when the number may be tapped */
+  grab: { next: number; claimed: Record<string, number>; opens?: number; endsAt: number } | null;
   sevens: { n: number; speaker: string; endsAt: number; log: { pid: string; n: number; pass: boolean }[] } | null;
   interrupt: { kind: "camera"; by: string; phase: "freeze" | "judge"; endsAt: number } | { kind: "nose"; by: string; endsAt: number; tapped: string[] } | null;
 };
@@ -379,14 +384,26 @@ export type DiceView = {
 };
 
 export type WheelSliceKind = "drink" | "safe" | "truth" | "dare" | "again" | "custom";
-export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind };
+/** `w`: how wide it is next to the others (data/wheel.ts WIDTHS); left out, 1 */
+export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind; w?: number };
 export type WheelView = {
   id: "wheel";
   turn: string;
   slices: WheelSliceView[];
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt";
+  /** fate: the disc has turned over to everyone's names, and a second spin picks one */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate";
   result: number | null;
   revealAt: number;
+  /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
+  spin: { from: number; speed: number; at: number } | null;
+  /** the names on the disc's other side, in order, and their own spin (from 0) */
+  fate: { list: string[]; speed: number; at: number; why: "pick" | "doer" } | null;
+  /** whose the card is, when a second spin picked someone other than the spinner */
+  doer: string | null;
+  /** who does what it says: the one who spun, or someone a second spin picks (the host sets it) */
+  who: "self" | "fate";
+  /** 再转一次: the same person spins again */
+  again: boolean;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */

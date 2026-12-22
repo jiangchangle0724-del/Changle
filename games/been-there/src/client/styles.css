@@ -135,15 +135,33 @@ h3 {
   font-size: 1.05rem;
   line-height: 1.25;
 }
-/* A bilingual title, as on changle.ca: the reader's language leads, the other rides along smaller. */
-.bi {
+/* The game's name (common.tsx GameTitle): the reader's language drawn big, the other under it. */
+.logo {
+  --logo: 74px;
   display: grid;
-  gap: 4px;
+  justify-items: center;
+  gap: 7px;
+  margin: 0;
 }
-.bi > small {
-  font: 600 max(0.42em, 14px) / 1.2 var(--font);
-  letter-spacing: 0;
+.logo svg {
+  display: block;
+  width: auto;
+  height: var(--logo);
+  max-width: 100%;
+  overflow: visible;
+  fill: currentColor;
+}
+.logo[data-lang="en"] svg {
+  height: calc(var(--logo) * 1.08);
+}
+.logo small {
   color: var(--haze);
+  font: 800 calc(var(--logo) * 0.34) / 1 var(--display);
+  letter-spacing: 0.01em;
+}
+.logo[data-lang="en"] small {
+  font: 400 calc(var(--logo) * 0.3) / 1.1 var(--display-zh);
+  letter-spacing: 0.12em;
 }
 a {
   color: var(--ink);
@@ -366,64 +384,6 @@ input::placeholder {
   font-size: 0.8rem;
   flex: none;
 }
-.top .chip {
-  min-width: 0;
-  flex: 0 1 auto;
-}
-.top .chip span {
-  max-width: 6em;
-  min-width: 2em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.top .stat,
-.top .clock {
-  flex: none;
-}
-/* Narrow phones: the top bar keeps team, cash, clock and menu. Net worth is in the standings on the
-   play tab; then the team's face goes (its letter stays), then the bar packs tighter. */
-@media (max-width: 419px) {
-  .top .stat.worth {
-    display: none;
-  }
-}
-@media (max-width: 379px) {
-  .top .chip .face {
-    display: none;
-  }
-}
-/* The same steps by the bar's own width, which is all a sideways phone gives it (the column on the
-   right). Browsers without container queries keep the screen-width steps above. */
-@container topbar (max-width: 419px) {
-  .top .stat.worth {
-    display: none;
-  }
-}
-@container topbar (max-width: 379px) {
-  .top .chip .face {
-    display: none;
-  }
-}
-@container topbar (max-width: 330px) {
-  .top .chip span {
-    display: none;
-  }
-}
-/* (Inside .game, so these win over the bar's own rules further down.) */
-@media (max-width: 340px) {
-  .game .top {
-    gap: 8px;
-    padding-left: max(12px, env(safe-area-inset-left, 0px));
-    padding-right: max(12px, env(safe-area-inset-right, 0px));
-  }
-  .game .top .num {
-    font-size: 15px;
-  }
-  .game .top .menu-btn {
-    padding: 0 12px;
-  }
-}
 .chip.small b {
   width: 20px;
   height: 20px;
@@ -472,8 +432,7 @@ input::placeholder {
   text-align: center;
 }
 /* home + lobby */
-.home,
-.over {
+.home {
   max-width: 560px;
   margin: 0 auto;
   padding: calc(24px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(48px + env(safe-area-inset-bottom, 0px))
@@ -557,12 +516,6 @@ details > *:not(summary) {
 .teams li .grow {
   min-width: 5em;
 }
-.bot-tools {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin-left: auto;
-}
 input.teamname {
   font-weight: 700;
   width: 100%;
@@ -631,22 +584,6 @@ legend {
 .radio.off {
   cursor: default;
   opacity: 0.62;
-}
-/* 更多规则: folded under the other settings; its fold says what the host has changed. */
-.more-rules summary small {
-  display: block;
-  font-weight: 400;
-  color: var(--muted);
-}
-.more-rules[open] {
-  display: grid;
-  gap: 12px;
-}
-.more-rules[open] > :not(summary) {
-  margin-top: 0;
-}
-.more-rules .hint {
-  margin: 0;
 }
 /* Under the standings when the money is hidden. */
 .cash-note {
@@ -790,11 +727,6 @@ legend {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-.brief {
-  display: grid;
-  gap: 4px;
-  font-size: 0.9rem;
-}
 .votes {
   color: var(--muted);
   font-size: 0.875rem;
@@ -802,50 +734,6 @@ legend {
 .countdown {
   color: var(--warn);
   font-weight: 600;
-}
-.peek {
-  margin: 0;
-  padding-left: 1.2em;
-  display: grid;
-  gap: 6px;
-}
-.peek li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.peek li span {
-  flex: 1;
-}
-.peek button {
-  min-width: 44px;
-  min-height: 44px;
-}
-.standings {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  font-size: 0.85rem;
-}
-.standings li {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-}
-.standings li.turn {
-  font-weight: 700;
-}
-.standings li.out {
-  opacity: 0.5;
-}
-.standings .name {
-  max-width: 7em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .tag {
   border-radius: 999px;
@@ -1382,17 +1270,12 @@ button.trivia-opt:active {
   visibility: visible;
   pointer-events: none;
 }
-/* The big screen's board stands in the page with no frame round it, in the same room as a phone's: the
-   picture of the table (the wood, what lies on it) ends softly at the board's square, not at a cut. */
-.boardwrap .world3d.edge-soft {
-  -webkit-mask-image:
-    linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
-    linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
-    linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
-  mask-composite: intersect;
+/* (while a card is held up in front of it all, what's lit under it goes) */
+.boardwrap.w3d .roundboard :is(.aim, .set-lit, .board-news, .world-tag, .crater, .owned) {
+  transition: opacity 0.25s;
+}
+.boardwrap.w3d.card-up .roundboard :is(.aim, .set-lit, .board-news, .world-tag, .crater, .owned[data-print-effect]) {
+  opacity: 0;
 }
 /* While it shows, the 2D tokens step aside (they stay in the page: the layer reads where they are),
    once it has faded in over them; back at once when it goes. */
@@ -1630,23 +1513,6 @@ button.trivia-opt:active {
   font: 700 0.75rem var(--ui);
   color: var(--team);
 }
-.reactions.big {
-  top: auto;
-  left: 2%;
-  bottom: 3%;
-  gap: 10px;
-}
-.reactions.big .reaction {
-  gap: 10px;
-  padding: 5px 22px 5px 5px;
-  animation-name: react-rise;
-}
-.reactions.big .reaction-word {
-  font-size: 1.6rem;
-}
-.reactions.big .reaction-who {
-  font-size: 1.1rem;
-}
 @keyframes react-show {
   0% {
     opacity: 0;
@@ -1662,24 +1528,6 @@ button.trivia-opt:active {
     transform: translateX(-8px);
   }
 }
-@keyframes react-rise {
-  0% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.8);
-  }
-  10% {
-    opacity: 1;
-    transform: none;
-  }
-  78% {
-    opacity: 1;
-    transform: translateY(-6px);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-22px);
-  }
-}
 /* With reduced motion a reaction only fades in and out, in place. */
 @keyframes react-fade {
   0%,
@@ -1693,14 +1541,14 @@ button.trivia-opt:active {
 }
 @media (prefers-reduced-motion: reduce) {
   .reaction,
-  .reactions.big .reaction {
+  .tv-say {
     animation-name: react-fade;
   }
   .react-row {
     animation: none;
   }
 }
-:root[data-reduced="1"] .reaction {
+:root[data-reduced="1"] :is(.reaction, .tv-say) {
   animation: react-fade 2.8s linear both !important;
 }
 /* The big screen's 3D globe sits exactly over the map circle (radius 320 of the board's 1000). */
@@ -1766,23 +1614,6 @@ button.trivia-opt:active {
 }
 .boardcenter .pending {
   font-weight: 600;
-}
-.party-card {
-  gap: 10px;
-  animation: arrive 420ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
-}
-.party-card .pass-strip {
-  margin: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--on-accent);
-  gap: 14px;
-}
-.party-dare {
-  font-size: 1.15em;
-  font-weight: 600;
-  line-height: 1.35;
-  text-wrap: balance;
 }
 /* ---------- a party forfeit holding the game (ui/Forfeit.tsx) ----------
    The night dims and every clock stops; a printed notice comes down in the middle of every screen,
@@ -2119,247 +1950,15 @@ button.trivia-opt:active {
   padding: 12px 14px;
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--gel) 45%, transparent);
 }
-/* results */
-.results {
-  margin: 0;
-  padding-left: 1.4em;
-  display: grid;
-  gap: 8px;
-}
-.results li {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-/* ---------- the end of the trip (ui/Finale.tsx): an exit stamp, the teams read out last place first,
-   the winners' card with their passport, and paper falling ---------- */
-/* The stamps wait for their moment already enlarged (to land from above the page); they mustn't make
-   the page wider than the phone meanwhile. */
-.over {
-  overflow-x: clip;
-}
-.exit-stamp {
-  justify-self: center;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  margin: 8px 0 4px;
-  padding: 10px 26px 8px;
-  color: var(--accent);
-  border: 4px double currentColor;
-  border-radius: 12px;
-  transform: rotate(-4deg);
-  -webkit-mask-image: var(--speckle, none);
-  mask-image: var(--speckle, none);
-  -webkit-mask-size: 160px;
-  mask-size: 160px;
-  animation: exit-slam 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) var(--stamp-at, 0s) both;
-}
-/* A rubber stamp: printed type, not the frame's. */
-.exit-stamp h1 {
-  font-family: var(--display);
-  font-weight: 800;
-  font-synthesis: none;
-  font-size: clamp(2.4rem, 11vw, 3.2rem);
-  letter-spacing: 0.06em;
-}
-.exit-stamp p {
-  font: 700 11px/1.4 var(--mono);
-  letter-spacing: 2px;
-  text-transform: uppercase;
-}
-@keyframes exit-slam {
-  0% {
-    opacity: 0;
-    transform: rotate(-4deg) scale(1.9);
-  }
-  55% {
-    opacity: 1;
-    transform: rotate(-4deg) scale(0.93);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(-4deg) scale(1);
-  }
-}
-.over .results {
-  list-style: none;
-  padding: 0;
-  gap: 10px;
-}
-.over .results li {
-  position: relative;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  animation: row-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) var(--at, 0s) both;
-}
-.over .results .rank {
-  min-width: 1.2em;
-  font: 700 1.1rem/1 var(--ui);
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-.over .results .worth {
-  margin-left: auto;
-  font: 700 1.15rem/1.2 var(--ui);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-.over .results small {
-  flex-basis: 100%;
-}
-.over .results li.broke {
-  opacity: 0.72;
-}
+/* ---------- the end of the game (ui/Finale.tsx; its screens are in hud.css and tv.css) ---------- */
 @keyframes row-in {
   from {
     opacity: 0;
     transform: translateY(16px) scale(0.98);
   }
 }
-/* The winners: a bigger card, centred like a podium, with their face, the winner's stamp and their
-   passport. (Team names can be anything, so they're in the body font: the display font only carries
-   the game's own characters.) */
-.over .results li.won {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  text-align: center;
-  gap: 4px;
-  padding: 18px 16px 14px;
-  box-shadow:
-    0 0 0 2px var(--team),
-    0 20px 50px -24px color-mix(in oklab, var(--team) 75%, transparent),
-    var(--shadow);
-}
-.won-text {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-.won-name {
-  font: 700 1.45rem/1.2 var(--font);
-  text-wrap: balance;
-}
-.over .results .won .worth {
-  margin: 6px 0 0;
-  font-size: 2rem;
-}
-/* Their face on a paper medallion (the characters are drawn in navy ink, so it reads on a dark card
-   too), with a ray burst turning slowly behind. */
-.medal {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 132px;
-  aspect-ratio: 1;
-  margin: 2px 0 8px;
-  animation: won-hop 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) var(--at, 0s) both;
-}
-.medal::before,
-.medal::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-}
-.medal::before {
-  inset: -34px;
-  background: repeating-conic-gradient(var(--team) 0 7deg, transparent 7deg 18deg);
-  opacity: 0.3;
-  -webkit-mask-image: radial-gradient(circle, #000 35%, transparent 70%);
-  mask-image: radial-gradient(circle, #000 35%, transparent 70%);
-  animation: rays 30s linear infinite;
-}
-.medal::after {
-  inset: 0;
-  background: #fbf4e4;
-  box-shadow:
-    0 0 0 4px var(--team),
-    0 0 0 10px color-mix(in srgb, var(--team) 22%, transparent);
-}
-.medal .face {
-  position: relative;
-  z-index: 1;
-  width: 73%;
-  height: auto;
-}
-@keyframes rays {
-  to {
-    transform: rotate(1turn);
-  }
-}
-@keyframes won-hop {
-  0% {
-    transform: translateY(24px) scale(0.6);
-    opacity: 0;
-  }
-  45% {
-    transform: translateY(-10px) scale(1.06);
-    opacity: 1;
-  }
-  100% {
-    transform: none;
-  }
-}
-.champion {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  padding: 4px 10px 2px;
-  color: var(--accent);
-  border: 3px double currentColor;
-  border-radius: 8px;
-  font: 800 1.35rem/1 var(--display);
-  letter-spacing: 0.08em;
-  transform: rotate(9deg);
-  -webkit-mask-image: var(--speckle, none);
-  mask-image: var(--speckle, none);
-  -webkit-mask-size: 120px;
-  mask-size: 120px;
-  animation: champion-slam 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--at, 0s) + 0.4s) both;
-}
-@keyframes champion-slam {
-  0% {
-    opacity: 0;
-    transform: rotate(9deg) scale(2.2);
-  }
-  60% {
-    opacity: 1;
-    transform: rotate(9deg) scale(0.92);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(9deg) scale(1);
-  }
-}
-.trip {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 0 2px;
-  padding-top: 8px;
-  border-top: 2px dashed var(--line);
-}
-.trip > span {
-  line-height: 0;
-  animation: thunk 0.42s cubic-bezier(0.2, 1.6, 0.4, 1) calc(var(--at, 0s) + 0.7s + var(--i) * 0.09s) both;
-}
-.trip > b {
-  padding: 0 6px;
-  color: var(--muted);
-}
-.over-again {
-  animation: row-in 0.4s ease-out var(--at, 0s) both;
-}
 /* The report card (战报, ui/ReportCard.tsx): the awards the game earned, and how the dice fell against
-   the long run. On a phone under the standings; on the big screen it takes the standings' column in
-   turn with them, beside the winners' card. */
+   the long run. On a phone under the standings; on the big screen in turn with them. */
 .report {
   display: grid;
   gap: 10px;
@@ -2431,73 +2030,6 @@ button.trivia-opt:active {
 .report-in {
   animation: row-in 0.4s ease-out var(--at, 0s) both;
 }
-.over .results li.report-slot {
-  display: block;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  animation: report-in 0.5s var(--ease-out) both;
-}
-/* (The card sits in the standings' list, as one of its rows, so the standings' own big-screen sizes
-   further down match it too: the card's rules start `.over.big .results` to outrank them.) */
-.over.big .results li.report-slot {
-  padding: 0;
-}
-.over.big .results.with-won li.report-slot {
-  grid-column: 2;
-  grid-row: 1 / span 6;
-}
-.over.big .results.reporting > li:not(.won):not(.report-slot) {
-  display: none;
-}
-/* (Heights follow the screen's, like the rest of the big screen's finale: a 720-pixel-tall one must fit.) */
-.report.big {
-  height: 100%;
-  align-content: center;
-  gap: min(14px, 1.6vh);
-  padding: min(24px, 2.8vh) min(28px, 3vh);
-}
-.report.big h2 {
-  font-size: min(1.6rem, 3.6vh);
-}
-.report.big .awards {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: min(14px, 1.8vh) 24px;
-}
-.report.big .award-row {
-  font-size: min(1.3rem, 2.8vh);
-}
-.over.big .results .report .award-row small {
-  font-size: min(1.05rem, 2.2vh);
-}
-.over.big .results .report .chip .face {
-  width: min(34px, 4.4vh);
-  height: min(34px, 4.4vh);
-}
-.over.big .results .report .chip b {
-  width: min(28px, 3.6vh);
-  height: min(28px, 3.6vh);
-  font-size: min(0.95rem, 2vh);
-}
-.report.big .dice-chart svg {
-  justify-self: center;
-  width: auto;
-  max-width: 100%;
-  height: min(130px, 14vh);
-}
-/* (Five awards take a third row: the chart gives up a little height for it.) */
-.report.big.many .dice-chart svg {
-  height: min(118px, 11vh);
-}
-.report.big .hint {
-  font-size: min(1rem, 2.2vh);
-}
-@keyframes report-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
 /* Paper falling: once, over everything, never in the way of a tap. */
 .confetti {
   position: fixed;
@@ -2534,104 +2066,10 @@ button.trivia-opt:active {
     transform: translate3d(var(--sway), calc(100vh + 48px), 0) rotate(var(--spin)) rotateX(var(--flip));
   }
 }
-/* The big screen: the winners on the left, everyone else down the right, all large enough to read
-   from across the room. */
-.over.big {
-  position: relative;
-  max-width: 1440px;
-  min-height: 100dvh;
-  align-content: center;
-  gap: min(32px, 3.5vh);
-  padding-bottom: 24px;
-  padding-inline: 56px;
-}
-/* (Heights follow the screen's: nobody scrolls a TV, and a 720-pixel-tall one must fit too.) */
-.over.big .exit-stamp h1 {
-  font-size: min(5rem, 8vh);
-}
-.over.big .exit-stamp p {
-  font-size: 16px;
-}
-.over.big .results.with-won {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-auto-flow: row dense;
-  gap: 16px 32px;
-}
-.over.big .with-won li {
-  grid-column: 2;
-}
-.over.big .results li {
-  gap: 6px 16px;
-  padding: 16px 22px;
-  font-size: 1.5rem;
-}
-.over.big .results .chip b {
-  width: 36px;
-  height: 36px;
-  font-size: 1.1rem;
-}
-.over.big .results .chip .face {
-  width: 48px;
-  height: 48px;
-}
-.over.big .results .rank {
-  font-size: 1.6rem;
-}
-.over.big .results .worth {
-  font-size: 2rem;
-}
-.over.big .results small {
-  font-size: 1.05rem;
-}
-.over.big .results li.won {
-  grid-column: 1;
-  grid-row: 1 / span 6;
-  align-self: stretch;
-  padding: 28px 28px 22px;
-}
-.over.big .won-name {
-  font-size: min(2.6rem, 4.6vh);
-}
-.over.big .medal {
-  width: min(230px, 24vh);
-  margin-bottom: 14px;
-}
-.over.big .medal::before {
-  inset: -56px;
-}
-.over.big .results .won .worth {
-  font-size: min(3.4rem, 6vh);
-}
-.over.big .trip .stamp {
-  width: min(84px, 9vh);
-  height: min(84px, 9vh);
-}
-.over.big .champion {
-  top: 22px;
-  right: 24px;
-  font-size: 2.2rem;
-}
-/* (A game started at a table has the way back to it: in the top corner, beside the exit stamp, where
-   it takes no height from the results.) */
-.over.big .over-again {
-  position: absolute;
-  top: calc(24px + env(safe-area-inset-top, 0px));
-  right: 56px;
-  display: grid;
-  gap: 10px;
-}
-/* With the phone's or computer's own "reduce motion" setting, the finale is simply there, as with the
-   game's switch (which stops every animation, at the top): no stamps landing, no rays turning. */
+/* With the phone's or computer's own "reduce motion" setting, the report is simply there, as with the
+   game's switch (which stops every animation, at the top). */
 @media (prefers-reduced-motion: reduce) {
-  .exit-stamp,
-  .over .results li,
-  .medal,
-  .medal::before,
-  .champion,
-  .trip > span,
-  .over-again,
-  .report-in,
-  .over .results li.report-slot {
+  .report-in {
     animation: none;
   }
 }
@@ -2641,282 +2079,6 @@ button.trivia-opt:active {
     width: min(100%, calc((88vh - 150px) * 16 / 9));
     width: min(100%, calc((88dvh - 150px) * 16 / 9));
     margin-inline: auto;
-  }
-}
-/* big screen */
-.screen {
-  min-height: 100vh;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-  display: grid;
-  /* The board is a square as tall as the screen; everything else gets the rest of the width. */
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 20px;
-  padding-block: 20px;
-  padding-left: max(20px, env(safe-area-inset-left, 0px));
-  padding-right: max(20px, env(safe-area-inset-right, 0px));
-}
-.tv-board {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  min-height: 0;
-}
-.tv-board .boardwrap {
-  width: min(62vw, calc(100vh - 40px));
-  width: min(62vw, calc(100dvh - 40px));
-  max-width: none;
-}
-/* On a move the big screen's camera pushes in and the board runs past its square: its edges go soft
-   into the night there rather than ending at a cut (only the outermost few percent: a token or the dice
-   in a corner stay clear of it). */
-.tv-board .boardwrap.on-ride {
-  -webkit-mask-image:
-    linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
-    linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
-    linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent);
-  mask-composite: intersect;
-}
-/* Nobody scrolls a TV: the side never grows past the screen. The standings always show; the log
-   takes what's left and fades out at the bottom. (A named container: the side's width decides its
-   columns, below, even for the log, whose nearest container is the table itself.) */
-.tv-side {
-  container: side / inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  overflow: hidden;
-}
-.tv-cols {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.tv-now {
-  min-height: 0;
-  overflow: hidden;
-}
-.tv-now > .fit {
-  display: grid;
-  gap: 14px;
-  align-content: start;
-}
-/* Shrunk to fit the column (ui/Screen.tsx FitColumn), laid out wider by the same factor. */
-.tv-now > .fit.shrunk {
-  width: calc(100% / var(--fit));
-  transform: scale(var(--fit));
-  transform-origin: 0 0;
-}
-.tv-table {
-  container: table / inline-size;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.tv-table .feed {
-  flex: 1 1 0;
-  min-height: 0;
-  /* (its lines from the top, however few) */
-  align-content: start;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
-  mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
-}
-/* One column (a narrow side, or a browser without container queries): the arrival card keeps its
-   poster small, beside the text, and the fact behind the rule waits for a wider screen. */
-.tv-side .arrival.big {
-  grid-template-columns: 112px minmax(0, 1fr);
-}
-.tv-side .arrival.big .arrival-poster {
-  aspect-ratio: 4 / 5;
-}
-/* (A photo is a landscape: it waits for the wide card.) */
-.tv-side .arrival.big .arrival-poster > :is(.photo, .frame-credit) {
-  display: none;
-}
-.tv-side .arrival.big h3 {
-  font-size: 1.9rem;
-}
-.tv-side .arrival-fact {
-  display: none;
-}
-/* Its stamp comes down on the corner of the postcard, clear of the city's name. */
-.tv-side .arrival.big .arrival-stamp {
-  left: 70px;
-  top: 96px;
-  right: auto;
-  transform: scale(0.5);
-  transform-origin: top left;
-}
-/* In one column the standings come first (who's winning matters most on a TV) at their full height;
-   the log waits for a wider screen and the cards of the moment take what's left. */
-.tv-table {
-  order: -1;
-  flex: none;
-}
-.tv-table .feed {
-  display: none;
-}
-.tv-cols > .tv-now {
-  flex: 1 1 auto;
-  overflow: hidden;
-}
-/* Two columns where there's room (16:9 and 16:10 screens): now on the left (the arrival with its wide
-   poster, the news, the question), the table on the right, with the log under the standings. */
-@container side (min-width: 520px) {
-  .tv-table {
-    order: 0;
-  }
-  .tv-table .feed {
-    display: grid;
-  }
-  .tv-cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: stretch;
-  }
-  .tv-now {
-    overflow: hidden;
-  }
-  .tv-side .arrival.big {
-    grid-template-columns: 1fr;
-  }
-  .tv-side .arrival.big .arrival-poster {
-    aspect-ratio: 16 / 9;
-  }
-  .tv-side .arrival.big .arrival-poster > :is(.photo, .frame-credit) {
-    display: block;
-  }
-  .tv-side .arrival.big h3 {
-    font-size: 2.4rem;
-  }
-  .tv-side .arrival-fact {
-    display: -webkit-box;
-  }
-  .tv-side .arrival.big .arrival-stamp {
-    left: auto;
-    right: 10px;
-    top: 6px;
-    transform: none;
-  }
-}
-.tv-head {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-}
-.tv-head .code {
-  font: 700 1.4rem/1.2 var(--ui);
-  font-variant-numeric: tabular-nums;
-}
-.standings.big {
-  display: grid;
-  font-size: 1rem;
-}
-/* A departure-board row: the team on the left (its name shortens rather than wrap), the money on
-   the right; who's playing and any tags under the name, the cash under the money. */
-.standings.big li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px 10px;
-  border-radius: 16px;
-  padding: 8px 12px;
-}
-.standings.big li > .chip {
-  grid-column: 1;
-  min-width: 0;
-}
-.standings.big li > .chip span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.standings.big li > .num:not(.cash) {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
-}
-.standings.big li > .cash {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: end;
-}
-.standings.big li > .members,
-.standings.big li > .tag {
-  grid-column: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* A narrow table (16:10 screens): the full name on top, the money under it. */
-@container table (max-width: 300px) {
-  .standings.big li > .chip {
-    grid-column: 1 / -1;
-  }
-  .standings.big li > .num:not(.cash) {
-    grid-row: 2;
-    grid-column: 1;
-    justify-self: start;
-  }
-  .standings.big li > .cash {
-    grid-row: 2;
-    grid-column: 2;
-  }
-  .standings.big li > .members,
-  .standings.big li > .tag {
-    grid-column: 1 / -1;
-  }
-}
-.lobby-tv {
-  height: auto;
-  overflow: visible;
-  grid-template-columns: 1fr;
-  justify-items: center;
-  align-content: center;
-  gap: 28px;
-  text-align: center;
-}
-.lobby-tv h1 {
-  font-size: 4.5rem;
-  justify-items: center;
-}
-.join-tv {
-  display: flex;
-  gap: 32px;
-  align-items: center;
-  text-align: left;
-}
-.join-tv .code {
-  font: 800 7rem/1 var(--ui);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.08em;
-}
-.teams.tv {
-  width: min(90vw, 720px);
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-}
-@media (max-width: 720px) {
-  .screen {
-    grid-template-columns: 1fr;
-    height: auto;
-    overflow: visible;
-  }
-  .join-tv {
-    flex-direction: column;
   }
 }
 .confirm {
@@ -2931,13 +2093,6 @@ button.trivia-opt:active {
   .roundboard {
     height: calc(100vw - 32px);
   }
-  .tv-board .roundboard {
-    height: calc(100vh - 40px);
-  }
-}
-.demohead {
-  display: grid;
-  gap: 6px;
 }
 
 /* ---------- step 5: faces, arrival card, passport, posters on the home screen ---------- */
@@ -2976,117 +2131,6 @@ button.trivia-opt:active {
 }
 .teams li .face {
   margin: -6px 0;
-}
-.arrival {
-  position: relative;
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-  padding: 12px;
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  animation: arrive 480ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
-}
-.arrival-poster {
-  aspect-ratio: 4 / 5;
-  border: 4px solid #f8f0dc;
-  border-radius: 4px;
-}
-.arrival-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.arrival-who {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-/* The city's name is printed, like the poster above it. */
-.arrival h3 {
-  font-family: var(--display);
-  font-weight: 800;
-  font-synthesis: none;
-  letter-spacing: 0.5px;
-  font-size: 1.6rem;
-  line-height: 1.05;
-  margin: 0;
-}
-.arrival h3 small {
-  font-size: 0.85rem;
-  letter-spacing: 2px;
-  color: var(--muted);
-}
-.arrival-hello {
-  font-size: 0.95rem;
-}
-.arrival-hello i {
-  margin-left: 6px;
-  font: 400 0.75rem var(--mono);
-  color: var(--muted);
-}
-.arrival-rule {
-  font-size: 0.85rem;
-  line-height: 1.45;
-  color: var(--muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.arrival-rule b {
-  color: var(--accent);
-  font-family: var(--display);
-  font-weight: 800;
-  font-synthesis: none;
-}
-.arrival-stamp {
-  position: absolute;
-  right: 10px;
-  top: 6px;
-  pointer-events: none;
-}
-/* On a phone the stamp comes down on the corner of the postcard, clear of the city's name. */
-.arrival:not(.big) .arrival-stamp {
-  left: 40px;
-  top: 62px;
-  right: auto;
-}
-.arrival.big {
-  grid-template-columns: 1fr;
-  padding: 14px;
-}
-.arrival.big .arrival-poster {
-  aspect-ratio: 16 / 9;
-}
-.arrival.big h3 {
-  font-size: 2.4rem;
-}
-.arrival.big .arrival-rule {
-  -webkit-line-clamp: 4;
-  font-size: 1rem;
-}
-.arrival-fact {
-  margin-top: 4px;
-  padding-top: 6px;
-  border-top: 2px dashed var(--line);
-  font-size: 0.95rem;
-  line-height: 1.45;
-  color: var(--muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.arrival-fact b {
-  color: var(--ink);
-}
-.arrival-fact small {
-  font: 400 0.75rem var(--mono);
 }
 .sheet-poster {
   aspect-ratio: 16 / 9;
@@ -3229,59 +2273,6 @@ button.trivia-opt:active {
 .home h1 {
   font-size: 3rem;
 }
-/* big screen: posters over the lobby, a departure board for the standings */
-.tv-posters {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-}
-.tv-posters .poster {
-  width: 120px;
-  height: 150px;
-  border: 6px solid #f8f0dc;
-  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.7);
-}
-.tv-posters .poster:nth-child(odd) {
-  transform: rotate(-4deg);
-}
-.tv-posters .poster:nth-child(even) {
-  transform: rotate(3deg) translateY(8px);
-}
-/* Named with its tag so the headings' Chinese weight and spacing (above) don't override it. */
-h2.departures {
-  margin: 4px 0 -6px;
-  font: 700 1rem/1.2 var(--font);
-  letter-spacing: 0.12em;
-  color: var(--muted);
-}
-/* The departure board: the airport's own object, cream letters and amber figures, set into the room. */
-.standings.big li {
-  background: var(--night-2);
-  box-shadow: var(--shadow);
-  color: #f4ead5;
-}
-.standings.big li .num {
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: 1.25rem;
-  letter-spacing: 1px;
-  color: #ffd27a;
-}
-.standings.big li .muted {
-  color: #b4ad9b;
-}
-.standings.big li.turn {
-  box-shadow:
-    0 0 0 2px var(--gel),
-    0 14px 34px -18px color-mix(in oklab, var(--gel) 75%, transparent);
-}
-.standings.big .tag {
-  justify-self: start;
-  background: transparent;
-  color: #f4ead5;
-  box-shadow: inset 0 0 0 1px #4a5170;
-}
-
 /* ---------- touchdown: the first arrival in a city, seen from the plane (ui/Touchdown.tsx) ----------
    One timeline for the big screen (5.2 s); phones run it at --k = 0.68. Everything moves by transform
    and opacity only, so the phone's compositor does the work. */
@@ -4954,23 +3945,6 @@ h2.departures {
   }
 }
 
-/* Arrival card: the roll that brought them, small, spinning without the throw. */
-.mini-dice {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  vertical-align: middle;
-}
-.mini-dice .dice3d {
-  gap: 3px;
-}
-.mini-dice .die-air,
-.mini-dice .die-shadow {
-  animation: none;
-}
-.mini-dice b {
-  font-size: 0.95em;
-}
 
 /* A drawn card comes off its deck: it lies face down on top of the pile, lifts off it, and turns over
    on its way to you, while the pile sinks away under it (ui/Moments.tsx CardFace). */
@@ -5667,26 +4641,6 @@ h2.departures {
     animation: none;
   }
 }
-/* The board's own spot for the samba lesson: over it, the board dimmed behind. */
-.tv-board {
-  position: relative;
-}
-/* A TV that hasn't been touched yet can't play sound: a quiet line at the bottom says so. */
-.sound-hint {
-  position: fixed;
-  left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  z-index: 50;
-  padding: 8px 18px;
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--shadow), var(--lift);
-  color: var(--haze);
-  font-size: clamp(0.95rem, 1.4vw, 1.25rem);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
 /* ---------- the speed test (menu): a readout in the corner ---------- */
 .speed-meter {
   position: fixed;
@@ -6029,7 +4983,6 @@ h2.departures {
   color: var(--muted);
 }
 .arrival-now,
-.arrival-cur-line,
 .arrival-rent {
   font-size: 0.8rem;
   line-height: 1.45;
@@ -6042,11 +4995,6 @@ h2.departures {
 .arrival-wx {
   color: var(--ink);
   white-space: nowrap;
-}
-.arrival.big .arrival-say,
-.arrival.big .arrival-now,
-.arrival.big .arrival-rent {
-  font-size: 0.95rem;
 }
 /* A game amount in the city's own money: beside it, smaller and quieter, never on its own line's start. */
 .local-money {

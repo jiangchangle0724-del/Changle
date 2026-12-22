@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   BOARD,
   BOARD_SIZE,
@@ -18,12 +18,13 @@ import {
   type Pending,
 } from "../../engine";
 import { TIMING, type RoomView } from "../../room/protocol";
-import { cardTitle, colon, getLang, groupName, money, spaceName, t, tx, type Key } from "../i18n";
+import { colon, getLang, groupName, money, spaceName, t, tx, type Key } from "../i18n";
 import { BUZZ, allowShake, buzz, onShake } from "../controls";
+import { reducedMotion } from "../motion";
 import { prefs } from "../prefs";
 import { send } from "../store";
 import { Btn, Countdown, HapticBtn, SeatChip, moneyOrHidden, seatName, teamOf, useCountdown, useShakeState } from "./common";
-import { Fuse, PlacePic, SetDots, TeamOption, Where, otherName, wouldComplete } from "./AskParts";
+import { Fuse, PlacePic, SetDots, TeamPick, Where, otherName, wouldComplete } from "./AskParts";
 import { Deeds } from "./Deeds";
 import { FaceRing } from "./Hud";
 import { isNew, tell } from "./Tip";
@@ -45,8 +46,11 @@ export function pendingSummary(v: RoomView): string {
   if (!pd) return "";
   const name = (seat: number) => seatName(v, seat);
   // Who is deciding, and the question they see (without the small print in brackets at its end).
-  const asks = (who: number, key: Key, vars?: Record<string, string | number>) =>
-    `${name(who)} · ${t(key, vars).replace(/\s*[（(][^（）()]*[）)]$/, "")}`;
+  const asks = (who: number, key: Key, vars?: Record<string, string | number>, of = "") =>
+    `${name(who)} · ${of}${t(key, vars).replace(/\s*[（(][^（）()]*[）)]$/, "")}`;
+  // (a city's question comes after its rule's name, as on the card it's asked on)
+  const city = CITY_AT["at" in pd && typeof pd.at === "number" ? pd.at : (s.ps[s.turn]?.pos ?? -1)];
+  const rule = city ? `${tx(city.rule.title)}${colon()}` : "";
   switch (pd.k) {
     case "permit":
       return asks(pd.who, "permitAsk");
@@ -59,37 +63,37 @@ export function pendingSummary(v: RoomView): string {
     case "koi":
       return asks(pd.who, "koiAsk", { rent: money(pd.rent) });
     case "tango":
-      return asks(pd.who, "tangoAsk");
+      return asks(pd.who, "tangoAsk", undefined, rule);
     case "ban":
-      return asks(pd.who, "banAsk");
+      return asks(pd.who, "banAsk", undefined, rule);
     case "dance":
-      return asks(pd.who, "danceAsk", { secs: TIMING.dance / 1000 });
+      return asks(pd.who, "danceAsk", { secs: TIMING.dance / 1000 }, rule);
     case "mumbai":
-      return asks(pd.who, "mumbaiAsk");
+      return asks(pd.who, "mumbaiAsk", undefined, rule);
     case "peek":
-      return asks(pd.who, "peekAsk");
+      return city ? `${name(pd.who)} · ${tx(city.rule.title)}` : t("waitingFor", { who: name(pd.who) });
     case "bet":
-      return asks(pd.who, "betAsk");
+      return asks(pd.who, "betAsk", undefined, rule);
     case "jump":
-      return asks(pd.who, "jumpAsk", { space: spaceName((s.ps[pd.who].pos + BOARD_SIZE / 2) % BOARD_SIZE) });
+      return asks(pd.who, "jumpAsk", { space: spaceName((s.ps[pd.who].pos + BOARD_SIZE / 2) % BOARD_SIZE) }, rule);
     case "reverse":
-      return asks(pd.who, "reverseAsk");
+      return asks(pd.who, "reverseAsk", undefined, rule);
     case "sales":
-      return asks(pd.who, "salesAsk");
+      return asks(pd.who, "salesAsk", undefined, rule);
     case "policy":
-      return asks(pd.who, "policyAsk");
+      return asks(pd.who, "policyAsk", undefined, rule);
     case "auction":
       return t("auction", { space: spaceName(pd.at) });
     case "water":
-      return t("waterAsk");
+      return rule + t("waterAsk");
     case "scores":
       return t("scoreAsk", { team: name(pd.dancer) });
     case "freeze":
-      return t("freezeAsk", { team: name(pd.who) });
+      return rule + t("freezeAsk", { team: name(pd.who) });
     case "splash":
-      return t("splashAsk");
+      return rule + t("splashAsk");
     case "coe":
-      return t("coeAsk");
+      return rule + t("coeAsk");
     case "quiz":
       return g.quiz ? t("quizWatch", { team: name(pd.visitor), item: quizItemText(g.quiz.item) }) : "";
     case "silence":
@@ -173,16 +177,24 @@ function Panel({ v, acting, act, idle, live }: { v: RoomView; acting: number | u
   // (a question of a city's comes under its picture and its rule's name; one about the player's own
   // money or cards, or that says all of it itself, doesn't)
   const from = "at" in pd && typeof pd.at === "number" ? pd.at : s.ps[s.turn]?.pos;
+  const where =
+    pd.k === "roll" && pd.jail ? <Where at={s.ps[acting].pos} note={t("jailNote")} /> : !PLAIN.includes(pd.k) && from !== undefined && CITY_AT[from] ? <Where at={from} /> : null;
+  // (several teams on this phone: whose question it is)
+  const shared = mine.length > 1;
   return (
     <div class="decide" data-kind={pd.k}>
-      {!PLAIN.includes(pd.k) && from !== undefined && CITY_AT[from] && <Where at={from} />}
-      {pd.k === "roll" && pd.jail && <Where at={s.ps[acting].pos} note={t("jailNote")} />}
-      {idle && <IdleNote v={v} warn={idle} />}
-      {mine.length > 1 && (
-        <p class="acting">
-          <SeatChip v={v} seat={acting} />
-        </p>
+      {(where || shared) && (
+        <div class="ask-top">
+          {where}
+          {shared && (
+            <p class="acting">
+              <FaceRing color={teamOf(v, acting)?.color ?? 0} size={34} p={null} />
+              <b>{seatName(v, acting)}</b>
+            </p>
+          )}
+        </div>
       )}
+      {idle && <IdleNote v={v} warn={idle} />}
       <Ask v={v} pd={pd} seat={acting} act={act} live={live} />
       {SIMULTANEOUS.includes(pd.k) && <Votes v={v} />}
     </div>
@@ -558,25 +570,26 @@ function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: numbe
       return (
         <>
           <p class="ask">{t("pickRoute")}</p>
-          <Choices
-            items={ROUTE_SPACES}
-            label={(at) => {
-              const d = s.deeds[at]!;
-              return `${spaceName(at)}${d.owner >= 0 ? ` · ${name(d.owner)}` : ` · ${money(priceOf(s, at))}`}`;
-            }}
-            pick={(at) => act({ at })}
-          />
+          <div class="choices pairs">
+            {ROUTE_SPACES.map((at) => {
+              const { owner } = s.deeds[at]!;
+              return (
+                <Btn key={at} onClick={() => act({ at })}>
+                  <span class="two">
+                    <span>{spaceName(at)}</span>
+                    <small>{owner >= 0 ? name(owner) : money(priceOf(s, at))}</small>
+                  </span>
+                </Btn>
+              );
+            })}
+          </div>
         </>
       );
     case "card-player":
       return (
         <>
           <p class="ask">{t("pickPlayer")}</p>
-          <div class="choices teams">
-            {others.map((q) => (
-              <TeamOption key={q} v={v} seat={q} onClick={() => act({ player: q })} />
-            ))}
-          </div>
+          <TeamPick v={v} seats={others} pick={(q) => act({ player: q })} />
         </>
       );
     case "card-house": {
@@ -618,11 +631,7 @@ function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: numbe
       return (
         <>
           <p class="ask">{t("tangoAsk")}</p>
-          <div class="choices teams">
-            {others.map((q) => (
-              <TeamOption key={q} v={v} seat={q} sub={t("standsAt", { space: spaceName(s.ps[q].pos) })} onClick={() => act({ partner: q })} />
-            ))}
-          </div>
+          <TeamPick v={v} seats={others} sub={(q) => t("standsAt", { space: spaceName(s.ps[q].pos) })} pick={(q) => act({ partner: q })} />
           <div class="choices answers">
             <Btn onClick={() => act({ partner: null })}>{t("noTango")}</Btn>
           </div>
@@ -674,13 +683,15 @@ function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: numbe
       return (
         <>
           <p class="ask">{t("betAsk")}</p>
-          <div class="choices">
-            <Btn onClick={() => act({ bet: 0 })}>{t("betNone")}</Btn>
+          <div class="choices sums">
             {amounts.map((n) => (
               <Btn key={n} onClick={() => act({ bet: n })}>
-                {t("bet", { n: money(n) })}
+                {money(n)}
               </Btn>
             ))}
+          </div>
+          <div class="choices answers">
+            <Btn onClick={() => act({ bet: 0 })}>{t("betNone")}</Btn>
           </div>
         </>
       );
@@ -716,11 +727,7 @@ function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: numbe
       return (
         <>
           <p class="ask">{t("splashAsk")}</p>
-          <div class="choices teams">
-            {others.map((q) => (
-              <TeamOption key={q} v={v} seat={q} onClick={() => act({ target: q })} />
-            ))}
-          </div>
+          <TeamPick v={v} seats={others} pick={(q) => act({ target: q })} />
         </>
       );
     case "reverse":
@@ -806,68 +813,93 @@ function Mumbai({ v, seat, act }: { v: RoomView; seat: number; act: (a: Action) 
   );
 }
 
+/**
+ * The next Journey cards, in the order they'll be drawn. One tapped goes to the front, the next one
+ * tapped after it; one already in its place, tapped again, is taken out of it (and those after it).
+ * `cards` are indexes into the Journey deck.
+ */
 function Peek({ cards, act }: { cards: number[]; act: (a: Action) => void }) {
-  const [order, setOrder] = useState(cards);
-  const move = (i: number, d: number) => {
-    const next = [...order];
-    [next[i], next[i + d]] = [next[i + d], next[i]];
-    setOrder(next);
+  const [{ order, set }, setState] = useState({ order: cards, set: 0 });
+  // (the rows slide to where they now belong)
+  const list = useRef<HTMLOListElement>(null);
+  const tops = useRef(new Map<number, number>());
+  const rows = () => Array.from(list.current?.children ?? []) as HTMLElement[];
+  const pick = (c: number) => {
+    sfx.tap();
+    tops.current = new Map(rows().map((el, i) => [order[i], el.offsetTop]));
+    const i = order.indexOf(c);
+    if (i < set) return setState({ order, set: i });
+    const next = order.filter((x) => x !== c);
+    next.splice(set, 0, c);
+    // (the last one left is in its place with the one before it)
+    setState({ order: next, set: set + 1 >= cards.length - 1 ? cards.length : set + 1 });
   };
-  // `cards` are indexes into the Journey deck.
-  const deck = (i: number) => cardTitle(JOURNEY_IDS[i] ?? "");
+  useLayoutEffect(() => {
+    if (reducedMotion()) return;
+    rows().forEach((el, i) => {
+      const dy = (tops.current.get(order[i]) ?? el.offsetTop) - el.offsetTop;
+      if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+    });
+  }, [order]);
   return (
     <>
-      <p class="ask">{t("peekAsk")}</p>
-      <ol class="peek">
-        {order.map((c, i) => (
-          <li key={c}>
-            <span>{deck(c)}</span>
-            <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label="↑">
-              ↑
-            </button>
-            <button type="button" disabled={i === order.length - 1} onClick={() => move(i, 1)} aria-label="↓">
-              ↓
-            </button>
-          </li>
-        ))}
+      <p class="ask">{t(cards.length > 1 ? "peekAsk" : "peekOne")}</p>
+      <ol class="peek" ref={list}>
+        {order.map((c, i) => {
+          const card = JOURNEY_CARDS[c];
+          return (
+            <li key={c}>
+              <button type="button" aria-pressed={i < set} disabled={cards.length < 2} onClick={() => pick(c)}>
+                <i class="num">{i + 1}</i>
+                <span>
+                  <b>{tx(card.title)}</b>
+                  <small>{tx(card.text)}</small>
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ol>
-      <Btn kind="primary" onClick={() => act({ order })}>
-        {t("putBack")}
-      </Btn>
+      <div class="choices answers">
+        <Btn kind="primary" onClick={() => act({ order })}>
+          {t("putBack")}
+        </Btn>
+      </div>
     </>
   );
 }
 
-const JOURNEY_IDS = JOURNEY_CARDS.map((c) => c.id);
-
+/** A sum bid in secret: a few to start from, a step up or down, and in it goes. */
 function SealedBid({ cash, act }: { cash: number; act: (a: Action) => void }) {
-  const [amount, setAmount] = useState(0);
+  const [amount, setAmount] = useState(Math.min(20, cash));
+  const step = (d: number) => setAmount(Math.max(0, Math.min(cash, amount + d)));
   return (
     <>
       <p class="ask">{t("coeAsk")}</p>
-      <div class="choices">
-        {[20, 50, 100].filter((n) => n <= cash).map((n) => (
-          <Btn key={n} onClick={() => setAmount(n)}>
+      <p class="muted">{t("coeWhat")}</p>
+      <div class="choices sums">
+        {[20, 50, 100, 150].filter((n) => n <= cash).map((n) => (
+          <Btn key={n} class={n === amount ? "on" : ""} onClick={() => setAmount(n)}>
             {money(n)}
           </Btn>
         ))}
       </div>
-      <label class="field">
-        <input
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={cash}
-          step={10}
-          value={amount}
-          onInput={(e) => setAmount(Math.max(0, Math.min(cash, Math.floor(Number((e.target as HTMLInputElement).value) || 0))))}
-        />
-      </label>
-      <div class="choices">
-        <Btn kind="primary" onClick={() => act({ bid: amount })}>
+      <div class="sum-step">
+        <button type="button" aria-label={t("bidLess")} disabled={amount <= 0} onClick={() => step(-10)}>
+          −
+        </button>
+        <b class="num" aria-live="polite">
+          {money(amount)}
+        </b>
+        <button type="button" aria-label={t("bidMore")} disabled={amount >= cash} onClick={() => step(10)}>
+          +
+        </button>
+      </div>
+      <div class="choices answers">
+        <Btn onClick={() => act({ bid: 0 })}>{t("noBid")}</Btn>
+        <Btn kind="primary" disabled={amount <= 0} onClick={() => act({ bid: amount })}>
           {t("bidSecret", { n: money(amount) })}
         </Btn>
-        <Btn onClick={() => act({ bid: 0 })}>{t("noBid")}</Btn>
       </div>
     </>
   );
@@ -902,21 +934,23 @@ function AuctionPanel({ v }: { v: RoomView }) {
         </div>
       </div>
       <Fuse key={a.price} until={a.endsAt} ms={a.leader === null ? TIMING.auctionOpen : TIMING.auctionStep} />
-      {seats.map((seat) => (
-        <div class="choices bids answers" key={seat}>
-          {seats.length > 1 && <SeatChip v={v} seat={seat} small />}
-          {[min, min + 40, min + 90].map((amount, i) => (
-            <Btn
-              key={i}
-              kind={i === 0 ? "primary" : undefined}
-              disabled={a.leader === seat || s.ps[seat].cash < amount}
-              onClick={() => send({ t: "bid", aid: a.id, amount, seat })}
-            >
-              {t("bidAt", { price: money(amount) })}
-            </Btn>
-          ))}
-        </div>
-      ))}
+      <div class="choices answers bidders">
+        {seats.map((seat) => (
+          <div class={`bids${seats.length > 1 ? " shared" : ""}`} key={seat}>
+            {seats.length > 1 && <SeatChip v={v} seat={seat} small />}
+            {[min, min + 40, min + 90].map((amount, i) => (
+              <Btn
+                key={i}
+                kind={i === 0 ? "primary" : undefined}
+                disabled={a.leader === seat || s.ps[seat].cash < amount}
+                onClick={() => send({ t: "bid", aid: a.id, amount, seat })}
+              >
+                {seats.length > 1 ? money(amount) : t("bidAt", { price: money(amount) })}
+              </Btn>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -962,7 +996,10 @@ function SilencePanel({ v, acting, act, pd }: { v: RoomView; acting: number | un
     <div class="decide silence">
       {CITY_AT[g.s.ps[g.s.turn]?.pos] && <Where at={g.s.ps[g.s.turn].pos} />}
       <p class="ask">{t("silenceAsk")}</p>
-      <Choices items={[-1, ...others]} label={(q) => (q < 0 ? t("nobody") : seatName(v, q))} pick={(q) => act({ sound: q < 0 ? null : q })} />
+      <TeamPick v={v} seats={others} pick={(q) => act({ sound: q })} />
+      <div class="choices answers">
+        <Btn onClick={() => act({ sound: null })}>{t("nobody")}</Btn>
+      </div>
     </div>
   );
 }

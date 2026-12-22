@@ -84,7 +84,7 @@ export class Sparks {
   private r = rand(977);
   private c = new Color();
   /** For tests: how many bursts have gone off, of each kind. */
-  count = { pin: 0, shell: 0 };
+  count = { pin: 0, coin: 0, shell: 0 };
 
   constructor() {
     const geo = new BufferGeometry();
@@ -147,8 +147,9 @@ export class Sparks {
     this.wrote();
   }
 
-  /** Off a pin put in at (x, z) on the board: a handful thrown up and out, in its colour and gold. */
-  pin(x: number, z: number, color: Color) {
+  /** Off a pin put in at (x, z) on the board (or where a payment's last coin lands): a handful thrown up
+   * and out, in its colour and gold. */
+  pin(x: number, z: number, color: Color, of: "pin" | "coin" = "pin") {
     const r = this.r;
     for (let i = 0; i < 36; i++) {
       const a = r() * Math.PI * 2;
@@ -156,7 +157,7 @@ export class Sparks {
       const c = i % 4 === 3 ? GOLD : this.c.copy(color).lerp(WHITE, r() * 0.2);
       this.put(x, 26 + r() * 10, z, Math.cos(a) * out, 240 + r() * 340, Math.sin(a) * out, 0.6 + r() * 0.5, 10 + r() * 8, 0.5, c);
     }
-    this.count.pin++;
+    this.count[of]++;
     this.wrote();
   }
 

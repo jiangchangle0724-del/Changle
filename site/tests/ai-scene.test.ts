@@ -73,7 +73,7 @@ globalThis.fetch = async (input, init) => {
 const { Hub } = await import("../worker/hub");
 const { aiScene, checkedScene, readScript, sceneAsk } = await import("../worker/aiScene");
 const { BLOCK, FAMILY_BLOCK } = await import("../worker/ai");
-const { SAMPLE_IDEAS } = await import("../worker/aiSceneSample");
+const { SAMPLE_4_IDEAS, SAMPLE_IDEAS } = await import("../worker/aiSceneSample");
 const db = new DatabaseSync(":memory:");
 let ready: Promise<unknown>;
 const ctx = {
@@ -140,7 +140,9 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   assert.deepEqual(sent.thinking, { type: "disabled" });
   brief = sent.system[0].text;
   assert.match(brief, /馆长 SAYS: （清嗓子）.* \|\| .*\nASKS 安保员: /);
-  assert.deepEqual(JSON.parse(sent.messages[0].content), { ideas: table.ideas, actors: 3, level: "all", family: false, table: "Chinese" });
+  const [asked, reminder] = String(sent.messages[0].content).split("\n");
+  assert.deepEqual(JSON.parse(asked), { ideas: table.ideas, actors: 3, level: "all", family: false, table: "Chinese" });
+  assert.match(reminder, /^3 actors, .* 12 SAYS lines in all.* 中文 \|\| English\.$/);
   console.log("ok   The title, the roles, line by line, then the scene; one use, and what it cost.");
 }
 
@@ -152,7 +154,7 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   const again = lines.filter((l) => l.again);
   assert.equal(again.length, 1);
   assert.equal(again[0].fault, "form");
-  assert.match(String(again[0].why), /^gaps: step 4, 4.1 says, 4.1 asks/);
+  assert.equal(again[0].why, "gaps: step 4, 4.1, 4.2, 4.3, slip 2, slip 3");
   assert.equal(lines[lines.length - 1].left, 1);
   assert.deepEqual(uses(), [2]);
   assert.equal(spent(), 6300);
@@ -215,21 +217,49 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   const filled = check(but(/^(SLIP 3|TWIST)/));
   assert.ok("scene" in filled && filled.gaps.join() === "twist,slip 3" && filled.scene.lines!.culprit.length === 2, JSON.stringify(filled).slice(0, 200));
   bad("form", /^gaps: 1 secret, 2 secret, 3 secret, slip 2, slip 3$/, but(/^(SECRET|SLIP)/));
-  bad("form", /^gaps: 1.2 asks, 2.2 asks, 3.2 asks, 4.2 asks$/, but(/^ASKS 实习生/));
+  bad("form", /^gaps: 1.2, 2.2, 3.2, 4.2$/, but(/^ASKS 实习生/));
+  // somebody left out of two steps still has something to say, and not the same thing twice
+  const quiet = good.split("\nSTEP ").map((x, k) => (k === 1 || k === 2 ? x.split("\n").filter((y) => !/^(老板 SAYS|ASKS 活动负责人)/.test(y)).join("\n") : x)).join("\nSTEP ");
+  const left = check(quiet);
+  assert.ok("scene" in left && left.gaps.join() === "1.1,2.1", JSON.stringify(left).slice(0, 200));
+  assert.notEqual(left.scene.lines!.roles[0].steps[0].say.zh, left.scene.lines!.roles[0].steps[1].say.zh);
+  // a title with a remark after it, or in English only: neither goes up in lights
+  assert.deepEqual(fine(but(/^TITLE/, "TITLE: 假发下火锅（八个字） || The Wig Went In (fits, 19 characters)")).title, { zh: "假发下火锅", en: "The Wig Went In" });
+  assert.equal(fine(but(/^TITLE/, "TITLE: The Wig || The Wig")).title.zh, SCENES.find((x) => x.id === "office-party-speech")!.ask.zh);
   bad("language", /en 1/, but(/^SETUP/, (x) => x.replace(/\|\|.*/, "|| 全是中文")));
   bad("words", /^$/, but(/^TWIST/, "TWIST: 有人掏出一把手枪 || Somebody waves a banana"));
   const wine = but(/^TWIST/, "TWIST: 有人端来一瓶红酒 || Somebody brings wine");
   fine(wine);
   bad("words", /^$/, wine, { ...three, family: true });
+  // nobody's pet is on the menu; a dog at the table is fine
+  bad("words", /^$/, but(/^TWIST/, "TWIST: 他把泰迪当成牛肉片涮了 || He took it for beef"));
+  bad("words", /^$/, but(/^TWIST/, "TWIST: 原来是他干的 || He cooked the neighbour's dog"));
+  fine(but(/^TWIST/, "TWIST: 大家正吃火锅，狗叼着房卡跑了进来，还撒了一把狗粮 || Everyone's eating when the dog runs in with a hot dog"));
+  // an innocent's secret that is the crime all over again, or a slip that names somebody: the room finds another
+  const told = check(but(/^SECRET/, (x) => (x === good.split("\n").find((y) => y.startsWith("SECRET")) ? good.split("\n").find((y) => y.startsWith("DEED"))!.replace("DEED: 你", "SECRET: 其实你") : x)));
+  assert.ok("scene" in told && told.gaps.join() === "1 secret" && told.scene.roles[0].alibi.zh === "", JSON.stringify(told).slice(0, 200));
+  const named = check(but(/^SLIP 2/, "SLIP 2: 第二步老板说话时，你咳嗽一声。 || In step 2, cough when the boss speaks."));
+  assert.ok("scene" in named && named.gaps.join() === "slip 2" && !named.scene.lines!.culprit[0].zh.includes("老板"));
+  // an English table's scene with no Chinese in it: written again, and if that's no better, played as it is
+  const english = but(/ \|\| /, (x) => x.replace(/^([A-Z0-9 ]+|.* SAYS|ASKS .*?): .* \|\| (.*)$/, "$1: $2 || $2"), but(/^ROLE /, (x) => x));
+  const en = { ...three, lang: "en" as const };
+  bad("language", /^zh \d+, en 0$/, english, en);
+  assert.ok("scene" in checkedScene(readScript(english), en, true));
+  assert.ok("fault" in checkedScene(readScript(english), three, true));
   // a place or a costume it made up: the kind's own picture, and dressed by the role's name
   const odd = fine(but(/^WEARS/, "WEARS: astronaut", but(/^PLACE/, "PLACE: the moon")));
   assert.equal(odd.art, undefined);
   assert.equal(odd.roles[0].dress, undefined);
-  // what we show it as an example is up to our own standard
-  const shown = check(brief.slice(brief.indexOf("One that works"), brief.lastIndexOf("END")));
-  assert.ok("scene" in shown && !shown.gaps.length, JSON.stringify(shown).slice(0, 300));
-  for (const r of shown.scene.lines!.roles) for (const st of r.steps) assert.ok(Array.from(st.say.zh).length <= 34 && Array.from(st.ask.zh).length <= 22, st.say.zh + st.ask.zh);
-  assert.ok(sceneAsk({ ...table, ideas: SAMPLE_IDEAS }));
+  // what we show it as examples is up to our own standard
+  const shown = brief.split("\nFor {").slice(1).map((x) => x.slice(0, x.indexOf("\nEND")));
+  assert.equal(shown.length, 2);
+  for (const [i, x] of shown.entries()) {
+    const r = check(x, { ...three, cast: i + 3 });
+    assert.ok("scene" in r && !r.gaps.length, JSON.stringify(r).slice(0, 300));
+    for (const role of r.scene.lines!.roles) for (const st of role.steps) assert.ok(Array.from(st.say.zh).length <= 34 && Array.from(st.ask.zh).length <= 22, st.say.zh + st.ask.zh);
+    assert.ok(r.scene.art && r.scene.roles.every((y) => y.dress));
+  }
+  assert.ok(sceneAsk({ ...table, ideas: SAMPLE_IDEAS }) && sceneAsk({ ...table, ideas: SAMPLE_4_IDEAS }));
   console.log("ok   A scene is whole, in both languages, and nothing in it is off limits.");
 }
 
