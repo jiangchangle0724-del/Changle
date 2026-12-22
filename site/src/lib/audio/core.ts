@@ -24,11 +24,15 @@ let noiseBuf: AudioBuffer | null = null;
 const isIOS = () =>
   typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
+/** a microphone of ours is open */
+let recording = false;
+
 function askForPlaybackSession() {
   try {
     const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
     if (s) {
-      if (s.type !== "playback") s.type = "playback";
+      const type = recording ? "play-and-record" : "playback";
+      if (s.type !== type) s.type = type;
       return true;
     }
   } catch {
@@ -229,6 +233,15 @@ export function initAudio() {
   window.addEventListener("pageshow", (e) => {
     if ((e as PageTransitionEvent).persisted) wake();
   });
+}
+
+/**
+ * Say so before a microphone opens, and when it has closed: an iPhone whose page asked for "playback"
+ * won't open one, and cuts off one that is open if it is asked for "playback" then (WebKit bug 236219).
+ */
+export function setRecording(on: boolean) {
+  recording = on;
+  askForPlaybackSession();
 }
 
 /** Call from inside a tap when the person turns sound on, or to be sure audio is awake. */

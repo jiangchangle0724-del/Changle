@@ -1,5 +1,7 @@
 # 一本正经 · 图片
 
+2026-12-22 改版后，游戏里的东西和角色都换成了 3D 的（`public/art/v1/prop/`，`site/scripts/art/serious.py`）。这里只有词包图标 `packs/` 还在用；`roles/`、`verdict/`、`backdrop.webp`、`packs/all.webp` 没用了，删不删等 Steve 说。
+
 词包图标（`packs/`）、三个角色（`roles/`）、揭晓时的三张结局图（`verdict/`）、游戏背景（`backdrop.webp`）。全部是 ChatGPT 生的图
 （Steve 的账号，对话「Generate game icons image」，2026-11-05），Claude 在 Claude 浏览器里发的提示词，
 下载原图 PNG 以后按格子切开，转成 WebP。

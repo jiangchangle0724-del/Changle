@@ -319,3 +319,23 @@ test("the weekend as pictures to post: a cover, the picks, a code; unticking one
   await page.locator("input[name=pick]:checked").first().uncheck();
   await expect(pictures.first()).not.toHaveAttribute("src", was!, { timeout: 30_000 });
 });
+
+test("the door, shut: the front page goes to sign in and says where back to; a shared event comes straight in", async ({ browser }) => {
+  const c = await browser.newContext({ extraHTTPHeaders: { "x-now": "2026-12-22T14:10" } });
+  await c.route("https://rooms.changle.ca/api/doors", (r) => r.fulfill({ json: { go: true }, headers: { "access-control-allow-origin": "*" } }));
+  await c.route("**/signin?**", (r) => r.fulfill({ contentType: "text/html", body: "<h1>elsewhere</h1>" }));
+  const page = await c.newPage();
+  await page.goto("/go/?lang=zh&day=weekend");
+  await expect(page).toHaveURL(/\/signin\?next=%2Fgo%2F%3Flang%3Dzh%26day%3Dweekend$/);
+  const signed = await c.newPage();
+  await signed.goto("/go/offline");
+  await signed.evaluate(() => localStorage.setItem("changle.session", "a-session-made-up-for-this-test"));
+  await signed.goto("/go/?lang=zh");
+  const one = (await signed.locator('.deck a[href^="/go/e/"]').first().getAttribute("href"))!;
+  await signed.evaluate(() => localStorage.removeItem("changle.session"));
+  await signed.goto(one);
+  await expect(signed.locator("dialog[open] .one")).toBeVisible();
+  await signed.waitForTimeout(800);
+  expect(new URL(signed.url()).pathname).toBe(new URL(one, "http://x").pathname);
+  await c.close();
+});

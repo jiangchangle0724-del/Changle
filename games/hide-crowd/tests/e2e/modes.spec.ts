@@ -54,7 +54,7 @@ test("the host picks 烫手团子: the card says what it is, computers make up t
 
 test("淘汰挑战赛: eight in the crowd, results with who's through, the next stage by the host's thumb, or by itself", async ({ browser, request }) => {
   test.slow();
-  const code = await newRoom(request, { play: "gauntlet", test: { roundMs: 2_500, overtimeMs: 500 } });
+  const code = await newRoom(request, { play: "gauntlet", test: { roundMs: 2_500, overtimeMs: 1_000 } });
   const steve = await phone(browser, "Steve");
   const mia = await phone(browser, "Mia");
   const tv = await screen(browser);
@@ -104,6 +104,7 @@ test("淘汰挑战赛: eight in the crowd, results with who's through, the next 
 test("practice: 木头人 at the night market, the big dumpling at the back, and a phone that moves under its stare goes back to the start", async ({ browser }) => {
   const me = await phone(browser, "Steve");
   await me.goto("/hide/practice?flat=1");
+  await me.getByRole("tab", { name: "自由玩" }).click();
   await me.getByRole("radio", { name: /木头人/ }).click();
   await expect(me.locator(".play-line")).toContainText("一回头就停");
   await shot(me, "phone-practice-plays");

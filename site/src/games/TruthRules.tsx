@@ -1,4 +1,4 @@
-import { Armchair, Dices, Ear, Hand, Layers, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
+import { Armchair, Dices, Ear, Hand, ImageDown, Layers, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
 import type { Lang } from "../i18n";
 import "./TruthDare.css";
 
@@ -39,6 +39,11 @@ const rulesFor = (net: boolean): Rule[] => [
     icon: Ear,
     zh: ["悄悄话", "按住看题，只给自己看。大声说一个在座的名字，再抛硬币：正面公开问题，反面保密，被点名的人认罚才能看。"],
     en: ["Whisper", "Hold to read it, just you. Say one name at the table out loud, then toss a coin: heads, everyone sees the question; tails, only the one named can, for a penalty."],
+  },
+  {
+    icon: ImageDown,
+    zh: ["存图", "哪张题好笑，点卡片上的「存图」，做成图片发给朋友或者小红书，还能加一张现场照片。这一轮玩完，刚才那张还在大按钮上面。图片和照片都只在你手机上，你发了才会出去。"],
+    en: ["Save", "A card worth sharing? Save makes it a picture to send, with a photo of the moment if you like. After the round it's still there, just above the main button. It all stays on your phone until you send it."],
   },
   {
     icon: Thermometer,
