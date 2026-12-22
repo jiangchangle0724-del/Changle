@@ -276,6 +276,8 @@ p {
 .app,
 .hero,
 .sheet,
+.ui-sheet,
+.net-screen,
 .game-card,
 .tv {
   --glow: 0 12px 32px -10px color-mix(in oklab, var(--gel) 72%, transparent);
