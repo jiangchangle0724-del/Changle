@@ -65,7 +65,7 @@ export function piecesOf(chips: readonly Chip[], categoryText: CategoryText, tod
 
 const IDEAS: Record<Idea, Key> = {
   left: "askQLeft", where: "askQWhere", why: "askQWhy", bills: "askQBills", kept: "askQKept", subscriptions: "askQSubscriptions", have: "askQHave",
-  largest: "askQLargest", often: "askQOften", payday: "askQPayday", budget: "askQBudget",
+  largest: "askQLargest", often: "askQOften", payday: "askQPayday", budget: "askQBudget", end: "askQEnd", endNext: "askQEndNext",
 };
 export const ideaText = (idea: Idea): string => t(IDEAS[idea]);
 
@@ -78,10 +78,12 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
   if (result.status === "told") {
     const { told } = result;
     if (told.about === "left") out.push(ask("askQAfford"), ask("askQBills"), ask("askQPayday"));
-    else if (told.about === "have") out.push(ask("askQOwe"), ask("askQKept"), ask("askQLeft"));
-    else if (told.about === "owe") out.push(ask("askQBills"), ask("askQLeft"), ask("askQHave"));
-    else if (told.about === "bills") out.push(ask("askQPayday"), ask("askQLeft"), ask("askQSubscriptions"));
-    else if (told.about === "payday") out.push(ask("askQBills"), ask("askQLeft"));
+    else if (told.about === "have") out.push(ask("askQOwe"), ...(told.on ? [ask("askQHave")] : [ask("askQEndNext")]), ask("askQKept"));
+    else if (told.about === "owe") out.push(...(told.accounts.length ? [ask("askQCard")] : []), ask("askQBills"), ask("askQHave"));
+    else if (told.about === "bills") out.push(ask("askQEnough"), ask("askQPayday"), ask("askQSubscriptions"));
+    else if (told.about === "payday") out.push(ask("askQBills"), ask("askQEnough"), ask("askQLeft"));
+    else if (told.about === "then") out.push(...(told.why === "enough" ? [ask("askQEndNext")] : [ask("askQEnough")]), ...(told.thens.some((x) => x.items.some((d) => d.kind === "card")) ? [ask("askQCard")] : []), ask("askQBills"), ask("askQLeft"));
+    else if (told.about === "card") out.push(ask("askQOwe"), ask("askQEnough"), ask("askQBills"));
     else if (told.about === "budget") out.push(ask("askQWhere"), ask("askQLeft"));
     else out.push(ask("askQKept"), ask("askQLeft"));
   } else {

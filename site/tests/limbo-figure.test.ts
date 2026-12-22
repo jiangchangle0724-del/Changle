@@ -21,12 +21,16 @@
  *     touched and no stand is, and it ends lying down.
  *  8. Arms beside same-row neighbours: two players clear every lean and frame of a pass;
  *     three and four fully tuck the inner arms, printing the accepted grazing distances.
+ *  9. The season's hats (hats.ts): they stand up over the head, so they give as the bar goes over;
+ *     frame by frame no corner of one is in the bar, and they stand up again after.
  *  As CI runs it (half a minute or so) it goes through the ends of the rows and a spread of the rest;
  *  `FULL=1 npx tsx tests/limbo-figure.test.ts` goes through every place and every way under (ten minutes).
  */
 import * as THREE from "three";
 import { ARM_CLEAR, BAR_R, FACE, FWD, POLE_X, Z_AFTER, Z_BEFORE, advance, applyJoints, barHeight, buildFigure, fallTurn, jogging, leaning, makeParts, onBack, placesFor, planPass, roundTheStand, slantFor, standAt, standing, targetFor, tuckFor, type ArmRoom, type FigureState, type Joints, type Pass } from "../src/party/limbo/scene3d/figure";
 import { FALL_DEG, fallLine } from "../src/party/limbo/measure";
+import { DUCK, hatOn, press } from "../src/party/limbo/scene3d/hats";
+import { cone, santa } from "../src/party/limbo/scene3d/shapes";
 import { LIMBO_ANGLES, TILT_SIDES } from "../src/shared/engine/games/limbo";
 
 let failed = 0;
@@ -607,6 +611,52 @@ function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
       else if (measure) console.log("info", msg, "; grazing accepted");
       if (pose === "fall") ok(floor > -0.04, `${n} players falling with neighbour tucks: no point more than ${cm(Math.max(0, -floor))} cm into the floor`);
     }
+  }
+}
+
+// 9. the season's hats
+{
+  const at = new THREE.Matrix4();
+  for (const kind of ["xmas", "nye"] as const) {
+    const corners = (kind === "xmas" ? santa() : cone()).getAttribute("position");
+    let worst = { d: -Infinity, at: "" };
+    let flattest = 1;
+    let after = 1;
+    let free = -Infinity;
+    for (const bar of [20, 30, 38, 51, 60, 73, 90])
+      for (const fps of [60, 30]) {
+        const y = barHeight(bar);
+        const { slot, depth } = placesFor(1)[0];
+        const cur = leaning(bar, 0);
+        cur.z = Z_BEFORE;
+        const pass = planPass(bar, 0, slot, Z_BEFORE + depth, y - DUCK[kind], 0);
+        const st: FigureState = { pose: "pass", lean: bar, side: 0 };
+        let k = 1;
+        for (let f = 0; f <= (pass.time + 1.2) * fps; f++) {
+          advance(cur, st, f / fps, f / fps, 1.3, pass, 1 / fps);
+          applyJoints(rig, cur, 1, 0);
+          const p = standAt(cur, slot, depth);
+          rig.root.position.set(p.x, 0, p.z);
+          rig.root.updateMatrixWorld(true);
+          const room = press(kind, rig.meshes[3].matrixWorld, () => y - BAR_R);
+          // (as the stage has it: down at once, up again a little at a time)
+          k = room < k ? room : k + (room - k) * (1 - Math.exp(-10 / fps));
+          flattest = Math.min(flattest, k);
+          for (const [pressed, on] of [[true, k], [false, 1]] as const) {
+            hatOn(at, rig.meshes[3].matrixWorld, kind, on);
+            for (let i = 0; i < corners.count; i++) {
+              v.fromBufferAttribute(corners, i).applyMatrix4(at);
+              const d = BAR_R - Math.hypot(v.y - y, v.z);
+              if (!pressed) free = Math.max(free, d);
+              else if (d > worst.d) worst = { d, at: `the ${bar}° bar, ${(f / fps).toFixed(2)} s in, ${fps} fps, pressed to ${k.toFixed(2)}` };
+            }
+          }
+        }
+        after = Math.min(after, k);
+      }
+    const name = kind === "xmas" ? "a Santa hat" : "a paper cone";
+    ok(worst.d < 0, `${name} is never in the bar: ${cm(-worst.d)} cm off it at the nearest (${worst.at}); left standing it would be ${cm(free)} cm in`);
+    ok(flattest < 0.6 && after > 0.97, `it is pressed down to ${flattest.toFixed(2)} of its height, and stands again after (${after.toFixed(2)})`);
   }
 }
 
