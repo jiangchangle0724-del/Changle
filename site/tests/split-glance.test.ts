@@ -1,7 +1,7 @@
 /** Run with npx tsx tests/split-glance.test.ts */
 import assert from "node:assert/strict";
 import { balances, type Expense, type Ledger, type Transfer } from "../src/split/core";
-import { lastChange, ledgerHue, rowPart } from "../src/split/glance";
+import { lastChange, ledgerHue, overall, rowPart } from "../src/split/glance";
 import { randomLedger, rng } from "./split/ledgers";
 
 const ledger: Ledger = {
@@ -22,6 +22,15 @@ assert.deepEqual(rowPart({ ...meal, payers: { a: 701, b: 300 } }, ledger, "b"), 
 assert.deepEqual(rowPart(payment, ledger, "b"), { word: "rowSent", amount: 501 });
 assert.deepEqual(rowPart(payment, ledger, "a"), { word: "rowGot", amount: 501 });
 assert.equal(rowPart(payment, ledger, "c"), null); // a payment between two others says nothing more
+// all your ledgers together: what you are owed and what you owe kept apart, a currency at a time
+{
+  const of = (id: string, currency: string, payer: string, amount: number): Ledger => ({ ...ledger, id, currency, entries: [{ ...meal, amount, payer }] });
+  const [trip, flat, yen, square] = [of("trip", "CAD", "a", 1000), of("flat", "CAD", "b", 600), of("yen", "JPY", "a", 900), { ...ledger, id: "new" }];
+  const all = (ledgers: Ledger[], me?: string) => overall(ledgers.map((l) => ({ ledger: l, me: me ?? "a" })));
+  assert.deepEqual(all([yen, trip, flat, square]), [{ currency: "CAD", get: 500, give: 300 }, { currency: "JPY", get: 450, give: 0 }]);
+  assert.deepEqual(all([trip, trip]), [{ currency: "CAD", get: 1000, give: 0 }]);
+  assert.deepEqual([all([trip]), all([trip, square]), all([]), all([trip, flat], "c"), overall([trip, flat].map((l) => ({ ledger: l, me: undefined }))), all([trip, flat], "visitor")], [[], [], [], [], [], []]);
+}
 for (const e of [meal, payment]) {
   assert.equal(rowPart(e, ledger, undefined), null);
   assert.equal(rowPart(e, ledger, "visitor"), null);

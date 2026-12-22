@@ -77,8 +77,8 @@
   }
 
   /* ---- the big picture on the left, when the screen has one ---- */
-  .game-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .dm-stagebox, .eu-table, .pl > .sh-stage.is-phone, .side-picture),
-  .net-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .dm-stagebox, .side-picture) {
+  .game-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .eu-table, .pl > .sh-stage.is-phone, .side-picture),
+  .net-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .side-picture) {
     padding-left: calc(44% + 20px);
   }
   .game-body .bottle-stage,
@@ -99,8 +99,6 @@
   .net-body .plate-draw,
   .game-body .plate-watch,
   .net-body .plate-watch,
-  .game-body .fz > .floor,
-  .net-body .fz > .floor,
   .game-body .dm-stagebox,
   .net-body .dm-stagebox,
   .game-body .side-picture,
@@ -216,7 +214,6 @@
   .net-body .deck-stack,
   .net-body .plate-draw,
   .net-body .plate-watch,
-  .net-body .fz > .floor,
   .net-body .dm-stagebox,
   .net-body .side-picture {
     bottom: 60px;
@@ -348,27 +345,13 @@
       grid-row: span 4;
     }
   }
-  .game-body .fz > .floor,
-  .net-body .fz > .floor {
-    top: auto;
-    bottom: auto;
-    inset-block: 46px 0;
-    margin-block: auto;
-    height: min(64vh, 300px);
-    width: min(64vh, 300px);
-    aspect-ratio: 1;
-    left: calc(22% - min(32vh, 150px));
-  }
-  .net-body .fz > .floor {
-    inset-block: 46px 60px;
-  }
   /* buttons in a column that is no longer the whole phone */
   .host-row {
     justify-content: flex-start;
   }
   /* text-heavy games: one comfortable column instead of a wall of text */
-  .game-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .dm-stagebox, .eu-table, .side-picture)) > *,
-  .net-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .fz > .floor, .dm-stagebox, .side-picture)) > * {
+  .game-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .eu-table, .side-picture)) > *,
+  .net-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .side-picture)) > * {
     max-width: 640px;
     width: 100%;
     margin-left: auto;
@@ -441,17 +424,9 @@
     height: fit-content;
     margin-block: auto;
   }
-  /* the dancers stand on their floor */
-  :is(.game-body, .net-body) .fz-stage.side-picture {
-    justify-content: flex-end;
-    margin-bottom: 6px;
-  }
   /* (a stage with a perspective or a place of its own would hold the picture inside it) */
   .sup:has(> .game-toy) {
     perspective: none;
-  }
-  .fz:has(> .side-picture) {
-    position: static;
   }
   /* a card under its cover is no taller than the room */
   .game-body .cloche-wrap {

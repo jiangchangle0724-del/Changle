@@ -198,7 +198,8 @@ def views_clean(t, label):
 
 
 def no_errors(t):
-    errs = [(g._name, e) for g in t.everyone() for e in g._errs if "favicon" not in e and "WebSocket" not in e]
+    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours)
+    errs = [(g._name, e) for g in t.everyone() for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
 
@@ -1251,34 +1252,39 @@ def t_postit(t):
 
 
 def t_freeze(t):
+    # (these browsers draw in software: the club here is the drawn one, party/freeze/club/Drawn.tsx)
     t.start("freeze")
     ok(t.wait_phase("ready"), "freeze: ready to dance")
     t.tv.wait_for_timeout(1000)
+    ok(all(until(lambda s=s: s.locator(".tvfz .fzd-one.is-asleep").count() == 3, 4000) for s in t.screens), "freeze: everyone asleep on the floor until they pick up their phones (the watcher isn't there)")
     shot(t.screens, "fz-01-ready")
     t.host.get_by_role("button", name=L("放音乐", "Start the music")).click()
     ok(t.wait_phase("dance"), "freeze: the music plays")
-    fresh_tv(t, ".tvfz .fz-floor", "display", "grid", "freeze")
+    fresh_tv(t, ".tvfz .fz-names .fz-tag", "position", "absolute", "freeze")
     t.tv.wait_for_timeout(1200)
-    ok(t.tv.locator('.tvfz-dancers .lineup-fig[data-pose="dance"]').count() == 3, "freeze: everyone dancing (the watcher isn't)")
+    ok(t.tv.locator(".tvfz .fzd.is-dance .fzd-one").count() == 3 and t.tv.locator(".fz-tag").count() == 3, "freeze: everyone dancing, by name")
     ok(all(pg.locator(".tvx-clock").count() == 0 for pg in t.screens), "freeze: nothing counts down to the cut (it's a surprise)")
     shot(t.screens, "fz-02-dance")
-    ok(until(lambda: view(t.tv)["phase"] == "freeze", 22000), "freeze: the music cuts")
+    ok(until(lambda: view(t.tv)["phase"] == "freeze", 26000), "freeze: the music cuts")
+    ok(until(lambda: t.tv.locator(".tvfz .fzd.is-wood").count() == 1, 2000), "freeze: the whole club turns to wood")
     mia = t.players[1]
     clear_stamps([mia], wait=False)
     mia.get_by_role("button", name=L("我动了", "I moved")).click()
-    ok(until(lambda: t.tv.locator('.tvfz-dancers .lineup-fig[data-pose="caught"]').count() == 1, 3000), "freeze: caught moving, as the phones show it")
+    ok(until(lambda: t.tv.locator(".tvfz .fzd-one.is-down").count() == 1, 3000), "freeze: whoever moved goes over, as the phones show it")
     shot([t.tv], "fz-03-freeze")  # (one picture: the judging takes under four seconds, the result five)
     ok(until(lambda: view(t.tv)["phase"] in ("result", "end"), 8000), "freeze: judged")
     t.tv.wait_for_timeout(800)
-    ok(t.tv.locator(".tvfz-big.is-caught").count() == 1, "freeze: who moved, and out")
+    ok(t.tv.locator(".tvfz-line.is-verdict.is-caught").count() == 1, "freeze: who moved, and out")
     shot(t.screens, "fz-04-result")
     clear_stamps(t.players)
     ok(until(lambda: view(t.tv)["phase"] == "dance", 12000), "freeze: the next round starts by itself")
-    ok(until(lambda: view(t.tv)["phase"] == "freeze", 22000), "freeze: cut again")
+    ok(until(lambda: t.tv.locator(".tvfz .fzd-one.is-bench").count() == 1, 4000), "freeze: whoever is out watches from the bench")
+    ok(until(lambda: t.tv.locator(".tvfz-line.is-fresh").count() == 1, 2000), "freeze: round 2 brings the poses, and the wall says so")
+    ok(until(lambda: view(t.tv)["phase"] == "freeze", 30000), "freeze: cut again")
     t.host.locator(".fz-catch-btn", has_text=NAMES[2]).click()
-    ok(until(lambda: view(t.tv)["phase"] == "end", 6000), "freeze: the last one standing")
+    ok(until(lambda: view(t.tv)["phase"] == "end", 16000), "freeze: the last one standing, once the last to fall has drunk")
     t.tv.wait_for_timeout(1200)
-    ok(t.tv.locator(".tvfz-crown").count() == 1, "freeze: crowned")
+    ok(t.tv.locator(".tvfz .fzd-one.is-gold").count() == 1 and NAMES[0] in t.tv.locator(".tvfz-line.is-verdict").inner_text(), "freeze: in gold, by name")
     shot(t.screens, "fz-05-end")
     clear_stamps(t.players)
     t.end()

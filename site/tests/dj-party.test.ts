@@ -10,6 +10,8 @@ import { honorsOf, statsOf, type Poster } from "../src/party/dj/poster";
 import { huesOf, lightOf } from "../src/party/dj/tint";
 import { BOIL, fillOf, meterAdd, meterAt, resting } from "../src/shared/dj/boil";
 import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, wants } from "../src/shared/dj/midnight";
+import { pickKnown } from "../src/shared/dj/autonext";
+import { PLAN, moodsIn, planName, planOf } from "../src/shared/dj/plan";
 import type { ReqView } from "../src/shared/protocol";
 import { DJ_MOODS, hasSongs, inSeason, moodsOn, songsOf } from "../src/shared/dj/moods";
 
@@ -33,7 +35,8 @@ function test(name: string, fn: () => void) {
 }
 
 test("the party songs: each with a real video's id, a title, a singer and moods that exist, none twice", () => {
-  const keys = new Set<string>(DJ_MOODS.map((m) => m.key));
+  // (`slow`: for a dinner, plan.ts; no tile of its own)
+  const keys = new Set<string>([...DJ_MOODS.map((m) => m.key), "slow"]);
   const ids = new Set<string>();
   const names = new Set<string>();
   for (const [yt, t, a, moods] of DJ_SONGS) {
@@ -45,7 +48,7 @@ test("the party songs: each with a real video's id, a title, a singer and moods 
     ids.add(yt);
     names.add(`${t}|${a}`);
   }
-  ok(DJ_SONGS.length >= 190, `enough of them (${DJ_SONGS.length})`);
+  ok(DJ_SONGS.length >= 290, `enough of them (${DJ_SONGS.length})`);
   // (a season's own may still be filling up: not shown till it has a few)
   for (const m of DJ_MOODS) ok(m.from !== undefined || hasSongs(DJ_SONGS, m.key), `${m.zh}: a few at least`);
 });
@@ -204,6 +207,65 @@ test("the night's record: each song once, a new year's first still that when it 
   const r = (id: string, yt: string, first?: string) => ({ id, yt, text: yt, by: "a", style: "house", track: 0, at: 0, ...(first ? { first } : {}) }) as ReqView;
   const album = albumOf({ deck: { heard: [r("1", "x"), r("2", "y"), r("3", "x", "nye2027")] } } as Parameters<typeof albumOf>[0]);
   eq(album.map((x) => [x.id, x.first ?? null]), [["1", "nye2027"], ["2", null]], "once, and marked");
+});
+
+/** the same numbers each time */
+const seq = (n = 7) => () => (n = (n * 16807) % 2147483647) / 2147483647;
+const kindsOf = (s: readonly string[]) => s[3].split(" ");
+
+test("DJ 配歌 by the rules (when the AI can't): the kinds of songs in what people say, in the order they say it", () => {
+  const says: [string, string][] = [
+    ["爸妈也在，先吃饭再唱 K", "old slow ktv"],
+    ["有几个老外", "en ktv"],
+    ["女朋友生日，浪漫一点", "bday slow"],
+    ["跳起来！", "party hot"],
+    ["跨年夜，嗨一点", "nye party"],
+    ["除夕年夜饭，一家老小，有小朋友", "cny kids"],
+    ["粤语老歌", "yue old"],
+    ["K-POP dance night", "kpop party"],
+    ["dinner with my parents, then karaoke", "slow old ktv"],
+    ["随便", "hot ktv"],
+    ["", "hot ktv"],
+  ];
+  for (const [words, want] of says) eq(moodsIn(words).join(" "), want, words);
+  eq([planName("爸妈也在").zh, planName("a birthday").en], ["爸妈也会唱", "Birthday night"], "its name, after the first thing said");
+});
+
+test("DJ 配歌 by the rules: always a whole list, no song twice, no more than two by one singer, none heard, a holiday's songs only on it", () => {
+  for (let k = 1; k <= 40; k++)
+    for (const words of ["爸妈也在，先吃饭再唱 K", "圣诞", "生日", "过年", "粤语", "kpop", "全家", "随便", "对唱"])
+      for (const zh of [true, false]) {
+        const avoid = new Set(DJ_SONGS.filter((_, i) => i % 7 === k % 7).map((s) => s[0]));
+        const l = planOf(DJ_SONGS, words, zh, avoid, seq(k * 31));
+        const by = new Map<string, number>();
+        for (const s of l) by.set(s[2], (by.get(s[2]) ?? 0) + 1);
+        const why = l.length !== PLAN.songs ? "short" : new Set(l).size !== l.length ? "twice" : Math.max(...by.values()) > 2 ? "one singer's" : l.some((s) => avoid.has(s[0])) ? "heard" : !words.includes("圣诞") && l.some((s) => kindsOf(s).includes("xmas")) ? "Christmas" : l.filter((s) => kindsOf(s).includes("bday")).length > 1 ? "birthdays" : "";
+        if (why) return ok(false, `${words} (${k}): ${why}: ${l.map((s) => s[1]).join()}`);
+      }
+  const l = planOf(DJ_SONGS, "爸妈也在，先吃饭再唱 K", true, new Set(), seq());
+  ok(l.slice(0, 3).every((s) => kindsOf(s).includes("old")) && l.slice(3, 6).every((s) => kindsOf(s).includes("slow")) && l.slice(6).every((s) => kindsOf(s).includes("ktv")), `each kind its share, in order: ${l.map((s) => s[1]).join()}`);
+  ok(planOf(DJ_SONGS, "跳舞", false, new Set(), seq()).every((s) => !/\p{Script=Han}/u.test(s[1])), "on an English page, English songs first");
+  ok(planOf(DJ_SONGS.slice(0, 3), "随便", true).length <= 3, "a short catalogue: what there is");
+});
+
+test("自动续歌 from our own songs, no search spent: like the last few, not the singer just heard, nothing heard tonight, a holiday's only on it", () => {
+  const heard = (...names: string[]) => names.map((t) => DJ_SONGS.find((s) => s[1] === t)!).map(([yt, text, artist]) => ({ yt, text, artist }));
+  const share = (h: ReturnType<typeof heard>, zh: boolean, is: (s: (typeof DJ_SONGS)[number]) => boolean, m = 7, d = 1) => {
+    const r = seq(99);
+    let n = 0;
+    for (let i = 0; i < 200; i++) if (is(pickKnown(DJ_SONGS, h, zh, m, d, r)!)) n++;
+    return n / 200;
+  };
+  const kpop = heard("How You Like That", "Butter", "FANCY");
+  ok(share(kpop, true, (s) => kindsOf(s).includes("kpop")) > 0.8, "after K-pop, K-pop");
+  const old = heard("心太软", "甜蜜蜜", "爱拼才会赢");
+  ok(share(old, false, (s) => kindsOf(s).includes("old")) > 0.6 && share(old, false, (s) => /\p{Script=Han}/u.test(s[1])) > 0.95, "after 怀旧, more of it, in Chinese, whatever the screen's language");
+  ok(share([], false, (s) => !/\p{Script=Han}/u.test(s[1])) > 0.95, "nothing yet: the screen's language");
+  ok(share(heard("晴天"), true, (s) => s[2] === "周杰伦") === 0, "not the singer just heard again");
+  ok(share(old, true, (s) => old.some((h) => h.yt === s[0])) === 0, "none heard tonight");
+  const day = (s: (typeof DJ_SONGS)[number]) => kindsOf(s).some((k) => ["xmas", "nye", "cny", "bday"].includes(k));
+  ok(share(kpop, false, day) === 0 && share(heard("Last Christmas"), false, (s) => kindsOf(s).includes("xmas"), 1, 20) === 0, "a holiday's or a birthday's songs: not by itself out of season");
+  eq(pickKnown(DJ_SONGS, DJ_SONGS.map(([yt, text, artist]) => ({ yt, text, artist })), true, 7, 1), null, "all of them heard: none (the song list, and a search)");
 });
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");
