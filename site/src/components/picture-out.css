@@ -8,7 +8,7 @@
   display: block;
   /* (all of it on the screen with the words under it: a screenshot has the whole picture) */
   max-width: 100%;
-  max-height: 58dvh;
+  max-height: 60dvh;
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-float);
   /* (the page's own pictures can't be pressed; this one is there for it) */
@@ -25,10 +25,15 @@
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-2);
+}
+.picture-out .hint[data-loud] {
   color: var(--color-text);
   font-weight: 700;
 }
 /* a finger, pressing until the ring is full */
+.picture-out .hint:not([data-loud]) i {
+  display: none;
+}
 .picture-out i {
   flex: none;
   width: 22px;

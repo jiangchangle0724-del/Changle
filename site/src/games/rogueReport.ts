@@ -288,4 +288,4 @@ export async function renderReport(input: ReportInput): Promise<Blob> {
   return blob;
 }
 
-export const sharePicture = (blob: Blob, name: string, lang: Lang) => handOut(new File([blob], `${name}.png`, { type: "image/png" }), { lang, title: lang === "zh" ? "战报" : "The tally" });
+export const sharePicture = (blob: Blob, name: string, lang: Lang) => handOut(new File([blob], `${name}.png`, { type: "image/png" }), { lang, title: lang === "zh" ? "战报" : "The tally", seen: true });

@@ -2,30 +2,31 @@ import type { Lang } from "../i18n";
 import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../split/share";
 
 /**
- * A picture made here goes to people, the same way from every button that hands one out:
+ * A picture made here goes to people, the same way from every button that hands one out. First it is shown, large
+ * (components/PictureOut): it is the end of a night, and everyone round the phone wants to see it. From there:
  *
  *   an iPhone's Safari, Android's Chrome   the phone's own share sheet
- *   a computer                             a download
- *   any other phone, WeChat above all      the picture on a sheet, to press and hold (components/PictureOut):
- *                                          an app's own browser has no share sheet and saves nothing, so a tap on
- *                                          存图 did nothing at all there
+ *   a computer, another phone's browser    a download
+ *   WeChat                                 the picture is pressed and held: an app's own browser has no share sheet
+ *                                          and saves nothing, so a tap on 存图 did nothing at all there
  *
- * True once it is out of our hands; a share sheet closed without a pick isn't.
+ * `seen`: it is on the screen already, so it goes straight out where it can. True once it is out of our hands, as
+ * far as a page can tell; false if it was only looked at.
  */
-export async function handOut(file: File, o: { lang: Lang; title?: string; alt?: string }): Promise<boolean> {
-  if (canShareFile(file)) {
+export async function handOut(file: File, o: { lang: Lang; title?: string; alt?: string; seen?: boolean }): Promise<boolean> {
+  if (o.seen && canShareFile(file)) {
     const how = await shareFile(file);
     if (how !== "refused") return how === "sent";
     // (drawing took so long that the tap no longer counts: the sheet has a button to tap)
   }
-  if (inWeChat() || byFinger()) {
+  if (!o.seen || inWeChat() || byFinger()) {
+    let show: typeof import("../components/PictureOut").showPicture | undefined;
     try {
-      const { showPicture } = await import("../components/PictureOut");
-      await showPicture(file, o);
-      return true;
+      show = (await import("../components/PictureOut")).showPicture;
     } catch {
       // (no sheet to be had: a download is worth a try)
     }
+    if (show) return show(file, o);
   }
   saveFile(file);
   return true;

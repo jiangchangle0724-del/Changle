@@ -65,9 +65,9 @@ export function GameTally({
     setFailed(false);
     try {
       const { shareRecap } = await import("./recapPoster");
-      // Without stamps the roster alone isn't a scoreboard. Never pass ids or the custom text.
-      const scores = top > 0 ? rows.map(({ p, n }) => ({ name: p.name, count: n })) : [];
-      if (await shareRecap(game, lang, scores, penalty.isCustom, scores.length ? quote ?? undefined : undefined)) track("share", game, "one");
+      // (everyone as they look; never ids or the custom penalty's words)
+      const scores = rows.map(({ p, n }) => ({ name: p.name, count: n, c: p.c, h: p.h }));
+      if (await shareRecap(game, lang, scores, penalty.isCustom, quote ?? undefined)) track("share", game, "one");
     } catch {
       setFailed(true);
     } finally {

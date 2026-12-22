@@ -3,11 +3,12 @@ import { SEATS, spot, STEP, FRONT } from "../../home/round";
 import type { Lang } from "../../i18n";
 import { ART, art } from "../../lib/art";
 import { trackShare } from "../../lib/track";
-import { fitName, recapDate } from "../../games/recapPoster";
+import { type Ctx, fitName, load, person } from "../../games/posterKit";
+import { recapDate } from "../../games/recapPoster";
 import { handOut } from "../../lib/handOut";
 import { SEAT_COLORS } from "../../shared/looks";
 import type { NightPerson, NightView } from "../../shared/protocol";
-import { FACE, TUCKED, type Mood } from "./Guest";
+import { FACE, type Mood } from "./Guest";
 import { seating, type Place } from "./layout";
 import { nightAwards, nightLength, served } from "./nightAwards";
 
@@ -18,16 +19,6 @@ const H = 1440;
 /** one px of a 390px phone's table, on the picture */
 const U = 1.9;
 const HUB = { x: W / 2, y: 600 };
-
-const load = (src: string) =>
-  new Promise<HTMLImageElement>((ok, no) => {
-    const img = new Image();
-    img.onload = () => ok(img);
-    img.onerror = no;
-    img.src = src;
-  });
-
-type Ctx = CanvasRenderingContext2D;
 
 /** The table's top laid back and seen by the page's eye (table.css: 55 degrees, 420 away), a line at a time. */
 function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {
@@ -45,29 +36,6 @@ function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {
     const row = Math.max(0, (y0 + half) * px);
     ctx.drawImage(flat, 0, row, flat.width, Math.min(flat.height - row, Math.max(1, (y1 - y0) * px)), HUB.x - half * k, HUB.y + y, size * k, 1.6);
   }
-}
-
-/** Someone as they sit at the table (Guest.tsx), standing on (x, y), their box `size` wide. */
-function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mood: Mood, crown: boolean, x: number, y: number, size: number) {
-  const left = x - size / 2;
-  const top = y - size * 0.867;
-  const put = (name: string) => ctx.drawImage(pic(name), left, top, size, size);
-  const arm = (side: 1 | -1, deg: number) => {
-    ctx.save();
-    ctx.translate(x + side * size * 0.233, top + size * 0.608);
-    ctx.rotate((side * deg * Math.PI) / 180);
-    ctx.drawImage(pic(`arm-${who.c}`), -size / 2, -size * 0.608, size, size);
-    ctx.restore();
-  };
-  if (mood === "cheer" || mood === "dizzy" || mood === "wave") {
-    const deg = mood === "dizzy" ? 82 : 32;
-    if (mood !== "wave") arm(-1, deg);
-    arm(1, deg);
-  }
-  put(`body-${who.c}`);
-  put(`face-${FACE[mood]}`);
-  if (who.h && !(crown && TUCKED.includes(who.h))) put(`hat-${who.h}`);
-  if (crown) put("hat-crown");
 }
 
 /** 今晚战绩 as a picture: the evening's table with everyone at it, what was served, who got what. */

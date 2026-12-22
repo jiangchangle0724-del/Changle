@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fitName, rankRecap, recapDate, recapLink } from "../src/games/recapPoster";
+import { crowdRows, fitName, rankRecap, recapDate, recapLink } from "../src/games/recapPoster";
 import { heading, scan } from "../src/games/recapWords";
 
 const scores = [0, 5, 1, 4, 2].map((count, i) => ({ name: "Seat " + i, count }));
@@ -22,15 +22,23 @@ assert.deepEqual(tied[0].title, tied[1].title);
 assert.deepEqual(tied[3].title, tied[4].title);
 assert.equal(rankRecap(scores.slice(0, 2), false)[1].title.zh, "滴酒不沾");
 assert.deepEqual(rankRecap([], false), []);
-const many = Array.from({ length: 15 }, (_, count) => ({ name: String(count), count }));
-assert.deepEqual(rankRecap(many, false).map(r => r.count), [14, 13, 12, 11, 10, 9, 8, 7]);
-console.log("ok   Stable ranks, ties, zero, eight seats, empty tally, drinking and custom/family titles in both languages");
+const many = Array.from({ length: 15 }, (_, count) => ({ name: String(count), count, c: count }));
+assert.deepEqual(rankRecap(many, false).map(r => [r.count, r.c]), many.map(r => [r.count, r.c]).reverse());
+console.log("ok   Stable ranks, ties, zero, everyone there, empty tally, drinking and custom/family titles in both languages");
+
+// whoever isn't on the podium stands in front of it, as large as there is room for, and nobody off the picture
+for (let n = 1; n <= 15; n++) for (const high of [230, 336]) {
+  const { rows, per, size, cell } = crowdRows(n, high);
+  assert(rows * per >= n && (rows - 1) * per < n, `${n} people in ${rows} rows of ${per}`);
+  assert(per * cell <= 952 && size >= 85 && size * 0.8 * rows < high, `${n} people fit: ${size}px`);
+}
+console.log("ok   The crowd in front of the podium fits, for one person and for fifteen");
 
 const measure = (s: string) => Array.from(s).length;
 assert.equal(fitName("蓝 Berry", 7, measure), "蓝 Berry");
 assert.equal(fitName("蓝 Berry", 5, measure), "蓝 Be…");
 assert.equal(fitName("e\u0301clair", 2, measure), "…");
-assert.deepEqual(heading, { zh: "开席 · 今晚战报", en: "Lazy Susan · Tonight's recap" });
+assert.deepEqual(heading, { zh: "今晚战报", en: "Tonight's recap" });
 assert.deepEqual(scan, { zh: "扫码开下一局", en: "Scan to start the next one" });
 assert.equal(recapLink("seven-eight-nine"), "https://changle.ca/g/seven-eight-nine?from=poster");
 assert.equal(recapDate(Date.parse("2026-12-20T06:59:59Z")), "2026-12-19");
@@ -105,8 +113,8 @@ if (process.argv.includes("--screenshots")) {
       await tap(zh ? "分享战报" : "Share the recap");
       await page.locator(".picture-out img").waitFor();
       const [download] = await Promise.all([page.waitForEvent("download"), tap(zh ? "保存图片" : "Save the picture")]);
-      assert.equal(download.suggestedFilename(), "changle-truth-or-dare-2026-12-19.png");
-      const path = `test-results/recap-${lang}.png`;
+      assert.equal(download.suggestedFilename(), "changle-truth-or-dare-2026-12-19.jpg");
+      const path = `test-results/recap-${lang}.jpg`;
       await download.saveAs(path);
 
       // Decode the finished picture with the site's own scanner, as in nye.test.ts.
@@ -122,9 +130,9 @@ if (process.argv.includes("--screenshots")) {
         ctx.drawImage(image, 0, 0);
         const { jsQR } = window as unknown as { jsQR: typeof import("jsqr").default };
         return [width, height, jsQR(ctx.getImageData(0, 0, width, height).data, width, height)?.data];
-      }, "data:image/png;base64," + (await readFile(path)).toString("base64"));
-      assert.deepEqual(result, [1080, 1350, "https://changle.ca/g/truth-or-dare?from=poster"]);
-      console.log("ok  ", path, "390x844 phone, 1080x1350 PNG, Vancouver date and decoded QR");
+      }, "data:image/jpeg;base64," + (await readFile(path)).toString("base64"));
+      assert.deepEqual(result, [1080, 1440, "https://changle.ca/g/truth-or-dare?from=poster"]);
+      console.log("ok  ", path, "390x844 phone, 1080x1440 JPEG, Vancouver date and decoded QR");
       await page.close();
     }
   } finally {

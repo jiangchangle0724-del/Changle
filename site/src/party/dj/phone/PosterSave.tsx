@@ -268,7 +268,7 @@ export function PosterSave({ v, zh }: { v: DjView; zh: boolean }) {
   const save = async () => {
     if (!file) return;
     haptic(15);
-    if (await handOut(file, { lang: zh ? "zh" : "en", title: zh ? "今晚这张唱片" : "Tonight's record" })) trackShare("dj");
+    if (await handOut(file, { lang: zh ? "zh" : "en", title: zh ? "今晚这张唱片" : "Tonight's record", seen: true })) trackShare("dj");
   };
   const words = [zh ? "今晚这张唱片" : "Tonight's record", p.date, ...statsOf(p, zh).map(([n, what]) => `${n} ${what}`), ...honorsOf(p, zh, nameOf).map((h) => `${h.what}: ${h.who}`)].join(zh ? "，" : ", ");
   return (

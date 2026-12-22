@@ -135,7 +135,7 @@ export function SavePhoto({ shot, name }: { shot: Shot; name: string }) {
   const zh = lang === "zh";
   const save = () => {
     haptic(10);
-    void handOut(new File([shot.blob], `${name}.jpg`, { type: "image/jpeg" }), { lang, title: zh ? "这张照片" : "This photo" });
+    void handOut(new File([shot.blob], `${name}.jpg`, { type: "image/jpeg" }), { lang, title: zh ? "这张照片" : "This photo", seen: true });
   };
   return (
     <button type="button" className="btn btn-ghost rg-save" onClick={save}>
