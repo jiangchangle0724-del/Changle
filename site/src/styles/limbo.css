@@ -159,11 +159,14 @@ html[data-turned="cw"] .ui-game-menu {
   height: 50%;
   overflow: hidden;
 }
+/* (Backdrop.tsx makes a high sun smaller, from the horizon up, when it would come up behind the header) */
 .lbs-above {
   top: 0;
+  transform-origin: 50% 100%;
 }
 .lbs-below {
   top: 50%;
+  transform-origin: 50% 0;
 }
 .lbs-sun {
   --r: min(33cqw, 21cqh);
@@ -525,9 +528,7 @@ html[data-turned="cw"] .ui-game-menu {
   gap: var(--space-3);
   text-align: center;
 }
-/* what is read lies on the night: the picture darkens toward the foot of the screen, and a little at
-   its top, however bright the evening there */
-.lbs::before,
+/* what is read lies on the night: the picture darkens toward the foot of the screen */
 .lbs::after {
   content: "";
   position: absolute;
@@ -538,15 +539,6 @@ html[data-turned="cw"] .ui-game-menu {
   opacity: 0;
   transition: opacity var(--dur-emphasis);
   pointer-events: none;
-}
-.lbs::before {
-  inset: 0 0 auto;
-  height: calc(var(--bar-h) * 1.7 + var(--safe-top));
-  background: linear-gradient(to bottom, color-mix(in oklab, var(--night) 42%, transparent), color-mix(in oklab, var(--night) 18%, transparent) 50%, transparent);
-  opacity: 1;
-}
-.lb:is([data-phase="count"], [data-phase="try"]) .lbs::before {
-  opacity: 0;
 }
 .lbs:has(~ .lb-foot > *:not(.lb-cue, .lb-stood))::after {
   opacity: 1;

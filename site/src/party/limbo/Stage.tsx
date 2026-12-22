@@ -19,6 +19,9 @@ export const seatHue = (seat: SeatView) => (seat.uid ? (seat.ac ?? 0) : colorFor
 /** Over the giant word: the little sign above it, and the air round both (pixels). */
 const SIGN = 50;
 
+/** What is written at the top of the screen (the game's name, the buttons beside it) ends about here. */
+const HEADER = 64;
+
 /** A finger's travel that turns the picture (degrees a pixel), and how far it may go and still be a tap. */
 const TURN = 0.38;
 const TAP = 9;
@@ -173,7 +176,7 @@ export function LimboStage({
 
   return (
     <div className={`lbs ${up ? "is-up" : ""} is-${how}`} ref={stage}>
-      <Backdrop hour={hour} angle={evening} word={word} room={room} aside={shot === "lean" && slim ? 0.12 : 0} near={near} flood={flood} floodTone={floodTone} handle={backdrop} />
+      <Backdrop hour={hour} angle={evening} word={word} room={room} aside={shot === "lean" && slim ? 0.12 : 0} clear={alone ? 8 : HEADER} near={near} flood={flood} floodTone={floodTone} handle={backdrop} />
       <div className="lbs-scene limbo-3d" role="img" aria-label={label}>
         {how !== "none" && (
           <Scene3D

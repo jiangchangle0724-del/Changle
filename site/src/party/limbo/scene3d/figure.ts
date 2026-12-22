@@ -223,13 +223,16 @@ function measuredArms(si: number) {
   return table;
 }
 
+/** How far in along the body the arms are for a lean (`k`: 0 to 1) tilted `side` degrees: a tilt lying back turns the shoulders on the spot, and an arm out wide would swing round to the bar. */
+const lyingIn = (k: number, side: number) => Math.min(1, Math.abs(side) / 20) * Math.pow(k, 1.2) * 0.85;
+
 /** The least tuck that fits each arm on its own side of the row's midlines; no geometry work per frame. */
 export function tuckFor(deg: number, side: number, room: ArmRoom = OPEN_ROOM): [number, number] {
   const d = Math.max(0, Math.min(90, deg));
   const s = (Math.max(-90, Math.min(90, side)) + 90) / TILT_STEP;
   const di = Math.min(89, Math.floor(d));
   const si = Math.min(TILT_COUNT - 2, Math.floor(s));
-  const lying = Math.min(1, Math.abs(side) / 20) * (d / 90) ** 2 * 0.85;
+  const lying = lyingIn(d / 90, side);
   if (room[0] === Infinity && room[1] === Infinity) return [lying, lying];
   const table = measuredArms(si);
   const reach = (k: number, arm: number) => {
@@ -298,7 +301,7 @@ function leanPose(deg: number, side: number, crouch: number, tuck: Tuck = 0): Jo
   // and flat out beside it at a deep one, the elbows nearly straight (a forearm held up would be the
   // first thing to meet the bar). Tilted over at a deep lean they come in along the body: lying
   // back, a tilt turns the shoulders on the spot, and an arm out wide would swing round to the bar.
-  const lying = Math.min(1, Math.abs(side) / 20) * k * k * 0.85;
+  const lying = lyingIn(k, side);
   const arm = (i: 0 | 1) => {
     const tucked = Math.max(typeof tuck === "number" ? tuck : tuck[i], lying);
     return { out: ((24 + 58 * k) * (1 - tucked) + 12 * tucked) * RAD, fwd: -(36 * k * (1 - k)) * (1 - tucked) * RAD };
@@ -358,10 +361,10 @@ export function onBack(): Joints {
   j.pelvisX = -72 * RAD;
   j.chestX = -18 * RAD;
   j.neckX = 10 * RAD;
-  // the left arm flung out; the right one by the side, along the floor (out wide too, it reached out of the picture for whoever lies at the right end of the row)
-  j.shoulderX = [0, 4 * RAD];
-  j.shoulderZ = [-104 * RAD, 16 * RAD];
-  j.elbow = [-24 * RAD, -18 * RAD];
+  // the left arm flung out, the phone still in the hand; the right one by the side, along the floor (out wide too, it reached out of the picture for whoever lies at the right end of the row)
+  j.shoulderX = [-48 * RAD, 20 * RAD];
+  j.shoulderZ = [-112 * RAD, 16 * RAD];
+  j.elbow = [-8 * RAD, -10 * RAD];
   if (!backHipY) {
     // both legs out level, so it is the back that finds the floor
     j.thigh = [-90 * RAD - j.pelvisX, -90 * RAD - j.pelvisX];
@@ -418,7 +421,7 @@ function fallLegs(j: Joints, since: number) {
   const out = easeInOut(clamp01((since - FALL_TEETER_S - FALL_DROP_S) / 0.45));
   for (const i of [0, 1] as const) {
     const straight = i === 0 ? out : 0;
-    const leg = legTo(j.hipY, slip + (BACK_LEG - BACK_FOOT) * straight - j.hipZ, ANKLE + (j.hipY - 0.008 - ANKLE) * straight);
+    const leg = legTo(j.hipY, slip + (BACK_LEG - BACK_FOOT) * straight - j.hipZ, ANKLE + 0.006 + (j.hipY - 0.014 - ANKLE) * straight);
     j.thigh[i] = leg.thigh - j.pelvisX;
     j.knee[i] = leg.shin - leg.thigh;
     // the sole flat on the floor; out straight, the heel on it and the toes up
@@ -441,7 +444,7 @@ export function cheering(): Joints {
 export function jogging(stride: number): Joints {
   const j = standing();
   const s = Math.sin(stride);
-  j.hipY -= 0.05 - 0.025 * Math.abs(Math.cos(stride));
+  j.hipY -= 0.04 - 0.025 * Math.abs(Math.cos(stride));
   j.chestX = 7 * RAD;
   j.neckX = -4 * RAD;
   // one leg reaching forward as the other trails, its knee tucked up behind
@@ -812,7 +815,7 @@ function fallArms(j: Joints, room: ArmRoom = OPEN_ROOM) {
   const tuck = tuckFor(90, 0, room);
   for (const arm of [0, 1] as const) {
     if (room[arm] === Infinity) continue;
-    const out = (82 * (1 - tuck[arm]) + 12 * tuck[arm]) * RAD;
+    const out = (72 * (1 - tuck[arm]) + 12 * tuck[arm]) * RAD;
     j.shoulderZ[arm] = (arm ? 1 : -1) * Math.min(Math.abs(j.shoulderZ[arm]), out);
   }
   return j;

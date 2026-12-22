@@ -142,6 +142,7 @@ export function Backdrop({
   word,
   room,
   aside = 0,
+  clear = 0,
   near = 0,
   flood,
   floodTone = "gel",
@@ -155,6 +156,8 @@ export function Backdrop({
   room: number;
   /** how much of the width on the right the word leaves alone (a stand comes up there while someone leans) */
   aside?: number;
+  /** how much of the top of the screen something is written on: the sun stays under it (pixels) */
+  clear?: number;
   /** how near the bar whoever leans is (0 to 1): the game's colour comes up over the water */
   near?: number;
   /** the whole picture in one colour (0 or 1), the game's or a miss's */
@@ -178,6 +181,22 @@ export function Backdrop({
   };
   const far = useRef<HTMLDivElement>(null);
   const type = useRef<HTMLDivElement>(null);
+  const above = useRef<HTMLDivElement>(null);
+  const below = useRef<HTMLDivElement>(null);
+  /** the stage's own size, and how big the sun is now (1: as big as the sky has room for) */
+  const room0 = useRef({ w: 0, h: 0 });
+  const sun = useRef(0);
+  const high = useRef({ clear, sun: hour.sun });
+  high.current = { clear, sun: hour.sun };
+  useLayoutEffect(() => {
+    const el = sky.current?.parentElement;
+    if (!el) return;
+    const fit = () => (room0.current = { w: el.clientWidth, h: el.clientHeight });
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useImperativeHandle(
     handle,
     () => ({
@@ -188,6 +207,14 @@ export function Backdrop({
         if (type.current) type.current.style.transform = y;
         // (the sun keeps near the middle and only leans a little against the camera: this is a poster, not a map)
         if (far.current) far.current.style.transform = `translate3d(${(-(yaw - 30) * 0.42).toFixed(1)}px, 0, 0)`;
+        // the sun's top edge stays under whatever is written at the top of the screen (its size in limbo.css, `--r`)
+        const { w, h } = room0.current;
+        const tall = Math.min(0.33 * w, 0.21 * h) * (1 + high.current.sun);
+        const to = tall > 1 ? Math.max(0.5, Math.min(1, (horizon - high.current.clear) / tall)) : 1;
+        sun.current = sun.current ? sun.current + (to - sun.current) * 0.14 : to;
+        const s = `scale(${sun.current.toFixed(3)})`;
+        if (above.current) above.current.style.transform = s;
+        if (below.current) below.current.style.transform = s;
       },
     }),
     [],
@@ -217,11 +244,11 @@ export function Backdrop({
           </div>
         )}
         <div className="lbs-far" ref={far}>
-          <div className="lbs-above">
+          <div className="lbs-above" ref={above}>
             <i className="lbs-sun" />
             <i className="lbs-moon" />
           </div>
-          <div className="lbs-below">
+          <div className="lbs-below" ref={below}>
             <i className="lbs-sun" />
             <i className="lbs-moon" />
           </div>

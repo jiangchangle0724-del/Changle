@@ -259,7 +259,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const [waver, setWaver] = useState(0);
   const lobby = v.phase === "ready";
   useEffect(() => {
-    if (!lobby) return;
+    if (!lobby || reduced()) return;
     const id = window.setInterval(() => setWaver((w) => w + 1), 2300);
     return () => window.clearInterval(id);
   }, [lobby]);
@@ -267,7 +267,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     const on = v.sensors.includes(s.id);
     // (in the photo a tick by a name: their phone is ready to judge)
     const p = { id: s.id, name: (lobby && on ? "✓ " : "") + call(s.id), color: colors[s.id], seat: i, hair: lookOf(s.name, i) };
-    if (lobby || (ended && !v.winner)) return { ...p, at: "photo", phone: on, pose: on && (i * 5 + waver) % Math.max(3, table.length) === 0 ? "wave" : "idle" };
+    if (lobby || (ended && !v.winner)) return { ...p, at: "photo", phone: on, pose: on && (i * 2 + waver) % Math.max(4, table.length + 1) === 0 ? "wave" : "idle" };
     if (ended) return s.id === v.winner ? { ...p, at: "top", pose: "champ", phone: true } : { ...p, at: "round", pose: "clap" };
     const st = status(s.id);
     const down = fell.includes(s.id) ? ("fall" as const) : ("fail" as const);

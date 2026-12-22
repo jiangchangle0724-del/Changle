@@ -546,7 +546,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [waver, setWaver] = useState(0);
   const hanging = phase.k === "setup" || (phase.k === "end" && !phase.winner);
   useEffect(() => {
-    if (!hanging) return;
+    if (!hanging || reduced()) return;
     const id = window.setInterval(() => setWaver((w) => w + 1), 2300);
     return () => window.clearInterval(id);
   }, [hanging]);
@@ -554,7 +554,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const crew: StagePerson[] = people.map((p, seat) => {
     const who = { id: p.id, name: p.name, color: colors[p.id], seat, hair: lookOf(p.name, seat) };
     const out = !alive.includes(p.id) || failed.includes(p.id);
-    if (hanging) return { ...who, at: "photo", pose: (seat * 5 + waver) % Math.max(3, people.length) === 0 ? "wave" : "idle" };
+    if (hanging) return { ...who, at: "photo", pose: (seat * 2 + waver) % Math.max(4, people.length + 1) === 0 ? "wave" : "idle" };
     if (phase.k === "end") return p.id === winner ? { ...who, at: "top", pose: "champ", phone: !realBar } : { ...who, at: "round", pose: "clap" };
     if (phase.k === "bar") return alive.includes(p.id) ? { ...who, at: "bar", pose: passed.includes(p.id) ? "pass" : failed.includes(p.id) ? "fail" : "idle" } : { ...who, at: "crowd", pose: "sit", sit: true };
     if (p.id !== cur?.id) return { ...who, at: "crowd", pose: out ? "sit" : "idle", sit: out };
