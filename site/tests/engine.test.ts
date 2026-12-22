@@ -8089,6 +8089,8 @@ test("just watching: the players are the ring and every list; a watcher is never
   t.act("p0", { a: "start", game: "prompts" });
   t.g("p0", "mode", { mode: "likely" });
   t.g("p0", "draw");
+  // (a 点名卡 takes the one it names out of the vote: whichever card the shuffle gave, all three are in)
+  (t.eng.d.game!.s as { who: string | null }).who = null;
   ok(nothing(t.g("p2", "vote", { target: "p0" })), "likely: the watcher's vote changes nothing");
   t.g("p0", "vote", { target: "p2" });
   ok(t.view<V<"prompts">>("p0").answered.length === 0, "likely: nobody can vote for the watcher");
