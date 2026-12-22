@@ -6,7 +6,7 @@ import { reduced, setLight } from "../../lib/motion";
 import { sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { Buddy } from "./Buzzers";
-import { cutsOf, headline, mostOf, type PlayedSong, type Result } from "./result";
+import { cutsOf, headline, mostOf, type Finisher, type PlayedSong, type Result } from "./result";
 import { PTS_COLOR, ScoreDisc } from "./ScoreDisc";
 import "../../ui/base.css";
 import "./finale.css";
@@ -29,10 +29,7 @@ export function Finale({ r, note }: { r: Result; /** a challenge's outcome, toda
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // (four at the table: a step each, nobody left standing beside it)
-  const steps = ranked.slice(0, ranked.length === 4 ? 4 : 3);
-  // the same score stands at the same height
-  const place = (s: number) => ranked.findIndex((p) => p.score === s);
+  const steps = stepsOf(ranked);
   return (
     <div className="fin" style={{ ["--gel" as string]: rec.gel } as CSSProperties}>
       <canvas className="fin-paper" ref={paper} aria-hidden="true" />
@@ -46,19 +43,7 @@ export function Finale({ r, note }: { r: Result; /** a challenge's outcome, toda
         </div>
       ) : (
         <>
-          <ol className={`fin-podium n${steps.length}`}>
-            {steps.map((p, i) => (
-              <li key={p.id} className={`is-${place(p.score) + 1}`} style={{ ["--tc" as string]: p.look.color, ["--k" as string]: i } as CSSProperties}>
-                <span className="fin-who">
-                  <Buddy look={p.look} mood={p.score === top && top > 0 ? "win" : i === 3 ? "lose" : "easy"} i={i} />
-                </span>
-                <span className="fin-step">
-                  <strong className="tabular">{p.score}</strong>
-                  <span>{p.name}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
+          <Podium ranked={ranked} />
           {ranked.length > steps.length && (
             <ul className="fin-rest">
               {ranked.slice(steps.length).map((p) => (
@@ -84,6 +69,31 @@ export function Finale({ r, note }: { r: Result; /** a challenge's outcome, toda
         </section>
       )}
     </div>
+  );
+}
+
+/** (four at the table: a step each, nobody left standing beside it) */
+export const stepsOf = (ranked: Finisher[]) => ranked.slice(0, ranked.length === 4 ? 4 : 3);
+
+/** The best of them on the record's steps, the winner in the middle; the same score stands at the same height. */
+export function Podium({ ranked }: { ranked: Finisher[] }) {
+  const top = ranked[0]?.score ?? 0;
+  const place = (s: number) => ranked.findIndex((p) => p.score === s);
+  const steps = stepsOf(ranked);
+  return (
+    <ol className={`fin-podium n${steps.length}`}>
+      {steps.map((p, i) => (
+        <li key={p.id} className={`is-${place(p.score) + 1}`} style={{ ["--tc" as string]: p.look.color, ["--k" as string]: i } as CSSProperties}>
+          <span className="fin-who">
+            <Buddy look={p.look} mood={p.score === top && top > 0 ? "win" : i === 3 ? "lose" : "easy"} i={i} />
+          </span>
+          <span className="fin-step">
+            <strong className="tabular">{p.score}</strong>
+            <span>{p.name}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

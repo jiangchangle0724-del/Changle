@@ -59,6 +59,8 @@ export function Floor3D({
   tint,
   shown,
   covered = false,
+  wear,
+  stagger = false,
   onReady,
   onFail,
 }: {
@@ -84,6 +86,10 @@ export function Floor3D({
   /** a song's video over the whole TV: none of the floor in sight, so none of it drawn (the dancer is,
    *  over the video: one 3D picture at a time on a phone playing the speaker) */
   covered?: boolean;
+  /** what each has on its head, when the phones already show them in something (none: worked out from who's here) */
+  wear?: Map<string, Prop>;
+  /** two rows as many each: the back one half a place over, so nobody stands right behind someone */
+  stagger?: boolean;
   onReady: () => void;
   onFail: () => void;
 }) {
@@ -94,8 +100,8 @@ export function Floor3D({
   const ready = useRef(onReady);
   ready.current = onReady;
   // what the frames read without a render of their own
-  const live = useRef({ seats, level, slow, boiling, roomy, covered, host, tint });
-  live.current = { seats, level, slow, boiling, roomy, covered, host, tint };
+  const live = useRef({ seats, level, slow, boiling, roomy, covered, host, tint, wear, stagger });
+  live.current = { seats, level, slow, boiling, roomy, covered, host, tint, wear, stagger };
   // the scene's own place, set once it's built: lays them out again when the table changes
   const relay = useRef<(() => void) | null>(null);
   const seatKey = `${host ?? ""}|${roomy}|${seats.map((s) => `${s.id}:${s.uid ? (s.ac ?? 0) : ""}`).join(",")}`;
@@ -245,15 +251,17 @@ export function Floor3D({
         };
 
         const lay = () => {
-          const { seats: list, host: h, roomy: big } = live.current;
+          const { seats: list, host: h, roomy: big, wear: given } = live.current;
           const w = W();
           const hh = H();
           for (const [id, b] of bots) if (!list.some((s) => s.id === id)) (drop(b), bots.delete(id));
-          const props = propsOf(
-            list.map((s) => s.id),
-            h,
-            isXmas(new Date()),
-          );
+          const props =
+            given ??
+            propsOf(
+              list.map((s) => s.id),
+              h,
+              isXmas(new Date()),
+            );
           list.forEach((s, k) => {
             const b = bots.get(s.id) ?? make(s, k);
             bots.set(s.id, b);
@@ -275,10 +283,11 @@ export function Floor3D({
           const gap = Math.min(2.05, (w - 40) / px / wide);
           const rise = two ? 0.6 : 0;
           const deep = two ? 1.5 : 0;
+          const over = live.current.stagger && front.length === back.length ? gap / 4 : 0;
           const put = (row: SeatView[], y: number, z: number) =>
             row.forEach((s, j) => {
               const b = bots.get(s.id)!;
-              b.to = { x: (j - (row.length - 1) / 2) * gap, y, z };
+              b.to = { x: (j - (row.length - 1) / 2) * gap + (row === back ? over : -over), y, z };
               if (Number.isNaN(b.x)) (b.x = b.to.x), (b.y = y), (b.z = z);
             });
           put(front, 0, 0);

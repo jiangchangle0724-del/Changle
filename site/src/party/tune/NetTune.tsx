@@ -18,18 +18,17 @@ import { ToastProvider } from "../../ui/Toast";
 import { Bloom } from "./Bloom";
 import { Buddy, Buzzers, looksOfSeats, type BuddyMood, type Look } from "./Buzzers";
 import { chartsForRoom, loadCharts } from "./charts";
-import { challengeFrom } from "./challenge";
 import { Deck, type DeckMood } from "./Deck";
 import { sleeveSlide } from "./deckSound";
 import { Finale } from "./Finale";
 import { leaveShelf, useFlight, type From } from "./flight";
 import { Four } from "./Four";
 import type { How } from "./How";
+import { netResult } from "./netResult";
 import { hookOf, tuneChoice } from "./parts";
 import type { Result } from "./result";
 import { ShareButton } from "./Share";
 import { Shelf } from "./Shelf";
-import { specialBy, specialName } from "./specials";
 import { tintOf, type Tint } from "./tint";
 import { useNetSong } from "./useNetSong";
 import "../../styles/party.css";
@@ -59,7 +58,6 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
   const looks = useMemo(() => looksOfSeats(room?.seats ?? [], host), [seatKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const song = useNetSong(v, true);
   const rec = recOf(v.mode, v.pool);
-  const special = v.pool.startsWith("@") ? specialBy(v.pool.slice(1)) : null;
   const from = useRef<From | null>(null);
   const ready = v.phase === "ready";
   const end = v.phase === "end";
@@ -106,30 +104,11 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
 
   /* ---------- the last screen, and the poster ---------- */
 
-  const result = useMemo<Result | null>(() => {
-    if (!end) return null;
-    const people = playing.map((s) => ({ id: s.id, name: s.name, look: looks.get(s.id)!, score: v.scores[s.id] ?? 0 })).sort((a, b) => b.score - a.score);
-    const got = (pts: Record<string, number>) =>
-      Object.entries(pts)
-        .filter(([, n]) => n > 0)
-        .sort((a, b) => b[1] - a[1])
-        .map(([id, n]) => ({ id, pts: Math.min(3, n) }));
-    const log = v.log ?? [];
-    return {
-      rec,
-      title: special && rec.id === "singer" ? specialName(special, zh) : zh ? rec.zh : rec.en,
-      people,
-      solo: false,
-      songs: log.flatMap((r, i) => {
-        const c = v.cards?.[i];
-        return c ? [{ key: `${r.id}-${i}`, t: c.t, by: zh ? c.a : c.ae, art: c.art, link: c.url, got: got(r.pts) }] : [];
-      }),
-      worth: log.map((r) => ({ got: got(r.pts) })),
-      day: "",
-      challenge: people.length && log.length ? challengeFrom({ pool: v.pool, hard: v.hard, snap: v.snap, seed: v.seed }, people[0], log) : null,
-    };
+  const result = useMemo<Result | null>(
+    () => (end ? netResult(v, rec, playing, looks, zh) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [end, v.log, v.cards, JSON.stringify(v.scores), zh, seatKey]);
+    [end, v.log, v.cards, JSON.stringify(v.scores), zh, seatKey],
+  );
 
   const center =
     ready || end ? undefined : (
