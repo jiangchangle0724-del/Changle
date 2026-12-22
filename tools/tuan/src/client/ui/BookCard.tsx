@@ -6,7 +6,6 @@
 // With every table taken, whoever is there takes a number (排队等位, T85): the way to it is on this card,
 // with how many wait and about how long, and a number still waiting is on home and 我的 too (ui/Line.tsx
 // has its pages).
-import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BookingCard, BookingNow } from "../../api";
 import { BASE } from "../../base";
@@ -37,15 +36,15 @@ export const whenIn = (at: number, now: number): string => (getLang() === "en" ?
 export function Facts({ parts, class: more = "hint" }: { parts: readonly (string | false | null | undefined)[]; class?: string }) {
   const said = parts.filter((part): part is string => !!part);
   return (
-    <span class={more}>
-      {said.map((part, at) => (
-        <Fragment key={at}>
-          <span class="fact-part">
+    <span class={`facts ${more}`}>
+      <span class="facts-in">
+        {said.map((part, at) => (
+          <span class="fact-part" key={at}>
+            {at > 0 && <span class="fact-dot"> · </span>}
             {part}
-            {at < said.length - 1 && " ·"}
-          </span>{" "}
-        </Fragment>
-      ))}
+          </span>
+        ))}
+      </span>
     </span>
   );
 }

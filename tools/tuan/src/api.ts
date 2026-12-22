@@ -2,6 +2,7 @@
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { ShopTax } from "./engine/tax";
 import type { Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
+import type { FloorNow, FloorReport } from "./engine/floor";
 import type { LineError, Waiter } from "./engine/line";
 import type { CustomDay, CustomError, CustomMoveError, CustomNote, CustomPlan, CustomPlanError, CustomRequest } from "./engine/custom";
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
@@ -694,7 +695,16 @@ export interface ReportPage {
   goods: ReportGood[];
   /** 订单从哪来: the orders in the report's periods by where they came in from, the most first */
   sources: ReportSource[];
+  /** what its tables came to; none where the shop never took bookings */
+  floor?: FloorSales;
   now: number;
+}
+
+/** What a shop's tables came to in the same periods (T86, src/engine/floor.ts), and how many were opened in each hour of the day (24 numbers, midnight first). */
+export interface FloorSales extends FloorReport {
+  unit: BookingUnit;
+  priced: boolean;
+  hours: number[];
 }
 
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
@@ -1103,6 +1113,30 @@ export interface MyOffer {
   goods: number;
 }
 
+/** How a shop's floor stands this minute (在线预约, T80; T86), on its merchant's home. */
+export interface ShopFloor {
+  on: boolean;
+  /** how many are still to come today, wait for its word (whatever their day), and wait in line now (排队等位, T85) */
+  today: number;
+  fresh: number;
+  waiting: number;
+  /** somebody has booked with it on the site, ever */
+  first: boolean;
+  unit: BookingUnit;
+  /** it says what one costs (or did): what its tables came to is worth saying in money */
+  priced: boolean;
+  /** open now, and until when; or when it opens next */
+  open: boolean;
+  turns: number | null;
+  /** places free for half an hour or more (what its page says), and how every one of them stands */
+  spare: number;
+  now: FloorNow;
+  /** the next few to come today; a name only for those who may see its customers */
+  coming: Pick<Booking, "code" | "at" | "what" | "people" | "name" | "status">[];
+  /** what its tables came to on each of the last seven days, today the last; for those who see its numbers */
+  days: { day: string; n: number; amount: number }[] | null;
+}
+
 export interface MyShop {
   /** 税和小费 (T73): what it charges, where it charges anything */
   tax?: ShopTax;
@@ -1136,8 +1170,8 @@ export interface MyShop {
   application?: Application;
   /** 勋章 (src/engine/badges.ts): every badge, with how far to its next; for those who see its numbers, once it's live */
   badges?: Badge<ShopBadgeId>[];
-  /** 在线预约 (T80): whether it takes bookings, how many are still to come today, and how many wait for its word (and in line); absent: it never set them up */
-  booking?: { on: boolean; today: number; fresh: number; /** 排队等位 (T85): how many wait in line now */ waiting: number };
+  /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
+  booking?: ShopFloor;
   /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
   custom?: { on: boolean; fresh: number; due: number; open: number };
 }

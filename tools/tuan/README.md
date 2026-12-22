@@ -809,6 +809,30 @@ calls them in (`src/engine/line.ts`; `migrations/0073_line.sql`; `src/server/lin
   people wait for it, and a visitor's number is called after some seventeen seconds. Visitors' numbers
   go after seven days.
 
+## 台面
+
+The back office of a shop that takes bookings (T86). One that lists no goods (`booksOnly` in `ui/Desk.tsx`: a
+hall, a KTV, a salon) used to find one row on its home and a report that asked it to start a group buy; its
+tables are its sales (`src/engine/floor.ts`, pure rules over the bookings; `floorToday` and `floorSales` in
+`src/server/worker.ts`).
+
+* **On 今天** (`Floor` in `ui/Today.tsx`): how the tables stand this minute, in the board's own words and bar
+  (`FloorBar`), what waits for a yes, who waits in line, and the next three to come, each a tap from their
+  booking on the board. A shop with goods has it among its orders' tiles.
+* **What today and seven days came to** (`Tables`), as a shop with goods has its sales; and the first steps of
+  such a shop (`FloorSteps`): its bookings are open, a sign for the door (`…/booking?sign=1` opens it), someone
+  has booked or taken a number, its page is dressed. It has no 订单 place: its orders are its board, and the
+  orders page opened by its address says so.
+* **In 销售报表** (`FloorPart` in `ui/Report.tsx`): what the tables came to by day, week or month against the
+  stretch before, how many times one was opened and for how long, by kind, and the hours of the day people come
+  (the busiest three lit); a spreadsheet of it. Under the goods for a shop that has both.
+* **How it's counted** (`rowsOf`, `floorRowsOf`): the clock on each (from when they came to when it was closed,
+  one in use up to now) times the price it had then, or the whole price where it has one; nothing for someone
+  who didn't come or called off. A day is an evening: till six in the morning it's still the one before. Tax and
+  what else was bought there aren't in it, and it says so. A hall with no prices set gets times and hours.
+* **An example hall's** is made up from its days as its board has them (`sampleFloor`), the same whenever it's
+  looked at.
+
 ## 定制
 
 A shop may make things the way someone wants them (T83; Steve, 2026-12-21: 「私厨蛋糕店会有定制蛋糕做客户想要的样子」):
@@ -861,7 +885,7 @@ first knowing which group buy it came in.
   the site's owner. An account sees the ones it has a right for (`placesOf`). They all draw from the merchant's
   home, read once and kept, so going from one to the next draws at once and finds each where it was scrolled to.
 * **今天** (`ui/Today.tsx`): three tiles, what waits to be confirmed, to be paid and to be handed over, each a tap
-  from the list of them; the board, for a shop that takes bookings; the next booked times to hand over; today's
+  from the list of them; how its tables stand, for a shop that takes bookings (台面, above); the next booked times to hand over; today's
   and the week's sales; what's on sale; what's running low and who waits for an answer. Nothing waiting: it says
   so. A shop still asking to open, or new, has that first.
 * **订单** (`ui/MyOrders.tsx`; the rules, `src/engine/desk.ts`; `GET /tuan/api/my/shops/<slug>/orders`, the last 30
@@ -1164,6 +1188,7 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
   goods, each with a bar of its share of the best; and both as spreadsheets (`periodsCsv`,
   `goodsCsv`, the same rules as the orders' file).
 - **The way in**: a tile on the merchant's home for each shop.
+- **A shop that takes bookings** has what its tables came to there too (台面, above).
 
 ### 订单从哪来
 

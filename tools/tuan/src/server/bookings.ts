@@ -2,7 +2,8 @@
 // the rules are src/engine/booking.ts). Two that stand never hold one place at the same time: a booking
 // goes in, or moves, only where nothing that stands is in its way, checked in the same statement that
 // writes it, so two people taking the last table at once get one table between them.
-import { bookingPlanIn, heldBy, type Booking, type BookingChange, type BookingPlan, type BookingSource, type BookingStatus, type Held, type Room } from "../engine/booking";
+import type { FloorRow } from "../engine/floor";
+import { bookingPlanIn, dayNow, heldBy, stretchOf, type Booking, type BookingChange, type BookingPlan, type BookingSource, type BookingStatus, type Held, type Room } from "../engine/booking";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
@@ -165,16 +166,49 @@ export async function countsOf(db: D1Database, shopId: string, days: readonly { 
   return out;
 }
 
-/** For the merchant's home: whether each of these shops takes bookings, how many are still to come today, and how many wait for its word. */
-export async function bookingSums(db: D1Database, slugs: readonly string[], now: number): Promise<Map<string, { plan: BookingPlan; shopId: string; demo: boolean; coming: number[]; fresh: number }>> {
-  const out = new Map<string, { plan: BookingPlan; shopId: string; demo: boolean; coming: number[]; fresh: number }>();
+/** What a shop's tables came to since a moment, an evening and a kind at a time (src/engine/floor.ts): the ones closed, and the ones in use up to now. An evening goes on till six. */
+export async function floorRowsOf(db: D1Database, shopId: string, since: number, now: number): Promise<FloorRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT day, what, COUNT(*) AS n, SUM(minutes) AS minutes, SUM(CASE WHEN price IS NULL THEN 0 WHEN whole = 1 THEN price ELSE ROUND(price * minutes / 60.0) END) AS amount
+       FROM (SELECT date((at - 46800000) / 1000, 'unixepoch') AS day, what, price, whole, MAX(0, ROUND((COALESCE(done_at, ?3) - COALESCE(here_at, at)) / 60000.0)) AS minutes
+             FROM bookings WHERE shop_id = ?1 AND at >= ?2 AND status IN ('done', 'here'))
+       GROUP BY day, what`,
+    )
+    .bind(shopId, since, now)
+    .all<Row>();
+  return results.map((r) => ({ day: text(r.day), what: text(r.what), n: num(r.n), minutes: num(r.minutes), amount: num(r.amount) }));
+}
+/** …and how many of them were opened in each hour of the day (24 numbers, midnight first). */
+export async function floorHoursOf(db: D1Database, shopId: string, since: number): Promise<number[]> {
+  const { results } = await db
+    .prepare("SELECT CAST(strftime('%H', (COALESCE(here_at, at) - 25200000) / 1000, 'unixepoch') AS INTEGER) AS hour, COUNT(*) AS n FROM bookings WHERE shop_id = ? AND at >= ? AND status IN ('done', 'here') GROUP BY hour")
+    .bind(shopId, since)
+    .all<Row>();
+  const out = Array.from({ length: 24 }, () => 0);
+  for (const row of results) out[num(row.hour)] = num(row.n);
+  return out;
+}
+
+/** For the merchant's home: each of these shops that takes bookings, what's on its board today (and whoever waits for its word, whatever their day), and whether anybody has ever booked with it on the site. */
+export interface BoardToday {
+  plan: BookingPlan;
+  shopId: string;
+  demo: boolean;
+  bookings: Booking[];
+  first: boolean;
+}
+export async function boardsToday(db: D1Database, slugs: readonly string[], now: number): Promise<Map<string, BoardToday>> {
+  const out = new Map<string, BoardToday>();
   if (!slugs.length) return out;
   const { results } = await db.prepare(`SELECT id, slug, booking, demo FROM shops WHERE booking != '' AND slug IN (${slugs.map(() => "?").join(", ")})`).bind(...slugs).all<Row>();
   for (const row of results) {
     const plan = bookingPlanIn(row.booking);
     if (!plan) continue;
-    const rows = (await db.prepare("SELECT at, status FROM bookings WHERE shop_id = ? AND status IN ('new', 'confirmed') AND end_at > ? ORDER BY at LIMIT 500").bind(text(row.id), now).all<Row>()).results;
-    out.set(text(row.slug), { plan, shopId: text(row.id), demo: num(row.demo) === 1, coming: rows.map((one) => num(one.at)), fresh: rows.filter((one) => one.status === "new").length });
+    const shopId = text(row.id);
+    const { from, until } = stretchOf(plan, dayNow(plan, now));
+    const [bookings, first] = await Promise.all([bookingsBetween(db, shopId, from, until, now), db.prepare("SELECT 1 FROM bookings WHERE shop_id = ?1 AND source = 'online' UNION ALL SELECT 1 FROM line WHERE shop_id = ?1 AND phone != '' LIMIT 1").bind(shopId).first<Row>()]);
+    out.set(text(row.slug), { plan, shopId, demo: num(row.demo) === 1, bookings, first: first !== null });
   }
   return out;
 }

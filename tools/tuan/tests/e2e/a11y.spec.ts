@@ -396,6 +396,32 @@ test("排队等位 (T85): a full hall's page, taking a number, waiting and calle
   await read(page, "one passed over");
 });
 
+test("台面 (T86): the home of a hall that lists no goods, and its report", async ({ browser, request }) => {
+  const slug = `floor-${word()}`;
+  // (an example one: a day, a week and a year of bookings are there at once)
+  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, demo: true, name: "八号台球（测试）", kind: "play", contact: "微信 hall-test", members: ["leader@example.com"] } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const plan = {
+    on: true, unit: "table", shared: 0, kinds: [{ id: "pool", name: "中式八球", note: "", count: 4, price: 1800, seats: 6, minutes: null }, { id: "snooker", name: "斯诺克", note: "", count: 2, price: 2500, seats: 4, minutes: null }],
+    week: Array.from({ length: 7 }, () => ({ from: 0, to: 1440 })), shut: [], step: 30, least: 60, most: 240, lead: 0, ahead: 14, hold: 15, gap: 0, ask: false, live: true, line: true, address: "", note: "",
+  };
+  const saved = await request.post(`/tuan/api/my/shops/${slug}/booking`, { headers: as(SESSION.leader), data: plan });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const read = async (page: Page, where: string) => expect(await serious(page), where).toEqual([]);
+  const page = await phone(browser, { session: SESSION.leader });
+  // (as its own people see it: with the first steps, too)
+  await page.goto(`/tuan/my?shop=${slug}`);
+  await expect(page.locator(".floor-now")).toBeVisible();
+  await expect(page.locator(".setup")).toBeVisible();
+  await read(page, "a hall's home");
+  await page.locator(".wb-sales").click();
+  await expect(page.locator(".rep-hours")).toBeVisible();
+  await read(page, "a hall's report");
+  await page.goto(`/tuan/my/orders?shop=${slug}`);
+  await expect(page.getByText("这家店只接预约")).toBeVisible();
+  await read(page, "its orders page, asked for by its address");
+});
+
 test("定制 (T83): a shop's page, asking for a cake and its ticket; the shop's list, one of them, naming its price, and its settings", async ({ browser, request }) => {
   test.slow();
   const slug = `cake-${word()}`;

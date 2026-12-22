@@ -219,7 +219,8 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<Key | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [sign, setSign] = useState(false);
+  // (from the first steps on 今天: straight to the sign for the door)
+  const [sign, setSign] = useState(() => new URLSearchParams(location.search).has("sign"));
   const fresh = page.plan === null;
   const changed = useMemo(() => JSON.stringify(page.plan) !== JSON.stringify(plan), [page.plan, plan]);
   const set = (next: Partial<BookingPlan>) => {

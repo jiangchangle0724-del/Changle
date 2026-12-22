@@ -1,8 +1,9 @@
 // 今天 (T81), the first of 商家后台's places (Desk.tsx): what to do now and how it's going. The three
-// things orders wait for, each a tile with how many, a tap from the list of them; the board, where the
-// shop takes bookings; the next times to hand orders over; what came in today and this week; what's on
-// sale; and what wants a look (stock running low, words to answer). A new shop has its first steps
-// here, and a shop still asking to open, where its asking stands.
+// things orders wait for, each a tile with how many, a tap from the list of them; how its tables stand
+// and who comes next, where the shop takes bookings (T86); the next times to hand orders over; what came
+// in today and this week; what's on sale; and what wants a look (stock running low, words to answer). A
+// new shop has its first steps here, and a shop still asking to open, where its asking stands.
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { MyHome, MyShop } from "../../api";
 import { BASE } from "../../base";
@@ -10,11 +11,12 @@ import { can } from "../../engine/helpers";
 import type { Pulse } from "../../engine/pulse";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { amountOf, dayText, slotDayWords, t } from "../i18n";
+import { amountOf, dayText, slotDayWords, t, type Key } from "../i18n";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
+import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
 import { IconCalendar, IconCheck, IconNext, money } from "./common";
-import { booksOnly, Columns, Desk, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
+import { booksOnly, Columns, Desk, FloorBar, floorWord, isTaking, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { IconMade } from "./CustomCard";
 import { IconBox, IconChat, IconCoins } from "./icons-my";
@@ -83,6 +85,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const sold = shop.offers.some((offer) => offer.orders > 0);
   const selling = shop.offers.filter((offer) => ["open", "soon"].includes(offerState(offer, now)) || (!goods && offer.status !== "draft"));
   const steps = setup && !only && !toBook && <FirstSteps shop={shop} listed={listed} starting={!listed && !sold} />;
+  const floorSteps = setup && only && !looking && <FloorSteps shop={shop} />;
   // what to do; how it's selling; what it sells; and what else wants a look
   const work = (
     <>
@@ -110,13 +113,14 @@ function TodayAt({ desk }: { desk: DeskAt }) {
         </section>
       )}
       {steps && !sold && steps}
+      {floorSteps && !shop.booking?.first && floorSteps}
       {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} />}
-      {live && <BookingDoor shop={shop} />}
+      {live && <Floor shop={shop} now={now} />}
       {live && <CustomDoor shop={shop} />}
       {live && can(shop.rights, "handle") && shop.pulse.next.length > 0 && <Next next={shop.pulse.next} now={now} />}
     </>
   );
-  const sales = live && can(shop.rights, "numbers") && <Sales shop={shop} />;
+  const sales = live && can(shop.rights, "numbers") && (only ? <Tables shop={shop} /> : <Sales shop={shop} />);
   const onSale = (
     <>
       {shop.role === "helper" && !looking && can(shop.rights, "handle") && (
@@ -144,6 +148,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       )}
       {/* (once it sells, what's left of the first steps comes after the work) */}
       {steps && sold && steps}
+      {floorSteps && shop.booking?.first && floorSteps}
     </>
   );
   const mind = (
@@ -245,36 +250,52 @@ function Next({ next, now }: { next: Pulse["next"]; now: number }) {
   );
 }
 
-/** What came in today and in the last seven days (a bar a day, today's lit), the way to the whole report. Nothing in the last 30 days: nothing to show. */
-function Sales({ shop: { slug, pulse } }: { shop: MyShop }) {
-  if (!pulse.days.some((day) => day.orders > 0) && !pulse.best.length) return null;
-  const today = pulse.days[pulse.days.length - 1];
-  const top = Math.max(1, ...pulse.days.map((day) => day.sales));
+/** Today's figure large, a bar for each of seven days (today's lit), the week in a line, and the way to the whole report. */
+function SoldCard({ href, days, now, week }: { href: string; days: { day: string; n: number }[]; now: ComponentChildren; week: ComponentChildren }) {
+  const top = Math.max(1, ...days.map((day) => day.n));
   const letters = t("pulseDays").split(",");
   return (
-    <a class="wb-sales" href={`${BASE}/my/s/${slug}/report`}>
-      <span class="wb-sales-now">
-        <span>{t("wbSoldToday")}</span>
-        <strong>{money(today.sales)}</strong>
-        <span>{t("pulseOrders", { n: today.orders })}</span>
-      </span>
+    <a class="wb-sales" href={href}>
+      <span class="wb-sales-now">{now}</span>
       {/* (the numbers beside it say it; the bars show its shape) */}
       <ol class="wb-bars" aria-hidden="true">
-        {pulse.days.map((day, at) => (
-          <li key={day.day} class={at === pulse.days.length - 1 ? "wb-bar wb-bar-today" : "wb-bar"} style={{ "--h": day.sales / top }}>
+        {days.map((day, at) => (
+          <li key={day.day} class={at === days.length - 1 ? "wb-bar wb-bar-today" : "wb-bar"} style={{ "--h": day.n / top }}>
             <span class="wb-bar-fill" />
             <span>{letters[new Date(`${day.day}T12:00:00Z`).getUTCDay()]}</span>
           </li>
         ))}
       </ol>
       <span class="wb-sales-week">
-        <span>
-          {t("pulseWeek")} <strong>{money(pulse.week.sales)}</strong> · {t("pulseOrders", { n: pulse.week.orders })}
-          {pulse.week.orders > 0 && ` · ${t("pulseAvg", { m: money(Math.round(pulse.week.sales / pulse.week.orders)) })}`}
-        </span>
+        <span>{week}</span>
         <IconNext size={16} />
       </span>
     </a>
+  );
+}
+
+/** What came in today and in the last seven days. Nothing in the last 30: nothing to show. */
+function Sales({ shop: { slug, pulse } }: { shop: MyShop }) {
+  if (!pulse.days.some((day) => day.orders > 0) && !pulse.best.length) return null;
+  const today = pulse.days[pulse.days.length - 1];
+  return (
+    <SoldCard
+      href={`${BASE}/my/s/${slug}/report`}
+      days={pulse.days.map((day) => ({ day: day.day, n: day.sales }))}
+      now={
+        <>
+          <span>{t("wbSoldToday")}</span>
+          <strong>{money(today.sales)}</strong>
+          <span>{t("pulseOrders", { n: today.orders })}</span>
+        </>
+      }
+      week={
+        <>
+          {t("pulseWeek")} <strong>{money(pulse.week.sales)}</strong> · {t("pulseOrders", { n: pulse.week.orders })}
+          {pulse.week.orders > 0 && ` · ${t("pulseAvg", { m: money(Math.round(pulse.week.sales / pulse.week.orders)) })}`}
+        </>
+      }
+    />
   );
 }
 
@@ -326,22 +347,92 @@ function Minding({ shop }: { shop: MyShop }) {
   );
 }
 
-/** 预约和开台 (T80): the way to a shop's board, for a shop that takes bookings: how many are coming, how many wait for its word. */
-function BookingDoor({ shop }: { shop: MyShop }) {
-  const { booking } = shop;
-  if (!booking || !can(shop.rights, "handle")) return null;
-  const now = booking.fresh || booking.waiting;
+/** 预约和开台 (T80, T86): how a shop's tables stand this minute, what waits for its word, and who comes next, each a tap from the board. */
+function Floor({ shop, now }: { shop: MyShop; now: number }) {
+  const floor = shop.booking;
+  if (!floor || !can(shop.rights, "handle")) return null;
+  const board = `${BASE}/my/s/${shop.slug}/bookings`;
+  if (!floor.on)
+    return (
+      <a class="book-door" href={board}>
+        <span class="book-door-n" aria-hidden="true">
+          {floor.today}
+        </span>
+        <span class="book-door-what">
+          <strong>{t("doorTitle")}</strong>
+          <span class="hint">{t("doorOff")}</span>
+        </span>
+        <IconNext size={18} />
+      </a>
+    );
+  const asks = [floor.fresh > 0 && t("doorFresh", { n: floor.fresh }), floor.waiting > 0 && t("doorWaiting", { n: floor.waiting })].filter((one): one is string => !!one);
+  const more = floor.today - floor.coming.length;
   return (
-    <a class="book-door" data-fresh={now > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/bookings`}>
-      <span class="book-door-n" aria-hidden="true">
-        {now || booking.today}
-      </span>
-      <span class="book-door-what">
-        <strong>{t("doorTitle")}</strong>
-        <span class="hint">{!booking.on ? t("doorOff") : booking.fresh > 0 ? t("doorFresh", { n: booking.fresh }) : booking.waiting > 0 ? t("doorWaiting", { n: booking.waiting }) : booking.today > 0 ? t("doorToday", { n: booking.today }) : t("doorNone")}</span>
-      </span>
-      <IconNext size={18} />
-    </a>
+    <section class="floor" aria-labelledby="floor-title">
+      <a class="floor-now" href={board}>
+        <span class="floor-head">
+          <strong id="floor-title">{t("doorTitle")}</strong>
+          <IconNext size={18} />
+        </span>
+        <span class="board-free" data-full={floor.open && floor.spare === 0 ? "" : undefined}>
+          {floor.open ? (floor.spare > 0 ? t("bookFreeNow", { what: unitCount(floor.unit, floor.spare) }) : t("bookFullNow")) : floor.turns !== null ? t("bdClosedTill", { when: whenIn(floor.turns, now) }) : t("bdClosed")}
+        </span>
+        {/* (shut, with a table still running: nobody closed it) */}
+        {(floor.open || floor.now.busy > 0) && <FloorBar now={floor.now} />}
+      </a>
+      {asks.map((ask) => (
+        <a key={ask} class="floor-ask" href={board}>
+          <span>{ask}</span>
+          <IconNext size={16} />
+        </a>
+      ))}
+      {floor.coming.map((one) => (
+        <a key={one.code} class="floor-one" href={`${board}?see=${one.code}`}>
+          <strong>{clockOf(one.at)}</strong>
+          <span>
+            {one.name || t("floorNext")}
+            <Facts parts={[one.what, one.people > 1 && t("floorPeople", { n: one.people })]} />
+          </span>
+          <IconNext size={16} />
+        </a>
+      ))}
+      {more > 0 && floor.coming.length > 0 && (
+        <a class="floor-more" href={board}>
+          <span>{t("floorMore", { n: more })}</span>
+          <IconNext size={16} />
+        </a>
+      )}
+    </section>
+  );
+}
+
+/** What its tables came to today and over seven days, for a shop that lists no goods: as Sales is for one that does. (With no prices set: how many times one was opened.) */
+function Tables({ shop: { slug, booking } }: { shop: MyShop }) {
+  if (!booking?.days?.some((day) => day.n > 0)) return null;
+  const { unit, days, priced } = booking;
+  const today = days[days.length - 1];
+  const [week, times] = [days.reduce((sum, day) => sum + day.amount, 0), days.reduce((sum, day) => sum + day.n, 0)];
+  const said = (n: number, amount: number) => (priced ? [money(amount), timesText(unit, n)] : [timesText(unit, n), ""]);
+  const [main, more] = said(today.n, today.amount);
+  const [all, count] = said(times, week);
+  return (
+    <SoldCard
+      href={`${BASE}/my/s/${slug}/report`}
+      days={days.map((day) => ({ day: day.day, n: priced ? day.amount : day.n }))}
+      now={
+        <>
+          <span>{t(priced ? "floorSold" : "floorUsed", { what: floorWord(unit) })}</span>
+          <strong>{main}</strong>
+          <span>{more}</span>
+        </>
+      }
+      week={
+        <>
+          {t("pulseWeek")} <strong>{all}</strong>
+          {count && ` · ${count}`}
+        </>
+      }
+    />
   );
 }
 
@@ -364,6 +455,71 @@ function CustomDoor({ shop }: { shop: MyShop }) {
   );
 }
 
+/** A shop that takes bookings and lists no goods: what's left to do before people find it. Gone once it's done. */
+function FloorSteps({ shop }: { shop: MyShop }) {
+  const steps = [
+    { key: "floorStepOpen", done: true },
+    { key: "firstDress", done: shop.dressed },
+    { key: "floorStepFirst", done: shop.booking?.first === true },
+  ] as const;
+  const n = steps.filter((step) => step.done).length;
+  if (n === steps.length) return null;
+  return (
+    <section class="panel">
+      <div class="setup">
+        <Progress steps={steps} n={n} />
+        <ul class="setup-steps">
+          {steps.map((step) => step.done && <StepDone key={step.key} name={step.key} />)}
+        </ul>
+        {!steps[2].done && (
+          <a class="setup-step" data-next="" href={`${BASE}/my/s/${shop.slug}/booking?sign=1`}>
+            <span class="setup-icon" aria-hidden="true">
+              <IconCalendar />
+            </span>
+            <span class="setup-words">
+              <strong>{t("floorSign")}</strong>
+              <span class="hint">{t("floorSignLine")}</span>
+            </span>
+            <IconNext size={16} />
+          </a>
+        )}
+        {!steps[1].done && (
+          <a class="btn btn-quiet btn-block" href={`${BASE}/my/s/${shop.slug}`}>
+            {t("shopEditTitle")}
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+/** How far along: the steps done, as a bar in as many parts. */
+function Progress({ steps, n }: { steps: readonly { key: Key }[]; n: number }) {
+  return (
+    <>
+      <div class="setup-head">
+        <h2 class="setup-title">{t("firstTitle")}</h2>
+        <span class="setup-count">{t("firstCount", { n })}</span>
+      </div>
+      <div class="progress-segs" role="progressbar" aria-label={t("firstTitle")} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={n}>
+        {steps.map((step, at) => (
+          <span key={step.key} class="progress-seg" data-done={at < n ? "" : undefined} />
+        ))}
+      </div>
+    </>
+  );
+}
+const StepDone = ({ name, fresh = false }: { name: Key; fresh?: boolean }) => (
+  <li class="setup-step" data-done="">
+    <span class="setup-icon" data-new={fresh ? "" : undefined} aria-hidden="true">
+      <IconCheck size={16} />
+    </span>
+    <span>
+      {t(name)}
+      <span class="first-said">{t("firstDone")}</span>
+    </span>
+  </li>
+);
+
 function FirstSteps({ shop, listed, starting }: { shop: MyShop; listed: boolean; starting: boolean }) {
   const shelf = shop.offers.find((offer) => offer.kind === "store");
   const steps = [
@@ -381,15 +537,7 @@ function FirstSteps({ shop, listed, starting }: { shop: MyShop; listed: boolean;
   return (
     <section class="panel">
       <div class="setup">
-        <div class="setup-head">
-          <h2 class="setup-title">{t("firstTitle")}</h2>
-          <span class="setup-count">{t("firstCount", { n })}</span>
-        </div>
-        <div class="progress-segs" role="progressbar" aria-label={t("firstTitle")} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={n}>
-          {steps.map((step, at) => (
-            <span key={step.key} class="progress-seg" data-done={at < n ? "" : undefined} />
-          ))}
-        </div>
+        <Progress steps={steps} n={n} />
         {starting && (
           <>
             <p class="hint">{t("firstFree")}</p>
@@ -408,20 +556,7 @@ function FirstSteps({ shop, listed, starting }: { shop: MyShop; listed: boolean;
         )}
         {n > 0 && (
           <ul class="setup-steps">
-            {steps.map(
-              (step, at) =>
-                step.done && (
-                  <li class="setup-step" key={step.key} data-done="">
-                    <span class="setup-icon" data-new={!before[at].done ? "" : undefined} aria-hidden="true">
-                      <IconCheck size={16} />
-                    </span>
-                    <span>
-                      {t(step.key)}
-                      <span class="first-said">{t("firstDone")}</span>
-                    </span>
-                  </li>
-                ),
-            )}
+            {steps.map((step, at) => step.done && <StepDone key={step.key} name={step.key} fresh={!before[at].done} />)}
           </ul>
         )}
         {listed && !steps[1].done && <p class="hint">{t("firstOrderLine")}</p>}

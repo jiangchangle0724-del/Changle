@@ -88,7 +88,7 @@ test("a hall sets up its bookings: what kind of place it is, then the numbers; i
   await expect(buyer.locator(".book-has li").first()).toContainText("$18 / 小时");
   // …and the merchant's home has the way to its board
   await page.goto(`/tuan/my?shop=${slug}`);
-  await page.locator(".book-door").click();
+  await page.locator(".floor-now").click();
   await expect(page).toHaveURL(`/tuan/my/s/${slug}/bookings`);
   await expect(page.locator(".board-free")).toHaveText("现在空 9 张台");
 });

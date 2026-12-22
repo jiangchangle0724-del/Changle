@@ -14,7 +14,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BoardPage } from "../../api";
 import { BASE } from "../../base";
-import { billOf, bookingClock, bookingDays, bookingPrice, dayNow, freePlaces, heldBy, hoursOn, markOf, momentOf, moveBooking as moveRule, openAt, readOwnBooking, roomOf, spareNow, standing, startTimes, stretchOf, usualLength, type Booking, type BookingKind, type BookingMove, type BookingPlan, type BookingUnit, type Held, type Room } from "../../engine/booking";
+import { billOf, bookingClock, bookingDays, bookingPrice, dayNow, freePlaces, heldBy, hoursOn, markOf, momentOf, moveBooking as moveRule, openAt, readOwnBooking, roomOf, spareNow, standing, startTimes, stretchOf, usualLength, type Booking, type BookingKind, type BookingMove, type BookingPlan, type BookingUnit, type Held } from "../../engine/booking";
+import { due, floorNow, spotsOf, stateOf, type Spot, type SpotState } from "../../engine/floor";
 import { can } from "../../engine/helpers";
 import { moveWaiter, noWait, readWaiter, turnsNow, waitingFor, type LineMove, type Waiter } from "../../engine/line";
 import type { Color } from "../../engine/look";
@@ -30,7 +31,7 @@ import { LinePart, NextUp, WaiterCard, WaiterForm } from "./BoardLine";
 import { minutesPast, Person, placeName, running, whoOf } from "./BoardParts";
 import { Facts, longText, unitCount, useClock, whenIn, whenShort } from "./BookCard";
 import { brandStyle, IconDown, IconNext, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
-import { Columns, useWide } from "./Desk";
+import { Columns, FloorBar, useWide } from "./Desk";
 import { ding, DingRow } from "./ding";
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
@@ -49,35 +50,6 @@ const EARLY = 2 * HOUR;
 const spanText = (minutes: number): string => (minutes < 60 ? t("longMinutes", { n: minutes }) : minutes % 60 ? `${t("longHours", { n: Math.floor(minutes / 60) })} ${t("longMinutes", { n: minutes % 60 })}` : t("longHours", { n: minutes / 60 }));
 /** "中式八球 3 号台" */
 const whereOf = (one: Booking, unit: BookingUnit): string => `${one.what} ${placeName(unit, one.place)}`;
-
-/** One table: who's on it now, and who's next. */
-interface Spot {
-  kind: BookingKind | null;
-  room: Room;
-  place: number;
-  here: Booking | null;
-  next: Booking | null;
-}
-/** free; busy: in use; over: in use past its end; soon: someone due within half an hour; late: due and not here. */
-type SpotState = "free" | "busy" | "over" | "soon" | "late";
-
-const due = (one: Booking, now: number): boolean => (one.status === "new" || one.status === "confirmed") && one.end > now;
-
-function spotsOf(plan: BookingPlan, bookings: readonly Booking[], now: number): { kind: BookingKind | null; spots: Spot[] }[] {
-  const groups = plan.shared ? [{ kind: null, room: { kind: null, count: plan.shared } }] : plan.kinds.map((kind) => ({ kind, room: roomOf(plan, kind) }));
-  return groups.map(({ kind, room }) => ({
-    kind,
-    spots: Array.from({ length: room.count }, (_, at) => {
-      const on = bookings.filter((one) => one.place === at + 1 && (room.kind === null || one.kind === room.kind));
-      return { kind, room, place: at + 1, here: on.find((one) => one.status === "here") ?? null, next: on.filter((one) => due(one, now)).sort((a, b) => a.at - b.at)[0] ?? null };
-    }),
-  }));
-}
-function stateOf(spot: Spot, plan: BookingPlan, now: number): SpotState {
-  if (spot.here) return markOf(spot.here, plan, now) === "over" ? "over" : "busy";
-  const mark = spot.next && markOf(spot.next, plan, now);
-  return mark === "late" || mark === "gone" ? "late" : mark === "soon" ? "soon" : "free";
-}
 
 const heldIn = (bookings: readonly Booking[], now: number, but = ""): Held[] => bookings.filter((one) => one.code !== but).map((one) => heldBy(one, now)).filter((one): one is Held => one !== null);
 
@@ -348,12 +320,10 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
 
   const groups = spotsOf(plan, bookings, now);
   const states = groups.map(({ spots }) => spots.map((spot) => stateOf(spot, plan, now)));
-  const tally = states.flat().reduce<Record<SpotState, number>>((sum, state) => ((sum[state] += 1), sum), { free: 0, busy: 0, over: 0, soon: 0, late: 0 });
+  const tally = floorNow(plan, bookings, now);
   const open = openAt(plan, now);
   const ready = turnsNow(plan, heldIn(bookings, now), line, now);
   const spare = spareNow(plan, heldIn(bookings, now), now);
-  const inUse = tally.busy + tally.over;
-  const expected = tally.soon + tally.late;
 
   const stretch = stretchOf(plan, page.day);
   const mine = bookings.filter((one) => one.at >= stretch.from && one.at < stretch.until);
@@ -632,25 +602,11 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
         <h1 class="ticket-head">
           <TicketHead name={page.name} logo={page.look.logo} />
         </h1>
-        {open.open || inUse > 0 ? (
-          <>
-            <p class="board-free" data-full={spare.free === 0 ? "" : undefined} role="status">
-              {spare.free > 0 ? t("bookFreeNow", { what: unitCount(plan.unit, spare.free) }) : t("bookFullNow")}
-            </p>
-            <div class="board-mix" aria-hidden="true">
-              <i data-state="free" style={{ flexGrow: tally.free }} />
-              <i data-state="soon" style={{ flexGrow: expected }} />
-              <i data-state="busy" style={{ flexGrow: inUse }} />
-            </div>
-            <p class="board-key">
-              <span data-state="free">{t("bdKeyFree", { n: tally.free })}</span>
-              {expected > 0 && <span data-state="soon">{t("bdKeyDue", { n: expected })}</span>}
-              <span data-state="busy">{t("bdKeyBusy", { n: inUse })}</span>
-            </p>
-          </>
-        ) : (
-          <p class="board-free">{open.open === false && open.next !== null ? t("bdClosedTill", { when: whenIn(open.next, now) }) : t("bdClosed")}</p>
-        )}
+        <p class="board-free" data-full={open.open && spare.free === 0 ? "" : undefined} role="status">
+          {open.open ? (spare.free > 0 ? t("bookFreeNow", { what: unitCount(plan.unit, spare.free) }) : t("bookFullNow")) : open.next !== null ? t("bdClosedTill", { when: whenIn(open.next, now) }) : t("bdClosed")}
+        </p>
+        {/* (shut, with a table still running: nobody closed it) */}
+        {(open.open || tally.busy > 0) && <FloorBar now={tally} />}
       </section>
       {page.demo && !lookingAt() && <p class="demo-note" role="note">{t("bdDemo")}</p>}
       {!plan.on && !page.demo && (
