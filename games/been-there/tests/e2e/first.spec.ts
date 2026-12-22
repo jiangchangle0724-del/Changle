@@ -44,6 +44,27 @@ async function setUp(p: Phone, change: string) {
 }
 const kind = (page: Page) => page.locator('.playwin[data-open="1"] .decide:not(.waiting)').getAttribute("data-kind", { timeout: 500 }).catch(() => null);
 
+test("开局前选玩多久：点「快局」，目标跟着变成看时间，开始后钱下面走倒数；手机横着拿，开始键也在一屏里", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const p = await newPlayer(browser, { dice: [1, 2], speed: 0.4 });
+  const pick = (name: RegExp) => p.page.locator(".lobby-length").getByRole("radio", { name });
+  await expect(pick(/^整局/)).toBeChecked();
+  await expect(p.page.locator(".lobby-goal")).toContainText("先攒到 $3,500 就赢");
+  await pick(/^快局/).click();
+  await expect(pick(/^快局/)).toBeChecked();
+  await expect(pick(/^整局/)).not.toBeChecked();
+  await expect(p.page.locator(".lobby-goal")).toContainText("时间到了谁最有钱谁赢");
+  for (const size of [{ width: 667, height: 331 }, { width: 844, height: 340 }]) {
+    await p.page.setViewportSize(size);
+    await expect(p.page.getByRole("button", { name: "开始", exact: true }), `${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
+    await expect(p.page.getByRole("button", { name: "怎么玩" }), `${size.width}x${size.height}`).toBeInViewport({ ratio: 1 });
+  }
+  await p.page.setViewportSize({ width: 390, height: 664 });
+  await start(p);
+  await expect(p.page.locator(".wallet")).toContainText(/剩 \d+:\d\d/);
+  expect(p.errors).toEqual([]);
+});
+
 test("第一次玩：大厅一屏放得下，点一下就开局；每件事第一次发生时说一句，说过就不再说", async ({ browser }) => {
   test.setTimeout(120_000);
   // 1 + 2: Cape Town (its vote, then the city to buy); the others go to Immigration, just passing.

@@ -105,6 +105,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
       <div class="lobby-card">
         <GameTitle />
         <p class="lobby-goal">{t(v.settings.mode === "target" ? "goalLine_target" : "goalLine_time", targets(v))}</p>
+        {host && <LengthPick v={v} />}
         {/* (the host's phone is the one held out to scan; the others can still pass the link on) */}
         {!demo && (
           <div class={`lobby-invite${host ? "" : " slim"}`}>
@@ -232,6 +233,23 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
       {rules && <RulesSheet v={v} onClose={() => setRules(false)} />}
       {howTo && <HowTo onClose={() => setHowTo(false)} />}
     </main>
+  );
+}
+
+/** How long it takes, chosen before anything else: a whole game, or a quarter of an hour. (The hour's
+ * game, and what each of them means, are in the rules.) */
+function LengthPick({ v }: { v: RoomView }) {
+  const { mode } = v.settings;
+  const whole: Mode = mode === 60 ? 60 : "target";
+  return (
+    <div class="lobby-length" role="radiogroup" aria-label={t("length")}>
+      {([whole, 15] as Mode[]).map((m) => (
+        <button key={m === 15 ? "quick" : "whole"} type="button" role="radio" aria-checked={mode === m} onClick={() => send({ t: "settings", mode: m })}>
+          <b>{t(m === 15 ? "lengthQuick" : "lengthWhole")}</b>
+          <small>{t(`lengthMins_${m}` as Key)}</small>
+        </button>
+      ))}
+    </div>
   );
 }
 
