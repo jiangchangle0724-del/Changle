@@ -1,6 +1,7 @@
-/* The four occasion pages and their addresses. Run with `npx tsx tests/collections.test.ts`. */
+/* Which games for whom: the four occasion pages and their addresses, and the next dish after a game. Run with `npx tsx tests/collections.test.ts`. */
 import { strict as assert } from "node:assert";
 import { COLLECTIONS } from "../src/games/collections";
+import { fits, nextUp } from "../src/games/menu";
 import { GAMES, GAME_BY_ID, type GameId, type GameMeta } from "../src/games/registry";
 import { parse, pathOf, titleOf } from "../src/router";
 
@@ -59,3 +60,25 @@ for (const path of ["/games", "/games/nope", "/games/constructor", "/games/famil
   assert.equal(pathOf(parse(path)), "/");
 }
 console.log("ok   unknown collection addresses go home");
+
+// ---------- 下一道: what to serve after a game ----------
+for (const after of available)
+  for (let n = 1; n <= 15; n++)
+    for (const family of [false, true]) {
+      // a night's worth: always the first of the three, until nothing new is left
+      const played: GameId[] = [after.id];
+      for (let round = 0; round < 4; round++) {
+        const next = nextUp(played[0], n, played.slice(0, 5), family);
+        const said = `after ${played[0]}, ${n} people${family ? ", family" : ""}: ${gameIds(next).join(", ")}`;
+        assert.equal(new Set(gameIds(next)).size, next.length, said);
+        assert(next.length >= (n >= 2 ? 3 : 1), `${said}: enough to choose from`);
+        for (const g of next) {
+          assert(g.id !== played[0] && g.ready && !g.hidden && !g.speaker && !g.stage && fits(g, n), `${said}: ${g.id} can start here and now`);
+          assert(!family || g.category !== "drink", `${said}: nothing for drinking with the family`);
+        }
+        played.unshift(next[0].id);
+      }
+    }
+assert.deepEqual(gameIds(nextUp("rogue", 5, ["rogue"], false)), ["undercover", "limbo", "truth"], "for the head, on your feet, back to the glass");
+assert.deepEqual(gameIds(nextUp("rogue", 5, ["rogue", "undercover", "limbo", "truth"], false)), ["superlatives", "freeze", "king"], "and what they've had tonight waits");
+console.log("ok  下一道: three different games the same people can start at once");

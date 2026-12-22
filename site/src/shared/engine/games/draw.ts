@@ -3,6 +3,7 @@ import { KIND_NAMES, kindOf } from "../../../data/drawKinds";
 import { toSimplified } from "../../../data/t2s";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, type DrawAward, type DrawView } from "../../protocol";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
+import { bankOf, type DrawBank } from "./drawBank";
 
 type D = 1 | 2 | 3;
 /** A round of this lap, for the lap's end: who drew what, who got it, how fast the first one did. */
@@ -39,6 +40,8 @@ type S = {
   /** How much of the hint is up: 0 at first, 1 from halfway (the kind, and a letter of a long English
    * word), 2 for the last quarter (a Chinese character, and another letter). */
   hints?: number;
+  /** Pieces to tap instead of typing, handed out from halfway (drawBank.ts). */
+  bank?: DrawBank;
   /** The lap: everyone draws once, then the lap's end (podium, awards, the drawings), then another. */
   lap?: number;
   /** Who has drawn this lap. */
@@ -288,8 +291,9 @@ function endRound(s: S, api: Api, timedOut: boolean) {
   for (const key of CLOCKS) api.clear(key);
   if (timedOut) api.fx("timeup");
   if (!s.solved.length && s.word !== null) {
-    // nobody got it: the drawer drinks, unless nobody was left to guess (the others all left the table)
-    if (api.ids().some((id) => id !== s.drawer)) api.penalty([s.drawer], "sip", NOBODY(DRAW_WORDS[s.word]), { delay: 600 });
+    // nobody got it: the drawer drinks, unless nobody was left to guess (the others all left the table);
+    // the drawing shorts out on every screen first (party/draw/neon/show.ts, OFF_MS)
+    if (api.ids().some((id) => id !== s.drawer)) api.penalty([s.drawer], "sip", NOBODY(DRAW_WORDS[s.word]), { delay: 1700 });
     else s.alone = true;
   }
   logRound(s, false);
@@ -381,6 +385,7 @@ export const draw: GameDef<S> = {
         s.close = [];
         s.alone = false;
         s.reveal = reveals(DRAW_WORDS[word], api);
+        s.bank = bankOf(DRAW_WORDS[word], api);
         s.hints = 0;
         s.began = api.now;
         s.first = null;
@@ -526,7 +531,11 @@ export const draw: GameDef<S> = {
 
   view(s, pid): DrawView {
     const w = s.word !== null ? DRAW_WORDS[s.word] : null;
-    const showWord = !!w && (s.phase === "result" || (s.phase === "draw" && pid === s.drawer));
+    // (whoever has got it sees it again on their own phone; nobody learns anything they didn't type)
+    const got = s.phase === "draw" && s.solved.includes(pid);
+    const showWord = !!w && (s.phase === "result" || got || (s.phase === "draw" && pid === s.drawer));
+    // the pieces go to the players still guessing, not to the drawer, a watching seat or the big screen
+    const guessing = s.phase === "draw" && !got && pid !== s.drawer && (s.order ?? []).includes(pid);
     return {
       id: "draw",
       phase: s.phase,
@@ -534,6 +543,7 @@ export const draw: GameDef<S> = {
       d: s.d,
       endsAt: s.endsAt,
       hint: w ? hintOf(s, w) : null,
+      ...(guessing && (s.hints ?? 0) >= 1 && s.bank ? { bank: s.bank } : {}),
       word: showWord && w ? { zh: w.zh, en: w.en } : null,
       // "nearly right" is for the one who typed it, and the drawer (who can count it); the others would
       // learn too much from it

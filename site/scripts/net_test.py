@@ -7,6 +7,7 @@ import os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 import king_moves as K
+import truth_play as TD
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
@@ -105,13 +106,12 @@ def clear_stamps(pages, wait=True):
 
 def seat_table(browser, names):
     host = phone(browser, names[0])
-    # (a table opens from a game's page; the lobby can start any game)
-    host.goto(BASE + "g/truth-or-dare", wait_until="networkidle")
+    host.goto(BASE, wait_until="networkidle")
     host.wait_for_timeout(500)
-    host.get_by_role("button", name="每人用自己的手机").click()
-    host.wait_for_timeout(400)
-    host.locator("#online-name").fill(names[0])
-    host.get_by_role("button", name="开一桌", exact=True).click()
+    # (the bar's 入座, a table of your own; the phone's own name goes with it)
+    host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
+    host.locator(".dock-join").click()
+    host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
     ok(until(lambda: room(host)) is not None, f"host opened table {code}")
@@ -120,8 +120,8 @@ def seat_table(browser, names):
         g = phone(browser, n)
         g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
         g.wait_for_timeout(300)
-        g.get_by_placeholder("你的名字").fill(n)
-        g.get_by_role("button", name="入座").click()
+        g.locator(".join-card input").fill(n)
+        g.locator(".join-card button[type=submit]").click()
         guests.append(g)
     for g in guests:
         until(lambda: room(g))
@@ -174,45 +174,35 @@ def t_dice(host, everyone):
         time.sleep(0.5)
     end_game(host, everyone)
 
-def bottle_angle(pg):
-    return pg.evaluate("() => { const g = document.querySelector('.bottle-svg g[transform^=rotate]'); return g && g.getAttribute('transform'); }")
-
 def t_truth(host, everyone):
     start_game(host, everyone, "truth")
     shot(everyone[2], "truth-start")
     for r in range(2):
         v = view(host)
         spinner = by_pid(everyone, v["spinner"])
-        spinner.get_by_role("button", name="转瓶子").click()
+        TD.spin(spinner)
         time.sleep(0.8)
         shot(everyone[3], f"truth-spinning{r}")
-        until(lambda: all(g.locator(".choose-box").count() for g in everyone), 9000)
+        until(lambda: all(g.locator(".td-picks").count() for g in everyone), 12000)
         time.sleep(0.6)
         v = view(host)
-        angles = set()
-        for g in everyone:
-            a = bottle_angle(g)
-            m = re.search(r"rotate\((-?[\d.e-]+)", a or "")
-            angles.add(round(float(m.group(1)) % 360) if m else None)
+        angles = {round(TD.angle(g)) % 360 for g in everyone}
         ok(len(angles) == 1, f"[truth] the bottle points the same way on every phone {angles}")
         chosen = by_pid(everyone, v["chosen"])
-        ok(chosen.get_by_role("button", name="真心话").count() == 1, f"[truth] only the chosen phone gets the choice ({chosen._name})")
-        others_have = [g._name for g in everyone if g is not chosen and g.get_by_role("button", name="真心话").count()]
+        ok(TD.may_pick(chosen), f"[truth] only the chosen phone gets the choice ({chosen._name})")
+        others_have = [g._name for g in everyone if g is not chosen and TD.may_pick(g)]
         ok(not others_have, f"[truth] nobody else can choose {others_have}")
         shot(chosen, f"truth-choose{r}")
-        chosen.get_by_role("button", name="真心话" if r == 0 else "大冒险").click()
-        time.sleep(0.8)
+        TD.pick(chosen, "truth" if r == 0 else "dare")
         for g in everyone:
-            if g.locator(".cloche-dome").count():
-                g.locator(".cloche-dome").click()
-        time.sleep(1.0)
-        texts = set(g.locator(".prompt-text").inner_text() for g in everyone)
+            TD.landed(g)
+        texts = {TD.words(g) for g in everyone}
         ok(len(texts) == 1, f"[truth] same card on every phone")
         shot(chosen, f"truth-card{r}")
         if r == 0:
-            chosen.get_by_role("button", name="做完了").click()
+            TD.done(chosen)
         else:
-            chosen.get_by_role("button", name="放弃，认罚").click()
+            TD.refuse(chosen)
             ok(until(lambda: chosen.locator(".stamp-layer").count()), "[truth] passing stamps the chooser")
             shot(chosen, "truth-pass-stamp")
             shot(host if host is not chosen else everyone[1], "truth-pass-stamp-watch")
@@ -549,30 +539,29 @@ def t_lifecycle(host, everyone, browser, code):
     back.goto(BASE + f"#/r/{code}", wait_until="networkidle")
     ok(until(lambda: room(back) and room(back)["you"] == pid), "[life] reopening the link sits straight back in the same seat")
     everyone[3] = back
-    # rename
-    back.locator(".table-btn").click()
-    time.sleep(0.4)
-    back.get_by_label("你的名字").fill("Cathy")
-    back.get_by_role("button", name="保存").first.click()
+    # rename, from its own name tag
+    back.locator(".rt-tag.is-me").click()
+    back.locator(".dress-name input").fill("Cathy")
+    back.keyboard.press("Enter")
     ok(until(lambda: any(s["name"] == "Cathy" for s in room(host)["seats"])), "[life] rename reaches the table")
+    shot(back, "life-dress")
     back.keyboard.press("Escape")
-    time.sleep(0.3)
+    time.sleep(0.5)
     # the host sets the table's penalty
     host.locator(".table-btn").click()
     time.sleep(0.4)
-    host.get_by_label("这桌的惩罚").fill("做十个深蹲")
-    host.locator("form", has=host.get_by_label("这桌的惩罚")).get_by_role("button", name="保存").click()
-    ok(until(lambda: room(back)["penalty"] == "做十个深蹲"), "[life] the host's penalty reaches every phone")
+    host.locator(".sheet").get_by_role("radio", name="十个深蹲").click()
+    ok(until(lambda: "十个深蹲" in (room(back).get("penalty") or "")), "[life] the host's penalty reaches every phone")
     shot(host, "life-table-sheet")
     host.keyboard.press("Escape")
-    time.sleep(0.3)
-    # invite sheet
-    host.get_by_role("button", name="叫人").first.click()
-    time.sleep(0.6)
-    ok(host.locator(".invite-qr-svg svg").count() == 1, "[life] the invite card has a QR code")
+    time.sleep(0.5)
+    # the empty stool calls people over
+    host.locator("button.rt-stool .rt-hit").click()
+    ok(until(lambda: host.locator(".sheet .call-qr svg").count() == 1), "[life] the empty stool shows the QR code")
+    time.sleep(0.4)
     shot(host, "life-invite")
     host.keyboard.press("Escape")
-    time.sleep(0.3)
+    time.sleep(0.5)
     # a guest leaves
     leaver = everyone[2]
     lpid = me(leaver)
@@ -580,21 +569,43 @@ def t_lifecycle(host, everyone, browser, code):
     time.sleep(0.4)
     leaver.locator(".sheet").get_by_role("button", name="离开这桌").click()
     ok(until(lambda: lpid not in [s["id"] for s in room(host)["seats"]]), "[life] leaving frees the seat")
-    ok(until(lambda: "/t/" not in leaver.evaluate("() => location.pathname") and leaver.locator(".online-btn").count()), "[life] the one who left is back at the one-phone table")
-    # the host hands the table over, then removes someone
-    host.locator(".table-btn").click()
-    time.sleep(0.4)
-    host.locator(".seat-row", has_text="小雨").get_by_role("button", name="让他当主人").click()
+    ok(until(lambda: "/t/" not in leaver.evaluate("() => location.pathname") and leaver.locator(".dock").count()), "[life] the one who left is back on the home page")
+    ok(leaver.locator(".back-pill").count() == 0, "[life] ...and isn't asked back to a table they left on purpose")
+    # the host hands the table over, then the new one asks someone to go
+    host.locator(".rt-tag", has_text="小雨").click()
+    host.get_by_role("button", name="让 TA 当主人").click()
     ok(until(lambda: room(host)["host"] == me(everyone[1])), "[life] host handed over")
-    host.keyboard.press("Escape")
-    time.sleep(0.5)
+    time.sleep(0.6)
     new_host = everyone[1]
-    new_host.locator(".table-btn").click()
-    time.sleep(0.4)
-    new_host.locator(".seat-row", has_text="Cathy").get_by_role("button", name="请出去").click()
-    new_host.locator(".seat-row", has_text="Cathy").get_by_role("button", name="请出去").click()
-    ok(until(lambda: back.get_by_text("主人把你请出了这桌").count()), "[life] a removed phone is told so")
+    new_host.locator(".rt-tag", has_text="Cathy").click()
+    new_host.locator(".who-card").get_by_role("button", name="请出去").click()
+    time.sleep(0.3)
+    new_host.locator(".who-card").get_by_role("button", name="请出去").click()
+    ok(until(lambda: back.get_by_text("主人请你先离席").count()), "[life] a removed phone is told so")
     shot(back, "life-kicked")
+
+
+def t_lobby(host, everyone):
+    """the table everyone sits at: wishes, a spin that lands on the same game everywhere, a boop, a shout"""
+    a, b = everyone[1], everyone[2]
+    for g, game in ((a, "draw"), (b, "king")):
+        g.locator(f'.board-cell[data-tile="{GAME_INDEX[game]}"] button').first.click()
+    ok(until(lambda: {s.get("want") for s in room(host)["seats"]} >= {"draw", "king"}), "[lobby] what two guests would like reaches everyone")
+    ok(until(lambda: host.locator(".rt-want").count() == 2), "[lobby] ...and shows over their heads")
+    host.locator(".lobby-spin").click()
+    time.sleep(0.6)
+    ok(host.locator(".lobby-actions .btn-primary").is_disabled(), "[lobby] nothing can be started while the table turns")
+    time.sleep(3.4)
+    ok(room(host)["front"] in (GAME_INDEX["draw"], GAME_INDEX["king"]), "[lobby] the spin lands on one of the wishes")
+    names = {g.locator(".pick-name").first.inner_text() for g in everyone}
+    ok(len(names) == 1, f"[lobby] every phone's table stopped on the same game {names}")
+    shot(host, "lobby-landed")
+    a.locator(f'button[data-seat="{me(host)}"] .rt-hit').click()
+    ok(until(lambda: host.locator(".rt-say", has_text="拍一拍").count() == 1, 3000), "[lobby] a boop shows on the other phones")
+    b.locator(".emotes-btn").click()
+    b.locator(".emote").first.click()
+    ok(until(lambda: host.locator(".rt-say-cheers").count() == 1, 3000), "[lobby] a shout goes over the head of whoever shouted")
+
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -609,19 +620,26 @@ with sync_playwright() as p:
         try:
             globals()[f"t_{name}"](host, everyone)
         except Exception as e:
-            ok(False, f"[{name}] crashed: {str(e).splitlines()[0][:200]}")
+            ok(False, f"[{name}] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
             for g in everyone:
                 shot(g, f"crash-{name}")
             try:
                 end_game(host, everyone)
             except Exception:
                 pass
+    if not ONLY or "lobby" in ONLY:
+        print("--- lobby")
+        try:
+            t_lobby(host, everyone)
+        except Exception as e:
+            ok(False, f"[lobby] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
     if not ONLY or "lifecycle" in ONLY:
         print("--- lifecycle")
         try:
             t_lifecycle(host, everyone, browser, code)
         except Exception as e:
-            ok(False, f"[life] crashed: {str(e).splitlines()[0][:200]}")
+            shot(host, "crash-life")
+            ok(False, f"[life] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
             for g in everyone:
                 try:
                     shot(g, "crash-life")

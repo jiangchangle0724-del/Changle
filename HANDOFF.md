@@ -11,7 +11,7 @@ Content files and local scripts: `site/README.md` (Chinese).
 | Address | Code | Runs on | Goes live |
 | --- | --- | --- | --- |
 | changle.ca: the party games (a game's card at `/g/<slug>`, the game at `/g/<slug>/play`), tables at `/t/<CODE>`, tools tab, accounts, big screen at `/tv`, DJ booth at `/dj` (addresses: `site/src/router.ts`) | `site/` (Vite, React, TypeScript) | Cloudflare Pages project `changle` | by itself when a PR touching `site/` is merged into `main` |
-| rooms.changle.ca: online tables, accounts, friends, chat, wishlist, avatar drawing, the owner's edits to the site's words (`/api/copy`, `src/shared/copy.ts`), and the mail other changle.ca Workers send (the `Mail` entrypoint, `site/worker/mail.ts`: service bindings only, no public address); an account deleted here, it tells 两清 (a service binding, `SPLIT`, to the `split` Worker's `Internal` entrypoint), which lets go of that account's receipt photos and ledgers | `site/worker/`, plus what it bundles from the site: `site/src/shared/` (game rules, protocol), `site/src/data/` (question banks) and `site/src/i18n.ts` | Cloudflare Worker `changle-rooms` (Durable Objects) | by itself on merge when any of those (or `site/package-lock.json`) change (Workers Builds) |
+| rooms.changle.ca: online tables, accounts, friends, chat, wishlist, avatar drawing, the owner's edits to the site's words (`/api/copy`, `src/shared/copy.ts`), and the mail other changle.ca Workers send (the `Mail` entrypoint, `site/worker/mail.ts`: service bindings only, no public address), and the few words from Claude and the counting a tool on its own address asks for (the `Tool` entrypoint, `site/worker/tool.ts`: the same, no public address; the Claude key, the month's cap and the three a day stay here); an account deleted here, it tells 两清 (a service binding, `SPLIT`, to the `split` Worker's `Internal` entrypoint), which lets go of that account's receipt photos and ledgers | `site/worker/`, plus what it bundles from the site: `site/src/shared/` (game rules, protocol), `site/src/data/` (question banks) and `site/src/i18n.ts` | Cloudflare Worker `changle-rooms` (Durable Objects) | by itself on merge when any of those (or `site/package-lock.json`) change (Workers Builds) |
 | changle.ca/trip: 到此一游 | `games/been-there/` | Worker `been-there` | by itself on merge (Cloudflare Workers Builds) |
 | changle.ca/hide: 藏在人群里 · Hide in the Crowd | `games/hide-crowd/` | Worker `hide-crowd` (Durable Objects) | by itself on merge when `games/hide-crowd/*` changes, once Steve has connected it (`games/hide-crowd/README.md`) |
 | changle.ca/eat: 随便 | `tools/suibian/` | Worker `suibian` | by itself on merge when `tools/suibian/*` changes |
@@ -35,11 +35,13 @@ installs on its own. Node 22, as in CI.
    parsers and a whole run, in the Workers runtime), and `party.yml` (the party base's tests, the
    party server's types, tests and build). They run once per change: on the pull request (a newer
    push stops the older run), and on `main` after each merge, not again for every push to a branch.
-   GitHub Actions minutes cost money once the free plan's monthly allowance is used up (it ran out
-   on 2026-11-03), so a new workflow follows the same pattern (`branches: [main]` under `push`, and
-   the `concurrency` block).
-3. The owner (Steve) says yes, then merge. Merging deploys, as in the table above; each Cloudflare
-   build shows up as a check on the merge commit ("Cloudflare Pages", "Workers Builds: ...").
+   Everyone waits for the same few machines, so a new workflow follows the same pattern
+   (`branches: [main]` under `push`, and the `concurrency` block).
+3. Green, then merge: the owner (Steve) doesn't have to be asked (his Project instructions, 2026-12).
+   Ask him first about four things: deleting anything; keys, paid settings, the domain or DNS;
+   anything that touches real people (mail to many, their data, pausing the site); and a choice that
+   changes where the product is going or is hard to take back. Merging deploys, as in the table above;
+   each Cloudflare build shows up as a check on the merge commit ("Cloudflare Pages", "Workers Builds: ...").
 4. The rooms Worker's Cloudflare settings: root directory `/site`, no build command, deploy command
    `npx wrangler deploy -c worker/wrangler.jsonc`, build watch paths `site/worker/*`,
    `site/src/shared/*`, `site/src/data/*`, `site/src/i18n.ts`, `site/package-lock.json`. If the
@@ -62,7 +64,8 @@ VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev -- --port 5173           # the si
 
 Sign-in codes without email: `DEV_SHOW_CODES=1` in `site/worker/.dev.vars` (git-ignored). Avatar
 drawing without a key: `DEV_FAKE_DRAW=1` there. 戏精大赏's 现编一出 without one: `DEV_FAKE_SCENE=1`
-and any `ANTHROPIC_API_KEY`, which plays back a scene from the library. 到此一游 and 随便 are separate Workers; to reach
+and any `ANTHROPIC_API_KEY`, which plays back a scene from the library. 哪个更划算's 拍价签:
+`DEV_FAKE_TAG=1`, which reads any photo as two bottles of shampoo. 到此一游 and 随便 are separate Workers; to reach
 them from the site, run `npm run build && npx wrangler dev --port 8799` in `games/been-there` and
 `npm run build && npx wrangler dev --port 8798` in `tools/suibian` (the site's `/trip` and `/eat`
 are proxied there, see `site/vite.config.ts`). The same for 一起跳 and 抓紧了 from a table: `node
@@ -84,10 +87,13 @@ npx tsx tests/trip.test.ts
 npx tsx tests/hide.test.ts      # 藏在人群里's stand-in rules at a table
 npx tsx tests/draw.test.ts
 npx tsx tests/mail.test.ts      # the Mail entrypoint's checks on a notice and the mail it makes (worker/notice.ts)
+npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts   # the Tool entrypoint: what a tool on its own address may ask Claude, what it costs, what is counted (worker/tool.ts)
 npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts   # the guard at the rooms server's door: how fast a network may ask, signing in, a seat's key (worker/guard.ts, worker/signGates.ts)
 npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame by frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
+npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the sums, what it says
+npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
 npx tsx scripts/euchre_lab.ts    # not a test: Euchre's computer players against each other (stats, cards, fit)
 npm run build
 ```
@@ -144,7 +150,7 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
    shows the game's toy. People are picked with `PlayerPicker`, colored by `personColor`. What stands on
    the table is a drawn 3D prop (`ui/props.ts`, docs/ART.md); add the class `side-picture` to the big
    one and a phone held sideways puts it on the left.
-5. **Online screen**: `Net<Name>.tsx` beside it; add a `case` in `site/src/online/games/NetGame.tsx`.
+5. **Online screen**: `Net<Name>.tsx` beside it; add a line in `site/src/online/games/screens.ts` (each game is a file of its own there, fetched while its dish is at the front of the table: never import one from the lobby).
 6. **Content**: `site/src/data/<id>.ts`, every line as `{ zh, en }`; buttons and hints in
    `site/src/i18n.ts`.
 7. **Tests**: a `test("<id>: ...")` block in `site/tests/engine.test.ts`. The browser scripts find
@@ -192,12 +198,14 @@ site's `/hide` is proxied there), then `python3 scripts/hide_test.py` in `site`.
 a D1 database (and KV for pictures), like 玩什么, and pages built like 约时间's; its brief is `docs/briefs/tuan.md`. 两清's server
 (`tools/split`, changle.ca/split/api; its pages are the site's own, `site/src/split`, card `site/src/tools/Split.tsx`) is a
 Worker with one Durable Object per ledger; its brief is `docs/briefs/split.md`. Tools
-without a Worker of their own (exchange rates, world clock, unit price) live in `site/src/tools/`;
+without a Worker of their own (exchange rates, world clock, 哪个更划算) live in `site/src/tools/`;
 each is an amber card on the Tools tab that opens its page inside the site, /tools/<id>
 (`ToolPage.tsx`, under the games' header). A new one: its id and names in `tools/ids.ts`, its card's
 line in `ToolsTab.tsx`, its screen in `ToolPage.tsx`, and its share description in
 `scripts/postbuild.ts`. The rates come from the rooms server's `/api/fx` (`site/worker/index.ts`),
-with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.md`.
+with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
+page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
+(`site/worker/aiTag.ts`).
 
 Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
 load and run (a Content-Security-Policy). The site's is `site/scripts/csp.ts`, written into
@@ -214,7 +222,7 @@ for everyone near that data centre. A page that arrives before the app's files l
 
 | App | Secrets (Cloudflare) | Other variables |
 | --- | --- | --- |
-| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
+| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_FAKE_TAG`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
 | site front end | none | `VITE_ROOMS_URL` (local dev: where the rooms server is) |
 | 随便 (`tools/suibian`) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `GOOGLE_PLACES_KEY` | `ALLOW_TEST_SETTINGS` (tests only) |
 | 约时间 (`tools/when`) | none | `ALLOW_TEST_SETTINGS` (local and tests only: lifts the daily allowances) |

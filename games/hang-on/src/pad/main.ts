@@ -18,6 +18,7 @@ import { CODE_RE, type Cast, type FatalKey, type Menu, type MenuPerson, type Pad
 import { PLAYER_COLORS } from '../physics/config';
 import { installReports, watchCanvas, type ReportContext } from '../report';
 import { buzz, remember } from '../ui/dom';
+import { openCoach, taught, teachAgain, type Coach } from '../ui/coach';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
 import { localPoint } from '../ui/frame';
 import { mountFront, type Front } from '../ui/front';
@@ -386,6 +387,7 @@ function frontFor(kind: 'join' | 'pad'): Front {
     options: {
       easy: { on: () => assist, set: setAssist },
       touch: true,
+      teach: true,
       links: () => [linkLine()],
       ...(needsFullHelp() ? { fullHelp: () => void openFullHelp() } : {}),
       ...(tableNo ? { table: () => backToTable() } : {}),
@@ -465,6 +467,8 @@ function sync(now = performance.now()): void {
       rotation.play();
     }
     if (!play) controls.reset();
+    if (phase === 'playing' && !taught()) startCoach();
+    else if (phase !== 'playing') coach?.close();
   }
   padEl.hidden = !play;
   if (menu && room) frontFor(room.hostPlays ? 'join' : 'pad');
@@ -523,6 +527,22 @@ function tagText(s: PadStatus | null): string {
   return '';
 }
 
+/** 第一次玩的人：开局手把手教，就画在自己手里的摇杆和手套上。 */
+let coach: Coach | null = null;
+function startCoach(): void {
+  if (coach?.open || menu?.mode === 'rain') return;
+  const l = view?.sim.level;
+  coach = openCoach(frameEl, { root: padEl, keys: false, dir: !l || l.goal.x + l.goal.w / 2 >= l.spawn.x ? 1 : -1 });
+}
+function coachFrame(dt: number): void {
+  if (!coach?.open || room?.phase !== 'playing' || menuSheet) return;
+  if (view?.sim.won) return coach.pass();
+  const p = view?.sim.players[view.me];
+  // 电视局的手柄一秒只听主机说四次抓着没有，换手换得快会漏：按着、前面又有能抓的就算
+  const hold = (k: 0 | 1): boolean => (p ? !!p.arms[k].grip : (k ? grab.r : grab.l) && !!(status?.hands[k] || status?.can?.[k]));
+  coach.frame({ ax: aim.x, ay: aim.y, hold: [hold(0), hold(1)] }, dt);
+}
+
 /** 菜单（左上角）：别的人还在玩，这部手机只是打开一张纸。 */
 let menuSheet: Sheet | null = null;
 const playing = (): boolean => !!link && entered && (room?.phase === 'playing' || room?.phase === 'countdown');
@@ -535,6 +555,10 @@ function openMenu(): void {
     touch: true,
     onClose: () => (menuSheet = null),
     lobby: () => send({ do: 'lobby' }),
+    teach: () => {
+      teachAgain();
+      startCoach();
+    },
     code: () => link?.code ?? '',
     ...(tableNo ? { table: () => backToTable() } : {}),
     more: () => {
@@ -605,8 +629,11 @@ function reachInput(): { ax: number; ay: number } {
   return { ax: dx / len, ay: dy / len };
 }
 
+let lastTick = performance.now();
 function tick(now: number): void {
   requestAnimationFrame(tick);
+  const dt = Math.min(0.1, Math.max(0, (now - lastTick) / 1000));
+  lastTick = now;
   if (homeDirty || now - homeAt > 1000) sync(now);
   if (link && entered) {
     if (!playing()) {
@@ -636,6 +663,7 @@ function tick(now: number): void {
     }
   }
   showPlay();
+  coachFrame(dt);
 }
 requestAnimationFrame(tick);
 

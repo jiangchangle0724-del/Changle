@@ -438,6 +438,11 @@ export class Dice3D {
     if (this.ease < 1) this.ease = Math.min(1, this.ease + (dt * 1000) / HELD.blend);
   }
 
+  /** Where the dice in play lie, or will: each one's place on the board. */
+  get lying(): { x: number; y: number }[] {
+    return this.key === null || this.gone >= 1 ? [] : this.lay.map((l) => ({ x: l.to.x, y: l.to.z }));
+  }
+
   /** The sum's sign: it pops out over the dice once they lie, and goes with them. */
   private label(d: DiceIn | null, dt: number): void {
     const mat = this.sum.material;

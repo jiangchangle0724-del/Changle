@@ -1,5 +1,5 @@
-"""Countdowns on timed dares (真心话大冒险's own bar on the card, games/TruthCard.tsx TruthFuse) and on
-king's orders (party/king/Edict.tsx), on one phone.
+"""Countdowns on timed dares (真心话大冒险's own bar on the card, games/TruthCard.tsx TruthFuse), on king's
+orders (party/king/Edict.tsx) and under the wheel's dares (components/DareTimer.tsx), on one phone.
 
 Run with Vite running (npm run dev): python scripts/dare_timer_check.py [--base http://127.0.0.1:5173]
 Python Playwright, Chromium, a 390x844 touch phone. No server, account or network needed: the decks

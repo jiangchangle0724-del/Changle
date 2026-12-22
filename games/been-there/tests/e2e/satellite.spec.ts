@@ -143,7 +143,7 @@ const unit = ([lat, lon]: [number, number]) => {
 };
 
 test("飞行：从上一座城市沿大圆航线飞到这一座，这一队自己的棋子沿着飞；棋子落地盖章以后才起飞；大屏的地球也是真实的世界", async ({ browser, request, contextOptions, browserName }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const code = await createRoom(request, {});
   // A big screen too (its globe, where this browser has WebGL), and a laptop playing along with computer teams.
   const tvCtx = await browser.newContext({ ...contextOptions, viewport: { width: 1366, height: 768 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
@@ -242,9 +242,12 @@ test("飞行：从上一座城市沿大圆航线飞到这一座，这一队自�
     await expect(tv.page.locator("canvas.globe.on")).toHaveAttribute("data-world", "real", { timeout: 30_000 });
     // (its two pictures decoded off the page's thread, from the files' bytes, not as images on it)
     await expect(tv.page.locator("canvas.globe")).toHaveAttribute("data-pictures", "bitmaps");
+    // (a globe that came up after the flight above, on a slow machine, has flown nobody yet: play on till it does)
+    const flier = () => tv.page.locator("canvas.globe").getAttribute("data-flier");
+    for (const end = Date.now() + 90_000; Date.now() < end && !(await flier()); ) if (!(await tap(p, { bid: 0 }))) await p.page.waitForTimeout(150);
     // (the token's picture is made from its drawing; a browser that won't hand that to the graphics card
     // gets the little plane instead, the designed fallback: Chromium flies the token)
-    await expect(tv.page.locator("canvas.globe")).toHaveAttribute("data-flier", browserName === "chromium" ? "token" : /^(token|plane)$/, { timeout: 60_000 });
+    await expect(tv.page.locator("canvas.globe")).toHaveAttribute("data-flier", browserName === "chromium" ? "token" : /^(token|plane)$/, { timeout: 10_000 });
   } else await expect(tv.page.locator(".tv-board .roundboard.sat-on")).toHaveCount(1, { timeout: 20_000 });
   expect([...p.errors, ...tv.errors]).toEqual([]);
 });

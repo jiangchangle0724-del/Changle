@@ -11,11 +11,16 @@ import { Container, FillGradient, Graphics, RenderTexture, Sprite, type Renderer
 import type { Level, Rect } from '../physics/level';
 import { lightAt, moverAt } from '../physics/motion';
 import type { SimView } from './view';
+import { mix } from './art';
 
 /** 光照图比屏幕小几倍。 */
 const SCALE = 1 / 3;
 /** 黑屋子里的夜色（乘上去）：偏蓝的暗，台子和人的轮廓还隐约看得见。 */
-const NIGHT = 0x26263f;
+const NIGHT = '#26263f';
+/** 黑屋子的边：往外、往里各多少像素，分几层暗下去。 */
+const EDGE_OUT = 70;
+const EDGE_IN = 40;
+const EDGE_STEPS = 12;
 /** 每个人身上那一圈、灯笼照多远（像素）。 */
 const PLAYER_LIGHT = 170;
 const LANTERN_LIGHT = 300;
@@ -92,8 +97,14 @@ export class Darkness {
     this.inner.pivot.set(world.pivot.x, world.pivot.y);
     const shade = this.shade.clear();
     const dark = sim.level.dark ?? [];
-    for (const r of dark) shade.rect(r.x, r.y, r.w, r.h);
-    if (dark.length) shade.fill(moving.length ? 0x080810 : NIGHT);
+    // 边上一层一层暗进去，不是一刀切；几块挨着的时候一层一层一起画，中间不留亮缝
+    const night = moving.length ? '#080810' : NIGHT;
+    for (let k = 0; dark.length && k < EDGE_STEPS; k++) {
+      const u = (k + 1) / EDGE_STEPS;
+      const out = EDGE_OUT - (EDGE_OUT + EDGE_IN) * ((k + 0.5) / EDGE_STEPS);
+      for (const r of dark) shade.rect(r.x - out, r.y - out, r.w + out * 2, r.h + out * 2);
+      shade.fill(mix('#ffffff', night, u * u * (3 - 2 * u)));
+    }
     const g = this.lights.clear();
     const near = (x: number, y: number, r: number): boolean => dark.some((d) => x + r > d.x && x - r < d.x + d.w && y + r > d.y && y - r < d.y + d.h);
     const light = (x: number, y: number, r: number, color: string, alpha = 1): void => {

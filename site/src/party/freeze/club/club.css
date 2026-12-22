@@ -19,7 +19,8 @@
   z-index: 0;
 }
 .fz-club > canvas {
-  display: block;
+  position: absolute; /* (over the drawn club, which is there first) */
+  inset: 0;
   width: 100%;
   height: 100%;
   opacity: 0;

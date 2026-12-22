@@ -610,6 +610,7 @@
   touch-action: none;
 }
 .eu-key {
+  position: relative;
   flex: none;
   height: 100%;
   padding: 0;
@@ -929,6 +930,17 @@
   filter: grayscale(0.7);
 }
 
+/* what an iPhone ticks at (Tick.tsx): over the whole button, and nothing to see */
+.eu-tick {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: inherit;
+}
+.eu-tick input {
+  display: none;
+}
+
 /* ---------- the buttons ---------- */
 .eu-dock {
   position: absolute;
@@ -973,6 +985,15 @@
   flex: 1;
   max-width: 140px;
 }
+@media (max-width: 374px) {
+  .eu-btn:is(.is-main, .is-pass) {
+    padding: 0 8px;
+    font-size: var(--text-md);
+  }
+  .eu-btn.is-main {
+    flex: 2.2;
+  }
+}
 /* the whisper says no: then no is the one that stands out, and yes steps back (still a tap away) */
 .eu-btn.is-pass.is-hint {
   background: var(--eu-gold);
@@ -982,6 +1003,12 @@
   background: color-mix(in oklab, var(--gel) 20%, var(--color-raised));
   box-shadow: var(--shadow-float), inset 0 0 0 2px color-mix(in oklab, var(--gel) 75%, transparent);
   color: var(--color-text);
+}
+.eu-btn.is-pass.is-hint ~ .eu-btn.is-main .eu-suit.is-ink {
+  color: var(--color-text);
+}
+.eu-btn.is-pass.is-hint ~ .eu-btn.is-main .eu-suit.is-red {
+  color: var(--eu-rose);
 }
 .eu-btn.is-suit {
   flex: 1;
