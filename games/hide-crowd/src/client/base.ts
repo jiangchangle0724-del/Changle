@@ -4,6 +4,17 @@
 
 export const BASE = "/hide";
 
+/** the art's files, each with a mark of what's in it (scripts/build.mjs); none when the code runs unbuilt, in the tests */
+declare const ART_MARKS: Record<string, string> | undefined;
+/**
+ * A picture, a model or a sound's address. The mark changes with the file, so a phone keeps what it has
+ * for good (dist/client/_headers) and fetches again only what a release changed.
+ */
+export const art = (name: string): string => {
+  const mark = typeof ART_MARKS === "undefined" ? undefined : ART_MARKS[name];
+  return `${BASE}/art/${name}${mark ? `?v=${mark}` : ""}`;
+};
+
 /** On changle.ca itself (not a computer running the game on its own for development or tests). */
 export const onChangle = () => typeof location !== "undefined" && /(^|\.)changle\.ca$/.test(location.hostname);
 
