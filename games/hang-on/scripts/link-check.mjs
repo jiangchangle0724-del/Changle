@@ -35,8 +35,8 @@ async function session(relay) {
   // render=0：只跑物理不画画面，CI 的机器没有显卡，Pixi 软件渲染会把主机页拖慢几百毫秒
   // fest=none：节日那几天（12 月的圣诞）开局的关会换成节日关，这里固定用平时的第一关。
   await host.goto(`${BASE}/hang-on/?render=0&fest=none${relay ? '&relay=1' : ''}`);
-  await host.waitForFunction(() => /^[A-Z2-9]{4}$/.test(document.getElementById('code')?.textContent ?? ''), null, { timeout: 15000 });
-  const code = await host.evaluate(() => document.getElementById('code').textContent);
+  await host.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden, null, { timeout: 15000 });
+  const code = await host.evaluate(() => hangOn.link.code);
   console.log(`\n== ${label}：房间 ${code}`);
 
   const pads = [];
@@ -62,6 +62,7 @@ async function session(relay) {
   check(`${label}：延迟表有数`, t2 >= 0, ps2.map((p) => `${p.name} ${p.rtt?.toFixed(1)} ms`).join(', '));
 
   // 开始：倒数 3 秒进 playing
+  await until(() => host.evaluate(() => hangOn.home()?.menu.canStart), 5000);
   await host.click('#startBtn');
   const t3 = await until(() => host.evaluate(() => hangOn.phase === 'playing'), 8000);
   check(`${label}：开始后进 playing`, t3 >= 0, `${t3} ms`);
@@ -85,8 +86,8 @@ async function session(relay) {
   check(`${label}：手柄 2 的输入在流`, t5 >= 0 && seqB > seqA, `seq ${seqA} → ${seqB}，${t5} ms`);
 
   // 手柄给自己的小包：颜色、手、延迟
-  const st = await pads[0].page.evaluate(() => ({ path: document.getElementById('path').textContent, rtt: document.getElementById('rtt').textContent, handL: document.getElementById('handL').classList.contains('on') }));
-  check(`${label}：手柄收到主机的小包`, st.rtt !== '—' && st.handL, JSON.stringify(st));
+  const st = await pads[0].page.evaluate(() => ({ direct: hangOnPad.status?.direct, rtt: hangOnPad.status?.rttMs, hold: document.querySelector('#pad .grab').classList.contains('hold') }));
+  check(`${label}：手柄收到主机的小包，抓住的那只手套握成拳`, typeof st.rtt === 'number' && st.direct === !relay && st.hold, JSON.stringify(st));
 
   if (!relay) {
     // 掐断手柄 1 的连接（房间 WebSocket 和直连），看多久回来；断着的时候 P1 手不松

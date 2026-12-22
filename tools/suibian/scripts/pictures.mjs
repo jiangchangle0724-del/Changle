@@ -1,9 +1,11 @@
-// The app's icon and the picture a link shows in a chat, drawn from the same art as the pages
-// (src/client/art). Run it after changing the art, and commit what it writes in src/client/pictures/:
-//   node scripts/pictures.mjs
+// The app's icon, the picture a link shows in a chat, and every dish as the pages show it, all from the
+// art in src/client/art. Run it after changing the art, and commit what it writes in src/client/pictures/:
+//   node scripts/pictures.mjs            all of it
+//   node scripts/pictures.mjs dishes     only the dishes
 import { chromium } from "@playwright/test";
 import * as esbuild from "esbuild";
-import { readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const out = "src/client/pictures";
 const tokens = await readFile("src/client/tokens.css", "utf8");
@@ -14,7 +16,7 @@ const script = await esbuild.build({
   stdin: {
     contents: `
       import { render } from "preact";
-      import { Dish } from "./src/client/art/dishes";
+      import { DISH_IDS, DishArt as Dish } from "./src/client/art/dishes";
       import { Chopsticks, Mascot } from "./src/client/art/mascot";
       const table = (dishes) => (
         <div class="susan">
@@ -37,6 +39,29 @@ const script = await esbuild.build({
         ),
       };
       window.draw = (what) => render(pictures[what](), document.getElementById("app"));
+      window.dishes = DISH_IDS;
+      // A dish at this many pixels, a little in from the edges so its shadow has room: the pages lay a
+      // picture down instead of drawing two hundred shapes and a blur for each plate (2026-12-22).
+      window.dish = async (id, size, quality) => {
+        const box = document.createElement("div");
+        render(<Dish id={id} />, box);
+        const svg = box.querySelector("svg");
+        svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        svg.setAttribute("width", size);
+        svg.setAttribute("height", size);
+        const img = new Image();
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+        await img.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const u = size / 100;
+        ctx.filter = "drop-shadow(0 " + 1.8 * u + "px " + 1.7 * u + "px rgba(14, 12, 34, 0.24))";
+        ctx.drawImage(img, 2.5 * u, 1.2 * u, 95 * u, 95 * u);
+        const blob = await new Promise((done) => canvas.toBlob(done, "image/webp", quality));
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
+      };
     `,
     resolveDir: process.cwd(),
     loader: "tsx",
@@ -72,6 +97,25 @@ async function shoot(what, size, file, extra = "", quality) {
   await tab.evaluate((w) => window.draw(w), what);
   const clip = { x: 0, y: 0, width: size, height: what === "og" ? 630 : size };
   await tab.screenshot({ path: `${out}/${file}`, clip, ...(quality ? { type: "jpeg", quality } : {}) });
+}
+/** Every dish twice: for a plate on the table, and big, for a card without a photo and the poster. */
+async function dishes() {
+  await mkdir(`${out}/dish`, { recursive: true });
+  await tab.setContent(page(""));
+  const all = await tab.evaluate(() => window.dishes);
+  for (const id of all) {
+    for (const [name, size, quality] of [[id, 240, 0.8], [`${id}-big`, 600, 0.8]]) {
+      await writeFile(`${out}/dish/${name}.webp`, Buffer.from(await tab.evaluate(([i, s, q]) => window.dish(i, s, q), [id, size, quality]), "base64"));
+    }
+  }
+  // Which art they were drawn from: tests/table-top.test.ts asks for a new run when it has changed.
+  const art = createHash("sha256").update(await readFile("src/client/art/dishes.tsx")).digest("hex").slice(0, 16);
+  await writeFile(`${out}/dish/drawn-from.txt`, `${art}\n`);
+}
+await dishes();
+if (process.argv[2] === "dishes") {
+  await browser.close();
+  process.exit();
 }
 await shoot("icon", 180, "icon-180.png");
 await shoot("icon", 192, "icon-192.png");

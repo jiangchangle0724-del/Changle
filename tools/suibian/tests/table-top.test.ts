@@ -1,5 +1,7 @@
 // The table seen from above (2026-12-21): who sits where, which dishes are laid, and how a tie turns.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { MENU, mealOf } from "../src/engine";
 import { laid } from "../src/client/laid";
@@ -64,4 +66,12 @@ test("every dish and group on the menu has a picture", () => {
     assert.ok(DISH_IDS.includes(g.art), g.id);
     for (const l of g.leaves) if (l.art) assert.ok(DISH_IDS.includes(l.art), `${g.id}: ${l.id}`);
   }
+});
+
+test("every dish has its two pictures, made from the art as it is now (node scripts/pictures.mjs dishes)", async () => {
+  const dir = new URL("../src/client/pictures/dish/", import.meta.url);
+  const files = new Set(await readdir(dir));
+  for (const id of DISH_IDS) for (const name of [`${id}.webp`, `${id}-big.webp`]) assert.ok(files.has(name), name);
+  const art = createHash("sha256").update(await readFile(new URL("../src/client/art/dishes.tsx", import.meta.url))).digest("hex").slice(0, 16);
+  assert.equal((await readFile(new URL("drawn-from.txt", dir), "utf8")).trim(), art, "the art has changed: run node scripts/pictures.mjs dishes");
 });

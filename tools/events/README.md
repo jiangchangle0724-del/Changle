@@ -32,10 +32,12 @@ Performing Arts; Langara's Studio 58 plays and community talks; Douglas College'
 and community events; VCC's community events), and Ticketmaster; stores them in D1 and publishes the next 14 days to KV (473 events on 1 November);
 `/go/api/events` and `/go/api/status` answer, and `/go/preview` shows what's published day by day
 (in Chinese, or English with `?lang=en`; not linked from anywhere and not indexed) to check the run by eye.
-The page itself is at `/go` (src/page.ts), on the Tools tab of changle.ca since 14 November (Steve's
-call, ahead of gate A): one day at a time, by category, area and price, in Chinese or English, with
-the calendar feed (`/go/api/events.ics`) to subscribe to; search engines are asked to leave it out
-until it's promoted. Since 19 November the Chinese page has each event's name in Chinese and a
+The page itself is at `/go` (src/hub.ts and src/view on the Worker, src/client on the phone;
+CONTRACTS.md, "The page"), on the Tools tab of changle.ca since 14 November (Steve's call, ahead of gate
+A). Since 21 December it's a little Vancouver on a turntable whose edge is a clock: turn it to go
+through the day, swipe the tickets under it, pick a kind by its toy, in Chinese or English. The city,
+the toys and 骰子团子 are drawn in `art/` (its README says how) and packed into `assets/v1`. The calendar
+feed is `/go/api/events.ics`. Since 19 November the Chinese page has each event's name in Chinese and a
 sentence on what kind of event it is, written by Workers AI every hour (`src/ai.ts`; task A3), and the
 sources' pictures. Since 29 November one event listed by two sources is published once, with the
 other's link (`src/merge.ts`, A4's first step: 7 of 801 that day, Olivia Rodrigo on Ticketmaster and
@@ -63,6 +65,8 @@ left for A4, the dedupe step:
 ```
 npm ci
 npm run typecheck && npm test
+npx playwright install chromium && npm run test:e2e   # the page in a phone's browser (tests/e2e, a hand-made list)
+npm run build      # what the phone downloads, into dist/client (dev, test and deploy run it too)
 npm run dev        # then, in another terminal:
 curl "http://127.0.0.1:8787/__scheduled?cron=0,20,40+13,14+*+*+*"   # a morning trigger, now
 curl http://127.0.0.1:8787/go/api/status                             # how far it got, its fetch log
@@ -76,8 +80,8 @@ same day again, delete `.wrangler/state`.
 ## Live
 
 Connected to Cloudflare on 1 November 2026: merging into `main` deploys it. The Worker
-`changle-events` (Workers Builds): root directory `/tools/events`, no build command, deploy command
-`npx wrangler deploy`, build watch paths `tools/events/*`, API token "suibian build token". Builds
+`changle-events` (Workers Builds): root directory `/tools/events`, no build command (`wrangler.jsonc`'s
+own `build.command` makes the phone's files first), deploy command `npx wrangler deploy`, build watch paths `tools/events/*`, API token "suibian build token". Builds
 for preview branches are off: `wrangler preview` (beta) would need a `previews` block in
 `wrangler.jsonc`, so every PR touching this folder got a failed check. A build that fails for no
 reason in the code (4 December 2026: #1303's ran 31 minutes, then failed, with no log on GitHub; the
