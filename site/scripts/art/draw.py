@@ -26,6 +26,8 @@ import wishjar
 ALL.update(PARTY)
 
 OUT, ART = os.path.join(HERE, "out"), os.path.join(HERE, "../../public/art/v1")
+# drawn again after they were live: phones keep a picture for a year, so these went into a new folder (REDRAWN in src/lib/art.ts)
+AGAIN = dict(freeze="v2")
 MOODS = dict(
     idle=dict(arms="none"), blink=dict(arms="none", mood="blink"), left=dict(arms="none", look=(-1.4, 0.1)), right=dict(arms="none", look=(1.4, 0.1)),
     wave=dict(arms="wave", mood="happy"), cheer=dict(arms="cheer", mood="happy"), dizzy=dict(arms="sway", mood="dizzy"), wow=dict(arms="cheer", mood="wow"),
@@ -44,7 +46,7 @@ def webp(png, name, size, quality=76):
     if draft: return
     im = Image.open(png).convert("RGBA")
     if im.width != size: im = im.resize((size, round(im.height * size / im.width)), Image.LANCZOS)
-    path = os.path.join(ART, name + ".webp"); os.makedirs(os.path.dirname(path), exist_ok=True)
+    path = os.path.join(os.path.dirname(ART), AGAIN.get(os.path.basename(name), "v1"), name + ".webp"); os.makedirs(os.path.dirname(path), exist_ok=True)
     im.save(path, "WEBP", quality=quality, alpha_quality=82, method=6)
 
 

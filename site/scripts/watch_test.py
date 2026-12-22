@@ -612,8 +612,8 @@ def t_drama(t):
         else:
             time.sleep(0.3)
     ok(t.wait_phase("end"), "drama: three acts, the curtain call")
-    ok(until(lambda: t.tv.locator(".tvx-podium .tvx-place").count() == 3, 120000, 500), "drama: the awards, then the podium")
-    t.tv.wait_for_timeout(1500)
+    ok(until(lambda: t.tv.locator(".dm-bows .dm-bow").count() == 3, 120000, 500), "drama: the awards, then the bows")
+    t.tv.wait_for_timeout(2600)
     shot(t.screens, "dm-08-finale")
     t.end()
 
