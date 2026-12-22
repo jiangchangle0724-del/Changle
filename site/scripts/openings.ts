@@ -65,7 +65,15 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
       <script>${js}</script>
     </div>`;
 
-  const slow = (where: string) => `setTimeout(function () { say("${where}", "网有点慢，马上就好", "Slow connection, nearly there"); }, 3000);`;
+  // (once the picture has gone, these change nothing that anyone sees)
+  const slow = (where: string) => `setTimeout(function () { say("${where}", "网有点慢，马上就好", "Slow connection, nearly there"); }, 3000);
+          setTimeout(function () {
+            if (!shell.isConnected) return;
+            say("${where}", "还没连上，点一下屏幕再试", "Not getting through. Tap to try again");
+            var again = function () { if (shell.isConnected) location.reload(); };
+            shell.onclick = again;
+            addEventListener("keydown", again);
+          }, 15000);`;
   const tableScript = script(String.raw`/^\/t\/([a-z0-9]{4})$/i`, ".screen > *", `say(".pick-name", "正在入座", "Sitting down");
           ${slow(".pick-line")}`);
   // (the stage is 1600 by 900 and scaled to the screen: src/tv/Frame.tsx)

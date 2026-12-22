@@ -48,3 +48,18 @@ for (const { path, file, parts, says } of pages)
       for (const part of parts) for (const i of [0, 1, 2, 3]) expect(Math.abs(first.boxes[part]![i] - app.boxes[part]![i]), `${part}: ${first.boxes[part]} and ${app.boxes[part]}`).toBeLessThanOrEqual(1);
       expect(first.wide || app.wide, 'no wider than the screen').toBe(false);
     });
+
+for (const { path, file } of pages)
+  test(`${path}: when the site's script never comes, a tap tries again`, async ({ page }) => {
+    let opened = 0;
+    await page.clock.install();
+    await page.route(url => url.pathname === path, route => { opened++; return route.fulfill({ path: file, contentType: 'text/html' }); });
+    await page.route(/\/assets\/index-[^/]+\.js$/, route => route.abort());
+    await page.goto(path);
+    await page.clock.fastForward(4_000);
+    await expect(page.locator('#shell')).toContainText('网有点慢');
+    await page.clock.fastForward(12_000);
+    await expect(page.locator('#shell')).toContainText('点一下屏幕再试');
+    await page.mouse.click(180, 400);
+    await expect.poll(() => opened).toBe(2);
+  });
