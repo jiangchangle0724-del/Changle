@@ -843,6 +843,26 @@
   box-shadow: 0 0 9px color-mix(in oklab, var(--eu-side) 80%, transparent);
 }
 
+/* a short phone: the heads under the scores come up to the lamps, so these go beside the numbers */
+.is-low > .eu-score {
+  grid-template: "name name" "n lamps" / auto auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.is-low > .eu-score.is-them {
+  grid-template-areas: "name name" "lamps n";
+}
+.is-low > .eu-score .eu-score-name {
+  grid-area: name;
+}
+.is-low > .eu-score b {
+  grid-area: n;
+}
+.is-low > .eu-score .eu-score-lamps {
+  grid-area: lamps;
+  margin-top: 0;
+}
+
 /* ---------- what to do, and what your partner would do ---------- */
 .eu-ask {
   position: absolute;
@@ -1598,12 +1618,50 @@
 }
 .eu-ranks-sheet ul {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
   gap: 5px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.eu-ranks-all,
+.eu-ranks-last {
+  grid-template-columns: repeat(7, 1fr);
   container-type: inline-size;
+}
+/* under the seven, on the same seven columns: what everyone played last, and who took it */
+.eu-ranks-last {
+  display: grid;
+  gap: 5px;
+  margin-top: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+.eu-ranks-last.is-us {
+  --eu-side: var(--eu-us);
+}
+.eu-ranks-last.is-them {
+  --eu-side: var(--eu-them);
+}
+.eu-ranks-last p {
+  grid-area: 1 / 1 / 2 / 4;
+  align-self: center;
+  margin: 0 0 1.3em;
+  text-align: left;
+}
+.eu-ranks-last b {
+  display: block;
+  color: var(--eu-side);
+  font-size: var(--text-xs);
+}
+.eu-ranks-last small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eu-ranks-sheet .is-won small {
+  color: var(--eu-side);
+}
+.eu-ranks-sheet .is-won .ec-still {
+  box-shadow: 0 0 0 0.05em var(--eu-side), 0 0 0.3em color-mix(in oklab, var(--eu-side) 70%, transparent);
 }
 .eu-ranks-sheet li {
   display: grid;

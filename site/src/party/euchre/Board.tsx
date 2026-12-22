@@ -16,7 +16,7 @@ import { Ranks } from "./Ranks";
 import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf, sceneOf, seatOf, socketOf, TURN_AT, wonPose, type Sprite } from "./scene";
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
-import { besideRail, EYE, layoutOf, TRICK, type Layout, type Rel } from "./space";
+import { besideRail, EYE, layoutOf, scoreAt, TRICK, type Layout, type Rel } from "./space";
 import { callOut, chatter, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Chat, type Lang } from "./words";
 import "../../ui/base.css";
 import "./euchre.css";
@@ -540,8 +540,8 @@ export function Table({
 
   const cards = v.hand.filter((c) => c !== pending);
   const trumpShown = v.trump;
-  // while hearts are only on offer, the hand shows what they'd be worth
-  const wouldBe = v.trump ?? (v.phase === "bid1" && v.upcard && up ? (v.upcard.slice(-1) as ESuit) : v.phase === "setup" ? "H" : null);
+  // while hearts are only on offer, the hand shows what they'd be worth; later, what the suit my partner would name is
+  const wouldBe = v.trump ?? (v.phase === "bid1" && v.upcard && up ? (v.upcard.slice(-1) as ESuit) : v.phase === "setup" ? "H" : advice?.move.t === "call" ? advice.move.suit : null);
   const solo = bidding && alone ? (zh ? "单干：队友歇着，五墩全拿得 4 分" : "Alone: your partner sits out. All five tricks score 4.") : null;
   const ask = myTurn ? `${solo ?? askOf(v, lang, who(v.dealer).name)}${flick ? (zh ? "。点一下，或往上一甩" : ". Tap it, or flick it up") : ""}` : sitting && v.phase === "play" ? (zh ? "队友单干，你歇一手" : "Your partner goes alone. Sit back.") : over && ended && !next && waiting ? waiting : "";
   // (what it said stays on it while it fades)
@@ -550,6 +550,7 @@ export function Table({
   const news = useNews(v, who, lang, up);
   const end = ended && v.result ? { ...handEnd(v.result, us, (t) => sides[t === us ? 0 : 1], v.maker === null ? "" : who(v.maker).name, me === null, lang), points: `${sides[v.result.team === us ? 0 : 1]} +${v.result.points}`, tone: (me === null ? "plain" : v.result.team === us ? "good" : "bad") as "good" | "bad" | "plain", big: v.result.points > 1 } : null;
   const cls = `${tv ? "is-tv" : ""} ${L?.wide ? "is-wide" : ""}`;
+  const score = L && scoreAt(L);
 
   return (
     <div className={`eu ${cls}`} ref={anchor} data-phase={v.phase}>
@@ -569,7 +570,7 @@ export function Table({
         )}
         </div>
       </div>
-      <div className={`eu-front ${cls}`} ref={front} onScroll={(e) => (e.currentTarget.scrollTop = 0)} style={{ ["--eu-top" as string]: `${L?.top ?? 0}px`, ["--eu-edge" as string]: `${L ? (tv ? 48 : Math.max(16, L.cx - Math.max(L.R * 1.7, 272))) : 16}px` } as CSSProperties}>
+      <div className={`eu-front ${cls}`} ref={front} onScroll={(e) => (e.currentTarget.scrollTop = 0)} style={{ ["--eu-top" as string]: `${L?.top ?? 0}px`, ["--eu-edge" as string]: `${score?.edge ?? 16}px` } as CSSProperties}>
         {onHurry && <button type="button" className="eu-hurry" tabIndex={-1} aria-label={zh ? "快一点" : "Hurry up"} onClick={() => (over ? ended : up && !named) && onHurry()} />}
         {L && (
           <>
@@ -604,7 +605,7 @@ export function Table({
               );
             })}
             {live && (
-              <div ref={boards}>
+              <div ref={boards} className={score?.low ? "is-low" : undefined}>
                 <Score side="us" label={sides[0]} n={v.score[us]} target={v.target} lit={lit[us]} />
                 <Score side="them" label={sides[1]} n={v.score[1 - us]} target={v.target} lit={lit[1 - us]} />
               </div>
@@ -625,7 +626,7 @@ export function Table({
                 </button>
               </Row>
             )}
-            {me !== null && v.trump && !named && !over && <Ranks v={v} L={L} lang={lang} />}
+            {me !== null && v.trump && !named && !over && <Ranks v={v} L={L} lang={lang} who={who} us={us} />}
             {corner && (
               <div className="eu-corner" style={L.wide ? { right: 16, bottom: L.h - L.dock.top + 10 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
                 {corner}
