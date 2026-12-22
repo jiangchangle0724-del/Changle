@@ -4,9 +4,9 @@ import type { Lang } from "../../i18n";
 import { ART, art } from "../../lib/art";
 import { trackShare } from "../../lib/track";
 import { fitName, recapDate } from "../../games/recapPoster";
-import { SEAT_COLORS } from "../../shared/looks";
+import { SEAT_COLORS, TUCKED } from "../../shared/looks";
 import type { NightPerson, NightView } from "../../shared/protocol";
-import { FACE, TUCKED, type Mood } from "./Guest";
+import { FACE, type Mood } from "./Guest";
 import { seating, type Place } from "./layout";
 import { nightAwards, nightLength, served } from "./nightAwards";
 

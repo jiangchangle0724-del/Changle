@@ -188,8 +188,9 @@ def t_truth(host, everyone):
         until(lambda: all(g.locator(".td-picks").count() for g in everyone), 12000)
         time.sleep(0.6)
         v = view(host)
-        angles = {round(TD.angle(g)) % 360 for g in everyone}
-        ok(len(angles) == 1, f"[truth] the bottle points the same way on every phone {angles}")
+        # (every phone has whoever holds it at the bottom: the same person, not the same direction)
+        at = {TD.seats(g)[TD.points_at(g)] for g in everyone}
+        ok(len(at) == 1, f"[truth] the bottle points at the same person on every phone {at}")
         chosen = by_pid(everyone, v["chosen"])
         ok(TD.may_pick(chosen), f"[truth] only the chosen phone gets the choice ({chosen._name})")
         others_have = [g._name for g in everyone if g is not chosen and TD.may_pick(g)]

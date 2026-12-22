@@ -1235,6 +1235,12 @@ export type RoomView = {
   game: GameView | null;
   /** which game is on, even when this view leaves its details out (a big screen) */
   playing: GameId | null;
+  /**
+   * The host has put everyone where they really sit: `seats` (without those just watching) goes round
+   * the real table, clockwise as seen from above, so the next one is on each player's left. Gone as soon
+   * as someone new sits down, until the host has put them in their place too.
+   */
+  placed?: boolean;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
   /** the evening so far; in the lobby only, and only once a game has been finished */
@@ -1273,6 +1279,8 @@ export type Action =
   | { a: "want"; game: GameId | null }
   /** 拍一拍: tap someone on the head */
   | { a: "poke"; pid: string }
+  /** the host: this is how the players really sit, clockwise as seen from above (every one of them; RoomView.placed) */
+  | { a: "sit"; order: string[] }
   /** the host turning the lazy Susan, a few times a second while it moves (RoomEvent "turn") */
   | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }

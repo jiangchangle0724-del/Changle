@@ -1,5 +1,7 @@
 import { useState, type CSSProperties } from "react";
+import { art } from "../lib/art";
 import { AV_COLORS } from "../lib/people";
+import { TUCKED, type Hat } from "../shared/looks";
 
 /**
  * 骰子团子 at this table: everyone's own, in the color they have all evening (lib/people.ts), a toy like the
@@ -33,31 +35,50 @@ export const bodyOf = (color: string | undefined, pose: Pose) => {
   return i === -1 ? undefined : `/art/v1/truth/${i}-${pose}.webp`;
 };
 
+/** What they put on in the lobby (shared/looks.ts), and the host's crown. */
+export type Wear = { hat?: Hat | null; crown?: boolean };
+type Worn = Hat | "crown";
+export const wornBy = (w: Wear | undefined): Worn[] => {
+  const hat = w?.hat && !(w.crown && TUCKED.includes(w.hat)) ? w.hat : null;
+  return [...(hat ? [hat] : []), ...(w?.crown ? (["crown"] as const) : [])];
+};
+/** (the lobby's own pictures: the same toy under the same light, so they fit this one too) */
+export const hatArt = (name: Worn) => art("guest", `hat-${name}`);
+/** How far each reaches over their own box, in their size: a name over their head goes that much higher. */
+const RISE: Partial<Record<Worn, number>> = { party: 0.29, bunny: 0.23, crown: 0.22, santa: 0.21, chef: 0.19, beanie: 0.16, halo: 0.14, sprout: 0.1, ram: 0.06, horns: 0.03 };
+export const capOf = (w: Wear | undefined) => Math.max(0, ...wornBy(w).map((name) => RISE[name] ?? 0));
+
 /** Pictures asked for, held so the phone keeps them at hand; and those that have come. */
 const held = new Map<string, HTMLImageElement>();
 const here = new Set<string>();
 
 /** Everyone's pictures, before a face is needed: the bodies at rest first, they're what the table shows. */
-export function bringDumplings(colors: readonly (string | undefined)[]) {
+export function bringDumplings(who: readonly { color?: string; wear?: Wear }[]) {
+  const bring = (src: string | undefined) => {
+    if (!src || held.has(src)) return;
+    const im = new Image();
+    im.onload = () => here.add(src);
+    im.src = src;
+    held.set(src, im);
+  };
   for (const pose of POSES)
-    for (const color of colors) {
-      const src = bodyOf(color, pose);
-      if (!src || held.has(src)) continue;
-      const im = new Image();
-      im.onload = () => here.add(src);
-      im.src = src;
-      held.set(src, im);
+    for (const { color, wear } of who) {
+      bring(bodyOf(color, pose));
+      for (const name of wornBy(wear)) bring(hatArt(name));
     }
 }
 
-export function Dumpling({ color, face, className = "" }: { color?: string; face?: Face; className?: string }) {
+export function Dumpling({ color, face, wear, className = "" }: { color?: string; face?: Face; wear?: Wear; className?: string }) {
   const [, again] = useState(0);
+  const worn = wornBy(wear);
   const bodies = POSES.map((pose) => ({ pose, src: bodyOf(color, pose) }));
   const got = bodies.map(({ src }) => !!src && here.has(src));
   return (
     <span
       className={`td-doll ${className}`}
       data-face={face}
+      // (behind them nobody sees their eyes: the mouth says it all)
+      data-shades={worn.includes("shades") ? "" : undefined}
       // (until its picture is here, and where one never comes: the body drawn flat)
       data-body={got.every(Boolean) ? "all" : got[0] ? "rest" : undefined}
       aria-hidden="true"
@@ -120,6 +141,9 @@ export function Dumpling({ color, face, className = "" }: { color?: string; face
           <circle cx="45" cy="16.2" r="0.9" className="dp-glint" />
         </g>
       </svg>
+      {worn.map((name) => (
+        <img key={name} src={hatArt(name)} className="dp-hat" data-hat={name} alt="" draggable={false} decoding="sync" />
+      ))}
     </span>
   );
 }

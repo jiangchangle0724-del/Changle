@@ -10,7 +10,7 @@ import QRCode from "qrcode";
 import type { Heat } from "../data/truthDare";
 import type { Lang } from "../i18n";
 import { fitName, recapDate, recapLink } from "./recapPoster";
-import { bodyOf, FACE } from "./TruthDumpling";
+import { bodyOf, capOf, FACE, hatArt, wornBy, type Wear } from "./TruthDumpling";
 import { breakLines, fitLines, marked, phrasesOf } from "./truthRules";
 
 export type Photo = CanvasImageSource & { width: number; height: number };
@@ -21,6 +21,8 @@ export type Shot = {
   words: string;
   /** whoever the bottle picked: their color, and their name where friends will see it */
   color: string;
+  /** ...what they have on (online) */
+  wear?: Wear;
   name?: string;
   /** how it went, once it's over */
   how?: "done" | "paid";
@@ -260,18 +262,28 @@ function words(c: Pen, s: Shot, b: { x: number; y: number; w: number; h: number 
   });
 }
 
-/** Whoever it picked, looking out over the card's edge (at `edge`), `size` across with their left at `x` (the arms reach past it). */
-async function person(c: Pen, s: Shot, x: number, edge: number, across: number, p: Palette) {
+/**
+ * Whoever it picked, looking out over the card's edge (at `edge`), `across` wide with their left at `left`
+ * (the arms reach past it), in what they have on. `low`: the picture ends at the top (a tall hat makes
+ * them smaller there).
+ */
+async function person(c: Pen, s: Shot, left: number, edge: number, across: number, p: Palette, low = false) {
   const pays = s.how === "paid";
   const sips = pays && !s.dry;
   const body = bodyOf(s.color, s.how === "done" ? "up" : "wow");
-  const pic = await load(sips ? body?.replace("-wow", "-sip") : body);
+  const [pic, ...hats] = await Promise.all([load(sips ? body?.replace("-wow", "-sip") : body), ...wornBy(s.wear).map((name) => load(hatArt(name)))]);
   if (!pic) return;
   // (a mug has to be seen as well: a little smaller then, and further up)
-  const size = across * (sips ? 0.93 : 1);
-  const y = edge - size * (sips ? 0.945 : 0.84);
+  const over = sips ? 0.945 : 0.84;
+  const cap = capOf(s.wear);
+  const size = Math.min(across * (sips ? 0.93 : 1), low && cap ? (edge - 16) / (over + cap) : Infinity);
+  const x = left + (across * (sips ? 0.93 : 1) - size) / 2;
+  const y = edge - size * over;
   c.drawImage(pic, x - size * 0.2143, y - size * 0.255, size * 1.4286, size * 1.4286);
-  if (sips) return;
+  const cool = wornBy(s.wear).includes("shades");
+  /** (their hat goes on last, over the face: TruthDare.css .dp-hat; a mug and shades don't go together) */
+  const dress = () => hats.forEach((hat) => hat && c.drawImage(hat, x - size * 0.212, y - size * 0.389, size * 1.4286, size * 1.4286));
+  if (sips) return cool ? undefined : dress();
   c.save();
   c.translate(x, y);
   c.scale(size / 56, size / 56);
@@ -289,17 +301,19 @@ async function person(c: Pen, s: Shot, x: number, edge: number, across: number, 
     c.fill(new Path2D(d));
   };
   if (s.how === "done") {
-    c.stroke(new Path2D(FACE.glad));
+    if (!cool) c.stroke(new Path2D(FACE.glad));
     fill(FACE.grin, p.night);
     fill(FACE.tongue, p.coral);
   } else if (pays) {
-    c.stroke(new Path2D(FACE.ouch));
+    if (!cool) c.stroke(new Path2D(FACE.ouch));
     c.stroke(new Path2D(FACE.wobble));
   } else {
-    for (const [at, eye] of [
-      [18, 18.6],
-      [38, 38.4],
-    ]) {
+    for (const [at, eye] of cool
+      ? []
+      : [
+          [18, 18.6],
+          [38, 38.4],
+        ]) {
       dot(at, 33.2, 6, p.paper);
       // (looking at the bottle that did it)
       dot(eye + 1.2, 32.6, 2.9, p.night);
@@ -308,6 +322,7 @@ async function person(c: Pen, s: Shot, x: number, edge: number, across: number, 
     c.stroke(new Path2D(FACE.wobble));
   }
   c.restore();
+  dress();
 }
 
 /** How it went, stamped on by its right end: the same stamp the card shows as it's thrown (.td-stamp). */
@@ -371,7 +386,7 @@ async function onTheTable(c: Pen, s: Shot, p: Palette) {
   c.fillRect(0, 0, W, H);
   if (stage) c.drawImage(stage, 0, 0, W, H);
   else oval(c, W / 2, H * 0.42, W * 0.9, H * 0.6, k, 0.4, 1, { x: 0, y: 0, w: W, h: H, r: 0 });
-  await person(c, s, 122, CARD.y, 288, p);
+  await person(c, s, 122, CARD.y, 288, p, true);
   stock(c, CARD, k, p);
   head(c, s, CARD.x + 56, CARD.x + CARD.w - 50, CARD.y + 84, 1, p);
   const low = s.how ? 96 : 56;

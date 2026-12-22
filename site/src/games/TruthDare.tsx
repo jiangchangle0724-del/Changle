@@ -36,7 +36,7 @@ import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
 import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
 import { truthSfx } from "./truthSound";
-import { freshFirst, keepHues, markSeen, readOwn, readSeating, seatPeople, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
+import { freshFirst, keepHues, markSeen, meant, meantSays, readOwn, readSeating, seatedTonight, seatPeople, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
 import "./TruthDare.css";
 
 type Phase = "spin" | "choose" | "card";
@@ -162,6 +162,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const [peopleOpen, setPeopleOpen] = useState(false);
   /** people are being put where they really sit */
   const [arranging, setArranging] = useState(false);
+  /** ...and that was tonight: another evening the same people sit somewhere else */
+  const [seatedNow, setSeatedNow] = useState(() => seatedTonight());
   /** ...as soon as this round is over */
   const [wantSeats, setWantSeats] = useState(false);
   /** 悄悄话: they've had a look at it, then covered it and said a name */
@@ -341,6 +343,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     const now = players.map((p) => p.id);
     setSeating(now);
     writeSeating(now);
+    setSeatedNow(true);
     setArranging(false);
   };
   // the phone's back: done arranging, not out of the game
@@ -353,6 +356,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       [order[a], order[b]] = [order[b], order[a]];
       setSeating(order);
       writeSeating(order);
+      setSeatedNow(true);
       if (sound) truthSfx.poke(b);
     },
   };
@@ -562,8 +566,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const landings = Object.values(picked).reduce((n, x) => n + x, 0);
   const spinner = players.find((p) => p.id === last);
   const extra = ownLeft.length + ai.waiting;
-  /** they know how to spin now: once, a word about the seats (nobody has arranged them on this phone) */
-  const askSeats = phase === "spin" && !table.spinning && landings > 0 && landings < 5 && !seating && players.length > 2;
+  /** they know how to spin now: once an evening, a word about the seats (nobody has arranged them tonight) */
+  const askSeats = phase === "spin" && !table.spinning && landings > 0 && landings < 5 && !(seating && seatedNow) && players.length > 2;
+  /** everyone has a seat they were put in tonight (with two there's nothing to put right) */
+  const realSeats = players.length === 2 || (seatedNow && players.every((p) => seating?.includes(p.id)));
   const hotter = phase === "spin" && !table.spinning && !family && heat < 3 && warm >= WARM && warm < WARM + 2 ? ((heat + 1) as Heat) : null;
   const seats = useMemo(() => players.map((p) => ({ id: p.id, name: p.name, color: personColor(hue[p.id]), dots: tally[p.id]?.p })), [players, hue, tally]);
   const showing = phase !== "spin" && up && !!who;
@@ -584,6 +590,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   useKeyFocus(whole, `${phase}-${showing}-${drawn}-${asked}-${flipping}-${table.spinning}`);
   const doneWord = kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做到了" : "Done it";
   const picture = phase === "card" ? cardNow() : null;
+  /** 左边的人, 对面的人…: who that is */
+  const whom = phase === "card" && kind !== "secret" && words && realSeats ? meant(words.zh, players, who?.id) : null;
 
   // each moment's buttons, always at the bottom by the thumb (the main one on the right)
   const buttons =
@@ -802,6 +810,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                     {picture && shot.onCard(picture)}
                   </span>
                 }
+                who={whom && { faces: whom.who.map((p) => <Dumpling color={colorOf(p.id)} />), says: meantSays(whom, zh) }}
                 note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(SAY_NO) : undefined}
                 foot={seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
               >

@@ -43,6 +43,8 @@ export type RoomData = {
   banned: string[];
   penalty: string;
   front: number;
+  /** who the host has put where they really sit (RoomView.placed) */
+  placed?: string[];
   game: { id: GameId; s: unknown } | null;
   timers: TimerData[];
   pens: PenRecord[];
@@ -233,6 +235,8 @@ export class RoomEngine {
       seat.c = freeColor(this.colorsBut(pid), intIn(look?.c, 0, 14) ?? who?.ac ?? seedColor(pid));
       if (isHat(look?.h)) seat.h = look.h;
       d.seats.push(seat);
+      // (someone who left and sits down again may have taken another chair)
+      if (d.placed) d.placed = d.placed.filter((id) => id !== pid);
       this.event({ k: "join", pid });
       const g = this.gameDef();
       if (g && d.game) g.def.join?.(d.game.s, pid, this.api());
@@ -526,6 +530,19 @@ export class RoomEngine {
         this.event({ k: "poke", by: pid, pid: a.pid });
         return;
       }
+      case "sit": {
+        // everyone where they really sit, for this game and those after it: the seats are put in that
+        // order, and turns, rings and rounds all go by it. Never under a game that isn't ready for it
+        const list: unknown[] = Array.isArray(a.order) ? a.order : [];
+        const here = this.players();
+        if (!host || list.length !== here.length || !here.every((s) => list.includes(s.id))) return;
+        if (d.game && !this.gameDef()?.def.reseat?.(d.game.s)) return;
+        const order = here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q));
+        d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
+        d.placed = order;
+        this.out.changed = true;
+        return;
+      }
       case "turn": {
         // the host's hand on the table: passed on as it comes, nothing kept
         const f = num(a.f, -1, 1);
@@ -754,6 +771,7 @@ export class RoomEngine {
       })),
       penalty: d.penalty,
       front: d.front,
+      ...(d.placed && this.players().every((s) => d.placed!.includes(s.id)) ? { placed: true } : {}),
       game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
