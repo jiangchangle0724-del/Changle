@@ -4,6 +4,18 @@
 
 export const BASE = "/trip";
 
+/** What each folder of files (and each script loaded later) holds, as a short mark: it goes into their
+ * addresses, so a browser can keep a file without asking again, and a changed one is fetched. (The build
+ * writes them, scripts/build.mjs; a test or a single-file page has none.) */
+declare const __FILES__: Record<string, string>;
+const MARKS: Record<string, string> = typeof __FILES__ === "undefined" ? {} : __FILES__;
+
+/** The address of one of the game's files: `file("3d/click.glb")`, `file("world3d.js")`. */
+export function file(path: string): string {
+  const mark = MARKS[path.split("/")[0]];
+  return `${BASE}/${path}${mark ? `?v=${mark}` : ""}`;
+}
+
 /** On changle.ca itself (not a computer running the game on its own for development or tests). */
 export const onChangle = () => typeof location !== "undefined" && /(^|\.)changle\.ca$/.test(location.hostname);
 
@@ -28,8 +40,9 @@ export function tableFrom(view: { table?: string | null } | null | undefined): s
 /** The changle.ca table's page: a phone's seat there, or the big screen's. */
 export const tableUrl = (table: string, screen = false) => (screen ? `/tv/${table}` : `/#/r/${table}`);
 
-/** The link that brings someone new to this game: the table on changle.ca when there is one. */
-export const joinUrl = (code: string, table: string | null) => (table ? `${location.origin}/#/r/${table}` : `${location.origin}${BASE}/r/${code}`);
+/** The link that brings someone new to this game: the table on changle.ca when there is one. (`from`: how
+ * it reached them, a code scanned or a link sent, for the site's own count of what brings people.) */
+export const joinUrl = (code: string, table: string | null, from: "qr" | "friend") => `${location.origin}${table ? `/t/${table}` : `${BASE}/r/${code}`}?from=${from}`;
 
 /**
  * Go back to the changle.ca table. `over` tells the table this game has ended, so the host's phone

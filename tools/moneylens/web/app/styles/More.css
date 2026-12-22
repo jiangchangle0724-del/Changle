@@ -43,6 +43,31 @@
   background: var(--color-raised);
   color: var(--color-text);
 }
+.more-list .nav-icon .glyph { width: 22px; height: 22px; }
+.more-list .is-danger { color: var(--danger-ink); }
+.more-list .is-danger .nav-icon { color: var(--danger-ink); background: color-mix(in oklab, var(--danger-ink) 10%, var(--color-paper)); }
+/* signing out: the button is App's own (it says when it did not work); here the whole row is its to press */
+.more-out {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: calc(var(--tap-crowded) + var(--space-4));
+}
+.more-out .link-btn {
+  flex: 1;
+  align-self: center;
+  min-height: var(--tap-crowded);
+  padding: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+}
+.more-out .link-btn::after { content: ""; position: absolute; inset: 0; }
+.more-out .note { flex-basis: 100%; margin-bottom: var(--space-3); }
 .nav-text {
   display: grid;
   flex: 1;
@@ -63,10 +88,4 @@
 .nav-on svg {
   width: var(--space-4);
   height: var(--space-4);
-}
-.more-ways {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
 }

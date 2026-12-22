@@ -17,8 +17,7 @@ import { homeOf, type HomeAccount } from "./home";
 import { wholeMove } from "./insightBasics";
 import { insightsOf } from "./insights";
 import { aheadOf, type Due, type Left } from "./left";
-import { bookOf } from "./ledger";
-import { monthBefore, movedOf, standingOf, type Standing } from "./month";
+import { movedOf, standingOf, type Standing } from "./month";
 import { onceFor } from "./once";
 import { lineMerchant } from "./overview";
 import { inCategories, queryIndex, queryLines } from "./query";
@@ -651,28 +650,6 @@ export function ideasOf(store: Store, today: Day): { idea: Idea; merchant?: stri
     out.push({ idea: "subscriptions" }, { idea: "largest" }, { idea: "often" });
     return out.slice(0, 6);
   });
-}
-
-/** Localized names for the sheet's templates. Rank within the busiest currency, never by adding currencies. */
-export function suggestionData(store: Store, today: Day, lang: "zh" | "en") {
-  const index = ledger(store, today);
-  const lines = amounts(index.rows, index, { income: false, out: [] });
-  const primary = [...group(lines, (l) => l.currency).values()].sort((a, b) => b.length - a.length)[0] ?? [];
-  const previous = monthBefore(monthOf(today)), categories = bookOf(store).categories;
-  const totals = summarize(index.rows.filter((r) => monthOf(r.txn.posted) === previous)
-    .map(({ txn, account, classified }) => ({ ...txn, currency: account.currency, category: classified.category })), (id) => index.kinds.get(id));
-  const last = (primary[0] && totals[primary[0].currency]) ?? Object.values(totals)[0];
-  const category = categories.filter((c) => c.kind === "expense" && (last?.byCategory[c.id] ?? 0) > 0)
-    .sort((a, b) => last!.byCategory[b.id]! - last!.byCategory[a.id]!)[0]?.[lang] ?? "";
-  // Never offer a name that would be understood as something else: a shop called "November" is a time here.
-  const usable = (s: string): boolean => {
-    if (!s || s.length > 48 || /^\d+$/.test(s)) return false;
-    const { parts } = read(s, store, today);
-    return parts.length === 1 && parts[0]!.kind === "merchant" && parts[0]!.text === s;
-  };
-  const merchant = merchants(primary).find((b) => b.value > 0 && usable(b.label))?.label ?? "";
-  const subscription = active(primary, today).sort((a, b) => b.yearly - a.yearly).find((r) => usable(r.merchant))?.merchant ?? "";
-  return { category, merchant, subscription };
 }
 
 /** Adjacent pairs work for unspaced Chinese and small spelling mistakes in names.

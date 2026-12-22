@@ -46,7 +46,7 @@ How it looks, where the art comes from and what a design change has to keep: [DE
 | --- | --- |
 | `src/engine` | The rules of a round: the crowd, movement, punches, tags, the tagged player slipping away, the round's penalty. Pure, shared by the server, the tests and the browser. |
 | `src/room` | One game room: who's in it, the host, the lobby (votes, the penalty switch), the round, the result, and what each phone or big screen is shown (never who is a player). No networking inside. |
-| `src/server` | The Cloudflare Worker. Each room is one Durable Object that moves the crowd 20 times a second during a round. |
+| `src/server` | The Cloudflare Worker. Each room is one Durable Object that moves the crowd 20 times a second during a round. In the lobby it only passes the warm-up's sticks and punches on to the big screen, whose page walks that crowd itself (`src/client/playground.ts`). |
 | `src/client` | The pages: phone screens, the big screen, practice, credits; Chinese and English. |
 | `src/client/art` | The art: the crowd (sculpted by `tools/people`), the four places (built by `tools/places`), the lobby's pictures and the announcer's lines. Ask for a file with `art("name")` (`base.ts`): its address changes with the file, and phones keep it for a year. See DESIGN.md. |
 | `tools/places` | The scripts that build the four places: `python3 tools/places/build_places.py` (half a minute), then `node tools/places/pictures.mjs` for the lobby's pictures. |
