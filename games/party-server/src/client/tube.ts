@@ -11,6 +11,7 @@
 // the speaker's time minus the video's; the smallest of the last few seconds is the freshest), so
 // the room can move the dance's beat to where the song's really is (protocol.ts's songAt).
 import { pageClock } from "./common";
+import { VideoClock } from "../shared/videoclock";
 
 type YtPlayer = {
   playVideo(): void;
@@ -103,8 +104,6 @@ export type TubeStatus =
 const START_LEAD_MS = 150;
 /** Asked to play with sound and not playing after this long: it wants a tap. */
 const TAP_AFTER_MS = 2500;
-/** The measurements kept (ms of looking): the smallest one is the freshest. */
-const MEASURE_MS = 3000;
 /** The song fades out over this long when its dance is over (then stops). */
 const FADE_MS = 2500;
 const ENDED = 0;
@@ -124,7 +123,7 @@ export class Tube {
   /** when the video's 0:00 should be (speaker time); null: not asked to play */
   private goAt: number | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private seen: { local: number; zero: number }[] = [];
+  private clock = new VideoClock();
   private fast: ReturnType<typeof setInterval> | null = null;
   /** when (performance.now) it was last seen playing its song */
   private lastPlayed = 0;
@@ -144,7 +143,7 @@ export class Tube {
     this.video = videoId;
     this.goAt = null;
     this.clearTimer();
-    this.seen = [];
+    this.clock.reset();
     this.lastPlayed = 0;
     this.fadeFrom = null;
     if (this.p && this.live) {
@@ -201,7 +200,7 @@ export class Tube {
   stop() {
     this.goAt = null;
     this.clearTimer();
-    this.seen = [];
+    this.clock.reset();
     this.lastPlayed = 0;
     this.fadeFrom = null;
     if (!this.p || !this.live || !this.video) return;
@@ -244,7 +243,7 @@ export class Tube {
     this.p.pauseVideo();
     this.clearTimer();
     this.goAt = null;
-    this.seen = [];
+    this.clock.reset();
     this.go("paused", "ready");
   }
 
@@ -273,11 +272,7 @@ export class Tube {
    * `spanMs` of measuring (a second and a half; less to start a dance held for its video again).
    */
   zero(spanMs = 1500): number | null {
-    if (this.status !== "playing" || this.seen.length < 2) return null;
-    if (this.seen[this.seen.length - 1]!.local - this.seen[0]!.local < spanMs) return null;
-    let z = Infinity;
-    for (const s of this.seen) z = Math.min(z, s.zero);
-    return z;
+    return this.status === "playing" ? this.clock.zero(spanMs) : null;
   }
 
   /** Look at the player (every 25 ms or so): get it ready, start it, measure it. */
@@ -331,7 +326,7 @@ export class Tube {
           break;
         }
         if (st === PLAYING && !p.isMuted()) {
-          this.seen = [];
+          this.clock.reset();
           this.armed = true;
           this.go("on", "playing");
         } else if (local - this.stepAt > TAP_AFTER_MS && this.status !== "tap") this.set("tap");
@@ -353,7 +348,7 @@ export class Tube {
         if (st === PLAYING) {
           this.lastPlayed = local;
           this.measure();
-        } else if (st === BUFFERING) this.seen = [];
+        } else if (st === BUFFERING) this.clock.reset();
         else if (st === PAUSED && this.goAt !== null) {
           // (paused by someone tapping the video, or by the phone: play on)
           p.playVideo();
@@ -362,21 +357,11 @@ export class Tube {
     }
   }
 
-  /**
-   * One look at the video's clock while it plays. The player's clock is a copy that YouTube's page
-   * refreshes a few times a second, so it's looked at every few milliseconds (a fresh copy is seen
-   * soon after it comes), and the earliest 0:00 of the last few seconds is the one that was fresh.
-   */
+  /** One look at the video's clock while it plays (every few milliseconds: shared/videoclock.ts). */
   private measure() {
     const p = this.p;
     if (!p || this.step !== "on" || p.getPlayerState() !== PLAYING) return;
-    const local = performance.now();
-    const zero = pageClock() - p.getCurrentTime() * 1000;
-    this.seen.push({ local, zero });
-    while (this.seen.length && local - this.seen[0]!.local > MEASURE_MS) this.seen.shift();
-    // (a jump: a stall or a seek. The old measurements are of another start)
-    const last = this.seen[this.seen.length - 2];
-    if (last && Math.abs(zero - last.zero) > 250) this.seen = [{ local, zero }];
+    this.clock.look(pageClock(), p.getCurrentTime());
   }
 
   /** Ask it to play at its moment, once it's held ready (or now, from cold, if the moment's here). */
