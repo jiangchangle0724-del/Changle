@@ -15,7 +15,8 @@ import { SeatFace } from "../../online/People";
 import { useCue, useRoom } from "../../online/RoomContext";
 import { usePlayers } from "../../online/players";
 import { HostButton, HostRow, useYourTurn, Waiting } from "../../online/games/common";
-import { isOwn, JUDGE_PROMPTS, MAX_PLAYERS, MIN_PLAYERS } from "../../shared/straightface/engine";
+import { isOwn, MAX_PLAYERS, MIN_PLAYERS } from "../../shared/straightface/engine";
+import { ASKS } from "../../data/straightfaceAsks";
 import { roundLines } from "../../shared/straightface/scoring";
 import type { Level, StraightFaceView } from "../../shared/straightface/types";
 import { usePenaltyText, useStore } from "../../store";
@@ -325,7 +326,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   } else if (phase === "explain" && t?.term) {
     const speaking = t.speakerId;
     const idx = speaking ? t.speakOrder.indexOf(speaking) : -1;
-    const asks = [0, 1, 2].map((i) => JUDGE_PROMPTS[(askSet * 3 + i) % JUDGE_PROMPTS.length]);
+    const asks = [0, 1, 2].map((i) => ASKS[(askSet * 3 + i) % ASKS.length]);
     const tagged = mine?.suspectId ?? null;
     body = (
       <div className="stack sf-stage">

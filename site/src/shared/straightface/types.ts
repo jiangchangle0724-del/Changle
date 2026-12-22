@@ -62,6 +62,8 @@ export interface GameOptions {
   mode: Mode;
   /** every player judges this many times; default 1 */
   roundsPerPlayer: number;
+  /** …but no more rounds than this in all (a big table's short game); 0 = no limit, the default */
+  maxRounds: number;
   /** 新手模式: bluffers see two seeds */
   bluffSeeds: boolean;
   /** non-judges bet on the honest player after the last explanation (4+ players) */

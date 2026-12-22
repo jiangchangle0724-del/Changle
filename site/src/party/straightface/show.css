@@ -17,13 +17,18 @@
   gap: var(--space-6);
   min-height: 64px;
   font-family: var(--font-display);
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.3;
   text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-.show-line[data-line="right"],
-.show-line[data-line="honest"] {
+/* (the verdict itself, bigger than what leads up to it) */
+.show-line:is([data-line="right"], [data-line="honest"], [data-line="wrong"]) {
+  font-size: var(--text-2xl);
+}
+.show-line:is([data-line="right"], [data-line="honest"]) {
   color: var(--color-warning);
 }
 .show-line[data-line="wrong"] {
@@ -36,7 +41,8 @@
   justify-content: center;
   gap: var(--space-6) var(--space-4);
   margin: 0;
-  padding: 0;
+  /* (room for a halo) */
+  padding: calc(var(--dw) * 0.2) 0 0;
   list-style: none;
 }
 /* how many across, and how big: two rows at most */
@@ -58,6 +64,8 @@
 .show-lift {
   position: relative;
   display: block;
+  /* it grows upwards: the name stays under it */
+  transform-origin: 50% 94%;
   transition: scale 420ms var(--ease-pop);
 }
 .show-book .dict {
@@ -84,9 +92,17 @@
 .show-book.is-true .show-name small {
   color: var(--color-warning);
 }
-/* the one the judge named wears a ring of light */
-.show-book.is-picked .dict-cover {
+/* the one the judge named: a ring of light round its cover, and the gavel by the name */
+.show-book.is-picked .dict-front {
   box-shadow: 0 0 0 3px var(--color-text), 0 0 26px color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+.show-gavel {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin: -5px 2px -5px 0;
+  rotate: 24deg;
+  vertical-align: middle;
 }
 .show-book.is-roll {
   z-index: 3;
@@ -100,9 +116,8 @@
 .show-book.is-true {
   z-index: 4;
 }
-.show:has(.is-roll) .show-book:not(.is-roll),
-.show.has-truth .show-book:not(.is-true) {
-  opacity: 0.5;
+.show:has(.is-roll) .show-book:not(.is-roll) {
+  opacity: 0.42;
 }
 .show-book {
   transition: opacity var(--dur-emphasis) var(--ease-out);
@@ -117,8 +132,8 @@
 /* who stands out of it: bigger than the page, like a pop-up book's */
 .show-pop {
   position: absolute;
-  inset: auto -21% -4% -21%;
-  width: 142%;
+  inset: auto -30% -6% -30%;
+  width: 160%;
   max-width: none;
   transform-origin: 50% 92%;
   pointer-events: none;
@@ -281,6 +296,9 @@
   .standings-delta {
     animation: standings-pop 420ms var(--ease-pop) backwards;
     animation-delay: calc(500ms + var(--i) * 70ms);
+  }
+  .standings.is-dealt .standings-delta {
+    animation-delay: 0ms;
   }
 }
 @keyframes standings-pop {

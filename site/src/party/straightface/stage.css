@@ -34,6 +34,11 @@
   height: calc(var(--ws) * 0.94);
   inset: calc(var(--ws) * 0.22) auto auto calc(var(--ws) * 0.03);
 }
+.is-winner > .worn-on {
+  width: calc(var(--ws) * 1.42);
+  height: calc(var(--ws) * 1.42);
+  inset: calc(var(--ws) * -0.86) auto auto calc(var(--ws) * -0.19);
+}
 .worn-tag {
   width: calc(var(--ws) * 0.56);
   height: calc(var(--ws) * 0.56);
@@ -112,8 +117,10 @@
 /* the seconds, in its gold ring */
 .lect-ring {
   position: absolute;
-  inset: 68.6% auto auto 50%;
+  inset: 68.3% auto auto 50%;
   display: grid;
+  /* (the clock is drawn bigger than this and scaled down, about the middle of the ring) */
+  grid-template: 100% / 100%;
   place-items: center;
   width: calc(var(--lw) * 0.245);
   height: calc(var(--lw) * 0.245);
@@ -347,6 +354,8 @@
   line-height: var(--leading-tight);
   text-align: center;
   text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .countin-stage {
   position: relative;
@@ -376,13 +385,17 @@
   text-shadow: 0 0 40px color-mix(in srgb, var(--gel) 80%, transparent);
   animation: countin-pop 260ms var(--ease-pop);
 }
+/* (a full-width ！ keeps to the left half of its square) */
+.countin-go:lang(zh) {
+  translate: 0.24em 0;
+}
 .countin-point {
   position: absolute;
   inset: 0;
   width: 42%;
   margin: auto;
   /* each comes in from its own side, finger first */
-  transform: rotate(var(--a)) translateY(min(58vw, 262px));
+  transform: translate(calc(var(--x) * min(53vw, 240px)), calc(var(--y) * min(56vw, 262px, 40svh))) rotate(var(--a));
 }
 .countin.is-go .countin-lead {
   opacity: 0;
@@ -396,7 +409,7 @@
 @keyframes countin-jab {
   from {
     opacity: 0;
-    transform: rotate(var(--a)) translateY(110vw);
+    transform: translate(calc(var(--x) * 110vw), calc(var(--y) * 110vw)) rotate(var(--a));
   }
 }
 .countin-foot {
@@ -424,8 +437,8 @@
 }
 .gavel-block {
   position: absolute;
-  inset: auto auto 18% 2%;
-  width: 52%;
+  inset: auto auto -7% 1%;
+  width: 58%;
 }
 .gavel-art {
   position: absolute;
@@ -436,8 +449,8 @@
 }
 .gavel-flash {
   position: absolute;
-  inset: 44% auto auto 4%;
-  width: 48%;
+  inset: 50% auto auto 2%;
+  width: 56%;
   aspect-ratio: 1;
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--color-paper), color-mix(in srgb, var(--color-warning) 60%, transparent) 40%, transparent);

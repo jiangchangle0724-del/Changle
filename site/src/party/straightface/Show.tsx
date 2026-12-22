@@ -10,10 +10,10 @@ import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
 import { running } from "../../shared/straightface/show";
 import { DictBook, useOpening } from "./Dictionary";
-import { useSay } from "./say";
+import { num, useSay } from "./say";
 import { cue } from "./sounds";
 import { S } from "./text";
-import { CAST } from "./things";
+import { CAST, THING } from "./things";
 import { Worn, type Who } from "./who";
 import "./show.css";
 
@@ -29,7 +29,7 @@ function ShowBook({ who, look, picked, i }: { who: Who; look: Look; picked: bool
   const open = look === "blank" || look === "true";
   useEffect(() => to(open ? 1 : 0), [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <li className={`show-book is-${look} ${picked ? "is-picked" : ""}`} style={vars({ "--i": i })}>
+    <li data-book={who.id} className={`show-book is-${look} ${picked ? "is-picked" : ""}`} style={vars({ "--i": i })}>
       {look === "true" && <span className="show-rays" aria-hidden="true" />}
       <span className="show-lift">
         <DictBook p={p} color={who.color} face={who.face(60)} title={who.name} fade>
@@ -48,7 +48,10 @@ function ShowBook({ who, look, picked, i }: { who: Who; look: Look; picked: bool
         )}
       </span>
       <span className="show-name">
-        <strong>{who.name}</strong>
+        <strong>
+          {picked && <img className="show-gavel" src={THING.gavel} alt={say(S.judgePicked)} draggable={false} />}
+          {who.name}
+        </strong>
         {open && <small>{say(look === "true" ? S.honest : S.blufferShort)}</small>}
       </span>
     </li>
@@ -59,7 +62,7 @@ function ShowBook({ who, look, picked, i }: { who: Who; look: Look; picked: bool
  * The row and its show. `onEnd` once, when the last book is open and has been seen (a tap goes straight
  * there); `settled`: it has been on already (a phone that came back), so every book is open.
  */
-export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = false }: { verdict: Verdict; onEnd: () => void; onTruth?: () => void; settled?: boolean; quiet?: boolean }) {
+export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = false }: { verdict: Verdict; onEnd: () => void; onTruth?: (at: { x: number; y: number }) => void; settled?: boolean; quiet?: boolean }) {
   const say = useSay();
   const { judge, accused, honest, speakers } = verdict;
   const right = accused.id === honest.id;
@@ -71,6 +74,13 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   fns.current = { onEnd, onTruth };
   const over = useRef(settled);
   const timers = useRef<number[]>([]);
+
+  // where the golden book is on the screen, for the confetti
+  const row = useRef<HTMLOListElement>(null);
+  const whereIs = (id: string) => {
+    const r = row.current?.querySelector(`[data-book="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+    return r ? { x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height * 0.4) / window.innerHeight } : { x: 0.5, y: 0.5 };
+  };
 
   const finish = () => {
     if (over.current) return;
@@ -96,7 +106,7 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
           if (!quiet) cue.truth();
           if (!quiet && right) window.setTimeout(() => sfx.applause(1.4, 0.5), 260);
           haptic([20, 40, 60]);
-          window.setTimeout(() => fns.current.onTruth?.(), 180);
+          window.setTimeout(() => fns.current.onTruth?.(whereIs(honest.id)), 180);
         } else if (b.id === accused.id) {
           setLine("wrong");
           if (!quiet) {
@@ -132,7 +142,7 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
         {(line === "said" || line === "is-it") && <Worn who={judge} as="judge" size={40} />}
         <span>{words[line]}</span>
       </span>
-      <ol className="show-row">
+      <ol className="show-row" ref={row}>
         {speakers.map((x, i) => (
           <ShowBook key={x.id} who={x} look={looks[x.id] ?? "shut"} picked={x.id === accused.id} i={i} />
         ))}
@@ -152,8 +162,14 @@ export type Standing = { who: Who; part: "judge" | "honest" | "bluffer"; tagged:
 export function Standings({ rows, pointed, onPoint }: { rows: Standing[]; pointed?: string[]; onPoint?: (id: string) => void }) {
   const say = useSay();
   const best = Math.max(1, ...rows.map((r) => r.total));
+  // the first time, one after another; a point added by a tap shows at once
+  const [dealt, setDealt] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setDealt(true), 1600);
+    return () => window.clearTimeout(id);
+  }, []);
   return (
-    <ul className={`standings n-${rows.length}`}>
+    <ul className={`standings n-${rows.length} ${dealt ? "is-dealt" : ""}`}>
       {rows.map((r, i) => {
         const can = !!onPoint && r.part === "bluffer";
         const on = !!pointed?.includes(r.who.id);
@@ -163,13 +179,13 @@ export function Standings({ rows, pointed, onPoint }: { rows: Standing[]; pointe
               <Worn who={r.who} as={r.part} size={52} tagged={r.tagged} />
               {r.delta !== 0 && (
                 <b key={r.delta} className={`standings-delta tabular ${r.delta > 0 ? "is-up" : "is-down"}`}>
-                  {r.delta > 0 ? `+${r.delta}` : r.delta}
+                  {r.delta > 0 ? `+${r.delta}` : num(r.delta)}
                 </b>
               )}
             </span>
             <span className="standings-name">{r.who.name}</span>
             <small>
-              <span className="tabular">{say(S.scorePoints, { n: r.total })}</span>
+              <span className="tabular">{say(S.scorePoints, { n: num(r.total) })}</span>
               <i aria-hidden="true" style={{ width: `${Math.max(0, (r.total / best) * 100)}%` }} />
             </small>
           </>

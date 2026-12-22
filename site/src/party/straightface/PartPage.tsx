@@ -30,7 +30,7 @@ export function PartPage({ honest, term, definition, seeds, round, seat, wrote =
           {S.blufferDo[lang]}
           {seeds?.[0] && (
             <>
-              {" "}
+              <br />
               {S.seedOne[lang]}
               <em>{seeds[0][lang]}</em>
               {seeds[1] && (

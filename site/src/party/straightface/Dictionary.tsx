@@ -3,11 +3,11 @@
  * in their own colour with their face on the cover. Only one of them has the meaning printed in it.
  *
  * `DictBook` is the thing itself: how far it is open (0 shut, 1 open) is a motion value, so a finger, a
- * spring or a show can drive it. `PeekBook` is the one in your hands: press and it opens, slide to open it
- * wider or narrower, let go and it shuts. What is inside is on the page only while it is open.
+ * spring or a show can drive it. `usePeek` and `PeekBook` are the one in your hands: press and it opens,
+ * slide to open it wider or narrower, let go and it shuts. What is inside is on the page only while it is open.
  */
 import { motion, useMotionValue, useMotionValueEvent, useSpring, useTransform, type MotionValue } from "motion/react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
 import { cue } from "./sounds";
@@ -15,6 +15,9 @@ import { THING } from "./things";
 import "./dictionary.css";
 
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
+
+/** From here on the book lies flat. */
+const FLAT = 0.8;
 
 export function DictBook({
   p,
@@ -41,43 +44,52 @@ export function DictBook({
 }) {
   const [inside, setInside] = useState(() => p.get() > 0.03);
   useMotionValueEvent(p, "change", (v) => setInside(v > 0.03));
-  const cover = useTransform(p, [0, 1], [0, -124]);
+  // (in a row it stops upright and fades; in a hand it lies right over, its page a sliver at the left)
+  const over = fade ? [-124, -112, -96] : [-168, -162, -154];
+  const cover = useTransform(p, [0, 1], [0, over[0]]);
   // the loose leaves come up after the cover, each a little later than the one before
-  const leafA = useTransform(p, [0, 0.16, 1], [0, 0, -112]);
-  const leafB = useTransform(p, [0, 0.34, 1], [0, 0, -96]);
-  const shade = useTransform(p, [0, 0.55, 1], [0.85, 0.28, 0]);
-  const lift = useTransform(p, [0, 0.5, 1], [0, 1, 0.6]);
-  const tilt = useTransform(p, [0, 1], [10, 0]);
+  const leafA = useTransform(p, [0, 0.16, 1], [0, 0, over[1]]);
+  const leafB = useTransform(p, [0, 0.34, 1], [0, 0, over[2]]);
+  const shade = useTransform(p, [0, 0.55, 0.9], [0.85, 0.28, 0]);
+  const tilt = useTransform(p, [0, FLAT], [10, 0]);
+  const y = useTransform(p, [0, 0.4, FLAT], ["0%", "-2.2%", "0%"]);
   const sheen = useTransform(p, [0, 1], ["130%", "-60%"]);
-  const y = useTransform(lift, (v) => `${v * -2.2}%`);
   const gone = useTransform(p, [0.62, 0.94], fade ? [1, 0] : [1, 1]);
+  // open, the page is no longer in the 3D box: a browser draws words in one at half their size
+  const depth = useTransform(p, (v) => (v >= FLAT ? "none" : "calc(var(--dw) * 3.4)"));
   return (
     <div className={`dict ${className}`} style={vars({ "--dc": color })}>
       <span className="dict-shadow" aria-hidden="true" />
-      <motion.div className="dict-tilt" style={{ rotateX: tilt, y }}>
-        <span className="dict-back" aria-hidden="true" />
-        <span className="dict-block" aria-hidden="true" />
-        <div className="dict-page" style={{ backgroundImage: `url(${THING.page})` }}>
-          {inside && children}
-          <motion.span className="dict-shade" style={{ opacity: shade }} aria-hidden="true" />
-        </div>
-        <motion.span className="dict-leaf" style={{ rotateY: leafB, opacity: gone }} aria-hidden="true" />
-        <motion.span className="dict-leaf" style={{ rotateY: leafA, opacity: gone }} aria-hidden="true" />
-        <motion.div className="dict-cover" style={{ rotateY: cover }}>
-          {/* (past upright only the inside shows, so fading that is enough; a fade on the cover itself would flatten it) */}
-          <motion.span className="dict-inside" style={{ opacity: gone, rotateY: 180 }} aria-hidden="true" />
-          <span className="dict-front" style={{ backgroundImage: `url(${THING.cover})` }} />
-          <span className="dict-foil" style={{ backgroundImage: `url(${THING.foil})` }} aria-hidden="true" />
-          <motion.span className="dict-sheen" style={{ backgroundPositionX: sheen, maskImage: `url(${THING.foil})`, WebkitMaskImage: `url(${THING.foil})` }} aria-hidden="true" />
-          {face && <span className="dict-face">{face}</span>}
-          {title && (
-            <span className="dict-title">
-              <b>{title}</b>
-              {sub && <small>{sub}</small>}
-            </span>
-          )}
+      <motion.div className="dict-space" style={{ perspective: depth }}>
+        <motion.div className="dict-tilt" style={{ rotateX: tilt, y }}>
+          <span className="dict-back" aria-hidden="true" />
+          <span className="dict-block" aria-hidden="true" />
+          <div className="dict-page" style={{ backgroundImage: `url(${THING.page})` }}>
+            {inside && children}
+            <motion.span className="dict-shade" style={{ opacity: shade }} aria-hidden="true" />
+          </div>
         </motion.div>
       </motion.div>
+      <div className="dict-space is-over">
+        <motion.div className="dict-tilt" style={{ rotateX: tilt, y }}>
+          <motion.span className="dict-leaf" style={{ rotateY: leafB, opacity: gone }} aria-hidden="true" />
+          <motion.span className="dict-leaf" style={{ rotateY: leafA, opacity: gone }} aria-hidden="true" />
+          <motion.div className="dict-cover" style={{ rotateY: cover }}>
+            {/* (past upright only the inside shows, so fading that is enough; a fade on the cover itself would flatten it) */}
+            <motion.span className="dict-inside" style={{ opacity: gone, rotateY: 180 }} aria-hidden="true" />
+            <span className="dict-front" style={{ backgroundImage: `url(${THING.cover})` }} />
+            <span className="dict-foil" style={{ backgroundImage: `url(${THING.foil})` }} aria-hidden="true" />
+            <motion.span className="dict-sheen" style={{ backgroundPositionX: sheen, maskImage: `url(${THING.foil})`, WebkitMaskImage: `url(${THING.foil})` }} aria-hidden="true" />
+            {face && <span className="dict-face">{face}</span>}
+            {title && (
+              <span className="dict-title">
+                <b>{title}</b>
+                {sub && <small>{sub}</small>}
+              </span>
+            )}
+          </motion.div>
+        </motion.div>
+      </div>
     </div>
   );
 }
@@ -91,71 +103,68 @@ export function useOpening(start = 0, spring = { stiffness: 190, damping: 25, ma
 }
 
 /** Held like this, a book is open; a slide of the finger opens it to 1, or down to a crack. */
-const HELD = 0.9;
+const HELD = 0.92;
+/** A touch this soon after the book came is the end of the one before (the button that dealt it sits in the same place). */
+const SETTLE_MS = 520;
+
+type Bind = Pick<HTMLAttributes<HTMLElement>, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture" | "onKeyDown" | "onKeyUp" | "onBlur" | "onContextMenu">;
+export type Peek = { p: MotionValue<number>; held: boolean; bind: Bind };
 
 /**
- * The book in your hands. Press anywhere on it: the cover comes up; slide left and it opens wider, right
- * and it closes to a crack; let go and it falls shut. Space or Enter holds it too. It never opens by a
- * tap that wasn't meant: a touch shorter than `HOLD_MS` only lifts the corner.
+ * Holding a dictionary open. `bind` goes on whatever is held: the cover, and the button under the thumb,
+ * which keeps the hand off the words. Press and it opens; slide left and it opens wider, right and it
+ * closes to a crack; let go and it falls shut. Space or Enter holds it too. `id`: whose book it is.
  */
-export function PeekBook({
-  color,
-  face,
-  title,
-  sub,
-  label,
-  hint,
-  onFirst,
-  onHeld,
-  children,
-}: {
-  color: string;
-  face?: ReactNode;
-  title?: ReactNode;
-  sub?: ReactNode;
-  /** what the button is called for a screen reader */
-  label: string;
-  /** what to do, under the book until it has been opened once */
-  hint?: ReactNode;
-  /** opened for the first time */
-  onFirst?: () => void;
-  /** opened or shut */
-  onHeld?: (held: boolean) => void;
-  children: ReactNode;
-}) {
+export function usePeek(id: string, onFirst?: () => void): Peek {
   const { p, to } = useOpening();
   const [held, setHeld] = useState(false);
-  const from = useRef<{ x: number; w: number } | null>(null);
-  const seen = useRef(false);
   const heldRef = useRef(false);
+  const from = useRef<number | null>(null);
+  const seen = useRef<string | null>(null);
+  const came = useRef(0);
+  const late = useRef(0);
+  const first = useRef(onFirst);
+  first.current = onFirst;
 
+  const shut = () => {
+    window.clearTimeout(late.current);
+    from.current = null;
+    if (!heldRef.current) return;
+    heldRef.current = false;
+    setHeld(false);
+    to(0);
+    cue.shutBook();
+    haptic(12);
+  };
   const open = () => {
+    window.clearTimeout(late.current);
     if (heldRef.current) return;
+    const wait = came.current + SETTLE_MS - performance.now();
+    if (wait > 0) {
+      late.current = window.setTimeout(open, wait);
+      return;
+    }
     heldRef.current = true;
     setHeld(true);
     to(HELD);
     cue.openBook();
     haptic(8);
-    onHeld?.(true);
-    if (!seen.current) {
-      seen.current = true;
-      onFirst?.();
+    if (seen.current !== id) {
+      seen.current = id;
+      first.current?.();
     }
   };
-  const shut = () => {
-    if (!heldRef.current) return;
-    heldRef.current = false;
-    from.current = null;
-    setHeld(false);
-    to(0);
-    cue.shutBook();
-    haptic(12);
-    onHeld?.(false);
-  };
-  const shutRef = useRef(shut);
-  shutRef.current = shut;
+
+  // another one's book: shut, and not to be opened by the tap that passed it on
+  useEffect(() => {
+    came.current = performance.now();
+    return shut;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   // the page goes away (another app, a call, the screen locking) while a finger is still down: shut it
+  const shutRef = useRef(shut);
+  shutRef.current = shut;
   useEffect(() => {
     const away = () => shutRef.current();
     window.addEventListener("blur", away);
@@ -168,55 +177,60 @@ export function PeekBook({
 
   // nobody has touched it for a while: the corner of the cover lifts and falls, once in a few seconds
   useEffect(() => {
-    if (held || seen.current || reduced()) return;
-    const id = window.setInterval(() => {
-      if (heldRef.current || seen.current) return;
+    if (!id || reduced()) return;
+    const tick = window.setInterval(() => {
+      if (heldRef.current || seen.current === id) return;
       to(0.1);
       window.setTimeout(() => !heldRef.current && to(0), 320);
     }, 2600);
-    return () => window.clearInterval(id);
+    return () => window.clearInterval(tick);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held]);
+  }, [id]);
 
+  return {
+    p,
+    held,
+    bind: {
+      onPointerDown: (e) => {
+        if (e.button) return;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* a pointer the browser no longer knows: the leave below still shuts it */
+        }
+        from.current = e.clientX;
+        open();
+      },
+      onPointerMove: (e) => {
+        if (from.current === null || !heldRef.current) return;
+        to(Math.min(1.04, Math.max(0.3, HELD + (from.current - e.clientX) / 300)));
+      },
+      onPointerUp: shut,
+      onPointerCancel: shut,
+      onLostPointerCapture: shut,
+      onKeyDown: (e) => {
+        if (e.key !== " " && e.key !== "Enter") return;
+        e.preventDefault();
+        if (!e.repeat) open();
+      },
+      onKeyUp: shut,
+      onBlur: shut,
+      onContextMenu: (e) => e.preventDefault(),
+    },
+  };
+}
+
+/** The book in your hands: its cover can be held, like the button that says so. */
+export function PeekBook({ peek, color, face, title, sub, label, children }: { peek: Peek; color: string; face?: ReactNode; title?: ReactNode; sub?: ReactNode; /** for a screen reader */ label: string; children: ReactNode }) {
+  // it moves over a little as it opens, so there is an open cover to see at the left
+  const x = useTransform(peek.p, [0, FLAT], [0, 16]);
   return (
-    <div className="peek">
-      <button
-        type="button"
-        className={`peek-hold ${held ? "is-held" : ""}`}
-        aria-pressed={held}
-        aria-label={label}
-        onPointerDown={(e) => {
-          if (e.button) return;
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            /* a pointer the browser no longer knows: the leave below still shuts it */
-          }
-          from.current = { x: e.clientX, w: e.currentTarget.getBoundingClientRect().width || 280 };
-          open();
-        }}
-        onPointerMove={(e) => {
-          const f = from.current;
-          if (!f || !heldRef.current) return;
-          to(Math.min(1.04, Math.max(0.3, HELD + (f.x - e.clientX) / (f.w * 1.1))));
-        }}
-        onPointerUp={shut}
-        onPointerCancel={shut}
-        onLostPointerCapture={shut}
-        onKeyDown={(e) => {
-          if (e.key !== " " && e.key !== "Enter") return;
-          e.preventDefault();
-          open();
-        }}
-        onKeyUp={shut}
-        onBlur={shut}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        <DictBook p={p} color={color} face={face} title={title} sub={sub}>
+    <button type="button" className={`peek-hold ${peek.held ? "is-held" : ""}`} aria-pressed={peek.held} aria-label={label} {...peek.bind}>
+      <motion.span className="peek-move" style={{ x }}>
+        <DictBook p={peek.p} color={color} face={face} title={title} sub={sub}>
           {children}
         </DictBook>
-      </button>
-      {hint && <p className={`peek-hint ${held ? "is-away" : ""}`}>{hint}</p>}
-    </div>
+      </motion.span>
+    </button>
   );
 }

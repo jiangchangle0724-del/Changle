@@ -17,6 +17,7 @@ export const THING = {
   wig: prop("wig"),
   halo: prop("halo"),
   moustache: prop("moustache"),
+  mortar: prop("mortar"),
 } as const;
 
 /** 骰子团子 in each part, and how the judge and the best bluffer take the verdict. */
@@ -27,6 +28,7 @@ export const CAST = {
   right: prop("judge-right"),
   fooled: prop("judge-fooled"),
   master: prop("bluffer-master"),
+  caught: prop("bluffer-caught"),
 } as const;
 
 /** Ask for a game's pictures as it opens, so that the first book isn't a grey one. */
@@ -35,8 +37,9 @@ export function warmThings() {
 }
 /** Those the verdict needs, asked for while someone is still explaining. */
 export function warmVerdict() {
-  warm(["part-honest", "part-bluffer", "judge-right", "judge-fooled", "bluffer-master"]);
+  warm(["part-honest", "part-bluffer", "judge-right", "judge-fooled", "bluffer-master", "bluffer-caught", "mortar"]);
 }
 
-/** What a face puts on: the judge's wig, the honest one's halo, a bluffer's moustache, the judge's tag. */
-export type Costume = "judge" | "honest" | "bluffer" | "suspect";
+/** What a face puts on: the judge's wig, the honest one's halo, a bluffer's moustache; at the end, the first in the dictionary's cap. */
+export type Costume = "judge" | "honest" | "bluffer" | "winner";
+export const COSTUME: Record<Costume, string> = { judge: THING.wig, honest: THING.halo, bluffer: THING.moustache, winner: THING.mortar };

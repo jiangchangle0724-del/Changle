@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { personColor } from "../../lib/people";
 import { useStore } from "../../store";
 import { NameFace } from "../common";
-import { THING, type Costume } from "./things";
+import { COSTUME, THING, type Costume } from "./things";
 
 export type Who = { id: string; name: string; color: string; face: (size: number) => ReactNode };
 
@@ -30,8 +30,8 @@ export function Worn({ who, size, as, tagged = false, className = "" }: { who: W
   return (
     <span className={`worn ${as ? `is-${as}` : ""} ${className}`} style={{ ["--ws" as string]: `${size}px` } as CSSProperties}>
       {who.face(size)}
-      {as && as !== "suspect" && <img key={as} className="worn-on" src={as === "judge" ? THING.wig : as === "honest" ? THING.halo : THING.moustache} alt="" draggable={false} />}
-      {(tagged || as === "suspect") && <img className="worn-tag" src={THING.suspect} alt="" draggable={false} />}
+      {as && <img key={as} className="worn-on" src={COSTUME[as]} alt="" draggable={false} />}
+      {tagged && <img className="worn-tag" src={THING.suspect} alt="" draggable={false} />}
     </span>
   );
 }

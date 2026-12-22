@@ -16,6 +16,7 @@ export const HONEST_CATCHUP_WEIGHT = 3;
 export const DEFAULT_OPTIONS: GameOptions = {
   mode: "pass",
   roundsPerPlayer: 1,
+  maxRounds: 0,
   bluffSeeds: true,
   sideBets: true,
   penalties: true,
@@ -69,6 +70,9 @@ export function cardOf(state: GameState, deps: Deps, id: string, level: Level = 
   const own = state.ownCards?.find((o) => o.id === id);
   return own ? ownAsCard(own, level) : null;
 }
+
+/** A game's rounds, unless its options ask for a shorter one. */
+const capped = (rounds: number, o: GameOptions) => (o.maxRounds > 0 ? Math.min(rounds, o.maxRounds) : rounds);
 
 /** The judges of the rounds after this one, as nextJudge will name them. */
 function laterJudges(state: GameState, judgeId: string): string[] {
@@ -143,7 +147,7 @@ export function createGame(players: Player[], options: Partial<GameOptions> = {}
     phase: "lobby",
     scores: Object.fromEntries(bySeat.map((p) => [p.id, 0])),
     usedCardIds: [],
-    roundsPlanned: bySeat.length * opts.roundsPerPlayer,
+    roundsPlanned: capped(bySeat.length * opts.roundsPerPlayer, opts),
     rounds: [],
     current: null,
     judgeOrder,
@@ -384,7 +388,7 @@ function plannedRounds(state: GameState): number {
   const judged: Record<string, number> = Object.fromEntries(state.players.map((p) => [p.id, 0]));
   for (const r of state.rounds) if (r.judgeId in judged) judged[r.judgeId] += 1;
   if (playing && state.current!.judgeId in judged) judged[state.current!.judgeId] += 1;
-  return state.rounds.length + (playing ? 1 : 0) + state.players.reduce((n, p) => n + Math.max(0, per - judged[p.id]), 0);
+  return capped(state.rounds.length + (playing ? 1 : 0) + state.players.reduce((n, p) => n + Math.max(0, per - judged[p.id]), 0), state.options);
 }
 
 /**

@@ -5,8 +5,10 @@
  */
 import { RefreshCw } from "lucide-react";
 import { animate, AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "motion/react";
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { TimerArc } from "../../components/TimerArc";
+import { GAME_BY_ID } from "../../games/registry";
 import { ASKS } from "../../data/straightfaceAsks";
 import { gsap, reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
@@ -227,6 +229,11 @@ export function Speakers({ people, at, tagged, onTag }: { people: Who[]; at: num
   );
 }
 
+/** Over the whole screen, its buttons too (a phone's count-in and gavel; the big screen has its own frame). */
+export function OverAll({ children }: { children: ReactNode }) {
+  return createPortal(<div style={vars({ display: "contents", "--gel": GAME_BY_ID.straightface.gel })}>{children}</div>, document.body);
+}
+
 /* ---------- three, two, one: point ---------- */
 
 /** Everyone points at once: gloves count it in, then come in from every side. `onDone` when the judge may decide. */
@@ -249,8 +256,9 @@ export function CountIn({ onDone }: { onDone: () => void }) {
           <img key={n} className="countin-hand" src={prop(`hand-${n}`)} alt={String(n)} draggable={false} />
         ) : (
           <>
-            {Array.from({ length: 6 }, (_, i) => (
-              <img key={i} className="countin-point" style={vars({ "--a": `${60 * i + 30}deg`, "--i": i })} src={prop("hand-1")} alt="" draggable={false} />
+            {/* (nobody straight from the side: a phone is narrow, and the word is wide) */}
+            {[0, 46, 134, 180, 226, 314].map((a, i) => (
+              <img key={a} className="countin-point" style={vars({ "--a": `${a}deg`, "--x": -Math.sin((a * Math.PI) / 180).toFixed(3), "--y": Math.cos((a * Math.PI) / 180).toFixed(3), "--i": i })} src={prop("hand-1")} alt="" draggable={false} />
             ))}
             <strong className="countin-go">{say(S.pointGo)}</strong>
           </>
@@ -287,7 +295,7 @@ export function GavelDown({ onHit, onDone }: { onHit?: () => void; onDone: () =>
       .fromTo(q(".gavel-art"), { rotate: 8, y: -20, opacity: 0 }, { rotate: 52, y: 0, opacity: 1, duration: 0.36, ease: "power2.out" }, 0.05)
       .to(q(".gavel-art"), { rotate: 0, duration: 0.13, ease: "power3.in" }, 0.5)
       .call(hit, [], 0.62)
-      .fromTo(q(".gavel-flash"), { opacity: 0.9, scale: 0.3 }, { opacity: 0, scale: 2.4, duration: 0.55, ease: "power2.out" }, 0.62)
+      .fromTo(q(".gavel-flash"), { opacity: 0.9, scale: 0.3 }, { opacity: 0, scale: 2.4, duration: 0.55, ease: "power2.out", immediateRender: false }, 0.62)
       .fromTo(q(".gavel-set"), { y: 0 }, { keyframes: { y: [10, -6, 4, -2, 0] }, duration: 0.34, ease: "none" }, 0.62)
       .to(q(".gavel-art"), { rotate: 7, duration: 0.12, ease: "power1.out" }, 0.66)
       .to(q(".gavel-art"), { rotate: 0, duration: 0.14, ease: "power2.in" }, 0.78)

@@ -120,14 +120,17 @@ def block():
     lathe(round_profile([(0, 0), (0.86, 0), (0.90, 0.05), (0.90, 0.16), (0.80, 0.24), (0.62, 0.27), (0, 0.27)], 0.05), mat("wood", "#9c4522", rough=0.26, coat=1.0, sss=0.03)); torus(0.845, 0.026, (0, 0, 0.205), m=shiny("gold", 0.2)); camera(24, 2.0, (0, 0, 0.12))
 
 
-def suspect():
-    """the judge's one tag: a fat glossy sticker with a question on it"""
-    studio(rimA="amber", rimB="pink"); bounce(-0.9)
+def sticker():
+    """the judge's one tag: a fat glossy sticker with a question on it, lying flat"""
     with Collect() as c:
         lathe(round_profile([(0, -0.07), (0.80, -0.07), (0.86, 0), (0.80, 0.09), (0, 0.12)], 0.06), mat("rim", "#fffdf6", rough=0.2, coat=1.0, sss=0.1), 160)
         lathe(round_profile([(0, 0.10), (0.68, 0.085), (0.715, 0.105), (0.66, 0.155), (0, 0.185)], 0.04), mat("tag", "#ff7a2f", rough=0.18, coat=1.0, sss=0.08), 160)
         text("?", 1.02, 0.045, (0.0, 0.0, 0.215), m=mat("q", "#fffdf6", rough=0.2, coat=1.0, emit=0.12), face=UNB, b=0.022)
-    group(c.objs, (0, 0, 0.62), (72, 0, -6)); camera(8, 2.0, (0, 0, 0.62))
+    return c.objs
+
+
+def suspect():
+    studio(rimA="amber", rimB="pink"); bounce(-0.9); group(sticker(), (0, 0, 0.62), (72, 0, -6)); camera(8, 2.0, (0, 0, 0.62))
 
 
 # ---------------------------------------------------------------- what a face puts on
@@ -172,6 +175,16 @@ def moustache(y=0.0, z=0.0, k=1.0):
             P = [(0.02, 0, 0.015), (0.17, -0.02, -0.040), (0.36, -0.01, -0.035), (0.53, 0, 0.045), (0.585, 0, 0.165), (0.505, 0, 0.215)]
             tube([(sx * x, yy, zz) for x, yy, zz in P], 0.115, m, bez=True, radii=[0.62, 1.0, 0.74, 0.44, 0.27, 0.16])
     return group(c.objs, (0, y, z), scale=k)
+
+
+def mortar(R=0.62):
+    """the first in tonight's dictionary: a scholar's cap, its tassel swinging to one side"""
+    ink = mat("cap", "#3a2a8c", rough=0.34, coat=0.8, sss=0); gold = shiny("gold", 0.2)
+    with Collect() as c:
+        lathe(round_profile([(0, 0.0), (0.44, 0.0), (0.47, 0.05), (0.45, 0.25), (0, 0.25)], 0.03), ink)
+        box((1.16, 1.16, 0.075), (0, 0, 0.27), (0, 0, 45), 0.03, ink); ball(0.055, (0, 0, 0.325), (1, 1, 0.7), gold)
+        tube([(0, 0, 0.33), (0.36, -0.26, 0.345), (0.60, -0.42, 0.27), (0.63, -0.44, 0.02)], 0.018, gold, bez=True); lathe(round_profile([(0, -0.20), (0.075, -0.20), (0.055, -0.02), (0.035, 0.03), (0, 0.03)], 0.012), gold, loc=(0.63, -0.44, 0.0))
+    return group(c.objs, (0, 0, 0), (13, -7, 0))
 
 
 # ---------------------------------------------------------------- 骰子团子 in each part
@@ -261,9 +274,14 @@ def honest():
     for sx in (-1, 1): paw([(sx * 0.55, -0.04, 0.50), (sx * 0.72, -0.40, 0.38), (sx * 0.50, -0.74, 0.27)])
 
 
-def bluffer(master=False):
-    body(WARM); moustache(-0.555, 0.435, 0.62)
-    if master:
+def bluffer(kind=""):
+    body(WARM); tache = moustache(-0.555, 0.435, 0.62)
+    if kind == "caught":
+        # the tag is on its forehead, half the moustache has come off, and both paws are up
+        eyes((0, 0.7), 0, WARM); brows((-0.03, 0.085), (-0.03, 0.085)); mouth("oh", 0.575); tache.rotation_euler = (0, math.radians(47), 0); tache.location = (0.245, -0.585, 0.262); tache.scale = (0.54,) * 3
+        group(sticker(), (0.02, -0.565, 1.02), (80, -13, 0), 0.29)
+        for sx in (-1, 1): paw([(sx * 0.55, 0, 0.60), (sx * 0.80, -0.08, 0.70), (sx * 0.84, -0.14, 1.00)], WARM)
+    elif kind == "master":
         arcs(0.63); hat = mat("hat", "#2a1c4e", rough=0.3, coat=0.9, sss=0)
         for p in CHEER: paw(p, WARM)
         with Collect() as c: lathe(round_profile([(0, 0.0), (0.56, 0.0), (0.58, 0.03), (0.56, 0.06), (0.36, 0.06), (0.33, 0.12), (0.36, 0.56), (0.33, 0.60), (0, 0.60)], 0.03), hat); lathe(round_profile([(0.335, 0.10), (0.362, 0.11), (0.372, 0.22), (0.345, 0.23)], 0.01), mat("hb", "pink", rough=0.25, coat=1))
@@ -285,8 +303,10 @@ THINGS = {
     "dict-cover": (cover, 1360, 1000), "dict-foil": ((lambda: cover(True)), 1360, 1000), "dict-page": (sheet, 1000, 800),
     "lectern": (lectern, 760, 640), "gavel": (gavel, 760, 600), "block": (block, 480, 360), "suspect": (suspect, 360, 256),
     "wig": ((lambda: only(lambda: wig(0.62), 2.5)), 480, 360), "halo": ((lambda: only(halo, 1.3)), 360, 256), "moustache": ((lambda: only(moustache, 1.5)), 360, 256),
+    "mortar": ((lambda: only(mortar, 1.9, 0.08, 9)), 360, 300),
     "part-judge": ((lambda: team(judge)), 720, 480), "part-honest": ((lambda: team(honest)), 720, 480), "part-bluffer": ((lambda: team(bluffer)), 720, 480),
-    "judge-right": ((lambda: team(judge, "right")), 720, 480), "judge-fooled": ((lambda: team(judge, "fooled")), 720, 480), "bluffer-master": ((lambda: team(bluffer, True)), 720, 480),
+    "judge-right": ((lambda: team(judge, "right")), 720, 480), "judge-fooled": ((lambda: team(judge, "fooled")), 720, 480), "bluffer-master": ((lambda: team(bluffer, "master")), 720, 480),
+    "bluffer-caught": ((lambda: team(bluffer, "caught")), 720, 480),
 }
 
 

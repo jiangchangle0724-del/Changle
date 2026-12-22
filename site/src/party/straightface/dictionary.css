@@ -19,13 +19,20 @@
   position: relative;
   width: var(--dw);
   aspect-ratio: 3 / 4;
-  perspective: calc(var(--dw) * 3.4);
-  perspective-origin: 62% 42%;
 }
+.dict-space,
 .dict-tilt,
 .dict-tilt > * {
   position: absolute;
   inset: 0;
+}
+.dict-space {
+  perspective: calc(var(--dw) * 3.4);
+  perspective-origin: 62% 42%;
+}
+/* the cover and the leaves turn over what is under them */
+.dict-space.is-over {
+  pointer-events: none;
 }
 .dict-tilt {
   transform-style: preserve-3d;
@@ -159,13 +166,8 @@
 }
 
 /* ---------- in your hands ---------- */
-.peek {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-}
 .peek-hold {
+  --dw: min(72vw, 300px, calc((100svh - var(--peek-rest, 372px)) * 0.75));
   display: block;
   padding: 0;
   border-radius: var(--r-panel);
@@ -178,21 +180,16 @@
 .peek-hold.is-held {
   cursor: grabbing;
 }
-.peek .dict {
-  --dw: min(72vw, 300px, calc((100svh - var(--peek-rest, 372px)) * 0.75));
+.peek-hold .dict {
+  --dw: inherit;
 }
-.peek-hint {
-  min-height: calc(var(--text-md) * var(--leading));
-  color: var(--color-text);
-  font-size: var(--text-md);
-  font-weight: 600;
-  line-height: var(--leading);
-  text-align: center;
-  text-wrap: balance;
-  transition: opacity var(--dur-enter) var(--ease-out);
+.peek-move {
+  display: block;
 }
-.peek-hint.is-away {
-  opacity: 0;
+/* the button that holds it open: the finger may slide on it */
+.btn.peek-grip {
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 /* ---------- the word, as the dictionary prints it (Entry.tsx) ---------- */

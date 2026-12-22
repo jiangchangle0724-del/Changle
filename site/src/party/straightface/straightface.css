@@ -991,3 +991,237 @@
 .sf-crowd-line {
   margin: var(--space-2) 0 0;
 }
+
+
+/* ==========================================================================
+   One phone (StraightFace.tsx): what lies round the pieces of dictionary.css, stage.css and show.css
+   ========================================================================== */
+.sf-phase {
+  /* the lamp's light and the rays go behind, but not behind the page */
+  isolation: isolate;
+}
+/* the rays reach to the edges of the screen, and don't make the page wider */
+.sf-phase[data-phase="show"] {
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  overflow-x: clip;
+}
+.sf-title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.sf-lead {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* before the first round: the toy, and the whole game in two lines */
+.sf-start {
+  display: block;
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  text-wrap: balance;
+}
+.sf-start-more {
+  display: block;
+  margin-top: var(--space-1);
+  text-wrap: balance;
+}
+
+/* the word goes up, and the books are dealt under it */
+.sf-word {
+  display: grid;
+  gap: var(--space-6);
+}
+.sf-fan {
+  display: flex;
+  justify-content: center;
+  height: 118px;
+}
+.sf-fan > span {
+  --mid: calc((var(--n) - 1) / 2);
+  --off: calc(var(--i) - var(--mid));
+  flex: none;
+  width: 74px;
+  margin-inline: calc(-1 * max(0px, (var(--n) - 4) * 5.5px));
+  rotate: calc(var(--off) * 6deg);
+  translate: 0 calc(var(--off) * var(--off) * 3.2px);
+}
+.sf-fan .dict {
+  --dw: 74px;
+}
+.sf-judge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+/* a dictionary in somebody's hands */
+.sf-look {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+}
+.sf-look-book {
+  display: grid;
+  justify-items: center;
+}
+.sf-look-who {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  text-align: center;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.sf-look-who.is-away {
+  opacity: 0;
+}
+/* once it has been open, the button that opens it makes room for the one that passes it on */
+.game-actions > .peek-grip {
+  transition: flex-grow var(--dur-enter) var(--ease-out);
+}
+.game-actions > .peek-grip.is-small {
+  flex: 0 0 auto;
+}
+/* on the penalty stamp: 骰子团子 taking it */
+.sf-stamp-art {
+  width: min(46vw, 25svh, 196px);
+  height: auto;
+  margin-bottom: -10px;
+}
+
+/* the phone is being handed on, and the bluffer who fooled the judge picks someone */
+.sf-hand {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+}
+.sf-hand > .dict {
+  --dw: min(58vw, 220px);
+}
+.sf-hand-face {
+  margin: 76px 0 var(--space-4);
+}
+.sf-hand-face .avatar {
+  font-size: 56px !important;
+}
+.sf-master {
+  width: min(52vw, 210px);
+  height: auto;
+}
+
+/* somebody at the lectern */
+.sf-talk {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* the judge decides */
+.sf-accuse {
+  display: grid;
+  gap: var(--space-6);
+}
+.sf-title-face {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding-top: var(--space-6);
+}
+
+/* what it all meant */
+.sf-result {
+  display: grid;
+  gap: var(--space-3);
+}
+.sf-title-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--text-xl);
+  text-align: start;
+}
+.sf-title-art img {
+  width: 92px;
+  height: auto;
+  margin: -10px 0 -14px;
+  flex: none;
+}
+.sf-title-art.is-right {
+  color: var(--color-warning);
+}
+.game-actions > .sf-stop {
+  flex: 0 0 auto;
+}
+.sf-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  text-align: center;
+}
+.entry-fact small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+}
+
+/* the way on fills up while everyone waits the same few seconds */
+.btn.sf-wait {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.btn.sf-wait::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--gel) 55%, transparent);
+  transform-origin: 0 50%;
+  animation: sf-wait var(--wait) linear var(--gone, 0ms) both;
+}
+@keyframes sf-wait {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* the slip drops on the table, the books are dealt to either side of it */
+  .entry.is-dealt {
+    animation: sf-drop 520ms var(--ease-pop) both;
+  }
+  .sf-fan > span {
+    animation: sf-deal 460ms var(--ease-pop) backwards;
+    animation-delay: calc(380ms + var(--i) * 90ms);
+  }
+}
+@keyframes sf-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-70px) rotate(-5deg) scale(1.12);
+  }
+}
+@keyframes sf-deal {
+  from {
+    opacity: 0;
+    transform: translateY(-120px) rotate(24deg) scale(1.2);
+  }
+}
