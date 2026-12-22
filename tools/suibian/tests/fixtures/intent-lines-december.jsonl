@@ -170,7 +170,7 @@
 {"text":"别太远的川菜","intent":{"near":true,"likes":["sichuan"],"words":"川菜"}}
 {"text":"5公里以内的火锅","intent":{"range":"drive15","likes":["hotpot"],"words":"火锅"}}
 {"text":"3km ramen","intent":{"range":"drive10","likes":["ramen"],"words":"ramen"}}
-{"text":"有停车位的火锅","intent":{"likes":["hotpot"],"words":"火锅","cant":"parking"}}
+{"text":"有停车位的火锅","intent":{"likes":["hotpot"],"words":"火锅","has":["parking"]}}
 {"text":"Sun Sui Wah","intent":{"words":"Sun Sui Wah"}}
 {"text":"Sun Sui Wah vancouver sunday brunch","intent":{"day":5,"minutes":660,"hood":"Vancouver","likes":["brunch"],"words":"brunch"}}
 {"text":"kirin richmond","intent":{"hood":"Richmond","words":"kirin"}}
@@ -229,7 +229,7 @@
 {"text":"family dinner sunday 6pm richmond chinese","intent":{"occasion":"family","day":5,"minutes":1080,"hood":"Richmond","likes":"chinese","words":"chinese"}}
 {"text":"midnight snack","intent":{"occasion":"latenight","day":1,"minutes":0}}
 {"text":"late night food near me","intent":{"occasion":"latenight","minutes":1350,"day":0,"near":true}}
-{"text":"patio lunch","intent":{"minutes":720,"day":0,"words":"restaurant with patio"}}
+{"text":"patio lunch","intent":{"minutes":720,"day":0,"words":"restaurant with patio","has":["patio"]}}
 {"text":"想去吃点好的","intent":{"any":true}}
 {"text":"有什么推荐的吗","intent":{"any":true}}
 {"text":"附近","intent":{"near":true}}
@@ -321,13 +321,13 @@
 {"text":"正宗粤菜","intent":{"words":"粤菜","likes":["cantonese"]}}
 {"text":"干净卫生的","intent":{"any":true,"cant":"clean"}}
 {"text":"服务好的火锅","intent":{"likes":["hotpot"],"words":"火锅","cant":"service"}}
-{"text":"好停车的","intent":{"any":true,"cant":"parking"}}
-{"text":"有停车位的韩国菜","intent":{"likes":["korean"],"words":"韩国菜","cant":"parking"}}
-{"text":"停车方便的地方","intent":{"any":true,"cant":"parking"}}
+{"text":"好停车的","intent":{"any":true,"has":["parking"]}}
+{"text":"有停车位的韩国菜","intent":{"likes":["korean"],"words":"韩国菜","has":["parking"]}}
+{"text":"停车方便的地方","intent":{"any":true,"has":["parking"]}}
 {"text":"要包间 10个人","intent":{"occasion":"friends","cant":"room"}}
 {"text":"有包厢的中餐","intent":{"likes":"chinese","words":"中餐","cant":"room"}}
-{"text":"有露台的餐厅","intent":{"words":"有露台的餐厅"}}
-{"text":"有patio的","intent":{"words":"有露台的餐厅"}}
+{"text":"有露台的餐厅","intent":{"words":"有露台的餐厅","has":["patio"]}}
+{"text":"有patio的","intent":{"words":"有露台的餐厅","has":["patio"]}}
 {"text":"不用排队的","intent":{"any":true,"cant":"line"}}
 {"text":"不用等位的火锅","intent":{"likes":["hotpot"],"words":"火锅","cant":"line"}}
 {"text":"量大实惠的","intent":{"limits":{"budget":35}}}
@@ -342,8 +342,8 @@
 {"text":"儿童友好","intent":{"occasion":"family"}}
 {"text":"有儿童椅的","intent":{"occasion":"family"}}
 {"text":"有儿童餐","intent":{"occasion":"family"}}
-{"text":"能看球的","intent":{"words":"体育酒吧"}}
-{"text":"有现场音乐的","intent":{"words":"现场音乐餐厅"}}
+{"text":"能看球的","intent":{"words":"体育酒吧","has":["sports"]}}
+{"text":"有现场音乐的","intent":{"words":"现场音乐餐厅","has":["music"]}}
 {"text":"有ktv的","intent":{"words":"KTV"}}
 {"text":"能喝酒的","intent":{"words":"酒吧"}}
 {"text":"能喝一杯的地方","intent":{"words":"酒吧"}}
@@ -400,7 +400,7 @@
 {"text":"平靓正","intent":{"limits":{"budget":35}}}
 {"text":"抵食嘅","intent":{"limits":{"budget":35}}}
 {"text":"kid friendly brunch sunday","intent":{"occasion":"family","day":5,"minutes":660,"words":"brunch","likes":["brunch"]}}
-{"text":"place with a patio for drinks after work","intent":{"day":0,"minutes":1110,"words":"restaurant with patio"}}
+{"text":"place with a patio for drinks after work","intent":{"day":0,"minutes":1110,"words":"restaurant with patio","has":["patio"]}}
 {"text":"quiet place to talk","intent":{"any":true,"cant":"quiet"}}
 {"text":"somewhere romantic for our anniversary friday","intent":{"occasion":"date","day":3}}
 {"text":"restaurants with high chairs near metrotown","intent":{"occasion":"family","hood":"Burnaby Metrotown"}}
@@ -411,7 +411,7 @@
 {"text":"gluten free pizza","intent":{"words":"pizza","likes":["italian"],"limits":{"allergies":{"gluten":"avoid"}}}}
 {"text":"cheap eats near sfu","intent":{"hood":"Burnaby","limits":{"budget":20}}}
 {"text":"late night snacks after 11","intent":{"occasion":"latenight","minutes":1380,"day":0}}
-{"text":"live music dinner saturday","intent":{"day":4,"minutes":1110,"words":"live music restaurant"}}
+{"text":"live music dinner saturday","intent":{"day":4,"minutes":1110,"words":"live music restaurant","has":["music"]}}
 {"text":"best pho in vancouver","intent":{"hood":"Vancouver","words":"pho","likes":["vietnamese"]}}
 {"text":"hole in the wall chinese food","intent":{"words":"chinese food","likes":"chinese"}}
 {"text":"healthy lunch near yaletown","intent":{"minutes":720,"day":0,"hood":"Downtown","likes":["japanese","vegetarian","cantonese"]}}
@@ -513,7 +513,7 @@
 {"text":"surprise me","intent":{"any":true}}
 {"text":"best restaurants near me","intent":{"near":true}}
 {"text":"good food","intent":{"any":true}}
-{"text":"easy parking","intent":{"any":true,"cant":"parking"}}
+{"text":"easy parking","intent":{"any":true,"has":["parking"]}}
 {"text":"hello","intent":{}}
 {"text":"是但","intent":{"any":true}}
 {"text":"食乜好","intent":{"any":true}}
@@ -534,7 +534,7 @@
 {"text":"带爸妈喝早茶，周日上午十点，列治文","intent":{"occasion":"family","day":5,"minutes":600,"hood":"Richmond","likes":["cantonese"],"words":"早茶"}}
 {"text":"下班以后随便吃口热乎的","intent":{"occasion":"casual","day":0,"minutes":1110,"likes":["hotpot","noodles","ramen"]}}
 {"text":"两个人，不想排队，拉面","intent":{"likes":["ramen"],"words":"拉面","cant":"line"}}
-{"text":"明天中午同事聚餐六个人，本拿比附近，有停车位","intent":{"occasion":"colleagues","day":1,"minutes":720,"hood":"Burnaby","cant":"parking"}}
+{"text":"明天中午同事聚餐六个人，本拿比附近，有停车位","intent":{"occasion":"colleagues","day":1,"minutes":720,"hood":"Burnaby","has":["parking"]}}
 {"text":"附近还开着的，能吃夜宵的地方","intent":{"occasion":"latenight","minutes":1350,"day":0,"near":true,"open":true}}
 {"text":"素食，印度菜，走路能到","intent":{"range":"walk15","likes":["vegetarian","indian"]}}
 {"text":"想喝奶茶吃甜品","intent":{"likes":["cafe"]}}
@@ -609,7 +609,7 @@
 {"text":"omakase 一位 周四晚上","intent":{"day":2,"minutes":1110,"likes":["japanese"],"words":"omakase"}}
 {"text":"想吃生蚝 happy hour","intent":{"likes":["seafood"],"words":"生蚝"}}
 {"text":"今晚想喝点小酒 聊聊天","intent":{"day":0,"minutes":1110,"words":"酒吧","cant":"quiet"}}
-{"text":"室外的 有露台的 能带狗","intent":{"words":"有露台的餐厅"}}
+{"text":"室外的 有露台的 能带狗","intent":{"words":"有露台的餐厅","has":["patio","dogs"]}}
 {"text":"不吃猪肉的朋友 一起吃饭","intent":{"occasion":"friends","limits":{"custom":[{"name":"猪肉","level":"avoid"}]}}}
 {"text":"有个朋友海鲜过敏 有个朋友吃素","intent":{"occasion":"friends","bans":["seafood"],"limits":{"allergies":{"shellfish":"severe","fish":"severe"},"vegetarian":true}}}
 {"text":"一个吃素 一个不能吃辣 五个人","intent":{"occasion":"friends","limits":{"allergies":{"chili":"avoid"},"vegetarian":true}}}
@@ -684,11 +684,11 @@
 {"text":"peking duck for 8 people new year's eve","intent":{"occasion":"friends","day":9,"likes":["northern"],"words":"peking duck"}}
 {"text":"somewhere warm and cozy, it's raining","intent":{"any":true,"cant":"looks"}}
 {"text":"a place with a view for sunset dinner","intent":{"minutes":1110,"day":0,"words":"waterfront restaurant"}}
-{"text":"dog friendly patio","intent":{"words":"dog friendly restaurant"}}
+{"text":"dog friendly patio","intent":{"words":"dog friendly restaurant","has":["patio","dogs"]}}
 {"text":"kids are hungry, somewhere close","intent":{"occasion":"family","near":true}}
 {"text":"drinks after work thursday","intent":{"day":2,"minutes":1110,"words":"bar"}}
-{"text":"pub with live music friday night","intent":{"day":3,"minutes":1110,"words":"pub"}}
-{"text":"watch the game and have wings","intent":{"likes":["western"],"words":"wings"}}
+{"text":"pub with live music friday night","intent":{"day":3,"minutes":1110,"words":"pub","has":["music"]}}
+{"text":"watch the game and have wings","intent":{"likes":["western"],"words":"wings","has":["sports"]}}
 {"text":"gluten-free bakery","intent":{"likes":["cafe"],"words":"bakery","limits":{"allergies":{"gluten":"avoid"}}}}
 {"text":"high tea for mom's birthday sunday 2pm","intent":{"occasion":"birthday","day":5,"minutes":840,"likes":["cafe"],"words":"high tea"}}
 {"text":"team lunch wednesday noon for 15, near waterfront","intent":{"occasion":"colleagues","day":1,"minutes":720,"hood":"Downtown"}}
@@ -864,7 +864,7 @@
 {"text":"after 9pm","intent":{"minutes":1260,"day":0}}
 {"text":"any korean fried chicken places","intent":{"likes":["korean","western"],"words":"korean fried chicken"}}
 {"text":"thinking of doing ayce sushi with 6 people on saturday","intent":{"occasion":"friends","day":4,"likes":["ayce","japanese"],"words":"ayce sushi"}}
-{"text":"somewhere kid friendly with parking in richmond","intent":{"occasion":"family","hood":"Richmond","cant":"parking"}}
+{"text":"somewhere kid friendly with parking in richmond","intent":{"occasion":"family","hood":"Richmond","has":["parking"]}}
 {"text":"we have a vegan and someone with a nut allergy","intent":{"limits":{"allergies":{"peanut":"severe","treenut":"severe"},"vegetarian":true}}}
 {"text":"mexican but not taco bell","intent":{"likes":["mexican"],"words":"mexican"}}
 {"text":"quick bite near waterfront station","intent":{"hood":"Downtown"}}

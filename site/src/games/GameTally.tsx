@@ -20,6 +20,7 @@ export function GameTally({
   open,
   game,
   dots,
+  acts = false,
   gel,
   recap,
   onKeep,
@@ -31,6 +32,8 @@ export function GameTally({
   game?: GameId;
   /** penalties so far by name, as the shell counted them from the stamps */
   dots: Record<string, number>;
+  /** they weren't all drinks (GameShell's `acts`) */
+  acts?: boolean;
   /** the game's own light, for the main button */
   gel?: string;
   /** the game's own lines, under everyone's penalties */
@@ -43,7 +46,8 @@ export function GameTally({
   onLeave: () => void;
 }) {
   const { lang, players, ui, family } = useStore();
-  const penalty = usePenaltyText();
+  /** a table with a penalty of its own, or a game that had them do things: nobody is said to have drunk it all */
+  const own = usePenaltyText().isCustom || acts;
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -67,7 +71,7 @@ export function GameTally({
       const { shareRecap } = await import("./recapPoster");
       // Without stamps the roster alone isn't a scoreboard. Never pass ids or the custom text.
       const scores = top > 0 ? rows.map(({ p, n }) => ({ name: p.name, count: n })) : [];
-      if (await shareRecap(game, lang, scores, penalty.isCustom, scores.length ? quote ?? undefined : undefined)) track("share", game, "one");
+      if (await shareRecap(game, lang, scores, own, scores.length ? quote ?? undefined : undefined)) track("share", game, "one");
     } catch {
       setFailed(true);
     } finally {
@@ -80,7 +84,7 @@ export function GameTally({
     ? zh
       ? "还没有人受罚。"
       : "Nobody has paid up yet."
-    : penalty.isCustom
+    : own
       ? zh
         ? `罚得最多：${who}`
         : `Most penalties: ${who}`
@@ -152,7 +156,7 @@ export function GameTally({
               tone="quiet"
               icon={Sparkles}
               busy={ai.busy}
-              onClick={() => game && ai.write(game, rows.map((r) => r.n), !penalty.isCustom, family)}
+              onClick={() => game && ai.write(game, rows.map((r) => r.n), !own, family)}
             >
               {quote ? (zh ? "换一句" : "Another line") : zh ? "让 AI 点评一句" : "Ask AI for a line"}
             </Button>

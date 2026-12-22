@@ -8,7 +8,8 @@
 .draw-choice {
   --kind: var(--go);
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
   align-items: center;
   gap: var(--space-1) var(--space-3);
   min-height: var(--tap-crowded);
@@ -45,22 +46,26 @@
   outline-offset: 2px;
 }
 
+/* the word has a line of its own (or two), as big as goes across; what it is in the other language and
+   what it's worth share the next */
 .draw-choice-word {
-  grid-column: 1;
-  font-size: var(--text-xl);
-  overflow-wrap: anywhere;
+  --big: var(--text-xl);
+  --room: calc(100cqw - 2 * var(--space-4) - 6px);
+  grid-column: 1 / -1;
+  white-space: nowrap;
 }
 
 .draw-choice-other {
   grid-column: 1;
+  overflow: hidden;
   color: var(--haze);
   font-size: var(--text-sm);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .draw-choice-tag {
   grid-column: 2;
-  grid-row: 1 / span 2;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--r-pill);
   background: var(--kind);

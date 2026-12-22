@@ -410,6 +410,8 @@ function onMsg(m: ServerMsg) {
       state = m.state;
       routine = m.routine;
       if (SOLO && code) phoneInto(code);
+      // (the song got ready is the room's own now)
+      if (state.phase === "learning" || state.phase === "dancing") soloSong = null;
       results = m.results;
       people = m.people ?? {};
       teams = m.teams ?? null;

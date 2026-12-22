@@ -1089,6 +1089,25 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   await page.context().close();
 });
 
+test("a line asks for parking: the places that have it come first and say which kind, and the list says how many", async ({ browser }) => {
+  const page = await signedIn(browser, "line-has", HERE);
+  await say(page, "市中心 好停车的日料");
+  await expect(page.locator(".has-note")).toHaveText("写明能停车的 1 家排在前面");
+  const first = page.locator(".place").first();
+  await expect(first.locator("h3")).toContainText("Sushi Kaze");
+  await expect(first.locator(".facts .has")).toHaveText("免费停车场");
+  await first.locator(".more").click();
+  await expect(first.locator(".details .parking")).toHaveText("停车：免费停车场、路边收费停");
+  // Asked without it, its details still say where to park; the facts don't.
+  await page.locator(".topbar .back").click();
+  await say(page, "市中心的日料");
+  await expect(page.locator(".hours-note")).toHaveCount(0);
+  const kaze = page.locator(".place", { hasText: "Sushi Kaze" });
+  await expect(kaze.locator(".facts .has")).toHaveCount(0);
+  await kaze.locator(".more").click();
+  await expect(kaze.locator(".details .parking")).toContainText("免费停车场");
+});
+
 test("late at night: 凌晨一点 is that night's one o'clock, in the picker too", async ({ browser }) => {
   const page = await signedIn(browser, "line-late", HERE);
   await say(page, "凌晨一点还能吃的烧烤");

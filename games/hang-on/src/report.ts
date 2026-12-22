@@ -10,7 +10,8 @@
 import type { GameMode } from './physics/world';
 import type { ReportIn, ReportKind, ReportPhase, ReportScreen } from './server/reports';
 
-declare const __BUILD__: string;
+/** 这一页是哪一版：写在页面头里（vite.config.ts 的 pageHead）。 */
+const build = (): string => document.querySelector<HTMLMetaElement>('meta[name="build"]')?.content || 'dev';
 
 /** 页面这会儿在干什么：报的时候读。 */
 export interface ReportContext {
@@ -98,7 +99,7 @@ function send(kind: ReportKind, msg: string, stack: string, ms?: number, ctx: Re
     level: ctx.level,
     players: ctx.players,
     mode: ctx.mode,
-    build: typeof __BUILD__ === 'string' ? __BUILD__ : 'dev',
+    build: build(),
     lang: ctx.lang,
   };
   const text = JSON.stringify(body);

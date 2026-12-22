@@ -1,0 +1,143 @@
+/* 猜歌名's four titles (Four.tsx). */
+.fo {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--space-2);
+  max-height: 336px;
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .fo {
+    gap: 6px;
+  }
+}
+.fo-one {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+  padding: 6px var(--space-4) 8px var(--space-2);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: color-mix(in srgb, var(--hue) 13%, var(--color-surface));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--hue) 46%, transparent), inset 0 -4px 0 color-mix(in srgb, var(--hue) 26%, transparent);
+  color: var(--color-text);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 110ms var(--ease-out), opacity var(--dur-enter) var(--ease-out), background-color var(--dur-enter) var(--ease-out);
+  animation: fo-in 360ms var(--ease-pop) calc(var(--n) * 45ms) both;
+}
+@keyframes fo-in {
+  from {
+    transform: translateY(26px) scale(0.94);
+    opacity: 0;
+  }
+}
+.fo-one:not(:disabled):active {
+  transform: scale(0.975);
+  background: color-mix(in srgb, var(--hue) 34%, var(--color-surface));
+}
+.fo-letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: min(100%, 48px);
+  border-radius: 13px;
+  background: var(--hue);
+  color: var(--color-bg);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.fo-words {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.fo-words strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.fo-words strong.is-long {
+  font-size: var(--text-md);
+}
+.fo-words small {
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fo-one.is-mine {
+  background: color-mix(in srgb, var(--hue) 40%, var(--color-surface));
+  box-shadow: inset 0 0 0 3px var(--hue);
+}
+.fo-one.is-right {
+  --hue: var(--color-success) !important;
+  background: var(--color-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success) 40%, transparent), 0 10px 26px color-mix(in srgb, var(--color-success) 34%, transparent);
+  color: var(--color-bg);
+  animation: fo-right 480ms var(--ease-pop) both;
+}
+.fo-one.is-right .fo-letter {
+  background: var(--color-bg);
+  color: var(--color-success);
+}
+.fo-one.is-right small {
+  color: color-mix(in srgb, var(--color-bg) 78%, var(--color-success));
+}
+@keyframes fo-right {
+  40% {
+    transform: scale(1.045);
+  }
+}
+.fo-one.is-wrong {
+  /* (over the title's own colour, which it has from its place) */
+  --hue: var(--color-danger) !important;
+  opacity: 0.8;
+  animation: fo-wrong 420ms var(--ease-out) both;
+}
+@keyframes fo-wrong {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-9px);
+  }
+  40%,
+  80% {
+    transform: translateX(9px);
+  }
+}
+.fo-one.is-off {
+  opacity: 0.34;
+}
+.fo.is-small {
+  grid-auto-rows: minmax(46px, auto);
+  max-height: none;
+}
+.fo.is-small .fo-letter {
+  width: 32px;
+}
+.fo.is-blank .fo-one {
+  opacity: 0.5;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fo-one,
+  .fo-one.is-right,
+  .fo-one.is-wrong {
+    animation: none;
+  }
+}

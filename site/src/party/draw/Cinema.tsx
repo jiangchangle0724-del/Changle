@@ -13,7 +13,7 @@ const CHANGE_MS = 3600;
  * Everything is in `--u`: as big as the house is, on a phone or on the big screen.
  */
 export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "awards" | "alone"> & { plan: Plan }>(function Cinema({ zh, top, awards, alone, plan }, ref) {
-  const { w, top: roof, bottom, panel, rows } = plan.cinema;
+  const { w, top: roof, bottom, panel, rows, two } = plan.cinema;
   const pages = rows ? Math.ceil(awards.length / rows) : 0;
   const [page, setPage] = useState(0);
   useEffect(() => {
@@ -53,9 +53,9 @@ export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "
         )}
       </div>
       {rows > 0 && (
-        <ul key={page} className="st-letters" style={{ left: panel.x - plan.cinema.x, top: panel.y - roof, width: panel.w, height: panel.h, "--rows": rows } as CSSProperties}>
+        <ul key={page} className="st-letters" data-two={two ? "" : undefined} style={{ left: panel.x - plan.cinema.x, top: panel.y - roof, width: panel.w, height: panel.h, "--rows": rows } as CSSProperties}>
           {now.map((a) => (
-            <li key={a.key}>
+            <li key={a.key} style={{ "--n": a.who.length + a.why.length + 1 } as CSSProperties}>
               <b>{a.title}</b>
               <span>
                 {/* (in English it reads on from the name: Mia got "Cat" in 3s) */}

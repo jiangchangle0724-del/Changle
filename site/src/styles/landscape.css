@@ -24,6 +24,9 @@
   }
   .room-light {
     height: 30vh;
+    /* (the wash from the corner below would end in a line) */
+    -webkit-mask-image: linear-gradient(black 60%, transparent);
+    mask-image: linear-gradient(black 60%, transparent);
   }
   /* the whole width of the phone, clear of the notch; the screen is the viewport, the body scrolls inside */
   .app:has(.game-screen),

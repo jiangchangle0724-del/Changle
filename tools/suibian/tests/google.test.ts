@@ -69,7 +69,7 @@ test("search: a short walk is two Nearby Search calls, the right headers and bod
     assert.equal(h.get("X-Goog-Api-Key"), "KEY");
     assert.match(h.get("X-Goog-FieldMask")!, /places\.currentOpeningHours/);
     // On every place of the list, at no extra cost: the mask already bills at Enterprise + Atmosphere.
-    for (const f of ["places.generativeSummary", "places.nationalPhoneNumber", "places.googleMapsUri", "places.reservable", "places.servesDinner", "places.servesLunch", "places.dineIn"]) assert.ok(h.get("X-Goog-FieldMask")!.split(",").includes(f), f);
+    for (const f of ["places.generativeSummary", "places.nationalPhoneNumber", "places.googleMapsUri", "places.reservable", "places.servesDinner", "places.servesLunch", "places.dineIn", "places.parkingOptions", "places.allowsDogs", "places.goodForWatchingSports", "places.accessibilityOptions"]) assert.ok(h.get("X-Goog-FieldMask")!.split(",").includes(f), f);
     const body = JSON.parse(String(c.init?.body));
     assert.deepEqual(body.includedTypes, ["restaurant"]);
     assert.equal(body.maxResultCount, 20);

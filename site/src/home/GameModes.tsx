@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
+import { useReady } from "../games/ahead";
 import { fill } from "../i18n";
 import { SOLO_FOR_MEMBERS } from "../party/draw/members";
 import { go } from "../router";
@@ -37,6 +38,7 @@ export default function GameModes(props: Props) {
   const { tr } = useStore();
   const custom = usePenaltyText().isCustom;
   const frames = FRAMES[g.id];
+  useReady(g.id);
   return (
     <>
       {frames ? (
