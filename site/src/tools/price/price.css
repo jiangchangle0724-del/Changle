@@ -196,6 +196,9 @@
   padding: 6px var(--side) 0;
   pointer-events: none;
 }
+.shop-say .members-ai-line {
+  color: inherit;
+}
 .shop-say h2 {
   max-width: 14em;
   font-family: var(--font-display);

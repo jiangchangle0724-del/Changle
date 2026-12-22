@@ -8,14 +8,16 @@ import { CHAPTER, levelAt, LEVELS, type LevelSpec } from "../../room/levels";
 import type { ClientMsg, LevelView, RoomView } from "../../room/protocol";
 import { art } from "../base";
 import { t } from "../i18n";
-import { allStars, goalCount, goalText, hintFor, isOpen, LET_BY, levelName, rivalsOf, starCount, twistsOf, whereNow, type LevelRecord, type Records } from "../levels";
+import { allStars, goalCount, goalText, hatName, hintFor, isOpen, LET_BY, levelName, rivalsOf, starCount, twistsOf, whereNow, type LevelRecord, type Records } from "../levels";
 import { usePlacesAhead } from "../placeFiles";
 import { reducedNow } from "../prefs";
 import { say, sfx } from "../sound";
 import { track } from "../track";
 import { preloadArena } from "./Arena";
+import { HATS, type Hat } from "../dango";
 import { Icon, Sheet } from "./chrome";
 import { Dango } from "./Dango";
+import { HatChip, HatRack, type Wardrobe } from "./Hats";
 import { ModeFilm } from "./ModeCard";
 import { MODE_HOW, PLAY_ICON, PLAY_LINE, PLAY_NAME } from "./modes";
 import { clockText } from "./Play";
@@ -92,10 +94,11 @@ export type SoloTab = "levels" | "free";
  * The map. `from`: the level your 团子 last stood on (it hops on to where you're up to now); `picked`: a level
  * just played, for the map to open at.
  */
-export function LevelMap(props: { records: Records; seat: number; from?: number; picked?: number; onSeen: () => void; send: (message: ClientMsg) => void }) {
-  const { records, seat } = props;
+export function LevelMap(props: { records: Records; seat: number; from?: number; picked?: number; wardrobe: Wardrobe; onSeen: () => void; send: (message: ClientMsg) => void }) {
+  const { records, seat, wardrobe } = props;
   const now = whereNow(records);
   const [asked, setAsked] = useState<number | null>(null);
+  const [hats, setHats] = useState(false);
   const map = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLSpanElement>(null);
   // (the arena and the place you're up to, fetched while you look at the map: a level starts at once)
@@ -123,8 +126,11 @@ export function LevelMap(props: { records: Records; seat: number; from?: number;
     <div class="page-body level-map" ref={map}>
       <h1 class="sr-only">{t("levelsTitle")}</h1>
       {ARENAS.map((arena, chapter) => (
-        <Chapter key={arena} arena={arena} chapter={chapter} records={records} now={now} seat={seat} marker={marker} onAsk={setAsked} />
+        <Chapter key={arena} arena={arena} chapter={chapter} records={records} now={now} seat={seat} hat={wardrobe.hat} marker={marker} onAsk={setAsked} onHats={() => setHats(true)} />
       ))}
+      <Sheet open={hats} title={t("hats")} onClose={() => setHats(false)} wide>
+        <HatRack {...wardrobe} records={records} seat={seat} />
+      </Sheet>
       <LevelSheet
         id={asked}
         records={records}
@@ -140,7 +146,7 @@ export function LevelMap(props: { records: Records; seat: number; from?: number;
   );
 }
 
-function Chapter(props: { arena: ArenaId; chapter: number; records: Records; now: number; seat: number; marker: { current: HTMLSpanElement | null }; onAsk: (id: number) => void }) {
+function Chapter(props: { arena: ArenaId; chapter: number; records: Records; now: number; seat: number; hat: Hat; marker: { current: HTMLSpanElement | null }; onAsk: (id: number) => void; onHats: () => void }) {
   const { arena, chapter, records, now } = props;
   const first = chapter * CHAPTER + 1;
   const list = LEVELS.slice(first - 1, first - 1 + CHAPTER);
@@ -161,6 +167,7 @@ function Chapter(props: { arena: ArenaId; chapter: number; records: Records; now
           </b>
         </span>
       </header>
+      <HatChip hat={HATS[chapter]} on={props.hat === HATS[chapter]} records={records} seat={props.seat} onOpen={props.onHats} />
       <div class="chapter-board">
         <Trail kind="wave" reached={reached} />
         <Trail kind="back" reached={reached} />
@@ -281,6 +288,7 @@ export function LevelCardText(props: { level: LevelView; mode: Mode }) {
   const spec = levelAt(props.level.id);
   if (!spec) return null;
   const [twist] = twistsOf(spec);
+  const name = levelName(props.level.id);
   return (
     <>
       <p class="mode-card-stage">
@@ -288,9 +296,10 @@ export function LevelCardText(props: { level: LevelView; mode: Mode }) {
         <span>{t(PLAY_NAME[spec.play])}</span>
       </p>
       <h2>
-        <span>{levelName(props.level.id)}</span>
+        <span>{name}</span>
       </h2>
-      <p class="mode-card-how">{twist ? `${twist.name}: ${twist.why}` : t(MODE_HOW[props.mode])}</p>
+      {/* (a level named after what's odd about it: not said twice) */}
+      <p class="mode-card-how">{!twist ? t(MODE_HOW[props.mode]) : twist.name === name ? twist.why : t("twistLine", { name: twist.name, why: twist.why })}</p>
       <GoalList spec={spec} stars={0} />
     </>
   );
@@ -413,10 +422,11 @@ export function levelTitle(level: LevelView): string {
 
 /**
  * The end of a level: the winner still dancing on one side; on the other its three stars, stamped on one by
- * one, what each was for, and the next level under the thumb. `before`: how it stood before this try.
+ * one, what each was for, and the next level under the thumb. `before`: how it stood before this try; `hat`:
+ * the one it won, its place's last level got through.
  */
-export function LevelResult(props: { view: RoomView; level: LevelView; records: Records; before: LevelRecord; send: (message: ClientMsg) => void }) {
-  const { view, level, records, before, send } = props;
+export function LevelResult(props: { view: RoomView; level: LevelView; records: Records; before: LevelRecord; hat: Hat; send: (message: ClientMsg) => void }) {
+  const { view, level, records, before, hat, send } = props;
   const spec = levelAt(level.id)!;
   const stars = level.end?.stars ?? [false, false, false];
   const passed = !!level.end?.passed;
@@ -505,6 +515,12 @@ export function LevelResult(props: { view: RoomView; level: LevelView; records: 
           })}
         </ol>
         {!passed && <p class={`level-hint${letBy ? " is-letby" : ""}`}>{t(letBy ? "levelLetBy" : hintFor(spec, level))}</p>}
+        {hat > 0 && (
+          <p class="level-hint is-hat">
+            <Dango seat={view.players.find((player) => player.you)?.seat ?? 0} mood="happy" hat={hat} />
+            <span>{t("hatNew", { hat: hatName(hat) })}</span>
+          </p>
+        )}
         <div class="result-actions">
           {passed ? (
             <>

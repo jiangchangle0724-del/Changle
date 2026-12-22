@@ -16,6 +16,7 @@ OWN = {
     'freeze-dance',  # scripts/art/how_freeze.py
     'limbo',  # scripts/art/how_limbo.py
     'kings-game',  # scripts/art/king_how.py
+    'in-all-seriousness',  # scripts/art/serious_how.py
 }
 
 

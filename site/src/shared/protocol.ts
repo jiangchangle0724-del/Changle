@@ -5,6 +5,7 @@
 import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
+import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
 import type { Plan } from "./dj/plan";
@@ -240,8 +241,15 @@ export type UndercoverView = {
   phase: "setup" | "word" | "talk" | "vote" | "guess" | "reveal" | "end";
   uc: number;
   blank: boolean;
-  /** 成人档: the host chose the grown-ups' words */
+  /** where the next deal's words come from; none from a rooms server before 2026-12-22, which only says whether it's 成人档 */
+  words?: Words;
   adult: boolean;
+  /** 自己出题: who has a pair written and waiting, and this phone's own (nobody sees anyone else's) */
+  own?: { wrote: string[]; mine: { civ: string; uc: string } | null } | null;
+  /** 自己出题: whose words this game is played with: the judge, who isn't in it */
+  judge?: string | null;
+  /** on the judge's phone only: who is who, and both words */
+  secret?: { roles: Record<string, UcRole>; civ: T; uc: T } | null;
   maxSide: number;
   round: number;
   inGame: string[];

@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { Crown, Plus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Lang } from "../i18n";
 import { Button, Pill, Sheet, Tabs } from "../ui";
@@ -44,8 +44,10 @@ export function TruthOwn({
   const [text, setText] = useState("");
   const [added, setAdded] = useState(0);
   const [by, setBy] = useState<"own" | "ai">("own");
+  /** what an AI does is the members' (docs/membership.md): for anyone else their own cards come first */
+  const members = ai?.off === "limit" || ai?.left === 0;
   // the quicker way first: ten from the AI with one tap, or the list once they've written some
-  const aiFirst = !!ai && !list?.length;
+  const aiFirst = !!ai && !members && !list?.length;
   useEffect(() => {
     if (open) setBy(aiFirst ? "ai" : "own");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,10 +151,17 @@ export function TruthOwn({
             label={zh ? "谁来出题" : "Who writes them"}
             value={by}
             onChange={setBy}
-            items={[
-              { key: "ai", label: zh ? "AI 出题" : "AI cards" },
-              { key: "own", label: zh ? "自己写" : "Write your own" },
-            ]}
+            items={
+              members
+                ? [
+                    { key: "own", label: zh ? "自己写" : "Write your own" },
+                    { key: "ai", label: <span className="own-members">{zh ? "AI 出题" : "AI cards"}<Crown aria-label={zh ? "会员专用" : "for members"} /></span> },
+                  ]
+                : [
+                    { key: "ai", label: zh ? "AI 出题" : "AI cards" },
+                    { key: "own", label: zh ? "自己写" : "Write your own" },
+                  ]
+            }
           />
           {by === "ai" ? <TruthAiForm lang={lang} {...ai} /> : form}
         </div>

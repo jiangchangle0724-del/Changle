@@ -2,10 +2,10 @@
 """国王游戏's three photographs for its card (看图就会, src/games/rules/frames.ts), and the picture its link carries
 when somebody shares it: the game's own court (src/party/king/stage), stood and lit for each of them.
 
-  python3 scripts/art/king_how.py [address] [pull|crown|call|link ...]    the site must be running (npm run dev);
+  python3 scripts/art/king_how.py [address] [pull|cloud|call|link ...]    the site must be running (npm run dev);
                                                                           Playwright and Pillow here, no graphics chip needed
 
-Writes public/art/v1/how/king-{pull,crown,call}.webp, 1080 x 454. Nothing in them is a word or a drink, so one set
+Writes public/art/v1/how/king-{pull,cloud,call}.webp, 1080 x 454. Nothing in them is a word or a drink, so one set
 does for both languages and for a table with its own penalty. A picture that is live is never changed in place
 (docs/ART.md): give the new one a new name. The link's picture, public/og/kings-game.png (1200 x 630), is kept a
 day at most and may be.
@@ -17,7 +17,7 @@ from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
 BASE = next((a for a in ARGS if a.startswith("http")), "http://127.0.0.1:5173")
-WANT = [a for a in ARGS if not a.startswith("http")] or ["pull", "crown", "call", "link"]
+WANT = [a for a in ARGS if not a.startswith("http")] or ["pull", "cloud", "call", "link"]
 PUBLIC = os.environ.get("OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public")
 GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]
 
@@ -73,9 +73,9 @@ SHOTS = {
       s.show({ at: "cup", turn: "A", has: [], total: 7, gone: [], key: "1" }); c.go(3);
       s.deal.tell(3); s.deal.allow(true); c.go(0.2); s.deal.pullOne(); c.go(0.5); s.deal.peek(true); c.go(2.2);
       return c.shoot();""",
-    # the crown on the king, and everyone glad of it
-    "crown": """
-      s.show({ at: "guess" }); c.go(2.4); s.show({ at: "crown", king: "C" }); c.go(3.96);
+    # the crown on the king, a cloud under them, and everyone glad of it
+    "cloud": """
+      s.show({ at: "guess" }); c.go(2.4); s.show({ at: "crown", king: "C" }); c.go(3.5);
       return c.shoot();""",
     # the king points, two hold their numbers up
     "call": """
@@ -83,7 +83,7 @@ SHOTS = {
       s.scene.traverse((x) => { if (x.isHemisphereLight) x.intensity *= 2.2; });
       return c.shoot();""",
 }
-# the same moment as "crown", with room for the name over it
+# the same moment as "cloud", with room for the name over it
 LINK = """(url) => {
   document.body.innerHTML = `<div style="position:relative;width:1200px;height:630px;overflow:hidden;background:url(${url}) 0 0 / 1200px 630px;color:#f5f4fd;text-align:center">
     <div style="position:absolute;inset:0 0 45%;background:linear-gradient(rgba(14,12,34,.86) 30%,rgba(14,12,34,0))"></div>
@@ -101,7 +101,7 @@ with sync_playwright() as p:
     page.wait_for_function("() => window.ready", timeout=120000)
     for name in WANT:
         if name == "link":
-            page.evaluate(LINK, picture(page, 1200, 630, SHOTS["crown"], top=212))
+            page.evaluate(LINK, picture(page, 1200, 630, SHOTS["cloud"], top=212))
             page.wait_for_timeout(600)
             link = Image.open(io.BytesIO(page.screenshot(clip={"x": 0, "y": 0, "width": 1200, "height": 630}))).convert("RGB")
             # (a preview should weigh little: 256 colours, chosen first and then dithered to)

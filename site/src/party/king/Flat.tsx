@@ -219,6 +219,29 @@ export function Flat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cup?.key]);
 
+  // one more sat down: one more slip goes in
+  const had = useRef(total);
+  useEffect(() => {
+    if (had.current && total > had.current) cue("deal", 0.9);
+    had.current = total;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total]);
+
+  // and whoever it is says hello, beside the cup for a moment
+  const [late, setLate] = useState<string | null>(null);
+  const here = guests.map((g) => g.id).join(" ");
+  const sat = useRef(here);
+  useEffect(() => {
+    const before = sat.current.split(" ");
+    sat.current = here;
+    const fresh = cup ? guests.filter((g) => !before.includes(g.id)).at(-1) : undefined;
+    setLate(fresh?.id ?? null);
+    if (!fresh) return;
+    const id = window.setTimeout(() => setLate(null), 1500);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here]);
+
   // nobody touches them: every so often one puts its head up and drops back, to say how it's done
   useEffect(() => {
     if (!open || calm || tv || !cup) return;
@@ -450,6 +473,11 @@ export function Flat({
       {cup && (
         <>
           {cup.turn && who(cup.turn) && <Person g={who(cup.turn)!} size={cupH * 0.62} x={Math.max(cupH * 0.3, mid.x - cupH * 0.92)} y={cupTop + cupH * 0.93} mood="up" name />}
+          {late && who(late) && (
+            <div key={late} className="kf-late">
+              <Person g={who(late)!} size={cupH * 0.62} x={Math.min(area.w - cupH * 0.3, mid.x + cupH * 0.92)} y={cupTop + cupH * 0.93} mood="happy" name />
+            </div>
+          )}
           <div className="kf-cup" style={{ width: cupH * 1.274, height: cupH, transform: `translate(${mid.x - cupH * 0.637}px, ${cupTop}px)` }}>
             <img src={cupPic} alt="" />
           </div>
@@ -481,13 +509,14 @@ export function Flat({
           {guests.map((g, i) => {
             const s = photoSpot(i);
             const it = landed && over === i;
-            return <Person key={g.id} g={g} size={photoSize * (it ? 1.12 : 1)} x={s.x} y={s.y} z={n - i} mood={it ? "happy" : landed ? "wow" : show.at === "guess" ? "up" : "worried"} bare={it} />;
+            // (whoever it is comes up over the rest, wherever they stood)
+            return <Person key={g.id} g={g} size={photoSize * (it ? 1.12 : 1)} x={s.x} y={s.y - (it ? photoSize * 0.3 : 0)} z={it ? 30 : n - i} mood={it ? "happy" : landed ? "wow" : show.at === "guess" ? "up" : "worried"} bare={it} />;
           })}
           <img
             className={`kf-crown${landed ? " is-down" : ""}`}
             src={crownPic}
             alt=""
-            style={{ width: photoSize * 0.86, transform: `translate(${photoSpot(over).x - photoSize * 0.43}px, ${photoSpot(over).y - photoSize * (landed ? 1.52 : 1.62)}px)`, zIndex: 40 }}
+            style={{ width: photoSize * 0.86, transform: `translate(${photoSpot(over).x - photoSize * 0.43}px, ${photoSpot(over).y - photoSize * (landed ? 1.82 : 1.62)}px)`, zIndex: 40 }}
           />
         </>
       )}
