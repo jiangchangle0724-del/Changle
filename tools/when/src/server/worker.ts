@@ -183,7 +183,10 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (parts.length === 0) return page(req, env, url, null, 200);
   if (parts.length === 1 && CODE_RE.test(parts[0])) {
     const about = await env.EVENTS.get(env.EVENTS.idFromName(parts[0])).look();
-    return page(req, env, url, about, about ? 200 : 404);
+    const res = await page(req, env, url, about, about ? 200 : 404);
+    // friends' plans are for whoever has the link: a search engine that comes across one leaves it out
+    res.headers.set("x-robots-tag", "noindex");
+    return res;
   }
   if (parts[0] !== "api") return env.ASSETS.fetch(req);
 

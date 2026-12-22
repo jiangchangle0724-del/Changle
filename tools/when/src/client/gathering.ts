@@ -43,11 +43,12 @@ const keepTimes = (answers: Answers, times: Times): Times => Object.fromEntries(
 export type MoveAsk = { key: string; here: string; there: string };
 
 /**
- * `moving`: a key someone's own "edit on another phone" link brought (换手机也能改). `onFirst`: the
+ * `moving`: a key someone's own "edit on another phone" link brought (换手机也能改). `on.first`: the
  * gathering has been looked at for the first time, with this phone's row in it, if it has one.
- * `onMoveAsk`: the link's key and this phone's own both have a row: ask which.
+ * `on.joined`: this phone's first answer here is saved. `on.moveAsk`: the link's key and this phone's
+ * own both have a row: ask which.
  */
-export function useGathering(code: string, moving: string | null, on: { say: Say; first: (state: EventState, mine: Person | undefined) => void; moveAsk: (ask: MoveAsk) => void }) {
+export function useGathering(code: string, moving: string | null, on: { say: Say; first: (state: EventState, mine: Person | undefined) => void; joined: () => void; moveAsk: (ask: MoveAsk) => void }) {
   const tell = useRef(on);
   tell.current = on;
   const say: Say = (key, vars) => tell.current.say(key, vars);
@@ -221,6 +222,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
       dropDraft(code);
       setReach(true);
       take(saved.state, { me: saved.id });
+      if (!at.me) tell.current.joined();
       // the callbacks below look at `now` before the page has drawn this
       now.current.snap = now.current.snap && { ...now.current.snap, me: saved.id, state: saved.state };
       saving.current = false;

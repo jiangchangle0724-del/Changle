@@ -100,9 +100,13 @@ test("a chat's link preview gets what the link says and nobody's name; words tha
   const days = ahead(3);
   const title = "</script><b id=x>火锅</b>";
   const p = await plan(request, title, { days, people: { 佳佳: on(days, "eve:0") } });
-  const preview = await (await request.get(p.url)).text();
+  const answer = await request.get(p.url);
+  const preview = await answer.text();
   expect(preview).toContain("火锅");
   expect(preview).not.toContain("佳佳");
+  // nor does a gathering turn up in a search
+  expect(answer.headers()["x-robots-tag"]).toBe("noindex");
+  expect((await request.get("/when")).headers()["x-robots-tag"]).toBeUndefined();
   const page = await phone(browser);
   await become(page, p);
   await page.goto(p.url);
