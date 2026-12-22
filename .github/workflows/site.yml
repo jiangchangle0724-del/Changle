@@ -66,6 +66,7 @@ jobs:
       - run: npx tsx tests/king.test.ts
       - run: npx tsx tests/wheel.test.ts
       - run: npx tsx tests/store.test.ts
+      - run: npx tsx tests/crowd.test.ts
       - run: npx tsx tests/tools.test.ts
       - run: npx tsx tests/price.test.ts
       - run: npx tsx tests/launch.test.ts
