@@ -67,9 +67,10 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
   const [lost, setLost] = useState(false);
   useEffect(() => {
     setLost(false);
-    for (const { photo } of frames) if (photo) new Image().src = photo;
-  }, [frames]);
-  const photo = lost ? undefined : frames[at].photo;
+    for (const { photo } of frames) if (photo) new Image().src = tr(photo);
+  }, [frames, tr]);
+  const shot = frames[at].photo;
+  const photo = shot && !lost ? tr(shot) : undefined;
 
   return (
     <section className="rule-strip" aria-label={tr(words.how)} style={{ ["--gel" as string]: gel }}>

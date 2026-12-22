@@ -142,7 +142,7 @@ function Modes({
           <small>
             {phoneHere
               ? zh
-                ? "横过来投到电视上，音乐马上开始，在上面点歌"
+                ? "横过来投到电视上，拿它放歌、点歌"
                 : "Sideways, mirrored to the TV: the music starts, and songs are picked on it"
               : zh
                 ? "接上电视或音响，音乐马上开始"
