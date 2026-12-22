@@ -1,0 +1,36 @@
+// 在线预约 (T80): what only its own pages ask for (ui/Book.tsx, and the shop's ui/Board.tsx and ui/BookSetup.tsx), so
+// that nobody downloads it with their first page. What the shop's page, home and 我的 need of it is in api.ts.
+import type { BoardMoved, BoardPage, BookingPage, BookingSetup } from "../api";
+import { BASE } from "../base";
+import type { BookingMove, BookingPlan } from "../engine/booking";
+import { ask, BOOKINGS_KEPT, merchant, myBookings, write, type HeldBooking } from "./api";
+
+export interface BookingInput {
+  kind: string;
+  at: number;
+  minutes: number;
+  people: number;
+}
+export const placeBooking = (slug: string, booking: BookingInput & { key: string; name: string; phone: string; note: string }): Promise<BookingPage> => ask(`/shops/${slug}/bookings`, { method: "POST", body: booking });
+export const changeBooking = (code: string, tail: string, move: { do: "cancel" } | ({ do: "move" } & BookingInput)): Promise<BookingPage> => ask(`/bookings/${code}`, { method: "POST", body: move, tail });
+/** 加到日历: the time at that shop as a calendar file; the address holds nothing about whose it is. */
+export const bookingIcsUrl = (slug: string, one: { at: number; end: number; kind: string }, lang: string): string => `${BASE}/api/shops/${slug}/booking.ics?at=${one.at}&end=${one.end}&kind=${one.kind}&lang=${lang}`;
+/** Booked, moved or opened on this phone: kept with its others, the newest first. */
+export function rememberBooking({ booking, shop }: BookingPage): void {
+  const { code, what, unit, at, end, people, status, byShop, tail } = booking;
+  const mine: HeldBooking = { code, tail, card: { code, what, unit, at, end, people, status, byShop, shop: { slug: shop.slug, name: shop.name, color: shop.color, logo: shop.logo } } };
+  write("tuan.bookings", JSON.stringify([mine, ...myBookings().filter((one) => one.code !== code)].slice(0, BOOKINGS_KEPT)));
+}
+
+// ---------- the shop's side ----------
+
+/** The shop's side: what it takes bookings for, and its board for a day. */
+export const getBookSetup = (slug: string): Promise<BookingSetup> => merchant(`/my/shops/${slug}/booking`);
+export const saveBookSetup = (slug: string, plan: BookingPlan): Promise<BookingSetup> => ask(`/my/shops/${slug}/booking`, { method: "POST", body: plan, signedIn: true });
+/** A shop's board: a day's (today's: ""), or the day of a booking looked for by its code. */
+export const boardPath = (slug: string, day = ""): string => `/my/shops/${slug}/bookings${day ? `?day=${day}` : ""}`;
+export const getBoard = (slug: string, day = ""): Promise<BoardPage> => merchant(boardPath(slug, day));
+export const findOnBoard = (slug: string, code: string): Promise<BoardPage> => ask(`/my/shops/${slug}/bookings?see=${encodeURIComponent(code)}`, { signedIn: true });
+export const addBooking = (slug: string, booking: { key: string; kind: string; place?: number; walkin?: boolean; at?: number; minutes?: number | null; people?: number; name?: string; phone?: string; note?: string }): Promise<BoardMoved> =>
+  ask(`/my/shops/${slug}/bookings`, { method: "POST", body: booking, signedIn: true });
+export const moveBooking = (code: string, move: BookingMove): Promise<BoardMoved> => ask(`/my/bookings/${code}`, { method: "POST", body: move, signedIn: true });

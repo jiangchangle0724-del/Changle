@@ -4,6 +4,7 @@
 //   /tuan/o/<order code>         an order
 //   /tuan/s/<shop>               a shop: who they are, and their group buys
 //   /tuan/s/<shop>/book          在线预约 (T80): booking a table, a room or a turn there; /tuan/b/<code>, that booking
+//   /tuan/s/<shop>/custom        定制 (T83): asking for something to be made there; /tuan/c/<code>, that request
 //   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home, the tabs along the bottom)
 // The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店
 // (/tuan/sell, ui/Sell.tsx) loads its own words and films on demand.
@@ -13,9 +14,9 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { address, navigate, partsOf } from "./nav";
 import { BASE } from "../base";
 import { ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
-import { allCarts, bookingTail, getBook, getBooking, getGood, getOffer, getOrderHere, getShop, noteEntry, photoUrl, tailOf } from "./api";
+import { allCarts, bookingTail, customTail, getCustom, getCustomOffer, getBook, getBooking, getGood, getOffer, getOrderHere, getShop, noteEntry, photoUrl, tailOf } from "./api";
 import { preload, remember, seen } from "./pictures";
-import { t } from "./i18n";
+import { getLang, t } from "./i18n";
 import { track } from "./track";
 import { Privacy } from "./ui/Privacy";
 import { Home, homeKept, NotFound, warmHome } from "./ui/Home";
@@ -23,7 +24,7 @@ import { OfferView } from "./ui/Offer";
 import { OrderView } from "./ui/Order";
 import { ShopView, shopWindow } from "./ui/Shop";
 import { Carts, Me, warmMe } from "./ui/Me";
-import { bookPages, LazyBook } from "./ui/lazy";
+import { bookPages, customPages, LazyBook, LazyCustom } from "./ui/lazy";
 import { startApp } from "./ui/install";
 import { stopLooking } from "./look";
 
@@ -91,6 +92,8 @@ function route(path: string) {
   if (parts.length === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return "order";
   if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && item === "book") return "book";
   if (parts.length === 2 && a === "b" && ORDER_RE.test(tidyOrderCode(b))) return "booking";
+  if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && item === "custom") return "ask";
+  if (parts.length === 2 && a === "c" && ORDER_RE.test(tidyOrderCode(b))) return "custom";
   if (a === "t" && OFFER_RE.test(b)) {
     if (parts.length === 2) return "offer";
     if (parts.length === 3 && ITEM_RE.test(item)) return "good";
@@ -134,6 +137,12 @@ async function warm(url: URL) {
       const tail = bookingTail(code);
       return Promise.all([bookPages(), tail && getBooking.warm(code, tail)]);
     }
+    case "ask": return Promise.all([customPages(), getCustomOffer.warm(id)]);
+    case "custom": {
+      const code = tidyOrderCode(id);
+      const tail = customTail(code);
+      return Promise.all([customPages(), tail && getCustom.warm(code, tail, getLang())]);
+    }
     case "offer": {
       const change = changeOf(url.searchParams);
       const offer = getOffer.warm(id).then(page => {
@@ -171,6 +180,12 @@ function drawable(url: URL) {
       const tail = bookingTail(code);
       return !!bookPages.ready() && (!tail || !!getBooking.kept(code, tail));
     }
+    case "ask": return !!customPages.ready() && !!getCustomOffer.kept(id);
+    case "custom": {
+      const code = tidyOrderCode(id);
+      const tail = customTail(code);
+      return !!customPages.ready() && (!tail || !!getCustom.kept(code, tail, getLang()));
+    }
     case "order": {
       const code = tidyOrderCode(id);
       const tail = tailOf(code);
@@ -199,6 +214,8 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     case "shop": return <ShopView slug={id} previewing={query.has("preview")} />;
     case "book": return <LazyBook render={({ BookView }) => <BookView slug={id} query={query} />} />;
     case "booking": return <LazyBook render={({ BookingView }) => <BookingView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} moved={query.get("moved") === "1"} />} />;
+    case "ask": return <LazyCustom render={({ CustomView }) => <CustomView slug={id} query={query} />} />;
+    case "custom": return <LazyCustom render={({ CustomTicket }) => <CustomTicket code={tidyOrderCode(id)} fresh={query.get("new") === "1"} lost={Number(query.get("lost")) || 0} />} />;
     default: return <NotFound />;
   }
 }

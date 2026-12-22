@@ -16,7 +16,8 @@ import { bookingClock, bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, da
 import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, bookingIcsUrl, bookingTail, changeBooking, getBook, getBooking, newKey, placeBooking, rememberBooking, savedMe, saveMe } from "../api";
+import { ApiFail, booted, bookingTail, getBook, getBooking, newKey, savedMe, saveMe } from "../api";
+import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking } from "../api-book";
 import { getLang, inWeChat, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";

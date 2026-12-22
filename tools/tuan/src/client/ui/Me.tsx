@@ -21,6 +21,7 @@ import { StampCard } from "./Stamps";
 import { Stars } from "./Reviews";
 import { MineTicket, stageOf, standing, toCome } from "./Ticket";
 import { MyBookings } from "./BookCard";
+import { MyCustoms } from "./CustomCard";
 import { InstallCard } from "./install";
 import { pushCan, PushToggle } from "./push";
 
@@ -228,6 +229,7 @@ export function Me() {
       </section>
       {savedFirst && saved}
       <MyBookings />
+      <MyCustoms />
 
       {(failed && !cards) || cards === null || going.length > 0 || !past.length ? (
         <section class="home-block" aria-labelledby="me-orders">

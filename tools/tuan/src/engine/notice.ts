@@ -5,7 +5,7 @@
 import { bookingWhen } from "./booking";
 import { dollars, MILLI } from "./money";
 import type { Pulse } from "./pulse";
-import { slotOf, slotText } from "./slots";
+import { slotOf, slotText, dayWords } from "./slots";
 import { dueOf } from "./summary";
 import { quantity, weighed, WEIGHTS, type WeightUnit, type OfferBook, type Order } from "./types";
 
@@ -83,6 +83,21 @@ export function bookingNotice(shop: string, one: { what: string; at: number; end
       "",
       `New booking at ${shop}: ${en}.`,
       ask ? "It waits for you to confirm: open the board from the link below." : "The place is held for them: open the board from the link below.",
+    ].join("\n"),
+  };
+}
+
+/** 定制 (T83): someone asked for something to be made, or said yes to the price, for the shop's people whose phones aren't told. No name, no number, none of their words. */
+export function customNotice(shop: string, one: { what: string; day: string }, event: "new" | "agreed"): { subject: string; text: string } {
+  const [zh, en] = [`${one.what}，${dayWords(one.day, "zh")}要`, `${one.what}, for ${dayWords(one.day, "en")}`];
+  return {
+    subject: clip(event === "new" ? `温村好物 新的定制 · New custom request · ${shop}` : `温村好物 客人同意了报价 · They said yes · ${shop}`, SUBJECT_MAX),
+    text: [
+      event === "new" ? `有人想在「${shop}」定制：${zh}。` : `客人同意了「${shop}」的报价：${zh}。`,
+      event === "new" ? "点下面的链接看图和要求，报个价。" : "可以开始准备了，点下面的链接打开这一单。",
+      "",
+      event === "new" ? `Someone would like something made at ${shop}: ${en}.` : `They said yes to ${shop}'s price: ${en}.`,
+      event === "new" ? "Open the link below to see their pictures and name your price." : "You can start on it: open it from the link below.",
     ].join("\n"),
   };
 }

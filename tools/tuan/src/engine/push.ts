@@ -4,12 +4,13 @@
 // costs less than it was told of (a sale's price counts), or can be had again. On a lock screen anyone near may read
 // it. Leave personal details in the app. Each message is in the language the phone asked for.
 import { bookingClock, bookingWhen, type Booking } from "./booking";
+import type { CustomRequest } from "./custom";
 import type { Issue } from "./issue";
 import { amountChanged } from "./summary";
 import { dollars } from "./money";
 import type { Sale } from "./sale";
 import { vancouverHour } from "./time";
-import { clockOf, momentText, slotOf, slotText } from "./slots";
+import { clockOf, momentText, slotOf, slotText, dayWords } from "./slots";
 import { priceUnit, weighed, type OfferBook, type Order, type Unit } from "./types";
 
 export type PushLang = "zh" | "en";
@@ -199,6 +200,26 @@ export function bookingMessage(event: "confirmed" | "moved" | "cancelled" | "soo
   const zh = lang === "zh";
   const t = { confirmed: ["预约确认了", "Your booking is confirmed"], moved: ["商家改了你的预约时间", "The shop moved your booking"], cancelled: ["预约被商家取消了", "The shop cancelled your booking"], soon: ["快到你预约的时间了", "Your booking is coming up"] }[event][zh ? 0 : 1];
   return { t, b: `${shop} · ${event === "soon" ? bookingClock(booking.at, booking.end) : bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/b/${booking.code}`, g: `booking-${booking.code}` };
+}
+
+/** 定制 (T83): its shop's phones hear of one asked for, of a yes to their price, of one called off, and of a note on it: what and for when, nobody's name nor words. */
+export function shopCustomMessage(event: "new" | "agreed" | "cancelled" | "note", lang: PushLang, slug: string, one: Pick<CustomRequest, "code" | "what" | "day">): PushMessage {
+  const zh = lang === "zh";
+  const t = { new: ["新的定制，等你报价", "Custom request: name your price"], agreed: ["客人同意了你的报价", "They said yes to your price"], cancelled: ["定制取消了", "A custom order was called off"], note: ["客人留言了", "A message on a custom order"] }[event][zh ? 0 : 1];
+  return { t, b: `${one.what} · ${dayWords(one.day, lang)}`, u: `/tuan/my/s/${slug}/customs/${one.code}`, g: `custom-${one.code}` };
+}
+
+/** …and the phone of whoever asked for it: a price, a no, that it's ready, that it's called off, or a note from the shop. */
+export function customMessage(event: "quoted" | "declined" | "ready" | "cancelled" | "note", lang: PushLang, shop: string, one: Pick<CustomRequest, "code" | "what" | "quote" | "how">): PushMessage {
+  const zh = lang === "zh";
+  const t = {
+    quoted: ["商家报价了", "The shop named its price"],
+    declined: ["商家这次做不了", "The shop can't make this one"],
+    ready: one.how === "pickup" ? ["做好了，可以来取了", "Ready: come and get it"] : ["做好了，按说好的日子送", "Ready: coming on the day"],
+    cancelled: ["商家取消了你的定制", "The shop called it off"],
+    note: ["商家给你留言了", "The shop wrote to you"],
+  }[event][zh ? 0 : 1];
+  return { t, b: [shop, one.what, event === "quoted" && one.quote ? dollars(one.quote.price) : ""].filter(Boolean).join(" · "), u: `/tuan/c/${one.code}`, g: `custom-${one.code}` };
 }
 
 export function hereMessage(lang: PushLang, book: OfferBook, order: Order): PushMessage {

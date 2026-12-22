@@ -339,3 +339,60 @@ test("在线预约 (T80): a hall's page, booking a table and its ticket; the boa
   await page.locator(".plan-form details summary").click();
   await read(page, "its settings");
 });
+
+test("定制 (T83): a shop's page, asking for a cake and its ticket; the shop's list, one of them, naming its price, and its settings", async ({ browser, request }) => {
+  test.slow();
+  const slug = `cake-${word()}`;
+  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "云朵烘焙（测试）", kind: "bakery", contact: "微信 cake-test", pay: "e-Transfer: pay@example.com", members: ["leader@example.com"] } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const plan = {
+    on: true, lead: 2, ahead: 60, week: Array.from({ length: 7 }, () => true), shut: [], most: 0, deposit: 50, pickup: true, delivery: true, address: "123 Example St, Burnaby", note: "取货前一天会联系你",
+    kinds: [{ id: "cake", name: "定制蛋糕", note: "图案可以照着你的图来做", from: 6800, photos: [], asks: [{ id: "size", kind: "one", name: "尺寸", must: true, choices: [{ name: "6 寸", add: 0 }, { name: "8 寸", add: 2000 }] }, { id: "says", kind: "text", name: "蛋糕上写什么", must: false, choices: [] }] }, { id: "cookie", name: "定制饼干", note: "", from: null, photos: [], asks: [] }],
+  };
+  const saved = await request.post(`/tuan/api/my/shops/${slug}/custom`, { headers: as(SESSION.leader), data: plan });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const read = async (page: Page, where: string) => expect(await serious(page), where).toEqual([]);
+
+  const buyer = await phone(browser, { extraHTTPHeaders: { "cf-connecting-ip": "198.51.100.78" } });
+  await buyer.goto(`/tuan/s/${slug}`);
+  await expect(buyer.locator(".made-panel")).toBeVisible();
+  await read(buyer, "a shop that makes to order");
+  await buyer.locator(".made-panel .btn-primary").click();
+  await buyer.locator('button[type="submit"]').click();
+  await expect(buyer.locator('[role="alert"]').first()).toBeVisible();
+  await read(buyer, "asking, with things missing");
+  await buyer.locator('textarea[name="words"]').fill("一只小兔子，粉色的");
+  await buyer.locator(".made-pick").nth(1).click();
+  await buyer.locator('.cal-day[data-state="open"]').nth(2).click();
+  await buyer.fill('input[name="name"]', "林小姐");
+  await buyer.fill('input[name="phone"]', "604 555 0143");
+  await read(buyer, "asking");
+  await buyer.locator('button[type="submit"]').click();
+  await expect(buyer.locator(".ticket")).toBeVisible();
+  await buyer.locator('textarea[name="talk"]').fill("耳朵想要长一点");
+  await buyer.locator(".talk-send").click();
+  await expect(buyer.locator(".talk-mine")).toBeVisible();
+  await read(buyer, "its ticket");
+
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/s/${slug}/customs`);
+  await expect(page.locator(".wb-order")).toBeVisible();
+  await read(page, "what the shop's been asked for");
+  await page.locator(".wb-order-act").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("dialog").locator('[aria-expanded="false"]').click();
+  await read(page, "naming a price");
+  await page.locator(".sheet-foot .btn-primary").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await read(page, "one of them, priced");
+  await buyer.reload();
+  await expect(buyer.locator(".made-quote")).toBeVisible();
+  await read(buyer, "the price to say yes to");
+  await page.goto(`/tuan/my/s/${slug}/custom`);
+  await page.locator(".board-row").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await read(page, "what it asks about a cake");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".scrim")).toHaveCount(0);
+  await read(page, "its settings");
+});

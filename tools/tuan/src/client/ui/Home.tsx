@@ -28,6 +28,7 @@ import { brandStyle, IconCalendar, IconNext, IconSearch, initial, Keep, KindIcon
 import { CountSeal, Medal } from "./Badges";
 import { MineTicket, stageOf, toCome } from "./Ticket";
 import { MyBookings, unitCount } from "./BookCard";
+import { IconMade, MyCustoms } from "./CustomCard";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
@@ -220,7 +221,7 @@ export function Home({ search }: { search: URLSearchParams }) {
     (page?.offers ?? []).filter(offer => !kind || offer.shop.kind === kind), q, offer => [offer.title, offer.shop.name, ...offer.goods].flatMap(both),
   ), [page, kind, q]);
   const shops = useMemo(() => matchingQuery(
-    (page?.shops ?? []).filter(shop => !kind || shop.kind === kind), q, shop => [shop.name, shop.tagline, shop.about].flatMap(both),
+    (page?.shops ?? []).filter(shop => !kind || shop.kind === kind), q, shop => [shop.name, shop.tagline, shop.about, ...(shop.makes ? [...shop.makes, t("customChip")] : [])].flatMap(both),
   ), [page, kind, q]);
   // Only real shops get a turn in the new shops row. Keep the server order when filtering.
   const isNew = (shop: HomeShop) => !shop.demo && page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
@@ -450,6 +451,7 @@ export function Home({ search }: { search: URLSearchParams }) {
       ) : searching && !nothing && <p class="hint center" role="status">{t("searching")}</p>}
 
       {!q && <MyBookings />}
+      {!q && <MyCustoms />}
       {!q && <Mine />}
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
 
@@ -749,6 +751,13 @@ function Store({ shop, at, isNew, goods, bare, places, now, kept, onKeep }: { sh
               <span class="store-books">
                 {shop.books.free ? <span class="live-dot" aria-hidden="true" /> : <IconCalendar size={14} />}
                 {shop.books.free ? t("bookFreeNow", { what: unitCount(shop.books.unit, shop.books.free) }) : t("bookChip")}
+              </span>
+            )}
+            {/* 定制 (T83) */}
+            {shop.makes && (
+              <span class="store-makes">
+                <IconMade size={14} />
+                {t("customChip")}
               </span>
             )}
             {shop.health && (

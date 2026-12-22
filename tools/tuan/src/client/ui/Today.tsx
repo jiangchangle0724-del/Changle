@@ -17,6 +17,7 @@ import { Cheer, cheerDue } from "./Cheer";
 import { IconCalendar, IconCheck, IconNext, money, qtyText } from "./common";
 import { booksOnly, Desk, isTaking, shutWord, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
+import { IconMade } from "./CustomCard";
 import { IconBox, IconChat, IconCoins } from "./icons-my";
 import { offerState } from "./My";
 import { ShopBadges } from "./MyBadges";
@@ -110,6 +111,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       {steps && !sold && steps}
       {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} />}
       {live && <BookingDoor shop={shop} />}
+      {live && <CustomDoor shop={shop} />}
       {live && can(shop.rights, "handle") && shop.pulse.next.length > 0 && <Next next={shop.pulse.next} now={now} />}
       {live && can(shop.rights, "numbers") && <Sales shop={shop} />}
       {shop.role === "helper" && !looking && can(shop.rights, "handle") && (
@@ -322,6 +324,25 @@ function BookingDoor({ shop }: { shop: MyShop }) {
       <span class="book-door-what">
         <strong>{t("doorTitle")}</strong>
         <span class="hint">{!booking.on ? t("doorOff") : booking.fresh > 0 ? t("doorFresh", { n: booking.fresh }) : booking.today > 0 ? t("doorToday", { n: booking.today }) : t("doorNone")}</span>
+      </span>
+      <IconNext size={18} />
+    </a>
+  );
+}
+
+/** 定制 (T83): the way to what the shop's been asked to make: how many wait for its price or an answer, how many are due by tomorrow. */
+function CustomDoor({ shop }: { shop: MyShop }) {
+  const { custom } = shop;
+  if (!custom || !can(shop.rights, "handle") || (!custom.on && !custom.open)) return null;
+  const n = custom.fresh || custom.due;
+  return (
+    <a class="book-door" data-fresh={custom.fresh > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/customs`}>
+      <span class="book-door-n" aria-hidden="true">
+        {n || <IconMade size={22} />}
+      </span>
+      <span class="book-door-what">
+        <strong>{t("madeDoor")}</strong>
+        <span class="hint">{custom.fresh > 0 ? t("madeDoorFresh", { n: custom.fresh }) : custom.due > 0 ? t("madeDoorDue", { n: custom.due }) : custom.open > 0 ? t("madeDoorOpen", { n: custom.open }) : t("madeDoorNone")}</span>
       </span>
       <IconNext size={18} />
     </a>

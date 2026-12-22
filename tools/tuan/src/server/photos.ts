@@ -119,11 +119,14 @@ export async function servePhoto(req: Request, env: Env, ctx: ExecutionContext |
 }
 
 export const issuePhotoKey = (id: string, small: boolean): string => `issue/${id}${small ? "/s" : ""}`;
-
+/** 定制 (T83): what someone wants made, and what the two of them send each other on it. Only they see these (worker.ts customPicture). */
+export const customPhotoKey = (id: string, small: boolean): string => `custom/${id}${small ? "/s" : ""}`;
 /** Called only after checking the order and its submitted problem. Bypass the public cache even for legacy pictures. */
-export async function serveIssuePhoto(env: Env, id: string, small: boolean, legacy: boolean): Promise<Response> {
-  const key = legacy ? photoKey : issuePhotoKey;
-  const found = await env.PHOTOS.getWithMetadata<{ type?: string }>(key(id, small), "arrayBuffer");
+export const serveIssuePhoto = (env: Env, id: string, small: boolean, legacy: boolean): Promise<Response> => servePrivate(env, (legacy ? photoKey : issuePhotoKey)(id, small));
+
+/** A picture only some may see, once it's known that this one may: kept by nothing on the way. */
+export async function servePrivate(env: Env, key: string): Promise<Response> {
+  const found = await env.PHOTOS.getWithMetadata<{ type?: string }>(key, "arrayBuffer");
   return new Response(found.value, {
     status: found.value ? 200 : 404,
     headers: {

@@ -11,6 +11,7 @@ import { photoUrl } from "../api";
 import { t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
 import { brandStyle, CopyButton, IconCalendar, IconNext, IconTongues, kindWord } from "./common";
+import { IconMade } from "./CustomCard";
 import { Desk, Face, isTaking, shutWord, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { GiftSheet } from "./Gifts";
@@ -74,7 +75,7 @@ function Part({ word, children }: { word: Key; children: ComponentChildren }) {
 function statusOf(shop: MyShop, now: number): { word: Key; on: boolean } {
   const shut = shutWord(shop);
   if (shut) return { word: shut, on: false };
-  return isTaking(shop, now) || shop.booking?.on ? { word: "wbTaking", on: true } : { word: "wbNotTaking", on: false };
+  return isTaking(shop, now) || shop.booking?.on || shop.custom?.on ? { word: "wbTaking", on: true } : { word: "wbNotTaking", on: false };
 }
 
 function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
@@ -167,6 +168,12 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           {may("page") && (
             <Row icon={<IconCalendar size={20} />} href={`${at}/booking`}>
               <span>{t(shop.booking ? "doorSet" : "doorTile")}</span>
+            </Row>
+          )}
+          {/* 定制 (T83): what it's been asked to make; where it never said what it makes, the way to say so */}
+          {(shop.custom || may("page")) && (
+            <Row icon={<IconMade size={20} />} href={shop.custom ? `${at}/customs` : `${at}/custom`}>
+              <span>{shop.custom?.fresh ? t("madeTileFresh", { n: shop.custom.fresh }) : t(shop.custom ? "madeDoor" : "madeTile")}</span>
             </Row>
           )}
         </Part>

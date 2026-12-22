@@ -33,6 +33,7 @@ import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
 import { DockGoal, Perks } from "./Deals";
 import { Slip } from "./Slip";
 import { BookCard } from "./BookCard";
+import { CustomCard } from "./CustomCard";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
 
@@ -579,8 +580,10 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
 
       {/* 在线预约 (T80): what's free now, and the next times, before all it sells */}
       {page.booking && <BookCard slug={slug} booking={page.booking} now={page.now} />}
+      {/* 定制 (T83): with goods to show, one line high; for a shop that only makes to order, all of it */}
+      {page.custom && <CustomCard slug={slug} plan={page.custom} small={!!page.store?.goods.length || page.offers.length > 0} />}
 
-      {shown.length ? shown : !page.booking && <p class="hint center">{t("shopNoParts")}</p>}
+      {shown.length ? shown : !page.booking && !page.custom && <p class="hint center">{t("shopNoParts")}</p>}
 
       {/* what buyers say: the latest, and the way to the rest */}
       {page.reviews.count > 0 && (
