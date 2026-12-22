@@ -908,6 +908,8 @@ function finish(s: S, api: Api) {
   const ids = api.ids();
   const lo = Math.min(...ids.map((pid) => s.scores[pid] ?? 0));
   const last = ids.filter((pid) => (s.scores[pid] ?? 0) === lo);
+  const hi = Math.max(0, ...ids.map((pid) => s.scores[pid] ?? 0));
+  if (hi > Math.max(0, lo)) api.won(ids.filter((pid) => (s.scores[pid] ?? 0) === hi));
   if (last.length && last.length < ids.length) {
     const say = penaltyText(s, api);
     stampLater(s, api, last, "two", t("戏精大赏：最后一名", "Drama Queens: last place"), say, 3000);
