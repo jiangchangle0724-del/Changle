@@ -543,7 +543,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       eye.position.copy(at);
       eye.lookAt(aim);
       // the page's own place for the wheel, as a shift of the picture rather than a turn of the eye
-      eye.setViewOffset(W, H, (W / 2 - px) * (1 - k) + W * 0.25 * look.aside * k, (H / 2 - py) * (1 - k) + H * 0.02 * k, W, H);
+      eye.setViewOffset(W, H, (W / 2 - px) * (1 - k) + W * 0.25 * look.aside * k, (H / 2 - py) * (1 - k) - H * 0.012 * k, W, H);
 
       // 骰子团子 faces the eye wherever it goes, and from above it is looking up
       for (const [i, o] of hosts.entries()) {

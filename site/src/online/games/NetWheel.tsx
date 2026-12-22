@@ -52,7 +52,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
 
   const over = shown && (v.phase === "prompt" || v.phase === "pick");
   const sideways = useSideways();
-  useEffect(() => w.wheel.makeRoom(sideways && over), [w.wheel, sideways, over]);
+  const beside = sideways && (over || (shown && canAct));
+  useEffect(() => w.wheel.makeRoom(beside), [w.wheel, beside]);
 
   const rules = (
     <p>

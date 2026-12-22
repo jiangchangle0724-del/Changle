@@ -231,6 +231,14 @@
   }
 }
 
+/* the reactions row stands on the wheel too, without its own strip of night */
+.net-screen:has(> .net-body > .wheel-stage) > .react-dock {
+  background: none;
+}
+.net-screen:has(> .net-body > .wheel-stage) > .react-dock::before {
+  display: none;
+}
+
 /* ---------- at an online table: the button, or who everybody waits for, under the wheel ---------- */
 .wheel-foot {
   position: relative;
@@ -266,4 +274,34 @@
 .wheel-card-ways > * {
   flex: 1;
   min-width: 0;
+}
+
+/* sideways, whatever has stepped aside makes room for the card as well */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .wheel-pick.is-away,
+  .wheel-foot.is-away,
+  .net-body:has(> .wheel-stage.is-close) > .turn-line,
+  .net-body:has(> .wheel-over) > .host-row {
+    display: none;
+  }
+  .net-body > .wheel-svg.wheel-stage {
+    height: calc(100% - 122px);
+  }
+  .game-body > .wheel-svg.wheel-stage {
+    height: calc(100% - 58px);
+  }
+  .wheel-card {
+    gap: var(--space-3);
+    padding-block: var(--space-3) var(--space-4);
+    /* (the column scrolls: a wide glow would be cut off square at its edges) */
+    margin-inline: 4px;
+    box-shadow: 0 0 0 4px var(--slice, var(--gel));
+  }
+  .wheel-card-text {
+    font-size: var(--text-xl);
+  }
+  .wheel-ask {
+    gap: var(--space-3);
+    padding-block: var(--space-4);
+  }
 }

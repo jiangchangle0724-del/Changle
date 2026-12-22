@@ -14,7 +14,7 @@ const PIVOT = 1.135;
 const ARM = PIVOT - 1;
 const BULB_R = 1.092;
 /** up close: the hub this far down the screen, and a disc radius this much of its height (as the 3D's eye sees it) */
-const NEAR_Y = 0.737;
+const NEAR_Y = 0.768;
 const NEAR_R = 0.545;
 
 const layer = (size: number, draw: (g: CanvasRenderingContext2D) => void) => {

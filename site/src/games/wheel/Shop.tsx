@@ -1,5 +1,4 @@
 import { Check, ChevronLeft, ChevronRight, Copy, Pencil, Plus, Share2, Trash2 } from "lucide-react";
-import QRCode from "qrcode";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Sheet } from "../../components/Sheet";
 import type { Heat } from "../../data/truthDare";
@@ -391,7 +390,8 @@ function SendWheel({ name, slices, label }: { name: string; slices: Slice[]; lab
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   useEffect(() => {
     let live = true;
-    QRCode.toString(wheelLink(name, slices, "qr"), { type: "svg", margin: 0, errorCorrectionLevel: "L", color: { dark: "#0e0c22", light: "#00000000" } })
+    import("qrcode")
+      .then((q) => q.default.toString(wheelLink(name, slices, "qr"), { type: "svg", margin: 0, errorCorrectionLevel: "L", color: { dark: "#0e0c22", light: "#00000000" } }))
       .then((svg) => live && setQr(svg))
       .catch(() => live && setQr(""));
     return () => {

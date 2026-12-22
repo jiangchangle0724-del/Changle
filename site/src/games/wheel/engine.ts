@@ -442,7 +442,7 @@ export class Wheel {
   }
 
   frame(now: number): Look {
-    const dt = clamp((now - this.last) / 1000, 0, 0.05);
+    const dt = clamp((now - this.last) / 1000, 0, 0.12);
     this.last = now;
     // (reduced motion: nothing drifts, winks or blinks either)
     const t = this.still ? 0 : now / 1000;

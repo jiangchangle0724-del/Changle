@@ -225,6 +225,15 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     return () => window.clearTimeout(id);
   }, [nudged]);
 
+  // it comes to life as it opens: a small turn of its own, a few clicks, and it settles
+  useEffect(() => {
+    if (saved || still) return;
+    const id = window.setTimeout(() => {
+      if (wheel.state.k === "rest" && !wheel.flipping) wheel.fling(260, performance.now(), true);
+    }, 550);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // the first time on this phone: the disc stirs by itself now and then, so the hand knows it turns
   useEffect(() => {
     if (taught || !free || still || editing || gift) return;
