@@ -126,6 +126,14 @@ describe("T46 · owner tasks", () => {
     expect(said(await tasks("?cursor=oops"))).toBe("400 bad");
   });
 
+  it("the owner on a phone his key hasn't opened is nobody special, and told so", async () => {
+    expect(said(await get("/owner/tasks", { session: SESSION.ownerLocked }))).toBe("403 forbidden");
+    expect(said(await post("/admin/shops", { slug: "locked-out" }, { session: SESSION.ownerLocked }))).toBe("403 forbidden");
+    const home = (await get<import("../src/api").MyHome>("/my", { session: SESSION.ownerLocked })).data;
+    expect(home.me).toMatchObject({ owner: false, locked: true });
+    expect((await get<import("../src/api").MyHome>("/my", { session: SESSION.owner })).data.me).not.toHaveProperty("locked");
+  });
+
   it("finds old work beyond 50 shops and 30 offers, without buyer details or gaps at ties", async () => {
     await get("/my", { session: SESSION.owner });
     const now = Date.now();

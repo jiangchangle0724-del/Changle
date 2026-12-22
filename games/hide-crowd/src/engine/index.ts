@@ -353,6 +353,8 @@ export interface Character {
   fouls: number;
   /** how many times this player punched the air this round */
   swings: number;
+  /** how many punches they threw this round, whatever came of them */
+  punches?: number;
   /** a trickster: how many punches they drew this round */
   fooled?: number;
   /** how many times a firecracker knocked this player down this round */
@@ -506,6 +508,10 @@ export interface MatchState {
   keep?: number;
   /** a test's: whoever the dumpling, or the crown, lands on first */
   first?: string;
+  /** a level's: how many punches someone has left (missing: as many as they like) */
+  fists?: Record<string, number>;
+  /** a level's, in the transit hall: the lights go out by themselves, this often (ms) */
+  cuts?: number;
   hot?: HotState;
   crown?: CrownState;
   statues?: StatuesState;
@@ -528,6 +534,7 @@ const IDENTITY = [
   "tagged",
   "fouls",
   "swings",
+  "punches",
   "fooled",
   "blasted",
   "biked",
@@ -685,7 +692,7 @@ export function createMatch(
   now = 0,
   seed = 1,
   arena: ArenaId = "plaza",
-  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[]; readyMs?: number; lastsMs?: number; mode?: Mode; keep?: number; laps?: number; goalMs?: number | null } = {}
+  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[]; readyMs?: number; lastsMs?: number; mode?: Mode; keep?: number; laps?: number; goalMs?: number | null; lives?: number; fuseMs?: number; quick?: number; crowd?: number; fists?: Record<string, number>; cuts?: number } = {}
 ): MatchState {
   if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new RangeError("A match needs 2 to 8 players");
   return gather(players, now, seed, arena, options);
@@ -720,7 +727,7 @@ function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId
   let nextSlot = 0;
   // a knockout's tricksters take passers-by's places (as many bodies as ever: the floor is no fuller),
   // always leaving the crowd most of its passers-by
-  const crowd = crowdFor(players.length);
+  const crowd = options.crowd ?? crowdFor(players.length);
   const tricksters = (options.tricksters ?? []).slice(0, Math.max(0, crowd - MIN_CROWD_LEFT));
   for (let i = 0; i < crowd; i++) {
     while (occupied.has(nextSlot)) nextSlot++;
@@ -760,6 +767,8 @@ function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId
     scoreToWin: mode !== "classic" ? null : options.scoreToWin === undefined ? SCORE_TO_WIN : options.scoreToWin,
     ...(options.cut !== undefined ? { cut: options.cut } : {}),
     ...(options.overtimeMs !== undefined ? { overtimeMs: options.overtimeMs } : {}),
+    ...(options.fists ? { fists: { ...options.fists } } : {}),
+    ...(options.cuts ? { cuts: options.cuts } : {}),
     lastTickAt: now,
     seed,
     characters,
@@ -847,12 +856,15 @@ export function startPunch(state: MatchState, ownerId: string, now: number): Mat
   if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || now < actor.cooldownUntil || now < actor.stunnedUntil || actor.attackResolveAt !== null || actor.hideAt !== null) return state;
-  const next = { ...state, characters: state.characters.map((character) => character.id === actor.id ? { ...character } : character) };
+  const fists = state.fists?.[ownerId];
+  if (fists === 0) return state;
+  const next = { ...state, ...(fists ? { fists: { ...state.fists, [ownerId]: fists - 1 } } : {}), characters: state.characters.map((character) => character.id === actor.id ? { ...character } : character) };
   const copy = characterForOwner(next, ownerId)!;
   copy.attackResolveAt = now + PUNCH_WINDUP_MS;
   copy.attackResolved = false;
   copy.cooldownUntil = now + PUNCH_COOLDOWN_MS;
   copy.pose = "windup";
+  copy.punches = (copy.punches ?? 0) + 1;
   return next;
 }
 
@@ -1755,6 +1767,8 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     commotions: (state.commotions ?? []).filter((fuss) => now - fuss.at < COMMOTION_MS)
   };
   const dt = bounded(now - state.lastTickAt, 0, 120) / 1_000;
+  // (a power cut, if the level has them: as if someone had pulled a switch, once nothing else is on)
+  if (state.cuts && now >= Math.max(state.startedAt + state.cuts / 2, (state.pull?.at ?? -Infinity) + state.cuts) && !momentAt(state, now)) next.pull = { box: -1, at: now, by: "" };
   const laneDrift = driftAt(state, now).x;
   // while the busker plays, anyone standing still dances (players too: it's how they blend in)
   const moment = momentAt(state, now);
@@ -1927,6 +1941,14 @@ function taste(state: MatchState, body: Character, steering: boolean, now: numbe
     state.winnerId = body.ownerId;
     addEvent(state, "over", body.ownerId, null);
   }
+}
+
+/** A level (room/levels.ts) ends the moment it's won or lost: `winner` has done it (null: they haven't). */
+export function callRound(state: MatchState, winner: string | null): MatchState {
+  if (state.phase !== "playing") return state;
+  const next: MatchState = { ...state, phase: "over", winnerId: winner, events: [...state.events], ...(state.hot ? { hot: { ...state.hot, holder: null, nextAt: null } } : {}) };
+  addEvent(next, "over", winner, null);
+  return next;
 }
 
 export function nextMatchWake(state: MatchState): number | null {

@@ -5,6 +5,7 @@
 // corner of it. Everything is there in the HTML: the days, the kinds and the events are links, and a
 // sheet closes by a link, so it reads without script, opens at once and can be found by a search
 // engine. src/client/ takes over from there; both draw with the templates in src/view/.
+import { ourScript } from "./scripts";
 import { esc, shortDate, two, weekday, WEEKDAY, webUrl, type Lang } from "./labels";
 import names from "../dist/names.json";
 import { evOf, sharedPictures, sourceName } from "./evs";
@@ -85,10 +86,10 @@ export interface Head {
  * left to the colour behind it. (The click on <html>: iPhone Safari only heeds touch-action near a
  * listener.)
  */
-const FIRST = `(function(d){var H=d.documentElement;H.className="js";H.addEventListener("click",function(){});d.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var f=t.getAttribute("data-full");if(f){t.removeAttribute("data-full");t.src=f}else t.style.visibility="hidden"},true);try{var K="lazysusan.settings.v1",u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=H.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}var r=d.referrer&&new URL(d.referrer),n=performance.getEntriesByType("navigation")[0];if(r&&r.origin===location.origin&&!/^\\/go(\\/|$)/.test(r.pathname)&&(!n||n.type==="navigate"))H.classList.add("boot")}catch(_){}})(document);`;
+const FIRST = ourScript(`(function(d){var H=d.documentElement;H.className="js";H.addEventListener("click",function(){});d.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var f=t.getAttribute("data-full");if(f){t.removeAttribute("data-full");t.src=f}else t.style.visibility="hidden"},true);try{var K="lazysusan.settings.v1",u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=H.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}var r=d.referrer&&new URL(d.referrer),n=performance.getEntriesByType("navigation")[0];if(r&&r.origin===location.origin&&!/^\\/go(\\/|$)/.test(r.pathname)&&(!n||n.type==="navigate"))H.classList.add("boot")}catch(_){}})(document);`);
 
 /** Straight after a deck that doesn't open on its first ticket: to the one it does, before anything is seen. */
-const TO_IT = `(function(o){var l=o.children[+o.getAttribute("data-at")];if(l)o.scrollLeft=l.offsetLeft+l.offsetWidth/2-o.clientWidth/2})(document.currentScript.previousElementSibling)`;
+const TO_IT = ourScript(`(function(o){var l=o.children[+o.getAttribute("data-at")];if(l)o.scrollLeft=l.offsetLeft+l.offsetWidth/2-o.clientWidth/2})(document.currentScript.previousElementSibling)`);
 
 const BOOT = `<style>#boot{display:none}.boot #boot{position:fixed;inset:0;z-index:999;display:grid;place-content:center;justify-items:center;gap:12px;padding:16px;text-align:center;background:#0e0c22;color:#f5f4fd;font:600 16px/1.5 system-ui;transition:opacity .28s linear}.boot #boot.off{opacity:0;pointer-events:none}
 #boot svg:first-child{width:58px;height:58px;transform-origin:50% 90%;filter:drop-shadow(0 3px 5px #0e0c2233)}

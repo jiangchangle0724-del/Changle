@@ -480,11 +480,6 @@ test("signed in, a ledger made is kept in the account's list, keys and all", asy
   const key = newKey();
   const owner = newKey();
   const ledger = { id, name: "周末", currency: "CAD", members: three };
-  assert.deepEqual(await call("POST", "/ledgers", key, ledger, { [OWNER_HEADER]: owner, ...as(SESSION.nobody) }), { status: 401, data: { error: "signin" } }, "a sign-in that is nobody's makes nothing");
-  assert.deepEqual(await call("POST", "/ledgers", key, ledger, { [OWNER_HEADER]: owner, ...as(SESSION.down) }), { status: 503, data: { error: "down" } }, "nor does one the rooms server can't answer for now");
-  assert.deepEqual(await call("POST", "/ledgers", key, ledger, { [OWNER_HEADER]: owner, authorization: "Bearer x" }), { status: 401, data: { error: "signin" } }, "nor what isn't a sign-in");
-  assert.equal((await call("GET", `/ledgers/${id}`, key)).status, 404, "(none of them made it)");
-
   const before = (await mineOf(SESSION.steve)).length;
   assert.equal((await call("POST", "/ledgers", key, ledger, { [OWNER_HEADER]: owner, ...as(SESSION.steve) })).status, 201);
   const mine = await mineOf(SESSION.steve);
@@ -499,11 +494,93 @@ test("signed in, a ledger made is kept in the account's list, keys and all", asy
   for (const [session, want] of [[null, { status: 401, data: { error: "signin" } }], [SESSION.nobody, { status: 401, data: { error: "signin" } }], [SESSION.down, { status: 503, data: { error: "down" } }]] as const) {
     assert.deepEqual(await call("GET", "/me/ledgers", null, undefined, session ? as(session) : {}), want, `my ledgers asked by ${session ?? "nobody signed in"}`);
   }
-  const unsigned = { ...ledger, id: newId() };
-  const unsignedKey = newKey();
-  assert.deepEqual(await call("POST", "/ledgers", unsignedKey, unsigned), { status: 401, data: { error: "signin" } }, "not signed in, no ledger is made");
-  assert.equal((await call("GET", `/ledgers/${unsigned.id}`, unsignedKey)).status, 404, "(it wasn't)");
-  assert.equal((await call("POST", "/ledgers", key, ledger)).status, 200, "a ledger already made, asked for again with its key, needs no sign-in: nothing new is made");
+});
+
+test("starting a ledger needs no sign-in, and no sign-in stands in its way", async () => {
+  const mine = await mineOf(SESSION.steve);
+  for (const [why, headers] of [
+    ["signed in to nothing", {}],
+    ["a sign-in that is nobody's", as(SESSION.nobody)],
+    ["one the rooms server can't answer for now", as(SESSION.down)],
+    ["what isn't a sign-in", { authorization: "Bearer x" }],
+  ] as [string, Record<string, string>][]) {
+    const [id, key, owner] = [newId(), newKey(), newKey()];
+    const ledger = { id, name: "周末", currency: "CAD", members: three };
+    const made = await call<Snapshot>("POST", "/ledgers", key, ledger, { [OWNER_HEADER]: owner, ...headers });
+    assert.deepEqual([made.status, made.data.ledger.id], [201, id], `${why}: the ledger is made`);
+    assert.equal((await call("POST", "/ledgers", key, ledger, headers)).status, 200, "asked for again: the same ledger");
+    assert.equal((await call("POST", `/ledgers/${id}/lock`, null, { locked: true }, { [OWNER_HEADER]: owner })).status, 200, "and the phone that made it is its owner");
+  }
+  assert.deepEqual(await mineOf(SESSION.steve), mine, "(none of them is in anybody's list)");
+});
+
+/** What a phone nobody is signed in on asks, with the cookie it was given; and the cookie the answer sets. */
+const phoneAsks = async <T>(method: string, path: string, cookie: string | null, key: string | null = null, body?: unknown, more: Record<string, string> = {}) => {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: { ...(cookie ? { cookie } : {}), ...(key ? { [KEY_HEADER]: key } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }), ...more },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, data: (await res.json()) as T, set: res.headers.getSetCookie() };
+};
+
+test("a phone nobody is signed in on: a spare of its ledgers, under a cookie of its own", async () => {
+  const at = "/phone/ledgers";
+  assert.deepEqual(await phoneAsks("GET", at, null), { status: 200, data: { ledgers: [] }, set: [] }, "a phone never seen has none, and gets no cookie for asking");
+  assert.deepEqual(await phoneAsks("DELETE", `${at}/${newId()}`, null), { status: 200, data: { ok: true }, set: [] }, "and nothing to let go of");
+
+  const [id, key, owner] = [newId(), newKey(), newKey()];
+  assert.equal((await call("POST", "/ledgers", key, { id, name: "周末", currency: "CAD", members: three }, { [OWNER_HEADER]: owner })).status, 201);
+  for (const [why, path, k, more, want] of [
+    ["not with a key that doesn't open it", `${at}/${id}`, newKey(), {}, [403, "key"]],
+    ["nor with an owner's key that isn't its owner's", `${at}/${id}`, key, { [OWNER_HEADER]: newKey() }, [403, "owner"]],
+    ["nor one that isn't there", `${at}/${newId()}`, key, {}, [404, "gone"]],
+    ["nor with no key", `${at}/${id}`, null, {}, [400, "bad"]],
+  ] as [string, string, string | null, Record<string, string>, [number, string]][]) {
+    assert.deepEqual(await phoneAsks("PUT", path, null, k, { me: "s" }, more), { status: want[0], data: { error: want[1] }, set: [] }, `${why}: not kept, and no cookie`);
+  }
+
+  const kept = await phoneAsks<MineBody>("PUT", `${at}/${id}`, null, key, { me: "s" }, { [OWNER_HEADER]: owner });
+  assert.deepEqual([kept.status, { ...kept.data.mine, at: 0 }, kept.set.length], [200, { id, key, owner, me: "s", at: 0 }, 1], "kept, with the owner's key and who they are; and the phone gets its cookie");
+  const cookie = kept.set[0].split(";")[0];
+  assert.match(cookie, /^split_phone=[A-Za-z0-9_-]{43}$/, "a random name");
+  assert.deepEqual(kept.set[0].split("; ").slice(1), ["Max-Age=34560000", "Path=/split/api", "HttpOnly", "SameSite=Lax"], "for four hundred days, for this server's addresses, and out of reach of any script (and `Secure`, over https)");
+
+  const back = await phoneAsks<MyLedgers>("GET", at, cookie);
+  assert.deepEqual([back.status, back.data.ledgers.map((m) => ({ ...m, at: 0 })), back.set[0]], [200, [{ id, key, owner, me: "s", at: 0 }], kept.set[0]], "the phone, back with nothing but its cookie, has its ledger, and the cookie starts its days again");
+  assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, `split_phone=${newKey().slice(0, 43)}`)).data, { ledgers: [] }, "another phone's cookie doesn't");
+  assert.deepEqual(await phoneAsks("GET", at, "split_phone=nonsense"), { status: 200, data: { ledgers: [] }, set: [] }, "nor something that isn't one of ours");
+  assert.deepEqual(await phoneAsks("GET", "/me/ledgers", cookie), { status: 401, data: { error: "signin" }, set: [] }, "and it is no account: \"my ledgers\" still needs a sign-in");
+  const again = await phoneAsks<MineBody>("PUT", `${at}/${id}`, `other=1; ${cookie}`, key, { me: "w" });
+  assert.deepEqual([{ ...again.data.mine, at: 0 }, again.set[0]], [{ id, key, owner, me: "w", at: 0 }, kept.set[0]], "kept again: the same phone, brought up to date, and what wasn't said stays");
+
+  // taken off the phone; the ledger stays
+  assert.deepEqual((await phoneAsks("DELETE", `${at}/${id}`, cookie)).data, { ok: true });
+  assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, cookie)).data.ledgers, [], "taken off the phone, it is off the spare");
+  assert.equal((await call("GET", `/ledgers/${id}`, key)).status, 200, "(the ledger itself is still there)");
+
+  // someone signs in on the phone: the ledger goes to their account, and the spare lets go of it
+  await phoneAsks("PUT", `${at}/${id}`, cookie, key, { me: "s" }, { [OWNER_HEADER]: owner });
+  const steve = someone();
+  assert.equal((await phoneAsks("PUT", `/me/ledgers/${id}`, cookie, key, { me: "s" }, { [OWNER_HEADER]: owner, ...steve })).status, 200);
+  assert.deepEqual((await call<MyLedgers>("GET", "/me/ledgers", null, undefined, steve)).data.ledgers.map((m) => [m.id, m.owner === owner, m.me]), [[id, true, "s"]], "signed in, the ledger is the account's, owner's key and all");
+  assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, cookie)).data.ledgers, [], "and no longer the phone's own");
+
+  // its owner deletes one: off the phone's spare too
+  const doomed = { id: newId(), key: newKey(), owner: newKey() };
+  await call("POST", "/ledgers", doomed.key, { id: doomed.id, name: "周末", currency: "CAD", members: three }, { [OWNER_HEADER]: doomed.owner });
+  await phoneAsks("PUT", `${at}/${doomed.id}`, cookie, doomed.key, {}, { [OWNER_HEADER]: doomed.owner });
+  assert.equal((await phoneAsks<MyLedgers>("GET", at, cookie)).data.ledgers.length, 1);
+  assert.equal((await phoneAsks("DELETE", `/ledgers/${doomed.id}`, cookie, null, undefined, { [OWNER_HEADER]: doomed.owner })).status, 200);
+  assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, cookie)).data.ledgers, [], "deleted by its owner: off the spare");
+
+  // left alone for its four hundred days, it goes; an account's list never does
+  await phoneAsks("PUT", `${at}/${id}`, cookie, key, { me: "s" });
+  assert.deepEqual((await phoneAsks("POST", "/test/unused", cookie)).data, { gone: true });
+  assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, cookie)).data.ledgers, [], "not used for its four hundred days: forgotten");
+  const account = steve.authorization.replace("Bearer test-account-", "");
+  assert.deepEqual((await phoneAsks("POST", "/test/unused", null, null, { account })).data, { gone: false });
+  assert.equal((await call<MyLedgers>("GET", "/me/ledgers", null, undefined, steve)).data.ledgers.length, 1, "(the account's list is as it was)");
 });
 
 test("a ledger joined is kept in the account's list when its key opens it", async () => {

@@ -1,5 +1,7 @@
-import { away2, trace, Tracer } from "./curve";
+import { Card, hex, linear, pure, Spread, type Batch, type Program, type Target } from "./card";
+import { trace, Tracer } from "./curve";
 import { DOWN_F, FULL_V, GLOW_F, INK_F, INK_V, SHOW_F, SPARK_F, SPARK_V, UP_F, WALL_F } from "./glsl";
+import { FLOATS, LINES, packed, Pieces } from "./pieces";
 import type { Ink } from "../Replay";
 import { INK_ERASER } from "../../../shared/protocol";
 
@@ -44,28 +46,10 @@ export type Place = { x: number; y: number; size: number };
 
 type Spark = { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; bright: number; c: [number, number, number]; heavy: number };
 
-const FLOATS = 9; // a piece: two ends, radius, line, where it starts and ends along the drawing, color
-const LINES = 4096; // how many lines the depth can tell apart
 const PAD = 22; // css px round the board that belong to its picture: the tube round it lives there (these three times `scale`)
 const GAP = 7; // from the board's edge to the middle of that tube
 const TUBE = 2.6; // its radius
 const HOT = 256; // seconds a line's age is told over
-const LEVELS = 7;
-
-const hex = (c: string): [number, number, number] => {
-  const n = parseInt(c.slice(1), 16);
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-};
-const linear = (c: string) => hex(c).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
-/** a color as strong as it gets: neon has no dull shades */
-const pure = (c: string) => {
-  const l = linear(c);
-  const m = Math.max(...l, 1e-3);
-  return l.map((v) => v / m) as [number, number, number];
-};
-
-type Target = { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number };
-type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null };
 
 export class Neon {
   look: Look = { ...CALM };
@@ -93,12 +77,9 @@ export class Neon {
 
   // the drawing: whole lines, and the pieces they are drawn from
   private lines: Ink[] = [];
-  private data = new Float32Array(FLOATS * 4096);
-  private bits = new Uint32Array(this.data.buffer);
-  private count = 0; // pieces in `data` (the frame's first)
+  private pieces = new Pieces(); // the frame's first
   private framed = 0; // how many of them are the frame's
-  private sent = 0; // pieces already on the card
-  private inked = 0; // pieces already in the picture
+  private inked = 0; // how many are already in the picture
   private live: { ink: { c: string; w: number; p: number[] }; t: Tracer; done: number } | null = null;
   private epoch = performance.now();
   private ordered = false; // pieces carry their place in the drawing (a show), not when they were drawn
@@ -106,16 +87,12 @@ export class Neon {
   private sparks: Spark[] = [];
 
   private prog!: Record<"wall" | "ink" | "glow" | "down" | "up" | "show" | "spark", Program>;
-  private buf!: WebGLBuffer;
-  private vao!: WebGLVertexArrayObject;
-  private sparkBuf!: WebGLBuffer;
-  private sparkVao!: WebGLVertexArrayObject;
-  private none!: WebGLVertexArrayObject;
+  private card!: Card;
+  private batch!: Batch;
+  private sparkBatch!: Batch;
   private wall: Target | null = null;
   private ink: { c0: WebGLTexture; c1: WebGLTexture; z: WebGLRenderbuffer; fb: WebGLFramebuffer; size: number } | null = null;
-  private down: Target[] = [];
-  private up: Target[] = [];
-  private float = false;
+  private light: Spread | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
@@ -142,92 +119,24 @@ export class Neon {
   /* ---------------------------------------------------------------- the card */
 
   private setup() {
-    const gl = this.gl;
-    this.float = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
-    const make = (vs: string, fs: string, attribs?: string[]): Program => {
-      const p = gl.createProgram()!;
-      for (const [type, src] of [
-        [gl.VERTEX_SHADER, vs],
-        [gl.FRAGMENT_SHADER, fs],
-      ] as const) {
-        const s = gl.createShader(type)!;
-        gl.shaderSource(s, src);
-        gl.compileShader(s);
-        gl.attachShader(p, s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
-      }
-      attribs?.forEach((a, i) => gl.bindAttribLocation(p, i, a));
-      gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) ?? "link");
-      const known = new Map<string, WebGLUniformLocation | null>();
-      return {
-        p,
-        u: (name) => {
-          if (!known.has(name)) known.set(name, gl.getUniformLocation(p, name));
-          return known.get(name)!;
-        },
-      };
-    };
+    const card = (this.card = new Card(this.gl));
     const piece = ["aLine", "aMore", "aColor"];
     this.prog = {
-      wall: make(FULL_V, WALL_F),
-      ink: make(INK_V, INK_F, piece),
-      glow: make(FULL_V, GLOW_F),
-      down: make(FULL_V, DOWN_F),
-      up: make(FULL_V, UP_F),
-      show: make(FULL_V, SHOW_F),
-      spark: make(SPARK_V, SPARK_F, piece),
+      wall: card.program(FULL_V, WALL_F),
+      ink: card.program(INK_V, INK_F, piece),
+      glow: card.program(FULL_V, GLOW_F),
+      down: card.program(FULL_V, DOWN_F),
+      up: card.program(FULL_V, UP_F),
+      show: card.program(FULL_V, SHOW_F),
+      spark: card.program(SPARK_V, SPARK_F, piece),
     };
-    const pieces = (): [WebGLBuffer, WebGLVertexArrayObject] => {
-      const b = gl.createBuffer()!;
-      const v = gl.createVertexArray()!;
-      gl.bindVertexArray(v);
-      gl.bindBuffer(gl.ARRAY_BUFFER, b);
-      for (let i = 0; i < 3; i++) {
-        gl.enableVertexAttribArray(i);
-        if (i < 2) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, FLOATS * 4, i * 16);
-        else gl.vertexAttribPointer(i, 4, gl.UNSIGNED_BYTE, true, FLOATS * 4, 32);
-        gl.vertexAttribDivisor(i, 1);
-      }
-      return [b, v];
-    };
-    [this.buf, this.vao] = pieces();
-    [this.sparkBuf, this.sparkVao] = pieces();
-    this.none = gl.createVertexArray()!;
-    this.sent = 0;
+    this.batch = card.batch();
+    this.sparkBatch = card.batch();
+    this.pieces.sent = 0;
     this.inked = 0;
     this.wall = null;
     this.ink = null;
-    this.down = [];
-    this.up = [];
-  }
-
-  private texture(w: number, h: number, half: boolean, smooth = true) {
-    const gl = this.gl;
-    const t = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    if (half && this.float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR : gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, smooth ? gl.LINEAR : gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return t;
-  }
-
-  private target(w: number, h: number, half: boolean): Target {
-    const gl = this.gl;
-    const tex = this.texture(w, h, half);
-    const fb = gl.createFramebuffer()!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    return { tex, fb, w, h };
-  }
-
-  private drop(t: Target | null | undefined) {
-    if (!t) return;
-    this.gl.deleteTexture(t.tex);
-    this.gl.deleteFramebuffer(t.fb);
+    this.light = null;
   }
 
   /* ---------------------------------------------------------------- size and place */
@@ -255,24 +164,17 @@ export class Neon {
     const gl = this.gl;
     const W = (this.canvas.width = Math.max(4, Math.round(this.w * this.px)));
     const H = (this.canvas.height = Math.max(4, Math.round(this.h * this.px)));
-    this.drop(this.wall);
-    [...this.down, ...this.up].forEach((t) => this.drop(t));
-    this.down = [];
-    this.up = [];
-    for (let i = 0, w = W / 4, h = H / 4; i < LEVELS; i++, w /= 2, h /= 2) {
-      const a = Math.max(2, Math.ceil(w));
-      const b = Math.max(2, Math.ceil(h));
-      this.down.push(this.target(a, b, true));
-      if (i < LEVELS - 1) this.up.push(this.target(a, b, true));
-    }
+    this.card.drop(this.wall);
+    this.light?.drop();
+    this.light = new Spread(this.card, this.prog, W, H);
     // the bricks, once
-    this.wall = this.target(W, H, false);
+    this.wall = this.card.target(W, H, false);
     const p = this.prog.wall;
     gl.useProgram(p.p);
     gl.uniform1f(p.u("uFlip"), 1);
     gl.uniform2f(p.u("uRes"), W, H);
     gl.uniform1f(p.u("uPx"), this.px * this.scale);
-    this.pass(this.wall);
+    this.card.pass(this.wall);
     this.inkSize();
   }
 
@@ -301,8 +203,8 @@ export class Neon {
         gl.deleteRenderbuffer(this.ink.z);
         gl.deleteFramebuffer(this.ink.fb);
       }
-      const c0 = this.texture(size, size, false);
-      const c1 = this.texture(size, size, false, false);
+      const c0 = this.card.texture(size, size, false);
+      const c1 = this.card.texture(size, size, false, false);
       const z = gl.createRenderbuffer()!;
       gl.bindRenderbuffer(gl.RENDERBUFFER, z);
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, size, size);
@@ -319,39 +221,11 @@ export class Neon {
 
   /* ---------------------------------------------------------------- the drawing */
 
-  private room(n: number) {
-    if ((this.count + n) * FLOATS <= this.data.length) return;
-    const bigger = new Float32Array(Math.max(this.data.length * 2, (this.count + n) * FLOATS));
-    bigger.set(this.data.subarray(0, this.count * FLOATS));
-    this.data = bigger;
-    this.bits = new Uint32Array(bigger.buffer);
-    this.sent = 0;
-  }
-
-  private add(x0: number, y0: number, x1: number, y1: number, r: number, line: number, t0: number, t1: number, color: number) {
-    const i = this.count++ * FLOATS;
-    const d = this.data;
-    d[i] = x0;
-    d[i + 1] = y0;
-    d[i + 2] = x1;
-    d[i + 3] = y1;
-    d[i + 4] = r;
-    d[i + 5] = line;
-    d[i + 6] = t0;
-    d[i + 7] = t1;
-    this.bits[i + 8] = color;
-  }
-
-  /** A color as four bytes; `kind` 255 is the tube round the board. */
-  private packed(c: string, kind = 0) {
-    const [r, g, b] = hex(c);
-    return ((kind << 24) | (Math.round(b * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(r * 255)) >>> 0;
-  }
-
   /** Every piece again: the tube round the board, then the lines, with what the eraser took off gone. */
   private rebuild() {
-    this.count = 0;
-    this.sent = 0;
+    const all = this.pieces;
+    all.count = 0;
+    all.sent = 0;
     this.inked = 0;
     // the tube: round the board from the top middle, clockwise
     const s = this.at.size;
@@ -371,41 +245,14 @@ export class Neon {
     round.push(0.5, -g);
     let whole = 0;
     for (let i = 2; i < round.length; i += 2) whole += Math.hypot(round[i] - round[i - 2], round[i + 1] - round[i - 1]);
-    this.room(round.length);
+    all.room(round.length);
     for (let i = 2, along = 0; i < round.length; i += 2) {
       const l = Math.hypot(round[i] - round[i - 2], round[i + 1] - round[i - 1]);
-      this.add(round[i - 2], round[i - 1], round[i], round[i + 1], (TUBE * this.scale) / s, 0, along / whole, (along + l) / whole, this.packed("#ffffff", 255));
+      all.add(round[i - 2], round[i - 1], round[i], round[i + 1], (TUBE * this.scale) / s, 0, along / whole, (along + l) / whole, packed("#ffffff", 255));
       along += l;
     }
-    this.framed = this.count;
-    // the lines
-    const traced = this.lines.map((l) => trace(l.p));
-    const lengths = traced.map((v) => {
-      let n = 0.02; // (a dot takes a moment too)
-      for (let i = 2; i < v.length; i += 2) n += Math.hypot(v[i] - v[i - 2], v[i + 1] - v[i - 1]);
-      return n;
-    });
-    const total = this.lines.reduce((n, l, i) => n + (l.c === INK_ERASER ? 0 : lengths[i]), 0) || 1;
-    let along = 0;
-    this.lines.forEach((l, k) => {
-      const v = traced[k];
-      if (l.c === INK_ERASER) {
-        this.cut(v, l.w / 2);
-        return;
-      }
-      const start = along;
-      let here = 0;
-      this.room(v.length);
-      const color = this.packed(l.c);
-      const t = (n: number) => (this.ordered ? (start + n) / total : 0);
-      if (v.length === 2) this.add(v[0], v[1], v[0], v[1], l.w / 2, k + 1, t(0), t(0), color);
-      for (let i = 2; i < v.length; i += 2) {
-        const step = Math.hypot(v[i] - v[i - 2], v[i + 1] - v[i - 1]);
-        this.add(v[i - 2], v[i - 1], v[i], v[i + 1], l.w / 2, k + 1, t(here), t(here + step), color);
-        here += step;
-      }
-      along += lengths[k];
-    });
+    this.framed = all.count;
+    all.lay(this.lines, this.ordered);
     // the line under the finger right now, from its first point (the phone turned, or the picture got smaller)
     const live = this.live;
     if (live) {
@@ -422,47 +269,15 @@ export class Neon {
     const [x, y] = ink.p;
     if (ink.c === INK_ERASER) this.cut([x, y], ink.w / 2);
     else {
-      this.room(1);
+      this.pieces.room(1);
       const a = this.age();
-      this.add(x, y, x, y, ink.w / 2, this.lines.length + 1, a, a, this.packed(ink.c));
+      this.pieces.add(x, y, x, y, ink.w / 2, this.lines.length + 1, a, a, packed(ink.c));
     }
   }
 
-  /** The eraser went this way: pieces whose middle it passed over are gone. */
+  /** The eraser went this way. */
   private cut(v: readonly number[], r: number) {
-    const d = this.data;
-    let keep = this.framed;
-    let x0 = 9;
-    let y0 = 9;
-    let x1 = -9;
-    let y1 = -9;
-    for (let i = 0; i < v.length; i += 2) {
-      x0 = Math.min(x0, v[i]);
-      x1 = Math.max(x1, v[i]);
-      y0 = Math.min(y0, v[i + 1]);
-      y1 = Math.max(y1, v[i + 1]);
-    }
-    for (let i = this.framed; i < this.count; i++) {
-      const o = i * FLOATS;
-      const mx = (d[o] + d[o + 2]) / 2;
-      const my = (d[o + 1] + d[o + 3]) / 2;
-      const reach = r + d[o + 4] * 0.4;
-      let hit = false;
-      if (mx > x0 - reach && mx < x1 + reach && my > y0 - reach && my < y1 + reach) {
-        const far = reach * reach;
-        if (v.length === 2) hit = away2(mx, my, v[0], v[1], v[0], v[1]) < far;
-        for (let j = 2; j < v.length && !hit; j += 2) hit = away2(mx, my, v[j - 2], v[j - 1], v[j], v[j + 1]) < far;
-      }
-      if (!hit) {
-        if (keep !== i) d.copyWithin(keep * FLOATS, o, o + FLOATS);
-        keep++;
-      }
-    }
-    if (keep === this.count) return false;
-    this.count = keep;
-    this.sent = 0;
-    this.inked = 0;
-    return true;
+    if (this.pieces.cut(v, r, this.framed)) this.inked = 0;
   }
 
   /**
@@ -514,10 +329,10 @@ export class Neon {
     if (n <= l.done) return;
     if (l.ink.c === INK_ERASER) this.cut(v.slice((l.done - 1) * 2), l.ink.w / 2);
     else {
-      this.room(n - l.done);
+      this.pieces.room(n - l.done);
       const a = this.age();
-      const color = this.packed(l.ink.c);
-      for (let i = l.done; i < n; i++) this.add(v[2 * i - 2], v[2 * i - 1], v[2 * i], v[2 * i + 1], l.ink.w / 2, this.lines.length + 1, a, a, color);
+      const color = packed(l.ink.c);
+      for (let i = l.done; i < n; i++) this.pieces.add(v[2 * i - 2], v[2 * i - 1], v[2 * i], v[2 * i + 1], l.ink.w / 2, this.lines.length + 1, a, a, color);
     }
     l.done = n;
   }
@@ -545,16 +360,17 @@ export class Neon {
   reshape(p: readonly number[]) {
     const l = this.live;
     if (!l) return;
-    const color = this.packed(l.ink.c);
+    const all = this.pieces;
+    const color = packed(l.ink.c);
     const k = this.lines.length + 1;
     // take its own pieces off again
-    while (this.count > this.framed && this.data[(this.count - 1) * FLOATS + 5] === k) this.count--;
-    this.sent = Math.min(this.sent, this.count);
+    while (all.count > this.framed && all.data[(all.count - 1) * FLOATS + 5] === k) all.count--;
+    all.sent = Math.min(all.sent, all.count);
     this.inked = 0;
     const v = trace(p);
-    this.room(v.length);
+    all.room(v.length);
     const a = this.age();
-    for (let i = 2; i < v.length; i += 2) this.add(v[i - 2], v[i - 1], v[i], v[i + 1], l.ink.w / 2, k, a, a, color);
+    for (let i = 2; i < v.length; i += 2) all.add(v[i - 2], v[i - 1], v[i], v[i + 1], l.ink.w / 2, k, a, a, color);
     l.ink.p = [...p];
     const t = new Tracer();
     t.v.push(...v);
@@ -587,7 +403,7 @@ export class Neon {
     if (f <= 0 || f >= 1) return null;
     for (let i = 0; i < this.framed; i++) {
       const o = i * FLOATS;
-      const d = this.data;
+      const d = this.pieces.data;
       if (d[o + 7] < f) continue;
       const k = (f - d[o + 6]) / Math.max(1e-6, d[o + 7] - d[o + 6]);
       return { x: this.at.x + (d[o] + (d[o + 2] - d[o]) * k) * this.at.size, y: this.at.y + (d[o + 1] + (d[o + 3] - d[o + 1]) * k) * this.at.size };
@@ -629,32 +445,16 @@ export class Neon {
     } else this.settled = this.settled || mean < 18;
   };
 
-  private pass(t: Target | null) {
-    const gl = this.gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null);
-    gl.viewport(0, 0, t ? t.w : this.canvas.width, t ? t.h : this.canvas.height);
-    gl.bindVertexArray(this.none);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.BLEND);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-
-  private read(p: Program, name: string, unit: number, tex: WebGLTexture) {
-    const gl = this.gl;
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.uniform1i(p.u(name), unit);
-  }
-
   /** The new pieces go into the board's picture. */
   private drawInk() {
     const ink = this.ink!;
-    if (this.inked === this.count && this.inked) return;
+    const all = this.pieces;
+    if (this.inked === all.count && this.inked) return;
     const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    if (!this.sent) gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW);
-    else if (this.sent < this.count) gl.bufferSubData(gl.ARRAY_BUFFER, this.sent * FLOATS * 4, this.data, this.sent * FLOATS, (this.count - this.sent) * FLOATS);
-    this.sent = this.count;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.batch.buf);
+    if (!all.sent) gl.bufferData(gl.ARRAY_BUFFER, all.data, gl.DYNAMIC_DRAW);
+    else if (all.sent < all.count) gl.bufferSubData(gl.ARRAY_BUFFER, all.sent * FLOATS * 4, all.data, all.sent * FLOATS, (all.count - all.sent) * FLOATS);
+    all.sent = all.count;
     gl.bindFramebuffer(gl.FRAMEBUFFER, ink.fb);
     gl.viewport(0, 0, ink.size, ink.size);
     gl.enable(gl.DEPTH_TEST);
@@ -670,15 +470,15 @@ export class Neon {
     const px = ink.size / (this.at.size + 2 * this.pad);
     gl.uniform3f(p.u("uMap"), this.at.size * px, this.pad * px, ink.size);
     gl.uniform1f(p.u("uLines"), LINES);
-    gl.bindVertexArray(this.vao);
+    gl.bindVertexArray(this.batch.vao);
     // (WebGL has no first instance: the pieces are read from where the new ones start)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.batch.buf);
     const from = this.inked * FLOATS * 4;
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, FLOATS * 4, from);
     gl.vertexAttribPointer(1, 4, gl.FLOAT, false, FLOATS * 4, from + 16);
     gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, FLOATS * 4, from + 32);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.count - this.inked);
-    this.inked = this.count;
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, all.count - this.inked);
+    this.inked = all.count;
   }
 
   /** What GLOW and SHOW both need to know. */
@@ -710,8 +510,8 @@ export class Neon {
       gl.uniform4f(p.u("uTail"), ...at(tail[0], tail[1]), ...at(tail[2], tail[3]));
       gl.uniform4f(p.u("uTailC"), ...hex(live.ink.c), (live.ink.w / 2) * a.size * px);
     } else gl.uniform4f(p.u("uTailC"), 0, 0, 0, 0);
-    this.read(p, "uC0", 0, this.ink!.c0);
-    this.read(p, "uC1", 1, this.ink!.c1);
+    this.card.read(p, "uC0", 0, this.ink!.c0);
+    this.card.read(p, "uC1", 1, this.ink!.c1);
   }
 
   private drawSparks(now: number, t: Target | null, gain: number) {
@@ -741,8 +541,8 @@ export class Neon {
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
-    gl.bindVertexArray(this.sparkVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.sparkBuf);
+    gl.bindVertexArray(this.sparkBatch.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.sparkBatch.buf);
     gl.bufferData(gl.ARRAY_BUFFER, d, gl.STREAM_DRAW);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     gl.disable(gl.BLEND);
@@ -752,8 +552,9 @@ export class Neon {
   frame(now = performance.now()): boolean {
     this.before?.();
     const moving = this.tick?.(now) ?? false;
-    if (this.gone || !this.wall || !this.ink || this.gl.isContextLost()) return moving;
-    const gl = this.gl;
+    if (this.gone || !this.wall || !this.ink || !this.light || this.gl.isContextLost()) return moving;
+    const { gl, card } = this;
+    const { down, up } = this.light;
     const l = this.look;
     this.sparks = this.sparks.filter((s) => now - s.born < s.life * 1000);
     this.drawInk();
@@ -763,46 +564,26 @@ export class Neon {
     gl.useProgram(p.p);
     gl.uniform1f(p.u("uFlip"), 1);
     this.burnWith(p, now);
-    this.pass(this.down[0]);
-    this.drawSparks(now, this.down[0], 2.2);
-    p = this.prog.down;
-    gl.useProgram(p.p);
-    gl.uniform1f(p.u("uFlip"), 1);
-    for (let i = 1; i < LEVELS; i++) {
-      const from = this.down[i - 1];
-      this.read(p, "uT", 0, from.tex);
-      gl.uniform2f(p.u("uH"), 0.5 / from.w, 0.5 / from.h);
-      this.pass(this.down[i]);
-    }
-    p = this.prog.up;
-    gl.useProgram(p.p);
-    gl.uniform1f(p.u("uFlip"), 1);
-    const own = [0.15, 0.3, 0.46, 0.5, 0.42, 0.32];
-    for (let i = LEVELS - 2; i >= 0; i--) {
-      const from = i === LEVELS - 2 ? this.down[LEVELS - 1] : this.up[i + 1];
-      this.read(p, "uT", 0, from.tex);
-      this.read(p, "uD", 1, this.down[i].tex);
-      gl.uniform2f(p.u("uH"), 0.5 / from.w, 0.5 / from.h);
-      gl.uniform2f(p.u("uMix"), own[i], i === LEVELS - 2 ? 0.36 : 1);
-      this.pass(this.up[i]);
-    }
+    card.pass(down[0]);
+    this.drawSparks(now, down[0], 2.2);
+    this.light.run();
 
     // the wall in that light, and the tubes
     p = this.prog.show;
     gl.useProgram(p.p);
     gl.uniform1f(p.u("uFlip"), -1);
     this.burnWith(p, now);
-    this.read(p, "uWall", 2, this.wall.tex);
-    this.read(p, "uNear", 3, this.up[0].tex);
-    this.read(p, "uFar", 4, this.up[1].tex);
-    gl.uniform2f(p.u("uFarPx"), 1 / this.up[1].w, 1 / this.up[1].h);
+    card.read(p, "uWall", 2, this.wall.tex);
+    card.read(p, "uNear", 3, up[0].tex);
+    card.read(p, "uFar", 4, up[1].tex);
+    gl.uniform2f(p.u("uFarPx"), 1 / up[1].w, 1 / up[1].h);
     gl.uniform1f(p.u("uPx"), this.px * this.scale);
     const dim = 0.016 * l.room;
     gl.uniform3f(p.u("uRoom"), dim * 0.82, dim * 0.76, dim * 1.75);
     const gel = linear(l.gel).map((v) => v * l.gelLight) as [number, number, number];
     gl.uniform3f(p.u("uGel"), ...gel);
     gl.uniform2f(p.u("uAmount"), l.spill, l.haze);
-    this.pass(null);
+    card.pass(null);
     this.drawSparks(now, null, 1);
     return moving || this.sparks.length > 0;
   }

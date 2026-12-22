@@ -162,7 +162,8 @@ export class Bones {
       const sh = s === "R" ? p.sR : p.sL;
       g(`sh${s}`).position.set((s === "R" ? 1 : -1) * SHOULDER_W, SHOULDER_Y + sh[0], sh[1]);
     }
-    this.root.updateMatrixWorld(true);
+    // (what it stands on first: the turntable may have turned since)
+    this.root.updateWorldMatrix(true, true);
     this.headInv.copy(this.head.matrixWorld).invert();
     const chestQ = this.chest.getWorldQuaternion(this.q.chest);
     for (const s of SIDES) this.reach(s, s === "R" ? p.hR : p.hL, s === "R" ? p.sR : p.sL, s === "R" ? p.eR : p.eL, s === "R" ? p.pR : p.pL, chestQ);
@@ -245,7 +246,9 @@ export class Bones {
 
   /**
    * Two-bone IK: turn `upper` (along its own -y, `l1` long) and `lower` (at its end, `l2` long) so the
-   * end of `lower` is at `target`, bending towards `pole`. Returns lower's turn in the world.
+   * end of `lower` is at `target`, bending towards `pole`. Returns lower's turn in the world. It's
+   * swung from hanging straight down as its own body sees it, so a sleeve or a trouser leg goes round
+   * with a body that turns, rather than being wrung.
    */
   private twoBone(upper: Bone, lower: Bone, l1: number, l2: number, target: Vector3, pole: Vector3): Quaternion {
     const A = upper.getWorldPosition(this.v.a);
@@ -263,9 +266,9 @@ export class Bones {
     const upperDir = this.v.d.copy(to).multiplyScalar(cosA).addScaledVector(n, sinA);
     // (from the elbow to the end, both along these directions)
     const lowerDir = this.v.a.copy(to).multiplyScalar(d).addScaledVector(upperDir, -l1).normalize();
-    const upperWorld = this.q.a.setFromUnitVectors(DOWN, upperDir);
     const parent = upper.parent!.getWorldQuaternion(this.q.b);
-    upper.quaternion.copy(parent).invert().multiply(upperWorld);
+    upper.quaternion.setFromUnitVectors(DOWN, upperDir.applyQuaternion(this.q.c.copy(parent).invert()));
+    const upperWorld = this.q.a.copy(parent).multiply(upper.quaternion);
     const local = lowerDir.applyQuaternion(this.q.b.copy(upperWorld).invert()).normalize();
     lower.quaternion.setFromUnitVectors(DOWN, local);
     upper.updateWorldMatrix(false, true);

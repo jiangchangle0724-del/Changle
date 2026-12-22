@@ -16,6 +16,14 @@ function anywhere(lines: readonly Ink[]): { x: number; y: number; c: string } | 
   return { x: l.p[k], y: l.p[k + 1], c: l.c };
 }
 
+/** So many sparks off the drawing's own lines, in their colors. */
+export function sparks(neon: Neon, lines: readonly Ink[], many: number) {
+  for (let i = 0; i < many; i++) {
+    const at = anywhere(lines);
+    if (at) neon.spark({ x: at.x, y: at.y, vx: (Math.random() - 0.5) * 320, vy: -60 - Math.random() * 260, life: 0.7 + Math.random() * 0.9, size: 1.1 + Math.random() * 0.8, bright: 1.2, color: at.c, board: true });
+  }
+}
+
 /**
  * The lights at the big moments of 你画我猜, with their sounds and sparks (neon/show.ts says what they
  * look like). The same on one phone, on every phone at an online table and on the big screen; `soft` on
@@ -49,11 +57,7 @@ export function useLights(neon: Neon | null, gel: string, soft = false) {
         done = true;
         setLight(color, 0.5);
         haptic([18, 30, 40]);
-        if (neon && !reduced())
-          for (let i = 0; i < 46; i++) {
-            const at = anywhere(lines);
-            if (at) neon.spark({ x: at.x, y: at.y, vx: (Math.random() - 0.5) * 320, vy: -60 - Math.random() * 260, life: 0.7 + Math.random() * 0.9, size: 1.1 + Math.random() * 0.8, bright: 1.2, color: at.c, board: true });
-          }
+        if (neon && !reduced()) sparks(neon, lines, 46);
         full();
       };
       if (!neon || reduced()) {

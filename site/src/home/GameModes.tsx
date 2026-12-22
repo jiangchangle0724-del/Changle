@@ -1,8 +1,10 @@
-import { Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Bot, Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { lazy, Suspense } from "react";
+import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { fill } from "../i18n";
+import { SOLO_FOR_MEMBERS } from "../party/draw/members";
 import { go } from "../router";
 import { ONLINE_GAMES } from "../shared/protocol";
 import { FRAMES } from "../games/rules/frames";
@@ -202,6 +204,18 @@ function Modes({
           </span>
         </button>
       )}
+      {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx) */}
+      {g.id === "draw" && (
+        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", c: "solo" }))}>
+          <Bot size={22} />
+          <span>
+            <strong>
+              {zh ? "一个人：画给团子猜" : "Solo: draw for Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
+            </strong>
+            <small>{zh ? "六个词，每个 20 秒，它一边看一边猜" : "Six words, 20 seconds each. It guesses as you draw"}</small>
+          </span>
+        </button>
+      )}
       {g.id === "punchline" && (
         <button type="button" className="mode-btn" onClick={bigScreen} aria-expanded={tvHelp}>
           <Tv size={22} />
@@ -218,6 +232,16 @@ function Modes({
           <span>
             <strong>{zh ? "这台手机投屏到电视" : "Cast this phone to the TV"}</strong>
             <small>{zh ? "横过来投屏，电视放整场戏和配乐，这台手机不参加" : "Turn it sideways and cast it: the TV shows the whole show with its music. This phone doesn't play."}</small>
+          </span>
+        </button>
+      )}
+      {/* already at a big screen: it can be the table's, for any game played online (Punchline and Drama say it their own way above) */}
+      {!phoneHere && g.id !== "punchline" && g.id !== "drama" && (ONLINE_GAMES as readonly string[]).includes(g.id) && (
+        <button type="button" className="mode-btn" onClick={bigScreen}>
+          <Tv size={22} />
+          <span>
+            <strong>{zh ? "这块屏幕当大屏" : "Use this as the big screen"}</strong>
+            <small>{zh ? "接上电视更好，大家扫码入座，用手机玩" : "Better on a TV. Everyone scans to sit down and plays on their phone"}</small>
           </span>
         </button>
       )}
