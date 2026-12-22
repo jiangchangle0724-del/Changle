@@ -70,7 +70,7 @@
 
 最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-22 神回复 2.0：新舞台、聊天一样写答案、幕布、开口说、点名题和题包、念题、颁奖和海报
+- 2026-12-22 神回复 2.0：新舞台、聊天一样写答案、幕布、开口说、点名题和题包、念题、颁奖和海报；最后一轮并列第一的都戴王冠；iPhone 上数一只手震一下（`lib/tick.tsx`）
 - 2026-11-20 Punchline: the write button says how many are left and takes you to the empty box; names fit beside the club on a phone on its side
 - 2026-11-11 Punchline: 50 more prompts from life and memes on the Chinese internet, 6 finals, 6 stock answers
 - 2026-11-05 Punchline online: your prompts one at a time, so a small phone shows the box, its buttons and the host's button (#280)

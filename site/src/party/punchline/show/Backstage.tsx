@@ -10,8 +10,8 @@ import { hemOf, type Box } from "./fit";
 import { pic, type Lang, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
-/** How long the round's name has the stage to itself (seconds). */
-export const TITLE_S = 2.4;
+/** How long the round's name has the stage to itself (seconds). The first one says how it goes, and comes up behind the table's own curtain (online/table/Serve.tsx): it stays a little longer. */
+export const titleS = (round: number) => (round === 1 ? 3.6 : 2.4);
 
 /** 第 1 轮, 第 2 轮, 最后一击: the round's name lands on the closed curtain. */
 export function RoundTitle({ v, lang, tx }: { v: PunchView; lang: Lang; tx: Tx }) {
@@ -32,12 +32,12 @@ export function RoundTitle({ v, lang, tx }: { v: PunchView; lang: Lang; tx: Tx }
 }
 
 /** The title's own beats, on whatever timeline it is in. */
-export function titleBeats(tl: gsap.core.Timeline, q: (sel: string) => HTMLElement[], sound: boolean) {
+export function titleBeats(tl: gsap.core.Timeline, q: (sel: string) => HTMLElement[], sound: boolean, s: number) {
   tl.set(q(".pn-title"), { autoAlpha: 1 }, 0);
   tl.fromTo(q(".pn-title img"), { scale: 3, rotate: -14, opacity: 0 }, { scale: 1, rotate: 0, opacity: 1, duration: 0.5, ease: "back.out(1.7)" }, 0.12);
   tl.fromTo(q(".pn-title p"), { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.55);
   cue(tl, sound, 0.05, () => sfx.showtime());
-  tl.to(q(".pn-title"), { autoAlpha: 0, y: -60, scale: 0.8, duration: 0.35, ease: "power2.in" }, TITLE_S - 0.35);
+  tl.to(q(".pn-title"), { autoAlpha: 0, y: -60, scale: 0.8, duration: 0.35, ease: "power2.in" }, s - 0.35);
 }
 
 /**
@@ -49,11 +49,12 @@ export function Backstage({ v, who, now, sound, voice = false, tx, mode, me, lan
   const tv = mode === "tv";
   usePhaseTimeline(
     (tl, q) => {
-      titleBeats(tl, q, sound);
+      const s = titleS(v.round);
+      titleBeats(tl, q, sound, s);
       const final = v.round >= v.rounds;
       cue(tl, voice, 0.5, () => say(final ? tx("最后一轮", "Final round") : tx(`第 ${v.round} 轮`, `Round ${v.round}`), lang));
-      tl.fromTo(q(".pn-back"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, TITLE_S);
-      tl.fromTo(q(".pn-writer"), { y: 40, scale: 0.6 }, { y: 0, scale: 1, duration: 0.45, ease: "back.out(1.9)", stagger: 0.06 }, TITLE_S + 0.05);
+      tl.fromTo(q(".pn-back"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, s);
+      tl.fromTo(q(".pn-writer"), { y: 40, scale: 0.6 }, { y: 0, scale: 1, duration: 0.45, ease: "back.out(1.9)", stagger: 0.06 }, s + 0.05);
     },
     root,
     v.phaseAt,
