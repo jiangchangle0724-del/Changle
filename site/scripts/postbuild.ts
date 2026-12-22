@@ -172,9 +172,9 @@ write(
   "nye.html",
   page({
     title: `跨年夜 New Year's Eve · ${NAME}`,
-    description: "跨年夜一起玩五个聚会游戏，打开电视倒数迎新年。Play five party games on your phone and count down to midnight together on the big screen.",
+    description: "点一下天空，放一朵烟花。今晚玩什么已经挑好，零点在电视上一起倒数。Tap the sky for fireworks, pick tonight's games, and count down together on the TV.",
     path: "/nye",
-    image: picture("nye") ?? picture("default"),
+    image: `${picture("nye")}?v=2027`, // (scripts/nye_og.mjs)
   }),
 );
 write(

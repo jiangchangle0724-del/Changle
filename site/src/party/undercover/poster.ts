@@ -5,6 +5,7 @@
 import QRCode from "qrcode";
 import type { Lang, T } from "../../i18n";
 import { fitName, recapDate, recapLink } from "../../games/recapPoster";
+import { handOut } from "../../lib/handOut";
 import { UC_ART, type Member } from "./cast";
 import { lineup } from "./layout";
 
@@ -200,23 +201,5 @@ async function draw(c: Case): Promise<File> {
   return new File([blob], `changle-undercover-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-/** Draws it and hands it to the phone's share sheet, or saves it where there isn't one. True once it's out of our hands. */
-export async function shareCase(c: Case): Promise<boolean> {
-  const file = await draw(c);
-  const files = [file];
-  try {
-    if (navigator.share && navigator.canShare?.({ files })) {
-      await navigator.share({ files });
-      return true;
-    }
-  } catch (error) {
-    // closing the share sheet is not a download
-    if (error instanceof DOMException && error.name === "AbortError") return false;
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  return true;
-}
+/** Draws it and hands it out (lib/handOut). True once it's out of our hands. */
+export const shareCase = async (c: Case): Promise<boolean> => handOut(await draw(c), { lang: c.lang, title: c.lang === "zh" ? "结案报告" : "The case file" });

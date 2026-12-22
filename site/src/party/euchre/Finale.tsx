@@ -49,7 +49,7 @@ function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mod
     setBusy(true);
     setFailed(false);
     try {
-      if (await sharePicture(await draw())) track("share", "euchre", mode);
+      if (await sharePicture(await draw(), lang)) track("share", "euchre", mode);
     } catch {
       made.current = null;
       setFailed(true);

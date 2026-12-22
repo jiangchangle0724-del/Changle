@@ -13,6 +13,7 @@ import { Button } from "../ui/Button";
 import type { Ledger, Member } from "./core";
 import { codeKind, type CodeKind } from "./paycode";
 import { readQr } from "./qrread";
+import { inWeChat } from "./share";
 import { record } from "./syncing";
 import { say, type Word } from "./words";
 
@@ -73,7 +74,8 @@ export function PayCodeShow({ member, me, lang }: { member: Member; me: string |
             </span>
           </a>
         )}
-        {picture && (
+        {/* (WeChat saves nothing by a tap; there the code is pressed, as `how` says) */}
+        {picture && !inWeChat() && (
           <a className="ui-button ui-button-quiet ui-button-sm" href={picture} download={say(lang, "codeFile", { who: member.name })}>
             <span className="ui-button-content">
               <Download aria-hidden="true" />
