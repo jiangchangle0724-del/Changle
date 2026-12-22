@@ -8,7 +8,7 @@ import type { Activity } from "../../engine";
 import { t } from "../i18n";
 import { useRoom, viewHeight } from "../room";
 import { seatAt, seatPlan, VIEW } from "../seats";
-import { IconBack, still, useLang } from "./common";
+import { GLIDE, IconBack, still, useLang } from "./common";
 import { RoundTable, type Guest } from "./Table";
 
 /** How far the turntable goes round from one time to the next, in degrees. */
@@ -18,7 +18,7 @@ const TABLE_LEAST = 300;
 
 export type HeroTime = { key: string; head: ComponentChildren; label: string };
 
-export function Hero({ times, at, onAt, guests, mine, activity, sitDown, onGuest }: { times: readonly HeroTime[]; at: number; onAt: (at: number) => void; guests: readonly Guest[]; mine: boolean; activity: Activity; sitDown: string | null; onGuest: (id: string) => void }) {
+export function Hero({ times, at, onAt, guests, mine, exact, activity, sitDown, onGuest }: { times: readonly HeroTime[]; at: number; onAt: (at: number) => void; guests: readonly Guest[]; mine: boolean; /** the table is set for these guests and no more */ exact: boolean; activity: Activity; sitDown: string | null; onGuest: (id: string) => void }) {
   useLang();
   const track = useRef<HTMLDivElement>(null);
   const susan = useRef<SVGGElement>(null);
@@ -74,19 +74,30 @@ export function Hero({ times, at, onAt, guests, mine, activity, sitDown, onGuest
     if (fits < holder.current!.querySelector("svg")!.clientWidth) el.style.setProperty("--table-w", `${Math.max(TABLE_LEAST, fits)}px`);
   });
 
+  // the words over it take more room, or less (the first best time, in place of "waiting for friends"):
+  // the table glides to where it stands now
+  const stood = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = holder.current!;
+    const was = stood.current;
+    stood.current = el.offsetTop;
+    if (was === null || Math.abs(was - el.offsetTop) < 2 || still() || typeof el.animate !== "function") return;
+    el.animate([{ transform: `translateY(${was - el.offsetTop}px)` }, { transform: "none" }], { duration: 480, easing: GLIDE });
+  });
+
   /** The pages lie over the table, so a swipe anywhere moves them: a tap on a person is worked out from where it is. */
   const tapped = (e: MouseEvent) => {
     const box = holder.current?.querySelector("svg")?.getBoundingClientRect();
     if (!box) return;
     const scale = VIEW.w / box.width;
-    const who = seatAt(seatPlan(guests.length, mine), (e.clientX - box.left) * scale - VIEW.w / 2, (e.clientY - box.top) * scale - VIEW.h / 2);
+    const who = seatAt(seatPlan(guests.length, mine, exact), (e.clientX - box.left) * scale - VIEW.w / 2, (e.clientY - box.top) * scale - VIEW.h / 2);
     if (who !== null) onGuest(guests[who].id);
   };
 
   return (
     <section class="hero" ref={words} data-many={times.length > 1 ? "" : undefined}>
       <div class="hero-table" ref={holder}>
-        <RoundTable guests={guests} mine={mine} activity={activity} label={times[at]?.label ?? ""} susan={susan} sitDown={sitDown} />
+        <RoundTable guests={guests} mine={mine} exact={exact} activity={activity} label={times[at]?.label ?? ""} susan={susan} sitDown={sitDown} />
       </div>
       <div class="hero-track" ref={track} onScroll={scrolled} onClick={tapped} {...(times.length > 1 ? { role: "group", tabIndex: 0, "aria-label": t("heroTimes") } : {})}>
         {/* a page is a place, not a time: the browser keeps to the element it stands on when they change places */}

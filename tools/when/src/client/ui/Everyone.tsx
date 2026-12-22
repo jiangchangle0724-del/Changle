@@ -1,7 +1,7 @@
 // Everyone's times: the best time over the table, who is still to answer, and the grid with each
 // cell as full as the share of people who are free. The names over the grid pick whose times it
 // counts. The host's own tools stay behind one button.
-import { Pencil, Repeat2, Send, SlidersHorizontal } from "lucide-preact";
+import { Armchair, Pencil, Repeat2, Send, SlidersHorizontal } from "lucide-preact";
 import { BASE } from "../../base";
 import { useState } from "preact/hooks";
 import { parseSlot, reason, sameName, slotLabel, tally } from "../../engine";
@@ -34,6 +34,8 @@ export function Everyone({
   onGuest,
   onShare,
   onNudge,
+  onSeats,
+  onAuto,
   onManage,
   onPick,
   ...rest
@@ -52,6 +54,8 @@ export function Everyone({
   onGuest: (id: string) => void;
   onShare: () => void;
   onNudge: () => void;
+  onSeats: () => void;
+  onAuto: (on: boolean) => void;
   onManage: () => void;
   onPick: (x: Tally) => void;
 } & AllProps) {
@@ -59,7 +63,7 @@ export function Everyone({
   const { state, top } = view;
   const now = top[Math.min(at, top.length - 1)];
   const weather = top.map((x) => view.weatherOf(x.day, x.part, x.meet?.from, x.meet?.to));
-  const full = (x: Tally) => view.waiting.length === 0 && view.people.length > 1 && x.yes.length === view.people.length && !x.meet;
+  const full = (x: Tally) => view.left === 0 && view.people.length > 1 && x.yes.length === view.people.length && !x.meet;
   // one answer alone makes no best time yet: the table waits for the others, with that one at it
   const alone = !!now && view.answered < 2;
   const times: HeroTime[] = (alone ? [] : top).map((x, i) => ({
@@ -81,6 +85,9 @@ export function Everyone({
   }));
   // several have answered, and not one of them is free at any of it: other days, then
   const nobody = times.length === 0 && !view.done && !view.none && view.answered >= 2;
+  /** still waiting for people: how many are to come, or the question, to the host, how many that is */
+  const waitsFor = alone || (times.length === 0 && !view.done && !view.none && !nobody);
+  const asks = waitsFor && g.host && !view.known;
   if (times.length === 0) {
     const [title, line] = alone
       ? (["heroWait", "heroAlone"] as const)
@@ -97,16 +104,27 @@ export function Everyone({
       head: (
         <>
           <h2 class="hero-when hero-none">{t(title)}</h2>
-          <p class="hero-who">{t(line, { n: nobody ? view.answered : state.minPeople })}</p>
+          {asks ? (
+            <button type="button" class="chip hero-ask" onClick={(e) => (e.stopPropagation(), onSeats())}>
+              <Armchair size={18} strokeWidth={2.2} aria-hidden="true" focusable="false" />
+              {t("seatsTitle")}
+            </button>
+          ) : (
+            <p class="hero-who">{waitsFor && view.answered > 0 && view.left > 0 ? t("chairsLeft", { n: view.left }) : t(line, { n: nobody ? view.answered : state.minPeople })}</p>
+          )}
         </>
       ),
     });
   }
   const names = view.waiting.join(lang === "zh" ? "、" : ", ");
+  // the one chair left, and whoever holds the phone (the host too) isn't sitting on any
+  const mineLeft = !names && view.left === 1 && !g.me;
   const late = state.deadline !== null && Date.now() >= state.deadline;
   // before two people have answered there is nothing to decide: the thing to do is to ask more of them
   const deciding = g.host && !!now && view.answered >= 2;
   const waits = !g.host && !!g.me && !wide && !view.done;
+  // from two answers on, what's passed on is how far it has got
+  const telling = view.answered >= 2 ? "afterTell" : "share";
 
   return (
     <section class="everyone">
@@ -129,36 +147,69 @@ export function Everyone({
         </div>
       )}
 
-      <Hero times={times} at={Math.min(at, times.length - 1)} onAt={onAt} guests={view.guestsAt(now ?? null)} mine={view.mine} activity={view.activity} sitDown={sitDown} onGuest={onGuest} />
+      <Hero times={times} at={Math.min(at, times.length - 1)} onAt={onAt} guests={view.guestsAt(now ?? null)} mine={view.mine} exact={view.known} activity={view.activity} sitDown={sitDown} onGuest={onGuest} />
       <HereLine here={g.here} people={state.people} done={done} />
 
-      {!view.done && (view.waiting.length > 0 || view.answered > (state.invited.length > 0 ? 0 : 1)) && (
+      {/* who is still to come; and, while nobody has said how many that is, the host is asked (over the table, until two have answered) */}
+      {!view.done && (view.left > 0 || view.answered > (view.known ? 0 : 1)) && (
         <div class="missing">
-          <p data-late={late && view.waiting.length > 0 ? "" : undefined}>
-            {view.waiting.length > 0 ? t(late ? "missingLate" : "missingLine", { n: view.waiting.length, names }) : state.invited.length > 0 ? t("missingNone") : t("answered", { n: view.answered })}
+          <p data-late={late && view.left > 0 ? "" : undefined}>
+            {names
+              ? t(late ? "missingLate" : "missingLine", { n: view.left, names })
+              : mineLeft
+                ? t("chairsYou")
+                : view.left > 0
+                ? t(late ? "chairsLate" : "chairsLeft", { n: view.left })
+                : view.known
+                  ? t(state.invited.length > 0 ? "missingNone" : "chairsNone", { n: view.answered })
+                  : t("answered", { n: view.answered })}
           </p>
-          {!(state.invited.length > 0 && view.waiting.length === 0) && (
+          {mineLeft ? (
+            !wide && (
+              <button type="button" class="chip" onClick={onFill}>
+                {t("modeFill")}
+              </button>
+            )
+          ) : view.left > 0 ? (
             <button type="button" class="chip" onClick={onNudge}>
               {t("wordsNudge")}
             </button>
+          ) : (
+            g.host &&
+            !view.known && (
+              <button type="button" class="chip" onClick={onSeats}>
+                {t("seatsOf")}
+              </button>
+            )
           )}
         </div>
+      )}
+      {/* 坐满就自动定: the host needn't come back at all */}
+      {!view.done && g.host && view.left > 0 && (
+        <button type="button" class="auto" role="switch" aria-checked={state.auto} onClick={() => onAuto(!state.auto)}>
+          <span>
+            <b>{t("autoTitle")}</b>
+            <small>{t("autoWhy")}</small>
+          </span>
+          <i aria-hidden="true" />
+        </button>
       )}
 
       <AllTimes g={g} view={view} {...rest} />
       {!alone && weather.some(Boolean) && <WeatherCredit />}
 
-      <Foot class={waits ? "" : "foot-plain"}>
+      <Foot class={waits ? "foot-wait" : "foot-plain"}>
         {waits ? (
-          // a guest who has filled in is done: say what happens next, and leave passing it on at hand
+          // a guest who has filled in is done: say what happens next, and leave telling the group at
+          // hand. That's how the host hears of it: with nobody missing, it's the thing to do
           <>
             <div class="foot-say">
-              <b>{t("youreIn")}</b>
-              <small>{t("youreInLine")}</small>
+              <b>{t(view.allIn ? "allIn" : "youreIn")}</b>
+              <small>{t(state.settled ? "autoNow" : !view.allIn ? (state.auto && view.left > 0 ? "autoSoon" : "youreInLine") : now ? "allInLine" : "allInNone")}</small>
             </div>
-            <button type="button" class="btn btn-ghost" onClick={onShare}>
+            <button type="button" class={`btn ${view.allIn ? "btn-amber" : "btn-ghost"}`} onClick={onShare}>
               <Send size={20} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-              {t("callMore")}
+              {t(view.answered >= 2 ? telling : "callMore")}
             </button>
           </>
         ) : view.done || (nobody && g.host) ? (
@@ -168,7 +219,7 @@ export function Everyone({
           </a>
         ) : deciding ? (
           <>
-            <button type="button" class="btn btn-white btn-round" aria-label={t("share")} onClick={onShare}>
+            <button type="button" class="btn btn-white btn-round" aria-label={t(telling)} onClick={onShare}>
               <Send size={22} strokeWidth={2.3} aria-hidden="true" focusable="false" />
             </button>
             <button type="button" class="btn btn-ink btn-lg" disabled={busy} aria-busy={busy} onClick={() => onPick(now)}>
@@ -177,7 +228,7 @@ export function Everyone({
           </>
         ) : !g.me && !wide && !view.done ? (
           <>
-            <button type="button" class="btn btn-white btn-round" aria-label={t("share")} onClick={onShare}>
+            <button type="button" class="btn btn-white btn-round" aria-label={t(telling)} onClick={onShare}>
               <Send size={22} strokeWidth={2.3} aria-hidden="true" focusable="false" />
             </button>
             <button type="button" class="btn btn-ink btn-lg" onClick={onFill}>
@@ -187,7 +238,7 @@ export function Everyone({
         ) : (
           <button type="button" class="btn btn-ink btn-lg" onClick={onShare}>
             <Send size={20} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-            {t("shareSend")}
+            {t(telling)}
           </button>
         )}
       </Foot>

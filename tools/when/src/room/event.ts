@@ -6,8 +6,9 @@
 // room never keeps a key, only its SHA-256 fingerprint. A row can be changed only with the key it
 // was made with. The phone that made the gathering is its host; another phone becomes one by
 // giving the 6-digit admin code.
-import { cleanInvited, INVITED_MAX } from "../engine/invited";
+import { cleanInvited, everyoneIn, INVITED_MAX } from "../engine/invited";
 import { cleanTimes, isWhole, MIN_SPAN } from "../engine/minutes";
+import { everyonesTime } from "../engine/rank";
 import { cleanAnswers, cleanDays, parseSlot, partRange, slotsOf } from "../engine/slots";
 import { cleanText } from "../engine/text";
 import { cleanStarts, startFits, startWindow } from "../engine/start";
@@ -29,9 +30,13 @@ export const ADMIN_LOCK_MS = 3_600_000;
 /** Phones that can manage one gathering. */
 export const MAX_HOSTS = 8;
 
-export type Meta = Omit<EventState, "people" | "starts"> & {
+export type Meta = Omit<EventState, "people" | "starts" | "seats" | "auto"> & {
   /** the start times asked about (几点开始); a gathering that never asked has none */
   starts?: number[];
+  /** how many there will be; a gathering whose host never said has none */
+  seats?: number;
+  /** the time sets itself once everyone's in; not in a gathering whose host never asked for that */
+  auto?: boolean;
   /** fingerprints of the keys of the phones that manage this gathering */
   hosts: string[];
   admin: { hash: string; salt: string; fails: number; lockedUntil: number };
@@ -59,7 +64,7 @@ export type HostAction =
   | { do: "starts"; times: unknown }
   /** set the start: one of those, or any time the set time allows */
   | { do: "start"; at: unknown }
-  | { do: "edit"; title?: unknown; minPeople?: unknown; deadline?: unknown; invited?: unknown }
+  | { do: "edit"; title?: unknown; minPeople?: unknown; deadline?: unknown; invited?: unknown; /** how many there will be, the host too; 0 to say nothing of it again */ seats?: unknown; auto?: unknown }
   | { do: "must"; id: string; must: boolean }
   /** fill in for someone (代填): a new row of that name without `id`; with it, one made this way before */
   | { do: "proxy"; id?: unknown; name: unknown; answers: unknown; times?: unknown }
@@ -117,7 +122,7 @@ export class EventRoom {
     if (!this.meta) return null;
     const { hosts: _hosts, admin: _admin, ...shown } = this.meta;
     // a gathering made before the list came in (2026-11-14) has none
-    return { ...shown, invited: shown.invited ?? [], starts: shown.starts ?? [], people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
+    return { ...shown, invited: shown.invited ?? [], seats: shown.seats ?? 0, auto: shown.auto ?? false, starts: shown.starts ?? [], people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
   }
 
   isHost(keyHash: string | null): boolean {
@@ -181,6 +186,7 @@ export class EventRoom {
     if (Object.keys(times).length) row.times = times;
     else delete row.times;
     this.store.saveRow(row);
+    this.settleIfFull(input.now);
     this.bump();
     return { ok: true, id: row.id, fresh };
   }
@@ -213,6 +219,8 @@ export class EventRoom {
       }
       case "reopen":
         meta.settled = null;
+        // chosen again by hand: it doesn't set itself at the next answer
+        meta.auto = false;
         this.stopAsking();
         break;
       case "starts": {
@@ -251,6 +259,13 @@ export class EventRoom {
           if (!invited) return fail("bad");
           meta.invited = invited;
         }
+        if (action.seats !== undefined) {
+          const n = action.seats;
+          // one person needs no date
+          if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n === 1 || n > MAX_PEOPLE) return fail("bad");
+          meta.seats = n;
+        }
+        if (action.auto !== undefined) meta.auto = action.auto === true;
         break;
       }
       case "must": {
@@ -296,6 +311,7 @@ export class EventRoom {
       default:
         return fail("bad");
     }
+    this.settleIfFull(now);
     this.bump();
     return made ? { ok: true, id: made } : { ok: true };
   }
@@ -330,6 +346,15 @@ export class EventRoom {
       else delete row.starts;
       this.store.saveRow(row);
     }
+  }
+
+  /** 坐满就自动定: everyone the host means to ask is in, and there's a time all of them are free. */
+  private settleIfFull(now: number): void {
+    const meta = this.meta!;
+    if (!meta.auto || meta.settled) return;
+    const state = this.state()!;
+    const time = everyoneIn(state, state.people) ? everyonesTime(state, now) : null;
+    if (time) meta.settled = { day: time.day, part: time.part, at: now, ...(time.meet ? { from: time.meet.from, to: time.meet.to } : {}) };
   }
 
   /** The time set again, or not set: what time to start is asked afresh, if at all. */

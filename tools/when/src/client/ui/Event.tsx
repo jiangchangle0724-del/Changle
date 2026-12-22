@@ -6,10 +6,10 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
+import { activityOf, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, reason, resultText, resultWords, rollText, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
-import { crews, moveLink, recents, seated } from "../api";
+import { crews, looked, moveLink, recents, seated } from "../api";
 import { useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
@@ -20,8 +20,9 @@ import { still, Toast, TopBar, useLang, useMedia } from "./common";
 import { AllTimes, Everyone } from "./Everyone";
 import { Fill } from "./Fill";
 import { useFinished } from "./Here";
-import { AdminSheet, ClaimSheet, DeadlineSheet, InvitedSheet, ManageSheet, PersonSheet, ProxySheet } from "./Host";
+import { AdminSheet, ClaimSheet, DeadlineSheet, InvitedSheet, ManageSheet, PersonSheet, ProxySheet, SeatsSheet } from "./Host";
 import { MoveAskSheet, MoveSheet, NameSheet } from "./Me";
+import { Plate } from "./Plate";
 import { inviteLine, invitePicture, PictureSheet, resultPicture } from "./Picture";
 import { usePings } from "./pings";
 import { QrSheet, ShareSheet } from "./Share";
@@ -38,10 +39,12 @@ type Open =
   | { kind: "person"; id: string }
   | { kind: "come"; start?: number }
   | { kind: "moveAsk"; key: string; here: string; there: string }
-  | { kind: "share"; what: "made" | "invite" | "nudge" | "result" }
-  | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "qr" | "picture" | "invited" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" }
+  | { kind: "share"; what: "made" | "invite" | "roll" | "nudge" | "result" }
+  | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "qr" | "picture" | "invited" | "seats" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" }
   | null;
 
+/** 坐满就自动定: whoever was the last one in is seen sitting down before the time sets itself. */
+const SEEN_MS = 1100;
 const FLOOD_MS = 820;
 /** How much of that until the page is under it: the rest of the way it only slows down, out of sight, and the ticket needn't wait. */
 const COVERED = 0.76;
@@ -143,7 +146,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (!state) return;
     if (g.me) seated(code);
     if (had.current === false && g.me) {
-      track("join");
+      if (!g.host) (track("join"), track("fill"));
       setSitDown("me");
       // the answer went through by itself after a failure: nobody has to be asked their name again
       setOpen((now) => (now?.kind === "come" ? null : now));
@@ -173,6 +176,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
   // opened on this phone before: its name is known already, and whether the table comes first
   const [known] = useState(() => recents().find((r) => r.code === code));
+  useEffect(() => {
+    if (state && !known && !g.host && !g.me) track("open");
+  }, [state === undefined]);
+  // what this phone has seen of it: the first page says what's new since
+  useEffect(() => {
+    if (state) looked(code, state.people.length, state.settled?.day);
+  }, [state?.people.length, state?.settled?.day]);
   // still opening after 2 seconds: the page says the network is slow (the site's rule for loading)
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -181,6 +191,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     return () => clearTimeout(timer);
   }, [state === undefined]);
 
+  /** what I've just filled in is on its way: it may be the last answer, the one that sets the time */
+  const filling = useRef(false);
   // 定下来: with the table in view its amber runs out over the page and the ticket drops in, on every
   // phone that has it open; someone in the middle of filling in is told, and keeps their place
   const setKey = state?.settled ? `${state.settled.day}:${state.settled.part}` : null;
@@ -194,12 +206,15 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     }
     if (ticket) return;
     const { day, part, from, to } = state.settled!;
-    if (stage === "fill" && !wide) {
+    const last = filling.current;
+    if (last) track("set");
+    if (stage === "fill" && !wide && !last) {
       setTicket(true);
       return say("liveSet", { when: whenLabel(day, part, lang, from, to) }, { label: t("liveSee"), run: () => (setToast(null), go("all")) }, 8000);
     }
     let on = true;
-    void flood().then(() => on && (setFresh(true), setTicket(true), setBusy(false), scrollTo({ top: 0 })));
+    const seen = last || (state.auto && !busy) ? SEEN_MS : 0;
+    void new Promise((done) => setTimeout(done, seen)).then(() => (on ? flood() : undefined)).then(() => on && (setFresh(true), setTicket(true), setBusy(false), scrollTo({ top: 0 })));
     return () => void (on = false);
   }, [setKey, state === undefined]);
 
@@ -319,13 +334,16 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     setOpen(null);
     setBusy(true);
     const ok = await g.act({ do: "settle", slot: x.slot, ...(x.meet ? { from: x.meet.from, to: x.meet.to } : {}) });
+    if (ok && !state.settled) track("set");
     if (!ok || state.settled) setBusy(false);
   };
 
   /** "Done": what was tapped is saved under a name (asked for now, if there isn't one), and the table comes up with me at it. */
   const finish = async (as: string) => {
     setBusy(true);
+    filling.current = true;
     const ok = await g.nameMe(as);
+    setTimeout(() => (filling.current = false), SEEN_MS);
     setBusy(false);
     if (!ok) return;
     setOpen(null);
@@ -415,8 +433,12 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     g.put(next.answers, next.times);
   };
 
+  /** Passing it on: an invitation until two have answered; how far it has got from then on; the answer, once there is one. */
+  const passOn = () => setOpen({ kind: "share", what: state.settled ? "result" : view.answered >= 2 ? "roll" : "invite" });
+  /** By name, where the host wrote down who to ask; to the whole group otherwise. */
+  const nudge = () => (view.waiting.length > 0 ? setOpen({ kind: "share", what: "nudge" }) : passOn());
   const onGuest = (id: string) => {
-    if (id.startsWith("waiting:")) return setOpen({ kind: "share", what: "nudge" });
+    if (id.startsWith("waiting:")) return nudge();
     if (g.host && state.people.some((p) => p.id === id)) return setOpen({ kind: "person", id });
     setOnly(new Set(only.has(id) && only.size === 1 ? [] : [id]));
     document.querySelector(".all")?.scrollIntoView({ block: "start", behavior: still() ? "auto" : "smooth" });
@@ -433,7 +455,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       just={filled}
       onDone={doneFilling}
       onSee={() => go("all")}
-      onShare={() => setOpen({ kind: "share", what: "invite" })}
+      onShare={passOn}
       onMe={() => setOpen({ kind: "me" })}
       onSay={() => setOpen({ kind: "say" })}
       onCopy={() => setOpen({ kind: "copy" })}
@@ -442,6 +464,16 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   );
   const rest = (
     <>
+      {/* a guest who's done here may have a gathering of their own to plan (on the ticket it's among what's next) */}
+      {!g.host && g.me && !showTicket && (
+        <a class="own" href={home}>
+          <Plate activity="own" size={44} covered={false} />
+          <span>
+            <b>{t("ownOne")}</b>
+            <small>{t("ownLine")}</small>
+          </span>
+        </a>
+      )}
       {!g.host && (
         <button type="button" class="link-btn center" onClick={() => setOpen({ kind: "claim" })}>
           {t("iAmHost")}
@@ -482,8 +514,10 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         busy={busy}
         onFill={() => go("fill")}
         onGuest={onGuest}
-        onShare={() => setOpen({ kind: "share", what: "invite" })}
-        onNudge={() => setOpen({ kind: "share", what: "nudge" })}
+        onShare={passOn}
+        onNudge={nudge}
+        onSeats={() => setOpen({ kind: "seats" })}
+        onAuto={(on) => void g.act({ do: "edit", auto: on })}
         onManage={() => setOpen({ kind: "manage" })}
         onPick={(x) => void settle(x)}
         {...all}
@@ -575,14 +609,20 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       )}
       {open?.kind === "share" && (
         <ShareSheet
-          title={t(open.what === "made" ? "madeTitle" : open.what === "nudge" ? "wordsNudgeTitle" : open.what === "result" ? "afterTell" : "wordsInviteTitle")}
+          title={t(open.what === "made" ? "madeTitle" : open.what === "nudge" ? "wordsNudgeTitle" : open.what === "invite" ? "wordsInviteTitle" : "afterTell")}
           lead={open.what === "made" ? t("madeLine") : undefined}
           name={state.title}
           link={link}
+          whole={open.what === "roll"}
           write={(tone, inLang, pick) => {
             const url = passed(link, "friend");
+            if (open.what === "roll") {
+              // what I've tapped without a name yet isn't anyone's answer: the best time that counts it isn't the group's
+              const best = view.answered === people.length ? (view.top[0] ?? null) : null;
+              return rollText({ title: state.title, url, people: view.named, left: { names: view.waiting, n: view.left }, best, ask: !view.allIn ? "rest" : g.host ? null : "host", auto: state.auto, deadline: answerBy(inLang) }, tone, inLang, pick);
+            }
             if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang) }, tone, inLang, pick);
-            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting }), tone, inLang, pick);
+            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting, late: view.left }), tone, inLang, pick);
             return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang) }, tone, inLang, pick);
           }}
           onPicture={() => setOpen({ kind: "picture" })}
@@ -606,7 +646,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         />
       )}
       {open?.kind === "qr" && <QrSheet link={link} activity={view.activity} onClose={() => setOpen(null)} />}
-      {open?.kind === "manage" && <ManageSheet state={state} late={late} onAct={(action) => void g.act(action)} onOpen={(kind) => setOpen({ kind })} onClose={() => setOpen(null)} />}
+      {open?.kind === "manage" && <ManageSheet state={state} late={late} onAct={(action) => void g.act(action)} onOpen={(kind) => setOpen({ kind: kind === "invited" && state.seats > 0 && state.invited.length === 0 ? "seats" : kind })} onClose={() => setOpen(null)} />}
       {open?.kind === "admin" && <AdminSheet code={code} onClose={() => setOpen(null)} />}
       {open?.kind === "person" && state.people.some((p) => p.id === open.id) && (
         <PersonSheet
@@ -620,7 +660,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       )}
       {open?.kind === "proxy" && <ProxySheet people={people} onStart={(name) => void fillFor(people.find((p) => p.proxy && sameName(p.name, name)) ?? { name })} onClose={() => setOpen(null)} />}
       {open?.kind === "claim" && <ClaimSheet code={code} onDone={() => (setOpen(null), g.becomeHost(), say("claimOk"))} onClose={() => setOpen(null)} />}
-      {open?.kind === "invited" && <InvitedSheet invited={state.invited} crews={crews().filter((c) => c.code !== code)} onSave={(list) => (setOpen(null), void g.act({ do: "edit", invited: list }))} onClose={() => setOpen(null)} />}
+      {open?.kind === "invited" && <InvitedSheet invited={state.invited} crews={crews().filter((c) => c.code !== code)} onSave={(list) => (setOpen(null), void g.act({ do: "edit", invited: list }))} onSeats={() => setOpen({ kind: "seats" })} onClose={() => setOpen(null)} />}
+      {open?.kind === "seats" && <SeatsSheet seats={state.seats} answered={view.answered} onSet={(n) => (setOpen(null), void g.act({ do: "edit", seats: n }))} onNames={() => setOpen({ kind: "invited" })} onClose={() => setOpen(null)} />}
       {open?.kind === "deadline" && (
         <DeadlineSheet state={state} onSet={(at) => (setOpen(null), void g.act({ do: "edit", deadline: at }))} onClear={() => (setOpen(null), void g.act({ do: "edit", deadline: null }))} onClose={() => setOpen(null)} />
       )}

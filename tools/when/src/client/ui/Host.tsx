@@ -24,7 +24,7 @@ export function ManageSheet({ state, late, onAct, onOpen, onClose }: { state: Ev
             <ListChecks {...icon} />
             <span>
               <b>{t("invitedTitle")}</b>
-              <small>{names || t("invitedWhy")}</small>
+              <small>{names || (state.seats ? t("seatsN", { n: state.seats }) : t("invitedWhy"))}</small>
             </span>
             <ChevronRight {...icon} />
           </button>
@@ -192,7 +192,7 @@ export function ProxySheet({ people, onStart, onClose }: { people: readonly Pers
 }
 
 /** The host's list of who to ask, as typed: one name a line, or with 、，, between. */
-export function InvitedSheet({ invited, crews, onSave, onClose }: { invited: string[]; crews: Crew[]; onSave: (list: string[]) => void; onClose: () => void }) {
+export function InvitedSheet({ invited, crews, onSave, onSeats, onClose }: { invited: string[]; crews: Crew[]; onSave: (list: string[]) => void; /** only how many, without names */ onSeats: () => void; onClose: () => void }) {
   useLang();
   const [text, setText] = useState(() => invited.join("\n"));
   // as the server will keep it: each name once
@@ -230,6 +230,36 @@ export function InvitedSheet({ invited, crews, onSave, onClose }: { invited: str
       <p class={many ? "problem" : "hint"} aria-live="polite">
         {many ? t("invitedTooMany", { n: INVITED_MAX }) : list.length === 1 ? t("invitedCountOne") : t("invitedCount", { n: list.length })}
       </p>
+      {invited.length === 0 && list.length === 0 && (
+        <button type="button" class="link-btn center" onClick={onSeats}>
+          {t("seatsOnly")}
+        </button>
+      )}
+    </Sheet>
+  );
+}
+
+const COUNTS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20] as const;
+/** 连你一共几个人: that many chairs go round the table, and the page knows when everyone's in. Names say it better, a tap away. */
+export function SeatsSheet({ seats, answered, onSet, onNames, onClose }: { seats: number; /** no fewer chairs than have answered */ answered: number; onSet: (n: number) => void; onNames: () => void; onClose: () => void }) {
+  useLang();
+  return (
+    <Sheet title={t("seatsTitle")} sub={t("seatsWhy")} onClose={onClose}>
+      <div class="counts" role="group" aria-label={t("seatsTitle")}>
+        {COUNTS.filter((n) => n >= answered).map((n) => (
+          <button key={n} type="button" aria-pressed={n === seats} onClick={() => onSet(n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <button type="button" class="link-btn center" onClick={onNames}>
+        {t("seatsNames")}
+      </button>
+      {seats > 0 && (
+        <button type="button" class="link-btn center" onClick={() => onSet(0)}>
+          {t("seatsNone")}
+        </button>
+      )}
     </Sheet>
   );
 }

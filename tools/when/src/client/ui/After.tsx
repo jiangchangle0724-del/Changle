@@ -1,8 +1,9 @@
 // Once the time is set, what's left to decide: what time it starts (the host asks everyone), where to
-// eat (随便, changle.ca/eat) and what to play (开席, the site's home page); and the host's two ways
-// back, the hours and the whole choice.
-import { CalendarClock, Gamepad2, Utensils } from "lucide-preact";
+// eat (随便, changle.ca/eat) and what to play (开席, the site's home page); the host's two ways
+// back, the hours and the whole choice; and a gathering of their own, for a guest.
+import { CalendarClock, CalendarPlus, Gamepad2, Utensils } from "lucide-preact";
 import { useState } from "preact/hooks";
+import { BASE } from "../../base";
 import { addDays, dayLabel, EAT_DAYS_AHEAD, eatLink, eatWhen } from "../../engine";
 import { t } from "../i18n";
 import { Sheet, useLang } from "./common";
@@ -19,7 +20,7 @@ export function After({ view, host, onStarts, onTime, onReopen }: { view: View; 
   const eat = host && eatWhen(day, view.today) === "open" ? eatLink({ day, part, from }) : null;
   return (
     <section class="next">
-      <h2>{t("afterTitle")}</h2>
+      <h2>{t(host ? "afterTitle" : "afterGuest")}</h2>
       <div class="tiles">
         {host && onStarts && (
           <button type="button" class="tile" onClick={onStarts}>
@@ -42,6 +43,12 @@ export function After({ view, host, onStarts, onTime, onReopen }: { view: View; 
           <Gamepad2 {...icon} />
           {t("afterPlay")}
         </a>
+        {!host && (
+          <a class="tile" href={`${BASE}/`}>
+            <CalendarPlus {...icon} />
+            {t("ownOne")}
+          </a>
+        )}
       </div>
       {host && (
         <p class="next-host">

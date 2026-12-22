@@ -8,7 +8,7 @@
 // make. A best stretch that is the whole period says no more than the slot does: such a slot
 // counts as it always has, everyone who answered it.
 import { covering, entriesOf, isWhole, meet, type Meet } from "./minutes";
-import { parseSlot, partRange, slotsOf } from "./slots";
+import { parseSlot, partRange, slotOver, slotsOf } from "./slots";
 import type { Day, EventState, Lang, Part, Person, SlotKey } from "./types";
 
 export type Tally = {
@@ -75,6 +75,12 @@ export function best(tallies: readonly Tally[], n = 3): Tally[] {
     .sort((a, b) => counted(b.t).yes.length - counted(a.t).yes.length || counted(b.t).maybe.length - counted(a.t).maybe.length || a.order - b.order)
     .slice(0, n)
     .map(({ t }) => t);
+}
+
+/** The time that sets itself once everyone's in (坐满就自动定): the best of those every one of them is free for, at the stretch they share; null when there is none. */
+export function everyonesTime(event: Asked, now: number): Tally | null {
+  const all = tally(event).filter((t) => !slotOver(t.day, t.part, event.grain, now) && counted(t).yes.length === event.people.length);
+  return best(all, 1)[0] ?? null;
 }
 
 /** Who can make a time: "6 个人都能来" when everyone can, "8 个人里 7 个有空，阿May 尽量来" otherwise; "7 of 8 free, May will try". */
