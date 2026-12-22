@@ -23,6 +23,8 @@ const GROUND = 8;
 const ROOMY = 94;
 
 const WHITE: Rgb = [255, 255, 255];
+const INK: Rgb = [16, 26, 44];
+const light = (c: Rgb) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
 const LAMP: Rgb = hex("#ffd27a");
 const LAMP_PALE: Rgb = [255, 236, 190];
 /** lamplight comes in this many tones, so a city's lit windows are a few fills and not two hundred */
@@ -312,8 +314,15 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
   const golden = smooth(-6, 0, alt) * (1 - smooth(4, 13, alt)) * (1 - grey * 0.8);
   // the landmarks stand in floodlight through the evening, dimmer once the city is asleep
   const flood = dark * (view.feast || view.hour > 12 ? 1 : view.hour < 1 ? 1 - view.hour * 0.5 : view.hour < 5 ? 0.5 : 0.75);
+  /** under cloud everything is one grey: what would be lost against the sky is drawn a little darker, or a pale thing by day a little paler */
+  const apart = (c: Rgb, own: Rgb): Rgb => {
+    if (grey <= 0) return c;
+    const lost = grey * (1 - smooth(8, 52, Math.abs(light(c) - light(sky.low))));
+    const pale = day * smooth(140, 170, light(own));
+    return mix(mix(c, WHITE, 0.4 * lost * pale), INK, 0.45 * lost * (1 - pale));
+  };
   /** a thing's own color by day, its outline against the sky by night */
-  const seen = (c: Rgb, lit = 0): Rgb => mix(mix(sky.city, lit ? mix(c, [255, 196, 128], 0.16 * dark) : c, 0.16 + 0.12 * (1 - dark) + 0.36 * lit), mix(slate(c, grey * 0.4), sky.horizon, 0.1 + grey * 0.12), day);
+  const seen = (c: Rgb, lit = 0): Rgb => apart(mix(mix(sky.city, lit ? mix(c, [255, 196, 128], 0.16 * dark) : c, 0.16 + 0.12 * (1 - dark) + 0.36 * lit), mix(slate(c, grey * 0.4), sky.horizon, 0.1 + grey * 0.12), day), c);
 
   ctx.save();
   ctx.scale(size, size);

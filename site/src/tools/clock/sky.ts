@@ -115,8 +115,10 @@ export function slate(c: Rgb, much: number): Rgb {
   const l = 0.72 * (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]) + 0.28 * top;
   return mix(c, [l * 0.71, l * 0.88, Math.min(255, l * 1.1)], much * (0.45 + 0.55 * smooth(40, 130, top)));
 }
+/** what stands against it keeps clear of it: with no color left between them, only light and dark tell a tower from the cloud behind it */
+const DEEPER: Partial<Record<keyof Palette, number>> = { city: 0.3, near: 0.2, far: 0.12 };
 /** The same sky under cloud: its colors run together. */
-export const dull = (p: Palette, much: number) => Object.fromEntries(NAMES.map((n) => [n, slate(p[n], much)])) as Palette;
+export const dull = (p: Palette, much: number) => Object.fromEntries(NAMES.map((n) => [n, mix(slate(p[n], much), [0, 0, 0], (DEEPER[n] ?? 0) * much)])) as Palette;
 
 /** How many of a city's windows are still lit at an hour of its own day (0 to 24): the evening's nearly all, one in twelve in the small hours. */
 export function litShare(hour: number) {
