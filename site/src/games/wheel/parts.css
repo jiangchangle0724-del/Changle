@@ -230,3 +230,40 @@
     bottom: 0;
   }
 }
+
+/* ---------- at an online table: the button, or who everybody waits for, under the wheel ---------- */
+.wheel-foot {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  min-height: 60px;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.wheel-foot .btn {
+  width: 100%;
+}
+.wheel-foot.is-away,
+.net-body:has(> .wheel-stage.is-close) > .turn-line {
+  opacity: 0;
+  pointer-events: none;
+}
+.net-body:has(> .wheel-stage) > .turn-line {
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.net-body:has(> .wheel-stage) > .host-row {
+  position: relative;
+  z-index: 3;
+}
+.net-body > .wheel-over {
+  z-index: 5;
+}
+.wheel-card-ways {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+}
+.wheel-card-ways > * {
+  flex: 1;
+  min-width: 0;
+}

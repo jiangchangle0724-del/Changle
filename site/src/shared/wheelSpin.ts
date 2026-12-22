@@ -76,6 +76,8 @@ export type Click = { t: number; i: number; v: number };
 /** A turn worked out to its end. */
 export type Turn = {
   from: number;
+  /** how hard it was flung (deg/s) */
+  speed: number;
   to: number;
   /** how long until it stands still (s) */
   time: number;
@@ -185,6 +187,7 @@ export function turn(ring: Ring, from: number, speed: number, feel: Feel = DISC)
   const time = t;
   return {
     from,
+    speed,
     to: a,
     time,
     index: under(ring, a),

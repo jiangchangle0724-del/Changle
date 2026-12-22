@@ -1,4 +1,4 @@
-import { DEFAULT_SLICES, sliceLabel, widthOf } from "../../../data/wheel";
+import { DEFAULT_SLICES, sliceLabel, stampNote, widthOf } from "../../../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat } from "../../../data/truthDare";
 import type { WheelSliceKind, WheelSliceView, WheelView } from "../../protocol";
 import { MIN_TRAVEL, ringOf, SHOW, speedTo, turn, TURN_OVER, type Ring } from "../../wheelSpin";
@@ -79,10 +79,10 @@ function askFate(s: S, api: Api, list: string[], why: "pick" | "doer") {
 /** What the slice does to `pid`. */
 function settle(s: S, api: Api, pid: string) {
   const slice = s.slices[s.result!];
-  const note = sliceLabel(slice, api.customPenalty);
+  const note = stampNote(slice, api.customPenalty);
   switch (slice.kind) {
     case "safe":
-      api.penalty([pid], "safe", note);
+      api.penalty([pid], "safe");
       return over(s, api, NEXT_AFTER_PENALTY);
     case "truth":
     case "dare": {
@@ -100,7 +100,7 @@ function settle(s: S, api: Api, pid: string) {
       return start(s, s.turn, api, true);
     case "custom":
       // a slice the table wrote itself is a thing to do: the stamp says it, in its own words
-      api.penalty([pid], "sip", undefined, { say: note });
+      api.penalty([pid], "sip", undefined, { say: sliceLabel(slice, api.customPenalty) });
       return over(s, api, NEXT_AFTER_PENALTY);
     case "drink":
       if (slice.id === "pick" && pid === s.turn) {

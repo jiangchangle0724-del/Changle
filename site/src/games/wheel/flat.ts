@@ -304,7 +304,8 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       circle(0.193);
       g.stroke();
       hosts.forEach((img, i) => {
-        const alpha = i ? look.up : 1 - look.up;
+        // (looking up comes over looking ahead, which goes once it is covered: never see-through)
+        const alpha = i ? look.up : look.up < 0.97 || !hosts[1] ? 1 : 0;
         if (!img || !img.complete || !img.naturalWidth || alpha < 0.01) return;
         const size = (i ? 0.95 : 0.976) * at(1, 1.02);
         g.save();

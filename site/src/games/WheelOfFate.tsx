@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
-import { DEFAULT_SLICES, sliceLabel, widthOf, type Slice } from "../data/wheel";
+import { DEFAULT_SLICES, sliceLabel, stampNote, widthOf, type Slice } from "../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -280,12 +280,13 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   /** What `s` does to `p`. */
   const settle = (s: Slice, p: Player) => {
     const say = label(s);
+    const more = stampNote(s, custom);
+    const note = more && tr(more);
     setStats((st) => countLanding(st, p.name, s));
     const i = Math.max(0, players.findIndex((x) => x.id === p.id));
     const n = players.length;
     if (s.kind === "truth" || s.kind === "dare") {
-      setNames(null);
-      setChosen(null);
+      // (the name a second spin stopped on stays up behind the card)
       setCardFor(p.name);
       setPrompt((s.kind === "truth" ? decks.truths : decks.dares).draw().card);
       setDrawn((k) => k + 1);
@@ -296,9 +297,9 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     if (s.id === "all") return penalty.show({ who: n > 1 && n <= 8 ? players.map((x) => x.name) : [], kind: "everyone" }, finish);
     if (s.id === "neighbors") {
       const both = n > 1 ? [players[(i - 1 + n) % n].name, players[(i + 1) % n].name].filter((x, k, a) => a.indexOf(x) === k) : [p.name];
-      return penalty.show({ who: both, kind: "sip", note: say }, finish);
+      return penalty.show({ who: both, kind: "sip", note }, finish);
     }
-    if (s.kind === "drink") return penalty.show({ who: [p.name], kind: s.id === "full" ? "full" : s.id === "two" ? "two" : "sip" }, finish);
+    if (s.kind === "drink") return penalty.show({ who: [p.name], kind: s.id === "full" ? "full" : s.id === "two" ? "two" : "sip", note }, finish);
     // a slice the table wrote itself is a thing to do: the stamp says it, in its own words
     penalty.show({ who: [p.name], kind: "sip", say }, finish);
   };
@@ -368,7 +369,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       truths: decks.truths.keep(),
       dares: decks.dares.keep(),
       ...(names || inFlight ? {} : { turned: wheel.turned }),
-      ...(cardFor ? { doer: cardFor } : {}),
+      ...(cardFor && cardFor !== me?.name ? { doer: cardFor } : {}),
     },
     played,
   );

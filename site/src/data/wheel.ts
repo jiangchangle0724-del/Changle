@@ -51,6 +51,11 @@ export function untouched(slice: Pick<Slice, "id" | "label">): boolean {
   return !!d && d.label.zh === slice.label.zh && d.label.en === slice.label.en;
 }
 
+/** What the penalty's stamp adds under its big word: nothing when that is all the slice says (一口、两口、一杯, in the built-in words). */
+export function stampNote(slice: Pick<Slice, "id" | "kind" | "label">, custom: boolean): T | undefined {
+  return slice.kind === "drink" && untouched(slice) && (slice.id === "sip" || slice.id === "two" || slice.id === "full") ? undefined : sliceLabel(slice, custom);
+}
+
 /** What a slice says: an untouched built-in drinking slice reads as the table's own penalty when there is one. */
 export function sliceLabel(slice: Pick<Slice, "id" | "kind" | "label">, custom: boolean): T {
   return custom && slice.kind === "drink" && untouched(slice) ? CUSTOM_LABELS[slice.id] ?? slice.label : slice.label;

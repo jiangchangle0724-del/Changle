@@ -96,8 +96,8 @@ export type Mood = "idle" | "blink" | "left" | "right" | "wave" | "cheer" | "diz
 export type Cue = {
   /** a peg went past the flapper: the slice that came up, how fast the disc was going (deg/s), whose doing */
   click?: (slice: number, speed: number, by: "hand" | "spin") => void;
-  /** a real spin began (this phone's hand, or `play`) */
-  spin?: (t: Turn) => void;
+  /** a real spin began: this phone's own hand's, or one that came from the table (`play`), `late` seconds ago */
+  spin?: (t: Turn, own: boolean, late: number) => void;
   /** it stands still on this slice */
   land?: (slice: number) => void;
   /** a nudge: it went nowhere much, and decides nothing */
@@ -219,6 +219,7 @@ export class Wheel {
   private blinkAt = 3;
   private turning: { at: number; mid: (() => void) | null } | null = null;
   private last = 0;
+  private slack = 0;
   private charge = 0;
   private charging = false;
   private rub: { held: number; side: number } = { held: -1, side: 0 };
@@ -326,28 +327,33 @@ export class Wheel {
 
   /** Let it go at this speed (deg/s). Real only if it gets round far enough. `quiet`: nobody did it, so nobody is told to push harder. */
   fling(speed: number, now: number, quiet = false): Turn {
+    // (the same angle, within one turn: what the rooms server starts from too)
+    this.turned %= 360;
     const t = turn(this.ring, this.turned, speed);
     const real = Math.abs(t.to - t.from) >= MIN_TRAVEL;
-    this.run(t, real, now);
+    this.run(t, real, now, true);
     if (!real && !quiet && Math.abs(speed) > 30) this.cue.nudge?.();
     return t;
   }
 
   /** The same fling on another phone: from the same place at the same speed. `late`: how long ago it left (s). */
   play(from: number, speed: number, now: number, late = 0) {
+    // (this phone's disc may have been nudged a little since: it slides into step in the first moments)
+    this.slack = late > 0.5 ? 0 : near(this.turned - from);
     this.turned = from;
-    this.run(turn(this.ring, from, speed), true, now - late * 1000);
+    this.run(turn(this.ring, from, speed), true, now - late * 1000, false, late);
   }
 
-  private run(t: Turn, real: boolean, now: number) {
+  private run(t: Turn, real: boolean, now: number, own: boolean, late = 0) {
     this.rub = { held: -1, side: 0 };
     this.state = { k: "run", at: now, turn: t, real, told: 0 };
     this.stirred = now;
+    if (own) this.slack = 0;
     if (!real) return;
     this.unlight();
     this.feel("wow", 500);
     this.sq.v -= 5;
-    this.cue.spin?.(t);
+    this.cue.spin?.(t, own, late);
   }
 
   /* ---------- what the room does ---------- */
@@ -373,6 +379,11 @@ export class Wheel {
   makeRoom(on: boolean) {
     this.beside.to = on ? 1 : 0;
     if (this.still) this.beside.jump(this.beside.to);
+  }
+  /** Up close at once: a phone that arrives when it has already landed. */
+  close() {
+    this.near.jump(this.still ? 0 : this.zoom);
+    this.up.jump(this.zoom && !this.still ? 1 : 0);
   }
   /** Bring the eye back out to the whole wheel. */
   away() {
@@ -446,7 +457,7 @@ export class Wheel {
         if (at >= 0.42) this.settle(s, now);
       } else {
         const p = s.turn.at(at);
-        this.turned = p.turned;
+        this.turned = p.turned + (at < 0.6 ? this.slack * (1 - ease(at / 0.6)) : 0);
         speed = p.speed;
         bend = p.bend;
         const clicks = s.turn.clicks;

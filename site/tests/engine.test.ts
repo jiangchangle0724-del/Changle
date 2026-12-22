@@ -7651,7 +7651,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   w.act("p0", { a: "spin", scope: "wheel", index: 0, delta: 900, duration: 2 }); // "sip"
   wheelLands(w);
   let last = w.pens().slice(-1)[0];
-  ok(last?.kind === "sip" && last.note?.zh === "自己罚" && last.note.en === "You", `a sip slice is "you take the penalty" (${last?.note?.zh})`);
+  ok(last?.kind === "sip" && last.who.join() === "p0" && !last.note, `a sip slice is the spinner's penalty, and the stamp needs no more words (${last?.note?.zh})`);
   w.g("p0", "next");
   w.act("p1", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
   wheelLands(w);
@@ -7726,7 +7726,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   plain.act("p0", { a: "start", game: "wheel" });
   plain.act("p0", { a: "spin", scope: "wheel", index: 0, delta: 900, duration: 2 });
   wheelLands(plain);
-  ok(plain.pens().slice(-1)[0]?.note?.zh === "喝一口", "drinking table: a sip");
+  ok(plain.pens().slice(-1)[0]?.kind === "sip", "drinking table: a sip");
   plain.act("p0", { a: "start", game: "rogue" });
   plain.g("p1", "wc");
   ok(plain.pens().slice(-1)[0]?.note?.zh === "没有 WC 票：先喝再去", "drinking table: drink first");

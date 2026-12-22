@@ -547,8 +547,9 @@ export function createWorld(canvas: HTMLCanvasElement): World {
 
       // 骰子团子 faces the eye wherever it goes, and from above it is looking up
       for (const [i, o] of hosts.entries()) {
-        o.visible = hostMats[i].visible && (i ? look.up > 0.01 : look.up < 0.99);
-        hostMats[i].opacity = i ? look.up : 1 - look.up;
+        // (looking up comes over looking ahead, which goes once it is covered: never see-through)
+        o.visible = hostMats[i].visible && (i ? look.up > 0.01 : look.up < 0.97 || !hostMats[1].visible);
+        hostMats[i].opacity = i ? look.up : 1;
         o.position.set(0, -0.152, 0.32);
         o.quaternion.copy(eye.quaternion);
         o.rotateZ(look.lean);

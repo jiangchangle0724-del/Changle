@@ -153,6 +153,8 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
     const flatCv = flatRef.current;
     const glCv = glRef.current;
     if (!el || !flatCv || !glCv) return;
+    // (the checks look at the wheel itself: where it is, how fast it goes)
+    if (import.meta.env.DEV) (window as unknown as { __wheel?: Wheel }).__wheel = wheel;
     let gone = false;
     let raf = 0;
     let gl: World | null = null;
