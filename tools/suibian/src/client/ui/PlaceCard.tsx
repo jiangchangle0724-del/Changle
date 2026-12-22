@@ -4,17 +4,17 @@
 // it and why it may be further down, with what can still be ordered. The rest (Google's words, Steve's
 // pick, phone, map, ordering in) is one tap away. Without a photo it wears its cuisine's dish. Further
 // down the list a card starts small, the picture beside the words (`compact`).
-import { Bike, Camera, Car, ChevronDown, ChevronUp, Clock, Flame, Footprints, Heart, MapPin, Phone, Star, TriangleAlert, Hourglass, CalendarCheck } from "lucide-preact";
+import { Ban, Bike, Camera, Car, ChevronDown, ChevronUp, Clock, Flame, Footprints, Heart, MapPin, Phone, Star, TriangleAlert, Hourglass, CalendarCheck } from "lucide-preact";
 import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CUISINES, DISHES, avoidTip, badgesFor, cuisinesOf, streetOf, type CuisineId, type OccasionId, type Off, type Place, type Reason } from "../../engine";
 import type { CardView } from "../../room/protocol";
-import { Dish } from "../art/dishes";
+import { Dish } from "../art/dish";
 import { getLang, t, tx, type Key } from "../i18n";
-import { enter, play } from "../motion";
+import { buzz, enter, fillFrom, flyTo, play } from "../motion";
 import { serverNow } from "../store";
 import { clockLabel, opensLabel, timeLabel } from "../when";
-import { Message, allergenWord } from "./common";
+import { Message, allergenWord, kept } from "./common";
 import { Delivery } from "./Delivery";
 
 export function waitKey(level: number): Key {
@@ -106,8 +106,10 @@ const CLOTH = ["var(--gel-honey)", "var(--gel-mint)", "var(--gel-rose)", "var(--
 const clothOf = (c: CuisineId) => CLOTH[Math.max(0, Object.keys(CUISINES).indexOf(c)) % CLOTH.length];
 
 /** Its picture: Google's photo with who took it, or its cuisine's dish on a cloth (kept under the photo, so nothing jumps while it loads). */
-export function Cover({ c, children, eager, links = true }: {
+export function Cover({ c, children, eager, small, links = true }: {
   c: CardView; children?: ComponentChildren; eager?: boolean;
+  /** A small card's. */
+  small?: boolean;
   /** Inside a button there can be no link: the photographer's name alone. */
   links?: boolean;
 }) {
@@ -116,7 +118,7 @@ export function Cover({ c, children, eager, links = true }: {
   const [seen, setSeen] = useState(false);
   return (
     <figure class={`cover${p.photo ? " has-photo" : ""}`} style={`--cloth:${clothOf(dish)}`}>
-      <Dish id={dish} />
+      <Dish id={dish} big={!p.photo && !small} lazy={!eager} />
       {p.photo && <img src={p.photo} alt="" class={seen ? "seen" : ""} loading={eager ? "eager" : "lazy"} decoding="async" referrerpolicy="no-referrer" draggable={false} onLoad={() => setSeen(true)} ref={(el) => { if (el?.complete && el.naturalWidth && !seen) setSeen(true); }} />}
       {p.photo && p.photoBy && (
         <figcaption>
@@ -129,11 +131,14 @@ export function Cover({ c, children, eager, links = true }: {
   );
 }
 
+/** "1,300": made once, as in when.ts. */
+const COUNT = new Intl.NumberFormat("en-CA");
+
 export const Stars = ({ p }: { p: Place }) => (
   <span class="stars num">
     {p.rating !== undefined ? (
       <>
-        <Star aria-hidden="true" /><b>{p.rating.toFixed(1)}</b> <small aria-label={t("ratings", { n: p.ratings ?? 0 })}>({(p.ratings ?? 0).toLocaleString("en-CA")})</small>
+        <Star aria-hidden="true" /><b>{p.rating.toFixed(1)}</b> <small aria-label={t("ratings", { n: p.ratings ?? 0 })}>({COUNT.format(p.ratings ?? 0)})</small>
       </>
     ) : <small>{t("noRating")}</small>}
   </span>
@@ -279,8 +284,48 @@ export function Heat({ matched, heat, tagRef }: { matched?: boolean; heat: numbe
 /** Its place on the list. */
 export const Rank = ({ n }: { n: number }) => <span class="rank num" role="img" aria-label={t("rank", { n })}>{n}</span>;
 
-export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matched, heat = 0, arrival, onOpen, plain, open: always, win }: {
-  c: CardView; ranked?: boolean; compact?: boolean; occasion?: OccasionId; children?: ComponentChildren; vetoed?: boolean; matched?: boolean; heat?: number; arrival?: number; onOpen?: () => void;
+export type Vote = (id: string, action: "approve" | "veto") => void;
+
+/** A place's two answers, in words: 想去 fills up and its heart flies to 好了; 否决 is one a person. */
+function Votes({ id, yes, no, spent, onVote }: { id: string; yes: boolean; no: boolean; spent: boolean; onVote: Vote }) {
+  return (
+    <div class="votes">
+      <button
+        type="button"
+        class="vote approve press"
+        aria-pressed={yes}
+        onClick={(e) => {
+          if (!yes) {
+            fillFrom(e.currentTarget, e);
+            const heart = e.currentTarget.querySelector<SVGElement>("svg");
+            if (heart) flyTo(heart, document.querySelector<HTMLElement>(".dock .btn.primary"));
+            buzz(10);
+          }
+          onVote(id, "approve");
+        }}
+      >
+        <span class="approve-fill" aria-hidden="true" /><Heart aria-hidden="true" /><span>{t("approve")}</span>
+      </button>
+      <button
+        type="button"
+        class="vote veto press"
+        aria-pressed={no}
+        disabled={spent && !no}
+        onClick={() => {
+          if (!no) buzz([20, 40, 20]);
+          onVote(id, "veto");
+        }}
+      >
+        <Ban aria-hidden="true" /><span>{t(no ? "vetoed" : "veto")}</span>
+      </button>
+    </div>
+  );
+}
+
+export const PlaceCard = kept(function PlaceCard({ c, ranked, compact, occasion, children, onVote, yes = false, vetoed = false, spent = false, matched, heat = 0, arrival, onOpen, plain, open: always, win }: {
+  c: CardView; ranked?: boolean; compact?: boolean; occasion?: OccasionId; children?: ComponentChildren; matched?: boolean; heat?: number; arrival?: number; onOpen?: (id: string) => void;
+  /** Its two answers are asked: this phone's 想去 and 否决 on it, and whether the one 否决 is used up somewhere. */
+  onVote?: Vote; yes?: boolean; vetoed?: boolean; spent?: boolean;
   /** In the deck: nothing to open, the whole card moves. */
   plain?: boolean;
   /** On its own, in a sheet: everything is there from the start. */
@@ -310,7 +355,7 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
   const p = c.place;
   return (
     <article ref={article} class={`place${small ? " compact" : ""}${open || win ? " opened" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}${c.door === "closed" ? " shut" : ""}`} data-id={p.id} data-place={p.id} data-rank={c.rank} data-meters={c.meters}>
-      <Cover c={c} eager={c.rank <= 2 || win || always}>
+      <Cover c={c} eager={c.rank <= 2 || win || always} small={small}>
         {ranked && <Rank n={c.rank} />}
         <Heat matched={matched} heat={heat} tagRef={heatEl} />
         <DoorTag c={c} />
@@ -331,12 +376,13 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
       </div>
       <div class="foot">
         {children}
+        {onVote && <Votes id={p.id} yes={yes} no={vetoed} spent={spent} onVote={onVote} />}
         {!plain && !always && (
-          <button type="button" class="btn more press" aria-expanded={open} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>
+          <button type="button" class="btn more press" aria-expanded={open} onClick={() => { if (!open) onOpen?.(p.id); setOpen(!open); }}>
             {t(open ? "lessInfo" : "moreInfo")}{open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           </button>
         )}
       </div>
     </article>
   );
-}
+});
