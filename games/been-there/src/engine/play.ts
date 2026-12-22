@@ -1107,7 +1107,7 @@ function rollAction(s: GameState, p: number, a: Action): boolean {
   if (doubles) {
     pl.dbl += 1;
     if (pl.dbl >= 3) {
-      ev(s, { t: "roll", p, dice: [...dice], steps: 0, doubles: true });
+      ev(s, { t: "roll", p, dice: [...dice], steps: 0, doubles: true, third: true });
       sendToImmigration(s, p);
       s.stats.landings[IMMIGRATION] += 1;
       run(s);

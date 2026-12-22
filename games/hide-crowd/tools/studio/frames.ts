@@ -3,13 +3,18 @@
 //   1 hide: you're the 团子 inside one of the passers-by (still: the page has the 团子 dive in and pop out)
 //   2 walk: walk the way they walk (one stride of the walk they all share)
 //   3 punch: spot another 团子, punch; it's knocked out of the body it was in
+// And one for each of the other ways to play, with what the game itself draws for them (modeFx.ts):
+//   hot: run where the flame leans, punch, it's theirs now, and 砰！
+//   crown: it glints, you run over, punch, and it's yours
+//   statues: walk while the big dumpling looks away; it turns, and one is still walking
 import * as THREE from "three";
 import { dangoPaint, paintDango, type DangoMood } from "../../src/client/dango";
 import { hourAt } from "../../src/client/daylight";
 import { LEGS, peopleKit, PERSON_SCALE, SCENE_PER_WORLD, setRim, setShine, WALK_SPEED, type PeopleKit, type Person } from "../../src/client/people";
 import { addEffects } from "../../src/client/ui/effects";
+import { addModeFx, type ModeFx, type ModeShow } from "../../src/client/ui/modeFx";
 import { night, setLamps } from "../../src/client/ui/night";
-import type { ArenaId } from "../../src/engine";
+import type { ArenaId, Mode } from "../../src/engine";
 
 export const WIDE = 440;
 export const TALL = 264;
@@ -132,6 +137,26 @@ function ring(scene: THREE.Scene, seat: number, x: number, z: number): void {
 
 const OVERHEAD = 2.86;
 const FRAME = 1000 / 60;
+
+/** what a mode draws on the floor, over these people (their numbers are their bodies'), in the arena's own colours */
+function modeOver(set: Set, mode: Mode, where: () => { x: number; z: number }[], group = new THREE.Group()): (time: number, show: Omit<ModeShow, "mode">, own?: number) => void {
+  set.scene.add(group);
+  const fx: ModeFx = addModeFx(
+    group,
+    mode,
+    { core: LEMON, flame: "#ffb36b", edge: "#d4282c", gold: "#ffd58a", night: NIGHT, paper: "#fbf4e2", danger: "#ff8a7f", dough: "#fbf4e2", line: "#f6f2e8", font: "Unbounded, sans-serif" },
+    { boom: "!", sneeze: "!", caught: "!" }
+  );
+  // (the film's words are for every language: an exclamation mark)
+  const at = (body: number) => {
+    const spot = where()[body];
+    return spot ? { x: (spot.x - group.position.x) / group.scale.x, z: (spot.z - group.position.z) / group.scale.z, head: 1.66 } : null;
+  };
+  return (time, show, own) => {
+    const me = own === undefined ? null : at(own);
+    fx.update({ time, show: { mode, ...show }, receivedAt: Date.now(), own: me && { x: me.x, z: me.z, down: false }, at, camera: set.camera, reduced: false });
+  };
+}
 
 let renderer: THREE.WebGLRenderer;
 /** one drawing, as a PNG's address */
@@ -280,6 +305,184 @@ const film: Record<string, (kit: PeopleKit) => string[]> = {
     }
     return shots;
   }
+};
+
+/** a run or a walk across, by the clock: where, and how fast (the rules' units a second) */
+function going(from: number, to: number, start: number, end: number, now: number): { x: number; speed: number } {
+  const k = Math.min(1, Math.max(0, (now - start) / (end - start)));
+  return { x: from + (to - from) * k, speed: k > 0 && k < 1 ? Math.abs(to - from) / SCENE_PER_WORLD / ((end - start) / 1000) : 0 };
+}
+const turned = (person: Person, degrees: number) => (person.root.rotation.y = THREE.MathUtils.degToRad(degrees));
+
+film.hot = (kit) => {
+  const set = stage("plaza", 0.34, (context, size) => {
+    context.fillStyle = "#4b8d36";
+    context.fillRect(0, 0, size, size);
+    context.fillStyle = "#56993d";
+    for (let band = 0; band < 4; band++) context.fillRect((band * size) / 4, 0, size / 8, size);
+    flecks(context, size, ["#3f7a2c", "#74b04c"], 1_100, 9);
+  }, { high: 4.5, pitch: 24, y: 1.62 });
+  const you = put(set, kit, 0, -2.3, 0.35, 88);
+  const them = put(set, kit, 12, 1.25, 0.25, 28);
+  const cast = [you, them, put(set, kit, 5, 2.75, -0.95, -24), put(set, kit, 3, -0.35, -1.35, 16)];
+  const effects = addEffects(set.scene, { swoosh: PAPER, star: LEMON, rim: NIGHT, dust: "#8d92b8", smoke: "#cfc8bd" });
+  const faces = { shock: dango(set.scene, 0, "shock"), happy: dango(set.scene, 0, "happy") };
+  for (const face of Object.values(faces)) face.center.set(0.5, 0.42);
+  const over = modeOver(set, "hot", () => cast.map((person) => ({ x: person.root.position.x, z: person.root.position.z })));
+  const HIT = 900;
+  const BOOM = 2_350;
+  const TAKEN = [120, 460, 830, 950, 1_350, 2_000, 2_420, 2_640];
+  const shots: string[] = [];
+  let struck = false;
+  for (let index = 0; index < 60; index++) for (const person of cast) person.update(FRAME / 1000, index * FRAME, 0, "idle", "hide", "calm", false);
+  over(999, {});
+  for (let into = 0; into <= 2_700; into += FRAME) {
+    const at = 1_000 + into;
+    const run = going(-2.3, -0.1, 0, 720, into);
+    you.root.position.x = run.x;
+    const pose = into < 720 ? "walk" : into < HIT - 160 ? "idle" : into < HIT ? "windup" : into < HIT + 220 ? "punch" : "idle";
+    you.update(FRAME / 1000, at, run.speed, pose, "swing", "calm", false);
+    if (into >= HIT && !struck) {
+      struck = true;
+      effects.punch(-0.1, 0.35, THREE.MathUtils.degToRad(88), at);
+      effects.impact(1.05, 1.3, 0.45, at);
+      turned(them, -88);
+    }
+    if (into > 1_800) turned(you, 60);
+    them.update(FRAME / 1000, at, 0, into >= HIT && into < HIT + 750 ? "stunned" : into >= BOOM ? "stunned" : "idle", "tag", into > 1_700 ? "fright" : "calm", false);
+    for (const passer of cast.slice(2)) passer.update(FRAME / 1000, at, 0, "idle", "hide", into > HIT + 60 ? "watch" : "calm", false);
+    const mine = into < HIT + 60;
+    faces.shock.visible = mine;
+    faces.happy.visible = !mine;
+    faces.shock.position.set(you.root.position.x, OVERHEAD, 0.35);
+    faces.happy.position.set(you.root.position.x, OVERHEAD, 0.35);
+    over(
+      at,
+      {
+        mine: mine ? { heat: 0.35 + into / 2_200, lean: into < 600 ? 0 : null } : null,
+        glow: !mine && into < BOOM ? { body: 1, seat: 1 } : null,
+        haste: mine ? 0.2 : Math.min(1, (into - HIT) / 1_200),
+        marks: into >= BOOM ? [{ id: 1, kind: "boom", body: 1 }] : []
+      },
+      mine ? 0 : undefined
+    );
+    if (into >= BOOM && into < BOOM + FRAME) effects.smoke(1.25, 0.25, at);
+    effects.update(at, FRAME, set.camera, false);
+    while (shots.length < TAKEN.length && into >= TAKEN[shots.length]) shots.push(shoot(set));
+  }
+  return shots;
+};
+
+film.crown = (kit) => {
+  const set = stage("market", 0.7, (context, size) => {
+    context.fillStyle = "#565b82";
+    context.fillRect(0, 0, size, size);
+    flecks(context, size, ["#474b6e", "#6a7096"], 1_400, 5);
+  }, { high: 4.5, pitch: 24, y: 1.62 });
+  const lamp = new THREE.PointLight("#ffb36b", 26, 14, 1.6);
+  lamp.position.set(-2.5, 4.2, 2.5);
+  set.scene.add(lamp);
+  const you = put(set, kit, 0, -2.25, 0.35, 40);
+  const them = put(set, kit, 8, 1.35, 0.2, -20);
+  const cast = [you, them, put(set, kit, 11, 2.85, -0.8, -30), put(set, kit, 3, -0.3, -1.3, 10)];
+  const effects = addEffects(set.scene, { swoosh: PAPER, star: LEMON, rim: NIGHT, dust: "#8d92b8", smoke: "#8d92b8" });
+  const faces = { calm: dango(set.scene, 0, "calm"), happy: dango(set.scene, 0, "happy") };
+  for (const face of Object.values(faces)) face.center.set(0.5, 0.42);
+  ring(set.scene, 0, 0, 0.35);
+  const feet = set.scene.children[set.scene.children.length - 1];
+  const over = modeOver(set, "crown", () => cast.map((person) => ({ x: person.root.position.x, z: person.root.position.z })));
+  const HIT = 1_700;
+  const TAKEN = [80, 560, 800, 1_180, 1_640, 1_760, 2_060, 2_520];
+  const shots: string[] = [];
+  let struck = false;
+  for (let index = 0; index < 60; index++) for (const person of cast) person.update(FRAME / 1000, index * FRAME, 0, "idle", "hide", "calm", false);
+  over(999, {});
+  for (let into = 0; into <= 2_600; into += FRAME) {
+    const at = 1_000 + into;
+    const run = going(-2.25, 0.02, 780, 1_480, into);
+    you.root.position.x = run.x;
+    if (into > 700) turned(you, 88);
+    const pose = into < 780 ? "idle" : into < 1_480 ? "walk" : into < HIT - 160 ? "idle" : into < HIT ? "windup" : into < HIT + 220 ? "punch" : "idle";
+    you.update(FRAME / 1000, at, run.speed, pose, "swing", "calm", false);
+    if (into >= HIT && !struck) {
+      struck = true;
+      effects.punch(0.02, 0.35, THREE.MathUtils.degToRad(88), at);
+      effects.impact(1.15, 1.3, 0.4, at);
+      turned(them, -88);
+    }
+    if (into > 2_000) turned(you, 40);
+    them.update(FRAME / 1000, at, 0, into >= HIT ? "stunned" : "idle", "tag", "calm", false);
+    for (const passer of cast.slice(2)) passer.update(FRAME / 1000, at, 0, "idle", "hide", into > HIT + 60 ? "watch" : "calm", false);
+    const won = into >= HIT + 240;
+    faces.calm.visible = !won;
+    faces.happy.visible = won;
+    for (const face of Object.values(faces)) face.position.set(you.root.position.x, OVERHEAD, 0.35);
+    feet.position.x = you.root.position.x;
+    over(at, { crowned: won, marks: into >= 260 ? [{ id: 1, kind: "glint", body: 1 }] : [] }, 0);
+    effects.update(at, FRAME, set.camera, false);
+    while (shots.length < TAKEN.length && into >= TAKEN[shots.length]) shots.push(shoot(set));
+  }
+  return shots;
+};
+
+film.statues = (kit) => {
+  const set = stage("gallery", 0.3, (context, size) => {
+    context.fillStyle = "#a98a5c";
+    context.fillRect(0, 0, size, size);
+    flecks(context, size, ["#977849", "#bd9f70"], 900, 6);
+    context.fillStyle = "#836640";
+    for (let row = 0; row < 4; row++) {
+      context.fillRect(0, (row * size) / 4, size, 7);
+      for (let slab = 0; slab < 4; slab++) context.fillRect(((slab + (row % 2) / 2) * size) / 4, (row * size) / 4, 7, size / 4);
+    }
+  }, { high: 5.3, pitch: 27, y: 1.95 });
+  const from = [-2.75, -1.15, 0.6];
+  const cast = [put(set, kit, 0, from[0], 0.75, 88), put(set, kit, 12, from[1], 0.35, 88), put(set, kit, 11, from[2], 0.95, 88)];
+  const effects = addEffects(set.scene, { swoosh: PAPER, star: LEMON, rim: NIGHT, dust: "#8d92b8", smoke: "#8d92b8" });
+  const faces = { calm: dango(set.scene, 0, "calm"), happy: dango(set.scene, 0, "happy") };
+  for (const face of Object.values(faces)) face.center.set(0.5, 0.42);
+  ring(set.scene, 0, 0, 0.75);
+  const feet = set.scene.children[set.scene.children.length - 1];
+  // (the big dumpling, its lines with it, brought down to the film's size and in behind them)
+  const group = new THREE.Group();
+  group.scale.setScalar(0.62);
+  group.position.set(-0.42, 0, 0.25);
+  const over = modeOver(set, "statues", () => cast.map((person) => ({ x: person.root.position.x, z: person.root.position.z })), group);
+  const CALL = 1_150;
+  const STOP = 2_000;
+  const SEEN = 2_420;
+  const AWAY = 3_250;
+  const TAKEN = [250, 760, 1_420, 2_150, 2_480, 2_860, 3_550, 3_950];
+  const shots: string[] = [];
+  for (let index = 0; index < 60; index++) for (const person of cast) person.update(FRAME / 1000, index * FRAME, 0, "idle", "hide", "calm", false);
+  over(999, { beat: { phase: "go", n: 0, sinceMs: 1_000, laps: 1 } });
+  /** how far each has walked by now: they stop with the stop, all but the one in the middle */
+  const walked = (index: number, into: number) => {
+    const first = Math.min(into, index === 1 ? SEEN : STOP - 80);
+    const later = index === 1 ? 0 : Math.max(0, into - AWAY - 60);
+    return (first + later) * 0.00062;
+  };
+  for (let into = 0; into <= 4_000; into += FRAME) {
+    const at = 1_000 + into;
+    cast.forEach((person, index) => {
+      const before = walked(index, into - FRAME);
+      const now = walked(index, into);
+      const speed = Math.max(0, now - before) / SCENE_PER_WORLD / (FRAME / 1000);
+      person.root.position.x = from[index] + now;
+      const out = index === 1 && into >= SEEN;
+      person.update(FRAME / 1000, at, out ? 0 : speed, out ? "stunned" : speed > 0.3 ? "walk" : "idle", "tag", into > SEEN && index !== 1 ? "watch" : "calm", false);
+    });
+    const x = cast[0].root.position.x;
+    faces.calm.visible = into < STOP || into > AWAY;
+    faces.happy.visible = !faces.calm.visible;
+    for (const face of Object.values(faces)) face.position.set(x, OVERHEAD, 0.75);
+    feet.position.x = x;
+    const beat = into < CALL ? { phase: "go" as const, sinceMs: into } : into < STOP ? { phase: "call" as const, sinceMs: into - CALL, callMs: STOP - CALL } : into < AWAY ? { phase: "stop" as const, sinceMs: into - STOP } : { phase: "go" as const, sinceMs: into - AWAY };
+    over(at, { beat: { ...beat, n: into < AWAY ? 0 : 1, laps: 1 }, marks: into >= SEEN ? [{ id: 1, kind: "caught", body: 1 }] : [] });
+    effects.update(at, FRAME, set.camera, false);
+    while (shots.length < TAKEN.length && into >= TAKEN[shots.length]) shots.push(shoot(set));
+  }
+  return shots;
 };
 
 let WALK: THREE.AnimationClip;

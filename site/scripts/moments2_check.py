@@ -1,12 +1,13 @@
 """
-Figures in Truth or Dare (whoever the bottle stops on, in a small spotlight), Post-it (the note
-on each figure's forehead), Limbo (everyone under the bar, leaning back) and Freeze Dance
+Truth or Dare (whoever the bottle stops on), Post-it (a note on every forehead), figures in
+Limbo (everyone under the bar, leaning back) and Freeze Dance
 (dancing, frozen, the ones who moved toppling). Two players with drawn figures, two guests.
 
   python3 scripts/moments2_check.py [base_url] [out_dir]
 """
 import os
 import random
+import re
 import string
 import sys
 
@@ -53,42 +54,42 @@ def main():
             page.wait_for_selector(".lobby .faces", timeout=10000)
         a.wait_for_function("document.querySelectorAll('.lobby .face:not(.face-add)').length === 4", timeout=8000)
 
-        # Truth or Dare: the spinner spins; whoever it stops on steps into a spotlight
+        # Truth or Dare: the spinner spins; whoever it stops on comes up over the two cards
         start(a, "Truth or Dare")
         spinner = None
         for pg in pages:
-            if pg.locator("button:has-text('转瓶子')").count():
+            if pg.locator(".td-dock .ui-button").count():
                 spinner = pg
         if spinner is None:
             pages[0].wait_for_timeout(1500)
             for pg in pages:
-                if pg.locator("button:has-text('转瓶子')").count():
+                if pg.locator(".td-dock .ui-button").count():
                     spinner = pg
         if spinner:
-            spinner.click("button:has-text('转瓶子')")
+            spinner.click(".td-dock .ui-button")
             try:
-                a.wait_for_selector(".moment-picked", timeout=12000)
+                a.wait_for_selector(".td-who-name", timeout=14000)
                 a.wait_for_timeout(1500)
-                check(True, "Truth or Dare: whoever the bottle stops on is in a small spotlight")
+                check(True, "Truth or Dare: whoever the bottle stops on is up, over the two cards")
             except Exception:
-                check(False, "Truth or Dare: the picked one's spotlight")
+                check(False, "Truth or Dare: whoever the bottle stops on")
             a.screenshot(path=f"{OUT}/1-truth.png")
         else:
             check(False, "Truth or Dare: nobody could spin")
         to_lobby(a, (b, c, d))
 
-        # Post-it: everyone writes a note for the next person; then the wall
+        # Post-it: everyone writes a note for the next person; then the table, a note on each
         start(a, "Post-it Note")
         for i, pg in enumerate(pages):
-            pg.wait_for_selector(".pi-note-input", timeout=8000)
-            pg.fill(".pi-note-input", ["孙悟空", "Pikachu", "埃菲尔铁塔", "Batman"][i])
-            pg.click(".pi-note-form button[type=submit]")
+            pg.get_by_role("button", name=re.compile("打字|Type it")).click()
+            pg.fill(".pi-write-field", ["孙悟空", "Pikachu", "埃菲尔铁塔", "Batman"][i])
+            pg.click(".pi-write-go")
         try:
-            a.wait_for_selector(".forehead.has-figure", timeout=10000)
+            a.wait_for_selector(".pi-spot .pi-who-note", timeout=10000)
             a.wait_for_timeout(1200)
-            check(a.locator(".forehead.has-figure .fig").count() == 4, "Post-it: four figures, each with the note on the forehead")
+            check(a.locator(".pi-who-note").count() == 4, "Post-it: four at the table, a note on every forehead")
         except Exception:
-            check(False, "Post-it: the figures' wall")
+            check(False, "Post-it: the table")
         a.screenshot(path=f"{OUT}/2-postit.png")
         to_lobby(a, (b, c, d))
 

@@ -100,6 +100,20 @@ try {
   ]);
   console.log("ok   Only the allowed fields, items and sources reach SQLite.");
 
+  // a tool's steps (约时间 counts these three itself): kept under its id, on a day of their own so what follows still adds up
+  now += 86_400_000;
+  for (const e of ["open", "fill", "set"]) await post({ e, i: "when", m: "net", s: "friend" });
+  await post({ e: "open", i: "周末火锅", m: "net", s: "friend" });
+  assert.deepEqual(rows().slice(-4), [
+    { day: "2026-07-02", e: "fill", i: "when", m: "net", s: "friend", n: 1 },
+    { day: "2026-07-02", e: "open", i: "other", m: "net", s: "friend", n: 1 },
+    { day: "2026-07-02", e: "open", i: "when", m: "net", s: "friend", n: 1 },
+    { day: "2026-07-02", e: "set", i: "when", m: "net", s: "friend", n: 1 },
+  ]);
+  db.exec("DELETE FROM events WHERE day = '2026-07-02'");
+  now -= 86_400_000;
+  console.log("ok   A tool's steps count under its id; a title never gets in.");
+
   assert.equal((await report("")).status, 401);
   assert.equal((await report(await signIn("guest"))).status, 403);
   const owner = await signIn("owner");
@@ -115,6 +129,7 @@ try {
       { day: today, e: "start", n: 2 },
       { day: today, e: "visit", n: 1 },
     ],
+    steps: [],
   });
   console.log("ok   Only the owner gets the report, including per-day totals across items and sources.");
 

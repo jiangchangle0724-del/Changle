@@ -58,7 +58,11 @@ export interface RidePlan {
   /** The dice as thrown, and what they came to. */
   dice: number[];
   thrown: number;
+  /** Mexico City's ban took a die out of it (the total says so, or 5 + 2 going two looks like a mistake). */
+  banned: boolean;
   doubles: boolean;
+  /** The third doubles in a row: off to Immigration. */
+  third?: boolean;
   /** The throw was a team's way out of Immigration (doubles there: out free, and no second throw). */
   fromJail?: boolean;
   /** Whether the beat starts with the dice (not when the move waited for a decision: a car permit). */
@@ -270,6 +274,7 @@ export function planMove(v: RoomView, seats: number[] | null, now = serverNow())
   const turn = (s.ps[seat]?.turns ?? 0) + (s.turn === seat ? 1 : 0);
   const pace = paceOf(Math.max(1, turn), throwAgain(feed, i, seat));
   const dice = rollItem.e.dice;
+  const ban = s.fx?.ban;
   return {
     key: rollItem.id,
     seat,
@@ -279,7 +284,9 @@ export function planMove(v: RoomView, seats: number[] | null, now = serverNow())
     cardId,
     dice,
     thrown: rollItem.e.steps,
+    banned: !!ban && rollItem.e.steps < dice.reduce((a, b) => a + b, 0) && dice.some((d) => d === ban.lo || d === ban.hi),
     doubles: !!rollItem.e.doubles,
+    third: !!rollItem.e.third,
     fromJail: !!rollItem.e.jail,
     rolled,
     start,

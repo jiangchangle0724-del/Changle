@@ -236,6 +236,10 @@ The ring, flow ribbons, spending bars, budget meters, wallet strip and chart key
 
 **The One Date Rule.** A day is said in words, never as it is stored (`dayText`: "12 月 1 日", "December 1", the year only when it is far). In Chinese every date has a space on each side of its numbers, whoever wrote it (`spaced` in `common.tsx` for the browser's own).
 
+**The Whole Words Rule.** A sentence of a line or two (the month's story, a finding, why there is something to do) breaks between its parts, never inside a Chinese word: `word-break: keep-all`, falling back to `overflow-wrap: anywhere`, and an amount that ends the sentence stays with the word before it (a no-break space in `i18n.ts`). Two figures that belong to two halves of a sentence (a goal's saved and target) are each kept whole on their line. Long paragraphs break as Chinese does.
+
+**The One Name Rule.** A shop is written the same way wherever it stands: as its statement writes it, marks and all ("Mira's Pizza", never "Mira S Pizza"), the Chinese first and the English quieter after it on a Chinese page (`MerchantName`; `merchantText` where only a string will do). The word for it in Chinese is 商家.
+
 **The Own Letters Rule.** Every size is in rem, so it follows the letters a person has set; an iPhone's Text Size is asked for and followed (`letters.ts`, up to 1.65 times). Whatever holds words grows with them (the bar, chips, rings). The tabs' names and the largest figures stop where a phone's width does (`--text-tab`, `--text-figure`), and in a narrow list the amount goes under the name (`@container (max-width: 14rem)`). Look at a new screen at 130% and 165%.
 
 ## Layout
@@ -327,7 +331,7 @@ One column of cards, each answering one question in the order a person asks it. 
 ### The calendar (`Coming.tsx`; drawn again on 2026-12-22)
 - Three parts that say the same thing and answer to each other. **What the account has**: the home's front card with the balance of the account pay lands in as a line, solid as far as its statements and lines go, dotted after that with the pay and the bills expected; a point where something lands (jade for pay, amber for a bill, a ring while it is still to come), a dashed line at zero when it goes below. The figure is the month's end; a finger along the line, or a day pressed, turns it into that day's.
 - **The days**: a sheet with a dot or a ring under each day something lands on, today in cobalt on its tint, the day pressed in ink, a day that would fall below zero on the warning tint. Swiped sideways, or stepped through with the same picker as the overview's, the next month's days come in from their side.
-- **The list**: what comes next (to the month's end and at least three weeks on), over what has gone by in a fold; a day pressed lists that day alone, each line saying whether it has landed. A bill opens its merchant's transactions, and back is the month and the day it was left at.
+- **The list**: what comes next (to the month's end and at least three weeks on), over what has gone by in a fold; a day pressed lists that day alone, each line saying whether it has landed. Only what a statement should have and does not is "not seen yet", in the warning ink, and first in the list; what a statement not imported yet may hold is with what has gone by, and says so quietly. A bill opens its merchant's transactions, and back is the month and the day it was left at.
 - Everyday spending is not in the dotted part, so the words over the figure say "after bills", and the ⓘ says the real balance will be lower. From 900px the days stand beside the other two.
 
 ### The transactions (`Ledger.tsx`)
@@ -348,7 +352,9 @@ One column of cards, each answering one question in the order a person asks it. 
 
 ### Ask (`Ask.tsx`, `Answer.tsx`)
 - A sheet from the bottom on a phone, a dialog on a computer: the question's field, and under it six things worth asking of this book today, each a row with its sign. On a phone the keyboard does not come up by itself: most questions are asked with a tap.
-- **The answer is the home's own month card**: the question said back in a few words over the figure ("上个月外食花了"), one sentence on how it stands, then the picture that fits, and only one: where it went (spend rows), months (columns to choose between, a dashed line for the mean), two or three amounts against each other (`.ask-sides`: the one asked about in full ink, the others at 34%), the lines with a tile for each day, accounts, budgets, goals, what is due. A name, a month or a day can stand where the figure does (`.ask-word`). The button at its foot opens the lines, or the screen the answer is from.
+- **The answer is the home's own month card**: the question said back in a few words over the figure ("上个月外食花了"), one sentence on how it stands, then the picture that fits, and only one: where it went (spend rows), months (columns to choose between, a dashed line for the mean), two or three amounts against each other (`.ask-sides`: the one asked about in full ink, the others at 34%), the lines with a tile for each day, accounts, budgets, goals, what is due. A name, a month or a day can stand where the figure does (`.ask-word`).
+- **What is still to come** (the month's end, after a bill, the lowest day): the calendar's own dotted line from today to that day (`.ask-course`), with one point, on the day the figure is of (in danger ink below zero), then the first five of what lands by then. The words begin with the answer ("够。", "Yes."), and say that everyday spending is not counted. The button opens the calendar on that very day.
+- The button at its foot opens the lines, or the screen the answer is from.
 - **What to ask next**: up to three questions as white chips, each about what was just asked. What the question was narrowed to stands after them in faint cobalt, each with a ×, only when there are two or more.
 - What it did not understand it says, naming the word. It never answers part of a question as if it were all of it.
 - A category's name in the middle of an English sentence is in small letters ("mostly subscriptions"), one the person named as they wrote it (`inSentence`).
@@ -385,10 +391,10 @@ One column of cards, each answering one question in the order a person asks it. 
 - With nothing set yet, one press sets a first set from the last three months, and one press takes it back.
 
 ### The overview (`Overview.tsx`)
-- At its head the home's own front card with the month's line on it (`pace.tsx`), run along with a finger; then the ring with the home's spend rows under it. Pointing at a row or a segment thickens the segment, and the category's name, amount and share replace the total in the ring's middle; pressing it opens the lines. Charges that come again, merchants and the money flow follow. From 900px it is two columns.
+- At its head the home's own front card with the month's line on it (`pace.tsx`), run along with a finger; then the ring with the home's spend rows under it. Pointing at a row or a segment thickens the segment, and the category's name, amount and share replace the total in the ring's middle; pressing it opens the lines. Charges that come again, merchants and the money flow follow; beside the flow every name is told whole, on two lines when it needs them, each side only as wide as its names. From 900px it is two columns.
 
 ### The year report (`Report.tsx`)
-- Told first: what was kept, money in and out, and the twelve months as bars to pick from, with the facts in words under them. Then each category with its twelve months as small bars, opened into its months. The wide table is folded under it on a phone and open from 900px; it still prints alone.
+- Told first: what was kept, money in and out, and the twelve months as bars to pick from, with the facts in words under them. Then each category with its twelve months as small bars, opened into its months. The wide table is folded under it on a phone and open from 900px; a year still running goes as far as this month; its figures all end on one line, those that open something too; it still prints alone.
 
 ### What you have (`WorthDetails.tsx`)
 - One card with a line to run a finger along (each month's end, and how far it has come since), then every account with its balance; the balance field and the box that counts an account are behind the account's own pen.
@@ -406,6 +412,7 @@ One column of cards, each answering one question in the order a person asks it. 
 ### The survey (`Survey.tsx`)
 - Every question is optional and answered with a tap: a sheet each, its answers as chips (`aria-pressed`; pressed again takes the answer back), 0 to 10 as two rows of six and five. What helps the app most comes first (what is wanted, whether they would recommend it, the price), about the person last.
 - How many are answered, out of how many, and the button that saves them stay in reach at the bottom of the screen.
+- The invitation is the last thing on the home, under everything that is the person's own; it comes late, and there it moves nothing. Sent, the questions give way to the tick that draws itself, a thank-you and a way back; so does the feedback form.
 
 ### The owner's page (`Owner.tsx`, `Research.tsx`, `bars.tsx`)
 - Four figures first, then what people wrote, for that is what can be acted on; then usage, where people came from, the survey and the statistics.

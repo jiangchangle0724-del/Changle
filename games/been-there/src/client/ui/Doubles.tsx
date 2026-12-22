@@ -10,10 +10,11 @@ import { t } from "../i18n";
 export type DoublesKind = "again" | "out" | "speeding";
 
 /** What a throw's doubles mean, or null if it wasn't doubles. */
-export function doublesKind(roll: { doubles?: boolean; steps: number; jail?: boolean }): DoublesKind | null {
+export function doublesKind(roll: { doubles?: boolean; jail?: boolean; third?: boolean }): DoublesKind | null {
   if (!roll.doubles) return null;
   if (roll.jail) return "out";
-  return roll.steps === 0 ? "speeding" : "again";
+  // (not told by a throw of no steps: a pair of faces Mexico City has banned goes nowhere too)
+  return roll.third ? "speeding" : "again";
 }
 
 export function DoublesCall({ kind }: { kind: DoublesKind }) {

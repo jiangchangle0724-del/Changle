@@ -1,15 +1,12 @@
-/** C31 art: pepper fog and sneeze meters, thruster crafts, gravity flip zones and the rescue claw. Clocks come from the simulation. */
+/** C31 art: pepper fog and sneeze meters, gravity flip zones and the rescue claw (the thruster crafts are in crafts.ts). Clocks come from the simulation. */
 import type { Graphics } from 'pixi.js';
 import { CFG } from '../physics/config';
-import type { CraftDef, Pt } from '../physics/level';
-import { clawHead, flipGravity, flipWarning, handleDir, handleLocal, rotate } from '../physics/mechanics-c';
+import { clawHead, flipGravity, flipWarning } from '../physics/mechanics-c';
 import { OUTLINE } from './art';
 import type { SimView } from './view';
 
 const PEPPER = 0xd8452b;
 const FLIP = 0x7d5cff;
-const SAUCE = 0xe8412c;
-const FLAME = 0xffa53a;
 
 /** Pepper fog clouds (under the players). */
 export function drawPeppers(g: Graphics, sim: SimView, reduced: boolean): void {
@@ -52,62 +49,6 @@ export function drawSneezeMeters(g: Graphics, sim: SimView, reduced: boolean): v
       g.circle(x, y, 5).fill({ color: 0x9aa3ad, alpha: 0.7 });
     }
   });
-}
-
-/** Crafts: a squeeze bottle or a shuttle pod; handles and visible thrust follow the body's rotation. */
-export function drawCrafts(g: Graphics, sim: SimView, reduced: boolean): void {
-  (sim.level.crafts ?? []).forEach((def, i) => {
-    const state = sim.crafts?.[i];
-    const prop = state ? sim.props[state.prop] : sim.props.find((p) => p.kind === 'craft');
-    if (!prop) return;
-    const at = (q: Pt): Pt => {
-      const r = rotate(q, prop.angle);
-      return { x: prop.x + r.x, y: prop.y + r.y };
-    };
-    const poly = (pts: Pt[]): number[] => pts.map(at).flatMap((q) => [q.x, q.y]);
-    const w = def.w / 2, h = def.h / 2;
-    if (def.look === 'bottle') drawBottle(g, poly, w, h);
-    else drawShip(g, poly, at, w, h);
-    def.handles.forEach((hd, j) => {
-      const c = handleLocal(def, hd);
-      const on = !!state?.thrust[j];
-      g.poly(poly([{ x: c.x - hd.w / 2, y: c.y - hd.h / 2 }, { x: c.x + hd.w / 2, y: c.y - hd.h / 2 }, { x: c.x + hd.w / 2, y: c.y + hd.h / 2 }, { x: c.x - hd.w / 2, y: c.y + hd.h / 2 }]))
-        .fill(on ? 0xffd166 : hd.pair ? 0x8fd3ff : 0xd5dbe3).stroke({ color: OUTLINE, width: 2.5 });
-      if (on) drawThrust(g, def, hd, at, sim.time, reduced);
-    });
-  });
-}
-
-function drawBottle(g: Graphics, poly: (pts: Pt[]) => number[], w: number, h: number): void {
-  const body = [{ x: -w, y: -h * 0.55 }, { x: w * 0.55, y: -h * 0.55 }, { x: w * 0.75, y: -h * 0.25 }, { x: w, y: -h * 0.15 }, { x: w, y: h * 0.15 }, { x: w * 0.75, y: h * 0.25 }, { x: w * 0.55, y: h * 0.55 }, { x: -w, y: h * 0.55 }];
-  g.poly(poly(body)).fill(SAUCE).stroke({ color: OUTLINE, width: 3, join: 'round' });
-  g.poly(poly([{ x: -w * 0.6, y: -h * 0.35 }, { x: w * 0.2, y: -h * 0.35 }, { x: w * 0.2, y: h * 0.35 }, { x: -w * 0.6, y: h * 0.35 }])).fill(0xfff4dc).stroke({ color: OUTLINE, width: 2 });
-  g.poly(poly([{ x: -w * 0.45, y: -h * 0.12 }, { x: -w * 0.1, y: -h * 0.2 }, { x: w * 0.05, y: 0 }, { x: -w * 0.1, y: h * 0.2 }, { x: -w * 0.45, y: h * 0.12 }])).fill(0x3fa34d);
-  g.poly(poly([{ x: -w, y: -h }, { x: -w * 0.8, y: -h }, { x: -w * 0.8, y: h }, { x: -w, y: h }])).fill(0x2a2a2a);
-}
-
-function drawShip(g: Graphics, poly: (pts: Pt[]) => number[], at: (q: Pt) => Pt, w: number, h: number): void {
-  const hull = [{ x: -w, y: -h * 0.6 }, { x: w * 0.55, y: -h }, { x: w, y: -h * 0.3 }, { x: w, y: h * 0.3 }, { x: w * 0.55, y: h }, { x: -w, y: h * 0.6 }];
-  g.poly(poly(hull)).fill(0xe9eef4).stroke({ color: OUTLINE, width: 3, join: 'round' });
-  g.poly(poly([{ x: -w, y: -h * 0.12 }, { x: w, y: -h * 0.12 }, { x: w, y: h * 0.12 }, { x: -w, y: h * 0.12 }])).fill(0xe8413c);
-  const win = at({ x: w * 0.45, y: -h * 0.35 });
-  g.circle(win.x, win.y, Math.min(w, h) * 0.22).fill(0x6fc3ff).stroke({ color: OUTLINE, width: 2.5 });
-}
-
-/** Sauce stream (bottle) or flame cone (ship) out of the back of the handle, opposite its thrust. */
-function drawThrust(g: Graphics, def: CraftDef, hd: CraftDef['handles'][number], at: (q: Pt) => Pt, time: number, reduced: boolean): void {
-  const c = handleLocal(def, hd);
-  const d = handleDir(hd);
-  const flick = reduced ? 1 : 0.85 + 0.3 * Math.abs(Math.sin(time * 37 + c.x));
-  const len = (def.look === 'bottle' ? 70 : 55) * flick;
-  const side = { x: -d.y, y: d.x };
-  const base = { x: c.x - d.x * (Math.abs(d.x) * hd.w / 2 + Math.abs(d.y) * hd.h / 2), y: c.y - d.y * (Math.abs(d.x) * hd.w / 2 + Math.abs(d.y) * hd.h / 2) };
-  const tip = { x: base.x - d.x * len, y: base.y - d.y * len };
-  const spread = def.look === 'bottle' ? 7 : 14;
-  const pts = [{ x: base.x + side.x * spread, y: base.y + side.y * spread }, tip, { x: base.x - side.x * spread, y: base.y - side.y * spread }].map(at);
-  g.poly(pts.flatMap((q) => [q.x, q.y])).fill({ color: def.look === 'bottle' ? SAUCE : FLAME, alpha: 0.9 });
-  const core = [{ x: base.x + side.x * spread * 0.4, y: base.y + side.y * spread * 0.4 }, { x: base.x - d.x * len * 0.55, y: base.y - d.y * len * 0.55 }, { x: base.x - side.x * spread * 0.4, y: base.y - side.y * spread * 0.4 }].map(at);
-  g.poly(core.flatMap((q) => [q.x, q.y])).fill({ color: def.look === 'bottle' ? 0xff8a6a : 0xfff1a8, alpha: 0.95 });
 }
 
 /** Flip zones: tinted area with arrows showing which way is down; they blink during the 1 s warning. */

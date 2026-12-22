@@ -116,7 +116,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
             </div>
           </div>
         )}
-        <ul class="teams">
+        <ul class={`teams${v.teams.length > 5 ? " six" : ""}`}>
           {v.teams.map((x) => {
             const mine = v.you.team === x.id;
             // (who's on it: you, and anyone the team's name doesn't already say; who's away)
