@@ -75,7 +75,9 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
   const { lang, tr, players, sound } = useStore();
   const zh = lang === "zh";
   const { me: account, status, openSignIn } = useAccount();
-  const shut = SOLO_FOR_MEMBERS && status !== "loading" && !account?.member && !account?.master;
+  const invited = !SOLO_FOR_MEMBERS || !!account?.member || !!account?.master;
+  /** not for this account (while that is still being asked, the button waits) */
+  const shut = !invited && status !== "loading";
   const [phase, setPhase] = useState<Phase>("hello");
   const [today, setToday] = useState(() => bestToday() === null);
   const [words, setWords] = useState<number[]>(() => (bestToday() === null ? todays(dayOf(new Date())) : sixWords(Math.random)));
@@ -104,10 +106,11 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
     setFailed(false);
     loadEye().then(setNet, () => setFailed(true));
   }, []);
-  useEffect(load, [load]);
   useEffect(() => {
+    if (!invited) return;
+    load();
     for (const p of ["idle", "blink", "left", "right", "point", "cheer", "wow", "dizzy", "wave"]) new Image().src = `/art/v1/mascot/${p}.webp`;
-  }, []);
+  }, [invited, load]);
   useEffect(() => {
     const html = document.documentElement;
     html.dataset.portrait = "";
@@ -413,8 +416,8 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
                 {zh ? "团子没睡醒，再叫一次" : "Dumpling is asleep. Try again"}
               </button>
             ) : (
-              <button type="button" className="btn btn-lg btn-primary" onClick={start} disabled={!net}>
-                {net ? (zh ? "开始" : "Start") : zh ? "团子在擦眼镜…" : "Dumpling is getting ready…"}
+              <button type="button" className="btn btn-lg btn-primary" onClick={start} disabled={!net || !invited}>
+                {net && invited ? (zh ? "开始" : "Start") : zh ? "团子在擦眼镜…" : "Dumpling is getting ready…"}
               </button>
             )
           ) : over ? (
@@ -434,7 +437,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
                 {says.text}
               </p>
             ) : (
-              phase !== "hello" && <p className="so-says is-quiet">{zh ? (phase === "word" ? "准备好了？" : "嗯……") : phase === "word" ? "Ready?" : "Hmm…"}</p>
+              phase !== "hello" && <p className="so-says is-quiet">{phase === "word" ? (zh ? "准备好了？" : "Ready?") : inkNow.empty ? (zh ? "画吧，我看着呢" : "Draw! I'm watching") : zh ? "嗯……" : "Hmm…"}</p>
             )}
             <p className="so-before" aria-hidden="true">
               {before
