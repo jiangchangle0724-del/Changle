@@ -37,6 +37,10 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
   - `await env.MEMBER.use(uid, "ai")`：AI 每跑一次之前问。回 `{ ok, member, left }`：会员和站长 `ok` 为真，才跑；别人为假，就不跑，换成免费的玩法，旁边放一个去 changle.ca/member 的入口。别的名字（比如原来的 `split`、`suibian`）一律回 `{ ok: false }`。
   - `await env.MEMBER.status(uid)`：先看是不是会员，好决定显示功能还是入口。回 `{ member, master, left }`，账号不在就是 null。
   - 连不上 hub 时 `use` 会抛错：请用户过一会儿再试，不要放行，也不要算他用完。
+- 给有自己网址的工具问 Claude 的门：`site/worker/tool.ts`，具名入口 `Tool`，也只能用 service binding 进来：
+  `"services": [{ "binding": "SITE", "service": "changle-rooms", "entrypoint": "Tool" }]`
+  - 先 `aiOpen(手机的随机号, 主站的登录)`，再 `aiAsk({ system, content, schema, maxTokens })`，最后一定 `aiClose(turn, [usage], 能不能用)`。AI 只给会员：没带登录，或者登录的不是会员，`aiOpen` 回 `{ off: "limit" }`，工具就给免费的玩法和一个去 changle.ca/member 的入口。钥匙、每月上限和谁能用都在这边；问什么、答得能不能用，由工具自己定。写坏了只算钱。问的和答的都不存、不进日志。
+  - `count(ip, { e, i, m, s })`：和全站一起计数。工具另外能记 `step`（走到哪一步，写成「工具-步子」），后台「数据」里单独一张表，有近 7 天和一共（留 400 天）。
 - 网页：changle.ca/member（会员页，`site/src/member/`）；我的主页上有一行会员，或者一句「游戏和工具都免费；AI 功能会员专用」；别人的主页和首页右上角的头像旁边有小皇冠；后台（/admin）有「会员」一节，按邮箱送会员、结束会员。
 - 接口：`GET /api/member`（谁都能看：终身还剩几个）、`GET /api/me/member`（登录后：自己的会员）、`GET`、`POST /api/admin/members`（站长）。`/api/me` 的 `user.member` 是自己的会员；公开资料里会员有 `member: true`。
 - 测试：`site/tests/hub.test.ts` 的「会员」几条。

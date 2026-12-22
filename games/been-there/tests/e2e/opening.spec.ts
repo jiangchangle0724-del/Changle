@@ -31,6 +31,29 @@ test("打开就有画面：代码还没到，先看到桌子和名字；代码�
   expect(p.errors).toEqual([]);
 });
 
+test("网断了一下，样式没下来：开场画面留着，自己再要一次，不会露出没样子的页面；一直要不到就让人点一下重试", async ({ browser }) => {
+  const p = await newPhone(browser, "断网", { ...iphone, locale: "zh-CN" });
+  let asked = 0;
+  let lose = 2;
+  await p.ctx.route("**/trip/app.css*", (route) => (++asked <= lose ? route.abort() : route.continue()));
+  await p.page.goto("/trip/demo", { waitUntil: "commit" });
+  const boot = p.page.locator("#boot");
+  await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+  await expect(boot, "the picture stays over a page with no styles").toBeVisible();
+  await expect(boot).toHaveCount(0, { timeout: 15_000 });
+  expect(asked).toBe(3);
+  await expect(p.page.locator(".lobby")).toHaveCSS("display", /grid|flex/);
+  // (never: a tap tries the page again)
+  lose = Infinity;
+  await p.page.reload({ waitUntil: "commit" });
+  const retry = p.page.locator("#boot a");
+  await expect(retry).toBeVisible({ timeout: 20_000 });
+  lose = 0;
+  await retry.tap();
+  await expect(boot).toHaveCount(0, { timeout: 20_000 });
+  await expect(p.page.getByRole("button", { name: "开始", exact: true })).toBeInViewport();
+});
+
 test("文件按内容编号，浏览器留着不再问；页面本身每次都问；链接发给朋友有图、有房间号", async ({ browser, request }) => {
   const code = await createRoom(request, {});
   const p = await newPhone(browser, "甲", { ...iphone, locale: "zh-CN" });

@@ -34,7 +34,8 @@ for (const [hold, device, viewport] of HOLDS)
       localStorage.setItem("bt.demo.room", JSON.stringify(st));
     });
     await p.page.reload();
-    await expect(p.page.locator(".inforce-chip")).toBeVisible({ timeout: 20_000 });
+    // (the news; a city's rule that's on has a chip of its own beside it)
+    await expect(p.page.locator(".inforce-chip:not(.rule)")).toBeVisible({ timeout: 20_000 });
     // (the page's first picture has gone: until then nothing under it takes a tap)
     await expect(p.page.locator("#boot")).toHaveCount(0);
     const seen = new Map<string, number>();
