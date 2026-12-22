@@ -28,7 +28,8 @@ import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
 import { STATUES } from "../src/party/freeze/club/statue";
 import { bestShots, holdAwards } from "../src/party/freeze/shots";
-import { camJudge, type Pt } from "../src/party/freeze/camjudge";
+import { bodiesOf, outlineJudge, torsoIn, type Look } from "../src/party/freeze/camjudge";
+import { makeSteady } from "../src/party/freeze/steady";
 import { GROUPS as DRAMA_GROUPS, PK_LINES as DRAMA_PK_LINES, PK_STYLES as DRAMA_STYLES, SCENES as DRAMA_SCENES, pkSeeUrl, pkStyle } from "../src/data/drama";
 import { HOT_SCENES as DRAMA_HOT } from "../src/data/dramaHot";
 import { castSize as dramaCastSize, MAX_CAST as DRAMA_MAX_CAST, sceneSizes as dramaSizes } from "../src/shared/engine/games/drama";
@@ -3405,50 +3406,175 @@ test("freeze: the slow stretch's music grid, and the held phone's slow-motion ju
   ok(fast > 30 && fast < 50, `a full-speed move counts within about 300 ms (reading ${fast - 30})`);
 });
 
-test("freeze: the camera judge: still people pass, a moved arm is caught, near and far alike", () => {
-  // a body standing at (cx, cy hips), `h` its torso's length in the picture, an arm raised by `arm`
-  const body = (cx: number, cy: number, h: number, arm = 0, jit = 0, seed = 1): Pt[] => {
-    let r = seed;
-    const j = () => ((r = (r * 16807) % 2147483647) / 2147483647 - 0.5) * 2 * jit * h;
-    const p: Pt[] = Array.from({ length: 33 }, () => ({ x: cx + j(), y: cy - h * 0.5 + j(), visibility: 0.9 }));
-    const at = (i: number, dx: number, dy: number) => (p[i] = { x: cx + dx * h + j(), y: cy + dy * h + j(), visibility: 0.9 });
-    at(0, 0, -1.35);
-    at(11, -0.3, -1);
-    at(12, 0.3, -1);
-    at(13, -0.45, -0.6 - arm * 0.6);
-    at(14, 0.45, -0.6);
-    at(15, -0.5, -0.2 - arm * 1.4);
-    at(16, 0.5, -0.2);
-    at(23, -0.2, 0);
-    at(24, 0.2, 0);
-    at(25, -0.22, 0.6);
-    at(26, 0.22, 0.6);
-    at(27, -0.24, 1.2);
-    at(28, 0.24, 1.2);
-    return p;
+/* A pretend camera for the phone that judges: people drawn as blocks (head, trunk, two arms, two legs) in a room with a pattern, 240 points by 320. */
+type Doll = { x: number; feet: number; tall: number; /** left and right arm: 0 hanging, 1 straight up, -1 across the chest */ arms?: [number, number]; shade?: number };
+const LOOK_W = 240;
+const LOOK_H = 320;
+function lookAt(dolls: Doll[], o: { dx?: number; dy?: number; light?: number; lamp?: number; ghost?: boolean; seed?: number } = {}): Look {
+  const { dx = 0, dy = 0, light = 1, lamp = 0 } = o;
+  const who = new Uint8Array(LOOK_W * LOOK_H);
+  const grey = new Float32Array(LOOK_W * LOOK_H);
+  let r = o.seed ?? 5;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647 - 0.5;
+  const inBox = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  const part = (d: Doll, x: number, y: number): number => {
+    const t = d.tall;
+    const u = (x - d.x) / t;
+    const v = (y - (d.feet - t)) / t;
+    if (Math.hypot(u, v - 0.075) < 0.07 || inBox(u, v, -0.03, 0.1, 0.03, 0.2)) return 60;
+    if (inBox(u, v, -0.12, 0.15, 0.12, 0.52)) {
+      for (const a of d.arms ?? [0, 0]) if (a === -1 && inBox(u, v, -0.1, 0.26, 0.1, 0.33)) return 60;
+      return d.shade ?? 170;
+    }
+    if (inBox(u, v, -0.11, 0.52, -0.02, 1) || inBox(u, v, 0.02, 0.52, 0.11, 1)) return 45;
+    for (const [side, a] of [
+      [-1, d.arms?.[0] ?? 0],
+      [1, d.arms?.[1] ?? 0],
+    ]) {
+      if (a === -1) continue;
+      // (hanging down beside the trunk, straight up beside the head, or out to the side in between)
+      const turn = a * Math.PI;
+      const ex = side * 0.14;
+      const lx = u - ex;
+      const ly = v - 0.19;
+      const along = lx * side * Math.sin(turn) + ly * Math.cos(turn);
+      const off = Math.abs(lx * side * Math.cos(turn) - ly * Math.sin(turn));
+      if (along >= -0.02 && along <= 0.34 && off < 0.032) return 60;
+    }
+    return -1;
   };
-  const run = (frames: (i: number) => Pt[][], n = 90) => {
-    const jd = camJudge();
-    let seen = jd.feed(frames(0), 0);
-    jd.arm();
-    for (let i = 0; i < n; i++) seen = jd.feed(frames(i), (i + 1) * 33);
-    return seen;
+  for (let y = 0; y < LOOK_H; y++)
+    for (let x = 0; x < LOOK_W; x++) {
+      const px = x - dx;
+      const py = y - dy;
+      const i = y * LOOK_W + x;
+      let g = 112 + 26 * Math.sin(px * 0.21) * Math.cos(py * 0.17) + (px > 150 && px < 185 && py > 40 && py < 90 ? 55 : 0) - (py > 250 ? 30 : 0);
+      let p = 8;
+      for (const d of dolls) {
+        const c = part(d, px, py);
+        if (c >= 0) ((g = c + 10 * Math.sin(py * 0.4)), (p = 235));
+      }
+      // (an outline that flickers on a coat: the coat is where it was)
+      if (o.ghost && inBox(px, py, 20, 120, 44, 190)) p = 200;
+      who[i] = p + rnd() * 10;
+      grey[i] = Math.max(0, Math.min(255, g * light * (1 + lamp * Math.sin((x + y) * 0.012 + lamp * 40)) + rnd() * 8));
+    }
+  return { who, grey, w: LOOK_W, h: LOOK_H };
+}
+/** A hold: a look every 66 ms from when the judging starts. Gives back where whoever was caught stands (in points), and after how long the first was. */
+function holdOf(look: (ms: number) => Look, slide: (ms: number) => { x: number; y: number } = () => ({ x: 0, y: 0 }), long = 2400) {
+  const j = outlineJudge();
+  j.arm();
+  let first = -1;
+  for (let ms = 0; ms <= long; ms += 66) {
+    const o = look(ms);
+    j.feed(o, 1000 + ms, torsoIn(o.who, o.w, o.h), slide(ms));
+    if (first < 0 && j.caught.length) first = ms;
+  }
+  return { at: j.caught.map((m) => Math.round(m.x * LOOK_W)).sort((a, b) => a - b), first, boxes: j.caught.map((m) => m.box) };
+}
+
+test("freeze: the phone that judges: who holds still passes, whoever moves is caught, and nobody else", () => {
+  const three: Doll[] = [
+    { x: 60, feet: 300, tall: 230 },
+    { x: 124, feet: 292, tall: 205, arms: [0.85, 0.85] },
+    { x: 184, feet: 296, tall: 190 },
+  ];
+  const but = (i: number, d: Partial<Doll>) => three.map((x, k) => (k === i ? { ...x, ...d } : x));
+  ok(holdOf((ms) => lookAt(three, { seed: ms + 1 })).at.length === 0, "three holding still: nobody");
+  // the middle one lets an arm down, right across the one beside them
+  const arm = holdOf((ms) => lookAt(ms > 900 ? but(1, { arms: [0.85, 0.25] }) : three, { seed: ms + 1 }));
+  ok(arm.at.length === 1 && Math.abs(arm.at[0] - 124) < 14, `the middle one's arm: only the middle one (${arm.at})`);
+  ok(arm.first > 900 && arm.first < 1300, `within a third of a second (${arm.first - 900} ms)`);
+  ok(arm.boxes[0].x0 * LOOK_W > 70 && arm.boxes[0].x1 * LOOK_W < 220 && arm.boxes[0].y0 * LOOK_H < 100 && arm.boxes[0].y1 * LOOK_H > 280, `the box is round them, head to feet, and where the arm went (${JSON.stringify(arm.boxes[0])})`);
+  const both = holdOf((ms) => lookAt(ms > 900 ? but(1, { arms: [0.85, 0.25] }).map((d, k) => (k === 0 ? { ...d, arms: [0.5, 0] as [number, number] } : d)) : three, { seed: ms + 1 }));
+  ok(both.at.length === 2, `two move: two caught (${both.at})`);
+  ok(holdOf((ms) => lookAt(ms > 900 ? but(2, { x: 187 }) : three, { seed: ms + 1 })).at.length === 0, "a sway of two or three centimetres passes");
+  const step = holdOf((ms) => lookAt(ms > 900 ? but(2, { x: 200 }) : three, { seed: ms + 1 }));
+  ok(step.at.length === 1 && step.at[0] > 170, `a step doesn't (${step.at})`);
+  const chest = holdOf((ms) => lookAt(ms > 900 ? but(0, { arms: [0, -1], shade: 170 }) : three, { seed: ms + 1 }));
+  ok(chest.at.length === 1 && Math.abs(chest.at[0] - 60) < 16, `an arm put across a chest, inside the outline (${chest.at})`);
+  // far away (a third as tall) it is held to the same bar
+  const far: Doll[] = [
+    { x: 80, feet: 230, tall: 92 },
+    { x: 150, feet: 230, tall: 88 },
+  ];
+  ok(holdOf((ms) => lookAt(far, { seed: ms + 1 })).at.length === 0, "far away, holding still");
+  const farArm = holdOf((ms) => lookAt(ms > 900 ? [far[0], { ...far[1], arms: [0, 0.5] }] : far, { seed: ms + 1 }));
+  ok(farArm.at.length === 1 && Math.abs(farArm.at[0] - 150) < 12, `far away, an arm out (${farArm.at})`);
+});
+
+test("freeze: the phone that judges isn't fooled by the lights, a flicker, or the hand that holds it", () => {
+  const two: Doll[] = [
+    { x: 80, feet: 300, tall: 220 },
+    { x: 165, feet: 295, tall: 210, arms: [0.5, 0] },
+  ];
+  ok(holdOf((ms) => lookAt(two, { light: 1 + 0.3 * Math.sin(ms / 400), seed: ms + 1 })).at.length === 0, "the camera changes its exposure");
+  ok(holdOf((ms) => lookAt(two, { lamp: Math.floor(ms / 200) % 2 ? 0.45 : -0.45, seed: ms + 1 })).at.length === 0, "coloured lamps go round");
+  const lit = holdOf((ms) => lookAt(ms > 900 ? [two[0], { ...two[1], arms: [0, 0.6] }] : two, { lamp: Math.floor(ms / 200) % 2 ? 0.45 : -0.45, seed: ms + 1 }));
+  ok(lit.at.length === 1 && Math.abs(lit.at[0] - 165) < 16, `and somebody moving under them is still caught (${lit.at})`);
+  ok(holdOf((ms) => lookAt(two, { ghost: ms > 1000, seed: ms + 1 })).at.length === 0, "an outline appears on a coat that was there all along");
+  ok(holdOf((ms) => lookAt(ms === 1056 ? [two[0]] : two, { seed: ms + 1 })).at.length === 0, "one odd outline doesn't count");
+  // a hand is never quite still: the whole picture slides, and the room behind says by how much
+  const drift = (ms: number) => ({ dx: Math.round(5 * Math.sin(ms / 500)), dy: Math.round(4 * Math.sin(ms / 700)) });
+  const shrink = (o: Look) => {
+    const w = 96;
+    const h = 128;
+    const g = new Float32Array(w * h);
+    const skip = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const at = Math.floor((y + 0.5) * 2.5) * LOOK_W + Math.floor((x + 0.5) * 2.5);
+        let sum = 0;
+        for (const k of [-LOOK_W, -1, 0, 1, LOOK_W]) sum += o.grey[Math.max(0, Math.min(o.grey.length - 1, at + k))];
+        g[y * w + x] = sum / 5;
+        skip[y * w + x] = o.who[at] > 40 ? 1 : 0;
+      }
+    return { g, skip, w, h };
   };
-  // near (torso a quarter of the picture) and far (a twentieth), with the model's jitter
-  let seen = run((i) => [body(0.3, 0.6, 0.25, 0, 0.03, i + 1), body(0.75, 0.55, 0.05, 0, 0.03, i + 7)]);
-  ok(seen.length === 2 && seen.every((s) => !s.moved), "two people holding still: nobody caught");
-  seen = run((i) => [body(0.3, 0.6, 0.25, 0, 0.03, i + 1), body(0.75, 0.55, 0.05, i > 40 ? 0.5 : 0, 0.03, i + 7)]);
-  ok(seen.find((s) => s.box.x0 > 0.5)?.moved === true && seen.find((s) => s.box.x1 < 0.6)?.moved === false, "the far one raised an arm: caught; the near one wasn't");
-  seen = run((i) => [body(0.3, 0.6, 0.25, i === 50 ? 0.6 : 0, 0.02, i + 1)]);
-  ok(!seen[0]?.moved, "one jumpy frame doesn't count");
-  seen = run((i) => [body(0.3 + (i > 40 ? (i - 40) * 0.01 : 0), 0.6, 0.2, 0, 0.02, i + 1)]);
-  ok(!!seen[0]?.moved, "stepping sideways is caught (and still followed)");
-  seen = run((i) => [body(0.3, 0.6, 0.25, 0, i < 8 ? 0.12 : 0.03, i + 1)]);
-  ok(!seen[0]?.moved, "still settling in the first frames: the bar rises, holding still afterwards passes");
-  const jd = camJudge();
-  jd.feed([body(0.3, 0.6, 0.25)], 0);
-  for (let i = 1; i < 30; i++) jd.feed([body(0.3, 0.6, 0.25, i > 5 ? 0.8 : 0)], i * 33);
-  ok(jd.feed([body(0.3, 0.6, 0.25, 0.8)], 1000).every((s) => !s.moved), "before it's armed nobody is caught");
+  const s0 = shrink(lookAt(two, { seed: 1 }));
+  const steady = makeSteady(s0.w, s0.h);
+  steady.begin(s0.g, s0.skip);
+  let worst = 0;
+  const slides = new Map<number, { x: number; y: number }>();
+  for (let ms = 0; ms <= 2400; ms += 66) {
+    const d = drift(ms);
+    const at = steady.since(shrink(lookAt(two, { ...d, seed: ms + 1 })).g);
+    slides.set(ms, at);
+    worst = Math.max(worst, Math.abs(at.x * LOOK_W - d.dx), Math.abs(at.y * LOOK_H - d.dy));
+  }
+  ok(worst < 1.6, `the slide is read off the room (at most ${worst.toFixed(2)} points out)`);
+  ok(holdOf((ms) => lookAt(two, { ...drift(ms), seed: ms + 1 }), (ms) => slides.get(ms)!).at.length === 0, "nobody is blamed for a shaking hand");
+  const shaky = holdOf((ms) => lookAt(ms > 900 ? [{ ...two[0], arms: [0.6, 0] }, two[1]] : two, { ...drift(ms), seed: ms + 1 }), (ms) => slides.get(ms)!);
+  ok(shaky.at.length === 1 && Math.abs(shaky.at[0] - 80) < 20, `and somebody moving in front of one is (${shaky.at})`);
+  // the yardstick doesn't grow with arms in the air
+  const down = lookAt([{ x: 120, feet: 300, tall: 220 }]);
+  const up = lookAt([{ x: 120, feet: 300, tall: 220, arms: [1, 1] }]);
+  const [a, b] = [torsoIn(down.who, LOOK_W, LOOK_H), torsoIn(up.who, LOOK_W, LOOK_H)];
+  ok(Math.abs(a - 64) < 10 && Math.abs(b / a - 1) < 0.2, `a torso is a torso, arms up or down (${a.toFixed(0)}, ${b.toFixed(0)})`);
+  ok(torsoIn(lookAt([]).who, LOOK_W, LOOK_H) === 0, "an empty room has nobody in it");
+  const j = outlineJudge();
+  for (let ms = 0; ms < 1500; ms += 66) j.feed(lookAt(ms > 500 ? [two[0]] : two, { seed: ms + 1 }), ms, 64);
+  ok(!j.caught.length, "before it's armed nobody is caught");
+});
+
+test("freeze: the wood comes off whoever moved and nobody beside them, from the middle out", () => {
+  const three: Doll[] = [
+    { x: 60, feet: 300, tall: 230 },
+    { x: 124, feet: 292, tall: 205, arms: [0.9, 0.9] },
+    { x: 184, feet: 296, tall: 190 },
+  ];
+  const o = lookAt(three);
+  const t = torsoIn(o.who, o.w, o.h);
+  const mover = { x: 124 / LOOK_W, box: { x0: 0.35, y0: 0.15, x1: 0.7, y1: 0.95 }, at: 0 };
+  const all = bodiesOf(o.who, o.w, o.h, t, [mover], () => 1);
+  const at = (m: Uint8Array, x: number, y: number) => m[Math.round(y) * LOOK_W + Math.round(x)];
+  ok(at(all, 124, 160) > 240 && at(all, 118, 280) > 200 && at(all, 124, 102) > 200, "their trunk, a leg and their head");
+  ok(at(all, 124 + 28 + 10, 126 - 40) > 200, "and the arm they hold up");
+  ok(at(all, 60, 170) === 0 && at(all, 184, 190) === 0 && at(all, 178, 280) === 0, "not the ones beside them");
+  const early = bodiesOf(o.who, o.w, o.h, t, [mover], () => 0.3);
+  ok(at(early, 124, 160) > 240 && at(early, 118, 285) === 0, "a third of the way: the trunk, not yet the feet");
+  ok(bodiesOf(o.who, o.w, o.h, t, [], () => 1).every((v) => v === 0), "nobody moved: nobody comes out");
 });
 
 /** On to `more` ms after a limbo bar opens, however long its count-in is (the first bar's is longer: the phones have to get onto everyone's chests). */
@@ -8615,7 +8741,9 @@ test("postit: every one-phone deck reads in both languages, on a shelf, with no 
     ok(d.words.length >= 25, `${d.id} has enough words for a few turns (${d.words.length})`);
     for (const w of d.words) {
       ok(!!w.zh.trim() && !!w.en.trim() && w.zh === w.zh.trim() && w.en === w.en.trim(), `${d.id}: a word in both languages (${JSON.stringify(w)})`);
-      // (the same word in two decks would come up twice for a table that plays both)
+      // (the same word in two decks would come up twice for a table that plays both; a holiday's deck
+      // is that holiday, whatever else has it: party/postit/words.ts keeps a word from coming twice in a night)
+      if (d.season) continue;
       for (const k of [w.zh, w.en.toLowerCase()]) {
         const was = seen.get(k);
         ok(!was || was === d.id, `${k} is in one deck only (${was}, ${d.id})`);
