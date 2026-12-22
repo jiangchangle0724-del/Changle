@@ -104,7 +104,7 @@ instead, `site/src/party/dj/`.)
   puts everyone in their place (`places.ts`: the coach in the middle of what the words leave free,
   the players at both wings, one class on the right in a lesson, a line at the bow) and moves the
   camera. `dancer.ts` is a body: one model for the coach and all sixteen players
-  (`assets/dancer/dancer.gz`, 0.35 MB, modelled and rigged by `art/` in Blender; `pack.ts` reads
+  (`assets/dancer/dancer.gz`, 0.45 MB, modelled and rigged by `art/` in Blender; `pack.ts` reads
   it), faces drawn on the head, clothes and hats per song (`dress.ts`, `print.ts`), arms and legs
   reaching the coach's poses by IK (`bones.ts`), its glowing hand the one to follow. `troupe.ts` is
   the players: each one's 团子 in their colour, moving as hard as their phone does. `stickers.ts`
@@ -365,6 +365,11 @@ real pose model, opened from the button. Checked: Ann on at least 80% of the bea
 most 35%, Cat's camera sees head to toe, the TV (1920×1080) draws Ann and Bob from their own joints
 with a word over Ann, the results' highlight is Ann's (played back), Ann's five stars lit, no page errors. Screenshots of the phones in the folder
 given. About a minute.
+
+`scripts/ios-look.mjs` plays a short dance in Apple's own Safari, an iPad simulator as the TV and an
+iPhone simulator as the host's phone, and photographs each step. It needs a Mac: put the label
+`party-look` on a pull request and GitHub runs it (`.github/workflows/party-look.yml`); the pictures are
+the run's artifact.
 
 The dancer's model is made by code: `art/` (Blender as a Python package: `pip install bpy numpy pillow scikit-image`,
 Python 3.11). `python art/pack.py` models, rigs, dresses and packs the whole of it into
