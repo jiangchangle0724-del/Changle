@@ -1,5 +1,5 @@
 import { BULBS, NEAR_R, OUTER, smearOf, type Look, type Painter } from "./engine";
-import { NO_SPOT, towardWords, wordsAt, type Spot } from "./face";
+import { enamel, NO_SPOT, towardWords, wordsAt, type Spot } from "./face";
 import type { Ring } from "../../shared/wheelSpin";
 
 /**
@@ -188,29 +188,31 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
           g.closePath();
           g.fillStyle = `rgba(9,5,28,${0.66 * lit.k})`;
           g.fill();
-          g.beginPath();
-          g.moveTo(0, 0);
-          g.arc(0, 0, 1, a0, a1);
-          g.closePath();
+          const slice = () => {
+            g.beginPath();
+            g.moveTo(0, 0);
+            g.arc(0, 0, 1, a0, a1);
+            g.closePath();
+          };
           if (pop && look.pop > 0 && toys[lit.i]) {
-            // where the toy was, once it has jumped off: the slice's own colour
+            // where the toy was, once it has jumped off: the slice's own enamel, up to the words
             const t = toys[lit.i];
             const a = wordsAt(ring.mid[lit.i], t, look.turned) * DEG;
-            const x = t.y * Math.sin(a);
-            const y = -t.y * Math.cos(a);
-            const c = rgb(tint[lit.i] ?? "#ffffff");
-            const soft = g.createRadialGradient(x, y, t.d * 0.4, x, y, t.d * 0.62);
-            soft.addColorStop(0, `rgba(${c},1)`);
-            soft.addColorStop(1, `rgba(${c},0)`);
             g.globalAlpha = Math.min(1, look.pop * 5);
             g.save();
+            slice();
             g.clip();
-            g.fillStyle = soft;
-            g.fillRect(x - t.d, y - t.d, t.d * 2, t.d * 2);
+            circle(t.y + t.d / 2 + 0.008);
+            g.clip();
+            g.beginPath();
+            g.arc(t.y * Math.sin(a), -t.y * Math.cos(a), t.d * 0.74, 0, TAU);
+            g.fillStyle = enamel(g, tint[lit.i] ?? "#ffffff");
+            g.fill();
             g.restore();
             g.globalAlpha = 1;
           }
           // (brighter, and the ink stays ink)
+          slice();
           g.globalCompositeOperation = "overlay";
           g.fillStyle = `rgba(255,255,255,${0.34 * lit.k})`;
           g.fill();

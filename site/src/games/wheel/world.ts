@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { BULBS, NEAR_R, OUTER, smearOf, type Painter } from "./engine";
-import { NO_SPOT, towardWords, wordsAt, type Spot } from "./face";
+import { ENAMEL, NIGHT, NO_SPOT, towardWords, wordsAt, type Spot } from "./face";
 import type { Ring } from "../../shared/wheelSpin";
 
 /**
@@ -22,6 +22,12 @@ const ARM = PIVOT - PEG_R;
 const DOME = 0.05;
 const DEG = Math.PI / 180;
 const FOV = 34;
+
+/** A colour as the page writes it, 0 to 1 each. */
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+/** face.ts's enamel in the shader's own words: toward the night or toward white, at the radius `at`. */
+const enamelAt = (at: string) =>
+  ENAMEL.slice(1).reduceRight((rest, [r, k], i) => `(${at} < ${r.toFixed(3)} ? mix(${ENAMEL[i][1].toFixed(3)}, ${k.toFixed(3)}, clamp((${at} - ${ENAMEL[i][0].toFixed(3)}) / ${(r - ENAMEL[i][0]).toFixed(3)}, 0.0, 1.0)) : ${rest})`, ENAMEL[ENAMEL.length - 1][1].toFixed(3));
 
 /** (the checks also ask what a frame costs) */
 export type World = Painter & {
@@ -239,7 +245,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const flipper = new THREE.Group();
   flipper.add(disc);
   scene.add(flipper);
-  const light = { a: { value: 0 }, at: { value: 0 }, half: { value: 0 }, k: { value: 0 }, spot: { value: new THREE.Vector2(0.5, 0.3) }, tint: { value: new THREE.Color() }, pop: { value: 0 }, smear: { value: 0 } };
+  const light = { a: { value: 0 }, at: { value: 0 }, half: { value: 0 }, k: { value: 0 }, spot: { value: new THREE.Vector2(0.5, 0.3) }, tint: { value: new THREE.Vector3() }, pop: { value: 0 }, smear: { value: 0 } };
   const faceMat = new THREE.MeshPhysicalMaterial({ roughness: 0.5, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.12, envMapIntensity: 0.32, emissive: "#ffffff", emissiveIntensity: 0.34 });
   faceMat.onBeforeCompile = (sh) => {
     // the slice that landed comes up and the others go down, inside the picture itself: no seams, and it follows the dome
@@ -252,7 +258,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     sh.uniforms.uPop = light.pop;
     sh.uniforms.uSmear = light.smear;
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uLitA;\nuniform float uSpotA;\nuniform float uLitHalf;\nuniform float uLitK;\nuniform float uPop;\nuniform float uSmear;\nuniform vec2 uSpot;\nuniform vec3 uTint;")
+      .replace("#include <common>", "#include <common>\nuniform float uLitA;\nuniform float uSpotA;\nuniform float uLitHalf;\nuniform float uLitK;\nuniform float uPop;\nuniform float uSmear;\nuniform vec2 uSpot;\nuniform vec3 uTint;\n// inside the slice that landed\nfloat onSlice(vec2 p) {\n  float d = abs(mod(atan(p.x, p.y) - uLitA + 9.42477796, 6.28318531) - 3.14159265);\n  return 1.0 - smoothstep(uLitHalf - 0.004, uLitHalf + 0.004, d);\n}")
       // turning fast, the picture smears along the turn, as an eye or a camera would see it: without
       // it ten slices at sixty frames a second seem to stand still, or to run backwards
       .replace(
@@ -269,18 +275,24 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           }
           seen = vec4(sum / 9.0, 1.0);
         } else seen = texture2D(map, vMapUv);
+        if (uPop > 0.0) {
+          // where the toy was, once it has jumped off: the slice's own enamel as it was painted, up to the words
+          vec2 q = 2.0 * (vMapUv - 0.5);
+          float out0 = length(q);
+          float gone = uPop * onSlice(q)
+            * smoothstep(0.0, 0.008, uSpot.x + 0.5 * uSpot.y + 0.012 - out0)
+            * (1.0 - smoothstep(0.72, 0.75, length(q - uSpot.x * vec2(sin(uSpotA), cos(uSpotA))) / uSpot.y));
+          float k = ${enamelAt("out0")};
+          vec3 clean = mix(uTint, k < 0.0 ? vec3(${rgb(NIGHT).map((v) => v.toFixed(4)).join(", ")}) : vec3(1.0), abs(k));
+          seen.rgb = mix(seen.rgb, pow((clean + 0.055) / 1.055, vec3(2.4)), gone);
+        }
         diffuseColor *= seen;`,
       )
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= seen.rgb;")
       .replace(
         "#include <opaque_fragment>",
         `if (uLitK > 0.0) {
-          vec2 p = vMapUv - 0.5;
-          float d = abs(mod(atan(p.x, p.y) - uLitA + 9.42477796, 6.28318531) - 3.14159265);
-          float on = smoothstep(uLitHalf + 0.004, uLitHalf - 0.004, d);
-          // where the toy was, once it has jumped off: the slice's own colour, a little brighter
-          float gone = smoothstep(0.62, 0.4, length(p - 0.5 * uSpot.x * vec2(sin(uSpotA), cos(uSpotA))) / (0.5 * uSpot.y)) * on * uPop;
-          outgoingLight = mix(outgoingLight, uTint * 1.08 + 0.05, gone);
+          float on = onSlice(vMapUv - 0.5);
           outgoingLight = mix(outgoingLight, mix(outgoingLight * 0.3, outgoingLight * 1.2, on), uLitK);
         }
         #include <opaque_fragment>`,
@@ -556,7 +568,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
         light.at.value = wordsAt(ringNow.mid[look.lit.i], toy, look.turned) * DEG;
         over = towardWords(ringNow.mid[look.lit.i], toy, look.turned, (W * (0.5 - 0.25 * look.aside)) / (H * NEAR_R) - 0.05);
         light.spot.value.set(toy.y, Math.max(0.05, toy.d));
-        light.tint.value.set(tint[look.lit.i] ?? "#ffffff");
+        light.tint.value.set(...rgb(tint[look.lit.i] ?? "#ffffff"));
       }
       light.pop.value = popMat.visible ? Math.min(1, look.pop * 5) : 0;
 

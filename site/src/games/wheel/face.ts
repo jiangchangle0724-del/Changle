@@ -13,7 +13,7 @@ export type Spot = { y: number; d: number; w: number; off: readonly number[] };
 export const NO_SPOT: Spot = { y: 0.5, d: 0.4, w: 0, off: [0] };
 
 const DEG = Math.PI / 180;
-const NIGHT = "#0e0c22";
+export const NIGHT = "#0e0c22";
 /** the words' ring and the toy's, in radii */
 const WORDS = 0.805;
 const LINE = 1.08;
@@ -119,6 +119,15 @@ const mix = (a: string, b: string, k: number) => {
   return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(",")})`;
 };
 
+/** A slice's enamel, from the hub out to the rim: how far out (radii), and how much toward the night (less than 0) or toward white. */
+export const ENAMEL: readonly (readonly [number, number])[] = [[0.12, -0.42], [0.437, -0.1], [0.648, 0], [0.938, 0.16], [1, -0.12]];
+/** That, as something to fill with, round the canvas's middle. */
+export function enamel(g: CanvasRenderingContext2D, color: string, R = 1): CanvasGradient {
+  const paint = g.createRadialGradient(0, 0, 0, 0, 0, R);
+  for (const [r, k] of ENAMEL) paint.addColorStop(r, mix(color, k < 0 ? NIGHT : "#ffffff", Math.abs(k)));
+  return paint;
+}
+
 export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonly FaceSlice[], font: string, size = 2048): Spot[] {
   const spots: Spot[] = [];
   canvas.width = canvas.height = size;
@@ -134,17 +143,11 @@ export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonl
     // canvas angles start at three o'clock; the disc's zero is at the top
     const a0 = (ring.mid[i] - wide / 2 - 90) * DEG;
     const a1 = (ring.mid[i] + wide / 2 - 90) * DEG;
-    const paint = g.createRadialGradient(0, 0, R * 0.12, 0, 0, R);
-    paint.addColorStop(0, mix(s.color, NIGHT, 0.42));
-    paint.addColorStop(0.36, mix(s.color, NIGHT, 0.1));
-    paint.addColorStop(0.6, s.color);
-    paint.addColorStop(0.93, mix(s.color, "#ffffff", 0.16));
-    paint.addColorStop(1, mix(s.color, NIGHT, 0.12));
     g.beginPath();
     g.moveTo(0, 0);
     g.arc(0, 0, R, a0, a1);
     g.closePath();
-    g.fillStyle = paint;
+    g.fillStyle = enamel(g, s.color, R);
     g.fill();
     // an inlaid line just inside the edge, like enamel in its cell
     if (slices.length > 1) {
