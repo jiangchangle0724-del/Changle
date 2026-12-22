@@ -26,7 +26,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 游戏 · 额头便利贴 | [postit.md](postit.md) | changle.ca/g/post-it |
 | 游戏 · 林波舞 | [limbo.md](limbo.md) | changle.ca/g/limbo |
 | 游戏 · 我从来没有 | [prompts.md](prompts.md) | changle.ca/g/never-have-i-ever |
-| 游戏 · 尤克牌 | [euchre.md](euchre.md) | changle.ca/g/euchre |
+| 游戏 · 尤克牌 | [euchre.md](euchre.md) | changle.ca/g/euchre（简短状态在 `docs/status/euchre.md`） |
 | 游戏 · 七八九 | [dice.md](dice.md) | changle.ca/g/seven-eight-nine |
 | 游戏 · 木头人蹦迪 | [freeze.md](freeze.md) | changle.ca/g/freeze-dance |
 | 游戏 · 命运转盘 | [wheel.md](wheel.md) | changle.ca/g/wheel-of-fate |
