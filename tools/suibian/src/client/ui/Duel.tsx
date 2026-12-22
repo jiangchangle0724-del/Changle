@@ -109,7 +109,6 @@ function DuelCard({ c, side, mine, result, onPick }: { c: CardView; side: "a" | 
       type="button"
       class={`duel-card press side-${side}${mine ? " mine" : ""}${result ? ` ${result}` : ""}`}
       aria-pressed={mine}
-      aria-label={`${p.name} · ${tx(CUISINES[p.cuisine])} · ${info}`}
       disabled={!!result}
       onClick={onPick}
     >

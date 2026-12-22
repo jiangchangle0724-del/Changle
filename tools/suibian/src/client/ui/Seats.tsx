@@ -53,12 +53,13 @@ export function Seats({ v, face = "hi", tick, onMe, onEmpty }: {
         {mine && m.name && <span class="sr">({t("you")})</span>}
         {m.host && <span class="sr">{t("host")}</span>}
         {!m.online && <span class="sr">{t("away")}</span>}
+        {mine && onMe && <span class="sr">{t("changeName")}</span>}
       </>
     );
     return (
       <li key={m.id} class={`seat member${mine ? " mine" : ""}`} style={`--at:${at}deg`}>
         {mine && onMe ? (
-          <button type="button" class="seat-in press" data-member={m.id} aria-label={t("myNameIs", { name: memberName(v, m) })} onClick={onMe}>{inside}</button>
+          <button type="button" class="seat-in press" data-member={m.id} onClick={onMe}>{inside}</button>
         ) : (
           <span class="seat-in" data-member={m.id}>{inside}</span>
         )}

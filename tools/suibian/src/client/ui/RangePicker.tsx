@@ -34,7 +34,7 @@ export function RangePicker({ value, onChange, onPick }: { value: RangeId; onCha
         <div class="minutes" role="group" aria-label={t(mode === "walk" ? "rangeWalk" : "rangeDrive")}>
           {RANGE_MODES[mode].map((r) => (
             <button class="minute press" key={r} type="button" aria-pressed={value === r} aria-label={tx(RANGES[r])} onClick={() => (onChange(r), onPick?.())}>
-              <b>{RANGES[r].minutes}</b>
+              <b>{RANGES[r].minutes}</b>{" "}
               {t("minutesUnit")}
             </button>
           ))}

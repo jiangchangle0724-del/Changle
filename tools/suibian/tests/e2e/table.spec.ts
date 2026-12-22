@@ -229,7 +229,7 @@ test("three phones pick a restaurant", async ({ browser }) => {
   const nonna = host.locator(".place", { hasText: "Nonna's Pasta" });
   await expect(nonna).toHaveClass(/compact/);
   await nonna.getByRole("button", { name: "更多" }).click();
-  await expect(nonna.locator(".note")).toHaveText("有人第 1 轮不想吃这类，排在后面。");
+  await expect(nonna.locator(".note")).toHaveText("有人不想吃这类，排在后面。");
   // a's severe peanut allergy: Thai is at the bottom with a warning, not gone.
   await expect(host.locator(".place", { hasText: "Bangkok Basil" }).locator(".note.severe")).toContainText("有人对花生严重过敏");
   await expect(host.locator(".place").last().locator(".note.severe")).toContainText("有人对花生严重过敏");
@@ -454,7 +454,7 @@ test("demo restaurants come in the host's language, and the made-up list doesn't
   await host.getByRole("button", { name: "Let's go!" }).click();
   await host.getByRole("button", { name: "Chinese: more" }).click();
   await host.locator(".sheet [data-cuisine=cantonese] .pick.like").click();
-  await host.getByRole("button", { name: "Done", exact: true }).click();
+  await host.locator(".sheet").getByRole("button", { name: "Done", exact: true }).click();
   await ready(host);
   await expect(host.locator(".place h3").first()).toHaveText("Demo · Golden Bowl Dim Sum");
   // Cards start folded (Steve, 2026-12-02): "More" opens Google's words, hours, call and map.

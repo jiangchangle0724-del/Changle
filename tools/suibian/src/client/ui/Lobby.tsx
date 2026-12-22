@@ -95,7 +95,7 @@ export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
         setRange={lead ? (range: RangeId) => send({ t: "again", range }) : undefined}
         setOccasion={lead ? (occasion) => send({ t: "occasion", occasion }) : undefined}
       >
-        <Wish icon={Salad} say="diet" label={dietWords(v.you.limits)} full={t("editCard")} onClick={() => ask("diet")} />
+        <Wish icon={Salad} say="diet" ask={t("editCard")} label={dietWords(v.you.limits)} onClick={() => ask("diet")} />
       </Wishes>}
       {lowBudget(v) && (
         <div class="budget-low warn">
@@ -251,7 +251,7 @@ function NoLuck({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
         <>
           <RangePicker value={range} onChange={setRange} />
           <Wishes at={v.at} occasion={v.occasion} setAt={(at) => send({ t: "when", at })} setOccasion={(occasion) => send({ t: "occasion", occasion })}>
-            <Wish icon={Salad} say="diet" label={dietWords(v.you.limits)} full={t("editCard")} onClick={() => ask("diet")} />
+            <Wish icon={Salad} say="diet" ask={t("editCard")} label={dietWords(v.you.limits)} onClick={() => ask("diet")} />
           </Wishes>
           <Dock><Btn kind="primary" wide class="again" onClick={() => send({ t: "again", range })}>{t("wider")}</Btn></Dock>
         </>

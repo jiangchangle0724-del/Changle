@@ -16,11 +16,14 @@ import { Sheet } from "./Sheet";
 import { WhenPicker } from "./WhenPicker";
 import type { Where } from "./Where";
 
-/** One capsule: a button when it can be changed, plain words when it can't. */
-export function Wish({ icon: Icon, say, label, full, onClick }: { icon: LucideIcon; say: string; label: string; full?: string; onClick?: () => void }) {
+/**
+ * One capsule: a button when it can be changed, plain words when it can't. `ask` is the question it
+ * answers, read out before it ("什么时候吃 现在"); `full` is the answer in full where the capsule shortens it.
+ */
+export function Wish({ icon: Icon, say, ask, label, full = label, onClick }: { icon: LucideIcon; say: string; ask: string; label: string; full?: string; onClick?: () => void }) {
   const inside = <><Icon aria-hidden="true" /><span>{label}</span></>;
   return onClick ? (
-    <button type="button" class="wish press" data-say={say} aria-label={full} onClick={onClick}>{inside}</button>
+    <button type="button" class="wish press" data-say={say} aria-label={`${ask} ${full}`} onClick={onClick}>{inside}</button>
   ) : (
     <span class="wish" data-say={say}>{inside}</span>
   );
@@ -59,10 +62,10 @@ export function Wishes(p: {
   const w = p.where;
   return (
     <div class="wishes">
-      <Wish icon={Clock} say="when" label={whenLabel(p.at)} onClick={p.setAt && (() => setOpen("when"))} />
-      {w && <Wish icon={MapPin} say="where" label={w.hood === "gps" ? t("nearMe") : hoodShort(w.hood)} onClick={() => setOpen("where")} />}
-      {p.range && <Wish icon={rangeIcon(p.range)} say="range" label={rangeShort(p.range)} full={tx(RANGES[p.range])} onClick={p.setRange && (() => setOpen("range"))} />}
-      <Wish icon={OCCASION_ICON[p.occasion][0]} say="occasion" label={p.occasion === "casual" ? t("occShort_casual") : tx(OCCASIONS[p.occasion])} full={tx(OCCASIONS[p.occasion])} onClick={p.setOccasion && (() => setOpen("occasion"))} />
+      <Wish icon={Clock} say="when" ask={t("when")} label={whenLabel(p.at)} onClick={p.setAt && (() => setOpen("when"))} />
+      {w && <Wish icon={MapPin} say="where" ask={t("where")} label={w.hood === "gps" ? t("nearMe") : hoodShort(w.hood)} onClick={() => setOpen("where")} />}
+      {p.range && <Wish icon={rangeIcon(p.range)} say="range" ask={t("range")} label={rangeShort(p.range)} full={tx(RANGES[p.range])} onClick={p.setRange && (() => setOpen("range"))} />}
+      <Wish icon={OCCASION_ICON[p.occasion][0]} say="occasion" ask={t("occasion")} label={p.occasion === "casual" ? t("occShort_casual") : tx(OCCASIONS[p.occasion])} onClick={p.setOccasion && (() => setOpen("occasion"))} />
       {p.children}
       {open === "when" && p.setAt && (
         <Sheet title={t("when")} {...sheet}>

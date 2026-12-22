@@ -232,7 +232,8 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .deck-card .cover { flex: 1 1 calc(var(--tap) * 3); height: auto; min-height: calc(var(--tap) * 1.75); }
 .deck-card .cover .dish { height: min(82%, calc(var(--tap) * 5)); }
 .deck-card .body { padding-bottom: var(--space-4); }
-.deck-card .place::after { content: ""; position: absolute; inset: auto 0 0; height: var(--space-6); background: linear-gradient(transparent, var(--color-surface) 60%); }
+/* its foot is always blank: that strip is what shows of the cards behind the top one */
+.deck-card .place::after { content: ""; position: absolute; inset: auto 0 0; height: var(--space-8); background: linear-gradient(transparent, var(--color-surface) 40%); }
 .deck-card .foot { display: none; }
 .deck-stamp {
   position: absolute;

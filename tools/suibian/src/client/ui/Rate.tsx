@@ -83,7 +83,7 @@ export function Rate({ code, home }: { code: string; home: () => void }) {
                 <div class="minutes four">
                   {([0, 15, 30, 45] as const).map((w) => (
                     <button key={w} type="button" class="minute press" data-waited={w} disabled={busy} aria-label={w ? t("minutesN", { n: w === 45 ? "45+" : w }) : t("waited0")} onClick={() => say({ wait: w })}>
-                      <b>{w === 45 ? "45+" : w}</b>{t("minutesUnit")}
+                      <b>{w === 45 ? "45+" : w}</b>{" "}{t("minutesUnit")}
                     </button>
                   ))}
                 </div>
