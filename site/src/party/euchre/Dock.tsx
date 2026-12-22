@@ -6,7 +6,7 @@ import type { EMove } from "../../shared/euchre";
 import { afterTap, Tick } from "../../lib/tick";
 import { botPic, coinPic } from "./art";
 import { Suit } from "./Cards";
-import type { Layout } from "./space";
+import { beside, type Layout } from "./space";
 import { suitWord, SuitWord, type Lang } from "./words";
 
 const SUITS: ESuit[] = ["S", "H", "D", "C"];
@@ -47,7 +47,7 @@ export function Ask({ L, ask, advice, go, coach, onCoach, up, no, lang }: { L: L
   const zh = lang === "zh";
   const face = no ? "wow" : !advice ? "think" : go ? "happy" : "smug";
   const bottom = L.h - (up && !L.wide ? L.dock.top - 8 : L.dock.top + L.dock.h);
-  const style: CSSProperties = L.wide ? { left: 16, width: Math.max(150, L.w / 2 - Math.max(L.R * 1.12, L.cw * 2.2) - 28), bottom } : { left: L.dock.left, right: L.w - L.dock.right, bottom };
+  const style: CSSProperties = L.wide ? { left: L.side, width: Math.max(150, L.w / 2 - Math.max(L.R * 1.12, L.cw * 2.2) - 12 - L.side), bottom } : { left: L.dock.left, right: L.w - L.dock.right, bottom };
   return (
     <div className={`eu-ask ${up ? "is-up" : ""} ${L.wide ? "is-wide" : ""}`} style={style}>
       <div className={`eu-ask-in ${no ? "is-no" : ""}`}>
@@ -113,9 +113,11 @@ export function Bids({ v, lang, alone, setAlone, onMove, advice, L }: { v: Euchr
   );
 }
 
-export function Row({ L, children, className = "" }: { L: Layout; children: ReactNode; className?: string }) {
+/** The buttons under the thumb. `next`: the one that deals the next hand, where the first was dealt from. */
+export function Row({ L, children, next = false }: { L: Layout; children: ReactNode; next?: boolean }) {
+  const { left, right } = next && L.wide ? beside(L) : { left: L.dock.left, right: L.w - L.dock.right };
   return (
-    <div className={`eu-dock ${L.wide ? "is-wide" : ""} ${className}`} style={{ left: L.dock.left, right: L.w - L.dock.right, ...(L.wide ? { bottom: L.h - L.dock.top - L.dock.h } : { top: L.dock.top, height: L.dock.h }) }}>
+    <div className={`eu-dock ${L.wide ? "is-wide" : ""} ${next ? "is-next" : ""}`} style={next && !L.wide ? undefined : { left, right, ...(L.wide ? { bottom: L.h - L.dock.top - L.dock.h } : { top: L.dock.top, height: L.dock.h }) }}>
       {children}
     </div>
   );
