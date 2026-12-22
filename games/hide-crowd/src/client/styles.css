@@ -977,6 +977,39 @@ a {
 .rules-small {
   font-size: var(--text-sm);
 }
+/* (each thing there is to play: its film, and what it is) */
+.rules-plays {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text);
+  list-style: none;
+}
+.rules-plays li {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.rules-plays .film {
+  border-radius: var(--r-panel);
+}
+.rules-plays .play-mark {
+  justify-self: center;
+  width: 72px;
+  height: 72px;
+}
+@media (max-width: 480px) {
+  .rules-plays li {
+    grid-template-columns: 100px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.rules-plays strong {
+  display: block;
+  color: var(--mode);
+}
 .rules-list {
   display: grid;
   gap: var(--space-2);
@@ -5005,19 +5038,19 @@ html.is-tv body::before {
 
 /* ---------- the other ways to play, and 淘汰挑战赛 (ui/modes.tsx, ui/ModeCard.tsx) ---------- */
 /* each has a colour of its own: its card, its mark in the picker and on the road */
-:is(.play-option, .mode-card, .road-stop).is-gauntlet {
+:is(.play-option, .mode-card, .road-stop, .rules-plays li).is-gauntlet {
   --mode: var(--gel-amber);
 }
-:is(.play-option, .mode-card).is-classic {
+:is(.play-option, .mode-card, .rules-plays li).is-classic {
   --mode: var(--gel);
 }
-:is(.play-option, .mode-card).is-hot {
+:is(.play-option, .mode-card, .rules-plays li).is-hot {
   --mode: var(--gel-coral);
 }
-:is(.play-option, .mode-card).is-crown {
+:is(.play-option, .mode-card, .rules-plays li).is-crown {
   --mode: var(--gel-lemon);
 }
-:is(.play-option, .mode-card).is-statues {
+:is(.play-option, .mode-card, .rules-plays li).is-statues {
   --mode: var(--gel-cyan);
 }
 

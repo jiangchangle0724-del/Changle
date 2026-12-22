@@ -138,6 +138,9 @@ export function resultAwards(view: RoomView): AwardView[] {
   return result.match?.done ? result.match.awards : result.awards ?? [];
 }
 
+/** The number that decided a place, as it's said: seconds with the crown, or how many. */
+export const boardValue = (place: PlaceView, mode: Mode): string => (mode === "crown" ? t("crownSeconds", { n: Math.floor(place.n / 10) }) : String(place.n));
+
 const BOARD_COLUMN: Record<Mode, Key> = { classic: "colClassic", hot: "colHot", crown: "colCrown", statues: "colStatues" };
 
 /**
@@ -178,7 +181,7 @@ function BoardTable(props: { board: readonly PlaceView[]; mode: Mode; final: boo
                   {stamp && <span class={`result-stamp ${stamp === "gauntletBack" ? "is-back" : stamp === "koStampOut" || stamp === "gauntletBumped" ? "is-out" : "is-through"}`}>{t(stamp)}</span>}
                 </span>
               </th>
-              <td class="tabular">{final ? (place.out ? t("gauntletOutAt", { n: place.out }) : "") : mode === "crown" ? t("crownSeconds", { n: Math.floor(place.n / 10) }) : place.n}</td>
+              <td class="tabular">{final ? (place.out ? t("gauntletOutAt", { n: place.out }) : "") : boardValue(place, mode)}</td>
             </tr>
           );
         })}

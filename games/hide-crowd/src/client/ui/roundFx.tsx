@@ -6,7 +6,7 @@
 // theatre's drill, counted big in the middle of the screen.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, DRILL_MS, DRILL_WINDOW, PUNCH_WINDUP_MS, SPOT_MS, THIN_MS, runCall, type ArenaId, type TagCall } from "../../engine";
+import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, DRILL_MS, DRILL_WINDOW, MATCH_MS, PUNCH_WINDUP_MS, SPOT_MS, THIN_MS, runCall, type ArenaId, type Mode, type TagCall } from "../../engine";
 import type { AvatarView, AwardView, EventView, GameView, RoomView } from "../../room/protocol";
 import { other, t, type Key } from "../i18n";
 import { callQueue } from "../callQueue";
@@ -488,10 +488,30 @@ export function named(avatars: AvatarView[]): AvatarView[] {
   return avatars.map((avatar) => (avatar.k && avatar.n !== undefined ? { ...avatar, n: t("tricksterName", { name: avatar.n }) } : avatar));
 }
 
+/** the other ways to play have no clock to watch, or a far off one: about how long each lasts by itself, and as a stage of 淘汰挑战赛 */
+const LASTS_ABOUT: Record<Mode, readonly [number, number]> = { classic: [MATCH_MS, 90_000], hot: [150_000, 80_000], crown: [110_000, 75_000], statues: [110_000, 75_000] };
+
+export interface RoundClock {
+  leftMs: number;
+  wholeMs: number;
+  last: boolean;
+  overtime: boolean;
+  /** a gauntlet's stage: its share of the day */
+  part?: [number, number];
+}
+
 /** The round's clock as the arena's light reads it (daylight.ts): a match's last place and a knockout's final start late in the day. */
-export function clockOf(view: RoomView, game: GameView): { leftMs: number; last: boolean; overtime: boolean } {
+export function clockOf(view: RoomView, game: GameView): RoundClock {
   const { match, knockout } = view;
-  return { leftMs: game.remainingMs, last: !!knockout?.final || (!!match && match.of > 1 && match.index >= match.of), overtime: !!game.overtime };
+  const stage = knockout?.modes ? knockout : null;
+  const wholeMs = LASTS_ABOUT[game.mode][stage ? 1 : 0];
+  return {
+    leftMs: game.mode === "classic" && !stage ? game.remainingMs : wholeMs - Math.max(0, game.intoMs),
+    wholeMs,
+    last: !!knockout?.final || (!!match && match.of > 1 && match.index >= match.of),
+    overtime: !!game.overtime,
+    ...(stage ? { part: [(stage.stage - 1) / stage.stages, stage.stage / stage.stages] as [number, number] } : {})
+  };
 }
 
 /**

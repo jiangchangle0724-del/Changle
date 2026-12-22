@@ -76,8 +76,8 @@ interface Props {
   glance?: { x: number; y: number; endsInMs: number } | null;
   /** the transit hall: the light switch pulled last, while it's down (GameView.lights) */
   lights?: { box: number; sinceMs: number } | null;
-  /** the round's clock, for the hour of the day (daylight.ts): how much is left, and whether it's the match's last place or a knockout's final */
-  clock?: { leftMs: number; last?: boolean; overtime?: boolean };
+  /** the round's clock, for the hour of the day (daylight.ts): how much is left (of how much), whether it's the match's last place or a knockout's final, a gauntlet's stage's share of the day */
+  clock?: { leftMs: number; wholeMs?: number; last?: boolean; overtime?: boolean; part?: [number, number] };
   /** the round has just begun on this screen: open on the camera's sweep into the game's view */
   intro?: boolean;
   /** the big screen: its lights glow (a bloom over the picture) and its shadows are the sharpest */
@@ -1424,7 +1424,7 @@ export function Arena3D(props: Props) {
       // the hour of the day, by the round's clock: the light, the sky, the lamps
       const at = clockNow.current;
       const ended = targets.current.some((avatar) => avatar.n !== undefined && !avatar.live) && !replaying.current;
-      const hourWanted = hourAsked ?? roundHour(at ? at.leftMs - Math.max(0, Date.now() - receivedAt.current) : MATCH_MS, MATCH_MS, { last: at?.last, over: ended || !!at?.overtime });
+      const hourWanted = hourAsked ?? roundHour(at ? at.leftMs - Math.max(0, Date.now() - receivedAt.current) : MATCH_MS, at?.wholeMs ?? MATCH_MS, { last: at?.last, over: ended || !!at?.overtime, part: at?.part });
       // (a new round starts at its own hour; within one, the light follows)
       if (hourShown === null || reduced || (hourEnded && !ended)) hourShown = hourWanted;
       else hourShown += (hourWanted - hourShown) * (1 - Math.exp(-delta / (ended ? HOUR_EASE_MS.over : HOUR_EASE_MS.round)));

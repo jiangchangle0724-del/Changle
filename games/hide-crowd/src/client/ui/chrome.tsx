@@ -3,9 +3,7 @@
 // back button, switches, and a few line icons drawn on a 24 grid.
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef } from "preact/hooks";
-import { ARENAS, MATCH_MS, SCORE_TO_WIN } from "../../engine";
 import { other, t, type Key } from "../i18n";
-import { Frames } from "./Frames";
 
 /** Line icons, 24 x 24, stroked (drawn for this game). */
 const ICONS = {
@@ -174,34 +172,6 @@ export function Sheet(props: { open: boolean; title: string; onClose: () => void
         </div>
         <div class="sheet-body">{props.children}</div>
       </section>
-    </div>
-  );
-}
-
-/** The rules, as the sheet behind the top bar's question mark shows them: three pictures, then the details for whoever wants them. */
-export function Rules({ custom }: { custom: string }) {
-  return (
-    <div class="rules-text">
-      <Frames />
-      <ul class="rules-list">
-        <li>{t("rule3")}</li>
-        <li>{t("rule4", { n: SCORE_TO_WIN, m: MATCH_MS / 60_000 })}</li>
-        <li>{t(custom ? "rulePenaltyCustom" : "rulePenalty")}</li>
-      </ul>
-      <details class="rules-more">
-        <summary>{t("rulesMore")}</summary>
-        <p>{t("rule1")}</p>
-        <p>{t("rule2")}</p>
-        <p>{t("ruleDistract")}</p>
-        {ARENAS.map((arena) => (
-          <p key={arena}>
-            <strong>{t(arena)}</strong>
-            {t(`${arena}Rule` as Key)}
-          </p>
-        ))}
-        <p>{t("ruleScreen")}</p>
-        <p class="rules-small">{t("ruleControls")}</p>
-      </details>
     </div>
   );
 }
