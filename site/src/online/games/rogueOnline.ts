@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { POWER_RANK, RANKS, ROGUE_MS, ruleFor, type Card, type House, type Power, type Rank, type Rule } from "../../data/rogue13";
 import type { Mood } from "../../games/rogueArt";
+import { TURN_MS } from "../../games/rogueBig";
+import { hostCalls, hostSays, hushHost, useHost, warmHost, type Table } from "../../games/rogueHost";
 import type { Person } from "../../games/rogueLog";
 import type { TableSeat } from "../../games/rogueTable";
 import type { RogueView, SeatView } from "../../shared/protocol";
@@ -21,6 +23,56 @@ const RIFFLE_MS = 1050;
 const KEEP_MS = 2700;
 const PICK_MS = 2000;
 
+/**
+ * The host's voice at a table online (games/rogueHost.ts): `speaks` says which moments are this screen's
+ * to call, so that one screen speaks and not all of them at once.
+ */
+export function useHostOnline(v: RogueView, tb: ReturnType<typeof useOnlineTable>, table: Table, speaks: { card: boolean; power: boolean; deck: boolean }) {
+  const { house, rule, up, shuffling, cardKey } = tb;
+  const { now } = useRoom();
+  const any = speaks.card || speaks.power || speaks.deck;
+  const host = useHost();
+  useEffect(() => {
+    if (any && host) warmHost(table, house);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [any, host, table.lang, table.custom, house]);
+  useEffect(() => hushHost, []);
+  // a card lands (not the one that was up when this screen opened)
+  const opened = useRef(cardKey);
+  useEffect(() => {
+    if (!up || !rule || cardKey === opened.current || !speaks.card) return;
+    const id = window.setTimeout(() => hostCalls(rule, table), TURN_MS);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [up, cardKey]);
+  // the race is on
+  const opens = v.phase === "grab" ? (v.grab?.opens ?? 0) : 0;
+  useEffect(() => {
+    const ms = opens - now();
+    if (!opens || !speaks.card || ms < 0) return;
+    const id = window.setTimeout(() => hostSays("go", table), ms);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opens]);
+  // the camera and the nose stop the table
+  const stop = v.interrupt?.kind === "nose" ? "noses" : v.interrupt?.kind === "camera" && v.interrupt.phase === "freeze" ? "freeze" : null;
+  useEffect(() => {
+    if (stop && speaks.power) hostSays(stop, table);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stop]);
+  // a deck runs out, and the next one is shuffled
+  const out = v.left === 0 && tb.idle;
+  const was = useRef({ out, shuffling });
+  useEffect(() => {
+    const before = was.current;
+    was.current = { out, shuffling };
+    if (!speaks.deck) return;
+    if (out && !before.out) hostSays("out", table, 0.35);
+    else if (before.shuffling && !shuffling) hostSays("fresh", table);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [out, shuffling]);
+}
+
 /** The cards whose rule already says who pays. */
 export const tells = (r: Rule) => ["self-sip", "self-full", "left", "right", "sides", "all"].includes(r.kind);
 
@@ -29,7 +81,7 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
   const house = v.house ?? NO_HOUSE;
 
   /* ---------------- who sits where, and in what colour ---------------- */
-  const key = players.map((p) => `${p.id}${p.uid ?? ""}${p.ac ?? ""}`).join();
+  const key = players.map((p) => `${p.id}${p.uid ?? ""}${p.ac ?? ""}${p.c ?? ""}`).join();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const colors = useMemo(() => tableColors(players), [key]);
   const orderKey = (v.order ?? []).join();
