@@ -8,6 +8,9 @@ import { expect, test, type Browser, type BrowserContextOptions, type Page } fro
 const troubles: string[] = [];
 test.beforeEach(() => void (troubles.length = 0));
 test.afterEach(() => expect(troubles).toEqual([]));
+// (Playwright keeps the pages of every test until the last one, a few hundred MB each in WebKit: GitHub's computer ran
+// out after 25 of the 31 and was shut down, twice on 2026-12-22)
+test.afterEach(async ({ browser }) => void (await Promise.all(browser.contexts().map((ctx) => ctx.close()))));
 
 /** `shut`: a sign-in is asked for at the front page (the rooms server's word, stood in for here). */
 async function phone(browser: Browser, name: string, options: BrowserContextOptions = {}, shut = false): Promise<Page> {
