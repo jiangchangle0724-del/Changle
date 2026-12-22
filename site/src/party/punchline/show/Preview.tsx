@@ -145,6 +145,11 @@ function worst(v: PunchView): PunchView {
   };
   return { ...v, players: IDS, audience: [], writing: IDS.slice(3), match: m, scores: Object.fromEntries(IDS.map((id, i) => [id, 12_850 - i * 1500])), before: Object.fromEntries(IDS.map((id, i) => [id, i * 900])), winners: IDS.slice(0, 3), last: ["p7"], best: v.best && [{ ...v.best[0], prompt, text: text(0) }], titles: v.titles && { p0: "king", p1: "sweep", p2: "crickets", p3: "novel", p4: "stock", p5: "support", p6: "steady", p7: "brief" } };
 }
+/** `votes=4,4,3,1,1,1`: the last round's hands, for a look at a tie. */
+function cast(v: PunchView, votes: number[]): PunchView {
+  if (!v.match?.final || v.phase !== "result") return v;
+  return { ...v, match: { ...v.match, answers: v.match.answers.map((a, i) => ({ ...a, votes: votes[i] ?? 0, voters: IDS.filter((_, j) => j !== i).slice(0, votes[i] ?? 0) })) } };
+}
 const HUGE = ["亚历山德拉·冯·洪堡", "Bartholomew J.", "小", "WWWWWWWWWWWW", "李", "🦄🦄🦄🦄", "Maximiliane", "阿不都热合曼·买买提"];
 
 export function ShowPreview() {
@@ -158,7 +163,11 @@ export function ShowPreview() {
   const hold = params.has("hold");
   const now = useCallback(() => (hold ? phaseAt + t * 1000 : Date.now()), [hold, phaseAt, t]);
   const bad = params.has("worst");
-  const v = useMemo(() => (bad ? worst(view(scene, phaseAt)) : view(scene, phaseAt)), [scene, phaseAt, bad]);
+  const hands = params.get("votes");
+  const v = useMemo(() => {
+    const it = bad ? worst(view(scene, phaseAt)) : view(scene, phaseAt);
+    return hands ? cast(it, hands.split(",").map(Number)) : it;
+  }, [scene, phaseAt, bad, hands]);
   const [counts, setCounts] = useState<number[]>(() => v.match?.answers.map(() => 0) ?? []);
   const [k, setK] = useState(1);
   useEffect(() => {

@@ -10,7 +10,7 @@ import { countUp, cue, usePhaseTimeline, type Timeline } from "./clock";
 import { Call, PopIn } from "./Duel";
 import { fit, roomy, TRY, type Box } from "./fit";
 import { lower, raise } from "./hands";
-import { Bubble, Glove, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
+import { Bubble, Glove, joined, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
 import { onlyName, TurnCall, TurnClock, turnAt } from "./Turn";
 import { say } from "./voice";
 
@@ -47,29 +47,36 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
   /** a phone on its side: every stripe is a line, the best one too */
   const desk = !tv && roomy(box);
   const low = !tv && !desk && box.w > box.h * 1.15;
-  /** how many of the best show their writer's face; the rest are a line each */
-  const named = low ? 1 : 3;
   const n = m.answers.length;
   const shown = v.phase === "result";
   const counts = m.answers.map((a) => a.votes ?? 0);
   const most = Math.max(0, ...counts);
   /** the stripes from the top once the votes are in: most first, the first one shown first on a tie */
   const rank = range(n).sort((a, b) => counts[b] - counts[a] || a - b);
+  /** how many share the most votes: each of them is the best one, with a crown and as much of the screen */
+  const tied = most ? counts.filter((c) => c === most).length : 1;
+  /** how many of the best show their writer's face; the rest are a line each (everybody is, when more tie for first than there is room for) */
+  const named = tied > (low ? 1 : tv ? n : 4) ? 0 : Math.max(low ? 1 : 3, tied);
 
   /** How tall each stands once they have lined up: the best has half the screen, two come after it, the rest are a line each. */
   const lineup = (area: number) => {
+    if (!named) return range(n).map(() => area / n);
     const rest = Math.max(0, n - named);
     const small = low ? Math.min(27, (area * 0.6) / Math.max(1, rest)) : tv ? 50 : 27;
-    const large = area - rest * small;
+    const up = Math.min(named, n);
+    const best = Math.min(tied, up);
+    const other = tied > 1 ? 0.62 : 0.54;
+    const share = (area - rest * small) / (best + (up - best) * other);
     return range(n).map((i) => {
       const pos = rank.indexOf(i);
-      if (pos >= named) return small;
-      return pos === 0 ? large * (n > 1 && named > 1 ? 0.48 : 1) : (large * 0.52) / Math.min(2, n - 1);
+      return pos >= named ? small : pos < best ? share : share * other;
     });
   };
+  /** Whose name is set larger: the best one's (both, when a phone has two; more of them haven't the room). */
+  const grand = (i: number) => !low && rank.indexOf(i) < tied && (tied === 1 || (tied === 2 && !tv));
   /** Whether a writer's name comes in beside their words (there is the width for it), or under them. */
-  const besideWords = (i: number) => low || (tv && i !== rank[0]);
-  const underWords = (i: number, byH: number) => (besideWords(i) ? 0 : byH * (i === rank[0] ? 1.5 : 1));
+  const besideWords = (i: number) => low || (tv && !grand(i));
+  const underWords = (i: number, byH: number) => (besideWords(i) ? 0 : byH * (grand(i) ? 1.6 : rank.indexOf(i) < tied ? 1.2 : 1));
 
   /** Put stripe `i` where its numbers say. */
   const draw = (i: number) => {
@@ -200,7 +207,9 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     el.style.setProperty("--floor", `${h - bottom}px`);
     el.style.setProperty("--top", `${top}px`);
     // (how tall a stripe down to one line is: its type goes by it)
-    el.style.setProperty("--mini", `${Math.min(...lineup(area))}px`);
+    const line = Math.min(...lineup(area));
+    el.style.setProperty("--mini", `${line}px`);
+    el.style.setProperty("--mini-lines", String(Math.max(1, Math.floor(line / 24))));
     // (a name swapped for the line the die gave: the stripes are where they were, with the new words in them)
     drawAll();
   }, [box, tv, n, m.prompt.zh, m.answers.map((a) => a.text).join("\n"), lang, v.phase, shown, !!tally]);
@@ -232,7 +241,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
       const lit = (on: boolean, at = 0) => stage && tl.set(stage, { attr: { "data-lit": on ? "1" : "0" } }, at);
       gsap.set(q(".pn-row, .pn-top"), { clearProps: "opacity,visibility,backgroundColor" });
       range(n).forEach((i) => gsap.set(q(`.pn-row[data-slot="${i}"]`), { zIndex: i + 2 }));
-      gsap.set(q(".pn-bubble, .pn-host, .pn-row-by-in, .pn-token, .pn-row-n, .pn-bit, .pn-crown"), { clearProps: "transform,opacity,visibility" });
+      gsap.set(q(".pn-bubble, .pn-host, .pn-row-by-in, .pn-token, .pn-row-n, .pn-bit, .pn-crown, .pn-mini-crown"), { clearProps: "transform,opacity,visibility" });
       const all = range(n);
       const level = stack(all, p.level).map((g) => ({ ...g, by: 0, side: 0, mini: 0, set: 0 }));
 
@@ -362,12 +371,13 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     });
     tl.fromTo(q(".pn-mini-by"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, names);
     if (most > 0) {
-      const at = names + (best.length - 1) * 0.65;
-      tl.fromTo(q(".pn-crown"), { scale: 0, rotate: -40 }, { scale: 1, rotate: -12, duration: 0.5, ease: "back.out(2.4)" }, at + 0.15);
+      const at = names + Math.max(0, best.length - 1) * 0.65;
+      if (!best.length) cue(tl, sound, at, () => sfx.crown());
+      tl.fromTo(q(".pn-crown, .pn-mini-crown"), { scale: 0, rotate: -40 }, { scale: 1, rotate: -12, duration: 0.5, ease: "back.out(2.4)" }, at + 0.15);
       tl.call(() => confetti(canvas.current, { x: 0.5, y: tv ? 0.55 : 0.5, count: tv ? 260 : 150, spread: 110, power: tv ? 28 : 18 }), [], at + 0.1);
       cue(tl, sound, at + 0.1, () => sfx.cheer(2.8));
-      const top = m.answers[rank[0]];
-      cue(tl, voice, at + 0.3, () => top.by && say(who(top.by).name, lang));
+      const top = rank.slice(0, tied).flatMap((i) => m.answers[i].by ?? []);
+      cue(tl, voice, at + 0.3, () => say(tied > 3 ? tx("平手！", "It's a tie!") : joined(top.map((pid) => who(pid).name), lang), lang));
     }
   }
 
@@ -395,7 +405,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
 
   const full = m.myVotes.length >= m.maxVotes;
   return (
-    <div className="pn-final" ref={root} data-phase={v.phase}>
+    <div className={`pn-final ${named ? "" : "is-level"}`} ref={root} data-phase={v.phase}>
       <div className="pn-top" style={{ ["--side" as string]: ROWS[0] } as React.CSSProperties} aria-hidden="true" />
       {m.answers.map((a, slot) => {
         const picked = m.myVotes.includes(slot);
@@ -416,6 +426,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
               <span className="pn-mini" aria-hidden="true">
                 <span className="pn-mini-text">{a.text || tx("（交了白卷）", "(left it blank)")}</span>
                 <span className="pn-mini-by">
+                  {pos < tied && most > 0 && <img className="pn-mini-crown" src={pic("crown")} alt="" width={240} height={200} draggable={false} />}
                   {onlyName(m, slot, who) ? "" : a.by === me ? tx("你", "You") : a.by ? who(a.by).name : ""}
                   <b className="tabular">+{a.points ?? 0}</b>
                   <b className="pn-mini-n tabular">{a.votes ?? 0}</b>
@@ -423,11 +434,11 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
               </span>
             )}
             {shown && a.by && pos < named && (
-              <span className={`pn-row-by ${pos === 0 && !low ? "is-best" : ""}`}>
+              <span className={`pn-row-by ${grand(slot) ? "is-best" : ""}`}>
                 <span className="pn-row-by-in">
                   <span className="pn-row-face">
-                    {who(a.by).face((tv ? 62 : low ? 26 : 30) * (pos === 0 && !low ? 1.45 : 1))}
-                    {pos === 0 && most > 0 && <img className="pn-crown" src={pic("crown")} alt="" width={240} height={200} draggable={false} />}
+                    {who(a.by).face((tv ? 62 : low ? 26 : 30) * (grand(slot) ? 1.45 : 1))}
+                    {pos < tied && most > 0 && <img className="pn-crown" src={pic("crown")} alt="" width={240} height={200} draggable={false} />}
                   </span>
                   {!onlyName(m, slot, who) && <b>{a.by === me ? tx("你", "You") : who(a.by).name}</b>}
                   <span className="pn-row-pts tabular">

@@ -790,6 +790,23 @@ button.pn-row:active .pn-row-fill::after {
   display: inline-flex;
   gap: 6px;
 }
+.pn-mini-crown {
+  align-self: center;
+  width: 1.7em;
+  height: auto;
+  margin-block: -0.4em;
+}
+/* (more tied for first than there is room to name: every stripe is a line, and as large as it can be) */
+.is-level .pn-mini {
+  font-size: min(var(--text-lg), calc(var(--mini, 27px) * 0.6));
+}
+.is-level .pn-mini-text {
+  display: -webkit-box;
+  line-height: 1.2;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--mini-lines, 1);
+}
 .pn-mini-n {
   min-width: 1.4em;
   text-align: end;
@@ -846,6 +863,17 @@ button.pn-row:active .pn-row-fill::after {
   margin-inline-start: -21px;
   rotate: 0deg;
 }
+/* (on the head rather than over it: there are words right above) */
+.pn-row-face .pn-crown {
+  bottom: calc(100% - 8px);
+  width: 26px;
+  margin-inline-start: -17px;
+}
+.pn-row-by.is-best .pn-crown {
+  bottom: calc(100% - 13px);
+  width: 34px;
+  margin-inline-start: -21px;
+}
 .pn-row-by.is-best .pn-row-by-in {
   font-size: var(--text-xl);
 }
@@ -874,6 +902,16 @@ button.pn-row:active .pn-row-fill::after {
 }
 .is-tv .pn-crown {
   bottom: calc(100% - 18px);
+  width: 72px;
+  margin-inline-start: -44px;
+}
+.is-tv .pn-row-face .pn-crown {
+  bottom: calc(100% - 17px);
+  width: 54px;
+  margin-inline-start: -34px;
+}
+.is-tv .pn-row-by.is-best .pn-crown {
+  bottom: calc(100% - 26px);
   width: 72px;
   margin-inline-start: -44px;
 }
@@ -1519,18 +1557,27 @@ button.pn-row:active .pn-row-fill::after {
 }
 .pn-prizes {
   display: grid;
-  gap: 2px;
   margin: 0;
   padding: 4px var(--space-4) 28px;
   list-style: none;
+}
+/* (Ending.tsx: they all have the room, so nothing scrolls and nothing fades) */
+.pn-end[data-more="0"] .pn-prizes {
+  padding-bottom: 8px;
+}
+.pn-end[data-more="0"] .pn-night {
+  mask-image: none;
 }
 .pn-prize {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 12px;
-  min-height: 51px;
+  min-height: var(--row, 51px);
   border-bottom: 1px solid var(--color-line-soft);
+}
+.pn-end[data-more="0"] .pn-prize:last-child {
+  border-bottom: 0;
 }
 .pn-prize > :first-child {
   grid-row: 1;
@@ -1593,6 +1640,15 @@ button.pn-row:active .pn-row-fill::after {
 }
 .is-phone > .pn-end.is-wide.is-open .pn-mic {
   width: 44px;
+}
+.is-phone > .pn-end.is-wide .pn-best {
+  gap: 5px;
+  padding-block: 16px 14px;
+}
+.is-phone > .pn-end.is-wide .pn-best-kicker {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 10px;
 }
 .is-phone > .pn-end.is-wide.is-open .pn-won-who {
   grid-auto-flow: row;

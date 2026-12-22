@@ -7,11 +7,15 @@ import { sfx } from "../../../lib/sfx";
 import { END_BEATS } from "../../../shared/punchline";
 import { usePenaltyText } from "../../../store";
 import { cue, countUp, usePassed, usePhaseTimeline } from "./clock";
-import { fit, hemOf, type Box } from "./fit";
+import { fit, hemOf, roomy, type Box } from "./fit";
 import { joined, pic, type StageProps, type Tx } from "./pieces";
 import { say } from "./voice";
 
 gsap.registerPlugin(Flip);
+
+/** A title's row on a phone, and how much of the next one shows when they don't all fit. */
+const ROW = { least: 43, usual: 48, most: 60 };
+const HEAD = 0.62;
 
 /**
  * The prizes. The golden mic comes up in the dark, and somebody gets it; then the night's best line has
@@ -46,10 +50,37 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
     const el = root.current;
     if (!el || !box.ready) return;
     const name = el.querySelector<HTMLElement>(".pn-won-name");
-    if (name) fit(name, open ? (tv ? 400 : wide ? 180 : box.w - 210) : box.w - (tv ? 300 : 40), open ? (tv ? 120 : 56) : tv ? 210 : Math.min(110, room * 0.19), tv ? 34 : 20, open ? (tv ? 72 : 34) : tv ? 148 : 84);
+    if (name) fit(name, open ? (tv ? 400 : wide ? 180 : box.w - 210) : box.w - (tv ? 300 : 40), open ? (tv ? 120 : 56) : tv ? 210 : Math.min(110, room * 0.19), tv ? 34 : open ? 14 : 20, open ? (tv ? 72 : 34) : tv ? 148 : 84);
     const line = el.querySelector<HTMLElement>(".pn-best-line");
     const card = el.querySelector<HTMLElement>(".pn-best");
-    if (line && card) fit(line, card.clientWidth - (tv ? 150 : 44), tv ? (ranked.length > 6 ? 176 : ranked.length > 4 ? 208 : 330) : wide ? 92 : 124, tv ? 40 : 18, tv ? (ranked.length > 4 ? 100 : 124) : 44, 0.8);
+    const desk = !tv && roomy(box);
+    const set = (max: number) => line && card && fit(line, card.clientWidth - (tv ? 150 : 44), tv ? (ranked.length > 6 ? 176 : ranked.length > 4 ? 208 : 330) : desk ? 150 : wide ? 92 : 124, tv ? 40 : 18, max, 0.8);
+    const large = tv ? (ranked.length > 4 ? 100 : 124) : desk ? 72 : wide ? 34 : 44;
+    const night = el.querySelector<HTMLElement>(".pn-night");
+    if (tv || !open || !night) {
+      set(large);
+      return;
+    }
+    // everyone's title on one page when there is any way to: the rows come closer, then the best line gives
+    // a little; past that the next one shows its head at the bottom, so nobody takes the page for the whole of it
+    const free = () => night.clientHeight - (card?.offsetHeight ?? 0) - 12;
+    const sizes = [large, ...(desk ? [56, 44, 34] : wide ? [] : [38, 32])];
+    /** the best line at the largest of these that leaves this much for the titles (or at the smallest) */
+    const leave = (px: number) => {
+      for (const max of sizes) {
+        set(max);
+        if (free() >= px || !line) return;
+      }
+    };
+    leave(ROW.least * ranked.length);
+    let row = free() / ranked.length;
+    const all = row >= ROW.least;
+    if (!all) {
+      leave((2 + HEAD) * ROW.usual);
+      row = free() / (Math.max(1, Math.floor(free() / ROW.usual - HEAD)) + HEAD);
+    }
+    el.style.setProperty("--row", `${Math.min(ROW.most, row).toFixed(1)}px`);
+    el.dataset.more = all ? "0" : "1";
   }, [box, room, open, names, lang, tv, wide, bestText, ranked.length]);
 
   usePhaseTimeline(
