@@ -20,9 +20,10 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { categoryClass } from "./category";
 import { CategoryPick } from "./CategoryPick";
-import { moneyText, Note, Shell, SyncLine, useLang, type Sync } from "./common";
+import { moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Glyph } from "./glyphs";
 import { dayName } from "./Ledger";
+import { dayText } from "./meters";
 import { moveTo } from "./move";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
@@ -378,7 +379,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
                 <ul class="sort-changes">
                   {step.offer.changes.slice(0, LISTED).map((c) => (
                     <li class="list-sub" key={c.txn.id}>
-                      {t("ledgerRuleChange", { day: c.txn.posted, words: c.txn.description, from: c.from.category === null ? t("uncategorized") : nameOf(c.from.category), to: nameOf(step.category) })}
+                      {t("ledgerRuleChange", { day: dayText(c.txn.posted, todayHere()), words: c.txn.description, from: c.from.category === null ? t("uncategorized") : nameOf(c.from.category), to: nameOf(step.category) })}
                     </li>
                   ))}
                   {step.offer.changes.length > LISTED && <li class="list-sub">{t("sortRuleMore", { n: step.offer.changes.length - LISTED })}</li>}

@@ -57,11 +57,14 @@ const pending = (): AppState => (held ? held.reduce<AppState>((s, p) => ({ ...s,
 /** The order of a table's screens: a later one comes in from the right, an earlier one from the left. */
 const SCREENS = ["lobby", "mood", "finding", "cards", "duel", "spin", "result"];
 
-/** A new phase slides in, and going back slides away; not into the wheel or the result, which have their own reveal. */
+/**
+ * A new phase slides in, and going back slides away; what was looked for simply appears where the search
+ * was. Not into the wheel or the result, which have their own reveal.
+ */
 function push(from: string, to: string, patch: Partial<AppState>) {
   if (held || to === "result" || to === "spin") return update(patch);
   held = [patch];
-  slide(SCREENS.indexOf(to) < SCREENS.indexOf(from) ? "back" : "forward", () => {
+  slide(from === "finding" && to === "cards" ? "found" : SCREENS.indexOf(to) < SCREENS.indexOf(from) ? "back" : "forward", () => {
     const queued = held ?? [];
     held = null;
     for (const p of queued) update(p);

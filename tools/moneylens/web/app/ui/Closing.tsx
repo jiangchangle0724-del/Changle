@@ -5,11 +5,11 @@
 // sixty days after the server first saw it set (the Terms, 7; src/server/registry.ts, `closingSeen`).
 import type { ComponentChildren } from "preact";
 import { getLang, t } from "../i18n";
-import { Note, Title, useLang } from "./common";
+import { Note, spaced, Title, useLang } from "./common";
 
 /** The closing day as it was set: a day in Vancouver (gate.ts, `closingOf`), in the page's language, wherever the device is. */
 const dayOf = (at: number): string =>
-  new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Vancouver" }).format(new Date(at));
+  spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Vancouver" }).format(new Date(at)));
 
 /** The notice on a signed-in screen while MoneyLens is closing. `open`: this device has the vault open, and can go export. */
 export function ClosingNotice({ at, open, exportData }: { at: number; open: boolean; exportData: () => void }) {

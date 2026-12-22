@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import type { CuisineId, OccasionId } from "../../engine";
 import type { CardView, RoomView } from "../../room/protocol";
-import { Dish } from "../art/dishes";
+import { Dish } from "../art/dish";
 import { Cloche, Mascot } from "../art/mascot";
 import { googleCalendarUrl, ics, opensIcs, type MealEvent } from "../calendar";
 import { t } from "../i18n";
@@ -166,7 +166,7 @@ function Reveal({ children, show, dish }: { children: ComponentChildren; show: b
         // some phones' pages wider for a moment.)
         <div class="dome-layer" aria-hidden="true">
           <div class="dome" data-reveal-move="dome" onAnimationEnd={(e) => e.target === e.currentTarget && setServed(true)}>
-            <Dish id={dish!} />
+            <Dish id={dish!} big />
             <span class="dome-lid"><Cloche /></span>
             <span class="dome-host"><Mascot face="yum" /></span>
           </div>
