@@ -2,6 +2,8 @@
 # opens the built site in Apple's iPhone simulator, photographs the pages in scripts/ios_look.sh and the
 # games under way in scripts/ios_scenes.mjs (that is where to add yours), and films the home page arriving. The pictures are the run's artifact (`gh run download`). Chromium on Linux (site / visual)
 # can't show what only Safari gets wrong: 3D layers, position: fixed, safe areas, system Chinese fonts.
+# A line "ios-look: freeze" in the pull request's text films only the scenes whose names begin so: the Macs
+# are few and every chat waits for them.
 # Free on a public repository. Nothing here blocks a merge.
 name: ios look
 
@@ -46,10 +48,7 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      # (for the rooms server ios_look.sh starts beside it: nothing here talks to the real one)
       - run: npm run build
-        env:
-          VITE_ROOMS_URL: ws://127.0.0.1:8787
       - uses: actions/upload-artifact@v4
         with:
           name: ios-look-dist-${{ github.run_id }}
@@ -78,7 +77,10 @@ jobs:
         with:
           name: ios-look-dist-${{ github.run_id }}
           path: site/dist/
-      - run: bash scripts/ios_look.sh
+      - run: |
+          ONLY=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-look: *//p' | head -1) bash scripts/ios_look.sh
+        env:
+          TEXT: ${{ github.event.pull_request.body }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
