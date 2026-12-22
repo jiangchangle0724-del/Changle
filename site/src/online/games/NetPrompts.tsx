@@ -22,6 +22,7 @@ import { SeatFace } from "../People";
 import { useCue, useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, joinNames, useYourTurn, Waiting } from "./common";
+import { photoOf } from "./truthSeat";
 import "../../games/PromptDecks.css";
 import "../../games/GameShell.css";
 import "./NetPrompts.css";
@@ -98,6 +99,8 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   // the reveal: a note for each face as it turns, higher for each one who has; then what it came to
   const burst = useRef<HTMLCanvasElement>(null);
   const [told, setTold] = useState(v.phase === "reveal");
+  // (how many faces have turned: each one's answer shows as it comes round)
+  const [turned, setTurned] = useState(v.phase === "reveal" ? players.length : 0);
   const flips = still ? 0 : promptsFlips(players.length);
   const hits = result ? (result.yes ?? result.top ?? []) : [];
   const all = !!result && "all" in result && !!result.all;
@@ -106,12 +109,21 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   const timers = useRef<number[]>([]);
   useCue(revealing, () => {
     setTold(false);
+    setTurned(still ? players.length : 0);
     let n = 0;
     players.forEach((s, i) => {
       const yes = hits.includes(s.id);
       if (yes) n++;
       const step = 4 + n;
-      if (sound && !still) timers.current.push(window.setTimeout(() => (yes ? sfx.pluck(step, 0.8) : sfx.woodblock(0.9, 0.35)), 260 + i * PROMPTS_FLIP));
+      if (still) return;
+      timers.current.push(
+        window.setTimeout(() => {
+          setTurned(i + 1);
+          if (!sound) return;
+          if (yes) sfx.pluck(step, 0.8);
+          else sfx.woodblock(0.9, 0.35);
+        }, 260 + i * PROMPTS_FLIP),
+      );
     });
     timers.current.push(
       window.setTimeout(() => {
@@ -294,6 +306,8 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             calling={false}
             lang={lang}
             face={face}
+            photo={(pid, size) => photoOf(seatOf(pid), size)}
+            turned={revealing ? turned : undefined}
             me={me}
             answered={v.phase === "answer" ? v.answered : undefined}
             flipping={revealing}

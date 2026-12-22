@@ -1,10 +1,11 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useReducedMotion } from "motion/react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
-import { NameFace } from "../party/common";
 import { fingersLeft, PROMPTS_FLIP, type Fingers } from "../shared/prompts";
 import { prop } from "../ui/props";
+import { bringDumplings, Dumpling, type Face } from "./TruthDumpling";
 import "./PromptPeople.css";
 
 export type One = { id: string; name: string; color: string };
@@ -17,9 +18,10 @@ const faceSize = (n: number) => (n <= 4 ? 56 : n <= 5 ? 52 : n <= 10 ? 44 : n <=
 const faceShort = (n: number) => (n <= 6 ? 42 : 34);
 
 /**
- * Everyone at the table, under the card all night. On one phone whoever has done it taps their own
- * face; online the faces show who has answered, take the votes in 谁最有可能, and turn over one by one
- * at the reveal. By each face, the sips so far, or with 数手指 the fingers still up.
+ * Everyone at the table, under the card all night: a 骰子团子 each, in the color they have all evening,
+ * and a face that plays along (someone online with a photo of their own has that). On one phone whoever
+ * has done it taps their own; online they show who has answered, take the votes in 谁最有可能, and turn
+ * over one by one at the reveal. By each, the sips so far, or with 数手指 the fingers still up.
  */
 export function PromptPeople({
   people,
@@ -40,7 +42,9 @@ export function PromptPeople({
   answered,
   cups = picked,
   flipping = false,
+  turned = people.length,
   voters,
+  photo,
 }: {
   people: One[];
   picked: readonly string[];
@@ -62,29 +66,63 @@ export function PromptPeople({
   lang: Lang;
   /** absent while there's nothing to answer (the cover, the gold card) */
   onTap?: (id: string) => void;
-  /** online: their own face, not a letter from this phone's list */
+  /** online: a small round face, for whoever pointed at someone */
   face?: (id: string, size: number) => ReactNode;
+  /** online: their own photo, when they have one */
+  photo?: (id: string, size: number) => ReactNode | undefined;
   /** online: this phone's own player */
   me?: string;
   /** online: who has answered, not what */
   answered?: readonly string[];
   /** who drinks, when it isn't whoever is picked out (反转 online) */
   cups?: readonly string[];
-  /** online: the answers turn over one face at a time */
+  /** online: the answers turn over one face at a time; and how many have */
   flipping?: boolean;
+  turned?: number;
   /** 谁最有可能 online: who pointed at each (a row is kept for them under every name) */
   voters?: Record<string, One[]>;
 }) {
   const zh = lang === "zh";
   const n = people.length;
+  const row = useRef<HTMLDivElement>(null);
+  const still = useReducedMotion() ?? false;
+  const colors = people.map((p) => p.color).join();
+  useEffect(() => bringDumplings(colors.split(",")), [colors]);
+  // somebody blinks now and then
+  useEffect(() => {
+    if (still) return;
+    let id = 0;
+    const next = () => {
+      id = window.setTimeout(() => {
+        const eyes = row.current?.querySelectorAll('[data-face="idle"] .dp-look');
+        eyes?.[Math.floor(Math.random() * eyes.length)]?.animate([{ transform: "none" }, { transform: "scaleY(0.08)" }, { transform: "none" }], { duration: 170, easing: "ease-in-out" });
+        next();
+      }, 1300 + Math.random() * 2400);
+    };
+    next();
+    return () => window.clearTimeout(id);
+  }, [still]);
   if (!n) return null;
   const size = faceSize(n);
+  const settled = gain > 0 || !!lit;
+  /** How they take it. */
+  const moodOf = (id: string, i: number): Face => {
+    if (i >= turned) return "idle";
+    if (id === named) return "away";
+    if (fingers && fingersLeft(fingers, lost, id) === 0) return "hit";
+    if (cups.includes(id) && settled) return id === star ? "picked" : "hit";
+    if (picked.includes(id)) return settled ? "laugh" : "picked";
+    if (!settled) return calling ? "near" : "idle";
+    // (the gold card: the winners; after a card: everyone it missed)
+    return lit && !picked.length && !cups.length ? (lit.length === 0 || lit.includes(id) ? "laugh" : "idle") : "laugh";
+  };
   // how many of whoever picked someone stand under them; the rest are a number
   const most = across(n) >= 5 || n > 6 ? 3 : 5;
   return (
     <div
+      ref={row}
       className={`pd-people${calling ? " is-calling" : ""}${flipping ? " is-flipping" : ""}${voters ? " has-voters" : ""}${fingers ? " has-hands" : ""}`}
-      style={{ "--across": across(n), "--across-short": acrossShort(n), "--short": faceShort(n) / size, "--flip": `${PROMPTS_FLIP}ms` } as CSSProperties}
+      style={{ "--across": across(n), "--across-short": acrossShort(n), "--short": faceShort(n) / size, "--face": `${size}px`, "--flip": `${PROMPTS_FLIP}ms` } as CSSProperties}
       role="group"
       aria-label={zh ? "谁" : "Who"}
     >
@@ -96,6 +134,7 @@ export function PromptPeople({
         const cup = cups.includes(p.id);
         const back = sits || (star ? p.id !== star : lit ? !lit.includes(p.id) : false);
         const from = voters?.[p.id] ?? [];
+        const own = photo?.(p.id, size);
         const so = fingers ? (zh ? `还剩 ${left} 根手指` : `${left} fingers left`) : sips ? (custom ? (zh ? `罚了 ${sips} 次` : `${sips} so far`) : zh ? `喝了 ${sips} 口` : `${sips} sips so far`) : "";
         return (
           <button
@@ -109,8 +148,8 @@ export function PromptPeople({
               if (onTap && !sits) onTap(p.id);
             }}
           >
-            <span className="pd-one-face" aria-hidden="true">
-              {face ? face(p.id, size) : <NameFace name={p.name} size={size} />}
+            <span className={`pd-one-face${own ? "" : " is-doll"}`} aria-hidden="true">
+              {own ?? <Dumpling color={p.color} face={moodOf(p.id, i)} />}
               {cup && <img className="pd-one-cup" src={art("thumb", custom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />}
               {answered?.includes(p.id) && (
                 <span className="pd-one-in">
