@@ -1,12 +1,12 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [online] [screens] [small]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [screens] [small]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
-phone; online: anonymous, never dealt to their writer); a whisper shows only while it's held; picking up
-after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+phone; online: anonymous, never dealt to their writer); a whisper shows only while it's held; people put where they
+really sit, coming, leaving and renamed mid-game; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -19,7 +19,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "online", "screens", "small"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "screens", "small"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -260,12 +260,13 @@ def single(browser):
     ok(card_text(pg).startswith("学猫叫三声") and pg.locator(".td-tags .ui-pill", has_text="你们出的").count() == 1, f"the table's own card comes first ({card_text(pg)})")
     shot(pg, "single-own-card")
 
-    # 每人底线 from the menu: switch some on for a player, and the phone remembers them
+    # 这桌的人 from the menu: a row for everyone; someone's limits, which the phone remembers
     pg.locator(".ui-game-menu-trigger").click()
-    pg.get_by_role("button", name="每人底线").click()
-    pg.wait_for_selector(".limits-form")
-    rows = pg.locator(".limits-row")
-    ok(rows.count() == len(NAMES), f"a row of limits for each player ({rows.count()})")
+    pg.get_by_role("button", name="这桌的人").click()
+    pg.wait_for_selector(".people")
+    rows = pg.locator(".people-row")
+    ok(rows.count() == len(NAMES), f"a row for each player ({rows.count()})")
+    rows.nth(1).locator(".people-limits").click()
     rows.nth(1).get_by_role("button", name="不碰身体").click()
     rows.nth(1).get_by_role("button", name="只要温和").click()
     ok(rows.nth(1).get_by_role("button", name="不碰身体").get_attribute("aria-pressed") == "true", "a limit switches on")
@@ -297,6 +298,84 @@ def single(browser):
     ok(any("changle.truth.seen.v1" in k for k in kept), "and which cards this phone has dealt")
     dock(pg).last.click()
     ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin", 4000), "and the game goes on")
+    ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+    ctx.close()
+
+
+SEAT = """(n) => { const li = [...document.querySelectorAll('.td-seat')].find((e) => e.querySelector('.td-seat-name').textContent === n);
+  const r = li.querySelector('.td-seat-face').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, getComputedStyle(li).getPropertyValue('--dp')]; }"""
+
+
+def drag(pg, a, b, wait=0):
+    """A finger from one spot to another, resting `wait` ms on the first."""
+    pg.mouse.move(*a)
+    pg.mouse.down()
+    pg.wait_for_timeout(wait)
+    for i in range(1, 11):
+        pg.mouse.move(a[0] + (b[0] - a[0]) * i / 10, a[1] + (b[1] - a[1]) * i / 10)
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(300)
+
+
+def seats(browser):
+    """换座位 and 这桌的人: people put where they really sit, someone comes, someone leaves, a new name."""
+    ctx, pg = phone(browser, h=664)
+    open_single(pg)
+    at = {n: pg.evaluate(SEAT, n) for n in NAMES}
+    drag(pg, at["Ann"][:2], at["欧阳娜娜子"][:2], wait=600)
+    ok(pg.locator(".td-table[data-seating]").count() == 1 and pg.locator(".td-seat[data-held]").count() == 1, "held for a moment, Ann comes off the table")
+    ok(bottle_angle(pg) == 0, "and the bottle stays where it was")
+    o = pg.evaluate(SEAT, "欧阳娜娜子")
+    ok(math.hypot(o[0] - at["Ann"][0], o[1] - at["Ann"][1]) < 4, "whoever's place she is over moves to hers")
+    shot(pg, "seats-held")
+    pg.mouse.up()
+    pg.wait_for_timeout(700)
+    ok(TD.seats(pg) == ["小明", "欧阳娜娜子", "Ben", "Ann", "Bartholomew"], f"let go, they have changed places {TD.seats(pg)}")
+    ok(all(pg.evaluate(SEAT, n)[2] == at[n][2] for n in NAMES), "and everyone keeps their color")
+    fits(pg, "changing seats")
+    pg.locator(".td-seat-face").nth(0).focus()
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_timeout(400)
+    ok(TD.seats(pg)[:2] == ["欧阳娜娜子", "小明"], f"the arrow keys do it too {TD.seats(pg)}")
+    dock(pg).last.click()
+    pg.wait_for_timeout(500)
+    who = spin(pg)
+    ok(TD.seats(pg)[seat_at(pg, 5)] == who, f"the bottle points at {who} where they sit now")
+    pick(pg, "truth")
+    pg.locator(".ui-game-menu-trigger").click()
+    pg.get_by_role("button", name="这桌的人").click()
+    pg.wait_for_selector(".people")
+    row = lambda n: pg.locator(".people-row", has=pg.locator(f"input[aria-label^='{n}']"))
+    left = next(n for n in NAMES if n not in (who, "小明"))
+    pg.locator(".people-add input").fill("阿杰")
+    pg.locator(".people-add button").click()
+    row("小明").locator("input").fill("大明")
+    row("小明").locator("input").press("Enter")
+    row(left).get_by_role("button", name="先走了").click()
+    ok(pg.get_by_role("button", name="还在").count() == 1, f"{left} left, and can be taken back")
+    shot(pg, "people")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(700)
+    now = TD.seats(pg)
+    ok("阿杰" in now and "大明" in now and left not in now and len(now) == 5, f"阿杰 came, 小明 is 大明, {left} left {now}")
+    ok(pg.locator(".td-cardbox").count() == 1, "and the card on the table never moved")
+    TD.done(pg)
+    pg.wait_for_timeout(900)
+    up = spin(pg)
+    pg.locator(".ui-game-menu-trigger").click()
+    pg.get_by_role("button", name="这桌的人").click()
+    pg.wait_for_selector(".people")
+    row(up).get_by_role("button", name="先走了").click()
+    pg.keyboard.press("Escape")
+    ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin" and up not in TD.seats(pg), 4000), f"{up} leaves with the two cards up: on to the next spin")
+    order = TD.seats(pg)
+    pg.reload(wait_until="networkidle")
+    pg.wait_for_timeout(600)
+    cont = pg.get_by_role("button", name=re.compile("继续"))
+    if cont.count():
+        cont.first.click()
+    ready(pg)
+    ok(TD.seats(pg) == order, f"after a reload everyone sits where they sat {order}")
     ok(not pg._errs, f"no page errors {pg._errs[:3]}")
     ctx.close()
 
@@ -470,7 +549,7 @@ def online(browser):
     mia.get_by_role("button", name=more).click()
     mia.get_by_role("button", name=re.compile("^我的底线( |$)")).click()
     mia.wait_for_selector(".limits-form")
-    mia.locator(".limits-row").get_by_role("button", name="不动手机").click()
+    mia.locator(".limits-form").get_by_role("button", name="不动手机").click()
     ok(T.until(lambda: (T.view(mia) or {}).get("limits") == ["phone"]), "Mia's limit reaches the table")
     ok(all((T.view(g) or {}).get("limits") == [] for g in everyone if g is not mia), "and nobody else sees it")
     T.shot(mia, "online-limits")
@@ -545,6 +624,8 @@ if __name__ == "__main__":
         browser = p.chromium.launch()
         if "single" in ONLY:
             single(browser)
+        if "seats" in ONLY:
+            seats(browser)
         if "screens" in ONLY:
             screens(browser)
         if "small" in ONLY:

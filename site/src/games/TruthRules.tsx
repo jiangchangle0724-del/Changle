@@ -1,4 +1,4 @@
-import { Dices, Ear, Hand, Layers, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
+import { Armchair, Dices, Ear, Hand, Layers, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
 import type { Lang } from "../i18n";
 import "./TruthDare.css";
 
@@ -11,6 +11,15 @@ const rulesFor = (net: boolean): Rule[] => [
     zh: ["转瓶子", net ? "轮到谁，谁在自己手机上拨，所有手机一起转。指到谁，谁上，TA 接着转下一轮。" : "手机放桌子中间，用手拨或点按钮。指到谁，谁上，TA 接着转下一轮。"],
     en: ["Spin", net ? "Whoever's turn it is flicks the bottle on their phone and every phone spins. The one it picks is up, and spins next." : "Phone in the middle of the table: flick the bottle or tap the button. The one it picks is up, and spins next."],
   },
+  ...(net
+    ? []
+    : [
+        {
+          icon: Armchair,
+          zh: ["坐到真实的位置", "按住桌边的小人，拖到 TA 坐的地方，瓶子就真的指着那个人。有人来了、有人先走了，在右上角菜单的「这桌的人」里改。"],
+          en: ["Match your real seats", "Hold someone at the table and drag them to where they really sit, and the bottle points at them. Someone comes or goes? The menu at the top right, People."],
+        } satisfies Rule,
+      ]),
   {
     icon: Layers,
     zh: ["选一张", "真心话老实答，大冒险照着做。选不出来就听天由命。"],
@@ -38,8 +47,8 @@ const rulesFor = (net: boolean): Rule[] => [
   },
   {
     icon: ShieldCheck,
-    zh: [net ? "我的底线" : "每人底线", net ? "不想碰的题在自己手机上关掉，抽到你时会跳过，别人看不到。" : "谁有不想碰的题，在右上角菜单里替 TA 关掉，抽到 TA 时会跳过。"],
-    en: [net ? "My limits" : "Limits", net ? "Switch off what you'd rather skip on your own phone. Your cards steer clear, and nobody else sees." : "In the menu at the top right, switch off what someone would rather skip. Their cards steer clear."],
+    zh: [net ? "我的底线" : "每人底线", net ? "不想碰的题在自己手机上关掉，抽到你时会跳过，别人看不到。" : "谁有不想碰的题，在「这桌的人」里替 TA 关掉，抽到 TA 时会跳过。"],
+    en: [net ? "My limits" : "Limits", net ? "Switch off what you'd rather skip on your own phone. Your cards steer clear, and nobody else sees." : "Under People, switch off what someone would rather skip. Their cards steer clear."],
   },
 ];
 

@@ -1,8 +1,9 @@
 import type { MotionValue } from "motion/react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Heat } from "../data/truthDare";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
+import { haptic } from "../lib/sfx";
 import { BottleDefs, BottleGlass, useBottleIds } from "./TruthBottle";
 import { Dumpling, type Face } from "./TruthDumpling";
 import { Sparks } from "./TruthReveal";
@@ -317,6 +318,23 @@ export type TableSeat = {
   me?: boolean;
 };
 
+/**
+ * One phone in the middle of a real table: everyone can be put where they really sit, and then the
+ * bottle points at the person, not only at a name.
+ */
+export type SeatMoves = {
+  /** arranging now: a finger moves people, and nothing else happens */
+  on: boolean;
+  /** someone was held for a moment: start arranging */
+  onHold: () => void;
+  /** these two change places */
+  onSwap: (a: number, b: number) => void;
+};
+/** how long a finger rests on someone before they come off the table */
+const HOLD_MS = 420;
+/** where people sit, in radii of the plate (the styles' --out) */
+const OUT = 1.05;
+
 /** The seats drawn in a table, in order. */
 const seatsIn = (stage: HTMLElement | null) => [...(stage?.querySelectorAll<HTMLElement>(".td-seat") ?? [])];
 
@@ -368,6 +386,7 @@ export function TruthTable({
   handlers,
   finger = false,
   cheer,
+  moves,
 }: {
   seats: TableSeat[];
   /** places round the table (online: never fewer than 2) */
@@ -396,6 +415,7 @@ export function TruthTable({
   finger?: boolean;
   /** whoever just did it: sparks round them, once for each `n` */
   cheer?: { id: string; n: number } | null;
+  moves?: SeatMoves;
 }) {
   const n = Math.max(1, slots);
   const box = useRef<HTMLDivElement>(null);
@@ -459,6 +479,8 @@ export function TruthTable({
       els.current.forEach((_, i) => face(i, "idle"));
       look(rotation.get());
     };
+    // (someone came or left: whatever the last table was doing is over)
+    calm();
     look(last);
     const off = rotation.on("change", (r) => {
       const t = performance.now();
@@ -552,38 +574,188 @@ export function TruthTable({
     };
   }, [pickedAt, pop, spots]);
 
+  /* ---------- putting people where they really sit ---------- */
+  /** who is in the air, and whose place they are over: that one already sits where they came from */
+  const [held, setHeld] = useState<{ i: number; to: number } | null>(null);
+  const grip = useRef<{ i: number; to: number; pointer: number; dx: number; dy: number; x: number; y: number } | null>(null);
+  const press = useRef({ timer: 0, x: 0, y: 0 });
+  const dropped = useRef<{ id: string; x: number; y: number } | null>(null);
+  const middle = () => {
+    const r = box.current!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, reach: (r.width / 2) * OUT };
+  };
+  const letGoTimer = () => {
+    window.clearTimeout(press.current.timer);
+    press.current.timer = 0;
+  };
+  useEffect(() => letGoTimer, []);
+  const carryTo = (x: number, y: number) => {
+    const g = grip.current;
+    const el = g && els.current[g.i];
+    if (!g || !el || !box.current) return;
+    const m = middle();
+    g.x = x - g.dx - m.x;
+    g.y = y - g.dy - m.y;
+    el.style.transform = `translate(${(g.x - spots[g.i].x * m.reach).toFixed(1)}px, ${(g.y - spots[g.i].y * m.reach).toFixed(1)}px) scale(1.2)`;
+    // whose place that is goes by direction, however far out; over the bottle it stays the last one
+    if (Math.hypot(g.x, g.y) < m.reach * 0.4) return;
+    const to = ((Math.round((Math.atan2(g.x, -g.y) / (2 * Math.PI)) * n) % n) + n) % n;
+    if (to === g.to || to >= seats.length) return;
+    g.to = to;
+    setHeld({ i: g.i, to });
+    haptic(6);
+  };
+  const lift = (i: number, pointer: number, x: number, y: number) => {
+    const el = els.current[i];
+    if (!el || !box.current) return;
+    const r = el.getBoundingClientRect();
+    grip.current = { i, to: i, pointer, dx: x - (r.left + r.width / 2), dy: y - (r.top + r.height / 2), x: 0, y: 0 };
+    try {
+      box.current.setPointerCapture(pointer);
+    } catch {
+      /* the finger has already gone: the next one can try again */
+    }
+    el.style.transition = "none";
+    el.dataset.face = "near";
+    setHeld({ i, to: i });
+    haptic(14);
+    carryTo(x, y);
+  };
+  const drop = () => {
+    const g = grip.current;
+    grip.current = null;
+    setHeld(null);
+    if (!g || !seats[g.i]) return;
+    dropped.current = { id: seats[g.i].id, x: g.x, y: g.y };
+    if (g.to !== g.i) moves?.onSwap(g.i, g.to);
+  };
+  // let go: from under the finger into the seat they were over
+  useLayoutEffect(() => {
+    const d = dropped.current;
+    if (!d || held) return;
+    dropped.current = null;
+    const i = seats.findIndex((p) => p.id === d.id);
+    const el = els.current[i];
+    if (!el) return;
+    el.style.transform = "";
+    el.dataset.face = "phew";
+    // (not undone by the next drawing of the table: it is only this seat's own afterwards)
+    window.setTimeout(() => {
+      if (grip.current?.i === els.current.indexOf(el)) return;
+      el.style.transition = "";
+      if (el.dataset.face === "phew") el.dataset.face = "idle";
+    }, 420);
+    if (!reduced()) {
+      const m = middle();
+      el.animate([{ transform: `translate(${d.x - spots[i].x * m.reach}px, ${d.y - spots[i].y * m.reach}px) scale(1.2)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(0.2, 1.3, 0.4, 1)" });
+    }
+  });
+  // stopped arranging with someone in the air
+  useEffect(() => {
+    if (!moves?.on && grip.current) drop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moves?.on]);
+
+  const hands = !moves
+    ? handlers
+    : {
+        onPointerDown: (e: ReactPointerEvent<Element>) => {
+          if (moves.on) {
+            const i = e.isPrimary && !grip.current ? seatUnder(box.current, e.clientX, e.clientY) : -1;
+            if (i >= 0) lift(i, e.pointerId, e.clientX, e.clientY);
+            return;
+          }
+          handlers.onPointerDown(e);
+          const i = grab && e.isPrimary ? seatUnder(box.current, e.clientX, e.clientY) : -1;
+          if (i < 0) return;
+          letGoTimer();
+          press.current = {
+            x: e.clientX,
+            y: e.clientY,
+            timer: window.setTimeout(() => {
+              press.current.timer = 0;
+              // (the bottle lets go of the finger, and they take hold of it)
+              handlers.onPointerCancel(e);
+              moves.onHold();
+              lift(i, e.pointerId, press.current.x, press.current.y);
+            }, HOLD_MS),
+          };
+        },
+        onPointerMove: (e: ReactPointerEvent<Element>) => {
+          if (grip.current) {
+            if (e.pointerId === grip.current.pointer) carryTo(e.clientX, e.clientY);
+            return;
+          }
+          if (press.current.timer && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 7) letGoTimer();
+          if (!moves.on) handlers.onPointerMove(e);
+        },
+        onPointerUp: (e: ReactPointerEvent<Element>) => {
+          letGoTimer();
+          if (grip.current) {
+            if (e.pointerId === grip.current.pointer) drop();
+          } else if (!moves.on) handlers.onPointerUp(e);
+        },
+        onPointerCancel: (e: ReactPointerEvent<Element>) => {
+          letGoTimer();
+          if (grip.current) {
+            if (e.pointerId === grip.current.pointer) drop();
+          } else if (!moves.on) handlers.onPointerCancel(e);
+        },
+      };
+
   return (
-    <div ref={box} className="td-table" data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n, "--low": low.toFixed(3), "--wide": wide.toFixed(3) } as CSSProperties} {...handlers}>
+    <div ref={box} className="td-table" data-seating={moves?.on || undefined} data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n, "--low": low.toFixed(3), "--wide": wide.toFixed(3) } as CSSProperties} {...hands}>
       <GlassTable rotation={rotation} heat={heat} dry={dry} lang={lang} picked={pickedAt >= 0} pop={pop} behind={behind} />
       <ul className="td-seats">
-        {seats.map((p, i) => (
-          <li
-            key={p.id}
-            ref={(el) => {
-              els.current[i] = el;
-              // (the face belongs to the table from here on; React never writes it again)
-              if (el && !el.dataset.face) el.dataset.face = p.away ? "away" : "idle";
-              else if (el && p.away) el.dataset.face = "away";
-              else if (el?.dataset.face === "away") el.dataset.face = "idle";
-            }}
-            className="td-seat"
-            data-up={spots[i] && spots[i].y < -0.4 ? "" : undefined}
-            data-side={spots[i] && spots[i].x > 0.01 ? "right" : undefined}
-            data-me={p.me ? "" : undefined}
-            style={{ "--x": spots[i]?.x ?? 0, "--y": spots[i]?.y ?? 0, "--dp": p.color } as CSSProperties}
-          >
-            <span className="td-seat-face">
-              {p.avatar ?? <Dumpling />}
-              {!!p.dots && (
-                <span className="td-seat-dots tabular" role="img" aria-label={lang === "zh" ? `受罚 ${p.dots} 次` : `${p.dots} ${p.dots === 1 ? "penalty" : "penalties"}`}>
-                  {p.dots}
-                </span>
-              )}
-              {cheer?.id === p.id && <Sparks key={cheer.n} />}
-            </span>
-            <span className="td-seat-name">{p.name}</span>
-          </li>
-        ))}
+        {seats.map((p, i) => {
+          // (whoever's place someone is held over moves to the empty one)
+          const spot = spots[held && held.to !== held.i && i === held.to ? held.i : i];
+          return (
+            <li
+              key={p.id}
+              ref={(el) => {
+                els.current[i] = el;
+                // (the face belongs to the table from here on; React never writes it again)
+                if (el && !el.dataset.face) el.dataset.face = p.away ? "away" : "idle";
+                else if (el && p.away) el.dataset.face = "away";
+                else if (el?.dataset.face === "away") el.dataset.face = "idle";
+              }}
+              className="td-seat"
+              data-held={held?.i === i ? "" : undefined}
+              data-up={spot && spot.y < -0.4 ? "" : undefined}
+              data-side={spot && spot.x > 0.01 ? "right" : undefined}
+              data-me={p.me ? "" : undefined}
+              style={{ "--x": spot?.x ?? 0, "--y": spot?.y ?? 0, "--i": i, "--dp": p.color } as CSSProperties}
+            >
+              <span
+                className="td-seat-face"
+                {...(moves?.on
+                  ? {
+                      // (without a finger: the arrow keys)
+                      role: "button",
+                      tabIndex: 0,
+                      "aria-label": lang === "zh" ? `${p.name}，第 ${i + 1} 个座位。用左右方向键换座位` : `${p.name}, seat ${i + 1}. Left and right arrows change seats`,
+                      onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+                        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                        if (!step) return;
+                        e.preventDefault();
+                        moves.onSwap(i, (i + step + seats.length) % seats.length);
+                      },
+                    }
+                  : {})}
+              >
+                {p.avatar ?? <Dumpling />}
+                {!!p.dots && (
+                  <span className="td-seat-dots tabular" role="img" aria-label={lang === "zh" ? `受罚 ${p.dots} 次` : `${p.dots} ${p.dots === 1 ? "penalty" : "penalties"}`}>
+                    {p.dots}
+                  </span>
+                )}
+                {cheer?.id === p.id && <Sparks key={cheer.n} />}
+              </span>
+              <span className="td-seat-name">{p.name}</span>
+            </li>
+          );
+        })}
       </ul>
       <i ref={cork} className="td-cork" aria-hidden="true" />
       {finger && (

@@ -200,3 +200,52 @@ export function freshFirst(kind: SeenKind, cards: readonly Prompt[]): number[] {
   }
   return [...shuffle(places.filter((i) => seen.has(cards[i].zh))), ...shuffle(fresh)];
 }
+
+/* ---------- who sits where (one phone) ---------- */
+
+/** How a table was arranged on this phone: who sits where, clockwise from the top, and everyone's color, theirs to keep wherever they move. */
+export type Seating = { order: string[]; hue: Record<string, number> };
+const SEATS_KEY = "changle.truth.seats.v1";
+
+export function readSeating(): Seating | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SEATS_KEY) ?? "null") as Seating | null;
+    if (!s || !Array.isArray(s.order) || typeof s.hue !== "object" || !s.hue) return null;
+    return { order: s.order.filter((id) => typeof id === "string"), hue: Object.fromEntries(Object.entries(s.hue).filter(([, h]) => Number.isInteger(h))) };
+  } catch {
+    return null;
+  }
+}
+
+export function writeSeating(s: Seating) {
+  try {
+    localStorage.setItem(SEATS_KEY, JSON.stringify(s));
+  } catch {
+    /* private mode: they sit like this for tonight */
+  }
+}
+
+/**
+ * The people of tonight in their seats: as arranged (`was`), anyone new at the end in the order they
+ * came. Everyone keeps the color they had; someone new gets the first one nobody here has.
+ */
+export function seatPeople<P extends { id: string }>(people: readonly P[], was: Seating | null): { players: P[]; hue: Record<string, number> } {
+  const at = new Map((was?.order ?? []).map((id, i) => [id, i]));
+  const players = [...people].sort((a, b) => (at.get(a.id) ?? Infinity) - (at.get(b.id) ?? Infinity) || 0);
+  const hue: Record<string, number> = {};
+  const taken = new Set<number>();
+  for (const p of people) {
+    const h = was?.hue[p.id];
+    if (h === undefined || taken.has(h)) continue;
+    hue[p.id] = h;
+    taken.add(h);
+  }
+  for (const p of people) {
+    if (p.id in hue) continue;
+    let h = 0;
+    while (taken.has(h)) h++;
+    hue[p.id] = h;
+    taken.add(h);
+  }
+  return { players, hue };
+}

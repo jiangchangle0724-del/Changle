@@ -601,7 +601,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
           </Button>
         </div>
       </Sheet>
-      <TruthLimits open={limitsOpen} onClose={() => setLimitsOpen(false)} lang={lang} people={[{ id: "me" }]} limits={{ me: mine }} onChange={(_, list) => setMyLimits(list)} />
+      <TruthLimits open={limitsOpen} onClose={() => setLimitsOpen(false)} lang={lang} limits={mine} onChange={setMyLimits} />
       <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
         <TruthRecap lang={lang} people={people} picked={v.picked ?? {}} tally={v.tally ?? {}} penalties />
       </Sheet>

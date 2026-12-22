@@ -368,6 +368,38 @@
 .td-seat[data-face="away"] {
   opacity: 0.45;
 }
+/* 换座位: everyone can be picked up and put where they really sit; the bottle steps back */
+.td-table[data-seating] {
+  cursor: grab;
+}
+.td-table[data-seating] .td-glass {
+  opacity: 0.4;
+}
+.td-table[data-seating] .td-seat {
+  transition:
+    left var(--dur-emphasis) var(--ease-out),
+    top var(--dur-emphasis) var(--ease-out);
+}
+.td-table[data-seating] .td-seat[data-held] {
+  z-index: 3;
+  cursor: grabbing;
+}
+/* (their name stays clear of the finger) */
+.td-table[data-seating] .td-seat[data-held] .td-seat-name {
+  top: auto;
+  bottom: calc(100% + 1px);
+  transform: translateX(-50%);
+}
+.td-seat-says {
+  /* (as tall as the buttons it stands in for: the table under it must not move) */
+  min-height: calc(var(--tap) + 6px);
+  margin: 0;
+  color: var(--color-paper);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  text-align: center;
+  text-wrap: balance;
+}
 /* the bottle points at them: they light up, and lean away from it */
 .td-seat.is-front .td-seat-face {
   transform: translate(calc(var(--x) * 5px), calc(var(--y) * 5px)) scale(1.12);
@@ -425,14 +457,13 @@
   font-size: var(--text-sm);
   font-weight: 700;
 }
-/* taller than the line it stands on: it rises over the table's empty corner */
+/* a tip that can be pressed */
 .td-hotter {
-  position: absolute;
-  bottom: 0;
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--tap);
+  min-height: calc(var(--space-6) + var(--space-1));
   padding: 0 var(--space-4);
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--stop) 22%, var(--night));
@@ -440,10 +471,25 @@
   color: var(--moon);
   font-weight: 800;
 }
+/* (as slim as its line, so it covers nobody's name; a thumb gets the full height) */
+.td-hotter::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--space-6) + var(--space-1) - var(--tap)) / 2) 0;
+}
 .td-hotter svg {
   width: var(--text-lg);
   height: var(--text-lg);
   color: var(--stop);
+}
+
+/* (about the seats: a tip, nothing hot about it) */
+.td-ask-seats {
+  background: var(--dusk-2);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.td-ask-seats svg {
+  color: var(--gel);
 }
 
 /* ---------- 骰子团子 (TruthDumpling) ---------- */
@@ -1330,6 +1376,86 @@
   gap: var(--space-2);
 }
 
+/* 这桌的人: who came, who left, their names, their limits, their seats */
+.people {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.people-add {
+  display: flex;
+  gap: var(--space-2);
+}
+.people-add > .field {
+  flex: 1;
+  min-width: 0;
+}
+.people-add > .ui-button {
+  flex: none;
+}
+.people-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people-row {
+  border-radius: var(--r-field);
+  background: var(--dusk);
+}
+.people-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--tap-crowded) + var(--space-2));
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+}
+.people-line > .dumpling {
+  flex: none;
+  width: var(--space-8);
+  height: var(--space-8);
+}
+.people-name {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: none;
+  color: var(--color-text);
+  font: 800 var(--text-md) / 1.3 var(--font-text);
+}
+span.people-name {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.people-row[data-gone] .people-name {
+  color: var(--color-text-2);
+}
+.people-limits {
+  flex: none;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+}
+.people-limits svg {
+  width: var(--text-lg);
+  height: var(--text-lg);
+}
+.people-unfold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-4);
+}
+.people-seats {
+  display: grid;
+  gap: var(--space-2);
+}
+
 /* the rules: a word for each and one line */
 .td-rules {
   display: grid;
@@ -1708,6 +1834,9 @@
   .td-seat[data-face="near"] .dumpling {
     animation: td-shiver 160ms linear infinite;
   }
+  .td-table[data-seating] .td-seat:not([data-held]) .dumpling {
+    animation: td-wiggle 260ms ease-in-out calc(var(--i) * -90ms) infinite alternate;
+  }
   .td-seat[data-face="laugh"] .td-seat-face {
     animation: td-laugh 380ms var(--ease-out) 3;
   }
@@ -1755,6 +1884,14 @@
   }
   50% {
     transform: translateX(1px);
+  }
+}
+@keyframes td-wiggle {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
   }
 }
 @keyframes td-laugh {

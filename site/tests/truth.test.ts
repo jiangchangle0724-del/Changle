@@ -13,7 +13,7 @@ const store = new Map<string, string>();
   removeItem: (k: string) => void store.delete(k),
 };
 
-const { fairSeats, freshFirst, fitLines, layLines, markSeen, OWN_MAX, phrasesOf, readOwn, writeOwn } = await import("../src/games/truthRules");
+const { fairSeats, freshFirst, fitLines, layLines, markSeen, OWN_MAX, phrasesOf, readOwn, readSeating, seatPeople, writeOwn, writeSeating } = await import("../src/games/truthRules");
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, saysNo } = await import("../src/data/truthDare");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
@@ -175,6 +175,21 @@ for (const h of [1, 2, 3] as const) {
   ok(s.bpm >= 60 && s.bpm <= 100 && s.gain <= 0.45, `heat ${h}: ${s.bpm} bpm at ${s.gain}, under the table's talk`);
 }
 ok(BEDS[1].bpm < BEDS[2].bpm && BEDS[3].kick?.filter(Boolean).length === 2, "spicy runs quicker than mild; 特辣 beats like a heart (two kicks a bar)");
+
+// 6. who sits where: as they were put, colors and all; whoever is new comes last
+const four = ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase() }));
+const as = (r: { players: { id: string }[]; hue: Record<string, number> }) => r.players.map((p) => `${p.id}${r.hue[p.id]}`).join(" ");
+ok(as(seatPeople(four, null)) === "a0 b1 c2 d3", "nobody has been moved: in the order they were written, each their own color");
+const moved = { order: ["c", "b", "a", "d"], hue: seatPeople(four, null).hue };
+ok(as(seatPeople(four, moved)) === "c2 b1 a0 d3", `moved, and every color moves with its person (${as(seatPeople(four, moved))})`);
+const later = [four[0], four[2], four[3], { id: "e", name: "E" }, { id: "f", name: "F" }];
+ok(as(seatPeople(later, moved)) === "c2 a0 d3 e1 f4", `b left, e and f came: they sit last, e in the color nobody has now (${as(seatPeople(later, moved))})`);
+writeSeating(moved);
+ok(JSON.stringify(readSeating()) === JSON.stringify(moved), "the phone keeps the seats for next time");
+localStorage.setItem("changle.truth.seats.v1", '{"order":[1,"a"],"hue":{"a":"x","b":2}}');
+ok(JSON.stringify(readSeating()) === '{"order":["a"],"hue":{"b":2}}', "and drops what isn't a seat or a color");
+localStorage.setItem("changle.truth.seats.v1", "nonsense");
+ok(readSeating() === null, "or the lot, when it can't be read");
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);
