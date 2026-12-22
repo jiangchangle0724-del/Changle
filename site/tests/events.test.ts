@@ -129,6 +129,7 @@ try {
       { day: today, e: "start", n: 2 },
       { day: today, e: "visit", n: 1 },
     ],
+    steps: [],
   });
   console.log("ok   Only the owner gets the report, including per-day totals across items and sources.");
 
