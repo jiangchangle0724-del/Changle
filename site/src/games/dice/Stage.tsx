@@ -75,6 +75,14 @@ export type StageProps = {
   children?: ReactNode;
 };
 
+/** The finger stays this one's own wherever it goes. (A browser that has lost sight of it already says so with an error: nothing hangs on it.) */
+export const follow = (e: ReactPointerEvent) => {
+  try {
+    e.currentTarget.setPointerCapture(e.pointerId);
+  } catch {
+    /* it is followed as far as the element goes */
+  }
+};
 /** how fast a hard flick is, in sides of a die a second */
 const HARD = 27;
 const part = (v: number) => Math.round(Math.max(-1, Math.min(1, v / HARD)) * 100);
@@ -190,7 +198,6 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
 
     /* its first seconds are timed: a chip that can't keep up draws a little less sharply, or not in 3D at all */
     let last = 0;
-    let beat = 0;
     let quietFrom = performance.now();
     let watchFrom = 0;
     let watched = asked() === true;
@@ -232,12 +239,12 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
         setFlat((f) => (f.shot === next.shot && f.rolling === next.rolling && f.held === next.held && f.level === next.level ? f : { ...f, ...next }));
         return;
       }
-      // at rest only the lights run: every other frame is plenty, and one in six once nobody has touched
-      // it for a while (a phone left on the table keeps its battery); with reduced motion none
-      beat++;
+      // at rest only the lights run: thirty pictures a second are plenty, and ten once nobody has touched it
+      // for a while (a phone left on the table keeps its battery), however fast the screen is; with reduced
+      // motion none
       // (the checks let time pass without drawing every frame of it)
       if (import.meta.env.DEV && (window as unknown as { __diceSkip?: boolean }).__diceSkip) return;
-      if (!L.busy && !dirty && (still || beat % (now - quietFrom > 20_000 ? 6 : 2))) return;
+      if (!L.busy && !dirty && (still || now - last < (now - quietFrom > 20_000 ? 95 : 30))) return;
       const gap = now - last;
       last = now;
       dirty = settle(Math.min(0.05, gap / 1000));
@@ -320,14 +327,14 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
     const now = performance.now();
     if (hand === "press") {
       held.current = { id: e.pointerId, from: now, far: 0, x0: e.clientX, y0: e.clientY, trail: [] };
-      e.currentTarget.setPointerCapture(e.pointerId);
+      follow(e);
       onPress?.(true);
       return;
     }
     if (hand !== "dice") return;
     const s = spot(e);
     if (!table.grab(s.x, s.z, now) && !still) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    follow(e);
     held.current = { id: e.pointerId, from: now, far: 0, x0: e.clientX, y0: e.clientY, trail: [{ t: now, ...s }] };
     onNews({ kind: "rattle", hard: 0.2 });
   };

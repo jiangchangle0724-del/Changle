@@ -22,7 +22,9 @@ import { ask as askPasskey, check as checkPasskey, didOf, FRESH, hasKeys, holds,
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { wishNews, wishRoute, wishTables, type Desk } from "./wishes";
 import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, openCall, type AiEnv, type Answer, type Off } from "./ai";
+import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
+import { aiWheel } from "./aiWheel";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
@@ -340,11 +342,13 @@ export class Hub extends DurableObject<HubEnv> {
       if (c.device && this.isBanned(`d:${c.device}`)) return err(403, "banned");
       if (this.paused) return err(503, "paused");
     }
+    if (path === "/ai/prompts" && m === "POST") return aiPrompts(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/flag" && m === "POST") return flagCard(this.sql, c.device, b, Date.now());
     if (path === "/ai/status" && m === "GET") return aiCards(this.sql, this.env, me?.id, owner, c.device, null, Date.now());
     if (path === "/ai/cards" && m === "POST") return aiCards(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/wheel" && m === "POST") return aiWheel(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----

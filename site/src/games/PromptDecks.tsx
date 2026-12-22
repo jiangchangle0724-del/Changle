@@ -1,73 +1,217 @@
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { Flag, Share2, Undo2 } from "lucide-react";
+import { animate, AnimatePresence, motion, motionValue, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionStyle, type MotionValue } from "motion/react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { usePenaltyText, useStore } from "../store";
-import { personColor } from "../lib/people";
-import { shuffle } from "../lib/random";
-import { haptic, sfx } from "../lib/sfx";
+import { art } from "../lib/art";
 import { confetti } from "../lib/confetti";
+import { personColor } from "../lib/people";
+import { haptic, sfx } from "../lib/sfx";
+import { track } from "../lib/track";
 import { CARDS, MILD, type Cat, type Mode } from "../data/prompts";
-import { GameShell, usePenalty } from "./GameShell";
-import { Choice } from "./Setup";
-import { Resume, useKeepProgress } from "./Resume";
-import { PlayerPicker } from "../components/PlayerPicker";
 import { UI } from "../i18n";
+import { FINGERS, type Fingers } from "../shared/prompts";
 import type { PromptsTally } from "../shared/protocol";
-import { counted, deal, FINGERS, fold, hasWho, leftIn, pickWho, WHO_MIN, type Fingers } from "../shared/prompts";
-import { tokenMs } from "../ui/tokenTime";
-import { CatChips, Hands, OutLine, PromptBack, PromptCard, PromptDeck, PromptsRecap, sayOf, toggled } from "./PromptCard";
-import { freshFirst, markSeen } from "./promptsRules";
+import { GameShell, usePenalty } from "./GameShell";
+import { Resume, useKeepProgress } from "./Resume";
+import { Choice, More, Toggle } from "./Setup";
+import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, sayOf, Stamp, TitlesCard, toggled } from "./PromptCard";
+import { PromptAi, usePromptsAi } from "./PromptAi";
+import { PromptOwn } from "./PromptOwn";
+import { PromptPeople } from "./PromptPeople";
+import { freshFirst, markSeen, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
+import { again, crown, fit, lay, pay, slip, swap, tap, tear, turn, type Dealt, type House, type Paid, type Table } from "./promptsTable";
 import "./PromptDecks.css";
 
-// `at`: the card that's up, by its place in CARDS[mode]. `piles`: per game, the places not dealt
-// yet (every 分类; dealt from the end). `guilty`: who takes the penalty, picked after 谁做过
-// (everyone who has) or 指完了 (the most pointed-at: on a tie, all of them). 数手指: `lost` is the
-// fingers each has folded, `out` who folded their last one (this game is over until 再来一局).
-// `tally` is for the titles at the end.
-type Kept = {
-  mode: Mode;
-  packs: Cat[];
-  fingers: Fingers;
-  at: number | null;
-  n: number;
-  picking: boolean;
-  guilty: string[];
-  piles: Record<Mode, number[]>;
-  lost: Record<string, number>;
-  out: string[];
-  tally: Record<string, PromptsTally>;
-  paid: boolean;
-  /** 点名卡: the player the card that's up names */
-  who: string | null;
+/**
+ * 我从来没有 on one phone. One screen all night: the card, and everyone's face under it. Read it out;
+ * whoever has done it taps their face; the card is thrown off either side, they drink, and the next
+ * one is already there. What a card comes to and what's dealt next is in promptsTable.ts.
+ */
+type Kept = { t: Table; packs: Cat[]; fingers: Fingers; twists: boolean };
+
+export function PromptDecks({ onBack }: { onBack: () => void }) {
+  return (
+    <Resume<Kept> game="prompts" version={4}>
+      {(saved) => <PromptGame onBack={onBack} saved={saved} />}
+    </Resume>
+  );
+}
+
+/* ---------- a card in the hand ---------- */
+
+/** Where a card is: moved by the finger, a throw or the way home. The card under it watches its `x`. */
+type Place = { x: MotionValue<number>; y: MotionValue<number>; o: MotionValue<number> };
+type Speed = { x: number; y: number };
+/** How far (px), or how fast (px/s), a card has to go sideways to leave. */
+const FAR = 100;
+const FAST = 450;
+/** What a button throws with, as a thumb would. */
+const FLICK: Speed = { x: 1500, y: -320 };
+
+const home = (p: Place, v: Speed = { x: 0, y: 0 }) => {
+  animate(p.x, 0, { type: "spring", stiffness: 480, damping: 32, velocity: v.x });
+  animate(p.y, 0, { type: "spring", stiffness: 480, damping: 32, velocity: v.y });
 };
 
-/** Each game's pile: where it was, or this phone's unseen cards first. */
-function piled(saved: Kept | null): Record<Mode, number[]> {
-  const pile = (m: Mode) => (saved?.piles[m]?.length ? [...saved.piles[m]] : freshFirst(m, CARDS[m]));
-  return { never: pile("never"), likely: pile("likely") };
+/**
+ * One card of the stack. The top one follows the finger both ways, tips toward where it's held and
+ * catches the light; as it goes, the one under it comes up, its toy popping out last. Nothing here
+ * waits for an animation: a card on its way back can be caught, and the next one thrown while the
+ * last is still in the air.
+ */
+function Layer({
+  role,
+  place,
+  above,
+  width,
+  fresh,
+  can,
+  still,
+  onThrow,
+  onTouch,
+  children,
+}: {
+  role: "up" | "next" | "gone";
+  place: Place;
+  /** where the card on top of this one is, or was */
+  above: Place;
+  width: number;
+  /** dealt while the game is on: it comes up from below */
+  fresh: boolean;
+  can: boolean;
+  still: boolean;
+  onThrow: (dir: number, v: Speed) => void;
+  /** tapped, not thrown */
+  onTouch: () => void;
+  children: (toy: MotionStyle) => ReactNode;
+}) {
+  // 0 on top, 1 under it, 2 not dealt yet; and what's left of that as the card above is pulled away
+  const depth = useMotionValue(role !== "next" ? 0 : fresh && !still ? 2 : 1);
+  useEffect(() => {
+    if (role === "gone") return;
+    const to = role === "next" ? 1 : 0;
+    if (still) return depth.set(to);
+    const run = animate(depth, to, role === "next" ? { type: "spring", stiffness: 260, damping: 30 } : { type: "spring", stiffness: 380, damping: 21 });
+    return () => run.stop();
+  }, [role, still, depth]);
+  const low = useTransform([depth, above.x], ([d, x]: number[]) => d * (1 - 0.85 * Math.min(1, Math.abs(x) / (width * 0.7))));
+
+  // held by its top half it swings one way, by its bottom half the other, as a real card does
+  const grip = useRef(1);
+  const rotate = useTransform([place.x, low], ([x, d]: number[]) => (x / width) * 14 * grip.current + Math.min(1, d) * 2.2 - 0.6);
+  const y = useTransform([place.y, low], ([v, d]: number[]) => v + d * 10);
+  const scale = useTransform(low, (d) => 1 - d * 0.035);
+  const opacity = useTransform([place.o, low], ([o, d]: number[]) => o * Math.min(1, Math.max(0, 2 - d)));
+  const shade = useTransform(low, (d) => Math.max(0, Math.min(1, d)) * 0.34);
+  // the toy: flat in the deck, out as the card comes up, a little behind the card as it moves
+  const toy: MotionStyle = {
+    x: useTransform(place.x, (x) => x * -0.07),
+    rotate: useTransform(place.x, (x) => x * 0.03),
+    scale: useTransform(low, (d) => 1 - d * 0.5),
+    opacity: useTransform(low, (d) => Math.min(1, Math.max(0, (0.75 - d) / 0.5))),
+    transformOrigin: "50% 80%",
+  };
+
+  const tipX = useSpring(0, { stiffness: 320, damping: 24 });
+  const tipY = useSpring(0, { stiffness: 320, damping: 24 });
+  const glare = useSpring(0, { stiffness: 260, damping: 30 });
+  const glareX = useMotionValue(0);
+  const glareY = useMotionValue(0);
+  const dragging = useRef(false);
+  const from = useRef(0);
+  // where the finger came down, for a tap (motion's own would make every card a stop for the Tab key,
+  // and calls a drag that ends on the card a tap)
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const hold = (e: PointerEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - box.left) / box.width - 0.5;
+    const py = (e.clientY - box.top) / box.height - 0.5;
+    glareX.set(px * box.width);
+    glareY.set(py * box.height);
+    if (still) return;
+    tipX.set(py * -9);
+    tipY.set(px * 9);
+    glare.set(1);
+  };
+  const letGo = () => {
+    tipX.set(0);
+    tipY.set(0);
+    glare.set(0);
+  };
+
+  return (
+    <motion.div
+      className={`pd-layer is-${role}`}
+      aria-hidden={role === "up" ? undefined : true}
+      style={{ x: place.x, y, rotate, scale, opacity, rotateX: tipX, rotateY: tipY }}
+      drag={can ? "x" : false}
+      dragMomentum={false}
+      onPointerDown={(e) => {
+        down.current = can ? { x: e.clientX, y: e.clientY } : null;
+        if (!can) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        if (Math.abs(place.x.get()) < 4) grip.current = e.clientY - box.top > box.height * 0.6 ? -1 : 1;
+        hold(e);
+      }}
+      onPointerMove={(e) => {
+        if (can && (e.buttons || e.pointerType === "touch")) hold(e);
+      }}
+      onPointerUp={(e) => {
+        letGo();
+        const at = down.current;
+        down.current = null;
+        if (!can || dragging.current || !at) return;
+        // caught on its way home and let go again without a drag, or just tapped
+        if (Math.abs(place.x.get()) > 0.5) home(place);
+        else if (Math.hypot(e.clientX - at.x, e.clientY - at.y) < 8) onTouch();
+      }}
+      onPointerCancel={() => {
+        down.current = null;
+        letGo();
+      }}
+      onPointerLeave={letGo}
+      onDragStart={() => {
+        dragging.current = true;
+        down.current = null;
+        place.y.stop();
+        from.current = place.y.get();
+      }}
+      onDrag={(_, info) => place.y.set(from.current + info.offset.y * 0.55)}
+      onDragEnd={(_, { velocity }) => {
+        dragging.current = false;
+        letGo();
+        const x = place.x.get();
+        const back = Math.sign(velocity.x) !== Math.sign(x) && Math.abs(velocity.x) > 250;
+        if (!back && (Math.abs(x) > Math.min(FAR, width * 0.3) || (Math.abs(velocity.x) > FAST && Math.abs(x) > 10))) onThrow(Math.sign(x), velocity);
+        else home(place, velocity);
+      }}
+    >
+      {children(toy)}
+      <motion.span className="pd-shade" style={{ opacity: shade }} aria-hidden="true" />
+      {role === "up" && (
+        <span className="pd-glare" aria-hidden="true">
+          <motion.i style={{ x: glareX, y: glareY, opacity: glare }} />
+        </span>
+      )}
+    </motion.div>
+  );
 }
 
-/** The box that scrolls the names: the game's column on a phone held sideways, the page otherwise. */
-function scrollerOf(el: HTMLElement): Element {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const y = getComputedStyle(p).overflowY;
-    if ((y === "auto" || y === "scroll") && p.scrollHeight > p.clientHeight) return p;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
+/* ---------- 3·2·1 ---------- */
 
-/** 3·2·1: each beat, and the last word held a little longer (game choreography, not a token). */
-const COUNT_BEAT = 650;
-const COUNT_GO = 800;
+/** Each beat, and the last word held a little longer (game choreography, not a token). */
+const COUNT_BEAT = 620;
+const COUNT_GO = 760;
 
 /**
- * 3·2·1 before anyone answers: on the last beat everyone drinks (or points) at once, so nobody can
- * wait to see the others first. A tap anywhere skips to the names.
+ * 数到三: the glove counts it down for the whole table, and on the last beat everyone drinks (or
+ * points) at once, so nobody can wait to see the others first. A tap anywhere skips it.
  */
-function Countdown({ last, sound, still, onDone }: { last: string; sound: boolean; still: boolean; onDone: () => void }) {
+function Countdown({ go, toy, sound, still, onDone }: { go: string; toy: string; sound: boolean; still: boolean; onDone: () => void }) {
   const [beat, setBeat] = useState(3);
-  const finished = useRef(false);
   const done = useRef(onDone);
   done.current = onDone;
+  const finished = useRef(false);
   const finish = () => {
     if (finished.current) return;
     finished.current = true;
@@ -86,361 +230,546 @@ function Countdown({ last, sound, still, onDone }: { last: string; sound: boolea
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [beat, sound]);
   return (
-    <button type="button" className="pd-count" onClick={finish} aria-label={last}>
-      <AnimatePresence mode="popLayout" initial={false}>
+    <motion.button type="button" className="pd-count" onClick={finish} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
+      <span className="ui-visually-hidden">{go}</span>
+      <AnimatePresence initial={false}>
         {beat >= 0 && (
           <motion.span
             key={beat}
-            className={`pd-count-n${beat === 0 ? " is-go" : ""}`}
+            className={`pd-count-beat${beat === 0 ? " is-go" : ""}`}
             aria-hidden="true"
-            initial={still ? { opacity: 0 } : { opacity: 0, scale: 1.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={still ? { opacity: 0 } : { opacity: 0, scale: 0.55 }}
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            initial={still ? { opacity: 0 } : { opacity: 0, scale: 0.5, rotate: beat % 2 ? 14 : -14, y: 60 }}
+            animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }}
+            exit={still ? { opacity: 0 } : { opacity: 0, scale: 1.35, transition: { duration: 0.16 } }}
+            transition={{ type: "spring", stiffness: 560, damping: 24 }}
           >
-            {beat > 0 ? beat : last}
+            <img src={art("hero", beat > 0 ? `count-${beat}` : toy)} alt="" width={640} height={640} draggable={false} />
+            <b>{beat > 0 ? beat : go}</b>
           </motion.span>
         )}
       </AnimatePresence>
-    </button>
+    </motion.button>
   );
 }
 
-/** Bottom-button taps (and swipes) closer together than this are one press (a quick double tap). */
-const TAP_GAP = 600;
-/** How far, or how fast, a card has to be thrown sideways to deal the next one. */
-const THROW_PX = 90;
-const THROW_SPEED = 600;
+/* ---------- the game ---------- */
 
-export function PromptDecks({ onBack }: { onBack: () => void }) {
-  return (
-    <Resume<Kept> game="prompts" version={3}>
-      {(saved) => <PromptGame onBack={onBack} saved={saved} />}
-    </Resume>
-  );
-}
-
-/**
- * The card on top, thrown off sideways for the next one (`dir`: the side it leaves by). It takes
- * the ref AnimatePresence gives it: that is how a card on its way out leaves the layout at once,
- * so the next one turns over in its place, not under it.
- */
-function SwipeCard({ ref, can, still, onThrow, children }: { ref?: Ref<HTMLDivElement>; can: boolean; still: boolean; onThrow: (dir: number) => void; children: ReactNode }) {
-  const x = useMotionValue(0);
-  const rotate = useTransform(x, [-240, 0, 240], [-9, 0, 9]);
-  const [ms] = useState(() => ({ fling: tokenMs("--dur-emphasis") / 1000, fade: tokenMs("--dur-exit") / 1000 }));
-  return (
-    <motion.div
-      ref={ref}
-      className="pd-swipe"
-      style={{ x, rotate }}
-      drag={can ? "x" : false}
-      dragSnapToOrigin
-      dragElastic={0.7}
-      onDragEnd={(_, info) => {
-        if (Math.abs(info.offset.x) < THROW_PX && Math.abs(info.velocity.x) < THROW_SPEED) return;
-        onThrow((info.offset.x || info.velocity.x) > 0 ? 1 : -1);
-      }}
-      variants={{
-        gone: (dir: number) =>
-          still ? { opacity: 0, transition: { duration: ms.fade } } : { x: dir * 440, rotate: dir * 14, opacity: 0, transition: { duration: ms.fling, ease: [0.16, 1, 0.3, 1] } },
-      }}
-      exit="gone"
-    >
-      {children}
-    </motion.div>
-  );
-}
+/** Taps on the main button closer together than this are one press (a quick double tap). */
+const TAP_GAP = 320;
+/** How many cards back a thrown one can be fetched. */
+const PAST = 12;
+/** A card in the air: what it looked like when it left. */
+type Gone = { d: Dealt; paid: Paid | null; mode: Mode; tally: Record<string, PromptsTally>; n: number };
 
 function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, ui, lang, sound } = useStore();
+  const { players, lang, sound, family } = useStore();
+  const zh = lang === "zh";
   const still = useReducedMotion() ?? false;
-  const [first] = useState(() => {
-    const piles = piled(saved);
-    // The stamp already counted its penalty: perform its pending draw once on return (unless it
-    // ended the game).
-    const pending = !!saved?.paid && !saved.out.length;
-    let at = saved?.at ?? null;
-    let who = saved?.who ?? null;
-    if (saved && pending) {
-      const ids = players.map((p) => p.id);
-      at = deal(piles[saved.mode], CARDS[saved.mode], saved.packs, shuffle, at, (i) => ids.length >= WHO_MIN || !hasWho(CARDS[saved.mode][i]));
-      who = hasWho(CARDS[saved.mode][at]) ? pickWho(ids, who) : null;
-      markSeen(saved.mode, CARDS[saved.mode][at]);
-    }
-    return { piles, at, pending, who };
-  });
-  const piles = useRef(first.piles);
-  const [mode, setMode] = useState<Mode>(saved?.mode ?? "never");
-  const [packs, setPacks] = useState<Cat[]>(saved?.packs?.length ? saved.packs : [...MILD]);
-  const [fingers, setFingers] = useState<Fingers>(saved?.fingers ?? 0);
-  const [at, setAt] = useState<number | null>(first.at);
-  const card = at === null ? null : (CARDS[mode][at] ?? null);
-  const [n, setN] = useState((saved?.n ?? 0) + (first.pending ? 1 : 0));
-  const [picking, setPicking] = useState(!saved?.paid && (saved?.picking ?? false));
-  const [guilty, setGuilty] = useState<string[]>(saved?.paid ? [] : (saved?.guilty ?? []));
-  const [lost, setLost] = useState<Record<string, number>>(saved?.lost ?? {});
-  const [out, setOut] = useState<string[]>(saved?.out ?? []);
-  const [tally, setTally] = useState<Record<string, PromptsTally>>(saved?.tally ?? {});
-  // who just folded a finger (their count jumps), and the side the last card left by
-  const [hot, setHot] = useState<string[]>([]);
-  const [who, setWho] = useState<string | null>(first.who);
-  const [counting, setCounting] = useState(false);
-  const burst = useRef<HTMLCanvasElement>(null);
-  const [dir, setDir] = useState(-1);
-  const penalty = usePenalty();
   const pen = usePenaltyText();
-  const left = leftIn(piles.current[mode], CARDS[mode], packs);
-  const spicy = packs.includes("spicy");
-  useKeepProgress<Kept>(
-    { mode, packs, fingers, at, n, picking, guilty, piles: { never: [...piles.current.never], likely: [...piles.current.likely] }, lost, out, tally, paid: !!penalty.call, who },
-    n > 0,
-  );
+  const penalty = usePenalty();
 
-  // picking: once the card has stepped back, every name should sit above the bottom buttons. On a
-  // big table or a short screen, scroll just enough to bring the last one up, and never so far that
-  // the line saying what to tap goes off the top.
-  const pickRef = useRef<HTMLDivElement>(null);
+  const [packs, setPacks] = useState<Cat[]>(saved?.packs.length ? saved.packs : [...MILD]);
+  const [fingers, setFingers] = useState<Fingers>(saved?.fingers ?? 0);
+  const [twists, setTwists] = useState(saved?.twists ?? true);
+  const ids = useMemo(() => players.map((p) => p.id), [players]);
+  const house: House = { packs, fingers, twists, players: ids };
+
+  const [own, setOwn] = useState<OwnPrompt[]>(readOwn);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const ai = usePromptsAi();
+  const [aiOpen, setAiOpen] = useState(false);
+
+  const [t, setT] = useState<Table>(() => {
+    if (saved) return saved.t.out.length && saved.t.up.kind === "card" ? crown(saved.t) : saved.t;
+    const mine = (m: Mode) => own.filter((c) => c.mode === m).map(ownCard).sort(() => Math.random() - 0.5);
+    return lay("never", house, { never: freshFirst("never", CARDS.never), likely: freshFirst("likely", CARDS.likely) }, { never: mine("never"), likely: mine("likely") });
+  });
+  // what the sounds, the stamp and the throws that come a moment later act on
+  const live = useRef(t);
+  live.current = t;
+  useKeepProgress<Kept>({ t, packs, fingers, twists }, t.n > 0);
+
+  // the tables before this one, newest last: a card thrown by mistake comes back as it was
+  const past = useRef<Table[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const remember = (was: Table) => {
+    past.current = [...past.current.slice(1 - PAST), was];
+    setCanUndo(true);
+  };
+  const forget = () => {
+    past.current = [];
+    setCanUndo(false);
+  };
+
+  const [gone, setGone] = useState<Gone[]>([]);
+  const [counting, setCounting] = useState(false);
+  const [calling, setCalling] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const deck = useRef<HTMLDivElement>(null);
+  const burst = useRef<HTMLCanvasElement>(null);
+  const [width, setWidth] = useState(340);
   useEffect(() => {
-    if (!picking) return;
-    const t = window.setTimeout(() => {
-      const el = pickRef.current;
-      const bar = el?.closest(".game-screen")?.querySelector(".game-foot");
-      if (!el || !bar) return;
-      const box = el.getBoundingClientRect();
-      const under = box.bottom + 8 - bar.getBoundingClientRect().top;
-      if (under <= 0) return;
-      const scroller = scrollerOf(el);
-      const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
-      const by = Math.min(under, box.top - top - 8);
-      if (by <= 0) return;
-      scroller.scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
-    }, 260);
-    return () => window.clearTimeout(t);
-  }, [picking, mode, still]);
+    const el = deck.current;
+    if (!el) return;
+    const see = new ResizeObserver(() => setWidth(el.offsetWidth || 340));
+    see.observe(el);
+    return () => see.disconnect();
+  }, []);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
+  const later = (ms: number, fn: () => void) => {
+    timers.current.push(window.setTimeout(fn, ms));
+  };
+  // the counting gloves are big: ask for them before the first count
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      for (const n of ["count-3", "count-2", "count-1", "cheers"]) new Image().src = art("hero", n);
+    }, 1200);
+    return () => window.clearTimeout(id);
+  }, []);
 
-  const draw = (side = -1) => {
-    const ids = players.map((p) => p.id);
-    // 点名卡 only with three or more players: the one named sits the card out
-    const next = deal(piles.current[mode], CARDS[mode], packs, shuffle, at, (i) => ids.length >= WHO_MIN || !hasWho(CARDS[mode][i]));
-    setWho(hasWho(CARDS[mode][next]) ? pickWho(ids, who) : null);
-    markSeen(mode, CARDS[mode][next]);
-    setDir(side);
-    setAt(next);
-    setN((k) => k + 1);
-    setPicking(false);
-    setGuilty([]);
-    setHot([]);
+  const places = useRef(new Map<number, Place>());
+  const place = (key: number): Place => {
+    let p = places.current.get(key);
+    if (!p) {
+      p = { x: motionValue(0), y: motionValue(0), o: motionValue(1) };
+      places.current.set(key, p);
+      for (const k of places.current.keys()) if (k < t.up.key - PAST - 4) places.current.delete(k);
+    }
+    return p;
+  };
+
+  const { up } = t;
+  const never = t.mode === "never";
+  const onCard = up.kind === "card";
+  const over = t.out.length > 0;
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? "";
+  const names = (list: readonly string[]) => list.map(nameOf).join(zh ? "、" : ", ");
+  /** Names inside a Chinese sentence: a Latin one gets a space each side. */
+  const inZh = (list: readonly string[]) => names(list).replace(/^(?=[\x21-\x7e])/, " ").replace(/(?<=[\x21-\x7e])$/, " ");
+  const people = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i) }));
+
+  /* ---------- what happens ---------- */
+
+  /** The card that's up leaves by one side; what's under it is up at once. */
+  const fly = (was: Table, dir: number, v: Speed) => {
+    const p = place(was.up.key);
+    const { key } = was.up;
+    const end = () => setGone((g) => g.filter((x) => x.d.key !== key));
+    setGone((g) => [{ d: was.up, paid: was.paid, mode: was.mode, tally: was.tally, n: was.n }, ...g.filter((x) => x.d.key !== key)]);
+    if (still) return void animate(p.o, 0, { duration: 0.15 }).then(end);
+    const speed = dir * Math.min(4200, Math.max(700, Math.abs(v.x)));
+    animate(p.y, p.y.get() + Math.max(-240, Math.min(240, v.y * 0.2)) + 30, { duration: 0.6, ease: [0.2, 0.7, 0.3, 1] });
+    animate(p.x, dir * (window.innerWidth / 2 + width * 0.8), { type: "spring", stiffness: 110, damping: 19, velocity: speed, restDelta: 30, restSpeed: 60 }).then(end);
+  };
+  const show = (now: Table) => {
+    setT(now);
+    if (now.up.kind === "card" && now.up.at !== null && now.up.card) markSeen(now.mode, now.up.card);
     if (sound) {
       sfx.cardSlide();
-      window.setTimeout(() => sfx.flip(), 140);
+      if (now.up.kind === "titles") later(140, () => sfx.crown());
+      else if (now.up.twist) later(160, () => sfx.rimshot(0.7));
+      else later(110, () => sfx.flip());
     }
-    haptic(8);
+    haptic(now.up.twist ? [10, 40, 14] : 8);
+    if (now.up.kind === "titles" && !still) later(260, () => confetti(burst.current, { x: 0.72, y: 0.24, count: 110, spread: 110, power: 13 }));
   };
 
-  const clear = () => {
-    setAt(null);
-    setWho(null);
-    setCounting(false);
-    setPicking(false);
-    setGuilty([]);
-    setHot([]);
+  /** Whoever was tapped has it stamped on the card, and in their hand. */
+  const stamp = (now: Table) => {
+    const paid = now.paid;
+    if (!paid) return;
+    const big = paid.kind !== "some";
+    haptic(big ? [24, 40, 24, 40, 50] : [16, 30, 26]);
+    if (sound) {
+      sfx.stamp(big ? 1 : 0.8);
+      if (!pen.isCustom) later(170, () => sfx.gulps(Math.min(5, paid.who.length * paid.times + 1), 0.8));
+      if (paid.kind === "all") later(280, () => sfx.cheer(1.8));
+      if (paid.kind === "only") later(420, () => sfx.reveal());
+    }
+    if (paid.kind === "all" && !still) confetti(burst.current, { x: 0.5, y: 0.32, count: 190, spread: 120, power: 18 });
+    if (!still) animate(place(now.up.key).y, 0, { type: "spring", stiffness: 620, damping: 13, velocity: big ? 900 : 560 });
   };
+
+  /** 喝: they drink, and the card stays up while they tell it. */
+  const drink = () => {
+    const was = live.current;
+    const now = pay(was, house);
+    if (now === was) return;
+    remember(was);
+    setT(now);
+    stamp(now);
+    const note = was.up.card ? sayOf(was.mode, was.up.card, lang, was.up.who ? nameOf(was.up.who) : "") : undefined;
+    const end = () => {
+      if (!now.out.length) return;
+      forget();
+      const last = live.current;
+      fly(last, -1, { x: -FLICK.x, y: FLICK.y });
+      show(crown(last));
+    };
+    // the last finger: the whole screen says so, then the gold card
+    const last = () => {
+      // (the stamp came off again in the meantime)
+      if (!live.current.out.length) return;
+      penalty.show({ who: now.out.map(nameOf), kind: "full", note: zh ? `${fingers} 根手指都弯下去了，这局结束` : `All ${fingers} fingers down. Game over.` }, end);
+    };
+    const rest = now.paid!.who.filter((id) => !now.out.includes(id));
+    // a table with a penalty of its own has to read what it is
+    if (pen.isCustom && rest.length)
+      penalty.show({ who: now.paid!.kind === "all" && !was.up.who ? [] : rest.map(nameOf), kind: now.paid!.times > 1 ? "two" : now.paid!.kind === "all" && !was.up.who ? "everyone" : "sip", note }, now.out.length ? () => later(400, last) : undefined);
+    else if (now.out.length) later(900, last);
+  };
+
+  /** The next card, thrown or by the button. Whoever was tapped drinks to this one on the way. */
+  const toss = (dir = -1, v: Speed = { x: dir * FLICK.x, y: FLICK.y }) => {
+    const was = live.current;
+    if (over && was.up.kind !== "titles") return;
+    if (over) return restart(dir, v);
+    let now = was;
+    if (was.picked.length && !was.paid) {
+      now = pay(was, house);
+      // the only one, or everyone: worth stopping for. So is the end of the game, and a penalty to read
+      if (now.paid && (now.paid.kind !== "some" || now.out.length || pen.isCustom)) {
+        home(place(was.up.key), v);
+        return drink();
+      }
+      stamp(now);
+    }
+    if (!was.paid && was.up.kind !== "cover") remember(was);
+    fly(now, dir, v);
+    show(turn(now, house));
+  };
+  const restart = (dir = -1, v: Speed = { x: dir * FLICK.x, y: FLICK.y }) => {
+    forget();
+    track("again", "prompts", "one");
+    fly(live.current, dir, v);
+    show(again(live.current, house));
+  };
+
+  /** The stamp comes off, or the last card comes back from the side it left by. */
+  const undo = () => {
+    const was = past.current.at(-1);
+    if (!was) return;
+    past.current = past.current.slice(0, -1);
+    setCanUndo(past.current.length > 0);
+    if (was.up.key !== live.current.up.key) {
+      const { key } = was.up;
+      const p = place(key);
+      setGone((g) => g.filter((x) => x.d.key !== key));
+      // whatever goes back under it lies straight, however it left
+      const under = place(was.next.key);
+      if (was.next.key === live.current.up.key) home(under);
+      else {
+        under.x.jump(0);
+        under.y.jump(0);
+        under.o.jump(1);
+        setGone((g) => g.filter((x) => x.d.key !== was.next.key));
+      }
+      if (still) {
+        p.x.jump(0);
+        p.y.jump(0);
+        animate(p.o, 1, { duration: 0.15 });
+      } else {
+        p.o.jump(1);
+        if (Math.abs(p.x.get()) < 1) p.x.jump(-window.innerWidth / 2 - width * 0.8);
+        animate(p.x, 0, { type: "spring", stiffness: 190, damping: 23 });
+        animate(p.y, 0, { type: "spring", stiffness: 190, damping: 23 });
+      }
+    }
+    setT(was);
+    if (sound) sfx.lift();
+    haptic(10);
+  };
+
+  const onTap = (id: string) => {
+    const was = live.current;
+    // after the stamp a face can still go in or out: the card is counted again from before it
+    if (was.paid) {
+      const before = past.current.at(-1);
+      if (!before || before.up.key !== was.up.key || was.out.length) return;
+      const picked = tap({ ...before, picked: was.paid.who }, id);
+      const now = pay(picked, house);
+      setT(now);
+      if (now.paid) stamp(now);
+      else {
+        past.current = past.current.slice(0, -1);
+        setCanUndo(past.current.length > 0);
+        haptic(8);
+      }
+      return;
+    }
+    const now = tap(was, id);
+    if (now === was) return;
+    setT(now);
+    const more = now.picked.length > was.picked.length;
+    if (sound) {
+      if (more) sfx.pluck(4 + now.picked.length, 0.9);
+      else sfx.woodblock(0.8, 0.5);
+    }
+    haptic(more ? 12 : 6);
+  };
+  /** A tap on the card itself: the cover and the gold one go; one to read leans over to show it can. */
+  const touch = () => {
+    if (!onCard) return toss();
+    if (!still) animate(place(up.key).x, 0, { type: "spring", stiffness: 260, damping: 13, velocity: -420 });
+  };
+
+  /* ---------- how it's played ---------- */
+
+  const change = (next: Partial<House>, base = t) => setT(fit(base, { ...house, ...next }));
   const switchMode = (m: Mode) => {
-    if (m === mode) return;
-    setMode(m);
-    clear();
+    if (m === t.mode) return;
+    forget();
+    fly(t, -1, { x: -FLICK.x, y: FLICK.y });
+    setT(swap(t, m, house));
   };
   // the card that's up stays; the next one comes from the new 分类
-  const togglePack = (c: Cat) => setPacks((p) => toggled(p, c));
+  const togglePack = (c: Cat) => {
+    const p = toggled(packs, c);
+    setPacks(p);
+    change({ packs: p });
+  };
   // a new count starts a new game: everyone's fingers come back up
   const switchFingers = (f: Fingers) => {
     if (f === fingers) return;
     setFingers(f);
-    setLost({});
-    setOut([]);
-    setHot([]);
+    forget();
+    if (over) {
+      fly(t, -1, { x: -FLICK.x, y: FLICK.y });
+      show(again(t, { ...house, fingers: f }));
+    } else change({ fingers: f }, { ...t, lost: {}, out: [] });
   };
-  const again = () => {
-    setLost({});
-    setOut([]);
-    draw();
+  const switchTwists = (on: boolean) => {
+    setTwists(on);
+    change({ twists: on });
   };
-  // the deck face down deals the next card, or starts the next game once this one is over
-  const dealNext = () => (out.length ? again() : draw());
 
-  const nameOf = (ids: string[]) => players.filter((p) => ids.includes(p.id)).map((p) => p.name);
-  const whoName = who ? (players.find((p) => p.id === who)?.name ?? "") : "";
+  // 自己出题: on this phone for good, and in tonight's deck right away
+  const keepOwn = (list: OwnPrompt[]) => {
+    setOwn(list);
+    writeOwn(list);
+  };
+  const addOwn = (mode: Mode, text: string) => {
+    if (own.some((c) => c.mode === mode && c.text === text)) return;
+    const c: OwnPrompt = { id: `${Date.now().toString(36)}${own.length}`, mode, text };
+    keepOwn([...own, c]);
+    setT(slip(live.current, "own", mode, [ownCard(c)], house));
+  };
+  const removeOwn = (id: string) => {
+    const c = own.find((x) => x.id === id);
+    if (!c) return;
+    keepOwn(own.filter((x) => x.id !== id));
+    setT(tear(live.current, c.mode, c.text, house));
+  };
+  // AI 出题: for the game that's on, and next up
+  const askAi = async (theme: string) => {
+    const { mode } = live.current;
+    const cards = await ai.deal({ game: mode, spicy: packs.includes("spicy"), family, theme, players: Math.min(15, Math.max(1, players.length)) });
+    if (!cards) return;
+    setT(slip(live.current, "ai", mode, cards, house));
+    if (sound) sfx.shuffle();
+    haptic([10, 40, 14]);
+    setAiOpen(false);
+  };
+  const waiting = t.ai[t.mode].length + (t.next.from === "ai" ? 1 : 0);
+  /** Not one to play: it goes, nobody drinks, and we hear about it. */
+  const flag = () => {
+    if (!up.card || up.from !== "ai") return;
+    ai.report(up.card);
+    const was = { ...live.current, picked: [] };
+    fly(was, -1, { x: -FLICK.x, y: FLICK.y });
+    show(turn(was, house));
+  };
 
-  // 颁奖: once the stamp for the last finger has gone, the titles come up with a fanfare
-  const crowned = useRef(false);
-  useEffect(() => {
-    if (!out.length) {
-      crowned.current = false;
-      return;
+  const share = async () => {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const { shareRecap } = await import("./recapPoster");
+      const scores = players.map((p) => ({ name: p.name, count: t.drinks[p.id] ?? 0 })).sort((a, b) => b.count - a.count);
+      if (await shareRecap("prompts", lang, scores, pen.isCustom)) track("share", "prompts", "one");
+    } catch {
+      /* closed, or no way to share here: nothing lost */
+    } finally {
+      setSharing(false);
     }
-    if (penalty.call || crowned.current) return;
-    crowned.current = true;
-    if (sound) sfx.crown();
-    if (!still) confetti(burst.current, { x: 0.5, y: 0.22, count: 140, spread: 100, power: 16 });
-  }, [out.length, penalty.call, sound, still]);
-  const toggle = (id: string) => setGuilty((g) => (g.includes(id) ? g.filter((x) => x !== id) : [...g, id]));
-
-  // the stamp: a sip for each who has (or the most pointed-at), the whole table when everyone has;
-  // with 数手指 each folds a finger, and whoever folds their last one finishes their drink after
-  // the others' stamp, which ends this game
-  const stamp = () => {
-    if (!card) return;
-    const ids = players.filter((p) => guilty.includes(p.id) && p.id !== who).map((p) => p.id);
-    if (!ids.length) return;
-    const never = mode === "never";
-    // (the player a 点名卡 names sits it out)
-    const playing = players.length - (who ? 1 : 0);
-    const solo = never && ids.length === 1 && playing >= 3;
-    const all = never && ids.length === playing && playing >= 3;
-    if (all && !still) confetti(burst.current, { x: 0.5, y: 0.3, count: 180, spread: 120, power: 18 });
-    let next = counted(tally, ids, never ? "y" : "v");
-    if (solo) next = counted(next, ids, "o");
-    let gone: string[] = [];
-    if (fingers) {
-      const folded = fold(lost, ids, fingers);
-      gone = folded.out;
-      setLost(folded.lost);
-      setHot(ids);
-      if (gone.length) {
-        next = counted(next, gone, "x");
-        setOut(gone);
-      }
-    }
-    setTally(next);
-    const zh = lang === "zh";
-    const say = sayOf(mode, card, lang, whoName);
-    const story = solo ? (zh ? `只有 ${nameOf(ids)[0]} 做过，讲讲吧` : `Only ${nameOf(ids)[0]} has. Story time.`) : "";
-    const note = all ? (zh ? `全员沦陷：${say}` : `Everyone has: ${say}`) : story ? `${say}${zh ? "。" : ". "}${story}` : say;
-    const then = () => {
-      if (!gone.length) return draw();
-      // the game is over: the card stays up, the names go
-      setPicking(false);
-      setGuilty([]);
-    };
-    const last = () => penalty.show({ who: nameOf(gone), kind: "full", note: zh ? `${fingers} 根手指都弯下去了，这局结束` : `All ${fingers} fingers down. Game over.` }, then);
-    const rest = ids.filter((id) => !gone.includes(id));
-    if (!rest.length) return last();
-    // the second stamp waits for the first to go, so a quick double tap on Continue can't skip it
-    penalty.show(
-      all && !gone.length && !who ? { who: [], kind: "everyone", note } : { who: nameOf(rest), kind: "sip", note },
-      gone.length ? () => window.setTimeout(last, 400) : then,
-    );
   };
 
-  // the bottom buttons change under the finger (谁做过 becomes 没人做过, 指完了 becomes 再指一次, 下一张
-  // stays 下一张): a quick double tap is one press, or its second half would skip the card nobody
-  // has answered yet. A thrown card counts as a press too.
+  /* ---------- what it says ---------- */
+
+  const { paid } = t;
+  const sip = paid && paid.times > 1 ? pen.line({ zh: "喝两口", en: "two sips" }, { zh: "罚两次", en: "the penalty twice" }) : pen.line({ zh: "喝一口", en: "a sip" }, { zh: "受罚", en: "the penalty" });
+  const ask = (): string => {
+    if (up.kind === "cover") return zh ? "左右滑，或者点开始" : "Swipe it away, or tap Start";
+    if (up.kind === "titles") return over ? (zh ? `${inZh(t.out)}的手指先弯完，这局结束`.trim() : `${names(t.out)} ran out of fingers. Game over.`) : zh ? "滑走，接着玩" : "Swipe it away to play on";
+    if (paid) {
+      const who = paid.who;
+      if (paid.kind === "all") return up.twist === "flip" ? (zh ? "没有一个人做过，一起来" : "Not one of you. All together now") : pen.line({ zh: "全员沦陷，一起举杯", en: "Every one of you. Raise your glasses" }, { zh: "全员沦陷，一起受罚", en: "Every one of you. Everyone pays" });
+      if (paid.kind === "only") return up.twist === "flip" ? (zh ? `只有${inZh(who)}没做过？` : `Only ${names(who)} hasn't?`) : zh ? `只有${inZh(who)}做过，讲讲吧` : `Only ${names(who)} has. Story time`;
+      const list = who.length <= 3 ? names(who) : zh ? `${who.length} 个人` : `${who.length} of you`;
+      if (!never && who.length === 1) return zh ? `就是${inZh(who)}了，${sip}` : `It's ${list}: ${sip}`;
+      return zh ? (who.length <= 3 ? `${inZh(who)}${sip}`.trim() : `${list}${sip}`) : `${list}: ${sip}${who.length > 1 ? " each" : ""}`;
+    }
+    if (!never) return up.twist === "flip" ? (zh ? "数到三，指最不可能的，再点 TA" : "On three, point at the least likely, then tap them") : zh ? "数到三一起指，再点被指最多的" : "Point on three, then tap whoever got the most";
+    if (up.twist === "flip") return zh ? "没做过的，点自己的脸" : "If you haven't, tap your face";
+    if (up.twist === "pair") return zh ? "做过的点自己，再拉一个人" : "If you have, tap your face and one more";
+    return zh ? "做过的，点自己的脸" : "If you have, tap your face";
+  };
+
+  // the main button: a quick double tap is one press, or its second half would skip a card nobody has read
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
-  const settle = (fn: () => void) => () => {
+  const once = (fn: () => void) => () => {
     const now = performance.now();
     if (now - lastTap.current < TAP_GAP) return;
     lastTap.current = now;
     fn();
   };
-  const thrown = (side: number) => settle(() => draw(side))();
-
-  const zh = lang === "zh";
-  const actions = out.length ? (
-    <button type="button" className="btn btn-lg btn-primary" onClick={settle(again)}>
-      {zh ? "再来一局" : "Play again"}
-    </button>
-  ) : picking ? (
-    <>
-      {mode === "never" ? (
-        <button type="button" className="btn btn-lg btn-ghost" onClick={settle(() => draw())}>
-          {zh ? "没人做过" : "Nobody has"}
-        </button>
-      ) : (
-        // pointed too soon, or the tie is settled by pointing again: back to the card
-        <button
-          type="button"
-          className="btn btn-lg btn-ghost"
-          onClick={settle(() => {
-            setPicking(false);
-            setGuilty([]);
-          })}
-        >
-          {zh ? "再指一次" : "Point again"}
-        </button>
-      )}
-      <button type="button" className="btn btn-lg btn-penalty" disabled={guilty.length === 0} onClick={settle(stamp)}>
-        {pen.isCustom ? ui("takePenalty") : ui("drink")}
+  const chosen = t.picked;
+  const double = up.twist === "double";
+  const main =
+    onCard && chosen.length && !paid ? (
+      <button key="main" type="button" className="btn btn-lg btn-penalty pd-main" onClick={once(drink)}>
+        <span className="pd-main-do">{pen.line({ zh: double ? "喝两口" : "喝", en: double ? "Two sips" : "Drink" }, { zh: double ? "罚两次" : "受罚", en: "Penalty" })}</span>
+        <span className="pd-main-who">{chosen.length === 1 ? nameOf(chosen[0]) : zh ? `${chosen.length} 个人` : chosen.length}</span>
       </button>
-    </>
-  ) : (
-    <>
-      {card && (
-        <button type="button" className="btn btn-lg btn-penalty" onClick={settle(() => setCounting(true))}>
-          {mode === "likely" ? (zh ? "数到三" : "Count to three") : zh ? "谁做过" : "Who has?"}
-        </button>
-      )}
-      <button type="button" className="btn btn-lg btn-primary" onClick={settle(() => draw())}>
-        {card ? (zh ? "下一张" : "Next card") : zh ? "抽一张" : "Draw a card"}
+    ) : (
+      <button key="main" type="button" className={`btn btn-lg pd-main ${!never && onCard && !paid ? "btn-ghost" : "btn-primary"}`} onClick={once(() => toss())}>
+        {up.kind === "cover" ? (zh ? "开始" : "Start") : up.kind === "titles" ? (over ? (zh ? "再来一局" : "Play again") : zh ? "接着玩" : "Play on") : zh ? "下一张" : "Next card"}
       </button>
+    );
+  const side = up.kind === "titles" ? "share" : onCard && !paid ? "count" : null;
+  const actions = (
+    <>
+      <span className={`pd-aside${side ? "" : " is-away"}`} inert={!side}>
+        {side === "share" ? (
+          <button type="button" className="btn btn-lg btn-ghost" onClick={share} disabled={sharing}>
+            <Share2 size={20} aria-hidden="true" />
+            {zh ? "分享" : "Share"}
+          </button>
+        ) : (
+          <button type="button" className={`btn btn-lg ${never || chosen.length ? "btn-ghost" : "btn-primary"}`} onClick={() => setCounting(true)}>
+            <img src={art("thumb", "count-3")} alt="" width={288} height={288} draggable={false} />
+            {zh ? "数到三" : "Count to 3"}
+          </button>
+        )}
+      </span>
+      {main}
     </>
   );
+
+  const setup = {
+    says: [
+      never ? (zh ? "我从来没有" : "Never have I ever") : zh ? "谁最有可能" : "Most likely to",
+      packs.includes("spicy") ? (zh ? "带辣" : "Spicy included") : packs.length === MILD.length ? (zh ? "不带辣" : "Nothing spicy") : zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`,
+      fingers > 0 && (zh ? `数 ${fingers} 根手指` : `${fingers} fingers`),
+    ],
+    children: (
+      <>
+        <Choice
+          label={zh ? "玩法" : "Way to play"}
+          value={t.mode}
+          onPick={switchMode}
+          note={
+            never
+              ? pen.line({ zh: "念出来，做过的人喝", en: "Read it out. Anyone who has, drinks" }, { zh: "念出来，做过的人受罚", en: "Read it out. Anyone who has takes the penalty" })
+              : pen.line({ zh: "念出来，数到三一起指人，被指最多的喝", en: "Read it out, point on three. The most pointed-at drinks" }, { zh: "念出来，数到三一起指人，被指最多的受罚", en: "Read it out, point on three. The most pointed-at takes the penalty" })
+          }
+          options={[
+            { value: "never", label: zh ? "我从来没有" : "Never have I ever" },
+            { value: "likely", label: zh ? "谁最有可能" : "Most likely to" },
+          ]}
+        />
+        <section className="set-item">
+          <h3 className="set-label">{zh ? "抽哪些题" : "Which cards"}</h3>
+          <CatTiles packs={packs} onToggle={togglePack} own={own.length} onWrite={() => setOwnOpen(true)} />
+          {packs.includes("spicy") && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>}
+        </section>
+        {ai.status?.on && (
+          <div className="set-list">
+            <More
+              icon={<img className="pd-more-toy" src={art("thumb", "oracle")} alt="" width={288} height={288} draggable={false} />}
+              label={zh ? "AI 出题" : "AI cards"}
+              note={zh ? "说说今晚都是什么人，照着你们写 10 张" : "Say who's here and it writes ten about you"}
+              count={waiting}
+              onOpen={() => {
+                ai.clear();
+                ai.refresh();
+                setAiOpen(true);
+              }}
+            />
+          </div>
+        )}
+        <Choice
+          label={zh ? "数手指" : "Fingers"}
+          value={fingers}
+          onPick={switchFingers}
+          note={pen.line(
+            { zh: "喝一次弯一根，谁先弯完谁喝一杯，这局结束", en: "Fold one each time you drink. The first to run out finishes their drink and the game is over" },
+            { zh: "罚一次弯一根，谁先弯完谁受大罚，这局结束", en: "Fold one for each penalty. The first to run out takes the big one and the game is over" },
+          )}
+          options={FINGERS.map((f) => ({ value: f, label: f === 0 ? (zh ? "不数" : "Off") : zh ? `${f} 根` : f }))}
+        />
+        <Toggle
+          label={zh ? "加料卡" : "Twists"}
+          note={fingers ? (zh ? "数手指的时候不出" : "Not while counting fingers") : zh ? "偶尔来一张双倍、反转或者连坐" : "Now and then a card comes doubled, flipped, or takes someone with you"}
+          on={twists && !fingers}
+          disabled={!!fingers}
+          onChange={switchTwists}
+        />
+      </>
+    ),
+  };
 
   const rules = (
     <p>
       {pen.line(
         {
-          zh: "我从来没有：念出卡片，做过这件事的人都喝；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的喝，平手就一起喝。把卡片往左或往右滑，也能换下一张。点「谁做过」或「数到三」会先倒数，最后一下大家同时喝、同时指，谁也别看别人。有的卡会点到在座某人的名字，被点到的人这张不用答，也不能被选。抽牌按钮上面那一行里可以换玩法和分类，辣是大胆的成人题，选上才会出。那里还能数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。",
-          en: "Never Have I Ever: read the card. Anyone who has done it drinks; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at drinks. On a tie, they all drink. Swipe the card left or right for the next one. Who has? and Count to three start a countdown: on the last beat everyone drinks or points at once, no peeking at the others. Some cards name someone at the table; they sit that card out and can't be picked. The line above the draw button changes the game and its categories; Spicy is the bold, adults-only one, dealt only when it's on. Fingers, in the same place: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over.",
+          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，喝一口；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 喝，平手就一起喝。点「喝」盖章，或者直接把卡甩走，点了脸的人照样算喝。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡会改喝法：双倍喝两口，反转是没做过的喝，连坐是做过的再拉一个人陪喝。最下面那一行里可以换玩法和分类，辣是大胆的成人题，选上才会出。那里还能数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。",
+          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and drinks; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They drink; on a tie, they all do. Tap Drink to stamp it, or just throw the card away: whoever is tapped drinks either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist: double is two sips, flipped means whoever hasn't drinks, and take one with you means whoever has picks someone to drink too. The line at the bottom changes the game and its categories; Spicy is the bold, adults-only one, dealt only when it's on. Fingers, in the same place: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over.",
         },
         {
-          zh: "我从来没有：念出卡片，做过这件事的人都受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的受罚，平手就一起罚。把卡片往左或往右滑，也能换下一张。点「谁做过」或「数到三」会先倒数，最后一下大家同时举手、同时指，谁也别看别人。有的卡会点到在座某人的名字，被点到的人这张不用答，也不能被选。抽牌按钮上面那一行里可以换玩法和分类，辣是大胆的成人题，选上才会出。那里还能数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。",
-          en: "Never Have I Ever: read the card. Anyone who has done it takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at takes the penalty. On a tie, they all do. Swipe the card left or right for the next one. Who has? and Count to three start a countdown: on the last beat everyone raises a hand or points at once, no peeking at the others. Some cards name someone at the table; they sit that card out and can't be picked. The line above the draw button changes the game and its categories; Spicy is the bold, adults-only one, dealt only when it's on. Fingers, in the same place: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over.",
+          zh: "我从来没有：念出卡片，做过这件事的人点一下自己的脸，受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，点一下被指最多的，TA 受罚，平手就一起罚。点「受罚」盖章，或者直接把卡甩走，点了脸的人照样算。甩错了、点错了，点左边的返回箭头。有的卡会点到在座某人的名字，被点到的人这张不用答。加料卡会改罚法：双倍罚两次，反转是没做过的受罚，连坐是做过的再拉一个人陪罚。最下面那一行里可以换玩法和分类，辣是大胆的成人题，选上才会出。那里还能数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。",
+          en: "Never Have I Ever: read the card. Anyone who has done it taps their face and takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, point on three, and tap whoever got the most fingers. They take the penalty; on a tie, they all do. Tap Penalty to stamp it, or just throw the card away: whoever is tapped pays either way. Thrown by mistake? The arrow on the left brings it back. Some cards name someone at the table; they sit that one out. Now and then a card has a twist: double is twice the penalty, flipped means whoever hasn't pays, and take one with you means whoever has picks someone to pay too. The line at the bottom changes the game and its categories; Spicy is the bold, adults-only one, dealt only when it's on. Fingers, in the same place: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over.",
         },
       )}
     </p>
   );
 
-  // what the deck is, whenever nobody is being picked: the card that's up stays, the next one follows it
-  const setup =
-    picking || out.length
-      ? undefined
-      : {
-          says: [
-            mode === "never" ? (zh ? "我从来没有" : "Never have I ever") : zh ? "谁最有可能" : "Most likely to",
-            spicy ? (zh ? "带辣" : "Spicy included") : packs.length === MILD.length ? (zh ? "不带辣" : "Nothing spicy") : zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`,
-            fingers > 0 && (zh ? `数 ${fingers} 根手指` : `${fingers} fingers`),
-          ],
-          children: (
-            <>
-              <Choice
-                label={zh ? "玩法" : "Way to play"}
-                value={mode}
-                onPick={switchMode}
-                note={mode === "never" ? pen.line({ zh: "念出来，做过的人喝", en: "Read it out. Anyone who has, drinks" }, { zh: "念出来，做过的人受罚", en: "Read it out. Anyone who has takes the penalty" }) : pen.line({ zh: "念出来，数到三一起指人，被指最多的喝", en: "Read it out, point on three. The most pointed-at drinks" }, { zh: "念出来，数到三一起指人，被指最多的受罚", en: "Read it out, point on three. The most pointed-at takes the penalty" })}
-                options={[
-                  { value: "never", label: zh ? "我从来没有" : "Never have I ever" },
-                  { value: "likely", label: zh ? "谁最有可能" : "Most likely to" },
-                ]}
-              />
-              <section className="set-item">
-                <h3 className="set-label">{zh ? "抽哪些题" : "Which cards"}</h3>
-                <CatChips packs={packs} onToggle={togglePack} />
-                {spicy && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>}
-              </section>
-              <Choice
-                label={zh ? "数手指" : "Fingers"}
-                value={fingers}
-                onPick={switchFingers}
-                note={pen.line(
-                  { zh: "喝一次弯一根，谁先弯完谁喝一杯，这局结束", en: "Fold one each time you drink. The first to run out finishes their drink and the game is over" },
-                  { zh: "罚一次弯一根，谁先弯完谁受大罚，这局结束", en: "Fold one for each penalty. The first to run out takes the big one and the game is over" },
-                )}
-                options={FINGERS.map((f) => ({ value: f, label: f === 0 ? (zh ? "不数" : "Off") : zh ? `${f} 根` : f }))}
-              />
-            </>
-          ),
-        };
+  /* ---------- the stack: the next card, the one that's up, and whatever is still in the air ---------- */
+
+  const words = (p: Paid, mode: Mode) =>
+    p.kind === "all" ? (zh ? "全员沦陷" : "Everyone!") : p.kind === "only" ? (zh ? "就你！" : "Just you!") : mode === "likely" && p.who.length === 1 ? (zh ? "就是你！" : "It's you!") : pen.line({ zh: p.times > 1 ? "两口！" : "喝！", en: p.times > 1 ? "Two sips!" : "Drink!" }, { zh: "罚！", en: "Pay up!" });
+  const face = (g: Gone, toy: MotionStyle) => {
+    if (g.d.kind === "cover")
+      return (
+        <CoverCard
+          mode={g.mode}
+          lang={lang}
+          toyStyle={toy}
+          how={
+            g.mode === "never"
+              ? pen.line({ zh: "念出来，做过的人点自己的脸，喝一口", en: "Read it out. Done it? Tap your face and drink." }, { zh: "念出来，做过的人点自己的脸，受罚", en: "Read it out. Done it? Tap your face and pay." })
+              : pen.line({ zh: "念出来，数到三一起指，被指最多的喝一口", en: "Read it out, point on three. The most pointed-at drinks." }, { zh: "念出来，数到三一起指，被指最多的受罚", en: "Read it out, point on three. The most pointed-at pays." })
+          }
+        />
+      );
+    if (g.d.kind === "titles") return <TitlesCard lang={lang} toyStyle={toy} people={people} tally={g.tally} head={over && g.d.key === up.key ? (zh ? `${inZh(t.out)}输了`.trim() : `${names(t.out)} lost`) : zh ? `玩了 ${g.n} 张` : `${g.n} cards in`} />;
+    if (!g.d.card) return null;
+    return (
+      <PromptCard mode={g.mode} card={g.d.card} lang={lang} name={g.d.who ? nameOf(g.d.who) : ""} from={g.d.from} twist={g.d.twist} toyStyle={toy}>
+        {g.paid && (
+          <Stamp key={words(g.paid, g.mode)} still={still}>
+            {words(g.paid, g.mode)}
+          </Stamp>
+        )}
+      </PromptCard>
+    );
+  };
+  const stack: { role: "up" | "next" | "gone"; g: Gone }[] = [
+    { role: "next", g: { d: t.next, paid: null, mode: t.mode, tally: t.tally, n: t.n } },
+    { role: "up", g: { d: up, paid, mode: t.mode, tally: t.tally, n: t.n } },
+    ...gone.filter((g) => g.d.key !== up.key && g.d.key !== t.next.key).map((g) => ({ role: "gone" as const, g })),
+  ];
 
   return (
     <GameShell
@@ -449,77 +778,83 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       onBack={onBack}
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
-      status={n > 0 ? { kind: "round", current: n } : undefined}
-      // (数手指 has a row of its own, everyone's glove under the deck; so has 谁做过, the faces to tap)
-      roster={fingers > 0 || picking ? undefined : {}}
+      counts={Object.fromEntries(players.filter((p) => t.drinks[p.id]).map((p) => [p.name, t.drinks[p.id]]))}
+      status={t.n > 0 ? { kind: "round", current: t.n, label: { zh: "第 {n} 张", en: "Card {n}" } } : undefined}
       actions={actions}
       setup={setup}
-      recap={<PromptsRecap lang={lang} people={players} tally={tally} />}
+      recap={<PromptsRecap lang={lang} people={people} tally={t.tally} />}
     >
-      <div className={`deck-stage pd-stage${picking ? " is-picking" : ""}${fingers ? " has-hands" : ""}`}>
-        {out.length > 0 && <OutLine names={nameOf(out)} fingers={fingers} lang={lang} />}
-        {/* once the game is over the deck makes way: everyone's fingers and the titles are the news */}
-        {!out.length && (
-          <PromptDeck spicy={spicy} left={left} compact={picking}>
-            <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-              {card ? (
-                <SwipeCard key={n} can={!picking && !out.length && !penalty.call} still={still} onThrow={thrown}>
-                  <PromptCard mode={mode} card={card} lang={lang} name={whoName} />
-                </SwipeCard>
-              ) : (
-                <motion.div key={`down-${mode}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <PromptBack mode={mode} hint={zh ? "点一下抽一张，念出来" : "Tap to draw a card, then read it out"} onDraw={settle(dealNext)} />
-                </motion.div>
-              )}
-            </AnimatePresence>
+      <div className="pd-table">
+          <PromptDeck ref={deck}>
+            {stack.map(({ role, g }) => (
+              <Layer
+                key={g.d.key}
+                role={role}
+                place={place(g.d.key)}
+                above={place(g.d.key - 1)}
+                width={width}
+                fresh={t.n > 0 || g.d.key > 1}
+                can={role === "up" && !penalty.call && !counting}
+                still={still}
+                onThrow={toss}
+                onTouch={touch}
+              >
+                {(toy) => face(g, toy)}
+              </Layer>
+            ))}
           </PromptDeck>
-        )}
-        {/* how many are left matters when drawing, not while picking (the names need the room), and
-            with 数手指 everyone's fingers take its place */}
-        {!picking && !fingers && (
-          <p className="hint tabular pd-left" style={{ textAlign: "center" }}>
-            {ui("remaining", { n: left })}
-            {/* the first cards say they can be thrown aside */}
-            {card && !out.length && n <= 2 ? (zh ? " · 左右滑换下一张" : " · Swipe for the next one") : ""}
-          </p>
-        )}
-        {fingers > 0 && !picking && <Hands people={players.map((p, i) => ({ ...p, color: personColor(i) }))} fingers={fingers} lost={lost} lang={lang} hot={hot} />}
-        {out.length > 0 && !penalty.call && (
-          <section className="pd-awards" aria-label={zh ? "这局的称号" : "This game's titles"}>
-            <p className="pd-awards-title">{zh ? "这局的称号" : "This game's titles"}</p>
-            <PromptsRecap lang={lang} people={players} tally={tally} />
-          </section>
-        )}
-        <canvas ref={burst} className="pd-confetti" aria-hidden="true" />
-        {counting && (
-          <Countdown
-            last={mode === "likely" ? (zh ? "指！" : "Point!") : pen.line({ zh: "做过的喝！", en: "Drink if you have!" }, { zh: "做过的举手！", en: "Hands up if you have!" })}
-            sound={sound}
-            still={still}
-            onDone={() => {
-              setCounting(false);
-              setPicking(true);
-            }}
+        <div className="pd-side">
+          <div className="pd-ask">
+            <button type="button" className="pd-undo" onClick={undo} disabled={!canUndo} aria-label={paid ? (zh ? "点错了，收回这个章" : "Take the stamp back") : zh ? "拿回上一张" : "Bring the last card back"}>
+              <Undo2 size={22} aria-hidden="true" />
+            </button>
+            <p role="status" className={paid ? "is-said" : undefined}>
+              {ask()}
+            </p>
+            {onCard && up.from === "ai" && !paid && (
+              <button type="button" className="pd-undo" onClick={flag} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>
+                <Flag size={20} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <PromptPeople
+            people={people}
+            picked={paid ? paid.who : chosen}
+            named={up.who}
+            star={paid?.kind === "only" ? paid.who[0] : null}
+            drinks={t.drinks}
+            gain={paid?.times ?? 0}
+            fingers={fingers}
+            lost={t.lost}
+            custom={pen.isCustom}
+            calling={calling}
+            lang={lang}
+            onTap={onCard && !counting ? onTap : undefined}
           />
-        )}
-
-        <AnimatePresence mode="wait">
-          {picking && (
-            <motion.div key={mode} ref={pickRef} className="stack" style={{ gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <p className="hint" style={{ textAlign: "center" }}>
-                {mode === "never"
-                  ? zh
-                    ? "点一下做过的人，可以多选"
-                    : "Tap everyone who has. Pick as many as it takes."
-                  : zh
-                    ? "被指最多的是谁？平手就都点上"
-                    : "Who got the most fingers? On a tie, tap them all."}
-              </p>
-              <PlayerPicker players={players.filter((p) => p.id !== who)} selected={guilty} onPick={(p) => toggle(p.id)} />
-            </motion.div>
+        </div>
+        {/* a new card, for anyone who can't see it */}
+        <p className="ui-visually-hidden" aria-live="polite">
+          {onCard && up.card ? sayOf(t.mode, up.card, lang, up.who ? nameOf(up.who) : "") : ""}
+        </p>
+        <canvas ref={burst} className="pd-confetti" aria-hidden="true" />
+        <AnimatePresence>
+          {counting && (
+            <Countdown
+              go={!never ? (zh ? "指！" : "Point!") : pen.line({ zh: "做过的喝！", en: "Drink if you have!" }, { zh: "做过的举手！", en: "Hands up if you have!" })}
+              toy={!never ? "count-1" : pen.isCustom ? "prompts" : "cheers"}
+              sound={sound}
+              still={still}
+              onDone={() => {
+                setCounting(false);
+                setCalling(true);
+                later(1100, () => setCalling(false));
+              }}
+            />
           )}
         </AnimatePresence>
       </div>
+      <PromptOwn open={ownOpen} onClose={() => setOwnOpen(false)} lang={lang} sound={sound} mode={t.mode} list={own} onAdd={addOwn} onRemove={removeOwn} />
+      <PromptAi open={aiOpen} onClose={() => setAiOpen(false)} lang={lang} left={ai.status?.left ?? null} off={ai.off} busy={ai.busy} onDeal={askAi} />
     </GameShell>
   );
 }

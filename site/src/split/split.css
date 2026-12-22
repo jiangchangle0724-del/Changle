@@ -452,9 +452,12 @@
   overflow-x: clip;
   text-align: center;
 }
+/* (as big as the words and the buttons under it leave room for, so those are always in sight: a phone's
+   browser keeps up to a fifth of the screen for its bars. The first line is for a browser without svh.) */
 .split-show {
   position: relative;
-  width: min(100%, calc(var(--space-12) * 6.5));
+  width: min(100%, calc(var(--space-12) * 5));
+  width: min(100%, calc(var(--space-12) * 6.5), calc((100svh - var(--space-12) * 8.8) / 1.08));
   aspect-ratio: 1 / 1.08;
 }
 .split-show-one {
@@ -473,10 +476,11 @@
 .split-show-one.is-off {
   transform: translateX(-18%) scale(0.86) rotate(-4deg);
 }
+/* (a small phone's picture is narrower than 惠斯勒周末's English name, which broke in two over the ring) */
 .split-show-one > strong {
   position: absolute;
   inset-block-end: 0;
-  inset-inline: 0;
+  inset-inline: calc(-1 * var(--space-8));
   color: var(--color-text-2);
   font: 700 var(--text-md) / var(--leading-tight) var(--font-display);
 }
@@ -521,7 +525,9 @@
 .split-first-actions .ui-button-quiet {
   background: transparent;
 }
-.split-sample-band {
+/* a line and the one thing to do about it: over the example, and under the ledgers of a phone nobody is signed in on */
+.split-sample-band,
+.split-keep {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -534,7 +540,10 @@
   line-height: var(--leading);
   text-wrap: balance;
 }
-.split-sample-band .ui-button {
+.split-keep {
+  margin-block: var(--space-6) 0;
+}
+:is(.split-sample-band, .split-keep) .ui-button {
   flex-shrink: 0;
   max-width: 55%;
   padding-inline: var(--space-3);
@@ -543,15 +552,21 @@
 @media (max-height: 720px) {
   .split-first {
     gap: var(--space-4);
-    padding-block: var(--space-2);
+    padding-block: var(--space-2) var(--space-4);
   }
   .split-show {
-    width: min(76%, calc(var(--space-12) * 5));
+    width: min(76%, calc((100svh - var(--space-12) * 8.2) / 1.08));
+  }
+}
+/* (English says it in three lines at the larger size, and two at this one) */
+@media (max-height: 760px) {
+  .split-first h2:lang(en) {
+    font-size: var(--text-xl);
   }
 }
 @media (max-height: 600px) {
   .split-show {
-    width: min(58%, calc(var(--space-12) * 4));
+    width: min(58%, calc((100svh - var(--space-12) * 7.9) / 1.08));
   }
   .split-first h2 {
     font-size: var(--text-xl);
@@ -628,11 +643,6 @@
 .split-sync.is-loud {
   color: var(--color-text);
   font-weight: 700;
-}
-/* under a line that has a remedy one tap away (signing in again): the button, lined up with the words */
-.split-sync-act {
-  margin-top: var(--space-2);
-  padding-inline-start: calc(var(--text-md) + var(--space-2));
 }
 /* a change that didn't stick: which one, why, what to do, and one button to say it has been read */
 .split-lost {

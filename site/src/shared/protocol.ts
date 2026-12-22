@@ -380,21 +380,34 @@ export type PromptsView = {
   packs?: Cat[];
   phase: "draw" | "answer" | "reveal";
   reader: string;
+  /** who reads the next one: from the reveal, their one tap deals it (12-22) */
+  next?: string;
+  /** cards dealt this game, with the one that's out (12-22) */
+  n?: number;
   card: (T & { cat?: Cat }) | null;
+  /** the card that's out is one someone at the table wrote, or one the AI wrote for tonight; how many of those are still to come (12-22) */
+  own?: boolean;
+  ai?: boolean;
+  aiLeft?: number;
   /** 点名卡: the player the card names ({who} in its text); they sit it out */
   who?: string | null;
+  /** 加料卡 (12-22): two sips, or whoever hasn't (谁最有可能: the least likely); and whether they come at all */
+  twist?: "double" | "flip" | null;
+  twists?: boolean;
   endsAt: number;
   answered: string[];
   mine: boolean | string | null;
   /**
    * `only`: the one player who had done it, asked to tell the story (three or more answered);
    * `all`: every player had; `out`: who just folded their last finger (数手指), so the next card
-   * starts a new game.
+   * starts a new game; `drink`: who this one lands on (with 反转 not those who had).
    */
   result:
-    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[] })
+    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[]; drink?: string[] })
     | null;
   left: number;
+  /** the table's own cards waiting, per game, and how many of them this phone wrote (12-22) */
+  slips?: { never: number; likely: number; mine: number };
   /** 数手指: how many each player started with (0: not counting) and how many each has folded */
   fingers?: 0 | 5 | 10;
   lost?: Record<string, number>;
@@ -440,8 +453,8 @@ export type WheelView = {
   id: "wheel";
   turn: string;
   slices: WheelSliceView[];
-  /** fate: the disc has turned over to everyone's names, and a second spin picks one */
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate";
+  /** fate: the disc has turned over to everyone's names, and a second spin picks one. write: everyone is writing the next wheel, each on their own phone */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate" | "write";
   result: number | null;
   revealAt: number;
   /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
@@ -458,6 +471,14 @@ export type WheelView = {
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
   heat: 1 | 2;
+  /** 大家来写: how many slices each person puts in, how many are in from whom, this phone's own (nobody else's words are told), and which ready-made ones needn't be offered again */
+  write?: { each: number; in: Record<string, number>; mine: WheelSliceView[]; taken: string[] } | null;
+  /** the wheel on is one the table wrote: which one (it counts up), 0 when it isn't */
+  wrote?: number;
+  /** whose slice it landed on */
+  by?: string | null;
+  /** this phone may put a new slice in: one of theirs has come up, or they sat down after the writing */
+  due?: "hit" | "late" | null;
 };
 
 export type SuperView = {
