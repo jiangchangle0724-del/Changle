@@ -3,7 +3,10 @@ import type { Face } from "./faces";
 import type { Float } from "./float";
 import { BAR_R, POLE_X, barHeight, type Rig } from "./figure";
 import { SKIN, type Look } from "./looks";
-import { HAT, HEAD } from "./shapes";
+import type { Festive } from "../season";
+import type { Fireworks } from "./fireworks";
+import { pressed } from "./hats";
+import { CONE, HAT, HEAD } from "./shapes";
 import { LIMBO_ANGLES } from "../../../shared/engine/games/limbo";
 import { BAR_LEN, POLE_H } from "./stands";
 
@@ -20,8 +23,8 @@ type Spot = { x: number; y: number; d: number; k: number };
 export type Painter = {
   size(w: number, h: number, dpr: number): void;
   /** One person's picture, for this frame. */
-  person(rig: Rig, look: Look, face: Face, phone: boolean, scale: number, hat: boolean): void;
-  draw(o: { camera: THREE.PerspectiveCamera; t: number; horizon: number; gel: string; bar: THREE.Object3D; stands: THREE.Object3D; plinth: THREE.Object3D; plinthH: number; crown: THREE.Object3D; bits: THREE.InstancedMesh[]; tags: THREE.InstancedMesh; /** how tall a name is (pixels) */ line: number; rings: THREE.Vector4[]; mirror: boolean; still: boolean; float: Float; festive: boolean }): void;
+  person(rig: Rig, look: Look, face: Face, phone: boolean, scale: number, /** how far up their hat stands (0: they have none) */ hat: number): void;
+  draw(o: { camera: THREE.PerspectiveCamera; t: number; horizon: number; gel: string; bar: THREE.Object3D; stands: THREE.Object3D; plinth: THREE.Object3D; plinthH: number; crown: THREE.Object3D; bits: THREE.InstancedMesh[]; fire: Fireworks; tags: THREE.InstancedMesh; /** how tall a name is (pixels) */ line: number; rings: THREE.Vector4[]; mirror: boolean; still: boolean; float: Float; festive: Festive }): void;
 };
 
 /** The outline round some points (the ones inside left out), in order. */
@@ -64,7 +67,7 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
   let W = 1;
   let H = 1;
   let dpr = 1;
-  let people: { rig: Rig; look: Look; face: Face; phone: boolean; scale: number; hat: boolean }[] = [];
+  let people: { rig: Rig; look: Look; face: Face; phone: boolean; scale: number; hat: number }[] = [];
   const view = new THREE.Matrix4();
   const a = new THREE.Vector4();
   const v = new THREE.Vector3();
@@ -135,6 +138,44 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
     dot(g, tip, HAT.ball * 1.1 * size, "#f7f4ff");
   };
 
+  /** A paper cone, from whichever side: its outline in the wearer's colour, its gold bands and foot, and the bobble. */
+  const cone = (g: CanvasRenderingContext2D, at: (x: number, y: number, z: number) => Spot, size: number, color: string) => {
+    const [foot, tip] = [CONE.foot, CONE.tip];
+    /** a hoop round the cone, `k` of the way up it */
+    const hoop = (k: number) =>
+      Array.from({ length: 12 }, (_, i) => {
+        const t = (i / 12) * Math.PI * 2;
+        const r = CONE.wide * (1 - k);
+        return at(foot[0] + (tip[0] - foot[0]) * k + Math.sin(t) * r, foot[1] + (tip[1] - foot[1]) * k, foot[2] + (tip[2] - foot[2]) * k + Math.cos(t) * r);
+      });
+    const shape = (points: Spot[], fill: string) => {
+      g.fillStyle = fill;
+      g.beginPath();
+      points.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
+      g.closePath();
+      g.fill();
+    };
+    const top = at(...tip);
+    const rings = Array.from({ length: CONE.bands }, (_, i) => hoop(i / CONE.bands));
+    rings.forEach((r, i) => shape(outline([...r, ...(rings[i + 1] ?? [top])]), i % 2 ? "#ffcf4d" : color));
+    // (the half of the foot on this side of the head)
+    const near = rings[0].reduce((k, q, i) => (q.d < rings[0][k].d ? i : k), 0);
+    g.strokeStyle = "#ffcf4d";
+    g.lineWidth = 0.028 * size * top.k;
+    g.lineCap = "round";
+    g.beginPath();
+    for (let i = -3; i <= 3; i++) {
+      const q = rings[0][(near + i + 12) % 12];
+      if (i > -3) g.lineTo(q.x, q.y);
+      else g.moveTo(q.x, q.y);
+    }
+    g.stroke();
+    dot(g, top, CONE.ball * size, "#f7f4ff");
+  };
+  /** The season's hat. */
+  let season: Festive = null;
+  const wear = (g: CanvasRenderingContext2D, at: (x: number, y: number, z: number) => Spot, size: number, color: string) => (season === "nye" ? cone(g, at, size, color) : santa(g, at, size));
+
   /** Someone's body as round strokes, the far ones first. */
   const body = ({ rig, look, face, phone, scale, hat }: (typeof people)[number]) => {
     const M = rig.meshes;
@@ -201,7 +242,7 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
         skin(g);
         if (facing <= -0.05) crownOf(g);
         if (facing > 0.12) features(g, head, face, R);
-        if (hat) santa(g, (x, y, zz) => on(head, x, y, zz), R);
+        if (hat && season) wear(g, (x, y, zz) => on(head, x, pressed(season!, y, hat), zz), R, look.shirt);
       },
     });
     if (phone) {
@@ -279,6 +320,7 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
     },
     draw(o) {
       gelNow = o.gel;
+      season = o.festive;
       o.camera.updateMatrixWorld();
       o.bar.parent?.updateMatrixWorld(true);
       view.multiplyMatrices(o.camera.projectionMatrix, o.camera.matrixWorldInverse);
@@ -289,6 +331,46 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
       const things = () => {
         const out: { d: number; paint: Paint }[] = [];
         for (const p of people) out.push({ d: spot(v.setFromMatrixPosition(p.rig.root.matrixWorld)).d, paint: body(p) });
+        // the fireworks, behind everything: each streak from its tail to its head, light on light (not in the water: a phone that has the stage flat has enough to do)
+        if (o.fire.mesh.visible && up > 0) {
+          out.push({
+            d: Infinity,
+            paint: (g) => {
+              const { mesh, bright } = o.fire;
+              g.save();
+              g.globalCompositeOperation = "lighter";
+              g.lineCap = "round";
+              for (let i = 0; i < mesh.count; i++) {
+                mesh.getMatrixAt(i, m);
+                mesh.getColorAt(i, c);
+                const e = m.elements;
+                const wide = Math.hypot(e[0], e[1], e[2]);
+                const color = `#${c.getHexString()}`;
+                const head = spot(v.set(e[12] + e[4] * 0.3, e[13] + e[5] * 0.3, e[14] + e[6] * 0.3));
+                if (wide * head.k > 34) {
+                  // (the flash as it opens)
+                  const r = wide * head.k * 0.5;
+                  const soft = g.createRadialGradient(head.x, head.y, 0, head.x, head.y, r);
+                  soft.addColorStop(0, color);
+                  soft.addColorStop(1, `${color}00`);
+                  g.globalAlpha = bright[i];
+                  g.fillStyle = soft;
+                  g.fillRect(head.x - r, head.y - r, r * 2, r * 2);
+                  continue;
+                }
+                const tail = spot(v.set(e[12] - e[4] * 0.42, e[13] - e[5] * 0.42, e[14] - e[6] * 0.42));
+                g.globalAlpha = Math.min(1, bright[i]);
+                g.strokeStyle = color;
+                g.lineWidth = Math.max(0.8, wide * head.k * 0.36);
+                g.beginPath();
+                g.moveTo(tail.x, tail.y);
+                g.lineTo(head.x, head.y);
+                g.stroke();
+              }
+              g.restore();
+            },
+          });
+        }
         if (o.stands.visible) {
           const y0 = o.stands.position.y;
           for (const x of [-POLE_X, POLE_X]) {
@@ -400,8 +482,8 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
               half(0);
               g.restore();
               if (o.festive) {
-                const brow = o.float.brow(hatAt);
-                santa(g, (x, y, zz) => spot(v.set(x, y, zz).applyMatrix4(brow)), 1.12);
+                const brow = o.float.brow(hatAt, o.festive);
+                wear(g, (x, y, zz) => spot(v.set(x, y, zz).applyMatrix4(brow)), 1.12, o.gel);
               }
             },
           });
@@ -448,7 +530,7 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
               out.push({ d: p.d, paint: (g) => (lamp ? (dot(g, p, r * 0.46, "#ff9d2e", r * 0.62), dot(g, { ...p, y: p.y + r * 0.2 * p.k * up }, r * 0.26, "#ffe08a", r * 0.34)) : dot(g, p, r * 0.5, color)) });
             }
           }
-        return out.sort((p, q) => q.d - p.d);
+        return out.sort((p, q) => (q.d === p.d ? 0 : q.d - p.d));
       };
       const start = (g: CanvasRenderingContext2D, k: number, w: number, h: number) => {
         g.setTransform(1, 0, 0, 1, 0, 0);

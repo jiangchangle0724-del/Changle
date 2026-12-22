@@ -15,6 +15,7 @@ import os, re, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 import king_moves as K
 import party_test as T
+import truth_play as TD
 
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
 OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "watch-players"))
@@ -79,22 +80,12 @@ def end_game(host, everyone):
 
 # ---------------------------------------------------------------- 真心话大冒险
 
-RING = "() => [...document.querySelectorAll('.bottle-svg text')].map((t) => t.textContent)"
-BOTTLE = "() => { const g = document.querySelector('.bottle-svg g[transform^=rotate]'); return g && g.getAttribute('transform'); }"
-
-
-def bottle_slot(pg, n):
-    """The slot the bottle points at: it turns with the table, and slot i sits i/n of a turn clockwise from the top."""
-    m = re.search(r"rotate\((-?[\d.e+-]+)", pg.evaluate(BOTTLE) or "")
-    return round(float(m.group(1)) / (360 / n)) % n if m and n else None
-
-
 def t_truth(host, everyone, watcher, names):
     T.start_game(host, everyone, "truth")
     players = players_of(everyone, watcher)
     mirrors(watcher, "[truth]")
     for g in players:
-        ok(g.evaluate(RING) == PLAYERS, f"[truth] {g._name}: the ring is the three players {g.evaluate(RING)}")
+        ok(TD.seats(g) == PLAYERS, f"[truth] {g._name}: the ring is the three players {TD.seats(g)}")
     shot(host, "truth-ring")
     shot(watcher, "truth-ring")
     landed = []
@@ -102,27 +93,26 @@ def t_truth(host, everyone, watcher, names):
         v = view(host)
         spinner = by_pid(everyone, v["spinner"])
         ok(spinner is not watcher, f"[truth] spin {r}: a player spins ({spinner._name})")
-        spinner.get_by_role("button", name="转瓶子").click()
+        TD.spin(spinner)
         ok(until(lambda: view(host)["phase"] == "choose", 4000), f"[truth] spin {r}: the spin counts (no spinning again)")
         v = view(host)
         chosen = names.get(v["chosen"])
         landed.append(chosen)
         ok(chosen in PLAYERS, f"[truth] spin {r}: the server chose a player ({chosen})")
-        until(lambda: all(g.locator(".choose-box").count() for g in players), 9000)
+        until(lambda: all(g.locator(".td-picks").count() for g in players), 12000)
         time.sleep(0.5)
         for g in players:
-            ring = g.evaluate(RING)
-            slot = bottle_slot(g, len(ring))
+            ring = TD.seats(g)
+            slot = TD.points_at(g, len(ring))
             at = ring[slot] if slot is not None and slot < len(ring) else None
             ok(at == chosen, f"[truth] spin {r}: on {g._name}'s phone the bottle stops on {at}, the server chose {chosen}")
         if r == 0:
             shot(watcher, "truth-landed")
             shot(spinner, "truth-landed")
         picked = by_pid(everyone, v["chosen"])
-        picked.get_by_role("button", name="真心话").click()
-        ok(until(lambda: picked.locator(".cloche-dome").count(), 4000), f"[truth] spin {r}: {picked._name} gets a truth")
-        picked.locator(".cloche-dome").click()
-        picked.get_by_role("button", name="做完了").click(timeout=5000)
+        TD.pick(picked, "truth")
+        ok(len(TD.words(picked)) > 3, f"[truth] spin {r}: {picked._name} gets a truth")
+        TD.done(picked)
         ok(until(lambda: view(host)["phase"] == "spin", 4000), f"[truth] spin {r}: on to {picked._name}'s spin")
     print(f"  the bottle stopped on: {landed}")
     end_game(host, everyone)

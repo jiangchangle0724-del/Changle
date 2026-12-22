@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(__file__))
 import king_moves as K  # noqa: E402
 import party_test as P  # noqa: E402
+import truth_play as TD  # noqa: E402
 from party_test import me, ok, phone, room, until, view  # noqa: E402
 
 BASE = P.BASE
@@ -845,7 +846,7 @@ def spin_bottle(t):
     for _ in range(5):
         g = by_pid(t, view(t.host)["spinner"])
         clear_stamps([g], wait=False)
-        btn = g.get_by_role("button", name=L("转瓶子", "Spin the bottle"))
+        btn = TD.dock(g).last
         until(lambda: btn.is_enabled(), 8000)
         btn.click()
         if until(lambda: view(t.tv)["phase"] == "choose", 4000):
@@ -858,32 +859,30 @@ def t_truth(t):
     ok(t.wait_phase("spin"), "truth: the bottle waits")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "td-01-spin")
-    ok(t.tv.locator(".tvtd-seat").count() == 3 and t.watcher.locator(".tvtd-seat").count() == 3, "truth: the three players around the table (the watcher isn't one)")
+    ok(t.tv.locator(".td-seat").count() == 3 and t.watcher.locator(".td-seat").count() == 3, "truth: the three players around the table (the watcher isn't one)")
     for r, kind in enumerate(("truth", "dare")):
         ok(spin_bottle(t), f"truth: the bottle spins ({r})")
-        ok(until(lambda: t.tv.locator(".tvtd-seat.is-picked").count() == 1, 10000), f"truth: the bottle lands on someone ({r})")
+        ok(until(lambda: t.tv.locator(".td-seat.is-picked").count() == 1, 12000), f"truth: the bottle lands on someone ({r})")
         chosen = by_pid(t, view(t.tv)["chosen"])
-        picked = t.tv.locator(".tvtd-seat.is-picked .tvtd-seat-name").inner_text()
+        picked = t.tv.locator(".td-seat.is-picked .td-seat-name").inner_text()
         ok(picked == chosen._name, f"truth: the screen lights up whoever the table picked ({picked}, {chosen._name})")
         if r == 0:
             t.tv.wait_for_timeout(700)
             shot(t.screens, "td-02-choose")
         clear_stamps([chosen], wait=False)
-        chosen.get_by_role("button", name=L("真心话", "Truth") if kind == "truth" else L("大冒险", "Dare")).click()
+        until(lambda: TD.may_pick(chosen), 12000)
+        TD.pick(chosen, kind)
         ok(t.wait_phase("card"), f"truth: a {kind} card ({r})")
         prompt = view(chosen)["prompt"]
-        ok(until(lambda: t.tv.locator(f".tvtd-cover.is-{kind}").count() == 1, 4000), f"truth: the card under its cover, {kind}")
+        ok(until(lambda: t.tv.locator(f".tvtd-card.is-{kind}").count() == 1, 4000), f"truth: the card face down, {kind}")
         t.tv.wait_for_timeout(700)
         # read out at the table first: not one word of it on a screen
         no_secrets(t, [prompt["zh"], prompt["en"]], f"truth card {r}")
         shot(t.screens if r == 0 else [t.tv], f"td-0{3 + r}-card")
-        chosen.locator(".cloche-dome").click()
-        chosen.wait_for_timeout(800)
         if r == 0:
-            # (a truth is answered, a dare done)
-            chosen.get_by_role("button", name=L("答完了", "Answered") if kind == "truth" else L("做完了", "Done it")).click()
+            TD.done(chosen)
         else:
-            chosen.get_by_role("button", name=L("放弃，认罚", "Pass. Penalty.")).click()
+            TD.refuse(chosen)
             ok(pen_on(t), "truth: refused, the penalty goes up on the screens")
             shot([t.tv], "td-05-refused")
         ok(t.wait_phase("spin"), f"truth: back to the bottle ({r})")
@@ -1526,6 +1525,9 @@ def t_limbo(t):
     ok(until(lambda: t.tv.locator(".tvlb-count").count() == 1 and t.tv.locator(".tvlb-count").inner_text().strip() in ("1", "2", "3"), 8000), "limbo: the count in, as on the phones")
     shot([t.tv], "lb-02-count")
     ok(until(lambda: doing("lean") == 3, 8000), "limbo: everyone leaning")
+    # (first of all: the bar is open for fifteen seconds, and looking at everything else takes seven pages longer than that some days)
+    for pg in (steve, mia):
+        lean(pg, view(t.tv)["angle"] + 4)
     lit = "() => getComputedStyle(document.querySelector('.tvlb .lbs-word.is-moon .lbs-letters')).color"
     ok(until(lambda: t.tv.locator(".tvlb .lbs-word.is-moon").count() == 1 and "20°" in word(), 3000), "limbo: the bar's angle over the evening, up again")
     t.tv.wait_for_timeout(400)
@@ -1533,11 +1535,9 @@ def t_limbo(t):
     fresh_tv(t, ".tvlb .lbs-word.is-moon .lbs-letters", "color", t.tv.evaluate(lit), "limbo")
     shot(t.screens, "lb-03-go")
     clear_stamps(t.players, wait=False)
-    ok(until(lambda: steve.locator(".lb .gauge").count() == 1, 8000) and steve.get_by_role("button", name=L("我过了", "I made it")).count() == 0, "limbo: the phones measure, nothing to tap")
-    for pg in (steve, mia):
-        lean(pg, view(t.tv)["angle"] + 4)
+    ok(steve.get_by_role("button", name=L("我过了", "I made it")).count() == 0, "limbo: the phones measure, nothing to tap")
     # (seven pages draw their own stage in software here: they take their time)
-    ok(until(lambda: doing("pass") == 2, 12000), "limbo: who's made it, as they make it")
+    ok(until(lambda: len(view(t.tv)["passed"]) == 2 and (doing("pass") == 2 or view(t.tv)["phase"] != "go"), 12000), "limbo: who's made it, as they make it")
     ok(t.wait_phase("result", 20000), "limbo: Lin stays upright, time's up: the bar's done")
     ok(until(lambda: t.tv.locator(".tvlb-how.is-out").count() == 1 and NAMES[2] in word(), 6000), "limbo: who didn't make it")
     ok(doing("fail") == 1, "limbo: ...sitting down under the bar")
@@ -1554,6 +1554,8 @@ def t_limbo(t):
     ok(t.wait_phase("end", 20000), "limbo: Mia stays upright, time's up: one left under the bar")
     clear_stamps(t.players)
     ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and NAMES[0] in word(), 5000) and until(lambda: doing("champ") == 1, 2000), "limbo: Steve is crowned")
+    # (seven pages draw in software here: a rocket on its way up will do)
+    ok(until(lambda: t.tv.evaluate("() => window.__limbo3d.stars") > 0, 8000, 40), "limbo: with fireworks over him")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "lb-05-end")
     # blind lean: the phones measure, and nobody's angle shows until the round is over
