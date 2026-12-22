@@ -18,6 +18,11 @@
 .screen.me > .topbar .ui-button {
   white-space: nowrap;
 }
+@media (max-width: 359px) {
+  .screen.me > .topbar .ui-button {
+    padding-inline: var(--space-3);
+  }
+}
 .me-rest {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -184,6 +189,7 @@
 .hero-foot {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-3);
 }
@@ -195,6 +201,8 @@
 }
 .hero-tags .tag {
   min-height: 32px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 /* (small to look at, a full 44 to hit) */
 .hero-tags .tag-code {
@@ -517,6 +525,7 @@ a.me-sec-head {
 .night-with {
   color: var(--color-text);
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .night-crew {
   display: flex;

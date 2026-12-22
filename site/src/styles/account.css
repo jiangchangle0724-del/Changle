@@ -303,8 +303,13 @@ form.email-change .ui-otp + .field-label {
   line-height: 1.3;
 }
 .person-main strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: var(--text-md);
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .person-main small {
   overflow: hidden;

@@ -46,6 +46,8 @@ console.log("ok  Family mode defaults, saved settings, bilingual penalties and t
 const seats = ["Seat 1", "小明", "3号", "Kelly 2", "Seat 12", "4"].map((name, i) => ({ id: `p${i}`, name }));
 assert.deepEqual(seats.map((p) => seatNumber(p.name)), ["1", undefined, "3", undefined, "12", "4"]);
 assert.deepEqual(seats.map((p) => initialOf(p.name)), ["1", "小", "3", "K", "12", "4"]);
+// an emoji is several characters drawn as one: the face shows it whole
+assert.deepEqual(["👨‍👩‍👧‍👦🎉", "🇨🇦 Leo", "é", " "].map(initialOf), ["👨‍👩‍👧‍👦", "🇨🇦", "É", "?"]);
 assert.deepEqual(seatsIn("zh", seats).map((p) => p.name), ["1号", "小明", "3号", "Kelly 2", "12号", "4号"]);
 assert.deepEqual(seatsIn("en", seats).map((p) => p.name), ["Seat 1", "小明", "Seat 3", "Kelly 2", "Seat 12", "Seat 4"]);
 assert.deepEqual(seatsIn("zh", seats).map((p) => p.id), seats.map((p) => p.id), "the same people");
