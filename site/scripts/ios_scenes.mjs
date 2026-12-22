@@ -73,7 +73,7 @@ const pay = ".td-dock .ui-button-danger";
 
 const scenes = [
   { name: "dice-table", ...dice, steps: [live], seconds: 9 },
-  { name: "dice-report", ...dice, steps: [["wait", 10000], ["fps", "table"], ["report"]], seconds: 15 },
+  { name: "dice-report", ...dice, steps: [["wait", 10000], ["fps", "at rest"], ["flick", ".dc-grip", [30, -150], 900], ["fps", "thrown"], ["report"]], seconds: 18 },
   { name: "dice-hand", ...dice, steps: [live, ["wait", 900], ["hold", ".dc-grip", 0]], seconds: 10 },
   { name: "dice-pour", ...dice, store: thrown(seven), steps: [goOn, live, ["wait", 1400], ["hold", ".dc-hold", 1300]], seconds: 10 },
   { name: "dice-drink", ...dice, store: thrown({ phase: "assign", dice: [1, 1], outcome: "ones", level: 0.85 }), steps: [goOn, live, ["wait", 1200], ["click", ".who:not([disabled])", 1]], seconds: 12 },
