@@ -55,6 +55,132 @@
   }
 }
 
+/* ---------- before the awards: the curtain is down, and tonight's cast is out in front of it ---------- */
+
+.is-opening .dm-gala-title strong {
+  /* (nine characters on one line, on any phone) */
+  font-size: clamp(var(--text-xl), 8.3vw, var(--text-3xl));
+}
+.is-opening.is-intro .dm-gala-title strong {
+  font-size: clamp(var(--text-3xl), 12vw, 60px);
+}
+/* four in a row, then two rows of them, then three: the first ones stand behind */
+.dm-gala.is-opening .dm-cast {
+  --per: 4;
+  --fig-h: clamp(84px, min(28vw, 17svh), 170px);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) 0;
+}
+.dm-gala.is-opening .dm-cast:is(.n1, .n2, .n3) {
+  --per: 3;
+  --fig-h: clamp(100px, min(34vw, 21svh), 200px);
+}
+.dm-gala.is-opening .dm-cast:is(.n5, .n6) {
+  --per: 3;
+}
+.dm-gala.is-opening .dm-cast:is(.n5, .n6, .n7, .n8) {
+  --fig-h: clamp(58px, min(23vw, 11.4svh), 130px);
+}
+.dm-gala.is-opening .dm-cast:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) {
+  --fig-h: clamp(38px, min(17vw, 7.4svh), 92px);
+}
+.dm-gala.is-opening .dm-cast:is(.n13, .n14, .n15) {
+  --per: 5;
+}
+.dm-gala.is-opening .dm-cast .dm-actor {
+  flex: 0 0 calc(100% / var(--per));
+  opacity: 1;
+  /* (once the curtain is down) */
+  animation-delay: calc(0.85s + var(--i) * 60ms);
+}
+/* (this once everybody keeps their plaque) */
+.dm-gala.is-opening .dm-cast .dm-actor .dm-plaque {
+  max-width: 100%;
+  opacity: 1;
+  visibility: visible;
+}
+/* a big company: their names on a line, without the parts */
+.is-opening .dm-cast:not(.n1, .n2, .n3, .n4) .dm-plaque small {
+  display: none;
+}
+.is-opening .dm-cast:not(.n1, .n2, .n3, .n4) .dm-plaque strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a paper puppet's bow: it leans out over its own feet. All together, and again if there's time */
+.is-opening .dm-actor-figure {
+  animation:
+    dm-take-bow 1.4s ease-in-out calc(2.15s + var(--i) * 30ms),
+    dm-take-bow 1.4s ease-in-out calc(5s + var(--i) * 30ms);
+}
+@keyframes dm-take-bow {
+  0%,
+  100% {
+    transform: perspective(520px) rotateX(0deg);
+  }
+  38%,
+  58% {
+    transform: perspective(520px) rotateX(-48deg);
+  }
+}
+/* and then what they're all here for */
+.dm-gala-trophy {
+  position: absolute;
+  z-index: 5;
+  bottom: 9%;
+  left: 50%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: 56%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+}
+.dm-gala-trophy img,
+.dm-gala-trophy svg {
+  position: relative;
+  width: auto;
+  height: 100%;
+  filter: drop-shadow(0 0 20px color-mix(in oklab, var(--gel-honey) 75%, transparent));
+  animation: dm-trophy 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.dm-gala-trophy i {
+  position: absolute;
+  inset: -46%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in oklab, var(--gel-honey) 42%, transparent) 0 7deg, transparent 7deg 20deg);
+  mask: radial-gradient(closest-side, #000 8%, transparent 78%);
+  animation:
+    dm-gala-rays 24s linear infinite,
+    dm-gala-glow 0.6s var(--ease-out) both;
+}
+@keyframes dm-gala-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes dm-gala-glow {
+  from {
+    opacity: 0;
+  }
+}
+/* the first award: the curtain is in front of whoever's up for it until it's open */
+.dm-gala.is-rising .dm-curtain {
+  animation: dm-gala-rise 1.3s both;
+}
+@keyframes dm-gala-rise {
+  0%,
+  99% {
+    z-index: 5;
+  }
+  100% {
+    z-index: 3;
+  }
+}
+
 /* up for it: in the half light, until the light stops on one */
 .dm-gala .dm-cast {
   --fig-h: clamp(110px, 36vw, 190px);
@@ -62,7 +188,7 @@
 .dm-gala .dm-cast.n1 {
   --fig-h: clamp(128px, 42vw, 220px);
 }
-.dm-gala:not(.is-open, .is-bows) .dm-actor:not(.is-speaking) {
+.dm-gala:not(.is-open, .is-bows, .is-opening) .dm-actor:not(.is-speaking) {
   opacity: 0.6;
 }
 /* the only name in the running: a shadow in tonight's costume */
@@ -496,6 +622,39 @@
   left: 16%;
   right: 16%;
 }
+.tvd .is-opening .dm-gala-title strong {
+  font-size: 84px;
+}
+.tvd .is-opening.is-intro .dm-gala-title strong {
+  font-size: 104px;
+}
+.tvd .dm-gala.is-opening .dm-cast {
+  --per: 8;
+  --fig-h: 270px;
+  left: 5%;
+  right: 5%;
+}
+.tvd .dm-gala.is-opening .dm-cast:is(.n1, .n2, .n3, .n4) {
+  --per: 4;
+  left: 14%;
+  right: 14%;
+}
+.tvd .dm-gala.is-opening .dm-cast:is(.n5, .n6) {
+  --per: 6;
+}
+.tvd .dm-gala.is-opening .dm-cast:is(.n7, .n8) {
+  --fig-h: 252px;
+}
+.tvd .dm-gala.is-opening .dm-cast:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) {
+  --fig-h: 130px;
+}
+.tvd .dm-gala.is-opening .dm-cast .dm-actor .dm-plaque strong {
+  font-size: 28px;
+}
+.tvd .dm-gala-trophy {
+  bottom: 5%;
+  height: 58%;
+}
 .tvd .dm-gala.is-secret .pp-actor {
   filter: brightness(0) drop-shadow(0 0 12px var(--gel-honey));
 }
@@ -622,6 +781,15 @@
   .side-picture.dm-gala .dm-bows {
     --fig-h: 25svh;
   }
+  .side-picture.dm-gala.is-opening .dm-cast:not(.n1, .n2, .n3, .n4) {
+    --fig-h: 17svh;
+  }
+  .side-picture.dm-gala.is-opening .dm-cast:is(.n9, .n10, .n11, .n12, .n13, .n14, .n15) {
+    --fig-h: 11svh;
+  }
+  .side-picture.dm-gala.is-opening .dm-plaque small {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -629,6 +797,9 @@
   .dm-bow-figure,
   .dm-bow-block,
   .dm-bow-trophy,
+  .is-opening .dm-actor-figure,
+  .dm-gala-trophy > *,
+  .dm-gala.is-rising .dm-curtain,
   .dm-gala-say.is-waiting,
   .dm-gala-say.is-mine strong,
   .tvd-gala-say.is-waiting,

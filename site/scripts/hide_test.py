@@ -98,7 +98,7 @@ def t_hide_single(browser):
     pg.goto(BASE + "g/hide-in-the-crowd/play", wait_until="networkidle")
     pg.wait_for_url(re.compile(r"/hide/practice"), timeout=10000)
     pg.set_viewport_size({"width": 844, "height": 390})
-    ok(until(lambda: pg.locator(".play").count() == 1, 10000), "one phone: the practice crowd")
+    ok(until(lambda: pg.locator(".level-map").count() == 1, 10000), "one phone: the levels' map")
     errors([pg])
     pg.context.close()
 
