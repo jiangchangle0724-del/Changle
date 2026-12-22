@@ -1,8 +1,8 @@
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { GROUPS } from "../../data/drama";
-import { CSET_NAME } from "../../data/dramaClassics";
-import { readKind, RSET_NAME } from "../../data/dramaReadings";
+import { GROUPS } from "../../data/dramaKit";
+import { CSET_NAME } from "../../data/dramaClassicSets";
+import { readKind, RSET_NAME } from "../../data/dramaReadingKinds";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
@@ -28,6 +28,7 @@ export const showOf = (v: Pick<DramaView, "mode" | "own">): Show => (v.own ? "ow
 /** What the host's phone sends when that poster is picked. */
 export const showConfig = (s: Show) => (s === "own" ? { own: true } : { mode: s, own: false });
 type Player = { role: T; color: string; mood?: Mood; palace?: boolean; masked?: boolean; talks?: boolean; bubble?: T };
+/** `bg`: the set behind them, whole; a phone's own crop of it is `bill-<mode>.webp`, 900 by 720 */
 type Bill = { mode: Show; tab: T; title: T; line: T; bg: string; cast: Player[]; bubble?: T };
 
 const BILLS: Bill[] = [
@@ -109,13 +110,16 @@ function PosterCast({ b, on }: { b: Bill; on: boolean }) {
   );
 }
 
-/** `lit`: its picture is wanted now (the others wait for the one on show to arrive: `onLit`). */
-function Poster({ b, on, lit = true, onLit, onPick }: { b: Bill; on: boolean; lit?: boolean; onLit?: () => void; onPick?: () => void }) {
+/**
+ * `lit`: its picture is wanted now (the others wait for the one on show to arrive: `onLit`). A phone gets
+ * the middle of the set at its own size (`bill-…`, 40 KB); `big`, the whole of it, for the big screen.
+ */
+function Poster({ b, on, lit = true, big, onLit, onPick }: { b: Bill; on: boolean; lit?: boolean; big?: boolean; onLit?: () => void; onPick?: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const inside = (
     <>
-      {lit && <img className="dm-bill-bg" src={art(b.bg)} alt="" draggable={false} onLoad={onLit} onError={onLit} />}
+      {lit && <img className="dm-bill-bg" src={art(big ? b.bg : `bill-${b.mode}`)} alt="" draggable={false} onLoad={onLit} onError={onLit} />}
       <span className="dm-bill-shade" />
       <PosterCast b={b} on={on} />
       <span className="dm-bill-text">
@@ -135,7 +139,7 @@ function Poster({ b, on, lit = true, onLit, onPick }: { b: Bill; on: boolean; li
  * The posters. The host swipes (or taps a name under them) and the one in the middle is on
  * tonight; everyone else sees the one that is.
  */
-export function Posters({ mode, onMode }: { mode: Show; onMode?: (m: Show) => void }) {
+export function Posters({ mode, onMode, big }: { mode: Show; onMode?: (m: Show) => void; big?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const row = useRef<HTMLDivElement>(null);
@@ -192,7 +196,7 @@ export function Posters({ mode, onMode }: { mode: Show; onMode?: (m: Show) => vo
   useEffect(() => {
     if (going.current !== mode) show(mode, true);
   }, [mode]);
-  if (!onMode) return <Poster b={BILLS.find((b) => b.mode === mode) ?? BILLS[0]} on />;
+  if (!onMode) return <Poster b={BILLS.find((b) => b.mode === mode) ?? BILLS[0]} on big={big} />;
   const to = (m: Show) => {
     going.current = m;
     if (m !== mode) {

@@ -1,113 +1,160 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { Heat } from "../data/truthDare";
-import { reduced } from "../lib/motion";
-import { haptic } from "../lib/sfx";
-import { truthSfx } from "./truthSound";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type Ref, type RefObject, type SyntheticEvent } from "react";
+import { EASE, reduced } from "../lib/motion";
+import "./TruthDare.css";
 
-type Kind = "truth" | "dare" | "secret";
+/* ---------- sparks, when something goes right ---------- */
 
-/** the sparks thrown off when a card comes into sight: angle (degrees), reach, delay, size */
-const SPARKS = Array.from({ length: 14 }, (_, i) => ({
-  a: i * (360 / 14) + ((i * 47) % 19) - 9,
-  r: 5 + ((i * 31) % 7) / 2,
-  d: ((i * 13) % 5) * 24,
-  s: 1 + (i % 3),
-}));
+const BITS = Array.from({ length: 16 }, (_, i) => ({ a: i * 22.5 + ((i * 47) % 19) - 9, r: 3.2 + ((i * 31) % 7) / 3, d: ((i * 13) % 5) * 18, s: 1 + (i % 3) }));
 
-/**
- * The card's moment, round the lid (Cloche) on both screens: when the lid comes off, light bursts
- * from behind the card and sparks fly in the game's light, with a sting for the kind of card. At 特辣
- * the card jolts, its edge burns red and the heart goes. Reduced motion keeps the light and the sound.
- */
-export function TruthReveal({ open, kind, heat, children }: { open: boolean; kind: Kind; heat: Heat; children: ReactNode }) {
-  const [burst, setBurst] = useState(0);
-  const [lit, setLit] = useState(false);
-  const card = useRef<HTMLDivElement>(null);
-  const was = useRef(open);
-  useEffect(() => {
-    const opened = open && !was.current;
-    was.current = open;
-    if (!opened) return;
-    setBurst((n) => n + 1);
-    setLit(true);
-    // the light and the sparks leave the page once they've burned out
-    const out = window.setTimeout(() => setLit(false), 1700);
-    haptic(heat === 3 ? [30, 60, 30, 60, 30] : 14);
-    // the sting lands as the card comes out from under the lid
-    const id = window.setTimeout(() => truthSfx.revealed(kind, heat), reduced() ? 0 : 260);
-    if (heat === 3 && !reduced())
-      card.current?.animate(
-        [
-          { transform: "none" },
-          { transform: "translateX(-6px) rotate(-0.6deg)" },
-          { transform: "translateX(5px) rotate(0.5deg)" },
-          { transform: "translateX(-3px)" },
-          { transform: "none" },
-        ],
-        { duration: 380, delay: 300, easing: "ease-out" },
-      );
-    return () => {
-      window.clearTimeout(id);
-      window.clearTimeout(out);
-    };
-  }, [open, kind, heat]);
-
+/** A handful of light thrown out from the middle once. */
+export function Sparks({ className = "" }: { className?: string }) {
   return (
-    <div className="truth-reveal" data-kind={kind} data-heat={heat} data-open={open ? "" : undefined}>
-      {/* the light behind the card, the card, and the sparks flying off it */}
-      {lit && <div key={`light-${burst}`} className="truth-burst" aria-hidden="true" />}
-      <div className="truth-reveal-card" ref={card}>
-        {children}
-      </div>
-      {lit && (
-        <div key={`sparks-${burst}`} className="truth-sparks" aria-hidden="true">
-          {SPARKS.map((s, i) => (
-            <i key={i} style={{ "--a": `${s.a}deg`, "--r": s.r, "--d": s.d, "--s": s.s } as CSSProperties} />
-          ))}
-        </div>
-      )}
-    </div>
+    <span className={`td-sparks ${className}`} aria-hidden="true">
+      {BITS.map((s, i) => (
+        <i key={i} style={{ "--a": `${s.a}deg`, "--r": s.r, "--d": s.d, "--s": s.s } as CSSProperties} />
+      ))}
+    </span>
+  );
+}
+
+/* ---------- whoever is up ---------- */
+
+/** Bring `el` in from where something like it was a moment ago (`from`), as if it had moved. */
+export function carryFrom(el: HTMLElement | null | undefined, from: DOMRect | null | undefined, by: "width" | "height" = "width") {
+  if (!el || !from || reduced() || typeof el.animate !== "function") return;
+  const now = el.getBoundingClientRect();
+  if (!now.width || !from.width) return;
+  el.animate(
+    [
+      { transform: `translate(${from.left - now.left}px, ${from.top - now.top}px) scale(${from[by] / now[by]})`, transformOrigin: "0 0" },
+      { transform: "none", transformOrigin: "0 0" },
+    ],
+    { duration: 420, easing: EASE.settle },
   );
 }
 
 /**
- * 听天由命: the choice flickering between truth and dare before it lands on `kind`, slower and
- * slower, with a click each time (`loud`). Reduced motion lands at once.
+ * Whoever the bottle picked, moving as one between the places they stand: from their seat (`start`) to
+ * the middle of the screen, then down to the edge of the card, and back to their seat when it's over
+ * (`home` gets where they stood last). `spot` names the place, "" for nobody up.
  */
-export function useFateFlicker(kind: Kind, spin: boolean, loud = true): { shown: Kind; rolling: boolean } {
-  const [shown, setShown] = useState<Kind>(kind);
-  const [rolling, setRolling] = useState(false);
-  const sounds = useRef(loud);
-  sounds.current = loud;
-  useEffect(() => {
-    if (!spin || kind === "secret" || reduced()) {
-      setShown(kind);
-      setRolling(false);
+export function useCarry(spot: string, start: () => DOMRect | null | undefined, home: (from: DOMRect) => void) {
+  const box = useRef<HTMLDivElement>(null);
+  const was = useRef(new Map<string, DOMRect>());
+  const ends = useRef({ start, home });
+  ends.current = { start, home };
+  useLayoutEffect(() => {
+    const stood = was.current.get("face");
+    if (!spot) {
+      was.current.clear();
+      if (stood) ends.current.home(stood);
       return;
     }
-    // land on `kind` after an even number of flips
-    const gaps = [70, 80, 90, 100, 115, 130, 150, 175, 205, 240];
-    let at = 0;
-    const timers: number[] = [];
-    setRolling(true);
-    gaps.forEach((gap, step) => {
-      at += gap;
-      timers.push(
-        window.setTimeout(() => {
-          const last = step === gaps.length - 1;
-          setShown(last ? kind : (step % 2 === 0) === (kind === "truth") ? "dare" : "truth");
-          if (sounds.current) truthSfx.fate(step);
-          if (last) setRolling(false);
-        }, at),
-      );
-    });
-    return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [kind, spin]);
-  return { shown: rolling ? shown : kind, rolling };
+    for (const el of box.current?.querySelectorAll<HTMLElement>("[data-moves]") ?? []) {
+      const key = el.dataset.moves!;
+      const old = was.current.get(key) ?? (key === "face" ? ends.current.start() : null);
+      was.current.set(key, el.getBoundingClientRect());
+      carryFrom(el, old, "height");
+    }
+  }, [spot]);
+  return box;
 }
 
-/** The card's kind, flickering first when it was left to chance (useFateFlicker). */
-export function FateTag({ kind, spin, name }: { kind: Kind; spin: boolean; name: (k: Kind) => string }) {
-  const { shown, rolling } = useFateFlicker(kind, spin);
-  return <span className={`kind-tag ${shown}${rolling ? " is-rolling" : spin ? " is-fated" : ""}`}>{name(shown)}</span>;
+/** One line as large as its room lets it be: a long name gets smaller before it gets cut. */
+export function useFitLine<T extends HTMLElement>(text: string) {
+  const line = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = line.current;
+    const holds = el?.parentElement;
+    if (!el || !holds) return;
+    let room = -1;
+    const all = document.createRange();
+    const fit = () => {
+      if (holds.clientWidth === room) return;
+      el.style.fontSize = "";
+      all.selectNodeContents(el);
+      // (measured to a part of a pixel: half of one too many already ends in "…")
+      const over = all.getBoundingClientRect().width / Math.max(1, el.getBoundingClientRect().width);
+      if (over > 1) el.style.fontSize = `${Math.max(13, Math.floor((parseFloat(getComputedStyle(el).fontSize) / over) * 10 - 0.5) / 10)}px`;
+      room = holds.clientWidth;
+    };
+    fit();
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(holds);
+    void document.fonts?.ready.then(() => {
+      room = -1;
+      fit();
+    });
+    return () => sizes.disconnect();
+  }, [text]);
+  return line;
+}
+
+/** Whoever is up: large over the two cards, then small on the edge of the one turned over, their name beside them. */
+export function WhoUp({ ref, place, face, name, children }: { ref: Ref<HTMLDivElement>; place: "choose" | "card"; face: ReactNode; name: string; children?: ReactNode }) {
+  const line = useFitLine<HTMLSpanElement>(`${name} ${place}`);
+  return (
+    <div ref={ref} className="td-who" data-place={place}>
+      <span className="td-who-face" data-moves="face">
+        {face}
+      </span>
+      <span ref={line} className="td-who-name turn-name" data-moves="name">
+        {name}
+      </span>
+      {place === "card" && <span className="td-tags">{children}</span>}
+    </div>
+  );
+}
+
+/* ---------- a keyboard ---------- */
+
+/** the last thing anyone did here was press a key, not touch or click */
+let keys = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", () => (keys = true), true);
+  window.addEventListener("pointerdown", () => (keys = false), true);
+}
+
+/**
+ * Playing with a keyboard: what was pressed is gone when the next moment comes, so its main thing to
+ * press takes the focus (the first of the two cards, else the last button by the thumb).
+ */
+export function useKeyFocus(box: RefObject<HTMLElement | null>, moment: string) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const at = document.activeElement;
+    if (!keys || !moment || (at && at !== document.body && !box.current?.contains(at))) return;
+    const id = window.setTimeout(() => {
+      const root = box.current;
+      const next = root?.querySelector<HTMLElement>("button.td-pick:not(:disabled), .td-hold") ?? [...(root?.querySelectorAll<HTMLElement>(".td-dock button:not(:disabled)") ?? [])].pop();
+      next?.focus({ preventScroll: true });
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [box, moment]);
+}
+
+/**
+ * The second tap of a quick double tap must not press what has just come up under the thumb: 答完了
+ * twice would spin the bottle for the next round. For a moment after `moment` changes, taps do
+ * nothing: `guard` goes on the whole table as onClickCapture, and the bottle, which follows the finger
+ * itself, asks `early`.
+ */
+export function useNoDoubleTap(moment: string) {
+  const since = useRef(0);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) first.current = false;
+    else since.current = performance.now();
+  }, [moment]);
+  const early = () => performance.now() - since.current <= 400;
+  const guard = (e: SyntheticEvent) => {
+    if (!early()) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  return { early, guard };
 }

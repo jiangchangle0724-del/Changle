@@ -4,7 +4,7 @@ import { TablePenalty, useStore } from "../store";
 import { isCode, newCode, readIntent, savedName, setIntent } from "./config";
 import { JoinScreen, NoTable } from "./JoinScreen";
 import { Lobby } from "./Lobby";
-import { ToastLayer } from "./Overlays";
+import { ToastLayer } from "./Edges";
 import { RoomProvider, useRoom } from "./RoomContext";
 import { useLit } from "./useLit";
 import { useTableSounds } from "./useTableSounds";
@@ -21,7 +21,7 @@ import { navigate } from "../router";
 // a phone that is mirrored to a TV shows the big screen's lobby between games (NetGame has it for the games)
 const Watch = lazy(() => import("../tv/Watch"));
 // a penalty only ever comes out of a game
-const NetPenaltyLayer = lazy(() => import("./NetPenalty"));
+const NetPenaltyLayer = lazy(() => import("./Overlays").then((m) => ({ default: m.NetPenaltyLayer })));
 
 type Session = { name: string; create: boolean; n: number };
 

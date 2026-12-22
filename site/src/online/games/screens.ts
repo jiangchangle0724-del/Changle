@@ -1,10 +1,11 @@
 import type { ComponentType } from "react";
 import type { GameId, GameView } from "../../shared/protocol";
+import { warmScene } from "./ahead";
 
 /**
  * What a game's phone screen is given: the game as this seat sees it, and the way out. `ahead`, on the
- * component, fetches whatever its first scene needs besides its own files (pictures, a 3D stage): it runs while
- * everyone is still looking at the game's dish, so that its curtain never goes up on an empty stage.
+ * component, fetches whatever its first scene needs besides its own files and the pictures in ahead.ts (a 3D
+ * stage, say): it runs while everyone is still looking at the game's dish.
  */
 export type NetScreen<K extends GameId = GameId> = ComponentType<{ v: Extract<GameView, { id: K }>; onLeave: () => void }> & { ahead?: () => void };
 
@@ -52,6 +53,7 @@ export function loadScreen(id: GameId): Promise<NetScreen> {
   const file = (FILES[id]() as Promise<NetScreen>).then(
     (screen) => {
       here.set(id, screen);
+      warmScene(id);
       screen.ahead?.();
       return screen;
     },

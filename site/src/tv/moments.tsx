@@ -122,8 +122,8 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur?.id]);
   const seats = (cur?.who ?? []).map((pid) => room.seats.find((s) => s.id === pid)).filter(Boolean) as SeatView[];
-  // 流氓十三张 shows whoever it landed on, drinking, in place of the glass (as on the phones)
-  const colors = cur && room.playing === "rogue" && !safe ? tableColors(playersOf(room.seats)) : null;
+  // 流氓十三张 and 真心话大冒险 show whoever it landed on, drinking, in place of the glass (as on the phones)
+  const colors = cur && (room.playing === "rogue" || room.playing === "truth") && !safe ? tableColors(playersOf(room.seats)) : null;
   // (more than eight would stand too small to tell apart: the count says the rest)
   const shown = seats.slice(0, 8);
   return (

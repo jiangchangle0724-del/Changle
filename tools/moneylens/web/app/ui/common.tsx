@@ -130,6 +130,8 @@ export const kindText = (kind: AccountKind): string => t(KIND_KEY[kind]);
 
 /** A date as this app writes it in Chinese, with a space on each side of its numbers ("2026 年 12 月 1 日"): the browser's own have none. */
 export const spaced = (date: string): string => date.replace(/\d(?=[年月日])|[年月日](?=\d)/g, "$& ");
+/** A sentence with names of either language put into it: the space beside a name goes where Chinese stands on both sides. */
+export const joined = (text: string): string => text.replace(/(\p{Script=Han}) (?=\p{Script=Han})/gu, "$1");
 
 /** A moment, in the page's language and this device's own time: the day and the time, and the year when it is not this one. */
 export function dateText(at: number): string {
@@ -224,7 +226,9 @@ const SYNC_WHY: Record<Exclude<Trouble, "offline"> | "device", Key> = {
 export const SyncRecovery = createContext<(() => void) | null>(null);
 /** The places an answer leads to (Ask.tsx), which can be asked for on more than one screen. */
 export type WayTo = "worth" | "coming" | "budgets" | "goals";
-export const WaysTo = createContext<(place: WayTo) => void>(() => {});
+/** Where the calendar opens: its month, and the day pressed in it (Coming.tsx keeps the same on its step of the history). */
+export type CalendarAt = { month: string; picked: string | null };
+export const WaysTo = createContext<(place: WayTo, coming?: CalendarAt) => void>(() => {});
 
 export function SyncLine({ sync, recovery = false, open = false }: { sync: Sync; recovery?: boolean; open?: boolean }) {
   const resolve = useContext(SyncRecovery);

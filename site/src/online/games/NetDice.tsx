@@ -6,7 +6,6 @@ import { haptic } from "../../lib/sfx";
 import type { DiceOutcome, DiceView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { UI } from "../../i18n";
-import { warm } from "../../ui/props";
 import { NetFrame } from "../NetFrame";
 import { useReached, useRoom } from "../RoomContext";
 import { HostButton, HostRow, SeatPicker, TurnLine, useYourTurn, Waiting } from "./common";
@@ -166,4 +165,3 @@ export function NetDice({ v, onLeave }: { v: DiceView; onLeave: () => void }) {
     </NetFrame>
   );
 }
-NetDice.ahead = () => warm(["glass", "beer", "foam"]);

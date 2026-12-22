@@ -37,6 +37,54 @@ function crackle(seconds: number, peak: number, at = 0) {
 }
 
 export const truthSfx = {
+  /** The cork comes out: a round pop with the gas behind it. */
+  cork() {
+    const b = bus();
+    if (!b) return;
+    tone(b, { f: 190, f2: 620, glide: 0.028, peak: 0.42, attack: 0.001, decay: 0.05, wet: 0.2 });
+    burst(b, { dur: 0.004, decay: 0.02, type: "bandpass", f: 1100, q: 1.2, peak: 0.26, wet: 0.25 });
+    burst(b, { at: 0.02, dur: 0.24, attack: 0.01, type: "highpass", f: 5200, q: 0.6, peak: 0.05, wet: 0.3 });
+  },
+
+  /** ...and lands on a head: wood on a dumpling, and it springs. */
+  bonk() {
+    const b = bus();
+    if (!b) return;
+    strike(b, 720, [1, 2.7, 4.9], [1, 0.4, 0.16], [0.07, 0.05, 0.03], { peak: 0.24, wet: 0.12 });
+    tone(b, { at: 0.02, f: 240, f2: 420, glide: 0.09, peak: 0.12, attack: 0.004, decay: 0.12, wet: 0.1 });
+  },
+
+  /** The two choices come up off the table: two cards sliding, one just after the other. */
+  dealt() {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.09, attack: 0.02, type: "bandpass", f: 2100, f2: 3800, q: 0.8, peak: 0.09, wet: 0.15 });
+    burst(b, { at: 0.07, dur: 0.1, attack: 0.02, type: "bandpass", f: 2300, f2: 4300, q: 0.8, peak: 0.09, wet: 0.15 });
+  },
+
+  /** A card taken up and turned over: the air, then the snap of it landing. */
+  turned() {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.3, attack: 0.14, type: "bandpass", f: 700, f2: 2600, q: 0.9, peak: 0.07, wet: 0.25 });
+    burst(b, { at: 0.36, dur: 0.012, decay: 0.05, type: "bandpass", f: 2400, q: 1, peak: 0.13, wet: 0.12 });
+  },
+
+  /** A card thrown off the table: right, done, rises; left, the penalty, falls. */
+  thrown(dir: 1 | -1) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.24, attack: 0.05, type: "bandpass", f: dir > 0 ? 900 : 2400, f2: dir > 0 ? 3600 : 500, q: 0.9, peak: 0.1, wet: 0.2 });
+  },
+
+  /** A dumpling poked: a small squeak, a different one for each. */
+  poke(i: number) {
+    const b = bus();
+    if (!b) return;
+    const f = midiHz(76 + ((i * 5) % 12));
+    tone(b, { f, f2: f * 1.5, glide: 0.07, peak: 0.1, attack: 0.004, decay: 0.09, wet: 0.15 });
+  },
+
   /**
    * The bottle comes to rest on someone: the glass knocks, then the table's heat answers. `settled`:
    * the spin already rang its own little chime (online), so mild adds nothing more.

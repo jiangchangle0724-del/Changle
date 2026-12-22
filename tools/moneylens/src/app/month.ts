@@ -7,16 +7,15 @@ import { summarize, type Entry, type Totals } from "../core/analytics";
 import type { CategoryKind } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import type { Share } from "./overview";
+import { FRESH_DAYS } from "./reach";
 
 type Line = Entry & { account: string };
 type Told = { entries: readonly Line[]; kindOf: (id: string) => CategoryKind | undefined };
 /** A month in one currency. `spending` is what went out up to today; `shares`, the whole month by category. */
 export type MonthSum = { month: string; spending: number; income: number; net: number; lines: number; shares: Share[] };
 
-/** Lines this close to today are up to date (as in left.ts). */
-const FRESH_DAYS = 3;
 /** A month whose first line comes later than this is only partly in the records. */
-const STARTS_BY = 5;
+export const STARTS_BY = 5;
 
 const firstOf = (month: string): Day => `${month}-01`;
 const lastOf = (month: string): Day => addDays(addMonths(firstOf(month), 1), -1);
