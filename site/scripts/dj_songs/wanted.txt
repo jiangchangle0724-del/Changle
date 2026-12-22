@@ -23,7 +23,7 @@
 我怀念的 | 孙燕姿 | ktv slow | what i miss
 江南 | 林俊杰 | ktv | river south
 修炼爱情 | 林俊杰 | ktv slow | practice love
-可惜没如果 | 林俊杰 | ktv slow | if only
+可惜没如果 | 林俊杰 | ktv slow | @-5OO4hov_l4
 不为谁而作的歌 | 林俊杰 | ktv slow | twilight
 十年 | 陈奕迅 | ktv slow | ten years
 孤勇者 | 陈奕迅 | hot party kids | lonely warrior
@@ -32,10 +32,10 @@
 匆匆那年 | 王菲 | ktv slow | fleet of time
 平凡之路 | 朴树 | ktv slow | the ordinary road
 成都 | 赵雷 | ktv slow | @UFgHbWEQXPg
-体面 | 于文文 | ktv slow | 
+体面 | 于文文 | ktv slow | @-kfVp3tqYvc
 说散就散 | JC | ktv slow | @zOEISgh7k_g
 光年之外 | 邓紫棋 | hot ktv | light years away
-泡沫 | 邓紫棋 | ktv slow | bubble
+泡沫 | 邓紫棋 | ktv slow | @mGeiABBB5f8, bubble
 倒数 | 邓紫棋 | nye party | tik tok
 多远都要在一起 | 邓紫棋 | ktv slow | long distance
 演员 | 薛之谦 | ktv slow | actor
@@ -71,7 +71,7 @@
 漠河舞厅 | 柳爽 | ktv slow | 
 给你一瓶魔法药水 | 告五人 | hot | 
 爱人错过 | 告五人 | hot ktv | somewhere in time
-披星戴月的想你 | 告五人 | hot slow | 
+披星戴月的想你 | 告五人 | hot slow | @czUF4VR2m-4
 好不容易 | 告五人 | hot | 
 怎么了 | 周兴哲 | ktv slow | 
 以后别做朋友 | 周兴哲 | ktv slow | the distance of love
@@ -91,7 +91,7 @@
 学猫叫 | 小潘潘 | party kids | 
 沙漠骆驼 | 展展与罗罗 | party | 
 芒种 | 音阙诗听 | party | @bwjZYMV3ET0
-大田后生仔 | 丫蛋蛋 | party | @HtZfsgYzFbU
+大田后生仔 | 丫蛋蛋 | party | @B9inYZFIkRo
 热爱105°C的你 | 阿肆 | party kids | 105
 无价之姐 | 李宇春 | party | 
 咖喱咖喱 | 牛奶咖啡 | party kids | 
@@ -115,7 +115,7 @@ Last Dance | 伍佰 | ktv |
 富士山下 | 陈奕迅 | yue ktv slow | under mount fuji
 浮夸 | 陈奕迅 | yue ktv | exaggerated
 K歌之王 | 陈奕迅 | yue ktv slow | king of karaoke
-明年今日 | 陈奕迅 | yue slow | 
+明年今日 | 陈奕迅 | yue slow | @8NJVNkzhJM4
 单车 | 陈奕迅 | yue slow | 
 最佳损友 | 陈奕迅 | yue slow | 
 红日 | 李克勤 | yue ktv party | 
@@ -155,10 +155,10 @@ Shake It Off | Taylor Swift | en party |
 Love Story | Taylor Swift | en ktv | 
 Cruel Summer | Taylor Swift | en hot | 
 Mr. Brightside | The Killers | en party | 
-Don't Stop Believin' | Journey | en ktv | 
-Sweet Caroline | Neil Diamond | en party ktv | 
+Don't Stop Believin' | Journey | en ktv old | 
+Sweet Caroline | Neil Diamond | en party ktv old | 
 Dancing Queen | ABBA | en party old | 
-Y.M.C.A. | Village People | en party | ymca
+Y.M.C.A. | Village People | en party old | ymca
 Macarena | Los Del Rio | en party kids | @zWaymcVmJ-A
 Gasolina | Daddy Yankee | en party | 
 Timber | Pitbull | en party | 
@@ -190,6 +190,22 @@ Espresso | Sabrina Carpenter | en hot |
 Please Please Please | Sabrina Carpenter | en | 
 BIRDS OF A FEATHER | Billie Eilish | en hot slow | 
 bad guy | Billie Eilish | en party | 
+Someone Like You | Adele | en ktv slow | 
+All of Me | John Legend | en ktv slow | @450p7goxZqg
+Thinking Out Loud | Ed Sheeran | en ktv slow | 
+Yellow | Coldplay | en ktv slow | 
+Let Her Go | Passenger | en slow | @RBumgq5yVrA
+Stay With Me | Sam Smith | en ktv slow | @pB-5XG-DbAA
+A Thousand Years | Christina Perri | en slow | 
+Can't Help Falling in Love | Elvis Presley | en old ktv slow | @vGJTaP6anOU
+Say You Won't Let Go | James Arthur | en slow | @0yW7w8F2TVA
+Someone You Loved | Lewis Capaldi | en ktv slow | @zABLecsR5UE
+drivers license | Olivia Rodrigo | en slow | @ZmDBbnmKpqQ
+Wonderwall | Oasis | en ktv | 
+My Heart Will Go On | Celine Dion | en old ktv slow | 
+I Will Always Love You | Whitney Houston | en old ktv slow | @3JWTaaS7LdU
+Hotel California | Eagles | en old ktv | 
+Stand By Me | Ben E. King | en old slow | @hwZNL7QVJjE
 Flowers | Miley Cyrus | en hot ktv | 
 Party In The U.S.A. | Miley Cyrus | en party ktv | 
 As It Was | Harry Styles | en hot | 
@@ -198,9 +214,9 @@ Pink Pony Club | Chappell Roan | en hot party |
 HOT TO GO! | Chappell Roan | en party hot | 
 Beautiful Things | Benson Boone | en hot | 
 Ordinary | Alex Warren | en hot | 
-Bohemian Rhapsody | Queen | en ktv | 
-Don't Stop Me Now | Queen | en party | 
-Livin' On A Prayer | Bon Jovi | en ktv party | 
+Bohemian Rhapsody | Queen | en ktv old | 
+Don't Stop Me Now | Queen | en party old | 
+Livin' On A Prayer | Bon Jovi | en ktv party old | 
 Wannabe | Spice Girls | en party ktv | 
 I Want It That Way | Backstreet Boys | en ktv | 
 ...Baby One More Time | Britney Spears | en ktv party | baby one more time
@@ -262,7 +278,7 @@ Seven | Jung Kook | kpop |
 月亮代表我的心 | 邓丽君 | old ktv slow | 
 甜蜜蜜 | 邓丽君 | old ktv slow | 
 我只在乎你 | 邓丽君 | old ktv slow | 
-小城故事 | 邓丽君 | old slow | 
+小城故事 | 邓丽君 | old slow | @n-jHlCu0k2I
 朋友 | 周华健 | old ktv slow | friends
 花心 | 周华健 | old ktv | 
 吻别 | 张学友 | old ktv slow | kiss goodbye
@@ -276,7 +292,7 @@ Seven | Jung Kook | kpop |
 上海滩 | 叶丽仪 | old yue ktv | 
 恋曲1990 | 罗大佑 | old ktv | 
 童年 | 张艾嘉 | old kids | @QDLpunirEiQ
-光阴的故事 | 罗大佑 | old slow | 
+光阴的故事 | 罗大佑 | old slow | @lmwGAOpqP1s
 冬天里的一把火 | 费翔 | old party | 
 粉红色的回忆 | 韩宝仪 | old party | 
 爱江山更爱美人 | 李丽芬 | old ktv party | 
@@ -298,7 +314,7 @@ How Far I'll Go | Auli'i Cravalho | kids en | moana
 健康歌 | 范晓萱 | kids | 
 祝你生日快乐 | 宝宝巴士 | bday kids | @biMn4YC5qCI
 生日祝福歌 | 格格 | bday ktv | @ZEyXRST5XdM
-祝你生日快乐（搞怪版） | SingForMe | bday party | @kEK2oZV3J2M
+生日快乐（中英双语） | Your Birthday | bday party | @VO-ibxR2qqw
 Happy Birthday | Stevie Wonder | bday en | 
 生日快乐 | SNH48 | bday | @S6VmLRwqAJ0
 All I Want for Christmas Is You | Mariah Carey | xmas en | 
@@ -320,7 +336,320 @@ Good Life | OneRepublic | nye en |
 恭喜恭喜 | 新年歌 | cny kids | 
 财神到 | 许冠杰 | cny yue party | 
 新年好 | 儿歌 | cny kids | happy new year chinese
-春节序曲 | 民乐 | cny | spring festival overture
+春节序曲 | 民乐 | cny | @6kcbgpFcU-E
 大地回春 | 新年歌 | cny | 
 迎春花 | 新年歌 | cny |
 Happy Birthday (Baby Shark) | Pinkfong | bday kids en | @32R8C-ytHo8
+# more of what gets sung, all in playlists.txt's playlists (Dec 22): a song that's here costs no search and starts at once
+星晴 | 周杰伦 | ktv slow |
+搁浅 | 周杰伦 | ktv slow |
+一路向北 | 周杰伦 | ktv |
+给我一首歌的时间 | 周杰伦 | ktv slow |
+说好的幸福呢 | 周杰伦 | ktv slow |
+发如雪 | 周杰伦 | ktv |
+安静 | 周杰伦 | ktv slow |
+不能说的秘密 | 周杰伦 | ktv slow |
+Mojito | 周杰伦 | hot party |
+彩虹 | 周杰伦 | ktv slow |
+退后 | 周杰伦 | ktv slow |
+爱在西元前 | 周杰伦 | ktv |
+龙卷风 | 周杰伦 | ktv slow |
+烟花易冷 | 周杰伦 | ktv slow |
+回到过去 | 周杰伦 | ktv slow |
+可爱女人 | 周杰伦 | ktv |
+东风破 | 周杰伦 | ktv |
+阳光宅男 | 周杰伦 | party |
+明明就 | 周杰伦 | ktv slow |
+算什么男人 | 周杰伦 | ktv slow |
+不该 | 周杰伦 | duet ktv slow |
+开不了口 | 周杰伦 | ktv slow |
+枫 | 周杰伦 | ktv slow | maple leaf
+菊花台 | 周杰伦 | ktv slow | @aZ6depeKngQ
+红尘客栈 | 周杰伦 | ktv |
+那些你很冒险的梦 | 林俊杰 | ktv slow |
+被风吹过的夏天 | 林俊杰 | duet ktv slow |
+手心的蔷薇 | 林俊杰 | duet ktv slow |
+关键词 | 林俊杰 | ktv slow |
+雨天 | 孙燕姿 | ktv slow |
+开始懂了 | 孙燕姿 | ktv slow |
+克卜勒 | 孙燕姿 | ktv slow |
+听海 | 张惠妹 | ktv slow |
+人质 | 张惠妹 | ktv slow |
+原来你什么都不要 | 张惠妹 | ktv slow |
+连名带姓 | 张惠妹 | ktv slow |
+剪爱 | 张惠妹 | ktv slow |
+倒带 | 蔡依林 | ktv slow |
+爱，很简单 | 陶喆 | ktv slow |
+就是爱你 | 陶喆 | ktv slow | 就是愛妳
+乌梅子酱 | 李荣浩 | hot ktv |
+耳朵 | 李荣浩 | ktv slow |
+戒烟 | 李荣浩 | ktv slow |
+对等关系 | 李荣浩 | duet ktv slow |
+浪流连 | 茄子蛋 | hot ktv |
+浪子回头 | 茄子蛋 | hot ktv |
+唯一 | 王力宏 | ktv slow |
+爱错 | 王力宏 | ktv slow |
+依然爱你 | 王力宏 | ktv slow |
+雨爱 | 杨丞琳 | ktv slow |
+第一次爱的人 | 王心凌 | ktv slow |
+睫毛弯弯 | 王心凌 | party ktv |
+恋人未满 | S.H.E | ktv |
+热带雨林 | S.H.E | ktv slow |
+Lydia | 飞儿乐团 | ktv slow |
+痴心绝对 | 李圣杰 | ktv slow |
+手放开 | 李圣杰 | ktv slow |
+眼底星空 | 李圣杰 | ktv slow |
+坚持到底 | 阿杜 | ktv slow |
+他一定很爱你 | 阿杜 | ktv slow |
+我的歌声里 | 曲婉婷 | ktv slow |
+阴天 | 莫文蔚 | ktv slow |
+爱我别走 | 张震岳 | ktv |
+我要我们在一起 | 范晓萱 | ktv slow |
+好想好好爱你 | 周蕙 | ktv slow |
+约定 | 周蕙 | ktv slow |
+给我你的爱 | TANK | ktv |
+专属天使 | TANK | ktv slow |
+口是心非 | 张雨生 | old ktv slow |
+大海 | 张雨生 | old ktv |
+天天想你 | 张雨生 | old ktv slow |
+怎么说我不爱你 | 萧敬腾 | ktv slow |
+Marry Me | 萧敬腾 | ktv slow |
+如果可以 | 韦礼安 | hot ktv slow |
+甲乙丙丁 | 李佳薇 | hot ktv slow |
+给我一个理由忘记 | A-Lin | ktv slow |
+失恋无罪 | A-Lin | ktv slow |
+挚友 | A-Lin | hot slow |
+鱼仔 | 卢广仲 | ktv slow |
+刻在我心底的名字 | 卢广仲 | ktv slow |
+再见 | 邓紫棋 | ktv | goodbye
+来自天堂的魔鬼 | 邓紫棋 | ktv |
+A.I.N.Y. 爱你 | 邓紫棋 | ktv slow | a.i.n.y.
+那些年 | 胡夏 | ktv slow |
+漂向北方 | 黄明志 | ktv |
+你，好不好？ | 周兴哲 | ktv slow |
+如果雨之后 | 周兴哲 | ktv slow |
+寂寞寂寞就好 | 田馥甄 | ktv slow |
+你就不要想起我 | 田馥甄 | ktv slow |
+还是要幸福 | 田馥甄 | ktv slow |
+魔鬼中的天使 | 田馥甄 | ktv slow |
+手掌心 | 丁当 | ktv slow |
+想你的夜 | 关喆 | ktv slow |
+泪桥 | 伍佰 | ktv slow |
+白玫瑰 | 陈奕迅 | ktv slow |
+让我留在你身边 | 陈奕迅 | ktv slow | @AlyoD5Sa4WY
+不如不见 | 陈奕迅 | yue ktv slow |
+落花流水 | 陈奕迅 | yue ktv slow |
+温柔 | 五月天 | ktv slow |
+你不是真正的快乐 | 五月天 | ktv slow |
+干杯 | 五月天 | ktv party |
+最重要的小事 | 五月天 | ktv |
+盛夏光年 | 五月天 | ktv |
+人生海海 | 五月天 | ktv |
+如果我们不曾相遇 | 五月天 | ktv slow |
+孙悟空 | 五月天 | party |
+OAOA | 五月天 | party |
+伤心的人别听慢歌 | 五月天 | party |
+入阵曲 | 五月天 | ktv |
+疯狂世界 | 五月天 | ktv |
+情非得已 | 庾澄庆 | ktv |
+有点甜 | 汪苏泷 | duet ktv hot |
+错位时空 | 艾辰 | hot ktv |
+可不可以 | 张紫豪 | hot ktv |
+小城夏天 | LBI利比 | hot ktv | @iWnPpPjxmbw
+烟火里的尘埃 | 华晨宇 | ktv |
+好想爱这个世界啊 | 华晨宇 | ktv slow |
+嘉宾 | 张远 | hot ktv slow |
+小美满 | 周深 | hot slow |
+想和你看五月的晚霞 | 陈华 | hot slow |
+字字句句 | 卢卢快闭嘴 | hot slow |
+在加纳共和国离婚 | 菲道尔 | hot duet ktv |
+像鱼 | 王贰浪 | hot ktv slow |
+下山 | 要不要买菜 | party |
+致姗姗来迟的你 | 阿肆 | duet ktv slow |
+一眼瞬间 | 张惠妹 | duet ktv slow |
+败给你 | 罗志祥 | duet ktv |
+心愿便利贴 | 元若蓝 | duet ktv |
+爱的主旋律 | 卓文萱 | duet ktv |
+爱情限时批 | 伍佰 | duet ktv |
+三个心愿 | 飞儿乐团 | duet ktv |
+我的好兄弟 | 高进 | duet ktv party |
+美丽的神话 | 成龙 | duet ktv slow | @BxmtNCoQNNI
+明明白白我的心 | 成龙 | duet old ktv slow |
+在我生命中的每一天 | 成龙 | duet old ktv slow |
+你是我胸口永远的痛 | 王杰 | duet old ktv slow |
+其实你心里有没有我 | 许志安 | duet ktv |
+练习 | 刘德华 | ktv slow |
+如果你是我的传说 | 刘德华 | old ktv slow |
+谢谢你的爱 | 刘德华 | old ktv slow |
+今夜你会不会来 | 黎明 | old ktv party | @NYuE8mJi1j4
+对你爱不完 | 郭富城 | old ktv party |
+忘记你我做不到 | 张学友 | old ktv slow |
+只想一生跟你走 | 张学友 | yue ktv slow | 祇想一生跟你走
+女人花 | 梅艳芳 | old ktv slow |
+亲密爱人 | 梅艳芳 | old ktv slow |
+夕阳之歌 | 梅艳芳 | yue ktv slow |
+似是故人来 | 梅艳芳 | yue ktv slow |
+男儿当自强 | 林子祥 | old ktv party |
+沧海一声笑 | 许冠杰 | yue old ktv |
+半斤八两 | 许冠杰 | yue party |
+情人 | Beyond | yue ktv slow |
+追 | 张国荣 | yue ktv slow |
+当年情 | 张国荣 | yue ktv slow |
+一生中最爱 | 谭咏麟 | yue ktv slow |
+情深说话未曾讲 | 黎明 | yue ktv slow |
+一场游戏一场梦 | 王杰 | old ktv |
+忘了你忘了我 | 王杰 | old ktv |
+我是真的爱上你 | 王杰 | old ktv slow |
+不让我的眼泪陪我过夜 | 齐秦 | old ktv slow |
+我很丑，可是我很温柔 | 赵传 | old ktv |
+伤心太平洋 | 任贤齐 | old ktv |
+让我欢喜让我忧 | 周华健 | old ktv slow |
+风雨无阻 | 周华健 | old ktv slow |
+我是真的付出我的爱 | 周华健 | old ktv slow |
+山丘 | 李宗盛 | ktv slow |
+凡人歌 | 李宗盛 | old ktv |
+鬼迷心窍 | 李宗盛 | old ktv slow |
+东方之珠 | 罗大佑 | old ktv | @-evcR4ZcEkE
+特别的爱给特别的你 | 伍思凯 | old ktv slow |
+水手 | 郑智化 | old ktv |
+爱 | 小虎队 | old party ktv |
+红蜻蜓 | 小虎队 | old ktv | @cayJ6_NQJZE
+酒干倘卖无 | 苏芮 | old ktv |
+你看你看月亮的脸 | 孟庭苇 | old ktv slow |
+爱上一个不回家的人 | 林忆莲 | old ktv slow |
+至少还有你 | 林忆莲 | old ktv slow | at least i've got you
+领悟 | 辛晓琪 | old ktv slow |
+梦醒时分 | 陈淑桦 | old ktv slow |
+你怎么舍得我难过 | 黄品源 | old ktv slow |
+哭砂 | 黄莺莺 | old ktv slow |
+飘洋过海来看你 | 娃娃 | old ktv slow |
+把悲伤留给自己 | 陈升 | old ktv slow |
+认错 | 优客李林 | old ktv slow |
+一剪梅 | 费玉清 | old ktv slow | @W8x4m-qpmJ8
+被遗忘的时光 | 蔡琴 | old slow | #forgottentimes
+明天会更好 | 群星 | old ktv | tomorrow will be better
+当 | 动力火车 | old ktv |
+九九女儿红 | 陈少华 | old ktv |
+但愿人长久 | 邓丽君 | old ktv slow |
+漫步人生路 | 邓丽君 | yue old ktv |
+何日君再来 | 邓丽君 | old slow |
+千言万语 | 邓丽君 | old ktv slow |
+路边的野花不要采 | 邓丽君 | old ktv |
+在水一方 | 邓丽君 | old ktv slow |
+南海姑娘 | 邓丽君 | old slow |
+阿里山的姑娘 | 邓丽君 | old ktv |
+DNA | BTS | kpop party |
+FAKE LOVE | BTS | kpop |
+IDOL | BTS | kpop party |
+Permission to Dance | BTS | kpop party en |
+BOOMBAYAH | BLACKPINK | kpop party |
+AS IF IT'S YOUR LAST | BLACKPINK | kpop party |
+Lovesick Girls | BLACKPINK | kpop |
+Shut Down | BLACKPINK | kpop party |
+WHISTLE | BLACKPINK | kpop |
+PLAYING WITH FIRE | BLACKPINK | kpop |
+SOLO | JENNIE | kpop |
+FLOWER | JISOO | kpop |
+LALISA | LISA | kpop party |
+LOVE SCENARIO | iKON | kpop |
+TT | TWICE | kpop |
+LIKEY | TWICE | kpop |
+The Feels | TWICE | kpop party |
+Talk that Talk | TWICE | kpop |
+GENTLEMAN | PSY | kpop party |
+That That | PSY | kpop party |
+BBoom BBoom | MOMOLAND | kpop party |
+Love Shot | EXO | kpop |
+TOMBOY | i-dle | kpop |
+Nxde | i-dle | kpop |
+FEARLESS | LE SSERAFIM | kpop |
+CRAZY | LE SSERAFIM | kpop party |
+Savage | aespa | kpop |
+LOCO | ITZY | kpop |
+Not Shy | ITZY | kpop |
+SNEAKERS | ITZY | kpop |
+MANIAC | Stray Kids | kpop |
+Thunderous | Stray Kids | kpop party |
+I AM | IVE | kpop |
+Psycho | Red Velvet | kpop |
+Feel My Rhythm | Red Velvet | kpop |
+Attention | NewJeans | kpop |
+eight | IU | kpop slow |
+Supersonic | fromis_9 | kpop |
+POP! | NAYEON | kpop |
+ZOOM | Jessi | kpop party |
+Plot Twist | TWS | kpop |
+Toxic | Britney Spears | en party |
+Complicated | Avril Lavigne | en ktv |
+Sk8er Boi | Avril Lavigne | en ktv party |
+Hips Don't Lie | Shakira | en party | @DUT5rEU6pqM
+Whenever, Wherever | Shakira | en party |
+Baby | Justin Bieber | en party ktv |
+TiK ToK | Kesha | en party |
+Bye Bye Bye | *NSYNC | en party ktv | bye bye bye
+SexyBack | Justin Timberlake | en party |
+Rock Your Body | Justin Timberlake | en party |
+Cry Me a River | Justin Timberlake | en |
+No Scrubs | TLC | en party ktv |
+Gold Digger | Kanye West | en party |
+Stronger | Kanye West | en party |
+Hollaback Girl | Gwen Stefani | en party |
+Bleeding Love | Leona Lewis | en slow |
+Don't Stop The Music | Rihanna | en party | don't stop the
+Beautiful Girls | Sean Kingston | en party |
+Temperature | Sean Paul | en party |
+Replay | Iyaz | en party |
+This Love | Maroon 5 | en |
+Riptide | Vance Joy | en |
+Havana | Camila Cabello | en party |
+Wild Thoughts | DJ Khaled | en party |
+We Can't Stop | Miley Cyrus | en party |
+Something Just Like This | The Chainsmokers | en party |
+Hymn for the Weekend | Coldplay | en party |
+good 4 u | Olivia Rodrigo | en party |
+deja vu | Olivia Rodrigo | en |
+Night Changes | One Direction | en ktv slow |
+Story of My Life | One Direction | en ktv |
+Drag Me Down | One Direction | en |
+Best Song Ever | One Direction | en party |
+Talking to the Moon | Bruno Mars | en ktv slow |
+Until I Found You | Stephen Sanchez | en slow |
+Need You Now | Lady A | en ktv slow | need you now
+My Love | Westlife | en ktv slow | @vKwowKeEv5w
+I Lay My Love on You | Westlife | en ktv slow |
+I Knew I Loved You | Savage Garden | en slow |
+Shape of My Heart | Backstreet Boys | en ktv slow |
+Everybody | Backstreet Boys | en party | @J47YIH1XCGE
+Rude | MAGIC! | en ktv |
+Secrets | OneRepublic | en |
+白月光与朱砂痣 | 胖虎 | hot ktv | @KK1cpZs6k-o
+祝福 | 张学友 | old ktv slow | @KRKxMUlpbcc
+失恋阵线联盟 | 草蜢 | old party ktv | @Cs8dQYuPdHU
+水中花 | 谭咏麟 | old ktv slow | @_WcylgS4Xn4
+我的未来不是梦 | 张雨生 | old ktv | @eadGlKJCmg4
+爱的代价 | 李宗盛 | old ktv slow | @jEjJuyK1aFs
+橄榄树 | 齐豫 | old slow | @YbVxjj9cnHM
+追梦人 | 凤飞飞 | old ktv slow | @hYimZmtGEQY
+后来的我们 | 五月天 | ktv slow | @pd3eV-SG23E
+相信 | 五月天 | ktv slow | @a_6wG9aiRMA
+星空 | 五月天 | ktv slow | @NOe1lwdRH8M
+Super Star | S.H.E | party ktv | @ShgAspeDRds
+I'll Be There for You | The Rembrandts | en ktv party | @RIjTq_OdFvo
+从前说 | 小阿七 | hot ktv slow | @SmpPd6EMWEg
+晚安 | 颜人中 | hot ktv slow | @romoX9qv87k
+清空 | 王忻辰 | hot ktv | @UB8btikqH1s
+天后 | 陈势安 | ktv slow |
+我好想你 | 苏打绿 | ktv slow |
+我难过 | 5566 | ktv slow |
+只是太爱你 | 张敬轩 | ktv slow |
+好心分手 | 卢巧音 | duet ktv slow |
+凌晨三点钟 | 张智成 | ktv slow |
+亲爱的你怎么不在身边 | 江美琪 | ktv slow |
+对的人 | 戴爱玲 | ktv slow |
+无底洞 | 蔡健雅 | ktv slow |
+独家记忆 | 陈小春 | ktv slow |
+I Believe | 范逸臣 | ktv slow |
+无乐不作 | 范逸臣 | party ktv |
+绝口不提爱你 | 郑中基 | ktv slow |
+再见只是陌生人 | 庄心妍 | ktv |
+失眠飞行 | 沈以诚 | hot duet slow |

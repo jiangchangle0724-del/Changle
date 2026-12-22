@@ -9,7 +9,7 @@
 // them.
 import { slotText, weekdayOf } from "../engine/slots";
 import { roundedCount } from "../engine/hot";
-import { unitNames } from "../engine/label";
+import { amountIn, unitNames } from "../engine/label";
 import { weighed, type OrderStatus, type Unit } from "../engine/types";
 import { plainDollars } from "../engine/money";
 import type { BuyerOrder } from "../api";
@@ -17,6 +17,9 @@ import type { InviteTerms } from "../engine/invite";
 import type { MY_STRINGS } from "./i18n-my";
 import type { SELL_STRINGS } from "./i18n-sell";
 import type { BOOK_STRINGS } from "./i18n-book";
+import type { CUSTOM_STRINGS } from "./i18n-custom";
+import type { LINE_STRINGS } from "./i18n-line";
+import type { MAKE_STRINGS } from "./i18n-make";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
 
@@ -38,8 +41,9 @@ const STRINGS = {
   privacyLink: { zh: "隐私说明", en: "Privacy" },
   privacyTitle: { zh: "隐私说明", en: "Privacy" },
   privacyCount: { zh: "我们统计页面浏览、搜索次数和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, searches and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop. We also record random device and session IDs, city, language and how you arrived." },
-  privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单会另行保留你填写的内容，方便店家交货。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders separately keep what you enter so the shop can deliver." },
+  privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单、预约和排队取号会另行保留你填写的内容，方便店家交货和叫你。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders, bookings and numbers in a line separately keep what you enter, so the shop can deliver or call you." },
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
+  privacyCustom: { zh: "定制时你发的图和留言，只有你和那家店看得到，也不会交给 AI。图片 13 个月后自动删除。", en: "The pictures and messages you send for something made to order are seen by you and that shop alone, and never go to an AI. Pictures are deleted after 13 months." },
   privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
   privacyWords: { zh: "店铺资料、商品，还有公开的评价和问答，会交给 Claude 翻译，让用另一种语言的人也看得懂。交出去的只有这些文字，不含你的姓名、电话、地址和订单。", en: "We send what shops write, and public reviews and questions, to Claude to translate, so people can read them in the other language. Only those words go. Your name, number, address and order never do." },
   privacyKeep: { zh: "其他统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep other analytics on our own server for 180 days. We never share these records with others or sell any information." },
@@ -207,7 +211,7 @@ const STRINGS = {
   stagePaid: { zh: "已付款", en: "Paid" },
   inviteShop: { zh: "邀请朋友逛这家店", en: "Invite a friend to this shop" },
   inviteShopNone: { zh: "把这家店发给朋友，从你的链接下的单会显示在这里", en: "Share this shop with friends. Orders from your link show here." },
-  inviteValid: { zh: "领券后 {n} 天内有效", en: "Valid for {n} days after issue" },
+  inviteValid: { zh: "领券后 {n} 天内有效", en: "Valid for {n} day(s) after issue" },
   savedHere: { zh: "只存在这台手机上", en: "Saved on this device" },
   removeGood: { zh: "取消收藏：{name}", en: "Remove from saved items: {name}" },
   pickupCodeTitle: { zh: "取货码", en: "Pickup code" },
@@ -842,15 +846,51 @@ const STRINGS = {
   meBookings: { zh: "预约", en: "Bookings" },
   pushOnBooking: { zh: "开始前一小时提醒你", en: "We'll remind you an hour before" },
 
+  // ---------- 排队等位 (T85): on a shop's page, home and 我的 (its own pages' words: i18n-line.ts) ----------
+  lineTake: { zh: "取号排队", en: "Join the line" },
+  lineAll: { zh: "现在去要等位", en: "There's a wait right now" },
+  lineSome: { zh: "{names}要等位", en: "{names}: there's a wait" },
+  lineWalkIn: { zh: "没预约也能来", en: "No booking? Come anyway" },
+  lineWaiting: { zh: "{n} 组在等", en: "{n} waiting" },
+  lineNobody: { zh: "没人在等", en: "Nobody waiting" },
+  lineAbout: { zh: "约 {time}", en: "about {time}" },
+  lineYours: { zh: "你的号", en: "Your number" },
+  lineNo: { zh: "{n} 号", en: "No. {n}" },
+  lineAhead: { zh: "前面 {n} 组", en: "{n} ahead of you" },
+  lineNext: { zh: "下一个就是你", en: "You're next" },
+  lineTurn: { zh: "到你了", en: "It's your turn" },
+  meLine: { zh: "排队中", en: "In line" },
+  pushOnLine: { zh: "快到你和到你的时候，都会通知你", en: "We'll tell you when you're next, and when it's your turn" },
+
+  // ---------- 定制 (T83): on a shop's page, home and 我的 (its own pages' words: i18n-custom.ts) ----------
+  customTitle: { zh: "定制", en: "Made to order" },
+  customLine: { zh: "发几张图，说说想要的样子。店家报价，你点头才算数。", en: "Send pictures and say what you'd like. The shop names a price, and nothing is fixed until you say yes." },
+  customDoor: { zh: "发图给店家，做你想要的样子", en: "Send a picture, have it made" },
+  customFrom: { zh: "{m} 起", en: "From {m}" },
+  customDays: { zh: "提前 {n} 天", en: "{n} day(s) ahead" },
+  customGo: { zh: "说说我想要的", en: "Say what you'd like" },
+  customChip: { zh: "可定制", en: "Custom orders" },
+  meCustoms: { zh: "定制", en: "Custom orders" },
+  cuNew: { zh: "等报价", en: "Waiting for a price" },
+  cuQuoted: { zh: "报价了，等你点头", en: "Priced, up to you" },
+  cuAgreed: { zh: "说定了", en: "Agreed" },
+  cuMaking: { zh: "制作中", en: "Being made" },
+  cuReady: { zh: "做好了", en: "Ready" },
+  cuDone: { zh: "已交付", en: "Done" },
+  cuDeclined: { zh: "做不了", en: "Turned down" },
+  cuCancelled: { zh: "已取消", en: "Called off" },
+  cuFresh: { zh: "有新消息", en: "Something new" },
+  pushOnCustom: { zh: "报价了、做好了，都会告诉你", en: "You'll hear when it's priced and when it's ready" },
+
   // ---------- a merchant ----------
-  myLink: { zh: "商家入口：我的团", en: "Merchants: my group buys" },
+  myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS;
-export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyWords", "privacyPhotos", "privacyPromo"];
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS;
+export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyWords", "privacyPhotos", "privacyCustom", "privacyPromo"];
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
-/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts). */
+/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side). */
 export function addStrings(more: Record<string, Line>): void {
   Object.assign(lines, more);
 }
@@ -906,12 +946,19 @@ export function showWritten(on: boolean): void {
   for (const listener of listeners) listener();
 }
 
+/** 商家后台: what a shop wrote stays as it wrote it (but for someone looking at an example shop's, src/client/my.tsx). */
+let own = false;
+export function ownWords(): void {
+  own = true;
+}
+
 /** What an answer brought: the merchant's texts in it, in the other language. */
 export function learn(more: Record<string, string> | undefined): void {
   if (!more) return;
   for (const [src, is] of Object.entries(more)) {
     saying.delete(src);
-    saying.set(src, is);
+    // (a dot between two parts stays with the first: no line begins with one)
+    saying.set(src, is.replaceAll(" · ", "\u00a0· "));
   }
   try {
     const names = [...saying].filter(([src]) => src.length <= 60 && langOf(src) !== lang).slice(-SAYING_KEPT);
@@ -921,7 +968,7 @@ export function learn(more: Record<string, string> | undefined): void {
   }
 }
 /** What a merchant wrote, in the reader's language: its translation, or as it is where it has none (or needs none). */
-export const said = (text: string): string => (!saying.size || written ? text : inLang(text, lang, saying));
+export const said = (text: string): string => (!saying.size || written || own ? text : inLang(text, lang, saying));
 /** A list the server made of a merchant's names ("水饺、扣肉…"), each as it's read here. */
 export const listSaid = (text: string): string => text.replace(/…$/, "").split(LISTED).map(said).join(t("homeAnd")) + (text.endsWith("…") ? "…" : "");
 /** Whether any of these texts is one the reader sees translated (or would, but for 看原文). */
@@ -958,6 +1005,8 @@ export const inviteValidity = (days?: number) => days && days > 0 ? t("inviteVal
 
 /** "袋", "lb" */
 export const unitName = (unit: Unit): string => unitNames[unit][lang];
+/** "2 袋", "2 bags", "1.5 lb" */
+export const amountOf = (unit: Unit, qty: number): string => amountIn(unit, qty, lang);
 export function packPrice(unit: Unit, pack: string, from = false): string {
   const per = unit === "g" ? (lang === "zh" ? "100 克" : "100 g") : unitName(unit);
   return t(unit === "each" ? (from ? "packFromEach" : "packEach") : (from ? "packFrom" : "packUnit"), { m: "\u0000", unit: per, pack });

@@ -290,6 +290,23 @@ form.email-change .ui-otp + .field-label {
 .me-title {
   font: 900 var(--text-xl) / 1.15 var(--font-text);
 }
+/* on a computer and a phone on its side the bar is at the top: the page's name and buttons go to either
+   side of it, as on the home page, and what's under them keeps its width */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .app:has(> * .screen.me) {
+    max-width: 1160px;
+  }
+  .screen.me > :not(.home-head) {
+    width: min(100%, 560px);
+    margin-inline: auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .app:has(> * .screen.me) {
+    max-width: none;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  }
+}
 /* signed out: 骰子团子 stands on the card and waves */
 .me-out {
   position: relative;
@@ -652,7 +669,9 @@ form.email-change .ui-otp + .field-label {
   font-size: var(--text-md);
   line-height: var(--leading);
 }
-.signin .btn-primary {
+.signin .btn-primary,
+.signin .btn-ghost,
+.signup .btn-primary {
   margin-top: 16px;
 }
 .signin .link-btn {
@@ -666,6 +685,216 @@ form.email-change .ui-otp + .field-label {
   margin: -4px 0 8px;
   align-self: flex-start !important;
 }
+.signin .form-error,
+.profile-form .form-error {
+  margin: 10px 2px 0;
+  color: var(--color-danger);
+  font-size: var(--text-md);
+}
+.signin-google {
+  margin-top: 0;
+}
+/* "or with your email", between two lines */
+.signin-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 10px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.signin-or::before,
+.signin-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line-soft);
+}
+
+/* a page of its own to sign in on (/signin): what's behind the door, then the way in */
+.signin-door {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0 20px;
+  text-align: center;
+}
+.signin-door .ui-art {
+  width: min(200px, 46vw);
+  height: auto;
+}
+.signin-door h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  text-wrap: balance;
+}
+.signin-door p {
+  margin: 0;
+  max-width: 30ch;
+  color: var(--color-text-2);
+  line-height: var(--leading);
+}
+.signin-page > form {
+  width: 100%;
+  max-width: 460px;
+  margin-inline: auto;
+}
+
+/* the birthday's month and day, and one that was told before */
+.pf-birthday {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pf-birthday select {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  color: var(--color-text);
+  font: inherit;
+  appearance: none;
+}
+.pf-birthday select:disabled {
+  opacity: 0.5;
+}
+.pf-hint {
+  margin: 8px 2px 0;
+}
+.pf-kept {
+  margin: 6px 2px 0;
+}
+
+/* what a member gets, folded away under one line where people sign up */
+.perks {
+  margin-top: 20px;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--gel-amber) 10%, var(--dusk-2));
+  box-shadow: var(--shadow-flat);
+}
+.perks summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap-crowded);
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.perks summary::-webkit-details-marker {
+  display: none;
+}
+.perks summary > svg {
+  flex: none;
+  color: var(--gel-amber);
+}
+.perks summary span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.perks summary small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.perks ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 2px 16px 0;
+  list-style: none;
+}
+.perks li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 10px;
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.perks li svg {
+  margin-top: 0.25em;
+  color: var(--gel-amber);
+}
+.perks li.is-soon {
+  color: var(--color-text-2);
+}
+.perks > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: 4px 16px 6px;
+  font-size: var(--text-sm);
+}
+
+/* a birthday month's present, on your page */
+.me-birthday {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 10px 14px 10px 8px;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--gel-pink) 14%, var(--dusk-2));
+  box-shadow: var(--shadow-flat);
+}
+.me-birthday .ui-art {
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+.me-birthday > div {
+  flex: 1;
+  min-width: 0;
+}
+.me-birthday p {
+  margin: 2px 0 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+
+/* the privacy note and the rules: small links at the foot of 我的, and their pages */
+.me-small {
+  display: flex;
+  justify-content: center;
+  gap: 8px 22px;
+  margin: 10px 0 0;
+  font-size: var(--text-sm);
+}
+.me-small a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--color-text-2);
+}
+.legal {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: calc(40px + var(--safe-bottom));
+}
+.legal h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+.legal p,
+.legal ul {
+  margin: 0;
+  line-height: var(--leading);
+}
+.legal ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 1.2em;
+}
+.legal li::marker {
+  color: var(--color-text-2);
+}
+
 /* six boxes over one real input: paste, autofill and the number pad all still work */
 .otp {
   position: relative;
@@ -1046,15 +1275,6 @@ button.face-dot:disabled {
   justify-content: center;
 }
 
-/* ---------- wishlist, for the site owner ---------- */
-.wish-admin {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 10px;
-}
-
 /* the wishlist's reward: a gold frame round the face of someone whose wished-for game went live */
 .avatar.avatar-gold {
   box-shadow:
@@ -1062,29 +1282,6 @@ button.face-dot:disabled {
     0 0 0 3.5px #b9861d,
     0 0 0 5px #ffcf5a,
     0 0 12px 3px rgba(255, 207, 90, 0.5);
-}
-
-/* the news that a wish came true */
-.perk-news {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  text-align: center;
-}
-.perk-face {
-  position: relative;
-  margin: 8px 0 4px;
-}
-.perk-confetti {
-  left: 50%;
-  top: 40%;
-}
-.perk-lead {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 700;
 }
 
 button.tag {

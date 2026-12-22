@@ -10,7 +10,7 @@ import type { Difficulty } from "../../../party-base/src/index";
 import { spotAt, type RunBeat } from "../shared/show";
 import { coachLandmarks, liveJoints, type Landmark } from "./camera/body";
 import { CameraJudge, decidedAfter } from "./camera/match";
-import { CameraSense, type CamStatus } from "./camera/sense";
+import { CameraSense, ahead, fetchAhead, type CamStatus } from "./camera/sense";
 import { poseOf, type Doing } from "./coach/moves";
 import { BASE } from "./coach/pose";
 
@@ -23,6 +23,8 @@ export interface CameraHooks {
   decide(i: number, t: number | null, how: { alike: number; off: number }): void;
   /** the player's joints for the TV (body.ts liveJoints), a dozen times a second */
   pose(joints: number[]): void;
+  /** this device draws the stage as well */
+  shares?: boolean;
 }
 
 /** How often the player's joints go to the TV (ms) */
@@ -58,6 +60,7 @@ export class PhoneCamera {
         }
       }
     });
+    this.sense.shares = !!hooks.shares;
   }
 
   get on(): boolean {
@@ -96,6 +99,19 @@ export class PhoneCamera {
     return this.sense.level(local);
   }
 
+  /** How long (ms) the player has held up both hands (`both`: well over the head), or one: the signs they give from where they dance. */
+  signs(local = performance.now()): { up: number; both: number; one: number } {
+    return this.sense.signs(local);
+  }
+
+  /** Its files, before it's turned on (they're likely to be wanted soon), and how much of them is here, 0 to 1. */
+  prepare(): void {
+    void fetchAhead();
+  }
+  get part(): number {
+    return ahead.part;
+  }
+
   /** How long after a beat the page's judge should wait before settling it (ms). */
   lagMs(d: Difficulty, beatMs: number): number {
     return decidedAfter(d, beatMs) + LAG_MS;
@@ -103,9 +119,10 @@ export class PhoneCamera {
 
   /**
    * (the checks) No camera and no model: a pretend player, 30 frames a second, dancing the coach's
-   * moves `lagMs` late, another move all along (`wrong`), or standing still.
+   * moves `lagMs` late, another move all along (`wrong`), or standing still; with `up`, both hands
+   * over their head (or one) while no dance plays.
    */
-  pretend(how: { lagMs?: number; wrong?: string; still?: boolean } = {}): void {
+  pretend(how: { lagMs?: number; wrong?: string; still?: boolean; up?: boolean | "one" } = {}): void {
     clearInterval(this.pretending);
     this.sense.status = "nobody";
     this.pretending = window.setInterval(() => {
@@ -119,6 +136,8 @@ export class PhoneCamera {
         const doing: Doing = how.wrong ? { kind: "move", id: how.wrong } : b.move ? { kind: "move", id: b.move.id } : { kind: "clap" };
         lm = coachLandmarks(poseOf(doing, b.move || how.wrong ? b.count - 1 + spot.frac : spot.frac, 0));
       }
+      const lifted = how.up === "one" ? [16, 14] : [15, 16, 13, 14];
+      if (how.up && !spot) lm = lm.map((p, i) => (!lifted.includes(i) ? p : { ...p, y: i >= 15 ? lm[0]!.y - 0.4 : (lm[11]!.y + lm[12]!.y) / 2 }));
       this.sense.take(lm, lm, local);
     }, 33);
   }

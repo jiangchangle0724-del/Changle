@@ -3,7 +3,8 @@
 // busker's riff, the transit hall's lights going out, the opera gong, the theatre's follow spot and
 // its drill (the
 // stage's count and the crowd's punches), the night market's firecrackers and fireworks, a bite at a
-// stall and a feast, the last seconds' ticks, a whistle to start and a little fanfare at the end; on the big
+// stall and a feast, the other ways to play (a hot dumpling's fuse and its boom, the crown and its glint, the
+// big dumpling's knocks), the last seconds' ticks, a whistle to start and a little fanfare at the end; on the big
 // screen (and in practice) a light loop for the place. Phones only allow sound after a tap, so the
 // first tap unlocks it. The menu's two switches turn the sounds off (hc.sound) and the music
 // (hc.music), and the game plays the same without.
@@ -400,6 +401,31 @@ export const sfx = {
     voice("sine", 260 * pitch, 640 * pitch, t, 0.1, 0.32);
     voice("sine", 900 * pitch, 520 * pitch, t + 0.09, 0.16, 0.16);
   },
+  /** 闯关: a star lights up, a step higher each (0 the first) */
+  star(index: number): void {
+    const t = now();
+    if (t === null) return;
+    const root = [72, 76, 79][Math.min(2, Math.max(0, index))];
+    voice("triangle", midi(root), midi(root), t, 0.5, 0.2);
+    voice("sine", midi(root + 12), midi(root + 12), t + 0.04, 0.55, 0.1);
+    voice("sine", midi(root + 19), midi(root + 19), t + 0.08, 0.4, 0.05);
+    hiss(t, 0.1, 0.06, 5_200, 8_800, 1.2);
+  },
+  /** and one goes out: two notes down, soft */
+  starLost(): void {
+    const t = now();
+    if (t === null) return;
+    voice("triangle", midi(67), midi(66), t, 0.16, 0.1);
+    voice("triangle", midi(62), midi(60), t + 0.13, 0.3, 0.1);
+  },
+  /** your 团子 hops on to the next level on the map */
+  hop(): void {
+    const t = now();
+    if (t === null) return;
+    voice("sine", 300, 620, t, 0.2, 0.2);
+    voice("sine", 760, 420, t + 0.46, 0.14, 0.16);
+    voice("sine", 130, 60, t + 0.5, 0.14, 0.2);
+  },
   /** you hit a passer-by: a sheepish two-note slide */
   oops(): void {
     const t = now();
@@ -713,6 +739,119 @@ export const sfx = {
     voice("sine", 1_480, 990, t + 0.05, 0.16, 0.08, master!, 0.01);
     voice("sine", 990, 1_480, t + 0.22, 0.18, 0.08, master!, 0.01);
   },
+  // ---- the other ways to play (engine modes.ts) ----
+  /** a round's opening card: a big drum and a brush of cymbal as it lands */
+  card(): void {
+    const t = now();
+    if (t === null) return;
+    hiss(t, 0.3, 0.14, 900, 5_200, 0.8);
+    voice("sine", 150, 44, t + 0.24, 0.42, 0.5);
+    voice("triangle", 294, 196, t + 0.24, 0.16, 0.08, master!, 0.003);
+    [60, 64, 67].forEach((note) => voice("triangle", midi(note), midi(note), t + 0.26, 0.5, 0.06));
+  },
+  /** 烫手团子: one tick of its fuse, higher and sharper the nearer it is to going off (`haste`, 0 to 1); `near`: in your own hands */
+  fuse(haste: number, near: boolean): void {
+    const t = now();
+    if (t === null) return;
+    const pitch = 880 + haste * 760;
+    const level = (near ? 0.15 : 0.075) * (0.7 + haste * 0.6);
+    voice("square", pitch, pitch * 0.82, t, 0.035, level * 0.5, master!, 0.001);
+    voice("sine", pitch * 1.5, pitch * 1.1, t, 0.05, level, master!, 0.001);
+    if (haste > 0.6) hiss(t, 0.05, 0.05 + haste * 0.05, 5_500, 4_200, 2);
+  },
+  /** it lands on someone, or is handed on: hands clapped round something hot, and its sizzle */
+  hot(handed: boolean): void {
+    const t = now();
+    if (t === null) return;
+    const pitch = vary();
+    if (handed) hiss(t, 0.16, 0.26, 900 * pitch, 3_800 * pitch, 1.2);
+    clap(t + (handed ? 0.08 : 0), 0.4);
+    voice("triangle", 520 * pitch, 1_180 * pitch, t + 0.08, 0.16, 0.2);
+    voice("triangle", 780 * pitch, 1_560 * pitch, t + 0.2, 0.18, 0.14);
+    sizzle(t + 0.12, 0.7, 0.05);
+  },
+  /** it goes off: a crack, a boom that rolls away, bits raining down */
+  boom(): void {
+    const t = now();
+    if (t === null) return;
+    voice("sine", 190, 26, t, 0.95, 0.9, master!, 0.002);
+    voice("square", 420, 60, t, 0.1, 0.12, master!, 0.001);
+    hiss(t, 0.5, 0.6, 4_200, 260, 0.6);
+    hiss(t + 0.12, 1.1, 0.24, 900, 120, 0.6);
+    for (let bit = 0; bit < 9; bit++) hiss(t + 0.34 + bit * 0.07 + Math.random() * 0.03, 0.03, 0.09 * (1 - bit / 12), 5_200, 3_600, 2.2);
+    duck(t, 1.3);
+  },
+  /** the crown lands on someone, or is taken: a harp run up, and a bright ring at the top */
+  crown(taken: boolean): void {
+    const t = now();
+    if (t === null) return;
+    if (taken) hiss(t, 0.14, 0.24, 1_000, 3_600, 1.2);
+    [72, 76, 79, 84, 88].forEach((note, index) => voice("triangle", midi(note), midi(note), t + index * 0.055, index === 4 ? 0.8 : 0.24, 0.14, master!, 0.003));
+    voice("sine", midi(100), midi(100), t + 0.24, 0.9, 0.05, master!, 0.003);
+    duck(t, 0.8);
+  },
+  /** it glints: two small bells, one over the other */
+  glint(): void {
+    const t = now();
+    if (t === null) return;
+    voice("sine", 2_640, 2_630, t, 0.6, 0.085, master!, 0.002);
+    voice("sine", 3_520, 3_510, t + 0.07, 0.7, 0.06, master!, 0.002);
+    voice("sine", 5_280, 5_260, t + 0.07, 0.3, 0.02, master!, 0.002);
+  },
+  /** 阿嚏: the breath in, and out with it */
+  sneeze(): void {
+    const t = now();
+    if (t === null) return;
+    const pitch = vary();
+    voice("sawtooth", 260 * pitch, 420 * pitch, t, 0.2, 0.05, master!, 0.06);
+    voice("sawtooth", 520 * pitch, 210 * pitch, t + 0.26, 0.16, 0.08, master!, 0.004);
+    hiss(t + 0.26, 0.26, 0.26, 3_600 * pitch, 1_500 * pitch, 0.9);
+  },
+  /**
+   * 木头人: the big dumpling's call, three knocks on wood spread over it, each higher, and the deep tock
+   * as it turns round. In time with the screen: `elapsedMs` is how far into the call this screen came in.
+   */
+  knocks(callMs: number, elapsedMs = 0): void {
+    const t = now();
+    if (t === null) return;
+    [0, 1, 2].forEach((knock) => {
+      const at = t + ((callMs / 3) * knock - elapsedMs) / 1000;
+      if (at < t - 0.03) return;
+      const pitch = 720 + knock * 130;
+      voice("sine", pitch, pitch * 0.86, at, 0.09, 0.42, master!, 0.001);
+      voice("triangle", pitch * 2.4, pitch * 2, at, 0.04, 0.12, master!, 0.001);
+    });
+  },
+  /** it has turned round: everything stops on a deep tock */
+  stare(): void {
+    const t = now();
+    if (t === null) return;
+    voice("sine", 240, 96, t, 0.26, 0.6, master!, 0.001);
+    voice("square", 480, 210, t, 0.05, 0.08, master!, 0.001);
+    voice("sawtooth", midi(41), midi(40.7), t + 0.03, 1.1, 0.045, master!, 0.02);
+    voice("sawtooth", midi(47), midi(46.7), t + 0.03, 1.1, 0.035, master!, 0.02);
+  },
+  /** it looks away: off you go */
+  walkOn(): void {
+    const t = now();
+    if (t === null) return;
+    voice("triangle", 660, 880, t, 0.1, 0.13);
+    voice("triangle", 880, 1_320, t + 0.08, 0.14, 0.11);
+  },
+  /** someone moved: a low buzz, twice */
+  caught(yours: boolean): void {
+    const t = now();
+    if (t === null) return;
+    const level = yours ? 0.15 : 0.08;
+    voice("square", 165, 160, t, 0.16, level);
+    voice("square", 124, 118, t + 0.2, 0.32, level);
+  },
+  /** across, with more to go (`home`: for good): a bell, or a run of them */
+  home(home: boolean): void {
+    const t = now();
+    if (t === null) return;
+    (home ? [76, 79, 84, 88, 91] : [79, 84]).forEach((note, index, all) => voice("triangle", midi(note), midi(note), t + index * 0.075, index === all.length - 1 ? 0.6 : 0.18, 0.16, master!, 0.003));
+  },
   /** one of the last five seconds */
   tick(last = false): void {
     const t = now();
@@ -949,6 +1088,13 @@ export function startMusic(arena: ArenaId, party = false): void {
   };
   loop.timer = window.setInterval(schedule, 60);
   schedule();
+}
+
+/** 木头人: the music stops dead while everyone must stand still, and goes on when they may walk. */
+export function hushMusic(hush: boolean): void {
+  if (!musicBus || !ctx || !music) return;
+  musicBus.gain.cancelScheduledValues(ctx.currentTime);
+  musicBus.gain.setTargetAtTime(hush ? 0 : MUSIC_LEVEL, ctx.currentTime, hush ? 0.012 : 0.06);
 }
 
 export function stopMusic(): void {

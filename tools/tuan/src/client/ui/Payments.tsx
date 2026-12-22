@@ -11,9 +11,10 @@ import { BASE } from "../../base";
 import { matchNotices, PASTE_MAX, readNotices, type Match, type Notice } from "../../engine/reconcile";
 import { ApiFail, getMyPayments, moveOrders } from "../api";
 import { t } from "../i18n";
-import { IconBack, IconCheck, money, Toast, Skeleton, useLang, useTitle } from "./common";
-import { sold, useSoundReady } from "./ding";
-import { useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { IconCheck, money, Toast, Skeleton, useLang, useTitle } from "./common";
+import { sold } from "./ding";
+import { BackLink, useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { useSoundReady } from "./sound";
 
 /** The most codes one bulk move takes (the server's own limit). */
 const BULK_MAX = 200;
@@ -234,22 +235,11 @@ export function Payments({ slug }: { slug: string }) {
   return (
     <div class={chosen.size ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`}>
-          <IconBack />
-          {t("myTitle")}
-        </a>
+        <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        {/* (the shop's name and the page's, each kept whole when the line breaks: not 阿梅家的饺/子) */}
-        <h1>
-          {page ? (
-            <>
-              <span>{page.name}</span> <span>· {t("reconTitle")}</span>
-            </>
-          ) : (
-            t("reconTitle")
-          )}
-        </h1>
+        {page && <p class="shop-name">{page.name}</p>}
+        <h1>{t("reconTitle")}</h1>
         <p>{t("reconLead")}</p>
       </section>
       {trouble ? (

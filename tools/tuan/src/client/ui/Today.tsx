@@ -1,0 +1,456 @@
+// 今天 (T81), the first of 商家后台's places (Desk.tsx): what to do now and how it's going. The three
+// things orders wait for, each a tile with how many, a tap from the list of them; the board, where the
+// shop takes bookings; the next times to hand orders over; what came in today and this week; what's on
+// sale; and what wants a look (stock running low, words to answer). A new shop has its first steps
+// here, and a shop still asking to open, where its asking stands.
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { MyHome, MyShop } from "../../api";
+import { BASE } from "../../base";
+import { can } from "../../engine/helpers";
+import type { Pulse } from "../../engine/pulse";
+import { clockOf } from "../../engine/slots";
+import { vancouverDay } from "../../engine/time";
+import { amountOf, dayText, slotDayWords, t } from "../i18n";
+import { ApplyIntro, Asked, mayApply } from "./Apply";
+import { Cheer, cheerDue } from "./Cheer";
+import { IconCalendar, IconCheck, IconNext, money } from "./common";
+import { booksOnly, Columns, Desk, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
+import { DingRow } from "./ding";
+import { IconMade } from "./CustomCard";
+import { IconBox, IconChat, IconCoins } from "./icons-my";
+import { offerState } from "./My";
+import { ShopBadges } from "./MyBadges";
+import { GroupStart, OfferRow, StoreStart } from "./Lists";
+import { ShopPoster } from "./ShopPoster";
+import { IconStar } from "./Reviews";
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Keep the 新店 window in step with Home.tsx. */
+const NEW_SHOP_DAYS = 30;
+/** What's on sale, at most: the rest are under 商品. */
+const ON_SALE = 4;
+
+export function Today() {
+  return (
+    <Desk
+      at="today"
+      title={t("wbToday")}
+      line={({ now, shop }) => {
+        const shut = shutWord(shop);
+        return shut ? <span class="chip chip-bad">{t(shut)}</span> : <p class="hint">{dayText(now)}</p>;
+      }}
+      without={(home) => <NoShop home={home} />}
+    >
+      {(desk) => <TodayAt key={desk.shop.slug} desk={desk} />}
+    </Desk>
+  );
+}
+
+function NoShop({ home }: { home: MyHome }) {
+  if (home.me.owner) return <p class="hint">{t("noShops", { email: home.me.email })}</p>;
+  return (
+    <>
+      <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>
+      {mayApply(home) && <ApplyIntro />}
+    </>
+  );
+}
+
+function TodayAt({ desk }: { desk: DeskAt }) {
+  const { home, shop, now, owner, looking, came, say } = desk;
+  const wide = useWide();
+  const [poster, setPoster] = useState(false);
+  // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
+  // order's toast would, which would sit over its buttons
+  const [cheer, setCheer] = useState(false);
+  useEffect(() => {
+    if (owner || !cheerDue(shop, Date.now())) return;
+    setCheer(true);
+    say(null);
+  }, [shop.firstAt, shop.status, shop.rights, shop.slug, owner]);
+  // (the asking, as the merchant who sent it sees it: the owner answers it under 站长)
+  const asked = owner ? undefined : shop.application;
+  const declined = asked?.state === "declined";
+  const goods = can(shop.rights, "goods");
+  const page = can(shop.rights, "page");
+  const listed = isTaking(shop, now);
+  const setup = shop.status === "live" && page && goods;
+  const only = booksOnly(shop);
+  // (在线预约, T80: a hall or a salon starts with what it takes bookings for, not with goods to list)
+  const toBook = setup && !shop.booking && !shop.offers.length && (shop.kind === "play" || shop.kind === "salon");
+  const waiting = shop.status === "pending" && !declined && goods;
+  const live = shop.status !== "pending" && !asked;
+  const sold = shop.offers.some((offer) => offer.orders > 0);
+  const selling = shop.offers.filter((offer) => ["open", "soon"].includes(offerState(offer, now)) || (!goods && offer.status !== "draft"));
+  const steps = setup && !only && !toBook && <FirstSteps shop={shop} listed={listed} starting={!listed && !sold} />;
+  // what to do; how it's selling; what it sells; and what else wants a look
+  const work = (
+    <>
+      {asked && (
+        <section class="panel">
+          <Asked application={asked} email={home.me.email} />
+          {waiting && (
+            <div class="stack">
+              <p class="hint">{t("firstFree")}</p>
+              <GroupStart shop={shop} pending />
+            </div>
+          )}
+        </section>
+      )}
+      {toBook && (
+        <section class="panel">
+          <div class="setup">
+            <h2 class="setup-title">{t("doorStart")}</h2>
+            <p class="hint">{t("doorStartLine")}</p>
+            <a class="btn btn-primary btn-block" href={`${BASE}/my/s/${shop.slug}/booking`}>
+              <IconCalendar />
+              {t("doorStartGo")}
+            </a>
+          </div>
+        </section>
+      )}
+      {steps && !sold && steps}
+      {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} />}
+      {live && <BookingDoor shop={shop} />}
+      {live && <CustomDoor shop={shop} />}
+      {live && can(shop.rights, "handle") && shop.pulse.next.length > 0 && <Next next={shop.pulse.next} now={now} />}
+    </>
+  );
+  const sales = live && can(shop.rights, "numbers") && <Sales shop={shop} />;
+  const onSale = (
+    <>
+      {shop.role === "helper" && !looking && can(shop.rights, "handle") && (
+        <p class="hint">
+          <span class="chip">{t("helperChip")}</span> {t("helperHome")}
+        </p>
+      )}
+      {live && selling.length > 0 && (
+        <section class="wb-part" aria-labelledby="wb-selling">
+          <h2 class="wb-part-title" id="wb-selling">
+            {t(goods ? "wbSelling" : "wbLists")}
+            {goods && (
+              <a class="wb-all" href={`${BASE}/my/goods`}>
+                {t("wbAll")}
+                <IconNext size={16} />
+              </a>
+            )}
+          </h2>
+          <ul class="wb-lists">
+            {selling.slice(0, goods ? ON_SALE : undefined).map((offer) => (
+              <OfferRow key={offer.id} offer={offer} now={now} came={came} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {/* (once it sells, what's left of the first steps comes after the work) */}
+      {steps && sold && steps}
+    </>
+  );
+  const mind = (
+    <>
+      {live && <Minding shop={shop} />}
+      {live && listed && shop.status === "live" && page && !owner && !looking && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
+      {live && !looking && shop.offers.some((offer) => offerState(offer, now) === "open") && <DingRow say={say} />}
+      {/* 店铺勋章 (T75): a new one is cheered here, once (not while the first order is); they're all under 店铺 */}
+      {live && <ShopBadges shop={shop} owner={owner} quiet={cheer} row={false} />}
+      {/* (a helper, or someone looking at an example shop's: a shop of their own comes after the work here) */}
+      {(looking || (!home.me.owner && mayApply(home))) && <ApplyIntro />}
+    </>
+  );
+  return (
+    <>
+      {wide ? <Columns main={[work, onSale]} side={[sales, mind]} /> : [work, sales, onSale, mind]}
+      {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
+      {cheer && (
+        <Cheer
+          shop={shop}
+          onShare={() => {
+            setCheer(false);
+            setPoster(true);
+          }}
+          onClose={() => setCheer(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** The three things orders wait for: how many of each, a tap from the list of them. All done: said so. */
+function Todo({ pulse }: { pulse: Pulse }) {
+  const { confirm, pay, hand } = pulse.todo;
+  if (!confirm && !pay && !hand)
+    return (
+      <div class="wb-clear">
+        <span class="wb-clear-tick" aria-hidden="true">
+          <IconCheck size={22} />
+        </span>
+        <div>
+          <h2 class="wb-clear-title">{t("wbClear")}</h2>
+          <p class="hint">{t("wbClearLine")}</p>
+        </div>
+      </div>
+    );
+  const tiles = [
+    { view: "confirm", n: confirm, word: "wbConfirm" },
+    { view: "pay", n: pay, word: "wbPay" },
+    { view: "hand", n: hand, word: "wbHand" },
+  ] as const;
+  return (
+    <nav class="wb-todo" aria-label={t("wbTodo")}>
+      {tiles.map(({ view, n, word }) => (
+        <a key={view} class="wb-tile" data-view={view} data-none={n ? undefined : ""} href={`${BASE}/my/orders?show=${view}`}>
+          <strong class="wb-tile-n" key={n}>
+            {n}
+          </strong>
+          <span class="wb-tile-word">{t(word)}</span>
+          <IconNext size={16} />
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** 接下来: the next booked times orders are handed over at. */
+function Next({ next, now }: { next: Pulse["next"]; now: number }) {
+  const today = vancouverDay(now);
+  return (
+    <section class="wb-part" aria-labelledby="wb-next">
+      <h2 class="wb-part-title" id="wb-next">
+        {t("wbNext")}
+      </h2>
+      <ul class="wb-next">
+        {next.map((one) => {
+          const { top, date } = slotDayWords(vancouverDay(one.at), today);
+          return (
+            <li key={`${one.at}/${one.how}/${one.place}`}>
+              <a href={`${BASE}/my/orders?show=hand`}>
+                <span class="wb-next-when">
+                  <strong>{top}</strong>
+                  <span>{date}</span>
+                </span>
+                <span class="wb-next-what">
+                  <strong>
+                    {clockOf(one.at)}–{clockOf(one.end)}
+                  </strong>
+                  <span class="hint">{one.place}</span>
+                </span>
+                <span class="wb-next-n">{t(one.how === "delivery" ? "wbNextDeliver" : "wbNextPick", { n: one.orders })}</span>
+                <IconNext size={16} />
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** What came in today and in the last seven days (a bar a day, today's lit), the way to the whole report. Nothing in the last 30 days: nothing to show. */
+function Sales({ shop: { slug, pulse } }: { shop: MyShop }) {
+  if (!pulse.days.some((day) => day.orders > 0) && !pulse.best.length) return null;
+  const today = pulse.days[pulse.days.length - 1];
+  const top = Math.max(1, ...pulse.days.map((day) => day.sales));
+  const letters = t("pulseDays").split(",");
+  return (
+    <a class="wb-sales" href={`${BASE}/my/s/${slug}/report`}>
+      <span class="wb-sales-now">
+        <span>{t("wbSoldToday")}</span>
+        <strong>{money(today.sales)}</strong>
+        <span>{t("pulseOrders", { n: today.orders })}</span>
+      </span>
+      {/* (the numbers beside it say it; the bars show its shape) */}
+      <ol class="wb-bars" aria-hidden="true">
+        {pulse.days.map((day, at) => (
+          <li key={day.day} class={at === pulse.days.length - 1 ? "wb-bar wb-bar-today" : "wb-bar"} style={{ "--h": day.sales / top }}>
+            <span class="wb-bar-fill" />
+            <span>{letters[new Date(`${day.day}T12:00:00Z`).getUTCDay()]}</span>
+          </li>
+        ))}
+      </ol>
+      <span class="wb-sales-week">
+        <span>
+          {t("pulseWeek")} <strong>{money(pulse.week.sales)}</strong> · {t("pulseOrders", { n: pulse.week.orders })}
+          {pulse.week.orders > 0 && ` · ${t("pulseAvg", { m: money(Math.round(pulse.week.sales / pulse.week.orders)) })}`}
+        </span>
+        <IconNext size={16} />
+      </span>
+    </a>
+  );
+}
+
+/** What wants a look: a problem with an order, words waiting for an answer, goods running low. */
+function Minding({ shop }: { shop: MyShop }) {
+  const issues = can(shop.rights, "handle") ? shop.offers.reduce((n, offer) => n + offer.issues, 0) : 0;
+  const talk = can(shop.rights, "talk");
+  const asked = talk ? shop.questions.waiting : 0;
+  const reviewed = talk ? shop.reviews.waiting : 0;
+  const low = can(shop.rights, "numbers") ? shop.pulse.low : [];
+  if (!issues && !asked && !reviewed && !low.length) return null;
+  return (
+    <section class="wb-part" aria-labelledby="wb-minding">
+      <h2 class="wb-part-title" id="wb-minding">
+        {t("wbMinding")}
+      </h2>
+      <div class="wb-rows">
+        {issues > 0 && (
+          <a class="wb-row" href={`${BASE}/my/orders`}>
+            <IconCoins />
+            <span>{t("offerIssues", { n: issues })}</span>
+            <IconNext size={16} />
+          </a>
+        )}
+        {asked > 0 && (
+          <a class="wb-row" href={`${BASE}/my/shop?open=questions`}>
+            <IconChat />
+            <span>{t("askTileWaiting", { n: asked })}</span>
+            <IconNext size={16} />
+          </a>
+        )}
+        {reviewed > 0 && (
+          <a class="wb-row" href={`${BASE}/my/shop?open=reviews`}>
+            <IconStar filled={false} />
+            <span>{t("deskTileWaiting", { n: reviewed })}</span>
+            <IconNext size={16} />
+          </a>
+        )}
+        {low.map((good) => (
+          <a key={good.name} class="wb-row" href={`${BASE}/my/goods`}>
+            <IconBox />
+            <span>{good.name}</span>
+            <strong class={good.out ? "wb-row-out" : "wb-row-low"}>{good.out ? t("soldOut") : t("left", { n: amountOf(good.unit, good.left) })}</strong>
+            <IconNext size={16} />
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** 预约和开台 (T80): the way to a shop's board, for a shop that takes bookings: how many are coming, how many wait for its word. */
+function BookingDoor({ shop }: { shop: MyShop }) {
+  const { booking } = shop;
+  if (!booking || !can(shop.rights, "handle")) return null;
+  const now = booking.fresh || booking.waiting;
+  return (
+    <a class="book-door" data-fresh={now > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/bookings`}>
+      <span class="book-door-n" aria-hidden="true">
+        {now || booking.today}
+      </span>
+      <span class="book-door-what">
+        <strong>{t("doorTitle")}</strong>
+        <span class="hint">{!booking.on ? t("doorOff") : booking.fresh > 0 ? t("doorFresh", { n: booking.fresh }) : booking.waiting > 0 ? t("doorWaiting", { n: booking.waiting }) : booking.today > 0 ? t("doorToday", { n: booking.today }) : t("doorNone")}</span>
+      </span>
+      <IconNext size={18} />
+    </a>
+  );
+}
+
+/** 定制 (T83): the way to what the shop's been asked to make: how many wait for its price or an answer, how many are due by tomorrow. */
+function CustomDoor({ shop }: { shop: MyShop }) {
+  const { custom } = shop;
+  if (!custom || !can(shop.rights, "handle") || (!custom.on && !custom.open)) return null;
+  const n = custom.fresh || custom.due;
+  return (
+    <a class="book-door" data-fresh={custom.fresh > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/customs`}>
+      <span class="book-door-n" aria-hidden="true">
+        {n || <IconMade size={22} />}
+      </span>
+      <span class="book-door-what">
+        <strong>{t("madeDoor")}</strong>
+        <span class="hint">{custom.fresh > 0 ? t("madeDoorFresh", { n: custom.fresh }) : custom.due > 0 ? t("madeDoorDue", { n: custom.due }) : custom.open > 0 ? t("madeDoorOpen", { n: custom.open }) : t("madeDoorNone")}</span>
+      </span>
+      <IconNext size={18} />
+    </a>
+  );
+}
+
+function FirstSteps({ shop, listed, starting }: { shop: MyShop; listed: boolean; starting: boolean }) {
+  const shelf = shop.offers.find((offer) => offer.kind === "store");
+  const steps = [
+    { key: "firstSell", done: listed },
+    { key: "firstOrder", done: shop.offers.some((offer) => offer.orders > 0) },
+    { key: "firstDress", done: shop.dressed },
+  ] as const;
+  const previous = useRef(steps);
+  const before = previous.current;
+  useEffect(() => {
+    previous.current = steps;
+  });
+  const n = steps.filter((step) => step.done).length;
+  if (n === steps.length) return null;
+  return (
+    <section class="panel">
+      <div class="setup">
+        <div class="setup-head">
+          <h2 class="setup-title">{t("firstTitle")}</h2>
+          <span class="setup-count">{t("firstCount", { n })}</span>
+        </div>
+        <div class="progress-segs" role="progressbar" aria-label={t("firstTitle")} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={n}>
+          {steps.map((step, at) => (
+            <span key={step.key} class="progress-seg" data-done={at < n ? "" : undefined} />
+          ))}
+        </div>
+        {starting && (
+          <>
+            <p class="hint">{t("firstFree")}</p>
+            <div class="merchant-pair">
+              <GroupStart shop={shop} />
+              {shelf ? (
+                <a class="btn btn-quiet" href={`${BASE}/my/t/${shelf.id}/edit`}>
+                  {t("firstShelf")}
+                </a>
+              ) : (
+                <StoreStart slug={shop.slug} />
+              )}
+            </div>
+            <p class="hint">{t("firstSellLine")}</p>
+          </>
+        )}
+        {n > 0 && (
+          <ul class="setup-steps">
+            {steps.map(
+              (step, at) =>
+                step.done && (
+                  <li class="setup-step" key={step.key} data-done="">
+                    <span class="setup-icon" data-new={!before[at].done ? "" : undefined} aria-hidden="true">
+                      <IconCheck size={16} />
+                    </span>
+                    <span>
+                      {t(step.key)}
+                      <span class="first-said">{t("firstDone")}</span>
+                    </span>
+                  </li>
+                ),
+            )}
+          </ul>
+        )}
+        {listed && !steps[1].done && <p class="hint">{t("firstOrderLine")}</p>}
+        {!starting && !steps[2].done && (
+          <a class="btn btn-quiet btn-block" href={`${BASE}/my/s/${shop.slug}`}>
+            {t("shopEditTitle")}
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Boost({ shop, now, onShare }: { shop: MyShop; now: number; onShare: () => void }) {
+  const left = shop.since + NEW_SHOP_DAYS * DAY - now;
+  if (left <= 0) return null;
+  return (
+    <div class="boost">
+      <span class="boost-tag">{t("boostTag")}</span>
+      <span class="boost-line">{shop.listed ? t("boostListed", { n: Math.ceil(left / DAY) }) : t("boostUnlisted")}</span>
+      {shop.listed ? (
+        <button type="button" class="btn btn-quiet btn-sm" onClick={onShare}>
+          {t("boostShare")}
+        </button>
+      ) : (
+        <a class="btn btn-quiet btn-sm" href={`${BASE}/my/s/${shop.slug}`}>
+          {t("boostOpen")}
+        </a>
+      )}
+    </div>
+  );
+}

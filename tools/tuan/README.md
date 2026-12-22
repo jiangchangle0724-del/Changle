@@ -37,8 +37,16 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/s/<shop>` | A shop's own page: what it is, what it says about itself, its permit, how to reach it and pay it, the group buys taking orders (the one that closes soonest first) and the earlier ones. A group buy's page links here from the shop's name. A shop not yet opened isn't there. Its own goods read like a delivery app's store: how they get to the buyer under its name (`ui/Ways.tsx`, the same line and sheet as a group buy's), the goods by the parts of its list with its best sellers first (`src/engine/hot.ts`: the goods in the most orders that stand, two at least, four at most), a row of the parts that stays at the top and follows the scroll (`ui/Tabs.tsx`, the group buy's too), and past its name a slim bar with it. |
 | `/tuan/s/<shop>/book` | Booking a table, a room or someone's time there: which, the day, how long, the time, and who (在线预约, below). |
 | `/tuan/b/<booking code>` | A booking, as a ticket: when, where, the code to show at the desk, and its time to change or call off. |
+| `/tuan/s/<shop>/line` | Taking a number at a shop where every table is taken: what for, how many people, and a name to call (排队等位, below). The code on the shop's door leads to its page, which starts with this. |
+| `/tuan/q/<code>` | A number in a line: how many are before it, about how long, and 到你了 when the desk calls. Opens with the phone's last four digits, as an order. |
+| `/tuan/s/<shop>/custom` | Asking a shop to make something: pictures, a few words, what the shop needs to know, the day, and who to answer (定制, below). |
+| `/tuan/c/<code>` | Something asked for, as a ticket: the shop's price to say yes to, how far it's got, how to pay, and what the two of them write to each other. Opens with the phone's last four digits, as an order. |
 | `/tuan/o/<order code>` | An order: what it comes to, how to pay (with the code to put in the payment note), where it goes, and changing or cancelling it while the group buy is open. For an order to pick up, until it's handed over, a pickup code: a QR code of the order's place on the merchant's page (`/tuan/my/t/<group buy>?pick=<code>`), which the merchant scans with their phone's camera; drawn with `uqr`, fetched only for it (`src/client/ui/qr.ts`). |
-| `/tuan/my` | A merchant's home, signed in with their changle.ca account: their shops and the group buys in each, with what's waiting. An account that runs no shop sees the way in here (signed out, a line under signing in); a shop it asked for says where the asking stands (sent, being looked at, open; sent back with a word on what to change; turned down). A new shop that's open has its setup card on top until it's done (dress it, put goods up, take a first order): a bar a step, a row a step that's the way to do it, the next one ringed. A week without sales shows its numbers, not an empty chart. The site's owner gets the applications to answer at the top, and the panel that sets a shop up and starts a group buy from a document, typed in or filled in from a file. |
+| `/tuan/my` | 商家后台, signed in with a merchant's changle.ca account; it opens on 今天: what waits to be confirmed, paid and handed over, the next times to hand over, how it's selling (商家后台, below). An account that runs no shop sees the way in here (signed out, a line under signing in); a shop it asked for says where the asking stands. A new shop that's open has its first steps on top until they're done (dress it, put goods up, take a first order). |
+| `/tuan/my/orders` | 订单: the orders of the last 30 days from all its group buys, on one list, each with the one thing it needs next. |
+| `/tuan/my/goods` | 商品: the shop's own goods and its group buys, by how they stand; what's running low and what sells best; starting another. |
+| `/tuan/my/shop` | 店铺: the shop's card with 装修店铺, its link, its posters; its buyers (reviews, questions, customers, coupons), its business (matching payments, the sales report), its people. |
+| `/tuan/my/owner` | 站长: the site's owner alone. The shops asking to open, the panel that sets a shop up and starts a group buy from a document, growth and the week's roundup. |
 | `/tuan/my/apply` | Asking to open a shop, a step at a time, the way delivery apps take a new shop in: what it sells (a tile a kind, one tap and on), its name and link (the card buyers will see drawn as it's typed; a name in Latin letters gives a link to start from), how buyers reach it and pay (all of it can wait), and last a word for the site's owner and the declaration (its line, and its small print under it). A bar along the top fills a segment a step; going on, the step slides off to the left as the next comes in (a view transition), going back the other way. What's typed is kept on this phone until it's sent, the step with it. It can be filled in signed out: signing in comes last, where it's sent, and then it's sent. Sent: a tick drawn in a green circle, a burst of paper, where it stands, and the way to a first group buy. An asking sent back opens at its last step, with the owner's word; an account with a shop is sent home. |
 | `/tuan/my/t/<group buy>` | A group buy for its merchant: every order (who, how to reach them, what, where it goes), marking it confirmed, paid, handed over or cancelled, writing down what the scale said, and the two sheets (what to get ready, what goes where) with a button that copies each, and every order as a spreadsheet to download (CSV: one row a line, `src/engine/csv.ts`; WeChat can't save files, so there the page says to open it in a browser). Two ways to send it on: the 接龙 text for a group chat to copy (what it is, when it closes, the link, what can still be had, and the orders so far, with names only when the group buy's page shows them: `src/engine/chain.ts`), and a poster (`src/client/ui/poster.ts`: drawn on the phone, 1080 by 1440, the first goods that fit as cards and a QR code of the link, made with `uqr`, always ink on paper whatever the page's colors; fetched only when asked for; shown by `ui/PosterView.tsx`, where in WeChat it's saved or sent by a long press, elsewhere also by a button). The new-order mail's button leads here. At the pickup point, 取货核销 finds an order by its code or its phone's last digits and shows its card, to mark it paid and handed over; a scanned pickup code opens it on that order, and the address forgets the code. |
 | `/tuan/my/new/<shop>` | Starting a group buy in a shop: its name, the goods, when it closes, where the goods go. With `?from=<group buy>` it starts from that one. What's typed is kept on the phone until it's sent. |
@@ -46,6 +54,8 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my/s/<shop>` | What a shop says about itself, for its merchant to change: its name, what kind it is, the introduction, how to reach it, how to pay, the permit, and whether home shows the shop and its open group buys. Its address and who runs it stay with the site's owner. |
 | `/tuan/my/s/<shop>/bookings` | 预约和开台: a day's bookings and every table, for the desk (在线预约, below). |
 | `/tuan/my/s/<shop>/booking` | What can be booked at a shop, when, and by which rules. |
+| `/tuan/my/s/<shop>/customs` | 定制: what the shop's been asked to make, each with its next step, and 记一单 for one agreed on somewhere else; `/customs/<code>` is one of them, to price, turn down, make and hand over. |
+| `/tuan/my/s/<shop>/custom` | What a shop makes to order, what it asks about each, and by which days and terms. |
 | `/tuan/my/s/<shop>/words` | 中英对照: everything a shop wrote and how it reads in the other language, each to put its own way (商家的话，两种语言, below). |
 | `/tuan/api/…` | The API (`src/server/worker.ts` lists it). |
 
@@ -224,7 +234,8 @@ neither, the rest of what it says about itself), and the code to its page.
 
 One HTML file for every page; the address decides what shows. A buyer's pages are one script
 (`src/client/main.tsx`, with what it shares with the merchant's in a chunk); the merchant's pages
-come in a script of their own (`src/client/my.tsx`, with their words in `src/client/i18n-my.ts`)
+come in a script of their own (`src/client/my.tsx`, with their words in `src/client/i18n-my.ts`, and what each
+address reads in `src/client/nav-my.ts`)
 that is fetched only at `/tuan/my…`, so a buyer's phone never downloads them. The build stops if
 any of the merchant's pages ends up in what a buyer downloads, and prints the sizes (a buyer's
 page about 69 KB, 24 KB gzipped, on 2026-11-14; it was 124 KB in one script). The scripts, styles
@@ -261,10 +272,10 @@ nothing run or load but the site's own files (and Cloudflare's visitor statistic
   The page of a group buy reads again every 30 seconds while it's looked at, and whenever it's
   come back to; the merchant's home every minute.
 - **Several shops, one at a time**: an account that runs more than one (and the site's owner, who
-  sees them all) picks a shop along the top of its home, as a takeaway app's store picker does; each
-  button says how many orders wait to be confirmed in it, and is ringed when new ones came to it.
-  The pick stays on the phone (`tuan.myshop`); `/tuan/my?shop=<shop>` picks one; else the newest.
-  The home's toast of new orders at a shop not shown takes you to it.
+  sees them all) taps the shop's name at the top of 商家后台 for the list of them, each with what waits
+  in it; how many wait at the others is beside the name, and rings when new ones come. The pick stays
+  on the phone (`tuan.myshop`); `?shop=<shop>` on any of its places picks one; else the newest. The
+  toast of new orders at a shop not shown takes you to it.
 - **New orders, said out loud** (`ui/ding.tsx`), as a takeaway app's tablet does: an order that
   wasn't there at the last look drops in ringed in amber (until it's confirmed), a toast says how
   many came and takes you to the first (去看看), and the home rings the group buy whose orders went
@@ -762,6 +773,112 @@ what it comes to, and people pay there.
   everyone (`sampleBookings`, nothing kept), and what's done on the board stays on that phone.
   Bookings visitors make at an example shop go after seven days, as their orders do.
 
+## 排队等位
+
+For whoever is at the door while every table is taken (T85): 在线预约's other half, for shops that turn
+it on in its settings (`BookingPlan.line`, 满了可以取号排队; on from the start for a pool hall, KTV, board
+games, a restaurant and courts). They take a number on their own phone and may wait anywhere; the desk
+calls them in (`src/engine/line.ts`; `migrations/0073_line.sql`; `src/server/line.ts`).
+
+* **A number** is the shop's next one that evening (1, 2, 3…), given in the statement that writes it,
+  for one kind of table: each kind has its own line, first come first called; where every kind is done
+  at the same chairs there's one line. One waiting for a phone number at a time; none in the last half
+  hour before closing. A line is an evening's (`lineDay`), past midnight with the shop open, and over
+  when it shuts.
+* **On the shop's page** (`WaitHere` in `ui/BookCard.tsx`; `line` in `BookingNow`), and on the page to
+  book on for today: how many wait for what, about how long, and the way to a number. With one free
+  and nobody waiting there's no number to take: it says to go in.
+* **About how long** (`aboutWait`): from when each table comes free, booked ones kept for whoever booked
+  them, and everyone before them staying two hours. Not said past four hours, nor where the shop
+  doesn't put its walk-ins on the board (`live` off).
+* **Nobody books past the line** (`lineHolds`): the next tables to come free are the line's, so the
+  times to book on the site start after them. The desk isn't held to that.
+* **Waiting** (`/tuan/q/<code>`, `ui/Line.tsx`): the number, large; a figure for everyone before it,
+  who step up as one goes in; what's left of the wait. Read again every twelve seconds. Called, the
+  ticket lights up with a sound and a buzz (`ringTurn` in `ui/sound.ts`) and how long the place is
+  kept. On the tool's other pages `ui/LineWatch.tsx` looks every fifteen seconds and says it over
+  them; 我的 and home show the number too. A phone that takes pushes is told that it's next, and that
+  it's its turn; an iPhone's Safari and WeChat can't be, and the page says so.
+* **The desk** (`ui/BoardLine.tsx`, on the board's 现在): who waits, for how long, and 叫号, 入座 (which
+  table, and its clock starts under their name), 过号 and 排回来. The one whose turn it could be is lit
+  (`turnsNow`); a table just closed offers it in its bill, and a free one in its sheet. 帮客人取号 writes
+  down someone with no phone in hand. 发短信 opens the phone's own messages with the words written.
+  It rings for a new number, and the shop's phones hear of one.
+  On a tablet or a computer (900 px and wider) whoever waits stands beside the tables.
+* **An example shop** plays along: the kind it has the fewest of is always taken (`fullKind`), two
+  people wait for it, and a visitor's number is called after some seventeen seconds. Visitors' numbers
+  go after seven days.
+
+## 定制
+
+A shop may make things the way someone wants them (T83; Steve, 2026-12-21: 「私厨蛋糕店会有定制蛋糕做客户想要的样子」):
+cakes, bouquets, bracelets, a table for thirty. It isn't an order, whose goods and prices are known: someone says
+what they have in mind, the shop names a price, and only a yes to that price makes it a deal
+(`src/engine/custom.ts`; `migrations/0072_customs.sql`; `src/server/customs.ts`).
+
+* **What a shop makes** (`CustomPlan`, JSON in `shops.custom`; `/tuan/my/s/<shop>/custom`, `ui/CustomSetup.tsx`, the
+  right `page`): up to eight kinds, each with a price it starts from, pictures of pieces it made, and what it asks
+  (pick one, pick any, or write it; a choice may add to the price). How many days ahead, how far ahead, which
+  weekdays, days off, how many a day, a usual deposit, picked up or delivered. The first time it asks one thing,
+  what it makes, and fills in what's usually asked about that.
+* **Asking** (`/tuan/s/<shop>/custom`, `ui/Custom.tsx`): pictures first, with the shop's own to point at (想要像这个);
+  words; the shop's questions; the day, on a calendar that says why a day can't be had (满, 休); who to answer. What
+  it comes to at least is over the button. What's typed is kept a day on the phone. The request goes first and its
+  pictures after it, one by one. At most five going for one number at a shop, 30 a day from one network.
+* **Back and forth** (`moveCustom`): 等报价 → 报价了 → 说定了 → 正在做 → 做好了 → 拿到了; or the shop can't make it, or it's
+  called off (by whoever asked, until it's being made). A price holds one, three or seven days and may name another
+  day; a yes is to the price that was seen, and only while its day has room, checked in the statement that writes it.
+  The shop can say yes for someone who said so on WeChat, mark the deposit and the rest as in, and go back a step.
+* **Messages** (`ui/CustomTalk.tsx`, `custom_notes`): the two of them write on it, with pictures. An unread one is on
+  the shop's 今天 and on the asker's 我的. Phones that asked to be told are pushed a price, a yes, that it's ready and
+  a first unread message, never the words themselves.
+* **Pictures** (`custom_photos`; KV under `custom/<id>`): only the two of them can open them, by the last four digits
+  or the shop's sign-in (`servePrivate`), never at the address the shop's own pictures have. Six for what it should
+  look like, three a message, 24 a day from each side; gone after 400 days. Nothing anyone asks for or writes is
+  translated or sent to an AI; the shop's own questions are translated like its other words.
+* **The shop's side** (`/tuan/my/s/<shop>/customs`, `ui/CustomDesk.tsx`, the right `handle`): what wants a price
+  first, then what's to be made by the day it's for, each with its next step as its one button, then what waits for
+  a yes. A helper who may not see customers sees no name, number or address.
+* **An example shop** answers a visitor by itself, a few seconds after each step (`exampleMove`), and shows made-up
+  requests to try (`sampleCustoms`, nothing kept). A visitor's own go after seven days; what they wrote and sent is
+  never shown in the back office anyone may look into.
+* **记一单** (T84, `ui/CustomWrite.tsx`; `POST /tuan/api/my/shops/<slug>/customs`): one agreed on somewhere else,
+  WeChat or the phone, written down by the shop: whose it is, what, the day, the price and what's in already, with
+  the pictures it was sent. It goes straight among the ones to be made (`readWritten`), on any day from today, and
+  its day counts as taken for whoever asks next. With a number, whoever it's for opens it like any other; without
+  one, nobody but the shop can.
+* The money goes from one to the other, as everywhere here: the site writes down the price and whether the shop has it.
+  One said yes to is a sale on that day (`customs.agreed_at`), in the sales report, among its goods and in the week's
+  numbers. It has no reviews yet.
+
+## 商家后台
+
+The merchant's side as an app of its own (T81; from the scan Steve asked for on 2026-12-21: "是否使用简单轻松
+易懂"). Until then everything stood on one long page, a shop's panel after another, and an order was found by
+first knowing which group buy it came in.
+
+* **Its places** (`ui/Desk.tsx`) stand along the bottom, as a phone app's do: 今天, 订单, 商品, 店铺, and 站长 for
+  the site's owner. An account sees the ones it has a right for (`placesOf`). They all draw from the merchant's
+  home, read once and kept, so going from one to the next draws at once and finds each where it was scrolled to.
+* **今天** (`ui/Today.tsx`): three tiles, what waits to be confirmed, to be paid and to be handed over, each a tap
+  from the list of them; the board, for a shop that takes bookings; the next booked times to hand over; today's
+  and the week's sales; what's on sale; what's running low and who waits for an answer. Nothing waiting: it says
+  so. A shop still asking to open, or new, has that first.
+* **订单** (`ui/MyOrders.tsx`; the rules, `src/engine/desk.ts`; `GET /tuan/api/my/shops/<slug>/orders`, the last 30
+  days, 400 at most): every group buy's orders on one list. 要处理 puts the most pressing first: a buyer waiting at
+  the pickup point, a problem, to be confirmed, to be weighed, handed over today, to be paid, later. A card has
+  one button, the next thing the order needs (确认, 收到 $26, 交货了; under 待交货, both at once for someone who pays
+  as they pick up). Done, it ticks itself off and folds away; a payment or a hand-over is taken back from the
+  toast. 全部确认 asks first. Search finds a name, a number's last four, an order's number or a good. A card opens
+  its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was.
+* **商品** (`ui/MyGoods.tsx`) and **店铺** (`ui/MyShopTab.tsx`) hold what used to follow on the long page.
+* **On a computer** (900 px and wider; T84): the places stand down the side and stay there, 今天, 商品 and 店铺 have
+  their parts in two columns (`Columns`, `useWide` in `ui/Desk.tsx`), and the orders are two or three in a row. What
+  a place leads to is a phone's column still.
+* **An example shop's** (示例店, `src/client/look.ts`) can be tried by anyone: a card is confirmed, paid and handed
+  over on that phone alone, and nothing is sent. Read in the other language, its words are translated as they are
+  on its page (商家的话, below); a shop's own people see what they wrote.
+
 ## 商家的话，两种语言
 
 Steve, 2026-12-21: "我选的是英文，但是里面商家填写的信息还是只有中文，你需要翻译" (T82). A merchant writes
@@ -1040,6 +1157,7 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
   Monday) or 12 months, the one now last, set against as many before. What an order comes to is
   what it's owed: less deals and what was given back. The goods (`reportGoodsOf`, 50 at most) are
   counted from the orders that stand in the report's stretches, what the scale said where weighed.
+  定制 agreed to are added to both (`customDaysOf`, `customGoodsOf`, T84), on the day of the yes.
 - **The page**: the total counts up (at once with reduced motion), with how far it moved from the
   stretch before, the orders, what an order comes to and what's been paid; a bar a stretch, growing
   in one after another, a finger on them (tapped or slid) names one; pickup against delivery; the
@@ -1109,8 +1227,8 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
   helpers, pictures. Their home is sent the shop's group buys and what waits to be done, and none of
   its numbers (`shopsOf`); the mail (new orders, the morning's 每日小结) and the word of a question or
   a problem go to those who run the shop alone.
-- **On the pages**: a helper's home shows the shop with a 店员 chip, what waits and its group buys
-  (`HelperPanel` in `ui/My.tsx`); a group buy's page leaves out what isn't theirs (`page.role`).
+- **On the pages**: a helper has 今天 and 订单 (商家后台, below), and the other places once they're given a
+  right that's done there; a group buy's page leaves out what isn't theirs (`page.role`).
 - The site's owner saving a shop again (its accounts are replaced by the ones given) leaves its
   helpers, and a helper listed there runs the shop from then on. Helping at a shop doesn't stop an
   account asking for one of its own.
@@ -1123,7 +1241,7 @@ A shop's first 30 days (Steve's "继续", 2026-12-12; Codex from cards T6 and T8
   against the page's `now`) wears 新店 on its card. With no search, at least one new shop and at
   least three that aren't, the new ones get a row of their own after 为你推荐 (新开的店), sliding
   across; with fewer old ones, the list is left as it is and the new ones are just marked.
-- **On its merchant's home** (`Boost` in `ui/My.tsx`): while it's new, a live shop's panel tells
+- **On its merchant's home** (`Boost` in `ui/Today.tsx`): while it's new, a live shop's panel tells
   those who run it (not its helpers, nor the owner looking in) how many more days home marks it
   新店, with 发海报 next to it; a shop kept off home is told buyers can't see 新店, with 去打开
   (its shop page, where 上首页 is). `MyShop.since` and `MyShop.listed`.

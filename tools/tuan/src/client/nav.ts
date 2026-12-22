@@ -1,12 +1,12 @@
 import { isTab, turnOf } from "./turn";
 import { BASE } from "../base";
-import { OFFER_RE, SLUG_RE } from "../engine/ids";
-import { boardPath, getBoard, getBookSetup, getOffer, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session } from "./api";
-import { kept } from "./kept";
+import { OFFER_RE } from "../engine/ids";
+import { getOffer } from "./api";
 import { seen } from "./pictures";
 import { pushStep } from "./step";
 
-const merchant = (path: string) => path === BASE + "/my" || path.startsWith(BASE + "/my/");
+/** Whether an address is a merchant's page (what those read is src/client/nav-my.ts, which a buyer never downloads). */
+export const inMy = (path: string) => path === BASE + "/my" || path.startsWith(BASE + "/my/");
 export const address = () => location.pathname + location.search;
 
 // The home, order list and editor consume one-shot query parameters after mounting.
@@ -29,48 +29,8 @@ export function partsOf(path: string) {
   });
 }
 
-async function warmMerchant(url: URL) {
-  if (!session()) return;
-  const [, kind, id, sub] = partsOf(url.pathname);
-  if (kind === "new") {
-    const from = url.searchParams.get("from");
-    return from && OFFER_RE.test(from) ? Promise.all([getMy(), getMyDoc(from)]) : getMy();
-  }
-  if (!kind || kind === "apply" || (kind === "owner" && id === "weekly")) return getMy();
-  if (kind === "owner" && id === "growth") return getGrowth("week");
-  if (kind === "t" && OFFER_RE.test(id)) return sub === "edit" ? getMyDoc(id) : getMyOffer(id);
-  if (kind !== "s" || !SLUG_RE.test(id)) return;
-  if (sub === "customers") return getMyCustomers(id);
-  if (sub === "report") return getMyReport(id, "week");
-  if (sub === "pay") return getMyPayments(id);
-  if (sub === "bookings") return url.searchParams.has("see") ? undefined : getBoard(id, url.searchParams.get("day") ?? "");
-  if (sub === "booking") return getBookSetup(id);
-  return url.searchParams.get("helpers") === "1" ? getHelpers(id) : getMyShop(id);
-}
-
 /** How long the page on screen waits for the next one's answer before showing its placeholder. */
 const WAIT = 500;
-
-/** The merchant's reads behind an address (as warmMerchant asks for them). */
-function merchantReads(url: URL): string[] {
-  const [, kind, id, sub] = partsOf(url.pathname);
-  if (kind === "new") {
-    const from = url.searchParams.get("from");
-    return from && OFFER_RE.test(from) ? ["/my", `/my/offers/${from}/doc`] : ["/my"];
-  }
-  if (!kind || kind === "apply" || (kind === "owner" && id === "weekly")) return ["/my"];
-  if (kind === "owner" && id === "growth") return ["/owner/growth?by=week"];
-  if (kind === "t" && OFFER_RE.test(id)) return [sub === "edit" ? `/my/offers/${id}/doc` : `/my/offers/${id}`];
-  if (kind !== "s" || !SLUG_RE.test(id)) return [];
-  if (sub === "customers") return [`/my/shops/${id}/customers`];
-  if (sub === "report") return [`/my/shops/${id}/report?by=week`];
-  if (sub === "pay") return [`/my/shops/${id}/payments`];
-  if (sub === "bookings") return [boardPath(id, url.searchParams.get("day") ?? "")];
-  if (sub === "booking") return [`/my/shops/${id}/booking`];
-  return [url.searchParams.get("helpers") === "1" ? `/my/shops/${id}/helpers` : `/my/shops/${id}`];
-}
-/** A merchant page draws whole at once from what this phone kept of it. */
-const merchantDrawable = (url: URL) => !session() || merchantReads(url).every((path) => kept(path) !== null);
 
 type Turn = ReturnType<typeof turnOf>;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -177,11 +137,11 @@ function sharpen() {
 
 export function navigate(
   show: (path: string) => void,
-  inApp = merchant,
-  warm: (url: URL) => Promise<unknown> = warmMerchant,
-  drawable: (url: URL) => boolean = merchantDrawable,
+  inApp: (path: string) => boolean,
+  warm: (url: URL) => Promise<unknown>,
+  drawable: (url: URL) => boolean,
 ) {
-  const buyer = inApp !== merchant;
+  const buyer = inApp !== inMy;
   // These entries start on the form. The usual offer warm-up also fetches the catalog pictures.
   function warmPage(url: URL) {
     const parts = partsOf(url.pathname);
@@ -230,7 +190,9 @@ export function navigate(
       if (step !== id) return;
       idle();
       const from = drawn;
-      const turn = buyer ? turnOf(from, path, { back, uaDidIt, reduced: reduced() })
+      // (a merchant's places along the bottom turn as a buyer's do, T81)
+      const across = isTab(from) && isTab(path);
+      const turn = buyer || across ? turnOf(from, path, { back, uaDidIt, reduced: reduced() })
         : reduced() ? "none" : back ? "pop" : "push";
       const grow = turn === "push" && tile && inSight(tile);
       const shrink = turn === "pop" && saved?.tile === from.split("?")[0]
@@ -295,7 +257,7 @@ export function navigate(
         const clear = () => { target.style.viewTransitionName = ""; };
         void running.finished.then(clear, clear);
       }
-      flip(turn, draw, buyer && isTab(from) && isTab(path), picture);
+      flip(turn, draw, across, picture);
     });
   }
 
@@ -308,7 +270,7 @@ export function navigate(
   }
   function down(e: PointerEvent) {
     const a = target(e);
-    if (a && !(buyer && a.matches('.tabbar-tab[aria-current="page"]'))) void warmPage(new URL(a.href)).catch(() => {});
+    if (a && !a.matches('.tabbar-tab[aria-current="page"]')) void warmPage(new URL(a.href)).catch(() => {});
   }
   function open(url: URL, replace: boolean, link?: HTMLAnchorElement) {
     if (url.origin !== location.origin || !inApp(url.pathname)) {
@@ -318,7 +280,7 @@ export function navigate(
     }
     const to = url.pathname + url.search;
     if (buyer && to === address()) return; // two taps before the snapshot
-    const back = buyer && !!link?.matches(".bar-back, [data-back]");
+    const back = !!link?.matches(".bar-back, [data-back]");
     if (back && history.state?.previous === to) {
       history.back();
       return;
@@ -335,7 +297,7 @@ export function navigate(
         state.tile = tile && inSight(tile) ? url.pathname : undefined;
       }
       history.replaceState(state, "");
-      pushStep(buyer ? { previous: address() } : null, url);
+      pushStep({ previous: address() }, url);
     }
     move(back, 0, false, tile, link);
   }
@@ -344,7 +306,7 @@ export function navigate(
     const a = target(e);
     if (!a) return;
     e.preventDefault();
-    if (buyer && a.matches('.tabbar-tab[aria-current="page"]')) {
+    if (a.matches('.tabbar-tab[aria-current="page"]')) {
       scrollTo({ top: 0, behavior: reduced() ? "instant" : "smooth" });
       return;
     }

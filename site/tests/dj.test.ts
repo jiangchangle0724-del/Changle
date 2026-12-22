@@ -7,7 +7,7 @@ import type { Rendered } from "../src/party/dj/fake/render";
 import { beatFrames, SECTIONS, sectionFrames, type Section } from "../src/party/dj/fake/sections";
 import { ALL_SECTIONS, ANY_SECTION, BED, KITS, sectionById, sectionOf } from "../src/party/dj/fake/styles";
 import { CLIP_DB, ClipDeck, clipOf, loadClip, type Clip } from "../src/party/dj/clip/clip";
-import { danceBpm, hitsOf, listHitsOf, songQueries, songQuery, trackOf, tracksOf, unescape, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
+import { danceBpm, hitsOf, lengthOf, listHitsOf, playableOf, secondsOf, songOf, songQueries, songQuery, timed, trackOf, tracksOf, unescape, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
 import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
 import { previewOk, type SongRow } from "../src/shared/songs";
@@ -1252,6 +1252,73 @@ await test("youtube: a link's video id, the search answer's videos, YouTube's es
   ok(hitsOf(null).length === 0 && hitsOf({ items: "x" }).length === 0, "an answer that isn't one: nothing");
 });
 
+await test("youtube: how long a found video is, and only what plays in Canada (Dec 22), with the rooms server's /yt/search, /yt/info and /yt/look against a stand-in", async () => {
+  ok(secondsOf("PT4M58S") === 298 && secondsOf("PT1H2M33S") === 3753 && secondsOf("P1DT2H") === 93600 && secondsOf("PT45S") === 45, "YouTube's lengths, in seconds");
+  ok(secondsOf("P0D") === 0 && secondsOf(undefined) === 0 && secondsOf("4:58") === 0, "live, or nothing known: 0");
+  ok(lengthOf(298) === "4:58" && lengthOf(65) === "1:05" && lengthOf(9) === "0:09" && lengthOf(3753) === "1:02:33" && lengthOf(37664) === "10:27:44", "said as a clock does");
+  const video = (id: string, duration: string, more: object = {}, status: object = { embeddable: true }) => ({ id, status, contentDetails: { duration, ...more } });
+  const about = { items: [video("aaaaaaaaaaa", "PT12M4S"), video("bbbbbbbbbbb", "PT4M58S", { regionRestriction: { blocked: ["US", "CA"] } }), video("ccccccccccc", "PT4M58S", { regionRestriction: { allowed: ["CA", "TW"] } }), video("ddddddddddd", "PT3M", { regionRestriction: { allowed: ["TW"] } }), video("eeeeeeeeeee", "PT3M", { contentRating: { ytRating: "ytAgeRestricted" } }), video("fffffffffff", "PT3M", {}, { embeddable: false }), video("ggggggggggg", "P0D")] };
+  const can = playableOf(about, "CA");
+  ok([...can.keys()].join() === "aaaaaaaaaaa,ccccccccccc,ggggggggggg" && can.get("ccccccccccc") === 298, `not kept from Canada, from other sites, or for adults signed in (${[...can.keys()]})`);
+  ok(playableOf(null, "CA").size === 0, "no answer: none");
+  const found = "abcdefgh".split("").map((c) => ({ id: c.repeat(11), t: c, a: "" }));
+  ok(JSON.stringify(timed(found, can).map((h) => [h.t, h.s])) === JSON.stringify([["c", 298], ["g", null], ["a", 724]]), `the songs first, what's longer after them, one that's live without a length (${JSON.stringify(timed(found, can))})`);
+
+  const ask = async (path: string, key: string | undefined, answer: (what: string, u: URL) => Response) => {
+    const asked: string[] = [];
+    const real = globalThis.fetch;
+    const g = globalThis as unknown as { caches?: unknown };
+    const realCaches = g.caches;
+    g.caches = { default: { match: async () => undefined, put: async () => undefined } };
+    globalThis.fetch = (async (u: string) => {
+      const url = new URL(String(u));
+      const what = url.pathname.split("/").pop()!;
+      asked.push(what);
+      return answer(what, url);
+    }) as typeof fetch;
+    try {
+      const res = await youtube(path.split("?")[0], new URL(`https://rooms.changle.ca/api${path}`), key ? { YOUTUBE_API_KEY: key } : {}, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
+      return { status: res?.status ?? 0, body: res ? ((await res.json()) as { hits?: { id: string; s?: number }[]; id?: string; s?: number; can?: Record<string, number>; nokey?: true; quota?: true; error?: string }) : null, asked };
+    } finally {
+      globalThis.fetch = real;
+      g.caches = realCaches;
+    }
+  };
+  const full = () => Response.json({ error: { errors: [{ reason: "quotaExceeded" }] } }, { status: 403 });
+
+test("a song nobody picks a video for: one of a song's length, its singer's if there's one, never the one that wouldn't play", () => {
+  const h = (id: string, t: string, a: string, s?: number) => ({ id, t, a, ...(s ? { s } : {}) });
+  const clip = h("KLVzYtTeNS8", "What Makes You Beautiful", "Clips", 49);
+  const cover = h("aaaaaaaaaa1", "What Makes You Beautiful (cover)", "Somebody", 200);
+  const theirs = h("aaaaaaaaaa2", "What Makes You Beautiful", "OneDirectionVEVO", 199);
+  const hour = h("aaaaaaaaaa3", "One Direction - What Makes You Beautiful (1 hour)", "Loops", 3600);
+  ok(songOf([clip, cover, hour, theirs], "One Direction")?.id === theirs.id, "its singer's, not a 49-second clip, a cover or an hour of it");
+  ok(songOf([clip, cover, theirs], "One Direction", theirs.id)?.id === cover.id, "that one wouldn't play: another whole one");
+  ok(songOf([clip, cover], "")?.id === cover.id && songOf([clip], "One Direction")?.id === clip.id, "no singer known; nothing better");
+  ok(songOf([h("aaaaaaaaaa4", "晴天", "周杰倫 Jay Chou")], "周杰伦")?.id === "aaaaaaaaaa4" && songOf([], "x") === undefined && songOf([clip], "x", clip.id) === undefined, "its length not known (an older rooms server); none");
+});
+  const fine = (what: string, u: URL) =>
+    what === "search"
+      ? Response.json({ items: ["a", "b", "c"].map((c) => ({ id: { videoId: c.repeat(11) }, snippet: { title: c, channelTitle: "" } })) })
+      : what === "oembed"
+        ? Response.json({ title: "Song", author_name: "Band" })
+        : Response.json({ items: about.items.filter((x) => u.searchParams.get("id")!.split(",").includes(x.id)) });
+  const s1 = await ask("/yt/search?q=if+only", "k", fine);
+  ok(s1.asked.join() === "search,videos" && s1.body?.hits?.map((h) => `${h.id[0]}${h.s}`).join() === "c298,a724", `a search: looked at once more, the song before the film (${JSON.stringify(s1.body)})`);
+  const s2 = await ask("/yt/search?q=if+only", "k", (what, u) => (what === "videos" ? full() : fine(what, u)));
+  ok(s2.body?.hits?.length === 3 && s2.body.hits[0].s === undefined, "not told how long they are: what was found, as before");
+  ok((await ask("/yt/search?q=if+only", "k", full)).body?.quota === true && (await ask("/yt/search?q=if+only", undefined, fine)).body?.nokey === true, "the day used up, or no key: said so");
+  const i1 = await ask("/yt/info?id=ccccccccccc", "k", fine);
+  ok(i1.body?.s === 298 && i1.asked.join() === "oembed,videos", "a pasted link's length");
+  ok((await ask("/yt/info?id=bbbbbbbbbbb", "k", fine)).status === 404, "one kept from Canada: it can't play");
+  const i2 = await ask("/yt/info?id=bbbbbbbbbbb", undefined, fine);
+  ok(i2.status === 200 && i2.asked.join() === "oembed", "without a key: as before");
+  const l1 = await ask("/yt/look?ids=aaaaaaaaaaa,bbbbbbbbbbb,ccccccccccc", "k", fine);
+  ok(JSON.stringify(l1.body?.can) === JSON.stringify({ aaaaaaaaaaa: 724, ccccccccccc: 298 }) && l1.asked.length === 1, `which of these play here, and how long (${JSON.stringify(l1.body)})`);
+  ok((await ask("/yt/look?ids=aaaaaaaaaaa,nope", "k", fine)).status === 400 && (await ask(`/yt/look?ids=${Array(51).fill("aaaaaaaaaaa").join()}`, "k", fine)).status === 400, "not ids, or more than fifty: nothing asked");
+  ok((await ask("/yt/look?ids=aaaaaaaaaaa", "k", full)).body?.quota === true, "the day used up: said so");
+});
+
 
 await test("the dancer on the TV: her routine on the beat count, all standing (Steve on Nov 14: 跟着跳 and sitting down taken out)", () => {
   ok(moveAt(0).move.id === "stepClap" && moveAt(15).left === 1 && moveAt(16).move.id === "point" && moveAt(15).next.id === "point", "a move for 16 beats, then the next");
@@ -1555,7 +1622,7 @@ await test("导入歌单 (Steve on Dec 2): a YouTube playlist's link, its videos
     }) as typeof fetch;
     try {
       const res = await youtube("/yt/list", new URL(`https://rooms.changle.ca/api/yt/list?id=${id}`), key ? { YOUTUBE_API_KEY: key } : {}, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
-      return { status: res?.status ?? 0, body: res ? ((await res.json()) as { name?: string; hits?: { id: string }[]; nokey?: true; quota?: true; error?: string }) : null, asked };
+      return { status: res?.status ?? 0, body: res ? ((await res.json()) as { name?: string; hits?: { id: string; s?: number }[]; nokey?: true; quota?: true; error?: string }) : null, asked };
     } finally {
       globalThis.fetch = real;
       g.caches = realCaches;
@@ -1566,9 +1633,9 @@ await test("导入歌单 (Steve on Dec 2): a YouTube playlist's link, its videos
       ? Response.json({ items: [{ snippet: { title: "Party mix" } }] })
       : what === "playlistItems"
         ? Response.json(u.searchParams.get("maxResults") === "50" ? items : { items: [] })
-        : Response.json({ items: [{ id: "kJQP7kiw5Fk", status: { embeddable: true } }, { id: "eeeeeeeeeee", status: { embeddable: false } }] });
+        : Response.json({ items: [{ id: "kJQP7kiw5Fk", status: { embeddable: true }, contentDetails: { duration: "PT4M42S" } }, { id: "eeeeeeeeeee", status: { embeddable: false } }] });
   const a = await ask(PL, "k", fine);
-  ok(a.status === 200 && a.body?.name === "Party mix" && a.body.hits?.length === 1 && a.body.hits[0].id === "kJQP7kiw5Fk", `its name and the videos that can play on the TV, the first 50 (${JSON.stringify(a.body)})`);
+  ok(a.status === 200 && a.body?.name === "Party mix" && a.body.hits?.length === 1 && a.body.hits[0].id === "kJQP7kiw5Fk" && a.body.hits[0].s === 282, `its name and the videos that can play on the TV, the first 50 (${JSON.stringify(a.body)})`);
   ok(a.asked.sort().join() === "playlistItems,playlists,videos", `three calls, a unit each (${a.asked.join(", ")})`);
   const b = await ask(PL, undefined, fine);
   ok(b.body?.nokey === true && b.asked.length === 0, "no key yet: says so, asks nothing");

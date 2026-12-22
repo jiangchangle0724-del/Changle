@@ -1,0 +1,644 @@
+/*
+ * 戏精大赏 · 谢幕 (Gala.tsx, Dec 22): the awards and the bows, on the stage, everyone in the costume of
+ * their best part. The same pieces on a phone and on the big screen (`.tvd`), which only sets sizes.
+ */
+
+.dm-gala {
+  /* the front of the blocks: the curtain's own red, down to the dark of its folds */
+  --velvet: #8e1a2e;
+  --velvet-deep: #3a0913;
+}
+.dm-gala .dm-backdrop {
+  aspect-ratio: 4 / 5;
+  max-height: 58svh;
+  width: 100%;
+}
+/* what this one is, in the marquee's gold, over the actors' heads */
+.dm-gala-title {
+  position: absolute;
+  z-index: 6;
+  /* (clear of the valance) */
+  top: 14%;
+  left: var(--space-4);
+  right: var(--space-4);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
+  animation: dm-gala-in var(--dur-emphasis) var(--ease-out) both;
+}
+.dm-gala-title small {
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-shadow: 0 1px 4px var(--night);
+}
+.dm-gala-title strong {
+  background: linear-gradient(var(--moon) 8%, var(--gel-honey) 72%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--gel-honey);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 900;
+  line-height: var(--leading-tight);
+  filter: drop-shadow(0 2px 6px var(--night));
+}
+:lang(en) .dm-gala-title strong {
+  font-size: var(--text-2xl);
+}
+@keyframes dm-gala-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* up for it: in the half light, until the light stops on one */
+.dm-gala .dm-cast {
+  --fig-h: clamp(110px, 36vw, 190px);
+}
+.dm-gala .dm-cast.n1 {
+  --fig-h: clamp(128px, 42vw, 220px);
+}
+.dm-gala:not(.is-open, .is-bows) .dm-actor:not(.is-speaking) {
+  opacity: 0.6;
+}
+/* the only name in the running: a shadow in tonight's costume */
+.dm-gala.is-secret .dm-actor:not(.is-speaking) {
+  opacity: 1;
+}
+.dm-gala.is-secret .pp-actor {
+  filter: brightness(0) drop-shadow(0 0 5px var(--gel-honey));
+}
+.dm-gala.is-secret .dm-plaque small {
+  display: none;
+}
+/* the prize, set down beside whoever takes it (over their head it ran into hats and the award's name) */
+.dm-gala .dm-actor-trophy {
+  top: auto;
+  bottom: 0;
+  left: 84%;
+  width: calc(var(--fig-h) * 0.4);
+}
+.dm-gala .dm-actor-trophy img {
+  /* (the mask and the trophy have air round them) */
+  scale: 1.3;
+  transform-origin: 50% 100%;
+}
+.dm-gala .dm-actor-trophy .dm-toss-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- the bows ---------- */
+
+.dm-bows {
+  --fig-h: clamp(92px, 29vw, 160px);
+  position: absolute;
+  z-index: 5;
+  bottom: 4%;
+  left: 5%;
+  right: 5%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2%;
+}
+.dm-bow {
+  position: relative;
+  display: grid;
+  /* (a long name doesn't widen its block) */
+  grid-template-columns: minmax(0, 1fr);
+  flex: 0 1 31%;
+  justify-items: center;
+  min-width: 0;
+}
+.dm-bow-figure {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: end center;
+  height: var(--fig-h);
+  animation: dm-bow-land 0.7s var(--ease-pop) var(--at) both;
+}
+.dm-bow.is-first .dm-bow-figure {
+  height: calc(var(--fig-h) * 1.14);
+}
+.dm-bow.is-third .dm-bow-figure {
+  height: calc(var(--fig-h) * 0.94);
+}
+@keyframes dm-bow-land {
+  from {
+    opacity: 0;
+    transform: translateY(-60%);
+  }
+}
+/* the winner's, on the block beside them */
+.dm-bow-trophy {
+  position: absolute;
+  z-index: 2;
+  bottom: -2px;
+  left: 50%;
+  width: calc(var(--fig-h) * 0.56);
+  margin-left: calc(var(--fig-h) * 0.02);
+  filter: drop-shadow(0 0 10px var(--gel-honey));
+  animation: dm-trophy 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) calc(var(--at) + 0.45s) both;
+}
+.dm-bow-trophy img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.dm-bow.is-first .pp-actor {
+  translate: -6% 0;
+}
+/* the block they stand on: velvet with a gold edge, and on it their place, their name and their points */
+.dm-bow-block {
+  position: relative;
+  border: 2px solid var(--gel-honey);
+  border-radius: var(--r-field) var(--r-field) 0 0;
+  background: linear-gradient(var(--velvet), var(--velvet-deep));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1) var(--space-1) var(--space-2);
+  transform-origin: 50% 100%;
+  animation: dm-bow-rise 0.45s var(--ease-out) calc(var(--at) - 0.3s) both;
+}
+.dm-bow-block b {
+  color: var(--gel-honey);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 900;
+  line-height: var(--leading-tight);
+}
+.dm-bow-block strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-bow-block small {
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+  color: var(--gel-honey);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.dm-bow.is-first .dm-bow-block {
+  min-height: 108px;
+}
+.dm-bow.is-second .dm-bow-block {
+  min-height: 84px;
+}
+.dm-bow.is-third .dm-bow-block {
+  min-height: 68px;
+}
+.dm-bow.is-first .dm-bow-block b {
+  font-size: var(--text-3xl);
+}
+@keyframes dm-bow-rise {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+}
+/* the picture of the whole cast is taken, and from then on this is a print of it */
+.dm-gala-flash {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  background: var(--moon);
+  opacity: 0;
+  pointer-events: none;
+  animation: dm-gala-flash 0.6s ease-out var(--flash) both;
+}
+@keyframes dm-gala-flash {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.dm-gala.is-bows .dm-backdrop {
+  animation: dm-gala-print var(--dur-emphasis) var(--ease-out) calc(var(--flash) + 0.1s) both;
+}
+@keyframes dm-gala-print {
+  to {
+    border-radius: var(--space-2);
+    box-shadow:
+      0 0 0 var(--print, 6px) var(--moon),
+      0 24px 40px -16px var(--night);
+    transform: rotate(-1.2deg) scale(0.95);
+  }
+}
+
+.dm-gala-paper {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* the ceremony has the phone to itself, in the middle of it */
+.dm-cer.is-live {
+  flex: 1;
+  align-content: center;
+}
+/* what's said under the stage on a phone: who took it, and with how many */
+.dm-gala-say {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  align-content: center;
+  min-height: 80px;
+  margin: 0;
+  text-align: center;
+}
+.dm-gala-say strong {
+  font-size: var(--text-2xl);
+  font-weight: 900;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.dm-gala-say span {
+  color: var(--gel-honey);
+  font-weight: 700;
+}
+.dm-gala-say.is-waiting {
+  color: var(--color-text-2);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  animation: dm-wait 1.2s ease-in-out infinite;
+}
+.dm-gala-say.is-mine strong {
+  color: var(--gel-honey);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  animation: dm-gala-pop var(--dur-emphasis) var(--ease-pop) both;
+}
+@keyframes dm-gala-pop {
+  from {
+    transform: scale(0.5);
+  }
+}
+/* everyone the picture had no room for */
+.dm-gala-rest {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dm-gala-rest li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.dm-gala-rest b {
+  min-width: 1.2em;
+  color: var(--color-text-2);
+  font-family: var(--font-display);
+}
+.dm-gala-rest strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* tonight's awards, a line each */
+.dm-prizes {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-surface);
+  list-style: none;
+}
+.dm-prizes li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) 0;
+}
+.dm-prizes li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
+.dm-prizes .dm-prize-icon {
+  display: grid;
+  place-items: center;
+  grid-row: span 2;
+  width: 40px;
+  height: 40px;
+  color: var(--gel-honey);
+}
+.dm-prizes .dm-prize-icon > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.dm-prizes span {
+  color: var(--gel-honey);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.dm-prizes strong {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+.dm-prizes small {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+/* ---------- the prizes drawn for the awards (props.ts) ---------- */
+
+.dm-art-prize .edge,
+.dm-art-prize .edge2 {
+  stroke: var(--moon);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.dm-art-prize .edge,
+.dm-art-prize .w {
+  fill: var(--moon);
+}
+.dm-art-prize .n {
+  fill: var(--night);
+}
+.dm-art-prize .g {
+  fill: var(--gel-honey);
+}
+.dm-art-prize .gd {
+  fill: var(--gel-tangerine);
+}
+.dm-art-prize .slate {
+  fill: var(--dusk-3);
+}
+.dm-art-prize .line {
+  fill: none;
+  stroke: var(--haze);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.dm-art-prize .tint {
+  fill: color-mix(in oklab, var(--gel-periwinkle) 45%, var(--moon));
+}
+.dm-art-prize .cut {
+  fill: none;
+  stroke: color-mix(in oklab, var(--gel-periwinkle) 70%, var(--night));
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.dm-art-prize .stem {
+  fill: none;
+  stroke: var(--gel-honey);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.dm-art-prize .stem.edge2 {
+  stroke: var(--moon);
+  stroke-width: 8;
+}
+.dm-art-prize .nib {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.dm-art-prize .grip {
+  fill: none;
+  stroke: color-mix(in oklab, var(--gel-coral) 60%, var(--night));
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.dm-art-prize .grip.edge2 {
+  stroke: var(--moon);
+  stroke-width: 14;
+}
+.dm-art-prize .band {
+  fill: none;
+  stroke: var(--gel-honey);
+  stroke-width: 9;
+}
+.dm-art-prize .glass {
+  fill: color-mix(in oklab, var(--gel-cyan) 55%, var(--moon));
+}
+.dm-art-prize .ring {
+  fill: none;
+  stroke: var(--gel-honey);
+  stroke-width: 5;
+}
+.dm-art-prize .glint {
+  fill: none;
+  stroke: var(--moon);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.dm-art-prize .flame {
+  fill: var(--gel-coral);
+}
+.dm-art-prize .flame2 {
+  fill: var(--gel-amber);
+}
+
+/* ---------- on the big screen ---------- */
+
+.tvd-theatre.is-gala {
+  top: 0;
+  width: 1500px;
+  height: 636px;
+}
+.tvd .dm-gala {
+  --print: 14px;
+  height: 100%;
+}
+.tvd .dm-gala .dm-backdrop {
+  height: 100%;
+  max-height: none;
+}
+.tvd .dm-gala-title {
+  top: 80px;
+}
+.tvd .dm-gala-title small {
+  font-size: 26px;
+}
+.tvd .dm-gala-title strong {
+  font-size: 80px;
+}
+.tvd .dm-gala .dm-cast {
+  --fig-h: 276px;
+  bottom: 4%;
+  left: 16%;
+  right: 16%;
+}
+.tvd .dm-gala.is-secret .pp-actor {
+  filter: brightness(0) drop-shadow(0 0 12px var(--gel-honey));
+}
+.tvd .dm-bows {
+  --fig-h: 262px;
+  left: 4%;
+  right: 4%;
+  gap: 18px;
+}
+.tvd .dm-bow {
+  flex: 0 0 240px;
+}
+.tvd .dm-bow.is-side {
+  --fig-h: 206px;
+  flex: 0 1 184px;
+}
+.tvd .dm-bow-block {
+  padding: 8px 12px 14px;
+  border-width: 3px;
+}
+.tvd .dm-bow-block b {
+  font-size: 48px;
+}
+.tvd .dm-bow.is-first .dm-bow-block b {
+  font-size: 68px;
+}
+.tvd .dm-bow-block strong {
+  font-size: 36px;
+}
+.tvd .dm-bow-block small {
+  font-size: 28px;
+}
+.tvd .dm-bow.is-side .dm-bow-block b {
+  font-size: 32px;
+}
+.tvd .dm-bow.is-side .dm-bow-block strong {
+  font-size: 28px;
+}
+.tvd .dm-bow.is-side .dm-bow-block small {
+  font-size: 24px;
+}
+.tvd .dm-bow.is-first .dm-bow-block {
+  min-height: 218px;
+}
+.tvd .dm-bow.is-second .dm-bow-block {
+  min-height: 178px;
+}
+.tvd .dm-bow.is-third .dm-bow-block {
+  min-height: 154px;
+}
+.tvd-gala-say {
+  position: absolute;
+  top: 652px;
+  left: 50px;
+  right: 50px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+  text-align: center;
+}
+/* (between the edge and the code to join) */
+.tvd-gala-say strong {
+  max-width: 940px;
+  overflow: hidden;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: var(--leading-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvd-gala-say > span {
+  color: var(--gel-honey);
+  font-size: 34px;
+  font-weight: 800;
+}
+.tvd-gala-say.is-stars strong {
+  color: var(--gel-honey);
+  font-family: var(--font-display);
+}
+.tvd-gala-say .dm-night-line {
+  gap: 0 26px;
+}
+.tvd-gala-say .dm-toss-art {
+  width: 38px;
+  height: 38px;
+}
+.tvd-gala-say.is-waiting {
+  top: 676px;
+  color: var(--color-text-2);
+  font-size: 44px;
+  font-weight: 800;
+  animation: dm-wait 1.2s ease-in-out infinite;
+}
+/* each act's cast, over their names in the credits */
+.tvd-roll-cast {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.tvd-roll-cast img {
+  height: 200px;
+}
+
+/* a phone held sideways: the stage on the left, what's said on the right (landscape.css, .side-picture) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .side-picture.dm-gala .dm-backdrop {
+    aspect-ratio: auto;
+    height: 100%;
+    max-height: none;
+  }
+  .side-picture.dm-gala .dm-gala-title {
+    top: 12.5%;
+    gap: 0;
+  }
+  .side-picture.dm-gala .dm-gala-title strong {
+    font-size: var(--text-xl);
+  }
+  .side-picture.dm-gala .dm-cast,
+  .side-picture.dm-gala .dm-cast.n1 {
+    --fig-h: 31svh;
+  }
+  .side-picture.dm-gala .dm-bows {
+    --fig-h: 25svh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-gala-title,
+  .dm-bow-figure,
+  .dm-bow-block,
+  .dm-bow-trophy,
+  .dm-gala-say.is-waiting,
+  .dm-gala-say.is-mine strong,
+  .tvd-gala-say.is-waiting,
+  .dm-gala.is-bows .dm-backdrop {
+    animation: none;
+  }
+  .dm-gala.is-bows .dm-backdrop {
+    box-shadow: 0 0 0 var(--print, 6px) var(--moon);
+  }
+  .dm-gala-flash {
+    display: none;
+  }
+}

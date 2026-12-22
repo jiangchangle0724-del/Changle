@@ -2,6 +2,7 @@ import { Beer, ChevronRight, Crown, SlidersHorizontal } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { TipSheet } from "../home/Tip";
 import { homeSfx as sfx } from "../lib/homeAudio";
+import { freeText } from "../member/words";
 import { useStore } from "../store";
 
 const SettingsSheet = lazy(() => import("../components/SettingsSheet").then((m) => ({ default: m.SettingsSheet })));
@@ -31,7 +32,7 @@ export function MeLinks({ member }: { /** the membership row, for someone who do
         {member && (
           <a href="/member">
             <Crown className="me-link-icon" aria-hidden="true" />
-            {words(zh ? "会员" : "Membership", zh ? "游戏和工具都免费；会员 AI 不限次" : "Games and tools are free; members get unlimited AI")}
+            {words(zh ? "会员" : "Membership", freeText(lang))}
           </a>
         )}
         <button
@@ -45,6 +46,10 @@ export function MeLinks({ member }: { /** the membership row, for someone who do
           {words(zh ? "请我们喝一杯" : "Buy us a drink", zh ? "网站免费，没有广告，靠大家打赏" : "No ads, no fees. Tips keep it going.")}
         </button>
       </div>
+      <p className="me-small">
+        <a href="/privacy">{zh ? "隐私说明" : "Privacy"}</a>
+        <a href="/terms">{zh ? "使用规则" : "The rules"}</a>
+      </p>
       {settings !== undefined && (
         <Suspense fallback={null}>
           <SettingsSheet open={settings} onClose={() => setSettings(false)} />

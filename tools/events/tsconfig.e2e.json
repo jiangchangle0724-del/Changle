@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"] },
+  "include": ["tests/e2e/*.spec.ts", "tests/e2e/help.ts", "playwright.config.ts"],
+  "exclude": []
+}

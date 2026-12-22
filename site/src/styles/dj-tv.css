@@ -166,6 +166,14 @@
 .tvx-idle.is-before h1 {
   font-size: 96px;
 }
+/* (two short sentences, a line each) */
+.tvx-idle h1.is-lines {
+  font-size: 55px;
+  white-space: pre-line;
+}
+.tvx-idle.is-before h1.is-lines {
+  font-size: 79px;
+}
 .tvx-idle-side p {
   margin: 0;
   color: var(--color-text-2);
@@ -365,6 +373,7 @@
   width: var(--led-w);
   height: 64px;
   --rec: 64px;
+  transition: opacity 400ms linear;
 }
 .tvx-now-bar {
   position: absolute;
@@ -415,30 +424,57 @@
     translate: 0 34px;
   }
 }
+/* (as big as fits: tv/fit.tsx measures the words and sets --fit) */
 .tvx-now-text b {
+  --px: 44px;
   overflow: hidden;
   color: var(--color-text);
-  font: 900 44px / 1.16 var(--font-display);
+  font: 900 calc(var(--px) * var(--fit, 1)) / 1.16 var(--font-display);
   letter-spacing: -0.015em;
   text-overflow: ellipsis;
   text-shadow: 0 2px 22px rgba(7, 4, 12, 0.85);
   white-space: nowrap;
 }
 .tvx-now-text > span {
+  --px: 27px;
   flex: 0 4 auto;
   overflow: hidden;
   color: var(--color-text-2);
-  font-size: 27px;
+  font-size: calc(var(--px) * var(--fit, 1));
   font-weight: 700;
   line-height: 1.2;
   text-overflow: ellipsis;
   text-shadow: 0 1px 14px rgba(7, 4, 12, 0.9);
   white-space: nowrap;
 }
+/* (room for its shadow: cut off with the words, it showed as a box behind them) */
+.tvx-now-text :is(b, span) {
+  margin: -14px -26px;
+  padding: 14px 26px;
+}
+/* a long name has the row to itself, its singer under it */
+.tvx-now-text.is-two {
+  display: grid;
+  gap: 1px;
+}
+.tvx-now-text.is-two b {
+  line-height: 1.1;
+}
+.tvx-now-text.is-two > span {
+  font-size: 22px;
+}
+.tvx-now:not(.is-fresh) .tvx-now-text :is(b, span) {
+  transition: font-size 700ms var(--ease-out);
+}
 .tvx-now-side {
   display: flex;
   align-items: center;
   gap: 18px;
+}
+.tvx-now:not(.is-held):has(.tvx-now-text.is-two) .tvx-now-side {
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 3px;
 }
 .tvx-now-side .tvx-by {
   max-width: 250px;
@@ -463,15 +499,22 @@
   align-items: center;
   gap: 8px;
   max-width: 380px;
-  overflow: hidden;
+  min-height: 46px;
   padding: 7px 20px;
   border-radius: var(--r-pill);
   background: var(--gel);
   color: var(--on-gel);
-  font: 900 25px / 1.25 var(--font-display);
-  text-overflow: ellipsis;
   white-space: nowrap;
   animation: tvx-pop 520ms var(--ease-pop) 260ms both;
+}
+.tvx-now-call svg {
+  flex: none;
+}
+.tvx-now-call b {
+  --px: 25px;
+  overflow: hidden;
+  font: 900 calc(var(--px) * var(--fit, 1)) / 1.25 var(--font-display);
+  text-overflow: ellipsis;
 }
 @keyframes tvx-pop {
   from {
@@ -579,13 +622,22 @@
   min-width: 0;
 }
 .tvx-line li b {
+  --px: 25px;
   overflow: hidden;
   color: var(--color-text);
-  font-size: 25px;
+  font-size: calc(var(--px) * var(--fit, 1));
   font-weight: 800;
   line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.tvx-line li b.is-two {
+  display: -webkit-box;
+  line-height: 1.1;
+  text-wrap: balance;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .tvx-line li em {
   overflow: hidden;
@@ -644,6 +696,17 @@
   z-index: 13;
   width: 1270px;
   height: 340px;
+}
+/* (with a song on, the song's name and time stand between them and their tags: a pointed hat that
+   jumps that high goes behind the words, and behind the video) */
+.tvx.is-scene-song:not(:has(.tvx-mid)) .dj-floor3d {
+  z-index: auto;
+}
+.tvx.is-scene-song:not(:has(.tvx-mid)) .dj-floor3d canvas {
+  z-index: 10;
+}
+.tvx.is-scene-song:not(:has(.tvx-mid)) .dj-f3-tag {
+  z-index: 13;
 }
 .tvx .dj-floor {
   right: 8px;
@@ -784,6 +847,11 @@
   transform-origin: 100% 100%;
 }
 
+/* (with a song on, its name is right over their heads: the bubble is over their hat, not over that) */
+.tvx.is-scene-song .tvx-say.dk-chip {
+  bottom: -46px;
+}
+
 /* someone away sleeps where they stand */
 .is-away .tvx-over::before,
 .is-away .tvx-over::after {
@@ -890,7 +958,7 @@
   font-size: 44px;
 }
 .tvx-card.is-next b {
-  font-size: 44px;
+  --px: 44px;
 }
 .tvx-card.is-next > span:last-child > span {
   font-size: 25px;
@@ -906,9 +974,10 @@
   font: 800 28px / 1.1 var(--font-display);
 }
 .tvx-card b {
+  --px: 62px;
   overflow: hidden;
   color: var(--color-text);
-  font: 900 62px / 1.08 var(--font-display);
+  font: 900 calc(var(--px) * var(--fit, 1)) / 1.08 var(--font-display);
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1365,7 +1434,8 @@
 @media (prefers-reduced-motion: reduce) {
   .tvx-disc,
   .tvx-arm-turn,
-  .tvx-now-text {
+  .tvx-now-text,
+  .tvx-now:not(.is-fresh) .tvx-now-text :is(b, span) {
     transition: none;
   }
   .tvx-disc-turn,
@@ -1558,14 +1628,14 @@
   width: 100%;
   height: 100%;
 }
+/* (high up: the front row jumps in front of it, hats and all, to about 540) */
 .tvx-mid-year {
   position: absolute;
-  top: 118px;
+  top: 28px;
   right: 0;
   left: 0;
   display: grid;
   justify-items: center;
-  gap: 6px;
 }
 .tvx-mid-year b {
   display: flex;
@@ -1575,7 +1645,7 @@
   filter: drop-shadow(0 12px 60px color-mix(in oklab, var(--gel-honey) 70%, transparent));
 }
 .tvx-mid-year b.is-long {
-  margin-block: 70px 24px;
+  margin-block: 132px 60px;
   font-size: 128px;
 }
 .tvx-mid-year b span {
@@ -1588,6 +1658,7 @@
   }
 }
 .tvx-mid-year em {
+  margin-top: -14px;
   color: var(--color-text);
   font: 900 92px / 1.1 var(--font-display);
   font-style: normal;
@@ -1625,6 +1696,11 @@
   animation:
     dj-gift-fade 320ms linear both,
     dj-gift-out 420ms var(--ease-out) calc(var(--ms) - 420ms) forwards;
+}
+/* (its words stand where the song's name is: that waits) */
+.tvx:has(.tvx-plan) .tvx-say,
+.tvx:has(.tvx-plan) .tvx-now {
+  opacity: 0;
 }
 .tvx-plan-hand {
   position: relative;
@@ -1678,13 +1754,17 @@
 .tvx-plan b {
   color: var(--color-text);
   font: 900 84px / 1.08 var(--font-display);
+  font-size: min(84px, calc(1160px / var(--w, 10)));
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+/* (what the DJ says about it, out loud too) */
 .tvx-plan em {
-  color: var(--color-text-2);
-  font: 700 30px / 1.2 var(--font-text);
+  max-width: 1160px;
+  color: var(--color-text);
+  font: 700 34px / 1.25 var(--font-text);
   font-style: normal;
+  text-wrap: balance;
 }
 @media (prefers-reduced-motion: reduce) {
   .tvx-plan-hand > span,

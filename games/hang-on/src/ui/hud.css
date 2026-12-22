@@ -74,6 +74,8 @@
 .count .n.hit { animation: hit 0.5s var(--pop); }
 @keyframes hit { 0% { transform: scale(2.1); opacity: 0; } 45% { opacity: 1; } }
 .count b { font-size: clamp(20px, 6cqh, 40px); -webkit-text-stroke: 6px var(--line); paint-order: stroke fill; }
-.count .goals { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 4px; font: 700 clamp(13px, 3.8cqh, 22px)/1.4 var(--fb); }
+.count p { max-width: 62cqw; margin: 0; font: 700 clamp(14px, 4.3cqh, 26px)/1.45 var(--fb); text-wrap: balance; -webkit-text-stroke: 4.5px var(--line); paint-order: stroke fill; }
+.count p:empty { display: none; }
+.count .goals { max-width: 60cqw; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 4px; font: 700 clamp(13px, 3.8cqh, 22px)/1.4 var(--fb); }
 .count .goals span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 12px 4px 7px; border-radius: 999px; background: var(--veil); }
 @media (prefers-reduced-motion: reduce) { .count .n.hit { animation: none; } }

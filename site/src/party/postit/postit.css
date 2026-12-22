@@ -1,0 +1,165 @@
+/* 额头便利贴 on one phone (Postit.tsx): the line over the shelf, and the phone changing hands. */
+.pi-pitch {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+.pi-hand {
+  gap: var(--space-1);
+}
+.pi-hand-who {
+  width: min(68vw, 280px, 36dvh);
+  margin-bottom: calc(-1 * var(--space-2));
+  animation: pi-hand-in var(--dur-emphasis) var(--ease-pop);
+}
+/* the note is put on a moment after they turn up */
+.pi-hand-who .pi-who-note {
+  animation: pi-stick var(--dur-emphasis) var(--ease-out) 180ms backwards;
+}
+@keyframes pi-hand-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+    scale: 0.92;
+  }
+}
+@keyframes pi-stick {
+  from {
+    opacity: 0;
+    translate: 0 -26%;
+    rotate: -10deg;
+  }
+}
+.pi-how {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-2);
+}
+.pi-how > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.pi-how > .is-ok {
+  background: color-mix(in oklab, var(--color-success) 20%, var(--color-surface));
+  color: var(--color-success);
+}
+.pi-hand > .hint {
+  max-width: 26em;
+  text-wrap: balance;
+}
+/* a short phone (Safari's bars take a fifth of it): all there is to switch is over the button. The next
+   screen says to hold it up, with a picture; without a motion sensor it is only said here */
+@media (max-height: 740px) and (orientation: portrait) {
+  .pi-hand-who {
+    width: min(64vw, 30dvh);
+  }
+  .pi-hand > .hint:not(.is-needed) {
+    display: none;
+  }
+}
+/* the shortest: the pads say what this is by themselves */
+@media (max-height: 640px) {
+  .pi-pitch,
+  .pi-hand > .hint:not(.is-needed) {
+    display: none;
+  }
+  /* (the picture has room of its own over the head) */
+  .pi-hand-who {
+    width: min(60vw, 23dvh);
+    margin-top: calc(-1 * var(--space-4));
+  }
+  .pi-hand > .pi-how {
+    margin-block: var(--space-2);
+  }
+}
+/* the narrowest: both ways to move the head stay side by side */
+@media (max-width: 340px) {
+  .pi-how > span {
+    gap: var(--space-1);
+    padding-inline: var(--space-3);
+  }
+}
+/* a phone on its side: whoever is up on the left (styles/landscape.css, .side-picture), the words beside
+   them. From here on the screen itself says whose turn or whose pile it is, in big letters, so the row of
+   faces gives its room away */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .game-screen:has(.pi-hand, .pi-haul, .is-final) > .game-roster {
+    display: none;
+  }
+  /* (one column, the whole of it: this card has no face and no button of its own) */
+  .screen .pass-curtain.pi-hand {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0;
+  }
+  .screen .pass-curtain.pi-hand > * {
+    grid-column: 1;
+  }
+  .pi-hand > .pi-how {
+    margin-block: var(--space-2);
+  }
+  .pi-hand-who.side-picture {
+    display: grid;
+    place-content: center;
+    aspect-ratio: auto;
+  }
+  .pi-hand-who.side-picture > img,
+  .pi-hand-who.side-picture > .pi-who-note {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(100%, 100dvh - 84px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+
+/* the end of the round on a phone on its side: the piles on the left, what to do with them beside them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi.is-final {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-6);
+  }
+  .pi.is-final > .pl-board-title {
+    display: none;
+  }
+  .pi.is-final > .pi-share {
+    flex-direction: column;
+  }
+}
+
+/* the round's picture and its films: offered once the piles are counted */
+.pi-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  gap: var(--space-2);
+  opacity: 0;
+  translate: 0 8px;
+}
+.pi-share.is-in {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    translate var(--dur-enter) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-hand-who,
+  .pi-hand-who .pi-who-note {
+    animation: none;
+  }
+}

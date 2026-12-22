@@ -9,13 +9,14 @@ import type { BookingSetup } from "../../api";
 import { BASE } from "../../base";
 import { BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingUnit, type PlanError } from "../../engine/booking";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, getBookSetup, getShop, saveBookSetup } from "../api";
+import { ApiFail, getShop } from "../api";
+import { getBookSetup, saveBookSetup } from "../api-book";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts, longText, priceLine, unitCount } from "./BookCard";
-import { BRAND_TOKENS, IconBack, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
+import { BRAND_TOKENS, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
 import { cents, centsText } from "./Editor";
 import { tick as felt } from "./haptic";
-import { onReturn, TroublePanel, useMerchant } from "./My";
+import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { PosterView } from "./PosterView";
 
 const DAY = 24 * 60;
@@ -143,10 +144,7 @@ export function BookSetup({ slug }: { slug: string }) {
   return (
     <div class={plan ? "page page-grouped page-with-dock" : page && !page.plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
       <header class="bar">
-        <a class="bar-back" href={page?.plan ? `${BASE}/my/s/${slug}/bookings` : `${BASE}/my`} data-back="">
-          <IconBack />
-          {t(page?.plan ? "bdTitle" : "myTitle")}
-        </a>
+        {page?.plan ? <BackLink key="board" or={`${BASE}/my/s/${slug}/bookings`} word="bdTitle" /> : <BackLink or={`${BASE}/my/shop`} />}
       </header>
       {trouble && !plan ? (
         <TroublePanel trouble={trouble} onRetry={load} />
@@ -347,6 +345,7 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
         <Pick name="hold" label={t("bsHold")} value={plan.hold} options={[5, 10, 15, 20, 30].map((value) => ({ value, words: t("longMinutes", { n: value }) })).concat({ value: 0, words: t("bsHoldNone") })} onChange={(hold) => set({ hold })} />
         <Tick name="ask" on={plan.ask} onChange={(ask) => set({ ask })} title={t("bsAsk")} hint={t(plan.ask ? "bsAskOn" : "bsAskOff")} />
         <Tick name="live" on={plan.live} onChange={(live) => set({ live })} title={t("bsLive")} hint={t("bsLiveHint")} />
+        <Tick name="line" on={plan.line} onChange={(line) => set({ line })} title={t("bsLine")} hint={t("bsLineHint")} />
         <details class="board-rest">
           <summary>
             {t("bsMoreRules")}
@@ -422,10 +421,11 @@ function DoorSign({ slug, name, plan, onClose }: { slug: string; name: string; p
           logo: shop.look.logo,
           accent: getComputedStyle(document.documentElement).getPropertyValue(BRAND_TOKENS[shop.look.color] ?? BRAND_TOKENS.amber).trim(),
           dark: shop.look.color === "ink",
-          head: t(plan.live ? "bsSignLive" : "bsSignHead"),
-          also: t(plan.live ? "bsSignLiveEn" : "bsSignHeadEn"),
+          head: t(plan.line ? "bsSignLine" : plan.live ? "bsSignLive" : "bsSignHead"),
+          also: t(plan.line ? "bsSignLineEn" : plan.live ? "bsSignLiveEn" : "bsSignHeadEn"),
           kinds: plan.kinds.map((kind) => [kind.name, priceLine(kind)].filter(Boolean).join(" ")),
-          link: `${location.origin}${BASE}/s/${slug}/book`,
+          // (with a line: the shop's page, which starts with what's free, a number to take and the times to book)
+          link: `${location.origin}${BASE}/s/${slug}${plan.line ? "" : "/book"}`,
           brand: t("posterBrand"),
         });
       }}

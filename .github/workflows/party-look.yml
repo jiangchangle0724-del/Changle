@@ -1,0 +1,50 @@
+# 一起跳 (games/party-server) in Apple's own Safari, before it ships: put the label `party-look` on a pull
+# request and this plays a short dance on the Mac's own Safari (the TV) and an iPhone simulator (the host's
+# phone, then one phone by itself) and photographs each step. The pictures are the run's artifact
+# (`gh run download`). Free on a public repository. Nothing here blocks a merge.
+name: party look
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: party-look-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    if: github.event.label.name == 'party-look' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: games/party-server
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: games/party-server/package-lock.json
+      - run: npm ci
+      - run: sudo safaridriver --enable
+      - name: Play a dance on a Mac and an iPhone
+        run: |
+          LOOK=1 npx wrangler dev --var ALLOW_TEST_SETTINGS:1 --port 8787 > wrangler.log 2>&1 &
+          curl -s --retry 60 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8787/party/screen
+          node scripts/ios-look.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: party-look-${{ github.run_id }}
+          path: |
+            games/party-server/ios-look/
+            games/party-server/wrangler.log
+          retention-days: 14

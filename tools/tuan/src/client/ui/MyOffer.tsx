@@ -25,20 +25,21 @@ import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
-import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { amountOf, inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
 import { cents, centsText } from "./Editor";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
-import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
-import { offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
-import { ding, DingRow, useSoundReady } from "./ding";
-import { dingOn, myShopHere } from "../api";
-import { type MyOfferPage, orderPhone, amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
+import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
+import { ding, DingRow } from "./ding";
+import { dingOn } from "../api";
+import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
+import { useSoundReady } from "./sound";
 
 type Tab = "orders" | "goods" | "places";
 type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";
@@ -111,6 +112,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     const pick = new URLSearchParams(location.search).get("pick");
     return pick === null ? null : tidyOrderCode(pick);
   });
+  /** one order alone (?order=<code>): the address keeps it, so the page is the same after a reload */
+  const [alone] = useState(() => tidyOrderCode(new URLSearchParams(location.search).get("order") ?? "") || null);
   // 开团三步: just put up (the editor's ?new), it opens on sending it to the group chats
   const [sendOn, setSendOn] = useState(() => new URLSearchParams(location.search).has("new"));
   useEffect(() => {
@@ -424,6 +427,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     <OrderCard
       key={order.code}
       detail={detail}
+      whole={alone !== null}
       order={order}
       warning={conflicts.get(order.code)}
       place={placeName(order)}
@@ -527,13 +531,98 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const sheet = store && tab !== "orders" ? pendingOf(page) : page;
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
+  // what an order's card opens: its weights, its tracking number, its timeline, the answer to its problem, cancelling it
+  const orderSheets = (
+    <>
+      {handle && weighingOrder && (
+        <Weigh
+          order={weighingOrder}
+          busy={busy !== null}
+          onClose={() => setWeighing(null)}
+          onSave={async (lines) => {
+            if (await act(weighingOrder, { do: "weigh", lines })) {
+              setWeighing(null);
+              setToast(t("weighSaved"));
+            }
+          }}
+        />
+      )}
+
+      {handle && trackingOrder && (
+        <Track
+          order={trackingOrder}
+          busy={busy !== null}
+          onClose={() => setTracking(null)}
+          onSave={async (track) => {
+            if (!(await act(trackingOrder, { do: "track", track }))) return;
+            setTracking(null);
+          }}
+        />
+      )}
+
+      {timelineOrder && <StepsSheet order={timelineOrder} post={wayOf(page, timelineOrder.how, timelineOrder.ruleId) === "post"} onClose={() => setTimeline(null)} />}
+
+      {cancel && answeringOrder && answeringIssue && <IssueAnswerSheet handle={handle} order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
+
+      {cancel && cancellingOrder && (
+        <Sheet
+          title={t("cancelOrderAsk", { name: orderLabel(cancellingOrder) })}
+          onClose={() => setCancelling(null)}
+          footer={
+            <div class="row">
+              <button type="button" class="btn btn-quiet grow" onClick={() => setCancelling(null)}>
+                {t("cancelNo")}
+              </button>
+              <button
+                type="button"
+                class="btn btn-danger"
+                disabled={busy !== null}
+                onClick={async () => {
+                  await act(cancellingOrder, { do: "cancel" });
+                  setCancelling(null);
+                }}
+              >
+                {t("cancelYes")}
+              </button>
+            </div>
+          }
+        >
+          <p>{t("cancelOrderBody")}</p>
+        </Sheet>
+      )}
+    </>
+  );
+
+  // 一单 (T81): one of them on a page of its own (?order=<code>), from 商家后台's 订单 list and back to it
+  if (alone) {
+    const order = page.orders.find((one) => one.code === alone);
+    const list = store ? t("shopGoods") : offer.title;
+    return (
+      <div class="page page-grouped">
+        <header class="bar">
+          <BackLink or={`${BASE}/my/orders`} />
+          <button type="button" class="bar-lang" disabled={busy !== null} onClick={() => void load()}>
+            {t("refresh")}
+          </button>
+        </header>
+        <section class="wb-title">
+          <h1>{order ? orderLabel(order) : t("wbOrders")}</h1>
+          {order && <p class="hint">#{order.seq}</p>}
+        </section>
+        {order ? <ul class="orders">{cardOf(order)}</ul> : <p class="hint">{t("wbNoSuch")}</p>}
+        <a class="btn btn-quiet btn-block" href={`${BASE}/my/t/${offer.id}`}>
+          {t("wbWhole", { name: list })}
+        </a>
+        {orderSheets}
+        <Toast text={toast} />
+      </div>
+    );
+  }
+
   return (
     <div class={(reviewing || (bulk && chosen.size)) ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`}>
-          <IconBack />
-          {t("myTitle")}
-        </a>
+        <BackLink or={`${BASE}/my`} />
         <button type="button" class="bar-lang" disabled={busy !== null} onClick={() => void load()}>
           {t("refresh")}
         </button>
@@ -926,62 +1015,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           render={order => cardOf(order, true)} warning={conflicts} onClose={() => setPicking(null)}
           onPaid={pay} onPicked={hand} onWeigh={order => setWeighing(order.code)} />
       )}
-      {handle && weighingOrder && (
-        <Weigh
-          order={weighingOrder}
-          busy={busy !== null}
-          onClose={() => setWeighing(null)}
-          onSave={async (lines) => {
-            if (await act(weighingOrder, { do: "weigh", lines })) {
-              setWeighing(null);
-              setToast(t("weighSaved"));
-            }
-          }}
-        />
-      )}
-
-      {handle && trackingOrder && (
-        <Track
-          order={trackingOrder}
-          busy={busy !== null}
-          onClose={() => setTracking(null)}
-          onSave={async (track) => {
-            if (!(await act(trackingOrder, { do: "track", track }))) return;
-            setTracking(null);
-          }}
-        />
-      )}
-
-      {timelineOrder && <StepsSheet order={timelineOrder} post={wayOf(page, timelineOrder.how, timelineOrder.ruleId) === "post"} onClose={() => setTimeline(null)} />}
-
-      {cancel && answeringOrder && answeringIssue && <IssueAnswerSheet handle={handle} order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
-
-      {cancel && cancellingOrder && (
-        <Sheet
-          title={t("cancelOrderAsk", { name: orderLabel(cancellingOrder) })}
-          onClose={() => setCancelling(null)}
-          footer={
-            <div class="row">
-              <button type="button" class="btn btn-quiet grow" onClick={() => setCancelling(null)}>
-                {t("cancelNo")}
-              </button>
-              <button
-                type="button"
-                class="btn btn-danger"
-                disabled={busy !== null}
-                onClick={async () => {
-                  await act(cancellingOrder, { do: "cancel" });
-                  setCancelling(null);
-                }}
-              >
-                {t("cancelYes")}
-              </button>
-            </div>
-          }
-        >
-          <p>{t("cancelOrderBody")}</p>
-        </Sheet>
-      )}
+      {orderSheets}
 
       {goods && opening && offer.opensAt != null && (
         <Sheet
@@ -1329,14 +1363,7 @@ function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string;
   );
 }
 
-// The merchant home writes its shop selection in the same tab (no storage event).
-// A shop tab and the new-order toast both do this before the click bubbles.
-window.addEventListener("click", (event) => {
-  if (location.pathname === BASE + "/my" && event.target instanceof Element && event.target.closest(".shop-tabs button, .toast button")) {
-    const shop = myShopHere();
-    if (shop) clearPacking(shop);
-  }
-});
+// (another shop chosen in this tab clears them itself: Desk.tsx)
 window.addEventListener("storage", (event) => {
   if (event.key === "changle.session" || event.key === null) clearPacking();
   if (event.key === "tuan.myshop" && event.newValue) clearPacking(event.newValue);
@@ -1390,10 +1417,7 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
         <p class="hint" role="status">{t(packed.temporary ? "packVisit" : "packDevice")}</p>
       </div>
       <strong class="pack-total">
-        {stopQuantities(place).map(([unit, qty]) => {
-          if (qty <= 1000 || weighed(unit) || unit === "each") return amountOf(unit, qty);
-          return t(unit === "box" ? "packBoxes" : unit === "bag" ? "packBags" : "packUnits", { n: quantity(unit, qty), unit: unitName(unit) });
-        }).join(" · ")}
+        {stopQuantities(place).map(([unit, qty]) => amountOf(unit, qty)).join(" · ")}
       </strong>
       <ul class="sum-lines">
         {place.items.map(item => (
@@ -1474,6 +1498,7 @@ function changedLine(row: AmountChange): string {
 
 function OrderCard({
   detail,
+  whole,
   order,
   warning,
   place,
@@ -1501,6 +1526,8 @@ function OrderCard({
   now,
 }: {
   detail: boolean;
+  /** on a page of its own: everything it can do is out */
+  whole: boolean;
   order: BookedOrder;
   warning?: string;
   place: string;
@@ -1553,9 +1580,10 @@ function OrderCard({
             </span>
           </label>
         )}
-        <span class="order-n">{!order.name && "#"}{order.seq}</span>
+        {!whole && <span class="order-n">{!order.name && "#"}{order.seq}</span>}
         <div class="order-who">
-          <strong>{order.name || `···· ${order.phone.slice(-4)}`}</strong>
+          {/* (on its own page, its name is the page's) */}
+          {!whole && <strong>{order.name || `···· ${order.phone.slice(-4)}`}</strong>}
           {here && (
             <span class="order-here">
               <span class="here-dot" aria-hidden="true" />
@@ -1714,10 +1742,10 @@ function OrderCard({
           )}
         </div>
       )}
-      {!detail && (
+      {!detail && !whole && (
         <button type="button" class="link-btn order-steps" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t("orderMore")}</button>
       )}
-      {(detail || expanded) && (
+      {(detail || whole || expanded) && (
         <div class="row">
           {!gone && handle && order.paidAt !== null && (
             <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPaid}>{t("undoPaid")}</button>
@@ -1771,7 +1799,7 @@ function stepWords(step: Step, post: boolean): string {
     case "settled":
       return t("stepSettled", { name });
     case "reviewed":
-      return /^[1-5]$/.test(step.note) ? t("stepReviewed", { n: step.note }) : t("stepReviewedPlain");
+      return /^[1-5]$/.test(step.note) ? t("stepReviewed", { n: Number(step.note) }) : t("stepReviewedPlain");
     case "here":
       return step.note ? t("stepHereNote", { note: step.note }) : t("stepHere");
   }

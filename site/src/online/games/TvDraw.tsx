@@ -1,21 +1,34 @@
 import { Check, Crosshair, Eye, Lightbulb, Paintbrush, Pencil, Shapes, Star, Zap } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { awardText } from "../../party/draw/LapEnd";
-import { keepInk, Replay, type Ink } from "../../party/draw/Replay";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { awardLines, awardText } from "../../party/draw/awards";
+import type { Piece } from "../../party/draw/LapEnd";
+import { CALM, type Neon } from "../../party/draw/neon/neon";
+import { lit, mainColor } from "../../party/draw/neon/show";
+import { keepInk, Replay } from "../../party/draw/Replay";
+import { useFuse } from "../../party/draw/useFuse";
+import { useLights } from "../../party/draw/useLights";
+import { Slots, slotsOf } from "../../party/draw/Slots";
+import { TvStreet } from "../../party/draw/TvStreet";
+import { glows, Wall } from "../../party/draw/Wall";
 import { DRAW_ROUND_MS, type DrawView, type SeatView } from "../../shared/protocol";
 import { Bi, FacesIn, RoundTag, TvBoard, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { NetPlate } from "../NetPlate";
 import { SeatFace } from "../People";
 import { useRoom, useRoomEvent } from "../RoomContext";
-import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "./drawHint";
+import { useLapArt } from "../useLapArt";
+import { hintSay, hintZh, hintZhSay } from "./drawHint";
+import "../../styles/draw-wall.css";
 import "../../styles/tv-draw.css";
 
+const GEL = "#ff5fa2";
+
 /**
- * 你画我猜 on the big screen: the drawing, large, stroke by stroke as it's drawn; who's drawing, the
- * word's length, the clock, and every guess as it comes in (a right one says who, never what). The
- * word itself only goes up when the round is over, with the scores.
+ * 你画我猜 on the big screen: the same wall the phones have (party/draw/neon), the whole stage of it:
+ * the drawing, large, line by line as it's drawn; who's drawing, the word's length, the clock, and
+ * every guess as it comes in (a right one says who, never what). The word itself only goes up when the
+ * round is over: the lights go, run through the drawing, and the sign comes on with it.
  */
 export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
   const { zh, tx, tr, other } = useLang();
@@ -33,16 +46,78 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
   );
   const tag = <RoundTag>{tx(`第 ${v.round} 轮`, `Round ${v.round}`)}</RoundTag>;
   const drawer = seat(v.drawer);
+  const { code, strokes, offset } = useRoom();
 
-  // each round's drawing, kept as the word goes up: drawn again then, and on the wall at the lap's end
-  const { strokes } = useRoom();
-  const gallery = useRef(new Map<number, Ink[]>());
-  const shown = useMemo(() => {
-    if (v.phase !== "result") return null;
-    const ink = keepInk(strokes.list);
-    gallery.current.set(v.round, ink);
-    return ink;
-  }, [v.phase, v.round, strokes]);
+  // the wall fills the stage; the board is a square on it
+  const room = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const [neon, setNeon] = useState<Neon | null>(null);
+  /** this screen can't light the street at the lap's end: the drawings on the wall instead */
+  const [flat, setFlat] = useState(() => !glows());
+  const lights = useLights(neon, GEL);
+  const { calm } = lights;
+  useFuse(neon, { seconds: DRAW_ROUND_MS / 1000, running: v.phase === "draw", round: v.round, gel: GEL, endsAt: v.endsAt, offset, quiet: true });
+
+  // each round's drawing, kept as the word goes up, for the wall at the lap's end; and the lights
+  const gallery = useLapArt(code, v.lap ?? 1);
+  const [color, setColor] = useState(GEL);
+  const [shown, setShown] = useState(v.phase === "result");
+  const seen = useRef("");
+  useEffect(() => {
+    const now = `${v.phase}.${v.round}`;
+    const was = seen.current;
+    seen.current = now;
+    if (v.phase !== "result") {
+      setShown(false);
+      calm();
+      if (v.phase !== "draw") neon?.set([]);
+      if (neon) Object.assign(neon.look, v.phase === "draw" ? { frame: CALM.frame } : { frame: -1, gelLight: 0.08 });
+      return;
+    }
+    const ink = strokes.list.length ? keepInk(strokes.list) : (gallery.get(v.round) ?? []);
+    gallery.keep(v.round, ink);
+    const c = mainColor(ink, GEL);
+    setColor(c);
+    if (!was || was === now) {
+      // (the screen opens on an answer already up)
+      if (neon) {
+        neon.set(ink, true);
+        Object.assign(neon.look, v.solved.length ? lit(c) : { lit: 0.12, frame: 0 });
+        neon.wake();
+      }
+      setShown(true);
+    } else if (v.solved.length) lights.on(ink, c, () => setShown(true));
+    else if (v.left || v.alone) {
+      calm();
+      neon?.set(ink, true);
+      setShown(true);
+    } else {
+      setShown(true);
+      lights.off(ink, () => {});
+    }
+    // (once as each round's word goes up: strokes still holds the drawing then)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.round, neon]);
+  // came back while the answer is up: the drawing arrives a moment after the rest
+  useEffect(() => {
+    if (v.phase !== "result" || strokes.list.length) return;
+    return strokes.subscribe(() => {
+      if (!strokes.list.length) return;
+      const ink = keepInk(strokes.list);
+      const c = mainColor(ink, GEL);
+      gallery.keep(v.round, ink);
+      setColor(c);
+      neon?.set(ink, true);
+      if (neon && v.solved.length) Object.assign(neon.look, lit(c));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.round, neon]);
+  const wall = (
+    <>
+      <div ref={room} className="tvdr-room" />
+      {(v.phase !== "final" || flat) && <Wall at={board} onNeon={setNeon} inside={room} />}
+    </>
+  );
 
   // a right guess goes up over the drawing, big, with what it scored and a burst of confetti
   const latest = useRef(v);
@@ -62,6 +137,8 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
 
   if (v.phase === "final") {
     const lap = v.lap ?? 1;
+    // (someone who has drawn and left is still named under their drawing)
+    const by = (pid: string) => known.current.get(pid)?.name ?? name(pid);
     const rounds = v.rounds ?? [];
     const icons = { artist: Paintbrush, eye: Eye, fast: Zap, close: Crosshair, abstract: Shapes };
     const top = players
@@ -69,17 +146,34 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 3);
+    const pieces = rounds.map((r): Piece => ({ key: `${r.round}`, ink: gallery.get(r.round), word: r.word, by: by(r.drawer), got: r.solved.map(by) }));
+    const lapTag = <RoundTag>{tx(`第 ${lap} 圈`, `Lap ${lap}`)}</RoundTag>;
+    if (!flat)
+      return (
+        <TvShow game="draw" className="tvdr is-street" phase="final" set={wall} round={lapTag}>
+          <TvStreet
+            zh={zh}
+            inside={room}
+            sound={sound}
+            top={top.map((r) => ({ id: r.seat.id, name: r.seat.name, pts: r.score, face: <SeatFace seat={r.seat} size={48} /> }))}
+            awards={awardLines(v.awards ?? [], zh, by)}
+            pieces={pieces}
+            onArrive={() => burst({ x: 0.5, y: 0.2, count: 260, spread: 130, power: 24 })}
+            onFlat={() => setFlat(true)}
+          />
+        </TvShow>
+      );
     return (
-      <TvShow game="draw" className="tvdr is-final" phase="final" round={<RoundTag>{tx(`第 ${lap} 圈`, `Lap ${lap}`)}</RoundTag>}>
+      <TvShow game="draw" className="tvdr is-final" phase="final" set={wall} round={lapTag}>
         <div className={`tvdr-wall ${rounds.length > 8 ? "is-lots" : rounds.length > 6 ? "is-many" : rounds.length > 4 ? "is-six" : ""}`}>
           {rounds.map((r, i) => {
-            const ink = gallery.current.get(r.round);
+            const ink = gallery.get(r.round);
             return (
               <figure key={r.round} className="tvdr-frame">
                 {ink ? <Replay ink={ink} ms={2400} delay={600 + i * 500} /> : <div className="plate-surface" />}
                 <figcaption>
                   <b>{tr(r.word)}</b>
-                  <span>{tx(`${name(r.drawer)} 画`, `by ${name(r.drawer)}`)}</span>
+                  <span>{tx(`${by(r.drawer)} 画`, `by ${by(r.drawer)}`)}</span>
                 </figcaption>
               </figure>
             );
@@ -127,7 +221,7 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
 
   if (v.phase === "pick")
     return (
-      <TvShow game="draw" className="tvdr is-pick" phase={v.phase} round={tag}>
+      <TvShow game="draw" className="tvdr is-pick" phase={v.phase} set={wall} round={tag}>
         <div className="tvdr-pick">
           {drawer && <SeatFace seat={drawer} size={160} className="tvdr-face" />}
           <h1 className="tvdr-head">{tx(`轮到 ${name(v.drawer)} 画`, `${name(v.drawer)} draws next`)}</h1>
@@ -144,9 +238,9 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
   const goneName = gone?.name ?? tx("画的人", "The drawer");
   const face = left ? gone : drawer;
   return (
-    <TvShow game="draw" className={`tvdr is-${v.phase}`} phase={v.phase} round={tag} clock={!result ? <TvClock endsAt={v.endsAt} total={DRAW_ROUND_MS} sound={sound} /> : undefined}>
-      <div className="tvdr-board">
-        {result && shown?.length ? <Replay ink={shown} ms={3000} delay={300} /> : <NetPlate canDraw={false} />}
+    <TvShow game="draw" className={`tvdr is-${v.phase}`} phase={v.phase} set={wall} round={tag} clock={!result ? <TvClock endsAt={v.endsAt} total={DRAW_ROUND_MS} sound={sound} /> : undefined}>
+      <div ref={board} className="tvdr-board">
+        <NetPlate neon={neon} still={result && !!neon} />
         <AnimatePresence>
           {pop && !result && (
             <motion.div key={pop.id} className="tvdr-pop" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.08 }} transition={{ type: "spring", stiffness: 360, damping: 17 }}>
@@ -157,7 +251,7 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
           )}
         </AnimatePresence>
       </div>
-      <aside className="tvdr-side">
+      <aside className="tvdr-side" style={result && shown ? ({ "--ink": color, "--gel": color } as CSSProperties) : undefined}>
         <p className="tvdr-who">
           {face && <SeatFace seat={face} size={60} />}
           <Pencil size={30} strokeWidth={2.4} aria-hidden="true" />
@@ -166,14 +260,16 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
             ? tx(`${goneName} 不画了`, `${goneName} stopped drawing`)
             : result && v.alone
               ? tx("没人猜了", "Nobody left to guess")
-              : tx(`${name(v.drawer)} 在画`, `${name(v.drawer)} is drawing`)}
+              : result
+                ? tx(`${name(v.drawer)} 画的`, `Drawn by ${name(v.drawer)}`)
+                : tx(`${name(v.drawer)} 在画`, `${name(v.drawer)} is drawing`)}
           <span className="tvdr-stars" aria-label={tx(`难度 ${v.d}`, `difficulty ${v.d}`)}>
             {[1, 2, 3].map((n) => (
               <Star key={n} size={26} strokeWidth={2.4} className={n <= v.d ? "is-on" : ""} aria-hidden="true" />
             ))}
           </span>
         </p>
-        {result && v.word ? (
+        {result && !shown ? null : result && v.word ? (
           <div className="tvdr-word" key="word">
             <p className="tvdr-word-main">{tr(v.word)}</p>
             <p className="tvdr-word-sub">{other(v.word)}</p>
@@ -181,18 +277,12 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
         ) : (
           v.hint && (
             <>
-              {zh ? (
-                v.hint.zhShown ? (
-                  <p className="tvdr-hint tabular" role="img" aria-label={hintZhSay(v.hint.zhShown)}>
-                    {hintZhShown(v.hint.zhShown)}
-                  </p>
-                ) : (
-                  <p className="tvdr-hint tabular">{hintZh(v.hint)}</p>
-                )
+              {zh && v.hint.latin && !v.hint.zhShown ? (
+                <p className="tvdr-hint tabular">{hintZh(v.hint)}</p>
+              ) : zh ? (
+                <Slots words={v.hint.zhShown ? slotsOf(v.hint.zhShown) : [Array<string>(v.hint.zh).fill("")]} label={v.hint.zhShown ? hintZhSay(v.hint.zhShown) : hintZh(v.hint)} />
               ) : (
-                <p className="tvdr-hint tabular" role="img" aria-label={hintSay(v.hint.en)}>
-                  {hintBlanks(v.hint.en)}
-                </p>
+                <Slots words={slotsOf(v.hint.en)} label={hintSay(v.hint.en)} />
               )}
               {v.hint.kind && (
                 <motion.p key="kind" className="tvdr-kind" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 360, damping: 16 }}>
@@ -203,7 +293,7 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
             </>
           )
         )}
-        {result ? (
+        {result && !shown ? null : result ? (
           <TvBoard rows={rows} unit={tx("分", "pts")} max={6} className="tvdr-scores" />
         ) : (
           <ol className="tvdr-guesses">

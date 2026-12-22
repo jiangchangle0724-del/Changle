@@ -11,63 +11,13 @@ import { DatabaseSync } from "node:sqlite";
 import { Handoff } from "../worker/handoff";
 import Stripe from "stripe";
 import { Hub, type Call } from "../worker/hub";
-import { dayKey, standingOf, useTool } from "../worker/membership";
+import { allowance, dayKey, standingOf, useTool } from "../worker/membership";
+import { state } from "./support/hub";
 
 let n = 0;
 const ok = (what: string) => console.log(`ok   ${++n}. ${what}`);
 
 type Row = Record<string, unknown>;
-/** a Durable Object's state, as much of it as the hub uses, over one SQLite database */
-function state(db = new DatabaseSync(":memory:"), alarm: number | null = null) {
-  const later: Promise<unknown>[] = [];
-  let ready: Promise<unknown> = Promise.resolve();
-  const bind = (a: unknown) => (a === undefined ? null : typeof a === "boolean" ? Number(a) : a instanceof ArrayBuffer ? new Uint8Array(a) : a);
-  const cursor = (rows: Row[], written: number) => ({
-    toArray: () => rows,
-    one: () => {
-      if (rows.length !== 1) throw new Error(`one(): ${rows.length} rows`);
-      return rows[0];
-    },
-    rowsWritten: written,
-    [Symbol.iterator]: () => rows[Symbol.iterator](),
-  });
-  const sql = {
-    exec(q: string, ...args: unknown[]) {
-      // (several statements at once, as the hub's set-up sends some)
-      if (!args.length && /;\s*\S/.test(q.trim().replace(/;\s*$/, ""))) {
-        db.exec(q);
-        return cursor([], 0);
-      }
-      const rows = db.prepare(q).all(...(args.map(bind) as never[])) as Row[];
-      const written = /^\s*(INSERT|UPDATE|DELETE|REPLACE)/i.test(q) ? Number((db.prepare("SELECT changes() AS c").get() as Row).c) : 0;
-      return cursor(rows, written);
-    },
-  };
-  const ctx = {
-    storage: {
-      sql,
-      getAlarm: async () => alarm,
-      setAlarm: async (t: number | Date) => void (alarm = Number(t)),
-      deleteAlarm: async () => void (alarm = null),
-    },
-    blockConcurrencyWhile: (f: () => Promise<unknown>) => (ready = f()),
-    waitUntil: (p: Promise<unknown>) => void later.push(p),
-    getWebSockets: () => [],
-    acceptWebSocket: () => {},
-  };
-  return {
-    db,
-    ctx,
-    alarm: () => alarm,
-    clearAlarm: () => void (alarm = null),
-    ready: () => ready,
-    /** everything the hub handed to waitUntil, finished */
-    settled: async () => {
-      while (later.length) await Promise.allSettled(later.splice(0));
-    },
-  };
-}
-
 type Env = Record<string, unknown>;
 async function hubOn(env: Env = {}, s = state()) {
   const hub = new Hub(s.ctx as never, { DEV_SHOW_CODES: "1", ADMIN_EMAILS: "boss@example.test", MASTER_EMAIL: "boss@example.test", ...env } as never);
@@ -498,7 +448,7 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   ok("改字: another language, no words, or more than 2000 characters: turned away");
 }
 
-// ---- membership: games and tools free; three free AI uses a day, then a member's door (docs/membership.md) ----
+// ---- membership: games and tools free; what an AI does is the members' (docs/membership.md) ----
 {
   const { hub, s } = await hubOn();
   const boss = await join(hub, "boss@example.test", "boss-phone-0001");
@@ -508,6 +458,16 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   const benId = String(((await req(hub, "GET", "/me", {}, ben.token, "ben-phone-0001")).json.user as Row).id);
   const bossId = String(((await req(hub, "GET", "/me", {}, boss.token, "boss-phone-0001")).json.user as Row).id);
 
+  // (Steve, 2026-12-22: every AI feature is the members'; the owner's, and a member's below)
+  const none = { ok: false, member: false, left: 0 };
+  assert.deepEqual([await hub.memberUse(annId, "ai"), await hub.memberUse(benId, "ai")], [none, none]);
+  assert.deepEqual(await hub.memberUse(bossId, "ai"), { ok: true, member: true, left: null });
+  assert.deepEqual(((await req(hub, "GET", "/me/member", {}, ann.token, "ann-phone-0001")).json.standing as Row).left, { ai: 0 });
+  assert.equal(Number((s.db.prepare("SELECT COUNT(*) AS n FROM uses").get() as Row).n), 0);
+  ok("会员: AI is for members and the owner; anyone else is turned away, and nothing is counted");
+
+  // should a day ever come with some free ones again: counted, and none too many
+  allowance.free = 3;
   const lefts = [] as (number | null)[];
   for (let i = 0; i < 4; i++) lefts.push(...[await hub.memberUse(annId, "ai")].map((r) => (r.ok ? r.left : -1)));
   assert.deepEqual(lefts, [2, 1, 0, -1]);
@@ -515,7 +475,7 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   assert.deepEqual((st.standing as Row).left, { ai: 0 });
   assert.equal((st.standing as Row).member, null);
   assert.equal(st.lifeLeft, 5);
-  ok("会员: three free AI uses a day; the fourth is turned away; what's left today shows on /me/member");
+  ok("会员: with three free AI uses a day, the fourth is turned away; what's left today shows on /me/member");
 
   const sql = s.ctx.storage.sql as unknown as SqlStorage;
   const at = (iso: string) => Date.parse(iso);
@@ -538,6 +498,7 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   for (let i = 0; i < 5; i++) assert.deepEqual(await hub.memberUse(bossId, "ai"), { ok: true, member: true, left: null });
   assert.deepEqual((await hub.memberStatus(bossId))?.left.ai, 3);
   ok("会员: the owner is never counted");
+  allowance.free = 0;
 
   const give = (body: unknown, token = boss.token) => req(hub, "POST", "/admin/members", body, token, token === boss.token ? "boss-phone-0001" : "ben-phone-0001");
   assert.equal((await give({ email: "ann@example.test", months: 1 }, ben.token)).status, 403);
@@ -564,7 +525,7 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   const ended = await give({ uid: annId, end: true });
   assert.equal((ended.json.members as Row[]).some((r) => r.uid === annId), false);
   assert.deepEqual(await hub.memberUse(annId, "ai"), { ok: false, member: false, left: 0 });
-  ok("会员: ended by the owner, and the day's used-up free uses are still used up");
+  ok("会员: ended by the owner: turned away again");
 
   for (const who of ["ann", "ben"]) assert.equal((await give({ email: `${who}@example.test`, life: true })).status, 200);
   const extra = [] as string[];

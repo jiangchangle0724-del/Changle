@@ -9,8 +9,8 @@ import { BASE } from "../../base";
 import type { WordKind } from "../../engine/words";
 import { ApiFail, getWords, saveWord } from "../api";
 import { t, type Key } from "../i18n";
-import { IconBack, IconNext, IconSearch, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
-import { onReturn, TroublePanel, useMerchant } from "./My";
+import { IconNext, IconSearch, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 
 /** The list's parts, and which of the shop's texts are in each. */
 const PARTS: readonly (readonly [Key, readonly WordKind[]])[] = [
@@ -19,6 +19,7 @@ const PARTS: readonly (readonly [Key, readonly WordKind[]])[] = [
   ["wordsBuys", ["title", "note", "arrived"]],
   ["wordsWays", ["place", "address", "when", "area"]],
   ["wordsBooking", ["booking", "bookingnote"]],
+  ["wordsCustom", ["custom", "customask", "customnote"]],
   ["wordsTalk", ["coupon", "reply", "answer"]],
 ];
 /** With so many texts or more, a box to find one. */
@@ -55,10 +56,7 @@ export function Words({ slug }: { slug: string }) {
   return (
     <div class="page page-grouped">
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`}>
-          <IconBack />
-          {t("myTitle")}
-        </a>
+        <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
         <h1>{t("wordsTitle")}</h1>
@@ -96,7 +94,9 @@ export function Words({ slug }: { slug: string }) {
                     <li key={one.text}>
                       <button type="button" class="word-row" onClick={() => setOpen(one)}>
                         <span class="word-both">
-                          <span class="hint word-text">{one.text}</span>
+                          <span class="hint word-text" translate={false}>
+                            {one.text}
+                          </span>
                           {one.said ? <span class="word-said">{one.said}</span> : <span class="word-said word-none">{t(one.waits && page.on ? "wordsSoon" : "wordsMissing")}</span>}
                         </span>
                         {one.own && <span class="chip">{t("wordsOwn")}</span>}
@@ -165,7 +165,9 @@ function WordSheet({ slug, word, on, onClose, onSaved }: { slug: string; word: S
       <div class="stack">
         <div class="field">
           <span class="field-label">{t("wordsWrote")}</span>
-          <p class="lines word-text">{word.text}</p>
+          <p class="lines word-text" translate={false}>
+            {word.text}
+          </p>
         </div>
         <label class="field">
           <span class="field-label">{t("wordsReads")}</span>

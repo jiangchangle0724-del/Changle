@@ -3891,6 +3891,10 @@ button.trivia-opt:active {
   transform: translate(-50%, -50%) scale(0.62);
   pointer-events: none;
 }
+/* (with the 3D board a real one comes down instead: world3d/stamp.ts) */
+.other-stamp.real {
+  visibility: hidden;
+}
 .other-stamp svg {
   display: block;
   width: 100%;

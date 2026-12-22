@@ -5,7 +5,7 @@ usage: python3 scripts/drama_check.py [base_url] [zh|en] [part ...]
 parts: posters show solo peer pk classic read own written groups taps fits sideways calm table all-on own-table
 Screenshots go to $SHOTS (default: /tmp/drama).
 """
-import os, sys, time
+import json, os, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -92,7 +92,7 @@ def show(b, n=5):
     pg.wait_for_timeout(1500)
     shot(pg, OUT, "2-line")
     seen = lines(pg)
-    ok(len(seen) >= 13, f"every line has its turn, then a free minute ({len(seen)})")
+    ok(len(seen) == 4 * k + 1, f"every line has its turn, then a free minute ({len(seen)} for {k} actors)")
     ok(until(lambda: pg.locator(".dm-ballot").count() == 1, 4000), "the vote")
     shot(pg, OUT, "3-hands")
     ok(room_points(pg), "everyone points, the thumb holds, the mask comes off")
@@ -173,6 +173,8 @@ def other(b, mode):
 def own(b):
     """现编一出: ideas in, the typewriter, and the curtain goes up on it."""
     pg = one_phone(b, 5, name="own")
+    asks = []
+    pg.on("request", lambda r: asks.append(json.loads(r.post_data)) if r.url.endswith("/ai/scene") and r.method == "POST" else None)
     pick_show(pg, "own")
     pg.locator(".dm-own-offer button").nth(1).click()
     pg.locator(".dm-own-form input").fill("老板的假发掉进火锅" if LANG == "zh" else "The boss's wig fell in the hot pot")
@@ -186,6 +188,7 @@ def own(b):
     ok(until(lambda: pg.locator(".dm-type").count() == 0, 30000), "it's written")
     ok(past_lots(pg) and pg.locator(".dm-story").count() == 1, "and goes straight on stage")
     ok("AI" in pg.locator(".dm-story").inner_text(), "credited to the AI and the table")
+    ok([(x["lang"], x.get("only")) for x in asks] == [(LANG, True)], "one phone reads one language: it's written in that alone")
     errors([pg])
     pg.context.close()
 
@@ -446,6 +449,7 @@ def own_table(b):
     host = P[0]
     pick_show(host, "own")
     ok(until(lambda: bool(view(P[1]).get("own")), 3000), "everyone's asked for ideas")
+    ok(until(lambda: view(host)["own"].get("only") == LANG, 3000), "every phone has said what it reads, and it's the same")
     for g, x in zip(P[1:], ("会说话的马桶", "奶奶的彩票", "一只逃跑的龙虾") if LANG == "zh" else ("A toilet that talks back", "Grandma's lottery ticket", "A lobster on the run")):
         g.locator(".dm-own-form input").fill(x)
         g.locator(".dm-own-form button").click()
@@ -460,6 +464,8 @@ def own_table(b):
     ok(until(lambda: phase(host) == "brief", 40000), "written, and on stage")
     c = view(host)["credit"] or {}
     ok(c.get("name") == "AI" and len(c.get("ideas") or []) == 3, "credited to the AI and whoever had the ideas")
+    title = view(host)["scene"]["title"]
+    ok(title["zh"] == title["en"], "written in the language they all read")
     errors(P + [tv])
     for g in P + [tv]:
         g.context.close()

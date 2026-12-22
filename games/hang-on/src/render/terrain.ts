@@ -23,7 +23,9 @@ import { CFG } from '../physics/config';
 import { leverRect, opensOf, type GateDef, type HazardDef, type Level, type LiftDef, type PendulumDef, type PlateDef, type Rect, type VentDef, type WindDef } from '../physics/level';
 import { liftChairs, moverAt, pendulumAt, spinnerAngle, ventColumn, ventState, windDir, windState } from '../physics/motion';
 import type { SimView } from './view';
-import { glow, materialOf, OUTLINE, textures, hex, WORLD_MATERIAL, type MaterialStyle, type Palette, type Textures, type WorldId } from './art';
+import { bedOf, drawPot, drawSpikes } from './hazards';
+import type { Paint } from './paints';
+import { beamOf, glow, materialOf, mix, OUTLINE, INK, paintFill, sinkInto, textures, hex, WORLD_MATERIAL, type MaterialStyle, type Palette, type Textures, worldOf, type WorldId } from './art';
 
 const rr = (g: Graphics, r: Rect, rad: number): Graphics => g.roundRect(r.x, r.y, r.w, r.h, Math.min(rad, r.h / 2, r.w / 2));
 
@@ -475,24 +477,29 @@ export class Terrain {
     // 细木条：桌上、温哥华画成筷子；后厨是砧板、雪山是木板（照常画木头）
     if (thin && (this.world === 'table' || this.world === 'van') && (m.texture === 'wood' || r.material === 'noodle')) return this.chopstick(g, r, m);
     const rad = m.texture === 'ceramic' ? 14 : m.texture === 'cloth' ? 6 : 10;
-    rr(g, r, rad).fill({ texture: tex, textureSpace: 'global' });
-    if (m.texture === 'ice') rr(g, r, rad).fill({ color: 0xffffff, alpha: 0.12 });
-    // 顶边亮、底边暗，3 米外能看出哪面能站
-    const top = Math.min(12, r.h * 0.3);
-    g.roundRect(r.x + 2, r.y, r.w - 4, top, Math.min(6, top / 2)).fill({ color: hex(m.light), alpha: m.texture === 'ceramic' ? 0.9 : 0.7 });
-    const bottom = Math.min(16, r.h * 0.3);
-    g.roundRect(r.x, r.y + r.h - bottom, r.w, bottom, Math.min(8, bottom / 2)).fill({ color: hex(m.dark), alpha: 0.35 });
+    rr(g, r, rad).fill(paintFill(tex, r));
+    if (r.h >= 34) sinkInto(g, this.world, r, rad);
+    // 两边、底下往里暗一圈，像有厚度
+    g.roundRect(r.x + 3, r.y + 3, r.w - 6, r.h - 6, Math.max(2, rad - 3)).stroke({ width: 7, color: hex(m.dark), alpha: 0.2, alignment: 1 });
+    // 顶边亮，3 米外能看出哪面能站；亮边下面压一道影子，是一块盖板的沿
+    const top = Math.min(9, r.h * 0.3);
+    g.roundRect(r.x + 2, r.y, r.w - 4, top, Math.min(5, top / 2)).fill({ color: hex(m.light), alpha: m.texture === 'ceramic' ? 0.95 : 0.82 });
+    if (r.h >= 24) g.rect(r.x + 3, r.y + top, r.w - 6, 3).fill({ color: hex(m.dark), alpha: 0.42 });
     if (m.texture === 'ceramic') {
       // 青花的边：两道蓝线
       g.moveTo(r.x + 8, r.y + top + 4).lineTo(r.x + r.w - 8, r.y + top + 4).stroke({ width: 2, color: hex(m.detail), alpha: 0.7 });
       g.moveTo(r.x + 8, r.y + top + 9).lineTo(r.x + r.w - 8, r.y + top + 9).stroke({ width: 1, color: hex(m.detail), alpha: 0.5 });
     }
     if (m.texture === 'cloth') {
-      // 桌布的缝边
-      g.moveTo(r.x + 6, r.y + top + 3).lineTo(r.x + r.w - 6, r.y + top + 3).stroke({ width: 1.5, color: hex(m.light), alpha: 0.5 });
+      // 桌布的金边，垂一排短穗子
+      if (r.h >= 30) {
+        g.rect(r.x + 3, r.y + top + 3, r.w - 6, 5).fill({ color: hex(m.detail), alpha: 0.95 });
+        g.rect(r.x + 3, r.y + top + 8, r.w - 6, 1.5).fill({ color: 0x8a5f1c, alpha: 0.6 });
+        for (let x = r.x + 9; x < r.x + r.w - 6; x += 9) g.moveTo(x, r.y + top + 9).lineTo(x, r.y + top + 16).stroke({ width: 3, color: hex(m.detail), alpha: 0.85, cap: 'round' });
+      }
     }
     if (r.grab === false) this.sheen(g, r);
-    rr(g, r, rad).stroke({ width: 3, color: hex(m.dark), alpha: 0.85 });
+    rr(g, r, rad).stroke({ width: 3.5, color: mix(m.dark, INK, 0.55), alpha: 0.95 });
     // 冰溜子（雪山）：一层亮晶晶的冰壳；雪山的台子顶上积一层雪
     if (r.slip !== undefined) this.iceCrust(g, r);
     else if (this.world === 'snow' && r.material !== 'ice') this.snowCap(g, r);
@@ -586,11 +593,11 @@ export class Terrain {
 
   private chopstick(g: Graphics, r: Rect, m: MaterialStyle): void {
     const h = r.h;
-    g.roundRect(r.x, r.y, r.w, h, h / 2).fill({ texture: this.tex.wood, textureSpace: 'global' });
+    g.roundRect(r.x, r.y, r.w, h, h / 2).fill(paintFill(this.tex.wood, { x: r.x, y: r.y + 8 }));
     g.roundRect(r.x + 3, r.y + 1, r.w - 6, Math.max(3, h * 0.3), 3).fill({ color: hex(m.light), alpha: 0.7 });
     // 漆红的一头
     g.roundRect(r.x + r.w - Math.min(60, r.w * 0.22), r.y, Math.min(60, r.w * 0.22), h, h / 2).fill({ color: 0xc93a2e, alpha: 0.85 });
-    g.roundRect(r.x, r.y, r.w, h, h / 2).stroke({ width: 3, color: hex(m.dark), alpha: 0.9 });
+    g.roundRect(r.x, r.y, r.w, h, h / 2).stroke({ width: 3.5, color: mix(m.dark, INK, 0.55), alpha: 0.95 });
   }
 
   private peg(g: Graphics, r: Rect): void {
@@ -602,27 +609,52 @@ export class Terrain {
       for (const f of [0.3, 0.7]) g.rect(r.x + r.w * f - 3, r.y + 1, 6, r.h - 2).fill({ color: 0xf6c445, alpha: 0.9 });
       return;
     }
-    g.roundRect(r.x, r.y, r.w, r.h, 5).fill(0xf3d9a4);
-    g.roundRect(r.x, r.y + r.h - 5, r.w, 5, 3).fill({ color: 0x000000, alpha: 0.18 });
-    g.roundRect(r.x, r.y, r.w, r.h, 5).stroke({ width: 2, color: OUTLINE, alpha: 0.6 });
+    // 竹竿：一节一节的，上面一道光、下面一道暗
+    const rad = Math.min(r.w, r.h) * 0.36;
+    g.roundRect(r.x, r.y, r.w, r.h, rad).fill(0xe3c07b);
+    g.roundRect(r.x, r.y + r.h * 0.56, r.w, r.h * 0.44, rad * 0.8).fill({ color: 0x9c6f2e, alpha: 0.5 });
+    g.roundRect(r.x + 4, r.y + 2.5, r.w - 8, r.h * 0.22, 2).fill({ color: 0xfff6d6, alpha: 0.9 });
+    const joints = Math.floor((r.w - 30) / 74);
+    for (let k = 1; k <= joints; k++) {
+      const x = r.x + (r.w * k) / (joints + 1);
+      g.roundRect(x - 4, r.y - 1.5, 8, r.h + 3, 3).fill(0xcf9f57).stroke({ width: 1.8, color: 0x7a5320 });
+      g.rect(x - 2, r.y + 2, 2, r.h - 6).fill({ color: 0xfff1c4, alpha: 0.7 });
+    }
+    g.roundRect(r.x, r.y, r.w, r.h, rad).stroke({ width: 3, color: 0x4f3318 });
   }
 
-  /** 饼干：圆角、焦边、几个洞，一看就不牢。 */
+  /** 饼干：烤焦的边、一层芝麻、几道裂缝，一看就不牢（温哥华是一块薄冰、薄板）。 */
   private cookie(g: Graphics, r: Rect, m: MaterialStyle): void {
+    const van = this.world === 'van';
     const rad = Math.min(12, r.h / 2);
-    const base = this.world === 'van' ? m.base : '#e2b06a';
-    const dark = this.world === 'van' ? m.dark : '#a56f2e';
+    const base = van ? m.base : '#ecbd70';
+    const dark = van ? m.dark : '#9c5f20';
+    const pale = van ? m.light : '#ffe9b8';
     g.roundRect(r.x, r.y, r.w, r.h, rad).fill(base);
-    g.roundRect(r.x + 2, r.y, r.w - 4, Math.min(10, r.h * 0.3), 5).fill({ color: 0xffffff, alpha: 0.35 });
-    for (let k = 0; k < Math.max(2, Math.floor(r.w / 30)); k++) {
-      const px = r.x + 14 + ((k * 37) % Math.max(1, r.w - 28));
-      const py = r.y + 8 + ((k * 23) % Math.max(1, r.h - 16));
-      g.circle(px, py, 2.5).fill({ color: hex(dark), alpha: 0.6 });
+    g.roundRect(r.x, r.y + r.h * 0.6, r.w, r.h * 0.4, rad * 0.8).fill({ color: hex(dark), alpha: 0.3 });
+    g.roundRect(r.x + 3, r.y + 3, r.w - 6, r.h - 6, Math.max(2, rad - 3)).stroke({ width: 5, color: hex(dark), alpha: 0.28 });
+    g.roundRect(r.x + 5, r.y + 2.5, r.w - 10, Math.max(3.5, r.h * 0.2), 3).fill({ color: hex(pale), alpha: 0.9 });
+    // 芝麻（冰上是小气泡）
+    const n = Math.max(3, Math.floor((r.w * r.h) / 260));
+    for (let k = 0; k < n; k++) {
+      const x = r.x + 10 + ((k * 37 + 11) % Math.max(1, r.w - 20));
+      const y = r.y + r.h * 0.38 + ((k * 23) % Math.max(1, r.h * 0.46));
+      if (van) g.circle(x, y, 2).fill({ color: 0xffffff, alpha: 0.7 });
+      else {
+        g.ellipse(x + 0.7, y + 1, 3, 2).fill({ color: 0x7a4715, alpha: 0.5 });
+        g.ellipse(x, y, 2.9, 1.9).fill(k % 4 ? 0xfff3d3 : 0x3c2413);
+      }
     }
-    // 裂纹
-    g.moveTo(r.x + r.w * 0.3, r.y).lineTo(r.x + r.w * 0.36, r.y + r.h * 0.5).lineTo(r.x + r.w * 0.3, r.y + r.h).stroke({ width: 1.5, color: hex(dark), alpha: 0.5 });
-    g.moveTo(r.x + r.w * 0.68, r.y).lineTo(r.x + r.w * 0.62, r.y + r.h * 0.5).lineTo(r.x + r.w * 0.7, r.y + r.h).stroke({ width: 1.5, color: hex(dark), alpha: 0.5 });
-    g.roundRect(r.x, r.y, r.w, r.h, rad).stroke({ width: 3, color: hex(dark), alpha: 0.9 });
+    // 裂缝：一道深的，旁边一道亮边
+    for (const [f, d] of [[0.27, 1], [0.55, -1], [0.8, 1]] as const) {
+      if (r.w < 90 && f === 0.55) continue;
+      const x = r.x + r.w * f;
+      const pts: [number, number][] = [[x, r.y + 1], [x + 5 * d, r.y + r.h * 0.34], [x - 3 * d, r.y + r.h * 0.62], [x + 4 * d, r.y + r.h - 1]];
+      const line = (o: number): Graphics => g.moveTo(pts[0]![0] + o, pts[0]![1]).lineTo(pts[1]![0] + o, pts[1]![1]).lineTo(pts[2]![0] + o, pts[2]![1]).lineTo(pts[3]![0] + o, pts[3]![1]);
+      line(1.8).stroke({ width: 1.6, color: hex(pale), alpha: 0.8, join: 'round' });
+      line(0).stroke({ width: 2.4, color: hex(dark), alpha: 0.95, cap: 'round', join: 'round' });
+    }
+    g.roundRect(r.x, r.y, r.w, r.h, rad).stroke({ width: 3.5, color: mix(dark, INK, 0.5) });
   }
 
   // ---------------------------------------------------------------- 要命的东西（A6）
@@ -632,7 +664,7 @@ export class Terrain {
     const kind = h.kind ?? 'spike';
     // 雪山的电用温哥华那种黄黑电轨（缆车的电轨漏电）
     const van = this.world === 'van' || (this.world === 'snow' && kind === 'zap');
-    if (kind === 'spike') return this.spikes(g, h, this.world);
+    if (kind === 'spike') return drawSpikes(g, h, this.world, this.tex);
     if (this.world === 'kitchen') return this.kitchenHazard(g, h);
     if (this.world === 'house') return this.houseHazard(g, h);
     if (this.world === 'space') return this.spaceHazard(g, h);
@@ -648,16 +680,7 @@ export class Terrain {
         rr(g, h, 6).stroke({ width: 3, color: OUTLINE, alpha: 0.9 });
         return;
       }
-      // 红油锅：深红的汤，亮一点的油面，漂着辣椒段和芝麻
-      rr(g, h, 8).fill(0x8e1b10);
-      g.roundRect(h.x, h.y, h.w, Math.min(14, h.h * 0.4), 6).fill({ color: 0xd8432a, alpha: 0.95 });
-      g.roundRect(h.x + 6, h.y + 2, h.w - 12, 3, 2).fill({ color: 0xffb37a, alpha: 0.6 });
-      for (let k = 0; k < Math.floor(h.w / 46); k++) {
-        const x = h.x + 20 + k * 46 + ((k * 17) % 13);
-        g.roundRect(x, h.y + 4 + ((k * 7) % 5), 14, 5, 2.5).fill(0xe8413c).stroke({ width: 1, color: 0x5a0d06 });
-        g.circle(x + 26, h.y + 8 + ((k * 5) % 4), 1.6).fill(0xf5e2c2);
-      }
-      rr(g, h, 8).stroke({ width: 3, color: 0x5a0d06, alpha: 0.9 });
+      drawPot(g, h);
       return;
     }
     // 带电的
@@ -683,89 +706,6 @@ export class Terrain {
       g.stroke({ width: 3, color: 0xff7a2f, alpha: 0.95 });
     }
     rr(g, h, 8).stroke({ width: 3, color: OUTLINE, alpha: 0.9 });
-  }
-
-  /** 一排尖头（桌上是牙签，温哥华是铁栏杆尖，后厨是插在刀架上的一排刀），朝 dir 那边。 */
-  private spikes(g: Graphics, h: HazardDef, world: WorldId): void {
-    const van = world === 'van';
-    const kitchen = world === 'kitchen';
-    const snow = world === 'snow';
-    if (world === 'house') return this.shards(g, h);
-    if (world === 'space') return this.debris(g, h);
-    const dir = h.dir ?? 'up';
-    const vertical = dir === 'up' || dir === 'down';
-    const span = vertical ? h.w : h.h;
-    const depth = vertical ? h.h : h.w;
-    const n = Math.max(1, Math.round(span / (van ? 26 : kitchen ? 22 : snow ? 20 : 18)));
-    const step = span / n;
-    // 桌上是竹签（浅竹色），温哥华是铁栏杆尖（深铁色），后厨是钢刀（亮钢色），雪山是冰锥（冰蓝）；描深边，隔着电视也看得清
-    const stick = van ? 0x4a5466 : kitchen ? 0xc9d3dc : snow ? 0xa8d4ef : 0xf0d9a8;
-    const tip = van ? 0xc9d3e0 : kitchen || snow ? 0xffffff : 0xfff4dc;
-    // 底座：桌上是一小条豆腐干一样的托，温哥华是横铁杆
-    const base = Math.min(10, depth * 0.3);
-    const baseR: Rect = dir === 'up' ? { x: h.x, y: h.y + h.h - base, w: h.w, h: base } : dir === 'down' ? { x: h.x, y: h.y, w: h.w, h: base } : dir === 'left' ? { x: h.x + h.w - base, y: h.y, w: base, h: h.h } : { x: h.x, y: h.y, w: base, h: h.h };
-    for (let k = 0; k < n; k++) {
-      const a = (vertical ? h.x : h.y) + step * k;
-      const mid = a + step / 2;
-      const half = Math.max(3, step * 0.36);
-      let pts: number[];
-      if (dir === 'up') pts = [mid - half, h.y + h.h, mid, h.y, mid + half, h.y + h.h];
-      else if (dir === 'down') pts = [mid - half, h.y, mid, h.y + h.h, mid + half, h.y];
-      else if (dir === 'left') pts = [h.x + h.w, mid - half, h.x, mid, h.x + h.w, mid + half];
-      else pts = [h.x, mid - half, h.x + h.w, mid, h.x, mid + half];
-      g.poly(pts).fill(stick).stroke({ width: 2, color: OUTLINE, alpha: 0.95, join: 'miter' });
-      // 尖头亮一点
-      const [x0, y0, x1, y1, x2, y2] = pts as [number, number, number, number, number, number];
-      g.poly([x1, y1, x1 + (x0 - x1) * 0.35, y1 + (y0 - y1) * 0.35, x1 + (x2 - x1) * 0.35, y1 + (y2 - y1) * 0.35]).fill(tip);
-    }
-    g.roundRect(baseR.x, baseR.y, baseR.w, baseR.h, 3).fill(van ? 0x2a303b : kitchen ? 0x4a3428 : snow ? 0xe6f2fb : 0xc99a5b).stroke({ width: 2, color: OUTLINE, alpha: 0.8 });
-  }
-
-  /** 老宅（A10）的尖：一地碎瓷片，白釉、青花边，高高低低的尖碴朝 dir 那边。 */
-  private shards(g: Graphics, h: HazardDef): void {
-    const dir = h.dir ?? 'up';
-    const vertical = dir === 'up' || dir === 'down';
-    const span = vertical ? h.w : h.h;
-    const n = Math.max(2, Math.round(span / 16));
-    const step = span / n;
-    for (let k = 0; k < n; k++) {
-      const a = (vertical ? h.x : h.y) + step * k;
-      const tall = 0.55 + 0.45 * (((k * 7 + 3) % 5) / 4);
-      const lean = (((k * 5) % 3) - 1) * step * 0.25;
-      let pts: number[];
-      if (dir === 'up') pts = [a, h.y + h.h, a + step / 2 + lean, h.y + h.h * (1 - tall), a + step, h.y + h.h];
-      else if (dir === 'down') pts = [a, h.y, a + step / 2 + lean, h.y + h.h * tall, a + step, h.y];
-      else if (dir === 'left') pts = [h.x + h.w, a, h.x + h.w * (1 - tall), a + step / 2 + lean, h.x + h.w, a + step];
-      else pts = [h.x, a, h.x + h.w * tall, a + step / 2 + lean, h.x, a + step];
-      g.poly(pts).fill(0xf1ece0).stroke({ width: 2, color: OUTLINE, alpha: 0.9, join: 'miter' });
-      // 青花的一道边
-      const [x0, y0, x1, y1] = pts as [number, number, number, number];
-      g.moveTo(x0 + (x1 - x0) * 0.2, y0 + (y1 - y0) * 0.2).lineTo(x0 + (x1 - x0) * 0.55, y0 + (y1 - y0) * 0.55).stroke({ width: 2, color: 0x3b5ba5, alpha: 0.8 });
-    }
-  }
-
-  /** 太空站（A10）的尖：撕开的铝板碎片，参差的尖角朝 dir 那边，边上一道橙色的标记。 */
-  private debris(g: Graphics, h: HazardDef): void {
-    const dir = h.dir ?? 'up';
-    const vertical = dir === 'up' || dir === 'down';
-    const span = vertical ? h.w : h.h;
-    const n = Math.max(2, Math.round(span / 20));
-    const step = span / n;
-    const base = Math.min(8, (vertical ? h.h : h.w) * 0.3);
-    for (let k = 0; k < n; k++) {
-      const a = (vertical ? h.x : h.y) + step * k;
-      const tall = 0.6 + 0.4 * (((k * 3 + 1) % 4) / 3);
-      const lean = (((k * 7) % 3) - 1) * step * 0.3;
-      let pts: number[];
-      if (dir === 'up') pts = [a, h.y + h.h, a + step * 0.3, h.y + h.h * (1 - tall * 0.6), a + step / 2 + lean, h.y + h.h * (1 - tall), a + step, h.y + h.h];
-      else if (dir === 'down') pts = [a, h.y, a + step * 0.3, h.y + h.h * tall * 0.6, a + step / 2 + lean, h.y + h.h * tall, a + step, h.y];
-      else if (dir === 'left') pts = [h.x + h.w, a, h.x + h.w * (1 - tall * 0.6), a + step * 0.3, h.x + h.w * (1 - tall), a + step / 2 + lean, h.x + h.w, a + step];
-      else pts = [h.x, a, h.x + h.w * tall * 0.6, a + step * 0.3, h.x + h.w * tall, a + step / 2 + lean, h.x, a + step];
-      g.poly(pts).fill(0xa9b2c4).stroke({ width: 2, color: OUTLINE, alpha: 0.9, join: 'miter' });
-    }
-    const baseR: Rect = dir === 'up' ? { x: h.x, y: h.y + h.h - base, w: h.w, h: base } : dir === 'down' ? { x: h.x, y: h.y, w: h.w, h: base } : dir === 'left' ? { x: h.x + h.w - base, y: h.y, w: base, h: h.h } : { x: h.x, y: h.y, w: base, h: h.h };
-    g.rect(baseR.x, baseR.y, baseR.w, baseR.h).fill(0x5f6a80).stroke({ width: 1.5, color: OUTLINE, alpha: 0.8 });
-    g.rect(baseR.x + 2, baseR.y + 1, Math.max(2, baseR.w - 4), Math.max(2, Math.min(3, baseR.h - 2))).fill({ color: 0xf28b3c, alpha: 0.85 });
   }
 
   /** 太空站（A10）的烫和电：推进器的喷口（喷口朝上，火在 drawHazardFx 里喷），激光栅栏（两头发射器，中间一道红光）。 */
@@ -1009,7 +949,7 @@ export class Terrain {
     }
     const m = materialOf(material ?? WORLD_MATERIAL[this.world]);
     if (this.world !== 'table' && !material) {
-      rr(g, r, 5).fill({ texture: this.tex.metal, textureSpace: 'global' });
+      rr(g, r, 5).fill(paintFill(this.tex.metal, { x: r.x, y: r.y + 40 }));
       for (let x = 14; x < len - 6; x += 30) g.circle(x, 0, 2.5).fill(0x8a96aa);
       rr(g, r, 5).stroke({ width: 3, color: hex(m.dark), alpha: 0.9 });
       return;
@@ -1031,20 +971,39 @@ export class Terrain {
 
   // ---------------------------------------------------------------- 蜡烛
 
+  /** 弹簧蜡烛：一根胖蜡烛，顶上化了一圈往下淌，身上两道往上的箭头（踩上去会把人弹起来）。别的世界是浮标、弹垫的颜色。 */
   private candle(g: Graphics, s: Rect): void {
-    const wax = this.world === 'van' ? 0xd3dbe6 : 0xe8413c;
-    const dark = this.world === 'van' ? 0x5a6676 : 0x8a1f1a;
-    g.roundRect(s.x, s.y, s.w, s.h, 6).fill(wax);
-    // 流下来的蜡
-    g.moveTo(s.x + s.w * 0.2, s.y).quadraticCurveTo(s.x + s.w * 0.1, s.y + 16, s.x + s.w * 0.22, s.y + 26).quadraticCurveTo(s.x + s.w * 0.3, s.y + 10, s.x + s.w * 0.4, s.y).closePath().fill({ color: 0xffffff, alpha: 0.35 });
-    g.roundRect(s.x + 3, s.y, s.w - 6, 7, 3).fill({ color: 0xffffff, alpha: 0.4 });
-    g.roundRect(s.x, s.y, s.w, s.h, 6).stroke({ width: 3, color: dark, alpha: 0.9 });
-    // 金字：福
-    if (this.world === 'table' && s.h >= 50 && s.w >= 36) {
-      g.circle(s.x + s.w / 2, s.y + s.h * 0.55, Math.min(s.w, s.h) * 0.26).stroke({ width: 2, color: 0xf8c56d, alpha: 0.8 });
+    const van = this.world === 'van';
+    const wax = van ? 0xf08a3a : 0xe23b34;
+    const deep = van ? 0x8a3f0c : 0x7d1418;
+    const pale = van ? 0xffd9a8 : 0xff9a80;
+    const mark = van ? 0xffffff : 0xf8cf6d;
+    const { x, y, w, h } = s;
+    g.roundRect(x, y, w, h, 8).fill(wax);
+    // 圆柱：左边一道光，右边暗下去
+    g.rect(x + w * 0.72, y + 6, w * 0.28 - 2, h - 10).fill({ color: deep, alpha: 0.42 });
+    g.rect(x + w * 0.88, y + 6, w * 0.12 - 2, h - 10).fill({ color: deep, alpha: 0.35 });
+    g.roundRect(x + w * 0.1, y + 26, w * 0.09, Math.max(8, h * 0.62), w * 0.045).fill({ color: 0xffffff, alpha: 0.42 });
+    // 往上的箭头
+    const n = Math.min(3, Math.floor((h - 46) / 30));
+    for (let k = 0; k < n; k++) {
+      const cy = y + 56 + k * 28;
+      const cx = x + w / 2;
+      const a = Math.min(16, w * 0.24);
+      g.moveTo(cx - a, cy + a * 0.7).lineTo(cx, cy).lineTo(cx + a, cy + a * 0.7).stroke({ width: 6, color: mark, alpha: 0.95 - k * 0.28, cap: 'round', join: 'round' });
     }
+    // 顶上化开的一圈，边上淌几滴，长短不一
+    const drip = Math.max(4, Math.round(w / 15));
+    g.roundRect(x - 2, y, w + 4, 13, 6).fill(pale);
+    for (let k = 0; k < drip; k++) {
+      const v = Math.abs(Math.sin(k * 2.7 + x * 0.013));
+      const dw = (w + 2) / drip;
+      g.roundRect(x - 1 + k * dw + dw * 0.14, y + 6, dw * 0.72, Math.min(h * 0.5, 9 + v * 22), dw * 0.36).fill(pale);
+    }
+    g.roundRect(x + 2, y + 1.5, w - 4, 4, 2).fill({ color: 0xffffff, alpha: 0.75 });
+    g.roundRect(x, y, w, h, 8).stroke({ width: 3.5, color: mix(van ? '#8a3f0c' : '#7d1418', INK, 0.5) });
     // 灯芯
-    g.rect(s.x + s.w / 2 - 1.5, s.y - 8, 3, 9).fill(0x3a2a2a);
+    g.rect(x + w / 2 - 1.5, y - 8, 3, 9).fill(0x3a2a2a);
   }
 
   private drawFlame(g: Graphics, w: number, t: number, k: number): void {
@@ -1114,7 +1073,7 @@ export class Terrain {
   /** 钥匙开的门：一扇木门，深色的框，三道横档，一排排铜钉。 */
   private lockedDoor(g: Graphics, r: GateDef): void {
     const m = materialOf(r.material ?? 'wood');
-    rr(g, r, 6).fill({ texture: this.tex[m.texture], textureSpace: 'global' });
+    rr(g, r, 6).fill(paintFill(this.tex[m.texture], r));
     rr(g, r, 6).fill({ color: 0x3a1a10, alpha: 0.35 });
     const vertical = r.h >= r.w;
     const len = vertical ? r.h : r.w;
@@ -1220,44 +1179,115 @@ export class Terrain {
         g.circle(cx, cy, Math.min(3, r.h / 3)).fill(on ? 0x5bd96b : color);
         return;
       }
-      rr(g, { x: cx - 18, y: cy - 30, w: 36, h: 60 }, 6).fill(0x2a2f3e).stroke({ width: 3, color });
-      g.circle(cx, cy - 20, 4).fill(on ? 0x5bd96b : 0xff4d6d);
-      // 把手：没拉是水平的一根，拉下去往下斜（物理上的把手不动，只是画法）
+      // 底座：一块带螺丝的盒子，上头一颗灯，中间一道槽
+      rr(g, { x: cx - 22, y: cy - 36, w: 44, h: 72 }, 9).fill(0x363d50).stroke({ width: 3.5, color: hex(INK) });
+      rr(g, { x: cx - 18, y: cy - 32, w: 36, h: 64 }, 6).stroke({ width: 3, color });
+      g.roundRect(cx - 5, cy - 14, 10, 40, 5).fill(0x161a26);
+      for (const [dx, dy] of [[-14, -28], [14, -28], [-14, 28], [14, 28]] as const) g.circle(cx + dx, cy + dy, 2.2).fill(0x8a96ae);
+      g.circle(cx, cy - 23, 6).fill(0x161a26);
+      g.circle(cx, cy - 23, 4.4).fill(on ? 0x5bd96b : 0xff4d6d);
+      g.circle(cx - 1.4, cy - 24.4, 1.5).fill({ color: 0xffffff, alpha: 0.85 });
+      // 把手：一根横杆，两头是握的地方；没拉是平的，拉下去往下斜（物理上的把手不动，只是画法）
       const tilt = on ? 0.45 : 0;
       const hw = r.w / 2;
+      const hh = r.h / 2;
       const c = Math.cos(tilt);
       const s = Math.sin(tilt);
-      const pts = [
-        [-hw, -r.h / 2],
-        [hw, -r.h / 2],
-        [hw, r.h / 2],
-        [-hw, r.h / 2],
-      ].flatMap(([x, y]) => [cx + (x as number) * c - (y as number) * s, cy + (x as number) * s + (y as number) * c]);
-      g.poly(pts).fill(on ? lighten(color, 0.4) : 0xc8d0de).stroke({ width: 2, color: OUTLINE, alpha: 0.8 });
+      const at = (x: number, y: number): [number, number] => [cx + x * c - y * s, cy + x * s + y * c];
+      const bar = (x0: number, x1: number, y: number, width: number, fill: number, alpha = 1): void => {
+        g.moveTo(...at(x0, y)).lineTo(...at(x1, y)).stroke({ width, color: fill, alpha, cap: 'round' });
+      };
+      const thick = Math.min(r.h, 24);
+      const e = thick / 2;
+      bar(-hw + e, hw - e, 0, thick + 6, hex(INK));
+      bar(-hw + e, hw - e, 0, thick, on ? lighten(color, 0.35) : 0xaab6c9);
+      bar(-hw + e, hw - e, -thick * 0.24, thick * 0.2, 0xffffff, 0.7);
+      for (const d of [-1, 1]) {
+        const grip = Math.min(hw * 0.5, 26);
+        bar(d * (hw - e), d * (hw - e - grip), 0, thick, color);
+        bar(d * (hw - e), d * (hw - e - grip), -thick * 0.24, thick * 0.2, 0xffffff, 0.55);
+      }
+      if (hh > 14) g.circle(cx, cy, 6).fill(0x363d50).stroke({ width: 2.5, color: hex(INK) });
       if (on) glow(g, cx, cy, 50, '#' + color.toString(16).padStart(6, '0'), 0.3);
     });
   }
 
+  /** 终点：地上升起来一柱暖光，两边软下去，底下一圈光；老远就看得见往哪爬。 */
   private drawGoal(): void {
     const gz = this.level.goal;
     const g = this.goal;
-    g.roundRect(gz.x, gz.y, gz.w, gz.h, 18).fill({ color: hex(this.pal.lampOn), alpha: 0.08 });
-    g.roundRect(gz.x, gz.y, gz.w, gz.h, 18).stroke({ width: 2, color: hex(this.pal.lampOn), alpha: 0.25 });
+    const c = this.pal.lampOn;
+    const rise = 100;
+    g.rect(gz.x - gz.w * 0.12, gz.y - rise, gz.w * 1.24, gz.h + rise).fill({ texture: beamOf(c), textureSpace: 'local' });
+    glow(g, gz.x + gz.w / 2, gz.y + gz.h, Math.max(90, gz.w * 0.62), c, 0.3);
   }
 
+  /** 终点的旗：带座的旗杆、金边红旗、中间一枚印；风里一褶一褶的。光柱里往上飘着小星星。 */
   private drawFlag(): void {
     const gz = this.level.goal;
     const f = this.level.flag ?? { x: gz.x + gz.w / 2, y: gz.y + gz.h };
     const g = this.flag.clear();
-    g.moveTo(f.x, f.y).lineTo(f.x, f.y - 120).stroke({ width: 6, color: 0xf5e2c2, cap: 'round' });
-    g.circle(f.x, f.y - 122, 5).fill(0xf8c56d);
-    const wave = Math.sin(this.t * 5.5) * 6;
-    const wave2 = Math.sin(this.t * 5.5 + 1.2) * 4;
-    g.moveTo(f.x + 3, f.y - 118).quadraticCurveTo(f.x + 40, f.y - 112 + wave, f.x + 80, f.y - 104 + wave2).quadraticCurveTo(f.x + 60, f.y - 90, f.x + 80, f.y - 70 + wave2).quadraticCurveTo(f.x + 40, f.y - 64 + wave, f.x + 3, f.y - 70).closePath().fill(hex(this.pal.flag)).stroke({ width: 2.5, color: 0x8a1f1a, join: 'round' });
-    // 旗上的圆：金色，像一枚印
-    g.circle(f.x + 40, f.y - 92 + wave * 0.5, 13).fill(0xf8c56d).stroke({ width: 2, color: 0x8a1f1a });
-    g.circle(f.x + 40, f.y - 92 + wave * 0.5, 6).fill(0xe8413c);
+    const t = this.reduced ? 0.6 : this.t;
+    for (let k = 0; k < 9; k++) {
+      const u = (t * (0.16 + (k % 3) * 0.05) + k * 0.37) % 1;
+      const x = gz.x + ((k * 0.618) % 1) * gz.w + Math.sin(t * 1.3 + k) * 8;
+      const y = gz.y + gz.h - 6 - u * (gz.h + 50);
+      const r = 2.6 + (k % 3) * 1.3;
+      g.moveTo(x, y - r * 2).quadraticCurveTo(x, y, x + r * 2, y).quadraticCurveTo(x, y, x, y + r * 2).quadraticCurveTo(x, y, x - r * 2, y).quadraticCurveTo(x, y, x, y - r * 2).fill({ color: 0xfff3c4, alpha: 0.95 * Math.sin(u * Math.PI) });
+    }
+    const ink = hex(INK);
+    // 座和杆
+    g.roundRect(f.x - 17, f.y - 9, 34, 10, 4).fill(0xb97a41).stroke({ width: 3, color: ink });
+    g.moveTo(f.x, f.y - 8).lineTo(f.x, f.y - 124).stroke({ width: 11, color: ink, cap: 'round' });
+    g.moveTo(f.x, f.y - 8).lineTo(f.x, f.y - 124).stroke({ width: 6, color: 0xf3d9a4, cap: 'round' });
+    g.moveTo(f.x - 1.3, f.y - 12).lineTo(f.x - 1.3, f.y - 120).stroke({ width: 1.8, color: 0xffffff, alpha: 0.85 });
+    g.circle(f.x, f.y - 128, 8).fill(0xf8c56d).stroke({ width: 3, color: ink });
+    g.circle(f.x - 2.4, f.y - 130.5, 2.4).fill({ color: 0xffffff, alpha: 0.9 });
+    // 旗面：顺着风一道波走过去，越往外飘得越大
+    const L = 88;
+    const top = f.y - 119;
+    const H = 54;
+    const wave = (x: number): number => Math.sin(t * 5.2 - x * 0.062) * (1.5 + x * 0.075);
+    const at = (x: number, v: number): [number, number] => [f.x + 4 + x, top + H * v + wave(x) + x * 0.05];
+    const N = 8;
+    const cloth = (v0: number, v1: number, x0 = 0, x1 = L): void => {
+      g.moveTo(...at(x0, v0));
+      for (let i = 1; i <= N; i++) g.lineTo(...at(x0 + ((x1 - x0) * i) / N, v0));
+      if (x1 === L && v0 === 0 && v1 === 1) g.lineTo(...at(L - 15, 0.5));
+      for (let i = N; i >= 0; i--) g.lineTo(...at(x0 + ((x1 - x0) * i) / N, v1));
+      g.closePath();
+    };
+    cloth(0, 1);
+    g.fill(hex(this.pal.flag));
+    // 褶子：往下走的那半边暗一点
+    for (let i = 0; i < N; i++) {
+      const x = (L * i) / N;
+      const slope = Math.cos(t * 5.2 - (x + L / N / 2) * 0.062);
+      if (Math.abs(slope) < 0.15) continue;
+      const w = Math.min(L / N + 0.6, L - 15 - x);
+      if (w <= 0) continue;
+      cloth(0, 1, x, x + w);
+      g.fill(slope > 0 ? { color: 0x5a0d10, alpha: 0.26 * slope } : { color: 0xffffff, alpha: -0.16 * slope });
+    }
+    for (const v of [0.12, 0.88]) {
+      g.moveTo(...at(3, v));
+      for (let i = 1; i <= N; i++) g.lineTo(...at(3 + ((L - 12) * i) / N, v));
+      g.stroke({ width: 2.6, color: 0xf8c56d, cap: 'round', join: 'round' });
+    }
+    const [cx, cy] = at(38, 0.5);
+    g.circle(cx, cy, 12.5).fill(0xf8c56d);
+    g.circle(cx, cy, 8.6).fill(hex(this.pal.flag));
+    g.circle(cx, cy, 4.6).fill(0xf8c56d);
+    cloth(0, 1);
+    g.stroke({ width: 3.5, color: ink, join: 'round' });
   }
+}
+
+/** 这一关画得到哪几种：台子、门、转杆自己写的，加上这个世界默认的，箱子和跷跷板的木头或钢。 */
+export function paintsOf(level: Level): Paint[] {
+  const world = worldOf(level.world);
+  const named = [...JSON.stringify(level).matchAll(/"material":"(\w+)"/g)].map((m) => m[1]);
+  return [...new Set([WORLD_MATERIAL[world], world === 'table' ? 'wood' : 'metal', ...(level.vents?.length ? ['bamboo'] : []), ...named].map((n) => materialOf(n).texture).concat((level.hazards ?? []).flatMap((h) => bedOf(h, world) ?? [])))];
 }
 
 /** 踏板和门的配对色：第几扇门一个色。 */

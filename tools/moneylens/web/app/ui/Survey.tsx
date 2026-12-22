@@ -1,8 +1,12 @@
+import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
-import { SURVEY, QUESTIONS, SHOWN_FROM, type Answers, type Question, type SurveyTotals } from "../../../src/server/survey-schema";
+import { SURVEY, SHOWN_FROM, type Answers, type Question, type SurveyTotals } from "../../../src/server/survey-schema";
 import { t, type Key } from "../i18n";
-import { Note, Shell, useLang } from "./common";
+import { BarList } from "./bars";
+import { Note, Shell, todayHere, useLang } from "./common";
+import { dayText } from "./meters";
+import { SavedMark } from "./SavedMark";
 import { countUsage } from "./usage";
 
 const LABELS = {
@@ -95,6 +99,11 @@ const LABELS = {
 } as const;
 export const questionLabel = (q: Question): string => t(("survey_" + q) as Key);
 export const choiceLabel = (q: Question, choice: string): string => t((LABELS[q] as Record<string, Key>)[choice]!);
+/** The page's own order: what a person wants of it first, being what they came to say; who they are last. */
+const ORDER: readonly Question[] = ["wants", "recommend", "price", "age", "gender", "work", "household", "home", "city", "income"];
+/** The first of the questions about the person. */
+const ABOUT: Question = "age";
+const picked = (answers: Answers, q: Question): string[] => { const a = answers[q]; return Array.isArray(a) ? a : a ? [a] : []; };
 type Saved = {answers: Answers; day: string | null; invite: boolean};
 
 function useSurvey(ask: Ask, signedOut: () => void) {
@@ -128,35 +137,47 @@ export function Survey({ask, back, signedOut, research}: {ask: Ask; back: () => 
     if (result?.status === 200 && result.json.ok) { countUsage("survey-done"); setDone(true); }
     else setFailed(true);
   };
+  const count = ORDER.filter((q) => picked(answers, q).length).length;
+  /** An answer pressed is taken, in place of the one there was; pressed again, it is taken back. */
+  const choose = (q: Question, choice: string): void => {
+    const now = picked(answers, q), on = now.includes(choice);
+    if (q !== "wants") return setAnswers({ ...answers, [q]: on ? undefined : choice });
+    const wants = on ? now.filter((c) => c !== choice) : [...now, choice];
+    setAnswers({ ...answers, wants, ...(wants.includes("other") ? {} : { other: undefined }) });
+  };
   return <Shell heading="surveyTitle" back={back}>
-    <p>{t("surveyIntro")}</p><p class="hint">{t("surveyFuture")}</p>
+    {!done && <><p>{t("surveyIntro")}</p><p class="hint">{t("surveyFuture")}</p></>}
     {problem && <><Note tone="error">{t("surveyLoadFailed")}</Note><button class="btn btn-quiet" onClick={() => void load()}>{t("retry")}</button></>}
-    {done ? <><Note tone="done">{t("surveyThanks")}</Note>{research && <ResearchOffer ask={ask} open={research} />}</> : !saved ? !problem && <p role="status">{t("working")}</p> :
+    {done ? <section class="hero">
+      <SavedMark />
+      <p class="lead" role="status">{t("surveyThanks")}</p>
+      <button type="button" class="btn btn-primary btn-lg btn-block" onClick={back}>{t("importDone")}</button>
+      {research && <ResearchOffer ask={ask} open={research} />}
+    </section> : !saved ? !problem && <p role="status">{t("working")}</p> :
       <form class="survey-form" onSubmit={e => {e.preventDefault(); void submit();}}>
-        {QUESTIONS.map((q, index) => q === "wants" ?
-          <fieldset class="survey-question" key={q} disabled={busy}>
-            <legend>{index + 1}{". "}{questionLabel(q)}</legend>
-            <div class="survey-choices">{SURVEY.wants.map(choice => <label class="survey-choice" key={choice}>
-              <input type="checkbox" name="wants" value={choice} checked={answers.wants?.includes(choice) ?? false}
-                disabled={busy || (!answers.wants?.includes(choice) && (answers.wants?.length ?? 0) >= 3)}
-                onChange={e => { const wants = e.currentTarget.checked ? [...(answers.wants ?? []), choice] : (answers.wants ?? []).filter(c => c !== choice);
-                  setAnswers({...answers, wants, ...(!wants.includes("other") ? {other: undefined} : {})}); }} />
-              <span>{choiceLabel(q, choice)}</span></label>)}
-              <button type="button" class="btn btn-quiet" onClick={() => setAnswers({...answers, wants: undefined, other: undefined})}>{t("surveySkip")}</button>
-            </div>
-            {answers.wants?.includes("other") && <label class="field" for="survey-other"><span class="field-label">{t("surveyOther")}</span>
-              <input id="survey-other" autoComplete="off" value={answers.other ?? ""} onInput={e => setAnswers({...answers,other:[...e.currentTarget.value].slice(0,100).join("")})} aria-describedby="survey-other-note" />
-              <span class="hint" id="survey-other-note">{t("surveyOtherNote")}</span></label>}
-          </fieldset> :
-          <label class="field survey-question" for={"survey-" + q} key={q}>
-            <span class="field-label">{index + 1}{". "}{questionLabel(q)}</span>
-            <select id={"survey-" + q} value={answers[q] ?? ""} disabled={busy} onChange={e => setAnswers({...answers,[q]:e.currentTarget.value || undefined})}>
-              <option value="">{t("surveySkip")}</option>
-              {SURVEY[q].map(choice => <option value={choice} key={choice}>{choiceLabel(q,choice)}</option>)}
-            </select>
-          </label>)}
+        {ORDER.map((q) => {
+          const now = picked(answers, q);
+          return <Fragment key={q}>
+            {q === ABOUT && <p class="survey-about">{t("surveyAbout")}</p>}
+            <section class="panel survey-question" role="group" aria-labelledby={`survey-${q}`}>
+              <h2 class="sub" id={`survey-${q}`}>{questionLabel(q)}</h2>
+              <div class={q === "recommend" ? "survey-scale" : "chips"}>
+                {SURVEY[q].map((choice) => <button type="button" key={choice} class="btn btn-small chip" value={choice} aria-pressed={now.includes(choice)}
+                  disabled={busy || (q === "wants" && now.length >= 3 && !now.includes(choice))} onClick={() => choose(q, choice)}>{choiceLabel(q, choice)}</button>)}
+              </div>
+              {q === "recommend" && <p class="survey-ends hint" aria-hidden="true"><span>{t("surveyUnlikely")}</span><span>{t("surveyLikely")}</span></p>}
+              {q === "wants" && now.includes("other") && <label class="field" for="survey-other"><span class="field-label">{t("surveyOther")}</span>
+                <input id="survey-other" autoComplete="off" value={answers.other ?? ""} onInput={e => setAnswers({...answers,other:[...e.currentTarget.value].slice(0,100).join("")})} aria-describedby="survey-other-note" />
+                <span class="hint" id="survey-other-note">{t("surveyOtherNote")}</span></label>}
+            </section>
+          </Fragment>;
+        })}
         {failed && <Note tone="error">{t("surveyFailed")}</Note>}
-        <button type="submit" class="btn btn-primary" disabled={busy}>{t(busy ? "working" : "surveySave")}</button>
+        {/* (in sight all the way down: whoever has answered enough can stop) */}
+        <div class="consent-go survey-go">
+          <p class="hint" role="status">{t("surveyCount", { n: count, of: ORDER.length })}</p>
+          <button type="submit" class="btn btn-primary btn-lg btn-block" disabled={busy}>{t(busy ? "working" : "surveySave")}</button>
+        </div>
       </form>}
   </Shell>;
 }
@@ -179,9 +200,9 @@ export function SurveyPrivacy({ask, signedOut, edit}: {ask: Ask; signedOut: () =
   return <section class="panel survey-privacy" aria-labelledby="survey-privacy-title">
     <h2 class="sub" id="survey-privacy-title">{t("surveySaved")}</h2>
     {problem && <><Note tone="error">{t("surveyLoadFailed")}</Note><button class="btn btn-quiet" onClick={() => void load()}>{t("retry")}</button></>}
-    {saved && <>{saved.day && <p class="hint">{t("surveyDay",{day:saved.day})}</p>}
-      {saved.day !== null && <dl class="survey-answers">{QUESTIONS.filter(q => saved.answers[q] && (!Array.isArray(saved.answers[q]) || saved.answers[q]!.length)).map(q => <div key={q}>
-        <dt>{questionLabel(q)}</dt><dd>{(Array.isArray(saved.answers[q]) ? saved.answers[q] as string[] : [saved.answers[q] as string]).map(c => choiceLabel(q,c)).join(" · ")}</dd>
+    {saved && <>{saved.day && <p class="hint">{t("surveyDay", { day: dayText(saved.day, todayHere()) })}</p>}
+      {saved.day !== null && <dl class="survey-answers">{ORDER.filter(q => picked(saved.answers, q).length).map(q => <div key={q}>
+        <dt>{questionLabel(q)}</dt><dd>{picked(saved.answers, q).map(c => choiceLabel(q,c)).join(" · ")}</dd>
       </div>)}</dl>}
       {saved.answers.other && <p class="feedback-words">{saved.answers.other}</p>}
       {saved.day === null && <p class="hint">{t("surveyEmpty")}</p>}
@@ -196,14 +217,21 @@ export function SurveyPrivacy({ask, signedOut, edit}: {ask: Ask; signedOut: () =
 export function OwnerSurvey({survey}: {survey: SurveyTotals}) {
   useLang();
   // (the server sends no answers for a question fewer than SHOWN_FROM people answered: forOwner)
-  const few = (n: number) => n > 0 && n < SHOWN_FROM;
-  return <section class="owner-section"><h2 class="sub">{t("surveyTotals")}</h2>
-    <p>{few(survey.answered.recommend) ? t("surveyFew",{n:SHOWN_FROM}) : survey.nps === null ? t("surveyNpsNone") : t("surveyNps",{n:survey.nps})}</p>
-    {QUESTIONS.map(q => <section class="survey-total-question" key={q}><h3 class="sub">{questionLabel(q)}</h3><p class="hint">{t("surveyAnswered",{n:survey.answered[q]})}</p>
-      {few(survey.answered[q]) ? <p class="hint">{t("surveyFew",{n:SHOWN_FROM})}</p> : <div class="table-wrap"><table class="sample owner-table"><tbody>{SURVEY[q].map(choice => <tr key={choice}><th scope="row">{choiceLabel(q,choice)}</th><td>{survey.counts.find(c => c.question === q && c.answer === choice)?.n ?? 0}</td></tr>)}</tbody></table></div>}
+  const shown = ORDER.filter((q) => survey.answered[q] >= SHOWN_FROM), few = ORDER.filter((q) => survey.answered[q] > 0 && survey.answered[q] < SHOWN_FROM);
+  const others = survey.counts.filter((c) => c.question === "other");
+  return <section class="panel" aria-labelledby="owner-survey"><h2 class="sub" id="owner-survey">{t("surveyTotals")}</h2>
+    {!shown.length && !few.length && <p class="hint">{t("ownerEmpty")}</p>}
+    {survey.nps !== null && shown.includes("recommend") && <p>{t("surveyNps", { n: survey.nps })}</p>}
+    {shown.map((q) => <section class="owner-group" key={q}><h3>{questionLabel(q)}</h3><p class="hint">{t("surveyAnswered", { n: survey.answered[q] })}</p>
+      <BarList rows={SURVEY[q].map((choice) => {
+        const n = survey.counts.find((c) => c.question === q && c.answer === choice)?.n ?? 0;
+        return { key: choice, name: choiceLabel(q, choice), said: `${n} · ${Math.round((n / survey.answered[q]) * 100)}%`, n };
+      })} />
     </section>)}
-    <h3 class="sub">{t("surveyOtherLines")}</h3>
-    <ul class="owner-feedback">{survey.counts.filter(c=>c.question === "other").map(c => <li key={c.answer}><span class="feedback-words">{c.answer}</span>{" · "}{c.n}</li>)}</ul>
+    {few.length > 0 && <div class="owner-group"><p class="hint">{t("surveyFew", { n: SHOWN_FROM })}</p>
+      <BarList rows={few.map((q) => ({ key: q, name: questionLabel(q), said: t("surveyAnswered", { n: survey.answered[q] }), n: survey.answered[q] }))} /></div>}
+    {others.length > 0 && <section class="owner-group"><h3>{t("surveyOtherLines")}</h3>
+      <ul class="owner-feedback">{others.map((c) => <li key={c.answer}><span class="feedback-words">{c.answer}</span>{c.n > 1 && ` · ${c.n}`}</li>)}</ul></section>}
   </section>;
 }
 

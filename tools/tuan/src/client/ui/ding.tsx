@@ -1,37 +1,13 @@
-// A new order, said out loud on the merchant's pages (My.tsx, MyOffer.tsx), as a takeaway app's
-// tablet does: a short chime made here with Web Audio (no file to fetch), a buzz where the phone
-// can, and while the page is out of sight, how many came in its tab's title until it's looked at.
-// The chime and the buzz are the merchant's to turn off, kept on this phone (on unless turned off).
-// A browser lets a page make a sound only after a tap on it, so taps get the sound ready.
-import { useEffect, useState } from "preact/hooks";
+// A new order, said out loud on the merchant's pages (Desk.tsx, MyOffer.tsx), as a takeaway app's
+// tablet does: a short chime (sound.ts), a buzz where the phone can, and while the page is out of
+// sight, how many came in its tab's title until it's looked at. The chime and the buzz are the
+// merchant's to turn off, kept on this phone (on unless turned off).
+import { useState } from "preact/hooks";
 import { dingOn, setDingOn } from "../api";
 import { t } from "../i18n";
 import { IconBell, IconBellOff } from "./common";
 import { PushToggle } from "./push";
-
-let audio: AudioContext | null = null;
-
-/** The sound, made ready (from a tap: before one, a browser keeps it silent). */
-function readySound(): void {
-  try {
-    audio ??= new AudioContext();
-    if (audio.state !== "running") void audio.resume().catch(() => undefined);
-  } catch {
-    audio = null;
-  }
-}
-
-/** Taps and keys on the page get the sound ready, until it is (the phone can stop it again in the background: then the next tap). */
-export function useSoundReady(): void {
-  useEffect(() => {
-    const events = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
-    const go = () => audio?.state !== "running" && readySound();
-    for (const event of events) addEventListener(event, go, true);
-    return () => {
-      for (const event of events) removeEventListener(event, go, true);
-    };
-  }, []);
-}
+import { notes, readySound } from "./sound";
 
 /** Two bright notes, rising: what a new order sounds like. Silent until a tap has readied the sound. */
 const chime = () =>
@@ -39,27 +15,6 @@ const chime = () =>
     [880, 0],
     [1318.5, 0.15],
   ]);
-
-/** Notes, each its pitch and when after the first: soft sines that ring out. */
-async function notes(list: [number, number][]): Promise<void> {
-  const sound = audio;
-  if (!sound) return;
-  if (sound.state !== "running") await sound.resume().catch(() => undefined);
-  if (sound.state !== "running") return;
-  const start = sound.currentTime + 0.02;
-  for (const [hz, after] of list) {
-    const tone = sound.createOscillator();
-    const loud = sound.createGain();
-    tone.type = "sine";
-    tone.frequency.value = hz;
-    loud.gain.setValueAtTime(0.0001, start + after);
-    loud.gain.exponentialRampToValueAtTime(0.3, start + after + 0.012);
-    loud.gain.exponentialRampToValueAtTime(0.0001, start + after + 0.6);
-    tone.connect(loud).connect(sound.destination);
-    tone.start(start + after);
-    tone.stop(start + after + 0.65);
-  }
-}
 
 // the tab's title while new orders wait to be seen: what it was, and how many came
 let titled: string | null = null;

@@ -3,13 +3,14 @@
 // (`weeklyPicks`): Steve's featured first, then what has its own picture, the season's draws (the
 // festivals, the shows, food, art), what's in Chinese, what's free; not a library's program before
 // the rest, nor a pass or a course; two of a kind at most, one per place and per name. He can tick
-// others in and out. The page draws the pictures itself (a canvas each, 1080×1440: 3:4, as
-// Xiaohongshu shows a post): a cover with four of them, pages of four, and a last one with a QR code
-// to the weekend's list (for WeChat; Xiaohongshu may not take a QR code, so it's the last, to leave
-// out). The events' pictures come through this Worker (/go/img/<slug>): a picture from another site
+// others in and out. The phone draws the pictures (src/client/weekly.ts; a canvas each, 1080×1440: 3:4,
+// as Xiaohongshu shows a post): a cover with the city at dusk and the best three, pages of four, and a
+// last one with a QR code to the weekend's list (for WeChat; Xiaohongshu may not take a QR code, so
+// it's the last, to leave out). The events' pictures come through this Worker (/go/img/<slug>): a picture from another site
 // keeps a canvas from being saved. A caption to copy for the post, with its tags.
-import { AREA_LABEL, CATEGORY_LABEL, clock, esc, shortDate, webUrl, weekday, WEEKDAY, type Lang, type Pair } from "./labels";
-import { cmp, dollars, fridayEvening, isFree, LIBRARY, nameKey, order, PASS, sharedPictures, shell, weatherWords, weekendOf } from "./page";
+import names from "../dist/names.json";
+import { AREA_LABEL, clock, esc, shortDate, webUrl, weekday, WEEKDAY, type Lang, type Pair } from "./labels";
+import { cmp, dollars, fridayEvening, isFree, LIBRARY, nameKey, order, PASS, plainPage, sharedPictures, weatherWords, weekendOf } from "./plain";
 import { dayOf } from "./query";
 import { slugOf } from "./share";
 import { addDays, vanParts } from "./time";
@@ -28,12 +29,12 @@ export interface WeeklyPick {
   p: string;
   $: string;
   f: boolean;
-  /** its kind, and its own picture (null: none, or one many share) */
-  k: string;
+  /** its kind (whose toy and colour it has), and its own picture (null: none, or one many share) */
+  c: string;
   img: string | null;
   /** its line in the caption */
   cap: string;
-  /** how it ranks (0 the best): the cover shows the best four with pictures */
+  /** how it ranks (0 the best): the cover shows the best three with pictures */
   r: number;
 }
 
@@ -148,7 +149,7 @@ export function weeklyPicks(pub: Published, now: number, lang: Lang): { days: st
     const p = [e.venue, e.area ? L(AREA_LABEL[e.area]) : null].filter(Boolean).join(" · ");
     const $ = isFree(e) ? (zh ? "免费" : "Free") : e.priceMin !== null ? (zh ? `${dollars(e.priceMin)} 起` : `From ${dollars(e.priceMin)}`) : "";
     const s = slugOf(e.id);
-    return { s, t, w, p, $, f: isFree(e), k: e.category ? L(CATEGORY_LABEL[e.category]) : "", img: picture(e) ? `/go/img/${s}` : null, cap: [t, w, p, $].filter(Boolean).join(zh ? "｜" : " | "), r: rank.get(e) ?? 99 };
+    return { s, t, w, p, $, f: isFree(e), c: e.category ?? "all", img: picture(e) ? `/go/img/${s}` : null, cap: [t, w, p, $].filter(Boolean).join(zh ? "｜" : " | "), r: rank.get(e) ?? 99 };
   };
   // the pictures run from the weekend's first day on, those on through it last
   const inOrder = (a: { e: PublicEvent }, b: { e: PublicEvent }) => Number(runs(a.e)) - Number(runs(b.e)) || cmp(a.e.start, b.e.start);
@@ -193,63 +194,16 @@ export const QR_WEEKEND = [
   "11111110101010010101011010100",
 ];
 
-/**
- * Draws the pictures from the page's data, in the site's own colours (read from its tokens), and
- * draws them again when a pick is ticked in or out; shows each as a picture to long-press and save
- * (WeChat's browser and Safari both offer it), and saves them all at once where the phone can
- * share files. The caption follows the picks.
- */
-const WEEKLY_SCRIPT = String.raw`document.addEventListener("DOMContentLoaded",function(){var raw=document.getElementById("weekly-data"),box=document.querySelector(".imgs"),all_=document.querySelector(".save-all"),capEl=document.querySelector(".cap textarea");if(!raw||!box)return;var D;try{D=JSON.parse(raw.textContent)}catch(_){return}
-var zh=D.lang==="zh",cs=getComputedStyle(document.documentElement);function tok(n){return cs.getPropertyValue(n).trim()}
-var C={night:tok("--night"),dusk:tok("--dusk"),dusk2:tok("--dusk-2"),line:tok("--line"),moon:tok("--moon"),haze:tok("--haze"),gel:tok("--gel-amber"),mint:tok("--gel-mint")};
-var FONT='"PingFang SC","Hiragino Sans GB","Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei",-apple-system,system-ui,sans-serif',W=1080,H=1440,all=D.picks.concat(D.more),chosen=D.picks.map(function(p){return p.s}),cache={},round=0;
-function font(px,wt){return(wt||400)+" "+px+"px "+FONT}
-function rgba(hex,a){var n=parseInt(hex.replace("#",""),16);return"rgba("+(n>>16&255)+","+(n>>8&255)+","+(n&255)+","+a+")"}
-function load(src){if(!src)return Promise.resolve(null);if(!cache[src])cache[src]=new Promise(function(ok){var im=new Image();im.onload=function(){ok(im)};im.onerror=function(){ok(null)};im.src=src});return cache[src]}
-var CJK=/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/;
-function wrap(x,text,max,lines){var parts=text.match(/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]+|\s+/g)||[],out=[],cur="";
-for(var i=0;i<parts.length;i++){var t=parts[i];if(/^\s+$/.test(t)){if(cur)cur+=" ";continue}
-if(x.measureText(cur+t).width<=max){cur+=t;continue}
-if(cur.trim())out.push(cur.trim());cur="";
-if(x.measureText(t).width>max){for(var j=0;j<t.length;j++){if(x.measureText(cur+t[j]).width>max){out.push(cur);cur=t[j]}else cur+=t[j]}}else cur=t}
-if(cur.trim())out.push(cur.trim());if(out.length>lines){out=out.slice(0,lines);var l=out[lines-1];while(l&&x.measureText(l+"…").width>max)l=l.slice(0,-1);out[lines-1]=l+"…"}return out}
-function fit(x,text,max){return wrap(x,text,max,1)[0]||""}
-function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
-function photo(x,im,a,b,w,h,r,kind){x.save();rr(x,a,b,w,h,r);x.clip();if(im){var s=Math.max(w/im.width,h/im.height),sw=w/s,sh=h/s;x.drawImage(im,(im.width-sw)/2,(im.height-sh)*0.3,sw,sh,a,b,w,h)}else{var g=x.createLinearGradient(a,b,a+w,b+h);g.addColorStop(0,C.dusk2);g.addColorStop(1,C.night);x.fillStyle=g;x.fillRect(a,b,w,h);if(kind){x.fillStyle=C.haze;x.font=font(Math.round(Math.min(w,h)/7),600);x.textAlign="center";x.fillText(fit(x,kind,w-24),a+w/2,b+h/2+Math.round(Math.min(w,h)/20));x.textAlign="left"}}x.restore()}
-function page(){var c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");x.fillStyle=C.night;x.fillRect(0,0,W,H);var g=x.createRadialGradient(160,40,0,160,40,980);g.addColorStop(0,rgba(C.gel,0.2));g.addColorStop(1,rgba(C.gel,0));x.fillStyle=g;x.fillRect(0,0,W,H);x.textBaseline="alphabetic";return{c:c,x:x}}
-function foot(x){x.fillStyle=C.gel;x.font=font(32,700);x.fillText(zh?"玩什么 · changle.ca/go":"What's On · changle.ca/go",72,H-56);x.fillStyle=C.haze;x.font=font(28,400);x.textAlign="right";x.fillText(zh?"每天早上 6 点更新":"Updated every morning",W-72,H-56);x.textAlign="left"}
-function cover(picks,imgs){var p=page(),x=p.x;x.fillStyle=C.gel;x.font=font(40,700);x.fillText(zh?"玩什么 · 大温这周末":"What's On · Greater Vancouver",72,132);
-x.fillStyle=C.moon;x.font=font(zh?128:96,800);x.fillText(fit(x,D.title,W-144),66,284);x.font=font(52,600);x.fillText(D.span,72,368);if(D.weather){x.fillStyle=C.haze;x.font=font(36,400);x.fillText(fit(x,D.weather,W-144),72,428)}
-var ranked=picks.map(function(q,i){return{q:q,im:imgs[i]}}).sort(function(a,b){return a.q.r-b.q.r}),four=ranked.filter(function(v){return v.im}).concat(ranked.filter(function(v){return!v.im})).slice(0,4),gap=24,cw=(W-144-gap)/2,ch=376,ph=228,top=476;
-four.forEach(function(v,i){var a=72+(i%2)*(cw+gap),b=top+Math.floor(i/2)*(ch+gap);x.fillStyle=C.dusk;rr(x,a,b,cw,ch,28);x.fill();x.save();rr(x,a,b,cw,ch,28);x.clip();photo(x,v.im,a,b,cw,ph,0,v.q.k);x.restore();
-x.fillStyle=C.gel;x.font=font(26,600);x.fillText(fit(x,v.q.w,cw-48),a+24,b+ph+42);x.font=font(32,700);x.fillStyle=C.moon;wrap(x,v.q.t,cw-48,2).forEach(function(l,k){x.fillText(l,a+24,b+ph+84+k*42)})});
-x.fillStyle=C.haze;x.font=font(32,400);x.fillText(zh?"精选 "+picks.length+" 个，往后翻":picks.length+" picks inside",72,top+2*ch+gap+52);foot(x);return p.c}
-function list(picks,imgs,k,n){var p=page(),x=p.x;x.fillStyle=C.moon;x.font=font(64,800);x.fillText(fit(x,D.title,W-260),72,140);x.fillStyle=C.haze;x.font=font(36,400);x.fillText(D.span,72,200);if(n>1){x.textAlign="right";x.fillText((k+1)+" / "+n,W-72,140);x.textAlign="left"}
-var h=252,gap=24;picks.forEach(function(q,i){var t=256+i*(h+gap),tx=316,tw=W-60-tx-32;x.fillStyle=C.dusk;rr(x,60,t,W-120,h,32);x.fill();photo(x,imgs[i],84,t+24,204,204,20,q.k);
-x.font=font(40,700);var ls=wrap(x,q.t,tw,2);x.fillStyle=C.moon;ls.forEach(function(l,j){x.fillText(l,tx,t+66+j*50)});var y=t+66+ls.length*50+6;x.fillStyle=C.gel;x.font=font(32,600);x.fillText(fit(x,q.w,tw),tx,y);
-x.font=font(30,400);var price=q.$?" · "+q.$:"",room=tw-x.measureText(price).width,wh=q.p||"",where=x.measureText(wh).width<=room?wh:x.measureText(wh.split(" · ")[0]).width<=room?wh.split(" · ")[0]:fit(x,wh.split(" · ")[0],room);x.fillStyle=C.haze;x.fillText(where,tx,y+44);if(price){x.fillStyle=q.f?C.mint:C.moon;x.fillText(price,tx+x.measureText(where).width,y+44)}});foot(x);return p.c}
-function end(){var p=page(),x=p.x;x.fillStyle=C.moon;x.font=font(zh?96:80,800);x.fillText(zh?"本周末还有更多":"Plenty more on",72,232);x.fillStyle=C.haze;x.font=font(40,400);x.fillText(fit(x,zh?"一共 "+D.total+" 个活动，每天早上 6 点更新":D.total+" events this weekend, updated every morning",W-144),72,306);
-var q=D.qr,n=q.length+8,m=Math.floor(600/n),side=n*m,a=(W-side)/2,b=380;x.fillStyle=C.moon;rr(x,a-16,b-16,side+32,side+32,28);x.fill();x.fillStyle=C.night;for(var r=0;r<q.length;r++)for(var c=0;c<q[r].length;c++)if(q[r].charAt(c)==="1")x.fillRect(a+(c+4)*m,b+(r+4)*m,m,m);
-x.textAlign="center";x.fillStyle=C.moon;x.font=font(40,600);x.fillText(zh?"微信长按识别，看本周末全部活动":"Scan for the whole weekend",W/2,b+side+96);x.fillStyle=C.gel;x.font=font(56,800);x.fillText("changle.ca/go",W/2,b+side+176);x.textAlign="left";foot(x);return p.c}
-function caption(picks){return D.capHead+"\n\n"+picks.map(function(q,i){return(i+1)+". "+q.cap}).join("\n")+"\n\n"+D.capTail}
-function draw(){var my=++round,picks=all.filter(function(q){return chosen.indexOf(q.s)>=0});if(capEl)capEl.value=caption(picks);box.setAttribute("aria-busy","true");
-Promise.all(picks.map(function(q){return load(q.img)})).then(function(imgs){if(my!==round)return;var pages=[cover(picks,imgs)],per=4,n=Math.ceil(picks.length/per);for(var k=0;k<n;k++)pages.push(list(picks.slice(k*per,k*per+per),imgs.slice(k*per,k*per+per),k,n));pages.push(end());
-box.textContent="";pages.forEach(function(c,i){var f=document.createElement("figure"),im=document.createElement("img"),cap=document.createElement("figcaption");im.src=c.toDataURL("image/jpeg",0.9);im.alt=(zh?"第 "+(i+1)+" 张":"Picture "+(i+1));im.width=540;im.height=720;cap.textContent=i===0?(zh?"封面":"Cover"):i===pages.length-1?(zh?"二维码（发微信用，小红书可以不发）":"QR code (for WeChat)"):(zh?"第 "+i+" 页":"Page "+i);f.appendChild(im);f.appendChild(cap);box.appendChild(f)});box.removeAttribute("aria-busy");if(all_)all_.hidden=!(navigator.canShare&&window.File)})}
-document.addEventListener("change",function(e){var t=e.target;if(!t||t.name!=="pick")return;var s=t.value;if(t.checked){if(chosen.indexOf(s)<0)chosen.push(s)}else chosen=chosen.filter(function(v){return v!==s});if(!chosen.length){t.checked=true;chosen.push(s);return}draw()});
-if(all_)all_.addEventListener("click",function(){var ims=box.querySelectorAll("img");Promise.all(Array.prototype.map.call(ims,function(im,i){return fetch(im.src).then(function(r){return r.blob()}).then(function(b){return new File([b],"changle-weekend-"+(i+1)+".jpg",{type:"image/jpeg"})})})).then(function(files){if(navigator.canShare&&navigator.canShare({files:files}))navigator.share({files:files}).catch(function(){})})});
-var cp=document.querySelector(".copy-cap");if(cp&&capEl)cp.addEventListener("click",function(){var o=cp.textContent,done=function(){cp.textContent=zh?"已复制":"Copied";setTimeout(function(){cp.textContent=o},2000)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(capEl.value).then(done,function(){});else{capEl.select();try{document.execCommand("copy");done()}catch(_){}}});
-draw()});`;
-
-/** The page: the picks to tick, the pictures as they're drawn, the caption, the data the script draws from. */
+/** The page: the picks to tick, the pictures as they're drawn (src/client/weekly.ts), the caption, the data they're drawn from. */
 export function renderWeekly(pub: Published | null, lang: Lang, now = Date.now(), weather: Weather | null = null): string {
   const zh = lang === "zh";
-  const today = vanParts(now).date;
   const back: [string, string] = [`/go/?lang=${lang}&day=weekend`, zh ? "本周末" : "This weekend"];
   const other = `/go/weekly?lang=${zh ? "en" : "zh"}`;
-  const head = { back, title: zh ? "本周末精选图 · 玩什么" : "Weekend picks · What's On" };
-  if (!pub) return shell(lang, other, `<p class="lead">${zh ? "第一轮还没跑完，过一会儿再来。" : "The first run isn't done yet: try again soon."}</p>`, "", head);
+  const page = (body: string) =>
+    plainPage({ lang, back, other, title: zh ? "本周末精选图 · 玩什么" : "Weekend picks · What's On", hour: vanParts(now).hour, css: WEEKLY_CSS, body: `<h1>${zh ? "把周末发出去" : "Post the weekend"}</h1>${body}` });
+  if (!pub) return page(`<p class="lead">${zh ? "第一轮还没跑完，过一会儿再来。" : "The first run isn't done yet: try again soon."}</p>`);
   const { days, picks, more, total } = weeklyPicks(pub, now, lang);
-  if (!picks.length) return shell(lang, other, `<p class="lead">${zh ? "这个周末还没有活动可以挑。" : "Nothing to pick for this weekend yet."}</p>`, today, head);
+  if (!picks.length) return page(`<p class="lead">${zh ? "这个周末还没有活动可以挑。" : "Nothing to pick for this weekend yet."}</p>`);
   const a = days[0];
   const b = days[days.length - 1];
   const span = zh ? `${shortDate(a, lang)}${b !== a ? `–${b.slice(5, 7) === a.slice(5, 7) ? `${+b.slice(8, 10)}日` : shortDate(b, lang)}` : ""}` : `${shortDate(a, lang)}${b !== a ? `–${shortDate(b, lang)}` : ""}`;
@@ -284,29 +238,28 @@ export function renderWeekly(pub: Published | null, lang: Lang, now = Date.now()
     `<section class="cap"><h2>${zh ? "配文" : "Caption"}</h2><textarea readonly rows="12" aria-label="${zh ? "配文" : "Caption"}">${esc(caption)}</textarea><div class="acts"><button type="button" class="btn2 copy-cap">${zh ? "复制配文" : "Copy the caption"}</button></div></section>` +
     `<section class="wk-picks"><h2>${zh ? `放进图里的（${picks.length} 个，最多 12 个）` : `In the pictures (${picks.length}, up to 12)`}</h2><ol class="pk-list">${picks.map((p) => line(p, true)).join("")}</ol>` +
     (more.length ? `<h3>${zh ? "还可以加的" : "More to add"}</h3><ol class="pk-list">${more.map((p) => line(p, false)).join("")}</ol>` : "") +
-    `</section><script type="application/json" id="weekly-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
-  return shell(lang, other, body, today, { ...head, script: WEEKLY_SCRIPT, more: WEEKLY_CSS });
+    `</section><script type="application/json" id="weekly-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script><script type="module" src="/go/a/${names.weekly}"></script>`;
+  return page(body);
 }
 
 /** The page's own look: the pictures two to a row, the picks as rows to tick (48 px), the caption box. */
-const WEEKLY_CSS = `<style>
+const WEEKLY_CSS = `
 .wk-imgs h2,.cap h2,.wk-picks h2{margin:var(--space-6) 0 var(--space-2);font-size:var(--text-lg)}
-.wk-picks h3{margin:var(--space-4) 0 var(--space-2);font-size:var(--text-sm);color:var(--haze)}
+.wk-picks h3{margin:var(--space-4) 0 var(--space-2);font-size:var(--text-sm);color:var(--ink-2)}
 .imgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
 .imgs figure{margin:0}
-.imgs img{display:block;width:100%;height:auto;aspect-ratio:3/4;border-radius:var(--r-small);background:var(--dusk);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
-.imgs figcaption{margin-top:var(--space-1);color:var(--haze);font-size:var(--text-xs)}
-.imgs .wait{grid-column:1/-1;color:var(--haze)}
+.imgs img{display:block;width:100%;height:auto;aspect-ratio:3/4;border-radius:var(--r-small);background:var(--surface);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+.imgs figcaption{margin-top:var(--space-1);color:var(--ink-2);font-size:var(--text-xs)}
+.imgs .wait{grid-column:1/-1;color:var(--ink-2)}
 .imgs[aria-busy="true"]{opacity:.6}
-.cap textarea{display:block;width:100%;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--r-field);background:var(--dusk);color:var(--moon);font:inherit;font-size:var(--text-sm);line-height:var(--leading);resize:vertical;-webkit-user-select:text;user-select:text}
+.cap textarea{display:block;width:100%;padding:var(--space-3);border:1px solid var(--hair);border-radius:var(--r-field);background:var(--surface);color:var(--ink);font:inherit;font-size:var(--text-sm);line-height:1.6;resize:vertical;-webkit-user-select:text;user-select:text}
 .pk-list{list-style:none;margin:0;padding:0}
-.pk-list label{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-crowded);padding:var(--space-2) 0;border-bottom:1px solid var(--line-soft);cursor:pointer}
-.pk-list input{flex:none;width:var(--icon-sm);height:var(--icon-sm);margin:0;accent-color:var(--gel)}
+.pk-list label{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-crowded);padding:var(--space-2) 0;border-bottom:.5px solid var(--hair);cursor:pointer}
+.pk-list input{flex:none;width:var(--icon-sm);height:var(--icon-sm);margin:0;accent-color:var(--gel-amber)}
 .pk{display:flex;flex-direction:column;min-width:0}
 .pt{font-weight:600;overflow-wrap:anywhere}
-.pw{color:var(--haze);font-size:var(--text-sm)}
-@media (min-width:720px){main>section,main>.lead{grid-column:1/-1}.imgs{grid-template-columns:repeat(4,minmax(0,1fr))}}
-</style>`;
+.pw{color:var(--ink-2);font-size:var(--text-sm)}
+@media (min-width:720px){.imgs{grid-template-columns:repeat(4,minmax(0,1fr))}}`;
 
 /**
  * An event's own picture, through this Worker (/go/img/<slug>), for the weekly pictures: a canvas

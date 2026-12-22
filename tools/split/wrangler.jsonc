@@ -10,6 +10,8 @@
   "routes": [{ "pattern": "changle.ca/split/api/*", "zone_name": "changle.ca" }],
   // One ledger, one Durable Object; one small one per network for the daily allowance; and one per
   // changle.ca account that has signed in here, with its ledgers (src/room/account.ts).
+  // The guard at the door (site/worker/guard.ts): how often one network may ask.
+  "ratelimits": [{ "name": "ASKS", "namespace_id": "7516", "simple": { "limit": 900, "period": 60 } }],
   "durable_objects": {
     "bindings": [
       { "name": "LEDGERS", "class_name": "LedgerDO" },

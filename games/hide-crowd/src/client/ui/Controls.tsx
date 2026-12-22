@@ -12,6 +12,7 @@ import type { ClientMsg, MeView } from "../../room/protocol";
 import { t } from "../i18n";
 import { Icon } from "./chrome";
 import type { Drill } from "./roundFx";
+import { wallNow } from "../now";
 import { gamepadReady, forgetStick, holdStick, noteSent } from "../predict";
 
 type Vec = { x: number; y: number };
@@ -45,6 +46,8 @@ export function Controls(props: {
   reach?: boolean;
   /** the stick was pushed (once a push) */
   onMove?: () => void;
+  /** a stick and a punch, and nothing else (木头人) */
+  plain?: boolean;
 }) {
   const [vector, setVector] = useState<Vec>(ZERO);
   /** where the thumb is on the stick (-1 to 1 each way): the knob goes with it, whatever the pace works out to */
@@ -72,7 +75,7 @@ export function Controls(props: {
     // again, so the room let the body stop while this phone drew it creeping on)
     const moving = current.x !== 0 || current.y !== 0;
     const changed = current.x !== last.v.x || current.y !== last.v.y;
-    const now = Date.now();
+    const now = wallNow();
     if (changed || (keepalive && moving && now - last.at >= KEEPALIVE_MS)) {
       if (send({ t: "move", x: current.x, y: current.y }) === false) return;
       lastSent.current = { v: current, at: now };
@@ -88,7 +91,7 @@ export function Controls(props: {
     // (and, for the step under way, by the stick as it is this moment)
     holdStick(quantize(next));
     // a stick that moves after a quiet moment goes out at once; while it keeps moving, once a frame
-    if (Date.now() - lastSent.current.at >= SIMULATION_STEP_MS) flush(false);
+    if (wallNow() - lastSent.current.at >= SIMULATION_STEP_MS) flush(false);
   };
 
   // movement goes out once a frame at most: when it changed, and now and then while held
@@ -316,7 +319,7 @@ export function Controls(props: {
         </span>
       </div>
       <div class="moves">
-        <div class="moves-side">
+        {!props.plain && <div class="moves-side">
           {canPull && !trickster && (
             <button
               type="button"
@@ -375,7 +378,7 @@ export function Controls(props: {
             <Icon name="eye" size={22} />
             <span>{t("blend")}</span>
           </button>
-        </div>
+        </div>}
         <button
           type="button"
           class={`move-btn move-punch${punchReady ? "" : " is-waiting"}${cue}${punchReady && props.reach && !cue ? " is-reach" : ""}`}

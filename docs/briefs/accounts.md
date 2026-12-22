@@ -22,6 +22,10 @@
 - Cloudflare 里的钥匙（只写名字）：`RESEND_API_KEY`（登录邮件和代发的信）、`GEMINI_API_KEY`（头像）
 - 共用文件里我们的几行：`site/worker/index.ts` 的 `export { Mail }`；`.github/workflows/site.yml` 的 `tests/mail.test.ts`、`tests/figure.test.ts` 两行；`HANDOFF.md` 房间服务器那一行和 Settings 表里的 `DEV_MAIL_URL`；`site/src/router.ts` 和 `App.tsx` 里 `/me/figure`（`kind: "figure"`）的几行
 
+- 登录和注册（2026-12-22，全站设计的对话做的）：单独一页 `/signin?next=`（`SignInPage.tsx`），和弹出来的 `SignIn.tsx` 共用步骤 `SignInSteps`；注册那一步 `SignUpForm.tsx`，年龄、性别、生日 `AboutYou.tsx`，会员有什么 `MemberPerks.tsx`；去 Google 和回来 `google.ts`；服务器 `site/worker/googleIn.ts`（表 `google_ids`、`google_codes`）和入口 `site/worker/signIn.ts`（`SignIn`）；两边共用 `site/src/shared/profile.ts`（年龄段、生日）和 `doors.ts`（工具的门）
+- 站长后台的锁（通行密钥，2026-12-22）：`site/worker/passkeys.ts`、`site/src/account/passkey.ts`、`AdminSecurity.tsx`；`/api/me` 的 `owner` 是「这是站长的账号」，`master` 是「而且这部手机上开着权限」；测试 `tests/passkeys.test.ts`
+- 隐私说明和使用规则：`LegalPage.tsx`（`/privacy`、`/terms`），中英文的白话版；律师看过的正式版来了就换掉
+
 ## 先读
 
 - `HANDOFF.md` 的「Settings」
@@ -34,7 +38,8 @@
 - `npx tsx tests/delete-wait.test.ts`：删号等 7 天的规矩；hub 里的那部分在 `tests/hub.test.ts`（都在 CI 里跑）
 - `npx tsx tests/figure.test.ts`：3D 小人的每个动作在男女两个身体上现解一遍，手和胳膊进身体最多 2.5 厘米（CI 里也跑）
 - `npx tsx tests/draw.test.ts`、`npx tsx tests/cutout.test.ts`：头像的提示词和抠图
-- 手机尺寸的浏览器（要房间服务器和网站都在跑，`site/README.md`「自己跑起来」）：`python3 scripts/account_check.py`（登录、资料、好友、聊天、一桌人的头像、屏蔽后的角标；加 `--solo` 连单机战绩一起，多等一分钟）、`python3 scripts/admin_check.py`（后台：踢人、拉黑、暂停、每月头像、保持登录）、`python3 scripts/perk_check.py`（许愿的奖励）、`python3 scripts/stage_check.py`（头像上猜歌名的台）
+- `npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts`：Google 登录、年龄和生日、生日月的会员、工具的门；`tests/passkeys.test.ts`：站长后台的锁（都在 CI 里跑）
+- 手机尺寸的浏览器（要房间服务器和网站都在跑，`site/README.md`「自己跑起来」；注册那几步都在 `scripts/sign_up.py`，2026-12-22 按新首页和新注册改过，`account_check.py` 全过，别的几个里面用老首页按钮的地方还没改）：`python3 scripts/account_check.py`（登录、资料、好友、聊天、一桌人的头像、屏蔽后的角标；加 `--solo` 连单机战绩一起，多等一分钟）、`python3 scripts/admin_check.py`（后台：踢人、拉黑、暂停、每月头像、保持登录）、`python3 scripts/perk_check.py`（许愿的奖励）、`python3 scripts/stage_check.py`（头像上猜歌名的台）
 - `python3 scripts/mail_door_check.py`：代发信从头到尾（怎么跑在它开头）
 - `python3 scripts/figure_check.py`：3D 小人的小样，83 条（最后几条要房间服务器：存进账号、另一部手机登录拿到）（要网站的开发服务器，`VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev`；最后一步站长的入口要房间服务器，不开它页面会报连不上的错，最后一条就不过）。这台机器没有图形芯片，脚本用 `window.__figAnyGl`（只在开发构建里认）让页面照画；`__figSeek`、`__figCam`、`__figHeld`、`__figFloaters`、`__figFlashes`、`__figFace`、`__figBlinks`、`__figView`、`__figHair`、`__figSex`、`__figSkin`、`__figShapeSum` 也只在开发构建里有
 - 这四个浏览器脚本（account、admin、perk、stage）最后都有一条「页面里没有抛出错误」：页面报了错（哪怕被「这里出了点问题」接住了）就算失败。
@@ -82,6 +87,14 @@
   - 每天的上限按 app 算，UTC 日：跟一单 60 封（Resend 免费版一天 100 封，剩下的留给登录验证码）。计数存在 hub 的 `mails` 表里，服务器重启也不清零；先计数再发，没发成就退回。
   - 信的样子和验证码邮件同一个框：正文、一个「打开 / Open」按钮带链接、一句「由 changle.ca 代「跟一单」发出」。发信人还是 `MAIL_FROM`。
   - 代发的信和验证码走同一个 `deliver()`；没有 `RESEND_API_KEY` 时回 failed / no-mail（本地没钥匙就用 `DEV_MAIL_URL`）。
+
+- 2026-12-21 Steve 定的登录和注册（全站设计的对话做）：先用 Google 登录，邮箱验证码留着（微信、小红书里打不开 Google，那里只出邮箱）；注册要昵称、年龄、性别，年龄和性别都有「不想说」；生日选填，填过不能改，生日那个月送一个月会员；手机号和城市、简介以后再填。这个对话定的：
+  - 年龄问的是年龄段，不是生日那年；有「19 岁以上」的确认。
+  - 同一个网络一天最多注册 60 个新账号；生日会员一个邮箱一年一次（删号重来也算，留的是看不出邮箱的记号，过了年就清）。
+  - Google 帮人认账号的规矩：以前绑过的 Google 账号优先；不然看邮箱，而且只有 gmail.com 才算数，别的邮箱（公司的也是，员工走了邮箱会给下一个人）先往那个邮箱发一次验证码，以后就不用了。一个账号只绑一个 Google 账号，一个 Google 账号只开一个账号，都不会悄悄换。换邮箱、点「退出其他手机」，绑定就断开。
+  - `next` 只认本站的地址，别的一律去 `/me`。
+  - 随便、玩什么、温村好物进门要不要登录，后台「进门先登录」里一个一个开关（MoneyLens 本来就一直要登录），不用发新版；朋友发的桌号链接、扫码进来的不拦。
+  - Google 的按钮规矩要放它自己的 G 标志：现在是只有字的按钮，谁来做可以从 Google 品牌页下官方图放进去。
 
 ## 现在
 
@@ -173,6 +186,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 账号：登录单独一页（/signin）、注册改成昵称、年龄、性别、选填生日，生日月送会员，隐私说明和使用规则，后台「进门先登录」；Google 登录的服务器这一半（按钮等随便那边接好再开）
+- 2026-12-22 账号：站长后台加锁（通行密钥）和「这里做过的事」（#1904）
 - 2026-12-02 账号：后台看等着的删号和换邮箱（能取消）、最近 30 天换过的邮箱（能改回去）、今天代发的信
 - 2026-12-02 账号：MoneyLens 要求清空保险库、清空了的时候，经 `Handoff.mailErase` 给账号的邮箱（和最近 30 天换走的旧邮箱）发中英文的信，信里不放取消链接（MoneyLens 的第 6 件）
 - 2026-11-30 账号：用过 MoneyLens 的账号在主站被挡时（验证码、交接码用完，手机被别的手机退出，换邮箱，被踢或封），经 `accountHeld` 告诉 MoneyLens（MoneyLens 的第 5 件）

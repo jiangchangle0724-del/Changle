@@ -9,9 +9,6 @@
 export const ITEM_IDS = ['freeze', 'noodle', 'leaf'] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 
-/** 手柄上、大厅里、头顶上用的小图。 */
-export const ITEM_ICON: Record<ItemId, string> = { freeze: '🧊', noodle: '🍜', leaf: '🍃' };
-
 export const DEFAULT_ITEM: ItemId = 'freeze';
 
 export function cleanItem(v: unknown): ItemId {

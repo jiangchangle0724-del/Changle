@@ -57,6 +57,26 @@ export function seatId(): string {
   return id;
 }
 
+/** 这台手机坐下用的钥匙，只给服务器看（座位 id 房间里人人都收得到）。 */
+let keyHere = '';
+export function seatKey(): string {
+  if (keyHere) return keyHere;
+  const name = 'hang-on:key';
+  try {
+    const s = localStorage.getItem(name);
+    if (s && /^[0-9a-f]{32}$/.test(s)) return (keyHere = s);
+  } catch {
+    // 没有存储就现做一把
+  }
+  keyHere = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  try {
+    localStorage.setItem(name, keyHere);
+  } catch {
+    // 记不住就记不住
+  }
+  return keyHere;
+}
+
 export class PadLink {
   room: RoomView | null = null;
   private readonly sock: RoomSocket;
@@ -75,12 +95,12 @@ export class PadLink {
   constructor(
     readonly code: string,
     readonly seat: string,
-    name: string,
+    private name: string,
     private readonly ev: PadLinkEvents = {},
     base = location.origin,
   ) {
     this.sock = new RoomSocket(
-      () => wsUrl(code, { role: 'pad', id: seat, name }, base),
+      () => wsUrl(code, { role: 'pad', id: seat, key: seatKey(), name: this.name }, base),
       (m) => this.onMsg(m),
       (open) => {
         this.socketOpen = open;
@@ -100,6 +120,13 @@ export class PadLink {
   setLook(look: Look): void {
     this.look = look;
     if (this.socketOpen) this.relay({ k: 'look', look });
+  }
+
+  /** 改名字（3.0，换装那张纸里）：名字是连房间时报的，断开马上再连一次就换上了，座位还是原来那个。 */
+  rename(name: string): void {
+    if (name === this.name) return;
+    this.name = name;
+    this.sock.kick();
   }
 
   /** 手柄当遥控：按了开始、下一关……走房间（要可靠）。 */

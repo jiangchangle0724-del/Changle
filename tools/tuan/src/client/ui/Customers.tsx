@@ -11,10 +11,10 @@ import { BASE } from "../../base";
 import { CUSTOMER_NOTE_MAX, TAG_MAX, TAGS_MAX, tagsInUse, type CustomerNote } from "../../engine/customers";
 import { ApiFail, getMyCustomers, noteCustomer } from "../api";
 import { dayText, t, type Key } from "../i18n";
-import { IconBack, IconCheck, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { IconCheck, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { GiftSheet } from "./Gifts";
 import { IconPhone } from "./icons-my";
-import { useMerchant, onReturn, TroublePanel } from "./My";
+import { BackLink, useMerchant, onReturn, TroublePanel } from "./My";
 import { phoneLink, phoneText } from "./sheets";
 
 type Sort = "last" | "orders" | "spent";
@@ -74,13 +74,11 @@ export function Customers({ slug }: { slug: string }) {
   return (
     <div class={picked.size ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`}>
-          <IconBack />
-          {t("myTitle")}
-        </a>
+        <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        <h1>{page ? t("custOf", { shop: page.name }) : t("custTitle")}</h1>
+        {page && <p class="shop-name">{page.name}</p>}
+        <h1>{t("custTitle")}</h1>
         <p>{t("custLead")}</p>
       </section>
       {trouble ? (

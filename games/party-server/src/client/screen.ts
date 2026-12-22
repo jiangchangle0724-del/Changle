@@ -1,35 +1,43 @@
-// The speaker page, /party/screen: the room's clock, its sound, its coach. It runs on a Mac, an iPad
-// or a phone mirrored to the TV (AirPlay), so the room hears it a little late: the host can measure
-// how late from their phone. It opens the room as soon as it loads (a reload goes back into its own:
-// the code is in the address), shows the code and the QR code, and reports its clock to the room
-// every second, so the phones can set theirs by it. When a dance plays it plays its tune (tunes.ts,
-// on synth.ts's instruments; the plain beat for a dance without one) or a song's video (tube.ts:
-// YouTube's own player, in sight in the corner; it tells the room where the song's beat really is),
-// the 3D coach dancing on it, the words, the floor together and everyone's little dancer; then the
-// results.
-// Nothing on it is for steering (Steve, 2026-11-12: the phones pick the songs and start them): it
-// has no buttons, and speaks its host's phone's language. It asks for a tap only to set itself up,
-// because a browser plays a page's sound only after a tap on it: one anywhere on the page, and on
-// an iPhone or in Safari one more on the video, the first time (YouTube's player wants its own).
+// The TV's page, /party/screen: the room's clock, its sound, its stage. It runs on a Mac, an iPad or a
+// phone mirrored to the TV (AirPlay), so the room hears it a little late: the host can measure how
+// late from their phone. It opens the room as soon as it loads (a reload goes back into its own: the
+// code is in the address), shows the code to scan, and reports its clock to the room every second, so
+// the phones can set theirs by it. When a dance plays it plays its tune (tunes.ts, on synth.ts's
+// instruments) or a song's video (tube.ts: YouTube's own player, in sight in the corner; it tells the
+// room where the song's beat really is). The picture is a 3D stage (stage/show.ts, a file of its own
+// that comes in behind the page) with everybody on it; the words are tv/hud.tsx's. A device that can't
+// draw the stage gets flat neon dancers instead (coach/crowd.ts).
+// Nothing on it is for steering (Steve, 2026-11-12: the phones pick the songs and start them): it has
+// no buttons, and speaks its host's phone's language. It asks for a tap only to set itself up, because
+// a browser plays a page's sound only after a tap on it: one anywhere on the page, and on an iPhone or
+// in Safari one more on the video, the first time (YouTube's player wants its own).
+import { h, render as paint } from "preact";
 import qrcode from "qrcode-generator";
 import { calibrateFromTaps, type CalibrationResult, type RoomState } from "../../../party-base/src/index";
-import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Person, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
-import { starsOf } from "../shared/stars";
-import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
-import { goldOk } from "../shared/taps";
-import { SONGS, songDrift, type Song } from "../shared/songs";
 import { METRONOME_ID } from "../shared/catalog";
+import { lookAt } from "../shared/looks";
+import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Person, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
+import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
+import { SONGS, festiveSeason, songById, songDrift, songMoves, type Song } from "../shared/songs";
+import { starsOf } from "../shared/stars";
+import { goldOk } from "../shared/taps";
+import { themeOf } from "../shared/themes";
+import { TAKE_FRAMES, bestClip, type Clip, type Take } from "./coach/clip";
+import { Crowd, type Dancer as FlatDancer } from "./coach/crowd";
+import { doingAt } from "./coach/index";
+import type { Doing } from "./coach/moves";
 import { ClockSync, PAGE_ORIGIN, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, pageClock, setLang, tableUrl, tr, wsUrl } from "./common";
-import { anyGl, canCoach, doingAt, glowOf } from "./coach/index";
-import { Crowd, PLAYER_COLORS, RATED, type Dancer } from "./coach/crowd";
-import { StageLights, type LightCue } from "./coach/lights";
-import { TAKE_FRAMES, bestClip, type Take } from "./coach/clip";
-import { playClip } from "./coach/replay";
-import { CoachStage } from "./coach/stage";
+import type { Moment, Scene, Show as Show3D } from "./stage/show";
+import { loadStage } from "./stage/load";
+import type { PlayerNow } from "./stage/troupe";
 import { Synth, playBeat } from "./synth";
+import { track } from "./track";
 import { Tube, tapFirst } from "./tube";
-import { tuneFor } from "./tunes";
-import { allPerfectText, awardName, awardWhy, bodyHint, clockOf, danceName, difficultyName, goldAheadText, goldCheerText, highlightText, litCount, moveHow, moveName, moveOther, ratingWords, remindBox, routineName, songArtist, songTitle, stageHint, stageName, stepsList, teamName, teamOutcome, teamPoints, teamWhy, teamWinsLine } from "./words";
+import { playTuneBeat, tuneFor } from "./tunes";
+import { LOBBY_BEAT_MS, demoAt, demoOrder, type Demo } from "./tv/demo";
+import { Hud, type HudView, type Mood } from "./tv/hud";
+import { SOLO, bootOff, columnShare, coverWith, heightTaken, openPhone, over, phoneHere, underShare, type SoloStage } from "./tv/solo";
+import { allPerfectText, awardName, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
 const CAL_CLICKS = 8;
@@ -38,8 +46,6 @@ const CAL_LEAD_MS = 2000;
 const CAL_TRIES = 3;
 /** A calibration that says the room hears the sound this much EARLY paired taps with the wrong clicks. */
 const CAL_MIN_OFFSET_MS = -100;
-/** The fireworks when the floor fills its bar, this long. */
-const FIREWORKS_MS = 2500;
 
 const synth = new Synth();
 const awake = new ScreenAwake();
@@ -56,26 +62,10 @@ const adrift = (id: string) => people[id]?.how === "none";
 /** 分两队比赛, when the host has it on: who is on which team, and the dances each has won. */
 let teams: Record<string, Team> | null = null;
 let teamWins: [number, number] = [0, 0];
-/** Each team's dancers on the floor: Red's in warm colours, Blue's in cool ones. */
-const TEAM_SHADES = [
-  ["#ff6170", "#ff9f5a", "#ff7aa8", "#ffb38a"],
-  ["#7ad7ff", "#8fb7ff", "#5ef0d8", "#b49bff"],
-] as const;
-/** The players as the floor and the lists show them: with teams, Red's then Blue's (as they joined within each). */
-function lineUp(): { p: RoomState["players"][number]; color: string; team: Team | undefined }[] {
-  const all = state?.players ?? [];
-  if (!teams) return all.map((p, i) => ({ p, color: PLAYER_COLORS[i % PLAYER_COLORS.length]!, team: undefined }));
-  const out: { p: RoomState["players"][number]; color: string; team: Team | undefined }[] = [];
-  for (const t of [0, 1] as const) {
-    let k = 0;
-    for (const p of all) if (teams[p.id] === t) out.push({ p, color: TEAM_SHADES[t][k++ % TEAM_SHADES[t].length]!, team: t });
-  }
-  // (someone the teams haven't caught up with yet)
-  all.forEach((p, i) => {
-    if (teams![p.id] === undefined) out.push({ p, color: PLAYER_COLORS[i % PLAYER_COLORS.length]!, team: undefined });
-  });
-  return out;
-}
+/** The players in the order they came, each with their team when there are teams. */
+const lineUp = (): { p: RoomState["players"][number]; team: Team | undefined }[] => (state?.players ?? []).map((p) => ({ p, team: teams?.[p.id] }));
+/** Everyone's colour is their 团子's (shared/looks.ts), here as on their phone. */
+const colorOf = (id: string) => lookAt(people[id]?.look).color;
 let syncRtt: number | null = null;
 let fatal: Extract<ServerMsg, { t: "fatal" }> | null = null;
 let rejoining = false;
@@ -98,16 +88,17 @@ interface Playing {
   zero: number | null;
   next: number;
   phrase: number;
+  /** its teaching has words for the steps (a song's own moves do), beside the coach */
+  steps: boolean;
 }
-let playing: Playing = { key: "", show: null, run: [], zero: null, next: 0, phrase: 0 };
+let playing: Playing = { key: "", show: null, run: [], zero: null, next: 0, phrase: 0, steps: false };
 /** How many times the beats were planned (the checks: the lead running into the dance plans nothing new). */
 let plans = 0;
-let fireworksUntil = 0;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** Everyone's little dancer along the bottom of the TV (2D: every device draws it), and their pulses. */
-const crowd = new Crowd(reducedMotion);
-/** The stage's lights while a dance plays (coach/lights.ts). */
-const lights = new StageLights(reducedMotion);
+/** The 3D stage: undefined while it's on its way, null when this device can't draw it. */
+let stage: Show3D | null | undefined;
+/** The flat dancers instead of it: the coach, and everybody along the bottom. */
+let flat: { coach: Crowd; crowd: Crowd } | null = null;
 const pulses = new Map<string, { e: number; at: number; hitAt: number; goldAt: number; shown: number; shownAt: number; rated?: { r: number; gold: boolean; at: number }; wrong?: { mask: number; at: number }; streak?: number }>();
 /** When the whole floor last got a beat PERFECT together (page clock), and how near their words must come (ms) */
 let allPerfectAt = -1e9;
@@ -120,8 +111,6 @@ const lives = new Map<string, { p: number[]; at: number }>();
 const LIVE_MS = 700;
 /** The results whose stars were last lit (their key): shown again, they don't light up again. */
 let starsShown = "";
-/** Between one star lighting up and the next (ms) */
-const STAR_GAP_MS = 140;
 /** What the TV keeps of each camera player's dance, for the results' highlight (coach/replay.ts): cleared as a new dance starts. */
 const takes = new Map<string, Take>();
 /** The kept dance's beat (ms): the results have no show playing to ask. */
@@ -131,6 +120,10 @@ const takeOf = (id: string): Take => {
   if (!t) takes.set(id, (t = { frames: [], rated: [] }));
   return t;
 };
+/** Each player's beats so far in this dance, for the stars filling up over their head: how many counted. */
+const tally = new Map<string, number>();
+/** The results' star on the turntable: their best eight beats as their camera saw them, or the song's own moves. */
+let starring: { id: string; clip: Clip | null; why: string; moves: string[] } | null = null;
 /**
  * The gold move just danced (show.ts isGoldBeat): when the speaker played it, who has said how they
  * did on it (their phones' pulses with g) and who got it; the floor's cheer once they've all said.
@@ -144,30 +137,19 @@ const CALM_MS = 700;
 /** The last hit's pop, and how many in a row (each a note higher) */
 let popAt = 0;
 let popStep = 0;
-/** The 3D coach: undefined until first needed, null when this device can't draw it (the coach in words). */
-let coach3d: CoachStage | null | undefined;
-/**
- * The coach between dances (render's lobby-coach, frameLobby): when it was last drawn (page time),
- * when the last dance ended (speaker time: it cheers for a few beats), and whether that cheer's
- * fireworks are still to go off.
- */
-const lobbyCoach = { drawnAt: 0, cheerAt: null as number | null, burst: false };
-
-function coachStage(): CoachStage | null {
-  if (coach3d === undefined) {
-    try {
-      coach3d = canCoach() ? new CoachStage(reducedMotion) : null;
-    } catch {
-      coach3d = null;
-    }
-  }
-  return coach3d;
-}
+let cheer = "";
+/** When the last dance ended (speaker time), for the results' moves to keep a beat. */
+let endedAt = 0;
+/** How many dances this page has seen begin. */
+let danced = 0;
+/** The lobby's beat 0 (speaker time), and when anybody last did anything in it. */
+let lobbyAt = 0;
+let stirredAt = 0;
 
 const app = document.getElementById("app")!;
 
 // ---------- songs: YouTube's player lives outside #app, which the page redraws (an iframe moved or
-// redrawn would load its video again); shown in the top left corner while a song is on
+// redrawn would load its video again); in the top left corner, framed as the stage's own screen
 
 const tube = new Tube();
 const tubeBox = el("div", "tube-box");
@@ -197,9 +179,32 @@ const SETUP_VIDEO = SONGS[0]!.videoId;
 function setupStep(): "sound" | "video" | "done" | "none" {
   if (!sock || fatal) return "none";
   if (!synth.running) return "sound";
-  if (!tube.armed && tube.status !== "bad" && tube.status !== "offline") return "video";
+  if (!tube.armed && !tube.failedLately) return "video";
   return "done";
 }
+
+/** One phone by itself (tv/solo.ts): the song it's about to start, and what this page does for the phone's page over it. */
+let soloSong: string | null = null;
+const forPhone: SoloStage = {
+  wake,
+  need(id) {
+    soloSong = id;
+    songTick();
+    render();
+  },
+  video() {
+    if (!soloSong || !songById(soloSong)) return "none";
+    if (tube.status === "bad" || tube.status === "offline") return tube.status;
+    return tube.armed ? (tube.ready ? "ready" : "loading") : tube.ready ? "tap" : "soon";
+  },
+  demo: () => demoNow(pageClock())?.song ?? null,
+  cover: coverWith,
+  here: phoneHere,
+  chime: () => synth.sparkle(),
+};
+
+/** The song it's about to start, when that has a costume and colours of its own. */
+const soonNow = (): string | null => (soloSong && songById(soloSong) ? soloSong : null);
 
 /** The song the room is on (learning, dancing, or its results), as a show. */
 function currentSong(): { show: Show; song: Song } | null {
@@ -216,11 +221,14 @@ function currentSong(): { show: Show; song: Song } | null {
 function songTick() {
   tube.tick();
   const cur = currentSong();
-  // (setting up on an iPhone or in Safari: a video to tap once, before any song is picked)
-  const setup = !cur && setupStep() === "video" && tapFirst();
-  document.body.classList.toggle("has-tube", setup || !!cur);
-  if (setup) {
-    tube.load(SETUP_VIDEO);
+  // (setting up on an iPhone or in Safari: a video to tap once, before any song is picked. Only in the
+  // lobby: a practice dance has its own tune, and the results their own thing to show)
+  const setup = !SOLO && state?.phase === "lobby" && setupStep() === "video" && tapFirst();
+  // (one phone by itself: the song's video is got ready while its player steps back)
+  const soon = soloSong && (!cur || state?.phase === "results") ? songById(soloSong) : null;
+  document.body.classList.toggle("has-tube", setup || !!cur || !!soon);
+  if (setup || soon) {
+    tube.load(soon ? soon.videoId : SETUP_VIDEO);
     return;
   }
   if (!cur) {
@@ -343,10 +351,11 @@ function wake() {
   if (!awake.held) void awake.on();
   if (!turned && sock) {
     turned = true;
-    sideways();
+    if (!SOLO) sideways();
   }
 }
 for (const type of ["pointerup", "touchend", "click", "keydown"]) document.addEventListener(type, wake, { capture: true, passive: true });
+document.addEventListener("visibilitychange", () => synth.outOfSight(document.hidden));
 
 /**
  * A phone as the stage (mirrored to the TV, the TV shows its screen as it is): sideways and full
@@ -364,7 +373,7 @@ function sideways() {
   else turn();
 }
 
-async function openRoom() {
+async function openRoom(tries = 0): Promise<void> {
   rejoining = false;
   try {
     const res = await fetch("/party/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ speakerAt: pageClock() }) });
@@ -373,8 +382,11 @@ async function openRoom() {
     history.replaceState(null, "", `#${c}`);
     connect(c);
   } catch {
+    // (a moment without a network: asked for again before anyone's told)
+    if (tries < 3) return void setTimeout(() => void openRoom(tries + 1), 700 * 2 ** tries);
     fatal = { t: "fatal", key: "noRoom" };
     render();
+    addEventListener("online", () => location.reload(), { once: true });
   }
 }
 
@@ -385,12 +397,14 @@ function connect(c: string) {
     if (open) for (let i = 0; i < 5; i++) setTimeout(() => sync.ping(), i * 150);
     render();
   });
+  if (SOLO) openPhone(c, forPhone);
 }
 
 function onMsg(m: ServerMsg) {
   switch (m.t) {
     case "state": {
       const before = state?.phase;
+      const was = new Set(state?.players.map((p) => p.id));
       // (a new dance: the last one's takes go)
       if (m.state.phase === "learning" && before !== "learning") takes.clear();
       state = m.state;
@@ -403,33 +417,49 @@ function onMsg(m: ServerMsg) {
       learned = m.learned === true;
       rejoining = false;
       if (state.phase === "ended") leaveForTable();
+      // (a dance begins: the first, or another; from a table the site has counted the first)
+      if (state.phase === "dancing" && (before === "learning" || before === "results") && routine?.routineId !== METRONOME_ID) {
+        if (danced++) track("again", SOLO ? "one" : "tv");
+        else if (!TABLE) track("start", SOLO ? "one" : "tv");
+      }
       // (this page has no buttons: it speaks its host's language)
       if (m.lang && m.lang !== getLang()) setLang(m.lang, false);
       if (state.phase !== "dancing") floor = null;
       if (state.phase === "results" && before === "dancing") {
         synth.fanfare();
-        // the coach between dances cheers with it (fireworks too, when anyone danced)
-        lobbyCoach.cheerAt = pageClock();
-        lobbyCoach.burst = !!results?.players.length;
+        endedAt = pageClock();
+        if (results?.players.length) setTimeout(() => stage?.world.fireworks(4), 500);
       }
-      if (state.phase === "lobby") pulses.clear();
+      if (state.phase === "results") starring = pickStar();
+      if (state.phase === "learning" || (state.phase === "dancing" && before !== "dancing" && before !== "learning")) {
+        tally.clear();
+        starring = null;
+      }
+      if (state.phase === "lobby" && before !== "lobby") {
+        pulses.clear();
+        lobbyAt = pageClock() + 400;
+      }
+      stirredAt = pageClock();
+      // somebody new: a note as they land (without the stage, as they come in)
+      if (before !== undefined && !stage) for (const p of state.players) if (!was.has(p.id)) synth.pop(state.players.length % 5);
       // a song starting (again): its video from its start
       if (routine?.routineId.startsWith("song-") && ((state.phase === "learning" && before !== "learning") || (state.phase === "dancing" && before === "results"))) tube.stop();
       plan();
       if (state.phase === "calibrating" && before !== "calibrating") startCalibration(1);
       if (state.phase !== "calibrating") stopCalibration();
+      if (state.phase === "learning" && before !== "learning") pickedAt = performance.now();
+      stickersFor();
       render();
       return;
     }
     case "floor": {
       const { t: _t, ...f } = m;
       if (floor && f.bursts > floor.bursts) {
-        fireworksUntil = pageClock() + FIREWORKS_MS;
-        coach3d?.burst(pageClock());
+        stage?.world.fireworks(4);
         synth.boom();
       } else if (floor && f.streak > floor.streak && Math.floor(f.streak / 8) > Math.floor(floor.streak / 8)) synth.sparkle();
       floor = f;
-      renderStatus();
+      render();
       return;
     }
     case "pong":
@@ -443,13 +473,13 @@ function onMsg(m: ServerMsg) {
       return;
     case "tap":
       if (cal && !cal.result) cal.taps.push(m.at);
-      renderStatus();
+      render();
       return;
     case "here":
-      heres.set(m.playerId, performance.now() + 1500);
       return;
     case "pulse": {
       const local = performance.now();
+      stirredAt = pageClock();
       const was = pulses.get(m.playerId);
       const hit = m.v === "hit";
       // a verdict on a gold move: counted for the floor's cheer, and the dancer turns gold
@@ -464,6 +494,13 @@ function onMsg(m: ServerMsg) {
       // (their run of beats on the beat, shown beside their word)
       const streak = m.v ? (hit ? (was?.streak ?? 0) + 1 : 0) : (was?.streak ?? 0);
       pulses.set(m.playerId, { e: m.e, at: local, hitAt: hit ? local : (was?.hitAt ?? 0), goldAt: gold ? local : (was?.goldAt ?? 0), shown: was?.shown ?? 0, shownAt: was?.shownAt ?? local, rated, wrong, streak });
+      if (m.v && m.r !== undefined) wordOver(m.playerId, m.r, gold, streak);
+      if (m.v && state?.phase === "dancing" && playing.show) {
+        // (as the results will count them: on easy a beat moved on is a beat danced)
+        const worth = hit ? 1 : m.v === "close" ? (state.difficulty === "easy" ? 1 : 0.5) : 0;
+        if (worth) tally.set(m.playerId, (tally.get(m.playerId) ?? 0) + worth);
+        starsOver(m.playerId);
+      }
       if (m.v === "hit" && m.r === 4) allPerfect(local);
       if (m.v && m.r !== undefined && state?.phase === "dancing" && takes.has(m.playerId)) takeOf(m.playerId).rated.push({ at: local, r: m.r, gold });
       if (hit && local - popAt > 90) {
@@ -506,6 +543,15 @@ function onMsg(m: ServerMsg) {
     default:
       return;
   }
+}
+
+/** From a changle.ca table: once the room is over, back there (a moment later, its end on the screen first). */
+let leaving = false;
+function leaveForTable() {
+  if (!TABLE || leaving) return;
+  leaving = true;
+  const over = code;
+  setTimeout(() => backToTable(over, true), 1500);
 }
 
 // ---------- calibration
@@ -555,7 +601,7 @@ function plan() {
   let next = 0;
   const now = pageClock();
   while (next < run.length && run[next]!.t < now - 5) next++;
-  playing = { key, show, run, zero: show && a && start !== null ? start - a.fromBeat * show.beatMs : null, next, phrase: 0 };
+  playing = { key, show, run, zero: show && a && start !== null ? start - a.fromBeat * show.beatMs : null, next, phrase: 0, steps: run.some((b) => (b.stage === "watch" || b.stage === "follow") && !!b.move && !!moveSteps(b.move)) };
   if (run.length) plans++;
 }
 
@@ -575,8 +621,37 @@ function schedule() {
     p.next++;
   }
 }
+/**
+ * The lobby's music: the pop dance's own tune, softly, a player more in the band as people come in.
+ * It stops as a dance is picked, and when nobody has done anything for a while.
+ */
+const LOBBY_TUNE = tuneFor("pop-medium");
+const LOBBY_MUSIC_MS = 6 * 60_000;
+let lobbyNext = 0;
+let lobbyPlaying = false;
+function lobbyMusic() {
+  // (a phone in somebody's hand stays quiet till they start a song)
+  if (SOLO) return;
+  const now = pageClock();
+  if (!LOBBY_TUNE || state?.phase !== "lobby" || !synth.running || now - stirredAt > LOBBY_MUSIC_MS || document.hidden) {
+    if (lobbyPlaying) synth.softOff();
+    lobbyPlaying = false;
+    return;
+  }
+  if (!lobbyPlaying) {
+    lobbyPlaying = true;
+    lobbyNext = Math.max(0, Math.ceil((now + 30 - lobbyAt) / LOBBY_BEAT_MS));
+  }
+  const level = state.players.length === 0 ? "gentle" : state.players.length < 3 ? "teach" : "full";
+  while (lobbyAt + lobbyNext * LOBBY_BEAT_MS <= now + 150) {
+    const n = lobbyNext++;
+    const t = lobbyAt + n * LOBBY_BEAT_MS;
+    if (t >= now - 5) synth.softly(() => playTuneBeat(synth, LOBBY_TUNE, { t, ms: LOBBY_BEAT_MS, count: (n % 8) + 1, stage: "dance", move: null, danceBeat: n }, null, 0, level));
+  }
+}
 setInterval(() => {
   schedule();
+  lobbyMusic();
   songTick();
 }, 25);
 
@@ -591,546 +666,373 @@ function danceGrid() {
 
 /** The clock readout for the timing checks and field tests: /party/screen?timing */
 const measure = new URLSearchParams(location.search).has("timing");
-const parts: {
-  count?: HTMLElement;
-  clock?: HTMLElement;
-  status?: HTMLElement;
-  players?: HTMLElement;
-  coach?: HTMLElement;
-  stage?: HTMLElement;
-  hint?: HTMLElement;
-  move?: HTMLElement;
-  other?: HTMLElement;
-  how?: HTMLElement;
-  /** the move step by step (the songs' own moves), the count being danced lit up */
-  steps?: HTMLElement;
-  body?: HTMLElement;
-  next?: HTMLElement;
-  /** the floor's cheer for a gold move */
-  gold?: HTMLElement;
-  progress?: HTMLElement;
-  floorBar?: HTMLElement;
-  floorText?: HTMLElement;
-  /** 分两队比赛's bar: each side's words, and Red's share of the track */
-  teamRed?: HTMLElement;
-  teamBlue?: HTMLElement;
-  teamFill?: HTMLElement;
-  /** the coach between dances, below the players (frameLobby) */
-  lobby?: HTMLElement;
-} = {};
-/** What the coach shows, so a frame only touches the page when it changes. */
-let shown = "";
-/** The move (and language) whose steps the coach's words show. */
-let stepsOf = "";
-/** The setup step the page shows (frame() redraws it when it moves on). */
-let setupShown = "";
+const clockBox = measure ? el("div", "measure-clock") : null;
+if (clockBox) document.body.append(clockBox);
+
+/** When a dance was picked (page clock): its name stays in lights a moment. */
+let pickedAt = 0;
+/** A song's intro shows its name this long, unless the dance is nearly on (ms). */
+const TITLE_MS = 5200;
 
 const running = () => !!state && (state.phase === "learning" || state.phase === "dancing") && playing.run.length > 0;
 
-function render() {
-  app.replaceChildren();
-  for (const k of Object.keys(parts) as (keyof typeof parts)[]) parts[k] = undefined;
-  shown = "";
-  stepsOf = "";
-  setupShown = setupStep();
-  app.append(topBar());
-  if (fatal) {
-    const box = el("section", "start");
-    box.append(el("h1", "title", fatal.key === "ended" ? tr("房间已结束", "The room has ended") : tr("开不了房间", "Couldn't open a room")));
-    const again = el("button", "btn big", tr("开新房间", "Open a new room"));
-    again.onclick = () => {
-      history.replaceState(null, "", location.pathname);
-      fatal = null;
-      sock = null;
-      void openRoom().then(render);
-    };
-    box.append(again);
-    app.append(box);
-    return;
-  }
-  const run = running();
-  document.body.classList.toggle("is-run", run);
-  const main = el("main", run ? "screen is-run" : "screen");
-  main.append(joinCard(run));
-  const stage = el("section", "stage");
-  if (run) {
-    const c = coach();
-    stage.append(c);
-    // (a phone as the stage, sideways: the 3D coach's parts laid out around a song's video)
-    if (c.classList.contains("has-3d")) main.classList.add("has-3d");
-  }
-  else {
-    // (setting up: the one tap for the sound, and on an iPhone the one on the video)
-    if (state?.phase === "lobby" || state?.phase === "results") {
-      const ask = setupCard();
-      if (ask) stage.append(ask);
-    }
-    stage.append(el("h2", "phase", phaseTitle()));
-    const sub = phaseText();
-    if (sub) stage.append(el("p", "lead", sub));
-    parts.count = el("div", "count");
-    stage.append(parts.count);
-    if (state?.phase === "results" && results) stage.append(resultsCard(results));
-  }
-  if (run) {
-    // everyone's little dancer, along the bottom
-    const host = el("div", "crowd");
-    stage.append(host);
-    requestAnimationFrame(() => crowd.attach(host));
-  } else {
-    parts.players = el("ul", "players");
-  }
-  parts.status = el("p", "status");
-  stage.append(parts.status);
-  // 分两队比赛: said above the players in the lobby, with the dances each team has won (the results say it themselves)
-  if (parts.players && teams && state?.phase === "lobby") stage.append(el("p", "teams-line", `${tr("分两队比赛", "Team battle")} · ${teamWinsLine(teamWins)}`));
-  if (parts.players) stage.append(parts.players);
-  // between dances: the coach standing by below the players, where there's room for it
-  const lc = !run && (state?.phase === "lobby" || state?.phase === "results") ? lobbyCoachStage() : null;
-  if (lc) {
-    const host = el("div", "coach-3d lobby-coach");
-    host.setAttribute("aria-hidden", "true");
-    host.hidden = true;
-    parts.lobby = host;
-    stage.append(host);
-    // (once it's on the page: its height is the room below the players, and it's drawn at once,
-    // the canvas being cleared as it moves into its new box)
-    requestAnimationFrame(() => {
-      if (parts.lobby !== host) return;
-      fitLobbyCoach(host);
-      lc.attach(host);
-      lobbyCoach.drawnAt = 0;
-      frameLobby(pageClock());
-    });
-  }
-  main.append(stage);
-  app.append(main);
-  app.append(rotatePrompt());
-  if (measure) {
-    parts.clock = el("div", "measure-clock");
-    app.append(parts.clock);
-  }
-  renderStatus();
-  renderTube();
-}
-
-/** A phone as the stage, held upright: turn it sideways (shown only then, party.css's .rotate). */
-function rotatePrompt(): HTMLElement {
-  const box = el("div", "rotate");
-  box.append(el("div", "rotate-phone"));
-  box.append(el("p", "rotate-title", tr("把手机横过来", "Turn the phone sideways")));
-  box.append(el("p", "lead", tr("这台手机是舞台：投屏到电视，横着放，电视上就是满屏的老师和大家的小人。画面没跟着转的话，在控制中心关掉竖屏方向锁定。", "This phone is the stage: mirrored to the TV and turned sideways, the coach and everyone's dancers fill the TV. If the screen doesn't turn, switch off the portrait orientation lock in Control Center.")));
-  box.append(el("p", "lead", tr("它只当舞台，不参与游玩：大家用自己的手机扫码加入。", "It's only the stage, not a player: everyone joins with their own phone.")));
-  if (setupStep() === "sound") box.append(el("p", "lead", tr("横过来以后点一下屏幕，打开声音。", "Then tap the screen to turn the sound on.")));
-  return box;
-}
-
-/** The name, and nothing to press (the language is the host's phone's). */
-function topBar(): HTMLElement {
-  const bar = el("header", "bar");
-  bar.append(el("span", "brand", tr("一起跳", "Dance Along")));
-  // from a changle.ca table: the way back to it (the TV's page there, or the phone's)
-  const back = tableUrl(true);
-  if (back) {
-    const tools = el("span", "bar-tools");
-    const a = el("a", "chip", tr("回到桌子", "Back to the table"));
-    a.href = back;
-    tools.append(a);
-    bar.append(tools);
-  }
-  return bar;
-}
-
-/** From a changle.ca table: once the room is over, back there (a moment later, its end on the screen first). */
-let leaving = false;
-function leaveForTable() {
-  if (!TABLE || leaving) return;
-  leaving = true;
-  const over = code;
-  setTimeout(() => backToTable(over, true), 1500);
-}
-
-/**
- * Setting up, in the lobby: what this device still needs, the one time. The whole page takes the
- * tap for the sound (the card is a button too, for a keyboard); the video's tap is YouTube's own.
- */
-function setupCard(): HTMLElement | null {
-  const step = setupStep();
-  if (step === "sound") {
-    const b = el("button", "btn big setup");
-    b.append(el("span", "setup-title", tr("点一下屏幕，打开声音", "Tap the screen to turn the sound on")));
-    b.append(el("span", "setup-lead", tr("这台设备只当舞台：点这一下就好，之后选歌、开始都在大家自己的手机上。", "This device is only the stage: one tap now, and from then on songs are picked and started on everyone's own phones.")));
-    // (the tap itself is wake()'s, on the whole page)
-    return b;
-  }
-  if (step === "video") {
-    const box = el("section", "setup is-video");
-    box.append(el("p", "setup-title", tr("再点一下左上角的视频", "Now tap the video in the top left")));
-    box.append(el("p", "setup-lead", tr("iPhone、iPad 和 Safari 要在视频上点过一次，歌才能出声。只要这一次。", "iPhones, iPads and Safari play a video's sound only after a tap on it. Just this once.")));
-    return box;
-  }
-  return null;
-}
-
-/** The code and the QR code: big while people join, small while a dance plays (latecomers can still join). */
-function joinCard(small: boolean): HTMLElement {
-  const join = el("section", small ? "join-card small" : "join-card");
-  if (!code) return join;
-  const url = `${location.origin}/party/r/${code}`;
-  join.append(el("div", "code", code));
-  const qr = qrcode(0, "M");
-  qr.addData(url);
-  qr.make();
-  const pic = el("div", "qr");
-  pic.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
-  join.append(pic);
-  join.append(el("p", "hint", tr("手机扫码加入，或打开", "Scan to join, or open")));
-  join.append(el("p", "url", url.replace(/^https?:\/\//, "")));
-  return join;
-}
-
-function phaseTitle(): string {
-  if (!state) return tr("连接中……", "Connecting…");
-  if (routine?.pausedAt !== undefined && (state.phase === "learning" || state.phase === "dancing")) return tr("暂停", "Paused");
-  if (routine?.heldAt !== undefined && state.phase === "dancing") return tr("等视频", "Waiting for the video");
+/** What the TV is showing now. */
+function moodNow(now: number): Mood {
+  if (fatal) return fatal.key === "ended" ? "ended" : "fatal";
+  if (!state) return "connecting";
   switch (state.phase) {
     case "lobby":
-      return state.players.length ? tr("人到齐了，主人在手机上选歌", "When everyone's in, the host picks a song") : tr("等大家扫码加入", "Waiting for people to join");
     case "calibrating":
-      return tr("量电视的延迟：跟着声音点", "Measuring the TV's delay: tap with the sound");
-    case "learning":
-      return tr("准备好，主人点「开始跳」", "Get ready: the host starts the dance");
-    case "dancing":
-      return tr("跳！", "Dance!");
     case "results":
-      return tr("跳完了", "That's the song");
     case "ended":
-      return tr("房间已结束", "The room has ended");
+      return state.phase;
   }
+  if (routine?.pausedAt !== undefined) return "paused";
+  if (routine?.heldAt !== undefined && state.phase === "dancing") return "held";
+  const spot = spotAt(playing.run, now);
+  if (!spot) return playing.run.length && now > playing.run[0]!.t ? "dance" : "title";
+  const b = playing.run[spot.i]!;
+  if (b.stage === "intro") {
+    const left = playing.run.findIndex((x, i) => i > spot.i && x.stage === "countdown") - spot.i;
+    return now - playing.run[0]!.t < TITLE_MS && left > 9 ? "title" : "dance";
+  }
+  return b.stage === "warmup" || b.stage === "watch" || b.stage === "follow" ? "learn" : "dance";
 }
 
-function phaseText(): string {
-  if (!state) return "";
-  if (routine?.pausedAt !== undefined && (state.phase === "learning" || state.phase === "dancing")) return tr("主人点「继续」就接着跳，会先倒回去放一小段。", "When the host taps Carry on, it picks up from here, after a short run-up.");
-  if (routine?.heldAt !== undefined && state.phase === "dancing") {
-    return tube.status === "tap" || tube.status === "ready"
-      ? tr("视频停了：在这台设备上点一下视频，舞跟着接上。", "The video stopped: tap it on this device and the dance picks up with it.")
-      : tr("视频卡住了，大家先停一下；视频一动，舞就从那里接上。", "The video is stuck: everyone hold on. The dance picks up as soon as it plays again.");
+// ---------- the words over the stage (tv/hud.tsx)
+
+const tagsRef = { current: null as HTMLDivElement | null };
+/** What the page last showed: a frame redraws it only when it changes. */
+let shown = "";
+/** The code and the QR (made once a code). */
+let qr = { code: "", svg: "" };
+/** The move whose step-by-step the page shows, as the element words.ts makes. */
+let steps = { of: "", el: null as HTMLElement | null };
+
+const roomUrl = () => `${location.origin}/party/r/${code ?? ""}`;
+function qrOf(): string {
+  if (code && qr.code !== code) {
+    // (least redundancy: nothing smudges a TV, and bigger squares scan from the sofa)
+    const q = qrcode(0, "L");
+    q.addData(roomUrl());
+    q.make();
+    qr = { code, svg: q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }) };
   }
-  if (state.phase === "calibrating") {
-    if (cal?.result && (!cal.result.ok || cal.suspect)) {
-      const why = cal.suspect ? tr("点的和声音对不上", "the taps didn't line up with the sound") : cal.result.reason === "too_few_taps" ? tr("点得太少", "too few taps") : tr("点得太散", "the taps were too spread out");
-      return cal.attempt < CAL_TRIES ? tr(`没成功（${why}），马上再来一次。`, `That didn't work (${why}). Again in a moment.`) : tr(`没成功（${why}）。主人可以跳过，回到大厅再校准一次。`, `That didn't work (${why}). The host can skip it and calibrate again from the lobby.`);
-    }
-    return tr("会响 8 下，主人听到电视里的声音，就在手机的大按钮上点一下。量好了，手机上的拍子和电视里的声音就对得上。", "8 sounds: each time the host hears one from the TV, they tap the big button on their phone. Then the phones' beat matches what the TV plays.");
-  }
-  if (state.phase === "lobby") {
-    const bits = [tr("开始前，每个人身边留出一臂的空间。", "Before you start, give everyone an arm's length of space.")];
-    if (setupStep() === "done") bits.push(tr("这台设备不用再碰：选歌、开始、暂停都在主人的手机上。", "Nothing more to do on this device: the host's phone picks, starts and pauses."));
-    if (calibrated) bits.push(tr(`已校准：电视比这台设备晚 ${state.audioOffsetMs} 毫秒。`, `Calibrated: the TV is ${state.audioOffsetMs} ms behind this device.`));
-    else if (learned) bits.push(tr(`照大家跳的动作对准了：电视比这台设备晚 ${state.audioOffsetMs} 毫秒。`, `Set from how everyone danced: the TV is ${state.audioOffsetMs} ms behind this device.`));
-    return bits.join(" ");
-  }
-  return "";
+  return code ? qr.svg : "";
 }
 
-/**
- * The coach while a dance plays: the 3D coach dancing each move on the beat (coach/), with the words
- * beside it: the stage, the move in both languages and how to do it, the count, what's next. Without
- * a graphics chip for it, the words alone. Filled in every frame.
- */
-function coach(): HTMLElement {
-  const stage3d = coachStage();
-  const box = el("div", stage3d ? "coach has-3d" : "coach");
-  const r = playing.show?.routine;
-  const song = playing.show?.song;
-  const top = el("div", "coach-top");
-  top.append(el("p", "coach-dance", song ? `${songTitle(song)} · ${songArtist(song)}` : r ? `${routineName(r)} · ${difficultyName(r.difficulty)}` : tr("120 拍节拍器", "120 BPM metronome")));
-  // (shown on a phone as the stage, where the code and QR beside the coach don't fit)
-  if (code) top.append(el("p", "coach-room", `${tr("房间", "Room")} ${code}`));
-  parts.progress = el("p", "coach-progress");
-  top.append(parts.progress);
-  // the words beside the count (or beside the 3D coach): the whole coach fits a TV without scrolling
-  const main = el("div", "coach-main");
-  const words = el("div", "coach-words");
-  parts.stage = el("h2", "phase");
-  parts.hint = el("p", "lead");
-  parts.move = el("p", "coach-move");
-  parts.other = el("p", "coach-other");
-  parts.how = el("p", "coach-how");
-  parts.steps = el("div", "coach-steps-slot");
-  parts.body = el("p", "coach-body");
-  parts.count = el("div", "count");
-  parts.next = el("p", "coach-next");
-  parts.gold = el("span", "coach-gold");
-  parts.gold.setAttribute("aria-live", "polite");
-  if (stage3d) {
-    const host = el("div", "coach-3d");
-    words.append(parts.stage, parts.hint, parts.move, parts.other, parts.how, parts.steps, parts.body);
-    const side = el("div", "coach-side");
-    side.append(words, parts.count, parts.next);
-    main.append(host, side);
-    // (after the box is on the page: the canvas takes the host's size)
-    requestAnimationFrame(() => stage3d.attach(host));
-  } else {
-    words.append(parts.stage, parts.hint, parts.move, parts.other, parts.how, parts.steps, parts.body);
-    main.append(words, parts.count);
-  }
-  const fl = el("div", "floor");
-  // 分两队比赛: the two teams' scores so far, pulling against each other (not for the metronome: a timing test)
-  if (teams && routine?.routineId !== METRONOME_ID) {
-    const tb = el("div", "team-bar");
-    parts.teamRed = el("span", "team-bar-side t0");
-    parts.teamBlue = el("span", "team-bar-side t1");
-    parts.teamFill = el("i");
-    const track = el("div", "team-bar-track");
-    track.append(parts.teamFill);
-    tb.append(parts.teamRed, track, parts.teamBlue);
-    fl.append(tb);
-  }
-  parts.floorBar = el("div", "floor-bar");
-  parts.floorBar.append(el("i"));
-  parts.floorText = el("span", "floor-text");
-  // (the floor's cheer for a gold move beside its combo: in view on every screen)
-  const line = el("div", "floor-line");
-  line.append(parts.floorText, parts.gold);
-  fl.append(parts.floorBar, line);
-  if (stage3d) box.append(top, main, fl);
-  else box.append(top, main, parts.next, fl);
-  return box;
+function whole(r: Show): string {
+  return `${difficultyName(r.difficulty)} · ${showMinutes(r)}`;
 }
 
-function resultsCard(r: Results): HTMLElement {
-  const box = el("div", "results");
-  const name = (id: string | null) => (id ? (r.players.find((p) => p.id === id)?.name ?? "") : "");
-  const dn = danceName(r.routineId);
-  if (dn) box.append(el("p", "coach-dance", `${dn} · ${difficultyName(r.difficulty)}`));
-  // every few dances: have some water, or a rest
-  if (r.remind) box.append(remindBox(r.remind));
-  // 分两队比赛: who won this dance, the two scores, and the dances each has won
-  if (r.teams && r.players.length) {
-    const t = r.teams;
-    const card = el("div", `team-result${t.winner !== null ? ` t${t.winner}` : ""}`);
-    card.append(el("p", "team-result-title", teamOutcome(t)));
-    const sc = el("p", "team-result-score");
-    sc.append(el("span", "t0", `${teamName(0)} ${teamPoints(t.scores[0])}`), el("span", "team-result-vs", ":"), el("span", "t1", `${teamPoints(t.scores[1])} ${teamName(1)}`));
-    card.append(sc);
-    card.append(el("p", "team-result-why", `${teamWhy(t)} · ${tr("到现在", "So far")} ${teamWinsLine(t.wins)}`));
-    box.append(card);
-  }
-  if (!r.players.length) {
-    box.append(el("p", "lead", tr("这一首没有人跟着动手机。下一首拿着手机跳，或者开摄像头跳，就能上榜。", "No phone moved this time. Dance with your phone in hand, or with its camera on, to get on the board.")));
-    return box;
-  }
-  const awards = el("ul", "awards");
-  for (const k of ["steady", "hype", "effort"] as const) {
-    const who = name(r.awards[k]);
-    if (!who) continue;
-    const li = el("li", "award");
-    li.append(el("span", "award-name", awardName(k)), el("span", "award-who", who), el("span", "award-why", awardWhy(k)));
-    awards.append(li);
-  }
-  box.append(awards);
-  const bits = [tr(`全场一起动了 ${r.together}%`, `Together: ${r.together}% of the beats`), tr(`最长连击 ${r.bestStreak} 拍`, `Best streak: ${r.bestStreak} beats`)];
-  if (r.bursts) bits.push(tr(`放了 ${r.bursts} 次烟花`, `${r.bursts}× fireworks`));
-  box.append(el("p", "lead", bits.join(" · ")));
-  // the gold moves each one got (when anyone did)
-  if (r.golds && r.players.some((p) => p.gold)) box.append(el("p", "results-gold", `${tr(`金色动作（共 ${r.golds} 个）：`, `Gold moves (${r.golds}): `)}${r.players.map((p) => `${p.name} ${p.gold}`).join(" · ")}`));
-  // everyone's stars, lit a star at a time as the results come (shared/stars.ts): on easy in the
-  // order they came and without scores (no ranking), on medium and hard best first, with the score
-  const ranked = r.difficulty !== "easy";
-  const key = `${r.routineId}:${r.together}:${r.bestStreak}:${r.players.map((p) => `${p.id}=${p.participation}`).join(",")}`;
-  const fresh = key !== starsShown && !reducedMotion;
-  starsShown = key;
-  const list = el("ol", `stars${ranked ? " is-ranked" : ""}${fresh ? "" : " is-seen"}`);
-  let step = 0;
-  // (分两队比赛, unranked: Red's dancers together, then Blue's)
-  const side = (id: string) => r.teams?.of[id] ?? 2;
-  for (const p of ranked ? [...r.players].sort((a, b) => b.participation - a.participation) : r.teams ? [...r.players].sort((a, b) => side(a.id) - side(b.id)) : r.players) {
-    const { stars, superstar } = starsOf(p.participation);
-    const li = el("li", "star-row");
-    const marks = el("span", "star-marks");
-    marks.setAttribute("role", "img");
-    marks.setAttribute("aria-label", tr(`${stars} 颗星`, `${stars} of 5 stars`));
-    for (let k = 0; k < 5; k++) {
-      const on = k < stars;
-      const star = el("span", on ? "star is-on" : "star", "★");
-      star.setAttribute("aria-hidden", "true");
-      if (on) {
-        star.style.setProperty("--d", `${step * STAR_GAP_MS}ms`);
-        if (fresh) setTimeout(() => synth.pop(k), step * STAR_GAP_MS + 200);
-        step++;
-      }
-      marks.append(star);
-    }
-    const who = el("span", "star-name", p.name);
-    const mine = r.teams?.of[p.id];
-    if (mine !== undefined) who.classList.add(`t${mine}`);
-    li.append(who, marks);
-    if (ranked) li.append(el("span", "star-score", String(p.participation)));
-    if (superstar) {
-      const badge = el("span", "star-badge", tr("超级巨星", "SUPERSTAR"));
-      badge.style.setProperty("--d", `${step * STAR_GAP_MS}ms`);
-      if (fresh) setTimeout(() => synth.boom(0.3), step * STAR_GAP_MS + 200);
-      li.append(badge);
-    }
-    list.append(li);
-  }
-  // the best eight beats danced with a camera, played back as they were danced (coach/replay.ts)
-  const clip = bestClip(takes, takeBeatMs);
-  const star = clip && r.players.find((p) => p.id === clip.id);
-  if (clip && star) {
-    const hl = el("div", "highlight");
-    const cv = document.createElement("canvas");
-    cv.className = "highlight-canvas";
-    hl.append(el("p", "highlight-title", highlightText(star.name, clip.perfect, clip.beats)), cv);
-    // (side by side with the stars)
-    const pair = el("div", "results-pair");
-    pair.append(list, hl);
-    box.append(pair);
-    const i = state?.players.findIndex((p) => p.id === clip.id) ?? 0;
-    requestAnimationFrame(() => playClip(cv, clip, PLAYER_COLORS[Math.max(0, i) % PLAYER_COLORS.length]!, ratingWords(), RATED, reducedMotion));
-  }
-  if (!list.parentElement) box.append(list);
-  return box;
+/** The dance the room is on, for its name in lights. */
+function dance(): HudView["song"] {
+  if (!routine) return null;
+  const sh = buildShow(routine.routineId, routine.mode);
+  if (!sh) return null;
+  if (sh.song) return { id: sh.song.id, title: songTitle(sh.song), artist: songArtist(sh.song), about: whole(sh) };
+  if (sh.routine) return { id: sh.routine.id, title: routineName(sh.routine), artist: tr("练习舞", "Practice dance"), about: whole(sh) };
+  return { id: sh.id, title: tr("120 拍节拍器", "120 BPM metronome"), artist: "", about: "" };
 }
 
-function renderStatus() {
-  if (parts.status) {
-    const bits: string[] = [];
-    if (state?.phase === "calibrating" && cal) bits.push(tr(`收到 ${cal.taps.length} / ${CAL_CLICKS} 下`, `${cal.taps.length} / ${CAL_CLICKS} taps`));
-    // (in the lobby the setup card asks for it)
-    if (!synth.running && state?.phase !== "lobby" && state?.phase !== "results") bits.push(tr("声音没开：点一下页面", "Sound is off: tap the page"));
-    if (!awake.held && state?.phase === "lobby") bits.push(tr("这台设备可能会自己黑屏：在它的设置里把自动锁屏关掉", "This device may turn its screen off: switch off auto-lock in its settings"));
-    if (sock && !sock.isOpen) bits.push(tr("连接断了，正在重连", "Connection lost, reconnecting"));
-    parts.status.textContent = bits.join(" · ");
-  }
-  if (parts.players && state) {
-    const now = performance.now();
-    const levels = state.phase === "dancing" ? (floor?.levels ?? {}) : {};
-    // 分两队比赛: each team's name before its dancers
-    const tag = (t: Team) => el("li", `team-tag t${t}`, teamName(t));
-    let at: Team | undefined;
-    parts.players.replaceChildren(
-      ...lineUp().flatMap(({ p, team }) => {
-        const li = el("li", `${(heres.get(p.id) ?? 0) > now ? "player here" : "player"}${team !== undefined ? ` t${team}` : ""}`, p.name);
-        if (p.isHost) li.append(el("span", "host", tr("主人", "host")));
-        if (adrift(p.id)) li.append(el("span", "adrift", tr("点一下手机", "tap your phone")));
-        const lv = levels[p.id];
-        if (lv !== undefined) {
-          const meter = el("span", lv >= 0.75 ? "meter is-hot" : "meter");
-          const fill = el("i");
-          fill.style.width = `${Math.round(lv * 100)}%`;
-          meter.append(fill);
-          li.append(meter);
-        }
-        if (team === undefined || team === at) return [li];
-        at = team;
-        return [tag(team), li];
-      }),
-    );
-  }
-  if (parts.teamRed && parts.teamBlue && parts.teamFill) {
-    const [a, b] = floor?.teams ?? [null, null];
-    parts.teamRed.textContent = `${teamName(0)} ${a === null ? "–" : Math.round(a)}`;
-    parts.teamBlue.textContent = `${b === null ? "–" : Math.round(b)} ${teamName(1)}`;
-    // Red's share of the two: level in the middle (and before anyone has a score)
-    const share = a === null || b === null || a + b <= 0 ? 0.5 : Math.min(0.9, Math.max(0.1, 0.5 + (a - b) / 40));
-    parts.teamFill.style.width = `${(share * 100).toFixed(1)}%`;
-  }
-  if (parts.floorBar && parts.floorText) {
-    const f = floor;
-    const fill = parts.floorBar.firstElementChild as HTMLElement | null;
-    const share = f && f.streak ? (f.streak % COMBO_FULL === 0 ? 1 : (f.streak % COMBO_FULL) / COMBO_FULL) : 0;
-    if (fill) fill.style.width = `${Math.round(share * 100)}%`;
-    parts.floorText.textContent = f && f.dancers ? tr(`全场连击 ${f.streak} · ${f.dancers} 人在跳`, `Floor streak ${f.streak} · ${f.dancers} dancing`) : tr("拿着手机跳，或者开摄像头跳：全场一起涨连击", "Dance with your phone, or with its camera on: the whole floor builds the streak");
-  }
-}
-
-/** The coach's words for this moment (when they change: once a beat). */
-function frameCoach(now: number) {
+function hudView(now: number): HudView {
+  const mood = moodNow(now);
+  const st = state;
   const p = playing;
-  const show = p.show;
-  if (!show || !parts.stage) return;
-  const spot = spotAt(p.run, now);
+  const spot = running() ? spotAt(p.run, now) : null;
   const b = spot ? p.run[spot.i]! : null;
   const nx = spot ? nextChange(p.run, spot.i, spot.frac) : null;
-  const preview = nx && nx.beats <= PREVIEW_BEATS ? nx.beat : null;
-  const metronome = show.kind === "metronome";
-  const into = b?.stage === "dance" && p.zero !== null ? Math.min(show.danceMs, Math.max(0, now - p.zero)) : null;
-  const key = `${spot?.i ?? -1}|${preview ? `${preview.stage}${preview.move?.id}` : ""}|${getLang()}|${into === null ? "" : Math.floor(into / 1000)}`;
-  if (key === shown) return;
-  shown = key;
-  document.body.classList.toggle("fireworks", now < fireworksUntil);
-  if (!b) {
-    // before the first beat, or after the last
-    parts.stage.textContent = p.run.length && now < p.run[0]!.t ? tr("马上开始", "Starting in a moment") : tr("跳完了", "That's the song");
-    parts.hint!.textContent = "";
-    parts.move!.textContent = parts.other!.textContent = parts.how!.textContent = parts.body!.textContent = parts.count!.textContent = parts.next!.textContent = parts.progress!.textContent = "";
-    parts.steps?.replaceChildren();
-    stepsOf = "";
-    return;
-  }
-  parts.stage.textContent = stageName(b.stage);
-  parts.hint!.textContent = stageHint(b.stage, metronome);
-  parts.move!.textContent = b.move ? moveName(b.move) : metronome && b.stage !== "countdown" ? tr("跟着拍子", "With the beat") : "";
-  parts.other!.textContent = b.move ? moveOther(b.move) : "";
-  // a song's own move: step by step, the count being danced lit up (the one line above it is the gist)
-  const steps = b.move ? `${b.move.id}|${getLang()}` : "";
-  if (steps !== stepsOf && parts.steps) {
-    stepsOf = steps;
-    const list = b.move ? stepsList(b.move) : null;
-    parts.steps.replaceChildren(...(list ? [list] : []));
-  }
-  litCount(parts.steps, b.count);
-  parts.how!.textContent = b.move ? moveHow(b.move) : "";
-  parts.body!.textContent = b.move ? bodyHint(b.move) : "";
-  parts.count!.textContent = String(b.count);
-  parts.count!.classList.toggle("is-gold", !!b.gold);
-  const g = goldIn(p.run, spot!.i, 4);
-  // (on the gold move itself, only that)
-  parts.next!.textContent = [g === null ? "" : goldAheadText(g), preview && g !== 0 ? `${tr("接下来：", "Next: ")}${preview.move ? moveName(preview.move) : stageName(preview.stage)}${preview.stage !== b.stage && preview.move ? ` · ${stageName(preview.stage)}` : ""}` : ""].filter(Boolean).join(" · ");
-  parts.next!.classList.toggle("is-gold", g !== null);
-  parts.progress!.textContent = into === null ? "" : `${clockOf(into)} / ${clockOf(show.danceMs)}`;
+  const into = b?.stage === "dance" && p.zero !== null && p.show ? Math.min(p.show.danceMs, Math.max(0, now - p.zero)) : null;
+  const g = spot && b?.stage === "dance" ? goldIn(p.run, spot.i, 3) : null;
+  const demo = demoNow(now);
+  const shows = demo?.song ? songById(demo.song) : null;
+  const move = b?.move ?? null;
+  const of = move ? `${move.id}|${getLang()}` : "";
+  if (mood === "learn" && steps.of !== of) steps = { of, el: move ? stepsList(move) : null };
+  litCount(steps.el, b?.count ?? 0);
+  const kind = b?.stage === "watch" ? "watch" : b?.stage === "follow" ? "follow" : b?.stage === "warmup" ? "warmup" : "other";
+  // (in a lesson, the same move once more isn't news)
+  const next = nx && nx.beat.move && !(mood === "learn" && nx.beat.move.id === move?.id) ? nx.beat : null;
+  // (in the intro: the first move of the dance, as what's coming)
+  const lead = b && !b.move && (b.stage === "intro" || b.stage === "countdown") ? p.run.find((x) => x.danceBeat === 0) : null;
+  const r = st?.phase === "results" ? results : null;
+  return {
+    mood,
+    code,
+    url: roomUrl().replace(/^https?:\/\//, ""),
+    qr: qrOf(),
+    setup: mood === "lobby" || mood === "title" || mood === "connecting" ? setupStep() : synth.running ? "done" : "sound",
+    players: lineUp().map(({ p: pl, team }) => ({ id: pl.id, name: pl.name, color: colorOf(pl.id), isHost: pl.isHost, adrift: adrift(pl.id), ...(people[pl.id]?.want ? { want: people[pl.id]!.want! } : {}), ...(team !== undefined ? { team } : {}) })),
+    teams: teams ? teamWins : null,
+    demo: shows ? { id: shows.id, title: songTitle(shows), artist: songArtist(shows) } : null,
+    note: noteNow(mood),
+    song: dance(),
+    through: into === null || !p.show ? null : into / p.show.danceMs,
+    clock: into === null || !p.show ? "" : left(p.show.danceMs - into),
+    stage: b ? { name: stageName(b.stage), hint: stageHint(b.stage, p.show?.kind === "metronome"), kind } : null,
+    card: move ? { key: `${move.id}@${spot!.i - (b!.count - 1)}`, name: moveName(move), other: moveOther(move), move: move.id, count: b!.count, gold: !!b!.gold } : null,
+    next: next?.move ? { key: `${next.move.id}@${next.t}`, name: moveName(next.move), move: next.move.id, beats: nx!.beats } : lead?.move && spot ? { key: `${lead.move.id}@first`, name: moveName(lead.move), move: lead.move.id, beats: (lead.t - now) / (p.show?.beatMs ?? 500) } : null,
+    steps: mood === "learn" ? steps.el : null,
+    countdown: b?.stage === "countdown" ? b.count : b?.danceBeat === 0 ? 0 : null,
+    goldIn: g,
+    cheer,
+    streak: floor?.streak ?? 0,
+    dancers: floor?.dancers ?? 0,
+    pull: teams && routine?.routineId !== METRONOME_ID && running() ? (floor?.teams ?? [null, null]) : null,
+    calibrate: mood === "calibrating" ? { got: cal?.taps.length ?? 0, of: CAL_CLICKS, text: calText() } : null,
+    held: mood === "held" ? { title: tr("等视频", "Waiting for the video"), text: tube.status === "tap" || tube.status === "ready" ? tr("视频停了：在这台设备上点一下视频，舞跟着接上。", "The video stopped: tap it on this device and the dance picks up with it.") : tr("视频卡住了，大家先歇一下；视频一动，舞就从那里接上。", "The video is stuck: take a breath. The dance picks up as soon as it plays again.") } : null,
+    results: r,
+    star: r && starring ? { id: starring.id, name: r.players.find((x) => x.id === starring!.id)?.name ?? "", why: starring.why } : null,
+    remind: r?.remind ? remindWords(r.remind) : null,
+    back: tableUrl(true),
+    flat: stage === null,
+    solo: SOLO,
+  };
 }
 
-/** The 3D coach's first frames, timed: too slow on this device, and it gives way to the words. */
-const watch3d = { gaps: [] as number[], last: 0 };
-const WATCH_FRAMES = 90;
-const SLOW_FRAME_MS = 50;
+/** What the coach is showing in the lobby: songs in their costumes, those asked for first (tv/demo.ts). Null outside it. */
+function demoNow(now: number): Demo | null {
+  if (state?.phase !== "lobby" || reducedMotion) return null;
+  return demoAt(now - lobbyAt, demoOrder(festiveSeason(new Date().getMonth()), wantedNow()));
+}
 
-/** The 3D coach this frame: the move on the beat the speaker plays now, or standing by. */
-function frame3d(now: number) {
-  const c = coach3d;
-  if (!c) return;
-  if (watch3d.gaps.length < WATCH_FRAMES && !anyGl()) {
-    const t = performance.now();
-    if (watch3d.last && t - watch3d.last < 1000) watch3d.gaps.push(t - watch3d.last);
-    watch3d.last = t;
-    if (watch3d.gaps.length === WATCH_FRAMES) {
-      const mid = [...watch3d.gaps].sort((a, b) => a - b)[WATCH_FRAMES >> 1]!;
-      if (mid > SLOW_FRAME_MS) {
-        c.dispose();
-        coach3d = null;
-        render();
-        return;
-      }
+/** The songs asked for on the phones, the most wanted first. */
+function wantedNow(): string[] {
+  const n = new Map<string, number>();
+  for (const pl of state?.players ?? []) {
+    const w = people[pl.id]?.want;
+    if (w) n.set(w, (n.get(w) ?? 0) + 1);
+  }
+  return [...n].sort((x, y) => y[1] - x[1]).map(([id]) => id);
+}
+
+/** The time left in the song, as m:ss. */
+const left = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms / 1000) % 60)).padStart(2, "0")}`;
+
+/** The small line in the lobby or under a song's name: what's going on behind the scenes, when that's worth a line. */
+function noteNow(mood: Mood): string {
+  const bits: string[] = [];
+  if (sock && !sock.isOpen) bits.push(tr("连接断了，正在重连", "Connection lost, reconnecting"));
+  if (mood === "title" && currentSong() && (tube.status === "loading" || tube.status === "buffering")) bits.push(tr("正在准备歌……", "Getting the song ready…"));
+  if (mood === "lobby") {
+    if (!awake.held && setupStep() === "done") bits.push(tr("这台设备可能会自己黑屏：在它的设置里把自动锁屏关掉", "This device may turn its screen off: switch off auto-lock in its settings"));
+    else if (calibrated) bits.push(tr(`已校准：电视晚 ${state!.audioOffsetMs} 毫秒`, `Calibrated: the TV is ${state!.audioOffsetMs} ms behind`));
+    else if (learned) bits.push(tr("照大家上一首跳的，拍子已经对准了", "The beat is set from how everyone danced last time"));
+  }
+  return bits.join(" · ");
+}
+
+function calText(): string {
+  if (cal?.result && (!cal.result.ok || cal.suspect)) {
+    const why = cal.suspect ? tr("点的和声音对不上", "the taps didn't line up with the sound") : cal.result.reason === "too_few_taps" ? tr("点得太少", "too few taps") : tr("点得太散", "the taps were too spread out");
+    return cal.attempt < CAL_TRIES ? tr(`没成功（${why}），马上再来一次。`, `That didn't work (${why}). Again in a moment.`) : tr(`没成功（${why}）。主人可以跳过，回到大厅再校准一次。`, `That didn't work (${why}). The host can skip it and calibrate again from the lobby.`);
+  }
+  return tr("会响 8 下。主人每听到电视响一声，就点一下手机上的大按钮。", "8 sounds. Each time the host hears one from the TV, they tap the big button on their phone.");
+}
+
+let lightOf = "";
+function render() {
+  if (SOLO && fatal) bootOff();
+  const v = hudView(pageClock());
+  shown = keyOf(v);
+  const song = state?.phase === "lobby" ? (soloSong ? soonNow() : (v.demo?.id ?? null)) : (currentSong()?.song.id ?? null);
+  // the page's colours: the song's
+  const t = themeOf(song);
+  const light = `${t.a}|${t.b}|${t.neon}`;
+  if (light !== lightOf) {
+    lightOf = light;
+    for (const [k, c] of [["--a", t.a], ["--b", t.b], ["--n", t.neon]] as const) document.documentElement.style.setProperty(k, c);
+  }
+  const key = v.results ? `${v.results.routineId}:${v.results.together}:${v.results.bestStreak}:${v.results.players.map((p) => `${p.id}=${p.participation}`).join(",")}` : "";
+  const fresh = !!key && key !== starsShown && !reducedMotion;
+  if (key && key !== starsShown) {
+    starsShown = key;
+    if (fresh) starSounds(v.results!);
+  }
+  document.body.dataset.mood = v.mood;
+  document.body.classList.toggle("is-run", v.mood === "dance" || v.mood === "learn");
+  document.body.classList.toggle("is-flat", stage === null);
+  paint(h(Hud, { v, from: stage?.stickers ?? null, fresh: fresh || freshUntil > performance.now(), tagsRef }), app);
+  if (fresh) freshUntil = performance.now() + 6000;
+  for (const p of state?.players ?? []) starsOver(p.id);
+  renderTube();
+}
+let freshUntil = 0;
+
+/** What a frame looks at to know the page must be drawn again. */
+function keyOf(v: HudView): string {
+  return [v.mood, v.code, v.setup, v.card?.key, v.card?.count, v.next?.key, v.next && v.next.beats <= 4 ? Math.ceil(v.next.beats) : "", v.stage?.name, v.countdown, v.goldIn, v.clock, v.cheer, v.streak, v.note, v.players.length, getLang(), v.calibrate?.got, v.demo?.id].join("|");
+}
+
+/** The stars' sounds as they light up, a star at a time (hud.tsx's Stars, the same timing). */
+function starSounds(r: Results) {
+  r.players.slice(0, 9).forEach((p, i) => {
+    const { stars, superstar } = starsOf(p.participation);
+    for (let k = 0; k < stars; k++) setTimeout(() => synth.pop(k), (0.5 + i * 0.18 + k * 0.13) * 1000 + 160);
+    if (superstar) setTimeout(() => synth.boom(0.25), (0.5 + i * 0.18 + stars * 0.13) * 1000 + 160);
+  });
+}
+
+/** The word over a player for the beat just judged: it pops up, and goes by itself. */
+function wordOver(id: string, r: number, gold: boolean, streak: number) {
+  const tag = SOLO ? app.querySelector<HTMLElement>(".solo-word") : tagsRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] .tag-word`);
+  if (!tag) return;
+  const words = ratingWords();
+  const w = el("b", `word ${gold ? "is-gold" : `r${r}`}`, gold ? words[5]! : words[r]!);
+  if (r >= 2 && streak >= 5) w.append(el("i", "", `×${streak}`));
+  w.addEventListener("animationend", () => w.remove(), { once: true });
+  tag.replaceChildren(w);
+}
+
+/** The stars filling up over a player as the dance goes on (as the results will count them). */
+function starsOver(id: string) {
+  const bar = SOLO ? app.querySelector<HTMLElement>(".solo-stars > i") : tagsRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] .tag-stars > i`);
+  const total = playing.show?.dance.length;
+  if (!bar || !total) return;
+  const score = (100 * (tally.get(id) ?? 0)) / total;
+  // (even steps between the stars, whatever score each takes)
+  const { stars } = starsOf(score);
+  const at = [0, 15, 35, 55, 75, 90];
+  const part = stars >= 5 ? 0 : (score - at[stars]!) / (at[stars + 1]! - at[stars]!);
+  bar.style.width = `${Math.min(100, (stars + Math.max(0, part)) * 20).toFixed(1)}%`;
+}
+
+// ---------- the results' star
+
+/** Who takes the turntable at the end: the best eight beats a camera saw, or whoever had the longest run; and the moves they show. */
+function pickStar(): typeof starring {
+  const r = results;
+  if (!r?.players.length) return null;
+  const show = buildShow(r.routineId, "dance");
+  const count = new Map<string, number>();
+  for (const b of show?.dance ?? []) if (b.move) count.set(b.move.id, (count.get(b.move.id) ?? 0) + 1);
+  const moves = [...count].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => id);
+  const clip = bestClip(takes, takeBeatMs);
+  if (clip && r.players.some((p) => p.id === clip.id)) return { id: clip.id, clip, moves, why: clip.perfect >= clip.beats ? tr(`本场高光：连续 ${clip.beats} 拍完美`, `Highlight: ${clip.beats} PERFECT beats in a row`) : tr(`本场高光：${clip.beats} 拍里 ${clip.perfect} 拍完美`, `Highlight: ${clip.perfect} of ${clip.beats} beats PERFECT`) };
+  const k = (["hype", "effort", "steady"] as const).find((a) => r.awards[a]);
+  const id = k ? r.awards[k]! : r.players[0]!.id;
+  return { id, clip: null, moves, why: k ? tr(`今晚${awardName(k)}`, `Tonight's ${awardName(k).toLowerCase()}`) : tr("今晚的明星", "Tonight's star") };
+}
+
+/** The song's moves, drawn as stickers while it gets ready. */
+function stickersFor() {
+  if (!stage || !routine) return;
+  const sh = buildShow(routine.routineId, routine.mode);
+  if (!sh || sh.kind === "metronome") return;
+  const order: string[] = [];
+  for (const b of [...sh.lead, ...sh.dance, ...sh.tail]) if (b.move && !order.includes(b.move.id)) order.push(b.move.id);
+  stage.stickers.want(sh.song?.id ?? null, order.length ? order : sh.song ? songMoves(sh.song) : []);
+}
+
+// ---------- each frame
+
+/** Everybody as the stage draws them. */
+const QUIET_MS = 5000;
+function playersNow(local: number, now: number): PlayerNow[] {
+  const dancedFor = state?.phase === "dancing" && playing.zero !== null ? now - playing.zero : 0;
+  return lineUp().map(({ p: pl, team }) => {
+    const pu = pulses.get(pl.id);
+    // up at once, down slowly
+    if (pu) {
+      // (a phone lying still stops sending: what it last said fades)
+      const e = local - pu.at > 900 ? 0 : pu.e;
+      pu.shown = Math.max(e, pu.shown * Math.exp(-Math.max(0, local - pu.shownAt) / CALM_MS));
+      pu.shownAt = local;
     }
-  }
+    const live = lives.get(pl.id);
+    const clip = state?.phase === "results" && starring?.id === pl.id ? starring.clip : null;
+    return {
+      id: pl.id,
+      name: pl.name,
+      look: people[pl.id]?.look ?? 0,
+      ...(team !== undefined ? { team } : {}),
+      e: pu?.shown ?? 0,
+      // (nodding off: the dance has been on a while and their phone lies still)
+      quiet: dancedFor > QUIET_MS && local - Math.max(pu?.at ?? -1e9, live?.at ?? -1e9) > QUIET_MS,
+      fan: adrift(pl.id),
+      hitAt: pu?.hitAt ?? 0,
+      goldAt: pu?.goldAt ?? 0,
+      rating: pu?.rated?.r ?? null,
+      ...(clip ? { live: clipAt(clip, now) } : live && local - live.at < LIVE_MS ? { live: live.p } : {}),
+      ...(pu?.wrong ? { wrong: pu.wrong } : {}),
+    };
+  });
+}
+
+/** The highlight's joints now: its eight beats round and round, a breath between. */
+function clipAt(c: Clip, now: number): number[] {
+  const span = c.to - c.from;
+  const t = c.from + Math.min(span, (now - endedAt) % (span + 700));
+  let i = c.frames.findIndex((f) => f.at > t);
+  if (i < 0) i = c.frames.length;
+  return c.frames[Math.max(0, i - 1)]!.p;
+}
+
+/** How much of the width the words and the video take each side (tv.css's sizes): the coach stands clear of them. */
+function sidesNow(mood: Mood): [number, number] {
+  const w = innerWidth;
+  const u = Math.min(w / 1920, innerHeight / 1080);
+  // (one device by itself: upright, everything is over or under the coach; on its side, the phone's page is the column on the right)
+  if (SOLO && innerHeight > w) return [0, 0];
+  if (SOLO && over.how === "full") return [0, columnShare()];
+  if (SOLO && over.how === "under") return [0, underShare()];
+  if (mood === "lobby" || mood === "connecting") return [0, (584 * u) / w];
+  // (many dancers: a list of them down the left)
+  if (mood === "results") return [(results?.players.length ?? 0) > 9 ? (568 * u) / w : 0, 0];
+  const video = document.body.classList.contains("has-tube");
+  return [video || (mood === "learn" && playing.steps) ? (48 * u + Math.max(470 * u, video ? 356 : 0)) / w : 0, mood === "title" ? 0 : (568 * u) / w];
+}
+
+const SCENES: Record<Mood, Scene> = { lobby: "lobby", connecting: "lobby", fatal: "lobby", ended: "lobby", calibrating: "still", title: "title", learn: "learn", dance: "dance", paused: "still", held: "still", results: "results" };
+
+function momentNow(now: number, local: number): Moment {
+  const mood = moodNow(now);
   const p = playing;
-  // dressed for the song (its outfit, how big, its faces); itself for the library's dances
-  c.dress(p.show?.song?.id ?? null);
-  const spot = spotAt(p.run, now);
+  const spot = running() ? spotAt(p.run, now) : null;
   const f = floor;
-  const hype = f && f.streak ? (f.streak % COMBO_FULL) / COMBO_FULL : 0;
-  if (!spot) {
-    c.frame({ doing: { kind: "idle" }, p: 0, beat: 0, now, glow: { hands: 0, feet: 0 }, hype: 0 });
-    return;
+  const song = state?.phase === "lobby" || state?.phase === "calibrating" ? null : (currentSong()?.song.id ?? null);
+  const lesson = playing.steps && (mood === "learn" || mood === "title");
+  const base = { scene: mood === "learn" && !lesson ? ("dance" as const) : SCENES[mood], lesson, song, players: SOLO && mood !== "results" ? [] : playersNow(local, now), star: null as string | null, sides: sidesNow(mood), heights: SOLO ? heightTaken(mood === "results" ? "results" : mood === "lobby" || mood === "connecting" || mood === "calibrating" || mood === "ended" ? "lobby" : "run", mood === "dance" || mood === "learn") : null, local, hype: f?.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0, lit: f?.streak ? f.streak % COMBO_FULL || COMBO_FULL : 0, gold: false };
+  if (mood === "results") {
+    const beatMs = (results && buildShow(results.routineId, "dance")?.beatMs) || 500;
+    // (a song counted in long beats: its results at a livelier pace)
+    const beat = Math.max(0, (now - endedAt) / (beatMs > 700 ? beatMs / 2 : beatMs));
+    const moves = starring?.moves ?? [];
+    const doing: Doing = beat < 4 || !moves.length ? { kind: "cheer" } : { kind: "move", id: moves[Math.floor((beat - 4) / 8) % moves.length]! };
+    return { ...base, doing, p: doing.kind === "cheer" ? beat % 2 : (beat - 4) % 8, beat, on: 0.7, star: starring?.id ?? null };
   }
+  // (one device by itself, getting ready: the coach, dressed for it, shows the sign to start)
+  if (mood === "lobby" && SOLO && over.how === "under") {
+    const beat = Math.max(0, now - lobbyAt) / LOBBY_BEAT_MS;
+    return { ...base, song: soonNow(), doing: { kind: "move", id: "raise-arms" }, p: beat % 8, beat, on: 0.5 };
+  }
+  const demo = mood === "lobby" ? demoNow(now) : null;
+  if (demo) return { ...base, song: demo.song, doing: demo.doing, p: demo.p, beat: demo.beat, on: lobbyPlaying ? 0.6 : 0.35 };
+  if (!spot || mood === "title") return { ...base, doing: { kind: "idle" }, p: 0, beat: spot ? spot.i + spot.frac : local / 600, on: spot ? 0.5 : 0 };
   const b = p.run[spot.i]!;
   const { doing, p: pos } = doingAt(b, spot.frac);
-  // (a gold move: lit up all over, the stage at full)
-  c.frame({ doing, p: pos, beat: spot.i + spot.frac, now, glow: b.gold ? { hands: 1, feet: 1 } : glowOf(b.move), hype: b.gold ? 1 : hype });
+  return { ...base, doing, p: pos, beat: spot.i + spot.frac, on: b.stage === "dance" ? 1 : 0.55, gold: !!b.gold };
+}
+
+/** Without the stage: a neon coach in the middle, everybody along the bottom, in 2D. */
+function frameFlat(m: Moment) {
+  if (!flat) return;
+  const words = ratingWords();
+  flat.crowd.words = words;
+  const secs = m.local / 1000;
+  // (out of the words' way, as the stage's camera does)
+  worldBox.style.setProperty("--left", `${(100 * m.sides[0]).toFixed(1)}%`);
+  worldBox.style.setProperty("--right", `${(100 * m.sides[1]).toFixed(1)}%`);
+  if (m.heights) {
+    worldBox.style.setProperty("--top", `${(100 * m.heights.top).toFixed(1)}%`);
+    worldBox.style.setProperty("--bottom", `${(100 * m.heights.bottom).toFixed(1)}%`);
+  }
+  flat.coach.frame(m.doing, m.p, secs, m.local, [{ id: "coach", name: "", color: "#f5f4fd", e: 1, at: m.local, hitAt: 0 }]);
+  const list: FlatDancer[] = m.players.map((p) => {
+    const pu = pulses.get(p.id);
+    return { id: p.id, name: p.name, color: lookAt(p.look).color, e: p.e, at: p.quiet ? -1e9 : m.local, hitAt: p.hitAt, goldAt: p.goldAt, live: p.live, rated: pu?.rated, wrong: pu?.wrong, streak: pu?.streak ?? 0, ...(p.fan ? { note: tr("点一下手机", "tap your phone") } : {}) };
+  });
+  flat.crowd.frame(m.doing, m.p, secs, m.local, list);
 }
 
 /**
@@ -1139,7 +1041,7 @@ function frame3d(now: number) {
  * fireworks when half or more did. Nothing when nobody got it.
  */
 function frameGold(now: number) {
-  const spot = spotAt(playing.run, now);
+  const spot = running() ? spotAt(playing.run, now) : null;
   const b = spot ? playing.run[spot.i]! : null;
   if (b?.gold && goldTally?.at !== b.t) goldTally = { at: b.t, seen: new Set(), ok: new Set(), shown: false };
   const g = goldTally;
@@ -1149,17 +1051,17 @@ function frameGold(now: number) {
     if (g.seen.size >= dancers || now > heard + 1300) {
       g.shown = true;
       const n = g.ok.size;
-      if (n > 0 && parts.gold) {
-        parts.gold.textContent = goldCheerText(n, dancers);
+      if (n > 0) {
+        cheer = goldCheerText(n, dancers);
         goldCheerUntil = now + GOLD_CHEER_MS;
         if (n >= Math.ceil(dancers / 2)) {
-          coach3d?.burst(now);
+          stage?.world.fireworks(3);
           synth.boom(0.35);
         } else synth.sparkle();
       }
     }
   }
-  if (parts.gold?.textContent && now > goldCheerUntil) parts.gold.textContent = "";
+  if (cheer && now > goldCheerUntil) cheer = "";
 }
 
 /**
@@ -1172,155 +1074,68 @@ function allPerfect(local: number) {
   if (dancing.length < 2) return;
   if (!dancing.every((pu) => pu!.rated && pu!.rated.r === 4 && local - pu!.rated.at < ALL_PERFECT_MS)) return;
   allPerfectAt = local;
-  lights.flash(local);
+  stage?.world.pop(1);
   synth.boom(0.25);
   // (the gold move's cheer, if one is up, keeps its place)
-  if (parts.gold && pageClock() > goldCheerUntil) {
-    parts.gold.textContent = allPerfectText();
+  if (pageClock() > goldCheerUntil) {
+    cheer = allPerfectText();
     goldCheerUntil = pageClock() + 1600;
   }
 }
 
-/** The stage's lights now: the beat, gold or not, and how lit the floor is (its streak against a full bar). */
-function lightCue(now: number): LightCue | null {
-  const spot = spotAt(playing.run, now);
-  if (!spot || playing.run[spot.i]!.danceBeat === null && state?.phase !== "learning") return null;
-  const b = playing.run[spot.i]!;
-  const f = floor;
-  return { beat: spot.i, frac: spot.frac, gold: !!b.gold, dancing: state?.phase === "dancing", hype: f && f.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0 };
-}
-
-/** Everyone's little dancer: the coach's move now, as hard as each of them is moving. */
-function frameCrowd(now: number) {
-  if (!state) return;
-  const spot = spotAt(playing.run, now);
-  const b = spot ? playing.run[spot.i]! : null;
-  const { doing, p: pos } = b && spot ? doingAt(b, spot.frac) : { doing: { kind: "idle" } as const, p: 0 };
-  const local = performance.now();
-  const list: Dancer[] = lineUp().map(({ p: pl, color }) => {
-    const pu = pulses.get(pl.id);
-    // up at once, down slowly
-    if (pu) {
-      pu.shown = Math.max(pu.e, pu.shown * Math.exp(-Math.max(0, local - pu.shownAt) / CALM_MS));
-      pu.shownAt = local;
-    }
-    const live = lives.get(pl.id);
-    return {
-      id: pl.id,
-      name: pl.name,
-      color,
-      e: pu?.shown ?? 0,
-      at: Math.max(pu?.at ?? -1e9, live?.at ?? -1e9),
-      hitAt: pu?.hitAt ?? 0,
-      goldAt: pu?.goldAt ?? 0,
-      live: live && local - live.at < LIVE_MS ? live.p : undefined,
-      rated: pu?.rated,
-      wrong: pu?.wrong,
-      streak: pu?.streak ?? 0,
-      ...(adrift(pl.id) ? { note: tr("点一下手机", "tap your phone") } : {}),
-    };
-  });
-  crowd.words = ratingWords();
-  crowd.frame(doing, pos, now / 1000, local, list);
-}
-
-/** The coach between dances: drawn at most this many times a second (it stands by, slowly). */
-const LOBBY_FPS = 30;
-/** Its box's height (px): with less room than the least below the players, it isn't shown. */
-const LOBBY_MIN_H = 200;
-const LOBBY_MAX_H = 560;
-/** The room above it and below it, to the bottom of the screen (px; party.css .lobby-coach's margin). */
-const LOBBY_GAP = 16;
-/** Its cheer as a dance ends: this many beats, this long each. */
-const CHEER_BEATS = 8;
-const CHEER_BEAT_MS = 500;
-/** Its first frames, timed: a page slower than this with it (the middle gap between frames, ms) leaves it out. */
-const lobbyWatch = { gaps: [] as number[], last: 0, off: false };
-const LOBBY_WATCH_FRAMES = 60;
-const LOBBY_SLOW_MS = 40;
-
-/** The 3D coach between dances: not with reduced motion (it's there to look at), nor once it slowed the page down. */
-function lobbyCoachStage(): CoachStage | null {
-  return reducedMotion || lobbyWatch.off ? null : coachStage();
-}
-
-/** The coach between dances: as tall as the room below what's above it, down to the bottom of the screen; hidden without enough. */
-function fitLobbyCoach(host: HTMLElement) {
-  const above = host.previousElementSibling;
-  if (!above) return;
-  const top = above.getBoundingClientRect().bottom + scrollY + LOBBY_GAP;
-  const room = Math.floor(innerHeight - top - LOBBY_GAP);
-  const h = room >= LOBBY_MIN_H ? Math.min(LOBBY_MAX_H, room) : 0;
-  host.hidden = !h;
-  if (h) host.style.height = `${h}px`;
-}
-
-/**
- * The coach between dances, at most LOBBY_FPS times a second: standing by (breathing, a wave now and
- * then), as itself in the lobby and dressed for the song at its results; cheering for a few beats as
- * a dance ends, with fireworks when anyone danced.
- */
-function frameLobby(now: number) {
-  const host = parts.lobby;
-  const c = coach3d;
-  if (!host || !c || document.hidden) return;
-  const t = performance.now();
-  if (lobbyWatch.gaps.length < LOBBY_WATCH_FRAMES && !host.hidden && !anyGl()) {
-    if (lobbyWatch.last && t - lobbyWatch.last < 1000) lobbyWatch.gaps.push(t - lobbyWatch.last);
-    lobbyWatch.last = t;
-    if (lobbyWatch.gaps.length === LOBBY_WATCH_FRAMES && [...lobbyWatch.gaps].sort((a, b) => a - b)[LOBBY_WATCH_FRAMES >> 1]! > LOBBY_SLOW_MS) {
-      lobbyWatch.off = true;
-      host.remove();
-      parts.lobby = undefined;
-      return;
-    }
+/** Everyone's name over their 团子. */
+function placeTags() {
+  const box = tagsRef.current;
+  if (!box || !stage || !state) return;
+  const kids = box.children;
+  const at = new Map(stage.tags(state.players.map((p) => p.id)).map((t) => [t.id, t]));
+  for (let i = 0; i < kids.length; i++) {
+    const k = kids[i] as HTMLElement;
+    const t = at.get(k.dataset.id!);
+    k.style.visibility = t ? "" : "hidden";
+    if (!t) continue;
+    k.style.transform = `translate3d(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px, 0)`;
+    k.style.setProperty("--size", `${t.size.toFixed(0)}px`);
   }
-  if (t - lobbyCoach.drawnAt < 1000 / LOBBY_FPS - 4) return;
-  lobbyCoach.drawnAt = t;
-  fitLobbyCoach(host);
-  if (host.hidden) return;
-  const atResults = state?.phase === "results";
-  c.dress(atResults ? (currentSong()?.song.id ?? null) : null);
-  const from = lobbyCoach.cheerAt;
-  // (one beat count for the cheer and the standing by after it: the coach blends from one to the other)
-  const beat = from === null ? 0 : (now - from) / CHEER_BEAT_MS;
-  if (atResults && from !== null && beat >= 0 && beat < CHEER_BEATS) {
-    if (lobbyCoach.burst) {
-      lobbyCoach.burst = false;
-      c.burst(now);
-    }
-    c.frame({ doing: { kind: "cheer" }, p: beat % 2, beat, now, glow: { hands: 1, feet: 0 }, hype: 1 });
-  } else c.frame({ doing: { kind: "idle" }, p: 0, beat, now, glow: { hands: 0, feet: 0 }, hype: 0 });
 }
 
-/** Every frame: the coach, the big count, the "I'm here" lights, the timing readout, the setup's next step. */
+/** (one device by itself) Where the coach stands clear, for the words at its feet. */
+let clearWas = "";
+function clearOf([l, r]: readonly [number, number]) {
+  const key = `${(100 * l).toFixed(1)}%|${(100 * r).toFixed(1)}%`;
+  if (key === clearWas) return;
+  clearWas = key;
+  const [left, right] = key.split("|") as [string, string];
+  document.documentElement.style.setProperty("--clear-l", left);
+  document.documentElement.style.setProperty("--clear-r", right);
+}
+
+let drawnAt = 0;
+/** Every frame: the stage, the names, the words when they change. */
 function frame() {
   const now = pageClock();
-  // (the sound comes on a moment after its tap; the video's tap is seen by tube.ts)
-  if (setupStep() !== setupShown && !running()) render();
-  if (running()) {
-    frameCoach(now);
-    frame3d(now);
-    frameCrowd(now);
-    frameGold(now);
-  } else {
-    // (the metronome before its start: nothing to count)
-    if (parts.count?.textContent) parts.count.textContent = "";
-    frameLobby(now);
+  const local = performance.now();
+  // (one device by itself, between dances: half the pictures, so a phone stays cool for the dance)
+  const rest = SOLO && !running() && local - drawnAt < 28;
+  if (stage !== undefined && !document.hidden && !rest) {
+    drawnAt = local;
+    const m = momentNow(now, local);
+    if (SOLO) clearOf(m.sides);
+    if (stage) {
+      stage.frame(m);
+      if (!SOLO) placeTags();
+      if (stage.tooSlow) {
+        stage.dispose();
+        stage = null;
+        goFlat();
+        render();
+      }
+    } else frameFlat(m);
   }
-  lights.frame(running() ? lightCue(now) : null, performance.now());
-  if (parts.players && state) {
-    // (redrawn only when who's lit up changes; the lights are on this page's own clock)
-    const local = performance.now();
-    const lit = state.players.filter((p) => (heres.get(p.id) ?? 0) > local).map((p) => p.id).join(",");
-    if (lit !== (parts.players.dataset.lit ?? "")) {
-      parts.players.dataset.lit = lit;
-      renderStatus();
-    }
-  }
-  if (parts.clock) {
-    parts.clock.textContent = `${clockText(now)}${syncRtt !== null ? `\n${tr("到服务器往返", "round trip to the room")} ${Math.round(syncRtt)} ms` : ""}${state ? `\n${tr("电视延迟", "TV delay")} ${state.audioOffsetMs} ms` : ""}`;
-  }
+  frameGold(now);
+  const v = hudView(now);
+  if (keyOf(v) !== shown) render();
+  if (clockBox) clockBox.textContent = `${clockText(now)}${syncRtt !== null ? `\n${tr("到服务器往返", "round trip to the room")} ${Math.round(syncRtt)} ms` : ""}${state ? `\n${tr("电视延迟", "TV delay")} ${state.audioOffsetMs} ms` : ""}`;
   requestAnimationFrame(frame);
 }
 
@@ -1331,14 +1146,43 @@ setInterval(() => {
 // (a page left in the background stops its audio clock on some browsers: wake() starts it again
 // with the next tap)
 
+// ---------- the stage, behind everything
+
+// (it's in the page already, with its ring of light on)
+const worldBox = document.querySelector<HTMLElement>(".world") ?? el("div", "world");
+if (!worldBox.isConnected) document.body.prepend(worldBox);
+
+function goFlat() {
+  flat = { coach: new Crowd(reducedMotion), crowd: new Crowd(reducedMotion) };
+  const a = el("div", "flat-coach");
+  const b = el("div", "flat-crowd");
+  worldBox.replaceChildren(a, b);
+  flat.coach.attach(a);
+  flat.crowd.attach(b);
+}
+void loadStage(reducedMotion).then((s) => {
+  stage = s;
+  if (s) {
+    s.attach(worldBox);
+    s.stickers.onReady = () => {
+      if (running() || state?.phase === "learning") render();
+    };
+    s.troupe.onLand = () => synth.pop((state?.players.length ?? 1) % 6);
+    stickersFor();
+    worldBox.classList.add("is-in");
+  } else goFlat();
+  render();
+});
+
 // for scripts/timing-check.cjs and scripts/song-check.cjs: what this page plays and shows
 Object.assign(window, {
   partyDebug: {
-    /** each dancer on the floor: drawn from their own joints now (a camera), and their last beat's rating */
+    /** the best eight beats danced with a camera, and whether the results show them */
     highlight: () => {
       const c = bestClip(takes, takeBeatMs);
-      return c ? { name: state?.players.find((p) => p.id === c.id)?.name ?? null, perfect: c.perfect, beats: c.beats, frames: c.frames.length, shown: !!document.querySelector(".highlight-canvas") } : null;
+      return c ? { name: state?.players.find((p) => p.id === c.id)?.name ?? null, perfect: c.perfect, beats: c.beats, frames: c.frames.length, shown: state?.phase === "results" && starring?.clip === c ? true : state?.phase === "results" && starring?.id === c.id } : null;
     },
+    /** each dancer on the floor: drawn from their own joints now (a camera), and their last beat's rating */
     crowd: () => (state?.players ?? []).map((p) => ({ name: p.name, live: performance.now() - (lives.get(p.id)?.at ?? -1e9) < LIVE_MS, rated: pulses.get(p.id)?.rated?.r ?? null, wrong: pulses.get(p.id)?.wrong?.mask ?? 0, streak: pulses.get(p.id)?.streak ?? 0 })),
     cal: () => cal,
     grid: danceGrid,
@@ -1353,11 +1197,15 @@ Object.assign(window, {
     state: () => state,
     pulses: () => Object.fromEntries(pulses),
     tube: () => ({ status: tube.status, zero: tube.zero() }),
+    videoOf: (id: string) => songById(id)?.videoId ?? null,
     /** the dance's end, for the checks: the song fades out */
     fade: () => tube.fadeOut(),
     routine: () => routine,
     /** what this page still needs to set itself up */
     setup: setupStep,
+    /** what the TV is showing, and what it shows it with */
+    mood: () => moodNow(pageClock()),
+    stage: () => (stage ? { level: stage.world.level, stickers: stage.stickers.waiting } : stage),
   },
 });
 

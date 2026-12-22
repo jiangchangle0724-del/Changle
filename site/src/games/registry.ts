@@ -85,6 +85,8 @@ export type GameMeta = {
   newUntil?: string;
   /** one-phone play needs a different number of names (0: none, the game asks for itself), or works differently */
   solo?: { min: number; hint: T };
+  /** 马上开始's line where people without a name aren't called 1号, 2号… (`{n}`: how many it starts with) */
+  unnamed?: T;
 };
 
 const t = (zh: string, en: string): T => ({ zh, en });
@@ -113,6 +115,7 @@ export const GAMES: GameMeta[] = [
     blurb: t("抽一张牌，牌面说了算", "Draw a card. The card is the law."),
     minPlayers: 2,
     maxPlayers: 15,
+    solo: { min: 2, hint: t("手机放桌子中间，轮流抽牌", "Phone in the middle, take turns drawing") },
     gel: "#ff6b5e",
     category: "drink",
     minutes: 20,
@@ -154,6 +157,7 @@ export const GAMES: GameMeta[] = [
     slug: "kings-game",
     name: t("国王游戏", "King's Game"),
     blurb: t("抽签，国王说了算", "Draw a stick. The king decides."),
+    unnamed: t("先来 {n} 个人，进去能加，一部手机传着玩", "Starts with {n}, add more inside. One phone passed around"),
     minPlayers: 3,
     maxPlayers: 15,
     gel: "#ffb82e",
@@ -190,7 +194,7 @@ export const GAMES: GameMeta[] = [
     category: "brain",
     minutes: 10,
     ready: true,
-    newUntil: "2026-12-01",
+    newUntil: "2027-01-15",
     solo: { min: 0, hint: t("举到额头上，大家给提示", "Hold it to your forehead, the room gives clues") },
   },
   {
@@ -254,7 +258,7 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "freeze-dance",
     name: t("木头人蹦迪", "Freeze Dance"),
-    blurb: t("音乐一停，全场定住", "When the music stops, freeze."),
+    blurb: t("音乐一停，全变木头", "When the music stops, turn to wood."),
     minPlayers: 2,
     maxPlayers: 15,
     gel: "#31b9ff",
@@ -262,7 +266,7 @@ export const GAMES: GameMeta[] = [
     minutes: 5,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 2, hint: t("手机放音乐，一个人当裁判", "The phone plays the music, one person judges") },
+    solo: { min: 2, hint: t("手机放音乐，一个人当裁判，或者让手机判", "The phone plays the music. One person judges, or the phone does") },
   },
   {
     id: "wheel",
@@ -418,6 +422,8 @@ export const GAMES: GameMeta[] = [
       join: "/party/join",
       note: t("投到电视上当舞台，这台不参与游玩；大家用自己的手机跳", "It's the stage on the TV, not a player; everyone dances with their own phone"),
       mirror: true,
+      // (one phone by itself, 12-22: games/party-server's /party/solo)
+      phone: { url: "/party/solo", note: t("不用电视：手机立起来，摄像头给你打分", "No TV needed. Stand your phone up: its camera scores you.") },
     },
     newUntil: "2026-12-05",
   },

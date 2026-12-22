@@ -13,7 +13,9 @@ Needs the rooms server and the site running (HANDOFF.md, "Run the site locally")
 """
 import os, re, sys, tempfile, time
 from playwright.sync_api import sync_playwright
+import king_moves as K
 import party_test as T
+import truth_play as TD
 
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
 OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "watch-players"))
@@ -48,10 +50,11 @@ def mirrors(watcher, tag):
 
 
 def watching(pg, on):
-    """This phone's own seat just watches (or plays again): the switch in the table sheet."""
+    """This phone's own seat just watches (or plays again): from the table sheet to 投到电视."""
     pg.locator(".table-btn").click()
     pg.wait_for_timeout(400)
-    btn = pg.locator(".table-watch button")
+    pg.locator(".ts-tv").click()
+    btn = pg.locator(".cast-phone", has_text=re.compile("我的手机|My phone"))
     if (btn.get_attribute("aria-pressed") == "true") != on:
         btn.click()
     mine = lambda: next(s for s in room(pg)["seats"] if s["id"] == me(pg))
@@ -78,22 +81,12 @@ def end_game(host, everyone):
 
 # ---------------------------------------------------------------- 真心话大冒险
 
-RING = "() => [...document.querySelectorAll('.bottle-svg text')].map((t) => t.textContent)"
-BOTTLE = "() => { const g = document.querySelector('.bottle-svg g[transform^=rotate]'); return g && g.getAttribute('transform'); }"
-
-
-def bottle_slot(pg, n):
-    """The slot the bottle points at: it turns with the table, and slot i sits i/n of a turn clockwise from the top."""
-    m = re.search(r"rotate\((-?[\d.e+-]+)", pg.evaluate(BOTTLE) or "")
-    return round(float(m.group(1)) / (360 / n)) % n if m and n else None
-
-
 def t_truth(host, everyone, watcher, names):
     T.start_game(host, everyone, "truth")
     players = players_of(everyone, watcher)
     mirrors(watcher, "[truth]")
     for g in players:
-        ok(g.evaluate(RING) == PLAYERS, f"[truth] {g._name}: the ring is the three players {g.evaluate(RING)}")
+        ok(TD.seats(g) == PLAYERS, f"[truth] {g._name}: the ring is the three players {TD.seats(g)}")
     shot(host, "truth-ring")
     shot(watcher, "truth-ring")
     landed = []
@@ -101,27 +94,26 @@ def t_truth(host, everyone, watcher, names):
         v = view(host)
         spinner = by_pid(everyone, v["spinner"])
         ok(spinner is not watcher, f"[truth] spin {r}: a player spins ({spinner._name})")
-        spinner.get_by_role("button", name="转瓶子").click()
+        TD.spin(spinner)
         ok(until(lambda: view(host)["phase"] == "choose", 4000), f"[truth] spin {r}: the spin counts (no spinning again)")
         v = view(host)
         chosen = names.get(v["chosen"])
         landed.append(chosen)
         ok(chosen in PLAYERS, f"[truth] spin {r}: the server chose a player ({chosen})")
-        until(lambda: all(g.locator(".choose-box").count() for g in players), 9000)
+        until(lambda: all(g.locator(".td-picks").count() for g in players), 12000)
         time.sleep(0.5)
         for g in players:
-            ring = g.evaluate(RING)
-            slot = bottle_slot(g, len(ring))
+            ring = TD.seats(g)
+            slot = TD.points_at(g, len(ring))
             at = ring[slot] if slot is not None and slot < len(ring) else None
             ok(at == chosen, f"[truth] spin {r}: on {g._name}'s phone the bottle stops on {at}, the server chose {chosen}")
         if r == 0:
             shot(watcher, "truth-landed")
             shot(spinner, "truth-landed")
         picked = by_pid(everyone, v["chosen"])
-        picked.get_by_role("button", name="真心话").click()
-        ok(until(lambda: picked.locator(".cloche-dome").count(), 4000), f"[truth] spin {r}: {picked._name} gets a truth")
-        picked.locator(".cloche-dome").click()
-        picked.get_by_role("button", name="做完了").click(timeout=5000)
+        TD.pick(picked, "truth")
+        ok(len(TD.words(picked)) > 3, f"[truth] spin {r}: {picked._name} gets a truth")
+        TD.done(picked)
         ok(until(lambda: view(host)["phase"] == "spin", 4000), f"[truth] spin {r}: on to {picked._name}'s spin")
     print(f"  the bottle stopped on: {landed}")
     end_game(host, everyone)
@@ -179,37 +171,43 @@ def t_prompts(host, everyone, watcher, names):
 def t_king(host, everyone, watcher, names):
     T.start_game(host, everyone, "king")
     v = view(host)
-    ok(v["count"] == 3 and me(watcher) not in v["inRound"], f"[king] three sticks, none for the watcher ({v['count']})")
+    ok(v["count"] == 3 and v["slips"] == 4 and me(watcher) not in v["inRound"], f"[king] three play, none for the watcher ({v['count']})")
     mirrors(watcher, "[king]")
     shot(watcher, "king-deal")
+    ok(watcher.get_by_role("button", name=K.PULL).count() == 0, "[king] nothing to pull on the watcher's phone")
     players = [g for g in everyone if g is not watcher]
-    for i, g in enumerate(players):
-        free = g.locator(".holder-svg g[role=button][aria-disabled='false']")
-        (free.last if i % 2 else free.first).click()
-        time.sleep(0.35)
-    time.sleep(0.9)
     for g in players:
-        g.get_by_role("button", name="记住了").click()
+        K.pull(g)
+    for g in players:
+        K.got(g)
         time.sleep(0.2)
     ok(until(lambda: view(host)["phase"] == "crown"), "[king] crowned when the three players are ready")
-    time.sleep(0.6)
     king = by_pid(everyone, view(host)["king"])
-    king.get_by_role("button", name="国王抽命令").click()
-    ok(until(lambda: view(host)["phase"] == "command"), "[king] command drawn")
-    time.sleep(0.6)
-    king.get_by_role("button", name="有人不做").click()
+    K.order(king)
+    ok(until(lambda: view(host)["phase"] == "command"), "[king] the order is out")
+    ok(me(watcher) not in [c["id"] for c in view(host)["called"]], "[king] the watcher's never called")
+    until(lambda: king.get_by_role("button", name=K.REFUSED).count() == 1, 25000)
+    king.get_by_role("button", name=K.REFUSED).click()
     time.sleep(0.5)
-    chips = texts(king, ".picker .chip")
-    ok(len(chips) == 3 and without_watcher(chips), f"[king] who refused: the three players {chips}")
+    rows = texts(king, ".kg-judge li")
+    ok(len(rows) == len(set(c["id"] for c in view(host)["called"])) and without_watcher(rows), f"[king] who refused: the ones called {rows}")
     shot(king, "king-refuse")
     end_game(host, everyone)
+
+
+def say(pg, text):
+    """Type a guess. Past halfway the pieces to tap are up instead of the field: their last key brings it back."""
+    if pg.locator(".dg-guess input").count() == 0:
+        pg.locator(".dg-tile.is-key").last.click()
+    pg.locator(".dg-guess input").fill(text)
+    pg.locator(".dg-guess input").press("Enter")
 
 
 def t_draw(host, everyone, watcher, names):
     T.start_game(host, everyone, "draw")
     drawer = by_pid(everyone, view(host)["drawer"])
     ok(drawer is not watcher, f"[draw] a player draws ({drawer._name})")
-    drawer.get_by_role("button", name=re.compile("简单")).click()
+    drawer.locator(".draw-choice").first.click()
     ok(until(lambda: view(host)["phase"] == "draw"), "[draw] drawing")
     time.sleep(0.8)
     word = view(drawer)["word"]["zh"]
@@ -218,14 +216,13 @@ def t_draw(host, everyone, watcher, names):
     for g in everyone:
         if g is watcher or g is drawer:
             continue
-        ok(g.locator(".guess-field").count() == 1, f"[draw] {g._name} has a guess box")
-        g.locator(".guess-field input").fill(word)
-        g.locator(".guess-field button[type=submit]").click()
+        ok(g.locator(".dg-guess").count() == 1, f"[draw] {g._name} has a guess box")
+        say(g, word)
         time.sleep(0.4)
     ok(until(lambda: view(host)["phase"] == "result"), "[draw] both players guessed it")
-    time.sleep(1.0)
+    ok(until(lambda: host.locator(".dg[data-phase=result]").count() == 1, 9000), "[draw] the sign is lit")
     for g in players_of(everyone, watcher):
-        rows = texts(g, ".score-list li")
+        rows = texts(g, ".dg-people li")
         ok(len(rows) == 3 and without_watcher(rows), f"[draw] {g._name}: the scores are the three players' {rows}")
     shot(host, "draw-scores")
     shot(watcher, "draw-scores")
@@ -251,19 +248,20 @@ def t_freeze(host, everyone, watcher, names):
 
 def t_postit(host, everyone, watcher, names):
     T.start_game(host, everyone, "postit")
+    # (the host's own first: then "don't wait for the rest" is there)
+    host.get_by_role("button", name="随机来一个").click()
     host.get_by_role("button", name="不等了，没写的随机").click()
     ok(until(lambda: view(host)["phase"] == "play"), "[post-it] playing")
     time.sleep(0.8)
     order = view(host)["order"]
     ok(len(order) == 3 and me(watcher) not in order, f"[post-it] notes for the three players only ({[names.get(x) for x in order]})")
     asker = by_pid(everyone, view(host)["turn"])
-    asker.locator(".pi-ask input").fill("我是动物吗？")
-    asker.locator(".pi-ask button[type=submit]").click()
+    asker.locator(".pi-card").first.click()
     # (a phone that only watches shows the big screen's view of the game, where the question is .tvp-question)
     mirrors(watcher, "[post-it]")
     ok(until(lambda: watcher.locator(".tvp-question").count()), "[post-it] the watcher's screen hears the question")
     others = [g for g in everyone if g is not watcher and g is not asker]
-    ok(all(g.locator(".pi-reply").count() == 3 for g in others), "[post-it] the other two players answer")
+    ok(all(g.locator(".pi-answer").count() == 3 for g in others), "[post-it] the other two players answer")
     shot(watcher, "postit-play")
     shot(others[0], "postit-play")
     end_game(host, everyone)
@@ -311,10 +309,12 @@ def t_undercover(host, everyone, watcher, names):
     # it takes four players: Cat plays to start it, then sits down to watch before the deal
     watching(watcher, False)
     T.start_game(host, everyone, "undercover")
-    line = lambda: host.locator(".setup-card .hint-ink").first.inner_text()
-    ok(until(lambda: line().startswith("4 人在玩")), f"[undercover] four playing ({line()[:12]})")
+    line = lambda: host.locator(".game-setup-says").inner_text()
+    ok(until(lambda: "4 人" in line()), f"[undercover] four playing ({line()[:12]})")
+    ok(until(lambda: host.locator(".uc-p").count() == 4), "[undercover] and four round the table")
     watching(watcher, True)
-    ok(until(lambda: line().startswith("3 人在玩")), f"[undercover] the watcher isn't counted ({line()[:12]})")
+    ok(until(lambda: "3 人" in line()), f"[undercover] the watcher isn't counted ({line()[:12]})")
+    ok(until(lambda: host.locator(".uc-p").count() == 3), "[undercover] nor at the table")
     ok(host.get_by_role("button", name="发词").is_disabled(), "[undercover] three players can't be dealt in")
     shot(host, "undercover-setup")
     end_game(host, everyone)

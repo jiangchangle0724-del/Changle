@@ -22,8 +22,8 @@ SCREENS = {
     "players": ("/", ".sheet .hint"),
     "settings": ("/settings", ".sheet .hint"),
     "signin-code": ("/login", ".signin-lead"),
-    "truth": ("/g/truth-or-dare/play", ".bottle-actions .hint"),
-    "undercover": ("/g/undercover/play", ".hint-ink"),
+    "truth": ("/g/truth-or-dare/play", ".td-hint"),
+    "undercover": ("/g/undercover/play", ".uc-head"),
     "postit": ("/g/post-it/play", ".pass-curtain .hint"),
     "profile": ("/me", ".me-bio"),
     "profile-edit": ("/me", ".sheet .hint"),
@@ -164,7 +164,7 @@ def screens(browser, args, out):
                     pg.locator('.otp-input').wait_for(state="attached")
                     pg.locator('.otp-input').blur()
                 elif name == "postit":
-                    pg.locator('.game-body .btn-primary').tap()
+                    pg.get_by_role("button", name="开始" if lang == "zh" else "Start", exact=True).tap()
                     pg.locator('.pass-curtain').wait_for()
                 elif name == "profile-edit":
                     pg.locator('.topbar-right .icon-btn').tap()
@@ -219,11 +219,12 @@ def interaction_checks(browser, args):
         check(abs(pg.locator('.board-foot').evaluate('(e) => parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)') - 1.5) < .005,
               'language switch updates reading leading to 1.5')
 
-        for path, selector in [('truth-or-dare', '.bottle-svg'), ('wheel-of-fate', '.wheel-svg')]:
+        for path, selector in [('truth-or-dare', '.td-table'), ('wheel-of-fate', '.wheel-svg')]:
             pg.goto(args.base.rstrip('/') + f'/g/{path}/play', wait_until="networkidle")
             settle(pg)
             check(pg.locator(selector).evaluate('(e) => getComputedStyle(e).touchAction') == 'none', path + ': touch-action none')
-            transforms = "(e) => [...e.querySelectorAll('g')].map(g => [g.getAttribute('style'), g.getAttribute('transform')])"
+            # (the bottle writes where it rests on its layer; the wheel turns a group)
+            transforms = "(e) => [...e.querySelectorAll('g, .td-glass')].map(g => [g.dataset.angle, g.getAttribute('style'), g.getAttribute('transform')])"
             before = pg.locator(selector).evaluate(transforms)
             touch_drag(pg, selector, [(.7, .5), (.68, .66), (.5, .8), (.3, .68), (.25, .5)])
             pg.wait_for_timeout(350)
@@ -234,13 +235,11 @@ def interaction_checks(browser, args):
         settle(pg)
         pg.locator('.setup-card .btn').first.tap()
         pg.locator('.cloche-dome').tap()
-        pg.locator('.game-body .btn-primary').tap()
-        pg.locator('.plate-canvas').wait_for()
-        check(pg.locator('.plate-canvas').evaluate('(e) => getComputedStyle(e).touchAction') == 'none', 'drawing: touch-action none')
-        before = pg.locator('.plate-canvas').evaluate('(e) => e.toDataURL()')
-        touch_drag(pg, '.plate-canvas', [(.35, .35), (.4, .4), (.5, .45), (.6, .55)])
-        after = pg.locator('.plate-canvas').evaluate('(e) => e.toDataURL()')
-        check(before != after, 'drawing: touch stroke changes canvas pixels')
+        pg.locator('.draw-choice').first.tap()
+        pg.locator('.dg-pen').first.wait_for()
+        check(pg.locator('.dg-pad').evaluate('(e) => getComputedStyle(e).touchAction') == 'none', 'drawing: touch-action none')
+        touch_drag(pg, '.dg-pad', [(.35, .35), (.4, .4), (.5, .45), (.6, .55)])
+        check(pg.locator('.dg-padtools button').nth(1).is_enabled(), 'drawing: a touch leaves a line that can be undone')
 
         pg.goto(args.base.rstrip('/') + '/settings', wait_until="networkidle")
         settle(pg)

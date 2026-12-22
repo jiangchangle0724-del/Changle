@@ -1,32 +1,37 @@
-import { Crown, Smartphone, Volume2, VolumeX } from "lucide-react";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Crown, Maximize, Minimize, Smartphone, Volume2, VolumeX } from "lucide-react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GAME_BY_ID, type GameId } from "../games/registry";
-import { gsap, reduced } from "../lib/anim";
 import { track } from "../lib/track";
 import { holdBackground, startBackground, stopBackground } from "../lib/music";
-import { audioRunning, onAudioState, sfx, soundBlocked, tryAudio, unlockAudio } from "../lib/sfx";
+import { audioRunning, onAudioState, soundBlocked, tryAudio, unlockAudio } from "../lib/sfx";
 import { isCode, newCode } from "../online/config";
 import { SeatFace } from "../online/People";
 import { NetGame } from "../online/games/NetGame";
-import { playersOf } from "../online/players";
 import { RoomProvider, useRoom } from "../online/RoomContext";
+import { Serve, useCurtainFirst } from "../online/table/Serve";
+import { Shouts } from "../online/table/Shouts";
 import { useWakeLock } from "../party/sensors";
 import { cameBackFromEnd, markWent, tripUrl, wentTo } from "../party/trip/link";
 import { readdress } from "../router";
-import { ONLINE_GAMES, ONLINE_MIN, type GameView, type RoomView, type SeatView, type TripView } from "../shared/protocol";
+import type { GameView, RoomView, TripView } from "../shared/protocol";
 import { TablePenalty, useStore } from "../store";
 import { TvHide } from "../party/hide/TvHide";
 import { DANCE } from "../party/dance/link";
 import { HANGON } from "../party/hangon/link";
 import { TvStage } from "../party/stage/TvStage";
 import "../styles/tv.css";
-import { useCodeField } from "../online/codeField";
-import { TvCorner, TvPenalties, TvReactions, useScreenFx } from "./moments";
-import { joinLink, siteHost, useQr, Wordmark } from "./parts";
-import { hasTvView, TvView } from "./views";
+import { TvCorner } from "./corner";
+import { useScreenFx } from "./moments";
+import { TvPenalties } from "./penalty";
+import { Wordmark } from "./parts";
+import { Room } from "./Room";
+import { hasTvView, loadTvView, TvView } from "./views";
 import { Art } from "../ui/Art";
 import { Fit } from "./Frame";
+import { useFullscreen } from "./fullscreen";
+import { JoinForm } from "./JoinForm";
 import { TvLoadingStage } from "./TvLoading";
+import { TvLobby } from "./TvLobby";
 import "./states.css";
 // the DJ booth brings the speaker (its own sound chain and music): only DJ tables load it
 const TvDj = lazy(() => import("../party/dj/TvDj"));
@@ -67,6 +72,12 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   const zh = lang === "zh";
   const gate = useSoundGate();
   const audio = gate.armed && sound;
+  const full = useFullscreen();
+  // (the DJ booth asks for its own tap: it starts the speaker)
+  const ask = askFor(gate, full, room?.playing === "dj");
+  // the room's light: the dish at the front of the table, or the game that is on
+  const [gel, setGel] = useState("#ff5fa2");
+  const on = room?.game?.id ?? room?.playing;
   // a game with a view of its own sounds its moments here too (a card dealt, a reveal, the win)
   const own = hasTvView(room?.game?.id);
   useScreenFx(audio && own);
@@ -93,6 +104,9 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
     if (up) readdress(`/tv/${code}`);
   }, [up, code]);
 
+  // the game mounts once the curtain is under way: a stage that takes a while to set up doesn't hold it back
+  const served = useCurtainFirst(room?.game?.id ?? null);
+
   let body: ReactNode;
   if (stopped?.kind === "error" && (stopped.code === "paused" || stopped.code === "banned"))
     body = <TvNotice title={stopped.code === "paused" ? (zh ? "changle 暂停中" : "changle is closed for now") : (zh ? "这台设备已被停用" : "This device has been blocked")}>
@@ -116,6 +130,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
       </TvNotice>
     );
   else if (!room) body = <TvLoadingStage />;
+  else if (room.game && !served) body = null;
   else if (room.game && own) body = <TvView v={room.game} sound={audio} fallback={<TvNotice title={zh ? GAME_BY_ID[room.game.id].name.zh : GAME_BY_ID[room.game.id].name.en} spinning />} />;
   else if (room.game?.id === "trip") body = <TvTrip v={room.game} table={code} />;
   else if (room.game?.id === "hide") body = <TvHide v={room.game} table={code} Notice={TvNotice} />;
@@ -129,18 +144,19 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
     );
   else if (room.game) body = <TvGame room={room} v={room.game} />;
   else if (room.playing) body = <TvNowPlaying room={room} id={room.playing} />;
-  else body = <TvLobby room={room} audio={gate.armed} onJoin={onJoin} />;
+  else body = <TvLobby room={room} audio={gate.armed} ask={ask && <FirstClick ask={ask} lobby />} onJoin={onJoin} onGel={setGel} />;
 
+  // (the DJ booth is drawn round a 16:9 video: its stage stays as it is)
   return (
-    <Fit outside={<TvTurn />}>
+    <Fit outside={<TvTurn />} behind={<Room gel={on ? GAME_BY_ID[on].gel : gel} soft={!!on || !!stopped} />} grow={(!!on && on !== "dj") || !!stopped}>
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
+        {room && <Serve room={room} ready={loadTvView} />}
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
         {room?.playing && room.playing !== "dj" && <TvCorner code={code} />}
-        {room && <TvReactions />}
+        {room && <Shouts />}
         {room && <TvPenalties room={room} sound={audio} />}
-        {/* the DJ booth asks for its own tap (it starts the speaker) */}
-        <TvControls gate={gate} game={!!room?.playing} noGate={room?.playing === "dj"} />
+        <TvControls gate={gate} full={full} game={!!room?.playing} ask={room ? ask : null} />
       </TablePenalty>
     </Fit>
   );
@@ -214,50 +230,81 @@ function useSoundGate(): Gate {
 /** Safari on a Mac, which can be told to let a site play sound by itself (its per-site auto-play setting). */
 const macSafari = () => /Macintosh/.test(navigator.userAgent) && /Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox|OPR/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
 
-function TvControls({ gate, game, noGate }: { gate: Gate; game: boolean; noGate?: boolean }) {
-  const { lang, setLang } = useStore();
-  const zh = lang === "zh";
-  // during a game the buttons sit low in a corner and fade out until the mouse moves
-  const [idle, setIdle] = useState(false);
+type Full = ReturnType<typeof useFullscreen>;
+
+/** What the first click on this screen would do: nothing left to ask for, or the sound, full screen, or both. */
+const askFor = (gate: Gate, full: Full, noGate?: boolean) => {
+  const sound = !gate.armed && gate.sound && !noGate;
+  return sound && full.waiting ? "both" : sound ? "sound" : full.waiting ? "full" : null;
+};
+
+/** Whether anyone has moved the mouse (or pressed a key of a remote) in the last few seconds. */
+function useAwake(ms: number) {
+  const [awake, setAwake] = useState(true);
   useEffect(() => {
-    if (!game) return;
     let id = 0;
     const wake = () => {
-      setIdle(false);
+      setAwake(true);
       window.clearTimeout(id);
-      id = window.setTimeout(() => setIdle(true), 2600);
+      id = window.setTimeout(() => setAwake(false), ms);
     };
     wake();
-    window.addEventListener("pointermove", wake);
-    window.addEventListener("keydown", wake);
+    const events = ["pointermove", "pointerdown", "keydown"] as const;
+    events.forEach((e) => window.addEventListener(e, wake));
     return () => {
       window.clearTimeout(id);
-      window.removeEventListener("pointermove", wake);
-      window.removeEventListener("keydown", wake);
+      events.forEach((e) => window.removeEventListener(e, wake));
     };
-  }, [game]);
+  }, [ms]);
+  return awake;
+}
+
+/** The one thing this screen itself needs from whoever put it up. In the lobby it takes the line under the table (TvLobby). */
+function FirstClick({ ask, lobby }: { ask: "both" | "sound" | "full"; lobby?: boolean }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <div className={`tv-gate ${lobby ? "is-lobby" : ""}`} role="status">
+      {ask === "sound" ? <Volume2 size={30} /> : <Maximize size={28} strokeWidth={2.6} />}
+      {ask === "both"
+        ? zh ? "点一下屏幕：全屏，打开声音" : "Click anywhere for full screen and sound"
+        : ask === "sound"
+          ? zh ? "点一下屏幕，打开声音" : "Click anywhere to turn the sound on"
+          : zh ? "点一下屏幕，进入全屏" : "Click anywhere for full screen"}
+      {ask !== "full" && macSafari() && (
+        <span className="tv-gate-tip">
+          {zh ? "想以后一打开就有声音：Safari 设置 > 网站 > 自动播放，changle.ca 选「允许全部自动播放」" : "For sound without the click next time: Safari Settings > Websites > Auto-Play, set changle.ca to Allow All Auto-Play"}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Language, sound, full screen: top right in the lobby, bottom left in a game, gone while nobody touches the mouse. */
+function TvControls({ gate, full, game, ask }: { gate: Gate; full: Full; game: boolean; ask: ReturnType<typeof askFor> }) {
+  const { lang, setLang } = useStore();
+  const zh = lang === "zh";
+  const awake = useAwake(game ? 2600 : 15000);
+  useEffect(() => {
+    document.documentElement.classList.toggle("is-still", !awake);
+    return () => document.documentElement.classList.remove("is-still");
+  }, [awake]);
   return (
     <>
-      <div className={`tv-controls ${game ? "is-game" : ""} ${game && idle ? "is-idle" : ""}`}>
-        <button type="button" className="tv-ctl" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}>
+      <div className={`tv-controls ${game ? "is-game" : ""} ${awake ? "" : "is-idle"}`}>
+        <button type="button" className="tv-ctl" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
           {zh ? "EN" : "中"}
         </button>
         <button type="button" className="tv-ctl" onClick={() => gate.setSound(!gate.sound)} aria-label={gate.sound ? (zh ? "静音（M）" : "Mute (M)") : zh ? "打开声音（M）" : "Sound on (M)"}>
-          {gate.sound ? <Volume2 size={22} /> : <VolumeX size={22} />}
+          {gate.sound ? <Volume2 size={24} /> : <VolumeX size={24} />}
         </button>
+        {full.can && (
+          <button type="button" className="tv-ctl" onClick={full.toggle} aria-label={full.full ? (zh ? "退出全屏（F）" : "Leave full screen (F)") : zh ? "全屏（F）" : "Full screen (F)"}>
+            {full.full ? <Minimize size={24} /> : <Maximize size={24} />}
+          </button>
+        )}
       </div>
-      {!gate.armed && gate.sound && !noGate && (
-        <div className="tv-gate" role="status">
-          <Volume2 size={22} />
-          {zh ? "点一下屏幕，打开声音" : "Click anywhere to turn the sound on"}
-          <span className="tv-gate-key">{zh ? "按 M 静音" : "M mutes"}</span>
-          {macSafari() && (
-            <span className="tv-gate-tip">
-              {zh ? "想以后一打开就有声音：Safari 设置 > 网站 > 自动播放，changle.ca 选「允许全部自动播放」" : "For sound without the click next time: Safari Settings > Websites > Auto-Play, set changle.ca to Allow All Auto-Play"}
-            </span>
-          )}
-        </div>
-      )}
+      {game && ask && <FirstClick ask={ask} />}
     </>
   );
 }
@@ -307,155 +354,6 @@ function TvNotice({ title, spinning, children }: { title: string; spinning?: boo
       <h1 className="tv-notice-title">{title}</h1>
       {children && <div className="tv-notice-actions">{children}</div>}
     </div>
-  );
-}
-
-function JoinForm({ onJoin }: { onJoin: (code: string) => void }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const { code: v, ime, field } = useCodeField();
-  return (
-    <form
-      className="tv-join"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (isCode(v)) onJoin(v);
-      }}
-    >
-      <label htmlFor="tv-join-code">{zh ? "已经开了桌？输入桌号" : "Table already open? Enter its code"}</label>
-      <div className="tv-join-row">
-        <input id="tv-join-code" {...field} placeholder="ABCD" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={4} inputMode="text" style={{ textTransform: "uppercase" }} />
-        <button type="submit" className="tv-btn" disabled={!isCode(v)}>
-          {zh ? "显示这桌" : "Show it"}
-        </button>
-      </div>
-      {ime && !isCode(v) && (
-        <p className="tv-join-ime" role="status">
-          {zh ? "中文输入法会把字母拼成汉字：切到英文（Mac 按 Shift）再输桌号" : "A Chinese keyboard turns letters into characters: switch to English (Shift on a Mac), then type the code"}
-        </p>
-      )}
-    </form>
-  );
-}
-
-/* ------------------------------------------------------------------ the lobby */
-
-function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolean; onJoin: (code: string) => void }) {
-  const { code } = useRoom();
-  const { lang, sound } = useStore();
-  const zh = lang === "zh";
-  const qr = useQr(joinLink(code));
-  const gid = ONLINE_GAMES[room.front] ?? "punchline";
-  const meta = GAME_BY_ID[gid];
-  // (a seat that just watches isn't one of the players the game needs)
-  const need = Math.max(0, ONLINE_MIN[gid] - playersOf(room.seats).length);
-  const [joining, setJoining] = useState(false);
-
-  const card = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (reduced() || !card.current) return;
-    gsap.fromTo(card.current, { rotateX: -70, opacity: 0, y: 20 }, { rotateX: 0, opacity: 1, y: 0, duration: 0.6, ease: "back.out(1.6)" });
-  }, [gid]);
-
-  return (
-    <div className="tv-lobby" style={{ ["--gel" as string]: meta.gel } as React.CSSProperties}>
-      <div className="tv-glow" aria-hidden="true" />
-      <header className="tv-head">
-        <Wordmark />
-      </header>
-      <section className="tv-join-panel">
-        <h1 className="tv-call">{zh ? "拿出手机，扫码入座" : "Grab your phone and scan to sit down"}</h1>
-        <div className="tv-join-body">
-          <div className="tv-qr">{qr ? <div dangerouslySetInnerHTML={{ __html: qr }} /> : <p className="tv-qr-fallback">{zh ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}</div>
-          <div className="tv-code-block">
-            <span className="tv-code-label">{zh ? "桌号" : "Table code"}</span>
-            <span className="tv-code tabular" aria-label={code.split("").join(" ")}>
-              {code}
-            </span>
-            <span className="tv-code-help">{zh ? `或者在手机上打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} on your phone and enter the code`}</span>
-          </div>
-        </div>
-        <p className="tv-host-note">
-          {room.seats.length
-            ? zh
-              ? "主持人在手机上转桌选游戏，选好就开始"
-              : "The host spins the table on their phone to pick a game"
-            : zh
-              ? "第一个坐下的人当主持人"
-              : "The first person to sit down hosts"}
-        </p>
-      </section>
-
-      <aside className="tv-seats">
-        <h2 className="tv-seats-title tabular">{zh ? `已入座 ${room.seats.length} 人` : `${room.seats.length} seated`}</h2>
-        <ul className="tv-seat-list">
-          {room.seats.map((s) => (
-            <SeatChip key={s.id} seat={s} host={s.id === room.host} sound={audio && sound} />
-          ))}
-        </ul>
-        {!room.seats.length && <p className="tv-seats-empty">{zh ? "还没有人，扫左边的码" : "Nobody yet. Scan the code."}</p>}
-      </aside>
-
-      <footer className="tv-front">
-        <div className="tv-front-card" ref={card}>
-          <span className="tv-front-icon">
-            <Art name={meta.id} set="hero" eager />
-          </span>
-          <span className="tv-front-text">
-            <span className="tv-front-kicker">{zh ? "桌上转到" : "On the table"}</span>
-            <span className="tv-front-name">{zh ? meta.name.zh : meta.name.en}</span>
-            <span className="tv-front-other">{zh ? meta.name.en : meta.name.zh}</span>
-          </span>
-          <span className="tv-front-need">{need > 0 ? (zh ? `还差 ${need} 人` : `${need} more to start`) : zh ? "人够了，等主持人开始" : "Ready when the host is"}</span>
-        </div>
-        {gid === "dj" ? (
-          <span className="tv-front-note">{zh ? "歌从这块屏幕放，大家用手机点歌" : "The songs play on this screen; everyone picks them from their phone"}</span>
-        ) : gid === "punchline" ? null : hasTvView(gid) ? (
-          <span className="tv-front-note">{zh ? "这个游戏在大屏幕上有自己的画面，大家用手机玩" : "This one has its own show on the big screen. Everyone plays on their phone."}</span>
-        ) : gid === "trip" ? (
-          <span className="tv-front-note">{zh ? "到此一游在大屏幕上有自己的页面，开始以后这块屏幕自己过去" : "Been There, Bought That has its own big-screen page. This screen goes there when it starts."}</span>
-        ) : gid === "hide" ? (
-          <span className="tv-front-note">{zh ? "藏在人群里在大屏幕上有自己的页面，开始以后这块屏幕自己过去" : "Hide in the Crowd has its own big-screen page. This screen goes there when it starts."}</span>
-        ) : gid === "dance" ? (
-          <span className="tv-front-note">{zh ? "一起跳的舞台是它自己的页面，开始以后这块屏幕自己过去" : "Dance Along's stage is a page of its own. This screen goes there when it starts."}</span>
-        ) : gid === "hangon" ? (
-          <span className="tv-front-note">{zh ? "抓紧了的大屏是它自己的页面，开始以后这块屏幕自己过去" : "Hang On's big screen is a page of its own. This screen goes there when it starts."}</span>
-        ) : (
-          <span className="tv-front-note">{zh ? "这个游戏在手机上玩，大屏幕上是它的手机画面和座位" : "This one plays on the phones. The big screen shows the phone screen and the seats."}</span>
-        )}
-        {!room.seats.length &&
-          (joining ? (
-            <JoinForm onJoin={onJoin} />
-          ) : (
-            <button type="button" className="tv-link" onClick={() => setJoining(true)}>
-              {zh ? "已经开了桌？" : "Table already open?"}
-            </button>
-          ))}
-      </footer>
-    </div>
-  );
-}
-
-function SeatChip({ seat, host, sound }: { seat: SeatView; host: boolean; sound: boolean }) {
-  const ref = useRef<HTMLLIElement>(null);
-  useLayoutEffect(() => {
-    if (sound) sfx.pop();
-    if (reduced() || !ref.current) return;
-    gsap.fromTo(ref.current, { scale: 0.3, opacity: 0, y: 24 }, { scale: 1, opacity: 1, y: 0, duration: 0.55, ease: "back.out(2.2)" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return (
-    <li className={`tv-seat ${seat.on ? "" : "is-away"}`} ref={ref}>
-      <span className="tv-seat-face">
-        <SeatFace seat={seat} size={64} />
-        {host && (
-          <span className="tv-seat-crown" aria-label="host">
-            <Crown size={18} strokeWidth={2.6} />
-          </span>
-        )}
-      </span>
-      <span className="tv-seat-name">{seat.name}</span>
-    </li>
   );
 }
 

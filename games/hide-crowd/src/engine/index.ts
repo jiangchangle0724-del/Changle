@@ -19,7 +19,11 @@
 // in its path goes down for all to see. In the transit hall the lights go out now and then: the
 // passers-by stop and look at their phones in the dark; at the theatre a follow spot sweeps the
 // floor, and whoever it lands on freezes in its light. First to 5 points, or the most after 3 minutes
-// (Steve, 2026-11-13: 75 s and 3 points made each place feel too short).
+// (Steve, 2026-11-13: 75 s and 3 points made each place feel too short). The other ways to play the same
+// crowd (烫手团子, 抢皇冠, 木头人) are in modes.ts.
+import { comeRound, marchStep, modeAfter, modeAway, modePunch, modeRanking, modeSpeed, modeStart, modeTick, modeTimeUp, proof, topOf, MODE_MS, STATUES_TOP, type CrownState, type HotState, type Mode, type StatuesState } from "./modes";
+
+export * from "./modes";
 
 export const ARENA = { width: 100, height: 58, marginX: 5, marginY: 6 } as const;
 export const MATCH_MS = 180_000;
@@ -59,6 +63,8 @@ export const CROWD_PUNCH_REST_MS = 20_000;
  * else counts until then: no punches, no side quest, no clock.
  */
 export const READY_MS = 4_200;
+/** a round of the other ways to play, and every stage of 淘汰挑战赛, opens on a card that says what it is, this long, before that */
+export const CARD_MS = 4_600;
 export const STUN_MS = 1_150;
 export const NPC_FOUL_STUN_MS = 620;
 export const BLEND_MS = 1_450;
@@ -347,6 +353,8 @@ export interface Character {
   fouls: number;
   /** how many times this player punched the air this round */
   swings: number;
+  /** how many punches they threw this round, whatever came of them */
+  punches?: number;
   /** a trickster: how many punches they drew this round */
   fooled?: number;
   /** how many times a firecracker knocked this player down this round */
@@ -381,6 +389,10 @@ export interface Character {
   blendCooldownUntil: number;
   /** a tagged player gets up and slips into another body at this time */
   hideAt: number | null;
+  /** the other modes (modes.ts): where this player has been standing about, and since when; until when nobody can knock them down for nothing; how far back they get up */
+  restAt?: { x: number; y: number; at: number };
+  proofUntil?: number;
+  backTo?: number;
   /** what a passer-by is up to (a player's is never used) */
   plan: Plan;
 }
@@ -414,13 +426,22 @@ export interface Plan {
  * bite: a player tasted a stall (which one is public, who isn't); feast: all four, for 2 points;
  * decoy: a player's distraction (only they hear of it); lights: a player pulled a light switch (only
  * they hear it was them; every screen sees the switch go); blast: a firecracker knocked people down;
- * bike: the seawall's bike knocked people down; over: the round ended
+ * bike: the seawall's bike knocked people down; over: the round ended.
+ * The other modes (modes.ts): hot: the dumpling landed on someone, or was handed on; boom: it went off;
+ * crown: it landed on someone, or was taken; glint: it glinted (where, not whose head); shove: a player
+ * knocked down for nothing; sneeze: someone stood about too long (where, not who); caught: the big
+ * dumpling saw someone move; lap, home: across once, across for good
  */
 export interface MatchEvent {
   id: number;
-  t: "tag" | "foul" | "fooled" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "overtime" | "over";
+  t:
+    | "tag" | "foul" | "fooled" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "overtime" | "over"
+    | "hot" | "boom" | "crown" | "glint" | "shove" | "sneeze" | "caught" | "lap" | "home";
   actor: string | null;
   target: string | null;
+  /** the body it happened to (its number in the crowd); a boom: the lives left, a lap: laps to go, home: which place */
+  body?: number;
+  n?: number;
   /** bite: the stall */
   stall?: number;
   /** blast, bike: the players it knocked down (each phone is told only whether it was them) */
@@ -478,6 +499,22 @@ export interface MatchState {
   pull?: Pull | null;
   /** the lobby's warm-up (createWarmUp): no clock, no moments, no side quest, nobody but players punches */
   warmUp?: boolean;
+  /** how it's played (missing: 混战, everything above); the rest is modes.ts's */
+  mode?: Mode;
+  /** the other modes: everyone who began it, who's out of it (first out first), who's home, how many go through */
+  roster?: string[];
+  fallen?: string[];
+  home?: string[];
+  keep?: number;
+  /** a test's: whoever the dumpling, or the crown, lands on first */
+  first?: string;
+  /** a level's: how many punches someone has left (missing: as many as they like) */
+  fists?: Record<string, number>;
+  /** a level's, in the transit hall: the lights go out by themselves, this often (ms) */
+  cuts?: number;
+  hot?: HotState;
+  crown?: CrownState;
+  statues?: StatuesState;
 }
 
 /** A pull of the transit hall's light switch: the lights go out SWITCH_DELAY_MS after `at`, for BLACKOUT_MS. */
@@ -497,6 +534,7 @@ const IDENTITY = [
   "tagged",
   "fouls",
   "swings",
+  "punches",
   "fooled",
   "blasted",
   "biked",
@@ -512,7 +550,10 @@ const IDENTITY = [
   "cooldownUntil",
   "blendUntil",
   "blendCooldownUntil",
-  "hideAt"
+  "hideAt",
+  "scoredAt",
+  "restAt",
+  "proofUntil"
 ] as const satisfies readonly (keyof Character)[];
 
 export function characterMaxSpeed(character: Pick<Character, "kind" | "blendUntil" | "x" | "y">, arena: ArenaId, now: number): number {
@@ -584,8 +625,20 @@ function slots(): Vector[] {
   return result;
 }
 
+/** 木头人: the players start at one side of the floor (clear of its near corner, where a phone's stick is), with some of the crowd; the rest are on their way across, or round again (modes.ts marchStep). */
+function startSlots(): Vector[] {
+  const result: Vector[] = [];
+  for (let row = 0; row < 6; row++) for (let col = 0; col < 4; col++) result.push({ x: 6 + col * 5.4 + (row % 2) * 2.2, y: STATUES_TOP + 1 + row * 4.8 });
+  return result;
+}
+const AT_THE_START = 11;
+function onTheWay(index: number, all: number): Vector {
+  const x = 27 + ((index + 0.5) / all) * (ARENA.width - 27 + EXIT_PAST);
+  return { x: x > ARENA.width ? x - ARENA.width - EXIT_PAST : x, y: STATUES_TOP + 1.5 + ((index * 3 + 1) % 7) * 5.4 };
+}
+
 /** A small deterministic generator (mulberry32), so a seed always gives the same crowd, and seeds next to each other give different ones. */
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let state = (Math.trunc(seed) ^ 0x9e3779b9) >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -639,7 +692,7 @@ export function createMatch(
   now = 0,
   seed = 1,
   arena: ArenaId = "plaza",
-  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[]; readyMs?: number } = {}
+  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[]; readyMs?: number; lastsMs?: number; mode?: Mode; keep?: number; laps?: number; goalMs?: number | null; lives?: number; fuseMs?: number; quick?: number; crowd?: number; fists?: Record<string, number>; cuts?: number } = {}
 ): MatchState {
   if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new RangeError("A match needs 2 to 8 players");
   return gather(players, now, seed, arena, options);
@@ -648,10 +701,11 @@ export function createMatch(
 /** The crowd on its floor, the players among it. */
 function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId, options: NonNullable<Parameters<typeof createMatch>[4]>): MatchState {
   const random = seeded(seed);
-  const positions = slots();
+  const mode = options.mode ?? "classic";
+  const positions = mode === "statues" ? startSlots() : slots();
   // the players take random spots on the grid (never at one of the side quest's spots: standing still
   // there at the start would do it, and light it up for everyone), and the passers-by fill the rest in order
-  const free = positions.map((_, index) => index).filter((index) => stallAt(positions[index].x, positions[index].y) < 0);
+  const free = positions.map((_, index) => index).filter((index) => mode === "statues" || stallAt(positions[index].x, positions[index].y) < 0);
   const occupied = new Set<number>();
   const characters: Character[] = [];
   players.forEach((player, index) => {
@@ -665,7 +719,7 @@ function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId
       kind: "player",
       x: point.x,
       y: point.y,
-      facing: index % 2 === 0 ? 0 : Math.PI,
+      facing: index % 2 === 0 || mode === "statues" ? 0 : Math.PI,
       npcStyle: 0,
       npcOffset: 0
     }));
@@ -673,12 +727,13 @@ function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId
   let nextSlot = 0;
   // a knockout's tricksters take passers-by's places (as many bodies as ever: the floor is no fuller),
   // always leaving the crowd most of its passers-by
-  const crowd = crowdFor(players.length);
+  const crowd = options.crowd ?? crowdFor(players.length);
   const tricksters = (options.tricksters ?? []).slice(0, Math.max(0, crowd - MIN_CROWD_LEFT));
   for (let i = 0; i < crowd; i++) {
     while (occupied.has(nextSlot)) nextSlot++;
-    const point = positions[nextSlot];
-    occupied.add(nextSlot);
+    const ahead = mode === "statues" && i >= AT_THE_START;
+    const point = ahead ? onTheWay(i - AT_THE_START, crowd - AT_THE_START) : positions[mode === "statues" ? free.splice(Math.floor(random() * free.length), 1)[0] : nextSlot];
+    if (mode !== "statues") occupied.add(nextSlot);
     const trickster = tricksters[i];
     characters.push(blankCharacter({
       id: trickster ? "trickster-" + trickster.id : "npc-" + String(i + 1).padStart(2, "0"),
@@ -687,7 +742,7 @@ function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId
       kind: trickster ? "trickster" : "npc",
       x: point.x,
       y: point.y,
-      facing: i % 2 === 0 ? 0 : Math.PI,
+      facing: i % 2 === 0 || mode === "statues" ? 0 : Math.PI,
       npcStyle: i % 3,
       npcOffset: (i * 379 + seed * 17) % 4_600
     }));
@@ -698,15 +753,22 @@ function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId
     const other = Math.floor(random() * (index + 1));
     [characters[index], characters[other]] = [characters[other], characters[index]];
   }
+  // (nobody's light switches or distractions are any use on a walk where everyone stands still at the call)
+  if (mode === "statues") for (const body of characters) body.distracts = body.switches = 0;
+  if (mode !== "classic") for (const body of characters) body.switches = 0;
+  const startedAt = now + (options.readyMs ?? 0);
   return {
     phase: "playing",
     arena,
     // (with time to get ready: the round starts, and its clock runs, once that's over)
-    startedAt: now + (options.readyMs ?? 0),
-    endsAt: now + (options.readyMs ?? 0) + MATCH_MS,
-    scoreToWin: options.scoreToWin === undefined ? SCORE_TO_WIN : options.scoreToWin,
+    startedAt,
+    endsAt: startedAt + (options.lastsMs ?? (mode === "classic" ? MATCH_MS : MODE_MS[mode])),
+    ...modeStart(mode, players.map((player) => player.id), startedAt, options),
+    scoreToWin: mode !== "classic" ? null : options.scoreToWin === undefined ? SCORE_TO_WIN : options.scoreToWin,
     ...(options.cut !== undefined ? { cut: options.cut } : {}),
     ...(options.overtimeMs !== undefined ? { overtimeMs: options.overtimeMs } : {}),
+    ...(options.fists ? { fists: { ...options.fists } } : {}),
+    ...(options.cuts ? { cuts: options.cuts } : {}),
     lastTickAt: now,
     seed,
     characters,
@@ -749,29 +811,40 @@ export function enterCrowd(state: MatchState, player: PlayerSeed, now: number): 
   return { ...state, characters: state.characters.map((body) => (body === pick ? inside : body)) };
 }
 
-/** They're gone from the lobby: a passer-by walks on in the body they had. */
-export function leaveCrowd(state: MatchState, ownerId: string): MatchState {
-  const names = new Set(state.characters.map((body) => body.id));
+/** A passer-by walks on in a body someone had. */
+function passerBy(state: Pick<MatchState, "characters">, body: Character): Character {
+  const names = new Set(state.characters.map((item) => item.id));
   let number = 1;
   while (names.has("npc-" + String(number).padStart(2, "0"))) number++;
   return {
-    ...state,
-    characters: state.characters.map((body) =>
-      body.ownerId === ownerId
-        ? { ...blankCharacter({ id: "npc-" + String(number).padStart(2, "0"), ownerId: null, name: "", kind: "npc", x: body.x, y: body.y, facing: body.facing, npcStyle: body.npcStyle, npcOffset: body.npcOffset }), velocity: body.velocity, stunnedUntil: body.stunnedUntil, recoil: body.recoil, pose: body.pose }
-        : body
-    )
+    ...blankCharacter({ id: "npc-" + String(number).padStart(2, "0"), ownerId: null, name: "", kind: "npc", x: body.x, y: body.y, facing: body.facing, npcStyle: body.npcStyle, npcOffset: body.npcOffset }),
+    velocity: body.velocity,
+    stunnedUntil: body.stunnedUntil,
+    recoil: body.recoil,
+    pose: body.pose
   };
+}
+
+/** The same, within a tick: whoever had it is out of the crowd. */
+export function asPasserBy(state: MatchState, body: Character): void {
+  state.characters[state.characters.indexOf(body)] = passerBy(state, body);
+}
+
+/** They're gone from the lobby: a passer-by walks on in the body they had. */
+export function leaveCrowd(state: MatchState, ownerId: string): MatchState {
+  return { ...state, characters: state.characters.map((body) => (body.ownerId === ownerId ? passerBy(state, body) : body)) };
 }
 
 export function characterForOwner(state: MatchState, ownerId: string): Character | undefined {
   return state.characters.find((character) => character.ownerId === ownerId);
 }
 
-function addEvent(state: MatchState, t: MatchEvent["t"], actor: string | null, target: string | null, stall?: number, targets?: string[]): void {
+export function addEvent(state: MatchState, t: MatchEvent["t"], actor: string | null, target: string | null, more: Pick<MatchEvent, "stall" | "targets" | "body" | "n"> = {}): void {
   const event: MatchEvent = { id: state.nextEventId++, t, actor, target };
-  if (stall !== undefined) event.stall = stall;
-  if (targets) event.targets = targets;
+  if (more.stall !== undefined) event.stall = more.stall;
+  if (more.targets) event.targets = more.targets;
+  if (more.body !== undefined) event.body = more.body;
+  if (more.n !== undefined) event.n = more.n;
   state.events.push(event);
   if (state.events.length > 18) state.events.splice(0, state.events.length - 18);
 }
@@ -783,12 +856,15 @@ export function startPunch(state: MatchState, ownerId: string, now: number): Mat
   if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || now < actor.cooldownUntil || now < actor.stunnedUntil || actor.attackResolveAt !== null || actor.hideAt !== null) return state;
-  const next = { ...state, characters: state.characters.map((character) => character.id === actor.id ? { ...character } : character) };
+  const fists = state.fists?.[ownerId];
+  if (fists === 0) return state;
+  const next = { ...state, ...(fists ? { fists: { ...state.fists, [ownerId]: fists - 1 } } : {}), characters: state.characters.map((character) => character.id === actor.id ? { ...character } : character) };
   const copy = characterForOwner(next, ownerId)!;
   copy.attackResolveAt = now + PUNCH_WINDUP_MS;
   copy.attackResolved = false;
   copy.cooldownUntil = now + PUNCH_COOLDOWN_MS;
   copy.pose = "windup";
+  copy.punches = (copy.punches ?? 0) + 1;
   return next;
 }
 
@@ -845,7 +921,7 @@ export function startBlend(state: MatchState, ownerId: string, now: number): Mat
 }
 
 /** A body's id as a number, for its own dice and its own reaction time. */
-function idHash(id: string): number {
+export function idHash(id: string): number {
   let hash = 2166136261;
   for (let index = 0; index < id.length; index++) hash = Math.imul(hash ^ id.charCodeAt(index), 16777619);
   return hash >>> 0;
@@ -1033,8 +1109,8 @@ export function pulledDark(game: Pick<MatchState, "pull">): { from: number; to: 
  * The whole crowd's moment now: the lights a player pulled while they're out, else the place's own
  * (one due during the pulled lights, or just after them, doesn't come). Every rule asks this.
  */
-export function momentAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "overtimeAt" | "warmUp">, now: number): CrowdMoment | null {
-  if (game.warmUp) return null;
+export function momentAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "overtimeAt" | "warmUp" | "mode">, now: number): CrowdMoment | null {
+  if (game.warmUp || game.mode === "statues") return null;
   // (overtime: the crowd's leaving, the place's moments are over)
   if (game.overtimeAt !== undefined && now >= game.overtimeAt) return null;
   const dark = pulledDark(game);
@@ -1045,9 +1121,9 @@ export function momentAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" |
 }
 
 /** The walkways' pull now: they stop while pulled lights are out (the power's off), as in their quiet spells. */
-export function driftAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "warmUp">, now: number): Vector {
-  // (warming up: nobody's feet slide before they've learnt to walk)
-  if (game.warmUp) return { x: 0, y: 0 };
+export function driftAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "warmUp" | "mode">, now: number): Vector {
+  // (warming up: nobody's feet slide before they've learnt to walk; 木头人: nor while they must stand still)
+  if (game.warmUp || game.mode === "statues") return { x: 0, y: 0 };
   const dark = pulledDark(game);
   if (dark && now >= dark.from && now < dark.to) return { x: 0, y: 0 };
   return environmentalDrift(game.arena, game.startedAt, now);
@@ -1245,14 +1321,15 @@ export interface CrowdStep {
 export function crowdStep(
   body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "plan" | "facing">,
   others: readonly Neighbour[],
-  game: Pick<MatchState, "arena" | "startedAt" | "endsAt" | "seed" | "commotions" | "crackers" | "pull" | "overtimeAt">,
+  game: Pick<MatchState, "arena" | "startedAt" | "endsAt" | "seed" | "commotions" | "crackers" | "pull" | "overtimeAt" | "mode">,
   now: number
 ): CrowdStep {
+  if (game.mode === "statues") return marchStep(body, game, now);
   const moment = momentAt(game, now);
   let plan = body.plan ?? restingPlan(body.x, body.y);
   // the end of the round: off past the nearer side, at a brisk walk (one already past the edge keeps
   // going whatever happens; on the floor, a moment or a fuss stops a leaver like anyone, first)
-  const leaving = leavesAt(game, body.id);
+  const leaving = game.mode && game.mode !== "classic" ? null : leavesAt(game, body.id);
   const leave: CrowdStep | null =
     leaving !== null && now >= leaving
       ? { plan, heading: { x: body.x < ARENA.width / 2 ? -1 : 1, y: 0 }, pace: game.overtimeAt !== undefined ? 1.35 : 0.9, face: null, glance: false, leaving: true }
@@ -1351,7 +1428,7 @@ function punchTarget(state: MatchState, attacker: Character, now: number, drill 
   let nearest: Character | undefined;
   let range = PUNCH_RANGE;
   for (const body of state.characters) {
-    if (body === attacker || body.gone || now < body.stunnedUntil || body.hideAt !== null || (drill && body.kind !== "player")) continue;
+    if (body === attacker || body.gone || now < body.stunnedUntil || body.hideAt !== null || (drill && body.kind !== "player") || proof(body, now)) continue;
     const dx = body.x - attacker.x;
     const dy = body.y - attacker.y;
     if (Math.abs(dx) > range || Math.abs(dy) > range) continue;
@@ -1373,7 +1450,7 @@ export function reachTo(attacker: { x: number; y: number; facing: number }, body
 }
 
 function startCrowdPunch(state: MatchState, now: number) {
-  if (state.warmUp) return;
+  if (state.warmUp || state.mode === "statues") return;
   if (state.phase !== "playing" || state.overtimeAt !== undefined || now - state.startedAt < 8_000 || state.endsAt - now <= 10_000) return;
   if (momentAt(state, now) || momentAt(state, now + PUNCH_WINDUP_MS)) return;
   const since = (body: Character) => now - (body.lastCrowdPunchAt ?? -Infinity);
@@ -1454,6 +1531,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
     addEvent(state, "foul", attacker.ownerId, target.ownerId);
     return;
   }
+  if (state.mode && state.mode !== "classic") return modePunch(state, attacker, target, now);
   attacker.score++;
   attacker.scoredAt = now;
   target.tagged++;
@@ -1495,7 +1573,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
 
 /** A passer-by on its way out at the end of a round (leavesAt). */
 function leavingNow(state: MatchState, character: Character, now: number): boolean {
-  if (character.kind !== "npc") return false;
+  if (character.kind !== "npc" || (state.mode && state.mode !== "classic")) return false;
   const at = leavesAt(state, character.id);
   return at !== null && now >= at;
 }
@@ -1512,29 +1590,36 @@ function hideAway(state: MatchState, index: number, now: number): void {
   const hunter = tag?.actor ? characterForOwner(state, tag.actor) : undefined;
   const npcs = state.characters
     .map((character, at) => ({ character, at }))
-    .filter(({ character }) => character.kind === "npc" && !character.gone && now >= character.stunnedUntil && character.attackResolveAt === null && !leavingNow(state, character, now));
-  if (npcs.length === 0) {
+    .filter(({ character }) => character.kind === "npc" && !character.gone && now >= character.stunnedUntil && character.attackResolveAt === null && !leavingNow(state, character, now) && character.x >= 0 && character.x <= ARENA.width);
+  // (the other modes: 木头人 sends them back, or leaves them where they are; the rest away from where they are)
+  const sent = state.mode && state.mode !== "classic" ? modeAway(state, index, npcs) : -1;
+  if (sent === index || (sent < 0 && npcs.length === 0)) {
     tagged.hideAt = null;
     return;
   }
-  const from = hunter ?? tagged;
+  const from = state.mode && state.mode !== "classic" ? tagged : hunter ?? tagged;
   const distance = (character: Character) => Math.hypot(character.x - from.x, character.y - from.y);
   const far = npcs.filter(({ character }) => distance(character) >= HIDE_AWAY_DISTANCE);
-  let pick: (typeof npcs)[number];
-  if (far.length > 0) {
+  let pick = sent;
+  if (pick < 0 && far.length > 0) {
     const random = seeded(state.seed + state.nextEventId * 7919 + index);
-    pick = far[Math.floor(random() * far.length)];
-  } else pick = npcs.reduce((best, item) => distance(item.character) > distance(best.character) ? item : best);
-  const body = state.characters[pick.at];
-  const record = tagged as unknown as Record<string, unknown>;
-  const other = body as unknown as Record<string, unknown>;
+    pick = far[Math.floor(random() * far.length)].at;
+  } else if (pick < 0) pick = npcs.reduce((best, item) => distance(item.character) > distance(best.character) ? item : best).at;
+  const body = state.characters[pick];
+  slipInto(tagged, body);
+  addEvent(state, "hide", body.ownerId, null);
+}
+
+/** Two bodies swap who they are; each stays where it is. */
+export function slipInto(from: Character, to: Character): void {
+  const record = from as unknown as Record<string, unknown>;
+  const other = to as unknown as Record<string, unknown>;
   for (const field of IDENTITY) {
     const held = record[field];
     record[field] = other[field];
     other[field] = held;
   }
-  body.hideAt = null;
-  addEvent(state, "hide", body.ownerId, null);
+  to.hideAt = null;
 }
 
 /** A firecracker bangs: everyone on their feet inside its blast is knocked down and away, and the crowd looks. */
@@ -1565,7 +1650,7 @@ function blast(state: MatchState, cracker: Cracker, now: number): void {
   }
   // (the smoke draws looks, like a knockdown, from everyone around)
   state.commotions = [...(state.commotions ?? []), { x: cracker.x, y: cracker.y, at: now, who: "" }];
-  if (anyone) addEvent(state, "blast", null, null, undefined, victims);
+  if (anyone) addEvent(state, "blast", null, null, { targets: victims });
 }
 
 /**
@@ -1598,7 +1683,7 @@ function runOver(state: MatchState, ride: BikeRide, from: number, to: number, no
     // (everyone around looks)
     state.commotions = [...(state.commotions ?? []), { x: body.x, y: body.y, at: now, who: body.id }];
   }
-  if (anyone) addEvent(state, "bike", null, null, undefined, victims);
+  if (anyone) addEvent(state, "bike", null, null, { targets: victims });
 }
 
 /** A push or a stagger keeps a body inside the edges, except one already past them: a passer-by
@@ -1607,7 +1692,7 @@ function edgeX(body: Character, x: number): number {
   return bounded(x, Math.min(ARENA.marginX, body.x), Math.max(ARENA.width - ARENA.marginX, body.x));
 }
 
-function resolveCrowdCollisions(characters: Character[]): void {
+function resolveCrowdCollisions(characters: Character[], top: number = ARENA.marginY): void {
   const diameter = CHARACTER_COLLISION_DIAMETER;
   for (let pass = 0; pass < 2; pass++) {
     for (let first = 0; first < characters.length; first++) {
@@ -1630,9 +1715,9 @@ function resolveCrowdCollisions(characters: Character[]): void {
         }
         const correction = (diameter - distance) * 0.5;
         a.x = edgeX(a, a.x + dx * correction);
-        a.y = bounded(a.y + dy * correction, ARENA.marginY, ARENA.height - ARENA.marginY);
+        a.y = bounded(a.y + dy * correction, top, ARENA.height - ARENA.marginY);
         b.x = edgeX(b, b.x - dx * correction);
-        b.y = bounded(b.y - dy * correction, ARENA.marginY, ARENA.height - ARENA.marginY);
+        b.y = bounded(b.y - dy * correction, top, ARENA.height - ARENA.marginY);
         const closing = (a.velocity.x - b.velocity.x) * dx + (a.velocity.y - b.velocity.y) * dy;
         if (closing < 0) {
           const impulse = -closing * 0.48;
@@ -1682,6 +1767,8 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     commotions: (state.commotions ?? []).filter((fuss) => now - fuss.at < COMMOTION_MS)
   };
   const dt = bounded(now - state.lastTickAt, 0, 120) / 1_000;
+  // (a power cut, if the level has them: as if someone had pulled a switch, once nothing else is on)
+  if (state.cuts && now >= Math.max(state.startedAt + state.cuts / 2, (state.pull?.at ?? -Infinity) + state.cuts) && !momentAt(state, now)) next.pull = { box: -1, at: now, by: "" };
   const laneDrift = driftAt(state, now).x;
   // while the busker plays, anyone standing still dances (players too: it's how they blend in)
   const moment = momentAt(state, now);
@@ -1705,11 +1792,14 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
   next.characters.forEach((character, index) => {
     if (character.kind !== "npc" && character.hideAt !== null && now >= character.hideAt) hideAway(next, index, now);
   });
+  const mode = next.mode ?? "classic";
+  const top = topOf(mode);
+  if (mode !== "classic") modeTick(next, now - Math.max(state.lastTickAt, state.startedAt), now);
   for (const character of next.characters) {
     if (character.gone) continue;
     if (now < character.stunnedUntil) {
       character.x = edgeX(character, character.x + character.recoil.x * dt);
-      character.y = bounded(character.y + character.recoil.y * dt, ARENA.marginY, ARENA.height - ARENA.marginY);
+      character.y = bounded(character.y + character.recoil.y * dt, top, ARENA.height - ARENA.marginY);
       character.velocity = { x: 0, y: 0 };
       const drag = Math.exp(-dt * 6);
       character.recoil.x *= drag;
@@ -1732,7 +1822,8 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     } else rawInput = inputs[character.ownerId ?? ""] ?? { x: 0, y: 0 };
     const vector = normalizeVector(rawInput);
     const blended = character.kind !== "npc" && now < character.blendUntil;
-    const speed = characterMaxSpeed(character, state.arena, now) * pace;
+    const usual = characterMaxSpeed(character, state.arena, now) * pace;
+    const speed = mode === "classic" || character.kind === "npc" ? usual : modeSpeed(next, character.ownerId, usual);
     const separation = crowdSeparationVelocity(character, state.characters);
     const desired = { x: vector.x * speed + laneDrift + separation.x, y: vector.y * speed + separation.y };
     const desiredSpeed = Math.hypot(desired.x, desired.y);
@@ -1762,15 +1853,17 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     // (walking off at the end of a round: past the sides, and gone once out of the picture)
     // (a body already past an edge and not leaving this tick, stopped by a moment, stays where it is)
     character.x = step?.leaving ? bounded(nextX, -EXIT_PAST - 2, ARENA.width + EXIT_PAST + 2) : edgeX(character, nextX);
-    if (step?.leaving && (character.x <= -EXIT_PAST || character.x >= ARENA.width + EXIT_PAST)) {
+    // (木头人: off the far side, and on again from the near one)
+    if (mode === "statues" && character.kind === "npc") character.x = comeRound(character.x);
+    else if (step?.leaving && (character.x <= -EXIT_PAST || character.x >= ARENA.width + EXIT_PAST)) {
       character.gone = true;
       character.velocity = { x: 0, y: 0 };
     }
-    character.y = bounded(nextY, ARENA.marginY, ARENA.height - ARENA.marginY);
+    character.y = bounded(nextY, top, ARENA.height - ARENA.marginY);
     if (character.x !== nextX) character.velocity.x = 0;
     if (character.y !== nextY) character.velocity.y = 0;
     // (a player standing at a stall tastes it however the crowd jostles them: it's the stick that counts)
-    if (character.kind === "player" && next.phase === "playing" && !next.warmUp && !gettingReady(next, now)) taste(next, character, Math.hypot(vector.x, vector.y) > 0.2, now);
+    if (character.kind === "player" && mode === "classic" && next.phase === "playing" && !next.warmUp && !gettingReady(next, now)) taste(next, character, Math.hypot(vector.x, vector.y) > 0.2, now);
     if (character.attackResolveAt !== null && now < character.attackResolveAt) character.pose = "windup";
     else if (character.attackResolveAt !== null && !character.attackResolved && now >= character.attackResolveAt) {
       character.attackResolved = true;
@@ -1791,8 +1884,13 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
       character.attackResolved = false;
     }
   }
-  resolveCrowdCollisions(next.characters);
+  resolveCrowdCollisions(next.characters, top);
   startCrowdPunch(next, now);
+  if (mode !== "classic") {
+    modeAfter(next, inputs, now - Math.max(state.lastTickAt, state.startedAt), now);
+    if (next.phase === "playing" && now >= next.endsAt) modeTimeUp(next, now);
+    return next;
+  }
   // time up in a knockout's stage with a dead tie across its cut: overtime, until the tie breaks
   if (next.phase === "playing" && now >= next.endsAt && next.cut !== undefined && next.overtimeAt === undefined && deadTie(next, next.cut)) {
     next.overtimeAt = next.endsAt;
@@ -1831,7 +1929,7 @@ function taste(state: MatchState, body: Character, steering: boolean, now: numbe
   body.biteStall = -1;
   body.bites = (body.bites ?? 0) | (1 << stall);
   body.snacks = (body.snacks ?? 0) + 1;
-  addEvent(state, "bite", body.ownerId, null, stall);
+  addEvent(state, "bite", body.ownerId, null, { stall });
   if (body.bites !== ALL_STALLS) return;
   body.bites = 0;
   body.feasts = (body.feasts ?? 0) + 1;
@@ -1843,6 +1941,14 @@ function taste(state: MatchState, body: Character, steering: boolean, now: numbe
     state.winnerId = body.ownerId;
     addEvent(state, "over", body.ownerId, null);
   }
+}
+
+/** A level (room/levels.ts) ends the moment it's won or lost: `winner` has done it (null: they haven't). */
+export function callRound(state: MatchState, winner: string | null): MatchState {
+  if (state.phase !== "playing") return state;
+  const next: MatchState = { ...state, phase: "over", winnerId: winner, events: [...state.events], ...(state.hot ? { hot: { ...state.hot, holder: null, nextAt: null } } : {}) };
+  addEvent(next, "over", winner, null);
+  return next;
 }
 
 export function nextMatchWake(state: MatchState): number | null {
@@ -1920,7 +2026,8 @@ export function roundAwards(state: Pick<MatchState, "characters" | "runs">): { o
  * A round's players, best first, by owner: the most points, then the least spotted, then whoever got
  * their last point first, then a coin flip from the round's seed (a knockout's stages go by this).
  */
-export function stageRanking(state: Pick<MatchState, "characters" | "seed">): string[] {
+export function stageRanking(state: MatchState): string[] {
+  if (state.mode && state.mode !== "classic") return modeRanking(state);
   const flip = (owner: string) => {
     let hash = Math.imul(state.seed ^ 0x9e3779b9, 0x85ebca6b);
     for (let index = 0; index < owner.length; index++) hash = Math.imul(hash ^ owner.charCodeAt(index), 0xc2b2ae35);

@@ -7,10 +7,11 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { frameFloor, frameFloorIn, type FloorBox, type ScreenMargins, type ScreenPart } from "../camera";
+import { isHeld, wallNow } from "../now";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
 import { hourAt, roundHour } from "../daylight";
 import { carried, drawn } from "../predict";
-import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, MATCH_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PLAYER_SPEED, PUNCH_WINDUP_MS, reachTo, STALLS, stallAt } from "../../engine";
+import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, MATCH_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PLAYER_SPEED, PUNCH_WINDUP_MS, reachTo, STALLS, stallAt, topOf } from "../../engine";
 import type { ArenaId, MomentKind, Pose } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
 import type { NetStats } from "./Room";
@@ -29,10 +30,12 @@ import { addSpot } from "./spot";
 import { addMarket, paintAsphalt, type Market, type MarketPalette } from "./market";
 import { Shake, TRAUMA } from "./shake";
 import { addFloorArt, type FloorArtPalette } from "./floorArt";
-import { dangoPaint, type DangoMood } from "../dango";
+import { dangoPaint, hatOf, type DangoMood } from "../dango";
 import { CLOSE_AFTER_MS } from "./useLanded";
 import { addMarker, MARKER_Y, paintName, type Marker } from "./marker";
+import { addModeFx, GIANT, type ModeFx, type ModeShow } from "./modeFx";
 import { lampFloor, night, setSpotlight, underLamps } from "./night";
+import { PLACE_FILES } from "../placeFiles";
 import { loadPlace, type Place } from "./place";
 import { addSky } from "./sky";
 import { onPhoto } from "./snapshot";
@@ -63,6 +66,10 @@ interface Props {
   punchAt?: number;
   impactId: number;
   impactType: "tag" | "foul" | "swing" | "hide" | "blast" | "bike" | "over";
+  /** the other ways to play: what they have to show on the floor (modeFx.ts) */
+  show?: ModeShow | null;
+  /** the round's opening card is up over it: the camera's sweep and your 团子's dive wait behind it */
+  hold?: boolean;
   /** the night market: the latest stall tasted (it flashes for everyone), and whether that bite was a feast */
   flash?: { id: number; stall: number; feast: boolean } | null;
   /** the crowd's moment, while it lasts (the night market's firecrackers and fireworks go off in it, the theatre's drill calls in it, the seawall's bike rides through in it) */
@@ -71,10 +78,12 @@ interface Props {
   glance?: { x: number; y: number; endsInMs: number } | null;
   /** the transit hall: the light switch pulled last, while it's down (GameView.lights) */
   lights?: { box: number; sinceMs: number } | null;
-  /** the round's clock, for the hour of the day (daylight.ts): how much is left, and whether it's the match's last place or a knockout's final */
-  clock?: { leftMs: number; last?: boolean; overtime?: boolean };
+  /** the round's clock, for the hour of the day (daylight.ts): how much is left (of how much), whether it's the match's last place or a knockout's final, a gauntlet's stage's share of the day */
+  clock?: { leftMs: number; wholeMs?: number; last?: boolean; overtime?: boolean; part?: [number, number] };
   /** the round has just begun on this screen: open on the camera's sweep into the game's view */
   intro?: boolean;
+  /** everyone's getting ready: the round's clock isn't running yet */
+  ready?: boolean;
   /** the big screen: its lights glow (a bloom over the picture) and its shadows are the sharpest */
   bigScreen?: boolean;
   /**
@@ -96,6 +105,8 @@ interface Props {
   you?: { seat: number; mood: DangoMood } | null;
   /** a punch thrown now would reach someone: whoever it is gets a ring */
   aiming?: boolean;
+  /** a level where everyone wears the same (room/levels.ts): which of the crowd's looks */
+  alike?: number | null;
   label: string;
   youLabel: string;
   fallback: ComponentChildren;
@@ -178,6 +189,8 @@ interface Palette {
 }
 
 const MAX_CHARACTERS = 26;
+/** the place's picture never stays over the arena longer than this */
+const COVER_MOST_MS = 9_000;
 /** a name over a body at the end (scene units) */
 const TAG = { wide: 2.9, tall: 0.87 } as const;
 /** a frame this long after the last (back from the background, a long stall): every body is put straight where it is */
@@ -193,6 +206,8 @@ const FLOOR_BOX: FloorBox = {
   // (the top of the "you" marker over a head: the back row's has to be on screen too)
   height: 3.3
 };
+/** 木头人: with room for the big dumpling on the floor's back edge (modeFx.ts) */
+const GIANT_BOX: FloorBox = { ...FLOOR_BOX, far: GIANT.z - GIANT.size * 0.45, height: GIANT.size * 0.94 };
 /** the people's shadows lie over the floor, its art and the transit hall's walkways (0.012) */
 const SHADOW_Y = 0.016;
 /** the floor reaches past every edge of the screen (the camera sees about 12 units behind the crowd on a big screen; and to the sides, from the lobby's stage, past 24) */
@@ -788,6 +803,15 @@ function writeInstance(mesh: THREE.InstancedMesh, index: number, dummy: THREE.Ob
   mesh.setMatrixAt(index, dummy.matrix);
 }
 
+/**
+ * The graphics chip let go of the picture (a phone short of memory, a computer waking up): the flat arena
+ * takes over, and a fresh canvas is tried this soon after, this many times a minute before it stays flat.
+ */
+const AGAIN_MS = 1_200;
+const TRIES = 4;
+/** the chip has drawn for this page before (without WebGL at all there's nothing to try again) */
+let drewBefore = false;
+
 export function Arena3D(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targets = useRef(props.avatars);
@@ -801,7 +825,10 @@ export function Arena3D(props: Props) {
   const impactType = useRef(props.impactType);
   const youLabel = useRef(props.youLabel);
   const you = useRef(props.you ?? null);
+  const showing = useRef(props.show ?? null);
+  const holding = useRef(!!props.hold);
   const aiming = useRef(!!props.aiming);
+  const alike = useRef(props.alike ?? null);
   const flash = useRef(props.flash ?? null);
   const moment = useRef(props.moment ?? null);
   const glance = useRef(props.glance ?? null);
@@ -812,6 +839,11 @@ export function Arena3D(props: Props) {
   const staged = useRef(props.stage ?? null);
   const clockNow = useRef(props.clock ?? null);
   const [supported, setSupported] = useState(true);
+  const [again, setAgain] = useState(0);
+  // (until the place and its people are in, a picture of the place: a slow phone opened on a bare floor)
+  const [covered, setCovered] = useState(true);
+  const running = useRef(false);
+  const lostAt = useRef<number[]>([]);
   const [frameMetrics, setFrameMetrics] = useState<FrameMetrics | null>(null);
   const asked = new URLSearchParams(window.location.search);
   const showFps = asked.get("fps") === "1";
@@ -820,6 +852,8 @@ export function Arena3D(props: Props) {
   // (and ?look=x,y,z,x,y,z stands the camera at a point, looking at another, without your 团子 unless &me: tools/places/pictures.mjs)
   const lookAsked = (asked.get("look") ?? "").split(",").map(Number);
   const posing = lookAsked.length === 6 && lookAsked.every(Number.isFinite);
+  // (?empty=1: the place with nobody in it, for 闯关's map: tools/places/maps.mjs)
+  const empty = asked.get("empty") === "1";
   targets.current = props.avatars;
   maxSpeed.current = props.maxSpeed;
   drift.current = props.drift;
@@ -831,7 +865,11 @@ export function Arena3D(props: Props) {
   impactType.current = props.impactType;
   youLabel.current = props.youLabel;
   you.current = props.you ?? null;
+  showing.current = props.show ?? null;
+  holding.current = !!props.hold;
   aiming.current = !!props.aiming;
+  alike.current = props.alike ?? null;
+  running.current = props.ready === false;
   flash.current = props.flash ?? null;
   moment.current = props.moment ?? null;
   glance.current = props.glance ?? null;
@@ -843,18 +881,45 @@ export function Arena3D(props: Props) {
   clockNow.current = props.clock ?? null;
 
   useEffect(() => {
+    // (flat until now: another place is another go at it)
+    if (supported) return;
+    lostAt.current = [];
+    setAgain((n) => n + 1);
+    setSupported(true);
+  }, [props.arena]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let renderer: THREE.WebGLRenderer;
     let frame = 0;
     let resizeObserver: ResizeObserver | undefined;
+    let disposed = false;
     let lost = false;
+    let retry = 0;
+    const lose = () => {
+      if (lost || disposed) return;
+      lost = true;
+      setSupported(false);
+      const now = wallNow();
+      lostAt.current = [...lostAt.current.filter((at) => now - at < 60_000), now];
+      if (!drewBefore || lostAt.current.length > TRIES) return;
+      retry = window.setTimeout(() => {
+        setAgain((n) => n + 1);
+        setSupported(true);
+      }, AGAIN_MS);
+    };
+    const letGo = (event: Event) => {
+      event.preventDefault();
+      lose();
+    };
     try {
       // (a big screen is plugged in: where a computer has a stronger graphics chip, it's asked for)
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: props.bigScreen ? "high-performance" : "low-power" });
+      drewBefore = true;
     } catch {
-      setSupported(false);
-      return;
+      lose();
+      return () => window.clearTimeout(retry);
     }
     let qualityState = { ...INITIAL_RENDER_QUALITY };
     /** the picture's density: the device's, within the quality's cap and its pixel budget for this canvas */
@@ -873,7 +938,6 @@ export function Arena3D(props: Props) {
     const haze = new THREE.Color(palette.bg);
     scene.background = haze;
     scene.fog = new THREE.Fog(haze, 46, 170);
-    let disposed = false;
     const camera = new THREE.PerspectiveCamera(24, 1, 0.5, 170);
     const eye = new THREE.Vector3(0, 19, 15);
     const look = new THREE.Vector3(0, 0, -1);
@@ -907,10 +971,11 @@ export function Arena3D(props: Props) {
     const shadowSize = (level: RenderQuality) => SHADOW_MAP[props.bigScreen ? "big" : "phone"][level];
     const sizeShadows = (level: RenderQuality) => {
       const size = shadowSize(level);
-      if (key.shadow.mapSize.x === size) return;
+      // (three.js makes the map again at the new size when it next draws it, and the old one serves until then.
+      // Thrown away here, a frame that came before that had no map at all: the graphics chip turns down
+      // everything that asks for one, and the floor, the place and the people were gone from that frame, a
+      // flash of nothing whenever the quality dropped. Found 2026-12-22)
       key.shadow.mapSize.set(size, size);
-      key.shadow.map?.dispose();
-      key.shadow.map = null;
     };
     sizeShadows(qualityState.level);
     // the big screen's glow: the picture is drawn into a buffer (four samples a pixel, so the edges stay
@@ -1075,7 +1140,13 @@ export function Arena3D(props: Props) {
       }
     };
     let kit: PeopleKit | null = null;
+    let uncovered = false;
+    let coveredFrom = 0;
+    let drawnIn = 0;
+    setCovered(true);
     const people: Person[] = [];
+    /** what each of them has on: their own clothes (null), or the look a level gives everyone */
+    const dressed: (number | null)[] = [];
     // (and the people beside the place, out of the crowd's reach: extras.ts)
     let extras: Extras | null = null;
     // (the people's rim light: the place's light, a touch of the gel's colour; how strong goes by the hour)
@@ -1096,6 +1167,44 @@ export function Arena3D(props: Props) {
         // (offline or broken: the stand-ins stay)
       });
     const dummy = new THREE.Object3D();
+    // what the other ways to play look like (modeFx.ts): made as a round of one comes on
+    let modeFx: ModeFx | null = null;
+    let modeRoot: THREE.Group | null = null;
+    let modeShown: ModeShow["mode"] = "classic";
+    const modeOn = (mode: ModeShow["mode"]) => {
+      if (mode === modeShown) return;
+      modeShown = mode;
+      // (the side quest is 混战's; in 木头人 its four spots would stand in the big dumpling's way)
+      questSpots?.show(mode !== "statues");
+      modeFx?.dispose();
+      if (modeRoot) scene.remove(modeRoot);
+      modeRoot = mode === "classic" ? null : new THREE.Group();
+      modeFx =
+        modeRoot === null
+          ? null
+          : addModeFx(
+              modeRoot,
+              mode,
+              {
+                core: palette.star,
+                flame: palette.warn,
+                edge: palette.cracker,
+                gold: palette.bulb,
+                night: palette.onMe,
+                paper: palette.daisy,
+                danger: palette.danger,
+                dough: palette.daisy,
+                line: palette.marking,
+                font: palette.font
+              },
+              { boom: t("fxBoom"), sneeze: t("fxSneeze"), caught: t("fxCaught") }
+            );
+      resize();
+      if (!modeRoot) return;
+      scene.add(modeRoot);
+      shade(modeRoot);
+      warmUp();
+    };
     // which body is this phone's (marker.ts): made once there is one, in its player's colour
     let marker: Marker | null = null;
     let markerSeat = -1;
@@ -1155,7 +1264,8 @@ export function Arena3D(props: Props) {
       }
       camera.aspect = width / height;
       // the whole floor as big as the screen allows, clear of the bars over it
-      const framing = frameFloor(camera.aspect, FLOOR_BOX, document.documentElement.classList.contains("is-tv") ? TV_MARGINS : PHONE_MARGINS);
+      // (木头人: and the big dumpling behind it)
+      const framing = frameFloor(camera.aspect, modeShown === "statues" ? GIANT_BOX : FLOOR_BOX, document.documentElement.classList.contains("is-tv") ? TV_MARGINS : PHONE_MARGINS);
       camera.fov = framing.fov;
       eye.set(...framing.position);
       look.set(...framing.target);
@@ -1168,11 +1278,7 @@ export function Arena3D(props: Props) {
     resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas);
     resize();
-    canvas.addEventListener("webglcontextlost", (event) => {
-      event.preventDefault();
-      lost = true;
-      setSupported(false);
-    });
+    canvas.addEventListener("webglcontextlost", letGo);
 
     let previous = 0;
     let fpsStartedAt = 0;
@@ -1255,6 +1361,8 @@ export function Arena3D(props: Props) {
       frameTimes.push(frameMs);
       const elapsed = time - fpsStartedAt;
       if (elapsed >= 1_000 && fpsSamples > 0) {
+        // (the browser may never say so: a blank picture is no picture)
+        if (renderer.getContext().isContextLost()) return lose();
         const p95 = percentile95(frameTimes);
         const previousQuality = qualityState.level;
         qualityState = observeRenderQuality(qualityState, p95, fpsTotalMs / fpsSamples);
@@ -1304,11 +1412,12 @@ export function Arena3D(props: Props) {
         }
       }
       const reduced = reducedNow();
+      modeOn(showing.current?.mode ?? "classic");
       // the theatre's drill: on the call the whole crowd's fists fly out together, and the camera takes it
       const crowd = moment.current;
       if (crowd?.kind === "drill" && crowd.endsInMs !== undefined) {
         const fistsAt = receivedAt.current + crowd.endsInMs - (DRILL_MS - DRILL_GO_MS) + PUNCH_WINDUP_MS;
-        const since = Date.now() - fistsAt;
+        const since = wallNow() - fistsAt;
         if (!drillCalled && since >= 0) {
           drillCalled = true;
           if (since < 300) {
@@ -1319,7 +1428,7 @@ export function Arena3D(props: Props) {
       } else drillCalled = false;
       // the night market's firecrackers: thrown, landed, hissing (their times on this page's clock)
       if (crackers && crowd?.kind === "crackers" && crowd.crackers) {
-        const age = Math.max(0, Date.now() - receivedAt.current);
+        const age = Math.max(0, wallNow() - receivedAt.current);
         crackers.see(
           crowd.crackers.map((cracker) => {
             const landAt = time + cracker.landsInMs - age;
@@ -1331,14 +1440,14 @@ export function Arena3D(props: Props) {
       // theatre the house lights go down while the follow spot sweeps
       let out = 0;
       if (props.arena === "metro" || props.arena === "gallery") {
-        const age = Math.max(0, Date.now() - receivedAt.current);
+        const age = Math.max(0, wallNow() - receivedAt.current);
         const into = crowd?.endsInMs !== undefined ? (crowd.kind === "blackout" ? BLACKOUT_MS : SPOT_MS) - crowd.endsInMs + age : -1;
         out = crowd?.kind === "blackout" ? blackoutDark(into, reduced) : crowd?.kind === "spot" ? HOUSE_DOWN * Math.max(0, Math.min(1, into / 260, (SPOT_MS - into) / 260)) : 0;
       }
       // the hour of the day, by the round's clock: the light, the sky, the lamps
       const at = clockNow.current;
       const ended = targets.current.some((avatar) => avatar.n !== undefined && !avatar.live) && !replaying.current;
-      const hourWanted = hourAsked ?? roundHour(at ? at.leftMs - Math.max(0, Date.now() - receivedAt.current) : MATCH_MS, MATCH_MS, { last: at?.last, over: ended || !!at?.overtime });
+      const hourWanted = hourAsked ?? roundHour(at ? at.leftMs - Math.max(0, wallNow() - receivedAt.current) : MATCH_MS, at?.wholeMs ?? MATCH_MS, { last: at?.last, over: ended || !!at?.overtime, part: at?.part });
       // (a new round starts at its own hour; within one, the light follows)
       if (hourShown === null || reduced || (hourEnded && !ended)) hourShown = hourWanted;
       else hourShown += (hourWanted - hourShown) * (1 - Math.exp(-delta / (ended ? HOUR_EASE_MS.over : HOUR_EASE_MS.round)));
@@ -1369,22 +1478,22 @@ export function Arena3D(props: Props) {
       night.pointScale.value = (canvas.clientHeight * (composer && glowing ? composerRatio() : renderer.getPixelRatio())) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
       sky.update(hour, time, reduced);
       // the transit hall's switches: which one went, and how long ago (on this page's clock)
-      switches?.update(lightsPulled.current, Date.now() - receivedAt.current, camera, reduced);
+      switches?.update(lightsPulled.current, wallNow() - receivedAt.current, camera, reduced);
       // the theatre's follow spot: its sweep and how far along it is (on this page's clock)
       if (spot) {
         const sweeping = crowd?.kind === "spot" ? crowd.spot : undefined;
-        spot.see(sweeping ? { startsAt: time - sweeping.sinceMs - Math.max(0, Date.now() - receivedAt.current), dir: sweeping.dir, y: sweeping.y, wave: sweeping.wave, phase: sweeping.phase } : null);
+        spot.see(sweeping ? { startsAt: time - sweeping.sinceMs - Math.max(0, wallNow() - receivedAt.current), dir: sweeping.dir, y: sweeping.y, wave: sweeping.wave, phase: sweeping.phase } : null);
         spot.update(time, reduced);
       }
       // the seawall's bike: its line and how far along it is (on this page's clock)
       if (bike) {
         const coming = crowd?.kind === "bike" ? crowd.bike : undefined;
-        bike.see(coming ? { y: coming.y, dir: coming.dir, startsAt: time - coming.sinceMs - Math.max(0, Date.now() - receivedAt.current) } : null);
+        bike.see(coming ? { y: coming.y, dir: coming.dir, startsAt: time - coming.sinceMs - Math.max(0, wallNow() - receivedAt.current) } : null);
       }
       // someone else's distraction: the camera glances at the passer-by's swing
       const looking = glance.current;
       const lookingKey = looking ? `${looking.x},${looking.y}` : null;
-      if (looking && lookingKey !== glanceSeen) cinema.glance(time, sceneX(looking.x), sceneZ(looking.y), looking.endsInMs - Math.max(0, Date.now() - receivedAt.current));
+      if (looking && lookingKey !== glanceSeen) cinema.glance(time, sceneX(looking.x), sceneZ(looking.y), looking.endsInMs - Math.max(0, wallNow() - receivedAt.current));
       glanceSeen = lookingKey;
       if (questSpots) {
         // a spot done (a view snapped, a door waited at, a lantern lit): it flares, and a few sparks fly
@@ -1421,7 +1530,8 @@ export function Arena3D(props: Props) {
         }
       }
       // the hit-stop holds every body for a beat; the round's last blow plays at a third of the speed; a replay at its own
-      const frozen = !reduced && time < freezeUntil;
+      // (and practice's pause, for as long as it lasts)
+      const frozen = isHeld() || (!reduced && time < freezeUntil);
       const pace = (frozen ? 0 : !reduced && time < slowUntil ? 0.35 : 1) * (replay ? replay.pace : 1);
       const ease = reduced ? 1 : frozen ? 0 : 1 - Math.exp(-(delta * pace) / 46);
       if (ruleMarks.belt) ruleMarks.belt.offset.x -= (drift.current.x * SCENE_PER_WORLD * delta) / 1000 / ruleMarks.beltRepeat;
@@ -1452,7 +1562,7 @@ export function Arena3D(props: Props) {
       let activeImpactRings = 0;
       // everyone else moves on from the latest frame at the speed they had, and this phone's body on by
       // its stick, a round trip further (predict.ts); a replay plays its own frames as they come
-      const wallNow = Date.now();
+      const frameNow = wallNow();
       // (a body is carried on at its speed between frames, and only what the next frame corrects is
       // eased: a body walking steadily is drawn where it is, not an easing's length behind it)
       const carry = reduced || frozen ? 0 : (delta * pace) / 1000;
@@ -1474,7 +1584,7 @@ export function Arena3D(props: Props) {
         // (no guessing ahead while stunned, the rules ignore the stick then, nor once the round is over,
         // nor in a replay)
         const mine = !!avatar.me && !replay;
-        const on = drawn(avatar, mine, avatar.p === "stunned" || over || !!replay, receivedAt.current, wallNow, lead.current, maxSpeed.current, drift.current);
+        const on = drawn(avatar, mine, avatar.p === "stunned" || over || !!replay, receivedAt.current, frameNow, lead.current, maxSpeed.current, drift.current, topOf(modeShown));
         const worldX = on.x;
         const worldY = on.y;
         const velocityX = on.vx;
@@ -1484,7 +1594,7 @@ export function Arena3D(props: Props) {
         if (mine && !over) {
           // (it faces the way it goes now, as the rules will turn it, not the way the room last saw)
           if (avatar.p !== "stunned" && Math.hypot(on.vx, on.vy) > 0.65) facing = Math.atan2(on.vy, on.vx);
-          pose = ownPose(avatar.p, wallNow);
+          pose = ownPose(avatar.p, frameNow);
         }
         let targetX = sceneX(worldX);
         let targetZ = sceneZ(worldY);
@@ -1565,9 +1675,16 @@ export function Arena3D(props: Props) {
         if (ringPulse > 0) writeInstance(impactRings, activeImpactRings++, dummy, visual.x, 0.055, visual.z, 0, ringPulse, ringPulse, ringPulse);
         writeInstance(shadows, index, dummy, visual.x + 0.12, SHADOW_Y, visual.z - 0.08, 0, staggered ? 1.0 : 0.78, 1, staggered ? 0.86 : 0.7);
         if (kit) {
-          const person = people[index] ?? (people[index] = kit.spawn(index));
+          // (a level where everyone wears the same, or the one after it: other clothes)
+          if (people[index] && dressed[index] !== alike.current) {
+            scene.remove(people[index].root);
+            people[index].dispose();
+            delete people[index];
+          }
+          const person = people[index] ?? (people[index] = kit.spawn(index, alike.current === null ? undefined : lookOf(alike.current)));
+          dressed[index] = alike.current;
           if (!person.root.parent) scene.add(person.root);
-          person.root.visible = true;
+          person.root.visible = !empty;
           person.root.position.set(visual.x, 0, visual.z);
           person.root.rotation.set(visual.lean, visual.facing, visual.roll, "YXZ");
           // (at the night market, anyone standing at a stall eats: the same rule as the tasting, for every body)
@@ -1618,7 +1735,7 @@ export function Arena3D(props: Props) {
           if (guest.marker.landed && !reduced) burst(guest.marker.landed.x, guest.marker.landed.z, time, "spark");
           const mood: DangoMood = down ? "dizzy" : visual.pose === "windup" || visual.pose === "punch" ? "fierce" : "happy";
           const tag = tagAt(tagCount++);
-          const key = `4${seat}${mood}${avatar.n}`;
+          const key = `4${seat}${hatOf(seat)}${mood}${avatar.n}`;
           if (tag.painted !== key) {
             if (tag.context) paintName(tag.context, { name: avatar.n, seat, winner: false, tone: "name", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood });
             tag.texture.needsUpdate = true;
@@ -1634,7 +1751,7 @@ export function Arena3D(props: Props) {
           tag.sprite.visible = shown && !guest.marker.flying;
         } else if (avatar.n !== undefined) {
           const tag = tagAt(tagCount++);
-          const key = `${avatar.w ? 1 : 0}${avatar.s ?? 0}${avatar.n}`;
+          const key = `${avatar.w ? 1 : 0}${avatar.s ?? 0}${hatOf(avatar.s ?? 0)}${avatar.n}`;
           if (tag.painted !== key) {
             if (tag.context) paintName(tag.context, { name: avatar.n, seat: avatar.s ?? 0, winner: !!avatar.w, tone: "name", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood: avatar.w ? "happy" : avatar.k ? "sly" : "calm" });
             tag.texture.needsUpdate = true;
@@ -1649,7 +1766,7 @@ export function Arena3D(props: Props) {
         // whoever just tagged this phone's player: their name over them, in red, for a moment (room.ts)
         if (avatar.by !== undefined) {
           const tag = tagAt(tagCount++);
-          const key = `2${avatar.bs ?? 0}${avatar.by}`;
+          const key = `2${avatar.bs ?? 0}${hatOf(avatar.bs ?? 0)}${avatar.by}`;
           if (tag.painted !== key) {
             if (tag.context) paintName(tag.context, { name: avatar.by, seat: avatar.bs ?? 0, winner: false, tone: "tagger", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood: "fierce" });
             tag.texture.needsUpdate = true;
@@ -1664,7 +1781,7 @@ export function Arena3D(props: Props) {
         const star = replay?.names.find((item) => item.body === index);
         if (star) {
           const tag = tagAt(tagCount++);
-          const key = `3${star.seat}${star.mood}${star.name}`;
+          const key = `3${star.seat}${hatOf(star.seat)}${star.mood}${star.name}`;
           if (tag.painted !== key) {
             if (tag.context) paintName(tag.context, { name: star.name, seat: star.seat, winner: false, tone: "name", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood: star.mood });
             tag.texture.needsUpdate = true;
@@ -1711,6 +1828,7 @@ export function Arena3D(props: Props) {
         }
       }
       for (let index = snapshot.length; index < people.length; index++) if (people[index]) people[index].root.visible = false;
+      if (empty) shadows.count = standInBodies.count = standInHeads.count = 0;
       impactRings.count = activeImpactRings;
       impactRings.instanceMatrix.needsUpdate = activeImpactRings > 0;
       shadows.instanceMatrix.needsUpdate = true;
@@ -1720,7 +1838,7 @@ export function Arena3D(props: Props) {
       }
       // this phone's own body (once the names are out, yours is among them)
       const own = posing && !asked.has("me") ? null : you.current;
-      if (own && localVisual && !over && !replay) {
+      if (own && localVisual && !over && !replay && !holding.current) {
         if (!marker || markerSeat !== own.seat) {
           marker?.dispose();
           marker = addMarker(scene, { seat: own.seat, label: youLabel.current, font: palette.font, night: palette.onMe, paper: palette.ink, aim: palette.marking });
@@ -1755,6 +1873,32 @@ export function Arena3D(props: Props) {
         marker?.update(time, null, "calm", reduced);
         marker?.aim(time, null, reduced);
         ownBody = null;
+      }
+      // the other ways to play: the fire, the crown, the big dumpling; 砰！ throws sparks and smoke, and jolts the camera
+      if (modeFx) {
+        const said = modeFx.update({
+          time,
+          show: replay || over ? null : showing.current,
+          receivedAt: receivedAt.current,
+          own: localVisual ? { x: localVisual.x, z: localVisual.z, down: localVisual.pose === "stunned" } : null,
+          at: (index) => {
+            const body = visuals[index];
+            return body && snapshot[index] && !snapshot[index].o ? { x: body.x, z: body.z, head: 1.66 } : null;
+          },
+          camera,
+          reduced
+        });
+        if (said.boom) {
+          bangs.push({ x: said.boom.x, z: said.boom.z, at: time });
+          if (!reduced) {
+            burst(said.boom.x, said.boom.z, time, "bang");
+            burst(said.boom.x, said.boom.z, time, "bang");
+            effects.smoke(said.boom.x, said.boom.z, time);
+            addTrauma(TRAUMA.boom);
+            kickAt = time;
+          }
+        }
+        if (said.caught && !reduced) addTrauma(TRAUMA.swing);
       }
       // the bits fly, fall and shrink
       let liveBits = 0;
@@ -1804,7 +1948,7 @@ export function Arena3D(props: Props) {
       // the opening sweep, or the move to the winner (or, in a replay, down to the blow); then the blow's
       // shake and kick on top. (A replay's frames come from the round: they don't start it over.)
       if (!replay) {
-        if (wasOver && !over) {
+        if ((wasOver && !over) || holding.current) {
           cinema.restart();
           opening = true;
         }
@@ -1865,6 +2009,15 @@ export function Arena3D(props: Props) {
       } else renderer.shadowMap.autoUpdate = true;
       if (composer && glowing) composer.render(delta / 1000);
       else renderer.render(scene, camera);
+      // the picture over it goes once the place and its people have been drawn, or the round's clock runs, whatever is in
+      if (!uncovered) {
+        coveredFrom ||= time;
+        if (place && kit) drawnIn++;
+        if (drawnIn > 2 || (running.current && time - coveredFrom > 400) || time - coveredFrom > COVER_MOST_MS) {
+          uncovered = true;
+          setCovered(false);
+        }
+      }
       if (photoAsked) takePhoto();
       draws = renderer.info.render.calls;
       fpsWorkMs += performance.now() - workStartedAt;
@@ -1926,6 +2079,8 @@ export function Arena3D(props: Props) {
 
     return () => {
       disposed = true;
+      window.clearTimeout(retry);
+      canvas.removeEventListener("webglcontextlost", letGo);
       cancelAnimationFrame(frame);
       noMorePhotos();
       photoAsked?.done(null);
@@ -1966,20 +2121,27 @@ export function Arena3D(props: Props) {
       partyLight.dispose();
       effects.dispose();
       crackers?.dispose();
+      modeFx?.dispose();
       shadowTexture.dispose();
       composer?.dispose();
       composerTarget?.dispose();
       bloom?.dispose();
       key.shadow.map?.dispose();
       renderer.dispose();
+      // (and everything this canvas still holds on the graphics chip, at once: the people are kept for the
+      // next round, and each place used to leave their shapes and pictures behind there, a hundred and
+      // fifty buffers a round, until the page was closed)
+      renderer.forceContextLoss();
     };
-  }, [props.arena]);
+  }, [props.arena, again]);
 
   const qualityLabel = frameMetrics?.quality === "high" ? t("qualityHigh") : frameMetrics?.quality === "balanced" ? t("qualityBalanced") : t("qualityEfficient");
   const fpsBadge = showFps && frameMetrics && <output class="arena__fps" aria-live="off">{t("fpsStats", { ...frameMetrics, quality: qualityLabel })}</output>;
   if (!supported) return <div class={"arena arena--" + props.arena} role={showFps ? "group" : "img"} aria-label={props.label}>{props.fallback}{fpsBadge}</div>;
   return <div class={"arena arena--" + props.arena + " arena--3d"} role={showFps ? "group" : "img"} aria-label={props.label}>
-    <canvas class="arena__canvas" ref={canvasRef} aria-hidden="true"></canvas>
+    {/* (a canvas of its own for every place) */}
+    <canvas key={`${props.arena}:${again}`} class="arena__canvas" ref={canvasRef} aria-hidden="true"></canvas>
+    <img key={props.arena} class={`arena__cover${covered ? "" : " is-gone"}`} src={PLACE_FILES[props.arena].picture} alt="" draggable={false} />
     {fpsBadge}
   </div>;
 }

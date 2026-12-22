@@ -6,8 +6,9 @@ import { countUsage } from "./usage";
 // follows Goals and Budgets.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
-import { ownNames, shownName } from "../../../src/app/names";
-import { MerchantName } from "./MerchantName";
+import { ownNames } from "../../../src/app/names";
+import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
+import { SavedMark } from "./SavedMark";
 import { tidyName } from "../../../src/core/tidyname";
 import type { Guess } from "../../../src/app/suggest";
 import { queryIndex } from "../../../src/app/query";
@@ -20,9 +21,10 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { categoryClass } from "./category";
 import { CategoryPick } from "./CategoryPick";
-import { moneyText, Note, Shell, SyncLine, useLang, type Sync } from "./common";
+import { moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Glyph } from "./glyphs";
 import { dayName } from "./Ledger";
+import { dayText } from "./meters";
 import { moveTo } from "./move";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
@@ -55,7 +57,7 @@ function Preview({ reviewed, nameOf }: { reviewed: Waiting[]; nameOf: (category:
   }
   const example = ({ txn, account }: Shown) => (
     <p class="row list-sub sort-example" key={txn.id}>
-      <span>{tidyName(txn.description)}</span>
+      <span>{merchantText(tidyName(txn.description))}</span>
       <span class="amount">{moneyText(txn.amount, account.currency)}</span>
     </p>
   );
@@ -378,7 +380,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
                 <ul class="sort-changes">
                   {step.offer.changes.slice(0, LISTED).map((c) => (
                     <li class="list-sub" key={c.txn.id}>
-                      {t("ledgerRuleChange", { day: c.txn.posted, words: c.txn.description, from: c.from.category === null ? t("uncategorized") : nameOf(c.from.category), to: nameOf(step.category) })}
+                      {t("ledgerRuleChange", { day: dayText(c.txn.posted, todayHere()), words: c.txn.description, from: c.from.category === null ? t("uncategorized") : nameOf(c.from.category), to: nameOf(step.category) })}
                     </li>
                   ))}
                   {step.offer.changes.length > LISTED && <li class="list-sub">{t("sortRuleMore", { n: step.offer.changes.length - LISTED })}</li>}
@@ -399,14 +401,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
         </>
       ) : (
         <div class="sort-done">
-          {filed > 0 && (
-            <span class="saved-mark" aria-hidden="true">
-              <svg viewBox="0 0 48 48" focusable="false">
-                <circle class="saved-ring" cx={24} cy={24} r={20} pathLength={1} />
-                <path class="saved-tick" d="M15 24.5l6.5 6.5L33.5 18" pathLength={1} />
-              </svg>
-            </span>
-          )}
+          {filed > 0 && <SavedMark />}
           <h2 class="sub" ref={heading} tabIndex={-1}>
             {t(left.length > 0 ? "sortPausedTitle" : filed > 0 ? "sortDoneTitle" : "sortNoneTitle")}
           </h2>
@@ -437,7 +432,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
 /** The line being filed, on a card of its own: its day and account, what it is, its amount; once filed, its category's light. */
 function SortCard({ row, chosen, chosenName, own, heading, alike = 0, suggested }: { row: Shown; suggested?: string; chosen: string | null; chosenName: string; own: ReadonlySet<string>; heading: { current: HTMLHeadingElement | null }; alike?: number }) {
   const { txn, account, classified } = row;
-  const name = classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : tidyName(txn.description);
+  const said = classified.merchant ?? tidyName(txn.description), name = merchantText(said, own);
   const colour = chosen ?? suggested;
   const glow = colour ? categoryClass(colour) : "is-plain";
   return (
@@ -445,14 +440,14 @@ function SortCard({ row, chosen, chosenName, own, heading, alike = 0, suggested 
       <span class={`sort-light ${glow}`} aria-hidden="true" />
       <p class="sort-when">
         <span>{dayName(txn.posted)}</span>
-        <span>{account.name}</span>
+        <span>{heldName(account.name)}</span>
       </p>
       <h2 class="sort-what" id="sort-what" ref={heading} tabIndex={-1}>
-        {classified.merchant !== undefined ? <MerchantName name={classified.merchant} own={own} /> : name}
+        <MerchantName name={said} own={own} />
       </h2>
-      {name !== txn.description && <p class="sort-words">{txn.description}</p>}
+      {name !== wording(txn.description) && <p class="sort-words">{wording(txn.description)}</p>}
       <p class={txn.amount > 0 ? "sort-amount is-in" : "sort-amount"}>{moneyText(txn.amount, account.currency)}</p>
-      {txn.note && <p class="hint">{txn.note}</p>}
+      {txn.note && <p class="hint">{heldName(txn.note)}</p>}
       {/* (one choice files its merchant's other unfiled lines too) */}
       {alike > 0 && !chosen && <p class="sort-alike">{t("sortAlike", { n: alike })}</p>}
       {chosen && (

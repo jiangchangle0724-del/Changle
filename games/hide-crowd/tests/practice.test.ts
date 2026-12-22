@@ -46,6 +46,7 @@ function rounds(count: number, play: Player) {
       if (message.t === "view") view = message.view;
     }, () => {});
     if (!(view as RoomView | null)?.game) {
+      connection.send({ t: "play", play: "classic" });
       connection.send({ t: "vote", arena: "plaza" });
       connection.send({ t: "start" });
     }
@@ -83,11 +84,15 @@ test("practice waits on the picker until a place is picked, plays there, and goe
     tick!();
   }
   assert.equal((view as RoomView | null)?.phase, "lobby");
-  assert.equal((view as RoomView | null)?.players.length, 4);
+  // (the gauntlet comes first; the rivals come in with a round)
+  assert.equal((view as RoomView | null)?.settings.play, "gauntlet");
+  assert.equal((view as RoomView | null)?.players.length, 1);
+  connection.send({ t: "play", play: "classic" });
   connection.send({ t: "vote", arena: "market" });
   connection.send({ t: "start" });
   now += SIMULATION_STEP_MS;
   tick!();
+  assert.equal((view as RoomView | null)?.players.length, 4);
   assert.equal((view as RoomView | null)?.game?.arena, "market");
   assert.equal((view as RoomView | null)?.game?.phase, "playing");
   // the round runs to its end; Pick another arena goes back to the picker, the place just played marked

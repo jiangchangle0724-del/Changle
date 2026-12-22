@@ -8,12 +8,12 @@ import type { ReportPage, ReportSource } from "../../api";
 import { BASE } from "../../base";
 import { averageOf, changeOf, goodsCsv, periodsCsv, type ReportBy, type ReportPeriod, type ReportWords } from "../../engine/report";
 import { vancouverClock } from "../../engine/time";
-import { UNITS, weighed, type Source, type Unit } from "../../engine/types";
+import { UNITS, type Source, type Unit } from "../../engine/types";
 import { getMyReport } from "../api";
-import { t, unitName, type Key } from "../i18n";
-import { IconBack, money, qtyText, Skeleton, useLang, useTitle } from "./common";
+import { amountOf, t, unitName, type Key } from "../i18n";
+import { money, Skeleton, useLang, useTitle } from "./common";
 import { IconDownload } from "./icons-my";
-import { useMerchant, onReturn, TroublePanel } from "./My";
+import { BackLink, useMerchant, onReturn, TroublePanel } from "./My";
 
 const BYS: readonly ReportBy[] = ["day", "week", "month"];
 const BY_WORDS: Record<ReportBy, Key> = { day: "reportByDay", week: "reportByWeek", month: "reportByMonth" };
@@ -67,22 +67,11 @@ export function Report({ slug }: { slug: string }) {
   return (
     <div class="page page-grouped">
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`}>
-          <IconBack />
-          {t("myTitle")}
-        </a>
+        <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        {/* (the shop's name and the page's, each kept whole when the line breaks: not 阿梅家的饺/子) */}
-        <h1>
-          {page ? (
-            <>
-              <span>{page.name}</span> <span>· {t("reportTitle")}</span>
-            </>
-          ) : (
-            t("reportTitle")
-          )}
-        </h1>
+        {page && <p class="shop-name">{page.name}</p>}
+        <h1>{t("reportTitle")}</h1>
         <p>{t("reportLead")}</p>
       </section>
       <div class="seg" role="group" aria-label={t("reportTitle")}>
@@ -148,7 +137,7 @@ export function Report({ slug }: { slug: string }) {
                     <li key={`${good.name} ${good.unit}`} style={{ "--w": good.amount / Math.max(1, page.goods[0].amount) }}>
                       <span class="rep-good">{good.name}</span>
                       <strong>{money(good.amount)}</strong>
-                      <span class="hint rep-good-line">{t("reportGoodsLine", { q: soldText(good.unit, good.qty), n: good.orders })}</span>
+                      <span class="hint rep-good-line">{t("reportGoodsLine", { q: amountOf(good.unit, good.qty), n: good.orders })}</span>
                       <span class="rep-good-bar" aria-hidden="true" />
                     </li>
                   ))}
@@ -264,7 +253,6 @@ function Split({ report }: { report: ReportPage["report"] }) {
   );
 }
 
-const soldText = (unit: Unit, qty: number): string => `${qtyText(unit, qty)}${weighed(unit) ? "" : ` ${unitName(unit)}`}`;
 
 const words = (): ReportWords => ({
   periods: [t("reportColPeriod"), t("reportColOrders"), t("reportColSales"), t("reportColAvg")],

@@ -32,6 +32,13 @@ section:first-child > .rgs-h:first-child {
 .rgs-words h3 {
   margin: 0 0 var(--space-1);
   font: 800 var(--text-xl) / 1.2 var(--font-display);
+  overflow-wrap: anywhere;
+}
+/* (Troublemaker, on the narrowest phones) */
+@media (max-width: 350px) {
+  .rgs-words h3 {
+    font-size: var(--text-md);
+  }
 }
 .rgs-words p {
   margin: 0;
@@ -56,7 +63,10 @@ section:first-child > .rgs-h:first-child {
 .rgs-way,
 .rgs-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   align-content: start;
   gap: 6px;
   padding: 0 0 4px;
@@ -131,7 +141,8 @@ section:first-child > .rgs-h:first-child {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3) var(--space-3);
   margin: 0;
-  padding: 0 0 var(--space-2);
+  /* (room for the ring of the one being read, which the sheet would cut) */
+  padding: 5px 5px var(--space-2);
   list-style: none;
 }
 .rgs-card {
@@ -484,4 +495,18 @@ section:first-child > .rgs-h:first-child {
 }
 .rg-shake-hint svg {
   flex: none;
+}
+
+/* (in that sheet's grid the row of ways would push the page wider than the phone) */
+.game-setup-body > .rgs {
+  min-width: 0;
+}
+/* the line above the first card opens this: the king's cup, full once it is chosen (games/rogueHouse.tsx) */
+.rgs-goblet {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  margin: -10px -6px -10px -12px;
+  /* (its picture has room for its shadow; the cup is in the middle of it) */
+  object-fit: cover;
 }

@@ -11,7 +11,7 @@ import { reportCsv, reportName, reportOf, type ReportCurrency, type Row } from "
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, downloadText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, downloadText, moneyText, Note, Shell, spaced, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Figure } from "./figure";
 import { Chevron, Sign, signOf, Swatch } from "./glyphs";
 import { columnAt, useSize } from "./line";
@@ -22,7 +22,7 @@ import { bar, categoryClass, monthText } from "./charts";
 import { Info } from "./Info";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
-const monthName = (i: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1)));
+const monthName = (i: number): string => spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1))));
 
 /**
  * The year's months as bars, what came in behind what went out, for a finger, the pointer or the keys to pick one from:
@@ -312,10 +312,12 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
         const rows = [c.income, c.spending, c.net, c.unsortedIn, c.unsortedOut, ...c.incomeRows, ...c.spendingRows];
         const largest = rows.reduce((max, row) => Math.max(max, Math.abs(row.total), ...row.months.map(Math.abs)), 0);
         const longest = moneyText(largest, c.currency).length, wide = longest > 13 ? "report-currency report-wide report-wider" : longest > 10 ? "report-currency report-wide" : "report-currency";
+        // (a running year goes as far as it has come: its months still ahead have nothing to say)
+        const columns = MONTHS.slice(0, 1 + Math.max(0, ...MONTHS.filter((i) => `${view.year}-${String(i + 1).padStart(2, "0")}` <= thisMonth || rows.some((row) => row.months[i] !== 0))));
         const line = (label: string, row: Row, signed = false, kind = "", pick?: { category: string | null; kind?: "income" }) => <tr class={kind}>
           <th scope="row">{label}</th>
           {/* (a month with nothing is drawn as a dash, so the months with something stand out: styles.css) */}
-          {MONTHS.map((i) => <td key={i} class={row.months[i] === 0 ? "report-zero" : undefined}>{pick && spent && row.months[i] !== 0 ? <>
+          {columns.map((i) => <td key={i} class={row.months[i] === 0 ? "report-zero" : undefined}>{pick && spent && row.months[i] !== 0 ? <>
             <button type="button" class="report-month report-cell" aria-label={t("reportCellOpen", { category: label, month: monthText(`${view.year}-${String(i + 1).padStart(2, "0")}`), amount: amountText(row.months[i]!, c.currency) })} onClick={() => (pin(), spent({ month: `${view.year}-${String(i + 1).padStart(2, "0")}`, currency: c.currency, ...pick }))}>{amountText(row.months[i]!, c.currency)}</button>
             <span class="report-month-print">{amountText(row.months[i]!, c.currency)}</span>
           </> : signed ? moneyText(row.months[i]!, c.currency) : amountText(row.months[i]!, c.currency)}</td>)}
@@ -323,8 +325,8 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
         </tr>;
         const group = (heading: Key, rows: { label: string; row: Row; category: string | null; kind?: "income" }[]) => <tbody>
           {/* (the group's name stays in sight as the months scroll by, as the categories do) */}
-          <tr class="report-group"><th scope="rowgroup" colSpan={14}><span>{t(heading)}</span></th></tr>
-          {rows.length === 0 ? <tr><td class="report-none" colSpan={14}><span>{t("reportNone")}</span></td></tr> : rows.map((r) => line(r.label, r.row, false, "", { category: r.category, ...(r.kind ? { kind: r.kind } : {}) }))}
+          <tr class="report-group"><th scope="rowgroup" colSpan={columns.length + 2}><span>{t(heading)}</span></th></tr>
+          {rows.length === 0 ? <tr><td class="report-none" colSpan={columns.length + 2}><span>{t("reportNone")}</span></td></tr> : rows.map((r) => line(r.label, r.row, false, "", { category: r.category, ...(r.kind ? { kind: r.kind } : {}) }))}
         </tbody>;
         const spending: YearRow[] = c.spendingRows.map((r) => ({ key: `${c.currency}:out:${r.category}`, label: categoryText(r.category), row: r, category: r.category }));
         const earned: YearRow[] = c.incomeRows.map((r) => ({ key: `${c.currency}:in:${r.category}`, label: categoryText(r.category), row: r, category: r.category, kind: "income" }));
@@ -345,7 +347,7 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
           }}>
             <table class="report-table">
               <caption class="sub" id={id}>{t("reportCaption", { year: view.year!, currency: c.currency })}</caption>
-              <thead><tr><th scope="col">{t("reportCategory")}</th>{MONTHS.map((i) => {
+              <thead><tr><th scope="col">{t("reportCategory")}</th>{columns.map((i) => {
                 const month = `${view.year}-${String(i + 1).padStart(2, "0")}`;
                 return <th scope="col" key={i}>{review && canReview(i) ? <>
                   <button type="button" class="report-month" aria-label={t("reviewOpen", { month: monthName(i) })} onClick={() => (pin(), review(month))}>{monthName(i)}</button>

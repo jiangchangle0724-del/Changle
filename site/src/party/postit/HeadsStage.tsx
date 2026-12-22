@@ -1,47 +1,111 @@
-import { ArrowDown, ArrowUp, Check } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { T } from "../../i18n";
-import { gsap, reduced } from "../../lib/anim";
-import { upOf } from "../sensors";
+import { ArrowDown, ArrowUp, Check, Pause, X } from "lucide-react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { reduced } from "../../lib/anim";
+import { useBackCloses } from "../../router";
+import { Button } from "../../ui/Button";
+import { paperRgb, type PaperColor } from "./art";
+import { Head, type Turn } from "./head";
+import type { Face } from "./paper/faces";
+import { markerReady } from "./paper/marker";
+import { GIVES, Pad } from "./paper/pad";
+import type { Way } from "./paper/peel";
 import "./heads.css";
 
-/** How far the stage turns (degrees clockwise) so the word reads upright to the room. */
-export type Turn = 0 | 90 | 180 | -90;
+export type StageHandle = {
+  /** the top sheet comes off the pad */
+  tear: (way: Way, mark?: "ok") => void;
+  /** stamp the sheet on top */
+  stamp: (text: string) => void;
+  /** how the words are turned: how the phone is held, on a page that isn't */
+  turn: () => Turn;
+};
+
+export type StageStep = "raise" | "count" | "play" | "time";
+
+/** Paper drawn by the graphics chip where there is one (and `?paper=flat` for the tests, and to compare). */
+const plainPaper = () => typeof location !== "undefined" && /[?&]paper=flat\b/.test(location.href);
+
+/** Where the finger went, along the stage's own up and down, however the stage is turned on the page. */
+const along = (dx: number, dy: number, turn: Turn) => (turn === 0 ? dy : turn === 180 ? -dy : turn === 90 ? -dx : dx);
 
 /**
- * Where "up" is, as the phone is held, measured clockwise from the phone's own top edge: 0 upright,
- * 90 on its side with the right edge up, -90 with the left edge up, 180 upside down. Null when the
- * screen is lying too flat to tell (mid-nod, or on the table).
+ * One phone, held to a forehead: the whole screen is a pad of paper the room reads. The band it is
+ * bound with holds the clock and the count; the sheets under it say what to do, count down, and then
+ * the words, turned to read upright however the phone is held.
+ *
+ * A nod tears the sheet off (got it), tipping back flips it over (pass); the paper leans with the
+ * head before it goes. A tap or a pull does the same for a phone that can't feel itself move: the
+ * lower half or down is got it, the upper half or up a pass, like the head.
  */
-export function heldAt(beta: number, gamma: number): number | null {
-  const [x, y, z] = upOf(beta, gamma);
-  if (Math.abs(z) > 0.8) return null;
-  return (Math.atan2(x, y) * 180) / Math.PI;
-}
-
-const QUARTERS: Turn[] = [0, 90, 180, -90];
-/** The quarter turn within 35° of where up is (the 20° between two of them keep the last one). */
-export function quarterOf(angle: number): Turn | null {
-  for (const q of QUARTERS) if (Math.abs(((angle - q + 540) % 360) - 180) < 35) return q;
-  return null;
-}
-
-/** How long the phone has to stay turned before the word follows: the browser turns the page itself, when it may, within about that. */
-const SETTLE_MS = 500;
-
-/**
- * The word on the forehead faces the room, so it turns with the phone: held sideways with the
- * screen's rotation locked, the page stays upright and the word lies on its side, unless the stage
- * turns it. When the page has turned by itself (a wide window), nothing more is needed.
- */
-function useTurn(tilt: { beta: number; gamma: number } | null): { turn: Turn; w: number; h: number; stage: React.RefObject<HTMLDivElement | null> } {
-  const stage = useRef<HTMLDivElement>(null);
+export function HeadsStage({
+  ref,
+  step,
+  faces,
+  paper,
+  zh,
+  who,
+  you = false,
+  left,
+  score,
+  run,
+  endsAt,
+  total,
+  feels,
+  paused,
+  filming = false,
+  onRaised,
+  onAnswer,
+  onPause,
+  onResume,
+  onEnd,
+  onLeave,
+}: {
+  ref?: Ref<StageHandle>;
+  step: StageStep;
+  /** what the sheets say, the top one first */
+  faces: Face[];
+  paper: PaperColor;
+  zh: boolean;
+  who: string;
+  /** nobody has said their names: `who` is just "you" */
+  you?: boolean;
+  left: number;
+  score: number;
+  /** right in a row */
+  run: number;
+  /** when the clock runs out (performance.now()), and how long a turn is, for the tape */
+  endsAt: number;
+  total: number;
+  /** the phone feels itself move */
+  feels: boolean;
+  paused: boolean;
+  /** the front camera is on: whoever is in its picture is told so */
+  filming?: boolean;
+  onRaised: () => void;
+  onAnswer: (ok: boolean) => void;
+  onPause: () => void;
+  onResume: () => void;
+  onEnd: () => void;
+  /** (before the turn has started) */
+  onLeave: () => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const band = useRef<HTMLDivElement>(null);
+  const tape = useRef<HTMLSpanElement>(null);
+  const pad = useRef<Pad | null>(null);
+  const head = useRef<Head | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
-  const [turn, setTurn] = useState<Turn>(0);
-  const pending = useRef<{ q: Turn; since: number } | null>(null);
+  const [turned, setTurned] = useState<Turn>(0);
+  // the page is wide: the browser has turned it with the phone already
+  const turn: Turn = box.w > box.h ? 0 : turned;
+  const side = turn === 90 || turn === -90;
+  const [w, h] = side ? [box.h, box.w] : [box.w, box.h];
+  const now = useRef({ step, paused, onRaised, onAnswer, turn, h });
+  now.current = { step, paused, onRaised, onAnswer, turn, h };
 
   useLayoutEffect(() => {
-    const el = stage.current;
+    const el = root.current;
     if (!el) return;
     const measure = () => setBox({ w: el.clientWidth, h: el.clientHeight });
     measure();
@@ -50,172 +114,264 @@ function useTurn(tilt: { beta: number; gamma: number } | null): { turn: Turn; w:
     return () => ro.disconnect();
   }, []);
 
-  const wide = box.w > box.h;
-  useEffect(() => {
-    // the page is wide: the browser has turned it with the phone already
-    if (wide) {
-      pending.current = null;
-      setTurn(0);
-      return;
-    }
-    if (!tilt) return;
-    const at = heldAt(tilt.beta, tilt.gamma);
-    const q = at === null ? null : quarterOf(at);
-    if (q === null || q === turn) {
-      pending.current = null;
-      return;
-    }
-    const now = performance.now();
-    if (!pending.current || pending.current.q !== q) pending.current = { q, since: now };
-    else if (now - pending.current.since >= SETTLE_MS) {
-      pending.current = null;
-      setTurn(q);
-    }
-  }, [tilt, wide, turn]);
-
-  const quarter = turn === 90 || turn === -90;
-  return { turn, w: quarter ? box.h : box.w, h: quarter ? box.w : box.h, stage };
-}
-
-const WORD_MIN = 28;
-/** the poster size's top (--text-poster), in px at the default 16px rem */
-const WORD_MAX = 156;
-
-/**
- * The biggest the word can be in `box` with every word in it whole (no Latin word or Chinese name
- * broken across two lines: .heads-w) and the other language under it, all inside the box. Sets
- * --word on the box, which both sizes follow (heads.css).
- */
-export function fitWord(box: HTMLElement, main: HTMLElement) {
-  const card = main.parentElement;
-  const other = card?.querySelector("small");
-  if (!card) return;
-  const fits = (px: number) => {
-    box.style.setProperty("--word", `${px}px`);
-    const w = box.clientWidth + 0.5;
-    return main.scrollWidth <= w && (!other || other.scrollWidth <= w) && card.offsetHeight <= box.clientHeight + 0.5;
-  };
-  if (!box.clientWidth || !box.clientHeight) return;
-  let lo = WORD_MIN;
-  let hi = WORD_MAX;
-  if (fits(hi)) return;
-  for (let i = 0; i < 9; i++) {
-    const mid = (lo + hi) / 2;
-    if (fits(mid)) lo = mid;
-    else hi = mid;
-  }
-  box.style.setProperty("--word", `${Math.floor(lo)}px`);
-}
-
-/** The words of a line, each to be kept whole, and the spaces between them where it may wrap. */
-const pieces = (text: string) => text.split(/(\s+)/).filter(Boolean);
-
-function Word({ word, zh }: { word: T; zh: boolean }) {
-  const box = useRef<HTMLDivElement>(null);
-  const main = useRef<HTMLSpanElement>(null);
-  const shown = zh ? word.zh : word.en;
-  const other = zh ? word.en : word.zh;
-
+  // the pad lives as long as the stage, on a canvas of its own (a canvas can't be used again once let go)
   useLayoutEffect(() => {
-    const b = box.current;
-    const m = main.current;
-    if (!b || !m) return;
-    const fit = () => fitWord(b, m);
-    fit();
-    // the display font may still be on its way: once it is in, the word is measured again
+    const at = holder.current;
+    if (!at) return;
+    const canvas = document.createElement("canvas");
+    at.append(canvas);
+    const p = new Pad(canvas, paperRgb(paper), reduced(), plainPaper());
+    pad.current = p;
     let live = true;
-    void document.fonts?.ready.then(() => live && fit());
-    const ro = new ResizeObserver(fit);
-    ro.observe(b);
+    void markerReady().then(() => live && p.rewrite());
     return () => {
       live = false;
-      ro.disconnect();
+      pad.current = null;
+      p.end();
+      canvas.remove();
     };
-  }, [shown]);
+  }, [paper]);
 
+  useImperativeHandle(ref, () => ({ tear: (way, mark) => pad.current?.tear(way, mark), stamp: (text) => pad.current?.stamp(text), turn: () => now.current.turn }), []);
+
+  useLayoutEffect(() => {
+    if (w && band.current) pad.current?.size(w, h, band.current.offsetHeight, zh);
+  }, [w, h, zh, paper, step]);
+  const says = JSON.stringify(faces);
+  useLayoutEffect(() => {
+    pad.current?.deal(JSON.parse(says) as Face[]);
+  }, [says, paper]);
+
+  const answer = (ok: boolean) => {
+    if (now.current.step !== "play" || now.current.paused) return;
+    head.current?.settle();
+    now.current.onAnswer(ok);
+  };
+  const answerRef = useRef(answer);
+  answerRef.current = answer;
+
+  // the head: raised to start, then nod and tip; the paper leans with it on the way
   useEffect(() => {
-    if (!main.current || reduced()) return;
-    gsap.fromTo(main.current.parentElement, { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(2)", clearProps: "transform,opacity" });
-  }, [shown]);
+    if (!feels) return;
+    const hd = (head.current = new Head());
+    let raised = false;
+    const listen = (e: DeviceOrientationEvent) => {
+      if (e.beta === null) return;
+      const go = hd.read(e.beta, e.gamma ?? 0, performance.now());
+      setTurned(hd.turn);
+      const { step: s, paused: p } = now.current;
+      if (s === "raise" && hd.raised && !raised) {
+        raised = true;
+        now.current.onRaised();
+      }
+      if (s !== "play" || p) return;
+      const lean = hd.ready ? hd.lean : 0;
+      const pull = Math.max(0, (Math.abs(lean) - 0.3) / 0.7) * GIVES;
+      if (!finger.current) pad.current?.hold(lean < 0 ? "down" : "up", pull);
+      if (hd.speed > 30) pad.current?.stir(hd.speed);
+      if (go) answerRef.current(go === "nod");
+    };
+    window.addEventListener("deviceorientation", listen);
+    return () => {
+      window.removeEventListener("deviceorientation", listen);
+      head.current = null;
+    };
+  }, [feels]);
+  // nothing counts until the head is level at the start of the words
+  useEffect(() => {
+    if (step === "play") head.current?.settle();
+    else pad.current?.hold("down", 0);
+  }, [step]);
+
+  // the tape along the band runs out with the clock
+  useEffect(() => {
+    const el = tape.current;
+    if (!el || typeof el.animate !== "function") return;
+    if (step !== "play") {
+      el.style.scale = step === "time" ? "0 1" : "1 1";
+      return;
+    }
+    const ms = Math.max(0, endsAt - performance.now());
+    const from = Math.min(1, (paused ? left * 1000 : ms) / (total * 1000));
+    el.style.scale = `${from} 1`;
+    if (paused || ms <= 0) return;
+    const a = el.animate([{ scale: `${from} 1` }, { scale: "0 1" }], { duration: ms, easing: "linear", fill: "forwards" });
+    return () => a.cancel();
+    // (the clock's own seconds don't restart it)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, endsAt, total, paused]);
+
+  // a finger: the paper follows it, and goes when it is pulled far or flicked
+  const finger = useRef<{ id: number; x: number; y: number; at: number; last: number; lastAt: number; v: number; moved: boolean } | null>(null);
+  const swiped = useRef(false);
+  const press = (e: React.PointerEvent, way: Way) => {
+    if (step !== "play" || paused || finger.current || !e.isPrimary) return;
+    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, last: 0, lastAt: e.timeStamp, v: 0, moved: false };
+    swiped.current = false;
+    pad.current?.hold(way, 0.07);
+  };
+  const pull = (e: React.PointerEvent) => {
+    const f = finger.current;
+    if (!f || f.id !== e.pointerId) return;
+    const d = along(e.clientX - f.x, e.clientY - f.y, turn);
+    if (!f.moved && Math.abs(d) < 9) return;
+    if (!f.moved) {
+      f.moved = true;
+      // (a real finger only: a pointer the page made up can't be held)
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        /* it goes on without */
+      }
+    }
+    const dt = e.timeStamp - f.lastAt;
+    if (dt > 0) {
+      f.v += ((d - f.last) / dt - f.v) * Math.min(1, dt / 40);
+      f.last = d;
+      f.lastAt = e.timeStamp;
+    }
+    pad.current?.hold(d > 0 ? "down" : "up", Math.min(0.9, Math.abs(d) / (h * 0.85)), true);
+  };
+  const letGo = (e: React.PointerEvent, dropped = false) => {
+    const f = finger.current;
+    if (!f || f.id !== e.pointerId) return;
+    finger.current = null;
+    if (!f.moved) {
+      // (a tap: the button under it answers)
+      pad.current?.hold("down", 0);
+      return;
+    }
+    swiped.current = true;
+    const d = along(e.clientX - f.x, e.clientY - f.y, turn);
+    const v = e.timeStamp - f.lastAt > 90 ? 0 : f.v;
+    const goes = !dropped && (Math.abs(d) > h * 0.2 || (Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(d)));
+    if (goes) answer(d > 0);
+    else pad.current?.hold(d > 0 ? "down" : "up", 0);
+  };
+  const tap = (ok: boolean) => {
+    if (swiped.current) {
+      swiped.current = false;
+      return;
+    }
+    answer(ok);
+  };
+
+  // a laptop on the table: down is got it, up is a pass, like the head; space waits
+  useEffect(() => {
+    if (step !== "play") return;
+    const key = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const { paused: p } = now.current;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (p) return;
+        e.preventDefault();
+        answerRef.current(e.key === "ArrowDown");
+      } else if (e.key === " " && !(e.target as HTMLElement | null)?.closest?.("button")) {
+        e.preventDefault();
+        (p ? onResume : onPause)();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [step, onPause, onResume]);
+
+  // the phone's back: not yet, before it starts; then a pause, and once more goes on with the turn
+  useBackCloses(step === "raise", onLeave);
+  useBackCloses(step === "play" && !paused, onPause);
+  useBackCloses(paused, onResume);
+
+  const last = step === "play" && left <= 10;
+  const shown = faces[0];
+  const reads = !shown ? "" : shown.k === "word" ? `${zh ? shown.t.zh : shown.t.en} ${zh ? shown.t.en : shown.t.zh}` : shown.k === "digit" ? String(shown.n) : shown.k === "raise" ? `${shown.big} ${shown.small}`.replaceAll("｜", "") : "";
+  const zone = (ok: boolean) => ({
+    onPointerDown: (e: React.PointerEvent) => press(e, ok ? "down" : "up"),
+    onPointerMove: pull,
+    onPointerUp: (e: React.PointerEvent) => letGo(e),
+    onPointerCancel: (e: React.PointerEvent) => letGo(e, true),
+    onClick: () => tap(ok),
+  });
 
   return (
-    <div className="heads-middle" ref={box}>
-      <span className="heads-word">
-        <span ref={main} lang={zh ? "zh-CN" : "en"}>
-          {pieces(shown).map((p, i) =>
-            /\s/.test(p) ? (
-              " "
-            ) : (
-              <span className="heads-w" key={i}>
-                {p}
-              </span>
-            ),
-          )}
-        </span>
-        {other !== shown && <small lang={zh ? "en" : "zh-CN"}>{other}</small>}
-      </span>
-    </div>
-  );
-}
-
-/**
- * One phone, the forehead game while it plays: the whole screen is the card the room reads. The
- * countdown, then the clock, the score and the word, turned to read upright however the phone is
- * held. Tapping it stands in for the nod: the lower half is got it (like nodding down), the upper
- * half a pass (like tipping back), which reads the same for the one holding it, screen out, as for
- * the room.
- */
-export function HeadsStage({
-  count,
-  word,
-  zh,
-  left,
-  score,
-  flash,
-  tilt,
-  onAnswer,
-}: {
-  /** 3, 2, 1 before the clock starts; null once it has */
-  count: number | null;
-  word: T | null;
-  zh: boolean;
-  left: number;
-  score: number;
-  flash: "ok" | "pass" | null;
-  tilt: { beta: number; gamma: number } | null;
-  onAnswer: (ok: boolean) => void;
-}) {
-  const { turn, w, h, stage } = useTurn(tilt);
-  return (
-    <div className={`heads-stage ${flash ? `is-${flash}` : ""}`} ref={stage}>
+    <div className={`heads-stage is-${step}${last ? " is-last" : ""}${paused ? " is-paused" : ""}${h && h < 480 ? " is-low" : ""}`} ref={root}>
       <div className={`heads-turn is-turn-${turn < 0 ? "left" : turn}`} style={{ width: w || undefined, height: h || undefined, rotate: `${turn}deg` }} data-turn={turn}>
-        {count !== null ? (
-          <span className="heads-count tabular" key={count}>
-            {count}
+        <div className="heads-band" ref={band}>
+          {step === "play" || step === "time" ? (
+            <>
+              <span className="heads-left">
+                <span className="heads-time tabular" aria-label={zh ? `还剩 ${left} 秒` : `${left} seconds left`}>
+                  {left}
+                </span>
+                {filming && (
+                  <span className="heads-rec">
+                    <i aria-hidden="true" />
+                    <span>{zh ? "录像中" : "Filming"}</span>
+                  </span>
+                )}
+              </span>
+              {step === "play" && (
+                <button type="button" className="heads-icon" aria-label={zh ? "暂停" : "Pause"} onClick={onPause}>
+                  <Pause aria-hidden="true" />
+                </button>
+              )}
+              <span className="heads-right">
+                {run >= 3 && (
+                  <span className="heads-run" key={run}>
+                    {zh ? `连对 ${run}` : `${run} in a row`}
+                  </span>
+                )}
+                <span className="heads-score tabular" aria-label={zh ? `猜对 ${score} 个` : `${score} right`}>
+                  <Check size={26} strokeWidth={3.4} aria-hidden="true" />
+                  <span key={score}>{score}</span>
+                </span>
+              </span>
+            </>
+          ) : (
+            <>
+              <strong className="heads-who">{zh ? (you ? "你来猜" : `${who} 来猜`) : you ? "Your turn" : `${who} guesses`}</strong>
+              {step === "raise" && (
+                <button type="button" className="heads-icon" aria-label={zh ? "先不开始" : "Not yet"} onClick={onLeave}>
+                  <X aria-hidden="true" />
+                </button>
+              )}
+            </>
+          )}
+          <span className="heads-tape" aria-hidden="true">
+            <i ref={tape} />
           </span>
-        ) : (
+        </div>
+        <div className="heads-pad" ref={holder} role="img" aria-label={reads} />
+        {step === "raise" && <button type="button" className="heads-zone heads-start" aria-label={zh ? "开始" : "Start"} onClick={onRaised} />}
+        {step === "play" && (
           <>
-            <div className="heads-top">
-              <span className="heads-time tabular" aria-label={zh ? `还剩 ${left} 秒` : `${left} seconds left`}>
-                {left}
-              </span>
-              <span className="heads-score tabular" aria-label={zh ? `猜对 ${score} 个` : `${score} right`}>
-                <Check size={18} strokeWidth={3} aria-hidden="true" />
-                {score}
-              </span>
-            </div>
-            <span className="heads-hint is-pass" aria-hidden="true">
-              <ArrowUp size={16} strokeWidth={2.6} />
-              {zh ? "跳过" : "Pass"}
-            </span>
-            {flash ? <span className="heads-flash">{flash === "ok" ? (zh ? "对！" : "Got it!") : zh ? "跳过" : "Pass"}</span> : word && <Word word={word} zh={zh} />}
-            <span className="heads-hint is-ok" aria-hidden="true">
-              <ArrowDown size={16} strokeWidth={2.6} />
-              {zh ? "猜对" : "Got it"}
-            </span>
-            <button type="button" className="heads-zone heads-pass" aria-label={zh ? "跳过" : "Pass"} disabled={!!flash} onClick={() => onAnswer(false)} />
-            <button type="button" className="heads-zone heads-ok" aria-label={zh ? "猜对" : "Got it"} disabled={!!flash} onClick={() => onAnswer(true)} />
+            <button type="button" className="heads-zone heads-pass" aria-label={zh ? "跳过" : "Pass"} {...zone(false)} />
+            <button type="button" className="heads-zone heads-ok" aria-label={zh ? "猜对" : "Got it"} {...zone(true)} />
+            {!feels && (
+              <>
+                <span className="heads-hint is-pass" aria-hidden="true">
+                  <ArrowUp size={16} strokeWidth={2.6} />
+                  {zh ? "点上面：跳过" : "Tap up here: pass"}
+                </span>
+                <span className="heads-hint is-ok" aria-hidden="true">
+                  <ArrowDown size={16} strokeWidth={2.6} />
+                  {zh ? "点下面：猜对" : "Tap down here: got it"}
+                </span>
+              </>
+            )}
           </>
+        )}
+        {paused && (
+          <div className="heads-paused" role="dialog" aria-modal="true" aria-label={zh ? "暂停" : "Paused"}>
+            <p>{zh ? "暂停了" : "Paused"}</p>
+            <small>{zh ? `${you ? "" : `${who} `}还有 ${left} 秒` : `${left} seconds left`}</small>
+            <div>
+              <Button tone="quiet" size="lg" onClick={onEnd}>
+                {zh ? "这轮到这儿" : "End this turn"}
+              </Button>
+              <Button tone="primary" size="lg" onClick={onResume}>
+                {zh ? "继续" : "Go on"}
+              </Button>
+            </div>
+          </div>
         )}
       </div>
     </div>

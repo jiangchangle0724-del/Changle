@@ -6,8 +6,10 @@
  * everyone looks.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { POWER_RANK, RANKS, ROGUE_MS, ruleFor, type Card, type House, type Power, type Rank, type Rule } from "../../data/rogue13";
+import { cupNow, hasCup, KING, POWER_RANK, RANKS, ROGUE_MS, ruleFor, type Card, type House, type Power, type Rank, type Rule } from "../../data/rogue13";
 import type { Mood } from "../../games/rogueArt";
+import { TURN_MS } from "../../games/rogueBig";
+import { cupCall, hostCalls, hostSays, hushHost, useHost, warmHost, type Table } from "../../games/rogueHost";
 import type { Person } from "../../games/rogueLog";
 import type { TableSeat } from "../../games/rogueTable";
 import type { RogueView, SeatView } from "../../shared/protocol";
@@ -21,15 +23,65 @@ const RIFFLE_MS = 1050;
 const KEEP_MS = 2700;
 const PICK_MS = 2000;
 
+/**
+ * The host's voice at a table online (games/rogueHost.ts): `speaks` says which moments are this screen's
+ * to call, so that one screen speaks and not all of them at once.
+ */
+export function useHostOnline(v: RogueView, tb: ReturnType<typeof useOnlineTable>, table: Table, speaks: { card: boolean; power: boolean; deck: boolean }) {
+  const { house, rule, up, shuffling, cardKey } = tb;
+  const { now } = useRoom();
+  const any = speaks.card || speaks.power || speaks.deck;
+  const host = useHost();
+  useEffect(() => {
+    if (any && host) warmHost(table, house);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [any, host, table.lang, table.custom, house]);
+  useEffect(() => hushHost, []);
+  // a card lands (not the one that was up when this screen opened)
+  const opened = useRef(cardKey);
+  useEffect(() => {
+    if (!up || !rule || cardKey === opened.current || !speaks.card) return;
+    const id = window.setTimeout(() => hostCalls(rule, table, cupCall(tb.kings, v.cup ?? 0)), TURN_MS);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [up, cardKey]);
+  // the race is on
+  const opens = v.phase === "grab" ? (v.grab?.opens ?? 0) : 0;
+  useEffect(() => {
+    const ms = opens - now();
+    if (!opens || !speaks.card || ms < 0) return;
+    const id = window.setTimeout(() => hostSays("go", table), ms);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opens]);
+  // the camera and the nose stop the table
+  const stop = v.interrupt?.kind === "nose" ? "noses" : v.interrupt?.kind === "camera" && v.interrupt.phase === "freeze" ? "freeze" : null;
+  useEffect(() => {
+    if (stop && speaks.power) hostSays(stop, table);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stop]);
+  // a deck runs out, and the next one is shuffled
+  const out = v.left === 0 && tb.idle;
+  const was = useRef({ out, shuffling });
+  useEffect(() => {
+    const before = was.current;
+    was.current = { out, shuffling };
+    if (!speaks.deck) return;
+    if (out && !before.out) hostSays("out", table, 0.35);
+    else if (before.shuffling && !shuffling) hostSays("fresh", table);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [out, shuffling]);
+}
+
 /** The cards whose rule already says who pays. */
-export const tells = (r: Rule) => ["self-sip", "self-full", "left", "right", "sides", "all"].includes(r.kind);
+export const tells = (r: Rule) => ["self-sip", "self-full", "left", "right", "sides", "all", "cup"].includes(r.kind);
 
 export function useOnlineTable(v: RogueView, players: readonly SeatView[], custom: boolean) {
   const { now } = useRoom();
   const house = v.house ?? NO_HOUSE;
 
   /* ---------------- who sits where, and in what colour ---------------- */
-  const key = players.map((p) => `${p.id}${p.uid ?? ""}${p.ac ?? ""}`).join();
+  const key = players.map((p) => `${p.id}${p.uid ?? ""}${p.ac ?? ""}${p.c ?? ""}`).join();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const colors = useMemo(() => tableColors(players), [key]);
   const orderKey = (v.order ?? []).join();
@@ -124,12 +176,23 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
       const hit = Object.keys(to).filter((id) => to[id] > (was[id] ?? 0));
       if (hit.length) {
         feel(hit, "wow", 900);
-        if (!custom) timers.current.push(window.setTimeout(() => feel(hit, "drink", 7000), 900));
+        // (国王杯: the deck's last king has all of the cup; whoever a card before it landed on has their own glass)
+        const whole = kind === "cup" ? (v.log?.[v.log.length - 1]?.hit ?? []) : [];
+        if (!custom)
+          timers.current.push(
+            window.setTimeout(() => {
+              feel(hit.filter((id) => whole.includes(id)), "cup", 7000);
+              feel(hit.filter((id) => !whole.includes(id)), "drink", 7000);
+            }, 900),
+          );
       }
       return to;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tallyKey, waiting]);
+  // 国王杯: what is in the cup, as far as the table has seen (a king that is up hasn't poured yet), and how many kings are still to come
+  const kings = v.stock?.[KING] ?? 0;
+  const cup = hasCup(house) ? cupNow(v.cup ?? 0, kings, waiting && v.card?.rank === "K") : null;
   const nose = v.interrupt?.kind === "nose" ? v.interrupt : null;
   const faces: Record<string, Mood | undefined> = { ...moods };
   if (nose) for (const p of sat) faces[p.id] = nose.tapped.includes(p.id) ? "nose" : p.id === nose.by ? "cheer" : "wow";
@@ -157,5 +220,5 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
   if (v.phase === "grab" && v.grab && !up) for (const [id, n] of Object.entries(v.grab.claimed)) marks[id] = n;
   const said = v.phase === "sevens" ? v.sevens?.log[v.sevens.log.length - 1] : undefined;
 
-  return { house, rule, cardKey, up, shuffling, letGo, idle, upNext, light, held, pile, seats, people, sat, colors, faces, marks, said, tally, beside, lit: up && v.card ? (v.card.rank as Rank) : null };
+  return { house, rule, cardKey, up, shuffling, letGo, idle, upNext, light, held, pile, seats, people, sat, colors, faces, marks, said, tally, beside, kings, cup, lit: up && v.card ? (v.card.rank as Rank) : null };
 }

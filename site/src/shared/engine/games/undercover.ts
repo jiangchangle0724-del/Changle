@@ -1,4 +1,4 @@
-import { ADULT_PAIRS, WORD_PAIRS, type WordPair } from "../../../data/undercover";
+import { BANKS, fitWord, isWords, type Bank, type WordPair, type Words } from "../../../data/undercover";
 import type { UcRole, UndercoverView } from "../../protocol";
 import type { T } from "../../../i18n";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
@@ -14,12 +14,21 @@ type S = {
   pair: number | null;
   /** the pairs this table has had since the game was opened, so a night deals each once before any comes round again */
   used?: number[];
-  /** 成人档: the host chose the grown-ups' words for the next deal */
+  /** where the next deal's words come from (a table from before 2026-12-22 only says whether it's 成人档) */
+  words?: Words;
   adult?: boolean;
-  /** which bank `pair` points into: "adult" for ADULT_PAIRS, anything else WORD_PAIRS */
-  bank?: "adult";
-  /** the adult pairs this table has had tonight, kept apart from the everyday ones */
+  /** which bank `pair` points into (none said: the everyday one); "own": the pair is `mine` */
+  bank?: Bank | "own";
+  /** the other banks' pairs this table has had tonight, each kept apart */
   usedAdult?: number[];
+  usedVan?: number[];
+  /** 自己出题: a pair from whoever at the table has written one, by writer. Only the writer's own phone is sent it */
+  own?: Record<string, OwnPair>;
+  /** 自己出题: whose words this game is played with. They know everything, so they are the judge and not in it */
+  judge?: string;
+  mine?: OwnPair;
+  /** who has judged tonight, in turn: everyone's words get their go before anyone's second pair */
+  judged?: string[];
   flip: boolean;
   roles: Record<string, UcRole>;
   alive: string[];
@@ -50,28 +59,42 @@ type S = {
 };
 
 type Said = UndercoverView["said"][number];
+type OwnPair = { civ: string; uc: string };
 
 const TALK_MS = 40_000;
 const VOTE_MS = 60_000;
-const GUESS_MS = 45_000;
+/** (the phones spend the first few seconds of it on the votes and the lamp going out) */
+const GUESS_MS = 50_000;
+/** how long the end has the screen to itself (who was what, the two words) before the losing side's penalty lands on it */
+export const PAY_MS = 6_000;
 /** 换一组词 at most this many times a game (someone doesn't know the word, or the table had it lately) */
 export const MAX_REDEALS = 3;
 
 const flat = (x: string) => x.toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
+/** A word by itself: one that is nothing but signs (somebody wrote an emoji, 🍑) is still a word. */
+const keyOf = (x: string) => flat(x) || x.toLowerCase().replace(/\s+/g, "");
+const CHINESE = /\p{Script=Han}/u;
 
 /**
  * Whether a typed line gives the word away: the word itself, in Chinese or English (忌爆字, the
- * table's oldest rule). The phone checks before sending and the rules check again.
+ * table's oldest rule). The phone checks before sending and the rules check again. A word in
+ * letters, whichever language it stands for (大统华 is T&T, but TD is TD in both), counts only as a
+ * whole word: there is a td in outdoors.
  */
 export function saysWord(text: string, w: T | null | undefined): boolean {
   if (!w) return false;
-  const zh = flat(w.zh);
-  if (zh && flat(text).includes(zh)) return true;
-  const en = w.en.trim().toLowerCase();
-  if (!en) return false;
-  const pat = en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s-]*");
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${pat}(e?s)?($|[^\\p{L}\\p{N}])`, "iu").test(text);
+  return [w.zh, w.en].some((x) => {
+    const word = x.trim().toLowerCase();
+    if (!word) return false;
+    if (!flat(word)) return text.includes(word);
+    if (CHINESE.test(word)) return flat(text).includes(flat(word));
+    const pat = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s-]*");
+    return new RegExp(`(^|[^a-z0-9])${pat}(e?s)?($|[^a-z0-9])`, "iu").test(text);
+  });
 }
+
+/** 自己出题: two words, and not the same one twice. */
+export const isPair = (p: { civ: string; uc: string }) => !!keyOf(p.civ) && !!keyOf(p.uc) && keyOf(p.civ) !== keyOf(p.uc);
 
 /** Whether a line was already typed this game, give or take spaces and marks (忌跟描: say something new). */
 export function saidBefore(text: string, lines: string[]): boolean {
@@ -86,10 +109,10 @@ function linesSoFar(s: S, pid: string) {
 
 /** The blank's guess is right when it is the civilians' word in either language, give or take spaces, marks and a plural. */
 export function sameWord(guess: string, w: T): boolean {
-  const g = flat(guess);
+  const g = keyOf(guess);
   if (!g) return false;
-  const en = flat(w.en);
-  return g === flat(w.zh) || g === en || g === `${en}s` || g === `${en}es` || `${g}s` === en;
+  const en = keyOf(w.en);
+  return g === keyOf(w.zh) || g === en || g === `${en}s` || g === `${en}es` || `${g}s` === en;
 }
 
 /** How many players may sit on the undercover side (undercovers and the blank) at a table of n. */
@@ -119,25 +142,42 @@ function fitTable(s: S, n: number) {
   fit(s, n);
 }
 
+const wordsOf = (s: S): Words => s.words ?? (s.adult ? "adult" : "daily");
+
+/** How many will be dealt a word: everyone, but whoever's words they are (自己出题) sits this one out. */
+const inIt = (s: S, api: Api) => api.ids().length - (wordsOf(s) === "own" ? 1 : 0);
+
+/** Everyone at the table with a pair written and not yet played. */
+const wrote = (s: S, api: Api) => api.ids().filter((id) => s.own?.[id]);
+
+const USED = { daily: "used", van: "usedVan", adult: "usedAdult" } as const;
+
 /** A pair the table hasn't had tonight; once every pair has been dealt, the bank starts over. */
-function dealPair(s: S, api: Api) {
-  const adult = !!s.adult;
-  const bank = adult ? ADULT_PAIRS : WORD_PAIRS;
-  const used = ((adult ? s.usedAdult : s.used) ?? []).filter((i) => i >= 0 && i < bank.length);
+function dealPair(s: S, from: Bank, api: Api) {
+  const bank = BANKS[from];
+  const used = (s[USED[from]] ?? []).filter((i) => i >= 0 && i < bank.length);
   const fresh = range(bank.length).filter((i) => !used.includes(i));
   const pool = fresh.length ? fresh : range(bank.length);
   const pair = pool[api.int(pool.length)];
-  const next = [...(fresh.length ? used : []), pair];
-  if (adult) s.usedAdult = next;
-  else s.used = next;
-  s.bank = adult ? "adult" : undefined;
+  s[USED[from]] = [...(fresh.length ? used : []), pair];
+  s.bank = from === "daily" ? undefined : from;
   return pair;
+}
+
+/** 自己出题: whose words are played next, one of those who have judged least tonight. */
+function drawJudge(s: S, api: Api): string | null {
+  const who = wrote(s, api);
+  const times = (id: string) => (s.judged ?? []).filter((x) => x === id).length;
+  const least = Math.min(...who.map(times));
+  const can = who.filter((id) => times(id) === least);
+  return can.length ? can[api.int(can.length)] : null;
 }
 
 /** The pair dealt this game, from whichever bank it came from. */
 function dealtPair(s: S): WordPair | null {
+  if (s.bank === "own") return s.mine ? { a: { zh: s.mine.civ, en: s.mine.civ }, b: { zh: s.mine.uc, en: s.mine.uc } } : null;
   if (s.pair === null) return null;
-  return (s.bank === "adult" ? ADULT_PAIRS : WORD_PAIRS)[s.pair] ?? null;
+  return BANKS[s.bank ?? "daily"][s.pair] ?? null;
 }
 
 /** Who votes: everyone still in, except the players in a run-off when anyone else is left to judge them. */
@@ -223,13 +263,12 @@ function tally(s: S, api: Api) {
       s.phase = "guess";
       s.endsAt = api.now + GUESS_MS;
       api.timer("guess", s.endsAt);
-      api.fx("reveal", pid);
       return;
     }
     checkWinner(s);
   }
+  // (no sound from here: each screen plays the count, the lamp going out and who it was in its own time)
   s.phase = "reveal";
-  api.fx("reveal", s.out?.pid);
 }
 
 /** The blank's guess is in (or time ran out): right, and the blank wins alone; wrong, and the game goes on without them. */
@@ -241,19 +280,35 @@ function endGuess(s: S, api: Api, text: string) {
   if (right) s.winner = "blank";
   else checkWinner(s);
   s.phase = "reveal";
-  api.fx(right ? "win" : "reveal", s.out?.pid);
+  api.fx(right ? "win" : "wrong", s.out?.pid);
 }
 
 /** Roles and a pair for everyone at the table: the start of a game, or 换一组词 before anyone spoke. */
 function deal(s: S, api: Api) {
-  const ids = api.shuffle(api.ids());
+  const from = wordsOf(s);
+  const judge = from === "own" ? drawJudge(s, api) : null;
+  const table = api.ids().filter((id) => id !== judge);
+  const ids = api.shuffle(table);
   s.roles = {};
   ids.forEach((id, i) => {
     s.roles[id] = i < s.uc ? "uc" : i < s.uc + (s.blank ? 1 : 0) ? "blank" : "civ";
   });
-  s.pair = dealPair(s, api);
-  s.flip = api.rand() < 0.5;
-  s.alive = api.ids();
+  if (judge) {
+    s.judge = judge;
+    s.judged = [...(s.judged ?? []), judge];
+    s.mine = s.own![judge];
+    const { [judge]: _played, ...rest } = s.own!;
+    s.own = rest;
+    s.bank = "own";
+    s.pair = null;
+    // (which word is the undercover's is the writer's to say)
+    s.flip = false;
+  } else {
+    s.judge = s.mine = undefined;
+    s.pair = dealPair(s, from === "own" ? "daily" : from, api);
+    s.flip = api.rand() < 0.5;
+  }
+  s.alive = table;
   s.ready = [];
   s.round = 1;
   s.votes = {};
@@ -293,7 +348,7 @@ function finish(s: S, api: Api) {
   s.phase = "end";
   // a blank who guessed the word wins alone: everyone else loses, the undercovers too
   const losers = Object.keys(s.roles).filter((id) => (s.winner === "civ" ? s.roles[id] !== "civ" : s.winner === "blank" ? s.roles[id] !== "blank" : s.roles[id] === "civ"));
-  api.penalty(losers, "sip", s.winner === "civ" ? WIN_CIV : s.winner === "blank" ? WIN_BLANK : WIN_UC);
+  api.penalty(losers, "sip", s.winner === "civ" ? WIN_CIV : s.winner === "blank" ? WIN_BLANK : WIN_UC, { delay: PAY_MS });
   api.fx("win");
   api.won(Object.keys(s.roles).filter((id) => !losers.includes(id)));
 }
@@ -329,7 +384,6 @@ export const undercover: GameDef<S> = {
 
   act(s, pid, g, api) {
     const host = api.isHost(pid);
-    const n = api.ids().length;
     switch (g.x) {
       case "config": {
         if (!host || s.phase !== "setup") return;
@@ -339,22 +393,36 @@ export const undercover: GameDef<S> = {
           s.touched = true;
         }
         if (typeof g.blank === "boolean") s.blank = g.blank;
-        if (typeof g.adult === "boolean") s.adult = g.adult;
-        fit(s, n);
+        if (isWords(g.words)) s.words = g.words;
+        // (a phone still on the site from before 2026-12-22 only knows 成人档, on or off)
+        else if (typeof g.adult === "boolean") s.words = g.adult ? "adult" : wordsOf(s) === "adult" ? "daily" : wordsOf(s);
+        fitTable(s, inIt(s, api));
+        return;
+      }
+      case "own": {
+        // 自己出题: someone at the table hands in a pair, writes it again, or takes it back (both empty)
+        if (s.phase !== "setup" || wordsOf(s) !== "own" || !api.ids().includes(pid)) return;
+        const mine = { civ: fitWord(clean(g.civ, 60)).trim(), uc: fitWord(clean(g.uc, 60)).trim() };
+        const { [pid]: _before, ...rest } = s.own ?? {};
+        if (!mine.civ && !mine.uc) s.own = rest;
+        else if (isPair(mine)) s.own = { ...rest, [pid]: mine };
         return;
       }
       case "redeal": {
         // 换一组词: before anyone has spoken, the host can deal a fresh pair (and fresh roles) a few
         // times; the tap carries the count it saw, so one arriving twice deals once
         if (!host || s.phase !== "word" || (s.redeals ?? 0) >= MAX_REDEALS || g.n !== (s.redeals ?? 0)) return;
+        // 自己出题: only while somebody else's pair is waiting
+        if (wordsOf(s) === "own" && !wrote(s, api).length) return;
         const redeals = (s.redeals ?? 0) + 1;
         deal(s, api);
         s.redeals = redeals;
         return;
       }
       case "deal": {
-        if (!host || (s.phase !== "setup" && s.phase !== "end") || n < 4) return;
-        fitTable(s, n);
+        if (!host || (s.phase !== "setup" && s.phase !== "end") || inIt(s, api) < 4) return;
+        if (wordsOf(s) === "own" && !wrote(s, api).length) return;
+        fitTable(s, inIt(s, api));
         deal(s, api);
         return;
       }
@@ -403,8 +471,9 @@ export const undercover: GameDef<S> = {
         return;
       }
       case "guessOk": {
-        // the phone only takes the exact word; the table can count a near miss (土豆 for 马铃薯)
-        if (!host || s.phase !== "reveal" || !s.guess?.text || s.guess.right) return;
+        // the phone only takes the exact word; the table can count a near miss (土豆 for 马铃薯), and
+        // whoever wrote the word knows best
+        if ((!host && pid !== s.judge) || s.phase !== "reveal" || !s.guess?.text || s.guess.right) return;
         s.guess.right = true;
         s.winner = "blank";
         api.fx("win");
@@ -424,7 +493,7 @@ export const undercover: GameDef<S> = {
       case "again": {
         if (!host || s.phase !== "end") return;
         s.phase = "setup";
-        fitTable(s, n);
+        fitTable(s, inIt(s, api));
         return;
       }
     }
@@ -438,12 +507,12 @@ export const undercover: GameDef<S> = {
 
   join(s, _pid, api) {
     // before the deal, the number of undercovers follows the table's size
-    if (s.phase === "setup" || s.phase === "end") fitTable(s, api.ids().length);
+    if (s.phase === "setup" || s.phase === "end") fitTable(s, inIt(s, api));
   },
 
   leave(s, pid, api) {
     if (s.phase === "setup" || s.phase === "end") {
-      fitTable(s, api.ids().length);
+      fitTable(s, inIt(s, api));
       return;
     }
     s.alive = s.alive.filter((id) => id !== pid);
@@ -491,8 +560,12 @@ export const undercover: GameDef<S> = {
       phase: s.phase,
       uc: s.uc,
       blank: s.blank,
-      adult: !!s.adult,
-      maxSide: maxSide(api.ids().length),
+      words: wordsOf(s),
+      adult: wordsOf(s) === "adult",
+      own: wordsOf(s) === "own" ? { wrote: wrote(s, api), mine: s.own?.[pid] ?? null } : null,
+      judge: s.phase === "setup" ? null : (s.judge ?? null),
+      secret: s.phase !== "setup" && s.judge === pid && w ? { roles: s.roles, ...w } : null,
+      maxSide: maxSide(inIt(s, api)),
       round: s.round,
       inGame: Object.keys(s.roles),
       alive: s.alive,

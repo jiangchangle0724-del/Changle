@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.35",
+    "fflate": "0.8.4",
+    "preact": "10.29.8",
     "qrcode-generator": "2.0.4",
     "three": "0.186.1"
   },
@@ -22,6 +24,6 @@
     "esbuild": "0.28.2",
     "tsx": "4.23.15",
     "typescript": "6.0.2",
-    "wrangler": "4.151.2"
+    "wrangler": "4.173.1"
   }
 }

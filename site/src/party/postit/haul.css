@@ -1,0 +1,141 @@
+/* 额头便利贴: the notes a turn brought home, stuck on a wall (Haul.tsx). */
+.pi-haul {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+}
+.pi-haul-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  text-align: center;
+}
+.pi-haul-title > strong {
+  color: var(--gel-lemon);
+  font-size: var(--text-4xl);
+  line-height: 1;
+}
+.pi-haul-wall {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3) var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pi-haul-wall > li {
+  width: calc((100% - (var(--cols) - 1) * var(--space-2)) / var(--cols));
+  max-width: 132px;
+  /* on its way: high, large and turned; then it is pressed on */
+  opacity: 0;
+  scale: 1.5;
+  rotate: 9deg;
+  translate: 0 -22px;
+}
+.pi-haul-wall > li.is-in {
+  opacity: 1;
+  scale: 1;
+  rotate: 0deg;
+  translate: 0 0;
+  transition:
+    opacity 60ms linear,
+    scale var(--dur-enter) var(--ease-out),
+    rotate var(--dur-enter) var(--ease-out),
+    translate var(--dur-enter) var(--ease-out);
+}
+.pi-haul-note {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  rotate: var(--tilt);
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-haul-note:active {
+  scale: 0.95;
+}
+.pi-haul-note .pi-note {
+  transition:
+    filter var(--dur-enter) var(--ease-out),
+    opacity var(--dur-enter) var(--ease-out);
+}
+/* passed: the colour gone out of it */
+.pi-haul-note.is-pass .pi-note {
+  filter: grayscale(0.85) brightness(0.62);
+}
+.pi-haul-note:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--r-small);
+}
+.pi-haul-tick {
+  position: absolute;
+  right: -5px;
+  top: -9px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-on-accent);
+  animation: pi-haul-tick var(--dur-enter) var(--ease-pop);
+}
+.pi-haul-tick > svg {
+  width: 15px;
+  height: 15px;
+}
+@keyframes pi-haul-tick {
+  from {
+    scale: 0.4;
+  }
+}
+.pi-haul-hint,
+.pi-haul-none {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+/* a phone on its side: how many, and the film, on the left; the wall beside them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi-haul:has(.pi-haul-wall) {
+    display: grid;
+    grid-template: auto auto 1fr / minmax(0, 0.8fr) minmax(0, 1fr);
+    align-items: start;
+    justify-items: center;
+    gap: var(--space-2) var(--space-6);
+  }
+  .pi-haul > * {
+    grid-column: 1;
+  }
+  .pi-haul-title {
+    font-size: var(--text-lg);
+  }
+  .pi-haul > .pi-haul-wall {
+    grid-area: 1 / 2 / -1 / 3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-haul-wall > li {
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+  }
+  .pi-haul-tick {
+    animation: none;
+  }
+}

@@ -1,0 +1,113 @@
+// One phone (or tablet, or laptop) by itself, /party/solo: the TV's page is the stage, and the phone's
+// page, in a frame of its own laid over it, is everything there is to touch: the songs, the camera that
+// watches its player, the results. The two are in the same room as ever, so a dance goes just as it does
+// with a TV; they only talk to each other here for what a room can't do: a tap that turns this page's
+// sound on, a video to have ready, how much of the screen the phone's page takes.
+import { el } from "../common";
+
+/** This page is one device by itself (solo.html). */
+export const SOLO = document.documentElement.classList.contains("solo");
+
+/** How much of the screen the phone's page takes: all of it (see-through where it shows nothing), what's under the song's video, or a bar along the bottom. */
+export type Cover = "full" | "under" | "bar";
+/** The video of the song about to be danced: held ready, on its way, waiting for the tap iPhones and Safari want ("soon": on its way, and it'll want that tap), not to be had here ("offline": YouTube itself can't be reached), or none (a practice dance's own tune). */
+export type VideoIs = "none" | "loading" | "soon" | "tap" | "ready" | "bad" | "offline";
+
+/** What the stage does for the phone's page over it (join.ts calls these on its parent). */
+export interface SoloStage {
+  /** Called in a tap on the phone's page itself: the sound on, the screen kept awake. */
+  wake(): void;
+  /** The song whose video to have ready, or null. */
+  need(id: string | null): void;
+  video(): VideoIs;
+  /** The song the coach is showing between dances. */
+  demo(): string | null;
+  cover(how: Cover, px: number): void;
+  /** The phone's page is in its room and has drawn itself: what stood in for it can go. */
+  here(): void;
+  /** A sound: the camera has seen the player's sign. */
+  chime(): void;
+}
+
+declare global {
+  interface Window {
+    partySolo?: SoloStage;
+  }
+}
+
+/** What the phone's page covers now. */
+export const over = { how: "full" as Cover, bar: 0 };
+let frame: HTMLIFrameElement | null = null;
+
+/** The phone's page has drawn itself; how often it was asked for. */
+let there = false;
+let tries = 0;
+
+export function openPhone(code: string, stage: SoloStage) {
+  window.partySolo = stage;
+  there = false;
+  tries = 0;
+  const src = `/party/join?code=${code}&solo`;
+  if (frame) {
+    frame.src = src;
+    return;
+  }
+  const f = (frame = el("iframe", "solo-phone"));
+  f.allow = "camera; screen-wake-lock; web-share; clipboard-write";
+  f.title = "一起跳 · Dance Along";
+  // (loaded, and yet it never drew itself: the line dropped just then. There's nothing to touch
+  // without it, so it's asked for again)
+  f.addEventListener("load", () => {
+    if (!there && ++tries <= 5) setTimeout(() => !there && (f.src = f.src), 1200 * tries);
+  });
+  f.src = src;
+  document.body.append(f);
+}
+
+/** The phone's page is in its room: it takes over from what solo.html drew before any script was there. */
+export function phoneHere() {
+  document.documentElement.classList.add("is-here");
+  bootOff();
+}
+/** What solo.html drew (the songs' sheet, waiting) fades out. */
+export function bootOff() {
+  const boot = document.querySelector(".boot:not(.is-off)");
+  if (!boot) return;
+  boot.classList.add("is-off");
+  setTimeout(() => boot.remove(), 400);
+}
+
+export function coverWith(how: Cover, px: number) {
+  there = true;
+  if (how === over.how && Math.abs(px - over.bar) < 1) return;
+  over.how = how;
+  over.bar = px;
+  document.documentElement.dataset.cover = how;
+  document.documentElement.style.setProperty("--bar", `${Math.round(px)}px`);
+}
+
+const upright = () => innerHeight > innerWidth;
+
+/**
+ * How much of an upright screen's height the words, the video and the phone's page take at the top and
+ * at the bottom, for the stage's camera (null: a screen on its side is laid out as the TV is).
+ * `words`: the strip of moves is up.
+ */
+export function heightTaken(scene: "lobby" | "results" | "run", words: boolean): { top: number; bottom: number } | null {
+  if (!upright()) return null;
+  const h = innerHeight;
+  const video = document.body.classList.contains("has-tube") ? (document.querySelector(".tube-box")?.getBoundingClientRect().bottom ?? 0) : 0;
+  // (getting ready: under a song's video the coach is out of sight, already where the dance will have it)
+  if (over.how === "under") return video ? { top: video / h, bottom: 0.14 } : { top: 0.03, bottom: 0.66 };
+  if (scene !== "run") return { top: 0.085, bottom: scene === "lobby" ? 0.54 : 0.56 };
+  const strip = words ? (document.querySelector(".card")?.getBoundingClientRect().height ?? 76) + 14 : 0;
+  // (in a lesson, what to do on this count lies over the bar)
+  const line = words ? (document.querySelector(".coach-steps .is-now")?.getBoundingClientRect().height ?? 0) : 0;
+  return { top: (Math.max(video, 14) + strip) / h, bottom: (over.bar + (line ? line + 14 : 0)) / h };
+}
+
+/** On its side: the share of the width the phone's page takes on the right between dances (phone.css .is-solo has the same column). */
+export const columnShare = () => (upright() ? 0 : Math.min(460, Math.max(330, innerWidth * 0.38)) / innerWidth);
+
+/** On its side, getting ready: the share of the width the phone's page takes, beside the song's video (solo.css `under`). */
+export const underShare = () => (upright() ? 0 : 1 - (2 * 48 * Math.min(innerWidth / 1920, innerHeight / 1080) + Math.max(470 * Math.min(innerWidth / 1920, innerHeight / 1080), 356)) / innerWidth);

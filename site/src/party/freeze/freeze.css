@@ -114,6 +114,15 @@
   font: 800 var(--text-md) / 1.25 var(--font-display);
 }
 
+@media (max-width: 340px) {
+  .fz-how-icon {
+    display: none;
+  }
+  .fz-how strong {
+    font-size: var(--text-sm);
+  }
+}
+
 /* the word across the screen at the cut */
 .fz-splash {
   position: fixed;
@@ -140,6 +149,12 @@
 }
 .fz-splash.is-bad > span {
   color: var(--color-danger);
+}
+.fz-splash.is-good > span {
+  color: var(--color-success);
+}
+:is(.fz-splash.is-good, .fz-splash.is-bad) > span {
+  white-space: nowrap;
 }
 @keyframes fz-splash {
   0% {
@@ -298,9 +313,29 @@
   background: color-mix(in oklab, var(--color-sheet) 58%, transparent);
 }
 
-/* the judge's second button, small beside the main one */
-.game-actions > .fz-finish {
+/* the second button, small beside the main one (in English it takes two lines: the main one needs the room) */
+.game-actions > :is(.fz-finish, .fz-mirror) {
   flex: 0 0 auto;
+}
+.game-actions > .fz-mirror {
+  padding-inline: var(--space-4);
+}
+.game-actions > .fz-mirror:lang(en) {
+  max-width: 8.6em;
+  font-size: var(--text-sm);
+  line-height: 1.15;
+  text-align: left;
+  white-space: normal;
+}
+/* the seconds until the next round starts by itself */
+.fz-go {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, currentColor 18%, transparent);
+  font-size: 0.86em;
 }
 .fz-cut:disabled {
   opacity: 0.45;
@@ -332,6 +367,30 @@
   display: grid;
   justify-items: center;
   gap: var(--space-2);
+}
+/* the same people, another game: under the photos where there's room (‹ has it everywhere) */
+.fz-end > .next-up {
+  display: none;
+  width: 100%;
+  max-width: 440px;
+  margin-top: var(--space-2);
+}
+@media (min-height: 640px) and (orientation: portrait) {
+  .fz-end > .next-up {
+    display: block;
+  }
+}
+/* an iPhone with Safari's bars: lower stages, and the section's name goes, so the winner keeps the floor */
+@media (max-height: 779px) {
+  .fz-end > .next-up > h3 {
+    display: none;
+  }
+  .fz-end .next-up-dish .ui-tile-stage {
+    aspect-ratio: 2.1;
+  }
+  .fz-end .next-up-dish .ui-art {
+    width: 50%;
+  }
 }
 .fz-end-title {
   margin: 0;
@@ -387,20 +446,31 @@
   white-space: nowrap;
 }
 
-/* the camera judge: its picture in the club's place, the names to tap under it */
+/* the phone as the judge: all of its camera's picture in the club's place (whoever the model sees, everyone sees too), the names to tap under it */
+.fz-view:has(> .fz-cam) {
+  min-height: 170px;
+  /* (edge to edge on a phone, and wider than the column on anything wider) */
+  margin-inline: min(-1 * var(--gutter), (100% - 100vw) / 2 + var(--space-4));
+}
 .fz-cam {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: var(--color-bg);
+  position: relative;
+  display: grid;
+  place-items: start center;
+  width: 100%;
+  height: 100%;
+  container-type: size;
 }
 .fz-cam-view {
   --cam-still: var(--moon);
   --cam-moved: var(--stop);
   --cam-ink: var(--night);
-  position: absolute;
-  inset: 0;
+  position: relative;
+  width: 100%; /* (an iPhone before iOS 16 has no container units) */
+  width: min(100cqw, 100cqh * var(--cam-ar, 0.75));
+  aspect-ratio: var(--cam-ar, 0.75);
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
 }
 .fz-cam-view > :is(video, canvas) {
   position: absolute;
@@ -409,23 +479,75 @@
   height: 100%;
   object-fit: cover;
 }
-.fz-cam-view.is-mirror > video {
+.fz-cam-view.is-mirror > :is(video, .fz-cam-wood) {
   transform: scaleX(-1);
 }
-.fz-cam-view .fz-cam-shot,
-.fz-cam-view.is-held > :is(video, canvas) {
-  display: none;
+/* the same picture under the club's lights, or turned to wood, over the camera's own */
+.fz-cam-view > .fz-cam-wood {
+  visibility: hidden;
+}
+.fz-cam-view.is-lit > .fz-cam-wood {
+  visibility: visible;
+}
+/* (the photo lies over the live picture, which stays: Safari may stop a video that is hidden) */
+.fz-cam-view > .fz-cam-shot {
+  visibility: hidden;
 }
 .fz-cam-view.is-held > .fz-cam-shot {
-  display: block;
+  visibility: visible;
 }
-.fz-cam-chips {
+/* (at the top: the words under it take more room at one moment than at another, and the picture stays put) */
+.fz-cam-nobody {
   position: absolute;
-  left: var(--gutter);
-  top: calc(var(--bar-h) + var(--safe-top) + var(--space-6));
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  left: var(--space-3);
+  top: var(--space-3);
+  color: var(--color-warning);
+}
+/* what the club's wall would say, for people two steps away: the pose, slow motion, gotcha */
+.fz-corner {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-3);
+  display: grid;
+  justify-items: center;
+  max-width: 58%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--night) 74%, transparent);
+  color: var(--gel);
+  text-align: center;
+  text-shadow: 0 0 16px color-mix(in oklab, var(--gel) 70%, transparent);
+  white-space: pre-line;
+  animation: fz-corner var(--dur-enter) var(--ease-out);
+}
+.fz-corner > .pose-pic {
+  width: clamp(72px, 23cqw, 190px);
+  height: auto;
+  filter: drop-shadow(0 0 8px color-mix(in oklab, var(--gel) 60%, transparent));
+}
+.fz-corner > strong {
+  font: 900 clamp(1.15rem, 5.4cqw, 2.8rem) / 1.2 var(--font-display);
+}
+.fz-corner > small {
+  color: var(--moon);
+  font-size: clamp(0.85rem, 3.4cqw, 1.6rem);
+  font-weight: 700;
+}
+/* (and cut into a board, once everything is wood) */
+.fz-corner.is-wood {
+  background: linear-gradient(168deg, #d29a5c, #a9692f);
+  box-shadow: inset 0 0 0 2px #7d4a1f;
+  color: #35170a;
+  text-shadow: 0 1px 0 #e9c08a;
+}
+.fz-corner.is-wood > .pose-pic {
+  filter: drop-shadow(0 1px 0 #e9c08a);
+}
+@keyframes fz-corner {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
 }
 .fz-chip {
   display: inline-flex;
@@ -437,14 +559,10 @@
   font-size: var(--text-sm);
   font-weight: 800;
 }
-.fz-chip.is-moved {
-  background: var(--color-danger);
-  color: var(--color-on-danger);
-}
 .fz-cam-flip {
   position: absolute;
-  top: calc(var(--bar-h) + var(--safe-top) + var(--space-4));
-  right: var(--gutter);
+  top: var(--space-2);
+  right: var(--space-2);
   display: grid;
   place-items: center;
   width: var(--tap);
@@ -453,17 +571,79 @@
   background: color-mix(in oklab, var(--night) 70%, transparent);
   color: var(--moon);
 }
-.fz-cam-note {
+/* someone asked for the judge and it isn't coming: why, where they're looking */
+.fz .hint.fz-cam-down {
+  color: var(--color-warning);
+  font-weight: 700;
+}
+/* the judge is still on its way: how far along, under everyone's faces */
+.fz-chip.fz-cam-note {
   position: absolute;
-  inset: 20% var(--space-8) auto;
-  color: var(--color-text-2);
+  bottom: var(--space-4);
+  left: 50%;
+  width: max-content;
+  max-width: 84%;
+  overflow: hidden;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
   font-size: var(--text-md);
   line-height: var(--leading);
   text-align: center;
+  transform: translateX(-50%);
+}
+.fz-cam-note::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--gel);
+  content: "";
+  transform: scaleX(var(--come));
+  transform-origin: left;
+}
+/* before the game: who it sees, big enough to read from two steps back */
+.fz-mirror-hint {
+  display: grid;
+  gap: var(--space-1);
+  text-align: center;
+}
+.fz-mirror-hint > .fz-line {
+  font-size: var(--text-xl);
+}
+.fz-mirror-hint > .hint {
+  margin: 0;
+}
+/* three, two, one, while they get back in front of it */
+.fz-count {
+  position: fixed;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  top: 20%;
+  color: var(--moon);
+  font: 900 clamp(9rem, 52vw, 16rem) / 1 var(--font-display);
+  text-align: center;
+  text-shadow: 0 10px 50px color-mix(in oklab, var(--night) 80%, transparent);
+  pointer-events: none;
+  animation: fz-count 1s var(--ease-out) both;
+}
+@keyframes fz-count {
+  0% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  16%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
 }
 .fz-picks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
   gap: var(--space-2);
 }
 .fz-pick {
@@ -510,6 +690,32 @@
   max-width: 36ch;
 }
 
+/* a laptop or a tablet on its side makes the best mirror: the picture as big as it goes, the words and buttons beside it */
+@media (min-width: 1000px) and (min-height: 521px) and (orientation: landscape) {
+  .app:has(.fz-cam) {
+    max-width: none;
+  }
+  :is(.game-screen, .net-screen):has(.fz-cam) {
+    width: calc(32vw - var(--space-4));
+    min-width: 330px;
+    max-width: none;
+    margin-inline: auto var(--space-4);
+  }
+  .fz-view:has(> .fz-cam) {
+    margin-inline: 0;
+  }
+  .fz-cam {
+    position: fixed;
+    inset: var(--space-4) auto var(--space-4) var(--space-4);
+    place-items: center;
+    width: calc(100vw - max(32vw, 330px + var(--space-4)) - 2 * var(--space-4));
+    height: auto;
+  }
+  .fz.is-club:has(.fz-cam) :is(.fz-splash, .fz-count) {
+    right: max(32vw, 330px + var(--space-4));
+  }
+}
+
 /* a phone on its side: everyone on the left, the words and buttons on the right (the club keeps clear
    of them: club/insets.ts) */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
@@ -522,6 +728,14 @@
   .fz-view {
     align-self: stretch;
     min-height: 0;
+  }
+  /* (the mirror: as tall as the screen under the bar, on its own side) */
+  .fz-cam {
+    position: fixed;
+    inset: calc(var(--bar-h) + var(--safe-top) + var(--space-1)) auto calc(var(--safe-bottom) + var(--space-2)) var(--safe-left, 0px);
+    place-items: center;
+    width: 56%;
+    height: auto;
   }
   .fz-foot {
     flex: 0 0 42%;
@@ -548,12 +762,16 @@
   .fz-how strong {
     font-size: var(--text-sm);
   }
-  .fz-splash {
+  .fz-splash,
+  .fz-count {
     right: 42%;
     top: 26%;
   }
   .fz-splash > span {
     font-size: 5rem;
+  }
+  .fz-count {
+    font-size: 9rem;
   }
 }
 
@@ -561,8 +779,15 @@
   .fz-glow {
     animation: none;
   }
-  .fz-splash > span {
+  .fz-splash > span,
+  .fz-count {
     animation: fz-splash-calm 1.35s linear both;
+  }
+  .fz-count {
+    animation-duration: 1s;
+  }
+  .fz-corner {
+    animation: none;
   }
   @keyframes fz-splash-calm {
     0%,

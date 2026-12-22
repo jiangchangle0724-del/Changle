@@ -430,6 +430,32 @@ html:has(.game) {
   color: var(--gold);
   font-weight: 800;
 }
+/* (what the chips open: a card each) */
+.p-now {
+  display: grid;
+  gap: 14px;
+}
+/* (a city's rule that's on: what it does, in the gold of something to mind) */
+.inforce-chip.rule {
+  color: var(--gold);
+}
+.rule-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rule-icon .ri-pips {
+  stroke-width: 2.6;
+}
+.rule-icon .ri-no {
+  stroke: var(--gel);
+  stroke-width: 2.4;
+}
 .game .now-playing {
   grid-template-columns: 28px minmax(0, 1fr);
   max-width: 320px;
@@ -1733,8 +1759,8 @@ html:has(.game) {
   min-height: 100vh;
   min-height: 100dvh;
   /* (as much of the picture as the screen has room for over the card) */
-  padding: calc(var(--st) + clamp(96px, 100vh - 472px, 300px)) calc(var(--pad) + var(--sr)) calc(var(--sb) + 10px) calc(var(--pad) + var(--sl));
-  padding-top: calc(var(--st) + clamp(96px, 100dvh - 472px, 300px));
+  padding: calc(var(--st) + clamp(72px, 100vh - 538px, 300px)) calc(var(--pad) + var(--sr)) calc(var(--sb) + 10px) calc(var(--pad) + var(--sl));
+  padding-top: calc(var(--st) + clamp(72px, 100dvh - 538px, 300px));
 }
 .lobby-pic {
   position: fixed;
@@ -1828,6 +1854,19 @@ html:has(.game) {
   padding: 0;
   list-style: none;
 }
+/* (six still make one row, a size down) */
+.lobby-card .teams.six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.lobby-card .teams.six .face-ring {
+  --ring: clamp(42px, 13.4vw, 58px) !important;
+}
+/* (the face goes with its ring, whatever size that is here) */
+.lobby-card .teams .face {
+  --size: calc(var(--ring) * 0.8) !important;
+  width: calc(var(--ring) * 0.8);
+  height: calc(var(--ring) * 0.8);
+}
 .lobby-card .teams li {
   display: block;
   width: 100%;
@@ -1877,6 +1916,10 @@ html:has(.game) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.lobby-card .teams.six b {
+  font-size: 0.78rem;
+  letter-spacing: -0.02em;
+}
 .lobby-card .teams .mine .face-ring {
   box-shadow: 0 0 0 3px var(--gold);
 }
@@ -1904,6 +1947,50 @@ html:has(.game) {
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.24);
   color: #dcdaf0;
   font-size: 1.6rem;
+}
+/* How long it takes: a whole game or a quick one, the one chosen lit. */
+.lobby-length {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--glass);
+  box-shadow: var(--glass-rim);
+}
+.lobby-length button {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #dcdaf0;
+  font: inherit;
+  line-height: 44px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.lobby-length b {
+  font: 800 0.95rem/44px var(--font);
+}
+.lobby-length small {
+  color: var(--haze);
+  font: 600 0.8rem/44px var(--font);
+}
+.lobby-length [aria-checked="true"] {
+  background: rgba(255, 209, 102, 0.2);
+  color: var(--gold);
+}
+.lobby-length [aria-checked="true"] small {
+  color: #f0dcae;
 }
 .steppers {
   display: grid;
@@ -2086,7 +2173,8 @@ html:has(.game) {
 .lobby-more button {
   position: relative;
   min-height: 44px;
-  padding: 4px 16px;
+  padding: 4px clamp(8px, 2.6vw, 16px);
+  white-space: nowrap;
   border: 0;
   border-radius: 999px;
   background: none;
@@ -2144,10 +2232,13 @@ html:has(.game) {
     gap: 8px;
   }
   .lobby-card {
-    gap: 8px;
+    gap: 6px;
   }
   .lobby-card h1 {
-    --logo: 38px;
+    --logo: 32px;
+  }
+  .lobby-length {
+    padding: 2px;
   }
   .lobby-card h1 small {
     display: none;
@@ -2163,14 +2254,14 @@ html:has(.game) {
     margin: 0;
   }
   .lobby-card .teams button {
-    min-height: 82px;
-    gap: 2px;
+    min-height: 74px;
+    gap: 1px;
   }
   .lobby-card .teams .face-ring,
   .add-face {
-    --ring: 46px !important;
-    width: 46px;
-    height: 46px;
+    --ring: 42px !important;
+    width: 42px;
+    height: 42px;
   }
   .lobby-card .teams b {
     margin-top: 2px;
@@ -2182,13 +2273,24 @@ html:has(.game) {
     height: 42px;
   }
   .btn.big {
-    min-height: 54px;
+    min-height: 50px;
+  }
+  /* (how to play and the rules go on the picture, on the left; the code to scan, where there's one, has
+     that place) */
+  .solo .lobby-more {
+    position: fixed;
+    left: calc(var(--sl) + var(--pad));
+    bottom: calc(var(--sb) + 8px);
+    border-radius: 999px;
+    background: rgba(16, 13, 38, 0.72);
   }
   /* (the code to scan goes on the picture, on the left, where there's room for a big one) */
   .lobby-invite:not(.slim) {
     position: fixed;
     left: calc(var(--sl) + var(--pad));
     bottom: calc(var(--sb) + 10px);
+    /* (up to the card, not under it) */
+    max-width: calc(49vw - var(--sl) - var(--pad) - 14px);
     background: rgba(16, 13, 38, 0.86);
   }
   .lobby-go.ready {

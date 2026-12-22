@@ -3,7 +3,8 @@
  * server (worker/youtube.ts). Whole songs play on the big screen in YouTube's own player, never
  * downloaded (Steve on Nov 2; his plan's 观众点歌).
  */
-export type YtHit = { id: string; t: string; a: string };
+/** (`s`: how long it is, in seconds, when YouTube said) */
+export type YtHit = { id: string; t: string; a: string; s?: number };
 
 /** A YouTube video id: 11 of letters, digits, - and _. */
 export const YT_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -71,6 +72,55 @@ export function listHitsOf(data: unknown): YtHit[] {
   }
   return out;
 }
+
+/** How long YouTube says a video is ("PT4M58S"), in seconds; 0 for one that's live, or nothing we know. */
+export function secondsOf(iso: unknown): number {
+  const m = typeof iso === "string" ? /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso) : null;
+  return m ? Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0) : 0;
+}
+
+/**
+ * Of the videos asked about (videos.list: status, contentDetails), the ones the big screen can play: let
+ * onto another site, not kept from `country`, not for signed-in adults only. Each with its length.
+ */
+export function playableOf(data: unknown, country: string): Map<string, number> {
+  const items = (data as { items?: unknown[] })?.items;
+  const out = new Map<string, number>();
+  for (const it of Array.isArray(items) ? items : []) {
+    const x = it as { id?: unknown; status?: { embeddable?: unknown }; contentDetails?: { duration?: unknown; regionRestriction?: { allowed?: unknown; blocked?: unknown }; contentRating?: { ytRating?: unknown } } };
+    const { allowed, blocked } = x.contentDetails?.regionRestriction ?? {};
+    const here = Array.isArray(allowed) ? allowed.includes(country) : !(Array.isArray(blocked) && blocked.includes(country));
+    if (typeof x.id !== "string" || x.status?.embeddable === false || !here || x.contentDetails?.contentRating?.ytRating === "ytAgeRestricted") continue;
+    out.set(x.id, secondsOf(x.contentDetails?.duration));
+  }
+  return out;
+}
+
+/** Longer than a song: a film, a concert, an hour of one song over. */
+export const LONG_S = 600;
+/** What was found, with its lengths: only what can play, in its order, what's longer than a song after the songs. */
+export function timed(hits: readonly YtHit[], about: ReadonlyMap<string, number>): YtHit[] {
+  const can = hits.flatMap((h) => (about.has(h.id) ? [{ ...h, ...(about.get(h.id) ? { s: about.get(h.id)! } : {}) }] : []));
+  return [...can.filter((h) => (h.s ?? 0) <= LONG_S), ...can.filter((h) => (h.s ?? 0) > LONG_S)];
+}
+
+/** Shorter than one: a teaser, a verse of it. */
+export const SHORT_S = 75;
+const letters = (s: string) => s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
+/**
+ * Of a search's videos, the one that plays for a song nobody picks a video for (find.ts), never `not`:
+ * of a song's length, with its singer's name on it or its channel; else of a song's length; else what
+ * there is. (The first one was a 49-second clip of a song the first time it was tried for real.)
+ */
+export function songOf(hits: readonly YtHit[], artist: string, not?: string): YtHit | undefined {
+  const can = hits.filter((h) => h.id !== not);
+  const whole = can.filter((h) => h.s === undefined || (h.s >= SHORT_S && h.s <= LONG_S));
+  const who = letters(artist);
+  return (who && whole.find((h) => letters(h.t + h.a).includes(who))) || whole[0] || can[0];
+}
+
+/** A length as a clock says it: 4:58, 1:02:33. */
+export const lengthOf = (s: number) => [...(s >= 3600 ? [Math.floor(s / 3600)] : []), Math.floor((s % 3600) / 60), s % 60].map((n, i) => (i ? String(n).padStart(2, "0") : String(n))).join(":");
 
 /** YouTube's titles come with HTML's escapes (&amp;, &#39;, &quot;). */
 export function unescape(s: string): string {

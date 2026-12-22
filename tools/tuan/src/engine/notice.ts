@@ -3,11 +3,12 @@
 // stay on the order page, behind the merchant's sign-in. The rooms server sends it (src/server/notify.ts).
 // Also what the mails about new reviews say, and the 每日小结 a shop can ask for each morning.
 import { bookingWhen } from "./booking";
+import { amountIn } from "./label";
 import { dollars, MILLI } from "./money";
 import type { Pulse } from "./pulse";
-import { slotOf, slotText } from "./slots";
+import { slotOf, slotText, dayWords } from "./slots";
 import { dueOf } from "./summary";
-import { quantity, weighed, WEIGHTS, type WeightUnit, type OfferBook, type Order } from "./types";
+import { quantity, weighed, WEIGHTS, type OfferBook, type Order } from "./types";
 
 /** At most one mail for a group buy in this long. */
 export const NOTICE_GAP_MS = 30 * 60_000;
@@ -87,6 +88,21 @@ export function bookingNotice(shop: string, one: { what: string; at: number; end
   };
 }
 
+/** 定制 (T83): someone asked for something to be made, or said yes to the price, for the shop's people whose phones aren't told. No name, no number, none of their words. */
+export function customNotice(shop: string, one: { what: string; day: string }, event: "new" | "agreed"): { subject: string; text: string } {
+  const [zh, en] = [`${one.what}，${dayWords(one.day, "zh")}要`, `${one.what}, for ${dayWords(one.day, "en")}`];
+  return {
+    subject: clip(event === "new" ? `温村好物 新的定制 · New custom request · ${shop}` : `温村好物 客人同意了报价 · They said yes · ${shop}`, SUBJECT_MAX),
+    text: [
+      event === "new" ? `有人想在「${shop}」定制：${zh}。` : `客人同意了「${shop}」的报价：${zh}。`,
+      event === "new" ? "点下面的链接看图和要求，报个价。" : "可以开始准备了，点下面的链接打开这一单。",
+      "",
+      event === "new" ? `Someone would like something made at ${shop}: ${en}.` : `They said yes to ${shop}'s price: ${en}.`,
+      event === "new" ? "Open the link below to see their pictures and name your price." : "You can start on it: open it from the link below.",
+    ].join("\n"),
+  };
+}
+
 /** Reviews written out one by one in their notice; any more are only counted. */
 export const REVIEWS_NOTICE_MAX = 5;
 
@@ -103,27 +119,19 @@ export function reviewsNotice(shop: string, fresh: readonly { stars: number; nam
   const subject = clip(`温村好物 新评价 ${n} 条 · ${n} new review${n === 1 ? "" : "s"} · ${shop}`, SUBJECT_MAX);
   const listed = Math.min(fresh.length, REVIEWS_NOTICE_MAX);
   const rest = n - listed;
-  const zh = [`「${shop}」有 ${n} 条新评价。`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, true)), ...(rest > 0 ? [`还有 ${rest} 条没列出来。`] : []), "", "到「我的团」看全部评价，每条都能回复。"];
-  const en = [`${n} new review${n === 1 ? "" : "s"} of ${shop}.`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, false)), ...(rest > 0 ? [`${rest} more not listed here.`] : []), "", "See them all, and answer each, under My group buys."];
+  const zh = [`「${shop}」有 ${n} 条新评价。`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, true)), ...(rest > 0 ? [`还有 ${rest} 条没列出来。`] : []), "", "打开看全部评价，每条都能回复。"];
+  const en = [`${n} new review${n === 1 ? "" : "s"} of ${shop}.`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, false)), ...(rest > 0 ? [`${rest} more not listed here.`] : []), "", "Open it to see them all and answer each."];
   return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
 }
 
 
 // ---------- 每日小结: yesterday's business, each morning, for a shop that asked for it ----------
 
-/** The words for an amount left, by unit: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
-const UNIT_WORDS: Record<Exclude<Order["lines"][number]["unit"], WeightUnit>, [string, string, string]> = {
-  each: ["个", "", ""],
-  box: ["盒", "box", "boxes"],
-  bag: ["袋", "bag", "bags"],
-  pack: ["包", "pack", "packs"],
-  portion: ["份", "portion", "portions"],
-};
+/** What's left of a good: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
 const leftText = (good: Pulse["low"][number], zh: boolean): string => {
   if (good.out) return zh ? `${clip(good.name, 20)} 卖完了` : `${clip(good.name, 20)} sold out`;
-  const [z, one, many] = weighed(good.unit) ? [WEIGHTS[good.unit].zh, good.unit, good.unit] : UNIT_WORDS[good.unit];
-  const n = quantity(good.unit, good.left);
-  return zh ? `${clip(good.name, 20)} 还剩 ${n} ${z}` : `${clip(good.name, 20)}: ${n}${good.left === MILLI ? (one ? ` ${one}` : "") : many ? ` ${many}` : ""} left`;
+  if (!zh) return `${clip(good.name, 20)}: ${amountIn(good.unit, good.left, "en")} left`;
+  return `${clip(good.name, 20)} 还剩 ${weighed(good.unit) ? `${quantity(good.unit, good.left)} ${WEIGHTS[good.unit].zh}` : amountIn(good.unit, good.left, "zh")}`;
 };
 
 /**
@@ -150,7 +158,7 @@ export function summaryNotice(shop: string, day: string, pulse: Pulse): { subjec
     ...(low.length ? [`库存不多：${low.map((good) => leftText(good, true)).join("、")}。`] : []),
     ...(best.length ? [`近 30 天卖得最好：${best.map((good) => clip(good.name, 20)).join("、")}。`] : []),
     "",
-    "不想再收？在「我的团」点「装修店铺」，取消「每日小结邮件」。",
+    "不想再收？打开商家后台的「店铺」，点「装修店铺」，取消「每日小结邮件」。",
   ];
   const en = [
     yesterday.orders ? `${shop} yesterday (${dateEn}): ${yesterday.orders} order${s(yesterday.orders)}, ${dollars(yesterday.sales)}.` : `${shop} yesterday (${dateEn}): no new orders.`,
@@ -159,7 +167,7 @@ export function summaryNotice(shop: string, day: string, pulse: Pulse): { subjec
     ...(low.length ? [`Running low: ${low.map((good) => leftText(good, false)).join("; ")}.`] : []),
     ...(best.length ? [`Best sellers, last 30 days: ${best.map((good) => clip(good.name, 20)).join(", ")}.`] : []),
     "",
-    "To stop these, open My group buys, then Dress your shop, and untick the daily summary.",
+    "To stop these, open My shop, then Shop, Dress your shop, and untick the daily summary.",
   ];
   return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
 }

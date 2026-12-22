@@ -3,11 +3,14 @@
  * 不走 WebRTC，也不画画面（眼睛在电视上）：只连房间的 WebSocket（role=watch，带 id 和名字），
  * 跟主机说 `{ k: 'crowd' }`，收主机发给所有观众的那份账（`{ k: 'crowdState' }`，见 src/crowd.ts）。
  */
+import '../ui/ui.css';
+import './watch.css';
 import { CHEER_GAP_MS, CHEERS, FX, type CrowdIn, type CrowdState } from '../crowd';
 import { applyStatic, langButton, onLang, pickLang, tr } from '../i18n';
-import { seatId } from '../net/pad-link';
+import { seatId, seatKey } from '../net/pad-link';
 import { CODE_RE, type FatalKey, type RoomView, type ServerMsg } from '../net/protocol';
 import { RoomSocket, wsUrl } from '../net/socket';
+import { setRich } from '../ui/pics';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）：iPhone 的 Safari 只在有人听点击的地方看 touch-action
 document.documentElement.addEventListener('click', () => {});
@@ -88,7 +91,7 @@ function watch(c: string, n: string): void {
   $<HTMLAnchorElement>('playLink').href = padHref(c);
   render();
   sock = new RoomSocket(
-    () => wsUrl(c, { role: 'watch', id: me, name: n }),
+    () => wsUrl(c, { role: 'watch', id: me, key: seatKey(), name: n }),
     onMsg,
     (open) => {
       socketOpen = open;
@@ -211,7 +214,7 @@ function renderBets(): void {
     } else lines.push(tr(`${firstName} 先掉了`, `${firstName} fell first`) + (mine ? tr('，这次没押中', '. Not this time') : ''));
   }
   if (hits) lines.push(tr(`你一共押中 ${hits} 次`, `You’ve called it ${hits} time${hits > 1 ? 's' : ''}`));
-  res.textContent = lines.join(' · ');
+  setRich(res, lines.join(' · '));
 }
 
 // ---------- 投票 ----------
@@ -226,7 +229,7 @@ function renderVote(): void {
     const b = $<HTMLButtonElement>(id);
     const f = FX[fx];
     const strong = document.createElement('span');
-    strong.textContent = `${f.emoji} ${tr(f.zh, f.en)}`;
+    setRich(strong, `${f.emoji} ${tr(f.zh, f.en)}`);
     const small = document.createElement('small');
     small.textContent = `${side === 0 ? tr('帮一把', 'Help them') : tr('捣个乱', 'Mess with them')} · ${tr(`${v.n[side]} 票`, `${v.n[side]} vote${v.n[side] === 1 ? '' : 's'}`)}`;
     b.replaceChildren(strong, small);
@@ -266,7 +269,7 @@ $('cheerGrid').replaceChildren(
     b.className = 'ch';
     const em = document.createElement('span');
     em.className = 'em';
-    em.textContent = c.emoji;
+    setRich(em, c.emoji);
     const t = document.createElement('span');
     t.className = 'tx';
     t.dataset.zh = c.zh;
@@ -310,7 +313,7 @@ function renderStatus(): void {
             ? fx + tr(`正在玩 · ${lv}`, `Playing · ${lv}`)
             : tr(`这局完了 · ${lv}`, `Round over · ${lv}`);
   }
-  $('status').textContent = text;
+  setRich($('status'), text);
 }
 
 function render(): void {

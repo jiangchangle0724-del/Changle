@@ -1,0 +1,207 @@
+/*
+ * 额头便利贴: the decks as pads of paper on a shelf (Shelf.tsx). The browser scrolls and snaps; the
+ * script leans each pad as it goes by. Everything on a pad is sized by the pad (cqw).
+ */
+.pi-shelf {
+  --pad-w: min(68vw, 290px, 37dvh);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  width: 100%;
+}
+.pi-shelf-tabs {
+  align-self: center;
+  width: min(100%, 360px);
+}
+/* (four short words on the narrowest phone: none of them breaks) */
+.pi-shelf-tabs .ui-tab {
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+}
+.pi-shelf-row {
+  position: relative;
+  margin-inline: calc(-1 * var(--gutter));
+}
+/* the light the shelf stands in, and the edge the pads stand on */
+.pi-shelf-row::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  width: min(92%, 440px);
+  height: 34%;
+  translate: -50% 0;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel) 34%, transparent), transparent);
+  pointer-events: none;
+}
+.pi-shelf-track {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  padding: var(--space-3) calc(50% - var(--pad-w) / 2) var(--space-4);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  /* the far ones fade into the dark */
+  mask-image: linear-gradient(90deg, transparent, black 13%, black 87%, transparent);
+}
+.pi-shelf-track::-webkit-scrollbar {
+  display: none;
+}
+.pi-shelf-slot {
+  flex: none;
+  width: var(--pad-w);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  scroll-snap-align: center;
+  scroll-snap-stop: normal;
+  touch-action: pan-x pan-y;
+}
+.pi-shelf-slot:focus-visible {
+  outline: none;
+}
+.pi-shelf-pad {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-shelf-slot:active > .pi-shelf-pad {
+  scale: 0.97;
+}
+.pi-shelf-slot:focus-visible > .pi-shelf-pad {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--r-small);
+}
+.pi-shelf-pad > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pi-shelf-name {
+  position: absolute;
+  left: 15%;
+  right: 16%;
+  top: 14%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6cqw;
+  color: var(--color-on-accent);
+  font-family: "Changle Marker", var(--font-zh);
+  text-align: start;
+  rotate: -1deg;
+}
+.pi-shelf-name > span {
+  font-size: calc(var(--n) * 1cqw);
+  line-height: 1.02;
+  -webkit-text-stroke: 0.035em currentColor;
+}
+.pi-shelf-name > small {
+  font-size: 6.4cqw;
+  line-height: 1.15;
+  opacity: 0.72;
+}
+.pi-shelf-pad > .pi-shelf-figure {
+  inset: auto -7% -5% auto;
+  width: 71%;
+  height: 71%;
+  filter: drop-shadow(0 2.4cqw 2.4cqw rgb(14 12 34 / 0.34));
+}
+.pi-shelf-tag {
+  position: absolute;
+  left: 5%;
+  top: 5%;
+  padding: 1cqw 4cqw;
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font-size: max(var(--text-xs), 4.6cqw);
+  font-weight: 800;
+  line-height: 1.5;
+  rotate: -7deg;
+}
+.pi-shelf-says {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-2);
+  min-height: calc(var(--text-sm) * var(--leading) * 2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  text-align: center;
+  animation: pi-shelf-says var(--dur-enter) var(--ease-out);
+}
+.pi-shelf-says > strong {
+  color: var(--color-text);
+  font-weight: 700;
+}
+@keyframes pi-shelf-says {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+/* a mouse has no swipe: arrows at the sides */
+.pi-shelf-arrow {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pi-shelf-arrow {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: var(--tap-crowded);
+    height: var(--tap-crowded);
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--color-surface);
+    color: var(--color-text);
+    translate: 0 -50%;
+    transition: background-color var(--dur-exit) var(--ease-out), scale var(--dur-exit) var(--ease-out);
+  }
+  .pi-shelf-arrow:hover:not(:disabled) {
+    background: var(--color-raised);
+  }
+  .pi-shelf-arrow:active:not(:disabled) {
+    scale: 0.94;
+  }
+  .pi-shelf-arrow:disabled {
+    opacity: 0.35;
+  }
+  .pi-shelf-arrow.is-prev {
+    left: var(--gutter);
+  }
+  .pi-shelf-arrow.is-next {
+    right: var(--gutter);
+  }
+}
+/* a phone on its side: the pads on the left (styles/landscape.css, .side-picture), the rest beside them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi-shelf {
+    --pad-w: min(33vw, 100dvh - 104px);
+  }
+  .pi-shelf-row > .pi-shelf-track {
+    width: 100%;
+  }
+  .pi-shelf-tabs {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-shelf-says {
+    animation: none;
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { MOODS } from "../../data/drama";
+import { MOODS } from "../../data/dramaKit";
 import type { DramaView } from "../../shared/protocol";
 
 /*
@@ -53,9 +53,17 @@ function voiceFor(lang: Lang): SpeechSynthesisVoice | null {
   return mine.sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 
-/** Say it now, cutting off whatever was being said (a line that comes late is no use), or after it (`queue`). */
-export function speak(text: string, lang: Lang, queue = false) {
+/** Whose words these are: a scene may be in one language only, whatever the screen's in (and a Chinese name in an English line is still an English line). */
+export function tongueOf(text: string, screen: Lang): Lang {
+  const han = text.match(/[㐀-鿿]/g)?.length ?? 0;
+  const latin = text.match(/[a-z]+/gi)?.length ?? 0;
+  return han > latin ? "zh" : latin > han ? "en" : screen;
+}
+
+/** Say it now, cutting off whatever was being said (a line that comes late is no use), or after it (`queue`). `screen`: the screen's language. */
+export function speak(text: string, screen: Lang, queue = false) {
   if (!canSpeak() || !text.trim()) return;
+  const lang = tongueOf(text, screen);
   try {
     const s = window.speechSynthesis;
     if (!queue) s.cancel();

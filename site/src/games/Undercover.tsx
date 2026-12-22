@@ -1,28 +1,45 @@
 import { AnimatePresence, motion } from "motion/react";
-import "./Undercover.css";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { pick, shuffle } from "../lib/random";
-import { ADULT_PAIRS, WORD_PAIRS, type WordPair } from "../data/undercover";
-import { defaultUc, maxSide, maxUc } from "../shared/engine/games/undercover";
-import { sfx } from "../lib/sfx";
-import { GameToy } from "./GameToy";
+import { BANKS, isWords, type Bank, type WordPair, type Words } from "../data/undercover";
+import { defaultUc, isPair, maxSide, maxUc } from "../shared/engine/games/undercover";
+import { haptic, sfx } from "../lib/sfx";
+import { confetti } from "../lib/confetti";
+import { reduced } from "../lib/motion";
+import { castOf, type Member } from "../party/undercover/cast";
+import { Choices, saysOf, wordsFor, WordsRow } from "../party/undercover/Choices";
+import type { StageEngine, Shot } from "../party/undercover/engine";
+import type { FaceName } from "../party/undercover/Face";
+import { HoldButton } from "../party/undercover/HoldButton";
+import type { Look } from "../party/undercover/Puppet";
+import { SecretCard } from "../party/undercover/SecretCard";
+import { ShareCase } from "../party/undercover/ShareCase";
+import { ucSfx } from "../party/undercover/sounds";
+import { Stage, type Light } from "../party/undercover/Stage";
+import { Stamp } from "../party/undercover/Stamp";
+import { useTruth } from "../party/undercover/useTruth";
+import { brief, CountIn, Name, Say, useFree, WordPairCards } from "../party/undercover/Words";
+import { NO_PAIR, WriteWords, type OwnPair } from "../party/undercover/WriteWords";
 import { GameShell, usePenalty } from "./GameShell";
-import { Stepper, Toggle } from "./Setup";
+import { GameToy } from "./GameToy";
 import { Resume, useKeepProgress } from "./Resume";
-import { Cloche } from "../components/Cloche";
-import { TimerArc } from "../components/TimerArc";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { Sheet } from "../ui/Sheet";
 import { UI } from "../i18n";
 
 type Role = "civilian" | "undercover" | "blank";
 type Seat = { player: Player; role: Role; alive: boolean };
-/** guess: the blank was voted out and has one try at the civilians' word */
-type Phase = "setup" | "deal" | "talk" | "vote" | "guess" | "reveal" | "end";
+/** 自己出题: whoever wrote the words judges: not in the game, and not at the table while it's on. `at`: their place there, for everyone's colours */
+type Judge = { player: Player; at: number };
+/** write: the judge is putting two words down; talk: one after another, then all together; guess: the blank was voted out and has one try at the civilians' word */
+type Phase = "setup" | "write" | "deal" | "talk" | "vote" | "reveal" | "guess" | "end";
 type Winner = "civilians" | "undercovers" | "blank";
 /** 换一组词 at most this many times a game, as online */
 const MAX_REDEALS = 3;
+/** the bulbs round the table: how long one speaker has, and the talk after it. Nothing happens when they're out. */
+const TALK_MS = 40_000;
+const OPEN_MS = 120_000;
 
 /**
  * The pairs this phone has dealt tonight (a night ends after 12 hours without a deal), kept on the
@@ -49,13 +66,13 @@ function keepTonight(used: string[]) {
 }
 
 /** A pair this phone hasn't dealt tonight; once every pair has been, the bank starts over. */
-function dealPair(adult: boolean): WordPair {
-  const bank = adult ? ADULT_PAIRS : WORD_PAIRS;
+function dealPair(from: Bank): WordPair {
+  const bank = BANKS[from];
   const keyOf = (p: WordPair) => `${p.a.zh}|${p.b.zh}`;
   const used = dealtTonight();
   const fresh = bank.filter((p) => !used.includes(keyOf(p)));
   const pair = pick(fresh.length ? fresh : bank);
-  // a bank dealt all the way through starts over; the other bank's memory stays
+  // a bank dealt all the way through starts over; the other banks' memory stays
   const mine = new Set(bank.map(keyOf));
   keepTonight([...(fresh.length ? used : used.filter((k) => !mine.has(k))), keyOf(pair)]);
   return pair;
@@ -66,8 +83,10 @@ type Kept = {
   /** the number of undercovers the host set by hand; null follows the table's size */
   undercovers: number | null;
   withBlank: boolean;
-  /** 成人档: the grown-ups' words (off whenever the game is opened fresh) */
+  /** where the words come from (everyday ones whenever the game is opened fresh); a game kept before 2026-12-22 only says whether it's 成人档 */
+  words?: Words;
   adult?: boolean;
+  judge?: Judge | null;
   phase: Phase;
   pair: WordPair | null;
   /** which of the pair's two words the undercover holds, decided at each deal, so the word itself gives nothing away */
@@ -75,104 +94,192 @@ type Kept = {
   seats: Seat[];
   dealIndex: number;
   round: number;
+  /** who speaks this round, in turn, and how far they have got; past the last one everyone talks */
+  order: string[];
+  turn: number;
+  /** 平票加赛: the tied players, who describe again and are the only ones to vote for */
+  tied: string[];
   eliminated: Seat | null;
   winner: Winner | null;
-  firstSpeaker: Player | null;
-  /** 平票加赛: the tied players describe again and the rest vote between them */
-  runoff?: boolean;
   /** the blank's last guess: right, wrong, or not yet made */
-  guessed?: boolean | null;
-  redeals?: number;
+  guessed: boolean | null;
+  redeals: number;
 };
 
 export function Undercover({ onBack }: { onBack: () => void }) {
   return (
-    <Resume<Kept> game="undercover" version={2}>
+    <Resume<Kept> game="undercover" version={3}>
       {(saved) => <UndercoverGame onBack={onBack} saved={saved} />}
     </Resume>
   );
 }
 
+/**
+ * A link can say which words the game opens with (/g/undercover?words=van, in a post about them);
+ * never the grown-ups'. The router has tidied the address by now, and there may have been names to
+ * write first: what the page was opened with is still known to the browser.
+ */
+function linked(): Words | null {
+  try {
+    const w = new URL(performance.getEntriesByType("navigation")[0].name).searchParams.get("words");
+    return isWords(w) && w !== "adult" ? w : null;
+  } catch {
+    return null;
+  }
+}
+
+const SIDE = { civilian: "civ", undercover: "uc", blank: "blank" } as const;
+/** a face for everyone who has nothing in particular to do, the same one for the same seat and moment */
+const IDLE: FaceName[] = ["calm", "think", "calm", "sly", "calm", "worry", "calm", "happy"];
+
 function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, ui, tr, lang } = useStore();
+  const { players, tr, lang, family } = useStore();
+  const zh = lang === "zh";
   const [chosen, setChosen] = useState<number | null>(saved?.undercovers ?? null);
   const [withBlank, setWithBlank] = useState(saved?.withBlank ?? false);
-  const [adult, setAdult] = useState(saved?.adult ?? false);
+  const [picked, setPicked] = useState<Words>(() => saved?.words ?? (saved?.adult ? "adult" : (linked() ?? "daily")));
+  const [judge, setJudge] = useState<Judge | null>(saved?.judge ?? null);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "setup");
   const [pair, setPair] = useState<WordPair | null>(saved?.pair ?? null);
   const [flip, setFlip] = useState(saved?.flip ?? false);
   const [seats, setSeats] = useState<Seat[]>(saved?.seats ?? []);
   const [dealIndex, setDealIndex] = useState(saved?.dealIndex ?? 0);
-  const [lidOpen, setLidOpen] = useState(false);
   const [round, setRound] = useState(saved?.round ?? 1);
-  const [timerOn, setTimerOn] = useState(false);
-  const [timerKey, setTimerKey] = useState(0);
+  const [order, setOrder] = useState<string[]>(saved?.order ?? []);
+  const [turn, setTurn] = useState(saved?.turn ?? 0);
+  const [tied, setTied] = useState<string[]>(saved?.tied ?? []);
   const [eliminated, setEliminated] = useState<Seat | null>(saved?.eliminated ?? null);
   const [winner, setWinner] = useState<Winner | null>(saved?.winner ?? null);
-  const [firstSpeaker, setFirstSpeaker] = useState<Player | null>(saved?.firstSpeaker ?? null);
-  const [runoff, setRunoff] = useState(saved?.runoff ?? false);
   const [guessed, setGuessed] = useState<boolean | null>(saved?.guessed ?? null);
-  const [guessLid, setGuessLid] = useState(false);
   const [redeals, setRedeals] = useState(saved?.redeals ?? 0);
-  // 忘了词: someone who has forgotten their word takes the phone, taps their own name and lifts the lid again
-  const [peekOpen, setPeekOpen] = useState(false);
-  const [peekId, setPeekId] = useState<string | null>(null);
-  const [peekLid, setPeekLid] = useState(false);
-  const closePeek = () => {
-    setPeekOpen(false);
-    setPeekId(null);
-    setPeekLid(false);
-  };
-  const penalty = usePenalty();
-  // kept from the deal to the end (a word half-read comes back with its lid closed again)
-  useKeepProgress<Kept>({ undercovers: chosen, withBlank, adult, phase, pair, flip, seats, dealIndex, round, eliminated, winner, firstSpeaker, runoff, guessed, redeals }, phase !== "setup" && phase !== "end");
+  // kept from the deal to the end (a word half-read comes back with its card face down again)
+  useKeepProgress<Kept>({ undercovers: chosen, withBlank, words: picked, judge, phase, pair, flip, seats, dealIndex, round, order, turn, tied, eliminated, winner, guessed, redeals }, phase !== "setup" && phase !== "write" && phase !== "end");
 
-  // the same table math as online: how many undercovers a table this size takes, and how many unless set by hand
-  const maxUndercovers = maxUc(players.length);
-  const undercovers = Math.min(chosen ?? defaultUc(players.length), maxUndercovers);
-  // the blank sits on the undercover's side, so it needs the room a side that size has online
-  const blankFits = undercovers + 1 <= maxSide(players.length);
-  const blankNeeds = 3 * (undercovers + 1) + 1;
+  /* ---- what only this screen knows, and a reload may forget ---- */
+  /** the word on the card has been seen; someone is looking at it now */
+  const [seen, setSeen] = useState(false);
+  const [peeking, setPeeking] = useState(false);
+  /** the table is spinning to find who starts */
+  const [choosing, setChoosing] = useState(false);
+  /** three, two, one, point */
+  const [count, setCount] = useState<number | null>(null);
+  const [suspect, setSuspect] = useState<string | null>(null);
+  /** 平票: picking everyone who tied */
+  const [tying, setTying] = useState<string[] | null>(null);
+  const [holding, setHolding] = useState(false);
+  const [poked, setPoked] = useState<{ id: string; face: FaceName } | null>(null);
+  // 忘词了: whoever forgot takes the phone, taps their own name and holds the card once more
+  const [peekOpen, setPeekOpen] = useState(false);
+  const [paid, setPaid] = useState(false);
+  /** 自己出题: who writes next (the first at the table until somebody else is picked), and what they've put down */
+  const [writer, setWriter] = useState<string | null>(saved?.judge?.player.id ?? null);
+  const [typed, setTyped] = useState<OwnPair>(NO_PAIR);
+  /** games played since this was opened: from the second on, nobody needs the rules under the heading */
+  const [games, setGames] = useState(0);
+  /** the game's toy, over from the home page's table, till the office's own pictures have come */
+  const [toy, setToy] = useState(!saved);
+  const penalty = usePenalty();
+  const engine = useRef<StageEngine | null>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLCanvasElement>(null);
+  const free = useFree(words);
+
+  const from = wordsFor(picked, players.length, family);
+  const writing = from === "own" ? (players.find((p) => p.id === writer) ?? players[0]) : null;
+  // the same table math as online: how many undercovers a table this size takes, and how many unless set
+  // by hand. A blank sits on their side of the table, so it takes the place of one; whoever writes the
+  // words isn't in the game
+  const inIt = players.length - (writing ? 1 : 0);
+  const blankFits = maxSide(inIt) >= 2;
+  const blankIn = withBlank && blankFits;
+  const maxUndercovers = blankIn ? Math.min(3, maxSide(inIt) - 1) : maxUc(inIt);
+  const undercovers = Math.min(chosen ?? defaultUc(inIt), maxUndercovers);
   const dealt = useRef(-1);
-  const revealed = useRef(-1);
+  const moved = useRef("");
+
+  const inGame = phase !== "setup" && phase !== "write" && seats.length > 0;
+  const table = inGame ? seats.map((s) => s.player) : [...players];
+  // (the judge keeps their place in the row, and so everyone keeps their colour)
+  if (inGame && judge) table.splice(judge.at, 0, judge.player);
+  const cast = useMemo(() => castOf(table), [table.map((p) => `${p.id}:${p.name}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the judge has the phone, not a seat, till the photo at the end
+  const away = inGame && phase !== "end" ? judge?.player.id : undefined;
+  const onStage = useMemo(() => (away ? cast.filter((m) => m.id !== away) : cast), [cast, away]);
+  const who = useCallback((id: string | undefined | null): Member | undefined => cast.find((m) => m.id === id), [cast]);
+  const seatOf = (id: string | null | undefined) => seats.find((s) => s.player.id === id);
+  const alive = useMemo(() => seats.filter((s) => s.alive), [seats]);
+
+  // everyone jumps up onto the table as the game opens
+  useEffect(() => {
+    if (!saved) engine.current?.enter();
+    // once, as it opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 换一组词 keeps its count; a fresh game starts it again
   const start = (redeal = false) => {
+    if (writing && !isPair(typed)) return;
     setRedeals(redeal ? (r) => r + 1 : 0);
-    const p = dealPair(adult);
-    const order = shuffle(players);
-    const uc = undercovers;
+    // 自己出题: the writer said which word is whose
+    const own = writing && { a: { zh: typed.civ.trim(), en: typed.civ.trim() }, b: { zh: typed.uc.trim(), en: typed.uc.trim() } };
+    const p = own || dealPair(from === "own" ? "daily" : from);
+    const dealtIn = players.filter((pl) => pl.id !== writing?.id);
+    const order = shuffle(dealtIn);
     const roles: Role[] = [];
-    for (let i = 0; i < players.length; i++) roles.push(i < uc ? "undercover" : i === uc && withBlank && blankFits ? "blank" : "civilian");
+    for (let i = 0; i < dealtIn.length; i++) roles.push(i < undercovers ? "undercover" : i === undercovers && blankIn ? "blank" : "civilian");
     const byId = new Map(order.map((pl, i) => [pl.id, roles[i]]));
     setPair(p);
+    setJudge(writing ? { player: writing, at: players.indexOf(writing) } : null);
     // heads or tails for which word is the undercover's: with it always the pair's second word, a
     // regular would know their side from the word alone
-    setFlip(Math.random() < 0.5);
-    setSeats(players.map((pl) => ({ player: pl, role: byId.get(pl.id)!, alive: true })));
+    setFlip(!own && Math.random() < 0.5);
+    setSeats(dealtIn.map((pl) => ({ player: pl, role: byId.get(pl.id)!, alive: true })));
     dealt.current = -1;
-    revealed.current = -1;
+    moved.current = "";
     setDealIndex(0);
-    setLidOpen(false);
+    setSeen(false);
+    setPeeking(false);
     setRound(1);
+    setOrder([]);
+    setTurn(0);
+    setTied([]);
     setWinner(null);
     setEliminated(null);
-    setRunoff(false);
     setGuessed(null);
-    setGuessLid(false);
+    setSuspect(null);
+    setTying(null);
+    setPaid(false);
     setPhase("deal");
+    sfx.shuffle();
   };
 
-  const alive = useMemo(() => seats.filter((s) => s.alive), [seats]);
-
-  const startTalk = () => {
+  /** A round of describing: from someone the table picks, round to the last of them. */
+  const startTalk = (still: Seat[]) => {
     // anyone may open the round but the blank, who has no word to start from (the Undercover app's rule)
-    const still = seats.filter((s) => s.alive);
     const can = still.filter((s) => s.role !== "blank");
-    setFirstSpeaker(pick(can.length ? can : still).player);
-    setTimerOn(false);
-    setTimerKey((k) => k + 1);
+    const first = still.indexOf(pick(can.length ? can : still));
+    const ids = [...still.slice(first), ...still.slice(0, first)].map((s) => s.player.id);
+    setOrder(ids);
+    setTurn(0);
+    setSuspect(null);
+    setTying(null);
+    setChoosing(true);
     setPhase("talk");
+  };
+  // the table spins for whoever starts; it stops on who that is
+  useEffect(() => {
+    if (!choosing || !order.length) return;
+    const e = engine.current;
+    e?.whirl(order[0], 2, 2500);
+    // if the stage never says it has stopped (a phone asleep), the game still goes on
+    const t = window.setTimeout(() => setChoosing(false), 4200);
+    return () => window.clearTimeout(t);
+  }, [choosing, order]);
+  const whirled = () => {
+    if (!choosing) return;
+    setChoosing(false);
+    ucSfx.chosen();
+    haptic([10, 40, 18]);
   };
 
   // the blank plays on the undercover's side, as at an online table: civilians win only once the
@@ -185,407 +292,655 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     else if (side >= civ) setWinner("undercovers");
   };
 
-  const eliminate = (p: Player) => {
-    const next = seats.map((s) => (s.player.id === p.id ? { ...s, alive: false } : s));
-    const out = next.find((s) => s.player.id === p.id)!;
+  const eliminate = (id: string) => {
+    if (phase !== "vote") return;
+    const next = seats.map((s) => (s.player.id === id ? { ...s, alive: false } : s));
+    const out = next.find((s) => s.player.id === id)!;
+    ucSfx.cuffs();
     setSeats(next);
     setEliminated(out);
-    setRunoff(false);
+    setTied([]);
+    setSuspect(null);
+    setTying(null);
+    setHolding(false);
     setGuessed(null);
-    setGuessLid(false);
-    sfx.reveal();
-    // the blank's one last chance before the game goes on: guess the civilians' word
-    if (out.role === "blank") {
-      setPhase("guess");
-      return;
-    }
-    decide(next);
+    // a blank has one last chance before anything is decided: guess the civilians' word
+    if (out.role !== "blank") decide(next);
     setPhase("reveal");
   };
 
-  // the blank says a guess out loud, lifts the lid alone and says how it went (the end shows both words, so nobody can fib)
+  // the blank says a guess out loud, holds the card alone and says how it went (the end shows both words, so nobody can fib)
   const guessDone = (right: boolean) => {
     if (phase !== "guess") return;
     setGuessed(right);
-    if (right) setWinner("blank");
-    else decide(seats);
-    if (right) sfx.win();
+    setSeen(false);
+    if (right) {
+      setWinner("blank");
+      sfx.win();
+    } else {
+      decide(seats);
+      ucSfx.oops();
+    }
     setPhase("reveal");
   };
 
   // a tie, as at an online table: first a run-off (the tied describe again, the rest vote between
   // them); a second tie and nobody is out, and the next round starts with a new first speaker
-  const tie = () => {
-    if (!runoff) {
-      setRunoff(true);
-      setTimerOn(false);
-      setTimerKey((k) => k + 1);
-      setPhase("talk");
-      return;
-    }
-    setRunoff(false);
+  const runoff = (ids: string[]) => {
+    setTied(ids);
+    startTalk(alive.filter((s) => ids.includes(s.player.id)));
+  };
+  const nobody = () => {
+    setTied([]);
     setRound((r) => r + 1);
-    startTalk();
+    startTalk(alive);
   };
 
   const afterReveal = () => {
     // once per reveal: a double tap must not skip a round
-    if (revealed.current === round) return;
-    revealed.current = round;
+    const key = `${round}:${eliminated?.player.id}:${guessed}`;
+    if (moved.current === key) return;
+    moved.current = key;
+    if (eliminated?.role === "blank" && guessed === null) {
+      setSeen(false);
+      setPhase("guess");
+      return;
+    }
     if (winner) {
       setPhase("end");
-      sfx.win();
-      // a blank who guessed the word wins alone: everyone else loses, the undercovers too
-      const lost = (s: Seat) => (winner === "civilians" ? s.role !== "civilian" : winner === "blank" ? s.role !== "blank" : s.role === "civilian");
-      const losers = seats.filter(lost).map((s) => s.player.name);
-      const note =
-        winner === "civilians"
-          ? lang === "zh"
-            ? "卧底被揪出来了"
-            : "The undercover got caught"
-          : winner === "blank"
-            ? lang === "zh"
-              ? "白板猜中了平民的词"
-              : "The blank guessed the civilians' word"
-            : lang === "zh"
-              ? "卧底赢了"
-              : "The undercover wins";
-      penalty.show({ who: losers, kind: "sip", note });
-    } else {
-      setRound((r) => r + 1);
-      startTalk();
+      return;
     }
+    ucSfx.cage();
+    setRound((r) => r + 1);
+    startTalk(alive);
   };
+
+  const custom = usePenaltyText().isCustom;
+  // a blank who guessed the word wins alone: everyone else loses, the undercovers too
+  const lost = (s: Seat) => (winner === "civilians" ? s.role !== "civilian" : winner === "blank" ? s.role !== "blank" : s.role === "civilian");
+  const pay = () => {
+    const note =
+      winner === "civilians" ? (zh ? "卧底被揪出来了" : "The undercover got caught") : winner === "blank" ? (zh ? "白板猜中了平民的词" : "The blank guessed the civilians' word") : zh ? "卧底赢了" : "The undercover wins";
+    penalty.show({ who: seats.filter(lost).map((s) => s.player.name), kind: "sip", note }, () => setPaid(true));
+  };
+  // somebody else writes: what the last one had begun is nobody else's to see
+  const letWrite = (id: string) => {
+    if (id !== writing?.id) setTyped(NO_PAIR);
+    setWriter(id);
+  };
+  // the next game: with people's own words, whoever is next round the table writes them
+  const again = () => {
+    if (judge) {
+      const at = players.findIndex((p) => p.id === judge.player.id);
+      setWriter(players[(at + 1) % players.length]?.id ?? null);
+    }
+    setTyped(NO_PAIR);
+    setJudge(null);
+    setPhase("setup");
+  };
+  // case closed: paper everywhere
+  useEffect(() => {
+    if (phase !== "end") return;
+    setGames((n) => n + 1);
+    const t = window.setTimeout(() => {
+      sfx.win();
+      haptic([20, 40, 60]);
+      if (!reduced()) {
+        confetti(paper.current, { x: 0.12, y: 0.62, angle: -62, spread: 50, count: 90 });
+        confetti(paper.current, { x: 0.88, y: 0.62, angle: -118, spread: 50, count: 90 });
+      }
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [phase]);
 
   // the pair's two words, as dealt this game
   const civWord = pair ? (flip ? pair.b : pair.a) : null;
   const ucWord = pair ? (flip ? pair.a : pair.b) : null;
-  const wordOf = (s: Seat) => (s.role === "undercover" ? ucWord! : civWord!);
-  const word = (s: Seat) => (s.role === "blank" ? (lang === "zh" ? "白板：你没有词，靠听" : "Blank: no word. Listen and bluff.") : tr(wordOf(s)));
-
-  const roleName = (r: Role) => (r === "civilian" ? (lang === "zh" ? "平民" : "Civilian") : r === "undercover" ? (lang === "zh" ? "卧底" : "Undercover") : lang === "zh" ? "白板" : "Blank");
-  const custom = usePenaltyText().isCustom;
+  const cardOf = (s: Seat) => {
+    if (s.role === "blank") return { title: zh ? "你是白板" : "You're the blank", word: zh ? "没有词" : "No word", second: null, note: zh ? "听别人说，跟着演" : "Listen, and play along" };
+    const w = s.role === "undercover" ? ucWord! : civWord!;
+    return { title: zh ? "你的词" : "Your word", word: tr(w), second: zh ? w.en : w.zh, note: null };
+  };
+  const roleName = (r: Role) => (r === "civilian" ? (zh ? "平民" : "Civilian") : r === "undercover" ? (zh ? "卧底" : "Undercover") : zh ? "白板" : "Blank");
 
   const gotIt = () => {
     // once per player: a quick double tap on this button must not skip the next player's word
     if (dealt.current === dealIndex) return;
     dealt.current = dealIndex;
-    setLidOpen(false);
-    if (dealIndex + 1 >= seats.length) startTalk();
-    else setDealIndex(dealIndex + 1);
+    setSeen(false);
+    setPeeking(false);
+    if (dealIndex + 1 >= seats.length) startTalk(seats);
+    else {
+      setDealIndex(dealIndex + 1);
+      sfx.whoosh(0.3);
+    }
   };
 
-  // tonight's people under the top bar: who holds the phone or speaks first, and who is out (the
-  // last game's seats linger until the next deal, so nobody is out at the setup)
-  const roster = {
-    turn: phase === "deal" ? seats[dealIndex]?.player.id : phase === "talk" ? firstSpeaker?.id : undefined,
-    out: phase === "setup" ? [] : seats.filter((s) => !s.alive).map((s) => s.player.id),
+  /* ---- three, two, one, point ---- */
+  const countIn = () => {
+    setCount(3);
+    ucSfx.count(3);
+    haptic(20);
   };
-  const status = phase === "talk" || phase === "vote" || phase === "guess" || phase === "reveal" ? ({ kind: "round", current: round } as const) : undefined;
+  useEffect(() => {
+    if (count === null) return;
+    const t = window.setTimeout(
+      () => {
+        if (count > 0) {
+          setCount(count - 1);
+          ucSfx.count(count - 1);
+          haptic(count === 1 ? [30, 20, 50] : 20);
+        } else {
+          setCount(null);
+          setPhase("vote");
+        }
+      },
+      count > 0 ? 720 : 800,
+    );
+    return () => window.clearTimeout(t);
+  }, [count]);
+  const skipCount = () => {
+    setCount(null);
+    setPhase("vote");
+  };
 
+  /* ---- the talk: whose turn it is, and what a push of the table does ---- */
+  const speaker = phase === "talk" && !choosing ? order[turn] : undefined;
+  const open = phase === "talk" && !choosing && turn >= order.length;
+  const clock = useMemo(() => (speaker ? { from: Date.now(), ms: TALK_MS } : open ? { from: Date.now(), ms: OPEN_MS } : null), [speaker, open]);
+  const toSpeaker = (k: number) => {
+    setTurn(Math.max(0, Math.min(order.length, k)));
+    sfx.whoosh(0.28);
+  };
+  const front = useRef<string | undefined>(undefined);
+  front.current = speaker;
+  const onFront = (id: string, still: boolean) => {
+    // 自己出题: whoever the table is turned to writes
+    if (phase === "setup" && writing) return void (still && letWrite(id));
+    if (phase !== "talk" || !front.current || id === front.current) return;
+    const at = order.indexOf(id);
+    if (at >= 0) return setTurn(at);
+    if (!still) return;
+    // pushed onto an empty seat or somebody behind bars: on to the next one that way
+    const ids = seats.map((s) => s.player.id);
+    const a = ids.indexOf(front.current);
+    const b = ids.indexOf(id);
+    const way = (b - a + ids.length) % ids.length <= ids.length / 2 ? 1 : -1;
+    setTurn((t) => (t + way + order.length) % order.length);
+  };
+  useEffect(() => {
+    engine.current?.glance(open || phase === "setup");
+  }, [open, phase]);
+
+  /* ---- a poke ---- */
+  const poke = (id: string) => {
+    engine.current?.hop(id);
+    ucSfx.squeak(cast.findIndex((m) => m.id === id));
+    haptic(8);
+    setPoked({ id, face: pick(["happy", "shock", "sly", "dizzy"] as FaceName[]) });
+  };
+  useEffect(() => {
+    if (!poked) return;
+    const t = window.setTimeout(() => setPoked(null), 900);
+    return () => window.clearTimeout(t);
+  }, [poked]);
+
+  const tap = (id: string) => {
+    if (phase === "vote") {
+      const s = seatOf(id);
+      if (!s?.alive || (tied.length && !tied.includes(id))) return;
+      haptic(10);
+      if (tying) {
+        sfx.pop();
+        setTying(tying.includes(id) ? tying.filter((x) => x !== id) : [...tying, id]);
+      } else {
+        sfx.vote(alive.findIndex((x) => x.player.id === id));
+        setSuspect(suspect === id ? null : id);
+      }
+      return;
+    }
+    if (choosing) return;
+    if (phase === "setup" && writing) letWrite(id);
+    poke(id);
+  };
+
+  /* ---- the truth ---- */
+  const outId = eliminated?.player.id ?? null;
+  const truth = useTruth(phase === "reveal" && guessed === null && outId ? `${round}:${outId}` : null, eliminated ? SIDE[eliminated.role] : null, engine, { played: !!saved && saved.phase === "reveal" });
+  const dark = phase === "reveal" && guessed === null && truth.act === "dark";
+
+  /* ================================================================ the picture */
+  const looks: Record<string, Look> = {};
+  let shot: Shot = { kind: "ring" };
+  let light: Light = "on";
+  let watch: string | null = null;
+  const turnSeat = seats[dealIndex];
+  seats.forEach((s) => {
+    if (inGame && !s.alive && s.player.id !== (phase === "reveal" || phase === "guess" ? outId : null)) looks[s.player.id] = { out: true, face: "dizzy", pose: "slump", role: phase === "end" ? SIDE[s.role] : null };
+  });
+  const each = (f: (id: string, i: number, s: Seat) => Look) => seats.forEach((s, i) => s.alive && (looks[s.player.id] = f(s.player.id, i, s)));
+  if (phase === "setup") {
+    if (writing) shot = { kind: "ring", front: writing.id };
+    players.forEach((p, i) => (looks[p.id] = { face: IDLE[(i * 3) % IDLE.length] === "worry" ? "calm" : IDLE[(i * 3) % IDLE.length], role: p.id === writing?.id ? "judge" : null }));
+  } else if (phase === "write" && writing) {
+    shot = { kind: "close", id: writing.id };
+    watch = writing.id;
+    // the others look away: the words are being written
+    players.forEach((p) => (looks[p.id] = p.id === writing.id ? { role: "judge", face: isPair(typed) ? "sly" : "think", nameless: true } : { face: "calm", pose: "cover", nameless: true }));
+  } else if (phase === "deal" && turnSeat) {
+    const id = turnSeat.player.id;
+    shot = { kind: "close", id };
+    light = peeking ? "low" : "on";
+    watch = id;
+    // the others look away while a word is showing
+    each((x) => (x === id ? { face: peeking ? "think" : seen ? "happy" : "calm", pose: peeking ? "shy" : "rest", nameless: true } : { face: "calm", pose: peeking ? "cover" : "rest", nameless: true }));
+  } else if (phase === "talk") {
+    shot = { kind: "ring", front: speaker ?? null, centre: speaker ?? null };
+    watch = speaker ?? null;
+    each((x, i) => (x === speaker ? { face: "talk", pose: "talk" } : { face: choosing ? "shock" : IDLE[(i + turn + round) % IDLE.length], pose: "rest" }));
+  } else if (phase === "vote") {
+    const ids = alive.filter((s) => !tied.length || tied.includes(s.player.id)).map((s) => s.player.id);
+    shot = { kind: "line", ids, pick: tying ? null : suspect, head: tying ? 24 : 0 };
+    watch = suspect;
+    each((x, i) =>
+      tying
+        ? { face: tying.includes(x) ? "worry" : "calm", badge: tying.includes(x) ? { text: zh ? "平票" : "Tied", tone: "doubt" } : null }
+        : x === suspect
+          ? { face: holding ? "shock" : "worry", pose: holding ? "cheer" : "shy" }
+          : { face: suspect ? "calm" : IDLE[(i * 5 + round) % IDLE.length] },
+    );
+  } else if ((phase === "reveal" || phase === "guess") && eliminated && outId) {
+    shot = { kind: "close", id: outId };
+    watch = outId;
+    const side = SIDE[eliminated.role];
+    light = dark ? "off" : guessed === true ? "party" : phase === "guess" ? "low" : side === "uc" ? "siren" : side === "civ" ? "cold" : "on";
+    each(() => ({ nameless: true, ...(dark || side === "civ" ? { face: "shock" } : guessed === true ? { face: "worry" } : { face: "happy", pose: truth.act === "told" ? "cheer" : "rest" }) }));
+    looks[outId] = dark ? { face: "shock" } : { role: side, face: side === "uc" ? "sly" : "cry", pose: guessed === true || side === "uc" ? "cheer" : side === "civ" ? "slump" : "rest", nameless: phase === "guess" };
+    for (const id of Object.keys(looks)) if (id !== outId) looks[id] = { ...looks[id], nameless: true };
+  } else if (phase === "end") {
+    // the photo for the file: everyone in a row, their side under their name
+    shot = { kind: "line", ids: cast.map((x) => x.id), label: 46 };
+    light = "party";
+    seats.forEach((s) => {
+      const bad = lost(s);
+      looks[s.player.id] = { role: SIDE[s.role], face: bad ? "cry" : s.role === "undercover" ? "sly" : "happy", pose: bad ? "slump" : "cheer", tag: s.role === "civilian" ? null : roleName(s.role), tone: SIDE[s.role] };
+    });
+    if (judge) looks[judge.player.id] = { role: "judge", face: "happy", tag: zh ? "法官" : "Judge", tone: "judge" };
+  }
+  if (poked && looks[poked.id] && !looks[poked.id].out) looks[poked.id] = { ...looks[poked.id], face: poked.face };
+
+  /* ================================================================ the words and the buttons */
+  const left = alive.filter((s) => s.role !== "civilian").length;
+  const m = (id: string | null | undefined) => {
+    const x = who(id);
+    return x ? <Name who={x} /> : null;
+  };
+  const next = order[turn + 1];
+  const forgot = (
+    <button type="button" className="uc-quiet" onClick={() => setPeekOpen(true)}>
+      {zh ? "忘了自己的词？" : "Forgot your word?"}
+    </button>
+  );
+  const say = (() => {
+    if (phase === "setup") {
+      const row = games > 0 && <WordsRow now={from} people={players.length} family={family} zh={zh} onPick={setPicked} />;
+      if (writing)
+        return (
+          <Say k={`setup-own-${writing.id}`} head={zh ? <>这局 {m(writing.id)} 出题</> : <>{m(writing.id)} writes the words</>} sub={row ? (zh ? "点谁就换谁" : "Tap someone else to swap") : zh ? "写完当法官，这局不玩。点谁就换谁。" : "They judge and sit this one out. Tap someone else to swap."}>
+            {row}
+          </Say>
+        );
+      return (
+        <Say k="setup" head={zh ? "你们当中，混进了卧底" : "Someone here is undercover"} sub={row ? undefined : zh ? "大家的词都一样，只有卧底的差一点点。" : "Everyone gets the same word. The undercover's is a little off."}>
+          {row}
+        </Say>
+      );
+    }
+    if (phase === "write" && writing)
+      return (
+        <Say k="write" over={zh ? "别让人看见" : "Don't let anyone look"} head={zh ? <>{m(writing.id)}，写两个像又不一样的词</> : <>{m(writing.id)}, write two similar words</>}>
+          <WriteWords value={typed} onChange={setTyped} onDone={() => start(!!judge)} lang={lang} />
+        </Say>
+      );
+    if (phase === "deal" && turnSeat) {
+      const c = cardOf(turnSeat);
+      const w = who(turnSeat.player.id)!;
+      return (
+        // a fresh pair (换一组词) is a fresh card
+        <Say k={`deal-${redeals}-${dealIndex}`} over={
+            seen && turnSeat.role !== "blank" && judge ? (
+              <button
+                type="button"
+                className="uc-quiet"
+                onClick={() => {
+                  // (after a reload in the middle of the deal, the words are only in the pair itself)
+                  if (!isPair(typed) && pair) setTyped({ civ: pair.a.zh, uc: pair.b.zh });
+                  setPhase("write");
+                }}
+              >
+                {zh ? <>不认识这个词？让 {brief(judge.player.name)} 换</> : <>Don't know it? Back to {brief(judge.player.name)}</>}
+              </button>
+            ) : seen && turnSeat.role !== "blank" && redeals < MAX_REDEALS ? (
+              <button type="button" className="uc-quiet" onClick={() => start(true)}>
+                {zh ? "不认识这个词？换一组" : "Don't know it? New pair"}
+              </button>
+            ) : redeals > 0 && dealIndex === 0 && !seen ? (
+              zh ? (
+                "换了一组新词，从头再看一次"
+              ) : (
+                "A fresh pair: everyone looks again"
+              )
+            ) : (
+              `${dealIndex + 1} / ${seats.length}`
+            )
+          } head={zh ? <>手机交给 {m(turnSeat.player.id)}</> : <>Pass the phone to {m(turnSeat.player.id)}</>}>
+          <SecretCard lang={lang} {...c} color={w.color} seen={seen} onOpen={setPeeking} onSeen={() => setSeen(true)} label={turnSeat.player.name} />
+        </Say>
+      );
+    }
+    if (phase === "talk" && choosing) return <Say k={`choose-${round}`} over={tied.length ? (zh ? "平票加赛" : "Tie run-off") : undefined} head={zh ? "从谁开始？" : "Who goes first?"} sub={tied.length ? (zh ? "平票的几位各再说一句，其他人听" : "The tied players say one more line each; everyone else listens") : zh ? "转盘说了算" : "The table decides"} />;
+    if (phase === "talk" && speaker)
+      return (
+        <Say
+          k={`talk-${round}-${turn}`}
+          over={
+            <>
+              <span>{tied.length ? (zh ? "平票加赛，再说一句" : "Run-off: one more line") : `${turn + 1} / ${order.length}`}</span>
+              {forgot}
+            </>
+          }
+          head={zh ? <>{m(speaker)}，用一句话描述你的词</> : <>{m(speaker)}, describe your word in one sentence</>}
+          sub={turn === 0 && round === 1 ? (zh ? "不能说出词里的字。太准会暴露，太虚像卧底。" : "Don't say the word itself. Too exact gives it away, too vague looks undercover.") : undefined}
+        />
+      );
+    if (phase === "talk") return <Say k={`open-${round}`} over={forgot} head={zh ? "都说完了，谁最可疑？" : "That's everyone. Who sounds off?"} sub={zh ? "随便聊，差不多了就一起指" : "Talk it over, then point together"} />;
+    if (phase === "vote" && tying) return <Say k="tying" head={zh ? "谁和谁平票？" : "Who's tied?"} sub={zh ? "把票数一样多的都点上" : "Tap everyone with the same number of fingers"} />;
+    if (phase === "vote" && suspect) return <Say k={`suspect-${suspect}`} head={zh ? <>逮捕 {m(suspect)}？</> : <>Arrest {m(suspect)}?</>} sub={zh ? "按住下面的按钮，松手就算了" : "Hold the button; let go and nothing happens"} />;
+    if (phase === "vote")
+      return (
+        <Say
+          k="vote"
+          over={tied.length ? (zh ? "加赛：平票的人不投，又平了就没人出局" : "Run-off: the tied don't vote. Tied again, and nobody goes") : undefined}
+          head={zh ? "谁被指得最多？" : "Who has the most fingers on them?"}
+          sub={zh ? "点一下" : "Tap them"}
+        />
+      );
+    if (phase === "reveal" && dark) return <Say k="dark" head={zh ? <>{m(outId)} 的真实身份是…</> : <>{m(outId)} is really…</>} />;
+    if (phase === "reveal" && eliminated && guessed !== null)
+      return (
+        <Say
+          k={`guessed-${guessed}`}
+          head={guessed ? (zh ? <>猜中了！{m(outId)} 一个人赢</> : <>Got it! {m(outId)} wins alone</>) : zh ? "没猜中，游戏接着玩" : "Wrong. The game goes on"}
+          sub={guessed ? undefined : winner ? undefined : zh ? `还剩 ${alive.length} 人，里面藏着 ${left} 个` : `${alive.length} left, ${left} of them hiding`}
+        />
+      );
+    if (phase === "reveal" && eliminated) {
+      const side = SIDE[eliminated.role];
+      return (
+        <Say
+          k={`out-${round}-${outId}`}
+          head={<Stamp side={side}>{roleName(eliminated.role)}</Stamp>}
+          sub={
+            truth.act !== "told"
+              ? "\u00a0"
+              : side === "blank"
+                ? zh
+                  ? "还有最后一搏：猜中平民的词，就一个人赢"
+                  : "One last shot: guess the civilians' word and win alone"
+                : winner === "civilians"
+                  ? zh
+                    ? "一个不剩，全抓到了"
+                    : "That's all of them"
+                  : winner === "undercovers"
+                    ? zh
+                      ? "平民不够多了，卧底赢了"
+                      : "Too few civilians left: the undercover side wins"
+                    : side === "uc"
+                      ? zh
+                        ? `抓到了！剩下 ${alive.length} 人里还藏着 ${left} 个`
+                        : `Got one! ${left} more hiding among the ${alive.length} left`
+                      : zh
+                        ? `抓错人了。剩下 ${alive.length} 人里还藏着 ${left} 个`
+                        : `The wrong one. ${left} still hiding among the ${alive.length} left`
+          }
+        />
+      );
+    }
+    if (phase === "guess" && civWord && outId)
+      return (
+        <Say k="guess" head={zh ? <>{m(outId)}，大声说出平民的词</> : <>{m(outId)}, guess the word out loud</>} sub={zh ? "说完了自己按住看答案，别人别看" : "Then hold the card to check. Everyone else, look away"}>
+          <SecretCard lang={lang} title={zh ? "平民的词" : "The civilians' word"} word={tr(civWord)} second={zh ? civWord.en : civWord.zh} color={who(outId)!.color} seen={seen} onOpen={setPeeking} onSeen={() => setSeen(true)} label={eliminated!.player.name} hint={zh ? "按住看答案" : "Hold to check"} />
+        </Say>
+      );
+    if (phase === "end" && civWord && ucWord)
+      return (
+        <Say k="end" head={winner === "civilians" ? (zh ? "结案：平民赢了" : "Case closed: civilians win") : winner === "blank" ? (zh ? "结案：白板一个人赢了" : "Case closed: the blank wins alone") : zh ? "结案：卧底赢了" : "Case closed: undercovers win"}>
+          <WordPairCards civ={civWord} uc={ucWord} lang={lang} delay={0.35} />
+          <ShareCase
+            make={() => ({
+              lang,
+              winner: winner === "civilians" ? "civ" : winner === "blank" ? "blank" : "uc",
+              civ: civWord,
+              uc: ucWord,
+              people: cast.map((x) => {
+                const s = seatOf(x.id);
+                return s ? { who: x, role: SIDE[s.role], lost: lost(s) } : { who: x, role: "judge", lost: false };
+              }),
+            })}
+          />
+        </Say>
+      );
+    return null;
+  })();
+
+  const big = "btn btn-primary btn-lg";
+  const quiet = "btn btn-ghost btn-lg";
   // each moment's button, at the bottom by the thumb
   const actions =
-    phase === "setup" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => start()}>
-        {lang === "zh" ? "发词" : "Deal the words"}
+    phase === "setup" && writing ? (
+      <button
+        type="button"
+        className={big}
+        onClick={() => {
+          setPhase("write");
+          sfx.pop();
+        }}
+      >
+        {zh ? "去写词" : "Write the words"}
       </button>
-    ) : phase === "deal" && lidOpen ? (
-      // shows a moment after the lid lifts, so the word is read before the phone moves on
-      <motion.button key={dealIndex} type="button" className="btn btn-primary btn-lg" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} onClick={gotIt}>
-        {ui("gotIt")}
-      </motion.button>
+    ) : phase === "setup" ? (
+      <button type="button" className={big} onClick={() => start()}>
+        {zh ? "发词" : "Deal the words"}
+      </button>
+    ) : phase === "write" ? (
+      <>
+        {/* (asked for another pair half way through the deal, there may be nothing wrong with this one) */}
+        <button type="button" className={`${quiet} uc-narrow`} onClick={() => setPhase(judge ? "deal" : "setup")}>
+          {judge ? (zh ? "不换了" : "Keep these") : zh ? "换人写" : "Not me"}
+        </button>
+        <button type="button" className={big} disabled={!isPair(typed)} onClick={() => start(!!judge)}>
+          {zh ? "发词" : "Deal the words"}
+        </button>
+      </>
+    ) : phase === "deal" ? (
+        <button type="button" className={big} disabled={!seen} onClick={gotIt}>
+          {!seen ? (zh ? "先按住卡片看词" : "Hold the card first") : dealIndex + 1 >= seats.length ? (judge ? (zh ? `记住了，还给 ${brief(judge.player.name)}` : `Got it, back to ${brief(judge.player.name)}`) : zh ? "记住了，开始" : "Got it, start") : zh ? `记住了，传给 ${brief(seats[dealIndex + 1]?.player.name)}` : `Got it, pass to ${brief(seats[dealIndex + 1]?.player.name)}`}
+        </button>
+    ) : phase === "talk" && choosing ? (
+      <button type="button" className={quiet} onClick={() => engine.current?.finish()}>
+        {zh ? "别转了" : "Stop there"}
+      </button>
+    ) : phase === "talk" && speaker ? (
+      <>
+        {next && (
+          <button type="button" className={quiet} onClick={() => toSpeaker(order.length)}>
+            {zh ? "都说完了" : "All done"}
+          </button>
+        )}
+        <button type="button" className={big} onClick={() => toSpeaker(turn + 1)}>
+          {next ? (zh ? `下一个：${brief(who(next)?.name)}` : `Next: ${brief(who(next)?.name)}`) : zh ? "说完了" : "Done"}
+        </button>
+      </>
     ) : phase === "talk" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase("vote")}>
-        {lang === "zh" ? "投票" : "Vote"}
+      <button type="button" className={big} onClick={countIn} disabled={count !== null}>
+        {zh ? "三二一，一起指" : "Three, two, one, point"}
       </button>
+    ) : phase === "vote" && tying ? (
+      <>
+        <button type="button" className={quiet} onClick={() => setTying(null)}>
+          {zh ? "取消" : "Cancel"}
+        </button>
+        <button type="button" className={big} disabled={tying.length < 2} onClick={() => runoff(tying)}>
+          {zh ? "加赛一轮" : "Run-off"}
+        </button>
+      </>
+    ) : phase === "vote" && suspect ? (
+      <>
+        <button type="button" className={`${quiet} uc-narrow`} onClick={() => setSuspect(null)}>
+          {zh ? "换人" : "Not them"}
+        </button>
+        <HoldButton key={suspect} again={zh ? "再点一次确认" : "Tap again to confirm"} onDone={() => eliminate(suspect)} onHold={setHolding}>
+          {zh ? "按住逮捕" : "Hold to arrest"}
+        </HoldButton>
+      </>
     ) : phase === "vote" ? (
       // the main move is a tap on a player above; these two are for a table that can't agree
       <>
-        <button type="button" className="btn btn-ghost btn-lg" onClick={() => setPhase("talk")}>
-          {lang === "zh" ? "再聊一会儿" : "Talk more"}
+        <button
+          type="button"
+          className={quiet}
+          onClick={() => {
+            setTurn(order.length);
+            setPhase("talk");
+          }}
+        >
+          {zh ? "再聊聊" : "Talk more"}
         </button>
-        <button type="button" className="btn btn-ghost btn-lg" onClick={tie}>
-          {runoff ? (lang === "zh" ? "又平了" : "Tied again") : lang === "zh" ? "平票，加赛" : "Tie: run-off"}
+        <button type="button" className={quiet} onClick={() => (tied.length ? nobody() : setTying([]))}>
+          {tied.length ? (zh ? "又平了" : "Tied again") : zh ? "平票了" : "It's a tie"}
         </button>
       </>
-    ) : phase === "guess" && guessLid ? (
+    ) : phase === "guess" ? (
       <>
-        <button type="button" className="btn btn-ghost btn-lg" onClick={() => guessDone(false)}>
-          {lang === "zh" ? "没猜中" : "Wrong"}
+        <button type="button" className={quiet} disabled={!seen} onClick={() => guessDone(false)}>
+          {zh ? "没猜中" : "Wrong"}
         </button>
-        <button type="button" className="btn btn-primary btn-lg" onClick={() => guessDone(true)}>
-          {lang === "zh" ? "猜中了" : "Got it right"}
+        <button type="button" className={big} disabled={!seen} onClick={() => guessDone(true)}>
+          {zh ? "猜中了" : "Got it right"}
         </button>
       </>
+    ) : phase === "reveal" && dark ? (
+      <button type="button" className={quiet} onClick={truth.skip}>
+        {zh ? "开灯" : "Lights on"}
+      </button>
     ) : phase === "reveal" && eliminated ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={afterReveal}>
-        {winner ? (lang === "zh" ? "看结果" : "See the result") : lang === "zh" ? "下一轮" : "Next round"}
+      <button type="button" className={big} onClick={afterReveal}>
+        {eliminated.role === "blank" && guessed === null ? (zh ? "猜平民的词" : "Guess the word") : winner ? (zh ? "看结案" : "Close the case") : zh ? "下一轮" : "Next round"}
       </button>
     ) : phase === "end" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase("setup")}>
-        {ui("restart")}
-      </button>
+      <>
+        <button type="button" className={paid ? big : quiet} onClick={again}>
+          {zh ? "再来一局" : "Play again"}
+        </button>
+        {!paid && (
+          <button type="button" className={big} onClick={pay}>
+            {custom ? (zh ? "输的受罚" : "Losers pay") : zh ? "输的喝" : "Losers drink"}
+          </button>
+        )}
+      </>
     ) : undefined;
 
+  // before the words are dealt: one line says how, a sheet changes it (as in every game)
+  const now = { people: players.length, uc: undercovers, blank: blankIn, words: from };
+  const setup = phase === "setup" ? { says: saysOf(now, zh), children: <Choices now={now} max={maxUndercovers} blankFits={blankFits} zh={zh} family={family} onUc={setChosen} onBlank={setWithBlank} onWords={setPicked} /> } : undefined;
+
+  const lines = zh
+    ? ["每人按住卡片看一个词。大多数人的词一样，卧底的差一点点。", "轮流用一句话描述自己的词，不能说出词里的字。", "数三二一，一起指最可疑的人，被指最多的出局。平票就加赛一轮，又平了就没人出局。", `卧底全部出局，平民赢；卧底人数追平平民，卧底赢。输的一方${custom ? "受罚" : "喝"}。`, "加了白板：白板没有词，跟卧底一伙。白板出局时能猜一次平民的词，猜中他一个人赢。"]
+    : ["Everyone holds the card to see a word. Most share the same one; the undercover's is a little off.", "Take turns describing your word in one sentence. Don't say the word itself.", "Three, two, one: everyone points at a suspect. Most fingers is out. A tie means a run-off; tied again and nobody goes.", `All undercovers out: civilians win. Undercovers as many as civilians: undercovers win. The losing side ${custom ? "takes the penalty" : "drinks"}.`, "With a blank: it has no word and sides with the undercover. Voted out, it gets one guess at the civilians' word and wins alone if it's right."];
+  if (from === "own" || judge) lines.push(zh ? "自己出题：一个人写两个像又不一样的词，当法官，这局不玩。下一局轮到下一个人写。" : "Your own words: one of you writes two similar words, judges, and sits the game out. Next game, the next person writes.");
   const rules = (
-    <p>
-      {lang === "zh"
-        ? `每人点开看自己的词，大多数人拿同一个词，卧底拿一个相近的词。轮流用一句话描述自己的词，不能说出词里的字。每轮讨论后投票淘汰一个人；平票的几个人加赛再说一句，其他人只在他们中间投，又平了这轮就没人出局。卧底全部出局，平民赢；卧底人数追平平民，卧底赢。输的一方${custom ? "受罚" : "喝"}。`
-        : `Everyone lifts the lid to see their word. Most players share one word; the undercover gets a similar one. Take turns describing your word in a sentence without saying it. After each round, vote someone out. A tie: the tied players describe once more and the rest vote between them; tied again and nobody goes this round. All undercovers out: civilians win. Undercovers match civilians: undercovers win. The losing side ${custom ? "takes the penalty" : "drinks"}.`}
-      {lang === "zh" ? "" : " "}
-      {lang === "zh" ? "加了白板的话：白板没有词，跟卧底一伙，白板也出局平民才赢。白板被投出去时可以猜一次平民的词，猜中白板一个人赢。" : "With a blank: it gets no word and plays on the undercover's side, so civilians also have to vote it out. A blank voted out gets one guess at the civilians' word, and wins alone if it's right."}
-    </p>
+    <ol className="rule-list">
+      {lines.map((l, i) => (
+        <li key={i}>
+          <span className="rule-rank">{i + 1}</span>
+          <span>{l}</span>
+        </li>
+      ))}
+    </ol>
   );
 
-  const zh = lang === "zh";
-  // before the words are dealt: one line says how, a sheet changes it
-  const setup = phase === "setup" && {
-    says: [
-      zh ? `${players.length} 人，${undercovers} 个卧底` : `${players.length} players, ${undercovers} undercover${undercovers > 1 ? "s" : ""}`,
-      withBlank && blankFits && (zh ? "加一个白板" : "One blank"),
-      adult && (zh ? "成人档" : "Adults-only words"),
-    ],
-    children: (
-      <>
-        <Stepper label={zh ? "卧底人数" : "Undercovers"} value={undercovers} min={1} max={maxUndercovers} onChange={setChosen} />
-        <Toggle
-          label={zh ? "加一个白板" : "Add a blank"}
-          note={
-            blankFits
-              ? zh
-                ? "没有词，跟卧底一伙。被投出去时能猜一次平民的词，猜中就赢"
-                : "Gets no word and sides with the undercover. Voted out, it gets one guess at the civilians' word and wins if it's right"
-              : zh
-                ? `${undercovers} 个卧底时，${blankNeeds} 人以上才能加`
-                : `With ${undercovers} undercover${undercovers > 1 ? "s" : ""}, this needs ${blankNeeds} or more players`
-          }
-          on={withBlank && blankFits}
-          onChange={setWithBlank}
-          disabled={!blankFits}
-        />
-        <Toggle label={zh ? "成人档" : "Adults-only words"} note={zh ? "性、约会、夜生活和喝酒，只给成年人玩" : "Sex, dating, nights out and drinking. Strictly for grown-ups"} on={adult} onChange={setAdult} />
-      </>
-    ),
-  };
-
   return (
-    <GameShell
-      title={UI.gameUndercover}
-      rules={rules}
-      onBack={onBack}
-      penalty={penalty.call}
-      onPenaltyDone={penalty.done}
-      status={status}
-      roster={roster}
-      actions={actions}
-      setup={setup || undefined}
-    >
-      <AnimatePresence mode="wait">
-        {phase === "setup" && (
-          <motion.div key="setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <GameToy id="undercover">{lang === "zh" ? "每人看一个词，有人的不一样。聊着聊着，把 TA 找出来" : "Everyone sees a word, and someone's is different. Talk it over and find them"}</GameToy>
-          </motion.div>
-        )}
-
-        {phase === "deal" && seats[dealIndex] && (
-          // a fresh pair (换一组词) is a fresh card: the lid can't be caught half-lifted
-          <motion.div key={`deal-${redeals}-${dealIndex}`} className="card-flow" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}>
-            <p className="turn-line">
-              <span className="hint">{ui("passPhone")}</span>
-              <span className="turn-name">{seats[dealIndex].player.name}</span>
-              <span className="hint tabular">
-                {dealIndex + 1} / {seats.length}
-              </span>
-            </p>
-            <Cloche open={lidOpen} onOpen={() => setLidOpen(true)} label={lidOpen ? undefined : `${seats[dealIndex].player.name} · ${ui("liftLid")}`}>
-              <div className="prompt-card">
-                <p className={`word-big ${lang === "zh" ? "zh-display" : "en-display"}`}>{word(seats[dealIndex])}</p>
-                {seats[dealIndex].role !== "blank" && <p className="hint-ink">{lang === "zh" ? wordOf(seats[dealIndex]).en : wordOf(seats[dealIndex]).zh}</p>}
-              </div>
-            </Cloche>
-            {/* 换一组词: someone doesn't know the word (or the table had it lately); everyone looks again */}
-            {lidOpen && seats[dealIndex].role !== "blank" && redeals < MAX_REDEALS && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => start(true)}>
-                {lang === "zh" ? "不认识这个词？换一组，大家重看" : "Don't know this word? New pair, everyone looks again"}
-              </button>
-            )}
-            {redeals > 0 && dealIndex === 0 && !lidOpen && <p className="hint">{lang === "zh" ? "换了一组新词，从头再看一次" : "A fresh pair: everyone looks again from the start"}</p>}
-          </motion.div>
-        )}
-
-        {phase === "talk" && (
-          <motion.div key={`talk-${round}`} className="stack" style={{ gap: 16, alignItems: "center" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <p className="turn-line">
-              {runoff ? (
-                <span className="hint">{lang === "zh" ? "平票加赛：平票的几位再各说一句，其他人听" : "Tie run-off: the tied players say one more line each; everyone else listens"}</span>
-              ) : (
-                <span className="hint">
-                  {lang === "zh" ? "从" : "Start with"} <strong style={{ color: "var(--cream)" }}>{firstSpeaker?.name}</strong> {lang === "zh" ? "开始描述" : ""}
-                </span>
-              )}
-            </p>
-            <TimerArc seconds={90} running={timerOn} onEnd={() => setTimerOn(false)} resetKey={timerKey} />
-            <div className="row" style={{ gap: 10 }}>
-              <button type="button" className="btn btn-ghost" onClick={() => setTimerOn((v) => !v)}>
-                {timerOn ? ui("stop") : ui("start")}
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  setTimerOn(false);
-                  setTimerKey((k) => k + 1);
-                }}
-              >
-                {ui("reset")}
-              </button>
-            </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPeekOpen(true)}>
-              {lang === "zh" ? "忘了自己的词？" : "Forgot your word?"}
-            </button>
-          </motion.div>
-        )}
-
-        {phase === "vote" && (
-          <motion.div key="vote" className="stack" style={{ gap: 16 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <p className="hint">
-              {runoff
-                ? lang === "zh"
-                  ? "加赛：平票的人不投，其他人只在他们中间指认，点票数最多的人。又平了，这轮就没人出局。"
-                  : "Run-off: the tied don't vote; everyone else points at one of them. Tap the one with the most fingers. Tied again, and nobody goes this round."
-                : lang === "zh"
-                  ? "大家指认，点一下票数最多的人。"
-                  : "Everyone points. Tap the one with the most fingers."}
-            </p>
-            <PlayerPicker players={alive.map((s) => s.player)} onPick={eliminate} />
-          </motion.div>
-        )}
-
-        {phase === "guess" && eliminated && civWord && (
-          <motion.div key="guess" className="card-flow" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
-            <div className="porcelain reveal-card">
-              <p className="hint-ink">{lang === "zh" ? "出局" : "Out"}</p>
-              <p className="turn-name ink" style={{ fontSize: 28 }}>
-                {eliminated.player.name}
-              </p>
-              <p className="reveal-role blank">{roleName("blank")}</p>
-            </div>
-            <p className="hint" style={{ textAlign: "center" }}>
-              {lang === "zh" ? "最后一搏：先大声说出你猜的平民的词，再拿过手机自己掀开看答案，别人别看。" : "One last shot: say your guess at the civilians' word out loud, then take the phone and lift the lid yourself. Everyone else, look away."}
-            </p>
-            <Cloche open={guessLid} onOpen={() => setGuessLid(true)} label={guessLid ? undefined : `${eliminated.player.name} · ${lang === "zh" ? "看答案" : "See the answer"}`}>
-              <div className="prompt-card">
-                <p className="hint-ink">{lang === "zh" ? "平民的词" : "The civilians' word"}</p>
-                <p className={`word-big ${lang === "zh" ? "zh-display" : "en-display"}`}>{tr(civWord)}</p>
-                <p className="hint-ink">{lang === "zh" ? civWord.en : civWord.zh}</p>
-              </div>
-            </Cloche>
-          </motion.div>
-        )}
-
-        {phase === "reveal" && eliminated && (
-          <motion.div key="reveal" className="stack" style={{ gap: 16, alignItems: "center" }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
-            <div className="porcelain reveal-card">
-              <p className="hint-ink">{lang === "zh" ? "出局" : "Out"}</p>
-              <p className="turn-name ink" style={{ fontSize: 28 }}>
-                {eliminated.player.name}
-              </p>
-              <p className={`reveal-role ${eliminated.role}`}>{roleName(eliminated.role)}</p>
-              {eliminated.role === "blank" && guessed !== null && (
-                <p className={`uc-guess ${guessed ? "is-right" : ""}`}>{guessed ? (lang === "zh" ? "猜中了平民的词，白板赢！" : "Guessed the civilians' word: the blank wins!") : lang === "zh" ? "没猜中，游戏接着玩" : "Wrong guess. The game goes on."}</p>
-              )}
-            </div>
-          </motion.div>
-        )}
-
-        {phase === "end" && civWord && ucWord && (
-          <motion.div key="end" className="stack" style={{ gap: 14 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            <div className="porcelain reveal-card">
-              <p className={`turn-name ink ${lang === "zh" ? "zh-display" : "en-display"}`} style={{ fontSize: 26 }}>
-                {winner === "civilians" ? (lang === "zh" ? "平民赢了" : "Civilians win") : winner === "blank" ? (lang === "zh" ? "白板赢了" : "The blank wins") : lang === "zh" ? "卧底赢了" : "Undercovers win"}
-              </p>
-              {winner === "blank" && <p className="hint-ink">{lang === "zh" ? "白板猜中了平民的词，一个人赢" : "The blank guessed the civilians' word and wins alone"}</p>}
-              <p className="hint-ink" style={{ marginTop: 8 }}>
-                {lang === "zh" ? "平民" : "Civilians"}: <strong>{tr(civWord)}</strong> · {lang === "zh" ? "卧底" : "Undercover"}: <strong>{tr(ucWord)}</strong>
-              </p>
-              <ul className="role-list">
-                {seats.map((s) => (
-                  <li key={s.player.id}>
-                    <span>{s.player.name}</span>
-                    <span className={`reveal-role small ${s.role}`}>{roleName(s.role)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <PeekSheet
-        open={peekOpen}
-        onClose={closePeek}
-        seats={alive}
-        picked={alive.find((s) => s.player.id === peekId) ?? null}
-        onPick={(id) => setPeekId(id)}
-        lid={peekLid}
-        onLid={() => setPeekLid(true)}
-        word={word}
-        other={(s) => (s.role === "blank" ? null : lang === "zh" ? wordOf(s).en : wordOf(s).zh)}
-      />
+    <GameShell title={UI.gameUndercover} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={inGame && phase !== "end" ? { kind: "round", current: round } : undefined} actions={actions} setup={setup}>
+      <div className="uc-fill" style={{ "--below": `${free.bottom}px` } as CSSProperties} onClick={dark ? truth.skip : undefined}>
+        <Stage
+          cast={onStage}
+          looks={looks}
+          shot={shot}
+          light={light}
+          watch={watch}
+          free={free}
+          engineRef={engine}
+          spin={phase === "setup" ? "free" : speaker ? "step" : "off"}
+          onFront={onFront}
+          onOpen={() => setToy(false)}
+          onWhirl={whirled}
+          onTap={dark || phase === "end" ? undefined : tap}
+          tapLabel={(id) => (phase === "vote" ? (suspect === id ? (zh ? "已选" : "chosen") : zh ? "点他" : "choose") : phase === "setup" && writing ? (writing.id === id ? (zh ? "这局出题" : "writes this game") : zh ? "换他出题" : "let them write") : undefined)}
+          bulbs={clock}
+          label={zh ? "圆桌" : "The table"}
+        />
+        <canvas ref={paper} className="uc-confetti" aria-hidden="true" />
+        <AnimatePresence>
+          {toy && (
+            <motion.div className="uc-toy" exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: 0.22, ease: "easeOut" }}>
+              <GameToy id="undercover" />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+      {count !== null && <CountIn n={count} lang={lang} onSkip={skipCount} />}
+      <div className="uc-words" ref={words} aria-live="polite">
+        {say}
+      </div>
+      <PeekSheet open={peekOpen} onClose={() => setPeekOpen(false)} cast={cast} seats={alive} card={cardOf} first={speaker} />
     </GameShell>
   );
 }
 
 /**
- * 忘了词: the phone goes to whoever forgot, they tap their own name and lift the lid once more,
+ * 忘词了: the phone goes to whoever forgot, they tap their own name and hold the card once more,
  * the way the words were dealt. The phone's back button closes it.
  */
-function PeekSheet({
-  open,
-  onClose,
-  seats,
-  picked,
-  onPick,
-  lid,
-  onLid,
-  word,
-  other,
-}: {
-  open: boolean;
-  onClose: () => void;
-  seats: Seat[];
-  picked: Seat | null;
-  onPick: (id: string) => void;
-  lid: boolean;
-  onLid: () => void;
-  word: (s: Seat) => string;
-  other: (s: Seat) => string | null;
-}) {
-  const { lang, ui } = useStore();
+function PeekSheet({ open, onClose, cast, seats, card, first }: { open: boolean; onClose: () => void; cast: Member[]; seats: Seat[]; card: (s: Seat) => { title: string; word: string; second: string | null; note: string | null }; first?: string }) {
+  const { lang } = useStore();
   const zh = lang === "zh";
+  const [id, setId] = useState<string | null>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (open) return;
+    setId(null);
+    setSeen(false);
+  }, [open]);
+  const s = seats.find((x) => x.player.id === id);
+  const color = cast.find((m) => m.id === id)?.color ?? 0;
+  // whoever is up now is the likeliest to have forgotten
+  const list = [...seats].sort((a, b) => Number(b.player.id === first) - Number(a.player.id === first));
   return (
     <Sheet open={open} onClose={onClose} lang={lang} title={zh ? "看自己的词" : "Check your word"}>
-      {!picked ? (
+      {!s ? (
         <div className="stack" style={{ gap: "var(--space-4)" }}>
           <p className="hint">{zh ? "谁忘了？拿着手机点自己的名字，别人别看。" : "Who forgot? Take the phone and tap your own name. Everyone else, look away."}</p>
-          <PlayerPicker players={seats.map((s) => s.player)} onPick={(p) => onPick(p.id)} />
+          <PlayerPicker players={list.map((x) => x.player)} onPick={(p) => setId(p.id)} />
         </div>
       ) : (
-        <div className="card-flow">
-          <p className="turn-line">
-            <span className="turn-name">{picked.player.name}</span>
+        <div className="uc-peek">
+          <p className="uc-head">
+            <Name who={{ name: s.player.name, color }} />
           </p>
-          <Cloche open={lid} onOpen={onLid} label={lid ? undefined : `${picked.player.name} · ${ui("liftLid")}`}>
-            <div className="prompt-card">
-              <p className={`word-big ${zh ? "zh-display" : "en-display"}`}>{word(picked)}</p>
-              {other(picked) && <p className="hint-ink">{other(picked)}</p>}
-            </div>
-          </Cloche>
-          {lid && (
-            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onClose}>
-              {zh ? "记住了，盖上" : "Got it, cover it"}
-            </button>
-          )}
+          <SecretCard lang={lang} {...card(s)} color={color} seen={seen} onSeen={() => setSeen(true)} label={s.player.name} />
+          <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!seen} onClick={onClose}>
+            {seen ? (zh ? "记住了" : "Got it") : zh ? "按住卡片看词" : "Hold the card"}
+          </button>
         </div>
       )}
     </Sheet>

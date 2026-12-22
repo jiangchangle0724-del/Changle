@@ -202,6 +202,7 @@ test("a ride gives way to what's on a clock: an auction, our Shanghai quiz, a vo
     cardId: null,
     dice: [1, 2],
     thrown: 3,
+    banned: false,
     doubles: false,
     rolled: true,
     start: Date.now() + 1000,

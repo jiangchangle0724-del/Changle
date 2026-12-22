@@ -1,92 +1,68 @@
-import { Plus, ScanLine } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronRight, Plus, ScanLine } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useAccount } from "../account/AccountContext";
 import { Sheet } from "../components/Sheet";
 import { GAME_BY_ID, type GameId } from "../games/registry";
-import { useStore } from "../store";
-import { useAccount } from "../account/AccountContext";
-import { Avatar } from "../account/Avatar";
-import { Art } from "../ui/Art";
-import { useCodeField } from "./codeField";
-import { isCode, newCode, queueGame, saveName, savedName, setIntent } from "./config";
-import { navigate } from "../router";
+import { afterTap, Tick } from "../lib/tick";
 import { setJoinVia } from "../lib/track";
+import { navigate } from "../router";
+import { useStore } from "../store";
+import { Art } from "../ui/Art";
+import { CodeBoxes } from "./CodeBoxes";
+import { newCode, queueGame, savedName, saveName, setIntent } from "./config";
+import { loadRoom, tableReady } from "./door";
+import { useLastTable } from "./lastTable";
+import { Seated, seatedLine } from "./table/BackToTable";
+import { nameIdea } from "./table/look";
+import "./sit.css";
 
 /**
- * Sit down at a table. From a game's card: open a table for that game. From the bar's 入座 (`join`): a
- * friend's code or QR first, since that is what most people came for, and a table of your own under it.
+ * Sit down at a table. From the bar's 入座 (`join`): a friend's code or QR first, since that is what most
+ * people came for, and a table of your own under it. From a game's card: open a table for that game.
+ * Nobody is asked for a name here: a phone that has one uses it, the others get to choose at the table.
  */
 export function OnlineSheet({ open, onClose, game, join, onScan }: { open: boolean; onClose: () => void; game?: GameId; join?: boolean; onScan?: () => void }) {
   const { ui, lang } = useStore();
   const zh = lang === "zh";
-  const { me, status, openSignIn } = useAccount();
-  const [name, setName] = useState(() => savedName() || me?.name.slice(0, 14) || "");
-  const { code, ime, field: codeField } = useCodeField();
-  const nameRef = useRef<HTMLInputElement>(null);
+  const { me } = useAccount();
+  const last = useLastTable(open);
   const g = game ? GAME_BY_ID[game] : null;
-
+  const known = savedName() || me?.name.slice(0, 14) || "";
+  // the table's file comes while the code is being typed; on a slow line, what was pressed says it's on its way
+  const [going, setGoing] = useState<"code" | "back" | "new">();
   useEffect(() => {
-    if (!open) return;
-    setName((n) => n || savedName() || me?.name.slice(0, 14) || "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (open) loadRoom().catch(() => {});
+    else setGoing(undefined);
   }, [open]);
-
-  const go = (target: string, create: boolean) => {
-    const n = name.trim();
-    // the one thing missing: the cursor goes there instead of a button that does nothing
-    if (!n) return nameRef.current?.focus();
-    saveName(n);
-    setIntent({ code: target, create, name: n });
-    if (!create) setJoinVia("code");
-    if (create && game) queueGame(target, game);
-    onClose();
-    navigate(`/t/${target}`);
+  const go = async (code: string, how: "code" | "back" | "new") => {
+    setGoing(how);
+    await tableReady();
+    afterTap(() => {
+      onClose();
+      navigate(`/t/${code}`);
+    });
   };
 
-  const who = (
-    <div>
-      <label className="field-label" htmlFor="online-name">
-        {ui("yourName")}
-      </label>
-      <div className="field">
-        {me && <Avatar uid={me.id} name={name || me.name} av={me.av} ac={me.ac} size={30} />}
-        <input id="online-name" ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} placeholder={zh ? "桌上怎么叫你" : "What the table calls you"} maxLength={14} autoComplete="nickname" enterKeyHint="done" />
-      </div>
-      {status === "out" && (
-        <button type="button" className="link-btn face-signin" onClick={() => openSignIn()}>
-          {zh ? "登录以后，大家在桌上能看到你的头像" : "Sign in so the table sees your photo"}
-        </button>
-      )}
-    </div>
-  );
+  const sit = (code: string, how: "code" | "back" = "code") => {
+    setJoinVia("code");
+    // (without a name yet, the table's own door asks: everyone there is on it already)
+    if (known) setIntent({ code, create: false, name: known });
+    void go(code, how);
+  };
+  const start = () => {
+    const code = newCode();
+    const name = known || nameIdea(lang);
+    saveName(name);
+    setIntent({ code, create: true, name });
+    if (game) queueGame(code, game);
+    void go(code, "new");
+  };
+
   const enter = (
-    <form
-      className="join-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (isCode(code)) go(code, false);
-      }}
-    >
-      <label className="field-label" htmlFor="online-code">
-        {join ? (zh ? "朋友的桌号" : "Your friend's table code") : ui("haveCode")}
-      </label>
-      <div className="join-row">
-        <div className="field code-field">
-          <input
-            id="online-code"
-            {...codeField}
-            placeholder={ui("codePlaceholder")}
-            maxLength={4}
-            autoCapitalize="characters"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            inputMode="text"
-            className="code-input"
-          />
-          <button type="submit" className="btn btn-moon btn-sm" disabled={!isCode(code)}>
-            {ui("takeSeat")}
-          </button>
-        </div>
+    <div className="sit-code">
+      <h3 className="field-label">{join ? (zh ? "朋友的桌号" : "Your friend's table code") : ui("haveCode")}</h3>
+      <div className="sit-row">
+        <CodeBoxes id="online-code" label={zh ? "四位桌号" : "Four-letter table code"} onCode={sit} />
         {onScan && (
           <button type="button" className="join-scan" onClick={onScan}>
             <ScanLine size={24} aria-hidden="true" />
@@ -94,38 +70,49 @@ export function OnlineSheet({ open, onClose, game, join, onScan }: { open: boole
           </button>
         )}
       </div>
-      {ime && !isCode(code) && (
-        <p className="hint code-ime" role="status">
-          {zh ? "中文输入法会把字母拼成汉字：切到英文（Mac 按 Shift）再输桌号" : "A Chinese keyboard turns letters into characters: switch to English (Shift on a Mac), then type the code"}
-        </p>
-      )}
-    </form>
+    </div>
   );
 
   return (
-    <Sheet open={open} onClose={onClose} title={join ? (zh ? "入座" : "Take a seat") : ui("onlineTitle")} gel={g?.gel} art={join ? <div className="join-art" aria-hidden="true"><Art name="join" eager /></div> : undefined}>
-      <div className="join">
-        {!join && <p className="hint">{g ? (zh ? `开一桌${g.name.zh}，每人用自己的手机入座。` : `Open a ${g.name.en} table. Everyone sits down on their own phone.`) : ui("onlineBlurb")}</p>}
-        {join ? enter : who}
-        {join ? (
-          who
-        ) : (
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => go(newCode(), true)}>
-            {ui("openTable")}
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={join ? (zh ? "入座" : "Take a seat") : g ? (zh ? `开一桌${g.name.zh}` : `Open a ${g.name.en} table`) : ui("onlineTitle")}
+      gel={g?.gel}
+      art={<div className="join-art" aria-hidden="true"><Art name={g?.id ?? "join"} eager /></div>}
+    >
+      <div className="join" data-going={going} inert={!!going} aria-busy={!!going}>
+        {last && (
+          <button type="button" className="sit-back" onClick={() => sit(last.code, "back")}>
+            <Seated info={last.info} />
+            <span>
+              <strong>{zh ? `回到 ${last.code} 桌` : `Back to table ${last.code}`}</strong>
+              <small>{seatedLine(last.info, lang)}</small>
+            </span>
+            <ChevronRight size={20} aria-hidden="true" />
+            <Tick />
           </button>
         )}
+        {join && enter}
         {join ? (
-          <button type="button" className="mode-btn join-open" onClick={() => go(newCode(), true)}>
+          <button type="button" className="mode-btn join-open" onClick={start}>
             <Plus size={22} aria-hidden="true" />
             <span>
               <strong>{ui("openTable")}</strong>
-              <small>{zh ? "你来开，发二维码请大家进来，每人用自己的手机" : "Start one, show the QR code, and everyone plays on their own phone"}</small>
+              <small>{zh ? "朋友扫码就能坐下，各用各的手机" : "Friends scan the code and sit down, each on their own phone"}</small>
             </span>
+            <Tick />
           </button>
         ) : (
-          enter
+          <>
+            <p className="hint">{zh ? "朋友扫码就能坐下，各用各的手机。不在一起，开着微信语音也能玩。" : "Friends scan the code and sit down, each on their own phone. Playing apart? Keep a call open."}</p>
+            <button type="button" className="btn btn-primary btn-lg btn-block join-open" onClick={start}>
+              {ui("openTable")}
+              <Tick />
+            </button>
+          </>
         )}
-        <p className="hint">{ui("onlineVoice")}</p>
+        {!join && enter}
       </div>
     </Sheet>
   );

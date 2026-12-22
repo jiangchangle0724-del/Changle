@@ -1,0 +1,348 @@
+// 商家后台 (T81): what each of its places shares. The shop it's about across the top (several: a tap
+// to change it), and the places along the bottom, as a phone app has them: 今天 (Today.tsx), 订单
+// (MyOrders.tsx), 商品 (MyGoods.tsx), 店铺 (MyShopTab.tsx), and 站长 (SiteTab.tsx) for the site's
+// owner. All of them draw from the merchant's home, read once and kept, so going from one to the
+// next draws at once. New orders come up by themselves on any of them, and ring.
+import type { ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { MyHome, MyShop } from "../../api";
+import { BASE } from "../../base";
+import { can } from "../../engine/helpers";
+import { dingOn, getMy, keepMyShop, photoUrl, savePlaces, savedPlaces, shopShown } from "../api";
+import { t, type Key } from "../i18n";
+import { clearPacking } from "../kept";
+import { lookingAt } from "../look";
+import { replaceAddress } from "../nav";
+import { brandStyle, IconCheck, IconDown, LangSwitch, Sheet, Skeleton, svg, Toast, TopBar, useLang, useTitle } from "./common";
+import { ding } from "./ding";
+import { offerState, onReturn, OwnerLocked, TroublePanel, useMerchant } from "./My";
+import { useSoundReady } from "./sound";
+
+export const PLACES = ["today", "orders", "goods", "shop", "site"] as const;
+export type Place = (typeof PLACES)[number];
+const AT: Record<Place, { href: string; word: Key }> = {
+  today: { href: `${BASE}/my`, word: "wbToday" },
+  orders: { href: `${BASE}/my/orders`, word: "wbOrders" },
+  goods: { href: `${BASE}/my/goods`, word: "wbGoods" },
+  shop: { href: `${BASE}/my/shop`, word: "wbShop" },
+  site: { href: `${BASE}/my/owner`, word: "wbSite" },
+};
+
+/** A shop that takes bookings and lists nothing (a hall, a salon): its orders are its board. */
+export const booksOnly = (shop: MyShop): boolean => shop.booking?.on === true && !shop.offers.length;
+/** Where an account may go, for the shop it's looking at. */
+export function placesOf(owner: boolean, shop: MyShop | undefined): Place[] {
+  const may = (...rights: Parameters<typeof can>[1][]) => !!shop && rights.some((right) => can(shop.rights, right));
+  const open: Record<Place, boolean> = {
+    today: true,
+    orders: may("handle") && shop!.status !== "pending" && !booksOnly(shop!),
+    goods: may("goods"),
+    shop: may("page", "people", "talk", "customers", "numbers"),
+    site: owner,
+  };
+  return PLACES.filter((place) => open[place]);
+}
+const freshAt = (shop: MyShop): number => shop.offers.reduce((n, offer) => n + offer.fresh, 0) + (shop.booking?.fresh ?? 0);
+
+// (drawn like the buyer's tab bar: lines at rest, the shape filled in where you are)
+const ICONS: Record<Place, () => ReturnType<typeof svg>> = {
+  today: () =>
+    svg(
+      24,
+      <>
+        <circle class="tab-fill" cx="12" cy="12" r="4.200" />
+        <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400" />
+      </>,
+      2,
+    ),
+  orders: () =>
+    svg(
+      24,
+      <>
+        <path class="tab-fill" d="M6 3.500h12v17l-3-2-3 2-3-2-3 2z" />
+        <path class="tab-line" d="M9.500 8.500h5M9.500 12.500h5" />
+      </>,
+      2,
+    ),
+  goods: () =>
+    svg(
+      24,
+      <>
+        <path class="tab-fill" d="M12 3.500l7.500 4v9l-7.500 4-7.500-4v-9z" />
+        <path class="tab-line" d="M4.500 7.500l7.500 4 7.500-4M12 11.500v9" />
+      </>,
+      2,
+    ),
+  shop: () =>
+    svg(
+      24,
+      <>
+        <path class="tab-fill" d="M4.500 11v9h15v-9M3.500 9.500l2-5.500h13l2 5.500a2.800 2.800 0 0 1-5.600 0 2.850 2.850 0 0 1-5.800 0 2.800 2.800 0 0 1-5.600 0z" />
+        <path class="tab-line" d="M10 20v-4.500h4V20" />
+      </>,
+      2,
+    ),
+  site: () => svg(24, <path class="tab-fill" d="M4.500 18.500L3 7.500l5 4 4-6.500 4 6.500 5-4-1.500 11z" />, 2),
+};
+
+/** The places along the bottom; how many orders wait to be confirmed, over 订单. */
+export function Places({ at, places, fresh = 0, asking = 0 }: { at: Place; places: readonly Place[]; fresh?: number; asking?: number }) {
+  if (places.length < 2) return null;
+  const counts: Partial<Record<Place, number>> = { orders: fresh, site: asking };
+  return (
+    <nav class="tabbar" style={{ "--tabs": places.length }} aria-label={t("myTitle")}>
+      {places.map((place) => {
+        const Icon = ICONS[place];
+        const n = counts[place] ?? 0;
+        return (
+          <a key={place} class="tabbar-tab" href={AT[place].href} aria-current={at === place ? "page" : undefined}>
+            <span class="tabbar-icon">
+              <Icon />
+              {n > 0 && (
+                <span class="tabbar-badge" key={n} aria-hidden="true">
+                  {n > 99 ? "99+" : n}
+                </span>
+              )}
+            </span>
+            <span>{t(AT[place].word)}</span>
+            {n > 0 && <span class="hidden-words">{t(place === "site" ? "wbAsking" : "offerFresh", { n })}</span>}
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** A screen wide enough for the places to stand at the side, and a place's parts in two columns (styles.css has the same width). */
+const WIDE = "(min-width: 900px)";
+export function useWide(): boolean {
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  useEffect(() => {
+    const query = matchMedia(WIDE);
+    const again = () => setWide(query.matches);
+    query.addEventListener("change", again);
+    return () => query.removeEventListener("change", again);
+  }, []);
+  return wide;
+}
+/** A place's parts beside each other on a wide screen. (On a phone they follow one another: whoever draws them says in which order.) */
+export const Columns = ({ main, side }: { main: ComponentChildren; side: ComponentChildren }) => (
+  <div class="wb-cols">
+    <div class="wb-col">{main}</div>
+    <div class="wb-col">{side}</div>
+  </div>
+);
+
+/** A shop's face: its logo, or its name's first letter on its color. */
+export const Face = ({ shop }: { shop: Pick<MyShop, "name" | "look"> }) => (
+  <span class="wb-face" style={brandStyle(shop.look.color)} aria-hidden="true">
+    {shop.look.logo ? <img src={photoUrl(shop.look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+  </span>
+);
+
+/** What's said of a shop that isn't open: paused, or still asking (waiting, sent back, turned down). null: it is. */
+export function shutWord(shop: MyShop): Key | null {
+  if (shop.status === "live") return null;
+  if (shop.status === "paused") return "shopPaused";
+  return shop.application?.state === "returned" ? "applyChipReturned" : shop.application?.state === "declined" ? "applyChipDeclined" : "shopPending";
+}
+function shopLine(shop: MyShop): string {
+  const fresh = shop.offers.reduce((n, offer) => n + offer.fresh, 0);
+  const shut = shutWord(shop);
+  if (shut) return t(shut);
+  if (fresh) return t("offerFresh", { n: fresh });
+  if (shop.booking?.fresh) return t("doorFresh", { n: shop.booking.fresh });
+  if (shop.booking?.waiting) return t("doorWaiting", { n: shop.booking.waiting });
+  return t("wbNoneWaiting");
+}
+
+/** Several shops: which one it's about, and the way to another. One: just whose it is. */
+function Head({ shops, shop, came, onPick }: { shops: MyShop[]; shop: MyShop; came: ReadonlySet<string>; onPick: (slug: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const waiting = shops.reduce((n, one) => n + (one === shop ? 0 : freshAt(one)), 0);
+  const rang = shops.some((one) => one !== shop && one.offers.some((offer) => came.has(offer.id) && offer.fresh > 0));
+  const face = (
+    <>
+      <Face shop={shop} />
+      <span class="wb-name">{shop.name}</span>
+    </>
+  );
+  return (
+    <header class="bar wb-head">
+      {shops.length > 1 ? (
+        <button type="button" class="wb-shop" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          {face}
+          <IconDown size={18} />
+          {waiting > 0 && (
+            <span class="wb-others" data-came={rang ? "" : undefined}>
+              {waiting}
+              <span class="hidden-words">{t("wbOthers", { n: waiting })}</span>
+            </span>
+          )}
+          <span class="hidden-words">{t("wbSwitch")}</span>
+        </button>
+      ) : (
+        <p class="wb-shop">{face}</p>
+      )}
+      <LangSwitch />
+      {open && (
+        <Sheet title={t("wbSwitch")} onClose={() => setOpen(false)}>
+          <ul class="wb-shops" aria-label={t("myShops")}>
+            {shops.map((one) => (
+              <li key={one.slug}>
+                <button
+                  type="button"
+                  class="wb-pick"
+                  aria-pressed={one === shop}
+                  onClick={() => {
+                    setOpen(false);
+                    onPick(one.slug);
+                  }}
+                >
+                  <Face shop={one} />
+                  <span class="wb-pick-words">
+                    <strong>{one.name}</strong>
+                    <span class={freshAt(one) ? "hint fresh" : "hint"}>{shopLine(one)}</span>
+                  </span>
+                  {one === shop && <IconCheck size={20} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
+    </header>
+  );
+}
+
+// Which orders were there at the last look, and the group buys new ones came to since: kept while the
+// document lives, so an order that comes in while going from one place to another still rings.
+let counted: Map<string, number> | null = null;
+let rung: ReadonlySet<string> = new Set();
+
+export interface DeskAt {
+  home: MyHome;
+  shop: MyShop;
+  now: number;
+  owner: boolean;
+  /** only looking around an example shop's (src/client/look.ts) */
+  looking: boolean;
+  /** the group buys new orders came to while it was open */
+  came: ReadonlySet<string>;
+  loading: boolean;
+  load: () => Promise<void>;
+  say: (text: string | null, act?: { word: string; go: () => void }) => void;
+}
+
+/** How often it looks for new orders by itself. */
+const LOOK_MS = 60_000;
+
+/**
+ * One of 商家后台's places. `title`: its heading (`line` under it); `children`: what it shows of the
+ * shop; `without`: what it shows when the account has none.
+ */
+export function Desk({ at, title, line, children, without }: { at: Place; title: string; line?: (desk: DeskAt) => ComponentChildren; children: (desk: DeskAt) => ComponentChildren; without?: (home: MyHome, load: () => Promise<void>, loading: boolean) => ComponentChildren }) {
+  useLang();
+  const [toast, setToast] = useState<{ text: string; act?: { word: string; go: () => void } } | null>(null);
+  const [came, setCame] = useState(rung);
+  // an account that runs several shops sees one at a time, as a takeaway app's store picker does:
+  // the one asked for (?shop=), else the one shown last on this phone, else the newest
+  const [chosen, setChosen] = useState(() => new URLSearchParams(location.search).get("shop") ?? "");
+  useEffect(() => {
+    const url = new URL(location.href);
+    const asked = url.searchParams.get("shop");
+    if (asked === null) return;
+    keepMyShop(asked);
+    url.searchParams.delete("shop");
+    replaceAddress(url.pathname + url.search);
+  }, []);
+  const pick = (slug: string) => {
+    keepMyShop(slug);
+    // (打包: another shop's ticks aren't kept)
+    clearPacking(slug);
+    setChosen(slug);
+    scrollTo({ top: 0 });
+  };
+  useSoundReady();
+
+  const { page: home, trouble, load: read, loading } = useMerchant("/my", getMy);
+  const load = async () => {
+    await read();
+  };
+  const say: DeskAt["say"] = (text, act) => setToast(text === null ? null : { text, act });
+  useEffect(() => {
+    if (!home || loading) return;
+    const offers = home.shops.flatMap((shop) => shop.offers);
+    const was = counted;
+    const more = offers.filter((offer) => was?.has(offer.id) && offer.orders > (was.get(offer.id) ?? 0));
+    const n = more.reduce((sum, offer) => sum + offer.orders - (was?.get(offer.id) ?? 0), 0);
+    counted = new Map(offers.map((offer) => [offer.id, offer.orders]));
+    if (n <= 0) return;
+    rung = new Set([...rung, ...more.map((offer) => offer.id)]);
+    setCame(rung);
+    const its = home.shops.find((shop) => shop.offers.some((offer) => offer.id === more[0].id));
+    // (at a shop not shown: a tap goes to it)
+    say(t(n === 1 ? "dingOne" : "dingMany", { n }), its && its !== shopShown(home.shops, chosen) ? { word: t("dingSee"), go: () => { pick(its.slug); setToast(null); } } : undefined);
+    ding(n);
+  }, [home, loading]);
+  const again = useRef(read);
+  again.current = read;
+  useLayoutEffect(() => {
+    const stop = onReturn(() => void again.current());
+    // new orders come up by themselves while it's looked at (and in a tab out of sight, with the sound on)
+    const timer = setInterval(() => (document.visibilityState === "visible" || dingOn()) && !document.querySelector(".sheet") && void again.current(), LOOK_MS);
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), toast.act ? 6000 : 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const shop = home ? shopShown(home.shops, chosen) : undefined;
+  const places = home ? placesOf(home.me.owner, shop) : savedPlaces().filter((place): place is Place => (PLACES as readonly string[]).includes(place));
+  const known = places.join();
+  useEffect(() => {
+    if (home) savePlaces(known.split(","));
+  }, [!!home, known]);
+  const desk = home && shop ? { home, shop, now: home.now, owner: home.me.owner, looking: !!lookingAt(), came, loading, load, say } : null;
+  // (a place this account can't go to for this shop: 今天 can be, always)
+  const shut = !!home && !places.includes(at);
+  // (nobody signed in, or no shop yet: it's 商家后台 as a whole, not one of its places)
+  const heading = trouble || (home && !desk && at === "today") ? t("myTitle") : title;
+  useTitle(heading === t("myTitle") ? heading : `${heading} · ${t("myTitle")}`);
+  return (
+    <div class="page page-grouped page-desk">
+      {desk ? <Head shops={home!.shops} shop={shop!} came={came} onPick={pick} /> : <TopBar />}
+      {/* (on a phone it isn't there: its parts are the page's own) */}
+      <div class="wb-body">
+        <section class="wb-title">
+          <h1>{heading}</h1>
+          {desk && !shut && line?.(desk)}
+          {home?.me.locked && (at === "today" || at === "site") && <OwnerLocked />}
+        </section>
+        {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home={at === "today"} /> : !home && <Skeleton />}
+        {shut ? (
+          <div class="empty">
+            {!(home.me.locked && at === "site") && <p>{t("troubleForbidden")}</p>}
+            <a class="btn btn-quiet" href={AT.today.href}>
+              {t("wbToday")}
+            </a>
+          </div>
+        ) : desk ? (
+          children(desk)
+        ) : (
+          home && without?.(home, load, loading)
+        )}
+      </div>
+      <Toast text={toast?.text ?? null} action={toast?.act?.word} onAction={toast?.act?.go} />
+      {!trouble && <Places at={at} places={places} fresh={shop && can(shop.rights, "handle") ? shop.pulse.todo.confirm : 0} asking={home?.applications?.length ?? 0} />}
+    </div>
+  );
+}
+
+/** Is any of a shop's lists taking orders? */
+export const isTaking = (shop: MyShop, now: number): boolean => shop.offers.some((offer) => offer.orderable && offerState(offer, now) === "open");

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Euler, Object3D, Quaternion, Vector3 } from "three";
 import type { Difficulty } from "../../party-base/src/index";
-import { coachBody, coachJoints, coachLandmarks, likeness, liveJoints, offParts, playerBody, type Landmark } from "../src/client/camera/body";
+import { HIGH, coachBody, coachJoints, coachLandmarks, likeness, liveJoints, offParts, oneUp, playerBody, raised, type Landmark } from "../src/client/camera/body";
 import { ALIKE, CameraJudge, decidedAfter, targetOf } from "../src/client/camera/match";
 import { poseOf, type Doing } from "../src/client/coach/moves";
 import { BASE, type Pose } from "../src/client/coach/pose";
@@ -250,5 +250,50 @@ describe("camera: a dance", () => {
     const easy = dance({ noise: 0.04 }, "easy");
     const hard = dance({ noise: 0.04 }, "hard");
     assert.ok(hard.moved <= easy.moved, `easy ${easy.moved} hard ${hard.moved}`);
+  });
+});
+
+describe("the signs (one phone by itself)", () => {
+  const pose = (id: string, p: number) => coachLandmarks(poseOf({ kind: "move", id }, p, 0));
+  it("is both hands over the head", () => {
+    // (arms going up: at some point of the 8-count both are over the head)
+    const at = Array.from({ length: 32 }, (_, i) => raised(pose("raise-arms", i / 4)));
+    assert.ok(at.includes(true) && at.includes(false));
+  });
+  it("isn't standing, clapping or one hand up", () => {
+    assert.equal(raised(coachLandmarks(BASE)), false);
+    for (let p = 0; p < 8; p += 0.25) {
+      assert.equal(raised(pose("clap-2x", p)), false, `clap at ${p}`);
+      assert.equal(raised(pose("horse-lasso", p)), false, `lasso at ${p}`);
+    }
+  });
+  it("needs both wrists in sight", () => {
+    const up = Array.from({ length: 32 }, (_, i) => pose("raise-arms", i / 4)).find(raised)!;
+    assert.equal(raised(up.map((l, i) => (i === 15 ? { ...l, visibility: 0.1 } : l))), false);
+  });
+
+  // (a standing player with these wrists and elbows, in the picture's own measure: the neck at 0, the nose a head over it)
+  const standing = coachLandmarks(BASE);
+  const neck = (standing[11]!.y + standing[12]!.y) / 2;
+  const head = neck - standing[0]!.y;
+  const holding = (at: Record<number, number>) => standing.map((l, i) => (at[i] === undefined ? l : { ...l, y: neck - at[i]! * head }));
+  it("one hand straight up is the sign for the next song, either hand", () => {
+    assert.equal(oneUp(holding({ 15: 2.8, 13: 1.4, 16: -2.5 })), true);
+    assert.equal(oneUp(holding({ 16: 2.8, 14: 1.4, 15: -2.5 })), true);
+  });
+  it("but not both, nor none, nor a hand at the brow, nor the other one up at the shoulder", () => {
+    assert.equal(oneUp(holding({ 15: 2.8, 13: 1.4, 16: 2.8, 14: 1.4 })), false);
+    assert.equal(oneUp(standing), false);
+    assert.equal(oneUp(holding({ 15: 1.4, 13: 0.4 })), false);
+    assert.equal(oneUp(holding({ 15: 2.8, 13: 1.4, 16: 0 })), false);
+  });
+  it("hands on the head to catch a breath start no dance over", () => {
+    const resting = holding({ 15: 1.6, 13: 1.1, 16: 1.6, 14: 1.1 });
+    assert.equal(raised(resting), true);
+    assert.equal(raised(resting, HIGH), false);
+    assert.equal(raised(holding({ 15: 2.8, 13: 1.4, 16: 2.8, 14: 1.4 }), HIGH), true);
+  });
+  it("neither sign is ever the other", () => {
+    for (const id of ["raise-arms", "horse-lasso", "clap-2x", "horse-cross"]) for (let p = 0; p < 8; p += 0.125) assert.ok(!(oneUp(pose(id, p)) && raised(pose(id, p))), `${id} at ${p}`);
   });
 });

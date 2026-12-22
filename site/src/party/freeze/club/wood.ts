@@ -58,7 +58,7 @@ function smooth(u: number, v: number, px: number, py: number, s: number) {
  * The noise, 256 square, repeating: r slow clouds (what bends the rings), g fine fibres running up,
  * b how near the edge of a splinter a point is (the cracks), a specks.
  */
-export function noiseTexture(THREE: Three, size = 256): THREE_NS.DataTexture {
+export function noiseData(size = 256): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(size * size * 4);
   const CELLS = 7;
   const cx: number[] = [];
@@ -95,7 +95,11 @@ export function noiseTexture(THREE: Three, size = 256): THREE_NS.DataTexture {
       data[n + 3] = 255 * hash(x, y, 7);
     }
   }
-  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  return data;
+}
+
+export function noiseTexture(THREE: Three, size = 256): THREE_NS.DataTexture {
+  const t = new THREE.DataTexture(noiseData(size), size, size, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

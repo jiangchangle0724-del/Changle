@@ -234,8 +234,10 @@ html[data-standalone] .foot,
 /* the name, as the site writes it: the lens mark, the page's own name, and the other one under it, smaller */
 .bar-brand, .bar-title {
   grid-area: 1 / 2;
-  transition: opacity var(--dur-exit) var(--ease-out);
+  transition: opacity var(--dur-press) var(--ease-out);
 }
+/* (one goes before the other comes: they stand in the same place, and both at half strength read as neither) */
+.bar:not([data-settled]) .bar-brand, .bar[data-settled] .bar-title { transition-delay: var(--dur-press); }
 .bar-title {
   text-align: center;
   font-weight: 750;
@@ -415,6 +417,9 @@ html[data-standalone] .foot,
 /* A line runs as wide as its column, and the last one is never a lone character or a full stop (where the browser
    knows how: elsewhere it wraps as ever). Balancing the lines instead broke every Chinese paragraph halfway across. */
 :is(p, li, .check span, .note span) { text-wrap: pretty; }
+/* (a sentence of a line or two breaks between its parts, not inside a Chinese word) */
+:is(.month-story, .insight-words, .sort-prompt-text > :last-child) { word-break: keep-all; overflow-wrap: anywhere; }
+.insight-words:lang(zh) { text-wrap: wrap; } /* (its lines are too short to be evened out: a name would be cut in two) */
 /* what to know, or what went wrong: a sign and a line, never a color alone */
 .note {
   display: flex;
@@ -757,6 +762,8 @@ ul {
   padding-top: var(--space-4);
   background: linear-gradient(to top, var(--color-bg) 70%, transparent);
 }
+/* (and nothing of the page shows between it and what is under it) */
+.consent-go::after { content: ""; position: absolute; inset: 100% 0 auto; height: var(--space-2); background: var(--color-bg); }
 .page-nav .consent-go { bottom: calc(var(--tabs-h) + var(--safe-bottom) + var(--space-2)); }
 @media (min-width: 900px) { .page-nav .consent-go { bottom: var(--space-4); } }
 .consent-read {
@@ -824,9 +831,10 @@ ul {
   color: var(--color-text);
 }
 
-/* a period's picker (common.tsx, PeriodPick): the step back, the month or year, the step on, joined in one white
+/* a period's picker (pickers.tsx, PeriodPick): the step back, the month or year, the step on, joined in one white
    field; the list opens from the middle, its arrow beside the words */
 .period {
+  container-type: inline-size;
   position: relative;
   display: grid;
   grid-template-columns: var(--tap-crowded) minmax(0, 1fr) var(--tap-crowded);
@@ -871,6 +879,10 @@ ul {
   font-variant-numeric: tabular-nums;
   text-align: center;
   text-align-last: center;
+}
+/* (where the letters are large for the width, the words come first: room for the arrow on its own side only) */
+@container (max-width: 15rem) {
+  .period select { padding-inline: 0 var(--space-6); }
 }
 .period::after {
   content: "";
@@ -968,6 +980,9 @@ ul {
   .sample { font-size: var(--text-xs); }
   .sample th, .sample td { padding-inline: var(--space-1); }
   .sample:not(.owner-table) td { padding-inline: calc(var(--space-1) / 2); }
+  /* (its ends stand clear of the frame it scrolls in) */
+  .sample :is(th, td):first-child { padding-inline-start: var(--space-2); }
+  .sample :is(th, td):last-child { padding-inline-end: var(--space-2); }
 }
 /* a line of a statement: the amount first, then what it says */
 .amount {
@@ -1659,7 +1674,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 }
 .wallet-card-name { display: -webkit-box; overflow: hidden; font-size: var(--text-sm); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .wallet-card-figure { margin-top: auto; padding-top: var(--space-2); font-size: var(--text-md); font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.wallet-card-facts { color: color-mix(in oklab, var(--color-paper) 86%, var(--card)); font-size: var(--text-xs); line-height: 1.4; }
+.wallet-card-facts { margin-top: calc(var(--space-1) / 2); color: color-mix(in oklab, var(--color-paper) 86%, var(--card)); font-size: var(--text-xs); line-height: 1.4; }
 .wallet-card-due { display: inline-block; padding-inline: var(--space-2); border-radius: var(--r-pill); background: var(--gel-amber); color: var(--night); font-weight: 800; }
 
 /* ---------- what is left and what lands next (Ahead.tsx) ---------- */
@@ -1687,6 +1702,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .ahead-row { position: relative; display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding-block: var(--space-2); text-align: start; }
 .ahead-day { display: grid; align-content: center; justify-items: center; min-height: calc(var(--tap) - var(--space-1)); padding-block: calc(var(--space-1) / 2); border-radius: var(--r-small); background: var(--color-raised); color: var(--color-text-2); font-size: var(--text-xs); line-height: 1.2; }
 .ahead-day strong { color: var(--color-text); font-size: var(--text-md); font-weight: 800; }
+.is-far strong { font-size: var(--text-sm); }
 .ahead-name { min-width: 0; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .ahead-amount { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ahead-amount.is-pay { color: var(--success-ink); }

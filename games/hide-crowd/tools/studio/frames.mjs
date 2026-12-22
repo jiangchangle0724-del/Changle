@@ -1,7 +1,7 @@
-// The rules in three pictures (src/client/art/how-*.webp), played by the game's own people in a little
+// The rules in pictures (src/client/art/how-*.webp), played by the game's own people in a little
 // studio (frames.ts): each file is its drawings side by side, and the page steps through them (styles.css).
 // Run the game first (npx wrangler dev --port 8790 --var STANDALONE:1), then, in games/hide-crowd:
-//   node tools/studio/frames.mjs http://127.0.0.1:8790 [hide walk punch]
+//   node tools/studio/frames.mjs http://127.0.0.1:8790 [hide walk punch hot crown statues]
 // Needs Playwright and esbuild (the game's own) and sharp beside them; PW_CHROMIUM: a browser to use.
 import { chromium } from "@playwright/test";
 import * as esbuild from "esbuild";
@@ -20,7 +20,7 @@ await page.route("**/hide/studio.js", (route) => route.fulfill({ contentType: "t
 await page.goto(`${base}/hide/studio`);
 await page.waitForFunction(() => window.studio);
 await page.evaluate(() => window.studio.ready);
-for (const name of asked.length ? asked : ["hide", "walk", "punch"]) {
+for (const name of asked.length ? asked : ["hide", "walk", "punch", "hot", "crown", "statues"]) {
   const shots = await page.evaluate((film) => window.studio.film(film), name);
   const drawings = await Promise.all(shots.map((shot) => sharp(Buffer.from(shot.split(",")[1], "base64")).removeAlpha().resize(WIDE, TALL, { kernel: "lanczos3" }).png().toBuffer()));
   const strip = sharp({ create: { width: WIDE * drawings.length, height: TALL, channels: 3, background: "#000" } }).composite(drawings.map((input, index) => ({ input, left: index * WIDE, top: 0 })));

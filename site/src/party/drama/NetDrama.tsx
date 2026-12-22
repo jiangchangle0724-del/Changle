@@ -9,7 +9,7 @@ import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import { GameExitSheet } from "../../online/TableSheet";
 import { Waiting } from "../../online/games/common";
-import { BRIEF_MS } from "../../shared/engine/games/drama";
+import { BRIEF_MS } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { useWakeLock } from "../sensors";
 import { useDramaMusic, useHeld } from "./score";
@@ -34,7 +34,7 @@ import { moodFaces } from "./moods";
 import { scriptFor } from "./script";
 import { dramaSfx } from "./sound";
 import { CheerPill, SayStrip, TossLayer, TossPad, TossRow, type Kind } from "./toss";
-import { PhoneFinale } from "./ceremony";
+import { PhoneFinale, SkipCeremony } from "./ceremony";
 import { useNarration } from "./narrator";
 
 export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) {
@@ -69,7 +69,13 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const actionRow = <div className="dm-dock-row" ref={setActionHost} />;
   const credit = creditOf(v, nameOf, zh, true);
   // 现编一出: the AI writes the next act from everyone's ideas; the host's phone does the asking
-  const ai = useSceneWriter({ v, send: g, zh, family, on: isHost && !!v.own });
+  const ai = useSceneWriter({ v, send: g, zh, family, on: isHost && !!v.own, only: !!v.own?.only && v.own.only === lang });
+  // what this phone reads, for the writer (a room from before this doesn't ask)
+  const tongue = v.own?.tongue;
+  useEffect(() => {
+    if (player && tongue !== undefined && tongue !== lang) g("speak", { lang });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, tongue, lang]);
   const ideas = (between: boolean) => player && <Ideas v={v} me={me} host={isHost} face={face} ai={isHost ? ai : undefined} between={between} onIdea={(text) => g("idea", { text })} onTake={(n) => g("unidea", { n })} />;
 
   // 全家模式 on the host's phone: nothing spicy at their table
@@ -101,6 +107,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const whosOn = player && <WhosOn v={v} ids={players.map((s) => s.id)} nameOf={nameOf} face={face} me={me} onWant={(want) => g("want", { want })} />;
   const blocked = v.next ? !v.next.ok : false;
   const stampDue = useStampDue(v.stampAt, now);
+  // the awards are on: how to skip them
+  const [gala, setGala] = useState<(() => void) | null>(null);
   // one person at the table: monologues and readings, the room guessing out loud
   const alone = players.length === 1;
   const tableScenes = (leave: (then: () => void) => void) => player && <TableScenes v={v} me={me} isHost={isHost} nameOf={nameOf} onWrite={() => leave(() => setWriting(true))} onRemove={(id) => g("unwrite", { id })} library={{ loading: libraryLoading, failed: libraryFailed, retry: () => { libAsked.current = false; setLibraryAttempt((n) => n + 1); } }} few={players.length < 3} full={writeFull(v, me, zh)} />;
@@ -500,11 +508,14 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
 
         {v.phase === "end" && (
           <>
-            <PhoneFinale v={v} ids={players.map((s) => s.id)} nameOf={nameOf} face={face} me={me} sound={sound && !screen} />
-            {whosOn}
-            {isHost && elsewhere}
+            <PhoneFinale v={v} ids={players.map((s) => s.id)} nameOf={nameOf} face={face} me={me} sound={sound && !screen} onLive={(skip) => setGala(() => skip)}>
+              {whosOn}
+              {isHost && elsewhere}
+            </PhoneFinale>
             <Dock>
-              {isHost ? (
+              {gala ? (
+                <SkipCeremony onSkip={gala} />
+              ) : isHost ? (
                 <NextButton v={v} now={now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? (zh ? "再编几出" : "Write some more") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => { track("again", "drama", room?.screens ? "tv" : "net"); g(v.own ? "setup" : "more"); })} />
               ) : (
                 <Waiting>{zh ? "等主人决定接下来玩什么" : "Waiting for the host"}</Waiting>

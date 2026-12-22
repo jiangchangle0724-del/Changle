@@ -1,292 +1,489 @@
-import { ArrowDown, ArrowUp, Check, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Share2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { HEADS_DECKS, type HeadsDeck } from "../../data/postit";
-import { DeckPicker } from "./DeckPicker";
+import { decksFor, type HeadsDeck } from "../../data/postit";
 import { GameShell, usePenalty } from "../../games/GameShell";
-import { GameToy } from "../../games/GameToy";
 import { Choice } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
-import { shuffle } from "../../lib/random";
-import { haptic, sfx } from "../../lib/sfx";
+import { sfx } from "../../lib/sfx";
+import { track } from "../../lib/track";
 import { usePenaltyText, useStore } from "../../store";
-import { Leaderboard, NameFace } from "../common";
-import { enableSensors, upOf, useSensorStatus, useTilt, useWakeLock } from "../sensors";
-import { HeadsStage } from "./HeadsStage";
+import { Button } from "../../ui/Button";
+import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
+import { deckArt, noteArt, padOf, POSTIT_ART, warm } from "./art";
+import { BUZZ, buzz, paper, tick } from "./feel";
+import { useFilm } from "./film";
+import { Haul, type Answer } from "./Haul";
+import { NoteSays, Who } from "./notes";
+import type { Face } from "./paper/faces";
+import { markerReady } from "./paper/marker";
+import { Podium } from "./Podium";
+import { PosterSheet } from "./PosterSheet";
+import { FilmCard, FilmsButton, FilmSwitch, Replay } from "./Replay";
+import { Shelf } from "./Shelf";
+import { HeadsStage, type StageHandle } from "./HeadsStage";
+import { markSeen, pileOf } from "./words";
 import "../../styles/party.css";
-
-type Turn = { word: T; ok: boolean }[];
-type Phase = { k: "setup" } | { k: "ready"; i: number } | { k: "count"; i: number; n: number } | { k: "play"; i: number } | { k: "done"; i: number } | { k: "final" };
-type Run = { i: number; pile: T[]; word: T | null; left: number };
-type Kept = { deck: string; seconds: number; phase: Phase; turns: Record<string, Turn>; run: Run | null };
+import "./postit.css";
 
 /**
- * How far the screen faces the floor (a nod) or the ceiling (tipped back), and how close to upright
- * it has to come back between two: the component of "up" along the screen's own face, so the same
- * held upright or on its side. (Upright, these are the old angles: 50° forward, 55° back, 35°.)
+ * setup: which deck. Then for each player: ready (the phone changes hands), up (the pad is out, waiting to
+ * be put on a forehead), count (3, 2, 1), play, time (the gong), done (the notes they got). Then final.
  */
-const NOD = 0.77;
-const TIP = 0.82;
-const LEVEL = 0.57;
+type Phase =
+  | { k: "setup" }
+  | { k: "ready"; i: number }
+  | { k: "up"; i: number }
+  | { k: "count"; i: number; n: number }
+  | { k: "play"; i: number }
+  | { k: "time"; i: number }
+  | { k: "done"; i: number }
+  | { k: "final" };
+/** a turn under way: what is still in the pile, the word on the pad, the seconds left */
+type Run = { i: number; pile: T[]; word: T | null; left: number };
+type Kept = { deck: string; seconds: number; phase: Phase; turns: Record<string, Answer[]>; run: Run | null };
+
+const COUNT_MS = 820;
+const TIME_MS = 1600;
+const LAST_DECK = "changle.postit.deck";
+const lastDeck = () => {
+  try {
+    return localStorage.getItem(LAST_DECK);
+  } catch {
+    return null;
+  }
+};
 
 /**
- * One phone: the forehead game as Heads Up. Hold the phone to your forehead, screen out, upright or
- * on its side. The table gives clues. Nod down when you get it, tip back to pass.
+ * One phone: the forehead game. Hold the phone to your forehead, screen out, upright or on its side: it
+ * is a pad of paper, a word on every sheet. The table gives clues. Nod when you get it and the sheet
+ * tears off; tip back and it flips over, passed.
  */
 export function Postit({ onBack }: { onBack: () => void }) {
   return (
-    <Resume<Kept> game="postit" version={1}>
+    <Resume<Kept> game="postit" version={2}>
       {(saved) => <PostitGame onBack={onBack} saved={saved} />}
     </Resume>
   );
 }
 
 function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, lang, tr } = useStore();
+  const { players, lang, family } = useStore();
   const zh = lang === "zh";
   const people = useMemo(() => (players.length ? players : [{ id: "me", name: zh ? "你" : "You" }]), [players, zh]);
-  const [deck, setDeck] = useState<HeadsDeck>(() => HEADS_DECKS.find((d) => d.id === saved?.deck) ?? HEADS_DECKS[0]);
+  const alone = people.length === 1;
+  const day = useMemo(() => {
+    const d = new Date();
+    return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }, []);
+  const decks = useMemo(() => decksFor(family, day), [family, day]);
+  const [deckId, setDeckId] = useState(() => saved?.deck ?? (decks[0].season ? decks[0].id : (lastDeck() ?? decks[0].id)));
+  // (family mode switched on mid-game: a deck that isn't for it goes back to the first)
+  const deck: HeadsDeck = decks.find((d) => d.id === deckId) ?? decks[0];
+  const color = padOf(deck.id);
   const [seconds, setSeconds] = useState(saved?.seconds ?? 60);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "setup" });
-  const [turns, setTurns] = useState<Record<string, Turn>>(saved?.turns ?? {});
+  const [turns, setTurns] = useState<Record<string, Answer[]>>(saved?.turns ?? {});
   const [word, setWord] = useState<T | null>(null);
   const [left, setLeft] = useState(seconds);
-  const [flash, setFlash] = useState<"ok" | "pass" | null>(null);
+  const [run, setRun] = useState(0);
+  const [paused, setPaused] = useState(false);
   const pile = useRef<T[]>(saved?.run?.pile ?? []);
   const resume = useRef<Run | null>(saved?.run ?? null);
-  const armed = useRef(false);
-  /** a word is being scored: ignore taps and nods until the next one is up */
-  const busy = useRef(false);
   const ends = useRef(0);
+  const leftMs = useRef(0);
+  const answered = useRef(0);
+  const stage = useRef<StageHandle>(null);
+  /** the word on the pad now, for the clock (its timer was set when an earlier one was) */
+  const onPad = useRef<T | null>(null);
+  onPad.current = word;
   const sensors = useSensorStatus();
+  const film = useFilm();
+  /** whose film is being watched */
+  const [watch, setWatch] = useState<string | null>(null);
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
+  const i = "i" in phase ? phase.i : 0;
+  const cur = "i" in phase ? people[i] : null;
+  const myTurn = cur ? (turns[cur.id] ?? []) : [];
+  const score = myTurn.filter((x) => x.ok).length;
   const playing = phase.k === "play";
-  // The forehead and countdown return behind the curtain, with answered words and time kept.
-  // During the feedback flash the word was already scored: draw the next one on return.
-  const run: Run | null = playing || phase.k === "count"
-    ? { i: phase.i, pile: pile.current, word: playing && !flash ? word : null, left: playing ? left : resume.current?.left ?? seconds }
-    : phase.k === "ready" ? resume.current : null;
-  useKeepProgress<Kept>({ deck: deck.id, seconds, phase: playing || phase.k === "count" ? { k: "ready", i: phase.i } : phase, turns, run }, phase.k !== "setup" && phase.k !== "final");
-  // (from the countdown on: the stage turns with the phone while it is being raised)
-  const tilt = useTilt((phase.k === "count" || playing) && sensors === "on");
-  useWakeLock(phase.k === "count" || playing);
+  const onStage = phase.k === "up" || phase.k === "count" || playing || phase.k === "time";
+  useWakeLock(onStage);
 
+  // the pictures and the pen for what comes next
+  useEffect(() => {
+    void markerReady();
+    warm(noteArt(color), `${POSTIT_ART}/stuck-${color}.webp`, deckArt(deck.id), ...people.slice(0, 8).map((_, n) => `${POSTIT_ART}/who-${n % 15}.webp`));
+  }, [color, deck.id, people]);
+
+  // coming back after a reload: a turn picks up behind the curtain, with its words and its time kept
+  const held: Run | null = onStage && phase.k !== "time" ? { i, pile: pile.current, word, left: playing ? left : (resume.current?.left ?? seconds) } : phase.k === "ready" ? resume.current : null;
+  useKeepProgress<Kept>({ deck: deck.id, seconds, phase: onStage ? (phase.k === "time" ? { k: "done", i } : { k: "ready", i }) : phase, turns, run: held }, phase.k !== "setup" && phase.k !== "final");
+
+  /** There are always a few sheets under the one on top. */
+  const stock = (now: T | null) => {
+    if (pile.current.length >= 3) return;
+    const has = new Set([now?.zh, ...pile.current.map((w) => w.zh)]);
+    pile.current = [...pileOf(deck, family).filter((w) => !has.has(w.zh)), ...pile.current];
+  };
   const draw = () => {
-    if (!pile.current.length) pile.current = shuffle(deck.words);
-    setWord(pile.current.pop()!);
+    stock(word);
+    const next = pile.current.pop()!;
+    stock(next);
+    markSeen(next);
+    setWord(next);
+    film.word(next);
   };
 
-  const begin = async (i: number) => {
-    if (sensors === "off") await enableSensors();
-    if (resume.current?.i !== i) {
-      resume.current = null;
-      pile.current = shuffle(deck.words);
+  const pickDeck = (id: string) => {
+    setDeckId(id);
+    pile.current = [];
+    try {
+      localStorage.setItem(LAST_DECK, id);
+    } catch {
+      // private browsing: it opens on the first deck next time
     }
+  };
+
+  const begin = async () => {
+    tick();
+    // (both inside this tap: an iPhone asks again about a camera that is opened outside one)
+    film.arm();
+    if (sensors === "off") await enableSensors();
+    const kept = resume.current?.i === i ? resume.current : null;
+    resume.current = kept;
+    if (kept?.word) setWord(kept.word);
+    else draw();
+    setLeft(kept?.left ?? seconds);
+    setRun(0);
+    setPaused(false);
+    setPhase({ k: "up", i });
+  };
+
+  const raised = () => {
+    if (phase.k !== "up") return;
+    stage.current?.tear("up");
+    paper.flip();
     setPhase({ k: "count", i, n: 3 });
   };
 
-  // 3, 2, 1
+  // 3, 2, 1, each on a sheet of its own
   useEffect(() => {
     if (phase.k !== "count") return;
     sfx.countdown(phase.n);
+    buzz(BUZZ.count);
     const id = window.setTimeout(() => {
-      if (phase.n > 1) setPhase({ ...phase, n: phase.n - 1 });
-      else {
-        const kept = resume.current;
-        if (kept?.word) setWord(kept.word);
-        else draw();
-        // a nod only counts once the phone has been held level on the forehead
-        armed.current = false;
-        busy.current = false;
-        const remaining = kept?.left ?? seconds;
-        ends.current = performance.now() + remaining * 1000;
-        setLeft(remaining);
-        resume.current = null;
-        setPhase({ k: "play", i: phase.i });
-        sfx.gong("small", 0.8);
-      }
-    }, 900);
+      stage.current?.tear("down");
+      paper.tear();
+      if (phase.n > 1) return setPhase({ ...phase, n: phase.n - 1 });
+      const time = (resume.current?.left ?? seconds) * 1000;
+      resume.current = null;
+      ends.current = performance.now() + time;
+      film.roll({ id: people[phase.i].id, who: people[phase.i].name, total: time, turn: stage.current?.turn() ?? 0, word: onPad.current });
+      setPhase({ k: "play", i: phase.i });
+      sfx.gong("small", 0.8);
+      buzz(BUZZ.go);
+    }, COUNT_MS);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
   // the clock
   useEffect(() => {
-    if (!playing) return;
-    let last = -1;
+    if (!playing || paused) return;
+    let last = Math.ceil((ends.current - performance.now()) / 1000);
     const id = window.setInterval(() => {
       const s = Math.max(0, Math.ceil((ends.current - performance.now()) / 1000));
-      setLeft(s);
-      if (s !== last && s <= 5 && s > 0) sfx.countdown(s);
+      if (s === last) return;
       last = s;
-      if (s <= 0) {
-        window.clearInterval(id);
-        sfx.timeUp();
-        setPhase({ k: "done", i: phase.i });
-      }
-    }, 200);
+      setLeft(s);
+      if (s <= 0) return finishTurn();
+      if (s <= 5) {
+        sfx.countdown(s);
+        buzz(BUZZ.last);
+      } else if (s <= 10) sfx.clock(s % 2 === 0);
+    }, 100);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing]);
+  }, [playing, paused]);
+
+  const finishTurn = () => {
+    stage.current?.stamp(zh ? "时间到" : "Time!");
+    sfx.timeUp();
+    buzz(BUZZ.timeUp);
+    // the word it ended on is on the wall too, not counted: the table may say it was got in time
+    const last = onPad.current;
+    if (last) setTurns((t) => ({ ...t, [people[i].id]: [...(t[people[i].id] ?? []), { word: last, ok: false }] }));
+    film.timeUp();
+    setPaused(false);
+    setPhase({ k: "time", i });
+  };
+  useEffect(() => {
+    if (phase.k !== "time") return;
+    const id = window.setTimeout(() => {
+      void film.cut(people[phase.i].id);
+      setPhase({ k: "done", i: phase.i });
+    }, TIME_MS);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  const pause = () => {
+    if (!playing || paused) return;
+    leftMs.current = ends.current - performance.now();
+    film.pause();
+    setPaused(true);
+  };
+  const goOn = () => {
+    ends.current = performance.now() + Math.max(1000, leftMs.current);
+    film.resume();
+    setPaused(false);
+  };
+  // a call comes in, or the phone is put away: the turn waits
+  const pauseRef = useRef(pause);
+  pauseRef.current = pause;
+  useEffect(() => {
+    const vis = () => document.visibilityState === "hidden" && pauseRef.current();
+    document.addEventListener("visibilitychange", vis);
+    return () => document.removeEventListener("visibilitychange", vis);
+  }, []);
 
   const answer = (ok: boolean) => {
-    if (!playing || !word || busy.current) return;
-    busy.current = true;
-    const id = people[phase.i].id;
+    const now = performance.now();
+    // (one nod is one answer, however it was read)
+    if (!playing || paused || !word || now - answered.current < 280) return;
+    answered.current = now;
+    const id = people[i].id;
     setTurns((t) => ({ ...t, [id]: [...(t[id] ?? []), { word, ok }] }));
-    setFlash(ok ? "ok" : "pass");
+    film.answer(ok);
+    stage.current?.tear(ok ? "down" : "up", ok ? "ok" : undefined);
     if (ok) {
-      sfx.correct();
-      haptic([12, 30, 12]);
+      paper.got(run + 1);
+      buzz(BUZZ.ok);
+      setRun(run + 1);
     } else {
-      sfx.whoosh(0.3, false);
-      haptic(20);
+      paper.flip();
+      buzz(BUZZ.pass);
+      setRun(0);
     }
-    window.setTimeout(() => {
-      busy.current = false;
-      setFlash(null);
-      draw();
-    }, 550);
+    draw();
   };
 
-  // nod down = got it, tip back = pass; come back to upright before the next one counts. Read from
-  // which way the screen faces, so it is the same with the phone upright or on its side
-  useEffect(() => {
-    if (!tilt || !playing || flash) return;
-    const z = upOf(tilt.beta, tilt.gamma)[2];
-    const down = z < -NOD;
-    const back = z > TIP;
-    const level = Math.abs(z) < LEVEL;
-    if (armed.current && (down || back)) {
-      armed.current = false;
-      answer(down);
-    } else if (!armed.current && level) armed.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tilt]);
-
-  const finish = () => {
-    setPhase({ k: "final" });
-    sfx.win();
-    const scores = people.map((p) => (turns[p.id] ?? []).filter((x) => x.ok).length);
+  const scoreOf = (id: string) => (turns[id] ?? []).filter((x) => x.ok).length;
+  const scored = useRef(false);
+  const [poster, setPoster] = useState(false);
+  const [counted, setCounted] = useState(false);
+  /** the films of the round, whoever got the most first */
+  const filmed = people.slice().sort((a, b) => scoreOf(b.id) - scoreOf(a.id)).flatMap((p) => film.films[p.id] ?? []);
+  /** what is there to watch: this turn's, or at the end everybody's */
+  const playable = phase.k === "final" ? filmed : filmed.filter((f) => f.id === watch);
+  const standings = people.map((p, n) => ({ id: p.id, name: p.name, color: n % 15, score: scoreOf(p.id) }));
+  const shown = () => {
+    if (scored.current) return;
+    scored.current = true;
+    setCounted(true);
+    const scores = people.map((p) => scoreOf(p.id));
     const lo = Math.min(...scores);
     if (people.length > 1 && lo < Math.max(...scores)) {
-      const losers = people.filter((_, i) => scores[i] === lo).map((p) => p.name);
-      window.setTimeout(() => penalty.show({ who: losers, kind: "sip", note: zh ? "猜得最少" : "Fewest right" }), 1200);
+      const losers = people.filter((_, n) => scores[n] === lo).map((p) => p.name);
+      window.setTimeout(() => penalty.show({ who: losers, kind: "sip", note: zh ? "猜得最少" : "Fewest right" }), 2400);
     }
+  };
+  const again = () => {
+    scored.current = false;
+    setCounted(false);
+    setTurns({});
+    film.drop();
+    resume.current = null;
+    track("again", "postit", "one");
+    setPhase({ k: "ready", i: 0 });
+  };
+  const another = () => {
+    scored.current = false;
+    setCounted(false);
+    setTurns({});
+    film.drop();
+    resume.current = null;
+    setPhase({ k: "setup" });
   };
 
   const rules = (
     <p>
       {zh
-        ? `轮到的人把手机举到额头上，屏幕朝外，竖着横着都行，词会跟着转正。大家看着屏幕上的词给提示（可以说、可以比划，不能直接说出那个词）。猜对了就低头点一下手机，想跳过就仰头。没有动作感应的话，点屏幕下半边算猜对，上半边跳过。每人一轮，猜得最少的${custom ? "受罚" : "喝"}。`
-        : `Whoever's up holds the phone to their forehead, screen facing out, upright or on its side: the word turns to read the right way up. Everyone else gives clues for the word on screen (talk, act it out, just don't say it). Got it? Nod the phone down. Pass? Tip it back. No motion sensor? Tap the lower half of the screen for got it, the upper half to pass. One round each; fewest right ${custom ? "takes the penalty" : "drinks"}.`}
+        ? `轮到的人把手机举到额头上，屏幕朝外，竖着横着都行，词会自己转正。其他人看着词给提示：可以说，可以演，就是不能说出那个词。猜对了低头，那张纸就撕下来；想跳过就仰头，翻到下一张。手机没有动作感应，就请旁边的人点：下半边算猜对，上半边算跳过，往下撕、往上翻也行。每人一轮，猜得最少的${custom ? "受罚" : "喝"}。`
+        : `Whoever's up holds the phone to their forehead, screen out, upright or on its side: the word turns to read the right way up. Everyone else gives clues: talk, act it out, just don't say the word. Got it? Nod, and the sheet tears off. Pass? Tip back, and it flips over. No motion sensor? Someone next to you taps: the lower half for got it, the upper half to pass (or pull the sheet down, or flick it up). One turn each; fewest right ${custom ? "takes the penalty" : "drinks"}.`}
     </p>
   );
 
-  const cur = phase.k !== "setup" && phase.k !== "final" ? people[phase.i] : null;
-  const myTurn = cur ? turns[cur.id] ?? [] : [];
-
+  const next = phase.k === "done" && i + 1 < people.length ? people[i + 1] : null;
   const actions =
     phase.k === "setup" ? (
       <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "ready", i: 0 })}>
         {zh ? "开始" : "Start"}
       </button>
-    ) : phase.k === "ready" && cur ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => void begin(phase.i)}>
-        {sensors === "asking" ? (zh ? "正在开启动作感应" : "Turning on motion") : zh ? "举好了，开始" : "Ready, go"}
+    ) : phase.k === "ready" ? (
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => void begin()}>
+        {sensors === "asking" ? (zh ? "正在开启动作感应" : "Turning on motion") : zh ? "准备好了" : "I'm ready"}
       </button>
-    ) : phase.k === "done" && cur ? (
-      phase.i + 1 < people.length ? (
-        <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "ready", i: phase.i + 1 })}>
-          {zh ? `下一位：${people[phase.i + 1].name}` : `Next: ${people[phase.i + 1].name}`}
-        </button>
-      ) : (
-        <button type="button" className="btn btn-primary btn-lg" onClick={finish}>
-          {zh ? "看谁猜得最多" : "See who got the most"}
-        </button>
-      )
-    ) : phase.k === "final" ? (
-      <button
-        type="button"
-        className="btn btn-primary btn-lg"
-        onClick={() => {
-          setTurns({});
-          setPhase({ k: "setup" });
-        }}
-      >
-        {zh ? "换一组词再来" : "Another deck"}
+    ) : phase.k === "done" && next ? (
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "ready", i: i + 1 })}>
+        {zh ? `下一位：${next.name}` : `Next: ${next.name}`}
       </button>
+    ) : phase.k === "done" && !alone ? (
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "final" })}>
+        {zh ? "看谁猜得最多" : "See who got the most"}
+      </button>
+    ) : phase.k === "done" || phase.k === "final" ? (
+      <>
+        <button type="button" className="btn btn-lg" onClick={another}>
+          {zh ? "换一本词" : "Another deck"}
+        </button>
+        <button type="button" className="btn btn-primary btn-lg" onClick={again}>
+          {zh ? "再来一轮" : "Go again"}
+        </button>
+      </>
     ) : undefined;
 
   const setup =
     phase.k === "setup"
       ? {
-          says: [tr(deck.name), zh ? `每人 ${seconds} 秒` : `${seconds}s each`],
-          children: (
-            <>
-              <section className="set-item">
-                <h3 className="set-label">{zh ? "猜什么" : "Guess what"}</h3>
-                <DeckPicker value={deck.id} onPick={(id) => setDeck(HEADS_DECKS.find((d) => d.id === id) ?? HEADS_DECKS[0])} zh={zh} />
-              </section>
-              <Choice label={zh ? "每人多久" : "Time each"} value={seconds} onPick={setSeconds} options={[45, 60, 90].map((s) => ({ value: s, label: zh ? `${s} 秒` : `${s}s` }))} />
-            </>
-          ),
+          says: [zh ? `每人 ${seconds} 秒` : `${seconds}s each`],
+          children: <Choice label={zh ? "每人多久" : "Time each"} value={seconds} onPick={setSeconds} options={[45, 60, 90, 120].map((s) => ({ value: s, label: zh ? `${s} 秒` : `${s}s` }))} />,
         }
       : undefined;
 
+  const feels = sensors === "on";
+  const word3 = pile.current;
+  const wordFaces: Face[] = [word, word3[word3.length - 1], word3[word3.length - 2]].filter((w): w is T => !!w).map((t) => ({ k: "word", t }));
+  const faces: Face[] =
+    phase.k === "up"
+      ? [
+          feels
+            ? { k: "raise", big: zh ? "举到｜额头上" : "Up to your forehead", small: zh ? "屏幕朝外，｜拿稳就开始" : "Screen out. Hold it still to start" }
+            : { k: "raise", big: zh ? "举到｜额头上" : "Up to your forehead", small: zh ? "屏幕朝外，｜点一下就开始" : "Screen out, then tap to start" },
+          { k: "digit", n: 3 },
+          { k: "digit", n: 2 },
+        ]
+      : phase.k === "count"
+        ? [...[3, 2, 1].filter((n) => n <= phase.n).map((n): Face => ({ k: "digit", n })), ...wordFaces].slice(0, 3)
+        : wordFaces;
+
   return (
     <GameShell title={GAME_BY_ID.postit.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: cur?.id }} actions={actions} setup={setup}>
-      <div className="pi">
-        {phase.k === "setup" && <GameToy id="postit">{zh ? "把手机举到额头上，大家给提示，你来猜" : "Hold the phone to your forehead. Everyone gives clues, you guess"}</GameToy>}
+      <div className={phase.k === "final" ? "pi is-final" : "pi"}>
+        {phase.k === "setup" && (
+          <>
+            <p className="pi-pitch">{zh ? "手机举到额头上，大家给提示，你来猜" : "Phone to your forehead. They give clues, you guess"}</p>
+            <Shelf decks={decks} value={deck.id} onPick={pickDeck} zh={zh} family={family} day={day} />
+          </>
+        )}
 
         {phase.k === "ready" && cur && (
-          <div className="pass-curtain">
-            <NameFace name={cur.name} size={84} />
-            <p className="pass-lead">{zh ? "轮到" : "Up next"}</p>
+          <div className="pass-curtain pi-hand" key={cur.id}>
+            <Who color={players.length ? i : 4} paper={color} className="pi-hand-who side-picture">
+              <NoteSays note={null} zh={zh} />
+            </Who>
+            <p className="pass-lead">{resume.current?.i === i ? (zh ? `还有 ${resume.current.left} 秒，接着来` : `${resume.current.left}s left. Carry on`) : zh ? "轮到" : "Up next"}</p>
             <p className="pass-name">{cur.name}</p>
-            <div className="heads-how">
+            <div className="pi-how">
               <span className="is-ok">
-                <ArrowDown size={16} strokeWidth={2.6} />
-                {zh ? "低头：猜对" : "Nod down: got it"}
+                <ArrowDown size={18} strokeWidth={2.8} aria-hidden="true" />
+                {zh ? "低头，猜对" : "Nod: got it"}
               </span>
               <span>
-                <ArrowUp size={16} strokeWidth={2.6} />
-                {zh ? "仰头：跳过" : "Tip back: pass"}
+                <ArrowUp size={18} strokeWidth={2.8} aria-hidden="true" />
+                {zh ? "仰头，跳过" : "Tip back: pass"}
               </span>
             </div>
-            <p className="hint">{zh ? "把手机举到额头上，屏幕朝外，竖着横着都行。别偷看。" : "Hold the phone to your forehead, screen out, upright or on its side. No peeking."}</p>
-            {sensors === "none" || sensors === "denied" ? <p className="hint">{zh ? "这部手机没有动作感应：点屏幕下半边算猜对，上半边跳过。" : "No motion sensor here: tap the lower half for got it, the upper half to pass."}</p> : null}
+            <p className={`hint ${sensors === "none" || sensors === "denied" ? "is-needed" : ""}`}>
+              {sensors === "none" || sensors === "denied"
+                ? zh
+                  ? "这部手机没有动作感应，旁边的人帮你点：下半边猜对，上半边跳过。"
+                  : "No motion sensor here. Someone next to you taps: lower half for got it, upper half to pass."
+                : zh
+                  ? "手机拿来放额头上，屏幕朝外。别偷看。"
+                  : "Take the phone, put it on your forehead, screen out. No peeking."}
+            </p>
+            <FilmSwitch film={film} zh={zh} />
           </div>
         )}
 
-        {(phase.k === "count" || phase.k === "play") && (
-          <HeadsStage count={phase.k === "count" ? phase.n : null} word={word} zh={zh} left={left} score={myTurn.filter((x) => x.ok).length} flash={flash} tilt={tilt} onAnswer={answer} />
+        {onStage && cur && (
+          <HeadsStage
+            ref={stage}
+            step={phase.k === "up" ? "raise" : phase.k === "count" ? "count" : phase.k === "play" ? "play" : "time"}
+            faces={faces}
+            paper={color}
+            zh={zh}
+            who={cur.name}
+            you={!players.length}
+            left={left}
+            score={score}
+            run={run}
+            endsAt={ends.current}
+            total={seconds}
+            feels={feels}
+            paused={paused}
+            filming={film.rolling}
+            onRaised={raised}
+            onAnswer={answer}
+            onPause={pause}
+            onResume={goOn}
+            onEnd={finishTurn}
+            onLeave={() => {
+              film.cancel();
+              setPhase({ k: "ready", i });
+            }}
+          />
         )}
 
         {phase.k === "done" && cur && (
-          <>
-            <h2 className="pl-board-title">{zh ? `${cur.name} 猜对 ${myTurn.filter((x) => x.ok).length} 个` : `${cur.name}: ${myTurn.filter((x) => x.ok).length} right`}</h2>
-            <ul className="heads-list">
-              {myTurn.map((x, i) => (
-                <li key={i} className={x.ok ? "is-ok" : ""}>
-                  {x.ok ? <Check size={16} strokeWidth={3} /> : <X size={16} strokeWidth={3} />}
-                  {zh ? x.word.zh : x.word.en}
-                  <small>{zh ? x.word.en : x.word.zh}</small>
-                </li>
-              ))}
-            </ul>
-          </>
+          <Haul
+            key={cur.id}
+            who={cur.name}
+            turn={myTurn}
+            paper={color}
+            zh={zh}
+            onFlip={(n) => setTurns((t) => ({ ...t, [cur.id]: (t[cur.id] ?? []).map((x, m) => (m === n ? { ...x, ok: !x.ok } : x)) }))}
+            film={film.films[cur.id] ? <FilmCard film={film.films[cur.id]} zh={zh} onOpen={() => setWatch(cur.id)} /> : film.cutting === cur.id ? <span className="pi-film is-coming" aria-hidden="true" /> : film.lost === cur.id ? <p className="pi-film-lost">{zh ? "这轮没录上：摄像头可能正被别的 App 用着" : "This turn wasn't filmed: another app may have the camera"}</p> : undefined}
+          />
         )}
 
         {phase.k === "final" && (
           <>
-            <h2 className="pl-board-title">{zh ? "结果" : "Results"}</h2>
-            <Leaderboard rows={people.map((p) => ({ id: p.id, name: p.name, score: (turns[p.id] ?? []).filter((x) => x.ok).length, face: <NameFace name={p.name} size={40} /> }))} unit={zh ? "个" : ""} />
+            <h2 className="pl-board-title">{zh ? "看谁头上最高" : "Tallest pile wins"}</h2>
+            <Podium rows={standings} paper={color} zh={zh} onDone={shown} />
+            {/* (its place is kept while the piles grow, so nothing moves when it turns up) */}
+            <div className={`pi-share ${counted ? "is-in" : ""}`}>
+              {filmed[0] && <FilmsButton film={filmed[0]} disabled={!counted} zh={zh} onOpen={() => setWatch(filmed[0].id)} />}
+              <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => setPoster(true)}>
+                {zh ? "发战报" : "Share the round"}
+              </Button>
+            </div>
+            <PosterSheet
+              open={poster}
+              onClose={() => setPoster(false)}
+              input={() => ({ lang, rows: standings, paper: color, deck: deck.name, words: people.slice().sort((a, b) => scoreOf(b.id) - scoreOf(a.id)).flatMap((p) => (turns[p.id] ?? []).filter((x) => x.ok).map((x) => x.word)) })}
+            />
           </>
         )}
       </div>
+      {watch && playable.length > 0 && (
+        <Replay
+          films={playable}
+          first={watch}
+          paper={color}
+          zh={zh}
+          you={!players.length}
+          onClose={() => setWatch(null)}
+          onDrop={(id) => {
+            film.drop(id);
+            if (playable.length < 2) setWatch(null);
+          }}
+        />
+      )}
     </GameShell>
   );
 }

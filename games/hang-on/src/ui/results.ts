@@ -1,0 +1,191 @@
+/**
+ * 结算（3.0）：三颗大星一颗颗砸下来，用时，下面是每个人；一个大「下一关」。以前是一张写满字的纸，一个人玩也夸「好队友」。
+ * 主机、加入的手机、电视局的手柄同一块：主机算好的 Results 加上每个人的名字颜色样子。
+ */
+import './results.css';
+import { sfx } from '../audio/sfx';
+import { goalText } from '../goal-text';
+import { onLang, tr } from '../i18n';
+import type { Look } from '../look';
+import type { Results } from '../net/protocol';
+import type { GameMode } from '../physics/world';
+import { resultsTitle, teamName } from '../results';
+import { avatar, h, reducedMotion } from './dom';
+import { envelope, ingot, star } from './glyphs';
+import { icon, type IconName } from './icons';
+
+export interface ResultPerson {
+  name: string;
+  color: string;
+  look: Look;
+  me?: boolean;
+}
+export interface ResultsModel {
+  r: Results;
+  people: ResultPerson[];
+  /** 高手几秒。 */
+  par?: number;
+  /** 关名（「3. 筷子桥」）。 */
+  level: string;
+  hasNext: boolean;
+  rain?: boolean;
+  /** 精彩回放录到了什么事。 */
+  replay?: { zh: string; en: string };
+  /** 每日一关：成绩交得怎么样了；能不能看榜。 */
+  daily?: string;
+  board?: boolean;
+  /** 观众那一行（谁先掉、谁押得准）。 */
+  crowd?: string;
+}
+export interface ResultsActions {
+  next(): void;
+  again(): void;
+  lobby(): void;
+  rain(): void;
+  replay(): void;
+  board(): void;
+  /** 晒一下：出一张这一局的图（电视上没有这一项）。 */
+  card?(m: ResultsModel): void;
+}
+export interface ResultsView {
+  readonly el: HTMLElement;
+  set(m: ResultsModel | null): void;
+}
+
+export const time = (s: number): string => (s >= 60 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}` : s.toFixed(1));
+
+export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { tv?: boolean } = {}): ResultsView {
+  const el = h('section', { class: opts.tv ? 'results tv' : 'results', id: 'results', hidden: true, aria: { live: 'polite' } });
+  parent.append(el);
+  let last: ResultsModel | null = null;
+  let shown = '';
+  const key = (id: string, cls: string, kids: (Node | string)[], fn: () => void): HTMLButtonElement =>
+    h('button', { class: cls, id, click: () => (sfx.tick(), fn()) }, ...kids);
+
+  /** 顺手的键：横着的手机上只剩图标，和「再来」「大厅」排一行。 */
+  const extra = (id: string, ic: IconName, text: string, fn: () => void): HTMLButtonElement => {
+    const b = key(id, 'key more', [icon(ic), h('span', { class: 'tx', text })], fn);
+    b.setAttribute('aria-label', text);
+    return b;
+  };
+
+  const render = (m: ResultsModel, fresh: boolean): void => {
+    const { r } = m;
+    const mode: GameMode = r.mode ?? 'climb';
+    const climb = mode === 'climb' || mode === 'team';
+    const name = (i: number): string => m.people[i]?.name ?? `P${i + 1}`;
+    const solo = m.people.length <= 1;
+    const face = (i: number, px: number): Node => {
+      const p = m.people[i];
+      return p ? avatar(p.look, p.color, px) : h('span');
+    };
+    const goals = r.goals ?? [];
+    // ---- 上面：星、标题、用时
+    const stars = goals.length
+      ? h(
+          'div',
+          { class: 'big-stars', role: 'img', label: tr(`${goals.filter((g) => g.ok).length} 颗星，一共 ${goals.length} 颗`, `${goals.filter((g) => g.ok).length} of ${goals.length} stars`) },
+          ...goals.map((g, i) => {
+            const s = h('span', { class: g.ok ? 'bs on' : 'bs', style: `--i:${i}` }, star(g.ok));
+            if (g.fresh) s.append(h('i', { class: 'new', text: tr('新', 'New') }));
+            return s;
+          }),
+        )
+      : null;
+    const fast = climb && m.par && r.time <= m.par;
+    const head = h(
+      'div',
+      { class: 'res-head' },
+      stars,
+      h('h2', { id: 'winTitle', text: resultsTitle(r, name) }),
+      h(
+        'p',
+        { class: 'res-time' },
+        icon('timer'),
+        h('b', { id: 'winTime', text: time(r.time) }),
+        climb && m.par ? h('span', { class: fast ? 'fast' : '', text: fast ? tr(`比高手的 ${m.par} 秒还快！`, `Faster than the pros (${m.par} s)!`) : tr(`高手 ${m.par} 秒`, `Pros: ${m.par} s`) }) : null,
+      ),
+      goals.length
+        ? h('ul', { class: 'goal-list', id: 'goalList' }, ...goals.map((g) => h('li', { class: g.ok ? 'ok' : '' }, star(g.ok), goalText(g.key, g.target))))
+        : null,
+      r.envelopes && r.envelopes.of
+        ? h('p', { class: 'res-env' }, envelope(true), tr(`这一局捡到 ${r.envelopes.got} / ${r.envelopes.of}`, `${r.envelopes.got} of ${r.envelopes.of} this run`), r.envelopes.fresh ? h('b', { text: tr(`，扭蛋机多了 ${r.envelopes.fresh} 个`, `, ${r.envelopes.fresh} new for the prize machine`) }) : null)
+        : null,
+      r.escort ? h('p', { class: 'res-env' }, ingot(), tr('大元宝也送到了', 'The big ingot made it too')) : null,
+      m.daily ? h('p', { class: 'res-line' }, icon('calendar'), h('span', { id: 'dailyLine', text: m.daily })) : null,
+      m.crowd ? h('p', { class: 'res-line' }, icon('eye'), h('span', { id: 'crowdLine', text: m.crowd })) : null,
+    );
+
+    // ---- 下面：每个人
+    const rows: HTMLElement[] = [];
+    const row = (i: number, rank: string | null, note: string, tag = ''): HTMLElement =>
+      h('li', { class: m.people[i]?.me ? 'me' : '' }, rank === null ? null : h('span', { class: 'rk', text: rank }), face(i, 46), h('span', { class: 'who', text: name(i) }), h('span', { class: 'n', text: note }), tag ? h('span', { class: 'tag', text: tag }) : null);
+    const falls = (n: number): string => (n ? tr(`摔了 ${n} 次`, `${n} ${n === 1 ? 'fall' : 'falls'}`) : tr('一次没摔', 'no falls'));
+    if (climb && !solo) {
+      // 摔得最多的是「今晚的汤圆」；抓得最多的是「抓王」
+      const most = Math.max(...r.deaths);
+      const grab = Math.max(...r.grabs);
+      const order = r.deaths.map((_, i) => i).sort((a, b) => (r.deaths[a] ?? 0) - (r.deaths[b] ?? 0));
+      for (const i of order) rows.push(row(i, null, `${falls(r.deaths[i] ?? 0)} · ${tr(`抓 ${r.grabs[i] ?? 0} 下`, `${r.grabs[i] ?? 0} grabs`)}`, most > 0 && r.deaths[i] === most && r.deaths.filter((d) => d === most).length === 1 ? tr('今晚的汤圆', 'Tonight’s dumpling') : grab > 0 && r.grabs[i] === grab && r.grabs.filter((g) => g === grab).length === 1 ? tr('抓王', 'Best grip') : ''));
+    } else if (climb && solo) {
+      rows.push(h('li', { class: 'me' }, face(0, 46), h('span', { class: 'who', text: name(0) }), h('span', { class: 'n', text: `${falls(r.deaths[0] ?? 0)} · ${tr(`抓 ${r.grabs[0] ?? 0} 下`, `${r.grabs[0] ?? 0} grabs`)}` })));
+    } else if (r.order) {
+      r.order.forEach(([i, t], k) => {
+        const team = r.teams?.[i];
+        rows.push(row(i, String(k + 1), t === null ? tr('没到终点', 'did not finish') : mode === 'last' ? tr(`撑了 ${t.toFixed(1)} 秒`, `${t.toFixed(1)} s`) : `${t.toFixed(1)} s`, team === undefined ? '' : teamName(team)));
+      });
+    } else {
+      const score = r.rounds ?? r.caught ?? [];
+      const order = m.people.map((_, i) => i).sort((a, b) => (score[b] ?? 0) - (score[a] ?? 0));
+      order.forEach((i, k) => rows.push(row(i, String(k + 1), mode === 'gold' ? tr(`赢 ${score[i] ?? 0} 局`, `${score[i] ?? 0} rounds`) : tr(`接到 ${score[i] ?? 0} 个`, `${score[i] ?? 0} caught`))));
+    }
+    const betrayals = solo ? [] : r.betrayals.slice(0, 3);
+    const side = h(
+      'div',
+      { class: 'res-side' },
+      h('ol', { id: 'deathList' }, ...rows),
+      betrayals.length
+        ? h('div', { class: 'betray' }, h('h3', { text: tr('谁松的手', 'Who let go') }), h('ul', { id: 'betrayList' }, ...betrayals.map(([by, victim, n]) => h('li', { text: tr(`${name(by)} 放掉了 ${name(victim)}${n > 1 ? ` ×${n}` : ''}`, `${name(by)} dropped ${name(victim)}${n > 1 ? ` ×${n}` : ''}`) }))))
+        : null,
+    );
+    const nextText = mode === 'rain' ? tr('接着闯关', 'Keep climbing') : mode === 'last' || mode === 'gold' ? tr('换个场地', 'Next arena') : tr('下一关', 'Next level');
+    const againText = climb ? tr('再来一次', 'Play again') : tr('再来一局', 'Rematch');
+    const keys = h(
+      'div',
+      { class: 'res-keys' },
+      m.hasNext ? key('nextBtn', 'key sun big', [nextText, icon('right')], act.next) : null,
+      m.rain ? key('rainBtn', 'key coral', [envelope(true), tr('彩蛋：红包雨！', 'Secret: envelope rain!')], act.rain) : null,
+      h(
+        'div',
+        { class: 'res-two' },
+        mode === 'rain' ? null : key('againBtn', m.hasNext ? 'key' : 'key sun big', [icon('redo'), againText], act.again),
+        key('lobbyBtn2', 'key', [icon('home'), tr('大厅', 'Lobby')], act.lobby),
+        m.replay ? extra('replayBtn', 'film', tr(`回放：${m.replay.zh}`, `Replay: ${m.replay.en}`), act.replay) : null,
+        m.board ? extra('dailyBoardBtn', 'trophy', tr('今日排行', "Today's board"), act.board) : null,
+        act.card ? extra('cardBtn', 'camera', tr('晒一下', 'Show it off'), () => act.card?.(m)) : null,
+      ),
+    );
+    el.classList.toggle('fresh', fresh && !reducedMotion());
+    // 星星一颗颗砸下来，砸一下响一下（和 results.css 的节奏对着）
+    if (fresh) goals.filter((g) => g.ok).forEach((g, k) => setTimeout(() => last && sfx.star(k), reducedMotion() ? 0 : 430 + goals.indexOf(g) * 280));
+    el.replaceChildren(h('div', { class: 'res-card' }, h('p', { class: 'res-level', text: m.level }), head, h('div', { class: 'res-right' }, side, keys)));
+  };
+  onLang(() => last && render(last, false));
+
+  return {
+    el,
+    set(m) {
+      last = m;
+      el.hidden = !m;
+      if (!m) {
+        shown = '';
+        return;
+      }
+      const sig = JSON.stringify(m);
+      if (sig === shown) return;
+      const fresh = shown === '';
+      shown = sig;
+      render(m, fresh);
+    },
+  };
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 手机局检查：一部手机开房自己也玩，两部手机扫码进来，每部手机都看得到画面、按得动，倒数、结算、再来一次都跟着走；
-// 一部走直连、一部走绕路，快照的频率对；电视局的手柄不下载画面。
+// 一部走直连、一部走绕路，快照的频率对；电视局的手柄不下载画面。最后在手机上自己搭一关、试玩、分享。
 // npm run dev（或 wrangler dev）开着，然后 npm run phone-check。截图放在系统临时目录。
 // 第一部手机真画画面，第二部不画；房主默认不画（CI 的机器没显卡，三部都画就慢得像卡死），RENDER=1 房主也画（看截图用）。
 import assert from 'node:assert/strict';
@@ -74,6 +74,22 @@ async function context(options, name, init) {
   return { ctx, page, requests };
 }
 const shown = (page, sel) => page.locator(sel).isVisible();
+/** 大厅出来了、房间也连上了、几块东西停稳了：返回房间码。 */
+async function ready(page) {
+  await page.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 30000 });
+  await sleep(700);
+  return page.evaluate(() => hangOn.link.code);
+}
+/** 关上最上面那张纸。 */
+const shut = (page) => page.locator('.sheet > header > .disc').last().tap();
+/** 这些键看得见、点得到：在屏幕里，正中间没被别的盖住。 */
+const reach = (page, ids) =>
+  page.evaluate((ids) => ids.map((id) => {
+    const r = document.getElementById(id).getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return `${id}:${Math.round(r.top)}-${Math.round(r.bottom)}/${innerHeight}:${r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && hit?.closest('button')?.id === id ? 'ok' : 'no'}`;
+  }), ids);
+const allOk = (list) => list.every((x) => x.endsWith(':ok'));
 
 console.log(`Screenshots: ${out}`);
 try {
@@ -81,18 +97,26 @@ try {
   const h = await context(PHONE, 'host');
   host = h.page;
   await host.goto(`${BASE}/hang-on/?lang=zh&level=table-01${RENDER ? '' : '&render=0'}`);
-  await host.waitForFunction(() => /^[A-Z2-9]{4}$/.test(document.getElementById('code')?.textContent ?? ''));
-  const code = await host.locator('#code').textContent();
+  const code = await ready(host);
   assert(check('手机上打开主机页自动是手机局', await host.evaluate(() => hangOn.phoneMode && document.body.classList.contains('phone')), code));
-  check('大厅说的是手机局（不用电视），键盘加入和绕路键收起来', (await shown(host, '#lobby p.phone-only')) && !(await shown(host, '#lobby p.tv-only')) && !(await shown(host, '#kbBtn')) && !(await shown(host, '#relayBtn')));
-  const mine = await host.locator('#seats .seat.me .nm').textContent();
-  check('大厅里有房主自己的座位卡', mine === '房主', mine);
+  check('大厅是手机的样子：没有常驻的二维码，没有键盘加入', (await shown(host, '#home.host')) && !(await shown(host, '#qr')) && (await host.locator('#kbBtn').count()) === 0);
+  const lobbyKeys = await reach(host, ['startBtn', 'levelCard', 'meBtn', 'inviteBtn', 'settingsBtn']);
+  check('大厅的几个键看得见、点得到', allOk(lobbyKeys), lobbyKeys.join(' '));
+  const mine = await host.evaluate(() => hangOn.home().people.find((p) => p.me)?.name);
+  check('大厅里有房主自己', mine === '房主', mine);
   check('房主是 0 号颜色（草莓粉）', (await host.evaluate(() => hangOn.sim.players[0]?.color)) === '#F28CA6');
   await screenshot(host, 'host-lobby');
-  const lookBefore = await host.evaluate(() => document.querySelector('#seats .seat.me canvas')?.toDataURL());
-  await host.locator('#seats .seat.me').tap();
-  const lookAfter = await host.evaluate(() => document.querySelector('#seats .seat.me canvas')?.toDataURL());
-  check('点自己的座位卡换个样子（真点击）', lookBefore !== lookAfter);
+  await host.locator('#inviteBtn').tap();
+  check('邀请那张纸：房间码对得上，二维码在', (await host.locator('#inviteCode').textContent()) === code && (await shown(host, '.sheet .qr svg')));
+  await screenshot(host, 'host-invite');
+  await shut(host);
+  await host.locator('#meBtn').tap();
+  const hatBefore = await host.evaluate(() => JSON.stringify(hangOn.home().people.find((p) => p.me).look));
+  await host.locator('.sheet .opt:not(.on):not(.locked)').first().tap();
+  const hatAfter = await host.evaluate(() => JSON.stringify(hangOn.home().people.find((p) => p.me).look));
+  check('换装那张纸里点一顶帽子就戴上（真点击）', hatBefore !== hatAfter);
+  await screenshot(host, 'host-wardrobe');
+  await shut(host);
 
   // ---------- 两部手机扫码进来 ----------
   const pads = [];
@@ -103,13 +127,14 @@ try {
     await pad.page.goto(render ? `${BASE}/hang-on/r/${code}` : `${BASE}/hang-on/pad/?code=${code}&render=0`);
     check(`手机 ${i + 1} 的房间码填好了`, (await pad.page.locator('#code').inputValue()) === code);
     await pad.page.locator('#name').fill(name);
-    await pad.page.locator('#joinForm button[type=submit]').tap();
-    await pad.page.locator('#pad').waitFor({ state: 'visible' });
+    if (render) await screenshot(pad.page, 'join');
+    await pad.page.locator('#joinBtn').tap();
+    await pad.page.locator('#home').waitFor({ state: 'visible' });
     pads.push(pad);
   }
   // 房主也画画面时（RENDER=1）这台机器忙，直连可能超时改走绕路：那时只要连上就行
-  const ready = await until(() => host.evaluate((strict) => hangOn.peers().length === 2 && hangOn.peers().every((p) => p.connected && (p.direct || (!strict && p.relayed))), !RENDER), 15000);
-  assert(check(RENDER ? '两部手机都连上' : '两部手机都连上、直连', ready >= 0, `${ready.toFixed(0)} ms`));
+  const linked = await until(() => host.evaluate((strict) => hangOn.peers().length === 2 && hangOn.peers().every((p) => p.connected && (p.direct || (!strict && p.relayed))), !RENDER), 15000);
+  assert(check(RENDER ? '两部手机都连上' : '两部手机都连上、直连', linked >= 0, `${linked.toFixed(0)} ms`));
   check('进来的手机拿 1、2 号颜色（0 号是房主的）', JSON.stringify(await host.evaluate(() => hangOn.peers().map((p) => p.color).sort())) === '[1,2]');
   check('房主排在手柄后面', (await host.evaluate(() => [hangOn.sim.players.length, hangOn.localIndex])).join() === '3,2');
   for (const [i, pad] of pads.entries()) {
@@ -120,7 +145,7 @@ try {
     check(`手机 ${i + 1} 知道自己是第几个人`, me === seat, `${me}`);
     const names = await pad.page.evaluate(() => hangOnPad.view.sim.players.length);
     check(`手机 ${i + 1} 画面里有三个人`, names === 3, `${names}`);
-    check(`手机 ${i + 1} 在大厅：出大厅菜单（和房主一样能选关、按开始），不出「等房主开始」`, (await shown(pad.page, '#mStart')) && !(await shown(pad.page, '#vWait')));
+    check(`手机 ${i + 1} 在大厅：和房主一样能选关、按开始`, (await shown(pad.page, '#startBtn')) && (await shown(pad.page, '#levelCard')));
     check(`手机 ${i + 1} 没下载物理（Rapier）`, !pad.requests.some((u) => /\/world-[^/]*\.js/.test(u)));
     await screenshot(pad.page, `pad${i + 1}-lobby`);
   }
@@ -132,21 +157,28 @@ try {
   })();
   check('手机上的人和房主那边的位置对得上', gap < 30, `${gap.toFixed(1)} px`);
 
-  // 手柄上的按钮在真手机上点得动（以前整块手柄掐了 touchend，换样子、召唤都点不动）
-  await pads[0].page.locator('#lookBtn2').tap();
-  check('手柄上「样子」键真点得开', await until(() => pads[0].page.evaluate(() => document.getElementById('lookDlg').open), 2000) >= 0);
-  await pads[0].page.locator('#lookDone').tap();
-  await until(() => pads[0].page.evaluate(() => !document.getElementById('lookDlg').open), 2000);
+  // 手机上的键真点得动，换的样子房主那边马上看得到
+  await pads[0].page.locator('#meBtn').tap();
+  await pads[0].page.locator('.sheet .opt:not(.on):not(.locked)').nth(2).tap();
+  const worn = await pads[0].page.evaluate(() => JSON.stringify(hangOnPad.look));
+  check('手机 1 换了帽子，房主那边跟着变', (await until(() => host.evaluate((w) => hangOn.peers().some((p) => JSON.stringify(p.look) === w), worn), 3000)) >= 0);
+  await shut(pads[0].page);
+  // 大厅里说一句：另一部手机也收到
+  const heard = await pads[1].page.evaluate(() => hangOnPad.view.events);
+  await pads[0].page.locator('#chatBtn').tap();
+  await pads[0].page.locator('#home .emote').first().tap();
+  check('大厅里说一句，另一部手机也收到', (await until(() => pads[1].page.evaluate((n) => hangOnPad.view.events > n, heard), 3000)) >= 0);
+  check('大厅里大家站开了，不叠在一起', (await host.evaluate(() => { const xs = hangOn.sim.players.map((p) => p.body.x).sort((a, b) => a - b); return Math.min(...xs.slice(1).map((x, i) => x - xs[i])); })) > 50);
 
   // ---------- 开始：倒数在每部手机上 ----------
   await host.locator('#startBtn').tap();
   assert(check('房主点开始进入倒数', (await phase('countdown')) >= 0));
   check('倒数时房主的摇杆和抓键出来了', await shown(host, '#touch'));
-  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 也在倒数`, (await until(() => shown(pad.page, '#vCount'), 2000)) >= 0);
+  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 也在倒数`, (await until(() => shown(pad.page, '#countdown'), 2000)) >= 0);
   await screenshot(host, 'host-countdown');
   await screenshot(pads[0].page, 'pad1-countdown');
   assert(check('倒数完开始玩', (await phase('playing')) >= 0));
-  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 倒数收起来`, (await until(() => pad.page.evaluate(() => document.getElementById('vCount').hidden), 2500)) >= 0);
+  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 倒数收起来`, (await until(() => pad.page.evaluate(() => document.getElementById('countdown').hidden), 2500)) >= 0);
 
   // 房主的抓键：真按下去就是抓，松开就放
   const grabL = host.locator('#touch .grab:not(.r)');
@@ -225,20 +257,14 @@ try {
   }
   assert(check('房主出结算页', (await phase('results')) >= 0));
   for (const [i, pad] of pads.entries()) {
-    const res = await until(() => pad.page.evaluate(() => !document.getElementById('vResults').hidden && document.querySelectorAll('#vDeathList li').length === 3), 4000);
+    const res = await until(() => pad.page.evaluate(() => !document.getElementById('results').hidden && document.querySelectorAll('#deathList li').length === 3), 4000);
     check(`手机 ${i + 1} 也出结算，三个人都在`, res >= 0);
   }
-  const rows = await pads[0].page.locator('#vDeathList .who').allTextContents();
+  const rows = await pads[0].page.locator('#deathList .who').allTextContents();
   check('结算上有房主和两个人的名字', ['房主', '阿一', '阿二'].every((n) => rows.includes(n)), rows.join(', '));
   await screenshot(host, 'host-results');
   await screenshot(pads[0].page, 'pad1-results');
   // iPhone 的 Safari 横着只有 750×342：结算分左右两列，「下一关」「再来一次」不用往下滚就看得见、点得到
-  const reach = (page, ids) =>
-    page.evaluate((ids) => ids.map((id) => {
-      const r = document.getElementById(id).getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return `${id}:${Math.round(r.top)}-${Math.round(r.bottom)}/${innerHeight}:${r.top >= 0 && r.bottom <= innerHeight && hit?.closest('button')?.id === id ? 'ok' : 'no'}`;
-    }), ids);
   // （开局时手机局进了全屏，先退出来才能改窗口大小）
   const resize = async (page, viewport) => {
     await page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : null));
@@ -246,21 +272,23 @@ try {
     await page.setViewportSize(viewport);
   };
   for (const page of [host, pads[0].page]) await resize(page, { width: 750, height: 342 });
-  await sleep(300);
+  await sleep(1200);
   const hostReach = await reach(host, ['nextBtn', 'againBtn']);
-  check('房主手机（Safari 横着 750×342）：结算的「下一关」「再来一次」看得见、点得到', hostReach.every((s) => s.endsWith(':ok')), hostReach.join(' '));
-  const padReach = await reach(pads[0].page, ['vNextLevel', 'vAgain', 'vToLobby']);
-  check('手机 1（Safari 横着 750×342）：结算的三个键看得见、点得到', padReach.every((s) => s.endsWith(':ok')), padReach.join(' '));
+  check('房主手机（Safari 横着 750×342）：结算的「下一关」「再来一次」看得见、点得到', allOk(hostReach), hostReach.join(' '));
+  const padReach = await reach(pads[0].page, ['nextBtn', 'againBtn', 'lobbyBtn2']);
+  check('手机 1（Safari 横着 750×342）：结算的三个键看得见、点得到', allOk(padReach), padReach.join(' '));
   await screenshot(host, 'host-results-safari');
   await screenshot(pads[0].page, 'pad1-results-safari');
   // 竖过来再横回去：画面跟着铺满，不留半边空的
   for (const viewport of [{ width: 390, height: 844 }, PHONE.viewport]) {
     await resize(pads[0].page, viewport);
     const full = () => pads[0].page.evaluate(() => {
+      // 玩过一局以后竖着拿，整块画面是转过来的：量画布自己那边的宽高（clientWidth），再看转完有没有铺满屏幕
       const c = document.getElementById('view');
       const r = c.getBoundingClientRect();
       const dpr = Math.min(2, devicePixelRatio);
-      return { ok: Math.abs(r.width - document.documentElement.clientWidth) < 1 && Math.abs(c.width / dpr - r.width) < 1 && Math.abs(c.height / dpr - r.height) < 1, box: [r.width, r.height], buffer: [c.width, c.height] };
+      const near = (a, b) => Math.abs(a - b) < 1;
+      return { ok: near(r.width, document.documentElement.clientWidth) && near(r.height, document.documentElement.clientHeight) && near(c.width / dpr, c.clientWidth) && near(c.height / dpr, c.clientHeight), box: [r.width, r.height], css: [c.clientWidth, c.clientHeight], buffer: [c.width, c.height] };
     });
     const at = await until(async () => (await full()).ok, 3000);
     check(`手机 1 转成 ${viewport.width}×${viewport.height}（innerWidth 晚一步变）：画面铺满`, at >= 0, JSON.stringify(await full()));
@@ -269,7 +297,7 @@ try {
   await sleep(300);
   await host.locator('#againBtn').tap();
   assert(check('再来一次：直接倒数', (await phase('countdown')) >= 0));
-  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 结算收起、跟着倒数`, (await until(() => pad.page.evaluate(() => document.getElementById('vResults').hidden && !document.getElementById('vCount').hidden), 3000)) >= 0);
+  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 结算收起、跟着倒数`, (await until(() => pad.page.evaluate(() => document.getElementById('results').hidden && !document.getElementById('countdown').hidden), 3000)) >= 0);
   // 「回大厅」收在左上角的菜单里（3.0）：先开菜单再按，手一滑不会把大家这局弄没了；有别人在，菜单开着大家照玩
   assert(check('再来一次：倒数完开始玩', (await phase('playing')) >= 0));
   await host.locator('#pauseBtn').tap();
@@ -282,19 +310,49 @@ try {
   check('手机 1 的菜单收起了', (await pads[0].page.locator('.sheet').count()) === 0);
   await host.locator('.sheet #lobbyBtn').tap();
   assert(check('菜单里按「回大厅」', (await phase('lobby')) >= 0));
-  // 房主回了大厅，别的手机也跟着回大厅（12-04 Steve）：出大厅菜单，和房主一样能选关、按开始；「等房主开始」那条收起
-  for (const [i, pad] of pads.entries()) {
-    check(`手机 ${i + 1} 跟着回到大厅：出大厅菜单，「等房主开始」收起`, (await until(async () => (await shown(pad.page, '#menu')) && (await shown(pad.page, '#mStart')) && !(await shown(pad.page, '#vWait')), 3000)) >= 0);
-  }
+  // 房主回了大厅，别的手机也跟着回大厅（12-04 Steve）：和房主一样能选关、按开始
+  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 跟着回到大厅`, (await until(() => shown(pad.page, '#home'), 3000)) >= 0);
   await screenshot(pads[0].page, 'pad1-lobby');
-  await pads[0].page.locator('#mStart').tap();
-  assert(check('手机局里别的手机按大厅的「开始」也能开局', (await phase('countdown')) >= 0));
-  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 开局后大厅菜单收起`, (await until(async () => !(await shown(pad.page, '#menu')), 3000)) >= 0);
+  await until(() => pads[0].page.evaluate(() => hangOnPad.menu.canStart), 5000);
+  await pads[0].page.locator('#startBtn').tap();
+  assert(check('手机局里别的手机按「开始」也能开局', (await phase('countdown')) >= 0));
+  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 开局后大厅收起`, (await until(async () => !(await shown(pad.page, '#home')), 3000)) >= 0);
+
+  // ---------- 手机锁着竖屏：开局自己把画面转过来，摇杆跟着转；回大厅可以转回竖着的 ----------
+  const tall = await context({ ...PHONE, viewport: { width: 390, height: 760 } }, 'tall');
+  await tall.page.goto(`${BASE}/hang-on/?lang=zh&level=table-01&render=0`);
+  await ready(tall.page);
+  const tallKeys = await reach(tall.page, ['startBtn', 'levelCard', 'meBtn', 'itemBtn', 'inviteBtn', 'settingsBtn', 'dailyBtn']);
+  check('竖着拿：大厅的几个键看得见、点得到', allOk(tallKeys), tallKeys.join(' '));
+  await screenshot(tall.page, 'tall-lobby');
+  await tall.page.locator('#startBtn').tap();
+  check('竖着拿也能开局：画面转过来，横着铺满', (await until(() => tall.page.evaluate(() => {
+    const c = document.getElementById('stage');
+    return document.body.classList.contains('rot') && c.clientWidth === innerHeight && c.clientHeight === innerWidth;
+  }), 4000)) >= 0);
+  await until(() => tall.page.evaluate(() => hangOn.phase === 'playing'), 8000);
+  // 手机横过来拿以后，「往右推」在屏幕坐标里是往下
+  const cdp = await tall.ctx.newCDPSession(tall.page);
+  const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  await finger('touchStart', 110, 130);
+  await finger('touchMove', 110, 180);
+  await finger('touchMove', 110, 215);
+  const pushed = await until(() => tall.page.evaluate(() => hangOn.touch.aim.x > 0.8 && Math.abs(hangOn.touch.aim.y) < 0.3), 2000);
+  check('摇杆跟着转：横着拿往右推，就是往右', pushed >= 0, JSON.stringify(await tall.page.evaluate(() => hangOn.touch.aim)));
+  await finger('touchEnd');
+  await sleep(2600);
+  await screenshot(tall.page, 'tall-playing');
+  await tall.page.locator('#pauseBtn').tap();
+  await tall.page.locator('.sheet #lobbyBtn').tap();
+  await until(() => shown(tall.page, '#turnBtn'), 3000);
+  await tall.page.locator('#turnBtn').tap();
+  check('回到大厅，点一下转回竖着的', (await until(() => tall.page.evaluate(() => !document.body.classList.contains('rot')), 2000)) >= 0);
+  await tall.ctx.close();
 
   // ---------- 一个人玩：真停下来、重来、返回键 ----------
   const solo = await context(PHONE, 'solo');
   await solo.page.goto(`${BASE}/hang-on/?lang=zh&level=table-01&render=0`);
-  await solo.page.waitForFunction(() => /^[A-Z2-9]{4}$/.test(document.getElementById('code')?.textContent ?? ''));
+  await ready(solo.page);
   await solo.page.locator('#startBtn').tap();
   await until(() => solo.page.evaluate(() => hangOn.phase === 'playing'), 8000);
   const still = () => solo.page.evaluate(async () => { const t = hangOn.sim.time; await new Promise((r) => setTimeout(r, 400)); return hangOn.sim.time === t; });
@@ -315,22 +373,107 @@ try {
   await solo.page.locator('#restartBtn').tap();
   check('重来：从头开始', before > 1 && (await until(() => solo.page.evaluate(() => hangOn.sim.time < 1), 3000)) >= 0, `${before.toFixed(1)} s`);
 
+  // ---------- 晒一下：结算页出一张图 ----------
+  await solo.page.evaluate(() => { const g = hangOn.sim.level.goal; hangOn.sim.teleport(0, g.x + g.w / 2, g.y + g.h - 30); });
+  await until(() => solo.page.evaluate(() => hangOn.phase === 'results'), 12000);
+  await solo.page.locator('#cardBtn').tap();
+  const made = await until(() => solo.page.evaluate(() => { const i = document.querySelector('.card-img'); return !!i && i.naturalWidth === 1080 && i.naturalHeight === 1440; }), 8000);
+  check('结算页「晒一下」：画出一张竖图，能存', made >= 0 && (await solo.page.evaluate(() => /\.jpg$/.test(document.getElementById('cardSave').download))), `${made} ms`);
+  await screenshot(solo.page, 'share-card');
+
+  // ---------- 第一次玩：手把手教，做到了自己往下走 ----------
+  const first = await context(PHONE, 'first');
+  await first.page.goto(`${BASE}/hang-on/?lang=zh&level=table-01&render=0`);
+  await ready(first.page);
+  await first.page.locator('#startBtn').tap();
+  await until(() => first.page.evaluate(() => hangOn.phase === 'playing'), 8000);
+  const lesson = () => first.page.evaluate(() => document.querySelector('.coach')?.dataset.step ?? 'gone');
+  const reaches = (step, ms = 3000) => until(async () => (await lesson()) === step, ms);
+  const hold = (x, l, r) => first.page.evaluate(([x, l, r]) => { Object.assign(hangOn.touch.aim, { x, y: 0 }); Object.assign(hangOn.touch.grab, { l, r }); }, [x, l, r]);
+  check('第一次玩：开局先教推摇杆', (await reaches('reach')) >= 0);
+  await screenshot(first.page, 'first-lesson');
+  await hold(-1, false, false);
+  await sleep(800);
+  check('推反了不算会', (await lesson()) === 'reach');
+  await hold(1, false, false);
+  check('推对了：接着教按住手套', (await reaches('grab')) >= 0);
+  await hold(1, false, true);
+  check('抓住了：接着教左右手轮流', (await reaches('swap')) >= 0);
+  for (let k = 0; k < 12 && (await lesson()) === 'swap'; k++) {
+    await hold(1, k % 2 === 0, k % 2 === 1);
+    await sleep(450);
+  }
+  check('轮流抓了几下：会了，记下来，下次不再教', ['done', 'gone'].includes(await lesson()) && (await first.page.evaluate(() => localStorage.getItem('hang-on:taught'))) === '1', await lesson());
+  await hold(0, false, false);
+  check('教完自己收起来', (await reaches('gone', 6000)) >= 0);
+  await first.ctx.close();
+
   // ---------- 电视局的手柄不下载画面 ----------
   const tv = await context({ viewport: { width: 1280, height: 720 } }, 'tv');
   await tv.page.goto(`${BASE}/hang-on/?render=0&lang=zh&phone=0`);
-  await tv.page.waitForFunction(() => /^[A-Z2-9]{4}$/.test(document.getElementById('code')?.textContent ?? ''));
-  const tvCode = await tv.page.locator('#code').textContent();
+  const tvCode = await ready(tv.page);
   check('电脑上打开还是电视局', await tv.page.evaluate(() => !hangOn.phoneMode));
   const tvPad = await context(PHONE, 'tvpad');
   await tvPad.page.goto(`${BASE}/hang-on/r/${tvCode}`);
   await tvPad.page.locator('#name').fill('阿三');
-  await tvPad.page.locator('#joinForm button[type=submit]').tap();
-  await tvPad.page.locator('#pad').waitFor({ state: 'visible' });
+  await tvPad.page.locator('#joinBtn').tap();
+  await tvPad.page.locator('#home').waitFor({ state: 'visible' });
   await until(() => tv.page.evaluate(() => hangOn.peers().length === 1 && hangOn.peers()[0].direct), 10000);
   await sleep(800);
   check('电视局的手柄不变成画面', await tvPad.page.evaluate(() => !document.body.classList.contains('viewing') && document.getElementById('view').hidden));
   check('电视局的手柄不下载画面（Pixi）', !tvPad.requests.some((u) => /\/(view|stage)-[^/]*\.js/.test(u)), tvPad.requests.filter((u) => u.includes('/assets/')).map((u) => u.split('/').pop()).join(' '));
   await screenshot(tvPad.page, 'tv-pad');
+  // 来过的人再扫码：名字记着，不用再填，直接进去
+  await tvPad.page.goto(`${BASE}/hang-on/r/${tvCode}`);
+  check('来过的人再扫码：直接进大厅，不用再填名字', (await until(() => shown(tvPad.page, '#home'), 8000)) >= 0 && (await until(() => tv.page.evaluate(() => hangOn.home().people.map((p) => p.name).join() === '阿三'), 4000)) >= 0);
+  // 房间码不对：说一声，留在加入那页
+  const lost = await context(PHONE, 'lost');
+  await lost.page.goto(`${BASE}/hang-on/pad/?lang=zh`);
+  await lost.page.locator('#code').fill('ZZZZ');
+  await lost.page.locator('#joinBtn').tap();
+  check('房间码不对：留在加入那页，写清楚', (await until(async () => /没有这个房间/.test((await lost.page.locator('#err').textContent()) ?? ''), 5000)) >= 0 && (await shown(lost.page, '#joinBtn')));
+  await screenshot(lost.page, 'no-room');
+
+  // ---------- 自己做一关（编辑器，12-22 起手机上也能做）：搭、试玩、分享、别人打开 ----------
+  const maker = await context(PHONE, 'maker');
+  const make = maker.page;
+  await make.goto(`${BASE}/hang-on/editor/?lang=zh`);
+  assert(check('编辑器打开了，十五样工具都在', (await until(() => make.evaluate(() => !!window.editor && !document.getElementById('boot')), 20000)) >= 0 && (await make.locator('#tools .tool').count()) === 15));
+  const fingertip = await maker.ctx.newCDPSession(make);
+  const spotOf = (x, y) => make.evaluate(([x, y]) => editor.toScreen({ x, y }), [x, y]);
+  const drag = async (x0, y0, x1, y1) => {
+    const [a, b] = [await spotOf(x0, y0), await spotOf(x1, y1)];
+    const press = (type, p) => fingertip.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+    await press('touchStart', a);
+    for (let k = 1; k <= 5; k++) await press('touchMove', { x: a.x + ((b.x - a.x) * k) / 5, y: a.y + ((b.y - a.y) * k) / 5 });
+    await press('touchEnd');
+  };
+  await make.locator('[data-tool="rect"]').tap();
+  await drag(700, 420, 1000, 480);
+  const third = () => make.evaluate(() => editor.level.rects[2]);
+  check('拖一下，放好一块台子', JSON.stringify(await third()) === JSON.stringify({ x: 700, y: 420, w: 300, h: 60, kind: 'ground', material: 'wood' }), JSON.stringify(await third()));
+  await make.locator('[data-mat="ceramic"]').tap();
+  await drag(850, 450, 850, 350);
+  check('换成青花瓷，按住往上挪 100', JSON.stringify([(await third()).material, (await third()).y]) === '["ceramic",320]', JSON.stringify(await third()));
+  await make.locator('#delBtn').tap();
+  await make.locator('#undoBtn').tap();
+  check('删掉再撤销，还在', (await make.evaluate(() => editor.level.rects.length)) === 3);
+  await screenshot(make, 'editor');
+  await make.locator('#testBtn').tap();
+  assert(check('试玩：不换页就能玩，摇杆和手套都在', (await until(() => make.evaluate(() => (editor.sim?.time ?? 0) > 0.3), 20000)) >= 0 && (await shown(make, '#touch .grab.r'))));
+  await make.evaluate(() => { const g = editor.level.goal; editor.sim.teleport(0, g.x + g.w / 2, g.y + g.h / 2); });
+  check('到顶了：问要不要分享', (await until(() => shown(make, '#wonShare'), 12000)) >= 0);
+  await make.locator('#wonShare').tap();
+  check('分享：整关在链接里', (await until(() => shown(make, '#playUrl'), 5000)) >= 0);
+  const link = await make.locator('#playUrl').inputValue();
+  await screenshot(make, 'editor-share');
+  await maker.ctx.close();
+  const guest = await context(PHONE, 'guest');
+  await guest.page.goto(`${link}&render=0&lang=zh`);
+  await ready(guest.page);
+  const opened = await guest.page.evaluate(() => [hangOn.level.id.startsWith('custom-'), hangOn.level.rects.length, hangOn.level.rects[2]?.material]);
+  check('别人打开链接，就是这一关', JSON.stringify(opened) === '[true,3,"ceramic"]', JSON.stringify(opened));
+  await guest.ctx.close();
 
   check('页面无脚本错误', errors.length === 0, errors.join(' | '));
 } catch (error) {

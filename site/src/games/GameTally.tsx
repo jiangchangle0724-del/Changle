@@ -5,13 +5,16 @@ import { usePenaltyText, useStore } from "../store";
 import { Button } from "../ui/Button";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
+import { MembersAiLine } from "../member/MembersAi";
 import { fillLine, useRecapLine } from "./recapAi";
+import { NextUp } from "./NextUp";
 import type { GameId } from "./registry";
 
 /**
  * The end of a game (UI plan: 结束页): what ‹ or the phone's back opens once a game is under way.
- * This game so far (who paid the most, everyone's count from the stamps), then: keep playing (an
- * accidental back loses nothing), the same game from the start, or another game.
+ * This game so far (who paid the most, everyone's count from the stamps), then: another game, three of
+ * them a tap away with the same people (NextUp), the same game from the start, or keep playing (an
+ * accidental back loses nothing).
  */
 export function GameTally({
   open,
@@ -21,6 +24,7 @@ export function GameTally({
   recap,
   onKeep,
   onAgain,
+  onNext,
   onLeave,
 }: {
   open: boolean;
@@ -34,6 +38,8 @@ export function GameTally({
   onKeep: () => void;
   /** absent where the game can't be started over (a component preview) */
   onAgain?: () => void;
+  /** straight on to another game (absent in a component preview, like onAgain) */
+  onNext?: (id: GameId) => void;
   onLeave: () => void;
 }) {
   const { lang, players, ui, family } = useStore();
@@ -51,6 +57,8 @@ export function GameTally({
   const names = rows.map((r) => r.p.name);
   const quote = ai.line && { zh: fillLine(ai.line.zh, names), en: fillLine(ai.line.en, names) };
   const canAsk = !!game && top > 0 && !!ai.status?.on && ai.status.left !== 0;
+  /** what an AI does is the members' (docs/membership.md): anyone else sees the way in */
+  const members = !!game && top > 0 && !!ai.status?.on && ai.status.left === 0 && !quote;
   const share = async () => {
     if (!game || sharing) return;
     setSharing(true);
@@ -89,20 +97,28 @@ export function GameTally({
       title={zh ? "这局小结" : "This game so far"}
       footer={
         <div className="game-tally-actions">
-          {game && (
-            <div style={{ gridColumn: "1 / -1" }}>
-              <Button tone="quiet" block icon={Share2} busy={sharing} onClick={share}>
-                {zh ? "分享战报" : "Share the recap"}
-                {failed && <span role="status">{ui("tryAgain")}</span>}
-              </Button>
-            </div>
+          {game && onNext ? (
+            <NextUp after={game} onStart={onNext} onAll={onLeave} />
+          ) : (
+            <Button tone="quiet" onClick={onLeave}>
+              {zh ? "换个游戏" : "Another game"}
+            </Button>
           )}
-          <Button tone="quiet" onClick={onLeave}>
-            {zh ? "换个游戏" : "Another game"}
-          </Button>
           {onAgain && (
             <Button tone="quiet" onClick={onAgain}>
               {zh ? "再来一局" : "Start over"}
+            </Button>
+          )}
+          {game && (
+            <Button tone="quiet" icon={Share2} busy={sharing} onClick={share}>
+              {zh ? (
+                "分享战报"
+              ) : (
+                <>
+                  Share<span className="ui-visually-hidden"> the recap</span>
+                </>
+              )}
+              {failed && <span role="status">{ui("tryAgain")}</span>}
             </Button>
           )}
           <Button tone="primary" block onClick={onKeep}>
@@ -128,7 +144,8 @@ export function GameTally({
           <figcaption>{zh ? "AI 点评，会印在战报上" : "AI's line, printed on the recap"}</figcaption>
         </figure>
       )}
-      {(canAsk || ai.off) && (
+      {members && <MembersAiLine>{zh ? "会员可以让 AI 点评一句" : "Members get a line from the AI"}</MembersAiLine>}
+      {!members && (canAsk || ai.off) && (
         <div className="game-tally-ask">
           {canAsk && (
             <Button
@@ -141,17 +158,13 @@ export function GameTally({
             </Button>
           )}
           <span className="game-tally-ask-note" role="status">
-            {ai.off === "limit"
-              ? zh
-                ? "今天的免费次数用完了"
-                : "No free AI uses left today"
-              : ai.off
-                ? ui("tryAgain")
-                : ai.status?.left != null
-                  ? zh
-                    ? `今天还剩 ${ai.status.left} 次`
-                    : `${ai.status.left} left today`
-                  : ""}
+            {ai.off
+              ? ui("tryAgain")
+              : ai.status?.left != null
+                ? zh
+                  ? `今天还剩 ${ai.status.left} 次`
+                  : `${ai.status.left} left today`
+                : ""}
           </span>
         </div>
       )}

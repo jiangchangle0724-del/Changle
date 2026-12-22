@@ -1,31 +1,114 @@
-import { Check, Lightbulb, RefreshCw, RotateCcw, Send } from "lucide-react";
+import { ArrowRight, Check, LayoutGrid, Lightbulb, RefreshCw, Send, SkipForward } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { TimerArc } from "../../components/TimerArc";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { CoverDish } from "../../components/Cloche";
+import { DrawingPlate, type DrawingPlateHandle, type Tool } from "../../components/DrawingPlate";
+import { BRUSHES, PLATE_LABELS } from "../../components/plateLabels";
 import { UI } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { haptic, sfx } from "../../lib/sfx";
-import { DRAW_GUESS_MAX, DRAW_ROUND_MS, type DrawView } from "../../shared/protocol";
+import { awardLines } from "../../party/draw/awards";
+import { LapEnd, type Piece } from "../../party/draw/LapEnd";
+import type { Neon } from "../../party/draw/neon/neon";
+import { lit, mainColor } from "../../party/draw/neon/show";
+import { PadTools, Pens } from "../../party/draw/Pens";
+import { People, type Bubble } from "../../party/draw/People";
+import { keepInk } from "../../party/draw/Replay";
+import { Slots, slotsOf } from "../../party/draw/Slots";
+import { Tiles } from "../../party/draw/Tiles";
+import { useFuse } from "../../party/draw/useFuse";
+import { useLights } from "../../party/draw/useLights";
+import { useTyping } from "../../party/draw/useTyping";
+import { Wall } from "../../party/draw/Wall";
+import { WordCards } from "../../party/draw/WordCards";
+import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, type DrawView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
 import { NetPlate } from "../NetPlate";
-import { useRoom, useRoomEvent } from "../RoomContext";
-import { usePlayers, useWatching } from "../players";
-import { HostButton, HostRow, TurnLine, useYourTurn, Waiting } from "./common";
-import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "./drawHint";
-import { WordCards } from "../../party/draw/WordCards";
-import { LapEnd, type Piece } from "../../party/draw/LapEnd";
-import { keepInk, Replay, type Ink } from "../../party/draw/Replay";
 import { SeatFace } from "../People";
-import { Pill } from "../../ui";
+import { usePlayers, useWatching } from "../players";
+import { useRoom, useRoomEvent } from "../RoomContext";
+import { useDrawWire } from "../useDrawWire";
+import { useLapArt } from "../useLapArt";
+import { HostButton, useYourTurn, Waiting } from "./common";
+import { hintSay, hintZh, hintZhSay } from "./drawHint";
 import "../../styles/draw.css";
+import "../../styles/draw-wall.css";
 
+const GEL = "#ff5fa2";
 const ROUND_S = DRAW_ROUND_MS / 1000;
+/** how long a guess hangs over someone's head */
+const BUBBLE_MS = 3600;
 
+/**
+ * The seconds left. Whoever may end a round early (the one drawing, and the host) taps it: once to ask,
+ * once more to do it.
+ */
+function RoundClock({ secs, side, ask, onEnd }: { secs: number; side?: boolean; ask?: string; onEnd?: () => void }) {
+  const { lang } = useStore();
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const t = window.setTimeout(() => setSure(false), 2600);
+    return () => window.clearTimeout(t);
+  }, [sure]);
+  const last = secs <= 10 ? "" : undefined;
+  const cls = `dg-clock tabular ${side ? "is-side" : ""}`;
+  if (!onEnd)
+    return (
+      <span className={cls} data-last={last}>
+        {secs}
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      className={cls}
+      data-last={last}
+      data-sure={sure ? "" : undefined}
+      onClick={() => {
+        haptic(10);
+        if (sure) onEnd();
+        setSure(!sure);
+      }}
+      aria-label={sure ? ask : lang === "zh" ? `还剩 ${secs} 秒，点两下提前结束这轮` : `${secs} seconds left. Tap twice to end the round`}
+    >
+      {sure ? (
+        ask
+      ) : (
+        <>
+          {secs}
+          <SkipForward size={14} aria-hidden="true" />
+        </>
+      )}
+    </button>
+  );
+}
+
+/** What has just been guessed wrong, the newest first, where the faces aren't on the screen. */
+function Lately({ said }: { said: { key: number; who: string; text: string }[] }) {
+  return (
+    <p className="dg-lately" aria-hidden="true">
+      {said.map((x) => (
+        <span key={x.key}>
+          <small>{x.who}</small>
+          {x.text}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/**
+ * 你画我猜 online: the same wall and the same rows as on one phone (games/DrawGuess.tsx). The drawer's
+ * phone has the pens; everyone else's shows the lines as they are drawn, and what they guess goes up
+ * over their heads. When the round ends the lights do the same on every phone at the table.
+ */
 export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
-  const { me, isHost, g, act, nameOf, offset, room, strokes } = useRoom();
+  const { code, me, isHost, g, act, nameOf, offset, room, strokes, screen } = useRoom();
   const { ui, tr, lang } = useStore();
+  const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const drawer = v.drawer === me;
   const solved = v.solved.includes(me);
@@ -37,328 +120,488 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   useEffect(() => {
     for (const s of room?.seats ?? []) names.current.set(s.id, s.name);
   }, [room]);
-  const gone = v.left ? (names.current.get(v.left) ?? (lang === "zh" ? "画的人" : "The drawer")) : "";
+  const gone = v.left ? (names.current.get(v.left) ?? (zh ? "画的人" : "The drawer")) : "";
 
-  const ranked = useMemo(
-    () => players.map((s) => ({ id: s.id, name: s.name, pts: v.scores[s.id] ?? 0 })).sort((a, b) => b.pts - a.pts),
-    [players, v.scores],
-  );
-  const diffLabel = (d: 1 | 2 | 3) => (d === 1 ? (lang === "zh" ? "简单" : "Easy") : d === 2 ? (lang === "zh" ? "中等" : "Medium") : lang === "zh" ? "困难" : "Hard");
-  // what a right guess scores at least: the first one scores twice that, and the drawer scores with each
-  const worth = (d: 1 | 2 | 3) => (lang === "zh" ? `${d} 分起` : `${d}+ ${ui("score")}`);
+  // the board is as big held upright as it is sideways: no card that says to turn the phone
+  useEffect(() => {
+    const html = document.documentElement;
+    html.dataset.portrait = "";
+    return () => {
+      delete html.dataset.portrait;
+    };
+  }, []);
+
+  /* ------------------------------------------------------------ the wall and the plate */
+
+  const stage = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const plate = useRef<DrawingPlateHandle>(null);
+  const burst = useRef<HTMLCanvasElement>(null);
+  const [neon, setNeon] = useState<Neon | null>(null);
+  const lights = useLights(neon, GEL, !drawer);
+  const { calm } = lights;
+  const [tool, setTool] = useState<Tool>({ color: INK_COLORS[0], width: BRUSHES[1], erasing: false });
+  const [inkNow, setInkNow] = useState({ empty: true, canUndo: false });
+  const typing = useTyping(stage);
+  const secs = useFuse(neon, { seconds: ROUND_S, running: v.phase === "draw", round: v.round, gel: GEL, endsAt: v.endsAt, offset, quiet: screen });
+
+  const wire = useDrawWire(plate, drawer && v.phase === "draw");
+
+  // each round's drawing, kept as the word goes up, for the lap's end
+  const gallery = useLapArt(code, v.lap ?? 1);
+  const [color, setColor] = useState(GEL);
+  /** the lights have done their part: the answer is up */
+  const [shown, setShown] = useState(v.phase === "result");
+  const seen = useRef("");
+  useEffect(() => {
+    const now = `${v.phase}.${v.round}`;
+    const was = seen.current;
+    seen.current = now;
+    if (v.phase !== "result") {
+      setShown(false);
+      calm();
+      if (v.phase === "pick") {
+        neon?.set([]);
+        plate.current?.reset();
+        if (neon) neon.look.frame = 0.12;
+      }
+      return;
+    }
+    const ink = strokes.list.length ? keepInk(strokes.list) : (gallery.get(v.round) ?? []);
+    gallery.keep(v.round, ink);
+    const c = mainColor(ink, GEL);
+    setColor(c);
+    // (a phone that opens on an answer already up, or whose wall has just gone up again: no show)
+    if (!was || was === now) {
+      if (neon) {
+        neon.set(ink, true);
+        Object.assign(neon.look, v.solved.length ? lit(c) : { lit: 0.12, frame: 0 });
+        neon.wake();
+      }
+      setShown(true);
+      return;
+    }
+    if (v.solved.length)
+      lights.on(ink, c, () => {
+        setShown(true);
+        if (!neon && !reduced()) confetti(burst.current, { x: 0.5, y: 0.3, count: 160, spread: 110, power: 18 });
+      });
+    else if (v.left || v.alone) {
+      calm();
+      neon?.set(ink, true);
+      setShown(true);
+    } else {
+      setShown(true);
+      lights.off(ink, () => {});
+    }
+    // (once as each round's word goes up: strokes still holds the drawing then)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.round, neon]);
+  // came back while the answer is up: the drawing arrives a moment after the rest
+  useEffect(() => {
+    if (v.phase !== "result" || strokes.list.length) return;
+    return strokes.subscribe(() => {
+      if (!strokes.list.length) return;
+      const ink = keepInk(strokes.list);
+      const c = mainColor(ink, GEL);
+      gallery.keep(v.round, ink);
+      setColor(c);
+      neon?.set(ink, true);
+      if (neon && v.solved.length) Object.assign(neon.look, lit(c));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.round, neon]);
+
+  /* ------------------------------------------------------------ guessing */
 
   const [guess, setGuess] = useState("");
-  const feed = useRef<HTMLUListElement>(null);
-  // down to the newest guess as each comes in (by its number: past 40 the list stays 40 long)
-  const newest = v.guesses[v.guesses.length - 1]?.n ?? v.guesses.length;
+  const [tiles, setTiles] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
+  const pieces = v.bank ? (zh ? v.bank.zh : v.bank.en) : null;
+  const size = v.bank ? (zh ? v.bank.zhN : v.bank.enN) : 0;
   useEffect(() => {
-    feed.current?.scrollTo({ top: feed.current.scrollHeight, behavior: "smooth" });
-  }, [newest]);
-  useEffect(() => setGuess(""), [v.round]);
-
-  // each round's drawing, kept as the word goes up: drawn again then, and in the lap's gallery at its end
-  const gallery = useRef(new Map<number, Ink[]>());
-  const [replays, setReplays] = useState(0);
-  const shown = useMemo(() => {
-    if (v.phase !== "result") return null;
-    const ink = keepInk(strokes.list);
-    gallery.current.set(v.round, ink);
-    return ink;
-    // (once as each round's word goes up: strokes still holds the drawing then)
-  }, [v.phase, v.round]);
-  useEffect(() => setReplays(0), [v.round]);
-  // the lap's end: a burst of confetti on every phone
+    setGuess("");
+    setTiles(false);
+    setPicked([]);
+  }, [v.round]);
+  // halfway: the pieces come up by themselves, unless something is being typed
   useEffect(() => {
-    if (v.phase === "final" && !reduced()) confetti(burst.current, { x: 0.5, y: 0.2, count: 180, spread: 120, power: 18 });
-  }, [v.phase]);
+    if (!pieces) return;
+    if (!(document.activeElement instanceof HTMLInputElement) && !guess) setTiles(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!pieces]);
+  useEffect(() => setPicked([]), [lang]);
+  /** what this phone just guessed, until the table says how it did */
+  const [echo, setEcho] = useState<{ key: number; text: string; near: boolean } | null>(null);
+  const send = useCallback(
+    (text: string) => {
+      const t = text.trim();
+      if (t) g("guess", { text: t });
+    },
+    [g],
+  );
 
-  const hint = v.hint ? (lang === "zh" ? (v.hint.zhShown ? hintZhShown(v.hint.zhShown) : hintZh(v.hint)) : hintBlanks(v.hint.en)) : "";
-  const hintLabel = v.hint ? (lang === "zh" ? (v.hint.zhShown ? hintZhSay(v.hint.zhShown) : undefined) : hintSay(v.hint.en)) : undefined;
+  // every wrong guess goes up over the head of whoever made it, for a few seconds
+  const [bubbles, setBubbles] = useState<Record<string, Bubble>>({});
+  const lastN = useRef<number | null>(null);
+  useEffect(() => {
+    const newest = v.guesses.reduce((n, x) => Math.max(n, x.n ?? 0), 0);
+    const from = lastN.current;
+    lastN.current = newest;
+    // (one the drawer has just counted as right comes down at once: what it said is now an answer)
+    setBubbles((b) => {
+      const kept = Object.entries(b).filter(([, x]) => v.guesses.some((q) => q.n === x.key && !q.ok));
+      return kept.length === Object.keys(b).length ? b : Object.fromEntries(kept);
+    });
+    if (from === null || v.phase !== "draw") return;
+    for (const x of v.guesses) {
+      const n = x.n ?? 0;
+      if (n <= from || x.ok) continue;
+      setBubbles((b) => ({ ...b, [x.pid]: { key: n, text: x.text, near: x.near } }));
+      window.setTimeout(() => setBubbles((b) => (b[x.pid]?.key === n ? Object.fromEntries(Object.entries(b).filter(([k]) => k !== x.pid)) : b)), BUBBLE_MS);
+      if (x.pid === me) {
+        setEcho({ key: n, text: x.text, near: !!x.near });
+        window.setTimeout(() => setEcho((e) => (e?.key === n ? null : e)), 1700);
+        haptic(x.near ? [10, 40, 10] : 14);
+        if (!x.near) sfx.wrong();
+      }
+    }
+  }, [v.guesses, v.phase, me]);
+  useEffect(() => setBubbles({}), [v.round]);
 
-  // a right guess, as it happens: the one who got it gets the confetti and what it scored; the drawer
-  // hears what they scored with it; everyone else, who got it (so they hurry)
+  // a right guess, as it happens: the one who got it hears what it scored; the drawer, what they
+  // scored with it; everyone else, who got it (so they hurry)
   const latest = useRef(v);
   latest.current = v;
-  const burst = useRef<HTMLCanvasElement>(null);
   const [cheer, setCheer] = useState<{ id: number; big: boolean; text: string } | null>(null);
   const cheers = useRef(0);
   useRoomEvent((e) => {
     if (e.k !== "fx" || e.fx !== "correct" || !e.pid) return;
     const now = latest.current;
     if (now.phase !== "draw") return;
-    const first = !now.solved.length || now.solved[0] === e.pid;
+    const firstOne = !now.solved.length || now.solved[0] === e.pid;
     const who = nameOf(e.pid);
     let text: string;
     let big = false;
     if (e.pid === me) {
-      const pts = first ? 2 * now.d : now.d;
-      text = lang === "zh" ? `猜中了！+${pts} 分` : `You got it! +${pts}`;
+      const pts = firstOne ? 2 * now.d : now.d;
+      text = zh ? `猜中了！+${pts} 分` : `You got it! +${pts}`;
       big = true;
       sfx.correct();
       haptic([12, 40, 12]);
       if (!reduced()) confetti(burst.current, { x: 0.5, y: 0.25, count: 140, spread: 100, power: 16 });
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     } else if (now.drawer === me) {
-      const pts = first ? now.d : 1;
-      text = lang === "zh" ? `${who} 猜中了，你 +${pts} 分` : `${who} got it: +${pts} for you`;
+      const pts = firstOne ? now.d : 1;
+      text = zh ? `${who} 猜中了，你 +${pts} 分` : `${who} got it: +${pts} for you`;
       haptic(16);
     } else {
-      text = lang === "zh" ? `${who} 猜中了` : `${who} got it`;
+      text = zh ? `${who} 猜中了` : `${who} got it`;
     }
     const id = ++cheers.current;
     setCheer({ id, big, text });
     window.setTimeout(() => setCheer((c) => (c?.id === id ? null : c)), big ? 2200 : 1800);
   });
 
-  // your own guess came back nearly right: a nudge (the badge on it says so)
-  const mineNear = v.guesses.filter((x) => x.pid === me && x.near).length;
-  const nearSeen = useRef(mineNear);
-  useEffect(() => {
-    if (mineNear > nearSeen.current) haptic(18);
-    nearSeen.current = mineNear;
-  }, [mineNear]);
-  const nearMark = (
-    <span className="guess-near">{lang === "zh" ? "差一点" : "So close"}</span>
+  /* ------------------------------------------------------------ what is on the screen */
+
+  // what a right guess scores at least: the first one scores twice that, and the drawer scores with each
+  const worth = (d: 1 | 2 | 3) => (zh ? `${d} 分起` : `${d}+ ${ui("score")}`);
+  const ranked = useMemo(
+    () => players.map((s) => ({ id: s.id, name: s.name, pts: v.scores[s.id] ?? 0 })).sort((a, b) => b.pts - a.pts),
+    [players, v.scores],
   );
+  // what the round brought: the first one twice its points, the others once; the drawer with each of them
+  const gain: Record<string, number> | null =
+    v.phase === "result" && shown && v.solved.length ? Object.fromEntries([...v.solved.map((id, i) => [id, i ? v.d : 2 * v.d] as const), ...(v.left ? [] : [[v.drawer, v.d + v.solved.length - 1] as const])]) : null;
+  const seats = players.map((s) => ({
+    id: s.id,
+    name: s.name,
+    pts: v.scores[s.id] ?? 0,
+    face: (px: number) => <SeatFace seat={s} size={px} />,
+    done: v.phase === "draw" && v.solved.includes(s.id),
+    // (this phone's own guess is told how it did, on the board)
+    bubble: v.phase === "draw" && s.id !== me ? (bubbles[s.id] ?? null) : null,
+    me: s.id === me,
+  }));
+
+  const guessing = v.phase === "draw" && !drawer && !solved && !watching;
+  const tapping = guessing && tiles && !!pieces;
+  const hint = v.hint;
+  // the word as blanks, with what is known of it (深夜emo, part letters, says so in words until a character is up)
+  const slots = !hint ? null : zh ? (hint.zhShown ? slotsOf(hint.zhShown) : hint.latin ? null : [Array<string>(hint.zh).fill("")]) : slotsOf(hint.en);
+  const hintLabel = !hint ? undefined : zh ? (hint.zhShown ? hintZhSay(hint.zhShown) : hintZh(hint)) : hintSay(hint.en);
+  const wrong = v.guesses.filter((x) => !x.ok).slice(-12).reverse();
+  const lately = wrong.slice(0, 3).map((x, i) => ({ key: x.n ?? i, who: x.pid === me ? (zh ? "我" : "Me") : nameOf(x.pid), text: x.text }));
+  const mayEnd = drawer || isHost;
+  const clock = <RoundClock key={v.round} secs={secs} side={!drawer} ask={drawer ? (zh ? "不画了？" : "Give up?") : zh ? "结束？" : "End it?"} onEnd={mayEnd && !watching ? () => g("giveup") : undefined} />;
 
   const rules = (
     <p>
-      {lang === "zh"
-        ? `轮到的人从三个词里挑一个（简单、中等、困难各一个，不满意可以换一批），只有他的手机看得到，然后在画板上画，一分钟。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上打字猜。过了一半时间会提示是哪一类（比如动物），最后 15 秒再亮出一个字；猜得接近，你自己的手机上会说「差一点」，别人看不到。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。每人画一次算一圈，一圈画完看领奖台、这一圈的奖和所有的画，画可以存成图片。`
-        : `The drawer picks one of three words (one easy, one medium, one hard, or once three others); only their phone shows them. They draw on the board for a minute and every stroke appears live on every phone. Everyone else types guesses on their own phone. Halfway through, everyone is told what kind of thing it is (an animal, say), and with 15 seconds left a letter shows too. A guess that's nearly right says "So close", on your phone only. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}. Once everyone has drawn, the lap ends with a podium, a few awards and all its drawings, which you can save as pictures.`}
+      {zh
+        ? `轮到的人从三个词里点一个（简单、中等、困难各一个，不满意可以换一批），只有他的手机看得到，然后画一分钟，画板四周烧着的灯管就是时间。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上猜，猜的字会冒在头像上面。过了一半时间会提示是哪一类（比如动物），还会给你一排字，不想打字就按顺序点。最后 15 秒再亮出一个字。猜得接近，你自己的手机上会说「差一点」，别人看不到。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。画歪了不要紧：画完一笔手指停住不动，它会自己变直、变圆；两根手指一起点一下是撤销。每人画一次算一圈，一圈画完看领奖台、这一圈的奖和所有的画，画可以存成图片。`
+        : `The drawer taps one of three words (one easy, one medium, one hard, or once three others); only their phone shows them. They draw for a minute, the tube round the board burning down as the clock, and every stroke appears live on every phone. Everyone else guesses on their own phone, and each guess pops up over their head. Halfway through, everyone is told what kind of thing it is (an animal, say) and gets pieces to tap in order instead of typing; with 15 seconds left a letter shows too. A guess that's nearly right says "So close", on your phone only. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}. Can't draw? Hold still at the end of a line and it turns into a true line, circle or shape; two fingers tapped together undo. Once everyone has drawn, the lap ends with a podium, a few awards and all its drawings, which you can save as pictures.`}
     </p>
   );
 
+  if (v.phase === "final")
+    return (
+      <NetFrame title={UI.gameDraw} rules={rules} onLeave={onLeave} follow={false}>
+        <LapEnd
+          zh={zh}
+          lap={v.lap ?? 1}
+          top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <SeatFace seat={room?.seats.find((x) => x.id === p.id)} size={52} /> }))}
+          awards={awardLines(v.awards ?? [], zh, (pid) => names.current.get(pid) ?? nameOf(pid))}
+          pieces={(v.rounds ?? []).map(
+            (r): Piece => ({ key: `${r.round}`, ink: gallery.get(r.round), word: r.word, by: names.current.get(r.drawer) ?? nameOf(r.drawer), got: r.solved.map((pid) => names.current.get(pid) ?? nameOf(pid)) }),
+          )}
+          actions={
+            isHost ? (
+              <>
+                <button type="button" className="btn btn-ghost btn-lg st-done" onClick={() => act({ a: "end" })}>
+                  {zh ? "不玩了" : "Stop"}
+                </button>
+                <button type="button" className="btn btn-primary btn-lg" onClick={() => g("again")}>
+                  {zh ? "再来一圈" : "Another lap"}
+                </button>
+              </>
+            ) : (
+              <Waiting>{zh ? "等房主决定再来一圈还是不玩了" : "Waiting for the host: another lap, or stop"}</Waiting>
+            )
+          }
+        />
+      </NetFrame>
+    );
+
+  const result = v.phase === "result";
+  const drawing = v.phase === "draw";
+  // the phone that draws, or has just drawn (when a drawer leaves, `drawer` is already the next one)
+  const hand = drawer && !v.left;
+  // what the foot shows: the pens and what they are guessing, the pieces to tap, or everyone and one row
+  const cover = drawing && drawer ? "pens" : tapping ? "tiles" : null;
   return (
-    <NetFrame title={UI.gameDraw} rules={rules} onLeave={onLeave} dock={!(drawer && v.phase === "draw")}>
-      <AnimatePresence mode="wait">
-        {v.phase === "pick" && (
-          <motion.div key={`pick-${v.round}`} className="stack" style={{ gap: 16 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <TurnLine pid={v.drawer} lead={lang === "zh" ? "这轮画画的是" : "Drawing this round"} />
-            {drawer && v.choices?.length ? (
-              <div className="draw-pick">
-                <p className="hint">{lang === "zh" ? "挑一个词来画，点一下就开始，只有你看得到" : "Tap a word to start drawing it. Only you can see these."}</p>
-                <WordCards choices={v.choices} onChoose={(k) => g("pick", { k })} worth={worth} />
-                {!v.rerolled && (
-                  <button type="button" className="btn btn-ghost btn-sm draw-reroll" onClick={() => g("reroll")}>
-                    <RefreshCw size={16} aria-hidden="true" />
-                    {lang === "zh" ? "换一批（一次）" : "Three other words (once)"}
-                  </button>
-                )}
-              </div>
-            ) : drawer ? (
-              // (a rooms server from before the three words: pick a difficulty, as it used to be)
-              <div className="porcelain setup-card">
-                <p className="hint-ink" style={{ margin: "10px 0 12px" }}>
-                  {lang === "zh" ? "选个难度，分数不一样。词只有你能看到。" : "Pick a difficulty. Harder words score more. Only you will see the word."}
-                </p>
-                <div className="stack" style={{ gap: 10 }}>
-                  {([1, 2, 3] as const).map((d) => (
-                    <button key={d} type="button" className={`btn btn-block ${d === 1 ? "btn-jade" : d === 2 ? "btn-gold" : "btn-porcelain"}`} onClick={() => g("pick", { d })}>
-                      {diffLabel(d)} · {worth(d)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <Waiting>{lang === "zh" ? `${nameOf(v.drawer)} 在选词` : `${nameOf(v.drawer)} is choosing a word`}</Waiting>
-            )}
-            {ranked.some((p) => p.pts > 0) && <Scores ranked={ranked} />}
-          </motion.div>
-        )}
-
-        {v.phase === "draw" && (
-          <motion.div key={`draw-${v.round}`} className="stack" style={{ gap: 12 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="row draw-head">
-              <TimerArc seconds={ROUND_S} running endsAt={v.endsAt} offset={offset} size={64} />
-              {drawer && v.word ? (
-                <div className="draw-word">
-                  <span className={`draw-word-main ${lang === "zh" ? "zh-display" : "en-display"}`}>{tr(v.word)}</span>
-                  <span className="hint">
-                    {lang === "zh" ? v.word.en : v.word.zh} · {diffLabel(v.d)}
-                  </span>
-                </div>
-              ) : (
-                <div className="draw-word">
-                  {hintLabel ? (
-                    <span className="draw-hint tabular" role="img" aria-label={hintLabel}>
-                      {hint}
-                    </span>
-                  ) : (
-                    <span className="draw-hint tabular">{hint}</span>
-                  )}
-                  {v.hint?.kind && (
-                    <motion.span key="kind" className="draw-kind" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 420, damping: 18 }}>
-                      <Pill tone="accent" icon={Lightbulb}>
-                        {lang === "zh" ? `提示：${v.hint.kind.zh}` : `Hint: ${v.hint.kind.en}`}
-                      </Pill>
-                    </motion.span>
-                  )}
-                  <span className="hint">
-                    {nameOf(v.drawer)} · {diffLabel(v.d)} · {worth(v.d)}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <NetPlate canDraw={drawer} />
-
-            {drawer ? (
-              <div className="stack" style={{ gap: 8 }}>
-                <p className="hint" style={{ textAlign: "center" }}>
-                  {v.solved.length
-                    ? lang === "zh"
-                      ? `${v.solved.length} 人猜中了`
-                      : `${v.solved.length} got it`
-                    : lang === "zh"
-                      ? "不能写字，不能说话"
-                      : "No letters, no talking"}
-                </p>
-                <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: "center" }} onClick={() => g("giveup")}>
-                  {lang === "zh" ? "画不下去了，结束这轮" : "End this round"}
-                </button>
-              </div>
-            ) : solved ? (
-              <p className="solved-line">
-                <Check size={18} strokeWidth={3} />
-                {lang === "zh" ? "你猜中了，等其他人" : "You got it. Waiting for the others."}
-              </p>
-            ) : watching ? null : (
-              <form
-                className="field guess-field"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const t = guess.trim();
-                  if (!t) return;
-                  g("guess", { text: t });
-                  setGuess("");
-                }}
-              >
-                <input value={guess} onChange={(e) => setGuess(e.target.value)} placeholder={lang === "zh" ? "猜是什么" : "Your guess"} maxLength={DRAW_GUESS_MAX} enterKeyHint="send" autoComplete="off" aria-label={lang === "zh" ? "猜是什么" : "Your guess"} />
-                <button type="submit" className="btn btn-gold btn-sm" disabled={!guess.trim()}>
-                  <Send size={15} />
-                  {lang === "zh" ? "猜" : "Guess"}
-                </button>
-              </form>
-            )}
-
-            {drawer && v.guesses.some((x) => !x.ok) && (
-              <p className="hint guess-take-hint">{lang === "zh" ? "猜得差不多？点一下那条就算对" : "Close enough? Tap a guess to count it"}</p>
-            )}
-            {v.guesses.length > 0 && (
-              <ul className="guess-list" ref={feed} aria-live="polite">
-                {v.guesses.map((x, i) =>
-                  drawer && !x.ok ? (
-                    // the drawer counts a guess that's close enough (时钟 for 钟表)
-                    <li key={x.n ?? `i${i}`} className="is-take">
-                      <button type="button" className={`guess-take ${x.near ? "is-near" : ""}`} onClick={() => g("accept", { text: x.text })}>
-                        <span className="guess-who">{nameOf(x.pid)}</span>
-                        <span className="guess-text">{x.text}</span>
-                        {x.near && nearMark}
-                        <span className="guess-take-mark">
-                          <Check size={16} strokeWidth={3} aria-hidden="true" />
-                          {lang === "zh" ? "算对" : "Count it"}
-                        </span>
-                      </button>
-                    </li>
-                  ) : (
-                    <li key={x.n ?? `i${i}`} className={x.ok ? "is-ok" : x.near ? "is-near" : ""}>
-                      <span className="guess-who">{x.pid === me ? ui("you") : nameOf(x.pid)}</span>
-                      <span>{x.ok ? (lang === "zh" ? "猜中了" : "got it") : x.text}</span>
-                      {!x.ok && x.near && nearMark}
-                    </li>
-                  ),
-                )}
-              </ul>
-            )}
-          </motion.div>
-        )}
-
-        {v.phase === "result" && (
-          <motion.div key={`result-${v.round}`} className="stack" style={{ gap: 14 }} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
-            <div className="porcelain reveal-card">
-              <p className="hint-ink">{lang === "zh" ? "答案" : "The word was"}</p>
-              {v.word && <p className={`word-big ${lang === "zh" ? "zh-display" : "en-display"}`}>{tr(v.word)}</p>}
-              {v.word && <p className="hint-ink">{lang === "zh" ? v.word.en : v.word.zh}</p>}
-              <p className="hint-ink" style={{ marginTop: 6 }}>
-                {v.solved.length
-                  ? lang === "zh"
-                    ? `猜中：${v.solved.map(nameOf).join("、")}`
-                    : `Got it: ${v.solved.map(nameOf).join(", ")}`
-                  : v.left
-                    ? lang === "zh"
-                      ? `${gone} 不画了，这轮不罚`
-                      : `${gone} stopped drawing. No penalty this round.`
-                    : v.alone
-                      ? lang === "zh"
-                        ? "没人猜了，这轮不罚"
-                        : "Nobody left to guess. No penalty this round."
-                      : lang === "zh"
-                      ? `没人猜中，${nameOf(v.drawer)} ${custom ? "受罚" : "喝"}`
-                      : `Nobody got it. ${nameOf(v.drawer)} ${custom ? "takes the penalty" : "drinks"}.`}
-              </p>
-            </div>
-            {shown && shown.length > 0 ? (
-              <div className="stack" style={{ gap: 6 }}>
-                <Replay key={replays} ink={shown} label={v.word ? (lang === "zh" ? `「${v.word.zh}」这幅画，再画一遍` : `The drawing of "${v.word.en}", drawn again`) : undefined} />
-                <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: "center" }} onClick={() => setReplays((n) => n + 1)}>
-                  <RotateCcw size={15} aria-hidden="true" />
-                  {lang === "zh" ? "再看一遍怎么画的" : "Watch it drawn again"}
-                </button>
-              </div>
-            ) : (
-              <NetPlate canDraw={false} />
-            )}
-            <Scores ranked={ranked} />
-            {v.upnext !== undefined && (
-              <p className="hint" style={{ textAlign: "center", margin: 0 }}>
-                {v.upnext
-                  ? lang === "zh"
-                    ? `下一位：${nameOf(v.upnext)}`
-                    : `Next: ${nameOf(v.upnext)}`
-                  : lang === "zh"
-                    ? "这一圈每人都画过了"
-                    : "Everyone has drawn this lap"}
-              </p>
-            )}
-            {drawer || isHost ? (
-              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("next")}>
-                {v.upnext === null ? (lang === "zh" ? "看这一圈的结果" : "See how the lap went") : lang === "zh" ? "下一位画" : "Next drawer"}
-              </button>
-            ) : (
-              <Waiting>{ui("waitingFor", { name: nameOf(v.drawer) })}</Waiting>
-            )}
-          </motion.div>
-        )}
-
-        {v.phase === "final" && (
-          <motion.div key={`final-${v.lap ?? 1}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <LapEnd
-              zh={lang === "zh"}
-              lap={v.lap ?? 1}
-              top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <SeatFace seat={room?.seats.find((x) => x.id === p.id)} size={52} /> }))}
-              awards={(v.awards ?? []).map((a) => ({ a, who: nameOf(a.pid) }))}
-              pieces={(v.rounds ?? []).map(
-                (r): Piece => ({ key: `${r.round}`, ink: gallery.current.get(r.round) ?? null, word: r.word, by: names.current.get(r.drawer) ?? nameOf(r.drawer), got: r.solved.map((pid) => names.current.get(pid) ?? nameOf(pid)) }),
-              )}
-              actions={
-                isHost ? (
-                  <>
-                    <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("again")}>
-                      {lang === "zh" ? "再来一圈" : "Another lap"}
-                    </button>
-                    <button type="button" className="btn btn-ghost btn-block" onClick={() => act({ a: "end" })}>
-                      {lang === "zh" ? "不玩了，回到桌上" : "Stop and go back to the table"}
-                    </button>
-                  </>
-                ) : (
-                  <Waiting>{lang === "zh" ? "等房主决定再来一圈还是不玩了" : "Waiting for the host: another lap, or stop"}</Waiting>
-                )
-              }
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <NetFrame title={UI.gameDraw} rules={rules} onLeave={onLeave} dock={!hand}>
+      <Wall at={board} onNeon={setNeon} />
       <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
+      <div
+        ref={stage}
+        className={`dg is-net ${typing ? "is-typing" : ""}`}
+        data-phase={result ? (shown ? "result" : "show") : v.phase}
+        style={result ? ({ "--ink": color } as CSSProperties) : undefined}
+      >
+        {/* ---- the line above the board ---- */}
+        <div className="dg-top" key={result ? `result-${shown}` : `${v.phase}-${solved}`}>
+          {v.phase === "pick" && (
+            <p className="dg-line">
+              {drawer ? (
+                zh ? (
+                  "点一个词，马上开始"
+                ) : (
+                  "Tap a word to start"
+                )
+              ) : (
+                <>
+                  {zh ? "轮到" : ""} <b>{nameOf(v.drawer)}</b> {zh ? "画" : "draws"}
+                </>
+              )}
+            </p>
+          )}
+          {drawing && drawer && (
+            <>
+              <span className="dg-peek is-word">
+                <span>{v.word ? tr(v.word) : ""}</span>
+              </span>
+              {clock}
+              <PadTools tool={tool} onTool={setTool} canUndo={inkNow.canUndo} empty={inkNow.empty} onUndo={() => plate.current?.undo()} onWipe={() => plate.current?.wipe()} />
+            </>
+          )}
+          {drawing && !drawer && (
+            <>
+              {clock}
+              {solved && v.word ? (
+                <p className="dg-answer is-got">
+                  <b className={zh ? "zh-display" : "en-display"}>{tr(v.word)}</b>
+                </p>
+              ) : tapping && pieces ? (
+                <Slots words={[Array.from({ length: size }, (_, i) => (picked[i] === undefined ? "" : pieces[picked[i]]))]} pieces={size < (zh ? hint?.zh ?? 0 : (hint?.en.match(/[_\p{L}\p{N}]/gu) ?? []).length)} label={hintLabel} no={!!echo} />
+              ) : slots ? (
+                <Slots words={slots} label={hintLabel} no={!!echo} />
+              ) : (
+                <span className="dg-line">{hintLabel}</span>
+              )}
+              <span className="dg-kind">
+                {hint?.kind && !solved ? (
+                  <span>
+                    <Lightbulb size={15} aria-label={zh ? "提示" : "Hint"} />
+                    {tr(hint.kind)}
+                  </span>
+                ) : (
+                  <small>{worth(v.d)}</small>
+                )}
+              </span>
+            </>
+          )}
+          {result && shown && v.word && (
+            <p className="dg-answer" lang={zh ? "zh-CN" : "en"}>
+              <b className={zh ? "zh-display" : "en-display"}>{tr(v.word)}</b>
+              <small lang={zh ? "en" : "zh-CN"}>{zh ? v.word.en : v.word.zh}</small>
+            </p>
+          )}
+        </div>
+
+        {/* ---- the board ---- */}
+        <div className="dg-stage">
+          <div ref={board} className="dg-board">
+            {hand ? (
+              <DrawingPlate ref={plate} neon={neon} tool={tool} disabled={!drawing} label={tr(PLATE_LABELS.board)} wire={wire} onChange={setInkNow} />
+            ) : (
+              <NetPlate neon={neon} still={!drawing} />
+            )}
+            {v.phase === "pick" && drawer && v.choices?.length ? (
+              <div className="dg-words">
+                <WordCards choices={v.choices} onChoose={(k) => g("pick", { k })} worth={worth} />
+              </div>
+            ) : v.phase === "pick" ? (
+              <div className="dg-wait">
+                <CoverDish />
+                <Waiting>{zh ? `${nameOf(v.drawer)} 在挑词` : `${nameOf(v.drawer)} is choosing a word`}</Waiting>
+              </div>
+            ) : null}
+            {drawing && drawer && inkNow.empty && <p className="dg-tip">{zh ? "画吧！不能写字，不能说话" : "Draw! No letters, no talking"}</p>}
+            {drawing && secs <= 10 && secs > 0 && (
+              <span className="dg-last" key={secs} aria-hidden="true">
+                {secs}
+              </span>
+            )}
+            {echo && guessing && (
+              <p className="dg-echo" key={echo.key} data-near={echo.near ? "" : undefined} role="status">
+                {echo.near ? (zh ? `「${echo.text}」差一点！` : `"${echo.text}"? So close!`) : zh ? `「${echo.text}」不对` : `Not "${echo.text}"`}
+              </p>
+            )}
+            {result && !shown && <button type="button" className="dg-skip" onClick={lights.skip} aria-label={zh ? "跳过" : "Skip"} />}
+          </div>
+        </div>
+
+        {/* ---- under it: everyone, and one row for whatever this phone has to do; both keep their place
+             (and the board its size) while something else covers them ---- */}
+        <div className="dg-foot" data-cover={cover ?? undefined}>
+          <People seats={seats} drawer={v.left ?? v.drawer} gain={gain} />
+          {guessing && !tapping ? (
+            <form
+              className="dg-rack dg-guess"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!guess.trim()) return;
+                send(guess);
+                setGuess("");
+              }}
+            >
+              {typing && <Lately said={lately} />}
+              <input value={guess} onChange={(e) => setGuess(e.target.value)} placeholder={zh ? "猜是什么" : "Your guess"} maxLength={DRAW_GUESS_MAX} enterKeyHint="send" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} aria-label={zh ? "猜是什么" : "Your guess"} />
+              {pieces && !guess ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+                    setTiles(true);
+                  }}
+                >
+                  <LayoutGrid size={18} aria-hidden="true" />
+                  {zh ? "点字猜" : "Tap it"}
+                </button>
+              ) : (
+                <button type="submit" className="btn btn-primary" disabled={!guess.trim()} onPointerDown={(e) => e.preventDefault()}>
+                  <Send size={18} aria-hidden="true" />
+                  {zh ? "猜" : "Guess"}
+                </button>
+              )}
+            </form>
+          ) : (
+            <div className="dg-rack" key={result ? `next-${shown}` : `${v.phase}-${solved}`}>
+              {v.phase === "pick" &&
+                (drawer ? (
+                  !v.rerolled && (
+                    <button type="button" className="btn btn-ghost" onClick={() => g("reroll")}>
+                      <RefreshCw size={18} aria-hidden="true" />
+                      {zh ? "换三个（一次）" : "Three others (once)"}
+                    </button>
+                  )
+                ) : isHost && !watching ? (
+                  // a drawer who's away: the host takes one of their three words for them, unseen
+                  <HostButton onClick={() => g("pick", { any: true })}>{zh ? `替 ${nameOf(v.drawer)} 随便挑一个` : `Pick any word for ${nameOf(v.drawer)}`}</HostButton>
+                ) : (
+                  <p className="dg-line">{zh ? "第一个猜中的，分数翻倍" : "First to get it scores double"}</p>
+                ))}
+              {drawing && solved && <p className="dg-line">{zh ? "你猜中了！看看还有谁" : "You got it! Who's next?"}</p>}
+              {result && shown && (
+                <>
+                  <p className="dg-line is-outcome">
+                    {v.solved.length
+                      ? zh
+                        ? `${v.solved.length} 人猜中`
+                        : `${v.solved.length} got it`
+                      : v.left
+                        ? zh
+                          ? `${gone} 不画了，不罚`
+                          : `${gone} left. No penalty`
+                        : v.alone
+                          ? zh
+                            ? "没人猜了，不罚"
+                            : "Nobody left to guess"
+                          : zh
+                            ? `没人猜中，${nameOf(v.drawer)} ${custom ? "受罚" : "喝"}`
+                            : `Nobody got it: ${nameOf(v.drawer)} ${custom ? "pays" : "drinks"}`}
+                  </p>
+                  {(drawer || isHost) && !watching ? (
+                    <button type="button" className="btn btn-lg btn-primary" onClick={() => g("next")}>
+                      <span>{v.upnext === null ? (zh ? "看这一圈的结果" : "See the lap") : v.upnext ? (zh ? `下一位：${nameOf(v.upnext)}` : `Next: ${nameOf(v.upnext)}`) : zh ? "下一位画" : "Next"}</span>
+                      <ArrowRight size={20} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <Waiting>{ui("waitingFor", { name: nameOf(v.drawer) })}</Waiting>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {cover === "pens" && (
+            <div className="dg-cover">
+              <div className="dg-rack">
+                <Pens tool={tool} onTool={setTool} />
+              </div>
+              <div className="dg-said">
+                {wrong.length ? (
+                  <ul aria-label={zh ? "猜得差不多？点一下就算对" : "Close enough? Tap to count it"}>
+                    {wrong.map((x) => (
+                      <li key={x.n ?? x.text}>
+                        <button type="button" data-near={x.near ? "" : undefined} onClick={() => g("accept", { text: x.text })} aria-label={zh ? `${nameOf(x.pid)}：${x.text}，算对` : `${nameOf(x.pid)}: ${x.text}. Count it`}>
+                          <small>{nameOf(x.pid)}</small>
+                          <span>{x.text}</span>
+                          <Check size={16} strokeWidth={3.2} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="dg-line">{v.solved.length ? (zh ? `${v.solved.length} 人猜中了` : `${v.solved.length} got it`) : zh ? "大家猜的会出现在这里，差不多就点它算对" : "Guesses land here. Close enough? Tap to count it"}</p>
+                )}
+              </div>
+            </div>
+          )}
+          {cover === "tiles" && pieces && (
+            <div className="dg-cover">
+              <Lately said={lately} />
+              <Tiles key={lang} pieces={pieces} size={size} picked={picked} onPicked={setPicked} onGuess={send} onType={() => setTiles(false)} />
+            </div>
+          )}
+        </div>
+        <p className="ui-visually-hidden" aria-live="polite">
+          {result && shown && v.word ? (zh ? `答案是${v.word.zh}。${v.solved.length ? `猜中的有${v.solved.map(nameOf).join("、")}` : "没人猜中"}` : `The word was ${v.word.en}. ${v.solved.length ? `${v.solved.map(nameOf).join(", ")} got it` : "Nobody got it"}`) : ""}
+        </p>
+      </div>
+
       <AnimatePresence>
         {cheer && (
           <motion.div
@@ -375,30 +618,6 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
           </motion.div>
         )}
       </AnimatePresence>
-
-      <HostRow>
-        {v.phase === "draw" && !drawer && <HostButton onClick={() => g("giveup")}>{lang === "zh" ? "结束这轮" : "End round"}</HostButton>}
-        {/* a drawer who's away: the host takes one of their three words for them, unseen */}
-        {v.phase === "pick" && !drawer && <HostButton onClick={() => g("pick", { any: true })}>{lang === "zh" ? `替 ${nameOf(v.drawer)} 随便挑一个` : `Pick any word for ${nameOf(v.drawer)}`}</HostButton>}
-      </HostRow>
     </NetFrame>
-  );
-}
-
-function Scores({ ranked }: { ranked: { id: string; name: string; pts: number }[] }) {
-  const { me } = useRoom();
-  const { ui } = useStore();
-  return (
-    <ul className="score-list">
-      {ranked.map((p) => (
-        <li key={p.id} className={p.id === me ? "is-me" : ""}>
-          <span>
-            {p.name}
-            {p.id === me ? ` · ${ui("you")}` : ""}
-          </span>
-          <span className="tabular">{p.pts}</span>
-        </li>
-      ))}
-    </ul>
   );
 }

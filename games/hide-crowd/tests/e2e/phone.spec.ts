@@ -1,4 +1,4 @@
-// One phone: practice against the computer (it opens on the four places to pick from), the screens a
+// One phone: practice against the computer (its free half: what to play, and the four places), the screens a
 // phone shows (the lobby either way up; a round sideways: an upright phone is asked to turn), a first
 // round's tips, and an iPhone's ways to full screen (hide Safari's toolbar, or the Home Screen).
 import { expect, type Page } from "@playwright/test";
@@ -7,16 +7,19 @@ import { bigTargets, newRoom, noErrors, noSideScroll, phone, shot, test, until }
 /** A sheet listens for Escape once it has taken the focus (it, or something in it): a key pressed before that is lost. */
 const sheetReady = (page: Page) => expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".sheet"))).toBe(true);
 
-test("practice: pick a place, then one phone against three computer rivals hidden in the crowd", async ({ browser }) => {
+test("practice: pick what to play and a place, then one phone against three computer rivals hidden in the crowd", async ({ browser }) => {
   const me = await phone(browser, "Steve");
   await me.goto("/hide/practice?flat=1");
-  // it opens on the four places, and waits
-  await expect(me.getByRole("heading", { name: "选个地方练手" })).toBeVisible();
+  // (it opens on the levels: levels.spec.ts) the other half is what there is to play and the four places, and waits
+  await me.getByRole("tab", { name: "自由玩" }).click();
+  await expect(me.getByRole("heading", { name: "一个人玩" })).toBeVisible();
+  await expect(me.getByRole("radio", { name: /淘汰挑战赛/ })).toBeChecked();
   await expect(me.locator(".pick-options .arena-option")).toHaveCount(4);
   // (all four in sight at once, held sideways)
   expect(await me.locator(".pick-options .arena-option").last().evaluate((card) => innerHeight - card.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
-  await expect(me.locator(".practice-pick .hint")).toContainText("一局 3 分钟，先到 5 分的赢");
-  await until(me, (v) => v.phase === "lobby" && v.players.length === 4);
+  await me.getByRole("radio", { name: /混战/ }).click();
+  await expect(me.locator(".play-line")).toContainText("打一拳得一分");
+  await until(me, (v) => v.phase === "lobby" && v.settings.play === "classic");
   await noSideScroll(me);
   await bigTargets(me);
   await shot(me, "phone-practice-pick");
@@ -73,7 +76,10 @@ test("the lobby works either way up: a guest scans the code with the phone uprig
   const mia = await phone(browser, "Mia", "en", { size: { width: 360, height: 640 } });
   await steve.goto(`/hide/r/${code}?flat=1`);
   await expect(steve.locator(".lobby")).toBeVisible();
-  // one short: the button calls them, with a code to scan and the link
+  // (a new room is set to 淘汰挑战赛, which computers fill up: one person can start it)
+  await expect(steve.getByRole("button", { name: "开始", exact: true })).toBeVisible();
+  // 混战 is one short: the button calls them, with a code to scan and the link
+  await steve.getByRole("radio", { name: /混战/ }).click();
   await steve.getByRole("button", { name: "还差 1 人，叫人来" }).click();
   await expect(steve.locator(".invite .qr")).toBeVisible();
   expect(await steve.locator(".invite .qr").getAttribute("aria-label")).toMatch(new RegExp(`/hide/r/${code}$`));

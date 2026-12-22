@@ -2558,6 +2558,17 @@ export class Sim {
     return Math.max(0, Math.min(1, 1 - p.itemCd / cd));
   }
 
+  /** 大厅里站着不走开：挥手的反冲会把人一点点推到台子边上，这里慢慢拉回原位。只有大厅用，玩的时候不叫。 */
+  stayNear(i: number, x: number, dt: number): void {
+    const p = this.players[i];
+    if (!p || p.dead) return;
+    const off = x - p.body.x;
+    if (Math.abs(off) < 3) return;
+    const v = p.rb.linvel();
+    const want = Math.max(-180, Math.min(180, off * 5));
+    p.rb.setLinvel({ x: v.x + (want - v.x) * Math.min(1, dt * 9), y: v.y }, true);
+  }
+
   /**
    * 把玩家搬到 (x, y)，速度清零，松开它抓的和抓它的手。
    * 手默认收在身侧；`hands` 可以指定每只手心摆到哪（比如正好放在绳尾上）。
@@ -3909,8 +3920,11 @@ export class Sim {
     else p.face = 'idle';
   }
 
-  /** 释放 wasm 里的世界。 */
+  private freed = false;
+  /** 释放 wasm 里的世界；放过了再叫没事。 */
   destroy(): void {
+    if (this.freed) return;
+    this.freed = true;
     this.world.free();
   }
 }

@@ -318,8 +318,9 @@
 .djr-moods {
   display: flex;
   gap: var(--space-2);
-  margin-inline: calc(-1 * var(--gutter));
-  padding: 2px var(--gutter) var(--space-1);
+  /* (room under them for the light of the one picked: a strip that scrolls cuts it off at its edge) */
+  margin: 0 calc(-1 * var(--gutter)) calc(var(--space-1) - 32px);
+  padding: 2px var(--gutter) 32px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -427,6 +428,23 @@
 .djr-song-a {
   color: var(--color-text-2);
   font: 500 var(--text-sm) / 1.3 var(--font-text);
+}
+/* a found video's length after its singer: the singer gives way, not the length */
+.djr-song-a.is-timed {
+  display: flex;
+  gap: var(--space-2);
+}
+.djr-song-a.is-timed > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.djr-song-a time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.djr-song-a time.is-long {
+  color: var(--color-warning);
+  font-weight: 700;
 }
 .djr-plus {
   display: grid;
@@ -601,6 +619,7 @@
   color: var(--color-text-2);
   font: 500 var(--text-sm) / 1.4 var(--font-text);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .djr-send-done {
   display: grid;
@@ -837,6 +856,7 @@
   color: var(--color-text);
   font: 800 var(--text-md) / 1.35 var(--font-text);
   text-align: center;
+  text-wrap: balance;
   animation: djr-up 360ms var(--dj-slide) both;
 }
 .djr-nudge svg {
@@ -968,7 +988,8 @@
 .djr-full .djx-record {
   --rec: min(58vw, 34dvh, 248px);
   margin: var(--space-2) 0;
-  filter: drop-shadow(0 18px 46px color-mix(in oklab, var(--gel) 46%, transparent));
+  /* (its light under it: over it the sheet's edge would cut it) */
+  filter: drop-shadow(0 38px 20px color-mix(in oklab, var(--gel) 42%, transparent));
 }
 .djr-full-text {
   display: grid;
@@ -1368,7 +1389,9 @@
   flex: none;
   color: var(--tint);
 }
+/* (beside the words, not one of them: they stay in the middle, over the ring) */
 .djr-toss-head svg.lucide-chevrons-up {
+  margin-left: -26px;
   animation: djr-lift 1.5s var(--ease-out) infinite;
 }
 @keyframes djr-lift {
@@ -2246,6 +2269,14 @@
     transform: translateY(120px) rotate(-18deg) scale(0.7);
   }
 }
+/* what the DJ will say as it starts */
+.djr-plan-line {
+  margin: 0;
+  color: var(--color-text);
+  font: 700 var(--text-lg) / 1.4 var(--font-text);
+  text-align: center;
+  text-wrap: balance;
+}
 .djr-plan-note {
   margin: 0;
   color: var(--color-text-2);
@@ -2286,19 +2317,40 @@
   font: 500 var(--text-sm) / 1.4 var(--font-text);
   text-align: center;
 }
+/* members have an AI pick: the way there */
+.djr-plan-vip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--gel-amber);
+  font: 700 var(--text-sm) / 1.35 var(--font-text);
+  text-align: center;
+  text-decoration: none;
+}
+.djr-plan-vip svg {
+  flex: none;
+}
 .djr-plan-way .djx-toy {
   flex: none;
   width: 56px;
   height: 56px;
   margin: -4px -4px -4px -8px;
 }
-/* on the playlist, after the songs asked for: the DJ's list, and what's left of it */
+/* on the playlist, after the songs asked for: the DJ's list, and what's left of it, as wide as they are */
+.djr-queue > .djr-plan-way {
+  width: calc(100% + 2 * var(--space-2));
+  margin-inline: calc(-1 * var(--space-2));
+  background: var(--color-surface);
+}
 .djr-planned {
   display: grid;
   gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-2));
   padding: var(--space-3);
   border-radius: 26px;
-  background: var(--dj-fill);
+  background: var(--color-surface);
 }
 .djr-planned header {
   display: flex;

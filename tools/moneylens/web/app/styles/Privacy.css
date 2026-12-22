@@ -31,3 +31,6 @@
 .survey-answers { display: grid; gap: var(--space-3); }
 .survey-answers dt { font-weight: 700; text-wrap: balance; }
 .survey-answers dd { margin: 0; color: var(--color-text-2); }
+
+/* the statistics' own text, unfolded: paragraphs apart from one another */
+.research-privacy details > p { margin-bottom: var(--space-3); }
