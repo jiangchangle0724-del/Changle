@@ -1218,7 +1218,7 @@ def t_prompts(t):
                 return t.wait_phase("answer")
             for g in t.players:
                 if v["mode"] == "likely":
-                    g.locator(".pd-one:not([disabled]):not(.is-me)").first.click()
+                    g.locator(".pd-one:not([aria-disabled]):not(.is-me)").first.click()
                 elif me(g) != v.get("who"):
                     g.locator(".pn-answer.is-no").click()
             until(lambda: view(t.host)["phase"] == "reveal", 4000)

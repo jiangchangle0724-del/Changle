@@ -2411,6 +2411,8 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
   ok(fit(t1, house) === t1, "nothing that matters changed: nothing moves");
   const other = swap(t1, "likely", house);
   ok(other.mode === "likely" && other.up.kind === "cover" && other.piles.never.length === t1.piles.never.length + 1 && other.next.key > other.up.key && other.up.key > t1.next.key, "the other game starts from its cover");
+  const anew = swap(last, "likely", five);
+  ok(!anew.out.length && !Object.keys(anew.lost).length && anew.up.kind === "cover" && turn(anew, five).up.kind === "card", "the other game after someone ran out of fingers: a new one, with everyone's back up");
 
   // the table's own cards take turns with the deck's; the AI's come first
   const own = ["x", "y"].map((zh) => ({ zh, en: zh, cat: "life" as const }));
