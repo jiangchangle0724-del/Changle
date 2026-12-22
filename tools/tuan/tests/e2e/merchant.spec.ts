@@ -331,7 +331,8 @@ test("收款对账: the bank's emails pasted on the phone are matched to orders 
   await merchant.goto(`/tuan/my/shop?shop=${slug}`);
   await merchant.getByRole("link", { name: /^收款对账/ }).click();
   await expect(merchant).toHaveURL(`/tuan/my/s/${slug}/pay`);
-  await expect(merchant.locator(".hero h1")).toHaveText("大米团（测试） · 收款对账");
+  await expect(merchant.locator(".hero h1")).toHaveText("收款对账");
+  await expect(merchant.locator(".hero .shop-name")).toHaveText("大米团（测试）");
   await merchant.locator('textarea[name="paste"]').fill(pasted);
   await merchant.getByRole("button", { name: "对一对" }).click();
   await expect(merchant.locator(".pay-counts")).toHaveText(/对上 1 笔\s*要看一眼 1 笔\s*没对上 1 笔/);
@@ -472,7 +473,8 @@ test("销售报表: the total counts up against the stretch before, a bar a stre
   await merchant.goto(`/tuan/my?shop=${slug}`);
   await merchant.locator(".wb-sales").click();
   await expect(merchant).toHaveURL(`/tuan/my/s/${slug}/report`);
-  await expect(merchant.locator(".hero h1")).toHaveText("大米团（测试） · 销售报表");
+  await expect(merchant.locator(".hero h1")).toHaveText("销售报表");
+  await expect(merchant.locator(".hero .shop-name")).toHaveText("大米团（测试）");
   await expect(merchant.getByRole("button", { name: "按周" })).toHaveAttribute("aria-pressed", "true");
   await expect(merchant.locator(".rep-total")).toHaveText("$114.00");
   await expect(merchant.locator(".rep-change")).toHaveText("前一段还没有生意");
@@ -1786,7 +1788,7 @@ test("顾客名单: the merchant finds each customer once, sorts them, calls one
   await merchant.goto(`/tuan/my/shop?shop=${at.slug}`);
   await merchant.getByRole("link", { name: "顾客名单" }).click();
   await expect(merchant).toHaveURL(new RegExp(`/tuan/my/s/${at.slug}/customers$`));
-  await expect(merchant.locator(".hero h1")).toHaveText("大米团（测试） 的顾客");
+  await expect(merchant.locator(".hero h1")).toHaveText("顾客名单");
   await expect(merchant.getByText("共 2 位顾客 · 1 位回头客")).toBeVisible();
   // the latest first; each number once, by its latest name
   await expect(merchant.locator(".customer-who strong")).toHaveText(["王小美", "李雷"]);
