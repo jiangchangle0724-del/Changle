@@ -65,9 +65,10 @@ export function freeOf(el: HTMLElement | null, stage: HTMLElement) {
   return { x: x + el.offsetWidth / 2, y: y + el.offsetHeight / 2, w: el.offsetWidth, h: el.offsetHeight };
 }
 
-/** How often the pace is looked at, in frames; slower than this (ms a frame, the middle one) and there's too much to draw; slower than that with nothing left to leave out, and the drawn scene takes over. */
+/** How often the pace is looked at, in frames; slower than this (ms a frame, the middle one; the drawn stage only asks for thirty a second) and there's too much to draw; slower than that with nothing left to leave out, and the drawn stage takes over. */
 const LOOK = 45;
 const SLOW_MS = 24;
+const DRAWN_SLOW_MS = 52;
 const HOPELESS_MS = 55;
 
 type Dev = { __limboManual?: boolean; __limboRun?: (seconds: number, fps?: number) => unknown; __limboSlow?: number; __limbo3d?: unknown };
@@ -223,7 +224,7 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
             // it made no difference: put it back, and leave it
             tier--;
             settled = true;
-          } else if (mid > SLOW_MS && tier < (drawn ? SHARP : RATIOS).length - 1) {
+          } else if (mid > (drawn ? DRAWN_SLOW_MS : SLOW_MS) && tier < (drawn ? SHARP : RATIOS).length - 1) {
             tried = mid;
             tier++;
           } else if (mid > HOPELESS_MS && !drawn) {
@@ -236,8 +237,9 @@ export function Scene3D({ scene, drawn = false, free, stage, backdrop, handle, o
         const frame = () => {
           const t = performance.now();
           raf = requestAnimationFrame(frame);
-          // (a screen that shows 120 pictures a second gets every other one: the phone stays cool)
-          if (t - prev < 11) return;
+          // (a screen that shows 120 pictures a second gets every other one, and the drawn stage, on a
+          // phone without much to spare, thirty: it stays cool, and the sensor and the music come first)
+          if (t - prev < (drawn ? 30 : 11)) return;
           pace(t - prev);
           prev = t;
           draw((t / 1000) * (dev?.__limboSlow || 1));

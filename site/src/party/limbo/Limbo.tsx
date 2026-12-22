@@ -185,7 +185,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
   // the count-in is when they stand straight with the phone in place: what it reads then is where their lean starts from
   const stood = useStanding(!realBar && phase.k === "count" && sensors === "on", cur?.id ?? "");
-  const chest = useChest(!realBar && sensors === "on" && (phase.k === "ready" || phase.k === "count" || phase.k === "try" || phase.k === "verdict"), phase.k === "try" ? "play" : phase.k === "verdict" ? "done" : phase.k === "count" ? "count" : "ready", level * 100 + ("i" in phase ? phase.i : 0));
+  const chest = useChest(!realBar && sensors === "on" && (phase.k === "ready" || phase.k === "count" || phase.k === "try" || phase.k === "verdict"), phase.k === "try" ? "play" : phase.k === "verdict" ? "done" : phase.k === "count" ? "count" : "ready", level * 100 + ("i" in phase ? phase.i : 0), people.length === 1);
   const count = (auto: boolean) => {
     if (phase.k !== "ready") return;
     playMusic();

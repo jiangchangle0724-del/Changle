@@ -111,9 +111,10 @@ let compass = false;
 /**
  * Whether the phone has just been put on somebody's chest (measure.ts `handover`), through a game's
  * turns: `ready` and `count` it watches, as `play` starts it learns the chest it's on, and from `done`
- * on it waits for the phone to leave that chest first. `can` is false on a phone that can't tell.
+ * on it waits for the phone to leave that chest first (unless it's the `same` player again: somebody
+ * practising alone). `can` is false on a phone that can't tell.
  */
-export function useChest(on: boolean, stage: "ready" | "count" | "play" | "done", turn: number) {
+export function useChest(on: boolean, stage: "ready" | "count" | "play" | "done", turn: number, same = false) {
   const [st, setSt] = useState({ can: compass, k: 0, on: 0, off: 0 });
   const hand = useRef(handover());
   const now = useRef(stage);
@@ -124,6 +125,8 @@ export function useChest(on: boolean, stage: "ready" | "count" | "play" | "done"
   }, [stage, turn]);
   const n = useRef(turn);
   n.current = turn;
+  const alone = useRef(same);
+  alone.current = same;
   useEffect(() => {
     if (!on) {
       hand.current.again();
@@ -146,7 +149,7 @@ export function useChest(on: boolean, stage: "ready" | "count" | "play" | "done"
         }
         return;
       }
-      const r = hand.current.add(h, performance.now());
+      const r = hand.current.add(h, performance.now(), alone.current);
       if (r.off) setSt((s) => ({ ...s, k: 0, off: s.off + 1 }));
       const k = Math.round(r.on * 20) / 20;
       if (k !== was) {

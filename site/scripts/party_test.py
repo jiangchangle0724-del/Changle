@@ -1069,6 +1069,31 @@ def t_limbo_handsfree(browser):
     pg.context.close()
 
 
+def t_limbo_alone(browser):
+    # somebody practising alone never takes the phone off: standing straight again is enough for the next bar
+    pg = phone(browser, "alone", players=PLAYERS[:1])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    held(pg, 0, 58)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    ok(until(lambda: pg.locator(".lb-ask").count() == 1, 6000), "one player can start")
+    pg.wait_for_timeout(500)
+    held(pg, 180, 88)
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
+    first = gauge_target(pg)
+    held(pg, 180, 90 - 25)
+    ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "leans back: through")
+    pg.wait_for_timeout(5200)
+    ok(pg.locator(".lb-count").count() == 0, "still leaning back: the next bar waits")
+    held(pg, 180, 88)
+    ok(until(lambda: pg.locator(".lb-count").count() == 1, 9000), "straight again with the phone still on: it counts in the next bar")
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
+    ok(gauge_target(pg) > first, f"and that one is lower ({first} then {gauge_target(pg)})")
+    errors([pg])
+    pg.context.close()
+
+
 def t_limbo_fall_single(browser):
     # lean much too far past the bar and you go over backwards; and standing straight is where a lean starts from
     pg = phone(browser, "fall", players=PLAYERS[:2])
@@ -2838,7 +2863,7 @@ TESTS = {
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_online_more, t_freeze_online_slow, t_freeze_camera, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
+    "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],

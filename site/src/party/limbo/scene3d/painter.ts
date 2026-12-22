@@ -23,9 +23,18 @@ export type Painter = {
   draw(o: { camera: THREE.PerspectiveCamera; t: number; horizon: number; gel: string; bar: THREE.Object3D; stands: THREE.Object3D; plinth: THREE.Object3D; plinthH: number; crown: THREE.Object3D; bits: THREE.InstancedMesh[]; tags: THREE.InstancedMesh; /** how tall a name is (pixels) */ line: number; rings: THREE.Vector4[]; mirror: boolean; still: boolean }): void;
 };
 
+/** A colour darker (k below 0) or lighter; worked out once for each. */
+const shades = new Map<string, string>();
 const shade = (hex: string, k: number) => {
-  const c = new THREE.Color(hex);
-  return `#${(k < 0 ? c.multiplyScalar(1 + k) : c.lerp(new THREE.Color(0xffffff), k)).getHexString()}`;
+  const key = hex + k;
+  let to = shades.get(key);
+  if (!to) {
+    const c = new THREE.Color(hex);
+    to = `#${(k < 0 ? c.multiplyScalar(1 + k) : c.lerp(new THREE.Color(0xffffff), k)).getHexString()}`;
+    if (shades.size > 400) shades.clear();
+    shades.set(key, to);
+  }
+  return to;
 };
 const NIGHT = "#15123a";
 const STEEL = "#2c2765";
@@ -253,11 +262,14 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
           out.push({
             d: (l.d + r.d) / 2,
             paint: (g) => {
-              g.save();
-              g.shadowColor = o.gel;
-              g.shadowBlur = 16 * dpr;
+              // its light, in a few wider and fainter strokes (a real blur costs a slow phone a third of the frame)
+              const lit = g.globalAlpha;
+              for (const [wide, k] of [[5.6, 0.07], [3.6, 0.12], [2.1, 0.22]]) {
+                g.globalAlpha = lit * k;
+                line(g, l, r, BAR_R * wide, o.gel);
+              }
+              g.globalAlpha = lit;
               line(g, l, r, BAR_R, o.gel);
-              g.restore();
               g.save();
               g.lineCap = "butt";
               const step = 0.092 * l.k;

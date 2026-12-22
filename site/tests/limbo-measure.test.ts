@@ -308,7 +308,7 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
   ok(sway.offAt < 0, "shifting about and leaning back 30° with it on: still on");
 
   // from one player to the next: a lean, up again, and then somebody takes it off that chest
-  const pass = (steps: Step[]) => {
+  const pass = (steps: Step[], same = false) => {
     const w = handover();
     let t = 0;
     let on = -1;
@@ -318,7 +318,7 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
       for (let ms = 0; ms < s.ms; ms += 1000 / 60) {
         const u = ms / s.ms;
         const h = held(s.yaw[0] + (s.yaw[1] - s.yaw[0]) * u + noise(1.1), s.tip[0] + (s.tip[1] - s.tip[0]) * u + noise(1.1), noise(1.1));
-        if (k === "add" && w.add(h, t).on >= 1 && on < 0) on = t;
+        if (k === "add" && w.add(h, t, same).on >= 1 && on < 0) on = t;
         t += 1000 / 60;
       }
     };
@@ -333,6 +333,11 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
   ok(pass([upAgain, { ms: 4000, yaw: [184, 186], tip: [9, 9] }]) === null, "or left on the same chest: nothing");
   const next = pass([upAgain, { ms: 450, yaw: [184, 2], tip: [9, 44] }, { ...reading, yaw: [2, 70] }, { ms: 600, yaw: [70, 250], tip: [40, 9] }, { ...chest, yaw: [250, 251] }]);
   ok(next !== null && next > 500 && next < 1000, `taken off, handed on, read, and onto the next chest: on, ${next?.toFixed(0)} ms after it gets there`);
+  // somebody playing alone keeps it on: standing straight and still again is enough
+  const solo = pass([upAgain, { ms: 4000, yaw: [184, 186], tip: [9, 9] }], true);
+  ok(solo !== null && solo > 1200 && solo < 2200, `the same player again, standing straight with it on: ready ${solo?.toFixed(0)} ms after they're up`);
+  ok(pass([{ ms: 4000, yaw: [184, 186], tip: [46, 40] }], true) === null, "still leaning back: not yet");
+  ok(pass([upAgain, { ms: 450, yaw: [184, 2], tip: [9, 44] }, { ms: 3000, yaw: [2, 6], tip: [44, 40] }], true) === null, "or taken off to read it: not yet");
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

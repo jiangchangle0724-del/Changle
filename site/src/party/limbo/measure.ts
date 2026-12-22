@@ -245,6 +245,12 @@ export function chestWatch() {
       if (on >= 1) there = { heading: h.heading! };
       return { on, off: false };
     },
+    /** It is on a chest, facing this way (told, not worked out). */
+    put(heading: number) {
+      facing = read = still = null;
+      there = { heading };
+      gone = 0;
+    },
     again() {
       facing = read = still = there = null;
       gone = 0;
@@ -254,18 +260,22 @@ export function chestWatch() {
 
 /** The phone left the last player's chest: turned away from it this long. */
 const AWAY_MS = 150;
+/** Somebody playing alone never takes it off: standing straight again this long, they're ready for the next bar. */
+const SAME_MS = 1500;
 
 /**
  * `chestWatch` for a phone that goes from hand to hand. When a turn ends the phone is still on that
  * player's chest, and coming up from a lean it looks like being read (tipped up, held), so nothing
  * counts until it has turned away from the way it faced there: somebody has taken it. `played` says
- * how it is held as a turn begins (on that player's chest), `over` that the turn has ended.
+ * how it is held as a turn begins (on that player's chest), `over` that the turn has ended. With `same`
+ * it is the same player's turn again: standing straight and still with it on is enough.
  */
 export function handover() {
   const watch = chestWatch();
   let home: number | null = null;
   let waiting = false;
   let away = 0;
+  let still: { at: number; facing: [number, number, number] } | null = null;
   return {
     played(h: Held) {
       if (h.heading !== null) home = h.heading;
@@ -274,8 +284,9 @@ export function handover() {
       watch.again();
       waiting = home !== null;
       away = 0;
+      still = null;
     },
-    add(h: Held, t: number): { on: number; off: boolean } {
+    add(h: Held, t: number, same = false): { on: number; off: boolean } {
       if (!waiting) return watch.add(h, t);
       if (h.heading !== null && between(h.heading, home!) > OFF_TURN) {
         away ||= t;
@@ -283,8 +294,20 @@ export function handover() {
           waiting = false;
           watch.again();
         }
-      } else away = 0;
-      return { on: 0, off: false };
+        return { on: 0, off: false };
+      }
+      away = 0;
+      if (!same || h.heading === null || h.tip > CHEST_TIP || h.tip < CHEST_BOW || h.upright < 0.84) {
+        still = null;
+        return { on: 0, off: false };
+      }
+      if (!still || apart(still.facing, h.facing) > CHEST_STILL) still = { at: t, facing: h.facing };
+      const on = Math.min(1, (t - still.at) / SAME_MS);
+      if (on >= 1) {
+        waiting = false;
+        watch.put(h.heading);
+      }
+      return { on, off: false };
     },
     again() {
       watch.again();
