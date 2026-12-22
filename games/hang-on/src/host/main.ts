@@ -53,6 +53,7 @@ import type { HomeModel } from '../ui/home';
 import { needsFullHelp, openFullHelp } from '../ui/full-help';
 import { qrSvg } from '../ui/invite';
 import { mountResults, type ResultsModel } from '../ui/results';
+import { withShareCard } from '../ui/parts';
 import { mountRotation } from '../ui/rotate';
 import { enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
@@ -1284,7 +1285,7 @@ function showResults(): void {
 }
 /** 晒一下：这一局的图（图和画图的东西用到才下）。 */
 function openMyCard(m: ResultsModel): void {
-  void import('../ui/share-card').then((c) => c.openCard(c.cardOf(m, { photo: stage.photo, menu: menuFor(), world: level.fest === 'xmas' ? 'xmas' : (level.world ?? 'table') }), whereNow(), () => undefined));
+  withShareCard((c) => c.openCard(c.cardOf(m, { photo: stage.photo, menu: menuFor(), world: level.fest === 'xmas' ? 'xmas' : (level.world ?? 'table') }), whereNow(), () => undefined));
 }
 /** 下一关：红包雨下完了先换回闯关。 */
 function playNext(): void {

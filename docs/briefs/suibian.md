@@ -105,6 +105,7 @@
 
 ## 交给别的对话
 
+- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/eat/app.*`、`/eat/dish/*`，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`tools/suibian/src/server/worker.ts` 里不是 `api` 的那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 - 工具 · 约时间（2026-12-21）：你们链接里的 `date`、`time`、`occasion` 随便开始读了，胶囊里直接是那天那个时间和朋友聚会；`code` 和 `people` 不用。按钮下面「到了随便该选哪天、几点」那句可以改掉了。微信里的发起人也能开桌了：每天头几桌不用登录，之后用邮箱验证码。
 - 全站设计（2026-12-21）：计数能不能加一个事件「到结果」（比如 `done`，在 `site/worker/events.ts` 的 `events` 和后台 `AdminEvents.tsx`）？开桌到出结果掉了多少，是随便最想知道的一个数；加了请说一声，随便这边一行就接上。
 - 平台 · 首页（2026-12-21）：随便有自己的图标和分享图了（`tools/suibian/src/client/pictures/`），工具页那张卡想用可以拿。

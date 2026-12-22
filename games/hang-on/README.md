@@ -50,6 +50,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `editor/index.html` + `src/editor/` | 关卡编辑器（11-26，12-22 换成 3.0）：`/hang-on/editor/`，画关、试玩、分享（整关在链接里）；`model.ts` 是关和工具（`model.test.ts` 测它），`main.ts` 画和点，`still.ts` 给游戏的画面一个停着的局面，`play.ts` 试玩，`sheets.ts` 几张纸，`templates.ts` 搭好的样子，`words.ts` 和 `tool-art.ts` 是字和图。见 CONTRACTS「关卡编辑器契约」 |
 | `src/custom.ts` | 自制关（11-26）：码怎么压、怎么解，别人给的关怎么收拾（`cleanCustom`，只留编辑器放得出来的、数夹在范围里）；主机页 `?custom=码`、手机局的 `Cast.custom` 用。`src/custom.test.ts` 测它 |
 | `src/daily.ts` | 每日一关（11-26）：温哥华的日期、每天挑第几关、成绩怎么收拾和排（主机页和房间服务器共用）；挑哪关在 `src/levels.ts` 的 `dailyLevel`。`src/daily.test.ts`、`src/server/board.test.ts` 测它们 |
+| `src/boot.js` + `src/again.ts` | 网站更新、断网的时候文件没下到：打开那一下归 `boot.js`（四个页面原样带着，最普通的写法），晚下的那几块归 `again.ts`。见 CONTRACTS「网站更新的时候」 |
 | `src/net/` | 链路（A2）：`protocol.ts` 房间和链路的消息，`host-link.ts` 主机这头（发 offer、不可靠无序的数据通道、每 250 ms 量往返、3 秒没通就绕路），`pad-link.ts` 手柄这头（答 offer、每帧发输入、断了自己回来），`latency.ts` 往返统计，`snap.ts` 手机局的画面快照（主机压、手机拼成 `RemoteSim`） |
 | `index.html` + `src/host/` | 主机页：开房、跑物理、画画面、发菜单。在手机上打开就是手机局（房主也玩），电脑、电视上打开是大屏。大厅、结算、各张纸在 `src/ui/`；精彩回放在 `highlights.ts`，大厅里自己动的糯米团在 `idle.ts` |
 | `src/ui/` | 界面（3.0）：四种屏幕（房主手机、加入的手机、电视、电视局的手柄）共用的大厅 `home.ts`（`front.ts` 管它和它的几张纸）、选关地图 `map.ts`、邀请 `invite.ts`、换装和道具 `wardrobe.ts`、扭蛋机和成就和排行 `prizes.ts`、设置 `options.ts`、菜单 `pause.ts`、结算 `results.ts`、加入那页 `join.ts`、顶上那一条 `hud.ts`、摇杆和手套 `thumb.ts`、锁着竖屏也能玩 `rotate.ts`、第一次玩手把手教 `coach.ts`（走到哪一步看手上做到了没有：`coach-steps.ts`）、结算页「晒一下」出一张图 `share-card.ts`（到顶那一刻的画面是 `Stage.photo`）、邀请页的「邀请图」`invite-card.ts`、代替 emoji 的小图和表情的脸 `pics.ts`。见 CONTRACTS「界面契约」 |
@@ -59,7 +60,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `scripts/link-check.mjs` | 联机检查：一台主机页加两个手柄页对着本地房间服务跑一遍（直连、绕路、掐线 5 秒内回来） |
 | `scripts/lobby-check.mjs` | 大厅检查：真点开始、切语言、到顶出结算、下一关、回大厅；手柄上选关、换难度、改名字；小屏幕上的键点得到 |
 | `scripts/phone-check.mjs` | 手机局检查：一部手机开房自己也玩，两部手机进来都有画面，倒数、到顶、结算、再来一次跟着走，直连 20 张一秒、绕路 10 张一秒，电视局的手柄不下载画面；锁着竖屏开局画面自己转过来、摇杆跟着转 |
-| `scripts/safari-check.mjs` | iPhone 的引擎检查：用 Playwright 的 WebKit（Safari 的引擎）照三种 iPhone 的大小把每个界面走一遍，键不出画面、不被切、不被盖、不互相叠，页面不报错，大文件只下一遍 |
+| `scripts/safari-check.mjs` | iPhone 的引擎检查：用 Playwright 的 WebKit（Safari 的引擎）照三种 iPhone 的大小把每个界面走一遍，键不出画面、不被切、不被盖、不互相叠，页面不报错，大文件只下一遍；再装作网站刚更新、旧文件没了，看页面能不能自己好 |
 | `scripts/level-shots.mjs` | 给每一关拍小图（照录像跑到好看的地方拍一张，存 `art/shots/<关>.webp`）：新关、改了画法以后跑 `node scripts/level-shots.mjs [关的编号…]` |
 | `scripts/pictures.mjs` | 对外的图：发链接时的大图、主屏幕图标、主站游戏页「看图就会」的三张，全从游戏里拍。画法大改以后重跑（主站那三张已经上线的要换名字，见 `docs/ART.md`） |
 | `scripts/textures.py` | 台子的贴图：木板、青花瓷、钢板、茶布、冰、雪、青砖、舱壁、竹编，全是代码画的，存 `art/tex/`（要 cairocffi、numpy、opencv、pillow） |

@@ -256,6 +256,7 @@
 
 ## 交给别的对话
 
+- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/party/people/*`、`/party/covers/*` 这些，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`games/party-server/src/server/worker.ts` 最后那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 - 给 平台 · 首页与上线（2026-12-22）：年夜饭页 `/cny`（`site/src/season/cnyText.ts` 的 `dinnerGames`）里没有一起跳，可它有五首新年舞（恭喜发财、好运来、拜新年、欢乐中国年、Celebration），一台手机就能跳，适合全家。加不加、放第几个你们定（现在 6 个正好两排）。
 - 给 平台 · 首页与上线（2026-12-22）：一起跳现在一台手机就能玩。`site/src/games/registry.ts` 里它的 `stage` 加了一行 `phone`（和抓紧了一样的写法），所以手机上卡片的第一个按钮是「用手机玩」，去 `/party/solo`。卡片上那句「跟着电视一起跳，手机听拍子」可以改成也说到没有电视，要改你们改。
 
