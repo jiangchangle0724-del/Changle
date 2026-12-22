@@ -44,6 +44,7 @@ jobs:
       - run: npx tsx tests/straightface.test.ts
       - run: npx tsx tests/dj.test.ts
       - run: npx tsx tests/dj-presets.test.ts
+      - run: npx tsx tests/dj-party.test.ts
       - run: npx tsx tests/dj-sound.test.ts
       - run: npx tsx tests/trip.test.ts
       - run: npx tsx tests/hide.test.ts
@@ -88,6 +89,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/hub.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/events.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-line.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts

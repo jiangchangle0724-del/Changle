@@ -43,14 +43,19 @@ test("nothing in the game's folder uses the commercial game's name", () => {
   }
 });
 
-test("a first practice's tips come one at a time, at their moments, and a tapped one doesn't come back", async () => {
-  const { COACH, coachTip } = await import("../src/client/ui/Coach");
-  assert.equal(coachTip(1_000, new Set()), -1, "none during the camera's opening sweep");
-  assert.equal(coachTip(3_000, new Set()), 0);
-  assert.equal(coachTip(3_000, new Set([0])), -1, "tapped away");
-  assert.equal(coachTip(10_000, new Set()), 1, "just before the first moment");
-  assert.equal(coachTip(20_000, new Set()), 2);
-  assert.equal(COACH[2].point, "punch", "the last one points at Punch");
-  assert.equal(coachTip(40_000, new Set()), -1, "and then no more");
-  for (const tip of COACH) assert.ok(STRINGS[tip.text], `${tip.text} has its words`);
+test("a first round's tips come one at a time, each when it's needed, and a learnt one never comes back", async () => {
+  const { TIPS, tipFor } = await import("../src/client/ui/Coach");
+  const now = { into: 1_000, moved: false, reach: false, punched: false, busy: false, bites: 0 };
+  assert.equal(tipFor({ ...now, into: -2_000 }, new Set()), "move", "the stick, while everyone gets ready");
+  assert.equal(tipFor({ ...now, moved: true }, new Set()), null, "someone already walking needs no telling");
+  assert.equal(tipFor(now, new Set(["move"])), "walk");
+  assert.equal(tipFor({ ...now, busy: true }, new Set(["move"])), null, "not over a moment's order, or a word about you");
+  const learnt = new Set(["move", "walk"] as const);
+  assert.equal(tipFor({ ...now, into: 9_000 }, learnt), null, "nobody in reach: nothing to say about a punch");
+  assert.equal(tipFor({ ...now, into: 9_000, reach: true }, learnt), "reach");
+  assert.equal(TIPS.reach.side, "punch", "it points at Punch");
+  assert.equal(tipFor({ ...now, into: 25_000 }, new Set([...learnt, "reach" as const])), "quest");
+  assert.equal(tipFor({ ...now, into: 25_000, bites: 1 }, new Set([...learnt, "reach" as const])), null, "found one by themselves");
+  assert.equal(tipFor({ ...now, into: 60_000, reach: true }, new Set(["move", "walk", "reach", "quest"] as const)), null, "and then no more");
+  for (const tip of Object.values(TIPS)) assert.ok(STRINGS[tip.text], `${tip.text} has its words`);
 });

@@ -4,9 +4,11 @@
 import { render } from "preact";
 import { App } from "./ui/App";
 import { listenForInstall, standalone } from "./ui/install";
+import { followLetters } from "./ui/letters";
 
 document.documentElement.toggleAttribute("data-standalone", standalone());
 listenForInstall();
+followLetters();
 
 // A double tap never zooms. iPhone Safari honours touch-action (the stylesheet gives it to every
 // element) only on a tap near something that listens for clicks, so the page itself listens.

@@ -1524,7 +1524,7 @@ describe("this phone's orders on its 我的 page", () => {
     const got = await mine();
     // the newest first; the one with the wrong last four isn't there
     expect(got.map((one) => [one.code, one.picked, one.mayReview, one.stars])).toEqual([[second, true, true, null], [first, false, false, null]]);
-    expect(got[1]).toEqual({ code: first, offerId: at.id, title: "本周大米团 · 周五到货", store: false, shop: { slug: at.slug, name: "大米团（测试）" }, status: "new", picked: false, how: "pickup", due: 3800, pieces: 1, createdAt: expect.any(Number), stars: null, mayReview: false, open: true, slot: null });
+    expect(got[1]).toEqual({ code: first, offerId: at.id, title: "本周大米团 · 周五到货", store: false, shop: { slug: at.slug, name: "大米团（测试）", color: "amber", logo: null }, status: "new", picked: false, how: "pickup", place: expect.any(String), arrived: false, due: 3800, pieces: 1, createdAt: expect.any(Number), stars: null, mayReview: false, open: true, slot: null });
     expect(said(await post(`/orders/${second}/review`, { stars: 5 }, { tail: "0102" }))).toBe("ok");
     expect((await mine())[0]).toMatchObject({ code: second, stars: 5, mayReview: false });
     expect(said(await post("/orders/mine", { orders: "everything" }))).toBe("400 bad");
@@ -3090,6 +3090,16 @@ describe("T50 · Chinese noun endings in home search", () => {
     const saved = await post(`/my/shops/${at.slug}`, { name: "月湾肉粽", pay: "现金" }, { session: SESSION.leader });
     expect(said(saved)).toBe("ok");
     expect(await find("肉粽子")).toEqual(names);
+  });
+
+  it("puts the goods named for what's typed before the rest of a shop named for it", async () => {
+    const at = await start({ items: ["葱油饼", "卤牛腱", "韭菜水饺", "Honey garlic ribs", "Ribs, garlic"].map(name => ({ name, price: 680, unit: "box" })) });
+    expect(said(await post(`/my/shops/${at.slug}`, { name: "星湾饺子 garlic", pay: "现金" }, { session: SESSION.leader }))).toBe("ok");
+    const find = async (q: string) => (await get<SearchPage>(`/search?q=${encodeURIComponent(q)}`)).data.goods.filter(g => g.offerId === at.id).map(g => g.name);
+    expect(await find("饺子")).toEqual(["韭菜水饺", "葱油饼", "卤牛腱", "Honey garlic ribs", "Ribs, garlic"]);
+    // (two words: a name with both before one with neither)
+    expect(await find("garlic ribs")).toEqual(["Honey garlic ribs", "Ribs, garlic"]);
+    expect((await find("garlic")).slice(0, 2)).toEqual(["Honey garlic ribs", "Ribs, garlic"]);
   });
 });
 
@@ -6130,6 +6140,9 @@ describe("税和小费 (T73)", () => {
     const code = placed.data.order.code;
     const mine = (await get<MyOfferPage>(`/my/offers/${at.id}`, { session: SESSION.leader })).data.orders.find((one) => one.code === code)!;
     expect(mine).toMatchObject({ gst: 190, pst: 0, tip: 300 });
+    // the merchant's home says the same total as the group buy's own page (T79: it left the taxes and the tip out)
+    const home = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((shop) => shop.slug === at.slug)!;
+    expect(home.offers.find((offer) => offer.id === at.id)?.total).toBe(3800 + 190 + 300);
     expect(mine.lines[0].taxed).toBe(1);
     const pay = (await get<PaymentsPage>(`/my/shops/${at.slug}/payments`, { session: SESSION.leader })).data.orders.find((one) => one.code === code);
     expect(pay?.due).toBe(4290);

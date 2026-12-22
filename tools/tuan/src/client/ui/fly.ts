@@ -60,6 +60,23 @@ export function flyToCart(from: Element, picture: string | null): void {
 }
 
 /**
+ * What was just tapped stays in sight: where the cart bar that comes up would lie over it, the page
+ * moves up by as much. `from` is asked for its place now, before the page draws over it.
+ */
+export function clearOfDock(from: Element): void {
+  const { bottom } = from.getBoundingClientRect();
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const bar = document.querySelector<HTMLElement>(".dock");
+      if (!bar) return;
+      // (where it will stand: it may still be on its way up)
+      const over = bottom + 12 - (bar.offsetParent === null ? innerHeight - bar.offsetHeight - 12 : bar.getBoundingClientRect().top);
+      if (over > 0) scrollBy({ top: over, behavior: reduced() ? "auto" : "smooth" });
+    }),
+  );
+}
+
+/**
  * A picture grows from where it was tapped (`from`) into `target`, its place in a sheet that has just
  * opened: a copy of it (the small picture, `picture`) flies there over everything while the place is
  * held empty, then hands over and fades.

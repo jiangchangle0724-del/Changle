@@ -45,9 +45,9 @@ test("the home cover and logo are visible on insertion in the shop, without anot
   // (cards and the shop's cover show the medium copy, T61)
   await slow(page, cover + "/m");
   await page.goto("/tuan/");
-  const card = page.locator(`a.store[href="/tuan/s/${slug}"]`).last();
+  const card = page.locator(".store-cell", { has: page.locator(`a.store[href="/tuan/s/${slug}"]`) }).last();
   await card.scrollIntoViewIfNeeded();
-  await expect(card.locator(".store-cover img")).toHaveAttribute("data-in");
+  await expect(card.locator(".store-wide img")).toHaveAttribute("data-in");
   await expect(card.locator(".store-logo img")).toHaveAttribute("data-in");
   await still(page);
   await page.evaluate(() => {

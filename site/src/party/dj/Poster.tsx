@@ -1,87 +1,128 @@
 /**
- * 今晚回顾海报 on the big screen (Steve on Dec 2): when the set is over, the night as a poster: the
- * day, the songs and minutes, 🔥 and the cheers, tonight's 麦霸, the 点歌王 and the birthdays
- * (poster.ts), and the photos on the wall as polaroids dropping in one by one (with none, the
- * recap's lines in their place). Every phone can keep it as a picture (phone/PosterSave.tsx).
+ * 今晚这张唱片 on the big screen (Dec 21; 今晚回顾海报, Dec 2, made over): when the set is over, the night
+ * as a record of its own, turning, a groove for each song in the song's colours (album.ts); beside it
+ * what was on it and whose, the night's numbers and who was 麦霸, 点歌王 and 气氛担当, the photos on the
+ * wall as polaroids, and the crowd taking its bow along the front. The code brings whoever scans it to
+ * the game, for their own night. Every phone keeps it as a picture (phone/PosterSave.tsx).
  */
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { GAME_BY_ID } from "../../games/registry";
+import { recapLink } from "../../games/recapPoster";
 import { useRoom } from "../../online/RoomContext";
 import type { DjView } from "../../shared/protocol";
 import { useStore } from "../../store";
+import { useQr } from "../../tv/parts";
+import { albumOf, drawAlbum, groovesOf, labelOf, type Groove } from "./album";
+import { AUTO_BY } from "./deck/words";
 import { useDjNames } from "./names";
-import { phaseName } from "./parts";
 import type { Photo } from "./PhotoWall";
-import { posterOf } from "./poster";
-import { RecapLines } from "./RecapLines";
+import { honorsOf, posterOf, statsOf } from "./poster";
 
-/** the photos on the poster at most, the latest */
-const SHOWN = 5;
+/** the photos on it at most, the latest; the songs named, with photos beside them and without */
+const PHOTOS = 4;
+const SONGS = 5;
+const SONGS_WIDE = 10;
+/** the canvas's own size: sharp on a 4K TV */
+const SIZE = 1280;
 
 export function PosterCard({ v, photos }: { v: DjView; photos: Photo[] }) {
   const { lang } = useStore();
   const zh = lang === "zh";
-  const { now } = useRoom();
+  const { now, room } = useRoom();
   const nameOf = useDjNames(zh);
   const p = posterOf(v, now(), zh);
-  const tiles: { n: number; zh: string; en: string }[] = [
-    { n: p.songs, zh: "首歌", en: p.songs === 1 ? "song" : "songs" },
-    { n: p.minutes, zh: "分钟", en: p.minutes === 1 ? "minute" : "minutes" },
-    { n: p.fires, zh: "次 🔥", en: "🔥" },
-    ...(p.cheers > 0 ? [{ n: p.cheers, zh: "次喝彩", en: p.cheers === 1 ? "cheer" : "cheers" }] : p.photos > 0 ? [{ n: p.photos, zh: "张照片", en: p.photos === 1 ? "photo" : "photos" }] : []),
-  ];
-  const shown = photos.slice(-SHOWN);
+  const heard = v.deck?.heard;
+  const songs = useMemo(() => albumOf(v), [heard]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [grooves, setGrooves] = useState<Groove[] | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void groovesOf(songs).then((g) => !gone && setGrooves(g));
+    return () => {
+      gone = true;
+    };
+  }, [songs]);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const count = zh ? `${songs.length} 首歌` : `${songs.length} ${songs.length === 1 ? "song" : "songs"}`;
+  useEffect(() => {
+    const c = canvas.current?.getContext("2d");
+    if (!c || !grooves) return;
+    let gone = false;
+    const draw = () => {
+      if (gone) return;
+      c.clearRect(0, 0, SIZE, SIZE);
+      drawAlbum(c, SIZE / 2, SIZE / 2, SIZE / 2 - 4, grooves, labelOf(p.date, count, grooves[0]?.main ?? "#ff5fa2")(c));
+    };
+    void document.fonts.load('900 60px "Unbounded Variable"', "changle 0123456789").then(draw, draw);
+    return () => {
+      gone = true;
+    };
+  }, [grooves, p.date, count]);
+  const color = new Map((grooves ?? []).map((g) => [g.id, g.main]));
+  const shown = photos.slice(-PHOTOS);
+  const named = songs.slice(0, shown.length ? SONGS : SONGS_WIDE);
+  const rest = songs.length - named.length;
+  // the room in the first song's colours
+  const lit = grooves?.[0] ? ({ "--gel": grooves[0].main, "--gel-2": grooves[0].second } as CSSProperties) : undefined;
+  const host = room?.host ? nameOf(room.host) : null;
+  const qr = useQr(recapLink(GAME_BY_ID.dj.slug));
   return (
-    <div className="dj-end dj-poster" role="status">
-      <div className="dj-poster-side">
-        <span className="dj-poster-kicker">{zh ? `今晚回顾 · ${p.date}` : `Tonight's recap · ${p.date}`}</span>
-        <h2 className="dj-poster-title">{phaseName("end", zh)}</h2>
-        <div className="dj-poster-tiles">
-          {tiles.map((t) => (
-            <span key={t.zh} className="dj-poster-tile">
-              <b className="tabular">{t.n}</b>
-              {zh ? t.zh : t.en}
+    <section className="tvx-end" role="status" style={lit}>
+      <div className="tvx-album">
+        <canvas ref={canvas} width={SIZE} height={SIZE} aria-hidden="true" />
+      </div>
+      <div className="tvx-end-text">
+        <span className="tvx-end-kicker">{[p.date, host && (zh ? `${host} 的派对` : `${host}'s party`)].filter(Boolean).join(" · ")}</span>
+        <h2>{zh ? "今晚这张唱片" : "Tonight's record"}</h2>
+        <p className="tvx-end-stats">
+          {statsOf(p, zh).map(([n, what]) => (
+            <span key={what}>
+              <b className="tabular">{n}</b> {what}
             </span>
           ))}
-        </div>
-        <ul className="dj-poster-honors">
-          {p.star && (
-            <li>
-              <span aria-hidden="true">🎤</span>
-              <em>{zh ? "今晚麦霸" : "Star of the mic"}</em>
-              {nameOf(p.star.pid)}
-              {p.star.n > 0 && <small>{zh ? ` · ${p.star.n} 次喝彩` : ` · ${p.star.n} cheers`}</small>}
+        </p>
+        {named.length > 0 && (
+          <ol className="tvx-end-songs">
+            {named.map((r) => (
+              <li key={r.id}>
+                <i style={{ background: color.get(r.id) ?? "transparent" }} aria-hidden="true" />
+                <b>{r.text ?? (zh ? "一首歌" : "A song")}</b>
+                <span>{r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : nameOf(r.by)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {rest > 0 && <p className="tvx-end-rest">{zh ? `还有 ${rest} 首` : `and ${rest} more`}</p>}
+        <ul className="tvx-end-honors">
+          {honorsOf(p, zh, nameOf).map((h) => (
+            <li key={h.what}>
+              <span aria-hidden="true">{h.face}</span>
+              <span>
+                <small>{h.what}</small>
+                <b>{h.who}</b>
+              </span>
+              {h.n && <em>{h.n}</em>}
             </li>
-          )}
-          {p.asker && (
-            <li>
-              <span aria-hidden="true">🎵</span>
-              <em>{zh ? "点歌王" : "Most songs asked for"}</em>
-              {nameOf(p.asker.pid)}
-              <small>{zh ? ` · ${p.asker.n} 首` : ` · ${p.asker.n}`}</small>
-            </li>
-          )}
-          {p.bdays.length > 0 && (
-            <li>
-              <span aria-hidden="true">🎂</span>
-              <em>{zh ? "生日快乐" : "Happy birthday"}</em>
-              {p.bdays.join(zh ? "、" : ", ")}
-            </li>
-          )}
+          ))}
         </ul>
-        <p className="dj-end-note">{zh ? "主人在手机上可以再来一场，每台手机都能存这张海报" : "The host can start another set from their phone. Every phone can keep this poster"}</p>
-        <span className="dj-poster-brand">changle.ca/dj</span>
       </div>
-      <div className={`dj-poster-wall${shown.length ? "" : " is-lines"}`}>
-        {shown.length ? (
-          shown.map((ph, i) => (
+      {shown.length > 0 && (
+        <div className="tvx-end-photos">
+          {shown.map((ph, i) => (
             <figure key={ph.id} className="dj-polaroid" style={{ ["--i" as string]: i }}>
               <img src={ph.url} alt="" />
-              <figcaption>📷 {nameOf(ph.by)}</figcaption>
+              <figcaption>{nameOf(ph.by)}</figcaption>
             </figure>
-          ))
-        ) : (
-          <RecapLines v={v} zh={zh} line="dj-end-line" note="dj-end-note" />
-        )}
+          ))}
+        </div>
+      )}
+      <div className="tvx-end-code">
+        <span className="tvx-qr">{qr && <span dangerouslySetInnerHTML={{ __html: qr }} />}</span>
+        <span>
+          {zh ? "扫码，你家也开一场" : "Scan to throw your own"}
+          <small>changle.ca/dj</small>
+        </span>
       </div>
-    </div>
+      <p className="tvx-end-note">{zh ? "手机上能存这张海报" : "Keep it: it's on your phone"}</p>
+    </section>
   );
 }

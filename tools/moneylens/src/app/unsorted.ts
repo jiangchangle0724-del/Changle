@@ -4,6 +4,7 @@ import { classify } from "../core/classify";
 import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
+import { onceFor } from "./once";
 import type { Shown } from "./transactions";
 
 export const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -13,7 +14,9 @@ export const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 
  * accounts still open, newest first. A split line is filed in its parts, and a move between the person's own accounts
  * (a pair) is filed as one, so neither is among them.
  */
-export function unsorted(store: Store): Shown[] {
+export const unsorted = (store: Store): Shown[] => [...onceFor(store, "unsorted", () => findUnsorted(store))];
+
+function findUnsorted(store: Store): Shown[] {
   const book = bookOf(store);
   // A known hand-picked category wins outright. Don't scan the whole dictionary for every training example.
   const known = new Set(book.categories.map((c) => c.id));

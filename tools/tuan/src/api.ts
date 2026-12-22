@@ -278,6 +278,8 @@ export interface ShopGood {
   meal?: MealLine[];
   /** the part of the list it's in ("" for none): a shop's page shows its goods by part */
   section: string;
+  /** on its shop's page, the start of its words: a row says what it is under its price */
+  detail?: string;
   /** on its shop's page, its place among the shop's best sellers (src/engine/hot.ts): 1 for the most orders, 0 for none */
   hot?: number;
   /** cents, per unit, now: on sale, its sale's price */
@@ -329,10 +331,14 @@ export interface MineCard {
   /** its group buy's title ("" for a shop's own goods) and its shop */
   title: string;
   store: boolean;
-  shop: { slug: string; name: string };
+  shop: { slug: string; name: string; color: Color; logo: string | null };
   status: OrderStatus;
   picked: boolean;
   how: How | "post";
+  /** the place it's picked up at, or the area it's delivered to, as it was agreed */
+  place: string;
+  /** its group buy's goods are in */
+  arrived: boolean;
   /** what it comes to now */
   due: number;
   pieces: number;
@@ -763,6 +769,8 @@ export interface BuyerOrder {
   status: OrderStatus;
   paid: boolean;
   picked: boolean;
+  /** when it was handed over (or sent), or null */
+  pickedAt?: number | null;
   /** its tracking number (and carrier) once it's sent, or "" */
   track: string;
   goods: number;
@@ -775,7 +783,8 @@ export interface BuyerOrder {
   deals: Applied[];
   createdAt: number;
   updatedAt: number;
-  lines: (OrderLine & { amount: number })[];
+  /** (its good's first picture as it is now, on the order's own page) */
+  lines: (OrderLine & { amount: number; photo?: string | null })[];
   /** 预约时间: the time booked, or null */
   slot: { at: number; end: number; words?: { zh: string; en: string } } | null;
   /** 税和小费 (T73, src/engine/tax.ts): cents of GST, PST and tip, and the rates charged; absent where there are none */
@@ -798,6 +807,9 @@ export interface OrderPage {
     /** 示例店 (T72): the order is only a demo */
     demo?: boolean;
     look?: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram">;
+    /** its color and logo, for the ticket (T78; a copy a phone kept from before has neither) */
+    color?: Color;
+    logo?: string | null;
   };
   point: PickupPoint | null;
   rule: DeliveryRule | null;

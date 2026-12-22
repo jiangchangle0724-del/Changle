@@ -1,6 +1,6 @@
 // One phone: practice against the computer (it opens on the four places to pick from), the screens a
-// phone shows (sideways: an upright phone is asked to turn), and an iPhone's ways to full screen (hide
-// Safari's toolbar, or the Home Screen).
+// phone shows (the lobby either way up; a round sideways: an upright phone is asked to turn), a first
+// round's tips, and an iPhone's ways to full screen (hide Safari's toolbar, or the Home Screen).
 import { expect, type Page } from "@playwright/test";
 import { bigTargets, newRoom, noErrors, noSideScroll, phone, shot, test, until } from "./helpers";
 
@@ -26,12 +26,84 @@ test("practice: pick a place, then one phone against three computer rivals hidde
   await me.getByRole("button", { name: "出拳" }).dispatchEvent("pointerdown");
   await noSideScroll(me);
   // the seawall's ferry horn: the whole crowd stops, and the phone says so
-  const arena = (await me.locator(".hud-what strong").textContent()) ?? "";
-  if (arena.includes("海堤")) await expect(me.locator(".moment-banner")).toContainText("渡轮鸣笛", { timeout: 15_000 });
+  await expect(me.locator(".order")).toContainText("停下，看海", { timeout: 20_000 });
+  await expect(me.locator(".order")).toContainText("渡轮鸣笛了");
+  // (nobody touched the stick: standing still is keeping in step)
+  await expect(me.locator(".order.is-good")).toHaveText("跟上了", { timeout: 8_000 });
   noErrors(me);
 });
 
-test("held upright, a phone is asked to turn sideways, and the round carries on underneath", async ({ browser }) => {
+test("a phone's first round: the place and a count, then one line at a time, each gone once it's done and never back", async ({ browser }) => {
+  const me = await phone(browser, "Steve", "zh", { first: true });
+  await me.goto("/hide/practice?arena=plaza&flat=1");
+  await until(me, (v) => v.phase === "playing" && !!v.game?.me && v.game.readyMs > 0);
+  await expect(me.locator(".ready-place")).toContainText("温哥华海堤公园");
+  await expect(me.locator(".tip")).toHaveText("推左边的摇杆，找到自己");
+  await expect(me.locator(".ready-count.is-go")).toHaveText("开始！", { timeout: 8_000 });
+  await shot(me, "phone-first-round");
+  // the stick comes up under the thumb; pushed part of the way, it strolls at the passers-by's pace
+  const zone = (await me.locator(".stick").boundingBox())!;
+  const at = { x: zone.x + zone.width * 0.6, y: zone.y + zone.height * 0.6 };
+  await me.locator(".stick").dispatchEvent("pointerdown", { pointerId: 7, clientX: at.x, clientY: at.y });
+  await expect(me.locator(".stick")).toHaveClass(/is-held/);
+  const ring = (await me.locator(".stick__ring").boundingBox())!;
+  expect(Math.abs(ring.x + ring.width / 2 - at.x)).toBeLessThan(2);
+  expect(Math.abs(ring.y + ring.height / 2 - at.y)).toBeLessThan(2);
+  await me.locator(".stick").dispatchEvent("pointermove", { pointerId: 7, clientX: at.x - 34, clientY: at.y });
+  await expect(me.locator(".stick")).not.toHaveClass(/is-running/);
+  // all the way out it runs, and says so in amber
+  await me.locator(".stick").dispatchEvent("pointermove", { pointerId: 7, clientX: at.x - 54, clientY: at.y });
+  await expect(me.locator(".stick")).toHaveClass(/is-running/);
+  await me.locator(".stick").dispatchEvent("pointerup", { pointerId: 7, clientX: at.x - 54, clientY: at.y });
+  await expect(me.locator(".stick")).not.toHaveClass(/is-held/);
+  // done: the next line, and the first never comes back
+  await expect(me.locator(".tip")).toHaveText("走走停停才像路人，推到底会跑");
+  await me.reload();
+  await until(me, (v) => v.phase === "playing" && !!v.game?.me);
+  await me.waitForTimeout(1_200);
+  await expect(me.locator(".tip", { hasText: "推左边的摇杆" })).toHaveCount(0);
+  noErrors(me);
+});
+
+test("the lobby works either way up: a guest scans the code with the phone upright, and is in at once", async ({ browser, request }) => {
+  const code = await newRoom(request);
+  const steve = await phone(browser, "Steve", "zh", { size: { width: 390, height: 844 } });
+  const mia = await phone(browser, "Mia", "en", { size: { width: 360, height: 640 } });
+  await steve.goto(`/hide/r/${code}?flat=1`);
+  await expect(steve.locator(".lobby")).toBeVisible();
+  // one short: the button calls them, with a code to scan and the link
+  await steve.getByRole("button", { name: "还差 1 人，叫人来" }).click();
+  await expect(steve.locator(".invite .qr")).toBeVisible();
+  expect(await steve.locator(".invite .qr").getAttribute("aria-label")).toMatch(new RegExp(`/hide/r/${code}$`));
+  await expect(steve.locator(".invite")).toContainText(code);
+  await bigTargets(steve);
+  await sheetReady(steve);
+  await steve.keyboard.press("Escape");
+  await expect(steve.locator(".sheet")).toHaveCount(0);
+  await mia.goto(`/hide/r/${code}?flat=1`);
+  await expect(steve.locator(".seats")).toContainText("Mia");
+  await expect(steve.getByRole("button", { name: "开始" })).toBeVisible();
+  for (const page of [steve, mia]) {
+    await expect(page.locator(".turn-layer")).toHaveCount(0);
+    await expect(page.locator(".seat")).toHaveCount(8);
+    await noSideScroll(page);
+    await bigTargets(page);
+  }
+  // your own 团子: a tap changes its flavour, and everyone sees the new one
+  const seat = async () => (await until(mia, (v) => v.players.length === 2), (await mia.evaluate(() => (window as unknown as { __hide: { players: { you: boolean; seat: number }[] } }).__hide.players.find((p) => p.you)!.seat)));
+  const before = await seat();
+  await mia.locator(".seat-own").click();
+  await expect.poll(seat).not.toBe(before);
+  const after = await seat();
+  await until(steve, (v) => v.players.find((p) => p.name === "Mia")?.seat === after);
+  // a place picked shows who picked it
+  await steve.getByRole("button", { name: /温哥华交通站厅/ }).click();
+  await expect(mia.locator(".arena-voters .dango")).toHaveCount(1);
+  await shot(steve, "phone-lobby-upright");
+  noErrors(steve, mia);
+});
+
+test("held upright in a round, a phone is asked to turn sideways, and the round carries on underneath", async ({ browser }) => {
   const kev = await phone(browser, "Kev", "zh", { size: { width: 390, height: 844 } });
   await kev.goto("/hide/practice?arena=plaza&flat=1");
   test.skip(!(await kev.evaluate(() => matchMedia("(pointer: coarse)").matches)), "this browser doesn't call itself a touch screen");
@@ -53,7 +125,7 @@ test("sideways: nothing scrolls sideways, every button is big enough, a double t
   await steve.goto(`/hide/r/${code}?flat=1`);
   await expect(steve.locator(".lobby")).toBeVisible();
   await mia.goto(`/hide/r/${code}?flat=1`);
-  await expect(steve.locator(".chips")).toContainText("Mia");
+  await expect(steve.locator(".seats")).toContainText("Mia");
   await noSideScroll(steve);
   await noSideScroll(mia);
   await bigTargets(steve);
@@ -94,12 +166,13 @@ test("the penalty stamp fits a phone held sideways, Continue in reach", async ({
   const mia = await phone(browser, "Mia", "en");
   await steve.goto(`/hide/r/${code}?flat=1`);
   await mia.goto(`/hide/r/${code}?flat=1`);
-  await expect(steve.locator(".chips")).toContainText("Mia");
+  await expect(steve.locator(".seats")).toContainText("Mia");
   await steve.getByRole("button", { name: "开始" }).click();
   await until(mia, (v) => v.phase === "playing");
   await steve.getByRole("button", { name: "出拳" }).dispatchEvent("pointerdown");
   for (const [page, button] of [[steve, "继续"], [mia, "Continue"]] as const) {
     await expect(page.locator("dialog.stamp .stamp-seal")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("dialog.stamp .stamp-faces .dango")).toHaveCount(1);
     // (after the slam)
     await page.waitForTimeout(1_200);
     const size = page.viewportSize()!;
@@ -114,14 +187,18 @@ test("the penalty stamp fits a phone held sideways, Continue in reach", async ({
   noErrors(steve, mia);
 });
 
-test("an iPhone in Safari is shown, once by itself, how to play full screen: hide the toolbar, or the Home Screen", async ({ browser, request }) => {
+test("an iPhone in Safari is shown how to play full screen when it asks: hide the toolbar, or the Home Screen", async ({ browser, request }) => {
   const code = await newRoom(request);
   const steve = await phone(browser, "Steve", "zh", { iphone: true });
   const mia = await phone(browser, "Mia", "en", { android: true });
   await steve.goto(`/hide/r/${code}?flat=1`);
   await mia.goto(`/hide/r/${code}?flat=1`);
   await expect(steve.locator(".lobby")).toBeVisible();
-  // by itself, the first time: the quickest way (Safari's page menu), then the four taps to the Home Screen, acted out
+  // never by itself over someone's first lobby: the lobby has a line about it
+  await steve.waitForTimeout(1_500);
+  await expect(steve.locator(".sheet")).toHaveCount(0);
+  await steve.getByRole("button", { name: "怎么做" }).click();
+  // the quickest way (Safari's page menu), then the four taps to the Home Screen, acted out
   await expect(steve.locator(".sheet-title")).toHaveText("iPhone 上全屏玩");
   await expect(steve.locator(".home-way")).toHaveCount(2);
   await expect(steve.locator(".home-quick")).toContainText("隐藏工具栏");
@@ -134,16 +211,7 @@ test("an iPhone in Safari is shown, once by itself, how to play full screen: hid
   await expect(steve.locator(".sheet")).toHaveCount(0);
   // (the closed sheet takes back its step in the history first)
   await expect.poll(() => steve.evaluate(() => (history.state as { hcSheet?: string } | null)?.hcSheet ?? null)).toBeNull();
-  // not by itself again; the lobby's line and the menu bring it back
-  await steve.reload();
-  await expect(steve.locator(".lobby")).toBeVisible();
-  await steve.waitForTimeout(1_500);
-  await expect(steve.locator(".sheet")).toHaveCount(0);
-  await steve.getByRole("button", { name: "怎么做" }).click();
-  await expect(steve.locator(".sheet-title")).toHaveText("iPhone 上全屏玩");
-  await sheetReady(steve);
-  await steve.keyboard.press("Escape");
-  await expect(steve.locator(".sheet")).toHaveCount(0);
+  // the menu has it too
   await steve.getByRole("button", { name: "更多" }).first().click();
   await steve.getByRole("button", { name: "iPhone 上全屏玩" }).click();
   await expect(steve.locator(".home-guide")).toBeVisible();

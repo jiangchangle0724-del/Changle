@@ -1,0 +1,485 @@
+"""打碟 · DJ Booth, a whole night on the pages made over on Dec 21, in browsers: a TV and three phones.
+
+The TV: the code to scan on the record from the first second, nothing over it, and read back from the
+picture; 开始 focused, so a remote's OK starts the night. The phones: a party song in one tap (the row
+says its place), one found by its name and one by a link, one taken back, one swiped off and put back,
+the host's 下一首就放它, 点给谁 and 我来唱; the player at the bottom (暂停, 播放, 切歌, 上一曲), the bar dragged to
+a place, ±30 s, the video over the whole TV and back. The TV: the song's name, whose it is, its place
+and its length, whose songs come next, everyone a 团子 on the floor. 气氛: a face flicked up lands on the TV
+and its owner jumps, 弹幕, a sound, a photo; everyone together, 全场沸腾 on every screen. A song file from a
+phone plays whole, its record on the stage. No video found, or today's searches used up: the link's
+sheet. The shared phone's own songs. The host's switches; 散场: the poster on the TV and the phones;
+another set. Everything in reach of a finger at 44 px, and axe on every page (--axe).
+
+Needs the two local servers (site/README.md), with DEV_LYRIA_ANYONE off. YouTube's player stands in
+(dj_tube.py), its lookups and pictures too.
+usage: python3 scripts/dj_party_check.py [zh|en] [chromium|webkit] [--axe]   (the TV's browser)
+"""
+import base64, hashlib, io, json, math, os, re, struct, sys, tempfile, wave
+from urllib.parse import parse_qs, urlparse
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(__file__))
+from party_test import until, ok, fails, phone, view  # noqa: E402
+from dj_tube import FAKE_YT, deck  # noqa: E402
+
+BASE = "http://127.0.0.1:5173/"
+LANG = next((a for a in sys.argv[1:] if a in ("zh", "en")), "zh")
+WHICH = next((a for a in sys.argv[1:] if a in ("chromium", "webkit")), "chromium")
+AXE = "--axe" in sys.argv
+ZH = LANG == "zh"
+OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "dj-party"))
+os.makedirs(OUT, exist_ok=True)
+L = lambda zh, en: zh if ZH else en
+searched = []
+mode = {"search": "ok"}
+
+
+def vid(q):
+    return base64.urlsafe_b64encode(hashlib.md5(q.encode()).digest()).decode()[:11]
+
+
+def yt_api(route):
+    """The rooms server's YouTube lookups, standing in."""
+    url = route.request.url
+    q = parse_qs(urlparse(url).query)
+    hdr = {"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}
+    if "/yt/search" in url:
+        words = q.get("q", [""])[0]
+        searched.append(words)
+        if mode["search"] == "quota":
+            return route.fulfill(status=200, body=json.dumps({"quota": True}), headers=hdr)
+        hits = [] if mode["search"] == "none" else [{"id": vid(words + str(i)), "t": f"{words} {k}", "a": a} for i, (k, a) in enumerate([("(Official MV)", "Official"), ("Live", "Live Channel")])]
+        return route.fulfill(status=200, body=json.dumps({"hits": hits}), headers=hdr)
+    if "/yt/bpm" in url:
+        return route.fulfill(status=200, body=json.dumps({"bpm": 104}), headers=hdr)
+    if "/yt/info" in url:
+        return route.fulfill(status=200, body=json.dumps({"id": q.get("id", ["x" * 11])[0], "t": "Luis Fonsi - Despacito (Official Video)", "a": "LuisFonsiVEVO"}), headers=hdr)
+    if "/yt/list" in url or "/yt/other" in url:
+        songs = [("晴天", "周杰伦"), ("江南", "林俊杰"), ("十年", "陈奕迅")]
+        if "/yt/list" in url:
+            return route.fulfill(status=200, body=json.dumps({"name": "周末歌单", "hits": [{"id": vid(t), "t": f"{a} - {t}", "a": a} for t, a in songs]}), headers=hdr)
+        return route.fulfill(status=200, body=json.dumps({"from": "ne", "name": "周末歌单", "songs": [{"t": t, "a": a} for t, a in songs]}), headers=hdr)
+    return route.continue_()
+
+
+def picture(route):
+    """YouTube's small pictures: a painted one for each video."""
+    from PIL import Image, ImageDraw
+    h = int(hashlib.md5(route.request.url.encode()).hexdigest()[:6], 16)
+    im = Image.new("RGB", (320, 180), (h & 255, (h >> 8) & 255, (h >> 16) & 255))
+    ImageDraw.Draw(im).ellipse((90, 20, 230, 160), fill=((h >> 3) & 255, (h >> 11) & 255, h & 255))
+    o = io.BytesIO()
+    im.save(o, "JPEG")
+    route.fulfill(status=200, body=o.getvalue(), headers={"Content-Type": "image/jpeg", "Access-Control-Allow-Origin": "*"})
+
+
+def stand_in(pg):
+    pg.route("http://127.0.0.1:8787/api/yt/**", yt_api)
+    pg.route("https://i.ytimg.com/**", picture)
+    pg.route("https://www.youtube.com/iframe_api", lambda r: r.fulfill(status=200, body=FAKE_YT, headers={"Content-Type": "text/javascript"}))
+    # (a message straight to the room: three slow phones here can't throw as fast as a party does)
+    pg.add_init_script("(() => { const W = window.WebSocket; window.WebSocket = class extends W { constructor(...a) { super(...a); if (String(a[0]).includes(':8787')) window.__ws = this; } }; })();")
+    return pg
+
+
+def tell(pg, x, **kw):
+    pg.evaluate("(m) => window.__ws.send(JSON.stringify(m))", {"t": "act", "a": {"a": "g", "g": {"x": x, **kw}}})
+
+
+def line(pg):
+    d = deck(pg)
+    return ([d["up"]] if d.get("up") else []) + (d.get("reqs") or [])
+
+
+def me(pg):
+    return pg.evaluate("() => window.__room.you")
+
+
+def tab(pg, n):
+    pg.locator(".djr-tabs button").nth(n).click()
+    pg.wait_for_timeout(350)
+
+
+def shut(pg):
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(450)
+
+
+def shot(pg, name):
+    pg.screenshot(path=os.path.join(OUT, f"{LANG}-{name}.png"))
+
+
+def axe(pg, name):
+    if not AXE:
+        return
+    src = os.path.join(os.path.dirname(__file__), "..", "node_modules", "axe-core", "axe.min.js")
+    pg.add_script_tag(path=src)
+    pg.wait_for_timeout(500)
+    bad = pg.evaluate("async () => (await axe.run({ exclude: ['.table-btn'] }, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] })).violations.map((v) => v.id + ': ' + v.nodes.slice(0, 4).map((n) => n.target.join(' ') + ' ' + (n.any[0]?.message ?? '')).join(' | '))")
+    ok(not bad, f"axe on {name}: {bad or 'nothing'}")
+
+
+def small(pg, name):
+    """Whatever a finger is meant for is at least 44 by 44 (its own box, or what widens it)."""
+    bad = pg.evaluate(
+        """() => [...document.querySelectorAll('.djr button, .djr a, .djr input:not([type=file]):not([type=range])')].filter((b) => {
+          const r = b.getBoundingClientRect(); if (!r.width || !r.height || b.closest('[hidden]') || b.disabled) return false;
+          const p = getComputedStyle(b, '::before'); const w = Math.max(r.width, p.content !== 'none' ? parseFloat(p.width) || 0 : 0); const h = Math.max(r.height, p.content !== 'none' ? parseFloat(p.height) || 0 : 0);
+          return w < 43.5 || h < 43.5; }).map((b) => (b.className || b.tagName) + ' ' + Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height))"""
+    )
+    ok(not bad, f"{name}: everything's big enough for a finger ({sorted(set(bad))[:6]})")
+
+
+def flick(pg, dx=0):
+    b = pg.locator(".djr-pad").bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    pg.mouse.move(x, y)
+    pg.mouse.down()
+    pg.mouse.move(x + dx / 2, y - 60)
+    pg.mouse.move(x + dx, y - 130)
+    pg.mouse.up()
+
+
+def song_file(path, seconds=52, rate=44100, bpm=120):
+    """A made-up song: a kick on every beat, a little bass."""
+    out = bytearray()
+    for i in range(int(seconds * rate)):
+        t = i / rate
+        u = t % (60 / bpm)
+        x = math.sin(2 * math.pi * (55 + 90 * math.exp(-u * 30)) * u) * math.exp(-u * 18) + 0.12 * math.sin(2 * math.pi * 49 * t)
+        out += struct.pack("<h", int(max(-1, min(1, x * 0.8)) * 32767))
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(out))
+
+
+with sync_playwright() as p:
+    phones_in = p.chromium.launch()
+    tv_in = (p.webkit if WHICH == "webkit" else p.chromium).launch(**({} if WHICH == "webkit" else {"args": ["--autoplay-policy=no-user-gesture-required", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]}))
+    ctx = tv_in.new_context(viewport={"width": 1600, "height": 900})
+    tv = stand_in(ctx.new_page())
+    tv._errs = []
+    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    tv.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s); window.__djAnyGl = true; window.__ytConf = { length: 200 };" % json.dumps(json.dumps({"lang": LANG, "sound": True, "music": False, "customPenalty": "", "players": []})))
+    tv.set_default_timeout(60000)
+
+    print("== the TV, before anyone presses anything")
+    tv.goto(BASE + "dj", wait_until="domcontentloaded")
+    tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
+    code = re.search(r"/tv/([A-Z0-9]{4})", tv.url).group(1)
+    ok(until(lambda: tv.locator(".tvx-disc-label svg").count() == 1, 15000), "the code to scan is on the record")
+    tv.wait_for_timeout(1200)
+    top = tv.evaluate("() => { const r = document.querySelector('.tvx-disc-label .tvx-qr').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e.closest('.tvx-qr'); }")
+    ok(top, "nothing stands over it")
+    ok(tv.locator(".tvx-code b").inner_text() == code, f"the table's code beside it ({code})")
+    try:
+        import cv2
+        import numpy as np
+        img = cv2.imdecode(np.frombuffer(tv.screenshot(), np.uint8), cv2.IMREAD_COLOR)
+        said, _, _ = cv2.QRCodeDetector().detectAndDecode(img)
+        ok(said.endswith(f"/t/{code}?from=qr"), f"a camera reads it off the TV's picture ({said})")
+    except ImportError:
+        print("   (no cv2 here: the code isn't read back)")
+    ok(tv.evaluate("() => document.activeElement?.classList.contains('tvx-start')"), "开始 is what a remote's OK would press")
+    shot(tv, "01-tv-before")
+    axe(tv, "the TV before the start")
+
+    phones = []
+    for name in ("Amy", "Ben", "Cat"):
+        g = stand_in(phone(phones_in, name, LANG))
+        g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
+        g.locator(".join-card input").fill(name)
+        g.locator(".join-card button[type=submit]").click()
+        ok(until(lambda: g.locator(".djr-tabs").count() == 1, 20000), f"{name} sits down: the three tabs")
+        phones.append(g)
+    amy, ben, cat = phones
+    ok(until(lambda: tv.locator(".dj-dancer, .dj-f3-tag").count() == 3, 15000), "each of them a 团子 on the TV, before the music")
+    tv.keyboard.press("Enter")
+    ok(until(lambda: deck(tv).get("grid"), 30000), "OK pressed: the night starts")
+    ok(until(lambda: tv.evaluate("() => window.__floor3dIs") == "on", 30000), f"the crowd in 3D ({tv.evaluate('() => window.__floor3dIs')})")
+    ok(until(lambda: tv.locator(".dj-f3-tag").count() == 3 and tv.locator(".dj-floor").count() == 0, 8000), "the drawn ones give way")
+    tv.wait_for_timeout(1500)
+    shot(tv, "02-tv-idle")
+    axe(tv, "the TV with no song on")
+
+    print("== 点歌: one tap")
+    small(amy, "点歌")
+    axe(amy, "点歌")
+    shot(amy, "03-songs")
+    n0 = len(searched)
+    row = amy.locator(".djr-song").nth(0)
+    first = row.locator(".djr-song-t").inner_text()
+    row.click()
+    ok(until(lambda: any(r["text"] == first for r in line(amy)) or (deck(amy).get("now") or {}).get("text") == first, 6000), f"a party song, one tap: on the 歌单 ({first})")
+    ok(len(searched) == n0, "its video known already: nothing searched")
+    ok(until(lambda: "is-in" in (row.get_attribute("class") or "") or (deck(amy).get("now") or {}).get("text") == first, 5000), "its row says it's in")
+    ok(until(lambda: amy.locator(".djr-asked").count() == 1, 3000), "and what else to do with it comes up")
+    ok(until(lambda: tv.locator(".tvx-now-text b").count() == 1 and tv.locator(".tvx-now-text b").inner_text() == first, 30000), "the TV says its name, once")
+    ok(until(lambda: (deck(tv).get("song") or {}).get("yt"), 60000, 60), "it comes on by itself, whole")
+    ok(until(lambda: (deck(tv).get("song") or {}).get("len") == 200, 9000), f"the TV tells the room how long it is ({(deck(tv).get('song') or {}).get('len')})")
+    ok("Amy" in tv.locator(".tvx-now-side").inner_text(), "whose it is, on the TV")
+    ok(tv.locator(".tvx-disc").count() == 0 and tv.locator(".tvx-join svg").count() == 1, "the record gives way to the screen; the code to scan stays, small")
+    tube = tv.locator(".dj-tube").bounding_box()
+    ok(tube["width"] > 940 and tube["y"] + tube["height"] < tv.locator(".tvx-now").bounding_box()["y"], f"the video big in the middle, its name under it ({round(tube['width'])} wide of 1600)")
+    ok(until(lambda: tv.evaluate("() => getComputedStyle(document.querySelector('.dj-stage')).getPropertyValue('--gel').trim()") != "", 3000) and "is-tinted" in tv.locator(".dj-stage").get_attribute("class"), "the room's lights in the song's own colour")
+    ok(until(lambda: "is-tinted" in (amy.locator(".djr").first.get_attribute("class") or ""), 5000), "and the phone's page")
+
+    print("== found by name, by a link, taken back")
+    box = ben.locator(".djr-search input")
+    box.fill("周杰伦" if ZH else "Taylor Swift")
+    ok(until(lambda: ben.locator(".djr-found .djr-song").count() > 2, 9000), "a singer typed: their songs, as it's typed")
+    ben.locator(".djr-found .djr-song").nth(0).click()
+    ok(until(lambda: any(r["by"] == me(ben) for r in line(ben)), 9000), "one tapped: on the 歌单")
+    box.fill("https://youtu.be/kJQP7kiw5Fk")
+    ok(until(lambda: ben.locator(".djr-found .djr-song").count() == 1 and "Despacito" in ben.locator(".djr-found .djr-song-t").inner_text(), 9000), "a link pasted: its song, by its plain name")
+    ok(ben.locator(".djr-found .djr-song-t").inner_text() == "Despacito" and ben.locator(".djr-found .djr-song-a").inner_text() == "Luis Fonsi", "without (Official Video), the singer apart")
+    ben.locator(".djr-found .djr-song").click()
+    ok(until(lambda: sum(r["by"] == me(ben) for r in line(ben)) == 2, 9000), "tapped: on the 歌单 too")
+    ben.locator(".djr-asked .djr-act").nth(2).click()
+    ok(until(lambda: sum(r["by"] == me(ben) for r in line(ben)) == 1, 5000), "撤回: gone again")
+    box.fill("")
+    ben.keyboard.press("Enter")
+    ok(until(lambda: tv.locator(".tvx-line li").count() == len(line(tv)), 5000), f"the TV lists whose songs come next ({tv.locator('.tvx-line li').count()})")
+
+    print("== 歌单: swiped off, put back, 下一首就放它, 点给谁, 我来唱")
+    cat.locator(".djr-song").nth(4).click()
+    cat.wait_for_timeout(700)
+    cat.locator(".djr-song").nth(5).click()
+    ok(until(lambda: sum(r["by"] == me(cat) for r in line(cat)) == 2, 9000), "Cat asks for two")
+    tab(cat, 1)
+    small(cat, "歌单")
+    axe(cat, "歌单")
+    shot(cat, "04-queue")
+    mine = cat.locator(".djr-q.is-mine .djr-q-row").last
+    b = mine.bounding_box()
+    cat.mouse.move(b["x"] + b["width"] * 0.7, b["y"] + b["height"] / 2)
+    cat.mouse.down()
+    for k in range(1, 7):
+        cat.mouse.move(b["x"] + b["width"] * (0.7 - 0.1 * k), b["y"] + b["height"] / 2)
+    cat.mouse.up()
+    ok(until(lambda: sum(r["by"] == me(cat) for r in line(cat)) == 1, 5000), "swiped to the left: off the 歌单")
+    cat.locator(".djr-undo button").click()
+    ok(until(lambda: sum(r["by"] == me(cat) for r in line(cat)) == 2, 6000), "放回去: back on it")
+    tab(amy, 1)
+    lowest = amy.locator(".djr-q").last
+    last = lowest.locator(".djr-song-t").inner_text()
+    lowest.locator(".djr-q-main").click()
+    amy.wait_for_timeout(500)
+    shot(amy, "05-song-sheet")
+    amy.locator(".djr-sheet-acts .djr-act", has_text=L("下一首就放它", "Play it next")).click()
+    ok(until(lambda: last in amy.locator(".djr-q .djr-song-t").all_inner_texts()[:2], 5000), f"the host puts the last one next ({last})")
+    shut(amy)
+    own = cat.locator(".djr-q.is-mine .djr-q-main").first
+    own.click()
+    cat.wait_for_timeout(500)
+    cat.locator(".djr-sheet-acts .djr-act", has_text=L("点给谁", "Dedicate")).click()
+    cat.wait_for_timeout(600)
+    cat.locator(".ui-sheet input[type=text]").first.fill("小雨")
+    shot(cat, "06-gift")
+    small_gift = cat.locator(".ui-sheet button.is-primary, .ui-sheet .ui-button-primary").last
+    small_gift.click()
+    ok(until(lambda: any(r.get("to") == "小雨" for r in line(cat)), 5000), "点给谁: whose it's for is on it")
+    cat.wait_for_timeout(400)
+    cat.locator(".djr-q.is-mine .djr-q-main").last.click()
+    cat.wait_for_timeout(500)
+    cat.locator(".djr-sheet-acts .djr-act").first.click()
+    ok(until(lambda: any(r.get("sing") and r["by"] == me(cat) for r in line(cat)), 9000), "我来唱: hers to sing, its karaoke video found")
+    shut(cat)
+
+    print("== the player at the bottom")
+    ben.locator(".djr-mini .djr-key").nth(1).click()
+    ok(until(lambda: deck(tv).get("paused"), 5000), "暂停 from any phone")
+    ok(until(lambda: tv.locator(".tvx-now-time.is-held").count() == 1, 4000), "the TV says so")
+    ben.locator(".djr-mini .djr-key").nth(1).click()
+    ok(until(lambda: not deck(tv).get("paused"), 5000), "播放: on it goes")
+    ben.locator(".djr-now").click()
+    ben.wait_for_timeout(700)
+    shot(ben, "07-now")
+    axe(ben, "the player's sheet")
+    r = ben.locator(".djr-scrub input")
+    ok(until(lambda: r.count() == 1, 5000), "the song's bar, to drag")
+    rb = r.bounding_box()
+    ben.mouse.move(rb["x"] + 30, rb["y"] + rb["height"] / 2)
+    ben.mouse.down()
+    ben.mouse.move(rb["x"] + rb["width"] * 0.6, rb["y"] + rb["height"] / 2, steps=6)
+    ben.mouse.up()
+    at = lambda: tv.evaluate("() => { const d = window.__room.game.deck; return d.song ? (Date.now() - d.song.at) / 1000 : 0; }")
+    ok(until(lambda: 105 < at() < 140, 6000), f"dragged to 60%: the song's there ({at():.0f} s of 200)")
+    ok(until(lambda: abs(tv.evaluate("() => window.__yt.t") - at()) < 4, 6000), "and so is the TV's video")
+    was = at()
+    ben.locator(".djr-key.is-jump").first.click()
+    ok(until(lambda: at() < was - 22, 5000), "快退 30 秒")
+    ben.locator(".djr-wide").click()
+    ok(until(lambda: tv.locator(".dj-tube.is-full").count() == 1, 5000), "视频铺满电视")
+    tv.wait_for_timeout(700)
+    shot(tv, "08-tv-full")
+    ben.locator(".djr-wide").click()
+    ok(until(lambda: tv.locator(".dj-tube.is-full").count() == 0, 5000), "and back to the stage")
+    shut(ben)
+    cur = deck(tv)["song"]["id"]
+    ben.locator(".djr-mini .djr-key").nth(2).click()
+    ok(until(lambda: (deck(tv).get("song") or {}).get("id") not in (None, cur), 60000, 60), "切歌: the next one comes on")
+    tv.wait_for_timeout(1800)
+    shot(tv, "09-tv-song")
+    axe(tv, "the TV with a song on")
+
+    print("== 气氛: faces, lines, sounds, photos")
+    tab(ben, 2)
+    small(ben, "气氛")
+    axe(ben, "气氛")
+    if (game_full := view(tv).get("full")):
+        tell(amy, "full", on=False)
+        until(lambda: not view(tv).get("full"), 4000)
+    before = view(tv)["total"].get(me(ben), 0)
+    jumped = []
+    flick(ben, 30)
+    ok(until(lambda: (jumped.append(tv.evaluate("(id) => window.__floor3d ? window.__floor3d().bots[id]?.y ?? 0 : 0", me(ben))), max(jumped) > 0.12)[1] or (flick(ben), False)[1], 9000, 60), f"his 团子 jumps ({max(jumped):.2f} of its height)")
+    ok(until(lambda: tv.evaluate("() => { const c = document.querySelector('.tvx-toss'); const x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < x.length; i += 400) if (x[i] > 20) return true; return false; }") or (flick(ben), False)[1], 9000, 80), "and the face flies on the TV")
+    shot(ben, "10-vibe")
+    ben.locator(".djr-say-ready .djr-chip").first.click()
+    ok(until(lambda: tv.locator(".dj-danmu-line").count() > 0, 5000), "a ready line flies across the TV")
+    ok(until(lambda: view(tv)["total"].get(me(ben), 0) > before, 5000), "his throws counted for him")
+    sounds = ben.locator(".djk-board .djk-cat, .djk-cat")
+    sounds.first.click()
+    ben.wait_for_timeout(400)
+    ben.locator(".djk-sfx").first.click()
+    ok(until(lambda: tv.locator(".tvx-say").count() == 1, 5000), f"a sound: said over his 团子's head ({tv.locator('.tvx-say').inner_text() if tv.locator('.tvx-say').count() else ''})")
+    from PIL import Image
+    pic = os.path.join(OUT, "photo.jpg")
+    Image.new("RGB", (1200, 900), (230, 120, 90)).save(pic)
+    ben.locator(".djr-say-own input[type=file]").set_input_files(pic)
+    ok(until(lambda: tv.locator(".dj-photo-pop img").count() == 1, 15000), "a photo: up on the TV")
+
+    print("== everyone together: 全场沸腾")
+    n = 0
+    while n < 60 and not tv.locator(".tvx-boil").count():
+        for i, g in enumerate(phones):
+            tell(g, "toss", k=(i + n) % 7, n=4, px=((i * 37 + n * 13) % 100) / 100, v=0.6)
+        n += 1
+        tv.wait_for_timeout(180)
+    ok(tv.locator(".tvx-boil").count() == 1, f"the strip fills and the stage goes off (after {n} rounds of throws)")
+    ok(until(lambda: amy.locator(".djr-boil").count() + ben.locator(".djr-boil").count() > 0, 2500), "and every phone with it")
+    tv.wait_for_timeout(1300)
+    shot(tv, "11-tv-boil")
+    ok(until(lambda: tv.locator(".tvx-boil").count() == 0, 12000), "over in a few seconds")
+
+    print("== a song from a phone, whole")
+    wav = os.path.join(OUT, "Alpha - First Song.wav")
+    song_file(wav)
+    tab(cat, 0)
+    cat.locator(".djr-send input[type=file]").set_input_files(wav)
+    ok(until(lambda: cat.locator(".djr-send-done li.is-ok").count() == 1, 60000), "sent in pieces, heard by the TV")
+    fid = until(lambda: next((r["id"] for r in line(cat) if r.get("local")), None), 9000)
+    ok(fid, "on the 歌单, as hers")
+    tell(amy, "bump", id=fid)
+    until(lambda: any(r["id"] == fid for r in line(amy)[:1]) or (deck(amy).get("song") or {}).get("local"), 4000)
+    for _ in range(3):
+        if (deck(tv).get("song") or {}).get("local") or not until(lambda: deck(tv).get("song"), 40000, 60):
+            break
+        if (deck(tv).get("song") or {}).get("local"):
+            break
+        ben.locator(".djr-mini .djr-key").nth(2).click()
+        until(lambda: (deck(tv).get("song") or {}).get("local"), 30000, 60)
+    ok((deck(tv).get("song") or {}).get("local"), "its turn: it plays")
+    ok(until(lambda: tv.locator(".tvx-file .djx-record.is-on").count() == 1, 5000), "its record turns on the stage, where the video would be")
+    ok(until(lambda: 50 < ((deck(tv).get("song") or {}).get("len") or 0) < 54, 6000), f"how long it is, known ({(deck(tv).get('song') or {}).get('len')})")
+    tv.wait_for_timeout(600)
+    shot(tv, "12-tv-file")
+
+    print("== no video for it")
+    mode["search"] = "quota"
+    tab(ben, 0)
+    # (one off the site's song list with no video known)
+    box.fill("后来" if ZH else "Africa")
+    ok(until(lambda: ben.locator(".djr-found .djr-song").count() > 0, 9000), "the site's own list still finds it")
+    unknown = None
+    for word in (["简单爱", "红豆", "遇见", "平凡之路", "成都", "匆匆那年", "海阔天空", "突然好想你"] if ZH else ["Africa", "Roxanne", "Zombie", "Creep", "Valerie", "Dreams", "Jolene"]):
+        box.fill(word)
+        ben.wait_for_timeout(700)
+        rows = ben.locator(".djr-found .djr-song")
+        for i in range(min(4, rows.count())):
+            if not rows.nth(i).locator("img").count():
+                unknown = rows.nth(i)
+                break
+        if unknown:
+            break
+    ok(unknown is not None, "one on the list with no video known")
+    if unknown is not None:
+        unknown.click()
+        ok(until(lambda: ben.locator(".djr-need").count() == 1, 9000), "today's searches used up: its link is asked for")
+        ben.locator(".djr-need .djr-field").fill("https://youtu.be/kJQP7kiw5Fk")
+        go = ben.locator(".djr-need button", has_text=L("点这首", "Ask for it"))
+        ok(until(lambda: go.is_enabled(), 6000), "a link pasted: found")
+        shot(ben, "13-need")
+        had = len(line(ben))
+        go.click()
+        ok(until(lambda: len(line(ben)) == had + 1 or any(r.get("yt") == "kJQP7kiw5Fk" for r in line(ben)), 6000), "on the 歌单 with that video")
+    mode["search"] = "ok"
+    box.fill("https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG")
+    ok(until(lambda: ben.locator(".djr-found").inner_text().count("晴天") > 0, 9000), "a playlist's link: its songs, to go on")
+    ben.wait_for_timeout(300)
+    shot(ben, "14-import")
+    box.fill("")
+    ben.keyboard.press("Enter")
+
+    print("== the shared phone's own")
+    tv.mouse.move(400, 300)
+    tv.mouse.move(420, 320)
+    ok(until(lambda: "is-away" not in (tv.locator(".dj-share-col").get_attribute("class") or ""), 3000), "the mouse moves: the TV's own buttons come up")
+    tv.locator(".dj-share-btn").first.click()
+    ok(until(lambda: tv.locator(".djr.is-shared .djr-song").count() > 5, 9000), "its 点歌: the phones' own songs")
+    had = len(line(tv))
+    tv.locator(".djr.is-shared .djr-song:not(.is-in)").nth(2).click()
+    ok(until(lambda: len(line(tv)) > had, 6000), "one tap there too")
+    tv.wait_for_timeout(400)
+    shot(tv, "15-tv-shared")
+    tv.keyboard.press("Escape")
+
+    print("== the host's switches, and the night's end")
+    amy.locator(".djr-head-btn").last.click()
+    amy.wait_for_timeout(600)
+    shot(amy, "16-settings")
+    small(amy, "派对设置")
+    axe(amy, "派对设置")
+    amy.locator(".djr-switch").nth(3).click()
+    ok(until(lambda: view(ben).get("danmuOn") is False, 5000), "弹幕 off")
+    amy.locator(".djr-switch").nth(3).click()
+    ok(until(lambda: view(ben).get("danmuOn") is not False, 5000), "and on")
+    amy.locator(".djr-party > button").last.click()
+    amy.wait_for_timeout(300)
+    amy.locator(".djr-party-sure button").last.click()
+    ok(until(lambda: view(tv)["phase"] == "end", 5000), "散场: asked once, then the night's over")
+    ok(until(lambda: tv.locator(".tvx-end").count() == 1, 8000), "tonight's record on the TV")
+    ok(until(lambda: tv.evaluate("() => { const c = document.querySelector('.tvx-album canvas'); const d = c.getContext('2d').getImageData(c.width / 2, 40, 1, 1).data; return d[3] > 200 && d[0] + d[1] + d[2] > 60; }"), 8000), "a groove for each song, in its colours")
+    ok(tv.locator(".tvx-end-songs li").count() >= 3, f"what was on it, and whose ({tv.locator('.tvx-end-songs li').all_inner_texts()[:3]})")
+    ok(until(lambda: all(g.locator(".djr-end-poster img").count() == 1 for g in phones), 15000), "and every phone has its picture, already drawn")
+    tv.wait_for_timeout(1500)
+    shot(tv, "17-tv-poster")
+    shot(ben, "18-end")
+    axe(ben, "the night's end")
+    said = ben.locator(".djr-end-poster img").get_attribute("alt")
+    ok(L("今晚这张唱片", "Tonight's record") in said, f"said in words too ({said[:80]})")
+    try:
+        import cv2
+        import numpy as np
+        data = ben.evaluate("async () => { const b = await (await fetch(document.querySelector('.djr-end-poster img').src)).arrayBuffer(); let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s); }")
+        img = cv2.imdecode(np.frombuffer(base64.b64decode(data), np.uint8), cv2.IMREAD_COLOR)
+        link, _, _ = cv2.QRCodeDetector().detectAndDecode(img[1100:1440, 740:1080])
+        ok(img.shape[:2] == (1440, 1080) and link == "https://changle.ca/g/dj-booth?from=poster", f"the picture's code brings someone else to the game ({link})")
+    except ImportError:
+        print("   (no cv2 here: the poster's code isn't read back)")
+    amy.get_by_role("button", name=L("再来一场", "Another set")).click()
+    ok(until(lambda: view(tv)["phase"] != "end" and amy.locator(".djr-tabs").count() == 1, 9000), "再来一场")
+    ok(until(lambda: tv.locator(".tvx-disc, .tvx-now").count() >= 1 and tv.locator(".tvx-end").count() == 0, 9000), "the stage again")
+
+    for pg, who in ((tv, "the TV"), (amy, "Amy"), (ben, "Ben"), (cat, "Cat")):
+        bad = [e for e in pg._errs if not re.search(r"favicon|ERR_|429|WebSocket|Failed to load resource", e)]
+        ok(not bad, f"no page errors: {who} {bad[:3]}")
+    phones_in.close()
+    tv_in.close()
+
+print(f"\n{'all passed' if not fails else str(len(fails)) + ' failed'}: {OUT}")
+sys.exit(1 if fails else 0)

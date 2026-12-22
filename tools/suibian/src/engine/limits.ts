@@ -137,15 +137,17 @@ export interface Verdict {
 
 /**
  * May this table go to this place, and what should the card warn about? A place that is more than
- * one cuisine (a Cantonese seafood restaurant) is checked as each of them.
+ * one cuisine (a Cantonese seafood restaurant) is checked as each of them, and a grill with sushi on
+ * its long menu for that too.
  */
 export function check(place: Place, l: Limits): Verdict {
   const warnings: Warning[] = [];
   const concerns: Concern[] = [];
   const kinds = cuisinesOf(place);
+  const served = [...kinds, ...(place.menu ?? [])];
   for (const [a, level] of Object.entries(l.allergies) as [AllergenId, AllergyLevel][]) {
     warnings.push({ k: "allergy", allergen: a, level });
-    if (kinds.some((c) => COMMON_IN[a]?.includes(c))) concerns.push({ k: "allergy", allergen: a, level });
+    if (served.some((c) => COMMON_IN[a]?.includes(c))) concerns.push({ k: "allergy", allergen: a, level });
   }
   for (const c of l.custom) warnings.push({ k: "custom", name: c.name, level: c.level });
   if (place.cuisine === "other" && Object.values(l.allergies).includes("severe")) warnings.push({ k: "unknownCuisine" });
@@ -153,7 +155,7 @@ export function check(place: Place, l: Limits): Verdict {
   if (l.halal && place.halal !== "yes") concerns.push({ k: "halal", likely: place.halal === "maybe" || kinds.some((c) => HALAL_LIKELY.includes(c)) });
   if (l.vegetarian) {
     if (place.veg === false) concerns.push({ k: "veg", known: true });
-    else if (place.veg === undefined && !kinds.some((c) => VEG_FRIENDLY.includes(c))) concerns.push({ k: "veg", known: false });
+    else if (place.veg === undefined && !served.some((c) => VEG_FRIENDLY.includes(c))) concerns.push({ k: "veg", known: false });
   }
   if (l.budget) {
     if (place.price === undefined) warnings.push({ k: "priceUnknown" });

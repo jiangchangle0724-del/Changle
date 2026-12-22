@@ -57,10 +57,11 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       }
       await expect(qr).toBeInViewport({ ratio: 1 });
       expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(216);
-      await expect(page.locator(".pickup-code")).toContainText(code);
-      await expect(page.locator(".order-slot")).toContainText("11:00–11:30");
+      // its ticket: when and where over the tear, the code under it
+      await expect(page.locator(".ticket-foot")).toContainText(code);
+      await expect(page.locator(".order-time")).toHaveText("11:00–11:30");
       await above(page.getByText(/Blue gate/), qr);
-      await above(page.locator(".order-slot"), qr);
+      await above(page.locator(".order-time"), qr);
       await above(qr, page.locator(".pay-how"));
       await expect(page.locator(".stage-title")).toHaveText(zh ? "等商家确认" : "Waiting for the shop");
       await change(request, "orders/" + code, { do: "confirm" });
@@ -68,14 +69,15 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
         if (ready) await change(request, "offers/" + id, { do: "arrived", note: "Gate B" });
         const state = ready ? (zh ? "可以取货了" : "Ready for pickup") : (zh ? "已确认，等到货" : "Confirmed. Waiting for items");
         await page.goto("/tuan/me");
-        await expect(page.locator(".me-order .chip")).toHaveText(state);
+        await expect(page.locator(".mine-ticket .chip")).toHaveText(state);
+        await expect(page.locator(".mine-ticket")).toContainText("11:00–11:30 · Star");
         await fitsExactly(page);
-        await page.locator(".me-order").click();
+        await page.locator(".mine-ticket").click();
         await expect(page.locator(".stage-title")).toHaveText(state);
         await expect(page.locator(".here-btn")).toHaveCount(ready ? 1 : 0);
         if (width === 390) await expect(qr).toBeInViewport({ ratio: 1 });
       }
-      await expect(page.locator(".pickup-code .here-btn")).toBeVisible();
+      await expect(page.locator(".ticket .here-btn")).toBeVisible();
       await above(qr, page.locator(".here-btn"));
       await above(page.locator(".here-btn"), page.locator(".pay-how"));
       await page.locator(".here-btn").click();
@@ -93,14 +95,14 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
         await open(page, code);
         await expect(page.locator(".stage-line")).toHaveText(zh ? "商家已确认，按店家说明付款" : "Confirmed. Follow the shop's payment instructions");
         await expect(page.locator(".pay-how")).toContainText(pay);
-        await expect(page.locator(".sums-total")).toContainText("$38.00");
+        await expect(page.locator(".receipt-end")).toHaveText("$38.00");
         const memo = page.getByText(zh ? "如果转账，请备注订单号" : "For transfers, include your order number");
         await above(page.locator(".pay-how"), memo);
-        await above(page.locator(".sums-total"), memo);
+        await above(page.locator(".receipt-end"), memo);
         await fitsExactly(page);
         await page.getByRole("button", { name: zh ? "复制订单号" : "Copy order number" }).click();
         expect(await copied(page)).toBe(code);
-        await expect(page.getByText(zh ? "已复制" : "Copied", { exact: true })).toHaveCount(1);
+        await expect(page.getByText(zh ? "复制好了" : "Copied", { exact: true })).toHaveCount(1);
       }
     });
 
@@ -109,7 +111,9 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       const store = await storeOf(request, slug);
       await change(request, "shops/" + slug, { changed: ["invite"], invite: { off: 500, min: 3000, days: 14 } });
       await page.goto("/tuan/s/" + slug);
-      await expect(page.locator(".item-tag-stamp").first()).toContainText(zh ? "满 $30 可用" : "Use on $30+");
+      const perk = page.locator(".shop-head .perk-stamp");
+      await expect(perk).toContainText("$5");
+      await expect(perk).toContainText(zh ? "满 $30 可用" : "Use on $30+");
       await fitsExactly(page);
       for (const offer of [store, id]) {
         const { order: { code } } = await buy(request, offer);
@@ -150,7 +154,7 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       await open(page, code);
       await page.goto("/tuan/me");
       await expect(first).toHaveId("me-orders");
-      await expect(page.locator(".me-order")).toContainText(code);
+      await expect(page.locator(".mine-ticket")).toContainText(code);
       await page.locator('[aria-labelledby="me-goods"] .keep').click();
       await expect(page.locator("#me-goods")).toHaveCount(0);
       await page.reload();
@@ -193,10 +197,13 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       await above(thanks, page.locator(".invite"));
       await expect(page.getByRole("button", { name: zh ? "这一单有问题？" : "Problem with this order?" })).toBeVisible();
       await expect(page.locator("body")).not.toContainText(/团已截单，或者|group buy has closed, or/);
-      const records = page.locator(".receipt-record");
-      await expect(records).toHaveCount(2);
-      for (const record of await records.all()) await record.locator("summary").click();
-      await expect(page.locator(".sums-total")).toContainText("$38.00");
+      // stamped; what it came to folded to a line, what was in it still there
+      await expect(page.locator(".ticket-stamp")).toContainText(zh ? "已取货" : "Picked up");
+      const paid = page.locator(".receipt-record");
+      await expect(paid).toHaveCount(1);
+      await expect(paid.locator("summary")).toContainText("$38.00");
+      await paid.locator("summary").click();
+      await expect(paid.locator(".pay-how")).toBeVisible();
       await expect(page.locator(".sum-lines")).toContainText("五常大米");
       await fitsExactly(page);
     });

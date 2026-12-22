@@ -61,6 +61,8 @@ export type GameShellProps = {
   setup?: { says: (string | false | undefined)[]; children: ReactNode };
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…) */
   recap?: ReactNode;
+  /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
+  bleed?: boolean;
 };
 
 /**
@@ -85,6 +87,7 @@ export function GameShell({
   actions,
   setup,
   recap,
+  bleed,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -156,7 +159,7 @@ export function GameShell({
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className={`screen game-screen${actions ? " has-actions" : ""}`}>
+    <div className={`screen game-screen${actions ? " has-actions" : ""}${bleed ? " is-bleed" : ""}`}>
       <GameHeader
         title={title}
         lang={lang}

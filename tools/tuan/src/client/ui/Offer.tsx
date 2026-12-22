@@ -27,15 +27,18 @@ import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
-import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
-import { InviteTag, StampTag } from "./Stamps";
+import { tick as felt } from "./haptic";
+import { CartLines } from "./CartLines";
+import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
+import { firstFree, Slip } from "./Slip";
 import { DemoBanner, SmallPicture } from "./Shop";
+import { TicketHead } from "./Ticket";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
-import { HowChip, HowSheet, ruleText } from "./Ways";
-import { Announce, ArrivedNote, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { HowSheet, ruleText } from "./Ways";
+import { Announce, ArrivedNote, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
 let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
@@ -475,7 +478,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           await load();
         }}
         onDone={(order) => {
-          rememberOrder({ code: order.order.code, tail: order.order.tail, offerId, title: order.offer.title, shop: order.shop.name, at: order.order.createdAt });
+          rememberOrder(order, order.order.tail);
           // (拼单: the friend's link has done its part)
           if (!changeCode) {
             removeOrdered(offerId, order.order.lines);
@@ -640,20 +643,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           <p class="hint">{t("cartEmpty")}</p>
         ) : (
           <>
-            <ul class="cart-lines">
-              {lines.map(({ item, qty, amount }) => (
-                <li key={item.id} class="cart-line">
-                  <div class="cart-what">
-                    <span class="cart-name">{fullName(item)}</span>
-                    <MealNote meal={item.meal} />
-                    <span class="hint">{priceText(item.price, item.unit)}</span>
-                    {item.multi && <MultiNote multi={item.multi} price={item.price} qty={qty} />}
-                  </div>
-                  <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={() => less(item)} onMore={() => more(item)} canMore={canMore(item)} />
-                  <span class="cart-amount">{money(amount)}</span>
-                </li>
-              ))}
-            </ul>
+            <CartLines lines={lines} held={heldOf} onQty={setQty} />
             <SpendNudge deals={page.deals} goods={left} />
             {goal && <FillUp goal={goal} goods={fills.map((item) => ({ id: item.id, name: fullName(item), price: priceText(item.price, item.unit), photo: item.photo }))} onAdd={(id) => {
               const item = page.items.find((one) => one.id === id);
@@ -751,9 +741,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const cover = changing || (!store && picture === page.items[0]?.photo) ? null : picture;
   // a shop's own goods, to order any day: no closing time, no list of who's in, paused rather than closed
   return (
+    <>
+    {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
     <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
       <TopBar />
-      {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
       {cover && (
         <div class="cover" aria-hidden="true">
           <SmallPicture id={cover} />
@@ -795,16 +786,15 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         {!changing && <Announce notice={page.shop.notice} />}
         {page.offer.arrived && !changing && <ArrivedNote line={t("arrivedTitle")} note={page.offer.arrived.note} />}
         {page.offer.roster !== "off" && page.orders > 0 && !changing && (
-          <button type="button" class="link-btn joined" onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+          <button type="button" class="joined" onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+            <Faces rows={page.roster} />
             {t("joined", { n: page.orders })}
+            <IconNext size={14} />
           </button>
         )}
         {page.offer.note && !changing && <Note text={page.offer.note} />}
-        <HowChip points={page.points} rules={page.rules} onOpen={() => setHowOpen(true)} />
-        <SpendTags deals={page.deals} />
-        <StampTag terms={page.shop.stamps} />
-        <InviteTag terms={page.shop.invite} />
-        <Coupons offerId={page.offer.id} coupons={page.coupons} />
+        <Slip points={page.points} rules={page.rules} slot={firstFree(page.slots)} now={now} onOpen={() => setHowOpen(true)} />
+        <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} stamps={page.shop.stamps} invite={page.shop.invite} />
       </section>
 
       {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} label={t("goods")} />}
@@ -874,6 +864,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
 
       {sheets}
     </div>
+    </>
   );
 }
 
@@ -886,29 +877,6 @@ function useComing() {
     if (img.current && !img.current.complete) setWaiting(true);
   }, []);
   return { img, waiting, came: () => setWaiting(false) };
-}
-
-/** What the group buy says: a long one shows its first lines and a way to the rest. */
-function Note({ text }: { text: string }) {
-  const box = useRef<HTMLParagraphElement>(null);
-  const [all, setAll] = useState(false);
-  const [long, setLong] = useState(false);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (el && !all) setLong(el.scrollHeight > el.clientHeight + 1);
-  }, [text, all]);
-  return (
-    <>
-      <p ref={box} class={all ? "lines offer-note" : "lines offer-note offer-note-short"}>
-        {text}
-      </p>
-      {long && (
-        <button type="button" class="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? t("noteLess") : t("noteMore")}
-        </button>
-      )}
-    </>
-  );
 }
 
 /** The small picture for the list (it says nothing a screen reader needs: the row says it) or the large one. */
@@ -1176,6 +1144,23 @@ function Picker({ item, qty, max, onSet, onClose }: { item: PublicItem; qty: num
   );
 }
 
+const FACES = 4;
+const FACE_GELS = ["--gel-amber", "--gel-mint", "--gel-rose", "--gel-cyan"];
+/** The last few in, as rounds with the start of each name, one over the next (none where the list keeps names back). */
+function Faces({ rows }: { rows: OfferPage["roster"] }) {
+  const named = rows.filter((row) => row.name).slice(-FACES);
+  if (!named.length) return null;
+  return (
+    <span class="joined-faces" aria-hidden="true">
+      {named.map((row, at) => (
+        <span key={row.seq} class="joined-face" style={{ "--face": `var(${FACE_GELS[at]})` }}>
+          {[...row.name!.trim()][0]}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function Roster({ page }: { page: OfferPage }) {
   const [all, setAll] = useState(false);
   if (page.roster.length === 0) return <p class="hint">{t("rosterEmpty")}</p>;
@@ -1227,7 +1212,10 @@ function TipPick({ base, pick, own, onPick, onOwn }: { base: number; pick: numbe
       <legend class="field-label">{t("tipTitle")}</legend>
       <div class="seg">
         {choices.map((choice) => (
-          <button type="button" key={String(choice)} class="seg-btn tip-btn" aria-pressed={pick === choice} onClick={() => onPick(choice)}>
+          <button type="button" key={String(choice)} class="seg-btn tip-btn" aria-pressed={pick === choice} onClick={() => {
+            onPick(choice);
+            felt();
+          }}>
             {choice === 0 ? t("tipNone") : choice === "own" ? t("tipOwn") : <>{choice}%<small>{money(tipOf(base, choice))}</small></>}
           </button>
         ))}
@@ -1271,6 +1259,16 @@ interface Typed {
   tipOwn?: string;
 }
 
+/** A part of checkout to fill in: its number (styles.css counts them), or a tick once it is. */
+function StepTitle({ id, done, children }: { id?: string; done: boolean; children: string }) {
+  return (
+    <h2 class="panel-title step-title" id={id} data-done={done ? "" : undefined}>
+      {done && <IconCheck size={14} />}
+      {children}
+    </h2>
+  );
+}
+
 /**
  * 预约时间 at checkout: the days that have times, sideways (today, tomorrow, then weekdays), and the
  * picked day's times in a grid; a full one can't be picked, nor one found taken up a moment ago. An
@@ -1283,10 +1281,10 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
   const shown = days.find((one) => one.day === day) ?? days[0];
   const isFull = (slot: SlotDay["slots"][number]) => (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
   return (
-    <section class="panel" aria-labelledby="slot-title">
-      <h2 class="panel-title" id="slot-title">
+    <section class="checkout-part" aria-labelledby="slot-title">
+      <StepTitle id="slot-title" done={picked !== null}>
         {title}
-      </h2>
+      </StepTitle>
       {keptShown && (
         <button type="button" class="slot slot-kept" aria-pressed={picked === keptShown.at} onClick={() => onPick(keptShown.at)}>
           {t("slotKept", { when: slotWords(keptShown) })}
@@ -1339,7 +1337,7 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
 /** Keep both versions on screen until the buyer accepts this exact replacement or edits the draft. */
 function QuoteReview({ before, after }: { before: Quote; after: Quote }) {
   return (
-    <section class="panel" role="alert">
+    <section class="checkout-part" role="alert">
       <h2 class="panel-title problem">{t("quoteChanged")}</h2>
       {[before, after].map((q, index) => {
         const estimate = q.lines.some((line) => weighed(line.unit));
@@ -1404,7 +1402,11 @@ function focusNext(form: HTMLFormElement, selector: string) {
   }
 }
 
-/** One screen: how to get it, who you are, a note, what it comes to, and the button. */
+/**
+ * One screen, one sheet of paper (T79): the order's ticket being filled in, under its shop's head. How
+ * to get it, when, who you are, each numbered and ticked once it's done; what it comes to; and the
+ * button, with when and where over it. Sent, it's printed as the order's own (Ticket.tsx).
+ */
 function Checkout({
   children,
   direct,
@@ -1529,6 +1531,7 @@ function Checkout({
   const [folded, setFolded] = useState(false);
   const choosePlace = (choice: Pick<Typed, "pickupId"> | Pick<Typed, "ruleId">) => {
     set(choice);
+    felt();
     setFolded(true);
   };
   useLayoutEffect(() => {
@@ -1682,8 +1685,12 @@ function Checkout({
     <form class="page page-with-dock page-grouped" data-direct={direct || undefined} onSubmit={submit} noValidate ref={sheet}>
       <CheckoutHeader title={was ? t("changeTitle", { code: was.code }) : t("checkoutTitle")} onBack={onBack} />
 
-      {!review && <section class="panel">
-        <h2 class="panel-title">{t("howLabel")}</h2>
+      <div class="checkout-ticket" style={brandStyle(page.shop.look.color)}>
+      <div class="ticket-head">
+        <TicketHead name={page.shop.name} logo={page.shop.look.logo} end={<span class="ticket-seq">{t("cartCount", { n: basket.pieces })}</span>} />
+      </div>
+      {!review && <section class="checkout-part">
+        <StepTitle done={how === "pickup" ? point !== null : rule !== null && short <= 0 && (how === "post" ? POSTCODE_RE.test(address) : !!address.trim())}>{t("howLabel")}</StepTitle>
         {ways.length > 1 && (
           <div class="seg" role="group" aria-label={t("howLabel")}>
             {ways.map((way) => (
@@ -1755,15 +1762,25 @@ function Checkout({
           problem={problems.slot ?? null}
           onPick={(at) => {
             set({ slot: at });
+            felt();
             if (how === "pickup" && sheet.current) focusNext(sheet.current, ".checkout-name, .who-card");
           }}
         />
       )}
 
-      <section class="panel">
-        <h2 class="panel-title">{t("contactLabel")}</h2>
-        {/* 示例店 (T72): the order is only a demo, and nobody's real name or number belongs in it */}
-        {page.shop.demo && <p class="demo-note" role="note">{t("demoCheckout")}</p>}
+      <section class="checkout-part">
+        <StepTitle done={!!name.trim() && (!!was || !!phoneDigits(phone))}>{t("contactLabel")}</StepTitle>
+        {/* 示例店 (T72): the order is only a demo, and nobody's real name or number belongs in it: made-up ones at a tap */}
+        {page.shop.demo && (
+          <p class="demo-note" role="note">
+            {t("demoCheckout")}
+            {whoOpen && !was && (
+              <button type="button" class="link-btn" onClick={() => set({ name: t("demoName"), phone: `604555${String(100 + Math.floor(Math.random() * 100)).padStart(4, "0")}` })}>
+                {t("demoFill")}
+              </button>
+            )}
+          </p>
+        )}
         {whoOpen ? (
           <>
             <label class="field">
@@ -1828,7 +1845,7 @@ function Checkout({
           <QuoteReview {...review} />
           <button type="button" class="link-btn" onClick={() => setReview(null)}>{t("quoteEdit")}</button>
         </>
-      ) : <section class="panel">
+      ) : <section class="checkout-part">
         <h2 class="panel-title">{t("goods")}</h2>
         <ul class="sum-lines sum-lines-pics">
           {lines.map(({ item, qty, amount }) => (
@@ -1884,6 +1901,7 @@ function Checkout({
         <p class="hint">{t("payNow")}</p>
         <PayHow shop={page.shop} heading={null} />
       </section>}
+      </div>
 
       {problems.pending && (
         <p class="problem center" role="alert">
@@ -1898,6 +1916,13 @@ function Checkout({
 
       <a class="link-btn foot-link" href={`${BASE}/privacy`} onClick={() => onPrivacy(form)}>{t("privacyLink")}</a>
       <div class="dock">
+        {/* (when and where, as picked: the parts that say it have scrolled away by now) */}
+        {!review && (slot || chosen) && (
+          <p class="dock-when">
+            {slot && <strong>{`${slotDayWords(vancouverDay(slot.at), vancouverDay(page.now)).top} ${clockOf(slot.at)}–${clockOf(slot.end)}`}</strong>}
+            {chosen && <span>{chosen}</span>}
+          </p>
+        )}
         <button type="submit" class="btn btn-primary btn-block" disabled={busy || lines.length === 0}>
           {busy ? t("placing") : t(review ? (was ? "quoteSave" : "quotePlace") : was ? "saveChange" : "place", { m: `${quote.lines.some((line) => weighed(line.unit)) ? `${t("estimate")} ` : ""}${money(total)}` })}
         </button>
@@ -1905,10 +1930,4 @@ function Checkout({
       {children}
     </form>
   );
-}
-
-/** In the cart, under a good with a 多件优惠: what it saves now, or how many more for it. */
-function MultiNote({ multi, price, qty }: { multi: NonNullable<PublicItem["multi"]>; price: number; qty: number }) {
-  const cents = multiCents(multi, price, qty);
-  return <span class={cents > 0 ? "cart-multi cart-multi-got" : "cart-multi"}>{cents > 0 ? t("multiGot", { deal: multiText(multi), m: money(cents) }) : t("multiMore", { n: multiNeed(multi, qty), deal: multiText(multi) })}</span>;
 }

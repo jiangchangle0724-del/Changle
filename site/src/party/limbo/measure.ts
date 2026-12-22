@@ -153,3 +153,166 @@ export function pastAfter(ms: number, lean: number, target: number, dt: number) 
 export function nearFall(lean: number, target: number) {
   return fallLine(target) === null ? 0 : clamp01((lean - target - FALL_WARN_DEG) / (FALL_DEG - FALL_WARN_DEG));
 }
+
+// ---- the phone going onto the chest
+
+/**
+ * Nobody can press "ready" and then turn the phone round onto their chest in the two seconds before
+ * the count ends, with a drink in the other hand (Steve, 2026-12-21: 「使用简单轻松易懂」). The phone
+ * can tell by itself: it was being read, its screen toward a face and tipped up to it, and then it was
+ * turned to face the other way, stood upright and held still. That is a phone on a chest, or one being
+ * shown to somebody; the count-in that follows is given up the moment it's turned back.
+ *
+ * It takes the compass part of the readings (alpha) as well: only how far it turned counts, never where
+ * north is, so a phone whose compass is off does as well. A phone that doesn't give one has the button.
+ */
+
+const RAD = Math.PI / 180;
+/** Being read: the screen tipped up at least this far, for this long, facing the same way to within this much. */
+const READ_TIP = 24;
+const READ_MS = 220;
+const READ_WANDER = 28;
+/** On the chest: upright within this much, the screen tipped up no more than a chest slopes, and turned at least this far from where it was read... */
+const CHEST_TIP = 27;
+const CHEST_BOW = -16;
+const CHEST_TURN = 105;
+/** ...held still (within this many degrees) this long, no more than this long after it was last read. */
+export const CHEST_MS = 650;
+const CHEST_STILL = 5;
+const READ_KEPT_MS = 9000;
+/** Off it again: turned back this far, or tipped this much, for this long. */
+const OFF_TURN = 65;
+const OFF_TIP = 46;
+const OFF_MS = 260;
+
+export type Held = { /** which way the screen faces along the ground (degrees, from wherever this phone counts), null when it faces straight up */ heading: number | null; /** how far up the screen faces (90: lying flat) */ tip: number; /** how upright the phone stands (1: straight up, 0: on its side) */ upright: number; /** the way the screen faces, in the room */ facing: [number, number, number] };
+
+/** How a phone is held, from its three angles (degrees): where its screen faces, worked out from the whole turn, because near upright the angles themselves jump about. */
+export function heldAt(alpha: number, beta: number, gamma: number): Held {
+  const [a, b, g] = [alpha * RAD, beta * RAD, gamma * RAD];
+  const x = Math.cos(a) * Math.sin(g) + Math.sin(a) * Math.sin(b) * Math.cos(g);
+  const y = Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.sin(b) * Math.cos(g);
+  const z = Math.cos(b) * Math.cos(g);
+  const flat = Math.hypot(x, y);
+  return { heading: flat < 0.2 ? null : Math.atan2(y, x) / RAD, tip: Math.asin(Math.max(-1, Math.min(1, z))) / RAD, upright: Math.sin(b), facing: [x, y, z] };
+}
+
+const between = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
+const apart = (a: [number, number, number], b: [number, number, number]) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / RAD;
+
+/**
+ * Watches for a phone being turned round onto a chest. `add` takes every reading and its time (ms) and
+ * says how it stands: `on` 0 to 1 while it's held there (1: it's on), `off` true once it has left again
+ * after being on. `again` forgets it all, for the next person.
+ */
+export function chestWatch() {
+  /** the way it faces now while it's tipped up to someone, since when; and the last way it did that for a moment: how it was read */
+  let facing: { heading: number; from: number } | null = null;
+  let read: { heading: number; at: number } | null = null;
+  let still: { at: number; facing: [number, number, number] } | null = null;
+  let there: { heading: number } | null = null;
+  let gone = 0;
+  return {
+    add(h: Held, t: number): { on: number; off: boolean } {
+      if (there) {
+        const left = h.tip > OFF_TIP || (h.heading !== null && between(h.heading, there.heading) > OFF_TURN);
+        if (!left) gone = 0;
+        else if (!gone) gone = t;
+        else if (t - gone >= OFF_MS) {
+          there = null;
+          still = null;
+          gone = 0;
+          return { on: 0, off: true };
+        }
+        return { on: 1, off: false };
+      }
+      if (h.heading !== null && h.tip >= READ_TIP && h.upright > 0.12) {
+        // (on the way round it faces every way for an instant, and that isn't reading it)
+        if (!facing || between(facing.heading, h.heading) > READ_WANDER) facing = { heading: h.heading, from: t };
+        if (t - facing.from >= READ_MS) read = { heading: facing.heading, at: t };
+        still = null;
+        return { on: 0, off: false };
+      }
+      facing = null;
+      const chest = h.heading !== null && h.tip <= CHEST_TIP && h.tip >= CHEST_BOW && h.upright >= 0.84;
+      const turned = !!read && t - read.at < READ_KEPT_MS && h.heading !== null && between(read.heading, h.heading) >= CHEST_TURN;
+      if (!chest || !turned) {
+        still = null;
+        return { on: 0, off: false };
+      }
+      if (!still || apart(still.facing, h.facing) > CHEST_STILL) still = { at: t, facing: h.facing };
+      const on = Math.min(1, (t - still.at) / CHEST_MS);
+      if (on >= 1) there = { heading: h.heading! };
+      return { on, off: false };
+    },
+    /** It is on a chest, facing this way (told, not worked out). */
+    put(heading: number) {
+      facing = read = still = null;
+      there = { heading };
+      gone = 0;
+    },
+    again() {
+      facing = read = still = there = null;
+      gone = 0;
+    },
+  };
+}
+
+/** The phone left the last player's chest: turned away from it this long. */
+const AWAY_MS = 150;
+/** Somebody playing alone never takes it off: standing straight again this long, they're ready for the next bar. */
+const SAME_MS = 1500;
+
+/**
+ * `chestWatch` for a phone that goes from hand to hand. When a turn ends the phone is still on that
+ * player's chest, and coming up from a lean it looks like being read (tipped up, held), so nothing
+ * counts until it has turned away from the way it faced there: somebody has taken it. `played` says
+ * how it is held as a turn begins (on that player's chest), `over` that the turn has ended. With `same`
+ * it is the same player's turn again: standing straight and still with it on is enough.
+ */
+export function handover() {
+  const watch = chestWatch();
+  let home: number | null = null;
+  let waiting = false;
+  let away = 0;
+  let still: { at: number; facing: [number, number, number] } | null = null;
+  return {
+    played(h: Held) {
+      if (h.heading !== null) home = h.heading;
+    },
+    over() {
+      watch.again();
+      waiting = home !== null;
+      away = 0;
+      still = null;
+    },
+    add(h: Held, t: number, same = false): { on: number; off: boolean } {
+      if (!waiting) return watch.add(h, t);
+      if (h.heading !== null && between(h.heading, home!) > OFF_TURN) {
+        away ||= t;
+        if (t - away >= AWAY_MS) {
+          waiting = false;
+          watch.again();
+        }
+        return { on: 0, off: false };
+      }
+      away = 0;
+      if (!same || h.heading === null || h.tip > CHEST_TIP || h.tip < CHEST_BOW || h.upright < 0.84) {
+        still = null;
+        return { on: 0, off: false };
+      }
+      if (!still || apart(still.facing, h.facing) > CHEST_STILL) still = { at: t, facing: h.facing };
+      const on = Math.min(1, (t - still.at) / SAME_MS);
+      if (on >= 1) {
+        waiting = false;
+        watch.put(h.heading);
+      }
+      return { on, off: false };
+    },
+    again() {
+      watch.again();
+      home = null;
+      waiting = false;
+    },
+  };
+}

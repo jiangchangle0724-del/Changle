@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { focusOf, type Frame } from "../src/client/ui/replay";
+import { clearSide, focusOf, type Frame } from "../src/client/ui/replay";
 import type { AvatarView } from "../src/room/protocol";
 
 const body = (x: number, y: number, p: AvatarView["p"] = "walk"): AvatarView => ({ x, y, f: 0, vx: 0, vy: 0, p });
@@ -14,8 +14,39 @@ test("the replay comes down to the blow: halfway between the one who threw it an
     { at: 800, avatars: [body(10, 10), body(40, 28, "punch"), body(47, 28, "stunned")] },
     { at: 1_400, avatars: [body(10, 10), body(40, 28), body(49, 28, "stunned")] }
   ];
-  assert.deepEqual(focusOf(frames, 800), { x: 43.5, y: 28 });
+  assert.deepEqual(focusOf(frames, 800), { x: 43.5, y: 28, hit: 2, by: 1 });
   // nobody threw it near (a blast, say): the one knocked down
   const alone: Frame[] = frames.map((frame) => ({ at: frame.at, avatars: frame.avatars.map((avatar, index) => (index === 1 ? body(90, 50) : avatar)) }));
-  assert.deepEqual(focusOf(alone, 800), { x: 47, y: 28 });
+  assert.deepEqual(focusOf(alone, 800), { x: 47, y: 28, hit: 2, by: -1 });
+});
+
+test("a punch a trickster drew stuns them both: whoever had a fist out threw it", () => {
+  const frames: Frame[] = [
+    { at: 0, avatars: [body(40, 28), body(46, 28)] },
+    { at: 650, avatars: [body(40, 28, "windup"), body(46, 28)] },
+    { at: 800, avatars: [body(39, 28, "stunned"), body(47, 28, "stunned")] }
+  ];
+  const { hit, by } = focusOf(frames, 800);
+  assert.deepEqual({ hit, by }, { hit: 1, by: 0 });
+});
+
+test("the replay looks from the blow's clearest side", () => {
+  const at = (...others: AvatarView[]): Frame[] => [
+    { at: 0, avatars: [body(47, 28), body(53, 28), ...others] },
+    { at: 700, avatars: [body(47, 28, "punch"), body(53, 28), ...others] },
+    { at: 800, avatars: [body(47, 28, "punch"), body(53, 28, "stunned"), ...others] }
+  ];
+  const side = (frames: Frame[]) => clearSide(frames, 800, focusOf(frames, 800));
+  assert.equal(side(at()), 0, "side by side across the screen, nobody in the way: from the front");
+  assert.notEqual(side(at(body(50, 36), body(49, 34))), 0, "two people right in front: round them");
+  // one behind the other, away from the camera: from the side, so both are seen
+  const deep: Frame[] = [
+    { at: 0, avatars: [body(50, 25), body(50, 31)] },
+    { at: 700, avatars: [body(50, 25, "punch"), body(50, 31)] },
+    { at: 800, avatars: [body(50, 25, "punch"), body(50, 31, "stunned")] }
+  ];
+  assert.ok(Math.abs(side(deep)) >= 0.75, "round to the side");
+  // by the floor's right edge the camera never swings out past the trees
+  const edge: Frame[] = deep.map((frame) => ({ at: frame.at, avatars: frame.avatars.map((avatar) => ({ ...avatar, x: 92 })) }));
+  assert.ok(side(edge) <= 0.25);
 });

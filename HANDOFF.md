@@ -78,6 +78,7 @@ npx tsc --noEmit
 npx tsx tests/engine.test.ts    # every game's rules, as the rooms server runs them
 npx tsx tests/dj.test.ts        # the DJ booth's player (on a pretend audio thread) and stand-in DJ
 npx tsx tests/dj-presets.test.ts # the DJ booth's 12 style presets for Lyria
+npx tsx tests/dj-party.test.ts  # the DJ booth's phone and TV pages: the songs, the names, the colours, the crowd, the poster
 npx tsx tests/trip.test.ts
 npx tsx tests/hide.test.ts      # 藏在人群里's stand-in rules at a table
 npx tsx tests/draw.test.ts

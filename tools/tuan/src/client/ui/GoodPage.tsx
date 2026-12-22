@@ -15,14 +15,15 @@ import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
 import { keptToo } from "./push";
 import { leftText, packPrice, soldWords, t, whenText } from "../i18n";
-import { Coupons, multiText, SpendTags } from "./Deals";
+import { multiText, Perks } from "./Deals";
 import { SaleBand } from "./Sale";
 import { DemoBanner, SmallPicture } from "./Shop";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
-import { HowChip, pickupText, usePickup } from "./Ways";
-import { CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, Lines, money, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, svg, TopBar, Was } from "./common";
+import { firstFree, Slip } from "./Slip";
+import { usePickup } from "./Ways";
+import { CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -124,9 +125,10 @@ export function GoodPage(props: GoodPageProps) {
     }
   };
   return (
+    <>
+    {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
     <div class={dock ? "page page-cover page-good page-with-dock" : "page page-cover page-good"}>
       <TopBar />
-      {page.shop.demo && <DemoBanner slug={page.shop.slug} short />}
       {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
       <div class="detail-media">
         {pictures.length ? (
@@ -161,9 +163,12 @@ export function GoodPage(props: GoodPageProps) {
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
         </p>
-        {(match || pickup.active) && <p class="hint">{match ? pickupText(match, false) : t("noPickupMatch")}</p>}
+        {/* what it is, in its shop's words, before anything else to do with it */}
+        {item.detail && <Note text={item.detail} />}
+        {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
+        {!match && pickup.active && <p class="hint">{t("noPickupMatch")}</p>}
         {props.options}
-        <HowChip points={page.points} rules={page.rules} onOpen={props.onHow} />
+        <Slip points={page.points} rules={page.rules} slot={match?.slot ?? firstFree(page.slots)} onOpen={props.onHow} />
         <p class="detail-meta" aria-live="polite">
           {talk ? (
             talk.reviews.length ? (
@@ -203,8 +208,7 @@ export function GoodPage(props: GoodPageProps) {
             )}
           </div>
         </div>
-        <SpendTags deals={page.deals} />
-        <Coupons offerId={page.offer.id} coupons={page.coupons} />
+        <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} />
         {cheaper > 0 && <p class="save-nudge">{t("goodCheaper", { m: money(cheaper) })}</p>}
         {qty > 0 && open && (
           <div class="detail-buy">
@@ -244,13 +248,6 @@ export function GoodPage(props: GoodPageProps) {
           </ul>
         </section>
       ) : null}
-      {(item.detail || item.allergens) && (
-        <section class="panel">
-          <h2 class="panel-title">{t("goodAbout")}</h2>
-          {item.detail && <Lines text={item.detail} />}
-          {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
-        </section>
-      )}
       {props.caseBar}
 
       {/* 大家晒的图: the pictures in its reviews, before the reviews */}
@@ -323,6 +320,7 @@ export function GoodPage(props: GoodPageProps) {
       )}
       {props.children}
     </div>
+    </>
   );
 }
 

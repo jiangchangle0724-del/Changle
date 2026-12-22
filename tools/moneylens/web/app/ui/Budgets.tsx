@@ -1,7 +1,8 @@
 import { countUsage } from "./usage";
 // Monthly amounts, edited under their category row. Vault lifetime follows Ledger.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { budgetsOf, progressOf, removeBudget, setBudget, usualOf } from "../../../src/app/budgets";
+import { budgetsOf, firstBudgets, progressOf, removeBudget, setBudget, usualOf } from "../../../src/app/budgets";
+import { budgetStep, rounded } from "../../../src/app/steps";
 import { overviewData } from "../../../src/app/overview";
 import { summarize } from "../../../src/core/analytics";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
@@ -12,10 +13,12 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { listed, type SharePick, type Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { Swatch } from "./glyphs";
+import { Chevron, Swatch } from "./glyphs";
 import { Info } from "./Info";
-import { BudgetMeter, budgetWords, percent, Ring } from "./meters";
+import { BudgetMeter, budgetSpent, budgetWords, percent, Ring } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
+import { Snack } from "./Snack";
+import { Stepper } from "./Stepper";
 
 export type BudgetPosition = { currency: string; category: string | null; value: string; other: boolean };
 
@@ -34,6 +37,8 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   // a wrong amount moves the focus to its field each time (so it is read again), and a closed editor gives it back to its row
   const [tries, setTries] = useState(0);
   const [backTo, setBackTo] = useState<string | null>(null);
+  /** the categories whose budgets were set in one press, while that can be taken back */
+  const [together, setTogether] = useState<string[] | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
   const alive = useRef(true);
@@ -133,28 +138,36 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
     else rest.push(c);
   }
   const expanded = other ?? rest.some((c) => c.id === open);
+  const offered = budgets.length ? [] : firstBudgets(store, usual, currency, today);
   const changed = (id: string, result: Changed): void => {
+    setTogether(null);
     setFailed(!result.ok);
     if (result.ok) { setOpen(null); setBackTo(id); keep(store); }
   };
   const list = (items: typeof rows, id?: string) =>
     <ul class="list budget-rows" id={id}>{items.map((c) => {
-      const amount = amounts.get(c.id), average = averages.get(c.id), p = where.get(c.id);
+      const amount = amounts.get(c.id), average = averages.get(c.id);
       const editing = open === c.id, panel = "budget-" + c.id;
+      // (being set, the row already stands as it would with the amount in the field)
+      const tried = editing ? parseAmount(value, currency) : null;
+      const p = tried !== null && tried > 0 ? progressOf([{ id: "", category: c.id, currency, amount: tried, made: "" }], totals, today)[0] : where.get(c.id);
       const share = { month: monthOf(today), currency, category: c.id };
       // Budgets stop at today and floor negative spending at zero; the ledger retains the whole month's net.
       const net = editing && spent ? listed(store, { share, most: 0 }).spent ?? 0 : 0;
       return <li key={c.id}>
-        <button type="button" class={p ? `list-item pick budget-row budget-${p.state}` : "list-item pick budget-row"} ref={(el) => { if (el) rowButtons.current.set(c.id, el); else rowButtons.current.delete(c.id); }} aria-expanded={editing} aria-controls={editing ? panel : undefined} onClick={() => {
-          setOpen(editing ? null : c.id); setValue(amount === undefined ? "" : toDecimalString(amount, currency)); setInvalid(false); setFailed(false);
+        <button type="button" class={`list-item pick budget-row ${p ? "budget-" + p.state : "is-unset"}`} ref={(el) => { if (el) rowButtons.current.set(c.id, el); else rowButtons.current.delete(c.id); }} aria-expanded={editing} aria-controls={editing ? panel : undefined} onClick={() => {
+          setOpen(editing ? null : c.id); setInvalid(false); setFailed(false);
+          // (none set: what is usually spent, in round figures, is there to start from)
+          const from = amount ?? (average === undefined ? null : rounded(average, currency));
+          setValue(from === null ? "" : toDecimalString(from, currency));
         }}>
-          <span class="list-main chart-category"><Swatch category={c.id} />{name(c)}</span>
-          <span class={amount === undefined ? "budget-row-amount is-unset" : "budget-row-amount"}>{amount === undefined ? t("budgetsSetOne") : t("budgetsMonthly", { amount: amountText(amount, currency) })}</span>
-          {average !== undefined && <span class="list-sub budget-row-usual">{t("budgetsUsual", { amount: amountText(average, currency) })}</span>}
+          <Swatch category={c.id} />
+          <span class="budget-name">{name(c)}</span>
+          <span class="budget-words">{p ? budgetWords(p) : t("budgetsSetOne")}</span>
+          {(p || average !== undefined) && <span class="budget-spent">{p ? budgetSpent(p) : t("budgetsUsual", { amount: amountText(average!, currency) })}</span>}
           {p && <BudgetMeter p={p} />}
-          {p && <span class="list-sub budget-row-words">{budgetWords(p)}</span>}
         </button>
-        {editing && <form class="panel budget-editor" id={panel} onSubmit={(e) => {
+        {editing && <form class="budget-editor" id={panel} noValidate onSubmit={(e) => {
           e.preventDefault();
           const amount = parseAmount(value, currency);
           if (amount === null || amount <= 0) { setInvalid(true); setTries((n) => n + 1); return; }
@@ -162,44 +175,64 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
         }}>
           <div class="field">
             <label class="field-label" for={panel + "-amount"}>{t("budgetsLabel", { category: name(c) })}</label>
-            <input id={panel + "-amount"} ref={field} inputMode="decimal" autoComplete="off" value={value} maxLength={40} aria-invalid={invalid} aria-describedby={invalid ? panel + "-error" : undefined} onInput={(e) => { setValue(e.currentTarget.value); setInvalid(false); }} />
+            <Stepper id={panel + "-amount"} field={field} value={value} currency={currency} step={budgetStep} invalid={invalid} describedBy={invalid ? panel + "-error" : undefined} change={(v) => { setValue(v); setInvalid(false); }} />
             {invalid && <p class="field-error" id={panel + "-error"} role="alert">{t("budgetsInvalid")}</p>}
           </div>
+          {average !== undefined && <button type="button" class="budget-average" onClick={() => { setValue(toDecimalString(average, currency)); setInvalid(false); }}>{t("budgetsAverage", { amount: amountText(average, currency) })}</button>}
+          {failed && <Note tone="error">{t("budgetsFailed")}</Note>}
+          <div class="row">
+            <button type="submit" class="btn btn-primary">{t("budgetsSave")}</button>
+            <button type="button" class="btn btn-quiet" onClick={() => { setOpen(null); setBackTo(c.id); }}>{t("budgetsCancel")}</button>
+            {amount !== undefined && <button type="button" class="budget-remove" onClick={() => {
+              // (already removed on another device: gone either way)
+              const removed = removeBudget(store, c.id, currency);
+              if (!removed.ok && removed.why !== "unknown") return changed(c.id, removed);
+              // Keep the row reachable when focus returns to it in the other group.
+              if (!recent[currency]?.byCategory[c.id]) setOther(true);
+              changed(c.id, { ok: true });
+            }}>{t("budgetsRemove")}</button>}
+          </div>
           {spent && <div class="info-head">
-            <button type="button" class="btn btn-quiet budget-lines" onClick={() => {
+            <button type="button" class="budget-lines" onClick={() => {
               remember?.({ currency, category: c.id, value, other: expanded });
               spent(share);
-            }}>{t("budgetsLines")}<span>{t("budgetsLinesNet", { amount: amountText(net, currency) })}</span></button>
-            {p && p.spent !== net && <Info topic="budget-net" title={t("budgetsLines")}>{t("budgetsLinesDifference")}</Info>}
+            }}><span>{t("budgetsLines")}<small>{t("budgetsLinesNet", { amount: amountText(net, currency) })}</small></span><Chevron /></button>
+            {where.get(c.id) && where.get(c.id)!.spent !== net && <Info topic="budget-net" title={t("budgetsLines")}>{t("budgetsLinesDifference")}</Info>}
           </div>}
-          {average !== undefined && <button type="button" class="btn btn-quiet" onClick={() => { setValue(toDecimalString(average, currency)); setInvalid(false); }}>{t("budgetsAverage", { amount: amountText(average, currency) })}</button>}
-          {failed && <Note tone="error">{t("budgetsFailed")}</Note>}
-          <div class="row"><button type="submit" class="btn btn-primary">{t("budgetsSave")}</button>
-            <button type="button" class="btn btn-quiet" onClick={() => { setOpen(null); setBackTo(c.id); }}>{t("budgetsCancel")}</button></div>
-          {amount !== undefined && <button type="button" class="btn btn-quiet" onClick={() => {
-            // (already removed on another device: gone either way)
-            const removed = removeBudget(store, c.id, currency);
-            if (!removed.ok && removed.why !== "unknown") return changed(c.id, removed);
-            // Keep the row reachable when focus returns to it in the other group.
-            if (!recent[currency]?.byCategory[c.id]) setOther(true);
-            changed(c.id, { ok: true });
-          }}>{t("budgetsRemove")}</button>}
         </form>}
       </li>;
     })}</ul>;
   return <Shell back={back} heading="budgetsTitle" aside={standing.length > 0 && <Info topic="budget-bars" title={t("budgetsTitle")}>{t("budgetsTick")}</Info>}>
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && typeof room === "object" && room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-    <p>{t("budgetsIntro")}</p>
     {currencies.length > 1 && <div class="row budget-currencies" role="group" aria-label={t("budgetsCurrency")}>{currencies.map((code) =>
-      <button type="button" class="btn btn-quiet" key={code} aria-pressed={code === currency} onClick={() => { setSelected(code); setOpen(null); setOther(false); }}>{code}</button>)}</div>}
-    {standing.length > 0 && <section class="panel budget-summary" aria-labelledby="budget-month">
+      <button type="button" class="btn btn-quiet" key={code} aria-pressed={code === currency} onClick={() => { setSelected(code); setOpen(null); setOther(false); setTogether(null); }}>{code}</button>)}</div>}
+    {standing.length > 0 && <section class="wallet-front budget-summary" aria-labelledby="budget-month">
+      <span class="wallet-light" aria-hidden="true" />
       <Ring share={spentAll / budgeted * 100} tone={overCount > 0 || spentAll > budgeted ? "over" : standing.some((p) => p.state === "ahead") ? "warn" : "goal"} label={percent(spentAll, budgeted)} />
       <div class="budget-summary-words">
-        <h2 class="sub" id="budget-month">{t("budgetsMonth")}</h2>
-        <p>{t("budgetsSpent", { spent: amountText(spentAll, currency), amount: amountText(budgeted, currency) })}</p>
-        <p class="hint">{overCount > 0 ? t("budgetsOverCount", { n: overCount }) : spentAll <= budgeted ? t("budgetsWithin", { left: amountText(budgeted - spentAll, currency) }) : t("budgetsOver", { amount: amountText(spentAll - budgeted, currency) })}</p>
+        <h2 class="hint" id="budget-month">{t("budgetsMonth")}</h2>
+        <p class="budget-summary-left">{spentAll <= budgeted ? t("budgetsWithin", { left: amountText(budgeted - spentAll, currency) }) : t("budgetsOver", { amount: amountText(spentAll - budgeted, currency) })}</p>
+        <p class="hint">{t("budgetsSpent", { spent: amountText(spentAll, currency), amount: amountText(budgeted, currency) })}</p>
+        {overCount > 0 && <p class="hint">{t("budgetsOverCount", { n: overCount })}</p>}
       </div>
+    </section>}
+    {/* (none set: what is usually spent makes a first set in one press, taken back in one) */}
+    {offered.length > 1 && <section class="wallet-front budget-start" aria-labelledby="budget-start">
+      <span class="wallet-light" aria-hidden="true" />
+      <h2 class="sub" id="budget-start">{t("budgetsStart")}</h2>
+      <p>{t("budgetsStartWhy", { n: offered.length, amount: amountText(offered.reduce((sum, u) => sum + u.amount, 0), currency) })}</p>
+      <button type="button" class="btn btn-primary" onClick={() => {
+        const set = offered.filter(({ category, amount }) => setBudget(store, { category, currency, amount }).ok).map((u) => u.category);
+        setFailed(set.length < offered.length);
+        if (!set.length) return;
+        countUsage("budget-set");
+        setOpen(null);
+        setTogether(set);
+        setBackTo(set[0]!);
+        keep(store);
+      }}>{t("budgetsStartGo", { n: offered.length })}</button>
+      {failed && !open && <Note tone="error">{t("budgetsFailed")}</Note>}
     </section>}
     {first.length > 0 && list(first)}
     {rest.length > 0 && <>
@@ -208,5 +241,12 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
       </button>
       {expanded && list(rest, "budget-others")}
     </>}
+    {together && <Snack said={t("budgetsStarted", { n: together.length })} close={() => setTogether(null)}>
+      <button type="button" onClick={() => {
+        for (const category of together) removeBudget(store, category, currency);
+        setTogether(null);
+        keep(store);
+      }}>{t("ledgerUndo")}</button>
+    </Snack>}
   </Shell>;
 }

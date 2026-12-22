@@ -18,7 +18,7 @@ export const FIRST = {
   budgetsSet: { zh: "定预算", en: "Set budgets" },
   budgetsSpent: { zh: "花了 {spent}，预算 {amount}", en: "{spent} of {amount}" },
   budgetsWithin: { zh: "还剩 {left}", en: "{left} left" },
-  budgetsAhead: { zh: "还剩 {left}，比按日子算的多花了 {extra}", en: "{left} left, {extra} more than the days so far" },
+  budgetsAhead: { zh: "按日子算多花了 {extra}", en: "{extra} ahead of the days so far" },
   budgetsOver: { zh: "超出 {amount}", en: "{amount} over" },
   rulesTitle: { zh: "规则和商家名", en: "Rules and merchant names" },
   moreRules: { zh: "改分类、删规则或商家名", en: "Change categories or remove rules and names" },
