@@ -533,9 +533,9 @@ zones are from before March 2026 would have Vancouver an hour behind all winter.
 - The deck (`client/deck.ts`, `deckOf`): at most 12 tickets, 6 a day on a weekend, by their hour: Steve's featured (+6), an event's own
   picture (+3), not a library's (+2), its kind, less for a course or what's sold out, less for a kind, place or hour already chosen; and up
   to four of what's been on for weeks, at the hour it's best. Swiping it is the browser's own scrolling; the table and
-  the deck are one place on one line of hours. Today opens at the clock's hour (and ticks), any other
-  day on its best (`opensOn`), after 20:00 with fewer than three things left that aren't a library's on
-  tomorrow, saying so (`openDay`). Turned past the last hour: the next morning; before the first: the
+  the deck are one place on one line of hours. Today, and a weekend under way, open at the clock's hour (and tick); any other
+  day, and a weekend to come, on its best (`opensOn`). After 20:00, with fewer than three things left that aren't a library's,
+  the page opens on tomorrow and says so (`openDay`). Turned past the last hour: the next morning; before the first: the
   night before.
 - What an iPhone pays for it was measured in WebKit (Playwright's, drawing in software, 22 December 2026): no `filter:drop-shadow`
   on anything there are many of (thirteen tickets with two each: 250 MB and 4.7 of the first 8 s of CPU), but `box-shadow`, and a

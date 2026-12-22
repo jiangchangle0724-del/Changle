@@ -11,7 +11,8 @@ import { BOIL, fillOf, meterAt, TOSS } from "../src/shared/dj/boil";
 import { DANMU, DANMU_READY } from "../src/shared/dj/danmu";
 import { SFX, SFX_CATS, SFX_TIMES } from "../src/shared/dj/sfx";
 import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
-import { sortHand } from "../src/shared/euchre";
+import { applyMove as euApply, collectTrick as euCollect, fullDeck as euDeck, legalPlays as euLegal, newGame as euNew, nextHand as euNext, pauseFor as euPause, sortHand, SUITS as EU_SUITS, team as euTeam, trickWinner as euWinner, viewOf as euView, type EState } from "../src/shared/euchre";
+import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as euMind, mindOfView as euMindOfView, Solver as EuSolver, Weigher as EuWeigher, whyCard as euWhy } from "../src/shared/euchreBrain";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
 import { nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
@@ -6173,6 +6174,151 @@ test("euchre: a phone that drops on its turn gets the computer after 15 s, one t
   t.eng.flush();
   t.advance(20_000);
   ok(at().turn === b.turn, "back in time: not hurried");
+});
+
+/** a steady stream of numbers, so a failing deal can be dealt again */
+const euRand = (seed: number) => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+/** a hand under way, made up: only what the test is about differs */
+const euState = (over: Partial<EState>): EState => ({
+  ...euNew(euRand(1), 0, 10),
+  dealer: 0, turn: 0, phase: "bid1", upcard: "QH", kitty: ["AS", "9H", "10H"], bids: [],
+  hands: [["JH", "JD", "AH", "KH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]],
+  ...over,
+});
+
+test("euchre: the computer players' sums: every card known, the best line is the best there is", () => {
+  const rand = euRand(7);
+  const next = (s: number, sitter: number | null) => ((s + 1) % 4 === sitter ? (s + 2) % 4 : (s + 1) % 4);
+  // the long way: every order of play there is
+  const brute = (hands: string[][], turn: number, trick: { seat: number; card: string }[], trump: "S" | "H" | "D" | "C", sitter: number | null, makers: 0 | 1): number => {
+    if (trick.length === (sitter === null ? 4 : 3)) {
+      const w = euWinner(trick, trump);
+      const one = euTeam(w) === makers ? 1 : 0;
+      return hands[w].length ? one + brute(hands, w, [], trump, sitter, makers) : one;
+    }
+    const all = euLegal(hands[turn], trick, trump).map((c) => brute(hands.map((h, i) => (i === turn ? h.filter((x) => x !== c) : h)), next(turn, sitter), [...trick, { seat: turn, card: c }], trump, sitter, makers));
+    return euTeam(turn) === makers ? Math.max(...all) : Math.min(...all);
+  };
+  let same = 0;
+  for (let k = 0; k < 60; k++) {
+    const d = euDeck().map((c) => ({ c, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.c);
+    const sitter = k % 5 === 0 ? Math.floor(rand() * 4) : null;
+    const hands = [0, 1, 2, 3].map((i) => (i === sitter ? [] : d.slice(i * 3, i * 3 + 3)));
+    const trump = EU_SUITS[Math.floor(rand() * 4)];
+    let turn = Math.floor(rand() * 4);
+    if (turn === sitter) turn = (turn + 1) % 4;
+    const makers = (sitter === null ? Math.floor(rand() * 2) : sitter % 2) as 0 | 1;
+    const bit = euBits(trump);
+    const got = new EuSolver(makers, sitter).from(hands.map((h) => h.reduce((a, c) => a | bit[c], 0)), turn, 0, 0, turn, 0);
+    if (got === brute(hands, turn, [], trump, sitter, makers)) same++;
+  }
+  ok(same === 60, `${same} of 60 deals the same as trying everything`);
+});
+
+test("euchre: 200 games between computer players: always by the rules, rarely stuck, and every trick counted", () => {
+  let hands = 0;
+  let stuck = 0;
+  let euchres = 0;
+  for (let g = 1; g <= 200; g++) {
+    const rand = euRand(g);
+    const st = euNew(rand, g % 4, 10);
+    let guard = 0;
+    while (st.phase !== "end" && guard++ < 4000) {
+      if (st.phase === "hand") euNext(st, rand);
+      else if (st.phase === "trick") {
+        euCollect(st);
+        if (!st.result) continue;
+        hands++;
+        if (st.result.euchre) euchres++;
+        const last = st.bids[st.bids.length - 1];
+        if (last.act === "call" && last.seat === st.dealer) stuck++;
+        ok(st.seen!.length === (st.sitter === null ? 20 : 15) && new Set(st.seen!.map((p) => p.card)).size === st.seen!.length, "every card played is remembered, once");
+      } else ok(euApply(st, st.turn, euBot(st, st.turn)), `a move the rules allow (${st.phase})`);
+    }
+    ok(st.phase === "end", "played to ten");
+    ok(st.tally!.taken.reduce((a, b) => a + b, 0) === st.handNo * 5, "the tally has every trick of the game");
+    ok(st.tally!.named.reduce((a, b) => a + b, 0) === st.handNo && st.tally!.made.every((n, i) => n <= st.tally!.named[i]), "...and who named trump, and how often it came off");
+  }
+  // (before, two hands in five went all the way round to a dealer who had to take what was left)
+  ok(stuck / hands < 0.02, `the dealer is left with it in ${((100 * stuck) / hands).toFixed(1)}% of hands`);
+  ok(euchres / hands > 0.08 && euchres / hands < 0.25, `a call goes wrong in ${((100 * euchres) / hands).toFixed(1)}% of hands: not timid, not wild`);
+});
+
+test("euchre: what your partner whispers: a move you may make, for the reason it gives", () => {
+  // both bowers, the ace and the king of the suit turned up, and the card comes to you
+  const strong = euState({});
+  const a = euAdvise(euMind(strong, 0))!;
+  ok(a.move.t === "order" && a.move.alone === true && a.why.k === "up-right", "the four biggest trumps: take it, alone");
+  const weak = euState({ turn: 1, dealer: 0 });
+  const b = euAdvise(euMind(weak, 1))!;
+  ok(b.move.t === "pass" && b.why.k === "no-few", "no hearts at all: pass, too few");
+  // everyone passed twice: the dealer has to name one, and never the suit turned down
+  const last = euState({ phase: "bid2", hands: [["9S", "10C", "9D", "QS", "10D"], ["JH", "JD", "AH", "KH", "AC"], ["10S", "9C", "QD", "KS", "AD"], ["JC", "JS", "QC", "KC", "KD"]] });
+  const c = euAdvise(euMind(last, 0))!;
+  ok(c.move.t === "call" && c.move.suit !== "H", "the dealer is told to name one");
+  ok(euApply(last, 0, c.move), "...and may");
+  // a full hand to throw one from
+  const six = euState({ phase: "discard", trump: "H", maker: 0, hands: [["JH", "JD", "AH", "KH", "QH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]] });
+  const d = euAdvise(euMind(six, 0))!;
+  ok(d.move.t === "discard" && d.move.card === "9S" && d.why.k === "bury-void", "the lone nine goes, and why");
+  // last to play, their ace on the table, one trump in hand: take it
+  const m = euMind(euState({ phase: "play", trump: "H", maker: 1, dealer: 3, turn: 3, upcard: "9H", hands: [["9C"], ["9D"], ["10C"], ["9H", "KD"]], trick: [{ seat: 0, card: "AC" }, { seat: 1, card: "QC" }, { seat: 2, card: "JS" }] }), 3);
+  const w = new EuWeigher(m, euRand(3));
+  for (let i = 0; i < 24; i++) w.more();
+  ok(w.ranked()[0].card === "9H" && euWhy(m, "9H").k === "win-last", "the little trump takes their ace");
+  ok(euWhy(m, "KD").k === "cant-win", "the king of another suit can't");
+});
+
+test("euchre: each seat sees its own: what the dealer buried, what is over, how hard a card fell", () => {
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "euchre" });
+  t.g("p0", "start");
+  const turnOf = () => t.view<V<"euchre">>("p0").turn;
+  const pidOf = (seat: number) => t.view<V<"euchre">>("p0").seats[seat].pid!;
+  const up = t.view<V<"euchre">>("p0").upcard!;
+  t.g(pidOf(turnOf()), "move", { mv: { t: "order" } });
+  const dealer = pidOf(t.view<V<"euchre">>("p0").dealer);
+  const mine = t.view<V<"euchre">>(dealer).hand;
+  ok(mine.length === 6 && mine.includes(up), "the dealer holds the card that was turned up");
+  const thrown = mine.find((c) => c !== up)!;
+  t.g(dealer, "move", { mv: { t: "discard", card: thrown } });
+  const others = ["p0", "p1", "p2", "p3"].filter((p) => p !== dealer);
+  ok(t.view<V<"euchre">>(dealer).buried === thrown, "the dealer remembers what they threw away");
+  ok(others.every((p) => t.view<V<"euchre">>(p).buried === null && !JSON.stringify(t.view<V<"euchre">>(p)).includes(`"${thrown}"`)), "nobody else is told");
+  ok(others.every((p) => t.view<V<"euchre">>(p).turned === up), "everyone saw what was turned up");
+  // a card thrown down hard: everyone's screen knows how hard, and only in tenths, never more than one
+  const first = pidOf(turnOf());
+  t.g(first, "move", { mv: { t: "play", card: t.view<V<"euchre">>(first).legal[0], hit: 7.1234 } });
+  ok(t.view<V<"euchre">>(others[0]).trick[0].hit === 1, "harder than hard is as hard as it gets");
+  const second = pidOf(turnOf());
+  t.g(second, "move", { mv: { t: "play", card: t.view<V<"euchre">>(second).legal[0], hit: 0.4321 } });
+  ok(t.view<V<"euchre">>("p0").trick[1].hit === 0.4, "in tenths");
+  const third = pidOf(turnOf());
+  t.g(third, "move", { mv: { t: "play", card: t.view<V<"euchre">>(third).legal[0], hit: "very" } });
+  ok(t.view<V<"euchre">>("p0").trick[2].hit === undefined, "anything else is just a card put down");
+  // the whisper works from that view and nothing else
+  const st = euState({ phase: "play", trump: "H", maker: 0, turn: 1, seen: [], hands: [["JH", "JD", "AH", "KH", "QH"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]], buried: "9S" });
+  const seats = [0, 1, 2, 3].map((i) => ({ pid: `p${i}`, bot: null }));
+  ok(euMindOfView(euView(st, null, seats)) === null, "no seat, no whisper");
+  const m = euMindOfView(euView(st, 1, seats))!;
+  ok(m.buried === null && m.hand.join() !== st.hands[0].join() && JSON.stringify(m).indexOf("JH") < 0, "a seat's mind holds no one else's cards");
+});
+
+test("euchre: the table takes its time over a deal and a call, and no longer", () => {
+  const half = () => 0.5;
+  const deal = euPause(euState({}), half);
+  const later = euPause(euState({ bids: [{ seat: 1, act: "pass" }] }), half);
+  ok(deal > later + 1500 && later < 1100, `nobody bids while the cards are in the air (${deal} ms, then ${later})`);
+  ok(euPause(euState({ phase: "discard", trump: "H", maker: 1 }), half) > later + 1000, "nor while trump is being announced");
+  ok(euPause(euState({ phase: "trick", trump: "H", maker: 1 }), half) >= 1300, "a finished trick lies there long enough to be seen");
 });
 
 test("player ids: plain characters, never an object's own key", () => {
