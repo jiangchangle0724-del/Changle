@@ -24,7 +24,8 @@
   - 不带画面的：`tracks.ts`（发歌）、`daily.ts`（今日唱片）、`challenge.ts`（挑战链接）、`result.ts`、`tint.ts`（封面的颜色）、`deckSound.ts`
 - 唱片：`site/src/data/records.ts`（23 张，名字、颜色、放什么）。16 张是挑出来的歌单，歌名写在 `site/scripts/records/*.txt`
 - 歌：`site/src/data/songs.ts`（全部）；`site/src/data/records/`、`mates/`、`recordIds.ts`、`songPools.ts` 都是脚本生成的，不手改
-- 3D 图：`site/scripts/art/deck.py`（唱片机、唱片、唱臂）、`records.py`（每张唱片封套上的玩具），图在 `site/public/art/v1/deck`、`record`、`label`；桌边的人用全站的 `guest`（`site/src/online/table/Guest.tsx`）
+- 3D 图：`site/scripts/art/deck.py`（唱片机、唱片、唱臂）、`records.py`（每张唱片封套上的玩具），图在 `site/public/art/v1/deck`、`record`、`label`；桌边的人用全站的 `guest`（`site/src/online/table/Guest.tsx`）。
+  卡片上「看图就会」的三张和分享链接时的大图：开着 `npm run dev` 跑 `tune_shots.py` 拍游戏，再用 `how_tune.py` 画（Blender，一张两分钟）
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `tune` 的那一项；上手三步在 `site/src/games/rules/frames.ts`
 - 打开得快：卡片一打开就先下载游戏（`site/src/games/ahead.ts` → `site/src/party/tune/ahead.ts`）；挑战链接的地址 `/g/name-that-tune/play` 有自己的一页（`site/scripts/postbuild.ts`），聊天里的预览写着猜歌名，游戏的文件和首页的一起下载
 
@@ -51,6 +52,7 @@
   - 抢答不要裁判：拍自己的团子就停歌，点歌名就知道对错。
   - 难度只有三档：轻松（写歌手）、难（只写歌名，常常四首都是同一个歌手的）、一秒猜歌（一秒、三秒、一直放）。
   - 今日唱片：每天五首，所有人一样，一个人答，一天一次，记连续几天。日子按手机的当地时间，不存到服务器。
+  - 几个人、什么屏幕，每个团子都站在自己的格子里：大小看格子的宽和高，取小的那个（`buzzers.css` 的 `--bd-most`）。平板竖着放在桌上，格子比手机大一倍，唱片机让出地方。
   - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
   - 老的舞台和两个会跳舞的小人（`stage.tsx` `performer.ts` `moves.ts` `crew.tsx`、`tests/performer.test.ts`、`scripts/stage_check.py`）没有地方用了，文件还留着，删不删等 Steve 说。
 - 一局里同一个歌名只放一次。池子里的歌比这局少，就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
