@@ -1,15 +1,15 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
 import { art } from "../../lib/art";
-import { SEAT_COLORS, TUCKED, type Hat } from "../../shared/looks";
+import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import "./guest.css";
-
-export { TUCKED };
 
 /** idle: smiling and blinking; left, right, down: looking that way; the rest are what they say. */
 export type Mood = "idle" | "left" | "right" | "down" | "happy" | "cheer" | "wave" | "wow" | "dizzy" | "squeeze" | "sleep";
 export const FACE: Record<Mood, string> = { idle: "smile", left: "left", right: "right", down: "down", happy: "happy", cheer: "happy", wave: "happy", wow: "wow", dizzy: "dizzy", squeeze: "squeeze", sleep: "blink" };
 /** which arms are up (they only exist while they do something) */
 const ARMS: Partial<Record<Mood, "both" | "one">> = { cheer: "both", wow: "both", dizzy: "both", wave: "one" };
+/** hats that would poke out of the host's crown: they wait until it has gone to someone else */
+export const TUCKED: Hat[] = ["party", "chef", "sprout", "halo"];
 
 /**
  * The layers that are on this phone already, held on to: Safari forgets a picture that nothing holds,

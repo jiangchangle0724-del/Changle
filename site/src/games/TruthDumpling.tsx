@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { art } from "../lib/art";
 import { AV_COLORS } from "../lib/people";
-import { TUCKED, type Hat } from "../shared/looks";
+import type { Hat } from "../shared/looks";
 
 /**
  * 骰子团子 at this table: everyone's own, in the color they have all evening (lib/people.ts), a toy like the
@@ -37,6 +37,8 @@ export const bodyOf = (color: string | undefined, pose: Pose) => {
 
 /** What they put on in the lobby (shared/looks.ts), and the host's crown. */
 export type Wear = { hat?: Hat | null; crown?: boolean };
+/** hats that would poke out of the host's crown (the lobby's own list is in online/table, with the rest of its people) */
+const TUCKED: Hat[] = ["party", "chef", "sprout", "halo"];
 type Worn = Hat | "crown";
 export const wornBy = (w: Wear | undefined): Worn[] => {
   const hat = w?.hat && !(w.crown && TUCKED.includes(w.hat)) ? w.hat : null;

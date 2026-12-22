@@ -10,8 +10,6 @@ export const SEAT_COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2
 export const HATS = ["party", "chef", "steamer", "egg", "phones", "shades", "bow", "bunny", "cat", "sprout", "flower", "beanie", "halo", "horns", "santa", "ram"] as const;
 export type Hat = (typeof HATS)[number];
 export const isHat = (h: unknown): h is Hat => (HATS as readonly unknown[]).includes(h);
-/** hats that would poke out of the host's crown: they wait until it has gone to someone else */
-export const TUCKED: readonly Hat[] = ["party", "chef", "sprout", "halo"];
 
 /** A colour in OKLab, where the distance between two is how different they look. */
 function lab(hex: string) {
