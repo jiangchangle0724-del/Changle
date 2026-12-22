@@ -95,8 +95,12 @@ const STAR_COLORS = [0xfff6e9, 0xffd166, 0xffffff];
  * 画布还没显示出来（量到 0）时先用窗口的大小，显示出来以后 ResizeObserver 会再叫一次。
  */
 function boxOf(canvas: HTMLCanvasElement): [number, number] {
-  const r = canvas.getBoundingClientRect();
-  return r.width >= 1 && r.height >= 1 ? [r.width, r.height] : [innerWidth, innerHeight];
+  // clientWidth 是转 90 度之前的大小（src/ui/rotate.ts），正好是要画的那么大
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  // 样式还没来的时候画布照自己的细度占地方，照着它改细度就越撑越大：比屏幕还大就当没量到
+  const most = Math.max(innerWidth, innerHeight) + 2;
+  return w >= 1 && h >= 1 && w <= most && h <= most ? [w, h] : [innerWidth, innerHeight];
 }
 /** 台子塌了掉下来的碎块，按世界（A14）：桌布和木头、码头的木板、后厨的瓷盘和蒸笼、雪块、老宅的朽木和瓦、太空站的面板。 */
 const CRUMBS: Record<WorldId, number[]> = {
@@ -110,6 +114,11 @@ const CRUMBS: Record<WorldId, number[]> = {
 
 export class Stage {
   readonly cam: Camera = { x: 300, y: 500, z: 1, trauma: 0 };
+  /**
+   * 大厅（3.0）：人站在画面的这一块里（画面上的框，src/ui/home.ts 量的），镜头推近到看得清脸，不跟着跑。
+   * 不在大厅是 null。
+   */
+  home: { left: number; top: number; width: number; height: number } | null = null;
   /** 主机按它缩放物理时间：摔死后慢 0.3 秒。 */
   timeScale = 1;
   readonly reduced: boolean;
@@ -744,6 +753,11 @@ export class Stage {
     if (this.stale) this.resize();
     const cam = this.cam;
     const level = sim.level;
+    if (this.home) {
+      this.homeCamera(sim, dt);
+      return;
+    }
+    this.atHome = false;
     // 手机房主排在手柄后面；收到快照的手机由 PhoneView 明确传自己的座位。
     // compact 单独不启用避让（电视局和回放的镜头照旧）。
     const hostPhone = this.compact && document.body.classList.contains('phone');
@@ -874,6 +888,29 @@ export class Stage {
   }
 
   /** 世界坐标 → 屏幕坐标（鼠标指向用）。 */
+  /** 大厅：大家站的那一段正好放进 home 那一块，脚下留出台子。第一次直接摆好，之后慢慢跟。 */
+  private atHome = false;
+  private homeCamera(sim: SimView, dt: number): void {
+    const { cam } = this;
+    const box = this.home!;
+    this.introT = 0;
+    this.meNow = -1;
+    const xs = sim.players.map((p) => p.body.x);
+    const x0 = xs.length ? Math.min(...xs) : sim.level.spawn.x;
+    const x1 = xs.length ? Math.max(...xs) : sim.level.spawn.x;
+    // 站在一起的时候以起点为准（有人半路重生、从上面掉下来，镜头不跟着跳）
+    const y = sim.level.spawn.y;
+    const z = Math.max(0.7, Math.min(2.6, Math.min(box.width / (x1 - x0 + 210), box.height / 225)));
+    const tx = (x0 + x1) / 2 + (this.W / 2 - (box.left + box.width / 2)) / z;
+    const ty = y - 22 + (this.H / 2 - (box.top + box.height * 0.56)) / z;
+    const f = this.atHome ? Math.min(1, dt * 5) : 1;
+    this.atHome = true;
+    cam.z += (z - cam.z) * f;
+    cam.x += (tx - cam.x) * f;
+    cam.y += (ty - cam.y) * f;
+    cam.trauma = Math.max(0, cam.trauma - dt * TRAUMA_DECAY);
+  }
+
   toScreen(p: Pt): Pt {
     const { cam } = this;
     return { x: (p.x - cam.x) * cam.z + this.W / 2, y: (p.y - cam.y) * cam.z + this.H / 2 };

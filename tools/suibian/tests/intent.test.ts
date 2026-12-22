@@ -34,8 +34,12 @@ test("intent: anything unknown is dropped as unsaid", () => {
   );
   assert.deepEqual(
     cleanIntent({ occasion: "friends", day: 0, minutes: 1140, hood: "Richmond Centre / Aberdeen", range: "drive10", likes: ["hotpot", "hotpot", "kbbq"] }),
-    { occasion: "friends", day: 0, minutes: 1140, hood: "Richmond Centre / Aberdeen", range: "drive10", likes: ["hotpot", "kbbq"] },
+    { occasion: "friends", day: 0, minutes: 1140, hood: "Richmond", range: "drive10", likes: ["hotpot", "kbbq"] },
+    "an area by the name it had before",
   );
+  // "In the area" comes with naming one, and nearby only without.
+  assert.deepEqual(cleanIntent({ range: "area", near: true, hood: "UBC" }), { hood: "UBC" });
+  assert.deepEqual(cleanIntent({ near: true, words: " 酸菜鱼 ", halal: true, bans: ["ramen", "x"] }), { near: true, bans: ["ramen"], words: "酸菜鱼", halal: true });
   // A time with no day is today; nulls are unsaid.
   assert.deepEqual(cleanIntent({ occasion: null, day: null, minutes: 720, hood: null, range: null, likes: [] }), { day: 0, minutes: 720 });
 });

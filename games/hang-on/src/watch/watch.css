@@ -1,0 +1,89 @@
+/* 观众页（11-26；3.0 换成和游戏一样的奶油纸、粗墨线）：没在玩的人拿手机押谁先掉、投票、起哄。竖着拿横着拿都行，眼睛还是在电视上。 */
+body { min-height: 100dvh; background: #2c2148 url('../../art/table-far.webp') 50% 30% / cover fixed; color: var(--paper); font: 500 15px/1.55 var(--fb); }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(44, 33, 72, 0.55), rgba(28, 20, 48, 0.9)); }
+input { -webkit-user-select: text; user-select: text; }
+.wrap { max-width: 560px; margin: 0 auto; box-sizing: border-box; padding: calc(14px + var(--st)) max(14px, var(--sr)) calc(22px + var(--sb)) max(14px, var(--sl)); }
+.lang { min-height: 44px; min-width: 58px; padding: 3px 14px 6px; border: 3px solid var(--line); border-radius: 15px; background: var(--paper); box-shadow: inset 0 -4px 0 var(--paper-3), 0 3px 0 var(--line); color: var(--line); font: 800 15px/1.1 var(--fd); cursor: pointer; }
+:is(.lang, .pl, .ch, .vote button, .card a):focus-visible { outline: 3.5px solid var(--sky); outline-offset: 3px; }
+
+/* 一张张卡片 */
+.card, section { box-sizing: border-box; width: 100%; border: 4px solid var(--line); border-radius: 28px; background: var(--paper); color: var(--line); box-shadow: 0 6px 0 var(--line), 0 18px 36px rgba(20, 10, 34, 0.4); }
+.card { margin: auto; padding: 20px 20px 16px; }
+section { margin-bottom: 18px; padding: 13px 16px 17px; }
+.card h1 { margin: 0; font: 800 26px/1.2 var(--fd); }
+section h2 { margin: 0; font: 800 21px/1.25 var(--fd); }
+.hint { margin: 2px 0 11px; font-size: 13.5px; line-height: 1.6; color: var(--soft); }
+
+/* 加入 */
+#join { min-height: 100dvh; display: flex; }
+.card .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.card p { margin: 0 0 14px; line-height: 1.65; }
+.field { display: grid; gap: 5px; margin-bottom: 12px; }
+.field label { font: 800 14px/1.3 var(--fd); color: var(--soft); }
+.field input { box-sizing: border-box; width: 100%; min-height: 54px; padding: 5px 16px 7px; border: 3.5px solid var(--line); border-radius: 18px; background: #fff; box-shadow: inset 0 4px 0 var(--paper-2); color: var(--line); font: 800 21px/1.2 var(--fd); }
+.field input::placeholder { color: #a798b0; }
+.field input:focus { outline: 3.5px solid var(--sky-2); outline-offset: 2px; }
+.field input.code { background: var(--sun); box-shadow: inset 0 -5px 0 var(--sun-2); font-size: 30px; letter-spacing: 0.34em; text-transform: uppercase; }
+.card .key { width: 100%; }
+.err { color: #b3261e; font-weight: 700; min-height: 1.4em; margin: 8px 0 0 !important; }
+.card .other, .foot a { display: flex; align-items: center; justify-content: center; min-height: 46px; font: 700 15px/1.3 var(--fb); text-decoration: underline; text-underline-offset: 4px; }
+.card .other { color: var(--soft); }
+.foot { margin: 0; }
+.foot a { color: var(--paper); }
+
+/* 看的时候：上面一行说在哪个房间、玩到哪了 */
+.bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.bar .me { display: inline-flex; align-items: center; gap: 8px; font: 800 23px/1.2 var(--fd); color: var(--sun); -webkit-text-stroke: 6px var(--line); paint-order: stroke fill; }
+.bar .room { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.bar .conn { padding: 2px 11px 3px; border: 2.5px solid var(--line); border-radius: 999px; background: var(--coral); color: var(--line); font: 800 12.5px/1.3 var(--fd); }
+.status { margin: 0 0 14px; font: 700 15.5px/1.55 var(--fb); }
+
+/* 押谁先掉：一个人一个键，押了的那个亮着 */
+.players { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.pl { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 5px 12px 9px; border: 3.5px solid var(--line); border-radius: 18px; background: #fff; box-shadow: inset 0 -5px 0 var(--paper-2), 0 3px 0 var(--line); color: var(--line); font: 800 17px/1.2 var(--fd); text-align: left; cursor: pointer; }
+.pl .dot { flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 3px var(--line); }
+.pl .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl .n { font: 700 13px/1.2 var(--fb); color: var(--soft); font-variant-numeric: tabular-nums; }
+.pl[aria-pressed='true'] { background: var(--sun); box-shadow: inset 0 -5px 0 var(--sun-2), 0 3px 0 var(--line); }
+.pl.first { background: var(--coral); box-shadow: inset 0 -5px 0 var(--coral-2), 0 3px 0 var(--line); }
+.pl.first .n { color: var(--line); }
+.pl:active:not(:disabled) { transform: translateY(3px); }
+.pl:disabled { cursor: default; }
+.pl:disabled:not([aria-pressed='true']):not(.first) { opacity: 0.6; }
+.result { margin: 12px 0 0; font: 800 16px/1.5 var(--fd); }
+.result:empty { display: none; }
+.result.win { padding: 7px 14px 9px; border: 3px solid var(--line); border-radius: 16px; background: var(--sun); }
+.empty { margin: 4px 0 0; color: var(--soft); }
+
+/* 投票：左边帮一把（绿），右边捣个乱（红），底下一条比一比 */
+#voteCard { background: #fff0bf; animation: vote-in 0.4s var(--pop); }
+@keyframes vote-in { from { opacity: 0; transform: scale(0.9) rotate(-1.5deg); } }
+.vote { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.vote button { display: grid; place-content: center; justify-items: center; gap: 3px; min-height: 92px; padding: 8px 8px 14px; border: 4px solid var(--line); border-radius: 22px; color: var(--line); font: 800 19px/1.25 var(--fd); cursor: pointer; }
+.vote button small { font: 700 13px/1.3 var(--fb); }
+.vote .help { background: var(--mint); box-shadow: inset 0 -7px 0 var(--mint-2), 0 4px 0 var(--line); }
+.vote .mess { background: var(--coral); box-shadow: inset 0 -7px 0 var(--coral-2), 0 4px 0 var(--line); }
+.vote button:active { transform: translateY(4px); }
+.vote button[aria-pressed='true'] { outline: 4px solid var(--sun); outline-offset: 3px; }
+.vote button.picked-other { opacity: 0.55; }
+.vbar { display: flex; height: 14px; margin-top: 14px; border: 3px solid var(--line); border-radius: 999px; overflow: hidden; background: #fff; }
+.vbar i { display: block; width: 50%; height: 100%; transition: width 0.3s; }
+#vbarA { background: var(--mint); }
+#vbarB { background: var(--coral); }
+
+/* 起哄：三个一排的大键，按得太快的晃一下 */
+.cheer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ch { display: grid; place-items: center; min-height: 72px; padding: 6px 4px 11px; border: 3.5px solid var(--line); border-radius: 18px; background: #fff; box-shadow: inset 0 -5px 0 var(--paper-2), 0 3px 0 var(--line); color: var(--line); font: 800 14px/1.2 var(--fd); cursor: pointer; transition: transform 0.09s; }
+.ch .em { font-size: 28px; line-height: 1.15; }
+.ch:active { transform: translateY(3px) scale(0.97); }
+.ch.sent { background: var(--mint); }
+.ch.nope { animation: ch-nope 0.25s; }
+@keyframes ch-nope { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+.fatal { position: fixed; inset: 0; display: flex; box-sizing: border-box; padding: 20px; background: rgba(24, 14, 38, 0.72); }
+.fatal .card { max-width: 420px; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  #voteCard, .ch.nope { animation: none; }
+  .ch:active, .pl:active:not(:disabled), .vote button:active { transform: none; }
+  .vbar i { transition: none; }
+}

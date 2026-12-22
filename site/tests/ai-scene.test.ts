@@ -142,7 +142,7 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   assert.match(brief, /馆长 SAYS: （清嗓子）.* \|\| .*\nASKS 安保员: /);
   const [asked, reminder] = String(sent.messages[0].content).split("\n");
   assert.deepEqual(JSON.parse(asked), { ideas: table.ideas, actors: 3, level: "all", family: false, table: "Chinese" });
-  assert.match(reminder, /^3 actors, .* 12 SAYS lines in all/);
+  assert.match(reminder, /^3 actors, .* 12 SAYS lines in all.* 中文 \|\| English\.$/);
   console.log("ok   The title, the roles, line by line, then the scene; one use, and what it cost.");
 }
 
@@ -231,6 +231,32 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   const wine = but(/^TWIST/, "TWIST: 有人端来一瓶红酒 || Somebody brings wine");
   fine(wine);
   bad("words", /^$/, wine, { ...three, family: true });
+  // nobody's pet is on the menu; a dog at the table is fine
+  bad("words", /^$/, but(/^TWIST/, "TWIST: 他把泰迪当成牛肉片涮了 || He took it for beef"));
+  bad("words", /^$/, but(/^TWIST/, "TWIST: 原来是他干的 || He cooked the neighbour's dog"));
+  fine(but(/^TWIST/, "TWIST: 大家正吃火锅，狗叼着房卡跑了进来，还撒了一把狗粮 || Everyone's eating when the dog runs in with a hot dog"));
+  // an innocent's secret that is the crime all over again, or a slip that names somebody: the room finds another
+  const told = check(but(/^SECRET/, (x) => (x === good.split("\n").find((y) => y.startsWith("SECRET")) ? good.split("\n").find((y) => y.startsWith("DEED"))!.replace("DEED: 你", "SECRET: 其实你") : x)));
+  assert.ok("scene" in told && told.gaps.join() === "1 secret" && told.scene.roles[0].alibi.zh === "", JSON.stringify(told).slice(0, 200));
+  const named = check(but(/^SLIP 2/, "SLIP 2: 第二步老板说话时，你咳嗽一声。 || In step 2, cough when the boss speaks."));
+  assert.ok("scene" in named && named.gaps.join() === "slip 2" && !named.scene.lines!.culprit[0].zh.includes("老板"));
+  // the English first, as it likes to for an English table: the same scene, whoever is named in either
+  const turned = good.split("\n").map((x) => x.replace(/^([^:]*): (.*) \|\| (.*)$/, "$1: $3 || $2").replace(/^老板 SAYS/, "Boss SAYS")).join("\n");
+  assert.ok(turned.includes("Boss SAYS: ") && !/^SETUP: [㐀-鿿]/m.test(turned));
+  assert.deepEqual(fine(turned), whole);
+  assert.deepEqual(check(turned, { ...three, lang: "en" }), check(good, { ...three, lang: "en" }));
+  // the odd line with only the table's own language is no reason to have everyone wait for another scene
+  const says = (n: number, to: string) => { let k = 0; return but(/ SAYS:/, (x) => (k++ < n ? x.replace(/^(.*?): (.*) \|\| (.*)$/, to) : x)); };
+  fine(says(8, "$1: $2 || $2"));
+  assert.ok("scene" in check(says(8, "$1: $3 || $3"), { ...three, lang: "en" }));
+  bad("language", /^zh 8, en 0$/, says(8, "$1: $3 || $3"));
+  bad("language", /^zh 0, en 8$/, says(8, "$1: $2 || $2"), { ...three, lang: "en" });
+  // an English table's scene with no Chinese in it: written again, and if that's no better, played as it is
+  const english = but(/ \|\| /, (x) => x.replace(/^([A-Z0-9 ]+|.* SAYS|ASKS .*?): .* \|\| (.*)$/, "$1: $2 || $2"), but(/^ROLE /, (x) => x));
+  const en = { ...three, lang: "en" as const };
+  bad("language", /^zh \d+, en 0$/, english, en);
+  assert.ok("scene" in checkedScene(readScript(english), en, true));
+  assert.ok("fault" in checkedScene(readScript(english), three, true));
   // a place or a costume it made up: the kind's own picture, and dressed by the role's name
   const odd = fine(but(/^WEARS/, "WEARS: astronaut", but(/^PLACE/, "PLACE: the moon")));
   assert.equal(odd.art, undefined);

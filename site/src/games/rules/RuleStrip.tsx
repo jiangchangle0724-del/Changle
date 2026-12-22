@@ -69,15 +69,17 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
     let open = true;
     for (const { photo } of frames) {
       if (!photo) continue;
+      const src = tr(photo);
       const img = new Image();
-      img.onload = () => open && setHere((all) => (all.includes(photo) ? all : [...all, photo]));
-      img.src = photo;
+      img.onload = () => open && setHere((all) => (all.includes(src) ? all : [...all, src]));
+      img.src = src;
     }
     return () => {
       open = false;
     };
-  }, [frames]);
-  const asked = frames[at].photo;
+  }, [frames, tr]);
+  const shot = frames[at].photo;
+  const asked = shot && tr(shot);
   const photo = asked && here.includes(asked) ? asked : undefined;
   // a frame that came on before its photograph shows its drawing, and keeps it under the photograph
   // while that fades in

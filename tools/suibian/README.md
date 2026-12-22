@@ -16,13 +16,15 @@ on the plate. The page is white with a warm light at the top (`--color-sun`), th
 only ever the button that goes on, green is 想去 / 想吃, red is no. 骰子团子, the site's own little character, sits at
 the head and says what's going on (`src/client/art/mascot.tsx`). Every dish is a drawing of ours
 (`src/client/art/dishes.tsx`: all 32 menu items and a few more, one SVG each), not an emoji, so every phone shows
-the same one. Every color, type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied
+the same one. The pages show each as a picture made from that drawing (`art/dish.tsx`, `/eat/dish/<name>.webp`):
+a drawing with its soft shadow took a phone up to ten times as long to put on the screen, and there are dozens. Every color, type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied
 unchanged from `site/src/styles/tokens.css`; `src/client/styles.css` maps them to roles for a bright page and holds
 what every screen shares, each screen's own styles are in `src/client/styles/*.css`, and `motion.css` is always the
 last one (`scripts/build.mjs`). `tests/design.test.ts` checks them all. The phone's own faces are used (SF and 苹方 on
 an iPhone), SF Rounded for numbers; the two web fonts in `src/client/fonts/` are still served but no page asks for
 them. The app's icon and the picture a link shows in a chat are drawn from the same art by
-`node scripts/pictures.mjs` (run it after changing the art, and commit `src/client/pictures/`).
+`node scripts/pictures.mjs`, the dishes' pictures by `node scripts/pictures.mjs dishes`. Run it after changing the
+art, and commit `src/client/pictures/`; a test fails while a drawing is newer than its picture.
 
 **One question a screen.** Each screen asks one thing and has one button to go on, under the thumb; everything else is
 a capsule that says what's chosen and opens a sheet (`ui/Sheet.tsx`) with only that question. The first screen of
@@ -37,14 +39,29 @@ flies from 想去 to the button that keeps it, the dome comes off the dish and t
 phones buzz lightly with them. The tie's turn follows the server's clock, so every phone shows the same one. With
 reduced motion all of it becomes a short fade. Nothing moves while the table is idle.
 
+**Smooth on a slow phone** (Steve, 2026-12-21: 「使用起来有点卡顿不够流畅」). What keeps it so: a tap redraws only what
+it changes (`kept()` in `ui/common.tsx`: a card that says the same thing isn't drawn again; the home table is a
+component of its own); a long list puts three cards on the screen at once and the others one a frame, and the phone
+skips the ones out of sight; nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
+moving part writes on its own element, never a variable on the page, which would make the phone go over every
+element; no blur or CSS shadow on anything that moves. To see how smooth it is on an iPhone, put the label
+`ios-suibian` on a pull request (`.github/workflows/suibian-ios.yml`): Safari in Apple's simulator goes through the
+page before and after the change, and the run's summary says how long the screen stood still at each step.
+
 How a table goes:
 
 1. On the home page the host taps a dish or throws the table, and presses 开一桌. Nothing has to be filled in: now,
-   here, a 20-minute walk and just a meal are already chosen, as four capsules to change (when; where, by GPS or an
-   area, a first visit starting from the area its network seems to be in; how far; what it's for). Or they say it in a
-   line (「周六晚上和朋友吃火锅」). The dishes picked are liked already in their first round. Friends scan the code in
+   an area and just a meal are already chosen, as capsules to change (when; where, by GPS or an area, a first visit
+   starting from the area its network seems to be in; how far, from the phone's own position; what it's for). The
+   dishes picked are liked already in their first round. Friends scan the code in
    the middle of the table, or tap the link; they never sign in. The host doesn't have to either for a few tables a
    day (`GUEST_TABLES_A_DAY` in `wrangler.jsonc`, for the whole site; `src/server/guests.ts`), and signs in after that.
+   **Nobody to wait for?** Say it in a line (「周六晚上在 richmond 跟朋友吃自助烤肉」) and the arrow goes straight to the
+   restaurants (Steve, 2026-12-21), as 直接看店 does for the dishes tapped. The table opens with its search already
+   running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, and the first round is
+   skipped (`RoomView.direct`). Back is the line, still there to change; the next one is asked at the same table
+   (`POST /eat/api/rooms/:code/ask`, `Room.ask`) while nobody else has sat down, so a changed word doesn't use up
+   another table. Friends can still be asked along from there. What the phone keeps for that: `src/client/draft.ts`.
 2. Whoever sits down is asked one thing: 有不能吃的吗？ 都能吃 is one tap; 有忌口 opens a sheet with allergies incl.
    chili (don't eat / severe), anything else they type in (香菜, pork…; these only warn), halal, vegetarian, budget.
    Only the budget takes places off the list (the owner's call, 2026-11-11): the rest move places down and say why.
@@ -65,10 +82,14 @@ How a table goes:
    menu items, so the server still hears only which items each person likes or refuses. Between
    cuisines liked by as many people, what someone picked on its own is searched before a group
    someone liked whole, so one person's 韩国烤肉 isn't crowded out by another's whole 中餐.
-4. **Round 2, the list**: every place open in range and within everyone's budget, ranked
-   (`rank()` in `src/engine/pick.ts`). Every place of a cuisine round 1 liked comes first (the most
-   liked cuisine's best first), however well rated the rest (the owner's call, 2026-11-11: a 4.7★
-   burger place no longer sits above the hot pot everyone asked for). Within that: Google rating
+4. **Round 2, the list**: what the table asked for, in its area or range and within everyone's budget, ranked
+   (`rank()` in `src/engine/pick.ts`): every place of a cuisine someone liked (the most liked cuisine's best first),
+   however well rated the rest (the owner's call, 2026-11-11: a 4.7★ burger place no longer sits above the hot pot
+   everyone asked for). **Closed places too** (Steve, 2026-12-21: 「哪怕关门了也要优先出来」): the open ones first, the
+   closed ones after them with 已关门 on the picture and when they open, and 只看开着的 above the list takes them away
+   (on that phone only). All closed then, it says so and offers the next lunch or dinner most of them are open: the
+   same places in a new order, nothing searched again. Everything else around waits under the list, folded up
+   (看别的店), and a closed place nobody asked for isn't there at all. Within that: Google rating
    and how many rated it, our own ratings, distance, wait, a pick or a list badge, and what the
    meal is for and which meal it is (see "What it's for" below; a card says "适合商务宴请：高档、
    可订位" when a place fits, and a place plainly not for it comes after the rest, saying why).
@@ -85,7 +106,7 @@ How a table goes:
    to swipe, right 想去, left skip, up 否决, with 撤销 for the last one), and the **radar** (where each lies around the
    start). Each phone can show the list **nearest first** instead (最相关 / 距离最近, Steve 2026-11-25): only
    its own order, without the rank numbers; the ranking and the votes stay the table's. The range is a capsule above
-   the list, where the host can **search again with another range** (Steve 2026-11-25): one more Google search,
+   the list, with the time and what they want beside it, where the host can **search again with another range** (Steve 2026-11-25): one more Google search,
    counting toward the table's `MAX_SEARCHES`; round 1's picks stay, everyone's votes start over. Two at the table can
    have a **duel** instead (两人对决): the best places face off two at a time. A search that finds nothing asks how much
    further to look, and searches again at once with round 1's picks as they are.
@@ -117,9 +138,14 @@ message for the group chat carry the time. A plan whose time has come (less than
 is just "now". Voting is still live; the asynchronous planned rooms in DESIGN.md (decision 2) are
 not built.
 
-**How far** is three tabs: walk (5, 10, 15, 20 or 30 minutes), drive (5, 10, 15, 25 or 40) and
-any distance (Google's widest circle, 50 km, which covers Greater Vancouver from anywhere in the
-city; places are then picked by popularity and distance).
+**Where**: an area is that area and nowhere else (Steve, 2026-12-21: 「我都说了在richmond，结果出来的餐厅到处都是」).
+`src/engine/areas.ts` has 27 of them: a whole city (Richmond, Burnaby…) by the city in a place's address, a
+neighbourhood (Metrotown, Chinatown…) by a circle; every place found is checked against it (`inReach`). In an area a
+card says its street, not how far it is from the area's middle. Only when none of what they want is inside does one more
+search look further out, and the list says they're outside (`Place.far`). From the phone's own position it's
+**how far**: walk (5, 10, 15, 20 or 30 minutes), drive (5, 10, 15, 25 or 40) or any distance (Google's widest circle,
+50 km, which covers Greater Vancouver from anywhere in the city). Any distance is for that time only: the next visit
+starts with the last walk or drive.
 
 **Where the places come from** (`src/engine/search.ts`). Google returns at most 20 restaurants per
 search, so asking one circle for its most popular and its nearest gave the same 40 places every
@@ -390,7 +416,8 @@ be sure.
   `GUEST_TABLES_A_DAY` in `wrangler.jsonc` (more can cost money: ask Steve), and for one phone and one network
   `GUEST_PHONE` and `GUEST_NET` in `src/server/guests.ts`.
 * How far each range reaches: `RANGES` and the tabs' `RANGE_MODES` in `src/engine/clock.ts`.
-* Areas offered when GPS is off: `NEIGHBOURHOODS` in `src/engine/clock.ts`.
+* The areas, how each is checked, and the words for them in a line: `NEIGHBOURHOODS` in `src/engine/areas.ts`.
+* What a line can say: `src/engine/intent-local.ts`, its sentences in `tests/fixtures/intent-lines.jsonl`.
 
 Icons use `lucide-preact` 0.546.0; avatars use `AVATAR_GELS` in `src/client/ui/colors.ts`, in table member order. Coming from elsewhere, `/eat/?date=2026-12-24&time=19:00&occasion=friends`
 (约时间's link) fills in the capsules, and `?from=` (xhs, wx, qr, poster, venue, friend) is counted and then taken off the

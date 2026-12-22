@@ -157,7 +157,7 @@ test("search: round 1's liked cuisines get their own searches: by Google's type,
   assert.ok(Math.abs(high.latitude - low.latitude - (2 * 800) / 111_320) < 1e-9);
   assert.equal(new Headers(text.init?.headers).get("X-Goog-FieldMask"), new Headers(calls[0].init?.headers).get("X-Goog-FieldMask"), "the same fields, the same price tier");
   const nearby = calls.filter((c) => /searchNearby$/.test(c.url)).map((c) => JSON.parse(String(c.init?.body)));
-  assert.deepEqual(nearby.map((b) => b.includedTypes), [["restaurant"], ["hot_pot_restaurant"], ["restaurant"]]);
+  assert.deepEqual(nearby.map((b) => b.includedTypes), [["hot_pot_restaurant"], ["restaurant"]], "and one for everything else around");
   assert.deepEqual(places.map((p) => p.id).sort(), ["ChIJgolden", "ChIJpot", "ChIJtony"], "outside the circle dropped, the same place once");
   const by = (id: string) => places.find((p) => p.id === id)!;
   assert.equal(by("ChIJtony").cuisine, "sichuan", "found by the Sichuan search, its name doesn't say otherwise");
@@ -229,11 +229,12 @@ test("place from Google: what it says about groups, kids, drinks and the kind of
 });
 
 test("search: an occasion's searches leave out what it rules out; a liked cuisine's search doesn't", async () => {
-  mockFetch([[/places:searchNearby$/, () => json({ places: [golden] })]]);
+  const cafe = { ...golden, id: "ChIJcafe", displayName: { text: "Corner Coffee" }, primaryType: "cafe", types: ["cafe", "restaurant"], generativeSummary: undefined };
+  mockFetch([[/places:search(Nearby|Text)$/, () => json({ places: [golden, cafe] })]]);
   const dinner = Date.parse("2026-11-13T02:30:00Z"); // Thursday 6:30 pm in Vancouver
   await searchGoogle("KEY", center, "walk10", "zh", { occasion: "business", at: dinner, liked: ["cafe"] });
-  const bodies = calls.map((c) => JSON.parse(String(c.init?.body)));
-  assert.equal(bodies.length, 4);
+  const bodies = calls.filter((c) => /searchNearby$/.test(c.url)).map((c) => JSON.parse(String(c.init?.body)));
+  assert.equal(bodies.length, 2);
   assert.deepEqual(bodies[1].includedTypes.slice(0, 2), ["fine_dining_restaurant", "steak_house"], "the occasion's own search");
   for (const b of bodies) {
     if (b.includedTypes.includes("coffee_shop")) assert.equal(b.excludedPrimaryTypes, undefined, "someone liked cafés");
@@ -246,6 +247,13 @@ test("place from Google: hotels that Google also calls restaurants are left out"
   assert.equal(fromGoogle({ ...base, id: "h", displayName: { text: "Fairmont Hotel Vancouver" }, primaryType: "hotel" }), null);
   assert.equal(fromGoogle({ ...base, id: "l", displayName: { text: "Some Inn" }, primaryType: "lodging" }), null);
   assert.ok(fromGoogle({ ...base, id: "r", displayName: { text: "Hotel Bar & Grill" }, primaryType: "restaurant" }));
+});
+
+test("place from Google: somewhere to go and eat, not somewhere with food in it (Steve, 2026-12-21: REVS Bowling came fifth for 川菜)", () => {
+  const at = (name: string, primaryType: string, types = ["restaurant"]) => fromGoogle({ id: name, displayName: { text: name }, location: { latitude: 49.28, longitude: -123.12 }, primaryType, types: [primaryType, ...types] });
+  for (const [name, type] of [["REVS Bowling", "bowling_alley"], ["Grand Villa Casino", "casino"], ["T&T Supermarket", "supermarket"], ["7-Eleven", "convenience_store"], ["Cineplex Metropolis", "movie_theater"], ["Chevron", "gas_station"], ["The Rec Room", "amusement_center"]]) assert.equal(at(name, type), null, name);
+  for (const [name, type] of [["Some Place", "chinese_restaurant"], ["Some Place", "steak_house"], ["Some Place", "noodle_shop"], ["Some Place", "pub"], ["Some Place", "bakery"], ["Some Place", "a_type_google_adds_restaurant"], ["Fraser Court 皇庭海鲜酒家", "banquet_hall"], ["Peninsula Seafood Restaurant", "event_venue"], ["Lao Sze Chuan", "catering_service"]]) assert.ok(at(name, type), `${name} (${type})`);
+  assert.ok(fromGoogle({ id: "n", displayName: { text: "No type" }, location: { latitude: 49.2, longitude: -123 } }));
 });
 
 test("place from Google: its one-line description and short address come along", () => {
@@ -405,6 +413,13 @@ test("opening hours: Google's dated periods for the coming week, past midnight a
   assert.equal(hours[1][1] - hours[1][0], 7.5 * 3600_000, "past midnight");
   assert.deepEqual(hoursFrom([{ open: { day: 0, hour: 0, minute: 0 } }]), [[0, Number.MAX_SAFE_INTEGER]]);
   assert.equal(hoursFrom(undefined), undefined);
+  // One stretch to midnight and one from it are the same evening: it doesn't close in between.
+  const night = hoursFrom([
+    { open: { date: d(12), hour: 17, minute: 0 }, close: { date: d(12), hour: 23, minute: 59 } },
+    { open: { date: d(13), hour: 0, minute: 0 }, close: { date: d(13), hour: 2, minute: 0 } },
+  ])!;
+  assert.equal(night.length, 1);
+  assert.equal(night[0][1] - night[0][0], 9 * 3600_000);
   const p = fromGoogle({ ...golden, currentOpeningHours: { openNow: true, periods: [{ open: { date: d(12), hour: 11, minute: 0 }, close: { date: d(12), hour: 22, minute: 0 } }] } })!;
   assert.equal(p.hours?.length, 1);
 });

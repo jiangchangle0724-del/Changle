@@ -19,7 +19,7 @@
 | 尤克牌 Euchre | 你和三个电脑玩家 | 2+（空位电脑补） |
 | 七八九 Seven Eight Nine | 两颗骰子一个公杯 | 2+ |
 | 木头人蹦迪 Freeze Dance | 手机放音乐，一人当裁判 | 2+ |
-| 命运转盘 Wheel of Fate | 惩罚格可以自己改 | 1+ |
+| 命运转盘 Wheel of Fate | 3D 转盘，五套现成的，也能自己做一个发给朋友 | 1+ |
 | 谁是卧底 Undercover | 传手机看词 | 4+ |
 | 猜歌名 Name That Tune | 手机放旋律，或者当抢答器 | 2+ |
 | 神回复 Punchline | 两人对决，大家投票，手机上整场演出 | 3+（超过 8 人的当观众） |
@@ -54,7 +54,7 @@
 - `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。演技 PK 的每个演法（`PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
 - `src/data/rogue13.ts` 十三张牌的规则
-- `src/data/wheel.ts` 转盘默认的格子
+- `src/data/wheel.ts` 转盘默认的格子（现成的几套和「要做的事」在 `src/games/wheel/presets.ts`）
 - `src/data/superlatives.ts` 最佳称号的奖项
 - `src/data/punchline.ts` 神回复的题目
 - `src/data/postit.ts` 便利贴：联机时随机发的便利贴，和单机的 25 本词（`HEADS_DECKS`，分三类：经典、派对、世界）。加了新字要重跑 `scripts/marker_font.py`（便利贴上的马克笔字体只带用到的字）
@@ -91,7 +91,7 @@ Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=htt
 `python3 scripts/dj_floor3d_check.py` 检查，公用手机当音箱用 `python3 scripts/dj_shared_check.py` 检查，同样都要关掉它。
 新页面走完一整晚用 `python3 scripts/dj_party_check.py` 检查；跨年和春节的零点倒数用 `python3 scripts/dj_midnight_check.py`
 检查，服务器要加 `--var DEV_ANY_DAY:1` 启动（哪天都能过零点，只有本地认）。
-点歌页的歌（`src/data/djSongs.ts`）用 `npx tsx scripts/dj_songs/make.ts` 从 `scripts/dj_songs/wanted.txt` 做出来：加一行歌名再跑一遍，它去 YouTube 找视频，也会说哪首的视频没了（一个月跑一次）。
+点歌页的歌（`src/data/djSongs.ts`）用 `npx tsx scripts/dj_songs/make.ts` 从 `scripts/dj_songs/wanted.txt` 做出来：加一行歌名再跑一遍，它去 YouTube 找视频，也会说哪首的视频没了（一个月跑一次）。在加拿大放不了的、不像一首歌那么长的（混进过十小时的合集）也会说。
 弹幕用 `python3 scripts/dj_danmu_check.py` 检查，音效板（先选分类再点音效）用 `python3 scripts/dj_sfx_check.py` 检查。
 音效的文件（`public/media/sfx/`）和清单（`src/shared/dj/sfx.ts`）从 Steve 的音效文件夹做出来：
 `python3 scripts/sfx_make.py <音效文件夹>`（要 ffmpeg 和 numpy；哪个文件是哪个音效、叫什么、在哪一类写在 `scripts/sfx_catalog.py`）。
