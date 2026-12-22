@@ -29,7 +29,8 @@ const sources: Record<string, T> = {
   other: { zh: "其他", en: "Other" },
 };
 type EventName = keyof typeof metrics;
-type Total = { day: string; e: EventName; n: number };
+/** "step": how far people get inside a tool on its own address (worker/tool.ts); it has its own list below. */
+type Total = { day: string; e: EventName | "step"; n: number };
 type Report = {
   today: string;
   totals: Total[];
@@ -44,14 +45,17 @@ function summarize({ today, totals, rows }: Report) {
   const counts = () => ({ visit: 0, start: 0, again: 0, join: 0, share: 0, pay: 0 });
   const now = counts(), recent = counts(), prior = counts();
   for (const { day, e, n } of totals) {
+    if (e === "step") continue;
     if (day === today) now[e] += n;
     (day >= week ? recent : prior)[e] += n;
   }
   const starts = new Map<string, { total: number; one: number; net: number; tv: number }>();
   const visits = new Map<string, number>();
+  const steps = new Map<string, number>();
   for (const { day, e, i, m, s, n } of rows) {
     if (day < week) continue;
     if (e === "visit") visits.set(s, (visits.get(s) ?? 0) + n);
+    if (e === "step") steps.set(i, (steps.get(i) ?? 0) + n);
     if (e === "start") {
       const game = starts.get(i) ?? { total: 0, one: 0, net: 0, tv: 0 };
       game.total += n;
@@ -63,6 +67,7 @@ function summarize({ today, totals, rows }: Report) {
     periods: [now, recent, prior],
     games: [...starts].sort((a, b) => b[1].total - a[1].total).slice(0, 10),
     traffic: [...visits].sort((a, b) => b[1] - a[1]),
+    steps: [...steps].sort(([a], [b]) => a.localeCompare(b)),
   };
 }
 
@@ -85,7 +90,7 @@ function NumbersTable({ headings, highlight, children }: { headings: string[]; h
 
 function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
   const zh = lang === "zh";
-  const { periods, games, traffic } = useMemo(() => summarize(report), [report]);
+  const { periods, games, traffic, steps } = useMemo(() => summarize(report), [report]);
   const percent = new Intl.NumberFormat(zh ? "zh-CN" : "en-CA", { style: "percent", maximumFractionDigits: 1 });
   const heading = { fontSize: "var(--text-md)", marginTop: "var(--space-4)", marginBottom: "var(--space-2)" };
   return (
@@ -131,6 +136,20 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
           ))}
         </dl>
       ) : <p style={muted}>{zh ? "这 7 天还没有访问。" : "No visits in the last 7 days."}</p>}
+
+      {steps.length > 0 && (
+        <>
+          <h3 style={heading}>{zh ? "工具里走到哪一步 · 近 7 天" : "Steps inside tools · Last 7 days"}</h3>
+          <NumbersTable headings={zh ? ["步子", "次数"] : ["Step", "Times"]} highlight={1}>
+            {steps.map(([id, n]) => (
+              <tr key={id}>
+                <th scope="row" style={label}>{id}</th>
+                <td style={accent}>{n}</td>
+              </tr>
+            ))}
+          </NumbersTable>
+        </>
+      )}
     </>
   );
 }

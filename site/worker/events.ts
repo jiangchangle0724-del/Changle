@@ -3,16 +3,19 @@ import type { Reply } from "./hub";
 
 const calendar = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" });
 const events = ["visit", "start", "again", "join", "share", "pay"];
+/** Only through the door for tools (tool.ts): how far people get inside one, as "<tool>-<step>". */
+const inside = ["step"];
 const modes = ["one", "net", "tv", "-"];
 const sources = ["xhs", "wx", "qr", "poster", "venue", "friend", "search", "internal", "direct"];
 const paths = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t"];
 
-function item(e: string, i: unknown) {
+function item(e: string, i: unknown, door: boolean) {
   if (typeof i !== "string") return "other";
-  if (e === "visit") return paths.includes(i) ? i : "other";
+  // (a tool on its own address isn't one of the site's paths: it goes by its own name)
+  if (e === "visit" && !door) return paths.includes(i) ? i : "other";
   if (e === "join") return ["scan", "code", "link"].includes(i) ? i : "other";
   if (e === "pay") return ["month", "year", "life"].includes(i) ? i : "other";
-  // start, again, share: a game id (or "invite" on share)
+  // start, again, share: a game id (or "invite" on share); step, and a visit through the door: a tool's
   return /^[a-z0-9-]{1,32}$/.test(i) ? i : "other";
 }
 
@@ -31,9 +34,10 @@ export function eventSchema(sql: SqlStorage) {
 // index.ts otherwise serializes the reply as JSON. Workers turns an empty buffer into a null body on 204.
 const empty = (): Reply => ({ status: 204, bytes: new ArrayBuffer(0) });
 
-export function recordEvent(sql: SqlStorage, ip: string, b: Record<string, unknown>): Reply {
+/** `door`: it came from a tool's own server (tool.ts), not from a page. */
+export function recordEvent(sql: SqlStorage, ip: string, b: Record<string, unknown>, door = false): Reply {
   const { e, m } = b;
-  if (typeof e !== "string" || !events.includes(e) || typeof m !== "string" || !modes.includes(m)) return empty();
+  if (typeof e !== "string" || !(events.includes(e) || (door && inside.includes(e))) || typeof m !== "string" || !modes.includes(m)) return empty();
   const now = Date.now();
   const counter = counters.get(sql)!;
   const minute = Math.floor(now / 60_000);
@@ -54,7 +58,7 @@ export function recordEvent(sql: SqlStorage, ip: string, b: Record<string, unkno
   sql.exec(
     `INSERT INTO events (day, e, i, m, s, n) VALUES (?, ?, ?, ?, ?, 1)
      ON CONFLICT (day, e, i, m, s) DO UPDATE SET n = n + 1`,
-    day, e, item(e, b.i), m, s,
+    day, e, item(e, b.i, door), m, s,
   );
   return empty();
 }

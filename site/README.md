@@ -118,6 +118,7 @@ npx tsx tests/split-changes.test.ts # 两清的改动（手机发、服务器收
 npx tsx tests/split-sync.test.ts    # 两清在手机上怎么同步：没信号照样记、回信丢了重发只算一次、三部手机最后都是服务器那本账、列表上的卡片问一次就跟上、开账本的人锁账本和换钥匙
 npx tsx tests/split-phone.test.ts   # 两清在手机上碰浏览器的那几处（存储、网络、实时连接都是假的）：存得住、两个标签页不互相覆盖、只认服务器自己的回答、断了的连接查得出来、点开邀请就进账本、主人钥匙只在该在的请求里
 npx tsx tests/mail.test.ts          # 房间服务器代别的 Worker 发信的入口（worker/notice.ts）：放行什么、拒绝什么、信长什么样
+npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts  # 有自己网址的工具问 Claude、计数的入口（worker/tool.ts）：每天 3 次、每月上限、写坏了只算钱不算次数、什么能计数
 npx tsx tests/figure.test.ts        # 3D 小人：每个动作有中英文名和片段，男女两个身体上现解出来，手和胳膊不穿进身体（最多 2.5 厘米）
 npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多少（gzip），超过预算 CI 不让合并
 npx tsx scripts/split_check.ts      # 两清（npm run dev 在跑，旁边 tools/split 里再开 npm run dev -- --var ALLOW_TEST_SETTINGS:1）：每一屏拍图、axe、不超宽、按得到；记一笔在真手机的高度上放得下；后退键、两个标签页、动效；断网再连上、两部手机、没存上的那一笔；发邀请、点开、选自己是哪一位；锁账本、换邀请链接；用别的货币记一笔、改汇率、没有汇率可查（walk、fits、behave 一次跑一种；ONLY=zh-320x568 只走一种大小）

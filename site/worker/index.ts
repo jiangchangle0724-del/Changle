@@ -19,6 +19,7 @@ export { Hub };
 export { Mail } from "./mail";
 export { Handoff } from "./handoff";
 export { Member } from "./member";
+export { Tool } from "./tool";
 
 export interface Env extends LyriaEnv, SceneEnv {
   ROOMS: DurableObjectNamespace<Room>;
