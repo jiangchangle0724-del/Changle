@@ -1,10 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, players } from './fixtures';
+import { test, expect, NOW, players } from './fixtures';
 import { axeKnown } from './axe-known';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'clock-meet' | 'clock-cities' | 'currency-till'; hide?: string[] };
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'currency-till'; hide?: string[] };
 /**
  * 最佳称号 opens on an award drawn at random. Math.random is seeded here, but when the loading shape's
  * file lands while the game's first render is under way, React starts that render over and the deck is
@@ -26,12 +26,17 @@ const screens: TableScreen[] = [
     { name: `game-card-${lang}`, path: '/g/truth-or-dare', ready: '.rule-strip .rs-say.is-on', lang },
     { name: `price-${lang}`, path: '/tools/price', ready: '.shop-main', lang },
     { name: `price-convert-${lang}`, path: '/tools/price', ready: '.unit-list', lang, action: 'price-convert' as const },
+    { name: `price-book-${lang}`, path: '/tools/price', ready: '.book-item', lang, action: 'price-book' as const },
+    { name: `price-deal-${lang}`, path: '/tools/price', ready: '.shop-slip', lang, action: 'price-deal' as const },
     { name: `clock-${lang}`, path: '/tools/clock', ready: '.window canvas', lang },
     { name: `currency-${lang}`, path: '/tools/currency?a=12.99&f=CAD&c=CAD,CNY,USD,HKD', ready: '.note .roll', lang },
   ]),
   { name: 'price-typing', path: '/tools/price', ready: '.pad-go', action: 'price-typing' },
   { name: 'price-answer', path: '/tools/price', ready: '.tag-sticker', action: 'price-answer' },
   { name: 'price-desktop', path: '/tools/price', ready: '.shop-main', desktop: true },
+  { name: 'price-book-empty', path: '/tools/price', ready: '.is-ghost' , action: 'price-book', empty: true },
+  { name: 'price-first', path: '/tools/price', ready: '.shop-slip', action: 'price-first', empty: true },
+  { name: 'price-item', path: '/tools/price', ready: '.item-seen', action: 'price-item' },
   { name: 'clock-meet', path: '/tools/clock', ready: '.clock-offer', action: 'clock-meet' },
   // the New Year reaching China: fireworks over it (a still of them, as for anyone who asks for less motion)
   { name: 'clock-newyear', path: '/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney', ready: '.window canvas' },
@@ -67,6 +72,17 @@ const screens: TableScreen[] = [
     .map(name => ({ name: `component-${name}`, path: `/ui-preview.html#${name}`, ready: `[data-preview="${name}"]`, ...(name === 'Sheet' ? { action: 'sheet' as const } : {}) })),
 ];
 
+/** 记价本 with a few things in it, seen on days before the pictures' own (fixtures.ts) */
+const seen = (days: number, price: string, qty: string, unit: string, where?: string) => ({ at: NOW - days * 86_400_000, price, qty, unit, cur: 'CAD', ...(where ? { where } : {}) });
+const thing = (id: string, name: string, list: ReturnType<typeof seen>[], k: number) => ({ id, name, made: NOW - 9e9 + k, t: list[list.length - 1].at, seen: list });
+const BOOK = [
+  thing('eggs', '鸡蛋', [seen(40, '5.99', '12', 'each', '大统华'), seen(12, '4.99', '12', 'each', 'Costco'), seen(3, '8.49', '18', 'each', 'Superstore')], 1),
+  thing('milk', '牛奶', [seen(5, '5.89', '4', 'l', 'Walmart')], 2),
+  thing('salmon', '三文鱼', [seen(8, '9.99', '1', 'lb', '丰泰')], 3),
+  thing('rice', '大米', [seen(60, '19.99', '15', 'lb', 'H Mart')], 4),
+  thing('oats', 'Rolled oats', [seen(2, '3.49', '900', 'g')], 5),
+];
+
 for (const screen of screens) {
   test.describe(screen.name, () => {
   test.use({ isMobile: !screen.desktop, hasTouch: !screen.desktop, locale: screen.lang === 'en' ? 'en-CA' : 'zh-CN' });
@@ -83,6 +99,11 @@ for (const screen of screens) {
         lang, players: roster, sound: false, music: false, customPenalty: '',
       }));
     }, { lang: screen.lang ?? 'zh', roster: screen.empty ? [] : players, seat: screen.seat });
+    const shelf = ['price-book', 'price-deal', 'price-first', 'price-item'].includes(screen.action ?? '');
+    if (shelf) await context.addInitScript(book => {
+      localStorage.setItem('changle.price.mode', 'book');
+      localStorage.setItem('changle.price.book', JSON.stringify({ of: null, items: book }));
+    }, screen.empty ? [] : BOOK);
     await page.goto(screen.path, { waitUntil: 'networkidle' });
     if (screen.action === 'players') await page.locator('.seats-names').click();
     if (screen.action === 'code') {
@@ -94,7 +115,17 @@ for (const screen of screens) {
     if (screen.action === 'cast') await page.locator('.cast-btn').click();
     if (screen.action === 'night') await page.locator('.lobby-night').click();
     if (screen.action === 'sheet') await page.getByRole('button', { name: '打开长内容弹层', exact: true }).click();
-    if (screen.action === 'price-convert') await page.locator('.shop-modes button').nth(1).tap();
+    if (screen.action === 'price-convert') await page.locator('.shop-modes button').last().tap();
+    if (screen.action === 'price-deal' || screen.action === 'price-first') {
+      // what eggs cost today, next to the lowest price in the book; or on their own, the first time
+      await page.locator('.book-item').first().tap();
+      for (const k of ['3', '.99', '', '1', '2', '']) await (k ? page.locator(`.pad-key[data-key="${k}"]`) : page.locator('.pad-go')).tap();
+      await page.locator('.shop-slip .pad-chip').nth(1).tap();
+    }
+    if (screen.action === 'price-item') {
+      await page.locator('.shop-corner').tap();
+      await page.locator('.book-item').first().tap();
+    }
     if (screen.action === 'clock-meet') await page.locator('.day-main').tap();
     if (screen.action === 'clock-cities') await page.locator('.day-tool').first().tap();
     if (screen.action === 'currency-till') {
