@@ -22,7 +22,7 @@ export function MemberPerks({ zh }: { zh: boolean }) {
         </li>
         <li>
           <Crown size={16} aria-hidden="true" />
-          {zh ? "名字旁边一个小皇冠，每一桌都看得见。" : "A little crown by your name, at every table."}
+          {zh ? "名字旁边一个小皇冠，朋友打开你的主页看得见。" : "A little crown by your name, on your page."}
         </li>
         <li>
           <CalendarHeart size={16} aria-hidden="true" />
