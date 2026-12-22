@@ -38,7 +38,7 @@ const Y4M = process.env.CAMERA_Y4M || "";
   // Cat: the real thing, from the button
   let catCamera = null;
   if (Y4M) {
-    await cat.getByRole("button", { name: /开摄像头/ }).click();
+    await cat.getByRole("button", { name: /用摄像头跳/ }).click();
     catCamera = await cat.waitForFunction(() => window.partyDebug.cameraState()?.status === "ok", null, { timeout: 90000, polling: 250 }).then(() => "ok", async () => (await cat.evaluate(() => window.partyDebug.cameraState()))?.status ?? "none");
     await cat.waitForTimeout(500);
     await cat.screenshot({ path: `${OUT}/camera-cat-lobby.png` });
@@ -65,9 +65,9 @@ const Y4M = process.env.CAMERA_Y4M || "";
   await tv.waitForTimeout(1500);
   const highlight = await tv.evaluate(() => window.partyDebug.highlight());
   // everyone's stars (easy: in the order they came): Ann all five and a superstar, Bob none
-  const stars = await tv.evaluate(() => [...document.querySelectorAll(".stars .star-row")].map((r) => ({ name: r.querySelector(".star-name")?.textContent, lit: r.querySelectorAll(".star.is-on").length, superstar: !!r.querySelector(".star-badge") })));
+  const stars = await tv.evaluate(() => [...document.querySelectorAll(".star-row")].map((r) => ({ name: r.querySelector(".star-name")?.textContent, lit: r.querySelectorAll(".star.is-on").length, superstar: !!r.querySelector(".star-badge") })));
   await tv.screenshot({ path: `${OUT}/camera-tv-results.png` });
-  await ann.waitForSelector(".my-results");
+  await ann.waitForSelector(".after");
   await ann.screenshot({ path: `${OUT}/camera-ann-results.png` });
   const by = Object.fromEntries(results.players.map((p) => [p.name, { participation: p.participation, hitRate: p.hitRate, movedRate: p.movedRate }]));
 

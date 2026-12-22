@@ -28,7 +28,7 @@ async function hold(page, name) {
   speaker.on("console", (m) => m.type() === "error" && errs.push("speaker: " + m.text()));
   await speaker.goto(`${BASE}/party/screen?gl=any`);
   // (the room opens by itself; a tap anywhere turns its sound on, where a browser wants one)
-  await speaker.locator(".bar").click();
+  await speaker.mouse.click(300, 200);
   await speaker.waitForFunction(() => /^#[A-Z0-9]{4}$/.test(location.hash));
   const code = (await speaker.evaluate(() => location.hash)).slice(1);
   const phones = [];
