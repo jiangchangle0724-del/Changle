@@ -162,7 +162,24 @@
 .tvsf-word .entry .entry-word {
   font-size: clamp(44px, calc(850px / var(--ems)), 104px);
 }
-/* (two bars: the books stand right under the slip) */
+/* (how it is read, beside it: the books stand right under the slip) */
+.tvsf-word > .entry:has(> .entry-read) {
+  grid-template-columns: fit-content(72%) 1fr;
+  column-gap: 28px;
+}
+.tvsf-word > .entry:has(> .entry-read) > * {
+  grid-column: 1 / -1;
+}
+.tvsf-word > .entry:has(> .entry-read) > .entry-word {
+  grid-column: 1;
+  font-size: clamp(44px, calc(590px / var(--ems)), 104px);
+}
+.tvsf-word > .entry > .entry-read {
+  grid-column: 2 !important;
+  align-self: end;
+  padding-bottom: 12px;
+}
+/* (and two bars) */
 .tvsf-word .entry.is-barred .entry-def {
   max-height: 2lh;
   overflow: hidden;
@@ -185,10 +202,23 @@
 
 /* ---------- somebody at the lectern ---------- */
 .tvsf-talk .lect {
-  --lw: 610px;
+  --lw: 560px;
   position: absolute;
-  inset: -40px auto auto 60px;
-  width: 660px;
+  inset: 64px auto auto 70px;
+  width: 640px;
+}
+/* in person: down to the mouth over the lectern's edge, and a hat still under the game's name */
+.tvsf-talk .lect-up {
+  inset-block-start: -46px;
+}
+.lect-person {
+  --fig-h: 230px;
+  display: block;
+  height: var(--fig-h);
+}
+/* (a drawing from head to foot: down to the chest) */
+.lect-person.is-drawn {
+  --fig-h: 470px;
 }
 .tvsf-talk .lect-lamp {
   inset: 0 -40px 12%;
@@ -498,6 +528,35 @@
   display: flex;
   gap: 40px;
 }
+.tvsf-champ {
+  --fig-h: 290px;
+  position: relative;
+  display: block;
+  height: var(--fig-h);
+}
+.tvsf-champ:is(:has(+ .tvsf-champ), .tvsf-champ + .tvsf-champ) {
+  --fig-h: 190px;
+}
+/* the cap, over a head that hops: the same box as the figure's own hats, and the same hop */
+.tvsf-cap {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--fig-h) * -0.2);
+  width: calc(var(--fig-h) * 1.5);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.tvsf-cap > span {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 88%;
+}
+.tvsf-cap img {
+  position: absolute;
+  inset: -12% auto auto 11.8%;
+  width: 78.6%;
+}
 .tvsf-first h1 {
   font-size: clamp(46px, calc(540px / var(--ems)), 84px);
 }
@@ -523,6 +582,9 @@
   border-width: 2px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .tvsf-cap > span {
+    animation: guest-hop calc(1.4 * var(--dur-emphasis)) var(--ease-out) 2;
+  }
   .tvsf-page {
     animation: tvsf-page 520ms var(--ease-pop) backwards;
   }

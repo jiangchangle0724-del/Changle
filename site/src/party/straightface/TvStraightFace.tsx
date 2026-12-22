@@ -10,6 +10,7 @@ import { reduced } from "../../lib/anim";
 import { art } from "../../lib/art";
 import { sfx } from "../../lib/sfx";
 import { useRoom } from "../../online/RoomContext";
+import type { Mood } from "../../online/table/Guest";
 import { GAVEL_MS, runningTime } from "../../shared/straightface/show";
 import type { PublicView, StraightFaceView } from "../../shared/straightface/types";
 import { joinNames, RoundTag, TvClock, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
@@ -25,7 +26,7 @@ import { BookShow, Standings, type Standing } from "./Show";
 import { cue } from "./sounds";
 import { GavelDown, Lectern } from "./Stage";
 import { S } from "./text";
-import { CAST, THING, warmThings, warmVerdict } from "./things";
+import { CAST, COSTUME, THING, warmThings, warmVerdict } from "./things";
 import { Worn, type Who } from "./who";
 import "./straightface.css";
 import "./night.css";
@@ -194,6 +195,26 @@ function Reading({ v, t, who, sound }: Round) {
 
 /* ---------- somebody at the lectern ---------- */
 
+/** What a face does while its owner explains: mostly it looks you in the eye. */
+const TALKING: [Mood, number][] = [["idle", 2600], ["left", 900], ["idle", 1700], ["right", 1000], ["idle", 3200], ["down", 650], ["idle", 2300], ["right", 800], ["left", 900]];
+
+/** Whoever explains, in person: a wave as they step up, and then their eyes go round the table. */
+function Speaking({ who }: { who: Who }) {
+  const [mood, setMood] = useState<Mood>(reduced() ? "idle" : "wave");
+  useEffect(() => {
+    if (reduced()) return;
+    let i = 0;
+    let timer = window.setTimeout(next, 1700);
+    function next() {
+      const [look, ms] = TALKING[i++ % TALKING.length];
+      setMood(look);
+      timer = window.setTimeout(next, ms);
+    }
+    return () => window.clearTimeout(timer);
+  }, []);
+  return <>{who.stand?.(mood)}</>;
+}
+
 function Explain({ v, t, who, sound }: Round) {
   const say = useSay();
   const { offset } = useRoom();
@@ -216,7 +237,7 @@ function Explain({ v, t, who, sound }: Round) {
     );
   return (
     <div className="tvsf-scene tvsf-talk">
-      <Lectern who={order[idx]} seconds={t.timers.explain} resetKey={`${t.roundNumber}-${idx}`} endsAt={v.stepAt + t.timers.explain * 1000} offset={offset} line={say(S.nthOf, { i: idx + 1, n: order.length })} quiet={!sound} />
+      <Lectern who={order[idx]} person={order[idx].stand && <Speaking key={order[idx].id} who={order[idx]} />} seconds={t.timers.explain} resetKey={`${t.roundNumber}-${idx}`} endsAt={v.stepAt + t.timers.explain * 1000} offset={offset} line={say(S.nthOf, { i: idx + 1, n: order.length })} quiet={!sound} />
       <div className="tvsf-side">
         <Entry term={t.term!} pack={t.pack} level={t.level} />
         <ol className="tvsf-queue">
@@ -377,6 +398,23 @@ function Next({ v, who }: Scene) {
 
 const PAGE_MS = 6500;
 
+/** Whoever came first, in person: both arms up, in a scholar's cap. */
+function Champion({ who }: { who: Who }) {
+  if (!who.stand) return <Worn who={who} as="winner" size={230} />;
+  return (
+    <span className={`tvsf-champ ${who.drawn ? "is-drawn" : ""}`}>
+      {who.stand("cheer", true)}
+      {!who.drawn && (
+        <span className="tvsf-cap" aria-hidden="true">
+          <span>
+            <img src={COSTUME.winner} alt="" draggable={false} />
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Finale({ v, t, who, sound }: Round) {
   const say = useSay();
   const { zh } = useLang();
@@ -420,7 +458,7 @@ function Finale({ v, t, who, sound }: Round) {
       <div className="tvsf-first">
         <span>
           {top.slice(0, 3).map((b) => (
-            <Worn key={b.id} who={who(b.id)} as="winner" size={top.length > 1 ? 150 : 230} />
+            <Champion key={b.id} who={who(b.id)} />
           ))}
         </span>
         <h1 style={vars({ "--ems": displayEms(won) })}>{won}</h1>

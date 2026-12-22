@@ -39,6 +39,10 @@
   height: calc(var(--ws) * 1.42);
   inset: calc(var(--ws) * -0.86) auto auto calc(var(--ws) * -0.19);
 }
+/* (on the big screen a face is 骰子团子, SeatFace: its mouth is lower down) */
+.is-bluffer:has(> .seat-guest) > .worn-on {
+  inset-block-start: calc(var(--ws) * 0.33);
+}
 .worn-tag {
   width: calc(var(--ws) * 0.56);
   height: calc(var(--ws) * 0.56);

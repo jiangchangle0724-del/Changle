@@ -30,7 +30,7 @@ const vars = (v: Record<string, string | number>) => v as CSSProperties;
  * Whoever is explaining, behind the lectern under one lamp. The seconds run in its gold ring; at nought the
  * ring flashes and nobody is cut off. `nth`: which of how many.
  */
-export function Lectern({ who, seconds, resetKey, endsAt, offset, tagged = false, line, name, quiet = false }: { who: Who; seconds: number; resetKey: string | number; endsAt?: number; offset?: number; tagged?: boolean; line?: ReactNode; /** what stands under it in place of their name */ name?: ReactNode; quiet?: boolean }) {
+export function Lectern({ who, person, seconds, resetKey, endsAt, offset, tagged = false, line, name, quiet = false }: { who: Who; /** them in person, in place of a face (the big screen) */ person?: ReactNode; seconds: number; resetKey: string | number; endsAt?: number; offset?: number; tagged?: boolean; line?: ReactNode; /** what stands under it in place of their name */ name?: ReactNode; quiet?: boolean }) {
   const [over, setOver] = useState(false);
   const up = useRef<HTMLDivElement>(null);
   useEffect(() => setOver(false), [resetKey]);
@@ -48,7 +48,7 @@ export function Lectern({ who, seconds, resetKey, endsAt, offset, tagged = false
       <span className="lect-lamp" aria-hidden="true" />
       <div className="lect-set">
         <div className="lect-up" ref={up}>
-          <Worn who={who} size={112} tagged={tagged} />
+          {person ? <span className={`lect-person ${who.drawn ? "is-drawn" : ""}`}>{person}</span> : <Worn who={who} size={112} tagged={tagged} />}
         </div>
         <img className="lect-art" src={THING.lectern} alt="" draggable={false} />
         <div className={`lect-ring ${over ? "is-over" : ""}`}>
