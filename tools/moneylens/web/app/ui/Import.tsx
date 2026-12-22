@@ -20,15 +20,16 @@ import { afterSaving } from "../../../src/app/saving";
 import type { Account, AccountKind, CsvLayout, ParsedStatement } from "../../../src/core/model";
 import type { PdfPage } from "../../../src/core/pdftext";
 import type { OpenVault } from "../../../src/vault/crypto";
-import type { Store, Synced } from "../../../src/vault/sync";
+import type { Synced } from "../../../src/vault/sync";
 import { endPdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { Head, kindText, moneyText, Note, Title, useLang } from "./common";
+import { Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
 import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
 import { InboxPanel } from "./Inbox";
+import { dayText } from "./meters";
 import { Many } from "./Many";
 import { readWhole, type Whole } from "./reading";
 import { Statements } from "./Statements";
@@ -506,21 +507,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             <p class="hint" role="status">{t(step.pdf ? "importReadingPdf" : "importReading")}</p>
           ) : (
             <>
-            {/* (whose accounts may be imported, said again where it is done: CON-3, CON-6) */}
-            {step.at === "file" && !isDemo() && (
-              <p class="hint import-whose">
-                {t("importWhose")}
-                {read && (
-                  <>
-                    {" "}
-                    <button type="button" class="link-btn" onClick={() => read("terms")}>
-                      {t("importWhoseTerms")}
-                    </button>
-                  </>
-                )}
-              </p>
-            )}
-            <FilePicker again={step.why !== undefined} chosen={(files) => {
+            <FilePicker again={step.why !== undefined} terms={isDemo() ? undefined : () => read?.("terms")} chosen={(files) => {
               many.current = null;
               fromDrop.current = null;
               if (files.length > 1) return void takeAll(files.map((file) => ({ file })));
@@ -578,7 +565,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
               <li key={i}>
                 <button type="button" class="list-item pick" onClick={() => void took(step.read, statement, step.target)}>
                   <span class="list-main">{statementName(statement)}</span>
-                  <span class="list-sub">{t("whichLines", { n: statement.lines.length, from: statement.from ?? statement.lines[0]?.posted ?? "", to: statement.to ?? statement.lines.at(-1)?.posted ?? "" })}</span>
+                  <span class="list-sub">{t("whichLines", { n: statement.lines.length, from: dayOf(statement.from ?? statement.lines[0]?.posted), to: dayOf(statement.to ?? statement.lines.at(-1)?.posted) })}</span>
                 </button>
               </li>
             ))}
@@ -782,7 +769,7 @@ const KINDS_READ = ["CSV", "OFX", "QFX", "PDF"] as const;
  * The file: chosen, or dropped on the picker from a computer's own file window (the same way in). While it is shown, a
  * file dropped anywhere else on the page is not opened by the browser in its place, which would leave the app.
  */
-function FilePicker({ chosen, again }: { chosen: (files: File[]) => void; again: boolean }) {
+function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void; again: boolean; terms?: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   useEffect(() => {
@@ -850,6 +837,11 @@ function FilePicker({ chosen, again }: { chosen: (files: File[]) => void; again:
       <label class="btn btn-primary btn-block" for="statement-file">
         {t(again ? "importAnother" : "importChooseFile")}
       </label>
+      {/* (whose accounts may be imported, said again beside the button that does it: CON-3, CON-6) */}
+      {terms && <p class="hint drop-private">
+        {t("importWhose")}{" "}
+        <button type="button" class="link-btn" onClick={terms}>{t("importWhoseTerms")}</button>
+      </p>}
       <p class="hint drop-private">{t("importFileHint")}</p>
       {/* (the hardest step is before this one: finding the bank's own download. No bank is named: every bank is welcome) */}
       <details class="chart-details drop-help">
@@ -983,6 +975,18 @@ function Columns({ table, read }: { table: Table; read: (layout: CsvLayout) => v
   );
 }
 
+/** A day of a statement, in words; nothing where the file has none. */
+const dayOf = (day: string | undefined): string => (day ? dayText(day, todayHere()) : "");
+
+/** What a statement brings, said without what it does not: none already here, or nothing else. */
+function countsText({ fresh, exact, likely }: { fresh: number; exact: number; likely: number }): string {
+  if (exact + likely === 0) return t("previewAllNew", { n: fresh });
+  if (fresh + likely === 0) return t("previewAllHeld", { n: exact });
+  const zh = getLang() === "zh";
+  const parts = ([["previewFresh", fresh], ["previewHeld", exact], ["previewLikely", likely]] as const).filter(([, n]) => n > 0).map(([key, n]) => t(key, { n }));
+  return parts.join(zh ? "，" : ", ") + (zh ? "。" : ".");
+}
+
 /** One thing the file leaves open, asked with a few of its lines as they were read. `answer(null)`: as read. */
 function Asking({ question, statement, layout, answer }: { question: Question; statement: ParsedStatement; layout: CsvLayout; answer: (layout: CsvLayout | null) => void }) {
   const lines = statement.lines.slice(0, 5);
@@ -998,7 +1002,7 @@ function Asking({ question, statement, layout, answer }: { question: Question; s
               <span class="amount">{moneyText(line.amount, statement.account.currency)}</span>
               {line.description}
             </span>
-            <span class="list-sub">{line.posted}</span>
+            <span class="list-sub">{dayOf(line.posted)}</span>
           </li>
         ))}
       </ul>
@@ -1035,7 +1039,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
       </div>
       <h2 class="sub">{t("previewTitle")}</h2>
       <p class="facts">
-        {statement.from && statement.to && <span>{t("previewPeriod", { from: statement.from, to: statement.to })}</span>}
+        {statement.from && statement.to && <span>{t("previewPeriod", { from: dayOf(statement.from), to: dayOf(statement.to) })}</span>}
       </p>
       {"held" in step.target && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
         <Note tone="warn">{t("previewOtherNumber", { file: statement.account.last4, name: step.target.held.name, held: step.target.held.last4 })}</Note>
@@ -1047,7 +1051,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
       ) : (
         <Note>{t("previewUnchecked")}</Note>
       )}
-      <p class="hint">{t("previewCounts", { fresh: shown.counts.fresh, exact: shown.counts.exact, likely: shown.counts.likely })}</p>
+      <p class="hint">{countsText(shown.counts)}</p>
       <ul class="list lines">
         {shown.rows.map((row, i) => (
           <li class={`list-item line preview-line line-${row.status}`} key={i}>
@@ -1057,7 +1061,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
             </span>
             <span class={row.line.amount > 0 ? "amount line-amount is-in" : "amount line-amount"}>{moneyText(row.line.amount, currency)}</span>
             <span class="list-sub facts">
-              <span>{row.line.posted}</span>
+              <span>{dayOf(row.line.posted)}</span>
               <span>{row.status === "fresh" ? category(row.classified.category) : t(row.status === "exact" ? "rowExact" : "rowLikely")}</span>
             </span>
             {row.status === "likely" && (

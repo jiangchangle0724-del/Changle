@@ -9,45 +9,59 @@
  *
  * 玩法（A7）：大厅里开局前选闯关、大团队（有大关才出）、比谁先（各跑各的或甜队对咸队）、坐不住。
  */
-import qrcode from 'qrcode-generator';
 import { music } from '../audio/music';
 import { heardBy, sfx } from '../audio/sfx';
 import { moodOf, rawIntensity, Tension } from '../audio/tension';
 import { seedOf, themeFor } from '../audio/themes';
-import { applyStatic, getLang, langButton, onLang, pickLang, tr } from '../i18n';
-import { EMOTE_GAP_MS, EMOTE_SHOW_S, EMOTES, emoteWords, FART_GAP_MS, FART_REACH, FART_WORDS, fartKind, type EmoteId } from '../emotes';
+import { applyStatic, getLang, onLang, pickLang, tr } from '../i18n';
+import { EMOTE_GAP_MS, EMOTES, FART_GAP_MS, FART_REACH, fartKind, type EmoteId } from '../emotes';
 import { emotePicker } from '../emote-picker';
 import { AchvRound, type AchvId, type Award } from '../achievements';
-import { achvCount, loadAchvs, renderAchvList, saveAchvs, trophyToast, unlockLines } from '../achv-ui';
+import { loadAchvs, saveAchvs, trophyToast, unlockLines } from '../achv-ui';
 import { installReports, reportError, watchCanvas, type ReportContext } from '../report';
 import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, ruleTierOfLevel, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
-import { clock, vancouverDay, type Board, type BoardEntry, type DailyAnswer, type DailyRun } from '../daily';
+import { vancouverDay, type DailyAnswer, type DailyRun } from '../daily';
 import { decodeLevel, isCustom } from '../custom';
-import { FESTS, festNow, type FestId } from '../fest';
-import { keyBanner, modeHintText, modeLabel, modeName, notReadyText, sideName, tideBanner, tierName } from '../mode-text';
-import { cleanSide, cleanTier, maxPlayers, minPlayers, SIDE_MODES, sideFor, SIDES, tiered, TIERS, type Side, type Tier } from '../sides';
-import { cleanLook, DEFAULT_LOOK, GACHA, LOOK_NAMES, lockLook, randomLook, type GachaId, type Look } from '../look';
+import { festNow, type FestId } from '../fest';
+import { keyBanner, modeHintText, modeName, tideBanner, tierName } from '../mode-text';
+import { cleanSide, cleanTier, maxPlayers, minPlayers, SIDE_MODES, sideFor, tiered, type Side, type Tier } from '../sides';
+import { cleanLook, DEFAULT_LOOK, lockLook, randomLook, type GachaId, type Look } from '../look';
 import { coins, GACHA_PRICE, leftToWin, loadGacha, pull, saveGacha } from './gacha';
-import { cleanItem, ITEM_ICON, ITEM_IDS, itemsIn, type ItemId } from '../items';
-import { itemName } from '../item-text';
+import { cleanItem, itemsIn, type ItemId } from '../items';
 import { CFG, PLAYER_COLORS } from '../physics/config';
+import { localPoint } from '../ui/frame';
 import type { Level } from '../physics/level';
 import { createSim, type GameMode, type PadInput, type Rules, type Sim, type SimEvent } from '../physics/world';
 import { rttLevel } from '../net/latency';
 import { HostLink, openRoom, type PadPeer } from '../net/host-link';
-import { CAST_MS, CODE_RE, HOST_KEY_RE, MAX_SEATS, SNAP_MS, SNAP_RELAY_MS, STATUS_MS, type Cast, type FatalKey, type Menu, type PadCmd, type Phase, type RoomView } from '../net/protocol';
+import { CAST_MS, CODE_RE, HOST_KEY_RE, SNAP_MS, SNAP_RELAY_MS, STATUS_MS, type Cast, type FatalKey, type Menu, type MenuPerson, type PadCmd, type PadStatus, type Phase, type RoomView } from '../net/protocol';
 import { encodeSnap, EventWindow, RemoteSim } from '../net/snap';
 import { Highlights, momentOf, SNAP_EVERY, type Clip } from './highlights';
 import { CrowdBook, FX, fxBanner, SLOW_SCALE, type CheerId, type CrowdIn, type FxId } from '../crowd';
 import { betText, cheersAbove, floatCheer, floatLine, fxName, setFxLayer } from '../crowd-ui';
 import { bindControls } from '../pad/controls';
-import { drawLook } from '../pad/look-preview';
+import { h } from '../ui/dom';
+import { star } from '../ui/glyphs';
+import { hitCount, hudOf, mountHud } from '../ui/hud';
+import { handStates, mountThumb } from '../ui/thumb';
+import { openPause } from '../ui/pause';
+import { boardTitle, fetchBoard } from '../ui/daily-board';
+import { mountFront } from '../ui/front';
+import type { HomeModel } from '../ui/home';
+import { needsFullHelp, openFullHelp } from '../ui/full-help';
+import { qrSvg } from '../ui/invite';
+import { mountResults } from '../ui/results';
+import { mountRotation } from '../ui/rotate';
+import { enterFullscreen } from '../ui/settings';
+import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
-import { renderGoldScore, renderResults, resultsOf, resultsTitle, teamName, type ResultsDom } from '../results';
+import { resultsOf, resultsTitle } from '../results';
 import { goalsOf, goalTargets, starLine, type Goal } from '../goals';
 import { goalText } from '../goal-text';
+import { track, type Where } from '../track';
 import { envelopeTotal, record, starsOf } from './progress';
+import { clearAbove, DROP, idleInput, standSpots } from './idle';
 import type { Results } from '../net/protocol';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
@@ -66,6 +80,7 @@ const params = new URLSearchParams(location.search);
 const phoneMode =
   params.get('phone') === '1' || (params.get('phone') !== '0' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);
 document.body.classList.toggle('phone', phoneMode);
+document.body.classList.toggle('big-screen', !phoneMode);
 /**
  * 联机桌（A15，CONTRACTS「联机桌」）：桌子已经开好房、把码带来（`?room=CODE`），这页接管它，不自己开；
  * `?table=桌号` 时顶栏多一个「回到桌上」：按两下结束这局（所有手机跟着回去）、回桌子（手机局回 `/t/桌号`，
@@ -97,12 +112,6 @@ function hostKey(code: string): string {
  * 「键盘加入」「绕路模式」都不出；开局时和手机局一样全屏、横过来、不让屏幕睡着（睡了电视上就没了）。
  */
 const touchHost = !phoneMode && matchMedia('(pointer: coarse)').matches;
-/** 矮的屏幕（不到 600 高，比如横着的手机）：大厅、结算排紧一点，放不下能滚，开始键总找得到。 */
-const fitShort = (): void => {
-  document.body.classList.toggle('short', (globalThis.innerHeight ?? 1080) < 600);
-};
-fitShort();
-addEventListener('resize', fitShort);
 document.body.dataset.phase = 'lobby';
 // 闪退自动记录（11-25）：画面做出来之前就开始听（WebGL 起不来也报得上来）；下面的变量还没有的时候只报哪种屏幕
 installReports(() => {
@@ -167,6 +176,13 @@ const levelIndexOf = new Map<string, number>();
 const slot = (): string => `${dailyOn ? 'daily' : customOn ? 'custom' : mode}:${holidayOn ? 'holiday' : tiered(mode) ? tier : '-'}`;
 let levelIndex = Math.max(0, listNow().findIndex((l) => l.id === params.get('level')));
 let level: Level = listNow()[levelIndex] ?? LEVELS[0]!;
+/** 真人玩的局面（3.0）：手自己找附近能抓的地方伸过去，拎着轻东西不能自己推自己（world.ts 的 live；回放和验收不开）。 */
+async function newSim(l: Level, n: number, r?: Rules): Promise<Sim> {
+  const s = await createSim(l, n, r);
+  // 大厅里只是站着玩（lobbyStep），不用帮手找地方抓
+  s.live = phase !== 'lobby';
+  return s;
+}
 /** 画面上现在画的是哪一版关卡（按人数摆出来的那个对象）。 */
 let stageLevel: Level | null = null;
 let sim: Sim = await createSim(level, 0);
@@ -243,7 +259,6 @@ function setLocalAssist(on: boolean): void {
       // 记不住就记不住
     }
   } else kbAssist = on;
-  renderAssistBtn();
   syncPlayers();
   renderLobby();
 }
@@ -270,8 +285,45 @@ let timeTarget: number | undefined;
 function syncMusic(): void {
   music.scene(themeFor(level, (tiered(mode) && ruleTierOfLevel(level) === 2) || mode === 'last'), seedOf(level.id));
 }
-sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / innerWidth) * 2 - 1)) * 0.6;
-langButton($<HTMLButtonElement>('langBtn'));
+// ---------- 玩的时候：顶上那一条、暂停、手指底下的键（3.0）----------
+sheetHost($('frame'));
+const hud = mountHud($('frame'), { tv: !phoneMode, emote: true });
+const thumb = mountThumb($('touch'));
+/** 暂停那张纸开着；真停下来只有一个人玩的时候（有别人在玩，菜单开着大家照玩）。 */
+let pauseSheet: Sheet | null = null;
+const alone = (): boolean => localOn() && !(room?.seats.length ?? 0);
+const paused = (): boolean => !!pauseSheet && phase === 'playing' && alone();
+function openMenu(): void {
+  if (pauseSheet || (phase !== 'playing' && phase !== 'countdown')) return;
+  emotes.close();
+  touch.reset();
+  sfx.tick();
+  pauseSheet = openPause({
+    stopped: () => phase === 'playing' && alone(),
+    touch: phoneMode,
+    onClose: () => {
+      pauseSheet = null;
+      if (phase === 'playing') music.setPhase('playing');
+    },
+    ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
+    lobby: () => link?.act({ type: 'LOBBY' }),
+    ...(tableNo ? { table: () => backToTable(true) } : {}),
+    ...(alone() ? {} : { code: () => link?.code ?? '' }),
+  });
+  if (paused()) music.setPhase('results');
+}
+hud.pause.addEventListener('click', openMenu);
+// 返回键：玩着就打开菜单，不会一下子离开这一局
+onBack(() => {
+  if (phase !== 'playing' && phase !== 'countdown') return false;
+  openMenu();
+  return true;
+});
+// 切出去再回来（接个电话、回条微信）：一个人玩就停在那儿等
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && phase === 'playing' && alone()) openMenu();
+});
+sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / stage.width) * 2 - 1)) * 0.6;
 
 // ---------- 玩法 ----------
 /** 比谁先分两队：按座位一个甜一个咸。 */
@@ -345,10 +397,8 @@ function relist(reset: boolean): void {
   levelIndex = Math.max(0, Math.min(levelIndexOf.get(slot()) ?? 0, list.length - 1));
   const was = level;
   level = list[levelIndex] ?? level;
-  renderModes();
-  renderLevel();
   renderLobby();
-  menuDirty = true;
+  if (phase === 'lobby') syncMusic();
   if (phase === 'lobby' && (reset || level !== was)) void resetSim();
 }
 /** 没人点过单人多人：跟着人数走（一个人单人，两个人以上多人）。人数变了时大厅调它。 */
@@ -539,14 +589,10 @@ function crowdSend(now: number): void {
 function renderCrowd(): void {
   const list = audienceNow();
   const n = list.length;
-  $('crowdChip').hidden = !n;
-  $('crowdN').textContent = String(n);
-  $('crowdLobby').textContent = n
-    ? tr(`👀 观众 ${n} 个：${list.map((w) => w.name).join('、')}`, `👀 ${n} watching: ${list.map((w) => w.name).join(', ')}`)
-    : tr('👀 不玩的也能扫码，点「只看，当观众」：押谁先掉、起哄、投票帮一把或捣个乱', '👀 Not playing? Scan and tap "Just watch": bet on who falls first, cheer, vote to help or mess with them');
   const box = $('crowdBox');
-  box.hidden = !n;
-  if (!n) {
+  // 电视的大厅右边是关卡和开始：观众条只在倒数和玩的时候挂着
+  box.hidden = !n || phase === 'lobby' || phase === 'results';
+  if (box.hidden) {
     cheersAbove(16);
     return;
   }
@@ -613,12 +659,10 @@ function renderVote(now: number): void {
 }
 
 /** 结算页：这一局谁先掉、押中没有；最准的观众（这个房间里一共押中最多的）。 */
-function renderCrowdLine(): void {
+/** 结算页的一行：这一局谁先掉、押中没有，最准的观众；没有观众是空的。 */
+function crowdLine(): string {
   const best = crowd.best();
-  const lines = [crowdBetLine ? `👀 ${crowdBetLine}` : '', best ? tr(`🎯 最准的观众：${watcherName(best.id)}（押中 ${best.hits} 次）`, `🎯 Best guesser: ${watcherName(best.id)} (${best.hits} right)`) : ''].filter(Boolean);
-  const el = $('crowdLine');
-  el.hidden = !lines.length;
-  el.textContent = lines.join('　');
+  return [crowdBetLine, best ? tr(`最准的观众：${watcherName(best.id)}（押中 ${best.hits} 次）`, `Best guesser: ${watcherName(best.id)} (${best.hits} right)`) : ''].filter(Boolean).join(tr('　', ' · '));
 }
 
 // ---------------------------------------------------------------- 精彩回放（11-26）
@@ -660,7 +704,7 @@ function playReplay(): void {
   const last = (clip.snaps[clip.snaps.length - 1] as { t: number }).t;
   const now = performance.now();
   replay = { view, clip, start: now, next: 0, t0, endAt: now + ((last - t0) / REPLAY_SPEED) * 1000 + 700 };
-  $('results').hidden = true;
+  results.set(null);
   const badge = $('replayBadge');
   badge.hidden = false;
   badge.textContent = replayLabel(clip);
@@ -699,7 +743,7 @@ function endReplay(): void {
   replay = null;
   $('replayBadge').hidden = true;
   $('replaySkip').hidden = true;
-  $('results').hidden = phase !== 'results';
+  showResults();
   stage.syncPlayers(sim);
   menuDirty = true;
 }
@@ -724,8 +768,6 @@ function startRain(): void {
   const list = listNow();
   levelIndex = Math.max(0, list.findIndex((l) => l.world === world));
   level = list[levelIndex] as Level;
-  renderModes();
-  renderLevel();
   menuDirty = true;
   castDirty = true;
   banner(tr('🧧 找到彩蛋了：红包雨！', '🧧 You found a secret: envelope rain!'));
@@ -739,8 +781,6 @@ function endRain(): void {
   levelIndex = rainFrom.levelIndex;
   level = listNow()[levelIndex] as Level;
   rainFrom = null;
-  renderModes();
-  renderLevel();
   menuDirty = true;
   castDirty = true;
 }
@@ -750,29 +790,8 @@ let escortOn = false;
 function setEscort(on: boolean): void {
   if (on === escortOn) return;
   escortOn = on;
-  renderEscortBtn();
-  menuDirty = true;
+  renderLobby();
   if (phase === 'lobby') void resetSim();
-}
-/** 大厅里「🪙 护送大元宝」：闯关、大团队才有。 */
-function renderEscortBtn(): void {
-  const b = $<HTMLButtonElement>('escortBtn');
-  b.hidden = mode !== 'climb' && mode !== 'team';
-  b.textContent = escortOn ? tr('🪙 护送大元宝：开', '🪙 Gold escort: on') : tr('🪙 护送大元宝：关', '🪙 Gold escort: off');
-  b.setAttribute('aria-pressed', String(escortOn));
-  b.title = tr('起点放一个大元宝，扛到终点算数（不送也能过关）', 'A big gold ingot waits at the start. Carry it to the top for a bonus (you can finish without it)');
-}
-/**
- * 节日关（11-26，14 样的第 12 样）：节日那几天有这个节日的关，大厅里一个键直接去玩
- * （闯关、比谁先简单那一串的第一关；在别的玩法换成闯关）。正在这关上就不出。
- */
-function renderFestBtn(): void {
-  const b = $<HTMLButtonElement>('festBtn');
-  const fl = festLevel(fest);
-  b.hidden = !fl || !fest || level.id === fl.id;
-  if (!fl || !fest) return;
-  const f = FESTS[fest];
-  b.textContent = tr(`${f.emoji} 去玩${f.zh}关`, `${f.emoji} Play the ${f.en} level`);
 }
 function playFest(): void {
   if (!festLevel(fest) || phase !== 'lobby') return;
@@ -794,14 +813,6 @@ function titleNow(): { zh: string; en: string } {
 }
 /** 正在闯今天的每日一关（怎么进的这关都算）。 */
 const dailyNow = (): boolean => mode === 'climb' && level.id === daily.id;
-/** 大厅第二排：不在每日一关上是「📅 每日一关」（去玩），在上面是「🏆 今日排行」；带着自制关来的，不在它上面时「🛠 自制关」。 */
-function renderDailyBtn(): void {
-  const b = $<HTMLButtonElement>('dailyBtn');
-  b.textContent = dailyNow() ? tr('🏆 今日排行', "🏆 Today's board") : tr('📅 每日一关', '📅 Daily level');
-  const c = $<HTMLButtonElement>('customBtn');
-  c.hidden = !custom || customOn;
-  if (custom) c.textContent = tr(`🛠 自制关：${custom.name?.zh ?? ''}`, `🛠 Custom: ${custom.name?.en ?? ''}`);
-}
 /** 回到带来的自制关（闯关；正在比谁先就留着）。 */
 function startCustom(): void {
   if (phase !== 'lobby' || !custom || customOn) return;
@@ -857,7 +868,7 @@ async function submitDaily(): Promise<void> {
     who: boardId,
   };
   dailyRes = { sim: s, state: 'sending' };
-  renderDailyLine();
+  showResults();
   try {
     const r = await fetch(new URL('/hang-on/api/daily', location.origin), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(run) });
     if (!r.ok) throw new Error(String(r.status));
@@ -865,101 +876,22 @@ async function submitDaily(): Promise<void> {
   } catch {
     dailyRes = { sim: s, state: 'failed' };
   }
-  renderDailyLine();
+  showResults();
 }
-/** 结算页的一行：交上去了没有、排第几。 */
-function renderDailyLine(): void {
-  const el = $('dailyLine');
+/** 结算页的一行：成绩交上去了没有、排第几；没在闯每日一关是空的。 */
+function dailyLine(): string {
   const r = dailyRes?.sim === sim ? dailyRes : null;
-  el.hidden = !r;
-  $('dailyBoardBtn').hidden = !r || r.state === 'failed';
-  if (!r) return;
-  if (r.state === 'sending') el.textContent = tr('📅 每日一关：成绩交上去了……', '📅 Daily level: sending your time…');
-  else if (r.state === 'failed') el.textContent = tr('📅 每日一关：成绩没交上去（网不好），这次不算', '📅 Daily level: could not send your time (connection), so this run does not count');
-  else {
-    const { side, rank, of, best } = r.a;
-    const solo = side === 'solo';
-    const who = solo ? tr('人', 'players') : tr('队', 'teams');
-    const board = solo ? tr('单人榜', 'solo board') : tr('多人榜', 'team board');
-    el.textContent =
-      rank === null
-        ? tr(`📅 每日一关：今天${board}已经满 ${of} ${who}，这次没排进去`, `📅 Daily level: the ${board} already has ${of} ${who} today and this run did not make it`)
-        : tr(`📅 每日一关：${board}第 ${rank} 名，今天一共 ${of} ${who}${best ? '' : '（今天你们还有更快的一次）'}`, `📅 Daily level: #${rank} on the ${board}, ${of} ${who} today${best ? '' : ' (your best today is faster)'}`);
-  }
+  if (!r) return '';
+  if (r.state === 'sending') return tr('每日一关：正在交成绩…', 'Daily level: sending your time…');
+  if (r.state === 'failed') return tr('每日一关：成绩没交上去（网不好），这次不算', 'Daily level: could not send your time, so this run does not count');
+  const { side, rank, of, best } = r.a;
+  const solo = side === 'solo';
+  const who = solo ? tr('人', 'players') : tr('队', 'teams');
+  const board = solo ? tr('单人榜', 'solo board') : tr('多人榜', 'team board');
+  return rank === null
+    ? tr(`每日一关：今天${board}已经满 ${of} ${who}，这次没排进去`, `Daily level: the ${board} already has ${of} ${who} today and this run did not make it`)
+    : tr(`每日一关：${board}第 ${rank} 名，今天一共 ${of} ${who}${best ? '' : '（今天你们还有更快的一次）'}`, `Daily level: #${rank} on the ${board}, ${of} ${who} today${best ? '' : ' (your best today is faster)'}`);
 }
-/** 今日排行：今天这一关的单人榜、多人榜各前 10。 */
-const boardDlg = $<HTMLDialogElement>('boardDlg');
-async function openBoard(): Promise<void> {
-  const [, m, d] = today.split('-').map(Number) as [number, number, number];
-  const dn = daily.name ?? { zh: daily.id, en: daily.id };
-  $('boardTitle').textContent = tr(`📅 每日一关 · ${m} 月 ${d} 日 · ${dn.zh}`, `📅 Daily level · ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${d} · ${dn.en}`);
-  const body = $('boardBody');
-  body.replaceChildren(boardNote(tr('正在拿排行榜……', 'Loading the board…')));
-  if (!boardDlg.open) boardDlg.showModal();
-  try {
-    const url = new URL('/hang-on/api/daily', location.origin);
-    url.search = new URLSearchParams({ day: today, level: daily.id, who: boardId }).toString();
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(String(r.status));
-    renderBoard((await r.json()) as Board);
-  } catch {
-    body.replaceChildren(boardNote(tr('排行榜打不开（网不好），等会儿再试', 'Could not load the board (connection). Try again in a bit')));
-  }
-}
-function boardNote(text: string): HTMLElement {
-  const p = document.createElement('p');
-  p.className = 'bnote';
-  p.textContent = text;
-  return p;
-}
-/** 两个榜：名次、名字（玩家自己起的，只当文字放）、几个人、用时、摔了几次；这台主机的那条亮一点。 */
-function renderBoard(b: Board): void {
-  const body = $('boardBody');
-  body.replaceChildren();
-  for (const side of ['solo', 'multi'] as const) {
-    const h = document.createElement('h3');
-    h.textContent = side === 'solo' ? tr(`单人榜 · ${b.count.solo} 人`, `Solo · ${b.count.solo}`) : tr(`多人榜 · ${b.count.multi} 队`, `Teams · ${b.count.multi}`);
-    body.append(h);
-    const list: BoardEntry[] = b[side];
-    if (!list.length) {
-      body.append(boardNote(tr('还没人上榜，第一个就是你们', 'Nobody yet. Be the first')));
-      continue;
-    }
-    const ol = document.createElement('ol');
-    list.forEach((e, i) => {
-      const li = document.createElement('li');
-      if (e.me) li.className = 'me';
-      const rank = document.createElement('span');
-      rank.className = 'rank';
-      rank.textContent = String(i + 1);
-      const who = document.createElement('span');
-      who.className = 'who';
-      who.textContent = `${e.assist ? '🌱 ' : ''}${e.names.join(tr('、', ', '))}`;
-      const t = document.createElement('span');
-      t.className = 'time';
-      t.textContent = e.seconds < 60 ? tr(`${clock(e.seconds)} 秒`, `${clock(e.seconds)} s`) : clock(e.seconds);
-      const n = document.createElement('span');
-      n.className = 'n';
-      n.textContent = [side === 'multi' ? tr(`${e.players} 人`, `${e.players} players`) : '', tr(`摔 ${e.falls} 次`, `${e.falls} ${e.falls === 1 ? 'fall' : 'falls'}`)].filter(Boolean).join(' · ');
-      li.append(rank, who, t, n);
-      ol.append(li);
-    });
-    body.append(ol);
-    const mine = b.mine[side];
-    if (mine !== null && mine > list.length) body.append(boardNote(tr(`这台设备今天排第 ${mine}`, `This screen is #${mine} today`)));
-  }
-}
-$('dailyBtn').addEventListener('click', () => {
-  sfx.tick();
-  if (dailyNow()) void openBoard();
-  else startDaily();
-});
-$('customBtn').addEventListener('click', () => {
-  sfx.tick();
-  startCustom();
-});
-$('dailyBoardBtn').addEventListener('click', () => void openBoard());
-$('boardDone').addEventListener('click', () => boardDlg.close());
 /** 慢一点（11-26，长辈小孩模式）：全场慢到 0.8 倍，记在这台主机上。 */
 function setSlow(on: boolean): void {
   if (on === slowMode) return;
@@ -969,78 +901,20 @@ function setSlow(on: boolean): void {
   } catch {
     // 记不住就记不住
   }
-  renderSlowBtn();
-  menuDirty = true;
-}
-function renderSlowBtn(): void {
-  const b = $<HTMLButtonElement>('slowBtn');
-  b.textContent = slowMode ? tr('🐢 慢一点：开', '🐢 Slower: on') : tr('🐢 慢一点：关', '🐢 Slower: off');
-  b.setAttribute('aria-pressed', String(slowMode));
-  b.title = tr('全场慢到 0.8 倍，家里有老人小孩时开', 'Everything runs at 0.8× speed. Good when grandparents or kids play');
-}
-/** 这台设备上自己玩的人（手机局的房主、键盘加入的）的长辈小孩模式开关；没有自己玩的人就不出。 */
-function renderAssistBtn(): void {
-  const b = $<HTMLButtonElement>('assistBtn');
-  b.hidden = !localOn();
-  const on = localAssist();
-  b.textContent = on ? tr('🌱 长辈小孩模式：开', '🌱 Easy hands: on') : tr('🌱 长辈小孩模式：关', '🌱 Easy hands: off');
-  b.setAttribute('aria-pressed', String(on));
-  b.title = tr('掉的时候手碰到东西自己抓住，站稳了自己松开；抓得远一点、不会手酸、身子轻一点', 'Hands grab on their own while falling and let go once you stand; longer reach, no tired hands, a lighter body');
+  renderLobby();
 }
 function setTeams(on: boolean): void {
   if (on === teamsOn) return;
   teamsOn = on;
-  renderModes();
-  renderLevel();
   renderLobby();
-  menuDirty = true;
   if (phase === 'lobby') void resetSim();
-}
-function radioBtn(box: HTMLElement, label: string, on: boolean, click: () => void, small = false): void {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = small ? 'mode small' : 'mode';
-  b.setAttribute('role', 'radio');
-  b.setAttribute('aria-checked', String(on));
-  b.textContent = label;
-  b.addEventListener('click', () => {
-    sfx.tick();
-    click();
-  });
-  box.append(b);
-}
-/**
- * 大厅里先选单人还是多人；多人再选玩法（一起闯关、比谁先、坐不住，大团队有大关才出），比谁先下面再选各跑各的还是分两队；
- * 闯关、比谁先最后选难度。
- */
-function renderModes(): void {
-  renderEscortBtn();
-  renderSlowBtn();
-  renderAssistBtn();
-  const sides = $('sides');
-  sides.innerHTML = '';
-  for (const s of SIDES) radioBtn(sides, sideName(s), s === side, () => setSide(s));
-  $('modeRow').hidden = side !== 'multi';
-  const box = $('modes');
-  box.innerHTML = '';
-  for (const m of modesNow())
-    radioBtn(box, modeLabel(m, side), m === mode, () => {
-      sideAuto = false;
-      setMode(m);
-    });
-  const teams = $('teams');
-  teams.hidden = mode !== 'race';
-  teams.innerHTML = '';
-  for (const on of [false, true]) radioBtn(teams, on ? tr('甜队对咸队', 'Sweet vs Savory') : tr('各跑各的', 'Free for all'), on === teamsOn, () => setTeams(on), true);
-  $('tierRow').hidden = !tiered(mode);
-  $('tierHint').hidden = !tiered(mode) || holidayOn || dailyOn || customOn;
-  const tiers = $('tiers');
-  tiers.innerHTML = '';
-  for (const t of TIERS) radioBtn(tiers, tierName(t), !holidayOn && t === tier, () => setTier(t));
-  if (mode === 'climb') radioBtn(tiers, tr('🎉 节日', '🎉 Holiday'), holidayOn, setHoliday);
 }
 
 // ---------- 房间 ----------
+/** 房间码、加入的地址和它的二维码（电视上一直挂着）。 */
+let roomCode = '';
+let joinUrl = '';
+let joinQr = '';
 /** 桌子带来的房只接管一次；结束以后「再开一个房间」开新的。 */
 let tableTaken = false;
 async function start(): Promise<void> {
@@ -1051,16 +925,9 @@ async function start(): Promise<void> {
   const fromTable = !!tableRoom && !tableTaken;
   tableTaken = true;
   const code = fromTable && tableRoom ? tableRoom : await openRoom(location.origin, { hostPlays: phoneMode });
-  $('code').textContent = code;
-  $('codeBig').textContent = code;
-  $('codeSide').textContent = code;
-  const joinUrl = `${location.origin}/hang-on/r/${code}`;
-  $('joinUrl').textContent = joinUrl.replace(/^https?:\/\//, '');
-  $('padUrl').textContent = `${location.host}/hang-on/pad`;
-  const qr = qrcode(0, 'M');
-  qr.addData(joinUrl);
-  qr.make();
-  $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  roomCode = code;
+  joinUrl = `${location.origin}/hang-on/r/${code}`;
+  joinQr = qrSvg(`${joinUrl}?from=qr`);
   link = new HostLink(
     code,
     {
@@ -1076,7 +943,6 @@ async function start(): Promise<void> {
         if (r.phase !== phase) onPhase(r.phase);
         syncPlayers();
         renderLobby();
-        renderLatency();
         renderNote();
         noteAudience(r);
       },
@@ -1085,7 +951,6 @@ async function start(): Promise<void> {
         castDirty = true;
         menuDirty = true;
         renderLobby();
-        renderLatency();
       },
       onLook: () => {
         syncPlayers();
@@ -1125,29 +990,21 @@ async function start(): Promise<void> {
     hostKey(code),
   );
   link.forceRelay = forceRelay;
-  $('lobby').hidden = false;
   renderLobby();
 }
 
 let socketDown = false;
+/** 底下那一条：断线了说一声；电视上键盘加入以后写哪几个键。 */
 function renderNote(): void {
-  // 手机局屏幕小、触屏开的电视局没有键盘：底下那条只在断线时出来
   // 房间已经关了（fatal 那张卡在说为什么）就不再说「正在重连」
   const down = socketDown && !lastFatal;
-  // 有人进来了（手机、键盘）：那条「只在一台电脑上开、键盘怎么玩」用不着了，大厅的卡片长了（座位、观众那一行），别压着底下那排键
-  const joined = (room?.seats.length ?? 0) > 0 || keyboard;
-  const quiet = (phoneMode || touchHost || joined) && !down;
-  $('note').classList.toggle('quiet', quiet);
-  // 底下那条不出来时大厅也不用给它留地方（开始那一排贴在底下时贴到屏幕底，不是悬在半中间）
-  document.body.classList.toggle('quiet-note', quiet);
-  $('note').innerHTML = down
-    ? tr('和房间的连接断了，正在重连……', 'Lost the room connection. Reconnecting…')
-    : phoneMode || touchHost
-      ? ''
-      : tr(
-          '主机页只在一台电脑上开，接电视。<kbd>键盘加入</kbd> 后 <kbd>W A S D</kbd> 指方向、<kbd>Q</kbd> <kbd>E</kbd> 抓、<kbd>R</kbd> 召唤、<kbd>F</kbd> 用道具，自己一个人也能试。',
-          'Open this page on one computer only, the one on the TV. After <kbd>Keyboard join</kbd>, <kbd>W A S D</kbd> aims, <kbd>Q</kbd> <kbd>E</kbd> grab, <kbd>R</kbd> summons, <kbd>F</kbd> uses your item. You can try it alone.',
-        );
+  const help = keyboard && !phoneMode && phase === 'lobby';
+  const el = $('note');
+  el.hidden = !down && !help;
+  el.classList.toggle('bad', down);
+  el.classList.toggle('top', !down);
+  if (down) el.textContent = tr('和房间的连接断了，正在重连…', 'Lost the room connection. Reconnecting…');
+  else if (help) el.innerHTML = tr('<kbd>W A S D</kbd> 指方向，<kbd>Q</kbd> <kbd>E</kbd> 左右手抓，<kbd>F</kbd> 道具，<kbd>R</kbd> 召唤，<kbd>Esc</kbd> 菜单', '<kbd>W A S D</kbd> aim, <kbd>Q</kbd> <kbd>E</kbd> grab, <kbd>F</kbd> item, <kbd>R</kbd> summon, <kbd>Esc</kbd> menu');
 }
 
 function fatalLine(key: FatalKey): string {
@@ -1180,10 +1037,10 @@ function fatal(key: FatalKey): void {
     if (code) markOver(code);
     setTimeout(() => location.assign(tableHome()), 2500);
   }
-  $('lobby').hidden = true;
   $('countdown').hidden = true;
-  $('results').hidden = true;
   $('touch').hidden = true;
+  showHome();
+  results.set(null);
   document.body.dataset.phase = 'ended';
   music.setPhase('off');
 }
@@ -1207,24 +1064,6 @@ function backToTable(end: boolean): void {
   if (code && lastFatal !== 'hostTaken') markOver(code);
   setTimeout(() => location.assign(tableHome()), end ? 400 : 0);
 }
-const tableBtn = $<HTMLButtonElement>('tableBtn');
-tableBtn.hidden = !tableNo;
-let tableArmed: ReturnType<typeof setTimeout> | null = null;
-function renderTableBtn(): void {
-  tableBtn.textContent = tableArmed ? tr('再按一下：结束这局，回到桌上', 'Tap again: end the game, back to the table') : tr('回到桌上', 'Back to the table');
-  tableBtn.classList.toggle('armed', !!tableArmed);
-}
-tableBtn.addEventListener('click', () => {
-  if (!tableArmed) {
-    tableArmed = setTimeout(() => {
-      tableArmed = null;
-      renderTableBtn();
-    }, 3000);
-    renderTableBtn();
-    return;
-  }
-  backToTable(true);
-});
 $('fatalTableBtn').addEventListener('click', () => backToTable(false));
 
 // ---------- 阶段 ----------
@@ -1237,23 +1076,9 @@ function onPhase(next: Phase): void {
   crowdPhase(next);
   if (next === 'countdown') resetHighlights();
   if (next === 'results') highlights.close();
-  $('lobby').hidden = next !== 'lobby';
   $('countdown').hidden = next !== 'countdown';
-  $('results').hidden = next !== 'results';
-  $('lobbyBtn').hidden = next === 'lobby';
-  if (next !== prev) disarmLobby();
-  // 顶栏压在遮罩上面；大厅卡片里已经有大房间码，用时和摔死只在玩的时候有意思
-  $('codeChip').hidden = next === 'lobby';
-  const playing = next === 'countdown' || next === 'playing';
-  $('clockChip').hidden = !playing;
-  // 坐不住：数还有几个人挂着，不数摔了几次
-  $('deathChip').hidden = !playing || mode === 'last';
-  $('aliveChip').hidden = !playing || mode !== 'last';
-  $('goldChip').hidden = !playing || (mode !== 'gold' && mode !== 'rain');
-  // 红包雨借抢元宝的比分条，前面不要元宝
-  $('goldIcon').hidden = mode === 'rain';
-  // 底下那条说明只在大厅里有用，玩的时候别挡着画面
-  $('note').hidden = next !== 'lobby';
+  if (next !== prev) closeSheets();
+  if (next === 'countdown') guardBack();
   // 手机局：倒数和玩的时候房主的摇杆、抓键压在画面上；页面的样式（横过来的提示）按阶段走
   $('touch').hidden = !phoneMode || (next !== 'countdown' && next !== 'playing');
   document.body.dataset.phase = next;
@@ -1261,12 +1086,15 @@ function onPhase(next: Phase): void {
   menuDirty = true;
   // 红包雨（11-26）完了回大厅：先换回闯关
   if (next === 'lobby' && mode === 'rain') endRain();
-  if (next === 'lobby') void resetSim();
-  // 从结算页直接开下一关（或再来一次）：大厅那步的重置没走，在这里换上新的一局
-  // 结算页的「再来一次」「下一关」从头开；从大厅开局时人数和摆关卡时不一样也重摆
-  if (next === 'countdown' && (prev === 'results' || sim.layoutFor !== playerCount())) void resetSim();
+  // 大厅里大家站在这一关的场景里动来动去（lobbyStep），开局、再来、下一关都从头摆一局新的
+  if (next === 'lobby' || next === 'countdown') void resetSim();
   if (next === 'countdown') countdown();
-  if (next === 'results') showResults();
+  if (next === 'countdown' && (phoneMode || touchHost)) rotation.play();
+  if (next === 'countdown') track(prev === 'results' && !freshLevel ? 'again' : 'start', whereNow());
+  if (next === 'countdown') freshLevel = false;
+  showResults();
+  showHome();
+  renderNote();
   // 背景音乐：大厅、结算轻轻放，倒数从头起，玩的时候跟着紧张走
   if (next === 'countdown' && mode === 'gold') {
     goldRound = 1;
@@ -1281,17 +1109,20 @@ function onPhase(next: Phase): void {
   if (next === 'lobby' || next === 'countdown' || next === 'playing' || next === 'results') music.setPhase(next);
 }
 
+/** 换过关了：下一次开局算新的一局，不算「再来一局」（只管计数）。 */
+let freshLevel = true;
+const whereNow = (): Where => (!phoneMode ? 'tv' : playerCount() > 1 ? 'net' : 'one');
 let countTimer: ReturnType<typeof setInterval> | null = null;
 function countdown(): void {
   let n = 3;
   // 开局镜头从终点扫回起点（A8）
   stage.intro(2.6);
   lastGoals = null;
-  $('countNum').textContent = String(n);
+  hitCount($('countNum'), n);
   $('countLevel').textContent = countLabel();
-  const gl = goalsLine();
-  $('countGoals').hidden = !gl;
-  $('countGoals').textContent = gl;
+  const goals = goalTexts();
+  $('countGoals').hidden = !goals.length;
+  $('countGoals').replaceChildren(...goals.map((t) => h('span', {}, star(true), t)));
   sfx.countdown(n);
   if (countTimer) clearInterval(countTimer);
   countTimer = setInterval(() => {
@@ -1303,7 +1134,7 @@ function countdown(): void {
       link?.act({ type: 'PLAY' });
       return;
     }
-    $('countNum').textContent = String(n);
+    hitCount($('countNum'), n);
   }, 1000);
 }
 
@@ -1392,7 +1223,6 @@ function goldWin(w: number | undefined): void {
     if (list.length > 1) {
       levelIndex = (levelIndex + 1) % list.length;
       level = list[levelIndex] as Level;
-      renderLevel();
       menuDirty = true;
       // 换了世界就换曲子（下一小节换过去）
       syncMusic();
@@ -1409,156 +1239,64 @@ function scoreGoals(): void {
   const goals = goalsOf(sim.level, sim.players.length, { time: sim.time, deaths: sim.players.map((p) => p.deaths), envelopes: got.length });
   const rec = record(sim.level.id, goals, got);
   lastGoals = { goals: rec.goals, envelopes: { got: got.length, of: sim.envelopes.length, fresh: rec.newEnvelopes, total: envelopeTotal() } };
-  renderLevel();
+  menuDirty = true;
 }
-/** 倒数时写的这一关的小目标（闯关、大团队）。 */
-function goalsLine(): string {
-  if (mode !== 'climb' && mode !== 'team') return '';
-  return goalTargets(sim.level, playerCount())
-    .map((g) => `☆ ${goalText(g.key, g.target)}`)
-    .join(tr('　', '  ·  '));
+/** 倒数时写的这一关三颗星怎么拿（闯关、大团队）。 */
+function goalTexts(): string[] {
+  if (mode !== 'climb' && mode !== 'team') return [];
+  return goalTargets(sim.level, playerCount()).map((g) => goalText(g.key, g.target));
 }
 
-const resultsDom: ResultsDom = {
-  title: $('winTitle'),
-  time: $('winTime'),
-  par: $('winPar'),
-  deaths: $('deathList'),
-  betrayTitle: $('betrayTitle'),
-  betrayList: $('betrayList'),
-  betrayNone: $('betrayNone'),
-  goalTitle: $('goalTitle'),
-  goalList: $('goalList'),
-};
+/** 结算那一块：不在结算、正在放回放就收着。 */
 function showResults(): void {
-  renderResults(resultsDom, fullResults(), name, (i) => sim.players[i]?.color ?? '#fff', level.par?.seconds);
-  const next = $<HTMLButtonElement>('nextBtn');
-  next.hidden = !hasNext();
-  next.textContent = mode === 'rain' ? tr('接着闯关', 'Back to climbing') : mode === 'last' || mode === 'gold' ? tr('换个场地', 'Next arena') : tr('下一关', 'Next level');
-  $('againBtn').textContent = mode === 'climb' || mode === 'team' ? tr('再来一次', 'Play again') : tr('再来一局', 'Rematch');
-  // 红包雨（11-26）：彩蛋只下一次，不能再来；这一关红包全拿到了才出「彩蛋：红包雨」
-  $('againBtn').hidden = mode === 'rain';
-  $('rainBtn').hidden = !rainReady();
-  // 观众（11-26）：这一局谁先掉、押中没有；最准的观众
-  renderCrowdLine();
-  // 每日一关（11-26）：交上去了没有、排第几
-  renderDailyLine();
-  // 精彩回放（11-26）：这一局录下了一段才有
+  if (phase !== 'results' || replay || !link) {
+    results.set(null);
+    return;
+  }
   const hl = highlights.best;
-  $('replayBtn').hidden = !hl;
-  if (hl) $('replayBtn').textContent = tr(`▶ 精彩回放：${hl.moment.zh}`, `▶ Replay: ${hl.moment.en}`);
-  // 电视局：手机上也能选下一步（电视那边可以不碰）
-  $('padHint').hidden = phoneMode;
-  $('padHint').textContent = hasNext() ? tr('手机上按「下一关」「再来一次」「回大厅」都行', 'Anyone can pick Next, Again or Lobby on their phone') : tr('手机上按「再来一次」「回大厅」都行', 'Anyone can pick Again or Lobby on their phone');
+  results.set({
+    r: fullResults(),
+    people: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(i === localIndex() ? { me: true } : {}) })),
+    ...(level.par ? { par: level.par.seconds } : {}),
+    level: countLabel(),
+    hasNext: hasNext(),
+    ...(rainReady() ? { rain: true } : {}),
+    // 精彩回放（11-26）：这一局录下了一段才有
+    ...(hl ? { replay: { zh: hl.moment.zh, en: hl.moment.en } } : {}),
+    ...(dailyLine() ? { daily: dailyLine(), board: dailyRes?.state !== 'failed' } : {}),
+    ...(crowdLine() ? { crowd: crowdLine() } : {}),
+  });
+}
+/** 下一关：红包雨下完了先换回闯关。 */
+function playNext(): void {
+  if (mode === 'rain') endRain();
+  goNext();
+  freshLevel = true;
+  link?.act({ type: 'START' });
 }
 
-$('startBtn').addEventListener('click', () => {
+function startGame(): void {
   if (!canStart()) return;
   // 手机局、触屏开的电视局：这一下点击正好用来全屏、横过来、不让屏幕睡着（浏览器只在点击里给）
   if (phoneMode || touchHost) void phoneScreen();
   link?.act({ type: 'START' });
-});
-// 结算页：再来一次、下一关都直接倒数开局；要换人、换关走顶栏的「回大厅」
-$('againBtn').addEventListener('click', () => link?.act({ type: 'START' }));
-$('nextBtn').addEventListener('click', () => {
-  // 红包雨下完了：换回闯关，接着下一关
-  if (mode === 'rain') endRain();
-  goNext();
-  link?.act({ type: 'START' });
-});
-$('rainBtn').addEventListener('click', startRain);
-$('replayBtn').addEventListener('click', playReplay);
-$('replaySkip').addEventListener('click', endReplay);
-// 表情（11-25）：这台设备上玩的人（手机局的房主、电视局里键盘加入的）顶栏的 😀
-emotePicker($<HTMLButtonElement>('emoteBtn'), (e) => {
-  const i = localIndex();
-  if (i >= 0) emoteFrom(i, e);
-});
-// 放屁键（11-25）：顶栏的 💨，键盘按 P（屁）
-$('fartBtn').addEventListener('click', () => {
-  const i = localIndex();
-  if (i >= 0) fartFrom(i);
-});
-
-// 回大厅：手机局倒数和玩的时候按两下才算（第一下变红，3 秒内再按一下），跟手柄上一样。
-// 房主手机上它挨着 EN，手一滑大家这一局就没了；电视那边（鼠标、键盘）和结算的时候按一下就回。
-const lobbyBtn = $<HTMLButtonElement>('lobbyBtn');
-let lobbyArmed: ReturnType<typeof setTimeout> | null = null;
-function disarmLobby(): void {
-  if (lobbyArmed) clearTimeout(lobbyArmed);
-  lobbyArmed = null;
-  lobbyBtn.classList.remove('armed');
-  lobbyBtn.textContent = tr('回大厅', 'Lobby');
 }
-lobbyBtn.addEventListener('click', () => {
-  if (phoneMode && (phase === 'countdown' || phase === 'playing') && !lobbyArmed) {
-    lobbyArmed = setTimeout(disarmLobby, 3000);
-    lobbyBtn.classList.add('armed');
-    lobbyBtn.textContent = tr('再按一下回大厅', 'Tap again for lobby');
-    return;
-  }
-  disarmLobby();
-  link?.act({ type: 'LOBBY' });
-});
-$('kbBtn').addEventListener('click', () => {
+$('replaySkip').addEventListener('click', endReplay);
+// 表情、放屁（11-25）：这台设备上玩的人（手机局的房主、电视局里键盘加入的）点右上角的笑脸；键盘按 P 放屁
+const sayMine = { host: $('frame'), say: (e: EmoteId): void => void (localIndex() >= 0 && emoteFrom(localIndex(), e)), toot: (): void => void (localIndex() >= 0 && fartFrom(localIndex())) };
+const emotes = emotePicker(hud.emote, sayMine);
+function toggleKeyboard(): void {
   keyboard = !keyboard;
-  renderButtons();
-  renderAssistBtn();
+  hud.emote.hidden = !localOn();
   renderNote();
   syncPlayers();
   renderLobby();
-});
-$('relayBtn').addEventListener('click', () => {
-  forceRelay = !forceRelay;
-  if (link) link.forceRelay = forceRelay;
-  renderButtons();
-});
-$('muteBtn').addEventListener('click', () => {
-  sfx.muted = !sfx.muted;
-  renderButtons();
-});
-// 触屏设备上可以在两种局之间换（猜错了的时候，比如平板）：换了就重新开房
-const modeBtn = $<HTMLButtonElement>('modeBtn');
-// 联机桌上手机局还是电视局是桌子定的（桌上有没有大屏），不在这里换
-modeBtn.hidden = !matchMedia('(pointer: coarse)').matches || !!tableNo;
-// 触屏开的电视局没有键盘：键盘加入、绕路模式（测试用）都不出。
-// 绕路模式是测试用的开关，客人看不懂「绕路模式：关」：只在地址里带 `?relay=1`（开）/ `?relay=0`（关）或 `?debug=1` 时出来
-$('kbBtn').hidden = touchHost;
-$('relayBtn').hidden = touchHost || !(params.has('relay') || params.get('debug') === '1');
-modeBtn.addEventListener('click', () => {
+}
+/** 触屏设备在两种局之间换（猜错了的时候，比如平板）：换了就重新开房。 */
+function swapKind(): void {
   const q = new URLSearchParams(location.search);
   q.set('phone', phoneMode ? '0' : '1');
   location.search = q.toString();
-});
-function reserveLobbyToolbar(): void {
-  const hud = document.querySelector<HTMLElement>('.hud')!;
-  const stats = hud.querySelector<HTMLElement>('.stats')!;
-  document.body.style.setProperty('--lobby-toolbar-bottom',
-    Math.ceil(stats.getBoundingClientRect().bottom + parseFloat(getComputedStyle(stats).gap)) + 'px');
-}
-new ResizeObserver(reserveLobbyToolbar).observe(document.querySelector('.hud')!);
-window.addEventListener('resize', reserveLobbyToolbar);
-function renderButtons(): void {
-  document.body.classList.toggle('local-player', localOn());
-  if (tableNo) renderTableBtn();
-  // 表情、放屁键（11-25）：这台设备上有人在玩（手机局的房主、电视局里键盘加入的）才有 😀 和 💨
-  $('emoteBtn').hidden = !localOn();
-  $('fartBtn').hidden = !localOn();
-  renderAchvBtn();
-  renderGachaBtn();
-  modeBtn.textContent = phoneMode ? tr('改成电视局', 'Use a TV instead') : tr('改成手机局', 'Phones only');
-  modeBtn.title = phoneMode
-    ? tr('这台设备接电视当大屏，大家的手机当手柄', 'This device goes on the TV as the big screen; phones are controllers')
-    : tr('没有电视：这部手机开房、自己也玩，大家都在自己手机上看', 'No TV: this phone hosts and plays, and everyone watches on their own phone');
-  $('kbBtn').textContent = keyboard ? tr('− 键盘退出', '− Keyboard leave') : tr('+ 键盘加入', '+ Keyboard join');
-  $('relayBtn').textContent = forceRelay ? tr('绕路模式：开', 'Relay mode: on') : tr('绕路模式：关', 'Relay mode: off');
-  // 手机上顶栏挤：只留图标
-  const locked = !sfx.ready && !sfx.muted;
-  $('muteBtn').textContent =
-    phoneMode || touchHost ? (sfx.muted ? '🔇' : '🔊') : sfx.muted ? tr('🔇 静音', '🔇 Muted') : locked ? tr('🔈 点一下这页才有声音', '🔈 Click the page for sound') : tr('🔊 声音', '🔊 Sound');
-  $('muteBtn').setAttribute('aria-label', tr('声音', 'Sound'));
-  $('muteBtn').setAttribute('aria-pressed', String(sfx.muted));
-  reserveLobbyToolbar();
 }
 
 // ---------- 关卡 ----------
@@ -1567,57 +1305,13 @@ function pickLevel(i: number): void {
   if (!list.length) return;
   levelIndex = Math.max(0, Math.min(list.length - 1, i));
   level = list[levelIndex] as Level;
-  renderLevel();
-  menuDirty = true;
-  if (phase === 'lobby') void resetSim();
-}
-function renderLevel(): void {
-  const list = listNow();
-  if (!list.length) {
-    $('levelName').textContent = pickLang(noLevel());
-    $('levelTeach').textContent = '';
-    $<HTMLButtonElement>('levelPrev').disabled = true;
-    $<HTMLButtonElement>('levelNext').disabled = true;
-    return;
+  freshLevel = true;
+  renderLobby();
+  if (phase === 'lobby') {
+    syncMusic();
+    void resetSim();
   }
-  if (phase === 'lobby') syncMusic();
-  $('levelName').textContent = pickLang(titleNow());
-  // 小目标的星（A9b）：这台主机上这一关拿到过几颗
-  if ((mode === 'climb' || mode === 'team') && !isCustom(level)) {
-    const keys = goalTargets(level, Math.max(1, playerCount())).map((g) => g.key);
-    const stars = document.createElement('span');
-    stars.className = 'stars';
-    stars.textContent = starLine(starsOf(level.id), keys);
-    stars.setAttribute('aria-label', tr(`拿到过 ${starsOf(level.id).length} 颗星，一共 ${keys.length} 颗`, `${starsOf(level.id).length} of ${keys.length} stars`));
-    $('levelName').append(stars);
-  }
-  // 节日关（11-26）的红包也算：节日那几天才拿得到
-  const allEnv = [...LEVELS, ...FEST_LEVELS].reduce((s, l) => s + (l.envelopes?.length ?? 0), 0);
-  const et = $('envTotal');
-  et.hidden = (mode !== 'climb' && mode !== 'team') || !allEnv;
-  et.textContent = tr(`🧧 攒了 ${envelopeTotal()} / ${allEnv} 个红包`, `🧧 ${envelopeTotal()} of ${allEnv} red envelopes saved up`);
-  // 红包扭蛋机的键跟着攒的红包变（11-25）
-  renderGachaBtn();
-  // 闯关、大团队写这关教什么；比谁先、坐不住写这个玩法怎么赢（场地自己的说明和它一样）
-  const teach = pickLang(withTiredNote(mode === 'climb' || mode === 'team' ? teachText(level) : modeHintText(mode, teamsOn), !!staminaNow()));
-  // 节日关（11-26）：前面写「🎄 圣诞限定」；今天的每日一关（闯关）前面写「📅 每日一关」
-  const f = level.fest ? FESTS[level.fest] : null;
-  const pre = f ? `${f.emoji} ${tr(`${f.zh}限定`, `${f.en} special`)} · ` : dailyNow() ? `📅 ${tr('每日一关', 'Daily level')} · ` : '';
-  // 自制关（11-26）：没有「这关教」，写它是哪来的
-  $('levelTeach').textContent = isCustom(level) ? tr('🛠 自制关：关卡编辑器做的，没有星和红包', '🛠 Custom level from the editor: no stars or envelopes') : pre + teach;
-  renderFestBtn();
-  renderDailyBtn();
-  $<HTMLButtonElement>('levelPrev').disabled = levelIndex === 0;
-  $<HTMLButtonElement>('levelNext').disabled = levelIndex >= list.length - 1;
 }
-$('levelPrev').addEventListener('click', () => {
-  sfx.tick();
-  pickLevel(levelIndex - 1);
-});
-$('levelNext').addEventListener('click', () => {
-  sfx.tick();
-  pickLevel(levelIndex + 1);
-});
 /** 画面跟着物理那一版关卡走（按人数摆的；没有人数范围的关每次都是同一个对象，不重画）。 */
 function syncStageLevel(): void {
   if (stageLevel === sim.level) return;
@@ -1651,8 +1345,7 @@ function syncPlayers(): void {
     const same = list.indexOf(level);
     levelIndex = same >= 0 ? same : 0;
     level = list[levelIndex] ?? level;
-    renderLevel();
-    menuDirty = true;
+    renderLobby();
   }
   // 大厅里人数变了：关卡按新人数重摆（有人数范围的关缝会变宽），玩的时候中途进来的不重摆
   if (phase === 'lobby' && (sim.layoutFor !== n || sim.level.id !== level.id) && !resetting) {
@@ -1696,7 +1389,7 @@ async function resetSim(): Promise<void> {
   resetting = true;
   let next: Sim;
   try {
-    next = await createSim(level, playerCount(), rules());
+    next = await newSim(level, playerCount(), phase === 'lobby' ? { ...rules(), helper: false } : rules());
   } finally {
     if (gen === resetGen) resetting = false;
   }
@@ -1710,7 +1403,21 @@ async function resetSim(): Promise<void> {
   syncStageLevel();
   stage.reset();
   syncPlayers();
-  if (phase === 'lobby') renderLobby();
+  if (phase === 'lobby') {
+    standUp();
+    renderLobby();
+  }
+}
+/** 大厅里已经站着的人；不在里面的是刚进来的，从上面掉下来。 */
+let stood = new Set<string>();
+function standUp(): void {
+  const who = sim.players.map((_, i) => seatOrder[i] ?? 'me');
+  const spots = standSpots(level, who.length);
+  who.forEach((id, i) => {
+    const p = spots[i];
+    if (p) sim.teleport(i, p.x, !stage.reduced && !stood.has(id) && clearAbove(level, p) ? p.y - DROP : p.y);
+  });
+  stood = new Set(who);
 }
 
 // ---------- 横幅 ----------
@@ -1726,52 +1433,11 @@ function banner(text: string, kind: 'bad' | 'good' = 'good'): void {
 }
 
 // ---------- 大厅和延迟表 ----------
-/** 一张座位卡：这个人的糯米团（帽子眼镜都在）、名字、连接状态。 */
-function seatCard(nm: string, color: string, look: Look, sub: string, off: boolean, team?: number, item?: ItemId): HTMLElement {
-  const el = document.createElement('div');
-  el.className = `seat${off ? ' off' : ''}`;
-  const c = document.createElement('canvas');
-  c.width = 144;
-  c.height = 144;
-  c.setAttribute('aria-hidden', 'true');
-  drawLook(c, look, color);
-  const n = document.createElement('span');
-  n.className = 'nm';
-  n.textContent = nm;
-  const s = document.createElement('span');
-  s.className = 'sub';
-  s.textContent = sub;
-  el.append(c, n, s);
-  // 比谁先分两队：卡片上写是哪一队
-  if (team !== undefined) {
-    const t = document.createElement('span');
-    t.className = `team t${team}`;
-    t.textContent = teamName(team);
-    el.append(t);
-  }
-  // 道具（A9）：这个玩法有道具才写
-  if (item) {
-    const it = document.createElement('span');
-    it.className = 'item';
-    it.textContent = `${ITEM_ICON[item]} ${itemName(item)}`;
-    el.append(it);
-  }
-  return el;
-}
 
 // ---------------------------------------------------------------- 表情（11-25）
 
-/** 大厅里座位卡头上挂的那句（表情或者放屁）：座位卡每次重画都带上，到点自己没了。 */
-const lobbySays = new Map<number, { zh: string; en: string; until: number }>();
 const emoteAt = new Map<number, number>();
 const fartAt = new Map<number, number>();
-
-/** 大厅里第 i 个人的座位卡上挂一句，挂 seconds 秒。 */
-function sayInLobby(i: number, words: { zh: string; en: string }, seconds: number): void {
-  lobbySays.set(i, { zh: words.zh, en: words.en, until: performance.now() + seconds * 1000 });
-  renderLobby();
-  setTimeout(renderLobby, seconds * 1000 + 50);
-}
 
 /** 一件不是物理的事（表情、放屁）：画面、声音，手机局跟着快照发到每部手机。 */
 function showNow(ev: SimEvent): void {
@@ -1790,7 +1456,6 @@ function emoteFrom(i: number, e: EmoteId): void {
   emoteAt.set(i, now);
   const p = sim.players[i];
   showNow({ type: 'emote', player: i, emote: e, x: p?.body.x ?? 0, y: p?.body.y ?? 0 });
-  if (phase === 'lobby') sayInLobby(i, emoteWords(e), EMOTE_SHOW_S);
   award(roundNow().onEmote(i));
 }
 
@@ -1804,7 +1469,6 @@ function fartFrom(i: number): void {
   fartAt.set(i, now);
   const p = sim.players[i];
   showNow({ type: 'fart', player: i, kind: fartKind(), x: p?.body.x ?? 0, y: p?.body.y ?? 0 });
-  if (phase === 'lobby') sayInLobby(i, FART_WORDS, 1.4);
   // 成就「熏到人了」：旁边（FART_REACH 以内）有活着的别人
   const stank = !!p && sim.players.some((q, j) => j !== i && !q.dead && Math.hypot(q.body.x - p.body.x, q.body.y - p.body.y) <= FART_REACH);
   award(roundNow().onFart(i, stank));
@@ -1868,7 +1532,7 @@ function award(list: readonly Award[]): void {
     have.add(a.id);
     if (key === 'local') {
       saveAchvs(have);
-      renderAchvBtn();
+  if (phase === 'lobby') front.refresh();
     } else link?.achv(key, a.id);
     const p = sim.players[a.player];
     showNow({ type: 'achv', player: a.player, id: a.id, x: p?.body.x ?? 0, y: p?.body.y ?? 0 });
@@ -1878,297 +1542,194 @@ function award(list: readonly Award[]): void {
   for (const line of unlockLines(fresh)) trophyToast($('trophies'), line);
 }
 
-/** 大厅里这台设备上玩的人的「🏆 3/19」。 */
-function renderAchvBtn(): void {
-  const b = $<HTMLButtonElement>('achvBtn');
-  b.hidden = !localOn();
-  b.textContent = `🏆 ${achvCount(haveOf('local'))}`;
-}
-$('achvBtn').addEventListener('click', () => {
-  renderAchvList($('achvList'), haveOf('local'));
-  $<HTMLDialogElement>('achvDlg').showModal();
-});
-$('achvDone').addEventListener('click', () => $<HTMLDialogElement>('achvDlg').close());
-
 // ---------------------------------------------------------------- 红包扭蛋机（11-25）
 
-let gachaBusy = false;
-const gachaDlg = $<HTMLDialogElement>('gachaDlg');
-const reduceMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** 这一样叫什么（那一项的名字）。 */
-function gachaName(id: GachaId): string {
-  const g = GACHA.find((x) => x.id === id);
-  if (!g) return id;
-  const names = LOOK_NAMES[g.key] as Record<string, { zh: string; en: string }>;
-  const n = names[id];
-  return n ? tr(n.zh, n.en) : id;
-}
-
-/** 预览一样：默认的糯米团戴上它（嗓子画不出来，写个「喵」）。 */
-function gachaPreview(c: HTMLCanvasElement, id: GachaId): void {
-  const g = GACHA.find((x) => x.id === id);
-  drawLook(c, g ? ({ ...DEFAULT_LOOK, [g.key]: id } as Look) : DEFAULT_LOOK, PLAYER_COLORS[localColor()] ?? '#F28CA6');
-}
-
-/** 大厅里的「🎰 扭蛋机 · 🧧 12」。 */
-function renderGachaBtn(): void {
-  const have = coins(gacha, envelopeTotal());
-  const b = $('gachaBtn');
-  // 手机局的大厅挤：只写 🎰 和红包数，名字放在读屏的标签里
-  b.textContent = phoneMode ? `🎰 🧧 ${have}` : tr(`🎰 扭蛋机 · 🧧 ${have}`, `🎰 Prize machine · 🧧 ${have}`);
-  b.setAttribute('aria-label', tr(`红包扭蛋机：能扭的红包 ${have} 个`, `Prize machine: ${have} red envelopes to spend`));
-}
-
-/** 对话框里的那一行、扭的键、12 样的格子（打开的时候、扭完的时候画）；扭的时候照扭之前的画（不先露出来）。 */
-function renderGacha(save = gacha): void {
-  const have = coins(save, envelopeTotal());
-  const left = leftToWin(save);
-  renderGachaBtn();
-  $('gachaLine').textContent = left
-    ? tr(`攒的红包能扭：🧧 ${have}　扭一个要 🧧 ${GACHA_PRICE}　还有 ${left} 样没扭到`, `Red envelopes to spend: 🧧 ${have}   One spin: 🧧 ${GACHA_PRICE}   ${left} prizes left`)
-    : tr('12 样都扭到了！换装的时候都能选。', 'All 12 prizes won! Pick them under Customize.');
-  const go = $<HTMLButtonElement>('gachaPull');
-  go.textContent = left ? tr(`扭一个（🧧 ${GACHA_PRICE}）`, `Spin (🧧 ${GACHA_PRICE})`) : tr('扭完了', 'All won');
-  go.disabled = gachaBusy || !left || have < GACHA_PRICE;
-  const list = $('gachaPrizes');
-  list.replaceChildren(
-    ...GACHA.map((g) => {
-      const li = document.createElement('li');
-      const got = save.got.includes(g.id);
-      li.className = `gp${got ? ' got' : ''}`;
-      if (got) {
-        const c = document.createElement('canvas');
-        c.width = 120;
-        c.height = 120;
-        c.setAttribute('aria-hidden', 'true');
-        gachaPreview(c, g.id);
-        const nm = document.createElement('small');
-        nm.textContent = g.key === 'voice' ? `🐱 ${gachaName(g.id)}` : gachaName(g.id);
-        li.append(c, nm);
-      } else {
-        const q = document.createElement('span');
-        q.className = 'q';
-        q.textContent = '？';
-        q.setAttribute('aria-label', tr('还没扭到', 'Not won yet'));
-        li.append(q);
-      }
-      return li;
-    }),
-  );
-}
-
-function openGacha(): void {
-  renderGacha();
-  $('gachaPrize').hidden = true;
-  if (!gachaDlg.open) gachaDlg.showModal();
-}
-
-/**
- * 扭一个：红包不够、扭完了就说一声；不然扭把手转两圈、球晃一晃、掉出一个蛋、蛋打开是新东西
- * （减少动效时直接打开）。扭到的记下来，菜单发给手柄（换装时就能选了），大家的样子重新锁一遍。
- */
-function gachaPull(): void {
-  if (gachaBusy) return;
+/** 扭一个：红包不够、扭完了是 null。扭到的记下来，菜单发给手柄（换装时就能选了），大家的样子重新锁一遍。 */
+function gachaPull(): GachaId | null {
   const r = pull(gacha, envelopeTotal());
-  if (!r.ok) {
-    banner(r.why === 'done' ? tr('12 样都扭到了', 'All 12 prizes already won') : tr(`红包不够：还差 🧧 ${r.need} 个，去闯关拿`, `Not enough red envelopes: ${r.need} more. Go climb for them`), 'bad');
-    return;
-  }
-  const before = gacha;
+  if (!r.ok) return null;
   gacha = r.save;
   gachaSet = new Set(gacha.got);
   saveGacha(gacha);
-  gachaBusy = true;
-  renderGacha(before);
-  $('gachaPrize').hidden = true;
-  const m = $('machine');
-  const reveal = (): void => {
-    m.classList.remove('spin', 'drop');
-    gachaPreview($<HTMLCanvasElement>('prizeLook'), r.id);
-    $('prizeName').textContent = tr(`${gachaName(r.id)}！`, `${gachaName(r.id)}!`);
-    $('gachaPrize').hidden = false;
-    music.flourish();
-    gachaBusy = false;
-    renderGacha();
-    syncPlayers();
-    renderLobby();
-    menuDirty = true;
-  };
-  if (reduceMotion()) {
-    reveal();
-    return;
+  syncPlayers();
+  renderLobby();
+  return r.id;
+}
+
+// ---------------------------------------------------------------- 大厅（3.0，src/ui/front.ts）
+
+function setLocalLook(l: Look): void {
+  if (!phoneMode) return;
+  hostLook = l;
+  try {
+    localStorage.setItem('hang-on:look', JSON.stringify(hostLook));
+  } catch {
+    // 记不住就记不住
   }
-  m.classList.add('spin');
-  for (let k = 0; k < 6; k++) setTimeout(() => sfx.tick(), k * 150);
-  setTimeout(() => m.classList.add('drop'), 900);
-  setTimeout(reveal, 1500);
+  syncPlayers();
+  renderLobby();
 }
+const front = mountFront($('frame'), {
+  kind: phoneMode ? 'host' : 'tv',
+  origin: location.origin,
+  start: startGame,
+  cmd: runCmd,
+  reach: (at) => (reachAt = at),
+  chat: { say: (e) => emoteFrom(localIndex(), e), toot: () => fartFrom(localIndex()) },
+  turn: () => {
+    rotation.toggle();
+    homeDirty = true;
+  },
+  ...(touchHost || phoneMode ? {} : { keyboard: toggleKeyboard }),
+  ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
+  wardrobe: {
+    look: localLook,
+    color: () => PLAYER_COLORS[localColor()] ?? '#F28CA6',
+    name: () => stored('hang-on:name', (v) => v) ?? '',
+    unlocked: () => gachaSet,
+    item: localItem,
+    setLook: setLocalLook,
+    setName: (n) => {
+      try {
+        localStorage.setItem('hang-on:name', n);
+      } catch {
+        // 记不住就记不住
+      }
+      syncPlayers();
+      renderLobby();
+    },
+    setItem: setLocalItem,
+  },
+  gacha: { got: () => gacha.got, pull: gachaPull, won: () => music.flourish() },
+  trophies: () => haveOf('local'),
+  options: {
+    ...(phoneMode ? { easy: { on: localAssist, set: setLocalAssist } } : {}),
+    touch: phoneMode,
+    ...(needsFullHelp() ? { fullHelp: () => void openFullHelp() } : {}),
+    links: () =>
+      [...(link?.peers.values() ?? [])].map((p) => {
+        const rtt = p.rtt.median();
+        const ms = rtt === null ? '' : ` · ${rtt.toFixed(0)} ms`;
+        return !p.connected
+          ? { name: p.name, text: tr('掉线了', 'Offline'), bad: true }
+          : { name: p.name, text: (p.direct ? tr('直连', 'Direct') : p.relayed ? tr('绕路', 'Relayed') : tr('连接中', 'Connecting')) + ms, bad: rtt !== null && rttLevel(rtt) === 'bad' };
+      }),
+    // 联机桌上手机局还是电视局是桌子定的（桌上有没有大屏），不在这里换
+    ...(matchMedia('(pointer: coarse)').matches && !tableNo ? { swap: { tv: !phoneMode, go: swapKind } } : {}),
+    ...(tableNo ? { table: () => backToTable(true) } : {}),
+    // 做关用电脑：手机局里大家是来玩的
+    ...(phoneMode || touchHost ? {} : { editor: '/hang-on/editor/' }),
+  },
+  board: { title: () => boardTitle(today, daily.name ?? { zh: daily.id, en: daily.id }), load: () => fetchBoard(today, daily.id, boardId) },
+});
+const results = mountResults(
+  $('frame'),
+  { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard() },
+  { tv: !phoneMode },
+);
+const rotation = mountRotation($('frame'), () => touch.reset());
 
-$('gachaBtn').addEventListener('click', openGacha);
-$('slowBtn').addEventListener('click', () => {
-  sfx.tick();
-  setSlow(!slowMode);
-});
-$('assistBtn').addEventListener('click', () => {
-  sfx.tick();
-  setLocalAssist(!localAssist());
-});
-$('escortBtn').addEventListener('click', () => {
-  sfx.tick();
-  setEscort(!escortOn);
-});
-$('festBtn').addEventListener('click', () => {
-  sfx.tick();
-  playFest();
-});
-$('gachaPull').addEventListener('click', gachaPull);
-$('gachaDone').addEventListener('click', () => gachaDlg.close());
-renderGachaBtn();
-
-/** 座位卡头上挂那个人刚说的一句（还没到点的话）。 */
-function withSay<T extends HTMLElement>(card: T, i: number): T {
-  const say = lobbySays.get(i);
-  if (!say || say.until <= performance.now()) return card;
-  const el = document.createElement('span');
-  el.className = 'say';
-  el.textContent = tr(say.zh, say.en);
-  card.append(el);
-  return card;
-}
-
+/** 大厅要重画（菜单也跟着补发）。真画在每一帧开头，连着叫几次只画一次。 */
+let homeDirty = true;
+let homeAt = 0;
 function renderLobby(): void {
   followCount();
-  const box = $('seats');
-  box.innerHTML = '';
-  const seats = room?.seats ?? [];
-  const team = (i: number): number | undefined => (mode === 'race' && teamsOn ? i % 2 : undefined);
+  homeDirty = true;
+  menuDirty = true;
+}
+/** 大厅里有谁：座位在前，这台设备上玩的人在后。 */
+function peopleNow(): MenuPerson[] {
   const items = itemsIn(mode);
-  seats.forEach((s, i) => {
+  const team = (i: number): Pick<MenuPerson, 'team'> => (mode === 'race' && teamsOn ? { team: i % 2 } : {});
+  const seats = (room?.seats ?? []).map((s, i): MenuPerson => {
     const peer = link?.peers.get(s.id);
-    const sub = !s.connected ? tr('掉线', 'Offline') : peer?.direct ? tr('直连', 'Direct') : peer?.relayed ? tr('绕路', 'Relayed') : tr('连接中', 'Connecting');
-    box.append(withSay(seatCard((peer?.assist ? '🌱 ' : '') + s.name, PLAYER_COLORS[s.color] ?? '#fff', lockLook(peer?.look ?? DEFAULT_LOOK, gachaSet), sub, !s.connected, team(i), items ? (peer?.item ?? 'freeze') : undefined), i));
+    return {
+      seat: s.id,
+      name: s.name,
+      color: PLAYER_COLORS[s.color] ?? '#fff',
+      look: lockLook(peer?.look ?? DEFAULT_LOOK, gachaSet),
+      ...(items ? { item: peer?.item ?? 'freeze' } : {}),
+      ...team(i),
+      ...(s.connected ? {} : { off: true }),
+      ...(peer?.assist ? { easy: true } : {}),
+    };
   });
-  if (localOn()) {
-    const card = withSay(seatCard((localAssist() ? '🌱 ' : '') + localName(), PLAYER_COLORS[localColor()] ?? '#fff', localLook(), phoneMode ? tr('这部手机 · 点一下换样子', 'This phone · tap for a new look') : tr('这台电脑', 'This computer'), false, team(seats.length), items ? localItem() : undefined), seats.length);
-    // 手机局：点自己那张卡换个样子（随机），这部手机以后当手柄也用这个
-    if (phoneMode) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'seat me';
-      b.setAttribute('aria-label', tr('换个样子', 'New look'));
-      b.append(...card.childNodes);
-      b.addEventListener('click', () => {
-        hostLook = randomLook(Math.random, gachaSet);
-        try {
-          localStorage.setItem('hang-on:look', JSON.stringify(hostLook));
-        } catch {
-          // 记不住就记不住
-        }
-        sfx.tick();
-        syncPlayers();
-        renderLobby();
-      });
-      box.append(b);
-    } else box.append(card);
-  }
-  for (let i = seats.length + (localOn() ? 1 : 0); i < MAX_SEATS; i++) {
-    const el = document.createElement('div');
-    el.className = 'seat empty';
-    const ph = document.createElement('span');
-    ph.className = 'ph';
-    ph.textContent = '+';
-    ph.setAttribute('aria-hidden', 'true');
-    const n = document.createElement('span');
-    n.className = 'nm';
-    n.textContent = tr('空位', 'Open seat');
-    const sub = document.createElement('span');
-    sub.className = 'sub';
-    sub.textContent = tr('扫码加入', 'Scan to join');
-    el.append(ph, n, sub);
-    box.append(el);
-  }
-  const n = playerCount();
-  const notReady = notReadyText(n, side, mode) ?? (!listNow().length ? noLevel() : null);
-  $('lobbyLine').textContent = !n
-    ? tr('等人进来……', 'Waiting for players…')
-    : notReady
-      ? pickLang(notReady)
-      : phoneMode
-        ? tr(`${n} 个人，到齐了就开始。`, `${n} ${n === 1 ? 'player' : 'players'}. Start when everyone is in.`)
-        : tr(`${n} 个人，到齐了谁的手机上按「开始」都行。`, `${n} ${n === 1 ? 'player' : 'players'}. When everyone is in, anyone can press Start on their phone.`);
-  $<HTMLButtonElement>('startBtn').disabled = !canStart();
-  // 这台设备上自己玩的人换道具：点一下换下一样
-  const ib = $<HTMLButtonElement>('itemBtn');
-  ib.hidden = !localOn() || !items;
-  ib.textContent = tr(`我的道具：${ITEM_ICON[localItem()]} ${itemName(localItem())}`, `My item: ${ITEM_ICON[localItem()]} ${itemName(localItem())}`);
+  if (localOn()) seats.push({ name: localName(), color: PLAYER_COLORS[localColor()] ?? '#fff', look: localLook(), ...(items ? { item: localItem() } : {}), ...team(seats.length), ...(localAssist() ? { easy: true } : {}) });
+  return seats;
 }
-$('itemBtn').addEventListener('click', () => {
-  sfx.tick();
-  setLocalItem(ITEM_IDS[(ITEM_IDS.indexOf(localItem()) + 1) % ITEM_IDS.length] as ItemId);
-});
+function showHome(): void {
+  homeDirty = false;
+  homeAt = performance.now();
+  front.set(homeModel());
+}
+/** 大厅该写什么；不在大厅是 null。 */
+function homeModel(): HomeModel | null {
+  if (phase !== 'lobby' || lastFatal) return null;
+  const people = peopleNow();
+  const mine = localOn() ? people.length - 1 : -1;
+  const list = people.map((p, i) => (i === mine ? { ...p, me: true } : p));
+  return {
+    menu: menuFor(),
+    people: mine > 0 ? [list[mine] as (typeof list)[number], ...list.slice(0, mine)] : list,
+    ...(localOn() && itemsIn(mode) ? { item: localItem() } : {}),
+    code: roomCode,
+    qr: joinQr,
+    url: `${location.host}/hang-on/pad`,
+    audience: audienceNow().length,
+    ...(socketDown ? { offline: true } : {}),
+    ...(resetting || !link ? { busy: true } : {}),
+    ...(rotation.on ? { turned: true } : {}),
+    ...(touchHost || phoneMode ? {} : { keyboard }),
+  };
+}
 
-function renderLatency(): void {
-  const box = $('lat');
-  for (const row of [...box.querySelectorAll('.row')]) row.remove();
-  for (const p of link?.peers.values() ?? []) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    const dot = document.createElement('span');
-    dot.className = 'dot';
-    dot.style.background = PLAYER_COLORS[p.color] ?? '#fff';
-    const nm = document.createElement('span');
-    nm.className = 'name';
-    nm.textContent = p.name;
-    const ms = document.createElement('span');
-    const rtt = p.rtt.median();
-    ms.className = `ms ${rtt === null ? '' : rttLevel(rtt)}`;
-    ms.textContent = rtt === null ? '—' : `${rtt.toFixed(0)} ms`;
-    const tag = document.createElement('span');
-    if (!p.connected) {
-      tag.className = 'tag off';
-      tag.textContent = tr('掉线', 'Offline');
-    } else if (p.direct) {
-      tag.className = 'tag';
-      tag.textContent = tr('直连', 'Direct');
-    } else if (p.relayed) {
-      tag.className = 'tag relay';
-      tag.textContent = tr('绕路中', 'Relayed');
-    } else {
-      tag.className = 'tag';
-      tag.textContent = tr('连接中', 'Connecting');
-    }
-    row.append(dot, nm, ms, tag);
-    box.append(row);
-  }
-  // 没人连进来时只剩一行标题，大厅里看着像落下的字
-  (box.querySelector('.title') as HTMLElement).hidden = !box.querySelector('.row');
+// ---------- 大厅里的场景：大家站在这一关的起点上，自己会动，拖一下就伸手 ----------
+/** 手指在屏幕上的位置（这台设备上玩的人往那儿伸手），放开了是 null。 */
+let reachAt: { x: number; y: number } | null = null;
+function reachInput(i: number): PadInput | null {
+  const p = sim.players[i];
+  if (!reachAt || !p) return null;
+  const [x, y] = localPoint(reachAt.x, reachAt.y);
+  const at = stage.toScreen(p.body);
+  const dx = x - at.x;
+  const dy = y - at.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return { ax: dx / Math.max(len, 60), ay: dy / Math.max(len, 60), gl: false, gr: false };
 }
-setInterval(renderLatency, 500);
+/** 大厅里也跑物理：胳膊会甩、人站得稳稳的。钟一直按在 0，会动的机关、涨水、卷屏都不走，站多久都没事。 */
+function lobbyStep(dt: number, now: number): void {
+  if (!renderOn || resetting) return;
+  acc = Math.min(acc + dt, 0.1);
+  if (acc < DT) return;
+  const me = localIndex();
+  const t = now / 1000;
+  sim.players.forEach((_, i) => {
+    const peer = i === me ? undefined : link?.peers.get(seatOrder[i] ?? '');
+    const theirs = peer?.connected && peer.input && Math.hypot(peer.input.ax, peer.input.ay) > 0.1 ? { ax: peer.input.ax, ay: peer.input.ay, gl: false, gr: false } : null;
+    sim.setInput(i, (i === me ? reachInput(i) : theirs) ?? (stage.reduced ? { ax: 0, ay: 0, gl: false, gr: false } : idleInput(i, t)));
+  });
+  while (acc >= DT) {
+    sim.step(DT);
+    sim.time = 0;
+    stage.handleEvents(sim, sim.events);
+    acc -= DT;
+  }
+}
 
 // ---------- 语言 ----------
 function renderAll(): void {
-  renderButtons();
   renderNote();
-  renderModes();
-  renderLevel();
   renderLobby();
-  renderLatency();
   if (lastFatal) $('fatalLine').textContent = fatalLine(lastFatal);
-  if (phase === 'results') showResults();
   if (phase === 'countdown') $('countLevel').textContent = countLabel();
   if (replay) $('replayBadge').textContent = replayLabel(replay.clip);
   renderCrowd();
   voteShown = '';
-  renderSlowBtn();
-  renderAssistBtn();
   syncPlayers();
 }
 onLang(renderAll);
-renderButtons();
 renderNote();
-renderModes();
-renderLevel();
+syncMusic();
 
 // ---------- 键盘（一个人试手感用）----------
 const keys = new Set<string>();
@@ -2183,6 +1744,8 @@ addEventListener('keydown', (e) => {
     if (em) emoteFrom(localIndex(), em.id);
   }
   if (e.code === 'KeyP' && !e.repeat && !typing && localOn()) fartFrom(localIndex());
+  if (e.code === 'Escape' && !e.repeat && !e.defaultPrevented) openMenu();
+  if (e.code === 'Enter' && !e.repeat && phase === 'lobby' && !sheetOpen() && !(e.target instanceof HTMLButtonElement)) startGame();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -2202,12 +1765,7 @@ function keyboardInput(): PadInput {
 
 // ---------- 手机局：房主的触屏手柄、全屏、不睡 ----------
 const touch = bindControls($('touch'));
-let summonTap = false;
 let touchItemFrames = 0;
-const touchSummon = $<HTMLButtonElement>('touchSummon');
-touchSummon.addEventListener('click', () => {
-  summonTap = true;
-});
 function touchInput(): PadInput {
   const input: PadInput = { ax: touch.aim.x, ay: touch.aim.y, gl: touch.grab.l, gr: touch.grab.r };
   // 键盘也能玩（调试、接了键盘的平板）
@@ -2218,8 +1776,7 @@ function touchInput(): PadInput {
   }
   input.gl ||= kb.gl;
   input.gr ||= kb.gr;
-  if (summonTap || kb.act === 'summon') input.act = 'summon';
-  summonTap = false;
+  if (touch.takeSummon() || kb.act === 'summon') input.act = 'summon';
   // 道具键：按下去连发几帧（和手柄一样）
   if (touch.takeItem() || kb.act === 'item') touchItemFrames = 12;
   if (touchItemFrames > 0) {
@@ -2233,13 +1790,8 @@ function localInput(): PadInput {
 }
 
 async function phoneScreen(): Promise<void> {
-  try {
-    if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
-    const so = screen.orientation as ScreenOrientation & { lock?(o: string): Promise<void> };
-    await so.lock?.('landscape');
-  } catch {
-    // iPhone 的 Safari 不给全屏，锁不了方向就提示横过来
-  }
+  // iPhone 的 Safari 不给全屏，锁不了方向就提示横过来
+  await enterFullscreen();
   void keepAwake();
 }
 let wakeAsked = false;
@@ -2262,7 +1814,6 @@ const DT = CFG.step;
 let last = performance.now();
 let acc = 0;
 let statusAt = 0;
-addEventListener('resize', () => stage.resize());
 
 function feedInputs(): void {
   seatOrder.forEach((id, i) => {
@@ -2282,26 +1833,39 @@ function teamDead(i: number): number {
   if (m === 'last' || m === 'gold' || (m === 'race' && !sim.rules.teams)) return 0;
   return sim.players.filter((q, j) => j !== i && q.dead && !q.done && (m !== 'race' || teamOf(j) === teamOf(i))).length;
 }
-function sendStatus(): void {
-  if (phoneMode) {
-    // 房主的「召唤」键：有队友摔下去还没回来才亮；没有队友可拉的玩法不出
-    const me = localIndex();
-    touchSummon.hidden = sim.rules.mode === 'last' || sim.rules.mode === 'gold' || (sim.rules.mode === 'race' && !sim.rules.teams);
-    touchSummon.disabled = !(phase === 'playing' && teamDead(me) > 0);
-    // 房主的道具键：这个玩法有道具才出
-    const p = sim.players[me];
-    const use = $<HTMLButtonElement>('touchItem');
-    use.hidden = !sim.itemsOn || !p;
-    if (p && sim.itemsOn) {
-      const ready = sim.itemReady(me);
-      use.style.setProperty('--ready', String(ready));
-      use.disabled = phase !== 'playing' || ready < 1 || !!p.itemOn;
-      use.classList.toggle('on', !!p.itemOn);
-      $('touchItemIcon').textContent = ITEM_ICON[localItem()];
-      $('touchItemName').textContent = itemName(localItem());
-      use.setAttribute('aria-label', tr(`用道具：${itemName(localItem())}`, `Use item: ${itemName(localItem())}`));
-    }
+/** 手柄上两只手套要的（3.0）：前面有没有能抓的、还剩几成力气（没累就不写）。 */
+function padHands(i: number): Pick<PadStatus, 'can' | 'power'> {
+  const p = sim.players[i];
+  if (!p || p.dead) return {};
+  const hs = handStates(p, sim.leads[i], sim.rules.mode === 'last');
+  return { can: [hs[0].can, hs[1].can], ...(hs.some((h) => h.power !== undefined) ? { power: [r2(hs[0].power ?? 1), r2(hs[1].power ?? 1)] } : {}) };
+}
+const r2 = (v: number): number => Math.round(v * 100) / 100;
+/** 房主自己手指底下的键：每帧跟着局面换样子。 */
+function showThumb(): void {
+  const me = localIndex();
+  const p = sim.players[me];
+  if (!p) return;
+  const id = localItem();
+  thumb.set({
+    hands: handStates(p, sim.leads[me], sim.rules.mode === 'last'),
+    ...(sim.itemsOn ? { item: { id, ready: sim.itemReady(me), on: !!p.itemOn, can: phase === 'playing' && sim.itemReady(me) >= 1 && !p.itemOn && !p.dead } } : {}),
+    summon: phase === 'playing' && !p.dead && teamDead(me) > 0,
+  });
+}
+/** 顶上那一条。 */
+function showHud(): void {
+  const on = phase === 'countdown' || phase === 'playing';
+  if (!on) {
+    hud.set({ show: false });
+    return;
   }
+  hud.set({
+    ...hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, name }),
+    ...(phoneMode ? {} : { code: link?.code ?? '', crowd: audienceNow().length }),
+  });
+}
+function sendStatus(): void {
   if (!link) return;
   seatOrder.forEach((id, i) => {
     const p = sim.players[i];
@@ -2312,6 +1876,7 @@ function sendStatus(): void {
     link!.status(id, {
       color: peer.color,
       hands: [!!p.arms[0].grip, !!p.arms[1].grip],
+      ...padHands(i),
       deaths: p.deaths,
       rttMs: peer.rtt.median(),
       phase,
@@ -2341,7 +1906,6 @@ function onEvents(): void {
       // 红包雨（11-26）：接到的都放进扭蛋机
       gacha = { ...gacha, bonus: (gacha.bonus ?? 0) + sim.rain.caught.reduce((s, n) => s + n, 0) };
       saveGacha(gacha);
-      renderGachaBtn();
     }
     if (ev.type === 'win') {
       music.win();
@@ -2434,6 +1998,28 @@ function canStart(): boolean {
   return n >= minPlayers(side, mode) && n <= maxPlayers(side) && !resetting && sim.layoutFor === n && sim.level.id === level.id && listNow().includes(level) && !!link?.socketOpen;
 }
 
+/** 3.0 的大厅多发的：这一串里的每一关、大厅里有谁、每日一关、节日关、自制关。 */
+const dailyMenu = (): NonNullable<Menu['daily']> => ({ on: dailyOn, day: today, id: daily.id, world: daily.world ?? 'table', name: daily.name ?? { zh: daily.id, en: daily.id } });
+function lobbyMenu(): Pick<Menu, 'list' | 'people' | 'daily' | 'fest' | 'custom'> {
+  const named = (l: Level): { zh: string; en: string } => l.name ?? { zh: l.id, en: l.id };
+  const starred = mode === 'climb' || mode === 'team';
+  const fl = festLevel(fest);
+  return {
+    list: listNow().map((l) => ({
+      id: l.id,
+      name: named(l),
+      world: l.world ?? 'table',
+      ...(starred && !isCustom(l) ? { stars: starLine(starsOf(l.id), goalTargets(l, Math.max(1, playerCount())).map((g) => g.key)) } : {}),
+      ...(l.long ? { long: true } : {}),
+      ...(l.fest ? { fest: l.fest } : {}),
+    })),
+    people: peopleNow(),
+    daily: dailyMenu(),
+    ...(fl && fest ? { fest: { on: level.id === fl.id && !dailyOn && !customOn, id: fest, name: named(fl) } } : {}),
+    ...(custom ? { custom: { on: customOn, name: named(custom) } } : {}),
+  };
+}
+
 function menuFor(): Menu {
   const list = listNow();
   return {
@@ -2460,11 +2046,12 @@ function menuFor(): Menu {
     canStart: canStart(),
     hasNext: hasNext(),
     ...(phase === 'results'
-      ? { results: fullResults(), names: sim.players.map((p, i) => ({ name: name(i), color: p.color })), ...(level.par ? { par: level.par.seconds } : {}) }
+      ? { results: fullResults(), names: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(seatOrder[i] ? { seat: seatOrder[i] } : {}) })), ...(dailyOn ? { daily: dailyMenu() } : {}), ...(level.par ? { par: level.par.seconds } : {}) }
       : {}),
     gacha: { coins: coins(gacha, envelopeTotal()), price: GACHA_PRICE, got: gacha.got, left: leftToWin(gacha) },
     ...(mode === 'climb' || mode === 'team' ? { escort: escortOn } : {}),
     slow: slowMode,
+    ...(phase === 'lobby' ? lobbyMenu() : {}),
     ...(rainReady() ? { rain: true } : {}),
     // 精彩回放在电视上放（手机局里只有房主的手机放，别的手机不出这个键）
     ...(phase === 'results' && !phoneMode && highlights.best ? { replay: { zh: highlights.best.moment.zh, en: highlights.best.moment.en } } : {}),
@@ -2486,9 +2073,7 @@ function runCmd(c: PadCmd): void {
       break;
     case 'next':
       if (phase !== 'results' || !hasNext()) return;
-      if (mode === 'rain') endRain();
-      goNext();
-      link?.act({ type: 'START' });
+      playNext();
       break;
     case 'rain':
       startRain();
@@ -2504,6 +2089,28 @@ function runCmd(c: PadCmd): void {
       if (phase !== 'lobby' || (c.d !== 1 && c.d !== -1)) return;
       sfx.tick();
       pickLevel(levelIndex + c.d);
+      break;
+    case 'pick': {
+      const at = listNow().findIndex((l) => l.id === c.id);
+      if (phase !== 'lobby' || at < 0) return;
+      sfx.tick();
+      pickLevel(at);
+      break;
+    }
+    case 'daily':
+      if (phase !== 'lobby') return;
+      sfx.tick();
+      startDaily();
+      break;
+    case 'fest':
+      if (phase !== 'lobby') return;
+      sfx.tick();
+      playFest();
+      break;
+    case 'custom':
+      if (phase !== 'lobby') return;
+      sfx.tick();
+      startCustom();
       break;
     case 'mode':
       if (phase !== 'lobby' || !modesNow().includes(c.mode)) return;
@@ -2531,10 +2138,10 @@ function runCmd(c: PadCmd): void {
       setHoliday();
       break;
     case 'gacha':
-      // 红包扭蛋机（11-25）：手柄上按了扭一个，在电视上扭给大家看
+      // 红包扭蛋机（11-25）：手柄上按了扭一个，在电视上扭给大家看；手机局里在按的那部手机上转，房主的屏幕不动
       if (phase !== 'lobby') return;
-      openGacha();
-      gachaPull();
+      if (phoneMode) gachaPull();
+      else front.spin();
       break;
     case 'teams':
       if (phase !== 'lobby') return;
@@ -2560,7 +2167,8 @@ function runCmd(c: PadCmd): void {
 
 function sendMenus(now: number): void {
   if (!link) return;
-  if (!menuDirty && now - menuAt < CAST_MS) return;
+  // 大厅的菜单带着整张关卡表：没变就五秒补一次
+  if (!menuDirty && now - menuAt < (phase === 'lobby' ? 5000 : CAST_MS)) return;
   menuDirty = false;
   menuAt = now;
   const m = menuFor();
@@ -2583,7 +2191,7 @@ function broadcast(now: number): void {
     // 直连每 50 ms 一张；绕路走房间，100 ms 一张
     if (now - (snapAt.get(p.seat) ?? 0) < (p.direct ? SNAP_MS : SNAP_RELAY_MS)) continue;
     snapAt.set(p.seat, now);
-    link.snap(p.seat, encodeSnap(sim, snapSeq++, ev));
+    link.snap(p.seat, encodeSnap(sim, snapSeq++, ev, seatOrder.indexOf(p.seat)));
     sent = true;
   }
   if (sent) recent.sent();
@@ -2596,7 +2204,6 @@ function heard(events: readonly SimEvent[]): readonly SimEvent[] {
   return events.filter((e) => heardBy(e, me));
 }
 
-let soundWasReady = false;
 /**
  * 一帧出了错也接着画下一帧：不接的话画面就停在那儿（手机局里看着像闪退）。错误只往控制台记前几次。
  */
@@ -2610,13 +2217,23 @@ function frame(now: number): void {
     reportError(e);
   }
   requestAnimationFrame(frame);
+  bootDone();
+}
+/** 第一帧画出来了：打开时的那一页收掉。 */
+let booted = false;
+function bootDone(): void {
+  if (booted) return;
+  booted = true;
+  const boot = document.getElementById('boot');
+  boot?.classList.add('gone');
+  setTimeout(() => boot?.remove(), 400);
 }
 
 function frameBody(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   feedInputs();
-  if (phase === 'playing') {
+  if (phase === 'playing' && !paused() && !resetting) {
     // 观众投的慢动作（11-26）、大厅里开的「慢一点」（长辈小孩模式）：大屏自己放慢
     acc += dt * stage.timeScale * (now < slowUntil ? SLOW_SCALE : 1) * (slowMode ? SLOW_MODE : 1);
     while (acc >= DT) {
@@ -2631,14 +2248,10 @@ function frameBody(now: number): void {
     }
     // 背景音乐跟着局面紧张起来（有人一只手挂在深坑上、贴着要命的东西、在往下掉、快到了）
     music.intensity = tension.update(rawIntensity(moodOf(sim, { timeTarget })), dt);
-  } else {
-    acc = 0;
-  }
-  // 电视那边还没点过页面：声音键说点一下才有声音（浏览器的规矩）
-  if (sfx.ready !== soundWasReady) {
-    soundWasReady = sfx.ready;
-    renderButtons();
-  }
+  } else if (phase === 'lobby') lobbyStep(dt, now);
+  else acc = 0;
+  if (homeDirty || (phase === 'lobby' && now - homeAt > 1000)) showHome();
+  stage.home = phase === 'lobby' ? front.scene() : null;
   broadcast(now);
   crowdTick(now);
   crowdSend(now);
@@ -2647,22 +2260,9 @@ function frameBody(now: number): void {
     stage.updateCamera(sim, dt);
     stage.draw(sim, dt);
   }
-  $('clock').textContent = sim.time.toFixed(1);
   trayHint(now);
-  $('deaths').textContent = String(sim.players.reduce((s, p) => s + p.deaths, 0));
-  $('alive').textContent = String(sim.players.filter((p) => !p.dead).length);
-  // 抢金元宝（A9d）：第几局、比分
-  if (mode === 'gold' && phase === 'playing') {
-    renderGoldScore($('goldScore'), goldRound, goldWins(), name, (i) => sim.players[i]?.color ?? '#fff');
-  }
-  // 红包雨（11-26）：还剩几秒、每个人接到几个
-  if (mode === 'rain' && phase === 'playing' && sim.rain) {
-    renderGoldScore($('goldScore'), 0, sim.rain.caught.slice(0, sim.players.length), name, (i) => sim.players[i]?.color ?? '#fff', tr(`🧧 还剩 ${Math.ceil(sim.rain.left)} 秒`, `🧧 ${Math.ceil(sim.rain.left)} s left`));
-  }
-  // 红包（A9b）：这一局拿到几个了
-  const envN = sim.envelopes.length;
-  $('envChip').hidden = !envN || (phase !== 'playing' && phase !== 'countdown');
-  if (envN) $('envs').textContent = `${sim.envelopes.filter((e) => e.got).length}/${envN}`;
+  showHud();
+  if (phoneMode) showThumb();
   if (now - statusAt >= STATUS_MS) {
     statusAt = now;
     sendStatus();
@@ -2698,6 +2298,7 @@ requestAnimationFrame(frame);
   },
   peers: (): PadPeer[] => [...(link?.peers.values() ?? [])],
   pickLevel,
+  openMenu,
   setMode,
   setTeams,
   get mode() {
@@ -2711,6 +2312,9 @@ requestAnimationFrame(frame);
   },
   setSide,
   setTier,
+  setKeyboard: toggleKeyboard,
+  /** 大厅现在的样子（检查脚本、单元测试看）。 */
+  home: homeModel,
   music,
   tension,
   get side() {

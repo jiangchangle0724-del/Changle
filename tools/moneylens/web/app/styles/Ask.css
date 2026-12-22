@@ -71,54 +71,94 @@
 .ask-sheet .field input,
 .ask-sheet .field input:focus { padding-inline: var(--space-3) var(--space-1); box-shadow: none; }
 .ask-sheet .field button { border-radius: var(--r-field); }
-.ask-sheet [role="status"]:empty { display: none; }
-.ask-answer {
-  display: grid;
-  gap: var(--space-3);
-  grid-template-columns: minmax(0, 1fr);
-  animation: arrive var(--dur-enter) var(--ease-out);
+.ask-sheet h2:focus { outline: none; }
+.ask-lost { color: var(--color-text-2); }
+.ask-which { display: grid; gap: var(--space-3); }
+
+/* ---------- an answer (Answer.tsx): the home's own month card, with the question said back over its figure ---------- */
+.ask-answer { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+.ask-card { padding-top: var(--space-4); }
+.ask-card > .month-name { line-height: 1.4; overflow-wrap: anywhere; }
+.ask-card > .wallet-amount { margin-top: var(--space-1); }
+.ask-card.is-up > .wallet-amount { color: var(--danger-ink); }
+.ask-card.is-down > .wallet-amount { color: var(--success-ink); }
+/* (a name, a month or a day for a figure: a shop's name can be long) */
+.ask-word { margin-top: var(--space-1); font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1.25; overflow-wrap: anywhere; }
+.ask-card > .month-story { margin-top: var(--space-1); }
+.ask-card .month-story .month-story { margin-top: 0; }
+.ask-card > .month-story strong { color: var(--color-text); }
+.ask-card > .month-story .is-up { color: var(--danger-ink); }
+.ask-card > .month-story .is-down { color: var(--success-ink); }
+.ask-picture { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); margin-top: var(--space-4); }
+.ask-go { justify-content: center; gap: var(--space-1); margin-top: var(--space-4); }
+.ask-go .chevron { color: inherit; }
+
+/* months to choose between, each with a column of its own under the finger */
+.ask-read { color: var(--color-text-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.ask-read strong { color: var(--color-text); }
+.ask-plot { position: relative; padding-bottom: var(--space-8); }
+.ask-plot svg { display: block; width: 100%; height: calc(var(--space-12) * 2); overflow: visible; }
+.ask-plot path { fill: currentColor; }
+.ask-ink { color: var(--cobalt); }
+.ask-mean { stroke: var(--color-text-2); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+
+/* two or three amounts against one another */
+.ask-sides { display: grid; gap: var(--space-3); list-style: none; }
+.ask-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-1) var(--space-3); font-variant-numeric: tabular-nums; }
+.ask-side svg { grid-column: 1 / -1; display: block; width: 100%; height: var(--space-3); border-radius: var(--r-pill); }
+.ask-side .ask-fill { fill: currentColor; color: var(--cobalt); }
+.ask-then .ask-fill { color: color-mix(in oklab, var(--cobalt) 34%, var(--color-paper)); }
+.ask-then > span, .ask-then > strong { color: var(--color-text-2); }
+.ask-in .ask-fill { color: var(--success-ink); }
+
+/* the balance from today to a day ahead */
+.ask-course { display: grid; gap: var(--space-1); }
+.ask-course > div { height: calc(var(--space-12) * 1.75); }
+.ask-course svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ask-course-top { stop-color: var(--cobalt); stop-opacity: 0.16; }
+.ask-course-end { stop-color: var(--cobalt); stop-opacity: 0; }
+.ask-course-line { fill: none; stroke: var(--cobalt); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.5 6.5; }
+.ask-course-zero { stroke: var(--color-warning); stroke-width: 1; stroke-dasharray: 4 4; }
+.ask-course-dot { fill: var(--cobalt); stroke: var(--color-paper); stroke-width: 2.5; }
+.ask-course-dot.is-short { fill: var(--danger-ink); }
+.ask-course-days { display: flex; justify-content: space-between; color: var(--color-text-2); font-size: var(--text-xs); font-weight: 600; }
+.ask-picture .ahead-name small { display: block; color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; }
+
+/* rows: an account, a budget, a goal, a charge that keeps coming, what moved */
+.ask-rows { list-style: none; container-type: inline-size; }
+.ask-rows > li + li { border-top: 1px solid var(--color-line-soft); }
+.ask-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding-block: var(--space-2); text-align: start; font-variant-numeric: tabular-nums; }
+.ask-row > .chevron { margin-inline-start: calc(var(--space-2) * -1); }
+.ask-row-words { display: grid; flex: 1; gap: calc(var(--space-1) / 2); min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.ask-row-words small { color: var(--color-text-2); font-size: var(--text-xs); }
+.ask-row-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); }
+.ask-row-more { justify-content: center; color: var(--color-accent); font-weight: 700; }
+.ask-row .dial { flex: none; }
+.ask-account { flex: none; width: var(--space-8); height: calc(var(--space-1) * 5); border-radius: var(--r-tiny); background: linear-gradient(135deg, color-mix(in oklab, var(--card) 80%, var(--color-paper)), var(--card)); }
+/* (with much larger letters an amount goes under the name, on a line of its own) */
+@container (max-width: 14rem) {
+  .ask-row { flex-wrap: wrap; row-gap: 0; }
+  .ask-row > strong { flex-basis: 100%; order: 1; text-align: end; }
 }
+.ask-owed, .ask-up { color: var(--danger-ink); }
+.ask-down { color: var(--success-ink); }
+.ask-moved svg { display: block; width: 100%; height: calc(var(--space-1) * 1.25); }
+.ask-moved rect { fill: currentColor; }
+.ask-answer .left-cost { color: var(--gel-coral); }
+
+/* ---------- what to ask after it, and what it was narrowed to ---------- */
+.ask-next { display: grid; gap: var(--space-3); }
+.ask-next .chip { max-width: 100%; height: auto; padding-block: var(--space-2); text-align: start; white-space: normal; animation: ask-come var(--dur-enter) var(--ease-out) backwards; }
+.ask-next .chip:nth-child(2) { animation-delay: calc(var(--dur-exit) * 0.4); }
+.ask-next .chip:nth-child(3) { animation-delay: calc(var(--dur-exit) * 0.8); }
+@keyframes ask-come { from { opacity: 0; transform: translateY(var(--space-2)); } }
 .ask-chips .chip {
-  max-width: 100%;
   padding-inline: var(--space-3);
-  text-align: start;
   color: var(--color-accent);
   background: color-mix(in oklab, var(--color-accent) 9%, var(--color-sheet));
   box-shadow: none;
 }
-.ask-sheet [role="status"] > p + .chips { margin-top: var(--space-3); }
 .ask-chips span { font-size: var(--text-lg); }
-.ask-sentence { font-size: var(--text-md); color: var(--color-text-2); }
-.ask-sentence strong {
-  display: block;
-  font-size: var(--text-3xl);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
-  line-height: var(--leading-tight);
-  color: var(--color-text);
-  margin-bottom: var(--space-1);
-}
-.ask-sentence small {
-  font-size: var(--text-sm);
-  color: var(--color-text-2);
-  letter-spacing: normal;
-}
-.ask-bars { display: grid; gap: var(--space-2); list-style: none; }
-.ask-bars li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-.ask-bars svg {
-  grid-column: 1 / -1;
-  width: 100%;
-  height: var(--space-2);
-  border-radius: var(--r-pill);
-  fill: var(--color-accent);
-}
 .ask-recent .link-btn { min-height: var(--tap-crowded); }
 .ask-suggestions .sub { margin-block: var(--space-1) var(--space-3); }
 .ask-questions {
@@ -133,18 +173,18 @@
   display: flex;
   min-height: var(--tap-crowded);
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
   width: 100%;
   text-align: start;
-  line-height: var(--leading);
+  line-height: 1.4;
   padding-block: var(--space-2);
 }
-.ask-questions .glyph { width: var(--text-lg); height: var(--text-lg); color: var(--color-accent); }
+.ask-questions span:not(.swatch) { flex: 1; min-width: 0; }
+.ask-questions button > .glyph { width: var(--text-lg); height: var(--text-lg); color: var(--color-accent); }
 @media (min-width: 900px) {
   .ask-sheet { margin: auto; border-radius: var(--r-sheet); }
   .ask-sheet .sheet-handle { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ask-answer { animation: none; }
+  .ask-next .chip { animation: none; }
 }

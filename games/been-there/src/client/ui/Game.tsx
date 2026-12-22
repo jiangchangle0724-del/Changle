@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BOARD, CITY_AT, type GameEvent } from "../../engine";
+import { BOARD, CITY_AT, groupAt } from "../../engine";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { Stamp } from "../art/stamps";
 import { BUZZ, buzz } from "../controls";
@@ -8,22 +8,31 @@ import { sfx } from "../sound";
 import { getState, send, serverNow } from "../store";
 import { Assets } from "./Assets";
 import { Board, moodOf, reducedMotion, thisGame } from "./Board";
-import { Btn, Countdown, Money, SeatChip, Sheet, TeamChip, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
-import { Decision, pendingSummary } from "./Decision";
+import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, TeamFace, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
+import { Decision, isBare } from "./Decision";
+import { useSheetDrag } from "./drag";
 import { feedText } from "./feedText";
+import { PhoneFinale } from "./Finale";
 import { ForfeitHold } from "./Forfeit";
 import { FullscreenButton, FullscreenGuide } from "./Fullscreen";
-import { CardFace, Cash, MoneyFx, MiniDice, RollMoment, cardThisTurn, rollBefore, useFresh } from "./Moments";
+import { useHeld, useRerenderAt } from "./held";
+import { useSide } from "./floats";
+import { Dock, FaceRing, InForce, Rivals, Wallet, wayTo, type Panel } from "./Hud";
+import { ChevronIcon } from "./icons";
+import { CardFace, MoneyFx, RollMoment, cardThisTurn, useFresh } from "./Moments";
 import { Police, doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
 import { DealCall } from "./Deal";
 import { NewsBanner } from "./News";
 import { ArrivalLocal, LocalSong, NowPlaying } from "./Local";
 import { ArrivalFrame } from "./Photo";
-import { moveInPlay, planMove, rideEnd, rideLand, rideMode, rideReady, rideUrgent, useRide, type RidePlan } from "./ridePlan";
+import { moveInPlay, planMove, rideEnd, rideMode, rideReady, rideUrgent, useRide, type RidePlan } from "./ridePlan";
 import { SettingsSheet } from "./Settings";
+import { spot } from "./spot";
+import { Tip, useTip } from "./Tip";
 import { Touchdown } from "./Touchdown";
-import { Trade } from "./Trade";
+import { Trade, type DealWith } from "./Trade";
+import { Deeds } from "./Deeds";
 import { QuizPop, TriviaCard } from "./Trivia";
 import { IdleNote, useIdleWarn } from "./TurnClock";
 import { useWakeLock } from "../wake";
@@ -32,116 +41,128 @@ import { SambaLesson, useDanceClock } from "./Samba";
 import { ReactBubbles, ReactButton } from "./Reactions";
 import { WorldBanner, WorldCard } from "./World";
 
-type Panel = "mine" | "trade" | "log";
-/** The parts of the play window, top to bottom: what there is to answer always first (Game). */
-type Part = "arrival" | "card" | "decision" | "news" | "world" | "trivia";
-const PARTS: Part[] = ["decision", "arrival", "card", "world", "news", "trivia"];
+/** The parts of the card that comes up with a question, top to bottom: what there is to answer first. */
+type Part = "card" | "decision" | "trivia";
+const PARTS: Part[] = ["decision", "card", "trivia"];
+
+/** The team this phone is playing for right now. A phone handed round plays for several: the one with
+ * something to answer, or whose turn it is, or the last one that was. */
+function useMySeat(v: RoomView): number | undefined {
+  const g = v.game!;
+  const mine = v.you.seats;
+  const was = useRef(mine[0]);
+  const now =
+    mine.length < 2
+      ? mine[0]
+      : (mine.find((x) => g.mustAct.includes(x)) ?? (mine.includes(g.s.turn) ? g.s.turn : mine.includes(was.current) ? was.current : mine[0]));
+  was.current = now;
+  return now;
+}
 
 /**
- * A player's screen. The board is always there; what the team has to do comes up over it in a
- * window (the play window), and their cities, trades and the log open as sheets from the bar at the
- * bottom. Held sideways, the board fills the left of the screen and the window the right. A screen
- * wide enough for everything (a laptop) shows it all side by side.
+ * A player's screen. The table is the whole of it. Over it float the teams (ui/Hud.tsx: this team's
+ * money first), the bar at the bottom, and, when there's something to answer, one card at the bottom (on
+ * a screen wider than tall, at the right). A throw or the end of a turn is no card at all, only the big
+ * round button in the middle of the bar. The team's cities, the trades and the log are sheets.
  */
 export function Game({ v }: { v: RoomView }) {
   const g = v.game!;
   const s = g.s;
+  const side = useSide();
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [rival, setRival] = useState<number | null>(null);
+  const [dealWith, setDealWith] = useState<DealWith | null>(null);
   const [menu, setMenu] = useState(false);
+  const [place, setPlace] = useState(false);
   const [fsGuide, setFsGuide] = useState(false);
-  const mySeat = v.you.seats[0];
-  const me = mySeat !== undefined ? s.ps[mySeat] : null;
+  const mySeat = useMySeat(v);
   const myMove =
     v.you.seats.some((x) => g.mustAct.includes(x)) ||
     (!!g.auction && v.you.seats.length > 0) ||
     (!!g.quiz && v.you.seats.includes(g.quiz.visitor));
-  // Something for this phone to answer in the play window: its move. (The waiting teams' quiz pops up
-  // at the top of the screen by itself, QuizPop.)
-  const needs = myMove;
+  // Something for this phone to answer: its move; for someone watching, the bet. (The waiting teams'
+  // quiz pops up by itself, QuizPop.)
+  const betting = mySeat === undefined && !!g.bets?.open;
+  const needs = myMove || betting;
   const incoming = g.trades.filter((o) => v.you.seats.includes(o.to)).length;
-  // The team's own move plays on the board (ridePlan.ts): first-person, or flat. The decision window
-  // and the money that changed hands come back with the stamp (sooner when the ride is skipped).
+  // The team's own move plays on the board (ridePlan.ts): first-person, or flat. The question and the
+  // money that changed hands come back with the stamp (sooner when the ride is skipped).
   const { plan: ride, done: rideDone } = useRide(v);
   const [readyKey, setReadyKey] = useState(0);
   const ready = !ride || readyKey === ride.key;
   const readyAt = ready ? 0 : rideReady(ride);
   useRerenderAt(readyAt);
   const riding = !!ride && !ready && serverNow() < readyAt;
-  // (the arrival card, a poster, is drawn once the stamp is down: drawing it at the throw would hold
-  // up the dice; the window it's in is put away until then anyway)
-  const arriveAt = riding ? rideLand(ride) + 150 : 0;
-  useRerenderAt(arriveAt);
-  // Money changes hands with the decision window: this team's own ride's (sooner when it's skipped),
-  // or with another team's, as its token lands here in step with the big screen.
+  // Money changes hands with the question: this team's own ride's (sooner when it's skipped), or with
+  // another team's, as its token lands here in step with the big screen.
   const playing = moveInPlay(v);
   const holdUntil = riding ? readyAt : playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0;
-  const myCash = useHeld(me?.cash ?? 0, holdUntil);
   const cashShown = useHeld(
     v.you.seats.reduce((a, x) => a + (s.ps[x]?.cash ?? 0), 0),
     holdUntil,
   );
   usePhoneSounds(v, myMove, cashShown, ride);
   useWakeLock(true);
-  const myTeam = mySeat !== undefined ? teamOf(v, mySeat) : undefined;
-  const wide = useWide();
-  const play = usePlayWindow(needs, mySeat === undefined);
-  // (on a ride the window steps aside, and comes back with whatever there is to answer: at once if
-  // it's on a clock, while the ride gives way)
+  // The card comes up with each question, and goes with the answer. Put away to look at the table, it
+  // stays away until it's asked for, or the next question.
+  const askKey = myMove ? `d${g.decision}` : betting ? "bet" : "";
+  const [away, setAway] = useState("");
+  const asked = askKey !== "" && away !== askKey;
+  // (on a ride it steps aside, and comes back with whatever there is to answer: at once if it's on a
+  // clock, while the ride gives way)
   const urgent = rideUrgent(v, ride);
-  const open = wide || (play.open && (!riding || urgent));
+  const open = asked && (!riding || urgent);
+  // (only the big round button: no card over the table)
+  const bare = open && isBare(v);
+  // (the sheets leave the board to be seen above them, or beside them: ui/common.tsx Sheet)
+  const sheetUp = panel !== null || rival !== null || place;
+  // (a new player's tips, one at a time, while nothing else is up)
+  const quiet = riding || !!ride || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
+  const [tip, hideTip] = useTip(s, mySeat, quiet);
+  const card = useRef<HTMLElement>(null);
+  useSheetDrag(card, () => setAway(askKey), open && !bare && !side);
   // Rio: the dancing team's phone shows the lesson full screen while it dances.
   const dance = useDanceClock(v);
   const dancingHere = !!dance && !dance.over && v.you.seats.includes(dance.seat);
-  const toggle = (x: Panel) => setPanel((cur) => (cur === x ? null : x));
-  // (Mine and the trades rise over the bottom of a phone only, the board above them: ui/common.tsx Sheet)
-  const halfUp = !wide && (panel === "mine" || panel === "trade");
-  // What this phone has to answer is always first in the window, above the arrival card, the turn's
-  // card and the news: on a phone the window is short (held sideways, very), and a buy button under a
-  // poster is one nobody finds. The order never changes: it used to put the question first only when it
-  // was this team's, and moving it up as one came, Preact now and then left it under the news (11-28,
-  // 「旅行快讯应该在摇骰子的下面」). Each part is keyed, so it keeps its state (a half-made bid, a chosen
-  // option). (The quiz here is only the card for a phone it isn't for, to read: the one to answer pops
-  // up, QuizPop.)
-  const parts: Record<Part, preact.JSX.Element> = {
-    arrival: <Arrival key="arrival" v={v} after={arriveAt} />,
+  const show = (x: Panel | null) => {
+    setPanel(x);
+    setRival(null);
+  };
+  const toggle = (x: Panel) => show(panel === x ? null : x);
+  /** The trades, opened on this city: whoever has it is asked for it. */
+  const askFor = (at: number) => {
+    setDealWith({ seat: s.deeds[at]!.owner, want: at, key: (dealWith?.key ?? 0) + 1 });
+    show("trade");
+  };
+  // What this phone has to answer is always first on the card. Each part is keyed, so it keeps its state (a half-made bid, a chosen option). (The quiz here
+  // is only the card for a phone it isn't for, to read: the one to answer pops up, QuizPop.)
+  const parts: Record<Part, preact.JSX.Element | null> = {
     card: <TurnCard key="card" v={v} wait={riding && !urgent} />,
-    decision: <Decision key="decision" v={v} />,
-    news: <NewsBanner key="news" v={v} />,
-    world: <WorldBanner key="world" v={v} />,
+    decision: <Decision key="decision" v={v} live={bare && !quiet} />,
     trivia: <TriviaCard key="trivia" v={v} />,
   };
-  // A new question goes back to the top of the window, where it is (the player may have scrolled
-  // down to read the arrival card during the last one).
+  // A new question goes back to the top of the card (the player may have scrolled down in the last one).
   const playBody = useRef<HTMLDivElement>(null);
-  const askKey = myMove ? `d${g.decision}` : "";
   useEffect(() => {
     if (askKey && playBody.current) playBody.current.scrollTop = 0;
   }, [askKey]);
+  // The end: the table stays where it is (the same one, not built again), its camera on the winner.
+  if (v.phase === "over")
+    return (
+      <div class={`game finale over ${side ? "side-by" : "stacked"}`}>
+        <main class="stage" key="stage">
+          <Board v={v} finale={s.winner ?? 0} />
+        </main>
+        <PhoneFinale v={v} />
+        {side && <FullscreenButton onGuide={() => setFsGuide(true)} />}
+        {fsGuide && <FullscreenGuide onClose={() => setFsGuide(false)} />}
+        <SpeedMeter />
+      </div>
+    );
   return (
-    <div class={`game${myMove ? " my-move" : ""}${open ? " play-open" : ""}${ride ? " riding" : ""}${halfUp ? " half-up" : ""}`}>
-      <header class="top">
-        {me && myTeam ? (
-          <>
-            <TeamChip team={myTeam} />
-            <span class="stat">
-              <small>{t("cash")}</small>
-              <Cash n={myCash} />
-            </span>
-            <span class="stat worth">
-              <small>{t("worth")}</small>
-              <Money n={g.worth[mySeat]} />
-            </span>
-          </>
-        ) : (
-          <b>{t("spectators")}</b>
-        )}
-        <Clock v={v} />
-        <FullscreenButton onGuide={() => setFsGuide(true)} />
-        <button type="button" class="menu-btn" onClick={() => setMenu(true)}>
-          {t("menu")}
-        </button>
-      </header>
-      <Banner v={v} onOpen={wide ? undefined : play.show} />
+    <div
+      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}`}
+    >
       <main class="stage" key="stage">
         <Board
           v={v}
@@ -150,7 +171,9 @@ export function Game({ v }: { v: RoomView }) {
           urgent={urgent}
           onRideReady={setReadyKey}
           onRideDone={rideDone}
-          covered={wide ? null : halfUp ? "sheet" : open ? "play" : null}
+          covered={sheetUp ? "sheet" : open && !bare ? "play" : null}
+          onSheet={setPlace}
+          onWant={mySeat !== undefined ? askFor : undefined}
           over={
             <>
               <JailFx v={v} ride={ride} />
@@ -159,72 +182,106 @@ export function Game({ v }: { v: RoomView }) {
             </>
           }
         />
-        <BoardNote v={v} />
       </main>
-      <aside class="side">
-        <Standings v={v} until={holdUntil} />
-        <Feed v={v} n={wide ? 12 : 3} />
-      </aside>
-      {/* Always built, open or not: a half-made choice survives a look at the board. */}
-      <section class="playwin p-play" aria-label={t("tab_play")} data-open={open ? "1" : "0"} aria-hidden={open ? undefined : "true"}>
-        {!wide && (
-          <header class="playwin-head" {...play.drag}>
-            <span class="playwin-grip" aria-hidden="true" />
-            <b>{t("tab_play")}</b>
-            <button type="button" class="playwin-x" aria-label={t("playHide")} onClick={play.hide}>
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-          </header>
+      <header class="top" data-hud="top">
+        {mySeat !== undefined ? (
+          <Wallet key={mySeat} v={v} seat={mySeat} until={holdUntil} onOpen={() => toggle("mine")} />
+        ) : (
+          <b class="watching">{t("spectators")}</b>
         )}
+        {tip === "goal" && s.cfg.end.kind === "target" && (
+          <Tip at="wallet" onClick={hideTip}>
+            {t("tip_goal", { amount: money(s.cfg.end.amount) })}
+          </Tip>
+        )}
+        <Rivals v={v} skip={mySeat} until={holdUntil} onPick={(seat) => (setPanel(null), setRival(seat))} />
+        {side && <FullscreenButton onGuide={() => setFsGuide(true)} />}
+        <div class="under-top">
+          <InForce v={v} onPick={() => show("now")} />
+          <NowPlaying v={v} />
+        </div>
+      </header>
+      <div class="status">
+        {/* (one thing said at a time; several teams on this phone still hear whose throw it is) */}
+        {(tip !== "throw" || v.you.seats.length > 1) && <Banner v={v} onOpen={asked ? undefined : () => setAway("")} />}
+        {tip === "throw" && (
+          <Tip at="hero" onClick={hideTip}>
+            {t("tip_throw")}
+          </Tip>
+        )}
+        <Feed v={v} n={side ? 3 : 1} said />
+      </div>
+      {/* Always built, up or not: a half-made choice survives a look at the board. */}
+      <section
+        class={`playwin p-play${bare ? " bare" : ""}`}
+        ref={card}
+        aria-label={t("tab_play")}
+        data-open={open ? "1" : "0"}
+        aria-hidden={open ? undefined : "true"}
+      >
+        <header class="playwin-head">
+          <span class="playwin-grip" aria-hidden="true" />
+          <button type="button" class="playwin-x" aria-label={t("playHide")} onClick={() => setAway(askKey)}>
+            <ChevronIcon size={22} />
+          </button>
+        </header>
         <div class="playwin-body" ref={playBody}>
           {PARTS.map((k) => parts[k])}
           {mySeat === undefined && <Bets v={v} />}
         </div>
       </section>
-      {wide ? (
-        <aside class="rail">
-          {mySeat !== undefined ? <Assets v={v} seat={mySeat} /> : <Bets v={v} />}
-          <Trade v={v} />
-        </aside>
-      ) : (
-        <>
-          <nav class="tabs">
-            <button type="button" class="tab-play" aria-pressed={play.open} aria-expanded={play.open} onClick={play.toggle}>
-              {t("tab_play")}
-              {needs && !play.open && <i class="badge">1</i>}
-            </button>
-            <button type="button" aria-pressed={panel === "mine"} onClick={() => toggle("mine")}>
-              {t("tab_mine")}
-            </button>
-            <button type="button" aria-pressed={panel === "trade"} onClick={() => toggle("trade")}>
-              {t("tab_trade")}
-              {incoming > 0 && <i class="badge">{incoming}</i>}
-            </button>
-            <button type="button" aria-pressed={panel === "log"} onClick={() => toggle("log")}>
-              {t("tab_log")}
-            </button>
-          </nav>
-          {panel === "mine" && (
-            <Sheet title={t("tab_mine")} onClose={() => setPanel(null)} half>
-              <div class="p-mine">{mySeat !== undefined ? <Assets v={v} seat={mySeat} /> : <Bets v={v} />}</div>
-            </Sheet>
-          )}
-          {/* (kept built while closed, like the play window: a half-made offer survives) */}
-          <Sheet title={t("tab_trade")} onClose={() => setPanel(null)} hidden={panel !== "trade"} half>
-            <div class="p-trade">
-              <Trade v={v} shown={panel === "trade"} />
-            </div>
-          </Sheet>
-          {panel === "log" && (
-            <Sheet title={t("tab_log")} onClose={() => setPanel(null)}>
-              <div class="p-log">
-                <Feed v={v} />
-              </div>
-            </Sheet>
-          )}
-        </>
+      <Dock
+        v={v}
+        panel={panel}
+        onPanel={toggle}
+        onMenu={() => setMenu(true)}
+        incoming={incoming}
+        needs={needs}
+        playOpen={open}
+        onPlay={() => setAway(asked ? askKey : "")}
+        tip={tip === "build" || tip === "deal" ? tip : null}
+        onTip={hideTip}
+      />
+      {panel === "mine" && (
+        <Sheet title={t("mine")} onClose={() => setPanel(null)} half>
+          <div class="p-mine">{mySeat !== undefined ? <Assets v={v} seat={mySeat} onWant={askFor} /> : <Bets v={v} />}</div>
+        </Sheet>
+      )}
+      {/* (kept built while closed, like the card: a half-made offer survives) */}
+      <Sheet title={t("tab_trade")} onClose={() => setPanel(null)} hidden={panel !== "trade"} half tall>
+        <div class="p-trade">
+          <Trade key={mySeat} v={v} seat={mySeat} shown={panel === "trade"} dealWith={dealWith} onSent={() => setPanel(null)} />
+        </div>
+      </Sheet>
+      {panel === "log" && (
+        <Sheet title={t("tab_log")} onClose={() => setPanel(null)} half>
+          <div class="p-log">
+            <Feed v={v} />
+          </div>
+        </Sheet>
+      )}
+      {panel === "now" && (
+        <Sheet title={t("nowTitle")} onClose={() => setPanel(null)} half>
+          <div class="p-now">
+            <WorldBanner v={v} />
+            <NewsBanner v={v} />
+          </div>
+        </Sheet>
+      )}
+      {rival !== null && s.ps[rival] && (
+        <RivalSheet
+          v={v}
+          seat={rival}
+          onClose={() => setRival(null)}
+          onTrade={
+            mySeat !== undefined && !s.ps[mySeat].out && !s.ps[rival].out
+              ? () => {
+                  setDealWith({ seat: rival, key: (dealWith?.key ?? 0) + 1 });
+                  show("trade");
+                }
+              : undefined
+          }
+        />
       )}
       {menu && <SettingsSheet v={v} onClose={() => setMenu(false)} />}
       {fsGuide && <FullscreenGuide onClose={() => setFsGuide(false)} />}
@@ -240,49 +297,11 @@ export function Game({ v }: { v: RoomView }) {
       <Touchdown v={v} after={rideEnd(ride)} busy={dancingHere} />
       <LocalSong v={v} />
       <QuizPop v={v} />
-      {/* (over the play window too: on its own turn a team would miss it) */}
+      {/* (over the card too: on its own turn a team would miss it) */}
       <WorldCard v={v} />
       <ForfeitHold v={v} />
     </div>
   );
-}
-
-/**
- * A value as it was until `until` (server time), then as it is: a move's money shows with its
- * decision window. Moves can overlap (a computer team throws while the last team's token is still on
- * its way: it waits 0.9 s, a move plays for 3 or so), and each shows what it changed at its own time:
- * a newer move holds back only what came with it, never the one before, whose time has come. (Each
- * hold is a step: from `at`, `value`, as it was when the next move came; a step never shows before
- * the one before it.) Re-renders when the next is due.
- */
-export function useHeld<T>(value: T, until: number): T {
-  const st = useRef<{ shown: T; steps: { key: number; at: number; value: T }[] }>({ shown: value, steps: [] });
-  const s = st.current;
-  const now = serverNow();
-  while (s.steps.length && s.steps[0].at <= now) s.shown = s.steps.shift()!.value;
-  const last = s.steps[s.steps.length - 1];
-  if (until > now) {
-    if (last?.key === until) last.value = value;
-    else s.steps.push({ key: until, at: Math.max(until, last?.at ?? 0), value });
-  }
-  // (nothing held now: what's left to come, if anything, ends with the value as it is)
-  else if (last) last.value = value;
-  else s.shown = value;
-  useRerenderAt(s.steps[0]?.at ?? 0);
-  return s.shown;
-}
-
-/** Re-render at a server time (when a ride's decision window is due back, or its token lands). One
- * that has passed by the time the page gets round to it (a render a few ms before it) re-renders now:
- * otherwise what waited for it would wait for whatever changes next. */
-export function useRerenderAt(at: number) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!at) return;
-    const left = at - serverNow();
-    const id = window.setTimeout(() => tick((x) => x + 1), Math.max(0, left) + 20);
-    return () => clearTimeout(id);
-  }, [at]);
 }
 
 /** Your turn: the edge of the screen glows for a moment (on a phone that can't buzz, this is the call). */
@@ -353,71 +372,6 @@ function TurnCard({ v, wait }: { v: RoomView; wait?: boolean }) {
   return <CardFace v={v} card={card} />;
 }
 
-/**
- * The play window on a phone. It comes up by itself when there's something to answer, and goes away
- * again by itself a moment after the answer (unless the player opened it themselves, to watch).
- * The bar's Play button, the banner and a downward flick on its header open and close it.
- */
-function usePlayWindow(needs: boolean, watching: boolean) {
-  const [open, setOpen] = useState(needs || watching);
-  const auto = useRef(needs);
-  const was = useRef(needs);
-  useEffect(() => {
-    const before = was.current;
-    was.current = needs;
-    if (needs && !before) {
-      auto.current = true;
-      setOpen(true);
-    } else if (!needs && before && auto.current) {
-      // (a beat, so the next question of the same turn doesn't close and reopen it)
-      const id = setTimeout(() => {
-        auto.current = false;
-        setOpen(false);
-      }, 1800);
-      return () => clearTimeout(id);
-    }
-  }, [needs]);
-  const set = (x: boolean) => {
-    auto.current = false;
-    setOpen(x);
-  };
-  const start = useRef<{ y: number; t: number } | null>(null);
-  return {
-    open,
-    show: () => set(true),
-    hide: () => set(false),
-    toggle: () => set(!open),
-    drag: {
-      onTouchStart: (e: TouchEvent) => {
-        const p = e.touches[0];
-        start.current = e.touches.length === 1 && p ? { y: p.clientY, t: performance.now() } : null;
-      },
-      onTouchEnd: (e: TouchEvent) => {
-        const from = start.current;
-        start.current = null;
-        const p = e.changedTouches[0];
-        if (from && p && p.clientY - from.y > 48 && performance.now() - from.t < 700) set(false);
-      },
-    },
-  };
-}
-
-/**
- * True on screens with room for every part side by side (the laptop layout in styles.css). A phone
- * held sideways is wide but short, and keeps the board-and-window layout.
- */
-function useWide() {
-  const query = typeof matchMedia === "function" ? matchMedia("(min-width: 960px) and (min-height: 601px)") : null;
-  const [wide, setWide] = useState(!!query?.matches);
-  useEffect(() => {
-    if (!query) return;
-    const change = () => setWide(query.matches);
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
-  }, []);
-  return wide;
-}
-
 export function Clock({ v }: { v: RoomView }) {
   const g = v.game!;
   const left = useCountdown(g.endsAt);
@@ -431,8 +385,8 @@ export function Clock({ v }: { v: RoomView }) {
   return end.kind === "target" ? <span class="clock num">{t("target", { amount: money(end.amount) })}</span> : null;
 }
 
-/** Top-of-screen line: whose turn, pause, the computer covering for us, connection trouble. On a
-    phone, "your turn" is also the way into the play window. */
+/** The line over the bar: whose turn it is and that they're throwing, a pause, the computer covering for
+ * us, connection trouble. A question put away to look at the table is brought back from here too. */
 function Banner({ v, onOpen }: { v: RoomView; onOpen?: () => void }) {
   const g = v.game!;
   const st = getState();
@@ -452,63 +406,77 @@ function Banner({ v, onOpen }: { v: RoomView; onOpen?: () => void }) {
   // Another team's dice are rolling and its token is on the way.
   const move = mine ? null : planMove(v, [g.s.turn]);
   if (move && serverNow() < move.start + 3200) return <p class="banner">{t("rolling", { team: seatName(v, g.s.turn) })}</p>;
-  if (mine && onOpen)
-    return (
-      <button type="button" class="banner me" onClick={onOpen}>
-        {t("yourTurn")}
-      </button>
-    );
-  return <p class={`banner${mine ? " me" : ""}`}>{mine ? t("yourTurn") : t("turnOf", { team: seatName(v, g.s.turn) })}</p>;
-}
-
-export function Standings({ v, big, until }: { v: RoomView; big?: boolean; until?: number }) {
-  const g = v.game!;
-  const s = g.s;
-  // (what a move did to the teams shows with its decision window, while its token is on the way)
-  const hold = until ?? moveInPlay(v)?.ready ?? 0;
-  const ps = useHeld(s.ps, hold);
-  const worth = useHeld(g.worth, hold);
-  const list = (
-    <ul class={`standings${big ? " big" : ""}`}>
-      {ps.map((p, seat) => {
-        const team = teamOf(v, seat);
-        return (
-          <li key={seat} class={`${seat === s.turn ? "turn" : ""}${p.out ? " out" : ""}`}>
-            <TeamChip team={team} small={!big} mood={moodOf(v, seat)} />
-            {!big && <span class="name">{seatName(v, seat)}</span>}
-            <span class="num">{moneyOrHidden(worth[seat])}</span>
-            {big && (
-              <small class="muted num cash">
-                {t("cash")} {moneyOrHidden(p.cash)}
-              </small>
-            )}
-            {p.jail && <small class="tag">{t("inJail")}</small>}
-            {p.out && <small class="tag">{t("out")}</small>}
-            {team?.covered && <small class="tag">{t("covered")}</small>}
-            {big && team && !team.bot && (
-              <small class="muted members">
-                {team.members
-                  .map((id) => v.members.find((m) => m.id === id))
-                  .filter(Boolean)
-                  .map((m) => `${m!.name}${m!.online ? "" : "·" + t("away")}`)
-                  .join("、")}
-              </small>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-  if (!v.settings.hideCash || s.over) return list;
-  return (
+  if (!mine) return <p class="banner">{t("turnOf", { team: seatName(v, g.s.turn) })}</p>;
+  // (several teams on this phone: whose turn it is, with its face, so the phone gets to the right hands)
+  const shared = v.you.seats.length > 1;
+  const says = shared ? (
     <>
-      {list}
-      <p class="hint cash-note">{t("cashHiddenNote")}</p>
+      <TeamFace color={teamOf(v, g.s.turn)?.color ?? 0} size={26} />
+      <span>{t("turnOf", { team: seatName(v, g.s.turn) })}</span>
     </>
+  ) : (
+    t("yourTurn")
+  );
+  const look = `banner me${shared ? " who" : ""}`;
+  return onOpen ? (
+    <button type="button" class={look} onClick={onOpen}>
+      {says}
+    </button>
+  ) : (
+    <p class={look}>{says}</p>
   );
 }
 
-export function Feed({ v, n }: { v: RoomView; n?: number }) {
+/** Another team, tapped at the top of the screen: its money, how close it is, its cities; and a trade. */
+function RivalSheet({ v, seat, onClose, onTrade }: { v: RoomView; seat: number; onClose: () => void; onTrade?: () => void }) {
+  const g = v.game!;
+  const p = g.s.ps[seat];
+  const team = teamOf(v, seat);
+  const end = g.s.cfg.end;
+  const cities = g.s.deeds.flatMap((d, at) => (d && d.owner === seat ? [{ at, d }] : []));
+  const order = (at: number) => (groupAt(at) ?? 9) * 100 + at;
+  cities.sort((a, b) => order(a.at) - order(b.at));
+  return (
+    <Sheet title={seatName(v, seat)} onClose={onClose} half>
+      <div class="rival-sheet">
+        <div class="rival-head">
+          <FaceRing color={team?.color ?? 0} size={84} p={p.out ? null : wayTo(v, g.worth[seat])} mood={moodOf(v, seat)} />
+          <dl class="rival-nums">
+            <div>
+              <dt>{t("cash")}</dt>
+              <dd class="num">{moneyOrHidden(p.cash)}</dd>
+            </div>
+            <div>
+              <dt>{t("worth")}</dt>
+              <dd class="num">{moneyOrHidden(g.worth[seat])}</dd>
+            </div>
+            {end.kind === "target" && g.worth[seat] >= 0 && !p.out && (
+              <div>
+                <dt>{t("goalStill")}</dt>
+                <dd class="num">{money(Math.max(0, end.amount - g.worth[seat]))}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+        {v.settings.hideCash && !g.s.over && <p class="hint cash-note">{t("cashHiddenNote")}</p>}
+        {cities.length ? (
+          <Deeds v={v} seat={seat} />
+        ) : (
+          <p class="muted">{t("rivalNone")}</p>
+        )}
+        {onTrade && (
+          <Btn kind="primary" wide onClick={onTrade}>
+            {t("tradeWithTeam", { team: seatName(v, seat) })}
+          </Btn>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/** The log, newest first. `said`: only what has happened, for the lines over the bar (whose turn it is
+ * is said right beside them). */
+export function Feed({ v, n, said }: { v: RoomView; n?: number; said?: boolean }) {
   // A move's lines wait for its token to land: where it lands is the stamp's to tell.
   const playing = moveInPlay(v);
   useRerenderAt(playing?.land ?? 0);
@@ -520,6 +488,7 @@ export function Feed({ v, n }: { v: RoomView; n?: number }) {
     const f = v.feed[i];
     if (f.id >= held) continue;
     if (!ours(f)) break;
+    if (said && f.t === "game" && f.e.t === "turn") continue;
     const text = feedText(v, f);
     if (text) lines.push({ id: f.id, text, party: f.t === "party" });
   }
@@ -534,28 +503,10 @@ export function Feed({ v, n }: { v: RoomView; n?: number }) {
   );
 }
 
-const die = (n: number) => "⚀⚁⚂⚃⚄⚅"[n - 1] ?? "";
-
-/** Under the phone board: the last dice and what the table is waiting for (while a token is on the
- * way, the dice once they settle, and the rest once it lands). */
-function BoardNote({ v }: { v: RoomView }) {
-  const s = v.game!.s;
-  const playing = moveInPlay(v);
-  const now = serverNow();
-  const settled = !playing || now >= playing.dice;
-  const landed = !playing || now >= playing.land;
-  useRerenderAt(playing ? (settled ? playing.land : playing.dice) : 0);
-  return (
-    <p class="boardnote">
-      {s.dice[0] && settled ? <span class="dice num">{`${die(s.dice[0])} ${die(s.dice[1])}`}</span> : null}
-      <span>{landed ? pendingSummary(v) : ""}</span>
-    </p>
-  );
-}
-
-/** "You've arrived": the city the player whose turn it is has just reached (on the big screen, once
- * its token has: `after`, server time). */
-export function Arrival({ v, big, after = 0 }: { v: RoomView; big?: boolean; after?: number }) {
+/** The big screen's card of the city the team on turn has just come to (from `after`, server time: its
+ * token there): the picture right across, hello and how to say it, the time and weather there now, the
+ * city's rule and the real thing behind it. Who it is, and the dice, are on the board over it. */
+export function Arrival({ v, after = 0 }: { v: RoomView; after?: number }) {
   const g = v.game!;
   const s = g.s;
   const seat = s.turn;
@@ -570,38 +521,32 @@ export function Arrival({ v, big, after = 0 }: { v: RoomView; big?: boolean; aft
   if (!land || land.at !== pos) return null;
   const landId = land.id;
   const stamped = v.feed.some((f) => f.id >= landId && f.t === "game" && f.e.t === "stamp" && f.e.p === seat);
-  const roll = rollBefore(v, seat, landId);
   const lang = getLang();
   return (
-    <article class={`arrival${big ? " big" : ""}`} key={landId}>
-      <ArrivalFrame id={city.id} big={big} />
+    <article class="arrival" key={landId}>
+      <ArrivalFrame id={city.id} />
       <div class="arrival-text">
-        <p class="arrival-who">
-          <SeatChip v={v} seat={seat} small /> {roll && <MiniDice roll={roll} size={big ? 30 : 20} />} {t("arrivedIn")}
-        </p>
         <h3>
           {tx(city.name)} <small>{lang === "zh" ? city.name.en : city.name.zh}</small>
         </h3>
-        <ArrivalLocal v={v} city={city.id} land={landId} seat={seat} big={big} />
+        <ArrivalLocal v={v} city={city.id} land={landId} seat={seat} />
         <p class="arrival-rule">
           <b>{tx(city.rule.title)}</b>
-          {colon()}
           {tx(city.rule.text)}
         </p>
         {/* The real fact behind the rule, for the room to read. Not while the quiz is asking about this very city. */}
-        {big && !(g.trivia?.open && g.trivia.city === city.id) && (
+        {!(g.trivia?.open && g.trivia.city === city.id) && (
           <p class="arrival-fact">
             <b>{t("realBasis")}</b>
             {colon()}
-            {tx(city.basis)} <small>{hostOf(city.source)}</small>
+            {tx(city.basis)}
           </p>
         )}
       </div>
-      {/* (on the big screen it has a place of its own: TvNowPlaying) */}
-      {!big && <NowPlaying v={v} land={landId} />}
+      {/* (the song playing has a place of its own: TvNowPlaying) */}
       {stamped && (
         <div class="arrival-stamp">
-          <Stamp id={city.id} size={big ? 120 : 64} turn={-10} lang={lang} fresh />
+          <Stamp id={city.id} size={120} turn={-10} lang={lang} fresh />
         </div>
       )}
     </article>

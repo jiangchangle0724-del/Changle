@@ -1,24 +1,26 @@
 /**
- * Getting someone else into a ledger, both ends of it. The one who is in sends an invitation: to a
- * friend on changle.ca (Friends.tsx), a QR code to scan across the table, or the link to paste into
- * the group chat (invite.ts). The one who opens it is asked one thing, once: which of the people in
+ * Getting someone else into a ledger, both ends of it. The one who is in sends an invitation: a QR
+ * code to scan across the table, the link to paste into the group chat (invite.ts), the ticket as a
+ * picture for it (ticket.ts), or a tap on a friend from changle.ca (Friends.tsx). The one who opens it is asked one thing, once: which of the people in
  * the ledger they are.
  */
-import { Check, ChevronRight, Copy, Share2 } from "lucide-react";
+import { Check, ChevronRight, Copy, ImageDown, Share2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
 import { track } from "../lib/track";
 import { savedName } from "../online/config";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
-import { Face } from "./parts";
 import { FriendsToInvite } from "./Friends";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { inviteLink, inviteText, qrPath } from "./invite";
 import { NAME_MAX, nameTaken, tidy } from "./ops";
-import { copyText, Sentences } from "./parts";
+import { lookOf, paintTicket } from "./paint";
+import { copyText, Face, FacePile, Sentences } from "./parts";
+import { PosterSheet } from "./PosterSheet";
 import { newId } from "./store";
 import { iAm, record } from "./syncing";
+import { ticketOf } from "./ticket";
 import { say } from "./words";
 import { WorldPicture } from "./World";
 import { worldOf } from "./worldname";
@@ -27,6 +29,8 @@ type InviteProps = {
   open: boolean;
   onClose: () => void;
   ledger: Ledger;
+  /** which of them this phone's owner is: whose invitation it is */
+  me?: string;
   /** the key that opens the ledger */
   inviteKey: string;
   /** the server has the ledger (one started with no signal can't be joined until it has) */
@@ -44,20 +48,75 @@ type InviteProps = {
 };
 
 /**
- * The invitation, to show and to send: friends on changle.ca first, each a tap away; then the code
- * and the link, for everyone else. Its owner can also open this sheet to change the link: that is
+ * What is held out across the table: a ticket to the ledger (2026-12-21). Its little world stands on
+ * it, with its name and who is in it already; under the perforation, the code to scan.
+ */
+function Ticket({ ledger, qr, lang }: { ledger: Ledger; qr: { size: number; d: string } | null; lang: Lang }) {
+  const world = worldOf(ledger);
+  return (
+    <div className={`split-ticket is-world-${world}`}>
+      <div className="split-ticket-top">
+        <WorldPicture world={world} />
+        <div>
+          <strong>{ledger.name}</strong>
+          <FacePile ledger={ledger} most={5} />
+        </div>
+      </div>
+      <div className="split-ticket-stub">
+        {qr && (
+          <div className="split-qr">
+            <svg viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label={say(lang, "qrLabel")} shapeRendering="crispEdges">
+              <path d={qr.d} />
+            </svg>
+          </div>
+        )}
+        <p>
+          <Sentences text={say(lang, "inviteHow")} lang={lang} />
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** 邀请图, in a sheet (ticket.ts says what is on it, paint.ts draws it): made each time it opens. */
+function TicketSheet({ open, onClose, ledger, me, inviteKey, lang, onSent }: { open: boolean; onClose: () => void; ledger: Ledger; me?: string; inviteKey: string; lang: Lang; onSent?: () => void }) {
+  const ticket = useMemo(() => ticketOf(ledger, me, inviteLink(window.location.origin, ledger.id, inviteKey, "qr"), lang), [ledger, me, inviteKey, lang]);
+  return (
+    <PosterSheet
+      open={open}
+      onClose={onClose}
+      lang={lang}
+      title={say(lang, "ticketTitle")}
+      failed="ticketFailed"
+      content={JSON.stringify(ticket)}
+      make={async () => ({ canvas: await paintTicket(ticket, lookOf(ticket.world)), text: ticket.text })}
+      onSent={onSent}
+    >
+      <p className="split-invite-who">{say(lang, "ticketWho")}</p>
+    </PosterSheet>
+  );
+}
+
+/**
+ * The invitation, to show and to send: the ticket first, with the code to scan; friends on changle.ca
+ * under it, each a tap away; the link at the foot. Its owner can also open this sheet to change the link: that is
  * asked about first (it shuts out everyone who came in by the old one until they have the new),
  * then the sheet waits for the server, and shows the new code and link, ready to send.
  */
-export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, change, changing, away, onRekey, onSent }: InviteProps) {
-  const link = inviteLink(window.location.origin, ledger.id, inviteKey);
+export function InviteSheet({ open, onClose, ledger, me, inviteKey, ready, lang, change, changing, away, onRekey, onSent }: InviteProps) {
+  // (a chat shows a picture with the link: the ledger's little world. The code, which nobody sees a picture with, is the shorter for going without)
+  const link = inviteLink(window.location.origin, ledger.id, inviteKey, "friend", worldOf(ledger));
   /** the ledger's key when the owner said yes to changing it, on this sheet: once the key is another one, it is done */
   const [was, setWas] = useState<string | null>(null);
+  /** the ticket as a picture is up, in this sheet's place; closed, the invitation is back */
+  const [picture, setPicture] = useState(false);
   // Each time it opens it starts over: nothing said yes to, nothing just done. (Before it is
   // drawn, so last time's doesn't show for a moment; and not when it closes, so what it says
   // doesn't change while it slides away.)
   useLayoutEffect(() => {
-    if (open) setWas(null);
+    if (!open) return;
+    setWas(null);
+    setPicture(false);
   }, [open]);
   /** "change the link?" is on the sheet, in place of the invitation, until its owner has answered */
   const asking = !!change && was === null;
@@ -93,76 +152,71 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
   const copyWord = (plain: "copyInvite" | "copyLink") => say(lang, copied === "done" ? "copied" : copied === "failed" ? (plain === "copyLink" ? "copyNot" : "copyFailed") : plain);
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      lang={lang}
-      category="tool"
-      title={say(lang, asking || changing ? "rekey" : "inviteTitle")}
-      footer={
-        ready && !asking && !changing && (
-          <>
-            <p className="split-invite-who">{say(lang, "inviteWho")}</p>
-            {canShare ? (
-              <div className="split-pair">
-                <Button tone="quiet" icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
-                  {copyWord("copyLink")}
-                </Button>
-                <Button icon={Share2} onClick={() => void share()}>
-                  {say(lang, "sendInvite")}
-                </Button>
+    <>
+      <Sheet
+        open={open && !picture}
+        onClose={onClose}
+        lang={lang}
+        category="tool"
+        title={say(lang, asking || changing ? "rekey" : "inviteTitle")}
+        footer={
+          ready && !asking && !changing && (
+            <>
+              <p className="split-invite-who">{say(lang, "inviteWho")}</p>
+              {/* (the link, or the ticket as a picture: a group in WeChat opens the code in one with a long press) */}
+              <div className="split-dock-row">
+                {canShare && (
+                  <button type="button" className="split-dock-way" onClick={() => void copy()}>
+                    {copied === "done" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                    {copyWord("copyLink")}
+                  </button>
+                )}
+                <button type="button" className="split-dock-way" onClick={() => setPicture(true)}>
+                  <ImageDown aria-hidden="true" />
+                  {say(lang, "asPicture")}
+                </button>
+                {canShare ? (
+                  <Button size="lg" icon={Share2} onClick={() => void share()}>
+                    {say(lang, "sendInvite")}
+                  </Button>
+                ) : (
+                  <Button size="lg" icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
+                    {copyWord("copyInvite")}
+                  </Button>
+                )}
               </div>
-            ) : (
-              <Button size="lg" block icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
-                {copyWord("copyInvite")}
-              </Button>
-            )}
-          </>
-        )
-      }
-    >
-      {changing ? (
-        <p className="split-invite-who" role="status">
-          {say(lang, away ? "rekeyWaiting" : "rekeying")}
-        </p>
-      ) : asking ? (
-        <div className="split-ask" role="alert">
-          <p>
-            <Sentences text={say(lang, "rekeyAsk")} lang={lang} />
+            </>
+          )
+        }
+      >
+        {changing ? (
+          <p className="split-invite-who" role="status">
+            {say(lang, away ? "rekeyWaiting" : "rekeying")}
           </p>
-          <div className="split-pair">
-            <Button tone="quiet" onClick={onClose}>
-              {say(lang, "rekeyNo")}
-            </Button>
-            <Button
-              onClick={() => {
-                setWas(inviteKey);
-                onRekey?.();
-              }}
-            >
-              {say(lang, "rekeyYes")}
-            </Button>
+        ) : asking ? (
+          <div className="split-ask" role="alert">
+            <p>
+              <Sentences text={say(lang, "rekeyAsk")} lang={lang} />
+            </p>
+            <div className="split-pair">
+              <Button tone="quiet" onClick={onClose}>
+                {say(lang, "rekeyNo")}
+              </Button>
+              <Button
+                onClick={() => {
+                  setWas(inviteKey);
+                  onRekey?.();
+                }}
+              >
+                {say(lang, "rekeyYes")}
+              </Button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="split-invite-all">
-          <FriendsToInvite ledger={ledger} lang={lang} open={open} ready={ready} onLeave={onClose} />
-          <section className="split-invite" aria-labelledby="split-invite-link">
-            <h3 id="split-invite-link" className="split-friends-head">
-              {say(lang, "orLink")}
-            </h3>
+        ) : (
+          <div className="split-invite-all">
             {ready ? (
               <>
-                {qr && (
-                  <div className="split-qr">
-                    <svg viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label={say(lang, "qrLabel")} shapeRendering="crispEdges">
-                      <path d={qr.d} />
-                    </svg>
-                  </div>
-                )}
-                <p>
-                  <Sentences text={say(lang, "inviteHow")} lang={lang} />
-                </p>
+                <Ticket ledger={ledger} qr={qr} lang={lang} />
                 {changed && (
                   <p className="split-invite-done" role="status">
                     <Check aria-hidden="true" />
@@ -180,10 +234,12 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
                 {say(lang, away ? "inviteNotYet" : "inviteMaking")}
               </p>
             )}
-          </section>
-        </div>
-      )}
-    </Sheet>
+            <FriendsToInvite ledger={ledger} lang={lang} open={open} ready={ready} onLeave={onClose} />
+          </div>
+        )}
+      </Sheet>
+      <TicketSheet open={open && picture} onClose={() => setPicture(false)} ledger={ledger} me={me} inviteKey={inviteKey} lang={lang} onSent={onSent} />
+    </>
   );
 }
 

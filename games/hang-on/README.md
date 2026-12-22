@@ -51,13 +51,16 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `src/custom.ts` | 自制关（11-26）：码怎么压、怎么解，别人给的关怎么收拾（`cleanCustom`，只留编辑器放得出来的、数夹在范围里）；主机页 `?custom=码`、手机局的 `Cast.custom` 用。`src/custom.test.ts` 测它 |
 | `src/daily.ts` | 每日一关（11-26）：温哥华的日期、每天挑第几关、成绩怎么收拾和排（主机页和房间服务器共用）；挑哪关在 `src/levels.ts` 的 `dailyLevel`。`src/daily.test.ts`、`src/server/board.test.ts` 测它们 |
 | `src/net/` | 链路（A2）：`protocol.ts` 房间和链路的消息，`host-link.ts` 主机这头（发 offer、不可靠无序的数据通道、每 250 ms 量往返、3 秒没通就绕路），`pad-link.ts` 手柄这头（答 offer、每帧发输入、断了自己回来），`latency.ts` 往返统计，`snap.ts` 手机局的画面快照（主机压、手机拼成 `RemoteSim`） |
-| `index.html` + `src/host/` | 主机页：开房、房间码和二维码、选关、座位、左上角延迟表、跑物理画画面、横幅（「×× 松手了」）、结算页（摔死排行、背叛榜，画法在 `src/results.ts`；精彩回放在 `highlights.ts`）、声音开关，键盘也能加入。在手机上打开就是手机局（见下） |
+| `index.html` + `src/host/` | 主机页：开房、跑物理、画画面、发菜单。在手机上打开就是手机局（房主也玩），电脑、电视上打开是大屏。大厅、结算、各张纸在 `src/ui/`；精彩回放在 `highlights.ts`，大厅里自己动的糯米团在 `idle.ts` |
+| `src/ui/` | 界面（3.0）：四种屏幕（房主手机、加入的手机、电视、电视局的手柄）共用的大厅 `home.ts`（`front.ts` 管它和它的几张纸）、选关地图 `map.ts`、邀请 `invite.ts`、换装和道具 `wardrobe.ts`、扭蛋机和成就和排行 `prizes.ts`、设置 `options.ts`、菜单 `pause.ts`、结算 `results.ts`、加入那页 `join.ts`、顶上那一条 `hud.ts`、摇杆和手套 `thumb.ts`、锁着竖屏也能玩 `rotate.ts`。见 CONTRACTS「界面契约」 |
 | `watch/index.html` + `src/watch/` | 观众页（11-26）：不玩的人手机上押谁先掉、投票帮一把或捣个乱、起哄；只连房间不走直连，不画画面。账和单子在 `src/crowd.ts`，大屏和手机局共用的飘字、盖一层在 `src/crowd-ui.ts`（CONTRACTS「观众契约」） |
-| `pad/index.html` + `src/pad/` | 手柄页（手机横着拿）：左半边按住拖动是浮动摇杆，右半边两个大键按住就是抓（`controls.ts`，手机局的房主也用）；「样子」换装，「道具」选开局带哪样（A9：速冻、拉面、荷叶，抓键上面的道具键用）；队友摔死时亮「召唤队友」；顶栏的 😀 是八句表情（「救命！」「等等我」……），点一句，那个人头顶冒气泡（见 CONTRACTS「表情契约」）；旁边的 💨 是放屁键，噗一声冒一团烟，旁边的人皱眉（「放屁键契约」）。加入页和大厅里「🏆 3/19」是自己的成就（记在自己手机上，「成就契约」）。大厅里「🎰 🧧 12」是红包扭蛋机：攒的红包 6 个扭一样新帽子、眼镜、脸、袖子、嗓子（「红包扭蛋机契约」）。闯关、大团队的大厅里「🪙 护送」打开以后，起点有个大元宝，扛到终点算数（「护送大元宝契约」）。一关的红包全拿到了，结算页有个彩蛋「红包雨」（「红包雨契约」）。电视局里手柄也是遥控：大厅里选玩法、选关、开始，结算时下一关、再来一次、回大厅，玩的时候顶上「回大厅」按两下，谁按都行，电视那边不用碰。「全屏」键：安卓、平板点了就全屏，iPhone 点了说怎么「添加到主屏幕」（`public/pad.webmanifest` 和图标，从主屏幕打开没有地址栏）。手机局里 `view.ts` 在手柄后面画画面。加入卡和大厅菜单里有「🌱 长辈小孩模式」（只管自己），菜单里的 🐢 是全场「慢一点」（CONTRACTS「长辈小孩模式契约」） |
+| `pad/index.html` + `src/pad/` | 加入的手机。扫码进来只问名字（来过的直接进去）。手机局里 `view.ts`（带 Pixi，用到才下载）在后面画画面，电视局里就是手柄。左半边按住拖动是浮动摇杆，右半边两只手套按住就是抓，一个拇指能来回滚（`controls.ts`，手机局的房主也用）；手套上面是道具键（速冻、拉面、荷叶），队友摔死时亮救生圈（召唤）；右上角的笑脸是八句表情和放屁。大厅和结算跟主机一样：谁按开始、下一关、回大厅都行，电视那边不用碰。iPhone 不给网页全屏：设置里写了怎么「添加到主屏幕」（`public/pad.webmanifest`） |
 | `play.html` + `src/dev/` | 物理开发页：不联网，键盘 / 鼠标 / 触屏直接玩，画面和主机页同一套，能录回放。样板关 `?level=proto-10`（推大石头）、`proto-11`（卷屏）在 CONTRACTS「推大石头、卷屏」；`?fest=xmas`（cny、midautumn、halloween）挂节日的装饰 |
 | `scripts/link-check.mjs` | 联机检查：一台主机页加两个手柄页对着本地房间服务跑一遍（直连、绕路、掐线 5 秒内回来） |
-| `scripts/lobby-check.mjs` | 大厅检查：真点开始、切语言、到顶出结算、下一关、回大厅 |
-| `scripts/phone-check.mjs` | 手机局检查：一部手机开房自己也玩，两部手机进来都有画面，倒数、到顶、结算、再来一次跟着走，直连 20 张一秒、绕路 10 张一秒，电视局的手柄不下载画面 |
+| `scripts/lobby-check.mjs` | 大厅检查：真点开始、切语言、到顶出结算、下一关、回大厅；手柄上选关、换难度、改名字；小屏幕上的键点得到 |
+| `scripts/phone-check.mjs` | 手机局检查：一部手机开房自己也玩，两部手机进来都有画面，倒数、到顶、结算、再来一次跟着走，直连 20 张一秒、绕路 10 张一秒，电视局的手柄不下载画面；锁着竖屏开局画面自己转过来、摇杆跟着转 |
+| `scripts/level-shots.mjs` | 给每一关拍小图（照录像跑到好看的地方拍一张，存 `art/shots/<关>.webp`）：新关、改了画法以后跑 `node scripts/level-shots.mjs [关的编号…]` |
+| `scripts/ui-font.py` | 界面字体：把代码里写到的中文字挑出来做成小文件。加了新的中文要重跑 |
 | `scripts/run-levels.mjs` | 关卡验收（`npm run levels`）：每关的格式、大小、检查点、机关、回放都得过；难关和按人数摆的关另有规则（`CONTRACTS.md`「关卡契约」） |
 | `scripts/probe.mjs` | 乱按探路（`npm run probe`）：每一段让 1 个人、2 个人乱按，看到不到得了下一个检查点；大关每关至少两段一两个人过不去（`CONTRACTS.md`「大关（C9）」） |
 | `scripts/ip-check.mjs` | 法律线：docs/ 之外不出现原版的名字 |
@@ -79,18 +82,18 @@ npm run phone-check # 同上：手机局（RENDER=1 房主也画画面，看截�
                     # 背景音乐试听：npm run dev 以后开 http://localhost:8787/hang-on/music.html
 npm run play        # 只跑物理：http://localhost:5173/play.html（?level=table-03 选关，?players=6 放 6 个人量帧时间，?level=proto-02 / proto-03 是机关样板关，proto-04 是踩板门样板关，proto-05 是后厨样板关（蒸笼喷汽、端托盘），proto-06 是雪山样板关（缆车、冰溜子），proto-07 是老宅样板关（钥匙开门、黑屋子、灯笼、点灯），proto-08 是太空站样板关（失重区、拉杆，`&players=2` 两个人一起拉），proto-09 是新机关样板关（会塌的台阶、摆锤、阵风、涨潮），?stamina=1 不管关写没写都开手酸，?helper=1&helpLate=5 打开外卖无人机、卡 5 秒就来，
                     #   ?mode=race（&teams=1 分两队）/ ?mode=last&level=arena-01 / ?mode=gold&level=gold-01 试玩法，?phone=1 照手机的画法画，
-                    #   ?item=freeze / noodle / leaf 每人带一样道具，P1 按 F、P2 按 P 用）
+                    #   ?item=freeze / noodle / leaf 每人带一样道具，P1 按 F、P2 按 P 用，?live=1 正式玩的手感）
 npm run levels      # 关卡验收：每关的规则加回放（-- --screenshots 重拍 docs/levels/ 的截图）
 npm run envelopes   # 红包：从四人回放里给每关挑 3 个藏红包的地方（回放或关卡改了以后重跑）
-npm run probe       # 乱按探路：大关每关至少两段一两个人过不去（-- table-06 只报告一关，--quick 少按几次）
+npm run probe       # 乱按探路：大关每关至少两段一两个人过不去（-- table-06 只报告一关，--quick 少按几次，--live 照正式玩的手感按）
+python3 scripts/ui-font.py  # 界面字体：加了新的中文字以后重新挑一遍（src/ui/fonts/，要 fonttools 和 brotli）
 npm run record      # 同上，一进来就录输入，停止时下载回放 JSON
 npm run ip-check    # 法律线，CI 里为零才合并
 npm run reports     # 闪退自动记录：线上的页面报过哪些毛病（node scripts/reports.mjs http://127.0.0.1:8787 看本机的）
 ```
 
 主机页：只在接电视的那台电脑上开。「键盘加入」后 WASD 指方向、Q E 抓、R 召唤、F 用道具、1 到 8 说一句表情、P 放屁，自己一个人也能试。
-「绕路模式」是测试用的开关：不直连，全部经 Cloudflare 中转，看看备用路好不好用。客人看不懂它，大厅里平时不出，
-地址带 `?relay=1`（一开始就绕路）、`?relay=0` 或 `?debug=1` 时才有这个键。`?render=0` 只跑物理不画画面（联机检查用）。
+「绕路模式」是测试用的：不直连，全部经 Cloudflare 中转，看看备用路好不好用，地址带 `?relay=1`。`?render=0` 只跑物理不画画面（联机检查用）。
 控制台里 `hangOn.sim`、`hangOn.peers()`、`hangOn.pickLevel(i)` 看状态和换关；手柄页 `hangOnPad.link.simulateDrop()` 模拟关 Wi-Fi。
 
 ## 玩法（A7）
@@ -104,35 +107,34 @@ npm run reports     # 闪退自动记录：线上的页面报过哪些毛病（n
 Easy keeps the original levels 1–6, the bonus level and older levels explicitly marked `tier: 0`. Medium contains the older levels from 7 onward, including former Hard levels; explicit `tier: 1` stays Medium. Hard contains the 24 new 2.0 levels (`v2: true`, `tier: 2`), filtered by player count. Solo Hard has five levels: table-204, van-208, kitchen-212, snow-216 and house-220. Older levels marked `tier: 2` also move to Medium. Each level keeps its original stamina, checkpoints, death budget and replay settings. The daily pool stays at its original 26 levels, and the Holiday tier is unchanged.
 最多 6 个人：电视局 6 个手柄，手机局房主加 5 部手机。规则在 `CONTRACTS.md`「玩法契约」；主机页 `?mode=race&teams=1`、`?mode=last`、`?mode=gold`、`?side=solo&tier=2` 直接开到那里。
 
-单人和多人「一起闯关」的难度排选「🎉 节日 / Holiday」，全年可用 ‹ › 按圣诞、春节、万圣节、中秋的顺序只玩这四关；节日期间「简单」仍把当期节日关放在最前面。
+单人和多人「一起闯关」的难度里选「节日」，全年都能按圣诞、春节、万圣节、中秋的顺序只玩这四关；节日期间「简单」仍把当期节日关放在最前面。
 
 ## 小目标和红包（A9b）
 
-闯关和大团队每关三颗星：准时到顶、全队少摔、关里的 3 个红包都拿到。倒数时写着，玩的时候右上角数红包，结算页打星，大厅关名后面是拿到过的星、下面是一共攒了几个红包。记在开房的那台设备上（换一台从头来）。规则在 `CONTRACTS.md`「小目标和红包契约」。
+闯关和大团队每关三颗星：准时到顶、全队少摔、关里的 3 个红包都拿到。倒数时写着，玩的时候顶上数红包，结算页打星，大厅的关卡卡片和地图上是拿到过的星。记在开房的那台设备上（换一台从头来）。规则在 `CONTRACTS.md`「小目标和红包契约」。
 
 ## 手机局（没有电视、没有电脑）
 
 在手机上打开 `changle.ca/hang-on`（或者 `?phone=1`）就是手机局：这部手机开房，房主自己也玩（摇杆和抓键压在画面上），
 别的手机扫码进来，每部手机上都有画面。房主那部手机跑物理，每 50 ms（绕路 100 ms）给每部手机发一张快照，
 别的手机不跑物理，只在两张快照之间匀着画；声音各放各的人。细节在 `CONTRACTS.md`「手机局契约」。
-大厅里触屏设备有一个键在手机局和电视局之间换（比如平板想当电视用）。
-手机或平板投屏到电视、用电视局（`?phone=0`）时：底下的键盘说明、「键盘加入」「绕路模式」不出，开局时也全屏、横过来、不让屏幕睡着。
-屏幕矮（不到 600 高，比如横着的手机）时大厅和结算排紧（`body.short`，和手机局同一套样子），开始键不用滚就点得到（`npm run lobby-check` 查这一条）。
-iPhone 的 Safari 横着只有 750 × 342 左右（上下的栏占掉一截）：大厅的开始、结算的下一关那一排贴在屏幕底下（卡片放得下时看不出来），
-结算分左右两列（左边用时和小目标，右边每个人和按钮）；手柄的加入页也分两列，加入键挨着名字。
-`npm run lobby-check` 查房主手机的开始键和加入键，`npm run phone-check` 查房主和别的手机结算上的键，都按 750 × 342。
+触屏设备在大厅的设置里换手机局和电视局（比如平板想当电视用）；投屏到电视、用电视局（`?phone=0`）时，开局也全屏、不让屏幕睡着。
+手机锁着竖屏也能玩：大厅竖着横着都排好了，开局画面自己转过来（`src/ui/rotate.ts`）。
+iPhone 的 Safari 横着只有 750 × 342 左右（上下的栏占掉一截）：大厅的开始、结算的下一关、加入那页的「进去玩」都不用往下滚就点得到，
+`npm run lobby-check`、`npm run phone-check` 按这个大小查。
 
 ## 画面是怎么画的（A3）
 
-Pixi 8，WebGL（没有就退到 canvas）。除了两张远景画，全部程序画：
+Pixi 8，WebGL（没有就退到 canvas）。除了远景画，全部程序画：
 
 - 屏幕空间：天空渐变 → 三层视差剪影（年夜饭桌：灯笼、碗、茶壶、蒸笼；温哥华：雪山、吊桥、楼群的灯、海边的树；中餐馆后厨（A10）：白瓷砖墙、调料架、挂着的锅铲炒锅、一排灶眼的火；雪山（A10）：雪峰、松树和缆车塔架、亮灯的木屋；老宅（A10）：月亮、马头墙、老梅树、月亮门、窗棂、红漆柱子和灯笼；太空站（A10）：星云、带光环的大行星、空间站的桁架和太阳能板、舱段、钢梁）→ 蒸汽 / 雨 / 雪 / 萤火虫 / 流星 → 世界 → 黑屋子的光照图（老宅，有 `dark` 的关才有：乘在世界上，只有灯照到的地方看得见）→ 暗角。
 - 世界空间：深渊的汤 → 平台（茶布、木头、瓷、钢、冰五种贴图，细木条画成筷子）→ 物件 → 绳子（面条）→ 拖尾 → 糯米团 → 粒子 → 汤面（人掉进去就被盖住）。
 - 镜头跟着活着的人的中心走，人散开就缩到都能看见，关卡比画面窄就居中。
 - 动效读 `docs/hang-on.md` 的「动效清单」：抓上冒星闪手套、沿速度拉伸、落地压扁、眼睛跟摇杆、拖尾、摔死慢 0.3 秒加抖镜头加闪一下、复活从天上掉、过关纸屑加一起跳、「×× 松手了」横幅。`prefers-reduced-motion` 下不抖不闪不拉伸、粒子减半。
-- 换装：手柄页选帽子、眼镜、眼睛、脸（胡子、雀斑、创可贴）、袖子颜色、嗓子（摔下去怎么叫），经房间发给主机；大厅的座位卡画出每个人的样子。手套左蓝右橙不能换。
-- 中英：主机右上角、手柄加入页各有一个语言键；默认跟主站的设置或手机语言。
-- 远景画：`art/<世界>-far.webp` 有就用（年夜饭桌和温哥华两张是 ChatGPT 生的，来源记在 `art/README.md`；后厨、雪山、老宅、太空站还没有，全是程序画的），铺满、压暗、跟镜头挪一小段，远、中两层剪影藏掉；删掉图就回到全程序画。
+- 换装：大厅里点自己，帽子、眼镜、眼睛、脸（胡子、雀斑、创可贴）、袖子颜色、嗓子（摔下去怎么叫）都是图，点哪个戴哪个，经房间发给主机。手套左蓝右橙不能换。
+- 中英：加入那页右上角、大厅的设置和玩的时候的菜单里各有语言键；默认跟主站的设置或手机语言。
+- 远景画：六个世界和圣诞各一张（`art/<世界>-far.webp`，来源记在 `art/README.md`），铺满、下半截压暗、跟镜头横着竖着挪一小段，剪影藏掉；删掉图就回到全程序画。
+- 界面（3.0）：`src/ui/`，普通 DOM，不用框架。颜色、键、纸在 `ui.css`；图标 `icons.ts`（Phosphor，MIT）、手套红包这些 `glyphs.ts` 自己画的；字体自己发（`fonts/`，Chiron GoRound 和 Baloo 2，都是 OFL）。大小用 cqw / cqh，不用 vw / vh。
 
 ## 链路是怎么走的
 

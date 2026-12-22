@@ -5,6 +5,8 @@
  */
 import type { T } from "../../i18n";
 import type { DanmuLine } from "./danmu";
+import type { FirstSong } from "./midnight";
+import type { Plan } from "./plan";
 
 /* ------------------------------------------------------------------ the night */
 
@@ -24,8 +26,12 @@ export const DJ_TIMES = {
   build: 15 * 60_000,
   /** the wind-down: it starts this long before the cap, or when the host picks it, then the set ends */
   cool: 15 * 60_000,
-  /** every set ends itself 4 hours after the music starts (the cost cap) */
+  /** a set on Lyria ends itself 4 hours after the music starts (the cost cap) */
   cap: 4 * 60 * 60_000,
+  /** any other plays on all night (Dec 21: a party from eight o'clock was cut off at midnight, songs and all) */
+  night: 12 * 60 * 60_000,
+  /** and ends once nobody has touched a phone for this long, with nothing they asked for left to play */
+  idle: 3 * 60 * 60_000,
 } as const;
 
 /* ------------------------------------------------------------------ styles and the mix */
@@ -284,8 +290,12 @@ export type SongReq = {
    *  tonight's, from the song list, with its video), the table's (`SHARED_BY`); one at a time, the
    *  songs asked for always before it */
   auto?: true;
+  /** DJ 配歌 (Dec 21, plan.ts): one of the DJ's own list for tonight (`auto` too: the songs asked for go first) */
+  plan?: true;
   /** 唱歌模式: a song sung, as it ended: the table's cheers for it (for the night's poster) */
   cheers?: number;
+  /** 跨年 (Dec 21, midnight.ts): the first song of a new year, by that midnight's key */
+  first?: string;
   /** the phone's own mark on what it asked for (Dec 21): how it knows the song on the 歌单 is that tap's */
   key?: string;
   /** 导入歌单 from another app (网易云 `ne`, QQ 音乐 `qq`, Spotify `sp`): a song named in its playlist,
@@ -605,6 +615,16 @@ export type DjCommand =
   /** (Dec 21) 甩表情: `n` faces of kind `k` (TOSS_FACES) flicked at the big screen, from `px` across it
    *  (0 to 1), as hard as `v` (0 to 1) */
   | { x: "toss"; k: number; n: number; px: number; v: number }
+  /** (Dec 21) 跨年: this player wants a song as the new year's first: one put forward (`yt`: id, title,
+   *  singer), or one that is already (`id`, its video's) */
+  | { x: "first"; yt: [string, string, string] }
+  | { x: "first"; id: string }
+  /** (Dec 21) the host: the countdown to midnight on or off */
+  | { x: "midnight"; on: boolean }
+  /** (Dec 21) DJ 配歌 (plan.ts): the DJ's list for tonight (each: video, title, singer), in place of the one before */
+  | { x: "plan"; songs: [string, string, string][]; name?: [zh: string, en: string] }
+  /** (Dec 21) one song off the DJ's list (`yt`), or all of it: whoever had it picked, or the host */
+  | { x: "unplan"; yt?: string }
   /** take back a song asked for by name, waiting or up next (the host can take back anyone's) */
   | { x: "unreq"; id: string }
   /** DROP, pressed during the countdown; `c`: when, on this phone's estimate of the server's clock */
@@ -685,8 +705,10 @@ export type RoomState = {
   /** when this phase began, and when it moves on by itself (0: only the host moves it) */
   phaseAt: number;
   nextAt: number;
-  /** the set ends itself here: DJ_TIMES.cap after the music started (0 before) */
+  /** the set ends itself here: DJ_TIMES.night (Lyria's: `cap`) after the music started (0 before) */
   capAt: number;
+  /** when anyone at the table last did anything */
+  seenAt: number;
   /** what the speaker plays */
   mix: Mix;
   source: Source;
@@ -753,6 +775,12 @@ export type RoomState = {
   tossAt: Record<string, number>;
   heat: { m: number; at: number };
   boil: { at: number; n: number };
+  /** 跨年 (midnight.ts, Dec 21): the songs wanted as the new year's first; the last midnight this table
+   *  counted down to, by its key; and the host's switch, on unless they turn it off */
+  first: { list: FirstSong[]; done: string | null; on: boolean };
+  /** DJ 配歌 (plan.ts, Dec 21): the DJ's list for tonight, what's left of it, played whenever no song
+   *  asked for waits (empty once it's all played: its name stays for the ones still on) */
+  plan: Plan | null;
 };
 
 /**

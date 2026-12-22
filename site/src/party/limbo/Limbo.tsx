@@ -13,30 +13,43 @@ import { NameFace } from "../common";
 import { enableSensors, sensorStatus, useSensorStatus, useWakeLock } from "../sensors";
 import type { Word } from "./Backdrop";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, useChest, type Reading } from "./Cue";
-import { HowTo, ModePicker, barAsk, barTag, bodyRules, earRules, modeRules } from "./guide";
+import { HowTo, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
 import { QUIET, coaching, useCoach } from "./coach";
+import { hourOf } from "./hours";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
+import { Keepsake } from "./Keepsake";
+import { ModeLine } from "./Modes";
 import { usePortrait } from "./portrait";
-import { barDrops, crowdFor, riser, useLimboMusic } from "./music";
+import type { Poster } from "./poster";
+import { highlights, makeTape, takeLight, takeWord, useReplay } from "./replay";
+import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
 import { HOLD_MS, StandingNote, blindOff, phoneClock, useBlindLock, useFollow, useLean, usePose, useStanding } from "./parts";
-import { keepStyle, lookOf, nameHue, styled, tableColors } from "./scene3d/looks";
+import { keepStyle, lookOf, styled, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
-import { LimboStage, type StagePerson } from "./Stage";
-import { bestHere, keepBest, leaned, missedBy, outAt, standings, under, type Scores } from "./tally";
+import { LimboStage, type StagePerson, type Still } from "./Stage";
+import { bestHere, keepBest, leaned, missedBy, outAt, standings, under, type Scores, type Standing } from "./tally";
 import type { LimboPick } from "./guide";
 import "../../styles/party.css";
 
 type Mode = LimboPick;
 type Phase = { k: "setup" } | { k: "ready"; i: number } | { k: "count"; i: number; n: number; /** the phone began it by itself, on a chest: off it again, and it's given up */ auto?: boolean } | { k: "try"; i: number; ends: number; t0: number } | { k: "verdict"; i: number; ok: boolean; fell?: boolean } | { k: "bar" } | { k: "end"; winner: string | null };
 type Pending = { k: "blind" | "level"; stay: string[] } | { k: "retry" } | { k: "end"; winner: string | null };
-type Kept = { mode: Mode; level: number; bar: LimboBar; alive: string[]; passed: string[]; failed: string[]; fell?: string[]; best: Record<string, number>; gap?: Record<string, number>; phase: Phase; target: number; locks: Record<string, number>; pending: Pending | null; scores?: Scores };
+type Kept = { mode: Mode; level: number; /** the notches gone down without a bar of their own (`nextLevel`) */ skips?: number; bar: LimboBar; alive: string[]; passed: string[]; failed: string[]; fell?: string[]; best: Record<string, number>; gap?: Record<string, number>; phase: Phase; target: number; locks: Record<string, number>; pending: Pending | null; scores?: Scores };
 
 /** The picker's order: the phone-measured ways first, then blind lean, then a real bar. */
 const MODES: Mode[] = ["classic", "steady", "moving", "tilt", "party", "blind", "bar"];
 const pick = (n: number) => Math.floor(Math.random() * n);
-/** Hands free, how long everyone gets to see how a turn went before it's the next one's; and how long a new bar is shown by itself. */
+/**
+ * Hands free, how long everyone gets to see how a turn went before it's the next one's. It is still on
+ * the chest of the one who leaned, who can't see it: from when they take it off they get a look as
+ * well, and if they keep it on, it goes on anyway after a while.
+ */
 const NEXT_MS = 3800;
+const LOOK_MS = 2600;
+const WORN_MS = 8000;
+/** How long a new bar is shown by itself; two notches down takes a little longer. */
 const INTRO_MS = 1700;
+const INTRO2_MS = 2300;
 /** How long the champion has the whole screen before the standings come up under them. */
 const FINALE_MS = 3600;
 
@@ -63,6 +76,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const name = useMemo(() => Object.fromEntries(people.map((p) => [p.id, p.name])), [people]);
   const [mode, setMode] = useState<Mode>(saved?.mode ?? "classic");
   const [level, setLevel] = useState(saved?.level ?? 0);
+  const [skips, setSkips] = useState(saved?.skips ?? 0);
   /** this bar: classic, or one of the variants (party mode draws a new one each bar) */
   const [bar, setBar] = useState<LimboBar>(() => saved?.bar ?? classicBar());
   const [alive, setAlive] = useState<string[]>(saved?.alive ?? people.map((p) => p.id));
@@ -84,11 +98,11 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [pending, setPending] = useState<Pending | null>(saved?.pending ?? null);
   const [scores, setScores] = useState<Scores>(saved?.scores ?? {});
   const [note, setNote] = useState("");
-  /** a new bar has the stage to itself for a moment before it's somebody's turn */
-  const [intro, setIntro] = useState(false);
+  /** a new bar has the stage to itself for a moment before it's somebody's turn: how many notches down it came */
+  const [intro, setIntro] = useState(0);
   useEffect(() => {
     if (!intro) return;
-    const id = window.setTimeout(() => setIntro(false), INTRO_MS);
+    const id = window.setTimeout(() => setIntro(0), intro > 1 ? INTRO2_MS : INTRO_MS);
     return () => window.clearTimeout(id);
   }, [intro]);
   /** the champion has the whole screen to themselves, then come the standings (a tap brings them sooner) */
@@ -111,7 +125,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   // No sensor reading or countdown survives: the same person gets ready for the same bar.
-  useKeepProgress<Kept>({ mode, level, bar, alive, passed, failed, fell, best, gap, phase: phase.k === "count" || phase.k === "try" ? { k: "ready", i: phase.i } : phase, target, locks, pending, scores }, phase.k !== "setup" && phase.k !== "end");
+  useKeepProgress<Kept>({ mode, level, skips, bar, alive, passed, failed, fell, best, gap, phase: phase.k === "count" || phase.k === "try" ? { k: "ready", i: phase.i } : phase, target, locks, pending, scores }, phase.k !== "setup" && phase.k !== "end");
   const angle = blind ? target : limboAngle(level, mode);
   const newTarget = () => {
     const choices = BLIND_TARGETS.filter((a) => a !== target);
@@ -190,7 +204,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (phase.k !== "ready") return;
     playMusic();
     preloadHype();
-    setIntro(false);
+    setIntro(0);
     setPhase({ k: "count", i: phase.i, n: 3, auto });
   };
   // on somebody's chest: it counts in by itself...
@@ -291,21 +305,34 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       // (a fall is nobody's deepest lean: when nobody gets under, it can't win the bar)
       setBest((b) => ({ ...b, [id]: over ? 0 : (deg ?? Math.round(leanBest.current)) }));
       setScores((sc) => leaned(sc, id, deg ?? Math.round(leanBest.current)));
-      sfx.sadTrombone(0.7);
-      haptic(over ? [90, 50, 60, 40, 60] : [60, 40, 60]);
-      if (!realBar) window.setTimeout(() => (over ? groanForFall() : groanFor()), 700);
+      // (over backwards: down they go, the splash is the stage's as they land, and then "oh no")
+      if (over) whoops();
+      else sfx.sadTrombone(0.7);
+      haptic(over ? [20, 600, 140, 50, 60, 40, 60] : [60, 40, 60]);
+      if (!realBar) window.setTimeout(() => (over ? groanForFall() : groanFor()), over ? 1150 : 700);
     }
+    if (!realBar) tape.current.done(id, { angle, kind, side: kind === "tilt" ? bar.side : 0, how: ok ? "pass" : over ? "fall" : "fail" }, performance.now());
     setPhase({ k: "verdict", i, ok, fell: over });
   };
 
-  // hands free, nobody has to press for the next turn: long enough to see the cheer, and on
+  // hands free, nobody has to press for the next turn: long enough to see the cheer, for the one who leaned too, and on
   const auto = phase.k === "verdict" && chest.can && !realBar;
   const nextRef = useRef(() => {});
+  const said = useRef<{ phase: Phase | null; at: number; taken: number }>({ phase: null, at: 0, taken: 0 });
+  /** the button fills up to the next turn, once it's known when that is (ms) */
+  const [soon, setSoon] = useState(0);
   useEffect(() => {
-    if (!auto) return;
-    const id = window.setTimeout(() => nextRef.current(), NEXT_MS);
+    if (!auto) return setSoon(0);
+    const now = performance.now();
+    if (said.current.phase !== phase) said.current = { phase, at: now, taken: chest.taken };
+    const off = chest.taken !== said.current.taken;
+    // (somebody practising alone keeps it on: nobody to hand it to)
+    const known = off || people.length === 1;
+    const ms = Math.max(said.current.at + (known ? NEXT_MS : WORN_MS) - now, off ? LOOK_MS : 0);
+    if (known) setSoon((s) => s || ms);
+    const id = window.setTimeout(() => nextRef.current(), ms);
     return () => window.clearTimeout(id);
-  }, [auto, phase]);
+  }, [auto, phase, chest.taken, people.length]);
   const nextTurn = () => {
     if (phase.k !== "verdict") return;
     const nextI = phase.i + 1;
@@ -393,7 +420,9 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       if (again) return retryBar();
       if (stay.length === 0) return finish(deepest);
       if (stay.length === 1) return finish(stay[0]);
-      nextLevel(stay);
+      // everyone got under: two notches at once, as long as there are two (six people take a minute and a
+      // half a bar on one phone, and nobody wants to wait that long for one that puts nobody out)
+      nextLevel(stay, !realBar && !losers.length && limboAngle(level + 2, mode) > limboAngle(level + 1, mode) ? 2 : 1);
     };
     if (drinkers.length && !solo) {
       setPending(again ? { k: "retry" } : stay.length <= 1 ? { k: "end", winner: stay[0] ?? deepest } : { k: "level", stay });
@@ -425,7 +454,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setPhase(realBar ? { k: "bar" } : { k: "ready", i: 0 });
   };
 
-  const nextLevel = (stay: string[]) => {
+  const nextLevel = (stay: string[], notches = 1) => {
     setAlive(stay);
     setPassed([]);
     setFailed([]);
@@ -433,10 +462,12 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setBest({});
     setTook({});
     setGap({});
-    setLevel(level + 1);
-    setBar(makeBar(level + 1, bar.kind));
-    barDrops();
-    setIntro(true);
+    const down = level + notches;
+    setLevel(down);
+    setSkips((n) => n + notches - 1);
+    setBar(makeBar(down, bar.kind));
+    barDrops(notches);
+    setIntro(notches);
     setPhase(realBar ? { k: "bar" } : { k: "ready", i: 0 });
   };
 
@@ -476,10 +507,12 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setTook({});
     setGap({});
     setLevel(0);
+    setSkips(0);
     setScores({});
+    tape.current.clear();
     setBest0(bestHere());
     setRecord(false);
-    setIntro(!blind);
+    setIntro(blind ? 0 : 1);
     stood.forget();
     playMusic();
     preloadHype();
@@ -511,8 +544,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     <>
       <p>
         {zh
-          ? `手机竖着贴在胸前，屏幕朝外，往后仰到横杆的角度，撑住一秒多就算过，手机传给下一个人。横杆每一轮都更低，没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。`
-          : `Hold the phone upright on your chest, screen out, lean back to the bar's angle and hold it for a second, then pass the phone on. The bar gets lower every round. Miss and you're out (${drink}); the last one standing wins. It stops at 90° (the phone flat; 82° in hold steady and tilt through): once it's there and everyone gets under, the slowest is out, or on a moving bar whoever followed it loosest.`}
+          ? `手机竖着贴在胸前，屏幕朝外，往后仰到横杆的角度，撑住一秒多就算过，手机传给下一个人。横杆每一轮都更低，大家全过了就一次降两格；没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。`
+          : `Hold the phone upright on your chest, screen out, lean back to the bar's angle and hold it for a second, then pass the phone on. The bar gets lower every round, two notches at once when everyone makes it. Miss and you're out (${drink}); the last one standing wins. It stops at 90° (the phone flat; 82° in hold steady and tilt through): once it's there and everyone gets under, the slowest is out, or on a moving bar whoever followed it loosest.`}
       </p>
       <p>
         {zh
@@ -521,6 +554,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       </p>
       <p>{earRules(zh)}</p>
       <p>{bodyRules(zh)}</p>
+      <p>{careRules(zh)}</p>
       {modeRules(zh, drink, true).map((r) => (
         <p key={r}>{r}</p>
       ))}
@@ -539,9 +573,14 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             ? readPose("classic", angle, lean, {}, zh)
             : readPose(kind, angle, pose, { want: kind === "tilt" ? bar.side : 0, holdMs: bar.hold }, zh);
   const liveLean = kind === "classic" ? lean.lean : moving ? follow.lean : pose.lean;
+  // (every lean is kept for the replays at the end; a blind one stays blind till it's over, and has none)
+  const tape = useRef(makeTape());
+  useEffect(() => {
+    if (trying && cur) tape.current.beat(cur.id, performance.now(), liveLean, kind === "tilt" ? pose.side : 0);
+  }, [trying, cur, liveLean, kind, pose.side]);
 
   // ---- who stands where, doing what
-  const colors = useMemo(() => tableColors(people.map((p) => ({ id: p.id, color: nameHue(p.name) }))), [people]);
+  const colors = useMemo(() => tableColors(people.map((p, i) => ({ id: p.id, color: i }))), [people]);
   // (before a game somebody or other is always waving)
   const [waver, setWaver] = useState(0);
   const hanging = phase.k === "setup" || (phase.k === "end" && !phase.winner);
@@ -551,9 +590,18 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     return () => window.clearInterval(id);
   }, [hanging]);
   const winner = phase.k === "end" ? phase.winner : null;
+  // the end: the champion, and the best of the game played again (not behind the poster)
+  const [keeping, setKeeping] = useState(false);
+  const replay = useReplay(ended && !finale && !keeping && !reduced(), () => highlights(tape.current.clips()));
+  const again = replay.take;
   const crew: StagePerson[] = people.map((p, seat) => {
     const who = { id: p.id, name: p.name, color: colors[p.id], seat, hair: lookOf(p.name, seat) };
     const out = !alive.includes(p.id) || failed.includes(p.id);
+    if (again) {
+      const { clip, stage } = again;
+      if (p.id !== clip.who) return { ...who, at: "crowd", pose: "idle" };
+      return { ...who, at: "bar", phone: true, full: true, pose: stage === "lean" ? "lean" : clip.how, lean: again.lean, side: again.side };
+    }
     if (hanging) return { ...who, at: "photo", pose: (seat * 2 + waver) % Math.max(4, people.length + 1) === 0 ? "wave" : "idle" };
     if (phase.k === "end") return p.id === winner ? { ...who, at: "top", pose: "champ", phone: !realBar } : { ...who, at: "round", pose: "clap" };
     if (phase.k === "bar") return alive.includes(p.id) ? { ...who, at: "bar", pose: passed.includes(p.id) ? "pass" : failed.includes(p.id) ? "fail" : "idle" } : { ...who, at: "crowd", pose: "sit", sit: true };
@@ -568,10 +616,11 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       side: trying && kind === "tilt" ? pose.side : undefined,
     };
   });
-  const shot: ShotName = hanging ? "photo" : phase.k === "end" ? "top" : phase.k === "bar" ? "table" : phase.k === "ready" ? (intro ? "bar" : "ready") : phase.k === "count" ? "count" : phase.k === "try" ? "lean" : phase.k === "verdict" ? (phase.ok ? "pass" : phase.fell ? "fall" : blind ? "ready" : "fail") : "ready";
+  const shot: ShotName = again ? (again.stage === "lean" ? "lean" : again.clip.how) : hanging ? "photo" : phase.k === "end" ? "top" : phase.k === "bar" ? "table" : phase.k === "ready" ? (intro ? "bar" : "ready") : phase.k === "count" ? "count" : phase.k === "try" ? "lean" : phase.k === "verdict" ? (phase.ok ? "pass" : phase.fell ? "fall" : blind ? "ready" : "fail") : "ready";
 
   // ---- the one giant word
-  const barNo = blind ? (zh ? `盲仰第 ${level + 1} 轮` : `Blind round ${level + 1}`) : zh ? `第 ${level + 1} 杆` : `Bar ${level + 1}`;
+  const barAt = level + 1 - skips;
+  const barNo = blind ? (zh ? `盲仰第 ${barAt} 轮` : `Blind round ${barAt}`) : zh ? `第 ${barAt} 杆` : `Bar ${barAt}`;
   const tag = blind || realBar ? "" : barTag(bar, zh, mode === "party");
   const solo = people.length === 1;
   const word: Word = (() => {
@@ -579,7 +628,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       case "setup":
         return { text: "LIMBO", id: "limbo", over: best0 ? (zh ? `这部手机的纪录 ${best0.deg}° · ${best0.name}` : `Record on this phone: ${best0.deg}° · ${best0.name}`) : styled() ? undefined : zh ? "点一下小人，换个造型" : "Tap someone to change their look" };
       case "ready":
-        if (intro) return { text: `${angle}°`, id: `bar${level}`, fit: "88°", tone: "gel", over: <>{barNo}{tag && ` · ${tag}`}</>, enter: "slam" };
+        if (intro) return { text: `${angle}°`, id: `bar${level}`, fit: "88°", tone: "gel", over: <>{intro > 1 ? (zh ? "全过了，降两格" : "Everyone's under: down two") : barNo}{tag && ` · ${tag}`}</>, enter: "slam" };
         return { text: solo && !players.length ? barNo : (cur?.name ?? ""), id: `turn${level}-${phase.i}`, over: solo ? `${angle}°` : zh ? "轮到" : "Up next", className: "lb-turn-name" };
       case "count":
         return { text: String(phase.n), id: `count${phase.n}`, enter: "slam", className: "lb-count tabular" };
@@ -625,6 +674,27 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const sway = show?.kind === "moving" ? { bar: { ...show, moveMs: 1e9 }, startAt: shownAt, clock: phoneClock } : phase.k !== "setup" && moving ? { bar, startAt: phase.k === "try" ? phase.t0 : Number.MAX_SAFE_INTEGER, clock: phoneClock } : undefined;
   const free = useRef<HTMLDivElement>(null);
 
+  // ---- the end: everyone in order, and the same as a picture to keep
+  const board = useMemo(() => (phase.k === "end" && !solo ? standings(people.map((p) => p.id), scores, winner, blind) : []), [phase.k, solo, people, scores, winner, blind]);
+  const markOf = (r: Standing) => (blind ? (r.score.off ? `±${Math.round(r.score.off.sum / r.score.off.n)}°` : "") : realBar ? (zh ? `${r.score.bars} 杆` : `${r.score.bars}`) : `${r.score.deg}°`);
+  const still = useRef<Still | null>(null);
+  const poster = (): Poster => {
+    const d = new Date();
+    const cleared = zh ? `过了 ${level} 杆` : `${level} bar${level === 1 ? "" : "s"} cleared`;
+    return {
+      lang: zh ? "zh" : "en",
+      word: word.text,
+      over: solo ? (players.length ? `${people[0].name} · ${cleared}` : cleared) : `${zh ? board[0].title[0] : board[0].title[1]}${!blind && markOf(board[0]) ? ` · ${markOf(board[0])}` : ""}`,
+      angle: hourOf(level),
+      rows: board.map((r) => ({ place: r.place, name: name[r.id], color: colors[r.id], title: r.title[zh ? 0 : 1], mark: markOf(r) })),
+      dare: solo ? [zh ? "你能比我低吗？" : "Can you go lower?", record ? (zh ? "这部手机的新纪录" : "A new record on this phone") : zh ? "一部手机就能玩，不用下载" : "One phone, nothing to install"] : undefined,
+      sub: `${modeName(mode, zh)} · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`,
+      scan: zh ? "扫码，看你能仰多低" : "How low can you go?",
+      gel: GAME_BY_ID.limbo.gel,
+      people: (...how) => still.current?.(...how),
+    };
+  };
+
   const next = phase.k === "verdict" ? alive[phase.i + 1] : undefined;
   const actions =
     phase.k === "setup" ? (
@@ -645,7 +715,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         </button>
       )
     ) : phase.k === "verdict" ? (
-      <button type="button" className={`btn btn-primary btn-lg ${auto ? "lb-soon" : ""}`} style={auto ? { ["--soon" as string]: `${NEXT_MS}ms` } : undefined} onClick={nextTurn}>
+      <button type="button" className={`btn btn-primary btn-lg ${soon ? "lb-soon" : ""}`} style={soon ? { ["--soon" as string]: `${Math.round(soon)}ms` } : undefined} onClick={nextTurn}>
         {next ? (zh ? `下一个：${name[next]}` : `Next: ${name[next]}`) : blind ? (zh ? "看看谁差得最远" : "Who was furthest off?") : zh ? "这一杆结束" : "End of this bar"}
       </button>
     ) : phase.k === "bar" ? (
@@ -653,41 +723,49 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         {zh ? "放低横杆" : "Lower the bar"}
       </button>
     ) : phase.k === "end" && !finale ? (
-      <button
-        type="button"
-        className="btn btn-primary btn-lg"
-        onClick={() => {
-          setBar(classicBar());
-          setLevel(0);
-          setPassed([]);
-          setFailed([]);
-          setAlive(people.map((p) => p.id));
-          setBest0(bestHere());
-          setPhase({ k: "setup" });
-        }}
-      >
-        {zh ? "再来一局" : "Play again"}
-      </button>
+      <>
+        <Keepsake poster={poster} onOpen={setKeeping} />
+        <button
+          type="button"
+          className="btn btn-primary btn-lg"
+          onClick={() => {
+            setBar(classicBar());
+            setLevel(0);
+            setSkips(0);
+            setPassed([]);
+            setFailed([]);
+            setAlive(people.map((p) => p.id));
+            setBest0(bestHere());
+            setPhase({ k: "setup" });
+          }}
+        >
+          {zh ? "再来一局" : "Play again"}
+        </button>
+      </>
     ) : undefined;
 
   return (
-    <GameShell bleed title={GAME_BY_ID.limbo.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: cur?.id, out: phase.k === "setup" ? [] : phase.k === "end" && phase.winner ? people.filter((p) => p.id !== phase.winner).map((p) => p.id) : people.filter((p) => !alive.includes(p.id) || (!blind && failed.includes(p.id))).map((p) => p.id) }} status={phase.k !== "setup" ? { kind: "round", current: level + 1 } : undefined} actions={actions}>
+    <GameShell bleed title={GAME_BY_ID.limbo.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: cur?.id, out: phase.k === "setup" ? [] : phase.k === "end" && phase.winner ? people.filter((p) => p.id !== phase.winner).map((p) => p.id) : people.filter((p) => !alive.includes(p.id) || (!blind && failed.includes(p.id))).map((p) => p.id) }} status={phase.k !== "setup" ? { kind: "round", current: barAt } : undefined} actions={actions}>
       <div className="lb" data-phase={phase.k} onClick={finale ? () => setFinale(false) : undefined}>
         <LimboStage
-          angle={angle}
+          angle={again ? again.clip.angle : angle}
           level={level}
-          side={show?.kind === "tilt" ? show.side : phase.k !== "setup" && kind === "tilt" ? bar.side : 0}
-          sway={sway}
+          side={again ? again.clip.side : show?.kind === "tilt" ? show.side : phase.k !== "setup" && kind === "tilt" ? bar.side : 0}
+          sway={again ? undefined : sway}
           people={crew}
           shot={shot}
-          word={word}
-          near={reading?.near ?? 0}
-          flood={reading?.flood ?? 0}
-          floodTone={reading?.tone}
-          names={hanging && people.length > 1 && people.length <= 9}
-          celebrate={!!winner || record}
+          word={again ? takeWord(again, name[again.clip.who], zh) : word}
+          near={again ? takeLight(again).near : (reading?.near ?? 0)}
+          flood={again ? takeLight(again).flood : (reading?.flood ?? 0)}
+          floodTone={again ? takeLight(again).tone : reading?.tone}
+          names={hanging && !again && people.length > 1 && people.length <= 9}
+          celebrate={!again && (!!winner || record)}
           alone={phase.k === "count" || phase.k === "try"}
+          loud={again ? 0.7 : 1}
+          cut={replay.cut}
+          wipe={replay.wipe}
           free={free}
+          still={still}
           onPick={
             hanging
               ? (id) => {
@@ -708,7 +786,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           {phase.k === "setup" && (
             <>
               <HowTo mode={mode} />
-              <ModePicker modes={MODES} value={mode} off={people.length < 2 ? ["blind"] : []} onPick={setMode} />
+              <ModeLine modes={MODES} value={mode} off={people.length < 2 ? ["blind"] : []} onPick={setMode} />
               {note && (
                 <p className="lb-note" role="alert">
                   {note}
@@ -719,7 +797,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
           {phase.k === "ready" && cur && (
             <div className="lb-turn">
-              <p className="lb-do">{chest.can ? (zh ? "手机翻过来贴上胸口，站稳就开始" : "Turn the phone onto your chest and stand still") : zh ? "手机贴在胸口，屏幕朝外" : "Phone on your chest, screen out"}</p>
+              <p className="lb-do">{spotLine(angle, solo, zh) ?? (chest.can ? (zh ? "手机翻过来贴上胸口，站稳就开始" : "Turn the phone onto your chest and stand still") : zh ? "手机贴在胸口，屏幕朝外" : "Phone on your chest, screen out")}</p>
               <p className="lb-ask">{blind ? (zh ? `凭感觉仰到 ${angle}°，停住就锁定。看不到自己的角度` : `Lean to what feels like ${angle}° and hold still. You won't see your angle`) : barAsk(bar, angle, zh)}</p>
               {!realBar && (sensors === "none" || sensors === "denied") && (
                 <p className="lb-note" role="alert">
@@ -766,12 +844,12 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               {record && <p className="lb-record">{zh ? "这部手机的新纪录！" : "A new record on this phone!"}</p>}
               {!solo && (
                 <ol className="lb-board">
-                  {standings(people.map((p) => p.id), scores, winner, blind).map((r) => (
+                  {board.map((r) => (
                     <li key={r.id} className={r.id === winner ? "is-top" : ""} style={{ ["--who" as string]: colors[r.id] }}>
                       <b className="lb-place tabular">{r.place}</b>
                       <span className="lb-board-name">{name[r.id]}</span>
                       <span className="lb-board-title">{r.title[zh ? 0 : 1]}</span>
-                      <span className="lb-board-deg tabular">{blind ? (r.score.off ? `±${Math.round(r.score.off.sum / r.score.off.n)}°` : "") : realBar ? (zh ? `${r.score.bars} 杆` : `${r.score.bars}`) : r.score.deg ? `${r.score.deg}°` : "0°"}</span>
+                      <span className="lb-board-deg tabular">{markOf(r)}</span>
                     </li>
                   ))}
                 </ol>

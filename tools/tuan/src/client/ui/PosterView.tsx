@@ -1,13 +1,13 @@
-// A poster in a sheet (a group buy's, MyOffer.tsx; a shop's, My.tsx): drawn on the phone by `draw`,
+// A poster in a sheet (a group buy's, MyOffer.tsx; a shop's, ShopPoster.tsx): drawn on the phone by `draw`,
 // shown, and kept with a long press, saved or sent on. Only the merchant's pages load this.
 import { useEffect, useState } from "preact/hooks";
 import { inWeChat, t } from "../i18n";
 import { Sheet, useLang } from "./common";
 
-export function PosterView({ name, draw, onClose }: { name: string; draw: () => Promise<Blob>; onClose: () => void }) {
+export function PosterView({ name, draw, onClose, title = t("posterTitle") }: { name: string; draw: () => Promise<Blob>; onClose: () => void; title?: string }) {
   useLang();
   return (
-    <Sheet title={t("posterTitle")} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <PosterPicture name={name} draw={draw} />
     </Sheet>
   );

@@ -110,6 +110,12 @@ async function report(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   return new Response(null, { status: 204 });
 }
 
+/** A room's link, sent to someone: its preview says which room it's an invitation to. */
+const invitation = (page: Response, room: string) =>
+  new HTMLRewriter()
+    .on('meta[property="og:title"]', { element: (el) => void el.setAttribute("content", `到此一游，房间 ${room}，来一起玩 · Join room ${room}`) })
+    .transform(page);
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
@@ -120,16 +126,21 @@ export default {
     }
     if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return Response.redirect(new URL(`${BASE}/`, url).toString(), 302);
     const path = url.pathname.slice(BASE.length) || "/";
-    // On changle.ca a game starts from a table, so the game's own start page and a bare /tv lead to
-    // the game's card and to changle.ca's big screen. (A computer running the game by itself keeps them.)
+    // On changle.ca the game's own address (typed off a poster) is the one-phone game, one tap from
+    // playing, with the way to a table of phones in it; where the visit came from goes along. A bare /tv is
+    // changle.ca's big screen. (A computer running the game by itself keeps its start page and that.)
     if (env.STANDALONE !== "1") {
-      if (path === "/") return Response.redirect(new URL("/#/g/trip", url).toString(), 302);
+      if (path === "/") return Response.redirect(new URL(`${BASE}/demo${url.search}`, url).toString(), 302);
       if (/^\/tv\/?$/.test(path)) return Response.redirect(new URL("/tv", url).toString(), 302);
     }
     // Room and big-screen links (and the start page) are the app's page. Serve it for them directly
     // rather than relying on the browser sending Sec-Fetch-Mode (older iPhones don't), so a scanned
     // QR code always opens. (The file is app.html, served at /trip/app.)
-    if (path === "/" || /^\/(r\/\d{4}|tv(\/\d{4})?)\/?$/.test(path)) return env.ASSETS.fetch(new Request(new URL(`${BASE}/app`, url), req));
+    if (path === "/" || /^\/(r\/\d{4}|tv(\/\d{4})?)\/?$/.test(path)) {
+      const page = await env.ASSETS.fetch(new Request(new URL(`${BASE}/app`, url), req));
+      const room = path.match(/^\/r\/(\d{4})/)?.[1];
+      return room && page.ok ? invitation(page, room) : page;
+    }
     const parts = path.split("/").filter(Boolean);
     if (parts[0] !== "api") return env.ASSETS.fetch(req);
 

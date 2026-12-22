@@ -64,7 +64,9 @@ function Giant({ word, room, aside }: { word: Word; room: number; aside: number 
       const px = Math.max(24, Math.min((wide / Math.max(1, ink.w)) * SAMPLE, (tall / Math.max(1, ink.up + Math.max(0, ink.down))) * SAMPLE));
       const k = px / SAMPLE;
       const drop = (ink.base + ink.down) * k;
-      setSize((s) => (Math.abs(s.px - px) < 0.5 && Math.abs(s.drop - drop) < 0.5 ? s : { px, drop, up: ink.up * k }));
+      // (from the ink's own foot to its top: a Chinese character reaches below the line Latin letters stand on)
+      const up = (ink.up + Math.max(0, ink.down)) * k;
+      setSize((s) => (Math.abs(s.px - px) < 0.5 && Math.abs(s.drop - drop) < 0.5 && Math.abs(s.up - up) < 0.5 ? s : { px, drop, up }));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -232,9 +234,10 @@ export function Backdrop({
   } as CSSProperties;
   const aurora = Math.max(0, Math.min(1, (angle - 74) / 12));
   return (
-    <div className="lbs-back" style={css}>
+    <div className={`lbs-back is-${word?.tone ?? "moon"}`} style={css}>
       <div className="lbs-sky" ref={sky} aria-hidden="true">
         <i className="lbs-air" />
+        <i className="lbs-dusk" />
         <Stars show={hour.stars} />
         {aurora > 0 && (
           <div className="lbs-aurora" style={{ opacity: aurora }}>

@@ -1,5 +1,9 @@
 // Merchant startup. Only the merchant shell loads this entry. Pages and routes:
-//   /tuan/my                     a merchant's home: their shops and group buys (signed in)
+//   /tuan/my                     商家后台 (T81), 今天: what to do now, and how it's going (signed in)
+//   /tuan/my/orders              订单: every group buy's orders on one list, each with what it needs next
+//   /tuan/my/goods               商品: what the shop sells, and starting to sell more
+//   /tuan/my/shop                店铺: its face, its buyers, its business
+//   /tuan/my/owner               站长: the site's owner alone
 //   /tuan/my/t/<group buy>       a group buy's orders and sheets, for its merchant
 //   /tuan/my/t/<group buy>/edit  changing it
 //   /tuan/my/new/<shop>          starting one in a shop (…?from=<group buy> starts from that one)
@@ -7,6 +11,9 @@
 //   /tuan/my/s/<shop>/customers  顾客名单: its customers, to find, sort, call, and send some a coupon
 //   /tuan/my/s/<shop>/report     销售报表: what came in a day, a week or a month at a time, and what sold
 //   /tuan/my/s/<shop>/pay        收款对账: the bank's notices pasted, matched to its orders, marked paid together
+//   /tuan/my/s/<shop>/bookings   预约和开台: a day's bookings and every table, for the desk
+//   /tuan/my/s/<shop>/booking    在线预约: what can be booked there, when, and by which rules
+//   /tuan/my/s/<shop>/words      中英对照: what the shop wrote and how it reads in the other language
 //   /tuan/my/apply               asking to open a shop, a step at a time
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
@@ -14,9 +21,10 @@ import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
 import { merchantRoute, type MerchantRoute } from "../engine/routes";
 import { address, navigate, partsOf } from "./nav";
-import { getMy, getMyOffer, getMyDoc, myShopHere, prepareMerchant, restoreSession, session } from "./api";
+import { getBoard, getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown } from "./api";
 import { clearPacking, forget } from "./kept";
-import { t } from "./i18n";
+import { ownWords, t, type Key } from "./i18n";
+import "./saying";
 import { TopBar, useLang } from "./ui/common";
 import { startApp } from "./ui/install";
 import { enterLook, lookingAt } from "./look";
@@ -24,12 +32,34 @@ import { LookBar } from "./ui/LookBar";
 
 // 示例店的商家后台 (T72): a page asked for with ?look=<shop> looks from here on, before anything asks who's signed in
 enterLook();
+// (who runs a shop reads what they wrote; a visitor reads an example shop's in their own language, as on its page)
+if (!lookingAt()) ownWords();
+
+/** 商家后台's places along the bottom (Desk.tsx). */
+const TABS: ReadonlySet<MerchantRoute> = new Set(["home", "list", "goods", "mine", "site"]);
+const TITLES: Partial<Record<MerchantRoute, Key>> = { home: "wbToday", list: "wbOrders", goods: "wbGoods", mine: "wbShop", site: "wbSite" };
 
 async function openPage(route: MerchantRoute | null, id: string, query: URLSearchParams) {
   switch (route) {
     case "home": {
-      const { My } = await import("./ui/My");
-      return <My />;
+      const { Today } = await import("./ui/Today");
+      return <Today />;
+    }
+    case "list": {
+      const { MyOrders } = await import("./ui/MyOrders");
+      return <MyOrders />;
+    }
+    case "goods": {
+      const { MyGoods } = await import("./ui/MyGoods");
+      return <MyGoods />;
+    }
+    case "mine": {
+      const { MyShopTab } = await import("./ui/MyShopTab");
+      return <MyShopTab />;
+    }
+    case "site": {
+      const { SiteTab } = await import("./ui/SiteTab");
+      return <SiteTab />;
     }
     case "apply": {
       const { ApplyPage } = await import("./ui/Apply");
@@ -45,8 +75,7 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
     }
     case "orders": {
       const { MyOfferView } = await import("./ui/MyOffer");
-      // MyOffer now owns these listeners for the rest of this document.
-      removeEventListener("click", shopChanged);
+      // MyOffer now owns this listener for the rest of this document.
       removeEventListener("storage", packingChanged);
       return <MyOfferView offerId={id} />;
     }
@@ -72,6 +101,18 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
     case "payments": {
       const { Payments } = await import("./ui/Payments");
       return <Payments slug={id} />;
+    }
+    case "bookings": {
+      const { Board } = await import("./ui/Board");
+      return <Board slug={id} query={query} />;
+    }
+    case "booking": {
+      const { BookSetup } = await import("./ui/BookSetup");
+      return <BookSetup slug={id} />;
+    }
+    case "words": {
+      const { Words } = await import("./ui/Words");
+      return <Words slug={id} />;
     }
     default: {
       const { NotFound } = await import("./ui/Home");
@@ -104,13 +145,16 @@ const ready = signIn().then(token => {
     // MyOffer consumes a one-shot query before a sheet pushes its own history
     // entry. An already-filled order list would open the sheet on the query URL.
     const query = new URLSearchParams(location.search);
+    const tab = route !== null && TABS.has(route);
     if (route === "orders" && ["new", "pick", "issue"].some(key => query.has(key))) {
       forget(`/my/offers/${parts[2]}`);
       return token;
     }
     const read = route === "orders" ? getMyOffer(parts[2])
       : route === "edit" ? getMyDoc(parts[2])
-      : route === "home" || route === "create" || route === "weekly" ? getMy() : null;
+      : route === "bookings" ? (query.has("see") ? null : getBoard(parts[2], query.get("day") ?? ""))
+      : route === "list" ? getMy().then(home => { const shop = shopShown(home.shops, query.get("shop") ?? ""); return shop && getDesk(shop.slug); })
+      : tab || route === "create" || route === "weekly" ? getMy() : null;
     void read?.catch(() => {}); // the mounted page owns the error and retry
   }
   return token;
@@ -138,6 +182,7 @@ function MyPage({ path }: { path: string }) {
       if (gone) return;
       if (token !== session()) return location.reload();
       setPage(view);
+      if (token && route !== null && TABS.has(route)) fetchPlaces();
     }, () => { if (!gone) setFailed(true); });
     return () => { gone = true; };
   }, []);
@@ -148,15 +193,25 @@ function MyPage({ path }: { path: string }) {
 
   if (!translated) return <div class="page" data-waiting><p class="loading">{t("loading")}</p></div>;
   const items = route === "edit" || route === "create";
-  const label = items ? t("loadingItems") : route === "home" || route === "orders" ? t("loadingOrders") : t("loading");
-  if (!page) return <div class="page" data-waiting>
+  const tab = route !== null && TABS.has(route);
+  const title = items ? (route === "edit" ? "editChange" : "editNew") : route && TITLES[route];
+  const label = items ? t("loadingItems") : tab || route === "orders" ? t("loadingOrders") : t("loading");
+  if (!page) return <div class={tab ? "page page-grouped page-desk" : "page"} data-waiting>
     <TopBar />
-    {(items || route === "home") && <section class="hero"><h1>{t(items ? route === "edit" ? "editChange" : "editNew" : "myTitle")}</h1></section>}
+    {title && <section class={tab ? "wb-title" : "hero"}><h1>{t(title)}</h1></section>}
     <p class="loading" role="status">{label}</p>
   </div>;
-  return items || route === "orders" || route === "home"
+  return items || route === "orders" || tab
     ? <div data-read="">{page}<p class="loading" role="status">{label}</p></div>
     : page;
+}
+
+/** The other places along the bottom, fetched once one of them is drawn: a tap on the bar then waits for no script. */
+let near = false;
+function fetchPlaces() {
+  if (near) return;
+  near = true;
+  setTimeout(() => void Promise.all([import("./ui/Today"), import("./ui/MyOrders"), import("./ui/MyGoods"), import("./ui/MyShopTab"), import("./ui/MyOffer")]).catch(() => { near = false; }), 2500);
 }
 
 function MyApp() {
@@ -167,24 +222,17 @@ function MyApp() {
   const [words, setWords] = useState(false);
   useLayoutEffect(() => { if (looking) void dictionary.then(() => setWords(true), () => {}); }, []);
   return <>
-    {looking && words && <LookBar slug={looking} />}
+    {looking && words && <LookBar slug={looking} play={["bookings", "list"].includes(merchantRoute(partsOf(path.split("?")[0])) ?? "")} />}
     <MyPage key={path} path={path} />
   </>;
 }
 
-// Until the orders module loads, a direct visit to the home still needs to
-// discard another shop's packing ticks. Same-tab writes don't fire storage.
-function shopChanged(event: MouseEvent) {
-  if (location.pathname !== BASE + "/my" || !(event.target instanceof Element)) return;
-  if (!event.target.closest(".shop-tabs button, .toast button")) return;
-  const shop = myShopHere();
-  if (shop) clearPacking(shop);
-}
+// Until the orders module loads, another tab's choice of shop still discards
+// the last one's packing ticks (this tab's own choice does it itself: Desk.tsx).
 function packingChanged(event: StorageEvent) {
   if (event.key === "changle.session" || event.key === null) clearPacking();
   if (event.key === "tuan.myshop" && event.newValue) clearPacking(event.newValue);
 }
-addEventListener("click", shopChanged);
 addEventListener("storage", packingChanged);
 
 // A restored history entry can have missed the storage event while frozen.

@@ -6,6 +6,8 @@ import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
 import type { DanmuLine } from "./dj/danmu";
+import type { FirstSong } from "./dj/midnight";
+import type { Plan } from "./dj/plan";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { StraightFaceView } from "./straightface/types";
@@ -119,6 +121,8 @@ export type Fx =
   | "drop"
   | "ask"
   | "req"
+  /** 打碟's DJ 配歌: a player had the DJ pick tonight's list */
+  | "plan"
   | "pad"
   | "song"
   | "mix"
@@ -180,9 +184,14 @@ export type RogueView = {
   house?: House;
   /** which deck of the night this is, from 1 */
   deck?: number;
+  /** the players in the order they sit (left and right are read off this) */
+  order?: string[];
+  /** whom the last deck landed on most: the crown is theirs for this one */
+  kings?: string[];
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
-  grab: { next: number; claimed: Record<string, number>; endsAt: number } | null;
+  /** `opens`: when the number may be tapped */
+  grab: { next: number; claimed: Record<string, number>; opens?: number; endsAt: number } | null;
   sevens: { n: number; speaker: string; endsAt: number; log: { pid: string; n: number; pass: boolean }[] } | null;
   interrupt: { kind: "camera"; by: string; phase: "freeze" | "judge"; endsAt: number } | { kind: "nose"; by: string; endsAt: number; tapped: string[] } | null;
 };
@@ -314,6 +323,8 @@ export const DRAW_GUESS_MAX = 40;
 /** 你画我猜: one round's clock, online as on one phone (the game's card says a minute). */
 export const DRAW_ROUND_MS = 60_000;
 
+/** One of the three orders a king may pick from (its words still have {a} {b} {c} in them). */
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string };
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -322,12 +333,30 @@ export type KingView = {
   ready: string[];
   pulledIds: string[];
   king: string | null;
-  cmd: { text: T; nums: number[] } | null;
+  /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words */
+  cmd: { text: T; nums: number[]; raw?: T; toy?: string; own?: boolean } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
   pulled: boolean;
   count: number;
+  // since King's Game 2.0 (a page that's newer than the server finds these missing)
+  /** which hand this is: every deal is a new one, a round dealt again too */
+  deal?: number;
+  /** when this phase began (the room's clock): every screen plays the same show from it */
+  at?: number;
+  /** which slip each one pulled; there's one more slip than players, and the last is the king's own number */
+  slots?: Record<string, number>;
+  slips?: number;
+  heat?: 1 | 2 | 3;
+  /** the three orders, on the king's phone only */
+  offer?: KingOffer[] | null;
+  /** who holds the numbers called, in the order they were called */
+  called?: { n: number; id: string }[];
+  /** the last revolt this round: the crown tossed between the king and one who won't */
+  revolt?: { who: string; wins: boolean; at: number } | null;
+  /** the king of the hand before */
+  last?: string | null;
 };
 
 /** 我从来没有 so far, per player, for the titles at the end: had done it, was the only one who had, the table's most-likely pick, ran out of fingers. */
@@ -375,14 +404,26 @@ export type DiceView = {
 };
 
 export type WheelSliceKind = "drink" | "safe" | "truth" | "dare" | "again" | "custom";
-export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind };
+/** `w`: how wide it is next to the others (data/wheel.ts WIDTHS); left out, 1 */
+export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind; w?: number };
 export type WheelView = {
   id: "wheel";
   turn: string;
   slices: WheelSliceView[];
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt";
+  /** fate: the disc has turned over to everyone's names, and a second spin picks one */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate";
   result: number | null;
   revealAt: number;
+  /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
+  spin: { from: number; speed: number; at: number } | null;
+  /** the names on the disc's other side, in order, and their own spin (from 0) */
+  fate: { list: string[]; speed: number; at: number; why: "pick" | "doer" } | null;
+  /** whose the card is, when a second spin picked someone other than the spinner */
+  doer: string | null;
+  /** who does what it says: the one who spun, or someone a second spin picks (the host sets it) */
+  who: "self" | "fate";
+  /** 再转一次: the same person spins again */
+  again: boolean;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
@@ -513,7 +554,9 @@ export type FreezeView = {
   phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
+  /** what a page opened before Dec 21 plays; `song` is this round's (shared/engine/games/freezeRound.ts) */
   groove: string;
+  song?: string;
   musicAt: number;
   stopAt: number;
   judgeAt: number;
@@ -537,6 +580,15 @@ export type FreezeView = {
   slowEnd: number;
   /** caught moving fast in the slow stretch (they're in moved too) */
   fast: string[];
+  /** fake stops (假停) on; this round's: the music drops out and comes back, nobody is judged (server time; 0 when none) */
+  fakes?: boolean;
+  fakeAt?: number;
+  fakeEnd?: number;
+  /** the trick this round is the first to use, to be told about */
+  fresh?: "pose" | "slow" | "fake" | null;
+  /** how often each has been caught so far, and the round each went out in (knockout) */
+  falls?: Record<string, number>;
+  outAt?: Record<string, number>;
   /** the phone judging through its camera (someone not dancing), if any */
   cam: string | null;
   /** how many the camera saw move in this hold (-1 until it says) */
@@ -595,6 +647,8 @@ export type LimboView = {
   /** everyone's lean right now, this bar (degrees; a phone sends it a few times a second; none in blind lean) */
   leans: Record<string, number>;
   sensors: string[];
+  /** the hairstyle each player picked for themselves (party/limbo/scene3d/looks.ts); none: their seat's. A rooms server from before 2026-12-22 sends none. */
+  looks?: Record<string, number>;
   winner: string | null;
 };
 
@@ -852,7 +906,7 @@ export type DramaView = {
     culprit: T;
     group?: DramaGroupKey;
     art?: string;
-    lines?: { beats: T[]; roles: { trait: T; steps: { say: T; ask: T }[] }[]; culprit: T[] };
+    lines?: { beats: T[]; roles: { trait: T; steps: { say: T; ask: T; to?: number }[] }[]; culprit: T[] };
   } | null;
   /**
    * who plays whom, in order (a famous scene: `brief` is how to play the part, `first` its opening
@@ -928,7 +982,9 @@ export type DramaView = {
   acts?: {
     mode: "show" | "pk" | "classic" | "read";
     title: T;
-    cast: { pid: string; role: T }[];
+    cast: { pid: string; role: T; dress?: string }[];
+    /** a palace scene: whoever has no costume of their own wore the palace's */
+    palace?: boolean;
     culprit: string | null;
     caught: boolean;
     fooled: number;
@@ -1052,6 +1108,11 @@ export type DjView = {
   /** 全场沸腾: when the table last filled the meter, and how many times tonight (shared/dj/boil.ts;
    *  none from a rooms server before Dec 21) */
   boil?: { at: number; n: number };
+  /** 跨年 (shared/dj/midnight.ts, Dec 21): the songs wanted as the new year's first, the last midnight
+   *  counted down to here, and whether the host has it on (left out by a server a moment behind) */
+  first?: { list: FirstSong[]; done: string | null; on: boolean };
+  /** DJ 配歌 (shared/dj/plan.ts, Dec 21): what's left of the DJ's list for tonight, its name and who had it picked */
+  plan?: Plan | null;
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */
@@ -1163,7 +1224,8 @@ export type StrokeOp =
 export type Stroke = { id: string; c: string; w: number; p: number[] };
 
 export type ClientMsg =
-  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string } }
+  /** `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint */
+  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
   | { t: "ping"; c: number };

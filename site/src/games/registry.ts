@@ -83,7 +83,7 @@ export type GameMeta = {
   drinking?: boolean;
   /** its card says 新 / New until this day (YYYY-MM-DD), about a month after it went live */
   newUntil?: string;
-  /** one-phone play needs a different number of names, or works differently */
+  /** one-phone play needs a different number of names (0: none, the game asks for itself), or works differently */
   solo?: { min: number; hint: T };
 };
 
@@ -113,6 +113,7 @@ export const GAMES: GameMeta[] = [
     blurb: t("抽一张牌，牌面说了算", "Draw a card. The card is the law."),
     minPlayers: 2,
     maxPlayers: 15,
+    solo: { min: 2, hint: t("手机放桌子中间，轮流抽牌", "Phone in the middle, take turns drawing") },
     gel: "#ff6b5e",
     category: "drink",
     minutes: 20,
@@ -132,7 +133,8 @@ export const GAMES: GameMeta[] = [
     minutes: 45,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 1, hint: t("一台手机轮流玩，可以加电脑队", "Pass one phone round, with computer teams if you like") },
+    // (its own page has its own people, computer teams among them: nobody to seat here first)
+    solo: { min: 0, hint: t("一个人也能玩，电脑队陪你；也能传着玩", "Play alone against computer teams, or pass it round") },
   },
   {
     id: "superlatives",
@@ -253,7 +255,7 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "freeze-dance",
     name: t("木头人蹦迪", "Freeze Dance"),
-    blurb: t("音乐一停，全场定住", "When the music stops, freeze."),
+    blurb: t("音乐一停，全变木头", "When the music stops, turn to wood."),
     minPlayers: 2,
     maxPlayers: 15,
     gel: "#31b9ff",
@@ -261,7 +263,7 @@ export const GAMES: GameMeta[] = [
     minutes: 5,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 2, hint: t("手机放音乐，一个人当裁判", "The phone plays the music, one person judges") },
+    solo: { min: 2, hint: t("手机放音乐，一个人当裁判，或者让手机判", "The phone plays the music. One person judges, or the phone does") },
   },
   {
     id: "wheel",
@@ -353,7 +355,7 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "dj-booth",
     name: t("打碟", "DJ Booth"),
-    blurb: t("电视当音箱，大家用手机一起打碟", "The TV is the speaker. Everyone DJs from their phone."),
+    blurb: t("扫码点歌，电视放整首 MV", "Scan, pick a song, the TV plays it"),
     minPlayers: 1,
     maxPlayers: 15,
     gel: "#ff5ad8",
@@ -361,7 +363,8 @@ export const GAMES: GameMeta[] = [
     minutes: 30,
     ready: true,
     speaker: "/dj",
-    newUntil: "2026-12-01",
+    // (made over on Dec 21)
+    newUntil: "2027-01-03",
   },
   // its own Worker at changle.ca/hide (games/hide-crowd), started from a table like 到此一游; its gel
   // fills the green gap between Limbo's lime and the mint, its card sits last so the board stays put

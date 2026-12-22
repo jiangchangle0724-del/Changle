@@ -218,7 +218,14 @@ is back in the app's script (the browser check looks).
 | `web/app/ui/Erase.tsx` | Erasing the vault at once (with it open), and the notice shown while an erasing asked for before C39 still waits |
 | `web/app/ui/Consent.tsx` | Before first use: the five things agreed to, each a box of its own, the documents a tap away, "not for me" for whoever is not in BC or under 19 (CON-1 to CON-6). The texts are `legal/*.md` (drafts for counsel, English authoritative), taken in whole by the build (`web/app/legal.ts`); their hashes are `src/core/consent.ts`, checked against the files by `tests/consent.test.ts`; the record is `src/server/consent.ts`, and `vault/start` waits for it where `CONSENT` is "required" (wrangler.jsonc; assessment 1.22) |
 | `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`). Opened from a line of "where the money went" (the overview, the home, a month's review, a budget: `share`), only that category's lines of that month, under its total; a line filed elsewhere there stays in view (`listed`'s `share` and `keep`, `spentOn`). The category and the overview's month are kept with their steps of the browser's history, so a reload keeps them (`App.tsx`, `shareIn`, `monthIn`) |
-| `web/app/ui/Import.tsx` | Importing a statement: the account, the file, what it leaves open, the columns of a table two readings fit, the preview, saving and sending |
+| `web/app/ui/Import.tsx` | Importing statements: the file, what it leaves open, the columns of a table two readings fit, the preview, the account, saving and sending |
+| `web/app/ui/Many.tsx` | Several statements at once (C80): the list, under their accounts; which go in with one press and which are looked at first is `src/app/batch.ts` |
+| `web/app/ui/Ask.tsx`, `Answer.tsx`, `asked.ts` | Ask: a question in the person's own words, its answer as a card, and what is worth asking next. What a question says is read by `src/app/asked.ts` (with `when.ts` for times and `simplified.ts` for traditional characters), and worked out by `src/app/ask.ts` from the open ledger, on the device: no model, no request. A new way of saying something is a pattern in `asked.ts` and a line in `tests/ask-everyday.test.ts`; every question the page offers must be one it understands (the same test asks them all, in both languages) |
+| `web/app/ui/Coming.tsx` | The month's calendar of pay and bills: the account's balance on each day, known then expected (`monthPlan` in `src/app/calendar.ts`), the days, and the list of what comes next. `thenOf` is the same for one day ahead: what Ask says of the month's end, of a bill, or of the lowest day in between |
+| `web/app/ui/line.ts`, `run.ts`, `pace.tsx` | What the line charts share: a smooth line and an element's size, a finger or the pointer running along it, and the month's own line and its days by depth |
+| `web/app/ui/art.tsx` | The home as a picture, for the signed-out page and an empty vault |
+| `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
+| `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
 | `web/app/i18n.ts` | Every word a person reads, in Chinese and English |
@@ -354,6 +361,27 @@ await store.sync(remote);
 - **What comes out of the store is checked.** A record that is not what its kind says (written
   by another version, or merged from two devices) is left out, not trusted.
 - A CSV layout the person confirmed is kept with the account (`layout`), for the next file.
+
+## How far each account is known
+
+Statements end on days of their own: on almost any day one account's last statement is weeks old
+and another's is new. So "nothing has come" is only ever said as far as the account itself is known:
+
+- `src/app/reach.ts`: `reachOf(store, today)` gives each account's `to` (the later of its last line
+  and the last day its files tell of) and `seen` (the day up to which a line that is not there has
+  not come: `to`, or today for an account kept by hand). A PDF statement says its own period; a
+  download's rows only say when money last moved, so it is taken to go on to the day it was
+  imported, or to the end of a month that was over by then (`toldTo`).
+- `src/app/series.ts`: what keeps coming round, for every screen that says so (the calendar, the
+  overview, the findings, Ask). Each series is judged as far as its own account is known
+  (`seriesOf`), and the first charge or two at a new price belong to the series they carry on
+  (`comingRound`). A next day that a statement not in yet may hold is never told as a day gone by
+  (`nextOf`).
+- Setting one time against another is like for like: each account over the days of the later time
+  that it is known for, and the same days of the earlier (`standingOf` in `src/app/month.ts`,
+  `alike` in `src/app/ask.ts`). The home and Ask must give the same difference.
+- `tests/statements-apart.test.ts` has three accounts whose statements end on different days, and
+  asks all of it. A new figure that compares, forecasts or says something is missing belongs there.
 
 ## Any bank's file
 

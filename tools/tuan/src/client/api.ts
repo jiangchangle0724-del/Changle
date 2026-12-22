@@ -12,9 +12,10 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
-import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck } from "../api";
+import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage, type Worded, type WordsPage } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
+import type { BookingMove, BookingPlan } from "../engine/booking";
 import { CODE_RE } from "../engine/deals";
 import { LINES_MAX } from "../engine/order";
 import { piecesOf, QTY_MAX } from "../engine/money";
@@ -72,9 +73,14 @@ export function pushedHere(): Pushed {
   return { merchant: kept.merchant === true, orders: codes(kept.orders), all: kept.all === true, off: codes(kept.off), goods: kept.goods === true, shops: kept.shops === true, opens: codes(kept.opens) };
 }
 export const notePushed = (pushed: Pushed): void => write("tuan.push", JSON.stringify(pushed));
-/** The shop a merchant's home showed last, of the several an account runs (My.tsx): its address. */
+/** The shop a merchant's home showed last, of the several an account runs (Desk.tsx): its address. */
 export const myShopHere = (): string => read("tuan.myshop") ?? "";
 export const keepMyShop = (slug: string): void => write("tuan.myshop", slug);
+/** 商家后台's places along the bottom as they were last (Desk.tsx): drawn while the home is still on its way. */
+export const savedPlaces = (): string[] => (read("tuan.places") ?? "").split(",").filter(Boolean);
+export const savePlaces = (places: readonly string[]): void => write("tuan.places", places.join());
+/** The shop 商家后台 shows, of the ones an account runs: the one asked for, else the one shown last on this phone, else the newest. */
+export const shopShown = <T extends { slug: string }>(shops: readonly T[], asked = ""): T | undefined => shops.find((shop) => shop.slug === (asked || myShopHere())) ?? shops[0];
 
 /** The shops kept on this phone (收藏), the last kept first: their addresses. */
 export const keptShops = (): string[] => keptCards().map((card) => card.slug);
@@ -408,6 +414,12 @@ export function newKey(): string {
 
 // ---------- the server ----------
 
+/** 商家的话 (T82): what a merchant wrote, in the other language, comes with the answers; a buyer's page hears of it here (src/client/saying.ts). */
+let heard: (saying: Record<string, string> | undefined) => void = () => {};
+export const hearSaying = (hear: typeof heard): void => {
+  heard = hear;
+};
+
 /** An answer that wasn't the thing asked for; `network` when the server couldn't be reached at all. */
 export class ApiFail extends Error {
   constructor(
@@ -537,6 +549,7 @@ async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unkn
     const { error, ...detail } = data as ApiError;
     throw new ApiFail(error ?? "failed", detail);
   }
+  heard((data as Worded | null)?.saying);
   // A single order can change home, the offer, customers, reports, payments and growth.
   // The write URL need not identify its shop. Drop all related merchant answers together.
   if (init.signedIn && init.method === "POST") {
@@ -565,7 +578,9 @@ export function booted<T>(path: string): T | null {
   el.remove();
   try {
     const sent = JSON.parse(el.textContent ?? "") as { path?: unknown; data?: unknown };
-    return sent.path === path && sent.data && typeof sent.data === "object" ? (sent.data as T) : null;
+    if (sent.path !== path || !sent.data || typeof sent.data !== "object") return null;
+    heard((sent.data as Worded).saying);
+    return sent.data as T;
   } catch {
     return null;
   }
@@ -662,6 +677,53 @@ export const reviewOrder = (code: string, tail: string, review: { stars: number;
 export const getShopReviews = (slug: string, after: { before: number } | { skip: number }, shots = false): Promise<ReviewsPage> =>
   ask(`/shops/${slug}/reviews?${"skip" in after ? `sort=helpful&skip=${after.skip}` : `before=${after.before}`}${shots ? "&photos=1" : ""}`);
 
+// ---------- 在线预约 (T80) ----------
+/** What can be booked at a shop and what's taken, for its page to book on. */
+export const getBook = buyerRead((slug: string): Promise<BookPage> => ask(`/shops/${slug}/booking`));
+export interface BookingInput {
+  kind: string;
+  at: number;
+  minutes: number;
+  people: number;
+}
+export const placeBooking = (slug: string, booking: BookingInput & { key: string; name: string; phone: string; note: string }): Promise<BookingPage> => ask(`/shops/${slug}/bookings`, { method: "POST", body: booking });
+export const getBooking = buyerRead((code: string, tail: string): Promise<BookingPage> => ask(`/bookings/${code}`, { tail }));
+export const changeBooking = (code: string, tail: string, move: { do: "cancel" } | ({ do: "move" } & BookingInput)): Promise<BookingPage> => ask(`/bookings/${code}`, { method: "POST", body: move, tail });
+export const setBookingPush = (code: string, tail: string, input: PushInput): Promise<PushState> => ask(`/bookings/${code}/push`, { method: "POST", body: input, tail });
+export const lookBookings = buyerRead((bookings: { code: string; tail: string }[]): Promise<MyBookingsPage> => ask("/bookings/mine", { method: "POST", body: { bookings } }));
+/** 加到日历: the time at that shop as a calendar file; the address holds nothing about whose it is. */
+export const bookingIcsUrl = (slug: string, one: { at: number; end: number; kind: string }, lang: string): string => `${BASE}/api/shops/${slug}/booking.ics?at=${one.at}&end=${one.end}&kind=${one.kind}&lang=${lang}`;
+
+/** This phone's bookings: each with the last four it opens with, and its ticket as last known. */
+export interface HeldBooking {
+  code: string;
+  tail: string;
+  card: BookingCard;
+}
+const BOOKINGS_KEPT = 20;
+export const myBookings = (): HeldBooking[] => readJson<HeldBooking[]>("tuan.bookings", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.at === "number");
+export const bookingTail = (code: string): string | null => myBookings().find((one) => one.code === code)?.tail ?? null;
+export function rememberBooking({ booking, shop }: BookingPage): void {
+  const { code, what, unit, at, end, people, status, byShop, tail } = booking;
+  const mine: HeldBooking = { code, tail, card: { code, what, unit, at, end, people, status, byShop, shop: { slug: shop.slug, name: shop.name, color: shop.color, logo: shop.logo } } };
+  write("tuan.bookings", JSON.stringify([mine, ...myBookings().filter((one) => one.code !== code)].slice(0, BOOKINGS_KEPT)));
+}
+export function keepBookings(cards: readonly BookingCard[]): void {
+  const now = new Map(cards.map((card) => [card.code, card]));
+  write("tuan.bookings", JSON.stringify(myBookings().map((one) => ({ ...one, card: now.get(one.code) ?? one.card }))));
+}
+
+/** The shop's side: what it takes bookings for, and its board for a day. */
+export const getBookSetup = (slug: string): Promise<BookingSetup> => merchant(`/my/shops/${slug}/booking`);
+export const saveBookSetup = (slug: string, plan: BookingPlan): Promise<BookingSetup> => ask(`/my/shops/${slug}/booking`, { method: "POST", body: plan, signedIn: true });
+/** A shop's board: a day's (today's: ""), or the day of a booking looked for by its code. */
+export const boardPath = (slug: string, day = ""): string => `/my/shops/${slug}/bookings${day ? `?day=${day}` : ""}`;
+export const getBoard = (slug: string, day = ""): Promise<BoardPage> => merchant(boardPath(slug, day));
+export const findOnBoard = (slug: string, code: string): Promise<BoardPage> => ask(`/my/shops/${slug}/bookings?see=${encodeURIComponent(code)}`, { signedIn: true });
+export const addBooking = (slug: string, booking: { key: string; kind: string; place?: number; walkin?: boolean; at?: number; minutes?: number | null; people?: number; name?: string; phone?: string; note?: string }): Promise<BoardMoved> =>
+  ask(`/my/shops/${slug}/bookings`, { method: "POST", body: booking, signedIn: true });
+export const moveBooking = (code: string, move: BookingMove): Promise<BoardMoved> => ask(`/my/bookings/${code}`, { method: "POST", body: move, signedIn: true });
+
 /** 有用: this phone's word for itself (made once, kept); the reviews it said helped it; the ones written on it. */
 export function voterId(): string {
   const kept = read("tuan.voter");
@@ -754,9 +816,9 @@ export const lookMine = buyerRead((orders: { code: string; tail: string }[]): Pr
 // ---------- a merchant, signed in with their changle.ca account ----------
 
 const STAFF = "tuan.staff";
-/** Whether this phone has opened 我的团 for a shop: track.ts counts nothing on it. */
+/** Whether this phone has opened 商家后台 for a shop: track.ts counts nothing on it. */
 export const staffPhone = (): boolean => read(STAFF) === "1";
-/** 我的团: what a merchant runs. A phone that opens it for a shop (its owner, a helper, the site's owner) is marked, so the shops' own visits stay out of 增长. */
+/** 商家后台: what a merchant runs. A phone that opens it for a shop (its owner, a helper, the site's owner) is marked, so the shops' own visits stay out of 增长. */
 export const getMy = (): Promise<MyHome> =>
   merchant<MyHome>("/my").then((home) => {
     write(STAFF, home.me.owner || home.shops.length ? "1" : "");
@@ -781,6 +843,9 @@ export const getMyShop = (slug: string): Promise<MyShopPage> => merchant(`/my/sh
 /** 商家发券: the shop's buyers by choice, its sendings; and a sending. */
 export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { signedIn: true });
 /** 顾客名单: a shop's customers, for its people. */
+/** 中英对照 (T82): what a shop wrote and how it reads in the other language; and the shop's own wording for one of them ("": the translation's again). */
+export const getWords = (slug: string): Promise<WordsPage> => merchant(`/my/shops/${slug}/words`);
+export const saveWord = (slug: string, text: string, said: string): Promise<WordsPage> => ask(`/my/shops/${slug}/words`, { method: "POST", body: { text, said }, signedIn: true });
 export const getMyCustomers = (slug: string): Promise<CustomersPage> => merchant(`/my/shops/${slug}/customers`);
 export const getOwnerTasks = (): Promise<OwnerTasks> => ask("/owner/tasks", { signedIn: true });
 /** The site's owner only (T61): pictures still without a medium copy (up to 50 at a time), and how many in all. */
@@ -802,6 +867,9 @@ export async function sendMedium(id: string, medium: Blob): Promise<void> {
 /** 销售报表: a shop's sales a day, a week or a month at a time. */
 export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => merchant(`/owner/growth?by=${by}`);
 export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => merchant(`/my/shops/${slug}/report?by=${by}`);
+/** 商家后台 · 订单 (T81): a shop's orders of the last 30 days, from all its group buys. */
+export const deskPath = (slug: string): string => `/my/shops/${slug}/orders`;
+export const getDesk = (slug: string): Promise<DeskPage> => merchant(deskPath(slug));
 /** 收款对账: a shop's recent orders, to match the bank's notices against on this phone. */
 export const getMyPayments = (slug: string, fresh = false): Promise<PaymentsPage> => merchant(`/my/shops/${slug}/payments`, fresh);
 /** 店员账号: helpers can be managed even without access to the rest of the shop's settings. */

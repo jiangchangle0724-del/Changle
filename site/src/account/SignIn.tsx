@@ -11,7 +11,8 @@ import { figureBody } from "./avatar/pics";
 import { ProfileForm, type FaceKind, type ProfileValues } from "./ProfileForm";
 import { ToastProvider, useToast } from "../ui/Toast";
 
-type Step = { k: "email" } | { k: "code"; email: string; dev?: string } | { k: "profile"; email: string; ticket: string };
+/** `ask`: which asking the code typed back is for; `busy`: the site has sent all the codes it can to newcomers today */
+type Step = { k: "email" } | { k: "code"; email: string; ask?: string; busy?: boolean; dev?: string } | { k: "profile"; email: string; ticket: string };
 
 /** Sign in or sign up with an email code. New people fill in their profile after the code. */
 export function SignInSheet() {
@@ -84,8 +85,8 @@ function SignIn() {
     setBusy(true);
     setError("");
     try {
-      const d = await api<{ sent: boolean; dev?: string }>("/auth/code", { body: { email: e, lang } });
-      setStep({ k: "code", email: e, dev: d.dev });
+      const d = await api<{ sent: boolean; ask?: string; busy?: boolean; dev?: string }>("/auth/code", { body: { email: e, lang, v: 2 } });
+      setStep({ k: "code", email: e, ask: d.ask, busy: d.busy, dev: d.dev });
       setCode(d.dev ?? "");
       setWait(45);
       sfx.pop();
@@ -102,7 +103,7 @@ function SignIn() {
     setBusy(true);
     setError("");
     try {
-      const d = await api<{ token?: string; user?: SelfUser; ticket?: string }>("/auth/verify", { body: { email: step.email, code: c } });
+      const d = await api<{ token?: string; user?: SelfUser; ticket?: string }>("/auth/verify", { body: { email: step.email, code: c, ask: step.ask } });
       if (d.token && d.user) {
         signedIn(d.token, d.user);
         sfx.correct();
@@ -184,7 +185,11 @@ function SignIn() {
           <button type="button" className="link-btn signin-back" onClick={() => setStep({ k: "email" })}>
             <ArrowLeft size={14} /> {step.email}
           </button>
-          <p className="signin-lead">{zh ? "验证码发到你的邮箱了，填进来。看不到的话，查一下垃圾邮件。" : "We emailed you a 6-digit code. Not there? Check spam."}</p>
+          <p className="signin-lead">
+            {step.busy
+              ? zh ? "今天来注册的人太多了。已经有账号的话，验证码发到你的邮箱了；还没有账号的，明天再来。" : "Lots of people signed up today. If you have an account, your code is in your email. If you don't yet, come back tomorrow."
+              : zh ? "验证码发到你的邮箱了，填进来。看不到的话，查一下垃圾邮件。" : "We emailed you a 6-digit code. Not there? Check spam."}
+          </p>
           <div className={`otp ${codeFocus ? "is-focused" : ""}`}>
             <input
               ref={codeRef}

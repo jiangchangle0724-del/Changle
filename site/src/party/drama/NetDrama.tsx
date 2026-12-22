@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
 import { haptic, sfx } from "../../lib/sfx";
+import { track } from "../../lib/track";
 import { NetFrame } from "../../online/NetFrame";
 import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
@@ -12,25 +13,28 @@ import { BRIEF_MS } from "../../shared/engine/games/drama";
 import type { DramaView } from "../../shared/protocol";
 import { useWakeLock } from "../sensors";
 import { useDramaMusic, useHeld } from "./score";
-import { loadLibrary, SceneWriter, TableScenes, writeFull } from "./writer";
+import { loadLibrary, onNext, SceneWriter, TableScenes, writeFull } from "./writer";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { Dock, HoldButton, NextButton, StageBill, StageCut, useActCue, useTalking, useTopOf, useTwistHold } from "./Act";
 import { BallotForm } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
-import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
+import { useBook } from "./book";
 import { Casting, castingWait, useCasting } from "./Casting";
 import { ActorFigure } from "./Puppet";
-import { Posters, Tonight } from "./Setup";
+import { Ideas, nextWritten, WriteButton, Writing } from "./Own";
+import { Posters, showConfig, showOf, Tonight } from "./Setup";
+import { useSceneWriter } from "./writerAi";
 import { WhosOn } from "./StageCall";
 import { CallBanner, FromTheHouse, lockedText, moodTags, useLiveCalls } from "./calls";
 import { moodFaces } from "./moods";
 import { scriptFor } from "./script";
 import { dramaSfx } from "./sound";
 import { CheerPill, SayStrip, TossLayer, TossPad, TossRow, type Kind } from "./toss";
-import { PhoneFinale } from "./ceremony";
+import { PhoneFinale, SkipCeremony } from "./ceremony";
 import { useNarration } from "./narrator";
 
 export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) {
@@ -63,7 +67,10 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // a card's own button belongs at the bottom, under the thumb (ShellActions.tsx)
   const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
   const actionRow = <div className="dm-dock-row" ref={setActionHost} />;
-  const credit = v.credit ? (v.credit.pid ? nameOf(v.credit.pid) : v.credit.name) : null;
+  const credit = creditOf(v, nameOf, zh, true);
+  // 现编一出: the AI writes the next act from everyone's ideas; the host's phone does the asking
+  const ai = useSceneWriter({ v, send: g, zh, family, on: isHost && !!v.own });
+  const ideas = (between: boolean) => player && <Ideas v={v} me={me} host={isHost} face={face} ai={isHost ? ai : undefined} between={between} onIdea={(text) => g("idea", { text })} onTake={(n) => g("unidea", { n })} />;
 
   // 全家模式 on the host's phone: nothing spicy at their table
   useEffect(() => {
@@ -94,10 +101,14 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const whosOn = player && <WhosOn v={v} ids={players.map((s) => s.id)} nameOf={nameOf} face={face} me={me} onWant={(want) => g("want", { want })} />;
   const blocked = v.next ? !v.next.ok : false;
   const stampDue = useStampDue(v.stampAt, now);
+  // the awards are on: how to skip them
+  const [gala, setGala] = useState<(() => void) | null>(null);
   // one person at the table: monologues and readings, the room guessing out loud
   const alone = players.length === 1;
-  const tableScenes = player && <TableScenes v={v} me={me} isHost={isHost} nameOf={nameOf} onWrite={() => setWriting(true)} onRemove={(id) => g("unwrite", { id })} library={{ loading: libraryLoading, failed: libraryFailed, retry: () => { libAsked.current = false; setLibraryAttempt((n) => n + 1); } }} few={players.length < 3} full={writeFull(v, me, zh)} />;
+  const tableScenes = (leave: (then: () => void) => void) => player && <TableScenes v={v} me={me} isHost={isHost} nameOf={nameOf} onWrite={() => leave(() => setWriting(true))} onRemove={(id) => g("unwrite", { id })} library={{ loading: libraryLoading, failed: libraryFailed, retry: () => { libAsked.current = false; setLibraryAttempt((n) => n + 1); } }} few={players.length < 3} full={writeFull(v, me, zh)} />;
 
+  // every scene's lines, and how to play each role: they come once this phone is in
+  useBook(`${v.round}|${v.phase}`);
   // the scene has its own sound: the lounge music waits
   useEffect(() => holdBackground(), []);
   // phones that sleep through the scene make the vote wait for them: the screens stay on
@@ -206,7 +217,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
       </Backdrop>
     </div>
   );
-  useTopOf(`${v.round}|${v.phase}`);
+  useTopOf(`${v.round}|${v.phase}|${!!v.own?.writing}`);
 
   const myCard = (look: boolean) => v.me && myRole && (
     <RoleCard
@@ -245,26 +256,44 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
     <DramaActionHost.Provider value={actionHost}>
     {/* (its own button at the bottom, under the thumb, in place of the reactions row) */}
     <NetFrame title={GAME_BY_ID.drama.name} rules={<Rules />} onLeave={onLeave} dock={false} follow={false}>
-      <div className={`dm ${act_ ? "is-acting" : v.phase === "setup" ? "is-setup" : ""}`}>
-        {v.phase === "setup" && (
+      <div className={`dm ${act_ ? "is-acting" : v.phase === "setup" ? `is-setup ${v.own ? "is-own" : ""}` : ""}`}>
+        {v.own?.writing && (
           <>
-            <Posters mode={v.mode} onMode={isHost ? (mode) => g("config", { mode }) : undefined} />
-            <Tonight cfg={v} onChange={isHost ? (c) => g("config", c) : undefined} more={tableScenes} />
+            <Writing v={v} sound={sound && !screen && isHost} />
+            <Dock>
+              {isHost ? (
+                <button type="button" className="btn btn-ghost btn-lg" onClick={ai.stop}>
+                  {zh ? "先不写了" : "Never mind"}
+                </button>
+              ) : (
+                <Waiting>{zh ? "写好马上开演" : "On stage as soon as it's done"}</Waiting>
+              )}
+            </Dock>
+          </>
+        )}
+
+        {v.phase === "setup" && !v.own?.writing && (
+          <>
+            <Posters mode={showOf(v)} onMode={isHost ? (show) => g("config", showConfig(show)) : undefined} />
+            {v.own ? ideas(false) : <Tonight cfg={v} onChange={isHost ? (c) => g("config", c) : undefined} first={onNext(v)} more={tableScenes} />}
             {whosOn}
+            {v.own && <Tonight cfg={v} onChange={isHost ? (c) => g("config", c) : undefined} />}
             {alone && (
               <p className="dm-wait-note">
                 {zh ? "一个人也能演：独角戏或者朗读，屋里的人一起喊答案。" : "On your own you can still play: monologues or readings, and the room shouts its guesses."}
               </p>
             )}
-            {!isHost && player && tableScenes}
+            {!isHost && player && !v.own && tableScenes((then) => then())}
             <Dock>
-              {isHost ? (
+              {isHost && v.own ? (
+                <WriteButton v={v} ai={ai} blocked={blocked} onBook={() => g("start")} />
+              ) : isHost ? (
                 <button type="button" className="btn btn-primary btn-lg" disabled={blocked} onClick={settle(() => g("start"))}>
                   <Play size={18} aria-hidden="true" />
                   {blocked ? (alone && (v.mode === "pk" || v.mode === "classic") ? (zh ? "一个人只能演独角戏和朗读" : "On your own: monologues and readings") : zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "开演" : "Curtain up"}
                 </button>
               ) : (
-                <Waiting>{zh ? "等主人开演" : "Waiting for the host to start"}</Waiting>
+                <Waiting>{v.own ? (zh ? "点子够了，主人就开写" : "Ideas in? The host gets it written") : zh ? "等主人开演" : "Waiting for the host to start"}</Waiting>
               )}
             </Dock>
           </>
@@ -444,17 +473,24 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
           </>
         )}
 
-        {v.phase === "reveal" && v.result && (
+        {v.phase === "reveal" && v.result && !v.own?.writing && (
           <>
             <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf}>
               {player && !acting && on.length > 0 && isHost && <TossPad v={v} actors={on} onToss={toss} onSay={say} />}
               {player && !acting && on.length > 0 && !isHost && <SayStrip onSay={say} />}
+              {v.round < v.total && v.own && ideas(true)}
               {v.round < v.total && whosOn}
               {isHost && elsewhere}
             </Reveal>
             <Dock>
               {isHost ? (
-                <NextButton v={v} now={now} disabled={v.round < v.total && blocked} label={v.round >= v.total ? (zh ? "去颁奖" : "On to the awards") : blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "下一幕" : "Next act"} onClick={settle(() => g("next"))} />
+                <NextButton
+                  v={v}
+                  now={now}
+                  disabled={v.round < v.total && blocked}
+                  label={v.round >= v.total ? (zh ? "去颁奖" : "On to the awards") : blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? nextWritten(v, ai, zh) : zh ? "下一幕" : "Next act"}
+                  onClick={settle(() => (v.own && !ai.shut && v.round < v.total ? void ai.write() : g("next")))}
+                />
               ) : player && !acting && target ? (
                 <TossRow to={target} held={held} onToss={(kind, to) => { setHeld(kind); toss(kind, to); }} />
               ) : (
@@ -466,12 +502,15 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
 
         {v.phase === "end" && (
           <>
-            <PhoneFinale v={v} ids={players.map((s) => s.id)} nameOf={nameOf} face={face} me={me} sound={sound && !screen} />
-            {whosOn}
-            {isHost && elsewhere}
+            <PhoneFinale v={v} ids={players.map((s) => s.id)} nameOf={nameOf} face={face} me={me} sound={sound && !screen} onLive={(skip) => setGala(() => skip)}>
+              {whosOn}
+              {isHost && elsewhere}
+            </PhoneFinale>
             <Dock>
-              {isHost ? (
-                <NextButton v={v} now={now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => g("more"))} />
+              {gala ? (
+                <SkipCeremony onSkip={gala} />
+              ) : isHost ? (
+                <NextButton v={v} now={now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? (zh ? "再编几出" : "Write some more") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => { track("again", "drama", room?.screens ? "tv" : "net"); g(v.own ? "setup" : "more"); })} />
               ) : (
                 <Waiting>{zh ? "等主人决定接下来玩什么" : "Waiting for the host"}</Waiting>
               )}

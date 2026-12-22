@@ -1,0 +1,584 @@
+// 在线预约的设置 (T80; /tuan/my/s/<shop>/booking): what can be booked at a shop, when, and by which rules.
+// The first time it asks one thing, what kind of place it is, and fills in what's usual there
+// (src/engine/booking.ts presetPlan), so all that's left is how many tables and what an hour costs.
+// What's on the page is a whole plan all along: checked here as the server checks it, then saved in one go.
+import "../i18n-book";
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { BookingSetup } from "../../api";
+import { BASE } from "../../base";
+import { BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingUnit, type PlanError } from "../../engine/booking";
+import { vancouverDay } from "../../engine/time";
+import { ApiFail, getBookSetup, getShop, saveBookSetup } from "../api";
+import { getLang, slotDayWords, t, type Key } from "../i18n";
+import { Facts, longText, priceLine, unitCount } from "./BookCard";
+import { BRAND_TOKENS, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
+import { cents, centsText } from "./Editor";
+import { tick as felt } from "./haptic";
+import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
+import { PosterView } from "./PosterView";
+
+const DAY = 24 * 60;
+
+/** Each kind of place: its name, a line of what it's for, its drawing (lucide's line set, as the kinds of shops are), and what its first kinds are called. */
+const PLACES: Record<BookingPreset, { name: Key; art: ComponentChildren; kinds: Key[]; /** a shop kind's tint (styles.css) */ tint: string }> = {
+  pool: {
+    name: "bsPool",
+    tint: "play",
+    kinds: ["bsPool1", "bsPool2"],
+    art: (
+      <>
+        <circle cx="12" cy="12" r="9.5" />
+        <circle cx="12" cy="10" r="4.7" />
+        <path d="M12 9.9a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zM12 12.9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
+      </>
+    ),
+  },
+  ktv: {
+    name: "bsKtv",
+    tint: "handmade",
+    kinds: ["bsKtv1", "bsKtv2"],
+    art: (
+      <>
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <path d="M12 19v3" />
+      </>
+    ),
+  },
+  games: {
+    name: "bsGames",
+    tint: "bakery",
+    kinds: ["bsGames1", "bsGames2"],
+    art: (
+      <>
+        <rect width="18" height="18" x="3" y="3" rx="4" />
+        <path d="M16 8h.01M8 8h.01M8 16h.01M16 16h.01M12 12h.01" />
+      </>
+    ),
+  },
+  tables: {
+    name: "bsTables",
+    tint: "kitchen",
+    kinds: ["bsTables1", "bsTables2"],
+    art: (
+      <>
+        <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+        <path d="M7 2v20" />
+        <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+      </>
+    ),
+  },
+  beauty: {
+    name: "bsBeauty",
+    tint: "salon",
+    kinds: ["bsBeauty1", "bsBeauty2"],
+    art: (
+      <>
+        <circle cx="6" cy="6" r="3" />
+        <circle cx="6" cy="18" r="3" />
+        <path d="M8.12 8.12 12 12M20 4 8.12 15.88M14.8 14.8 20 20" />
+      </>
+    ),
+  },
+  court: {
+    name: "bsCourt",
+    tint: "care",
+    kinds: ["bsCourt1"],
+    art: (
+      <>
+        <rect width="19" height="15" x="2.5" y="4.5" rx="1.5" />
+        <path d="M12 4.5v15M2.5 8.5h19M2.5 15.5h19" />
+      </>
+    ),
+  },
+  other: {
+    name: "bsOther",
+    tint: "leader",
+    kinds: ["bsOther1"],
+    art: (
+      <>
+        <path d="M8 2v4M16 2v4M3 10h18" />
+        <rect width="18" height="18" x="3" y="4" rx="3" />
+        <path d="M12 13v5M9.5 15.5h5" />
+      </>
+    ),
+  },
+};
+const UNIT_WORDS: Record<BookingUnit, Key> = { table: "bsUnitTable", desk: "bsUnitDesk", room: "bsUnitRoom", court: "bsUnitCourt", seat: "bsUnitSeat" };
+const TROUBLES: Record<PlanError, Key> = { bad: "failed", kinds: "bsErrKinds", kindname: "bsErrName", count: "bsErrCount", hours: "bsErrHours", length: "bsErrLength" };
+
+const newKind = (): string => `k${Math.random().toString(36).slice(2, 9).padEnd(7, "0")}`;
+/** "11:00"; past midnight, the next day's: "第二天 02:00" */
+const hourText = (minutes: number): string => {
+  const clock = `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  return minutes === DAY ? "24:00" : minutes > DAY ? t("bsNextDay", { time: clock }) : clock;
+};
+const dayName = (weekday: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + weekday)));
+/** "周五 12月25日", with the holiday it is */
+const HOLIDAYS: Record<string, Key> = { "01-01": "bsNewYear", "12-25": "bsChristmas", "12-26": "bsBoxing", "07-01": "bsCanadaDay" };
+const dayWords = (day: string, today: string): string => {
+  const { top, date } = slotDayWords(day, today);
+  const holiday = HOLIDAYS[day.slice(5)];
+  return [top, date, holiday ? t(holiday) : ""].filter(Boolean).join(" ");
+};
+const same = (a: BookingHours | null, b: BookingHours | null): boolean => (a === null || b === null ? a === b : a.from === b.from && a.to === b.to);
+
+export function BookSetup({ slug }: { slug: string }) {
+  useLang();
+  useTitle(t("bsTitle"));
+  const { page, trouble, load, setPage } = useMerchant(`/my/shops/${slug}/booking`, () => getBookSetup(slug));
+  const [plan, setPlan] = useState<BookingPlan | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  // (what's typed is kept while the page is read again; what the shop has already is where it starts)
+  useEffect(() => {
+    if (page?.plan && !plan) setPlan(page.plan);
+  }, [page]);
+  useEffect(() => onReturn(() => void (plan || load())), [load, plan]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  return (
+    <div class={plan ? "page page-grouped page-with-dock" : page && !page.plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
+      <header class="bar">
+        {page?.plan ? <BackLink key="board" or={`${BASE}/my/s/${slug}/bookings`} word="bdTitle" /> : <BackLink or={`${BASE}/my/shop`} />}
+      </header>
+      {trouble && !plan ? (
+        <TroublePanel trouble={trouble} onRetry={load} />
+      ) : !page ? (
+        <Skeleton />
+      ) : !plan ? (
+        page.plan ? <Skeleton /> : <First name={page.name} onPick={(preset) => (felt(), scrollTo(0, 0), setPlan(presetPlan(preset, PLACES[preset].kinds.map((key) => t(key)))))} />
+      ) : (
+        <Setup slug={slug} page={page} plan={plan} onPlan={setPlan} say={setToast} onSaved={(saved) => (setPage(saved), setPlan(saved.plan))} />
+      )}
+      <Toast text={toast} />
+    </div>
+  );
+}
+
+/** 你的店是哪种: one tap, and the form is filled in. */
+function First({ name, onPick }: { name: string; onPick: (preset: BookingPreset) => void }) {
+  return (
+    <>
+      <section class="hero">
+        <h1>{t("bsFirst")}</h1>
+        <p>{t("bsFirstLead", { name })}</p>
+      </section>
+      <div class="kind-tiles">
+        {BOOKING_PRESETS.map((preset) => (
+          <button type="button" key={preset} class="kind-tile tint" data-kind={PLACES[preset].tint} onClick={() => onPick(preset)}>
+            <span class="kind-tile-icon" aria-hidden="true">
+              {svg(26, PLACES[preset].art, 1.8)}
+            </span>
+            {t(PLACES[preset].name)}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** A tick with its words, and a line of what it does. */
+function Tick({ name, on, onChange, title, hint }: { name: string; on: boolean; onChange: (on: boolean) => void; title: string; hint?: string }) {
+  return (
+    <label class="choice choice-tick">
+      <input type="checkbox" name={name} checked={on} onChange={(event) => onChange(event.currentTarget.checked)} />
+      <span class="tick" aria-hidden="true">
+        <IconCheck size={16} />
+      </span>
+      <span class="choice-what">
+        <strong>{title}</strong>
+        {hint && <span class="hint">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
+/** One of a few set answers, in the phone's own picker. */
+function Pick({ name, label, value, options, onChange }: { name: string; label: string; value: number; options: { value: number; words: string }[]; onChange: (value: number) => void }) {
+  return (
+    <label class="field">
+      <span class="field-label">{label}</span>
+      <select name={name} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))}>
+        {options.map((one) => (
+          <option key={one.value} value={one.value}>
+            {one.words}
+          </option>
+        ))}
+        {!options.some((one) => one.value === value) && <option value={value}>{value}</option>}
+      </select>
+    </label>
+  );
+}
+
+function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page: BookingSetup; plan: BookingPlan; onPlan: (plan: BookingPlan) => void; onSaved: (saved: BookingSetup) => void; say: (text: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState<Key | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [sign, setSign] = useState(false);
+  const fresh = page.plan === null;
+  const changed = useMemo(() => JSON.stringify(page.plan) !== JSON.stringify(plan), [page.plan, plan]);
+  const set = (next: Partial<BookingPlan>) => {
+    setWrong(null);
+    onPlan({ ...plan, ...next });
+  };
+  const lengths = Array.from({ length: Math.floor((12 * 60) / plan.step) }, (_, n) => (n + 1) * plan.step);
+  const free = plan.kinds.some((kind) => kind.minutes === null);
+
+  async function save() {
+    const read = readBookingPlan(plan);
+    if (typeof read === "string") return setWrong(TROUBLES[read]);
+    setBusy(true);
+    setWrong(null);
+    try {
+      onSaved(await saveBookSetup(slug, read));
+      say(t(read.on ? (fresh ? "bsOpened" : "bsSaved") : "bsSavedOff"));
+      if (fresh) scrollTo({ top: 0 });
+    } catch (e) {
+      const why = e instanceof ApiFail ? e.code : "failed";
+      setWrong(why === "network" ? "netDown" : why === "demo" ? "bsDemo" : why in TROUBLES ? TROUBLES[why as PlanError] : "failed");
+    }
+    setBusy(false);
+  }
+  const kind = plan.kinds.find((one) => one.id === editing) ?? null;
+  return (
+    <form
+      class="plan-form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <section class="hero">
+        <h1>{t("bsTitle")}</h1>
+        <p>{t(fresh ? "bsCheck" : "bsLead")}</p>
+      </section>
+      {!fresh && (
+        <nav class="plan-ways" aria-label={t("bsWays")}>
+          <a class="how-chip" href={`${BASE}/my/s/${slug}/bookings`}>
+            <span>{t("bsToBoard")}</span>
+            <IconNext size={16} />
+          </a>
+          {page.plan?.on && (
+            <>
+              <a class="how-chip" href={`${BASE}/s/${slug}/book`}>
+                <span>{t("bsToPage")}</span>
+                <IconNext size={16} />
+              </a>
+              <button type="button" class="how-chip" onClick={() => setSign(true)}>
+                <span>{t("bsToSign")}</span>
+                <IconNext size={16} />
+              </button>
+            </>
+          )}
+        </nav>
+      )}
+
+      <Tick name="on" on={plan.on} onChange={(on) => set({ on })} title={t("bsOn")} hint={!plan.on && page.coming > 0 ? t("bsOffComing", { n: page.coming }) : t("bsOnHint")} />
+
+      <section class="panel">
+        <h2 class="panel-title">{t("bsWhat")}</h2>
+        {plan.shared > 0 && (
+          <div class="book-long">
+            <span>
+              <span class="field-label">{t("bsShared")}</span>
+              <span class="hint">{t("bsSharedHint")}</span>
+            </span>
+            <Stepper text={String(plan.shared)} lessLabel={t("bsFewer")} moreLabel={t("bsMore")} onLess={() => set({ shared: Math.max(1, plan.shared - 1) })} onMore={() => set({ shared: Math.min(BOOKING_COUNT_MAX, plan.shared + 1) })} canLess={plan.shared > 1} canMore={plan.shared < BOOKING_COUNT_MAX} large />
+          </div>
+        )}
+        <ul class="board-list">
+          {plan.kinds.map((one) => (
+            <li key={one.id}>
+              <button type="button" class="board-row" onClick={() => setEditing(one.id)}>
+                <span>
+                  <strong>{one.name || t("bsNoName")}</strong>
+                  <Facts parts={[plan.shared ? "" : unitCount(plan.unit, one.count), one.minutes !== null ? longText(one.minutes) : "", one.price !== null ? priceLine(one) : t("bsNoPrice"), one.seats > 1 ? t("bookSeats", { n: one.seats }) : ""]} />
+                </span>
+                <IconNext size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+        {plan.kinds.length < BOOKING_KINDS_MAX && (
+          <button
+            type="button"
+            class="btn btn-quiet btn-block"
+            onClick={() => {
+              const made: BookingKind = { ...plan.kinds[plan.kinds.length - 1], id: newKind(), name: "", note: "", price: null };
+              set({ kinds: [...plan.kinds, made] });
+              setEditing(made.id);
+            }}
+          >
+            <IconPlus size={18} />
+            {t("bsAdd")}
+          </button>
+        )}
+        <label class="field">
+          <span class="field-label">{t("bsUnit")}</span>
+          {/* (a chair or a person's time: every service is done at the same ones) */}
+          <select name="unit" value={plan.unit} onChange={(event) => set({ unit: event.currentTarget.value as BookingUnit, shared: event.currentTarget.value === "seat" ? Math.max(1, plan.shared) : 0 })}>
+            {BOOKING_UNITS.map((unit) => (
+              <option key={unit} value={unit}>
+                {t(UNIT_WORDS[unit])}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+
+      <Hours plan={plan} onChange={set} />
+
+      <section class="panel">
+        <h2 class="panel-title">{t("bsRules")}</h2>
+        {free && (
+          <div class="plan-two">
+            <Pick name="least" label={t("bsLeast")} value={plan.least} options={lengths.filter((one) => one <= 360).map((value) => ({ value, words: longText(value) }))} onChange={(least) => set({ least, most: Math.max(least, plan.most) })} />
+            <Pick name="most" label={t("bsMost")} value={plan.most} options={lengths.filter((one) => one >= plan.least).map((value) => ({ value, words: longText(value) }))} onChange={(most) => set({ most })} />
+          </div>
+        )}
+        <Pick name="hold" label={t("bsHold")} value={plan.hold} options={[5, 10, 15, 20, 30].map((value) => ({ value, words: t("longMinutes", { n: value }) })).concat({ value: 0, words: t("bsHoldNone") })} onChange={(hold) => set({ hold })} />
+        <Tick name="ask" on={plan.ask} onChange={(ask) => set({ ask })} title={t("bsAsk")} hint={t(plan.ask ? "bsAskOn" : "bsAskOff")} />
+        <Tick name="live" on={plan.live} onChange={(live) => set({ live })} title={t("bsLive")} hint={t("bsLiveHint")} />
+        <details class="board-rest">
+          <summary>
+            {t("bsMoreRules")}
+            <IconDown />
+          </summary>
+          <div class="stack">
+            <Pick
+              name="step"
+              label={t("bsStep")}
+              value={plan.step}
+              options={BOOKING_STEPS.map((value) => ({ value, words: value === 60 ? t("bsStepHour") : t("bsStepEvery", { n: value }) }))}
+              onChange={(step) => set({ step, least: Math.max(step, Math.ceil(plan.least / step) * step), most: Math.max(step, Math.ceil(plan.most / step) * step) })}
+            />
+            <Pick name="lead" label={t("bsLeadTime")} value={plan.lead} options={[0, 30, 60, 120, 240, 720, 1440].map((value) => ({ value, words: value === 0 ? t("bsLeadNone") : longText(value) }))} onChange={(lead) => set({ lead })} />
+            <Pick name="ahead" label={t("bsAhead")} value={plan.ahead} options={[1, 3, 7, 14, 30, 60].map((value) => ({ value, words: value === 1 ? t("bsAheadToday") : t("bkDays", { n: value }) }))} onChange={(ahead) => set({ ahead })} />
+            <Pick name="gap" label={t("bsGap")} value={plan.gap} options={[0, 5, 10, 15, 30].map((value) => ({ value, words: value === 0 ? t("bsGapNone") : t("longMinutes", { n: value }) }))} onChange={(gap) => set({ gap })} />
+          </div>
+        </details>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">{t("bsSay")}</h2>
+        <label class="field">
+          <span class="field-label">{t("bsAddress")}</span>
+          <input type="text" name="address" maxLength={120} autocomplete="street-address" placeholder={t("bsAddressHint")} value={plan.address} onInput={(event) => set({ address: event.currentTarget.value })} />
+        </label>
+        <label class="field">
+          <span class="field-label">{t("bsNote")}</span>
+          <textarea name="note" rows={3} maxLength={BOOKING_NOTE_MAX} placeholder={t("bsNoteHint")} value={plan.note} onInput={(event) => set({ note: event.currentTarget.value })} />
+        </label>
+      </section>
+
+      {wrong && (
+        <p class="problem center" role="alert">
+          {t(wrong)}
+        </p>
+      )}
+      <div class="dock">
+        <button type="submit" class="btn btn-primary btn-block" disabled={busy || (!fresh && !changed)} aria-busy={busy}>
+          {t(busy ? "bsSaving" : fresh ? "bsOpen" : changed ? "bsSave" : "bsNoChange")}
+        </button>
+      </div>
+      {sign && page.plan && <DoorSign slug={slug} name={page.name} plan={page.plan} onClose={() => setSign(false)} />}
+      {kind && (
+        <KindSheet
+          key={kind.id}
+          kind={kind}
+          plan={plan}
+          onClose={() => {
+            setEditing(null);
+            // (one added and left without a name never was)
+            if (!kind.name.trim() && plan.kinds.length > 1) set({ kinds: plan.kinds.filter((one) => one.id !== kind.id) });
+          }}
+          onChange={(next) => set({ kinds: plan.kinds.map((one) => (one.id === kind.id ? next : one)) })}
+          onDrop={plan.kinds.length > 1 ? () => (setEditing(null), set({ kinds: plan.kinds.filter((one) => one.id !== kind.id) })) : undefined}
+        />
+      )}
+    </form>
+  );
+}
+
+/** 门口的预约码: a picture to print for the door, or send to the shop's groups: what can be booked, and the code to scan before setting out. */
+function DoorSign({ slug, name, plan, onClose }: { slug: string; name: string; plan: BookingPlan; onClose: () => void }) {
+  return (
+    <PosterView
+      title={t("bsSign")}
+      name={name}
+      onClose={onClose}
+      draw={async () => {
+        const [{ drawSign }, { shop }] = await Promise.all([import("./poster"), getShop(slug)]);
+        return drawSign({
+          name,
+          logo: shop.look.logo,
+          accent: getComputedStyle(document.documentElement).getPropertyValue(BRAND_TOKENS[shop.look.color] ?? BRAND_TOKENS.amber).trim(),
+          dark: shop.look.color === "ink",
+          head: t(plan.live ? "bsSignLive" : "bsSignHead"),
+          also: t(plan.live ? "bsSignLiveEn" : "bsSignHeadEn"),
+          kinds: plan.kinds.map((kind) => [kind.name, priceLine(kind)].filter(Boolean).join(" ")),
+          link: `${location.origin}${BASE}/s/${slug}/book`,
+          brand: t("posterBrand"),
+        });
+      }}
+    />
+  );
+}
+
+/** 营业时间: one row while every day's the same, else a row a day; and the dates it's closed whatever the day. */
+function Hours({ plan, onChange }: { plan: BookingPlan; onChange: (next: Partial<BookingPlan>) => void }) {
+  const [each, setEach] = useState(() => !plan.week.every((one) => same(one, plan.week[0])));
+  const open = plan.week.find((one): one is BookingHours => one !== null) ?? { from: 12 * 60, to: DAY };
+  const today = vancouverDay(Date.now());
+  const ahead = Array.from({ length: 75 }, (_, n) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10));
+  const week = (at: number, hours: BookingHours | null) => onChange({ week: plan.week.map((one, n) => (n === at ? hours : one)) });
+  const row = (hours: BookingHours, name: string, onHours: (hours: BookingHours) => void) => (
+    <span class="plan-hours">
+      <select name={`${name}-from`} aria-label={`${name} ${t("bsFrom")}`} value={hours.from} onChange={(event) => {
+        const from = Number(event.currentTarget.value);
+        onHours({ from, to: hours.to > from && hours.to - from <= DAY ? hours.to : Math.min(BOOKING_CLOSE_MAX, from + 8 * 60) });
+      }}>
+        {Array.from({ length: 48 }, (_, n) => n * 30).map((one) => (
+          <option key={one} value={one}>
+            {hourText(one)}
+          </option>
+        ))}
+      </select>
+      <span aria-hidden="true">–</span>
+      <select name={`${name}-to`} aria-label={`${name} ${t("bsTo")}`} value={hours.to} onChange={(event) => onHours({ ...hours, to: Number(event.currentTarget.value) })}>
+        {Array.from({ length: 72 }, (_, n) => (n + 1) * 30)
+          .filter((one) => one > hours.from && one - hours.from <= DAY && one <= BOOKING_CLOSE_MAX)
+          .map((one) => (
+            <option key={one} value={one}>
+              {hourText(one)}
+            </option>
+          ))}
+      </select>
+    </span>
+  );
+  return (
+    <section class="panel">
+      <h2 class="panel-title">{t("bsHours")}</h2>
+      {each ? (
+        <ul class="plan-week">
+          {[1, 2, 3, 4, 5, 6, 0].map((at) => {
+            const hours = plan.week[at];
+            return (
+              <li key={at}>
+                <button type="button" class="tab" aria-pressed={hours !== null} onClick={() => week(at, hours ? null : open)}>
+                  {dayName(at)}
+                </button>
+                {hours ? row(hours, dayName(at), (next) => week(at, next)) : <span class="hint">{t("bookShut")}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        row(open, t("bsEveryDay"), (next) => onChange({ week: plan.week.map(() => next) }))
+      )}
+      <Tick name="each" on={!each} title={t("bsEveryDay")} onChange={(all) => {
+        setEach(!all);
+        if (all) onChange({ week: plan.week.map(() => open) });
+      }} />
+      <div class="field">
+        <span class="field-label">{t("bsShut")}</span>
+        {plan.shut.filter((day) => day >= today).length > 0 && (
+          <div class="row">
+            {plan.shut
+              .filter((day) => day >= today)
+              .map((day) => (
+                <button type="button" key={day} class="tab" aria-label={t("bsShutDrop", { day: dayWords(day, today) })} onClick={() => onChange({ shut: plan.shut.filter((one) => one !== day) })}>
+                  {dayWords(day, today)}
+                  <IconClose size={14} />
+                </button>
+              ))}
+          </div>
+        )}
+        <select name="shut" aria-label={t("bsShutPick")} value="" onChange={(event) => event.currentTarget.value && onChange({ shut: [...plan.shut.filter((day) => day >= today), event.currentTarget.value].sort() })}>
+          <option value="">{t("bsShutAdd")}</option>
+          {ahead
+            .filter((day) => !plan.shut.includes(day))
+            .map((day) => (
+              <option key={day} value={day}>
+                {dayWords(day, today)}
+              </option>
+            ))}
+        </select>
+      </div>
+    </section>
+  );
+}
+
+/** One kind of what can be booked: its name, how many, what it costs, how many people, and how long where that's set. */
+function KindSheet({ kind, plan, onClose, onChange, onDrop }: { kind: BookingKind; plan: BookingPlan; onClose: () => void; onChange: (next: BookingKind) => void; onDrop?: () => void }) {
+  const [price, setPrice] = useState(kind.price === null ? "" : centsText(kind.price));
+  const bad = price.trim() !== "" && cents(price) === null;
+  const set = (next: Partial<BookingKind>) => onChange({ ...kind, ...next });
+  return (
+    <Sheet
+      title={kind.name || t("bsAdd")}
+      onClose={onClose}
+      footer={
+        <button type="button" class="btn btn-primary btn-block" disabled={!kind.name.trim() || bad} onClick={onClose}>
+          {t("bsDone")}
+        </button>
+      }
+    >
+      <div class="stack">
+        <label class="field">
+          <span class="field-label">{t("bsName")}</span>
+          <input type="text" name="kind-name" maxLength={24} autocomplete="off" placeholder={t("bsNameHint")} value={kind.name} data-autofocus={kind.name ? undefined : ""} onInput={(event) => set({ name: event.currentTarget.value })} />
+        </label>
+        {!plan.shared && (
+          <div class="book-long">
+            <span class="field-label">{t("bsCount")}</span>
+            <Stepper text={unitCount(plan.unit, kind.count)} lessLabel={t("bsFewer")} moreLabel={t("bsMore")} onLess={() => set({ count: Math.max(1, kind.count - 1) })} onMore={() => set({ count: Math.min(BOOKING_COUNT_MAX, kind.count + 1) })} canLess={kind.count > 1} canMore={kind.count < BOOKING_COUNT_MAX} large />
+          </div>
+        )}
+        <Pick name="kind-minutes" label={t("bsMinutes")} value={kind.minutes ?? 0} options={[{ value: 0, words: t("bsMinutesFree") }, ...[15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300].map((value) => ({ value, words: longText(value) }))]} onChange={(value) => set({ minutes: value || null })} />
+        <label class="field">
+          <span class="field-label">{t(kind.minutes === null ? "bsPriceHour" : "bsPriceTime")}</span>
+          <input
+            type="text"
+            name="kind-price"
+            inputMode="decimal"
+            maxLength={8}
+            autocomplete="off"
+            placeholder={t("bsPriceHint")}
+            value={price}
+            aria-invalid={bad ? "true" : undefined}
+            onInput={(event) => {
+              setPrice(event.currentTarget.value);
+              const read = event.currentTarget.value.trim() === "" ? null : cents(event.currentTarget.value);
+              if (event.currentTarget.value.trim() === "" || read !== null) set({ price: read });
+            }}
+          />
+          {bad && <span class="problem">{t("bsPriceBad")}</span>}
+        </label>
+        {plan.unit !== "seat" && (
+          <div class="book-long">
+            <span>
+              <span class="field-label">{t("bsSeats")}</span>
+              <span class="hint">{t("bsSeatsHint")}</span>
+            </span>
+            <Stepper text={kind.seats ? String(kind.seats) : t("bsSeatsAny")} lessLabel={t("bookFewer")} moreLabel={t("bookOneMore")} onLess={() => set({ seats: Math.max(0, kind.seats - 1) })} onMore={() => set({ seats: Math.min(BOOKING_SEATS_MAX, kind.seats + 1) })} canLess={kind.seats > 0} canMore={kind.seats < BOOKING_SEATS_MAX} large />
+          </div>
+        )}
+        <label class="field">
+          <span class="field-label">{t("bsKindNote")}</span>
+          <input type="text" name="kind-note" maxLength={60} autocomplete="off" placeholder={t("bsKindNoteHint")} value={kind.note} onInput={(event) => set({ note: event.currentTarget.value })} />
+        </label>
+        {onDrop && (
+          <button type="button" class="link-btn danger center" onClick={onDrop}>
+            {t("bsDrop")}
+          </button>
+        )}
+      </div>
+    </Sheet>
+  );
+}

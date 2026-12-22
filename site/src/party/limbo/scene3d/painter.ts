@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import type { Face } from "./faces";
+import type { Float } from "./float";
 import { BAR_R, POLE_X, barHeight, type Rig } from "./figure";
 import { SKIN, type Look } from "./looks";
-import { HEAD } from "./shapes";
+import { HAT, HEAD } from "./shapes";
 import { LIMBO_ANGLES } from "../../../shared/engine/games/limbo";
 import { BAR_LEN, POLE_H } from "./stands";
 
@@ -19,9 +20,24 @@ type Spot = { x: number; y: number; d: number; k: number };
 export type Painter = {
   size(w: number, h: number, dpr: number): void;
   /** One person's picture, for this frame. */
-  person(rig: Rig, look: Look, face: Face, phone: boolean, scale: number): void;
-  draw(o: { camera: THREE.PerspectiveCamera; t: number; horizon: number; gel: string; bar: THREE.Object3D; stands: THREE.Object3D; plinth: THREE.Object3D; plinthH: number; crown: THREE.Object3D; bits: THREE.InstancedMesh[]; tags: THREE.InstancedMesh; /** how tall a name is (pixels) */ line: number; rings: THREE.Vector4[]; mirror: boolean; still: boolean }): void;
+  person(rig: Rig, look: Look, face: Face, phone: boolean, scale: number, hat: boolean): void;
+  draw(o: { camera: THREE.PerspectiveCamera; t: number; horizon: number; gel: string; bar: THREE.Object3D; stands: THREE.Object3D; plinth: THREE.Object3D; plinthH: number; crown: THREE.Object3D; bits: THREE.InstancedMesh[]; tags: THREE.InstancedMesh; /** how tall a name is (pixels) */ line: number; rings: THREE.Vector4[]; mirror: boolean; still: boolean; float: Float; festive: boolean }): void;
 };
+
+/** The outline round some points (the ones inside left out), in order. */
+function outline(points: Spot[]): Spot[] {
+  const p = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (from: Spot[]) => {
+    const out: Spot[] = [];
+    for (const q of from) {
+      while (out.length > 1 && (out[out.length - 1].x - out[out.length - 2].x) * (q.y - out[out.length - 2].y) - (out[out.length - 1].y - out[out.length - 2].y) * (q.x - out[out.length - 2].x) <= 0) out.pop();
+      out.push(q);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(p), ...half(p.reverse())];
+}
 
 /** A colour darker (k below 0) or lighter; worked out once for each. */
 const shades = new Map<string, string>();
@@ -48,13 +64,14 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
   let W = 1;
   let H = 1;
   let dpr = 1;
-  let people: { rig: Rig; look: Look; face: Face; phone: boolean; scale: number }[] = [];
+  let people: { rig: Rig; look: Look; face: Face; phone: boolean; scale: number; hat: boolean }[] = [];
   const view = new THREE.Matrix4();
   const a = new THREE.Vector4();
   const v = new THREE.Vector3();
   const z = new THREE.Vector3();
   const eye = new THREE.Vector3();
   const m = new THREE.Matrix4();
+  const hatAt = new THREE.Matrix4();
   const c = new THREE.Color();
   let focal = 1;
   /** 1 for the picture, -1 for its mirror image. */
@@ -82,8 +99,44 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
     g.fill();
   };
 
+  /** A Santa hat: `at` says where a spot by a head's middle is on the canvas. From whichever side it is seen: the outline of its brim and its cone, then the end that hangs. */
+  const santa = (g: CanvasRenderingContext2D, at: (x: number, y: number, z: number) => Spot, size: number) => {
+    const round = (r: number, y: number, tip: number, n: number) =>
+      Array.from({ length: n }, (_, i) => {
+        const t = (i / n) * Math.PI * 2;
+        return at(Math.sin(t) * r, y + Math.cos(t) * r * tip, Math.cos(t) * r);
+      });
+    const brim = round(HAT.wide, HAT.brim, 0.2, 14);
+    const [, , over, bend, tip] = HAT.path.map((p) => at(...p));
+    // (the half of the brim on this side of the head: the head is in front of the other)
+    const near = brim.reduce((k, q, i) => (q.d < brim[k].d ? i : k), 0);
+    const front = Array.from({ length: 7 }, (_, i) => brim[(near - 3 + i + 14) % 14]);
+    const red = outline([...front, ...round(0.135, 0.2, 0, 8), ...round(0.075, 0.272, 0, 6), over]);
+    const along = (points: Spot[], close: boolean) => {
+      g.beginPath();
+      points.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
+      if (close) g.closePath();
+    };
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.fillStyle = "#e8304a";
+    along(red, true);
+    g.fill();
+    g.strokeStyle = "#e8304a";
+    g.lineWidth = 0.1 * size * over.k;
+    g.beginPath();
+    g.moveTo(over.x, over.y);
+    g.quadraticCurveTo(bend.x, bend.y, tip.x, tip.y);
+    g.stroke();
+    g.strokeStyle = "#f7f4ff";
+    g.lineWidth = 0.082 * size * brim[0].k;
+    along(front, false);
+    g.stroke();
+    dot(g, tip, HAT.ball * 1.1 * size, "#f7f4ff");
+  };
+
   /** Someone's body as round strokes, the far ones first. */
-  const body = ({ rig, look, face, phone, scale }: (typeof people)[number]) => {
+  const body = ({ rig, look, face, phone, scale, hat }: (typeof people)[number]) => {
     const M = rig.meshes;
     const parts: { d: number; paint: Paint }[] = [];
     const limb = (i: number, from: [number, number, number], to: [number, number, number], r: number, color: string, near = 0) => {
@@ -148,6 +201,7 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
         skin(g);
         if (facing <= -0.05) crownOf(g);
         if (facing > 0.12) features(g, head, face, R);
+        if (hat) santa(g, (x, y, zz) => on(head, x, y, zz), R);
       },
     });
     if (phone) {
@@ -220,8 +274,8 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
       pool.width = Math.round(w);
       pool.height = Math.round(h);
     },
-    person(rig, look, face, phone, scale) {
-      people.push({ rig, look, face, phone, scale });
+    person(rig, look, face, phone, scale, hat) {
+      people.push({ rig, look, face, phone, scale, hat });
     },
     draw(o) {
       gelNow = o.gel;
@@ -298,6 +352,57 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
               g.strokeStyle = o.gel;
               g.lineWidth = 0.022 * top.k;
               g.stroke();
+            },
+          });
+        }
+        // the mascot: the far side of its ring, its picture, the near side
+        const pic = o.float.group.visible ? o.float.picture() : null;
+        if (pic) {
+          const s = o.float.size;
+          const at = o.float.group.position;
+          const inner = o.float.group.children[0];
+          const y = inner.position.y;
+          const p = spot(v.set(at.x, y, at.z));
+          const roll = inner.rotation.z;
+          out.push({
+            d: p.d,
+            paint: (g) => {
+              const flat = Math.max(0.1, Math.abs(p.y - o.horizon) / (p.k * p.d));
+              const rx = s.ring * p.k;
+              const wide = s.tube * 2 * p.k;
+              g.save();
+              // (what is under the water stays there)
+              const line = spot(v.set(at.x, 0, at.z));
+              g.beginPath();
+              if (up > 0) g.rect(p.x - 400, line.y - 800, 800, 800 + (rx * flat + wide) * 1.1);
+              else g.rect(p.x - 400, line.y - (rx * flat + wide) * 1.1, 800, 800);
+              g.clip();
+              g.translate(p.x, p.y);
+              g.rotate(-roll * up);
+              g.lineCap = "butt";
+              const half = (from: number) => {
+                for (let i = 0; i < 4; i++) {
+                  g.strokeStyle = i % 2 ? o.gel : "#f6f3ff";
+                  g.lineWidth = wide;
+                  g.beginPath();
+                  g.ellipse(0, 0, rx, rx * flat, 0, from + (i * Math.PI) / 4, from + ((i + 1) * Math.PI) / 4 + 0.02);
+                  g.stroke();
+                }
+              };
+              half(Math.PI);
+              g.save();
+              g.scale(1, up);
+              const w = s.w * p.k;
+              const h = s.h * p.k;
+              const size = (pic as HTMLImageElement).naturalWidth || 360;
+              g.drawImage(pic, 0, 0, size, size * s.cut, -w / 2, s.sink * p.k - h, w, h);
+              g.restore();
+              half(0);
+              g.restore();
+              if (o.festive) {
+                const brow = o.float.brow(hatAt);
+                santa(g, (x, y, zz) => spot(v.set(x, y, zz).applyMatrix4(brow)), 1.12);
+              }
             },
           });
         }

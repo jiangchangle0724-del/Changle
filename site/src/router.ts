@@ -151,8 +151,9 @@ export function parse(pathname: string, search = ""): Route {
   // changle.ca/dj: a big screen with the DJ booth up (it's the speaker); /dj/test checks the sound alone
   if (p.toLowerCase() === "/dj") return { kind: "tv", game: "dj" };
   if (p.toLowerCase() === "/dj/test") return { kind: "djtest" };
-  // 两清: its own pages inside the site (only /split/api, later, is another Worker)
-  if ((m = /^\/split(?:\/([A-Za-z0-9_-]{6,64}))?$/.exec(p))) return m[1] ? { kind: "split", id: m[1] } : { kind: "split" };
+  // 两清: its own pages inside the site (only /split/api, later, is another Worker). A link that is sent
+  // names the ledger's little world after its id, for the picture a chat shows with it (split/invite.ts).
+  if ((m = /^\/split(?:\/([A-Za-z0-9_-]{6,64})(?:\/[a-z]{2,12})?)?$/.exec(p))) return m[1] ? { kind: "split", id: m[1] } : { kind: "split" };
   if (p === "/dev/show" && DEV) return { kind: "dev", search };
   // an address that isn't a page: home (and the address bar says so)
   return { kind: "home", tab: "party" };
@@ -458,6 +459,18 @@ function current(first = false): Route {
   return r;
 }
 
+/** the address the page now open gave itself (`readdress`) */
+let own: string | null = null;
+/**
+ * The page open now takes a better address (a big screen opened at /dj, its table's /tv/CODE) and stays
+ * as it is. Landing on that address again is this page too: a sheet closing takes its own entry off the
+ * history, and the big screen started over, its music with it (the shared phone, Dec 21).
+ */
+export function readdress(path: string) {
+  own = path;
+  window.history.replaceState(window.history.state, "", path);
+}
+
 const samePage = (a: Route, b: Route) => pathOf(a) === pathOf(b) && (a.kind !== "home" || b.kind !== "home" || a.open === b.open);
 
 export function useRoute() {
@@ -465,6 +478,8 @@ export function useRoute() {
   useEffect(() => {
     // a sheet's own entry has the same address: the page stays as it is
     const sync = () => {
+      if (own === here()) return;
+      own = null;
       const next = current();
       setRoute((now) => (samePage(now, next) ? now : next));
     };

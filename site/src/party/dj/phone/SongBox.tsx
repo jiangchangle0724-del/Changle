@@ -4,7 +4,7 @@
  * + turns to ✓ and its place in the line, and what else to do with it comes after (AskedCard.tsx).
  * Also on the shared phone's sheet (`me`: the table's own, SHARED_BY).
  */
-import { Baby, Cake, Check, ChevronRight, Clapperboard, Disc3, Flame, Globe, Heart, Landmark, ListPlus, Loader2, Mic, MicVocal, PartyPopper, Plus, RotateCw, Search, Sparkles, Star, Users, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, ListPlus, Loader2, Mic, Plus, RotateCw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { DECK } from "../../../shared/dj/types";
@@ -16,38 +16,50 @@ import type { DjSong } from "../../../data/djSongs";
 import { EmptyState } from "../../../ui/EmptyState";
 import { Skeleton } from "../../../ui/Skeleton";
 import { haptic } from "../../../lib/sfx";
-import { Cover } from "../art";
-import { loadBook, loadCrate, pickId, pickOf, searchBook, tidy, type Ask, type Book, type G, type Pick } from "./ask";
+import { Cover, Singer } from "../art";
+import { Toy } from "../toys";
+import type { Near } from "../midnight/clock";
+import { FirstCard } from "../midnight/PhoneMidnight";
+import { loadBook, loadCrate, look, pickId, pickOf, searchBook, tidy, type Ask, type Book, type G, type Pick } from "./ask";
 import { ImportList, type ListSource } from "./ImportList";
 import { SendSongs } from "./SendSongs";
 import { useSpeech } from "./speech";
 import { ytInfo, ytSearch } from "./youtube";
 
-const MOOD_LOOK: Record<MoodKey, { icon: LucideIcon; gel: string }> = {
-  hot: { icon: Flame, gel: "--gel-coral" },
-  xmas: { icon: Star, gel: "--gel-mint" },
-  nye: { icon: Sparkles, gel: "--gel-lemon" },
-  cny: { icon: Landmark, gel: "--gel-vermilion" },
-  bday: { icon: Cake, gel: "--gel-rose" },
-  ktv: { icon: MicVocal, gel: "--gel-violet" },
-  party: { icon: PartyPopper, gel: "--gel-amber" },
-  en: { icon: Globe, gel: "--gel-cyan" },
-  yue: { icon: Clapperboard, gel: "--gel-jade" },
-  kpop: { icon: Heart, gel: "--gel-orchid" },
-  duet: { icon: Users, gel: "--gel-tangerine" },
-  old: { icon: Disc3, gel: "--gel-honey" },
-  kids: { icon: Baby, gel: "--gel-lime" },
+/** a mood's toy (docs/ART.md) and its light */
+const MOOD_LOOK: Record<MoodKey, { toy: string; gel: string }> = {
+  hot: { toy: "fire", gel: "--gel-coral" },
+  xmas: { toy: "xmas", gel: "--gel-mint" },
+  nye: { toy: "nye", gel: "--gel-lemon" },
+  cny: { toy: "cny", gel: "--gel-vermilion" },
+  bday: { toy: "cake", gel: "--gel-rose" },
+  ktv: { toy: "mic", gel: "--gel-violet" },
+  party: { toy: "speaker", gel: "--gel-tangerine" },
+  en: { toy: "guitar", gel: "--gel-cyan" },
+  yue: { toy: "taxi", gel: "--gel-pink" },
+  kpop: { toy: "lightstick", gel: "--gel-orchid" },
+  duet: { toy: "duet", gel: "--gel-blue" },
+  old: { toy: "tape", gel: "--gel-honey" },
+  kids: { toy: "family", gel: "--gel-lime" },
 };
 /** songs a mood shows at once */
 const SHELF = 12;
 
+/** 跨年: a tap puts the song forward as the new year's first instead (midnight/PhoneMidnight.tsx); `finding`, the one whose video is being looked for. */
+type Wish = { kind: string; add: (p: Pick) => void; finding: string | null };
+
 /** One song, its picture and its +: a tap on the row asks for it. */
-export function SongRow({ p, ask, zh, note }: { p: Pick; ask: Ask; zh: boolean; note?: string }) {
+export function SongRow({ p, ask, zh, note, wish, s }: { p: Pick; ask: Ask; zh: boolean; note?: string; wish?: Wish; s?: number }) {
   const id = pickId(p);
-  const busy = ask.busy[id];
-  const at = ask.inLine(p);
+  const busy = wish ? (wish.finding === id ? "finding" : undefined) : ask.busy[id];
+  const at = wish ? null : ask.inLine(p);
   const row = useRef<HTMLButtonElement>(null);
   const press = () => {
+    if (wish) {
+      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+      if (!wish.finding) wish.add(p);
+      return;
+    }
     if (at || busy === "finding" || busy === "sending" || ask.shut) return;
     // (the keyboard goes: what else to do with the song comes up where it was)
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
@@ -57,11 +69,11 @@ export function SongRow({ p, ask, zh, note }: { p: Pick; ask: Ask; zh: boolean; 
   const place = at ? (at.n === 0 ? (zh ? "下一首" : "Up next") : zh ? `第 ${at.n + 1} 首` : `No. ${at.n + 1}`) : null;
   return (
     <li>
-      <button ref={row} type="button" className={`djr-song${at ? " is-in" : ""}`} onClick={press} disabled={ask.shut && !at}>
+      <button ref={row} type="button" className={`djr-song${at ? " is-in" : ""}`} onClick={press} disabled={!wish && ask.shut && !at}>
         <Cover yt={p.yt} name={p.t} />
         <span className="djr-song-text">
           <span className="djr-song-t">{p.t}</span>
-          <span className="djr-song-a">{busy === "failed" ? (zh ? "没点上，再点一次" : "That didn't go through. Tap again") : (note ?? p.a)}</span>
+          {busy === "failed" ? <span className="djr-song-a">{zh ? "没点上，再点一次" : "That didn't go through. Tap again"}</span> : <Singer a={note ?? p.a} s={s} zh={zh} />}
         </span>
         {at ? (
           <span className="djr-song-in">
@@ -70,8 +82,8 @@ export function SongRow({ p, ask, zh, note }: { p: Pick; ask: Ask; zh: boolean; 
           </span>
         ) : (
           <span className={`djr-plus${busy === "finding" || busy === "sending" ? " is-busy" : ""}`}>
-            {busy === "finding" || busy === "sending" ? <Loader2 size={22} aria-hidden="true" /> : <Plus size={24} strokeWidth={2.6} aria-hidden="true" />}
-            <span className="ui-visually-hidden">{busy === "finding" || busy === "sending" ? (zh ? "正在点" : "Asking") : zh ? "点这首" : "Ask for it"}</span>
+            {busy === "finding" || busy === "sending" ? <Loader2 size={22} aria-hidden="true" /> : wish ? <Toy name={wish.kind} /> : <Plus size={24} strokeWidth={2.6} aria-hidden="true" />}
+            <span className="ui-visually-hidden">{busy === "finding" || busy === "sending" ? (zh ? "正在点" : "Asking") : wish ? (zh ? "推荐这首" : "Put it forward") : zh ? "点这首" : "Ask for it"}</span>
           </span>
         )}
       </button>
@@ -105,9 +117,9 @@ function fly(row: HTMLElement | null) {
   };
 }
 
-export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh: boolean; ask: Ask; shared?: boolean }) {
+export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { v: DjView; g: G; zh: boolean; ask: Ask; shared?: boolean; near?: Near | null; plan?: () => void }) {
   const d = v.deck;
-  const { code } = useRoom();
+  const { code, me } = useRoom();
   const [q, setQ] = useState("");
   const typed = q.trim();
   const box = useRef<HTMLInputElement>(null);
@@ -143,6 +155,36 @@ export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh
   }, [d.local, v.crateV]);
   const using = d.local ? (crate?.book ?? null) : book;
   const hits = useMemo(() => (using && typed ? searchBook(using, typed) : []), [using, typed]);
+
+  // 跨年: a song put forward as the new year's first
+  const [picking, setPicking] = useState(false);
+  const [finding, setFinding] = useState<string | null>(null);
+  const [lost, setLost] = useState(false);
+  const first = near && near.left > 0 && !shared && !d.local && !ask.ended ? near : null;
+  const wish: Wish | undefined =
+    picking && first
+      ? {
+          kind: first.on.kind,
+          finding,
+          add: (p) => {
+            haptic(15);
+            setLost(false);
+            const put = (yt: string) => {
+              g("first", { yt: [yt, p.t, p.a] });
+              setPicking(false);
+              setQ("");
+              window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+            };
+            if (p.yt) return put(p.yt);
+            setFinding(pickId(p));
+            void look(`${p.t} ${p.a}`.trim()).then((r) => {
+              setFinding(null);
+              if ("hits" in r) put(r.hits[0].id);
+              else setLost(true);
+            });
+          },
+        }
+      : undefined;
 
   const link = ytIdOf(typed);
   const list: ListSource | null = useMemo(() => {
@@ -208,6 +250,12 @@ export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh
 
   return (
     <div className="djr-box">
+      {first && <FirstCard near={first} v={v} me={me} g={g} zh={zh} picking={picking} setPicking={setPicking} />}
+      {picking && lost && (
+        <p className="djr-note" role="status">
+          {zh ? "这首没找到视频，换一首，或者贴它的 YouTube 链接" : "No video came up for that one. Try another, or paste its YouTube link"}
+        </p>
+      )}
       <form
         className="djr-search"
         role="search"
@@ -253,7 +301,7 @@ export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh
           {speech.heard || (zh ? "说吧：歌名，或者歌手加歌名" : "Go on: a song, or an artist and a song")}
         </p>
       )}
-      {(ask.enough || ask.full) && !ask.ended && (
+      {(ask.enough || ask.full) && !ask.ended && !picking && (
         <p className="djr-note" role="status">
           {ask.enough ? (zh ? `你在歌单里有 ${DECK.reqEach} 首了，放掉一首再点` : `You have ${DECK.reqEach} on the playlist. Ask again once one has played`) : zh ? "歌单排满了，放掉几首再点" : "The playlist is full. Try again in a bit"}
         </p>
@@ -279,9 +327,9 @@ export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh
             <>
               {hits.length + tubeRows.length > 0 && (
                 <ul className="djr-songs">
-                  {!link && hits.map((e) => <SongRow key={e.local ?? e.id} p={pickOf(e)} ask={ask} zh={zh} />)}
+                  {!link && hits.map((e) => <SongRow key={e.local ?? e.id} p={pickOf(e)} ask={ask} zh={zh} wish={wish} />)}
                   {tubeRows.map(({ h, t, a }) => (
-                    <SongRow key={h.id} p={{ t, a, yt: h.id }} ask={ask} zh={zh} />
+                    <SongRow key={h.id} p={{ t, a, yt: h.id }} s={h.s} ask={ask} zh={zh} wish={wish} />
                   ))}
                 </ul>
               )}
@@ -315,8 +363,22 @@ export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh
       ) : (
         <>
           <div className="djr-moods" role="group" aria-label={zh ? "选一类歌" : "Pick a kind"}>
+            {plan && !ask.ended && (
+              <button
+                type="button"
+                className="djr-mood is-plan"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  haptic(8);
+                  plan();
+                }}
+              >
+                <Toy name="crate" />
+                <span>{zh ? "DJ 配歌" : "DJ picks"}</span>
+              </button>
+            )}
             {moods.map((m) => {
-              const { icon: Icon, gel } = MOOD_LOOK[m.key];
+              const { toy, gel } = MOOD_LOOK[m.key];
               return (
                 <button
                   key={m.key}
@@ -331,7 +393,7 @@ export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh
                     e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
                   }}
                 >
-                  <Icon size={26} strokeWidth={2.2} aria-hidden="true" />
+                  <Toy name={toy} />
                   <span>{zh ? m.zh : m.en}</span>
                 </button>
               );
@@ -342,7 +404,7 @@ export function SongBox({ v, g, zh, ask, shared = false }: { v: DjView; g: G; zh
           ) : (
             <ul key={`${mood}:${turn}`} className="djr-songs is-shelf">
               {shelf.map(([yt, t, a]) => (
-                <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} />
+                <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} wish={wish} />
               ))}
             </ul>
           )}

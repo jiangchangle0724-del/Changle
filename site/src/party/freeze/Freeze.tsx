@@ -1,32 +1,56 @@
-import { Camera, Check, Play, Snail } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, CameraOff, Check, Play, Square } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { audioRunning } from "../../lib/audio/engine";
-import { pick, randInt } from "../../lib/random";
-import { holdBackground, type GrooveId } from "../../lib/music";
+import { randInt } from "../../lib/random";
+import { holdBackground } from "../../lib/music";
+import { personColor } from "../../lib/people";
 import { haptic, sfx } from "../../lib/sfx";
+import { FREEZE_SONGS, planRound, songBpm, type Trick } from "../../shared/engine/games/freezeRound";
 import { usePenaltyText, useStore } from "../../store";
-import { Moment } from "../../components/Figure";
-import { NameFace } from "../common";
+import { NameFace, useSecondsLeft } from "../common";
 import { useWakeLock } from "../sensors";
 import { FreezeCamera } from "./camera";
-import { CamPanel, camTrouble, useFreezeCam } from "./camview";
-import { pickSlow, startFreezeGroove, type FreezeGroove } from "./groove";
-import { bpmOf, PoseCard, seatOf, Stage, stagePose, TRACKS, useSlowPart, type StagePhase } from "./parts";
-import { POSES, PosePic } from "./poses";
+import { CamView, camTrouble, useFreezeCam, useMirrorDemo } from "./camview";
+import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
+import { atEase, gotcha, woodWave } from "./club/noise";
+import { startFreezeGroove, type FreezeGroove } from "./groove";
+import { CountIn, cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, useDemo, type Setup } from "./parts";
 import { kickAudio, SoundLine } from "./sound";
+import type { Shot } from "./shots";
+import { FreezeEnd } from "./Strip";
+import { usePart, type Tempo } from "./usePart";
+import { loadVoice, roundLead, say, sayRound } from "./voice";
 import "../../styles/party.css";
+import "./freeze.css";
 
 type Phase = "setup" | "ready" | "dance" | "freeze" | "judge" | "end";
-type Kept = { mode: "out" | "drink"; track: GrooveId | "mix"; phase: Phase; round: number; groove: GrooveId; alive: string[]; moved: string[]; repeat: boolean; poses?: boolean; pose?: number; slowmo?: boolean; cam?: boolean };
-/** a round's music: its first beat and its slow stretch, if any (performance.now ms) */
-type Tune = { g: GrooveId; at: number; slowAt?: number; slowEnd?: number };
-/** how long everyone holds before the judge says who moved */
-const HOLD_MS = 3200;
+type Kept = {
+  mode: "out" | "drink";
+  track: string;
+  phase: Phase;
+  round: number;
+  groove?: string;
+  alive: string[];
+  moved: string[];
+  repeat: boolean;
+  poses?: boolean;
+  pose?: number;
+  slowmo?: boolean;
+  fakes?: boolean;
+  cam?: boolean;
+  falls?: Record<string, number>;
+  outAt?: Record<string, number>;
+};
+/** with the phone standing up as the judge: how long there is to get back in front of it, and, when nobody was seen moving, how long the judge has to say otherwise before the next round starts by itself */
+const WALK_MS = 3300;
+const AUTO_MS = 4000;
+/** a round under way: its song and everything that happens in it (performance.now ms) */
+type Tune = Tempo & { song: string; round: number; stop: number; hold: number; fresh: Trick | null; pose: number };
 
-/** One phone plays DJ: the music cuts out at random, one person judges who moved. */
+/** One phone plays DJ: the music cuts out at random, and whoever holds the phone pushes over anyone who moved. */
 export function Freeze({ onBack }: { onBack: () => void }) {
   return (
     <Resume<Kept> game="freeze" version={1}>
@@ -40,31 +64,40 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   useEffect(() => holdBackground(), []);
   const { players, lang } = useStore();
   const zh = lang === "zh";
-  const [mode, setMode] = useState<"out" | "drink">(saved?.mode ?? "out");
-  const [track, setTrack] = useState<GrooveId | "mix">(saved?.track ?? "mix");
+  useEffect(() => loadVoice(lang), [lang]);
+  const [setup, setSetup] = useState<Setup>({
+    mode: saved?.mode ?? "out",
+    track: FREEZE_SONGS.some((s) => s.id === saved?.track) ? saved!.track : "mix",
+    poses: saved?.poses ?? true,
+    slowmo: saved?.slowmo ?? true,
+    fakes: saved?.fakes ?? true,
+    cam: saved?.cam ?? false,
+  });
+  const { mode } = setup;
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "setup");
   const [round, setRound] = useState(saved?.round ?? 0);
-  const [groove, setGroove] = useState<GrooveId>(saved?.groove ?? "disco");
   const [alive, setAlive] = useState<string[]>(saved?.alive ?? players.map((p) => p.id));
   const [moved, setMoved] = useState<string[]>(saved?.moved ?? []);
-  const [poses, setPoses] = useState(saved?.poses ?? true);
-  const [pose, setPose] = useState(saved?.pose ?? -1);
-  const [slowmo, setSlowmo] = useState(saved?.slowmo ?? true);
-  /** the judge's phone also judges through its camera */
-  const [cam, setCam] = useState(saved?.cam ?? false);
+  const [falls, setFalls] = useState<Record<string, number>>(saved?.falls ?? {});
+  const [outAt, setOutAt] = useState<Record<string, number>>(saved?.outAt ?? {});
+  const [tune, setTune] = useState<Tune | null>(null);
+  /** when the music really cut (the judge may have cut it), and how long everyone holds */
+  const [cutAt, setCutAt] = useState(0);
+  const last = useRef<{ song: string | null; pose: number }>({ song: null, pose: saved?.pose ?? -1 });
+  const repeat = saved?.repeat ?? false;
   const fc = useFreezeCam();
   const camTimers = useRef<number[]>([]);
-  /** this round's music: when its first beat lands, and when the hold ends (performance.now ms) */
-  const [startPerf, setStartPerf] = useState<number | undefined>(undefined);
-  const [holdEnds, setHoldEnds] = useState<number | undefined>(undefined);
-  const [slow, setSlow] = useState<{ at: number; end: number } | null>(null);
-  const repeat = saved?.repeat ?? false;
+  /** a name was tapped this round: somebody is standing at the phone */
+  const [hands, setHands] = useState(false);
   const handle = useRef<FreezeGroove | null>(null);
   /** the round whose music should be playing (null between rounds) */
   const playing = useRef<Tune | null>(null);
   const timer = useRef(0);
+  const view = useRef<HTMLDivElement>(null);
+  const club = useRef<ClubHandle | null>(null);
+  /** the floor at the end of each hold, for the photo strip */
+  const shots = useRef<Shot[]>([]);
   const penalty = usePenalty();
-  // the "drink" mode is the one where you take the penalty and keep dancing: named for the penalty in settings
   const custom = usePenaltyText().isCustom;
   // Mid-song: wait for the judge to start this round again. A counted stamp returns after it.
   const stamped = !!penalty.call;
@@ -72,22 +105,24 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   useKeepProgress<Kept>(
     {
       mode,
-      track,
+      track: setup.track ?? "mix",
       phase: keptPhase,
       round: round + (stamped ? 1 : 0),
-      groove,
       alive,
       moved: stamped ? [] : moved,
       repeat: !stamped && (phase === "dance" || (phase === "ready" && repeat)),
-      poses,
-      pose,
-      slowmo,
-      cam,
+      poses: setup.poses,
+      pose: last.current.pose,
+      slowmo: setup.slowmo,
+      fakes: setup.fakes,
+      cam: setup.cam,
+      falls,
+      outAt,
     },
     keptPhase !== "setup" && keptPhase !== "end",
   );
   const name = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p.name])), [players]);
-  useWakeLock(phase === "dance" || phase === "freeze");
+  const { part, fooled } = usePart(tune, phase === "dance");
 
   // the camera rests once the game is over
   useEffect(() => {
@@ -104,78 +139,111 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     [],
   );
 
+  // said out loud, since nobody dancing is looking at the phone
+  useEffect(() => {
+    if (phase !== "dance") return;
+    if (part === "slow") say("slow", lang);
+    if (fooled) {
+      gotcha();
+      say("gotcha", lang);
+    }
+  }, [phase, part, fooled, lang]);
+
   /** Start this round's music (again), on its grid: the one 「没声音？」 brings back after stopping and starting the sound. */
-  const play = (round: Tune) => {
-    if (playing.current !== round) return;
+  const play = (r: Tune) => {
+    if (playing.current !== r) return;
     handle.current?.stop(0.05);
-    handle.current = startFreezeGroove(round.g, { startPerf: round.at, slowAtPerf: round.slowAt, slowEndPerf: round.slowEnd });
+    handle.current = startFreezeGroove(r.song, { startPerf: r.start, slowAtPerf: r.slowAt, slowEndPerf: r.slowEnd, fakeAtPerf: r.fakeAt, fakeEndPerf: r.fakeEnd });
   };
   const restart = () => {
-    const round = playing.current;
-    if (round) void kickAudio().then(() => play(round));
+    const r = playing.current;
+    if (r) void kickAudio().then(() => play(r));
   };
 
-  const dance = (r: number, same = false) => {
-    const g = same ? groove : track === "mix" ? (r % 3 === 1 || r === 1 ? pick(TRACKS).id : groove) : track;
-    setGroove(g);
-    setRound(r);
+  const cut = useCallback(() => {
+    const r = playing.current;
+    if (!r) return;
+    playing.current = null;
+    window.clearTimeout(timer.current);
+    handle.current?.stop(0.02);
+    sfx.scratch();
+    woodWave();
+    say("freeze", lang, 0.16);
+    haptic([60, 40, 60]);
+    setCutAt(performance.now());
+    setPhase("freeze");
+    // the camera: a moment to stop (longer to strike a pose), then whoever moves is caught; the
+    // end of the hold is kept as the photo
+    if (setup.cam) {
+      const c = fc.get();
+      c.freeze();
+      camTimers.current = [window.setTimeout(() => c.arm(), r.pose >= 0 ? 1100 : 700), window.setTimeout(() => c.hold(), r.hold - 60)];
+    }
+    timer.current = window.setTimeout(() => {
+      atEase();
+      setPhase("judge");
+      // (they're standing in front of the phone, not looking at it)
+      const c = fc.get();
+      if (setup.cam && c.status === "on" && c.here) say(c.moved ? "caught" : "clear", lang, 0.3);
+    }, r.hold);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, setup.cam]);
+  const cutNow = useRef(cut);
+  cutNow.current = cut;
+
+  /** `walk`: someone tapped the phone that judges, and has to get back in front of it */
+  const dance = (n: number, walk = true) => {
+    const plan = planRound(n, setup, last.current, (k) => randInt(0, k - 1), setup.track === "mix" ? undefined : setup.track);
+    last.current = { song: plan.song, pose: plan.pose < 0 ? last.current.pose : plan.pose };
+    setRound(n);
     setMoved([]);
-    // a new pose each round, never the same twice running
-    setPose((was) => (poses ? (was < 0 || same ? (same && was >= 0 ? was : randInt(0, POSES.length - 1)) : (was + 1 + randInt(0, POSES.length - 2)) % POSES.length) : -1));
+    setHands(false);
     setPhase("dance");
     camTimers.current.forEach((id) => window.clearTimeout(id));
-    if (cam) fc.get().live();
     handle.current?.stop(0.05);
-    // the music lands on a known first beat, so the floor's lights flash with it: after the sound is
-    // stopped and started (sound.tsx) when it runs; one not running yet starts inside this tap
+    // the music lands on a known first beat, so the whole club moves with it: after the sound is
+    // stopped and started (sound.tsx) when it runs; one not running yet starts inside this tap.
+    // A new trick is said first, and a pose is called out: nobody dancing is looking at the phone
     const running = audioRunning();
-    const round: Tune = { g, at: performance.now() + (running ? 450 : 120) };
-    let ms = r <= 2 ? randInt(9000, 18000) : randInt(6000, 15000);
-    // slow motion: from round 2, half the rounds slow down for a few bars (the server's rule online)
-    if (slowmo && r >= 2 && randInt(0, 1) === 0) {
-      const sl = pickSlow(bpmOf(g), (n) => randInt(0, n - 1));
-      round.slowAt = round.at + sl.slowAt;
-      round.slowEnd = round.at + sl.slowEnd;
-      ms = randInt(0, 1) === 0 ? sl.slowAt + 2500 + randInt(0, sl.slowEnd - sl.slowAt - 3000) : sl.slowEnd + 2000 + randInt(0, 5000);
+    const start = performance.now() + Math.max(running ? 700 : 260, roundLead(plan), setup.cam && walk && (fc.get().status === "on" || fc.get().status === "loading") ? WALK_MS : 0);
+    const at = (ms: number) => (ms ? start + ms : undefined);
+    const r: Tune = { song: plan.song, round: n, bpm: songBpm(plan.song), start, slowAt: at(plan.slowAt), slowEnd: at(plan.slowEnd), fakeAt: at(plan.fakeAt), fakeEnd: at(plan.fakeEnd), stop: start + plan.stop, hold: plan.hold, fresh: plan.fresh, pose: plan.pose };
+    playing.current = r;
+    setTune(r);
+    if (setup.cam) fc.get().live(r);
+    if (running)
+      void kickAudio().then(() => {
+        play(r);
+        sayRound(plan, lang, 0.1);
+      });
+    else {
+      play(r);
+      sayRound(plan, lang);
     }
-    playing.current = round;
-    setStartPerf(round.at);
-    setSlow(round.slowAt && round.slowEnd ? { at: round.slowAt, end: round.slowEnd } : null);
-    if (running) void kickAudio().then(() => play(round));
-    else play(round);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(
-      () => {
-        playing.current = null;
-        handle.current?.stop(0.02);
-        sfx.scratch();
-        haptic([60, 40, 60]);
-        setHoldEnds(performance.now() + HOLD_MS);
-        setPhase("freeze");
-        // the camera: a moment to stop (longer to strike a pose), then whoever moves is caught; the
-        // end of the hold is kept as the photo
-        if (cam) {
-          const c = fc.get();
-          camTimers.current = [window.setTimeout(() => c.arm(), poses ? 1100 : 700), window.setTimeout(() => c.hold(), HOLD_MS - 60)];
-        }
-        timer.current = window.setTimeout(() => setPhase("judge"), HOLD_MS);
-      },
-      ms + (round.at - performance.now()),
-    );
+    timer.current = window.setTimeout(() => cutNow.current(), r.stop - performance.now());
   };
 
-  const judge = () => {
+  const push = (id: string) => {
+    if (!alive.includes(id)) return;
+    setHands(true);
+    setMoved((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
+  };
+
+  const judge = (byItself = false) => {
     const caught = moved.filter((id) => alive.includes(id));
     // everyone still dancing moved: nobody goes out, they all drink and dance again
     const all = mode === "out" && caught.length > 0 && caught.length >= alive.length;
     const left = mode === "out" && !all ? alive.filter((id) => !caught.includes(id)) : alive;
+    window.clearTimeout(timer.current);
+    setPhase("judge");
+    const photo = setup.cam ? fc.get().still() : club.current?.photo(720, 720, round % 2 ? 1 : -1);
+    if (photo) shots.current = [...shots.current, { round, picture: photo, moved: caught.map((id) => name[id]), pose: tune?.pose ?? -1 }].slice(-12);
+    if (caught.length) setFalls((f) => Object.fromEntries([...Object.entries(f), ...caught.map((id) => [id, (f[id] ?? 0) + 1])]));
+    if (left.length < alive.length) setOutAt((o) => Object.fromEntries([...Object.entries(o), ...caught.map((id) => [id, round])]));
     const after = () => {
-      if (mode === "out" && left.length <= 1) {
-        setPhase("end");
-        sfx.win();
-        return;
-      }
-      dance(round + 1);
+      if (mode === "out" && left.length <= 1) finish();
+      else dance(round + 1, !byItself);
     };
     setAlive(left);
     if (!caught.length) {
@@ -185,7 +253,6 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     }
     // the music waits while they drink
     sfx.sadTrombone(0.7);
-    setPhase("judge");
     penalty.show(
       {
         who: caught.map((id) => name[id]),
@@ -195,96 +262,168 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       after,
     );
   };
+  const finish = () => {
+    window.clearTimeout(timer.current);
+    setPhase("end");
+    setMoved([]);
+    setCutAt(performance.now());
+    sfx.win();
+    if (mode === "out") say("win", lang, 0.9);
+  };
+
+  /* ---- the phone as the judge ---- */
+  const camOn = !!setup.cam && phase !== "end" && (fc.status === "on" || fc.status === "loading");
+  useWakeLock(phase !== "setup" || camOn);
+  useMirrorDemo(fc.get(), camOn && phase === "setup" && fc.status === "on");
+  // nobody seen moving and nobody at the phone: the next round starts by itself
+  const alone = phase === "judge" && camOn && fc.held && fc.here && !fc.moved && !hands && !penalty.call;
+  const [goAt, setGoAt] = useState(0);
+  const judgeNow = useRef(judge);
+  judgeNow.current = judge;
+  useEffect(() => {
+    setGoAt(alone ? performance.now() + AUTO_MS : 0);
+    if (!alone) return;
+    const id = window.setTimeout(() => judgeNow.current(true), AUTO_MS);
+    return () => window.clearTimeout(id);
+  }, [alone]);
+  const goIn = useSecondsLeft(goAt || null, () => performance.now());
+
+  /* ---- what the club shows ---- */
+  const demo = useDemo(phase === "setup" && !camOn, players.map((p) => p.id));
+  const show: Show = useMemo(
+    () =>
+      phase === "setup"
+        ? demo.show
+        : phase === "dance" && tune
+          ? { kind: "dance", tempo: tune, round }
+          : phase === "freeze" || phase === "judge"
+            ? { kind: "freeze", at: cutAt, pose: tune?.pose ?? last.current.pose, round }
+            : phase === "end"
+              ? { kind: "end", at: cutAt, winner: mode === "out" ? (alive[0] ?? null) : null }
+              : { kind: "idle" },
+    [phase, demo.show, tune, round, cutAt, mode, alive],
+  );
+  const guests: ClubGuest[] = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i), out: phase !== "setup" && !alive.includes(p.id), moved: phase === "setup" ? demo.moved.includes(p.id) : moved.includes(p.id) }));
+  const pose = tune?.pose ?? -1;
+  const winner = phase === "end" && mode === "out" ? alive[0] : undefined;
+  const lit = phase === "setup" || phase === "ready" ? titleSign(zh) : phase === "end" ? { word: winner ? name[winner] : zh ? "都是\n木头人" : "Well\nfrozen" } : litSign({ zh, round, pose, part: part === "wait" ? "wait" : part, fresh: tune?.fresh ?? null, fooled });
+  const camNote = setup.cam ? camTrouble(fc.status, zh) : null;
+  const judging = phase === "freeze" || phase === "judge";
+  const canPush = judging || (phase === "dance" && part === "slow");
+  const caughtNow = moved.filter((id) => alive.includes(id)).length;
 
   const rules = (
-    <p>
-      {custom
-        ? zh
-          ? "手机放音乐，大家跳舞。音乐会在随机的时候突然停，所有人马上定住。拿手机的人当裁判，点一下谁动了。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。慢动作开着时，从第二轮起，有的轮音乐会突然变慢几小节：这时只许慢慢跳，裁判看到谁动得快也能抓。淘汰赛：动了就出局，最后站着的人赢。惩罚版：动了就受罚，接着跳。"
-          : "The phone plays the music and everyone dances. It cuts out at a random moment and everyone freezes on the spot. Whoever holds the phone judges and taps anyone who moved. With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). With slow motion on, from round 2 the music sometimes slows down for a few bars: dance slowly then, and the judge can catch anyone moving fast. Knockout: move and you're out, last one standing wins. Penalty: move and take the penalty, then keep dancing."
-        : zh
-          ? "手机放音乐，大家跳舞。音乐会在随机的时候突然停，所有人马上定住。拿手机的人当裁判，点一下谁动了。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。慢动作开着时，从第二轮起，有的轮音乐会突然变慢几小节：这时只许慢慢跳，裁判看到谁动得快也能抓。淘汰赛：动了就出局，最后站着的人赢。喝酒版：动了喝一口，接着跳。"
-          : "The phone plays the music and everyone dances. It cuts out at a random moment and everyone freezes on the spot. Whoever holds the phone judges and taps anyone who moved. With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). With slow motion on, from round 2 the music sometimes slows down for a few bars: dance slowly then, and the judge can catch anyone moving fast. Knockout: move and you're out, last one standing wins. Drinking: move and drink, then keep dancing."}
-    </p>
+    <>
+      <ul className="fz-rules">
+        <li>{zh ? "手机放音乐，大家跳。音乐会突然停：马上定住，变成木头人。" : "The phone plays the music, everyone dances. It cuts out without warning: freeze, you're wood."}</li>
+        <li>{zh ? "拿手机的人当裁判：谁动了，就在屏幕上把谁推倒。推错了再点一下扶起来。" : "Whoever holds the phone judges: push over anyone who moved. Tap again to stand them back up."}</li>
+        <li>
+          {mode === "out"
+            ? zh
+              ? "淘汰赛：动了就出局，最后站着的人赢。"
+              : "Knockout: move and you're out, last one standing wins."
+            : custom
+              ? zh
+                ? "惩罚版：动了就受罚，罚完接着跳。"
+                : "Penalty: move and take the penalty, then keep dancing."
+              : zh
+                ? "喝酒版：动了喝一口，喝完接着跳。"
+                : "Drinking: move and drink, then keep dancing."}
+        </li>
+      </ul>
+      <h3 className="fz-rules-more">{zh ? "没人想当裁判？让手机来" : "Nobody wants to judge? Let the phone"}</h3>
+      <ul className="fz-rules">
+        <li>
+          {zh
+            ? "点「手机当裁判」，把手机立起来对着大家。音乐一停，画面里的人全变成木雕，谁动了谁现原形；没人动，它自己接着放下一轮。"
+            : "Tap Phone judges and stand it up facing everyone. When the music stops you all turn to wood in its picture, and whoever moves turns back. If nobody does, it starts the next round by itself."}
+        </li>
+        <li>{zh ? "画面只留在这部手机上，不上传。" : "The picture stays on this phone. Nothing is uploaded."}</li>
+      </ul>
+      <h3 className="fz-rules-more">{zh ? "从第二轮起，每轮多一个花样" : "From round 2, one new trick a round"}</h3>
+      <ul className="fz-rules">
+        {(["pose", "slow", "fake"] as Trick[]).map((k) => (
+          <li key={k}>
+            <strong>{zh ? TRICKS[k].name.zh : TRICKS[k].name.en}</strong>
+            {zh ? "：" : ": "}
+            {zh ? TRICKS[k].line.zh : TRICKS[k].line.en}
+            {k === "slow" ? (zh ? "。裁判看到谁快了也能推倒。" : ". The judge can push over anyone moving fast.") : k === "fake" ? (zh ? "，不算数。" : ": it doesn't count.") : zh ? "，没摆好也算动了。" : ". Not in it counts as moving."}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 
-  const stage = (sp: StagePhase, compact = false) => (
-    <Stage
-      groove={groove}
-      phase={sp}
-      startPerf={startPerf}
-      people={players.filter((p) => alive.includes(p.id)).map((p) => ({ seat: seatOf(p), pose: stagePose(sp, moved.includes(p.id)) }))}
-      round={round}
-      left={mode === "out" ? alive.length : undefined}
-      compact={compact}
-      holdEndsPerf={holdEnds}
-      holdMs={HOLD_MS}
-      slowAtPerf={slow?.at}
-      slowEndPerf={slow?.end}
-    />
-  );
-  const camLive = cam && (fc.status === "on" || fc.status === "loading");
-  const camNote = cam ? camTrouble(fc.status, zh) : null;
-  // in the slow stretch the judge can already catch anyone moving fast
-  const part = useSlowPart(slow?.at, slow?.end, phase === "dance");
-  const catchRow = (
-    <div className={`fz-catch-row ${alive.length > 8 ? "is-many" : ""}`}>
-      {players
-        .filter((p) => alive.includes(p.id))
-        .map((p) => {
-          const on = moved.includes(p.id);
-          return (
-            <button key={p.id} type="button" className={`fz-catch-btn ${on ? "is-on" : ""}`} aria-pressed={on} onClick={() => setMoved((m) => (on ? m.filter((x) => x !== p.id) : [...m, p.id]))}>
-              <NameFace name={p.name} size={alive.length > 8 ? 34 : 44} />
-              <span>{p.name}</span>
-            </button>
-          );
-        })}
-    </div>
-  );
-
+  // the phone can stand up and judge by itself: its own button on the start screen, since nobody would look for it in the settings
+  const judgeByCam = (cam: boolean) => {
+    if (cam) fc.start("user");
+    else fc.stop();
+    setSetup((s) => ({ ...s, cam }));
+  };
   const actions =
-    phase === "setup" ? (
-      <button
-        type="button"
-        className="btn btn-primary btn-lg"
-        onClick={() => {
-          if (cam) fc.start();
-          setAlive(players.map((p) => p.id));
-          dance(1);
-        }}
-      >
-        <Play size={18} />
-        {zh ? "放音乐" : "Start the music"}
-      </button>
-    ) : phase === "ready" ? (
-      <button
-        type="button"
-        className="btn btn-primary btn-lg"
-        onClick={() => {
-          if (cam) fc.start();
-          dance(round, repeat);
-        }}
-      >
-        <Play size={18} /> {zh ? "放音乐" : "Start the music"}
-      </button>
-    ) : phase === "freeze" || phase === "judge" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={judge}>
-        {moved.length ? (
-          zh ? (
-            `抓到 ${moved.length} 个，继续跳`
-          ) : (
-            `Caught ${moved.length}. Keep dancing`
-          )
-        ) : (
-          <>
-            <Check size={18} />
-            {zh ? "没人动，继续跳" : "Nobody moved. Keep dancing"}
-          </>
+    phase === "setup" || phase === "ready" ? (
+      <>
+        {phase === "setup" && FreezeCamera.supported() && (
+          <button type="button" className="btn btn-ghost btn-lg fz-mirror" aria-pressed={!!setup.cam} onClick={() => judgeByCam(!setup.cam)}>
+            {setup.cam ? <CameraOff size={18} aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />}
+            {setup.cam ? (zh ? "关摄像头" : "Camera off") : zh ? "手机当裁判" : "Phone judges"}
+          </button>
         )}
+        <button
+          type="button"
+          className="btn btn-primary btn-lg"
+          onClick={() => {
+            if (setup.cam) fc.start("user");
+            if (phase === "setup") {
+              setAlive(players.map((p) => p.id));
+              setFalls({});
+              setOutAt({});
+              shots.current = [];
+              dance(1);
+            } else dance(Math.max(1, round));
+          }}
+        >
+          <Play size={18} />
+          {zh ? "放音乐" : "Start the music"}
+        </button>
+      </>
+    ) : phase === "dance" ? (
+      <button type="button" className="btn btn-ghost btn-lg fz-cut" disabled={part === "wait"} onClick={() => cut()}>
+        <Square size={16} />
+        {zh ? "现在就停" : "Stop it now"}
       </button>
+    ) : judging ? (
+      <>
+        {mode === "drink" && round >= 3 && phase === "judge" && !caughtNow && (
+          <button type="button" className="btn btn-ghost btn-lg fz-finish" onClick={finish}>
+            {zh ? "收工" : "Finish"}
+          </button>
+        )}
+        <button type="button" className="btn btn-primary btn-lg" onClick={() => judge()}>
+          {caughtNow ? (
+            zh ? (
+              `推倒 ${caughtNow} 个，继续跳`
+            ) : (
+              `${caughtNow} down. Keep dancing`
+            )
+          ) : (
+            <>
+              <Check size={18} />
+              {zh ? "没人动，继续跳" : "Nobody moved. Go on"}
+              {goIn > 0 && <span className="fz-go tabular">{goIn}</span>}
+            </>
+          )}
+        </button>
+      </>
     ) : phase === "end" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase("setup")}>
+      <button
+        type="button"
+        className="btn btn-primary btn-lg"
+        onClick={() => {
+          if (setup.cam) fc.start("user");
+          setPhase("setup");
+        }}
+      >
         {zh ? "再来一局" : "Play again"}
       </button>
     ) : undefined;
@@ -296,148 +435,111 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       onBack={onBack}
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
-      roster={{ out: phase === "setup" ? [] : players.filter((p) => !alive.includes(p.id)).map((p) => p.id) }}
       status={phase !== "setup" && round > 0 ? { kind: "round", current: round } : undefined}
       actions={actions}
+      setup={
+        phase === "setup"
+          ? {
+              says: setupSays(setup, zh, custom),
+              children: (
+                <Options
+                  setup={setup}
+                  camNote={camNote}
+                  onChange={({ cam, ...next }) => {
+                    if (cam !== undefined) judgeByCam(cam);
+                    setSetup((s) => ({ ...s, ...next }));
+                  }}
+                />
+              ),
+            }
+          : undefined
+      }
     >
-      <div className="fz">
-        {camLive && (phase === "dance" || phase === "ready" || phase === "freeze" || phase === "judge") && (
-          <CamPanel cam={fc.get()} big={phase === "freeze" || phase === "judge"} status={fc.status} people={fc.people} moved={fc.moved} held={fc.held} word={phase === "freeze" ? (zh ? "定住！" : "Freeze!") : undefined} />
+      <div className={`fz is-club is-${phase} ${part === "slow" ? "is-slow" : ""}`} data-phase={phase}>
+        {!camOn && (
+          <ClubStage
+            guests={guests}
+            show={show}
+            lit={lit}
+            cut={cutSign(zh, show.kind === "freeze" ? show.pose : -1)}
+            label={zh ? "舞池里的每个人" : "Everyone on the dance floor"}
+            view={view}
+            onPush={canPush ? push : undefined}
+            sound={phase !== "setup"}
+            names={phase !== "end"}
+            handle={club}
+          />
         )}
-        {phase === "setup" && (
-          <>
-            <Stage groove={track === "mix" ? "disco" : track} phase="idle" people={players.map((p) => ({ seat: seatOf(p), pose: "idle" as const }))} compact />
-            <div className="panel setup-panel">
-              <span className="field-label">{zh ? "玩法" : "Mode"}</span>
-              <div className="seg" role="group">
-                <button type="button" aria-pressed={mode === "out"} onClick={() => setMode("out")}>
-                  {zh ? "淘汰赛" : "Knockout"}
-                </button>
-                <button type="button" aria-pressed={mode === "drink"} onClick={() => setMode("drink")}>
-                  {custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking"}
-                </button>
-              </div>
-              <span className="field-label">{zh ? "音乐" : "Music"}</span>
-              <div className="picker">
-                <button type="button" className="chip" aria-pressed={track === "mix"} onClick={() => setTrack("mix")}>
-                  {zh ? "随机换" : "Mix it up"}
-                </button>
-                {TRACKS.map((t) => (
-                  <button key={t.id} type="button" className="chip" aria-pressed={track === t.id} onClick={() => setTrack(t.id)}>
-                    {zh ? t.zh : t.en}
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="fz-option" aria-pressed={poses} onClick={() => setPoses((on) => !on)}>
-                <PosePic pose={0} />
-                <span className="fz-option-text">
-                  <strong>{zh ? "定格造型" : "Freeze poses"}</strong>
-                  <small>{poses ? (zh ? "每轮一个造型，音乐停时摆好" : "A pose each round, struck when the music stops") : zh ? "关了：停在哪就定在哪" : "Off: freeze however you land"}</small>
-                </span>
-                <span className="fz-switch" aria-hidden="true" />
-              </button>
-              <button type="button" className="fz-option" aria-pressed={slowmo} onClick={() => setSlowmo((on) => !on)}>
-                <Snail className="fz-option-icon" size={30} aria-hidden="true" />
-                <span className="fz-option-text">
-                  <strong>{zh ? "慢动作" : "Slow motion"}</strong>
-                  <small>
-                    {slowmo
-                      ? zh
-                        ? "有时音乐突然变慢，只许慢慢跳"
-                        : "Now and then the music slows: dance slowly"
-                      : zh
-                        ? "关了：音乐一直一个速度"
-                        : "Off: the music keeps one speed"}
-                  </small>
-                </span>
-                <span className="fz-switch" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="fz-option"
-                aria-pressed={cam}
-                disabled={!FreezeCamera.supported()}
-                onClick={() => {
-                  if (cam) fc.stop();
-                  else fc.start();
-                  setCam(!cam);
-                }}
-              >
-                <Camera className="fz-option-icon" size={30} aria-hidden="true" />
-                <span className="fz-option-text">
-                  <strong>{zh ? "摄像头当裁判" : "Camera judge"}</strong>
-                  <small>
-                    {!FreezeCamera.supported()
-                      ? zh
-                        ? "这个浏览器打不开摄像头"
-                        : "This browser can't open a camera"
-                      : (camNote ??
-                        (cam
-                          ? zh
-                            ? "裁判拿手机对着大家，定住时框出动了的人。画面只在这部手机上"
-                            : "Point the phone at the floor: it boxes whoever moves in the freeze. The picture stays on this phone"
-                          : zh
-                            ? "关了：裁判自己看"
-                            : "Off: the judge watches"))}
-                  </small>
-                </span>
-                <span className="fz-switch" aria-hidden="true" />
-              </button>
-            </div>
-            <p className="hint" style={{ textAlign: "center" }}>
-              {zh ? "把手机放在大家都听得到的地方，裁判看着大家。" : "Put the phone where everyone can hear it. The judge watches the floor."}
-            </p>
-          </>
+        {phase === "freeze" && <Splash k={round}>{zh ? "木头人！" : "Freeze!"}</Splash>}
+        {phase === "judge" && camOn && fc.held && fc.here && !stamped && (
+          <Splash k={`${round}-seen`} tone={fc.moved ? "bad" : "good"}>
+            {fc.moved ? (zh ? `抓到 ${fc.moved} 个` : `${fc.moved} caught`) : zh ? "没人动！" : "All still!"}
+          </Splash>
         )}
-
-        {(phase === "dance" || phase === "ready") && (
-          <>
-            {stage(phase === "dance" ? "dance" : "idle")}
-            {phase === "dance" && part === "slow" ? (
-              <>
-                <p className="sup-ask">{zh ? "慢动作：谁动得快？点一下" : "Slow motion: who's moving fast? Tap them"}</p>
-                {catchRow}
-              </>
-            ) : (
-              phase === "dance" && <PoseCard pose={pose} />
-            )}
-            {camNote && <p className="hint fz-center">{camNote}</p>}
-            <SoundLine playing={phase === "dance"} onRestart={restart} />
-          </>
-        )}
-
-        {(phase === "freeze" || phase === "judge") && (
-          <>
-            {!camLive && stage(phase === "freeze" ? "freeze" : "photo", true)}
-            <PoseCard pose={pose} now />
-            <p className="sup-ask">
-              {phase === "freeze"
-                ? zh
-                  ? "别动……"
-                  : "Hold it…"
-                : camLive && fc.moved
-                  ? zh
-                    ? "红框是摄像头看到动了的人：点他们的名字"
-                    : "The red boxes moved: tap their names"
-                  : pose >= 0
+        {phase === "dance" && camOn && tune && <CountIn key={tune.start} to={tune.start} quiet={!!tune.fresh || tune.pose >= 0} />}
+        <div className="fz-view" ref={view}>
+          {camOn && <CamView cam={fc.get()} status={fc.status} here={fc.here} sign={phase === "dance" || judging ? mirrorSign({ zh, pose, part, fooled, wood: judging }) : null} wood={judging} />}
+        </div>
+        <div className="fz-foot">
+          {phase === "setup" && (camOn ? <MirrorHint here={fc.here} /> : <HowTo step={demo.step} />)}
+          {phase === "setup" && camNote && !camOn && <p className="hint fz-center">{camNote}</p>}
+          {phase === "ready" && <p className="fz-line">{zh ? `接着第 ${Math.max(1, round)} 轮，准备好就放音乐` : `Back to round ${Math.max(1, round)}. Start the music when you're ready`}</p>}
+          {phase === "dance" && (
+            <>
+              {part === "slow" ? <p className="fz-line is-ask">{zh ? "谁动得快？点一下推倒" : "Anyone moving fast? Tap to push them over"}</p> : <RoundNote fresh={tune?.fresh ?? null} pose={pose} />}
+              {!tune?.fresh && pose < 0 && part !== "slow" && <p className="fz-line">{zh ? "跳！音乐随时会停" : "Dance! It can stop any moment"}</p>}
+              {camNote && <p className="hint fz-center">{camNote}</p>}
+              <SoundLine playing onRestart={restart} />
+            </>
+          )}
+          {judging && (
+            <>
+              <p className="fz-line is-ask">
+                {phase === "freeze"
+                  ? camOn
                     ? zh
-                      ? "谁动了，或者没摆好？"
-                      : "Who moved, or isn't in the pose?"
+                      ? "别动！谁动谁现原形"
+                      : "Hold it! Move and you turn back"
                     : zh
-                      ? "谁动了？"
-                      : "Who moved?"}
-            </p>
-            {catchRow}
-          </>
-        )}
-
-        {phase === "end" && (
-          <div className="fz-result">
-            <p className="fz-result-title">{zh ? "最后的舞王" : "Last one dancing"}</p>
-            {alive[0] && name[alive[0]] && <Moment seat={seatOf({ id: alive[0], name: name[alive[0]] })} kind="winner" />}
-            {alive[0] && <strong className="fz-winner-name">{name[alive[0]]}</strong>}
-          </div>
-        )}
+                      ? "谁动了？点一下推倒他"
+                      : "Who moved? Tap to push them over"
+                  : camOn && fc.moved
+                    ? zh
+                      ? "红框里动了的是谁？点名字"
+                      : "Who's in the red boxes? Tap their names"
+                    : camOn && !fc.here
+                      ? zh
+                        ? "没看到人：把手机对准大家"
+                        : "Nobody in view: point the phone at everyone"
+                      : camOn
+                        ? zh
+                          ? "没看到谁动。漏了谁？点名字"
+                          : "Nobody seen moving. Missed someone? Tap their name"
+                        : pose >= 0
+                      ? zh
+                        ? "谁动了，或者没摆好？点一下推倒"
+                        : "Who moved, or missed the pose? Tap to push them over"
+                      : zh
+                        ? "好了，可以动了。谁动了？推倒他"
+                        : "At ease. Who moved? Push them over"}
+              </p>
+              {phase === "freeze" ? <HoldBar endsPerf={cutAt + (tune?.hold ?? 0)} ms={tune?.hold ?? 1} /> : <span className="fz-hold is-done" />}
+              {camOn && (
+                <div className="fz-picks">
+                  {players
+                    .filter((p) => alive.includes(p.id))
+                    .map((p) => (
+                      <button key={p.id} type="button" className={`fz-pick ${moved.includes(p.id) ? "is-on" : ""}`} aria-pressed={moved.includes(p.id)} onClick={() => push(p.id)}>
+                        <NameFace name={p.name} size={30} />
+                        <span>{p.name}</span>
+                      </button>
+                    ))}
+                </div>
+              )}
+            </>
+          )}
+          {phase === "end" && <FreezeEnd winner={winner ? name[winner] : null} people={players.map((p) => ({ name: p.name, falls: falls[p.id] ?? 0, outAt: outAt[p.id] }))} rounds={round} shots={shots.current} mode={mode} />}
+        </div>
       </div>
     </GameShell>
   );

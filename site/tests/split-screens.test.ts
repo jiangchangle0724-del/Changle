@@ -22,18 +22,18 @@
  * 15. Receipt photos: how small a photo is made, how its room is said, why one didn't go.
  */
 import QRCode from "qrcode";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { balances, convert, expensesOf, isRate, ITEM_NAME_MAX, itemPortions, MAX_AMOUNT, MAX_ITEMS, MAX_MEMBERS, MAX_PORTION, nextRot, portions, settlement, spent, toMinor, fromMinor, type Decimals, type Expense, type Item, type Ledger, type Split } from "../src/split/core";
 import { abroad, amountOf, blankDraft, draftOf, draftProblem, extrasOf, extrasOver, mostPaid, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, withSaid, type Draft } from "../src/split/draft";
 import { readSentence } from "../src/split/sentence";
-import { currencyName, dayBefore, decimalsOf, localDay, money, signedMoney, signOf, typed } from "../src/split/format";
+import { brief, currencyName, dayBefore, decimalsOf, localDay, money, signedMoney, signOf, typed } from "../src/split/format";
 import { asAmountText, MAX_TERMS, press, totalOf, type Key } from "../src/split/input";
 import { inviteLink, inviteText, keyFrom, qrPath, viewKeyFrom, viewKeyOf, viewLink, viewText } from "../src/split/invite";
-import { fromLegacyHash, parse } from "../src/router";
+import { fromLegacyHash, parse, pathOf } from "../src/router";
 import { applyChange, type Change, type Sent } from "../src/split/changes";
-import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, paysLine, personLine, personStands, planText, saidParts, sharedHow, spentOn, standing, summaryLines, syncLine } from "../src/split/lines";
+import { calledOf, byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, paysLine, personLine, personStands, planText, saidParts, sharedHow, spentOn, standing, summaryLines, syncLine } from "../src/split/lines";
 import { inLedger, summaryOf } from "../src/split/summary";
 import { addExpense, addMember, addTransfer, editExpense, inAnyEntry, LEDGER_NAME_MAX, NAME_MAX, nameTaken, NOTE_MAX, paidId, putBack, removeMember, renameLedger, renameMember, startLedger, takeOut, tidy } from "../src/split/ops";
 import { asRateText, lastPaidIn, paidInOf, rateText, RECENT, settled, startingRate, todaysRate } from "../src/split/rates";
@@ -42,11 +42,12 @@ import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/his
 import { dayText, isStale, pictureOf, POSTER_URL, stepsPrint, type Made } from "../src/split/picture";
 import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
+import { ticketOf } from "../src/split/ticket";
 import { mineFirst, pictured } from "../src/split/Flow";
 import { GRAPH, graphOf, nameUnder } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
 import { SAMPLE_ME, sampleLedger } from "../src/split/sample";
-import { DAYS_SHOWN, reviewOf, reviewPicture } from "../src/split/review";
+import { DAYS_SHOWN, inTeas, reviewOf, reviewPicture } from "../src/split/review";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
 import { markOf, peopleOf, statementOf, tonesOf, TONES } from "../src/split/people";
@@ -60,6 +61,7 @@ import { contactOf, dialOf, isEmail, isPhone, keepContact, mailHref, mailOf, mar
 import { newId, newKey, parseSaved } from "../src/split/store";
 import { hold, shown, type Held } from "../src/split/sync";
 import { listed } from "../src/split/syncing";
+import { WORLDS } from "../src/split/worlds";
 import { joinBill, sameBill, saidOf, twinIn, twinsOf, type Said } from "../src/split/twins";
 import { say, W, type Word } from "../src/split/words";
 import { CURRENCIES } from "../src/tools/money";
@@ -161,6 +163,7 @@ eq(money(-4250, "CAD", "zh"), "$42.50", "never a minus: the words beside it say 
 eq(money(123456789, "CAD", "en"), "$1,234,567.89", "digits in threes");
 eq(money(123456789, "CAD", "zh"), "$1,234,567.89", "in Chinese too");
 eq(money(0, "CAD", "en"), "$0.00", "nothing");
+eq([brief(4250, "CAD", "zh"), brief(-123456, "CAD", "en"), brief(333333266700, "CNY", "zh"), brief(3333332667, "JPY", "zh"), brief(-3333332667, "JPY", "en")], ["$42.50", "$1,234.56", "¥33.3亿", "JP¥33.3亿", "JP¥3.3B"], "under a face: written out while there is room, rounded past that");
 eq(money(5, "CAD", "en"), "$0.05", "five cents");
 eq(money(3000, "JPY", "zh"), "JP¥3,000", "yen has no decimals");
 eq(money(MAX_AMOUNT, "JPY", "en"), "JP¥9,999,999,999", "the most an entry can be, in yen");
@@ -725,6 +728,11 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
     ok(keyFrom(url.hash) === key && !url.pathname.includes(key) && !url.search.includes(key), "only the fragment contains the key");
     ok(fromLegacyHash(url.hash) === null, "and it isn't mistaken for one of the site's old #/ links");
   }
+  // sent as a link, it names the ledger's little world for the picture a chat shows; the plain world needs no name, and a code has none
+  const snowy = inviteLink("https://changle.ca", id, key, "friend", "snow");
+  ok(snowy === `${address}/snow?from=friend#k=${key}` && inviteLink("https://changle.ca", id, key, "friend", "table") === link, "a link says which world the ledger stands on, after its id");
+  eq([parse(new URL(snowy).pathname, new URL(snowy).search), pathOf({ kind: "split", id })], [{ kind: "split", id }, `/split/${id}`], "and opens the same page, whose own address doesn't");
+  ok(keyFrom(new URL(snowy).hash) === key, "with the key where it was");
   ok([`#k=${key}&from=singlemessage`, `#from=timeline&k=${key}`, `#a=1&k=${key}&b=2`].every((hash) => keyFrom(hash) === key), "whatever else an app adds after the #, before or behind, the key is still found");
   ok([".", ")", "。", "%EF%BC%8C%E5%BF%AB%E6%9D%A5", "/", "?x=1"].every((tail) => keyFrom(`#k=${key}${tail}`) === key), "and so is one with the end of a sentence stuck to it (a full stop, a bracket, the next words)");
   for (const [what, hash] of [["no # part", ""], ["an empty one", "#"], ["no key", "#k="], ["a key too short", "#k=abc"], ["a key too long", `#k=${"a".repeat(129)}`], ["one with something that isn't in a key", `#k=${key.slice(0, 20)}+${key.slice(21)}`], ["another name", `#key=${key}`], ["a name that only ends in k", `#ok=${key}`], ["an old site link", "#/g/truth"]] as [string, string][])
@@ -802,7 +810,8 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
   eq(say("zh", "transfers", { n: 4 }), "4 笔转账，全部两清", "a blank filled in");
   eq(say("en", "pays", { from: "A", to: "B" }), "A pays B", "two blanks");
   eq(say("zh", "remove", { who: "{who}" }), "去掉 {who}", "a name that looks like a blank is left as the name it is");
-  const all = code.map(bare).join("\n");
+  // (or by the pictures a chat shows with a link)
+  const all = [...code, "scripts/split_cards.ts"].map(bare).join("\n");
   const unused = words.filter((k) => !new RegExp(`["']${k}["']|\\bW\\.${k}\\b`).test(all));
   ok(!unused.length, `every line is used by a screen${unused.length ? ` (unused: ${unused.join(", ")})` : ""}`);
   const asked = [...all.matchAll(/\bsay\(\s*lang\s*,\s*"(\w+)"/g)].map((m) => m[1]).filter((k) => !(k in W));
@@ -867,11 +876,15 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   ok(/export const SPLIT = "\/split";/.test(card) && /href=\{SPLIT\}/.test(card) && /category="tool"/.test(card) && /<Split \/>/.test(read("src/tools/ToolsTab.tsx")), "its card is on the Tools tab, a tool's, and leads to /split");
   ok(/^Disallow: \/split\/api\/$/m.test(read("public/robots.txt")), "robots.txt keeps its API out");
   const build = read("scripts/postbuild.ts");
-  ok(/write\("split\.html", page\(\{[^\n]*path: "\/split"/.test(build) && /const paths = \[[^\n]*"\/split"\]/.test(build), "the build gives /split a page of its own, and puts it in the sitemap");
+  ok(/const SPLIT = \{[^\n]*path: "\/split" \}/.test(build) && /write\("split\.html", page\(\{ \.\.\.SPLIT, /.test(build) && /const paths = \[[^\n]*"\/split"\]/.test(build), "the build gives /split a page of its own, and puts it in the sitemap");
   ok(/^\/split\/\*\n {2}X-Robots-Tag: noindex$/m.test(read("public/_headers")), "a ledger's own address still isn't indexed");
   // a ledger's own address (an invite link) is the 两清 page, so a chat app's preview says 两清; to
   // /split, not /split.html: Pages sends /split.html on to /split, and the ledger's id would be lost
   ok(/^\/split\/\* \/split 200$/m.test(read("public/_redirects")) && !read("public/_redirects").split("\n").some((l) => !l.startsWith("#") && l.includes("split.html")), "a ledger's own address is the 两清 page, the address kept");
+  // a link that is sent names the ledger's world: each has its line, before the plain one's, and its picture, no heavier than a chat will show
+  const lines = read("public/_redirects").split("\n").filter((l) => l.startsWith("/split/"));
+  eq([lines.at(-1), lines.slice(0, -1).sort()], ["/split/* /split 200", WORLDS.filter((w) => w !== "table").map((w) => `/split/:ledger/${w} /split-in/${w} 200`).sort()], "every world's link gets that world's page, and any other the plain one");
+  eq(WORLDS.filter((w) => !existsSync(`public/og/split/${w}.jpg`) || statSync(`public/og/split/${w}.jpg`).size > 300_000), [], "and every world has a picture for the chat, under 300 KB");
   const sample = Object.entries(W).filter(([, w]) => /小样|first look|preview/i.test(`${w.zh} ${w.en}`)).map(([k]) => k);
   ok(!sample.length, `nothing a player reads calls it a first look any more${sample.length ? `: ${sample.join(", ")}` : ""}`);
 }
@@ -1965,6 +1978,11 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   ok(!m.faces.some((f) => "name" in f), "nobody's name is handed to the picture");
   eq(momentOf(l, plan, "en", 2026).lines.concat(momentOf(l, plan, "en", 2026).days), ["$90.00 spent in all", "3 people, 2 expenses", "Squared in 2 transfers", "Nov 14 to Nov 16"], "in English");
   eq(momentOf(l, plan, "zh", 2027).days, "2026年11月14日 至 2026年11月16日", "another year: with the year");
+  // 邀请图: the same family, but its code is the invitation, so the key is in the code and nowhere in the words
+  const link = inviteLink("https://changle.ca", l.id, "K".repeat(43), "qr");
+  const ticket = ticketOf(l, "s", link, "zh");
+  eq([ticket.name, ticket.world, ticket.by, ticket.faces, ticket.link], ["惠斯勒周末", "snow", "Steve 邀请你一起记账", m.faces, link], "邀请图: the ledger, its world, whose invitation it is, who is in already, and the invitation itself in its code");
+  eq([ticket.text.includes("KKK"), ticketOf(l, undefined, link, "zh").by, ticketOf(l, "s", link, "en").by], [false, "一起记账吧", "Steve invited you"], "its words never hold the key; not knowing who asks, it just invites");
   eq([m.text.split("\n"), m.grain === momentOf(l, plan, "en", 2026).grain, m.grain !== momentOf({ ...l, id: "trip8" }, plan, "zh", 2026).grain], [["惠斯勒周末", "全部两清", "一共花了 $90.00", "3 个人，2 笔", "2 次转账就两清了", "11月14日 至 11月16日"], true, true], "read out whole; the ink's grain the same for a ledger, another for another");
   // one transfer; nobody owing anybody; one day
   let one = addExpense(startLedger("x", "咖啡", "CAD", people), { id: "e1", at: Date.UTC(2026, 10, 14), payer: "s", amount: 900, note: "", split: { how: "equal", among: ["s", "w"] }, date: "2026-11-14" });
@@ -2123,6 +2141,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([rp.dearest, rp.payer], [{ label: "最贵的一笔", what: "缆车票", sum: "$300.00" }, { label: "谁付得最多", what: "Steve", sum: "55%", face: { id: "s", name: "Steve", mark: "S", tone: tonesOf(l.members).s } }], "the dearest thing and who paid most: what each came to is kept apart, so it is never cut");
   eq([rp.square, rp.end, rp.scan, rp.site], [false, "还差 2 次转账就两清", "扫码，下回一起记", "changle.ca/split"], "not square yet: how many transfers are left");
   eq(rp.text.split("\n"), ["账本回顾", "惠斯勒", "11月14日 至 11月16日 · 3 天", "一共花了 $702.00", "平均每人 $234.00，每天 $234.00", "钱花在哪：餐饮 53% · 玩乐 43% · 交通 4%", "哪天花得最多：11月16日周一 $471.00", "最贵的一笔：缆车票 $300.00", "谁付得最多：Steve 55%", "还差 2 次转账就两清"], "read out whole, a line each");
+  // the total in something anyone can picture, and at what price: in every currency a ledger can be in
+  eq([inTeas(53100, "CAD"), inTeas(1200, "JPY"), inTeas(700, "CAD"), inTeas(5000, "XXX")], [{ cups: 71, price: 750 }, { cups: 2, price: 600 }, null, null], "$531.00 is 71 bubble teas at $7.50; under two, or in money we have no price in, it isn't said");
+  eq(CURRENCIES.filter((c) => !inTeas(10_000_000, c.code)).map((c) => c.code), [], "there is a price in each of the currencies");
   // equals: the earliest day, the first recorded, and the roster's order
   let even = startLedger("even", "两天", "CAD", people);
   even = addExpense(even, { id: "a", at: 1, payer: "w", amount: 3000, note: "a", split: { how: "equal", among: all }, date: "2026-03-02" });
@@ -2147,7 +2168,8 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([reviewPicture(paid, pr, "en", 2026).square, reviewPicture(paid, pr, "en", 2026).end], [true, "Squared in 2 transfers"], "every transfer made: its seal is on the picture");
   const day = addExpense(startLedger("one", "火锅", "CAD", people), { id: "a", at: 1, payer: "s", amount: 9000, note: "", split: { how: "equal", among: all }, date: "2026-11-14" });
   const dp = reviewPicture(day, reviewOf(day)!, "en", 2026);
-  eq([dp.world, dp.day, dp.days, dp.dearest.what], ["dinner", undefined, "Nov 14 · one day", "No note"], "a single day has no days to compare");
+  eq([dp.world, dp.day, dp.days, dp.dearest.what], ["dinner", undefined, "Nov 14 · one day", "A mystery expense"], "a single day has no days to compare; and what nobody wrote down is a mystery");
+  eq([calledOf({ note: "晚饭", merchant: "Cactus Club", category: "food" }, "zh"), calledOf({ note: "", merchant: "Cactus Club", category: "food" }, "zh"), calledOf({ note: "", category: "food" }, "zh"), calledOf({ note: "", category: "other" }, "zh"), calledOf({ note: "" }, "en")], ["晚饭", "Cactus Club", "餐饮", null, null], "an expense goes by its note, else its shop, else the kind it was given");
   eq([pr.done, pr.transfers > 0, pr.done === pr.transfers, pr.spent], [pr.transfers, true, true, r.spent], "squared: every transfer done, and what was spent the same");
 }
 

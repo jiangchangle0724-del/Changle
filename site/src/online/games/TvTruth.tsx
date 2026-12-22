@@ -1,7 +1,7 @@
-import { Eye, Flame } from "lucide-react";
+import { Flame } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { PorcelainDefs } from "../../components/Dish";
-import { BottleBeam, BottleDefs, BottleGhosts, BottleGlass, BottleShade, PlateMarks, PlateShadow, useBottleIds, useBottleTrail } from "../../games/TruthBottle";
+import { CoverDish } from "../../components/Cloche";
+import { Bottle, BottleBeam, BottleTable, useBottleRefs, useBottleTrail } from "../../games/TruthBottle";
 import { useFateFlicker } from "../../games/TruthReveal";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { WhisperCoin } from "../../games/TruthWhisper";
@@ -44,12 +44,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const landed = useReached(v.revealAt) && !table.spinning;
 
   // the phones' bottle, its trail, and the face it points at as it goes
-  const id = useBottleIds();
-  const bottle = useRef<SVGGElement>(null);
-  const ghosts = useRef<(SVGUseElement | null)[]>([]);
-  const faces = useRef<(Element | null)[]>([]);
-  const shade = useRef<SVGPathElement | null>(null);
-  const refs = useMemo(() => ({ bottle, ghosts, seats: faces, shade }), []);
+  const refs = useBottleRefs();
   useBottleTrail(table.rotation, count, refs);
 
   // the room and its sounds: a heartbeat as the bottle crawls, a flash and the heat's sting when it
@@ -185,26 +180,16 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
       }
     >
       <div className={`tvtd-table${pickedAt >= 0 ? " has-picked" : ""}`}>
-        <svg viewBox="0 0 360 360" className="bottle-svg" data-heat={v.heat} data-mood={spinMood} aria-hidden="true">
-          <PorcelainDefs />
-          <BottleDefs id={id} reach={REACH} />
-          <circle cx={180} cy={180} r={176} fill="url(#lampPool)" />
-          <PlateShadow id={id} r={104} />
-          <circle cx={180} cy={180} r={104} fill="url(#plate)" />
-          <circle cx={180} cy={180} r={96} fill="none" stroke="var(--line)" strokeWidth={1.6} opacity={0.9} />
-          <PlateMarks slots={count} r={104} />
-          {pickedAt >= 0 && <BottleBeam id={id} at={pickedAt} slots={count} seat={players[pickedAt].id} reach={REACH} />}
-          <BottleShade refs={shade} />
-          <BottleGhosts id={id} refs={ghosts} />
-          <g ref={bottle}>
-            <BottleGlass id={id} landed={pickedAt >= 0} />
-          </g>
-        </svg>
+        <div className="bottle-svg" data-heat={v.heat} data-mood={spinMood} aria-hidden="true">
+          <BottleTable r={118} />
+          {pickedAt >= 0 && <BottleBeam at={pickedAt} slots={count} seat={players[pickedAt].id} reach={REACH} />}
+          <Bottle refs={refs} long={160} landed={pickedAt >= 0} />
+        </div>
         {ring.map(({ s, x, y }, i) => (
           <span
             key={s.id}
             ref={(el) => {
-              faces.current[i] = el;
+              refs.seats.current[i] = el;
             }}
             className={`tvtd-seat ${s.id === picked ? "is-picked" : ""} ${s.id === v.spinner && v.phase === "spin" ? "is-turn" : ""} ${s.on ? "" : "is-away"}`}
             style={{ left: `${x}%`, top: `${y}%`, "--face": `${face}px` } as CSSProperties}
@@ -226,7 +211,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
 }
 
 /**
- * The card under its cover, the phones' own (components/Cloche: the gel in stripes, an eye on it):
+ * The card under its cover, the phones' own (components/Cloche: a dish under its lid):
  * nothing of the card shows here until it's read out at the table. At 特辣 it glows hot.
  */
 function Cover({ kind, hot }: { kind: "truth" | "dare"; hot: boolean }) {
@@ -234,9 +219,7 @@ function Cover({ kind, hot }: { kind: "truth" | "dare"; hot: boolean }) {
     <div className="tvtd-cover-wrap">
       {hot && <i className="tvtd-heat" aria-hidden="true" />}
       <div className={`tvtd-cover is-${kind}`} aria-hidden="true">
-        <span className="tvtd-cover-mark">
-          <Eye size={56} strokeWidth={1.8} />
-        </span>
+        <CoverDish />
       </div>
     </div>
   );

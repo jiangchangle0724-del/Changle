@@ -166,6 +166,33 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
     }
   }
 
+  // The lobby's warm-up: whatever a phone, a screen or a stranger says, only sound sticks and punches go on,
+  // and only to whom they concern; once a round is on, none do.
+  function warm() {
+    for (const id of [...tvs, ...phones, "stranger"]) {
+      const say = (msg: unknown) => room.handle(id, msg as ClientMsg, now);
+      say({ t: "stage", on: pick(5) ? true : "yes" });
+      for (const x of [NaN, Infinity, 1e9, "bad", { toString: 0 }, null, undefined, pick(3) - 1]) {
+        if (!room.playing) now += 30;
+        say({ t: "warm", x, y: -1 });
+      }
+      say({ t: "warmPunch" });
+      for (const by of [0, 1, 99, -1, "0", null]) say({ t: "bonk", by, who: pick(3) });
+    }
+    const relays = room.takeRelays();
+    if (room.playing) assert.equal(relays.length, 0);
+    for (const { to, message } of relays) {
+      assert(to.length);
+      for (const id of to) {
+        const member = room.st.members.find((item) => item.id === id);
+        assert(member?.online);
+        assert.equal(member.role, message.t === "bonk" ? "player" : "screen");
+      }
+      if (message.t === "warm") assert(Math.hypot(message.x, message.y) <= 1.01 && message.seat >= 0);
+    }
+    inspect();
+  }
+
   function play(stage: number, path: number[], single = false) {
     floor = highest;
     ledger = new Ledger();
@@ -196,6 +223,7 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
       }
       for (const t of ["lights", "distract", "blend", "punch", "punch"]) send(id, { t });
     }
+    warm();
     reconnect([...phones, ...tvs]);
     send(phones[1], { t: "leave" });
     advance();
@@ -231,9 +259,11 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
     send(host, { t: "match", on: false });
     const penalties = !!pick(2);
     send(host, { t: "penalties", on: penalties });
+    warm();
     play(1, [], true);
     play(2, [], true);
     send(host, { t: "lobby" });
+    warm();
     for (const id of phones) send(id, { t: "vote", arena: ARENAS[pick(ARENAS.length)] });
     send(host, { t: "match", on: true });
     send(host, { t: "penalties", on: !penalties });

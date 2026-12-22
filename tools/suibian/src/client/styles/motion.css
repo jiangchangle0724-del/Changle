@@ -26,8 +26,8 @@
 /* A new screen pushes in from the right as on an iPhone, back slides it away; the bar and the dock stay
    (store.ts sets html[data-nav]). */
 @view-transition { navigation: auto; }
-html:not([data-nav])::view-transition-old(root) { animation: var(--dur-exit) var(--ease-out) both fade-out; }
-html:not([data-nav])::view-transition-new(root) { animation: var(--dur-enter) var(--ease-out) both rise-in; }
+html:not([data-nav])::view-transition-old(root), html[data-nav="found"]::view-transition-old(root) { animation: var(--dur-exit) var(--ease-out) both fade-out; }
+html:not([data-nav])::view-transition-new(root), html[data-nav="found"]::view-transition-new(root) { animation: var(--dur-enter) var(--ease-out) both rise-in; }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(var(--motion-shift)); } }
 ::view-transition-old(root),
@@ -44,12 +44,12 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
 /* Someone who asked their phone for less see-through, or for more contrast, gets solid things and clear edges. */
 @media (prefers-reduced-transparency: reduce) {
   .round, .seat-name { background: var(--color-surface); }
-  .topbar.scrolled::before { opacity: 1; }
 }
+/* (Clear, not heavy: a thin line at 3:1. At twice that every button on Steve's iPhone wore a dark ring.) */
 @media (prefers-contrast: more) {
   :root {
     --color-text-2: color-mix(in oklab, var(--night) 84%, var(--color-paper));
-    --color-line: color-mix(in oklab, var(--night) 60%, var(--color-paper));
+    --color-line: color-mix(in oklab, var(--night) 46%, var(--color-paper));
     --shadow-glass: 0 0 0 1px var(--color-line);
   }
 }

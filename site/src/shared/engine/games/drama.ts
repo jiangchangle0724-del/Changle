@@ -4,7 +4,8 @@ import { HOT_SCENES } from "../../../data/dramaHot";
 /** the 辣 scenes of Dec 2, hotter than the spicy ones before: a 辣 table gets them first */
 const HOTTEST = new Set(HOT_SCENES.map((x) => x.id));
 import { CLASSICS, type ClassicScene, type ClassicSet } from "../../../data/dramaClassics";
-import { hasScript } from "../../../data/dramaScripts";
+import { hasScript } from "../../../data/dramaScriptIds";
+import type { RoleScript } from "../../../data/dramaScripts";
 import { READ_KINDS, READ_PASS, READINGS, readKind, type ReadKind, type ReadPiece, type ReadSet } from "../../../data/dramaReadings";
 import type { T } from "../../../i18n";
 import { DANMU, maskDanmu } from "../../dj/danmu";
@@ -574,6 +575,11 @@ function scripted(s: S): boolean {
   return s.mode === "show" && !!scene && (!!scene.lines || (s.diff === "starter" && !s.cur && hasScript(scene.id)));
 }
 
+/** A role's script for the cast it's played with: whom each question is for, by their place on stage (left out if they aren't on). */
+function onStage(r: RoleScript, on: number[]): RoleScript {
+  return { trait: r.trait, steps: r.steps.map(({ say, ask, to }) => ({ say, ask, ...(to !== undefined && on.includes(to) ? { to: on.indexOf(to) } : {}) })) };
+}
+
 /** 跟读: how the act on now is cut into cues. */
 function plan(s: S): CuePlan {
   return cuePlan({ mode: s.mode, cast: s.cast.length, script: scripted(s), lines: s.mode === "read" && s.read !== null ? READINGS[s.read].lines.length : undefined });
@@ -734,22 +740,25 @@ function actTitle(s: S): T {
 }
 
 /** Who plays whom in the act on now (the view's cast, without the directions). */
-function parts(s: S): { pid: string; role: T }[] {
+function parts(s: S): { pid: string; role: T; dress?: string }[] {
   const sc = current(s);
   const cl = s.mode === "classic" && s.classic !== null ? CLASSICS[s.classic] : null;
   const rd = s.mode === "read" && s.read !== null ? READINGS[s.read] : null;
   return s.cast.map((pid, j) => ({
     pid,
     role: sc ? sc.roles[s.roles[j]].name : cl ? cl.roles[s.roles[j]].name : rd ? (readKind(rd.kind)?.name ?? t("朗读", "Reading")) : s.pk ? PK_STYLES[s.pk.styles[pid]].s : t("", ""),
+    // (现编一出: the AI picks a costume for each)
+    ...(sc?.roles[s.roles[j]].dress ? { dress: sc.roles[s.roles[j]].dress } : {}),
   }));
 }
 
 /** The act just revealed goes into the night's log, for the curtain call. */
-function logAct(s: S, entry: Omit<ActLog, "mode" | "title" | "cast" | "culprit" | "cheer" | "by" | "credit">) {
+function logAct(s: S, entry: Omit<ActLog, "mode" | "title" | "cast" | "palace" | "culprit" | "cheer" | "by" | "credit">) {
   s.acts.push({
     mode: s.mode,
     title: actTitle(s),
     cast: parts(s),
+    ...(current(s)?.kind === "palace" ? { palace: true } : {}),
     culprit: s.mode === "show" ? s.culprit : null,
     cheer: s.cheer,
     by: s.cur?.by ?? null,
@@ -1375,7 +1384,7 @@ export const drama: GameDef<S> = {
               ...(scene.art ? { art: scene.art } : {}),
               // (its lines, for whoever is on, in the order they speak; the culprit's extras for them alone)
               ...(scene.lines && (s.phase === "brief" || s.phase === "act")
-                ? { lines: { beats: scene.lines.beats, roles: s.roles.map((i) => scene.lines!.roles[i]), culprit: s.culprit === pid ? scene.lines.culprit : [] } }
+                ? { lines: { beats: scene.lines.beats, roles: s.roles.map((i) => onStage(scene.lines!.roles[i], s.roles)), culprit: s.culprit === pid ? scene.lines.culprit : [] } }
                 : {}),
             }
           : null,

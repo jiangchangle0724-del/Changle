@@ -4,8 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { GROUPS, KINDS, PK_DEMO, pkSeeUrl, pkStyle, SCENES, type DramaKind, type PkStyle } from "../../data/drama";
 import { DRAWN_ART } from "../../data/dramaArt";
 import { CLASSIC_TIPS, CSET_NAME } from "../../data/dramaClassics";
-import { READ_KINDS, READ_PASS, READ_TIPS, readKind, RSET_NAME, type ReadKind } from "../../data/dramaReadings";
-import { FIRST_TIME_TIPS, roleGuide, STARTER_TIP } from "../../data/dramaGuide";
+import { READ_DRESS, READ_KINDS, READ_PASS, READ_TIPS, readKind, RSET_NAME, type ReadKind } from "../../data/dramaReadings";
+import { FIRST_TIME_TIPS, STARTER_TIP } from "../../data/dramaTips";
 import type { RoleScript } from "../../data/dramaScripts";
 import { dressRole, isDress } from "../../data/dramaSets";
 import type { T } from "../../i18n";
@@ -14,8 +14,9 @@ import { gsap, reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
 import type { DramaCard, DramaView, SeatView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
-import { Both, Leaderboard } from "../common";
+import { Both } from "../common";
 import { Pill } from "../../ui/Pill";
+import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
@@ -152,25 +153,22 @@ export function Curtain({ open, sound = true, rise = false }: { open: boolean; s
  * one, Puppet.tsx), with a brass plaque for the role. `face` is their round face at any size.
  */
 /** Someone on stage. `dress`: what they wear, as a role's name, when their own role's name doesn't say. */
-export type Actor = { pid: string; role: T; name: string; face: (size: number) => ReactNode; seat: SeatView; dress?: T };
+export type Actor = { pid: string; role: T; name: string; face: (size: number) => ReactNode; seat: SeatView; dress?: T; palace?: boolean };
+
+/** Who wrote the scene on now: someone at the table, a name from the public library, or the AI and whose ideas it had (`everyone`: people with their own phones). */
+export function creditOf(v: Pick<DramaView, "credit">, nameOf: (pid: string) => string, zh: boolean, everyone: boolean): string | null {
+  const c = v.credit;
+  if (!c) return null;
+  if (c.pid) return nameOf(c.pid);
+  if (c.name !== "AI") return c.name;
+  // (whoever threw in an idea wrote it too)
+  const from = everyone ? (c.ideas ?? []).map(nameOf) : [];
+  if (!from.length) return zh ? "AI，刚写的" : "AI, just now";
+  return from.length > 3 ? (zh ? "AI 和大家" : "AI and all of you") : zh ? `AI 和${from.join("、")}` : `AI with ${from.join(", ")}`;
+}
 
 /** A role's costume, when its scene says (现编一出: the AI picks one for each). */
 export const dressIn = (c: DramaView["cast"][number]): { dress?: T } => (isDress(c.dress) ? { dress: dressRole(c.dress) } : {});
-
-/** What a reader dresses as, for each way of reading (a reading has no role to go by). */
-const READ_DRESS: Record<ReadKind, T> = {
-  cry: { zh: "新娘", en: "Bride" },
-  deadpan: { zh: "老师", en: "Teacher" },
-  breakup: { zh: "前任", en: "Ex" },
-  court: { zh: "礼部侍郎", en: "Minister" },
-  anchor: { zh: "主持人", en: "Host" },
-  rant: { zh: "实习生", en: "Intern" },
-  melodrama: { zh: "霸总", en: "The CEO" },
-  sell: { zh: "带货主播", en: "Streamer" },
-  sorry: { zh: "明星", en: "Star" },
-  voice: { zh: "导演", en: "Director" },
-  deep: { zh: "新郎", en: "Groom" },
-};
 
 /** Who the puppets dress as, where the plaque isn't a role: a reading goes by its kind. */
 export function dressOf(v: Pick<DramaView, "mode" | "read">): T | undefined {
@@ -197,8 +195,9 @@ export function useStartle(twist: T | null | undefined, ms = 2600): boolean {
  * the line now: they step forward into the light and talk (until `talking` says they've finished),
  * and the rest of the stage goes dark.
  * `onPick`: each can be tapped (someone watching throws at them); `aimed` has the ring at their feet.
+ * `prize`: what the best are given, when it isn't the trophy (the night's awards, Gala.tsx).
  */
-export function Cast({ actors, culprit, best, tags, moods, speaking, talking = true, dress, palace, startled, onPick, aimed }: { actors: Actor[]; culprit?: string | null; best?: string[]; tags?: Record<string, ReactNode>; moods?: Record<string, Mood>; speaking?: string | null; talking?: boolean; dress?: T; palace?: boolean; startled?: boolean; onPick?: (pid: string) => void; aimed?: string | null }) {
+export function Cast({ actors, culprit, best, prize, tags, moods, speaking, talking = true, dress, palace, startled, onPick, aimed }: { actors: Actor[]; culprit?: string | null; best?: string[]; prize?: ReactNode; tags?: Record<string, ReactNode>; moods?: Record<string, Mood>; speaking?: string | null; talking?: boolean; dress?: T; palace?: boolean; startled?: boolean; onPick?: (pid: string) => void; aimed?: string | null }) {
   const { lang } = useStore();
   return (
     <div className={`dm-cast n${actors.length} ${speaking ? "has-speaker" : ""}`}>
@@ -211,7 +210,7 @@ export function Cast({ actors, culprit, best, tags, moods, speaking, talking = t
           <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""} ${talks ? "is-speaking" : ""} ${aimed === a.pid ? "is-aimed" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
             <span className="dm-actor-spot" aria-hidden="true" />
             <span className="dm-actor-figure">
-              <ActorFigure seat={a.seat} role={dress ?? a.dress ?? a.role} palace={palace} mood={mood} talking={talks && talking} />
+              <ActorFigure seat={a.seat} role={dress ?? a.dress ?? a.role} palace={palace ?? a.palace} mood={mood} talking={talks && talking} />
               {tags?.[a.pid] && (
                 <span className="dm-actor-tag" key={String(tags[a.pid])}>
                   {tags[a.pid]}
@@ -224,7 +223,7 @@ export function Cast({ actors, culprit, best, tags, moods, speaking, talking = t
               )}
               {isBest && (
                 <span className="dm-actor-trophy" aria-hidden="true">
-                  <TrophyArt />
+                  {prize ?? <TrophyArt />}
                 </span>
               )}
             </span>
@@ -1149,7 +1148,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, children }: { v: Dr
 
 /* ------------------------------------------------------------------ setup */
 
-export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice">;
+export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "own">;
 
 /** What each level means, under the picker. */
 export function diffNote(diff: DramaView["diff"], zh: boolean): string {
@@ -1186,7 +1185,8 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
   );
   return (
     <div className="dm-setup">
-      {cfg.mode === "show" && (
+      {/* (现编一出 always comes with its lines) */}
+      {cfg.mode === "show" && !cfg.own && (
         <>
           {seg("diff", zh ? "台词" : "The words", [
             { value: "starter", label: zh ? "照着念" : "Read them" },
@@ -1237,7 +1237,7 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
         { value: true, label: zh ? "要" : "On" },
         { value: false, label: zh ? "不要" : "Off" },
       ])}
-      {cfg.mode === "show" && GROUPS_ON.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
+      {cfg.mode === "show" && !cfg.own && GROUPS_ON.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
       {cfg.mode === "read" && <KindPicker picked={cfg.rkinds ?? []} onChange={(rkinds) => onChange({ rkinds })} />}
     </div>
   );
@@ -1301,30 +1301,5 @@ function GroupPicker({ picked, onChange }: { picked: string[]; onChange: (groups
         {zh ? "不选就是通用的剧本。选了的先演，不够的时候用通用的补。" : "Pick none for everyone's stories. Pick some and theirs come first, with everyone's filling in."}
       </p>
     </>
-  );
-}
-
-/** The curtain call: the trophy, the points, and who took best actor how many times. */
-export function Finale({ v, ids, nameOf, face, me }: { v: DramaView; ids: string[]; nameOf: (pid: string) => string; face: Face; me?: string }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  return (
-    <div className="dm-playbill dm-finale">
-      <span className="dm-finale-trophy" aria-hidden="true">
-        <TrophyArt />
-      </span>
-      <p className="dm-act">{zh ? "谢幕" : "Curtain call"}</p>
-      <h2 className="dm-title">{zh ? "今晚的影帝影后" : "Tonight's stars"}</h2>
-      <Leaderboard
-        rows={ids.map((id) => ({
-          id,
-          name: id === me ? (zh ? `${nameOf(id)}（你）` : `${nameOf(id)} (you)`) : nameOf(id),
-          score: v.scores[id] ?? 0,
-          face: face(id, 38),
-          note: v.awards[id] ? (zh ? `最佳演员 ×${v.awards[id]}` : `Best actor ×${v.awards[id]}`) : undefined,
-        }))}
-        unit={zh ? "分" : "pts"}
-      />
-    </div>
   );
 }

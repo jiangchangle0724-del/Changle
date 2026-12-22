@@ -6,13 +6,16 @@ import { ARENAS, knockoutPath, MATCH_MS, MATCH_PLACES, MAX_PLAYERS, MIN_PLAYERS,
 import type { ClientMsg, RoomView } from "../../room/protocol";
 import { art, screenUrl } from "../base";
 import { t } from "../i18n";
+import { usePlacesAhead } from "../placeFiles";
 import { preloadArena } from "./Arena";
-import { Icon, Switch } from "./chrome";
+import { clauses, Icon, Switch } from "./chrome";
 import { Dango } from "./Dango";
 import { InviteSheet } from "./InviteSheet";
 import { Frames } from "./Frames";
 import { HomeTip } from "./HomeScreen";
+import type { Listen } from "./Room";
 import { Seats } from "./Seats";
+import { WarmPad } from "./WarmPad";
 
 export const ARENA_THUMBS: Record<ArenaId, string> = {
   plaza: art("thumb-plaza.webp"),
@@ -28,13 +31,6 @@ export const ARENA_SHORT: Record<ArenaId, "plazaShort" | "metroShort" | "gallery
   market: "marketShort"
 };
 
-/** A Chinese line breaks between its clauses, never inside one (台上一喊全 / 场出拳 reads badly). */
-const clauses = (text: string) => text.split(/(?<=，)/).map((part, index) => (
-  <span key={index} class="clause">
-    {part}
-  </span>
-));
-
 /**
  * Practice opens here (Steve, 2026-11-13: pick the place yourself as soon as you're in): the four
  * places as pictures, and a tap starts the round there (the room's vote and Start in one). Back from a
@@ -44,6 +40,7 @@ export function PracticePick(props: { view: RoomView; send: (message: ClientMsg)
   useEffect(() => {
     if (!location.search.includes("flat=1")) void preloadArena().catch(() => undefined);
   }, []);
+  usePlacesAhead(true, []);
   const last = props.view.you.vote;
   const pick = (arena: ArenaId) => {
     props.send({ t: "vote", arena });
@@ -55,17 +52,15 @@ export function PracticePick(props: { view: RoomView; send: (message: ClientMsg)
         <h1 class="pick-title">{t("pickPlace")}</h1>
         <p class="hint">{t("pickPlaceHint", { n: SCORE_TO_WIN, m: MATCH_MS / 60_000 })}</p>
       </div>
-      <div class="pick-options">
+      <div class="arena-options pick-options">
         {ARENAS.map((arena) => (
-          <button type="button" key={arena} class="pick-option" onClick={() => pick(arena)}>
-            <span class="pick-thumb">
-              <img src={ARENA_THUMBS[arena]} alt="" width={320} height={180} decoding="async" />
-              {last === arena && <span class="pick-tag">{t("justPlayed")}</span>}
-            </span>
+          <button type="button" key={arena} class="arena-option" onClick={() => pick(arena)}>
+            <img class="arena-thumb" src={ARENA_THUMBS[arena]} alt="" width={480} height={270} decoding="async" />
             <span class="arena-text">
               <strong>{t(arena)}</strong>
               <small>{clauses(t(ARENA_SHORT[arena]))}</small>
             </span>
+            {last === arena && <span class="pick-tag">{t("justPlayed")}</span>}
           </button>
         ))}
       </div>
@@ -91,7 +86,7 @@ export function ArenaVote(props: { view: RoomView; onVote?: (arena: ArenaId) => 
           const votes = view.arenaVotes[arena];
           const body = (
             <>
-              <img class="arena-thumb" src={ARENA_THUMBS[arena]} alt="" width={320} height={180} decoding="async" />
+              <img class="arena-thumb" src={ARENA_THUMBS[arena]} alt="" width={480} height={270} decoding="async" />
               <span class="arena-text">
                 <strong>{t(arena)}</strong>
                 <small>{clauses(t(ARENA_SHORT[arena]))}</small>
@@ -135,7 +130,7 @@ export function penaltyLine(view: RoomView): string {
   return view.settings.custom ? t("penaltyOnCustom", { text: view.settings.custom }) : t("penaltyOn");
 }
 
-export function Lobby(props: { view: RoomView; table: string | null; send: (message: ClientMsg) => void; onHomeGuide?: () => void }) {
+export function Lobby(props: { view: RoomView; table: string | null; send: (message: ClientMsg) => boolean | void; listen: Listen; onHomeGuide?: () => void }) {
   const { view, table, send } = props;
   const [inviting, setInviting] = useState(false);
   useEffect(() => {
@@ -143,6 +138,7 @@ export function Lobby(props: { view: RoomView; table: string | null; send: (mess
   }, []);
   const online = view.players.filter((player) => player.online).length;
   const need = Math.max(0, MIN_PLAYERS - online);
+  const own = view.players.find((player) => player.you);
   return (
     <>
       <div class="page-body lobby">
@@ -187,7 +183,9 @@ export function Lobby(props: { view: RoomView; table: string | null; send: (mess
           </section>
         </div>
       </div>
-      <div class="dock">
+      <div class={`dock${view.stage ? " has-warm" : ""}`}>
+        {/* (a big screen is up: everyone's already in its crowd, their stick and their fist either side of Start) */}
+        {view.stage && own && <WarmPad seat={own.seat} quiet={view.speakers === 0} send={send} listen={props.listen} />}
         {/* (one short: the button does what's needed, it calls them) */}
         {view.you.host ? (
           <button type="button" class="btn btn-primary btn-lg btn-block" onClick={() => (need > 0 ? setInviting(true) : send({ t: "start" }))}>

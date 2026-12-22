@@ -5,12 +5,14 @@
  * one (a share text with its link in it too): its songs' names and singers (the first 50), each found
  * on YouTube when its turn comes (party/dj/find.ts).
  */
-import { Check, ListPlus, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ListFrom, NamedSong } from "../../../shared/dj/playlists";
-import type { YtHit } from "../../../shared/dj/youtube";
+import { LONG_S, type YtHit } from "../../../shared/dj/youtube";
 import { EmptyState } from "../../../ui/EmptyState";
 import { Skeleton } from "../../../ui/Skeleton";
+import { Cover, Singer } from "../art";
+import { tidy } from "./songs";
 import { otherList, ytList } from "./youtube";
 
 export type ListSource = { kind: "yt"; id: string } | { kind: "other"; url: string; from: ListFrom };
@@ -24,14 +26,15 @@ const APP: Record<ListFrom | "yt", { zh: string; en: string }> = {
   sp: { zh: "Spotify", en: "Spotify" },
 };
 
-type Row = { key: string; t: string; a: string };
+/** `yt`: its picture's video, when it's known; `s`: how long that is */
+type Row = { key: string; t: string; a: string; yt?: string; s?: number };
 type Got = { name: string; rows: Row[]; pick: (keys: Set<string>) => ListPicked } | "none" | "nokey" | "quota" | "link" | "read" | "offline" | null;
 
 async function load(src: ListSource): Promise<Exclude<Got, null>> {
   if (src.kind === "yt") {
     const r = await ytList(src.id);
     if (typeof r === "string") return r;
-    return { name: r.name, rows: r.hits.map((h) => ({ key: h.id, t: h.t, a: h.a })), pick: (keys) => ({ yt: r.hits.filter((h) => keys.has(h.id)) }) };
+    return { name: r.name, rows: r.hits.map((h) => ({ key: h.id, yt: h.id, s: h.s, ...tidy(h) })), pick: (keys) => ({ yt: r.hits.filter((h) => keys.has(h.id)) }) };
   }
   const r = await otherList(src.url);
   if (typeof r === "string") return r;
@@ -52,7 +55,8 @@ export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; z
       (r) => {
         if (gone) return;
         setGot(r);
-        if (typeof r === "object") setOn(new Set(r.rows.slice(0, room).map((x) => x.key)));
+        // (not what's longer than a song: a concert, an hour of one song over; a tap still adds it)
+        if (typeof r === "object") setOn(new Set(r.rows.filter((x) => (x.s ?? 0) <= LONG_S).slice(0, room).map((x) => x.key)));
       },
       () => !gone && setGot("offline"),
     );
@@ -62,20 +66,23 @@ export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; z
     // (room: the ticks are set once, as the list comes)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src.kind === "yt" ? src.id : src.url, tries]);
-  const head = (
-    <span className="djk-import-head">
-      <ListPlus size={18} aria-hidden="true" />
-      <span>{zh ? `导入${app.zh}歌单` : `Import a ${app.en} playlist`}</span>
-      <button type="button" className="djk-import-x" aria-label={zh ? "不导入了" : "Don't import"} onClick={cancel}>
-        <X size={18} aria-hidden="true" />
+  const head = (title: string, small?: string) => (
+    <div className="djr-list-head">
+      <span>
+        <b>{title}</b>
+        {small && <small>{small}</small>}
+      </span>
+      <button type="button" className="djr-asked-x" aria-label={zh ? "不导入了" : "Don't import"} onClick={cancel}>
+        <X size={20} aria-hidden="true" />
       </button>
-    </span>
+    </div>
   );
+  const what = zh ? `导入${app.zh}歌单` : `Import a ${app.en} playlist`;
   if (got === null)
     return (
-      <div className="djk-import">
-        {head}
-        <Skeleton lang={zh ? "zh" : "en"} lines={3} height="var(--tap)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />
+      <div className="djr-list">
+        {head(what)}
+        <Skeleton lang={zh ? "zh" : "en"} lines={4} height="64px" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />
       </div>
     );
   if (typeof got === "string") {
@@ -89,8 +96,8 @@ export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; z
       nokey: { zh: "导入歌单要先开通 YouTube 搜索", en: "Importing needs YouTube search switched on first" },
     };
     return (
-      <div className="djk-import">
-        {head}
+      <div className="djr-list">
+        {head(what)}
         <EmptyState tone={got === "offline" || got === "read" ? "error" : undefined} title={L(say[got])} action={got === "offline" || got === "read" ? retry : undefined} />
       </div>
     );
@@ -103,41 +110,41 @@ export function ImportList({ src, zh, room, send, cancel }: { src: ListSource; z
       else if (n.size < room) n.add(x.key);
       return n;
     });
+  const n = got.rows.length;
+  const about = src.kind === "yt" ? (zh ? `${n} 首能在电视上放` : `${n} can play on the TV`) : zh ? `${n} 首，轮到时自动找视频` : `${n} songs, each one's video found when its turn comes`;
   return (
-    <div className="djk-import">
-      {head}
-      <span className="djk-import-name">
-        {got.name || (zh ? "这个歌单" : "This playlist")}
-        <small>
-          {src.kind === "yt" ? (zh ? `${got.rows.length} 首能在电视上放` : `${got.rows.length} can play on the TV`) : zh ? `${got.rows.length} 首，轮到时在 YouTube 上找整首` : `${got.rows.length} songs, each found on YouTube when its turn comes`}
-          {got.rows.length > room ? (zh ? ` · 你还能点 ${room} 首` : ` · you have room for ${room}`) : ""}
-        </small>
-      </span>
-      {got.rows.length > 0 ? (
-        <ol className="djk-import-rows">
+    <div className="djr-list">
+      {head(got.name || (zh ? "这个歌单" : "This playlist"), about + (n > room ? (zh ? ` · 一次最多放 ${room} 首` : ` · up to ${room} at once`) : ""))}
+      {n > 0 ? (
+        <ul className="djr-songs">
           {got.rows.map((x) => {
             const ticked = on.has(x.key);
             return (
               <li key={x.key}>
-                <button type="button" className="djk-import-row" aria-pressed={ticked} disabled={!ticked && on.size >= room} onClick={() => flip(x)}>
-                  <span className="djk-import-tick" aria-hidden="true">
-                    {ticked && <Check size={16} strokeWidth={3} />}
+                <button type="button" className="djr-song" aria-pressed={ticked} disabled={!ticked && on.size >= room} onClick={() => flip(x)}>
+                  <Cover yt={x.yt} name={x.t} />
+                  <span className="djr-song-text">
+                    <span className="djr-song-t">{x.t}</span>
+                    {(x.a || x.s) && <Singer a={x.a} s={x.s} zh={zh} />}
                   </span>
-                  <span className="djk-import-song">
-                    <span className="djk-import-t">{x.t}</span>
-                    {x.a && <span className="djk-import-a">{x.a}</span>}
+                  <span className="djr-list-tick" aria-hidden="true">
+                    {ticked && <Check size={20} strokeWidth={3} />}
                   </span>
                 </button>
               </li>
             );
           })}
-        </ol>
+        </ul>
       ) : (
         <EmptyState title={zh ? "这个歌单里没有能在电视上放的歌" : "Nothing in this playlist can play on the TV"} />
       )}
-      <button type="button" className="djk-req-send" disabled={!picked.length} onClick={() => send(got.pick(new Set(picked.map((x) => x.key))))}>
-        {zh ? `加进歌单（${picked.length} 首）` : `Add ${picked.length} to the playlist`}
-      </button>
+      {n > 0 && (
+        <div className="djr-list-go">
+          <button type="button" className="djr-need-go" disabled={!picked.length} onClick={() => send(got.pick(new Set(picked.map((x) => x.key))))}>
+            {zh ? `加进歌单（${picked.length} 首）` : `Add ${picked.length} to the playlist`}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

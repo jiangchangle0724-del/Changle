@@ -1,260 +1,256 @@
-import type { CSSProperties } from "react";
-import { useEffect, useMemo, useState } from "react";
-import { Lineup, type Pose } from "../../components/Figure";
-import { GROOVES, type GrooveId } from "../../lib/music";
-import type { SeatView } from "../../shared/protocol";
-import { useStore } from "../../store";
-import { poseName, PosePic } from "./poses";
-
-export const TRACKS: { id: GrooveId; zh: string; en: string }[] = [
-  { id: "disco", zh: "迪斯科", en: "Disco" },
-  { id: "house", zh: "浩室", en: "House" },
-  { id: "funk", zh: "放克", en: "Funk" },
-  { id: "electro", zh: "电音", en: "Electro" },
-  { id: "hiphop", zh: "嘻哈", en: "Hip-hop" },
-];
-export const trackName = (id: string, zh: boolean) => {
-  const t = TRACKS.find((x) => x.id === id);
-  return t ? (zh ? t.zh : t.en) : id;
-};
-export const bpmOf = (groove: string) => GROOVES[groove as GrooveId]?.bpm ?? 120;
-
-/** The floor's light tiles, 7 across and 4 deep: which beat of the bar lights each, and its gel. */
-const TILE_GELS = ["var(--gel)", "var(--gel-pink)", "var(--gel-amber)", "var(--gel-violet)"];
-/** in slow motion the floor goes cold */
-const SLOW_GELS = ["var(--gel-violet)", "var(--gel-blue)"];
-const TILES = Array.from({ length: 28 }, (_, n) => {
-  const row = Math.floor(n / 7);
-  const col = n % 7;
-  return { k: (row + col * 3) % 4, c: TILE_GELS[(row * 3 + col) % 4] };
-});
-
 /**
- * The club around the dancers: a disco floor whose tiles flash on the beat and two light beams that
- * sweep over every two bars. Everything runs on the music's own grid (`startPerf`, when its first
- * beat lands), so the floor flashes with the kick on every phone at once. Frozen, it stops dead.
+ * 木头人蹦迪 · the pieces its screens share (one phone, everyone's own phone, and the big screen):
+ * the three rules as pictures, the big word at the cut, a round's new trick, the hold running out,
+ * the settings, and the demo that plays itself behind the start screen.
  */
-export function StageLights({ groove, startPerf, seg, frozen = false, idle = false }: { groove: string; startPerf?: number; seg?: BeatSeg; frozen?: boolean; idle?: boolean }) {
-  const style = useBeat(groove, startPerf, seg);
-  const slow = !!seg?.slow;
+import { Camera, Hand, Music, OctagonPause, Snail, VenetianMask } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Choice, Toggle } from "../../games/Setup";
+import type { T } from "../../i18n";
+import { reduced } from "../../lib/anim";
+import { sfx } from "../../lib/sfx";
+import type { Trick } from "../../shared/engine/games/freezeRound";
+import { usePenaltyText, useStore } from "../../store";
+import type { Show, Sign } from "./club/ClubStage";
+import { FreezeCamera } from "./camera";
+import { poseName, PosePic } from "./poses";
+import { TRACKS } from "./songs";
+
+/* ------------------------------------------------------------------ the words */
+
+/** The tricks: their names, and what to do about each in one breath. */
+export const TRICKS: Record<Trick, { name: T; line: T }> = {
+  pose: { name: { zh: "定格造型", en: "Strike a pose" }, line: { zh: "音乐一停，摆出画面上的造型", en: "When it stops, strike the pose on the screen" } },
+  slow: { name: { zh: "慢动作", en: "Slow motion" }, line: { zh: "音乐变慢时，只许慢慢跳", en: "When the music slows, dance slowly" } },
+  fake: { name: { zh: "假停", en: "Fake stop" }, line: { zh: "有时音乐停一下又回来，骗你的", en: "It may stop and come right back. Gotcha" } },
+};
+
+/** What the screen on the wall says while they dance. */
+export function litSign(o: { zh: boolean; round: number; pose: number; part: "wait" | "play" | "slow" | "fake"; fresh: Trick | null; fooled: boolean }): Sign {
+  const { zh } = o;
+  if (o.part === "wait") return { word: zh ? `第 ${o.round} 轮` : `Round ${o.round}`, sub: o.fresh ? (zh ? `新花样：${TRICKS[o.fresh].name.zh}` : `New: ${TRICKS[o.fresh].name.en}`) : undefined };
+  if (o.part === "slow") return { word: zh ? "慢动作" : "Slow\nmotion", sub: zh ? "慢慢跳" : "Easy does it" };
+  if (o.fooled) return { word: zh ? "骗你的！" : "Gotcha!" };
+  if (o.pose >= 0) return { pose: o.pose, word: poseName(o.pose, zh) };
+  return { word: zh ? "跳！" : "Dance!" };
+}
+/** And what is cut into the boards once it's all wood. */
+export const cutSign = (zh: boolean, pose: number): Sign => (pose >= 0 ? { pose, word: poseName(pose, zh) } : { word: zh ? "木头人" : "Freeze" });
+/** The same for the phone that judges, which has no wall: only what has to be seen (the pose, slow motion, gotcha). */
+export function mirrorSign(o: { zh: boolean; pose: number; part: "wait" | "play" | "slow" | "fake"; fooled: boolean; wood: boolean }): Sign | null {
+  const { zh, pose } = o;
+  if (o.wood) return pose >= 0 ? cutSign(zh, pose) : null;
+  return o.part === "slow" || o.fooled || pose >= 0 ? litSign({ zh, round: 0, pose, part: o.part === "wait" ? "play" : o.part, fresh: null, fooled: o.fooled }) : null;
+}
+export const titleSign = (zh: boolean): Sign => ({ word: zh ? "木头人\n蹦迪" : "Freeze\nDance" });
+
+/* ------------------------------------------------------------------ on the screen */
+
+/** The whole game in three pictures: the music plays, it stops, whoever moved goes over. `step` follows the demo behind them. */
+export function HowTo({ step }: { step: number }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const steps: { icon: ReactNode; when: string; then: string }[] = [
+    { icon: <Music />, when: zh ? "音乐响" : "Music on", then: zh ? "跳起来" : "Dance" },
+    { icon: <OctagonPause />, when: zh ? "音乐停" : "Music off", then: zh ? "变木头" : "Turn to wood" },
+    { icon: <Hand />, when: zh ? "谁动了" : "Moved?", then: zh ? "推倒他" : "Over you go" },
+  ];
   return (
-    <span className={`fz-lights ${frozen ? "is-frozen" : ""} ${idle ? "is-idle" : ""} ${slow ? "is-slow" : ""}`} style={style} aria-hidden="true">
-      <span className="fz-beams">
-        <i />
-        <i />
-      </span>
-      <span className="fz-floor">
-        {TILES.map((t, n) => (
-          <i key={n} style={{ ["--k" as string]: t.k, ["--c" as string]: slow ? SLOW_GELS[n % 2] : t.c }} />
-        ))}
-      </span>
+    <ol className="fz-how">
+      {steps.map((s, i) => (
+        <li key={i} className={step === i ? "is-now" : ""}>
+          <span className="fz-how-icon" aria-hidden="true">
+            {s.icon}
+          </span>
+          <span className="fz-how-when">{s.when}</span>
+          <strong>{s.then}</strong>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The phone standing up as the judge, before the game: how to put it, and what to try. */
+export function MirrorHint({ here }: { here: boolean }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <div className="fz-mirror-hint" role="status">
+      <p className="fz-line">{here ? (zh ? "看到你们了" : "I can see you") : zh ? "手机立起来，对着大家" : "Stand the phone up, facing everyone"}</p>
+      <p className="hint">
+        {here
+          ? zh
+            ? "身上有光边才算看到，没有就走近一点；人多把手机横过来。变木头时试试别动"
+            : "No glowing edge on you? Come a bit closer. Lots of you? Lay it sideways. When it turns to wood, try not to move"
+          : zh
+            ? "离手机两三步，全身进画面，灯别太暗。画面只留在这部手机上"
+            : "Two or three steps away, all of you in the picture, not too dark. It stays on this phone"}
+      </p>
+    </div>
+  );
+}
+
+/** Three, two, one: time to get back in front of the phone that judges. Nothing when the music is about to start anyway. `quiet`: the voice is saying something. */
+export function CountIn({ to, quiet = false }: { to: number; quiet?: boolean }) {
+  const left = () => Math.ceil((to - performance.now()) / 1000);
+  const [n, setN] = useState(left);
+  useEffect(() => {
+    if (n <= 0 || n > 9) return;
+    if (!quiet && n <= 3) sfx.countdown(n);
+    const id = window.setTimeout(() => setN(left()), Math.max(16, to - (n - 1) * 1000 - performance.now() + 8));
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+  return n >= 1 && n <= 3 ? (
+    <span className="fz-count tabular" aria-hidden="true" key={n}>
+      {n}
+    </span>
+  ) : null;
+}
+
+/** The word that lands across the screen at the cut, and goes. */
+export function Splash({ k, children, tone = "wood" }: { k: string | number; children: ReactNode; tone?: "wood" | "bad" | "slow" | "good" }) {
+  return (
+    <span className={`fz-splash is-${tone}`} role="alert" key={k}>
+      <span>{children}</span>
     </span>
   );
 }
 
-/** The beat's grid in one part of a round: where its beat 0 would have been (performance.now ms), and whether it runs at half speed. */
-export type BeatSeg = { origin: number; slow: boolean };
-
-/**
- * CSS timing for a groove's beat, lined up with when it starts. The animations are taken to start
- * when `startPerf` changes (a new round); a later `seg` (the slow stretch, and after it) changes
- * their speed and delay as if they had had them all along, which is how browsers apply a change to
- * a running animation, so the floor carries on from the beat it was on.
- */
-export function useBeat(groove: string, startPerf?: number, seg?: BeatSeg): CSSProperties {
-  const beat = 60 / bpmOf(groove);
-  const mount = useMemo(() => performance.now(), [startPerf]);
-  const origin = seg?.origin ?? startPerf;
-  // negative: the animations start part-way through, on the music's own grid
-  const delay = origin == null ? 0 : Math.round(origin - mount);
-  return { ["--beat" as string]: `${seg?.slow ? beat * 2 : beat}s`, ["--beat-delay" as string]: `${delay}ms` };
+/** A round's new trick, or its pose: what's different this time, over the buttons. */
+export function RoundNote({ fresh, pose }: { fresh: Trick | null; pose: number }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  if (fresh)
+    return (
+      <p className="fz-fresh" role="status">
+        <span className="fz-fresh-tag">{zh ? "新花样" : "New trick"}</span>
+        <strong>{zh ? TRICKS[fresh].name.zh : TRICKS[fresh].name.en}</strong>
+        <span>{zh ? TRICKS[fresh].line.zh : TRICKS[fresh].line.en}</span>
+      </p>
+    );
+  return pose >= 0 ? (
+    <p className="fz-line">
+      {zh ? "音乐一停，摆：" : "When it stops, strike: "}
+      <strong className="fz-pose-name">{poseName(pose, zh)}</strong>
+    </p>
+  ) : null;
 }
 
-export type SlowPart = "before" | "slow" | "after";
+/** How long to hold, draining away. */
+export function HoldBar({ endsPerf, ms }: { endsPerf?: number; ms: number }) {
+  const late = useMemo(() => (endsPerf == null ? 0 : Math.round(endsPerf - ms - performance.now())), [endsPerf, ms]);
+  return (
+    <span className="fz-hold" aria-hidden="true">
+      <i key={endsPerf} style={{ animationDuration: `${ms}ms`, animationDelay: `${late}ms` }} />
+    </span>
+  );
+}
 
-/** Where the music is against the round's slow stretch (performance.now ms); stands still unless `live`. */
-export function useSlowPart(slowAtPerf: number | undefined, slowEndPerf: number | undefined, live: boolean): SlowPart {
-  const calc = (): SlowPart => {
-    const t = performance.now();
-    return !slowAtPerf || !slowEndPerf || t < slowAtPerf ? "before" : t < slowEndPerf ? "slow" : "after";
-  };
-  const [part, setPart] = useState<SlowPart>(calc);
+/* ------------------------------------------------------------------ the settings */
+
+export type Setup = { mode: "out" | "drink"; track?: string; poses: boolean; slowmo: boolean; fakes: boolean; cam?: boolean };
+
+/** What's chosen now, in a few words for the line above the button (淘汰赛 · 随机换歌 · 花样全开). */
+export function setupSays(s: Setup, zh: boolean, custom: boolean): string[] {
+  const on = [s.poses && TRICKS.pose.name, s.slowmo && TRICKS.slow.name, s.fakes && TRICKS.fake.name].filter((x): x is T => !!x).map((x) => (zh ? x.zh : x.en));
+  return [
+    modeName(s.mode, zh, custom),
+    ...(s.track === undefined ? [] : [s.track === "mix" ? (zh ? "随机换歌" : "Mixed music") : (TRACKS.find((t) => t.id === s.track)?.name[zh ? "zh" : "en"] ?? "")]),
+    ...(on.length === 3 ? [zh ? "花样全开" : "All the tricks"] : on.length ? on : [zh ? "没有花样" : "No tricks"]),
+    ...(s.cam ? [zh ? "手机当裁判" : "Phone judges"] : []),
+  ].filter(Boolean);
+}
+const modeName = (mode: Setup["mode"], zh: boolean, custom: boolean) => (mode === "out" ? (zh ? "淘汰赛" : "Knockout") : custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking");
+
+/** What can be chosen, in the settings sheet. At a table there's no music or camera to choose here (`track`, `cam` left out). */
+export function Options({ setup, onChange, camNote }: { setup: Setup; onChange: (next: Partial<Setup>) => void; camNote?: string | null }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const custom = usePenaltyText().isCustom;
+  const tr = (x: T) => (zh ? x.zh : x.en);
+  const canSee = FreezeCamera.supported();
+  return (
+    <>
+      <Choice
+        label={zh ? "玩法" : "Mode"}
+        value={setup.mode}
+        onPick={(mode) => onChange({ mode })}
+        note={
+          setup.mode === "out"
+            ? zh
+              ? "动了就出局，最后站着的人赢"
+              : "Move and you're out. Last one standing wins"
+            : custom
+              ? zh
+                ? "动了就受罚，罚完接着跳"
+                : "Move and take the penalty, then keep dancing"
+              : zh
+                ? "动了喝一口，喝完接着跳"
+                : "Move and drink, then keep dancing"
+        }
+        options={(["out", "drink"] as const).map((value) => ({ value, label: modeName(value, zh, custom) }))}
+      />
+      {setup.track !== undefined && <Choice label={zh ? "音乐" : "Music"} value={setup.track} onPick={(track) => onChange({ track })} options={[{ value: "mix", label: zh ? "随机换" : "Mix it up" }, ...TRACKS.map((t) => ({ value: t.id, label: tr(t.name) }))]} />}
+      <section className="set-item">
+        <h3 className="set-label">{zh ? "花样" : "Tricks"}</h3>
+        <p className="set-note">{zh ? "第一轮只有跳和停，之后每轮加一个" : "Round 1 is just dance and freeze. Each round after adds one"}</p>
+      </section>
+      <Toggle icon={<PosePic pose={6} />} label={tr(TRICKS.pose.name)} note={tr(TRICKS.pose.line)} on={setup.poses} onChange={(poses) => onChange({ poses })} />
+      <Toggle icon={<Snail aria-hidden="true" />} label={tr(TRICKS.slow.name)} note={tr(TRICKS.slow.line)} on={setup.slowmo} onChange={(slowmo) => onChange({ slowmo })} />
+      <Toggle icon={<VenetianMask aria-hidden="true" />} label={tr(TRICKS.fake.name)} note={tr(TRICKS.fake.line)} on={setup.fakes} onChange={(fakes) => onChange({ fakes })} />
+      {setup.cam !== undefined && (
+        <Toggle
+          icon={<Camera aria-hidden="true" />}
+          label={zh ? "手机当裁判" : "Phone judges"}
+          note={!canSee ? (zh ? "这个浏览器打不开摄像头" : "This browser can't open a camera") : (camNote ?? (zh ? "手机立起来对着大家：音乐一停，画面里的人全变木雕，框出谁动了。画面不出这部手机" : "Stand it up facing everyone: when the music stops you all turn to wood, and it boxes whoever moves. The picture stays on this phone"))}
+          on={setup.cam}
+          disabled={!canSee}
+          onChange={(cam) => onChange({ cam })}
+        />
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ the demo */
+
+/**
+ * Behind the start screen the game plays itself, over and over: they dance, the music "stops", they
+ * turn to wood, one can't help it and goes over. It says the rules without a word. `ids`: who's here.
+ */
+export function useDemo(on: boolean, ids: string[]): { show: Show; moved: string[]; step: number } {
+  const [at, setAt] = useState<{ show: Show; moved: string[]; step: number }>({ show: { kind: "idle" }, moved: [], step: -1 });
+  const key = ids.join();
+  const list = useRef(ids);
+  list.current = ids;
   useEffect(() => {
-    if (!live) return;
-    setPart(calc());
-    if (!slowAtPerf || !slowEndPerf) return;
-    const t = performance.now();
-    const ids = [slowAtPerf, slowEndPerf].filter((x) => x > t).map((x) => window.setTimeout(() => setPart(calc()), x - t + 5));
-    return () => ids.forEach((id) => window.clearTimeout(id));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slowAtPerf, slowEndPerf, live]);
-  return part;
+    if (!on || reduced()) {
+      setAt({ show: { kind: "idle" }, moved: [], step: -1 });
+      return;
+    }
+    let id = 0;
+    let round = 0;
+    const later = (f: () => void, ms: number) => {
+      id = window.setTimeout(f, ms);
+    };
+    const dance = () => {
+      round++;
+      const start = performance.now() + (round === 1 ? 250 : 800);
+      setAt({ show: { kind: "dance", round: 3, tempo: { bpm: 112, start } }, moved: [], step: 0 });
+      later(freeze, 4900);
+    };
+    const freeze = () => {
+      setAt({ show: { kind: "freeze", at: performance.now(), pose: (round * 5) % 12, round }, moved: [], step: 1 });
+      later(over, 2700);
+    };
+    const over = () => {
+      const who = list.current[(round * 2) % Math.max(1, list.current.length)];
+      setAt((was) => ({ ...was, moved: who ? [who] : [], step: 2 }));
+      later(dance, 2500);
+    };
+    later(dance, 500);
+    return () => window.clearTimeout(id);
+  }, [on, key]);
+  return at;
 }
-
-/** The beat's grid in the slow stretch (at half speed) and after it, carrying on from the beat it reached. */
-export function beatSeg(groove: string, startPerf: number | undefined, slowAtPerf: number | undefined, slowEndPerf: number | undefined, part: SlowPart): BeatSeg | undefined {
-  if (startPerf == null || !slowAtPerf || !slowEndPerf || part === "before") return undefined;
-  const beatMs = 60000 / bpmOf(groove);
-  const b0 = Math.round((slowAtPerf - startPerf) / beatMs);
-  if (part === "slow") return { origin: slowAtPerf - b0 * 2 * beatMs, slow: true };
-  const b1 = b0 + Math.round((slowEndPerf - slowAtPerf) / (2 * beatMs));
-  return { origin: slowEndPerf - b1 * beatMs, slow: false };
-}
-
-export type StagePhase = "idle" | "dance" | "freeze" | "photo";
-
-/**
- * The dance floor, with everyone on it. Dancing, the figures bop on the beat (neighbours on the
- * off-beat); the moment the music cuts, everything stops exactly where it was: a camera flash, frost,
- * the viewfinder's corners, 定住！ and a bar draining for as long as they must hold. After the
- * judging it stays as the photo of that moment, with whoever moved toppled and tagged.
- */
-export function Stage({
-  groove,
-  phase,
-  startPerf,
-  people,
-  round,
-  left,
-  caught = false,
-  nudge = false,
-  compact = false,
-  holdEndsPerf,
-  holdMs,
-  slowAtPerf,
-  slowEndPerf,
-  fast = false,
-}: {
-  groove: string;
-  phase: StagePhase;
-  startPerf?: number;
-  people: { seat: SeatView; pose: Pose }[];
-  round?: number;
-  /** knockout: how many are still dancing */
-  left?: number;
-  /** this phone was caught */
-  caught?: boolean;
-  /** this phone has stood still a while the music plays */
-  nudge?: boolean;
-  compact?: boolean;
-  /** freeze: when the hold ends (performance.now ms) and how long it is */
-  holdEndsPerf?: number;
-  holdMs?: number;
-  /** this round's slow stretch (performance.now ms), if it has one */
-  slowAtPerf?: number;
-  slowEndPerf?: number;
-  /** this phone moved too fast in the slow stretch */
-  fast?: boolean;
-}) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const part = useSlowPart(slowAtPerf, slowEndPerf, phase === "dance");
-  const seg = beatSeg(groove, startPerf, slowAtPerf, slowEndPerf, part);
-  const slow = phase === "dance" && part === "slow";
-  const beat = useBeat(groove, startPerf, seg);
-  const holdDelay = useMemo(() => (holdEndsPerf == null || !holdMs ? 0 : Math.round(holdEndsPerf - holdMs - performance.now())), [holdEndsPerf, holdMs]);
-  const frozen = phase === "freeze" || phase === "photo";
-  const style = {
-    ...beat,
-    ["--hold" as string]: `${holdMs ?? 0}ms`,
-    ["--hold-delay" as string]: `${holdDelay}ms`,
-    ["--fz-caught-word" as string]: phase === "dance" ? (zh ? '"太快"' : '"too fast"') : zh ? '"动了"' : '"moved"',
-  };
-  const n = people.length;
-  return (
-    <div className={`fz-stage is-${phase} ${slow ? "is-slow" : ""} ${compact ? "is-compact" : ""} ${caught ? "is-caught" : ""} ${n > 11 ? "is-packed" : n > 7 ? "is-crowded" : ""}`} style={style}>
-      {/* new lights for each part of the round, so their animations start on its grid */}
-      <StageLights key={`${round ?? 0}-${part}`} groove={groove} startPerf={startPerf} seg={seg} frozen={frozen} idle={phase === "idle"} />
-      {phase !== "idle" && (
-        <div className="fz-stage-top">
-          {!!round && <span className="fz-chip tabular">{zh ? `第 ${round} 轮` : `Round ${round}`}</span>}
-          {left != null && <span className="fz-chip tabular">{zh ? `还剩 ${left} 人` : `${left} left`}</span>}
-          <span className="fz-chip fz-track">
-            <span className="fz-eq" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            {trackName(groove, zh)}
-            <small className="tabular">{slow ? `${bpmOf(groove) / 2}` : bpmOf(groove)}</small>
-          </span>
-        </div>
-      )}
-      {phase === "dance" &&
-        (fast ? (
-          <span className="fz-word is-fast" role="alert">
-            {zh ? "太快了！" : "Too fast!"}
-          </span>
-        ) : slow ? (
-          <span className="fz-word is-slow" role="status">
-            {zh ? "慢动作" : "Slow motion"}
-            <small>{zh ? "慢慢动，快了算动" : "Move slowly. Fast counts as moving"}</small>
-          </span>
-        ) : (
-          <span className="fz-word">{zh ? "跳起来" : "Dance"}</span>
-        ))}
-      {phase === "freeze" && (
-        <span className="fz-word is-stop" role="alert" key={caught ? "caught" : "stop"}>
-          {caught ? (zh ? "你动了！" : "You moved!") : zh ? "定住！" : "Freeze!"}
-        </span>
-      )}
-      <Lineup key={round ?? 0} items={people} className="fz-dancers" />
-      {frozen && (
-        <>
-          <span className="fz-ice" aria-hidden="true" />
-          <span className="fz-shutter" aria-hidden="true" />
-          <span className="fz-corners" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-        </>
-      )}
-      {phase === "freeze" && !!holdMs && (
-        <span className="fz-hold" aria-hidden="true">
-          <i />
-        </span>
-      )}
-      {nudge && phase === "dance" && !slow && !fast && <span className="fz-nudge">{zh ? "动起来！" : "Keep moving!"}</span>}
-    </div>
-  );
-}
-
-/** Each figure's pose on the stage: dancing (stopped mid-move once the music cuts), or toppled if caught (in the slow stretch, at once). */
-export function stagePose(phase: StagePhase, moved: boolean): Pose {
-  if (phase === "idle") return "idle";
-  return moved ? "caught" : "dance";
-}
-
-/** This round's freeze pose: shown while they dance (so they can snap into it), big at the freeze. */
-export function PoseCard({ pose, now = false }: { pose: number; now?: boolean }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  if (pose < 0) return null;
-  return (
-    <div className={`fz-pose ${now ? "is-now" : ""}`}>
-      <PosePic pose={pose} />
-      <span className="fz-pose-text">
-        <small>{now ? (zh ? "摆好造型，别动" : "Hold this pose") : zh ? "音乐一停，摆这个" : "When it stops, strike this"}</small>
-        <strong>{poseName(pose, zh)}</strong>
-      </span>
-    </div>
-  );
-}
-
-/** How still this phone is being held: full bar is perfectly still. */
-export function StillMeter({ still }: { still: number }) {
-  const { lang } = useStore();
-  return (
-    <div className="still">
-      <span className="still-label">{lang === "zh" ? "稳不稳" : "Steady"}</span>
-      <span className="still-track">
-        <span className={`still-fill ${still < 0.45 ? "is-low" : ""}`} style={{ width: `${Math.round(still * 100)}%` }} />
-      </span>
-    </div>
-  );
-}
-
-/** The players on this phone (one-phone mode) as table seats, so they stand on the floor as figures. */
-export const seatOf = (p: { id: string; name: string }): SeatView => ({ id: p.id, name: p.name, on: true });

@@ -5,6 +5,11 @@ import { OFFER_RE, SLUG_RE } from "./ids";
 
 export const MERCHANT_ROUTES = {
   home: "my",
+  // (商家后台's other places along the bottom, T81: 订单, 商品, 店铺, 站长)
+  list: "my/orders",
+  goods: "my/goods",
+  mine: "my/shop",
+  site: "my/owner",
   apply: "my/apply",
   growth: "my/owner/growth",
   weekly: "my/owner/weekly",
@@ -15,6 +20,9 @@ export const MERCHANT_ROUTES = {
   customers: "my/s/:shop/customers",
   payments: "my/s/:shop/pay",
   report: "my/s/:shop/report",
+  bookings: "my/s/:shop/bookings",
+  booking: "my/s/:shop/booking",
+  words: "my/s/:shop/words",
 } as const;
 
 export type MerchantRoute = keyof typeof MERCHANT_ROUTES;

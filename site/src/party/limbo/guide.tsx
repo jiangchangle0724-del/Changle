@@ -1,5 +1,4 @@
-import { ArrowDownToLine, EyeOff, Hourglass, Minus, Shuffle, Slash, Waves, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { LimboMode } from "../../shared/engine/games/limbo";
 import type { LimboBar, LimboKind } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -12,45 +11,27 @@ import { FALL_DEG, STAND_FREE, fallLine } from "./measure";
 
 /** Every way to play, as the pickers name them; one phone adds a real bar. */
 export type LimboPick = LimboMode | "bar";
-const NAMES: Record<LimboPick, [zh: string, en: string, icon: LucideIcon]> = {
-  classic: ["经典", "Classic", ArrowDownToLine],
-  steady: ["稳住", "Hold steady", Hourglass],
-  moving: ["跟着动的杆", "Moving bar", Waves],
-  tilt: ["歪着过", "Tilt through", Slash],
-  party: ["派对", "Party", Shuffle],
-  blind: ["盲仰", "Blind lean", EyeOff],
-  bar: ["真杆子", "Real bar", Minus],
+const NAMES: Record<LimboPick, [zh: string, en: string]> = {
+  classic: ["经典", "Classic"],
+  steady: ["稳住", "Hold steady"],
+  moving: ["跟着动的杆", "Moving bar"],
+  tilt: ["歪着过", "Tilt through"],
+  party: ["派对", "Party"],
+  blind: ["盲仰", "Blind lean"],
+  bar: ["真杆子", "Real bar"],
 };
 export const modeName = (m: LimboPick, zh: boolean) => NAMES[m][zh ? 0 : 1];
-
-/** The ways to play, in one row that a finger slides: a picture and a name each, the chosen one brought to the middle. */
-export function ModePicker({ modes, value, off = [], onPick }: { modes: LimboPick[]; value: LimboPick; off?: LimboPick[]; onPick: (m: LimboPick) => void }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const row = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    const el = row.current;
-    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!el || !on) return;
-    const still = first.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    first.current = false;
-    el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: still ? "auto" : "smooth" });
-  }, [value]);
-  return (
-    <div className="lb-modes" role="group" aria-label={zh ? "玩法" : "Mode"} ref={row}>
-      {modes.map((m) => {
-        const Icon = NAMES[m][2];
-        return (
-          <button key={m} type="button" className="lb-mode" aria-pressed={value === m} disabled={off.includes(m)} onClick={() => onPick(m)}>
-            <Icon size={18} strokeWidth={2.6} aria-hidden="true" />
-            {modeName(m, zh)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+/** ...and what each is about, in as many words as fit on a line (Modes.tsx). */
+const SAYS: Record<LimboPick, [zh: string, en: string]> = {
+  classic: ["仰到横杆，撑一秒就过", "Lean to the bar, hold a second"],
+  steady: ["仰到横杆，一动不动撑住", "Lean to the bar, then don't move"],
+  moving: ["横杆上下浮动，跟住它", "The bar floats up and down: follow it"],
+  tilt: ["往后仰，还要往边上歪", "Lean back, and to one side"],
+  party: ["每一杆换一种玩法", "Another twist every bar"],
+  blind: ["看不到角度，全凭感觉", "No numbers: go by feel"],
+  bar: ["拉根杆子，手机放音乐记分", "Your own stick; the phone keeps score"],
+};
+export const modeSays = (m: LimboPick, zh: boolean) => SAYS[m][zh ? 0 : 1];
 
 // ---------------------------------------------------------------- three pictures
 
@@ -146,6 +127,8 @@ const PIC = {
   ),
 };
 type Pic = keyof typeof PIC;
+/** The one drawing that says most about each way to play. */
+export const MODE_PICS: Record<LimboPick, ReactNode> = { classic: PIC.lean, steady: PIC.still, moving: PIC.wave, tilt: PIC.tilt, party: PIC.dice, blind: PIC.eye, bar: PIC.rope };
 type Step = [Pic, zh: string, en: string];
 const STEPS: Record<LimboPick, [Step, Step, Step]> = {
   classic: [["chest", "手机贴胸口", "Phone on chest"], ["lean", "往后仰", "Lean back"], ["hold", "撑一秒就过", "Hold one second"]],
@@ -208,6 +191,14 @@ export function barAsk(bar: LimboBar, angle: number, zh: boolean) {
   }
 }
 
+/** From a bar this deep on people do go over for real: somebody stands behind them (or something soft does). */
+const SPOT_DEG = 56;
+/** Said instead of how to hold the phone, which everyone knows by then; null for a bar that isn't deep. */
+export function spotLine(angle: number, alone: boolean, zh: boolean) {
+  if (angle < SPOT_DEG) return null;
+  return alone ? (zh ? "身后放张床或沙发，再开始" : "Have a bed or a sofa behind you") : zh ? "后面站个人护着，再开始" : "Have someone stand behind you";
+}
+
 /** The variants and party mode, in a line each (the big screen's lobby). */
 export function variantLine(m: LimboKind | "party", zh: boolean) {
   switch (m) {
@@ -241,6 +232,12 @@ export function bodyRules(zh: boolean) {
     ? `别仰过头：仰过横杆 ${FALL_DEG}° 以上还不回来，就算往后摔倒，出局（跟着动的杆没有这条，横杆低到 ${90 - FALL_DEG}° 以后也没有）。快到的时候手机会喊你回来一点。倒数的时候站直：手机会记下你站直时的读数，超过 ${STAND_FREE}° 的部分不算，胸口本来就斜的人起步不占便宜。`
     : `Don't overdo it: lean more than ${FALL_DEG}° past the bar and stay there, and you go over backwards and are out (a moving bar has no such line, nor does a bar at ${90 - FALL_DEG}° or deeper). The phone calls you back up as you get near. Stand straight during the count-in: the phone notes what it reads then, and anything over ${STAND_FREE}° doesn't count, so a sloping chest is no head start.`;
 }
+
+/** Looking after yourself. */
+export const careRules = (zh: boolean) =>
+  zh
+    ? `先清出一块空地。横杆低到 ${SPOT_DEG}° 以后，仰的人后面要站个人护着；一个人练，就在床或沙发前面仰。腰背不舒服的别硬仰。`
+    : `Clear some floor first. From the ${SPOT_DEG}° bar on, have someone stand behind whoever leans; on your own, practise in front of a bed or a sofa. If your back complains, don't push it.`;
 
 /** The other ways to play, a paragraph each. */
 export function modeRules(zh: boolean, drink: string, onePhone: boolean): string[] {

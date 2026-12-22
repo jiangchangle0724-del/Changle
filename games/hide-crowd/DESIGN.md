@@ -27,18 +27,18 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 
 | Screen | What it shows |
 | --- | --- |
-| Phone, lobby | Either way up (a guest scans the code with the phone upright and is in at once); sideways, who's in on the left, where to hide on the right. The table's code, and how to open the big screen or how many watch; the eight places at the table (`ui/Seats.tsx`), each player's 团子 with their name, yours glad and with a swap on it (a tap changes its flavour), and in the first empty place a plus, 叫人来 (Asking someone in, below); the whole-match and penalty switches (the host's; lines for everyone else); on an iPhone in Safari, a line about playing full screen; the four places as pictures (`ArenaVote`: the 团子 of whoever picked each stand on it); how to play in three pictures (`ui/Frames.tsx`). Start under the thumb (the host; one short, it reads 还差 1 人，叫人来 and opens the same sheet) or "waiting for the host". |
+| Phone, lobby | Either way up (a guest scans the code with the phone upright and is in at once); sideways, who's in on the left, where to hide on the right. The table's code, and how to open the big screen or how many watch; the eight places at the table (`ui/Seats.tsx`), each player's 团子 with their name, yours glad and with a swap on it (a tap changes its flavour), and in the first empty place a plus, 叫人来 (Asking someone in, below); the whole-match and penalty switches (the host's; lines for everyone else); on an iPhone in Safari, a line about playing full screen; the four places as pictures (`ArenaVote`: the 团子 of whoever picked each stand on it); how to play in three little films (`ui/Frames.tsx`). Start under the thumb (the host; one short, it reads 还差 1 人，叫人来 and opens the same sheet) or "waiting for the host". With a big screen up, a stick and a fist either side of it (`ui/WarmPad.tsx`): you're already in the crowd there (Warming up, below). |
 | Phone, a round | Sideways, the only way it's played: the arena fills the screen. Along the top everyone's 团子 with their points (`ui/Heads.tsx`: you first, or in a knockout in their order with the cut as a line; the leader crowned; a face glad after a tag, dizzy after being spotted, asleep while its phone is away; a point flies up into the chip it goes to), the clock with what the round's played to under it, the menu and full screen. The stick under the left thumb, Punch (big, the gel, a ring round it when it would reach someone), Blend in and Distract under the right (`ui/Controls.tsx`). The foot of the screen, between the thumbs, is the one place the game talks to you: the crowd's order as a moment comes (停下，看海 · 渡轮鸣笛了, a line running out with it, `ui/Order.tsx`), how you did once it's over (跟上了, or 大家都停着，就你在动), a word about you (打到路人了，愣一下), the side quest's four spots while you're at one, a first round's tip; a second one stands on the first. Over the crowd, high up, only the calls: who got whom. Your own body has your 团子 over it (below). |
 | Phone, held upright in a round | One screen over everything (`ui/Sideways.tsx`): a phone outline turning sideways, "turn your phone sideways", and how to turn off the iPhone's Portrait Orientation Lock (elsewhere: auto-rotate). The round goes on underneath; turning the phone picks up where it was. The lobby, practice's picker, the penalty and the results read either way up. A computer's narrow window is left alone (it only applies to touch screens). |
 | Phone, the full-screen guide (an iPhone in Safari) | Safari on an iPhone can't make a page full screen (an iPad's can: there the full-screen button does it), so the game shows the two ways round it (`ui/HomeScreen.tsx`): quickest, Safari's page menu (the three lines at the left of the address bar, aA or ··· on older iOS) and Hide Toolbar, which leaves a sliver of address and gives the game the rest; all of the screen, changle.ca on the Home Screen. A little iPhone acts out the four taps to the Home Screen (Share, Add to Home Screen, Open as Web App and Add, the Home Screen with the new icon), two and a half seconds each, and the step it's on lights up beside it; with reduced motion it holds the first scene. It opens from the lobby's line, the menu and the full-screen button (until 2026-12-21 it opened by itself over an iPhone's first lobby, before its owner had seen what they'd come to). Inside WeChat or another app's browser, a first step says to open the page in Safari. Added from the game, the Home Screen gets changle.ca itself (the site's manifest, icon and name 开席), never the room. |
 | Phone, a round in Safari's bars (an iPhone) | When Safari's toolbar and tab bar take part of the screen (held sideways, the page is over 60 points shorter than the screen), a line under the top bar shows the page menu's icon and says to choose Hide Toolbar, with More ways (the guide) and a close button. It goes when the bars do, after 15 s, or for good when closed (Steve, 2026-11-12, from an iPhone in Safari). |
 | Phone, joined mid-round | The arena and the scores, and "you're watching this round, you're in the next one". |
 | Phone, end of a round | The last blow lands in slow motion; when someone won, the crowd makes a ring round them and dances while the camera comes round to their face (4.3 s in all; 1.4 s without a winner). Then the penalty stamp (when the host has penalties on: whoever takes it as their 团子, dizzy and swaying, the word, how much), then the result **over** the party, which goes on beside it: who won, big, over the picture, with whom you spotted and who spotted you as 团子; and one card, best first, a face, the round's title (火眼金睛 Eagle Eye, 隐身大师 Ghost, …) beside the name it belongs to, tags as pips, how often spotted (and the match's points). It plays in quickly; a tap shows it all at once. Under it the host's next round, the button saying where it goes (下一场 · 列治文夜市), 换个场地, and the poster; for the others "waiting for the host" and the poster. Sideways the card stands on the right and the winner dances on the left; upright the card is at the foot and the winner over it. |
-| Big screen, lobby | A 1920 x 1080 stage over a game being played: four computer players hide in the places behind it, round after round (Steve, 2026-12-02: bold; `openDemo` in `practice.ts`, 45-second rounds run in the page, silent; none with reduced motion). The title, how to play in three pictures, one line on what the round's played to and what the last one takes; the QR code, big, with the table's code under it; along the bottom the eight places at the table, the four arenas with who picked each, "waiting for the host" and "click for sound" until someone has clicked (a browser plays nothing before). |
+| Big screen, lobby | A 1920 x 1080 stage over a game being played: four computer players hide in the places behind it, round after round (Steve, 2026-12-02: bold; `openDemo` in `practice.ts`, 45-second rounds run in the page, silent; none with reduced motion). Since 2026-12-21 each place stands there as its own title picture (`titleShot` in `ui/cinema.ts`): the camera low by the crowd, drifting, what's behind the place in sight, from sunset into the night; the middle of the place shows between the title and the code to scan, the crowd between the title and the players. The title, how to play in three little films, one line on what the round's played to and what the last one takes; the QR code, big, with the table's code under it; along the bottom the eight places at the table, the four arenas with who picked each, "waiting for the host" and "click for sound" until someone has clicked (a browser plays nothing before). Once someone's in, the crowd behind it is theirs to warm up in (below): while anyone plays, the title steps back into its corner, the films and the goal wait, and the floor has the middle of the screen. |
 | Big screen, a round | The arena at the screen's own size, and over it: the clock in the middle of the top with what the round's played to, the players either side of it (their 团子, big, names, a pip a point); along the bottom the crowd's moment, or "nobody is marked" for a round's first eight seconds; in a knockout, the tricksters in the corner with the punches each has drawn. In the drill, the stage's count big over the back of the crowd; a player's distraction turns the camera towards the swing for a moment. The announcer's calls, big, high over the crowd (see "The announcer"). |
 | Big screen, end of a round | The last blow in slow motion, the ring round the winner with the word 胜利 / VICTORY over it, the crowd's cheer and a dance tune, the round's best moment again, the penalty stamp for seven seconds, then the results over the party the way a phone has them: who won on the left over the winner dancing, the card on the right, what's next under it (but nothing about who spotted whom). |
 | Phone, the menu (⋯) | Language, sound, music, reduced motion, full screen (on an iPhone: the full-screen guide instead), this device as the big screen, where the art comes from, the way back to the table (in a round too; the host's asks first, since it takes everyone back), and the rules. |
-| Practice (`/hide/practice`) | One phone against three computer rivals hidden in the crowd (`src/client/practice.ts`): the game card's one-phone button. It opens on the four places to pick from (`PracticePick` in `ui/Lobby.tsx`): "pick a place to practise", a line with the round's length and target, and four picture cards in a row (held sideways), each with its name and one line about what happens there; a tap starts the round there. At the end, Play again keeps the place and Pick another arena comes back here, the place just played tagged 刚玩过 Just played. `?arena=market` on the address starts there at once (the tests and the capture scripts use it). No penalty. |
+| Practice (`/hide/practice`) | One phone against three computer rivals hidden in the crowd (`src/client/practice.ts`): the game card's one-phone button. It opens on the four places to pick from (`PracticePick` in `ui/Lobby.tsx`): "pick a place to practise", a line with the round's length and target, and the lobby's four picture cards, tall, in a row (held sideways), each with its name and one line about what happens there; a tap starts the round there. At the end, Play again keeps the place and Pick another arena comes back here, the place just played tagged 刚玩过 Just played. `?arena=market` on the address starts there at once (the tests and the capture scripts use it). No penalty. |
 | Credits (`/hide/credits`, and the menu) | Where every picture and model comes from. |
 
 The big screen is laid out on a 1920 x 1080 stage scaled to the screen (`Stage` in `ui/Tv.tsx`),
@@ -81,8 +81,12 @@ original, drawn in code), and it's the same one everywhere:
   once you've done it, and a phone that has learnt one never sees it again (`hc.tips`), whether the round
   was practice or a table's. (Until then practice showed three paragraphs with a button to tap away,
   and a table's rounds explained nothing.)
-* **The rules are three pictures** (`ui/Frames.tsx`): in the lobby, on the big screen, at the top of the
-  rules sheet; the rest folds away under 细说.
+* **The rules are three little films** (`ui/Frames.tsx`, drawn by `tools/studio/`): in the lobby, on the big
+  screen, at the top of the rules sheet; the rest folds away under 细说. The game's own people act them out:
+  your 团子 dives into one of five passers-by and pops out again; three walk along, one of them you; you
+  spot someone, punch, and their 团子 is knocked out of the body, +1. By day, at sunset and by night, as a
+  round goes. (Until 2026-12-22 they were three flat drawings.) A film is its drawings in one file, stepped
+  through by CSS; with reduced motion each holds the drawing that says the most.
 * **You learn the moments by doing them**: the order says what to do, and after it your phone says how
   you did (`addStep`, `verdictOf`; only yours).
 
@@ -103,29 +107,24 @@ screen empty and out of reach, a blurry background, a double tap that zoomed) wa
   lawn, the transit hall's stone tiles with terracotta lines, the courtyard's flagstones with a few
   blossom petals, in daylight colours (`--arena-lawn` … `--arena-sea` in the game's block), and the
   night market's parking lot after dark (`--arena-asphalt` … `--stall-3`). It stays
-  when the Blender set arrives (the sets have no floor of their own) and reaches past every edge of
-  the screen. Until 2026-11-11 the set's arrival removed the stand-in venue floor and all, and the crowd
-  walked on the backdrop.
+  when the set arrives (the sets have no floor of their own) and reaches past every edge of the screen.
 * **What lies on the floor** (2026-11-18, the big upgrade: the floor filled most of the screen and read
   as one flat colour; `ui/floorArt.ts`). One canvas, drawn once from fixed dice, over the part of the
   floor any screen sees in front of the set (29 x 13.6, `FLOOR_ART_AREA`; `tests/camera.test.ts`
   checks it reaches every edge of a phone, a tablet and a TV), laid just over the floor and under the
   rules' marks and the people's shadows. The seawall: its paved path along the railing with a cycling
   side and a walking side, a gravel footpath across the lawn, the lawn lusher and thinner in patches,
-  the cedars' dappled shade, the benches' and planters' shadows, November's leaves. The transit hall:
+  November's leaves. The transit hall:
   the yellow guide strip along the front, the way out at both sides on dark arrow-shaped plates
   (出口, EXIT, a yellow arrowhead pointing out; in front of the hall's columns and above the stick, so a
   phone 2:1 or wider shows all of it), steel drain covers and scuffs. The courtyard: a path of big slabs from the gate to the stage, a carved lotus in
-  the middle (under the spotlight), the stage's shadow, drain grates and moss by the side galleries,
+  the middle (under the spotlight), drain grates and moss by the side galleries,
   ginkgo leaves. The night market: puddles from the rain holding the stalls' colours and their bulbs,
   the lot's repairs, its worn arrows and 慢 SLOW, oil stains, tyre marks, cracks, a manhole, the
   litter of a good night (a few napkins and skewers, not a snow of white squares). Its colours are
   `--arena-path` … `--arena-grime` in the game's block.
-* **Each place has its own light** (`lightPlace`): the seawall a low November sun, warm, with the sky's
-  blue in the shade and the lawn's green under everything; the transit hall even and white from
-  above; the courtyard golden, late in the afternoon, from the side. The night market lights itself
-  (`ui/market.ts`). The 3D view's edges fall a little into the night (a soft vignette, CSS), so the
-  eye goes to the crowd.
+* **Each place has its own light, and it changes through the round** (the next section). The 3D view's
+  edges fall a little into the night (a soft vignette, CSS), so the eye goes to the crowd.
 * **Everyone stands on the floor.** The people's shadows are darker in the middle, where the feet are
   (0.42), and lie above the transit hall's walkways: until 2026-11-18 they were under the belts there,
   so nobody had one.
@@ -134,8 +133,8 @@ screen empty and out of reach, a blurry background, a double tap that zoomed) wa
   belt goes under the floor. Belts, rails, lines and plates are one draw each (they were twelve).
 * **No stretched backdrop.** The three AI pictures (1536 x 768) used to be wrapped round the scene as a
   360° panorama: about six times their size on a phone, so blurry, and their painted lawn looked like
-  floor that nobody could reach. The arena doesn't draw them any more; the lobby's thumbnails are crops
-  of them.
+  floor that nobody could reach. Nothing draws them any more: the lobby's pictures were crops of them until
+  2026-12-21, and are the game itself since.
 * **The camera frames the floor** (`frameFloor` in `camera.ts`): a fixed tilt (50°) and field of view
   (24°), moved back just as far as it needs so the front row's feet sit on the bottom margin, everyone
   is inside the sides, and the back row's "you" marker is under the top bar; whatever room is left goes
@@ -151,6 +150,52 @@ screen empty and out of reach, a blurry background, a double tap that zoomed) wa
   the back row, not under it.
 * **Sharp on a phone.** The frame-rate budget starts at up to 2.25 times the screen's pixels (it was
   1.65, which drew the 3D view soft on a phone whose screen has 3), then lowers it if frames run slow.
+
+## The four places, from the afternoon to the night
+
+Steve, 2026-12-21: 「我希望这是你见过世面的最惊艳的产品」. The places were boxes and cones from a Blender
+script, lit the same from a round's first second to its last, and once the camera came down to the winner
+there was nothing behind them. Now all four are modelled anew, all the way to the skyline, and a round
+goes from the afternoon to the night.
+
+* **What each place is** (`tools/places/`). The seawall: a railing with lamp posts and flower baskets, a
+  hot dog cart, bikes, geese, sailboats and a ferry on the water, a white-sailed convention centre, the
+  city with its mountains and a lit bridge behind. The transit hall: a train at the platform with its
+  riders, a coffee stand, ticket and snack machines, tall windows onto the street. The courtyard: an opera
+  stage under a tiled roof (大隐于市, and a couplet on its pillars: 藏进人群无处觅，露出马脚有人知), a drum, a gong,
+  stone lions, garden walls, bamboo, a pond, a blossom tree. The night market: four stalls with their
+  snack on the roof, a claw machine, a ring toss, tables under umbrellas, a gate, a turning wheel, a
+  roundabout, the train going by. Everything a person could reach stays off the floor (scene |x| under
+  8.6, behind z -4.9): the rules don't know the sets.
+* **Toys, all of it.** Rounded edges, a few big shapes, one material: each point has its own colour, how
+  open the air is over it (the soft dark in corners, `bake.c`), and what the place's lamps throw on it by
+  night. No pictures inside: the letters on the signs are shapes too. A set is 44,000 to 75,000 triangles in
+  three draws (near; overhead; far, only drawn when the camera is low enough to see it), and each boat,
+  cabin and train one more; its shadow is cast by a plainer copy of a fifth of the triangles (`shade`,
+  `pack.mjs`).
+* **The hours** (`src/client/daylight.ts`). `hourAt(place, t)` is the light at each hour: the sky's, the
+  sun's or the moon's, the glow at the horizon, the stars, the lamps. A round starts in the afternoon, the
+  sun goes down at about two thirds, and the last half minute is by night; a match's last place and a
+  knockout's final start at sunset; overtime and the results are always at night (`roundHour`). The night
+  market opens at dusk with its lights on. Every screen works it out of the same clock, so nobody sees
+  more than anybody else, and it stays bright enough to play at every hour (`tests/daylight.test.ts`:
+  never under a floor of light, nothing jumps, the sun is down before the moon is up). With reduced motion
+  the light changes and nothing twinkles.
+* **The lamps come on one after another, from the left** (`ui/night.ts`). What they throw on the place and
+  its floor is worked out beforehand, shadows and all: per point in the set, and for the floor a small
+  picture (`*-floor.webp`: the pools of light in its lower half, the soft dark round everything that
+  stands on it in its upper). The people, the bike and everything else that moves are lit by the same lamps in
+  their own shader, up to 24 of them, so whoever walks under one lights up. No light of three.js's is ever
+  added during a round, so nothing is built again. A round's end adds one more: a spotlight on the winner.
+* **The sky** (`ui/sky.ts`) is a dome: its colours at that hour, the sun's glow, the moon, stars. The sea
+  mirrors it, and by night the lamps draw streaks on it (`ui/ambience.ts`).
+* **The people have a toy's shine** (`SHINE` in `people.ts`): hair, eyes, shoes, a raincoat and a puffer
+  jacket show the sky and the sun a little, so dark hair has a shape by night too. The same for every body.
+* **Always there when a round opens** (`src/client/placeFiles.ts`): while everyone's in the lobby or on the
+  results, the phone fetches the place most have picked (or a match's next one), then the others, once.
+* **To see an hour or stand somewhere:** `?hour=0` to `1` holds the light, `?look=x,y,z,x,y,z` stands the
+  camera at the first point looking at the second (practice or a big screen). The lobby's pictures are
+  taken that way: `tools/places/pictures.mjs`.
 
 ## The people
 
@@ -339,12 +384,11 @@ here the collecting gives a player away while they do it:
   (2.8 s) five rockets go up from behind the stalls and burst over the back of the crowd, each lighting the whole lot in its colour for a
   moment; every passer-by turns round to watch, a beat after the first, like the horn. With reduced
   motion the bursts open where they are, nothing flies and the light doesn't flicker.
-* **The set** (`market-dressing.glb`, from `tools/blender/generate_arena_dressing.py`): four stalls
-  with striped awnings, steel counters, trays, a sign with a big lit snack on top of each, bulbs
-  along the awnings, string lights on poles, red paper lanterns, folding tables with umbrellas at
-  the sides. The game adds the night (`ui/market.ts`): a dusk-blue sky light, a cool light from the
-  front and the stalls' warm light from behind, a glow round every bulb and lantern, the pools of
-  light and the fireworks. The lot is asphalt with its parking lines worn almost away.
+* **The set** (`tools/places/market.py`): four stalls with striped awnings, counters and trays, a sign
+  with a big snack on top of each, bulbs along the awnings, string lights on poles, paper lanterns,
+  tables with umbrellas at the sides, a gate, a wheel and a roundabout behind. The game adds the pools of
+  light before the stalls and the fireworks (`ui/market.ts`). The lot is asphalt with its parking lines
+  worn almost away.
 * **On the phone**, the quest strip (four snacks, a ring filling while you taste) and a word when you
   taste one ("bubble tea! 3 to go") or feast ("tasted all four! +2"). Practice rivals browse the stalls
   like everyone and taste like a player, and grow suspicious of whoever stands at a stall as it lights
@@ -636,7 +680,7 @@ player pick the place as soon as they're in, and each place's round felt too sho
   a little over 2 for one who walks about, 2 at the theatre and the night market (more happens there).
   They use both their distractions now, spread over the longer round.
 * **Practice opens on the picker** (`PracticePick`, `ui/Lobby.tsx`): the four places as the lobby's
-  pictures, a line about each (渡轮一鸣笛，全场停下看海 and so on, kept short for the cards; a Chinese
+  cards, a line about each (渡轮一鸣笛，全场停下看海 and so on, kept short for the cards; a Chinese
   line breaks between its clauses, never inside one), and a tap starts the round there (the room's
   vote and Start in one; the room waits in its lobby until then). After the round, Play again keeps
   the place and Pick another arena comes back to the picker with the place just played marked. Held
@@ -860,6 +904,32 @@ the foot every changle.ca poster has: the address, a line and a code (`/g/hide-i
 It is a JPEG of about 250 KB, shared from the phone's own share sheet (WeChat, 小红书) or saved; nothing is
 uploaded.
 
+## Warming up (热身, 2026-12-22)
+
+Waiting for the last few to scan the code used to be waiting. Now whoever comes in drops into the crowd on the
+big screen at once (the Steam original's menu is a place to run round in; Steve's list): their 团子 falls out of
+the sky onto a passer-by near the middle, sparks fly, and their name stands over that body with a ring in their
+colour at its feet. On their phone, in the lobby's dock, their 团子 is the knob of a small stick and there's a
+fist beside it, both in their own colour. They walk about, punch a friend, and the friend goes down dizzy and
+flies to another body, as in a round. So by the time the host presses Start everyone has found themselves, knows
+the stick (it is the round's own: a stroll all through its middle, a run at its rim) and has been laughed at.
+Nobody hides and nothing counts: no clock, no points, no moments, no side quest.
+
+* **The camera** (`ui/Arena3D.tsx`, the prop `stage`; `frameFloorIn` in `camera.ts`): the lobby's title picture
+  stands until someone drops in or plays, then the camera flies up in about a second until the whole floor lies
+  between the title, the code to scan and the players along the foot, whatever the screen's shape; 14 s after the
+  last push or punch (7.5 s after someone came in) it comes back down to the title picture, the films and the goal.
+  It can turn round halfway.
+* **The place voted for comes up as it's voted** (1.2 s after, so a few taps in a row don't flick through them),
+  everyone dropping into it: a vote shows what it's for.
+* **The crowd walks in the big screen's own page** (`src/client/playground.ts`, by the engine's `createWarmUp`,
+  taking over the demo's crowd where it stood), 20 steps a second. The room only passes the sticks and punches on
+  to it and a knock-out back to the two phones it's about (`Room.takeRelays`): nothing is stored and no view goes
+  out, so a full lobby at play costs the server a few short messages.
+* **The phone** hears of a knock-out as in a round: a buzz, 打中了 小美！ or 被 Steve 打中了 between stick and fist,
+  the 团子's face dizzy while they're down; the bonk itself only if no big screen can be heard.
+* None of it with reduced motion on the big screen, nor without one: the lobby is then as it was.
+
 ## Asking someone in (叫人来)
 
 A host alone in a lobby had a grey Start and a line saying "one more player needed", with the code to read
@@ -883,15 +953,19 @@ anybody.
 | `src/client/fonts/` | The site's two fonts, subsets copied from `games/been-there` (SIL OFL 1.1, licences beside them). |
 | `src/client/dango.ts`, `ui/Dango.tsx`, `ui/marker.ts`, `ui/Heads.tsx`, `ui/Seats.tsx` | The 团子: the drawing (for the page and for a canvas), over your body in the arena, along the top of a round, round the lobby's table. |
 | `src/client/ui/party.ts`, `ui/Result.tsx`, `src/client/poster.ts`, `ui/PosterSheet.tsx`, `ui/snapshot.ts`, `ui/InviteSheet.tsx`, `ui/Qr.tsx`, `src/client/track.ts` | The winner's ring and its light, the results, the match poster, asking someone in, the QR code, the counter. |
-| `src/client/ui/Ready.tsx`, `ui/Order.tsx`, `ui/Coach.tsx`, `ui/Frames.tsx` | A round's opening count, the crowd's orders and how you did, a first round's tips, the rules in three pictures. |
+| `src/client/ui/Ready.tsx`, `ui/Order.tsx`, `ui/Coach.tsx`, `ui/Frames.tsx` | A round's opening count, the crowd's orders and how you did, a first round's tips, the rules in three little films. |
 | `src/client/ui/chrome.tsx` | Top bar, bilingual title, icon buttons and line icons, the switch, the sheet, the rules. |
 | `src/client/ui/Lobby.tsx`, `Play.tsx`, `Controls.tsx`, `Result.tsx`, `Penalty.tsx`, `Menu.tsx` | The phone's screens. |
 | `src/client/ui/Tv.tsx` | The big screen. |
-| `src/client/ui/Arena.tsx`, `Arena3D.tsx`, `floorArt.ts`, `landmarks.ts`, `ArenaFallback.tsx` | The arena: loaded when needed, the 3D scene (its floor and what lies on it, each place's light, the rules' marks, the Blender set), the stand-in venue drawn in code until the set arrives, and the flat arena without WebGL. |
+| `src/client/playground.ts`, `ui/WarmPad.tsx` | The lobby's warm-up: the crowd on the big screen's page, and the stick and the fist on the phone. |
+| `src/client/ui/Arena.tsx`, `Arena3D.tsx`, `floorArt.ts`, `ArenaFallback.tsx` | The arena: loaded when needed, the 3D scene (its floor and what lies on it, the rules' marks, the light of the hour), and the flat arena without WebGL. |
+| `src/client/daylight.ts`, `ui/night.ts`, `ui/place.ts`, `ui/sky.ts`, `src/client/placeFiles.ts` | The light at each hour of a round, the lamps and what they light, a place's set (its materials, the boats, the wheel, the train), the sky, and fetching the places ahead. |
 | `src/client/ui/market.ts`, `src/client/fireworks.ts`, `src/client/ui/crackers.ts`, `src/client/ui/cinema.ts`, `src/client/ui/effects.ts`, `src/client/ui/shake.ts` | The night market's lights, pools and fireworks (with the fireworks' timing, shared with the sound); its firecrackers (the throw, the ring, the fuse, the bang, the red paper); the camera's opening sweep, the glance at a distraction, the winner's shot, the confetti for the winner and for a tag; the punches' swooshes, the blows' bursts, the dizzy stars, the dust and the bangs' smoke; the camera's shake. |
-| `src/client/people.ts`, `camera.ts`, `renderQuality.ts` | The people (their looks, their clips and how they blend), the camera's framing (`frameFloor`), the frame-rate budget. |
+| `src/client/people.ts`, `camera.ts`, `renderQuality.ts` | The people (their looks, their clips and how they blend), the camera's framing (`frameFloor`, and `frameFloorIn` for a part of the screen), the frame-rate budget. |
 | `tools/people/` | The scripts that sculpt the people and their clothes, draw the prints and pack the clips (`build_people.py`, `sculpt.py`, `prints.py`, `pack.mjs`). |
-| `tools/blender/`, `tools/moves/` | The scripts that build the 3D sets, and the ones that trimmed Quaternius's clips. |
+| `tools/places/` | The four places: a kit of toy shapes (`kit.py`, `things.py`), each place (`seawall.py`, `transit.py`, `courtyard.py`, `market.py`), the light worked out beforehand (`bake.c`, `place.py`), packing (`pack.mjs`), the lobby's pictures (`pictures.mjs`). |
+| `tools/studio/` | The studio the three how-to-play films are drawn in, by the game's own people. |
+| `tools/blender/`, `tools/moves/` | The scripts that trimmed Quaternius's clips, and the one that built the sets the game used until 2026-12-21 (kept, with its files, in `tools/blender/source/`). |
 | `tools/voice/make.py` | The announcer's calls: Kokoro speech, made big, over a stinger, to `art/voice/*.mp3` (model files downloaded beside it, never committed). |
 | `src/client/ui/Sideways.tsx`, `ui/HomeScreen.tsx`, `device.ts` | The turn-sideways screen, the iPhone's full-screen guide and its line in a round, and what kind of phone this is. |
 | `src/client/i18n.ts` | Every word, in Chinese and English (`tests/strings.test.ts` checks both exist, no em dashes, no curly quotes). |
@@ -900,30 +974,31 @@ anybody.
 
 | File | Size | What | Where it comes from | Licence |
 | --- | --- | --- | --- | --- |
-| `thumb-*.webp` | 12 to 17 KB each | The lobby's pictures of the four arenas, 320 x 180 | The seawall's, the transit hall's and the theatre's are **AI-made**: cropped from three panoramas drawn with ChatGPT's image generation (OpenAI), by Codex for PR #5 (the panoramas themselves were dropped on 2026-11-11: the arena doesn't draw them). The night market's (`thumb-market.webp`) is a picture of the game itself, taken in a browser | OpenAI's terms assign the output to the user; no third-party art in it. The market's is ours |
+| `thumb-*.webp` | 25 to 40 KB each | The lobby's pictures of the four places, 520 x 390 | Pictures of the game itself, taken by `tools/places/pictures.mjs` (until 2026-12-21 three of them were AI-made) | ours |
+| `how-*.webp` | 7, 49 and 40 KB | How to play: three little films, 440 x 264, eight drawings side by side (the first is one) | The game's own people, drawn by `tools/studio/` (`node tools/studio/frames.mjs http://127.0.0.1:8790`) | ours |
+| `share.jpg` | 107 KB | What a room's link looks like in a chat, 1200 x 630 (and `site/public/og/hide-in-the-crowd.png`, the game's page's) | A picture of the game itself: `tools/places/pictures.mjs`, `share` | ours |
 | `crowd-toys.glb` | 237 KB | The crowd: a 31-bone skeleton at a toy's proportions and the wardrobe (heads, hair, hats, clothes, shoes, bags, things to hold), meshopt-packed | Sculpted from scratch in code by `tools/people/build_people.py` (Python: numpy, scikit-image, fast-simplification); the skeleton's joints are Quaternius's mannequin's, shortened | ours; the skeleton CC0 1.0 |
 | `crowd-clips.bin` | 84 KB | The sixteen clips everyone moves with (three ways of standing, two walks, a jog, a punch, a fall, a get-up, a recoil, a dance, a nod, a shake of the head, eating, leaning on a rail, a lantern held out), each bone's turns as 16-bit numbers, 15 a second | Quaternius's Universal Animation Library 1 and 2, trimmed by `tools/blender/build_crowd_people.py` and `tools/moves/build_crowd_moves.py` (their files, with the mannequins the game used until 2026-12-21, are in `tools/people/source/`), brought to the toys' proportions by `build_people.py` | CC0 1.0 (public domain) |
 | `crowd-prints.webp` | 20 KB | What's printed on the clothes: sixteen tiles, front and back | Drawn in code by `tools/people/prints.py` | ours |
-| `seawall-dressing.glb` | 390 KB | The seawall's 3D set: cedars, benches, railing, lamps, signs | Made from scratch by `tools/blender/generate_arena_dressing.py` (Blender 5.2), no outside models or textures | ours |
-| `transit-dressing.glb` | 262 KB | The transit hall's 3D set: carriage, canopy, platform edge | The same script | ours |
-| `courtyard-dressing.glb` | 354 KB | The courtyard's 3D set: stage, pavilion, curtains, lanterns | The same script | ours |
+| `seawall.glb.gz` | 280 KB | The seawall: what the section on the places says, its lamps and their glow | Made from scratch in code by `tools/places/` (Python: numpy, scikit-image, and a C program for the light), no outside models or pictures. The letters on the signs are cut from Noto Sans CJK Black and Unbounded | ours; the letters SIL Open Font License 1.1 |
+| `transit.glb.gz` | 151 KB | The transit hall | The same | the same |
+| `courtyard.glb.gz` | 222 KB | The courtyard theatre | The same | the same |
+| `market.glb.gz` | 242 KB | The night market | The same | the same |
+| `*-floor.webp` | 5 to 8 KB each | Each place's floor: the light its lamps throw there, and the soft dark round what stands on it | Worked out by `tools/places/bake.c` | ours |
 | `voice/*.mp3` | 26 to 36 KB each, 530 KB in all | The announcer's seventeen English calls, each with its stinger | **AI-made**: spoken by the open Kokoro speech model (kokoro-v1.0, voice am_onyx), then pitched, echoed and given stingers synthesised by `tools/voice/make.py`; no recordings from any game | Kokoro is Apache 2.0; the calls are ours |
-| `market-dressing.glb` | 100 KB | The night market's 3D set: four stalls and their snacks, string lights, lanterns, tables | The same script (as the `bpy` module, which can't compress meshes: glTF-Transform's meshopt does, through npx) | ours |
 | `fonts/unbounded.woff2`, `fonts/figtree.woff2` | 30 KB, 23 KB | Unbounded and Figtree, Latin subsets | Google Fonts, via `games/been-there` | SIL Open Font License 1.1 |
 
-The floors and what lies on them, the walkways, the spotlight and the sea are drawn by the game's own code. There are no
-sound files: every sound is made in the page (`src/client/sound.ts`). The code libraries (Preact, three.js, qrcode-generator, all MIT) are
+The floors and what lies on them, the walkways, the spotlight, the sky and the sea are drawn by the game's own code. But for
+the announcer, there are no sound files: every sound is made in the page (`src/client/sound.ts`). The code libraries (Preact, three.js, qrcode-generator, all MIT) are
 listed with their licences in `dist/client/hide/licences.txt`, which the build writes and the
 credits page links to.
 
-The thumbnails' original files are in PR #5's branch (with the AI-drawn sheet of people the crowd
-used until 2026-11-12). `tests/arenaAssets.test.ts` holds every file to a budget and checks that each
-one is credited here and on the credits page.
+`tests/arenaAssets.test.ts` holds every file to a budget and checks that each one is credited here and on
+the credits page.
 
-**The 3D sets** are rebuilt with Blender 5.2 or newer from the game's folder:
-`blender --background --python tools/blender/generate_arena_dressing.py` (it writes the three GLBs,
-mesh groups joined per material, meshopt-compressed, and a preview of each under
-`dist/blender-previews/`).
+**The places** are rebuilt from the game's folder (half a minute; what it needs is at the top of the file):
+`python3 tools/places/build_places.py [seawall transit courtyard market] [--quick]`. Then take the lobby's
+pictures again: `node tools/places/pictures.mjs http://127.0.0.1:8790`.
 
 **The people** are rebuilt the same way from Quaternius's two packs (free, CC0; where to get them and
 the command are at the top of `tools/blender/build_crowd_people.py`). The script picks and trims the
@@ -945,8 +1020,8 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   lobby; three.js and the 3D arena (`Arena3D-*.js`, 182 KB gzipped) are a file of their own, fetched
   while the lobby is up with the people's two files (297 KB, 128 KB gzipped), so a round starts at
   once. The stylesheet is 14 KB gzipped.
-* **A round fetches about 0.6 MB of art**: the people (once) and one 3D set (only the arena being
-  played); the floor is drawn on the phone. The lobby's three pictures are 42 KB.
+* **A round needs about 0.6 MB of art**: the people (once) and one place (150 to 280 KB, fetched while
+  everyone's still in the lobby); the floor is drawn on the phone. The lobby's four pictures are 134 KB.
 * **A phone keeps what it has.** The art, the fonts and the split-off scripts are kept for a year
   (`dist/client/_headers`): each address carries a mark of what's in the file (`art()` in `base.ts`, written by
   `scripts/build.mjs`), so a release sends again only what it changed. Until 2026-12-21 every file was asked
@@ -960,7 +1035,11 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   density cap alone never helped a big screen (its density is 1): a 4K television ran at about 17
   frames a second, an ultrawide monitor at 30, at the lowest quality. A step up taken straight back
   within six seconds doubles the wait before the next try (5 up to 80 s), so a screen on the edge
-  settles instead of going up and down with a hitch each time. The big screen asks for the
+  settles instead of going up and down with a hitch each time. A step down that gained nothing is
+  taken back: an iPhone in Low Power Mode, or a laptop saving its battery, gives a page 30 frames a
+  second whatever it draws, and until 2026-12-22 that looked like a slow chip and got the softest
+  picture for good (measured on Steve's computer: 4.6 ms of drawing in every 33). It's drawn at the
+  middle quality now. The big screen asks for the
   computer's stronger graphics chip where it has one (`high-performance`). Each person is one skinned body
   (about 2,600 faces, 23 bones, skinned on the graphics chip) with their hair, bag and eyes in it: one
   draw each, so a whole round is about 36 to 62 draws (it was 101 to 115; the night market, with its
@@ -970,8 +1049,8 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   chip's).
 * **Every shader is built while the round opens** (`warmUp` in `Arena3D.tsx`): the whole scene,
   hidden things included (the bike, the follow spot, the phones, the firecrackers, the confetti), and
-  again when the people arrive; their textures go up too. The 3D set, which comes over the network
-  later, swaps in for the stand-in set once its own shaders are ready (`compileAsync`, at most 3 s). three.js otherwise builds a material's
+  again when the people arrive; their textures go up too. The place's set, if it comes later, is shown once
+  its own shaders are ready (`compileAsync`, at most 3 s). three.js otherwise builds a material's
   shader the first time it draws it, and on Windows and phones that froze the picture for up to half a
   second just as a moment began. Anything made at first use that changes a shader (an instanced
   mesh's colours) is made at the start for the same reason.
@@ -1018,7 +1097,7 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
    on the controls is kept from the browser; a button waiting for its move stays a live target
    (`aria-disabled`, not `disabled`), so a quick second tap lands on it instead of falling through as a
    double tap; Safari's pinch is off during a round.
-4. **The floor fills the screen** and stays under the Blender set, and what lies on it reaches every
+4. **The floor fills the screen** and stays under the place's set, and what lies on it reaches every
    edge in front of the set; the rules' marks are drawn whatever set is up (above).
 5. **Nothing leaves the big screen** at 1920 x 1080 and 1280 x 720 (`tests/e2e/tv.spec.ts`).
 6. **Night colours only**, from the tokens; the gel carries night-coloured text.

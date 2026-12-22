@@ -1,6 +1,6 @@
 import qrcode from "qrcode-generator";
 import { Check, ChevronLeft, CircleAlert, TriangleAlert } from "lucide-preact";
-import type { ComponentChildren, JSX } from "preact";
+import { Component, type ComponentChildren, type ComponentType, type JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { BASE } from "../../base";
 import type { AllergenId, Limits } from "../../engine";
@@ -11,6 +11,25 @@ import { prefs } from "../prefs";
 import { getState, send, update, useApp } from "../store";
 import { AVATAR_GELS } from "./colors";
 import { enter, play } from "../motion";
+
+/**
+ * A piece that isn't drawn again while everything handed to it is the same (and the language): in a list
+ * of restaurants, a vote redraws its own card and not the twenty others.
+ */
+export function kept<P extends object>(Inner: (p: P) => JSX.Element | null): ComponentType<P> {
+  return class Kept extends Component<P> {
+    private lang = getLang();
+    shouldComponentUpdate(next: P) {
+      const now = this.props as Record<string, unknown>;
+      const then = next as Record<string, unknown>;
+      return this.lang !== getLang() || Object.keys({ ...now, ...then }).some((k) => now[k] !== then[k]);
+    }
+    render() {
+      this.lang = getLang();
+      return <Inner {...(this.props as P)} />;
+    }
+  };
+}
 
 export function Btn(p: { kind?: "primary" | "quiet" | "danger"; wide?: boolean; disabled?: boolean; onClick?: JSX.MouseEventHandler<HTMLButtonElement>; children: ComponentChildren; label?: string; pressed?: boolean; class?: string }) {
   return (
@@ -55,7 +74,8 @@ export function MotionScreen({ scene, children }: { scene: string; children: Com
     previous.current = scene;
     // A new screen starts at its top, as on a phone: the diet card's 好了, pressed at its foot, used
     // to leave the lobby scrolled past the people at its top.
-    if (!first && scrollY > 0) scrollTo({ top: 0, behavior: "instant" });
+    // (Asked of the bar, which knows: asking the page where it is would have it laid out twice.)
+    if (!first && document.querySelector(".topbar.scrolled")) scrollTo({ top: 0, behavior: "instant" });
     if (scene === "result") return; // The reveal has its own, single sequence.
     if (document.documentElement.dataset.nav) return; // The whole screen is sliding in already.
     const clean = Array.from(content.current.children)
@@ -102,7 +122,7 @@ export function TopBar({ title, vars = {}, home, back, tools, noBack, right, ste
       el.classList.toggle("scrolled", scrollY > 2);
     };
     const soon = () => { frame ||= requestAnimationFrame(sync); };
-    sync();
+    soon();
     addEventListener("scroll", soon, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
@@ -154,11 +174,20 @@ export function Dock({ children, status, side, reveal }: {
     const el = dock.current;
     const page = el?.closest<HTMLElement>("main");
     if (!el || !page) return;
-    const measure = () => page.style.setProperty("--dock-space", `${el.getBoundingClientRect().height}px`);
-    measure();
-    const observer = new ResizeObserver(measure);
+    // <html> is what scrolls, so its scroll padding is the dock's too. Both are written straight on their own
+    // element: a variable for everyone to inherit had the phone go through the whole page again. The observer
+    // says how tall it is once the page has been laid out anyway, so nothing is laid out just to ask.
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      const space = `${el.offsetHeight}px`;
+      page.style.paddingBottom = `calc(${space} + var(--space-6))`;
+      root.style.scrollPaddingBottom = `calc(${space} + var(--space-4))`;
+    });
     observer.observe(el);
-    return () => { observer.disconnect(); page.style.removeProperty("--dock-space"); };
+    return () => {
+      observer.disconnect();
+      root.style.scrollPaddingBottom = "";
+    };
   }, []);
   return <footer class="dock" ref={dock}>
     <div class="dock-content" data-reveal-move={reveal ? "tail" : undefined}>

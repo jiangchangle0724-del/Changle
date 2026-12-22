@@ -3,20 +3,23 @@ import { summarize, type Entry, type Totals } from "../core/analytics";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import { newId } from "../core/ids";
 import { add, exponentOf, total } from "../core/money";
-import { findRecurring, type Charge, type Recurring, type Rhythm } from "../core/recurring";
+import type { Charge, Recurring } from "../core/recurring";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { netWorth } from "./balances";
 import { budgetsOf } from "./budgets";
 import { MIN_LINES, USUAL_MONTHS, usualAmount, wholeMove } from "./insightBasics";
+import { aheadOf } from "./left";
 import { accounts, BOOK, txns } from "./ledger";
 import { onceFor } from "./once";
 import { overviewData, paceOf } from "./overview";
+import { allKnown, FRESH_DAYS, reachOf, wholeBy } from "./reach";
+import { comingRound, following, type Known } from "./series";
 import { nearTwice, twice, type LinePick } from "./transactions";
 
 const CHANGE_PERCENT = 30, CHANGE_DOLLARS = 50;
-const PRICE_PERCENT = 5, POSTING_DRIFT = 3, MISSED_DAYS = 10, BILL_DAYS = 7, FORECAST_DAY = 7;
-const FIRST_ANNUAL = 2, FIRST_REGULAR = 3, ACTIVE_PERIODS = 1.5;
+const PRICE_PERCENT = 5, MISSED_DAYS = 10, BILL_DAYS = 7, FORECAST_DAY = 7;
+const FIRST_ANNUAL = 2, FIRST_REGULAR = 3;
 const PEAK_MONTHS = 6, PEAK_MULTIPLE = 2, RECAP_WEEKS = 8;
 // Enough to see two annual charges and the date a third would have been expected.
 const LOOKBACK = 26;
@@ -57,8 +60,10 @@ function largest(t: Totals, kindOf: KindOf, income = false): string | null {
 }
 
 /** Compare like calendar days, clipping at the end of a shorter month. Use the unrounded sum
- * for both thresholds. When there is no spending yet, open a month that explains the fall. */
-function changes(entries: Entry[], kindOf: KindOf, currency: string, today: Day, now: Totals, put: Put): void {
+ * for both thresholds. When there is no spending yet, open a month that explains the fall.
+ * `fresh`: every account is known to today. With a statement still to come, more than usual
+ * is more all the same; less is not said. */
+function changes(entries: Entry[], kindOf: KindOf, currency: string, today: Day, now: Totals, fresh: boolean, put: Put): void {
   const month = monthOf(today), first = month + "-01";
   // A missing statement is not a month of zero spending. Require evidence of
   // activity in each month, but a particular category may genuinely be absent.
@@ -76,7 +81,7 @@ function changes(entries: Entry[], kindOf: KindOf, currency: string, today: Day,
     const amount = now.byCategory[category] ?? 0;
     const sum = total(prior.map((p) => p.sums[category] ?? 0));
     const delta = amount * USUAL_MONTHS - sum;
-    if (sum <= 0 || amount < 0 || Math.abs(delta) * 100 < CHANGE_PERCENT * sum ||
+    if (sum <= 0 || amount < 0 || (delta < 0 && !fresh) || Math.abs(delta) * 100 < CHANGE_PERCENT * sum ||
         Math.abs(delta) < USUAL_MONTHS * CHANGE_DOLLARS * 10 ** exponentOf(currency)) continue;
     const reference = prior.reduce((a, b) => (a.sums[category] ?? 0) >= (b.sums[category] ?? 0) ? a : b);
     put({ kind: delta > 0 ? "rise" : "fall", category, now: amount, usual: usualAmount(sum) },
@@ -113,70 +118,23 @@ function recap(entries: Entry[], kindOf: KindOf, currency: string, today: Day, p
     "info", week.spending, { currency, category, month }, from);
 }
 
-function next(day: Day, rhythm: Rhythm): Day {
-  return rhythm === "weekly" || rhythm === "fortnightly" ? addDays(day, rhythm === "weekly" ? 7 : 14)
-    : addMonths(day, rhythm === "monthly" ? 1 : rhythm === "quarterly" ? 3 : 12);
-}
-
-/** findRecurring splits fixed-price groups before it looks for variable bills. The first
- * higher (or lower) charge can therefore be outside the series. Match only an unclaimed
- * payment at the expected time on the same account, never another recognized subscription. */
-function series(charges: Charge[], today: Day): Recurring[] {
-  const found = findRecurring(charges, today);
-  if (!found.length) return found;
-  const claimed = new Set(found.flatMap((r) => r.ids));
-  const spare = new Map<string, Charge[]>();
-  for (const c of charges) if (!claimed.has(c.id)) {
-    const key = fold(c.merchant);
-    if (!spare.has(key)) spare.set(key, []);
-    spare.get(key)!.push(c);
-  }
-  for (const r of found) {
-    const rest = spare.get(fold(r.merchant));
-    if (!rest) continue;
-    for (const c of rest.sort((a, b) => a.posted.localeCompare(b.posted) || a.id.localeCompare(b.id))) {
-      if (claimed.has(c.id) || Math.abs(daysBetween(r.next, c.posted)) > POSTING_DRIFT) continue;
-      claimed.add(c.id);
-      r.ids.push(c.id);
-      r.count++;
-      r.last = c.posted;
-      r.next = next(c.posted, r.rhythm);
-      r.active = daysBetween(r.last, today) <= ACTIVE_PERIODS * daysBetween(r.last, r.next);
-    }
-  }
-  // After enough payments at the new price, both price groups can be recognizable.
-  // Join only consecutive runs with a single plausible predecessor. Concurrent plans
-  // from the same store must keep their own amounts and due dates.
-  const runs = new Map<string, Set<Recurring>>();
-  for (const r of found.sort((a, b) => a.first.localeCompare(b.first))) {
-    const key = r.rhythm + "|" + fold(r.merchant);
-    if (!runs.has(key)) runs.set(key, new Set());
-    const group = runs.get(key)!;
-    const prior = [...group].filter((p) => Math.abs(daysBetween(p.next, r.first)) <= POSTING_DRIFT);
-    if (prior.length === 1) {
-      const previous = prior[0]!;
-      group.delete(previous);
-      r.first = previous.first;
-      r.ids = previous.ids.concat(r.ids);
-      r.count = r.ids.length;
-    }
-    group.add(r);
-  }
-  return [...runs.values()].flatMap((group) => [...group]);
-}
-
 /** Only a paying account can establish what is available before a bill. A card's
- * statement balance describes debt, not the amount available to charge. */
-function schedules(store: Store, today: Day, byAccount: Map<string, Charge[]>, put: Put) {
+ * statement balance describes debt, not the amount available to charge. `seen`: how far each
+ * account is known; what a statement not in yet may hold has not failed to come. */
+function schedules(store: Store, today: Day, byAccount: Map<string, Charge[]>, seen: Known, put: Put) {
   const first = monthOf(today) + "-01", end = addMonths(first, 1);
   const active: Recurring[] = [];
   let paid = 0, upcoming = 0;
   let largestDue: { amount: number; pick: LinePick } | undefined;
-  let holdings: ReturnType<typeof netWorth>["holdings"] | undefined;
+  let holdings: ReturnType<typeof netWorth>["holdings"] | undefined, pays: ReturnType<typeof aheadOf> | undefined;
   for (const [id, charges] of byAccount) {
     const byId = new Map(charges.map((c) => [c.id, c]));
     // One overdue occurrence in the detector's grace period need not cancel the next one.
-    const ordered = series(charges, today).map((r) => ({ r, due: r.next < today ? next(r.next, r.rhythm) : r.next }));
+    const ordered = comingRound(charges, seen(id)).map((r) => {
+      let due = r.next;
+      do if (due < today) due = following(due, r.rhythm); while (due < today && r.next > seen(id));
+      return { r, due };
+    });
     let earlier = 0;
     for (const { r, due } of ordered.sort((a, b) => a.due.localeCompare(b.due))) {
       const { merchant, currency, ids, rhythm } = r;
@@ -185,7 +143,7 @@ function schedules(store: Store, today: Day, byAccount: Map<string, Charge[]>, p
       const amount = -lines.at(-1)!.amount;
       for (const c of lines) if (c.posted >= first) paid = add(paid, -c.amount);
       const missed = addDays(r.next, MISSED_DAYS);
-      if (missed <= today) {
+      if (missed <= seen(id)) {
         if (missed >= first) put({ kind: "stopped", merchant, amount: r.typical, due: r.next }, "notice", r.typical, pick, subject);
         continue;
       }
@@ -208,13 +166,16 @@ function schedules(store: Store, today: Day, byAccount: Map<string, Charge[]>, p
       r.yearly = (r.yearly / r.typical) * expected;
       if (due < today) continue;
       if (due < end && expected > (largestDue?.amount ?? 0)) largestDue = { amount: expected, pick };
-      for (let on = due; on < end; on = next(on, rhythm)) upcoming = add(upcoming, expected);
+      for (let on = due; on < end; on = following(on, rhythm)) upcoming = add(upcoming, expected);
       if (daysBetween(today, due) > BILL_DAYS) continue;
       holdings ??= netWorth(store, today).holdings;
       const holding = holdings.find((h) => h.account.id === id);
       const balance = holding?.today, asOf = balance?.asOf ?? today;
-      if (!holding || holding.account.kind === "credit" || !balance || asOf > today) continue;
-      const available = add(balance.amount, -earlier);
+      if (!holding || holding.account.kind === "credit" || !balance || asOf > today || daysBetween(asOf, today) > BILL_DAYS) continue;
+      // (pay that comes in before it is there to pay it with)
+      pays ??= aheadOf(store, today, addDays(today, BILL_DAYS));
+      const pay = total(pays.flatMap((a) => a.items).filter((d) => d.kind === "pay" && d.account === id && d.day <= due).map((d) => d.amount));
+      const available = total([balance.amount, pay, -earlier]);
       if (expected > available) put({ kind: "bill", merchant, amount: expected, due, account: holding.account.name,
         asOf, balance: balance.amount, available }, "warn", expected, pick, subject);
       earlier = add(earlier, expected);
@@ -308,6 +269,7 @@ function findAll(store: Store, today: Day): Insight[] {
   const day = daysBetween(first, today) + 1, daysLeft = daysBetween(today, addMonths(first, 1)) - 1;
   const budgets = day >= FORECAST_DAY ? budgetsOf(store) : [];
   const found: Insight[] = [];
+  const reach = reachOf(store, today), seen: Known = (account) => reach.get(account)?.seen ?? today;
   for (const [currency, { entries, byAccount, current, peaks }] of eligible) {
     const put: Put = (finding, severity, amount, pick, subject = "") => {
       const id = JSON.stringify([finding.kind, currency, subject, month]);
@@ -318,9 +280,12 @@ function findAll(store: Store, today: Day): Insight[] {
     const pick: LinePick = { currency, month, category: largest(now, kindOf, income), ...(income && { kind: "income" }) };
     if (now.net !== 0) put({ kind: now.net < 0 ? "over" : "under", by: Math.abs(now.net) },
       now.net < 0 ? "notice" : "info", Math.abs(now.net), pick);
-    changes(entries, kindOf, currency, today, now, put);
+    // statements come in late, each on a day of its own: a month is only set against others when it is known as they
+    // are, last month to its end, and this one to today for what is less than usual, or is carried on to its end
+    const known = allKnown(reach, today, currency), fresh = daysBetween(known, today) <= FRESH_DAYS;
+    if (wholeBy(monthOf(addDays(first, -1)), known)) changes(entries, kindOf, currency, today, now, fresh, put);
     unusual(peaks, month, put);
-    recap(entries, kindOf, currency, today, put);
+    if (fresh) recap(entries, kindOf, currency, today, put);
 
     const copies = exact.filter((c) => current.has(c.txn.id) && current.has(c.keeps));
     const similar = near.filter((c) => current.has(c.txn.id) && current.has(c.keeps.id));
@@ -335,8 +300,8 @@ function findAll(store: Store, today: Day): Insight[] {
         });
     }
 
-    const { paid, upcoming, largestDue } = schedules(store, today, byAccount, put);
-    if (day >= FORECAST_DAY) {
+    const { paid, upcoming, largestDue } = schedules(store, today, byAccount, seen, put);
+    if (day >= FORECAST_DAY && fresh) {
       const pace = paceOf(entries, kindOf, currency, first, today);
       // Today's spending already includes bills paid. Extrapolate only the remaining
       // day-to-day pace; add each future bill once, on its scheduled day.

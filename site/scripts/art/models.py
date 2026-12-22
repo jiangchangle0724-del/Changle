@@ -196,6 +196,7 @@ def limbo():
     g = dumpling((0, 0, 0), 0.86, arms="cheer", mood="squeeze"); g.rotation_euler = (math.radians(-54), 0, 0); g.location = (0.0, -0.62, 0.06)
 
 def hand_glove(cuff="mint", fold=()):
+    """a white glove; `fold`: 0 little finger, 1 ring, 2 middle, 3 index, 4 thumb"""
     w = mat("glove", "#fffdfa", rough=0.35, coat=0.55, sss=0.25)
     F = [(-0.30, 0.50, -9), (-0.10, 0.62, -2), (0.11, 0.58, 4), (0.30, 0.43, 12)]
     def f(X, Y, Z):
@@ -204,6 +205,7 @@ def hand_glove(cuff="mint", fold=()):
             r = 0.112 if i else 0.105; s = math.sin(math.radians(a)); c = math.cos(math.radians(a))
             if i in fold: d = smin(d, sd_cap(X, Y, Z, (x, -0.02, 0.86), (x, -0.20, 0.88), r), 0.05)
             else: d = smin(d, sd_cap(X, Y, Z, (x, 0, 0.82), (x + s * L, -0.02, 0.86 + c * L), r, r * 0.95), 0.055)
+        if 4 in fold: return smin(d, sd_cap(X, Y, Z, (0.33, -0.08, 0.52), (0.04, -0.24, 0.72), 0.12, 0.105), 0.05)  # the thumb over the palm
         return smin(d, sd_cap(X, Y, Z, (0.28, -0.02, 0.52), (0.64, -0.10, 0.86), 0.12, 0.108), 0.08)
     with Collect() as c:
         sdf_mesh(f, (-0.7, -0.45, 0.1), (0.95, 0.4, 1.75), 130, w)
@@ -241,20 +243,60 @@ def dice():
     for i in range(9): a = i * 2.4; ball(0.115 + 0.03 * (i % 3), (0.40 + 0.17 * math.cos(a) * (i > 0), 0.42 + 0.17 * math.sin(a) * (i > 0), 0.83 + 0.03 * (i % 2)), m=foam, seg=24)
     die((-0.42, -0.02, 0.33), (0, 0, 24), 0.66); die((0.30, -0.42, 0.31), (0, 0, -17), 0.60).rotation_euler = (math.radians(90), 0, math.radians(-17))
 
+def turning(name, color, **kw):
+    """木头人蹦迪: a colour on its way to wood. Where a point stands says which: wood below a slanting, ragged front, the
+    toy's own colour above it, and a line of embers between (the game's own moment, src/party/freeze/club/wood.ts)."""
+    m = mat(name, color, **kw); t = m.node_tree; N, L = t.nodes, t.links; b = N["Principled BSDF"]
+    def n(kind, inputs=(), **attrs):
+        x = N.new(kind)
+        for k, v in attrs.items(): setattr(x, k, v)
+        for k, v in dict(inputs).items():
+            if hasattr(v, "is_output"): L.new(v, x.inputs[k])
+            else: x.inputs[k].default_value = v
+        return x
+    def math_(op, a, c=0.0, d=None): return n("ShaderNodeMath", {0: a, 1: c} if d is None else {0: a, 1: c, 2: d}, operation=op).outputs[0]
+    at = n("ShaderNodeNewGeometry").outputs["Position"]; xyz = n("ShaderNodeSeparateXYZ", {0: at}).outputs
+    rag = n("ShaderNodeTexNoise", {"Vector": at, "Scale": 3.4, "Detail": 3.0}).outputs[0]
+    # above 0: still its own colour
+    front = math_("ADD", math_("ADD", math_("MULTIPLY", xyz[0], 0.72), math_("MULTIPLY", xyz[2], 0.70)), math_("ADD", math_("MULTIPLY", rag, 0.42), -0.72))
+    own = n("ShaderNodeMapRange", {0: front, 1: -0.012, 2: 0.012}).outputs[0]
+    ember = math_("POWER", 2.718, math_("MULTIPLY", math_("MULTIPLY", front, front), -900.0))
+    # the grain: rings round a heart behind it, bent a little, and fibres running up
+    bend = n("ShaderNodeTexNoise", {"Vector": n("ShaderNodeVectorMath", {0: at, 1: (1.3, 1.3, 0.55)}, operation="MULTIPLY").outputs[0], "Scale": 1.5, "Detail": 2.0}).outputs[0]
+    rx, ry = math_("ADD", xyz[0], -0.10), math_("ADD", xyz[1], -0.95)
+    ring = math_("FRACT", math_("ADD", math_("MULTIPLY", math_("SQRT", math_("ADD", math_("MULTIPLY", rx, rx), math_("MULTIPLY", ry, ry))), 8.6), math_("ADD", math_("MULTIPLY", bend, 2.6), math_("MULTIPLY", xyz[2], 0.75))))
+    late = n("ShaderNodeMapRange", {0: ring, 1: 0.30, 2: 0.93}, interpolation_type="SMOOTHSTEP").outputs[0]
+    fibre = n("ShaderNodeTexNoise", {"Vector": n("ShaderNodeVectorMath", {0: at, 1: (26.0, 26.0, 1.6)}, operation="MULTIPLY").outputs[0], "Scale": 1.0, "Detail": 2.0}).outputs[0]
+    dark = math_("ADD", math_("MULTIPLY", late, 0.98), math_("MULTIPLY", math_("ADD", fibre, -0.45), 1.3))
+    wood = n("ShaderNodeMix", {"Factor": dark}, data_type="RGBA", clamp_factor=True)
+    wood_c = next(o for o in wood.outputs if o.type == "RGBA")
+    for k, v in (("A", (0.74, 0.37, 0.125, 1)), ("B", (0.20, 0.062, 0.015, 1))): next(i for i in wood.inputs if i.name == k and i.type == "RGBA").default_value = v
+    base = n("ShaderNodeMix", {"Factor": own}, data_type="RGBA")
+    L.new(wood_c, next(i for i in base.inputs if i.name == "A" and i.type == "RGBA")); next(i for i in base.inputs if i.name == "B" and i.type == "RGBA").default_value = srgb(color)
+    L.new(next(o for o in base.outputs if o.type == "RGBA"), b.inputs["Base Color"])
+    def by(key, woody):
+        was = b.inputs[key].default_value
+        L.new(n("ShaderNodeMapRange", {0: own, 3: woody, 4: was}).outputs[0], b.inputs[key])
+    by("Roughness", 0.46); by("Coat Weight", 0.28); by("Subsurface Weight", 0.0); by("Metallic", 0.0)
+    L.new(n("ShaderNodeBump", {"Strength": 0.35, "Distance": 0.02, "Height": math_("MULTIPLY", math_("SUBTRACT", 1.0, own), math_("MULTIPLY", dark, -1.0))}).outputs[0], b.inputs["Normal"])
+    b.inputs["Emission Color"].default_value = (1.0, 0.15, 0.008, 1); L.new(math_("MULTIPLY", ember, 4.2), b.inputs["Emission Strength"])
+    return m
+
 def freeze():
+    """a 团子 in the middle of its best move, half turned to wood already; a mirror ball on its head"""
     import random as R; R.seed(4)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.60, location=(0, 0, 0.80), segments=30, ring_count=18); o = bpy.context.object
+    skin = turning("skin", "#35bdff", rough=0.34, coat=0.6, sss=0.16)
+    box((1.18, 1.04, 1.12), (0, 0, 0.60), r=0.36, m=skin, seg=14)
+    face(0, -0.50, 0.62, 1.0, mood="happy")
+    for a in ([(0.55, 0, 0.66), (0.84, -0.02, 0.86), (0.90, -0.02, 1.20)], [(-0.55, 0, 0.62), (-0.86, -0.04, 0.60), (-1.00, -0.06, 0.84)]): tube(a, 0.088, skin, bez=True)
+    for sx in (-1, 1): ball(0.155, (sx * 0.26, -0.10, 0.07), (1, 1.25, 0.6), skin)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.31, location=(0.03, 0.02, 1.40), segments=22, ring_count=13, rotation=(0.1, -0.12, 0)); o = bpy.context.object
     for p in o.data.polygons: p.use_smooth = False
-    mirror = [mat("mir%d" % i, c, rough=0.16, metal=0.55, coat=0.9, sss=0, emit=e) for i, (c, e) in enumerate([("#cfe4ff", 0.05), ("#6cc9ff", 0.22), ("#ffffff", 0.18), ("#9c8cff", 0.18), ("#ff9ed8", 0.25)])]
-    for mm in mirror: o.data.materials.append(mm)
+    for i, (c, e) in enumerate([("#cfe4ff", 0.05), ("#6cc9ff", 0.22), ("#ffffff", 0.18), ("#9c8cff", 0.18), ("#ff9ed8", 0.25)]): o.data.materials.append(mat("mir%d" % i, c, rough=0.14, metal=0.6, coat=0.9, sss=0, emit=e))
     for p in o.data.polygons: p.material_index = R.choice([0, 0, 1, 2, 2, 3, 4])
     s = o.modifiers.new("s", "EDGE_SPLIT"); s.split_angle = 0
-    e = o.modifiers.new("e", "SOLIDIFY"); e.thickness = 0.03
-    ball(0.572, (0, 0, 0.80), m=mat("core", "#3a4a86", rough=0.5, metal=0.4))
-    cyl(0.10, 0.10, (0, 0, 1.43), b=0.02, m=mat("capm", "#e6e6ff", rough=0.15, metal=0.9, coat=0.4, sss=0)); torus(0.055, 0.018, (0, 0, 1.52), (90, 0, 0), mat("capm2", "#e6e6ff", rough=0.15, metal=0.9))
-    ice = mat("ice", "#8fdcff", rough=0.08, coat=1, sss=0.25, trans=0.25, ior=1.31, emit=0.10)
-    for a, r, h, t in ((200, 0.66, 0.62, 16), (238, 0.72, 0.42, 22), (278, 0.70, 0.55, 14), (318, 0.70, 0.40, 20), (352, 0.66, 0.60, 16), (165, 0.70, 0.36, 22), (30, 0.66, 0.44, 18), (128, 0.68, 0.52, 16)):
-        x, y = r * math.cos(math.radians(a)), r * math.sin(math.radians(a)); bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.15, radius2=0.02, depth=h, location=(x, y, h / 2 - 0.02), rotation=(0, math.radians(t), math.radians(a))); k = bpy.context.object; bevel(k, 0.012, 2); give(k, ice)
+    e = o.modifiers.new("e", "SOLIDIFY"); e.thickness = 0.02
+    ball(0.295, (0.03, 0.02, 1.40), m=mat("core", "#3a4a86", rough=0.5, metal=0.4))
 
 def wheel():
     cols = ["pink", "coral", "amber", "lemon", "lime", "jade", "cyan", "blue", "violet", "orchid"]; n = len(cols); R = 0.78

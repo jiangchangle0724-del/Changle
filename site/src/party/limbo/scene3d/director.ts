@@ -9,6 +9,8 @@ import * as THREE from "three";
 
 const RAD = Math.PI / 180;
 export const FOV = 28;
+/** How far the camera goes round for a degree of the phone's tipping. */
+const TIP = 0.62;
 
 /** The part of the canvas nothing covers: its middle and its size, in canvas pixels. */
 export type View = { x: number; y: number; w: number; h: number };
@@ -47,9 +49,15 @@ export type Director = {
   /** A finger dragging the picture round (degrees), and letting go of it (degrees a second). */
   drag(deg: number): void;
   release(speed: number): void;
+  /** The phone tipped to one side in somebody's hand (degrees, its right side up is more): the camera leans round with it. */
+  tip(deg: number): void;
   /** A jolt (0 to 1). */
   jolt(k: number): void;
   step(t: number, dt: number): void;
+  /** For a picture taken from somewhere else: the camera held still now, and put back where it was (and how it was moving) by calling what this gives. */
+  keep(): () => void;
+  /** A spot on the water: `u` of the way from the middle of the free part of the screen to its side (-1 left, 1 right), `deep` metres behind what the shot is about. */
+  spot(u: number, deep: number): { x: number; z: number };
   /** The horizon's height on the canvas, pixels from its top; and which way the camera looks (degrees). */
   horizon(): number;
   yaw(): number;
@@ -75,13 +83,15 @@ export function makeDirector(reduced: boolean): Director {
   let turn = 0;
   let spin = 0;
   let held = false;
+  let tipTo = 0;
+  let tipNow = 0;
   let trauma = 0;
   let horizonY = 0;
   const look = new THREE.Vector3();
   const tanV = Math.tan((FOV * RAD) / 2);
 
   const place = (t: number) => {
-    const yaw = (p.yaw.v + turn + (reduced ? 0 : Math.sin(t * 0.32) * driftNow)) * RAD;
+    const yaw = (p.yaw.v + turn + tipNow + (reduced ? 0 : Math.sin(t * 0.32) * driftNow)) * RAD;
     const w = Math.max(40, vw.v);
     const h = Math.max(40, vh.v);
     const eye = Math.max(0.12, p.eye.v);
@@ -146,6 +156,9 @@ export function makeDirector(reduced: boolean): Director {
       held = false;
       spin = Math.max(-240, Math.min(240, speed));
     },
+    tip(deg) {
+      tipTo = reduced ? 0 : deg * TIP;
+    },
     jolt(k) {
       if (!reduced) trauma = Math.max(trauma, k);
     },
@@ -153,6 +166,7 @@ export function makeDirector(reduced: boolean): Director {
       for (const q of all) glide(q, ease, dt);
       for (const q of [vx, vy, vw, vh]) glide(q, 0.4, dt);
       driftNow += (drift - driftNow) * Math.min(1, dt * 1.5);
+      tipNow += (tipTo - tipNow) * (1 - Math.exp(-9 * dt));
       if (!held) {
         // let go: it runs on a little, then comes back to the shot
         turn += spin * dt;
@@ -162,7 +176,28 @@ export function makeDirector(reduced: boolean): Director {
       trauma = Math.max(0, trauma - dt * 1.5);
       place(t);
     },
+    keep() {
+      const springs = [...all, vx, vy, vw, vh];
+      const was = springs.map((q) => ({ ...q }));
+      const rest = { W, H, view, ease, drift, driftNow, turn, spin, held, tipNow, trauma };
+      driftNow = turn = spin = tipNow = trauma = 0;
+      return () => {
+        springs.forEach((q, i) => Object.assign(q, was[i]));
+        ({ W, H, view, ease, drift, driftNow, turn, spin, held, tipNow, trauma } = rest);
+        camera.aspect = W / H;
+        camera.updateProjectionMatrix();
+      };
+    },
+    spot(u, deep) {
+      // (from where the camera is going, not where it is)
+      const yaw = p.yaw.to * RAD;
+      const eye = Math.max(0.12, p.eye.to);
+      const scale = Math.max(8, Math.min(vw.to / (2 * p.wide.to), ((p.foot.to - p.sky.to) * vh.to) / eye));
+      const dist = H / (2 * tanV * scale);
+      const across = (u * (vw.to / 2) * (dist + deep)) / (scale * dist);
+      return { x: p.x.to + Math.cos(yaw) * across - Math.sin(yaw) * deep, z: p.z.to - Math.sin(yaw) * across - Math.cos(yaw) * deep };
+    },
     horizon: () => horizonY,
-    yaw: () => p.yaw.v + turn,
+    yaw: () => p.yaw.v + turn + tipNow,
   };
 }

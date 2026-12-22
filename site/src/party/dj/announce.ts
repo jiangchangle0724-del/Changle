@@ -20,8 +20,10 @@ import type { Speaker } from "./speaker/speaker";
  * one its player sings (唱歌模式, Dec 2) calls them up, as a KTV host would, and the speaker's own
  * pick when the 歌单 ran out (Dec 2) says so.
  */
-export function announceText(name: string, zh: boolean, gift: { to?: string; bday?: true; sing?: true; auto?: true } = {}): string {
-  const { to, bday, sing, auto } = gift;
+export function announceText(name: string, zh: boolean, gift: { to?: string; bday?: true; sing?: true; auto?: true; plan?: true } = {}): string {
+  const { to, bday, sing, auto, plan } = gift;
+  // (DJ 配歌: one of the DJ's list for tonight)
+  if (plan) return zh ? "下面这首，DJ 给今晚配的" : "Next up, from the DJ's list for tonight";
   // (歌单空了自动续歌: the speaker's own pick)
   if (auto) return zh ? "下面这首，DJ 猜你们会喜欢" : "Next up, one the DJ thinks you'll like";
   if (zh) return `${sing ? `下面有请 ${name} 演唱` : `下面这首来自 ${name}`}${bday ? (to ? `，祝 ${to} 生日快乐` : "，一首生日歌") : to ? `，点给 ${to}` : ""}`;
@@ -59,11 +61,52 @@ export function primeVoice() {
   }
 }
 
+/** Said over the music, which dips under it. */
+function speakOver(text: string, voice: SpeechSynthesisVoice, speaker: Speaker | null) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice;
+  u.lang = voice.lang;
+  let back = 0;
+  const done = () => {
+    window.clearTimeout(back);
+    speaker?.duck(false);
+  };
+  u.onstart = () => speaker?.duck(true);
+  u.onend = done;
+  u.onerror = done;
+  // (a voice that never says it's done: the music comes back anyway)
+  back = window.setTimeout(done, 8000);
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+/** How long after the DJ's line for a list (below) its first song comes in with no words of its own. */
+const LINE_MS = 12_000;
+/** A list this old had its line on another screen, or before this one opened. */
+const LINE_LATE_MS = 4000;
+
+/** DJ 配歌: what the DJ says as someone's list for tonight starts (Dec 22), out loud, once; PlanCard.tsx shows it. `at`: the server's clock now. */
+export function usePlanLine(v: DjView, speaker: Speaker | null, zh: boolean, on: boolean, at: () => number): { current: number } {
+  const said = useRef(-Infinity);
+  const p = v.plan;
+  useEffect(() => {
+    const line = p?.say && (zh ? p.say.zh : p.say.en);
+    if (!on || !p || !line || at() - p.at > LINE_LATE_MS) return;
+    said.current = performance.now();
+    const voice = voiceSafe() ? voiceFor(zh) : null;
+    if (import.meta.env.DEV) ((window as unknown as { __said?: unknown[] }).__said ??= []).push({ text: line, voice: voice?.name ?? null, at: Date.now() });
+    if (voice) speakOver(line, voice, speaker);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, p?.at]);
+  return said;
+}
+
 /**
  * The screen says who the song coming in is from, as the countdown into it starts (where its voice
- * can: above), and shows it: what to show now, numbered so the same words again show again.
+ * can: above), and shows it: what to show now, numbered so the same words again show again. `line`:
+ * when the DJ last said something about a list (usePlanLine).
  */
-export function useAnnounce(v: DjView, speaker: Speaker | null, nameOf: (pid: string) => string, zh: boolean, on: boolean): { text: string; n: number } | null {
+export function useAnnounce(v: DjView, speaker: Speaker | null, nameOf: (pid: string) => string, zh: boolean, on: boolean, line?: { current: number }): { text: string; n: number } | null {
   const said = useRef(new Set<string>());
   const [shown, setShown] = useState<{ text: string; n: number } | null>(null);
   const d = v.deck;
@@ -74,26 +117,13 @@ export function useAnnounce(v: DjView, speaker: Speaker | null, nameOf: (pid: st
   useEffect(() => {
     if (!on || !into || !up || said.current.has(up.id)) return;
     said.current.add(up.id);
+    // (a list's first song: the DJ is talking about it already)
+    if (up.plan && line && performance.now() - line.current < LINE_MS) return;
     const text = announceText(nameOf(up.by), zh, up);
     setShown((x) => ({ text, n: (x?.n ?? 0) + 1 }));
     const voice = voiceSafe() ? voiceFor(zh) : null;
     if (import.meta.env.DEV) ((window as unknown as { __said?: unknown[] }).__said ??= []).push({ text, voice: voice?.name ?? null, at: Date.now() });
-    if (!voice) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = voice;
-    u.lang = voice.lang;
-    let back = 0;
-    const done = () => {
-      window.clearTimeout(back);
-      speaker?.duck(false);
-    };
-    u.onstart = () => speaker?.duck(true);
-    u.onend = done;
-    u.onerror = done;
-    // (a voice that never says it's done: the music comes back anyway)
-    back = window.setTimeout(done, 8000);
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    if (voice) speakOver(text, voice, speaker);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, into, id]);
   // shown for a few seconds

@@ -244,6 +244,46 @@ html[data-turned="cw"] .ui-game-menu {
     opacity: 0.45;
   }
 }
+/* a word in colour (a new bar, a pass, a miss) and the lights go down behind it, the sun to an ember:
+   lime or coral on an orange sun is hard to tell from across a room, for some eyes from anywhere */
+.lbs-dusk {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--sky-top) 46%, var(--night));
+}
+.lbs-sun::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--sky-mid) 72%, var(--stop)), color-mix(in oklab, var(--sky-low) 52%, var(--sky-top)));
+}
+.lbs-dusk,
+.lbs-sun::after {
+  opacity: 0;
+}
+.lbs-dusk,
+.lbs-sun::after,
+.lbs-haze {
+  transition: opacity 0.3s var(--ease-out);
+}
+.lbs-back.is-gel .lbs-dusk {
+  opacity: 0.56;
+}
+.lbs-back.is-gel .lbs-sun::after {
+  opacity: 0.8;
+}
+/* (a miss: further down still) */
+.lbs-back.is-stop .lbs-dusk {
+  opacity: 0.76;
+}
+.lbs-back.is-stop .lbs-sun::after {
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--sky-mid) 58%, var(--sky-top)), color-mix(in oklab, var(--stop) 30%, var(--sky-top)));
+  opacity: 0.96;
+}
+.lbs-back.is-stop .lbs-haze {
+  opacity: 0.4;
+}
 /* the last bars: a green light standing over the sea */
 .lbs-aurora {
   position: absolute;
@@ -348,6 +388,7 @@ html[data-turned="cw"] .ui-game-menu {
   line-height: 1;
   text-align: center;
   white-space: nowrap;
+  transition: color 0.16s linear;
   /* (white on a low sun: a breath of night behind it) */
   filter: drop-shadow(0 2px 14px color-mix(in oklab, var(--sky-top) 62%, transparent));
 }
@@ -413,6 +454,30 @@ html[data-turned="cw"] .ui-game-menu {
   }
 }
 
+/* ---------- from one replay to the next: the bar's stripes go by ---------- */
+/* (replay.ts changes the picture as they cover it, halfway: WIPE_MS) */
+.lbs-wipe {
+  position: absolute;
+  inset: -12% 0;
+  background: repeating-linear-gradient(-45deg, var(--gel) 0 34px, color-mix(in oklab, var(--gel) 58%, var(--night)) 34px 68px);
+  transform: translateY(-104%);
+  animation: lbs-wipe 0.66s linear both;
+}
+@keyframes lbs-wipe {
+  from {
+    transform: translateY(-104%);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.5, 1);
+  }
+  44%,
+  56% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.7, 1);
+  }
+  to {
+    transform: translateY(104%);
+  }
+}
+
 /* ---------- the canvas, over the word ---------- */
 .lbs-scene {
   position: absolute;
@@ -472,14 +537,9 @@ html[data-turned="cw"] .ui-game-menu {
   overflow: visible;
   text-shadow: 0 1px 10px color-mix(in oklab, var(--night) 70%, transparent);
 }
-/* tonight's people: faces only (everyone is on the stage with their name) */
+/* tonight's people: faces only, each in the colour of their shirt on the stage (the name of whoever is up is the giant word) */
 .is-bleed .game-roster {
-  justify-content: safe center;
-  gap: var(--space-1);
   margin-bottom: 0;
-}
-.is-bleed .game-roster .ui-roster-info {
-  position: relative;
 }
 .is-bleed .game-roster .ui-roster-name {
   position: absolute;
@@ -488,9 +548,6 @@ html[data-turned="cw"] .ui-game-menu {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-.is-bleed .game-roster .ui-roster-face {
-  background: color-mix(in oklab, var(--night) 62%, transparent);
 }
 .is-bleed:has(.lb:not([data-phase="ready"], [data-phase="count"])) .game-roster {
   display: none;
@@ -503,7 +560,7 @@ html[data-turned="cw"] .ui-game-menu {
   opacity: 0;
   pointer-events: none;
 }
-.is-bleed .game-actions {
+.is-bleed .game-foot {
   background: none;
 }
 
@@ -579,7 +636,7 @@ html[data-turned="cw"] .ui-game-menu {
     transform: translateY(8px);
   }
 }
-.lb-how svg {
+:is(.lb-how, .lb-mode) svg:not(.lucide) {
   width: 44px;
   height: 44px;
   fill: none;
@@ -588,19 +645,19 @@ html[data-turned="cw"] .ui-game-menu {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.lb-how svg .is-solid,
-.lb-how svg .is-dot {
+:is(.lb-how, .lb-mode) svg .is-solid,
+:is(.lb-how, .lb-mode) svg .is-dot {
   fill: currentColor;
   stroke: none;
 }
-.lb-how svg .is-lit {
+:is(.lb-how, .lb-mode) svg .is-lit {
   stroke: var(--gel);
 }
-.lb-how svg rect.is-lit {
+:is(.lb-how, .lb-mode) svg rect.is-lit {
   fill: var(--gel);
   stroke: none;
 }
-.lb-how svg .is-thin {
+:is(.lb-how, .lb-mode) svg .is-thin {
   stroke-width: 2;
   opacity: 0.6;
 }
@@ -617,49 +674,71 @@ html[data-turned="cw"] .ui-game-menu {
   transform: rotate(45deg);
 }
 
-/* the ways to play: one row, from edge to edge, that a finger slides */
-.lb-modes {
-  position: relative;
-  display: flex;
-  gap: var(--space-2);
-  align-self: stretch;
-  margin-inline: calc(-1 * var(--gutter));
-  padding: var(--space-1) var(--gutter);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  mask-image: linear-gradient(90deg, transparent, black var(--gutter), black calc(100% - var(--gutter)), transparent);
+/* the way to play: one line over the button, as in every game (GameShell.css), and the others in a sheet */
+.lb-set {
+  max-width: 480px;
 }
-.lb-modes::-webkit-scrollbar {
-  display: none;
+.lb-set b {
+  font-weight: 800;
+}
+.lb-modes {
+  display: grid;
+  gap: var(--space-2);
 }
 .lb-mode {
-  flex: none;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-4);
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-4);
   border: 0;
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--color-raised) 82%, transparent);
+  border-radius: var(--r-field);
+  background: var(--color-raised);
   color: var(--color-text);
-  font: 700 var(--text-md) / 1 var(--font-text);
-  white-space: nowrap;
+  text-align: start;
   transition:
     transform var(--dur-exit) var(--ease-out),
-    background-color var(--dur-enter),
-    color var(--dur-enter);
+    background-color var(--dur-exit),
+    color var(--dur-exit);
+}
+.lb-mode svg {
+  flex: none;
+}
+.lb-mode > span {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lb-mode b {
+  font: 800 var(--text-lg) / 1.2 var(--font-display);
+}
+.lb-mode small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
 }
 .lb-mode:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: scale(0.98);
 }
 .lb-mode[aria-pressed="true"] {
   background: var(--gel);
   color: var(--on-gel);
 }
+.lb-mode[aria-pressed="true"] small {
+  color: inherit;
+}
+/* (the lit line of the drawing would be lime on lime) */
+.lb-mode[aria-pressed="true"] svg .is-lit {
+  stroke: currentColor;
+}
+.lb-mode[aria-pressed="true"] svg rect.is-lit {
+  fill: currentColor;
+}
 .lb-mode:disabled {
-  opacity: 0.4;
+  opacity: 0.5;
 }
 .lb-note {
   max-width: 34ch;
@@ -887,6 +966,58 @@ html[data-turned="cw"] .ui-game-menu {
   color: var(--night);
 }
 
+/* the end's two buttons: the poster as wide as its words, again the rest */
+.lb-ends {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.lb-ends > * {
+  flex: 1;
+  min-width: 0;
+}
+:is(.lb-ends, .game-actions) > .lb-keep {
+  flex: none;
+}
+/* the poster in its sheet: its own shape while it's drawn, and small enough to be seen whole */
+.lb-poster {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+.lb-poster-frame {
+  display: grid;
+  place-items: center;
+  width: min(100%, 41dvh);
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: var(--color-raised);
+  color: var(--color-text-2);
+}
+.lb-poster img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+  animation: lb-develop 0.7s var(--ease-out) both;
+}
+.lb-poster .hint {
+  margin: 0;
+}
+.lb-poster .is-loud {
+  color: var(--color-text);
+  font-weight: 700;
+}
+@keyframes lb-develop {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+
 /* a real bar: who made it */
 .lb-people {
   align-self: stretch;
@@ -958,7 +1089,8 @@ html[data-turned="cw"] .ui-game-menu {
 @media (prefers-reduced-motion: reduce) {
   .lb-how li,
   .lb-board li,
-  .lb-record {
+  .lb-record,
+  .lb-poster img {
     animation: none;
   }
   .lb-cue-arrow {

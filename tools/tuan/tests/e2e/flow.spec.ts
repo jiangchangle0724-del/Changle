@@ -567,7 +567,7 @@ test("a group buy that has closed, one that isn't public yet, and addresses that
   const res = await page.goto("/tuan/");
   expect(res?.headers()["x-robots-tag"]).toBeUndefined();
   await expect(page.locator(".hero h1")).toHaveText("大温小店的好东西");
-  await expect(page.getByRole("link", { name: "商家入口：我的团" })).toHaveAttribute("href", "/tuan/my");
+  await expect(page.getByRole("link", { name: "商家入口" })).toHaveAttribute("href", "/tuan/my");
   // every other page stays out of search engines
   expect((await page.goto(url))?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
 });
@@ -625,7 +625,7 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
   await search.fill(farmName);
   await expect(titles).toHaveText([`菜园的团 ${w}`]);
   // (just opened: 新店 beside its name)
-  await expect(page.locator(".stores .store-name")).toHaveText([`${farmName}新店`]);
+  await expect(page.locator(".stores .store-name")).toHaveText([`${farmName} 新店`]);
   await expect(page.locator(".stores .store-when")).toHaveText("自家种的菜，周六自提。");
   await expect(page.locator(".stores .store-kind")).toHaveText("农场");
   await search.fill(`没有这个 ${w}`);
@@ -1096,8 +1096,8 @@ test("商家发券: the merchant sends its buyers a coupon from home; the buyer 
 
   // the merchant: who gets it (with how many), the coupon, its line, the ticket as buyers will see it; sent
   const merchant = await phone(browser, { session: SESSION.leader });
-  await merchant.goto("/tuan/my");
-  await merchant.getByRole("button", { name: "给顾客发券" }).first().click();
+  await merchant.goto("/tuan/my/shop");
+  await merchant.getByRole("button", { name: "给顾客发券" }).click();
   const sheet = merchant.locator(".sheet");
   await expect(sheet.locator(".choice", { hasText: "所有买过的顾客" })).toContainText("1 位");
   await sheet.locator('input[name="gift-off"]').fill("5");
@@ -1263,8 +1263,8 @@ test("邀请有礼: the merchant thanks buyers who bring new friends; the order'
   await expect(ticket.locator(".coupon-note")).toHaveText("谢谢你邀请朋友来下单");
 
   // the merchant's coupon sheet counts it apart
-  await merchant.goto("/tuan/my");
-  await merchant.getByRole("button", { name: "给顾客发券" }).first().click();
+  await merchant.goto("/tuan/my/shop");
+  await merchant.getByRole("button", { name: "给顾客发券" }).click();
   await expect(merchant.locator(".sheet")).toContainText("邀请有礼：送出 1 张，用了 0 张");
 });
 
@@ -1319,7 +1319,8 @@ test("商品问答: someone asks on a good's page and sees it waiting; the shop 
   // the shop answers from its home
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto("/tuan/my");
-  await merchant.getByRole("button", { name: "问答 · 1 个等你回答" }).first().click();
+  await merchant.getByRole("link", { name: "问答 · 1 个等你回答" }).click();
+  await expect(merchant).toHaveURL("/tuan/my/shop");
   const desk = merchant.locator(".sheet");
   await expect(desk.locator(".question-words")).toHaveText("问这个米煮粥好吃吗？");
   await desk.locator('textarea[name="answer"]').fill("煮粥很香，米油多");
@@ -1448,7 +1449,7 @@ test("anonymous buyer events respect Global Privacy Control and link to privacy"
   }
 });
 
-test("a phone that has opened 我的团 for a shop isn't counted any more", async ({ browser, request }) => {
+test("a phone that has opened 商家后台 for a shop isn't counted any more", async ({ browser, request }) => {
   const { url } = await start(request);
   const page = await phone(browser, { session: SESSION.owner });
   await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { value: false }));

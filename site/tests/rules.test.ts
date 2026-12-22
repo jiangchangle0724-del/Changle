@@ -1,6 +1,7 @@
 // 看图就会 (grow-C11): every game on the board has three rule frames, short enough to read at a glance,
 // and none of them drinks where the table has its own penalty (全家模式 included).
 import { strict as assert } from "node:assert";
+import { statSync } from "node:fs";
 import { GAMES } from "../src/games/registry";
 import { FRAMES, type RuleFrame } from "../src/games/rules/frames";
 import { drinks, ICONS, MOTIONS, POSES, PROPS, type Actor, type Scene } from "../src/games/rules/kit";
@@ -44,6 +45,11 @@ for (const id of board) {
     const where = `${id} ${i + 1}`;
     checkWords(where, frame.say);
     checkScene(where, frame.scene);
+    // a photograph is there, and light enough for a card on a phone's connection
+    for (const file of frame.photo ? new Set([frame.photo.zh, frame.photo.en]) : []) {
+      const { size } = statSync(new URL(`../public${file}`, import.meta.url));
+      assert(size > 5_000 && size < 80_000, `${where}: ${file} is ${Math.round(size / 1024)} KB`);
+    }
     const drinking = DRINK_ZH.test(frame.say.zh) || DRINK_EN.test(frame.say.en) || drinks(frame.scene);
     if (drinking) assert(frame.custom, `${where}: drinks, so it needs a penalty version`);
     if (frame.custom) {

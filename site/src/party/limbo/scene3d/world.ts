@@ -4,12 +4,13 @@ import { makeBits } from "./bits";
 import { CREW, makeCrew } from "./crew";
 import { makeDirector, type Shot, type View } from "./director";
 import type { Face } from "./faces";
+import { makeFloat } from "./float";
 import { FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigurePose, type FigureState, type Joints, type Parts, type Pass, type Rig } from "./figure";
 import { lookFor, type Look } from "./looks";
 import { makePainter } from "./painter";
 import { PLINTH_H, TOP, photo, round, watching, type Place } from "./places";
 import { HEAD, HEAD_Y } from "./shapes";
-import { SKY, type ShotName } from "./shots";
+import { MASCOT, SKY, type ShotName } from "./shots";
 import { BAR_LEN, makeStands, radial } from "./stands";
 import { makeTags } from "./tags";
 import { makeWater } from "./water";
@@ -29,6 +30,9 @@ import { makeWater } from "./water";
 /** Someone on the stage. `at`: under the bar, watching, in the group photo, or round (or as) the champion. */
 export type FigureSpec = { id: string; name: string; color: string; seat: number; hair: number; at: "bar" | "crowd" | "photo" | "round" | "top"; sit?: boolean };
 
+/** A poster's picture: its size, where the horizon and their feet are (pixels from its top), and whether everybody stays under the horizon, hands and crown too. */
+export type Framing = { w: number; h: number; sky: number; foot: number; under: boolean };
+
 export type Stats = {
   calls: number;
   tris: number;
@@ -38,7 +42,12 @@ export type Stats = {
   fps: number;
   shot: string;
   mirror: boolean;
-  people: { id: string; pose: string; since: number; lean: number; z: number; hipY: number; at: string; face: string }[];
+  /** which way the camera looks (degrees) */
+  yaw: number;
+  /** the mascot: how it feels, and where it is on the canvas (null until its picture is here) */
+  mascot: { mood: string; x: number; y: number } | null;
+  /** (`px`, `py`: where their face is on the canvas) */
+  people: { id: string; pose: string; since: number; lean: number; z: number; hipY: number; at: string; face: string; px: number; py: number }[];
 };
 
 export type World = {
@@ -56,13 +65,17 @@ export type World = {
   /** What one of them is doing. A new "fail" knocks the bar (`full`: off its pegs), a new "pass" lights it. */
   pose(id: string, st: FigureState, full?: boolean): void;
   shot(name: ShotName, cut?: boolean): void;
+  /** The picture has just jumped somewhere else (behind a wipe): everybody and everything is in place already, nobody jogs there. */
+  cut(): void;
   /** Names over heads (the group photo, a table of phones). */
   names(on: boolean): void;
   /** A finger turning the picture (degrees), letting it go (degrees a second), and tapping someone (canvas pixels: whose id, or null). */
   drag(deg: number): void;
   release(speed: number): void;
   pick(x: number, y: number): string | null;
-  /** Someone jumps for joy where they are (their look was just changed). */
+  /** The phone tipped to one side in somebody's hand (degrees): the picture leans round with it. */
+  tip(deg: number): void;
+  /** Someone jumps for joy where they are (their look was just changed, or a finger poked them); not in the middle of a lean. */
   hop(id: string): void;
   /** Paper and lanterns, for the champion. */
   celebrate(on: boolean): void;
@@ -71,12 +84,17 @@ export type World = {
   /** Where the horizon is now (canvas pixels from the top), and how far round the camera is (degrees). */
   horizon(): number;
   yaw(): number;
+  /** One picture of everybody as they are at this moment, for a poster: handed to `take` on the stage's own canvas, which is back as it was by the time this returns. */
+  still(frame: Framing, take: (picture: HTMLCanvasElement) => void): void;
   /** One frame at `t` seconds. */
   frame(t: number): Stats;
   dispose(): void;
 };
 
 const RAD = Math.PI / 180;
+/** Where the mascot floats in each picture: how far to the side (-1 the left edge of what's free, 1 the right) and how far behind what the picture is about (metres; less than 0 is in front). */
+const BY_THE_BAR: [number, number] = [0.46, 2];
+const FLOATS: Record<ShotName, [side: number, deep: number]> = { photo: [0.72, -0.75], bar: BY_THE_BAR, ready: BY_THE_BAR, count: BY_THE_BAR, lean: BY_THE_BAR, fail: BY_THE_BAR, fall: BY_THE_BAR, pass: [0.5, 3.4], table: [-0.72, 4], top: [-0.62, -0.7] };
 /** How far along the bar a body reaches either side of where it goes under (the slant allows for it: `slantFor`). */
 const REACH = 0.45;
 /** Which stand the way back goes round: the one away from the camera (it looks from +x). */
@@ -135,7 +153,7 @@ type Figure = {
 };
 
 /** `drawn`: painted flat on an ordinary canvas (painter.ts) instead of in 3D by the graphics chip; everything else is the same. */
-export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour: Hour; reduced: boolean; drawn?: boolean }): World {
+export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour: Hour; reduced: boolean; drawn?: boolean; /** Santa hats all round */ festive?: boolean; /** something just went into the water: a back, or the bar */ heard?: (what: "splash" | "plop") => void }): World {
   const { reduced } = opts;
   const painter = opts.drawn ? makePainter(canvas) : null;
   const renderer = painter ? null : new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -168,6 +186,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
   scene.add(crew.group);
   const tags = makeTags(CREW);
   scene.add(tags.mesh);
+  const float = makeFloat(() => undefined);
+  scene.add(float.group);
 
   // a soft dark patch where each person's feet are, and one under the bar: they stand on the water, not over it
   const shadeTex = radial(96, [
@@ -215,6 +235,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
   const c1 = new THREE.Color();
   const white = new THREE.Color(0xffffff);
   stands.paint(gel);
+  float.paint(gel);
   hoopMat.color.copy(gel);
 
   // ---- time: the stage's own, slower while someone goes under the bar
@@ -361,7 +382,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
   // ---- the camera
   /** Whoever the picture is about: the one under the bar, or the champion. */
   const star = () => figures.find((f) => !f.leaving && f.spec.at === (shotName === "top" ? "top" : "bar"));
+  /** a poster is being taken (`still`): from a little lower than the game's own pictures, so a champion's crown stands up into the word, if it's a big one */
+  let posing: Framing | null = null;
   const frameShot = (cut = false) => {
+    if (posing) {
+      const { under } = posing;
+      return director.call(shotName === "top" ? { yaw: 4, at: [0, TOP.z], sky: 0, eye: under ? 2.66 : 2.1, foot: 1, wide: 1.2 } : { yaw: 8, at: [0, 0.95], sky: 0, eye: under ? 2.3 : 1.98, foot: 1, wide: 1.1 }, true);
+    }
     const f = star();
     const x = f ? f.home.x : 0;
     const z = f ? f.home.z : 0;
@@ -369,17 +396,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     const n = figures.filter((g) => !g.leaving).length;
     // (standing people reach 1.8 m: from a little higher than that they are all under the horizon, and
     // the word has the sky to itself. The count's number is so big that a head in front only sets it back.)
+    // (a hat is a hand taller than hair, and the names go over it)
+    const hat = opts.festive ? 0.12 : 0;
     const shots: Record<ShotName, Omit<Shot, "sky"> & { sky?: number }> = {
-      photo: { yaw: 9, at: [0, 0.95], eye: 2.06, foot: 0.93, wide: n <= 2 ? 1.1 : n <= 4 ? 1.16 : 1.36, drift: 9, ease: 0.7 },
-      ready: { yaw: 32, at: [x + 0.14, z], eye: 1.95, foot: 0.985, wide: 0.98, drift: 3, ease: 0.62 },
+      photo: { yaw: 9, at: [0, 0.95], eye: 2.06 + hat * 1.9, foot: 0.93, wide: n <= 2 ? 1.1 : n <= 4 ? 1.16 : 1.36, drift: 9, ease: 0.7 },
+      ready: { yaw: 32, at: [x + 0.14, z], eye: 1.95 + hat, foot: 0.985, wide: 0.98, drift: 3, ease: 0.62 },
       count: { yaw: 34, at: [x + 0.1, z], eye: 1.6, foot: 0.94, wide: 0.86, ease: 0.7 },
       // round to their side a little, and down with them as they go (more sky then): back is to the right of the picture
-      lean: { yaw: 32, at: [x + 0.16 + 0.04 * k, z - 0.36 * k], sky: SKY.lean + 0.14 * k, eye: 1.92 - 0.62 * k, foot: 0.95, wide: 0.98 - 0.08 * k, ease: 0.5 },
-      pass: { yaw: 14, at: [x - 0.5, 0.85], eye: 1.92, foot: 0.96, wide: 0.98, ease: 0.85, drift: 4 },
-      fail: { yaw: 34, at: [x + 0.14, z - 0.12], eye: 1.86, foot: 0.96, wide: 1.0, ease: 0.6, drift: 3 },
-      fall: { yaw: 40, at: [x + 0.2, z - 0.3], eye: 1.86, foot: 0.9, wide: 1.08, ease: 0.55, drift: 3 },
-      bar: { yaw: 26, at: [0, 0], eye: 1.95, foot: 0.96, wide: 1.3, ease: 0.7, drift: 4 },
-      table: { yaw: 27, at: [0, -0.1], eye: 1.95, foot: 0.96, wide: 1.5, ease: 0.7, drift: 3 },
+      lean: { yaw: 32, at: [x + 0.16 + 0.04 * k, z - 0.36 * k], sky: SKY.lean + 0.14 * k, eye: 1.92 + hat - 0.62 * k, foot: 0.95, wide: 0.98 - 0.08 * k, ease: 0.5 },
+      pass: { yaw: 14, at: [x - 0.5, 0.85], eye: 1.92 + hat, foot: 0.96, wide: 0.98, ease: 0.85, drift: 4 },
+      fail: { yaw: 34, at: [x + 0.14, z - 0.12], eye: 1.86 + hat, foot: 0.96, wide: 1.0, ease: 0.6, drift: 3 },
+      fall: { yaw: 40, at: [x + 0.2, z - 0.3], eye: 1.86 + hat, foot: 0.9, wide: 1.08, ease: 0.55, drift: 3 },
+      bar: { yaw: 26, at: [0, 0], eye: 1.95 + hat, foot: 0.96, wide: 1.3, ease: 0.7, drift: 4 },
+      table: { yaw: 27, at: [0, -0.1], eye: 1.95 + hat * 1.9, foot: 0.96, wide: 1.5, ease: 0.7, drift: 3 },
       top: { yaw: 3, at: [0, TOP.z], eye: 2.5, foot: 0.95, wide: 1.1, drift: 11, ease: 0.8 },
     };
     director.call({ sky: SKY[shotName], ...shots[shotName] }, cut);
@@ -387,11 +416,15 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
 
   const tmp = new THREE.Vector3();
   const m4 = new THREE.Matrix4();
-  const stats: Stats = { calls: 0, tris: 0, figures: 0, crowd: 0, bar: barAngle, fps: 60, shot: shotName, mirror: true, people: [] };
+  const stats: Stats = { calls: 0, tris: 0, figures: 0, crowd: 0, bar: barAngle, fps: 60, shot: shotName, mirror: true, yaw: 0, mascot: null, people: [] };
   let fps = 60;
   let mirrored = true;
   let ringAt = 0;
   let size = { w: 1, h: 1, dpr: 1 };
+  /** what the mascot's place was worked out for */
+  let floats = "";
+  /** the next frame puts the plinth and the stands where they belong at once (`cut`) */
+  let snap = false;
 
   /** Everyone round the bar reacts: up and clapping, or hands to the head and then laughing. */
   let mood: { kind: "clap" | "gasp"; at: number } | null = null;
@@ -497,6 +530,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
             fall.wet = true;
             const end = -Math.sign(fall.rz) * (BAR_LEN / 2) * 0.9;
             water.ring(end, 0, now, 1.1);
+            opts.heard?.("plop");
             if (!reduced) bits.burst("drop", { x: end, y: 0.05, z: 0 }, [gelHex, "#ffffff"], 14, { up: 1.7, out: 0.6, spread: 0.3 });
           }
           if (Math.abs(fall.vy) < 0.25) fall.vy = 0;
@@ -592,6 +626,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
             const bx = px - FWD.x * 0.45;
             const bz = pz - FWD.z * 0.45;
             water.ring(bx, bz, now, 1.6);
+            opts.heard?.("splash");
+            // (and the wave gets the mascot)
+            float.feel("dizzy", now, 3);
+            float.bob(2.2);
             if (!reduced) bits.burst("drop", { x: bx, y: 0.04, z: bz }, ["#ffffff", "#dff2ff", hour.glow], 46, { up: 2.3, out: 1.5, spread: 0.9 });
           }
         }
@@ -627,16 +665,21 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         f.rig.tail.rotation.x = reduced ? Math.max(-0.35, hang) : f.swing;
       }
       f.rig.root.updateMatrixWorld(true);
-      if (painter) painter.person(f.rig, f.look, faceOf(f, since), !!f.state.phone, f.cur.scale);
-      else crew.put(f.rig, f.row, f.look.hair, faceOf(f, since), !!f.state.phone);
+      // (a champion has a crown to wear)
+      const hat = !!opts.festive && f.spec.at !== "top";
+      if (painter) painter.person(f.rig, f.look, faceOf(f, since), !!f.state.phone, f.cur.scale, hat);
+      else {
+        crew.put(f.rig, f.row, f.look.hair, faceOf(f, since), !!f.state.phone);
+        if (hat) crew.hat(f.rig.meshes[3].matrixWorld, f.row);
+      }
       // the patch under the feet: smaller and darker the lower the body
       const lift = clamp01((f.cur.hipY - 0.2) / 0.8);
       const wide = (0.66 + 0.26 * (1 - lift)) * f.cur.scale;
       tmp.set(px + Math.sin(f.yaw) * (f.cur.hipZ * 0.55 + 0.03), 0.005, pz + Math.cos(f.yaw) * (f.cur.hipZ * 0.55 + 0.03));
       if (f.lift < 0.05) shades.setMatrixAt(shade++, m4.makeScale(wide, 1, wide * 0.94).setPosition(tmp));
-      if (named && !f.leaving && f.cur.scale > 0.6) {
+      if (named && !f.leaving && f.cur.scale > 0.6 && !(posing && f.spec.at === "top")) {
         const e = f.rig.head.matrixWorld.elements;
-        tags.put(f.row, e[12], e[13] + HEAD_Y + HEAD.y + 0.13, e[14]);
+        tags.put(f.row, e[12], e[13] + HEAD_Y + HEAD.y + (hat ? 0.27 : 0.13), e[14]);
       }
       if (f.spec.at === "top" && crown.group.visible) {
         // the crown comes down onto the head and stays there
@@ -650,18 +693,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     if (!fallen && stands.group.position.y > -0.05) shades.setMatrixAt(shade++, m4.makeScale(BAR_LEN + 0.2, 1, 0.24 + 0.18 * (y / 2)).setPosition(0, 0.004, 0));
     shades.count = shade;
     shades.instanceMatrix.needsUpdate = true;
+    if (opts.festive && !painter && float.group.visible && figures.length) crew.hat(float.brow(m4), figures[0].row);
     crew.end();
 
     // the plinth comes up out of the water for a champion, and goes down again
     const top = figures.some((f) => f.spec.at === "top" && !f.leaving);
     const rise = top ? 0 : -PLINTH_H - 0.05;
     if (top) plinth.visible = true;
-    plinth.position.y += (rise - plinth.position.y) * (reduced ? 1 : 1 - Math.exp(-5 * dt));
+    plinth.position.y += (rise - plinth.position.y) * (reduced || snap ? 1 : 1 - Math.exp(-5 * dt));
     if (!top && plinth.position.y < -PLINTH_H) plinth.visible = false;
     crown.group.visible = top;
     // (and the stands down out of the picture: it's the champion's)
     const down = top ? -2.6 : 0;
-    stands.group.position.y += (down - stands.group.position.y) * (reduced ? 1 : 1 - Math.exp(-3.2 * dt));
+    stands.group.position.y += (down - stands.group.position.y) * (reduced || snap ? 1 : 1 - Math.exp(-3.2 * dt));
+    snap = false;
     stands.group.visible = stands.group.position.y > -2.5;
 
     // paper and lanterns, as long as there's something to celebrate
@@ -693,10 +738,30 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     // ---- the picture
     frameShot();
     director.step(t, real);
+    // ---- the mascot: up where this picture has room for it, watching whoever it's about
+    if (!posing) {
+      const [side, deep] = FLOATS[shotName];
+      const where = `${side}|${deep}|${size.w}|${size.h}`;
+      if (where !== floats) {
+        floats = where;
+        const at = director.spot(side, deep);
+        float.go(at.x, at.z);
+      }
+    }
+    const f0 = star();
+    if (f0 && shotName !== "photo") {
+      tmp.set(f0.x, 0.9, f0.z).project(camera);
+      const x0 = tmp.x;
+      tmp.copy(float.group.position).project(camera);
+      float.watch(Math.sign(x0 - tmp.x));
+      // (somebody that far back, right over it: it hardly dares look)
+      if (f0.state.pose === "lean" && f0.state.lean > 32) float.feel("wow", now, 0.4);
+    } else float.watch(0);
+    float.step(now, dt, director.yaw() * RAD, reduced);
     bits.step(now, dt);
     // (a phone's names are 22 pixels tall; a television's are read from the sofa)
-    const line = Math.max(22, Math.min(46, size.w / 38));
-    tags.end(camera, size.h, line);
+    const line = posing ? (posing.under ? 30 : 36) : Math.max(22, Math.min(46, size.w / 38));
+    tags.end(camera, size.h, line, director.horizon());
     c1.copy(lit.rim).lerp(floodColor, floodNow);
     water.update(now, gel, c1, lit.glitter * (1 - floodNow), reduced);
     if (renderer) {
@@ -714,34 +779,73 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       stats.calls = renderer.info.render.calls;
       stats.tris = renderer.info.render.triangles;
     }
-    painter?.draw({ camera, t: now, horizon: director.horizon(), gel: gelHex, bar: barGroup, stands: stands.group, plinth, plinthH: PLINTH_H, crown: crown.group, bits: bits.group.children as THREE.InstancedMesh[], tags: tags.mesh, line, rings: water.rings, mirror: mirrored, still: reduced });
+    painter?.draw({ camera, t: now, horizon: director.horizon(), gel: gelHex, bar: barGroup, stands: stands.group, plinth, plinthH: PLINTH_H, crown: crown.group, bits: bits.group.children as THREE.InstancedMesh[], tags: tags.mesh, line, rings: water.rings, mirror: mirrored, still: reduced, float, festive: !!opts.festive });
     stats.figures = figures.filter((f) => f.spec.at !== "crowd").length;
     stats.crowd = figures.length - stats.figures;
     stats.bar = barAngle;
     stats.fps = Math.round(fps);
     stats.shot = shotName;
     stats.mirror = mirrored;
-    stats.people = figures.map((f) => ({ id: f.spec.id, pose: f.state.pose, since: Math.round((now - f.since) * 100) / 100, lean: Math.round(f.state.lean), z: Math.round(f.cur.z * 100) / 100, hipY: Math.round(f.cur.hipY * 100) / 100, at: f.spec.at, face: faceOf(f, now - f.since) }));
+    stats.yaw = Math.round(director.yaw() * 10) / 10;
+    stats.mascot = null;
+    if (float.group.visible) {
+      tmp.set(float.group.position.x, 0.22, float.group.position.z).project(camera);
+      stats.mascot = { mood: float.mood(), x: Math.round(((tmp.x + 1) / 2) * size.w), y: Math.round(((1 - tmp.y) / 2) * size.h) };
+    }
+    stats.people = figures.map((f) => {
+      const e = f.rig.head.matrixWorld.elements;
+      tmp.set(e[12], e[13] + HEAD_Y, e[14]).project(camera);
+      return { id: f.spec.id, pose: f.state.pose, since: Math.round((now - f.since) * 100) / 100, lean: Math.round(f.state.lean), z: Math.round(f.cur.z * 100) / 100, hipY: Math.round(f.cur.hipY * 100) / 100, at: f.spec.at, face: faceOf(f, now - f.since), px: Math.round(((tmp.x + 1) / 2) * size.w), py: Math.round(((1 - tmp.y) / 2) * size.h) };
+    });
     return stats;
+  };
+
+  /** The canvas this big, this sharp. */
+  const sheet = (w: number, h: number, dpr: number) => {
+    if (w === size.w && h === size.h && dpr === size.dpr) return;
+    size = { w, h, dpr };
+    painter?.size(w, h, dpr);
+    renderer?.setPixelRatio(dpr);
+    renderer?.setSize(w, h, false);
+    // (half as sharp is enough for a picture broken up by ripples)
+    if (mirrored) water.size(w * Math.min(1, dpr * 0.5), h * Math.min(1, dpr * 0.5));
   };
 
   return {
     resize(w, h, dpr, view) {
-      if (w !== size.w || h !== size.h || dpr !== size.dpr) {
-        size = { w, h, dpr };
-        painter?.size(w, h, dpr);
-        renderer?.setPixelRatio(dpr);
-        renderer?.setSize(w, h, false);
-        // (half as sharp is enough for a picture broken up by ripples)
-        if (mirrored) water.size(w * Math.min(1, dpr * 0.5), h * Math.min(1, dpr * 0.5));
-      }
+      sheet(w, h, dpr);
       director.size(w, h, view);
+    },
+    still(how, take) {
+      const was = size;
+      const wasNamed = named;
+      const pace = fps;
+      const back = director.keep();
+      const at = Math.max(0, lastReal);
+      const { w, h, sky, foot } = how;
+      posing = how;
+      named = figures.length > 1 && figures.length <= 9;
+      try {
+        sheet(w, h, 1);
+        director.size(w, h, { x: w / 2, y: (sky + foot) / 2, w, h: foot - sky });
+        frame(at + 0.001);
+        take(canvas);
+      } finally {
+        posing = null;
+        named = wasNamed;
+        back();
+        // (drawn again at its own size at once: nobody sees the big one go by)
+        sheet(was.w, was.h, was.dpr);
+        frame(at + 0.002);
+        fps = pace;
+      }
     },
     light(hex, h) {
       if (hex !== gelHex) {
         gelHex = hex;
         gel.set(hex);
         stands.paint(gel);
+        float.paint(gel);
         hoopMat.color.copy(gel);
       }
       hour = h;
@@ -837,8 +941,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         water.ring(f.home.x, f.home.z, now, 0.8);
         if (!reduced) bits.burst("drop", tmp, ["#ffffff", hour.glow], 12, { up: 1.2, out: 0.7, spread: 0.4, size: 0.8 });
         mood = { kind: "gasp", at: now };
+        float.feel("wow", now, 1.4);
       } else if (st.pose === "fall") {
         mood = { kind: "gasp", at: now + 0.3 };
+        float.feel("wow", now, FALL_LAND_S + 0.1);
       } else if (st.pose === "pass") {
         // under the bar as it is now (the next one may already be asked for: no shallower than that),
         // tilted with it if it slants; a bar someone knocked off its pegs is no bar to get under
@@ -846,6 +952,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         f.pass = fallen ? null : planPass(Math.max(st.lean, barAngle), st.side || barSide, f.home.x, f.home.z, y, slant(y), f.state.room);
         litAt = now;
         mood = { kind: "clap", at: now + (f.pass?.time ?? 0.7) * 0.7 };
+        float.feel("cheer", now, 3.4);
+        float.bob(0.8);
         water.ring(f.home.x - 0.2, 0, now, 1.2);
         if (!reduced) {
           bits.burst("spark", { x: f.home.x - 0.1, y: y + 0.02, z: 0 }, [gelHex, "#ffffff"], 22, { up: 1.5, out: 1.2, spread: 1.1 });
@@ -862,14 +970,45 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       }
       frameShot(cut);
     },
+    cut() {
+      for (const f of figures) {
+        if (f.leaving) continue;
+        f.walk = null;
+        [f.x, f.z, f.yaw] = [f.home.x, f.home.z, f.home.yaw];
+        f.lift = f.spec.at === "top" ? PLINTH_H : 0;
+        f.cur = standing();
+        f.cur.z = Z_BEFORE;
+        f.cur.scale = 1;
+        f.swing = f.swingV = 0;
+        f.since = now;
+      }
+      mood = null;
+      knockAt = -1;
+      fallen = false;
+      snap = true;
+      floats = "";
+      frameShot(true);
+    },
     names(on) {
       named = on;
     },
     drag: director.drag,
     release: director.release,
+    tip: director.tip,
     pick(px, py) {
       let best: string | null = null;
       let near = Infinity;
+      if (float.group.visible) {
+        const p = float.group.position;
+        const d = tmp.set(p.x, 0.22, p.z).distanceTo(camera.position);
+        tmp.project(camera);
+        const r = Math.max(26, (0.36 * size.h) / (2 * Math.tan((camera.fov * RAD) / 2) * d));
+        const off = Math.hypot(px - ((tmp.x + 1) / 2) * size.w, py - ((1 - tmp.y) / 2) * size.h) / r;
+        if (off < 1) {
+          near = off + d * 0.12;
+          best = MASCOT;
+        }
+      }
       for (const f of figures) {
         if (f.leaving) continue;
         // (the head and the chest: a finger goes for the face)
@@ -892,8 +1031,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       return best;
     },
     hop(id) {
+      if (id === MASCOT) {
+        float.bob(1.1);
+        float.feel("cheer", now, 1.3);
+        water.ring(float.group.position.x, float.group.position.z, now, 0.9);
+        return;
+      }
       const f = figureOf(id);
-      if (!f) return;
+      if (!f || f.state.pose === "lean" || f.state.pose === "pass" || f.state.pose === "fail" || f.state.pose === "fall") return;
       f.hop = now;
       water.ring(f.x, f.z, now, 0.6);
       if (!reduced) bits.burst("spark", { x: f.x, y: 1.5, z: f.z + 0.1 }, [f.spec.color, "#ffffff"], 12, { up: 1.3, out: 0.9, spread: 0.5 });
@@ -904,6 +1049,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         bits.burst("lantern", { x: 0, y: 0.1, z: -7 }, LAMPS, 30, { up: 0.6, out: 1.2, spread: 9, life: 12, tall: 4.5 });
         water.ring(TOP.x, TOP.z, now, 1.5);
       }
+      if (on !== cheering) float.feel(on ? "cheer" : "idle", now, on ? Infinity : 0);
       cheering = on;
     },
     plain(level) {
@@ -918,6 +1064,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     frame,
     dispose() {
       crew.dispose();
+      float.dispose();
       parts.dispose();
       tags.dispose();
       stands.dispose();

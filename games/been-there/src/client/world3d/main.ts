@@ -60,7 +60,7 @@ import { shareSkeletons } from "./skeletons";
 import { landmarkTown } from "./landmarks";
 import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
 import { Dice3D, type DiceIn } from "./dice";
-import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
+import { Cards, type CamNow, type CardColors, type DrawIn, type FreePart } from "./cards";
 import { Sparks } from "./sparks";
 import { Town } from "./town";
 import { Lamps, lampAt } from "./night";
@@ -92,6 +92,8 @@ export interface TokenIn {
   y: number;
   k: number;
   mood: string;
+  /** What its team has just said (a reaction from a phone: one of the moods); a new one has a new id. */
+  said?: { id: number; r: string } | null;
   now: boolean;
   /** How high its 2D token is off the board (board units): a flight straight over the middle. */
   hop: number;
@@ -156,8 +158,8 @@ export interface FrameIn {
   hand?: { seat: number } | null;
   /** A card being drawn (cards.ts): it comes off its pile on the table and up to the viewer. */
   draw?: DrawIn | null;
-  /** How much of the canvas, from its bottom, the page has something over (px: a phone's play window). */
-  covered?: number;
+  /** The part of the canvas nothing of the page is over: where a card is held up. */
+  free?: FreePart;
   /** A team has just completed a set: fireworks over the middle of the board (sparks.ts), in these
    * colours (the team's, the set's), from `at` (Date.now() ms; another `key`, another show). */
   cheer?: { key: string; colors: string[]; at: number } | null;
@@ -171,7 +173,7 @@ export interface FrameIn {
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
   /** Where the models are (ending in /). */
-  assets: string;
+  assets(name: string): string;
   /** `drew`: the frame before this one was drawn (a calm scene draws every other frame, and a probe
    * holds a few back: `WorldApi.probe`). */
   /** `drew`: whether the frame before this one was drawn; `ms`: the script time it took, all told. */
@@ -236,10 +238,15 @@ export const PROBE_PATIENCE = 30;
  * the lamp's shadow map (0: no shadows, nothing cast on the board). A light phone starts a step down;
  * a slow screen steps down (ui/World3D.tsx) before it gives up the 3D board. */
 export const QUALITY = [
-  { dpr: 2, shadow: 2048 },
-  { dpr: 1.5, shadow: 1024 },
-  { dpr: 1, shadow: 0 },
+  { dpr: 2, shadow: 2048, most: 2.6e6 },
+  { dpr: 1.5, shadow: 1024, most: 1.3e6 },
+  { dpr: 1, shadow: 0, most: 0.8e6 },
 ];
+/** How many pixels to each of the page's a picture `w` by `h` is drawn with at a step of `QUALITY`: the
+ * step's, the screen's, and no more in all than `most` (the picture fills the screen, and a tablet's or
+ * a laptop's has five times a phone's). */
+export const sharpness = (level: number, w: number, h: number, screen: number): number =>
+  Math.max(0.6, Math.min(screen, QUALITY[level].dpr, Math.sqrt(QUALITY[level].most / Math.max(1, w * h))));
 
 const KEYS = ["click", "snooze", "flaggy", "packy", "trunky", "globey"];
 const COLORS = [
@@ -252,6 +259,8 @@ const COLORS = [
 ];
 /** Board units to a metre, at a phone's token size (a traveler's about as tall as the 2D token). */
 const UNITS_PER_M = 70;
+/** How big the travelers stand on the big screen (a phone's are TOKEN_SCALE.phone, 0.88). */
+const BIG_SCREEN = 1.12;
 /** The moods' gestures (played once, over standing still). */
 const GESTURE: Record<string, string> = {
   happy: "cheer",
@@ -395,6 +404,8 @@ class Traveler {
   playing: AnimationAction | null = null;
   /** A gesture that waits for it to stop walking. */
   owed: string | null = null;
+  /** The last of its team's reactions it has acted out. */
+  said = 0;
   /** Paying someone: where they stand, and till when (the frame clock, ms) it stays turned to them. */
   pays: { x: number; z: number; until: number } | null = null;
   /** For tests: the highest its feet have come above its hips (board units; below zero, never), and
@@ -878,7 +889,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     let p = kits.get(kind);
     if (!p) {
       p = loader
-        .loadAsync(`${o.assets}${KEYS[kind] ?? KEYS[0]}.glb`)
+        .loadAsync(o.assets(`${KEYS[kind] ?? KEYS[0]}.glb`))
         .then((g: GLTF) => {
           const top = g.scene.children[0];
           return {
@@ -892,7 +903,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
   };
   let clips: Map<string, AnimationClip> | null = null;
   let canonHipsY = 0.86;
-  const anims = loader.loadAsync(`${o.assets}anims.glb`).then((g: GLTF) => {
+  const anims = loader.loadAsync(o.assets("anims.glb")).then((g: GLTF) => {
     clips = new Map(g.animations.map((c) => [c.name, c]));
     canonHipsY = Number(g.scene.children[0]?.userData?.hipsY) || 0.86;
   });
@@ -968,7 +979,6 @@ export function mountWorld(o: WorldOptions): WorldApi {
     level = n;
     shadowAge = SHADOW_REST;
     const q = QUALITY[n];
-    dpr = Math.min(window.devicePixelRatio || 1, q.dpr);
     shownW = -1;
     key.castShadow = q.shadow > 0;
     catcher.visible = q.shadow > 0;
@@ -1043,9 +1053,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
       o.canvas.style.visibility = "hidden";
       return;
     }
-    if (f.w !== shownW || f.h !== shownH) {
+    // (a photograph of the table asks for its own: scripts/photo.cjs)
+    const asked = (window as unknown as { __w3dSharp?: number }).__w3dSharp;
+    if (f.w !== shownW || f.h !== shownH || (asked && asked !== dpr)) {
       shownW = f.w;
       shownH = f.h;
+      dpr = asked ?? sharpness(level, f.w, f.h, window.devicePixelRatio || 1);
       renderer.setPixelRatio(dpr);
       renderer.setSize(f.w, f.h, false);
       room?.size(f.w, f.h, dpr);
@@ -1112,7 +1125,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     if (cards) {
       camNow.w = f.w;
       camNow.h = f.h;
-      cards.update(f.draw ?? null, camNow, f.covered ?? 0);
+      cards.update(f.draw ?? null, camNow, f.free);
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dCard: unknown }).__w3dCard = cards.debug(camNow);
     }
     pins.update(f.owners ?? [], dt);
@@ -1126,8 +1139,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
     sparks.update(clock / 1000, pxK, dpr);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dSparks: unknown }).__w3dSparks = { ...sparks.count, busy: sparks.busy };
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dPins: unknown }).__w3dPins = pins.debug();
-    // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
-    const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
+    // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, bigger)
+    const scale = (UNITS_PER_M * (o.big ? BIG_SCREEN : f.scale)) / 0.88;
 
     const away = -0.07 * scale / Math.max(1, Math.hypot(key.position.x, key.position.z));
     patches.mesh.position.set(key.position.x * away, 0.15, key.position.z * away);
@@ -1229,6 +1242,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
         const g = GESTURE[t.mood];
         if (g) tr.owed = g;
       }
+      // (its team taps a reaction on a phone: it says so with its whole body)
+      if (t.said && t.said.id !== tr.said) {
+        tr.said = t.said.id;
+        tr.owed = GESTURE[t.said.r] ?? tr.owed;
+      }
       if (t.now && !tr.now && !GESTURE[t.mood]) tr.owed = tr.owed ?? "wave";
       tr.now = t.now;
       if (tr.owed && tr.baseNow === "idle" && tr.speed < 4) {
@@ -1299,7 +1317,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const n = coins.pay(end(pay.from), end(pay.to), coinsFor(pay.amount), 1.3 * tall, pay.id, (last, at) => {
         if (!last) return;
         // (the last one in: a glint where it lands, and whoever was paid is glad of it)
-        sparks.pin(at.x, at.z, gold);
+        sparks.pin(at.x, at.z, gold, "coin");
         if (payee && !payee.owed) payee.owed = "cheer";
       });
       if (!n) continue;

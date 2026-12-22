@@ -75,6 +75,8 @@ const KIND: Record<ShopKind, [zh: string, en: string]> = {
   care: ["手工皂和护肤", "soap and care"],
   farm: ["农场", "farm"],
   leader: ["团长", "group-buy leader"],
+  play: ["玩乐场地", "a place to play"],
+  salon: ["美容美发", "beauty and hair"],
   other: ["其他好物", "other finds"],
 };
 
@@ -90,8 +92,8 @@ export function appliedNotice(name: string, kind: ShopKind, email: string, again
   const [zh, en] = KIND[kind];
   return mail(
     `温村好物 开店申请 · Shop application · ${name}`,
-    [`${again ? "改过以后又交来的开店申请" : "新的开店申请"}：「${name}」（${zh}），申请人 ${email}。`, "在「我的团」最上面审核：通过、退回或不通过。"],
-    [`${again ? "Sent again after changes" : "A new shop application"}: "${name}" (${en}), from ${email}.`, "Review it at the top of My group buys: approve it, send it back or decline it."],
+    [`${again ? "改过以后又交来的开店申请" : "新的开店申请"}：「${name}」（${zh}），申请人 ${email}。`, "打开审核：通过、退回或不通过。"],
+    [`${again ? "Sent again after changes" : "A new shop application"}: "${name}" (${en}), from ${email}.`, "Open it to approve it, send it back or decline it."],
   );
 }
 
@@ -107,8 +109,8 @@ export function decidedNotice(decision: Decision, name: string): Mail {
   if (decision.do === "return") {
     return mail(
       `温村好物 开店申请请改一下 · Please update your application`,
-      [`站长看了「${name}」的开店申请，请照下面说的改一下，再在「我的团」里重新提交：`, "", decision.reply],
-      [`The site's owner has looked at the application for "${name}". Please change what's asked above, then send it again from My group buys.`],
+      [`站长看了「${name}」的开店申请，请照下面说的改一下，再打开商家后台重新提交：`, "", decision.reply],
+      [`The site's owner has looked at the application for "${name}". Please change what's asked above, then send it again from My shop.`],
     );
   }
   return mail(

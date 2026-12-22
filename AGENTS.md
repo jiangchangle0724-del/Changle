@@ -16,6 +16,9 @@ the commands and the settings.
 * No keys, secrets or tokens in code, commits, chat or screenshots. They live only in Cloudflare.
 * Everything a player reads exists in Chinese and English.
 * Each app installs and tests in its own folder (Node 22); read that folder's README first.
+* B.C. keeps UTC-7 all year since March 2026, and an older phone doesn't know: it's an hour behind all
+  winter. In a browser, don't ask `Intl` what time it is in Vancouver: count from UTC with the offset
+  the Worker gives (玩什么's `World.off`), or use `site/src/tools/tz.ts`.
 * Stuck? Stop and say what you need instead of working around it.
 
 ## Other AIs
@@ -100,7 +103,9 @@ friend). Never send a name, an id, an email or anything else about a person.
 * New screens use `site/src/ui/`; interfaces are in `types.ts`, previews in `site/ui-preview.html`.
 * Night colors only. Text on bright gels, kind colors, success, warning and danger is night-colored.
   The exceptions are 跟一单 (`tools/tuan`), bright since 2026-11-26, 心里有数 (`tools/moneylens`), bright
-  since 2026-11-29, and 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call): see their READMEs.
+  since 2026-11-29, 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call), and 约时间
+  (`tools/when`), bright since its 2026-12-21 upgrade: see their READMEs.
+  玩什么 (`tools/events`) is paper by day and night after dusk, by the hour its turntable is at (2026-12-21).
 * A game, a tool or an occasion is shown by its 3D toy (`<Art name="king" />`, [docs/ART.md](docs/ART.md)),
   never by a stock picture or a line icon; line icons are for what a button does.
 * Game cards use their kind's color: `category` in `site/src/games/registry.ts` (drink, brain, body,

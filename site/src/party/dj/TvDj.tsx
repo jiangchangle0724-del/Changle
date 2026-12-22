@@ -18,7 +18,7 @@ import { FloorGrid, useHeardPhase } from "./parts";
 import { SharedPhone } from "./SharedPhone";
 import { useBooth } from "./useBooth";
 import { takePrimed } from "../../lib/primeAudio";
-import { primeVoice, useAnnounce } from "./announce";
+import { primeVoice, useAnnounce, usePlanLine } from "./announce";
 import { useWakeLock } from "../sensors";
 import { Coach } from "./Coach";
 import { lookOf, outfitFor } from "./dancer/dances";
@@ -40,8 +40,12 @@ import "../../styles/dj-remote.css";
 import "../../styles/dj-tv.css";
 import { useDjNames } from "./names";
 import { useTint } from "./tint";
+import { PlanCard } from "./tv/PlanCard";
 import { Ambient, FileScreen, headOf, IdleScene, Line, NowStrip, OverVideo, tintStyle } from "./tv/Stage";
 import { TossLayer } from "./tv/Toss";
+import { useMidnight } from "./midnight/clock";
+import { MidnightChip, MidnightShow } from "./midnight/TvMidnight";
+import { MIDNIGHT } from "../../shared/dj/midnight";
 import { appleTouch } from "./device";
 import { holdNewVersion } from "../../lib/freshness";
 
@@ -327,7 +331,9 @@ export default function TvDj({ v }: { v: DjView }) {
     [dj, speaker],
   );
   // 报幕: who the song coming in is from, as its switch starts (said out loud; TitleCard shows it)
-  useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false);
+  // (and what the DJ has to say about a list someone had it pick; PlanCard shows that)
+  const line = usePlanLine(v, speaker, zh, live && v.voice !== false, now);
+  useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false, line);
 
   // the room in the song's colours, from its picture (tint.ts)
   // (a rooms server a moment behind the site, mid-deploy, sends no deck yet)
@@ -344,6 +350,33 @@ export default function TvDj({ v }: { v: DjView }) {
     boilTimer.current = window.setTimeout(() => setBoiling(false), BOIL.showMs);
   };
   useEffect(() => () => window.clearTimeout(boilTimer.current), []);
+  // 跨年 and 春节 (Dec 21): the last ten seconds and midnight over the stage; the room told, with a song
+  // for the night in case nobody put one forward and nothing's on the 歌单
+  const near = useMidnight(v.first?.on === false || v.phase === "end");
+  const counting = !!near && near.left <= MIDNIGHT.countS && near.left > 0;
+  const midnight = () => {
+    const on = near?.on;
+    if (!on) return;
+    void import("../../data/djSongs").then(({ DJ_SONGS }) => {
+      const fit = DJ_SONGS.filter((s) => s[3].split(" ").includes(on.kind));
+      const one = fit[Math.floor(Math.random() * fit.length)];
+      g("newyear", { key: on.key, ...(one ? { yt: [one[0], one[1], one[2]] } : {}) });
+    });
+  };
+  // (the DJ's own music down under the count, and its first moments of the year)
+  const hush = !!near && near.left <= MIDNIGHT.countS && near.left > -3;
+  useEffect(() => {
+    if (!hush) return;
+    speaker?.duck(true);
+    return () => speaker?.duck(false);
+  }, [hush, speaker]);
+  // everyone on the floor jumps on each second of it
+  useEffect(() => {
+    if (!counting) return;
+    const t = performance.now();
+    for (const s of seats) fires.current.set(s.id, t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counting, near?.left]);
   useFloorLoop(root, clock, levelNow, fires, slowNow, boiling);
   // a song on, or coming on: the screen's scene; none, the record's
   const fileOn = !!(v.deck?.song?.local || (v.deck?.up?.local && !v.deck.song));
@@ -432,6 +465,7 @@ export default function TvDj({ v }: { v: DjView }) {
           tap={(on) => g("tap", { on })}
           len={(id, s) => g("len", { id, s })}
           stopped={booth.stopped}
+          low={counting}
         />
       )}
       {/* a song file a phone sent, whole, in this page's own sound */}
@@ -445,8 +479,13 @@ export default function TvDj({ v }: { v: DjView }) {
       {live && v.phase !== "end" && <PhotoWall photos={wall.photos} nameOf={nameOf} covered={covered} zh={zh} />}
       {/* 唱歌模式: who sings, the cheers flying up; 唱完了 after */}
       {live && v.deck && <SingLayer v={v} zh={zh} nameOf={nameOf} />}
+      {/* DJ 配歌: a list for tonight, its records dealt out for a few seconds */}
+      {live && v.deck && v.phase !== "end" && !counting && <PlanCard v={v} zh={zh} nameOf={nameOf} />}
       {/* 点给谁: a dedicated song coming on, big over everything for a few seconds */}
       {live && v.deck && <GiftCard v={v} zh={zh} nameOf={nameOf} />}
+
+      {near && <MidnightChip near={near} v={v} zh={zh} />}
+      {near && <MidnightShow near={near} v={v} zh={zh} light={light} speaker={live ? speaker : null} sfx={sfx} boil={onBoil} tell={midnight} />}
 
       {covered && <PadChips chips={chips} />}
       {v.deck && <Countdown v={v} />}

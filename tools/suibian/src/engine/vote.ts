@@ -20,9 +20,10 @@ export const NO_VOTES_POOL = 6;
 /**
  * A vetoed card is out. If everyone vetoed everything, the least-vetoed cards stay in.
  * Most approvals wins; a tie goes to `random`. `cards` are in the list's order, best first, so with
- * no approvals at all only the first NO_VOTES_POOL still in tie.
+ * no approvals at all only the first NO_VOTES_POOL still in tie. `canGo` are the ones open then: a
+ * place that's closed can win on votes, never on a turn of the table (or when nothing is open).
  */
-export function tally(cards: string[], ballots: Ballot[], random: () => number): Tally {
+export function tally(cards: string[], ballots: Ballot[], random: () => number, canGo?: ReadonlySet<string>): Tally {
   const scores = cards.map((id) => ({
     id,
     yes: ballots.filter((b) => b.approve.includes(id)).length,
@@ -31,7 +32,9 @@ export function tally(cards: string[], ballots: Ballot[], random: () => number):
   const fewest = Math.min(...scores.map((s) => s.vetoes));
   const alive = scores.filter((s) => s.vetoes === fewest);
   const best = Math.max(...alive.map((s) => s.yes));
-  const tied = (best > 0 ? alive.filter((s) => s.yes === best) : alive.slice(0, NO_VOTES_POOL)).map((s) => s.id);
+  const first = (best > 0 ? alive.filter((s) => s.yes === best) : alive).map((s) => s.id);
+  const open = canGo ? first.filter((id) => canGo.has(id)) : first;
+  const tied = (open.length ? open : first).slice(0, best > 0 ? undefined : NO_VOTES_POOL);
   const winner = tied[Math.min(tied.length - 1, Math.floor(random() * tied.length))];
   return { scores, tied, winner };
 }

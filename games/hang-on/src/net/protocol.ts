@@ -11,6 +11,7 @@
  */
 import type { CrowdIn, CrowdState } from '../crowd';
 import type { EmoteId } from '../emotes';
+import type { FestId } from '../fest';
 import type { AchvId } from '../achievements';
 import type { Goal } from '../goals';
 import type { ItemId } from '../items';
@@ -87,6 +88,9 @@ export type ServerMsg =
 export interface PadStatus {
   color: number;
   hands: [boolean, boolean];
+  /** 3.0：空着的手前面有没有能抓的；手还剩几成力气（0 到 1，没累就不写）。 */
+  can?: [boolean, boolean];
+  power?: [number, number];
   deaths: number;
   rttMs: number | null;
   phase: Phase;
@@ -125,6 +129,8 @@ export interface Snap {
   cf?: number[];
   fz?: number[];
   cw?: number[];
+  /** 3.0：收的这部手机那个人，空着的手按下去会抓到哪，三个数一组 [哪只手, x, y]；都够不着就不写。 */
+  ld?: number[];
   /** 序号，只增不减；旧的丢掉。 */
   n: number;
   /** 涨潮（A12）的水面 y，这关有涨潮才有。 */
@@ -229,6 +235,12 @@ export type PadCmd =
   | { do: 'next' }
   | { do: 'lobby' }
   | { do: 'level'; d: -1 | 1 }
+  /** 3.0：在关卡地图上直接点了哪一关（现在这一串里的）。 */
+  | { do: 'pick'; id: string }
+  /** 3.0：去玩今天的每日一关、节日关、带来的自制关。 */
+  | { do: 'daily' }
+  | { do: 'fest' }
+  | { do: 'custom' }
   | { do: 'mode'; mode: GameMode }
   | { do: 'teams'; on: boolean }
   | { do: 'side'; side: Side }
@@ -270,7 +282,8 @@ export interface Menu {
   hasNext: boolean;
   /** 结算页（结算的时候才有）：数，和每个人的名字、颜色，这一关的标准用时。 */
   results?: Results;
-  names?: { name: string; color: string }[];
+  /** 结算页上的每个人，按这一局的顺序；look、seat 是 3.0 加的（手柄上画头像、认出自己）。 */
+  names?: { name: string; color: string; look?: Look; seat?: string }[];
   par?: number;
   /** 红包扭蛋机（11-25）：能花的红包、扭一次几个、扭到了哪些（换装时能选）、还剩几样。 */
   gacha?: { coins: number; price: number; got: GachaId[]; left: number };
@@ -282,6 +295,36 @@ export interface Menu {
   replay?: { zh: string; en: string };
   /** 慢一点（11-26，长辈小孩模式）：全场慢到 0.8 倍开着没有。 */
   slow?: boolean;
+  /** 3.0 的大厅（老主机没有）：现在这一串里的每一关（关卡地图）、大厅里有谁（每部手机上都画得出来）。只在大厅里发。 */
+  list?: MenuLevel[];
+  people?: MenuPerson[];
+  /** 每日一关：今天是哪一关、正在它上面没有；节日那几天的节日关；带来的自制关。没有就不写。 */
+  /** day 是温哥华的日期（手机自己去拿排行榜）；结算时也带着（刚玩的就是今天这一关）。 */
+  daily?: { on: boolean; day: string; id: string; world: string; name: { zh: string; en: string } };
+  fest?: { on: boolean; id: FestId; name: { zh: string; en: string } };
+  custom?: { on: boolean; name: { zh: string; en: string } };
+}
+
+/** 关卡地图上的一关：名字、哪个世界、拿到过的星（「★★☆」，没有星的玩法不写）、是不是长关、哪个节日。 */
+export interface MenuLevel {
+  id: string;
+  name: { zh: string; en: string };
+  world: string;
+  stars?: string;
+  long?: boolean;
+  fest?: FestId;
+}
+
+/** 大厅里的一个人：座位 id（房主、键盘玩家没有）、名字、颜色、样子、带的道具、哪一队、掉线没有。 */
+export interface MenuPerson {
+  seat?: string;
+  name: string;
+  color: string;
+  look: Look;
+  item?: ItemId;
+  team?: number;
+  off?: boolean;
+  easy?: boolean;
 }
 
 /** 手机局：主机的样子名单（谁叫什么、什么颜色、什么样子），变了就发，每 2 秒也补一次。 */

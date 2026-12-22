@@ -51,6 +51,33 @@ game mechanic is not protected; names, card texts and art are. So (2026-11-02, t
 * The sounds are the site's own synthesised ones (`site/src/lib/sfx.ts`, played through
   `party/straightface/sounds.ts`): no recordings, nothing to license.
 
+# 木头人蹦迪 · Freeze Dance: the voice
+
+The game's spoken lines (`site/public/sounds/freeze/`, 木头人！, the poses' names and the tricks, since
+2026-12-21) were made by `site/scripts/freeze_voice.py` on our own computer with
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (English) and
+[Kokoro-82M-v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) (Chinese), small open speech
+models under the Apache License 2.0, run with [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)
+(MIT). The voices are the models' own stock voices, no real person's voice was cloned, and the words are
+the site's own. Pitched up and mixed by the script. The music (`site/src/lib/nightset.ts`,
+`site/src/lib/music.ts`) and every other sound in the game are the site's own code: no recordings.
+
+With the phone as the judge (手机当裁判, since 2026-12-22) the game finds people's outlines in the
+camera's picture, on the phone itself: `site/public/models/freeze/selfie_segmenter.tflite` is Google's
+[MediaPipe selfie segmenter](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter)
+(the square model, float 16, 250 KB, from Google's own `mediapipe-models` store), Apache License 2.0, run
+with `@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent anywhere. The lights and
+the wood drawn over it are the site's own code. The people in the tests' pictures
+(`site/scripts/fixtures/freeze/`) are made up: MakeHuman's figures (CC0), as in `/me/figure`.
+
+# 流氓十三张 · Rogue Thirteen: the host's voice and the pictures
+
+The host's lines (`site/public/sounds/rogue/host-*.mp3`, since 2026-12-22) were made by
+`site/scripts/rogue_voice.py` the same way as 木头人蹦迪's above: the same two Kokoro models (Apache
+License 2.0), their own stock voices, the site's own words. `hi.mp3` beside them is a CC0 recording (the
+README there). The game's pictures (`site/public/art/v1/rogue/`) are the site's own, modelled and
+rendered in Blender by `site/scripts/art/rogue.py` and `rogue_table.py`: nothing bought, nothing borrowed.
+
 # 约时间 · When Works: the pictures
 
 The four pictures in `tools/when/src/client/art/` are **AI-made**, drawn with OpenAI's built-in

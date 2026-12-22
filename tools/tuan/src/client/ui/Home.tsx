@@ -23,10 +23,11 @@ import { clockOf, pickupDays } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { priceUnit, SHOP_KINDS, weighed, type ShopKind } from "../../engine/types";
 import { booted, forgetSearches, getForYou, getHome, keepShop, keepStands, keptGoods, keptShops, lookMine, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
-import { getLang, leftText, slotDayWords, t, whenText } from "../i18n";
-import { brandStyle, IconNext, IconSearch, Keep, KindIcon, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
+import { getLang, leftText, said, slotDayWords, t, whenText } from "../i18n";
+import { brandStyle, IconCalendar, IconNext, IconSearch, initial, Keep, KindIcon, kindWord, lineIn, TabBar, TopBar, useLang, useTitle } from "./common";
 import { CountSeal, Medal } from "./Badges";
 import { MineTicket, stageOf, toCome } from "./Ticket";
+import { MyBookings, unitCount } from "./BookCard";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
@@ -39,8 +40,14 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Give new shops a month in the spotlight to help them get their first orders. */
 const NEW_SHOP_DAYS = 30;
 
+/** Between a name and its tag: a space goes when the line breaks there, where a margin would push the tag in. */
+const GAP = "\u2002";
+
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
+
+/** What's typed finds a name as its merchant wrote it, and as it's read here. */
+const both = (text: string): string[] => [text, said(text)];
 
 /** As in findGoods, show full matches first, then Chinese names that omit 子 or 儿. */
 function matchingQuery<T>(rows: T[], query: string, fields: (row: T) => string[]): T[] {
@@ -210,10 +217,10 @@ export function Home({ search }: { search: URLSearchParams }) {
   }, [publicQuery]);
   const remember = () => publicQuery && setRecent(rememberSearch(publicQuery).filter(word => !looksPersonal(word)));
   const offers = useMemo(() => matchingQuery(
-    (page?.offers ?? []).filter(offer => !kind || offer.shop.kind === kind), q, offer => [offer.title, offer.shop.name, ...offer.goods],
+    (page?.offers ?? []).filter(offer => !kind || offer.shop.kind === kind), q, offer => [offer.title, offer.shop.name, ...offer.goods].flatMap(both),
   ), [page, kind, q]);
   const shops = useMemo(() => matchingQuery(
-    (page?.shops ?? []).filter(shop => !kind || shop.kind === kind), q, shop => [shop.name, shop.tagline, shop.about],
+    (page?.shops ?? []).filter(shop => !kind || shop.kind === kind), q, shop => [shop.name, shop.tagline, shop.about].flatMap(both),
   ), [page, kind, q]);
   // Only real shops get a turn in the new shops row. Keep the server order when filtering.
   const isNew = (shop: HomeShop) => !shop.demo && page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
@@ -235,7 +242,7 @@ export function Home({ search }: { search: URLSearchParams }) {
     if (searchResults) return searchResults.filter(good => !kind || good.shop.kind === kind);
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
     const preview = (page?.goods ?? []).filter(good => !kind || kindOf.get(good.shop.slug) === kind);
-    return matchingQuery(preview, q, good => [good.name, good.shop.name]).map(good => ({ ...good, store: true }));
+    return matchingQuery(preview, q, good => [good.name, good.shop.name].flatMap(both)).map(good => ({ ...good, store: true }));
   }, [page, kind, q, searchResults]);
   // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
   // from the row as it ends (`ended` counts them, so the row is looked at again)
@@ -442,6 +449,7 @@ export function Home({ search }: { search: URLSearchParams }) {
         </div>
       ) : searching && !nothing && <p class="hint center" role="status">{t("searching")}</p>}
 
+      {!q && <MyBookings />}
       {!q && <Mine />}
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
 
@@ -655,10 +663,10 @@ function Deal({ offer, color, now, at }: { offer: HomeOffer; color: HomeShop["co
             <strong class="deal-title">{offer.title}</strong>
             <span class="deal-shop">
               {offer.shop.name}
-              {offer.demo && <span class="demo-chip">{t("demoChip")}</span>}
+              {offer.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
             </span>
             {/* (no picture to say what's in it: its first goods do) */}
-            {!offer.photo && offer.goods.length > 0 && <span class="deal-goods">{offer.goods.slice(0, 5).join(t("homeAnd"))}</span>}
+            {!offer.photo && offer.goods.length > 0 && <span class="deal-goods">{offer.goods.slice(0, 5).map(said).join(t("homeAnd"))}</span>}
           </span>
         </span>
         <span class="deal-stub">
@@ -682,13 +690,13 @@ function Soon({ offer }: { offer: HomeOffer }) {
   return (
     <li>
       <a class="soon-link" href={`${BASE}/t/${offer.id}`}>
-        <span class="soon-pic">{offer.photo ? <img src={photoUrl(offer.photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="soon-initial">{[...offer.shop.name.trim()][0] ?? ""}</span>}</span>
+        <span class="soon-pic">{offer.photo ? <img src={photoUrl(offer.photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="soon-initial">{initial(offer.shop.name)}</span>}</span>
         <span class="soon-words">
           <strong class="soon-title">{offer.title}</strong>
           <span class="soon-when">{t("opensAt", { when: whenText(offer.opensAt!) })}</span>
           <span class="hint">
             {offer.shop.name}
-            {offer.demo && <span class="demo-chip">{t("demoChip")}</span>}
+            {offer.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
           </span>
         </span>
         <IconNext size={16} />
@@ -710,32 +718,39 @@ function priceTag(options: HomePage["goods"]): string {
  * lies under the goods' and the heart, not around them.
  */
 function Store({ shop, at, isNew, goods, bare, places, now, kept, onKeep }: { shop: HomeShop; at: number; isNew: boolean; goods: HomePage["goods"]; /** searching: its words alone, the goods found are above */ bare: boolean; places: string[]; now: number; kept: boolean; onKeep: (keep: boolean) => void }) {
-  const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
+  const line = said(shop.tagline) || lineIn(said(shop.about), getLang());
   const slot = shop.pickup?.slot;
   const tiles = bare ? [] : tilesOf(goods, (good) => good.name).slice(0, 3);
   // when and where its own goods can be had, where it says a day or an area; else its line; else how many places it's picked up at
   const { pickups = 0, areas = [], post = false } = shop.ways ?? {};
   const day = [slot ? t("pickupAt", { when: shortWhen(slot.at, now) }) : "", places.slice(0, 2).join(t("homeAnd"))].filter(Boolean);
-  const said = day.length || line ? day : pickups ? [t("storePlaces", { n: pickups })] : [];
-  const when = said.length ? [...said, areas.length ? t("slipDoorToo") : post ? t("postCount") : ""].filter(Boolean).join(" · ") : line || (areas.length ? t("storeDoor") : "");
+  const facts = day.length || line ? day : pickups ? [t("storePlaces", { n: pickups })] : [];
+  const when = facts.length ? [...facts, areas.length ? t("slipDoorToo") : post ? t("postCount") : ""].filter(Boolean).join(" · ") : line || (areas.length ? t("storeDoor") : "");
   const wide = bare ? [] : shop.cover ? [shop.cover] : shop.shots;
   return (
     <li class="store-cell" style={{ "--at": Math.min(at, 6), ...brandStyle(shop.color) }}>
       <a class="store" href={`${BASE}/s/${shop.slug}`}>
         <span class="store-logo" aria-hidden="true">
-          {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+          {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : initial(shop.name)}
         </span>
         <span class="store-body">
           <strong class="store-name">
             {shop.name}
-            {isNew && <span class="store-new">{t("homeNewTag")}</span>}
-            {shop.demo && <span class="demo-chip">{t("demoChip")}</span>}
+            {isNew && <>{GAP}<span class="store-new">{t("homeNewTag")}</span></>}
+            {shop.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
             {/* 勋章: how many it has earned, in a seal */}
-            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && <CountSeal n={shop.badges ?? 0} />}
+            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && <> <CountSeal n={shop.badges ?? 0} /></>}
           </strong>
           <span class="store-meta">
             {shop.reviews > 0 && <Rating stars={shop.stars} count={shop.reviews} />}
             <span class="store-kind">{kindWord(shop.kind)}</span>
+            {/* 在线预约 (T80) */}
+            {shop.books && (
+              <span class="store-books">
+                {shop.books.free ? <span class="live-dot" aria-hidden="true" /> : <IconCalendar size={14} />}
+                {shop.books.free ? t("bookFreeNow", { what: unitCount(shop.books.unit, shop.books.free) }) : t("bookChip")}
+              </span>
+            )}
             {shop.health && (
               <span class={shop.health === 2 ? "store-health store-health-on" : "store-health"}>
                 <Medal kind="shop" badge={{ id: "health", level: shop.health, top: 2 }} size="xs" />
@@ -787,7 +802,7 @@ function Kept({ shops }: { shops: HomeShop[] }) {
           <li key={shop.slug}>
             <a class="kept-card" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
               <span class="store-logo kept-logo" aria-hidden="true">
-                {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+                {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : initial(shop.name)}
               </span>
               <strong class="kept-name">{shop.name}</strong>
               <span class="hint">{kindWord(shop.kind)}</span>

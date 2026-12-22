@@ -7,16 +7,15 @@ import { summarize, type Entry, type Totals } from "../core/analytics";
 import type { CategoryKind } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import type { Share } from "./overview";
+import { FRESH_DAYS } from "./reach";
 
 type Line = Entry & { account: string };
 type Told = { entries: readonly Line[]; kindOf: (id: string) => CategoryKind | undefined };
 /** A month in one currency. `spending` is what went out up to today; `shares`, the whole month by category. */
 export type MonthSum = { month: string; spending: number; income: number; net: number; lines: number; shares: Share[] };
 
-/** Lines this close to today are up to date (as in left.ts). */
-const FRESH_DAYS = 3;
 /** A month whose first line comes later than this is only partly in the records. */
-const STARTS_BY = 5;
+export const STARTS_BY = 5;
 
 const firstOf = (month: string): Day => `${month}-01`;
 const lastOf = (month: string): Day => addDays(addMonths(firstOf(month), 1), -1);
@@ -87,7 +86,33 @@ export type Standing = {
  * the same days of the month before; an account whose records begin only in that month is left out. Null when nothing
  * is left to set it against.
  */
-export function standingOf({ entries, kindOf }: Told, currency: string, month: string, today: Day, known: Known): Standing | null {
+export function standingOf(told: Told, currency: string, month: string, today: Day, known: Known): Standing | null {
+  const both = likeForLike(told, currency, month, today, known);
+  if (!both) return null;
+  const { span, now, was } = both, by = now.spending - was.spending;
+  const most = differences(both, told.kindOf)[0], way = by < 0 ? -1 : 1;
+  return {
+    span, by, near: Math.abs(by) * 100 < was.spending * 3,
+    // (at least two fifths of the difference: less than that explains nothing)
+    ...(most && way * most.by * 5 >= Math.abs(by) * 2 && most.by !== 0 ? { why: { category: most.category, by: most.by } } : {}),
+  };
+}
+
+/** What each category did to the difference, the one that did most of it first, with what it came to in `month`. */
+export function movedOf(told: Told, currency: string, month: string, today: Day, known: Known): { category: string | null; by: number; now: number }[] {
+  const both = likeForLike(told, currency, month, today, known);
+  return both ? differences(both, told.kindOf) : [];
+}
+
+type Both = { span: Standing["span"]; now: Totals; was: Totals };
+function differences({ now, was }: Both, kindOf: Told["kindOf"]): { category: string | null; by: number; now: number }[] {
+  const moved = new Map<string | null, { by: number; now: number }>(sharesOf(now, kindOf).map((s) => [s.category, { by: s.amount, now: s.amount }]));
+  for (const s of sharesOf(was, kindOf)) moved.set(s.category, { by: (moved.get(s.category)?.by ?? 0) - s.amount, now: moved.get(s.category)?.now ?? 0 });
+  const way = now.spending - was.spending < 0 ? -1 : 1;
+  return [...moved].map(([category, m]) => ({ category, ...m })).sort((a, b) => way * (b.by - a.by) || (a.category ?? "").localeCompare(b.category ?? ""));
+}
+
+function likeForLike({ entries, kindOf }: Told, currency: string, month: string, today: Day, known: Known): Both | null {
   const first = firstOf(month), end = lastOf(month), before = monthBefore(month), then = firstOf(before), last = lastOf(before);
   const full = end < today ? end : today;
   const spends = (e: Line): boolean => e.pair === undefined && (e.category === null ? e.amount < 0 || e.splits !== undefined : kindOf(e.category) === "expense");
@@ -109,17 +134,7 @@ export function standingOf({ entries, kindOf }: Told, currency: string, month: s
   }
   const now = summarize(mine.filter((e) => e.posted >= first && e.posted <= (days.get(e.account)?.to ?? "")), kindOf)[currency];
   const was = summarize(mine.filter((e) => e.posted <= last && e.posted <= (days.get(e.account)?.then ?? "")), kindOf)[currency];
-  if (!now || !was || was.spending <= 0) return null;
-  const by = now.spending - was.spending;
-  const moved = new Map<string | null, number>(sharesOf(now, kindOf).map((s) => [s.category, s.amount]));
-  for (const s of sharesOf(was, kindOf)) moved.set(s.category, (moved.get(s.category) ?? 0) - s.amount);
-  const way = by < 0 ? -1 : 1;
-  const most = [...moved].sort((a, b) => way * (b[1] - a[1]) || (a[0] ?? "").localeCompare(b[0] ?? ""))[0];
-  return {
-    span, by, near: Math.abs(by) * 100 < was.spending * 3,
-    // (at least two fifths of the difference: less than that explains nothing)
-    ...(most && way * most[1] * 5 >= Math.abs(by) * 2 && most[1] !== 0 ? { why: { category: most[0], by: most[1] } } : {}),
-  };
+  return now && was && was.spending > 0 ? { span, now, was } : null;
 }
 
 /** The categories the bars name in colour: the largest over all the months shown. The rest are drawn as one. */

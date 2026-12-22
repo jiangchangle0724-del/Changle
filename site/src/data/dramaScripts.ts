@@ -1,5 +1,6 @@
 import type { T } from "../i18n";
 import { SCENES } from "./drama";
+import { hasScript } from "./dramaScriptIds";
 
 /**
  * 戏精大赏 · 新手台词本 (Steve on Nov 26: "看完之后根本不知道怎么去演"). On a 新手 table every actor
@@ -13,14 +14,20 @@ import { SCENES } from "./drama";
  * The rules a test checks: one script per role, in the scene's order, four steps each, in both
  * languages; short enough to read off a phone mid-scene; and a role that is always on stage (within
  * the scene's `min`) never names one that may not be. Written for two audiences, not translated.
+ *
+ * It is the biggest text the game has: phones open it once they are in (`party/drama/book.ts`), and what
+ * they need before that is in `dramaScriptIds.ts`.
  */
-export type ScriptStep = { say: T; ask: T };
+/** `to`: whom the question is for, a place among the scene's roles, when it's known (an AI-written scene); else it's read from the words. */
+export type ScriptStep = { say: T; ask: T; to?: number };
 export type RoleScript = { trait: T; steps: ScriptStep[] };
 export type SceneScript = { roles: RoleScript[]; culprit: T[] };
 
 const t = (zh: string, en: string): T => ({ zh, en });
 const s = (say: T, ask: T): ScriptStep => ({ say, ask });
 const r = (trait: T, ...steps: ScriptStep[]): RoleScript => ({ trait, steps });
+
+export { hasScript, INNOCENT } from "./dramaScriptIds";
 
 export const SCRIPTS: Record<string, SceneScript> = {
   "crime-open-house-cookie": {
@@ -2764,18 +2771,6 @@ export const SCRIPTS: Record<string, SceneScript> = {
     ],
   },
 };
-
-/**
- * Everyone innocent gets two things too, in the same box and at the same steps as the culprit's, so
- * a script that turns over looks the same for everyone: only the words say who the culprit is.
- */
-export const INNOCENT: T[] = [
-  t("盯住一个你觉得可疑的人，追问他一个细节：「你刚才说的，再说一遍？」", "Pick whoever looks shifty and press them on one detail: “Say that again?”"),
-  t("你也有小秘密：被问到的时候别慌，反问回去：「你怎么这么关心我？」", "You've got a secret too. If anyone gets close, don't panic. Answer with a question: “Why so interested in me?”"),
-];
-
-/** This scene has a 新手 script. */
-export const hasScript = (id: string | null | undefined): boolean => !!id && Object.prototype.hasOwnProperty.call(SCRIPTS, id);
 
 /** One role's script in a scene (found by the role's Chinese name, the same on every phone). */
 export function roleScript(id: string | null | undefined, role: T | null | undefined): RoleScript | undefined {

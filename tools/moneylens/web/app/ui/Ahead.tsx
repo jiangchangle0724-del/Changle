@@ -14,10 +14,13 @@ import { dayText } from "./meters";
 /** The most that is listed here; the calendar has all of it. */
 const MOST = 4;
 
-/** What the money of the month goes to, as one bar; over, all of it is what went out and what is to come. */
-function Track({ left }: { left: Left }) {
+/**
+ * What the money of the month goes to, as one bar; over, all of it is what went out and what is to come. `cost`: one more
+ * thing that is only being thought of (Answer.tsx), by its name.
+ */
+export function Track({ left, cost }: { left: Left; cost?: { name: string; amount: number } }) {
   const sum = (list: { amount: number }[]): number => list.reduce((n, x) => n + x.amount, 0);
-  const parts = [["spent", left.spent], ["bills", sum(left.bills)], ["goals", sum(left.goals)], ["left", left.left]] as const;
+  const parts = [["spent", left.spent], ["bills", sum(left.bills)], ["goals", sum(left.goals)], ["cost", cost?.amount ?? 0], ["left", left.left - (cost?.amount ?? 0)]] as const;
   const shown = parts.filter(([, amount]) => amount > 0), whole = shown.reduce((n, [, amount]) => n + amount, 0);
   let at = 0;
   return <>
@@ -29,7 +32,7 @@ function Track({ left }: { left: Left }) {
       })}
     </svg>
     <p class="left-key">{shown.filter(([name]) => name !== "left").map(([name, amount]) => <span key={name}>
-      <i class={`left-${name}`} aria-hidden="true" />{t(name === "spent" ? "leftKeySpent" : name === "bills" ? "leftKeyBills" : "leftKeyGoals")} {amountText(amount, left.currency)}
+      <i class={`left-${name}`} aria-hidden="true" />{name === "cost" ? cost!.name : t(name === "spent" ? "leftKeySpent" : name === "bills" ? "leftKeyBills" : "leftKeyGoals")} {amountText(amount, left.currency)}
     </span>)}</p>
   </>;
 }
@@ -53,13 +56,37 @@ function Sum({ left, today }: { left: Left; today: Day }) {
   </>;
 }
 
+/** A day as a small tile: its number, with the month when that is another one, and the day of the week under it. */
+export function DayTile({ day, today }: { day: Day; today: Day }) {
+  const weekday = new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { weekday: "short", timeZone: "UTC" }), date = Number(day.slice(8));
+  const far = day.slice(0, 7) !== today.slice(0, 7);
+  return <span class={far ? "ahead-day is-far" : "ahead-day"} aria-hidden="true"><strong>{far ? `${Number(day.slice(5, 7))}/${date}` : date}</strong>{weekday.format(new Date(`${day}T00:00:00Z`))}</span>;
+}
+
+/** Pay and bills by their days, soonest first. `open`: a bill's transactions, by its merchant. */
+export function Dues({ items, currency, today, own, open }: { items: Due[]; currency: string; today: Day; own: ReadonlySet<string>; open?: (merchant: string) => void }) {
+  const hint = useId();
+  return <>
+    <ul class="ahead-list">{items.map((d, i) => {
+      // (the day is drawn once for all that lands on it)
+      const words = <>
+        {i > 0 && items[i - 1]!.day === d.day ? <span /> : <DayTile day={d.day} today={today} />}
+        <span class="sr-only">{dayText(d.day, today)}</span>
+        <span class="ahead-name"><MerchantName name={d.name} own={own} /></span>
+        <span class={`ahead-amount is-${d.kind}`}>{d.kind === "pay" ? "+" : "−"}{amountText(d.amount, currency)}</span>
+      </>;
+      return <li key={`${d.kind}-${d.name}-${d.day}`}>{open && d.kind === "bill" ? <button type="button" class="ahead-row income-pick" aria-describedby={hint} onClick={() => open(d.name)}>{words}</button> : <span class="ahead-row">{words}</span>}</li>;
+    })}</ul>
+    {open && items.length > 0 && <span class="sr-only" id={hint}>{t("recurringOpenHint")}</span>}
+  </>;
+}
+
 export function Ahead({ left, items, currency, today, own, open, calendar }: {
   left?: Left; items: Due[]; currency: string; today: Day; own: Set<string>;
   /** A bill's transactions, by its merchant. */
   open?: (merchant: string) => void; calendar?: () => void;
 }) {
-  const hint = useId(), over = left !== undefined && left.left < 0;
-  const weekday = new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { weekday: "short", timeZone: "UTC" });
+  const over = left !== undefined && left.left < 0;
   return <section class="panel dashboard-coming" aria-labelledby="dash-coming">
     <div class="panel-head">
       <h2 class="sub" id="dash-coming">{left ? t(over ? "leftOver" : "leftLabel") : t("aheadTitle")}</h2>
@@ -73,17 +100,6 @@ export function Ahead({ left, items, currency, today, own, open, calendar }: {
       </p>
       <Track left={left} />
     </div>}
-    {items.length === 0 ? <p class="hint">{t("aheadNone")}</p> : <ul class="ahead-list">{items.slice(0, MOST).map((d, i) => {
-      // (the day is drawn once for all that lands on it, and with its month when that is the next one)
-      const same = i > 0 && items[i - 1]!.day === d.day, date = Number(d.day.slice(8));
-      const words = <>
-        {same ? <span /> : <span class="ahead-day" aria-hidden="true"><strong>{d.day.slice(0, 7) === today.slice(0, 7) ? date : `${Number(d.day.slice(5, 7))}/${date}`}</strong>{weekday.format(new Date(`${d.day}T00:00:00Z`))}</span>}
-        <span class="sr-only">{dayText(d.day, today)}</span>
-        <span class="ahead-name"><MerchantName name={d.name} own={own} /></span>
-        <span class={`ahead-amount is-${d.kind}`}>{d.kind === "pay" ? "+" : "−"}{amountText(d.amount, currency)}</span>
-      </>;
-      return <li key={`${d.kind}-${d.name}-${d.day}`}>{open && d.kind === "bill" ? <button type="button" class="ahead-row income-pick" aria-describedby={hint} onClick={() => open(d.name)}>{words}</button> : <span class="ahead-row">{words}</span>}</li>;
-    })}</ul>}
-    {open && items.length > 0 && <span class="sr-only" id={hint}>{t("recurringOpenHint")}</span>}
+    {items.length === 0 ? <p class="hint">{t("aheadNone")}</p> : <Dues items={items.slice(0, MOST)} currency={currency} today={today} own={own} open={open} />}
   </section>;
 }

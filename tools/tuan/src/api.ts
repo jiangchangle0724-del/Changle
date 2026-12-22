@@ -1,6 +1,7 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { ShopTax } from "./engine/tax";
+import type { Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
 import type { Permit } from "./engine/permits";
 import type { MealLine } from "./engine/meal";
@@ -23,8 +24,10 @@ import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
+import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
+import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
 import type { Sale } from "./engine/sale";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
@@ -39,6 +42,9 @@ export type ApiErrorCode =
   | ShopError
   | ApplyError
   | HelperError
+  | BookingError
+  | PlanError
+  | MoveError
   | "demo"
   | "notfound"
   | "signin" // not signed in (or the sign-in has run out)
@@ -237,6 +243,8 @@ export interface HomeShop {
   health?: 1 | 2;
   /** 勋章: how many it has earned (home shows the shops with more first); none: none yet */
   badges?: number;
+  /** 在线预约 (T80): it takes bookings on the site */
+  books?: { unit: BookingUnit; /** free this minute, or null where it doesn't say, or is closed */ free: number | null };
 }
 
 /** 勋章 as a buyer sees a shop's: earned, its level of how many; nothing of the numbers behind it. */
@@ -321,6 +329,91 @@ export interface ShopPage {
   again: number | null;
   /** 勋章 (src/engine/badges.ts): the ones it has earned */
   badges: BadgeMark[];
+  /** 在线预约 (T80): what can be booked there and what's taken, while it takes bookings */
+  booking?: BookingNow;
+  now: number;
+}
+
+// ---------- 在线预约 (T80, src/engine/booking.ts) ----------
+
+/** What can be booked at a shop, and the places taken from now to as far ahead as it goes: when, never by whom. */
+export interface BookingNow {
+  plan: BookingPlan;
+  held: Held[];
+}
+/** The page someone books on (GET /tuan/api/shops/<slug>/booking). */
+export interface BookPage extends BookingNow {
+  shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo">;
+  now: number;
+}
+/** A booking as the one who made it sees it (its code and the phone's last four open it, as an order). */
+export interface MyBooking {
+  code: string;
+  kind: string;
+  what: string;
+  unit: BookingUnit;
+  at: number;
+  end: number;
+  /** the day it belongs to there: the evening before, for one after midnight ("2026-12-26") */
+  day: string;
+  people: number;
+  name: string;
+  tail: string;
+  note: string;
+  status: BookingStatus;
+  /** a cancelled one: the shop cancelled it */
+  byShop: boolean;
+  /** what it comes to for its time, in cents, or null: paid at the shop */
+  price: number | null;
+  createdAt: number;
+}
+export interface BookingPage {
+  booking: MyBooking;
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
+  /** where to come, how long the place is kept for someone late (minutes), and what people should know */
+  address: string;
+  hold: number;
+  words: string;
+  /** may still be changed or cancelled by the one who made it: until it starts */
+  mayChange: boolean;
+  now: number;
+}
+/** 我的 and home: a phone's bookings, each as its ticket shows it (POST /tuan/api/bookings/mine). */
+export interface BookingCard extends Pick<MyBooking, "code" | "what" | "unit" | "at" | "end" | "people" | "status" | "byShop"> {
+  shop: { slug: string; name: string; color: Color; logo: string | null };
+}
+export interface MyBookingsPage {
+  bookings: BookingCard[];
+  now: number;
+}
+
+/** The shop's own page of its plan (GET, POST /tuan/api/my/shops/<slug>/booking); null: it never made one. */
+export interface BookingSetup {
+  name: string;
+  kind: ShopKind;
+  plan: BookingPlan | null;
+  /** bookings still to come: said before it's turned off */
+  coming: number;
+}
+/** The shop's board for a day (GET /tuan/api/my/shops/<slug>/bookings?day=, or ?see=<a booking's code> for its day), with every table in use now, and every booking that waits for the shop's word, whatever the day. */
+export interface BoardPage {
+  name: string;
+  look: ShopLook;
+  /** 示例店: what's done on its board stays on this phone */
+  demo: boolean;
+  plan: BookingPlan | null;
+  day: string;
+  /** (a name and a number only for those who may see the shop's customers) */
+  bookings: Booking[];
+  /** the days that can be looked at, each with how many are booked */
+  days: { day: string; n: number }[];
+  /** the newest one made on the site that's still to come, whatever its day: a new code here is a new booking */
+  newest: { code: string; day: string; at: number; end: number; what: string; name: string } | null;
+  rights: readonly Right[];
+  now: number;
+}
+export interface BoardMoved {
+  booking: Booking;
   now: number;
 }
 
@@ -370,6 +463,31 @@ export interface GiftView extends Gift {
   proof: string;
 }
 
+/**
+ * 商家的话，两种语言 (T82, src/engine/words.ts): what a merchant wrote, said in the other language, by the text
+ * as they wrote it. Any answer to a buyer may carry it, beside what it says.
+ */
+export interface Worded {
+  saying?: Record<string, string>;
+}
+/** One of a shop's texts and what's shown in its place to someone reading the other language. */
+export interface ShopWord {
+  kind: WordKind;
+  text: string;
+  /** "" while there's none */
+  said: string;
+  /** the shop's own wording */
+  own: boolean;
+  /** not said yet; false with no `said`: no translation could stand in its place */
+  waits: boolean;
+}
+/** The shop's own list of them (GET, POST /tuan/api/my/shops/<slug>/words); `on`: the site can translate. */
+export interface WordsPage {
+  name: string;
+  on: boolean;
+  words: ShopWord[];
+}
+
 /** 顾客名单: one of a shop's customers (src/server/store.ts customersOf); `key`, their number's last ten digits. */
 export interface Customer {
   key: string;
@@ -407,6 +525,18 @@ export interface PayOrder {
 }
 
 /** 收款对账, for the shop's people (helpers too): its orders of the last PAY_DAYS days, the newest first. The pasted bank notices never leave the phone. */
+/** 商家后台 · 订单 (T81, src/engine/desk.ts): a shop's orders of the last 30 days, from all its group buys on one list. */
+export interface DeskPage {
+  name: string;
+  /** what its group buys are called, by their ids ("" for the shop's own goods) */
+  offers: Record<string, string>;
+  orders: DeskOrder[];
+  /** there are older ones than the list holds: each group buy's own page has them */
+  more: boolean;
+  rights: readonly Right[];
+  now: number;
+}
+
 export interface PaymentsPage {
   name: string;
   orders: PayOrder[];
@@ -856,6 +986,9 @@ export interface MyOffer {
   unweighed: number;
   /** Has a priced item in stock and a way to receive it. Check opening times separately. */
   orderable: boolean;
+  /** the first of its goods with a picture (T81), and how many goods it has */
+  photo: string | null;
+  goods: number;
 }
 
 export interface MyShop {
@@ -872,8 +1005,10 @@ export interface MyShop {
   /** 店员账号: this account's part in it. A helper gets its group buys and what waits to be done, and nothing of how it's doing (its numbers, reviews and questions come empty). */
   role: MemberRole;
   rights: readonly Right[];
-  /** its page has a cover or a logo: the first of a new shop's steps (My.tsx) */
+  /** its page has a cover or a logo: the first of a new shop's steps (Today.tsx) */
   dressed: boolean;
+  /** 商家后台 (T81): its face, over its own pages */
+  look: Pick<ShopLook, "color" | "logo" | "cover">;
   /** A merchant-uploaded cover that this shop can reuse on its goods. */
   cover?: string;
   /** 卖出第一单: when its first order came in (null: none yet, a helper's view, or before this was kept) */
@@ -889,6 +1024,8 @@ export interface MyShop {
   application?: Application;
   /** 勋章 (src/engine/badges.ts): every badge, with how far to its next; for those who see its numbers, once it's live */
   badges?: Badge<ShopBadgeId>[];
+  /** 在线预约 (T80): whether it takes bookings, how many are still to come today, and how many wait for its word; absent: it never set them up */
+  booking?: { on: boolean; today: number; fresh: number };
 }
 
 /** Waiting for the site's owner; sent back to be changed; let in; turned down. */

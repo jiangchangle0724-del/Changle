@@ -75,9 +75,10 @@ How the game looks and moves, and what a design change has to keep: [DESIGN.md](
   the finale: the results stay to be read and saved, and its buttons lead back.
 * **One phone:** `changle.ca/trip/demo`, the whole game on one page.
 * **Addresses.** The Worker answers `changle.ca/trip` and `changle.ca/trip/*` (the routes in
-  `wrangler.jsonc`); the rest of changle.ca is the site. A bare `/trip` leads to the game's card on
-  the site and `/trip/tv` to the site's big screen. The old workers.dev address forwards to
-  changle.ca/trip.
+  `wrangler.jsonc`); the rest of changle.ca is the site. A bare `/trip` (what posters say) leads to
+  the one-phone game, its `?from=` along; 每人一部手机 in its lobby leads to the game's card on the
+  site, which opens a table. `/trip/tv` leads to the site's big screen. The old workers.dev address
+  forwards to changle.ca/trip.
 * **The site's side** (the game's card, opening it from a table, the way back) is in the site's
   code: `src/party/trip/` and `src/shared/engine/games/trip.ts`.
 * **The look** follows the site's: its night room around the game's printed things. See
@@ -125,10 +126,26 @@ npm run build        # then open dist/demo.html: the whole game on one page
 ```
 
 GitHub runs the first three on each pull request and on main after each merge
-(`.github/workflows/been-there.yml`): the browser tests in Chromium and WebKit, in four parts at
-once, each engine in two halves, about 9 minutes. A part that fails can be run again on its own. A
+(`.github/workflows/been-there.yml`): the browser tests in Chromium and WebKit, in six parts at
+once, each engine in three, shared out test by test, about a quarter of an hour (the 3D table is
+drawn in software there). A part that fails can be run again on its own. A
 push that only changes Markdown or `docs/` after a passing run doesn't test the phones again, and
 Markdown alone in this folder runs nothing.
+
+### The first page, and what a browser keeps
+
+`npm run build` writes three pages. `app.html` (a room, the big screen) and the one-phone game's page
+start with `src/client/boot.html` in them, the lobby's picture and the game's name, so there is
+something to see before any code is in; `dist/demo.html` is the same game as a single file, for opening
+from a folder. Files the page asks for carry a mark of their contents (`?v=…`, `file()` in
+`src/client/base.ts`), and `dist/client/_headers` tells browsers to keep them for a month: a new build
+has new marks, so nobody is left with an old file. The name is drawn from the font by
+`python3 scripts/logo.py` (needs fonttools and brotli), the table's photographs by `scripts/photo.cjs`
+from the game itself. `tests/e2e/opening.spec.ts` holds the first page to its size and its picture.
+
+What people do is counted with the site's own counter (`src/client/count.ts`; AGENTS.md, "Counting what
+people do"): games started, joined, played again and shared, as daily totals. Never a name or an id.
+Links say where they were sent (`?from=qr`, `friend`, `poster`).
 
 ### What real phones run into
 

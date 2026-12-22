@@ -24,7 +24,7 @@ export interface Switches {
   dispose(): void;
 }
 
-/** the route sign's front face (the dressing's totem is 0.38 deep, at z -1.1) */
+/** the route sign's front face (tools/places/transit.py: 0.38 deep, at z -1.1) */
 const FACE_Z = -1.1 + 0.19;
 const PANEL = { width: 0.44, height: 0.58, depth: 0.08, y: 1.06 };
 const LEVER_Y = 0.94;

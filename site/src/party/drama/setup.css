@@ -4,8 +4,26 @@
  */
 
 .dm.is-setup {
+  /* how tall a poster is, and the people on it */
+  --bill-h: clamp(236px, 42svh, 400px);
+  --bill-fig: clamp(104px, 19svh, 178px);
   flex: 1;
   gap: var(--space-3);
+}
+/* (someone with their own phone says whether they're on, under it: a little less poster) */
+.dm.is-setup:has(.dm-who-me) {
+  --bill-h: clamp(208px, 35svh, 380px);
+  --bill-fig: clamp(92px, 16svh, 168px);
+}
+/* (the host has the tabs and tonight's line as well: everything above the button on a small phone) */
+.dm.is-setup:has(.dm-who-me):has(.dm-bills-tabs) {
+  --bill-h: clamp(194px, 52svh - 150px, 380px);
+  --bill-fig: clamp(84px, 25svh - 80px, 168px);
+}
+/* (现编一出: the ideas come in under it) */
+.dm.is-setup.is-own:has(.dm-own) {
+  --bill-h: clamp(168px, 40svh - 84px, 320px);
+  --bill-fig: clamp(78px, 21svh - 54px, 150px);
 }
 
 /* ---------- the posters ---------- */
@@ -35,7 +53,7 @@
   position: relative;
   isolation: isolate;
   display: block;
-  height: clamp(236px, 42svh, 400px);
+  height: var(--bill-h);
   overflow: hidden;
   border-radius: var(--r-tile);
   background: radial-gradient(120% 80% at 50% 0%, #4a1630, #1c0f2a 60%, var(--night));
@@ -47,28 +65,17 @@
   scroll-snap-stop: always;
   cursor: pointer;
   transition:
+    height var(--dur-emphasis) var(--ease-out),
     transform var(--dur-emphasis) var(--ease-out),
     filter var(--dur-emphasis) var(--ease-out);
 }
-/* (someone with their own phone says whether they're on, under it: a little less poster) */
-.dm.is-setup:has(.dm-who-me) .dm-bill {
-  height: clamp(208px, 35svh, 380px);
+.is-own .dm-bill-text {
+  top: var(--space-4);
 }
-.dm.is-setup:has(.dm-who-me) .dm-bill-cast {
-  --fig-h: clamp(92px, 16svh, 168px);
-}
-.dm.is-setup:has(.dm-who-me) .dm-bill-cast > .is-masked {
-  --fig-h: clamp(102px, 18svh, 186px);
-}
-/* (the host has the tabs and tonight's line as well: everything above the button on a small phone) */
-.dm.is-setup:has(.dm-who-me):has(.dm-bills-tabs) .dm-bill {
-  height: clamp(194px, 52svh - 150px, 380px);
-}
-.dm.is-setup:has(.dm-who-me):has(.dm-bills-tabs) .dm-bill-cast {
-  --fig-h: clamp(84px, 25svh - 80px, 168px);
-}
-.dm.is-setup:has(.dm-who-me):has(.dm-bills-tabs) .dm-bill-cast > .is-masked {
-  --fig-h: clamp(94px, 28svh - 90px, 186px);
+@media (max-height: 760px) {
+  .is-own .dm-bill-bubble {
+    display: none;
+  }
 }
 .dm-bills-row .dm-bill:not(.is-on) {
   filter: brightness(0.5);
@@ -132,7 +139,8 @@
   filter: drop-shadow(0 2px 0 rgba(70, 14, 24, 0.9));
 }
 :lang(en) .dm-bill-text strong {
-  font-size: var(--text-2xl);
+  /* (one line, on the narrowest phone too) */
+  font-size: min(var(--text-2xl), 6.8vw);
   letter-spacing: -0.01em;
 }
 .dm-bill-text > span {
@@ -149,7 +157,7 @@
   right: 7%;
   display: flex;
   justify-content: center;
-  --fig-h: clamp(104px, 19svh, 178px);
+  --fig-h: var(--bill-fig);
 }
 .dm-bill-cast > span {
   position: relative;
@@ -160,12 +168,12 @@
   flex-basis: 44%;
 }
 .dm-bill-cast.n1 {
-  --fig-h: clamp(120px, 22svh, 200px);
+  --fig-h: calc(var(--bill-fig) * 1.14);
 }
 /* the one with something to hide stands in front, in the culprit's mask */
 .dm-bill-cast > .is-masked {
   z-index: 1;
-  --fig-h: clamp(116px, 21svh, 198px);
+  --fig-h: calc(var(--bill-fig) * 1.11);
   align-self: flex-end;
 }
 .dm-bill-mask {
@@ -207,7 +215,7 @@
 }
 .dm-bills-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .dm-bills-tabs button {
   position: relative;
@@ -445,13 +453,14 @@ button.dm-who-one {
 }
 .tvd .dm-bill-cast,
 .tvd .dm-bill-cast.n1 {
-  --fig-h: 300px;
-  bottom: 7%;
+  --fig-h: 288px;
+  bottom: 6%;
 }
 .tvd .dm-bill-cast > .is-masked {
-  --fig-h: 330px;
+  --fig-h: 318px;
 }
-.tvd .dm-bill-cast.n2 {
+.tvd .dm-bill-cast.n2,
+.tvd .is-own .dm-bill-cast {
   --fig-h: 262px;
 }
 .tvd .dm-bill-cast.n2 > span,

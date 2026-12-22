@@ -18,7 +18,7 @@ const S = {
   rulePenaltyCustom: ["每局结束，被认出来次数最多的人受罚；谁都没被认出来，全桌一起受罚。", "At the end of each round, whoever got spotted most takes the penalty. If nobody got spotted, the whole table takes it."],
   ruleScreen: ["大屏放在电视或电脑上，看得到整个人群，但不会标出谁是真人。", "Put the big screen on a TV or a computer: it shows the whole crowd and never marks who's human."],
   ruleControls: ["电脑上：方向键或 WASD 走，空格出拳，Shift 融入，E 分心。手柄：左摇杆走，A 出拳，X 融入，Y 分心。", "On a computer: arrow keys or WASD to walk, Space to punch, Shift to blend in, E to distract. A gamepad: left stick to walk, A to punch, X to blend in, Y to distract."],
-  // (the rules in three pictures: ui/Frames.tsx)
+  // (the rules in three little films: ui/Frames.tsx)
   frame1: ["你是颗团子，藏在路人堆里", "You're a dumpling, hiding among the passers-by"],
   frame2: ["走走停停，装成路人", "Stroll and stop, just like them"],
   frame3: ["认出别的团子，出拳！", "Spot another dumpling: punch!"],
@@ -278,6 +278,11 @@ const S = {
   start: ["开始", "Start"],
   needMore: ["还差 {n} 人，叫人来", "Need {n} more: invite"],
   waitHost: ["等主人开始", "Waiting for the host to start"],
+  // (the warm-up: a big screen is up, and you're already in its crowd)
+  warmHint: ["你已经在大屏的人群里，拖团子走走", "You're in the crowd on the big screen. Drag your dumpling"],
+  warmGot: ["打中了 {who}！", "You got {who}!"],
+  warmHit: ["被 {who} 打中了", "{who} got you"],
+  warmStick: ["热身：拖着团子在大屏上走", "Warm-up: drag your dumpling to walk on the big screen"],
   table: ["桌号", "Table"],
   room: ["房间", "Room"],
   backToTable: ["回到这桌", "Back to the table"],
@@ -349,6 +354,7 @@ const S = {
   tvGoalCustom: ["先到 {n} 分赢，被认出最多的受罚", "First to {n} wins. Whoever's spotted most takes the penalty"],
   tvGoalOff: ["先到 {n} 分赢，{m} 分钟一局", "First to {n} wins. {m} minutes a round"],
   tvGoalKnockout: ["每关 {m} 分钟，分高的晋级；淘汰的人当捣蛋鬼，骗他们出拳", "{m} minutes a stage, the best go through. Whoever's out plays on as a trickster"],
+  tvWarm: ["先热热身：拖手机上的团子走走，见朋友就出拳", "Warm up: drag your dumpling, punch a friend"],
   scanToJoin: ["扫码上桌", "Scan to join the table"],
   orEnter: ["或在 {host} 输入桌号", "or enter the table code at {host}"],
   orRoom: ["或在 {host} 输入房间号", "or enter the room code at {host}"],
@@ -421,13 +427,13 @@ const S = {
   pickPlaceHint: ["三个电脑对手藏在人群里。一局 {m} 分钟，先到 {n} 分的赢。", "Three computer rivals hide in the crowd. A round lasts {m} minutes; first to {n} wins."],
   justPlayed: ["刚玩过", "Just played"],
   // credits page
-  creditsIntro: ["这个游戏里每张图、每个模型从哪里来，能不能用。没有声音文件。", "Where every picture and model in this game comes from, and why we may use it. There are no sound files."],
-  creditsBackdrops: ["大厅里四个场地的小图", "The lobby's pictures of the four arenas"],
-  creditsBackdropsBody: ["海堤、站厅和戏台三张是 AI 画的：从用 ChatGPT 的图像生成（OpenAI）画的场地全景图上截下来的，没有用照片，也没有用别的游戏的美术。OpenAI 的条款把生成的图交给使用者。夜市那张是这个游戏自己的画面。我们缩小并压缩成了 WebP。", "The seawall, the transit hall and the theatre are AI-made: cropped from panoramas drawn with ChatGPT's image generation (OpenAI). No photos, and no art from other games. OpenAI's terms give the images to the person who made them. The night market's is a picture of the game itself. We shrank and compressed them to WebP."],
+  creditsIntro: ["这个游戏里每张图、每个模型、每句播报从哪里来，能不能用。音效和音乐是你的手机当场合成的。", "Where every picture, model and announcer's line in this game comes from, and why we may use it. The sounds and the music are made by your phone on the spot."],
+  creditsBackdrops: ["大厅里的场地图、怎么玩的三段小片、发链接时的图", "The lobby's pictures of the places, how to play in three little films, and a link's picture"],
+  creditsBackdropsBody: ["都是这个游戏自己的画面，小片是游戏里的小人演的。没有用照片，也没有用别的游戏的美术。", "All of the game itself; its own people act out the films. No photos, and no art from other games."],
   creditsPeople: ["人群里的人", "The people in the crowd"],
   creditsPeopleBody: ["小人和他们的衣服、帽子、头发、包是用代码从零捏出来的（游戏代码里的 tools/people），一共三十二种打扮，没有导入别人的模型或贴图。他们走路、出拳、跳舞这些动作来自 Quaternius 的 Universal Animation Library 1 和 2（CC0，公共领域），按小人的身材改过。", "The little people, their clothes, hats, hair and bags are sculpted from scratch in code (tools/people in the game's code), thirty-two outfits in all, with no outside models or textures. The way they walk, punch and dance is from Quaternius's Universal Animation Library 1 and 2 (CC0, public domain), adjusted to their proportions."],
-  creditsSets: ["场地里的立体布景", "The 3D set dressing"],
-  creditsSetsBody: ["用 Blender 脚本从零搭出来的（游戏代码里的 tools/blender），没有导入别人的模型或贴图。地面、传送带、聚光灯、海、海堤的自行车、夜市的灯、鞭炮和烟花是游戏代码自己画的。", "Built from scratch by a Blender script (tools/blender in the game's code), with no outside models or textures. The floors, the walkways, the spotlight, the sea, the seawall's bike, the night market's lights, the firecrackers and the fireworks are drawn by the game's own code."],
+  creditsSets: ["四个场地的立体布景", "The four places in 3D"],
+  creditsSetsBody: ["海堤、站厅、戏台和夜市，连同背后的城市和每盏灯照出来的光，都是用代码从零建出来的（游戏代码里的 tools/places），没有导入别人的模型或贴图。招牌上的字用的是 Noto Sans CJK 和 Unbounded（SIL Open Font License 1.1）。地面的图案、传送带、聚光灯、海、自行车、鞭炮和烟花是游戏自己画的。", "The seawall, the transit hall, the theatre and the night market, the city behind them and the light every lamp throws are built from scratch in code (tools/places in the game's code), with no outside models or textures. The letters on the signs are Noto Sans CJK and Unbounded (SIL Open Font License 1.1). The floors' patterns, the walkways, the spotlight, the sea, the bike, the firecrackers and the fireworks are drawn by the game itself."],
   creditsVoice: ["播报的声音", "The announcer's voice"],
   creditsVoiceBody: [
     "英文播报（First Blood、Double Kill 这些）是用开源的 Kokoro 语音模型（Apache 2.0）合成的，再在这个游戏自己的 tools/voice/make.py 里配上回声和音效；没有用任何别的游戏的录音。",

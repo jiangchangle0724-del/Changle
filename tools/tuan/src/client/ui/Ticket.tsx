@@ -11,7 +11,7 @@ import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { photoUrl } from "../api";
 import { dayText, pickupStage, slotDayWords, t } from "../i18n";
-import { brandStyle, Copyable, IconNext, IconPin, Lines, money } from "./common";
+import { brandStyle, Copyable, IconNext, IconPin, initial, Lines, money } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
 
@@ -37,7 +37,7 @@ export function TicketHead({ name, logo, end }: { name: string; logo?: string | 
   return (
     <>
       <span class="store-logo ticket-logo" aria-hidden="true">
-        {logo ? <img src={photoUrl(logo, true)} alt="" decoding="async" /> : ([...name.trim()][0] ?? "")}
+        {logo ? <img src={photoUrl(logo, true)} alt="" decoding="async" /> : initial(name)}
       </span>
       <strong class="ticket-shop">{name}</strong>
       {end}
@@ -46,7 +46,7 @@ export function TicketHead({ name, logo, end }: { name: string; logo?: string | 
 }
 
 /** What became of it, stamped over the ticket: 已取货 with its day, 已取消. */
-function Stamp({ word, at, bad = false }: { word: string; at?: number | null; bad?: boolean }) {
+export function Stamp({ word, at, bad = false }: { word: string; at?: number | null; bad?: boolean }) {
   return (
     <span class={bad ? "ticket-stamp ticket-stamp-bad" : "ticket-stamp"}>
       <strong>{word}</strong>
@@ -160,7 +160,7 @@ export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: n
 }
 
 /** A QR code of `text`, drawn once the code that makes it has come: it's fetched only for this (uqr, as the poster's). */
-function QrCode({ text, label }: { text: string; label: string }) {
+export function QrCode({ text, label }: { text: string; label: string }) {
   const [drawn, setDrawn] = useState<{ size: number; path: string } | null>(null);
   useEffect(() => {
     let live = true;

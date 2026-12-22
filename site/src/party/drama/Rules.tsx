@@ -34,8 +34,9 @@ const STEPS: { icon: LucideIcon; title: T; text: T }[] = [
 
 const MORE: { title: T; lines: T[] }[] = [
   {
-    title: { zh: "四种玩法", en: "Four ways to play" },
+    title: { zh: "五种玩法", en: "Five ways to play" },
     lines: [
+      { zh: "现编一出：每个人丢一个点子，AI 当场写成一出戏，台词都写好，照着念就行。点子会发给 AI，别写真人的名字。每天免费写 3 出，会员不限。", en: "Made to order: everyone throws in an idea and AI writes the play on the spot, every line of it. The ideas go to the AI, so leave out real names. Three a day are free; members have no limit." },
       { zh: "揪出坏人：演一出狗血剧，猜谁在撒谎。一个人上台就是独角戏，大家猜 TA 藏着哪个秘密。", en: "Find the culprit: act out a soap opera and guess who's lying. With one on stage it's a monologue: guess which secret they're hiding." },
       { zh: "演技 PK：两个人用不同的状态说同一句台词，比谁更会演。", en: "Acting duel: two people say the same line in two different states." },
       { zh: "名场面：重演有名的电影和电视剧片段，可以先看原片。", en: "Famous scenes: replay a moment from a film or a show. You can watch the original first." },

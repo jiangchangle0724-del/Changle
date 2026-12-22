@@ -3,6 +3,7 @@
 // stands (confirmed, paid, the goods in, posted, cancelled), and of the goods it kept: one that
 // costs less than it was told of (a sale's price counts), or can be had again. On a lock screen anyone near may read
 // it. Leave personal details in the app. Each message is in the language the phone asked for.
+import { bookingClock, bookingWhen, type Booking } from "./booking";
 import type { Issue } from "./issue";
 import { amountChanged } from "./summary";
 import { dollars } from "./money";
@@ -115,13 +116,13 @@ const offerName = (book: OfferBook, zh: boolean): string => (book.offer.kind ===
 const placeOf = (book: OfferBook, order: Order) => (order.how === "pickup" ? book.points.find((point) => point.id === order.pickupId) : undefined);
 const ruleOf = (book: OfferBook, order: Order) => (order.how === "delivery" ? book.rules.find((rule) => rule.id === order.ruleId) : undefined);
 
-/** A tap on the first sale opens the merchant's home for its celebration. */
+/** A tap opens the order itself; on the first sale, the merchant's home, for its celebration. */
 export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order, first = false): PushMessage {
   const zh = lang === "zh";
   return {
     t: first ? (zh ? "卖出第一单啦" : "Your first sale") : zh ? "新订单" : "New order",
     b: `#${order.seq}`,
-    u: first ? "/tuan/my" : `/tuan/my/t/${book.offer.id}`,
+    u: first ? "/tuan/my" : `/tuan/my/t/${book.offer.id}?order=${order.code}`,
     g: `order-${order.code}`,
   };
 }
@@ -186,6 +187,20 @@ export function issueMessage(lang: PushLang, book: OfferBook, order: Order, _iss
   };
 }
 
+/** 在线预约 (T80): its shop's phones hear of a new booking (`ask`: it waits for their word), or of one its customer called off or moved: when and what, nobody's name. */
+export function shopBookingMessage(event: "new" | "ask" | "cancelled" | "moved", lang: PushLang, slug: string, booking: Pick<Booking, "code" | "what" | "at" | "end">, day: string): PushMessage {
+  const zh = lang === "zh";
+  const t = { new: ["新预约", "New booking"], ask: ["新预约，等你确认", "New booking to confirm"], cancelled: ["预约取消了", "A booking was cancelled"], moved: ["预约改了时间", "A booking was moved"] }[event][zh ? 0 : 1];
+  return { t, b: `${bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/my/s/${slug}/bookings?day=${day}`, g: `booking-${booking.code}` };
+}
+
+/** …and the phone of whoever booked: the shop confirmed it, moved it to another time, called it off, or it's an hour away. */
+export function bookingMessage(event: "confirmed" | "moved" | "cancelled" | "soon", lang: PushLang, shop: string, booking: Pick<Booking, "code" | "what" | "at" | "end">): PushMessage {
+  const zh = lang === "zh";
+  const t = { confirmed: ["预约确认了", "Your booking is confirmed"], moved: ["商家改了你的预约时间", "The shop moved your booking"], cancelled: ["预约被商家取消了", "The shop cancelled your booking"], soon: ["快到你预约的时间了", "Your booking is coming up"] }[event][zh ? 0 : 1];
+  return { t, b: `${shop} · ${event === "soon" ? bookingClock(booking.at, booking.end) : bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/b/${booking.code}`, g: `booking-${booking.code}` };
+}
+
 export function hereMessage(lang: PushLang, book: OfferBook, order: Order): PushMessage {
   return {
     t: lang === "zh" ? "顾客到了" : "A buyer is here",
@@ -205,8 +220,8 @@ export function issueAnswerMessage(lang: PushLang, _book: OfferBook, order: Orde
   };
 }
 
-export function questionMessage(lang: PushLang, id: string, _good: string, _words: string): PushMessage {
-  return { t: lang === "zh" ? "有人提问了" : "New product question", b: "", u: "/tuan/my", g: `question-${id}` };
+export function questionMessage(lang: PushLang, id: string, shop: string, _good: string, _words: string): PushMessage {
+  return { t: lang === "zh" ? "有人提问了" : "New product question", b: "", u: `/tuan/my/shop?shop=${shop}&open=questions`, g: `question-${id}` };
 }
 
 /** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", the shop and the group buy under it); a tap opens the order. */

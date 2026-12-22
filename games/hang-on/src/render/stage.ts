@@ -21,6 +21,7 @@ import { Depth } from './depth';
 import { Dumpling, STINK } from './dumpling';
 import { Festive } from './festive';
 import type { FestId } from '../fest';
+import type { PlateId } from './plates';
 import { moodOf } from './mood';
 import { Foreground } from './fore';
 import { FrameWatch } from './framewatch';
@@ -31,7 +32,7 @@ import { drawFogAndRings, drawGrillsAndBells } from './mechanics-b';
 import { drawChaseBarrel } from './chase-barrel';
 import { drawClaw, drawCrafts, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
 import { clawHead } from '../physics/mechanics-c';
-import { fadePhoneControls, phoneCameraAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
+import { ANCHOR, EDGE, edgeSpot, fadePhoneControls, phoneAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
 
 export interface Camera {
   x: number;
@@ -45,6 +46,8 @@ export interface Camera {
 const SHAKE_X = 18;
 const SHAKE_Y = 12;
 const TRAUMA_DECAY = 1.5;
+/** 电视的镜头到关卡两头最多往里让多少（画面宽的几成）。 */
+const TV_EDGE = 0.2;
 /** 镜头往前推多少（4%）、多快回来（每秒）。 */
 const PUNCH_ZOOM = 0.04;
 const PUNCH_DECAY = 4;
@@ -86,6 +89,19 @@ interface Trail {
 }
 
 const STAR_COLORS = [0xfff6e9, 0xffd166, 0xffffff];
+/**
+ * 画布在页面里占多大（页面的 CSS 让它铺满屏幕）：量画布自己，不问 innerWidth。iPhone 从桌面图标打开、横过来的时候，
+ * `resize` 先来，那一刻的 innerWidth 还是竖着的旧值，之后不再有 `resize`，画面就停在竖屏那么宽、右半边空着（12-21 Steve 的截图）。
+ * 画布还没显示出来（量到 0）时先用窗口的大小，显示出来以后 ResizeObserver 会再叫一次。
+ */
+function boxOf(canvas: HTMLCanvasElement): [number, number] {
+  // clientWidth 是转 90 度之前的大小（src/ui/rotate.ts），正好是要画的那么大
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  // 样式还没来的时候画布照自己的细度占地方，照着它改细度就越撑越大：比屏幕还大就当没量到
+  const most = Math.max(innerWidth, innerHeight) + 2;
+  return w >= 1 && h >= 1 && w <= most && h <= most ? [w, h] : [innerWidth, innerHeight];
+}
 /** 台子塌了掉下来的碎块，按世界（A14）：桌布和木头、码头的木板、后厨的瓷盘和蒸笼、雪块、老宅的朽木和瓦、太空站的面板。 */
 const CRUMBS: Record<WorldId, number[]> = {
   table: [0xe8d5b0, 0xb08050, 0xfff6e9],
@@ -98,6 +114,11 @@ const CRUMBS: Record<WorldId, number[]> = {
 
 export class Stage {
   readonly cam: Camera = { x: 300, y: 500, z: 1, trauma: 0 };
+  /**
+   * 大厅（3.0）：人站在画面的这一块里（画面上的框，src/ui/home.ts 量的），镜头推近到看得清脸，不跟着跑。
+   * 不在大厅是 null。
+   */
+  home: { left: number; top: number; width: number; height: number } | null = null;
   /** 主机按它缩放物理时间：摔死后慢 0.3 秒。 */
   timeScale = 1;
   readonly reduced: boolean;
@@ -125,6 +146,15 @@ export class Stage {
   private readonly ropesG = new Graphics();
   private readonly trailsG = new Graphics();
   private readonly playersC = new Container();
+  /** 手按下去会抓到哪（3.0）：左手蓝的半圈、右手橙的半圈。 */
+  private readonly leadsG = new Graphics();
+  private leadDots: { x: number; y: number; a: number }[] = [];
+  /** 手机局：画面外面的队友在边上点一个头。 */
+  private readonly edgeG = new Graphics();
+  /** 这部手机是第几个人；电视（大家一起看）是 -1。 */
+  private meNow = -1;
+  /** 镜头往摇杆推的方向多看多少（世界像素，慢慢跟）。 */
+  private look = { x: 0, y: 0 };
   private readonly fx: Particles;
   private readonly vignette = new Graphics();
   private readonly flash = new Graphics();
@@ -164,11 +194,13 @@ export class Stage {
   private bubbleT = 0;
   private W = 1;
   private H = 1;
+  /** 画布在页面里的大小变了，下一帧开头跟上（在回调里就改的话，这一帧会闪一下空白）。 */
+  private stale = false;
 
   private constructor(
     app: Application,
     reduced: boolean,
-    private readonly plates: Partial<Record<WorldId, string>>,
+    private readonly plates: Partial<Record<PlateId, string>>,
     /** 手机屏幕：镜头拉近一点，糯米团别小得看不清。 */
     private readonly compact: boolean,
     smallTouch: boolean,
@@ -185,8 +217,8 @@ export class Stage {
       this.fx.cap = 150;
       this.screenFx.cap = 60;
     }
-    this.world.addChild(this.abyssBody, this.propsG, this.envG, this.droneG, this.shadowsG, this.ropesG, this.mechanicsG, this.trailsG, this.playersC, this.holdG, this.fx.view, this.abyssTop, this.scrollG);
-    this.root.addChild(this.screenFx.view, this.world, this.vignette, this.flash, this.fogG);
+    this.world.addChild(this.abyssBody, this.propsG, this.envG, this.droneG, this.shadowsG, this.ropesG, this.mechanicsG, this.trailsG, this.playersC, this.leadsG, this.holdG, this.fx.view, this.abyssTop, this.scrollG);
+    this.root.addChild(this.screenFx.view, this.world, this.vignette, this.flash, this.fogG, this.edgeG);
     app.stage.addChild(this.root);
   }
 
@@ -194,17 +226,19 @@ export class Stage {
    * 建画面：Pixi 要异步初始化。plates：每个世界的远景画地址（主机页和开发页给 `src/render/plates.ts` 的）；
    * compact：画在手机上（手机局），镜头近一些；fest：今天是哪个节日（`festNow`，不是就不给）。
    */
-  static async create(canvas: HTMLCanvasElement, opts: { plates?: Partial<Record<WorldId, string>>; compact?: boolean; fest?: FestId | null } = {}): Promise<Stage> {
+  static async create(canvas: HTMLCanvasElement, opts: { plates?: Partial<Record<PlateId, string>>; compact?: boolean; fest?: FestId | null } = {}): Promise<Stage> {
     const smallTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+    const [width, height] = boxOf(canvas);
     const init = {
       canvas,
-      width: innerWidth,
-      height: innerHeight,
+      width,
+      height,
       // 手机上不开多重采样抗锯齿：iPhone 上整屏 2 倍大小要多占四十多 MB 显存，手机局玩久了容易被系统关掉（11-18）；
       // 2 倍分辨率下边缘看不太出来
       antialias: !smallTouch,
       resolution: Math.min(2, devicePixelRatio || 1),
-      autoDensity: true,
+      // 画布在页面里多大由 CSS 说了算（铺满）；Pixi 只管画多细，不往画布上写死宽高
+      autoDensity: false,
       backgroundAlpha: 1,
       background: '#1d2a4a',
       powerPreference: 'high-performance' as const,
@@ -222,13 +256,22 @@ export class Stage {
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const stage = new Stage(app, reduced, opts.plates ?? {}, !!opts.compact, smallTouch, opts.fest ?? null);
     stage.resize();
+    // 横过来、收起地址栏、分屏：画布的大小一变就会来，不用页面自己听 resize
+    new ResizeObserver(() => {
+      stage.stale = true;
+    }).observe(canvas);
     return stage;
   }
 
-  /** 画布永远铺满窗口（页面的 CSS 也这么写）。 */
+  /** 画面多宽（CSS 像素）：声音偏左偏右照它算。 */
+  get width(): number {
+    return this.W;
+  }
+
+  /** 照画布现在的大小重排（大小没变就什么都不做）。 */
   resize(): void {
-    const W = innerWidth;
-    const H = innerHeight;
+    this.stale = false;
+    const [W, H] = boxOf(this.app.canvas);
     if (W === this.W && H === this.H) return;
     this.W = W;
     this.H = H;
@@ -268,7 +311,9 @@ export class Stage {
     this.backdrop?.destroy();
     this.depth?.view.destroy({ children: true });
     this.terrain?.view.destroy({ children: true });
-    this.backdrop = new Backdrop(this.world_, this.pal, this.screenFx, this.plates[this.world_]);
+    // 节日关有自己的远景画就用它（圣诞关的雪山小镇）；节日那几天，同一个世界的别的关也用
+    const festPlate = level.fest ?? (this.fest === 'xmas' && this.world_ === 'snow' ? this.fest : null);
+    this.backdrop = new Backdrop(this.world_, this.pal, this.screenFx, (festPlate && this.plates[festPlate]) || this.plates[this.world_]);
     this.backdrop.rain = this.world_ === 'van' && (level.teaches === 'ice' || level.rects.some((r) => r.material === 'ice'));
     this.backdrop.resize(this.W, this.H);
     this.backdrop.light = this.detail === 2;
@@ -705,15 +750,22 @@ export class Stage {
   // ---------------------------------------------------------------- 镜头
 
   updateCamera(sim: SimView, dt: number, phonePlayer?: number): void {
+    if (this.stale) this.resize();
     const cam = this.cam;
     const level = sim.level;
+    if (this.home) {
+      this.homeCamera(sim, dt);
+      return;
+    }
+    this.atHome = false;
     // 手机房主排在手柄后面；收到快照的手机由 PhoneView 明确传自己的座位。
     // compact 单独不启用避让（电视局和回放的镜头照旧）。
     const hostPhone = this.compact && document.body.classList.contains('phone');
     const me = phonePlayer ?? (hostPhone ? sim.players.length - 1 : -1);
     const root = this.compact && me >= 0 ? document.getElementById(hostPhone ? 'touch' : 'pad') : null;
-    const phone = root ? readPhoneLayout(root, this.W, this.H) : null;
+    const phone = root ? readPhoneLayout(root) : null;
     const local = phone ? sim.players[me] : undefined;
+    this.meNow = this.compact ? me : -1;
     // 镜头跟着还在路上的人（比谁先到了终点的不算）
     const alive = sim.players.filter((p) => !p.dead && !p.done);
     const ps = local && !local.dead ? [local] : alive.length ? alive : sim.players;
@@ -765,21 +817,34 @@ export class Stage {
     }
     const W = this.W;
     const H = this.H;
-    // 缩放：基础按屏幕大小，人分散了再缩到都能看见；手机屏幕小，基础近一些
-    const base = this.compact ? Math.max(0.55, Math.min(1.1, Math.min(W / 820, H / 500))) : Math.max(0.6, Math.min(1.25, Math.min(W / 1000, H / 640)));
-    const fit = Math.min((phone?.safe.w ?? W) / (bw + 420), (phone?.safe.h ?? H) / (bh + 360));
+    // 缩放：基础按屏幕大小，人分散了再缩到都能看见；手机屏幕小，基础近一些（3.0 又近了一成半，人看得清）
+    const base = this.compact ? Math.max(0.55, Math.min(1.15, Math.min(W / 760, H / 432))) : Math.max(0.6, Math.min(1.25, Math.min(W / 1000, H / 640)));
+    const fit = Math.min(W / (bw + 420), H / (bh + 360));
     // 坐不住的场地只有一屏：整个场地都看得见（哪块要塌、谁在哪一眼看全）
     let zt = level.arena ? Math.min(W / level.w, H / level.h) : Math.max(0.45, Math.min(base, fit));
-    if (phone) zt = phoneZoom(level, W, H, phone.safe, Math.min(zt, fit));
+    if (phone) zt = phoneZoom(level, W, H, local && !level.arena && !bw && !bh ? base : zt);
+    // 往摇杆推的方向、正在飞的方向多看一截（减弱动效时不动）
+    if (local && !local.dead && !level.arena && !this.reduced) {
+      const f = Math.min(1, dt * 2.2);
+      const wx = local.aim.x * 62 + Math.max(-70, Math.min(70, local.body.vx * 0.12));
+      const wy = local.aim.y * 34 + Math.max(-60, Math.min(70, local.body.vy * 0.1));
+      this.look.x += (wx - this.look.x) * f;
+      this.look.y += (wy - this.look.y) * f;
+      tx += this.look.x;
+      ty += this.look.y;
+    }
     // 过关：镜头推近一点看大家一起跳（A8）
     if (sim.won && !level.arena && !this.reduced && !phone) zt *= 1.22;
     const clampX = (x: number, z: number): number => {
-      if (phone) return phoneCameraAxis(x, level.w, W, phone.safe.x, phone.safe.w, z, 60, 60);
+      if (phone) return phoneAxis(x, level.w, W, W * (level.arena ? 0.5 : document.body.classList.contains('lefty') ? 1 - ANCHOR.x : ANCHOR.x), z, W * (level.arena ? 0.5 : EDGE), W * (level.arena ? 0.5 : EDGE));
+      // 电视：开局、到终点时人也别贴着边，两头各让出一截远景（场地类的整个看得见，放中间）
       const hw = W / 2 / z;
-      return level.w <= hw * 2 ? level.w / 2 : Math.max(hw - 60, Math.min(level.w - hw + 60, x));
+      const over = level.arena ? 60 : (W * TV_EDGE) / z;
+      return level.w <= hw * 2 ? level.w / 2 : Math.max(hw - over, Math.min(level.w - hw + over, x));
     };
     const clampY = (y: number, z: number): number => {
-      if (phone) return phoneCameraAxis(y, level.h, H, phone.safe.y, phone.safe.h, z, 40, 80);
+      // ty 已经比身子高 50（世界像素），这里再按人该在屏幕多低的地方放
+      if (phone) return phoneAxis(y + 50, level.h, H, H * ANCHOR.y, z, 54 + 40 * z, 80 * z);
       const hh = H / 2 / z;
       return level.h <= hh * 2 ? level.h / 2 : Math.max(hh - 40, Math.min(level.h - hh + 80, y));
     };
@@ -823,6 +888,29 @@ export class Stage {
   }
 
   /** 世界坐标 → 屏幕坐标（鼠标指向用）。 */
+  /** 大厅：大家站的那一段正好放进 home 那一块，脚下留出台子。第一次直接摆好，之后慢慢跟。 */
+  private atHome = false;
+  private homeCamera(sim: SimView, dt: number): void {
+    const { cam } = this;
+    const box = this.home!;
+    this.introT = 0;
+    this.meNow = -1;
+    const xs = sim.players.map((p) => p.body.x);
+    const x0 = xs.length ? Math.min(...xs) : sim.level.spawn.x;
+    const x1 = xs.length ? Math.max(...xs) : sim.level.spawn.x;
+    // 站在一起的时候以起点为准（有人半路重生、从上面掉下来，镜头不跟着跳）
+    const y = sim.level.spawn.y;
+    const z = Math.max(0.7, Math.min(2.6, Math.min(box.width / (x1 - x0 + 210), box.height / 225)));
+    const tx = (x0 + x1) / 2 + (this.W / 2 - (box.left + box.width / 2)) / z;
+    const ty = y - 22 + (this.H / 2 - (box.top + box.height * 0.56)) / z;
+    const f = this.atHome ? Math.min(1, dt * 5) : 1;
+    this.atHome = true;
+    cam.z += (z - cam.z) * f;
+    cam.x += (tx - cam.x) * f;
+    cam.y += (ty - cam.y) * f;
+    cam.trauma = Math.max(0, cam.trauma - dt * TRAUMA_DECAY);
+  }
+
   toScreen(p: Pt): Pt {
     const { cam } = this;
     return { x: (p.x - cam.x) * cam.z + this.W / 2, y: (p.y - cam.y) * cam.z + this.H / 2 };
@@ -831,6 +919,7 @@ export class Stage {
   // ---------------------------------------------------------------- 每帧
 
   draw(sim: SimView, dt: number): void {
+    if (this.stale) this.resize();
     this.t += dt;
     if (this.detail > 0 && !(typeof navigator !== 'undefined' && navigator.webdriver) && this.watch.tick(performance.now())) this.lessDetail();
     // 慢动作：摔死后 0.3 秒 0.25 倍，再 0.25 秒回到 1
@@ -874,6 +963,8 @@ export class Stage {
     if (sim.level.claw) drawClaw(this.mechanicsG, sim);
     this.drawTrails(sim);
     this.syncPlayers(sim);
+    this.drawLeads(sim, dt);
+    this.drawEdges(sim);
     // 结束时只有赢的（笑着的）一起跳；坐不住时手抓久了要抖
     const slips = sim.rules?.mode === 'last';
     sim.players.forEach((p, i) => this.dumplings[i]?.update(p, dt, sim.won && p.face === 'win', this.t, slips, moodOf(sim.level, sim.time, sim.tideY, p.body, p.dead)));
@@ -889,6 +980,62 @@ export class Stage {
   }
 
   /** 一直掉帧：降一级（先关近景光斑和斜光，再不画台子的侧面）。截图、测试用的无头浏览器不降，画面才稳。 */
+  /**
+   * 手按下去会抓到哪（3.0）：左手一个蓝的左半圈，右手一个橙的右半圈，两只手指着同一处就合成一个圈。
+   * 手机上只画自己的；电视上谁推着摇杆画谁的，中间一点是他的颜色。
+   */
+  private drawLeads(sim: SimView, dt: number): void {
+    const g = this.leadsG.clear();
+    if (!sim.leads?.length || sim.won) return;
+    const breathe = this.reduced ? 0 : Math.sin(this.t * 6) * 0.9;
+    sim.players.forEach((p, i) => {
+      if (this.meNow >= 0 && i !== this.meNow) return;
+      const aimed = Math.hypot(p.aim.x, p.aim.y) > 0.15 && !p.dead && !p.done;
+      for (const k of [0, 1] as const) {
+        const d = (this.leadDots[i * 2 + k] ??= { x: 0, y: 0, a: 0 });
+        const q = aimed && !p.arms[k].grip ? (sim.leads?.[i]?.[k] ?? null) : null;
+        if (q) {
+          const f = d.a < 0.05 ? 1 : Math.min(1, dt * 20);
+          d.x += (q.x - d.x) * f;
+          d.y += (q.y - d.y) * f;
+        }
+        d.a += ((q ? 1 : 0) - d.a) * Math.min(1, dt * 13);
+        if (d.a < 0.03) continue;
+        const r = 10.5 + breathe + (1 - d.a) * 9;
+        const mid = k === 0 ? Math.PI : 0;
+        const a0 = mid - 1.32;
+        const a1 = mid + 1.32;
+        const arc = (): Graphics => g.moveTo(d.x + Math.cos(a0) * r, d.y + Math.sin(a0) * r).arc(d.x, d.y, r, a0, a1);
+        arc().stroke({ width: 7.5, color: OUTLINE, alpha: 0.62 * d.a, cap: 'round' });
+        arc().stroke({ width: 4, color: k === 0 ? 0x5cc0ff : 0xffb04a, alpha: d.a, cap: 'round' });
+        g.circle(d.x, d.y, 3.6).fill({ color: OUTLINE, alpha: 0.6 * d.a });
+        g.circle(d.x, d.y, 2.2).fill({ color: this.meNow >= 0 ? 0xfff6e6 : p.color, alpha: d.a });
+      }
+    });
+  }
+
+  /** 手机局：队友跑到画面外面去了，在边上点一个他颜色的头，尖角指着他。 */
+  private drawEdges(sim: SimView): void {
+    const g = this.edgeG.clear();
+    if (this.meNow < 0 || sim.players.length < 2 || sim.level.arena) return;
+    sim.players.forEach((p, i) => {
+      if (i === this.meNow || p.dead || p.done) return;
+      const at = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: 34, top: 84, bottom: 30 });
+      if (!at) return;
+      const c = Math.cos(at.angle);
+      const s = Math.sin(at.angle);
+      const tip = (d: number, w: number): number[] => [at.x + c * d, at.y + s * d, at.x + c * 4 - s * w, at.y + s * 4 + c * w, at.x + c * 4 + s * w, at.y + s * 4 - c * w];
+      g.poly(tip(25, 13)).fill(OUTLINE);
+      g.circle(at.x, at.y, 15).fill(OUTLINE);
+      g.poly(tip(20, 9)).fill(p.color);
+      g.circle(at.x, at.y, 12).fill(p.color);
+      for (const e of [-4, 4]) {
+        g.circle(at.x + e, at.y - 1.5, 3).fill(0xffffff);
+        g.circle(at.x + e + c * 1.1, at.y - 1.5 + s * 1.1, 1.6).fill(0x2a1f3a);
+      }
+    });
+  }
+
   private lessDetail(): void {
     this.detail = this.detail === 2 ? 1 : 0;
     if (this.detail < 2) {

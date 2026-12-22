@@ -17,14 +17,18 @@ import "./setup.css";
 
 /*
  * Before the show (Dec 21: "是否使用简单轻松易懂"). It was a form of nine groups and thirty-four buttons,
- * with 开演 at the end of it. Now it's what a theatre has outside: four posters to swipe through, one
+ * with 开演 at the end of it. Now it's what a theatre has outside: a few posters to swipe through, one
  * line of how tonight is set (a tap opens the rest), who goes on first, and 开演 always under the
  * thumb. Nothing has to be chosen.
  */
 
-type Mode = DramaView["mode"];
-type Player = { role: T; color: string; mood?: Mood; palace?: boolean; masked?: boolean; talks?: boolean };
-type Bill = { mode: Mode; tab: T; title: T; line: T; bg: string; cast: Player[]; bubble?: T };
+/** What a poster is for: one of the ways to play, or a scene written for the table (现编一出: a `show` with `own` on). */
+export type Show = DramaView["mode"] | "own";
+export const showOf = (v: Pick<DramaView, "mode" | "own">): Show => (v.own ? "own" : v.mode);
+/** What the host's phone sends when that poster is picked. */
+export const showConfig = (s: Show) => (s === "own" ? { own: true } : { mode: s, own: false });
+type Player = { role: T; color: string; mood?: Mood; palace?: boolean; masked?: boolean; talks?: boolean; bubble?: T };
+type Bill = { mode: Show; tab: T; title: T; line: T; bg: string; cast: Player[]; bubble?: T };
 
 const BILLS: Bill[] = [
   {
@@ -37,6 +41,18 @@ const BILLS: Bill[] = [
       { role: { zh: "奶奶", en: "Grandma" }, color: "#ff9cc5", mood: "angry" },
       { role: { zh: "霸总", en: "The CEO" }, color: "#ffcf6b", masked: true, mood: "sly" },
       { role: { zh: "新娘", en: "Bride" }, color: "#4be38f", mood: "scared" },
+    ],
+  },
+  {
+    mode: "own",
+    tab: { zh: "现编", en: "Yours" },
+    title: { zh: "现编一出", en: "Made to order" },
+    line: { zh: "说一句话，AI 马上写成一出戏", en: "Say a sentence. AI writes the play." },
+    bg: "scene-show-rehearsal-leak",
+    cast: [
+      { role: { zh: "吸血鬼", en: "Vampire" }, color: "#ff5577", mood: "shy", bubble: { zh: "谁偷了饺子", en: "Who took it?" } },
+      { role: { zh: "编剧", en: "Screenwriter" }, color: "#4be38f", mood: "laugh", talks: true },
+      { role: { zh: "圣诞老人", en: "Santa" }, color: "#ff5577", mood: "scared", bubble: { zh: "走错门了", en: "Wrong house" } },
     ],
   },
   {
@@ -86,19 +102,20 @@ function PosterCast({ b, on }: { b: Bill; on: boolean }) {
               <MaskArt culprit />
             </span>
           )}
-          {b.bubble && <span className="dm-bill-bubble">{lang === "zh" ? b.bubble.zh : b.bubble.en}</span>}
+          {(p.bubble ?? b.bubble) && <span className="dm-bill-bubble">{lang === "zh" ? (p.bubble ?? b.bubble)!.zh : (p.bubble ?? b.bubble)!.en}</span>}
         </span>
       ))}
     </span>
   );
 }
 
-function Poster({ b, on, onPick }: { b: Bill; on: boolean; onPick?: () => void }) {
+/** `lit`: its picture is wanted now (the others wait for the one on show to arrive: `onLit`). */
+function Poster({ b, on, lit = true, onLit, onPick }: { b: Bill; on: boolean; lit?: boolean; onLit?: () => void; onPick?: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const inside = (
     <>
-      <img className="dm-bill-bg" src={art(b.bg)} alt="" draggable={false} />
+      {lit && <img className="dm-bill-bg" src={art(b.bg)} alt="" draggable={false} onLoad={onLit} onError={onLit} />}
       <span className="dm-bill-shade" />
       <PosterCast b={b} on={on} />
       <span className="dm-bill-text">
@@ -115,10 +132,10 @@ function Poster({ b, on, onPick }: { b: Bill; on: boolean; onPick?: () => void }
 }
 
 /**
- * The four posters. The host swipes (or taps a name under them) and the one in the middle is on
+ * The posters. The host swipes (or taps a name under them) and the one in the middle is on
  * tonight; everyone else sees the one that is.
  */
-export function Posters({ mode, onMode }: { mode: Mode; onMode?: (m: Mode) => void }) {
+export function Posters({ mode, onMode }: { mode: Show; onMode?: (m: Show) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const row = useRef<HTMLDivElement>(null);
@@ -127,9 +144,9 @@ export function Posters({ mode, onMode }: { mode: Mode; onMode?: (m: Mode) => vo
   const pick = useRef(onMode);
   pick.current = onMode;
   // where a tap is taking the row: what it passes on the way isn't chosen
-  const going = useRef<Mode | null>(null);
-  const at = (m: Mode) => row.current?.querySelector<HTMLElement>(`[data-mode="${m}"]`);
-  const show = (m: Mode, smooth: boolean) => {
+  const going = useRef<Show | null>(null);
+  const at = (m: Show) => row.current?.querySelector<HTMLElement>(`[data-mode="${m}"]`);
+  const show = (m: Show, smooth: boolean) => {
     const el = at(m);
     const r = row.current;
     if (el && r) r.scrollTo({ left: el.offsetLeft - (r.clientWidth - el.offsetWidth) / 2, behavior: smooth && !reduced() ? "smooth" : "auto" });
@@ -143,7 +160,7 @@ export function Posters({ mode, onMode }: { mode: Mode; onMode?: (m: Mode) => vo
       const mid = r.scrollLeft + r.clientWidth / 2;
       const els = [...r.querySelectorAll<HTMLElement>("[data-mode]")];
       const el = els.reduce((a, b) => (Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) ? b : a));
-      const m = el.dataset.mode as Mode;
+      const m = el.dataset.mode as Show;
       if (going.current && going.current !== m) return;
       going.current = null;
       if (m === now.current) return;
@@ -169,12 +186,14 @@ export function Posters({ mode, onMode }: { mode: Mode; onMode?: (m: Mode) => vo
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!onMode]);
+  // the poster on show gets the line to itself; the others' pictures follow it, or the first touch
+  const [all, setAll] = useState(false);
   // chosen some other way (back from an act, another phone of the host's): brought to the middle
   useEffect(() => {
     if (going.current !== mode) show(mode, true);
   }, [mode]);
   if (!onMode) return <Poster b={BILLS.find((b) => b.mode === mode) ?? BILLS[0]} on />;
-  const to = (m: Mode) => {
+  const to = (m: Show) => {
     going.current = m;
     if (m !== mode) {
       haptic(6);
@@ -185,9 +204,9 @@ export function Posters({ mode, onMode }: { mode: Mode; onMode?: (m: Mode) => vo
   return (
     <div className="dm-bills">
       {/* (the names under the posters are the same choice, for a keyboard or a screen reader) */}
-      <div className="dm-bills-row" ref={row} aria-hidden="true">
+      <div className="dm-bills-row" ref={row} aria-hidden="true" onPointerDown={() => setAll(true)}>
         {BILLS.map((b) => (
-          <Poster key={b.mode} b={b} on={b.mode === mode} onPick={() => to(b.mode)} />
+          <Poster key={b.mode} b={b} on={b.mode === mode} lit={all || b.mode === mode} onLit={all ? undefined : () => setAll(true)} onPick={() => to(b.mode)} />
         ))}
       </div>
       <div className="dm-bills-tabs" role="radiogroup" aria-label={zh ? "今晚演什么" : "What's on tonight"}>
@@ -204,26 +223,33 @@ export function Posters({ mode, onMode }: { mode: Mode; onMode?: (m: Mode) => vo
 /** How tonight is set, in a few words: what the options sheet would say. */
 export function summary(cfg: Config, pen: { isCustom: boolean; text: string }, zh: boolean): string[] {
   const out: string[] = [];
-  if (cfg.mode === "show") out.push(cfg.diff === "starter" ? (zh ? "有台词，照着念" : "With lines to read") : cfg.diff === "easy" ? (zh ? "进阶：自己编台词" : "Regular: your own words") : `${diffName(cfg.diff, zh)}${zh ? "：全靠即兴" : ": all improv"}`);
+  if (cfg.own) out.push(zh ? "台词现写" : "Lines written for you");
+  else if (cfg.mode === "show") out.push(cfg.diff === "starter" ? (zh ? "有台词，照着念" : "With lines to read") : cfg.diff === "easy" ? (zh ? "进阶：自己编台词" : "Regular: your own words") : `${diffName(cfg.diff, zh)}${zh ? "：全靠即兴" : ": all improv"}`);
   if (cfg.mode === "classic") out.push(zh ? CSET_NAME[cfg.cset ?? "zh"].zh : CSET_NAME[cfg.cset ?? "zh"].en);
   if (cfg.mode === "read") {
     const kinds = (cfg.rkinds ?? []).map((k) => readKind(k)).filter((k): k is NonNullable<typeof k> => !!k);
     out.push(kinds.length ? kinds.map((k) => (zh ? k.name.zh : k.name.en)).join(zh ? "、" : ", ") : zh ? RSET_NAME[cfg.rset ?? "zh"].zh : RSET_NAME[cfg.rset ?? "zh"].en);
   }
   if (cfg.level === "spicy") out.push(zh ? "辣" : "Spicy");
-  if (cfg.mode === "show" && (cfg.groups ?? []).length) out.push(GROUPS.filter((x) => cfg.groups!.includes(x.key)).map((x) => (zh ? x.name.zh : x.name.en)).join(zh ? "、" : ", "));
+  if (cfg.mode === "show" && !cfg.own && (cfg.groups ?? []).length) out.push(GROUPS.filter((x) => cfg.groups!.includes(x.key)).map((x) => (zh ? x.name.zh : x.name.en)).join(zh ? "、" : ", "));
   out.push(zh ? `${cfg.total} 幕` : `${cfg.total} acts`);
   out.push(cfg.pen === "drink" ? (pen.isCustom ? (zh ? `输了${pen.text}` : `Losers: ${pen.text}`) : zh ? "输了喝" : "Losers drink") : cfg.pen === "move" ? (zh ? "输了运动" : "Losers exercise") : zh ? "输了整蛊" : "Losers do a forfeit");
   return out;
 }
 
 /** One line of how tonight is set; the host taps it to change any of it. `more`: what else the sheet has (scenes written here). */
-export function Tonight({ cfg, onChange, more }: { cfg: Config; onChange?: (c: Partial<Config>) => void; more?: ReactNode }) {
+export function Tonight({ cfg, onChange, first, more }: { cfg: Config; onChange?: (c: Partial<Config>) => void; first?: T | null; more?: (leave: (then: () => void) => void) => ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const pen = usePenaltyText();
   const [open, setOpen] = useState(false);
-  const words = summary(cfg, pen, zh).join(" · ");
+  // (a scene somebody here wrote is on next)
+  const words = [...(first && !cfg.own ? [zh ? `先演《${first.zh}》` : `“${first.en}” first`] : []), ...summary(cfg, pen, zh)].join(" · ");
+  // one sheet at a time: another opens once this one has gone down
+  const leave = (then: () => void) => {
+    setOpen(false);
+    window.setTimeout(then, 280);
+  };
   if (!onChange) return <p className="dm-tonight is-read">{words}</p>;
   return (
     <>
@@ -235,7 +261,7 @@ export function Tonight({ cfg, onChange, more }: { cfg: Config; onChange?: (c: P
       <Sheet open={open} onClose={() => setOpen(false)} lang={lang} title={zh ? "今晚怎么演" : "How tonight goes"} gel="var(--gel-honey)">
         <div className="dm-options">
           <SetupPanel cfg={cfg} onChange={onChange} />
-          {more}
+          {!cfg.own && more?.(leave)}
         </div>
       </Sheet>
     </>

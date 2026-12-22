@@ -51,6 +51,11 @@
  *   npx tsx scripts/split_check.ts enter    the keyboard's 下一项 and 完成 (keys.ts): starting a ledger, 详情, the tip and
  *                                           tax, a reminder's phone and email; not while words are put together. And
  *                                           a phone just signed in with nothing on it: looking, couldn't, 重试
+ *   npx tsx scripts/split_check.ts begin    who is in a new ledger (Start.tsx): one name, then several at once by commas,
+ *                                           each a face in sight; one taken; your own behind your face; the next ledger
+ *                                           offers everyone from the last one in a tap, and each of them
+ *   npx tsx scripts/split_check.ts ticket   邀请图 (ticket.ts): the invitation as a picture, its code read back as the
+ *                                           invitation itself; after 换邀请链接 a new one; shared, held in WeChat
  *   npx tsx scripts/split_check.ts place    a long list keeps its place: back from an expense opened at the bottom, back
  *                                           from 结清, and a new expense still comes into sight
  *   npx tsx scripts/split_check.ts kept     记一笔 closed unsaved keeps what was typed: back again it's there, said, with
@@ -95,7 +100,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "hub", "worst", "faces", "push", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "begin", "ticket", "place", "kept", "tick", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -405,7 +410,8 @@ async function walk(lang: Lang, width: number, height: number) {
         // (what scrolls sideways inside a row of its own, like 记一笔's names, may run past the edge)
         let inRow = false;
         for (let up = el.parentElement; up && up !== document.body && !inRow; up = up.parentElement) inRow = ["auto", "scroll"].includes(getComputedStyle(up).overflowX);
-        if (r.width && (r.right > w + 0.5 || r.left < -0.5) && !el.closest(".ui-visually-hidden") && !inRow) found.push(`${el.tagName.toLowerCase()}.${el.className} ${Math.round(r.left)}..${Math.round(r.right)}`);
+        // (nor what can't be seen, waiting at the side: whether the page is wider for it is measured below)
+        if (r.width && (r.right > w + 0.5 || r.left < -0.5) && !el.closest(".ui-visually-hidden") && !inRow && el.checkVisibility({ opacityProperty: true })) found.push(`${el.tagName.toLowerCase()}.${el.className} ${Math.round(r.left)}..${Math.round(r.right)}`);
       }
       return { scroll: document.documentElement.scrollWidth - w, found: found.slice(0, 4) };
     });
@@ -422,6 +428,24 @@ async function walk(lang: Lang, width: number, height: number) {
       return found;
     });
     for (const s of small) findings.push(`${name}: smaller than 44px: ${s}`);
+    // what a button or a tab says: turned at a space if it must be, never in the middle of a word ("Add expens e", 2026-12-21)
+    const broken = await on.evaluate(() => {
+      const found: string[] = [];
+      const range = document.createRange();
+      const walker = document.createTreeWalker(document.querySelector("dialog[open]") ?? document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const text = walker.currentNode as Text;
+        const el = text.parentElement;
+        if (!el?.closest(".ui-button, [role=tab], [role=radio], .split-dock-way") || el.closest(".ui-visually-hidden")) continue;
+        for (const word of text.data.matchAll(/[A-Za-z][A-Za-z']{2,}/g)) {
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) found.push(`"${word[0]}" of "${text.data}"`);
+        }
+      }
+      return found;
+    });
+    for (const b of broken) findings.push(`${name}: a word broken in two: ${b}`);
   };
 
   /** 开一个账本's sheet, filled in (`press`: opened by its button; or already open) */
@@ -429,7 +453,7 @@ async function walk(lang: Lang, width: number, height: number) {
     if (press) await button("start").click();
     const sheet = page.getByRole("dialog");
     await sheet.locator("input").nth(0).fill(name);
-    await sheet.locator("input").nth(1).fill(me);
+    await nameMe(sheet, me);
     for (const n of others) {
       await sheet.locator("#split-who-else").fill(n);
       await sheet.getByRole("button", { name: t("add"), exact: true }).click();
@@ -476,7 +500,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
   // it comes up with its invitation open: the friend picked is invited as soon as the server has the ledger
   if (local) {
-    await page.locator("dialog[open] .split-person", { hasText: "Jason" }).getByRole("button", { name: t("friendInvited"), exact: true }).waitFor({ timeout: 15_000 });
+    await page.locator("dialog[open] .split-friend-row").getByRole("button", { name: `Jason ${t("friendInvited")}`, exact: true }).waitFor({ timeout: 15_000 });
     await page.locator("dialog[open] .split-qr").waitFor();
   } else await page.locator("dialog[open] .split-invite-all").waitFor();
   await shot("02b-started");
@@ -660,7 +684,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     viewing = copied.split("\n").pop() ?? "";
-    ok(copied.startsWith(`${say(lang, "viewLine", { name: "惠斯勒周末" })}\n`) && /\/split\/[A-Za-z0-9_-]{22}\?from=friend#v=[A-Za-z0-9_-]{43}$/.test(viewing), `${lang} ${width}x${height}: 复制链接 copies what it is, then the ledger's address with the link's own key after the #`);
+    ok(copied.startsWith(`${say(lang, "viewLine", { name: "惠斯勒周末" })}\n`) && /\/split\/[A-Za-z0-9_-]{22}\/snow\?from=friend#v=[A-Za-z0-9_-]{43}$/.test(viewing), `${lang} ${width}x${height}: 复制链接 copies what it is, then the ledger's address with the link's own key after the #`);
   } else {
     await page.getByRole("dialog").getByText(t("viewLinkNotYet")).waitFor();
     await shot("11h-view-link-not-yet");
@@ -718,7 +742,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.getByRole("dialog").getByRole("button", { name: re(t("copyInvite")) }).click();
     await shot("13d-invite-copied");
     invitation = (await page.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
-    ok(/\/split\/[A-Za-z0-9_-]{22}\?from=friend#k=[A-Za-z0-9_-]{43}$/.test(invitation), `${lang} ${width}x${height}: 复制邀请链接 copies the ledger's address, ?from=friend, then its key after the #`);
+    ok(/\/split\/[A-Za-z0-9_-]{22}\/snow\?from=friend#k=[A-Za-z0-9_-]{43}$/.test(invitation), `${lang} ${width}x${height}: 复制邀请链接 copies the ledger's address, the little world it stands on, ?from=friend, then its key after the #`);
   }
   await page.keyboard.press("Escape");
   await closed(page);
@@ -731,8 +755,8 @@ async function walk(lang: Lang, width: number, height: number) {
     await shot("13e-invite-phone");
     await page.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true }).click();
     await shot("13f-invite-phone-copied");
-    const tall = await page.evaluate(`[...document.querySelectorAll("dialog[open] .split-pair .ui-button")].map((b) => b.getBoundingClientRect().height)`) as number[];
-    ok(tall.length === 2 && tall.every((h) => h < 56), `${lang} ${width}x${height}: 复制链接 and 发给朋友 sit side by side, each on one line (${tall.map(Math.round).join(", ")}px tall)`);
+    const row = (await page.evaluate(`[...document.querySelectorAll("dialog[open] .split-dock-row > *")].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), Math.round(r.right)]; })`)) as number[][];
+    ok(row.length === 3 && row.every(([top, tall, right]) => top === row[0][0] && tall === row[0][1] && tall < 72 && right <= width), `${lang} ${width}x${height}: 复制链接, 存成图 and 发给朋友 side by side, all as tall (${row.map((r) => r[1]).join(", ")}px)`);
     await page.evaluate("delete navigator.share");
     await page.keyboard.press("Escape");
     await closed(page);
@@ -1293,7 +1317,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await shot("49b-rate-none");
 
   const unique = [...new Set(findings)];
-  ok(!unique.length, `${lang} ${width}x${height}: ${shots} screens, nothing found by axe, nothing too wide, nothing too small to press${unique.length ? `\n     ${unique.join("\n     ")}` : ""}`);
+  ok(!unique.length, `${lang} ${width}x${height}: ${shots} screens, nothing found by axe, nothing too wide, nothing too small to press, no word broken in two${unique.length ? `\n     ${unique.join("\n     ")}` : ""}`);
   await ctx.close();
 }
 
@@ -1378,11 +1402,17 @@ async function fits() {
 // ---------- what behave and gate share: a phone in 中文 ----------
 const t = (k: Word) => W[k].zh;
 const button = (page: Page, k: Word) => page.getByRole("button", { name: t(k), exact: true });
+/** Your own name in 开一个账本: asked for only when the site knows none, or behind your face. */
+const nameMe = async (sheet: Locator, name: string) => {
+  const field = sheet.locator("#split-who-me");
+  if (!(await field.count())) await sheet.locator(".split-party-me button").click();
+  await field.fill(name);
+};
 const start = async (page: Page, name = "测试", people = ["阿甲", "阿乙"]) => {
   await button(page, "start").click();
   const sheet = page.getByRole("dialog");
   await sheet.locator("input").nth(0).fill(name);
-  await sheet.locator("input").nth(1).fill("我");
+  await nameMe(sheet, "我");
   for (const n of people) {
     await sheet.locator("#split-who-else").fill(n);
     await sheet.getByRole("button", { name: t("add"), exact: true }).click();
@@ -2744,7 +2774,7 @@ async function behave() {
       const account = (await signedAs(pa)) ?? "";
       ok(!!account, "signed in through it, the sheet 开一个账本 was pressed for opens by itself");
       await sheet.locator("input").nth(0).fill("账号");
-      await sheet.locator("input").nth(1).fill("我");
+      await nameMe(sheet, "我");
       for (const n of ["阿甲", "阿乙"]) {
         await sheet.locator("#split-who-else").fill(n);
         await sheet.getByRole("button", { name: t("add"), exact: true }).click();
@@ -3252,7 +3282,8 @@ async function friends() {
   const waitingFor = async (page: Page, account: string) =>
     ((await page.evaluate(`fetch("/split/api/me/invites", { headers: { authorization: "Bearer ${sessionOf(account)}" } }).then((r) => r.json())`)) as { invites: { ledger: string; name: string; member?: string; from: { id: string; name: string } }[] }).invites;
   const sheet = (page: Page) => page.locator("dialog[open]");
-  const row = (page: Page, name: string) => sheet(page).locator(".split-person", { hasText: name });
+  /** a friend's face in the invitation: one button, their name and what it says */
+  const friendly = (page: Page, name: string, said: "friendInvited" | "inviteShort") => sheet(page).locator(".split-friend-row").getByRole("button", { name: `${name} ${t(said)}`, exact: true });
 
   const ctx = await phone(390, 664, "zh");
   const steve = await signIn(ctx);
@@ -3262,7 +3293,7 @@ async function friends() {
   await button(page, "start").click();
   const starting = page.getByRole("dialog");
   await starting.locator("input").nth(0).fill("周五火锅");
-  await starting.locator("input").nth(1).fill("我");
+  await nameMe(starting, "我");
   await starting.locator("#split-who-else").fill("阿甲");
   await starting.getByRole("button", { name: t("add"), exact: true }).click();
   const pills = starting.locator("fieldset", { hasText: t("pickFriends") }).getByRole("button");
@@ -3270,16 +3301,15 @@ async function friends() {
   await starting.getByRole("button", { name: "阿美", exact: true, pressed: false }).click();
   await starting.getByRole("button", { name: "Mia", exact: true, pressed: false }).click();
   await starting.getByRole("button", { name: "Mia", exact: true, pressed: true }).click();
-  const chips = () => starting.locator(".split-chips .ui-roster-name").allTextContents();
+  const chips = () => starting.locator(".split-chips li:not(.split-party-me) .ui-roster-name").allTextContents();
   ok((await chips()).join(",") === "阿甲,阿美", `picked, a friend is one of the people; picked again, taken back (${(await chips()).join(",")})`);
   await starting.getByRole("button", { name: "Mia", exact: true, pressed: false }).click();
   await starting.getByText(t("pickedNote").split("\n")[0]).waitFor();
   await starting.getByRole("button", { name: t("startIt"), exact: true }).click();
 
   // it comes up with the invitation open: the two picked are invited as the server has the ledger, and told in the chat
-  await row(page, "阿美").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor({ timeout: 15_000 });
-  await sheet(page).getByRole("button", { name: t("friendsMore").replace("{n}", "2"), exact: true }).click();
-  await row(page, "Mia").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
+  await friendly(page, "阿美", "friendInvited").waitFor({ timeout: 15_000 });
+  await friendly(page, "Mia", "friendInvited").waitFor();
   const kept = await keptBy(page);
   const ledger = kept.held[0].server;
   const idOf = (name: string) => ledger.members.find((m) => m.name === name)?.id;
@@ -3293,15 +3323,15 @@ async function friends() {
   ok(told.length === 2 && told.some((c) => c.to === amy) && told.some((c) => c.to === mia) && told.every((c) => c.body.includes("周五火锅")), `and each is told once in the site's chat (${told.length})`);
 
   // one invited from the sheet: someone who isn't in the ledger, so nobody in it is said for them
-  await row(page, "小王").getByRole("button", { name: t("inviteShort"), exact: true }).click();
-  await row(page, "小王").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
-  ok((await row(page, "小王").getByRole("button").isDisabled()) && (await waitingFor(page, wang))[0]?.member === undefined, "邀请 on a friend's line: invited (and the button says so, and can't be pressed again); nobody in the ledger is said for them");
+  await friendly(page, "小王", "inviteShort").click();
+  await friendly(page, "小王", "friendInvited").waitFor();
+  ok((await friendly(page, "小王", "friendInvited").isDisabled()) && (await waitingFor(page, wang))[0]?.member === undefined, "a friend's face tapped: invited (it says so, and can't be tapped again); nobody in the ledger is said for them");
   ok(chats.filter((c) => c.from === steve && c.to === wang).length === 1, "told in the chat too");
   // a friend who isn't one any more, as the server says
   await page.route("**/split/api/ledgers/*/invites", (route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "friends" }) }));
-  await row(page, "Jason").getByRole("button", { name: t("inviteShort"), exact: true }).click();
+  await friendly(page, "Jason", "inviteShort").click();
   await sheet(page).getByText(t("friendNotFriend").replace("{who}", "Jason")).waitFor();
-  ok((await row(page, "Jason").getByRole("button", { name: t("inviteShort"), exact: true }).isEnabled()) && !chats.some((c) => c.to === friendOf(steve, "Jason")), "not a friend any more: said under the list, by name; the line can be tried again, and nobody is told");
+  ok((await friendly(page, "Jason", "inviteShort").isEnabled()) && !chats.some((c) => c.to === friendOf(steve, "Jason")), "not a friend any more: said under the faces, by name; it can be tried again, and nobody is told");
   await page.unroute("**/split/api/ledgers/*/invites");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -3314,7 +3344,7 @@ async function friends() {
   await page.keyboard.press("Escape");
   await closed(page);
   await page.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();
-  await row(page, "小王").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
+  await friendly(page, "小王", "friendInvited").waitFor();
   ok(true, "邀请 opens the invitation, and a friend invited earlier is still said to be");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -3330,6 +3360,9 @@ async function friends() {
   await card.waitFor();
   ok((await card.textContent())?.includes(t("invitedBy").replace("{who}", "Check")), "the invitation says who sent it");
   ok((await wp.locator(".ui-empty").count()) === 0, "and with it on the page, the page isn't empty");
+  await wp.waitForFunction(() => (document.querySelector(".split-invitation img") as HTMLImageElement | null)?.naturalWidth);
+  const mains = await wp.locator(".ui-button-primary:visible").allTextContents();
+  ok((await card.locator(".split-invitation-by .avatar").count()) === 1 && mains.length === 1 && mains[0].trim() === t("inviteJoin"), `it stands on the ledger's world, with the friend's face, and 加入 is the page's one main button (${mains.join(", ")})`);
   await card.getByRole("button", { name: t("inviteJoin"), exact: true }).click();
   await wp.locator(".split-who").waitFor();
   await wp.locator("#split-add-me").fill("小王");
@@ -3369,7 +3402,7 @@ async function friends() {
   await page.getByRole("button", { name: re(t("rekey")) }).click();
   await page.getByRole("dialog").getByRole("button", { name: t("rekeyYes"), exact: true }).click();
   await page.getByRole("dialog").getByText(t("rekeyDone")).waitFor({ timeout: 15_000 });
-  await row(page, "小王").getByRole("button", { name: t("inviteShort"), exact: true }).waitFor();
+  await friendly(page, "小王", "inviteShort").waitFor();
   ok(true, "the link changed: the friends invited with the old one can be invited again");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -3391,7 +3424,7 @@ async function friends() {
   await closed(page);
   ok((await page.locator(".split-seats > .is-empty").count()) === 0 && (await page.locator(".split-seat").count()) > 1, "a locked ledger: the faces, and no 邀请");
 
-  // an account with no friends on changle.ca: nothing to pick, and the invitation says where friends come from
+  // an account with no friends on changle.ca: nothing to pick, and the invitation is the ticket alone
   const lone = await phone(390, 664, "zh");
   await signIn(lone, `lone${randomBytes(6).toString("hex")}`);
   const lp = await open(lone);
@@ -3403,8 +3436,9 @@ async function friends() {
   await closed(lp);
   await start(lp, "独自", ["阿甲"]).catch(() => undefined);
   await lp.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();
-  await sheet(lp).getByText(t("friendsNone")).waitFor();
-  ok(true, "and the invitation says friends there can be invited here");
+  await sheet(lp).locator(".split-ticket .split-qr svg").waitFor();
+  await lp.waitForTimeout(800);
+  ok((await sheet(lp).locator(".split-friends").count()) === 0 && (await sheet(lp).locator(".split-ticket").innerText()).includes("独自"), "and the invitation is the ticket alone: the ledger's name, and the code");
   for (const c of [ctx, wangs, mias, amys, lone]) await c.close();
 }
 
@@ -5567,24 +5601,57 @@ async function reviewing() {
   ok(cover.includes("回顾") && cover.includes(say("zh", "reviewPeople", { n: 3, count: 3 })) && (await pages.nth(0).locator(".split-face").count()) === 3, `from ⋯, the cover: its name, 3 个人 · 3 笔, the three faces (${cover})`);
   // each page comes into view as it is scrolled to
   const texts: string[] = [];
+  const steps: number[] = [];
+  const rings: number[] = [];
   for (let i = 1; i < count; i++) {
     await pages.nth(i).scrollIntoViewIfNeeded();
     await pa.waitForFunction(`document.querySelectorAll(".split-review-page")[${i}].classList.contains("is-in")`);
     await pa.waitForTimeout(700);
     texts.push((await pages.nth(i).innerText()).replace(/\s+/g, " "));
+    steps.push(await story.locator(".split-review-steps > .is-done").count());
+    rings.push(await story.locator(".split-review-ring.is-on > g").count());
     if (i === 2) await pa.screenshot({ path: join(out, "review-kinds-zh-390x664.png") });
   }
   const all = texts.join(" | ");
-  ok(count === 7, `seven pages (${count})`);
-  ok(texts[0].includes("一共花了") && texts[0].includes("$531.00"), `what it came to, rolled up to it: ${texts[0]}`);
-  ok(/花得最多，占 \d+%/.test(texts[1]) && (await pages.nth(2).locator(".split-review-bar").count()) >= 2, `where it went, the most first, a bar each: ${texts[1]}`);
-  ok(texts[2].includes("哪天花得最多") && (await pages.nth(3).locator(".split-review-chart rect").count()) === 2 && (await pages.nth(3).locator(".split-review-chart rect.is-top").count()) === 1, `the dearest day, a bar a day, that one lit: ${texts[2]}`);
+  ok(count === 7 && steps.join() === "2,3,4,5,6,7", `seven pages (${count}), and over them how far along you are (${steps.join(", ")})`);
+  ok(texts[0].includes("一共花了") && texts[0].includes("$531.00") && texts[0].includes("够买 71 杯奶茶") && texts[0].includes("$7.50"), `what it came to, rolled up to it, and in bubble teas: ${texts[0]}`);
+  const kinds = await pages.nth(2).locator(".split-review-list > li").count();
+  ok(/花得最多，占 \d+%/.test(texts[1]) && kinds === 3, `where it went, the most first: ${texts[1]}`);
+  ok(rings.join() === `1,${kinds},0,0,3,0`, `round the turntable's edge: the whole, then a part for each kind (${kinds}), and for each who paid (3); nothing on the other pages (${rings.join(", ")})`);
+  ok(texts[2].includes("哪天花得最多") && (await pages.nth(3).locator(".split-review-chart rect").count()) === 2 && (await pages.nth(3).locator(".split-review-chart .is-top rect").count()) === 1, `the dearest day, a bar a day, that one lit: ${texts[2]}`);
   ok(texts[3].includes("门票") && texts[3].includes("$300.00") && texts[3].includes("阿乙付"), `the dearest thing: ${texts[3]}`);
   ok(texts[4].includes("阿乙付了 56%"), `who paid most: ${texts[4]}`);
   ok(/还差 \d 次转账就两清/.test(texts[5]) && (await pages.nth(6).getByRole("button", { name: t("reviewToSettle"), exact: true }).count()) === 1, `how many transfers are left, and 去结清: ${texts[5]}`);
   await pa.screenshot({ path: join(out, "review-end-zh-390x664.png") });
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
   ok(!found.length, `账本回顾: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""} (${all.length} characters said)`);
+  // the world turns with the scroll: half way from a page to the next it has its back to you, and it faces you on each
+  await pa.emulateMedia({ reducedMotion: "no-preference" });
+  const scroller = story.locator(".split-review-pages");
+  const turned = async (at: number) => {
+    await scroller.evaluate((e, y) => {
+      e.style.scrollSnapType = "none";
+      e.scrollTop = y * e.clientHeight;
+    }, at);
+    await pa.waitForTimeout(150);
+    const world = story.locator(".split-turning");
+    return (await world.evaluate((e) => e.classList.contains("is-turning"))) ? Number(await world.locator("canvas").getAttribute("data-side")) : 0;
+  };
+  await pa.waitForTimeout(2000);
+  const sides = [await turned(3), await turned(3.25), await turned(3.5), await turned(3.75), await turned(4)];
+  ok(sides.join() === "0,36,24,12,0", `scrolled from one page to the next, its world goes once round (sides ${sides.join(", ")})`);
+  await scroller.evaluate((e) => {
+    e.style.scrollSnapType = "";
+    e.scrollTop = 0;
+  });
+  await pa.waitForTimeout(300);
+  await scroller.focus();
+  await pa.keyboard.press("PageDown");
+  await pa.waitForTimeout(1200);
+  ok((await story.locator(".split-review-steps > .is-done").count()) === 2, "PageDown turns the page too");
+  await pa.emulateMedia({ reducedMotion: "reduce" });
+  await pages.nth(6).scrollIntoViewIfNeeded();
+  await pa.waitForTimeout(400);
   // its picture
   await pages.nth(6).getByRole("button", { name: t("reviewSend"), exact: true }).click();
   const img = pa.locator("dialog[open] .split-picture img");
@@ -5658,6 +5725,8 @@ async function reminding() {
   const sheet = pa.getByRole("dialog");
   const remind = sheet.locator(".split-remind");
   await remind.waitFor();
+  const pair = await sheet.locator(".split-from-to > .split-face").allTextContents();
+  ok(pair.length === 2 && pair[0] === "甲" && (await sheet.locator(".split-from-to .is-tip").count()) === 1, `the transfer opens on two faces, from the one who pays to the one who is paid (${pair.join(" → ")})`);
   // your 收款方式 first, so the reminder says it
   await sheet.getByPlaceholder(t("payHint")).fill("steve@gmail.com");
   await sheet.getByRole("button", { name: t("paySave"), exact: true }).click();
@@ -5667,7 +5736,7 @@ async function reminding() {
   const text = await words.innerText();
   const lines = text.split("\n");
   ok(
-    (await remind.getAttribute("aria-label")) === say("zh", "remindTitle", { who: "阿甲" }) && lines[0] === say("zh", "remindText", { who: "阿甲", ledger: "生日", amount: "$30.00" }) && lines[1] === say("zh", "remindTextPay", { pay: "steve@gmail.com" }) && /^账目在这里：http:\/\/127\.0\.0\.1:\d+\/split\/[A-Za-z0-9_-]+\?from=friend#v=[A-Za-z0-9_-]+$/.test(lines[2] ?? ""),
+    (await remind.getAttribute("aria-label")) === say("zh", "remindTitle", { who: "阿甲" }) && lines[0] === say("zh", "remindText", { who: "阿甲", ledger: "生日", amount: "$30.00" }) && lines[1] === say("zh", "remindTextPay", { pay: "steve@gmail.com" }) && /^账目在这里：http:\/\/127\.0\.0\.1:\d+\/split\/[A-Za-z0-9_-]+\/party\?from=friend#v=[A-Za-z0-9_-]+$/.test(lines[2] ?? ""),
     `提醒 阿甲: what it says, with your 收款方式 and the 查看链接 (${lines.join(" / ")})`,
   );
   ok(!(await remind.getByPlaceholder(t("remindPhoneHint")).isVisible()) && (await remind.locator(".split-pair .ui-button").count()) === 1, "with no share sheet in this browser, one button: it is copied; texts and emails are folded under it");
@@ -6674,6 +6743,178 @@ async function turning() {
  * just signed in with no ledgers on it says it is looking, then that it couldn't, with 重试, which finds
  * what there is.
  */
+async function ticketing() {
+  if (!local) {
+    console.log("ticket: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  // (a share sheet that keeps what it was given; as a script of its own, for the page has no helpers)
+  await a.addInitScript(`
+    window.shared = [];
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (d) => { for (const f of d.files || []) window.shared.push([f.name, f.type, f.size]); } });
+  `);
+  const pa = await open(a, true);
+  await button(pa, "start").click();
+  const sheet = pa.locator("dialog[open]");
+  await sheet.locator("input").nth(0).fill("惠斯勒周末");
+  await nameMe(sheet, "Steve");
+  await sheet.locator("#split-who-else").fill("阿甲、阿乙");
+  await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+  const img = sheet.locator(".split-picture img");
+  const make = async () => {
+    await sheet.getByRole("button", { name: t("asPicture"), exact: true }).click({ timeout: 15_000 });
+    await img.waitFor({ timeout: 15_000 });
+    return img.evaluate((e) => ({ w: (e as HTMLImageElement).naturalWidth, h: (e as HTMLImageElement).naturalHeight, alt: (e as HTMLImageElement).alt, src: (e as HTMLImageElement).src }));
+  };
+  const invitation = async () => {
+    const h = (await keptBy(pa)).held[0];
+    return `${base}/split/${h.server.id}?from=qr#k=${h.key}`;
+  };
+  const first = await make();
+  writeFileSync(join(out, "ticket-zh.png"), Buffer.from(first.src.split(",")[1], "base64"));
+  ok(first.w === 1080 && first.h === 1440 && first.alt === ["惠斯勒周末", say("zh", "invitedBy", { who: "Steve" }), t("ticketScan"), t("ticketHow")].join("\n"), `存成图: a ticket, ${first.w}x${first.h}, that says ${first.alt.split("\n").join(" / ")}`);
+  ok(scanned(first.src) === (await invitation()) && !first.alt.includes("#k="), "its code, read back, is the invitation itself; the key is nowhere in its words");
+  ok((await sheet.locator(".split-invite-who").innerText()) === t("ticketWho"), "and the sheet says who to send it to");
+  await pa.screenshot({ path: join(out, "ticket-sheet-zh.png") });
+  const axe = await new AxeBuilder({ page: pa }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  ok(!axe.violations.length, `axe finds nothing on it (${axe.violations.map((v) => v.id).join()})`);
+  await sheet.getByRole("button", { name: t("pictureShare"), exact: true }).click();
+  await pa.waitForFunction("window.shared.length === 1");
+  const [file] = (await pa.evaluate("window.shared")) as [string, string, number][];
+  ok(/\.png$/.test(file[0]) && file[1] === "image/png" && file[2] > 100_000, `发给朋友 hands the phone the picture (${file.join(", ")})`);
+  await pa.keyboard.press("Escape");
+  await img.waitFor({ state: "detached" });
+  ok((await pa.locator("dialog[open]").count()) === 1 && (await sheet.locator(".split-ticket").isVisible()), "closed: the invitation is back");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  ok((await pa.locator(".split-checklist li").nth(1).locator(".ui-visually-hidden").textContent()) === t("stepDone"), "and closed again, the new ledger's list has 叫朋友进来 ticked: a picture sent is an invitation sent");
+  // a new invitation: the picture is of the new one
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: re(t("rekey")) }).click();
+  await sheet.getByRole("button", { name: t("rekeyYes"), exact: true }).click();
+  await sheet.getByText(t("rekeyDone")).waitFor({ timeout: 8000 });
+  const second = await make();
+  const now = scanned(second.src);
+  ok(now === (await invitation()) && now !== scanned(first.src), "after 换邀请链接, a new picture with the new invitation in its code");
+  await a.close();
+
+  // WeChat's own browser: no share sheet; the picture is held to send it or save it
+  const w = await phone(390, 664, "zh");
+  await w.addInitScript(`
+    const ua = navigator.userAgent;
+    Object.defineProperty(Navigator.prototype, "userAgent", { configurable: true, get: () => ua + " MicroMessenger/8.0.47(0x18002f2c) NetType/WIFI Language/zh_CN" });
+  `);
+  const pw = await open(w, true);
+  await button(pw, "start").click();
+  const held = pw.locator("dialog[open]");
+  await held.locator("input").nth(0).fill("微信");
+  await held.getByRole("button", { name: t("startIt"), exact: true }).click();
+  await held.getByRole("button", { name: t("asPicture"), exact: true }).click({ timeout: 15_000 });
+  await held.locator(".split-picture img").waitFor({ timeout: 15_000 });
+  ok((await held.locator(".split-picture-hint.is-loud", { hasText: t("pictureHold") }).count()) === 1 && (await held.locator(".ui-sheet-footer .ui-button").count()) === 0, "in WeChat: hold the picture to send it, said over it, with no button that can't work there");
+  await w.close();
+}
+
+async function beginning() {
+  if (!local) {
+    console.log("begin: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await pa.emulateMedia({ reducedMotion: "no-preference" });
+  const sheet = pa.locator("dialog[open]");
+  const field = sheet.locator("#split-who-else");
+  const names = () => sheet.locator(".split-party .ui-roster-name").allTextContents();
+  const said = () => sheet.locator("#split-who-else-note").innerText();
+  await button(pa, "start").click();
+  await field.waitFor();
+  ok((await names()).length === 1 && (await sheet.locator("#split-who-me").count()) === 0, `you are in it already, and your name isn't asked for (${(await names()).join()})`);
+  await sheet.locator("input").nth(0).fill("惠斯勒周末");
+  await field.fill("阿甲");
+  await field.press("Enter");
+  // (it can be seen where it was typed: over the button, and inside the sheet's own window)
+  const seen = async (who: string) => {
+    await pa.waitForTimeout(700);
+    return sheet.locator(".split-party li", { hasText: who }).evaluate((li) => {
+      const r = li.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!at && li.contains(at);
+    });
+  };
+  ok((await seen("阿甲")) && (await field.inputValue()) === "", "a name added is a face in the box, in sight, and the line is empty for the next one");
+  await field.pressSequentially("阿乙，");
+  ok((await names()).includes("阿乙") && (await field.inputValue()) === "", "a comma after a name puts it in");
+  await field.fill("阿丙、Mary Ann, 小丁 小戊");
+  await field.press("Enter");
+  ok((await names()).slice(1).join("|") === "阿甲|阿乙|阿丙|Mary Ann|小丁|小戊" && (await seen("小戊")), `several at once: ${(await names()).slice(1).join(", ")}`);
+  await pa.screenshot({ path: join(out, "begin-names.png") });
+  await field.fill("阿甲");
+  ok((await said()) === t("nameTaken") && (await sheet.getByRole("button", { name: t("add"), exact: true }).isDisabled()), "one who is in it already: said, and not added twice");
+  await field.fill("");
+  await sheet.locator(".split-party li", { hasText: "小丁" }).getByRole("button").click();
+  await sheet.locator(".split-party li", { hasText: "小戊" }).getByRole("button").click();
+  await nameMe(sheet, "阿甲");
+  ok((await said()) === t("nameTaken") && (await sheet.getByRole("button", { name: t("startIt"), exact: true }).isDisabled()), "your own name made someone else's: said, and the ledger can't start");
+  await nameMe(sheet, "我");
+  // a name typed and not added still counts
+  await field.fill("小己");
+  await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+  await pastInvite(pa);
+  await button(pa, "addExpense").waitFor();
+  const first = (await keptBy(pa)).held[0].server;
+  ok(first.members.map((m) => m.name).join("|") === "我|阿甲|阿乙|阿丙|Mary Ann|小己", `the ledger has them, in that order (${first.members.map((m) => m.name).join(", ")})`);
+  await spend(pa, "60");
+
+  // the next one: everyone from the last in one tap, or one by one
+  await pa.goto(`${base}/split`);
+  await button(pa, "start").click();
+  await field.waitFor();
+  const known = sheet.locator(".split-known-one");
+  ok((await known.allTextContents()).map((x) => x.trim()).join("|") === [t("sameTable"), "甲阿甲", "乙阿乙", "丙阿丙", "MMary Ann", "己小己"].join("|"), `the next ledger offers them: ${(await known.allTextContents()).join(", ")}`);
+  await known.filter({ hasText: "阿乙" }).click();
+  ok((await names()).slice(1).join() === "阿乙" && (await known.filter({ hasText: "阿乙" }).count()) === 0, "one tapped is in, and no longer offered");
+  await known.first().click();
+  ok((await names()).slice(1).join("|") === "阿乙|阿甲|阿丙|Mary Ann|小己" && (await known.count()) === 0, "和上次一样: the rest of them at once, nobody twice, and nothing left to offer");
+  const axe = await new AxeBuilder({ page: pa }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  ok(!axe.violations.length, `axe finds nothing on it (${axe.violations.map((v) => v.id).join()})`);
+  await pa.screenshot({ path: join(out, "begin-same.png") });
+
+  // and wherever someone is added later: in 记一笔, and among the members
+  for (const who of ["阿丙", "Mary Ann", "小己"]) await sheet.locator(".split-party li", { hasText: who }).getByRole("button").click();
+  await sheet.locator("input").nth(0).fill("周五火锅");
+  await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
+  await pastInvite(pa);
+  await button(pa, "addExpense").click();
+  await type(pa, "90");
+  await pa.locator(".split-cell", { hasText: t("addOne") }).click();
+  await known.first().waitFor();
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "begin-expense.png") });
+  await known.filter({ hasText: "Mary Ann" }).click();
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  const latest = async () => (await keptBy(pa)).held.find((h) => h.server.name === "周五火锅")!;
+  const inIt = async () => {
+    await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.waiting.length === 0)`);
+    return (await latest()).server.members.map((m) => m.name).join("|");
+  };
+  ok((await inIt()) === "Check|阿乙|阿甲|Mary Ann", `记一笔, 加人: Mary Ann from the other ledger, in it and in on the expense (${await inIt()})`);
+  await pa.getByRole("button", { name: t("more"), exact: true }).click();
+  await sheet.getByRole("button", { name: re(t("members")) }).click();
+  await sheet.locator("#split-add-person").waitFor();
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "begin-members.png") });
+  await sheet.locator("#split-add-person").fill("小庚、小辛");
+  await sheet.locator("#split-add-person").press("Enter");
+  await known.filter({ hasText: "小己" }).click();
+  ok((await inIt()) === "Check|阿乙|阿甲|Mary Ann|小庚|小辛|小己", `成员: two typed at once, and one tapped (${await inIt()})`);
+  await a.close();
+}
+
 async function entering() {
   if (!local) {
     console.log("enter: skipped (it starts a ledger, so it needs the server on this machine)");
@@ -6689,16 +6930,21 @@ async function entering() {
   await button(pa, "start").click();
   const sheet = pa.locator("dialog[open]");
   const name = sheet.locator("input").nth(0);
-  const mine = sheet.locator("input").nth(1);
+  const mine = sheet.locator("#split-who-me");
   await name.fill("回车");
   await composing(name);
   const stayed = await has(name);
   await name.press("Enter");
+  const past = await has(sheet.locator("#split-who-else"));
+  // (your own name is asked for only once your face is tapped)
+  await sheet.locator(".split-party-me button").click();
   const toMe = await has(mine);
+  await name.press("Enter");
+  const next = await has(mine);
   await mine.fill("我");
   await mine.press("Enter");
   const toElse = await has(sheet.locator("#split-who-else"));
-  ok(stayed && toMe && toElse, `开一个账本: 下一项 goes 账本名 → 你的名字 → 还有谁, and does nothing while words are put together (${stayed}, ${toMe}, ${toElse})`);
+  ok(stayed && past && toMe && next && toElse, `开一个账本: 下一项 goes 账本名 → 还有谁, by way of 你的名字 once your face is tapped, and does nothing while words are put together (${[stayed, past, toMe, next, toElse].join(", ")})`);
   await pa.keyboard.press("Escape");
   await closed(pa);
 
@@ -7165,6 +7411,109 @@ const only = process.env.ONLY?.split(",");
  * faces come there from the ledger's table. A locked ledger has nothing to push; with less motion the
  * push works the same.
  */
+/**
+ * A ledger's little world, turned with a finger (TurningWorld.tsx): its front edge goes with the finger,
+ * thrown it runs on, and it always comes round to face you; what isn't a turn (a tap, a finger going up
+ * the page) is left alone; and with no sheet to turn it by, it is the still picture it was.
+ */
+async function turningWorld() {
+  if (!local) {
+    console.log("turn: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh", "no-preference");
+  const pa = await open(a, true);
+  const asked: number[] = [];
+  let since = Date.now();
+  pa.on("request", (r) => /-turn[-.][^/]*avif/.test(r.url()) && asked.push(Date.now() - since));
+  since = Date.now();
+  await start(pa, "惠斯勒周末", ["阿甲", "阿乙"]);
+  const world = pa.locator("#split-list .split-turning, .split-turning").first();
+  const side = async () => ((await world.getAttribute("class"))!.includes("is-turning") ? Number(await world.locator("canvas").getAttribute("data-side")) : 0);
+  const facing = async (ms: number) => {
+    for (const end = Date.now() + ms; Date.now() < end; await nap(50)) if (!(await world.getAttribute("class"))!.includes("is-turning")) return true;
+    return false;
+  };
+  // the first time a phone sees it, it gives a little by itself, and comes back
+  await pa.waitForFunction(() => document.querySelector(".split-turning")?.classList.contains("is-turning"), null, { timeout: 15_000 });
+  ok(asked.length === 1, `its other sides are fetched once, on one sheet, after the page has settled (${asked.length})`);
+  const seen = new Set<number>();
+  for (const end = Date.now() + 1500; Date.now() < end; await nap(30)) seen.add(await side());
+  ok((await facing(2500)) && [...seen].some((n) => n > 0 && n < 12) && ![...seen].some((n) => n > 12 && n < 47), `it says that it turns: a little way round and back (sides ${[...seen].sort((m, n) => m - n).join(", ")})`);
+  for (const sum of ["90", "30", "60", "45"]) await spend(pa, sum);
+  ok(await facing(4000), "an expense recorded: it turns once for it, and faces you again");
+  // (on a busy machine its turn starts late: a finger put on it then would find it part of the way round. A second of facing you, and it's over)
+  for (let still = 0, end = Date.now() + 10_000; still < 20 && Date.now() < end; await nap(50)) still = (await side()) === 0 ? still + 1 : 0;
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await nap(300);
+  const f = await finger(pa);
+  const b = (await world.boundingBox())!;
+  const [x, y] = [b.x + b.width * 0.4, b.y + b.height * 0.72];
+  // with the finger: as far round as the edge under it has gone
+  await f.down(x, y);
+  await f.to(x + 8, y, 2, 16);
+  await f.to(x + 8 + 60, y, 10, 16);
+  const deg = (60 / (0.43 * b.width)) * (180 / Math.PI);
+  const at = await side();
+  ok(Math.abs(at * 7.5 - deg) <= 7.5, `60px to the right: ${deg.toFixed(0)}° round, as far as its front edge goes under the finger (side ${at}, ${at * 7.5}°)`);
+  await pa.screenshot({ path: join(out, "turn-zh-390x664.png") });
+  await f.to(x + 8 - 60, y, 14, 16);
+  const back = await side();
+  ok(Math.abs((48 - back) * 7.5 - deg) <= 7.5, `the other way: as far round to the left (side ${back})`);
+  await nap(150);
+  await f.up();
+  ok((await facing(3000)) && (await pa.locator("dialog[open]").count()) === 0, "let go: it comes round to face you, and turning it opened nothing");
+  // thrown: all the way round
+  await f.down(x, y);
+  await f.to(x + 110, y, 5, 8);
+  await f.up();
+  const round = new Set<number>();
+  for (const end = Date.now() + 2500; Date.now() < end; await nap(25)) round.add(await side());
+  ok(Math.max(...round) > 36 && [...round].filter((n) => n > 12 && n < 36).length >= 3 && (await facing(1500)), `thrown: right the way round (${round.size} sides seen), and it faces you again`);
+  // up the page is the page's; a tap is a tap
+  await f.down(x, y);
+  await f.to(x + 3, y - 90, 8, 16);
+  const scrolled = await pa.evaluate(() => window.scrollY);
+  const still = (await side()) === 0;
+  await f.up();
+  ok(scrolled > 20 && still, `a finger going up over it scrolls the page (${Math.round(scrolled)}px), and it doesn't turn`);
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await nap(500);
+  await f.down(x, y);
+  await nap(40);
+  await f.up();
+  await pa.getByRole("dialog").locator(".split-worlds").waitFor({ timeout: 3000 });
+  ok(true, "a tap on it still opens 换小世界");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // with less motion it goes with the finger, and is simply back; and nothing turns by itself
+  await pa.emulateMedia({ reducedMotion: "reduce" });
+  await pa.reload();
+  await world.waitFor();
+  await nap(2600);
+  ok((await side()) === 0, "with less motion it doesn't turn by itself");
+  await f.down(x, y);
+  await f.to(x + 60, y, 10, 16);
+  const held = await side();
+  await f.up();
+  await nap(60);
+  ok(held > 2 && (await side()) === 0, `but it goes with the finger (side ${held}), and is simply back when it's let go`);
+  // no sheet to be had: the still picture, and nothing amiss
+  await pa.emulateMedia({ reducedMotion: "no-preference" });
+  await a.route(/-turn[-.][^/]*avif/, (r) => r.abort());
+  await pa.getByRole("button", { name: t("worldPick"), exact: true }).click();
+  await pa.getByRole("dialog").getByRole("button", { name: t("worldSea"), exact: true }).click();
+  await closed(pa);
+  await nap(2500);
+  await f.down(x, y);
+  await f.to(x + 80, y, 8, 16);
+  const none = (await world.getAttribute("class"))!.includes("is-turning");
+  await f.up();
+  ok(!none && (await world.locator("img").evaluate((e) => (e as HTMLImageElement).naturalWidth > 0 && getComputedStyle(e).visibility === "visible")), "with no signal for its other sides, it is the still picture it was");
+  await a.close();
+}
+
 async function pushing() {
   if (!local) {
     console.log("push: skipped (it starts a ledger, so it needs the server on this machine)");
@@ -7310,7 +7659,7 @@ async function pushing() {
   await c.close();
 }
 
-if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
+if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [360, 800], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
 if (what === "all" || what === "fits") await fits();
 if (what === "all" || what === "behave") await behave();
 // (the photos alone, as behave has them: quicker when they are being worked on)
@@ -7338,6 +7687,8 @@ if (what === "all" || what === "keys") await keysing();
 if (what === "all" || what === "swipe") await swiping();
 if (what === "all" || what === "motion") await turning();
 if (what === "all" || what === "enter") await entering();
+if (what === "all" || what === "begin") await beginning();
+if (what === "all" || what === "ticket") await ticketing();
 if (what === "all" || what === "place") await placing();
 if (what === "all" || what === "kept") await keeping();
 if (what === "all" || what === "tick") await ticking();
@@ -7345,6 +7696,7 @@ if (what === "all" || what === "hub") await hubbing();
 if (what === "all" || what === "worst") await worsting();
 if (what === "all" || what === "faces") await facing();
 if (what === "all" || what === "push") await pushing();
+if (what === "all" || what === "turn") await turningWorld();
 if (what === "speed") await speeding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();

@@ -29,7 +29,14 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     custom: t("每轮一个称号，大家投票选人，票最多的拿奖也受罚。也能玩偷偷问：一个人看题当众点名，被点名的受罚才能看题。最后有颁奖典礼。", "One title a round. Everyone votes for a person; the winner takes the award and the penalty. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. Awards ceremony at the end."),
   },
   king: {
-    how: t("每人抽一支签，抽到王冠的是国王。国王点号码下命令，被点到的号码必须照做。", "Everyone draws a stick. The crown is the king, who calls out numbers and gives orders. Numbers must obey."),
+    how: t(
+      "每人拔一支签，按住才看得到。拔到王冠的是国王：从三道圣旨里挑一道，点几个号码，点到谁谁照做，不做就喝。多出来那支签是国王自己的号码，所以国王也会点到自己。不服可以造反，抛皇冠定输赢，输的喝两口。",
+      "Everyone pulls a stick; it shows only while you hold it. The crown is king: pick one of three orders and call numbers. Whoever's called does it, or drinks. The spare stick is the king's own number, so a king can call himself. Won't bow? Revolt: toss the crown, and the loser drinks two.",
+    ),
+    custom: t(
+      "每人拔一支签，按住才看得到。拔到王冠的是国王：从三道圣旨里挑一道，点几个号码，点到谁谁照做，不做就受罚。多出来那支签是国王自己的号码，所以国王也会点到自己。不服可以造反，抛皇冠定输赢，输的受罚两次。",
+      "Everyone pulls a stick; it shows only while you hold it. The crown is king: pick one of three orders and call numbers. Whoever's called does it, or takes the penalty. The spare stick is the king's own number, so a king can call himself. Won't bow? Revolt: toss the crown, and the loser takes it twice.",
+    ),
   },
   drama: {
     how: t(
@@ -61,7 +68,7 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     custom: t("音乐响就跳，突然停下时所有人定住不动。动了的人受罚。联机时每部手机同时停。", "Dance while it plays. When it cuts out, everyone freezes. Whoever moves takes the penalty. Online, every phone stops at the same moment."),
   },
   wheel: {
-    how: t("转盘上写满惩罚，可以自己改。转到什么做什么。", "The wheel is loaded with penalties you can edit. Spin it, do what it lands on."),
+    how: t("轮到谁谁甩转盘，指针停在哪格就做哪格。五套现成的，也能自己做一个发给朋友。", "Take turns flinging the wheel and do what the pointer says. Five ready-made wheels, or make your own and send it to friends."),
   },
   undercover: {
     how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover."),
@@ -92,8 +99,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   dj: {
     how: t(
-      "公用手机投屏到电视当音箱（或者电视、电脑打开 changle.ca/dj）。扫码进来，每台手机都能点歌、传自己的歌，电视上一首接一首放整首，谁都能暂停、切歌。手机上还有分好类的音效和弹幕，电视上有个女生一直跳舞带气氛。",
-      "A shared phone mirrored to the TV is the speaker (or open changle.ca/dj on a TV or computer). Scan in and every phone can ask for songs or send its own, and the TV plays them whole, one after another. Anyone can pause or skip. Phones also get a sound board and comments across the TV, and a dancer on the TV keeps the room going.",
+      "电视或电脑打开 changle.ca/dj（没有的话，一台公用手机投屏也行），大家扫码进来。手机上点一首，电视就放整首的 MV，一首接一首；谁都能暂停、切歌。把表情往上一甩，它飞到电视上；大家一起甩满，全场沸腾。散场时，今晚的歌压成一张唱片海报，每人存一张。",
+      "Open changle.ca/dj on a TV or computer (or mirror a shared phone) and scan in. Tap a song on your phone and the TV plays the whole video, one after another; anyone can pause or skip. Flick a face up and it flies onto the TV; fill the room's heat together and the whole stage goes off. At the end, tonight's songs become one record to keep.",
     ),
   },
   hide: {

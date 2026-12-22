@@ -24,14 +24,14 @@ import { repeatsName, tidyName } from "../../../src/core/tidyname";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, kindText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { CategoryPick } from "./CategoryPick";
 import { Chevron, Sign, SIGN, Swatch } from "./glyphs";
-import { dayText } from "./meters";
 import { accountColour, CardHead, standsUnder, type Lifted } from "./Accounts";
 import { attachSheet } from "./sheet";
 import { Info } from "./Info";
 import { monthName, monthText } from "./charts";
+import { dayText } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { AskEntry, SortPrompt } from "./Dashboard";
 import { answerLines, dayName, ledgerPositionIn, lineSheet, MORE, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
@@ -381,7 +381,10 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
             if (did(result) && result.ok) setUndo({ kind: "removed", lines: result.removed, records: result.records });
           }}>{t("ledgerRemoveTwice")}</button>
         </div>
-        {seeTwice && <ul class="list">{copies.map(({ txn, account }) => <li class="list-sub" key={txn.id}>{txn.posted} · {txn.description} · {moneyText(txn.amount, account.currency)}</li>)}</ul>}
+        {seeTwice && <ul class="copy-list">{copies.map(({ txn, account }) => <li key={txn.id}>
+          <span class="copy-name">{tidyName(txn.description)}</span><span class="amount">{moneyText(txn.amount, account.currency)}</span>
+          <span class="list-sub">{dayText(txn.posted, today)}</span>
+        </li>)}</ul>}
       </div>}
       {!answer && !only && near.length > 0 && <div class="panel copies near-copies">
         <Note tone="warn">{t("ledgerNear", { n: near.length })}</Note>
@@ -390,7 +393,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           <button type="button" class="btn btn-quiet btn-small" onClick={() => dropNear(near.map((r) => r.txn.id))}>{t("ledgerRemoveNear")}</button>
         </div>
         {seeNear && <ul class="list">{near.map(({ txn, account, keeps }) => <li class="list-sub near-pair" key={txn.id}>
-          <p>{txn.posted} · {moneyText(txn.amount, account.currency)}</p>
+          <p>{dayText(txn.posted, today)} · {moneyText(txn.amount, account.currency)}</p>
           <p>{t("ledgerNearKeeps")}: {keeps.description}</p>
           <p>{t("ledgerNearCopy")}: {txn.description}</p>
           <div class="row">
@@ -777,7 +780,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
                 <ul class="list">
                   {offer.changes.slice(0, 5).map((c) => (
                     <li class="list-sub" key={c.txn.id}>
-                      {t("ledgerRuleChange", { day: c.txn.posted, words: c.txn.description, from: categoryText(c.from.category), to: categoryText(c.to.category) })}
+                      {t("ledgerRuleChange", { day: dayText(c.txn.posted, todayHere()), words: c.txn.description, from: categoryText(c.from.category), to: categoryText(c.to.category) })}
                     </li>
                   ))}
                 </ul>

@@ -40,6 +40,18 @@ export interface Look {
   colors: Record<Cell, string>;
 }
 
+/**
+ * How each part shines, 0 (wool) to 1 (glass): hair catches the light as a toy's does, eyes are wet, a
+ * raincoat is wet too, a puffer jacket has a sheen. What a jacket is made of goes for its sleeves.
+ */
+const SHINE: Partial<Record<Cell, number>> = { hair: 0.72, eyes: 1, skin: 0.34, blush: 0.34, mouth: 0.5, shoes: 0.5, sole: 0.3, bag: 0.42, gear: 0.5, gear2: 0.62 };
+const JACKET_SHINE: Record<string, number> = { raincoat: 0.86, puffer: 0.52, vest: 0.42, suit: 0.24 };
+const CLOTH_SHINE = 0.12;
+const shineOf = (cell: Cell, look: Look): number => {
+  if (cell === "top" || cell === "sleeve" || cell === "trim") return look.wears.reduce((most, piece) => Math.max(most, JACKET_SHINE[piece] ?? 0), CLOTH_SHINE);
+  return SHINE[cell] ?? CLOTH_SHINE;
+};
+
 /** what everyone has */
 const EVERYONE = ["head", "eyes", "glint", "brows", "mouth", "gape", "blush", "hands"];
 
@@ -230,6 +242,7 @@ function oneShape(wardrobe: Wardrobe, look: Look): THREE.BufferGeometry {
   const weights = new Uint8Array(points * 4);
   const index = new Uint16Array(corners);
   const colors = CELLS.map((cell) => new THREE.Color(look.colors[cell]));
+  const shines = CELLS.map((cell) => shineOf(cell, look));
   const tile = PRINTS.indexOf(look.print);
   const across = (tile % TILES) / TILES;
   const down = Math.floor(tile / TILES) / TILES;
@@ -245,11 +258,13 @@ function oneShape(wardrobe: Wardrobe, look: Look): THREE.BufferGeometry {
         normal[vertex * 4 + axis] = raw(from.normal, source, axis);
       }
       const open = raw(from.color, source, 0) / 255;
-      const own = colors[raw(from.color, source, 1)];
+      const cell = raw(from.color, source, 1);
+      const own = colors[cell];
       color[vertex * 4] = own.r * open * 65_535;
       color[vertex * 4 + 1] = own.g * open * 65_535;
       color[vertex * 4 + 2] = own.b * open * 65_535;
-      color[vertex * 4 + 3] = 65_535;
+      // (where a colour's alpha would be: how it shines, less so in the creases)
+      color[vertex * 4 + 3] = shines[cell] * open * 65_535;
       // (nothing printed there: the first tile's corner, which is empty)
       if (raw(from.color, source, 2) > 0) {
         uv[vertex * 2] = across + raw(from.uv, source, 0) / 65_535 / TILES;
@@ -309,20 +324,34 @@ export function setRim(color: string, strength: number): void {
   rim.strength.value = strength;
 }
 
-/** The people's one material: the points' own colours, the print over them, and the rim light. */
+/** the sky, as a shiny thing shows it: its colour, as bright as the hour (`setShine`, from the arena) */
+const shine = { value: new THREE.Color(0, 0, 0) };
+export function setShine(red: number, green: number, blue: number): void {
+  shine.value.setRGB(red, green, blue);
+}
+
+/** The people's one material: the points' own colours, the print over them, how each part shines, and the rim light. */
 function clothOf(prints: THREE.Texture | null): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, map: prints, roughness: 0.78, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.rimColor = rim.color;
     shader.uniforms.rimStrength = rim.strength;
+    shader.uniforms.skyShine = shine;
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 rimColor;\nuniform float rimStrength;")
+      .replace("#include <common>", "#include <common>\nuniform vec3 rimColor;\nuniform vec3 skyShine;\nuniform float rimStrength;")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(0.94, 0.3, vColor.a);")
       // (a print lies over the cloth where it's solid, instead of staining it)
       .replace("#include <map_fragment>", "")
       .replace("#include <color_fragment>", "diffuseColor.rgb *= vColor.rgb;\n#ifdef USE_MAP\nvec4 printed = texture2D(map, vMapUv);\ndiffuseColor.rgb = diffuseColor.rgb * (1.0 - printed.a) + printed.rgb;\n#endif")
       .replace(
         "#include <opaque_fragment>",
-        "float rimEdge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));\noutgoingLight += (rimColor * 0.7 + diffuseColor.rgb * 0.6) * (rimEdge * rimEdge * rimEdge) * rimStrength;\n#include <opaque_fragment>"
+        `vec3 toEye = normalize(vViewPosition);
+float rimEdge = 1.0 - saturate(dot(normalize(normal), toEye));
+outgoingLight += (rimColor * 0.7 + diffuseColor.rgb * 0.6) * (rimEdge * rimEdge * rimEdge) * rimStrength;
+// (a shiny part shows the sky where it faces it: dark hair has a shape by night too)
+float skyward = smoothstep(-0.1, 1.0, inverseTransformDirection(reflect(-toEye, normalize(normal)), viewMatrix).y);
+outgoingLight += skyShine * vColor.a * skyward * skyward * (0.045 + 0.2 * rimEdge * rimEdge * rimEdge);
+#include <opaque_fragment>`
       );
   };
   material.customProgramCacheKey = () => "people-cloth";

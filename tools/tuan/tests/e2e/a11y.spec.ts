@@ -3,7 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { as, DAY, order, phone, start, still, storeOf } from "./help.ts";
+import { as, DAY, order, phone, start, still, storeOf, word } from "./help.ts";
 
 /** What axe finds serious or critical on the page once nothing is moving (a card rising in is faint for a moment), one line each. */
 async function serious(page: Page): Promise<string[]> {
@@ -149,10 +149,27 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   const reviewed = await order(request, at.id, { name: "李先生", phone: "604 555 0102" }, [["五常大米 10kg", 1000]]);
   expect((await request.post(`/tuan/api/my/orders/${reviewed.order.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
   expect((await request.post(`/tuan/api/orders/${reviewed.order.code}/review`, { headers: { "x-tail": "0102" }, data: { stars: 5, words: "很好" } })).ok()).toBe(true);
-  await page.goto("/tuan/my");
-  await expect(page.locator(".panel").first()).toBeVisible();
-  await scan("the merchant's home");
-  await page.locator(".panel", { has: page.locator(`a[href="/tuan/my/t/${at.id}"]`) }).locator(".desk-chip").click();
+  await page.goto(`/tuan/my?shop=${at.slug}`);
+  await expect(page.locator(".wb-todo")).toBeVisible();
+  await scan("商家后台: today");
+  await page.locator(".tabbar-tab", { hasText: "订单" }).click();
+  await expect(page.locator(".wb-order").first()).toBeVisible();
+  await still(page);
+  await scan("商家后台: the orders");
+  await page.locator(".tabbar-tab", { hasText: "商品" }).click();
+  await expect(page.locator(".wb-ways")).toBeVisible();
+  await still(page);
+  await scan("商家后台: the goods");
+  await page.locator(".wb-shop").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await scan("商家后台: another shop");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator(".tabbar-tab", { hasText: "店铺" }).click();
+  await expect(page.locator(".wb-card")).toBeVisible();
+  await still(page);
+  await scan("商家后台: the shop");
+  await page.getByRole("button", { name: /^评价/ }).click();
   await expect(page.locator(".sheet .review")).toHaveCount(1);
   await scan("a shop's reviews to answer");
   await page.keyboard.press("Escape");
@@ -230,7 +247,7 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await scan("a shop's helpers");
   const helper = await phone(browser, { session: helping.session });
   await helper.goto(`/tuan/my?shop=${at.slug}`);
-  await expect(helper.locator(".panel .chip").first()).toHaveText("店员");
+  await expect(helper.locator(".chip", { hasText: "店员" })).toBeVisible();
   expect(await serious(helper), "a helper's home").toEqual([]);
   await helper.goto(`/tuan/my/t/${at.id}`);
   await expect(helper.locator(".order").first()).toBeVisible();
@@ -264,4 +281,61 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await visitor.getByRole("button", { name: "跳过" }).click();
   await expect(visitor.locator('[name="note"]')).toBeVisible();
   await look("asking for a shop: the last step");
+});
+
+test("在线预约 (T80): a hall's page, booking a table and its ticket; the board, its sheets and its settings", async ({ browser, request }) => {
+  test.slow();
+  const slug = `hall-${word()}`;
+  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "八号台球（测试）", kind: "play", contact: "微信 hall-test", members: ["leader@example.com"] } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const plan = {
+    on: true, unit: "table", shared: 0, kinds: [{ id: "pool", name: "中式八球", note: "", count: 4, price: 1800, seats: 6, minutes: null }, { id: "snooker", name: "斯诺克", note: "请穿软底鞋", count: 1, price: 2500, seats: 4, minutes: null }],
+    week: Array.from({ length: 7 }, () => ({ from: 0, to: 1440 })), shut: [], step: 30, least: 60, most: 240, lead: 0, ahead: 14, hold: 15, gap: 0, ask: false, live: true, address: "1234 Example Rd, Richmond", note: "可以自带球杆。",
+  };
+  const saved = await request.post(`/tuan/api/my/shops/${slug}/booking`, { headers: as(SESSION.leader), data: plan });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const note = (minutes: number, more: Record<string, unknown>) => request.post(`/tuan/api/my/shops/${slug}/bookings`, { headers: as(SESSION.leader), data: { key: `${word()}${word()}${word()}`, kind: "pool", minutes: 60, at: Date.now() + minutes * 60_000, name: "王小明", phone: "604-555-0177", people: 3, ...more } });
+  // one due, one late, one in use, one past its end
+  expect((await note(10, { place: 1 })).ok()).toBe(true);
+  expect((await note(-5, { place: 2, name: "陈太" })).ok()).toBe(true);
+  expect((await note(0, { place: 3, walkin: true })).ok()).toBe(true);
+  const over = (await (await note(-70, { kind: "snooker", place: 1, name: "阿杰" })).json()) as { booking: { code: string } };
+  expect((await request.post(`/tuan/api/my/bookings/${over.booking.code}`, { headers: as(SESSION.leader), data: { do: "here" } })).ok()).toBe(true);
+
+  const buyer = await phone(browser, { extraHTTPHeaders: { "cf-connecting-ip": "198.51.100.77" } });
+  const read = async (page: Page, where: string) => expect(await serious(page), where).toEqual([]);
+  await buyer.goto(`/tuan/s/${slug}`);
+  await expect(buyer.locator(".book-card")).toBeVisible();
+  await read(buyer, "a hall's page");
+  await buyer.locator(".book-card .btn-primary").click();
+  await buyer.locator(".slot-day").nth(1).click();
+  await buyer.locator(".book-slot").nth(20).click();
+  await read(buyer, "booking");
+  await buyer.fill('input[name="name"]', "林小姐");
+  await buyer.fill('input[name="phone"]', "604 555 0142");
+  await buyer.locator('button[type="submit"]').click();
+  await expect(buyer.locator(".ticket")).toBeVisible();
+  await read(buyer, "a booking's ticket");
+
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/s/${slug}/bookings`);
+  for (const state of ["soon", "late", "busy", "over", "free"]) await expect(page.locator(`.board-tile[data-state="${state}"]`).first()).toBeVisible();
+  await read(page, "the board");
+  for (const state of ["late", "busy", "over", "free"]) {
+    await page.locator(`.board-tile[data-state="${state}"]`).first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await read(page, `the board, a ${state} table open`);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".scrim")).toHaveCount(0);
+  }
+  await page.locator(".seg-btn").nth(1).click();
+  await expect(page.locator(".timeline")).toBeVisible();
+  await read(page, "the day across");
+  await page.locator(".seg-btn").nth(2).click();
+  await expect(page.locator(".board-list li").first()).toBeVisible();
+  await read(page, "the day's list");
+  await page.goto(`/tuan/my/s/${slug}/booking`);
+  await expect(page.locator(".plan-form")).toBeVisible();
+  await page.locator(".plan-form details summary").click();
+  await read(page, "its settings");
 });
