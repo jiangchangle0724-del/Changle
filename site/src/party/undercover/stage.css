@@ -521,12 +521,16 @@
   white-space: nowrap;
   font-weight: 700;
 }
-/* what goes with a name hangs under it, over its middle: it may be wider than the place they have */
+/* eight in a row on a small phone: the whole width is the name's */
+.uc-stage[data-shot="line"][data-tight] .uc-p-name {
+  padding-inline: 1px;
+}
+/* what goes with a name hangs under it, over its middle: it may be wider than the place they have, but not run off the screen */
 .uc-p-name small {
   position: absolute;
   top: 100%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(clamp(4px - var(--uc-x, 999px), -50%, var(--uc-rest, 999px) - 4px - 100%));
   font-size: var(--text-xs);
   font-weight: 700;
   white-space: nowrap;
@@ -541,6 +545,9 @@
 }
 .uc-p-name small[data-tone="blank"] {
   color: var(--gel-amber);
+}
+.uc-p-name small[data-tone="judge"] {
+  color: var(--gel-violet);
 }
 .uc-p-badge {
   position: absolute;

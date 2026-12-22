@@ -1,7 +1,7 @@
-import { CalendarHeart, Crown, Megaphone, Sparkles } from "lucide-react";
+import { CalendarHeart, Crown, Megaphone, Paintbrush, Sparkles } from "lucide-react";
 import { PERKS } from "../member/perks";
 
-const ICONS = { ai: Sparkles, crown: Crown, birthday: CalendarHeart, front: Megaphone } as Record<string, typeof Crown>;
+const ICONS = { ai: Sparkles, crown: Crown, draw: Paintbrush, birthday: CalendarHeart, front: Megaphone } as Record<string, typeof Crown>;
 
 /** What a member gets (member/perks.ts), where people sign up: known before anything is asked (Steve, 2026-12-21). */
 export function MemberPerks({ zh }: { zh: boolean }) {

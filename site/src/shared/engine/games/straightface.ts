@@ -1,5 +1,7 @@
 import { CARDS, PACKS } from "../../../data/straightface";
 import { awards, cardOf, cleanOwn, createGame, DEFAULT_OPTIONS, foolCounts, GameError, MAX_PLAYERS, MIN_PLAYERS, nextJudge, OWN_LIMITS, OWN_PREFIX, privateView, publicView, reduce, removePlayer, type Deps } from "../../straightface/engine";
+import { careers } from "../../straightface/night";
+import { GAVEL_MS, runningTime } from "../../straightface/show";
 import type { CrowdView, GameEvent, GameState, Level, NetSetup, OwnDraft, PublicView, StraightFaceView } from "../../straightface/types";
 import { intIn, t, type Api, type GameDef } from "../api";
 
@@ -39,11 +41,15 @@ const deps: Deps = { cards: CARDS };
 /** Penalty notes: what happened, never the penalty itself (a table with its own penalty reads them too). */
 const NOTE = {
   fooled: t("一本正经：裁判看走眼", "In All Seriousness: the judge was fooled"),
-  caught: t("一本正经：瞎编被疑点抓包", "In All Seriousness: tagged and caught bluffing"),
-  master: t("一本正经：大忽悠点了你", "In All Seriousness: the master bluffer picked you"),
+  caught: t("一本正经：瞎编被抓包", "In All Seriousness: tagged and caught bluffing"),
+  master: t("一本正经：骗过裁判的人挑了你", "In All Seriousness: whoever fooled the judge picked you"),
 };
-/** The fooled and the caught take theirs once every phone has shown who was honest. */
-const VERDICT_DELAY = 4200;
+/** The fooled and the caught take theirs once the books have all opened, on every phone and the big screen. */
+const afterShow = (r: { speakOrder: string[]; accusedId: string | null; honestId: string }) => GAVEL_MS + runningTime(r.speakOrder, r.accusedId ?? r.honestId, r.honestId) + 200;
+/** The lengths a host may choose: everyone judges once, or this many rounds. */
+const ROUNDS = [0, 3, 5];
+/** Nobody chose: at a big table everyone judging is most of an hour, so it is five rounds. */
+const roundsFor = (chosen: number | null | undefined, people: number) => chosen ?? (people > 6 ? 5 : 0);
 
 const LEVELS: Level[] = [1, 2, 3];
 const CARD_IDS = new Set(CARDS.map((c) => c.id));
@@ -111,7 +117,7 @@ export const straightface: GameDef<S> = {
   min: MIN_PLAYERS,
 
   init(api) {
-    return { setup: { packs: null, level: 2, seeds: true, bets: true, own: false }, g: null, stepAt: api.now, picked: null, seen: [], own: {} };
+    return { setup: { packs: null, level: 2, seeds: true, bets: true, own: false, rounds: null }, g: null, stepAt: api.now, picked: null, seen: [], own: {} };
   },
 
   act(s, pid, a, api) {
@@ -123,11 +129,12 @@ export const straightface: GameDef<S> = {
     const refuse = () => api.quiet();
     switch (a.x) {
       case "config": {
-        // the host's choices: everything before the deal, the next round's difficulty between rounds
+        // the host's choices: everything before the deal, the next rounds' difficulty at any time
         if (!host) return refuse();
         const level = intIn(a.level, 1, 3) as Level | null;
-        if (level !== null && LEVELS.includes(level) && (!g || g.phase === "between" || g.phase === "lobby")) s.setup.level = level;
+        if (level !== null && LEVELS.includes(level)) s.setup.level = level;
         if (g) return;
+        if (ROUNDS.includes(a.rounds as number)) s.setup.rounds = a.rounds as number;
         if (Array.isArray(a.packs)) {
           const packs = [...new Set(a.packs.map(String))].filter((p) => (PACKS as readonly string[]).includes(p));
           if (packs.length) s.setup.packs = packs;
@@ -165,7 +172,7 @@ export const straightface: GameDef<S> = {
         const all = PACKS.every((p) => packs.includes(p));
         const game = createGame(
           ids.map((id, seat) => ({ id, name: id, seat })),
-          { ...DEFAULT_OPTIONS, mode: "online", bluffSeeds: s.setup.seeds, sideBets: s.setup.bets, penalties: true, packs: all ? [] : packs },
+          { ...DEFAULT_OPTIONS, mode: "online", bluffSeeds: s.setup.seeds, sideBets: s.setup.bets, penalties: true, maxRounds: roundsFor(s.setup.rounds, ids.length), packs: all ? [] : packs },
           api.int(0x7fffffff) + 1,
         );
         // 自己出题: the words of the players sitting at the deal
@@ -232,10 +239,12 @@ export const straightface: GameDef<S> = {
           for (const [who, target] of Object.entries(s.crowd.bets)) if (target === r.honestId) right[who] = (right[who] ?? 0) + 1;
           s.crowd = { ...s.crowd, right };
         }
-        const res = s.g?.current?.result;
-        for (const p of res?.penalties ?? []) {
-          if (p.why === "fooled") api.penalty([p.playerId], "sip", NOTE.fooled, { delay: VERDICT_DELAY });
-          if (p.why === "caught") api.penalty([p.playerId], "sip", NOTE.caught, { delay: VERDICT_DELAY });
+        const done = s.g?.current;
+        if (!done) return;
+        const delay = afterShow(done);
+        for (const p of done.result?.penalties ?? []) {
+          if (p.why === "fooled") api.penalty([p.playerId], "sip", NOTE.fooled, { delay });
+          if (p.why === "caught") api.penalty([p.playerId], "sip", NOTE.caught, { delay });
         }
         return;
       }
@@ -249,9 +258,16 @@ export const straightface: GameDef<S> = {
         return;
       }
       case "round": {
-        // done with the reveal: the host or the judge; while the master bluffer still has to pick, only the host
+        // done with the reveal: the host or the judge; while the master bluffer still has to pick, only the
+        // host. The next round is dealt at once ("between" stays only when there is nobody or nothing to deal)
         if (!g || !r || g.phase !== "reveal" || (!host && pid !== judge) || (masterOf(s) && !host)) return refuse();
         if (!step(s, { type: "NEXT_ROUND" }, api)) return refuse();
+        if ((s.g as GameState).phase !== "finished") step(s, { type: "START_ROUND", level: s.setup.level }, api);
+        return;
+      }
+      case "finish": {
+        // the table has had enough: the round on show counts, and tonight's dictionary comes out
+        if (!g || !host || !step(s, { type: "FINISH" }, api)) return refuse();
         return;
       }
       case "start": {
@@ -299,7 +315,8 @@ export const straightface: GameDef<S> = {
       // a big screen, a seat that only watches, someone who sat down after the deal: nobody's part
       me: g && g.players.some((p) => p.id === pid) ? privateView(g, pid, deps) : null,
       stepAt: s.stepAt,
-      nextJudge: g && (g.phase === "between" || g.phase === "lobby") ? nextJudge(g) : null,
+      // (at the reveal too: the button there deals the next round)
+      nextJudge: g && (g.phase === "between" || g.phase === "lobby") ? nextJudge(g) : g?.phase === "reveal" && r ? nextJudge({ ...g, rounds: [...g.rounds, r] }) : null,
       cardId: revealed && r ? r.cardId : null,
       facts: revealed && r && r.accusedId ? { judgeId: r.judgeId, honestId: r.honestId, accusedId: r.accusedId, suspectId: r.suspectId, bets: r.bets, level: r.level } : null,
       master: masterOf(s),
@@ -309,9 +326,10 @@ export const straightface: GameDef<S> = {
         g?.phase === "finished"
           ? g.rounds.flatMap((rd) => {
               const c = cardOf(g, deps, rd.cardId, rd.level);
-              return c ? [{ term: c.term, definition: c.definition }] : [];
+              return c ? [{ term: c.term, definition: c.definition, pack: c.pack, level: c.level }] : [];
             })
           : null,
+      night: g?.phase === "finished" ? { careers: careers(g), turn: g.seed % 2 } : null,
       awards: g?.phase === "finished" ? awards(g) : null,
       writing: !g && s.setup.own ? { written: Object.keys(s.own ?? {}), mine: s.own?.[pid] ?? null } : null,
       crowd: g && s.setup.bets ? crowdView(s, g, pid) : null,

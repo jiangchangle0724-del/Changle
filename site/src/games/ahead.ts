@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { GameId } from "./registry";
 
 /**
@@ -10,9 +11,17 @@ const FILES: Partial<Record<GameId, () => Promise<unknown>>> = {
   tune: () => import("../party/tune/ahead").then((m) => m.ahead()),
 };
 
-export function getReady(id: GameId) {
+function getReady(id: GameId) {
   const load = FILES[id];
   if (!load || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
   // (it didn't come: the tap asks for it again)
   load().catch(() => {});
+}
+
+/** Half a second after the card opens (one closed again at once fetches nothing). */
+export function useReady(id: GameId) {
+  useEffect(() => {
+    const t = window.setTimeout(() => getReady(id), 500);
+    return () => window.clearTimeout(t);
+  }, [id]);
 }

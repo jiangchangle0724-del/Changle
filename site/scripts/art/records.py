@@ -1,5 +1,12 @@
 """猜歌名's record sleeves: one toy for each record in the crate (docs/ART.md). The page paints the sleeve itself.
-Units as in models.py: about 2 wide and 1.6 tall, standing on z = 0, facing -Y."""
+Units as in models.py: about 2 wide and 1.6 tall, standing on z = 0, facing -Y.
+
+    python records.py [--draft] [ktv ...]      these records, or all of them
+"""
+import os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 from models import *
 
 
@@ -312,3 +319,24 @@ def daily():
 
 RECORDS = dict(hits=hits, ktv=ktv, en=boombox, throwback=cassette, canto=neon, gold=radio, y2k=player, viral=viral, love=love, kpop=lightstick, jpop=catphones, screen=clapper, kids=duck,
                xmas=santa, vpop=nonla, classic=piano, world=globe, box=musicbox, own=speaker, singer=spotlight, mix=mixer, daily=daily)
+
+
+def draw(name, draft=False):
+    png = f"{HERE}/out/record-{name}.png"
+    reset(); studio()
+    with Collect() as c: RECORDS[name]()
+    # nothing under it to throw light back up: a table nobody sees, and a soft lamp in front
+    group([o for o in c.objs if o.parent is None]); bounce(); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 120, "#ffffff", 4.0); camera(20, 2.7, (0, 0, 0.84))
+    render(png, 360 if draft else 720, 20 if draft else 40)
+    if draft: return
+    from PIL import Image
+    im = Image.open(png).convert("RGBA")
+    for folder, size, quality in (("record", 480, 76), ("label", 200, 74)):
+        im.resize((size, size), Image.LANCZOS).save(f"{HERE}/../../public/art/v1/{folder}/{name}.webp", "WEBP", quality=quality, alpha_quality=82, method=6)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    os.makedirs(f"{HERE}/out", exist_ok=True)
+    for name in [a for a in args if a in RECORDS] or RECORDS:
+        t = time.time(); draw(name, "--draft" in args); print("drew", name, round(time.time() - t), "s", flush=True)

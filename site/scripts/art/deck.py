@@ -1,10 +1,16 @@
 """猜歌名's record player, straight from above: the lazy Susan's lacquer disc and gold lip with a record on it
 (docs/ART.md). One record radius is 1; the picture is 2.56 wide, the record's middle in the middle.
 
+    python deck.py [--draft] [base vinyl arm]
+
     base   the disc, its lip and the glass bulbs round it (the page lights them)
     vinyl  the record alone: its shine stays put while the page turns the label
     arm    the arm, hanging straight down from its pivot (the page swings it): 0.62 wide, 1.72 tall
 """
+import os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 from kit import *
 
 SPAN = 2.56            # the base and vinyl pictures, in record radii
@@ -96,3 +102,14 @@ def arm(path, px, samples):
 
 
 PARTS = dict(base=(base, 1296), vinyl=(vinyl, 1100), arm=(arm, 320))
+
+
+if __name__ == "__main__":
+    from PIL import Image
+    args = sys.argv[1:]; draft = "--draft" in args
+    os.makedirs(f"{HERE}/out", exist_ok=True)
+    for part in [a for a in args if a in PARTS] or PARTS:
+        t = time.time(); fn, size = PARTS[part]; png = f"{HERE}/out/deck-{part}.png"
+        fn(png, size // 2 if draft else size, 20 if draft else 40)
+        if not draft: Image.open(png).convert("RGBA").save(f"{HERE}/../../public/art/v1/deck/{part}.webp", "WEBP", quality=80, alpha_quality=82, method=6)
+        print("drew", part, round(time.time() - t), "s", flush=True)

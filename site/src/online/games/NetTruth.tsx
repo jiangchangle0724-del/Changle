@@ -8,7 +8,7 @@ import { reduced } from "../../lib/motion";
 import { haptic } from "../../lib/sfx";
 import { UI } from "../../i18n";
 import { useWakeLock } from "../../party/sensors";
-import type { TruthView } from "../../shared/protocol";
+import type { TruthTally, TruthView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
 import { seatArt, warm } from "../../games/rogueArt";
@@ -21,6 +21,7 @@ import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "../../g
 import { More } from "../../games/Setup";
 import { TruthRules } from "../../games/TruthRules";
 import { HeatChoice, heatName, TruthSetup } from "../../games/TruthSetup";
+import { useShot, type Kept } from "../../games/TruthShot";
 import { hop, seatUnder, TruthTable } from "../../games/TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
 import { fairSeats } from "../../shared/truthFair";
@@ -244,6 +245,23 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   }, [v.phase]);
 
   const chosenSeat = chosenAt >= 0 ? seats[chosenAt] : undefined;
+  /* the card as a picture, now or once its round is over (games/TruthShot.tsx), on any phone at the table;
+     a whisper is nobody else's business */
+  const shot = useShot();
+  const picture: Kept | null =
+    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), name: chosenSeat.name, dry: custom } : null;
+  const lying = useRef<{ card: Kept | null; id: string; was: TruthTally | undefined } | null>(null);
+  if (v.phase === "card" && v.chosen && (picture || secret)) lying.current = { card: picture, id: v.chosen, was: v.tally?.[v.chosen] };
+  useEffect(() => {
+    const it = lying.current;
+    if (v.phase === "card" || !it) return;
+    lying.current = null;
+    // how it went is in the tally the round ended with (a card the host skipped went neither way)
+    const now = v.tally?.[it.id];
+    const more = (key: keyof TruthTally) => (now?.[key] ?? 0) > (it.was?.[key] ?? 0);
+    shot.over(it.card && { ...it.card, how: more("p") ? "paid" : more("t") || more("d") ? "done" : undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase]);
   // (their picture for the stamp, in case they'd rather pay: Overlays)
   const upNow = chosenSeat && landed ? seatColor(chosenSeat) : -1;
   useEffect(() => {
@@ -512,6 +530,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
             {v.limits && <More icon={<Trophy aria-hidden="true" />} label={zh ? "这局小结" : "This game so far"} note={zh ? "谁被转到最多，谁认罚最多" : "Who came up most, who paid most"} onOpen={() => setRecapOpen(true)} />}
           </div>
         </TruthSetup>
+        {shot.onTable}
 
         <div ref={scene} className="td-scene" aria-live="polite" data-kind={open ? kind : undefined}>
           {showing && (
@@ -551,14 +570,15 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                 onSwipe={secret || !chosenMe ? undefined : (dir) => (dir > 0 ? done() : pass())}
                 waits
                 corner={
-                  chosenMe && v.swapLeft && !v.named && !asked ? (
-                    <span className="td-corner">
+                  <span className="td-corner">
+                    {chosenMe && v.swapLeft && !v.named && !asked && (
                       <button type="button" className="td-swap" onClick={() => g("swap")} aria-label={zh ? "换一张（每局一次）" : "Swap it (once a game)"}>
                         <RefreshCw aria-hidden="true" />
                         {zh ? "换一张" : "Swap"}
                       </button>
-                    </span>
-                  ) : undefined
+                    )}
+                    {picture && shot.onCard(picture)}
+                  </span>
                 }
                 note={v.kind === "dare" && v.prompt && saysNo(v.prompt.zh) ? tr(SAY_NO) : undefined}
                 foot={seconds !== null && v.prompt ? <TruthFuse key={v.prompt.zh} seconds={seconds} lang={lang} /> : undefined}
@@ -586,6 +606,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
         <TruthRecap lang={lang} people={people} picked={v.picked ?? {}} tally={v.tally ?? {}} penalties />
       </Sheet>
+      {shot.sheet}
     </NetFrame>
   );
 }

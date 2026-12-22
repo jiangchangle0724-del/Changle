@@ -1,6 +1,6 @@
 /*
  * Runs after `vite build` (npm run build). Writes pages for each game (dist/g/<slug>.html),
- * collections, the tools tab and individual tools, 两清 and 跨年夜: the same app as dist/index.html, with each page's own title,
+ * collections, the tools tab and individual tools, 许愿罐, 两清 and 跨年夜: the same app as dist/index.html, with each page's own title,
  * description, canonical address and share-card tags, so search engines and chat apps that don't
  * run JavaScript see the right page. Cloudflare Pages serves dist/g/truth-or-dare.html at
  * /g/truth-or-dare; every other address falls back to index.html. (Never add a dist/404.html:
@@ -108,6 +108,8 @@ const BRIGHT: Record<ToolId, { mark: string; bar: string }> = { currency: { mark
 for (const id of toolIds) {
   write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), bright: BRIGHT[id] }));
 }
+// 许愿罐 at /wish (one wish's address, /wish/<id>, is this page too, so a shared one previews as the jar: public/_redirects)
+write("wish.html", page({ title: `许愿罐 The Wish Jar · ${NAME}`, description: "想玩什么游戏、想要什么工具，写一句放进罐子。想要的人多，就先做。Wish for a game or a tool: one line, folded into a star. The most wanted gets built first.", path: "/wish", image: picture("wish") ?? picture("default") }));
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
 const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split" };
@@ -189,9 +191,9 @@ const collectionPaths = COLLECTIONS.map(({ id, seo }) => {
   write(`games/${id}.html`, page({ ...seo, path, image: picture("default") }));
   return path;
 });
-console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, the tools page, ${toolIds.length} tool pages, 两清, 心里有数, 跨年夜 and 年夜饭游戏包 in dist/`);
+console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, the tools page, ${toolIds.length} tool pages, 许愿罐, 两清, 心里有数, 跨年夜 and 年夜饭游戏包 in dist/`);
 
-const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
+const paths = ["/", "/tools", "/wish", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
 // The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html and tv.html themselves and

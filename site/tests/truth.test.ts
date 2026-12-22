@@ -102,6 +102,21 @@ ok(layLines("你最近一次心软，答应了吗？", 8).lines === 2 && layLine
 ok(layLines("你最近一次心软，答应了吗？", 7).lines === 3 && layLines("你最近一次心软，答应了吗？", 7).bad < 0.5, "a phrase too long for a line goes on between two words");
 ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).split("\u200b").every((x) => !/^西|东$/.test(x)), `a word is never cut (${marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).replace(/\u200b/g, "|")})`);
 ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 9).endsWith("\u200b比如室友的外卖。"), "a phrase that fits a line stays in one piece");
+ok(marked("用三种不同的语气说“我没生气”。", 7).split("\u200b").some((x) => x.includes("“我没生气”")), "a few words somebody says stay on one line");
+{
+  // the same words as lines for a brush (a card kept as a picture): all of them, in order, none too wide
+  const em = (t: string) => [...t].reduce((w, c) => w + (/[\u2e80-\uffef“”…]/.test(c) ? 1 : 0.55), 0);
+  const { breakLines } = await import("../src/games/truthRules");
+  const bad: string[] = [];
+  for (const t of every)
+    for (const k of [8, 12]) {
+      const lines = breakLines(marked(t, k), k, em);
+      const whole = (x: string) => x.replace(/\s/g, "");
+      if (whole(lines.join("")) !== whole(t) || lines.some((l) => em(l) > k + 0.01 || !l || /^[，。！？、；：”」）]/.test(l))) bad.push(`${k}: ${lines.join(" / ")}`);
+    }
+  ok(bad.length === 0, `every card as lines for a picture (${bad.length} wrong${bad.length ? `: ${bad.slice(0, 3).join(" | ")}` : ""})`);
+  ok(breakLines("Supercalifragilistic word", 8, em).every((l) => em(l) <= 8), "a word longer than a line is cut to fit");
+}
 ok(marked("Who here would you call at 3 a.m.?", 6) === "Who here would you call at 3 a.m.?", "English has its spaces");
 ok(every.every((t) => [6, 8, 11].every((k) => unmarked(marked(t, k)) === t)), "the marks aside, the words are the card's own");
 // every card, at an iPhone's card and at a small one's: big enough to read, and inside its box

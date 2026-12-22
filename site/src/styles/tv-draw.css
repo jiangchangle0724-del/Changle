@@ -186,6 +186,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tvdr-word,
+  .tvdr-by,
   .tvdr-guesses li {
     animation: none;
   }
@@ -235,6 +236,43 @@
   font-family: var(--font-display);
   font-size: 56px;
   font-weight: 900;
+}
+
+/* the lap's end as a street (party/draw/TvStreet.tsx): who drew the sign the view stands in front of,
+   down on the wet road, clear of the join code */
+.tvdr .st-cinema {
+  position: absolute;
+}
+.tvdr-by {
+  position: absolute;
+  right: 330px;
+  bottom: 40px;
+  left: 330px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 28px;
+  margin: 0;
+  overflow: hidden;
+  font-weight: 800;
+  text-shadow:
+    0 0 14px var(--night),
+    0 0 30px var(--night);
+  white-space: nowrap;
+  animation: tvx-enter 0.45s var(--ease-out) both;
+}
+.tvdr-by b {
+  flex: none;
+  color: color-mix(in oklab, var(--ink) 30%, white);
+  font-size: 46px;
+  text-shadow:
+    0 0 10px var(--night),
+    0 0 26px var(--ink);
+}
+.tvdr-by span {
+  overflow: hidden;
+  font-size: 32px;
+  text-overflow: ellipsis;
 }
 
 /* the lap's end (on the 1600x900 stage): its drawings on the wall, drawn again one after another;
