@@ -172,30 +172,37 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (its own cards and gloves, and the people of the house: scripts/art/prompts_how.py)
   prompts: [
-    f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } }),
-    f(
-      "做过的人就喝",
-      "Anyone who has, drinks.",
-      {
-        left: { mascot: "drink", tint: 0 },
-        center: { mascot: "idle", tint: 1 },
-        right: { mascot: "drink", tint: 2, flip: true },
-      },
-      {
-        say: t("做过的人受罚", "Anyone who has takes the penalty."),
-        scene: {
-          left: { mascot: "shy", tint: 0, mark: "!" },
+    pages("prompts-cards", f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } })),
+    pages(
+      "prompts-who",
+      f(
+        "做过的人就喝",
+        "Anyone who has, drinks.",
+        {
+          left: { mascot: "drink", tint: 0 },
           center: { mascot: "idle", tint: 1 },
-          right: { mascot: "shy", tint: 2, mark: "!" },
+          right: { mascot: "drink", tint: 2, flip: true },
         },
-      },
+        {
+          say: t("做过的人受罚", "Anyone who has takes the penalty."),
+          scene: {
+            left: { mascot: "shy", tint: 0, mark: "!" },
+            center: { mascot: "idle", tint: 1 },
+            right: { mascot: "shy", tint: 2, mark: "!" },
+          },
+        },
+      ),
     ),
-    f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
-      left: { mascot: "point", tint: 0 },
-      center: { mascot: "shy", tint: 1, mark: "?" },
-      right: { mascot: "point", tint: 2, flip: true },
-    }),
+    real(
+      "prompts-point",
+      f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
+        left: { mascot: "point", tint: 0 },
+        center: { mascot: "shy", tint: 1, mark: "?" },
+        right: { mascot: "point", tint: 2, flip: true },
+      }),
+    ),
   ],
   // (its own table: scripts/art/euchre_how.py)
   euchre: [
