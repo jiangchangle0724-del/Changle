@@ -17,12 +17,14 @@ import {
   CARD_MS,
   STALLS,
   advanceMatch,
+  callRound,
   characterForOwner,
   characterMaxSpeed,
   createMatch,
   driftAt,
   knockoutCut,
   knockoutPath,
+  livesFor,
   LIGHT_SWITCHES,
   momentAt,
   normalizeVector,
@@ -55,8 +57,9 @@ import {
   type Vector
 } from "../engine";
 import { COMPUTER_NAMES, Computers, type Level } from "./computers";
-import { NEXT_STAGE_MS, comebacks, fillLevels, gauntletCut, gauntletLevels, gauntletModes, gauntletPath, stageRules } from "./gauntlet";
-import type { AvatarView, ClientMsg, EventView, GameView, Lang, PlaceView, Play, Role, RoomInfo, RoomView, ServerMsg, TallyView } from "./protocol";
+import { heartsLeft, isLimit, judge, judgeGauntlet, levelAt, levelRules, settled, starsOf, type GoalNow, type LevelSpec } from "./levels";
+import { GAUNTLET_SEATS, NEXT_STAGE_MS, comebacks, fillLevels, gauntletCut, gauntletLevels, gauntletModes, gauntletPath, stageRules } from "./gauntlet";
+import type { AvatarView, ClientMsg, EventView, GameView, Lang, LevelView, PlaceView, Play, Role, RoomInfo, RoomView, ServerMsg, TallyView } from "./protocol";
 
 const ROOM_TTL_MS = 3 * 60 * 60_000;
 /** a room nobody ever came into is let go sooner */
@@ -271,6 +274,9 @@ export interface RoomState {
   settings: { penalties: boolean; custom: string; match?: boolean; play?: Play };
   /** practice (client practice.ts): how sharp its rivals are, the same ones every round */
   crew?: Level[];
+  /** practice: the level it's playing (levels.ts, 1 the first), and how its goals ended up */
+  level?: number;
+  levelEnd?: { goals: GoalNow[]; passed: boolean; stars: [boolean, boolean, boolean] } | null;
   /** the match under way (settings.match, 2 or 3 players), or null */
   match?: MatchProgress | null;
   /** the knockout under way or just won (settings.match, 4 or more players), or null */
@@ -673,6 +679,30 @@ export class Room {
     });
   }
 
+  /** Practice (client practice.ts): play this level (levels.ts, 1 the first), its card first or straight on; null: whatever's picked, as in any room. */
+  playLevel(id: number | null, now: number, card = true): void {
+    const spec = id === null ? null : levelAt(id);
+    if (this.playing) return;
+    if (!spec || id === null) {
+      this.st.level = undefined;
+      this.st.levelEnd = null;
+      return;
+    }
+    this.st.level = id;
+    this.st.settings.play = spec.play;
+    this.st.crew = [...spec.rivals];
+    for (const member of this.st.members) if (person(member)) this.st.arenaVotes[member.id] = spec.arena;
+    this.st.knockout = null;
+    this.startRound(now, card);
+  }
+
+  /** The level being played, and who's playing it. */
+  private onLevel(): { spec: LevelSpec; me: string } | null {
+    const spec = this.st.level ? levelAt(this.st.level) : null;
+    const me = spec ? this.st.members.find((member) => person(member) && member.role === "player")?.id : undefined;
+    return spec && me ? { spec, me } : null;
+  }
+
   /** Practice and the big screen's demo (client practice.ts): start a round, whoever the host is. */
   begin(now: number): void {
     if (!this.playing) this.startRound(now);
@@ -703,7 +733,7 @@ export class Room {
     return [first, ...rest];
   }
 
-  private startRound(now: number): void {
+  private startRound(now: number, card = true): void {
     const play = this.st.settings.play ?? "classic";
     // a knockout or a gauntlet under way: its next stage is for whoever's still in and still here (one who left is out)
     let knockout = (play === "gauntlet" || (play === "classic" && this.st.settings.match)) && this.st.knockout && !this.st.knockout.done ? this.st.knockout : null;
@@ -711,7 +741,8 @@ export class Room {
     if (!people.length && !this.st.crew) return;
     if (!knockout) {
       this.dismiss();
-      this.fillUp(play === "gauntlet" ? gauntletLevels(people.length, this.st.seed + this.st.round) : this.st.crew ?? fillLevels(play, people.length), now);
+      const crew = play === "gauntlet" && !this.st.level ? undefined : this.st.crew;
+      this.fillUp(crew ?? (play === "gauntlet" ? gauntletLevels(people.length, this.st.seed + this.st.round) : fillLevels(play, people.length)), now);
     }
     if (knockout?.modes) {
       // (whoever came in during a gauntlet takes over a computer that's still in it)
@@ -783,13 +814,19 @@ export class Room {
     // knows its cut: a dead tie across it when time's up plays overtime)
     // (and everyone here who isn't in it, out or come too late, plays it as a trickster: Steve, 2026-12-02)
     const tricksters = knockout ? online.filter((member) => person(member) && !players.includes(member)) : [];
+    const level = this.onLevel();
+    this.st.levelEnd = null;
     this.st.game = createMatch(players.map((player) => ({ id: player.id, name: player.name })), now, this.st.seed, arena, {
       scoreToWin: knockout ? null : SCORE_TO_WIN,
-      readyMs: this.st.test ? this.st.test.readyMs ?? 0 : READY_MS + (mode !== "classic" || knockout?.modes ? CARD_MS : 0),
+      readyMs: this.st.test ? this.st.test.readyMs ?? 0 : READY_MS + (card && (mode !== "classic" || knockout?.modes || level) ? CARD_MS : 0),
       ...(mode !== "classic" ? { mode, keep: cut ?? 1 } : cut !== undefined ? { cut } : {}),
       ...(knockout?.modes ? stageRules(mode, players.length) : {}),
+      // (a level's own rules; its walk across goes on until as many are home as get through)
+      ...(level && !knockout ? { ...levelRules(level.spec, level.me), ...(mode === "statues" && level.spec.goals[0].k === "top" ? { keep: level.spec.goals[0].n } : {}) } : {}),
       ...(tricksters.length ? { tricksters: tricksters.map((member) => ({ id: member.id, name: member.name })) } : {}),
-      ...(this.st.test?.overtimeMs ? { overtimeMs: this.st.test.overtimeMs } : {})
+      ...(this.st.test?.overtimeMs ? { overtimeMs: this.st.test.overtimeMs } : {}),
+      // (a test's short round: the dumpling's have no clock, so its fuse is as short)
+      ...(this.st.test?.roundMs ? { fuseMs: this.st.test.roundMs } : {})
     });
     const test = this.st.test;
     if (test?.first) this.st.game.first = people[0].id;
@@ -831,7 +868,9 @@ export class Room {
     }
     this.look(now);
     const before = this.st.game!.nextEventId;
-    const next = advanceMatch(this.st.game!, now, this.st.inputs);
+    let next = advanceMatch(this.st.game!, now, this.st.inputs);
+    const level = this.onLevel();
+    if (level && level.spec.play !== "gauntlet") next = this.judged(level, next, now);
     this.st.game = next;
     if (next.events.some((event) => event.id >= before && WORTH_KEEPING.has(event.t))) this.dirty = true;
     if (next.phase === "over") {
@@ -898,9 +937,34 @@ export class Room {
         const best = order[0] ? characterForOwner(next, order[0]) : undefined;
         this.st.result.winnerId = knockout.done || knockout.modes || (best?.score ?? 0) > 0 ? order[0] ?? null : null;
       }
+      if (level && level.spec.play === "gauntlet" && knockout?.done) {
+        const place = this.finalTable(knockout).findIndex((item) => item.owner === level.me) + 1;
+        const goals = judgeGauntlet(level.spec, knockout.alive.length, place || knockout.sizes[0], knockout.champion === level.me);
+        this.st.levelEnd = { goals, ...starsOf(goals) };
+      }
       if (this.st.settings.penalties) this.st.result.penalty = this.penaltyFor(next);
       this.dirty = true;
     }
+  }
+
+  /** A level, a step on: over the moment it's won or lost (one about not being found: when its time is up), and what it came to. */
+  private judged({ spec, me }: { spec: LevelSpec; me: string }, game: MatchState, now: number): MatchState {
+    const goals = judge(spec, game, me, now);
+    let next = game;
+    if (game.phase === "playing") {
+      const so = settled(goals);
+      if (so) next = callRound(game, so === "through" ? me : null);
+    } else if (isLimit(goals[0].k)) {
+      // (held out to the end: it's theirs, whoever has the most points)
+      next = { ...game, winnerId: goals[0].state === "lost" ? null : me };
+    }
+    if (next.phase === "over") {
+      const last = judge(spec, next, me, now);
+      this.st.levelEnd = { goals: last, ...starsOf(last) };
+      // (got through, if not first of everyone: the last shot is theirs all the same)
+      if (this.st.levelEnd.passed && next.winnerId !== me) next = { ...next, winnerId: me };
+    }
+    return next;
   }
 
   /** Who drinks: 混战's most spotted; in a gauntlet, the people who didn't make it through (coming back costs a sip); in the other modes, the last of the people. */
@@ -1202,6 +1266,7 @@ export class Room {
       settings: { penalties: this.st.settings.penalties, custom: this.st.settings.custom, match: this.st.settings.match !== false, play: this.st.settings.play ?? "classic" },
       match: matchView,
       knockout: knockoutView,
+      ...(this.st.level && asPlayer ? { level: this.levelView(id, now) } : {}),
       game: gameView,
       result: result
         ? {
@@ -1264,6 +1329,25 @@ export class Room {
     };
   }
 
+  /** The level that's on, for whoever's playing it. */
+  private levelView(id: string, now: number): LevelView | undefined {
+    const spec = levelAt(this.st.level ?? 0);
+    if (!spec) return undefined;
+    const { game, knockout, levelEnd } = this.st;
+    const goals = levelEnd?.goals ?? (spec.play === "gauntlet" ? judgeGauntlet(spec, knockout?.alive.length ?? GAUNTLET_SEATS, null, false) : game ? judge(spec, game, id, Math.max(now, game.startedAt)) : spec.goals.map((goal) => ({ ...goal, have: 0, state: "open" as const })));
+    const fists = game?.fists?.[id];
+    const hearts = heartsLeft(spec, game, id);
+    return {
+      id: this.st.level!,
+      goals,
+      twists: spec.twists ?? [],
+      ...(hearts !== null ? { hearts } : {}),
+      ...(fists !== undefined ? { fists } : {}),
+      ...(spec.look !== undefined ? { look: spec.look } : {}),
+      ...(levelEnd ? { end: { passed: levelEnd.passed, stars: levelEnd.stars } } : {})
+    };
+  }
+
   /** 淘汰挑战赛, all over: everyone in it, the champion first, then the last out first; `n`: their place. */
   private finalTable(knockout: Knockout): { owner: string; n: number; out?: number }[] {
     const rest = [...knockout.alive.filter((owner) => owner !== knockout.champion), ...(knockout.gone ?? []).filter((owner) => owner !== knockout.champion && !knockout.alive.includes(owner))];
@@ -1276,11 +1360,11 @@ export class Room {
     const whose = (owner: string | null) => ({ name: nameOf(owner), seat: this.seatOf(owner) ?? 0, you: asPlayer && owner === id });
     if (game.hot) {
       const { holder, fuseAt, lasts } = game.hot;
-      return { keep: game.keep ?? 1, hot: { ...whose(holder), leftMs: holder ? Math.max(0, fuseAt - now) : 0, lastsMs: lasts, body: glowOf(game, now) } };
+      return { keep: game.keep ?? 1, hot: { ...whose(holder), leftMs: holder ? Math.max(0, fuseAt - now) : 0, lastsMs: lasts, body: glowOf(game, now), lives: game.hot.began ?? livesFor(game.roster?.length ?? 2) } };
     }
     if (game.crown) return { keep: game.keep ?? 1, crown: { ...whose(game.crown.holder), goalMs: game.crown.goal } };
     if (!game.statues) return {};
-    const beat = statueBeat(game.seed, game.startedAt, at);
+    const beat = statueBeat(game.seed, game.startedAt, at, game.statues.quick);
     return { keep: game.keep ?? 1, beat: { phase: beat.phase, n: beat.n, sinceMs: at - beat.since, ...(beat.phase === "call" ? { callMs: beat.endsAt - beat.since } : {}), laps: game.statues.laps } };
   }
 

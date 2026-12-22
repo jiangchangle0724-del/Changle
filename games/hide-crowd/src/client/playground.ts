@@ -7,6 +7,7 @@
 // learn the stick, and knock a friend over before the first round.
 import { advanceMatch, characterForOwner, createWarmUp, enterCrowd, INPUT_STALE_MS, leaveCrowd, SIMULATION_STEP_MS, startPunch, type ArenaId, type MatchState, type Vector } from "../engine";
 import type { AvatarView } from "../room/protocol";
+import { wallNow } from "./now";
 
 export interface Guest {
   seat: number;
@@ -132,16 +133,16 @@ export class WarmUp {
 }
 
 export function openPlayground(options: { arena: ArenaId; from?: MatchState | null; onFrame: (frame: WarmFrame) => void; onBonk: (by: number, who: number) => void }): Playground {
-  const warm = new WarmUp(options.arena, Date.now(), Math.floor(Math.random() * 0x7fffffff), options.onBonk, options.from);
+  const warm = new WarmUp(options.arena, wallNow(), Math.floor(Math.random() * 0x7fffffff), options.onBonk, options.from);
   const timer = window.setInterval(() => {
     // (a hidden page's crowd stands still: its first step back is one step, the rules cap it)
-    if (!document.hidden) options.onFrame(warm.step(Date.now()));
+    if (!document.hidden) options.onFrame(warm.step(wallNow()));
   }, SIMULATION_STEP_MS);
   return {
-    gather: (guests) => warm.gather(guests, Date.now()),
+    gather: (guests) => warm.gather(guests, wallNow()),
     go: (arena) => warm.go(arena),
-    stick: (seat, x, y) => warm.stick(seat, x, y, Date.now()),
-    punch: (seat) => warm.punch(seat, Date.now()),
+    stick: (seat, x, y) => warm.stick(seat, x, y, wallNow()),
+    punch: (seat) => warm.punch(seat, wallNow()),
     close: () => window.clearInterval(timer)
   };
 }

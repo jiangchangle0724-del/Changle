@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ARENA, type TagCall } from "../../engine";
 import type { AvatarView, GameView } from "../../room/protocol";
+import { wallNow } from "../now";
 import { reducedNow } from "../prefs";
 import { freshEvents } from "../fresh";
 
@@ -252,11 +253,11 @@ export function useReplay(clip: Clip | null, go: boolean, round: number, onHit: 
     const first = clip.frames[0].at;
     const last = clip.frames[clip.frames.length - 1].at;
     const length = (last - first) / REPLAY_PACE;
-    const started = Date.now();
+    const started = wallNow();
     let hit = 0;
     let index = 0;
     const step = () => {
-      const elapsed = Date.now() - started;
+      const elapsed = wallNow() - started;
       if (elapsed >= length + REPLAY_HOLD_MS) {
         setPlaying(null);
         setDone(true);
@@ -270,7 +271,7 @@ export function useReplay(clip: Clip | null, go: boolean, round: number, onHit: 
       }
       // (the frames' speeds slowed to the replay's, so the legs go at its pace)
       const avatars = clip.frames[index].avatars.map((avatar) => ({ ...avatar, vx: avatar.vx * REPLAY_PACE, vy: avatar.vy * REPLAY_PACE }));
-      setPlaying({ avatars, receivedAt: Date.now(), hit, clip });
+      setPlaying({ avatars, receivedAt: wallNow(), hit, clip });
     };
     step();
     const timer = window.setInterval(step, 50);
