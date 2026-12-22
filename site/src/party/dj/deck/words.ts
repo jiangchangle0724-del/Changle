@@ -49,19 +49,14 @@ export function songName(r: { text: string | null; artist?: string }, zh: boolea
 /** 歌单空了自动续歌 (Dec 2): whose a song the speaker picked is */
 export const AUTO_BY = t("DJ 猜你喜欢", "The DJ's pick");
 
-/** 唱歌模式 (Dec 2): the cheers a phone sends the singer, in CHEER's order (the big screen flies the faces) */
-export const CHEERS = [
-  { face: "👏", zh: "鼓掌", en: "Clap" },
-  { face: "🔥", zh: "好听", en: "Fire" },
-  { face: "❤️", zh: "爱了", en: "Love it" },
-  { face: "🎉", zh: "安可", en: "Encore" },
-] as const;
+/** 唱歌模式 (Dec 2): the cheers a phone sends the singer, in CHEER's order, by their toys (the big screen flies them) */
+export const CHEERS = ["clap", "fire", "heart", "popper"] as const;
 
 /** 唱歌模式 (Dec 2) beside a song in the line: who sings it. */
-export const singTag = (who: string, zh: boolean) => (zh ? `🎤 ${who} 来唱` : `🎤 ${who} sings`);
+export const singTag = (who: string, zh: boolean) => (zh ? `${who} 来唱` : `${who} sings`);
 
-/** 点给谁 (Dec 2) beside a song in the line: "🎁 点给 Ben", "🎂 给 Ben 的生日歌". */
+/** 点给谁 (Dec 2) beside a song in the line: "点给 Ben", "给 Ben 的生日歌". */
 export function giftTag(r: { to?: string; bday?: true }, zh: boolean): string {
-  if (r.bday) return zh ? `🎂 ${r.to ? `给 ${r.to} 的` : ""}生日歌` : `🎂 a birthday song${r.to ? ` for ${r.to}` : ""}`;
-  return r.to ? (zh ? `🎁 点给 ${r.to}` : `🎁 for ${r.to}`) : "";
+  if (r.bday) return zh ? `${r.to ? `给 ${r.to} 的` : ""}生日歌` : `${r.to ? `${r.to}'s` : "A"} birthday song`;
+  return r.to ? (zh ? `点给 ${r.to}` : `For ${r.to}`) : "";
 }

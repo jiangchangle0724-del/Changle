@@ -60,17 +60,14 @@
   rotate: -2.5deg;
   opacity: 0.25;
 }
+/* the glove printed on every back, standing off it */
 .pd-emblem {
-  display: grid;
-  place-items: center;
-  width: calc(var(--icon-lg) + var(--space-6));
-  height: calc(var(--icon-lg) + var(--space-6));
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 3px var(--on-gel);
+  width: 132px;
+  height: 132px;
+  filter: drop-shadow(0 var(--space-2) var(--space-3) color-mix(in srgb, var(--night) 34%, transparent));
 }
-.pd-emblem svg {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+.pd-emblem.is-likely {
+  rotate: 24deg;
 }
 /* face down, before the first card: tapping it draws */
 .pd-down {
@@ -296,35 +293,52 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--space-3) var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .pd-hand {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  min-height: var(--space-8);
-  padding: 0 var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
+  gap: var(--space-1);
+  min-width: 68px;
+  max-width: 96px;
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.pd-hand-n {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--pd-light);
+.pd-gloves {
+  display: flex;
 }
-.pd-hand-n svg {
-  width: var(--text-md);
-  height: var(--text-md);
+.pd-gloves img {
+  width: 56px;
+  height: 56px;
+}
+.pd-gloves img + img {
+  margin-left: -24px;
+}
+.pd-hand-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+.pd-hand-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--who, var(--color-text));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-hand-n {
+  color: var(--color-text);
 }
 .pd-hand.is-last .pd-hand-n {
   color: var(--warn);
+}
+.pd-hand.is-out .pd-gloves {
+  opacity: 0.55;
 }
 .pd-hand.is-out .pd-hand-name {
   color: var(--color-text-2);
@@ -333,12 +347,13 @@
 .pd-hand.is-out .pd-hand-n {
   color: var(--stop);
 }
-.pd-hand.is-hot .pd-hand-n {
+.pd-hand.is-hot .pd-gloves {
   animation: pd-fold var(--dur-emphasis) var(--ease-pop) both;
 }
 @keyframes pd-fold {
   from {
-    scale: 1.6;
+    scale: 1.5;
+    rotate: -12deg;
   }
 }
 
@@ -399,7 +414,7 @@
   .pd-turn.is-new {
     animation: pd-fade var(--dur-enter) var(--ease-out) both;
   }
-  .pd-hand.is-hot .pd-hand-n {
+  .pd-hand.is-hot .pd-gloves {
     animation: none;
   }
   .pd-down.is-tap:active {

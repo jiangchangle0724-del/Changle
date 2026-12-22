@@ -5,12 +5,20 @@
  */
 
 .wheel-svg {
-  width: 100%;
+  /* the whole wheel, its pointer too, above the button on a short phone */
+  width: min(100%, max(240px, (100svh - 340px) * 0.947));
   height: auto;
+  margin-inline: auto;
   display: block;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
+}
+.wheel-under {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(var(--text-2xl) * 1.6);
 }
 .wheel-result {
   font-size: var(--text-2xl);

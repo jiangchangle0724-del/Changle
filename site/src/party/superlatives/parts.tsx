@@ -5,6 +5,7 @@ import type { T } from "../../i18n";
 import { gsap, reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
+import { Art } from "../../ui/Art";
 import { Both } from "../common";
 import { mindLine, SPEECH, type Flavor } from "./flavor";
 
@@ -61,8 +62,8 @@ export function AwardCard({ title, round, total, custom }: { title: T; round: nu
   return (
     <div className="award-card" ref={ref}>
       <span className="award-count tabular">{lang === "zh" ? `第 ${round} 个奖，共 ${total} 个` : `Award ${round} of ${total}`}</span>
-      <span className="award-trophy" aria-hidden="true">
-        <Trophy size={30} strokeWidth={2} />
+      <span className="award-trophy">
+        <Art name="superlatives" eager />
       </span>
       {custom ? <span className="award-title both-main">{lang === "zh" ? title.zh : title.en}</span> : <Both t={title} className="award-title" />}
     </div>

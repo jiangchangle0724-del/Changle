@@ -17,15 +17,18 @@ import { enableSensors, perfAt, useSensorStatus, useWakeLock } from "../sensors"
 import type { Word } from "./Backdrop";
 import { QUIET, coaching, useCoach } from "./coach";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, type Reading } from "./Cue";
-import { HowTo, ModePicker, barAsk, barTag, bodyRules, earRules, modeName, modeRules } from "./guide";
+import { HowTo, ModePicker, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
-import { barDrops, crowdFor, riser, useLimboMusic } from "./music";
+import { hourOf } from "./hours";
+import { Keepsake } from "./Keepsake";
+import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
+import type { Poster } from "./poster";
 import { HOLD_MS, StandingNote, blindLine, blindOff, useBlindLock, useFollow, useLean, useLinger, useMoment, usePose, useStanding, useUncovered } from "./parts";
 import { usePortrait } from "./portrait";
-import { lookOf, tableColors } from "./scene3d/looks";
+import { STYLES, keepStyle, lookAt, styleOf, styled, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
-import { LimboStage, seatHue, type StagePerson } from "./Stage";
-import { standings, useNetTally } from "./tally";
+import { LimboStage, seatHue, type StagePerson, type Still } from "./Stage";
+import { standings, useNetTally, type Standing } from "./tally";
 import "../../styles/party.css";
 
 /** How long how a bar went has the stage: yours, before you see everyone else's; and everyone's, before the next bar comes down. */
@@ -124,9 +127,11 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     window.setTimeout(() => cheerFor(angle), 320);
   });
   useCue(failed, () => {
-    sfx.sadTrombone(0.7);
-    haptic(iFell ? [90, 50, 60, 40, 60] : [60, 40, 60]);
-    window.setTimeout(() => (iFell ? groanForFall() : groanFor()), 700);
+    // (over backwards: down, the splash as the stage lands them, and then "oh no")
+    if (iFell) whoops();
+    else sfx.sadTrombone(0.7);
+    haptic(iFell ? [20, 600, 140, 50, 60, 40, 60] : [60, 40, 60]);
+    window.setTimeout(() => (iFell ? groanForFall() : groanFor()), iFell ? 1150 : 700);
   });
   // the announcer's lines load once the music is on (the first shout shouldn't be late)
   useEffect(() => {
@@ -218,6 +223,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
       <p>{zh ? "手机就是裁判：开始前每部手机都要允许动作感应，测不了角度的手机这局当观众。" : "The phones are the judges: each has to allow motion sensing before the game starts, and one that can't measure watches."}</p>
       <p>{earRules(zh)}</p>
       <p>{bodyRules(zh)}</p>
+      <p>{careRules(zh)}</p>
       {modeRules(zh, drink, false).map((r) => (
         <p key={r}>{r}</p>
       ))}
@@ -254,6 +260,17 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   // ---- what the room sees while this phone's player leans
   const reading: Reading | null = !mine || !open || mineDone || sensors !== "on" ? null : blind ? readBlind(v.angle, blindLock.steady, zh) : moving ? readFollow(follow, zh) : kind === "classic" ? readPose("classic", v.angle, classic, {}, zh) : readPose(kind, v.angle, pose, { want: kind === "tilt" ? bar.side : 0, holdMs: bar.hold }, zh);
 
+  // how this phone's player looks: what they picked here before, told to the table as they sit down
+  const mySeat = table.findIndex((s) => s.id === me);
+  const [myStyle, setMyStyle] = useState(() => styleOf(nameOf(me)));
+  const told = v.looks?.[me];
+  useEffect(() => {
+    if (mySeat >= 0 && myStyle !== null && myStyle !== told) g("look", { n: myStyle });
+    // (once as it changes here: what the room says back is no reason to say it again)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myStyle, mySeat >= 0]);
+  const looks = myStyle === null ? v.looks : { ...v.looks, [me]: myStyle };
+
   // ---- who stands where, doing what
   const colors = useMemo(() => tableColors(seats.map((s) => ({ id: s.id, color: seatHue(s) }))), [seats]);
   const [waver, setWaver] = useState(0);
@@ -266,7 +283,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const crew: StagePerson[] = table.map((s, i) => {
     const on = v.sensors.includes(s.id);
     // (in the photo a tick by a name: their phone is ready to judge)
-    const p = { id: s.id, name: (lobby && on ? "✓ " : "") + call(s.id), color: colors[s.id], seat: i, hair: lookOf(s.name, i) };
+    const p = { id: s.id, name: (lobby && on ? "✓ " : "") + call(s.id), color: colors[s.id], seat: i, hair: lookAt(looks, s.id, i) };
     if (lobby || (ended && !v.winner)) return { ...p, at: "photo", phone: on, pose: on && (i * 2 + waver) % Math.max(4, table.length + 1) === 0 ? "wave" : "idle" };
     if (ended) return s.id === v.winner ? { ...p, at: "top", pose: "champ", phone: true } : { ...p, at: "round", pose: "clap" };
     const st = status(s.id);
@@ -287,7 +304,10 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const few = (ids: string[]) => (ids.length > 4 ? (zh ? `${ids.slice(0, 3).map(call).join("、")} 等 ${ids.length} 人` : `${ids.slice(0, 3).map(call).join(", ")} and ${ids.length - 3} more`) : joinNames(ids.map(call), zh ? "zh" : "en"));
   const target = <b className="tabular">{`${v.angle}°`}</b>;
   const word: Word = (() => {
-    if (lobby) return { text: "LIMBO", id: "limbo", over: isHost ? undefined : modeName(v.mode, zh) };
+    if (lobby) {
+      const hint = styled() || mySeat < 0 ? undefined : zh ? "点一下自己，换个造型" : "Tap yourself for a new look";
+      return { text: "LIMBO", id: "limbo", over: isHost ? hint : `${modeName(v.mode, zh)}${hint ? ` · ${hint}` : ""}` };
+    }
     if (ended) {
       if (!v.winner) return { text: "LIMBO", id: "over", over: zh ? "这局结束了" : "That's the game" };
       return { text: call(v.winner), id: "champ", className: "lb-champ", live: true, enter: "slam", over: blind ? (zh ? "手感之王" : "Perfect feel") : zh ? "林波之王" : "Limbo champion" };
@@ -333,6 +353,25 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     return { text: blind ? (zh ? "下一轮" : "Next") : `${v.angle}°`, id: `next${v.level}`, tone: "gel", enter: "slam", over: blind ? (zh ? "换个角度" : "A new angle") : zh ? `下一杆 · 第 ${v.level + 1} 杆` : `Next: bar ${v.level + 1}` };
   })();
   const free = useRef<HTMLDivElement>(null);
+
+  // ---- the end: everyone in order, and the same as a picture to keep (with everybody's own name: it leaves this phone)
+  const board = ended && v.winner ? standings(table.map((s) => s.id).filter((id) => id === v.winner || v.out.includes(id)), scores, v.winner, blind) : [];
+  const markOf = (r: Standing) => (blind ? (r.score.off ? blindOff(zh, v.locks[r.id], v.angle) : "") : `${r.score.deg}°`);
+  const snap = useRef<Still | null>(null);
+  const poster = (): Poster => {
+    const d = new Date();
+    return {
+      lang: zh ? "zh" : "en",
+      word: nameOf(v.winner ?? ""),
+      over: `${board[0].title[zh ? 0 : 1]}${blind ? "" : ` · ${markOf(board[0])}`}`,
+      angle: hourOf(shown.level),
+      rows: board.map((r) => ({ place: r.place, name: nameOf(r.id), color: colors[r.id], title: r.title[zh ? 0 : 1], mark: markOf(r) })),
+      sub: `${modeName(v.mode, zh)} · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`,
+      scan: zh ? "扫码，看你能仰多低" : "How low can you go?",
+      gel: GAME_BY_ID.limbo.gel,
+      people: (...how) => snap.current?.(...how),
+    };
+  };
   const phase = lobby ? "setup" : ended ? "end" : live && mine ? (!open ? "count" : reading ? "try" : "verdict") : "table";
   const sensorOff = !watching && sensors !== "on";
   const noSensor = sensors === "none" || sensors === "denied";
@@ -360,8 +399,22 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           names={lobby ? table.length <= 9 : !mine && !ended}
           celebrate={!!winner && uncovered}
           alone={phase === "count" || phase === "try"}
+          loud={mine ? 1 : 0}
           free={free}
-          onPick={lobby || !mine ? () => (sfx.pluck(6, 0.6), haptic(10)) : undefined}
+          still={snap}
+          onPick={
+            lobby || !mine
+              ? (id) => {
+                  sfx.pluck(6, 0.6);
+                  haptic(10);
+                  // (yourself, before a game: a new look, which everybody's phone and the TV get to see)
+                  if (id !== me || !lobby || mySeat < 0) return;
+                  const n = (lookAt(looks, me, mySeat) + 1) % STYLES;
+                  keepStyle(nameOf(me), n);
+                  setMyStyle(n);
+                }
+              : undefined
+          }
         />
         <div className="lb-free" ref={free} />
         {reading && <EdgeRing k={reading.round} tone={reading.roundTone} />}
@@ -404,7 +457,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           {/* (the phone reads them standing now: measure.ts `standingWatch`) */}
           {live && !open && mine && (
             <div className="lb-turn">
-              <p className="lb-do">{zh ? "手机贴上胸口，屏幕朝外，站直" : "Phone on your chest, screen out, stand straight"}</p>
+              <p className="lb-do">{spotLine(v.angle, false, zh) ?? (zh ? "手机贴上胸口，屏幕朝外，站直" : "Phone on your chest, screen out, stand straight")}</p>
               {countdown > 3 && <p className="lb-ask">{blind ? (zh ? `凭感觉仰到 ${v.angle}°，停住就锁定` : `Lean to what feels like ${v.angle}° and hold still`) : barAsk(bar, v.angle, zh)}</p>}
             </div>
           )}
@@ -459,23 +512,26 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
             <div className="lb-final">
               {v.winner && (
                 <ol className="lb-board">
-                  {standings(table.map((s) => s.id).filter((id) => id === v.winner || v.out.includes(id)), scores, v.winner, blind).map((r) => (
+                  {board.map((r) => (
                     <li key={r.id} className={r.id === v.winner ? "is-top" : ""} style={{ ["--who" as string]: colors[r.id] }}>
                       <b className="lb-place tabular">{r.place}</b>
                       <span className="lb-board-name">{call(r.id)}</span>
                       <span className="lb-board-title">{r.title[zh ? 0 : 1]}</span>
-                      <span className="lb-board-deg tabular">{blind ? (r.score.off ? blindOff(zh, v.locks[r.id], v.angle) : "") : `${r.score.deg}°`}</span>
+                      <span className="lb-board-deg tabular">{markOf(r)}</span>
                     </li>
                   ))}
                 </ol>
               )}
-              {isHost ? (
-                <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("again")}>
-                  {zh ? "再来一局" : "Play again"}
-                </button>
-              ) : (
-                <Waiting>{zh ? "等主人再来一局" : "Waiting for the host"}</Waiting>
-              )}
+              <div className="lb-ends">
+                {v.winner && <Keepsake poster={poster} />}
+                {isHost ? (
+                  <button type="button" className="btn btn-primary btn-lg" onClick={() => g("again")}>
+                    {zh ? "再来一局" : "Play again"}
+                  </button>
+                ) : (
+                  <Waiting>{zh ? "等主人再来一局" : "Waiting for the host"}</Waiting>
+                )}
+              </div>
             </div>
           )}
         </div>
