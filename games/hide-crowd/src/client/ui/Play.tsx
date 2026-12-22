@@ -21,6 +21,7 @@ import { Heads, useFaces } from "./Heads";
 import { Order } from "./Order";
 import { QUESTS } from "./quest";
 import { Ready, useReady } from "./Ready";
+import { Victory } from "./Result";
 import {
   arenaEvents,
   useFinalCall,
@@ -221,6 +222,8 @@ export function Play(props: {
   fullscreen: { on: boolean; toggle: () => void } | null;
   /** the place's music too (practice: this phone is the only screen) */
   music?: boolean;
+  /** the results are up beside the arena: the winner's shot makes room for them, the top bar's points and clock go */
+  results?: boolean;
   /** an iPhone in Safari: the full-screen guide, for the line about hiding Safari's bars */
   fullGuide?: () => void;
   children?: ComponentChildren;
@@ -259,7 +262,7 @@ export function Play(props: {
   }, []);
   const remaining = useClock(game, props.receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
-  useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final });
+  useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final, won: !!view.result?.winner });
   const me = game.me;
   const shown = arenaEvents(game);
   // (the camera's opening sweep when the arena comes up: only if the round has just begun, not for a
@@ -314,11 +317,13 @@ export function Play(props: {
     lights: game.lights ?? null,
     intro,
     ready: game.readyMs > 0,
+    // (beside the card, or held upright, above it)
+    aside: props.results ? (innerHeight > innerWidth ? { x: 0, y: 0.42 } : { x: -0.56, y: -0.14 }) : null,
     you: me ? { seat, mood: moodOf(mine, faces.get(seat)) } : null,
     aiming: reach && !!me && Date.now() + props.serverOffset >= me.punchReadyAt
   } as const;
   return (
-    <section class={`play${me ? " is-playing" : " is-watching"}${trickster ? " is-trickster" : ""}${tip ? ` has-tip-${tip}` : ""}`}>
+    <section class={`play${me ? " is-playing" : " is-watching"}${trickster ? " is-trickster" : ""}${tip ? ` has-tip-${tip}` : ""}${game.phase === "over" ? " is-over" : ""}${props.results ? " is-done" : ""}`}>
       <div class="play-arena">
         <Arena {...arenaProps} label={t(game.arena)} youLabel={t("marker")} fallback={<ArenaFallback {...arenaProps} />} />
       </div>
@@ -347,6 +352,7 @@ export function Play(props: {
         )}
       </header>
       <Ready game={game} left={ready} />
+      {game.phase === "over" && !props.results && <Victory view={view} />}
       {!!me && !trickster && <Order game={game} />}
       {/* (a word about your own punch takes the count's place) */}
       {!notice && <DrillCall drill={drill} />}
