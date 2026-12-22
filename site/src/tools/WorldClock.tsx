@@ -11,7 +11,7 @@ import { clockLink, MAX_CITIES, readLink } from "./clock/link";
 import { slots, type Slot } from "./clock/meet";
 import { Panes } from "./clock/panes";
 import { PER_PIXEL, Reel, snap } from "./clock/reel";
-import { aheadText, clockLine, clockText, dateText, dayText, doingText, EN_MONTH, fromNowText, two, wallAt } from "./clock/words";
+import { aheadText, clockLine, clockText, dateText, dayText, doingText, EN_MONTH, fromNowText, stretchText, two, wallAt } from "./clock/words";
 import { ShareSheet } from "./ShareSheet";
 import { CITIES, CITY_BY_ID, offsetAt, zonedToUtc, type City } from "./tz";
 
@@ -260,12 +260,12 @@ export function WorldClock({ q = "" }: { q?: string }) {
     return {
       title: slot.asleep.length
         ? zh
-          ? `${list3(slot.asleep.map((i) => nameOf(ids[i])))}在睡觉，别人都醒着`
-          : `All awake but ${list3(slot.asleep.map((i) => nameOf(ids[i])))}`
+          ? `只有${list3(slot.asleep.map((i) => nameOf(ids[i])))}在睡觉`
+          : `Only ${list3(slot.asleep.map((i) => nameOf(ids[i])))} asleep`
         : zh
           ? "大家都醒着"
           : "Everyone's awake",
-      range: `${zh ? "你这里" : "Your time:"} ${dayText(a, today, lang)} ${clockLine(a, lang)} – ${clockLine(b, lang)}`,
+      range: stretchText(a, b, today, lang),
     };
   };
   const words = offerWords();

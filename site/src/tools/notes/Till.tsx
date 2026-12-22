@@ -43,12 +43,12 @@ export function TillSheet({ open, onClose, lang, price, extras, onChange, also, 
             <div className="till-row till-total">
               <span>{zh ? "实付" : "You pay"}</span>
               <span>
-                <Roll text={money(b.total, "CAD")} /> <small>{nameOf("CAD", lang)}</small>
+                <Roll text={money(b.total, "CAD")} /> <small>{zh ? nameOf("CAD", lang) : "CAD"}</small>
               </span>
             </div>
             {Number.isFinite(other) && (
               <p className="till-also tabular">
-                = {money(other, also)} {nameOf(also, lang)}
+                = {money(other, also)} {zh ? nameOf(also, lang) : also}
               </p>
             )}
           </div>

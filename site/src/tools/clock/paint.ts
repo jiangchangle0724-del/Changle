@@ -81,7 +81,7 @@ function distant(kind: Scene["far"], w: number, r: () => number) {
   if (kind === "fuji" || kind === "rainier") {
     const [h, half] = kind === "fuji" ? [45, 90] : [41, 76];
     // in the gap beside the landmark, clear of the words
-    const x = c + w * (kind === "fuji" ? -0.17 : 0.15);
+    const x = c + w * (kind === "fuji" ? -0.108 : 0.15);
     const top = `L${x - 3} ${h - 1.4}L${x + 3} ${h - 0.8}L${x + 8} ${h}`;
     return {
       d: `M${x - half} 0Q${x - half * 0.34} ${h * 0.3} ${x - 8} ${h}${top}Q${x + half * 0.34} ${h * 0.3} ${x + half} 0z`,
@@ -297,8 +297,8 @@ export function paintWindow(ctx: CanvasRenderingContext2D, width: number, height
     }
   };
 
-  // up on the left, down on the right, and highest in the gap between the name and the time
-  const x = w * (0.2 + 0.5 * across);
+  // up on the left, down on the right, and highest in the gap between the name and the time; clear of both at either end
+  const x = w * (0.3 + 0.35 * across);
   const y = HIGH - GROUND - 3 - Math.sin(Math.PI * across) * 60;
   if (up) {
     const low = 1 - smooth(2, 16, alt);

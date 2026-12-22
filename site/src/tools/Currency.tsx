@@ -9,7 +9,7 @@ import { Keypad } from "./Keypad";
 import { bill, NONE, type Extras } from "./notes/extras";
 import { paintNote } from "./notes/note";
 import { TillSheet } from "./notes/Till";
-import { TrendSheet } from "./notes/Trend";
+import { Trend, trendTitle, TrendSheet } from "./notes/Trend";
 import { money, nameOf, rateText, saidAs } from "./notes/words";
 import { updatedText } from "./RateStatus";
 import { Roll } from "./Roll";
@@ -44,6 +44,19 @@ function readLink(q: string) {
   const from = p.get("f");
   const amount = p.get("a") ?? "";
   return isCode(from) && /^\d{1,12}(\.\d{1,2})?$/.test(amount) ? { from, amount, codes: codes.includes(from) ? codes : [from, ...codes] } : null;
+}
+
+/** a computer's page has the room for the year beside the keypad, so it needs no opening */
+const ROOMY = "(min-width: 900px) and (min-height: 890px)";
+function useRoomy() {
+  const [roomy, setRoomy] = useState(() => window.matchMedia(ROOMY).matches);
+  useEffect(() => {
+    const m = window.matchMedia(ROOMY);
+    const on = () => setRoomy(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return roomy;
 }
 
 const ORDER: Key[] = ["1", "2", "3", "back", "4", "5", "6", "×", "7", "8", "9", "+", ".", "0", "00", "clear"];
@@ -136,6 +149,7 @@ export function Currency({ q = "" }: { q?: string }) {
     return said || (fx.rates ? `1 ${zh ? nameOf(on, lang) : on} = ${rateText(convert(fx.rates, 1, on, code))}` : "");
   };
 
+  const roomy = useRoomy();
   const spinner = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (!fx.loading) return;
@@ -209,10 +223,12 @@ export function Currency({ q = "" }: { q?: string }) {
             <ReceiptText size={22} aria-hidden="true" />
             {zh ? "税和小费" : "Tax & tip"}
           </button>
-          <button type="button" className="day-tool" onClick={() => setSheet("trend")}>
-            <ChartLine size={22} aria-hidden="true" />
-            {zh ? "走势" : "Trend"}
-          </button>
+          {!roomy && (
+            <button type="button" className="day-tool" onClick={() => setSheet("trend")}>
+              <ChartLine size={22} aria-hidden="true" />
+              {zh ? "走势" : "Trend"}
+            </button>
+          )}
           <button type="button" className="day-tool" onClick={() => setSheet("list")}>
             <Coins size={22} aria-hidden="true" />
             {zh ? "货币" : "Currencies"}
@@ -223,6 +239,14 @@ export function Currency({ q = "" }: { q?: string }) {
           </button>
         </div>
         <Keypad keys={ORDER} lang={lang} onKey={type} off={digits ? undefined : ["."]} />
+        {roomy && (
+          <section className="cash-year" aria-labelledby="year-title">
+            <h3 id="year-title" className="ui-visually-hidden">
+              {trendTitle(on, lang)}
+            </h3>
+            <Trend open brief lang={lang} from={on} others={codes.filter((c) => c !== on)} rates={fx.rates} />
+          </section>
+        )}
       </div>
 
       <TillSheet open={sheet === "till"} onClose={() => setSheet(null)} lang={lang} price={price} extras={extras} onChange={setExtras} also={codes.find((c) => c !== "CAD") ?? "CNY"} rates={fx.rates} />

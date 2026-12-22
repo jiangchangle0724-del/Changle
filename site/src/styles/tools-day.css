@@ -8,6 +8,10 @@
 .tool-page.day {
   gap: 0;
 }
+/* (a white round button is seen whole, so it stands on the page's edge with the rest) */
+.day .ui-game-header {
+  margin-inline: 0 calc(-1 * var(--space-1));
+}
 .day .ui-game-header .ui-button-icon {
   background: var(--color-surface);
   box-shadow: var(--shadow-flat);
@@ -127,11 +131,11 @@
   --high: clamp(84px, calc((100svh - var(--safe-top) - var(--safe-bottom) - var(--rest) - (var(--rows) - 1) * 10px) / var(--rows)), var(--tallest));
   --tallest: 148px;
   /* the header, the line over the windows and the dock */
-  --rest: 196px;
+  --rest: 204px;
   display: grid;
   gap: 10px;
-  /* (the dock begins with a fade: the last window may stand in it) */
-  margin: 0 0 calc(-1 * var(--space-3));
+  /* (the dock begins with a fade: the last window's edge may stand in it) */
+  margin: 0 0 calc(-1 * var(--space-1));
   padding: 0;
   list-style: none;
   cursor: grab;
@@ -278,7 +282,6 @@
 .clock-offer strong {
   font-size: var(--text-md);
   font-weight: 800;
-  text-wrap: balance;
 }
 .clock-offer small {
   color: var(--color-text-2);
@@ -286,7 +289,7 @@
   font-weight: 600;
 }
 .clock-offer .day-chip {
-  background: var(--color-raised);
+  background: var(--cream-2);
   box-shadow: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -726,8 +729,10 @@ img.share-pic {
   border-radius: var(--r-small);
   background: color-mix(in oklab, var(--color-paper) 34%, transparent);
 }
+/* (the point stands on the same line as the figures, whatever the words around them are set in) */
 .roll > span[aria-hidden] {
   display: inline-flex;
+  line-height: 1.15;
 }
 .roll-digit {
   display: inline-block;
@@ -778,7 +783,8 @@ img.share-pic {
 }
 /* (its shadow falls from the box round it: the torn edge cuts off its own) */
 .till-lift {
-  filter: drop-shadow(0 1px 1px color-mix(in oklab, var(--night) 12%, transparent)) drop-shadow(0 8px 12px color-mix(in oklab, var(--night) 13%, transparent));
+  margin-inline: var(--space-1);
+  filter: drop-shadow(0 1px 1px color-mix(in oklab, var(--night) 14%, transparent)) drop-shadow(0 5px 4px color-mix(in oklab, var(--night) 11%, transparent));
 }
 .till-paper {
   --bite: 8px;
@@ -930,7 +936,8 @@ img.share-pic {
   margin: 0;
 }
 .trend-facts > div {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) 10px;
+  white-space: nowrap;
   border-radius: var(--r-field);
   background: var(--color-surface);
   box-shadow: var(--shadow-flat);
@@ -962,7 +969,7 @@ img.share-pic {
 
 @media (min-width: 640px) {
   .windows {
-    --rest: 212px;
+    --rest: 220px;
   }
 }
 
@@ -996,6 +1003,16 @@ img.share-pic {
     --high: clamp(54px, calc((100svh - var(--safe-top) - var(--safe-bottom) - 152px - (var(--n) - 1) * 8px) / var(--n)), 118px);
     align-content: start;
   }
+  .cash-year {
+    margin-top: var(--space-1);
+    padding: var(--space-3);
+    border-radius: var(--r-panel);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-flat);
+  }
+  .cash-year .trend {
+    gap: var(--space-2);
+  }
   .cash .day-dock {
     position: static;
     grid-area: 1 / 2 / span 2;
@@ -1017,6 +1034,6 @@ img.share-pic {
     font-size: var(--text-3xl);
   }
   .key {
-    height: clamp(48px, 8svh, 68px);
+    height: clamp(48px, 7.4svh, 62px);
   }
 }

@@ -13,7 +13,7 @@ import { clockLink, readLink, readStamp, stamp } from "../src/tools/clock/link";
 import { ease, slots } from "../src/tools/clock/meet";
 import { PER_PIXEL, QUARTER, REACH, Reel } from "../src/tools/clock/reel";
 import { doingAt, litShare, moonPhase, palette, sunAltitude, watchAt, type Rgb } from "../src/tools/clock/sky";
-import { aheadText, clockLine, dateText, dayText, doingText, fromNowText, wallAt } from "../src/tools/clock/words";
+import { aheadText, clockLine, dateText, dayText, doingText, fromNowText, stretchText, wallAt } from "../src/tools/clock/words";
 import { CITIES, CITY_BY_ID, offsetMin, partsIn } from "../src/tools/tz";
 
 let failed = 0;
@@ -146,6 +146,9 @@ eq(JSON.stringify(readLink("")), JSON.stringify({ at: null, ids: [] }), "no link
   eq(dateText(there, "zh") + " " + dateText(there, "en"), "12月23日 周三 Wed, Dec 23", "the date in full");
   eq([900, -180, 330, 0, 345].map((m) => aheadText(m, "zh")).join("|"), "快 15 小时|慢 3 小时|快 5 个半小时|跟你一样|快 5 小时 45 分", "how far ahead");
   eq([900, -180, 330, 0].map((m) => aheadText(m, "en")).join("|"), "15h ahead|3h behind|5½h ahead|same as you", "in English too");
+  const day = (h: number, m = 0, d = 22) => ({ year: 2026, month: 12, day: d, hour: h, minute: m, weekday: (d - 20) % 7, date: 20_000 + d });
+  eq(stretchText(day(16), day(21), 20_022, "zh"), "你这里 今天 周二 16:00 – 21:00", "from when to when, on your own clock");
+  eq([stretchText(day(16), day(21), 20_022, "en"), stretchText(day(10, 30), day(13), 20_022, "en"), stretchText(day(0, 0, 23), day(5, 30, 23), 20_022, "en"), stretchText(day(9, 0, 25), day(12, 0, 25), 20_022, "en")].join("|"), "Today 4 – 9 pm, your time|Today 10:30 am – 1 pm, your time|Tomorrow 12 – 5:30 am, your time|Fri, Dec 25, 9 am – 12 pm, your time", "and in English, no longer than it needs to be");
   eq([195, -120, 4320, 45, 236, 11].map((m) => fromNowText(now + m * 60_000, now, "zh")).join("|"), "3 小时 15 分后|2 小时前|3 天后|45 分后|4 小时后|11 分后", "how far from now, to the quarter past an hour");
   eq([3, 7, 12, 22.5].map((h) => doingText(h, "zh")).join("|"), "睡了|刚起床||快睡了", "and whether they're up");
   let off = 0;

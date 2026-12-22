@@ -203,7 +203,7 @@ file of its own that loads when its page opens). A new one: its id and names in 
 line in `ToolsTab.tsx`, its screen in `ToolPage.tsx`, and its share description in
 `scripts/postbuild.ts`. The rates come from the rooms server's `/api/fx` (`site/worker/index.ts`),
 with open.er-api.com as the browser's fallback; the year behind a rate comes from the Bank of Canada, straight
-to the browser, when 走势 is opened. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
+to the browser, when 走势 is shown. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
 page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
 (`site/worker/aiTag.ts`).
 

@@ -50,7 +50,7 @@ export function aheadText(mins: number, lang: Lang) {
   if (!mins) return lang === "zh" ? "跟你一样" : "same as you";
   return lang === "zh" ? `${mins > 0 ? "快" : "慢"} ${spanText(mins, lang)}` : `${spanText(mins, lang)} ${mins > 0 ? "ahead" : "behind"}`;
 }
-/** how far the time on show is from now: 3 小时后, 2 天前; in 3h, 2 days ago */
+/** how far the time on show is from now: 3 小时后, 2 天前; In 3h, 2 days ago */
 export function fromNowText(ms: number, now: number, lang: Lang) {
   const exact = Math.round((ms - now) / 60_000);
   // (the time on show is on a quarter and now seldom is: past an hour, "4 小时后" rather than "3 小时 56 分后")
@@ -58,7 +58,16 @@ export function fromNowText(ms: number, now: number, lang: Lang) {
   const days = Math.round(Math.abs(mins) / 1440);
   const span = Math.abs(mins) >= 2880 ? (lang === "zh" ? `${days} 天` : `${days} days`) : spanText(Math.abs(mins), lang);
   if (lang === "zh") return mins >= 0 ? `${span}后` : `${span}前`;
-  return mins >= 0 ? `in ${span}` : `${span} ago`;
+  return mins >= 0 ? `In ${span}` : `${span} ago`;
+}
+
+/** a stretch of your own time: 你这里 今天 周二 16:00 – 21:00; Today 4 – 9 pm, your time */
+export function stretchText(a: Wall, b: Wall, today: number, lang: Lang) {
+  if (lang === "zh") return `你这里 ${dayText(a, today, lang)} ${clockLine(a, lang)} – ${clockLine(b, lang)}`;
+  const [from, to] = [clockText(a, lang), clockText(b, lang)];
+  const bare = (t: string) => t.replace(":00", "");
+  const day = a.date - today <= 1 ? dayText(a, today, lang).split(",")[0] : `${dayText(a, today, lang)},`;
+  return `${day} ${bare(from.time)}${from.half === to.half ? "" : ` ${from.half}`} – ${bare(to.time)} ${to.half}, your time`;
 }
 
 const DOING: Record<Doing, { zh: string; en: string } | null> = {

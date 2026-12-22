@@ -22,13 +22,30 @@ function dayWords(on: string, lang: Lang) {
   return `${EN_MONTH[m - 1]} ${d}${other ? `, ${y}` : ""}`;
 }
 
-/** 走势: is today a high day or a low one? The year's line, a finger along it, and the plain facts. No advice. */
-export function TrendSheet({ open, onClose, lang, from, others, rates }: { open: boolean; onClose: () => void; lang: Lang; from: Code; others: Code[]; rates: Rates | null }) {
+/** what was looked at last, for the next time it's opened */
+const last: { to: Code | null; months: 1 | 3 | 12 } = { to: null, months: 12 };
+
+type Of = { lang: Lang; from: Code; others: Code[]; rates: Rates | null };
+export const trendTitle = (from: Code, lang: Lang) => (lang === "zh" ? `${nameOf(from, lang)}的走势` : `${from} over time`);
+
+export function TrendSheet({ open, onClose, ...of }: { open: boolean; onClose: () => void } & Of) {
+  return (
+    <Sheet open={open} onClose={onClose} title={trendTitle(of.from, of.lang)}>
+      <Trend open={open} {...of} />
+    </Sheet>
+  );
+}
+
+/**
+ * 走势: is today a high day or a low one? The year's line, a finger along it, and the plain facts. No
+ * advice. `open`: the past is asked for only while it is; `brief`: beside the keypad, on a computer.
+ */
+export function Trend({ open, brief = false, lang, from, others, rates }: { open: boolean; brief?: boolean } & Of) {
   const zh = lang === "zh";
-  const [picked, setPicked] = useState<Code | null>(null);
+  const [picked, setPicked] = useState(last.to);
   const choices = others.length ? others : ([from === "CNY" ? "CAD" : "CNY"] as Code[]);
   const to = picked && choices.includes(picked) ? picked : choices[0];
-  const [months, setMonths] = useState<1 | 3 | 12>(12);
+  const [months, setMonths] = useState(last.months);
   /** being asked for (undefined), out of reach (null), or here */
   const [year, setYear] = useState<Day[] | null | undefined>(undefined);
   const [tries, setTries] = useState(0);
@@ -53,6 +70,7 @@ export function TrendSheet({ open, onClose, lang, from, others, rates }: { open:
   const shape = shapeOf(days, now);
   const span = SPANS.find((s) => s.months === months)!;
   const [at, setAt] = useState<Day | null>(null);
+  useEffect(() => void Object.assign(last, { to: picked, months }), [picked, months]);
   useEffect(() => setAt(null), [days]);
 
   const sentence = () => {
@@ -66,77 +84,79 @@ export function TrendSheet({ open, onClose, lang, from, others, rates }: { open:
   const figure = (v: number) => rateText(v * unit);
 
   return (
-    <Sheet open={open} onClose={onClose} title={zh ? `${nameOf(from, lang)}的走势` : `${from} over time`}>
-      <div className="trend">
-        {choices.length > 1 && (
-          <div className="trend-to" role="group" aria-label={zh ? "换成" : "Against"}>
-            {choices.map((c) => (
-              <button key={c} type="button" className="day-chip" aria-pressed={c === to} onClick={() => setPicked(c)}>
-                {zh ? nameOf(c, lang) : c}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="trend-now">
-          <span className="trend-day">{at ? dayWords(at.on, lang) : zh ? "现在" : "Now"}</span>
-          <strong className="tabular">
-            <small>
-              {unit} {zh ? nameOf(from, lang) : from} =
-            </small>{" "}
-            {Number.isFinite(now) ? figure(at ? at.rate : now) : "…"} <small>{zh ? nameOf(to, lang) : to}</small>
-          </strong>
-          <span className="trend-say" role="status">
-            {sentence()}
-          </span>
-        </div>
-        {year === null ? (
-          <div className="trend-none">
-            <p>{zh ? "取不到历史汇率。上面的换算不受影响。" : "The past rates are out of reach. Converting still works."}</p>
-            <button type="button" className="day-chip" onClick={() => setTries((n) => n + 1)}>
-              {zh ? "再试一次" : "Try again"}
-            </button>
-          </div>
-        ) : shape ? (
-          <Line days={days} now={now} color={NOTES[to].ink[1]} onAt={setAt} at={at} label={sentence()} figure={figure} />
-        ) : (
-          <div className="trend-wait" aria-busy="true" />
-        )}
-        <div className="seg">
-          {SPANS.map((s) => (
-            <button key={s.months} type="button" aria-pressed={s.months === months} onClick={() => setMonths(s.months)}>
-              {s[lang]}
+    <div className="trend">
+      {choices.length > 1 && (
+        <div className="trend-to" role="group" aria-label={zh ? "换成" : "Against"}>
+          {choices.map((c) => (
+            <button key={c} type="button" className="day-chip" aria-pressed={c === to} onClick={() => setPicked(c)}>
+              {zh ? nameOf(c, lang) : c}
             </button>
           ))}
         </div>
-        {shape && (
-          <dl className="trend-facts">
-            <div>
-              <dt>{zh ? "最高" : "Highest"}</dt>
-              <dd className="tabular">{figure(shape.high.rate)}</dd>
-              <dd>{dayWords(shape.high.on, lang)}</dd>
-            </div>
-            <div>
-              <dt>{zh ? "最低" : "Lowest"}</dt>
-              <dd className="tabular">{figure(shape.low.rate)}</dd>
-              <dd>{dayWords(shape.low.on, lang)}</dd>
-            </div>
-            <div>
-              <dt>{zh ? `${span.zh}前到现在` : `Since ${span.en} ago`}</dt>
-              <dd className="tabular">
-                {shape.change >= 0 ? "+" : "−"}
-                {Math.abs(shape.change * 100).toFixed(1)}%
-              </dd>
-              <dd className="tabular">{figure(days[0].rate)}</dd>
-            </div>
-          </dl>
-        )}
-        <p className="till-note">
-          {zh
+      )}
+      <div className="trend-now">
+        <span className="trend-day">{at ? dayWords(at.on, lang) : zh ? "现在" : "Now"}</span>
+        <strong className="tabular">
+          <small>
+            {unit} {zh ? nameOf(from, lang) : from} =
+          </small>{" "}
+          {Number.isFinite(now) ? figure(at ? at.rate : now) : "…"} <small>{zh ? nameOf(to, lang) : to}</small>
+        </strong>
+        <span className="trend-say" role="status">
+          {sentence()}
+        </span>
+      </div>
+      {year === null ? (
+        <div className="trend-none">
+          <p>{zh ? "取不到历史汇率。上面的换算不受影响。" : "The past rates are out of reach. Converting still works."}</p>
+          <button type="button" className="day-chip" onClick={() => setTries((n) => n + 1)}>
+            {zh ? "再试一次" : "Try again"}
+          </button>
+        </div>
+      ) : shape ? (
+        <Line days={days} now={now} color={NOTES[to].ink[1]} onAt={setAt} at={at} label={sentence()} figure={figure} />
+      ) : (
+        <div className="trend-wait" aria-busy="true" />
+      )}
+      <div className="seg">
+        {SPANS.map((s) => (
+          <button key={s.months} type="button" aria-pressed={s.months === months} onClick={() => setMonths(s.months)}>
+            {s[lang]}
+          </button>
+        ))}
+      </div>
+      {shape && !brief && (
+        <dl className="trend-facts">
+          <div>
+            <dt>{zh ? "最高" : "Highest"}</dt>
+            <dd className="tabular">{figure(shape.high.rate)}</dd>
+            <dd>{dayWords(shape.high.on, lang)}</dd>
+          </div>
+          <div>
+            <dt>{zh ? "最低" : "Lowest"}</dt>
+            <dd className="tabular">{figure(shape.low.rate)}</dd>
+            <dd>{dayWords(shape.low.on, lang)}</dd>
+          </div>
+          <div>
+            <dt>{zh ? `${span.zh}前到现在` : `Since ${span.en} ago`}</dt>
+            <dd className="tabular">
+              {shape.change >= 0 ? "+" : "−"}
+              {Math.abs(shape.change * 100).toFixed(1)}%
+            </dd>
+            <dd className="tabular">{figure(days[0].rate)}</dd>
+          </div>
+        </dl>
+      )}
+      <p className="till-note">
+        {brief
+          ? zh
+            ? "历史来自加拿大央行，每个工作日一个数。"
+            : "Past rates: Bank of Canada, one figure each business day."
+          : zh
             ? "历史数据来自加拿大央行，每个工作日一个数，是市场中间价，银行和换汇店会差一些。以前的走势说明不了以后。"
             : "Past rates: Bank of Canada, one figure each business day. They're mid-market; banks and exchange counters differ. The past says nothing certain about what comes next."}
-        </p>
-      </div>
-    </Sheet>
+      </p>
+    </div>
   );
 }
 

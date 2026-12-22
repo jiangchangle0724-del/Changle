@@ -65,6 +65,10 @@
 :root[data-page="day"] .sheet {
   background: var(--color-sheet);
 }
+:root[data-page="day"] .btn-quiet {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
 /* (a sheet scrolls, and would cut the glow off square) */
 :root[data-page="day"] .sheet .btn-primary {
   box-shadow: none;
