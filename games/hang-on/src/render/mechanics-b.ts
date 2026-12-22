@@ -16,7 +16,11 @@ export function drawGull(g: Graphics, w: number, h: number, dir: number, time: n
     g.moveTo(a.x, a.y).quadraticCurveTo(b.x - dir * w * 0.38, b.y, b.x, b.y)
       .lineTo(c.x, c.y).closePath().fill(back ? 0xb7c6d3 : 0xe6edf2).stroke({ color: OUTLINE, width: 3, join: 'round' });
   }
-  g.ellipse(x, y, w / 2, Math.max(10, h / 2)).fill(0xf8fbfc).stroke({ color: OUTLINE, width: 3 });
+  const deep = Math.max(10, h / 2);
+  g.ellipse(x, y, w / 2, deep).fill(0xf8fbfc);
+  // Grey belly, grey wing tip: reads as a round bird instead of a paper cut-out.
+  g.ellipse(x, y + deep * 0.42, w * 0.44, deep * 0.52).fill({ color: 0xa9bccb, alpha: 0.55 });
+  g.ellipse(x, y, w / 2, deep).stroke({ color: OUTLINE, width: 3 });
   const tail = [at(-w / 2, -6), at(-w / 2 - 20, -12), at(-w / 2 - 14, 9)];
   g.poly(tail.flatMap(p => [p.x, p.y])).fill(0x99aabb).stroke({ color: OUTLINE, width: 2 });
   const head = at(w * 0.38, -10);
@@ -68,7 +72,17 @@ export function drawFogAndRings(g: Graphics, sim: SimView, w: number, h: number,
         g.moveTo(x - 14, y - 5).quadraticCurveTo(x - 7, y - 12, x, y).quadraticCurveTo(x + 7, y - 12, x + 14, y - 5).stroke({ color: 0xe7f1fa, width: 3, cap: 'round' });
       }
     }
-    if (fog.alpha > 0) g.rect(0, 0, w, h).fill({ color: 0xf2f7fb, alpha: fog.alpha });
+    if (fog.alpha > 0) {
+      g.rect(0, 0, w, h).fill({ color: 0xeef4f9, alpha: fog.alpha });
+      // Banks of fog drifting past, so a white-out still looks like weather and not a blank screen.
+      for (let k = 0; k < 20; k++) {
+        const v = Math.abs((Math.sin(k * 12.9898) * 43758.5453) % 1);
+        const r = h * (0.15 + 0.17 * v);
+        const span = w + r * 4;
+        const x = (((k * 0.7549) % 1) * span + (reduced ? 0 : sim.time * (16 + 26 * v))) % span - r * 2;
+        g.circle(x, h * ((k * 0.5698 + 0.08) % 1), r).fill({ color: k % 3 ? 0xd3dfea : 0xffffff, alpha: fog.alpha * 0.42 });
+      }
+    }
   }
   for (const b of sim.level.bells ?? []) {
     const sp = sim.level.spinners?.[b.spinner];

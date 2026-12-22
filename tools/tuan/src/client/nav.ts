@@ -1,13 +1,12 @@
 import { isTab, turnOf } from "./turn";
 import { BASE } from "../base";
-import { OFFER_RE, SLUG_RE } from "../engine/ids";
-import { boardPath, deskPath, getBoard, getBookSetup, getDesk, getOffer, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session, shopShown } from "./api";
-import type { MyHome } from "../api";
-import { kept } from "./kept";
+import { OFFER_RE } from "../engine/ids";
+import { getOffer } from "./api";
 import { seen } from "./pictures";
 import { pushStep } from "./step";
 
-const merchant = (path: string) => path === BASE + "/my" || path.startsWith(BASE + "/my/");
+/** Whether an address is a merchant's page (what those read is src/client/nav-my.ts, which a buyer never downloads). */
+export const inMy = (path: string) => path === BASE + "/my" || path.startsWith(BASE + "/my/");
 export const address = () => location.pathname + location.search;
 
 // The home, order list and editor consume one-shot query parameters after mounting.
@@ -30,57 +29,8 @@ export function partsOf(path: string) {
   });
 }
 
-async function warmMerchant(url: URL) {
-  if (!session()) return;
-  const [, kind, id, sub] = partsOf(url.pathname);
-  if (kind === "new") {
-    const from = url.searchParams.get("from");
-    return from && OFFER_RE.test(from) ? Promise.all([getMy(), getMyDoc(from)]) : getMy();
-  }
-  if (kind === "orders") {
-    const home = await getMy();
-    const shop = shopShown(home.shops, url.searchParams.get("shop") ?? "");
-    return shop && getDesk(shop.slug);
-  }
-  if (!kind || kind === "apply" || kind === "goods" || kind === "shop" || (kind === "owner" && id !== "growth")) return getMy();
-  if (kind === "owner") return getGrowth("week");
-  if (kind === "t" && OFFER_RE.test(id)) return sub === "edit" ? getMyDoc(id) : getMyOffer(id);
-  if (kind !== "s" || !SLUG_RE.test(id)) return;
-  if (sub === "customers") return getMyCustomers(id);
-  if (sub === "report") return getMyReport(id, "week");
-  if (sub === "pay") return getMyPayments(id);
-  if (sub === "bookings") return url.searchParams.has("see") ? undefined : getBoard(id, url.searchParams.get("day") ?? "");
-  if (sub === "booking") return getBookSetup(id);
-  return url.searchParams.get("helpers") === "1" ? getHelpers(id) : getMyShop(id);
-}
-
 /** How long the page on screen waits for the next one's answer before showing its placeholder. */
 const WAIT = 500;
-
-/** The merchant's reads behind an address (as warmMerchant asks for them). */
-function merchantReads(url: URL): string[] {
-  const [, kind, id, sub] = partsOf(url.pathname);
-  if (kind === "new") {
-    const from = url.searchParams.get("from");
-    return from && OFFER_RE.test(from) ? ["/my", `/my/offers/${from}/doc`] : ["/my"];
-  }
-  if (kind === "orders") {
-    const shop = shopShown(kept<MyHome>("/my")?.shops ?? [], url.searchParams.get("shop") ?? "");
-    return ["/my", ...(shop ? [deskPath(shop.slug)] : [])];
-  }
-  if (!kind || kind === "apply" || kind === "goods" || kind === "shop" || (kind === "owner" && id !== "growth")) return ["/my"];
-  if (kind === "owner") return ["/owner/growth?by=week"];
-  if (kind === "t" && OFFER_RE.test(id)) return [sub === "edit" ? `/my/offers/${id}/doc` : `/my/offers/${id}`];
-  if (kind !== "s" || !SLUG_RE.test(id)) return [];
-  if (sub === "customers") return [`/my/shops/${id}/customers`];
-  if (sub === "report") return [`/my/shops/${id}/report?by=week`];
-  if (sub === "pay") return [`/my/shops/${id}/payments`];
-  if (sub === "bookings") return [boardPath(id, url.searchParams.get("day") ?? "")];
-  if (sub === "booking") return [`/my/shops/${id}/booking`];
-  return [url.searchParams.get("helpers") === "1" ? `/my/shops/${id}/helpers` : `/my/shops/${id}`];
-}
-/** A merchant page draws whole at once from what this phone kept of it. */
-const merchantDrawable = (url: URL) => !session() || merchantReads(url).every((path) => kept(path) !== null);
 
 type Turn = ReturnType<typeof turnOf>;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -187,11 +137,11 @@ function sharpen() {
 
 export function navigate(
   show: (path: string) => void,
-  inApp = merchant,
-  warm: (url: URL) => Promise<unknown> = warmMerchant,
-  drawable: (url: URL) => boolean = merchantDrawable,
+  inApp: (path: string) => boolean,
+  warm: (url: URL) => Promise<unknown>,
+  drawable: (url: URL) => boolean,
 ) {
-  const buyer = inApp !== merchant;
+  const buyer = inApp !== inMy;
   // These entries start on the form. The usual offer warm-up also fetches the catalog pictures.
   function warmPage(url: URL) {
     const parts = partsOf(url.pathname);

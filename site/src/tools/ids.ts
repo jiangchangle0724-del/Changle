@@ -6,7 +6,7 @@
 export const TOOLS = {
   currency: { zh: "汇率", en: "Currency" },
   clock: { zh: "世界时间", en: "World clock" },
-  price: { zh: "单价换算", en: "Unit price" },
+  price: { zh: "哪个更划算", en: "Better Buy" },
 } as const;
 
 export type ToolId = keyof typeof TOOLS;

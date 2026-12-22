@@ -19,6 +19,7 @@ const PARTS: readonly (readonly [Key, readonly WordKind[]])[] = [
   ["wordsBuys", ["title", "note", "arrived"]],
   ["wordsWays", ["place", "address", "when", "area"]],
   ["wordsBooking", ["booking", "bookingnote"]],
+  ["wordsCustom", ["custom", "customask", "customnote"]],
   ["wordsTalk", ["coupon", "reply", "answer"]],
 ];
 /** With so many texts or more, a box to find one. */
