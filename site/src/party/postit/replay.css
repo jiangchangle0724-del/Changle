@@ -3,6 +3,7 @@
 /* ---- before the phone goes up: whether it films ---- */
 .pi-film-switch {
   width: min(100%, 400px);
+  margin-top: var(--space-2);
   padding: 0 var(--space-4);
   border-radius: var(--r-panel);
   background: var(--color-surface);
@@ -110,26 +111,35 @@
   font-size: var(--text-sm);
   line-height: 1.4;
 }
-/* at the end of the round, one for everybody who was filmed: side by side, to slide along */
-.pi-films {
-  display: flex;
+/* at the end of the round, beside the button for the round's picture */
+.pi-film-all {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-2);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  width: calc(100% + 2 * var(--gutter));
-  margin-inline: calc(-1 * var(--gutter));
-  padding-inline: var(--gutter);
-  scrollbar-width: none;
+  min-height: 50px;
+  padding: 4px var(--space-6) 4px 4px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: 800 var(--text-md) / var(--leading-tight) var(--font-text);
+  transition: scale var(--dur-exit) var(--ease-out);
 }
-.pi-films::-webkit-scrollbar {
-  display: none;
+.pi-film-all:active {
+  scale: 0.965;
 }
-.pi-films > .pi-film {
-  flex: none;
-  width: 216px;
+.pi-film-all > .pi-film-still {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-pill);
 }
-.pi-films > .pi-film:only-child {
-  margin-inline: auto;
+.pi-film-all > .pi-film-still > i {
+  width: 24px;
+  height: 24px;
+}
+.pi-film-all svg {
+  width: 11px;
+  height: 11px;
 }
 
 /* ---- watching it ---- */
@@ -138,9 +148,10 @@
   inset: 0;
   z-index: 45;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   gap: var(--space-3);
   padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) calc(var(--safe-bottom) + var(--space-3));
+  overflow: hidden;
   background: var(--color-bg);
   outline: none;
   touch-action: manipulation;
@@ -268,10 +279,17 @@
   opacity: 1;
   scale: 1;
 }
-/* (at the end, under how many it was) */
+/* (at the end, out of the way of how many it was: under it, or beside it in a wide film) */
 .pi-replay-tap.is-over {
   align-items: end;
   padding-bottom: 12cqh;
+}
+@container (min-aspect-ratio: 1/1) {
+  .pi-replay-tap.is-over {
+    align-items: center;
+    justify-items: end;
+    padding: 0 8cqw 0 0;
+  }
 }
 .pi-replay-tap svg {
   width: 32px;
@@ -408,6 +426,9 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-2);
 }
+.pi-replay-foot > .is-sure {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .pi-replay-foot > div > :only-child {
   grid-column: 1 / -1;
   justify-self: center;
@@ -442,6 +463,33 @@
   }
   .pi-replay-words > li:is(:first-child, :last-child) {
     margin-inline: 0;
+  }
+}
+/* (a phone has no height to spare: the words stay one row to slide along, and the bin goes without its word) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pi-replay-under {
+    align-content: center;
+  }
+  .pi-replay-words {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow: auto hidden;
+  }
+  .pi-replay-words > li:first-child {
+    margin-inline-start: auto;
+  }
+  .pi-replay-words > li:last-child {
+    margin-inline-end: auto;
+  }
+  .pi-replay-foot .ui-button {
+    padding-inline: var(--space-4);
+  }
+  .pi-replay-bin {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
   }
 }
 @media (prefers-reduced-motion: reduce) {

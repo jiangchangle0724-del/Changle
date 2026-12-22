@@ -11,11 +11,13 @@
  *  4. A note drawn with a finger (scribble.ts) comes out the other end as it went in, near enough, in
  *     few enough characters.
  *  5. A turn's film (film.ts): its own time stops while the turn is paused, every word is on it from
- *     when it came up to when it went, and the picture is turned once, not twice.
+ *     when it came up to when it went, and the picture is turned once, not twice. The microphone
+ *     stays open while it films (lib/audio/core.ts).
  */
 import { readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
 import { QUESTIONS } from "../src/data/postitQuestions";
+import { setRecording, unlockAudio } from "../src/lib/audio/core";
 import { FilmClock, Script, turnOf } from "../src/party/postit/film";
 import { Head, type Go } from "../src/party/postit/head";
 import { padOf } from "../src/party/postit/art";
@@ -196,6 +198,15 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   ok(turnOf(90, { w: 720, h: 1280 }) === 90 && turnOf(-90, { w: 720, h: 1280 }) === -90, "a phone on its side, its picture lying down: turned like the words");
   ok(turnOf(90, { w: 1280, h: 720 }) === 0, "stood up by the browser already: left alone");
   ok(turnOf(0, { w: 1280, h: 720 }) === 0 && turnOf(180, { w: 720, h: 1280 }) === 180, "a laptop's, and one held upside down");
+
+  const audioSession = { type: "auto" };
+  Object.defineProperty(navigator, "audioSession", { value: audioSession, configurable: true });
+  setRecording(true);
+  const open = audioSession.type;
+  unlockAudio();
+  ok(open === "play-and-record" && audioSession.type === open, "an iPhone lets the microphone open, and a tap for sound doesn't cut it off");
+  setRecording(false);
+  ok(audioSession.type === "playback", "and it plays past the silent switch again after");
 }
 
 console.log(failed ? `${failed} failure(s)` : "all passed");

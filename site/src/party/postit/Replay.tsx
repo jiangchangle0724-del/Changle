@@ -11,6 +11,7 @@ import type { PaperColor } from "./art";
 import { BUZZ, buzz, tick } from "./feel";
 import type { Film, Filming } from "./film";
 import { NoteCard, Written } from "./notes";
+import { useOver } from "./over";
 import { dresser, type Dress } from "./overlay";
 import "./paper/marker-more.css";
 import "./replay.css";
@@ -35,8 +36,8 @@ export function FilmSwitch({ film, zh }: { film: Filming; zh: boolean }) {
                 ? "等你允许摄像头和麦克风"
                 : "Waiting for you to allow the camera and microphone"
               : zh
-                ? "玩完看回放。只存在这部手机里，不上传"
-                : "Watch it back after. It stays on this phone, never uploaded"}
+                ? "玩完看回放，只存在这部手机里"
+                : "Watch it back. Stays on this phone"}
         </small>
       </Switch>
     </div>
@@ -49,21 +50,37 @@ const still = (film: Film) => {
   return Math.min(film.ms - 200, hit ? hit.to + 350 : 1200) / 1000;
 };
 
-/** A film to open: a still of it, and what it is. */
-export function FilmCard({ film, says, more, onOpen, zh }: { film: Film; says?: string; more?: string; onOpen: () => void; zh: boolean }) {
+function Still({ film }: { film: Film }) {
+  return (
+    <span className="pi-film-still" aria-hidden="true">
+      <video src={`${film.url}#t=${still(film).toFixed(2)}`} muted playsInline preload="metadata" tabIndex={-1} style={{ rotate: `${film.turn}deg` }} />
+      <i>
+        <Play fill="currentColor" strokeWidth={0} />
+      </i>
+    </span>
+  );
+}
+
+/** After a turn: its film, to open. */
+export function FilmCard({ film, onOpen, zh }: { film: Film; onOpen: () => void; zh: boolean }) {
   return (
     <button type="button" className="pi-film" onClick={() => (tick(), onOpen())}>
-      <span className="pi-film-still" aria-hidden="true">
-        <video src={`${film.url}#t=${still(film).toFixed(2)}`} muted playsInline preload="metadata" tabIndex={-1} style={{ rotate: `${film.turn}deg` }} />
-        <i>
-          <Play fill="currentColor" strokeWidth={0} />
-        </i>
-      </span>
+      <Still film={film} />
       <span className="pi-film-says">
-        <strong>{says ?? (zh ? "看回放" : "Watch it back")}</strong>
-        <small className="tabular">{more ?? (zh ? "大家刚才是怎么演的" : "How they acted it all out")}</small>
+        <strong>{zh ? "看回放" : "Watch it back"}</strong>
+        <small>{zh ? "大家刚才是怎么演的" : "How they acted it all out"}</small>
       </span>
       <ChevronRight aria-hidden="true" />
+    </button>
+  );
+}
+
+/** At the end of the round: everybody's, behind one still (a phone keeps only so many films open at once). */
+export function FilmsButton({ film, disabled, onOpen, zh }: { film: Film; disabled: boolean; onOpen: () => void; zh: boolean }) {
+  return (
+    <button type="button" className="pi-film-all" disabled={disabled} onClick={() => (tick(), onOpen())}>
+      <Still film={film} />
+      {zh ? "看回放" : "Replays"}
     </button>
   );
 }
@@ -87,6 +104,7 @@ export function Replay({ films, first, paper, zh, you = false, onClose, onDrop }
   useEffect(() => {
     if (!film) done.current();
   }, [film]);
+  useOver();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus({ preventScroll: true }), []);
   if (!film) return null;
@@ -359,26 +377,46 @@ function Keep({ film, zh, paper, you, onDrop, onStart }: { film: Film; zh: boole
   const sheet = made.at === "yes" && canShareFile(made.file) && !refused;
   return (
     <div className="pi-replay-foot">
-      {weChat ? (
-        <p>{zh ? "微信里存不了视频，看完就没了。下次用手机浏览器打开 changle.ca，就能存" : "WeChat can't save a film. Next time open changle.ca in the phone's browser to keep it"}</p>
+      <p>
+        {weChat
+          ? zh
+            ? "微信里存不了视频，看完就没了。下次用手机浏览器打开 changle.ca，就能存"
+            : "WeChat can't save a film. Next time open changle.ca in the phone's browser to keep it"
+          : made.at === "yes" && made.bare
+            ? zh
+              ? "这部手机没法把词写进视频，存的是原片"
+              : "This phone can't write the words in: this is the film as it was shot"
+            : zh
+              ? "想留就存下来，开下一轮就清掉了"
+              : "Save it to keep it: the next round clears it"}
+      </p>
+      {sure ? (
+        // (the harmless one is under the finger that just tapped, so a double tap deletes nothing)
+        <div className="is-sure">
+          <Button tone="quiet" size="lg" onClick={() => (tick(), setSure(false))}>
+            {zh ? "留着" : "Keep it"}
+          </Button>
+          <Button tone="danger" size="lg" onClick={onDrop}>
+            {zh ? "真的删掉" : "Delete it"}
+          </Button>
+        </div>
       ) : (
-        made.at === "yes" && made.bare && <p>{zh ? "这部手机没法把词写进视频，存的是原片" : "This phone can't write the words in: this is the film as it was shot"}</p>
+        <div>
+          <Button tone="quiet" size="lg" icon={Trash2} disabled={made.at === "work"} onClick={() => (tick(), setSure(true))}>
+            <span className="pi-replay-bin">{zh ? "删掉" : "Delete"}</span>
+          </Button>
+          {!weChat &&
+            (made.at === "yes" ? (
+              <Button tone="primary" size="lg" icon={sheet ? Share : Download} onClick={() => void send(made.file)}>
+                {sheet ? (zh ? "发给大家，或存到相册" : "Send it, or save it") : zh ? "保存到这台设备" : "Save it here"}
+              </Button>
+            ) : (
+              <Button tone="primary" size="lg" icon={made.at === "no" ? Download : undefined} disabled={made.at === "work"} onClick={() => void make()}>
+                {made.at === "work" ? (zh ? `正在把词写进视频 ${Math.round(made.p * 100)}%` : `Writing the words in ${Math.round(made.p * 100)}%`) : zh ? "存视频" : "Save video"}
+              </Button>
+            ))}
+        </div>
       )}
-      <div>
-        <Button tone="quiet" size="lg" icon={sure ? undefined : Trash2} onClick={() => (sure ? onDrop() : (tick(), setSure(true)))}>
-          {sure ? (zh ? "真的删掉" : "Really delete") : zh ? "删掉" : "Delete"}
-        </Button>
-        {!weChat &&
-          (made.at === "yes" ? (
-            <Button tone="primary" size="lg" icon={sheet ? Share : Download} onClick={() => void send(made.file)}>
-              {sheet ? (zh ? "发给大家，或存到相册" : "Send it, or save it") : zh ? "保存到这台设备" : "Save it here"}
-            </Button>
-          ) : (
-            <Button tone="primary" size="lg" icon={made.at === "no" ? Download : undefined} disabled={made.at === "work"} onClick={() => void make()}>
-              {made.at === "work" ? (zh ? `正在把词写进视频 ${Math.round(made.p * 100)}%` : `Writing the words in ${Math.round(made.p * 100)}%`) : zh ? "存视频" : "Save video"}
-            </Button>
-          ))}
-      </div>
       <span className="ui-visually-hidden" role="status">
         {made.at === "yes" ? (zh ? "视频做好了" : "The video is ready") : ""}
       </span>

@@ -20,7 +20,7 @@ import type { Face } from "./paper/faces";
 import { markerReady } from "./paper/marker";
 import { Podium } from "./Podium";
 import { PosterSheet } from "./PosterSheet";
-import { FilmCard, FilmSwitch, Replay } from "./Replay";
+import { FilmCard, FilmsButton, FilmSwitch, Replay } from "./Replay";
 import { Shelf } from "./Shelf";
 import { HeadsStage, type StageHandle } from "./HeadsStage";
 import { markSeen, pileOf } from "./words";
@@ -149,8 +149,9 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   const begin = async () => {
     tick();
-    if (sensors === "off") await enableSensors();
+    // (both inside this tap: an iPhone asks again about a camera that is opened outside one)
     film.arm();
+    if (sensors === "off") await enableSensors();
     const kept = resume.current?.i === i ? resume.current : null;
     resume.current = kept;
     if (kept?.word) setWord(kept.word);
@@ -276,6 +277,8 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const [counted, setCounted] = useState(false);
   /** the films of the round, whoever got the most first */
   const filmed = people.slice().sort((a, b) => scoreOf(b.id) - scoreOf(a.id)).flatMap((p) => film.films[p.id] ?? []);
+  /** what is there to watch: this turn's, or at the end everybody's */
+  const playable = phase.k === "final" ? filmed : filmed.filter((f) => f.id === watch);
   const standings = people.map((p, n) => ({ id: p.id, name: p.name, color: n % 15, score: scoreOf(p.id) }));
   const shown = () => {
     if (scored.current) return;
@@ -452,15 +455,9 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           <>
             <h2 className="pl-board-title">{zh ? "看谁头上最高" : "Tallest pile wins"}</h2>
             <Podium rows={standings} paper={color} zh={zh} onDone={shown} />
-            {filmed.length > 0 && (
-              <div className="pi-films">
-                {filmed.map((f) => (
-                  <FilmCard key={f.id} film={f} zh={zh} says={players.length ? f.who : undefined} more={zh ? `猜对 ${scoreOf(f.id)} 个` : `${scoreOf(f.id)} right`} onOpen={() => setWatch(f.id)} />
-                ))}
-              </div>
-            )}
             {/* (its place is kept while the piles grow, so nothing moves when it turns up) */}
             <div className={`pi-share ${counted ? "is-in" : ""}`}>
+              {filmed[0] && <FilmsButton film={filmed[0]} disabled={!counted} zh={zh} onOpen={() => setWatch(filmed[0].id)} />}
               <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => setPoster(true)}>
                 {zh ? "发战报" : "Share the round"}
               </Button>
@@ -473,7 +470,20 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </>
         )}
       </div>
-      {watch && film.films[watch] && <Replay films={phase.k === "final" ? filmed : [film.films[watch]]} first={watch} paper={color} zh={zh} you={!players.length} onClose={() => setWatch(null)} onDrop={film.drop} />}
+      {watch && playable.length > 0 && (
+        <Replay
+          films={playable}
+          first={watch}
+          paper={color}
+          zh={zh}
+          you={!players.length}
+          onClose={() => setWatch(null)}
+          onDrop={(id) => {
+            film.drop(id);
+            if (playable.length < 2) setWatch(null);
+          }}
+        />
+      )}
     </GameShell>
   );
 }

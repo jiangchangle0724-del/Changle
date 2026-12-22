@@ -122,6 +122,9 @@
   .pi-haul > * {
     grid-column: 1;
   }
+  .pi-haul-title {
+    font-size: var(--text-lg);
+  }
   .pi-haul > .pi-haul-wall {
     grid-area: 1 / 2 / -1 / 3;
   }

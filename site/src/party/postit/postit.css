@@ -73,15 +73,40 @@
   .pi-hand > .hint:not(.is-needed) {
     display: none;
   }
+  /* (the picture has room of its own over the head) */
   .pi-hand-who {
     width: min(60vw, 23dvh);
+    margin-top: calc(-1 * var(--space-4));
   }
   .pi-hand > .pi-how {
     margin-block: var(--space-2);
   }
 }
-/* a phone on its side: whoever is up on the left (styles/landscape.css, .side-picture), the words beside them */
+/* the narrowest: both ways to move the head stay side by side */
+@media (max-width: 340px) {
+  .pi-how > span {
+    gap: var(--space-1);
+    padding-inline: var(--space-3);
+  }
+}
+/* a phone on its side: whoever is up on the left (styles/landscape.css, .side-picture), the words beside
+   them. From here on the screen itself says whose turn or whose pile it is, in big letters, so the row of
+   faces gives its room away */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .game-screen:has(.pi-hand, .pi-haul, .is-final) > .game-roster {
+    display: none;
+  }
+  /* (one column, the whole of it: this card has no face and no button of its own) */
+  .screen .pass-curtain.pi-hand {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0;
+  }
+  .screen .pass-curtain.pi-hand > * {
+    grid-column: 1;
+  }
+  .pi-hand > .pi-how {
+    margin-block: var(--space-2);
+  }
   .pi-hand-who.side-picture {
     display: grid;
     place-content: center;
@@ -102,41 +127,26 @@
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .pi.is-final {
     display: grid;
-    grid-template: auto auto 1fr / minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--space-6);
-  }
-  .pi.is-final > .pl-board-title,
-  .pi.is-final > .pi-podium {
-    grid-column: 1;
   }
   .pi.is-final > .pl-board-title {
     display: none;
   }
-  .pi.is-final > .pi-podium {
-    grid-row: 1 / -1;
-  }
-  .pi.is-final > :is(.pi-films, .pi-share) {
-    grid-column: 2;
-    justify-self: center;
-  }
-  .pi-films .pi-film-still {
-    width: 48px;
-    height: 48px;
-  }
-  .pi.is-final > .pi-films {
+  .pi.is-final > .pi-share {
     flex-direction: column;
-    max-height: 136px;
-    overflow: hidden auto;
-    width: 216px;
-    margin: 0;
-    padding: 0;
   }
 }
 
-/* the round's picture: offered once the piles are counted */
+/* the round's picture and its films: offered once the piles are counted */
 .pi-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   align-self: center;
+  justify-content: center;
+  gap: var(--space-2);
   opacity: 0;
   translate: 0 8px;
 }

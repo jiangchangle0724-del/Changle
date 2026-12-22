@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { T } from "../../i18n";
+import { setRecording } from "../../lib/audio/core";
 import type { Turn } from "./head";
 
 /*
@@ -81,18 +82,8 @@ export function filmType(): string | null {
 }
 export const canFilm = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && filmType() !== null;
 
-/** An iPhone plays sound one way or records it another: it is told which before the microphone opens, and after. */
-function session(type: "play-and-record" | "playback") {
-  try {
-    const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-    if (s && s.type !== type) s.type = type;
-  } catch {
-    /* an older one: it works it out by itself */
-  }
-}
-
 async function openCamera(): Promise<MediaStream> {
-  session("play-and-record");
+  setRecording(true);
   const video: MediaTrackConstraints = { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
   try {
     // (the room as it sounds: a call's clean-up would cut everybody talking at once to one voice)
@@ -105,7 +96,7 @@ async function openCamera(): Promise<MediaStream> {
 }
 function closeCamera(stream: MediaStream | null) {
   stream?.getTracks().forEach((t) => t.stop());
-  session("playback");
+  setRecording(false);
 }
 
 /** What was recorded: the picture's own size, and how long it really runs (null: it doesn't say). */
@@ -187,7 +178,8 @@ export class Reel {
     }
     if (this.rec.state === "recording") this.clock.start(performance.now());
   }
-  async stop(): Promise<Film | null> {
+  /** `ended`: nothing more is wanted of the camera (the film itself takes a moment longer). */
+  async stop(ended?: () => void): Promise<Film | null> {
     const ms = this.now();
     this.clock.stop(performance.now());
     try {
@@ -196,6 +188,7 @@ export class Reel {
       /* it had stopped by itself: what it has is kept */
     }
     await Promise.race([this.done, new Promise((r) => window.setTimeout(r, 4000))]);
+    ended?.();
     const blob = new Blob(this.chunks, { type: this.type.split(";")[0] });
     // (nothing but a header: this phone said it could, and didn't)
     if (blob.size < 4000 || ms < 1000) return null;
@@ -250,7 +243,7 @@ export function useFilm() {
       on.current = true;
       setState("on");
     } catch {
-      session("playback");
+      setRecording(false);
       if (live.current) setState("denied");
     }
   }, []);
@@ -264,7 +257,7 @@ export function useFilm() {
   const arm = useCallback(() => {
     if (!on.current || camera.current) return;
     camera.current = openCamera().catch(() => {
-      session("playback");
+      setRecording(false);
       return null;
     });
   }, []);
@@ -315,8 +308,8 @@ export function useFilm() {
     reel.current = null;
     early.current = null;
     if (r) setCutting(r.id);
-    const film = r ? await r.stop() : null;
-    shut();
+    // (the camera goes off as soon as it has given everything, so the next turn may have it)
+    const film = r ? await r.stop(shut) : (shut(), null);
     if (!live.current) return void (film && URL.revokeObjectURL(film.url));
     setCutting(null);
     if (!film) return void (on.current && setLost(id));
