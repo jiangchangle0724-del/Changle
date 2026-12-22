@@ -1828,6 +1828,19 @@ html:has(.game) {
   padding: 0;
   list-style: none;
 }
+/* (six still make one row, a size down) */
+.lobby-card .teams.six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.lobby-card .teams.six .face-ring {
+  --ring: clamp(42px, 13.4vw, 58px) !important;
+}
+/* (the face goes with its ring, whatever size that is here) */
+.lobby-card .teams .face {
+  --size: calc(var(--ring) * 0.8) !important;
+  width: calc(var(--ring) * 0.8);
+  height: calc(var(--ring) * 0.8);
+}
 .lobby-card .teams li {
   display: block;
   width: 100%;
@@ -1876,6 +1889,10 @@ html:has(.game) {
   font: 600 0.72rem/1.2 var(--font);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.lobby-card .teams.six b {
+  font-size: 0.78rem;
+  letter-spacing: -0.02em;
 }
 .lobby-card .teams .mine .face-ring {
   box-shadow: 0 0 0 3px var(--gold);

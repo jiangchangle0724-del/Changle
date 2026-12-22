@@ -399,7 +399,7 @@ const S = {
   use_water: ["用水", "Use water"],
   tangoAsk: ["邀一队交换位置（他拒绝就付你 $50）", "Swap places with a team (if they refuse, they pay you $50)"],
   noTango: ["不跳", "No tango"],
-  tangoReply: ["{from} 邀你跳探戈：交换位置，各自执行新格子", "{from} asks you to tango: swap places, each does their new space"],
+  tangoReply: ["{from} 邀你跳探戈：你们换位置，换到哪就按哪的规则来", "{from} asks you to tango: you swap places, and each does what the new one says"],
   accept: ["好", "Yes"],
   refuse50: ["拒绝，付 $50", "Refuse, pay $50"],
   banAsk: ["哪组点数不算步数？", "Which faces don't count?"],
