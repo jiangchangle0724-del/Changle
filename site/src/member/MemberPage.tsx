@@ -1,15 +1,17 @@
-import { CalendarDays, Clock, CreditCard, Crown, FlaskConical, Infinity as Forever, UserRound } from "lucide-react";
+import { CalendarDays, Clock, CreditCard, FlaskConical, Infinity as Forever, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useAccount } from "../account/AccountContext";
+import { isOwner, useAccount } from "../account/AccountContext";
 import { TopBar } from "../components/TopBar";
 import { api, ApiError } from "../lib/api";
 import { track } from "../lib/track";
 import { go as goTo } from "../router";
-import { AI_LIVE, FREE_AI_A_DAY, LIFE_SLOTS, PRICES, type Standing } from "../shared/member";
+import { AI_LIVE, LIFE_SLOTS, PRICES, type Standing } from "../shared/member";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { ToastProvider, useToast } from "../ui/Toast";
+import { PERKS } from "./perks";
 import { cad, leftText, payWhy, renewText, tierName, untilText } from "./words";
 import "./member.css";
 
@@ -166,16 +168,28 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
     <div className="screen member-page">
       <TopBar title={{ zh: "会员", en: "Membership" }} onBack={onBack} />
       <header className="member-hero">
-        <span className="member-hero-icon" aria-hidden="true">
-          <Crown size={26} />
-        </span>
+        <Art name="vip" set="hero" eager />
         <h1>{zh ? "游戏和工具，全部免费" : "Every game and tool is free"}</h1>
-        <p>
-          {zh
-            ? `不限次数。会员是给想多用 AI 的人：AI 功能上线以后，每个账号每天送 ${FREE_AI_A_DAY} 次，会员不限次。`
-            : `Without limit. Membership is for people who want more AI: once AI features are out, every account gets ${FREE_AI_A_DAY} a day, and members use them without limit.`}
-        </p>
+        <p>{zh ? "不开会员也不限次。会员多这几样：" : "Without limit, member or not. Members also get:"}</p>
       </header>
+
+      <ul className="member-perks">
+        {PERKS.map((p) => {
+          const [title, line] = zh ? p.zh : p.en;
+          return (
+            <li key={p.id} className={p.soon ? "is-soon" : ""}>
+              <Art name={p.art} eager />
+              <div>
+                <h2>
+                  {title}
+                  {(p.soon || p.everyone) && <Pill tone={p.soon ? "neutral" : "tool"}>{p.soon ? (zh ? "快来了" : "Soon") : zh ? "人人都有" : "For everyone"}</Pill>}
+                </h2>
+                <p>{line}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
 
       <section className="member-you" aria-live="polite">
         {status === "loading" ? null : !me ? (
@@ -195,7 +209,7 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
             </p>
             {manage}
           </>
-        ) : me.master ? (
+        ) : isOwner(me) ? (
           <>
             <p>
               <strong>{zh ? "站长账号：全部不限次" : "The owner's account: everything without limit"}</strong>
@@ -285,20 +299,9 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
       )}
 
       <section className="member-more">
-        <h2>{zh ? "免费的和会员的" : "Free, and for members"}</h2>
-        <ul>
-          <li>{zh ? "全部游戏和工具：免费，不限次。" : "Every game and tool: free, without limit."}</li>
-          <li>
-            {zh
-              ? `AI 功能（AI 主持人、战报卡，还在做）：每个账号每天送 ${FREE_AI_A_DAY} 次，会员不限次（正常使用）。`
-              : `AI features (an AI host and recap cards, on the way): ${FREE_AI_A_DAY} a day for every account; members without limit (fair use).`}
-          </li>
-          <li>{zh ? "跟一单开店：免费，不要会员（开店还是要站长审核）。" : "A shop on 跟一单: free, no membership needed (the owner still approves each shop)."}</li>
-          <li>{zh ? "会员的名字旁边有一个小皇冠。" : "Members get a little crown by their name."}</li>
-        </ul>
-
         <h2>{zh ? "规则" : "The rules"}</h2>
         <ul>
+          <li>{zh ? "AI 不限次指正常使用：一个人玩，不是拿程序来刷。" : "AI without limit means normal use: a person playing, not a program."}</li>
           <li>{zh ? "月付和年付自动续，随时取消；取消以后用到这一期结束。" : "Monthly and yearly renew by themselves; cancel any time and keep it to the end of what you paid for."}</li>
           <li>{zh ? "退款：月付不退；年付和终身付款 7 天内可以全额退。" : "Refunds: monthly isn't refunded; yearly and lifetime are refunded in full within 7 days of paying."}</li>
           <li>{zh ? "终身：只给本人，不能转让；changle.ca 开着就一直有效。" : "Lifetime: for you alone, not transferable, for as long as changle.ca runs."}</li>

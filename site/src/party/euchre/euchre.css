@@ -146,24 +146,25 @@
   transform-origin: 50% 90%;
   animation: eu-breathe 3.4s ease-in-out calc(var(--n) * -0.9s) infinite alternate;
 }
-.eu-fig-in img {
+/* (its own faces only: a person's face is a picture further in) */
+.eu-fig-in > img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   opacity: 0;
 }
-.eu-fig-in img.is-on {
+.eu-fig-in > img.is-on {
   opacity: 1;
 }
 /* (the side pictures look to the right, which is right for the seat on my left) */
-.eu-fig.is-3 .eu-fig-in img {
+.eu-fig.is-3 .eu-fig-in > img {
   transform: scaleX(-1);
 }
-.eu-fig-in img.eu-blink.is-on {
+.eu-fig-in > img.eu-blink.is-on {
   animation: eu-blink 4.3s linear calc(var(--n) * -1.7s) infinite;
 }
-.eu-fig[data-mood="blink"] img.eu-blink.is-on {
+.eu-fig[data-mood="blink"] .eu-fig-in > img.eu-blink.is-on {
   animation: none;
 }
 .eu-fig[data-mood="call"] .eu-fig-in {

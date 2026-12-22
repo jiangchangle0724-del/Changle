@@ -106,8 +106,9 @@ poster, venue, friend). Never send a name, an id, an email or anything else abou
 * Night colors only. Text on bright gels, kind colors, success, warning and danger is night-colored.
   The exceptions are 跟一单 (`tools/tuan`), bright since 2026-11-26, 心里有数 (`tools/moneylens`), bright
   since 2026-11-29, 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call), 约时间 (`tools/when`),
-  bright since its 2026-12-21 upgrade, and 哪个更划算 (`/tools/price` in the site itself), bright since
-  its 2026-12-22 upgrade: see their READMEs and docs/briefs/price.md.
+  bright since its 2026-12-21 upgrade, and in the site itself 哪个更划算 (`/tools/price`), 汇率 and 世界时间
+  (`/tools/currency`, `/tools/clock`), bright since their 2026-12-22 upgrades: see their READMEs and
+  docs/briefs/price.md and tools.md.
   玩什么 (`tools/events`) is paper by day and night after dusk, by the hour its turntable is at (2026-12-21).
 * A game, a tool or an occasion is shown by its 3D toy (`<Art name="king" />`, [docs/ART.md](docs/ART.md)),
   never by a stock picture or a line icon; line icons are for what a button does.
