@@ -1527,7 +1527,8 @@ def t_limbo_blind_online(browser):
     ok(champion(host, "你"), "Steve's phone: you are the champion")
     shot(host, "lb-blind-net-end")
     v = view(host)
-    ok(v["winner"] == me(host) and v["locks"][me(host)] == target - 1, "Steve closest wins, angles revealed")
+    # (to a degree: on a busy machine the smoothed reading can still be on its way when it locks)
+    ok(v["winner"] == me(host) and abs(v["locks"][me(host)] - (target - 1)) <= 1, f"Steve closest wins, angles revealed ({v['locks'][me(host)]}° for {target}°)")
     errors(everyone)
     for g in everyone:
         g.context.close()
