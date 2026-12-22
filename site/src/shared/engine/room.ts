@@ -168,6 +168,8 @@ export class RoomEngine {
   private out: Output = blankOut();
   private lastReact = new Map<string, number>();
   private lastPoke = new Map<string, number>();
+  /** phones with 叫人 open, and since when */
+  private calling = new Map<string, number>();
   private lastSpark = new Map<string, number>();
   /** when the next fireworks may start (kept in memory only: nothing is lost with it) */
   private nextFire = 0;
@@ -515,6 +517,19 @@ export class RoomEngine {
         this.out.changed = true;
         return;
       }
+      case "sit": {
+        // everyone where they really sit, for this game and those after it: the seats are put in that
+        // order, and turns, rings and rounds all go by it. Never under a game that isn't ready for it
+        const list: unknown[] = Array.isArray(a.order) ? a.order : [];
+        const here = this.players();
+        if (!host || list.length !== here.length || !here.every((s) => list.includes(s.id))) return;
+        if (d.game && !this.gameDef()?.def.reseat?.(d.game.s)) return;
+        const order = here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q));
+        d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
+        d.placed = order;
+        this.out.changed = true;
+        return;
+      }
       case "look": {
         // a colour someone else has stays theirs
         const c = a.c === undefined ? null : intIn(a.c, 0, 14);
@@ -541,17 +556,14 @@ export class RoomEngine {
         this.event({ k: "poke", by: pid, pid: a.pid });
         return;
       }
-      case "sit": {
-        // everyone where they really sit, for this game and those after it: the seats are put in that
-        // order, and turns, rings and rounds all go by it. Never under a game that isn't ready for it
-        const list: unknown[] = Array.isArray(a.order) ? a.order : [];
-        const here = this.players();
-        if (!host || list.length !== here.length || !here.every((s) => list.includes(s.id))) return;
-        if (d.game && !this.gameDef()?.def.reseat?.(d.game.s)) return;
-        const order = here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q));
-        d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
-        d.placed = order;
-        this.out.changed = true;
+      case "call": {
+        // 叫人, opened or closed on a phone: passed on for the big screens, nothing kept
+        const now = this.h.now();
+        const since = this.calling.get(pid);
+        if (a.on === true && (since === undefined || now - since > 600)) this.calling.set(pid, now);
+        else if (a.on === false && since !== undefined) this.calling.delete(pid);
+        else return;
+        this.event({ k: "call", pid, on: a.on });
         return;
       }
       case "fire": {

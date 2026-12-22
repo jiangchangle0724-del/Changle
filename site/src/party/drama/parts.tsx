@@ -52,8 +52,11 @@ const READ_STAGE: Record<ReadKind, DramaKind | "classic" | null> = {
   deadpan: null,
 };
 
+/** Where an act is set: a scene of its own, one of its kind, a community's, the duel's stage or a film set. */
+export type Set = { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string };
+
 /** What the stage shows for the act on now: a scene's own picture, kind and group, the duel, a famous scene, a reading's set. */
-export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string } {
+export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): Set {
   if (v.mode === "read" && v.read) {
     const at = READ_STAGE[v.read.kind];
     return at === "classic" ? { classic: true } : at ? { kind: at } : {};
@@ -64,6 +67,12 @@ export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): { scene?
 
 /* ------------------------------------------------------------------ the stage */
 
+/** The pictures a set could have, best first (what Backdrop says below). */
+export const setsOf = ({ scene, kind, pk, classic, group }: Set): string[] =>
+  (pk ? ["pk"] : classic ? ["classic", "stage"] : [`scene-${scene}`, `group-${group}`, ...(isKind(kind) ? [`kind-${kind}`] : []), "stage"]).filter(
+    (n) => !(n === "classic" || n.startsWith("group-") || n.startsWith("scene-")) || DRAWN_ART.has(n),
+  );
+
 /**
  * The set: the scene's backdrop (a family dining room, a palace hall...), slowly drifting while a
  * scene plays, with the cast standing along the front and the curtain in front of it all.
@@ -73,10 +82,8 @@ export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): { scene?
  * once drawn (`DRAWN_ART`); until then, or if one won't load, the next: the community's, the
  * scene's kind, the empty stage.
  */
-export function Backdrop({ scene, kind, pk, classic, group, live, children, tall, twist, late }: { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string; live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
-  const names = (pk ? ["pk"] : classic ? ["classic", "stage"] : [`scene-${scene}`, `group-${group}`, ...(isKind(kind) ? [`kind-${kind}`] : []), "stage"]).filter(
-    (n) => !(n === "classic" || n.startsWith("group-") || n.startsWith("scene-")) || DRAWN_ART.has(n),
-  );
+export function Backdrop({ scene, kind, pk, classic, group, live, children, tall, twist, late }: Set & { live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
+  const names = setsOf({ scene, kind, pk, classic, group });
   const key = names.join("|");
   const [tries, setTries] = useState(0);
   useEffect(() => setTries(0), [key]);

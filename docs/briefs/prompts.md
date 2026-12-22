@@ -14,8 +14,8 @@
 - 两边共用的规则：`site/src/shared/prompts.ts`：发牌（`deal`、`depthAt`）、加料卡（`TWISTS`、`twistFor`）、弯手指、记称号、排称号、联机一张脸一张脸翻开的节奏（`PROMPTS_FLIP`）
 - 单机的一桌（没有画面，纯规则，有测试）：`site/src/games/promptsTable.ts`；这台手机记住的（见过哪些牌、自己出的题）：`site/src/games/promptsRules.ts`（`changle.prompts.seen.v1`、`changle.prompts.own.v1`）
 - 单机画面：`site/src/games/PromptDecks.tsx`、`.css`：卡片跟手、甩出去、盖章、倒数、退回上一步
-- 牌桌（单机、联机、大屏共用）：`PromptCard.tsx`、`.css`（卡片、封面、金卡、加料条、印章、分类按钮、断行）；`PromptPeople.tsx`、`.css`（卡片下面的脸：喝了几口、还剩几根手指、谁答了、谁投了谁）
-- 自己出题 `PromptOwn.tsx`（直接写在卡片上），AI 出题 `PromptAi.tsx`（服务器没有钥匙时整个入口不出现）；服务器那头 `site/worker/aiPrompts.ts`（`POST /ai/prompts`，和真心话的 AI 出题同一道门：每天 3 次、每月上限）
+- 牌桌（单机、联机、大屏共用）：`PromptCard.tsx`、`.css`（卡片、封面、金卡、加料条、印章、分类按钮、断行）；`PromptPeople.tsx`、`.css`（卡片下面的人：单机是真心话那桌的 `Dumpling`，联机是大厅里的 `Guest`，戴着自己的帽子；喝了几口、还剩几根手指、谁答了、谁投了谁）
+- 自己出题 `PromptOwn.tsx`（直接写在卡片上），AI 出题 `PromptAi.tsx`（服务器没有钥匙时整个入口不出现）；服务器那头 `site/worker/aiPrompts.ts`（`POST /ai/prompts`，和真心话的 AI 出题同一道门：12-22 起会员专用，每月上限）。不是会员的人在同一张纸上看到它做什么和去会员页的入口（`MembersAi`），还有免费的自己出题
 - 联机：规则 `site/src/shared/engine/games/prompts.ts`，画面 `site/src/online/games/NetPrompts.tsx`、`.css`
 - 大屏：`site/src/online/games/TvPrompts.tsx`、`site/src/styles/tv-prompts.css`
 - 玩具：`site/scripts/art/cards.py`（`cozy` `abroad` `desk` `pencil` `oracle` `count-1` 到 `count-3`），其余借派对那套（docs/ART.md）
@@ -25,10 +25,13 @@
 ## 测试
 
 - `site/tests/engine.test.ts` 里名字以 `prompts` 开头的测试（卡片、称号、单机的一桌、联机、旧房间）；`site/tests/ai-prompts.test.ts`（AI 出题：格式、敏感词、次数）
-- `site/scripts/net_test.py prompts`（联机四部手机）、`watch_test.py prompts`（大屏）、`stale_tap_check.py`（手机锁屏回来点的那一下不算进下一张）：12-22 都改到新画面，用改了大厅选择器的临时副本跑过，都过
+- `site/scripts/net_test.py prompts`（联机四部手机）、`watch_test.py prompts`（大屏）、`stale_tap_check.py`（手机锁屏回来点的那一下不算进下一张）：12-22 都改到新画面，跑过，都过
+- iPhone 模拟器里的 Safari：`site/scripts/ios_scenes.mjs` 里名字以 `prompts-` 开头的十一个画面。PR 正文写一行 `ios-look: prompts`，贴标签 `ios-look`，图在那次运行的 artifact 里
 - CI 的截图 `game-never-have-i-ever.png` 只拍单机打开时的封面；封面下面那张是随机抽的，边上露出的颜色不算（`screens.spec.ts` 的 `HIDE`）
 
-试单机画面要用手机浏览器真实的尺寸，不只是 390×844：iPhone 的 Safari 留给网页大约 390×664，iPhone SE 375×548，微信 390×753。加卡、改字号、改断行以后，要把所有卡在这些尺寸上量一遍有没有溢出（中英文、带不带加料条）。
+- `site/scripts/prompts_check.py`（#2089）：`fit` 把每张卡用游戏自己的组件在 12 种屏幕上量一遍（中英文、带不带加料条、长短名字，三分钟）；`play` 一台手机乱点，`table` 几台手机联机乱点（换设置、刷新、断网、离开又回来），每十步确认卡摆正了、页面没比手机宽、还能往下玩。**加卡、改字号、改断行以后跑 `fit`；改了流程跑 `play` 和 `table` 各几个种子**
+
+试单机画面要用手机浏览器真实的尺寸，不只是 390×844：iPhone 的 Safari 留给网页大约 390×664，iPhone SE 375×548，Pro 402×714，微信 390×753。
 
 ## 定过的事
 
@@ -73,6 +76,13 @@
   - 联机：答案一张脸一张脸翻开，每翻一张一个音；下一位念的人（或主人）一下就发下一张，不用先「下一个」再「抽一张」；谁最有可能亮出谁投了谁；修了被点名的人名字没填进题里的毛病（`noteFor`）。
   - 收起 31 张平淡或重复的，新写 135 张（我从来没有 85、谁最有可能 50）。
   - 横屏：`.app` 以前能被按钮的焦点顶上去几像素，标题被切掉一点（所有游戏），改成 `overflow: clip`。
+- 2026-12-22 晚，v5 上线以后（#2037、#2065）：
+  - 桌边的人从一排名字圆点换成 3D 骰子团子，和真心话同一群：点到谁谁瞪眼，喝的被打到，没中的在笑，数到三大家凑过来看，被点名的闭眼装没听见，金卡上拿到称号的在笑。联机用大厅里坐下时的样子。`PromptPeople.css` 里有一份 `.dp-*` 的样式，和 `TruthDare.css` 的是两份，改表情要两边一起改。
+  - 名字在卡上不断开，前面那一个字（跟、被、帮）和后面的「的、了」都跟着它；名字长、全大写、带表情时字自动变小（`pieces()`、`snug()`）。
+  - 数手指有人弯完以后换玩法，就是新的一局（以前手指数留着，封面上的「开始」按了没反应，卡死）。
+  - 甩出去的卡和伸出边的玩具不再把页面撑宽（`#root:has(.pd-table)`）；页面一宽，设置那张纸会往右下歪。
+  - AI 出题照着例子写（`worker/aiPrompts.ts` 的 `MANNER`）：第一版每张都拖一截「，还……，却……」，读着像翻译的；给了我们题库口气的例子以后短了一半，也好笑了。例子故意选不会有人是的几种局（篮球队、合唱团、徒步群），因为它会照抄；抄出来的也不发。
+  - 点一下脸只重画那张脸，盖章不重画卡片，看不见的下一张晚一点再铺：慢手机上点一下的等待少了一半。以后往 `Layer` 里加会变的东西，要写进 `says`，不然卡片不更新。
 
 ## 还剩什么
 
@@ -83,13 +93,17 @@
 
 - 来自 游戏 · 真心话大冒险（2026-12-22，知会）：`TruthDumpling.tsx` 的团子能戴帽子了（`wear={{ hat, crown }}`，图是大厅的 `art/v1/guest/hat-*`）。单机传 `p.h`（「谁来了」给的），联机用 `online/games/truthSeat.tsx` 的 `wearOf(seat, room.host)`。`PromptPeople.css` 里加一条 `.dp-hat`（位置照 `TruthDare.css` 的），同一个人从大厅到你们的游戏就是一个样子。`bringDumplings` 照旧能只传颜色。
 - 平台 · 房间与联机（`rooms.md`）：`site/scripts/watch_players_check.py` 过期了。#155、#157 以后，只看的手机显示的是大屏画面，脚本还在那部手机上找手机画面的投票名单和计数，所以跑不过。11-04 在 main 上 11 个游戏有 7 个不过（真心话大冒险、最佳称号、我从来没有、国王游戏、你画我猜、木头人蹦迪、额头便利贴），11-05 再跑我从来没有还是不过。不影响玩家，也不在 CI 里。要改的是脚本：只看的那部手机改查大屏画面上该有的东西。
-- 平台 · 房间与联机：`net_test.py`、`party_test.py` 在新大厅里点不到游戏（选择器要改成 `.lobby [data-tile="N"] .ui-tile`）；`net_test.py` 的 `seat_table` 还在找老首页的「联机」按钮（`party_test.py` 的能用）。12-22 用改了这两处的临时副本跑过 `prompts`，都过。
+- 游戏 · 真心话大冒险：AI 出题的说明（`worker/ai.ts` 的 `SYSTEM`）可以照 `aiPrompts.ts` 的 `MANNER` 加几个例子，效果差很多；`Dumpling` 里不变的两块 svg 现在是常量（`FLAT`、`FACES`），画面没变，省了重画。
+- 平台 · 房间与联机：联机顶栏里英文游戏名长的在 390 宽的手机上会折成两行。这个游戏在 `NetPrompts.css` 里把字收小了一点（`.pn-screen .topbar-title`），别的长名字（In All Seriousness 这类）还会折，最好在 `BiTitle` 里一起解决。
 
 ## 最近的改动
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-22 我从来没有 v5: poster cards, one screen all night, own and AI cards, the reveal one face at a time（PR 号见合并记录）
+- 2026-12-22 我从来没有：每张卡在每种手机上都放得下；乱点和量卡片的检查 (#2089)
+- 2026-12-22 我从来没有：点脸、盖章、甩卡更跟手；iPhone 上拍十一张 (#2065)
+- 2026-12-22 我从来没有：桌边的人换成 3D 骰子团子；换玩法不再卡死，AI 出题只给会员 (#2037)
+- 2026-12-22 我从来没有 v5: poster cards, one screen all night, own and AI cards, the reveal one face at a time (#1971)
 - 2026-12-02 我从来没有 v4 dates in the brief (#1189)
 - 2026-12-02 我从来没有 v4: name cards, a 3·2·1 countdown, titles as trophies, confetti (#1181)
 - 2026-12-02 我从来没有: 83 more cards from 豆包's web search (#1148)
@@ -115,3 +129,4 @@
 - 2026-12-02 v4（见「定过的事」）。试过：单机 390×664、375×548、中英文、减弱动效、倒数和跳过、点名卡、五根手指输到底亮称号；联机四部手机加大屏，两种玩法都抽到点名卡（那一轮临时让本地引擎只发点名卡，试完改回），v3 的联机检查也重跑过（遇到点名卡就清掉再抽，好让原来的计数不变）。参考截图 `game-never-have-i-ever` 牌堆下面的张数变了，但差的像素在容差以内，CI 没换图（main 上那张一直是 159 张的时候拍的）。
 - 2026-12-02 晚 #1181 合并上线后在 changle.ca 上试过：单机抽到点名卡（名字高亮、选人时没有 TA）、倒数出来了；联机开三部手机，第 21 张抽到点名卡，被点的手机写「这张说的是你」，别人看到名字高亮。
 - 2026-12-22 v5（见「定过的事」）。先把 v4 从头到尾玩了一遍写出问题清单，再改。检查：1168 种卡面（两种玩法、中英文、带不带加料条）在 8 种屏幕上没有一张溢出；单机随机点了几千步（滑、点、退回、换玩法、数手指、减弱动效）没有报错；联机 4、6、7、12 部手机，竖着横着都玩过；大屏看过；无障碍检查（axe）单机各个画面全过。这里没有 AI 钥匙，AI 出题上线后在 changle.ca 上试。
+- 2026-12-22 晚 v5 合并后在 changle.ca 上试：单机、换玩法、AI 出题的会员入口都对；AI 用站长的账号要了五次（大学室友、本拿比合租的留学生、全家过春节），每次 3.5 到 4.5 秒，照结果改了两回说明。合并时主站的 AI 刚改成会员专用，`tests/ai-prompts.test.ts` 在 main 上红了二十几分钟（几个对话各自补了同样的两行）：以后 CI 绿了、合并之前，再看一眼 main 上有没有动过自己测试靠的东西。随机点的检查加上了换设置、刷新、换语言，每十步确认「还能往下玩」，单机约一千步、联机 3 到 7 部手机约六百步，这样才查出卡死的那处。
