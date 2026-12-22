@@ -45,7 +45,7 @@
   line-height: 62px;
 }
 .tv-table .rt-say::after {
-  left: calc(50% - 11px);
+  left: calc(50% - 11px - var(--dx, 0px));
   bottom: -9px;
   width: 22px;
   height: 22px;

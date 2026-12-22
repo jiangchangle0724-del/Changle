@@ -105,7 +105,7 @@ function LobbyTable() {
   // the first time: yours is the one you can dress up
   useEffect(() => {
     if (!mine || read(globalThis.localStorage, DRESSED)) return;
-    const id = window.setTimeout(() => say(me, zh ? "点我换装" : "Tap me to dress up", "tip", 7000), 2600);
+    const id = window.setTimeout(() => say(me, zh ? "点我换装" : "Dress me up", "tip", 7000), 2600);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!mine]);

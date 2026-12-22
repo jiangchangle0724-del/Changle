@@ -42,10 +42,6 @@ export type GameId =
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
- *
- * `hangon` (抓紧了) has its table game ready (engine, phone and big screen, like 一起跳) but is not on
- * the list yet: its own page can't yet take over a room the table opened (`?room=CODE`, asked of the
- * hang-on chat in docs/briefs/hang-on.md). Once it can, it goes on the end here.
  */
 export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon"];
 export const ONLINE_MIN: Record<GameId, number> = {

@@ -569,3 +569,73 @@
     transform: rotate(1turn);
   }
 }
+
+/* ---------- wider screens ---------- */
+/* a computer, a tablet on its side: the table on the left, every game on the right */
+@media (min-width: 900px) and (min-height: 521px) {
+  .app:has(.lobby-screen) {
+    max-width: 1180px;
+  }
+  .lobby {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: var(--space-8);
+    justify-content: center;
+  }
+  .lobby > * {
+    grid-column: 1;
+  }
+  .lobby > .lobby-all {
+    grid-column: 2;
+    grid-row: 1 / span 9;
+  }
+}
+/* a phone on its side: the table as tall as the screen, the rest beside it */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app:has(.lobby-screen) {
+    max-width: none;
+  }
+  /* (styles/landscape.css has a game scroll inside its screen; the lobby is a page) */
+  .lobby-screen .net-body {
+    overflow: visible;
+  }
+  .lobby-screen .net-body > .lobby {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: var(--space-5);
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+  }
+  .lobby > * {
+    grid-column: 2;
+  }
+  .lobby > .lobby-scene {
+    grid-column: 1;
+    grid-row: 1 / span 9;
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  .lobby .round-table {
+    --u: calc((100svh - var(--space-8)) / 470);
+    margin-inline: 0;
+  }
+  .lobby .board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lobby .lobby-dock {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .lobby .round-table .call-card {
+    width: 172px;
+    margin: calc(var(--u) * -118) 0 0 -86px;
+    padding: var(--space-3) var(--space-3) var(--space-1);
+  }
+  .lobby-light {
+    inset: calc(-2 * var(--bar-h)) calc(-1 * var(--gutter)) 0;
+  }
+}

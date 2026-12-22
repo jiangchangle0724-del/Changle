@@ -122,11 +122,7 @@ export const RoundTable = forwardRef<
         return (
           <span key={s.id} className="rt-over" style={at(p)}>
             {s.want && !say && <Want game={s.want} onTap={onWant} />}
-            {say && (
-              <span key={say.n} className={`rt-say rt-say-${say.tone}`}>
-                {say.text}
-              </span>
-            )}
+            {say && <Word key={say.n} say={say} x={p.x} />}
             {(s.name || mine) && (
             <Tag type={onTag ? "button" : undefined} data-tap="" className={`rt-tag ${mine ? "is-me" : ""} ${s.on ? "" : "is-away"} ${p.back ? "is-back" : ""}`} onClick={onTag ? () => onTag(s) : undefined}>
               {!!s.uid && !!s.av && <Avatar uid={s.uid} name={s.name} av={s.av} ac={seatColor(s)} size={18} frame={s.fr} />}
@@ -140,6 +136,32 @@ export const RoundTable = forwardRef<
     </Table>
   );
 });
+
+/** What someone says. At the end of the row it slides in, to stay on the screen, and its tip stays over their head. */
+function Word({ say, x }: { say: Say; x: number }) {
+  const el = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const word = el.current;
+    const table = word?.closest(".round-table");
+    const seat = table?.querySelector<HTMLElement>(".rt-seat");
+    if (!word || !table || !seat) return;
+    // (the TV's stage is drawn at 1600 across and scaled to the screen)
+    const stage = word.closest<HTMLElement>(".tv-canvas, .watch-canvas");
+    const view = stage?.getBoundingClientRect() ?? { left: 0, right: document.documentElement.clientWidth, width: 1 };
+    const k = stage ? view.width / stage.offsetWidth : 1;
+    const at = table.getBoundingClientRect();
+    const middle = (at.left + at.width / 2 - view.left) / k + (x * seat.offsetWidth) / 190;
+    const half = word.offsetWidth / 2 + 8;
+    const wide = (view.right - view.left) / k;
+    const dx = middle < half ? half - middle : middle > wide - half ? wide - half - middle : 0;
+    word.style.setProperty("--dx", `${dx.toFixed(1)}px`);
+  }, [x]);
+  return (
+    <span ref={el} className={`rt-say rt-say-${say.tone}`}>
+      {say.text}
+    </span>
+  );
+}
 
 function Want({ game, onTap }: { game: GameId; onTap?: (game: GameId) => void }) {
   const El = onTap ? "button" : "span";

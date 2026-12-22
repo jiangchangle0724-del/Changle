@@ -8,6 +8,10 @@
   height: calc(var(--u) * 470);
   overflow: visible;
 }
+/* (hats reach over the top of its box, so it's the page that keeps the turning top from widening it) */
+#root:has(.round-table) {
+  overflow-x: clip;
+}
 .rt-seat,
 .rt-over {
   position: absolute;
@@ -181,6 +185,7 @@ button.rt-tag::after {
 }
 .rt-say {
   z-index: 2;
+  left: var(--dx, 0px);
   padding: 0 var(--space-3);
   border-radius: var(--r-field);
   background: var(--color-text);
@@ -192,7 +197,7 @@ button.rt-tag::after {
 .rt-say::after {
   content: "";
   position: absolute;
-  left: calc(50% - 6px);
+  left: calc(50% - 6px - var(--dx, 0px));
   bottom: -5px;
   width: 12px;
   height: 12px;
