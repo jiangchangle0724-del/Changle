@@ -44,7 +44,8 @@
   font-size: 64px;
 }
 .tvw-who {
-  margin-top: 44px;
+  /* (room over their head for a tall hat) */
+  margin-top: 84px;
 }
 .tvw-line {
   margin: 0;

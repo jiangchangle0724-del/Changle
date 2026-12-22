@@ -19,16 +19,15 @@
 .room::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
+  /* (a little past the pictures: scaled, their last line of pixels would be left showing) */
+  inset: -4px -4px auto;
   z-index: 1;
-  height: 110px;
-  background: linear-gradient(var(--dark), transparent);
+  height: 114px;
+  background: linear-gradient(var(--dark) 4%, transparent);
 }
 .room::after {
   top: auto;
-  bottom: 0;
+  bottom: -4px;
   transform: scaleY(-1);
 }
 .room > div,
