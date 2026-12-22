@@ -117,7 +117,7 @@ export function Cover({ c, children, eager, small, links = true }: {
   const dish = cuisinesOn(c)[0];
   const [seen, setSeen] = useState(false);
   return (
-    <figure class={`cover${p.photo ? " has-photo" : ""}`} style={`--cloth:${clothOf(dish)}`}>
+    <figure class={`cover${p.photo ? " has-photo" : ""}${seen ? " seen" : ""}`} style={`--cloth:${clothOf(dish)}`}>
       <Dish id={dish} big={!p.photo && !small} lazy={!eager} />
       {p.photo && <img src={p.photo} alt="" class={`photo${seen ? " seen" : ""}`} loading={eager ? "eager" : "lazy"} decoding="async" referrerpolicy="no-referrer" draggable={false} onLoad={() => setSeen(true)} ref={(el) => { if (el?.complete && el.naturalWidth && !seen) setSeen(true); }} />}
       {p.photo && p.photoBy && (
