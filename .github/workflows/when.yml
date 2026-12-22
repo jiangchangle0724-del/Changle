@@ -36,7 +36,17 @@ jobs:
           cache: npm
           cache-dependency-path: tools/when/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # What the browser needs of Ubuntu comes from a mirror inside Azure, and some machines get 50 kB
+      # a second from it (2026-12-22: WebKit's took 26 minutes and weren't done). After four minutes
+      # the rest comes from Ubuntu's own servers.
+      - name: npx playwright install --with-deps ${{ matrix.browser }}
+        run: |
+          timeout 240 npx playwright install --with-deps ${{ matrix.browser }} && exit 0
+          sudo pkill -x apt-get || true
+          sleep 5
+          sudo dpkg --configure -a
+          sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+          npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
