@@ -1,14 +1,9 @@
 /**
- * The booth's 3D: the floor's dancers (Floor3D, the CC0 robot, LICENSES.md) and the coach on the
- * left (Coach3D, its own robot made in code since Nov 14, coach/robot.ts). What they share: whether a
- * graphics chip draws WebGL here, how its first frames are watched, the floor's model loaded once, and
- * how sharp to draw on a stage the page scales to fit the screen.
+ * The booth's 3D: the crowd (Floor3D, 骰子团子 made in code since Dec 21, crowd/) and the dancer on the
+ * left (Dancer3D, or Coach3D's robot). What they share: whether a graphics chip draws WebGL here, how
+ * its first frames are watched, and how sharp to draw on a stage the page scales to fit the screen.
  */
-import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { appleTouch } from "./device";
-
-/** The robot, in the site's own files. */
-export const MODEL = "/models/robot.glb";
 
 /** In its first seconds, frames mostly slower than this (under 20 a second): a chip too weak for it
  * next to everything else the TV does, and the drawn version instead. */
@@ -46,26 +41,6 @@ export function glOf(): "chip" | "software" | "none" {
   } catch {
     return "none";
   }
-}
-
-type Three = typeof import("three");
-export type Robot = { THREE: Three; gltf: GLTF; clone: (o: import("three").Object3D) => import("three").Object3D };
-
-let loading: Promise<Robot> | null = null;
-
-/** three.js, the loader and the robot, fetched once for the coach and the floor together. */
-export function loadRobot(): Promise<Robot> {
-  loading ??= (async () => {
-    const THREE = await import("three");
-    const [{ GLTFLoader }, { clone }] = await Promise.all([import("three/examples/jsm/loaders/GLTFLoader.js"), import("three/examples/jsm/utils/SkeletonUtils.js")]);
-    const gltf = await new GLTFLoader().loadAsync(MODEL);
-    return { THREE, gltf, clone };
-  })();
-  // a failed load (offline a moment) can be tried again later
-  loading.catch(() => {
-    loading = null;
-  });
-  return loading;
 }
 
 /**

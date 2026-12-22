@@ -55,13 +55,14 @@ export type ButtonProps = ButtonCommon &
       }
   );
 
-/** Tile 游戏卡: one game or tool in the grid, or the big card under "now play this". */
+/** Tile 游戏卡: one game or tool: its picture on a lit stage, its name in both languages. */
 export type TileProps = {
   /** both names show; the reader's language leads */
   name: T;
   lang: Lang;
-  icon: LucideIcon;
-  /** its type color: cards are colored by kind, not one color per game (decided 2026-11-01) */
+  /** its picture's name (lib/art.ts): a game's id, a tool's */
+  art: string;
+  /** its type color lights the stage: cards are colored by kind, not one color per game (decided 2026-11-01) */
   category: Category;
   players?: { min: number; max: number };
   /** how long a round usually takes */
@@ -70,16 +71,16 @@ export type TileProps = {
   drinking?: boolean;
   /** the 新 / New tag; the caller stops passing it 30 days after launch */
   isNew?: boolean;
-  /** not playable yet: dimmed (still opens: its card says it's coming) */
-  soon?: boolean;
+  /** one short word on the stage's corner (全家可玩) */
+  tag?: string;
   /** under the room light during a random pick */
   lit?: boolean;
   /** the one chosen on a board where one is up (the online table's games): read out as pressed */
   pressed?: boolean;
   /** can't be pressed now (at an online table only the host picks); it still looks the same */
   disabled?: boolean;
-  /** grid (default), or hero: the full-width card at the top of home */
-  size?: "grid" | "hero";
+  /** grid (default): the picture above, the name under it; wide: a full-width card, words on the left, the picture on the right */
+  size?: "grid" | "wide";
   /** one line under the names, for a card with no players or minutes to show (a tool) */
   line?: string;
   /** a card that opens another page at its own address (随便 at /eat): a link, not a button */

@@ -15,7 +15,7 @@ import { Lobby, PracticePick } from "./Lobby";
 import { Menu } from "./Menu";
 import { PenaltyStamp } from "./Penalty";
 import { Play } from "./Play";
-import { Result } from "./Result";
+import { inRound, Result } from "./Result";
 import { TurnSideways, useUpright } from "./Sideways";
 import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
@@ -275,9 +275,11 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   const [stampSeen, setStampSeen] = useState(0);
   const landed = useLanded(view?.phase === "over", view?.result?.round ?? 0, !!view?.result?.winner);
   const fullscreen = useFullscreen();
-  const upright = useUpright();
-  // an iPhone: no full screen for a page, so the Home Screen guide (by itself once, in a lobby held sideways)
-  const home = useHomeGuide(view?.phase === "lobby" && !upright && !menu && !rules);
+  // (the round is played sideways; the lobby and the results read either way: a guest scans the code
+  // with the phone upright, and is in at once)
+  const upright = useUpright() && view?.phase === "playing";
+  // an iPhone: no full screen for a page, so the Home Screen guide (from the lobby's line, the menu, the full-screen button)
+  const home = useHomeGuide();
   const full = home.wanted || fullscreen.available ? { on: fullscreen.on, toggle: home.wanted ? home.show : fullscreen.toggle } : null;
 
   // the host going back to the table takes everyone (after a question)
@@ -352,7 +354,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
     </>
   );
 
-  // held upright: one screen asks to turn the phone; the room stays connected underneath
+  // a round held upright: one screen asks to turn the phone; the round goes on underneath
   const turn = upright && <TurnSideways />;
   if (props.fatalText || !view)
     return (
@@ -400,7 +402,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   return (
     <>
     <main class="room-play" inert={upright}>
-      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} coach={props.practice} fullGuide={home.wanted ? home.show : undefined}>
+      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} fullGuide={home.wanted ? home.show : undefined}>
         {session.status === "offline" && (
           <p class="conn-banner is-floating" role="status">
             {t("reconnecting")}
@@ -408,7 +410,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         )}
         {view.phase === "over" && landed && !stamp && <Result view={view} send={send} onTable={props.practice ? undefined : table ? leave : undefined} practice={props.practice} />}
       </Play>
-      {stamp && result?.penalty && <PenaltyStamp penalty={result.penalty} custom={custom} onDone={() => setStampSeen(result.round)} />}
+      {stamp && result?.penalty && <PenaltyStamp penalty={result.penalty} table={inRound(view)} custom={custom} onDone={() => setStampSeen(result.round)} />}
       {sheets}
     </main>
     {turn}

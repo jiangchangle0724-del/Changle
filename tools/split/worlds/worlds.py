@@ -7,7 +7,7 @@ import bpy
 from mathutils import Vector
 
 import kit
-from kit import TOP, add, ball, box, cyl, flame, glowmat, ground, group, lathe, lamp, lin, mat, mix, pine, poly, prism, ring, rock, text, tube, turntable
+from kit import TOP, add, ball, box, cyl, flame, glowmat, ground, group, lathe, lamp, lin, mat, mix, pine, poly, prism, ring, rock, sky, text, tube, turntable
 
 
 def peak(loc, R, H, seed, snowline, rockc="#4d478c", n=13, rings=8, ridge=0.2, snowc="#f3f4ff"):
@@ -352,7 +352,7 @@ def road():
     for i, (x, y, s) in enumerate(((-0.86, -1.06, 0.13), (0.06, -0.62, 0.10), (-1.42, -0.32, 0.10), (1.42, 0.02, 0.12), (-0.42, -1.38, 0.09))):
         rock((x, y, TOP + 0.08), s, mat("#8b3f5e", 0.85), rough=0.2, seed=i, scale=(1.2, 1, 0.8))
     # the sun going down behind
-    ball((0.02, 1.62, TOP + 1.02), 0.50, mat("#ff8a3c", 0.6, emit=4), n=48)
+    sky(ball((0.02, 1.62, TOP + 1.02), 0.50, mat("#ff8a3c", 0.6, emit=4), n=48))
 
 
 def surface(r, z, m, rings=26, segs=96, foot=0.10):
@@ -641,7 +641,7 @@ def camp():
     for i, (x, y, h) in enumerate(trees):
         pine((x, y, up(x, y) - 0.02), h, "#1d7f63" if i % 2 else "#1a6e62", seed=i + 60)
     flakes(60, 17, color="#fff7dd", lo=1.7, hi=3.0, r=0.012)
-    ball((0.96, 1.46, TOP + 1.92), 0.24, mat("#ffe09a", 0.8, emit=0.85), n=48)
+    sky(ball((0.96, 1.46, TOP + 1.92), 0.24, mat("#ffe09a", 0.8, emit=0.85), n=48))
 
 
 def fly():
@@ -671,7 +671,7 @@ def fly():
         for i in range(7):
             ball((0.24 - 0.10 * i, sd * 0.182, 0.055), 0.025, mat("#ffb84d", 0.4, emit=6), scale=(1, 0.5, 1.1), n=10, parent=p)
     poly([(0.10, 0), (-0.16, 0), (-0.26, 0.36), (-0.12, 0.36)], 0.034, blue, loc=(-0.50, 0.017, 0.08), rot=(90, 0, 0), bevel=0.010, parent=p)
-    ball((1.02, 1.30, TOP + 1.86), 0.33, mat("#ffe09a", 0.8, emit=0.85), n=48)
+    sky(ball((1.02, 1.30, TOP + 1.86), 0.33, mat("#ffe09a", 0.8, emit=0.85), n=48))
     flakes(38, 21, color="#fff7dd", lo=1.7, hi=3.1, r=0.012)
 
 

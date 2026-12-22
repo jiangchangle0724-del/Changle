@@ -20,7 +20,7 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      "npx wrangler dev --port 8788 --ip 127.0.0.1 --var ALLOW_TEST_SETTINGS:1 --var SESSION_SECRET:test-secret --var GOOGLE_CLIENT_ID:test --var GOOGLE_CLIENT_SECRET:test",
+      "npx wrangler dev --port 8788 --ip 127.0.0.1 --var ALLOW_TEST_SETTINGS:1 --var SESSION_SECRET:test-secret --var GOOGLE_CLIENT_ID:test --var GOOGLE_CLIENT_SECRET:test --var GUEST_TABLES_A_DAY:1000",
     url: "http://127.0.0.1:8788/eat/",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

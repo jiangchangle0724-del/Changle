@@ -268,9 +268,15 @@ export class Room {
         if (ph !== "result" && ph !== "lobby" && !this.st.error) return;
         if (!this.isHost(id)) return;
         if (E.isRange(msg.range)) this.st.range = msg.range;
+        // The search found nothing: look again right away, with round 1's picks as they are. (Until
+        // 2026-12-21 it only went back to the lobby, and everyone had to press 好了 again.)
+        if (ph === "lobby" && this.st.error && this.st.error !== "searchLimit") {
+          if ((this.st.searches ?? 0) >= MAX_SEARCHES) this.st.error = "searchLimit";
+          else this.search();
+          break;
+        }
         const won = ph === "result" && this.st.result ? this.st.places.find((p) => p.id === this.st.result!.winner) : undefined;
         if (won) this.st.last = { winner: won.id, name: won.name, raters: Object.keys(this.st.ratings) };
-        // After a search that found nothing, round 1's picks stay for the next try.
         this.toLobby({ keepMoods: ph === "lobby" });
         break;
       }

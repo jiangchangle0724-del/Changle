@@ -6,9 +6,11 @@ import { track } from "../track";
 // shows, in its order (its own goods, its group buys taking orders, about it, its photos, its hours,
 // how to reach and pay it); then its earlier group buys. Its own goods go into the cart right here,
 // the same cart as on their page (kept on this phone), and the cart bar takes the buyer to checkout.
-// As on a delivery app's store (Steve 2026-11-30: as professional as Uber): how they get to the buyer
-// under its name, its goods by the parts of its list with its best sellers first, a row of the parts
-// that stays at the top, and past its name a slim bar with it.
+// As on a delivery app's store (Steve 2026-11-30: as professional as Uber): its first screen is there to
+// sell (T76, 2026-12-21): its name and what buyers say on two lines, a row of what vouches for it and
+// what it tells of itself (each opens in a sheet), its pickup slip, what it gives in one strip, then its
+// goods, the first shelf large. A row of the parts of its list stays at the top, and past its name a
+// slim bar with it.
 import { Fragment, type JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopGoods, ShopPage } from "../../api";
@@ -21,17 +23,17 @@ import { pickupDays } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed, type How } from "../../engine/types";
 import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
-import { flyToCart } from "./fly";
+import { clearOfDock, flyToCart } from "./fly";
 import { keptShopToo } from "./push";
-import { tilesOf } from "./Good";
+import { Good, tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
-import { HowChip, HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
+import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
-import { getLang, t, whenText } from "../i18n";
-import { Coupons, SpendTags } from "./Deals";
-import { InviteTag, StampTag } from "./Stamps";
-import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
-import { BadgeRow, HealthMark } from "./Badges";
+import { t, whenText, type Key } from "../i18n";
+import { DockGoal, Perks } from "./Deals";
+import { Slip } from "./Slip";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
+import { BadgeStack, HealthMark } from "./Badges";
 
 /** A sharp copy behind the large picture, without a second accessible name. */
 export function SmallPicture({ id }: { id: string }) {
@@ -57,30 +59,26 @@ type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
 
 /**
- * Shared by the shop, its group buys and each good. 示例店 (T72): anyone may order there to see how it goes,
- * and look at its back office (only look: src/client/look.ts).
+ * 示例店 (T72), over the page of the shop, its group buys and each good: what it is, in a line, and the
+ * way to its back office (only to look: src/client/look.ts) and to a shop of one's own. One strip above
+ * the picture, not a card in front of the shop (T76).
  */
-export function DemoBanner({ slug, short = false }: { slug: string; short?: boolean }) {
+export function DemoBanner({ slug }: { slug: string }) {
   return (
     <div class="demo-banner">
       <p>{t("demoBanner")}</p>
-      <div class="demo-banner-links">
-        <a class="link-btn" href={lookHref(slug)}>
-          {t("demoLook")}
-        </a>
-        {/* (a good's page has the least room: the shop's own page has the way to open one) */}
-        {!short && (
-          <a class="link-btn" href={`${BASE}/sell`}>
-            {t("demoOpenYours")}
-          </a>
-        )}
-      </div>
+      <a class="demo-link" href={lookHref(slug)}>
+        {t("demoLook")}
+      </a>
+      <a class="demo-link" href={`${BASE}/sell`}>
+        {t("demoOpenYours")}
+      </a>
     </div>
   );
 }
 
-/** Goods a shop's page needs before it offers its own search. */
-const SEARCH_FROM = 5;
+/** Goods a shop's page needs before it offers its own search: fewer are quicker looked through than typed for. */
+const SEARCH_FROM = 12;
 
 function shopChoices({ windows, shop, now }: ShopPage) {
   const offers = Object.values(windows ?? {}).filter(entry => entry.shop === shop.slug);
@@ -93,33 +91,52 @@ function shopChoices({ windows, shop, now }: ShopPage) {
   return { days: pickupDays(now).filter(day => free.has(day)), areas, methods };
 }
 
-/** Its goods as shelves: by the parts of its list, in its order; first its best sellers (src/engine/hot.ts) once there are a few to choose from, two or four so the rows are full. */
-function shelvesOf(tiles: Tile[]): { key: string; name: string; tiles: Tile[] }[] {
-  const first = (tile: Tile) => tile.options?.[0] ?? tile.good;
-  const parts: { key: string; name: string; tiles: Tile[] }[] = [];
+/** The most a first shelf shows large: more are quicker looked through in rows. */
+const LARGE_MOST = 6;
+/** The goods a shop needs before its best sellers get a shelf of their own (fewer: a word on each says it, and none stands twice). */
+const HOT_FROM = 9;
+
+interface Shelf {
+  key: string;
+  name: string;
+  tiles: Tile[];
+  /** how its goods stand: large, sideways; rows, as on a menu; or tiles, two by two */
+  as: "large" | "row" | "tile";
+}
+
+const firstOf = (tile: Tile) => tile.options?.[0] ?? tile.good;
+const pictured = (tiles: Tile[]) => tiles.filter((tile) => (tile.options ?? [tile.good]).some((one) => one.photo)).length;
+
+/**
+ * Its goods as shelves: by the parts of its list, in its order; in front of them its best sellers
+ * (src/engine/hot.ts) once there are plenty to choose from. The first shelf stands large where its
+ * goods have pictures; the rest are rows, as on a menu, or where what's sold is looked at rather than
+ * eaten (手作, 护肤, 好物) and pictured, tiles two by two.
+ */
+function shelvesOf(tiles: Tile[], kind: ShopPage["shop"]["kind"]): Shelf[] {
+  const parts: Shelf[] = [];
   for (const tile of tiles) {
-    const name = first(tile).section;
+    const name = firstOf(tile).section;
     const part = parts.find((one) => one.name === name);
     if (part) part.tiles.push(tile);
-    else parts.push({ key: `part-${parts.length}`, name, tiles: [tile] });
+    else parts.push({ key: `part-${parts.length}`, name, tiles: [tile], as: "row" });
   }
   // (goods in no part: the rest, among parts; all of them, alone)
   for (const part of parts) if (!part.name) part.name = parts.length > 1 ? t("shopOther") : t("all");
-  const hot = tiles.filter((tile) => (first(tile).hot ?? 0) > 0 && (tile.options ?? [tile.good]).some((one) => one.left)).sort((a, b) => (first(a).hot ?? 0) - (first(b).hot ?? 0));
-  return tiles.length >= 5 && hot.length >= 2 ? [{ key: "hot", name: t("shopHot"), tiles: hot.slice(0, hot.length >= 4 ? 4 : 2) }, ...parts] : parts;
+  const hot = tiles.filter((tile) => (firstOf(tile).hot ?? 0) > 0 && (tile.options ?? [tile.good]).some((one) => one.left)).sort((a, b) => (firstOf(a).hot ?? 0) - (firstOf(b).hot ?? 0));
+  const shelves: Shelf[] = tiles.length >= HOT_FROM && hot.length >= 2 ? [{ key: "hot", name: t("shopHot"), tiles: hot.slice(0, LARGE_MOST), as: "row" }, ...parts] : parts;
+  const looked = kind === "handmade" || kind === "care" || kind === "other";
+  for (const [at, shelf] of shelves.entries()) {
+    const shown = pictured(shelf.tiles);
+    if (looked && shown * 2 >= shelf.tiles.length) shelf.as = "tile";
+    else if (at === 0 && shelves.length > 1 && shown === shelf.tiles.length && shown >= 2 && shown <= LARGE_MOST) shelf.as = "large";
+  }
+  return shelves;
 }
 
-/** Two arrows going round: buyers who came back. */
-const IconAgainBuyer = () =>
-  svg(
-    16,
-    <>
-      <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9" />
-      <path d="M20 4v5h-5" />
-      <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15" />
-      <path d="M4 20v-5h5" />
-    </>,
-  );
+/** What a shop tells of itself, each with its drawing on the first screen's row: a shopfront; a speech bubble. */
+const IconShopfront = () => svg(18, <path d="M4.500 10v9h15v-9M3.500 9.500L5 5h14l1.500 4.500M3.500 9.500a2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0M10 19v-4.500h4V19" />, 2);
+const IconTalk = () => svg(18, <path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-7L7.500 20v-3.500H5A1.500 1.500 0 0 1 3.500 15V7A1.500 1.500 0 0 1 5 5.500zM8 10h8M8 13h5" />, 2);
 
 export function ShopView({ slug, previewing }: { slug: string; previewing: boolean }) {
   useLang();
@@ -146,8 +163,8 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   // the cart of its own goods: the one their page keeps on this phone
   const [cart, setCart] = useState<Cart>(() => page?.store ? savedCart(page.store.id) : {});
   const [howOpen, setHowOpen] = useState(false);
-  // 店铺介绍: its about, photos, hours and ways to reach it, in a sheet from the first screen
-  const [introOpen, setIntroOpen] = useState(false);
+  // 店铺介绍: its about, photos, hours and ways to reach it, in a sheet from the first screen, open at the part tapped
+  const [introAt, setIntroAt] = useState<Told | null>(null);
   // what's typed in its own search: a name, an option, a part of its list
   const [find, setFind] = useState("");
   const query = find.trim();
@@ -322,7 +339,10 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
     if (qty > good.most) return;
     put(good, qty);
     // (the first one flies into the cart)
-    if (from) flyToCart(from, good.photo ? photoUrl(good.photo, true) : null);
+    if (from) {
+      flyToCart(from, good.photo ? photoUrl(good.photo, true) : null);
+      clearOfDock(from);
+    }
   };
   const less = (good: ShopGood) => {
     const qty = (cart[good.id] ?? 0) - good.step;
@@ -335,30 +355,32 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   const estimate = inCart.some((good) => weighed(good.unit));
   const tiles = tilesOf(catalog?.goods.filter(good => !pickup.active || good.left) ?? []);
   // searching: what's found, on one shelf
-  const shelves = query ? [{ key: "found", name: "", tiles }] : shelvesOf(tiles);
+  const shelves: Shelf[] = query ? [{ key: "found", name: "", tiles, as: "row" }] : shelvesOf(tiles, shop.kind);
 
   const parts: Record<Part, () => JSX.Element | null> = {
-    // its own goods, while they're taking orders: a grid, each to its details on their page, and into the cart below the price
+    // its own goods, while they're taking orders: by shelf, each to its own page, and into the cart from its picture's corner
     goods: store?.goods.length
       ? () => (
           <section class="shop-part" key="goods">
-            <h2 class="shop-part-title">{t("shopGoods")}</h2>
-            {/* its own search, once there are a few to look through */}
+            {/* (among shelves each says its own name, and the row of them which is where) */}
+            <h2 class={shelves.length > 1 ? "hidden-words" : "shop-part-title"}>{t("shopGoods")}</h2>
+            {/* its own search, once there are a good many to look through */}
             {(store.next || tilesOf(store.goods).length >= SEARCH_FROM) && (
               <label class="search">
                 <IconSearch />
                 <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={t("shopFind")} placeholder={t("shopFind")} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
               </label>
             )}
-            <PickupLine {...pickup} choices={choices} />
+            {/* (a day or a way remembered from home still holds here: said, with the way to clear it) */}
+            {pickup.active && <PickupLine {...pickup} choices={choices} />}
             {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
             {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
-            {shelves.map((shelf) => (
+            {shelves.map((shelf, nth) => (
               <section key={shelf.key} id={`shelf-${shelf.key}`} class="shelf">
                 {shelves.length > 1 && <h3 class="shelf-title">{shelf.name}</h3>}
-                <ul class="goods">
-                  {shelf.tiles.map(({ good, options }) => (
-                    <TimedGood filtered={pickup.active} pickup={good.left ? available.offers.get(store.id) : undefined} key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
+                <ul class={shelf.as === "large" ? "goods goods-large" : shelf.as === "row" ? "goods goods-menu" : "goods"} data-scroll-row={shelf.as === "large" ? "large" : undefined}>
+                  {shelf.tiles.map(({ good, options }, at) => (
+                    <Good key={good.id} as={shelf.as} good={good} options={options} offerId={store.id} first={nth === 0 && at < 2} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
                   ))}
                 </ul>
               </section>
@@ -443,18 +465,20 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         : () => null,
   };
   const shown = look.parts.map((part) => parts[part]()).filter((part): part is JSX.Element => part !== null);
-  // 店铺介绍 (Steve 2026-12-20: 相册、营业时间、关于我们、联系付款 sat below every good): what it tells of itself, on the
-  // first screen as a row, whole in a sheet; only when its order puts its about, photos or hours after its goods (ways
-  // to reach and pay alone don't push the goods down: they're in its head and at checkout)
-  const told = TOLD.filter((part) => look.parts.includes(part) && hasPart(part, shop, look));
+  // 店铺介绍 (Steve 2026-12-20: 相册、营业时间、关于我们、联系付款 sat below every good): what it tells of itself, a
+  // button each on the first screen, whole in a sheet; the ones its order puts after its goods (the ones before
+  // them are on the first screen already)
   const goodsAt = store?.goods.length ? look.parts.indexOf("goods") : -1;
-  const intro = goodsAt >= 0 && told.some((part) => part !== "contact" && look.parts.indexOf(part) > goodsAt) ? told : [];
+  const told = TOLD.filter((part) => look.parts.includes(part) && hasPart(part, shop, look));
+  const later = told.filter((part) => look.parts.indexOf(part) > goodsAt && goodsAt >= 0);
+  const next = store ? available.offers.get(store.id)?.slot : null;
 
   return (
+    <>
+    {shop.demo && <DemoBanner slug={shop.slug} />}
     <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
       <TopBar />
-      {preview && <div class="demo-banner" role="status">{preview()}</div>}
-      {shop.demo && <DemoBanner slug={shop.slug} />}
+      {preview && <div class="preview-note" role="status">{preview()}</div>}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
       <div class="cover" aria-hidden="true">
         {look.cover ? (
@@ -485,7 +509,20 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
           <span class="shop-logo" aria-hidden="true">
             {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
           </span>
-          <h1 ref={nameRef}>{shop.name}</h1>
+          <div class="shop-who">
+            <h1 ref={nameRef}>{shop.name}</h1>
+            {/* what buyers say (the way to their reviews), its kind, how many come back */}
+            <p class="shop-facts">
+              {page.reviews.count > 0 && (
+                <button type="button" class="shop-stars" onClick={() => document.getElementById("reviews")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+                  <Rating stars={page.reviews.stars} count={page.reviews.count} />
+                </button>
+              )}
+              <span>{kindWord(shop.kind)}</span>
+              {/* 回头客: how many of its buyers came back, once it has enough of them */}
+              {page.again !== null && page.again !== undefined && <span class="shop-again">{t("shopAgain", { p: page.again })}</span>}
+            </p>
+          </div>
           <Keep
             name={shop.name}
             kept={kept}
@@ -501,40 +538,34 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         {(!store?.goods.length || !look.parts.includes("goods")) && <PickupLine {...pickup} choices={choices} />}
         {pickup.active && !store && !open.length && <p class="hint">{t("noPickupMatch")}</p>}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
-        <p class="shop-kind">
-          <span class="shop-kind-chip">{kindWord(shop.kind)}</span>
-          {open.length > 0 && t("homeShopOpen", { n: open.length })}
-        </p>
-        {/* 卫生许可 (T75): registered, or checked by Van Finds; then its permits, on the first screen whatever order its parts are in */}
-        <HealthMark level={health} />
-        <PermitsLine shop={shop} heading={null} />
-        {/* what buyers say, the way to their reviews */}
-        {page.reviews.count > 0 && (
-          <button type="button" class="how-chip" onClick={() => document.getElementById("reviews")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
-            <span>
-              <Rating stars={page.reviews.stars} count={page.reviews.count} />
-            </span>
-            <IconNext size={16} />
-          </button>
-        )}
-        {/* 回头客: how many of its buyers came back, once it has enough of them */}
-        {page.again !== null && page.again !== undefined && (
-          <p class="shop-again">
-            <IconAgainBuyer />
-            {t("shopAgain", { p: page.again })}
-          </p>
-        )}
-        {/* 店铺勋章: the badges it has earned */}
-        <BadgeRow badges={page.badges ?? []} />
         {/* 店铺公告: the line the shop hung, while it hangs */}
         <Announce notice={page.shop.notice} />
-        {/* how its own goods get to the buyer, before the goods */}
-        {store && store.points.length + store.rules.length > 0 && <HowChip points={store.points} rules={store.rules} onOpen={() => setHowOpen(true)} />}
-        {intro.length > 0 && <IntroRow parts={intro} shop={shop} look={look} onOpen={() => setIntroOpen(true)} onPhoto={setSeeing} />}
-        {store && <SpendTags deals={store.deals} />}
-        <StampTag terms={page.shop.stamps} />
-        <InviteTag terms={page.shop.invite} />
-        {store && <Coupons offerId={store.id} coupons={store.coupons} />}
+        {/* what vouches for it (its permits, 卫生许可 checked or on file; the badges it has earned), then what it tells of itself */}
+        <ul class="shop-chips" data-scroll-row="chips">
+          {(health > 0 || !!shop.permits?.kinds.length || !!shop.permit) && (
+            <li>
+              <HealthMark level={health}>
+                <PermitsLine shop={shop} />
+              </HealthMark>
+            </li>
+          )}
+          {(page.badges ?? []).some((badge) => badge.id !== "health" && badge.level > 0) && (
+            <li>
+              <BadgeStack badges={page.badges} />
+            </li>
+          )}
+          {later.map((part) => (
+            <li key={part}>
+              <button type="button" class="shop-chip" onClick={() => setIntroAt(part)}>
+                {part === "gallery" ? <IconPhoto size={18} /> : part === "hours" ? <IconClock size={18} /> : part === "about" ? <IconShopfront /> : <IconTalk />}
+                {t(TOLD_WORDS[part])}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {/* when and where its own goods are to be had */}
+        {store && <Slip points={store.points} rules={store.rules} slot={next} now={page.now} onOpen={() => setHowOpen(true)} />}
+        <Perks offerId={store?.id} coupons={store?.coupons} deals={store?.deals} stamps={page.shop.stamps} invite={page.shop.invite} />
         <Reach look={look} heading={null} />
       </section>
 
@@ -544,7 +575,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       {page.reviews.count > 0 && (
         <section class="shop-part" id="reviews">
           <h2 class="shop-part-title">{t("reviewsTitle")}</h2>
-          <ul class="reviews">
+          <ul class={page.reviews.latest.length > 1 ? "reviews reviews-row" : "reviews"} data-scroll-row="reviews">
             {page.reviews.latest.map((review) => (
               <ReviewItem key={`${review.at}:${review.name}`} review={review} />
             ))}
@@ -591,6 +622,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
             <span class="dock-total">
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} />
             </span>
+            <DockGoal deals={store.deals} goods={cartTotal} />
           </a>
           <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
             {t("checkout")}
@@ -600,7 +632,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
 
       <PickupSheet {...pickup} choices={choices} />
       {howOpen && store && <HowSheet points={store.points} rules={store.rules} onClose={() => setHowOpen(false)} />}
-      {introOpen && <IntroSheet parts={told} shop={shop} look={look} onClose={() => setIntroOpen(false)} onPhoto={setSeeing} />}
+      {introAt && <IntroSheet parts={told} at={introAt} shop={shop} look={look} onClose={() => setIntroAt(null)} onPhoto={setSeeing} />}
       {reviewing && <ReviewsSheet slug={slug} shop={shop.name} first={page.reviews.latest} count={page.reviews.count} shots={page.reviews.shots ?? 0} onClose={() => setReviewing(false)} />}
 
       {seeing !== null && look.gallery[seeing] && (
@@ -611,12 +643,14 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         </Sheet>
       )}
     </div>
+    </>
   );
 }
 
 /** The parts a shop tells of itself (店铺介绍), as `look.parts` names them. */
-const TOLD = ["about", "gallery", "hours", "contact"] as const;
+const TOLD = ["gallery", "hours", "about", "contact"] as const;
 type Told = (typeof TOLD)[number];
+const TOLD_WORDS = { gallery: "shopGallery", hours: "shopHours", about: "shopAbout", contact: "shopReach" } as const satisfies Record<Told, Key>;
 type Look = ShopPage["shop"]["look"];
 
 function hasPart(part: Told, shop: ShopPage["shop"], look: Look): boolean {
@@ -626,55 +660,14 @@ function hasPart(part: Told, shop: ShopPage["shop"], look: Look): boolean {
   return !!(shop.contact || shop.pay || shop.pays?.ways.length);
 }
 
-/** Of a merchant's lines (often one in Chinese, one in English), the first in the reader's language, else the first. */
-export function lineIn(text: string, lang: "zh" | "en"): string {
-  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
-  const chinese = (line: string) => /[\u3400-\u9fff]/.test(line);
-  return lines.find((line) => chinese(line) === (lang === "zh")) ?? lines[0] ?? "";
-}
-
-/** 店铺介绍 on the first screen: its hours' line, the start of its about, a few of its photos (each opens at once). */
-function IntroRow({ parts, shop, look, onOpen, onPhoto }: { parts: Told[]; shop: ShopPage["shop"]; look: Look; onOpen: () => void; onPhoto: (at: number) => void }) {
-  const lang = getLang();
-  const hours = parts.includes("hours") ? lineIn(look.hours, lang) : "";
-  const about = parts.includes("about") ? lineIn(shop.about, lang) : "";
-  const pics = parts.includes("gallery") ? look.gallery.slice(0, 2) : [];
-  const more = look.gallery.length - pics.length;
-  const said = parts.map((part) => (part === "gallery" ? t("shopIntroPhotos", { n: look.gallery.length }) : t(part === "about" ? "shopAbout" : part === "hours" ? "shopHours" : "shopReach")));
-  return (
-    <div class="shop-intro">
-      {/* (its name is what it shows, with what's in it said first to a screen reader: a name that hid the words shown would fail them) */}
-      <button type="button" class="shop-intro-open" onClick={onOpen}>
-        <span class="hidden-words">{t("shopIntroLabel", { parts: said.join(t("homeAnd")) })}</span>
-        {hours ? <IconClock size={18} /> : null}
-        <span class="shop-intro-text">
-          <strong class="shop-intro-line">{hours || t("shopIntro")}</strong>
-          {about && <span class="shop-intro-about">{about}</span>}
-        </span>
-      </button>
-      {pics.length > 0 && (
-        <span class="shop-intro-pics">
-          {pics.map((photo, at) => (
-            <button key={photo} type="button" class="shop-intro-pic" aria-label={t("shopPhotoOf", { shop: shop.name, n: at + 1 })} onClick={() => onPhoto(at)}>
-              <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" />
-              {more > 0 && at === pics.length - 1 && <span class="shop-intro-more" aria-hidden="true">+{more}</span>}
-            </button>
-          ))}
-        </span>
-      )}
-      <IconNext size={16} />
-    </div>
-  );
-}
-
-/** 店铺介绍 whole: its parts in its own order, as at the bottom of its page (a photo opens over it). */
-function IntroSheet({ parts, shop, look, onClose, onPhoto }: { parts: Told[]; shop: ShopPage["shop"]; look: Look; onClose: () => void; onPhoto: (at: number) => void }) {
-  const ordered = look.parts.filter((part): part is Told => (parts as readonly string[]).includes(part));
+/** 店铺介绍 whole, the part tapped first, the rest in the shop's own order (a photo opens over it). */
+function IntroSheet({ parts, at, shop, look, onClose, onPhoto }: { parts: Told[]; at: Told; shop: ShopPage["shop"]; look: Look; onClose: () => void; onPhoto: (at: number) => void }) {
+  const ordered = [at, ...look.parts.filter((part): part is Told => part !== at && (parts as readonly string[]).includes(part))];
   return (
     <Sheet title={t("shopIntro")} onClose={onClose}>
       {ordered.map((part) => (
         <div class="fact" key={part}>
-          <h3>{t(part === "about" ? "shopAbout" : part === "gallery" ? "shopGallery" : part === "hours" ? "shopHours" : "shopReach")}</h3>
+          <h3>{t(TOLD_WORDS[part])}</h3>
           {part === "about" && <Lines text={shop.about} class="shop-about-text" />}
           {part === "gallery" && (
             <ul class="shop-gallery">
@@ -711,10 +704,12 @@ function Buy({ offer }: { offer: Offer }) {
     <li>
       <a class="buy" href={`${BASE}/t/${offer.id}`}>
         <span class="buy-pic">{offer.photo ? <img src={photoUrl(offer.photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="store-blank" />}</span>
-        <strong class="buy-title">{offer.title}</strong>
-        {offer.opensAt !== null ? <span class="hint buy-soon">{t("opensAt", { when: whenText(offer.opensAt) })}</span> : <span class="hint">{t("closesAt", { when: whenText(offer.closesAt) })}</span>}
-        {offer.pickup && <span class="hint">{pickupText(offer.pickup, false)}</span>}
-        {offer.goods.length > 0 && <span class="buy-goods">{offer.goods.join(t("homeAnd"))}</span>}
+        <span class="buy-words">
+          <strong class="buy-title">{offer.title}</strong>
+          {offer.opensAt !== null ? <span class="hint buy-soon">{t("opensAt", { when: whenText(offer.opensAt) })}</span> : <span class="hint">{t("closesAt", { when: whenText(offer.closesAt) })}</span>}
+          {offer.pickup && <span class="hint">{pickupText(offer.pickup, false)}</span>}
+          {offer.goods.length > 0 && <span class="buy-goods">{offer.goods.join(t("homeAnd"))}</span>}
+        </span>
       </a>
     </li>
   );

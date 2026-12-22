@@ -10,7 +10,7 @@ import { SCORE_TO_WIN } from "../../engine";
 import type { ClientMsg, PlayerView, RoomView, TallyView } from "../../room/protocol";
 import { reducedNow } from "../prefs";
 import { t } from "../i18n";
-import { Icon } from "./chrome";
+import { Dango, seatStyle } from "./Dango";
 import { Awards, useLotCall } from "./roundFx";
 
 /** When a row's points start to fill (after the row comes in), and how long each point takes. */
@@ -43,6 +43,9 @@ export function resultTitle(view: RoomView): string {
   if (result.winner) return t("wins", { name: result.winner });
   return view.players.some((player) => player.inRound && player.score > 0) ? t("draw") : t("noScore");
 }
+
+/** The colours of everyone in the round, as they sit. */
+export const inRound = (view: RoomView): number[] => view.players.filter((player) => player.inRound).map((player) => player.seat);
 
 /**
  * The round's players, best first: most tags, then least spotted, then the order they joined in. In
@@ -134,10 +137,13 @@ export function ResultTable(props: { view: RoomView; now?: boolean }) {
           const stamp = !knockout ? null : knockout.done && first ? "koStampChampion" : player.through && !knockout.final ? "koStampThrough" : "koStampOut";
           const cut = !!knockout && !knockout.final && index === knockout.through - 1 && index < players.length - 1;
           return (
-            <tr key={index} class={`${player.you ? "is-you" : ""}${first ? " is-winner" : ""}${cut ? " is-cut" : ""}`} style={`--i: ${index}`}>
+            <tr key={index} class={`${player.you ? "is-you" : ""}${first ? " is-winner" : ""}${cut ? " is-cut" : ""}`} style={{ "--i": index, ...seatStyle(player.seat) }}>
               <th scope="row">
                 <span class="result-place" aria-hidden="true">
-                  {first ? <Icon name="crown" size={18} /> : place}
+                  {place}
+                </span>
+                <span class="result-face">
+                  <Dango seat={player.seat} mood={first ? "happy" : stamp === "koStampOut" ? "dizzy" : "calm"} crown={first} />
                 </span>
                 <span class="result-name">{player.name}</span>
                 {stamp && <span class={`result-stamp ${stamp === "koStampOut" ? "is-out" : "is-through"}`}>{t(stamp)}</span>}
@@ -188,25 +194,9 @@ export function TricksterResult(props: { view: RoomView }) {
       <span class="result-tricksters-label">{t("trickResult")}</span>
       {list.map((item) => (
         <span key={item.name} class={`result-trickster${item.you ? " is-you" : ""}`}>
+          <Dango seat={item.seat} mood="sly" />
           {item.name}
           <b class="tabular">{item.n}</b>
-        </span>
-      ))}
-    </p>
-  );
-}
-
-/** While a knockout's stage is on, under the big screen's standings: the tricksters and the punches each has drawn. */
-export function TricksterRow(props: { view: RoomView }) {
-  const list = props.view.players.filter((player) => player.trickster !== undefined);
-  if (!list.length || props.view.game?.phase !== "playing") return null;
-  return (
-    <p class="trick-row" aria-label={t("trickRow")}>
-      <span class="trick-row-label">{t("trickRow")}</span>
-      {list.map((player) => (
-        <span key={player.name} class="trick-row-who">
-          {player.name}
-          <b class="tabular">{player.trickster}</b>
         </span>
       ))}
     </p>
@@ -228,6 +218,7 @@ function Mine(props: { mine: { by: TallyView[]; got: TallyView[] } }) {
           <dd>
             {line.list.map((item) => (
               <span key={item.name} class="result-who">
+                <Dango seat={item.seat} mood={line.bad ? "fierce" : "dizzy"} />
                 {item.name}
                 {item.n > 1 && <small class="tabular">{t("times", { n: item.n })}</small>}
               </span>

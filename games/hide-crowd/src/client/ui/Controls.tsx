@@ -1,4 +1,6 @@
-// The phone in your hand: a stick under the left thumb, Punch, Blend in and Distract under the right.
+// The phone in your hand: a stick that comes up under the left thumb wherever it lands, and Punch, Blend
+// in and Distract under the right. The stick has a walking pace built in: anywhere in its middle ring
+// walks like the crowd, and only pushed right out does it run (its knob turns amber: running shows).
 // Also the keyboard (arrows or WASD, Space, Shift, E) and a gamepad (left stick, A, X, Y). In the
 // theatre's drill, a ring round Punch while the stage counts, and a pulse on the call.
 // Thumbs tap fast: nothing here may zoom, scroll, select or pop a menu. A button waiting for its
@@ -16,10 +18,40 @@ type Vec = { x: number; y: number };
 const ZERO: Vec = { x: 0, y: 0 };
 /** a held stick is resent this often even when it doesn't move (the room brakes a body after 250 ms of silence) */
 const KEEPALIVE_MS = 150;
+/** the stick's reach under a thumb (px): this far out is a run */
+const REACH = 54;
+/** how far past its reach the thumb may go before the stick comes along */
+const TRAIL = 1.35;
+/** the passers-by's pace against a player's top speed: the stick holds it all through its middle ring */
+export const STROLL = 0.55;
+/** the push (0 to 1) as the rules take it: slower near the middle, a stroll held from here to there, then up to a run */
+const STROLL_FROM = 0.42;
+const STROLL_TO = 0.8;
+export function push(length: number): number {
+  const dead = 0.1;
+  if (length <= dead) return 0;
+  if (length < STROLL_FROM) return ((length - dead) / (STROLL_FROM - dead)) * STROLL;
+  if (length <= STROLL_TO) return STROLL;
+  return Math.min(1, STROLL + ((length - STROLL_TO) / (1 - STROLL_TO)) * (1 - STROLL));
+}
 const quantize = (v: Vec): Vec => ({ x: Math.round(v.x * 20) / 20, y: Math.round(v.y * 20) / 20 });
 
-export function Controls(props: { me: MeView; now: number; send: (message: ClientMsg) => boolean | void; drill?: Drill | null }) {
+export function Controls(props: {
+  me: MeView;
+  now: number;
+  send: (message: ClientMsg) => boolean | void;
+  drill?: Drill | null;
+  /** a punch thrown now would reach someone */
+  reach?: boolean;
+  /** the stick was pushed (once a push) */
+  onMove?: () => void;
+}) {
   const [vector, setVector] = useState<Vec>(ZERO);
+  /** where the thumb is on the stick (-1 to 1 each way): the knob goes with it, whatever the pace works out to */
+  const [thumb, setThumb] = useState<Vec>(ZERO);
+  /** where the stick came up, in its zone (null: at rest) */
+  const [held, setHeld] = useState<Vec | null>(null);
+  const base = useRef<Vec>(ZERO);
   const root = useRef<HTMLDivElement>(null);
   const vectorRef = useRef(vector);
   const lastSent = useRef<{ v: Vec; at: number }>({ v: ZERO, at: 0 });
@@ -29,6 +61,8 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
   const padReady = useRef(false);
   const pointer = useRef<number | null>(null);
   const { send } = props;
+  const onMove = useRef(props.onMove);
+  onMove.current = props.onMove;
 
   /** the stick out to the room, if it changed (or now and then while it's held) */
   const flush = (keepalive: boolean) => {
@@ -48,6 +82,7 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
   };
 
   const apply = (next: Vec) => {
+    if ((next.x || next.y) && !vectorRef.current.x && !vectorRef.current.y) onMove.current?.();
     vectorRef.current = next;
     setVector(next);
     // (and, for the step under way, by the stick as it is this moment)
@@ -74,6 +109,8 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
       gamepadDriving.current = padReady.current = false;
       vectorRef.current = ZERO;
       setVector(ZERO);
+      setThumb(ZERO);
+      setHeld(null);
       flush(false); // send a release only if the room was told we were moving
       lastSent.current = { v: ZERO, at: 0 };
       forgetStick();
@@ -85,23 +122,37 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
     };
   }, [send]);
 
+  const grab = (event: PointerEvent) => {
+    const zone = event.currentTarget as HTMLDivElement;
+    const rect = zone.getBoundingClientRect();
+    // (sideways the zone is the screen's whole left: the stick comes to the thumb; under the arena, or
+    // for a mouse, the zone is the stick itself and it stays in its middle)
+    base.current = rect.width > REACH * 3 ? { x: event.clientX, y: event.clientY } : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    setHeld({ x: base.current.x - rect.left, y: base.current.y - rect.top });
+    updatePointer(event);
+  };
+
   const updatePointer = (event: PointerEvent) => {
-    const element = event.currentTarget as HTMLDivElement;
-    const rect = element.getBoundingClientRect();
-    let x = (event.clientX - rect.left - rect.width / 2) / (rect.width / 2);
-    let y = (event.clientY - rect.top - rect.height / 2) / (rect.height / 2);
+    let x = event.clientX - base.current.x;
+    let y = event.clientY - base.current.y;
     const length = Math.hypot(x, y);
-    if (length <= 0.08) {
-      x = 0;
-      y = 0;
-    } else {
-      // a small dead zone, then a gentle curve: fine steps near the middle, a run at the edge
-      const remapped = (Math.min(1, length) - 0.08) / 0.92;
-      const response = remapped * 0.78 + remapped * remapped * 0.22;
-      x = (x / length) * response;
-      y = (y / length) * response;
+    // (a thumb that wanders off takes the stick along, so turning back answers at once)
+    if (length > REACH * TRAIL) {
+      const zone = event.currentTarget as HTMLDivElement;
+      const rect = zone.getBoundingClientRect();
+      if (rect.width > REACH * 3) {
+        const over = 1 - (REACH * TRAIL) / length;
+        base.current = { x: base.current.x + x * over, y: base.current.y + y * over };
+        x -= x * over;
+        y -= y * over;
+        setHeld({ x: base.current.x - rect.left, y: base.current.y - rect.top });
+      }
     }
-    apply({ x, y });
+    const out = Math.min(1, Math.hypot(x, y) / REACH);
+    const way = Math.hypot(x, y) || 1;
+    setThumb({ x: (x / way) * out, y: (y / way) * out });
+    const pace = push(out);
+    apply({ x: (x / way) * pace, y: (y / way) * pace });
   };
 
   const release = (event: PointerEvent) => {
@@ -109,6 +160,8 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
     if (pointer.current !== event.pointerId) return;
     pointer.current = null;
     if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
+    setHeld(null);
+    setThumb(ZERO);
     apply(ZERO);
   };
 
@@ -229,26 +282,38 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
   const trickster = !!props.me.trickster;
   const drill = punchReady ? props.drill : null;
   const cue = drill ? (drill.cue ? " is-cue" : drill.beat < 3 ? " is-drill" : "") : "";
+  const running = Math.hypot(vector.x, vector.y) > STROLL + 0.06;
+  // (the keys' and a gamepad's push shows on the knob too)
+  const knob = held ? thumb : vector;
+  /** what's left of a move's wait, drawn as a slice that closes round its button */
+  const cooling = (readyAt: number) => (props.now < readyAt ? <i class="move-cool" key={readyAt} style={{ animationDuration: `${Math.max(60, readyAt - props.now)}ms` }} aria-hidden="true" /> : null);
   return (
     <div class="controls" ref={root}>
       <div
-        class="stick"
+        class={`stick${held ? " is-held" : ""}${running ? " is-running" : ""}`}
         role="group"
         aria-label={t("stick")}
         tabIndex={0}
+        style={held ? { "--stick-x": `${held.x}px`, "--stick-y": `${held.y}px` } : undefined}
         onPointerDown={(event) => {
+          if (pointer.current !== null) return;
           pointer.current = event.pointerId;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          updatePointer(event);
+          try {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          } catch {
+            // (a pointer the browser has already let go of: the stick still answers while it's over its zone)
+          }
+          grab(event);
         }}
         onPointerMove={(event) => {
-          if (pointer.current === event.pointerId && event.currentTarget.hasPointerCapture(event.pointerId)) updatePointer(event);
+          if (pointer.current === event.pointerId) updatePointer(event);
         }}
         onPointerUp={release}
         onPointerCancel={release}
       >
-        <span class="stick__ring" aria-hidden="true" />
-        <span class="stick__knob" aria-hidden="true" style={{ transform: `translate(${vector.x * 36}px, ${vector.y * 36}px)` }} />
+        <span class="stick__ring" aria-hidden="true">
+          <span class="stick__knob" style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
+        </span>
       </div>
       <div class="moves">
         <div class="moves-side">
@@ -287,6 +352,7 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
               if (event.detail === 0 && distracts > 0) send({ t: "distract" });
             }}
           >
+            <Icon name="burst" size={20} />
             <span>{t("distract")}</span>
             <b class="move-count tabular" aria-hidden="true">
               {distracts}
@@ -305,12 +371,14 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
               if (event.detail === 0 && blendReady) send({ t: "blend" });
             }}
           >
-            {t(blendReady ? "blend" : "wait")}
+            {cooling(props.me.blendReadyAt)}
+            <Icon name="eye" size={22} />
+            <span>{t("blend")}</span>
           </button>
         </div>
         <button
           type="button"
-          class={`move-btn move-punch${punchReady ? "" : " is-waiting"}${cue}`}
+          class={`move-btn move-punch${punchReady ? "" : " is-waiting"}${cue}${punchReady && props.reach && !cue ? " is-reach" : ""}`}
           aria-disabled={!punchReady}
           aria-label={t(trickster ? "feint" : "punch")}
           onPointerDown={(event) => {
@@ -323,7 +391,9 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
             if (event.detail === 0 && punchReady) send({ t: "punch" });
           }}
         >
-          {t(punchReady ? (trickster ? "feint" : "punch") : "wait")}
+          {cooling(props.me.punchReadyAt)}
+          <Icon name="fist" size={34} />
+          <span>{t(trickster ? "feint" : "punch")}</span>
         </button>
       </div>
     </div>

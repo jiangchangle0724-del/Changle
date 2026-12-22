@@ -286,6 +286,8 @@ export type SongReq = {
   auto?: true;
   /** 唱歌模式: a song sung, as it ended: the table's cheers for it (for the night's poster) */
   cheers?: number;
+  /** the phone's own mark on what it asked for (Dec 21): how it knows the song on the 歌单 is that tap's */
+  key?: string;
   /** 导入歌单 from another app (网易云 `ne`, QQ 音乐 `qq`, Spotify `sp`): a song named in its playlist,
    *  its name and singer the app's (word-filtered, for the whole table); `find`, its video still to be
    *  found on YouTube, which the speaker does once it's up next (one search a song that plays; none
@@ -378,6 +380,8 @@ export type DeckState = {
     sing?: true;
     cheers?: number;
     full?: true;
+    /** (Dec 21) how long it is, in seconds, once the big screen's player knows */
+    len?: number;
   } | null;
   /** 唱歌模式: the last song sung, as it ended (who sang it, the cheers): the big screen's 唱完了 */
   sung: { id: string; by: string; n: number; at: number } | null;
@@ -499,12 +503,12 @@ export const DECK = {
   /** songs asked for by name (the night's 歌单, Steve on Nov 2: "很多人点歌要把它们放到一个
    *  playlist"): `reqMax` waiting for the whole table, `reqEach` each (waiting or up next; Steve
    *  on Nov 12: "一个人一次性可以至少点24首歌", it was 3), a phone's taken one per `reqGapMs` (a
-   *  second: a long list asked for in a row). Up next: if the table hasn't dropped into it
+   *  second till Dec 21; songs are one tap now, and people tap a few in a row). Up next: if the table hasn't dropped into it
    *  `reqWaitMs` after it's ready, the DJ starts the countdown itself (and drops it if nobody
    *  presses); its remix is named on the screens for `reqPlayMs` after its drop */
   reqMax: 100,
   reqEach: 30,
-  reqGapMs: 1000,
+  reqGapMs: 300,
   reqWaitMs: 40_000,
   /** 导入歌单 from another app: how long a song up next waits for the speaker to find its video on
    *  YouTube before it plays as the DJ's remix (found: it starts as any other) */
@@ -568,7 +572,7 @@ export type DjCommand =
   /** ask for a song by name (the deck): `song`, the song list's id when they picked it there;
    *  `yt`, its video on YouTube (a pasted link or a search): [video id, title, channel];
    *  on a night of the host's songs, `local`: one of them. `to`, `note`, `bday`: 点给谁 (SongReq) */
-  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean; sing?: boolean; auto?: boolean }
+  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean; sing?: boolean; auto?: boolean; key?: string }
   /** the host: 歌单空了自动续歌 on or off */
   | { x: "autonext"; on: boolean }
   /** 导入歌单: a YouTube playlist's songs at once, each [video id, title, channel]; or another app's
@@ -589,6 +593,18 @@ export type DjCommand =
   | { x: "songskip" }
   /** the player's 快退 and 快进 30 秒: the song playing whole jumps `by` seconds (-30 or 30; at most DECK.seekMaxS) */
   | { x: "seek"; by: number }
+  /** (Dec 21) the same bar dragged: to `to` seconds into the song */
+  | { x: "seek"; to: number }
+  /** (Dec 21) after it was asked for: its own player says who it's for, a line, 🎂, or that they'll sing
+   *  it (`yt`: its karaoke video); what's left out stays as it was, "" takes a word off */
+  | { x: "dress"; id: string; to?: string; note?: string; bday?: boolean; sing?: boolean; yt?: [string, string, string] }
+  /** (Dec 21) the host: this waiting song plays next */
+  | { x: "bump"; id: string }
+  /** (Dec 21) a song played tonight, asked for again as this player's */
+  | { x: "redo"; id: string; key?: string }
+  /** (Dec 21) 甩表情: `n` faces of kind `k` (TOSS_FACES) flicked at the big screen, from `px` across it
+   *  (0 to 1), as hard as `v` (0 to 1) */
+  | { x: "toss"; k: number; n: number; px: number; v: number }
   /** take back a song asked for by name, waiting or up next (the host can take back anyone's) */
   | { x: "unreq"; id: string }
   /** DROP, pressed during the countdown; `c`: when, on this phone's estimate of the server's clock */
@@ -641,6 +657,8 @@ export type DjCommand =
   /** the speaker: how a song file sent from a player's phone went (`code`: SONG_SENT), for that phone (`by`), the file's number (`id`); one it had already: its id on the list (`local`) */
   | { x: "song"; by: string; id: number; code: number; local?: string }
   | { x: "songdone"; id: string }
+  /** (Dec 21) the speaker: how long the song playing whole is, in seconds (YouTube's player says) */
+  | { x: "len"; id: string; s: number }
   /** the speaker: the video of the song up next won't play here (YouTube's answer while getting it
    *  ready): it comes off that song, which plays as the DJ's remix alone */
   | { x: "nosong"; id: string }
@@ -730,6 +748,11 @@ export type RoomState = {
   /** 歌单空了自动续歌 (the host's switch, on unless they turn it off): the speaker picks a song when the
    *  歌单 runs out */
   autoNext: boolean;
+  /** 甩表情 and 全场沸腾 (shared/dj/boil.ts, Dec 21): when each phone last threw, the meter everyone's
+   *  throws fill, and the last time it was full (`n`: how many tonight) */
+  tossAt: Record<string, number>;
+  heat: { m: number; at: number };
+  boil: { at: number; n: number };
 };
 
 /**

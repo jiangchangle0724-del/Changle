@@ -29,7 +29,7 @@ const GEL = GAMES.find((g) => g.id === "dj")?.gel;
  * Under 点歌, 音效 (Steve on Nov 14): the phones' sound board, as the table's, playing here at once
  * (on the TV, or from the phone itself when it isn't shown on one).
  */
-export function SharedPhone({ v }: { v: DjView }) {
+export function SharedPhone({ v, shown = true }: { v: DjView; shown?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState<"songs" | "sounds" | null>(null);
@@ -52,7 +52,7 @@ export function SharedPhone({ v }: { v: DjView }) {
     <>
       {v.phase !== "end" && (
         <>
-          <div className="dj-share-col" style={{ ["--gel" as string]: GEL } as CSSProperties}>
+          <div className={`dj-share-col${shown || open ? "" : " is-away"}`} style={{ ["--gel" as string]: GEL } as CSSProperties}>
             <button type="button" className="dj-share-btn" onClick={() => setOpen("songs")} aria-haspopup="dialog">
               <ListMusic size={26} aria-hidden="true" />
               <span>{zh ? "点歌" : "Songs"}</span>

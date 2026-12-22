@@ -5,21 +5,21 @@ import type { RoomView, GameView } from "../../src/room/protocol";
 
 // protocol.ts: adding even one identifier could expose the shuffled crowd.
 const fields: Record<string, Set<string>> = Object.fromEntries(Object.entries({
-  view: "code table phase round you arenaVotes players screens speakers settings match knockout game result ended now",
-  you: "role host vote", arenaVotes: "plaza gallery metro market", settings: "penalties custom match",
-  players: "name online host inRound you score tagged total rank through out trickster",
+  view: "code table phase round you arenaVotes arenaVoters players screens speakers settings match knockout game result ended now",
+  you: "role host vote", arenaVotes: "plaza gallery metro market", arenaVoters: "plaza gallery metro market", settings: "penalties custom match",
+  players: "name seat online host inRound you score tagged total rank through out trickster",
   match: "index of", knockout: "stage stages through final path out done",
-  game: "phase arena drift endsAt remainingMs scoreToWin overtime thinning avatars events me moment glance lights",
+  game: "phase arena drift endsAt remainingMs readyMs scoreToWin overtime thinning avatars events me moment glance lights",
   drift: "x y", overtime: "sinceMs", glance: "x y endsInMs", lights: "box sinceMs",
   moment: "kind endsInMs crackers bike spot", crackers: "x y landsInMs bangsInMs",
   bike: "y dir sinceMs", spot: "dir y wave phase sinceMs",
   me: "trickster punchReadyAt blendReadyAt maxSpeed distracts switches canPull bites at tasting",
-  avatars: "x y f vx vy p me n w by o k", events: "id t stall byYou onYou name call ended whom who",
-  result: "round winner youWon penalty overtime tricksters awards mine match knockout",
-  penalty: "kind who times", tricksters: "name n you", awards: "name award you",
-  mine: "by got", by: "name n", got: "name n",
-  resultMatch: "index of next done winner youWon awards",
-  resultKnockout: "stage final through you next nextPlayers nextTricksters done champion awards"
+  avatars: "x y f vx vy p me n w s by bs o k", events: "id t stall byYou onYou name nameSeat call ended whom whomSeat who whoSeat",
+  result: "round winner winnerSeat youWon penalty overtime tricksters awards mine match knockout",
+  penalty: "kind who seats times", tricksters: "name seat n you", awards: "name seat award you",
+  mine: "by got", by: "name seat n", got: "name seat n",
+  resultMatch: "index of next done winner winnerSeat youWon awards",
+  resultKnockout: "stage final through you next nextPlayers nextTricksters done champion championSeat awards"
 }).map(([key, names]) => [key, new Set(names.split(" "))]));
 
 // A dropped field or NaN on the wire could freeze a phone's clock or crowd.
@@ -62,15 +62,20 @@ export function crowd(room: Room, view: RoomView, common: GameView, id: string, 
     assert(a.x >= min && a.x <= ARENA.width - min && a.y >= ARENA.marginY && a.y <= ARENA.height - ARENA.marginY);
     for (const k of publicKeys) assert.equal(a[k], common.avatars[i][k]);
     if (view.phase !== "playing") continue;
-    assert(!("n" in a || "w" in a || "k" in a));
+    assert(!("n" in a || "w" in a || "k" in a || "s" in a));
     assert.equal(a.me, body.ownerId === id ? 1 : undefined);
     const visible = hit && hit.index === i && body.ownerId === hit.actor && view.now < hit.at + TAGGER_SHOWN_MS;
     assert.equal(a.by, visible ? name(room, hit.actor) : undefined);
+    assert.equal(a.bs, visible ? seat(room, hit.actor) : undefined);
   }
 }
 
 function name(room: Room, id: string | null) {
   return room.st.members.find(m => m.id === id)?.name;
+}
+
+function seat(room: Room, id: string | null) {
+  return room.st.members.find(m => m.id === id)?.seat;
 }
 
 // Wrong recipients hear private cues or learn who threw a distraction.
@@ -93,6 +98,10 @@ export function events(room: Room, view: RoomView, id: string, floor: number) {
     assert.equal(item.name, personal ? name(room, onYou ? e.actor : e.target) : undefined);
     assert.equal(item.who, e.t === "tag" ? name(room, e.actor) : e.t === "fooled" ? name(room, e.target) : undefined);
     assert.equal(item.whom, e.t === "tag" ? name(room, e.target) : undefined);
+    // (a colour says who as plainly as a name: it comes with the name, or not at all)
+    assert.equal(item.nameSeat, personal ? seat(room, onYou ? e.actor : e.target) : undefined);
+    assert.equal(item.whoSeat, e.t === "tag" ? seat(room, e.actor) : e.t === "fooled" ? seat(room, e.target) : undefined);
+    assert.equal(item.whomSeat, e.t === "tag" ? seat(room, e.target) : undefined);
     assert.equal(item.call, e.t === "tag" ? e.call : undefined);
     assert.equal(item.ended, e.t === "tag" ? e.ended : undefined);
     assert.equal(item.stall, e.t === "bite" ? e.stall : undefined);

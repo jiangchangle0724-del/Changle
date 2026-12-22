@@ -15,7 +15,7 @@ test("both ways only lead to menu items, each group once, each item once per gro
     for (const g of groups) {
       assert.ok(g.leaves.length > 0, g.id);
       assert.equal(new Set(g.leaves.map((l) => l.id)).size, g.leaves.length, g.id);
-      assert.ok(g.text.zh && g.text.en && g.emoji, g.id);
+      assert.ok(g.text.zh && g.text.en && g.art, g.id);
       for (const l of g.leaves) {
         assert.ok(MENU.includes(l.id), `${g.id}: ${l.id}`);
         assert.ok(leafText(l).zh && leafText(l).en, `${g.id}: ${l.id}`);

@@ -115,7 +115,7 @@ async function warm(url: URL) {
       const { cover, logo } = page.shop.look;
       // (what the first screen shows is waited for when moving there; the goods' pictures only warmed)
       const first = [
-        ...(cover ? [preload(photoUrl(cover, false))] : shopWindow(page).shots.map((shot) => preload(photoUrl(shot, false)))),
+        ...(cover ? [preload(photoUrl(cover, "m"))] : shopWindow(page).shots.map((shot) => preload(photoUrl(shot, "m")))),
         ...(logo ? [preload(photoUrl(logo, true))] : []),
       ];
       for (const good of page.store?.goods.slice(0, 6) ?? []) if (good.photo) void preload(photoUrl(good.photo, true));
@@ -128,14 +128,14 @@ async function warm(url: URL) {
       const offer = getOffer.warm(id).then(page => {
         const cover = page.items.find(one => one.photo)?.photo ?? page.shop.look.cover;
         for (const item of page.items.slice(0, 6)) if (item.photo) void preload(photoUrl(item.photo, true));
-        if (!change && cover) return preload(photoUrl(cover, false));
+        if (!change && cover) return preload(photoUrl(cover, "m"));
       });
       return Promise.all([offer, change && order(change)]);
     }
     case "good": {
       const tile = document.querySelector<HTMLImageElement>(`a.good[href="${BASE}/t/${id}/${item}"] .good-pic img`);
       // (its frame shows the tile's own picture at once; the large one is only warmed)
-      if (tile) void preload(tile.src.replace(/\/s$/, ""));
+      if (tile) void preload(tile.src.replace(/\/[sm]$/, ""));
       const offer = getOffer.warm(id).then(page => {
         const photo = page.items.find(one => one.id === item)?.photo;
         if (photo) void preload(photoUrl(photo, false));

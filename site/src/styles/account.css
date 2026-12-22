@@ -45,44 +45,6 @@
   line-height: 1;
 }
 
-/* ---------- the way in, top right ---------- */
-.acct-btn {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  margin-left: 2px;
-  border-radius: var(--r-pill);
-  text-decoration: none;
-  transition: transform var(--dur-exit) var(--ease-out);
-  min-width: var(--tap);
-  min-height: var(--tap);
-}
-.acct-btn:active {
-  transform: scale(0.92);
-}
-.acct-signin {
-  color: var(--haze);
-  background: var(--dusk);
-  box-shadow: var(--shadow-flat);
-}
-.acct-signin:hover {
-  color: var(--moon);
-  box-shadow: var(--shadow-flat);
-}
-.acct-me .avatar {
-  box-shadow:
-    0 0 0 2px var(--night),
-    0 0 0 3.5px color-mix(in oklab, var(--av) 80%, transparent);
-}
-.acct-badge {
-  position: absolute;
-  top: -3px;
-  right: -5px;
-  box-shadow: 0 0 0 2.5px var(--night);
-}
-
 /* ---------- profile pages ---------- */
 .me-head {
   display: flex;
@@ -284,11 +246,8 @@ form.email-change .ui-otp + .field-label {
   flex: none;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--r-small);
-  background: var(--gel);
-  color: var(--night);
+  width: 52px;
+  margin: -8px 0 -8px -6px;
 }
 .fav-text {
   display: flex;
@@ -328,21 +287,82 @@ form.email-change .ui-otp + .field-label {
   color: color-mix(in oklab, var(--stop) 85%, var(--moon));
   text-decoration-color: color-mix(in oklab, var(--stop) 40%, transparent);
 }
+.me-title {
+  font: 900 var(--text-xl) / 1.15 var(--font-text);
+}
+/* signed out: 骰子团子 stands on the card and waves */
 .me-out {
-  flex: 1;
-  justify-content: center;
-  gap: 14px;
-  padding-bottom: 12vh;
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  margin-top: 104px;
+  padding: var(--space-12) var(--space-4) var(--space-4);
+  border-radius: var(--r-tile);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--gel-rose) 26%, var(--color-surface)), var(--color-surface) 70%);
+  box-shadow: var(--shadow-flat);
+  text-align: center;
+}
+.me-out .ui-art {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 82px);
+  width: 212px;
+  transform: translateX(-50%);
+}
+.me-out h2 {
+  font: 900 var(--text-xl) / 1.2 var(--font-text);
 }
 .me-out p {
-  max-width: 34ch;
+  margin-bottom: var(--space-3);
+  color: var(--color-text-2);
+  line-height: var(--leading);
+  text-wrap: pretty;
 }
-.me-out-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--moon);
+/* this phone's settings, membership, the tip jar: one list, one row each */
+.me-links {
+  margin-top: var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.me-links > * {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 68px;
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-text);
+  text-align: start;
+  text-decoration: none;
+}
+.me-links > * + * {
+  border-top: 1px solid var(--color-line-soft);
+}
+.me-link-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: var(--r-field);
+  background: var(--color-raised);
+}
+.me-link-text {
+  flex: 1;
+  min-width: 0;
+}
+.me-link-text strong,
+.me-link-text small {
+  display: block;
+  line-height: 1.35;
+}
+.me-link-text small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.me-links > * > :last-child {
+  flex: none;
+  color: var(--color-text-2);
 }
 .user-actions {
   display: flex;
@@ -385,8 +405,11 @@ form.email-change .ui-otp + .field-label {
   width: 44px;
   height: 44px;
   border-radius: var(--r-field);
-  background: color-mix(in oklab, var(--gel) 20%, transparent);
-  color: var(--gel);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--gel) 42%, var(--color-bg)), color-mix(in oklab, var(--gel) 16%, var(--color-sheet)));
+}
+.history-icon .ui-art {
+  width: 112%;
+  max-width: none;
 }
 .history-main {
   display: flex;

@@ -1,40 +1,14 @@
-import { Beer, Check, Copy } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Check, Copy } from "lucide-react";
+import { useState } from "react";
 import { Sheet } from "../components/Sheet";
 import { TIP_EMAIL } from "../config";
-import { EASE, play } from "../lib/motion";
 import { homeSfx as sfx } from "../lib/homeAudio";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
+import "./tip.css";
 
-/** The tip jar in the bottom corner of the home screen. */
-export function TipButton() {
-  const { ui } = useStore();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-  // it rises into the corner once the page has arrived
-  useLayoutEffect(() => {
-    play(ref.current, [{ transform: "translateY(30px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 600, delay: 1100, easing: EASE.settle, fill: "backwards" });
-  }, []);
-  return (
-    <>
-      <button
-        type="button"
-        ref={ref}
-        className="tip-btn"
-        onClick={() => {
-          sfx.clink();
-          setOpen(true);
-        }}
-      >
-        <Beer size={17} />
-        {ui("tip")}
-      </button>
-      <TipSheet open={open} onClose={() => setOpen(false)} />
-    </>
-  );
-}
-
-function TipSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** The tip jar: how to send one, from 我的 (account/MeLinks.tsx). */
+export function TipSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { ui } = useStore();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -59,7 +33,7 @@ function TipSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
     window.setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <Sheet open={open} onClose={onClose} title={ui("tipTitle")} gel="#ffb82e">
+    <Sheet open={open} onClose={onClose} title={ui("tipTitle")} gel="#ffb82e" art={<div className="tip-art" aria-hidden="true"><Art name="tip" set="hero" eager /></div>}>
       <div className="tip">
         <p className="tip-body">{ui("tipBody")}</p>
         {TIP_EMAIL ? (

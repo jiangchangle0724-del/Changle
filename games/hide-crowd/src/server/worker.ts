@@ -72,16 +72,18 @@ export default {
 
     if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
       const opening = (await req.json().catch(() => ({}))) as Opening & {
-        test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown };
+        test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown; readyMs?: unknown };
       };
       let test: TestSettings | undefined;
       if (env.ALLOW_TEST_SETTINGS === "1" && opening.test && typeof opening.test === "object") {
         const roundMs = Number(opening.test.roundMs);
         const overtimeMs = Number(opening.test.overtimeMs);
+        const readyMs = Number(opening.test.readyMs);
         const stall = opening.test.stall;
         test = {
           ...(roundMs >= 1_000 && roundMs <= 600_000 ? { roundMs } : {}),
           ...(overtimeMs >= 1_000 && overtimeMs <= 120_000 ? { overtimeMs } : {}),
+          ...(readyMs > 0 && readyMs <= 10_000 ? { readyMs } : {}),
           ...(opening.test.duel === true ? { duel: true } : {}),
           ...(opening.test.lights === true ? { lights: true } : {}),
           ...(typeof stall === "number" && Number.isInteger(stall) && stall >= 0 && stall < 4 ? { stall } : {})

@@ -3,7 +3,8 @@
 // Cloudflare is connected to the repo) builds the web pages into dist/client/eat and publishes it.
 // Secrets (Cloudflare dashboard → this Worker → Settings → Variables and Secrets, type "Secret"):
 //   GOOGLE_PLACES_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET
-// Without them it runs on made-up demo restaurants and nobody needs to log in.
+// (and ANTHROPIC_API_KEY for the one-line start). Without them it runs on made-up demo restaurants and
+// nobody needs to log in.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "suibian",
@@ -29,6 +30,17 @@
       { "name": "USERS", "class_name": "UserDO" },
       { "name": "PLACES", "class_name": "PlaceDO" }
     ]
+  },
+  // changle.ca's rooms server, Worker to Worker: whose site sign-in this is (src/server/who.ts), and
+  // the count of AI uses (docs/membership.md).
+  "services": [
+    { "binding": "SITE", "service": "changle-rooms" },
+    { "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }
+  ],
+  "vars": {
+    // Tables a day without signing in, on the whole site (src/server/guests.ts). Three a day keeps
+    // guests inside Google's free allowance by themselves; raising it can cost money: ask Steve.
+    "GUEST_TABLES_A_DAY": "3"
   },
   // SQLite-backed Durable Objects work on Cloudflare's free plan.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO", "UserDO", "PlaceDO"] }],

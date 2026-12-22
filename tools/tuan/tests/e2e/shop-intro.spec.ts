@@ -30,78 +30,67 @@ async function farm(request: APIRequestContext, more: { parts?: string[]; about?
   return { slug, name, gallery };
 }
 
-const row = (page: Page) => page.locator(".shop-head .shop-intro");
+const chips = (page: Page) => page.locator(".shop-head .shop-chips .shop-chip");
 
-// Steve, 2026-12-20, on a farm's page: 相册、营业时间、关于我们、联系付款 sat below every good.
+// Steve, 2026-12-20, on a farm's page: 相册、营业时间、关于我们、联系付款 sat below every good. Since T76 each is
+// a chip under the shop's name, so the goods start on the first screen too.
 test.describe("店铺介绍 on the first screen", () => {
-  test("the row says the hours, the start of about and shows two photos, above the goods and on the first screen", async ({ browser, request }) => {
+  test("a chip for each part it tells of itself, in one line above the goods, which start on the first screen", async ({ browser, request }) => {
     const { slug } = await farm(request);
     const page = await phone(browser, { viewport: { width: 390, height: 844 } });
     await page.goto(`/tuan/s/${slug}`);
-    const intro = row(page);
-    await expect(intro).toBeVisible();
-    await expect(intro.locator(".shop-intro-line")).toHaveText("周六 9am–12pm 农场门口");
-    await expect(intro.locator(".shop-intro-about")).toHaveText("兰里的小农场，散养鸡、自己种的菜和蜂蜜。");
-    await expect(intro.locator(".shop-intro-pic")).toHaveCount(2);
-    await expect(intro.locator(".shop-intro-more")).toHaveText("+1");
-    await expect(page.getByRole("button", { name: "店铺介绍：关于我们、3 张照片、营业时间、联系和付款" })).toBeVisible();
-    const box = (await intro.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(844);
-    const goods = (await page.locator(".shop-part").first().boundingBox())!;
-    expect(box.y).toBeLessThan(goods.y);
+    await expect(chips(page)).toHaveText(["相册", "营业时间", "关于我们", "联系和付款"]);
+    const line = (await page.locator(".shop-chips").boundingBox())!;
+    expect(line.height).toBeLessThanOrEqual(60);
+    const good = (await page.locator(".good-cell").first().boundingBox())!;
+    expect(line.y + line.height).toBeLessThan(good.y);
+    expect(good.y).toBeLessThan(844 - 100);
     // (the parts stay at the bottom too)
     await expect(page.locator(".shop-part .shop-part-title", { hasText: "关于我们" })).toHaveCount(1);
   });
 
-  test("the row opens the whole of it, in the shop's order; back closes it and puts focus back", async ({ browser, request }) => {
-    const { slug } = await farm(request);
+  test("a chip opens the whole of it, the part tapped first; back closes it and puts focus back", async ({ browser, request }) => {
+    const { slug, name } = await farm(request);
     const page = await phone(browser);
     await page.goto(`/tuan/s/${slug}`);
-    const open = page.locator(".shop-intro-open");
-    await open.click();
+    const hours = chips(page).filter({ hasText: "营业时间" });
+    await hours.click();
     const sheet = page.getByRole("dialog", { name: "店铺介绍" });
     await expect(sheet).toBeVisible();
-    await expect(sheet.locator(".fact h3")).toHaveText(["关于我们", "相册", "营业时间", "联系和付款"]);
+    await expect(sheet.locator(".fact h3")).toHaveText(["营业时间", "关于我们", "相册", "联系和付款"]);
     await expect(sheet.locator(".shop-gallery .shop-pic")).toHaveCount(3);
     await expect(sheet.getByText("Saturday 9am–12pm at the farm gate")).toBeVisible();
     await expect(sheet.getByText("pay@example.com")).toBeVisible();
     await page.goBack();
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(`/tuan/s/${slug}`);
-    await expect(open).toBeFocused();
+    await expect(hours).toBeFocused();
     // a photo in it opens over it; back goes to the sheet again
-    await open.click();
+    await chips(page).filter({ hasText: "相册" }).click();
+    await expect(sheet.locator(".fact h3").first()).toHaveText("相册");
     await sheet.locator(".shop-pic").nth(2).click();
-    await expect(page.getByRole("dialog", { name: /的照片 3$/ })).toBeVisible();
+    const photo = page.getByRole("dialog", { name: `${name} 的照片 3` });
+    await expect(photo).toBeVisible();
     await page.goBack();
-    await expect(page.getByRole("dialog", { name: /的照片 3$/ })).toBeHidden();
+    await expect(photo).toBeHidden();
     await expect(sheet).toBeVisible();
   });
 
-  test("a photo in the row opens itself at once, not the sheet", async ({ browser, request }) => {
-    const { slug, name } = await farm(request);
-    const page = await phone(browser);
-    await page.goto(`/tuan/s/${slug}`);
-    await row(page).locator(".shop-intro-pic").nth(1).click();
-    await expect(page.getByRole("dialog", { name: `${name} 的照片 2` })).toBeVisible();
-    await expect(page.getByRole("dialog", { name: "店铺介绍" })).toHaveCount(0);
-  });
-
-  test("no row for ways to reach and pay alone: they don't push the goods down", async ({ browser, request }) => {
+  test("ways to reach and pay alone are one chip", async ({ browser, request }) => {
     const { slug } = await shopOnly(request);
     await storeOf(request, slug);
     const page = await phone(browser);
     await page.goto(`/tuan/s/${slug}`);
     await expect(page.locator(".shop-part-title", { hasText: "联系和付款" })).toHaveCount(1);
-    await expect(row(page)).toHaveCount(0);
+    await expect(chips(page)).toHaveText(["联系和付款"]);
   });
 
-  test("no row when the shop puts what it tells of itself before its goods", async ({ browser, request }) => {
+  test("no chips when the shop puts what it tells of itself before its goods", async ({ browser, request }) => {
     const { slug } = await farm(request, { parts: ["about", "gallery", "hours", "contact", "goods", "buys"] });
     const page = await phone(browser);
     await page.goto(`/tuan/s/${slug}`);
     await expect(page.locator(".shop-part-title").first()).toHaveText("关于我们");
-    await expect(row(page)).toHaveCount(0);
+    await expect(chips(page)).toHaveCount(0);
   });
 
   test("in English it reads the English lines; at 320 px long words and lines stay inside", async ({ browser, request }) => {
@@ -109,22 +98,14 @@ test.describe("店铺介绍 on the first screen", () => {
     const { slug } = await farm(request, { about: `兰里的小农场。\n${long} ${long}`, hours: `周六 9am–12pm 农场门口，下雨改到谷仓里，带上自己的袋子\nSaturday 9am–12pm at the farm gate, in the barn when it rains, bring your own bags` });
     const page = await phone(browser, { viewport: { width: 320, height: 640 }, locale: "en-CA" });
     await page.addInitScript(() => localStorage.setItem("tuan.lang", "en"));
-    // (pictures that take a while: the row keeps its size while they come)
-    await page.route("**/tuan/img/**", async (route) => {
-      await new Promise((done) => setTimeout(done, 800));
-      await route.continue();
-    });
     await page.goto(`/tuan/s/${slug}`);
-    const intro = row(page);
-    await expect(intro.locator(".shop-intro-line")).toHaveText(/^Saturday 9am–12pm at the farm gate/);
-    await expect(page.getByRole("button", { name: "About this shop: About us, 3 photos, Hours, Contact and paying" })).toBeVisible();
-    const before = (await intro.boundingBox())!;
-    await expect(intro.locator(".shop-intro-pic img").first()).toHaveJSProperty("complete", true, { timeout: 10_000 });
-    const after = (await intro.boundingBox())!;
-    expect(after.height).toBe(before.height);
+    await expect(chips(page)).toHaveText(["Photos", "Hours", "About us", "Contact and paying"]);
     await fits(page, "店铺介绍 at 320 px");
-    await page.locator(".shop-intro-open").click();
-    await expect(page.getByRole("dialog", { name: "About this shop" })).toBeVisible();
+    await chips(page).filter({ hasText: "About us" }).click();
+    const sheet = page.getByRole("dialog", { name: "About this shop" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator(".fact h3").first()).toHaveText("About us");
+    await expect(sheet.getByText(/Saturday 9am–12pm at the farm gate/)).toBeVisible();
     await fits(page, "店铺介绍 sheet at 320 px");
   });
 });
