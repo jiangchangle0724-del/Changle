@@ -17,16 +17,9 @@
   --wood-dark: #1a1022;
 }
 
-/* gold dust on the back wall (a layer that slides, not a background that is drawn again every frame) */
+/* gold dust on the back wall */
 .tvx-room > .tvs-glitter {
   inset: 0 0 30% 0;
-  overflow: hidden;
-  opacity: 0.7;
-}
-.tvs-glitter::before {
-  content: "";
-  position: absolute;
-  inset: -300px 0 0;
   background-image:
     radial-gradient(2px 2px at 12% 18%, color-mix(in oklab, var(--gold) 80%, transparent), transparent),
     radial-gradient(1.5px 1.5px at 27% 42%, color-mix(in oklab, var(--gold-hi) 70%, transparent), transparent),
@@ -35,11 +28,12 @@
     radial-gradient(2px 2px at 78% 16%, color-mix(in oklab, var(--gold) 80%, transparent), transparent),
     radial-gradient(1.5px 1.5px at 90% 46%, color-mix(in oklab, var(--gold-hi) 60%, transparent), transparent);
   background-size: 420px 300px;
+  opacity: 0.7;
   animation: tvs-dust 18s linear infinite;
 }
 @keyframes tvs-dust {
   to {
-    transform: translateY(300px);
+    background-position: 0 300px;
   }
 }
 
@@ -214,10 +208,6 @@
   width: fit-content;
   height: var(--fig-h);
 }
-/* 骰子团子 wears the crown instead: it has no chest for a sash */
-.fig-guest ~ :is(.tvs-sash, .tvs-medal) {
-  display: none;
-}
 .tvs-sash {
   position: absolute;
   left: 20%;
@@ -377,13 +367,16 @@
   --fig-h: 206px;
 }
 .tvs-podium .tvx-place[data-rank="1"] .tvx-step {
-  height: 146px;
+  height: 120px;
 }
 .tvs-podium .tvx-place[data-rank="2"] .tvx-step {
-  height: 114px;
+  height: 88px;
 }
 .tvs-podium .tvx-place[data-rank="3"] .tvx-step {
-  height: 88px;
+  height: 64px;
+}
+.tvs-podium .tvx-step b {
+  font-size: 44px;
 }
 .tvs-honours {
   position: absolute;
@@ -458,7 +451,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tvs-glitter::before {
+  .tvx-room > .tvs-glitter {
     animation: none;
   }
 }

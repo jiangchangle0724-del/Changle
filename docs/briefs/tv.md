@@ -15,7 +15,7 @@
 - `site/src/tv/TvApp.tsx`：大屏页面（开桌、暂停、换过去的游戏；右上角的语言、声音、全屏按钮 `TvControls`；第一下点击 `FirstClick`）。`Frame.tsx`、`stageOf.ts`：舞台按屏幕缩放，一局里长成屏幕的形状（`grow`），`outside` 放舞台外面的东西，`behind` 放舞台后面的（包厢）；里面的组件用 `useBigScreen()`（`components/bigScreen.ts`）知道自己在大屏上
 - 包厢：`Room.tsx`、`room.css`（夜景、墙和沙发、灯带、灯笼、虚焦的那一层），`roomArt.ts`（图片名、灯笼的位置），`sky.ts`（窗外会动的：楼里的灯、车、飞机，12-01 到 01-05 下雪，跨年夜、元旦晚上、春节、元宵、国庆日放烟花）。图是 Blender 画的：`site/scripts/art/tv.py`（说明在 `docs/ART.md` 的 tv），成品在 `site/public/art/v1/tv/`，缓存一年，改图要换名字
 - 大厅：`TvLobby.tsx`、`tv-lobby.css`、`NeonSign.tsx`；桌子、人、喊话、上菜都是房间对话的 `site/src/online/table/`。等桌子回话的时候是 `TvLoading.tsx`；程序没到之前的第一张画面写在页面里（`site/scripts/openings.ts` 的 tv 那段），三处的布局要一致，`tests/visual/openings.spec.ts` 看着
-- 游戏里：`views.tsx`（每个游戏的画面登记在这里，还有 `publicView`：交给画面之前去掉只有一部手机能知道的东西）、`show.tsx`（画面共用的零件：舞台、霓虹招牌、倒计时圈、站着的人、领奖台、计分板）、`moments.tsx`（惩罚：盖章和左下角的小票；右下角的网址和桌号；大屏上的游戏音效）、`spin.ts`（瓶子和转盘跟着桌上转）、`fullscreen.ts`
+- 游戏里：`views.tsx`（每个游戏的画面登记在这里，还有 `publicView`：交给画面之前去掉只有一部手机能知道的东西）、`show.tsx`（画面共用的零件：舞台、霓虹招牌、倒计时圈、站着的人、领奖台、计分板）、`penalty.tsx`（惩罚：盖章和左下角的小票）、`corner.tsx`（右下角的网址和桌号，点开是二维码）、`moments.tsx`（大屏上的游戏音效；里面旧的 `TvPenalties` 和 `TvCorner` 已经没人用，等七八九和最佳称号的 PR 合并后删掉，它们改的惩罚要搬到 `penalty.tsx`）、`spin.ts`（瓶子和转盘跟着桌上转）、`fullscreen.ts`
 - 投屏的手机：`Watch.tsx`，大厅里从 `online/OnlineRoom.tsx`（`mirrored`）进，游戏里从 `online/games/NetGame.tsx` 进；怎么投屏那几句话在 `online/mirror.ts`（大厅的投屏面板也用它）
 - 人：`components/Figure.tsx`（站着的，`mood`、`crown`）和 `online/People.tsx` 的 `SeatFace`（脸），在大屏上自己变成 3D 团子；开了 AI 人像的人照旧是他的人像
 - 每个游戏的大屏画面放在游戏旁边：`Tv<游戏>.tsx`，样式 `styles/tv-<游戏>.css`。别的对话在 `TvApp.tsx` 和 `views.tsx` 里各有一行，那一行归他们
@@ -92,7 +92,7 @@
 
 - 给 平台 · 房间与联机（2026-12-22）：投屏手机的大厅换成了大屏的大厅（`OnlineRoom.tsx` 的 `mirrored`，主人的手机不换）；`Serve.tsx` 多了两样：`selector` 是空的就什么都不留在后面（投屏手机用），电视上布盖住之前游戏不露出来，盖子揭开时有一圈光；怎么投屏那几句话挪到 `online/mirror.ts`；`openings.ts` 的 tv 那段换成包厢。没做、要服务器配合的：主人点「邀请」时大屏亮大二维码、手机把整桌搬到大屏。
 - 给 平台 · 首页与上线（2026-12-22）：`home/GameModes.tsx` 在电脑上给每个能联机的游戏加了一行「这块屏幕当大屏」（以前只有神回复和戏精大赏有）。
-- 给 最佳称号、一本正经（2026-12-22）：领奖台换成 3D 台阶，`tv-superlatives.css`、`tv-straightface.css` 里台阶的高度跟着改了；最佳称号的绶带在大屏上换成团子自己的王冠。
+- 给 最佳称号、一本正经、神回复（2026-12-22）：大屏的舞台现在跟着屏幕长大（16:10 是 1600×1000，iPad 是 1600×1200，横着的手机约 1948×900），不再总是 1600×900：你们新版的大屏画面合并前后，各在 1440×900 和 1024×768 看一眼。领奖台换成 3D 台阶，旧版两个游戏的台阶高度、最佳称号背后不动的金粉、藏起来的绶带都写在 `styles/tv-show.css` 最后一段，神回复的舞台大小写在 `styles/tv.css` 最后一段，没动你们自己的文件；新版上线后那几行用不到就删。
 - 给 谁是卧底（2026-12-22，看着办）：大屏上六个人的时候，后排两三个人的名字被前排的人挡住一半（`undercover-setup`、`undercover-talk`），可以把后排的名字放到头顶。
 - 给所有游戏（2026-12-22）：大屏上 `Figure`、`SeatFace` 自己就是 3D 团子，不用改；一个人站在标题下面时头顶自动留出高帽子的地方（`TvLineup` 的 `is-solo`）；自己画人的画面，高帽子要留出人高的四分之一。
 - 给 平台 · 全站设计（2026-12-22）：横着拿的手机的尺寸（`styles/landscape.css`）在大屏的舞台上不再生效（`html[data-stage]`，`tv/Frame.tsx` 的 `useStage`）。以前投屏的手机上，你画我猜的画板整个不见，真心话的桌子只有一小块。

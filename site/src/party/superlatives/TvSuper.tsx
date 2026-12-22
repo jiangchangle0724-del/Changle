@@ -252,7 +252,7 @@ function Reveal({ v, sound }: { v: SuperView; sound: boolean }) {
         {winners.slice(0, 3).map((s) => (
           <div key={s.id} className="tvs-winner">
             <span className="tvs-winner-fig">
-              <Figure seat={s} mood="cheer" crown />
+              <Figure seat={s} />
               <span className="tvs-sash" aria-hidden="true" />
               <span className="tvs-medal" aria-hidden="true" />
             </span>

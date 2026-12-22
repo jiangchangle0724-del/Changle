@@ -184,6 +184,8 @@ export type RogueView = {
   order?: string[];
   /** whom the last deck landed on most: the crown is theirs for this one */
   kings?: string[];
+  /** 国王杯: how many kings have poured into the cup this deck, one that is up included (data/rogue13.ts `cupNow` says what that leaves in it) */
+  cup?: number;
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
   /** `opens`: when the number may be tapped */
