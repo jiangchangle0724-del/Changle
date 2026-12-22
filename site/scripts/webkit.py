@@ -16,8 +16,8 @@ or, for more than a look:
       p.tap(".pick-start"); p.type("#wish-text", "Charades")
       for i, picture in enumerate(p.film(2)): picture.save(f"/tmp/{i}.png")
 
-A script that opens changle.ca itself must not be counted as a visitor: AGENTS.md, "Checking the live site"
-(a WebDriver browser says so itself: navigator.webdriver, which our own counter looks at).
+For the site on this computer (npm run dev, or npm run preview): changle.ca itself meets a browser like this
+with Cloudflare's check for robots, and that is left alone.
 """
 import base64
 import glob
