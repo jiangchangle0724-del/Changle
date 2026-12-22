@@ -18,7 +18,7 @@ import { Sheet } from "../../ui/Sheet";
 import { Dock, HoldButton, NextButton, StageBill, StageCut, useActCue, useTalking, useTopOf, useTwistHold } from "./Act";
 import { BallotForm } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
-import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
 import { Casting, castingWait, useCasting } from "./Casting";
@@ -51,7 +51,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
     () =>
       v.cast.map((c) => {
         const s = seat(c.pid);
-        return { pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: s ?? { id: c.pid, name: nameOf(c.pid), on: false } };
+        return { pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: s ?? { id: c.pid, name: nameOf(c.pid), on: false }, ...dressIn(c) };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [v.cast, seats],
@@ -148,7 +148,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const startled = useStartle(v.phase === "act" ? v.twist : null);
   // 新手: this actor's lines, under the card (on stage, 跟读 puts them up one at a time)
   const myRole = v.cast.find((c) => c.pid === me);
-  const myScript = scriptFor(v, myRole?.role);
+  const myScript = scriptFor(v, me);
   const audience = players.filter((s) => !v.cast.some((c) => c.pid === s.id)).length;
   // the audience votes; with nobody watching, the actors do, on each other
   const voter = player && (v.peer ? acting : !acting);
@@ -223,7 +223,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
       see={v.classic ?? null}
       script={myScript}
       solo={!!v.options}
-      figure={<ActorFigure seat={mine ?? { id: me, name: nameOf(me), on: true }} role={v.mode === "pk" ? v.me.secret : myRole.role} palace={stageOf(v).kind === "palace"} />}
+      figure={<ActorFigure seat={mine ?? { id: me, name: nameOf(me), on: true }} role={v.mode === "pk" ? v.me.secret : (dressIn(myRole).dress ?? myRole.role)} palace={stageOf(v).kind === "palace"} />}
       onDone={look ? undefined : () => g("ready")}
       doneLabel={zh ? "看好了，准备上台" : "Got it. Ready"}
     />

@@ -25,7 +25,7 @@ import "./act.css";
 /** Someone's puppet, from the shoulders up, in a round window. */
 export function PuppetFace({ actor, dress, palace, size = 44, mood = "calm", talking = false }: { actor: Actor; dress?: T; palace?: boolean; size?: number; mood?: Mood; talking?: boolean }) {
   const color = colorOfSeat(actor.seat);
-  const look = lookFor(dress ?? actor.role, actor.seat.uid ?? actor.seat.id, color, palace);
+  const look = lookFor(dress ?? actor.dress ?? actor.role, actor.seat.uid ?? actor.seat.id, color, palace);
   return (
     <span className="dm-pface" style={{ ["--fig-h" as string]: `${Math.round(size * 1.62)}px`, ["--who" as string]: color, width: size, height: size } as CSSProperties} aria-hidden="true">
       <Puppet look={look} mood={mood} talking={talking} seed={actor.pid} />
