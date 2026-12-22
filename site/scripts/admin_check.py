@@ -186,9 +186,9 @@ def main():
         owner.wait_for_selector(".net-screen:not(.lobby-screen)", timeout=8000)
         owner.wait_for_timeout(500)
         owner.click(".topbar .topbar-side .icon-btn")
-        owner.wait_for_selector(".sheet :text('回大厅')", timeout=5000)
+        owner.wait_for_selector(".sheet :text('回到桌上')", timeout=5000)
         shot(owner, "host-back-sheet")
-        owner.click(".sheet button:has-text('回大厅')")
+        owner.click(".sheet button:has-text('回到桌上')")
         try:
             owner.wait_for_selector(".lobby", timeout=6000)
             player.wait_for_selector(".lobby", timeout=6000)

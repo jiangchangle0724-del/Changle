@@ -1,6 +1,6 @@
 import { BookOpenText, Check, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy, Tv, UserPlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { GAME_BY_ID, isNewGame, type GameId, type GameMeta } from "../games/registry";
+import { GAME_BY_ID, isNewGame, type GameId } from "../games/registry";
 import { mod } from "../home/round";
 import { haptic, sfx } from "../lib/sfx";
 import { track } from "../lib/track";
@@ -18,6 +18,7 @@ import { CallCard } from "./table/CallCard";
 import { Emotes } from "./table/Emotes";
 import { Guest } from "./table/Guest";
 import { STOOL_UNTIL } from "./table/layout";
+import { cameBack, keepTonight, nextDish, plain, servable, settled } from "./table/menu";
 import { NightSheet } from "./table/Night";
 import { RoundTable } from "./table/RoundTable";
 import { useLastLook } from "./table/Serve";
@@ -61,6 +62,9 @@ function LobbyTable() {
   const { crowd, say, wave } = useCrowd(seats, host, stool);
   const { table, games, front, place, at, game, still, setStill, own, setOwn, onFront } = useTurning(wave, loadScreen);
   const mine = seats.find((s) => s.id === me);
+  const played = room?.night?.games;
+  const had = useMemo(() => played?.map((x) => x.g) ?? [], [played]);
+  useEffect(() => void keepTonight(had), [had]);
   const dress = () => {
     write(globalThis.localStorage, DRESSED, "1");
     frame.openDress();
@@ -73,6 +77,7 @@ function LobbyTable() {
   const turned = (i: number, stopped: boolean, byHand: boolean) => {
     onFront(i, stopped);
     if (!byHand) return;
+    window.clearTimeout(serving.current);
     const id = games[i].id;
     if (!isHost) setOwn(id !== front);
     else if (stopped && id !== front) act({ a: "spin", scope: "lobby", index: indexOf(id), delta: 0, duration: 0.2 });
@@ -103,6 +108,21 @@ function LobbyTable() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHost]);
 
+  // 下一道: back from a game, the table turns itself to the next dish while everyone looks on (menu.ts); a hand on it first wins
+  const serving = useRef(0);
+  useEffect(() => {
+    const was = cameBack();
+    if (!was) return;
+    const next = was.to ?? (had[had.length - 1] === was.from ? nextDish(games, seats, had, was.from)?.id : undefined);
+    if (!isHost || !next || next === front) return void settled();
+    serving.current = window.setTimeout(() => {
+      settled();
+      bring(next);
+    }, SERVE_MS);
+    return () => window.clearTimeout(serving.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // the first time: yours is the one you can dress up
   useEffect(() => {
     if (!mine || read(globalThis.localStorage, DRESSED)) return;
@@ -127,17 +147,18 @@ function LobbyTable() {
 
   /** The host brings a game to the front for everyone. */
   function bring(id: GameId) {
+    window.clearTimeout(serving.current);
     table.current?.go(place(id));
     if (id !== front) act({ a: "spin", scope: "lobby", index: indexOf(id), delta: 0, duration: 0.2 });
   }
   const spin = () => {
-    // (never onto a game that needs its big screen first, like the DJ booth, or one with a stage of its
-    // own that everyone leaves the table for, like 一起跳: those are picked on purpose)
-    const ok = (g: GameMeta) => !g.hidden && !g.speaker && !g.stage && g.id !== game.id;
-    const enough = games.filter((g) => ok(g) && players.length >= ONLINE_MIN[g.id]);
-    // several wishes: it lands on one of them, the more often wished the likelier
+    window.clearTimeout(serving.current);
+    const others = games.filter((g) => g.id !== game.id);
+    const enough = others.filter((g) => servable(g, players.length));
+    // several wishes: it lands on one of them, the more often wished the likelier; else on something new tonight
     const wished = seats.flatMap((s) => enough.filter((g) => g.id === s.want));
-    const pool = new Set(wished).size > 1 ? wished : enough.length ? enough : games.filter(ok);
+    const fresh = enough.filter((g) => !had.includes(g.id));
+    const pool = new Set(wished).size > 1 ? wished : fresh.length ? fresh : enough.length ? enough : others.filter(plain);
     const g = pool[Math.floor(Math.random() * pool.length)];
     act({ a: "spin", scope: "lobby", index: indexOf(g.id), delta: 1, duration: SPIN_S });
     setStill(false);
@@ -150,9 +171,10 @@ function LobbyTable() {
     if (next) sfx.pop();
     else sfx.tap();
   };
+  const again = had.includes(game.id);
   const start = () => {
     act({ a: "start", game: game.id });
-    track("start", game.id, room.screens ? "tv" : "net");
+    track(again ? "again" : "start", game.id, room.screens ? "tv" : "net");
   };
   const poke = (s: SeatView) => {
     if (s.id === me) return dress();
@@ -236,6 +258,7 @@ function LobbyTable() {
             <span lang={zh ? "en" : "zh-CN"}>{zh ? game.name.en : game.name.zh}</span>
             <span className={need ? "is-off" : undefined}>{ui("playersCount", { n: people })}</span>
             <span>{zh ? `${game.minutes} 分钟` : `${game.minutes} min`}</span>
+            {again && <span>{zh ? "今晚玩过" : "Played tonight"}</span>}
           </p>
         </div>
       )}
@@ -280,7 +303,7 @@ function LobbyTable() {
             ) : (
               <button type="button" className="btn btn-primary btn-lg" onClick={start} disabled={!still}>
                 <Play size={19} aria-hidden="true" />
-                {zh ? "开始" : "Start"}
+                {again ? (zh ? "再来一局" : "Play again") : zh ? "开始" : "Start"}
               </button>
             )}
           </div>
@@ -367,5 +390,7 @@ function LobbyTable() {
 }
 
 const DRESSED = "changle.dressed";
+/** back at the table, this long before it turns to the next dish: everyone has seen where they are */
+const SERVE_MS = 1100;
 /** the host's 随便转: the table's own long turn (home/Table.tsx, WINDUP + WHIRL) */
 const SPIN_S = 3.24;

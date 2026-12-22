@@ -101,6 +101,79 @@
   padding: 10px 16px calc(var(--safe-bottom) + 12px);
   background: linear-gradient(to top, var(--night) 0, var(--night) calc(100% - 10px), transparent);
 }
+/* a game's last screen, on the host's phone: the way to the next dish has a row of its own over them (table/NextDish.tsx) */
+.react-dock.has-next {
+  flex-wrap: wrap;
+}
+.next-dish {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 0 100%;
+  max-width: 420px;
+  min-height: var(--tap-crowded);
+  margin: 0 auto var(--space-1);
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  color: var(--color-text);
+  font: 700 var(--text-md) / 1.2 var(--font-text);
+  text-align: left;
+  box-shadow: var(--shadow-flat);
+}
+.next-dish .ui-art {
+  width: 52px;
+  height: auto;
+  margin: -10px 0 -4px;
+}
+.next-dish b {
+  flex: none;
+  font-weight: 800;
+}
+.next-dish span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-2);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-dish svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-2);
+}
+/* a phone on its side has the width: it stands at the end of the row */
+@media (orientation: landscape) and (max-height: 520px) {
+  .react-dock.has-next {
+    flex-wrap: nowrap;
+  }
+  .next-dish {
+    flex: 0 1 auto;
+    order: 1;
+    margin: 0;
+    min-height: 42px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .next-dish {
+    transition: transform var(--dur-exit) var(--ease-out);
+  }
+  .next-dish:active {
+    transform: scale(0.97);
+  }
+  .next-dish .ui-art {
+    animation: next-dish-in var(--dur-emphasis) var(--ease-pop) backwards;
+  }
+}
+@keyframes next-dish-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.6);
+  }
+}
 /* the screen runs on below: what slides under the bar fades out first, so you can tell (taps go through) */
 .react-dock::before {
   content: "";
