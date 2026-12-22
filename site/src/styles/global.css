@@ -723,6 +723,10 @@ p {
 .sheet:focus-visible {
   outline: none;
 }
+/* in hand (ui/sheetdrag) */
+.sheet.sheet-held {
+  will-change: transform;
+}
 .sheet-handle {
   width: 40px;
   height: 5px;

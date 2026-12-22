@@ -295,21 +295,56 @@
   font-weight: 800;
   line-height: 1.15;
   text-decoration: none;
+  white-space: nowrap;
 }
 .season-tag .ui-art {
   width: 38px;
   margin-block: calc(-1 * var(--space-1));
-}
-@media (max-width: 374px) {
-  .season-tag small {
-    display: none;
-  }
 }
 .season-tag small {
   display: block;
   color: var(--color-text-2);
   font-size: var(--text-xs);
   font-weight: 600;
+}
+/* on a narrow phone the days to go give way first, then the picture (after the rules they undo) */
+@media (max-width: 374px) {
+  .season-tag small {
+    display: none;
+  }
+}
+@media (max-width: 349px) {
+  .season-tag .ui-art {
+    display: none;
+  }
+  .season-tag {
+    padding-inline: var(--space-3);
+  }
+}
+
+/* a short phone (an iPhone SE, or any phone with the browser's bars and WeChat's on it): everything down to the
+   row of people still fits above the bar at the bottom. 344px is all that isn't the table, set closer */
+@media (orientation: portrait) and (max-height: 640px) {
+  .lazy-susan {
+    --u: min(100vw / 390, 560px / 390, max(0.5px, (100svh - 344px) / 338));
+  }
+  .home-head {
+    min-height: var(--tap);
+  }
+  .pick {
+    gap: 0;
+  }
+  .pick-go {
+    margin-top: var(--space-2);
+  }
+  .pick-start,
+  .pick-side,
+  .seats {
+    min-height: 52px;
+  }
+  .seats {
+    margin-top: var(--space-2);
+  }
 }
 
 /* a tablet: room for the whole rim (the empty corners of the tilted picture reach past the page) */
