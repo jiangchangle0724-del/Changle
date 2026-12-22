@@ -33,6 +33,7 @@ import {
   MomentBanner,
   OvertimeBanner,
   FooledBanner,
+  clockOf,
   named,
   useCallout,
   useDrill,
@@ -44,7 +45,7 @@ import {
 import { freshEvents } from "../fresh";
 import { useLanded } from "./useLanded";
 import { REPLAY_PACE, useHighlight, useReplay, type Clip, type Playing } from "./replay";
-import { openDemo } from "../practice";
+import { DEMO_ROUND_MS, openDemo } from "../practice";
 import { reducedNow } from "../prefs";
 import { installAudioUnlock, say, sfx, soundOn, unlockAudio } from "../sound";
 import type { NetStats } from "./Room";
@@ -110,6 +111,9 @@ function useDemo(): { view: RoomView; receivedAt: number } | null {
   return demo;
 }
 
+/** how much of the day is left as each place's title picture comes up: evening, its lamps coming on */
+const TITLE_FROM = 0.4;
+
 /** The demo's crowd, behind the lobby; and which of the steps it is showing, lit for a moment. */
 function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
   const game = props.demo.view.game;
@@ -127,11 +131,15 @@ function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
     moment: game.moment,
     glance: null,
     lights: game.lights ?? null,
+    // (a short round goes from the evening to the night)
+    clock: { leftMs: (game.remainingMs * MATCH_MS * TITLE_FROM) / DEMO_ROUND_MS },
     intro: false,
+    title: true,
     bigScreen: true
   } as const;
   return (
-    <div class="tv-arena is-demo" aria-hidden="true">
+    // (a new element for each place: it comes up out of the dark)
+    <div key={game.arena} class="tv-arena is-demo" aria-hidden="true">
       <Arena {...arenaProps} label="" youLabel="" fallback={<ArenaFallback {...arenaProps} />} />
     </div>
   );
@@ -342,10 +350,11 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
     moment: playing ? null : game.moment,
     glance: playing ? null : game.glance ?? null,
     lights: playing ? null : game.lights ?? null,
+    clock: clockOf(view, game),
     intro,
     replay: playing ? { focus: playing.clip.focus, angle: playing.clip.angle, pace: REPLAY_PACE, hit: playing.hit, tag: !playing.clip.fooled, names: replayNames(playing) } : null,
     // (the results stand on the right: whoever won dances on, on the left)
-    aside: over && !stamping ? { x: -0.5, y: -0.16 } : null,
+    aside: over && !stamping ? { x: -0.5, y: -0.34 } : null,
     bigScreen: true,
     net
   } as const;

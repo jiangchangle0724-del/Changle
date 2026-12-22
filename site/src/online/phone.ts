@@ -36,6 +36,27 @@ export function phoneId(): string {
   return memoryPid;
 }
 
+const KEY = "lazysusan.key";
+let memoryKey: string | null = null;
+/**
+ * This phone's key to the seats it sits in. The id above is no secret: a table sends everyone the
+ * ids of everyone at it. The key goes to the rooms server only (the hello, socket.ts), so nobody
+ * else can come back as this phone.
+ */
+export function phoneKey(): string {
+  const saved = read(globalThis.localStorage, KEY);
+  if (saved && /^[A-Za-z0-9_-]{16,64}$/.test(saved)) return saved;
+  if (!memoryKey) {
+    try {
+      memoryKey = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    } catch {
+      return ""; // (no way to make a key nobody can guess: the table takes the phone at its word, as before)
+    }
+  }
+  write(globalThis.localStorage, KEY, memoryKey);
+  return memoryKey;
+}
+
 const LAST = "lazysusan.lastRoom";
 /** The table this phone sat at last and never left on purpose, for as long as an evening lasts. */
 const EVENING_MS = 5 * 3600_000;

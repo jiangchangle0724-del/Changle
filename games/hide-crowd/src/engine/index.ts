@@ -219,7 +219,7 @@ export const DECOY_MS = PUNCH_WINDUP_MS + 220 + 420;
 export const GLANCE_MS = 1_500;
 /**
  * The transit hall's light switches (after the Steam game's light switches): one on each route sign
- * just off the floor's sides (the dressing's totems, scene x ±8.9, z -1.1, at SCENE_PER_WORLD 0.175).
+ * just off the floor's sides (the set's signs, scene x ±8.9, z -1.1, at SCENE_PER_WORLD 0.175).
  * A player standing by one can pull it, twice a round: the hall's lights go out for everyone, as when
  * they go by themselves, and every screen sees which switch went. Passers-by stop by the signs too.
  */

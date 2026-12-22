@@ -5,9 +5,9 @@ import { t, type Key } from "../i18n";
 import { TopBar } from "./chrome";
 
 const ITEMS: { title: Key; body: Key; files: string[]; ai?: boolean }[] = [
-  { title: "creditsBackdrops", body: "creditsBackdropsBody", files: ["thumb-*.webp"], ai: true },
+  { title: "creditsBackdrops", body: "creditsBackdropsBody", files: ["thumb-*.webp"] },
   { title: "creditsPeople", body: "creditsPeopleBody", files: ["crowd-toys.glb", "crowd-clips.bin", "crowd-prints.webp"] },
-  { title: "creditsSets", body: "creditsSetsBody", files: ["seawall-dressing.glb", "transit-dressing.glb", "courtyard-dressing.glb", "market-dressing.glb"] },
+  { title: "creditsSets", body: "creditsSetsBody", files: ["seawall.glb.gz", "transit.glb.gz", "courtyard.glb.gz", "market.glb.gz", "*-floor.webp"] },
   { title: "creditsVoice", body: "creditsVoiceBody", files: ["voice/*.mp3"], ai: true },
   { title: "creditsFonts", body: "creditsFontsBody", files: ["fonts/unbounded.woff2", "fonts/figtree.woff2"] },
   { title: "creditsCode", body: "creditsCodeBody", files: [] }

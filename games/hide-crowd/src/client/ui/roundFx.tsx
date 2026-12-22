@@ -470,6 +470,12 @@ export function named(avatars: AvatarView[]): AvatarView[] {
   return avatars.map((avatar) => (avatar.k && avatar.n !== undefined ? { ...avatar, n: t("tricksterName", { name: avatar.n }) } : avatar));
 }
 
+/** The round's clock as the arena's light reads it (daylight.ts): a match's last place and a knockout's final start late in the day. */
+export function clockOf(view: RoomView, game: GameView): { leftMs: number; last: boolean; overtime: boolean } {
+  const { match, knockout } = view;
+  return { leftMs: game.remainingMs, last: !!knockout?.final || (!!match && match.of > 1 && match.index >= match.of), overtime: !!game.overtime };
+}
+
 /**
  * Overtime, as it starts: a banner in the middle (加时赛！ and why) for a few seconds on every screen,
  * and the announcer's "Overtime!" on the big screen and the phones of those still playing.
