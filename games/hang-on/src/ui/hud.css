@@ -44,6 +44,9 @@
 @container frame (max-width: 700px) {
   .hud3:not(.tv) .trail { width: 22cqw; margin-inline: 4px 14px; }
 }
+@container frame (max-width: 620px) {
+  .hud3:not(.tv) .trail { width: 15cqw; }
+}
 @media (prefers-reduced-motion: reduce) {
   .trail .done, .trail .head, .trail .cp { transition: none; }
   .hud3 .env .pop { animation: none; }
@@ -64,6 +67,7 @@
   gap: 4px;
   padding-bottom: 7cqh;
   pointer-events: none;
+  transition: opacity 0.2s;
   background: radial-gradient(60cqw 60cqh at 50% 48%, rgba(24, 14, 38, 0.6), transparent 72%);
   color: var(--paper);
   font-family: var(--fd);

@@ -16,6 +16,7 @@ import { EMOTE_SHOW_S, emoteWords, FART_REACH, FART_STINK_S } from '../emotes';
 import { tr } from '../i18n';
 import { CONFETTI, glow, hex, loadPaint, OUTLINE, PALETTES, picTexture, propFill, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
 import { Backdrop } from './backdrop';
+import { holding, lineUp, type WinPose } from './cheer';
 import { Darkness } from './dark';
 import { Depth } from './depth';
 import { Dumpling, STINK } from './dumpling';
@@ -101,6 +102,8 @@ export class Stage {
    * 不在大厅是 null。
    */
   home: { left: number; top: number; width: number; height: number } | null = null;
+  /** 结算（3.0）：到顶的几个人就站在画面的这一块里接着蹦（src/ui/results.ts 量的）。不在结算、没地方放是 null。 */
+  podium: Stage['home'] = null;
   /** 主机按它缩放物理时间：摔死后慢 0.3 秒。 */
   timeScale = 1;
   readonly reduced: boolean;
@@ -728,6 +731,10 @@ export class Stage {
       return;
     }
     this.atHome = false;
+    if (this.podium) {
+      this.podiumCamera(sim, dt, phonePlayer);
+      return;
+    }
     // 手机房主排在手柄后面；收到快照的手机由 PhoneView 明确传自己的座位。
     // compact 单独不启用避让（电视局和回放的镜头照旧）。
     const hostPhone = this.compact && document.body.classList.contains('phone');
@@ -882,6 +889,34 @@ export class Stage {
     cam.trauma = Math.max(0, cam.trauma - dt * TRAUMA_DECAY);
   }
 
+  /** 结算：赢的几个人（没人赢就是还活着的）站进 podium 那一块，脚下留一条台子。离得太远的不管，只看最热闹的那一堆。 */
+  private podiumCamera(sim: SimView, dt: number, me = -1): void {
+    const { cam } = this;
+    const box = this.podium!;
+    this.introT = 0;
+    this.meNow = -1;
+    const up = sim.players.filter((p) => !p.dead);
+    const happy = up.filter((p) => p.face === 'win');
+    const all = happy.length ? happy : up.length ? up : sim.players;
+    if (!all.length) return;
+    const near = (a: Pt): typeof all => all.filter((p) => Math.abs(p.body.x - a.x) < 330 && Math.abs(p.body.y - a.y) < 220);
+    const mine = all.find((p) => p.id === me);
+    const who = (mine ? [mine] : all).map((p) => near(p.body)).reduce((a, b) => (b.length > a.length ? b : a));
+    const xs = who.map((p) => this.row?.get(sim.players.indexOf(p))?.x ?? p.body.x);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const foot = Math.max(...who.map((p) => this.groundBelow(sim, p.body.x, p.body.y + CFG.bodyR - 6) ?? p.body.y + CFG.bodyR));
+    // 举起来的手加上跳的，脚上面要 160 高
+    const z = Math.max(0.5, Math.min(2.1, box.width / (x1 - x0 + 190), (box.height * 0.88) / 160));
+    const tx = (x0 + x1) / 2 + (this.W / 2 - (box.left + box.width / 2)) / z;
+    const ty = foot + (this.H / 2 - (box.top + box.height * 0.88)) / z;
+    const f = this.reduced ? 1 : Math.min(1, dt * 4);
+    cam.z += (z - cam.z) * f;
+    cam.x += (tx - cam.x) * f;
+    cam.y += (ty - cam.y) * f;
+    cam.trauma = 0;
+  }
+
   toScreen(p: Pt): Pt {
     const { cam } = this;
     return { x: (p.x - cam.x) * cam.z + this.W / 2, y: (p.y - cam.y) * cam.z + this.H / 2 };
@@ -938,7 +973,13 @@ export class Stage {
     this.drawEdges(sim);
     // 结束时只有赢的（笑着的）一起跳；坐不住时手抓久了要抖
     const slips = sim.rules?.mode === 'last';
-    sim.players.forEach((p, i) => this.dumplings[i]?.update(p, dt, sim.won && p.face === 'win', this.t, slips, moodOf(sim.level, sim.time, sim.tideY, p.body, p.dead)));
+    if (!sim.won) this.row = null;
+    // （手机上笑脸可能比「赢了」晚一张快照到：人数变了就重排）
+    else if (this.row?.size !== sim.players.filter((p) => p.face === 'win' && !p.dead).length) this.row = this.winners(sim);
+    const row = this.row;
+    sim.players.forEach((p, i) => {
+      this.dumplings[i]?.update(p, dt, row?.get(i) ?? null, this.t, slips, moodOf(sim.level, sim.time, sim.tideY, p.body, p.dead));
+    });
     if (sim.sneezes?.length) drawSneezeMeters(this.holdG, sim, this.reduced);
     this.abyssBody.y = (sim.tideY ?? sim.level.deathY) - sim.level.deathY;
     this.drawAbyss(sim, dt);
@@ -955,6 +996,18 @@ export class Stage {
     }
   }
 
+  /** 赢了的几个人站哪儿、脚下的台子多高、手里拿没拿东西。物理在赢的那一下就停了，算一次就够。 */
+  private row: Map<number, WinPose> | null = null;
+  private winners(sim: SimView): Map<number, WinPose> {
+    const who = sim.players.flatMap((p, i) => (p.face === 'win' && !p.dead ? [{ i, p, floor: this.groundBelow(sim, p.body.x, p.body.y + CFG.bodyR - 6), full: p.arms.map((a) => !!a.grip && holding(a.hand, sim.props)) }] : []));
+    // 站在同一块台子上、手里没拿东西的排成一排
+    const deck = who.find((w) => w.floor !== null && !w.full.some(Boolean))?.floor ?? null;
+    const line = deck === null ? [] : who.filter((w) => w.floor !== null && Math.abs(w.floor - deck) < 14 && !w.full.some(Boolean));
+    const xs = line.map((w) => w.p.body.x);
+    const at = xs.length && Math.max(...xs) - Math.min(...xs) < 420 ? lineUp(xs, (x) => [-18, 18].every((d) => Math.abs((this.groundBelow(sim, x + d, (deck as number) - 40) ?? Infinity) - (deck as number)) < 14)) : xs;
+    return new Map(who.map((w) => [w.i, { full: w.full, floor: w.floor, x: at[line.indexOf(w)] ?? w.p.body.x }]));
+  }
+
   /** 到顶那一刻的画面（晒图用，src/ui/share-card.ts），宽 : 高 = 1.6；下一局开局扔掉。 */
   photo: HTMLCanvasElement | null = null;
   private wonT = 0;
@@ -965,7 +1018,8 @@ export class Stage {
     const xs = ps.map((p) => p.body.x);
     const ys = ps.map((p) => p.body.y);
     const at = ps.length ? this.toScreen({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }) : { x: this.W / 2, y: this.H / 2 };
-    const spread = ps.length ? Math.max(...xs) - Math.min(...xs) : 0;
+    const row = ps.map((p) => this.row?.get(sim.players.indexOf(p))?.x ?? p.body.x);
+    const spread = ps.length ? Math.max(...row) - Math.min(...row) : 0;
     // 大家占多宽就裁多宽，四周留一圈；不超出画面
     const w = Math.max(Math.min(this.W, 360), Math.min(this.W, this.H * 1.6, (spread + 560) * this.cam.z));
     const h = w / 1.6;
@@ -1439,9 +1493,10 @@ export class Stage {
    */
   private drawShadows(sim: SimView): void {
     const g = this.shadowsG.clear();
-    for (const p of sim.players) {
+    for (const [i, p] of sim.players.entries()) {
       if (p.dead) continue;
-      const b = p.body;
+      // 赢了的在跳：影子跟着画出来的身子，不跟停住的物理
+      const b = sim.won && p.face === 'win' ? (this.dumplings[i]?.at ?? p.body) : p.body;
       const foot = b.y + CFG.bodyR;
       const gy = this.groundBelow(sim, b.x, foot - 6);
       if (gy === null) continue;
