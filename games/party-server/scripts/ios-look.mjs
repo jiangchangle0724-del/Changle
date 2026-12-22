@@ -7,7 +7,9 @@
 // (ios-look-page.js, a scene a visit). It says when there's something to photograph by asking the
 // server for /party/mark/<name>, and this reads the server's log.
 //   LOOK=1 npx wrangler dev --var ALLOW_TEST_SETTINGS:1 --port 8787 > wrangler.log 2>&1 &
-//   node scripts/ios-look.mjs       pictures land in ios-look/ (on anything but a Mac: in Chromium, to try the scenes)
+//   node scripts/ios-look.mjs       pictures land in ios-look/
+// On anything but a Mac, Playwright's WebKit stands in for both (`npx playwright install webkit`): the
+// same engine as Safari's without the iPhone around it, in two minutes rather than an hour's wait.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -86,10 +88,10 @@ async function macSafari() {
   };
 }
 
-// ---------- anything else: Chromium stands in for both
-async function chromium() {
-  const { chromium: c, devices } = await import(process.env.PLAYWRIGHT ?? "playwright").then((m) => m.default ?? m);
-  const b = await c.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+// ---------- anything else: Playwright's WebKit stands in for both
+async function standIns() {
+  const { webkit, devices } = await import(process.env.PLAYWRIGHT ?? "playwright").then((m) => m.default ?? m);
+  const b = await webkit.launch();
   const mine = await (await b.newContext({ ...devices["iPhone 13"], locale: "en-CA" })).newPage();
   const big = await (await b.newContext({ viewport: { width: 1600, height: 900 }, locale: "zh-CN" })).newPage();
   return [
@@ -98,7 +100,7 @@ async function chromium() {
   ];
 }
 
-const [phone, tv] = process.platform === "darwin" ? [await simulator(), await macSafari()] : await chromium();
+const [phone, tv] = process.platform === "darwin" ? [await simulator(), await macSafari()] : await standIns();
 say("ready");
 
 // ---------- the marks in the server's log

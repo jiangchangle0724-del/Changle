@@ -121,8 +121,10 @@ export function SoloReady({ v, d }: P) {
         </div>
       )}
       {r.step === "wait" && (
-        <div class="solo-ready-mid">
-          <h1>{tr("歌马上就来……", "The song is on its way…")}</h1>
+        <div class="solo-ready-mid is-wait">
+          <img src={cover(r.id)} alt="" width="480" height="600" />
+          <h1>{title}</h1>
+          <p>{tr("歌马上就来，准备好……", "The song is on its way: get ready…")}</p>
         </div>
       )}
     </main>

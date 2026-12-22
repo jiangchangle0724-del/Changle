@@ -234,7 +234,8 @@ body.has-tube .tube-box {
 .how {
   position: absolute;
   left: var(--edge);
-  bottom: calc(120 * var(--u));
+  /* (over the line the song's name is on: in English the two are long) */
+  bottom: calc(190 * var(--u));
   display: grid;
   gap: calc(18 * var(--u));
   font-size: calc(34 * var(--u));
@@ -1252,6 +1253,12 @@ body.has-tube .veil {
   text-shadow: none;
   box-shadow: 0 0 calc(90 * var(--u)) rgba(255, 210, 74, 0.55);
   animation: ask 1.6s ease-in-out infinite alternate;
+}
+/* (in the lobby: clear of the ticket with the code, and of the song's name) */
+.is-lobby .ask {
+  right: calc(596 * var(--u));
+  bottom: calc(196 * var(--u));
+  max-width: calc(1180 * var(--u));
 }
 .ask b {
   font-size: calc(50 * var(--u));

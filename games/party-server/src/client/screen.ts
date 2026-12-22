@@ -220,8 +220,9 @@ function currentSong(): { show: Show; song: Song } | null {
 function songTick() {
   tube.tick();
   const cur = currentSong();
-  // (setting up on an iPhone or in Safari: a video to tap once, before any song is picked)
-  const setup = !SOLO && !cur && setupStep() === "video" && tapFirst();
+  // (setting up on an iPhone or in Safari: a video to tap once, before any song is picked. Only in the
+  // lobby: a practice dance has its own tune, and the results their own thing to show)
+  const setup = !SOLO && state?.phase === "lobby" && setupStep() === "video" && tapFirst();
   // (one phone by itself: the song's video is got ready while its player steps back)
   const soon = soloSong && (!cur || state?.phase === "results") ? songById(soloSong) : null;
   document.body.classList.toggle("has-tube", setup || !!cur || !!soon);
@@ -756,7 +757,7 @@ function hudView(now: number): HudView {
     code,
     url: roomUrl().replace(/^https?:\/\//, ""),
     qr: qrOf(),
-    setup: mood === "lobby" || mood === "results" || mood === "title" || mood === "connecting" ? setupStep() : synth.running ? "done" : "sound",
+    setup: mood === "lobby" || mood === "title" || mood === "connecting" ? setupStep() : synth.running ? "done" : "sound",
     players: lineUp().map(({ p: pl, team }) => ({ id: pl.id, name: pl.name, color: colorOf(pl.id), isHost: pl.isHost, adrift: adrift(pl.id), ...(people[pl.id]?.want ? { want: people[pl.id]!.want! } : {}), ...(team !== undefined ? { team } : {}) })),
     teams: teams ? teamWins : null,
     demo: shows ? { id: shows.id, title: songTitle(shows), artist: songArtist(shows) } : null,

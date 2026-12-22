@@ -405,7 +405,9 @@ simulator as the host's phone, then as one phone by itself, and photographs each
 filmed too). It needs a Mac: put the label `party-look` on a pull request and GitHub runs it
 (`.github/workflows/party-look.yml`); the pictures are the run's artifact. Nobody can tap a simulator
 from a script, so pages built with `LOOK=1` play themselves (`scripts/ios-look-page.js`: a scene a
-visit). On anything but a Mac it plays the same scenes in Chromium, to try them out.
+visit). On anything but a Mac the same scenes play in Playwright's WebKit (`npx playwright install
+webkit`), Safari's engine without the iPhone around it: two minutes, where the queue for GitHub's Macs can
+be an hour.
 
 The dancer's model is made by code: `art/` (Blender as a Python package: `pip install bpy numpy pillow scikit-image`,
 Python 3.11). `python art/pack.py` models, rigs, dresses and packs the whole of it into

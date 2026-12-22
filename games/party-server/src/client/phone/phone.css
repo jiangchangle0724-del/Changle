@@ -1018,8 +1018,8 @@ img {
   width: var(--size);
   height: calc(var(--size) * 1.3);
   margin-top: 4px;
-  overflow: hidden;
-  border-radius: 0 0 calc(var(--size) / 2) calc(var(--size) / 2);
+  /* (cut round along the bottom; open at the top, where a crown goes up with a hop) */
+  clip-path: inset(-40% 0 0 0 round 0 0 calc(var(--size) / 2) calc(var(--size) / 2));
 }
 .run-me::before {
   content: "";
@@ -1947,6 +1947,29 @@ html.is-solo {
 .stand-back {
   max-width: 100%;
   height: auto;
+}
+/* the next song, while its video comes: the coach in its costume, up and down with an unheard beat */
+.solo-ready-mid.is-wait {
+  align-content: end;
+  gap: 4px;
+  padding-bottom: 6vh;
+}
+.is-wait img {
+  width: auto;
+  height: min(46vh, 380px);
+  margin-bottom: -18px;
+  -webkit-mask-image: linear-gradient(#000 72%, transparent 98%);
+  mask-image: linear-gradient(#000 72%, transparent 98%);
+  transform-origin: 50% 100%;
+  animation: sway 560ms ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from {
+    transform: rotate(-2.4deg);
+  }
+  to {
+    transform: rotate(2.4deg) translateY(-8px);
+  }
 }
 .solo-look {
   position: relative;

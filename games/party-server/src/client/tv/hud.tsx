@@ -174,7 +174,8 @@ function Lobby({ v }: { v: HudView }) {
   return (
     <div class="lobby">
       <Brand />
-      {!some && (
+      {/* (not while it asks for a tap: that's the one thing to do) */}
+      {!some && v.setup !== "sound" && v.setup !== "video" && (
         <ol class="how">
           <li><b>1</b>{tr("手机扫码", "Scan with your phone")}</li>
           <li><b>2</b>{tr("手机像荧光棒一样握着", "Hold it like a glow stick")}</li>
