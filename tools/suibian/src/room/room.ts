@@ -193,6 +193,7 @@ export class Room {
     m.online -= 1;
     if (!m.online) m.leftAt = this.env.now();
     m.limits = E.cleanLimits(o.limits);
+    this.remember();
     this.toLobby();
     Object.assign(st, { center: o.center, range: E.usualRange(o.range, o.center), at: E.cleanAt(o.at, this.env.now()), occasion: E.isOccasion(o.occasion) ? o.occasion : "casual", lang: o.lang, words: o.words, direct: true });
     for (const c of o.bans) m.mood[c] = "ban";
@@ -336,8 +337,7 @@ export class Room {
           else this.search();
           break;
         }
-        const won = ph === "result" && this.st.result ? this.st.places.find((p) => p.id === this.st.result!.winner) : undefined;
-        if (won) this.st.last = { winner: won.id, name: won.name, raters: Object.keys(this.st.ratings) };
+        this.remember();
         this.toLobby({ keepMoods: ph === "lobby" });
         break;
       }
@@ -589,6 +589,12 @@ export class Room {
     Object.assign(this.st, { phase: "cards", phaseEnds: null, result: null, error: null, duel: null });
     for (const m of Object.values(this.st.members)) Object.assign(m, { ballot: { approve: [], veto: null }, ballotDone: false });
     this.bump();
+  }
+
+  /** A new meal at the same table: the one just decided can still be rated (the link is in the group chat already). */
+  private remember() {
+    const won = this.st.phase === "result" && this.st.result ? this.st.places.find((p) => p.id === this.st.result!.winner) : undefined;
+    if (won) this.st.last = { winner: won.id, name: won.name, raters: Object.keys(this.st.ratings) };
   }
 
   private toLobby(o: { keepMoods?: boolean } = {}) {

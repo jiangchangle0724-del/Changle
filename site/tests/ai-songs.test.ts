@@ -26,6 +26,7 @@ globalThis.fetch = async (input, init) => {
 };
 
 const { Hub } = await import("../worker/hub");
+const { listed } = await import("../worker/aiSongs");
 const db = new DatabaseSync(":memory:");
 let ready: Promise<unknown>;
 const ctx = {
@@ -110,3 +111,16 @@ respond = async () => pick({ songs: eight, spare, ...NAME, name_en: "Cry It Out 
 assert.deepEqual(await songs(), { songs: eight.map(row), name: { zh: "爸妈也会唱", en: "Cry It Out First, Then Dance All Night" }, say: null, left: 0 });
 assert.deepEqual(await songs(), { off: "limit" });
 console.log("ok   A name or a line that won't do is left off, a long English one cut between words; three free uses a day, shared with the other AI.");
+
+// a line that runs on stops after its last whole sentence
+respond = async () => pick({ songs: eight, spare, ...NAME, say_en: "Five gentlemen at the mahjong table, tonight we turn the volume up! Tiles down, voices up, let's make the neighbours jealous" });
+assert.deepEqual((await songs(undefined, "phone-3")).say, { zh: SAY.say_zh, en: "Five gentlemen at the mahjong table, tonight we turn the volume up!" });
+console.log("ok   A line too long ends with a whole sentence.");
+
+// each hour the songs stand in another order under their headings, each still by its own number
+const [one, two] = [listed(1), listed(2)].map((x) => x.split("\n"));
+assert.notDeepEqual(one, two);
+assert.deepEqual([...one].sort(), [...two].sort());
+assert.deepEqual(one.filter((l) => l.startsWith("## ")), two.filter((l) => l.startsWith("## ")));
+assert.equal(listed(1), one.join("\n"), "and the same within the hour");
+console.log("ok   Another order each hour, the same songs and numbers.");

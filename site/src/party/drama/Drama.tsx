@@ -32,7 +32,7 @@ import { CueButtons, CueCard } from "./CueCard";
 import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
-import { PhoneFinale } from "./ceremony";
+import { PhoneFinale, SkipCeremony } from "./ceremony";
 
 /** Scenes written on this phone and not played yet: kept, so leaving the game doesn't lose them. */
 const WAITING = "changle.drama.waiting";
@@ -241,6 +241,8 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // who acts next: the phone taps their names (nobody tapped: picked at random)
   const blocked = v.next ? !v.next.ok : false;
   const stampDue = useStampDue(v.stampAt, Date.now);
+  // the awards are on: how to skip them
+  const [gala, setGala] = useState<(() => void) | null>(null);
   const whosOn = <WhosOn v={v} ids={ids} nameOf={nameOf} face={face} onWant={(want, who) => act(host, "want", { who, want })} />;
 
   // a scene with lines has no clock to race: only its free minute
@@ -357,7 +359,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               first={c.first ?? null}
               see={v.classic ?? null}
               script={scriptFor(v, pid)}
-              figure={<ActorFigure seat={{ id: nameOf(pid), name: nameOf(pid), on: true }} role={v.mode === "pk" ? card.secret : (dressIn(c).dress ?? c.role)} palace={stageOf(v).kind === "palace"} />}
+              figure={<ActorFigure seat={{ id: nameOf(pid), name: nameOf(pid), on: true, c: Math.max(0, ids.indexOf(pid)) }} role={v.mode === "pk" ? card.secret : (dressIn(c).dress ?? c.role)} palace={stageOf(v).kind === "palace"} />}
               solo={!!v.options}
               // (the lines come up on this phone, on the table: these two are only for whoever is reading now)
               extras={scriptFor(v, pid) && v.scene ? [1, 2].map((k) => extraAt(game.view(pid), k, card.culprit)).filter((x): x is T => !!x) : undefined}
@@ -467,7 +469,9 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       </>
     );
   } else if (v.phase === "end") {
-    actions = (
+    actions = gala ? (
+      <SkipCeremony onSkip={gala} />
+    ) : (
       <>
         <button type="button" className="btn btn-lg btn-ghost" disabled={stampDue} onClick={settle(() => act(host, "setup"))}>
           {zh ? "换玩法" : "Change it"}
@@ -477,10 +481,9 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     );
     // the curtain call: the awards one by one on this phone, then the podium, the credits and the poster
     body = (
-      <>
-        <PhoneFinale v={v} ids={ids} nameOf={nameOf} face={face} sound={sound} hold={stampDue || (v.stampAt ?? 0) > Date.now() || !!penalty.call} />
+      <PhoneFinale v={v} ids={ids} nameOf={nameOf} face={face} sound={sound} hold={stampDue || (v.stampAt ?? 0) > Date.now() || !!penalty.call} onLive={(skip) => setGala(() => skip)}>
         {whosOn}
-      </>
+      </PhoneFinale>
     );
   }
 

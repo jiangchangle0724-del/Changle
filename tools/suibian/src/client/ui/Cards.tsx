@@ -6,21 +6,21 @@
 // What the table asked for is the list, closed places too, each saying when it opens; a switch takes
 // those away (Steve, 2026-12-21). Whatever else is around waits under it, folded up: someone who said
 // 川菜 doesn't want a Tim Hortons in the middle of it.
-import { ArrowDownWideNarrow, Ban, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Swords, TrendingUp, UserPlus } from "lucide-preact";
+import { ArrowDownWideNarrow, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Swords, TrendingUp, UserPlus } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RANGES, TOP_COUNT, reachOf, type RangeId } from "../../engine";
 import type { CardView, RoomView } from "../../room/protocol";
 import { Mascot } from "../art/mascot";
 import { dishName, getLang, hoodShort, t, tx } from "../i18n";
-import { buzz, fillFrom, flyTo, play, reduced } from "../motion";
+import { buzz, play, reduced } from "../motion";
 import { radarEdge } from "../radar";
 import { send } from "../store";
 import { whenLabel } from "../when";
 import { Btn, Dock, Faces, Segmented, atTable } from "./common";
 import { DietSheet, dietWords } from "./DietCard";
 import { InviteSheet, leads, useDiet } from "./Lobby";
-import { PlaceCard, Rank } from "./PlaceCard";
+import { PlaceCard, Rank, type Vote } from "./PlaceCard";
 import { Radar } from "./Radar";
 import { RangePicker } from "./RangePicker";
 import { RankedList } from "./RankedList";
@@ -46,6 +46,9 @@ export function wanting(v: RoomView): string {
 /** Where it looked, in words: "列治文", "走路 10 分钟以内"; "in Richmond", "within a 10 min walk". */
 const lookedIn = (v: RoomView) => (v.range === "any" ? t("inCity") : v.range === "area" && v.area ? t("inArea", { area: hoodShort(v.area) }) : t("withinRange", { range: tx(RANGES[v.range]) }));
 
+/** A place is being looked at: its photos and reviews are wanted too. */
+const asked = (id: string) => void send({ t: "open", id });
+
 export function Cards({ v }: { v: RoomView }) {
   const [view, setView] = useState<View>("list");
   const [order, setOrder] = useState<"best" | "near">("best");
@@ -68,11 +71,16 @@ export function Cards({ v }: { v: RoomView }) {
     setVeto(x);
     push(a, x, false);
   };
-  const vote = (id: string, action: "approve" | "veto", toggle = false) => {
+  const now = useRef({ approve, veto, set });
+  now.current = { approve, veto, set };
+  /** The deck's answer stays when it's given twice; a card's button (`toggle`) takes it back. The same function every time, so a card isn't drawn again for it. */
+  const vote = useRef((id: string, action: "approve" | "veto", toggle: boolean) => {
+    const { approve, veto, set } = now.current;
     if (action === "veto" && veto !== null && veto !== id) return;
     const a = action === "veto" || (toggle && approve.includes(id)) ? approve.filter((x) => x !== id) : approve.includes(id) ? approve : [...approve, id];
     set(a, action === "veto" ? (toggle && veto === id ? null : id) : veto === id ? null : veto);
-  };
+  }).current;
+  const press = useRef<Vote>((id, action) => vote(id, action, true)).current;
 
   // The list: what they asked for; everything, when that's nothing (or none was found). The rest after it.
   const wanted = v.cards.filter((c) => c.wanted);
@@ -97,13 +105,10 @@ export function Cards({ v }: { v: RoomView }) {
     send({ t: "open", id });
     setOpen(id);
   };
-  const votes = (c: CardView) => <Votes id={c.place.id} approve={approve} veto={veto} vote={vote} />;
   const opened = v.cards.find((c) => c.place.id === open);
   const sheet = opened && (
     <Sheet title={opened.place.name} class="place-sheet" close={() => setOpen(null)}>
-      <PlaceCard c={opened} ranked open occasion={v.occasion} matched={v.match.includes(opened.place.id)} heat={heat(opened.place.id)} vetoed={veto === opened.place.id}>
-        {votes(opened)}
-      </PlaceCard>
+      <PlaceCard c={opened} ranked open occasion={v.occasion} matched={v.match.includes(opened.place.id)} heat={heat(opened.place.id)} onVote={press} yes={approve.includes(opened.place.id)} vetoed={veto === opened.place.id} spent={veto !== null} />
     </Sheet>
   );
 
@@ -170,10 +175,7 @@ export function Cards({ v }: { v: RoomView }) {
     setOthers(true);
     requestAnimationFrame(() => document.querySelector(".others")?.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }));
   };
-  const listed = {
-    matched: v.match, heat, occasion: v.occasion, veto, action: votes, order,
-    onOpen: (id: string) => send({ t: "open", id }),
-  };
+  const listed = { matched: v.match, heat, occasion: v.occasion, approve, veto, onVote: press, order, onOpen: asked };
   return (
     <>
       <section class="ask-row">
@@ -197,10 +199,10 @@ export function Cards({ v }: { v: RoomView }) {
           veto={veto}
           matched={v.match}
           heat={heat}
-          onApprove={(id) => vote(id, "approve")}
-          onVeto={(id) => vote(id, "veto")}
+          onApprove={(id) => vote(id, "approve", false)}
+          onVeto={(id) => vote(id, "veto", false)}
           onUndo={set}
-          onOpen={(id) => send({ t: "open", id })}
+          onOpen={asked}
           onList={() => setView("list")}
         />
       ) : view === "radar" ? (
@@ -245,44 +247,6 @@ export function Cards({ v }: { v: RoomView }) {
       {inviting && <InviteSheet code={v.code} close={() => setInviting(false)} />}
       {sheet}
     </>
-  );
-}
-
-/** A place's two answers, in words: 想去 fills up and its heart flies to 好了; 否决 is one a person. */
-function Votes({ id, approve, veto, vote }: { id: string; approve: string[]; veto: string | null; vote: (id: string, action: "approve" | "veto", toggle?: boolean) => void }) {
-  const yes = approve.includes(id);
-  const no = veto === id;
-  return (
-    <div class="votes">
-      <button
-        type="button"
-        class="vote approve press"
-        aria-pressed={yes}
-        onClick={(e) => {
-          if (!yes) {
-            fillFrom(e.currentTarget, e);
-            const heart = e.currentTarget.querySelector<SVGElement>("svg");
-            if (heart) flyTo(heart, document.querySelector<HTMLElement>(".dock .btn.primary"));
-            buzz(10);
-          }
-          vote(id, "approve", true);
-        }}
-      >
-        <span class="approve-fill" aria-hidden="true" /><Heart aria-hidden="true" /><span>{t("approve")}</span>
-      </button>
-      <button
-        type="button"
-        class="vote veto press"
-        aria-pressed={no}
-        disabled={veto !== null && !no}
-        onClick={() => {
-          if (!no) buzz([20, 40, 20]);
-          vote(id, "veto", true);
-        }}
-      >
-        <Ban aria-hidden="true" /><span>{t(no ? "vetoed" : "veto")}</span>
-      </button>
-    </div>
   );
 }
 

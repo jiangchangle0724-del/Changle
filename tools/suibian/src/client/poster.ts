@@ -5,7 +5,7 @@
 // comes through /api/photo, from this site, so the canvas can still be saved.
 import qrcode from "qrcode-generator";
 import type { ComponentChild } from "preact";
-import type { DishId } from "./art/dishes";
+import { dishUrl, type DishId } from "./art/dish";
 import { HEAD, MINE, seating } from "./seats";
 import { AVATAR_GELS } from "./ui/colors";
 
@@ -170,7 +170,7 @@ function loadImage(src: string, ms = 6000): Promise<HTMLImageElement | null> {
   });
 }
 
-/** One of the page's own drawings (a dish, 骰子团子) as a picture the canvas can take. */
+/** One of the page's own drawings (骰子团子) as a picture the canvas can take. */
 async function drawing(what: ComponentChild): Promise<HTMLImageElement | null> {
   const { render } = await import("preact");
   const box = document.createElement("div");
@@ -189,9 +189,8 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
   const k = tokens();
   await document.fonts?.ready;
   const { h } = await import("preact");
-  const { Dish } = await import("./art/dishes");
   const { Mascot } = await import("./art/mascot");
-  const [photo, dish, host] = await Promise.all([input.photo ? loadImage(input.photo) : null, drawing(h(Dish, { id: input.dish })), drawing(h(Mascot, { face: "yum", arms: false }))]);
+  const [photo, dish, host] = await Promise.all([input.photo ? loadImage(input.photo) : null, loadImage(dishUrl(input.dish, true)), drawing(h(Mascot, { face: "yum", arms: false }))]);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;

@@ -1,4 +1,4 @@
-// A group buy, or a shop (My.tsx: its cover across the top, its logo, its own colour), as a picture
+// A group buy, or a shop (ShopPoster.tsx: its cover across the top, its logo, its own colour), as a picture
 // to send on: what it is, when it closes (or the shop's line), a few of the goods, and a code to scan
 // (or, in WeChat, to press and hold) that opens it. Drawn on the merchant's phone, from the page's
 // own colours and fonts; nothing is sent anywhere. Only the merchant's pages load this.

@@ -1,0 +1,40 @@
+import { expect, it } from 'vitest';
+import { LEVELS, MULTI_LEVELS, TEAM_LEVELS } from '../levels';
+import { clearAbove, idleInput, standSpots } from './idle';
+
+it('大厅里站的地方：每一关、一到六个人，都在起点那块台子上，不在要命的东西上，也不叠在一起', () => {
+  let spread = 0;
+  for (const l of [...LEVELS, ...MULTI_LEVELS, ...TEAM_LEVELS]) {
+    for (let n = 1; n <= 6; n++) {
+      const spots = standSpots(l, n);
+      expect(spots, l.id).toHaveLength(n);
+      for (const p of spots) {
+        for (const h of l.hazards ?? []) expect(p.x > h.x - 24 && p.x < h.x + h.w + 24 && p.y > h.y - 40 && p.y < h.y + h.h, `${l.id} ${n}`).toBe(false);
+      }
+      if (n < 2) continue;
+      const gap = spots[1]!.x - spots[0]!.x;
+      expect(gap, `${l.id} ${n}`).toBeGreaterThanOrEqual(43.9);
+      if (gap > 60) {
+        spread++;
+        // 排开了的都站在台子上
+        for (const p of spots) expect(l.rects.some((r) => r.x <= p.x - 24 && r.x + r.w >= p.x + 24 && r.y >= p.y && r.y - p.y <= 120), `${l.id} ${n} ${p.x}`).toBe(true);
+      }
+    }
+  }
+  expect(spread).toBeGreaterThan(100);
+});
+
+it('自己动的时候推杆不超过一格，也从来不抓', () => {
+  for (let i = 0; i < 6; i++)
+    for (let t = 0; t < 60; t += 0.05) {
+      const v = idleInput(i, t);
+      expect(Math.hypot(v.ax, v.ay)).toBeLessThanOrEqual(1.0001);
+      expect(v.gl || v.gr).toBe(false);
+    }
+});
+
+it('头上有东西就不从上面掉下来', () => {
+  const l = { ...LEVELS[0]!, rects: [{ x: 0, y: 400, w: 900, h: 60 }, { x: 100, y: 180, w: 200, h: 40 }] };
+  expect(clearAbove(l, { x: 200, y: 370 })).toBe(false);
+  expect(clearAbove(l, { x: 600, y: 370 })).toBe(true);
+});

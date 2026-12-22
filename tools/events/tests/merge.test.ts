@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import alike from "./fixtures/published/2026-11-29-alike.json";
 import { mergeDuplicates } from "../src/merge";
-import { renderPage } from "../src/page";
+import { renderEventPage } from "../src/hub";
+import { slugOf } from "../src/share";
 import type { PublicEvent, Published } from "../src/types";
 
 const events = alike.events as PublicEvent[];
@@ -69,12 +70,13 @@ describe("one event listed by two sources", () => {
     expect(both.events).toHaveLength(3);
   });
 
-  it("the page says where else it's listed, with the links", () => {
+  it("the event's page says where else it's listed, with the links", () => {
     const pub: Published = { runId: "2026-11-29", generatedAt: "2026-11-29T13:40:00Z", from: "2026-11-29", to: "2026-12-12", count: out.length, events: out };
-    const zh = renderPage(pub, new URLSearchParams("day=2026-12-01"), "zh", Date.parse("2026-11-29T16:00:00Z"));
-    expect(zh).toContain('<span class="also">也在 <a href="https://www.showpass.com/olivia-rodrigo-rogers-arena-dec01-affp3/" target="_blank" rel="noopener noreferrer">Showpass</a></span>');
-    const en = renderPage(pub, new URLSearchParams("day=2026-12-01"), "en", Date.parse("2026-11-29T16:00:00Z"));
-    expect(en).toContain('<span class="also">Also on <a href="https://www.showpass.com/olivia-rodrigo-rogers-arena-dec01-affp3/"');
+    const slug = slugOf(named(out, "Olivia Rodrigo: The Unraveled Tour")[0].id);
+    const link = '<a href="https://www.showpass.com/olivia-rodrigo-rogers-arena-dec01-affp3/" target="_blank" rel="noopener noreferrer">Showpass</a>';
+    const now = Date.parse("2026-11-29T16:00:00Z");
+    expect(renderEventPage(pub, slug, "zh", now).html).toContain(`<p class="fine">来自 Ticketmaster，也在 ${link}。时间`);
+    expect(renderEventPage(pub, slug, "en", now).html).toContain(`<p class="fine">From Ticketmaster, also on ${link}. Check the organiser`);
   });
 });
 
