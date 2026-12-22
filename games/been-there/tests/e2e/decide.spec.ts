@@ -35,6 +35,8 @@ for (const [hold, device, viewport] of HOLDS)
     });
     await p.page.reload();
     await expect(p.page.locator(".inforce-chip")).toBeVisible({ timeout: 20_000 });
+    // (the page's first picture has gone: until then nothing under it takes a tap)
+    await expect(p.page.locator("#boot")).toHaveCount(0);
     const seen = new Map<string, number>();
     for (const end = Date.now() + 120_000; Date.now() < end && (seen.get("roll") ?? 0) + (seen.get("end") ?? 0) < 6; ) {
       const now = await p.page.evaluate(() => {

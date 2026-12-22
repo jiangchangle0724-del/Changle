@@ -140,6 +140,26 @@ def errors(pages):
     ok(not errs, f"no page errors {errs[:3]}")
 
 
+def tap_point(pg, target):
+    """Where a finger taps `target`: brought to the middle of the screen, clear of anything on top of it."""
+    target.evaluate("(el) => el.scrollIntoView({ block: 'center' })")
+    pg.wait_for_timeout(300)
+    box = target.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    clear = pg.evaluate("([x, y, el]) => { const h = document.elementFromPoint(x, y); return !!h && el.contains(h); }", [x, y, target.element_handle()])
+    ok(clear, f"(the finger can reach {(target.text_content() or '').strip()[:12]})")
+    return x, y
+
+
+def double_tap(pg, target, gap=220):
+    """Two quick taps where `target` is now: the second lands on whatever the first brought there."""
+    x, y = tap_point(pg, target)
+    pg.touchscreen.tap(x, y)
+    pg.wait_for_timeout(gap)
+    pg.touchscreen.tap(x, y)
+    return x, y
+
+
 # ------------------------------------------------------------------ superlatives
 
 def poster_check(pg, tag):
@@ -1139,12 +1159,18 @@ def poses(pg):
     return {p["id"]: p["pose"] for p in (pg.evaluate("() => (window.__limbo3d || {}).poses || []"))}
 
 
+def on_stage(pg, who):
+    """Where somebody's face is on the page, and the look on it."""
+    return pg.evaluate("(id) => { const r = document.querySelector('.lbs').getBoundingClientRect(); const p = window.__limbo3d.people.find((x) => x.id === id); return { x: r.left + p.px, y: r.top + p.py, face: p.face }; }", who)
+
+
 def limbo_poster(pg, tag):
     """The end as a picture to keep: drawn on this phone, the right shape, with a way to hand it over; and the stage is as it was after."""
     before = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
     pg.get_by_role("button", name="存海报").click()
     ok(until(lambda: pg.locator(".lb-poster img").is_visible(), 15000), f"{tag}: the poster is drawn")
     size = pg.evaluate("() => { const i = document.querySelector('.lb-poster img'); return [i.naturalWidth, i.naturalHeight, i.src.slice(0, 15), Math.round(i.src.length / 1400)]; }")
+    ok(pg.evaluate("() => window.__limbo3d.shot") == "top", f"{tag}: with the champion on the stage behind it")
     ok(size[:3] == [1080, 1440, "data:image/jpeg"] and 60 < size[3] < 900, f"{tag}: three by four, a JPEG of {size[3]} KB")
     ok(pg.locator(".ui-sheet:has(.lb-poster) button", has_text=re.compile("发给朋友|保存图片")).count() == 1, f"{tag}: a share or save button")
     shot(pg, f"lb-poster-{tag.replace(' ', '-')}")
@@ -1152,6 +1178,14 @@ def limbo_poster(pg, tag):
     ok(until(lambda: not pg.locator(".lb-poster img").is_visible(), 3000), f"{tag}: and away again")
     after = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
     ok(before == after, f"{tag}: the stage is its own size again {after}")
+
+
+def limbo_mode(pg, name):
+    """The way to play: one line over the button says what is on, and the others are in its sheet; one tap there and it's on."""
+    pg.locator(".lb-set").click()
+    ok(until(lambda: pg.locator(".lb-mode").first.is_visible() and pg.locator(".lb-mode[aria-pressed=true]").count() == 1, 3000), "the ways to play, the one that's on marked")
+    pg.locator(".lb-mode").filter(has_text=re.compile("^" + re.escape(name))).click()
+    ok(until(lambda: name in pg.locator(".lb-set").inner_text() and pg.locator("dialog[open] .lb-modes").count() == 0, 4000), f"[{name}] picked, and the sheet is gone")
 
 
 def their_turn(pg, name):
@@ -1181,6 +1215,17 @@ def t_limbo_single(browser):
     ok("胸口" in pg.locator(".lb-do").inner_text() and "20°" in pg.locator(".lb-ask").inner_text(), "and what to do")
     pg.wait_for_timeout(700)
     shot(pg, "lb-turn")
+    # while they wait: anybody on the stage can be poked, and the picture leans with the phone in the hand
+    mia = on_stage(pg, "p1")
+    pg.touchscreen.tap(mia["x"], mia["y"])
+    ok(until(lambda: on_stage(pg, "p1")["face"] == "joy", 1500), "Mia, watching, is poked: she jumps for it")
+    tilt_to(pg, 35, 0)
+    pg.wait_for_timeout(500)
+    straight = pg.evaluate("() => window.__limbo3d.yaw")
+    tilt_to(pg, 35, 20)
+    ok(until(lambda: pg.evaluate("() => window.__limbo3d.yaw") < straight - 4, 1500), "the phone's right side dips: the picture turns with it")
+    ok(until(lambda: abs(pg.evaluate("() => window.__limbo3d.yaw") - straight) < 2, 9000), "held like that a while, that's the way it's held: straight again")
+    tilt_to(pg, 0, 0)
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb-count")
     shot(pg, "lb-count")
@@ -1207,7 +1252,12 @@ def t_limbo_single(browser):
     ok("新纪录" in pg.locator(".lb-record").inner_text(), "the first game sets this phone's record")
     pg.wait_for_timeout(600)
     shot(pg, "lb-end")
+    stage = lambda: pg.evaluate("() => { const s = window.__limbo3d; const p = s.poses.find((x) => x.at === 'bar'); return [s.shot, p ? p.id : null, p ? p.lean || 0 : 0]; }")
+    ok(until(lambda: "回放" in said(pg) and "Steve" in said(pg), 9000), "left alone, it plays the best of the game again")
+    ok(until(lambda: stage()[:2] == ["lean", "p0"] and stage()[2] > 12, 6000), f"Steve leaning back as he did ({stage()})")
+    # (the poster is of the champion, whatever is playing when it's asked for)
     limbo_poster(pg, "one phone")
+    ok(until(lambda: "回放" in said(pg), 9000), "and it goes on once the poster is away")
     pg.get_by_role("button", name="再来一局").click()
     ok(until(lambda: "这部手机的纪录 20°" in said(pg), 3000), "which the start of the next game remembers")
     errors([pg])
@@ -1236,13 +1286,26 @@ def t_limbo_handsfree(browser):
     held(pg, 182, 90 - 25)
     ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "Steve leans back: through")
     held(pg, 182, 88)
-    ok(until(lambda: pg.locator(".lb-turn-name").count() == 1 and "Mia" in pg.locator(".lb-turn-name").inner_text(), 8000), "nobody presses anything: it's Mia's turn")
+    pg.wait_for_timeout(4400)
+    ok(pg.locator(".lb-verdict").count() == 1 and pg.locator(".lb-soon").count() == 0, "still on his chest, where he can't see it: how it went stays up")
+    held(pg, 2, 50)
+    ok(until(lambda: pg.locator(".lb-soon").count() == 1, 1500), "he takes it off to look: the button fills up to the next turn")
     pg.wait_for_timeout(1500)
-    ok(pg.locator(".lb-count").count() == 0, "still on Steve's chest: it waits")
+    ok(pg.locator(".lb-verdict").count() == 1, "with time to see it")
+    ok(until(lambda: pg.locator(".lb-turn-name").count() == 1 and "Mia" in pg.locator(".lb-turn-name").inner_text(), 3000), "nobody presses anything: it's Mia's turn")
     held(pg, 20, 55)
     pg.wait_for_timeout(700)
     held(pg, 205, 87)
     ok(until(lambda: pg.locator(".lb-count").count() == 1, 2500), "Mia reads it and puts it on hers: it counts her in")
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
+    held(pg, 205, 90 - 25)
+    ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "Mia's through too")
+    t0 = time.time()
+    held(pg, 205, 88)
+    ok(until(lambda: "38°" in said(pg) and "全过了，降两格" in said(pg), 12000, 60) and 6 < time.time() - t0 < 10.5, f"she keeps it on: after a while it goes on anyway ({time.time() - t0:.1f}s), and as they both made it, two notches down")
+    ok(their_turn(pg, "Steve"), "Steve's turn again")
+    pg.wait_for_timeout(1500)
+    ok(pg.locator(".lb-count").count() == 0, "still on Mia's chest: it waits")
     errors([pg])
     pg.context.close()
 
@@ -1407,7 +1470,7 @@ def t_limbo_blind_single(browser):
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
     limbo_up(pg)
     fake_sensor(pg)
-    pg.get_by_role("button", name="盲仰").click()
+    limbo_mode(pg, "盲仰")
     pg.get_by_role("button", name="放音乐，开始").click()
     ok(their_turn(pg, "Steve"), "Steve's turn")
     pg.get_by_role("button", name="准备好了").click()
@@ -1440,7 +1503,7 @@ def t_limbo_blind_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia"])
     everyone = [host] + guests
     start_game(host, everyone, "limbo")
-    host.get_by_role("button", name="盲仰").click()
+    limbo_mode(host, "盲仰")
     ok(until(lambda: view(guests[0])["mode"] == "blind"), "the host picks blind lean for everyone")
     for g in everyone:
         fake_sensor(g)
@@ -1539,8 +1602,7 @@ def solo_limbo(browser, tag, mode):
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
     limbo_up(pg)
     fake_sensor(pg)
-    pg.get_by_role("button", name=mode, exact=True).click()
-    ok(mode in pg.locator(".lb-modes [aria-pressed=true]").inner_text(), f"[{mode}] picked")
+    limbo_mode(pg, mode)
     pg.get_by_role("button", name="放音乐，开始").click()
     pg.wait_for_selector(".lb[data-phase=ready]", timeout=6000)
     return pg
@@ -1568,7 +1630,7 @@ def t_limbo_steady_single(browser):
     pg.get_by_role("button", name="准备好了").click()
     ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 9000), "Mia holds still: through")
     pg.get_by_role("button", name="这一杆结束").click()
-    ok(until(lambda: "稳住 2.5 秒" in said(pg), 4000), "both through, bar 2: a longer hold")
+    ok(until(lambda: "稳住 3 秒" in said(pg) and "降两格" in said(pg), 4000), "both through, two notches down: a longer hold")
     errors([pg])
     pg.context.close()
 
@@ -1599,15 +1661,16 @@ def t_limbo_moving_single(browser):
     pg.get_by_role("button", name="这一杆结束").click()
     pg.wait_for_timeout(600)
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".lb-ask").count() == 1 and "10° 到 30°" in pg.locator(".lb-ask").inner_text(), 4000), "bar 2 floats between 10 and 30 degrees")
+    ok(until(lambda: pg.locator(".lb-ask").count() == 1 and "18° 到 38°" in pg.locator(".lb-ask").inner_text(), 5000), "both kept up, two notches down: it floats between 18 and 38 degrees")
     pg.get_by_role("button", name="准备好了").click()
-    ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 16000) and "跟住了" in pg.locator(".lb-verdict").inner_text(), "Steve keeps up with bar 2")
-    pg.evaluate("() => { window.__auto = false; }")
+    ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 16000) and "跟住了" in pg.locator(".lb-verdict").inner_text(), "Steve keeps up with that one")
+    # (near enough to its top to catch it, and there she stays)
+    tilt_to(pg, 8, 0)
     pg.get_by_role("button", name=re.compile("下一个")).click()
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge[data-band]", timeout=6000)
     t0 = time.time()
-    ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 12000), "Mia stands still: she loses it")
+    ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 12000), "Mia hardly leans: she loses it")
     took = time.time() - t0
     ok("跟丢了" in pg.locator(".lb-verdict").inner_text() and 4.0 < took < 8.0, f"caught it at its top, then three seconds after it left her, out ({took:.1f}s in)")
     pg.get_by_role("button", name="这一杆结束").click()
@@ -1623,12 +1686,12 @@ def t_limbo_nosensor_single(browser):
     pg = phone(browser, "nosensor", players=PLAYERS[:2])
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
     limbo_up(pg)
-    pg.get_by_role("button", name="跟着动的杆", exact=True).click()
+    limbo_mode(pg, "跟着动的杆")
     pg.get_by_role("button", name="放音乐，开始").click()
     ok(until(lambda: pg.locator(".lb [role=alert]").count() == 1, 5000), "no sensor: the phone says so")
     pg.wait_for_timeout(300)
     ok(pg.locator(".lb[data-phase=setup]").count() == 1 and "真杆子" in pg.locator(".lb [role=alert]").inner_text(), "the moving bar doesn't start; it points at the real bar")
-    pg.get_by_role("button", name="真杆子", exact=True).click()
+    limbo_mode(pg, "真杆子")
     pg.get_by_role("button", name="放音乐，开始").click()
     pg.wait_for_selector(".lb-people", timeout=6000)
     ok(until(lambda: "谁过了" in said(pg), 2000) and pg.locator(".lb-judge").count() == 2, "a real bar: the table judges, no sensor needed")
@@ -1753,7 +1816,7 @@ def solo_limbo_heard(browser, tag, mode):
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
     limbo_up(pg)
     fake_sensor(pg)
-    pg.get_by_role("button", name=mode, exact=True).click()
+    limbo_mode(pg, mode)
     pg.get_by_role("button", name="放音乐，开始").click()
     pg.wait_for_selector(".lb[data-phase=ready]", timeout=6000)
     ok("屏幕朝外" in pg.locator(".lb-do").inner_text(), f"[{mode}] whose turn it is says screen out")
@@ -1815,7 +1878,8 @@ def t_limbo_coach_holds(browser):
     lean_to(pg, 24)
     pg.wait_for_timeout(400)
     c = heard(pg)
-    ok(c["buzz"] == 1, f"a wobble: one low buzz {c}")
+    # (the way out and the way back can each be one, when the machine is slow and the reading settles in between)
+    ok(1 <= c["buzz"] <= 2, f"a wobble: a low buzz {c}")
     ok(until(lambda: pg.locator(".lb-verdict.is-pass").count() == 1, 6000), "held still again: through")
     errors([pg])
     pg.context.close()
@@ -1866,7 +1930,7 @@ def online_limbo(browser, mode, mode_id, sensors=(True, True)):
     host, guests, _ = seat_table(browser, ["Steve", "Mia"])
     everyone = [host] + guests
     start_game(host, everyone, "limbo")
-    host.get_by_role("button", name=mode, exact=True).click()
+    limbo_mode(host, mode)
     ok(until(lambda: view(guests[0])["mode"] == mode_id), f"the host picks {mode} for everyone")
     ok(mode in guests[0].locator(".lb").inner_text(), "the guest sees what's on")
     for g, on in zip(everyone, sensors):
@@ -2351,703 +2415,16 @@ def t_trip_single(browser):
 
 # ------------------------------------------------------------------ 戏精大赏
 
-# 戏精大赏's buttons wait a moment after the screen changes (a double tap's second tap): a test waits too
-DM_SETTLE = 650
-# counts the times the page asks to keep the screen on
-WAKE = """() => {
-  window.__wake = 0;
-  const lock = { release: async () => {}, addEventListener() {}, removeEventListener() {} };
-  Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: async () => { window.__wake += 1; return lock; } } });
-}"""
+def t_drama(browser):
+    """It has a check of its own (drama_check.py: every way to play it, one phone and a table with a TV)."""
+    import drama_check
+    fails.extend(drama_check.run(browser, list(drama_check.PARTS)))
 
-
-def tap_point(pg, target):
-    """Where a finger taps `target`: brought to the middle of the screen, clear of anything on top of it."""
-    target.evaluate("(el) => el.scrollIntoView({ block: 'center' })")
-    pg.wait_for_timeout(300)
-    box = target.bounding_box()
-    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-    clear = pg.evaluate("([x, y, el]) => { const h = document.elementFromPoint(x, y); return !!h && el.contains(h); }", [x, y, target.element_handle()])
-    ok(clear, f"(the finger can reach {(target.text_content() or '').strip()[:12]})")
-    return x, y
-
-
-def double_tap(pg, target, gap=220):
-    """Two quick taps where `target` is now: the second lands on whatever the first brought there."""
-    x, y = tap_point(pg, target)
-    pg.touchscreen.tap(x, y)
-    pg.wait_for_timeout(gap)
-    pg.touchscreen.tap(x, y)
-    return x, y
-
-
-def t_drama_single(browser):
-    pg = phone(browser, "solo", players=PLAYERS + [{"id": "p4", "name": "Lu"}])
-    pg.clock.install()
-    pg.goto(BASE + "#/g/drama", wait_until="networkidle")
-    pg.wait_for_selector(".dm-marquee")
-    pg.evaluate(WAKE)
-    pg.get_by_role("button", name="整蛊", exact=True).click()
-    pg.get_by_role("button", name="3", exact=True).click()
-    shot(pg, "dm-setup")
-    pg.get_by_role("button", name="开演").click()
-    pg.wait_for_selector(".dm-roster")
-    actors = pg.locator(".dm-roster li").count()
-    ok(actors >= 2 and actors <= 3, f"a scene with {actors} actors for five players")
-    ok(until(lambda: pg.evaluate("() => window.__wake") >= 1, 2000), "the show is on: the screen stays on")
-    ok(pg.locator(".dm-beats li").count() == 4 and pg.locator(".dm-roster-play").count() == actors, "how to act it: the scene's four steps, and how each role comes across")
-    pg.locator(".dm-tips summary").click()
-    ok(pg.locator(".dm-tips li").count() == 5, "and five tips for a first-timer, a tap away")
-    shot(pg, "dm-brief")
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="发身份牌").click()
-    culprits = 0
-    for i in range(actors):
-        pg.wait_for_timeout(DM_SETTLE)
-        if i == 1:
-            # the phone takes over a minute to get round: the card reading isn't cut short
-            pg.clock.fast_forward(65_000)
-            pg.wait_for_timeout(500)
-            ok(pg.locator(".pass-curtain").count() == 1 and pg.locator(".dm-clock").count() == 0, "a minute on the way round: the next actor still gets their card")
-        pg.locator(".game-actions .btn-primary").click()
-        pg.locator(".dm-card-back").click()
-        pg.wait_for_timeout(800)
-        # only the words say so: every card looks the same (no glow, no red mask to catch from the side)
-        culprits += pg.locator(".dm-card-secret .dm-card-label", has_text="你就是").count()
-        ok(pg.locator(".dm-card.is-culprit, .dm-card-secret.is-culprit").count() == 0, f"card {i + 1}: nothing but the words tells the culprit apart")
-        # a new table is on 新手: the script under the card says how to play it and what to say, step by
-        # step, and everyone's has the same box for two more things (only the words differ)
-        ok(pg.locator(".dm-book").count() == 1 and pg.locator(".dm-book-steps li").count() == 4 and pg.locator(".dm-book-extra li").count() == 2 and pg.locator(".dm-card-play").count() == 1 and pg.locator(".dm-card-first").count() == 1, f"card {i + 1}: 新手: how to play it and the first line on the card, the script under it, and the same box as everyone")
-        # 记住了 twice, quickly: the second tap lands where the next screen's button is
-        double_tap(pg, pg.locator(".game-actions .btn-primary"))
-        pg.wait_for_timeout(300)
-        if i < actors - 1:
-            ok(pg.locator(".pass-curtain").count() == 1 and pg.locator(".dm-card-back").count() == 0, f"a double tap on 记住了 stops at handing the phone over, not at the next card ({i + 1})")
-        else:
-            ok(pg.locator(".dm-clock").count() == 1 and pg.get_by_role("button", name="传手机投票").count() == 0, "a double tap on 记住了，开演！ starts the scene, not the vote")
-    ok(culprits == 1, "one actor's card says they're the culprit")
-    ok(until(lambda: pg.locator(".dm-clock").count() == 1, 3000), "the curtain opens and the clock runs")
-    pg.wait_for_timeout(1600)
-    shot(pg, "dm-act")
-    pg.get_by_role("button", name="演完了，开始投票").click()
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="传手机投票").click()
-    voters = 5 - actors
-    for k in range(voters):
-        pg.wait_for_timeout(DM_SETTLE)
-        if k == 1:
-            # ...and the vote waits for every ballot, however long the phone takes
-            pg.clock.fast_forward(55_000)
-            pg.wait_for_timeout(500)
-            ok(pg.locator(".pass-curtain").count() == 1 and pg.locator(".dm-reveal").count() == 0, "a minute on the way round: the vote waits for the next ballot")
-        pg.locator(".game-actions .btn-primary").click()
-        pg.locator(".dm-suspect").nth(k % actors).click()
-        rows = pg.locator(".dm-rates li")
-        for r in range(rows.count()):
-            rows.nth(r).locator(".dm-star").nth((r + k) % 5).click()
-        if k == 0:
-            shot(pg, "dm-ballot")
-        # 交卷 twice, quickly
-        double_tap(pg, pg.get_by_role("button", name="交卷"))
-        pg.wait_for_timeout(300)
-        if k < voters - 1:
-            ok(pg.locator(".pass-curtain").count() == 1 and pg.locator(".dm-suspect").count() == 0, f"a double tap on 交卷 stops at handing the phone over, not at the next ballot ({k + 1})")
-    ok(until(lambda: pg.locator(".dm-reveal").count() == 1, 3000), "every ballot in: the reveal")
-    pg.wait_for_timeout(700)
-    ok(pg.locator(".dm-reveal").count() == 1 and pg.locator(".dm-roster").count() == 0, "a double tap on the last 交卷 stays on the reveal")
-    ok(until(lambda: pg.locator(".dm-truths li").count() == actors, 6000), "every card is turned over")
-    pg.wait_for_timeout(1500)
-    shot(pg, "dm-reveal")
-    ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 9000), "then the forfeit lands")
-    shot(pg, "dm-penalty")
-    pg.locator(".stamp-layer button").first.click()
-    pg.get_by_role("button", name="下一幕").click()
-    ok(until(lambda: pg.locator(".dm-roster").count() == 1, 3000), "act two")
-    errors([pg])
-    pg.context.close()
-
-
-def deal_cards(pg, n):
-    """One phone: hand the phone round the actors, each turning their card and passing it on."""
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="发身份牌").click()
-    for _ in range(n):
-        pg.wait_for_timeout(DM_SETTLE)
-        pg.locator(".game-actions .btn-primary").click()
-        pg.locator(".dm-card-back").click()
-        pg.wait_for_timeout(800)
-        pg.locator(".game-actions .btn-primary").click()
-    return until(lambda: pg.locator(".dm-clock").count() == 1, 3000)
-
-
-def t_drama_cast_single(browser):
-    """Who acts, on one phone: tap the names. One name: a monologue, and the audience picks the actor's
-    secret out of three. Every name: nobody's watching, so the actors vote on each other."""
-    pg = phone(browser, "cast-solo", players=PLAYERS)
-    pg.goto(BASE + "#/g/drama", wait_until="networkidle")
-    pg.wait_for_selector(".dm-stagecall")
-    ok(pg.locator(".dm-stagecall-names .ui-pill-toggle").count() == 4, "one phone: every name, ready to tap")
-    ok("随机抽" in pg.locator(".dm-stagecall-next").inner_text(), "nobody tapped: picked at random")
-    pg.locator(".dm-stagecall-names .ui-pill-toggle", has_text="Mia").click()
-    ok("独角戏" in pg.locator(".dm-stagecall-next").inner_text(), "one name tapped: a one-person show next")
-    shot(pg, "dmc-stagecall")
-    pg.get_by_role("button", name="开演").click()
-    pg.wait_for_selector(".dm-roster")
-    ok(pg.locator(".dm-roster li").count() == 1 and pg.locator(".dm-roster li", has_text="Mia").count() == 1, "Mia, alone on stage")
-    ok(pg.locator(".dm-hunt-secrets li").count() == 3 and pg.locator(".dm-hunt").count() == 0, "the playbill lists the three secrets instead of a culprit to find")
-    shot(pg, "dmc-solo-brief")
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="发身份牌").click()
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.locator(".game-actions .btn-primary").click()
-    pg.locator(".dm-card-back").click()
-    pg.wait_for_timeout(800)
-    ok(pg.locator(".dm-card-secret").count() == 1 and pg.locator(".dm-card-secret.is-culprit").count() == 0, "Mia's card: her real secret and what to do, no culprit's mask")
-    shot(pg, "dmc-solo-card")
-    pg.locator(".game-actions .btn-primary").click()
-    ok(until(lambda: pg.locator(".dm-clock").count() == 1, 3000), "the monologue starts")
-    pg.wait_for_timeout(1600)
-    pg.get_by_role("button", name="演完了，开始投票").click()
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="传手机投票").click()
-    for k in range(3):
-        pg.wait_for_timeout(DM_SETTLE)
-        pg.locator(".game-actions .btn-primary").click()
-        ok(pg.locator(".dm-secret").count() == 3 and pg.locator(".dm-suspect").count() == 0 and pg.locator(".dm-rates li").count() == 1, f"ballot {k + 1}: one of three secrets, and stars for Mia")
-        pg.locator(".dm-secret").nth(k % 3).click()
-        pg.locator(".dm-rates li").first.locator(".dm-star").nth(3).click()
-        if k == 0:
-            shot(pg, "dmc-solo-ballot")
-        pg.get_by_role("button", name="交卷").click()
-    ok(until(lambda: pg.locator(".dm-reveal").count() == 1, 3000), "every ballot in: the reveal")
-    ok(until(lambda: pg.locator(".dm-secret-results li").count() == 3, 4000) and pg.locator(".dm-secret-results li.is-true").count() == 1, "the votes for each secret, the real one marked")
-    pg.wait_for_timeout(3000)
-    shot(pg, "dmc-solo-reveal")
-    ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 9000), "then the penalty")
-    clear_stamps([pg])
-    for n in ["Steve", "Jay", "Kev"]:
-        pg.locator(".dm-stagecall-names .ui-pill-toggle", has_text=n).click()
-    ok("互相" in pg.locator(".dm-stagecall-next").inner_text(), "all four tapped: nobody watching, they'll vote on each other")
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="下一幕").click()
-    ok(until(lambda: pg.locator(".dm-roster li").count() == 4, 3000) and pg.locator(".dm-peer-note").count() == 1, "four on stage; the playbill says they'll vote on each other")
-    shot(pg, "dmc-peer-brief")
-    ok(deal_cards(pg, 4), "four cards read: the scene starts")
-    pg.wait_for_timeout(1600)
-    pg.get_by_role("button", name="演完了，开始投票").click()
-    pg.wait_for_timeout(DM_SETTLE)
-    ok(pg.locator(".dm-wait-note", has_text="演员轮流投票").count() == 1, "the phone goes round the actors")
-    pg.get_by_role("button", name="传手机投票").click()
-    names = set()
-    for k in range(4):
-        pg.wait_for_timeout(DM_SETTLE)
-        who = pg.locator(".game-actions .btn-primary").inner_text().replace("我是", "").strip()
-        names.add(who)
-        pg.locator(".game-actions .btn-primary").click()
-        suspects = pg.locator(".dm-suspect")
-        ok(suspects.count() == 3 and pg.locator(".dm-rates li").count() == 3 and pg.locator(".dm-suspect", has_text=who).count() == 0, f"{who}'s ballot: the other three, never themselves")
-        suspects.nth(k % 3).click()
-        rows = pg.locator(".dm-rates li")
-        for r in range(rows.count()):
-            rows.nth(r).locator(".dm-star").nth((r + k) % 5).click()
-        if k == 0:
-            shot(pg, "dmc-peer-ballot")
-        pg.get_by_role("button", name="交卷").click()
-    ok(len(names) == 4, "every actor voted once")
-    ok(until(lambda: pg.locator(".dm-truths li").count() == 4, 6000), "the reveal: every card")
-    errors([pg])
-    pg.context.close()
-
-
-def t_drama_cast_online(browser):
-    """Who acts, online: each player says for themselves; everyone sees it; the scene fits the volunteers."""
-    host, guests, code = seat_table(browser, ["Steve", "Mia", "Jay", "Kev"])
-    everyone = [host] + guests
-    start_game(host, everyone, "drama")
-    ok(all(until(lambda g=g: g.locator(".dm-stagecall .ui-tabs-segmented").count() == 1, 4000) for g in everyone), "every phone asks: on stage next, either, or just watching")
-    for g in everyone:
-        g.get_by_role("radio", name="我只看").click()
-    ok(until(lambda: not view(host)["next"]["ok"], 3000), "everyone only wants to watch: nobody can go on")
-    ok(host.get_by_role("button", name="还没人上台").is_disabled(), "and the host can't start")
-    guests[0].get_by_role("radio", name="我要上台").click()
-    guests[1].get_by_role("radio", name="我要上台").click()
-    ok(until(lambda: view(host)["next"]["lo"] == 2 and host.locator(".dm-stagecall-who", has_text="Mia").count() == 1, 3000), "two volunteers: everyone sees who, and two go up")
-    shot(host, "dmc-online-stagecall")
-    host.get_by_role("button", name="开演").click()
-    ok(until(lambda: view(host)["phase"] == "brief", 5000), "curtain up")
-    cast = sorted(c["pid"] for c in view(host)["cast"])
-    ok(cast == sorted([me(guests[0]), me(guests[1])]), "the two volunteers are the cast")
-
-    def play_through(actors, voters, peer):
-        for a in actors:
-            a.locator(".dm-card-back").click()
-            a.wait_for_timeout(700)
-            a.locator(".dm-cardwrap .btn-primary").click()
-        ok(until(lambda: view(host)["phase"] == "act", 4000), "every card read: action")
-        actors[0].wait_for_timeout(DM_SETTLE)
-        actors[0].get_by_role("button", name="演完了，开始投票").click()
-        ok(until(lambda: view(host)["phase"] == "vote", 4000) and view(host)["peer"] == peer, f"the vote ({'the actors, on each other' if peer else 'the audience'})")
-        n = len(view(host)["cast"])
-        for k, g in enumerate(voters):
-            g.wait_for_selector(".dm-ballot")
-            mine = me(g) if peer else None
-            ok(g.locator(".dm-suspect").count() == (n - 1 if peer else n), f"{g._name}'s ballot: {'everyone but themselves' if peer else 'every actor'}")
-            g.locator(".dm-suspect").nth(k % g.locator(".dm-suspect").count()).click()
-            rows = g.locator(".dm-rates li")
-            for r in range(rows.count()):
-                rows.nth(r).locator(".dm-star").nth((r + k) % 5).click()
-            if peer and k == 0:
-                shot(g, "dmc-online-peer-ballot")
-            g.get_by_role("button", name="交卷").click()
-        ok(until(lambda: view(host)["phase"] == "reveal", 5000), "every vote in: the reveal")
-
-    actors = [g for g in everyone if me(g) in cast]
-    play_through(actors, [g for g in everyone if me(g) not in cast], False)
-    # the penalty lands eight seconds after the reveal: wait for it before moving on
-    until(lambda: any(g.locator(".stamp-layer").count() for g in everyone), 9500)
-    clear_stamps(everyone)
-    # next time everyone goes up: nobody's left watching, so the actors vote on each other
-    for g in everyone:
-        g.get_by_role("radio", name="我要上台").click()
-    ok(until(lambda: view(host)["next"]["lo"] == 4, 3000), "all four want to act")
-    host.wait_for_timeout(DM_SETTLE)
-    host.get_by_role("button", name="下一幕").click()
-    ok(until(lambda: view(host)["phase"] == "brief" and len(view(host)["cast"]) == 4, 5000) and view(host)["peer"], "act two: all four on stage")
-    ok(until(lambda: host.locator(".dm-peer-note").count() == 1, 3000) or host.locator(".dm-cardwrap").count() == 1, "the actors know they'll vote on each other")
-    play_through(everyone, everyone, True)
-    errors(everyone)
-    for g in everyone:
-        g.context.close()
-
-
-def write_scene(pg, title, by=None):
-    """Fill in 戏精大赏's scene form and add it to the table."""
-    pg.locator(".dm-written .btn").click()
-    pg.wait_for_selector("#dw-title")
-    pg.locator("#dw-title").fill(title)
-    pg.locator("#dw-setup").fill("中秋家宴上，最贵的那盒月饼只剩一个空盒子。")
-    roles = pg.locator(".dw-role")
-    for i, n in enumerate(["外婆", "表弟", "新女婿"]):
-        roles.nth(i).locator("input").nth(0).fill(n)
-    pg.locator("#dw-culprit").fill("偷月饼的人")
-    pg.locator("#dw-card").fill("月饼是你偷吃的，盒子是你放回去的。要比谁都生气。")
-    if by:
-        pg.locator(".dm-writer .chip", has_text=by).click()
-    pg.get_by_role("button", name="加到这一桌").click()
-    ok(until(lambda: pg.locator(".dw-note").count() == 1, 3000), "the scene is added to the table")
-    pg.keyboard.press("Escape")
-    pg.wait_for_timeout(700)
-
-
-def t_drama_written(browser):
-    """Scenes players write: on one phone (Jay wrote it), then at an online table (a guest's)."""
-    pg = phone(browser, "writer", players=PLAYERS)
-    pg.goto(BASE + "#/g/drama", wait_until="networkidle")
-    pg.wait_for_selector(".dm-marquee")
-    write_scene(pg, "空月饼盒", by="Jay")
-    ok(pg.locator(".dm-written li", has_text="空月饼盒").count() == 1, "one phone: the scene waits on the setup screen")
-    pg.get_by_role("button", name="开演").click()
-    pg.wait_for_selector(".dm-roster")
-    ok(pg.locator(".dm-title", has_text="空月饼盒").count() == 1 and pg.locator(".dm-credit", has_text="Jay").count() == 1, "one phone: it's played first, credited to Jay")
-    ok(pg.locator(".dm-roster li", has_text="Jay").count() == 1, "one phone: Jay is on stage in it")
-    errors([pg])
-    pg.context.close()
-
-    host, guests, code = seat_table(browser, ["Steve", "Mia", "Jay"])
-    everyone = [host] + guests
-    start_game(host, everyone, "drama")
-    write_scene(guests[1], "空月饼盒")
-    ok(all(until(lambda g=g: g.locator(".dm-written li", has_text="空月饼盒").count() == 1, 5000) for g in everyone), "online: everyone sees the scene a guest wrote")
-    ok("偷吃" not in json.dumps(view(host), ensure_ascii=False), "online: its cards stay secret until it's played")
-    host.get_by_role("button", name="开演").click()
-    ok(until(lambda: (view(host) or {}).get("phase") == "brief", 5000), "online: curtain up")
-    v = view(host)
-    ok(v["scene"]["title"]["zh"] == "空月饼盒" and any(c["pid"] == me(guests[1]) for c in v["cast"]), "online: the guest's scene is first, with them on stage")
-    errors(everyone)
-    for g in everyone:
-        g.context.close()
-
-
-def t_drama_duel(browser):
-    """演技 PK: the cast list and each card explain the style, the card carries the line and a link to videos."""
-    for lang, site, word, labels in (("zh", "https://search.bilibili.com/all?keyword=", "下雨", ("演技 PK", "开演", "发身份牌")), ("en", "https://www.youtube.com/results?search_query=", "rain", ("Acting duel", "Curtain up", "Deal the cards"))):
-        pg = phone(browser, f"duel-{lang}", lang=lang, players=PLAYERS)
-        pg.goto(BASE + "#/g/drama", wait_until="networkidle")
-        pg.wait_for_selector(".dm-marquee")
-        pg.get_by_role("button", name=labels[0], exact=True).click()
-        pg.get_by_role("button", name=labels[1]).click()
-        pg.wait_for_selector(".dm-roster")
-        ok(pg.locator(".dm-roster li").count() == 2 and pg.locator(".dm-roster-main > span").count() == 2, f"[{lang}] a duel: two actors, and the cast list says what each style looks like")
-        line = pg.locator(".dm-title").first.inner_text().split("\n")[0].strip("「」\"“” ")
-        pg.wait_for_timeout(DM_SETTLE)
-        pg.get_by_role("button", name=labels[2]).click()
-        for i in range(2):
-            pg.wait_for_timeout(DM_SETTLE)
-            pg.locator(".game-actions .btn-primary").click()
-            ok(pg.locator(".dm-card-see").count() == 0, f"[{lang}] card {i + 1}: face down, nothing gives the style away")
-            pg.locator(".dm-card-back").click()
-            pg.wait_for_timeout(800)
-            ok(len(pg.locator(".dm-card-brief").inner_text()) > 12 and word in pg.locator(".dm-card-demo").inner_text().lower(), f"[{lang}] card {i + 1}: what to do, and the everyday sentence said that way")
-            ok(line in pg.locator(".dm-card-line").inner_text(), f"[{lang}] card {i + 1}: the line to say is on the card")
-            see = pg.locator(".dm-card-see")
-            ok(see.count() == 1 and (see.get_attribute("href") or "").startswith(site) and see.get_attribute("target") == "_blank", f"[{lang}] card {i + 1}: a link to videos of the style, opening in a new page")
-            if i == 0:
-                shot(pg, "dm-duel-card")
-            pg.locator(".game-actions .btn-primary").click()
-            pg.wait_for_timeout(300)
-        ok(until(lambda: pg.locator(".dm-clock").count() == 1, 3000), f"[{lang}] both have read their cards: the duel is on")
-        errors([pg])
-        pg.context.close()
-
-
-def t_drama_online(browser):
-    host, guests, code = seat_table(browser, ["Steve", "Mia", "Jay", "Kev", "Lu"])
-    everyone = [host] + guests
-    tv_ctx = browser.new_context(viewport={"width": 1366, "height": 768})
-    tv = tv_ctx.new_page()
-    tv._errs = []
-    tv._name = "tv"
-    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
-    tv.goto(BASE + f"#/tv/{code}", wait_until="networkidle")
-    start_game(host, everyone, "drama")
-    host.evaluate(WAKE)
-    host.get_by_role("button", name="高手", exact=True).click()
-    ok(until(lambda: view(guests[0])["diff"] == "hard"), "the host sets it up; the table sees it")
-    host.get_by_role("button", name="开演").click()
-    ok(until(lambda: view(host)["phase"] == "brief"), "a scene is dealt")
-    ok(until(lambda: host.evaluate("() => window.__wake") >= 1, 2000), "online: the show is on, the screen stays on")
-    # the host sits in the audience for this scene (another scene until they do): their double tap below
-    for _ in range(12):
-        if me(host) not in [c["pid"] for c in view(host)["cast"]]:
-            break
-        host.wait_for_timeout(DM_SETTLE + 100)
-        host.get_by_role("button", name="换个剧本").click()
-        host.wait_for_timeout(900)
-    ok(me(host) not in [c["pid"] for c in view(host)["cast"]], "the host is in the audience")
-    ok(until(lambda: host.locator(".dm-beats li").count() >= 3, 3000) and host.locator(".dm-tips").count() == 1, "online: the scene's steps, and the first-timer tips")
-    v = view(host)
-    cast = [c["pid"] for c in v["cast"]]
-    actors = [g for g in everyone if me(g) in cast]
-    audience = [g for g in everyone if me(g) not in cast]
-    ok(len(actors) == len(cast) and all(view(a)["me"] for a in actors) and not any(view(a)["me"] for a in audience), "each actor has a card, nobody else")
-    shot(actors[0], "dmn-card")
-    shot(audience[0], "dmn-brief")
-    for a in actors:
-        a.locator(".dm-card-back").click()
-        a.wait_for_timeout(700)
-        a.locator(".dm-cardwrap .btn-primary").click()
-    ok(until(lambda: view(host)["phase"] == "act"), "everyone's read their card: action")
-    ok(until(lambda: tv.locator(".tvd-script-beat").count() == 1 and tv.locator(".tvd-caption").count() == 0, 4000), "the TV: under the stage, the scene's name and the step it's at")
-    tv.wait_for_timeout(1800)
-    tv.screenshot(path=os.path.join(OUT, "dmn-act-tv.png"))
-    shot(audience[0], "dmn-act")
-    actors[0].get_by_role("button", name="演完了，开始投票").click()
-    ok(until(lambda: view(host)["phase"] == "vote"), "an actor calls the wrap: the vote")
-    for k, g in enumerate(audience):
-        g.locator(".dm-suspect").nth(k % len(cast)).click()
-        rows = g.locator(".dm-rates li")
-        for r in range(rows.count()):
-            rows.nth(r).locator(".dm-star").nth((r + k + 1) % 5).click()
-        if k == 0:
-            shot(g, "dmn-ballot")
-        if g is not host:
-            g.get_by_role("button", name="交卷").click()
-            continue
-        # the host's 交卷 twice, quickly: 现在揭晓 comes up where the finger is, and waits a moment
-        x, y = tap_point(g, g.get_by_role("button", name="交卷"))
-        g.touchscreen.tap(x, y)
-        ok(until(lambda: g.get_by_role("button", name="现在揭晓").count() == 1, 3000, step=40), "the host's ballot is in: 现在揭晓 comes up")
-        # a tap on 现在揭晓 this soon, wherever it ended up, and one where the finger still is
-        g.evaluate("() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('现在揭晓'))?.click()")
-        under = g.evaluate("([x, y]) => (document.elementFromPoint(x, y)?.closest('button')?.textContent || '').trim()", [x, y])
-        g.touchscreen.tap(x, y)
-        g.wait_for_timeout(700)
-        ok(view(host)["phase"] == "vote" and len(view(host)["voted"]) == 1, f"a double tap doesn't reveal before the others have voted (under the finger: {under or 'nothing'})")
-    ok(until(lambda: view(host)["phase"] == "reveal"), "the audience has voted: the reveal")
-    host.wait_for_timeout(4500)
-    shot(host, "dmn-reveal")
-    tv.screenshot(path=os.path.join(OUT, "dmn-reveal-tv.png"))
-    r = view(host)["result"]
-    ok(r and set(r["cards"].keys()) == set(cast) and r["culprit"] in cast, "the truth: every card, and the culprit")
-    clear_stamps(everyone)
-    errors(everyone + [tv])
-    for g in everyone:
-        g.context.close()
-    tv_ctx.close()
-
-
-def t_drama_classic(browser):
-    """名场面: one phone in English films (the setup, the playbill, every card, stars only, the reveal),
-    then an online table in Chinese films with the TV showing the steps."""
-    pg = phone(browser, "classic", players=PLAYERS)
-    pg.goto(BASE + "#/g/drama", wait_until="networkidle")
-    pg.wait_for_selector(".dm-marquee")
-    pg.get_by_role("button", name="名场面", exact=True).click()
-    ok(until(lambda: pg.get_by_role("button", name="中文影视").get_attribute("aria-pressed") == "true", 2000), "famous scenes: Chinese film and TV to start with")
-    ok(pg.get_by_role("button", name="高手", exact=True).count() == 0, "no difficulty: the original sets it")
-    pg.get_by_role("button", name="英文影视").click()
-    shot(pg, "dmk-setup")
-    pg.get_by_role("button", name="开演").click()
-    pg.wait_for_selector(".dm-roster")
-    n = pg.locator(".dm-roster li").count()
-    ok(n == 2 and pg.locator(".dm-classic-show").count() == 1 and pg.locator(".dm-hunt").count() == 0, "a famous scene for two of four, the show it's from, nobody to find")
-    see = pg.locator(".dm-playbill .dm-see-original")
-    ok(see.count() == 1 and (see.get_attribute("href") or "").startswith("https://www.youtube.com/results?search_query=") and see.get_attribute("target") == "_blank", "the original, on YouTube, in a new page")
-    ok(pg.locator(".dm-beats li").count() >= 3 and pg.locator(".dm-roster-play").count() == 2 * n, "how it goes, and each part's way of playing it and first line")
-    ok(pg.locator(".dm-tips summary", has_text="名场面").count() == 1, "tips for a first famous scene")
-    shot(pg, "dmk-brief")
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="发身份牌").click()
-    for i in range(n):
-        pg.wait_for_timeout(DM_SETTLE)
-        pg.locator(".game-actions .btn-primary").click()
-        ok(pg.locator(".dm-cardwrap .dm-see-original").count() == 0, f"card {i + 1}: face down")
-        pg.locator(".dm-card-back").click()
-        pg.wait_for_timeout(800)
-        ok(pg.locator(".dm-card-play").count() == 1 and pg.locator(".dm-card-first").count() == 1 and pg.locator(".dm-card-secret").count() == 0 and pg.locator(".dm-card-watermark").count() == 0, f"card {i + 1}: the part, how to play it, the first line, no secret")
-        ok(pg.locator(".dm-cardwrap .dm-see-original").count() == 1, f"card {i + 1}: and the original to watch")
-        if i == 0:
-            shot(pg, "dmk-card")
-        pg.locator(".game-actions .btn-primary").click()
-        pg.wait_for_timeout(300)
-    ok(until(lambda: pg.locator(".dm-clock").count() == 1, 3000), "every card read: action")
-    ok(pg.locator(".dm-wait-note", has_text="最有名的台词").count() == 1 and pg.locator(".dm-twist").count() == 0, "the phone says: follow the steps, say the famous line")
-    pg.wait_for_timeout(1600)
-    pg.get_by_role("button", name="演完了，开始投票").click()
-    pg.wait_for_timeout(DM_SETTLE)
-    ok(pg.locator(".dm-wait-note", has_text="谁最像原片").count() == 1, "the audience gives stars")
-    pg.get_by_role("button", name="传手机投票").click()
-    for k in range(4 - n):
-        pg.wait_for_timeout(DM_SETTLE)
-        pg.locator(".game-actions .btn-primary").click()
-        ok(pg.locator(".dm-suspect").count() == 0 and pg.locator(".dm-rates li").count() == n and pg.locator(".dm-ask", has_text="像不像原片").count() == 1, f"ballot {k + 1}: stars only")
-        rows = pg.locator(".dm-rates li")
-        for r in range(n):
-            rows.nth(r).locator(".dm-star").nth(4 if r == 0 else 1).click()
-        if k == 0:
-            shot(pg, "dmk-ballot")
-        pg.get_by_role("button", name="交卷").click()
-    ok(until(lambda: pg.locator(".dm-headline", has_text="谁最像原版").count() == 1, 5000), "the reveal: who nailed it")
-    ok(until(lambda: pg.locator(".dm-best").count() == 1, 4000) and pg.locator(".dm-truth-secret").count() == 0, "best actor, and no secrets to show")
-    shot(pg, "dmk-reveal")
-    until(lambda: pg.locator(".stamp-layer").count() == 1, 7000)
-    clear_stamps([pg])
-    errors([pg])
-    pg.context.close()
-
-    host, guests, code = seat_table(browser, ["Steve", "Mia", "Jay", "Kev"])
-    everyone = [host] + guests
-    tv_ctx = browser.new_context(viewport={"width": 1366, "height": 768})
-    tv = tv_ctx.new_page()
-    tv._errs = []
-    tv._name = "tv"
-    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
-    tv.goto(BASE + f"#/tv/{code}", wait_until="networkidle")
-    start_game(host, everyone, "drama")
-    host.get_by_role("button", name="名场面", exact=True).click()
-    ok(until(lambda: view(guests[0])["mode"] == "classic" and view(guests[0])["cset"] == "zh", 3000), "online: the table sees famous scenes, Chinese film and TV")
-    ok(until(lambda: any(w in " ".join(tv.locator(".tvd-chips").all_inner_texts()) for w in ("中文影视", "Chinese film & TV")), 4000), "the TV says what's on tonight")
-    for g in guests[:3]:
-        g.get_by_role("radio", name="我要上台").click()
-    ok(until(lambda: view(host)["next"]["lo"] == 3, 3000), "three volunteers: three go up")
-    host.get_by_role("button", name="开演").click()
-    ok(until(lambda: view(host)["phase"] == "brief", 5000), "curtain up")
-    v = view(host)
-    ok(v["classic"] and v["classic"]["set"] == "zh" and len(v["cast"]) == 3 and all(c.get("first") for c in v["cast"]), "a Chinese famous scene for the three, every part with its line")
-    ok(until(lambda: tv.locator(".tvd-credit", has_text=str(v["classic"]["year"])).count() == 1 and tv.locator(".tvd-setup").count() == 1, 4000), "the TV shows the film, its year and what happens")
-    see = host.locator(".dm-playbill .dm-see-original")
-    ok(see.count() == 1 and (see.get_attribute("href") or "").startswith("https://search.bilibili.com/all?keyword="), "the original, on Bilibili")
-    tv.wait_for_timeout(800)
-    tv.screenshot(path=os.path.join(OUT, "dmk-brief-tv.png"))
-    actors = [g for g in everyone if me(g) in [c["pid"] for c in v["cast"]]]
-    for a in actors:
-        a.locator(".dm-card-back").click()
-        a.wait_for_timeout(700)
-        ok(a.locator(".dm-cardwrap .dm-see-original").count() == 1, f"{a._name}'s card: the original to watch")
-        a.locator(".dm-cardwrap .btn-primary").click()
-    ok(until(lambda: view(host)["phase"] == "act", 4000), "every card read: action")
-    ok(until(lambda: tv.locator(".tvd-script-steps li").count() == len(v["classic"]["beats"]) and tv.locator(".tvd-script-steps li.is-on").count() == 1, 4000), "the TV: under the stage, the story's steps, the first one lit")
-    tv.wait_for_timeout(1800)
-    tv.screenshot(path=os.path.join(OUT, "dmk-act-tv.png"))
-    actors[0].get_by_role("button", name="演完了，开始投票").click()
-    ok(until(lambda: view(host)["phase"] == "vote", 4000), "the vote")
-    host.wait_for_selector(".dm-ballot")
-    ok(host.locator(".dm-suspect").count() == 0 and host.locator(".dm-rates li").count() == 3, "the audience's ballot: stars for each")
-    rows = host.locator(".dm-rates li")
-    for r in range(3):
-        rows.nth(r).locator(".dm-star").nth(r + 1).click()
-    host.get_by_role("button", name="交卷").click()
-    ok(until(lambda: view(host)["phase"] == "reveal", 5000), "one in the audience, one vote: the reveal")
-    ok(until(lambda: any(w in (tv.locator(".tvd-headline").all_inner_texts() or [""])[0] for w in ("谁最像原版", "Who nailed it")), 5000), "the TV: who nailed it")
-    tv.wait_for_timeout(3500)
-    tv.screenshot(path=os.path.join(OUT, "dmk-reveal-tv.png"))
-    until(lambda: any(g.locator(".stamp-layer").count() for g in everyone), 7000)
-    clear_stamps(everyone)
-    errors(everyone + [tv])
-    for g in everyone:
-        g.context.close()
-    tv_ctx.close()
-
-
-def t_drama_groups(browser):
-    """Whose stories: the host picks groups; their scenes come first, and a guest sees the pick."""
-    pg = phone(browser, "groups", players=PLAYERS)
-    pg.goto(BASE + "#/g/drama", wait_until="networkidle")
-    pg.wait_for_selector(".dm-groups")
-    ok(pg.locator(".dm-groups .ui-pill-toggle").count() == 8 and pg.locator(".dm-groups .ui-pill-toggle[aria-pressed=true]").count() == 0, "eight groups, none picked")
-    pg.locator(".dm-groups .ui-pill-toggle", has_text="菲律宾").click()
-    ok(until(lambda: pg.locator(".dm-groups .ui-pill-toggle[aria-pressed=true]").count() == 1, 2000), "the host picks the Filipino stories")
-    pg.get_by_role("button", name="名场面", exact=True).click()
-    ok(pg.locator(".dm-groups").count() == 0, "famous scenes have no groups")
-    pg.get_by_role("button", name="演戏猜坏人", exact=True).click()
-    pg.get_by_role("button", name="开演").click()
-    pg.wait_for_selector(".dm-roster")
-    ok(pg.locator(".dm-tags .dm-tag", has_text="菲律宾").count() == 1, "a Filipino scene first, and the playbill says so")
-    errors([pg])
-    pg.context.close()
-
-    host, guests, code = seat_table(browser, ["Steve", "Mia", "Jay"])
-    everyone = [host] + guests
-    tv_ctx = browser.new_context(viewport={"width": 1366, "height": 768})
-    tv = tv_ctx.new_page()
-    tv._errs = []
-    tv._name = "tv"
-    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
-    tv.goto(BASE + f"#/tv/{code}", wait_until="networkidle")
-    start_game(host, everyone, "drama")
-    host.locator(".dm-groups .ui-pill-toggle", has_text="韩国").click()
-    ok(until(lambda: view(guests[0])["groups"] == ["kr"], 3000), "online: the table gets the host's pick")
-    ok(until(lambda: guests[0].locator(".dm-groups-read", has_text="韩国").count() == 1, 3000) and guests[0].locator(".dm-groups").count() == 0, "a guest sees it, and can't change it")
-    ok(until(lambda: any(w in " ".join(tv.locator(".tvd-chips").all_inner_texts()) for w in ("韩国", "Korean")), 4000), "the TV says whose stories tonight")
-    host.get_by_role("button", name="开演").click()
-    ok(until(lambda: (view(host) or {}).get("phase") == "brief", 5000) and view(host)["scene"].get("group") == "kr", "a Korean scene first")
-    errors(everyone + [tv])
-    for g in everyone:
-        g.context.close()
-    tv_ctx.close()
-
-
-
-def t_drama_read(browser):
-    """朗读: one phone (the host's set and kinds, the words only on the reader's card until the
-    reading starts, a reading that doesn't pass), then an online table in English-internet pieces
-    with the TV: the reader's card, every phone following along, five stars from everyone."""
-    pg = phone(browser, "read", players=PLAYERS)
-    pg.goto(BASE + "#/g/drama", wait_until="networkidle")
-    pg.wait_for_selector(".dm-marquee")
-    pg.get_by_role("button", name="朗读", exact=True).click()
-    ok(until(lambda: pg.get_by_role("button", name="中文网络").get_attribute("aria-pressed") == "true", 2000), "read aloud: the Chinese internet to start with")
-    ok(pg.get_by_role("button", name="高手", exact=True).count() == 0, "no difficulty: the words set it")
-    ok(pg.locator(".dm-kinds .ui-pill-toggle").count() == 11 and pg.locator(".dm-kinds .ui-pill-toggle[aria-pressed=true]").count() == 0, "eleven kinds, none picked (all of them)")
-    pg.get_by_role("button", name="中英通用").click()
-    pg.locator(".dm-kinds .ui-pill-toggle", has_text="哭着读").click()
-    pg.locator(".dm-kinds .ui-pill-toggle", has_text="憋笑读").click()
-    ok(until(lambda: pg.locator(".dm-kinds .ui-pill-toggle[aria-pressed=true]").count() == 2, 2000), "the host keeps two kinds")
-    ok(pg.locator(".dm-stagecall-next", has_text="朗读").count() == 1, "who's up: one person reads")
-    shot(pg, "dmr-setup")
-    pg.get_by_role("button", name="开演").click()
-    pg.wait_for_selector(".dm-roster")
-    ok(pg.locator(".dm-roster li").count() == 1 and pg.locator(".dm-read-how").count() == 1 and pg.locator(".dm-hunt").count() == 0, "one reader, how to read it, nobody to find")
-    kind = (pg.locator(".dm-read-kind").all_inner_texts() or [""])[0]
-    ok(kind.strip() in ("哭着读", "憋笑读"), f"a piece of a picked kind ({kind.strip()})")
-    ok(pg.locator(".dm-reading").count() == 0, "the words aren't on the table's screen")
-    ok(pg.locator(".dm-tips summary", has_text="朗读").count() == 1, "tips for a first reading")
-    shot(pg, "dmr-brief")
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="交给朗读的人").click()
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.locator(".game-actions .btn-primary").click()
-    ok(until(lambda: pg.locator(".dm-readcard .dm-reading p").count() >= 5, 3000), "the reader's card: the words to read over")
-    shot(pg, "dmr-card")
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="准备好了，开始读！").click()
-    ok(until(lambda: pg.locator(".dm-reading.is-big p").count() >= 5 and pg.locator(".dm-read-head .dm-clock").count() == 1, 3000), "reading: the words big, the clock beside the title")
-    shot(pg, "dmr-act")
-    pg.wait_for_timeout(DM_SETTLE)
-    pg.get_by_role("button", name="读完了，开始打星").click()
-    pg.wait_for_timeout(DM_SETTLE)
-    ask = "哭得够不够真" if kind.strip() == "哭着读" else "绷住了吗"
-    ok(pg.locator(".dm-wait-note", has_text=ask).count() == 1, "the audience gives stars for the kind's own question")
-    pg.get_by_role("button", name="传手机投票").click()
-    for k in range(3):
-        pg.wait_for_timeout(DM_SETTLE)
-        pg.locator(".game-actions .btn-primary").click()
-        ok(pg.locator(".dm-rates li").count() == 1 and pg.locator(".dm-ask", has_text=ask).count() == 1 and pg.locator(".dm-suspect").count() == 0, f"ballot {k + 1}: stars for the reader only")
-        pg.locator(".dm-rates li").first.locator(".dm-star").nth(1).click()
-        if k == 0:
-            shot(pg, "dmr-ballot")
-        pg.get_by_role("button", name="交卷").click()
-    ok(until(lambda: pg.locator(".dm-headline", has_text="没过关").count() == 1, 5000), "two stars: not this time")
-    ok(until(lambda: pg.locator(".dm-outcome .hint", has_text="3 星过关").count() == 1, 4000) and pg.locator(".dm-truths li").count() == 1, "the reader's stars, against the bar")
-    shot(pg, "dmr-reveal")
-    ok(until(lambda: pg.locator(".stamp-layer").count() == 1, 7000), "the reader pays")
-    clear_stamps([pg])
-    errors([pg])
-    pg.context.close()
-
-    host, guests, code = seat_table(browser, ["Steve", "Mia", "Jay", "Kev"])
-    everyone = [host] + guests
-    tv_ctx = browser.new_context(viewport={"width": 1366, "height": 768})
-    tv = tv_ctx.new_page()
-    tv._errs = []
-    tv._name = "tv"
-    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
-    tv.goto(BASE + f"#/tv/{code}", wait_until="networkidle")
-    start_game(host, everyone, "drama")
-    host.get_by_role("button", name="朗读", exact=True).click()
-    ok(until(lambda: view(guests[0])["mode"] == "read" and view(guests[0])["rset"] == "zh", 3000), "online: the table sees read aloud, the Chinese internet")
-    host.get_by_role("button", name="英文网络").click()
-    ok(until(lambda: view(guests[0])["rset"] == "en", 3000), "the host picks the English internet")
-    ok(guests[1].locator(".dm-kinds-read").count() == 1 and guests[1].locator(".dm-kinds .ui-pill-toggle").count() == 0, "a guest sees the kinds, and can't change them")
-    ok(until(lambda: any(w in " ".join(tv.locator(".tvd-chips").all_inner_texts()) for w in ("英文网络", "English internet")), 4000), "the TV says what's on tonight")
-    guests[0].get_by_role("radio", name="我要上台").click()
-    ok(until(lambda: view(host)["next"]["lo"] == 1 and not view(host)["next"]["auto"], 3000), "a volunteer: they read")
-    host.get_by_role("button", name="开演").click()
-    ok(until(lambda: view(host)["phase"] == "brief", 5000), "curtain up")
-    v = view(host)
-    reader = guests[0]
-    rv = view(reader)
-    ok(v["read"] and v["read"]["set"] == "en" and len(v["cast"]) == 1 and v["cast"][0]["pid"] == me(reader), "an English-internet piece, for the volunteer")
-    ok(len(v["read"]["lines"]) == 0 and len(rv["read"]["lines"]) >= 5, "the words: only on the reader's phone while they read it over")
-    ok(until(lambda: reader.locator(".dm-readcard .dm-reading p").count() == len(rv["read"]["lines"]), 3000), "the reader's card shows every line")
-    ok(host.locator(".dm-reading").count() == 0 and host.locator(".dm-read-how").count() == 1, "the audience sees how it's read, not the words")
-    ok(until(lambda: tv.locator(".tvd-title").count() == 1 and tv.locator(".tvd-hunt").count() == 1, 4000), "the TV shows the title and how to read it")
-    tv.wait_for_timeout(800)
-    tv.screenshot(path=os.path.join(OUT, "dmr-brief-tv.png"))
-    shot(reader, "dmr-card-online")
-    reader.get_by_role("button", name="准备好了，开始读").click()
-    ok(until(lambda: view(host)["phase"] == "act", 4000), "ready: the reading starts")
-    ok(until(lambda: reader.locator(".dm-reading.is-big p").count() == len(rv["read"]["lines"]), 3000), "the reader reads from their phone, big")
-    ok(until(lambda: all(g.locator(".dm-reading p").count() == len(rv["read"]["lines"]) and g.locator(".dm-reading.is-big").count() == 0 for g in everyone if g is not reader), 3000), "every other phone follows along")
-    ok(until(lambda: tv.locator(".tvd-script.is-read").count() == 1 and tv.locator(".tvd-script-steps").count() == 0, 4000), "the TV: the title, the kind, who's reading and how")
-    shot(host, "dmr-act-online")
-    tv.wait_for_timeout(1500)
-    tv.screenshot(path=os.path.join(OUT, "dmr-act-tv.png"))
-    reader.get_by_role("button", name="读完了，开始打星").click()
-    ok(until(lambda: view(host)["phase"] == "vote", 4000), "done: the stars")
-    for g in everyone:
-        if g is reader:
-            continue
-        g.wait_for_selector(".dm-ballot")
-        ok(g.locator(".dm-rates li").count() == 1, f"{g._name}: stars for the reader")
-        g.locator(".dm-rates li").first.locator(".dm-star").nth(4).click()
-        g.get_by_role("button", name="交卷").click()
-    ok(until(lambda: view(host)["phase"] == "reveal", 5000), "everyone voted: the reveal")
-    r = view(host)["result"]
-    ok(r["stars"][me(reader)] == 5 and r["best"] == [me(reader)] and not r["losers"], "five stars from everyone: the trophy, and nobody pays")
-    ok(until(lambda: host.locator(".dm-headline", has_text="全场五星").count() == 1, 5000), "the phones: five stars all round")
-    ok(until(lambda: any(w in (tv.locator(".tvd-headline").all_inner_texts() or [""])[0] for w in ("全场五星", "Five stars all round")), 5000), "the TV too")
-    tv.wait_for_timeout(3500)
-    tv.screenshot(path=os.path.join(OUT, "dmr-reveal-tv.png"))
-    errors(everyone + [tv])
-    for g in everyone:
-        g.context.close()
-    tv_ctx.close()
 
 TESTS = {
     "trip": [t_trip_single, t_trip_online],
     "superlatives": [t_superlatives_single, t_superlatives_scroll, t_superlatives_online, t_superlatives_whisper],
-    "drama": [t_drama_single, t_drama_duel, t_drama_online, t_drama_written, t_drama_cast_single, t_drama_cast_online, t_drama_classic, t_drama_groups, t_drama_read],
+    "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_online_camera],

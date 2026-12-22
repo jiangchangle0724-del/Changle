@@ -37,6 +37,10 @@ export function seated(l: Ledger, me: string | undefined): Member[] {
 /** Each kind of spending's name (categories.ts). */
 export const CATEGORY_WORD: Record<Category, Word> = { food: "catFood", groceries: "catGroceries", transport: "catTransport", lodging: "catLodging", fun: "catFun", shopping: "catShopping", other: "catOther" };
 
+/** What an expense is called: its note; with none, the business its receipt named; with neither, the kind it was given. Null when nothing was said of it. */
+export const calledOf = (e: Pick<Expense, "note" | "merchant" | "category">, lang: Lang): string | null =>
+  e.note || e.merchant || (e.category && e.category !== "other" ? say(lang, CATEGORY_WORD[e.category]) : null);
+
 /** What each little world is called (worlds.ts). */
 export const WORLD_WORD: Record<World, Word> = { table: "worldTable", dinner: "worldDinner", snow: "worldSnow", home: "worldHome", road: "worldRoad", sea: "worldSea", city: "worldCity", party: "worldParty", camp: "worldCamp", fly: "worldFly", newyear: "worldNewyear", games: "worldGames", shop: "worldShop", sport: "worldSport", music: "worldMusic" };
 

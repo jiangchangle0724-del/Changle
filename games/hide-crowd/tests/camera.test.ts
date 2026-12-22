@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { frameFloor } from "../src/client/camera";
+import { frameFloor, frameFloorIn } from "../src/client/camera";
 import { FLOOR_ART_AREA } from "../src/client/ui/floorArt";
 import { EXTRAS } from "../src/client/ui/extras";
 
@@ -40,6 +40,30 @@ test("the floor fills the screen: front row on the bottom margin, everyone insid
     // and it's tight: one way or the other the floor reaches the edge it's allowed to
     const side = Math.abs(onScreen(framing, aspect, FLOOR.halfWidth, FLOOR.height, FLOOR.near).x);
     assert.ok(side > 1 - 2 * MARGINS.side - 0.02 || back.y > 1 - 2 * MARGINS.top - 0.02, `${aspect}: the floor is as big as the screen allows`);
+  }
+});
+
+test("the lobby's warm-up: the whole floor lies inside its part of the big screen, as big as fits, on any screen", () => {
+  const part = { left: 0.03, right: 0.72, top: 0.16, bottom: 0.73 };
+  for (const aspect of [16 / 9, 16 / 10, 21 / 9, 4 / 3]) {
+    const framing = frameFloorIn(aspect, FLOOR, part);
+    const seen = { left: 1, right: -1, top: -1, bottom: 1 };
+    for (const x of [-FLOOR.halfWidth, FLOOR.halfWidth])
+      for (const y of [0, FLOOR.height])
+        for (const z of [FLOOR.near, FLOOR.far]) {
+          const point = onScreen(framing, aspect, x, y, z);
+          seen.left = Math.min(seen.left, point.x);
+          seen.right = Math.max(seen.right, point.x);
+          seen.top = Math.max(seen.top, point.y);
+          seen.bottom = Math.min(seen.bottom, point.y);
+        }
+    const room = 0.004;
+    assert.ok(seen.left >= part.left * 2 - 1 - room && seen.right <= part.right * 2 - 1 + room, `${aspect}: across (${seen.left}, ${seen.right})`);
+    assert.ok(seen.top <= 1 - part.top * 2 + room && seen.bottom >= 1 - part.bottom * 2 - room, `${aspect}: up and down (${seen.top}, ${seen.bottom})`);
+    // (and it's tight one way or the other)
+    const wide = (seen.right - seen.left) / ((part.right - part.left) * 2);
+    const tall = (seen.top - seen.bottom) / ((part.bottom - part.top) * 2);
+    assert.ok(Math.max(wide, tall) > 0.985, `${aspect}: as big as fits (${wide}, ${tall})`);
   }
 });
 

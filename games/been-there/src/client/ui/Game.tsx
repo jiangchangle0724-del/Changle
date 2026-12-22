@@ -8,7 +8,7 @@ import { sfx } from "../sound";
 import { getState, send, serverNow } from "../store";
 import { Assets } from "./Assets";
 import { Board, moodOf, reducedMotion, thisGame } from "./Board";
-import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
+import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, TeamFace, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
 import { Decision, isBare } from "./Decision";
 import { useSheetDrag } from "./drag";
 import { feedText } from "./feedText";
@@ -19,7 +19,7 @@ import { useHeld, useRerenderAt } from "./held";
 import { useSide } from "./floats";
 import { Dock, FaceRing, InForce, Rivals, Wallet, wayTo, type Panel } from "./Hud";
 import { ChevronIcon } from "./icons";
-import { CardFace, MoneyFx, MiniDice, RollMoment, cardThisTurn, rollBefore, useFresh } from "./Moments";
+import { CardFace, MoneyFx, RollMoment, cardThisTurn, useFresh } from "./Moments";
 import { Police, doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
 import { DealCall } from "./Deal";
@@ -202,12 +202,12 @@ export function Game({ v }: { v: RoomView }) {
         </div>
       </header>
       <div class="status">
-        {tip === "throw" ? (
+        {/* (one thing said at a time; several teams on this phone still hear whose throw it is) */}
+        {(tip !== "throw" || v.you.seats.length > 1) && <Banner v={v} onOpen={asked ? undefined : () => setAway("")} />}
+        {tip === "throw" && (
           <Tip at="hero" onClick={hideTip}>
             {t("tip_throw")}
           </Tip>
-        ) : (
-          <Banner v={v} onOpen={asked ? undefined : () => setAway("")} />
         )}
         <Feed v={v} n={side ? 3 : 1} said />
       </div>
@@ -406,14 +406,25 @@ function Banner({ v, onOpen }: { v: RoomView; onOpen?: () => void }) {
   // Another team's dice are rolling and its token is on the way.
   const move = mine ? null : planMove(v, [g.s.turn]);
   if (move && serverNow() < move.start + 3200) return <p class="banner">{t("rolling", { team: seatName(v, g.s.turn) })}</p>;
-  if (mine && onOpen)
-    return (
-      <button type="button" class="banner me" onClick={onOpen}>
-        {t("yourTurn")}
-      </button>
-    );
-  const who = mine && v.you.seats.length > 1 ? t("turnOf", { team: seatName(v, g.s.turn) }) : mine ? t("yourTurn") : t("turnOf", { team: seatName(v, g.s.turn) });
-  return <p class={`banner${mine ? " me" : ""}`}>{who}</p>;
+  if (!mine) return <p class="banner">{t("turnOf", { team: seatName(v, g.s.turn) })}</p>;
+  // (several teams on this phone: whose turn it is, with its face, so the phone gets to the right hands)
+  const shared = v.you.seats.length > 1;
+  const says = shared ? (
+    <>
+      <TeamFace color={teamOf(v, g.s.turn)?.color ?? 0} size={26} />
+      <span>{t("turnOf", { team: seatName(v, g.s.turn) })}</span>
+    </>
+  ) : (
+    t("yourTurn")
+  );
+  const look = `banner me${shared ? " who" : ""}`;
+  return onOpen ? (
+    <button type="button" class={look} onClick={onOpen}>
+      {says}
+    </button>
+  ) : (
+    <p class={look}>{says}</p>
+  );
 }
 
 /** Another team, tapped at the top of the screen: its money, how close it is, its cities; and a trade. */
@@ -463,53 +474,6 @@ function RivalSheet({ v, seat, onClose, onTrade }: { v: RoomView; seat: number; 
   );
 }
 
-export function Standings({ v, big, until }: { v: RoomView; big?: boolean; until?: number }) {
-  const g = v.game!;
-  const s = g.s;
-  // (what a move did to the teams shows with its decision window, while its token is on the way)
-  const hold = until ?? moveInPlay(v)?.ready ?? 0;
-  const ps = useHeld(s.ps, hold);
-  const worth = useHeld(g.worth, hold);
-  const list = (
-    <ul class={`standings${big ? " big" : ""}`}>
-      {ps.map((p, seat) => {
-        const team = teamOf(v, seat);
-        return (
-          <li key={seat} class={`${seat === s.turn ? "turn" : ""}${p.out ? " out" : ""}`}>
-            <TeamChip team={team} small={!big} mood={moodOf(v, seat)} />
-            {!big && <span class="name">{seatName(v, seat)}</span>}
-            <span class="num">{moneyOrHidden(worth[seat])}</span>
-            {big && (
-              <small class="muted num cash">
-                {t("cash")} {moneyOrHidden(p.cash)}
-              </small>
-            )}
-            {p.jail && <small class="tag">{t("inJail")}</small>}
-            {p.out && <small class="tag">{t("out")}</small>}
-            {team?.covered && <small class="tag">{t("covered")}</small>}
-            {big && team && !team.bot && (
-              <small class="muted members">
-                {team.members
-                  .map((id) => v.members.find((m) => m.id === id))
-                  .filter(Boolean)
-                  .map((m) => `${m!.name}${m!.online ? "" : "·" + t("away")}`)
-                  .join("、")}
-              </small>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-  if (!v.settings.hideCash || s.over) return list;
-  return (
-    <>
-      {list}
-      <p class="hint cash-note">{t("cashHiddenNote")}</p>
-    </>
-  );
-}
-
 /** The log, newest first. `said`: only what has happened, for the lines over the bar (whose turn it is
  * is said right beside them). */
 export function Feed({ v, n, said }: { v: RoomView; n?: number; said?: boolean }) {
@@ -539,10 +503,10 @@ export function Feed({ v, n, said }: { v: RoomView; n?: number; said?: boolean }
   );
 }
 
-/** "You've arrived", on the big screen: the city the player whose turn it is has just reached, once its
- * token has (`after`, server time). (A phone gets a postcard of a new city, ui/Touchdown.tsx, and finds
- * the rest in the city's sheet, a tap on the board.) */
-export function Arrival({ v, big = true, after = 0 }: { v: RoomView; big?: boolean; after?: number }) {
+/** The big screen's card of the city the team on turn has just come to (from `after`, server time: its
+ * token there): the picture right across, hello and how to say it, the time and weather there now, the
+ * city's rule and the real thing behind it. Who it is, and the dice, are on the board over it. */
+export function Arrival({ v, after = 0 }: { v: RoomView; after?: number }) {
   const g = v.game!;
   const s = g.s;
   const seat = s.turn;
@@ -557,37 +521,32 @@ export function Arrival({ v, big = true, after = 0 }: { v: RoomView; big?: boole
   if (!land || land.at !== pos) return null;
   const landId = land.id;
   const stamped = v.feed.some((f) => f.id >= landId && f.t === "game" && f.e.t === "stamp" && f.e.p === seat);
-  const roll = rollBefore(v, seat, landId);
   const lang = getLang();
   return (
-    <article class={`arrival${big ? " big" : ""}`} key={landId}>
-      <ArrivalFrame id={city.id} big={big} />
+    <article class="arrival" key={landId}>
+      <ArrivalFrame id={city.id} />
       <div class="arrival-text">
-        <p class="arrival-who">
-          <SeatChip v={v} seat={seat} small /> {roll && <MiniDice roll={roll} size={big ? 30 : 20} />} {t("arrivedIn")}
-        </p>
         <h3>
           {tx(city.name)} <small>{lang === "zh" ? city.name.en : city.name.zh}</small>
         </h3>
-        <ArrivalLocal v={v} city={city.id} land={landId} seat={seat} big={big} />
+        <ArrivalLocal v={v} city={city.id} land={landId} seat={seat} />
         <p class="arrival-rule">
           <b>{tx(city.rule.title)}</b>
-          {colon()}
           {tx(city.rule.text)}
         </p>
         {/* The real fact behind the rule, for the room to read. Not while the quiz is asking about this very city. */}
-        {big && !(g.trivia?.open && g.trivia.city === city.id) && (
+        {!(g.trivia?.open && g.trivia.city === city.id) && (
           <p class="arrival-fact">
             <b>{t("realBasis")}</b>
             {colon()}
-            {tx(city.basis)} <small>{hostOf(city.source)}</small>
+            {tx(city.basis)}
           </p>
         )}
       </div>
       {/* (the song playing has a place of its own: TvNowPlaying) */}
       {stamped && (
         <div class="arrival-stamp">
-          <Stamp id={city.id} size={big ? 120 : 64} turn={-10} lang={lang} fresh />
+          <Stamp id={city.id} size={120} turn={-10} lang={lang} fresh />
         </div>
       )}
     </article>

@@ -224,7 +224,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   ],
   wheel: [
     f("转盘上写满惩罚", "The wheel is full of penalties.", { players: 4, center: { prop: "wheel" } }),
-    f("惩罚可以自己改", "Change them to suit your table.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
+    f("换一套，或者自己写", "Swap the wheel, or write your own.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
     f("转到什么，就做什么", "Spin it. Do what it lands on.", {
       left: { prop: "wheel", motion: "spin" },
       center: { mascot: "point", flip: true, mark: "!" },

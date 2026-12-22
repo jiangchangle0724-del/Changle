@@ -18,6 +18,7 @@
   `body-0`…`body-14`、`arm-0`…`arm-14`（一只手，竖直向上，网页放到两边再转）、`face-*`（smile blink left right down happy wow dizzy squeeze）、
   `hat-*`（`HATS` 十六样加主人的 `crown`）。360 见方，脚在 86.7% 高的地方。加一顶帽子：`guests.py` 里画，`HATS` 末尾加名字，
   `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。有季节的（圣诞帽、羊角帽）在 `online/table/look.ts` 的 `inSeason`。
+- `wheel/`：命运转盘每一格的小玩具（320）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
 - `prop/`：游戏台面上的道具（`site/scripts/art/props.py`，网页里 `prop("bottle")`，`site/src/ui/props.ts`）：
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，
@@ -40,3 +41,15 @@
 字用 `text(..., face=UNB)`，中文用 `CJK`；软的、不规则的形状用 `sdf_mesh`（像捏黏土）。骰子团子直接用 `dumpling(...)`，可以戴帽子、换表情。
 
 环境：Python 3.11，`pip install -r requirements.txt`（bpy 就是 Blender 本体），加系统里的 Noto 中文字体。没有显卡也能跑，一张大约一分钟。
+
+## 谁是卧底的舞台
+
+`site/scripts/art/undercover.py` 画团子分局那一套（灯、转桌、房间、15 种颜色的团子、手、帽子、笼子、词卡），图在
+`site/public/art/undercover/v1/`，自己一个版本号，不走 `lib/art.ts`。跟别的玩具不同，它们要叠在一起动，所以同一盏头顶的灯、
+说好的镜头（桌子往下看 30 度、离它 3.2 圈远；团子往下看 24 度），图的大小和网页里的算式（`src/party/undercover/layout.ts`、`stage.css`
+开头那段）对得上，改一边要改另一边。
+
+- `python undercover.py all`（全部）或 `python undercover.py skins wear table`，单画一顶帽子写它的名字（`python undercover.py crown`）；
+  `--draft` 出小样，在 `scripts/art/out/uc/`。要画的有：`skins` `arms` `wear` `table` `lamp` `room` `cards` `cage`。
+- 每种颜色两张：`skin/0-lit`（灯下）和 `skin/0-dim`（灯外），网页让它们一张叠一张地淡进淡出，不用现算光。
+- 加一顶帽子：写一个 `w_名字()`，登记进 `WEAR`，画出来，再在 `cast.ts` 里用上。

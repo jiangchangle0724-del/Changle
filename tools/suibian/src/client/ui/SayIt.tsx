@@ -1,78 +1,70 @@
-// The one-line start (2026-12-12): say it in a line, and the capsules above fill themselves in. Claude
-// reads it where the server has a key and the account has uses left today; otherwise rules on the
-// phone do (engine/intent-local.ts). Everything it filled in stays there to change.
+// The one line (2026-12-12; since 2026-12-21 it goes straight to the places: Steve, 「我点一下红圈出来的
+// 按钮就直接抵达餐厅页面」). Say it, tap the arrow, and the restaurants are there: the day, the area, who
+// with and the food are all read from it. Claude reads it where the server has a key and the account has
+// uses left today; otherwise rules on the phone do (engine/intent-local.ts). The food in its own words is
+// always read here: only that much of the line goes on, to be searched for.
 import { ArrowUp, Sparkles } from "lucide-preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { INTENT_MAX, cleanIntent, readLine, type Intent } from "../../engine";
+import { line as kept } from "../draft";
 import { t } from "../i18n";
 import { api } from "../net";
 
-/** `fill` applies what was understood and says it back in words (none: nothing it could use). */
-export function SayIt({ fill, ai }: { fill: (i: Intent) => string[]; ai: boolean }) {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
+/** `ask` applies what was understood, says it back in words (none: nothing it could use), and goes. */
+export function SayIt({ ask, ai, busy }: { ask: (i: Intent) => string[]; ai: boolean; busy: boolean }) {
+  // Back from the places, the line is still there to change.
+  const [text, setText] = useState(() => kept.get() ?? "");
+  const [reading, setReading] = useState(false);
   const [note, setNote] = useState("");
-  const ask = async () => {
+  const gone = useRef(false);
+  useEffect(() => () => void (gone.current = true), []);
+  const go = async () => {
     const line = text.trim();
-    if (!line || busy) return;
-    setBusy(true);
+    if (!line || reading || busy) return;
+    setReading(true);
     setNote("");
+    const here = readLine(line, Date.now());
     const res = ai ? await api<{ intent?: unknown }>("/api/intent", { method: "POST", body: JSON.stringify({ text: line }) }) : null;
+    if (gone.current) return;
     const answer = res?.ok && res.data.intent && typeof res.data.intent === "object" && !Array.isArray(res.data.intent) ? cleanIntent(res.data.intent) : null;
-    // No answer, or an empty one: the phone reads the line itself.
-    const intent = answer && Object.keys(answer).length ? answer : readLine(line, Date.now());
-    setBusy(false);
-    const words = fill(intent);
-    if (words.length) (document.activeElement as HTMLElement | null)?.blur();
+    // No answer, or an empty one: the phone reads the line itself. What only it reads goes along either way.
+    const intent = answer && Object.keys(answer).length ? cleanIntent({ ...answer, near: here.near, words: here.words, halal: here.halal, bans: here.bans }) : here;
+    setReading(false);
+    const words = ask(intent);
+    if (words.length) {
+      (document.activeElement as HTMLElement | null)?.blur();
+      kept.set(line);
+    }
     setNote(words.length ? t("sayDone", { what: words.join(" · ") }) : t("sayNothing"));
   };
+  const looking = reading || busy;
   return (
     <form
       class="say"
       onSubmit={(e) => {
         e.preventDefault();
-        void ask();
+        void go();
       }}
     >
       <div class={`say-row${text.trim() ? " typed" : ""}`}>
         <Sparkles aria-hidden="true" />
         <input
           type="text"
-          enterKeyHint="go"
+          enterKeyHint="search"
           maxLength={INTENT_MAX}
           value={text}
           placeholder={t("sayHint")}
           aria-label={t("sayLabel")}
-          onInput={(e) => setText((e.target as HTMLInputElement).value)}
+          onInput={(e) => {
+            const v = (e.target as HTMLInputElement).value;
+            setText(v);
+            setNote("");
+            if (!v.trim()) kept.set(null);
+          }}
         />
-        <button type="submit" class="say-go press" aria-label={t(busy ? "sayBusy" : "sayGo")} disabled={busy || !text.trim()}><ArrowUp aria-hidden="true" /></button>
+        <button type="submit" class={`say-go press${looking ? " busy" : ""}`} aria-label={t(looking ? "sayBusy" : "sayGo")} disabled={looking || !text.trim()}><ArrowUp aria-hidden="true" /></button>
       </div>
       <p class="say-note small" role="status">{note}</p>
     </form>
   );
-}
-
-const LIKES = "suibian:likes";
-
-/** Foods picked on the home page (on the table, or in the line), kept for this phone's own first round at the table it opens next. */
-export function keepLikes(likes: string[] | undefined) {
-  try {
-    if (likes?.length) sessionStorage.setItem(LIKES, JSON.stringify({ likes, at: Date.now() }));
-    else sessionStorage.removeItem(LIKES);
-  } catch {
-    // Private mode or storage off: the first round just starts empty.
-  }
-}
-
-/** Takes them back once (within half an hour of opening the table), or none. */
-export function takeLikes(): string[] {
-  try {
-    const raw = sessionStorage.getItem(LIKES);
-    sessionStorage.removeItem(LIKES);
-    const kept = raw ? (JSON.parse(raw) as { likes?: unknown; at?: number }) : null;
-    if (!kept || !Array.isArray(kept.likes) || Date.now() - (kept.at ?? 0) > 30 * 60_000) return [];
-    return kept.likes.filter((x): x is string => typeof x === "string");
-  } catch {
-    return [];
-  }
 }

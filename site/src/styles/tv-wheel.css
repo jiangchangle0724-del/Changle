@@ -1,30 +1,16 @@
 /*
- * 命运转盘 on the big screen (online/games/TvWheel.tsx): the wheel, large, in the blue gel; whose
- * turn and what the slice says on the right.
+ * 命运转盘 on the big screen (online/games/TvWheel.tsx): the wheel on the left and whose turn it is
+ * beside it; a spin fills the screen; then the wheel moves over and what it means is on the right.
  */
 
-/* ---------- the wheel ---------- */
+/* ---------- the wheel: the box it stands in at rest (games/wheel/Stage.tsx draws it, and moves in close from there) ---------- */
 .tvw-wheel {
   position: absolute;
   left: 70px;
-  top: 112px;
-  width: 720px;
-  height: 760px;
-}
-.tvw-wheel svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  cursor: default;
-}
-/* (the landed slice's lit fill and bright edge come with the disc, games/wheel.css) */
-.tvw-wheel.is-landed .is-hit {
-  animation: tvw-hit 1.2s ease-in-out 3;
-}
-@keyframes tvw-hit {
-  50% {
-    opacity: 0.72;
-  }
+  top: 118px;
+  width: 740px;
+  height: 740px;
+  min-height: 0;
 }
 
 /* ---------- the side ---------- */
@@ -41,6 +27,14 @@
   gap: 24px;
   text-align: center;
   animation: tvx-enter 0.5s var(--ease-out) both;
+}
+/* while it spins the screen is the wheel's */
+.tvw-side.is-away {
+  opacity: 0;
+  transition: opacity 0.25s var(--ease-out);
+}
+.tvw-side.is-up {
+  left: 830px;
 }
 .tvw-head {
   margin: 0;
@@ -113,8 +107,10 @@
 @media (prefers-reduced-motion: reduce) {
   .tvw-side,
   .tvw-chip,
-  .tvw-prompt,
-  .tvw-wheel.is-landed .is-hit {
+  .tvw-prompt {
     animation: none;
+  }
+  .tvw-side.is-away {
+    transition: none;
   }
 }

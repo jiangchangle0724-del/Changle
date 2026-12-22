@@ -7,7 +7,7 @@ import type { Slot, SlotDay } from "../../engine/slots";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import type { DeliveryRule, PickupPoint } from "../../engine/types";
-import { slotDayWords, t } from "../i18n";
+import { said, slotDayWords, t } from "../i18n";
 import { IconNext, IconPin, svg } from "./common";
 
 /** A delivery van. */
@@ -49,8 +49,8 @@ export function Slip({ points, rules, slot, now = Date.now(), onOpen }: { points
   const when = slot ? t(first ? "slipFrom" : "slipDoorFrom", { time }) : first ? first.hours || t("askTimes") : doors.length ? doors[0].hours || t("delivery") : t("post");
   // where: the first place (and how many more), and the other ways
   const where = first
-    ? [points.length > 1 ? `${first.name} ${t("slipMore", { n: points.length - 1 })}` : first.name, doors.length ? t("slipDoorToo") : "", posts.length ? t("postCount") : ""]
-    : [doors.length ? (doors.length > 1 ? `${doors[0].label} ${t("slipMore", { n: doors.length - 1 })}` : doors[0].label) : "", posts.length ? (doors.length ? t("postCount") : posts[0].label) : ""];
+    ? [points.length > 1 ? `${said(first.name)} ${t("slipMore", { n: points.length - 1 })}` : first.name, doors.length ? t("slipDoorToo") : "", posts.length ? t("postCount") : ""]
+    : [doors.length ? (doors.length > 1 ? `${said(doors[0].label)} ${t("slipMore", { n: doors.length - 1 })}` : doors[0].label) : "", posts.length ? (doors.length ? t("postCount") : posts[0].label) : ""];
   return (
     <button type="button" class="slip" onClick={onOpen}>
       <span class="slip-stub">

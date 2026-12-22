@@ -217,58 +217,53 @@ def t_truth(host, everyone):
     end_game(host, everyone)
 
 def t_undercover(host, everyone):
+    from undercover_net_check import held_word, hold, vote  # (a card is held to be read; a vote is a tap and a button)
     start_game(host, everyone, "undercover")
     shot(everyone[1], "uc-setup")
     host.get_by_role("button", name="发词").click()
+    ok(until(lambda: view(host)["phase"] == "word"), "[undercover] the words are dealt")
     time.sleep(0.8)
-    words = {}
-    for g in everyone:
-        g.locator(".cloche-dome").click()
-    time.sleep(1.0)
-    for g in everyone:
-        words[g._name] = g.locator(".word-big").inner_text()
-    shot(everyone[2], "uc-word")
+    # letting go of the card tells the table you've seen it
+    words = {g._name: hold(g, during=lambda g=g: held_word(g)) for g in everyone}
     distinct = set(words.values())
     ok(len(distinct) == 2, f"[undercover] two different words dealt {words}")
     counts = {w: list(words.values()).count(w) for w in distinct}
     ok(sorted(counts.values()) == [1, 3], f"[undercover] one undercover, three civilians {counts}")
     uc_word = min(counts, key=counts.get)
     uc_phone = next(g for g in everyone if words[g._name] == uc_word)
-    for g in everyone:
-        g.get_by_role("button", name="记住了").click()
-    ok(until(lambda: view(host)["phase"] == "talk"), "[undercover] everyone ready: talk starts")
+    ok(until(lambda: view(host)["phase"] == "talk"), "[undercover] everyone has seen their word: talk starts")
     for i in range(4):
         v = view(host)
         if v["phase"] != "talk":
             break
         sp = by_pid(everyone, v["order"][v["speaker"]])
-        sp.get_by_placeholder(re.compile("一句话描述")).fill(f"第{i+1}个人的描述")
+        sp.locator(".uc-form input").fill(f"第{i+1}个人的描述")
         if i == 1:
             shot(sp, "uc-talk")
-        sp.get_by_role("button", name="说完了").click()
-        time.sleep(0.5)
+        sp.locator(".uc-form button[type=submit]").click()
+        until(lambda: view(host)["phase"] != "talk" or view(host)["speaker"] > i)
     ok(until(lambda: view(host)["phase"] == "vote"), "[undercover] vote phase")
+    time.sleep(0.8)
     shot(everyone[0], "uc-vote")
     target = me(uc_phone)
-    target_name = uc_phone._name
     for g in everyone:
-        if g is uc_phone:
-            g.locator(".picker .chip:not([disabled])").first.click()
-        else:
-            g.locator(".picker .chip", has_text=target_name).click()
-        time.sleep(0.25)
+        vote(g, uc_phone._name if g is not uc_phone else next(x for x in everyone if x is not g)._name)
     ok(until(lambda: view(host)["phase"] == "reveal"), "[undercover] all voted: reveal")
-    time.sleep(1.6)
-    shot(everyone[3], "uc-reveal")
     out = view(host)["out"]
     ok(out and out["pid"] == target and out["role"] == "uc", f"[undercover] the undercover is out {out}")
-    host.get_by_role("button", name="看结果").click()
-    ok(until(lambda: view(host)["phase"] == "end"), "[undercover] game over")
+    # the threads fly over, the lamp goes out, the lamp comes on: then the host can go on
+    b = host.get_by_role("button", name="看结案")
+    ok(until(lambda: b.count() > 0, 15000), "[undercover] who they were, told")
     time.sleep(0.6)
-    shot(uc_phone, "uc-end-stamp")
-    clear_stamps(everyone)
+    shot(everyone[3], "uc-reveal")
+    b.click()
+    ok(until(lambda: view(host)["phase"] == "end"), "[undercover] game over")
+    time.sleep(1.2)
     shot(everyone[1], "uc-end")
     ok("平民赢了" in everyone[1].locator(".net-body").inner_text(), "[undercover] civilians win")
+    until(lambda: uc_phone.locator(".stamp-layer").count() > 0, 9000)
+    shot(uc_phone, "uc-end-stamp")
+    clear_stamps(everyone)
     end_game(host, everyone)
 
 def ink(pg):

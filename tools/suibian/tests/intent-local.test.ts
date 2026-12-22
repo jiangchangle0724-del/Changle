@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CUISINES, MENU, NEIGHBOURHOODS, cleanIntent, intentAt, readLine, vancouverMs, type Intent } from "../src/engine";
+import { CUISINES, MENU, NEIGHBOURHOODS, cleanIntent, cleanWords, intentAt, readLine, vancouverMs, type Intent } from "../src/engine";
 
 const NOW = vancouverMs({ y: 2026, m: 12, d: 12 }, 9 * 60);
-type Fixture = { text: string; expect: Record<keyof Intent, unknown>; local?: boolean };
+type Fixture = { text: string; expect: Partial<Record<keyof Intent, unknown>>; local?: boolean };
 const fixtures: Fixture[] = readFileSync(new URL("./fixtures/intent-lines.jsonl", import.meta.url), "utf8").trim().split("\n").map((line) => JSON.parse(line));
 
 for (const fixture of fixtures.filter((f) => f.local !== false)) {
   test(`local intent: ${fixture.text}`, () => {
     const got = readLine(fixture.text, NOW);
     const expected = cleanIntent(fixture.expect);
-    for (const field of ["occasion", "hood", "range"] as const) assert.equal(got[field], expected[field], field);
+    for (const field of ["occasion", "hood", "range", "near", "halal"] as const) assert.equal(got[field], expected[field], field);
     assert.deepEqual(new Set(got.likes), new Set(expected.likes));
+    assert.deepEqual(new Set(got.bans), new Set(expected.bans));
+    if ("words" in fixture.expect) assert.equal(got.words, expected.words, "words");
     assert.equal(intentAt(got, NOW), intentAt(expected, NOW));
     assert.deepEqual(cleanIntent(got), got);
   });
@@ -28,7 +30,7 @@ test("local intent: all menu names and neighbourhoods are read from the engine",
 });
 
 test("local intent: aliases use whole English words and longer overlapping names", () => {
-  assert.deepEqual(readLine("KOREAN BBQ 兰州拉面 意面 饺子 烧烤", NOW).likes, ["kbbq", "noodles", "italian", "northern", "chinese_bbq"]);
+  assert.deepEqual(readLine("KOREAN BBQ 兰州拉面 意面 饺子 烧烤", NOW).likes, ["kbbq", "noodles", "italian", "northern", "chinese_bbq"], "饺子: a noodle and dumpling house, or a northern place");
   assert.deepEqual(readLine("phone update salmon overdrive 18 min", NOW), {});
   assert.deepEqual(readLine("korean bbq and korean, ramen and 兰州拉面", NOW).likes, ["kbbq", "korean", "ramen", "noodles"]);
 });
@@ -54,10 +56,14 @@ test("local intent: clocks, meal words and Chinese numbers", () => {
 });
 
 test("local intent: distance is explicit or nearby without an area", () => {
-  for (const [line, range] of [["步行两分钟", "walk5"], ["走路三十分钟", "walk30"], ["驾车二十分钟", "drive15"], ["drive 23 min", "drive25"], ["drive 100 min", "drive40"], ["near me", "walk10"], ["远点也行", "any"], ["UBC walk 18 min", "walk20"]] as const) {
+  for (const [line, range] of [["步行两分钟", "walk5"], ["走路三十分钟", "walk30"], ["驾车二十分钟", "drive15"], ["drive 23 min", "drive25"], ["drive 100 min", "drive40"], ["远点也行", "any"], ["UBC walk 18 min", "walk20"]] as const) {
     assert.equal(readLine(line, NOW).range, range, line);
   }
   assert.equal(readLine("nearby Richmond", NOW).range, undefined);
+  // 附近 is around the phone, unless an area was named: then it's that area.
+  assert.deepEqual(readLine("near me", NOW), { near: true });
+  assert.deepEqual(readLine("nearby Richmond", NOW), { hood: "Richmond" });
+  assert.deepEqual(readLine("Metrotown 附近的火锅", NOW), { hood: "Burnaby Metrotown", likes: ["hotpot"], words: "火锅" });
 });
 
 test("local intent: empty, long and unrelated input stays clean", () => {
@@ -84,10 +90,24 @@ test("local intent: a bare 1 to 9 o'clock meal is afternoon or evening, unless i
 
 test("local intent: halves of area names and 不限 about other things are not choices", () => {
   for (const line of ["main course", "city centre brunch", "St. Patrick's day dinner"]) assert.equal(readLine(line, NOW).hood, undefined, line);
-  assert.equal(readLine("Burnaby", NOW).hood, "Burnaby Metrotown");
+  assert.equal(readLine("Burnaby", NOW).hood, "Burnaby", "the whole city, not one mall in it");
+  assert.equal(readLine("metrotown, burnaby", NOW).hood, "Burnaby Metrotown", "one inside the other: the smaller");
+  assert.equal(readLine("downtown vancouver", NOW).hood, "Downtown");
+  assert.equal(readLine("downtown new west", NOW).hood, "New Westminster");
+  assert.equal(readLine("north vancouver", NOW).hood, "North Vancouver");
   assert.equal(readLine("near commercial dr", NOW).hood, "Commercial Dr");
   assert.equal(readLine("预算不限吃海鲜", NOW).range, undefined);
-  assert.deepEqual(readLine("想吃面包", NOW), {});
+  assert.deepEqual(readLine("想吃面包", NOW), { likes: ["cafe"], words: "面包" }, "面包 isn't 面");
+  assert.deepEqual(readLine("上面的规则", NOW), {});
+});
+
+test("local intent: words that go to Google are only the food, never who or where (privacy.html says so)", () => {
+  for (const line of ["跟小明和佳佳去吃酸菜鱼", "周五晚上七点去 Richmond 吃酸菜鱼 8个人", "带我妈吃酸菜鱼吧", "酸菜鱼"]) assert.equal(readLine(line, NOW).words, "酸菜鱼", line);
+  for (const line of ["604-555-1234", "steve@example.com 吃饭", "去我家吃饭 1234 Main St", "帮我看看明天会不会下雨", "how are you", "今晚吃饭吗"]) assert.equal(readLine(line, NOW).words, undefined, line);
+  assert.equal(cleanWords("https://example.com"), undefined);
+  assert.equal(cleanWords("6045551234 pho"), undefined);
+  assert.equal(cleanWords("x".repeat(31)), undefined);
+  assert.equal(cleanWords("  bubble\n tea "), "bubble tea");
 });
 
 test("local intent: distance in either order, by the hour, and the weekend", () => {

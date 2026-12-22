@@ -8,7 +8,7 @@
 // context the first tap unlocked, so iPhones play it too) on the bus the game's sounds duck, and its
 // level comes down when the room's attention is elsewhere (ui/bgmPlan.ts). Nothing is fetched or
 // played while the sound is off.
-import { BASE } from "./base";
+import { file } from "./base";
 import META from "./bgm.json";
 import { audioCtx, isMuted, musicBus, setThemeOn } from "./sound";
 
@@ -49,8 +49,8 @@ const UP = 1.8;
 /** An ending whose moment went by longer ago than this isn't played (a phone back from its lock screen). */
 const LATE = 2000;
 
-export const themeFile = (mono: boolean) => `${BASE}/music/${mono ? META.theme.mono : META.theme.stereo}`;
-export const finaleFile = () => `${BASE}/music/${META.finale.file}`;
+export const themeFile = (mono: boolean) => file(`music/${mono ? META.theme.mono : META.theme.stereo}`);
+export const finaleFile = () => file(`music/${META.finale.file}`);
 
 function decode(c: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
   return new Promise((resolve, reject) => {

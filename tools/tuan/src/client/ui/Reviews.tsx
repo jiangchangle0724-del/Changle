@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage, PublicReview } from "../../api";
 import { REVIEW_PHOTOS_MAX, REVIEW_WORDS_MAX } from "../../engine/review";
 import { ApiFail, getShopReviews, keepReviewed, keepVote, photoUrl, reviewedHere, reviewOrder, uploadReviewPhoto, votedHelpful, voteHelpful } from "../api";
-import { dayText, t } from "../i18n";
+import { dayText, listSaid, t } from "../i18n";
 import { IconClose, IconPlus, Lines, Sheet, svg } from "./common";
 
 /** A thumb up: 有用, filled once said. */
@@ -114,7 +114,7 @@ export function ReviewItem({ review, helpful = "vote", children }: { review: Pub
         </ul>
       )}
       {looking !== null && <PhotoSheet title={t("reviewPhotosOf", { name: review.name })} shots={photos.map((photo) => ({ photo, review }))} first={looking} onClose={() => setLooking(null)} />}
-      {review.goods && <p class="hint">{t("reviewBought", { goods: review.goods })}</p>}
+      {review.goods && <p class="hint">{t("reviewBought", { goods: listSaid(review.goods) })}</p>}
       {review.reply && (
         <div class="review-reply">
           <span class="field-label">{t("reviewReply")}</span>
@@ -170,7 +170,7 @@ function PhotoSheet({ title, shots, first, caption = false, onClose }: { title: 
             <span class="hint review-at">{dayText(shown.review.at)}</span>
           </div>
           {shown.review.words && <Lines class="review-words shot-words" text={shown.review.words} />}
-          {shown.review.goods && <p class="hint">{t("reviewBought", { goods: shown.review.goods })}</p>}
+          {shown.review.goods && <p class="hint">{t("reviewBought", { goods: listSaid(shown.review.goods) })}</p>}
         </div>
       )}
     </Sheet>

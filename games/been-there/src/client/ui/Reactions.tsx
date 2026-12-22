@@ -1,8 +1,9 @@
 // Reactions (表情): a team's player taps its character's face in a mood (好耶！ 不会吧！ 呜呜… 嗯？ 嘿嘿),
-// and every screen in the room shows it for a moment, rising off the board's corner: no typing, so
-// nothing to watch over. On a phone the round button in the board's top left corner opens the five;
-// the big screen only shows them, bigger, with a small sound. One a player every 1.5 s (the room
-// drops quicker ones), never kept. Decoration: with reduced motion they appear and fade, nothing moves.
+// and every screen in the room shows it for a moment: no typing, so nothing to watch over. A phone has
+// a round button for the five, and what's said rises beside the board; on the big screen it comes from
+// under the team's own plate (`useSays`, ui/Screen.tsx TvTeams), with a small sound. On the 3D table the
+// team's traveler acts it out (ui/World3D.tsx). One a player every 1.5 s (the room drops quicker ones),
+// never kept. Decoration: with reduced motion they appear and fade, nothing moves.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { REACTIONS, TIMING, type ReactionId, type RoomView } from "../../room/protocol";
 import { t, type Key } from "../i18n";
@@ -11,7 +12,7 @@ import { sfx } from "../sound";
 import { send } from "../store";
 import { TEAM_COLORS, TEAM_LETTERS, TeamFace } from "./common";
 
-const word = (r: ReactionId) => t(`react_${r}` as Key);
+export const reactionWord = (r: ReactionId) => t(`react_${r}` as Key);
 
 /** The reactions showing now, as they come and go. */
 function useReactions() {
@@ -20,26 +21,37 @@ function useReactions() {
   return list;
 }
 
-/** The reactions rising off the board's corner (a phone's bottom left; the big screen's, bigger). */
-export function ReactBubbles({ v, big }: { v: RoomView; big?: boolean }) {
+/** The big screen's: what each team has just said, by its seat, the newest of each. A new one has a small
+ * sound (phones stay quiet: they're in everyone's hands). */
+export function useSays(v: RoomView) {
   const list = useReactions();
-  // The big screen gives each new one a small sound (phones stay quiet: they're in everyone's hands).
   const last = useRef(0);
   useEffect(() => {
     const newest = list.at(-1)?.id ?? 0;
-    if (big && newest > last.current && last.current !== 0) sfx.tap();
+    if (newest > last.current && last.current !== 0) sfx.tap();
     last.current = Math.max(last.current, newest, 1);
-  }, [list, big]);
+  }, [list]);
+  const says = new Map<number, (typeof list)[number]>();
+  for (const x of list) {
+    const seat = v.teams.find((tm) => tm.id === x.team)?.seat;
+    if (seat !== undefined && seat !== null) says.set(seat, x);
+  }
+  return says;
+}
+
+/** A phone's: the reactions rising beside the board. */
+export function ReactBubbles({ v }: { v: RoomView }) {
+  const list = useReactions();
   if (!list.length) return null;
   return (
-    <div class={`reactions${big ? " big" : ""}`} aria-hidden="true">
+    <div class="reactions" aria-hidden="true">
       {list.map((x) => {
         const team = v.teams.find((tm) => tm.id === x.team);
         if (!team) return null;
         return (
           <div key={x.id} class="reaction" style={{ "--team": TEAM_COLORS[team.color] }}>
-            <TeamFace color={team.color} size={big ? 54 : 32} mood={x.r} />
-            <b class="reaction-word">{word(x.r)}</b>
+            <TeamFace color={team.color} size={32} mood={x.r} />
+            <b class="reaction-word">{reactionWord(x.r)}</b>
             <span class="reaction-who">{TEAM_LETTERS[team.color]}</span>
           </div>
         );
@@ -94,9 +106,9 @@ export function ReactButton({ v, hidden }: { v: RoomView; hidden?: boolean }) {
       {open && (
         <div class="react-row" role="group" aria-label={t("reactOpen")}>
           {REACTIONS.map((r) => (
-            <button key={r} type="button" class="react-opt" aria-label={t("reactSend", { word: word(r) })} title={word(r)} onClick={() => react(r)}>
+            <button key={r} type="button" class="react-opt" aria-label={t("reactSend", { word: reactionWord(r) })} title={reactionWord(r)} onClick={() => react(r)}>
               <TeamFace color={team.color} size={30} mood={r} />
-              <small>{word(r)}</small>
+              <small>{reactionWord(r)}</small>
             </button>
           ))}
         </div>

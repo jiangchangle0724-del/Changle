@@ -23,7 +23,7 @@ import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
-import { CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Was } from "./common";
+import { Allergens, CopyButton, IconCheck, IconClock, IconNext, IconShare, initial, Keep, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -142,7 +142,7 @@ export function GoodPage(props: GoodPageProps) {
           </div>
         ) : (
           <div class="detail-slide detail-initial" aria-hidden="true">
-            {[...item.name.trim()][0] ?? ""}
+            {initial(item.name)}
           </div>
         )}
         {pictures.length > 1 && (
@@ -165,7 +165,8 @@ export function GoodPage(props: GoodPageProps) {
         </p>
         {/* what it is, in its shop's words, before anything else to do with it */}
         {item.detail && <Note text={item.detail} />}
-        {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
+        {item.allergens && <Allergens text={item.allergens} />}
+        <Translated of={[item.name, item.variant, item.detail, item.allergens]} />
         {!match && pickup.active && <p class="hint">{t("noPickupMatch")}</p>}
         {props.options}
         <Slip points={page.points} rules={page.rules} slot={match?.slot ?? firstFree(page.slots)} onOpen={props.onHow} />

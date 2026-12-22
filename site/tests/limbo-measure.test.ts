@@ -333,6 +333,21 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
   ok(pass([upAgain, { ms: 4000, yaw: [184, 186], tip: [9, 9] }]) === null, "or left on the same chest: nothing");
   const next = pass([upAgain, { ms: 450, yaw: [184, 2], tip: [9, 44] }, { ...reading, yaw: [2, 70] }, { ms: 600, yaw: [70, 250], tip: [40, 9] }, { ...chest, yaw: [250, 251] }]);
   ok(next !== null && next > 500 && next < 1000, `taken off, handed on, read, and onto the next chest: on, ${next?.toFixed(0)} ms after it gets there`);
+  // it says so when somebody takes it off that chest, once; and that there is nothing to wait for when nobody knows how it faced there
+  {
+    const w = handover();
+    ok(w.over() === false, "never told how it faced on that chest: no waiting for it to come off");
+    w.played(held(184, 9));
+    ok(w.over() === true, "told: it waits");
+    let t = 0;
+    let taken = 0;
+    let when = 0;
+    for (; t < 2000; t += 1000 / 60) if (w.add(held(184 + noise(1.1), 9 + noise(1.1), noise(1.1)), t).taken) taken++;
+    ok(taken === 0, "on it still: not taken");
+    const off = t;
+    for (; t < 4000; t += 1000 / 60) if (w.add(held(4 + noise(1.1), 40 + noise(1.1), noise(1.1)), t).taken) (taken++, (when = t));
+    ok(taken === 1 && when - off < 300, `taken off to look at it: said once, after ${(when - off).toFixed(0)} ms`);
+  }
   // somebody playing alone keeps it on: standing straight and still again is enough
   const solo = pass([upAgain, { ms: 4000, yaw: [184, 186], tip: [9, 9] }], true);
   ok(solo !== null && solo > 1200 && solo < 2200, `the same player again, standing straight with it on: ready ${solo?.toFixed(0)} ms after they're up`);
