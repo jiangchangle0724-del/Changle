@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, ChevronLeft } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ChevronLeft, Keyboard, Smile } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { EASE, LIGHTS, play, reduced, setLight } from "../lib/motion";
 import { sfx } from "../lib/sfx";
@@ -10,8 +10,12 @@ import { Avatar, AV_COLORS, colorFor } from "./Avatar";
 import { PageLoading } from "../games/GameLoading";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
+import { readSticker, stickerOf, type MoveId } from "../shared/toy";
+import { Sticker } from "./toy/Sticker";
+import { StickerTray } from "./toy/StickerTray";
 
-type Line = ChatMsg & { state?: "sending" | "failed" };
+/** `k`: the number it had while it was on its way (it stays the same line on the page); `fresh`: it came while you were here */
+type Line = ChatMsg & { state?: "sending" | "failed"; k?: number; fresh?: boolean };
 
 const PAGE = 60;
 const GAP = 15 * 60_000;
@@ -49,6 +53,7 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
   const [attempt, setAttempt] = useState(0);
   const [text, setText] = useState("");
   const [below, setBelow] = useState(0);
+  const [tray, setTray] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLOListElement>(null);
   const keep = useRef<{ h: number; y: number } | null>(null);
@@ -139,9 +144,9 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
       if (cur.some((x) => x.id === m.id)) return cur;
       if (mine) {
         const i = cur.findIndex((x) => x.state === "sending" && x.body === m.body);
-        if (i >= 0) return cur.map((x, j) => (j === i ? m : x));
+        if (i >= 0) return cur.map((x, j) => (j === i ? { ...m, k: x.k ?? x.id, fresh: true } : x));
       }
-      return [...cur, m];
+      return [...cur, { ...m, fresh: true }];
     });
     if (!mine) {
       sfx.pluck();
@@ -191,8 +196,8 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
     if (!body || !me) return;
     const tid = retry ?? -++temp.current;
     if (retry === undefined) {
-      setLines((cur) => [...(cur ?? []), { id: tid, from: me.id, body, at: Date.now(), read: false, state: "sending" }]);
-      setText("");
+      setLines((cur) => [...(cur ?? []), { id: tid, from: me.id, body, at: Date.now(), read: false, state: "sending", fresh: true }]);
+      if (!readSticker(body)) setText("");
       requestAnimationFrame(() => toBottom(true));
     } else setLines((cur) => cur?.map((x) => (x.id === tid ? { ...x, state: "sending" } : x)) ?? cur);
     sfx.pop();
@@ -201,12 +206,23 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
       setLines((cur) => {
         if (!cur) return cur;
         if (cur.some((x) => x.id === d.message.id)) return cur.filter((x) => x.id !== tid);
-        return cur.map((x) => (x.id === tid ? d.message : x));
+        return cur.map((x) => (x.id === tid ? { ...d.message, k: x.k ?? x.id, fresh: true } : x));
       });
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) setState("not-friends");
       setLines((cur) => cur?.map((x) => (x.id === tid ? { ...x, state: "failed" } : x)) ?? cur);
     }
+  };
+
+  useEffect(() => () => void import("./toy/theatre").then((t) => t.dark()), []);
+  const sendMove = (move: MoveId) => me?.toy && void send(stickerOf(me.toy, move));
+  const openTray = () => {
+    sfx.tap();
+    const stick = nearBottom();
+    setTray((t) => !t);
+    if (tray) box.current?.focus();
+    else box.current?.blur();
+    if (stick) requestAnimationFrame(() => toBottom());
   };
 
   // the box grows with what you type, up to five lines
@@ -268,6 +284,11 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
                 <Avatar uid={other.id} name={other.name} av={other.av} ac={other.ac} size={72} frame={other.frame} />
                 <p>{zh ? `和 ${other.name} 打个招呼` : `Say hi to ${other.name}`}</p>
                 <div className="picker chat-ideas">
+                  {me?.toy && (
+                    <button type="button" className="chip" onClick={() => sendMove("wave")}>
+                      {zh ? "让公仔挥个手" : "Wave with my Mini"}
+                    </button>
+                  )}
                   {ideas.map((t) => (
                     <button key={t} type="button" className="chip" onClick={() => void send(t)}>
                       {t}
@@ -286,14 +307,16 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
               const startsRun = stamp || prev.from !== m.from;
               const emoji = bigEmoji(m.body);
               return (
-                <li key={m.id} data-mid={m.id} className={`chat-line ${mine ? "is-mine" : "is-theirs"} ${startsRun ? "starts" : ""} ${endsRun ? "ends" : ""}`}>
+                <li key={m.k ?? m.id} data-mid={m.id} className={`chat-line ${mine ? "is-mine" : "is-theirs"} ${startsRun ? "starts" : ""} ${endsRun ? "ends" : ""}`}>
                   {stamp && (
                     <span className="chat-stamp">
                       {newDay ? `${dayLabel(m.at, lang)} ` : ""}
                       {clockOf(m.at, lang)}
                     </span>
                   )}
-                  {emoji ? (
+                  {isSticker(m.body) ? (
+                    <StickerLine body={m.body} lang={lang} fresh={m.fresh} />
+                  ) : emoji ? (
                     <span className="bubble-emoji" title={clockOf(m.at, lang)}>
                       {m.body.trim()}
                     </span>
@@ -336,6 +359,11 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
               box.current?.focus();
             }}
           >
+            {tray && <StickerTray toy={me?.toy} lang={lang} onPick={sendMove} />}
+            <div className="chat-row">
+              <button type="button" className="chat-mini" aria-expanded={tray} aria-label={tray ? (zh ? "收起公仔表情" : "Close the stickers") : zh ? "公仔表情" : "Mini stickers"} onClick={openTray}>
+                {tray ? <Keyboard aria-hidden="true" /> : me?.face === "toy" ? <Avatar uid={me.id} name={me.name} av={me.av} ac={me.ac} size={44} /> : <Smile aria-hidden="true" />}
+              </button>
             <div className="field chat-field">
               <textarea
                 ref={box}
@@ -343,6 +371,7 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
                 value={text}
                 maxLength={1000}
                 onChange={(e) => setText(e.target.value)}
+                onFocus={() => setTray(false)}
                 onKeyDown={(e) => {
                   if (fine && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
@@ -357,11 +386,19 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
                 <ArrowUp size={20} strokeWidth={2.6} />
               </button>
             </div>
+            </div>
           </form>
         </>
       )}
     </div>
   );
+}
+
+const isSticker = (body: string) => body.startsWith("[toy:") && !!readSticker(body);
+/** (read once a message: a new toy each time the page draws would play it again) */
+function StickerLine({ body, lang, fresh }: { body: string; lang: "zh" | "en"; fresh?: boolean }) {
+  const s = useMemo(() => readSticker(body)!, [body]);
+  return <Sticker toy={s.toy} move={s.move} lang={lang} fresh={fresh} />;
 }
 
 function ChatHead({ onBack, user }: { onBack: () => void; user?: PublicUser | null }) {

@@ -14,6 +14,9 @@ import type { PublicUser, SelfUser } from "./AccountContext";
 import { Avatar } from "./Avatar";
 import { AddFriend } from "./me/AddFriend";
 import { befriend, useFriends, useMet } from "./me/people";
+import { moveName } from "./toy/Sticker";
+import type { Lang } from "../i18n";
+import { readSticker } from "../shared/toy";
 
 /** /me/friends: who's asking, then everyone's chats, the latest first. Adding someone is one sheet (me/AddFriend.tsx). */
 export function FriendsPage({ me }: { me: SelfUser }) {
@@ -104,7 +107,7 @@ export function FriendsPage({ me }: { me: SelfUser }) {
                 row(
                   u,
                   `/chat/${u.id}`,
-                  <small className={u.unread ? "is-unread" : ""}>{u.last ? `${u.last.from === me.id ? (zh ? "你：" : "You: ") : ""}${u.last.body}` : zh ? "打个招呼" : "Say hi"}</small>,
+                  <small className={u.unread ? "is-unread" : ""}>{u.last ? `${u.last.from === me.id ? (zh ? "你：" : "You: ") : ""}${lineOf(u.last.body, lang)}` : zh ? "打个招呼" : "Say hi"}</small>,
                   <span className="person-side">
                     {u.last && <small className="muted">{ago(u.last.at, lang)}</small>}
                     {u.unread > 0 && <span className="badge tabular">{u.unread}</span>}
@@ -157,4 +160,10 @@ export function FriendsPage({ me }: { me: SelfUser }) {
       <AddFriend open={adding} onClose={() => setAdding(false)} me={me} met={met} lang={lang} onAsked={() => (void load(), void loadMet())} />
     </div>
   );
+}
+
+/** a message as one line of the list: a sticker by its name */
+function lineOf(body: string, lang: Lang) {
+  const s = readSticker(body);
+  return s ? `[${moveName(s.move, lang)}]` : body;
 }

@@ -71,6 +71,8 @@ export type StageOptions = {
   quick?: boolean;
   /** how much of the canvas's top (px) is only room to jump in: what's framed is what's under it */
   head?: number;
+  /** no stand under it: the toy alone (a sticker) */
+  bare?: boolean;
   /** no graphics chip: fewer pixels, fewer frames */
   slow?: boolean;
   onTouch?: (what: Touch) => void;
@@ -168,6 +170,7 @@ export class ToyStage {
     this.scene.add(k, k.target, pink, cyan, this.table);
     this.table.add(this.stand.group, this.rig.root, this.frontG);
     this.stand.light(o.color);
+    this.stand.group.visible = !o.bare;
     this.table.updateMatrixWorld(true);
     this.skeleton = new Skeleton(this.rig.bones);
     // what's on the head keeps the toy's own measures: the neck joint is taken off again
@@ -423,6 +426,20 @@ export class ToyStage {
   setView(v: View) {
     this.view = v;
     this.aim();
+  }
+  /** no entrance: it's standing there already */
+  settle() {
+    this.drop = 0;
+  }
+  /** Somebody else stands here now, just as they are: no pop, no fall. */
+  async become(toy: Toy) {
+    await this.dress(toy);
+    for (const d of this.worn.values()) d.group.userData.pop = undefined;
+    this.squash = 0;
+    this.springs.set(REST);
+    this.yaw = this.spin = 0;
+    this.mood = null;
+    for (const m of this.motes) m.on = false;
   }
   setColor(hex: string) {
     this.o.color = hex;
@@ -1042,7 +1059,7 @@ export class ToyStage {
     const pose = new Float32Array(SIZE);
     const out = runMove(o.move ?? "idle", o.at ?? 0, pose);
     this.rig.pose(pose);
-    this.table.rotation.y = ((o.yaw ?? 0) * Math.PI) / 180;
+    this.table.rotation.y = (((o.yaw ?? 0) + (o.move ? (TURN[o.move] ?? 0) : 0)) * Math.PI) / 180;
     this.heads.uSway.value.set(0, 0, 0);
     this.table.updateMatrixWorld(true);
     const props = [...this.props].map(([id, g]): [Group, boolean] => [g, id === (o.move && MOVE[o.move].prop?.id)]);
@@ -1066,6 +1083,7 @@ export class ToyStage {
     // drawn twice the size and brought down, for clean edges
     const k = Math.min(2, Math.max(1, Math.floor(2400 / Math.max(o.w, o.h))));
     r.setSize(o.w * k, o.h * k, false);
+    this.skeleton.update();
     this.draw();
     const c = document.createElement("canvas");
     c.width = o.w;
@@ -1081,7 +1099,7 @@ export class ToyStage {
     this.heads.uSway.value.copy(keep.sway);
     this.table.rotation.y = keep.yaw;
     props.forEach(([g], i) => (g.visible = shown[i]));
-    this.stand.group.visible = true;
+    this.stand.group.visible = !this.o.bare;
     [...this.moteMesh.values()].forEach((m, i) => (m.count = motes[i]));
     this.rig.pose(this.springs.at);
     this.table.updateMatrixWorld(true);
@@ -1140,8 +1158,12 @@ export class ToyStage {
         this.rig.pose(pose);
         this.table.updateMatrixWorld(true);
         for (const [id, g] of props) g.visible = id === MOVE[move].prop?.id;
+        this.table.rotation.y = 0.32 + ((TURN[move] ?? 0) * Math.PI) / 180;
+        this.table.updateMatrixWorld(true);
         this.grip(out, move);
         mini.paintAs(this.toy, out);
+        // (three.js moves a skeleton once a frame, and may think this one has had its turn)
+        this.skeleton.update();
         this.draw();
       } else {
         mini.dress(toy, view === "body");
@@ -1159,7 +1181,7 @@ export class ToyStage {
     r.shadowMap.autoUpdate = true;
     this.faceU.value = this.faceT;
     this.key.shadow.intensity = keep.shade;
-    this.stand.group.visible = true;
+    this.stand.group.visible = !this.o.bare;
     this.table.rotation.y = keep.yaw;
     props.forEach(([, g], i) => (g.visible = shown[i]));
     [...this.moteMesh.values()].forEach((m, i) => (m.count = motes[i]));
@@ -1216,7 +1238,9 @@ export class ToyStage {
 /** what sticks out at the sides */
 const WIDE = new Set<string>(["bucket", "cowboy", "twin", "braids", "afro", "wavy", "spiky"]);
 /** the moment of each move that says it best, for its picture (a share of its loop) */
-const STILL: Record<MoveId, number> = { idle: 0, wave: 0.36, cheer: 0.3, dance: 0.19, twist: 0.2, disco: 0.06, robot: 0.62, spin: 0.35, flip: 0.7, heart: 0.12, laugh: 0.35, cry: 0.3, angry: 0.2, shy: 0.2, bless: 0.2, cheers: 0.2, tea: 0.35, photo: 0.3, sing: 0.7, dj: 0.4, sword: 0.75, kungfu: 0.12, think: 0.3, zombie: 0.22, sleep: 0.5 };
+const STILL: Record<MoveId, number> = { idle: 0, wave: 0.36, cheer: 0.3, dance: 0.19, twist: 0.2, disco: 0.06, robot: 0.62, spin: 0.35, flip: 0.7, heart: 0.12, laugh: 0.35, cry: 0.3, angry: 0.2, shy: 0.2, bless: 0.2, cheers: 0.2, tea: 0.35, photo: 0.3, sing: 0.7, dj: 0.4, sword: 0.42, kungfu: 0.12, think: 0.3, zombie: 0.22, sleep: 0.5 };
+/** a picture of a move that's seen from the side is taken from round there (degrees) */
+const TURN: Partial<Record<MoveId, number>> = { sword: -44, spin: 70 };
 const PROP_COLOR: Record<PropId, string> = { mug: "#ff5fa2", tea: "#ff5fa2", phone: "#ff8fbf", mic: "#ff5fa2", sword: "#7b4be0", deck: "#3a2d86" };
 const wrap = (deg: number) => deg - Math.round(deg / 360) * 360;
 const UP = new Vector3(0, 1, 0);

@@ -715,6 +715,32 @@ button.face-dot:disabled {
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   border-top: 1px solid var(--line-soft);
 }
+.chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.chat-row > .field {
+  flex: 1;
+  min-width: 0;
+}
+/* your toy's stickers */
+.chat-mini {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: 50px;
+  border-radius: var(--r-pill);
+  color: var(--color-text-2);
+}
+.chat-mini > svg {
+  width: 26px;
+  height: 26px;
+}
+.chat-mini:active {
+  transform: scale(0.92);
+}
 .chat-field {
   align-items: flex-end;
   min-height: 50px;

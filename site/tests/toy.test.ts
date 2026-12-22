@@ -11,7 +11,7 @@ import { MOVES, runMove } from "../src/account/toy/moves";
 import { PARTS } from "../src/account/toy/parts";
 import { P, REST, SIZE, Springs } from "../src/account/toy/pose";
 import { makeRig } from "../src/account/toy/rig";
-import { checkToy, FIRST_TOY, randomToy, TOY_BEARDS, TOY_COLORS, TOY_HAIRS, TOY_MOVES, TOY_SPECS, TOY_TOPS, TOY_WEAR, type Toy } from "../src/shared/toy";
+import { checkToy, FIRST_TOY, randomToy, readSticker, stickerOf, TOY_BEARDS, TOY_COLORS, TOY_HAIRS, TOY_MOVES, TOY_SPECS, TOY_TOPS, TOY_WEAR, type Toy } from "../src/shared/toy";
 // (the shapes themselves, from the scripts that make the parts)
 import { skull, torso } from "../scripts/toy/body.mjs";
 
@@ -39,6 +39,15 @@ const kept: Toy = randomToy(Math.random, { move: "flip", skin: 3 });
 assert.ok(kept.move === "flip" && kept.skin === 3);
 for (const c of TOY_COLORS) for (const v of Object.values(c)) assert.match(v, /^#[0-9a-f]{6}$/);
 ok("junk becomes the first toy, and every random one is whole");
+
+for (let i = 0; i < 3000; i++) {
+  const t = randomToy();
+  assert.deepEqual(readSticker(stickerOf(t, "tea")), { toy: t, move: "tea" });
+}
+for (const [list] of [[TOY_HAIRS], [TOY_WEAR], [TOY_TOPS], [TOY_MOVES], [TOY_COLORS]] as const) assert.ok(list.length < 36, "one letter isn't enough any more");
+for (const s of ["", "hi", "[toy:fly:0000000000000000]", "[toy:wave:00]", "[toy:wave:0000000000000000] hi", "[toy:wave:zzzzzzzzzzzzzzzz"]) assert.equal(readSticker(s), null);
+assert.deepEqual(readSticker("[toy:wave:zzzzzzzzzzzzzzzz]"), { move: "wave", toy: FIRST_TOY });
+ok("a sticker is a line of text that says the whole toy and its move, and nothing else is one");
 
 // ---- the moves ----
 const HAND = 0.088;

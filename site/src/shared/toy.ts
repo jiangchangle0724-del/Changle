@@ -270,3 +270,25 @@ export function randomToy(rnd: () => number = Math.random, keep: Partial<Toy> = 
     ...keep,
   };
 }
+
+// ---- a toy in a message ----
+
+const lists = [TOY_HAIRS, TOY_EYE, TOY_BROW, TOY_MOUTH, TOY_CHEEK, TOY_BEARDS, TOY_WEAR, TOY_TOPS, TOY_SPECS] as const;
+const D36 = "0123456789abcdefghijklmnopqrstuvwxyz";
+/** What it wears in sixteen letters, one for each choice (a list only ever grows at its end, so an old message keeps its look). */
+export function packToy(t: Toy): string {
+  const ids = [t.hair, t.eye, t.brow, t.mouth, t.cheek, t.beard, t.wear, t.top, t.specs];
+  const at = ids.map((id, i) => (lists[i] as readonly { id: string }[]).findIndex((x) => x.id === id));
+  return [t.skin, t.hairColor, t.iris, t.color, t.topColor + 1, t.frame, TOY_MOVES.indexOf(t.move), ...at].map((n) => D36[Math.max(0, n)]).join("");
+}
+export function unpackToy(code: string): Toy {
+  const n = [...code].map((c) => D36.indexOf(c));
+  const id = (i: number) => (lists[i] as readonly { id: string }[])[n[7 + i]]?.id;
+  return checkToy({ v: 2, skin: n[0], hairColor: n[1], iris: n[2], color: n[3], topColor: (n[4] ?? 0) - 1, frame: n[5], move: TOY_MOVES[n[6]], hair: id(0), eye: id(1), brow: id(2), mouth: id(3), cheek: id(4), beard: id(5), wear: id(6), top: id(7), specs: id(8) });
+}
+/** A sticker is a message like any other: whose toy, as it was dressed then, and what it does. */
+export const stickerOf = (t: Toy, move: MoveId) => `[toy:${move}:${packToy(t)}]`;
+export function readSticker(body: string): { toy: Toy; move: MoveId } | null {
+  const m = /^\[toy:([a-z]{2,12}):([0-9a-z]{16})\]$/.exec(body);
+  return m && (TOY_MOVES as readonly string[]).includes(m[1]) ? { move: m[1] as MoveId, toy: unpackToy(m[2]) } : null;
+}
