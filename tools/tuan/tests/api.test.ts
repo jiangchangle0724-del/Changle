@@ -3529,6 +3529,19 @@ describe("the pages", () => {
     expect((await open("/tuan/sell/more")).status).toBe(404);
   });
 
+  it("台球厅的页 (T94): listed the same way, with its own title, line and picture", async () => {
+    const hall = await open("/tuan/hall");
+    expect([hall.status, hall.headers.get("x-robots-tag")]).toEqual([200, null]);
+    expect(cardOf(hall.html)).toBe("台球厅、KTV、美甲的预约和开台 Bookings for halls, karaoke and salons · 温村好物 Van Finds");
+    expect(/<meta property="og:image" content="([^"]*)"/.exec(hall.html)?.[1]).toBe("https://changle.ca/tuan/share/hall.jpg");
+    expect(/<meta name="description" content="([^"]*)"/.exec(hall.html)?.[1]).toMatch(/^客人在手机上看空位.*不抽成。People see what/);
+    expect(/<link rel="canonical" href="([^"]*)"/.exec(hall.html)?.[1]).toBe("https://changle.ca/tuan/hall");
+    const picture = await env.ASSETS.fetch(new Request("https://changle.ca/tuan/share/hall.jpg"));
+    expect([picture.status, picture.headers.get("content-type")]).toEqual([200, "image/jpeg"]);
+    expect(await (await worker.fetch(new Request("https://changle.ca/tuan/sitemap.xml"), env)).text()).toContain("<loc>https://changle.ca/tuan/hall</loc>");
+    expect((await open("/tuan/hall/more")).status).toBe(404);
+  });
+
   it("names a group buy's page for the group buy and its shop, as text", async () => {
     const at = await start();
     const res = await open(`/tuan/t/${at.id}`);

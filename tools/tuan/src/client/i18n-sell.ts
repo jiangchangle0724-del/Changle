@@ -43,6 +43,8 @@ export const SELL_STRINGS = {
   sellGetMore: { zh: "店员账号、取货码、送货和邮寄", en: "Helper accounts, pickup codes, delivery and mail" },
   sellGetLangs: { zh: "中文、英文都有，顾客自己切换", en: "Chinese and English, buyers pick" },
 
+  sellHall: { zh: "开台球厅、KTV、美甲店？", en: "Running a hall, karaoke or a salon?" },
+  sellHallLine: { zh: "看看一晚上怎么过：预约、排号、开台、结账", en: "See an evening of it: bookings, the line, tables and bills" },
   sellMoneyTitle: { zh: "不抽成", en: "No cut" },
   sellMoneyLine: { zh: "开店和接单免费，不抽成。顾客用 e-Transfer 或现金直接付给你。将来若推出收费的省时工具，会先征得你同意，不会自动扣款。", en: "Opening a shop and taking orders are free. We take no cut. Buyers pay you directly by e-Transfer or cash. If we offer paid time-saving tools later, we’ll ask first and never charge you automatically." },
 

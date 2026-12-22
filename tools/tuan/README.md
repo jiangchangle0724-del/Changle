@@ -1453,6 +1453,27 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
 
+## 台球厅的页
+
+`/tuan/hall` (T94), to send to somebody who runs a billiards hall, a KTV, a board game café, a salon:
+what 在线预约, 排队等位, 店里的大屏, 台面 and 桌码 do for such a place, told as one evening there
+(`src/client/ui/Hall.tsx`, a script of its own with its words in `src/client/i18n-hall.ts`, as 开店).
+
+- **The hall** is one drawing (SVG, seen from above) that stays on screen while the evening goes by
+  under it, beside it from 900 px. `EVENING` says how it stands at each part: which tables are on,
+  kept or free, who waits at the door, the number on the wall, two Cokes going to table 3. A part's
+  words reaching the middle of what's under the hall set it (`IntersectionObserver`), so scrolling
+  back up turns the clock back. The games are three shots over and over (`GAMES`), each table
+  somewhere else in its own; scrolled past they stop, and with reduced motion nothing moves.
+- **What's shown at each part** is drawn small from what the tool really shows then. The sums are the
+  tool's: 2 h 20 min at $18 an hour in half hours is 2.5 h, $45, and two Cokes at $2.50 make $50.
+- **自己点点看** leads into the example hall (the first example shop on home that takes bookings by the
+  table): as a guest, at the desk (`?look=`), at a table and on the wall. `/tuan/s/<example>/table`
+  goes to one of its tables somebody plays at, since a table's address has the few characters its
+  codes were made with; a real shop has no such address.
+- **For search and links sent on**, as 开店: `HALL_TITLE` and `HALL_LINE` in `worker.ts`,
+  `/tuan/share/hall.jpg`. A card on 开店 leads here, and a line at the end leads back.
+
 ## 每周好物合集
 
 The week's group buys and new shops as one Xiaohongshu post, for the site's owner (Steve's "继续",

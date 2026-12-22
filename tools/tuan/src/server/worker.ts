@@ -3501,8 +3501,8 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   // and the others' are taken out. "": the usual styles, for the pages every script has)
   if (!merchant) {
     const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
-    const page = parts.length === 1 && parts[0] === "sell" ? "sell" : buyerPage(parts);
-    const wanted = page === "sell" ? page : ((page && BUYER_PAGES[page]) ?? "");
+    const page = buyerPage(parts);
+    const wanted = parts.length === 1 && (parts[0] === "sell" || parts[0] === "hall") ? parts[0] : ((page && BUYER_PAGES[page]) ?? "");
     res = new HTMLRewriter().on("[data-for]", { element: (el) => void (el.getAttribute("data-for") !== wanted && el.remove()) }).transform(res);
   }
   // what the page shows, as data it reads before it draws (written as text: "<" can't end the script it's in)
@@ -3592,6 +3592,9 @@ function productData(shop: Shop, item: Item, url: string, images: string[], avai
 }
 
 /** The 开店 page's title and line, as a search or a link sent on shows them (the page itself says them in the reader's language: src/client/i18n-sell.ts). */
+// (the halls' page, T94, for whoever runs a place with tables, rooms or chairs)
+const HALL_TITLE = "台球厅、KTV、美甲的预约和开台 Bookings for halls, karaoke and salons";
+const HALL_LINE = "客人在手机上看空位、约时间、排号、点喝的，你点一下就开台、结账。现在免费，不抽成。People see what's free, book, wait in line and order from their table; you open it and close its bill with one tap. Free now, and no cut.";
 const SELL_TITLE = "开一家自己的小店 Open a shop of your own";
 const SELL_LINE = "私厨、烘焙、手作、团购：手机上三步开店，顾客在微信里点开就能下单。不抽成，现在开店免费。Home kitchens, bakes, handmade and group buys: open a shop in three steps on your phone. No cut, and free to open now.";
 
@@ -3599,7 +3602,7 @@ const SELL_LINE = "私厨、烘焙、手作、团购：手机上三步开店，�
 async function sitemap(env: Env, url: URL): Promise<Response> {
   await ensureSchema(env.DB);
   const [slugs, goods] = await Promise.all([listedShops(env.DB, 1000), listedGoods(env.DB, 4000)]);
-  const pages = [`${BASE}/sell`, ...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
+  const pages = [`${BASE}/sell`, `${BASE}/hall`, ...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((page) => `  <url><loc>${url.origin}${page}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
 }
@@ -3631,6 +3634,21 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     return shell(env, url, SELL_TITLE, 200, true, { goods: [], photo: null, line: SELL_LINE, image: `${url.origin}${BASE}/share/sell.jpg` }, { canonical: address, data: { "@context": "https://schema.org", "@type": "WebPage", name: SELL_TITLE, description: SELL_LINE, url: address, inLanguage: ["zh-CN", "en"] } });
   }
   // the carts and 我的: what this phone remembers, so nothing to find in a search
+  if (n === 1 && a === "hall") {
+    const address = `${url.origin}${BASE}/hall`;
+    return shell(env, url, HALL_TITLE, 200, true, { goods: [], photo: null, line: HALL_LINE, image: `${url.origin}${BASE}/share/hall.jpg` }, { canonical: address, data: { "@context": "https://schema.org", "@type": "WebPage", name: HALL_TITLE, description: HALL_LINE, url: address, inLanguage: ["zh-CN", "en"] } });
+  }
+  // 示例店 (T94): one of its tables somebody plays at, for the halls' page to lead to (its codes are nobody's secret);
+  // one that hasn't any leads to its own page
+  if (n === 3 && a === "s" && parts[2] === "table" && SLUG_RE.test(b)) {
+    const shop = await ensureSchema(env.DB).then(() => shopBySlug(env.DB, b));
+    if (!shop?.demo) return shell(env, url, null, 404);
+    const [plan, codes] = await Promise.all([planOf(env.DB, shop.id), codesOf(env.DB, shop.id)]);
+    const now = Date.now();
+    const here = plan && sampleBookings(plan, shop.id, dayNow(plan, now), now).find((one) => one.status === "here");
+    const at = plan && codes?.on ? `/${spotRef(codes.mark, here ? atOf(plan, here) : { kind: plan.shared ? null : plan.kinds[0].id, place: 1 })}` : "";
+    return Response.redirect(`${url.origin}${BASE}/s/${b}${at}`, 302);
+  }
   if (n === 1 && (a === "cart" || a === "me" || a === "privacy")) return shell(env, url, null, 200);
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // 在线预约 (T80): a booking's own page, as an order's; and the page to book on, with what's free in it; a number in line (T85), and the page to take one on

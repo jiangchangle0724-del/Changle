@@ -42,9 +42,9 @@ await mkdir(`${out}/icons`, { recursive: true });
 await copyFile("src/client/manifest.webmanifest", `${out}/manifest.webmanifest`);
 for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "badge.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
 
-// the 开店 page's picture for a link sent on (src/server/worker.ts): a plain name, as a card's picture wants
+// the 开店 page's picture for a link sent on, and the halls' (src/server/worker.ts): plain names, as a card's picture wants
 await mkdir(`${out}/share`, { recursive: true });
-await copyFile("src/client/share/sell.jpg", `${out}/share/sell.jpg`);
+for (const file of ["sell.jpg", "hall.jpg"]) await copyFile(`src/client/share/${file}`, `${out}/share/${file}`);
 
 await mkdir(`${out}/demo`, { recursive: true });
 for (const file of await readdir("src/client/demo")) {
@@ -98,6 +98,7 @@ const PAGES = [
   { name: "custom", from: "Custom", rare: true },
   { name: "table", from: "TableTop", rare: true },
   { name: "sell", from: "Sell", rare: true },
+  { name: "hall", from: "Hall", rare: true },
 ];
 
 // Left to itself the split would make a dozen crumbs of what the pages share, one for every set of pages that shares a

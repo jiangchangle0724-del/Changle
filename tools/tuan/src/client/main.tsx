@@ -8,8 +8,8 @@
 //   /tuan/s/<shop>/<x7k2-pool-3> 桌码 (T91): a table's own page, by the code on it
 //   /tuan/s/<shop>/custom        定制 (T83): asking for something to be made there; /tuan/c/<code>, that request
 //   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home, the tabs along the bottom)
-// The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店
-// (/tuan/sell, ui/Sell.tsx) loads its own words and films on demand.
+// The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店 (/tuan/sell, ui/Sell.tsx) and the halls' page
+// (/tuan/hall, ui/Hall.tsx) come with their own words, and films.
 import "./saying";
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
@@ -47,7 +47,7 @@ document.addEventListener(
   true,
 );
 const parts = partsOf(location.pathname);
-const buyer = parts[0] !== "my" && parts[0] !== "sell";
+const buyer = parts[0] !== "my" && parts[0] !== "sell" && parts[0] !== "hall";
 
 // A load doesn't bubble. Keep the existing fade for a new picture, but never
 // start a transition for an address that was ready before this node arrived.
@@ -237,7 +237,7 @@ function BuyerApp() {
 
 // The way into the app is recorded once, views are recorded on each mount.
 if (parts[0] !== "my") noteEntry(parts.length === 0);
-if (parts[0] === "sell") track({ kind: "view", page: "sell" });
+if (parts[0] === "sell" || parts[0] === "hall") track({ kind: "view", page: "sell" });
 
 const root = document.getElementById("app")!;
 function unavailable() {
@@ -258,6 +258,9 @@ function start() {
   else if (parts.length === 1 && parts[0] === "sell") {
     render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
     void import("./ui/Sell").then(({ Sell }) => render(<Sell />, root), unavailable);
+  } else if (parts.length === 1 && parts[0] === "hall") {
+    render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
+    void import("./ui/Hall").then(({ Hall }) => render(<Hall />, root), unavailable);
   } else {
     render(<BuyerApp />, root);
     restOfPages();
