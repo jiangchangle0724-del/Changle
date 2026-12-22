@@ -80,7 +80,9 @@ interface Uniforms {
   uRim: { value: number };
   uFlash: { value: Vector4 };
   uShort: { value: Vector3 };
+  uWrong: { value: Float32Array };
 }
+const BONES_MAX = 24;
 
 function material(u: Uniforms): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1, envMapIntensity: 1 });
@@ -94,11 +96,13 @@ function material(u: Uniforms): MeshStandardMaterial {
 ${VERT_HEAD}
 uniform vec4 uCol[${SLOTS_MAX}];
 uniform vec4 uMat[${SLOTS_MAX}];
+uniform float uWrong[${BONES_MAX}];
 varying vec4 vCol;
 varying vec4 vMat;
 varying vec3 vRest;
 varying vec3 vRestN;
-varying float vLit;`,
+varying float vLit;
+varying float vWrong;`,
       )
       .replace(
         "#include <begin_vertex>",
@@ -108,7 +112,8 @@ vCol = uCol[sl];
 vMat = vec4(uMat[sl].xyz, aTag.x);
 vRest = position;
 vRestN = normal;
-vLit = aTag.z / 255.0;`,
+vLit = aTag.z / 255.0;
+vWrong = uWrong[int(skinIndex.x + 0.5)] * skinWeight.x + uWrong[int(skinIndex.y + 0.5)] * skinWeight.y;`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -119,6 +124,7 @@ varying vec4 vMat;
 varying vec3 vRest;
 varying vec3 vRestN;
 varying float vLit;
+varying float vWrong;
 uniform vec4 uCol[${SLOTS_MAX}];
 uniform vec4 uStripe;
 uniform sampler2D uPrint;
@@ -161,6 +167,8 @@ if (isTop && uPrintOn > 0.5 && vRestN.z > 0.1) {
     base = mix(base, pr.rgb, pr.a * smoothstep(0.1, 0.3, vRestN.z));
   }
 }
+base = mix(base, vec3(1.0, 0.05, 0.12), vWrong * 0.85);
+glow += vWrong * 0.55;
 diffuseColor.rgb = base;`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vMat.x;")
@@ -241,6 +249,7 @@ export class Dancer {
       uRim: { value: 0.9 },
       uFlash: { value: new Vector4(1, 1, 1, 0) },
       uShort: { value: new Vector3(0, 0, 0) },
+      uWrong: { value: new Float32Array(BONES_MAX) },
     };
     for (const p of pack.groups.get("face") ?? []) if (p.pivot) this.u.uPv.value[p.feat + 1]!.set(p.pivot[0], p.pivot[1], p.pivot[2], 0);
     for (const s of ["R", "L"] as const) {
@@ -337,6 +346,13 @@ export class Dancer {
     this.u.uRimA.value.copy(a);
     this.u.uRimB.value.copy(b);
     this.u.uRim.value = k;
+  }
+
+  /** These bones red (the parts a camera saw wrong), or none. */
+  tint(bones: readonly string[] | null) {
+    const w = this.u.uWrong.value;
+    w.fill(0);
+    if (bones) for (const [i, b] of this.pack.bones.entries()) if (bones.includes(b.name)) w[i] = 1;
   }
 
   /** A flash all over (a beat hit), fading by itself. */
