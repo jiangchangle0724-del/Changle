@@ -71,12 +71,16 @@ type Heads = { more?: () => void; fewer?: () => void };
 
 /** Nobody's a number at court: 1号, 2号… go by what they wear, here and in the tally (in the language it was started in: the tally counts by name). */
 function AtCourt({ children }: { children: (heads: Heads | null) => ReactNode }) {
-  const { players, lang, fillSeats, removePlayer } = useStore();
+  const store = useStore();
+  const { players, lang, fillSeats } = store;
   const [said] = useState(lang);
   const named = useMemo(() => byHat(players, said), [players, said]);
   const last = players.filter(unnamed).at(-1);
   const { minPlayers, maxPlayers } = GAME_BY_ID.king;
-  const heads = last ? { more: players.length < maxPlayers ? () => fillSeats(players.length + 1) : undefined, fewer: players.length > minPlayers ? () => removePlayer(last.id) : undefined } : null;
+  // (谁来了, #1986, gives the site's list `setCount` in place of `removePlayer`: whichever is there, so neither has to wait for the other)
+  const list = store as unknown as { setCount?: (n: number) => void; removePlayer?: (id: string) => void };
+  const oneLess = () => last && (list.setCount ? list.setCount(players.length - 1) : list.removePlayer?.(last.id));
+  const heads = last ? { more: players.length < maxPlayers ? () => fillSeats(players.length + 1) : undefined, fewer: players.length > minPlayers ? oneLess : undefined } : null;
   return <PlayersAs players={named}>{children(heads)}</PlayersAs>;
 }
 
