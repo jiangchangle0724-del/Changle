@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useRef } from "react";
 import { haptic } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { useStore } from "../../store";
 import { Art } from "../../ui/Art";
 import { useRoom } from "../RoomContext";
@@ -34,6 +35,7 @@ export function NextDish() {
       <b>{zh ? "换个游戏" : "Another game"}</b>
       <span>{tr(next.name)}</span>
       <ChevronRight aria-hidden="true" />
+      <Tick />
     </button>
   );
 }

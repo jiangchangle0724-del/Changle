@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID, isNewGame, type GameId } from "../games/registry";
 import { mod } from "../home/round";
 import { haptic, sfx } from "../lib/sfx";
+import { Tick } from "../lib/tick";
 import { track } from "../lib/track";
 import { ONLINE_GAMES, ONLINE_MIN, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
@@ -294,6 +295,7 @@ function LobbyTable() {
             <button type="button" className="btn btn-ghost btn-lg lobby-spin" onClick={spin} disabled={!still}>
               <Dices size={20} aria-hidden="true" />
               {zh ? "随便转" : "Surprise us"}
+              <Tick />
             </button>
             {need ? (
               <button type="button" className="btn btn-primary btn-lg is-short" onClick={frame.openInvite}>
@@ -304,6 +306,7 @@ function LobbyTable() {
               <button type="button" className="btn btn-primary btn-lg" onClick={start} disabled={!still}>
                 <Play size={19} aria-hidden="true" />
                 {again ? (zh ? "再来一局" : "Play again") : zh ? "开始" : "Start"}
+                <Tick />
               </button>
             )}
           </div>
@@ -313,6 +316,7 @@ function LobbyTable() {
               <button type="button" className={`btn btn-lg ${wish ? "btn-ghost is-wished" : "btn-primary"}`} aria-pressed={wish} onClick={() => wishFor(game.id)} disabled={!still || casting}>
                 {wish ? <Check size={19} aria-hidden="true" /> : <Hand size={19} aria-hidden="true" />}
                 {wish ? (zh ? `${first(hostName)}知道你想玩了` : `${hostName} knows`) : zh ? "想玩这个" : "I want this one"}
+                <Tick />
               </button>
             </div>
             <p className="lobby-wait">

@@ -31,6 +31,7 @@
 
 /* ---------- the two corners the round table leaves free ---------- */
 .corner-btn {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 2px;
@@ -84,6 +85,7 @@
   pointer-events: auto;
 }
 .emote {
+  position: relative;
   min-width: 58px;
   min-height: var(--tap-crowded);
   padding: 0 var(--space-3);

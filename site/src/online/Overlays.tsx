@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PenaltyStamp } from "../components/PenaltyStamp";
 import { haptic } from "../lib/sfx";
+import { afterTap, Tick } from "../lib/tick";
 import { usePenaltyText, useStore } from "../store";
 import { useRoom } from "./RoomContext";
 import { SeatFace } from "./People";
@@ -87,23 +88,27 @@ export function NetPenaltyLayer() {
 
   const actions = mine ? (
     iDrank ? (
-      <button type="button" className="btn btn-porcelain btn-lg stamp-done" onClick={() => dismissPen(pen.id)}>
+      <button type="button" className="btn btn-porcelain btn-lg stamp-done" onClick={() => afterTap(() => dismissPen(pen.id))}>
         {ui("continue")}
+        <Tick />
       </button>
     ) : (
       <div className="stack" style={{ gap: 10, width: "100%", alignItems: "center" }}>
         <button
           type="button"
           className="btn btn-porcelain btn-lg stamp-done"
-          onClick={() => {
-            act({ a: "drank", pen: pen.id });
-            setMineDone(pen.id);
-            haptic(14);
-            window.setTimeout(() => dismissPen(pen.id), 900);
-          }}
+          onClick={() =>
+            afterTap(() => {
+              act({ a: "drank", pen: pen.id });
+              setMineDone(pen.id);
+              haptic(14);
+              window.setTimeout(() => dismissPen(pen.id), 900);
+            })
+          }
         >
           <Check size={18} strokeWidth={3} />
           {pen.say || custom ? ui("iDidIt") : ui("iDrank")}
+          <Tick />
         </button>
         {canBuddy && (
           <button

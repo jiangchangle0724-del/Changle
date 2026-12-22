@@ -2,6 +2,7 @@ import { RotateCw, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { haptic } from "../lib/sfx";
+import { Tick } from "../lib/tick";
 import { REACTIONS } from "../shared/protocol";
 import { useReactionLabel } from "./reactions";
 import { useStore } from "../store";
@@ -30,6 +31,7 @@ export function ReactionDock({ more = false, next }: { more?: boolean; next?: Re
           }}
         >
           {label(r)}
+          <Tick />
         </motion.button>
       ))}
     </div>
