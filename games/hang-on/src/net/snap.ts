@@ -43,9 +43,9 @@ function slim(ev: SimEvent): SimEvent {
 
 /**
  * 主机：把局面压成一张快照。events：最近发生的事和第一件的编号（编号一件一号，接着往下数），
- * 每张快照都带最近一小段，手机按编号去重。
+ * 每张快照都带最近一小段，手机按编号去重。me：收的那部手机是第几个人（只带他自己两只手的落点）。
  */
-export function encodeSnap(sim: SimView, n: number, events?: { k: number; list: readonly SimEvent[] }): Snap {
+export function encodeSnap(sim: SimView, n: number, events?: { k: number; list: readonly SimEvent[] }, me = -1): Snap {
   const p = sim.players.map((pl) => {
     // 第 7 个数：0 活着，1 死了，2 比谁先到了终点
     const row = [r1(pl.body.x), r1(pl.body.y), r1(pl.body.vx), r1(pl.body.vy), r2(pl.aim.x), r2(pl.aim.y), pl.dead ? 1 : pl.done ? 2 : 0, r2(pl.deadT), Math.max(0, FACES.indexOf(pl.face)), pl.deaths];
@@ -99,6 +99,8 @@ export function encodeSnap(sim: SimView, n: number, events?: { k: number; list: 
   if (sim.levers?.length) snap.lr = sim.levers.reduce((m, l, k) => (l.on ? m | (1 << k) : m), 0);
   if (sim.drone) snap.dr = [r1(sim.drone.x), r1(sim.drone.y), Math.max(0, DRONE_PHASES.indexOf(sim.drone.phase))];
   if (sim.noodles?.length) snap.nd = sim.noodles.map((nd) => [nd.owner, r2(nd.left), ...nd.pts.flatMap((q) => [r1(q.x), r1(q.y)])]);
+  const ld = (sim.leads?.[me] ?? []).flatMap((q, k) => (q ? [k, r1(q.x), r1(q.y)] : []));
+  if (ld.length) snap.ld = ld;
   if (events && events.list.length) {
     snap.e = events.list.map(slim);
     snap.ek = events.k;
@@ -157,6 +159,9 @@ export class RemoteSim implements SimView {
   won = false;
   checkpoint = -1;
   players: PlayerView[] = [];
+  /** 3.0：这部手机是第几个人（PhoneView 从样子名单里知道），快照里带的落点是他的。 */
+  me = -1;
+  leads: (readonly (Pt | null)[] | undefined)[] = [];
   ropes: RopeView[] = [];
   props: PropView[] = [];
   fadings: FadingView[] = [];
@@ -486,6 +491,11 @@ export class RemoteSim implements SimView {
     const lr = s.lr ?? 0;
     this.levers.forEach((l, k) => (l.on = (lr & (1 << k)) !== 0));
     this.tideY = s.td ?? null;
+    const ld = s.ld ?? [];
+    const mine: (Pt | null)[] = [null, null];
+    for (let k = 0; k + 2 < ld.length; k += 3) mine[ld[k] === 1 ? 1 : 0] = { x: ld[k + 1] as number, y: ld[k + 2] as number };
+    this.leads = [];
+    if (this.me >= 0) this.leads[this.me] = mine;
     this.crumbleState = (s.cb ?? []).map((v) => ({ until: v > 0 ? v : Infinity, gone: v < 0 }));
     const pl = s.pl ?? 0;
     this.plates.forEach((q, k) => (q.on = (pl & (1 << k)) !== 0));

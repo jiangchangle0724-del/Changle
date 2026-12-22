@@ -1,5 +1,5 @@
 /**
- * A picture to send, in a sheet (结清图, 两清图, 回顾图): made each time it opens and again only when what
+ * A picture to send, in a sheet (邀请图, 结清图, 两清图, 回顾图): made each time it opens and again only when what
  * is on it changes (`content`), and sent whichever way the phone can (share.ts).
  *
  * Where the phone can share a picture (iPhone's Safari, Android's Chrome), 发给朋友 opens the phone's
@@ -38,6 +38,7 @@ export function PosterSheet({
   content,
   make,
   onMade,
+  onSent,
   children,
 }: {
   open: boolean;
@@ -52,7 +53,9 @@ export function PosterSheet({
   make: (at: number) => Promise<{ canvas: HTMLCanvasElement; text: string }>;
   /** one is made, and there to be sent */
   onMade?: (at: number) => void;
-  /** the quiet button under the main one; without it, 好了 */
+  /** it went out: shared, or saved to be sent */
+  onSent?: () => void;
+  /** what is under the main button; without it, 好了 */
   children?: ReactNode;
 }) {
   /** being made (undefined), couldn't be (null), or made */
@@ -91,13 +94,17 @@ export function PosterSheet({
   const share = async () => {
     if (!made) return;
     const result = await shareFile(made.file);
-    if (result === "sent") track("share", "split");
+    if (result === "sent") {
+      track("share", "split");
+      onSent?.();
+    }
     if (result === "refused") setUnshared(true);
   };
   const save = () => {
     if (!made) return;
     saveFile(made.file);
     track("share", "split");
+    onSent?.();
   };
   const hint = !made ? null : shareable ? "pictureHoldToo" : weChat || unshared ? "pictureHold" : byFinger() ? "pictureHoldToo" : null;
 

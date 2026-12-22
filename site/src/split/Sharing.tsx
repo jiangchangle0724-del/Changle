@@ -17,9 +17,11 @@ import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { MAX_MEMBERS, type Ledger, type Member } from "./core";
+import { freshNames } from "./familiar";
 import { money } from "./format";
+import { Known } from "./Known";
 import { nameFor, seated } from "./lines";
-import { NAME_MAX, nameTaken, tidy } from "./ops";
+import { NAME_MAX, tidy } from "./ops";
 import { Face, Tick, useLong } from "./parts";
 import { newId } from "./store";
 import { record } from "./syncing";
@@ -193,27 +195,33 @@ export function AddPersonSheet({ open, onClose, ledger, lang, onAdded }: { open:
     setName("");
     field.current?.focus();
   }, [open]);
-  const fresh = tidy(name, NAME_MAX);
-  const taken = !!fresh && nameTaken(ledger, fresh);
+  const here = ledger.members.map((m) => m.name);
+  const room = MAX_MEMBERS - here.length;
+  const fresh = freshNames(name, here, room);
+  const taken = !fresh.length && !!tidy(name, NAME_MAX);
+  const add = (names: string[]) => {
+    for (const one of names) {
+      const id = newId();
+      if (record(ledger.id, { do: "member", member: { id, name: one } })) onAdded(id);
+    }
+    if (names.length) onClose();
+  };
   return (
     <Sheet open={open} onClose={onClose} lang={lang} category="tool" title={say(lang, "addPerson")}>
       <form
         className="split-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!fresh || taken) return;
-          const id = newId();
-          if (!record(ledger.id, { do: "member", member: { id, name: fresh } })) return;
-          onAdded(id);
-          onClose();
+          add(fresh);
         }}
       >
         <span className="field">
-          <input ref={field} value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "nameHint")} aria-label={say(lang, "addPerson")} aria-describedby="split-add-here" enterKeyHint="done" autoComplete="off" />
-          <Button size="sm" type="submit" disabled={!fresh || taken}>
+          <input ref={field} value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX * 8} placeholder={say(lang, "nameHint")} aria-label={say(lang, "addPerson")} aria-describedby="split-add-here" enterKeyHint="done" autoComplete="off" />
+          <Button size="sm" type="submit" disabled={!fresh.length}>
             {say(lang, "add")}
           </Button>
         </span>
+        <Known here={here} room={room} ledger={ledger.id} onAdd={add} lang={lang} />
         <p className={`split-note${taken ? " is-off" : ""}`} id="split-add-here" role="status">
           {say(lang, taken ? "nameTaken" : "addHere")}
         </p>

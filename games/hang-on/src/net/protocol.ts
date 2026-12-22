@@ -87,6 +87,9 @@ export type ServerMsg =
 export interface PadStatus {
   color: number;
   hands: [boolean, boolean];
+  /** 3.0：空着的手前面有没有能抓的；手还剩几成力气（0 到 1，没累就不写）。 */
+  can?: [boolean, boolean];
+  power?: [number, number];
   deaths: number;
   rttMs: number | null;
   phase: Phase;
@@ -125,6 +128,8 @@ export interface Snap {
   cf?: number[];
   fz?: number[];
   cw?: number[];
+  /** 3.0：收的这部手机那个人，空着的手按下去会抓到哪，三个数一组 [哪只手, x, y]；都够不着就不写。 */
+  ld?: number[];
   /** 序号，只增不减；旧的丢掉。 */
   n: number;
   /** 涨潮（A12）的水面 y，这关有涨潮才有。 */

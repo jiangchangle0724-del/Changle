@@ -1,0 +1,53 @@
+/*
+ * 命运转盘 · the stage (wheel/Stage.tsx): the box the wheel stands in, the picture behind the whole
+ * screen, and the round place the hand can take it by.
+ */
+.wheel-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 240px;
+  flex: 1 1 0;
+}
+/* behind everything on the page, in front of the room's light */
+.wheel-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.wheel-sky canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.wheel-deep,
+.wheel-stage[data-deep] .wheel-flat {
+  opacity: 0;
+}
+.wheel-stage[data-deep] .wheel-deep {
+  opacity: 1;
+}
+.wheel-grip {
+  border-radius: 50%;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.wheel-grip.is-ready {
+  cursor: grab;
+}
+.wheel-grip.is-ready:active {
+  cursor: grabbing;
+}
+/* the card and the names come up over the wheel's foot, inside the game's own column */
+:is(.game-body, .net-body):has(> .wheel-stage) {
+  position: relative;
+  min-height: 0;
+  gap: var(--space-2);
+}

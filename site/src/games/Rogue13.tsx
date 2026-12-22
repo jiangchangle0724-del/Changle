@@ -20,6 +20,7 @@ import { Drinkers } from "./rogueDrinkers";
 import { Faces, GardenPick, SevensStart } from "./rogueParts";
 import { useSoloRound } from "./rogueRound";
 import { ShakeHint, useShakeToShuffle } from "./rogueShake";
+import { hostCalls, hostLeft, hostOpens, hostSays, hushHost, useHost, warmHost, type Table } from "./rogueHost";
 import { playPower, playSting, stingOf, warmHi } from "./rogueSounds";
 import { RoundTable, type TableSeat } from "./rogueTable";
 import { warmCards } from "./rogueWarm";
@@ -137,6 +138,19 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     warmHi();
     warmCards(house);
   }, [house]);
+  // the host's voice, only with the sound on (rogueHost.ts); a table that has just sat down is welcomed
+  const host = useHost();
+  const table: Table = { lang, custom };
+  useEffect(() => {
+    if (sound && host) warmHost(table, house);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sound, host, lang, custom, house]);
+  const untouched = useRef(!saved);
+  useEffect(() => {
+    if (untouched.current && sound) hostOpens(table, () => untouched.current);
+    return hushHost;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => Object.values(colors).forEach((c) => (["idle", "wow", "drink"] as Mood[]).forEach((m) => warm(seatArt(c, m)))), [colors]);
 
   // The bottom button changes what it does as the screen moves on without moving from under the thumb,
@@ -175,7 +189,6 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     }
   });
 
-  /** The next card: off the deck, turned over on its way up. `fresh`: it is the first of a new deck. */
   /** A new deck: the kept cards are back in it, and whoever the last one landed on most is its king. */
   const freshDeck = () => {
     deck.current.reset();
@@ -190,6 +203,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setRemaining(deck.current.remaining);
   };
 
+  /** The next card: off the deck, turned over on its way up. */
   const turnOver = () => {
     const { card: c } = deck.current.draw();
     setRemaining(deck.current.remaining);
@@ -207,6 +221,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         haptic([12, 30, 12]);
         if (sound && r.power) playPower(r.power);
       }
+      if (sound) hostCalls(r, table);
     }, TURN_MS);
   };
 
@@ -214,6 +229,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     // one card at a time
     if (card || shuffling || round.round) return;
     moveOn();
+    untouched.current = false;
+    hushHost();
     setPlayed(true);
     if (coach) {
       setCoach(false);
@@ -235,6 +252,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     later(RIFFLE_MS, () => {
       setShuffling(false);
       freshDeck();
+      if (sound) hostSays("fresh", table);
     });
   };
 
@@ -328,9 +346,11 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const round = useSoloRound(players, turn.index, name, (who, note) => punish({ who: who.map((p) => p.name), kind: "sip", note: tr(note) }, true));
 
   /** The card's button (or its clock): what comes next. */
-  const go = () => {
+  const go = (byHand = true) => {
     if (!rule || !card || !words || phase !== "up" || penalty.call) return;
     moveOn();
+    // (tapped through: they know this one. A card being kept is still explained to the others)
+    if (byHand && rule.kind !== "hold") hushHost();
     if (told) {
       setCard(null);
       punish(told, true);
@@ -355,6 +375,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const play = (start: () => void) => {
     if (tooSoon()) return;
     moveOn();
+    hushHost();
     setCard(null);
     start();
   };
@@ -397,8 +418,11 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   useEffect(() => {
     if (!auto) return;
     let id = window.setTimeout(function fire() {
+      const words = told ? hostLeft() : 0;
       if (document.querySelector('[role="dialog"]')) id = window.setTimeout(fire, 500);
-      else goRef.current();
+      // (the host is on his last word: the stamp waits for it)
+      else if (words > 80 && words < 1200) id = window.setTimeout(fire, words);
+      else goRef.current(false);
     }, LANDED_MS + auto);
     return () => window.clearTimeout(id);
   }, [auto, card]);
@@ -435,12 +459,16 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (power === "camera" && !used.camera) {
       setUsed((u) => ({ ...u, camera: true }));
       setUsing({ power: "camera", step: "freeze" });
+      if (sound) hostSays("freeze", table);
       haptic(30);
     } else if (power === "nose" && !used.nose) {
       setUsed((u) => ({ ...u, nose: true }));
       setUsing({ power: "nose", step: "touch" });
       feel(players.map((p) => p.id), "nose", 2300);
-      if (sound) playPower("nose");
+      if (sound) {
+        playPower("nose", 0.6);
+        hostSays("noses", table);
+      }
       haptic([20, 40, 20]);
       later(2000, () => setUsing((u) => (u?.power === "nose" ? { power: "nose", step: "ask" } : u)));
     } else if (power === "wc") setUsing({ power: "wc" });
@@ -639,6 +667,10 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // (the log's lines carry names)
   const people: Person[] = useMemo(() => players.map((p) => ({ id: p.name, name: p.name, color: colors[p.id] ?? 0, n: tally[p.name] ?? 0 })), [players, tally, colors]);
   const shake = useShakeToShuffle(out, () => draw(null));
+  useEffect(() => {
+    if (out && sound && !untouched.current) hostSays("out", table, 0.35);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [out]);
 
   const cards: Held[] = held.map(([rank, p, power]) => {
     const spent = power === "wc" ? wcUsed : power === "camera" || power === "nose" ? !!used[power] : false;

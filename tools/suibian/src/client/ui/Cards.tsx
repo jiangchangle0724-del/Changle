@@ -2,17 +2,24 @@
 // radar), one row of filters, and the first place right under them: on an iPhone the whole first card
 // is on screen, its two answers included (2026-12-21; the rules, the range, the sorting and the duel
 // used to fill that screen before any place did). 想去 as many as you like, 否决 once.
-import { ArrowDownWideNarrow, Ban, Clock, Heart, PartyPopper, Swords, TrendingUp } from "lucide-preact";
+//
+// What the table asked for is the list, closed places too, each saying when it opens; a switch takes
+// those away (Steve, 2026-12-21). Whatever else is around waits under it, folded up: someone who said
+// 川菜 doesn't want a Tim Hortons in the middle of it.
+import { ArrowDownWideNarrow, Ban, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Swords, TrendingUp, UserPlus } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { RANGES, TOP_COUNT, type RangeId } from "../../engine";
+import { RANGES, TOP_COUNT, reachOf, type RangeId } from "../../engine";
 import type { CardView, RoomView } from "../../room/protocol";
-import { t, tx } from "../i18n";
-import { buzz, fillFrom, flyTo, play } from "../motion";
+import { Mascot } from "../art/mascot";
+import { dishName, getLang, hoodShort, t, tx } from "../i18n";
+import { buzz, fillFrom, flyTo, play, reduced } from "../motion";
 import { radarEdge } from "../radar";
 import { send } from "../store";
 import { whenLabel } from "../when";
-import { Btn, Dock, Faces, Segmented } from "./common";
-import { leads } from "./Lobby";
+import { Btn, Dock, Faces, Segmented, atTable } from "./common";
+import { DietSheet, dietWords } from "./DietCard";
+import { InviteSheet, leads, useDiet } from "./Lobby";
 import { PlaceCard, Rank } from "./PlaceCard";
 import { Radar } from "./Radar";
 import { RangePicker } from "./RangePicker";
@@ -20,20 +27,40 @@ import { RankedList } from "./RankedList";
 import { Sheet } from "./Sheet";
 import { SwipeDeck } from "./SwipeDeck";
 import { NextRound, Waiting } from "./Waiting";
-import { rangeIcon } from "./Wishes";
+import { WhenPicker } from "./WhenPicker";
+import { rangeIcon, rangeShort } from "./Wishes";
 
 const VIEWS = [["list", "viewList"], ["swipe", "viewSwipe"], ["radar", "viewRadar"]] as const;
 type View = (typeof VIEWS)[number][0];
+
+/** Somewhere to walk into at the meal's time, or not known not to be. */
+const isOpen = (c: CardView) => c.door !== "closed" && c.door !== "closing";
+
+/** What the table asked for, in words: the line's own ("自助烤肉"), or what round 1 liked, most first. Empty: nothing in particular. */
+export function wanting(v: RoomView): string {
+  if (v.words) return getLang() === "en" ? v.words[0].toUpperCase() + v.words.slice(1) : v.words;
+  const liked = v.chips.filter((c) => c.likes > c.bans).sort((a, b) => b.likes - a.likes).map((c) => dishName(c.cuisine));
+  return liked.slice(0, 2).join(t("listSep")) + (liked.length > 2 ? t("andMore", { n: liked.length }) : "");
+}
+
+/** Where it looked, in words: "列治文", "走路 10 分钟以内"; "in Richmond", "within a 10 min walk". */
+const lookedIn = (v: RoomView) => (v.range === "any" ? t("inCity") : v.range === "area" && v.area ? t("inArea", { area: hoodShort(v.area) }) : t("withinRange", { range: tx(RANGES[v.range]) }));
 
 export function Cards({ v }: { v: RoomView }) {
   const [view, setView] = useState<View>("list");
   const [order, setOrder] = useState<"best" | "near">("best");
   const [approve, setApprove] = useState<string[]>(v.you.ballot.approve);
   const [veto, setVeto] = useState<string | null>(v.you.ballot.veto);
+  /** Closed places taken off this phone's list. */
+  const [openOnly, setOpenOnly] = useState(false);
+  /** The rest of what's around, unfolded. */
+  const [others, setOthers] = useState(false);
+  const [inviting, setInviting] = useState(false);
   /** A place opened on its own: from the radar, the leading line, or while waiting. */
   const [open, setOpen] = useState<string | null>(null);
   const done = v.members.find((m) => m.id === v.you.id)?.done ?? false;
   const lead = leads(v);
+  const alone = atTable(v).length < 2;
 
   const push = (a: string[], x: string | null, finished: boolean) => send({ t: "ballot", approve: a, veto: x, done: finished, round: v.round });
   const set = (a: string[], x: string | null) => {
@@ -47,11 +74,22 @@ export function Cards({ v }: { v: RoomView }) {
     set(a, action === "veto" ? (toggle && veto === id ? null : id) : veto === id ? null : veto);
   };
 
+  // The list: what they asked for; everything, when that's nothing (or none was found). The rest after it.
+  const wanted = v.cards.filter((c) => c.wanted);
+  const main = wanted.length ? wanted : v.cards;
+  const rest = wanted.length ? v.cards.filter((c) => !c.wanted) : [];
+  const kept = (cs: CardView[]) => (openOnly ? cs.filter((c) => c.door !== "closed") : cs);
+  const list = kept(main);
+  const more = kept(rest);
+  // 只看开着的, and none of what they want is: what else is open is what there is to see.
+  const unfolded = others || (openOnly && !list.length);
+  const looking = unfolded ? [...list, ...more] : list;
+
   // How many want each place: the server's count, with this phone's own answer as it is right now.
-  const others = (id: string) => (v.heat[id] ?? 0) - (v.you.ballot.approve.includes(id) ? 1 : 0);
-  const heat = (id: string) => (others(id) > 0 ? others(id) + (approve.includes(id) ? 1 : 0) : 0);
+  const theirs = (id: string) => (v.heat[id] ?? 0) - (v.you.ballot.approve.includes(id) ? 1 : 0);
+  const heat = (id: string) => (theirs(id) > 0 ? theirs(id) + (approve.includes(id) ? 1 : 0) : 0);
   const leading = v.cards
-    .map((c) => ({ c, n: (v.heat[c.place.id] ?? 0) - (v.you.ballot.approve.includes(c.place.id) ? 1 : 0) + (approve.includes(c.place.id) ? 1 : 0) }))
+    .map((c) => ({ c, n: theirs(c.place.id) + (approve.includes(c.place.id) ? 1 : 0) }))
     .filter((x) => x.n >= 1)
     .sort((a, b) => b.n - a.n || a.c.rank - b.c.rank)
     .slice(0, 3);
@@ -92,7 +130,6 @@ export function Cards({ v }: { v: RoomView }) {
       {v.match.length === 1 ? t("matchGo") : t("matchSpin", { n: v.match.length })}
     </Btn>
   );
-  const alone = v.members.filter((m) => m.online).length < 2;
 
   if (done) {
     const mine = v.cards.filter((c) => approve.includes(c.place.id)).slice(0, 8);
@@ -128,6 +165,15 @@ export function Cards({ v }: { v: RoomView }) {
   }
 
   const top = leading.find((x) => x.n >= 2 && !v.match.includes(x.c.place.id));
+  /** The rest of what's around, brought to the finger that asked for it. */
+  const unfold = () => {
+    setOthers(true);
+    requestAnimationFrame(() => document.querySelector(".others")?.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }));
+  };
+  const listed = {
+    matched: v.match, heat, occasion: v.occasion, veto, action: votes, order,
+    onOpen: (id: string) => send({ t: "open", id }),
+  };
   return (
     <>
       <section class="ask-row">
@@ -140,11 +186,12 @@ export function Cards({ v }: { v: RoomView }) {
           options={VIEWS.map(([id, text]) => ({ id, label: t(text), data: { "data-view": id } }))}
         />
       </section>
-      {view === "list" && <Filters v={v} order={order} setOrder={setOrder} />}
-      {view === "swipe" ? (
+      <Filters v={v} order={order} setOrder={setOrder} openOnly={openOnly} setOpenOnly={setOpenOnly} />
+      <Outlook v={v} wanted={wanted} main={main} open={rest.filter(isOpen).length} hidden={openOnly && !list.length ? main.length : 0} setOpenOnly={setOpenOnly} />
+      {!looking.length ? null : view === "swipe" ? (
         <SwipeDeck
-          key={`${v.round}-${v.batch}`}
-          cards={v.cards}
+          key={`${v.round}-${v.batch}-${openOnly}-${others}-${v.at ?? 0}`}
+          cards={looking}
           occasion={v.occasion}
           approve={approve}
           veto={veto}
@@ -157,26 +204,32 @@ export function Cards({ v }: { v: RoomView }) {
           onList={() => setView("list")}
         />
       ) : view === "radar" ? (
-        <Radar cards={v.cards} edgeMeters={radarEdge(v.cards, RANGES[v.range].meters)} heat={heat} matched={v.match} mine={approve} veto={veto} onShow={show} />
+        <Radar cards={looking} area={v.range === "area" ? v.area : null} edgeMeters={radarEdge(looking, reachOf({ label: v.area ?? undefined }, v.range).meters)} heat={heat} matched={v.match} mine={approve} veto={veto} onShow={show} />
       ) : (
-        <RankedList
-          key={v.batch}
-          order={order}
-          cards={v.cards}
-          matched={v.match}
-          heat={heat}
-          onOpen={(id) => send({ t: "open", id })}
-          afterTop={lead && v.moreLeft > 0 ? <MoreBatch v={v} /> : undefined}
-          top={TOP_COUNT}
-          occasion={v.occasion}
-          overBudget={v.overBudget}
-          veto={veto}
-          action={votes}
-        />
+        <>
+          <RankedList
+            key={`${v.batch}`}
+            {...listed}
+            cards={list}
+            top={TOP_COUNT}
+            afterTop={lead && v.moreLeft > 0 ? <MoreBatch v={v} /> : undefined}
+            foot={list.length > 0 && <Count list={main} overBudget={rest.length ? 0 : v.overBudget} />}
+          />
+          {more.length > 0 && (
+            <section class="others">
+              {unfolded ? <h2>{t("othersTitle")}</h2> : (
+                <button type="button" class="btn wide press others-show" onClick={unfold}>{t("othersShow", { n: more.length })}<ChevronDown aria-hidden="true" /></button>
+              )}
+              {unfolded && <RankedList {...listed} cards={more} top={0} foot={<Count list={rest} overBudget={v.overBudget} />} />}
+            </section>
+          )}
+        </>
       )}
       {!v.demo && <p class="google muted small center">{t("google")}</p>}
       <Dock
-        side={alone ? undefined : <Faces v={v} />}
+        side={alone ? (
+          <button type="button" class="round big press invite-open" aria-label={t("inviteGo")} onClick={() => setInviting(true)}><UserPlus aria-hidden="true" /></button>
+        ) : <Faces v={v} />}
         status={match || (top ? (
           <button type="button" class="lead-chip press" onClick={() => show(top.c.place.id)}>
             <TrendingUp aria-hidden="true" /><span class="lead-name">{t("leadingIs", { name: top.c.place.name, n: top.n })}</span>
@@ -189,6 +242,7 @@ export function Cards({ v }: { v: RoomView }) {
           </Btn>
         )}
       </Dock>
+      {inviting && <InviteSheet code={v.code} close={() => setInviting(false)} />}
       {sheet}
     </>
   );
@@ -232,25 +286,107 @@ function Votes({ id, approve, veto, vote }: { id: string; approve: string[]; vet
   );
 }
 
-/** What the list is by, as capsules: its order, how far, when, and the duel when you're two. */
-function Filters({ v, order, setOrder }: { v: RoomView; order: "best" | "near"; setOrder: (o: "best" | "near") => void }) {
-  const [open, setOpen] = useState<"range" | "duel" | null>(null);
+/** "共 7 家，2 家开着". */
+function Count({ list, overBudget }: { list: CardView[]; overBudget: number }) {
+  const open = list.filter(isOpen).length;
+  return (
+    <p class="muted small center list-count">
+      {t("listCount", { n: list.length })}
+      {open < list.length ? t("listOpen", { n: open }) : ""}
+      {overBudget ? t("listOver", { n: overBudget }) : ""}
+    </p>
+  );
+}
+
+/**
+ * When the list isn't what they hoped: all of it closed then, none of it inside, or none at all. It says
+ * so in a line, with the next thing to tap: another time, what's still open, further away.
+ */
+function Outlook({ v, wanted, main, open, hidden, setOpenOnly }: {
+  v: RoomView;
+  wanted: CardView[];
+  /** The list: what was wanted, or everything. */
+  main: CardView[];
+  /** Other places open then. */
+  open: number;
+  /** Closed places the switch has taken away, when nothing is left. */
+  hidden: number;
+  setOpenOnly: (on: boolean) => void;
+}) {
+  const [further, setFurther] = useState(false);
   const lead = leads(v);
+  const what = wanting(v);
+  const line = (title: string, hint: string | null, act: ComponentChildren) => (
+    <div class="outlook" role="status">
+      <Mascot face="oops" arms={false} />
+      <div class="outlook-words">
+        <b>{title}</b>
+        {hint && <p class="small">{hint}</p>}
+      </div>
+      <div class="outlook-act">{act}</div>
+      {further && <RangeSheet v={v} close={() => setFurther(false)} />}
+    </div>
+  );
+  const seeOpen = open > 0 && <button type="button" class="wish press see-open" onClick={() => setOpenOnly(true)}><DoorOpen aria-hidden="true" /><span>{t("othersOpen", { n: open })}</span></button>;
+  const look = lead && v.searchesLeft > 0 && v.range !== "any" && <button type="button" class="wish press look-further" onClick={() => setFurther(true)}><span>{t("lookFurther")}</span></button>;
+  if (hidden) return line(what ? t("openNone", { what }) : t("openNoneAny"), null, <button type="button" class="wish press" onClick={() => setOpenOnly(false)}><span>{t("openNoneShow", { n: hidden })}</span></button>);
+  if (what && !wanted.length && main.length) return line(t("noneFound", { what, where: lookedIn(v) }), t("noneHint"), look);
+  if (main.length && !main.some(isOpen)) {
+    return line(what ? t(v.at ? "allShutThen" : "allShut", { what }) : t(v.at ? "allShutAnyThen" : "allShutAny"), t("shutHint"), <>
+      {lead && v.better && <button type="button" class="wish go press eat-then" onClick={() => send({ t: "when", at: v.better })}><Clock aria-hidden="true" /><span>{t("eatThen", { when: whenLabel(v.better) })}</span></button>}
+      {seeOpen}
+    </>);
+  }
+  if (what && wanted.length && wanted.every((c) => c.place.far)) return line(t("noneInside", { what, where: lookedIn(v) }), null, look);
+  return null;
+}
+
+type Open = "range" | "duel" | "when" | "diet" | null;
+
+/** What the list is by, as capsules in a row that scrolls: only the open ones, where, when, what for, its order, and the duel when you're two. */
+function Filters({ v, order, setOrder, openOnly, setOpenOnly }: { v: RoomView; order: "best" | "near"; setOrder: (o: "best" | "near") => void; openOnly: boolean; setOpenOnly: (on: boolean) => void }) {
+  const [open, setOpen] = useState<Open>(null);
+  const answer = useDiet();
+  const leave = useRef<(() => void) | null>(null);
+  const lead = leads(v);
+  const close = () => setOpen(null);
   const RangeIcon = rangeIcon(v.range);
-  const range = tx(RANGES[v.range]);
+  const range = rangeShort(v.range, v.area);
   const two = v.members.filter((m) => m.online).length === 2 && v.cards.length >= 2;
+  const what = wanting(v);
+  const shut = v.cards.some((c) => c.door === "closed");
   return (
     <div class="filters">
-      <button type="button" class="wish press" data-sort={order} aria-label={t("sortIs", { now: t(order === "best" ? "sortBest" : "sortNear"), other: t(order === "best" ? "sortNear" : "sortBest") })} onClick={() => setOrder(order === "best" ? "near" : "best")}>
-        <ArrowDownWideNarrow aria-hidden="true" /><span>{t(order === "best" ? "sortBest" : "sortNear")}</span>
-      </button>
+      {(shut || openOnly) && (
+        <button type="button" class="wish press open-only" aria-pressed={openOnly} onClick={() => { buzz(8); setOpenOnly(!openOnly); }}>
+          {openOnly ? <Check aria-hidden="true" /> : <DoorOpen aria-hidden="true" />}<span>{t("openOnly")}</span>
+        </button>
+      )}
+      {two && <button type="button" class="wish press duel-open" onClick={() => setOpen("duel")}><Swords aria-hidden="true" /><span>{t("duelOffer")}</span></button>}
+      {what && (lead ? (
+        <button type="button" class="wish press change-wish" aria-label={t("changeWish", { what })} onClick={() => send({ t: "back", phase: v.phase })}><Heart aria-hidden="true" /><span>{what}</span></button>
+      ) : <span class="wish"><Heart aria-hidden="true" /><span>{what}</span></span>)}
       {lead && v.searchesLeft > 0 ? (
         <button type="button" class="wish press change-range" aria-label={`${range} · ${t("changeRange")}`} onClick={() => setOpen("range")}><RangeIcon aria-hidden="true" /><span>{range}</span></button>
       ) : <span class="wish"><RangeIcon aria-hidden="true" /><span>{range}</span></span>}
-      {two && <button type="button" class="wish press duel-open" onClick={() => setOpen("duel")}><Swords aria-hidden="true" /><span>{t("duelOffer")}</span></button>}
-      {v.at && <span class="wish"><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></span>}
-      {open === "range" && <RangeSheet v={v} close={() => setOpen(null)} />}
-      {open === "duel" && <DuelSheet v={v} close={() => setOpen(null)} />}
+      {lead ? (
+        <button type="button" class="wish press change-when" aria-label={t("changeWhen", { when: whenLabel(v.at) })} onClick={() => setOpen("when")}><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></button>
+      ) : <span class="wish"><Clock aria-hidden="true" /><span>{whenLabel(v.at)}</span></span>}
+      {/* In an area, how far a place is from its middle is nobody's question. */}
+      {v.range !== "area" && (
+        <button type="button" class="wish press" data-sort={order} aria-label={t("sortIs", { now: t(order === "best" ? "sortBest" : "sortNear"), other: t(order === "best" ? "sortNear" : "sortBest") })} onClick={() => setOrder(order === "best" ? "near" : "best")}>
+          <ArrowDownWideNarrow aria-hidden="true" /><span>{t(order === "best" ? "sortBest" : "sortNear")}</span>
+        </button>
+      )}
+      <button type="button" class="wish press change-diet" aria-label={`${t("editCard")} ${dietWords(v.you.limits)}`} onClick={() => setOpen("diet")}><Salad aria-hidden="true" /><span>{dietWords(v.you.limits)}</span></button>
+      {open === "range" && <RangeSheet v={v} close={close} />}
+      {open === "duel" && <DuelSheet v={v} close={close} />}
+      {open === "when" && (
+        <Sheet title={t("when")} close={close} leave={leave}>
+          <WhenPicker value={v.at} onChange={(at) => send({ t: "when", at })} onPick={() => leave.current?.()} />
+        </Sheet>
+      )}
+      {open === "diet" && <DietSheet initial={v.you.limits} onDone={answer} close={close} />}
     </div>
   );
 }
@@ -273,7 +409,7 @@ function RangeSheet({ v, close }: { v: RoomView; close: () => void }) {
         </Btn>
       }
     >
-      <RangePicker value={range} onChange={setRange} />
+      <RangePicker value={range} onChange={setRange} area={v.area} />
       <p class="muted small">{t("researchNote", { n: v.searchesLeft })}</p>
     </Sheet>
   );
@@ -281,7 +417,10 @@ function RangeSheet({ v, close }: { v: RoomView; close: () => void }) {
 
 /** Two of you: the places face off two at a time (Steve, 2026-12-02). */
 function DuelSheet({ v, close }: { v: RoomView; close: () => void }) {
-  const n = v.cards.length >= 8 ? 8 : v.cards.length >= 4 ? 4 : 2;
+  // Of what they asked for and can walk into, as the server picks them (Room.pool).
+  const open = v.cards.filter(isOpen);
+  const pool = [open.filter((c) => c.wanted), open, v.cards].find((x) => x.length >= 2) ?? v.cards;
+  const n = pool.length >= 8 ? 8 : pool.length >= 4 ? 4 : 2;
   return (
     <Sheet
       title={t("duelOffer")}

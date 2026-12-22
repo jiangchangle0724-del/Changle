@@ -1,28 +1,34 @@
-import { EyeOff, Mic, Search } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
-import { Figure } from "../../components/Figure";
-import { gsap, reduced } from "../../lib/anim";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { sfx } from "../../lib/sfx";
-import type { SeatView, UcRole, UndercoverView } from "../../shared/protocol";
-import { Bi, DoneBadge, FacesIn, RoundTag, Stamp, stampIn, TvClock, TvLineup, TvShow, useArrivals, useBeat, useLang, useSeats, type Person } from "../../tv/show";
+import { castOnline, type Member } from "../../party/undercover/cast";
+import type { StageEngine, Shot } from "../../party/undercover/engine";
+import type { FaceName } from "../../party/undercover/Face";
+import type { Look } from "../../party/undercover/Puppet";
+import { ucSfx } from "../../party/undercover/sounds";
+import { Stage, type Light } from "../../party/undercover/Stage";
+import { Stamp } from "../../party/undercover/Stamp";
+import { useVerdict } from "../../party/undercover/useVerdict";
+import { Name, Say, WordPairCards } from "../../party/undercover/Words";
+import type { UcRole, UndercoverView } from "../../shared/protocol";
+import { RoundTag, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
+import { useRoom } from "../RoomContext";
 import "../../styles/tv-undercover.css";
 
 const TALK_MS = 40_000;
 const VOTE_MS = 60_000;
-const GUESS_MS = 45_000;
+const GUESS_MS = 50_000;
+const IDLE: FaceName[] = ["calm", "think", "calm", "sly", "calm", "worry", "calm", "happy"];
 
 /**
- * 谁是卧底 on the big screen: an interrogation room under one hanging lamp. While the words are
- * read, a card over every head; then whoever is describing stands in the lamp's light, with what
- * everyone has said down the side; the vote lights up who has voted (never for whom); the one
- * voted out takes the stamp of what they really were; at the end both words, and every side.
- * A tie sends the tied players back under the lamp for a run-off; a blank voted out stands there
- * guessing the civilians' word. No word, and no role, is on this screen before the game says it.
+ * 谁是卧底 on the big screen: the same office as on the phones, from the door. Whoever is describing
+ * stands under the lamp, with what has been said down the side; for the vote they line up with
+ * their own words under them; the threads fly over when it's counted, the lamp goes out, and comes
+ * back on who it was. No word, and no role, is on this screen before the game says it.
  */
 export default function TvUndercover({ v, sound }: TvViewProps<UndercoverView>) {
-  const { zh } = useLang();
   const runoff = v.pk.length > 0 && (v.phase === "talk" || v.phase === "vote");
+  const { zh } = useLang();
   const clock =
     v.phase === "talk" ? (
       <TvClock key={`t${v.round}-${runoff ? "pk" : ""}${v.speaker}`} endsAt={v.endsAt} total={TALK_MS} sound={sound} />
@@ -33,398 +39,249 @@ export default function TvUndercover({ v, sound }: TvViewProps<UndercoverView>) 
     ) : null;
   const tag = v.round > 0 && v.phase !== "setup" ? <RoundTag>{zh ? `第 ${v.round} 轮${runoff ? " · 加赛" : ""}` : `Round ${v.round}${runoff ? " · run-off" : ""}`}</RoundTag> : null;
   return (
-    <TvShow game="undercover" className="tvu" phase={v.phase} round={tag} clock={clock} set={<Lamp on={v.phase === "talk" || v.phase === "reveal" || v.phase === "guess"} />}>
-      {v.phase === "setup" && <Setup v={v} />}
-      {v.phase === "word" && <Words v={v} sound={sound} />}
-      {v.phase === "talk" && <Talk v={v} sound={sound} />}
-      {v.phase === "vote" && <Vote v={v} sound={sound} />}
-      {v.phase === "guess" && <Guess v={v} sound={sound} />}
-      {v.phase === "reveal" && <Reveal v={v} sound={sound} />}
-      {v.phase === "end" && <End v={v} />}
+    <TvShow game="undercover" className="tvu" phase={v.phase} round={tag} clock={clock}>
+      <Office v={v} sound={sound} />
     </TvShow>
   );
 }
 
-/** The room: blinds striping the back wall, one lamp hanging over the middle. */
-function Lamp({ on }: { on: boolean }) {
+/** How much of the 1600x900 the words and the list of lines leave the picture. */
+const FREE = { wide: { top: 96, bottom: 214, left: 60, right: 60 }, beside: { top: 96, bottom: 214, left: 0, right: 500 }, close: { top: 84, bottom: 236, left: 0, right: 0 }, end: { top: 110, bottom: 330, left: 60, right: 60 } };
+
+function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
+  const { zh, lang } = useLang();
+  const { seats, players } = useSeats();
+  const { room, offset } = useRoom();
+  const engine = useRef<StageEngine | null>(null);
+  const burst = useConfetti();
+  const verdict = useVerdict(v, engine, !sound);
+  const { step } = verdict;
+  const playing = v.phase !== "setup";
+  const seated = useMemo(() => (playing ? seats.filter((s) => v.inGame.includes(s.id)) : players), [playing, seats, players, v.inGame]);
+  const cast = useMemo(() => castOnline(seated, room?.host), [seated, room?.host]);
+  const who = (id: string | null | undefined): Member | undefined => cast.find((m) => m.id === id);
+  const N = ({ id }: { id: string | null | undefined }) => {
+    const m = who(id);
+    return m ? <Name who={m} /> : <>?</>;
+  };
+  const names = (ids: string[]): ReactNode =>
+    ids.map((id, i) => (
+      <span key={id}>
+        {i > 0 && (zh ? "、" : i === ids.length - 1 ? " and " : ", ")}
+        <N id={id} />
+      </span>
+    ));
+
+  const word = v.phase === "word";
+  const speaker = v.phase === "talk" ? (v.order[v.speaker] ?? null) : null;
+  useArrivals(v.ready, sound && word);
+  useArrivals(v.voted, sound && v.phase === "vote");
+  useEffect(() => {
+    if (speaker && sound) sfx.woodblock(1.1, 0.7);
+  }, [speaker, v.round, sound]);
+  useEffect(() => {
+    if (v.phase === "setup") engine.current?.enter();
+  }, [v.phase]);
+  useEffect(() => {
+    engine.current?.glance(v.phase === "setup" || word);
+  }, [v.phase, word]);
+  const cages = v.inGame.length - v.alive.length;
+  const before = useRef(cages);
+  useEffect(() => {
+    if (v.phase === "talk" && cages > before.current && sound) ucSfx.cage();
+    if (v.phase === "talk" || v.phase === "setup" || word) before.current = cages;
+  }, [v.phase, cages, word, sound]);
+  useEffect(() => {
+    if (v.phase !== "end") return;
+    const t = window.setTimeout(() => {
+      burst({ x: 0.12, y: 0.7, angle: -62, spread: 50, count: 140, power: 30 });
+      burst({ x: 0.88, y: 0.7, angle: -118, spread: 50, count: 140, power: 30 });
+    }, 900);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase]);
+
+  const roleName = (r: UcRole) => (r === "civ" ? (zh ? "平民" : "Civilian") : r === "uc" ? (zh ? "卧底" : "Undercover") : zh ? "白板" : "Blank");
+  const lost = (r: UcRole) => (v.winner === "civ" ? r !== "civ" : v.winner === "blank" ? r !== "blank" : r === "civ");
+
+  /* ================================================================ the picture */
+  const looks: Record<string, Look> = {};
+  let shot: Shot = { kind: "ring" };
+  let light: Light = "on";
+  let watch: string | null = null;
+  let free = FREE.wide;
+  const outId = v.out?.pid ?? null;
+  const showing = v.phase === "reveal" || v.phase === "guess";
+  for (const m of cast) if (playing && !v.alive.includes(m.id) && !(showing && m.id === outId)) looks[m.id] = { out: true, face: "dizzy", pose: "slump" };
+  const each = (f: (id: string, i: number) => Look) => cast.forEach((m, i) => (v.alive.includes(m.id) || !playing) && (looks[m.id] = f(m.id, i)));
+  if (v.phase === "setup") each((_, i) => ({ face: (["calm", "happy", "calm", "think", "sly"] as FaceName[])[i % 5] }));
+  else if (word) {
+    light = "low";
+    each((id) => (v.ready.includes(id) ? { face: "happy", badge: { text: "✓", tone: "ok" } } : { face: "think", pose: "shy" }));
+  } else if (v.phase === "talk") {
+    free = FREE.beside;
+    shot = { kind: "ring", front: speaker, centre: speaker };
+    watch = speaker;
+    each((id, i) => (id === speaker ? { face: "talk", pose: "talk" } : { face: IDLE[(i + v.speaker + v.round) % IDLE.length] }));
+  } else if (v.phase === "vote") {
+    // everyone with what they said this round under them, while the table makes up its mind
+    const lines = v.said.at(-1)?.desc ?? {};
+    const some = Object.keys(lines).length > 0;
+    shot = { kind: "line", ids: cast.filter((m) => v.alive.includes(m.id)).map((m) => m.id), head: 44, label: some ? 116 : 52 };
+    each((id, i) => ({ face: v.pk.includes(id) ? "worry" : IDLE[(i * 5 + v.round) % IDLE.length], tag: lines[id] ?? (some && (!v.pk.length || v.pk.includes(id)) ? (zh ? "口头说了" : "said it aloud") : null), badge: v.voted.includes(id) ? { text: "✓", tone: "ok" } : null }));
+  } else if (showing) {
+    if (step === "count" || !v.out) {
+      const ids = cast.filter((m) => v.alive.includes(m.id) || m.id === outId).map((m) => m.id);
+      shot = { kind: "line", ids, head: 44, label: 52 };
+      for (const id of ids) looks[id] = { face: verdict.landed[id] ? "shock" : "calm", badge: verdict.landed[id] ? { text: zh ? `${verdict.landed[id]} 票` : String(verdict.landed[id]), tone: v.pk.includes(id) && step !== "count" ? "doubt" : "vote" } : null };
+    } else if (outId) {
+      const role = v.out.role;
+      const dark = step === "dark";
+      const right = v.guess?.right;
+      free = FREE.close;
+      shot = { kind: "close", id: outId };
+      watch = outId;
+      light = dark ? "off" : right ? "party" : v.phase === "guess" ? "low" : role === "uc" ? "siren" : role === "civ" ? "cold" : "on";
+      each(() => (dark || role === "civ" ? { face: "shock" } : right ? { face: "worry" } : { face: "happy", pose: step === "told" ? "cheer" : "rest" }));
+      looks[outId] = dark ? { face: "shock" } : { role, face: role === "uc" ? "sly" : "cry", pose: right || role === "uc" ? "cheer" : role === "civ" ? "slump" : "rest" };
+      for (const id of Object.keys(looks)) if (id !== outId) looks[id] = { ...looks[id], nameless: true };
+    }
+  } else if (v.phase === "end" && v.roles) {
+    const ids = cast.filter((m) => v.roles![m.id]).map((m) => m.id);
+    free = FREE.end;
+    shot = { kind: "line", ids, label: 84 };
+    light = "party";
+    for (const id of ids) {
+      const r = v.roles[id];
+      looks[id] = { role: r, face: lost(r) ? "cry" : r === "uc" ? "sly" : "happy", pose: lost(r) ? "slump" : "cheer", tag: roleName(r), tone: r };
+    }
+  }
+  const bulbs = useMemo(() => (v.phase === "talk" && v.endsAt ? { from: v.endsAt - offset - TALK_MS, ms: TALK_MS } : null), [v.phase, v.endsAt, offset]);
+
+  /* ================================================================ the words */
+  const say = (() => {
+    if (v.phase === "setup")
+      return (
+        <Say
+          k="setup"
+          head={
+            zh ? (
+              <>
+                {players.length} 个人里，混进了 {v.uc} 个卧底{v.blank ? "和 1 个白板" : ""}
+              </>
+            ) : (
+              <>
+                {players.length} at the table, {v.uc} undercover{v.blank ? " and 1 blank" : ""}
+              </>
+            )
+          }
+          sub={
+            players.length < 4
+              ? zh
+                ? `至少 4 个人，还差 ${4 - players.length} 个`
+                : `Needs 4 players: ${4 - players.length} more`
+              : `${zh ? "大家的词都一样，只有卧底的差一点点。主人在手机上发词" : "Everyone gets the same word; the undercover's is a little off. The host deals on their phone"}${v.adult ? (zh ? "（成人档）" : " (adults only)") : ""}`
+          }
+        />
+      );
+    if (word) return <Say k={`word-${v.redeals}`} head={v.redeals > 0 ? (zh ? "换了一组新词，再看一次" : "A fresh pair: look again") : zh ? "在自己的手机上按住看词" : "Hold the card on your phone to see your word"} sub={zh ? `${v.ready.length} / ${v.alive.length} 看好了` : `${v.ready.length} / ${v.alive.length} ready`} />;
+    if (v.phase === "talk")
+      return (
+        <Say
+          k={`talk-${v.round}-${v.speaker}`}
+          head={
+            <>
+              <N id={speaker} /> {zh ? "在描述自己的词" : "is describing their word"}
+            </>
+          }
+          sub={v.pk.length ? (zh ? "平票加赛，再说一句" : "Tie run-off: one more line") : `${Math.min(v.speaker + 1, v.order.length)} / ${v.order.length}`}
+        />
+      );
+    if (v.phase === "vote") return <Say k="vote" head={v.pk.length ? zh ? <>加赛：在 {names(v.pk)} 之间投</> : <>Run-off: vote between {names(v.pk)}</> : zh ? "谁是卧底？在手机上投" : "Who's undercover? Vote on your phone"} sub={<span className="tabular">{zh ? `${v.voted.length} / ${v.voters.length} 投了` : `${v.voted.length} / ${v.voters.length} voted`}</span>} />;
+    if (showing && step === "count") return <Say k="count" head={zh ? "开票" : "Counting the votes"} />;
+    if (showing && !v.out) return <Say k={`tie-${v.round}`} head={v.pk.length ? (zh ? "平票，加赛" : "A tie: run-off") : zh ? "平票，这轮没人出局" : "A tie. Nobody goes this round"} sub={v.pk.length ? zh ? <>{names(v.pk)} 再各说一句，其他人只在他们中间投</> : <>{names(v.pk)} say one more line each, then the rest vote between them</> : undefined} />;
+    if (showing && step === "dark") return <Say k="dark" head={zh ? <><N id={outId} /> 的真实身份是…</> : <><N id={outId} /> is really…</>} />;
+    if (v.phase === "guess") return <Say k="guess" head={<Stamp side="blank">{roleName("blank")}</Stamp>} sub={zh ? <>白板猜词：<N id={outId} /> 正在猜平民的词，猜中就一个人赢</> : <>The blank's guess: if <N id={outId} /> gets the civilians' word, they win alone</>} />;
+    if (v.phase === "reveal" && v.out) {
+      const role = v.out.role;
+      const left = v.alive.length;
+      const result = v.guess
+        ? v.guess.text
+          ? zh
+            ? `猜「${v.guess.text}」，${v.guess.right ? "猜中了，一个人赢！" : "没猜中"}`
+            : `Guessed "${v.guess.text}": ${v.guess.right ? "right, and wins alone!" : "wrong"}`
+          : zh
+            ? "没猜，时间到了"
+            : "Ran out of time"
+        : v.winner === "civ"
+          ? zh
+            ? "一个不剩，全抓到了"
+            : "That's all of them"
+          : v.winner === "uc"
+            ? zh
+              ? "平民不够多了，卧底赢了"
+              : "Too few civilians left: the undercover side wins"
+            : role === "civ"
+              ? zh
+                ? `抓错人了，还剩 ${left} 人`
+                : `The wrong one. ${left} left`
+              : zh
+                ? `抓到了！还剩 ${left} 人`
+                : `Got one! ${left} left`;
+      return <Say k={`out-${v.round}-${outId}-${!!v.guess}`} head={<Stamp side={role}>{roleName(role)}</Stamp>} sub={step === "told" ? result : "\u00a0"} />;
+    }
+    if (v.phase === "end" && v.pair)
+      return (
+        <Say k="end" head={v.winner === "civ" ? (zh ? "结案：平民赢了" : "Case closed: civilians win") : v.winner === "blank" ? (zh ? "结案：白板一个人赢了" : "Case closed: the blank wins alone") : zh ? "结案：卧底赢了" : "Case closed: undercovers win"} sub={!v.out ? (zh ? "有人离开了桌子，这局提前结束" : "Someone left the table, so this game ended early") : undefined}>
+          <WordPairCards civ={v.pair.civ} uc={v.pair.uc} lang={lang} delay={0.5} />
+        </Say>
+      );
+    return null;
+  })();
+
   return (
     <>
-      <i className="tvu-blinds" />
-      <i className={`tvu-cone ${on ? "is-on" : ""}`} />
-      <i className="tvu-lamp" />
+      <div className="tvu-office">
+        <Stage cast={cast} looks={looks} shot={shot} light={light} watch={watch} free={free} engineRef={engine} threads={verdict.threads} bulbs={bulbs} />
+        <i className="tvu-shade" aria-hidden="true" />
+      </div>
+      {v.phase === "talk" && <Lines v={v} who={who} />}
+      <div className="tvu-words" data-beside={v.phase === "talk" || undefined}>
+        {say}
+      </div>
     </>
   );
 }
 
-/** "Amy、Ben" / "Amy and Ben", "Amy, Ben and Cat" */
-const joined = (names: string[], zh: boolean) => (zh || names.length < 2 ? names.join("、") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
-
-const roleName = (r: UcRole, zh: boolean) => (r === "civ" ? (zh ? "平民" : "Civilian") : r === "uc" ? (zh ? "卧底" : "Undercover") : zh ? "白板" : "Blank");
-
-/* ------------------------------------------------------------------ before the deal */
-
-function Setup({ v }: { v: UndercoverView }) {
+/** 口供: what each has said this round, down the side; under it what the same one said before, since a story that changes gives people away. */
+function Lines({ v, who }: { v: UndercoverView; who: (id: string) => Member | undefined }) {
   const { zh } = useLang();
-  const { players } = useSeats();
-  const enough = players.length >= 4;
+  const order = v.order.filter((id) => who(id));
+  // a long table: whoever is up now stays in the middle of what fits
+  const now = Math.max(0, order.indexOf(v.order[v.speaker] ?? ""));
+  const fit = 8;
+  const from = Math.max(0, Math.min(order.length - fit, now - 5));
   return (
-    <div className="tvu-setup">
-      <div className="tvu-file">
-        <span className="tvu-file-tab">{zh ? "案件档案" : "Case file"}</span>
-        <ul className="tvu-file-rows">
-          <li>
-            <span>{zh ? "卧底" : "Undercover"}</span>
-            <b className="tabular">× {v.uc}</b>
-          </li>
-          <li>
-            <span>{zh ? "白板" : "A blank"}</span>
-            <b>{v.blank ? (zh ? "有一个" : "One") : zh ? "没有" : "None"}</b>
-          </li>
-          <li>
-            <span>{zh ? "词库" : "Words"}</span>
-            <b>{v.adult ? (zh ? "成人档" : "Adults only") : zh ? "日常" : "Everyday"}</b>
-          </li>
-          <li>
-            <span>{zh ? "在座" : "Seated"}</span>
-            <b className="tabular">{players.length}</b>
-          </li>
-        </ul>
-        <p className="tvu-file-note">{enough ? (zh ? "主人在手机上发词" : "The host deals the words on their phone") : zh ? `至少 4 个人，还差 ${4 - players.length} 个` : `Needs 4 players: ${4 - players.length} more`}</p>
-      </div>
-      <TvLineup people={players.map((s) => ({ seat: s }))} big={220} />
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ everyone reads their word */
-
-function Words({ v, sound }: { v: UndercoverView; sound: boolean }) {
-  const { zh } = useLang();
-  const { players } = useSeats();
-  useArrivals(v.ready, sound);
-  const people: Person[] = players.map((s) => {
-    const dealt = v.inGame.includes(s.id);
-    const ready = v.ready.includes(s.id);
-    return {
-      seat: s,
-      state: !dealt ? "dim" : ready ? "ready" : "idle",
-      badge: ready ? <DoneBadge /> : undefined,
-      tag: dealt && !ready ? <span className="tvu-card" aria-hidden="true" /> : !dealt ? (zh ? "下一局" : "Next game") : undefined,
-    };
-  });
-  return (
-    <div className="tvu-words">
-      <h1 className="tvu-head">
-        <EyeOff size={54} strokeWidth={2.2} />
-        <Bi t={v.redeals > 0 ? { zh: "换了一组新词，大家再看一次", en: "A fresh pair: everyone looks again" } : { zh: "每个人在偷偷看自己的词", en: "Everyone is reading their word in secret" }} />
-      </h1>
-      <p className="tvu-sub">
-        {zh ? "大多数人是同一个词，卧底的词和大家的很像。记住它，别让人看见。" : "Most share one word; the undercover's is close to it. Remember it, and keep it hidden."}
-        <span className="tvu-count tabular">
-          <b>{v.ready.length}</b>/{v.alive.length}
-          <small>{zh ? " 记住了" : " ready"}</small>
-        </span>
-      </p>
-      <TvLineup people={people} big={220} />
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ describing */
-
-function Talk({ v, sound }: { v: UndercoverView; sound: boolean }) {
-  const { zh } = useLang();
-  const { seat } = useSeats();
-  const speaker = v.order[v.speaker] ?? null;
-  const who = seat(speaker);
-  const order = v.order.filter((pid) => v.alive.includes(pid));
-  const spot = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (sound) sfx.woodblock(1.1, 0.7);
-    if (reduced() || !spot.current) return;
-    const tw = gsap.fromTo(spot.current, { opacity: 0, y: 40, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "back.out(1.6)" });
-    return () => {
-      tw.progress(1);
-      tw.kill();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [speaker, v.round]);
-  return (
-    <div className="tvu-talk">
-      <div className="tvu-spot" ref={spot} key={speaker ?? ""}>
-        {who && (
-          <>
-            <span className="tvu-spot-fig">
-              <Figure seat={who} />
-            </span>
-            <p className="tvu-spot-name">
-              <Mic size={44} strokeWidth={2.2} />
-              {who.name}
-            </p>
-            <p className="tvu-spot-what">{zh ? "在描述自己的词" : "is describing their word"}</p>
-          </>
-        )}
-      </div>
-      <aside className="tvu-said">
-        <h2>{v.pk.length ? (zh ? "平票加赛：再各说一句" : "Tie run-off: one more line each") : zh ? "说过的话" : "What's been said"}</h2>
-        <ol>
-          {order.map((pid) => {
-            const i = v.order.indexOf(pid);
-            const state = i < v.speaker ? "done" : i === v.speaker ? "now" : "next";
-            const s = seat(pid);
-            // what they typed in the rounds before, newest first: a story that changes gives people away
-            const before = v.said
-              .filter((r) => r.desc[pid])
-              .map((r) => r.desc[pid])
-              .reverse()
-              .slice(0, 2);
-            return (
-              <li key={pid} className={`is-${state}`}>
-                {s && <FacesIn seats={[s]} size={46} />}
-                <span className="tvu-said-name">{s?.name ?? "?"}</span>
-                <span className="tvu-said-text">{v.desc[pid] ? v.desc[pid] : state === "done" ? (zh ? "（口头说了）" : "(said it aloud)") : state === "now" ? (zh ? "正在说…" : "speaking…") : zh ? "等着说" : "up next"}</span>
-                {before.length > 0 && <span className="tvu-said-before">{`${zh ? "之前：" : "Before: "}${before.join(zh ? " · " : " · ")}`}</span>}
-              </li>
-            );
-          })}
-        </ol>
-      </aside>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ the vote */
-
-function Vote({ v, sound }: { v: UndercoverView; sound: boolean }) {
-  const { zh } = useLang();
-  const { seat } = useSeats();
-  useArrivals(v.voted, sound);
-  const alive = v.alive.map((pid) => seat(pid)).filter((s): s is SeatView => !!s);
-  const out = v.inGame.filter((pid) => !v.alive.includes(pid)).map((pid) => seat(pid)).filter((s): s is SeatView => !!s);
-  const voted = v.voted.filter((pid) => v.voters.includes(pid)).length;
-  const runoff = v.pk.length > 0;
-  const names = joined(
-    v.pk.map((pid) => seat(pid)?.name ?? "?"),
-    zh,
-  );
-  return (
-    <div className="tvu-vote">
-      <h1 className="tvu-head">
-        <Search size={54} strokeWidth={2.4} />
-        <Bi t={runoff ? { zh: "加赛投票：只在平票的人里选", en: "Run-off: vote between the tied" } : { zh: "投票：谁是卧底？", en: "Vote: who's the undercover?" }} />
-      </h1>
-      <p className="tvu-sub">
-        {runoff ? (zh ? `${names} 平票，其他人在手机上只在他们中间投` : `${names} tied. Everyone else votes between them on their phone.`) : zh ? "在手机上投给你怀疑的人，票最多的出局" : "Vote on your phone for who you suspect. The most votes is out."}
-        <span className="tvu-count tabular">
-          <b>{voted}</b>/{v.voters.length}
-          <small>{zh ? " 投了" : " voted"}</small>
-        </span>
-      </p>
-      <TvLineup
-        people={alive.map((s) => {
-          const inRunoff = runoff && v.pk.includes(s.id);
-          return {
-            seat: s,
-            state: inRunoff ? "spot" : v.voted.includes(s.id) ? "voted" : "idle",
-            badge: v.voted.includes(s.id) ? <DoneBadge /> : undefined,
-            tag: inRunoff ? (zh ? "加赛" : "Run-off") : undefined,
-            under: v.desc[s.id] ? <span className="tvu-clue">{v.desc[s.id]}</span> : undefined,
-          };
+    <aside className="tvu-lines">
+      <h2>{v.pk.length ? (zh ? "加赛" : "Run-off") : zh ? "口供" : "On the record"}</h2>
+      <ol>
+        {order.slice(from, from + fit).map((id) => {
+          const m = who(id)!;
+          const i = v.order.indexOf(id);
+          const state = i < v.speaker ? "done" : i === v.speaker ? "now" : "next";
+          const earlier = v.said
+            .filter((r) => r.desc[id])
+            .map((r) => r.desc[id])
+            .slice(-1)[0];
+          return (
+            <li key={id} data-state={state}>
+              <Name who={m} />
+              <p>{v.desc[id] ?? (state === "done" ? (zh ? "口头说了" : "said it aloud") : state === "now" ? "…" : "")}</p>
+              {earlier && <small>{zh ? `之前：${earlier}` : `Before: ${earlier}`}</small>}
+            </li>
+          );
         })}
-        big={210}
-      />
-      {out.length > 0 && (
-        <p className="tvu-gone">
-          <span>{zh ? "已出局" : "Out"}</span>
-          <FacesIn seats={out} size={40} />
-        </p>
-      )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ the blank's last guess */
-
-function Guess({ v, sound }: { v: UndercoverView; sound: boolean }) {
-  const { zh } = useLang();
-  const { seat } = useSeats();
-  const who = v.out ? seat(v.out.pid) : undefined;
-  const root = useRef<HTMLDivElement>(null);
-  useBeat(
-    (tl, q) => {
-      if (sound) tl.call(() => sfx.stamp(0.9), [], 0.9);
-      tl.fromTo(q(".tvu-out-fig"), { opacity: 0, y: 60, scale: 0.85 }, { opacity: 1, y: 0, scale: 1, duration: 0.7, ease: "back.out(1.5)" }, 0.1);
-      stampIn(tl, q(".tvu-out-stamp .tvx-stamp"), 0.8);
-      tl.fromTo(q(".tvu-out-line, .tvu-guess-note"), { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4 }, 1.2);
-    },
-    root,
-    [v.round, v.out?.pid ?? ""],
-  );
-  return (
-    <div className="tvu-reveal" ref={root}>
-      <div className="tvu-out is-caught">
-        {who && (
-          <>
-            <span className="tvu-out-fig">
-              <Figure seat={who} />
-            </span>
-            <p className="tvu-out-name">{zh ? `${who.name} 出局` : `${who.name} is out`}</p>
-            <span className="tvu-out-stamp">
-              <Stamp tone="stop" held>
-                {zh ? "白板！" : "The blank!"}
-              </Stamp>
-            </span>
-            <p className="tvu-out-line">{zh ? "最后一搏：正在猜平民的词" : "One last shot: guessing the civilians' word"}</p>
-          </>
-        )}
-      </div>
-      <aside className="tvu-tally">
-        <h2>{zh ? "白板猜词" : "The blank's guess"}</h2>
-        <p className="tvu-guess-note">{zh ? "猜中了，白板一个人赢，其他人全输；猜错了，游戏接着玩。" : "Right, and the blank wins alone while everyone else loses. Wrong, and the game goes on."}</p>
-      </aside>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ out */
-
-function Reveal({ v, sound }: { v: UndercoverView; sound: boolean }) {
-  const { zh } = useLang();
-  const { seat } = useSeats();
-  const out = v.out ? seat(v.out.pid) : undefined;
-  const role = v.out?.role ?? "civ";
-  const caught = !!v.out && role !== "civ";
-  const root = useRef<HTMLDivElement>(null);
-  // who voted for whom: out in the open now
-  const tally: Record<string, string[]> = {};
-  for (const [voter, target] of Object.entries(v.votes ?? {})) (tally[target] ??= []).push(voter);
-  const rows = Object.entries(tally).sort((a, b) => b[1].length - a[1].length);
-  const key = `${v.round}:${v.out?.pid ?? "tie"}`;
-  // a drum roll, whoever is out steps into the light, and what they were slams onto them
-  useBeat(
-    (tl, q) => {
-      if (sound) tl.call(() => sfx.drumroll(1.1), [], 0);
-      tl.fromTo(q(".tvu-out-fig"), { opacity: 0, y: 60, scale: 0.85 }, { opacity: 1, y: 0, scale: 1, duration: 0.7, ease: "back.out(1.5)" }, 0.2);
-      tl.fromTo(q(".tvu-out-name, .tvu-tie"), { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4 }, 0.5);
-      tl.fromTo(q(".tvu-tally li"), { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, stagger: 0.1 }, 0.4);
-      stampIn(tl, q(".tvu-out-stamp .tvx-stamp"), 1.2);
-      tl.fromTo(q(".tvu-out-line"), { opacity: 0 }, { opacity: 1, duration: 0.3 }, 1.5);
-      if (caught) tl.fromTo(q(".tvu-out-fig"), { x: -12 }, { x: 0, duration: 0.6, ease: "elastic.out(1.6, 0.15)" }, 1.35);
-      if (sound && v.out) tl.call(() => (caught ? sfx.stamp(0.9) : sfx.sadTrombone(0.6)), [], 1.25);
-    },
-    root,
-    [key],
-  );
-  return (
-    <div className="tvu-reveal" ref={root}>
-      <div className={`tvu-out ${caught ? "is-caught" : v.out ? "is-civ" : "is-tie"}`}>
-        {out ? (
-          <>
-            <span className="tvu-out-fig">
-              <Figure seat={out} />
-            </span>
-            <p className="tvu-out-name">{zh ? `${out.name} 出局` : `${out.name} is out`}</p>
-            <span className="tvu-out-stamp">
-              <Stamp tone={caught ? "stop" : "moon"} held>
-                {caught ? (role === "uc" ? (zh ? "卧底！" : "Undercover!") : zh ? "白板！" : "The blank!") : zh ? "平民" : "Civilian"}
-              </Stamp>
-            </span>
-            <p className="tvu-out-line">
-              {v.guess
-                ? v.guess.right
-                  ? zh
-                    ? `白板猜中了：${v.guess.text}！`
-                    : `The blank guessed it: ${v.guess.text}!`
-                  : v.guess.text
-                    ? zh
-                      ? `白板猜：${v.guess.text}，没猜中`
-                      : `The blank guessed "${v.guess.text}": wrong`
-                    : zh
-                      ? "白板没猜出来"
-                      : "The blank didn't guess in time"
-                : caught
-                  ? zh
-                    ? "抓到了！"
-                    : "Caught!"
-                  : zh
-                    ? "冤枉了一个好人"
-                    : "An innocent, voted out"}
-            </p>
-          </>
-        ) : v.pk.length ? (
-          <div className="tvu-tie">
-            <Bi t={{ zh: "平票，加赛！", en: "A tie: run-off!" }} />
-            <p>{zh ? `${joined(v.pk.map((pid) => seat(pid)?.name ?? "?"), zh)} 再各说一句，其他人只在他们中间投` : `${joined(v.pk.map((pid) => seat(pid)?.name ?? "?"), zh)} say one more line each; the rest vote between them`}</p>
-          </div>
-        ) : (
-          <div className="tvu-tie">
-            <Bi t={{ zh: "平票，这轮没人出局", en: "A tie. Nobody is out this round." }} />
-            <p>{zh ? "接着描述，再投一轮" : "Describe again, then vote again"}</p>
-          </div>
-        )}
-      </div>
-      <aside className="tvu-tally">
-        <h2>{zh ? "谁投了谁" : "Who voted for whom"}</h2>
-        <ul>
-          {rows.map(([target, voters]) => {
-            const s = seat(target);
-            return (
-              <li key={target} className={target === v.out?.pid ? "is-out" : ""}>
-                <span className="tvu-tally-who">
-                  <span className="tvu-tally-name">{s?.name ?? "?"}</span>
-                  <b className="tabular">{voters.length}</b>
-                </span>
-                <FacesIn seats={voters.map((p) => seat(p))} size={42} />
-              </li>
-            );
-          })}
-        </ul>
-        {v.winner && <p className="tvu-tally-end">{zh ? "胜负已分，主人点「看结果」" : "That settles it. The host shows the result."}</p>}
-      </aside>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ the end */
-
-function End({ v }: { v: UndercoverView }) {
-  const { zh, tr, other } = useLang();
-  const { seat } = useSeats();
-  const roles = v.roles ?? {};
-  const civWin = v.winner === "civ";
-  const civ = Object.keys(roles).filter((pid) => roles[pid] === "civ");
-  const side = Object.keys(roles).filter((pid) => roles[pid] !== "civ");
-  // a blank who guessed the word wins alone: the undercovers on their side lose with the civilians
-  const won = (pid: string) => (v.winner === "civ" ? roles[pid] === "civ" : v.winner === "blank" ? roles[pid] === "blank" : roles[pid] !== "civ");
-  const people = (ids: string[]): Person[] =>
-    ids
-      .map((pid) => seat(pid))
-      .filter((s): s is SeatView => !!s)
-      .map((s) => ({ seat: s, state: won(s.id) ? "win" : "lose", tag: roleName(roles[s.id], zh) }));
-  return (
-    <div className="tvu-end">
-      <h1 className={`tvu-winner ${civWin ? "is-civ" : "is-uc"}`}>
-        <Stamp tone={civWin ? "go" : "stop"}>{civWin ? (zh ? "平民赢了！" : "Civilians win!") : v.winner === "blank" ? (zh ? "白板猜中，白板赢了！" : "The blank guessed it and wins!") : zh ? "卧底赢了！" : "The undercover side wins!"}</Stamp>
-      </h1>
-      {v.pair && (
-        <div className="tvu-pair">
-          <div className="tvu-word is-civ">
-            <span className="tvu-word-who">{zh ? "平民的词" : "Civilians' word"}</span>
-            <b>{tr(v.pair.civ)}</b>
-            <small>{other(v.pair.civ)}</small>
-          </div>
-          <span className="tvu-vs">VS</span>
-          <div className="tvu-word is-uc">
-            <span className="tvu-word-who">{zh ? "卧底的词" : "Undercover's word"}</span>
-            <b>{tr(v.pair.uc)}</b>
-            <small>{other(v.pair.uc)}</small>
-          </div>
-        </div>
-      )}
-      <div className="tvu-sides">
-        <TvLineup people={people(civ)} big={civ.length > 6 ? 170 : 200} className="tvu-side" />
-        <TvLineup people={people(side)} big={200} className="tvu-side is-uc" />
-      </div>
-    </div>
+      </ol>
+    </aside>
   );
 }

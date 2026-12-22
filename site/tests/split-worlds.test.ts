@@ -45,6 +45,8 @@ const css = readFileSync("src/split/split.css", "utf8");
 eq(WORLDS.filter((w) => !["", "-lg", "-sm"].every((size) => existsSync(`src/split/worlds/${w}${size}.webp`))), [], "every world has its three pictures");
 eq(WORLDS.filter((w) => !new RegExp(`\\.is-world-${w} \\{ --world: var\\(--gel-\\w+\\); \\}`).test(css)), [], "and a light, one of the site's");
 eq(WORLDS.filter((w) => statSync(`src/split/worlds/${w}.webp`).size > 90_000 || statSync(`src/split/worlds/${w}-lg.webp`).size > 160_000 || statSync(`src/split/worlds/${w}-sm.webp`).size > 40_000), [], "none of them heavy for a phone on a bad signal");
+eq(WORLDS.filter((w) => !existsSync(`src/split/worlds/${w}-turn.avif`)), [], "every world can be turned: its 48 sides are on a sheet");
+eq(WORLDS.filter((w) => existsSync(`src/split/worlds/${w}-turn.avif`) && statSync(`src/split/worlds/${w}-turn.avif`).size > 520_000), [], "and no sheet is heavy either");
 // the names that can be had in one tap, and the first page's ledgers, each show a world of their own
 for (const lang of ["zh", "en"] as const) {
   const ideas = NAME_IDEAS[lang].map(worldFor);

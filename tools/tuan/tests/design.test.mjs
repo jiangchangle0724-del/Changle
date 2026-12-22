@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { motionFor, stylesFor, wordsIn } from "../scripts/styles.mjs";
 
 const here = (path) => new URL(path, import.meta.url);
 const read = (path) => readFileSync(here(path), "utf8");
@@ -164,4 +165,23 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   const others = [...uiFiles.map((name) => `ui/${name}`).filter((path) => !bookFiles.includes(path) && !boardFiles.includes(path)), "main.tsx", "my.tsx", "api.ts"].map(client).join("\n") + words.buyer.rest;
   assert.deepEqual(words.book.keys.filter((key) => others.includes(`"${key}"`)).sort(), [], "move these to i18n.ts: another page uses them");
   assert.deepEqual([...words.merchant.keys, ...words.sell.keys].filter((key) => booking.includes(`"${key}"`)).sort(), [], "booking asks for a word it never downloads");
+});
+
+test("a buyer's stylesheet is the same rules in the same order, without what no buyer's script has a word of", () => {
+  const css = `@font-face{font-family:"a.b"}.a,.gone{color:red}.a:is(.gone,.b)>i{x:1}.gone .a{x:2}@media (min-width:2px){.gone{x:3}}@media print{.b{animation:turn 1s}.gone{x:4}}html[data-x="}"] .a{x:5}@keyframes turn{to{x:6}}@keyframes left{0%{x:7}to{x:8}}`;
+  const words = wordsIn([`const s="a b";`]);
+  assert.equal(
+    motionFor(stylesFor(css, (one) => words.has(one)), ""),
+    `@font-face{font-family:"a.b"}.a{color:red}.a:is(.gone,.b)>i{x:1}@media print{.b{animation:turn 1s}}html[data-x="}"] .a{x:5}@keyframes turn{to{x:6}}`,
+  );
+  // every class a buyer's file names keeps every one of its own rules
+  const files = [...buyerFiles, ...bookFiles, ...sellFiles].map(client);
+  const theirs = wordsIn(files);
+  const kept = stylesFor(styles, (one) => theirs.has(one));
+  const count = (text, name) => [...text.matchAll(/([^{}]+)\{/g)].filter((rule) => rule[1].split(",").some((selector) => selector.trim() === `.${name}`)).length;
+  for (const name of ["panel", "ticket", "slot-day", "good", "btn", "sheet", "tab", "choice"]) {
+    assert.ok(count(styles, name) > 0, name);
+    assert.equal(count(kept, name), count(styles, name), name);
+  }
+  assert.ok(kept.length < styles.length * 0.9);
 });
