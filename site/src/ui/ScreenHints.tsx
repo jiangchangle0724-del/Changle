@@ -1,5 +1,5 @@
 import { Maximize, Smartphone } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { T } from "../i18n";
 import { Button } from "./Button";
 import { ToolbarDemo } from "./ToolbarDemo";
@@ -109,6 +109,14 @@ export function ScreenHints({ lang, rotate = true }: ScreenHintsProps) {
   const [never, setNever] = useState(false);
   const [step, setStep] = useState(-1);
   const titleId = useId();
+  const card = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!shown || !card.current) return;
+    // (how high it stands: what pops up from the screen's edge meanwhile pops up over it, like a shout at an online table)
+    const root = document.documentElement.style;
+    root.setProperty("--hint-h", `${card.current.offsetHeight}px`);
+    return () => void root.removeProperty("--hint-h");
+  }, [shown, lang]);
   useEffect(() => {
     // (a browser a script drives, like the screenshot tests and the games' checks, gets no hints)
     if (!isPhone() || navigator.webdriver) return;
@@ -174,7 +182,7 @@ export function ScreenHints({ lang, rotate = true }: ScreenHintsProps) {
 
   if (shown === "rotate")
     return (
-      <div className="ui-hint" role="dialog" aria-modal="false" aria-labelledby={titleId}>
+      <div ref={card} className="ui-hint" role="dialog" aria-modal="false" aria-labelledby={titleId}>
         <Smartphone className="ui-hint-phone" aria-hidden="true" />
         <div className="ui-hint-body">
           <p id={titleId} className="ui-hint-title">
@@ -196,7 +204,7 @@ export function ScreenHints({ lang, rotate = true }: ScreenHintsProps) {
 
   const g = guide();
   return (
-    <div className="ui-hint ui-hint-wide" role="dialog" aria-modal="false" aria-labelledby={titleId}>
+    <div ref={card} className="ui-hint ui-hint-wide" role="dialog" aria-modal="false" aria-labelledby={titleId}>
       {g.kind && <ToolbarDemo lang={lang} kind={g.kind} onStep={setStep} />}
       <div className="ui-hint-body">
         <p id={titleId} className="ui-hint-title">

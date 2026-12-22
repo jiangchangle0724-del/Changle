@@ -9,6 +9,7 @@
  *     it knows get in till tomorrow, so guessing gets nowhere and doesn't shut her out
  *   - from one network, phones that aren't known: sixty codes and a hundred and fifty tries an hour
  *     (thirty guests signing up at one party, twice over)
+ *   - new accounts from one network, by code or with Google: sixty a day
  *   - of the mails Resend sends in a day (MAILS_A_DAY, a hundred on its free plan, for the whole site):
  *     six in ten may go to addresses with no account yet, and all but fifteen to phones that aren't
  *     known. What's left is for people signing in on their own phones, and for the owner's alarms
@@ -16,7 +17,7 @@
  * A phone an account has signed in on holds a cookie only this server reads (index.ts, PHONE_COOKIE);
  * its fingerprint is kept here with the account, and goes when the account does.
  *
- * Plain functions on the hub's SQL (tests/sign-gates.test.ts runs them on Node's SQLite).
+ * Plain functions on the hub's SQL (tests/guard.test.ts runs them on Node's SQLite).
  */
 import type { Sql } from "./handoffCodes";
 
@@ -36,6 +37,8 @@ export const GATES = {
   /** codes asked for, and codes typed, from one network */
   net: { max: 60, ms: HOUR },
   tries: { max: 150, ms: HOUR },
+  /** new accounts from one network */
+  joins: { max: 60, ms: DAY },
   /** wrong codes for one address, from phones it doesn't know */
   wrong: { max: 20, ms: DAY },
   /** codes to addresses with no account, and all codes asked for by phones that aren't known: the site's day (`share`) */

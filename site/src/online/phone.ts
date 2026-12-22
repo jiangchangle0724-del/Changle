@@ -56,3 +56,12 @@ export function phoneKey(): string {
   write(globalThis.localStorage, KEY, memoryKey);
   return memoryKey;
 }
+
+const LAST = "lazysusan.lastRoom";
+/** The table this phone sat at last and never left on purpose, for as long as an evening lasts. */
+const EVENING_MS = 5 * 3600_000;
+export function lastRoom(now = Date.now()) {
+  const [code, at] = (read(globalThis.localStorage, LAST) ?? "").split(" ");
+  return now - Number(at) < EVENING_MS ? code : "";
+}
+export const saveLastRoom = (code: string | null) => write(globalThis.localStorage, LAST, code && `${code} ${Date.now()}`);
