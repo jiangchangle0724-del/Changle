@@ -113,8 +113,8 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
   const center =
     ready || end ? undefined : (
       <span className="nt-bar">
-        <strong>{zh ? GAME_BY_ID.tune.name.zh : GAME_BY_ID.tune.name.en}</strong>
-        <small className="tabular">{dj ? (zh ? `第 ${v.round} 首` : `Song ${v.round}`) : zh ? `第 ${v.round} 首，共 ${v.total} 首` : `Song ${v.round} of ${v.total}`}</small>
+        <strong className="tabular">{zh ? `第 ${v.round} 首` : `Song ${v.round}`}</strong>
+        {!dj && <small className="tabular">{zh ? `共 ${v.total} 首` : `of ${v.total}`}</small>}
       </span>
     );
   // the answer first (the title big, the right one lit); a moment later everyone comes forward with
@@ -333,8 +333,9 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
         {v.quiz ? "现在选对" : "现在抢"}，值 <b className="tabular">{price}</b> 分
       </>
     ) : (
+      // (short: the host's button is beside it)
       <>
-        {v.quiz ? "Get it now for" : "Buzz now for"} <b className="tabular">{price}</b> {price === 1 ? "point" : "points"}
+        <b className="tabular">{price}</b> {price === 1 ? "point" : "points"} now
       </>
     );
 

@@ -91,7 +91,7 @@ export function NetFrame({
           </div>
           <div className="topbar-title">{center ?? (title && <BiTitle name={title} size="sm" />)}</div>
           <div className="topbar-side topbar-right">
-            <button className="table-btn" onClick={() => setTableOpen(true)} aria-label={`${ui("thisTable")} ${room?.code ?? ""}`}>
+            <button className="table-btn" onClick={() => setTableOpen(true)} aria-label={`${ui("thisTable")} ${room?.code ?? ""} · ${online}`}>
               <Users size={17} />
               <span className="tabular">{online}</span>
             </button>

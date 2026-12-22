@@ -23,7 +23,7 @@
 }
 .hw {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-4);
   padding-bottom: var(--space-2);
 }
 .hw-levels {
@@ -35,8 +35,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: 72px;
-  padding: var(--space-3) var(--space-4);
+  min-height: 68px;
+  padding: 10px var(--space-4);
   border: 0;
   border-radius: var(--r-panel);
   background: var(--color-surface);
@@ -81,4 +81,10 @@
 }
 .hw-count strong {
   font-size: var(--text-md);
+}
+.hw-say {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  text-align: center;
 }
