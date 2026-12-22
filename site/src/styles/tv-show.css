@@ -1049,7 +1049,7 @@ html.watch-mode body {
 .tvx .tvx-room > .tvs-glitter {
   animation: none;
 }
-/* and 骰子团子 has no chest for its sash */
-.tvx .fig-guest ~ .tvs-sash {
+/* and 骰子团子 has no chest for its sash and medal */
+.tvx .fig-guest ~ :is(.tvs-sash, .tvs-medal) {
   display: none;
 }
