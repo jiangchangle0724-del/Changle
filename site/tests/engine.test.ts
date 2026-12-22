@@ -25,6 +25,8 @@ import { camJudge, type Pt } from "../src/party/freeze/camjudge";
 import { GROUPS as DRAMA_GROUPS, PK_LINES as DRAMA_PK_LINES, PK_STYLES as DRAMA_STYLES, SCENES as DRAMA_SCENES, pkSeeUrl, pkStyle } from "../src/data/drama";
 import { HOT_SCENES as DRAMA_HOT } from "../src/data/dramaHot";
 import { castSize as dramaCastSize, MAX_CAST as DRAMA_MAX_CAST, sceneSizes as dramaSizes } from "../src/shared/engine/games/drama";
+import { cueAt as dramaCueAt, cuePlan as dramaCuePlan, FREE_MS as DRAMA_FREE_MS, STEPS as DRAMA_STEPS, TURN_MS as DRAMA_TURN_MS } from "../src/shared/dramaCue";
+import { askedOf as dramaAskedOf, bitsMs as dramaBitsMs, bitsOf as dramaBitsOf, cueOf as dramaCueOf, liveCue as dramaLiveCue, nextTurn as dramaNextTurn } from "../src/party/drama/cues";
 import { FIRST_TIME_TIPS as DRAMA_TIPS, GENERIC_BEATS as DRAMA_GENERIC_BEATS, GUIDES as DRAMA_GUIDES, roleGuide as dramaRoleGuide } from "../src/data/dramaGuide";
 import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NAME as DRAMA_CSET_NAME } from "../src/data/dramaClassics";
 import { DRAWN_ART as DRAMA_DRAWN_ART } from "../src/data/dramaArt";
@@ -4287,7 +4289,8 @@ test("drama: who acts: each player says on stage or watching, and the scene fits
   const [lo, hi] = dramaSizes(big);
   ok(v.cast.length === 8 && lo <= 8 && hi >= 8 && st().cast.every((c) => t.view<V>("p4").want?.[c] === "act"), "all eight on stage, in a scene written for that many");
   for (const c of st().cast) t.g(c, "ready");
-  ok(t.view<V>("p4").actMs === 420_000, "eight actors: two minutes more than four");
+  // (a scene in the actors' own words; one with lines gets time for every turn, up to a few minutes more)
+  ok(t.view<V>("p4").actMs === (dramaCuePlan({ mode: "show", cast: 8, script: !!DRAMA_SCRIPTS[big.id] }).kind === "line" ? 32 * DRAMA_TURN_MS + DRAMA_FREE_MS : 420_000), "eight actors: time for all of them");
   t.g("p0", "cut");
   ok(!t.view<V>("p4").peer, "two still watch: they vote");
   // nine volunteers: eight go up, whoever has acted least
@@ -4565,6 +4568,139 @@ test("drama: an actor walking out mid-act: without the culprit, a duelist or any
   ({ t, s } = open(3, "read"));
   t.act(s.cast[0], { a: "leave" });
   ok(!!t.view<V>("p0").result?.left, "nobody left to read: it stops");
+});
+
+test("drama: 跟读: a scripted scene goes line by line, whoever's turn it is, with the twist on its cue and a free minute at the end", () => {
+  type V = V<"drama">;
+  const t = setup(6);
+  t.act("p0", { a: "start", game: "drama" });
+  for (const id of t.ids) t.g(id, "want", { want: ["p1", "p2", "p3"].includes(id) ? "act" : "watch" });
+  t.g("p0", "start");
+  const s = t.eng.d.game!.s as { cast: string[]; culprit: string; cue: number };
+  const v = () => t.view<V>("p5");
+  ok(s.cast.length === 3 && v().phase === "brief" && v().cue === null, "no cue while the cards are read");
+  t.g(s.cast[0], "cue", { at: 0 });
+  ok(s.cue === 0, "and nothing moves it");
+  for (const c of s.cast) t.g(c, "ready");
+  ok(v().phase === "act" && v().cue?.kind === "line" && v().cue?.n === 12 && v().cue?.i === 0 && v().cue?.twist === 6, "three actors, four steps: twelve turns, the twist with the third step");
+  let c = dramaLiveCue(v())!;
+  ok(c.who === s.cast[0] && c.next === s.cast[1] && !!c.say?.zh && !!c.ask?.en && !!c.trait?.zh && !!c.beat?.zh, "the first actor has a line, a question, their habit and the step");
+  ok(dramaNextTurn(v(), s.cast[2])?.i === 2 && dramaNextTurn(v(), s.cast[0])?.i === 3, "the others see their next one coming");
+
+  t.g("p5", "cue", { at: 0 });
+  ok(s.cue === 0, "someone watching can't move it on");
+  t.advance(4000);
+  t.g(s.cast[0], "cue", { at: 0 });
+  t.g(s.cast[1], "cue", { at: 0 });
+  ok(s.cue === 1 && v().cue!.at > 0, "two taps on the same line move it on once");
+  t.g(s.cast[1], "cue", { at: 1, back: true });
+  ok(s.cue === 0, "and back a line");
+  t.g(s.cast[1], "cue", { at: 0, back: true });
+  ok(s.cue === 0, "never before the first");
+  t.g("p0", "cue", { at: 0 });
+  ok(s.cue === 1, "the host can move it on for an actor who forgot");
+  const since = v().cue!.at;
+  t.advance(2000);
+  t.g("p4", "call", { kind: "again" });
+  ok(v().cue!.at > since && v().cue!.i === 1, "换个说法: the line starts over");
+  for (let i = 1; i < 5; i++) t.g(s.cast[i % 3], "cue", { at: i });
+  ok(s.cue === 5 && !v().twist, "no twist before its cue");
+  t.g(s.cast[2], "cue", { at: 5 });
+  ok(s.cue === 6 && !!v().twist, "the third step opens with the twist");
+  t.g(s.cast[0], "cue", { at: 6, back: true });
+  ok(s.cue === 5 && !!v().twist, "going back doesn't take it back");
+
+  // someone else on stage leaves while it's their line: the next actor has it, and their turns are skipped from then on
+  const gone = s.cast.find((x) => x !== s.culprit && x !== "p0")!;
+  const j = s.cast.indexOf(gone);
+  while (s.cue % 3 !== j) t.g("p0", "cue", { at: s.cue });
+  const at = s.cue;
+  t.act(gone, { a: "leave" });
+  ok(v().phase === "act" && s.cue === at + 1, "they left on their line: on to the next");
+  for (let k = 0; k < 2; k++) t.g("p0", "cue", { at: s.cue });
+  ok(s.cue === 12 || s.cue % 3 !== j, "and their other lines are passed over");
+  let guard = 20;
+  while (s.cue < 12 && guard--) t.g("p0", "cue", { at: s.cue });
+  c = dramaLiveCue(v())!;
+  ok(c.free && c.who === null && v().phase === "act", "the last line said: the stage is free");
+  ok(v().endsAt - clock <= DRAMA_FREE_MS, "for a minute at most");
+  t.g("p0", "cue", { at: 12 });
+  ok(s.cue === 12, "nothing after that");
+  t.advance(DRAMA_FREE_MS + 100);
+  ok(v().phase === "vote" && v().cue === null, "then the vote");
+});
+
+test("drama: 跟读: a reading goes line by line and a duel one after the other, then straight to the stars; a scene in their own words goes by its four steps", () => {
+  type V = V<"drama">;
+  const open = (mode: string, more: Record<string, unknown> = {}) => {
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "drama" });
+    t.g("p0", "want", { want: "watch" });
+    t.g("p0", "config", { mode, ...more });
+    t.g("p0", "start");
+    const s = t.eng.d.game!.s as { cast: string[]; cue: number; read: number | null };
+    for (const c of s.cast) t.g(c, "ready");
+    return { t, s, v: () => t.view<V>("p0") };
+  };
+  let { t, s, v } = open("read");
+  const lines = DRAMA_READINGS[s.read!].lines;
+  ok(v().cue?.kind === "read" && v().cue?.n === lines.length && dramaLiveCue(v())?.say?.zh === lines[0].zh && dramaLiveCue(v())?.who === s.cast[0], "the reader starts on the first line");
+  for (let i = 0; i < lines.length; i++) t.g(s.cast[0], "cue", { at: i });
+  ok(v().phase === "vote", "the last line read: the stars");
+
+  ({ t, s, v } = open("pk"));
+  ok(v().cue?.kind === "turn" && v().cue?.n === 2 && dramaLiveCue(v())?.who === s.cast[0] && !!dramaLiveCue(v())?.trait, "the first of the duel, with how to play the style");
+  t.g(s.cast[0], "cue", { at: 0 });
+  ok(dramaLiveCue(v())?.who === s.cast[1] && dramaLiveCue(v())?.next === null, "then the other");
+  t.g(s.cast[1], "cue", { at: 1 });
+  ok(v().phase === "vote", "and the stars");
+
+  ({ t, s, v } = open("show", { diff: "hard" }));
+  ok(v().cue?.kind === "beat" && v().cue?.n === DRAMA_STEPS && v().cue?.twist === 2 && dramaLiveCue(v())?.who === null && !!dramaLiveCue(v())?.beat, "进阶、高手: the story's four steps, everyone's");
+  t.g(s.cast[0], "cue", { at: 0 });
+  t.g(s.cast[0], "cue", { at: 1 });
+  ok(!!v().twist, "the twist lands with the third");
+  t.g(s.cast[0], "cue", { at: 2 });
+  t.g(s.cast[0], "cue", { at: 3 });
+  ok(v().phase === "act" && dramaLiveCue(v())?.free, "after the last the stage is free");
+
+  ({ t, s, v } = open("classic"));
+  ok(v().cue?.kind === "beat" && v().cue?.twist === null, "a famous scene: its four steps, no twist");
+});
+
+test("drama: 跟读: every script, for every cast it can have, turns into whole cues; a question finds whom it's for; the karaoke keeps a reading pace", () => {
+  for (const sc of DRAMA_SCENES.filter((x) => DRAMA_SCRIPTS[x.id])) {
+    const [lo, hi] = dramaSizes(sc);
+    for (let n = lo; n <= Math.min(hi, sc.roles.length); n++) {
+      const cast = sc.roles.slice(0, n).map((r, i) => ({ pid: `a${i}`, role: r.name, brief: r.brief }));
+      const plan = dramaCuePlan({ mode: "show", cast: n, script: true });
+      const v = { mode: "show" as const, scene: { id: sc.id, kind: sc.kind, title: sc.title, setup: sc.setup, ask: sc.ask, culprit: sc.culprit }, cast, classic: null, read: null, pk: null, cue: { ...plan, i: 0, at: 0 } };
+      const turns: Record<string, number> = {};
+      for (let i = 0; i < plan.n; i++) {
+        const c = dramaCueOf(v, i)!;
+        ok(!!c.who && !!c.say?.zh && !!c.say.en && !!c.beat, `${sc.id} with ${n}: cue ${i} has a speaker, a line and a step`);
+        ok(n === 1 || (!!c.ask?.zh && c.to !== c.who), `${sc.id} with ${n}: cue ${i} asks someone else`);
+        turns[c.who!] = (turns[c.who!] ?? 0) + 1;
+      }
+      ok(Object.values(turns).every((k) => k === plan.n / n), `${sc.id} with ${n}: everyone has the same number of turns`);
+    }
+  }
+  ok([1, 2, 3, 8].every((n) => dramaCueAt("line", 0, n).step === 0 && dramaCueAt("line", dramaCuePlan({ mode: "show", cast: n, script: true }).n - 1, n).step === 3), "from the first step to the last");
+  const cast = [
+    { pid: "a", role: { zh: "奶奶", en: "Grandma" }, brief: { zh: "", en: "" } },
+    { pid: "b", role: { zh: "接电话的舅舅", en: "The uncle on the phone" }, brief: { zh: "", en: "" } },
+    { pid: "c", role: { zh: "大孙子", en: "The grandson" }, brief: { zh: "", en: "" } },
+  ];
+  ok(dramaAskedOf({ zh: "大孙子，你说呢？", en: "" }, cast, "a") === "c", "a role called by its whole name");
+  ok(dramaAskedOf({ zh: "舅舅，你说呢？", en: "" }, cast, "a") === "b", "or a short one");
+  ok(dramaAskedOf({ zh: "你们俩，说话！", en: "" }, cast, "a") === null, "or nobody in particular");
+  ok(dramaAskedOf({ zh: "你说呢？", en: "" }, cast.slice(0, 2), "a") === "b", "with two on stage, the other one");
+  const zh = dramaBitsOf("（拍桌子）谁动了我的手机？", true);
+  ok(zh[0].dir && zh.map((b) => b.s).join("") === "（拍桌子）谁动了我的手机？", "a direction is one piece, and nothing is lost");
+  const en = dramaBitsOf("Who touched my phone? (slams the table)", false);
+  ok(en.map((b) => b.s).join("") === "Who touched my phone? (slams the table)" && en[en.length - 1].dir, "in English too, a word at a time");
+  const pace = dramaBitsMs(dramaBitsOf("今天这顿饭谁都别想走先把话说清楚", true)) / 16;
+  ok(pace > 150 && pace < 260, `about four or five characters a second (${Math.round(pace)}ms each)`);
 });
 
 test("drama: from the audience: calls out mid-scene, twice each and not on top of each other; a guess locked in early binds the vote and, if right, scores one more", () => {

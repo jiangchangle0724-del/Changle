@@ -15,6 +15,7 @@ import { weighed } from "../../engine/types";
 import { PushToggle } from "./push";
 import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
+import { dueOf } from "../../engine/summary";
 import { go, replaceAddress } from "../nav";
 import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, rememberOrder, previewCart, tailOf } from "../api";
 import { inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, unitName, whenText, type Key } from "../i18n";
@@ -361,9 +362,9 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   }
   const steps = track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered");
   const waits = order.final === null;
-  // (less what its deals took off: src/engine/deals.ts)
-  // (退款入账: less what the shop gave back for a problem with it)
-  const due = Math.max(0, (order.final ?? order.goods + order.fee) - order.off - order.refunded);
+  // (as its shop counts it, src/engine/summary.ts: less what its deals took off, with its taxes and tip,
+  // less what the shop gave back for a problem with it)
+  const due = dueOf({ goods: order.goods, fee: order.fee, final: order.final, off: order.off, gst: order.gst, pst: order.pst, tip: order.tip, refunded: order.refunded });
 
   const place = order.how === "pickup" && (
     <div class="fact">
@@ -559,6 +560,10 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
               <dd>−{money(order.refunded)}</dd>
             </div>
           )}
+          <div class="sums-all">
+            <dt>{totalLabel}</dt>
+            <dd>{money(due)}</dd>
+          </div>
         </dl>
         <p class="hint">{t("orderedAt", { when: whenText(order.createdAt) })}</p>
         {taxNumbers && <p class="hint">{taxNumbers}</p>}

@@ -1857,7 +1857,8 @@ function Checkout({
         <dl class="sums">
           <div>
             <dt>{t(estimate ? "goodsEstimate" : "goods")}</dt>
-            <dd>{money(goods)}</dd>
+            {/* (at the prices before, where the next line takes off what they save: the lines add up to the total) */}
+            <dd>{money(goods + saved)}</dd>
           </div>
           {/* what its prices before save (src/client/ui/common.tsx Was) */}
           {saved > 0 && (

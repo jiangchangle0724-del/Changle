@@ -20,6 +20,8 @@ import { copyText, Sentences } from "./parts";
 import { newId } from "./store";
 import { iAm, record } from "./syncing";
 import { say } from "./words";
+import { WorldPicture } from "./World";
+import { worldOf } from "./worldname";
 
 type InviteProps = {
   open: boolean;
@@ -204,6 +206,8 @@ export function WhoStep({ ledger, lang, onSkip }: { ledger: Ledger; lang: Lang; 
   const locked = ledger.locked !== undefined;
   return (
     <div className="split-who">
+      {/* (the ledger's little world: what you are being let into) */}
+      <WorldPicture world={worldOf(ledger)} />
       <header className="split-plan-head">
         <h2>{say(lang, "whoTitle")}</h2>
         <p>

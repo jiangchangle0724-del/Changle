@@ -22,6 +22,7 @@ import { balances, expensesOf, MAX_ITEMS, MAX_MEMBERS, nextRot, portionsOf, sett
 import { accept, applyChange, MAX_ENTRIES, MAX_FILES, MAX_LINES, parseSent, rebase, type Change, type Sent, type Took } from "../src/split/changes";
 import { holds } from "../src/split/sync";
 import { addExpense, PAY_MAX, removeMember, renameMember, startLedger } from "../src/split/ops";
+import { worldOf } from "../src/split/worldname";
 import { CODE_MAX, codeKind } from "../src/split/paycode";
 import { asLedger } from "../src/split/shape";
 import { randomLedger, rng } from "./split/ledgers";
@@ -254,7 +255,8 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
     ["renaming someone who isn't there", { do: "rename", member: "zz", name: "Q" }],
     ["taking off someone an entry names", { do: "remove", member: "p0" }],
     ["taking off someone who isn't there", { do: "remove", member: "zz" }],
-    ["taking off one of the last two", { do: "remove", member: "p1" }, startLedger("L", "x", "CAD", people.slice(0, 2))],
+    ["taking off the last one", { do: "remove", member: "p0" }, startLedger("L", "x", "CAD", people.slice(0, 1))],
+    ["the little world its name already asks for, asked for again", { do: "world", world: null }],
     ["a ledger with no name", { do: "title", name: "   " }],
     ["the ledger's own name", { do: "title", name: "x" }],
     ["settling up with someone who isn't there", { do: "hub", member: "zz" }],
@@ -369,7 +371,7 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
         new Set(l.entries.map((x) => x.id)).size === l.entries.length &&
         new Set(l.members.map((m) => m.id)).size === l.members.length &&
         new Set(lowered).size === lowered.length && lowered.every((n) => n.length > 0) &&
-        l.members.length >= 2 && l.members.length <= MAX_MEMBERS &&
+        l.members.length >= 1 && l.members.length <= MAX_MEMBERS &&
         expensesOf(l).every((x) => sum(Object.values(portionsOf(x, l))) === x.amount) &&
         l.entries.filter((x) => x.kind === "expense").length === expensesOf(l).length + l.entries.filter((x) => x.kind === "expense" && x.gone !== undefined).length &&
         canon(asLedger(JSON.parse(JSON.stringify(l)))) === canon(l);
@@ -817,6 +819,22 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
   eq([sentHub("b")?.change, sentHub(null)?.change, sentHub(undefined), sentHub(7), sentHub("a b")], [{ do: "hub", member: "b" }, { do: "hub", member: null }, null, null, null], "over the network: a person or nobody; anything else is no change");
   const served = serve(l, [sent({ do: "hub", member: "c" })]).ledger;
   eq([served.hub, asLedger(JSON.parse(JSON.stringify(served)))?.hub, asLedger({ ...served, hub: "zz" })?.hub], ["c", "c", undefined], "the server keeps it, a phone reads it back, someone not in the ledger is left out");
+}
+
+// ---------- 小世界 (2026-12-21) ----------
+{
+  const l = startLedger("L", "惠斯勒周末", "CAD", [{ id: "a", name: "A" }]);
+  eq([worldOf(l), "world" in l], ["snow", false], "started alone, its name asks for the snowy mountain and nothing is written down");
+  const sea = applyChange(l, { do: "world", world: "sea" })!;
+  eq([worldOf(sea), holds(sea, { do: "world", world: "sea" }), applyChange(sea, { do: "world", world: "sea" })], ["sea", true, null], "another picked: set once, and setting it again changes nothing");
+  eq(worldOf(applyChange(sea, { do: "title", name: "火锅" })!), "sea", "the ledger renamed: what was picked stays");
+  const back = applyChange(sea, { do: "world", world: null })!;
+  eq(["world" in back, worldOf(back), holds(back, { do: "world", world: null })], [false, "snow", true], "back to what the name asks for: nothing left behind");
+  const over = (world: unknown) => parseSent({ id: "h", at: 1, change: { do: "world", world } })?.change ?? null;
+  eq([over("city"), over(null), over("mars"), over(7), over(undefined)], [{ do: "world", world: "city" }, { do: "world", world: null }, null, null, null], "over the network: a world there is, or none; anything else is no change");
+  const served = serve(l, [sent({ do: "world", world: "party" })]).ledger;
+  eq([served.world, asLedger(JSON.parse(JSON.stringify(served)))?.world, asLedger({ ...served, world: "mars" })?.world], ["party", "party", undefined], "the server keeps it, a phone reads it back, one with no picture here is left out");
+  eq(applyChange(l, { do: "member", member: { id: "b", name: "B" } })?.members.length, 2, "started alone, then someone comes in");
 }
 
 if (failed) {

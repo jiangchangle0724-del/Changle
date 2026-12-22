@@ -52,7 +52,7 @@ test("what isn't a ledger is not made", () => {
     ["a name that isn't text", { name: null }],
     ["a currency the site doesn't know", { currency: "XXX" }],
     ["a currency that is a word JavaScript knows", { currency: "constructor" }],
-    ["one person", { members: three.slice(0, 1) }],
+    ["nobody", { members: [] }],
     ["thirty-one people", { members: thirtyOne }],
     ["people that aren't a list", { members: "s,w" }],
     ["the same person twice", { members: [three[0], three[0]] }],
@@ -67,6 +67,7 @@ test("what isn't a ledger is not made", () => {
     assert.equal(store.load(), null, `${what}: nothing is kept`);
     assert.deepEqual(room.read("key"), { ok: false, error: "gone" }, `${what}: there is no ledger`);
   }
+  assert.ok(make({ members: three.slice(0, 1) }).made.ok, "one person: started alone, the others come in by the link");
   const { made } = make({ members: [{ id: "a", name: "  Ann  ", extra: 1 }, { id: "b", name: "Bo" }] });
   assert.ok(made.ok && JSON.stringify(made.ledger.members) === JSON.stringify([{ id: "a", name: "Ann" }, { id: "b", name: "Bo" }]), "names are tidied, and nothing else about a person is kept");
 });

@@ -1,5 +1,5 @@
 import { Flower2, MessageSquareText, SendHorizontal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { SAYS } from "../../data/drama";
 import { gsap, reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
@@ -9,9 +9,11 @@ import { DANMU } from "../../shared/dj/danmu";
 import { SAY_FRESH, SAY_GAP, TOSS_GAP } from "../../shared/engine/games/drama";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
+import { Sheet } from "../../ui/Sheet";
 import type { Actor } from "./parts";
 import { PETAL, ROSE, SPLAT, TOMATO } from "./props";
 import { dramaSfx } from "./sound";
+import "./act.css";
 
 /*
  * 台下送花、扔番茄、飘弹幕 (Steve on Dec 2: "我要这是你见过最惊艳的"). While a scene plays, and at its
@@ -23,7 +25,7 @@ import { dramaSfx } from "./sound";
  * this act and all night, for the curtain call.
  */
 
-type Kind = "rose" | "tomato";
+export type Kind = "rose" | "tomato";
 type Counts = Record<string, [number, number]>;
 
 /** A rose or a tomato, drawn, for a button or a count. */
@@ -99,7 +101,7 @@ function throwAt(layer: HTMLElement, fig: HTMLElement, kind: Kind, still: boolea
   const size = f.h * SIZE[kind];
   // a rose at the heart, a tomato in the face (the figure stands in the middle of its box)
   const tx = f.x + f.w / 2 + rnd(-0.12, 0.12) * Math.min(f.w, f.h * 0.6);
-  const ty = f.y + f.h * (kind === "rose" ? rnd(0.34, 0.46) : rnd(0.14, 0.24));
+  const ty = f.y + f.h * (kind === "rose" ? rnd(0.44, 0.56) : rnd(0.2, 0.32));
   const node = part(layer, `dm-fly is-${kind}`, kind === "rose" ? ROSE : TOMATO, size);
   gsap.set(node, { xPercent: -50, yPercent: -50 });
   if (still) {
@@ -142,6 +144,7 @@ function throwAt(layer: HTMLElement, fig: HTMLElement, kind: Kind, still: boolea
       land();
       if (kind === "rose") {
         petals(layer, tx, ty, size);
+        fig.querySelector(".pp-actor")?.dispatchEvent(new CustomEvent("pp:hit", { detail: "rose" }));
         fig.animate?.([{ translate: "0 0" }, { translate: "0 -6%" }, { translate: "0 0" }], { duration: 320, easing: "cubic-bezier(.2,.8,.3,1)" });
         rest(layer, node, f, size, pile, false);
       } else {
@@ -224,6 +227,7 @@ function splat(layer: HTMLElement, fig: HTMLElement, x: number, y: number, size:
       .to(j, { y: `+=${size * rnd(0.5, 1)}`, opacity: 0, duration: 0.5, ease: "power1.in" });
   }
   gsap.to(gone, { opacity: 0, duration: 0.9, delay: 3.4, onComplete: () => gone.forEach((g) => g.remove()) });
+  fig.querySelector(".pp-actor")?.dispatchEvent(new CustomEvent("pp:hit", { detail: "tomato" }));
   fig.animate?.([{ rotate: "0deg" }, { rotate: "-8deg" }, { rotate: "5deg" }, { rotate: "-2deg" }, { rotate: "0deg" }], { duration: 520, easing: "ease-out" });
 }
 
@@ -398,21 +402,24 @@ function Says({ v, zh, big, sound }: { v: DramaView; zh: boolean; big: boolean; 
 
 /* ------------------------------------------------------------------ on a phone */
 
-/** The prop leaves the phone: up and away off the top of the screen (with reduced motion, a blink). */
-function launch(btn: HTMLElement, kind: Kind) {
+/** The prop leaves the phone: up and away off the top of the screen (with reduced motion, a blink). `from`: where a flick let it go. */
+function launch(btn: HTMLElement, kind: Kind, from?: { x: number; y: number; vx: number }) {
   const r = btn.getBoundingClientRect();
   const size = Math.min(r.height * 0.9, 64);
+  const x = from?.x ?? r.left + r.width / 2;
+  const y = from?.y ?? r.top + r.height / 2;
   const el = document.createElement("span");
   el.className = "dm-launch";
   el.innerHTML = kind === "rose" ? ROSE : TOMATO;
-  Object.assign(el.style, { left: `${r.left + r.width / 2 - size / 2}px`, top: `${r.top + r.height / 2 - size / 2}px`, width: `${size}px`, height: `${size}px` });
+  Object.assign(el.style, { left: `${x - size / 2}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size}px` });
   document.body.appendChild(el);
+  const drift = from ? Math.max(-160, Math.min(160, from.vx * 240)) : rnd(-40, 40);
   const a = reduced()
     ? el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 360, easing: "ease-out" })
     : el.animate(
         [
           { transform: "translate(0, 0) rotate(0deg) scale(1)", opacity: 1 },
-          { transform: `translate(${rnd(-40, 40)}px, ${-Math.max(280, r.top + size)}px) rotate(${rnd(-320, 320)}deg) scale(0.45)`, opacity: 0.2 },
+          { transform: `translate(${drift}px, ${-Math.max(280, y + size)}px) rotate(${rnd(-320, 320)}deg) scale(0.45)`, opacity: 0.2 },
         ],
         { duration: 640, easing: "cubic-bezier(.22,.7,.4,1)" },
       );
@@ -420,8 +427,94 @@ function launch(btn: HTMLElement, kind: Kind) {
   a.oncancel = () => el.remove();
 }
 
+/** How far up a finger goes before a press on the rose is a flick of it. */
+const FLICK = 26;
+
+/**
+ * 送花 and 扔番茄: the two big buttons. Tap one, or flick it up off the phone at the stage: it follows
+ * the finger, and goes when it's let go. One every `TOSS_GAP`.
+ */
+export function TossRow({ to, onToss, held }: { to: Actor; onToss: (kind: Kind, to: string) => void; held?: Kind }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const last = useRef(0);
+  const drag = useRef<{ id: number; x: number; y: number; at: number; el: HTMLElement | null } | null>(null);
+  const flicked = useRef(false);
+  const throwIt = (kind: Kind, btn: HTMLElement, from?: { x: number; y: number; vx: number }) => {
+    const t = performance.now();
+    if (t - last.current < TOSS_GAP) return;
+    last.current = t;
+    onToss(kind, to.pid);
+    haptic(kind === "rose" ? 8 : [10, 24, 14]);
+    launch(btn, kind, from);
+  };
+  const down = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    flicked.current = false;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), el: null };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (kind: Kind) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.el && d.y - e.clientY > 10) {
+      const el = document.createElement("span");
+      el.className = "dm-launch";
+      el.innerHTML = kind === "rose" ? ROSE : TOMATO;
+      Object.assign(el.style, { left: "-32px", top: "-32px", width: "64px", height: "64px" });
+      document.body.appendChild(el);
+      d.el = el;
+    }
+    if (d.el) d.el.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+  };
+  const up = (kind: Kind) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || d.id !== e.pointerId) return;
+    d.el?.remove();
+    if (!d.el) return;
+    // (a drag that ends isn't a click too)
+    flicked.current = true;
+    if (d.y - e.clientY > FLICK) throwIt(kind, e.currentTarget, { x: e.clientX, y: e.clientY, vx: (e.clientX - d.x) / Math.max(60, performance.now() - d.at) });
+  };
+  const cancel = () => {
+    drag.current?.el?.remove();
+    drag.current = null;
+  };
+  useEffect(() => cancel, []);
+  const btn = (kind: Kind, label: string, forWhom: string) => (
+    <button
+      type="button"
+      className={`dm-toss-btn is-${kind} ${held === kind ? "is-held" : ""}`}
+      onPointerDown={down}
+      onPointerMove={move(kind)}
+      onPointerUp={up(kind)}
+      onPointerCancel={cancel}
+      onClick={(e) => {
+        if (flicked.current) {
+          flicked.current = false;
+          return;
+        }
+        throwIt(kind, e.currentTarget);
+      }}
+    >
+      <TossArt kind={kind} />
+      <span>
+        {label}
+        <small>{forWhom}</small>
+      </span>
+    </button>
+  );
+  return (
+    <div className="dm-toss-row">
+      {btn("rose", zh ? "送花" : "Rose", zh ? `给 ${to.name}` : `for ${to.name}`)}
+      {btn("tomato", zh ? "扔番茄" : "Tomato", zh ? `砸 ${to.name}` : `at ${to.name}`)}
+    </div>
+  );
+}
+
 /** An actor's roses and tomatoes this act, small. */
-function Tally({ c }: { c?: [number, number] }) {
+export function Tally({ c }: { c?: [number, number] }) {
   if (!c || (!c[0] && !c[1])) return null;
   return (
     <span className="dm-toss-tally">
@@ -441,33 +534,22 @@ function Tally({ c }: { c?: [number, number] }) {
   );
 }
 
-/**
- * Someone watching, during the scene or its bows: whom to throw at (the actors, with their roses
- * and tomatoes so far), a rose, a tomato, and a line to send across the stage.
- */
-export function TossPad({ v, actors, bows = false, onToss, onSay }: { v: DramaView; actors: Actor[]; bows?: boolean; onToss: (kind: Kind, to: string) => void; onSay: (line: { p: number } | { t: string }) => void }) {
+/** Someone watching, at the bows: whom to throw at (with their roses and tomatoes so far), the two buttons, and a line to send. */
+export function TossPad({ v, actors, onToss, onSay }: { v: DramaView; actors: Actor[]; onToss: (kind: Kind, to: string) => void; onSay: (line: { p: number } | { t: string }) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const cheer = useCheer(v);
   const [to, setTo] = useState<string | null>(null);
-  const last = useRef(0);
   const target = actors.find((a) => a.pid === to) ?? actors[0];
   if (!target) return null;
-  const toss = (kind: Kind, btn: HTMLElement) => {
-    const t = performance.now();
-    if (t - last.current < TOSS_GAP) return;
-    last.current = t;
-    onToss(kind, target.pid);
-    haptic(kind === "rose" ? 8 : [10, 24, 14]);
-    launch(btn, kind);
-  };
   return (
     <section className="dm-house-box dm-toss-pad" aria-label={zh ? "台下送花、扔番茄" : "Roses and tomatoes"}>
       <p className="dm-house-head">
         <Flower2 size={16} strokeWidth={2.4} aria-hidden="true" />
-        <strong>{bows ? (zh ? "谢幕了，送花还是扔番茄？" : "The bows: roses or tomatoes?") : zh ? "演得好送花，演砸了扔番茄" : "Roses for the good bits, tomatoes for the rest"}</strong>
+        <strong>{zh ? "谢幕了，送花还是扔番茄？" : "The bows: roses or tomatoes?"}</strong>
+        {actors.length === 1 && <Tally c={cheer[target.pid]} />}
       </p>
-      {actors.length > 1 ? (
+      {actors.length > 1 && (
         <div className="dm-toss-who" role="radiogroup" aria-label={zh ? "扔给谁" : "At whom"}>
           {actors.map((a) => (
             <button key={a.pid} type="button" role="radio" aria-checked={target.pid === a.pid} className={`dm-toss-chip ${target.pid === a.pid ? "is-on" : ""}`} onClick={() => setTo(a.pid)}>
@@ -477,29 +559,20 @@ export function TossPad({ v, actors, bows = false, onToss, onSay }: { v: DramaVi
             </button>
           ))}
         </div>
-      ) : (
-        <p className="dm-house-note dm-toss-one">
-          {zh ? `扔给台上的 ${target.name}` : `At ${target.name}, on stage`}
-          <Tally c={cheer[target.pid]} />
-        </p>
       )}
-      <div className="dm-toss-row">
-        <button type="button" className="dm-toss-btn is-rose" onClick={(e) => toss("rose", e.currentTarget)}>
-          <TossArt kind="rose" />
-          <span>{zh ? "送花" : "Rose"}</span>
-        </button>
-        <button type="button" className="dm-toss-btn is-tomato" onClick={(e) => toss("tomato", e.currentTarget)}>
-          <TossArt kind="tomato" />
-          <span>{zh ? "扔番茄" : "Tomato"}</span>
-        </button>
-      </div>
-      <SayPad zh={zh} onSay={onSay} />
+      <TossRow to={target} onToss={onToss} />
+      <SayStrip onSay={onSay} />
     </section>
   );
 }
 
-/** A line for the stage: a ready one, or a few words of one's own; one every few seconds. */
-function SayPad({ zh, onSay }: { zh: boolean; onSay: (line: { p: number } | { t: string }) => void }) {
+/**
+ * 飘一句弹幕: the ready lines in a row to swipe through, one tap sends; the first opens a sheet for a
+ * few words of one's own. One every few seconds: the row dims while the last is on its way.
+ */
+export function SayStrip({ onSay }: { onSay: (line: { p: number } | { t: string }) => void }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
   const [open, setOpen] = useState(false);
   const [own, setOwn] = useState("");
   const [sentAt, setSentAt] = useState(0);
@@ -518,41 +591,38 @@ function SayPad({ zh, onSay }: { zh: boolean; onSay: (line: { p: number } | { t:
     haptic(6);
   };
   return (
-    <div className="dm-say-pad">
-      <button type="button" className={`btn btn-ghost btn-block dm-house-btn ${open ? "is-on" : ""}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <MessageSquareText size={18} aria-hidden="true" />
-        {zh ? "飘一句弹幕" : "Send a line across the stage"}
-      </button>
-      {open && (
-        <>
-          <div className="dm-say-chips" role="group" aria-label={zh ? "现成的弹幕" : "Ready lines"}>
-            {SAYS.map((s, i) => (
-              <button key={i} type="button" className="dm-say-chip" disabled={!ready} onClick={() => send({ p: i })}>
-                {zh ? s.zh : s.en}
-              </button>
-            ))}
-          </div>
-          <form
-            className="field dm-say-own"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const t = own.trim();
-              if (!t || !ready) return;
-              send({ t });
-              setOwn("");
-            }}
-          >
-            <input value={own} maxLength={DANMU.chars} onChange={(e) => setOwn(e.target.value)} placeholder={zh ? "自己写一句" : "Your own words"} enterKeyHint="send" aria-label={zh ? "自己写一句弹幕" : "A line of your own"} />
-            <button type="submit" className="btn btn-primary dm-say-send" disabled={!ready || !own.trim()} aria-label={zh ? "发出去" : "Send"}>
-              <SendHorizontal size={18} aria-hidden="true" />
-            </button>
-          </form>
-          <p className="dm-house-note" aria-live="polite">
-            {ready ? (zh ? "带着你的头像和名字从台上飘过" : "It flies across the stage with your face and name") : zh ? "飘上台了，等两秒再发" : "On its way. Another in a moment."}
-          </p>
-        </>
-      )}
-    </div>
+    <>
+      <div className={`dm-say-strip ${ready ? "" : "is-sent"}`} role="group" aria-label={zh ? "飘一句弹幕" : "Send a line across the stage"}>
+        <button type="button" className="dm-say-chip is-own" onClick={() => setOpen(true)}>
+          <MessageSquareText size={16} aria-hidden="true" />
+          {zh ? "自己写" : "Your own"}
+        </button>
+        {SAYS.map((s, i) => (
+          <button key={i} type="button" className="dm-say-chip" aria-disabled={!ready} onClick={() => send({ p: i })}>
+            {zh ? s.zh : s.en}
+          </button>
+        ))}
+      </div>
+      <Sheet open={open} onClose={() => setOpen(false)} lang={lang} title={zh ? "飘一句弹幕" : "Send a line across the stage"} gel="var(--gel-honey)">
+        <form
+          className="field dm-say-own"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const t = own.trim();
+            if (!t || !ready) return;
+            send({ t });
+            setOwn("");
+            setOpen(false);
+          }}
+        >
+          <input value={own} maxLength={DANMU.chars} onChange={(e) => setOwn(e.target.value)} placeholder={zh ? "自己写一句" : "Your own words"} enterKeyHint="send" aria-label={zh ? "自己写一句弹幕" : "A line of your own"} autoFocus />
+          <button type="submit" className="btn btn-primary dm-say-send" disabled={!ready || !own.trim()} aria-label={zh ? "发出去" : "Send"}>
+            <SendHorizontal size={18} aria-hidden="true" />
+          </button>
+        </form>
+        <p className="dm-house-note">{zh ? "带着你的头像和名字，从台上飘过去" : "It flies across the stage with your face and name"}</p>
+      </Sheet>
+    </>
   );
 }
 

@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { kept } from "../kept";
 import { pushStep } from "../step";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { OrderPage } from "../../api";
+import type { ShopCard, OrderPage } from "../../api";
 import type { PayWay } from "../../engine/pay";
 import type { Permit } from "../../engine/permits";
 import { BASE } from "../../base";
@@ -836,7 +836,7 @@ export function PayHow({ shop: { pays, pay }, heading: Heading = "h3" }: ShopFac
   );
 }
 
-export function PermitsLine({ shop: { permits, permit }, heading: Heading = "h3", checked = false }: ShopFact & { checked?: boolean }) {
+export function PermitsLine({ shop: { permits, permit, permitChecked }, heading: Heading = "h3" }: { shop: Pick<ShopCard, "permits" | "permit" | "permitChecked">; heading?: ShopFact["heading"] }) {
   if (!permits?.kinds.length && !permit) return null;
   return (
     <div class="fact">
@@ -848,7 +848,7 @@ export function PermitsLine({ shop: { permits, permit }, heading: Heading = "h3"
         {permit}
       </p>
       {/* (勋章 T75: its health permit checked by Van Finds says so; the rest is still the shop's word) */}
-      <p class="hint">{t(checked ? "permitsChecked" : "permitsNote")}</p>
+      <p class="hint">{t(permitChecked ? "permitsChecked" : "permitsNote")}</p>
     </div>
   );
 }
