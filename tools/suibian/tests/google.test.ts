@@ -426,11 +426,9 @@ test("the site's sign-in: who Google says it is goes to the rooms server, and it
   const claims = { sub: "42", aud: env.GOOGLE_CLIENT_ID, email: "ann@gmail.com", email_verified: true, given_name: "Ann", name: "Ann Lee" };
   const r = await siteTrip({ claims });
   assert.equal(r.to, "/signin#g=the-site-code");
-  assert.deepEqual(r.handed, [{ claims: { sub: "42", email: "ann@gmail.com", verified: true, hd: undefined, name: "Ann" }, nonce: "n".repeat(32) }]);
+  assert.deepEqual(r.handed, [{ claims: { sub: "42", email: "ann@gmail.com", verified: true, name: "Ann" }, nonce: "n".repeat(32) }]);
   assert.equal(r.session, undefined, "随便's own session isn't made on the way");
   assert.ok(!r.res.headers.get("set-cookie")!.includes("sb_session"));
-  const work = await siteTrip({ claims: { ...claims, email: "ann@shop.ca", hd: "shop.ca" } });
-  assert.equal((work.handed[0] as { claims: { hd: string } }).claims.hd, "shop.ca");
   const unsure = await siteTrip({ claims: { ...claims, email_verified: "true" } });
   assert.equal((unsure.handed[0] as { claims: { verified: boolean } }).claims.verified, false, "only a plain true counts");
 });

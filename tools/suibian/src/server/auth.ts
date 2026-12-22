@@ -77,7 +77,7 @@ export interface AuthEnv {
   /** changle.ca's own sign-in (the rooms server's `SignIn` entrypoint): a code for who Google says it is, or null. */
   SIGNIN?: { google(claims: SiteClaims, nonce: string): Promise<string | null> };
 }
-export type SiteClaims = { sub: string; email: string; verified: boolean; hd?: string; name?: string };
+export type SiteClaims = { sub: string; email: string; verified: boolean; name?: string };
 
 /** Where a sign-in to changle.ca itself ends, and how: a code, "failed" or "cancelled". */
 const site = (what: string) => `/signin#g=${what}`;
@@ -147,10 +147,10 @@ export async function finishLogin(req: Request, env: AuthEnv): Promise<{ res: Re
   if (!token.ok) return { res: home(failed) };
   const { id_token } = (await token.json()) as { id_token?: string };
   // Straight from Google's token endpoint over TLS, so the claims can be read without re-checking the signature.
-  const claims = id_token ? (JSON.parse(new TextDecoder().decode(fromB64url(id_token.split(".")[1] ?? ""))) as { sub?: string; name?: string; given_name?: string; aud?: string; email?: string; email_verified?: boolean; hd?: string }) : {};
+  const claims = id_token ? (JSON.parse(new TextDecoder().decode(fromB64url(id_token.split(".")[1] ?? ""))) as { sub?: string; name?: string; given_name?: string; aud?: string; email?: string; email_verified?: boolean }) : {};
   if (!claims.sub || claims.aud !== env.GOOGLE_CLIENT_ID) return { res: home(failed) };
   if (nonce) {
-    const who: SiteClaims = { sub: claims.sub, email: claims.email ?? "", verified: claims.email_verified === true, hd: claims.hd, name: claims.given_name ?? claims.name };
+    const who: SiteClaims = { sub: claims.sub, email: claims.email ?? "", verified: claims.email_verified === true, name: claims.given_name ?? claims.name };
     const code = await env.SIGNIN?.google(who, nonce).catch(() => null);
     const res = home(code ? site(code) : failed);
     res.headers.append("set-cookie", setCookie(req, STATE_COOKIE, "", 0));
