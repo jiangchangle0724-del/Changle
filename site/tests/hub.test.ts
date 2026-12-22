@@ -11,6 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Handoff } from "../worker/handoff";
 import Stripe from "stripe";
 import { CARDS } from "../src/data/straightface";
+import { callTo } from "../src/shared/calls";
 import { Hub, type Call } from "../worker/hub";
 import { dayKey, standingOf, useTool } from "../worker/membership";
 import { state } from "./support/hub";
@@ -1579,6 +1580,34 @@ function fakeStripe(live: boolean) {
   assert.equal((await req(hub, "DELETE", "/me", undefined, ann.token)).status, 200);
   assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM toys").get() as Row).n, 0);
   ok("deleting the account deletes its toy");
+}
+
+// ---- a friend called over to a table (src/shared/calls.ts) ----
+{
+  const { hub } = await hubOn();
+  const ann = await join(hub, "ann@example.test", "call-phone-0001");
+  const ben = await join(hub, "ben@example.test", "call-phone-0002");
+  const rang: { to: string; e: Row }[] = [];
+  (hub as unknown as { push: (to: string, e: Row) => void }).push = (to, e) => void rang.push({ to, e });
+  const say = (body: string) => req(hub, "POST", `/chat/${ben.id}`, { body }, ann.token, "call-phone-0001");
+  assert.equal((await say(callTo("KTV7"))).status, 403, "only between friends");
+  await req(hub, "POST", `/friends/${ben.id}`, {}, ann.token, "call-phone-0001");
+  await req(hub, "POST", `/friends/${ann.id}`, {}, ben.token, "call-phone-0002");
+  const heard = async (body: string) => {
+    rang.length = 0;
+    assert.equal((await say(body)).status, 200);
+    return rang.find((r) => r.to === ben.id && r.e.t === "msg")!.e;
+  };
+  assert.ok(!("who" in (await heard("今晚来吗"))), "words are just a message");
+  const e = await heard(callTo("KTV7"));
+  assert.equal((e.who as Row).name, "ann");
+  assert.ok(!JSON.stringify(e).includes("@"), "who it is, not their address");
+  assert.ok(rang.every((r) => r.to === ben.id || !r.e.who), "it doesn't ring on the caller's own phones");
+  await heard(callTo("KTV7"));
+  await heard(callTo("AB22"));
+  assert.equal((await say(callTo("KTV7"))).status, 429, "three calls in ten minutes to one friend");
+  assert.equal((await say("快来")).status, 200, "words still go through");
+  ok("a friend called over to a table: it says who's calling, only to them, and not without end");
 }
 
 // ---- friends come from the table and from a link ----

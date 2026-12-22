@@ -16,6 +16,7 @@ import { read, write } from "./phone";
 import { useRoom } from "./RoomContext";
 import { canShare, useInvite } from "./share";
 import { CallCard } from "./table/CallCard";
+import { CallFriends } from "./table/CallFriends";
 import { Emotes } from "./table/Emotes";
 import { Sitter } from "./table/Sitter";
 import { STOOL_UNTIL } from "./table/layout";
@@ -245,7 +246,7 @@ function LobbyTable() {
       {calling ? (
         <div className="pick lobby-pick">
           <h2 className="pick-name">{zh ? "叫朋友来坐" : "Call your friends over"}</h2>
-          <p className="pick-line">{zh ? "扫桌上的码就能坐下，不用注册，不用下载" : "They scan the code and sit down. Nothing to install, no sign-up"}</p>
+          <CallFriends code={room.code} seats={seats} alone={<p className="pick-line">{zh ? "扫桌上的码就能坐下，不用注册，不用下载" : "They scan the code and sit down. Nothing to install, no sign-up"}</p>} />
         </div>
       ) : (
         <div className={still ? "pick lobby-pick" : "pick lobby-pick is-turning"}>
