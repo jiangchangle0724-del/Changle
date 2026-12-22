@@ -1,20 +1,22 @@
 // 对决 (Steve, 2026-12-02): round 2 as a knockout. Two places face each other, left and right;
 // everyone picks one; the winner goes through, the other falls away, and the next pair flies in,
 // until the final. Two of you who differ take turns deciding (the server keeps whose turn it is).
-import type { ComponentChildren } from "preact";
+import { Heart } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CUISINES } from "../../engine";
 import type { CardView, DuelMatch, RoomView } from "../../room/protocol";
 import { t, tx, type Key } from "../i18n";
 import { buzz, duration, play, reduced } from "../motion";
 import { send } from "../store";
-import { memberName } from "./common";
-import { distance, price } from "./PlaceCard";
+import { Dock, Faces, memberName } from "./common";
+import { leads } from "./Lobby";
+import { Cover, Stars, distance, price } from "./PlaceCard";
+import { NextRound } from "./Waiting";
 
 /** The stage's name, by how many places are left in it: 8, 4 or 2. */
 const STAGE: Record<number, Key> = { 8: "duelStage8", 4: "duelStage4", 2: "duelStage2" };
 
-export function Duel({ v, dock }: { v: RoomView; dock: ComponentChildren }) {
+export function Duel({ v }: { v: RoomView }) {
   const d = v.duel!;
   const card = (id: string) => v.cards.find((c) => c.place.id === id);
   const name = (memberId?: string) => {
@@ -56,15 +58,10 @@ export function Duel({ v, dock }: { v: RoomView; dock: ComponentChildren }) {
   };
   return (
     <>
-      <Bracket v={v} />
-      {d.last && (
-        <p class="duel-last" ref={last} role="status">
-          {lastLine(d.last, card(d.last.winner)?.place.name ?? "", name(d.last.by))}
-        </p>
-      )}
-      <p class="duel-stage">
-        {t("duelMatchOf", { stage: t(STAGE[left]), i: at.index + 1, n: d.stages[at.stage].length })}
-      </p>
+      <section class="ask center">
+        <p class="duel-stage">{t("duelMatchOf", { stage: t(STAGE[left]), i: at.index + 1, n: d.stages[at.stage].length })}</p>
+        <h2>{t(d.mine && !leaving ? "duelPickedWait" : "duelPickOne")}</h2>
+      </section>
       {a && b && (
         <div class={`duel-pair${leaving ? " leaving" : ""}`} key={leaving ? `out-${d.match}` : `in-${d.match}`}>
           <DuelCard c={a} side="a" mine={!leaving && d.mine === a.place.id} result={leaving ? (leaving.winner === a.place.id ? "won" : "lost") : undefined} onPick={() => pick(a.place.id)} />
@@ -72,11 +69,16 @@ export function Duel({ v, dock }: { v: RoomView; dock: ComponentChildren }) {
           <DuelCard c={b} side="b" mine={!leaving && d.mine === b.place.id} result={leaving ? (leaving.winner === b.place.id ? "won" : "lost") : undefined} onPick={() => pick(b.place.id)} />
         </div>
       )}
-      <p class="muted small center">
-        {d.mine ? t("duelPickedWait") : t("duelPickOne")}
-        {d.nextTurn && ` · ${t("duelNextTurn", { who: name(d.nextTurn) })}`}
-      </p>
-      {dock}
+      <Bracket v={v} />
+      {(d.last || d.nextTurn) && (
+        <p class="duel-last small center" ref={last} role="status">
+          {d.last && lastLine(d.last, card(d.last.winner)?.place.name ?? "", name(d.last.by))}
+          {d.nextTurn && <span class="muted">{d.last && " · "}{t("duelNextTurn", { who: name(d.nextTurn) })}</span>}
+        </p>
+      )}
+      <Dock side={<Faces v={v} />}>
+        {leads(v) ? <NextRound v={v} /> : <p class="muted small">{t(d.mine ? "duelPickedWait" : "duelPickOne")}</p>}
+      </Dock>
     </>
   );
 }
@@ -101,24 +103,24 @@ function lastLine(m: DuelMatch & { winner: string }, winner: string, by: string)
 /** One side of the match: the whole card is the button. */
 function DuelCard({ c, side, mine, result, onPick }: { c: CardView; side: "a" | "b"; mine: boolean; result?: "won" | "lost"; onPick: () => void }) {
   const p = c.place;
-  const cuisine = CUISINES[p.cuisine];
-  const info = [p.rating ? `★ ${p.rating.toFixed(1)}` : "", price(p), c.drive ? t("driveMin", { n: c.driveMin }) : distance(c.meters)].filter(Boolean).join(" · ");
+  const info = [price(p), c.drive ? t("driveMin", { n: c.driveMin }) : distance(c.meters)].filter(Boolean).join(" · ");
   return (
     <button
       type="button"
       class={`duel-card press side-${side}${mine ? " mine" : ""}${result ? ` ${result}` : ""}`}
       aria-pressed={mine}
-      aria-label={`${p.name} · ${tx(cuisine)} · ${info}`}
       disabled={!!result}
       onClick={onPick}
     >
-      <span class="duel-photo">
-        {p.photo ? <img src={p.photo} alt="" loading="eager" decoding="async" /> : <span class="duel-emoji" aria-hidden="true">{cuisine.emoji}</span>}
-        {mine && <span class="duel-mine">{t("duelYours")}</span>}
+      <Cover c={c} eager links={false}>
+        {mine && <span class="duel-mine"><Heart aria-hidden="true" />{t("duelYours")}</span>}
+      </Cover>
+      <span class="duel-words">
+        <b class="duel-name">{p.name}</b>
+        <Stars p={p} />
+        <span>{tx(CUISINES[p.cuisine])}</span>
+        <span class="num">{info}</span>
       </span>
-      <span class="duel-name">{p.name}</span>
-      <span class="duel-cuisine">{cuisine.emoji} {tx(cuisine)}</span>
-      <span class="duel-info num">{info}</span>
     </button>
   );
 }
@@ -141,26 +143,6 @@ function Bracket({ v }: { v: RoomView }) {
           </span>
         );
       })}
-    </div>
-  );
-}
-
-/** Round 2's way in, when two are at the table. */
-export function DuelOffer({ v }: { v: RoomView }) {
-  const lead = v.you.host || !v.members.find((m) => m.host)?.online;
-  const n = v.cards.length >= 8 ? 8 : v.cards.length >= 4 ? 4 : 2;
-  return (
-    <div class="duel-offer">
-      <span class="duel-offer-icon" aria-hidden="true">⚔️</span>
-      <span class="duel-offer-text">
-        <b>{t("duelOffer")}</b>
-        <span class="muted small">{t("duelOfferNote", { n })}</span>
-      </span>
-      {lead ? (
-        <button type="button" class="btn primary press" onClick={() => send({ t: "duel" })}>{t("duelStart")}</button>
-      ) : (
-        <span class="muted small">{t("duelWaitHost")}</span>
-      )}
     </div>
   );
 }

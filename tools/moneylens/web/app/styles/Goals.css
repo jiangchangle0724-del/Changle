@@ -22,3 +22,10 @@
 @media (prefers-reduced-motion: reduce) {
   .goal-level { animation: none; }
 }
+/* no goal yet: a small picture in the meters' own ring and bars, and a line */
+.empty-small { display: flex; align-items: center; gap: var(--space-3); }
+.empty-small .hint { margin: 0; }
+.empty-art { flex: none; width: calc(var(--space-12) * 2); height: auto; }
+.empty-track { fill: var(--color-line); }
+.empty-ring { fill: none; stroke: var(--color-line); stroke-width: 6; }
+.empty-ring.is-done { stroke: var(--color-success); stroke-linecap: round; }

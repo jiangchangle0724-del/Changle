@@ -10,15 +10,14 @@ import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../first-words";
 import { amountText, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
-import { homeHeading } from "./greeting";
-import { monthOf } from "../../../src/core/dates";
+import { homeDay, homeHeading } from "./greeting";
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
-import type { Lifted } from "./Wallet";
+import type { Lifted } from "./Accounts";
 import { ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
-import { Dashboard } from "./Dashboard";
+import { AskEntry, Dashboard } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
 import { onIPhone, standalone } from "./install";
@@ -219,7 +218,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     setReviewMonth(month);
     lay("review");
   };
-  // (and the card it was opened from in the wallet, which its screen keeps at its head: Wallet.tsx)
+  // (and the card it was opened from in the wallet, which its screen keeps at its head: Accounts.tsx)
   const [ledgerCard, setLedgerCard] = useState<Lifted | null>(null);
   // (or the category of the overview's "where the money went" it was opened from, only its lines; and the month the
   // person chose on the overview, which it shows again when they come back to it from a screen laid over it)
@@ -246,8 +245,9 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
       if (laidOf(history.state) === "ledger") history.replaceState({ ...(history.state as object), ledger: position }, "");
     } catch { /* (the step keeps its last place) */ }
   };
-  const overview = () => { setOverviewMonth(undefined); lay("overview"); };
-  const motion = useNavigation(view.at === "open" ? view.vault.id : null, depthOf(history.state), overview);
+  /** The overview, on the month the home shows (kept with its step of the history), or on the latest. */
+  const overview = (month?: string) => { setOverviewMonth(month); lay("overview", month === undefined ? undefined : { month }); };
+  const motion = useNavigation(view.at === "open" ? view.vault.id : null, depthOf(history.state));
   const spent = (share: LedgerPick): void => {
     if (!("ask" in share)) countUsage("lines-opened");
     setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
@@ -510,7 +510,7 @@ function heldOf(store: Store): Held[] {
 }
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; worth: () => void; balanceBack?: () => void; calendar: () => void; calendarBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LedgerPick) => void }) {
+function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; worth: () => void; balanceBack?: () => void; calendar: () => void; calendarBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LedgerPick) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
@@ -574,7 +574,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
   if (room?.cache === "taken" || room?.cache === "broken")
     return (
       <section class="hero">
-        <Title home>{homeHeading(monthOf(todayHere()))}</Title>
+        <Title home>{homeHeading()}</Title>
         <Note tone={room.cache === "taken" ? "warn" : "error"}>{t(room.cache === "taken" ? "cacheTaken" : "roomBroken")}</Note>
 
       </section>
@@ -593,7 +593,11 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
   </Shell>;
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
-      <Title quiet home>{homeHeading(monthOf(todayHere()))}</Title>
+      <div class="home-head">
+        <Title quiet home>{homeHeading()}</Title>
+        <p class="hint">{homeDay()}</p>
+        {store && imports(store).length > 0 && <AskEntry store={store} vault={vault} spent={spent} small />}
+      </div>
       {store && <AppNotices store={store} sync={changed} />}
       {note && <Note tone="done">{t(note)}</Note>}
       {sync === undefined || sync === "syncing" ? (

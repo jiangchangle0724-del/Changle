@@ -3,9 +3,10 @@
 import { render } from "preact";
 import { BASE } from "../base";
 import { setLang, t } from "./i18n";
-import { api, connectWs } from "./net";
+import { connectWs } from "./net";
 import { identity, prefs } from "./prefs";
-import { onServer, setConn, update, useApp, type Me } from "./store";
+import { loadMe, onServer, setConn, update, useApp } from "./store";
+import { arrived } from "./track";
 import { Toasts } from "./ui/common";
 import { Home } from "./ui/Home";
 import { Rate } from "./ui/Rate";
@@ -25,7 +26,8 @@ function go(path: string, replace = false) {
   route();
 }
 
-void api<Me>("/api/me").then((r) => r.ok && update({ me: r.data }));
+arrived();
+void loadMe();
 
 function Shell({ children }: { children: preact.ComponentChildren }) {
   useApp();
@@ -49,7 +51,7 @@ function route() {
     const { cid, key } = identity();
     update({ view: null, fatal: null, status: "connecting" });
     setConn(connectWs(table[1], { cid, key, name: prefs.name, lang: prefs.lang }, { onMsg: onServer, onStatus: (status, why) => update(why ? { status, fatal: why } : { status }) }));
-    document.title = `${t("title")} · ${table[1]}`;
+    document.title = t("docTable", { code: table[1] });
     render(
       <Shell>
         <Table home={() => go("/")} />

@@ -95,7 +95,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "hub", "worst", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "hub", "worst", "faces", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -310,6 +310,12 @@ async function setNote(page: Page, text: string | ((was: string) => string)) {
   await field.fill(typeof text === "string" ? text : text(await field.inputValue()));
   await page.keyboard.press("Escape");
   await closed(page);
+}
+/** In 详情, 更多 opened: the shop, the place, what paid, the tip and tax, 退款 (open already when some of it is filled in). */
+async function moreIn(page: Page) {
+  const more = page.locator("dialog[open] .split-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
 }
 async function noteOf(page: Page) {
   await detailsLine(page).click();
@@ -3399,12 +3405,21 @@ async function reading() {
     if (/\/files\/[^/]+\/read$/.test(new URL(r.url()).pathname)) asked.push(r.method());
   });
   const amount = () => pa.locator(".split-add-amount output").textContent();
-  const line = pa.locator(".split-add-read");
+  // (what the reading says; what each one's part comes to has a line of its own there)
+  const line = pa.locator(".split-add-read:not(.split-add-sum)");
   const attach = (text: string) => pa.locator(".split-note-row input[type=file]").setInputFiles({ name: "receipt.pdf", mimeType: "application/pdf", buffer: aPdf(text) });
   const hint = pa.locator(".split-add-hint", { hasText: t("readHint") });
+  /** 记一笔, from nothing: closed unsaved, it comes back with what was typed (T7), and 重新来 lets that go. */
+  const anew = async (page: Page) => {
+    await button(page, "addExpense").click();
+    await page.locator(".split-keys").waitFor();
+    const back = page.getByRole("button", { name: t("draftFresh"), exact: true });
+    if (await back.count()) await back.click();
+  };
+  const another = () => anew(pa);
 
   // a new expense with nothing typed says a receipt can fill it in; the line opens the camera
-  await button(pa, "addExpense").click();
+  await another();
   await hint.filter({ hasText: t("readHint") }).waitFor();
   await pa.screenshot({ path: join(out, "read-hint-zh-390x664.png") });
   const box = await hint.boundingBox();
@@ -3448,7 +3463,7 @@ async function reading() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
 
   // an amount typed first: nothing is read
-  await button(pa, "addExpense").click();
+  await another();
   await hint.waitFor();
   await type(pa, "9");
   ok((await hint.count()) === 0, "a key pressed: the hint gives way to the amount");
@@ -3463,7 +3478,7 @@ async function reading() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
 
   // an expense being changed (no photo), its amount taken back to nothing: no hint either
-  await button(pa, "addExpense").click();
+  await another();
   await type(pa, "3");
   await button(pa, "done").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
@@ -3476,7 +3491,7 @@ async function reading() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
 
   // an amount typed while it is being read: what was typed stands, and nothing of the reading goes in
-  await button(pa, "addExpense").click();
+  await another();
   hold = true;
   await attach("receipt:42.50 CAD Tim Hortons");
   await line.filter({ hasText: t("readingReceipt") }).waitFor({ timeout: 15_000 });
@@ -3493,7 +3508,7 @@ async function reading() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
 
   // nothing on it to read: said, until a key is pressed
-  await button(pa, "addExpense").click();
+  await another();
   await attach("receipt:none");
   await line.filter({ hasText: t("readNothing") }).waitFor({ timeout: 15_000 });
   ok((await amount()) === "$0" || !(await amount())?.match(/[1-9]/), "nothing read: the amount stays empty, and the line says to type it");
@@ -3503,7 +3518,7 @@ async function reading() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
 
   // nothing read off one: the next photo is read
-  await button(pa, "addExpense").click();
+  await another();
   await attach("receipt:none");
   await line.filter({ hasText: t("readNothing") }).waitFor({ timeout: 15_000 });
   await attach("receipt:7.25 CAD Second Cup");
@@ -3513,7 +3528,7 @@ async function reading() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
 
   // paid in another currency: the currency is the receipt's, at a rate, and the rate's line is said instead
-  await button(pa, "addExpense").click();
+  await another();
   await attach("receipt:3200 JPY Ichiran Ramen");
   await pa.locator(".split-add-comes").waitFor({ timeout: 15_000 });
   ok((await amount()) === "JP¥3,200" && (await pa.locator(".split-currency").textContent())?.includes("日元") && (await line.count()) === 0, `in yen: the currency changes to the receipt's, the rate's line is said, not the receipt's (${await amount()})`);
@@ -3525,7 +3540,7 @@ async function reading() {
   const today = localDay(Date.now());
   const ago = (days: number) => localDay(Date.now() - days * 86_400_000);
   const dayButton = detailsLine(pa);
-  await button(pa, "addExpense").click();
+  await another();
   ok((await dayButton.innerText()).includes(t("dayToday")), `a new expense is spent today (${await dayButton.innerText()})`);
   await attach(`receipt:123.00 CAD Joe's Diner tip=18.00 tax=5.25 date=${ago(5)}`);
   await extras.filter({ hasText: "Joe's Diner" }).waitFor({ timeout: 15_000 });
@@ -3571,7 +3586,7 @@ async function reading() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
 
   // a day picked first stays when a receipt with another day is read
-  await button(pa, "addExpense").click();
+  await another();
   await dayButton.click();
   await dayField.waitFor();
   await dayField.fill(ago(3));
@@ -3585,9 +3600,10 @@ async function reading() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
 
   // no receipt: a tip typed in the same sheet, from the button beside 记好了
-  await button(pa, "addExpense").click();
+  await another();
   await type(pa, "50");
   await dayButton.click();
+  await moreIn(pa);
   await fields.first().waitFor();
   await fields.nth(0).fill("5");
   await pa.keyboard.press("Escape");
@@ -3612,9 +3628,11 @@ async function reading() {
   // where it was bought and how it was paid (Steve, 2026-11-18): the business named under the amount;
   // all three in the details sheet, where one typed before is never replaced; kept by the server; the
   // row says the business when there is no note; emptied in the sheet, taken off
-  const lines3 = pa.locator('dialog[open] .split-details > .split-field:not(:first-child) input:not([type="date"])');
-  await button(pa, "addExpense").click();
+  const lines3 = pa.locator("dialog[open] .split-more-lines > .split-field input");
+  await another();
   await dayButton.click();
+  ok(!(await lines3.first().isVisible()) && (await pa.locator("dialog[open] .split-more").innerText()).includes(t("moreDetailsHint")), "the shop, the tip, the tax and 退款 are folded away behind 更多 while there is none of it");
+  await moreIn(pa);
   await lines3.first().waitFor();
   ok((await pa.locator("dialog[open] h2").first().innerText()) === t("details") && (await lines3.count()) === 3 && (await noteInSheet(pa).count()) === 1, `the sheet the 详情 line opens is the expense's details: the note first, a name, a place and what paid, with the day and the tip and tax (${await pa.locator("dialog[open] h2").first().innerText()})`);
   await lines3.nth(2).fill("Visa");
@@ -3719,7 +3737,7 @@ async function reading() {
 
   // the same receipt read in 记一笔 once it is recorded (Steve, 2026-11-19: 提示是不是有重复的 receipt):
   // said in place of the line under the amount, the amount still filled in; typed over, it goes
-  await button(pa, "addExpense").click();
+  await another();
   await pa.locator(".split-keys").waitFor();
   await attach(`receipt:20.00 CAD McDonald's place=Aldergrove,_BC paid=Mastercard date=${ago(2)}`);
   const twinLine = pa.locator(".split-add-read.is-twin");
@@ -3738,7 +3756,7 @@ async function reading() {
     { name: "s2.pdf", mimeType: "application/pdf", buffer: aPdf("receipt:9.00 CAD Wendy's") },
   ];
   const ask = pa.getByRole("dialog");
-  await button(pa, "addExpense").click();
+  await another();
   await pa.locator(".split-keys").waitFor();
   await pa.locator(".split-note-row input[type=file]").setInputFiles(two);
   await ask.getByRole("button", { name: "分开记 2 笔", exact: true }).waitFor();
@@ -3752,7 +3770,7 @@ async function reading() {
   await pa.locator(".split-batch").waitFor({ state: "detached" });
   await pa.waitForTimeout(300);
   ok((await pa.locator(".split-receipts-button").count()) === 1 && (await pa.locator(".split-keys").count()) === 0, "the phone's back closes it: back on the ledger's list, not on 记一笔");
-  await button(pa, "addExpense").click();
+  await another();
   await pa.locator(".split-keys").waitFor();
   await pa.locator(".split-note-row input[type=file]").setInputFiles(two);
   await ask.getByRole("button", { name: t("severalOne"), exact: true }).click();
@@ -3770,7 +3788,7 @@ async function reading() {
     { name: "r.pdf", mimeType: "application/pdf", buffer: aPdf("receipt:40.45 CAD Deer Garden tax=1.93 date=2026-10-15 time=21:01 place=Vancouver,_BC") },
     { name: "t.pdf", mimeType: "application/pdf", buffer: aPdf("receipt:45.30 CAD DEER GARDEN SIGNATURE tip=4.85 date=2026-10-15 time=21:04 paid=Debit") },
   ];
-  await button(pa, "addExpense").click();
+  await another();
   await pa.locator(".split-keys").waitFor();
   await pa.locator(".split-note-row input[type=file]").setInputFiles(bill);
   await ask.getByRole("button", { name: t("severalOne"), exact: true }).click();
@@ -3810,7 +3828,7 @@ async function reading() {
   const before = asked.length;
   const hinted: boolean[] = [];
   for (const mark of ["receipt:12.00 CAD A", "receipt:13.00 CAD B"]) {
-    await button(pa, "addExpense").click();
+    await another();
     await pa.locator(".split-keys").waitFor();
     await pa.waitForTimeout(300);
     hinted.push((await hint.count()) > 0);
@@ -3849,8 +3867,8 @@ async function reading() {
   });
   const scan = pb.locator(".split-add-amount.is-scanning > .split-scan");
   const shot = pb.locator(".split-add-amount > output");
-  const receiptLine = pb.locator(".split-add-read");
-  await button(pb, "addExpense").click();
+  const receiptLine = pb.locator(".split-add-read:not(.split-add-sum)");
+  await anew(pb);
   await pb.locator(".split-keys").waitFor();
   const resting = (await pb.locator(".split-add-amount").boundingBox())?.height ?? 0;
   if (flag("--video")) await pb.waitForTimeout(1200);
@@ -3879,7 +3897,7 @@ async function reading() {
   ok(look.corners === 8 && look.sweep === "split-scan-sweep", `while it goes and is read, four corners of the light frame where the amount will be, and a band of it sweeps down (${JSON.stringify(look)})`);
   ok(look.rolls.length === 4 && look.rolls.every((r) => r === "split-scan-roll") && look.paces >= 3, `an amount's digits roll there, no two side by side at one pace (${look.rolls.length} digits, ${look.paces} paces)`);
   ok(look.thumb === "split-scan-sweep", "and the band sweeps over the photo being read");
-  ok(look.shown === "0" && look.unheard === "true" && (await pb.locator(".split-add-read").textContent()) === t("readingReceipt"), "the window takes the amount's place, unheard by a screen reader, which is told by the line under it");
+  ok(look.shown === "0" && look.unheard === "true" && (await pb.locator(".split-add-read:not(.split-add-sum)").textContent()) === t("readingReceipt"), "the window takes the amount's place, unheard by a screen reader, which is told by the line under it");
   const scanBox = await scan.boundingBox();
   const shotBox = await shot.boundingBox();
   const scanning = (await pb.locator(".split-add-amount").boundingBox())?.height ?? 0;
@@ -3891,7 +3909,7 @@ async function reading() {
   await pb.waitForTimeout(120);
   await pb.screenshot({ path: join(out, "read-lit-zh-390x664.png") });
   // (its tax said under it, where 正在读小票… was)
-  ok((await scan.count()) === 0 && (await shot.textContent()) === "$78.60" && (await pb.locator(".split-add-read").count()) === 0 && (await pb.locator(".split-add-extras").count()) === 1, `read: the window goes, and the amount lands lit (${await shot.textContent()})`);
+  ok((await scan.count()) === 0 && (await shot.textContent()) === "$78.60" && (await pb.locator(".split-add-read:not(.split-add-sum)").count()) === 0 && (await pb.locator(".split-add-extras").count()) === 1, `read: the window goes, and the amount lands lit (${await shot.textContent()})`);
   await lit.waitFor({ state: "detached", timeout: 5_000 });
   ok(true, "and settles into the page's own white");
   if (flag("--video")) await pb.waitForTimeout(1500);
@@ -3901,13 +3919,13 @@ async function reading() {
   // a key pressed while it is read: the scan stops there (what is typed stands); taken back to
   // nothing while it is still being read, the scan is there again, and the reading goes in
   held = true;
-  await button(pb, "addExpense").click();
+  await anew(pb);
   await pb.locator(".split-keys").waitFor();
   await pb.locator(".split-note-row input[type=file]").setInputFiles({ name: "IMG_3108.jpg", mimeType: "image/jpeg", buffer: await receipt(pb, "MIKU", 900, 1200) });
   // (there, and being read: a key pressed while it is still going means the amount is typed, and it isn't read at all)
   await pb.locator(".split-photo-button.is-scanning:not(.is-sending) .split-thumb").waitFor({ timeout: 15_000 });
   await type(pb, "5");
-  ok((await scan.count()) === 0 && (await pb.locator(".split-add-read").count()) === 0 && (await shot.textContent()) === "$5", "a key pressed while it is read: the scan stops there, and what is typed stands");
+  ok((await scan.count()) === 0 && (await pb.locator(".split-add-read:not(.split-add-sum)").count()) === 0 && (await shot.textContent()) === "$5", "a key pressed while it is read: the scan stops there, and what is typed stands");
   await pb.locator(".split-key.is-back").click();
   await scan.waitFor({ timeout: 5_000 });
   ok(true, "taken back to nothing while it is still being read: the scan is there again");
@@ -3920,7 +3938,7 @@ async function reading() {
   // a key pressed while the photo is still going: the amount is typed, so the photo isn't read, and
   // taking the amount back to nothing later doesn't bring a scan back that nothing will end
   going = "hold";
-  await button(pb, "addExpense").click();
+  await anew(pb);
   await pb.locator(".split-keys").waitFor();
   await pb.locator(".split-note-row input[type=file]").setInputFiles({ name: "IMG_3110.jpg", mimeType: "image/jpeg", buffer: await receipt(pb, "MIKU", 900, 1200) });
   await pb.locator(".split-photo-button.is-sending").waitFor({ timeout: 15_000 });
@@ -3935,7 +3953,7 @@ async function reading() {
 
   // a photo that doesn't get there: the scan stops, and nothing goes on saying it is being read
   going = "fail";
-  await button(pb, "addExpense").click();
+  await anew(pb);
   await pb.locator(".split-keys").waitFor();
   await pb.locator(".split-note-row input[type=file]").setInputFiles({ name: "IMG_3109.jpg", mimeType: "image/jpeg", buffer: await receipt(pb, "MIKU", 900, 1200) });
   await pb.locator(".split-photo-button.is-sending").waitFor({ state: "detached", timeout: 15_000 });
@@ -4373,6 +4391,7 @@ async function refunding() {
   await type(pa, "90");
   await detailsLine(pa).click();
   await noteInSheet(pa).fill("退了一晚");
+  await moreIn(pa);
   ok((await toggle.getAttribute("aria-pressed")) === "false" && (await sheet.locator(".split-extras").isVisible()), "详情: not a refund to start with, and the tip and tax are there");
   await toggle.click();
   const tall = (await toggle.boundingBox())?.height ?? 0;
@@ -4431,6 +4450,7 @@ async function refunding() {
   await row.click();
   await detailsLine(pa).click();
   const en = sheet.getByRole("button", { name: say("en", "refundToggle"), exact: true });
+  await moreIn(pa);
   await en.click();
   await sheet.locator(".split-refund").scrollIntoViewIfNeeded();
   await pa.screenshot({ path: join(out, "refund-on-en-320x568.png") });
@@ -4491,7 +4511,7 @@ async function paying2() {
   await paid("阿甲").fill("80");
   await sheet.getByRole("button", { name: t("ok"), exact: true }).click();
   await closed(pa);
-  ok((await payerLine.innerText()).includes(say("zh", "paidLeft", { amount: "$6.00" })) && (await button(pa, "saveChanges").isDisabled()), "not adding up: the payer's line says $6.00 still to pay, and 保存 can't be pressed");
+  ok((await payerLine.locator("strong svg").count()) === 1 && (await pa.locator(".split-caution").innerText()).trim() === say("zh", "whyPaidLeft", { amount: "$6.00" }) && (await button(pa, "saveChanges").isDisabled()), "not adding up: 谁付的 has a mark, and over 保存, which can't be pressed, what is $6.00 short");
   await pa.screenshot({ path: join(out, "payers-off-zh-390x664.png") });
   // one person again: 阿乙
   await payerLine.click();
@@ -5207,6 +5227,98 @@ async function worsting() {
 }
 
 // ---------- next: 谁该付下一笔 ----------
+// ---------- faces: 谁付的、分给谁, two rows of faces on 记一笔 ----------
+/**
+ * 点脸 (2026-12-21): who paid is one lit face and who shares it the lit ones under it, each with what
+ * they bear as the amount is typed; a tap lights one or puts it out; nobody left, it says so over
+ * 记好了; the empty place adds someone who is in on it at once; by amounts, the ones left blank share
+ * the rest, and what is over when nobody is goes on in proportion; axe finds nothing; in English at 320 it fits.
+ */
+async function facing() {
+  if (!local) {
+    console.log("faces: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "点脸", ["阿甲", "阿乙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await button(pa, "addExpense").click();
+  const payers = pa.locator(".is-payers .split-cell");
+  const sharers = pa.locator(".is-sharers .split-cell:not(.is-empty)");
+  const parts = async () => (await sharers.locator(".split-cell-part").allInnerTexts()).join(" ");
+  const heads = async () => (await pa.locator(".split-head strong").allInnerTexts()).map((x) => x.trim()).join(" / ");
+  const lit = async (row: Locator) => (await row.evaluateAll((els) => els.map((e) => Number(!!e.querySelector(".split-cell-face.is-lit"))))).join("");
+  ok((await lit(payers)) === "100" && (await lit(sharers)) === "111" && (await parts()).trim() === "", "to start: you lit as the one who paid, everyone lit as sharing it, no amounts yet");
+  const before = (await pa.locator(".split-sharing").boundingBox())!.y;
+  await type(pa, "90");
+  ok((await parts()) === "$30.00 $30.00 $30.00" && (await heads()) === `你 / ${say("zh", "someEven", { n: 3 })}`, `$90 typed: $30.00 under each face (${await parts()}; ${await heads()})`);
+  ok((await pa.locator(".split-sharing").boundingBox())!.y === before, "and nothing moved as the line under the amount came");
+  const sizes = await pa.locator(".split-cell").evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().width, e.getBoundingClientRect().height]));
+  ok(sizes.every(([w, h]) => w >= 44 && h >= 44), `each face a target big enough to press (the smallest ${Math.min(...sizes.flat()).toFixed(0)}px)`);
+  await sharers.nth(2).click();
+  ok((await parts()) === `$45.00 $45.00 ${t("outOfIt")}` && (await lit(sharers)) === "110" && (await heads()).endsWith(say("zh", "someEven", { n: 2 })), `a tap on 阿乙: out of it, and the others take it up (${await parts()})`);
+  await payers.nth(1).click();
+  ok((await lit(payers)) === "010" && (await heads()).startsWith("阿甲") && (await payers.nth(1).getAttribute("aria-checked")) === "true", `a tap on 阿甲 over there: paid by 阿甲 (${await heads()})`);
+  await sharers.nth(0).click();
+  await sharers.nth(1).click();
+  ok((await pa.locator(".split-caution").innerText()).trim() === t("whyNobody") && (await button(pa, "done").isDisabled()), `nobody lit: over 记好了, which can't be pressed, what to do about it (${(await pa.locator(".split-caution").innerText()).trim()})`);
+  for (let i = 0; i < 3; i++) await sharers.nth(i).click();
+  // someone who isn't in the ledger yet
+  await pa.locator(".split-cell.is-empty").click();
+  const sheet = pa.getByRole("dialog");
+  await sheet.locator("input").fill("阿甲");
+  ok(await sheet.getByRole("button", { name: t("add"), exact: true }).isDisabled(), "a name somebody has can't be added");
+  await sheet.locator("input").fill("老陈");
+  await sheet.locator("input").press("Enter");
+  await closed(pa);
+  await sharers.nth(3).waitFor();
+  ok((await lit(sharers)) === "1111" && (await parts()) === "$22.50 $22.50 $22.50 $22.50", `老陈 added from here, and in on it (${await parts()})`);
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "faces-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `记一笔 with its faces: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  // by amounts: one typed, the others share the rest
+  await pa.locator(".split-head").nth(1).click();
+  await sheet.getByRole("radio", { name: t("amounts"), exact: true }).click();
+  const typed = sheet.locator(".split-person-field input");
+  await typed.nth(0).fill("30");
+  const hints = await typed.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value || (e as HTMLInputElement).placeholder));
+  ok(hints.join(" ") === "30 20.00 20.00 20.00" && (await sheet.locator(".split-amount-status").innerText()).includes(t("addsUp")), `按金额, one typed: the others share the rest, and it adds up (${hints.join(" ")})`);
+  for (const [i, n] of [[1, "10"], [2, "20"], [3, "15"]] as const) await typed.nth(i).fill(n);
+  const spread = sheet.getByRole("button", { name: say("zh", "spreadRest", { amount: "$15.00" }), exact: true });
+  await spread.click();
+  const after = await typed.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+  ok(after.join(" ") === "36.00 12.00 24.00 18.00" && (await spread.count()) === 0, `everyone's typed and $15 over (tax, tip): one tap spreads it in proportion (${after.join(" ")})`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  ok((await parts()) === "$36.00 $12.00 $24.00 $18.00" && (await heads()).endsWith(t("byAmounts")), `and under the faces, the same (${await parts()})`);
+  // (shared this way, a face opens the sheet: a tap can't say how much)
+  await sharers.nth(1).click();
+  ok((await sheet.locator(".split-person-field input").count()) === 4 && (await parts()) === "$36.00 $12.00 $24.00 $18.00", "a face now opens the sheet, and changes nothing by itself");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  const saved = (await pa.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0]`)) as { server: { members: { id: string; name: string }[] }; waiting: { change: { do: string; expense?: { payer: string; split: { how: string; amounts: Record<string, number> } } } }[] };
+  const row = pa.locator("#split-list .split-row").first();
+  ok((await row.innerText()).includes("$90.00") && (await row.innerText()).includes("阿甲"), `saved: ${(await row.innerText()).replace(/\s+/g, " ")}${saved ? "" : "?"}`);
+  // in English, on the narrowest phone
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.getByRole("button", { name: say("en", "addExpense"), exact: true }).click();
+  await type(pa, "1234.5");
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "faces-en-320x568.png") });
+  const fits = await pa.evaluate(() => ({ wide: document.documentElement.scrollWidth - window.innerWidth, tall: document.scrollingElement!.scrollHeight - window.innerHeight, cut: [...document.querySelectorAll(".split-cell-part, .split-head span")].filter((e) => e.scrollWidth > e.clientWidth + 1).length }));
+  ok(fits.wide <= 0 && fits.tall <= 0 && fits.cut === 0, `in English on a 320 phone: it all shows, no figure cut short (${JSON.stringify(fits)})`);
+  await a.close();
+}
+
 /**
  * 谁该付下一笔 (2026-12-02): over the list, whoever owes the most, as their face and a line; a tap
  * starts 记一笔 with them as the one who paid; it moves on as soon as something is recorded; 谁付的
@@ -6574,8 +6686,10 @@ async function entering() {
   await start(pa, "回车", ["阿甲", "阿乙"]);
   await button(pa, "addExpense").click();
   await detailsLine(pa).click();
-  const lines = pa.locator('dialog[open] .split-details > .split-field input:not([type="date"])');
+  const lines = pa.locator("dialog[open] .split-details > label.split-field input, dialog[open] .split-more-lines > .split-field input");
   await lines.first().waitFor();
+  ok((await lines.first().getAttribute("enterkeyhint")) === "done", "详情 folded: its one line's key is 完成");
+  await moreIn(pa);
   const n = await lines.count();
   const hints = (await lines.evaluateAll((els) => els.map((e) => e.getAttribute("enterkeyhint")))) as string[];
   let walked = true;
@@ -7053,6 +7167,7 @@ if (what === "all" || what === "kept") await keeping();
 if (what === "all" || what === "tick") await ticking();
 if (what === "all" || what === "hub") await hubbing();
 if (what === "all" || what === "worst") await worsting();
+if (what === "all" || what === "faces") await facing();
 if (what === "speed") await speeding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();

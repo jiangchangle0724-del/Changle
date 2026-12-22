@@ -1,0 +1,111 @@
+/* The table with people at it: the lobby, someone coming in late, waiting for the others, searching. */
+.lobby-stage { padding: calc(var(--tap) * 0.7) 0 calc(var(--tap) - var(--space-1)); }
+.lobby-stage .susan { --s: min(66vw, 38vh, 19rem); }
+@supports (height: 1svh) {
+  .lobby-stage .susan { --s: min(66vw, 38svh, 19rem); }
+}
+/* The invite, in the middle: the code to scan, and the table's number under it. */
+.invite {
+  font: inherit;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--r-field);
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.qr { padding: var(--space-2); border-radius: var(--r-field); background: var(--color-surface); color: var(--color-text); line-height: 0; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.invite .qr { width: calc(var(--s) * 0.44); height: calc(var(--s) * 0.44); padding: 0; border-radius: 0; background: none; }
+.code { font-size: var(--text-2xl); font-weight: 800; letter-spacing: 0.08em; line-height: var(--leading-tight); }
+.invite .code { font-size: var(--text-xl); margin-right: calc(var(--space-1) * -1); }
+.invite-big { display: grid; justify-items: center; gap: var(--space-2); text-align: center; }
+.invite-big .qr { width: min(60vw, 40vh); height: min(60vw, 40vh); box-shadow: var(--shadow-float); padding: var(--space-4); border-radius: var(--r-tile); }
+.invite-big .code { font-size: var(--text-3xl); }
+.two { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); width: 100%; }
+.two .btn { min-height: calc(var(--tap) + var(--space-3)); }
+
+.ask.center { justify-items: center; }
+/* A question on the left, its two or three ways on the right. */
+.ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.ask-row h2 { flex: none; font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.02em; }
+.ask-row .segmented { flex: 1 1 11rem; }
+.ask-row > p { flex: 1 1 100%; color: var(--color-text-2); font-size: var(--text-sm); }
+.no-luck { gap: var(--space-2); padding-top: var(--space-6); }
+.no-luck .mascot { width: calc(var(--tap) * 2.2); }
+.name-input { max-width: 18rem; margin-top: var(--space-2); text-align: center; }
+.name-form { display: grid; gap: var(--space-3); }
+.name-form input { text-align: center; font-size: var(--text-lg); font-weight: 700; }
+.round.big { flex: none; width: calc(var(--tap) + var(--space-3)); height: calc(var(--tap) + var(--space-3)); background: var(--color-surface); }
+.budget-low .link-btn { display: inline; min-height: 0; padding: var(--space-3) var(--space-1); margin: calc(var(--space-3) * -1) 0; text-decoration: underline; text-underline-offset: 0.2em; }
+/* What you picked, set down in the middle. */
+.hub-dishes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; width: calc(var(--s) * 0.56); }
+.hub-dishes .dish { width: 50%; height: auto; }
+.hub-dishes.n1 .dish { width: 80%; }
+.hub-dishes.n3 .dish:first-child { margin-inline: 20%; margin-bottom: calc(var(--space-2) * -1); }
+.hub-note { max-width: calc(var(--s) * 0.5); color: var(--color-text-2); font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight); text-align: center; }
+.laid .hub-note { color: var(--color-text); font-size: var(--text-xl); }
+
+/* The diet card, in its sheet. */
+.diet section { display: grid; gap: var(--space-3); }
+.diet h3 { font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-tile);
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  cursor: pointer;
+}
+.chip svg.lucide { width: var(--space-4); height: var(--space-4); stroke-width: 3; }
+.chip.on { background: var(--color-text); color: var(--color-surface); }
+.chip.severe { background: var(--color-danger-ink); color: var(--color-surface); }
+.chip.suggest { background: none; box-shadow: inset 0 0 0 1px var(--color-line); }
+.add-row { display: flex; gap: var(--space-2); }
+.add-row .btn { flex: none; min-height: calc(var(--tap) + var(--space-2)); }
+.toggles { overflow: hidden; border-radius: var(--r-panel); background: var(--color-tile); }
+.diet .toggles { gap: 0; }
+.check { display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--tap) + var(--space-3)); padding: 0 var(--space-4); font-weight: 600; cursor: pointer; }
+.check + .check { border-top: var(--hairline); }
+.check > span:first-child { flex: 1; }
+.check input { position: absolute; width: 1px; min-height: 0; height: 1px; opacity: 0; }
+.switch { position: relative; flex: none; width: calc(var(--space-12) + 2px); height: calc(var(--space-8) - 2px); border-radius: var(--r-pill); background: var(--color-line); }
+.switch::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--color-success); opacity: 0; transition: opacity var(--dur-enter) var(--ease-out); }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: calc(var(--space-6) + 2px); height: calc(var(--space-6) + 2px); border-radius: var(--r-pill); background: var(--color-surface); box-shadow: var(--shadow-glass); transition: transform var(--dur-enter) var(--ease-out); }
+.check input:checked + .switch::before { opacity: 1; }
+.check input:checked + .switch::after { transform: translateX(calc(var(--space-6) - var(--space-1))); }
+.check input:focus-visible + .switch { outline: 2px solid var(--color-gel-ring); outline-offset: 2px; }
+.budgets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+.budgets .minute b { font-size: var(--text-md); }
+
+/* Waiting: who's in the lead, as a short race. */
+.race { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.race-row {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: calc(var(--tap) + var(--space-3));
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--color-tile);
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+}
+.race-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.race-hearts { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-success-ink); font-weight: 800; }
+.race-hearts svg.lucide { width: var(--space-4); height: var(--space-4); fill: currentColor; }
