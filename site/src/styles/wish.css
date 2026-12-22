@@ -185,20 +185,20 @@
   margin-left: calc(var(--u) * -75);
   pointer-events: none;
 }
-/* light that rises out of the jar */
+/* light that rises out of the jar, behind the stars and the glass (it is gone before it reaches the words) */
 .jar-motes {
   position: absolute;
-  z-index: 2;
+  z-index: 1;
   left: 50%;
-  top: calc(var(--u) * 60);
+  top: calc(var(--u) * 116);
   pointer-events: none;
 }
 .jar-motes i {
+  --mote: var(--gel-lemon);
   position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: var(--r-pill);
-  background: var(--gel-lemon);
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(closest-side, var(--mote) 26%, color-mix(in srgb, var(--mote) 34%, transparent) 38%, transparent);
   opacity: 0;
 }
 .jar-motes i:nth-child(1) {
@@ -206,18 +206,18 @@
 }
 .jar-motes i:nth-child(2) {
   left: calc(var(--u) * 26);
-  background: var(--gel-rose);
+  --mote: var(--gel-rose);
 }
 .jar-motes i:nth-child(3) {
   left: calc(var(--u) * -8);
-  background: var(--gel-aqua);
+  --mote: var(--gel-aqua);
 }
 .jar-motes i:nth-child(4) {
   left: calc(var(--u) * 52);
 }
 .jar-motes i:nth-child(5) {
-  left: calc(var(--u) * -66);
-  background: var(--gel-violet);
+  left: calc(var(--u) * -56);
+  --mote: var(--gel-violet);
 }
 
 /* ---------- the paper a star was folded from ---------- */
@@ -1132,11 +1132,11 @@
     opacity: 0.9;
   }
   70% {
-    opacity: 0.5;
+    opacity: 0.6;
   }
   100% {
     opacity: 0;
-    transform: translate(18px, -190px) scale(0.4);
+    transform: translate(calc(var(--u) * 12), calc(var(--u) * -112)) scale(0.4);
   }
 }
 @keyframes want-in {
