@@ -527,6 +527,54 @@ def t_punchline_single(browser):
     pg.context.close()
 
 
+def t_punchline_said(browser):
+    """开口说: no typing. Two at a time say theirs, and the hands go up."""
+    pg = phone(browser, "said", players=PLAYERS[:4], h=664)
+    pg.goto(BASE + "#/g/punchline", wait_until="networkidle")
+    if pg.locator(".game-setup").count() == 0:
+        pg.get_by_role("button", name="开始").click()
+    pg.wait_for_selector(".game-setup")
+    pg.wait_for_timeout(700)
+    pg.locator(".game-setup").click()
+    pg.get_by_role("button", name="开口说").click()
+    pg.locator(".game-setup-done button").click()
+    pg.wait_for_timeout(500)
+    ok("开口说" in pg.locator(".game-setup").inner_text(), "the setup line says it is spoken")
+    pg.locator(".game-actions .btn-primary").click()
+    ok(until(lambda: pg.locator(".pn-front-round.is-alone").count() == 1), "nobody is handed the phone: the round's name, and the show")
+    pg.wait_for_timeout(600)
+    pg.locator(".pn-go").click()
+    ok(until(lambda: pg.locator(".pn-turn-clock").count() == 1, 9000), "once the prompt is read, whoever is first has fifteen seconds")
+    first = pg.locator('.pn-say[data-slot="0"] .pn-sr').inner_text()
+    ok(first in [p["name"] for p in PLAYERS[:4]] and first in pg.locator(".pn-call.is-how").inner_text(), "their name has the whole screen")
+    pg.wait_for_timeout(700)
+    shot(pg, "pl-said-turn")
+    pg.locator(".pn-go").last.click()
+    ok(until(lambda: pg.locator('.pn-votes[data-slot="1"] .pn-turn-clock').count() == 1), "then the other one's turn")
+    pg.locator(".pn-go.is-die").click()
+    ok(until(lambda: "念出来" in pg.locator(".pn-call.is-how").inner_text()), "nothing comes to mind: the die gives a line to read out")
+    ok(pg.locator(".pn-go.is-die").count() == 0, "once")
+    pg.locator(".pn-go").last.click()
+    ok(until(lambda: pg.locator("button.pn-band").count() == 2), "then the hands")
+    pg.wait_for_timeout(1500)
+    for _ in range(2):
+        tap_answer(pg, 0)
+        pg.wait_for_timeout(300)
+    pg.locator(".pn-go").last.click()
+    ok(until(lambda: pg.locator(".pn-sweep").count() == 1), "every hand for one of them: a punchline")
+    ok(pg.locator('.pn-say[data-slot="0"] .pn-sr').inner_text() == first, "it is still their name up there")
+    pg.wait_for_timeout(5200)
+    clear_stamps([pg])
+    # left in the middle and come back to
+    pg.locator(".pn-go").last.click()
+    pg.wait_for_timeout(500)
+    pg.reload(wait_until="networkidle")
+    pg.get_by_role("button", name="继续这局").click()
+    ok(until(lambda: pg.locator(".pn-turn-clock").count() == 1, 9000), "after a reload it is still said, not written")
+    errors([pg])
+    pg.context.close()
+
+
 def t_punchline_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
@@ -2526,7 +2574,7 @@ TESTS = {
     "trip": [t_trip_single, t_trip_online],
     "superlatives": [t_superlatives_single, t_superlatives_scroll, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
-    "punchline": [t_punchline_single, t_punchline_online],
+    "punchline": [t_punchline_single, t_punchline_said, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],

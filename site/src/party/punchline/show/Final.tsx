@@ -11,6 +11,7 @@ import { Call, PopIn } from "./Duel";
 import { fit, roomy, type Box } from "./fit";
 import { lower, raise } from "./hands";
 import { Bubble, Glove, Letters, pic, ROWS, type StageProps, type Tx } from "./pieces";
+import { onlyName, TurnCall, TurnClock, turnAt } from "./Turn";
 import { say } from "./voice";
 
 /**
@@ -199,7 +200,9 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     el.style.setProperty("--top", `${top}px`);
     // (how tall a stripe down to one line is: its type goes by it)
     el.style.setProperty("--mini", `${Math.min(...lineup(area))}px`);
-  }, [box, tv, n, m.prompt.zh, lang, v.phase, shown, !!tally]);
+    // (a name swapped for the line the die gave: the stripes are where they were, with the new words in them)
+    drawAll();
+  }, [box, tv, n, m.prompt.zh, m.answers.map((a) => a.text).join("\n"), lang, v.phase, shown, !!tally]);
 
   /** Heights for these weights, top to bottom in this order. */
   const stack = (order: number[], heights: number[]): Partial<Stripe>[] => {
@@ -232,14 +235,17 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
       const all = range(n);
       const level = stack(all, p.level).map((g) => ({ ...g, by: 0, side: 0, mini: 0, set: 0 }));
 
-      if (v.phase === "present") {
-        const beats = presentBeats(
-          m.prompt,
-          m.answers.map((a) => a.text),
-          true,
+      // the newest is the largest, the ones before make room above it
+      const upTo = (i: number) =>
+        stack(
+          range(i + 1),
+          p.level.map((h, j) => (j === i ? Math.max(h * 2.4, (p.bottom - p.top) * 0.3) : h)),
         );
+      const away = all.map(() => ({ y: p.h + 60, h: 0, by: 0, side: 0, mini: 0, set: 0 }));
+      /** The prompt, in the middle of the dark room, read out; at `first` it goes up. */
+      const ask = (first: number) => {
         lit(false);
-        put(all.map(() => ({ y: p.h + 60, h: 0, by: 0, side: 0, mini: 0, set: 0 })));
+        put(away);
         const bubble = q(".pn-bubble")[0];
         const down = p.h * 0.4 - (bubble.offsetTop + bubble.offsetHeight / 2);
         const large = Math.min(tv ? 1.4 : 1.12, (p.w - (tv ? 120 : 16)) / bubble.offsetWidth);
@@ -249,29 +255,54 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
         tl.fromTo(host, { yPercent: 120, rotate: 12 }, { yPercent: 0, rotate: 0, duration: 0.55, ease: "back.out(1.7)" }, 0.2);
         cue(tl, sound, 0.34, () => sfx.slam(0.8));
         cue(tl, voice, 0.5, () => say(lang === "zh" ? m.prompt.zh : m.prompt.en, lang));
-        const first = beats.answersAt[0] / 1000;
         tl.to(host, { yPercent: 130, duration: 0.35, ease: "back.in(1.6)" }, first - 0.45);
         tl.to(bubble, { y: 0, scale: 1, rotate: 0, duration: 0.5, ease: "power4.inOut" }, first - 0.42);
         lit(true, first);
         tl.set(q(".pn-top"), { autoAlpha: 1 }, first - 0.1);
+      };
+      /** Answer `i` comes in under the ones before it, let out over `over` seconds. */
+      const enter = (i: number, at: number, over: number) => {
+        const goal = upTo(i);
+        tl.set(q(`.pn-row[data-slot="${i}"]`), { autoAlpha: 1 }, at - 0.2);
+        range(i + 1).forEach((j) => tl.to(s[j], { ...goal[j], duration: 0.45, ease: j === i ? "back.out(1.2)" : "power3.out" }, at - 0.2));
+        tl.fromTo(q(`.pn-row[data-slot="${i}"] .pn-bit`), { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.2, ease: "back.out(2)", stagger: { amount: over } }, at);
+        cue(tl, sound, at - 0.05, () => sfx.slam(0.55));
+      };
+
+      if (v.phase === "present" && m.turn !== undefined) {
+        // 开口说: one at a time, and the table says when the next one is up
+        const at = m.turn ? 0.25 : turnAt(m) / 1000;
+        const by = m.answers[m.turn].by;
+        if (!m.turn) ask(at);
+        else {
+          lit(true);
+          put(away);
+          const before = upTo(m.turn - 1);
+          range(m.turn).forEach((j) => Object.assign(s[j], before[j]));
+          tl.set(q(range(n - m.turn).map((j) => `.pn-row[data-slot="${j + m.turn!}"]`).join(", ")), { autoAlpha: 0 }, 0);
+        }
+        enter(m.turn, at, 0.4);
+        if (by) cue(tl, voice, at + 0.1, () => say(m.turn ? tx(`${who(by).name}，到你了`, `${who(by).name}, your turn`) : tx(`${who(by).name}，你先说`, `${who(by).name}, you're first`), lang));
+      } else if (v.phase === "present") {
+        const beats = presentBeats(
+          m.prompt,
+          m.answers.map((a) => a.text),
+          true,
+        );
+        ask(beats.answersAt[0] / 1000);
         m.answers.forEach((a, i) => {
           const at = beats.answersAt[i] / 1000;
-          // the newest is the largest, the ones before make room above it
-          const goal = stack(
-            range(i + 1),
-            p.level.map((h, j) => (j === i ? Math.max(h * 2.4, (p.bottom - p.top) * 0.3) : h)),
-          );
-          tl.set(q(`.pn-row[data-slot="${i}"]`), { autoAlpha: 1 }, at - 0.2);
-          range(i + 1).forEach((j) => tl.to(s[j], { ...goal[j], duration: 0.45, ease: j === i ? "back.out(1.2)" : "power3.out" }, at - 0.2));
-          const bits = q(`.pn-row[data-slot="${i}"] .pn-bit`);
-          tl.fromTo(bits, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.2, ease: "back.out(2)", stagger: { amount: Math.min(1.3, (readMs(a.text) / 1000) * 0.7) } }, at);
-          cue(tl, sound, at - 0.05, () => sfx.slam(0.55));
+          enter(i, at, Math.min(1.3, (readMs(a.text) / 1000) * 0.7));
           cue(tl, voice, at, () => say(a.text, lang));
         });
         to(beats.end / 1000 - 0.55, 0.5, level);
       } else if (v.phase === "vote") {
         lit(true);
-        put(level);
+        if (m.turn === undefined) put(level);
+        else {
+          put(upTo(n - 1).map((g) => ({ ...g, by: 0, side: 0, mini: 0, set: 0 })));
+          to(0, 0.5, level);
+        }
         tl.fromTo(q(".pn-call"), { scale: 0.3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.45, ease: "back.out(2.2)" }, 0.05);
         cue(tl, sound, 0.05, () => sfx.woodblock(1.3, 0.9));
       } else if (shown) {
@@ -384,7 +415,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
               <span className="pn-mini" aria-hidden="true">
                 <span className="pn-mini-text">{a.text || tx("（交了白卷）", "(left it blank)")}</span>
                 <span className="pn-mini-by">
-                  {a.by === me ? tx("你", "You") : a.by ? who(a.by).name : ""}
+                  {onlyName(m, slot, who) ? "" : a.by === me ? tx("你", "You") : a.by ? who(a.by).name : ""}
                   <b className="tabular">+{a.points ?? 0}</b>
                   <b className="pn-mini-n tabular">{a.votes ?? 0}</b>
                 </span>
@@ -397,7 +428,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
                     {who(a.by).face((tv ? 62 : low ? 26 : 30) * (pos === 0 && !low ? 1.45 : 1))}
                     {pos === 0 && most > 0 && <img className="pn-crown" src={pic("crown")} alt="" width={240} height={200} draggable={false} />}
                   </span>
-                  <b>{a.by === me ? tx("你", "You") : who(a.by).name}</b>
+                  {!onlyName(m, slot, who) && <b>{a.by === me ? tx("你", "You") : who(a.by).name}</b>}
                   <span className="pn-row-pts tabular">
                     +<i data-n={a.points ?? 0}>{a.points ?? 0}</i>
                   </span>
@@ -405,7 +436,9 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
               </span>
             )}
             <span className="pn-row-end">
-              {shown ? (
+              {v.phase === "present" && m.turn === slot ? (
+                <TurnClock m={m} phaseAt={v.phaseAt} now={now} sound={sound} lang={lang} short />
+              ) : shown ? (
                 <>
                   {tv && !tally && (
                     <span className="pn-tokens">
@@ -458,6 +491,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
       )}
       {v.phase === "present" && <img className="pn-host" src={art("mascot", "point")} alt="" draggable={false} />}
       <Bubble t={m.prompt} lang={lang}>
+        {v.phase === "present" && m.turn !== undefined && <TurnCall m={m} phaseAt={v.phaseAt} now={now} who={who} tx={tx} />}
         {counting && !tally!.counts.some(Boolean) && <span className="pn-call is-how">{tx("每人举手选三个，点哪条加一只手", "Three hands each. Tap a line to add one")}</span>}
         {v.phase === "vote" && !tally && (
           <>

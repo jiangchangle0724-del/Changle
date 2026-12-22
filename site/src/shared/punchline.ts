@@ -57,6 +57,11 @@ export function readMs(text: string) {
   return Math.min(6500, Math.max(700, zh * 185 + (text.length - zh) * 62));
 }
 
+/** The prompt lands and is read out, before anybody answers. */
+export const askMs = (prompt: T) => 700 + Math.max(readMs(prompt.zh), readMs(prompt.en));
+/** 开口说: how long someone has to come up with it. Only the buzzer goes when it's over. */
+export const SAY_MS = 15_000;
+
 /**
  * The presentation before a vote, in ms after it starts: the prompt lands and is read, then each
  * answer in turn, and a breath before the vote. Worked out from the words alone, so the rooms server,
@@ -64,7 +69,7 @@ export function readMs(text: string) {
  */
 export function presentBeats(prompt: T, answers: string[], final: boolean) {
   const answersAt: number[] = [];
-  let at = 700 + Math.max(readMs(prompt.zh), readMs(prompt.en));
+  let at = askMs(prompt);
   for (const a of answers) {
     answersAt.push(at);
     at += (final ? 450 : 750) + readMs(a);
@@ -141,14 +146,16 @@ export type Played = {
   /** how many could vote on it */
   voters: number;
   forfeit: boolean;
+  /** said out loud, and written down nowhere */
+  said?: boolean;
 };
 
 /** A line worth keeping: what was asked, what they said, and how it went down. */
-export type BestLine = { round: number; final: boolean; prompt: T; text: string; by: string; votes: number; of: number; sweep: boolean };
+export type BestLine = { round: number; final: boolean; prompt: T; text: string; by: string; votes: number; of: number; sweep: boolean; /** nobody wrote it down (no text): the table remembers how it went */ said?: boolean };
 
 /**
  * The night's best lines, best first: the biggest share of its votes, a clean sweep over anything, more
- * hands over fewer. One from each writer before anybody's second; stock answers never.
+ * hands over fewer. One from each writer before anybody's second; never a stock answer.
  */
 export function bestLines(log: Played[], n = 3): BestLine[] {
   const all = log.flatMap((m) =>
@@ -156,7 +163,8 @@ export function bestLines(log: Played[], n = 3): BestLine[] {
       round: m.round,
       final: m.final,
       prompt: m.prompt,
-      text: m.safety[i] || m.forfeit ? "" : text,
+      text: m.safety[i] || m.forfeit || m.said ? "" : text,
+      ...(m.said && !m.safety[i] ? { said: true } : {}),
       by: m.authors[i],
       votes: m.counts[i],
       of: m.voters,
@@ -164,7 +172,7 @@ export function bestLines(log: Played[], n = 3): BestLine[] {
     })),
   );
   const worth = (l: BestLine) => (l.of ? l.votes / l.of : 0) + (l.sweep ? 0.35 : 0) + Math.min(l.votes, 12) * 0.03;
-  const good = all.filter((l) => l.text && l.votes > 0).sort((a, b) => worth(b) - worth(a));
+  const good = all.filter((l) => (l.text || l.said) && l.votes > 0).sort((a, b) => worth(b) - worth(a));
   const picked: BestLine[] = [];
   for (const l of good) if (picked.length < n && !picked.some((p) => p.by === l.by)) picked.push(l);
   for (const l of good) if (picked.length < n && !picked.includes(l)) picked.push(l);
@@ -184,12 +192,12 @@ export function titlesOf(log: Played[], players: string[], scores: Record<string
   for (const m of log) {
     const total = m.counts.reduce((a, b) => a + b, 0);
     m.authors.forEach((pid, i) => {
-      if (!(pid in votes) || !m.answers[i]) return;
+      if (!(pid in votes) || (!m.answers[i] && !m.said)) return;
       const c = m.counts[i];
       const other = Math.max(0, ...m.counts.filter((_, j) => j !== i));
       votes[pid] += c;
       if (m.safety[i]) stock[pid] += 1;
-      else {
+      else if (!m.said) {
         lines[pid] += 1;
         letters[pid] += wide(m.answers[i]) + (m.answers[i].length - wide(m.answers[i])) / 2.4;
       }
@@ -202,9 +210,9 @@ export function titlesOf(log: Played[], players: string[], scores: Record<string
   }
   const long = Object.fromEntries(players.map((p) => [p, lines[p] ? letters[p] / lines[p] : 0]));
   const out: Record<string, TitleId> = {};
-  const rank = (by: Record<string, number>, low = false) => players.filter((p) => !out[p]).sort((a, b) => (low ? by[a] - by[b] : by[b] - by[a]));
-  const give = (id: TitleId, by: Record<string, number>, least: number, low = false) => {
-    const [first, second] = rank(by, low);
+  const rank = (by: Record<string, number>, low = false, among = players) => among.filter((p) => !out[p]).sort((a, b) => (low ? by[a] - by[b] : by[b] - by[a]));
+  const give = (id: TitleId, by: Record<string, number>, least: number, low = false, among = players) => {
+    const [first, second] = rank(by, low, among);
     // (only to someone who stands out: a title two people have earned alike says nothing)
     if (first && by[first] >= least && (second === undefined || by[first] !== by[second])) out[first] = id;
   };
@@ -217,7 +225,7 @@ export function titlesOf(log: Played[], players: string[], scores: Record<string
   give("even", ties, 1);
   give("crowd", votes, 2);
   give("novel", long, 12);
-  give("brief", Object.fromEntries(players.map((p) => [p, long[p] || 99])), 1, true);
+  give("brief", long, 0.1, true, players.filter((p) => lines[p]));
   const left = rank(scores, true);
   if (left.length && players.length > 2) out[left[0]] = "support";
   players.filter((p) => !out[p]).forEach((p, i) => (out[p] = FILLERS[i % FILLERS.length]));

@@ -153,6 +153,44 @@
   font-size: 24px;
 }
 
+/* ---------- 开口说: whoever is on has this long ---------- */
+.pn-clock.pn-turn-clock {
+  display: block;
+  color: var(--pn-ink);
+  font-size: 68px;
+  white-space: nowrap;
+}
+.pn-clock.pn-turn-clock.is-late {
+  padding: 8px 22px 10px;
+  border-radius: 30px;
+  background: var(--pn-ink);
+  color: var(--gel-amber);
+  font-size: 46px;
+  animation: pn-tick 1s var(--ease-out) infinite;
+}
+.pn-row-end > .pn-clock.pn-turn-clock {
+  font-size: 34px;
+}
+.pn-row-end > .pn-clock.pn-turn-clock.is-late {
+  padding: 4px 14px 6px;
+  font-size: 26px;
+}
+@keyframes pn-tick {
+  from {
+    scale: 1.16;
+  }
+}
+/* (reading out what the die gave them: whose turn it still is) */
+.pn-says {
+  position: absolute;
+  bottom: 34%;
+  left: calc(100% + 6px);
+}
+.pn-act[data-slot="1"] .pn-says {
+  right: calc(100% + 6px);
+  left: auto;
+}
+
 /* ---------- two answers ---------- */
 .pn-duel {
   position: absolute;
@@ -317,6 +355,8 @@ button.pn-band:focus-visible {
   display: grid;
   justify-items: start;
   gap: 1px;
+  /* (the words beside it are kept clear of all of it: Duel.tsx measures it) */
+  width: max-content;
   color: var(--pn-ink);
   white-space: nowrap;
 }
@@ -2113,6 +2153,10 @@ button.pn-row:active .pn-row-fill::after {
   height: auto;
   margin-bottom: 6px;
 }
+/* (开口说: nobody to hand the phone to, the round's name has the curtain to itself) */
+.pn-front-round.is-alone {
+  width: min(78vw, 340px, 44dvh);
+}
 .pn-front-lead {
   margin: 0;
   font-size: var(--text-md);
@@ -2208,11 +2252,11 @@ button.pn-row:active .pn-row-fill::after {
   flex: none;
 }
 /* (dark on the answers' colors) */
-.screen:has(.pn-stage[data-lit="1"]) .pn-go {
+.screen:has(.pn-stage[data-lit="1"]) .pn-go:not(.is-die) {
   background: var(--night);
   color: #f5f4fd;
 }
-.screen:has(.pn-stage[data-lit="1"]) .pn-go.is-quiet {
+.screen:has(.pn-stage[data-lit="1"]) .pn-go:is(.is-quiet, .is-die) {
   background: color-mix(in oklab, var(--night) 24%, transparent);
   color: var(--night);
 }
@@ -2401,6 +2445,41 @@ span.pn-pad-toy {
 }
 
 /* ---------- the poster ---------- */
+/* (开口说: the line was said, so somebody writes it down now) */
+.pn-recall {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+}
+.pn-recall > span {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+}
+.pn-recall > label {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.pn-recall textarea {
+  width: 100%;
+  margin-top: var(--space-2);
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 20px;
+  outline: none;
+  background: var(--pn-a, #e765f0);
+  color: var(--night);
+  caret-color: var(--night);
+  font: 900 var(--text-xl) / 1.3 var(--font-text);
+  resize: none;
+}
+.pn-recall textarea::placeholder {
+  color: var(--night);
+  opacity: 0.5;
+}
+.pn-recall textarea:focus-visible {
+  box-shadow: 0 0 0 3px var(--moon);
+}
 .pn-poster {
   display: grid;
   justify-items: center;

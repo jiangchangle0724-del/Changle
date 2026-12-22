@@ -1,11 +1,11 @@
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, withName, type Pack } from "../../data/punchline";
+import { PACKS, PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, withName, type Pack } from "../../data/punchline";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GameToy } from "../../games/GameToy";
 import { Resume, useKeepProgress } from "../../games/Resume";
-import { Choice, Several, Toggle } from "../../games/Setup";
+import { Choice, Several, Toggle, Ways } from "../../games/Setup";
 import type { PenaltyCall } from "../../components/PenaltyStamp";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
@@ -19,6 +19,7 @@ import { bestLines, countWriters, END_BEATS, finalPoints, HANDS_BEATS, headToHea
 import { usePenaltyText, useStore, type Player } from "../../store";
 import { NameFace } from "../common";
 import { useWakeLock } from "../sensors";
+import { prop } from "../../ui/props";
 import { Keepsake } from "./Keepsake";
 import { Chat, Curtain, useIdeas, type Draft } from "./parts";
 import { pickCard, poolOf, readKept, writeKept, type Choices } from "./piles";
@@ -46,7 +47,8 @@ type Phase =
   | { k: "pass"; i: number }
   | { k: "write"; i: number }
   | { k: "ready" }
-  | { k: "show"; m: number; step: Step; at: number }
+  /** `turn` (开口说): who has the stage, of those who answer this one */
+  | { k: "show"; m: number; step: Step; at: number; turn?: number }
   | { k: "scores"; at: number }
   | { k: "end"; at: number; winners: string[]; last: string[] };
 type Drafts = Record<string, Record<number, Draft>>;
@@ -68,6 +70,7 @@ type Kept = {
   advancing: boolean;
   writers: string[];
   written: Record<string, number>;
+  say?: boolean;
 };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -76,6 +79,7 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i);
  * One phone for the whole table. The phone goes round behind its curtain and everyone writes in private;
  * then it stands in the middle and plays the same show the TV does (the prompt, the answers, the
  * reveal, the prizes), and the table votes by show of hands, counted by tapping the answers.
+ * 开口说 leaves out the writing: the two whose prompt it is say theirs out loud, one after the other.
  */
 export function Punchline({ onBack }: { onBack: () => void }) {
   return (
@@ -89,7 +93,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const { players, lang, sound } = useStore();
   const zh = lang === "zh";
   const phone = useRef(readKept());
-  const [choices, setChoices] = useState<Choices>(() => ({ packs: phone.current.packs, named: phone.current.named, voice: phone.current.voice, rounds: phone.current.rounds }));
+  const [choices, setChoices] = useState<Choices>(() => ({ say: phone.current.say, packs: phone.current.packs, named: phone.current.named, voice: phone.current.voice, rounds: phone.current.rounds }));
   const choose = (c: Partial<Choices>) => {
     const next = { ...choices, ...c };
     setChoices(next);
@@ -108,6 +112,8 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const audience = useMemo(() => players.filter((p) => !writers.includes(p)), [players, writers]);
   // five and more writers on one phone: one round fewer, or the phone goes round for half an hour
   const wanted = choices.rounds ?? (writers.length >= 5 ? 2 : 3);
+  /** this game is said, not written */
+  const [say, setSay] = useState(saved?.say ?? false);
   const [rounds, setRounds] = useState(saved?.rounds ?? wanted);
   const [round, setRound] = useState(saved?.round ?? 1);
   const [order, setOrder] = useState<Player[]>(saved?.order ?? writers);
@@ -148,7 +154,8 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setScores({});
     setLog([]);
     setRounds(wanted);
-    startRound(1, wanted, {}, players.filter((p) => ids.includes(p.id)));
+    setSay(choices.say);
+    startRound(1, wanted, {}, players.filter((p) => ids.includes(p.id)), choices.say);
   };
 
   /** Somebody at the table who isn't writing this one, whoever hasn't come up for the longest. */
@@ -160,7 +167,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     return one?.name;
   };
 
-  const startRound = (r: number, of: number, from: Record<string, number>, who: Player[] = writers) => {
+  const startRound = (r: number, of: number, from: Record<string, number>, who: Player[] = writers, out = say) => {
     setDrafts({});
     setSent({});
     const ord = shuffle(who);
@@ -191,7 +198,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setOrder(ord);
     setMatches(ms);
     setBefore(from);
-    setPhase({ k: "pass", i: 0 });
+    setPhase(out ? { k: "ready" } : { k: "pass", i: 0 });
   };
 
   const asksOf = (pid: string) => matches.flatMap((m, k) => (m.authors.includes(pid) ? [{ k, prompt: m.prompt }] : []));
@@ -231,13 +238,36 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const openShow = (m: number, ms = matches) => {
     setDrafts({});
     setTally(range(ms[m].answers.length).map(() => 0));
-    setPhase({ k: "show", m, step: "present", at: Date.now() });
+    setPhase({ k: "show", m, step: "present", at: Date.now(), ...(say ? { turn: 0 } : {}) });
+  };
+
+  /** 开口说: they've said it. The next one has the stage, or the hands go up. */
+  const said = () => {
+    if (phase.k !== "show" || phase.turn === undefined) return;
+    const next = phase.turn + 1;
+    setPhase(next < matches[phase.m].order.length ? { ...phase, turn: next, at: Date.now() } : { ...phase, step: "vote", at: Date.now() });
+    haptic(10);
+  };
+  /** 开口说, and nothing comes to mind: the die gives whoever is on a stock line to read out (it scores half). */
+  const throwLine = () => {
+    if (phase.k !== "show" || phase.turn === undefined) return;
+    const { m, turn } = phase;
+    const card = PUNCH_SAFETY[ideas.roll()[0]];
+    sfx.dice(0.5, 0.8);
+    haptic(12);
+    setMatches((ms) =>
+      ms.map((x, k) => {
+        if (k !== m) return x;
+        const ai = x.order[turn];
+        return { ...x, answers: x.answers.map((a, i) => (i === ai ? (zh ? card.zh : card.en) : a)), safety: x.safety.map((s, i) => s || i === ai) };
+      }),
+    );
   };
 
   // the answers go up one by one; then the vote opens by itself
   const showKey = phase.k === "show" && phase.step === "present" ? phase.at : 0;
   useEffect(() => {
-    if (!showKey || phase.k !== "show") return;
+    if (!showKey || phase.k !== "show" || phase.turn !== undefined) return;
     const m = matches[phase.m];
     const ms = presentBeats(m.prompt, m.order.map((i) => m.answers[i]), final).end;
     const id = window.setTimeout(() => setPhase((p) => (p.k === "show" && p.at === showKey ? { ...p, step: "vote", at: Date.now() } : p)), ms);
@@ -314,13 +344,13 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       }
     }
     setMatches((ms) => ms.map((x, k) => (k === mi ? { ...x, counts, points, sweep } : x)));
-    setLog((l) => [...l, { round, final, prompt: m.prompt, authors: m.authors, answers: m.answers, safety: m.safety, counts, voters, forfeit: false }]);
+    setLog((l) => [...l, { round, final, prompt: m.prompt, authors: m.authors, answers: m.answers, safety: m.safety, counts, voters, forfeit: false, ...(say ? { said: true } : {}) }]);
     setScores((s) => {
       const next = { ...s };
       m.authors.forEach((pid, i) => (next[pid] = (next[pid] ?? 0) + points[i]));
       return next;
     });
-    setPhase({ k: "show", m: mi, step: "result", at: Date.now() });
+    setPhase({ ...phase, step: "result", at: Date.now() });
     haptic(12);
   };
 
@@ -373,11 +403,13 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (phase.k === "end") return { ...base, phase: "end", phaseAt: phase.at, winners: phase.winners, last: phase.last, best: bestLines(log), titles: titlesOf(log, ids, base.scores) };
     const m = matches[phase.m];
     const shown = phase.step === "result";
+    // (开口说: it's their name that is up there, or the line the die gave them)
+    const out = phase.turn !== undefined;
     return {
       ...base,
       phase: phase.step,
       phaseAt: phase.at,
-      endsAt: phase.step === "present" ? phase.at + presentBeats(m.prompt, m.order.map((i) => m.answers[i]), final).end : 0,
+      endsAt: phase.step === "present" && !out ? phase.at + presentBeats(m.prompt, m.order.map((i) => m.answers[i]), final).end : 0,
       match: {
         k: phase.m,
         n: phase.m + 1,
@@ -385,8 +417,8 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         final,
         prompt: m.prompt,
         answers: m.order.map((ai) => ({
-          text: m.answers[ai],
-          by: shown ? m.authors[ai] : null,
+          text: m.answers[ai] || (out ? (name[m.authors[ai]] ?? "") : ""),
+          by: shown || out ? m.authors[ai] : null,
           votes: shown ? m.counts[ai] : null,
           voters: null,
           points: shown ? m.points[ai] : null,
@@ -400,14 +432,15 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         voters: 0,
         sweep: shown && m.sweep !== null ? m.order.indexOf(m.sweep) : null,
         forfeit: false,
+        ...(out ? { turn: phase.step === "present" ? phase.turn : m.order.length } : {}),
       },
     };
-  }, [phase, matches, round, rounds, final, scores, before, writers, audience, log]);
+  }, [phase, matches, round, rounds, final, scores, before, writers, audience, log, name]);
 
   const writer = phase.k === "pass" || phase.k === "write" ? order[phase.i] : null;
   const counted = tally.reduce((a, b) => a + b, 0);
 
-  const rules = <Rules custom={custom} zh={zh} rounds={rounds} />;
+  const rules = <Rules custom={custom} zh={zh} rounds={rounds} say={playing ? say : choices.say} />;
 
   const actions =
     phase.k === "setup" ? (
@@ -419,13 +452,23 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     ) : phase.k === "ready" ? (
       <Go onClick={() => openShow(0)}>{zh ? "开演" : "Start the show"}</Go>
     ) : phase.k === "show" && matches[phase.m] ? (
-      phase.step === "present" ? (
+      phase.step === "present" && phase.turn !== undefined ? (
+        <>
+          {!matches[phase.m].safety[matches[phase.m].order[phase.turn]] && (
+            <button type="button" className="pn-go is-keep is-die" onClick={throwLine}>
+              <img src={prop("die-5")} alt="" width={30} height={30} draggable={false} />
+              <span>{zh ? "想不出来" : "Stuck?"}</span>
+            </button>
+          )}
+          <Go onClick={said}>{phase.turn + 1 < matches[phase.m].order.length ? (zh ? "说完了，下一个" : "Next up!") : zh ? "说完了，举手" : "Hands up!"}</Go>
+        </>
+      ) : phase.step === "present" ? (
         <Go quiet onClick={() => setPhase({ ...phase, step: "vote", at: Date.now() })}>
           {zh ? "直接投票" : "Skip to the vote"}
         </Go>
       ) : phase.step === "vote" ? (
         <Go quiet={!counted} onClick={reveal}>
-          {counted ? (zh ? "揭晓是谁写的" : "Reveal who wrote it") : final ? (zh ? "没人举手" : "No hands at all") : zh ? "没人举手，跳过" : "No hands, move on"}
+          {counted ? (say ? (zh ? "看谁赢了" : "See who won") : zh ? "揭晓是谁写的" : "Reveal who wrote it") : final ? (zh ? "没人举手" : "No hands at all") : zh ? "没人举手，跳过" : "No hands, move on"}
         </Go>
       ) : (
         <Go onClick={afterResult}>{phase.m + 1 < matches.length ? (zh ? "下一题" : "Next prompt") : final ? (zh ? "颁奖" : "The prizes") : zh ? "看分数" : "See the scores"}</Go>
@@ -450,7 +493,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // show clocks restart from the beginning of their step, with the answers and votes intact.
   const keptPhase: Phase = phase.k === "write" ? { k: "pass", i: phase.i } : "at" in phase ? { ...phase, at: 0 } : phase;
   useKeepProgress<Kept>(
-    { round, rounds, order, matches, phase: keptPhase, scores, before, tally, drafts, ideas: ideas.keep(), about: about.current, log, pending, advancing, writers: writers.map((p) => p.id), written },
+    { round, rounds, order, matches, phase: keptPhase, scores, before, tally, drafts, ideas: ideas.keep(), about: about.current, log, pending, advancing, writers: writers.map((p) => p.id), written, say },
     phase.k !== "setup" && phase.k !== "end",
   );
 
@@ -469,9 +512,18 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setup={
         phase.k === "setup"
           ? {
-              says: [wanted === 2 ? (zh ? "两轮" : "2 rounds") : zh ? "三轮" : "3 rounds", packNames.length ? packNames.map((t) => (zh ? t.zh : t.en)).join(zh ? "、" : ", ") : zh ? "什么题都有" : "Any prompts", choices.voice && canSpeak() && (zh ? "主持人念题" : "Read aloud")],
+              says: [choices.say && (zh ? "开口说" : "Say it"), wanted === 2 ? (zh ? "两轮" : "2 rounds") : zh ? "三轮" : "3 rounds", packNames.length ? packNames.map((t) => (zh ? t.zh : t.en)).join(zh ? "、" : ", ") : zh ? "什么题都有" : "Any prompts", choices.voice && canSpeak() && (zh ? "主持人念题" : "Read aloud")],
               children: (
                 <>
+                  <Ways<"write" | "say">
+                    label={zh ? "怎么答" : "How you answer"}
+                    value={choices.say ? "say" : "write"}
+                    options={[
+                      { value: "write", label: zh ? "偷偷写" : "Write in secret", note: zh ? "手机传一圈，写完再开演，不说是谁写的" : "Pass the phone round, then the show. Nobody says whose is whose" },
+                      { value: "say", label: zh ? "开口说" : "Say it out loud", note: zh ? "不用打字，两个人当场各说一句" : "No typing. Two people each say theirs on the spot" },
+                    ]}
+                    onPick={(way) => choose({ say: way === "say" })}
+                  />
                   <Several<Pack>
                     label={zh ? "题目" : "Prompts"}
                     note={zh ? "不选就是什么都有。" : "Pick none for a bit of everything."}
@@ -502,7 +554,13 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           <GameToy id="punchline">
             {zh ? "同一道题，看谁的回答更好笑" : "Same prompt. Whose answer is funnier?"}
             <small>
-              {zh ? "手机传一圈，偷偷写。写完开演，举手投票" : "Pass the phone and write in secret. Then the show starts, and you vote with your hands"}
+              {choices.say
+                ? zh
+                  ? "不用打字：两个人当场各说一句，别人举手投票"
+                  : "No typing: two people each say theirs on the spot, and everyone else votes with their hands"
+                : zh
+                  ? "手机传一圈，偷偷写。写完开演，举手投票"
+                  : "Pass the phone and write in secret. Then the show starts, and you vote with your hands"}
               {audience.length > 0 && (zh ? `。${audience.map((p) => p.name).join("、")} 这局当观众，下一局先写` : `. ${audience.map((p) => p.name).join(", ")} watch this one and write first next game`)}
             </small>
           </GameToy>
@@ -541,7 +599,10 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
                   </ul>
                 </Front>
               )}
-              {phase.k === "ready" && (
+              {phase.k === "ready" && say && (
+                <Front key={round} title={`round-${final ? 3 : Math.min(2, round)}-${lang}`} note={final ? (zh ? "同一道题，每人说一句，最后一起举手" : "One prompt. Everybody says theirs, then the hands go up") : zh ? "两个人各说一句，别人举手" : "Two people each say theirs. Everyone else raises a hand"} />
+              )}
+              {phase.k === "ready" && !say && (
                 <>
                   <img className="pn-front-host" src={art("mascot", "cheer")} alt="" draggable={false} />
                   <strong className="pn-front-name">{zh ? "都写好了！" : "All in!"}</strong>
@@ -571,7 +632,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 }
 
 /** What stands in front of the shut curtain: whose turn it is to take the phone. */
-function Front({ name, title, note, children }: { name: string; title: string | null; note: string; children: React.ReactNode }) {
+function Front({ name, title, note, children }: { /** nobody in particular: the round's name stands there on its own */ name?: string; title: string | null; note: string; children?: React.ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   useEffect(() => {
@@ -579,22 +640,27 @@ function Front({ name, title, note, children }: { name: string; title: string | 
   }, [title]);
   return (
     <>
-      {title && <img className="pn-front-round" src={pic(title)} alt="" draggable={false} />}
-      <span className="pn-front-face">
-        <NameFace name={name} size={title ? 92 : 124} />
-      </span>
-      <p className="pn-front-lead">{zh ? "手机交给" : "Pass the phone to"}</p>
-      <strong className="pn-front-name" lang={/[\u4e00-\u9fff]/.test(name) ? "zh-CN" : "en"}>
-        {name}
-      </strong>
+      {title && <img className={`pn-front-round ${name ? "" : "is-alone"}`} src={pic(title)} alt="" draggable={false} />}
+      {name && (
+        <>
+          <span className="pn-front-face">
+            <NameFace name={name} size={title ? 92 : 124} />
+          </span>
+          <p className="pn-front-lead">{zh ? "手机交给" : "Pass the phone to"}</p>
+          <strong className="pn-front-name" lang={/[\u4e00-\u9fff]/.test(name) ? "zh-CN" : "en"}>
+            {name}
+          </strong>
+        </>
+      )}
       <p className="pn-front-note">{note}</p>
       {children}
     </>
   );
 }
 
-function Rules({ custom, zh, rounds }: { custom: boolean; zh: boolean; rounds: number }) {
+function Rules({ custom, zh, rounds, say }: { custom: boolean; zh: boolean; rounds: number; say: boolean }) {
   const two = rounds === 3;
+  if (say) return <SayRules custom={custom} zh={zh} two={two} />;
   if (zh)
     return (
       <>
@@ -617,6 +683,29 @@ function Rules({ custom, zh, rounds }: { custom: boolean; zh: boolean; rounds: n
       </p>
       <p>The last round: everyone answers the same prompt and raises a hand for three favorites, 4,000 points split by votes. {custom ? "The lowest total takes the penalty." : "The lowest total drinks a full glass."}</p>
       <p>Stuck? Throw the die for three stock answers. They score half.</p>
+    </>
+  );
+}
+
+function SayRules({ custom, zh, two }: { custom: boolean; zh: boolean; two: boolean }) {
+  if (zh)
+    return (
+      <>
+        <p>手机放中间，不用打字。每道题上来两个人，轮到谁，谁当场说一句，说完点「说完了」。别人举手投票，点一下名字就是多一只手，也可以直接拖中间的线。每人每轮上两次台。</p>
+        <p>每题 1000 分，按票数分，赢的多 100。拿走所有票就是神回复，再加 250。{two && "第二轮分数翻倍。"}{custom ? "票少的受罚。" : "票少的喝一口，一票都没有的喝两口。"}</p>
+        <p>最后一轮：同一道题，每人说一句，然后每人举手选三个，按票数分 4000 分。{custom ? "总分最低的受罚。" : "总分最低的喝一杯。"}</p>
+        <p>十五秒还想不出来，就点骰子，念它给的那句，分数减半。</p>
+      </>
+    );
+  return (
+    <>
+      <p>Put the phone in the middle. No typing. Two people are up for each prompt: whoever's turn it is says theirs out loud, then taps Done. Everyone else votes by show of hands: tap a name for every hand, or pull the line between the two. You're up twice a round.</p>
+      <p>
+        Each prompt splits 1,000 points by votes, plus 100 for the winner. Take every vote for a Punchline: 250 more. {two && "Round two counts double. "}
+        {custom ? "Fewer votes takes the penalty." : "Fewer votes drinks a sip, two if there were none at all."}
+      </p>
+      <p>The last round: one prompt, everybody says theirs, then you each raise a hand for three favorites, 4,000 points split by votes. {custom ? "The lowest total takes the penalty." : "The lowest total drinks a full glass."}</p>
+      <p>Nothing after fifteen seconds? Tap the die and read out the line it gives you. It scores half.</p>
     </>
   );
 }

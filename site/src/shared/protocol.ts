@@ -500,6 +500,8 @@ export type PunchMatch = {
   sweep: number | null;
   /** one writer left it blank: the other took it without a vote */
   forfeit: boolean;
+  /** 开口说, on one phone: nobody writes, they say it. How many have had the stage before the one on it now (all of them from the vote on); an answer's text is then whose it is, or the stock line they read out */
+  turn?: number;
 };
 export type PunchView = {
   id: "punchline";
