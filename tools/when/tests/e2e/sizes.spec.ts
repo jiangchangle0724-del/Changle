@@ -1,144 +1,153 @@
-import { expect, test, type Page } from "@playwright/test";
-import { WECHAT, cell, closePhones, join, make, phone, saved } from "./helpers";
+// Every screen at the sizes people really have, in both languages, with the browser's text as it is
+// and half as large again: nothing wider than the phone, every button a thumb's size, no word
+// running out of its column. And WeChat's old browser, which won't let a page copy.
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { WECHAT, act, ahead, closePhones, closeSheet, done, edit, fits, on, open, plan, sheet, slot, thumbs, type Plan } from "./helpers";
 
-let gathering: string;
-
-test.beforeAll(async ({ browser }) => {
-  const host = await phone(browser);
-  const { url } = await make(host, "周末火锅和桌游，顺便看个电影 Hot pot and board games");
-  const guests = await Promise.all(Array.from({ length: 8 }, () => phone(browser)));
-  await Promise.all(guests.map((page, i) => join(page, url, `老朋友${i + 1} Long Name`)));
-  await Promise.all(guests.map(saved));
-  await Promise.all(guests.map(async (page, i) => {
-    await cell(page, i).click();
-    await cell(page, 8).click();
-    await saved(page);
-  }));
-  gathering = url;
+test.afterEach(async ({ browser }) => {
   await closePhones(browser);
 });
+const days = ahead(7);
+const NAMES = Array.from({ length: 8 }, (_, i) => `老朋友${i + 1} Long Name`);
+const TITLE = "周末火锅和桌游，顺便看个电影 Hot pot and board games";
+const everyone = Object.fromEntries(NAMES.map((name, i) => [name, on(days, `eve:1 noon:${i % 7} afternoon?:${(i + 3) % 7}`)]));
 
-test.afterEach(async ({ browser }) => { await closePhones(browser); });
-
-async function fits(page: Page) {
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-}
-
-async function buttonsFit(page: Page) {
-  const short = await page.locator("button, a.btn").evaluateAll((buttons) => buttons
-    .filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().height < 44)
-    .map((el) => ({ text: el.textContent, height: el.getBoundingClientRect().height })));
-  expect(short).toEqual([]);
-}
-
-for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
-  for (const lang of ["zh", "en"]) {
-    for (const largeText of [false, true]) {
-      test(`${viewport.width} × ${viewport.height}, ${lang}, ${largeText ? "150%" : "normal"} text: home and eight answers fit`, async ({ browser }) => {
-        const page = await phone(browser, { viewport });
-        const enlarge = async () => {
-          if (!largeText) return;
-          await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; });
-          await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("24px");
-        };
-        await page.goto("/when/");
-        await expect(page.locator(".hero h1")).toBeVisible();
-        if (lang === "en") await page.click(".bar-lang");
-        await enlarge();
-        await fits(page);
-        await buttonsFit(page);
-        await page.goto(gathering);
-        await expect(page.locator(".meta")).toContainText(lang === "zh" ? "8 个人填了" : "8 answered");
-        await enlarge();
-        await fits(page);
-        await buttonsFit(page);
-        await page.click(".seg button:nth-child(2)");
-        await expect(cell(page, 8).locator("b")).toHaveText("8");
-        await expect(page.locator(".best li")).toHaveCount(3);
-        await fits(page);
-        await buttonsFit(page);
-      });
-    }
-  }
-}
-
-for (const manual of [false, true]) {
-  test(`WeChat without navigator.clipboard: ${manual ? "manual field contains the whole link" : "copy reports success or offers the whole link"}`, async ({ browser }) => {
-    const page = await phone(browser, { userAgent: WECHAT });
-    await page.addInitScript((forceManual) => {
-      Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-      if (forceManual) document.execCommand = () => false;
-    }, manual);
-    await page.goto(gathering);
-    expect(await page.evaluate(() => navigator.clipboard)).toBeUndefined();
-    const copy = page.locator(".event-head .copy");
-    await copy.locator(".btn").click();
-    await expect.poll(async () => {
-      if (!manual && (await copy.locator(".btn").innerText()).includes("复制好了")) return true;
-      const field = copy.locator(".copy-manual input");
-      return await field.isVisible() && await field.inputValue() === gathering;
-    }).toBe(true);
-    if (await copy.locator(".copy-manual").isVisible()) {
-      await expect(copy.locator(".copy-manual input")).toHaveValue(gathering);
-      await expect(copy.locator(".copy-manual input")).toHaveAttribute("readonly", "");
-    }
-  });
-}
-
-/** The names over the columns stay inside their columns, and no time in the best three runs under its button. */
+/** The words over the columns and beside the rows stay inside them, and so do the names on the chips. */
 async function uncrowded(page: Page) {
   const crowded = await page.evaluate(() => {
     const out: string[] = [];
-    const box = (el: Element) => {
+    for (const words of document.querySelectorAll<HTMLElement>(".grid-day-in > *, .grid-part-in > *, .cell-n, .brush, .btn, .chip, .tile, h1, h2")) {
+      // (not what's only for a screen reader, nor a title that ends in "…" when it has to)
+      if (words.closest("[aria-hidden=true]") || words.offsetWidth < 2 || words.classList.contains("grid-dot") || getComputedStyle(words).textOverflow === "ellipsis") continue;
       const range = document.createRange();
-      range.selectNodeContents(el);
-      return range.getBoundingClientRect();
-    };
-    for (const head of document.querySelectorAll(".grid-heads > span")) {
-      const column = head.getBoundingClientRect();
-      for (const words of head.children) {
-        if (getComputedStyle(words).display === "none") continue;
-        const width = box(words).width;
-        if (width > column.width + 1) out.push(`${words.textContent}: ${Math.round(width)} > ${Math.round(column.width)}`);
-      }
+      range.selectNodeContents(words);
+      const [is, room] = [range.getBoundingClientRect(), (words.closest(".grid-day, .grid-part, .cell") ?? words).getBoundingClientRect()];
+      if (is.width > room.width + 1.5) out.push(`${words.className || words.tagName} "${words.textContent}": ${Math.round(is.width)} > ${Math.round(room.width)}`);
     }
-    for (const li of document.querySelectorAll(".best li")) {
-      const button = li.querySelector(".btn")?.getBoundingClientRect();
-      const words = box(li.querySelector(".best-what")!);
-      if (button && words.right > button.left && words.left < button.right && words.bottom > button.top && words.top < button.bottom) out.push(`${li.textContent} runs under its button`);
+    // what's written on the ticket stays on it, the huge date too
+    for (const words of document.querySelectorAll<HTMLElement>(".ticket-card h1, .ticket-num, .ticket-side > *, .ticket-hours, .ticket-who > span, .starts-q")) {
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      const [is, card] = [range.getBoundingClientRect(), words.closest(".ticket-card")!.getBoundingClientRect()];
+      if (is.width > 2 && (is.left < card.left - 0.5 || is.right > card.right + 0.5)) out.push(`${words.className || words.tagName} "${words.textContent}" leaves the ticket: ${Math.round(is.left - card.left)}, ${Math.round(card.right - is.right)}`);
     }
     return out;
   });
   expect(crowded).toEqual([]);
 }
+const look = async (page: Page) => {
+  await fits(page);
+  await thumbs(page);
+  await uncrowded(page);
+};
+/** A phone whose browser shows text this much larger, set before the page opens, as a browser does. */
+const phoneOf = async (browser: Browser, p: Plan, who: string | undefined, options: { viewport: { width: number; height: number }; locale: string }, text: string) => {
+  const page = await open(browser, p, who, options);
+  if (text === "100%") return page;
+  await page.addInitScript((size) => {
+    const set = () => document.documentElement && ((document.documentElement.style.fontSize = size), true);
+    if (!set()) new MutationObserver((_, seen) => set() && seen.disconnect()).observe(document, { childList: true });
+  }, text);
+  await page.reload();
+  await expect(page.locator(".fill, .everyone, .ticket").first()).toBeVisible();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("24px");
+  return page;
+};
 
-// Larger text on a phone (2026-11-20): over five narrow columns the English names give way to short
-// ones (AM, Noon, PM), and in the best three the button goes under the time.
-for (const width of [320, 390]) {
-  test(`${width} wide, the host's page: the column names and the best three aren't crowded, with normal and 150% text`, async ({ browser }) => {
-    const host = await phone(browser, { viewport: { width, height: 700 } });
-    const { url } = await make(host, "周末火锅和桌游 Hot pot and board games");
-    await join(host, url, "Steve Long Name");
-    for (const n of [3, 8, 12]) await cell(host, n).click();
-    await saved(host);
-    for (const large of [false, true]) {
-      await host.evaluate(
-        (size) => {
-          document.documentElement.style.fontSize = size;
-        },
-        large ? "150%" : "100%",
-      );
-      for (const lang of ["zh", "en"]) {
-        if (lang === "en") await host.click(".bar-lang");
-        await expect(host.locator(".grid-heads > span").nth(2)).toContainText(lang === "zh" ? "早上" : large ? "AM" : "Morning");
-        await uncrowded(host);
-        await host.click(".seg button:nth-child(2)");
-        await expect(host.locator(".best li .btn")).toHaveCount(3);
-        await uncrowded(host);
-        await buttonsFit(host);
-        await host.click(".seg button:nth-child(1)");
-        if (lang === "en") await host.click(".bar-lang");
-      }
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 390, height: 664 },
+  { width: 430, height: 932 },
+])
+  for (const locale of ["zh-CN", "en-CA"])
+    for (const text of ["100%", "150%"])
+      test(`${viewport.width} × ${viewport.height}, ${locale.slice(0, 2)}, text at ${text}: every screen fits`, async ({ browser, request }) => {
+        test.slow();
+        const zh = locale === "zh-CN";
+        const p = await plan(request, TITLE, { days, people: everyone, host: NAMES[0], invited: [...NAMES, "还没来的朋友 Someone Else"] });
+        // someone new, filling in, and saying who they are
+        const guest = await phoneOf(browser, p, undefined, { viewport, locale }, text);
+        await look(guest);
+        await slot(guest, days[1], "eve").click();
+        await expect(guest.locator(".foot-link")).toBeVisible();
+        await look(guest);
+        await guest.locator(".foot-link").click();
+        await look(guest);
+        await closeSheet(guest);
+        await done(guest).click();
+        await expect(sheet(guest)).toBeVisible();
+        await look(guest);
+        await guest.context().close();
+        // the host: everyone's table and times, the tools, passing it on, a time, the ticket
+        const host = await phoneOf(browser, p, "host", { viewport, locale }, text);
+        await look(host);
+        await edit(host);
+        await look(host);
+        await done(host).click();
+        for (const open of [
+          () => host.getByRole("button", { name: zh ? "管理" : "Manage", exact: true }).click(),
+          () => host.getByRole("button", { name: zh ? "发给朋友" : "Send to friends" }).last().click(),
+          () => host.locator(".person").nth(2).click(),
+          () => host.locator(".grid-all .cell[data-best]").click(),
+        ]) {
+          await open();
+          await expect(sheet(host)).toBeVisible();
+          await look(host);
+          await closeSheet(host);
+        }
+        await act(request, p, { do: "settle", slot: `${days[1]}:eve`, from: 1170, to: 1350 });
+        await expect(host.locator(".ticket")).toBeVisible();
+        await look(host);
+        // a friend who opens it only now, with a start time being asked about: the one thing to do is in sight
+        await act(request, p, { do: "starts", times: [1170, 1200, 1230, 1260] });
+        const late = await phoneOf(browser, p, undefined, { viewport, locale }, text);
+        await expect(late.locator(".starts-times button")).toHaveCount(4);
+        await expect(late.locator(".set-foot .btn")).toBeInViewport({ ratio: 1 });
+        await look(late);
+        await late.locator(".set-foot .btn").click();
+        await sheet(late).locator(".who").first().click();
+        await expect(sheet(late)).toHaveCount(0);
+        await late.locator(".ticket-who").click();
+        await expect(sheet(late).locator(".slot-mine")).toBeVisible();
+        await look(late);
+      });
+
+for (const locale of ["zh-CN", "en-CA"])
+  test(`the home page fits every size, ${locale.slice(0, 2)}`, async ({ browser }) => {
+    for (const viewport of [
+      { width: 320, height: 568 },
+      { width: 375, height: 553 },
+      { width: 430, height: 932 },
+      { width: 768, height: 1024 },
+      { width: 1280, height: 720 },
+    ]) {
+      const page = await (await browser.newContext({ viewport, locale })).newPage();
+      await page.goto("/when/");
+      await expect(page.locator(".wheel")).toBeVisible();
+      await look(page);
+      // the button that makes it is in sight without scrolling
+      await expect(page.locator(".home-go .btn")).toBeInViewport({ ratio: 1 });
+      await page.context().close();
     }
   });
-}
+
+for (const manual of [false, true])
+  test(`WeChat without a clipboard: ${manual ? "a field holds the words and the link, to press and copy" : "the old way of copying works, or the field is there"}`, async ({ browser, request }) => {
+    const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:1"), 阿May: on(days, "eve:1") }, host: "Steve" });
+    const page = await open(browser, p, "host", { userAgent: WECHAT });
+    await page.addInitScript((forceManual) => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+      if (forceManual) document.execCommand = () => false;
+    }, manual);
+    await page.reload();
+    await page.getByRole("button", { name: "发给朋友" }).last().click();
+    await sheet(page).getByRole("button", { name: "复制，发到群里" }).click();
+    const field = sheet(page).locator(".copy-manual textarea");
+    const copied = sheet(page).getByRole("button", { name: "好了，去群里粘贴" });
+    if (manual) await expect(field).toBeVisible();
+    else await expect(field.or(copied)).toBeVisible();
+    if (await field.isVisible()) {
+      await expect(field).toHaveValue(new RegExp(`^「周末火锅」\\n[\\s\\S]+/when/${p.code}\\?from=friend$`));
+      await expect(field).toHaveAttribute("readonly", "");
+    }
+  });

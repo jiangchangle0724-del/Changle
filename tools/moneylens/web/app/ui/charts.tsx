@@ -18,15 +18,17 @@ export { categoryClass };
 /**
  * Where a month's money went, most first: each category's key, its name, its amount and share, and a thin bar under
  * them as long as its part beside the largest. Past `most` of them the rest are one row that leads to all of them
- * (`rest`), or are left out. A category whose refunds outweigh what went out is left to the overview.
+ * (`rest`), or are left out. A category whose refunds outweigh what went out is left to the overview, which shows `all`
+ * of them: its amount, with no share and no bar. `at`: the one brought forward in the picture over the list (the
+ * overview's ring), which pointing at a line, or reaching it with the keys, changes.
  */
-export function Spend({ rows, total, currency, categoryText, most = 6, open, rest }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; most?: number; open?: (category: string | null) => void; rest?: () => void }) {
+export function Spend({ rows, total, currency, categoryText, most = 6, open, rest, all, at, onAt }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; most?: number; open?: (category: string | null) => void; rest?: () => void; all?: boolean; at?: string | null; onAt?: (key: string | null) => void }) {
   const goHint = useId();
   const list = useRef<HTMLUListElement>(null);
-  const out = rows.filter((r) => r.amount > 0);
+  const out = all ? rows : rows.filter((r) => r.amount > 0);
   // (one more than there is room for is shown rather than counted)
   const shown = out.slice(0, rest && out.length === most + 1 ? out.length : most), others = rest ? out.slice(shown.length) : [];
-  const top = shown[0]?.amount ?? 0;
+  const top = Math.max(0, ...shown.map((r) => r.amount));
   useFlip(list, shown.map((r) => r.category).join());
   if (shown.length === 0) return <p class="hint">{rows.some((r) => r.amount < 0) ? t("chartRefunds") : t("overviewNoShares")}</p>;
   const share = (amount: number): string => {
@@ -39,19 +41,22 @@ export function Spend({ rows, total, currency, categoryText, most = 6, open, res
       const words = <>
         <Swatch category={r.category} />
         <span class="spend-name">{categoryText(r.category)}</span>
-        <span class="spend-amount">{amountText(r.amount, currency)}<small> · {share(r.amount)}</small></span>
-        <svg class="spend-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <span class="spend-amount">{amountText(r.amount, currency)}{r.amount > 0 && <small> · {share(r.amount)}</small>}</span>
+        {r.amount > 0 && <svg class="spend-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <rect class="spend-track" x={0} y={0} width={100} height={4} />
-          <rect class={`spend-fill ${categoryClass(r.category)}`} x={0} y={0} width={top ? Math.max(1.5, r.amount / top * 100) : 0} height={4} />
-        </svg>
+          <rect class={`spend-fill ${categoryClass(r.category)}`} x={0} y={0} width={Math.max(1.5, r.amount / top * 100)} height={4} />
+        </svg>}
         {open && <Chevron />}
       </>;
-      return <li class="spend-item" key={r.category ?? "unsorted"} data-key={r.category ?? "unsorted"}>
-        {open ? <button type="button" class="share-pick spend-row spend-pick" aria-describedby={goHint} onClick={() => open(r.category)}>{words}</button> : <div class="spend-row">{words}</div>}
+      const key = r.category ?? "", flat = r.amount > 0 ? "" : " spend-flat";
+      return <li class={at === key ? "spend-item is-at" : "spend-item"} key={r.category ?? "unsorted"} data-key={r.category ?? "unsorted"}
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") onAt?.(key); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") onAt?.(null); }}>
+        {open ? <button type="button" class={`share-pick spend-row spend-pick${flat}`} aria-describedby={goHint} onClick={() => open(r.category)}
+          onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) onAt?.(key); }} onBlur={() => onAt?.(null)}>{words}</button> : <div class={`spend-row${flat}`}>{words}</div>}
       </li>;
     })}
     {others.length > 0 && <li class="spend-item" key="rest" data-key="rest">
-      <button type="button" class="share-pick spend-row spend-pick spend-rest" onClick={rest}>
+      <button type="button" class="share-pick spend-row spend-pick spend-flat spend-rest" onClick={rest}>
         <Sign d={signOf("other")} />
         <span class="spend-name">{t("spendRest", { n: others.length })}</span>
         <span class="spend-amount">{amountText(others.reduce((sum, r) => sum + r.amount, 0), currency)}</span>

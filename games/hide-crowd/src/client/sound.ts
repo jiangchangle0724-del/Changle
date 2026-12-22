@@ -8,6 +8,7 @@
 // first tap unlocks it. The menu's two switches turn the sounds off (hc.sound) and the music
 // (hc.music), and the game plays the same without.
 import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, SPOT_MS, type ArenaId } from "../engine";
+import { art } from "./base";
 import { FIREWORK_RISE_MS, FIREWORK_SHOTS } from "./fireworks";
 
 let ctx: AudioContext | null = null;
@@ -15,7 +16,10 @@ let master: GainNode | null = null;
 let musicBus: GainNode | null = null;
 let on = readFlag("hc.sound");
 let music = readFlag("hc.music");
+/** how loud everything is, the music under it, and the announcer over it (his lines are recorded near full level) */
+const MASTER_LEVEL = 1.4;
 const MUSIC_LEVEL = 0.16;
+const VOICE_LEVEL = 0.66;
 
 function readFlag(key: string): boolean {
   try {
@@ -59,7 +63,7 @@ export function watchAudible(watcher: (heard: boolean) => void): () => void {
 export function setSound(value: boolean): void {
   on = value;
   keepFlag("hc.sound", value);
-  if (master && ctx) master.gain.setTargetAtTime(value ? 0.9 : 0, ctx.currentTime, 0.03);
+  if (master && ctx) master.gain.setTargetAtTime(value ? MASTER_LEVEL : 0, ctx.currentTime, 0.03);
   if (value) unlockAudio();
   tellAudible();
 }
@@ -84,8 +88,15 @@ export function unlockAudio(): void {
     ctx = new AC();
     ctx.addEventListener("statechange", tellAudible);
     master = ctx.createGain();
-    master.gain.value = on ? 0.9 : 0;
-    master.connect(ctx.destination);
+    master.gain.value = on ? MASTER_LEVEL : 0;
+    // (a limiter last: several big sounds at once stay loud and clean instead of crackling)
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -9;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.16;
+    master.connect(limiter).connect(ctx.destination);
     musicBus = ctx.createGain();
     musicBus.gain.value = music ? MUSIC_LEVEL : 0;
     musicBus.connect(master);
@@ -96,7 +107,7 @@ export function unlockAudio(): void {
     blip.start(0);
     tellAudible();
     // (the announcer's lines, asked for before the sound could play: they load now)
-    if (voiceBase !== null) loadVoices(voiceBase);
+    if (voicesAsked) loadVoices();
   } catch {
     ctx = null;
   }
@@ -170,22 +181,22 @@ const VOICE_RETRY_MS = 4_000;
 let speaking: AudioBufferSourceNode | null = null;
 
 /** where the lines are, once anyone has asked for them (they load as soon as the sound is unlocked) */
-let voiceBase: string | null = null;
+let voicesAsked = false;
 
 /**
  * Fetch the lines not here yet (asked when a room opens, so they are there before the first tag, and
  * again with every call: a line whose fetch failed, on a train or a weak Wi-Fi, comes the next time
  * instead of never). Before the sound is unlocked nothing can be decoded: they load at the first touch.
  */
-export function loadVoices(base: string): void {
-  voiceBase = base;
+export function loadVoices(): void {
+  voicesAsked = true;
   if (!ctx || typeof fetch === "undefined" || voices.size === VOICE_LINES.length) return;
   if (Date.now() - voiceFailedAt < VOICE_RETRY_MS) return;
   const context = ctx;
   for (const line of VOICE_LINES) {
     if (voices.has(line) || voicesComing.has(line)) continue;
     voicesComing.add(line);
-    fetch(`${base}/art/voice/${line}.mp3`)
+    fetch(art(`voice/${line}.mp3`))
       .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status)))))
       .then((data) => context.decodeAudioData(data))
       .then((buffer) => void voices.set(line, buffer))
@@ -210,10 +221,11 @@ export function say(line: VoiceLine): boolean {
   const source = ctx!.createBufferSource();
   source.buffer = buffer;
   const level = ctx!.createGain();
-  level.gain.value = 1;
+  level.gain.value = VOICE_LEVEL;
   source.connect(level);
   level.connect(master!);
   source.start(t);
+  duck(t, buffer.duration * 0.8);
   speaking = source;
   source.onended = () => {
     if (speaking === source) speaking = null;
@@ -289,6 +301,33 @@ function sizzle(start: number, length: number, level: number): void {
   source.stop(start + length + 0.05);
 }
 
+/** A crowd's roar: noise through one of a shout's formants, swelling in, holding, and settling. */
+function roar(start: number, length: number, level: number, from: number, to: number, q: number): void {
+  const c = ctx!;
+  const source = c.createBufferSource();
+  source.buffer = noise();
+  source.loop = true;
+  const filter = c.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.Q.value = q;
+  // (up as the shout opens, then slowly down)
+  filter.frequency.setValueAtTime(from, start);
+  filter.frequency.linearRampToValueAtTime(to, start + length * 0.22);
+  filter.frequency.linearRampToValueAtTime(from * 1.05, start + length);
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(level, start + length * 0.14);
+  // (many throats: it never holds quite still)
+  for (let at = start + length * 0.18; at < start + length * 0.6; at += 0.11) gain.gain.linearRampToValueAtTime(level * (0.78 + Math.random() * 0.22), at);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  source.connect(filter).connect(gain).connect(master!);
+  source.start(start, Math.random() * 0.5);
+  source.stop(start + length + 0.05);
+}
+
+/** One pair of hands. */
+const clap = (start: number, level: number, out: AudioNode = master!) => hiss(start, 0.06, level, 1_350 + Math.random() * 900, 1_050, 1.1, out);
+
 /** The music dips under the big moments, and comes back. */
 function duck(start: number, length: number): void {
   if (!musicBus || !ctx || !music) return;
@@ -352,6 +391,14 @@ export const sfx = {
       voice("triangle", midi(note), midi(note), t + index * 0.22, 0.7, 0.13);
       voice("sine", midi(note + 12), midi(note + 12), t + index * 0.22, 0.4, 0.04);
     });
+  },
+  /** the lobby's warm-up: a 团子 drops into the crowd */
+  plop(): void {
+    const t = now();
+    if (t === null) return;
+    const pitch = vary();
+    voice("sine", 260 * pitch, 640 * pitch, t, 0.1, 0.32);
+    voice("sine", 900 * pitch, 520 * pitch, t + 0.09, 0.16, 0.16);
   },
   /** you hit a passer-by: a sheepish two-note slide */
   oops(): void {
@@ -702,6 +749,25 @@ export const sfx = {
     if (t === null) return;
     [523, 659, 784, 1_047].forEach((pitch, index) => voice("triangle", pitch, pitch, t + index * 0.11, index === 3 ? 0.5 : 0.16, 0.18));
     duck(t, 0.9);
+  },
+  /** the crowd rounds on the winner: a cheer that swells and settles, whoops over it, hands clapping (`loud`: 1 on the big screen) */
+  cheer(loud = 1): void {
+    const t = now();
+    if (t === null) return;
+    roar(t, 3.4, 0.36 * loud, 560, 830, 2.1);
+    roar(t + 0.04, 3.1, 0.24 * loud, 1_150, 1_640, 2.6);
+    roar(t + 0.08, 2.6, 0.09 * loud, 2_500, 2_900, 3);
+    for (let index = 0; index < 6; index++) {
+      // a whoop: up, and over
+      const at = t + 0.18 + index * 0.27 + Math.random() * 0.2;
+      const pitch = 330 + Math.random() * 300;
+      voice("triangle", pitch, pitch * 1.75, at, 0.2, 0.08 * loud, master!, 0.04);
+      voice("triangle", pitch * 1.75, pitch * 1.25, at + 0.17, 0.26, 0.07 * loud, master!, 0.03);
+    }
+    for (let index = 0; index < 44; index++) {
+      const along = index / 44;
+      clap(t + 0.3 + along * 3 + Math.random() * 0.06, (0.08 + Math.random() * 0.08) * (1 - along * 0.6) * loud);
+    }
   }
 };
 
@@ -747,6 +813,8 @@ const GROOVES: Record<ArenaId, Groove> = {
  * comes in on the next bar (overtime on the next beat).
  */
 export type MusicMood = "calm" | "tense" | "overtime";
+/** the winner's ring: the place's own notes as a dance tune, four to the floor with the crowd clapping, this many bars and then a last chord */
+const PARTY_BARS = 16;
 
 let loop: {
   timer: number;
@@ -759,6 +827,8 @@ let loop: {
   big: boolean;
   playing: MusicMood;
   playingBig: boolean;
+  /** the winner's ring (above), not the round's loop */
+  party: boolean;
 } | null = null;
 
 /** The loop's mood from the next bar (see MusicMood); nothing if no loop is playing. */
@@ -774,10 +844,41 @@ function crash(start: number, level: number, out: AudioNode): void {
   hiss(start, 0.25, level * 0.8, 5_000, 3_000, 0.9, out);
 }
 
-export function startMusic(arena: ArenaId): void {
-  if (loop?.arena === arena) return;
+/** One sixteenth of the ring's dance tune; false once it's over. */
+function partyStepSound(groove: Groove, tune: readonly number[], index: number, t: number, step: number, out: AudioNode): boolean {
+  const bar = Math.floor(index / 16);
+  const root = groove.bass[bar % groove.bass.length];
+  const chord = [groove.scale[0], groove.scale[2], groove.scale[4]].map((note) => note + (root - groove.bass[0]) - 12);
+  if (bar >= PARTY_BARS) {
+    // the last chord, and the crowd's last clap
+    for (const note of [root, ...chord, chord[0] + 12]) voice("triangle", midi(note), midi(note), t, 1.6, 0.34, out);
+    crash(t, 0.34, out);
+    for (let hand = 0; hand < 4; hand++) clap(t + hand * 0.011, 0.5, out);
+    return false;
+  }
+  const at = index % 16;
+  if (bar % 8 === 0 && at === 0) crash(t, 0.3, out);
+  if (at % 4 === 0) voice("sine", 150, 46, t, 0.17, 1.05, out);
+  // (the crowd's hands: a few of them, never quite together)
+  if (at % 8 === 4) for (let hand = 0; hand < 4; hand++) clap(t + hand * 0.011, 0.44, out);
+  if (at % 4 === 2) groove.block ? voice("sine", 1_050, 980, t, 0.05, 0.34, out) : hiss(t, 0.07, 0.22, 8_600, 7_200, 1.3, out);
+  // the bass bounces between the kicks, up and down an octave
+  if (at % 4 !== 0 && at % 2 === 0) voice("triangle", midi(root), midi(root), t, step * 1.8, 0.56, out);
+  if (at % 4 === 3) voice("triangle", midi(root + 12), midi(root + 12), t, step * 1.1, 0.34, out);
+  // chords on the off-beats, then the round's own tune, twice as quick
+  if (at === 3 || at === 6 || at === 11 || at === 14) for (const note of chord) voice("triangle", midi(note + 12), midi(note + 12), t, step * 1.4, 0.13, out);
+  const note = tune[(index % 32) >> 1];
+  if (bar >= 2 && at % 2 === 0 && note) voice(groove.lead, midi(note), midi(note), t, step * 2.2, groove.lead === "square" ? 0.1 : 0.24, out);
+  // a run of snares into every fourth bar
+  if (bar % 4 === 3 && at >= 12) hiss(t, 0.07, 0.17 + (at - 12) * 0.08, 2_300, 1_500, 0.8, out);
+  return true;
+}
+
+/** Start the place's loop (`party`: the winner's ring, once through). */
+export function startMusic(arena: ArenaId, party = false): void {
+  if (loop?.arena === arena && loop.party === party) return;
   stopMusic();
-  loop = { timer: 0, arena, step: 0, at: 0, seed: (Math.random() * 1e9) | 0, mood: "calm", big: false, playing: "calm", playingBig: false };
+  loop = { timer: 0, arena, step: 0, at: 0, seed: (Math.random() * 1e9) | 0, mood: "calm", big: false, playing: "calm", playingBig: false, party };
   const groove = GROOVES[arena];
   const pattern = Array.from({ length: 16 }, (_, index) => {
     // the same little tune for the whole round, made up once
@@ -790,6 +891,13 @@ export function startMusic(arena: ArenaId): void {
     if (!current || !ctx || !musicBus || !on || !music || ctx.state !== "running") return;
     if (current.at < ctx.currentTime) current.at = ctx.currentTime + 0.05;
     while (current.at < ctx.currentTime + 0.25) {
+      if (current.party) {
+        const sixteenth = 60 / (groove.bpm * 1.12) / 4;
+        if (!partyStepSound(groove, pattern, current.step, current.at, sixteenth, musicBus)) return stopMusic();
+        current.step++;
+        current.at += sixteenth;
+        continue;
+      }
       const step = current.step % 16;
       const bars = Math.floor(current.step / 16);
       const bar = bars % groove.bass.length;

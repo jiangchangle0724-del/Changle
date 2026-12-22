@@ -1368,12 +1368,23 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   await expect(buyer).toHaveURL(/\/tuan\/cart$/);
   await expect(buyer.locator(".me-cart")).toHaveCount(1);
   await expect(buyer.locator(".me-cart")).toContainText(name);
-  await expect(buyer.locator(".me-cart")).toContainText("五常大米 10kg × 1");
-  await expect(buyer.locator(".me-cart")).toContainText("$38.00");
+  // (each line with its picture, its price and how many, changed right there: T79)
+  const line = buyer.locator(".me-cart .cart-line", { hasText: "五常大米 10kg" });
+  await expect(line.locator(".step-n")).toHaveText("1");
+  await expect(line.locator(".cart-amount")).toHaveText("$38.00");
+  await line.getByRole("button", { name: "增加 五常大米 10kg" }).click();
+  await expect(line.locator(".cart-amount")).toHaveText("$76.00");
+  await line.getByRole("button", { name: "减少 五常大米 10kg" }).click();
+  await expect(line.locator(".cart-amount")).toHaveText("$38.00");
   await fits(buyer, "the carts");
   await buyer.locator(".me-cart").getByRole("link", { name: "去结算" }).click();
   await expect(buyer.locator(".bar-brand")).toHaveText("确认订单");
   await buyer.goto("/tuan/cart");
+  await buyer.locator(".me-cart").getByRole("button", { name: "清空" }).click();
+  await expect(buyer.getByText("购物车是空的。")).toBeVisible();
+  // emptied by mistake: back as it was; then emptied for good
+  await buyer.locator(".toast").getByRole("button", { name: "撤销" }).click();
+  await expect(line.locator(".step-n")).toHaveText("1");
   await buyer.locator(".me-cart").getByRole("button", { name: "清空" }).click();
   await expect(buyer.getByText("购物车是空的。")).toBeVisible();
   await expect(buyer.locator(".tabbar-badge")).toHaveCount(0);
@@ -1383,7 +1394,7 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   // (as its page remembers it once opened with its last four)
   await buyer.evaluate((mine) => localStorage.setItem("tuan.orders", JSON.stringify([mine])), { code, tail: "0101", offerId: id, title: "店里的商品", shop: name, at: Date.now() });
   await buyer.goto("/tuan/me");
-  await expect(buyer.locator(".me-order", { hasText: code })).toContainText("等商家确认");
+  await expect(buyer.locator(".mine-ticket", { hasText: code })).toContainText("等商家确认");
   // an order under way: a bell to be told of them all as they move (an iPhone, once the app is on its home screen)
   const orders = buyer.locator("section[aria-labelledby='me-orders']");
   await expect(orders.locator(".me-notify-line")).toHaveText("订单有变化时，手机锁着也通知你");
@@ -1393,10 +1404,10 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   await buyer.reload();
   // (none under way: no bell for the orders)
   await expect(orders.locator(".me-notify")).toHaveCount(0);
-  await expect(buyer.locator(".tabs .tab")).toHaveText(["全部 1", "进行中 0", "待评价 1"]);
-  await buyer.locator(".tabs").getByRole("button", { name: "待评价 1" }).click();
-  await expect(buyer.locator(".me-orders > li")).toHaveCount(1);
-  await expect(buyer.locator(".me-order", { hasText: code })).toContainText("待评价");
+  // in the list of the ones before, to review
+  await expect(buyer.locator(".mine-ticket")).toHaveCount(0);
+  await expect(buyer.locator(".me-past > li")).toHaveCount(1);
+  await expect(buyer.locator(".me-past .me-order", { hasText: code })).toContainText("待评价");
   await expect(buyer.locator(".kept-name")).toHaveText([name]);
   await fits(buyer, "我的");
   await buyer.getByRole("link", { name: "去评价" }).click();

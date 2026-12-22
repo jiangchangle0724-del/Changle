@@ -40,11 +40,8 @@ const at = (p: [number, number], a: number, len: number): [number, number] => {
 };
 const pts = (...p: [number, number][]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
-/** One pose as a stick pictogram (100 × 120, drawn in currentColor). */
-export function PosePic({ pose, className = "" }: { pose: number; className?: string }) {
-  const p = POSES[pose];
-  if (!p) return null;
-  const s = p.shape;
+/** A pose's joints on a 100 × 120 board: the head, the lines of the body, and a phone if it holds one. */
+function jointsOf(s: Shape) {
   const hip: [number, number] = [50, 70 + (s.drop ?? 0)];
   const up = 180 - (s.lean ?? 0);
   const neck = at(hip, up, 32);
@@ -62,16 +59,47 @@ export function PosePic({ pose, className = "" }: { pose: number; className?: st
   const ra = limb(shR, s.ra, 18, 17);
   const ll = limb(hipL, s.ll, 21, 21);
   const rl = limb(hipR, s.rl, 21, 21);
+  const lines: [number, number][][] = [
+    [hip, neck],
+    [la.end, la.mid, shL, shR, ra.mid, ra.end],
+    [hipL, ll.mid, ll.end],
+    [hipR, rl.mid, rl.end],
+  ];
+  return { head, lines, phone: s.phone ? ([ra.end[0] - 4, ra.end[1] - 12] as [number, number]) : null };
+}
+
+/** One pose as a stick pictogram (100 × 120, drawn in currentColor). */
+export function PosePic({ pose, className = "" }: { pose: number; className?: string }) {
+  const p = POSES[pose];
+  if (!p) return null;
+  const j = jointsOf(p.shape);
   return (
     <svg className={`pose-pic ${className}`} viewBox="0 0 100 120" aria-hidden="true">
       <g fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points={pts(hip, neck)} />
-        <polyline points={pts(la.end, la.mid, shL, shR, ra.mid, ra.end)} />
-        <polyline points={pts(hipL, ll.mid, ll.end)} />
-        <polyline points={pts(hipR, rl.mid, rl.end)} />
+        {j.lines.map((l, i) => (
+          <polyline key={i} points={pts(...l)} />
+        ))}
       </g>
-      <circle cx={head[0]} cy={head[1]} r="9" fill="currentColor" />
-      {s.phone && <rect x={ra.end[0] - 4} y={ra.end[1] - 12} width="8" height="13" rx="2" fill="currentColor" />}
+      <circle cx={j.head[0]} cy={j.head[1]} r="9" fill="currentColor" />
+      {j.phone && <rect x={j.phone[0]} y={j.phone[1]} width="8" height="13" rx="2" fill="currentColor" />}
     </svg>
   );
+}
+
+/** The same pictogram onto a canvas, in its current colours (the club's big screen, club/screen.ts). */
+export function poseLines(g: CanvasRenderingContext2D, pose: number) {
+  const p = POSES[pose];
+  if (!p) return;
+  const j = jointsOf(p.shape);
+  g.lineWidth = 8.5;
+  g.lineCap = g.lineJoin = "round";
+  for (const l of j.lines) {
+    g.beginPath();
+    l.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.stroke();
+  }
+  g.beginPath();
+  g.arc(j.head[0], j.head[1], 10, 0, Math.PI * 2);
+  g.fill();
+  if (j.phone) g.fillRect(j.phone[0], j.phone[1], 8, 13);
 }

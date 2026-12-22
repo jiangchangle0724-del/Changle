@@ -3,15 +3,17 @@ import { useEffect, useState } from "react";
 import type { Lang } from "../i18n";
 import { back } from "../router";
 import { Sheet } from "../components/Sheet";
+import { GameToy } from "./GameToy";
 import { GAME_BY_ID, type GameId } from "./registry";
 import "./GameLoading.css";
 
 /**
  * While a game's own file downloads (each game is one, the front door stays light): the game
  * screen's shape instead of a blank page. The top bar already has the game's name and a way back,
- * then tonight's people, the stage and the button at the bottom shimmer, and after two seconds a
- * line says the network is slow (UI plan: 加载). A small file of its own that App.tsx fetches beside
- * the front door, so it stays tiny: plain shapes, not the Skeleton component.
+ * the game's toy comes over from the home page's table to the middle of the stage, tonight's people
+ * and the button at the bottom shimmer, and after two seconds a line says the network is slow (UI
+ * plan: 加载). A small file of its own that App.tsx fetches beside the front door, so it stays tiny:
+ * plain shapes, not the Skeleton component.
  */
 export function GameLoading({ id, lang }: { id: GameId; lang: Lang }) {
   const slow = useSlow();
@@ -35,12 +37,15 @@ export function GameLoading({ id, lang }: { id: GameId; lang: Lang }) {
         <i />
         <i />
       </div>
-      <i className="game-loading-stage" aria-hidden="true" />
-      {slow && (
-        <p className="game-loading-slow" role="status">
-          {zh ? "网有点慢，马上就好" : "Slow connection, nearly there"}
-        </p>
-      )}
+      <div className="game-loading-stage">
+        <GameToy id={id} waiting>
+          {slow && (
+            <p className="game-loading-slow" role="status">
+              {zh ? "网有点慢，马上就好" : "Slow connection, nearly there"}
+            </p>
+          )}
+        </GameToy>
+      </div>
       <i className="game-loading-action" aria-hidden="true" />
     </div>
   );

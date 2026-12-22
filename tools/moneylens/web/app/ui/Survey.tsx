@@ -180,13 +180,13 @@ export function SurveyPrivacy({ask, signedOut, edit}: {ask: Ask; signedOut: () =
     <h2 class="sub" id="survey-privacy-title">{t("surveySaved")}</h2>
     {problem && <><Note tone="error">{t("surveyLoadFailed")}</Note><button class="btn btn-quiet" onClick={() => void load()}>{t("retry")}</button></>}
     {saved && <>{saved.day && <p class="hint">{t("surveyDay",{day:saved.day})}</p>}
-      <dl class="survey-answers">{QUESTIONS.filter(q => saved.answers[q] && (!Array.isArray(saved.answers[q]) || saved.answers[q]!.length)).map(q => <div key={q}>
+      {saved.day !== null && <dl class="survey-answers">{QUESTIONS.filter(q => saved.answers[q] && (!Array.isArray(saved.answers[q]) || saved.answers[q]!.length)).map(q => <div key={q}>
         <dt>{questionLabel(q)}</dt><dd>{(Array.isArray(saved.answers[q]) ? saved.answers[q] as string[] : [saved.answers[q] as string]).map(c => choiceLabel(q,c)).join(" · ")}</dd>
-      </div>)}</dl>
+      </div>)}</dl>}
       {saved.answers.other && <p class="feedback-words">{saved.answers.other}</p>}
-      {saved.day === null && <p>{t("surveyEmpty")}</p>}
+      {saved.day === null && <p class="hint">{t("surveyEmpty")}</p>}
       {saved.day !== null && <button class="btn btn-quiet" disabled={busy} onClick={() => void remove()}>{t(busy ? "working" : "surveyDelete")}</button>}
-      {edit && <button class="link-btn" onClick={edit}>{t("surveyEdit")}</button>}
+      {edit && <button class="btn btn-quiet" onClick={edit}>{t(saved.day === null ? "surveyAnswer" : "surveyEdit")}</button>}
     </>}
     {deleted && <Note tone="done">{t("surveyDeleted")}</Note>}
     {failed && <Note tone="error">{t("surveyDeleteFailed")}</Note>}
@@ -207,8 +207,19 @@ export function OwnerSurvey({survey}: {survey: SurveyTotals}) {
   </section>;
 }
 
+/** To the statistics, which are a little way down the page they are on (Privacy.tsx). */
+function toResearch(open: () => void): void {
+  open();
+  let tries = 0;
+  const look = setInterval(() => {
+    const at = document.getElementById("research");
+    if (at || ++tries > 60) clearInterval(look);
+    at?.scrollIntoView({ block: "start" });
+  }, 50);
+}
+
 function ResearchOffer({ask,open}:{ask:Ask;open:()=>void}) {
   const [show,setShow]=useState(false);
   useEffect(()=>{let live=true;void ask("research").then(r=>{if(live && r?.status===200 && !r.json.id)setShow(true);});return()=>{live=false;};},[ask]);
-  return show?<p class="hint"><button type="button" class="link-btn" onClick={open}>{t("researchOffer")}</button></p>:null;
+  return show?<p class="hint"><button type="button" class="link-btn" onClick={() => toResearch(open)}>{t("researchOffer")}</button></p>:null;
 }

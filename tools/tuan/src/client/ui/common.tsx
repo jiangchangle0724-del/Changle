@@ -13,11 +13,11 @@ import type { Announcement } from "../../engine/announce";
 import type { Color } from "../../engine/look";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
 import { allCarts, copyText } from "../api";
-import { getLang, onLang, setLang, t, unitName, type Key } from "../i18n";
+import { asWritten, getLang, onLang, said, setLang, showWritten, t, translated, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
 import { GST_RATE, PST_RATE } from "../../engine/tax";
 
-const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kindBakery", handmade: "kindHandmade", care: "kindCare", farm: "kindFarm", leader: "kindLeader", other: "kindOther" };
+const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kindBakery", handmade: "kindHandmade", care: "kindCare", farm: "kindFarm", leader: "kindLeader", play: "kindPlay", salon: "kindSalon", other: "kindOther" };
 /** What kind of shop it is, in words. */
 export const kindWord = (kind: ShopKind): string => t(KIND_WORDS[kind] ?? "kindOther");
 
@@ -25,18 +25,23 @@ export const kindWord = (kind: ShopKind): string => t(KIND_WORDS[kind] ?? "kindO
 export const BRAND_TOKENS: Record<Color, string> = { amber: "--type-tool", coral: "--gel-coral", rose: "--gel-rose", jade: "--gel-jade", sky: "--gel-cyan", violet: "--gel-violet", ink: "--night" };
 export const brandStyle = (color: Color): Record<string, string> => ({ "--brand": `var(${BRAND_TOKENS[color] ?? BRAND_TOKENS.amber})`, "--on-brand": color === "ink" ? "var(--color-paper)" : "var(--night)" });
 
-/** Re-render when the language changes. */
+/** Re-render when the language changes, or how a merchant's words are shown (看原文). */
 export function useLang() {
-  const [lang, set] = useState(getLang());
-  useEffect(() => onLang(() => set(getLang())), []);
-  return lang;
+  const [, again] = useState(0);
+  useEffect(() => onLang(() => again((n) => n + 1)), []);
+  return getLang();
 }
+
+/** A name's first letter, where there's no picture of it: of the name as it's read here. */
+export const initial = (name: string): string => ([...said(name).trim()][0] ?? "").toUpperCase();
+/** What's in a 套餐 on one line, each thing's name as it's read here. */
+export const mealSaid = (meal: readonly MealLine[]): string => mealText(meal.map((line) => ({ ...line, name: said(line.name) })));
 
 /** The page's name, as the phone's tab, history and share sheet show it. */
 export function useTitle(text: string | null) {
   const lang = useLang();
   useEffect(() => {
-    if (text) document.title = `${text} · ${t("brand")}`;
+    if (text) document.title = `${said(text)} · ${t("brand")}`;
   }, [text, lang]);
 }
 
@@ -129,6 +134,20 @@ const KIND_DRAWINGS: Record<ShopKind | "all", ComponentChildren> = {
       <path d="M4.5 15.5h15" />
       <path d="m5 11 4-7" />
       <path d="m9 11 1 9" />
+    </>
+  ),
+  play: (
+    <>
+      <circle cx="12" cy="12" r="9.5" />
+      <circle cx="12" cy="10" r="4.7" />
+      <path d="M12 9.9a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zM12 12.9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
+    </>
+  ),
+  salon: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M8.12 8.12 12 12M20 4 8.12 15.88M14.8 14.8 20 20" />
     </>
   ),
   other: (
@@ -695,12 +714,12 @@ export function Roll({ text }: { text: string }) {
   );
 }
 
-export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canMore = true, large = false, arrives = false }: { text: string; lessLabel: string; moreLabel: string; onLess: () => void; onMore: () => void; canMore?: boolean; large?: boolean; arrives?: boolean }) {
+export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canLess = true, canMore = true, large = false, arrives = false }: { text: string; lessLabel: string; moreLabel: string; onLess: () => void; onMore: () => void; canLess?: boolean; canMore?: boolean; large?: boolean; arrives?: boolean }) {
   // (whether it arrived is settled when it first draws: a stepper that was there all along never pops)
   const [arrived] = useState(arrives);
   return (
     <div class={`stepper${large ? " stepper-lg" : ""}${arrived ? " stepper-new" : ""}`}>
-      <button type="button" class="step" aria-label={lessLabel} onClick={onLess}>
+      <button type="button" class="step" aria-label={lessLabel} onClick={onLess} disabled={!canLess}>
         <IconMinus size={large ? 22 : 18} />
       </button>
       <output class="step-n" aria-live="polite">
@@ -718,7 +737,7 @@ export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canMore = 
  * pressed, selected and copied by hand.
  */
 /** A button that copies `text`. With an `icon`, it's a tile in a grid of things to do (the merchant's group buy page). */
-export function CopyButton({ text, label, icon }: { text: string; label: string; icon?: ComponentChildren }) {
+export function CopyButton({ text, label, icon, short = false }: { text: string; label: string; icon?: ComponentChildren; /** beside the very thing it copies: 复制 is enough to read, and what it copies is said */ short?: boolean }) {
   useLang();
   const [state, setState] = useState<"idle" | "done" | "manual">("idle");
   useEffect(() => {
@@ -728,9 +747,9 @@ export function CopyButton({ text, label, icon }: { text: string; label: string;
   }, [state]);
   return (
     <div class="copy">
-      <button type="button" class={icon ? "act" : "btn btn-quiet btn-sm"} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
+      <button type="button" class={icon ? "act" : "btn btn-quiet btn-sm"} aria-label={short && state !== "done" ? label : undefined} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
         {state === "done" ? <IconCheck size={icon ? 22 : 18} /> : (icon ?? <IconCopy />)}
-        <span aria-live="polite">{state === "done" ? t("copied") : label}</span>
+        <span aria-live="polite">{state === "done" ? t("copied") : short ? t("copyShort") : label}</span>
       </button>
       {state === "manual" && (
         <label class="copy-manual">
@@ -753,7 +772,7 @@ export function Copyable({ text, copy = text, label }: { text: string; copy?: st
   return (
     <div class="copyable">
       <Lines text={text} />
-      <CopyButton text={copy} label={label} />
+      <CopyButton text={copy} label={label} short />
     </div>
   );
 }
@@ -908,7 +927,7 @@ export function TaxLines({ gst = 0, pst = 0, tip = 0, rates }: { gst?: number; p
 }
 
 export function MealNote({ meal }: { meal?: readonly MealLine[] | null }) {
-  return meal?.length ? <span class="meal-note">{mealText(meal)}</span> : null;
+  return meal?.length ? <span class="meal-note">{mealSaid(meal)}</span> : null;
 }
 
 /** A merchant's words where they stand among other things (a group buy's, a good's): a long one shows its first lines and a way to the rest. */
@@ -950,6 +969,40 @@ export const IconCalendar = ({ size = 18 }: IconProps) => svg(size, <path d="M5 
 
 /** A megaphone: 店铺公告. */
 export const IconHorn = ({ size = 18 }: IconProps) => svg(size, <path d="M4 10.5v3a1 1 0 0 0 1 1h2.5l7 4V5.5l-7 4H5a1 1 0 0 0-1 1zM18 9.5a4 4 0 0 1 0 5M8.5 14.5V19" />, 2);
+
+/** 文A: a text in another language. */
+export const IconTongues = ({ size = 18 }: IconProps) => svg(size, <path d="M3.500 6h9M8 4v2M10.500 6c-.8 3.200-3.200 6-6.500 7.500M5.500 9c1 2.200 3 3.800 5.500 4.700M12.500 20l4-9.500 4 9.500M13.800 17h5.400" />, 2);
+
+/**
+ * 商家的话 (T82): under a merchant's words that are shown translated, that they are, and the way to how they were
+ * written (and back). It changes every page's at once, until the language is changed. Nothing where none of these
+ * is translated.
+ */
+export function Translated({ of }: { of: (string | null | undefined)[] }) {
+  useLang();
+  if (!translated(...of)) return null;
+  const on = asWritten();
+  return (
+    <button type="button" class="translated" aria-pressed={on} onClick={() => showWritten(!on)}>
+      <IconTongues size={16} />
+      <span>{t(on ? "sayWritten" : "saySaid")}</span>
+      <span class="translated-go">{t(on ? "sayAgain" : "sayOriginal")}</span>
+    </button>
+  );
+}
+/** What's in a good that some can't eat: its translation, and beside it the shop's own words (a machine's reading is no thing to trust an allergy to). */
+export function Allergens({ text }: { text: string }) {
+  return (
+    <p class="item-note">
+      {t("allergens", { a: text })}
+      {translated(text) && !asWritten() && (
+        <span class="item-note-own" translate={false}>
+          {t("sayOwn")} {text}
+        </span>
+      )}
+    </p>
+  );
+}
 
 /** 店铺公告: the line a shop hangs at the top of its page and of its group buys' (src/engine/announce.ts). Nothing when it has none. */
 export function Announce({ notice }: { notice: Announcement | null | undefined }) {

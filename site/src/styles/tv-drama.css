@@ -209,6 +209,27 @@
 }
 
 /* ---------- the side: playbill, ballot, truths ---------- */
+/* (nothing in it is squeezed: a line cut short always ends in its dots) */
+.tvd-side > * {
+  flex: none;
+}
+.tvd-side:has(.tvd-secrets) .tvd-setup {
+  -webkit-line-clamp: 3;
+}
+.tvd-side .tvd-secrets li {
+  padding: 10px 16px 10px 10px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.tvd-side .tvd-secrets .dm-secret-mark {
+  width: 34px;
+  height: 34px;
+  font-size: 19px;
+}
+.tvd-side .tvd-secrets li small {
+  font-size: 20px;
+}
 .tvd-side {
   position: absolute;
   top: 132px;
@@ -249,7 +270,7 @@
   font-weight: 600;
   line-height: 1.45;
   display: -webkit-box;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -279,11 +300,9 @@
 }
 .tvd-roster li {
   display: grid;
-  grid-template-columns: 46px 1fr auto;
-  align-items: center;
+  grid-template-columns: 46px 1fr;
   gap: 14px;
   padding: 8px 14px 8px 8px;
-  border-radius: 999px;
   background: color-mix(in oklab, var(--dusk-2) 94%, transparent);
   box-shadow: inset 0 0 0 1px var(--line-soft);
   transition: box-shadow 0.3s;
@@ -311,29 +330,70 @@
   font-weight: 700;
 }
 /* a duel's row: how the style is played, under the style and the name */
-.tvd-roster li.has-how {
+.tvd-roster li {
   align-items: start;
   border-radius: var(--r-panel);
 }
-.tvd-roster li.has-how .tvd-roster-main {
+.tvd-roster .tvd-roster-main {
   flex-wrap: wrap;
   row-gap: var(--space-1);
 }
 .tvd-roster-how {
   flex-basis: 100%;
-  color: var(--fog);
-  font-size: var(--text-lg);
+  color: var(--haze);
+  font-size: 22px;
   font-style: normal;
   line-height: var(--leading);
 }
-.tvd-roster-state {
+/* who has read their card: the actors' faces, a tick as each is ready */
+.tvd-ready {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.tvd-ready ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvd-ready li {
+  position: relative;
+  border-radius: 50%;
+  opacity: 0.5;
+  transition:
+    opacity var(--dur-emphasis),
+    box-shadow var(--dur-emphasis);
+}
+.tvd-ready li.is-ready {
+  opacity: 1;
+  box-shadow: 0 0 0 4px var(--gel-honey);
+}
+.tvd-ready i {
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--gel-honey);
+  color: var(--night);
+  box-shadow: 0 0 0 3px var(--night);
+  scale: 0;
+  transition: scale var(--dur-emphasis) var(--ease-pop);
+}
+.tvd-ready li.is-ready i {
+  scale: 1;
+}
+.tvd-ready p {
+  margin: 0;
   color: var(--haze);
   font-size: 22px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-li.is-ready .tvd-roster-state {
-  color: var(--gel);
+  font-weight: 700;
 }
 .tvd-chips {
   display: flex;
@@ -367,15 +427,6 @@ li.is-ready .tvd-roster-state {
   color: var(--moon);
   font-size: 28px;
   font-weight: 800;
-}
-.tvd-marquee strong {
-  font-size: 84px;
-}
-.tvd-marquee small {
-  font-size: 30px;
-}
-.tvd-marquee .dm-marquee-masks > * {
-  width: 140px;
 }
 
 /* the scene's name at the top while it plays */

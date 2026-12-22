@@ -636,6 +636,10 @@ export class Room {
       case "name": {
         const name = clampName(msg.name, m.name);
         if (name !== m.name) {
+          // (a phone has a team before its player has typed a name: a team of one still called by the old
+          // name goes by the new one too)
+          const team = g ? undefined : this.st.teams.find((t) => t.id === m.team);
+          if (team && team.name === m.name && this.teamMembers(team.id).length === 1) team.name = name;
           m.name = name;
           this.dirty = true;
         }
@@ -818,6 +822,20 @@ export class Room {
       const team = this.st.teams.find((t) => t.id === teamId);
       if (!team || team.bot) return;
       team.name = clampName(msg.name, team.name);
+    } else if (msg.op === "look") {
+      if (g || !isInt(msg.color) || msg.color < 0 || msg.color >= MAX_TEAMS) return;
+      const host = this.st.hostId === m.id;
+      const teamId = typeof msg.team === "string" && host ? msg.team : m.team;
+      const team = this.st.teams.find((t) => t.id === teamId);
+      const other = this.st.teams.find((t) => t.color === msg.color);
+      if (!team || other === team) return;
+      if (other && !other.bot && !host) return this.toast(m.id, "lookTaken");
+      if (other) other.color = team.color;
+      team.color = msg.color;
+    } else if (msg.op === "drop") {
+      const team = this.st.teams.find((t) => t.id === msg.team);
+      if (g || this.st.hostId !== m.id || !team || team.bot || this.teamMembers(team.id).length) return;
+      this.st.teams = this.st.teams.filter((t) => t !== team);
     }
     this.dirty = true;
   }

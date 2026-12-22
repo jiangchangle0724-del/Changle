@@ -1,10 +1,9 @@
-// What a team has to answer is always on top (ui/Game.tsx PARTS, styles.css): first in the play
-// window whatever else it holds (the travel news, the arrival card, the turn's card), and nothing over
-// it, on a phone held sideways too, where the window is short and the quiz's pop-up comes down over the
-// board instead of across the top, and a first visit's landing scene keeps beside the window
-// (ui/Touchdown.tsx useBeside). 11-28, Steve's phone held sideways: the travel news sat over the throw
-// (the window put the question first only once it was this team's, and moving it up, Preact now and
-// then left it under the news), and a tap on 结束回合 under the quiz's answer did nothing.
+// What a team has to answer is always on top (ui/Game.tsx PARTS, hud.css): first in its card whatever
+// else that holds (the turn's card), and nothing over it, on a phone held sideways too: not the travel
+// news (a chip under the teams), not the quiz's pop-up, not a new city's postcard (ui/Touchdown.tsx).
+// 11-28, Steve's phone held sideways: the travel news sat over the throw (the window put the question
+// first only once it was this team's, and moving it up, Preact now and then left it under the news),
+// and a tap on 结束回合 under the quiz's answer did nothing.
 import { devices, expect, test } from "@playwright/test";
 import { closeAll, newPhone, tap } from "./phones";
 
@@ -18,7 +17,7 @@ const HOLDS = [
 ] as const;
 
 for (const [hold, device, viewport] of HOLDS)
-  test(`要答的总在最上面（${hold}）：旅行快讯在播，每个问题都在行动窗口第一个，掷骰子和结束回合点得到`, async ({ browser }) => {
+  test(`要答的总在最上面（${hold}）：旅行快讯在播，每个问题都在卡片第一个，掷骰子和结束回合点得到`, async ({ browser }) => {
     test.setTimeout(200_000);
     const p = await newPhone(browser, "我", { ...device, viewport, locale: "zh-CN" });
     await p.page.addInitScript("window.__demoTest = { speed: 0.4 };");
@@ -35,7 +34,9 @@ for (const [hold, device, viewport] of HOLDS)
       localStorage.setItem("bt.demo.room", JSON.stringify(st));
     });
     await p.page.reload();
-    await expect(p.page.locator(".playwin .news")).toBeVisible({ timeout: 20_000 });
+    await expect(p.page.locator(".inforce-chip")).toBeVisible({ timeout: 20_000 });
+    // (the page's first picture has gone: until then nothing under it takes a tap)
+    await expect(p.page.locator("#boot")).toHaveCount(0);
     const seen = new Map<string, number>();
     for (const end = Date.now() + 120_000; Date.now() < end && (seen.get("roll") ?? 0) + (seen.get("end") ?? 0) < 6; ) {
       const now = await p.page.evaluate(() => {

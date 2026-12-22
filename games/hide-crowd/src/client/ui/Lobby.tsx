@@ -1,26 +1,27 @@
-// The phone before a round: who's here, the arena vote, the penalty switch (the host's), the big
-// screen, and the host's Start under the thumb. Practice has its own: the four places to pick from.
-import { useEffect } from "preact/hooks";
+// The phone before a round, held either way: who's in (eight places, a 团子 each), where to hide (four
+// pictures to vote on), the host's two switches, how to play in three pictures, and the host's Start
+// under the thumb. Practice has its own: the four places to pick from.
+import { useEffect, useState } from "preact/hooks";
 import { ARENAS, knockoutPath, MATCH_MS, MATCH_PLACES, MAX_PLAYERS, MIN_PLAYERS, SCORE_TO_WIN, type ArenaId } from "../../engine";
 import type { ClientMsg, RoomView } from "../../room/protocol";
-import { BASE, screenUrl } from "../base";
+import { art, screenUrl } from "../base";
 import { t } from "../i18n";
+import { usePlacesAhead } from "../placeFiles";
 import { preloadArena } from "./Arena";
-import { Icon, Switch } from "./chrome";
+import { clauses, Icon, Switch } from "./chrome";
+import { Dango } from "./Dango";
+import { InviteSheet } from "./InviteSheet";
+import { Frames } from "./Frames";
 import { HomeTip } from "./HomeScreen";
+import type { Listen } from "./Room";
+import { Seats } from "./Seats";
+import { WarmPad } from "./WarmPad";
 
 export const ARENA_THUMBS: Record<ArenaId, string> = {
-  plaza: `${BASE}/art/thumb-plaza.webp`,
-  metro: `${BASE}/art/thumb-metro.webp`,
-  gallery: `${BASE}/art/thumb-gallery.webp`,
-  market: `${BASE}/art/thumb-market.webp`
-};
-
-export const ARENA_RULE: Record<ArenaId, "plazaRule" | "metroRule" | "galleryRule" | "marketRule"> = {
-  plaza: "plazaRule",
-  metro: "metroRule",
-  gallery: "galleryRule",
-  market: "marketRule"
+  plaza: art("thumb-plaza.webp"),
+  metro: art("thumb-metro.webp"),
+  gallery: art("thumb-gallery.webp"),
+  market: art("thumb-market.webp")
 };
 
 export const ARENA_SHORT: Record<ArenaId, "plazaShort" | "metroShort" | "galleryShort" | "marketShort"> = {
@@ -29,13 +30,6 @@ export const ARENA_SHORT: Record<ArenaId, "plazaShort" | "metroShort" | "gallery
   gallery: "galleryShort",
   market: "marketShort"
 };
-
-/** A Chinese line breaks between its clauses, never inside one (台上一喊全 / 场出拳 reads badly). */
-const clauses = (text: string) => text.split(/(?<=，)/).map((part, index) => (
-  <span key={index} class="clause">
-    {part}
-  </span>
-));
 
 /**
  * Practice opens here (Steve, 2026-11-13: pick the place yourself as soon as you're in): the four
@@ -46,6 +40,7 @@ export function PracticePick(props: { view: RoomView; send: (message: ClientMsg)
   useEffect(() => {
     if (!location.search.includes("flat=1")) void preloadArena().catch(() => undefined);
   }, []);
+  usePlacesAhead(true, []);
   const last = props.view.you.vote;
   const pick = (arena: ArenaId) => {
     props.send({ t: "vote", arena });
@@ -57,17 +52,15 @@ export function PracticePick(props: { view: RoomView; send: (message: ClientMsg)
         <h1 class="pick-title">{t("pickPlace")}</h1>
         <p class="hint">{t("pickPlaceHint", { n: SCORE_TO_WIN, m: MATCH_MS / 60_000 })}</p>
       </div>
-      <div class="pick-options">
+      <div class="arena-options pick-options">
         {ARENAS.map((arena) => (
-          <button type="button" key={arena} class="pick-option" onClick={() => pick(arena)}>
-            <span class="pick-thumb">
-              <img src={ARENA_THUMBS[arena]} alt="" width={320} height={180} decoding="async" />
-              {last === arena && <span class="pick-tag">{t("justPlayed")}</span>}
-            </span>
+          <button type="button" key={arena} class="arena-option" onClick={() => pick(arena)}>
+            <img class="arena-thumb" src={ARENA_THUMBS[arena]} alt="" width={480} height={270} decoding="async" />
             <span class="arena-text">
               <strong>{t(arena)}</strong>
               <small>{clauses(t(ARENA_SHORT[arena]))}</small>
             </span>
+            {last === arena && <span class="pick-tag">{t("justPlayed")}</span>}
           </button>
         ))}
       </div>
@@ -75,24 +68,35 @@ export function PracticePick(props: { view: RoomView; send: (message: ClientMsg)
   );
 }
 
+/**
+ * The four places to vote for: a picture each, its name and one line on it, and on its corner the 团子 of
+ * everyone who wants to go there.
+ */
 export function ArenaVote(props: { view: RoomView; onVote?: (arena: ArenaId) => void; big?: boolean }) {
   const { view } = props;
-  const anyVotes = ARENAS.some((arena) => view.arenaVotes[arena] > 0);
   return (
     <section class={`arena-vote${props.big ? " is-big" : ""}`} aria-label={t("pickArena")}>
-      <h2 class="section-title">{t("pickArena")}</h2>
+      <h2 class="section-title">
+        {t("pickArena")}
+        {!ARENAS.some((arena) => view.arenaVotes[arena] > 0) && <small>{t("noVotes")}</small>}
+      </h2>
       <div class="arena-options">
         {ARENAS.map((arena) => {
           const mine = view.you.vote === arena;
           const votes = view.arenaVotes[arena];
           const body = (
             <>
-              <img class="arena-thumb" src={ARENA_THUMBS[arena]} alt="" width={160} height={90} loading="lazy" decoding="async" />
+              <img class="arena-thumb" src={ARENA_THUMBS[arena]} alt="" width={480} height={270} decoding="async" />
               <span class="arena-text">
                 <strong>{t(arena)}</strong>
-                <small>{t(ARENA_RULE[arena])}</small>
+                <small>{clauses(t(ARENA_SHORT[arena]))}</small>
               </span>
-              <span class={`arena-votes tabular${votes ? " has-votes" : ""}`}>{votes ? t("votes", { n: votes }) : ""}</span>
+              <span class="arena-voters">
+                {view.arenaVoters[arena].map((seat) => (
+                  <Dango key={seat} seat={seat} mood="happy" />
+                ))}
+                {votes > 0 && <span class="sr-only">{t("votes", { n: votes })}</span>}
+              </span>
             </>
           );
           return props.onVote ? (
@@ -106,25 +110,7 @@ export function ArenaVote(props: { view: RoomView; onVote?: (arena: ArenaId) => 
           );
         })}
       </div>
-      {!anyVotes && <p class="hint">{t("noVotes")}</p>}
     </section>
-  );
-}
-
-export function PlayerChips(props: { view: RoomView; showScores?: boolean }) {
-  return (
-    <ul class="chips" aria-label={t("players")}>
-      {props.view.players.map((player, index) => (
-        <li key={index} class={`chip${player.online ? "" : " is-away"}${player.you ? " is-you" : ""}`}>
-          <span class="chip-name">{player.name}</span>
-          {player.host && <span class="chip-tag">{t("host")}</span>}
-          {player.you && <span class="chip-tag">{t("you")}</span>}
-          {!player.online && <span class="chip-tag">{t("away")}</span>}
-          {props.view.phase !== "lobby" && player.trickster !== undefined && <span class="chip-tag">{t("trickster")}</span>}
-          {props.view.phase !== "lobby" && !player.inRound && player.trickster === undefined && player.online && <span class="chip-tag">{t("nextRound")}</span>}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -144,79 +130,67 @@ export function penaltyLine(view: RoomView): string {
   return view.settings.custom ? t("penaltyOnCustom", { text: view.settings.custom }) : t("penaltyOn");
 }
 
-export function Lobby(props: { view: RoomView; table: string | null; send: (message: ClientMsg) => void; onHomeGuide?: () => void }) {
+export function Lobby(props: { view: RoomView; table: string | null; send: (message: ClientMsg) => boolean | void; listen: Listen; onHomeGuide?: () => void }) {
   const { view, table, send } = props;
+  const [inviting, setInviting] = useState(false);
   useEffect(() => {
     if (!location.search.includes("flat=1")) void preloadArena().catch(() => undefined);
   }, []);
   const online = view.players.filter((player) => player.online).length;
   const need = Math.max(0, MIN_PLAYERS - online);
+  const own = view.players.find((player) => player.you);
   return (
     <>
       <div class="page-body lobby">
-        <p class="lobby-code">
-          <span>{t(table ? "table" : "room")}</span>
-          <b class="code">{table ?? view.code}</b>
-        </p>
-        {props.onHomeGuide && <HomeTip onShow={props.onHomeGuide} />}
-        <ArenaVote view={view} onVote={(arena) => send({ t: "vote", arena })} />
-        <section class="panel">
-          <h2 class="section-title">
-            {t("players")} <span class="tabular count">{view.players.length}</span>
-          </h2>
-          <PlayerChips view={view} />
-        </section>
-        <section class="panel lobby-settings">
-          {view.you.host ? (
-            <Switch label={t("matchSwitch")} hint={matchLine(view)} on={view.settings.match} onChange={(on) => send({ t: "match", on })} />
-          ) : (
-            <p class="panel-line">
-              <span class="panel-label">{t("matchSwitch")}</span>
-              {matchLine(view)}
-            </p>
-          )}
-          {view.you.host ? (
-            <Switch label={t("penaltySwitch")} hint={penaltyLine(view)} on={view.settings.penalties} onChange={(on) => send({ t: "penalties", on })} />
-          ) : (
-            <p class="panel-line">
-              <span class="panel-label">{t("penalty")}</span>
-              {penaltyLine(view)}
-            </p>
-          )}
-        </section>
-        <section class="panel screen-panel">
-          <span class="panel-icon">
-            <Icon name="tv" />
-          </span>
-          <div>
-            <h2 class="section-title">{t("bigScreen")}</h2>
-            <p class="panel-line">
-              {view.screens > 0
-                ? t("screensOn", { n: view.screens })
-                : table
-                  ? t("screenHowTable", { host: location.host, table })
-                  : t("screenHowRoom")}
-            </p>
-            {!table && view.screens === 0 && (
-              <a class="link" href={screenUrl(view.code, table)} target="_blank" rel="noopener">
-                {location.host}
-                {screenUrl(view.code, table)}
-              </a>
-            )}
-          </div>
-        </section>
-      </div>
-      <div class="dock">
-        {view.you.host ? (
-          <button type="button" class="btn btn-primary btn-lg btn-block" disabled={need > 0} onClick={() => send({ t: "start" })}>
-            {need > 0 ? (
-              t("needMore", { n: need })
+        <div class="lobby-who">
+          <p class="lobby-code">
+            <span>{t(table ? "table" : "room")}</span>
+            <b class="code">{table ?? view.code}</b>
+            <span class="lobby-tv">
+              <Icon name="tv" size={18} />
+              {view.screens > 0 ? (
+                t("screensOn", { n: view.screens })
+              ) : table ? (
+                t("tvAt", { host: location.host, table })
+              ) : (
+                <a class="link" href={screenUrl(view.code, table)} target="_blank" rel="noopener">
+                  {t("tvOpen")}
+                </a>
+              )}
+            </span>
+          </p>
+          <Seats view={view} send={send} onInvite={() => setInviting(true)} />
+          <div class="lobby-settings">
+            {view.you.host ? (
+              <>
+                <Switch label={t("matchSwitch")} hint={matchLine(view)} on={view.settings.match} onChange={(on) => send({ t: "match", on })} />
+                <Switch label={t("penaltySwitch")} hint={penaltyLine(view)} on={view.settings.penalties} onChange={(on) => send({ t: "penalties", on })} />
+              </>
             ) : (
               <>
-                <Icon name="play" />
-                {t("start")}
+                <p class="panel-line">{matchLine(view)}</p>
+                <p class="panel-line">{penaltyLine(view)}</p>
               </>
             )}
+          </div>
+          {props.onHomeGuide && <HomeTip onShow={props.onHomeGuide} />}
+        </div>
+        <div class="lobby-where">
+          <ArenaVote view={view} onVote={(arena) => send({ t: "vote", arena })} />
+          <section class="lobby-rules" aria-label={t("rulesShort")}>
+            <h2 class="section-title">{t("rulesShort")}</h2>
+            <Frames />
+          </section>
+        </div>
+      </div>
+      <div class={`dock${view.stage ? " has-warm" : ""}`}>
+        {/* (a big screen is up: everyone's already in its crowd, their stick and their fist either side of Start) */}
+        {view.stage && own && <WarmPad seat={own.seat} quiet={view.speakers === 0} send={send} listen={props.listen} />}
+        {/* (one short: the button does what's needed, it calls them) */}
+        {view.you.host ? (
+          <button type="button" class="btn btn-primary btn-lg btn-block" onClick={() => (need > 0 ? setInviting(true) : send({ t: "start" }))}>
+            <Icon name={need > 0 ? "share" : "play"} />
+            {need > 0 ? t("needMore", { n: need }) : t("start")}
           </button>
         ) : (
           <p class="dock-wait" role="status">
@@ -224,6 +198,7 @@ export function Lobby(props: { view: RoomView; table: string | null; send: (mess
           </p>
         )}
       </div>
+      <InviteSheet open={inviting} onClose={() => setInviting(false)} code={view.code} table={table} />
     </>
   );
 }

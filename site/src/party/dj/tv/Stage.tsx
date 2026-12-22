@@ -9,10 +9,13 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { SeatFace } from "../../../online/People";
 import { useRoom } from "../../../online/RoomContext";
 import { reqOrder } from "../../../shared/dj/deck";
+import { firstName } from "../../../shared/dj/midnight";
+import { SHARED_BY } from "../../../shared/dj/types";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { joinLink, useQr } from "../../../tv/parts";
 import { Cover, Record } from "../art";
-import { AUTO_BY, giftTag, singTag } from "../deck/words";
+import { djBy, giftTag, singTag } from "../deck/words";
+import { Toy } from "../toys";
 import { appleTouch } from "../device";
 import { clockOf, nowOf, useBar, usePlace } from "../now";
 import { coverOf } from "../tint";
@@ -20,6 +23,8 @@ import { coverOf } from "../tint";
 const L = (zh: boolean, a: string, b: string) => (zh ? a : b);
 /** how long a song just come on stands out, its name bigger, who asked for it beside it */
 const FRESH_MS = 7000;
+/** (a new year's first song longer: the fireworks are over its start) */
+const FIRST_MS = 26_000;
 /** the rows of what's next */
 const ROWS = 4;
 
@@ -97,7 +102,7 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
         <h1>{up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song. It plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
         <p>
           {up
-            ? L(zh, `${up.auto ? AUTO_BY.zh : `${nameOf(up.by)} 点的`}，正在找视频`, `${up.auto ? AUTO_BY.en : `${nameOf(up.by)}'s pick`}, finding the video`)
+            ? L(zh, `${up.auto ? djBy(up, true) : `${nameOf(up.by)} 点的`}，正在找视频`, `${up.auto ? djBy(up, false) : `${nameOf(up.by)}'s pick`}, finding the video`)
             : start || !players
               ? L(zh, "手机当遥控器，不用下载", "Your phone is the remote. No app")
               : L(zh, "歌单空着，DJ 先热场", "Nothing lined up yet: the DJ warms up")}
@@ -129,13 +134,13 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
 /* ------------------------------------------------------------------ a song on */
 
 /** Whose it is, with their face: "Mia 点的". */
-function By({ r, zh, nameOf, size }: { r: ReqView; zh: boolean; nameOf: (pid: string) => string; size: number }) {
+function By({ r, zh, nameOf, size }: { r: Pick<ReqView, "by" | "auto" | "plan">; zh: boolean; nameOf: (pid: string) => string; size: number }) {
   const { room } = useRoom();
   const seat = room?.seats.find((s) => s.id === r.by);
   return (
     <span className="tvx-by">
       {seat && !r.auto && <SeatFace seat={seat} size={size} />}
-      <span>{r.auto ? L(zh, AUTO_BY.zh, AUTO_BY.en) : zh ? `${nameOf(r.by)} 点的` : nameOf(r.by)}</span>
+      <span>{r.auto ? djBy(r, zh) : zh ? `${nameOf(r.by)} 点的` : nameOf(r.by)}</span>
     </span>
   );
 }
@@ -147,7 +152,7 @@ function useFresh(v: DjView): boolean {
   const [fresh, setFresh] = useState<string | null>(null);
   useEffect(() => {
     if (!song) return;
-    const left = FRESH_MS - (now() - song.at);
+    const left = (v.deck.heard.at(-1)?.first ? FIRST_MS : FRESH_MS) - (now() - song.at);
     if (left < 1500) return;
     setFresh(song.id);
     const t = window.setTimeout(() => setFresh(null), left);
@@ -167,7 +172,7 @@ export function headOf(v: DjView, zh: boolean): { on: boolean; r: ReqView | null
 
 /** Who sings, or whose it is, said big as it comes on. */
 const callOf = (r: ReqView | null, zh: boolean, nameOf: (pid: string) => string) =>
-  !r ? "" : r.auto ? L(zh, "DJ 猜你们会喜欢", "The DJ thinks you'll like") : r.sing ? L(zh, `有请 ${nameOf(r.by)} 演唱`, `Next up, ${nameOf(r.by)} sings`) : L(zh, `${nameOf(r.by)} 点的`, `Picked by ${nameOf(r.by)}`);
+  !r ? "" : r.first ? (zh && !r.auto ? `${firstName(r.first, zh)} · ${nameOf(r.by)} 点的` : firstName(r.first, zh)) : r.plan ? L(zh, "DJ 给今晚配的", "From the DJ's list for tonight") : r.auto ? L(zh, "DJ 猜你们会喜欢", "The DJ thinks you'll like") : r.sing ? L(zh, `有请 ${nameOf(r.by)} 演唱`, `Next up, ${nameOf(r.by)} sings`) : L(zh, `${nameOf(r.by)} 点的`, `Picked by ${nameOf(r.by)}`);
 
 /** Under the screen: the song's record, its name (bigger as it comes on), whose it is and its place in it. */
 export function NowStrip({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (pid: string) => string }) {
@@ -189,8 +194,8 @@ export function NowStrip({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (p
         <b>{h.title}</b>
         {h.artist && <span>{h.artist}</span>}
       </span>
+      {/* (one row: the front row's hats jump up to just under it) */}
       <span className="tvx-now-side">
-        {h.r && (big ? <strong className="tvx-now-call">{h.r.sing && <Mic size={26} aria-hidden="true" />}{callOf(h.r, zh, nameOf)}</strong> : <By r={h.r} zh={zh} nameOf={nameOf} size={34} />)}
         {held ? (
           <span className="tvx-now-time is-held">
             <Pause size={22} fill="currentColor" aria-hidden="true" />
@@ -204,6 +209,7 @@ export function NowStrip({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (p
         ) : (
           <span className="tvx-now-time">{L(zh, "马上放", "Coming up")}</span>
         )}
+        {h.r && !held && (big ? <strong className="tvx-now-call">{h.r.sing && <Mic size={26} aria-hidden="true" />}{callOf(h.r, zh, nameOf)}</strong> : <By r={h.r} zh={zh} nameOf={nameOf} size={34} />)}
       </span>
     </section>
   );
@@ -235,7 +241,11 @@ export function Line({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boo
   const { now } = useRoom();
   const d = v.deck;
   const h = headOf(v, zh);
-  const line = [...(d.up ? [d.up] : []), ...(v.shuffle ? d.reqs : reqOrder(d.reqs, d.reqOn ?? {}, now()))].filter((r) => r.id !== h.r?.id);
+  // (the songs asked for, then the DJ's list for tonight: what plays while nobody asks)
+  const line: Pick<ReqView, "id" | "by" | "yt" | "text" | "sing" | "to" | "bday" | "auto" | "plan">[] = [
+    ...[...(d.up ? [d.up] : []), ...(v.shuffle ? d.reqs : reqOrder(d.reqs, d.reqOn ?? {}, now()))].filter((r) => r.id !== h.r?.id),
+    ...(d.local ? [] : (v.plan?.songs ?? []).map(([yt, text]) => ({ id: `plan-${yt}`, by: SHARED_BY, yt, text, auto: true as const, plan: true as const }))),
+  ];
   const rest = line.length - ROWS;
   return (
     <aside className="tvx-line">
@@ -255,7 +265,14 @@ export function Line({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boo
                 <Cover yt={r.yt} name={r.text ?? "♪"} />
                 <span>
                   <b>{r.text ?? L(zh, "一首歌", "A song")}</b>
-                  {r.sing ? <em>{singTag(nameOf(r.by), zh)}</em> : r.to || r.bday ? <em>{giftTag(r, zh)}</em> : <By r={r} zh={zh} nameOf={nameOf} size={24} />}
+                  {r.sing || r.to || r.bday ? (
+                    <em>
+                      <Toy name={r.sing ? "mic" : r.bday ? "cake" : "gift"} />
+                      {r.sing ? singTag(nameOf(r.by), zh) : giftTag(r, zh)}
+                    </em>
+                  ) : (
+                    <By r={r} zh={zh} nameOf={nameOf} size={24} />
+                  )}
                 </span>
               </li>
             ))}
@@ -265,7 +282,8 @@ export function Line({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boo
       ) : (
         <p className="tvx-line-empty">
           <ListMusic size={34} aria-hidden="true" />
-          {L(zh, "还空着，扫码点一首", "Empty. Scan and pick one")}
+          <b>{L(zh, "还空着", "Empty so far")}</b>
+          {L(zh, "扫码点一首", "Scan and pick one")}
         </p>
       )}
     </aside>

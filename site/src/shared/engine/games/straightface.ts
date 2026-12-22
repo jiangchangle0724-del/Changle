@@ -64,6 +64,11 @@ function step(s: S, ev: GameEvent, api: Api): boolean {
     const before = s.g;
     s.g = reduce(before, ev, deps);
     if (s.g.phase !== before.phase || s.g.current?.speakerIdx !== before.current?.speakerIdx || s.g.current?.index !== before.current?.index) s.stepAt = api.now;
+    if (s.g.phase === "finished" && before.phase !== "finished") {
+      const scores = s.g.scores;
+      const hi = Math.max(0, ...Object.values(scores));
+      if (hi) api.won(Object.keys(scores).filter((pid) => scores[pid] === hi));
+    }
     return true;
   } catch (e) {
     if (e instanceof GameError) return false;

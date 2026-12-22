@@ -10,13 +10,16 @@ import { ownNames, shownName } from "../../../src/app/names";
 import { MerchantName } from "./MerchantName";
 import { tidyName } from "../../../src/core/tidyname";
 import type { Guess } from "../../../src/app/suggest";
+import { queryIndex } from "../../../src/app/query";
 import { filedBy, offeredFor, queued, sortSure, undoSure, type SortBatch, type Waiting } from "../../../src/app/sorting";
+import { usualOf, type Usual } from "../../../src/app/usual";
 import { choose, chooseAndLearn, makeRule, shownOf, takeBack, type Offer, type Shown } from "../../../src/app/transactions";
-import type { CategoryKind, Rule } from "../../../src/core/classify";
+import type { Rule } from "../../../src/core/classify";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { categoryClass } from "./category";
+import { CategoryPick } from "./CategoryPick";
 import { moneyText, Note, Shell, SyncLine, useLang, type Sync } from "./common";
 import { Glyph } from "./glyphs";
 import { dayName } from "./Ledger";
@@ -30,7 +33,6 @@ type Done = { kind: "choice"; id: string } | { kind: "rule"; rule: Rule } | { ki
 type Undo = Done | { kind: "batch"; batch: SortBatch };
 type Said = { key: Key; values?: Record<string, string | number> };
 
-const KIND: Record<CategoryKind, Key> = { expense: "sortKindExpense", income: "sortKindIncome", transfer: "sortKindTransfer" };
 /** At most this many of the earlier lines a rule would change are listed; the rest are counted. */
 const LISTED = 4;
 const CONFIDENCE = { sure: "sortSure", likely: "sortLikely", maybe: "sortMaybe" } as const;
@@ -106,6 +108,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
   // how many were left when the screen first read the vault (the most there have been since): what the bar counts from
   const most = useRef(0);
   const completed = useRef(false);
+  const usual = useRef<Usual | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const ask = useRef<HTMLHeadingElement>(null);
@@ -204,6 +207,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
     return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
   };
   most.current = Math.max(most.current, left.length);
+  usual.current ??= usualOf(queryIndex(store).rows, book.categories);
   const total = most.current;
   const queue = left.filter((row) => !skipped.has(row.txn.id));
   // (a line undone comes back first, wherever its day puts it)
@@ -390,26 +394,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
               </div>
             </section>
           ) : (
-            <fieldset class="sort-choices">
-              <legend class="field-label">{t(guess ? "sortGuessOther" : "ledgerCategory")}</legend>
-              {offeredFor(store, current.txn.amount).map((group) => (
-                <div class="sort-group" role="group" aria-label={t(KIND[group.kind])} key={group.kind}>
-                  <p class="sort-group-name" aria-hidden="true">
-                    {t(KIND[group.kind])}
-                  </p>
-                  <div class="chips">
-                    {group.categories.map((c) => (
-                      <button type="button" class="btn btn-small chip chip-category" key={c.id} onClick={() => pick(current, c.id)}>
-                        <span class={`chip-sign ${categoryClass(c.id)}`} aria-hidden="true">
-                          <Glyph category={c.id} />
-                        </span>
-                        <span>{getLang() === "zh" ? c.zh : c.en}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </fieldset>
+            <CategoryPick legend={t(guess ? "sortGuessOther" : "ledgerCategory")} usual={current.txn.amount < 0 ? usual.current.out : usual.current.in} groups={offeredFor(store, current.txn.amount)} pick={(category) => pick(current, category)} />
           )}
         </>
       ) : (
@@ -457,10 +442,7 @@ function SortCard({ row, chosen, chosenName, own, heading, alike = 0, suggested 
   const glow = colour ? categoryClass(colour) : "is-plain";
   return (
     <article class="sort-card" aria-labelledby="sort-what">
-      <svg class="sort-light" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <circle class={glow} cx={94} cy={4} r={44} />
-        <circle class={glow} cx={62} cy={-12} r={26} />
-      </svg>
+      <span class={`sort-light ${glow}`} aria-hidden="true" />
       <p class="sort-when">
         <span>{dayName(txn.posted)}</span>
         <span>{account.name}</span>

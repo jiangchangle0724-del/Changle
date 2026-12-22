@@ -51,6 +51,7 @@ export const W = {
   youGet: { zh: "你该收", en: "You're owed" },
   youOwe: { zh: "你该给", en: "You owe" },
   youSquare: { zh: "你两清了", en: "You're all square" },
+  overallHead: { zh: "所有账本加起来", en: "Across all ledgers" },
   nothingYet: { zh: "还没记账", en: "Nothing recorded yet" },
   cardUnsent: { zh: "有改动还没发出去", en: "Changes not sent yet" },
   cardLost: { zh: "有改动没存上", en: "Some changes weren't saved" },
@@ -126,7 +127,7 @@ export const W = {
   // an invitation: sending one, and arriving by one
   invite: { zh: "邀请朋友", en: "Invite friends" },
   inviteTitle: { zh: "邀请朋友一起记", en: "Invite friends" },
-  inviteHow: { zh: "扫这个码，或者把链接发到群里。\n点开就能加入，不用注册。", en: "Scan this code, or send the link.\nIt opens straight in, with no sign-up." },
+  inviteHow: { zh: "扫一扫就加入，\n不用下载，也不用注册。", en: "Scan it and you're in.\nNo app, no sign-up." },
   inviteWho: { zh: "有链接的人都能看这个账本，也能改。", en: "Anyone with the link can view and edit." },
   inviteNotYet: { zh: "这个账本还没存到云端。有信号存上以后，就能邀请朋友了。", en: "This ledger isn't online yet. Once there's a signal and it is, you can invite friends." },
   copyInvite: { zh: "复制邀请链接", en: "Copy the invite link" },
@@ -239,10 +240,8 @@ export const W = {
   friendsMore: { zh: "还有 {n} 位", en: "{n} more" },
   friendsNote: { zh: "TA 会在两清里看到邀请，\n也会收到你发的一条消息。", en: "They'll find the invitation in All Square,\nwith a message from you." },
   friendsSignIn: { zh: "登录以后，能直接邀请网站上的好友。", en: "Sign in to invite your friends on changle.ca." },
-  friendsNone: { zh: "在网站上加了好友，就能在这里直接邀请。", en: "Once you have friends on changle.ca, you can invite them here." },
   friendsReading: { zh: "正在找你的好友", en: "Finding your friends" },
   friendsAway: { zh: "好友没加载出来，检查一下网络。", en: "Couldn't load your friends. Check your connection." },
-  orLink: { zh: "或者发链接、扫码", en: "Or send the link" },
   friendAway: { zh: "没邀请上 {who}，检查一下网络再试。", en: "Couldn't invite {who}. Check your connection and try again." },
   friendNotFriend: { zh: "{who} 已经不是你的好友了。", en: "{who} isn't your friend on changle.ca anymore." },
   friendLocked: { zh: "账本锁上了，进不了新人。", en: "The ledger is locked, so nobody new can join." },
@@ -403,7 +402,8 @@ export const W = {
   remindEmail: { zh: "邮箱", en: "Email" },
   remindPhoneHint: { zh: "比如 604 555 0123", en: "e.g. 604 555 0123" },
   remindEmailHint: { zh: "比如 name@gmail.com", en: "e.g. name@gmail.com" },
-  remindWill: { zh: "提醒会这样说：", en: "The reminder says:" },
+  remindShare: { zh: "发给{who}", en: "Send to {who}" },
+  remindMore: { zh: "发短信或邮件", en: "By text or email" },
   remindSms: { zh: "发短信", en: "Text" },
   remindMail: { zh: "发邮件", en: "Email" },
   remindCopy: { zh: "复制这段话", en: "Copy it" },
@@ -724,6 +724,17 @@ export const W = {
   // the ring at a transfer's start (SettleView): what it does, for a screen reader; and the toast once it's done
   markPaidFor: { zh: "标成已转：{line}，{amount}", en: "Mark as paid: {line}, {amount}" },
   paidMarked: { zh: "标成已转了", en: "Marked as paid" },
+  // (on an open transfer: money that came to you, and money you sent)
+  receivedIt: { zh: "收到了", en: "I got it" },
+  sentIt: { zh: "转好了", en: "I've sent it" },
+  undoLast: { zh: "撤销最后一笔", en: "Undo the last one" },
+  // (under the picture, until an amount has been pushed across once; and when only your part of it is drawn)
+  pushHint: { zh: "钱转了？把金额推到对方那边", en: "Paid? Push the amount across" },
+  graphMine: { zh: "图里只画和你有关的，全部在下面", en: "Only yours are drawn. All of them are below" },
+  // (under a transfer in the list, what opening it is for)
+  rowRemind: { zh: "点开提醒一下", en: "Tap to send a reminder" },
+  rowPay: { zh: "点开看怎么付", en: "Tap to see how to pay" },
+  rowScan: { zh: "点开扫收款码", en: "Tap for their payment code" },
   copyAmount: { zh: "复制金额", en: "Copy the amount" },
   // 收款方式 (2026-11-26): how someone takes money, for whoever pays them
   payLabel: { zh: "收款方式", en: "Payment details" },
@@ -1056,7 +1067,7 @@ export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
   ["sea", /海|岛|沙滩|冲浪|潜水|游艇|观鲸|邮轮|托菲诺|夏威夷|三亚|冲绳|坎昆|普吉|巴厘|\b(beach|sea(side)?|ocean|island|surf(ing)?|tofino|ucluelet|victoria|hawaii|maui|honolulu|oahu|cancun|okinawa|phuket|bali|cruise|sail(ing)?|kayak(ing)?)\b/i],
   ["road", /自驾|公路|房车|租车|拼车|加油|油费|油钱|开车|沙漠|环岛|\b(road ?trip|rv|driv(e|ing)|car ?pool|gas|desert|utah|arizona|yellowstone)\b/i],
   ["shop", /超市|买菜|团购|拼单|拼团|代购|采购|购物|日用|水果|大统华|宜家|好市多|\b(costco|t&t|groceries|grocery|shopping|market|walmart|superstore|ikea|amazon|outlets?)\b/i],
-  ["home", /合租|室友|房租|租房|房东|水电|电费|网费|宿舍|公寓|搬家|家用|家里|我家|新家|家庭|日常|民宿|别墅|同居|\b(rent|room(ies?|mates?)|flat ?mates?|house(hold)?|apartment|condo|home|utilities|dorm|airbnb|bills)\b/i],
+  ["home", /合租|室友|房租|租房|房东|水电|电费|网费|宿舍|公寓|搬家|家用|家里|我家|新家|家庭|日常|民宿|别墅|同居|\b(rent|room(ies?|mates?)|flat(( ?mates?|s))?|house(hold)?|apartment|condo|home|utilities|dorm|airbnb|bills)\b/i],
   ["dinner", /吃|饭|餐|宴|宵夜|夜宵|奶茶|咖啡|下午茶|点心|酒席|聚会|团建|\b(dinner|lunch|brunch|breakfast|supper|food|eat(ing|s)?|restaurant|pizza|coffee|tea|boba)\b/i],
   ["fly", /机票|飞|航班|旅行|旅游|出游|出国|度假|假期|蜜月|签证|行程|回国|日本|韩国|泰国|欧洲|冰岛|\b(trip|travel(l?ing)?|flights?|fly|vacation|holiday|honeymoon|getaway|japan|korea|thailand|europe|iceland|italy|spain)\b/i],
 ];

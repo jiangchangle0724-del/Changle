@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { balances, convert, expensesOf, isRate, ITEM_NAME_MAX, itemPortions, MAX_AMOUNT, MAX_ITEMS, MAX_MEMBERS, MAX_PORTION, nextRot, portions, settlement, spent, toMinor, fromMinor, type Decimals, type Expense, type Item, type Ledger, type Split } from "../src/split/core";
 import { abroad, amountOf, blankDraft, draftOf, draftProblem, extrasOf, extrasOver, mostPaid, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, withSaid, type Draft } from "../src/split/draft";
 import { readSentence } from "../src/split/sentence";
-import { currencyName, dayBefore, decimalsOf, localDay, money, signedMoney, signOf, typed } from "../src/split/format";
+import { brief, currencyName, dayBefore, decimalsOf, localDay, money, signedMoney, signOf, typed } from "../src/split/format";
 import { asAmountText, MAX_TERMS, press, totalOf, type Key } from "../src/split/input";
 import { inviteLink, inviteText, keyFrom, qrPath, viewKeyFrom, viewKeyOf, viewLink, viewText } from "../src/split/invite";
 import { fromLegacyHash, parse } from "../src/router";
@@ -42,10 +42,11 @@ import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/his
 import { dayText, isStale, pictureOf, POSTER_URL, stepsPrint, type Made } from "../src/split/picture";
 import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
+import { mineFirst, pictured } from "../src/split/Flow";
 import { GRAPH, graphOf, nameUnder } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
 import { SAMPLE_ME, sampleLedger } from "../src/split/sample";
-import { DAYS_SHOWN, reviewOf } from "../src/split/review";
+import { DAYS_SHOWN, reviewOf, reviewPicture } from "../src/split/review";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
 import { markOf, peopleOf, statementOf, tonesOf, TONES } from "../src/split/people";
@@ -160,6 +161,7 @@ eq(money(-4250, "CAD", "zh"), "$42.50", "never a minus: the words beside it say 
 eq(money(123456789, "CAD", "en"), "$1,234,567.89", "digits in threes");
 eq(money(123456789, "CAD", "zh"), "$1,234,567.89", "in Chinese too");
 eq(money(0, "CAD", "en"), "$0.00", "nothing");
+eq([brief(4250, "CAD", "zh"), brief(-123456, "CAD", "en"), brief(333333266700, "CNY", "zh"), brief(3333332667, "JPY", "zh"), brief(-3333332667, "JPY", "en")], ["$42.50", "$1,234.56", "¥33.3亿", "JP¥33.3亿", "JP¥3.3B"], "under a face: written out while there is room, rounded past that");
 eq(money(5, "CAD", "en"), "$0.05", "five cents");
 eq(money(3000, "JPY", "zh"), "JP¥3,000", "yen has no decimals");
 eq(money(MAX_AMOUNT, "JPY", "en"), "JP¥9,999,999,999", "the most an entry can be, in yen");
@@ -1123,6 +1125,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const plan = settlement(l);
   const p = pictureOf(l, plan, "zh", at);
   eq([p.mark, p.name, p.head, p.clear], ["两清 · All Square", "惠斯勒周末", "4 笔转账，全部两清", false], "the picture's top: the mark, the ledger, how many transfers settle it");
+  eq([p.world, pictureOf({ ...l, world: "city" }, plan, "zh", at).world, p.grain === pictureOf(l, plan, "en", at + 1).grain, p.grain !== pictureOf({ ...l, id: "other" }, plan, "zh", at).grain], ["snow", "city", true, true], "it stands on the ledger's own little world; and the ink of its seal is always the same for the same ledger");
   eq([p.scan, p.site, POSTER_URL], ["扫码，下回一起记", "changle.ca/split", "https://changle.ca/split?from=poster"], "the poster sends strangers to the start page with no ledger id or key");
   ok(qrPath(POSTER_URL) !== null, "the public address fits in a code");
   const palette = [...read("src/split/split.css").matchAll(/\.is-tone-(\d+) \{\s*--tone: var\(--gel-([a-z]+)\)/g)];
@@ -1152,6 +1155,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   // out of date: once who pays whom, or how much, is no longer what the picture says
   const made: Made = { at, print: stepsPrint(plan) };
   eq([isStale(made, plan), isStale(undefined, plan)], [false, false], "just made: up to date; never made: nothing to be out of date");
+  for (const m of l.members) eq(isStale(made, mineFirst(plan, m.id)), false, `just made, it is up to date for ${m.name} too, whose own transfers the page lists first`);
   eq(isStale(made, settlement(addTransfer(l, { id: "t1", at: 10, ...plan.steps[0] }))), false, "a transfer marked as paid since: what the picture says to pay is still right");
   eq(isStale(made, settlement(paid)), false, "everyone paid since: still right");
   const more = spend(l, "e4", "j", 5000);
@@ -1956,7 +1960,10 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   for (const [i, s] of owing.steps.entries()) l = addTransfer(l, { id: `t${i}`, at: Date.UTC(2026, 10, 17), from: s.from, to: s.to, amount: s.amount });
   const plan = settlement(l);
   const m = momentOf(l, plan, "zh", 2026);
-  eq([plan.clear, m.name, m.seal, m.lines, m.days, m.site], [true, "惠斯勒周末", { zh: "两清", en: "All Square" }, ["一共花了 $90.00", "3 个人，2 笔", "2 次转账就两清了"], "11月14日 至 11月16日", "changle.ca/split"], "squared: its name, the seal, what it came to, how few transfers squared it, the days it ran");
+  eq([plan.clear, m.name, m.lines, m.days, m.scan, m.site], [true, "惠斯勒周末", ["一共花了 $90.00", "3 个人，2 笔", "2 次转账就两清了"], "11月14日 至 11月16日", "扫码，下回一起记", "changle.ca/split"], "squared: its name, what it came to, how few transfers squared it, the days it ran, and what its code is for");
+  const seats = tonesOf(l.members);
+  eq([m.world, m.faces, momentOf({ ...l, world: "sea" }, plan, "zh", 2026).world], ["snow", [{ mark: "S", tone: seats.s }, { mark: "王", tone: seats.w }, { mark: "美", tone: seats.m }], "sea"], "it stands on the ledger's own little world, the one its name asks for or the one picked; and everyone is on it, by their colour, unnamed");
+  ok(!m.faces.some((f) => "name" in f), "nobody's name is handed to the picture");
   eq(momentOf(l, plan, "en", 2026).lines.concat(momentOf(l, plan, "en", 2026).days), ["$90.00 spent in all", "3 people, 2 expenses", "Squared in 2 transfers", "Nov 14 to Nov 16"], "in English");
   eq(momentOf(l, plan, "zh", 2027).days, "2026年11月14日 至 2026年11月16日", "another year: with the year");
   eq([m.text.split("\n"), m.grain === momentOf(l, plan, "en", 2026).grain, m.grain !== momentOf({ ...l, id: "trip8" }, plan, "zh", 2026).grain], [["惠斯勒周末", "全部两清", "一共花了 $90.00", "3 个人，2 笔", "2 次转账就两清了", "11月14日 至 11月16日"], true, true], "read out whole; the ink's grain the same for a ledger, another for another");
@@ -1975,10 +1982,12 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const plan = (steps: { from: string; to: string; amount: number; paid?: string }[]) => ({ steps, others: [], clear: false });
   const w = () => 70;
   eq(
-    [graphOf(plan([]), roster, w), graphOf(plan([{ from: "a", to: "x", amount: 1 }]), roster, w), graphOf(plan(Array.from({ length: 9 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 }))), roster, w)],
-    [null, null, null],
-    "nobody pays anybody, or one pays one (the line says it), or more than eight: no picture",
+    [graphOf(plan([]), roster, w), graphOf(plan(Array.from({ length: 9 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 }))), roster, w)],
+    [null, null],
+    "nobody pays anybody, or more than eight pay: no picture",
   );
+  const one = graphOf(plan([{ from: "a", to: "x", amount: 1 }]), roster, w)!;
+  eq([one.nodes.map((n) => [n.id, n.y]), one.edges.length, one.edges[0].label.x > one.nodes[0].x && one.edges[0].label.x < one.nodes[1].x], [[["a", 40], ["x", 40]], 1, true], "one pays one: the two of them level, and the amount between them (there is something to push)");
   const g = graphOf(plan([{ from: "a", to: "x", amount: 3000 }, { from: "b", to: "x", amount: 2000 }, { from: "b", to: "y", amount: 1000, paid: "t1" }]), roster, w)!;
   eq(
     [g.width, g.height, g.nodes.map((n) => `${n.side}:${n.id}@${n.x},${n.y}`), g.edges.map((e) => [e.from.id, e.to.id, e.paid])],
@@ -2006,6 +2015,11 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const lop = graphOf(plan([{ from: "a", to: "y", amount: 1 }, { from: "b", to: "y", amount: 1 }, { from: "x", to: "y", amount: 1 }]), roster, w)!;
   const two = graphOf(plan([{ from: "a", to: "x", amount: 1 }, { from: "b", to: "x", amount: 1 }]), roster, w)!;
   eq([lop.nodes.filter((n) => n.side === "to").map((n) => n.y), two.nodes.filter((n) => n.side === "to").map((n) => n.y)], [[112], [76]], "the shorter side sits in the middle of the taller: one paid by three level with the second, one paid by two halfway between them");
+  // your own first, in the plan's order among themselves; and past what a picture holds, only yours are drawn
+  const mixed = plan([{ from: "a", to: "x", amount: 1 }, { from: "b", to: "y", amount: 2 }, { from: "y", to: "x", amount: 3 }, { from: "b", to: "x", amount: 4 }]);
+  eq([mineFirst(mixed, "b"), mineFirst(mixed, "x"), mineFirst(mixed, undefined)].map((p) => p.steps.map((s) => s.amount)), [[2, 4, 1, 3], [1, 3, 4, 2], [1, 2, 3, 4]], "结清 lists what you pay first, then what comes to you, then the rest");
+  const crowd = plan([...Array.from({ length: 9 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 })), { from: "a", to: "y", amount: 5 }]);
+  eq([pictured(crowd, "a").steps.map((s) => s.amount), pictured(crowd, undefined) === crowd, pictured(mixed, "a") === mixed], [[5], true, true], "ten transfers: only yours are drawn; four: all of them");
   // the plans of 2,000 random ledgers: every face and curve inside the box, every transfer drawn, and amounts clear of each other
   let bad = "";
   let drawn = 0;
@@ -2013,7 +2027,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     const l = randomLedger(seed);
     const p = settlement(l);
     const gr = graphOf(p, l.members.map((m) => m.id), (i) => 18 + String(p.steps[i].amount).length * 7.2);
-    if (p.steps.length < 2 || p.steps.length > GRAPH.most) {
+    if (!p.steps.length || p.steps.length > GRAPH.most) {
       if (gr) bad = `seed ${seed}: ${p.steps.length} transfers, yet a picture`;
       continue;
     }
@@ -2102,6 +2116,14 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([r.topDay, r.dearest.id], [{ day: "2026-11-16", amount: 47100 }, "e4"], "the day that cost the most, and the dearest single thing");
   eq(r.payers, [{ id: "s", amount: 38600 }, { id: "m", amount: 18600 }, { id: "w", amount: 13000 }], "who paid, the most first: two who paid one together each counted, and a refund off whoever got it");
   eq([r.transfers, r.done], [settlement(l).steps.length, 0], "the transfers that square it, none done yet");
+  // its picture: where the money went as parts and in words, the dearest day among the days, and nobody is 你
+  const rp = reviewPicture(l, r, "zh", 2026);
+  eq([rp.world, rp.name, rp.days, rp.spent, rp.each], ["snow", "惠斯勒", "11月14日 至 11月16日 · 3 天", "$702.00", "平均每人 $234.00，每天 $234.00"], "回顾图's top: its world, its name, its days, what it came to");
+  eq(rp.kinds, [{ kind: "food", part: 37200, said: "餐饮 53%" }, { kind: "fun", part: 30000, said: "玩乐 43%" }, { kind: "transport", part: 3000, said: "交通 4%" }], "where it went: each kind's part, and its share in words");
+  eq([rp.day, rp.bars], [{ label: "哪天花得最多", what: "11月16日周一", sum: "$471.00" }, [{ part: 23100, top: false }, { part: 0, top: false }, { part: 47100, top: true }]], "the dearest day, and it stands out among the days");
+  eq([rp.dearest, rp.payer], [{ label: "最贵的一笔", what: "缆车票", sum: "$300.00" }, { label: "谁付得最多", what: "Steve", sum: "55%", face: { id: "s", name: "Steve", mark: "S", tone: tonesOf(l.members).s } }], "the dearest thing and who paid most: what each came to is kept apart, so it is never cut");
+  eq([rp.square, rp.end, rp.scan, rp.site], [false, "还差 2 次转账就两清", "扫码，下回一起记", "changle.ca/split"], "not square yet: how many transfers are left");
+  eq(rp.text.split("\n"), ["账本回顾", "惠斯勒", "11月14日 至 11月16日 · 3 天", "一共花了 $702.00", "平均每人 $234.00，每天 $234.00", "钱花在哪：餐饮 53% · 玩乐 43% · 交通 4%", "哪天花得最多：11月16日周一 $471.00", "最贵的一笔：缆车票 $300.00", "谁付得最多：Steve 55%", "还差 2 次转账就两清"], "read out whole, a line each");
   // equals: the earliest day, the first recorded, and the roster's order
   let even = startLedger("even", "两天", "CAD", people);
   even = addExpense(even, { id: "a", at: 1, payer: "w", amount: 3000, note: "a", split: { how: "equal", among: all }, date: "2026-03-02" });
@@ -2123,6 +2145,10 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   let paid = l;
   for (const [i, step] of settlement(l).steps.entries()) paid = addTransfer(paid, { id: `t${i}`, at: 100 + i, from: step.from, to: step.to, amount: step.amount });
   const pr = reviewOf(paid)!;
+  eq([reviewPicture(paid, pr, "en", 2026).square, reviewPicture(paid, pr, "en", 2026).end], [true, "Squared in 2 transfers"], "every transfer made: its seal is on the picture");
+  const day = addExpense(startLedger("one", "火锅", "CAD", people), { id: "a", at: 1, payer: "s", amount: 9000, note: "", split: { how: "equal", among: all }, date: "2026-11-14" });
+  const dp = reviewPicture(day, reviewOf(day)!, "en", 2026);
+  eq([dp.world, dp.day, dp.days, dp.dearest.what], ["dinner", undefined, "Nov 14 · one day", "No note"], "a single day has no days to compare");
   eq([pr.done, pr.transfers > 0, pr.done === pr.transfers, pr.spent], [pr.transfers, true, true, r.spent], "squared: every transfer done, and what was spent the same");
 }
 

@@ -3,6 +3,7 @@ import { SeatFace } from "../../online/People";
 import { useRoom } from "../../online/RoomContext";
 import { DANMU, danmuText, type DanmuLine } from "../../shared/dj/danmu";
 import type { DjView } from "../../shared/protocol";
+import { WithToys } from "./toys";
 
 /** rows the lines fly in */
 const LANES = 6;
@@ -80,7 +81,9 @@ export function DanmuLayer({ v, zh }: { v: DjView; zh: boolean }) {
           <div key={f.key} className="dj-danmu-line" style={{ ["--lane" as string]: f.lane, ["--dur" as string]: `${f.dur}s`, ["--wait" as string]: `${f.wait}s` }}>
             {seat && <SeatFace seat={seat} size={40} />}
             <span className="dj-danmu-who">{seat?.name ?? nameOf(f.line.pid)}</span>
-            <span className="dj-danmu-text">{danmuText(f.line, zh)}</span>
+            <span className="dj-danmu-text">
+              <WithToys text={danmuText(f.line, zh)} />
+            </span>
           </div>
         );
       })}

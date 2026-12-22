@@ -8,11 +8,12 @@
  * shares it, and what they stand at takes it in.
  */
 import { UserPlus, Wallet } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { balances, expensesOf, paidBy, portionsOf, transfersOf, type Ledger } from "./core";
-import { money } from "./format";
+import { land } from "./fly";
+import { brief, money } from "./format";
 import { nameFor, personStands, seated } from "./lines";
 import { nextPayer } from "./next";
 import { PersonSheet, toneOf } from "./People";
@@ -32,6 +33,16 @@ export function Seats({ ledger, me, lang, landed, onInvite, onEdit }: { ledger: 
   useEffect(() => {
     if (landed && row.current) share(row.current, latest.current, landed);
   }, [landed]);
+  // (back from 结清: everyone comes to their seat from where they stood in the picture. They come from
+  // outside the row, which would cut them off at its edge: it lets them through until they have sat down)
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el || !land(el).size || el.scrollWidth > el.clientWidth + 1) return;
+    el.classList.add("is-arriving");
+    const { emphasis, enter } = timings();
+    const timer = window.setTimeout(() => el.classList.remove("is-arriving"), emphasis + enter);
+    return () => window.clearTimeout(timer);
+  }, []);
   // (longer than the phone is wide: it slides, and the empty seat stays at the edge)
   const long = useLong(row, [ledger, lang]);
   return (
@@ -45,7 +56,7 @@ export function Seats({ ledger, me, lang, landed, onInvite, onEdit }: { ledger: 
           return (
             <li key={m.id}>
               <button type="button" className={`split-seat${started ? ` ${toneOf(net)}` : ""}`} data-seat={m.id} onClick={() => setOpen(m.id)}>
-                <span className="split-seat-face">
+                <span className="split-seat-face" data-face={m.id}>
                   <Face name={m.name} ledger={ledger} id={m.id} />
                   {m.id === next && (
                     <span className="split-seat-next" aria-hidden="true">
@@ -57,7 +68,7 @@ export function Seats({ ledger, me, lang, landed, onInvite, onEdit }: { ledger: 
                 {started && (
                   <>
                     <span className="split-seat-stands" aria-hidden="true">
-                      {net ? `${net > 0 ? "+" : "\u2212"}${amount}` : say(lang, "personSquare")}
+                      {net ? `${net > 0 ? "+" : "\u2212"}${brief(net, ledger.currency, lang)}` : say(lang, "personSquare")}
                     </span>
                     <span className="ui-visually-hidden">
                       {say(lang, stands.word)} {net ? amount : ""}

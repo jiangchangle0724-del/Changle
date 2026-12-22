@@ -23,7 +23,7 @@ import { getLang, money, spaceName, t, tx } from "../i18n";
 import { sfx } from "../sound";
 import { serverNow } from "../store";
 import { reducedMotion } from "../motion";
-import { keepIn, mapCam, type MapHand } from "./mapView";
+import { mapCam, type MapHand } from "./mapView";
 import { BEAT, noteStamp, stride, type RidePlan } from "./ridePlan";
 import { shotAt, type Shot } from "./rideCam";
 import { stage } from "./stage3d";
@@ -85,8 +85,8 @@ export interface Cam {
  * reaches 0.52 of its box from the middle, its edge and its shadow on the table under it included.
  */
 const FIT_R = 0.52;
-const fits = new Map<number, { g: number; ty: number }>();
-export function leanFit(lean: number): { g: number; ty: number } {
+const fits = new Map<number, { g: number; ty: number; h: number }>();
+export function leanFit(lean: number): { g: number; ty: number; h: number } {
   const known = fits.get(lean);
   if (known) return known;
   const th = (lean * Math.PI) / 180;
@@ -123,7 +123,10 @@ export function leanFit(lean: number): { g: number; ty: number } {
     if (e.x0 >= 0 && e.x1 <= 1 && e.y0 >= 0 && e.y1 <= 1) lo = g;
     else hi = g;
   }
-  const out = { g: lo, ty: centred(lo) * 1000 };
+  const at = centred(lo);
+  const e = extent(lo, at);
+  // (`h`: how tall it shows then, of its box)
+  const out = { g: lo, ty: at * 1000, h: e.y1 - e.y0 };
   fits.set(lean, out);
   return out;
 }
@@ -156,11 +159,11 @@ export const mix = (a: Cam, b: Cam, p: number): Cam => ({
   mx: lerp(a.mx ?? 0, b.mx ?? 0, p),
   my: lerp(a.my ?? 0, b.my ?? 0, p),
 });
-/** At rest, the board as a phone's map shows it (ui/mapView.ts): zoomed `z` round (cx, cy), the board as
- * it shows in its box, leaning back `lean` degrees (flat, the camera's own zoom and pan; leaning, the
- * map's, over the board as it leans). 1 is the whole board. */
+/** At rest, the board as a phone's map shows it (ui/mapView.ts): zoomed `z` with (cx, cy) in the middle of
+ * its square, the board as it shows there, leaning back `lean` degrees (flat, the camera's own zoom and
+ * pan; leaning, the map's, over the board as it leans). */
 const home = (rot: number, z: number, cx: number, cy: number, lean = 0): Cam => {
-  if (z <= 1.0005) return rest(rot, lean);
+  if (Math.abs(z - 1) <= 0.0005 && !cx && !cy) return rest(rot, lean);
   const m = mapCam(z, cx, cy);
   return lean < 0.05 ? { ...m, rot, tilt: 0, g: 1, fade: 0 } : { ...rest(rot, lean), mz: z, mx: m.tx, my: m.ty };
 };
@@ -466,12 +469,19 @@ export function Ride({
     // frame's writes would make the browser lay the page out again on the spot.
     // (the board's width as it shows: its frame's, the drawing inside it may be drawn bigger)
     const boardWidth = () => (view?.parentElement ?? rig.current?.svg)?.clientWidth || 1;
-    const box = { w: el.clientWidth, h: el.clientHeight, board: boardWidth() };
-    const sized = new ResizeObserver(() => {
+    // (`x`, `y`: where the board's square is in the picture, which fills a player's own screen: what is
+    // drawn over the board is placed by the camera in the square, then moved over by as much)
+    const box = { w: 0, h: 0, board: 1, x: 0, y: 0 };
+    const readBox = () => {
       box.w = el.clientWidth;
       box.h = el.clientHeight;
       box.board = boardWidth();
-    });
+      const pan = view?.parentElement;
+      box.x = pan?.offsetLeft ?? 0;
+      box.y = pan?.offsetTop ?? 0;
+    };
+    readBox();
+    const sized = new ResizeObserver(readBox);
     sized.observe(el);
     // The map's view on a phone (ui/mapView.ts): the camera starts where the map is, at its zoom, and
     // comes back to the size picked over where the token landed, so neither end jumps.
@@ -485,6 +495,11 @@ export function Ride({
     let snapFlat = false;
     let handed = false;
     const endAt = plan.jail ? 10 : landAt;
+    /** Where the map comes to rest looking at the token on ring position `at`, the board turned to `rot`. */
+    const settle = (at: number, rot: number, z: number): [number, number] => {
+      const [x, y] = onScreen(at, rot, lean);
+      return hand ? hand.rest(x, y, z) : [x, y];
+    };
     // (shown at once, as the map was: the first frame is a moment away)
     if (begin && rig.current) viewBoard(view ?? rig.current.svg, home(rig.current.rotation(), z0, c0[0], c0[1], lean), rig.current.rotation(), box.board);
     let shift = 0;
@@ -546,8 +561,8 @@ export function Ride({
       // (the map takes the view back at its size over where the token is, as the camera left it)
       if (hand && !handed) {
         handed = true;
-        const [ex, ey] = onScreen(endAt, r.rotation(), lean);
-        hand.adopt(Z, keepIn(ex, Z), keepIn(ey, Z));
+        const [ex, ey] = settle(endAt, r.rotation(), Z);
+        hand.adopt(Z, ex, ey);
       }
     };
 
@@ -738,7 +753,7 @@ export function Ride({
             r.turn(yaw!);
             drawn = yaw!;
           });
-          const [ex, ey] = onScreen(pos, yaw, lean);
+          const [ex, ey] = settle(pos, yaw, Z);
           c = mix(ridePose(yaw, shot), home(yaw, Z, ex, ey, lean), ease(clamp((t - T.ready) / (T.end - T.ready), 0, 1)));
         }
       } else if (cam === "tv" && plan.legs[0].steps && !reduced) {
@@ -748,12 +763,12 @@ export function Ride({
           const close = tvPose(shot?.look ?? lin, yaw, lean, shot);
           c = t < T.ready ? close : mix(close, rest(yaw, lean), ease(clamp((t - T.ready) / (T.end - T.ready), 0, 1)));
         }
-      } else if (Z > 1.0005 || z0 > 1.0005) {
+      } else if (hand) {
         // Flat, on a phone's bigger map: the view goes along with the token as it walks (with reduced
         // motion it holds still, and is over where the token landed once it's there).
         const landed = t >= T.land;
-        const [gx, gy] = reduced ? (landed ? onScreen(pos, yaw, lean) : c0) : t >= T.walk || landed ? onScreen(lin, yaw, lean) : c0;
         const gz = reduced && !landed ? z0 : Z;
+        const [gx, gy] = reduced ? (landed ? settle(pos, yaw, gz) : c0) : t >= T.walk || landed ? settle(lin, yaw, gz) : c0;
         const k = reduced || snapFlat ? 1 : 1 - Math.exp(-dt / 0.2);
         snapFlat = false;
         flat[0] += (gx - flat[0]) * k;
@@ -785,6 +800,8 @@ export function Ride({
         stage.ride = { seat: plan.seat, x: fx, y: fy };
       }
       const pt = project(bx, by, c, size);
+      pt.x += box.x;
+      pt.y += box.y;
       const sc = pt.s * scale;
       // The dice's box. Drawn dice: in the middle, then to the corner on the way in. Real dice (the 3D
       // board has thrown them, world3d/dice.ts): the drawn pair stays away, and the sum pops just over
@@ -798,13 +815,16 @@ export function Ride({
         let k = 1;
         if (real) {
           const d = project(real.x, real.y, c, size);
+          d.x += box.x;
+          d.y += box.y;
           // (the sum sits over the pair in the box: the box's middle is that far under where the sum goes)
           const under = cam === "tv" ? 36 : 24;
           x = clamp(d.x, 34, W - 34);
           y = clamp(d.y - d.s * 80 - 18, 26, H - 64) + under;
         } else {
           // (clear of the board's rounded corner: the big screen's dice are bigger, and were cut off by it)
-          x = lerp(W / 2, W - (cam === "tv" ? 84 : 52), diceGo);
+          // (on the big screen over the board, clear of what's written beside it)
+          x = cam === "tv" ? lerp(box.x + box.board / 2, box.x + box.board - 84, diceGo) : lerp(W / 2, W - 52, diceGo);
           y = lerp(H / 2, H - (cam === "tv" ? 88 : 58), diceGo);
           k = lerp(1, 0.6, diceGo);
         }
@@ -831,6 +851,8 @@ export function Ride({
         once("stamped", () => {
           const [ix, iy] = xy(angleOf(landAt), INK_R);
           const ip = project(ix, iy, c, size);
+          ip.x += box.x;
+          ip.y += box.y;
           const is = ip.s * 0.62;
           const at = `translate(${(ip.x - 60).toFixed(1)}px, ${(ip.y - 60).toFixed(1)}px)`;
           if (ink) {
@@ -879,7 +901,7 @@ export function Ride({
       if (!over && r) giveBack(r);
       if (hand && !handed) {
         handed = true;
-        hand.adopt(Z, keepIn(c0[0], Z), keepIn(c0[1], Z));
+        hand.adopt(z0, c0[0], c0[1]);
       }
     };
   }, [plan.key]);

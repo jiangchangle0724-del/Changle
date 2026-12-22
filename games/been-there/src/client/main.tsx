@@ -3,6 +3,8 @@
 // /trip on its own (the start page) only exists on a computer running the game by itself.
 import { render } from "preact";
 import { BASE, backToTable, onChangle, tableFrom } from "./base";
+import { bootDone } from "./boot";
+import { visit } from "./count";
 import { setLang, t } from "./i18n";
 import { api, connectWs } from "./net";
 import { identity, prefs, seenTrivia } from "./prefs";
@@ -59,7 +61,13 @@ function leave(screen: boolean) {
   else go("/");
 }
 
+/** The address last opened. (A step on the history that leaves it as it is, a sheet's: ui/back.ts, opens
+ * nothing again.) */
+let opened = "";
+
 async function route() {
+  if (opened === location.href) return;
+  opened = location.href;
   const path = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) || "/" : location.pathname;
   const room = path.match(/^\/(r|tv)\/(\d{4})\/?$/);
   if (path === "/tv" || path === "/tv/") {
@@ -94,7 +102,9 @@ async function route() {
   update({ view: null, fatal: null, status: "idle" });
   document.title = t("title");
   render(<Home go={go} />, root);
+  bootDone();
 }
 
+visit();
 window.addEventListener("popstate", () => void route());
 void route();

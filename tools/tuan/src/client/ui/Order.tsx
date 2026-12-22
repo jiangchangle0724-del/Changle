@@ -1,12 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { track as trackEvent } from "../track";
-// An order's own page: what was ordered, where it goes, how to pay (with the order code to put in
-// the payment note), and, while the group buy is open, changing or cancelling it. It opens with
-// the last four digits of the phone number it was placed with: this phone remembers them for its
-// own orders, anyone else is asked. At its top it says in a line where the order is and what's next,
-// the way a delivery app does, and keeps itself up to date while it can still move (asked again
-// every 20 seconds it's in sight, and as it comes back in sight): what changed is said, and its step
-// fills in.
+// An order's own page: where it is and what's next, its ticket (Ticket.tsx, T78: when, where, and the
+// code to show there), how to pay (with the order code to put in the payment note), what was ordered,
+// and, while the group buy is open, changing or cancelling it. It opens with the last four digits of
+// the phone number it was placed with: this phone remembers them for its own orders, anyone else is
+// asked. It keeps itself up to date while it can still move (asked again every 20 seconds it's in
+// sight, and as it comes back in sight): what changed is said, and its step fills in.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TAIL_HEADER, type OrderPage } from "../../api";
 import { BASE } from "../../base";
@@ -17,16 +16,16 @@ import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { dueOf } from "../../engine/summary";
 import { go, replaceAddress } from "../nav";
-import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, rememberOrder, previewCart, tailOf } from "../api";
+import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, rememberOrder, previewCart, tailOf } from "../api";
 import { inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
-import { QR_OPTIONS, qrPath } from "./qr";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewPanel } from "./Reviews";
-import { Copyable, Ghosts, IconCheck, IconClock, IconCopy, IconShare, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
+import { Ticket } from "./Ticket";
+import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
@@ -184,24 +183,30 @@ function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullab
   );
 }
 
-/** 预约时间: the time the buyer booked, where the hours would say when. */
-function SlotLine({ slot }: { slot: { at: number; end: number } }) {
-  return (
-    <p class="order-slot">
-      <IconClock size={14} />
-      {t("orderSlot", { when: slotWords(slot) })}
-    </p>
+/** A part of the order with its amount beside its title; once it's done with, folded to that line. */
+function ReceiptPanel({ title, end, folded = false, children }: { title: string; end?: string; folded?: boolean; children: ComponentChildren }) {
+  const head = (
+    <>
+      <h2 class="panel-title">{title}</h2>
+      {end && <strong class="receipt-end">{end}</strong>}
+    </>
   );
-}
-
-function ReceiptPanel({ title, folded, children }: { title: string; folded: boolean; children: ComponentChildren }) {
-  if (folded) return (
+  if (!folded)
+    return (
+      <section class="panel">
+        <div class="row-between">{head}</div>
+        {children}
+      </section>
+    );
+  return (
     <details class="panel receipt-record">
-      <summary class="panel-title">{title}</summary>
+      <summary>
+        {head}
+        <IconDown size={18} />
+      </summary>
       <div class="stack">{children}</div>
     </details>
   );
-  return <section class="panel"><h2 class="panel-title">{title}</h2>{children}</section>;
 }
 
 export function OrderView({ code, fresh, asked = false }: { code: string; fresh: boolean; asked?: boolean }) {
@@ -237,7 +242,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       setPage(got);
       setKept(here);
       setTail(withTail);
-      rememberOrder({ code, tail: withTail, offerId: got.offer.id, title: got.offer.title, shop: got.shop.name, at: got.order.createdAt });
+      rememberOrder(got, withTail);
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setProblem(t(why === "notfound" ? "tailWrong" : why === "locked" ? "tailLocked" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed"));
@@ -366,23 +371,42 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   // less what the shop gave back for a problem with it)
   const due = dueOf({ goods: order.goods, fee: order.fee, final: order.final, off: order.off, gst: order.gst, pst: order.pst, tip: order.tip, refunded: order.refunded });
 
-  const place = order.how === "pickup" && (
-    <div class="fact">
-      <h2>{t("pickup")} · {point?.name}</h2>
-      {point?.address && <Lines text={point.address} />}
-      {order.slot ? <SlotLine slot={order.slot} /> : point?.hours && <p class="hint">{point.hours}</p>}
-      {pickup && offer.arrived?.note && <Lines text={offer.arrived.note} />}
-    </div>
+  const again = (
+    <button
+      type="button"
+      class={gone || received ? "btn btn-primary btn-block" : "btn btn-quiet btn-block"}
+      onClick={() => {
+        try {
+          previewCart(offer.id, order.lines);
+          go(`${BASE}/t/${offer.id}?go=again`);
+        } catch {
+          setToast(t("failed"));
+        }
+      }}
+    >
+      {t("orderAgain")}
+    </button>
   );
   const totalLabel = t(waits ? "totalEstimate" : order.lines.some(line => weighed(line.unit)) ? "finalAmount" : "total");
   // (税, T73: the shop's GST and PST numbers, where it charged either and gave its number)
   const tax = shop.pays?.tax;
   const taxNumbers = [order.gst && tax?.gstNo ? `GST ${tax.gstNo}` : "", order.pst && tax?.pstNo ? `PST ${tax.pstNo}` : ""].filter(Boolean).join(" · ");
   return (
+    <>
+    {/* 示例店 (T72): only a demo; and the way to see it as the shop does */}
+    {shop.demo && (
+      <div class="demo-banner" role="note">
+        <p>{t("demoOrder")}</p>
+        <a class="demo-link" href={lookHref(shop.slug, `/t/${offer.id}`)}>
+          {t("demoOrderLook")}
+        </a>
+      </div>
+    )}
     <div class="page page-grouped">
       <TopBar />
 
-      <section class={`hero receipt-head${gone ? " receipt-gone" : ""}`}>
+      {/* where it is and what's next, in a line (said aloud as it changes), then its steps at a glance */}
+      <section class="hero receipt-head">
         {fresh && !gone && (
           <p class="placed">
             {/* (a ring that pops, then the tick drawn in it) */}
@@ -393,43 +417,38 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
             {t("placed")}
           </p>
         )}
-        {/* where it is and what's next, in a line (said aloud as it changes), then its steps at a glance */}
+        {(live || kept) && (
+          <p class="live" data-kept={kept ? "" : undefined}>
+            <span class="live-dot" aria-hidden="true" />
+            {t(kept ? "liveKept" : "liveOn")}
+          </p>
+        )}
         <div class="stage" data-state={gone ? "gone" : received ? "done" : undefined} aria-live="polite">
-          <p class="stage-title" key={stage.title}>{t(stage.title)}</p>
-          {!gone && <strong class="receipt-total">{totalLabel} · {money(due)}</strong>}
+          <h1 class="stage-title" key={stage.title}>{t(stage.title)}</h1>
+          {stage.line && <Lines key={stage.line} class="stage-line" text={stage.line} />}
           {!gone && rule?.kind === "post" && order.picked && !order.receivedAt && (
             <button type="button" class="btn btn-primary" disabled={busy || kept} onClick={() => void gotParcel()}>{t("gotParcel")}</button>
           )}
-          {stage.line && <Lines key={stage.line} class="stage-line" text={stage.line} />}
         </div>
-        <h1 class={fresh && !gone ? "code-new" : undefined}>
-          <span class="code">{order.code}</span>
-        </h1>
-        {pickup && <button type="button" class="btn btn-quiet btn-sm" onClick={showPickup}>{t("showPickup")}</button>}
-        <p class="hint">
-          {shop.name} · {offer.title}
-          {!gone && ` · ${t("seq", { n: order.seq })}`}
-        </p>
+        {!gone && !received && (
+          <ol class="track" aria-hidden="true">
+            {steps.map(([word, done], at, all) => (
+              <li key={word} class={done ? "track-step track-done" : all.findIndex(([, d]) => !d) === at ? "track-step track-next" : "track-step"} data-new={done && filled.current[at] === false ? "" : undefined}>
+                <span class="track-dot">{done && <IconCheck />}</span>
+                {t(word === "trackPaid" && page.amountChanged ? "trackChecking" : word)}
+              </li>
+            ))}
+          </ol>
+        )}
+        {/* (a short screen, where the code is below it) */}
+        {pickup && <button type="button" class="btn btn-quiet btn-sm ticket-jump" onClick={showPickup}>{t("showPickup")}</button>}
       </section>
 
-      {/* 示例店 (T72): only a demo; and the way to see it as the shop does */}
-      {shop.demo && (
-        <p class="demo-note" role="note">
-          {t("demoOrder")}{" "}
-          <a class="link-btn" href={lookHref(shop.slug, `/t/${offer.id}`)}>{t("demoOrderLook")}</a>
-        </p>
-      )}
-
-      {pickup && (
-        <section class="panel pickup-code">
-          {place}
-          <h2 class="panel-title" id="pickup-heading" tabIndex={-1}>{t("showAtPickup")}</h2>
-          <QrCode text={`${location.origin}${BASE}/my/t/${offer.id}?pick=${order.code}`} label={t("pickupCodeTitle")} />
-          <strong class="code-inline">{order.code}</strong>
-          {mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
-          <p class="hint">{t("pickupCodeLine")}</p>
-        </section>
-      )}
+      <Ticket page={page} fresh={fresh}>
+        {pickup && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
+      </Ticket>
+      {/* (told on the phone, locked or not, as it moves: push.tsx) */}
+      {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
 
       {/* in their hands: what they think of it (src/engine/review.ts) */}
       {!shop.demo && <ReviewPanel page={page} code={code} tail={tail} asked={asked} onPage={setPage} />}
@@ -445,100 +464,55 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         }}
       />}
 
-      {(!gone || kept) && (
-        <div class="receipt-progress">
-          {!gone && (
-            <ol class="track" aria-hidden="true">
-              {steps.map(([word, done], at, all) => (
-                <li key={word} class={done ? "track-step track-done" : all.findIndex(([, d]) => !d) === at ? "track-step track-next" : "track-step"} data-new={done && filled.current[at] === false ? "" : undefined}>
-                  <span class="track-dot">{done && <IconCheck />}</span>
-                  {t(word === "trackPaid" && page.amountChanged ? "trackChecking" : word)}
-                </li>
-              ))}
-            </ol>
-          )}
-          {(live || kept) && (
-            <div class="live-row">
-              <p class="live" data-kept={kept ? "" : undefined}>
-                <span class="live-dot" aria-hidden="true" />
-                {t(kept ? "liveKept" : "liveOn")}
-              </p>
-              {/* (told on the phone, locked or not, as it moves: push.tsx) */}
-              {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
-            </div>
-          )}
-        </div>
-      )}
+      {/* done with, one way or the other: again, in one tap */}
+      {offer.state === "open" && (gone || received) && again}
 
       {!gone && (
-        <ReceiptPanel folded={received} title={t(page.amountChanged ? "orderAmount" : "payTitle")}>
-          <dl class="sums">
-            <div class="sums-total">
-              <dt>{totalLabel}</dt>
-              <dd>{money(due)}</dd>
-            </div>
-          </dl>
+        <ReceiptPanel folded={received || order.paid} title={t(page.amountChanged ? "orderAmount" : order.paid ? "stagePaid" : "payTitle")} end={waits ? `${t("estimate")} ${money(due)}` : money(due)}>
           {page.amountChanged ? (
             received && <p class="hint">{t("checkWeightPayment")}</p>
           ) : (
             <>
               {waits && <p class="hint">{t("payWait")}</p>}
               <PayHow shop={shop} heading={null} />
-              <div class="fact">
-                {!order.paid && !waits && !received && <h3>{t("payMemo")}</h3>}
-                <div class="row-between">
+              <div class="pay-memo">
+                <p class="hint">{t("payMemo")}</p>
+                <div class="copyable">
                   <strong class="code-inline">{order.code}</strong>
-                  <OrderCopy text={order.code} />
+                  <CopyButton text={order.code} label={t("copyCode")} short />
                 </div>
               </div>
             </>
           )}
-          <Reach look={shop.look} contact={shop.contact} />
         </ReceiptPanel>
       )}
 
-      <section class="panel">
-        <h2 class="panel-title">{t(pickup ? "contactLabel" : rule?.kind === "post" ? "postTitle" : "whereTitle")}</h2>
-        {!pickup && place}
-        {order.how === "delivery" && (
-          <div class="fact">
-            <h3>
-              {t(rule?.kind === "post" ? "post" : "delivery")} · {rule?.label ?? ""}
-            </h3>
-            <Lines text={order.address} />
-            {order.slot ? <SlotLine slot={order.slot} /> : rule?.hours && <p class="hint">{rule.hours}</p>}
-            {order.track && (
-              <div class="fact">
-                <h3>{t("trackLabel")}</h3>
-                <Copyable text={order.track} label={t("trackCopy")} />
-              </div>
-            )}
-          </div>
-        )}
-        <p class="hint">
-          {order.name} · ···· {order.tail}
-          {order.wechat ? ` · ${order.wechat}` : ""}
-        </p>
-        {order.note && <Lines text={order.note} class="hint" />}
-      </section>
-
-      <ReceiptPanel folded={received} title={t("itemsTitle")}>
-        <ul class="sum-lines">
+      <ReceiptPanel title={t("itemsTitle")}>
+        <ul class="sum-lines sum-lines-pics">
           {order.lines.map((line) => (
             <li key={line.itemId}>
-              <span>
-                {line.name}{" "}
-                <span class="hint">
-                  × {qtyText(line.unit, line.qty)}
-                  {weighed(line.unit) ? "" : ` ${unitName(line.unit)}`}
-                  {line.actual !== null && ` · ${t("weighed", { w: qtyText(line.unit, line.actual) })}`}
+              <span class="sum-what">
+                {/* (a copy this phone kept from before has no pictures) */}
+                {line.photo !== undefined && (line.photo ? (
+                  <img class="sum-pic" src={photoUrl(line.photo, true)} alt="" width={44} height={44} decoding="async" />
+                ) : (
+                  <span class="sum-pic sum-pic-none" aria-hidden="true">{initial(line.name)}</span>
+                ))}
+                <span>
+                  {line.name}{" "}
+                  <span class="hint">
+                    × {qtyText(line.unit, line.qty)}
+                    {weighed(line.unit) ? "" : ` ${unitName(line.unit)}`}
+                    {line.actual !== null && ` · ${t("weighed", { w: qtyText(line.unit, line.actual) })}`}
+                  </span>
+                  <MealNote meal={line.meal} />
                 </span>
-                <MealNote meal={line.meal} />
               </span>
               <span>{money(line.amount)}</span>
             </li>
           ))}
         </ul>
+        <Translated of={[shop.name, ...order.lines.map((line) => line.name), point?.name, point?.address, rule?.label]} />
         <dl class="sums">
           <div>
             <dt>{t(waits ? "goodsEstimate" : "goods")}</dt>
@@ -560,7 +534,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
               <dd>−{money(order.refunded)}</dd>
             </div>
           )}
-          <div class="sums-all">
+          <div class="sums-total">
             <dt>{totalLabel}</dt>
             <dd>{money(due)}</dd>
           </div>
@@ -569,22 +543,13 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         {taxNumbers && <p class="hint">{taxNumbers}</p>}
       </ReceiptPanel>
 
-      {offer.state === "open" && (gone || !page.mayChange) && (
-        <button
-          type="button"
-          class="btn btn-primary btn-block"
-          onClick={() => {
-            try {
-              previewCart(offer.id, order.lines);
-              go(`${BASE}/t/${offer.id}?go=again`);
-            } catch {
-              setToast(t("failed"));
-            }
-          }}
-        >
-          {t("orderAgain")}
-        </button>
+      {(shop.look || shop.contact) && (
+        <section class="panel">
+          <Reach look={shop.look} contact={shop.contact} />
+        </section>
       )}
+
+      {offer.state === "open" && !gone && !received && !page.mayChange && again}
       {/* 拼单: the group buy, sent to friends from this order's own link */}
       {!gone && <InvitePanel page={page} />}
 
@@ -599,7 +564,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         }}
       />
 
-      {!gone &&
+      {!gone && !received &&
         (page.mayChange ? (
           <div class="row">
             <a class="btn btn-quiet grow" href={`${BASE}/t/${offer.id}?change=${order.code}`}>
@@ -613,7 +578,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           <p class="hint">{t("noChange")}</p>
         ))}
       <a class="link-btn center" href={`${BASE}/t/${offer.id}`}>
-        {t("toOffer")}
+        {t(offer.kind === "store" ? "toShop" : "toOffer")}
       </a>
       <p class="foot">{t("footMoney")}</p>
 
@@ -653,31 +618,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       )}
       <Toast text={toast} />
     </div>
-  );
-}
-
-/** A QR code of `text`, drawn once the code that makes it has come: it's fetched only for this (uqr, as the poster's). */
-function QrCode({ text, label }: { text: string; label: string }) {
-  const [drawn, setDrawn] = useState<{ size: number; path: string } | null>(null);
-  useEffect(() => {
-    let live = true;
-    void import("uqr").then(({ encode }) => {
-      if (!live) return;
-      const qr = encode(text, QR_OPTIONS);
-      setDrawn({ size: qr.size, path: qrPath(qr.data) });
-    });
-    return () => {
-      live = false;
-    };
-  }, [text]);
-  return (
-    <div class="qr" role="img" aria-label={label}>
-      {drawn && (
-        <svg viewBox={`0 0 ${drawn.size} ${drawn.size}`} shape-rendering="crispEdges" aria-hidden="true">
-          <path d={drawn.path} />
-        </svg>
-      )}
-    </div>
+    </>
   );
 }
 

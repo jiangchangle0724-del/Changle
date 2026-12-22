@@ -198,6 +198,7 @@ def views_clean(t, label):
 
 
 def no_errors(t):
+    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours)
     errs = [(g._name, e) for g in t.everyone() for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
@@ -829,7 +830,7 @@ def by_pid(t, pid):
 
 def pull_deck(pg):
     """流氓十三张 draws by pulling the top card down and letting go (a tap only nudges it)."""
-    b = pg.locator(".rg-top").bounding_box()
+    b = pg.locator(".rgd-top").bounding_box()
     x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
     pg.mouse.move(x, y)
     pg.mouse.down()
@@ -992,30 +993,35 @@ def t_rogue(t):
     for r in range(16):
         clear_stamps(t.players)
         v = view(t.host)
-        if v["phase"] != "draw" or v["interrupt"]:
+        # (a card that is done with needs nothing pressed: whoever is next simply draws)
+        up = v["turn"] if v["phase"] == "draw" else v["order"][(v["order"].index(v["drawer"]) + 1) % len(v["order"])] if v["phase"] == "done" else None
+        if not up or v["interrupt"]:
             break
-        pull_deck(by_pid(t, v["turn"]))
-        ok(until(lambda: view(t.tv)["phase"] != "draw", 4000), f"rogue: draw {r}")
+        left, turn = v["left"], by_pid(t, up)
+        until(lambda: turn.locator(".rgd-grab.is-on").count(), 6000)
+        pull_deck(turn)
+        ok(until(lambda: view(t.tv)["left"] == left - 1, 4000), f"rogue: draw {r}")
         t.tv.wait_for_timeout(1000)
         v = view(t.tv)
         rank, phase = v["card"]["rank"], v["phase"]
         seen.add(rank)
-        ok(t.tv.locator(".tvr-title").count() == 1 and t.tv.locator(".tvr-card .rg-flyer").count() == 1, f"rogue: {rank} and its rule on the screens ({phase})")
+        ok(t.tv.locator(".tvr-card .rgb-card .rgc-line").count() == 1, f"rogue: {rank} and its line on the screens ({phase})")
         if "card" not in seen:
             seen.add("card")
             shot(t.screens, "rg-02-card")
         drawer = by_pid(t, v["drawer"])
         if phase == "pick":
-            drawer.locator(".picker .chip:not([disabled])").first.click()
+            until(lambda: drawer.locator("button.rgt-touch").count(), 5000)
+            drawer.locator("button.rgt-touch").first.click()
         elif phase == "garden-pick":
             drawer.get_by_role("button", name=L("水果园", "Fruits")).click()
             until(lambda: view(t.tv)["phase"] == "garden")
             for _ in range(2):
                 sp = by_pid(t, view(t.host)["garden"]["speaker"])
                 clear_stamps([sp], wait=False)
-                sp.get_by_role("button", name=re.compile(L("我说完了", "Said it"))).click()
+                sp.locator(".rgn-acts .btn-primary").click()
                 time.sleep(0.5)
-            ok(until(lambda: t.tv.locator(".tvr-game .tvr-big").count() == 1, 3000), "rogue: the garden, whose turn to name one, the clock")
+            ok(until(lambda: t.tv.locator(".tvr-say h1").count() == 1 and t.tv.locator(".rgl").count() == 1, 3000), "rogue: the garden, whose turn to name one, the clock")
             shot(t.screens if "garden" not in seen else [t.tv], "rg-03-garden")
             seen.add("garden")
             try:
@@ -1023,18 +1029,18 @@ def t_rogue(t):
             except Exception:
                 pass
         elif phase == "grab":
-            ok(until(lambda: t.tv.locator(".tvr-next").count() == 1, 3000), "rogue: the race for the next number")
+            ok(until(lambda: t.tv.locator(".rgl .is-num").count() == 1, 5000), "rogue: the race for the next number")
             for g in t.players:
                 clear_stamps([g], wait=False)
-                if g.locator(".grab-btn").count():
-                    g.locator(".grab-btn").dispatch_event("pointerdown")
+                if g.locator(".rgl.is-button").count():
+                    g.locator(".rgl.is-button").dispatch_event("pointerdown")
                     time.sleep(0.5)
                     if "grab" not in seen:
                         seen.add("grab")
                         t.tv.wait_for_timeout(400)
                         shot([t.tv, t.watcher], "rg-04-grab")
         elif phase == "sevens-start":
-            drawer.locator(".num-btn", has_text=re.compile(r"^5$")).click()
+            drawer.locator(".rgn-acts .btn-primary").click()
             until(lambda: view(t.tv)["phase"] == "sevens")
             for _ in range(3):
                 sv = view(t.host)["sevens"]
@@ -1042,12 +1048,9 @@ def t_rogue(t):
                     break
                 sp = by_pid(t, sv["speaker"])
                 clear_stamps([sp], wait=False)
-                if sv["n"] % 7 == 0 or "7" in str(sv["n"]):
-                    sp.get_by_role("button", name=L("过", "Pass")).click()
-                else:
-                    sp.locator(".sevens-num").click()
+                sp.locator(".rg-count").nth(1 if sv["n"] % 7 == 0 or "7" in str(sv["n"]) else 0).click()
                 time.sleep(0.5)
-            ok(until(lambda: t.tv.locator(".tvr-log li.is-next").count() == 1, 3000), "rogue: counting sevens, who's next and what's been said")
+            ok(until(lambda: t.tv.locator(".rgl strong").count() == 1 and t.tv.locator(".rgt-mark").count() == 1, 3000), "rogue: counting sevens, who's next and what's been said")
             shot(t.screens if "sevens" not in seen else [t.tv], "rg-05-sevens")
             seen.add("sevens")
             sv = view(t.host)["sevens"]
@@ -1055,45 +1058,44 @@ def t_rogue(t):
                 sp = by_pid(t, sv["speaker"])
                 clear_stamps([sp], wait=False)
                 # a wrong call ends the count
-                if sv["n"] % 7 == 0 or "7" in str(sv["n"]):
-                    sp.locator(".sevens-num").click()
-                else:
-                    sp.get_by_role("button", name=L("过", "Pass")).click()
+                sp.locator(".rg-count").nth(0 if sv["n"] % 7 == 0 or "7" in str(sv["n"]) else 1).click()
         if not until(lambda: view(t.tv)["phase"] == "done", 8000):
             # (a round that didn't wrap up by itself: the host ends the card)
             try:
-                t.host.get_by_role("button", name=L("结束这张牌", "End this card")).click(timeout=3000)
+                t.host.get_by_role("button", name=L("结束", "End"), exact=True).click(timeout=16000)
             except Exception:
                 pass
             ok(until(lambda: view(t.tv)["phase"] == "done", 4000), f"rogue: {rank} done")
         clear_stamps(t.players)
         holders = view(t.host)["holders"]
-        if holders and "powers" not in seen and t.tv.locator(".tvr-powers .rg-held").count():
+        if holders and "powers" not in seen and t.tv.locator(".tvr-hand .rgh-slot").count():
             seen.add("powers")
             shot([t.tv], "rg-06-powers")
         if holders.get("camera") and "camera" not in seen:
             seen.add("camera")
             cam = by_pid(t, holders["camera"])
-            cam.locator("button.rg-held", has_text=L("拍照", "Shoot")).click()
+            until(lambda: cam.locator('[data-power="camera"] button:not([disabled])').count(), 6000)
+            cam.locator('[data-power="camera"] button').click()
             ok(until(lambda: t.tv.locator(".tvr-stop.is-camera").count() == 1, 3000), "rogue: the camera stops the whole screen")
             t.tv.wait_for_timeout(500)
             shot(t.screens, "rg-07-camera")
             ok(until(lambda: cam.get_by_text(L("谁动了？", "Who moved?")).count(), 6000), "rogue: then the camera holder judges")
-            cam.locator(".interrupt-stage .picker .chip:not([disabled])").first.click()
+            cam.locator(".rg-face-pick").first.click()
             until(lambda: not view(t.tv)["interrupt"], 4000)
             clear_stamps(t.players)
         if holders.get("nose") and "nose" not in seen:
             seen.add("nose")
             nose = by_pid(t, holders["nose"])
-            nose.locator("button.rg-held", has_text=L("喊摸鼻子", "Call it")).click()
-            ok(until(lambda: t.tv.locator(".tvr-stop.is-nose").count() == 1, 3000), "rogue: the nose stops the whole screen")
+            until(lambda: nose.locator('[data-power="nose"] button:not([disabled])').count(), 6000)
+            nose.locator('[data-power="nose"] button').click()
+            ok(until(lambda: t.tv.locator(".tvr-say .tvx-clock").count() == 1, 3000), "rogue: the nose, and its clock, on the screens")
             others = [g for g in t.players if g is not nose]
 
             def tap(g):
                 # (six seconds to tap: on a busy machine the moment can be gone already)
-                if g.locator(".nose-btn").count():
+                if g.locator(".rgn-face").count():
                     try:
-                        g.locator(".nose-btn").dispatch_event("pointerdown", timeout=2000)
+                        g.locator(".rgn-face").dispatch_event("pointerdown", timeout=2000)
                     except Exception:
                         pass
 
@@ -1104,10 +1106,6 @@ def t_rogue(t):
                 tap(g)
             until(lambda: not view(t.tv)["interrupt"], 6000)
             clear_stamps(t.players)
-        v = view(t.host)
-        if v["phase"] == "done":
-            by_pid(t, v["drawer"]).get_by_role("button", name=L("下一位抽牌", "Next player draws")).click()
-            until(lambda: view(t.tv)["phase"] == "draw", 4000)
     print("  rogue seen:", sorted(seen), flush=True)
     t.end()
 
@@ -1256,34 +1254,39 @@ def t_postit(t):
 
 
 def t_freeze(t):
+    # (these browsers draw in software: the club here is the drawn one, party/freeze/club/Drawn.tsx)
     t.start("freeze")
     ok(t.wait_phase("ready"), "freeze: ready to dance")
     t.tv.wait_for_timeout(1000)
+    ok(all(until(lambda s=s: s.locator(".tvfz .fzd-one.is-asleep").count() == 3, 4000) for s in t.screens), "freeze: everyone asleep on the floor until they pick up their phones (the watcher isn't there)")
     shot(t.screens, "fz-01-ready")
     t.host.get_by_role("button", name=L("放音乐", "Start the music")).click()
     ok(t.wait_phase("dance"), "freeze: the music plays")
-    fresh_tv(t, ".tvfz .fz-floor", "display", "grid", "freeze")
+    fresh_tv(t, ".tvfz .fz-names .fz-tag", "position", "absolute", "freeze")
     t.tv.wait_for_timeout(1200)
-    ok(t.tv.locator('.tvfz-dancers .lineup-fig[data-pose="dance"]').count() == 3, "freeze: everyone dancing (the watcher isn't)")
+    ok(t.tv.locator(".tvfz .fzd.is-dance .fzd-one").count() == 3 and t.tv.locator(".fz-tag").count() == 3, "freeze: everyone dancing, by name")
     ok(all(pg.locator(".tvx-clock").count() == 0 for pg in t.screens), "freeze: nothing counts down to the cut (it's a surprise)")
     shot(t.screens, "fz-02-dance")
-    ok(until(lambda: view(t.tv)["phase"] == "freeze", 22000), "freeze: the music cuts")
+    ok(until(lambda: view(t.tv)["phase"] == "freeze", 26000), "freeze: the music cuts")
+    ok(until(lambda: t.tv.locator(".tvfz .fzd.is-wood").count() == 1, 2000), "freeze: the whole club turns to wood")
     mia = t.players[1]
     clear_stamps([mia], wait=False)
     mia.get_by_role("button", name=L("我动了", "I moved")).click()
-    ok(until(lambda: t.tv.locator('.tvfz-dancers .lineup-fig[data-pose="caught"]').count() == 1, 3000), "freeze: caught moving, as the phones show it")
+    ok(until(lambda: t.tv.locator(".tvfz .fzd-one.is-down").count() == 1, 3000), "freeze: whoever moved goes over, as the phones show it")
     shot([t.tv], "fz-03-freeze")  # (one picture: the judging takes under four seconds, the result five)
     ok(until(lambda: view(t.tv)["phase"] in ("result", "end"), 8000), "freeze: judged")
     t.tv.wait_for_timeout(800)
-    ok(t.tv.locator(".tvfz-big.is-caught").count() == 1, "freeze: who moved, and out")
+    ok(t.tv.locator(".tvfz-line.is-verdict.is-caught").count() == 1, "freeze: who moved, and out")
     shot(t.screens, "fz-04-result")
     clear_stamps(t.players)
     ok(until(lambda: view(t.tv)["phase"] == "dance", 12000), "freeze: the next round starts by itself")
-    ok(until(lambda: view(t.tv)["phase"] == "freeze", 22000), "freeze: cut again")
+    ok(until(lambda: t.tv.locator(".tvfz .fzd-one.is-bench").count() == 1, 4000), "freeze: whoever is out watches from the bench")
+    ok(until(lambda: t.tv.locator(".tvfz-line.is-fresh").count() == 1, 2000), "freeze: round 2 brings the poses, and the wall says so")
+    ok(until(lambda: view(t.tv)["phase"] == "freeze", 30000), "freeze: cut again")
     t.host.locator(".fz-catch-btn", has_text=NAMES[2]).click()
-    ok(until(lambda: view(t.tv)["phase"] == "end", 6000), "freeze: the last one standing")
+    ok(until(lambda: view(t.tv)["phase"] == "end", 16000), "freeze: the last one standing, once the last to fall has drunk")
     t.tv.wait_for_timeout(1200)
-    ok(t.tv.locator(".tvfz-crown").count() == 1, "freeze: crowned")
+    ok(t.tv.locator(".tvfz .fzd-one.is-gold").count() == 1 and NAMES[0] in t.tv.locator(".tvfz-line.is-verdict").inner_text(), "freeze: in gold, by name")
     shot(t.screens, "fz-05-end")
     clear_stamps(t.players)
     t.end()
@@ -1470,7 +1473,12 @@ def tap(loc, timeout=8000):
 
 def wobble(pg, on=True):
     """A phone that won't hold still, so it locks no lean until the test leans it (lean())."""
-    pg.evaluate("(on) => { clearInterval(window.__wobble); if (on) window.__wobble = setInterval(() => { window.__beta = 65 + Math.random() * 25; }, 60); }", on)
+    # (another reading every time it's asked: a timer changing it falls behind on a busy machine, and then the phone holds still for a moment after all)
+    pg.evaluate("""(on) => {
+      delete window.__beta;
+      if (on) Object.defineProperty(window, "__beta", { get: () => 65 + Math.random() * 25, set: () => {}, configurable: true });
+      else window.__beta = 90;
+    }""", on)
 
 
 def lean(pg, deg):
@@ -1479,14 +1487,19 @@ def lean(pg, deg):
 
 
 def t_limbo(t):
+    # the giant word over everyone on the big screen, with the small sign over it; and what everybody there is doing
+    word = lambda pg=None: P.said(pg or t.tv)
+    line = lambda: t.tv.locator(".tvlb-line").inner_text() if t.tv.locator(".tvlb-line").count() else ""
+    doing = lambda pose: sum(1 for p in P.poses(t.tv).values() if p == pose)
     t.start("limbo")
     ok(t.wait_phase("ready"), "limbo: the bar's up")
+    ok(until(lambda: t.tv.locator(".lbs.is-up").count() == 1, 20000), "limbo: the stage is drawn, from edge to edge")
     t.tv.wait_for_timeout(900)
-    ok(t.tv.locator(".tvx-person").count() == 3, "limbo: the three players (the watcher isn't one)")
+    ok(len(P.poses(t.tv)) == 3, "limbo: the three players on it (the watcher isn't one)")
     shot(t.screens, "lb-01-ready")
     # a host who just watches keeps the phone screen (the host's buttons), but has nothing to lean with
     host = t.host
-    sensing = lambda: host.locator(".lb button", has_text=re.compile(L("感应|测不了", "motion sensing|can't measure"))).count() + host.locator(".lb .fz-sensor-on").count()
+    sensing = lambda: host.locator(".lb button", has_text=re.compile(L("感应", "motion sensing"))).count()
     ok(sensing() == 1, "limbo: a player has the motion sensing button")
     host.locator(".table-btn").click()
     host.wait_for_timeout(500)
@@ -1495,39 +1508,46 @@ def t_limbo(t):
     host.keyboard.press("Escape")
     host.wait_for_timeout(600)
     ok(host.locator(".lb").count() == 1 and host.locator(".watch-strip").count() == 1, "limbo: a watching host keeps the phone screen, for the host's buttons")
-    ok(sensing() == 0, "limbo: ...with no motion sensing to turn on")
+    start = host.get_by_role("button", name=L("开始", "Start"), exact=True)
+    ok(sensing() == 0 and start.count() == 1 and start.is_disabled(), "limbo: ...with no motion sensing to turn on, and no start before two phones can measure")
     shot([host], "lb-01b-host-watching")
     host.locator(".watch-strip .link-btn").click()
     ok(until(lambda: not any(x["id"] == me(host) and x.get("watch") for x in room(host)["seats"])), "limbo: and plays again")
     ok(until(lambda: sensing() == 1 and len(view(t.tv)["alive"]) == 3), "limbo: three players again, the host's button back")
     steve, mia, lin = t.players
-    # the phone is the judge: the host can't start until two phones can measure, and a phone that can't would only watch
-    ok(t.host.get_by_role("button", name=L("开始", "Start"), exact=True).is_disabled(), "limbo: no start before two phones can measure")
+    # the phone is the judge: a phone that can't measure would only watch
     for pg in t.players:
         P.fake_sensor(pg)
         pg.get_by_role("button", name=L("开启动作感应", "Turn on motion sensing")).click()
     ok(until(lambda: len(view(t.tv)["sensors"]) == 3), "limbo: three phones can measure")
-    t.host.get_by_role("button", name=L("开始", "Start"), exact=True).click()
+    start.click()
     ok(t.wait_phase("go"), "limbo: bar one")
-    ok(until(lambda: t.tv.locator(".tvlb-count").count() == 1 and t.tv.locator(".tvlb-count").inner_text().strip() in ("1", "2", "3", "4"), 3000), "limbo: the count in, as on the phones")
+    ok(until(lambda: "20°" in word() and L("第 1 杆", "Bar 1") in word(), 3000), "limbo: how low it is, first")
+    ok(t.tv.locator(".tvlb .lbs-word.is-gel").count() == 1, "limbo: in the game's gel, the evening down behind it")
+    ok(until(lambda: L("往后仰", "Lean back") in line(), 6000), "limbo: and what it asks")
+    ok(until(lambda: t.tv.locator(".tvlb-count").count() == 1 and t.tv.locator(".tvlb-count").inner_text().strip() in ("1", "2", "3"), 8000), "limbo: the count in, as on the phones")
     shot([t.tv], "lb-02-count")
-    ok(until(lambda: L("往后仰", "Lean back") in t.tv.locator(".tvlb-ask").inner_text(), 6000), "limbo: how far back")
-    ok(t.tv.locator('.tvlb-scene .lineup-fig[data-pose="lean"]').count() == 3, "limbo: everyone leaning")
-    fresh_tv(t, ".tvlb-scene .limbo-bar", "fill", t.tv.evaluate("() => getComputedStyle(document.querySelector('.tvlb-scene .limbo-bar')).fill"), "limbo")
-    ok(t.tv.evaluate("() => getComputedStyle(document.querySelector('.tvlb-scene .limbo-bar')).fill") not in ("rgb(0, 0, 0)", "black"), "limbo: the bar in the game's gel")
+    ok(until(lambda: doing("lean") == 3, 8000), "limbo: everyone leaning")
+    lit = "() => getComputedStyle(document.querySelector('.tvlb .lbs-word.is-moon .lbs-letters')).color"
+    ok(until(lambda: t.tv.locator(".tvlb .lbs-word.is-moon").count() == 1 and "20°" in word(), 3000), "limbo: the bar's angle over the evening, up again")
+    t.tv.wait_for_timeout(400)
+    ok(t.tv.evaluate(lit) not in ("rgb(0, 0, 0)", "black"), "limbo: in white")
+    fresh_tv(t, ".tvlb .lbs-word.is-moon .lbs-letters", "color", t.tv.evaluate(lit), "limbo")
     shot(t.screens, "lb-03-go")
     clear_stamps(t.players, wait=False)
     ok(until(lambda: steve.locator(".lb .gauge").count() == 1, 8000) and steve.get_by_role("button", name=L("我过了", "I made it")).count() == 0, "limbo: the phones measure, nothing to tap")
     for pg in (steve, mia):
         lean(pg, view(t.tv)["angle"] + 4)
-    ok(until(lambda: t.tv.locator('.tvlb-scene .lineup-fig[data-pose="pass"]').count() == 2, 6000), "limbo: who's made it, as they make it")
+    # (seven pages draw their own stage in software here: they take their time)
+    ok(until(lambda: doing("pass") == 2, 12000), "limbo: who's made it, as they make it")
     ok(t.wait_phase("result", 20000), "limbo: Lin stays upright, time's up: the bar's done")
-    ok(until(lambda: NAMES[2] in t.tv.locator(".tvlb-big.is-out").inner_text(), 3000), "limbo: who didn't make it")
-    ok(t.tv.locator('.tvlb-scene .lineup-fig[data-pose="fail"]').count() == 1, "limbo: ...falling under the bar")
+    ok(until(lambda: t.tv.locator(".tvlb-how.is-out").count() == 1 and NAMES[2] in word(), 6000), "limbo: who didn't make it")
+    ok(doing("fail") == 1, "limbo: ...sitting down under the bar")
     t.tv.wait_for_timeout(800)
     shot(t.screens, "lb-04-result")
     clear_stamps(t.players)
-    ok(until(lambda: view(t.tv)["phase"] == "go" and view(t.tv)["level"] == 1, 12000), "limbo: the bar comes down by itself")
+    ok(until(lambda: "30°" in word(), 12000), "limbo: the next bar comes down")
+    ok(until(lambda: view(t.tv)["phase"] == "go" and view(t.tv)["level"] == 1, 12000), "limbo: and starts by itself")
     lean(mia, 0)
     ok(until(lambda: steve.locator(".lb .gauge").count() == 1, 8000), "limbo: bar two")
     clear_stamps(t.players, wait=False)
@@ -1535,21 +1555,22 @@ def t_limbo(t):
     ok(until(lambda: me(steve) in view(t.tv)["passed"], 6000), "limbo: Steve leans under it")
     ok(t.wait_phase("end", 20000), "limbo: Mia stays upright, time's up: one left under the bar")
     clear_stamps(t.players)
-    ok(until(lambda: t.tv.locator(".tvlb-crown").count() == 1 and NAMES[0] in t.tv.locator(".tvlb-big").inner_text(), 4000), "limbo: Steve is crowned")
+    ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and NAMES[0] in word(), 5000) and until(lambda: doing("champ") == 1, 2000), "limbo: Steve is crowned")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "lb-05-end")
     # blind lean: the phones measure, and nobody's angle shows until the round is over
-    tap(t.host.get_by_role("button", name=L("再来一局", "Play again")))
+    tap(t.host.get_by_role("button", name=L("再来一局", "Play again")), 12000)
     ok(t.wait_phase("ready"), "limbo: again")
-    t.host.get_by_role("button", name=L("盲仰", "Blind lean")).click()
+    P.limbo_mode(t.host, L("盲仰", "Blind lean"))
     ok(until(lambda: view(t.tv)["mode"] == "blind"), "limbo: blind lean")
     for g in t.players:
         wobble(g)
-    ok(len(view(t.host)["sensors"]) == 3 and t.host.locator(".lb .fz-sensor-on").count() == 1, "limbo: every phone still measures, nothing to turn on again")
+    ok(len(view(t.host)["sensors"]) == 3 and sensing() == 0, "limbo: every phone still measures, nothing to turn on again")
     t.tv.wait_for_timeout(700)
     shot([t.tv], "lb-06-blind-ready")
-    t.host.get_by_role("button", name=L("开始", "Start"), exact=True).click()
-    ok(until(lambda: view(t.tv)["phase"] == "go" and L("凭感觉", "by feel") in t.tv.locator(".tvlb-ask").inner_text(), 9000), "limbo blind: lean by feel")
+    start.click()
+    ok(until(lambda: view(t.tv)["phase"] == "go" and L("凭感觉", "by feel") in line(), 9000), "limbo blind: lean by feel")
+    ok(until(lambda: steve.locator(".lb-blind-target").count() == 1, 12000), "limbo blind: the count-in is over")
     target = view(t.tv)["angle"]
     lean(steve, target - 1)
     lean(mia, target + 4 if target + 4 <= 85 else target - 4)
@@ -1561,18 +1582,20 @@ def t_limbo(t):
     ok(until(lambda: view(t.tv)["phase"] == "result", 6000), "limbo blind: all locked")
     for g in t.players:
         wobble(g)  # (straight away: round two opens by itself, and a phone still held still would lock it)
-    ok(until(lambda: NAMES[2] in t.tv.locator(".tvlb-big.is-out").inner_text() and t.tv.locator(".tvlb-locks li").count() == 4, 3000), "limbo blind: furthest off is out, everyone's angle against the target")
+    ok(until(lambda: t.tv.locator(".tvlb-how.is-out").count() == 1 and NAMES[2] in word() and t.tv.locator(".tvlb-locks li").count() == 4, 3000), "limbo blind: furthest off is out, everyone's angle against the target")
     t.tv.wait_for_timeout(800)
     shot(t.screens, "lb-08-blind-result")
     clear_stamps(t.players)
     ok(until(lambda: view(t.tv)["phase"] == "go" and view(t.tv)["level"] == 1, 12000), "limbo blind: round two by itself")
-    ok(until(lambda: L("凭感觉", "by feel") in t.tv.locator(".tvlb-ask").inner_text(), 9000), "limbo blind: lean again")
+    ok(until(lambda: L("凭感觉", "by feel") in line(), 9000) and until(lambda: steve.locator(".lb-blind-target").count() == 1, 9000), "limbo blind: lean again")
     target = view(t.tv)["angle"]
     lean(steve, target)
     lean(mia, target + 12 if target + 12 <= 85 else target - 12)
-    ok(until(lambda: view(t.tv)["phase"] == "end", 8000), "limbo blind: decided")
+    ok(until(lambda: view(t.tv)["phase"] == "end", 12000), "limbo blind: decided")
     clear_stamps(t.players)
-    ok(until(lambda: t.tv.locator(".tvlb-crown").count() == 1 and L("正好", "spot on") in t.tv.locator(".tvlb-top").inner_text(), 4000), "limbo blind: the best feel, and how close")
+    # (locked while the reading was still settling, it can be a degree short)
+    close = lambda: re.search(r"正好|[少多] 1°|spot on|\(1° ", line())
+    ok(until(lambda: t.tv.locator(".tvlb-champ").count() == 1 and str(target) in line() and close(), 5000), f"limbo blind: the best feel, and how close ({line()})")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "lb-09-blind-end")
     t.end()

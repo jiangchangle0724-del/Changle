@@ -10,9 +10,11 @@ import { isMinor } from "../core/money";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf } from "./ledger";
+import { usualKnown, usualOf, type Usual } from "./insightBasics";
+import { rounded } from "./steps";
 import type { Changed } from "./transactions";
 
-export { usualOf, type Usual } from "./insightBasics";
+export { usualOf, type Usual };
 
 export type Budget = { id: string; category: string; currency: string; amount: number; made: string };
 export type Progress = {
@@ -73,6 +75,21 @@ export function setBudget(store: Store, b: { category: string; currency: string;
   const counted = budgetsOf(store).find((v) => v.category === b.category && v.currency === b.currency);
   const fields = { category: b.category, currency: b.currency, amount: b.amount, made };
   return outcome(counted ? store.change(counted.id, fields) : store.add("budget", BOOK, { id: newId(), ...fields }));
+}
+
+/**
+ * A first set of budgets, from what is usually spent (`usualOf`): each category that makes a fiftieth of it or more,
+ * at its average rounded up, largest first. The small change of a dozen other categories is left alone: a budget for
+ * it would only be one more bar to read. Categories that have a budget keep theirs. None while one of the three months
+ * has no lines yet: its averages would be too low to live by.
+ */
+export function firstBudgets(store: Store, usual: readonly Usual[], currency: string, today: Day): Usual[] {
+  if (!usualKnown(store, today, currency)) return [];
+  const set = new Set(budgetsOf(store).filter((b) => b.currency === currency).map((b) => b.category));
+  const mine = usual.filter((u) => u.currency === currency), whole = mine.reduce((sum, u) => sum + u.amount, 0);
+  return mine.filter((u) => u.amount * 50 >= whole && !set.has(u.category))
+    .map((u) => ({ ...u, amount: rounded(u.amount, currency) }))
+    .sort((a, b) => b.amount - a.amount || compare(a.category, b.category));
 }
 
 /** Removes a category's budget in one currency: every record for that pair. */

@@ -12,6 +12,12 @@ export function timeLabel(ms: number): string {
   return new Intl.DateTimeFormat(locale(), { timeZone: TZ, hour: "numeric", minute: "2-digit", hourCycle: getLang() === "zh" ? "h23" : "h12" }).format(ms);
 }
 
+/** The same without a.m. and p.m., for where they can't be mixed up (last orders today): "21:45", "9:45". */
+export function clockLabel(ms: number): string {
+  const parts = new Intl.DateTimeFormat(locale(), { timeZone: TZ, hour: "numeric", minute: "2-digit", hourCycle: getLang() === "zh" ? "h23" : "h12" }).formatToParts(ms);
+  return parts.filter((p) => p.type !== "dayPeriod").map((p) => p.value).join("").trim();
+}
+
 /** "今天", "明天", "11月13日周五". */
 export function dayLabel(ms: number, now = Date.now()): string {
   const d = vancouverDay(ms);

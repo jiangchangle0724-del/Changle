@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Avatar, colorFor } from "../../account/Avatar";
+import { Avatar, colorFor, seatColor } from "../../account/Avatar";
 import { reduced } from "../../lib/anim";
 import type { SeatView } from "../../shared/protocol";
 import { makeDumpling, makeKit, type Dumpling } from "./crowd/dumpling3d";
@@ -7,6 +7,7 @@ import { isXmas, jumpAt, moveAt, poseAt, propsOf, REST, type Prop } from "./crow
 import { colorOf } from "./crowd/who";
 import type { Flame, Say } from "./Floor";
 import { anyGl, glOf, ratioFor, SLOW_MS, WATCH_FRAMES, WATCH_MS, watchFrames } from "./robot3d";
+import { Toy } from "./toys";
 
 type Clock = {
   /** beats since the stream's first downbeat at what the speakers sound now (NaN: no music) */
@@ -505,7 +506,7 @@ export function Floor3D({
 export function NameTag({ s, host, small = false }: { s: SeatView; host?: string; small?: boolean }) {
   return (
     <span className={`dj-name${s.id === host ? " is-host" : ""}${small ? " is-small" : ""}`}>
-      <Avatar uid={s.uid} name={s.name} av={s.av ?? 0} ac={s.uid ? s.ac : colorFor(s.id)} size={small ? 20 : 26} frame={s.fr} />
+      <Avatar uid={s.uid} name={s.name} av={s.av ?? 0} ac={seatColor(s)} size={small ? 20 : 26} frame={s.fr} />
       <span>{s.name}</span>
     </span>
   );
@@ -526,7 +527,7 @@ export function Over({ id, says, flames, up, px }: { id: string; says: Say[]; fl
         .filter((f) => f.pid === id)
         .map((f) => (
           <span key={f.id} className="dj-flame">
-            🔥
+            <Toy name="fire" />
           </span>
         ))}
     </span>

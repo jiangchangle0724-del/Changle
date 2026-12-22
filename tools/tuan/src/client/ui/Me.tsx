@@ -1,38 +1,28 @@
 // 我的 (/tuan/me) and the carts (/tuan/cart): two of the app's three places along the bottom (TabBar,
 // common.tsx), as a phone app has them (Steve 2026-11-30). Nothing here is an account: what this phone
 // remembers (src/client/api.ts), and where its orders stand now, asked with each one's last four.
-// 我的: the orders, filtered as a shop app does (all, under way, to review), each with where it
-// stands; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
+// 我的: the orders still to come, as their tickets (Ticket.tsx, T78), the soonest first; the ones before,
+// a line each, those to review first; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
 import { useEffect, useState } from "preact/hooks";
 import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, ShopNews, StampView } from "../../api";
 import { BASE } from "../../base";
 import { priceCart } from "../../engine/order";
 import { fullName } from "../../engine/types";
-import { ApiFail, allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart, type KeptGood } from "../api";
-import { GiftTicket, MyCoupon } from "./Deals";
-import { dayText, pickupStage, slotWords, t, whenText } from "../i18n";
+import { ApiFail, allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, settle, shopNews, type Cart, type KeptGood } from "../api";
+import { CartLines } from "./CartLines";
+import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
+import { dayText, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
-import { brandStyle, EmptyArt, Ghosts, IconClock, IconNext, Keep, kindWord, money, priceText, Was, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
 import { BadgeCheer, BadgeWall, buyerHow, freshBadges, mayCheer, seeBadges, type BadgeView } from "./Badges";
 import { SaleTag } from "./Sale";
 import { StampCard } from "./Stamps";
 import { Stars } from "./Reviews";
+import { MineTicket, stageOf, standing, toCome } from "./Ticket";
+import { MyBookings } from "./BookCard";
 import { InstallCard } from "./install";
 import { pushCan, PushToggle } from "./push";
-
-type Stage = "cancelled" | "going" | "review" | "done";
-const stageOf = (card: MineCard): Stage => (card.status === "cancelled" ? "cancelled" : !card.picked ? "going" : card.mayReview ? "review" : "done");
-/** Where an order stands, in a word, as its buyer would put it. */
-function standing(card: MineCard, arrived: boolean): string {
-  const stage = stageOf(card);
-  if (stage === "cancelled") return t("statusCancelled");
-  if (stage === "review") return t("stateReview");
-  if (stage === "done") return t("stateDone");
-  if (card.how === "pickup") return t(pickupStage(card.status, arrived));
-  if (card.status === "new") return t("stateNew");
-  return t(card.how === "post" ? "statePost" : "stateDelivery");
-}
 
 function inputs() {
   const mine = myOrders();
@@ -56,15 +46,17 @@ export function warmMe() {
   ]);
 }
 
+/** The orders before that 我的 lists at first; the rest at a tap. */
+const PAST_SHOWN = 5;
+
 export function Me() {
   useLang();
   useTitle(t("tabMe"));
   const [input] = useState(inputs);
   const { mine, orders, items, kept, slugs } = input;
   const [last] = useState(() => lookMine.kept(orders));
-  const [cards, setCards] = useState<MineCard[] | null>(last?.orders ?? (mine.length ? null : []));
-  // MineCard has no arrival flag. Ask once per active offer, never infer arrival from confirmation.
-  const [arrived, setArrived] = useState(new Set<string>());
+  // (as this phone last saw them, till the answer comes: every one it has a card for, or none)
+  const [cards, setCards] = useState<MineCard[] | null>(() => last?.orders ?? (mine.every((one) => one.card) ? mine.map((one) => one.card!) : null));
   const [stamps, setStamps] = useState<StampView[]>(last?.stamps ?? []);
   // 店铺券: the coupons shops sent the numbers this phone ordered with
   const [gifts, setGifts] = useState<GiftView[]>(last?.gifts ?? []);
@@ -72,7 +64,7 @@ export function Me() {
   const [badges, setBadges] = useState<BadgeView[]>(last?.badges ?? []);
   const [cheer, setCheer] = useState<BadgeView[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [filter, setFilter] = useState<"all" | "going" | "review">("all");
+  const [allPast, setAllPast] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -139,12 +131,7 @@ export function Me() {
       (got) => {
         if (!active) return;
         setCards(got.orders);
-        const pickups = got.orders.filter(card => card.how === "pickup" && stageOf(card) === "going");
-        for (const id of new Set(pickups.map(card => card.offerId))) {
-          getOffer(id).then(({ offer }) => {
-            if (active && offer.arrived) setArrived(previous => new Set(previous).add(id));
-          }, () => undefined);
-        }
+        keepStands(got.orders);
         setStamps(got.stamps);
         setGifts(got.gifts);
         const earned = got.badges ?? [];
@@ -159,21 +146,21 @@ export function Me() {
     );
     return () => { active = false; };
   }, []);
-  const count = (stage: "going" | "review") => (cards ?? []).filter((card) => stageOf(card) === stage).length;
+  const going = toCome(cards ?? []);
+  // (to review first, then the latest)
+  const past = (cards ?? []).filter((card) => stageOf(card) !== "going").sort((a, b) => Number(b.mayReview) - Number(a.mayReview) || b.createdAt - a.createdAt);
   // 集点卡: the cards with coupons to use first; a shop this phone ordered from with two numbers shows which is which
   const cardsShown = [...stamps].sort((a, b) => b.rewards - a.rewards);
   const twice = (slug: string) => stamps.filter((card) => card.shop.slug === slug).length > 1;
+  // (店铺券's bell: one a shop, for the number of its latest order)
   const promos = new Map<string, { code: string; tail: string; name: string }>();
   for (const { shop, code } of cards ?? []) {
     const tail = mine.find(one => one.code === code)?.tail;
-    if (!tail) continue;
-    const key = shop.slug + ":" + tail;
-    if (!promos.has(key)) promos.set(key, { code, tail, name: shop.name });
+    if (tail && !promos.has(shop.slug)) promos.set(shop.slug, { code, tail, name: shop.name });
   }
-  const shown = (cards ?? []).filter((card) => filter === "all" || stageOf(card) === filter);
   const reviewed = (cards ?? []).filter((card) => card.stars !== null);
 
-  const savedFirst = cards !== null && !count("going");
+  const savedFirst = cards !== null && !going.length;
   const saved = goods.length > 0 && (
     <section class="home-block" aria-labelledby="me-goods">
       <h2 class="home-title" id="me-goods">{t("meGoods", { n: goods.length })}</h2>
@@ -192,7 +179,7 @@ export function Me() {
               <li key={`${one.offerId}:${one.itemId}`} ref={element => { if (element) row = element; }} class="saved-row">
                 <a class={now && !now.left ? "good good-out" : "good"} href={`${BASE}/t/${one.offerId}/${one.itemId}`}>
                   <span class="good-pic">
-                    {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" /> : <span class="good-initial">{[...name][0]}</span>}
+                    {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" /> : <span class="good-initial">{initial(name)}</span>}
                   </span>
                   <span class="good-name">{name}</span>
                   <span class="good-price">{priceText(price, unit)} <Was price={price} compareAt={now?.compareAt ?? null} /></span>
@@ -240,84 +227,100 @@ export function Me() {
         <p class="hint">{t("meHint")}</p>
       </section>
       {savedFirst && saved}
+      <MyBookings />
 
-      <section class="home-block" aria-labelledby="me-orders">
-        <h2 class="home-title" id="me-orders" tabIndex={-1}>
-          {t("myOrders")}
-        </h2>
-        {failed ? (
-          // (what's remembered here, without where it stands)
-          <>
-            <p class="hint">{t("meLookFailed")}</p>
-            <ul class="me-orders">
-              {mine.map((order) => (
-                <li key={order.code}>
-                  <a class="me-order" href={`${BASE}/o/${order.code}`}>
-                    <strong>{order.shop}</strong>
-                    <span>{order.title}</span>
-                    <span class="hint">{dayText(order.at)}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : cards === null ? (
-          <Ghosts kind="list" />
-        ) : cards.length === 0 ? (
-          <div class="me-none">
-            <EmptyArt />
-            <p class="hint">{t("meNone")}</p>
-            <a class="btn btn-quiet" href={`${BASE}/`}>
-              {t("toLook")}
-            </a>
-          </div>
-        ) : (
-          <>
-            {/* all of this phone's orders under way, told as they move (push.tsx): new ones join by themselves */}
-            {pushCan() !== "no" && (cards ?? []).some((card) => stageOf(card) === "going") && (
-              <div class="me-notify">
-                <p class="me-notify-line">{t("meNotifyLine")}</p>
-                <PushToggle where={{ kind: "mine", orders: (cards ?? []).filter((card) => stageOf(card) === "going").flatMap((card) => mine.filter((one) => one.code === card.code).map(({ code, tail }) => ({ code, tail }))) }} label={t("meNotify")} say={setToast} />
-              </div>
-            )}
-            <div class="tabs" role="group" aria-label={t("myOrders")}>
-              {(["all", "going", "review"] as const).map((one) => (
-                <button key={one} type="button" class="tab" aria-pressed={filter === one} onClick={() => setFilter(one)}>
-                  {one === "all" ? t("meAll", { n: cards.length }) : t(one === "going" ? "meGoing" : "meToReview", { n: count(one) })}
-                </button>
-              ))}
-            </div>
-            <ul class="me-orders">
-              {shown.map((card) => (
-                <li key={card.code}>
-                  <a class="me-order" href={`${BASE}/o/${card.code}`}>
-                    <span class="me-order-top">
-                      <strong>{card.shop.name}</strong>
-                      <span class={`chip${stageOf(card) === "review" ? " chip-new" : stageOf(card) === "cancelled" ? " chip-bad" : stageOf(card) === "done" ? " chip-good" : ""}`}>{standing(card, arrived.has(card.offerId))}</span>
-                    </span>
-                    <span>{card.store ? t("shopGoods") : card.title}</span>
-                    {/* 预约时间: the time booked, while it's still to come */}
-                    {card.slot && stageOf(card) === "going" && (
-                      <span class="order-slot">
-                        <IconClock size={14} />
-                        {t("orderSlot", { when: slotWords(card.slot) })}
-                      </span>
-                    )}
-                    <span class="hint">
-                      {t("cartCount", { n: card.pieces })} · {money(card.due)} · {dayText(card.createdAt)} · {card.code}
-                    </span>
-                  </a>
-                  {card.mayReview && (
-                    <a class="btn btn-primary btn-sm me-review" href={`${BASE}/o/${card.code}`}>
-                      {t("meReviewIt")}
+      {(failed && !cards) || cards === null || going.length > 0 || !past.length ? (
+        <section class="home-block" aria-labelledby="me-orders">
+          <h2 class="home-title" id="me-orders" tabIndex={-1}>
+            {t(going.length ? "meGoing" : "myOrders")}
+            {going.length > 1 && <span class="home-count">{going.length}</span>}
+          </h2>
+          {cards === null && failed ? (
+            // (what's remembered here, without where it stands)
+            <>
+              <p class="hint">{t("meLookFailed")}</p>
+              <ul class="me-orders">
+                {mine.map((order) => (
+                  <li key={order.code}>
+                    <a class="me-order" href={`${BASE}/o/${order.code}`}>
+                      <strong>{order.shop}</strong>
+                      <span>{order.title}</span>
+                      <span class="hint">{dayText(order.at)}</span>
                     </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : cards === null ? (
+            <Ghosts kind="list" />
+          ) : going.length === 0 ? (
+            <div class="me-none">
+              <EmptyArt />
+              <p class="hint">{t("meNone")}</p>
+              <a class="btn btn-quiet" href={`${BASE}/`}>
+                {t("toLook")}
+              </a>
+            </div>
+          ) : (
+            <>
+              <ul class="mine-tickets">
+                {going.map((card) => (
+                  <li key={card.code}>
+                    <MineTicket card={card} />
+                  </li>
+                ))}
+              </ul>
+              {/* all of this phone's orders under way, told as they move (push.tsx): new ones join by themselves */}
+              {pushCan() !== "no" && (
+                <div class="me-notify">
+                  <p class="me-notify-line">{t("meNotifyLine")}</p>
+                  <PushToggle where={{ kind: "mine", orders: going.flatMap((card) => mine.filter((one) => one.code === card.code).map(({ code, tail }) => ({ code, tail }))) }} label={t("meNotify")} say={setToast} />
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      ) : null}
+
+      {past.length > 0 && (
+        <section class="home-block" aria-labelledby={going.length ? "me-past" : "me-orders"}>
+          <h2 class="home-title" id={going.length ? "me-past" : "me-orders"} tabIndex={-1}>
+            {t(going.length ? "mePast" : "myOrders")}
+          </h2>
+          <ul class="me-past">
+            {past.slice(0, allPast ? past.length : PAST_SHOWN).map((card) => (
+              <li key={card.code} style={brandStyle(card.shop.color)}>
+                <a class="me-order" href={`${BASE}/o/${card.code}`}>
+                  <span class="store-logo me-order-logo" aria-hidden="true">
+                    {card.shop.logo ? <img src={photoUrl(card.shop.logo, true)} alt="" decoding="async" /> : initial(card.shop.name)}
+                  </span>
+                  <span class="me-order-words">
+                    <strong>{card.shop.name}</strong>
+                    <span class="hint">
+                      {t("cartCount", { n: card.pieces })} · {money(card.due)} · {dayText(card.createdAt)}
+                    </span>
+                    <span class="me-order-end">
+                      <span class={stageOf(card) === "review" ? "me-state me-state-review" : stageOf(card) === "cancelled" ? "me-state me-state-bad" : "me-state"}>{standing(card)}</span>
+                      <span class="code">{card.code}</span>
+                    </span>
+                  </span>
+                  {!card.mayReview && <IconNext size={16} />}
+                </a>
+                {card.mayReview && (
+                  <a class="btn btn-primary btn-sm" href={`${BASE}/o/${card.code}`}>
+                    {t("meReviewIt")}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+          {past.length > PAST_SHOWN && !allPast && (
+            <button type="button" class="btn btn-quiet btn-block" onClick={() => setAllPast(true)}>
+              {t("mePastAll", { n: past.length })}
+            </button>
+          )}
+        </section>
+      )}
 
       {!savedFirst && saved}
       <InstallCard />
@@ -337,8 +340,8 @@ export function Me() {
         <section class="home-block" aria-labelledby="me-promos">
           <h2 class="home-title" id="me-promos">{t("promoTitle")}</h2>
           {[...promos.values()].map(({ code, tail, name }) => (
-            <div key={code} class="me-notify" role="group" aria-label={`${name} · ••••${tail}`}>
-              <p class="me-notify-line">{name} · ••••{tail}</p>
+            <div key={code} class="me-notify" role="group" aria-label={name}>
+              <p class="me-notify-line">{name}</p>
               <PushToggle where={{ kind: "promo", code, tail }} label={t("promoLabel")} say={setToast} />
             </div>
           ))}
@@ -415,7 +418,7 @@ export function Me() {
               <li key={shop.slug}>
                 <a class="kept-card" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color ?? "amber")}>
                   <span class="store-logo kept-logo" aria-hidden="true">
-                    {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...(shop.name ?? shop.slug).trim()][0] ?? "")}
+                    {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : initial(shop.name ?? shop.slug)}
                   </span>
                   <strong class="kept-name">{shop.name ?? shop.slug}</strong>
                   {shop.kind && <span class="hint">{kindWord(shop.kind)}</span>}
@@ -455,8 +458,8 @@ export function Me() {
   );
 }
 
-/** One cart as its card shows it: from its group buy's page, what it holds and comes to. */
-function CartCard({ offerId, cart, onEmpty }: { offerId: string; cart: Cart; onEmpty: () => void }) {
+/** One cart as its card shows it: whose it is, in the shop's color, what it holds, to change there and then, what it comes to and the way to checkout. */
+function CartCard({ offerId, cart, onCart }: { offerId: string; cart: Cart; onCart: (cart: Cart) => void }) {
   const [page, setPage] = useState(() => getOffer.kept(offerId));
   const [problem, setProblem] = useState<"cartsGone" | "netDown" | "failed" | null>(null);
   const load = () => {
@@ -475,39 +478,51 @@ function CartCard({ offerId, cart, onEmpty }: { offerId: string; cart: Cart; onE
         <div class="row">
           <button type="button" class="btn btn-primary btn-sm" onClick={load}>{t("cartsRetry")}</button>
           {problem === "cartsGone" && (
-            <button type="button" class="btn btn-quiet btn-sm" onClick={onEmpty}>{t("cartsEmpty")}</button>
+            <button type="button" class="btn btn-quiet btn-sm" onClick={() => onCart({})}>{t("cartsEmpty")}</button>
           )}
         </div>
       </li>
     );
   }
   if (!page) return <li class="deal-ghost" aria-hidden="true" />;
-  const { lines, total, pieces, estimate } = priceCart(page.items, cart, page.deals);
+  const { lines, left, total, pieces, estimate } = priceCart(page.items, cart, page.deals);
   const open = page.offer.state === "open";
+  const store = page.offer.kind === "store";
   return (
-    <li class="me-cart">
-      <a class="me-order" href={`${BASE}/t/${offerId}`}>
-        <span class="me-order-top">
+    <li class="me-cart" style={brandStyle(page.shop.look.color)}>
+      <a class="me-cart-head" href={store ? `${BASE}/s/${page.shop.slug}` : `${BASE}/t/${offerId}`}>
+        <span class="store-logo me-cart-logo" aria-hidden="true">
+          {page.shop.look.logo ? <img src={photoUrl(page.shop.look.logo, true)} alt="" decoding="async" /> : initial(page.shop.name)}
+        </span>
+        <span class="me-cart-who">
           <strong>{page.shop.name}</strong>
-          <span class="hint">{t("cartCount", { n: pieces })}</span>
+          {!store && <span class="hint">{page.offer.title}</span>}
         </span>
-        <span>{page.offer.kind === "store" ? t("shopGoods") : page.offer.title}</span>
-        <span class="hint">
-          {lines
-            .slice(0, 3)
-            .map(({ item, qty }) => `${fullName(item)} × ${qtyText(item.unit, qty)}`)
-            .join(t("homeAnd"))}
-          {lines.length > 3 && ` ${t("cartsMore", { n: lines.length - 3 })}`}
-        </span>
+        <span class="me-cart-count">{t("cartCount", { n: pieces })}</span>
+        <IconNext size={16} />
       </a>
+      <CartLines
+        lines={lines}
+        onQty={(item, qty) => {
+          const next = { ...cart };
+          const fit = settle(item, qty, 0);
+          if (fit > 0) next[item.id] = fit;
+          else delete next[item.id];
+          onCart(next);
+        }}
+      />
+      {open && <SpendNudge deals={page.deals} goods={left} />}
       <div class="row-between">
-        <strong>{estimate && t("estimate") + " "}{money(total)}</strong>
-        <div class="row">
-          <button type="button" class="btn btn-quiet btn-sm" onClick={onEmpty}>
-            {t("cartsEmpty")}
-          </button>
+        <button type="button" class="link-btn" onClick={() => onCart({})}>
+          {t("cartsEmpty")}
+        </button>
+        <div class="me-cart-pay">
+          <strong>
+            {estimate && t("estimate") + " "}
+            {money(total)}
+          </strong>
           {open ? (
-            <a class="btn btn-primary btn-sm" href={`${BASE}/t/${offerId}?go=checkout`}>
+            <a class="btn btn-primary" href={`${BASE}/t/${offerId}?go=checkout`}>
               {t("checkout")}
             </a>
           ) : (
@@ -523,6 +538,17 @@ export function Carts() {
   useLang();
   useTitle(t("tabCart"));
   const [carts, setCarts] = useState(allCarts);
+  // (emptied, by its last − or all at once: said, and put back at a tap)
+  const [undo, setUndo] = useState<{ offerId: string; cart: Cart } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 5000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+  const keep = (offerId: string, cart: Cart) => {
+    saveCart(offerId, cart);
+    setCarts(allCarts());
+  };
   return (
     <div class="page page-home page-tabs page-grouped">
       <TopBar />
@@ -544,14 +570,22 @@ export function Carts() {
               key={offerId}
               offerId={offerId}
               cart={cart}
-              onEmpty={() => {
-                saveCart(offerId, {});
-                setCarts(allCarts());
+              onCart={(next) => {
+                keep(offerId, next);
+                setUndo(Object.keys(next).length ? null : { offerId, cart });
               }}
             />
           ))}
         </ul>
       )}
+      <Toast
+        text={undo && t("cleared")}
+        action={t("undo")}
+        onAction={() => {
+          if (undo) keep(undo.offerId, undo.cart);
+          setUndo(null);
+        }}
+      />
       <TabBar at="cart" />
     </div>
   );
@@ -564,7 +598,7 @@ function News({ shop }: { shop: ShopNews }) {
     <article class="news-shop">
       <a class="news-head" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
         <span class="store-logo news-logo" aria-hidden="true">
-          {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+          {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : initial(shop.name)}
         </span>
         <span class="news-who">
           <strong>{shop.name}</strong>

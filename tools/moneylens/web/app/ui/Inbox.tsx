@@ -39,10 +39,10 @@ const sizeText = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1
 
 /**
  * `open`: a waiting statement goes into the import as a chosen file does; once saved, the screen deletes it from the
- * server (Import.tsx). Turning the inbox on or off is synced at once, so that the record of its key reaches the
+ * server (Import.tsx). `openAll`: all of them do, together (one that cannot be opened comes without its file). Turning the inbox on or off is synced at once, so that the record of its key reaches the
  * person's other devices.
  */
-export function InboxPanel({ ask, store, open }: { ask: Ask; store: Store; open: (file: File, drop: string) => void }) {
+export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Store; open: (file: File, drop: string) => void; openAll: (all: { file: File | null; drop: string }[]) => void }) {
   const [state, setState] = useState<{ on: boolean; drops: Drop[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ tone: "error" | "done"; key: Key } | null>(null);
@@ -81,15 +81,27 @@ export function InboxPanel({ ask, store, open }: { ask: Ask; store: Store; open:
     await refresh();
   };
 
+  /** A waiting statement opened, as a file; null when it cannot be. */
+  const fileOf = async (drop: Drop): Promise<File | null> => {
+    const ahead = opened[drop.id];
+    const it = ahead && ahead !== "failed" ? ahead : inbox && (await openWaiting(inbox, drop.id));
+    return it ? new File([new Uint8Array(it.file)], it.head.name || "statement.pdf", { type: "application/pdf" }) : null;
+  };
   const take = async (drop: Drop): Promise<void> => {
     if (!inbox) return;
     setBusy(true);
-    const ahead = opened[drop.id];
-    const it = ahead && ahead !== "failed" ? ahead : await openWaiting(inbox, drop.id);
+    const file = await fileOf(drop);
     if (!alive.current) return;
     setBusy(false);
-    if (!it) return void setSaid({ tone: "error", key: "inboxNotOpened" });
-    open(new File([new Uint8Array(it.file)], it.head.name || "statement.pdf", { type: "application/pdf" }), drop.id);
+    if (!file) return void setSaid({ tone: "error", key: "inboxNotOpened" });
+    open(file, drop.id);
+  };
+  const takeEvery = async (drops: Drop[]): Promise<void> => {
+    if (!inbox) return;
+    setBusy(true);
+    const all: { file: File | null; drop: string }[] = [];
+    for (const drop of drops) all.push({ file: await fileOf(drop), drop: drop.id });
+    if (alive.current) openAll(all);
   };
 
   // (on here and on the server: on; the record without the server's half, or the other way round, is put right by turning it on again)
@@ -102,10 +114,11 @@ export function InboxPanel({ ask, store, open }: { ask: Ask; store: Store; open:
       {state === null ? <p class="hint" role="status">{t("working")}</p> : !on ? (
         <>
           <p class="hint">{t("inboxWhat")}</p>
-          <button type="button" class="btn btn-primary" disabled={busy} onClick={() => void run(() => startInbox(ask, store, true), "inboxTurnedOn")}>{t("inboxTurnOn")}</button>
+          <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => void run(() => startInbox(ask, store, true), "inboxTurnedOn")}>{t("inboxTurnOn")}</button>
         </>
       ) : (
         <>
+          {state.drops.length > 1 && <button type="button" class="btn btn-primary" disabled={busy} onClick={() => void takeEvery(state.drops)}>{t("inboxImportAll", { n: state.drops.length })}</button>}
           {state.drops.length > 0 && (
             <ul class="list inbox-drops" aria-label={t("inboxWaiting")}>
               {state.drops.map((drop) => {
@@ -119,7 +132,7 @@ export function InboxPanel({ ask, store, open }: { ask: Ask; store: Store; open:
                     {it === "failed" ? " · " + t("inboxCantOpen") : ""}
                   </span>
                   <span class="inbox-drop-ways">
-                    <button type="button" class="btn btn-primary btn-small" disabled={busy} onClick={() => void take(drop)}>{t("inboxImport")}</button>
+                    <button type="button" class={state.drops.length > 1 ? "btn btn-quiet btn-small" : "btn btn-primary btn-small"} disabled={busy} onClick={() => void take(drop)}>{t("inboxImport")}</button>
                     <button type="button" class="btn btn-quiet btn-small" disabled={busy} onClick={() => void run(() => deleteDrops(ask, [drop.id]), "inboxDeleted")}>{t("inboxDelete")}</button>
                   </span>
                 </li>;

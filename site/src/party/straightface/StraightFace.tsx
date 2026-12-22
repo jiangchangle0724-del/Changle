@@ -6,7 +6,8 @@
 import { Tag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CARDS, defaultPacks, PACKS, type Pack } from "../../data/straightface";
-import { GameShell, usePenalty } from "../../games/GameShell";
+import { GameShell, usePenalty, type GameShellProps } from "../../games/GameShell";
+import { Choice, Toggle } from "../../games/Setup";
 import { GAME_BY_ID } from "../../games/registry";
 import { sfx } from "../../lib/sfx";
 import { BACKDROP } from "./art";
@@ -234,6 +235,7 @@ export function StraightFace({ onBack }: { onBack: () => void }) {
 
   let body: React.ReactNode = null;
   let actions: React.ReactNode = undefined;
+  let setup: GameShellProps["setup"];
   let turn: string | undefined;
 
   if (writing) {
@@ -254,60 +256,34 @@ export function StraightFace({ onBack }: { onBack: () => void }) {
     body = (
       <div className="stack sf-setup">
         <RoleCast />
-        <div className="panel setup-panel">
-          <span className="field-label">{say(S.level)}</span>
-          <div className="seg" role="group" aria-label={say(S.level)}>
-            {LEVELS.map((l) => (
-              <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)}>
-                {levelLabel(l)}
-              </button>
-            ))}
-          </div>
-          <span className="field-label">
-            {say(S.packs)} <small className="sf-sub-inline">{say(S.packsPicked, { n: packs.length })}</small>
-          </span>
-          <PackPicker
-            picked={packs}
-            onChange={(next) => {
-              packsTouched.current = true;
-              setPacks(next);
-            }}
-          />
-          <div className="settings-row ink">
-            <span>
-              {say(S.seedsOn)}
-              <small className="sf-sub">{say(S.seedsHint)}</small>
-            </span>
-            <button type="button" className={`btn btn-sm ${seeds ? "btn-jade" : "btn-ghost ink"}`} aria-pressed={seeds} onClick={() => setSeeds((v) => !v)}>
-              {seeds ? (lang === "zh" ? "开" : "On") : lang === "zh" ? "关" : "Off"}
-            </button>
-          </div>
-          {n >= 4 && (
-            <div className="settings-row ink">
-              <span>
-                {say(S.betsOn)}
-                <small className="sf-sub">{say(S.betsHint)}</small>
-              </span>
-              <button type="button" className={`btn btn-sm ${bets ? "btn-jade" : "btn-ghost ink"}`} aria-pressed={bets} onClick={() => setBets((v) => !v)}>
-                {bets ? (lang === "zh" ? "开" : "On") : lang === "zh" ? "关" : "Off"}
-              </button>
-            </div>
-          )}
-          <div className="settings-row ink">
-            <span>
-              {say(S.ownOn)}
-              <small className="sf-sub">{say(S.ownHint)}</small>
-            </span>
-            <button type="button" className={`btn btn-sm ${own ? "btn-jade" : "btn-ghost ink"}`} aria-pressed={own} onClick={() => setOwn((v) => !v)}>
-              {own ? (lang === "zh" ? "开" : "On") : lang === "zh" ? "关" : "Off"}
-            </button>
-          </div>
-          <p className="hint-ink">
-            {n > MAX_PLAYERS ? say(S.tooMany) : say(S.seated, { n, m: n * 3 })} {n < 4 && n >= MIN_PLAYERS && say(S.bestWith)}
-          </p>
-        </div>
+        <p className="hint sf-center">
+          {n > MAX_PLAYERS ? say(S.tooMany) : say(S.seated, { n, m: n * 3 })} {n < 4 && n >= MIN_PLAYERS && say(S.bestWith)}
+        </p>
       </div>
     );
+    setup = {
+      says: [levelLabel(level), say(S.packsPicked, { n: packs.length }), n >= 4 && bets && say(S.betsOn), own && say(S.ownOn)],
+      children: (
+        <>
+          <Choice label={say(S.level)} value={level} onPick={setLevel} options={LEVELS.map((l) => ({ value: l, label: levelLabel(l) }))} />
+          <section className="set-item">
+            <h3 className="set-label">
+              {say(S.packs)} <small className="sf-sub-inline">{say(S.packsPicked, { n: packs.length })}</small>
+            </h3>
+            <PackPicker
+              picked={packs}
+              onChange={(next) => {
+                packsTouched.current = true;
+                setPacks(next);
+              }}
+            />
+          </section>
+          <Toggle label={say(S.seedsOn)} note={say(S.seedsHint)} on={seeds} onChange={setSeeds} />
+          {n >= 4 && <Toggle label={say(S.betsOn)} note={say(S.betsHint)} on={bets} onChange={setBets} />}
+          <Toggle label={say(S.ownOn)} note={say(S.ownHint)} on={own} onChange={setOwn} />
+        </>
+      ),
+    };
     actions = (
       <button type="button" className="btn btn-primary btn-lg" onClick={start} disabled={bad}>
         {say(S.start)}
@@ -603,7 +579,7 @@ export function StraightFace({ onBack }: { onBack: () => void }) {
   const status = pub && pub.phase !== "lobby" ? ({ kind: "round", current: pub.roundNumber, total: pub.roundsPlanned } as const) : undefined;
 
   return (
-    <GameShell title={GAME_BY_ID.straightface.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={status} roster={{ turn }} actions={actions}>
+    <GameShell title={GAME_BY_ID.straightface.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={status} roster={{ turn }} actions={actions} setup={setup}>
       <div className="sf">
         <div className="sf-backdrop" aria-hidden="true" style={{ backgroundImage: `url(${BACKDROP})` }} />
         <div className="sf-phase" key={`${pub?.phase ?? "setup"}-${r?.index ?? 0}-${curtainFor ?? ""}-${termSeen ? 1 : 0}`}>

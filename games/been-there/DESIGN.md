@@ -8,13 +8,13 @@ keep. For whoever adjusts the design next. How to run and deploy the game is in
 
 It is one of changle.ca's games, so it wears two looks, one inside the other:
 
-* **The frame is changle.ca's.** Top bar, buttons, panels, sheets, fields, tabs and type are the
-  site's night room (`party-games/DESIGN.md` in the site's code): night and dusk panels with a
-  hairline, Unbounded headings and Figtree text, pill buttons, sheets that rise with a handle,
-  tabs that float frosted over the bottom of the screen, and a bilingual title (the reader's
-  language leads). The game's gel is **#ff8a6b**: its main button on each screen glows in it, it
-  rings the question when it's your move, it lights your team in the lobby, and it spills down
-  from the top of the screen as the room light. Night only, like the rest of the site.
+* **The frame is changle.ca's.** Buttons, panels, sheets, fields and type are the site's night room
+  (`party-games/DESIGN.md` in the site's code): Unbounded headings and Figtree text, pill buttons,
+  sheets that rise with a handle, and a bilingual title (the reader's language leads). What floats
+  over the table is near-solid night glass (`--glass` in `hud.css`), never a blur: the picture under
+  it is drawn again every frame, and a blur would have to be as well. The game's gel is **#ff8a6b**:
+  the one thing to press on each screen is in it. Gold (`--gold`) is for winning: the ring round a
+  face, what's still missing, who won. Night only, like the rest of the site.
 * **The printed things are the game's own.** Step 5 picked them from three directions (the style
   sheet, `dist/styles.html`, still shows all three): **the golden age of travel**, 1930s posters,
   luggage labels, passport stamps and boarding passes. Navy paper, cream ink and vermilion, type
@@ -26,12 +26,13 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 * **The board** is a round turntable around an air-age route map (a polar projection). Since issue
   #44 the world in the middle is real: NASA's satellite pictures, daylight where the sun is up right now
   and the city lights where it has set (below, "The real world in the middle"). The ring round it stays
-  printed, each city's space washed in its region's colour. On the big screen a 3D globe sits in the
-  middle, under the board where the flat map is, so the tokens stand on it, wearing the same pictures.
+  printed, each city's space washed in its region's colour. The 3D table has a globe set into its middle
+  on every screen; where it isn't up, the big screen has a 3D globe of its own under the drawn board,
+  wearing the same pictures.
   A team crossing to another region flies there along the great circle, its own token flying it. On a
   phone the player picks how big the board is drawn (below, "The map's size").
 * **A board on a table**, as the original Monopoly is: seen from a chair, it leans back at rest, 26
-  degrees on a phone or a laptop, at every size of its map, and 30 on the big screen (`boardLean` in
+  degrees on a phone or a laptop, at every size of its map, and 38 on the big screen (`boardLean` in
   `ui/Board.tsx`; until 11-12 a phone's board, and a laptop's bigger map, lay flat). With the 3D
   board up, a phone's or a laptop's leans 38 (`LEAN.table3d`, since 12-20; it eases there as the 3D
   picture comes up, and back if 3D is turned off): seen from lower down the travelers stand as
@@ -90,35 +91,75 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   in toward the middle, a little smaller the more there are (`slots`), each whole and wearing its
   team's letter like the owner's mark on a city; the one whose turn it is hops.
 * **Each city** has a poster built around its rule (Venice floods, Tokyo's trains are packed) and a
-  passport stamp whose outline is its region's shape. The lobbies open on them: five on the big
-  screen above the game's name, three fanned out and dealt in beside it on a phone (`.lobby-hero`,
-  11-29), so a player who scans in sees the game before the form.
+  passport stamp whose outline is its region's shape.
 * **Moments are animated**: dice landing, banknotes changing hands, cards coming off their deck, the first-person
   touchdown in each new city (out of the plane window, through the clouds, the real local time and
-  the live weather), and the finale (an exit stamp, teams read out last to first, the winners'
-  medal, stamps and falling paper).
-* **The report card (战报)** follows the finale (`ui/ReportCard.tsx`, `ui/tripReport.ts`), from what the
+  the live weather), and the ending (at the same table: "The screens", below).
+* **The report card (战报)** follows the ending (`ui/ReportCard.tsx`, `ui/tripReport.ts`), from what the
   room counted for each team over the game (`Tally` in `room/protocol.ts`, sent only once it's over):
   up to five awards in a fixed order (top landlord, priciest night, quiz champ, auction ace, hottest
   dice with three throws or more, doubles king, Immigration regular; nothing for nothing, a tie
-  shared), and the dice, a bar for each total of two against a dot for the long run, with the numbers
-  in words, so nobody has to wonder whether they were loaded. On a phone it comes in under the
-  standings, with 存成图片: a 1080 × 1350 picture drawn on a canvas in the game's fonts and colours
-  (`ui/reportPicture.ts`), shown in a sheet to press and hold (a data address, which WeChat saves too),
-  share where the phone can, or download (a blob address of plain bytes: a data one downloaded nothing
-  on an iPhone). An iPhone that can share gets one button instead, 存到相册或分享: a web page can't put
-  a picture in Photos and a download goes to the Files app (from the Home Screen, nowhere), but the
-  share sheet's 存储图像 puts it in Photos. The sheet sits beside the card, not in it: the card's
-  entrance moves it, and a moving card holds a fixed sheet inside itself. The big screen has no room
-  for both, so once the teams are
-  in, the standings' column turns between them and the card every 12 s, beside the winners' card,
-  sized in `vh` to fit 1280×720 (five awards take a third row, and the chart gives up a little height
-  for it). A game started at a table has the way back to it in the big screen's top corner, beside
-  the exit stamp, where it takes no height from the results.
+  shared; the big screen has room for four), and the dice, a bar for each total of two against a dot for
+  the long run, with the numbers in words, so nobody has to wonder whether they were loaded.
+  **The picture to send** (`ui/reportPicture.ts`) is a poster, 1080 × 1350: the winner's traveler, arms
+  up, in a gold ring over a photograph of the table, who won, every team, the awards, and a code to scan
+  that opens the game (`?from=poster`). A JPEG, a fifth of a PNG's weight. It's shown in a sheet to press
+  and hold (a data address, which WeChat saves too), share where the phone can, or download (a blob
+  address of plain bytes: a data one downloaded nothing on an iPhone). An iPhone that can share gets one
+  button instead, 存到相册或分享: a web page can't put a picture in Photos and a download goes to the
+  Files app (from the Home Screen, nowhere), but the share sheet's 存储图像 puts it in Photos. The sheet
+  sits beside the card, not in it: the card's entrance moves it, and a moving card holds a fixed sheet
+  inside itself.
 * **The printed things are drawn in code** (SVG, CSS, a canvas for the paper grain) and the sounds are
   synthesised in the browser. What's real comes as files, each credited: the cities' photos and
   recordings (below), the songs (streamed from Apple), the satellite pictures of the world, and the
   game's own music (written for it in code, played with sampled instruments: "The music", below).
+
+## The screens
+
+Laid out again on 12-21, after playing it through as somebody new to it, on every kind of screen. What
+each has to keep doing:
+
+* **The table is the screen.** The 3D picture is drawn edge to edge and what the page has to say floats
+  over it: who's playing along the top, one card when there's something to answer, one bar at the bottom
+  with the big round button in its middle. Upright they stack; on a screen wider than tall what to do is
+  on the right (`SIDE` in `ui/floats.ts`, and the same line in `hud.css`). The board is a square inside
+  the screen, as big as what floats leaves room for (`ui/frame.ts`: pure sums, `tests/frame.test.ts`), and
+  its map looks at the middle of what's free at the moment (`useHud`): a card coming up moves the view
+  over, never the square. Anything that floats says so (`data-hud`).
+* **One thing to press.** The big round button is what this team can do now (掷骰子, 结束回合); on another
+  team's turn it's that team's face. A question comes up as a card with what it's about, its picture and
+  what answering costs ("买完还剩 $1,360"). A turn with nothing left to do in it ends itself: a ring runs
+  down round the button and any touch stops it (`nothingLeft` in `ui/tips.ts`; 设置 turns it off).
+* **The lobby is a photograph of the table** (`table-tall.webp`, `table-wide.webp`, made by
+  `scripts/photo.cjs` from the game itself) with 开始 on it. How many people and how many computers play is
+  two counters; the rules, the length and the big screen are one tap away (玩法设置). A phone that opens
+  the room's link is a player at once.
+* **It teaches itself** (`ui/tips.ts`, `ui/Tip.tsx`): a new player gets a few words at the moment they
+  matter (the throw, the goal, buying, building, a deal, an auction), each once or twice in a phone's life
+  (`bt.told`). 怎么玩 is four pictures (`ui/HowTo.tsx`). No form, no manual, nothing to type.
+* **My cities** (`ui/Deeds.tsx`) are shelves, one for each set it has a part of: what's missing is a pale
+  outline with the face of whoever has it, and a full set has one button that builds where the rules allow
+  next. One city short of a set, 去换 opens the trade with a price already on the table
+  (`engine/helper.ts`), and a computer team says beforehand whether it would agree.
+* **Sheets** (`ui/common.tsx`, `ui/drag.ts`) follow the finger down and go with a flick; the phone's back
+  button closes what's open and never leaves the game (`ui/back.ts`: one entry in the browser's history
+  while anything is open).
+* **The ending** (`ui/Finale.tsx`) is at the same table, not built again: the camera goes down by the
+  winner, who dances, with fireworks; the teams are read out last to first; then another game, or the
+  poster to send.
+* **The big screen** (`ui/Screen.tsx`, `tv.css`) is the same table for a room to look at. Every size on it
+  goes by the screen's own (`html.on-tv`: 1rem is 23 px at 1920 × 1080), so a 720p projector and a 4K TV
+  show the same picture, and the smallest words can be read from a sofa. The teams are plates along the
+  top, the leader's with a crown; down the right, whose turn it is and whatever is on, shrunk to fit if it
+  has to be (`ui/Fit.tsx`), and the last things that happened. What a team says from its phone comes out
+  from under its plate, and its traveler acts it out on the table. Its lobby is the photograph and a code
+  that scans from across the room.
+* **The first second** (`scripts/build.mjs`, `src/client/boot.html`, `boot.ts`): the page's own first bytes
+  are the lobby's picture and the game's name, drawn (`art/logo.json`, made by `scripts/logo.py`), so there
+  is something to see before any code is in. Files are asked for with a mark of their contents (`file` in
+  `base.ts`) and kept by the browser for a month (`dist/client/_headers`). A link sent to a friend shows
+  the table (`media/3d/share.jpg`, 1200 × 630).
 
 ## See it while you work
 
@@ -135,15 +176,16 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | File | What |
 | --- | --- |
 | `src/client/art/art.css` | The printed things' inks (paper, ink, map, dice, coins, banknotes, weather), their three fonts, and the board, posters and stamps. |
-| `src/client/styles.css` | The frame: changle.ca's night tokens (`--night`, `--dusk`, `--gel`...) and the names the screens use (`--bg`, `--surface`, `--accent`...), the fonts, layouts (phone tabs; everything side by side from 960 px; the big screen), buttons, panels and sheets, and the scenes (touchdown, finale). |
+| `src/client/hud.css`, `tv.css` | A player's screen (what floats over the table, the lobby, the sheets, the ending), and the big screen's. They come after `styles.css`. |
+| `src/client/styles.css` | The frame: changle.ca's night tokens (`--night`, `--dusk`, `--gel`...) and the names the screens use (`--bg`, `--surface`, `--accent`...), the fonts, buttons, panels and sheets, the board's place in the page, and the scenes (a move, the touchdown, cards, the quiz). |
 | `src/client/art/characters.tsx` | The six characters and their moods. |
 | `src/client/art/posters*.tsx`, `stamps.tsx` | The 22 city posters and passport stamps. |
 | `src/client/art/RoundBoard.tsx`, `RouteMap.tsx` | The round board, and the route map over the world: cities, lamps, flights (and the drawn map that stands in until the pictures are in). |
 | `src/client/art/satellite.ts`, `SatMap.ts`, `src/client/media/map/`, `scripts/satellite.mjs` | The real world in the middle: where the sun is, the pictures (made by the script from NASA's), and their painting under the board. |
 | `src/client/art/dice.tsx`, `Passport.tsx`, `LandingCard.tsx`, `icons.tsx`, `texture.ts` | Dice, the passport, the arrival card, small icons, paper grain and stamp speckle. |
-| `src/client/globe/` | The big screen's 3D globe (three.js): the real world day and night, city lights, flights. |
+| `src/client/globe/` | The big screen's 3D globe where the 3D table isn't up (three.js): the real world day and night, city lights, flights. |
 | `src/client/world3d/`, `ui/World3D.tsx`, `ui/stage3d.ts`, `src/client/media/3d/`, `scripts/travelers/` | The board in 3D: the travelers (real people, their moves, their things), the globe in the middle, the room it sits in (`room.ts`: the table, the window's sun through the day, the lamp at night), the shadows, the board's edge; how the layer is fed from the 2D board, and how the models are made. |
-| `src/client/ui/` | The screens: `Game.tsx` (phone), `Screen.tsx` (big screen), `Board.tsx` and `mapView.ts` (the board, and its size and drag on a phone), `Decision.tsx` (the questions a team answers; `aim.ts` the spaces they're about, lit on the board), `Trivia.tsx` (the waiting teams' quiz: the pop-up and the card to read), `TurnClock.tsx` (the turn clock's countdown), `Moments.tsx` (dice, banknotes, cards; `notes.ts` the bills a sum is paid in), `Ride.tsx` and `ridePlan.ts` (the first-person move), `Touchdown.tsx`, `Finale.tsx`, `Lobby.tsx`, `Home.tsx`, `Settings.tsx`, `Fullscreen.tsx`, `common.tsx` (team colours, chips, buttons). |
+| `src/client/ui/` | The screens: `Game.tsx` and `Hud.tsx` (a player's), `Screen.tsx` (big screen), `frame.ts` and `floats.ts` (where the board stands among what floats), `Board.tsx` and `mapView.ts` (the board, and its size and drag on a phone), `Decision.tsx` (the questions a team answers; `aim.ts` the spaces they're about, lit on the board), `Trivia.tsx` (the waiting teams' quiz: the pop-up and the card to read), `TurnClock.tsx` (the turn clock's countdown), `Moments.tsx` (dice, banknotes, cards; `notes.ts` the bills a sum is paid in), `Ride.tsx` and `ridePlan.ts` (the first-person move), `Touchdown.tsx`, `Finale.tsx`, `Lobby.tsx`, `Home.tsx`, `Settings.tsx`, `Fullscreen.tsx`, `common.tsx` (team colours, chips, buttons). |
 | `src/client/sound.ts`, `controls.ts`, `fullscreen.ts`, `keyboard.ts` | Sounds; vibration and shake to roll; full screen; sheets above a phone's keyboard. |
 | `src/client/music.ts`, `ui/localSong.ts`, `ui/Local.tsx`, `src/client/local.ts`, `src/client/songs.json` | Being there: the local hit a second visit plays (the player; which song, when, on which device; "Now playing"), the arrival card's local part, prices in local money, and the data (songs, hellos, exchange rates). |
 | `src/client/bgm.ts`, `ui/bgmPlan.ts`, `ui/Bgm.tsx`, `src/client/bgm.json`, `src/client/media/music/`, `scripts/music.mjs`, `scripts/music/` | The game's music: the player; what plays, how loud and on which device; the files and their loop points; the score and the script that plays and mixes it. |
@@ -174,11 +216,9 @@ Each of these was measured or is tested. Check them again after a change.
    are never cut short: on the ride's departures board one that doesn't fit wraps onto a second line.
    A bigger map stays inside its box (`.boardwrap.zoomable` clips it); a trade's two sides stack on a
    phone under 360 px.
-2. **Nothing runs off the big screen.** It fits at 1600×900, 1366×768 and 1280×720. The "now"
-   column shrinks its cards when they're taller than the room (`FitColumn` in `Screen.tsx`); the
-   finale is sized in `vh`. Where the side has room for two columns (16:9 and 16:10), the log runs
-   under the standings and fades out at the bottom (the side is the named container `side`: a query
-   without a name would measure the table, the log's nearest container, and never show it).
+2. **Nothing runs off the big screen.** It fits at 1600×900, 1366×768 and 1280×720, sized from the
+   screen itself. The column beside the table shrinks its cards when they're taller than the room, in the
+   game and at the end (`FitColumn` in `Fit.tsx`).
 3. **The night.** The characters are drawn in navy ink: on the night they need the thin paper
    edge (`--face-edge`), or poles and legs disappear.
 4. **Reduced motion.** The game's own switch stops every animation. The system's "reduce motion"
@@ -286,11 +326,13 @@ comes from and who made it, and the credits page lists them all.
 
 A phone or a laptop draws the board at the size the player picks (`prefs.mapSize`, kept on the
 device): in the menu (地图大小: 小, 中, 大), or with the round button in the board's top right corner,
-which goes round the three, its marks saying which it is. The big screen always fits the whole board.
+which goes round the three, its marks saying which it is (over the bar's right end now that the table
+fills the screen). The big screen always fits the whole board.
 
-* **Small** fits the whole board in its box, as before. **Medium** draws it 1.5 times as big and
-  **large** 2.2 times (`ZOOM` in `ui/mapView.ts`); the box shows part of it, which a finger (or the
-  mouse) drags round, a flick gliding on. A drag never opens a city; a tap still does.
+* **Small** shows the whole board in what's free of the screen. **Medium** draws it 1.5 times as big and
+  **large** 2.2 times (`ZOOM` in `ui/mapView.ts`); the screen shows part of it, which a finger (or the
+  mouse) drags round, a flick gliding on, a little past the edge and back. A drag never opens a city; a
+  tap still does.
 * **Who starts where.** A phone (under 600 px the short way) starts at medium: the whole board is only
   about 290 to 370 px across there, which puts the airport codes at 7 to 9 px and the tokens at 20 px.
   A tablet or a computer starts at small: its board is 560 to 640 px already.
@@ -326,8 +368,8 @@ which goes round the three, its marks saying which it is. The big screen always 
   screen together, the board leans back further (seen from lower down, so the travelers, the houses
   and the landmarks stand up off it), down, it lies flatter: 12° to 50°, half a degree at a time,
   kept on the phone (`prefs.tilt`, `bt.tilt`; 26° untouched). Both along together, the bigger map goes
-  with them. At small one finger still scrolls the page (`touch-action: pan-y`), two are the map's;
-  Safari's own page pinch stays off the board (`gesturestart`). On a laptop, Ctrl and the wheel (a
+  with them. The game's page never scrolls (`.game` is `overflow: clip`), so every finger on the table is
+  the map's; Safari's own page pinch stays off the board (`gesturestart`). On a laptop, Ctrl and the wheel (a
   touchpad's pinch) zoom about the pointer the same way. Not on the big screen, and nothing during a
   move (its camera has the view). Gestures move the view at once: nothing eases or slides.
 * **Your own move.** The ride's camera takes the view over where the map is (`release`): the dice
@@ -335,8 +377,8 @@ which goes round the three, its marks saying which it is. The big screen always 
   over where the token landed (`adopt`). One camera, no jump at either end, and nothing is drawn again
   at the throw. Flat (reduced motion, first-person off) the view goes along with the token as it walks;
   with reduced motion it holds still and is over the landing once the token is there.
-* **Where else it shows.** Held sideways, the box is the board's square on the left. Other teams' tokens
-  walk and stamp on the bigger map (their stamp is inside the frame that moves). The one-phone demo
+* **Where else it shows.** Held sideways, the board is in what the card on the right leaves. Other teams'
+  tokens walk and stamp on the bigger map (their stamp is inside the frame that moves). The one-phone demo
   plays the same.
 
 ## Being there: the local hit, the arrival's local part, local money
@@ -723,7 +765,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   each); a big happy face (over 56 px: the medal) has its own 384 px picture (`-hero`). Made from the
   shipped travelers (`scripts/travelers/portraits-make.cjs`); the 3D board off, the drawn characters
   are back, as the tokens are.
-* **The globe in the middle** (a phone's and a laptop's; the big screen has its own, GlobeLayer):
+* **The globe in the middle** (every screen's; without the 3D board the big screen has another, GlobeLayer):
   the real world as a globe set into the board where the flat map is (`world3d/globe.ts`), most of it
   under the board, in a brass ring with its degrees cut in (`--globe-ring`), the earth's blue light on
   the table round it. 180 units across its horizon, inside where the tokens stand (`slots`: from 294
@@ -853,7 +895,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   their edges and over their bars (a quarter of their own light, fading over some 170 units), as a
   bright thing does in an eye or a lens. The frame's corners are a little darker than its middle
   (the room's own shade, 14% by day to 30% at night, from half way out to the corners), so the eye
-  goes to the board; on the big screen too, inside the soft edge the page gives its picture. And while the
+  goes to the board; on the big screen too. And while the
   sun is low and still up, its light leaks in from the window's side of the frame (up to 13%, in
   the sun's colour then), wherever the window is on the screen as the camera stands. All of it is
   drawn in the layer's own pass (one quad over the frame, under a card held up to be read): no
@@ -901,8 +943,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   (the game's coral, written on as a postcard's back is: a stamp, a postmark, lines for the
   address). A card is 144 by 98 units, a postcard to the travelers' scale. Drawn, the top card
   leaves its pile with its back up (170 ms), comes up to the viewer turning over (by 660 ms) and
-  is held facing them, 70% of the frame's width (no wider than 330 px; another team's 58%), in
-  the middle of what the play window leaves of the board (`stage.cover`), a soft shade behind it.
+  is held facing them in the middle of what the page leaves free of the screen (`stage.free`), 70% of
+  its width (no wider than 330 px; another team's 58%), a soft shade behind it; what the page lights on
+  the board goes out meanwhile (`.card-up`), or it would shine through the card.
   Its face is printed here, in the page's language: cream paper and navy ink (`--print-paper`,
   `--print-ink`), the deck's name on a strip in the deck's own colours with whose card it is at the
   strip's end (the team's letter on its colour, its name before it), the title in the display
@@ -917,11 +960,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   dice's sign, which would otherwise show through it. A test holds a draw at a moment
   (`window.__w3dDraw`) and reads the card (`window.__w3dCard`); `tests/cards3d.test.ts`.
 * **On the big screen** it's the same room: the same table with the cup, the passport and the two
-  decks on it, the same light, the same room beyond. The board stands in the page with no frame
-  round it there, so the picture ends softly at the board's square, not at a cut (a mask on the
-  layer's canvas, `.world3d.edge-soft` in `styles.css`). A card drawn, anyone's, comes off the real
-  deck as the token gets to its space and is held up for the room to read: three fifths of the
-  board's square wide whatever the screen's size, whose it is on its strip, till the next throw or
+  decks on it, the same light, the same room beyond, edge to edge. A card drawn, anyone's, comes off the
+  real deck as the token gets to its space and is held up for the room to read: three fifths of what the
+  plates and the side leave free, whatever the screen's size, whose it is on its strip, till the next throw or
   5.6 s at the most, then back onto its pile in half a second (`useTableCard` in `ui/Moments.tsx`,
   `far` in `world3d/cards.ts`); the page's own card and its disc don't come up over the middle of
   the board meanwhile, unless the middle is showing something else (an auction, a quiz, the
@@ -1152,8 +1193,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   (quieter for another team's on a phone) and a buzz for the phone's own. Only sets made while the
   screen is up.
 * **Sent to Immigration:** the gate comes down over the board.
-* **Rio's samba** (`ui/Samba.tsx`). A team that says it will dance gets a ready card on its phone,
-  under the top bar: stand up, leave room for a step, what comes next, and one big Start. The
+* **Rio's samba** (`ui/Samba.tsx`). A team that says it will dance gets a ready card, the whole of its
+  phone: stand up, leave room for a step, what comes next, one big Start, and a button for the sound when
+  it's off and the band would play on this phone. The
   other phones and the big screen say whom they're waiting for. Nothing starts until Start is
   pressed; left alone for 60 s it starts by itself (the card counts its last 15 s; never in the
   one-phone demo). Then every screen counts down 5 4 3 2 1 from the server's moment, a whistle to
@@ -1189,15 +1231,14 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   city struck wears a tag, 陨石坑 or 戒严, a meteor's crater where its buildings stood. Nothing in it
   flashes more than once, and the rings come under twice a second. With reduced motion the board plays
   nothing and the card is simply there.
-* **Reactions** (表情, `ui/Reactions.tsx`). A team's player taps the round button in the board's top left
-  corner (the map's size is in the top right) and picks one of five: its own character in a mood, with
-  its word (好耶！ 不会吧！ 呜呜… 嗯？ 嘿嘿). No typing, so there's nothing to watch over. Every screen in
-  the room shows it at once for 2.8 s, a pill in the team's colour with the face, the word and the
-  team's letter: on a phone under the button (on your turn the play window covers the board's lower
-  part), on the big screen rising off the board's bottom left corner, bigger, with a small sound. One a
-  player every 1.5 s (the room drops quicker ones), never kept, and drawn on a layer of its own, so one
-  arriving mid-move redraws nothing else. Not in the one-phone demo; with reduced motion they fade in
-  and out in place.
+* **Reactions** (表情, `ui/Reactions.tsx`). A team's player taps the round button beside the map's and picks
+  one of five: its own character in a mood, with its word (好耶！ 不会吧！ 呜呜… 嗯？ 嘿嘿). No typing, so
+  there's nothing to watch over. Every screen in the room shows it at once for 2.8 s: on a phone a pill in
+  the team's colour beside the board; on the big screen a speech bubble from under the team's plate, with a
+  small sound. On the 3D table the team's traveler acts it out, on every screen (`said` in
+  `world3d/main.ts`: the moods' own gestures). One a player every 1.5 s (the room drops quicker ones),
+  never kept, and drawn on a layer of its own, so one arriving mid-move redraws nothing else. Not in the
+  one-phone demo; with reduced motion they fade in and out in place.
 * **Vibration** (`controls.ts`) works where a page is allowed to vibrate: Android. It buzzes on
   your turn, your press on the dice (or any answer), the landing, money in and out, a city bought, a
   card, Immigration, an auction, a trade offer and going broke. iPhones can't buzz from a page: the

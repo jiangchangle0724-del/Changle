@@ -76,7 +76,8 @@ export function stopMusic() {
 
 export function haptic(pattern: number | number[] = 8) {
   try {
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(pattern);
+    // (a browser refuses, and says so in the console, until the page has been touched once)
+    if (typeof navigator !== "undefined" && "vibrate" in navigator && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(pattern);
   } catch {
     /* no haptics on this device */
   }

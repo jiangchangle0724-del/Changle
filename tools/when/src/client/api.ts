@@ -2,7 +2,9 @@
 // shown, sent with every request), the name last used, and the gatherings it has opened.
 import { BASE } from "../base";
 import { sameName } from "../engine/invited";
-import type { Day, Grain } from "../engine/types";
+import { cleanTimes } from "../engine/minutes";
+import { cleanAnswers, slotsOf } from "../engine/slots";
+import type { Answers, Day, EventState, Grain, Times } from "../engine/types";
 import type { HostAction } from "../room/event";
 import { KEY_HEADER, type ApiError, type Claimed, type CreateBody, type Created, type Hosted, type SaveBody, type Saved, type Snapshot, type Voted } from "../room/protocol";
 
@@ -12,6 +14,14 @@ const read = (name: string): string | null => {
     return localStorage.getItem(name) ?? memory.get(name) ?? null;
   } catch {
     return memory.get(name) ?? null;
+  }
+};
+const drop = (name: string): void => {
+  memory.delete(name);
+  try {
+    localStorage.removeItem(name);
+  } catch {
+    // private mode
   }
 };
 const write = (name: string, value: string): void => {
@@ -58,8 +68,33 @@ export function takeMoveKey(): string | null {
 export const savedName = (): string => read("when.name") ?? "";
 export const saveName = (name: string): void => write("when.name", name);
 
-/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). */
-export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain };
+/**
+ * What someone new has tapped before saying who they are: kept on this phone, so closing the page
+ * (or WeChat closing it) loses nothing, and gone once it's saved under a name.
+ */
+export const keepDraft = (code: string, row: { answers: Answers; times: Times }): void =>
+  Object.keys(row.answers).length > 0 ? write(`when.draft.${code}`, JSON.stringify(row)) : drop(`when.draft.${code}`);
+export const dropDraft = (code: string): void => drop(`when.draft.${code}`);
+/** That draft, as far as it still fits the gathering; null when there is none. */
+export function keptDraft(code: string, state: Pick<EventState, "days" | "grain">): { answers: Answers; times: Times } | null {
+  try {
+    const kept = JSON.parse(read(`when.draft.${code}`) ?? "null") as { answers?: unknown; times?: unknown } | null;
+    const answers = cleanAnswers(kept?.answers, new Set(slotsOf(state.days, state.grain)));
+    return Object.keys(answers).length > 0 ? { answers, times: cleanTimes(kept?.times, answers, state.grain) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The admin code of a gathering this phone made, for the host's tools to show when they want to run
+ * it from another phone too. (This phone's own key already runs it; the code says no more than that.)
+ */
+export const keepAdminCode = (code: string, adminCode: string): void => write(`when.admin.${code}`, adminCode);
+export const adminCodeOf = (code: string): string | null => read(`when.admin.${code}`);
+
+/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again. */
+export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean };
 export function recents(): Recent[] {
   try {
     const list: unknown = JSON.parse(read("when.recent") ?? "[]");
@@ -68,12 +103,20 @@ export function recents(): Recent[] {
     return [];
   }
 }
-/** Newest first, twelve at most; forgotten after the 60 days a gathering lasts. */
+/** Newest first, twelve at most; forgotten after the 60 days a gathering lasts, with its draft and its code. */
 export function remember(entry: Recent): void {
-  const fresh = recents().filter((r) => r.code !== entry.code && entry.at - r.at < 60 * 86_400_000);
-  write("when.recent", JSON.stringify([entry, ...fresh].slice(0, 12)));
+  const others = recents().filter((r) => r.code !== entry.code);
+  const fresh = [entry, ...others.filter((r) => entry.at - r.at < 60 * 86_400_000)].slice(0, 12);
+  for (const { code } of others) if (!fresh.some((r) => r.code === code)) tidy(code);
+  write("when.recent", JSON.stringify(fresh));
 }
-export const forget = (code: string): void => write("when.recent", JSON.stringify(recents().filter((r) => r.code !== code)));
+/** This phone has a seat at this one's table now. */
+export function seated(code: string): void {
+  const list = recents();
+  if (list.some((r) => r.code === code && !r.seat)) write("when.recent", JSON.stringify(list.map((r) => (r.code === code ? { ...r, seat: true } : r))));
+}
+const tidy = (code: string): void => (drop(`when.draft.${code}`), drop(`when.admin.${code}`));
+export const forget = (code: string): void => (tidy(code), write("when.recent", JSON.stringify(recents().filter((r) => r.code !== code))));
 
 /** The people of a gathering this phone hosts, kept for the next one (同一帮人再约). */
 export type Crew = { code: string; title: string; names: string[]; at: number };

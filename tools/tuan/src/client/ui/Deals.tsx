@@ -15,7 +15,7 @@ import type { Multi } from "../../engine/multi";
 import type { StampTerms } from "../../engine/stamps";
 import { ApiFail, checkCode, claimCoupon, claimedCoupons, photoUrl } from "../api";
 import { dayText, inviteRewardText, leftText, t } from "../i18n";
-import { IconPlus, money, svg } from "./common";
+import { IconPlus, initial, money, svg } from "./common";
 import { tick } from "./haptic";
 import { IconPresent, IconStamp, stampTermsText } from "./Stamps";
 
@@ -112,7 +112,7 @@ export function FillUp({ goal, goods, onAdd }: { goal: { need: number; off: numb
         {goods.map((good) => (
           <li key={good.id} class="fill-good">
             <span class="fill-pic">
-              {good.photo ? <img src={photoUrl(good.photo, true)} alt="" decoding="async" loading="lazy" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
+              {good.photo ? <img src={photoUrl(good.photo, true)} alt="" decoding="async" loading="lazy" /> : <span class="good-initial">{initial(good.name)}</span>}
               <button type="button" class="fill-add" aria-label={t("fillAdd", { name: good.name })} onClick={() => onAdd(good.id)}>
                 <IconPlus size={18} />
               </button>

@@ -76,6 +76,7 @@
 - 2026-12-21 先用后登录（12-20 批准的路线图）：全站每天 3 桌不用登录（`wrangler.jsonc` 的 `GUEST_TABLES_A_DAY`），同一台手机最多 2 桌，同一个网络最多 4 桌，计数第二天删掉；用完再请登录。3 桌正好在 Google 每月的免费额度里（约 100 桌），再多每桌约 US$0.35，要多开先问 Steve。认主站账号了（邮箱验证码，微信里也行），Google 登录还留着；第一次用主站账号时把 Google 那边的忌口和上次那桌带过来。
 - 2026-12-21 手感：手指碰着的东西就是手指（转盘、卡片、弹出的卡都直接写一个 transform，松手接着手指的速度走，半路能抓住，`src/client/physics.ts`；这几样不许用 CSS 过渡，测试管着）。上下滑过转盘是滚页面，不会误选；左右才是转。滑一滑有下一张露出来、有撤销。
 - 2026-12-21 技术上的决定：脚本和样式的文件名带内容指纹，手机一直留着，新版才重新下载；只打一个包，不拆（拆了以后，发布时正开着的页面会找不到旧文件）；安全头和主站一样；链接发到群里有标题、桌号和图。计数接了主站的（start 开桌、join 入桌、share 分享、again 重来，只数次数；join 的 i 是 scan、link、code）。隐私和条款照实重写。
+- 2026-12-21 上线后用真的 Google 数据试（Metrotown，走路 20 分钟，火锅加日料），查出两样演示数据看不出的：①Earls 排第一，写着「日料 · 寿司、素食」：Google 给它贴了寿司、海鲜、素食一堆标签。定了：什么都卖的连锁（Earls、JOEY、Cactus Club、Browns、Milestones、White Spot、Moxies 等，`cuisines.ts` 的 `EVERYTHING`）一律算西餐；没名气的酒吧、烧烤吧被贴了三种以上、里面有亚洲菜的也算西餐。那些标签另外记着（`Place.menu`），不帮它往前排，但过敏照样算。②真店的字比示例长，第一张卡的「想去 / 否决」被挤到底栏下面：没打开的卡上，介绍只占一行（菜系、距离、价钱、主打，后面的省略，点「更多」看全），「还能点 109 分钟」改成「点到 21:45」，一小时内变琥珀色。
 
 ## 还剩什么
 
@@ -107,6 +108,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 随便: a second meal at the same table draws only who's at it; the deck's last line clear of its edge (#1849)
+- 2026-12-21 随便: a long menu isn't a cuisine; the first card fits with real places' words (#1834)
 - 2026-12-21 随便: one turning table from start to finish; a few tables a day without signing in (#1829)
 - 2026-12-12 随便: the table's four steps at the top of every screen; a screen's one main button stands 56px tall
 - 2026-12-03 随便: a table where someone eats halal only searches for halal places too
@@ -196,3 +199,4 @@
 - 2026-12-12 晚上：一句话开桌合并上线（#1425，没钥匙不显示）。Codex 的一张一张刷（#1428）检查时发现它把四个文件整个改成了 CRLF，换回 LF、按钮挪到卡片上面、加了拖动时的章，作为 #1436 合并上线。DeepSeek 写的 40 条测试句子拿回来了，改了三处约定（附近、早茶时间、天气那句只给 Claude），交给 Codex 做本地读法。豆包写的 4 篇小红书笔记核对过，放在 Claude 项目文档 `claude/xiaohongshu-drafts-2026-12.md`，封面图在豆包电脑版那个对话里。
 - 2026-12-12 深夜（预约的回头检查）：docs PR #1442 合并。Codex 的本地读法 #1444 换行是 LF，只改了卡上的文件；手试发现「近一点」被读成一点钟、「city centre」被读成高贵林、「预算不限」被读成距离不限等，改好加了测试，作为 #1455 合并。没钥匙首页也会出现一句话开桌。
 - 2026-12-21 Steve 要完整扫描加大升级，不用管 token。扫描和重做都在这个对话里做完（见「定过的事」）：单元测试 240 个、浏览器测试 27 个、axe 全部通过，中英文 5 种屏幕的截图都看过，慢手机上首页 2 秒能用（以前首屏会跳 0.47，现在 0.04）。#1829。
+- 2026-12-21 晚上在线上用真的 Google 数据走了两遍（Metrotown，两台没登录的手机，桌号 3138）：第一遍查出 Earls 排第一、按钮被挤下去，#1834 修好；第二遍第一名是 The Meat Up BBQ，前八家全是火锅和寿司，两个按钮都在第一屏。顺手查出同一桌第二顿时，上一顿来过、这顿没来的人还画在桌上和海报上，#1849 修好（45 分钟前就离开、没再打开的不画；他们的忌口照样算，免得漏掉过敏）。

@@ -96,18 +96,18 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   dj: {
     how: t(
-      "公用手机投屏到电视当音箱（或者电视、电脑打开 changle.ca/dj）。扫码进来，每台手机都能点歌、传自己的歌，电视上一首接一首放整首，谁都能暂停、切歌。手机上还有分好类的音效和弹幕，电视上有个女生一直跳舞带气氛。",
-      "A shared phone mirrored to the TV is the speaker (or open changle.ca/dj on a TV or computer). Scan in and every phone can ask for songs or send its own, and the TV plays them whole, one after another. Anyone can pause or skip. Phones also get a sound board and comments across the TV, and a dancer on the TV keeps the room going.",
+      "电视或电脑打开 changle.ca/dj（没有的话，一台公用手机投屏也行），大家扫码进来。手机上点一首，电视就放整首的 MV，一首接一首；谁都能暂停、切歌。把表情往上一甩，它飞到电视上；大家一起甩满，全场沸腾。散场时，今晚的歌压成一张唱片海报，每人存一张。",
+      "Open changle.ca/dj on a TV or computer (or mirror a shared phone) and scan in. Tap a song on your phone and the TV plays the whole video, one after another; anyone can pause or skip. Flick a face up and it flies onto the TV; fill the room's heat together and the whole stage goes off. At the end, tonight's songs become one record to keep.",
     ),
   },
   hide: {
     how: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 3 分的赢，被认出最多的喝一口。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 3 wins; whoever got spotted most takes a sip. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 5 分的赢，被认出最多的喝一口。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 5 wins; whoever got spotted most takes a sip. The TV shows the whole crowd and never marks who's human.",
     ),
     custom: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 3 分的赢，被认出最多的受罚。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 3 wins; whoever got spotted most takes the penalty. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 5 分的赢，被认出最多的受罚。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 5 wins; whoever got spotted most takes the penalty. The TV shows the whole crowd and never marks who's human.",
     ),
   },
   lastcard: {

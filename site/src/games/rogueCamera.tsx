@@ -14,6 +14,7 @@ import { Download, SwitchCamera } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { haptic } from "../lib/sfx";
 import { useStore } from "../store";
+import "../styles/rogue.css";
 
 export type Shot = { url: string; blob: Blob };
 export type Facing = "environment" | "user";

@@ -1,7 +1,7 @@
 import { Check, Crown, LogOut, Tv, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAccount, type PublicUser } from "../account/AccountContext";
-import { Avatar, colorFor } from "../account/Avatar";
+import { Avatar, seatColor } from "../account/Avatar";
 import { Sheet } from "../components/Sheet";
 import { api, ApiError } from "../lib/api";
 import { sfx } from "../lib/sfx";
@@ -12,10 +12,10 @@ import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
 import { ToastProvider, useToast } from "../ui/Toast";
 
-/** A seat's face: the profile photo or color for signed-in players, a steady color from the phone id for everyone else. */
+/** A seat's face: the profile photo, or their letter on the seat's own colour (nobody else at the table has it). */
 export function SeatFace({ seat, size = 40, className = "" }: { seat: SeatView | undefined; size?: number; className?: string }) {
   if (!seat) return <Avatar name="?" size={size} className={className} />;
-  return <Avatar uid={seat.uid} name={seat.name} av={seat.av ?? 0} ac={seat.uid ? seat.ac : colorFor(seat.id)} size={size} className={className} frame={seat.fr} />;
+  return <Avatar uid={seat.uid} name={seat.name} av={seat.av ?? 0} ac={seatColor(seat)} size={size} className={className} frame={seat.fr} />;
 }
 
 type Relation = "self" | "friends" | "sent" | "received" | "none" | "blocked";

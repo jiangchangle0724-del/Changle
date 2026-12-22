@@ -1,0 +1,131 @@
+/*
+ * 流氓十三张 online (online/games/NetRogue.tsx): the one-phone screen (rogue-play.css) inside the online
+ * frame, with what this phone can press under the kept cards and the reactions row below that.
+ */
+.net-screen:has(.rgp) > .net-body {
+  gap: 0;
+  padding-top: 0;
+}
+.rgp.is-net {
+  min-height: 380px;
+  /* (.net-screen's own margins) */
+  margin-inline: -16px;
+}
+.net-screen:has(.rgp) > .react-dock {
+  margin-top: 0;
+}
+/* (the card stands clear of the buttons under it) */
+.rgp.is-net > .rgb {
+  bottom: 80px;
+}
+.rgn-acts {
+  position: relative;
+  z-index: 101;
+  display: flex;
+  gap: var(--space-3);
+  align-items: stretch;
+  min-height: 60px;
+  padding: 0 16px;
+}
+.rgn-acts > * {
+  flex: 1;
+  min-width: 0;
+}
+.rgn-host {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.rgl-in strong.is-num {
+  font-size: calc(var(--rim) * 0.66);
+}
+
+/* everyone must touch their nose: your own face, the whole width of the phone, with a nose to press */
+.rgn-nose {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.rgn-shout {
+  margin: 0;
+  color: var(--moon);
+  font: 800 var(--text-3xl) / 1.1 var(--font-display);
+  text-align: center;
+}
+.rgn-small {
+  margin: 0;
+  color: var(--haze);
+  font-weight: 700;
+  text-align: center;
+}
+.rgn-face {
+  position: relative;
+  width: min(92vw, 52vh);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.rgn-face img {
+  width: 100%;
+  height: 100%;
+}
+.rgn-face i {
+  position: absolute;
+  left: 50%;
+  top: 64%;
+  width: 17%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #ffb3ad 0 9%, #ff4a45 26%, #d3121f 74%);
+  box-shadow: 0 10px 22px -6px rgba(0, 0, 0, 0.6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rgn-face i {
+    animation: rgn-nose 0.5s ease-in-out infinite alternate;
+  }
+  .rgn-shout {
+    animation: rgt-pop 0.3s var(--ease-pop) both;
+  }
+}
+@keyframes rgn-nose {
+  to {
+    scale: 1.18;
+  }
+}
+
+/* a phone on its side: as on one phone, with the buttons at the bottom right and the reactions under them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .net-screen:has(.rgp) > .net-body {
+    overflow: visible;
+  }
+  .app .net-screen .net-body > .rgp.is-net {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-height: 0;
+    max-width: none;
+    margin-inline: 0;
+  }
+  .rgp.is-net > .rgt {
+    grid-area: 1 / 1 / 4 / 2;
+  }
+  .rgp.is-net > .rgb {
+    bottom: 0;
+  }
+  .rgn-acts {
+    grid-area: 3 / 2;
+    min-height: var(--tap-crowded);
+    padding: 0;
+  }
+  .rgn-acts > .btn {
+    min-height: var(--tap-crowded);
+    padding-inline: var(--space-3);
+    font-size: var(--text-md);
+    white-space: nowrap;
+  }
+}

@@ -18,7 +18,9 @@ import type { Cast, Menu, Phase, RoomView, Snap } from '../net/protocol';
 import { RemoteSim } from '../net/snap';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
-import { renderGoldScore, renderResults, resultsTitle, type ResultsDom } from '../results';
+import { renderResults, resultsTitle, type ResultsDom } from '../results';
+import { hitCount, hudOf, type HudState } from '../ui/hud';
+import { handStates, type HandState } from '../ui/thumb';
 import { reportError } from '../report';
 import { trophyToast, unlockLines } from '../achv-ui';
 import { FX, fxBanner, type FxId } from '../crowd';
@@ -65,10 +67,7 @@ export class PhoneView {
       goalList: $('vGoalList'),
     };
     sfx.attach(document);
-    if (stage) {
-      sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / innerWidth) * 2 - 1)) * 0.6;
-      addEventListener('resize', () => stage.resize());
-    }
+    if (stage) sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / stage.width) * 2 - 1)) * 0.6;
     this.showLevel();
     requestAnimationFrame(() => this.frame());
   }
@@ -117,6 +116,7 @@ export class PhoneView {
     if (c.gold && was !== undefined && c.gold.round > was && this.phase === 'playing') this.banner(tr(`第 ${c.gold.round} 局`, `Round ${c.gold.round}`));
     this.cast_ = c;
     this.me = c.me;
+    this.sim.me = c.me;
     // 自制关（11-26）：带着码就解开放进关卡表，快照找得到了画面才跟上
     if (c.custom && !levelById(customId(c.custom))) void decodeLevel(c.custom).then((l) => l && addCustom(l));
     // 玩法：坐不住时手抓久了要抖；比谁先分队时头顶的名字带上队
@@ -156,6 +156,18 @@ export class PhoneView {
     this.relang();
   }
 
+  /** 玩的时候顶上那一条、两只手的样子（3.0，pad/main.ts 每帧来问）；不在玩是 null。 */
+  play(): { hud: HudState; hands: [HandState, HandState] } | null {
+    const p = this.sim.players[this.me];
+    if ((this.phase !== 'playing' && this.phase !== 'countdown') || !p) return null;
+    const mode = this.cast_?.mode ?? 'climb';
+    const players = this.cast_?.players ?? [];
+    return {
+      hud: hudOf(this.sim, { playing: this.phase === 'playing', mode, me: this.me, gold: this.cast_?.gold, name: (i) => players[i]?.name || `P${i + 1}` }),
+      hands: handStates(p, this.sim.leads[this.me], mode === 'last'),
+    };
+  }
+
   /** 语言换了。 */
   relang(): void {
     this.renderOverlays();
@@ -190,7 +202,7 @@ export class PhoneView {
     this.stage?.intro(2.6);
     this.stopCount();
     let n = 3;
-    $('vCountNum').textContent = String(n);
+    hitCount($('vCountNum'), n);
     $('vCountLevel').textContent = this.levelName();
     sfx.countdown(n);
     this.countTimer = setInterval(() => {
@@ -201,7 +213,7 @@ export class PhoneView {
         this.renderOverlays();
         return;
       }
-      $('vCountNum').textContent = String(n);
+      hitCount($('vCountNum'), n);
     }, 1000);
     this.renderOverlays();
   }
@@ -216,14 +228,6 @@ export class PhoneView {
     $('vWait').hidden = this.phase !== 'lobby';
     $('vLevel').textContent = this.levelName();
     $('vCount').hidden = this.phase !== 'countdown' || !this.countTimer;
-    // 抢金元宝的比分（「第 2 局 · 阿一 1 · 阿二 0」）；红包雨（11-26）每一帧自己画（frameBody）
-    const gold = this.phase === 'playing' && this.cast_?.mode === 'gold' ? this.cast_.gold : undefined;
-    $('vGold').hidden = !gold && !(this.phase === 'playing' && this.cast_?.mode === 'rain');
-    $('vGoldIcon').hidden = this.cast_?.mode === 'rain';
-    if (gold) {
-      const players = this.cast_?.players ?? [];
-      renderGoldScore($('vGoldScore'), gold.round, gold.wins, (i) => players[i]?.name || `P${i + 1}`, (i) => players[i]?.color ?? '#fff');
-    }
     const res = this.phase === 'results' ? this.cast_?.results : undefined;
     $('vResults').hidden = !res;
     if (res && this.cast_) {
@@ -251,12 +255,6 @@ export class PhoneView {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.sim.advance(now);
-    // 红包雨（11-26）：还剩几秒、每个人接到几个（快照带来的，变了才重画）
-    const rain = this.sim.rain;
-    if (rain && this.phase === 'playing') {
-      const players = this.cast_?.players ?? [];
-      renderGoldScore($('vGoldScore'), 0, rain.caught.slice(0, this.sim.players.length), (i) => players[i]?.name || `P${i + 1}`, (i) => players[i]?.color ?? '#fff', tr(`🧧 还剩 ${Math.ceil(rain.left)} 秒`, `🧧 ${Math.ceil(rain.left)} s left`));
-    }
     if (this.pending.length) {
       const evs = this.pending;
       this.pending = [];

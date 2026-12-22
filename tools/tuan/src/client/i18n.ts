@@ -1,8 +1,8 @@
 // Every word a person reads, in Chinese and in English. The language is the one this phone last
 // chose here; else Chinese inside WeChat, whatever language the phone is in (Steve, 2026-11-14:
 // group buys are passed around in WeChat groups); else the phone's own. The switch at the top
-// right changes it at any time. What a merchant wrote (names, notes, how to pay) shows as they
-// wrote it.
+// right changes it at any time. What a merchant wrote (names, notes, how to pay) comes with its
+// translation where it's in the other language (`said`, below; T82), a tap from how they wrote it.
 //
 // These are the words a buyer's pages use (the merchant's pages use some too); the ones only the
 // merchant's pages use come with those pages (src/client/i18n-my.ts), so a buyer never downloads
@@ -16,7 +16,9 @@ import type { BuyerOrder } from "../api";
 import type { InviteTerms } from "../engine/invite";
 import type { MY_STRINGS } from "./i18n-my";
 import type { SELL_STRINGS } from "./i18n-sell";
+import type { BOOK_STRINGS } from "./i18n-book";
 import { lookingAt } from "./look";
+import { inLang, langOf, LISTED } from "../engine/words";
 
 export type Lang = "zh" | "en";
 
@@ -39,6 +41,7 @@ const STRINGS = {
   privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单会另行保留你填写的内容，方便店家交货。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders separately keep what you enter so the shop can deliver." },
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
   privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
+  privacyWords: { zh: "店铺资料、商品，还有公开的评价和问答，会交给 Claude 翻译，让用另一种语言的人也看得懂。交出去的只有这些文字，不含你的姓名、电话、地址和订单。", en: "We send what shops write, and public reviews and questions, to Claude to translate, so people can read them in the other language. Only those words go. Your name, number, address and order never do." },
   privacyKeep: { zh: "其他统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep other analytics on our own server for 180 days. We never share these records with others or sell any information." },
   privacyStop: { zh: "要停止统计，请在浏览器的隐私设置里开启 Global Privacy Control（全球隐私控制）或「请勿跟踪」。如有疑问，请联系：", en: "To stop counting, turn on Global Privacy Control or Do Not Track in your browser's privacy settings. Contact us at" },
   brand: { zh: "温村好物", en: "Van Finds" },
@@ -46,6 +49,7 @@ const STRINGS = {
   close: { zh: "关闭", en: "Close" },
   loading: { zh: "正在打开", en: "Opening" },
   retry: { zh: "再试一次", en: "Try again" },
+  copyShort: { zh: "复制", en: "Copy" },
   copyCode: { zh: "复制订单号", en: "Copy order number" },
   copyEmail: { zh: "复制收款邮箱", en: "Copy the email" },
   copyPay: { zh: "复制付款方式", en: "Copy this" },
@@ -194,6 +198,10 @@ const STRINGS = {
   arrivedTitle: { zh: "货到了", en: "The goods are in" },
   showPickup: { zh: "看取货码", en: "Show pickup code" },
   showAtPickup: { zh: "取货时出示", en: "Show at pickup" },
+  // 取货票 (Ticket.tsx): an order as a ticket, and what's stamped on it in the end
+  ticketLabel: { zh: "取货票 {code}", en: "Ticket {code}" },
+  stampPicked: { zh: "已取货", en: "Picked up" },
+  stampGot: { zh: "已收到", en: "Received" },
   orderCopied: { zh: "已复制", en: "Copied" },
   stageConfirmed: { zh: "已确认，等到货", en: "Confirmed. Waiting for items" },
   stagePaid: { zh: "已付款", en: "Paid" },
@@ -204,9 +212,9 @@ const STRINGS = {
   removeGood: { zh: "取消收藏：{name}", en: "Remove from saved items: {name}" },
   pickupCodeTitle: { zh: "取货码", en: "Pickup code" },
   hereTitle: { zh: "到了取货点？", en: "At the pickup point?" },
-  hereLine: { zh: "点一下「我到了」，店家看过后这里会显示。", en: "Tap to let the shop know. You’ll see here when they’ve seen it." },
-  hereNoteLabel: { zh: "怎么找到你（选填）", en: "How to find you (optional)" },
-  hereNoteHint: { zh: "比如：白色车，停在门口", en: "e.g. white car by the door" },
+  hereLine: { zh: "点一下，店家马上知道；看过后这里会显示。", en: "Tap and the shop knows at once. You’ll see here when they’ve seen it." },
+  hereNoteLabel: { zh: "怎么找到你", en: "How to find you" },
+  hereNoteHint: { zh: "怎么找到你，比如：白色车（选填）", en: "How to find you, e.g. white car (optional)" },
   hereButton: { zh: "我到了", en: "I'm here" },
   hereSent: { zh: "已告诉店家", en: "Shop told" },
   hereSeen: { zh: "店家看到了", en: "Shop has seen it" },
@@ -218,10 +226,16 @@ const STRINGS = {
   hereAgo: { zh: "{n} 分钟前", en: "{n} min ago" },
   hereAgain: { zh: "再提醒一次", en: "Remind again" },
   hereHanded: { zh: "这一单已经交到你手上了", en: "This order is already in your hands" },
-  pickupCodeLine: { zh: "取货时给商家看这个码，商家用手机相机扫一下，就能找到你这一单。", en: "Show this when you pick up: the merchant scans it with their phone's camera to find your order." },
+  pickupCodeLine: { zh: "商家用手机相机扫一下，就找到你这一单。", en: "The merchant scans it with their phone's camera to find your order." },
   caseAbout: { zh: "商家按整箱进这样东西，一箱 {size}。大家的订单一起凑满一箱；截单时最后一箱没凑满的话，商家会跟你联系。", en: "The merchant gets this by the case, {size} a case. Everyone's orders fill it together; if the last case isn't full when orders close, the merchant will be in touch." },
   leastLine: { zh: "{n} 起", en: "from {n}" },
   allergens: { zh: "含：{a}", en: "Contains: {a}" },
+  // 商家的话 (T82): what a merchant wrote, shown in the reader's language
+  saySaid: { zh: "已从英文翻译", en: "Translated from Chinese" },
+  sayOriginal: { zh: "看原文", en: "See original" },
+  sayWritten: { zh: "店家写的原文", en: "As the shop wrote it" },
+  sayAgain: { zh: "看翻译", en: "Translate" },
+  sayOwn: { zh: "店家原文：", en: "In the shop's words:" },
   addUnit: { zh: "加一{unit}", en: "Add one {unit}" },
   add: { zh: "加一份 {name}", en: "Add one {name}" },
   less: { zh: "减少 {name}", en: "Less {name}" },
@@ -259,6 +273,8 @@ const STRINGS = {
   kindBakery: { zh: "烘焙甜点", en: "Bakes & sweets" },
   kindHandmade: { zh: "手作饰品", en: "Handmade" },
   kindCare: { zh: "手工皂·护肤", en: "Soap & care" },
+  kindPlay: { zh: "玩乐场地", en: "Places to play" },
+  kindSalon: { zh: "美容美发", en: "Beauty & hair" },
   kindOther: { zh: "其他好物", en: "Other finds" },
   shopGoods: { zh: "店里的商品", en: "Our goods" },
   shopHot: { zh: "热卖", en: "Popular" },
@@ -298,7 +314,7 @@ const STRINGS = {
   couponGoneLabel: { zh: "优惠券已抢光：{what}", en: "Coupon all gone: {what}" },
   dealCodeAuto: { zh: "已自动用上你领的券", en: "Your claimed coupon is on." },
   dealCodeLabel: { zh: "优惠码", en: "Promo code" },
-  dealCodePlaceholder: { zh: "有优惠码就填这里", en: "Got a code? Type it here" },
+  dealCodePlaceholder: { zh: "有优惠码就填这里", en: "Type it here" },
   dealCodeApply: { zh: "使用", en: "Apply" },
   dealCodeOff: { zh: "不用了", en: "Remove" },
   dealCodeRemove: { zh: "不用优惠码 {code}", en: "Remove the code {code}" },
@@ -389,9 +405,10 @@ const STRINGS = {
   cartsN: { zh: "，{n} 个购物车里有东西", en: ", {n} with something in" },
   meHint: { zh: "订单和收藏都存在这台手机上，不用注册。", en: "Your orders and saved shops are kept on this phone: no account needed." },
   meNone: { zh: "这台手机上还没有订单。", en: "No orders from this phone yet." },
-  meAll: { zh: "全部 {n}", en: "All {n}" },
-  meGoing: { zh: "进行中 {n}", en: "Under way {n}" },
-  meToReview: { zh: "待评价 {n}", en: "To review {n}" },
+  meGoing: { zh: "进行中的订单", en: "Orders under way" },
+  homeMineAll: { zh: "全部 {n} 单", en: "All {n}" },
+  mePast: { zh: "以前的订单", en: "Earlier orders" },
+  mePastAll: { zh: "看全部 {n} 单", en: "See all {n} orders" },
   stateNew: { zh: "待确认", en: "To be confirmed" },
   stateDelivery: { zh: "待送达", en: "On its way" },
   statePost: { zh: "待寄出", en: "To be sent" },
@@ -405,7 +422,6 @@ const STRINGS = {
   cartsGone: { zh: "这个团找不到了", en: "This group buy is gone" },
   cartsClosed: { zh: "已经截单，不能下单了", en: "Closed: it takes no more orders" },
   cartsEmpty: { zh: "清空", en: "Empty it" },
-  cartsMore: { zh: "等 {n} 样", en: "and {n} more" },
   toLook: { zh: "去逛逛", en: "Look around" },
   shopOther: { zh: "其他", en: "More" },
   shopFind: { zh: "在店里搜商品", en: "Search this shop" },
@@ -428,7 +444,8 @@ const STRINGS = {
   storePausedLine: { zh: "这家店暂时不接单，过几天再来看看。", en: "This shop isn't taking orders just now. Come back in a few days." },
   homeSales: { zh: "限时特价", en: "Limited-time deals" },
   demoChip: { zh: "示例店", en: "Example" },
-  demoBanner: { zh: "示例店 · 下单只是演示", en: "Example shop · orders are a demo" },
+  demoBanner: { zh: "示例店 · 下单只是演示", en: "Example · demo orders only" },
+  demoBannerBook: { zh: "示例店 · 预约只是演示", en: "Example · demo bookings only" },
   gstLine: { zh: "GST {r}", en: "GST {r}" },
   pstLine: { zh: "PST {r}", en: "PST {r}" },
   tipLine: { zh: "小费", en: "Tip" },
@@ -438,9 +455,11 @@ const STRINGS = {
   tipAmount: { zh: "小费金额（加元）", en: "Tip ($)" },
   tipHint: { zh: "小费全部给商家。", en: "All of it goes to the shop." },
   demoLook: { zh: "看商家后台", en: "Back office" },
-  demoCheckout: { zh: "示例店的订单只是演示，不会收款，也不会发货。名字和电话请不要填真的：电话可以填 604-555-0100 到 0199 之间任意一个。", en: "Orders at an example shop are only a demo: nobody is charged and nothing is sent. Don't use your real name or phone: any number from 604-555-0100 to 0199 will do." },
-  demoOrder: { zh: "示例订单：只是演示，不会收款，也不会发货，7 天后自动删除。", en: "An example order: only a demo. Nobody is charged, nothing is sent, and it's deleted after 7 days." },
-  demoOrderLook: { zh: "看看商家那边怎么显示", en: "See it as the shop does" },
+  demoCheckout: { zh: "只是演示，不收款也不发货。名字和电话别填真的，604-555-0100 到 0199 都行。", en: "Only a demo: nobody is charged, nothing is sent. Don't use your real name or phone: 604-555-0100 to 0199 will do." },
+  demoName: { zh: "小林", en: "Sam Lin" },
+  demoFill: { zh: "帮我填一个", en: "Fill it in for me" },
+  demoOrder: { zh: "示例订单 · 只是演示，7 天后自动删除", en: "Example order · a demo, deleted after 7 days" },
+  demoOrderLook: { zh: "看商家那边", en: "The shop's side" },
   lookOnly: { zh: "示例后台只能看，不能改。开一家自己的店，就能用这些功能。", en: "The example back office is only to look at. Open a shop of your own to use this." },
   demoOpenYours: { zh: "我也开店", en: "Open a shop" },
   homeNew: { zh: "新开的店", en: "New shops" },
@@ -724,13 +743,11 @@ const STRINGS = {
   tailLabel: { zh: "下单电话的后四位", en: "Last four digits of the phone number you ordered with" },
   tailWrong: { zh: "订单号或电话后四位不对。", en: "The code or the last four digits don't match." },
   tailLocked: { zh: "试错太多次，这一单今天打不开了。明天再试，或者联系商家。", en: "Too many wrong tries: this order stays shut today. Try tomorrow, or ask the merchant." },
-  payTitle: { zh: "付款", en: "Paying" },
+  payTitle: { zh: "付款", en: "To pay" },
   payMemo: { zh: "如果转账，请备注订单号", en: "For transfers, include your order number" },
   payWait: { zh: "有按重量卖的商品：等商家称重后告诉你实际金额再付。", en: "Something here is sold by weight: wait for the merchant to weigh it and tell you the amount." },
   finalAmount: { zh: "实际金额", en: "Final amount" },
   weighed: { zh: "实称 {w}", en: "weighed {w}" },
-  whereTitle: { zh: "取货", en: "Getting it" },
-  postTitle: { zh: "邮寄", en: "By post" },
   itemsTitle: { zh: "商品", en: "What's in it" },
   change: { zh: "改订单", en: "Change it" },
   cancel: { zh: "取消订单", en: "Cancel it" },
@@ -741,6 +758,7 @@ const STRINGS = {
   cancelled: { zh: "取消了", en: "Cancelled" },
   noChange: { zh: "要改请联系商家。", en: "Contact the shop to request a change." },
   toOffer: { zh: "回到这个团", en: "Back to the group buy" },
+  toShop: { zh: "回到店里", en: "Back to the shop's goods" },
   orderedAt: { zh: "下单时间 {when}", en: "Ordered {when}" },
 
   // ---------- 勋章 (T75: src/engine/badges.ts; Badges.tsx) ----------
@@ -799,15 +817,40 @@ const STRINGS = {
   buyHowInvites: { zh: "朋友用你分享的下单链接下单。", en: "Friends order through the link you shared." },
   buyHowEarly: { zh: "在开张 30 天内的新店下单。", en: "Order at a shop in its first 30 days." },
 
+  // ---------- 在线预约 (T80): on a shop's page, home and 我的 (its own pages' words: i18n-book.ts) ----------
+  bookTitle: { zh: "在线预约", en: "Book ahead" },
+  bookChip: { zh: "可预约", en: "Bookable" },
+  bookTimes: { zh: "选时间预约", en: "Choose a time" },
+  bookFreeNow: { zh: "现在空 {what}", en: "{what} free now" },
+  bookFullNow: { zh: "现在满了", en: "Full right now" },
+  bookTill: { zh: "营业到 {time}", en: "Open until {time}" },
+  bookOpens: { zh: "{when} 开门", en: "Opens {when}" },
+  bookSoonest: { zh: "最近能约", en: "Next free" },
+  bookFreeOf: { zh: "{name}：空 {n}，共 {of}", en: "{name}: {n} of {of} free" },
+  bookPerHour: { zh: "{m} / 小时", en: "{m} an hour" },
+  bookPerTime: { zh: "{m} / 次", en: "{m} each" },
+  unitTable: { zh: "{n} 张台", en: "{n} table(s)" },
+  unitDesk: { zh: "{n} 张桌", en: "{n} table(s)" },
+  unitRoom: { zh: "{n} 间房", en: "{n} room(s)" },
+  unitCourt: { zh: "{n} 个场地", en: "{n} court(s)" },
+  unitSeat: { zh: "{n} 个位子", en: "{n} place(s)" },
+  longHours: { zh: "{n} 小时", en: "{n} hour(s)" },
+  longMinutes: { zh: "{n} 分钟", en: "{n} minutes" },
+  bkChipWait: { zh: "等确认", en: "To confirm" },
+  bkChipOk: { zh: "已约好", en: "Booked" },
+  bkChipHere: { zh: "进行中", en: "On now" },
+  meBookings: { zh: "预约", en: "Bookings" },
+  pushOnBooking: { zh: "开始前一小时提醒你", en: "We'll remind you an hour before" },
+
   // ---------- a merchant ----------
   myLink: { zh: "商家入口：我的团", en: "Merchants: my group buys" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS;
-export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyPhotos", "privacyPromo"];
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS;
+export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyWords", "privacyPhotos", "privacyPromo"];
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
-/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so does the 开店 page (src/client/i18n-sell.ts). */
+/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts). */
 export function addStrings(more: Record<string, Line>): void {
   Object.assign(lines, more);
 }
@@ -830,6 +873,7 @@ const listeners = new Set<() => void>();
 export const getLang = (): Lang => lang;
 export function setLang(next: Lang): void {
   lang = next;
+  written = false;
   try {
     localStorage.setItem("tuan.lang", next);
   } catch {
@@ -843,12 +887,54 @@ export const onLang = (listener: () => void): (() => void) => {
   return () => void listeners.delete(listener);
 };
 
+// ---------- 商家的话，两种语言 (T82, src/engine/words.ts) ----------
+
+const saying = new Map<string, string>();
+/** Names said before are kept on this phone: the shops and goods it remembers read right before any answer comes. */
+const SAYING_KEPT = 300;
+try {
+  const kept: unknown = JSON.parse(localStorage.getItem("tuan.saying") ?? "[]");
+  if (Array.isArray(kept)) for (const [src, is] of kept as unknown[][]) if (typeof src === "string" && typeof is === "string") saying.set(src, is);
+} catch {
+  // (none kept, or not readable: they come with the next answer)
+}
+/** The merchant's own words are shown (看原文), until the page is left or the language changed. */
+let written = false;
+export const asWritten = (): boolean => written;
+export function showWritten(on: boolean): void {
+  written = on;
+  for (const listener of listeners) listener();
+}
+
+/** What an answer brought: the merchant's texts in it, in the other language. */
+export function learn(more: Record<string, string> | undefined): void {
+  if (!more) return;
+  for (const [src, is] of Object.entries(more)) {
+    saying.delete(src);
+    saying.set(src, is);
+  }
+  try {
+    const names = [...saying].filter(([src]) => src.length <= 60 && langOf(src) !== lang).slice(-SAYING_KEPT);
+    if (names.length) localStorage.setItem("tuan.saying", JSON.stringify(names));
+  } catch {
+    // (a phone that keeps nothing: this visit's alone)
+  }
+}
+/** What a merchant wrote, in the reader's language: its translation, or as it is where it has none (or needs none). */
+export const said = (text: string): string => (!saying.size || written ? text : inLang(text, lang, saying));
+/** A list the server made of a merchant's names ("水饺、扣肉…"), each as it's read here. */
+export const listSaid = (text: string): string => text.replace(/…$/, "").split(LISTED).map(said).join(t("homeAnd")) + (text.endsWith("…") ? "…" : "");
+/** Whether any of these texts is one the reader sees translated (or would, but for 看原文). */
+export const translated = (...texts: (string | null | undefined)[]): boolean => texts.some((text) => !!text && inLang(text, lang, saying) !== text);
+
 /** A line in the reader's language, with {placeholders} filled in. In English, "(s)" follows {n}: 1 item, 2 items. */
 export function t(key: Key, vars: Record<string, string | number> = {}): string {
   // (示例店的商家后台: there, what didn't go is a change it doesn't make, src/client/look.ts)
   if (key === "failed" && lookingAt()) key = "lookOnly";
   // (a merchant's word on a buyer's page would show as its key: tests/design.test.mjs makes sure none is asked for there)
-  return (lines[key]?.[lang] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? "")).replace(/\(s\)/g, vars.n === 1 ? "" : "s");
+  // (a name in a line is said in the line's language: 看大图：Pork dumplings)
+  const word = (value: string | number | undefined) => (typeof value === "string" ? said(value) : String(value ?? ""));
+  return (lines[key]?.[lang] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => word(vars[name])).replace(/\(s\)/g, vars.n === 1 ? "" : "s");
 }
 
 /** Pickup progress is separate from payment, including on the orders list. */

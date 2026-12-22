@@ -72,16 +72,18 @@ export default {
 
     if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
       const opening = (await req.json().catch(() => ({}))) as Opening & {
-        test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown };
+        test?: { roundMs?: unknown; duel?: unknown; stall?: unknown; lights?: unknown; overtimeMs?: unknown; readyMs?: unknown };
       };
       let test: TestSettings | undefined;
       if (env.ALLOW_TEST_SETTINGS === "1" && opening.test && typeof opening.test === "object") {
         const roundMs = Number(opening.test.roundMs);
         const overtimeMs = Number(opening.test.overtimeMs);
+        const readyMs = Number(opening.test.readyMs);
         const stall = opening.test.stall;
         test = {
           ...(roundMs >= 1_000 && roundMs <= 600_000 ? { roundMs } : {}),
           ...(overtimeMs >= 1_000 && overtimeMs <= 120_000 ? { overtimeMs } : {}),
+          ...(readyMs > 0 && readyMs <= 10_000 ? { readyMs } : {}),
           ...(opening.test.duel === true ? { duel: true } : {}),
           ...(opening.test.lights === true ? { lights: true } : {}),
           ...(typeof stall === "number" && Number.isInteger(stall) && stall >= 0 && stall < 4 ? { stall } : {})
@@ -182,6 +184,11 @@ export class HideRoom extends DurableObject<Env> {
     this.room.handle(attachment.id, message, Date.now());
     // a held stick: the next frame carries it
     if (message.t === "move") return;
+    // the lobby's warm-up: said on to the big screen (or back to the two phones), nothing else changes
+    if (message.t === "warm" || message.t === "warmPunch" || message.t === "bonk") {
+      this.sayOn();
+      return;
+    }
     if (this.room.playing && !wasPlaying) this.startLoop();
     // during a round the frames carry everything (punches too); the rest is said now
     if (this.room.playing && (message.t === "punch" || message.t === "blend")) {
@@ -252,6 +259,24 @@ export class HideRoom extends DurableObject<Env> {
     this.broadcast();
     if (!room.playing) this.stopLoop();
     if (room.takeDirty()) await this.store();
+  }
+
+  /** What the room says on to some of its screens at once (Room.takeRelays). */
+  private sayOn(): void {
+    const relays = this.room?.takeRelays() ?? [];
+    if (!relays.length) return;
+    const sockets = this.ctx.getWebSockets().map((socket) => ({ socket, id: (socket.deserializeAttachment() as Attachment | null)?.id }));
+    for (const { to, message } of relays) {
+      const text = JSON.stringify(message);
+      for (const { socket, id } of sockets) {
+        if (!id || !to.includes(id)) continue;
+        try {
+          socket.send(text);
+        } catch {
+          // a closing socket is tidied up by its close handler
+        }
+      }
+    }
   }
 
   private broadcast(): void {

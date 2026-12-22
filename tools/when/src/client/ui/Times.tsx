@@ -3,12 +3,12 @@
 // for the time that was set.
 import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
-import { clock, MIN_SPAN, spanLabel, type Span } from "../../engine";
+import { clock, clock24, hourLabel, MIN_SPAN, spanLabel, type Span } from "../../engine";
 import { t } from "../i18n";
 import { Sheet, useLang } from "./common";
 
 /** "19:30" as a time field wants it: "19:30", "06:00". */
-export const field = (minutes: number) => clock(minutes).padStart(5, "0");
+export const field = (minutes: number) => clock24(minutes).padStart(5, "0");
 /** A time field's "HH:MM" back to minutes; null when it isn't one. */
 export function minutesOf(value: string): number | null {
   const match = /^(\d{1,2}):(\d{2})/.exec(value);
@@ -42,7 +42,7 @@ const ticks = (range: Span): number[] => {
 };
 
 export function Timeline({ range, span, onSpan, disabled }: { range: Span; span: Span; onSpan: (span: Span) => void; disabled?: boolean }) {
-  useLang();
+  const lang = useLang();
   const track = useRef<HTMLDivElement>(null);
   const dragging = useRef<"from" | "to" | null>(null);
   // the latest, for the pointer moves between renders
@@ -97,7 +97,7 @@ export function Timeline({ range, span, onSpan, disabled }: { range: Span; span:
         aria-valuemin={end === "from" ? range[0] : span[0] + MIN_SPAN}
         aria-valuemax={end === "from" ? span[1] - MIN_SPAN : range[1]}
         aria-valuenow={value}
-        aria-valuetext={clock(value)}
+        aria-valuetext={clock(value, lang)}
         aria-disabled={disabled || undefined}
         style={{ "--at": at(value) }}
         onKeyDown={key(end)}
@@ -116,7 +116,7 @@ export function Timeline({ range, span, onSpan, disabled }: { range: Span; span:
       <div class="timeline-ticks" aria-hidden="true">
         {ticks(range).map((minutes) => (
           <span key={minutes} style={{ "--at": at(minutes) }}>
-            {Math.round(minutes / 60)}
+            {hourLabel(Math.round(minutes / 60), lang)}
           </span>
         ))}
       </div>
@@ -173,17 +173,17 @@ export function TimeSheet({
   footer: ComponentChildren;
   onClose: () => void;
 }) {
-  useLang();
+  const lang = useLang();
   const whole = span[0] === range[0] && span[1] === range[1];
   return (
     <Sheet title={title} onClose={onClose} footer={footer}>
       {top}
-      <p class="hint">{hint ?? t("timeHint", { range: spanLabel(range) })}</p>
+      <p class="hint">{hint ?? t("timeHint", { range: spanLabel(range, lang) })}</p>
       <TimeFields range={range} span={span} onSpan={onSpan} disabled={disabled} />
       <Timeline range={range} span={span} onSpan={onSpan} disabled={disabled} />
       <div class="row-between time-foot">
         <output class="time-now" aria-live="polite">
-          {disabled ? "" : spanLabel(span)}
+          {disabled ? "" : spanLabel(span, lang)}
         </output>
         {!whole && !disabled && (
           <button type="button" class="link-btn" onClick={() => onSpan(range)}>

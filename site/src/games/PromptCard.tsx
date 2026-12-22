@@ -5,6 +5,7 @@ import type { Lang, T } from "../i18n";
 import type { PromptsTally } from "../shared/protocol";
 import { awardsOf, FINGERS, fillWho, fingersLeft, WHO, type Fingers } from "../shared/prompts";
 import { useStore } from "../store";
+import { prop } from "../ui/props";
 import "./PromptCard.css";
 
 /*
@@ -44,6 +45,11 @@ function Named({ text, name, lang }: { text: string; name: string; lang: Lang })
   );
 }
 
+/** The glove on a card's back: all five up for 我从来没有, one pointing for 谁最有可能. */
+function Emblem({ mode }: { mode: Mode }) {
+  return <img className={`pd-emblem is-${mode}`} src={prop(mode === "never" ? "hand-5" : "hand-1")} alt="" width={288} height={288} draggable={false} />;
+}
+
 const pipOf = (mode: Mode, spicy: boolean) => (spicy ? Flame : mode === "never" ? Hand : Pointer);
 export const catName = (cat: Cat, lang: Lang) => {
   const k = CATS.find((x) => x.id === cat);
@@ -60,7 +66,7 @@ const isShort = (text: string, lang: Lang) => (lang === "zh" ? [...text].length 
 export function PromptDeck({ spicy, left, compact = false, children }: { spicy: boolean; left: number; compact?: boolean; children: ReactNode }) {
   const under = Math.min(2, Math.max(0, left));
   return (
-    <div className={`pd-deck${spicy ? " is-spicy" : ""}${compact ? " is-compact" : ""}`}>
+    <div className={`pd-deck side-picture${spicy ? " is-spicy" : ""}${compact ? " is-compact" : ""}`}>
       {under > 1 && <span className="pd-back pd-under is-2" aria-hidden="true" />}
       {under > 0 && <span className="pd-back pd-under" aria-hidden="true" />}
       {children}
@@ -93,9 +99,7 @@ export function PromptCard({ mode, card, lang, name = "", turn = true }: { mode:
           <Pip className="pd-pip is-end" aria-hidden="true" />
         </div>
         <div className="pd-back pd-back-face" aria-hidden="true">
-          <span className="pd-emblem">
-            <Pip />
-          </span>
+          <Emblem mode={mode} />
         </div>
       </div>
     </div>
@@ -107,13 +111,10 @@ export function PromptCard({ mode, card, lang, name = "", turn = true }: { mode:
  * button under it, which is the one a screen reader or a keyboard uses (so the deck stays out of
  * their way).
  */
-export function PromptBack({ mode, spicy, hint, onDraw }: { mode: Mode; spicy: boolean; hint: string; onDraw?: () => void }) {
-  const Pip = pipOf(mode, spicy);
+export function PromptBack({ mode, hint, onDraw }: { mode: Mode; hint: string; onDraw?: () => void }) {
   return (
     <div className={`pd-back pd-down${onDraw ? " is-tap" : ""}`} onClick={onDraw}>
-      <span className="pd-emblem" aria-hidden="true">
-        <Pip />
-      </span>
+      <Emblem mode={mode} />
       <span className="pd-down-hint" aria-hidden={onDraw ? true : undefined}>
         {hint}
       </span>
@@ -176,20 +177,28 @@ export function FingersSwitch({ fingers, onFingers }: { fingers: Fingers; onFing
   );
 }
 
-/** Everyone's fingers still up. `hot`: who just folded one. */
-export function Hands({ people, fingers, lost, lang, hot = [] }: { people: { id: string; name: string }[]; fingers: number; lost: Record<string, number>; lang: Lang; hot?: string[] }) {
+/**
+ * 数手指: everyone's glove with as many fingers up as they have left (two gloves while there are more
+ * than five). One folds as its owner is caught (`hot`).
+ */
+export function Hands({ people, fingers, lost, lang, hot = [] }: { people: { id: string; name: string; color?: string }[]; fingers: number; lost: Record<string, number>; lang: Lang; hot?: string[] }) {
   const zh = lang === "zh";
   return (
     <ul className="pd-hands" aria-label={zh ? "每人还剩几根手指" : "Fingers still up"}>
       {people.map((p) => {
         const n = fingersLeft(fingers, lost, p.id);
         return (
-          <li key={p.id} className={`pd-hand${n === 0 ? " is-out" : n === 1 ? " is-last" : ""}${hot.includes(p.id) ? " is-hot" : ""}`}>
-            <span className="pd-hand-name">{p.name}</span>
-            <span key={n} className="pd-hand-n tabular">
-              <Hand aria-hidden="true" />
-              {n}
-              <span className="ui-visually-hidden">{zh ? " 根" : n === 1 ? " finger" : " fingers"}</span>
+          <li key={p.id} className={`pd-hand${n === 0 ? " is-out" : n === 1 ? " is-last" : ""}${hot.includes(p.id) ? " is-hot" : ""}`} style={p.color ? ({ "--who": p.color } as CSSProperties) : undefined}>
+            <span key={n} className="pd-gloves" aria-hidden="true">
+              {fingers > 5 && <img src={prop(`hand-${Math.max(0, n - 5)}`)} alt="" width={288} height={288} />}
+              <img src={prop(`hand-${Math.min(5, n)}`)} alt="" width={288} height={288} />
+            </span>
+            <span className="pd-hand-line">
+              <span className="pd-hand-name">{p.name}</span>
+              <span className="pd-hand-n tabular">
+                {n}
+                <span className="ui-visually-hidden">{zh ? " 根" : n === 1 ? " finger" : " fingers"}</span>
+              </span>
             </span>
           </li>
         );

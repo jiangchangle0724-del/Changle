@@ -29,10 +29,11 @@ import { Good, tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
-import { t, whenText, type Key } from "../i18n";
+import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
 import { DockGoal, Perks } from "./Deals";
 import { Slip } from "./Slip";
-import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
+import { BookCard } from "./BookCard";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
 
 /** A sharp copy behind the large picture, without a second accessible name. */
@@ -63,11 +64,11 @@ type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
  * way to its back office (only to look: src/client/look.ts) and to a shop of one's own. One strip above
  * the picture, not a card in front of the shop (T76).
  */
-export function DemoBanner({ slug }: { slug: string }) {
+export function DemoBanner({ slug, books = false }: { slug: string; /** it takes bookings (T80): its back office is its board first */ books?: boolean }) {
   return (
     <div class="demo-banner">
-      <p>{t("demoBanner")}</p>
-      <a class="demo-link" href={lookHref(slug)}>
+      <p>{t(books ? "demoBannerBook" : "demoBanner")}</p>
+      <a class="demo-link" href={lookHref(slug, books ? `/s/${slug}/bookings` : "")}>
         {t("demoLook")}
       </a>
       <a class="demo-link" href={`${BASE}/sell`}>
@@ -125,7 +126,7 @@ function shelvesOf(tiles: Tile[], kind: ShopPage["shop"]["kind"]): Shelf[] {
   for (const part of parts) if (!part.name) part.name = parts.length > 1 ? t("shopOther") : t("all");
   const hot = tiles.filter((tile) => (firstOf(tile).hot ?? 0) > 0 && (tile.options ?? [tile.good]).some((one) => one.left)).sort((a, b) => (firstOf(a).hot ?? 0) - (firstOf(b).hot ?? 0));
   const shelves: Shelf[] = tiles.length >= HOT_FROM && hot.length >= 2 ? [{ key: "hot", name: t("shopHot"), tiles: hot.slice(0, LARGE_MOST), as: "row" }, ...parts] : parts;
-  const looked = kind === "handmade" || kind === "care" || kind === "other";
+  const looked = kind === "handmade" || kind === "care" || kind === "play" || kind === "salon" || kind === "other";
   for (const [at, shelf] of shelves.entries()) {
     const shown = pictured(shelf.tiles);
     if (looked && shown * 2 >= shelf.tiles.length) shelf.as = "tile";
@@ -475,7 +476,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
 
   return (
     <>
-    {shop.demo && <DemoBanner slug={shop.slug} />}
+    {shop.demo && <DemoBanner slug={shop.slug} books={!!page.booking && !page.store && !page.offers.length} />}
     <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
       <TopBar />
       {preview && <div class="preview-note" role="status">{preview()}</div>}
@@ -507,10 +508,16 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       <section class="shop-head">
         <div class="shop-title">
           <span class="shop-logo" aria-hidden="true">
-            {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+            {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : initial(shop.name)}
           </span>
           <div class="shop-who">
             <h1 ref={nameRef}>{shop.name}</h1>
+            {/* (said in another language, its own name beside it: what its sign and its WeChat say) */}
+            {translated(shop.name) && !asWritten() && (
+              <p class="shop-own" translate={false}>
+                {shop.name}
+              </p>
+            )}
             {/* what buyers say (the way to their reviews), its kind, how many come back */}
             <p class="shop-facts">
               {page.reviews.count > 0 && (
@@ -535,11 +542,12 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
           />
         </div>
         {/* Group buys and a shelf hidden by the remembered filter still need a way to clear it. */}
-        {(!store?.goods.length || !look.parts.includes("goods")) && <PickupLine {...pickup} choices={choices} />}
-        {pickup.active && !store && !open.length && <p class="hint">{t("noPickupMatch")}</p>}
+        {(!store?.goods.length || !look.parts.includes("goods")) && (!page.booking || store || page.offers.length > 0) && <PickupLine {...pickup} choices={choices} />}
+        {pickup.active && !store && !open.length && !page.booking && <p class="hint">{t("noPickupMatch")}</p>}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         {/* 店铺公告: the line the shop hung, while it hangs */}
         <Announce notice={page.shop.notice} />
+        <Translated of={[shop.name, shop.tagline, shop.about, page.shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)]} />
         {/* what vouches for it (its permits, 卫生许可 checked or on file; the badges it has earned), then what it tells of itself */}
         <ul class="shop-chips" data-scroll-row="chips">
           {(health > 0 || !!shop.permits?.kinds.length || !!shop.permit) && (
@@ -569,7 +577,10 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         <Reach look={look} heading={null} />
       </section>
 
-      {shown.length ? shown : <p class="hint center">{t("shopNoParts")}</p>}
+      {/* 在线预约 (T80): what's free now, and the next times, before all it sells */}
+      {page.booking && <BookCard slug={slug} booking={page.booking} now={page.now} />}
+
+      {shown.length ? shown : !page.booking && <p class="hint center">{t("shopNoParts")}</p>}
 
       {/* what buyers say: the latest, and the way to the rest */}
       {page.reviews.count > 0 && (
@@ -708,7 +719,7 @@ function Buy({ offer }: { offer: Offer }) {
           <strong class="buy-title">{offer.title}</strong>
           {offer.opensAt !== null ? <span class="hint buy-soon">{t("opensAt", { when: whenText(offer.opensAt) })}</span> : <span class="hint">{t("closesAt", { when: whenText(offer.closesAt) })}</span>}
           {offer.pickup && <span class="hint">{pickupText(offer.pickup, false)}</span>}
-          {offer.goods.length > 0 && <span class="buy-goods">{offer.goods.join(t("homeAnd"))}</span>}
+          {offer.goods.length > 0 && <span class="buy-goods">{offer.goods.map(said).join(t("homeAnd"))}</span>}
         </span>
       </a>
     </li>
