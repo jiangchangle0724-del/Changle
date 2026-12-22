@@ -262,8 +262,27 @@ export class JarView {
     gl.disable(gl.DEPTH_TEST);
     this.use(this.glow);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (table > 0) this.light([0, -0.12, 0.004], [1.18, 1.18], [0.5 * table, 0.3 * table, 0.1 * table, 0.12 * table], 1.7, 1);
-    if (inside.length) this.light([0, 0, FLOOR], [0.56, 0.56], [0.02, 0.01, 0.06, 0.5 * Math.min(1, inside.length / 12)], 0.7, 1);
+    if (table > 0) {
+      // on the table round the jar, and in the air inside it: warm, as if the stars were lamps
+      this.light([0, -0.1, 0.004], [1.2, 1.2], [0.62 * table, 0.34 * table, 0.1 * table, 0.1 * table], 1.8, 1);
+      this.light([0, 0.3, 0.36], [0.68, 0.62], [0.5 * table, 0.27 * table, 0.1 * table, 0], 1.5, 2);
+    }
+    // each star colours the floor of the jar round it, and keeps the light off right under it: smaller and darker the lower it lies
+    for (const s of inside) {
+      const up = Math.max(0, s.z - FLOOR - s.size * 0.4);
+      const near = Math.exp(-up * 5);
+      if (near < 0.05) continue;
+      const c = 0.16 * near * (0.6 + s.glow);
+      const r = s.size * 2.4;
+      this.light([s.x, s.y, FLOOR], [r, r], [s.color[0] ** 0.5 * c, s.color[1] ** 0.5 * c, s.color[2] ** 0.5 * c, 0], 1.6, 1);
+    }
+    for (const s of inside) {
+      const up = Math.max(0, s.z - FLOOR - s.size * 0.4);
+      const near = Math.exp(-up * 6);
+      if (near < 0.05) continue;
+      const r = s.size * (1.3 + up * 2);
+      this.light([s.x + up * 0.3, s.y + s.size * 0.12 + up * 0.4, FLOOR + 0.002], [r, r], [0.01, 0.004, 0.03, 0.95 * near], 0.75, 1);
+    }
     this.pass(inside, 0);
     if (this.glass) {
       gl.bindVertexArray(this.flatArray);

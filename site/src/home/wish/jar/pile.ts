@@ -1,10 +1,11 @@
 import { FLOOR, MOUTH, WALL, widthAt, type V3 } from "./shape";
 
 /**
- * The stars in the jar, as balls a little smaller than the stars so their tips lock together. Positions
- * first (each step moves them, then pushes apart whatever overlaps and reads the speed off what's
- * left), which settles a heap without the shivering that forces give. No drawing here and no clock:
- * jar/gl.ts draws it, Jar.tsx runs it, tests/wish-jar.test.ts drops a few thousand stars through it.
+ * The stars in the jar, as lozenges: flat one way, round the other two, a little smaller than the stars
+ * so their tips lock together. Positions first (each step moves them, then pushes apart whatever
+ * overlaps, turning what's flat to lie flat, and reads the speed off what's left), which settles a heap
+ * without the shivering that forces give. No drawing here and no clock: jar/gl.ts draws it, Jar.tsx
+ * runs it, tests/wish-jar.test.ts drops a few thousand stars through it.
  */
 export const MOST = 96;
 
@@ -12,8 +13,15 @@ export type Hit = { i: number; speed: number; glass: boolean };
 
 const STEPS = 4;
 const G = 15;
-/** a star's ball against the star's own size */
-const BALL = 0.74;
+/** a star's lozenge against the star's own size: how far it reaches across, and through */
+const ACROSS = 0.7;
+const THROUGH = 0.42;
+const A = ACROSS ** 2;
+const B = ACROSS ** 2 - THROUGH ** 2;
+/** how hard a star is to turn, against how hard it is to move */
+const TURNS = 0.2;
+/** how much of a push that lays it flat stays with it as spin */
+const TOPPLE = 0.7;
 /** slower than this, on top of something, is lying still */
 const STILL = 0.16;
 
@@ -32,6 +40,8 @@ export class Pile {
   private readonly entering = new Uint8Array(MOST);
   /** how buried each one is, 0 to 1: what's round it keeps the light off */
   readonly shade = new Float32Array(MOST);
+  /** the way each one is thin */
+  private readonly thin = new Float32Array(MOST * 3);
   private readonly was = new Float32Array(MOST * 3);
   private readonly last = new Float32Array(MOST * 3);
   private readonly touch = new Uint8Array(MOST);
@@ -42,6 +52,7 @@ export class Pile {
   /** a finger in the jar: where it is, how wide, and whether it is there */
   readonly finger = { x: 0, y: 0, z: 0, r: 0.2, on: false };
   private frames = 0;
+  private h = 1 / 240;
   /** seconds since anything stirred them: the longer, the sooner what still creeps stops */
   private calm = 0;
   /** looks in a row at which nothing had gone anywhere */
@@ -132,7 +143,8 @@ export class Pile {
     this.calm += h * STEPS;
     for (let s = 0; s < STEPS; s++) this.sub(h);
     // at rest when nobody has gone anywhere for a while (a heap always trembles a little: speed says nothing)
-    if (++this.frames % 10 === 0) {
+    if (++this.frames % 4 === 0) this.bury(0.4);
+    if (this.frames % 10 === 0) {
       let far = 0;
       for (let k = 0; k < this.n * 3; k++) far = Math.max(far, Math.abs(this.x[k] - this.last[k]));
       this.last.set(this.x);
@@ -148,7 +160,8 @@ export class Pile {
   }
 
   private sub(h: number) {
-    const { n, x, v, was, size, held, spin, touch, rests, down, finger } = this;
+    this.h = h;
+    const { n, x, v, was, size, held, spin, touch, rests, thin, down, finger } = this;
     for (let i = 0; i < n; i++) {
       const k = i * 3;
       was[k] = x[k];
@@ -156,6 +169,7 @@ export class Pile {
       was[k + 2] = x[k + 2];
       touch[i] = 0;
       rests[i] = 0;
+      this.flat(i);
       if (held[i]) continue;
       v[k] += down[0] * G * h;
       v[k + 1] += down[1] * G * h;
@@ -172,29 +186,43 @@ export class Pile {
         if (held[j]) continue;
         const b = j * 3;
         const dx = x[b] - x[a];
-        const r = (size[i] + size[j]) * BALL;
-        if (dx > r || dx < -r) continue;
+        const most = (size[i] + size[j]) * ACROSS;
+        if (dx > most || dx < -most) continue;
         const dy = x[b + 1] - x[a + 1];
         const dz = x[b + 2] - x[a + 2];
         const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 >= r * r || d2 < 1e-9) continue;
+        if (d2 >= most * most || d2 < 1e-9) continue;
         const d = Math.sqrt(d2);
-        // (a big star moves a small one, not the other way round)
-        const mi = size[i] ** 3;
-        const mj = size[j] ** 3;
-        const push = (r - d) / d;
-        const wi = (mj / (mi + mj)) * push;
-        const wj = (mi / (mi + mj)) * push;
-        x[a] -= dx * wi;
-        x[a + 1] -= dy * wi;
-        x[a + 2] -= dz * wi;
-        x[b] += dx * wj;
-        x[b + 1] += dy * wj;
-        x[b + 2] += dz * wj;
-        this.rub(i, j, dx / d, dy / d, dz / d, r - d);
+        const nx = dx / d;
+        const ny = dy / d;
+        const nz = dz / d;
+        // how far each reaches towards the other, the way it lies
+        const ci = thin[a] * nx + thin[a + 1] * ny + thin[a + 2] * nz;
+        const cj = thin[b] * nx + thin[b + 1] * ny + thin[b + 2] * nz;
+        const ri = size[i] * Math.sqrt(A - B * ci * ci);
+        const rj = size[j] * Math.sqrt(A - B * cj * cj);
+        const r = ri + rj;
+        if (d >= r) continue;
+        // (a big star moves a small one, not the other way round; and each gives way by turning as well)
+        const wi = 1 / size[i] ** 3;
+        const wj = 1 / size[j] ** 3;
+        const gi = (B * ci * size[i] * size[i]) / ri;
+        const gj = (B * cj * size[j] * size[j]) / rj;
+        const ti = (gi * gi * (1 - ci * ci) * wi) / (TURNS * size[i] * size[i]);
+        const tj = (gj * gj * (1 - cj * cj) * wj) / (TURNS * size[j] * size[j]);
+        const push = (r - d) / (wi + wj + ti + tj);
+        x[a] -= nx * push * wi;
+        x[a + 1] -= ny * push * wi;
+        x[a + 2] -= nz * push * wi;
+        x[b] += nx * push * wj;
+        x[b + 1] += ny * push * wj;
+        x[b + 2] += nz * push * wj;
+        this.lay(i, nx, ny, nz, (push * gi * wi) / (TURNS * size[i] * size[i]));
+        this.lay(j, nx, ny, nz, (push * gj * wj) / (TURNS * size[j] * size[j]));
+        this.rub(i, j, nx, ny, nz, r - d);
         if (touch[i] < 9) touch[i]++;
         if (touch[j] < 9) touch[j]++;
-        const over = (dx * down[0] + dy * down[1] + dz * down[2]) / d;
+        const over = nx * down[0] + ny * down[1] + nz * down[2];
         if (over > 0.3) rests[i] = 1;
         else if (over < -0.3) rests[j] = 1;
         const speed = ((v[a] - v[b]) * dx + (v[a + 1] - v[b + 1]) * dy + (v[a + 2] - v[b + 2]) * dz) / d;
@@ -208,7 +236,7 @@ export class Pile {
         const dx = x[k] - finger.x;
         const dy = x[k + 1] - finger.y;
         const dz = x[k + 2] - finger.z;
-        const r = finger.r + size[i] * BALL;
+        const r = finger.r + size[i] * 0.6;
         const d = Math.hypot(dx, dy, dz) || 1e-4;
         if (d < r) {
           // (softly: a finger through glass is a nudge, not a wall)
@@ -253,6 +281,45 @@ export class Pile {
     }
   }
 
+  /** which way star `i` is thin, from how it is turned */
+  private flat(i: number) {
+    const { q, thin } = this;
+    const m = i * 4;
+    const [a, b, c, w] = [q[m], q[m + 1], q[m + 2], q[m + 3]];
+    thin[i * 3] = 2 * (a * c + w * b);
+    thin[i * 3 + 1] = 2 * (b * c - w * a);
+    thin[i * 3 + 2] = 1 - 2 * (a * a + b * b);
+  }
+
+  /** pressed along n, a star turns its flat side to it: by `by` about the line across both */
+  private lay(i: number, nx: number, ny: number, nz: number, by: number) {
+    if (by > -1e-7 && by < 1e-7) return;
+    const { q, thin, spin } = this;
+    const k = i * 3;
+    const m = i * 4;
+    // (half the turn, and never far at once)
+    const f = Math.max(-0.12, Math.min(0.12, by)) * 0.5;
+    const wx = (thin[k + 1] * nz - thin[k + 2] * ny) * f;
+    const wy = (thin[k + 2] * nx - thin[k] * nz) * f;
+    const wz = (thin[k] * ny - thin[k + 1] * nx) * f;
+    // (it goes on turning that way: something that topples picks up speed)
+    const keep = (2 * TOPPLE) / this.h;
+    spin[k] += wx * keep;
+    spin[k + 1] += wy * keep;
+    spin[k + 2] += wz * keep;
+    const [a, b, c, w] = [q[m], q[m + 1], q[m + 2], q[m + 3]];
+    q[m] = a + wx * w + wy * c - wz * b;
+    q[m + 1] = b + wy * w + wz * a - wx * c;
+    q[m + 2] = c + wz * w + wx * b - wy * a;
+    q[m + 3] = w - wx * a - wy * b - wz * c;
+    const l = Math.hypot(q[m], q[m + 1], q[m + 2], q[m + 3]) || 1;
+    q[m] /= l;
+    q[m + 1] /= l;
+    q[m + 2] /= l;
+    q[m + 3] /= l;
+    this.flat(i);
+  }
+
   /** two stars pressed together hold on to each other as hard as they're pressed; what still slides turns them */
   private rub(i: number, j: number, nx: number, ny: number, nz: number, press: number) {
     const { x, was, spin, size } = this;
@@ -287,11 +354,11 @@ export class Pile {
   private readonly out: V3 = [0, 0, 0];
   /** inside the glass: a star that has gone into it comes back out, rolls along it, and bounces if it was quick */
   private wall(i: number, h: number): V3 {
-    const { x, v, was, spin, size, touch } = this;
+    const { x, v, was, spin, size, touch, thin } = this;
     const out = this.out;
     out[0] = out[1] = out[2] = 0;
     const k = i * 3;
-    const r = size[i] * BALL;
+    const r = size[i] * ACROSS;
     const px = x[k];
     const py = x[k + 1];
     const pz = x[k + 2];
@@ -350,16 +417,24 @@ export class Pile {
       nr *= s;
       nz *= s;
     }
-    const goR = br + nr * r;
-    const goZ = bz + nz * r;
     const ux = rho > 1e-6 ? px / rho : 1;
     const uy = rho > 1e-6 ? py / rho : 0;
-    x[k] = ux * Math.max(0, goR);
-    x[k + 1] = uy * Math.max(0, goR);
-    x[k + 2] = goZ;
     // the way out of the glass, in the round
     const nx = ux * nr;
     const ny = uy * nr;
+    // how far it reaches that way, the way it lies: some of what's too much it gives way to by turning flat
+    const c = thin[k] * nx + thin[k + 1] * ny + thin[k + 2] * nz;
+    const reach = size[i] * Math.sqrt(A - B * c * c);
+    if (inside && d >= reach) return out;
+    const g = (B * c * size[i] * size[i]) / reach;
+    const t = (g * g * (1 - c * c)) / (TURNS * size[i] * size[i]);
+    const push = (reach - (inside ? d : -d)) / (1 + t);
+    this.lay(i, nx, ny, nz, (push * g) / (TURNS * size[i] * size[i]));
+    const at = inside ? d + push : Math.max(0, push - d);
+    const goR = br + nr * at;
+    x[k] = ux * Math.max(0, goR);
+    x[k + 1] = uy * Math.max(0, goR);
+    x[k + 2] = bz + nz * at;
     const into = -(v[k] * nx + v[k + 1] * ny + v[k + 2] * nz);
     if (touch[i] < 9) touch[i]++;
     if (nx * this.down[0] + ny * this.down[1] + nz * this.down[2] < -0.3) this.rests[i] = 1;
@@ -371,11 +446,12 @@ export class Pile {
     tx -= along * nx;
     ty -= along * ny;
     tz -= along * nz;
-    const f = grip(Math.hypot(tx, ty, tz), Math.hypot(px - x[k], py - x[k + 1], pz - x[k + 2]));
+    // (glass is slippery, its floor less so: a star doesn't hang on the side of the jar)
+    const f = grip(Math.hypot(tx, ty, tz), Math.hypot(px - x[k], py - x[k + 1], pz - x[k + 2])) * (nz > 0.7 ? 1 : 0.35);
     x[k] -= tx * f;
     x[k + 1] -= ty * f;
     x[k + 2] -= tz * f;
-    const roll = 1 / (h * r);
+    const roll = 1 / (h * reach);
     const blend = 0.25;
     spin[k] += ((ny * tz - nz * ty) * roll - spin[k]) * blend;
     spin[k + 1] += ((nz * tx - nx * tz) * roll - spin[k + 1]) * blend;
@@ -410,8 +486,8 @@ export class Pile {
     q[m + 3] /= l;
   }
 
-  /** how deep in the heap each star lies: those above it and in front of it keep the light off it */
-  bury() {
+  /** how deep in the heap each star lies: those above it and in front of it keep the light off it (`by`: how far from what it was to what it is, so it doesn't flicker) */
+  bury(by = 1) {
     const { n, x, size, shade } = this;
     for (let i = 0; i < n; i++) {
       let s = 0;
@@ -429,7 +505,7 @@ export class Pile {
         const toLamp = (dx * -0.35 + dy * -0.5 + dz * 0.79) / d;
         if (toLamp > 0) s += toLamp * (1 - d / near) * 1.1;
       }
-      shade[i] = Math.min(1, s);
+      shade[i] += (Math.min(1, s) - shade[i]) * by;
     }
   }
 
@@ -462,7 +538,7 @@ const grip = (slide: number, press: number) => (slide < press * 0.7 ? 1 : slide 
  * jar's shoulder, and never so few that one rattles about like a boulder.
  */
 export function sizeFor(n: number) {
-  return Math.max(0.085, Math.min(0.215, 0.5 / Math.cbrt(Math.max(1, n))));
+  return Math.max(0.1, Math.min(0.24, 0.6 / Math.cbrt(Math.max(1, n))));
 }
 
 /** a turn picked evenly from all of them */

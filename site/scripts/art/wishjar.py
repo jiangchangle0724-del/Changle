@@ -168,9 +168,11 @@ def shoot(png, samples):
 
 
 def room():
-    """the studio's softbox and gels, a lamp behind for the sheen on the lacquer, and the jar's own warm light"""
+    """the studio's softbox and gels, a lamp behind for the sheen on the lacquer, and two tall strips only the glass sees: a jar without them looks like a drawing of one"""
     studio(key=210, rim=330)
     light("AREA", (0, 3.6, 4.4), (0, 0.2, 0), 55, "#cfc2ff", 4.5, 2.2)
+    for at, power, w, h, col in (((-3.9, -1.7, 1.05), 150, 0.50, 3.1, "#ffffff"), ((4.0, 0.2, 1.0), 26, 0.30, 2.6, "#cfe6ff")):
+        o = light("AREA", at, (0, 0, 0.62), power, col, w, h); o.visible_diffuse = False; o.visible_transmission = False; o.visible_volume_scatter = False
 
 
 def bulbs(R, n=30):
@@ -179,23 +181,42 @@ def bulbs(R, n=30):
         ball(0.0165, (R * math.cos(a), R * math.sin(a), 0.006), (1, 1, 0.7), mat("blb" + str(i % 3), col, rough=0.3, coat=0.4, emit=2.6), 14)
 
 
-def scene(png, px, samples):
-    reset(); room()
+def table():
+    """the lazy Susan the games stand on at home, a little smaller, and what lies on it round the jar"""
     lazy_susan.RD = 1.30; lazy_susan.disc(hub=False)
     gold = mat("ring", "gold", rough=0.25, metal=0.9, coat=0.4, sss=0)
     torus(0.80, 0.006, (0, 0, 0.002), m=gold); torus(1.10, 0.004, (0, 0, 0.002), m=gold); bulbs(1.195)
-    half(walls(), glass(), False)
-    f = half(walls(), glass("glassf"), True); f.visible_camera = False
     # the light the stars give: warm, from the middle of the pile, on the table and the lid
-    lamp = light("POINT", (0, 0, 0.42), (0, 0, 0), 9, "#ffbf5e"); lamp.data.shadow_soft_size = 0.42; lamp.visible_glossy = False; lamp.visible_transmission = False
+    lamp = light("POINT", (0, 0, 0.42), (0, 0, 0), 10, "#ffbf5e"); lamp.data.shadow_soft_size = 0.42; lamp.visible_glossy = False; lamp.visible_transmission = False
     lid((-0.80, 0.26, 0.02), (0, 3, 24))
     for x, y, k, col, rx, rz in ((-0.42, -0.86, 0.105, "aqua", 6, 20), (0.36, -0.94, 0.085, "lime", -5, 50), (0.62, -0.80, 0.115, "coral", 4, 8)):
         o = paper_star(k, 0.40, paper(col)); o.location = (x, y, k * 0.42); o.rotation_euler = (math.radians(rx), 0, math.radians(rz))
+
+
+def scene(png, px, samples):
+    """everything behind the stars: they are drawn over it"""
+    reset(); room(); table(); half(walls(), glass(), False)
+    f = half(walls(), glass("glassf"), True); f.visible_camera = False
     eye(px); shoot(png, samples)
 
 
 def front(png, px, samples):
+    """the glass between the stars and the eye, by itself"""
     reset(); room(); half(walls(), glass(), True); eye(px); shoot(png, samples)
+
+
+def heap(stars):
+    """the stars where the page's own physics laid them (tests/support/wish-pile.ts writes the list)"""
+    for x, y, z, r, qx, qy, qz, qw, col in stars:
+        o = paper_star(r, 0.40, paper(col), turns=90, rings=12); o.location = (x, y, z); o.rotation_mode = "QUATERNION"; o.rotation_quaternion = (qw, qx, qy, qz)
+
+
+def whole(png, px, samples, stars, shot=None):
+    """the jar and its stars in one picture: for a phone that can't draw them live, and (with a `shot`) for the picture a shared link shows"""
+    reset(); room(); table(); half(walls(), glass(), False); half(walls(), glass("glassf"), True); heap(stars)
+    eye(px)
+    if shot: shot()
+    shoot(png, samples)
 
 
 def one(png, col, px, samples, tilt=(62, 0, 14)):
