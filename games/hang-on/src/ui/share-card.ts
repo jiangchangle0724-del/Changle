@@ -39,21 +39,21 @@ export interface CardModel {
 }
 
 export const CARD = { w: 1080, h: 1440 } as const;
-const INK = '#2a1f3a';
-const PAPER = '#fff6e6';
-const SUN = '#ffd23f';
+export const INK = '#2a1f3a';
+export const PAPER = '#fff6e6';
+export const SUN = '#ffd23f';
 const FONT = "'HO', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif";
 /** 码里的地址：谁扫都是直接开一局，不带房间码（房间过一会儿就没了）。 */
 const PLAY = 'https://changle.ca/hang-on/?from=qr';
 
-const picture = (src: string): Promise<HTMLImageElement | null> =>
+export const picture = (src: string): Promise<HTMLImageElement | null> =>
   new Promise((done) => {
     const img = new Image();
     img.onload = () => done(img);
     img.onerror = () => done(null);
     img.src = src;
   });
-const svgPicture = (svg: SVGSVGElement, px: number): Promise<HTMLImageElement | null> => {
+export const svgPicture = (svg: SVGSVGElement, px: number): Promise<HTMLImageElement | null> => {
   const c = svg.cloneNode(true) as SVGSVGElement;
   c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   c.setAttribute('width', String(px));
@@ -61,7 +61,7 @@ const svgPicture = (svg: SVGSVGElement, px: number): Promise<HTMLImageElement | 
   return picture(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(c))}`);
 };
 
-function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, hh: number, r: number): void {
+export function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, hh: number, r: number): void {
   g.beginPath();
   g.moveTo(x + r, y);
   g.arcTo(x + w, y, x + w, y + hh, r);
@@ -78,7 +78,7 @@ function cover(g: CanvasRenderingContext2D, img: CanvasImageSource, iw: number, 
   g.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, hh);
 }
 /** 写一行字：太长就缩小，缩到六成还放不下就省略。返回写了多宽。 */
-function words(g: CanvasRenderingContext2D, s: string, x: number, y: number, o: { size: number; color: string; max: number; align?: CanvasTextAlign; edge?: number }): number {
+export function words(g: CanvasRenderingContext2D, s: string, x: number, y: number, o: { size: number; color: string; max: number; align?: CanvasTextAlign; edge?: number }): number {
   let size = o.size;
   let text = s;
   const fit = (): number => {
@@ -100,26 +100,8 @@ function words(g: CanvasRenderingContext2D, s: string, x: number, y: number, o: 
   return g.measureText(text).width;
 }
 
-/** 画那张图。 */
-export async function drawCard(m: CardModel): Promise<HTMLCanvasElement> {
-  const c = document.createElement('canvas');
-  c.width = CARD.w;
-  c.height = CARD.h;
-  const g = c.getContext('2d');
-  if (!g) throw new Error('no 2d context');
-  const zh = tr('zh', 'en') === 'zh';
-  const all = [m.level, m.what, m.title, ...m.people.flatMap((p) => [p.name, p.note ?? '']), '抓紧了 Hang On 扫一下就能玩，不用下载'].join('');
-  await document.fonts?.load(`800 60px 'HO'`, all).catch(() => undefined);
-  const [plate, shot, gl, gr, on, off] = await Promise.all([
-    picture(PLATES[m.world as PlateId] ?? PLATES.table ?? ''),
-    m.photo ? null : picture(shotUrl(m.id, m.world) ?? ''),
-    svgPicture(glove('l', true), 160),
-    svgPicture(glove('r', true), 160),
-    svgPicture(star(true), 240),
-    svgPicture(star(false), 240),
-  ]);
-
-  // ---- 底：这个世界的远景，压暗；上面撒纸屑
+/** 底：这个世界的远景，压暗；paper：上面撒纸屑。 */
+export function drawBack(g: CanvasRenderingContext2D, plate: HTMLImageElement | null, paper: boolean): void {
   g.fillStyle = '#2c2148';
   g.fillRect(0, 0, CARD.w, CARD.h);
   if (plate) cover(g, plate, plate.naturalWidth, plate.naturalHeight, 0, 0, CARD.w, CARD.h);
@@ -130,7 +112,7 @@ export async function drawCard(m: CardModel): Promise<HTMLCanvasElement> {
   g.fillStyle = dim;
   g.fillRect(0, 0, CARD.w, CARD.h);
   const bits = ['#ff7d6e', '#ffd23f', '#8fdc92', '#6cc4f6', '#c5a6ff', '#fff6e6'];
-  for (let k = 0; k < 90; k++) {
+  for (let k = 0; k < (paper ? 90 : 0); k++) {
     const v = (n: number): number => Math.abs((Math.sin(k * 12.9898 + n * 78.233) * 43758.5453) % 1);
     const [cx, cy] = [v(1) * CARD.w, v(2) * 1180];
     // 招牌和名字那几行不撒，字才看得清
@@ -143,8 +125,11 @@ export async function drawCard(m: CardModel): Promise<HTMLCanvasElement> {
     g.fillRect(-9, -5, 18 + v(4) * 8, 9 + v(5) * 5);
     g.restore();
   }
+}
 
-  // ---- 招牌
+/** 招牌：歪着的几个大字，两只手套扒在上面。 */
+export function drawLogo(g: CanvasRenderingContext2D, gl: HTMLImageElement | null, gr: HTMLImageElement | null): void {
+  const zh = tr('zh', 'en') === 'zh';
   const name = zh ? [...'抓紧了'] : [...'Hang On'];
   const size = zh ? 132 : 122;
   g.font = `800 ${size}px ${FONT}`;
@@ -179,6 +164,28 @@ export async function drawCard(m: CardModel): Promise<HTMLCanvasElement> {
   const x0 = (CARD.w - total) / 2;
   if (gl) g.drawImage(gl, x0 - 34, 12, 84, 84);
   if (gr) g.drawImage(gr, x0 + total - 42, 8, 84, 84);
+}
+
+/** 画那张图。 */
+export async function drawCard(m: CardModel): Promise<HTMLCanvasElement> {
+  const c = document.createElement('canvas');
+  c.width = CARD.w;
+  c.height = CARD.h;
+  const g = c.getContext('2d');
+  if (!g) throw new Error('no 2d context');
+  const all = [m.level, m.what, m.title, ...m.people.flatMap((p) => [p.name, p.note ?? '']), '抓紧了 Hang On 扫一下就能玩，不用下载'].join('');
+  await document.fonts?.load(`800 60px 'HO'`, all).catch(() => undefined);
+  const [plate, shot, gl, gr, on, off] = await Promise.all([
+    picture(PLATES[m.world as PlateId] ?? PLATES.table ?? ''),
+    m.photo ? null : picture(shotUrl(m.id, m.world) ?? ''),
+    svgPicture(glove('l', true), 160),
+    svgPicture(glove('r', true), 160),
+    svgPicture(star(true), 240),
+    svgPicture(star(false), 240),
+  ]);
+
+  drawBack(g, plate, true);
+  drawLogo(g, gl, gr);
 
   // ---- 一张相纸：画面、关名、用时，角上一条「到顶了！」
   g.save();
@@ -266,7 +273,7 @@ export async function drawCard(m: CardModel): Promise<HTMLCanvasElement> {
   const cell = Math.floor(172 / count);
   const qw = cell * count;
   const qx = 1034 - 20 - qw;
-  const qy = 1204 + (200 - qw) / 2;
+  const qy = Math.round(1204 + (200 - qw) / 2);
   g.fillStyle = '#fff';
   g.fillRect(qx - 6, qy - 6, qw + 12, qw + 12);
   g.fillStyle = '#1a1226';
@@ -310,23 +317,34 @@ export function cardOf(m: ResultsModel, o: { photo: HTMLCanvasElement | null; me
 
 /** 打开那张纸：左边是图，右边发出去、存下来。 */
 export function openCard(m: CardModel, where: Where, onClose: () => void): Sheet {
+  return openPicture({
+    title: () => tr('晒一下', 'Show it off'),
+    alt: tr('这一局的图', 'Picture of this round'),
+    draw: () => drawCard(m),
+    sent: () => track('share', where, 'hangon'),
+    onClose,
+  });
+}
+
+/** 一张画好的图：看、发出去、存下来（晒一下、邀请图共用）。sent：真发了、真存了，记一次。 */
+export function openPicture(o: { title: () => string; alt: string; draw: () => Promise<HTMLCanvasElement>; sent: () => void; hint?: () => string; onClose: () => void }): Sheet {
   let file: File | null = null;
   let url = '';
   const img = h('img', { class: 'card-img' });
-  img.alt = tr('这一局的图', 'Picture of this round');
+  img.alt = o.alt;
   const note = h('p', { class: 'card-note', role: 'status', text: tr('正在画…', 'Drawing…') });
   const send = h('button', { class: 'key sun', id: 'cardSend', hidden: true, click: () => void share() });
   const save = h('a', { class: 'key', id: 'cardSave', hidden: true });
   save.addEventListener('click', () => {
     sfx.tick();
-    track('share', where, 'hangon');
+    o.sent();
   });
   const share = async (): Promise<void> => {
     sfx.tick();
     if (!file) return;
     try {
       await navigator.share({ files: [file], title: tr('抓紧了', 'Hang On') });
-      track('share', where, 'hangon');
+      o.sent();
     } catch {
       // 自己取消的、系统不让发的：图还在这儿，能存、能长按
     }
@@ -334,9 +352,10 @@ export function openCard(m: CardModel, where: Where, onClose: () => void): Sheet
   const label = (): void => {
     send.replaceChildren(icon('share'), tr('发出去', 'Share'));
     save.replaceChildren(icon('download'), tr('存下来', 'Save'));
-    if (file) note.textContent = tr('长按图片也能存、能转发', 'Or press and hold the picture');
+    if (file) note.textContent = o.hint?.() ?? tr('长按图片也能存、能转发', 'Or press and hold the picture');
   };
-  void drawCard(m)
+  void o
+    .draw()
     .then(async (c) => {
       const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/jpeg', 0.92));
       if (!blob) throw new Error('no blob');
@@ -353,12 +372,12 @@ export function openCard(m: CardModel, where: Where, onClose: () => void): Sheet
     })
     .catch(() => (note.textContent = tr('这张图没画出来，截个图也行', 'That did not work. A screenshot will do')));
   return openSheet({
-    title: () => tr('晒一下', 'Show it off'),
+    title: o.title,
     class: 'share-card',
     width: '640px',
     onClose: () => {
       if (url) URL.revokeObjectURL(url);
-      onClose();
+      o.onClose();
     },
     body: () => {
       label();

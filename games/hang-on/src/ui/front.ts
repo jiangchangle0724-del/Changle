@@ -11,7 +11,7 @@ import { tr } from '../i18n';
 import type { ItemId } from '../items';
 import { DEFAULT_LOOK, GACHA, type GachaId, type Look } from '../look';
 import { MAX_SEATS, type PadCmd } from '../net/protocol';
-import type { Where } from '../track';
+import { track, type Where } from '../track';
 import { avatar } from './dom';
 import { mountHome, type Home, type HomeKind, type HomeModel } from './home';
 import { openInvite } from './invite';
@@ -99,7 +99,20 @@ export function mountFront(parent: HTMLElement, o: FrontInput): Front {
     if (!model?.code) return;
     show({
       what: 'invite',
-      sheet: openInvite({ code: model.code, origin: o.origin, seats: () => tr(`${model?.people.length ?? 1} / ${MAX_SEATS} 人`, `${model?.people.length ?? 1} of ${MAX_SEATS}`), where: where(), tv: o.kind === 'tv' || o.kind === 'pad', onClose: closed }),
+      sheet: openInvite({ code: model.code, origin: o.origin, seats: () => tr(`${model?.people.length ?? 1} / ${MAX_SEATS} 人`, `${model?.people.length ?? 1} of ${MAX_SEATS}`), where: where(), tv: o.kind === 'tv' || o.kind === 'pad', ...(o.kind === 'host' || o.kind === 'join' ? { picture: postcard } : {}), onClose: closed }),
+    });
+  };
+  /** 邀请图（画图的东西用到才下）：这一关的背景、已经进来的人、这个房间的码。 */
+  const postcard = (url: string): void => {
+    void import('./invite-card').then((c) => {
+      if (!model) return;
+      const m = model.menu;
+      const me = o.wardrobe.name();
+      c.openInviteCard(
+        { url, code: model.code, ...(me ? { host: me } : {}), world: m.list?.find((x) => x.id === m.level.id)?.world ?? 'table', people: model.people.map((p) => ({ color: p.color, look: p.look })) },
+        () => track('share', where(), 'invite'),
+        () => undefined,
+      );
     });
   };
   const wardrobe = (tab?: 'item'): void => {
