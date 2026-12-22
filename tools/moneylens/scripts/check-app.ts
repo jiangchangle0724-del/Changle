@@ -1931,21 +1931,23 @@ try {
   await screen(page, "report-year");
   await wholeTable(page);
   await yearTable.waitFor();
-  assert.deepEqual(await yearTable.locator("thead th").allInnerTexts(), ["分类", ...Array.from({ length: 12 }, (_, i) => `${i + 1} 月`), "全年"]);
+  // (the year is still running: it goes as far as this month, November, and then its total)
+  const ran = 11;
+  assert.deepEqual(await yearTable.locator("thead th").allInnerTexts(), ["分类", ...Array.from({ length: ran }, (_, i) => `${i + 1} 月`), "全年"]);
   // money in, out and left over first; then income by category, then spending by category
   const reportRow = (name: string) => yearTable.locator("tr").filter({ has: page.getByRole("rowheader", { name, exact: true }) }).locator("td");
   assert.deepEqual((await yearTable.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["收入", "支出", "结余", "收入，按分类"]);
   const dollars = (text: string): number => Math.round(Number(text.replace(/[$,+]/g, "").replace("−", "-")) * 100);
   const yearIn = await reportRow("收入").allInnerTexts(), yearOut = await reportRow("支出").allInnerTexts();
-  assert.equal(yearIn.length, 13);
+  assert.equal(yearIn.length, ran + 1);
   for (const [month, [money, spent]] of flowByMonth) assert.deepEqual([yearIn[month - 1], yearOut[month - 1]], [money, spent], `month ${month}: the overview's figures`);
-  assert.deepEqual([yearIn[11], yearOut[11]], ["$0.00", "$0.00"]); // (nothing in December yet)
-  for (const row of [yearIn, yearOut]) assert.equal(dollars(row[12]!), row.slice(0, 12).reduce((sum, cell) => sum + dollars(cell), 0), "the year is the sum of its months");
+  assert.deepEqual([yearIn[0], yearOut[0]], ["$0.00", "$0.00"]); // (nothing in January)
+  for (const row of [yearIn, yearOut]) assert.equal(dollars(row[ran]!), row.slice(0, ran).reduce((sum, cell) => sum + dollars(cell), 0), "the year is the sum of its months");
   assert.equal((await reportRow("手续费和利息").allInnerTexts())[9], "$4.00");
   // the year at a glance above the table: the same totals, and the month most was spent in is the table's
   const glance = page.locator(".report-currency .glance").first();
-  assert.deepEqual((await glance.locator(".glance-totals dd").allInnerTexts()).slice(0, 2), [yearIn[12], yearOut[12]]);
-  const mostMonth = yearOut.slice(0, 12).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
+  assert.deepEqual((await glance.locator(".glance-totals dd").allInnerTexts()).slice(0, 2), [yearIn[ran], yearOut[ran]]);
+  const mostMonth = yearOut.slice(0, ran).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
   await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1} 月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
   await glance.getByText(/^最大的一类：.+，占支出的 \d+%$/).waitFor();
   // a month picked from the bars is told in the year's place: with the keys, and with a press on its column
@@ -1963,7 +1965,7 @@ try {
   assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[10], yearOut[10]]);
   assert.equal(await glance.getByRole("button", { name: /的小结$/ }).count(), 0, "the month still going has no review");
   await glance.getByRole("button", { name: "看全年", exact: true }).click();
-  assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[12], yearOut[12]]);
+  assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[ran], yearOut[ran]]);
   // a category's line opens its months in figures; one of them opens its lines, and Back finds it open again
   const feeYear = page.locator(".year-line").filter({ hasText: "手续费和利息" });
   assert.match(await feeYear.locator(".spend-amount").innerText(), /^\$4\.00 · /);
@@ -2026,7 +2028,7 @@ try {
     await yearTable.waitFor();
     assert.equal(await reportYear.inputValue(), "2026");
   }
-  // C34: only a past month with lines opens its review; November is still going, December is ahead.
+  // C34: only a past month with lines opens its review; November is still going, and December is not there yet.
   const octoberReview = yearTable.getByRole("button", { name: "看 10 月的小结", exact: true });
   assert.ok((await octoberReview.boundingBox())!.height >= 44);
   for (const i of [0, 10, 11]) assert.equal(await yearTable.locator("thead th").nth(i + 1).getByRole("button").count(), 0);
@@ -2066,7 +2068,7 @@ try {
   assert.deepEqual(reportRows[0], ["币种", "收支", "分类", ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`), "全年"]);
   assert.deepEqual(reportRows[1]!.slice(0, 3), ["CAD", "合计", "收入"]);
   assert.equal(reportRows[1]![12], (dollars(flowByMonth.get(10)![0]!) / 100).toFixed(2)); // a decimal, with no $ or grouping
-  assert.equal(reportRows[2]![15], (dollars(yearOut[12]!) / 100).toFixed(2));
+  assert.equal(reportRows[2]![15], (dollars(yearOut[ran]!) / 100).toFixed(2));
   assert.ok(reportRows.some((row) => row[1] === "支出" && row[2] === "手续费和利息" && row[12] === "4.00"));
   for (let tries = 0; times("sync/push") === beforeOverview; tries++) {
     assert.ok(tries < 200, "never: the record of the report's export was sent");
@@ -2077,7 +2079,7 @@ try {
   await title(page, "Year report").waitFor();
   const yearTableEn = page.getByRole("table", { name: "2026 · CAD", exact: true });
   await yearTableEn.getByRole("button", { name: "See Oct in review", exact: true }).waitFor();
-  assert.deepEqual(await yearTableEn.locator("thead th").allInnerTexts(), ["Category", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Year"]);
+  assert.deepEqual(await yearTableEn.locator("thead th").allInnerTexts(), ["Category", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Year"]);
   assert.deepEqual((await yearTableEn.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["Money in", "Money out", "Left over", "Money in, by category"]);
   await yearTableEn.getByRole("rowheader", { name: "Fees and interest", exact: true }).waitFor();
   await page.getByRole("button", { name: "Export this year (CSV)", exact: true }).waitFor();

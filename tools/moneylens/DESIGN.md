@@ -236,6 +236,10 @@ The ring, flow ribbons, spending bars, budget meters, wallet strip and chart key
 
 **The One Date Rule.** A day is said in words, never as it is stored (`dayText`: "12 月 1 日", "December 1", the year only when it is far). In Chinese every date has a space on each side of its numbers, whoever wrote it (`spaced` in `common.tsx` for the browser's own).
 
+**The Whole Words Rule.** A sentence of a line or two (the month's story, a finding, why there is something to do) breaks between its parts, never inside a Chinese word: `word-break: keep-all`, falling back to `overflow-wrap: anywhere`. Two figures that belong to two halves of a sentence (a goal's saved and target) are each kept whole on their line. Long paragraphs break as Chinese does.
+
+**The One Name Rule.** A shop is written the same way wherever it stands: as its statement writes it, marks and all ("Mira's Pizza", never "Mira S Pizza"), the Chinese first and the English quieter after it on a Chinese page (`MerchantName`; `merchantText` where only a string will do). The word for it in Chinese is 商家.
+
 **The Own Letters Rule.** Every size is in rem, so it follows the letters a person has set; an iPhone's Text Size is asked for and followed (`letters.ts`, up to 1.65 times). Whatever holds words grows with them (the bar, chips, rings). The tabs' names and the largest figures stop where a phone's width does (`--text-tab`, `--text-figure`), and in a narrow list the amount goes under the name (`@container (max-width: 14rem)`). Look at a new screen at 130% and 165%.
 
 ## Layout
@@ -387,10 +391,10 @@ One column of cards, each answering one question in the order a person asks it. 
 - With nothing set yet, one press sets a first set from the last three months, and one press takes it back.
 
 ### The overview (`Overview.tsx`)
-- At its head the home's own front card with the month's line on it (`pace.tsx`), run along with a finger; then the ring with the home's spend rows under it. Pointing at a row or a segment thickens the segment, and the category's name, amount and share replace the total in the ring's middle; pressing it opens the lines. Charges that come again, merchants and the money flow follow. From 900px it is two columns.
+- At its head the home's own front card with the month's line on it (`pace.tsx`), run along with a finger; then the ring with the home's spend rows under it. Pointing at a row or a segment thickens the segment, and the category's name, amount and share replace the total in the ring's middle; pressing it opens the lines. Charges that come again, merchants and the money flow follow; beside the flow every name is told whole, on two lines when it needs them, each side only as wide as its names. From 900px it is two columns.
 
 ### The year report (`Report.tsx`)
-- Told first: what was kept, money in and out, and the twelve months as bars to pick from, with the facts in words under them. Then each category with its twelve months as small bars, opened into its months. The wide table is folded under it on a phone and open from 900px; it still prints alone.
+- Told first: what was kept, money in and out, and the twelve months as bars to pick from, with the facts in words under them. Then each category with its twelve months as small bars, opened into its months. The wide table is folded under it on a phone and open from 900px; a year still running goes as far as this month; its figures all end on one line, those that open something too; it still prints alone.
 
 ### What you have (`WorthDetails.tsx`)
 - One card with a line to run a finger along (each month's end, and how far it has come since), then every account with its balance; the balance field and the box that counts an account are behind the account's own pen.
@@ -408,6 +412,7 @@ One column of cards, each answering one question in the order a person asks it. 
 ### The survey (`Survey.tsx`)
 - Every question is optional and answered with a tap: a sheet each, its answers as chips (`aria-pressed`; pressed again takes the answer back), 0 to 10 as two rows of six and five. What helps the app most comes first (what is wanted, whether they would recommend it, the price), about the person last.
 - How many are answered, out of how many, and the button that saves them stay in reach at the bottom of the screen.
+- The invitation is the last thing on the home, under everything that is the person's own; it comes late, and there it moves nothing. Sent, the questions give way to the tick that draws itself, a thank-you and a way back; so does the feedback form.
 
 ### The owner's page (`Owner.tsx`, `Research.tsx`, `bars.tsx`)
 - Four figures first, then what people wrote, for that is what can be acted on; then usage, where people came from, the survey and the statistics.
