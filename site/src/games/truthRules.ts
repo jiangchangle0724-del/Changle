@@ -9,8 +9,8 @@ const CLINGS = /^(?:[的地得了着过们吗呢吧啊嘛呀个次秒分圈口�
 const HANGS = /[\d〇一二两三四五六七八九十几半（“「《]$/;
 /** a word of one character (谁, 最, 和, half of a word the dictionary doesn't know): it goes with what follows */
 const ALONE = /^[\u4e00-\u9fff]$/;
-/** words of these cards that a browser's dictionary cuts in two */
-const KNOWN = /(见不得人|真心话|大冒险|下头|偶像剧|自我介绍|电影片段|开着开着|留下来|又长又深|想亲就亲)/;
+/** words of these cards that a browser's dictionary cuts in two, and a few words somebody says (“我没生气”): those stay on one line */
+const KNOWN = /(“[^“”，。！？]{1,8}”|一句话|见不得人|真心话|大冒险|下头|偶像剧|自我介绍|电影片段|开着开着|留下来|又长又深|想亲就亲)/;
 let segmenter: Intl.Segmenter | null = null;
 const wordsOf = (phrase: string): { segment: string; isWordLike?: boolean }[] =>
   phrase
@@ -98,7 +98,7 @@ export function layLines(text: string, k: number): { lines: number; bad: number 
         for (const c of piece) {
           if (x > 0 && x + emOf(c) > k) {
             next();
-            bad += 1;
+            bad += 1.05;
           }
           x += emOf(c);
         }
@@ -125,6 +125,41 @@ export function fitLines(text: string, w: number, h: number, o: { max: number; m
     if (score > best.score + 0.01) best = { size, wide: k, score };
   }
   return { size: best.size, wide: best.wide };
+}
+
+/**
+ * The same words as lines for a brush, which can't break them itself (a card kept as a picture,
+ * truthPicture.ts): none wider than `room` by `measure`, broken only at a mark or a space, or anywhere in
+ * a word longer than a whole line.
+ */
+export function breakLines(text: string, room: number, measure: (s: string) => number): string[] {
+  const out: string[] = [];
+  let line = "";
+  const wide = (s: string) => measure(unmarked(s).trimEnd());
+  const end = () => {
+    const said = unmarked(line).trim();
+    if (said) out.push(said);
+    line = "";
+  };
+  for (const piece of text.match(/[^\u200b\s]+[\u200b\s]*|[\u200b\s]+/g) ?? []) {
+    if (line && wide(line + piece) > room) end();
+    if (wide(piece) <= room) {
+      line += piece;
+      continue;
+    }
+    for (const c of piece) {
+      if (line && wide(line + c) > room) {
+        // (a line never starts with the end of a quote or a comma: the letter before it comes along)
+        const along = /[，。！？、；：”」）]/.test(c) && line.length > 1 ? line.slice(-1) : "";
+        if (along) line = line.slice(0, -1);
+        end();
+        line = along;
+      }
+      line += c;
+    }
+  }
+  end();
+  return out;
 }
 
 /* ---------- what one phone keeps between games ---------- */

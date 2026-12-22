@@ -48,3 +48,10 @@ export function setCopy(m: CopyMap, keep = true) {
   loaded = true;
   void import("./copyPatch").then((p) => p.applyCopy(m));
 }
+
+/** What a text says on the page now, the owner's words for it if he changed them: for a picture, which ./copyPatch.ts can't reach. */
+export function saidNow(text: string, lang: "zh" | "en"): string {
+  const m = kept();
+  const core = text.trim();
+  return m?.[lang][core] ?? m?.[lang === "zh" ? "en" : "zh"][core] ?? text;
+}

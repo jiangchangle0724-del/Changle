@@ -102,7 +102,7 @@ export function WordPairCards({ civ, uc, lang, delay = 0 }: { civ: { zh: string;
         <motion.div key={side} className={`uc-paper is-${side}`} initial={{ rotateX: -92, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22, delay: delay + i * 0.22 }}>
           <small>{title}</small>
           <strong style={{ "--ems": wordEms(zh ? w.zh : w.en).toFixed(2) } as CSSProperties}>{zh ? w.zh : w.en}</strong>
-          <em>{zh ? w.en : w.zh}</em>
+          {w.zh !== w.en && <em>{zh ? w.en : w.zh}</em>}
         </motion.div>
       ))}
     </div>

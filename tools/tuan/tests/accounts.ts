@@ -5,6 +5,8 @@
 export const SESSION = {
   /** the site's owner */
   owner: "test-session-owner-0000000",
+  /** the owner again, on a phone his key hasn't opened */
+  ownerLocked: "test-session-owner-locked0",
   /** runs the test shop */
   leader: "test-session-leader-000000",
   /** has an account, runs nothing */
@@ -34,8 +36,9 @@ export const SESSION = {
   down: "test-session-down-00000000",
 } as const;
 
-export const ACCOUNTS: Record<string, { id: string; name: string; email: string; master: boolean } | "down"> = {
-  [SESSION.owner]: { id: "uowner01", name: "Steve", email: "owner@example.com", master: true },
+export const ACCOUNTS: Record<string, { id: string; name: string; email: string; master: boolean; owner?: boolean } | "down"> = {
+  [SESSION.owner]: { id: "uowner01", name: "Steve", email: "owner@example.com", master: true, owner: true },
+  [SESSION.ownerLocked]: { id: "uowner01", name: "Steve", email: "owner@example.com", master: false, owner: true },
   [SESSION.leader]: { id: "uleader1", name: "团长", email: "leader@example.com", master: false },
   [SESSION.visitor]: { id: "uvisit01", name: "路人", email: "visitor@example.com", master: false },
   [SESSION.helper]: { id: "uhelper1", name: "小陈", email: "helper@example.com", master: false },

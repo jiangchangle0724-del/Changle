@@ -1,19 +1,21 @@
 // A room, on a phone or a big screen: the line to the server, then the lobby, the round, the
 // penalty and the result. Back buttons lead to the changle.ca table the game came from; when the
 // host takes everyone back, every page follows by itself.
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ARENAS } from "../../engine";
 import type { ClientMsg, Lang, Role, RoomView, ServerMsg } from "../../room/protocol";
 import { backToTable, BASE, onChangle, screenUrl, tableFrom } from "../base";
 import { afterGap } from "../fresh";
 import { t } from "../i18n";
 import { openRoomClient, type ConnectionState, type RoomConnection } from "../net";
-import { afterTry, loadLevels, whereNow, type LevelRecord, type Records } from "../levels";
+import { asHat, noteHats, type Hat } from "../dango";
+import { afterTry, hatsWon, loadLevels, savedHat, saveHat, whereNow, type LevelRecord, type Records } from "../levels";
 import { hold, wallNow } from "../now";
 import { usePlacesAhead } from "../placeFiles";
 import { openPractice } from "../practice";
 import { identity, savedName } from "../prefs";
 import { IconButton, Sheet, TopBar } from "./chrome";
+import { HatRack, type Wardrobe } from "./Hats";
 import { HomeScreenGuide, useHomeGuide } from "./HomeScreen";
 import { LevelAsks, LevelMap, LevelResult, SoloTabs, type SoloTab } from "./Levels";
 import { Lobby, PracticePick } from "./Lobby";
@@ -103,6 +105,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
         offset.current = clock.offset ?? 0;
         late.current.push(now - madeAt);
         if (late.current.length > FRAMES_KEPT) late.current.shift();
+        noteHats(message.view.players);
         const { game } = message.view;
         const events = game && visibleEvents(game.events, gap || asleep());
         setView(game && events && events !== game.events ? { ...message.view, game: { ...game, events } } : message.view);
@@ -128,6 +131,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     connection.current = conn;
     return () => {
       document.removeEventListener("visibilitychange", visibility);
+      noteHats([]);
       conn.close();
       connection.current = null;
     };
@@ -278,7 +282,30 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
 
   const fatalText = session.fatal ? t(session.fatal) : view?.ended ? t(props.role === "screen" ? "wentBack" : "ended") : null;
   if (props.role === "screen") return <TvPage reconnecting={session.status === "offline"} online={online} generation={session.generation} view={view} receivedAt={session.receivedAt} net={session.net} send={session.send} listen={session.listen} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
-  return <PhoneRoom {...props} session={session} table={table} fatalText={fatalText} />;
+  return <PhoneInRoom {...props} session={session} table={table} fatalText={fatalText} />;
+}
+
+function PhoneInRoom(props: Omit<Parameters<typeof PhoneRoom>[0], "wardrobe">) {
+  return <PhoneRoom {...props} wardrobe={useWardrobe(props.session)} />;
+}
+
+/**
+ * The hat your 团子 has on (闯关's, kept on this phone): the room is told once you're in it, and again
+ * whenever it has it otherwise (another hat put on, a room joined anew).
+ */
+function useWardrobe({ view, status, send }: Session): Wardrobe {
+  const [hat, setHat] = useState<Hat>(savedHat);
+  const me = view?.players.find((player) => player.you);
+  const told = me && asHat(me.hat);
+  const online = status === "online";
+  useEffect(() => {
+    if (online && told !== undefined && told !== hat) send({ t: "hat", hat });
+  }, [online, told, hat]);
+  const wear = useCallback((next: Hat) => {
+    saveHat(next);
+    setHat(next);
+  }, []);
+  return { hat, wear };
 }
 
 /** The phone's back button in a round by yourself: out of the round, not off the page. */
@@ -341,13 +368,13 @@ interface Solo {
   tab: SoloTab;
   setTab: (tab: SoloTab) => void;
   records: Records;
-  /** the level just played: how it stood before this try, and which one your 团子 was up to then */
-  played: { round: number; id: number; before: LevelRecord; at: number } | null;
+  /** the level just played: how it stood before this try, which one your 团子 was up to then, and the hat it won (0: none) */
+  played: { round: number; id: number; before: LevelRecord; at: number; hat: Hat } | null;
   /** the map has been seen since: nothing left to hop to */
   seen: () => void;
 }
 
-function useSolo(view: RoomView | null): Solo {
+function useSolo(view: RoomView | null, wear: Wardrobe["wear"]): Solo {
   const [tab, setTab] = useState<SoloTab>(() => (/[?&](arena|play)=/.test(location.search) ? "free" : "levels"));
   const [records, setRecords] = useState<Records>(loadLevels);
   const [played, setPlayed] = useState<Solo["played"]>(null);
@@ -355,8 +382,12 @@ function useSolo(view: RoomView | null): Solo {
   const end = level?.end;
   useEffect(() => {
     if (!view || !level || !end || played?.round === view.round) return;
-    setPlayed({ round: view.round, id: level.id, before: records[level.id - 1], at: whereNow(records) });
-    setRecords(afterTry(records, level.id, end));
+    const next = afterTry(records, level.id, end);
+    // (a place's last one through: its hat goes on by itself)
+    const hat = hatsWon(next).find((won) => !hatsWon(records).includes(won)) ?? 0;
+    if (hat) wear(hat);
+    setPlayed({ round: view.round, id: level.id, before: records[level.id - 1], at: whereNow(records), hat });
+    setRecords(next);
   }, [view?.round, !!end]);
   const seen = useCallback(() => setPlayed((last) => last && { ...last, at: 0 }), []);
   return { tab, setTab, records, played, seen };
@@ -365,13 +396,14 @@ function useSolo(view: RoomView | null): Solo {
 export function PracticePage(props: PageProps) {
   useSoundReady();
   const session = usePracticeSession(props.lang);
-  const solo = useSolo(session.view);
+  const wardrobe = useWardrobe(session);
+  const solo = useSolo(session.view, wardrobe.wear);
   useWakeLock(session.view?.phase === "playing");
-  return <PhoneRoom {...props} code="0000" role="player" session={session} table={null} fatalText={null} practice={solo} />;
+  return <PhoneRoom {...props} code="0000" role="player" session={session} table={null} fatalText={null} wardrobe={wardrobe} practice={solo} />;
 }
 
-function PhoneRoom(props: PageProps & { code: string; role: Role; session: Session; table: string | null; fatalText: string | null; practice?: Solo }) {
-  const { session, table, practice: solo } = props;
+function PhoneRoom(props: PageProps & { code: string; role: Role; session: Session; table: string | null; fatalText: string | null; wardrobe: Wardrobe; practice?: Solo }) {
+  const { session, table, wardrobe, practice: solo } = props;
   const { view, send } = session;
   const [menu, setMenu] = useState(false);
   const [rules, setRules] = useState(false);
@@ -414,6 +446,9 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   };
 
   const custom = view?.settings.custom ?? "";
+  const seat = view?.players.find((player) => player.you)?.seat ?? 0;
+  // (what's been won, read again each time the menu opens)
+  const records = useMemo(() => solo?.records ?? loadLevels(), [solo?.records, menu]);
   const top = (
     <TopBar
       onBack={leave}
@@ -463,6 +498,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
               }
             : undefined
         }
+        hats={!playing && hatsWon(records).length > 0 && <HatRack {...wardrobe} records={records} seat={seat} />}
         custom={custom}
       />
       <Sheet open={rules} title={t("rulesTitle")} onClose={() => setRules(false)}>
@@ -518,7 +554,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
             {t("reconnecting")}
           </p>
         )}
-        {solo?.tab === "levels" && <LevelMap records={solo.records} seat={view.players.find((player) => player.you)?.seat ?? 0} from={solo.played?.at || undefined} picked={solo.played?.id} onSeen={solo.seen} send={send} />}
+        {solo?.tab === "levels" && <LevelMap records={solo.records} seat={seat} wardrobe={wardrobe} from={solo.played?.at || undefined} picked={solo.played?.id} onSeen={solo.seen} send={send} />}
         {solo?.tab === "free" && <PracticePick view={view} send={send} />}
         {!solo && <Lobby view={view} table={table} send={send} listen={session.listen} onHomeGuide={home.wanted ? home.show : undefined} />}
         {sheets}
@@ -541,7 +577,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
             {t("reconnecting")}
           </p>
         )}
-        {results && level?.end && solo && <LevelResult key={view.round} view={view} level={level} records={solo.records} before={solo.played?.round === view.round ? solo.played.before : solo.records[level.id - 1]} send={send} />}
+        {results && level?.end && solo && <LevelResult key={view.round} view={view} level={level} records={solo.records} before={solo.played?.round === view.round ? solo.played.before : solo.records[level.id - 1]} hat={solo.played?.round === view.round ? solo.played.hat : 0} send={send} />}
         {results && !level?.end && <Result view={view} send={send} onTable={solo ? undefined : table ? leave : undefined} practice={!!solo} />}
       </Play>
       {stamp && result?.penalty && <PenaltyStamp penalty={result.penalty} table={inRound(view)} custom={custom} onDone={() => setStampSeen(result.round)} />}
