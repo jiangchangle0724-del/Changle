@@ -922,6 +922,7 @@
   line-height: var(--leading);
 }
 .kg-recap {
+  margin-top: var(--space-4);
   padding: 0;
   list-style: none;
   color: var(--color-text-2);

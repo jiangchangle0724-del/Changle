@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { COMMANDS, commandText, offerThree, ownText, type Heat } from "../../data/king";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GAME_BY_ID } from "../../games/registry";
+import { seatArt, warm } from "../../games/rogueArt";
+import { Drinkers } from "../../games/rogueDrinkers";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { UI, type T } from "../../i18n";
 import { reduced } from "../../lib/anim";
@@ -19,7 +21,7 @@ import { HoldButton } from "./HoldButton";
 import { useKeep } from "./Keep";
 import { Rules } from "./Rules";
 import { Say } from "./Say";
-import { colorsHere } from "./colors";
+import { bodyOf, colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
 import { useDrumming } from "./useDrumming";
 import { useWakeLock } from "../sensors";
@@ -237,6 +239,14 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
   const settle = (id: string) => patch((g) => ({ phase: "call", settled: [...g.settled, id] }));
   const pay = (id: string) => penalty.show({ who: [nameOf(id)], kind: "sip", note: zh ? "抗旨不遵" : "Defied the king" }, () => settle(id));
   const revolt = (id: string) => patch({ phase: "toss", revolt: { id, wins: Math.random() < 0.5 } });
+  // whoever it lands on drinks up on the stamp, in their own colour
+  const paying = penalty.call ? players.filter((p) => penalty.call!.who.includes(p.name)) : [];
+  const gulp = pen.isCustom ? "wow" : "drink";
+  useEffect(() => {
+    if (g.phase === "judge") for (const id of [king, ...called.map((c) => c.id)]) warm(seatArt(bodyOf(colors[id!]), gulp));
+    // (once, as it's asked who won't)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g.phase]);
   const tossed = () => {
     const r = g.revolt;
     if (!r || g.phase !== "toss") return;
@@ -331,6 +341,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
       onBack={onBack}
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
+      figure={paying.length ? <Drinkers colors={paying.map((p) => bodyOf(colors[p.id]))} mood={gulp} /> : undefined}
       status={{ kind: "round", current: g.round }}
       right={g.phase !== "crown" && g.phase !== "toss" && g.phase !== "cheer" ? { icon: RefreshCw, label: zh ? "重新发签" : "Deal again", onClick: again } : undefined}
       recap={
