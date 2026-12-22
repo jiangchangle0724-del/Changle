@@ -2,8 +2,11 @@ import { Hand, Mic, MonitorSpeaker } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GAME_BY_ID } from "../../../games/registry";
 import { confetti } from "../../../lib/confetti";
+import { askWhere, hereOffset } from "../../../lib/here";
 import { haptic } from "../../../lib/sfx";
 import { useRoom, useTicker } from "../../../online/RoomContext";
+import { PREVIEW_MS } from "../../../router";
+import { midnightSoon } from "../../../shared/dj/midnight";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { useStore } from "../../../store";
 import { colorOf } from "../crowd/who";
@@ -123,7 +126,12 @@ export function DeckPad({ v }: { v: DjView }) {
   const style = useMemo(() => ({ ...(tint ? { "--tint": tint.main, "--tint-2": tint.second } : {}), ...beatStyle }) as CSSProperties, [tint, beatStyle]);
 
   // 跨年 and 春节 (Dec 21): the new year's first song, picked together; the last ten seconds on every phone
-  const near = useMidnight(v.first?.on === false || v.phase === "end");
+  const near = useMidnight(v.first?.on === false || v.phase === "end", v.first?.off);
+  useEffect(() => {
+    // (Dec 22: the table counts down on the phones' time: a TV's own may be years old, or another country's)
+    if (midnightSoon(Date.now() + PREVIEW_MS)) void askWhere().then(() => g("here", { off: hereOffset(Date.now() + PREVIEW_MS) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const own = room?.seats.find((s) => s.id === me);
 
   const noTv = (room?.screens ?? 0) === 0;

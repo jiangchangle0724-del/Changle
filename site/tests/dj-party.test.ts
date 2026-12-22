@@ -10,7 +10,8 @@ import { honorsOf, statsOf, type Poster } from "../src/party/dj/poster";
 import { huesOf, lightOf } from "../src/party/dj/tint";
 import { fitAlone, fitBeside } from "../src/party/dj/tv/fit";
 import { BOIL, fillOf, meterAdd, meterAt, resting } from "../src/shared/dj/boil";
-import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, wants } from "../src/shared/dj/midnight";
+import { hereOffset } from "../src/lib/here";
+import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, midnightSoon, mostSay, wants } from "../src/shared/dj/midnight";
 import { pickKnown } from "../src/shared/dj/autonext";
 import { onDay, PLAN, moodsIn, planName, planOf, planSay, singersIn } from "../src/shared/dj/plan";
 import type { ReqView } from "../src/shared/protocol";
@@ -171,8 +172,8 @@ test("the night in numbers, and who was what", () => {
   eq(honorsOf({ ...p, star: null, bdays: [], asker: null, spark: null }, true, String), [], "a quiet night: none");
 });
 
-test("跨年 and 春节: which midnight is near, on this device's own clock; how long is left", () => {
-  const near = (y: number, m: number, d: number, h = 0, min = 0, sec = 0) => midnightNear(new Date(y, m - 1, d, h, min, sec).getTime());
+test("跨年 and 春节: which midnight is near, by the clock of where the table is; how long is left", () => {
+  const near = (y: number, m: number, d: number, h = 0, min = 0, sec = 0, off = -420) => midnightNear(Date.UTC(y, m - 1, d, h, min, sec) - off * 60_000, off);
   eq(near(2026, 12, 31, 16, 59), null, "ten to five on New Year's Eve: not yet");
   const eve = near(2026, 12, 31, 20)!;
   eq([eve.on.key, eve.left], ["nye2027", 4 * 3600], "eight in the evening: four hours to 2027");
@@ -180,11 +181,21 @@ test("跨年 and 春节: which midnight is near, on this device's own clock; how
   eq(near(2027, 1, 1, 1, 0, 1), null, "over an hour in: over");
   eq([near(2027, 2, 5, 22)!.on.key, near(2027, 2, 5, 22)!.on.word.zh, near(2028, 1, 25, 23)!.on.key], ["cny2027", "羊年", "cny2028"], "春节, on its own day each year");
   eq([near(2026, 12, 21, 20), near(2027, 2, 14, 23), near(2027, 7, 1, 23)], [null, null, null], "any other night: none");
-  const van = Date.UTC(2027, 0, 1, 8); // midnight in Vancouver
+  eq([near(2026, 12, 31, 23, 59, 50, 480)!.left, near(2026, 12, 31, 20, 0, 0, 0)!.left], [10, 4 * 3600], "in Beijing, in London: their own midnight");
+  const van = Date.UTC(2027, 0, 1, 7); // midnight in Vancouver
   eq([midnightOk("nye2027", van), midnightOk("nye2027", van - 24 * 3600_000), midnightOk("nye2027", van + 24 * 3600_000), midnightOk("cny2027", van), midnightOk("cny2027", Date.UTC(2027, 1, 6, 8))], [true, false, false, false, true], "the room takes a midnight about when it is");
   eq(["nye", "nyeNaN", "cny2031", "x", 5, null, undefined].map((k) => midnightOk(k, van)), Array(7).fill(false), "nonsense: no");
   eq([firstName("nye2027", true), firstName("cny2027", true), firstName("nye2027", false), firstName("cny2027", false)], ["2027 第一首", "羊年第一首", "First of 2027", "New year's first"], "what its first song is called");
   eq([leftText(11229), leftText(429.2), leftText(42), leftText(0), leftText(-3)], ["3:07:09", "7:10", "0:42", "0:00", "0:00"], "how long is left");
+});
+
+test("跨年: whose clock it is (Dec 22): B.C. and Alberta kept summer time, and an old phone doesn't know; a TV goes by the phones", () => {
+  const eve = Date.UTC(2027, 0, 1, 6, 59, 50);
+  eq([hereOffset(eve, "America/Vancouver", -480), hereOffset(eve, "America/Vancouver", -420), hereOffset(eve, "America/Edmonton", -420), hereOffset(eve, "America/Los_Angeles", -480), hereOffset(eve, "Asia/Shanghai", 480)], [-420, -420, -360, -480, 480], "Vancouver on old tables is put right; the rest are believed");
+  eq(hereOffset(Date.UTC(2026, 0, 15), "America/Vancouver", -480), -480, "the winter before was the old time");
+  eq(midnightNear(eve, hereOffset(eve, "America/Vancouver", -480))!.left, 10, "ten seconds to midnight in Vancouver, whatever the phone's tables are");
+  eq([mostSay({ a: -420, b: -420, c: 480 }, ["a", "b", "c"], "c"), mostSay({ a: -420, c: 480 }, ["a", "c"], "a"), mostSay({ a: -420, c: 480 }, ["a", "c"], "c"), mostSay({ a: -420, c: 480 }, ["c"], null), mostSay({}, ["a"], "a")], [-420, -420, 480, 480, null], "what most phones say; the host's of two; only who's still here; nobody yet");
+  eq([midnightSoon(eve), midnightSoon(Date.UTC(2026, 11, 31, 3)), midnightSoon(Date.UTC(2027, 1, 5, 20)), midnightSoon(Date.UTC(2026, 11, 28)), midnightSoon(Date.UTC(2027, 5, 1))], [true, true, true, false, false], "the phones say it only about then");
 });
 
 test("the new year's first song: one vote each, the most wanted, the first put forward of two the same", () => {

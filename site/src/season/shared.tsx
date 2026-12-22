@@ -2,6 +2,7 @@ import { Check, Copy, ImageDown, Maximize } from "lucide-react";
 import QRCode from "qrcode";
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Lang, T } from "../i18n";
+import { askWhere } from "../lib/here";
 import { reduced } from "../lib/motion";
 import { nyeNow } from "../router";
 import { useStore } from "../store";
@@ -22,6 +23,8 @@ export function useClock() {
       timer = window.setTimeout(tick, 1000 - date.getMilliseconds());
     };
     tick();
+    // (a TV on Los Angeles's time in Vancouver: an hour behind; the next tick has it right)
+    void askWhere();
     document.addEventListener("visibilitychange", tick);
     return () => {
       document.removeEventListener("visibilitychange", tick);

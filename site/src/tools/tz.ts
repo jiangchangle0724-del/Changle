@@ -1,7 +1,10 @@
 /**
  * Time zone math on top of Intl: no library, daylight saving handled by the browser's own tables,
- * except where those tables are known to be out of date (PERMANENT_TIME, below).
+ * except where those tables are known to be out of date (PERMANENT_TIME, permanent.ts).
  */
+
+import { PERMANENT_TIME, permanentOffset } from "./permanent";
+export { PERMANENT_TIME, permanentOffset };
 
 /** `at`: latitude and longitude, for its sun (clock/sky.ts); `scene`: whose picture stands in its window (clock/scenes.ts), its own when left out */
 export type City = { id: string; tz: string; zh: string; en: string; at: [number, number]; scene?: string };
@@ -102,6 +105,7 @@ function rawOffset(tz: string, ms: number) {
   return Math.round((asUtc - Math.floor(ms / 1000) * 1000) / 60000);
 }
 
+<<<<<<< HEAD
 /**
  * Places that stopped changing their clocks after many phones' time zone tables were written.
  * British Columbia (tz database 2026b), Alberta (2026c) and Manitoba (2026e) stayed on summer time
@@ -123,6 +127,8 @@ export function permanentOffset(tz: string, ms: number, raw: number): number | n
   return raw === rule.stale ? rule.fixed : null;
 }
 
+=======
+>>>>>>> 03e7f96e6 (打碟, 跨年: midnight is the table's, not an old TV's)
 export function partsIn(tz: string, ms: number): Parts {
   const fixed = PERMANENT_TIME[tz] ? permanentOffset(tz, ms, rawOffset(tz, ms)) : null;
   // a place on permanent time is a fixed distance from UTC, so its wall clock is plain arithmetic

@@ -7,6 +7,10 @@ down. Midnight: the year on every screen, the song playing ends and the one most
 new year's first, said so on the TV and on the night's record. Then a table whose host turned it off:
 nothing at midnight. Reduced motion (--calm): the number changes, nothing flies.
 
+The table is in Vancouver, but its TV is a box set to Beijing's time and one phone is on Los Angeles's,
+an hour behind (Dec 22: B.C. keeps UTC-7 all year, and not every device knows): all of them count down
+to Vancouver's midnight.
+
 Needs the two local servers (site/README.md), the rooms server started with `--var DEV_ANY_DAY:1` (its
 midnight comes on any day; the pages' clocks are moved by ?now=, which only local runs read).
 usage: python3 scripts/dj_midnight_check.py [zh|en] [nye|cny] [--calm]
@@ -40,8 +44,8 @@ def left():
 
 
 def clock():
-    """What a page opened now is told the time is: every page's midnight is the same moment."""
-    return (MIDNIGHT - datetime.timedelta(seconds=left())).isoformat(timespec="milliseconds")
+    """What a page opened now is told the time is, in Vancouver: one moment, whatever the page's own time zone."""
+    return (MIDNIGHT - datetime.timedelta(seconds=left())).isoformat(timespec="milliseconds") + "-07:00"
 
 
 def yt_api(route):
@@ -62,9 +66,11 @@ def picture(route):
     route.fulfill(status=200, body=o.getvalue(), headers={"Content-Type": "image/jpeg", "Access-Control-Allow-Origin": "*"})
 
 
-def page(b, name, w, h, touch):
-    ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if touch else 1, has_touch=touch, is_mobile=touch, reduced_motion="reduce" if CALM else "no-preference")
+def page(b, name, w, h, touch, zone="America/Vancouver"):
+    ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if touch else 1, has_touch=touch, is_mobile=touch, reduced_motion="reduce" if CALM else "no-preference", timezone_id=zone)
     pg = ctx.new_page()
+    # (what Cloudflare says of whoever asks: they're in Canada)
+    pg.route("**/cdn-cgi/trace", lambda r: r.fulfill(status=200, body="fl=1\nloc=CA\ntls=TLSv1.3\n", headers={"Content-Type": "text/plain"}))
     pg.on("pageerror", lambda e: errs.append(f"{name}: {e}"))
     pg.route("http://127.0.0.1:8787/api/yt/**", yt_api)
     pg.route("https://i.ytimg.com/**", picture)
@@ -74,14 +80,14 @@ def page(b, name, w, h, touch):
     return pg
 
 
-def table(tvb, phb, names):
-    tv = page(tvb, "TV", 1600, 900, False)
+def table(tvb, phb, names, tv_zone="America/Vancouver"):
+    tv = page(tvb, "TV", 1600, 900, False, tv_zone)
     tv.goto(f"{BASE}dj?now={clock()}", wait_until="domcontentloaded")
     tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
     code = re.search(r"/tv/([A-Z0-9]{4})", tv.url).group(1)
     phones = []
     for n in names:
-        g = page(phb, n, 390, 844, True)
+        g = page(phb, n, 390, 844, True, "America/Los_Angeles" if n == "Cat" else "America/Vancouver")
         g.goto(f"{BASE}?now={clock()}#/r/{code}", wait_until="networkidle")
         g.locator(".join-card input").fill(n)
         g.locator(".join-card button[type=submit]").click()
@@ -99,7 +105,8 @@ wait_till = lambda pg, s: pg.wait_for_timeout(max(0, int((left() - s) * 1000)))
 with sync_playwright() as p:
     tvb = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     phb = p.chromium.launch()
-    tv, (amy, ben, cat) = table(tvb, phb, ["Amy", "Ben", "Cat"])
+    tv, (amy, ben, cat) = table(tvb, phb, ["Amy", "Ben", "Cat"], "Asia/Shanghai")
+    ok(until(lambda: first(tv).get("off") == -420, 6000), f"a TV on Beijing's time, a phone on Los Angeles's: the table goes by Vancouver's ({first(tv).get('off')})")
 
     print("== the evening before")
     ok(amy.locator(".djr-first").count() == 1, "点歌 has the card for the year's first song")
