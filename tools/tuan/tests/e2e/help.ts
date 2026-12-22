@@ -52,11 +52,13 @@ export async function storeOf(request: APIRequestContext, slug: string, more = 0
 /** The group buy as anyone sees it. */
 export const offerOf = async (request: APIRequestContext, id: string) => (await (await request.get(`/tuan/api/offers/${id}`)).json()) as OfferPage;
 
+/** Each of these orders comes from a network of its own: one may place 300 in a day, and the whole run places more. */
+let networks = 0;
 /** An order sent straight to the API, as a phone would: `lines` are [the start of an item's name, amount]. Picked up at the first point unless `more` says otherwise. */
 export async function order(request: APIRequestContext, id: string, who: { name: string; phone: string }, lines: [string, number][], more: Record<string, unknown> = {}): Promise<OrderPage> {
   const offer = await offerOf(request, id);
   const item = (name: string) => offer.items.find((one) => one.name.startsWith(name))!.id;
-  const sent = await request.post(`/tuan/api/offers/${id}/orders`, { data: { key: `${word()}${word()}${word()}`, ...who, how: "pickup", pickupId: offer.points[0].id, lines: lines.map(([name, qty]) => ({ itemId: item(name), qty })), ...more } });
+  const sent = await request.post(`/tuan/api/offers/${id}/orders`, { headers: { "cf-connecting-ip": `198.51.101.${1 + (networks++ % 250)}` }, data: { key: `${word()}${word()}${word()}`, ...who, how: "pickup", pickupId: offer.points[0].id, lines: lines.map(([name, qty]) => ({ itemId: item(name), qty })), ...more } });
   expect(sent.status(), await sent.text()).toBe(201);
   return (await sent.json()) as OrderPage;
 }

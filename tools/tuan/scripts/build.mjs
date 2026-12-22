@@ -4,7 +4,8 @@
 //   assets/app-<hash>.js        each shell's own startup (main.tsx or my.tsx)
 //   assets/my-<hash>.js         merchant home (ui/My.tsx), loaded only at /tuan/my…
 //   assets/chunk-<hash>.js      what the two share (Preact, the words and parts both use)
-//   assets/app-<hash>.css       the styles (fonts, changle.ca's tokens, this tool's own)
+//   assets/app-<hash>.css       the styles (fonts, changle.ca's tokens, this tool's own): one file for the
+//                               merchant's pages, and a smaller one for a buyer's (scripts/styles.mjs)
 //   assets/fonts/               the site's two fonts
 //   licences.txt                the fonts' licences
 //   assets/media/               the 开店 page's films and their first pictures (src/client/media/)
@@ -23,6 +24,7 @@ import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
+import { motionFor, stylesFor, wordsIn } from "./styles.mjs";
 
 const watch = process.argv.includes("--watch");
 const out = "dist/client/tuan";
@@ -139,11 +141,21 @@ if (watch) {
 
   const name = (file) => file.split("/").pop();
   const { code } = await esbuild.transform(await css(), { loader: "css", minify: true, target: options.target });
-  const cssName = `app-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.css`;
-  await writeFile(`${out}/assets/${cssName}`, code);
+  const styles = async (code) => {
+    const file = `app-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.css`;
+    await writeFile(`${out}/assets/${file}`, code);
+    return file;
+  };
+  // (a class is a buyer's when a buyer's script has it as a word, whichever page it comes with)
+  const scripts = await Promise.all(["src/client/index.html", ...Object.keys(buyerFiles).filter((file) => file.endsWith(".js"))].map((file) => readFile(file, "utf8")));
+  const words = wordsIn(scripts);
+  const buyerCode = motionFor(stylesFor(code, (one) => words.has(one)), scripts.join("\n"));
+  const kb = (text) => `${(gzipSync(text).length / 1024).toFixed(1)} KB`;
+  console.log(`  styles, gzipped: ${kb(buyerCode)} for a buyer, ${kb(code)} for a merchant`);
+  const cssName = await styles(buyerCode);
   await page(name(entry("src/client/main.tsx")), cssName, [...buyer].filter((file) => file !== entry("src/client/main.tsx")).map(name));
 
-  await page(name(boot), cssName, [...home].map(name), "merchant.html", name(homeEntry));
+  await page(name(boot), await styles(code), [...home].map(name), "merchant.html", name(homeEntry));
 
   // the service worker, with what it keeps first: the page, a buyer's scripts, the styles and the
   // fonts; its version from all of that, so each new build is a new worker (and drops the old files)
