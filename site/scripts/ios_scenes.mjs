@@ -50,6 +50,8 @@ const stamp = ".stamp-layer .stamp-foot button";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
 /** 哪个更划算's own keypad: digits, 下一步, a unit by its name (the driver looks an element up by its place in the row) */
 const keys = (list) => [...list].flatMap((k) => [["click", `.pad-key[data-key="${k}"]`, 0], ["wait", 130]]);
+/** 汇率's keypad */
+const cash = (list) => list.flatMap((k) => [["click", `.key[data-key="${k}"]`, 0], ["wait", 130]]);
 const next = ["click", ".pad-go", 0];
 const chip = (name) => ["click", ".pad-chip", ["克", "毫升", "磅", "公斤"].indexOf(name)];
 
@@ -104,6 +106,19 @@ const scenes = [
     seconds: 32,
     film: true,
   },
+  // 一本正经: its settings, the word, a book held open, then a whole round to the evening's own dictionary and its picture
+  { name: "serious-set", path: SERIOUS, players: 5, steps: [["wait", 2600], ["click", ".game-setup"]], seconds: 8 },
+  { name: "serious-word", path: SERIOUS, players: 5, steps: wordUp, seconds: 9 },
+  { name: "serious-word-en", path: SERIOUS, players: 5, lang: "en", steps: wordUp, seconds: 9 },
+  { name: "serious-peek", path: SERIOUS, players: 5, steps: [...wordUp, ["wait", 2400], ["click", main], ["wait", 1000], ["hold", ".peek-grip", 0]], seconds: 13 },
+  {
+    name: "serious-film",
+    path: SERIOUS,
+    players: 4,
+    steps: [...wordUp, ...readers, ["wait", 1400], ["click", main], ["wait", 1600], ["click", ".tag-tool"], ["wait", 700], ["click", ".speakers [data-who] button", 1], ["fps", "talk"], ...Array.from({ length: 3 }, () => [["click", main], ["wait", 1200]]).flat(), ["click", ".who:not([disabled])", 0], ["wait", 900], ["click", main], ["wait", 1500], ["fps", "show"], ["wait", 7000], ...afterwards, ["wait", 1500], ["click", ".game-actions .btn", 0], ["wait", 3500], ["click", ".night-tabs button", 1], ["wait", 2000], ["click", ".game-actions .btn", 0], ["see", ".sf-share-img", ""], ["wait", 4000], ["report"]],
+    seconds: 95,
+    film: true,
+  },
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
   { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },
   {
@@ -139,19 +154,15 @@ const scenes = [
   { name: "price-four", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "7.99", qty: "12×355", unit: "ml", cur: "CAD" }, { price: "3.29", qty: "2", unit: "l", cur: "CAD" }, { price: "2.49", qty: "591", unit: "ml", cur: "CAD" }, { price: "9.99", qty: "24×355", unit: "ml", cur: "CAD" }] } }, seconds: 9 },
   { name: "price-share", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "12.99", qty: "1", unit: "lb", cur: "CAD" }, { price: "21.99", qty: "1", unit: "kg", cur: "CAD" }] } }, steps: [["wait", 1500], ["click", ".shop-move", 1]], seconds: 12 },
   { name: "price-convert", path: "/tools/price", players: 0, steps: [["wait", 800], ["click", ".shop-modes button", 1]], seconds: 8 },
-  // 一本正经: its settings, the word, a book held open, then a whole round to the evening's own dictionary and its picture
-  { name: "serious-set", path: SERIOUS, players: 5, steps: [["wait", 2600], ["click", ".game-setup"]], seconds: 8 },
-  { name: "serious-word", path: SERIOUS, players: 5, steps: wordUp, seconds: 9 },
-  { name: "serious-word-en", path: SERIOUS, players: 5, lang: "en", steps: wordUp, seconds: 9 },
-  { name: "serious-peek", path: SERIOUS, players: 5, steps: [...wordUp, ["wait", 2400], ["click", main], ["wait", 1000], ["hold", ".peek-grip", 0]], seconds: 13 },
-  {
-    name: "serious-film",
-    path: SERIOUS,
-    players: 4,
-    steps: [...wordUp, ...readers, ["wait", 1400], ["click", main], ["wait", 1600], ["click", ".tag-tool"], ["wait", 700], ["click", ".speakers [data-who] button", 1], ["fps", "talk"], ...Array.from({ length: 3 }, () => [["click", main], ["wait", 1200]]).flat(), ["click", ".who:not([disabled])", 0], ["wait", 900], ["click", main], ["wait", 1500], ["fps", "show"], ["wait", 7000], ...afterwards, ["wait", 1500], ["click", ".game-actions .btn", 0], ["wait", 3500], ["click", ".night-tabs button", 1], ["wait", 2000], ["click", ".game-actions .btn", 0], ["see", ".sf-share-img", ""], ["wait", 4000], ["report"]],
-    seconds: 95,
-    film: true,
-  },
+  // 世界时间 and 汇率 (/tools/clock, /tools/currency): the page, a time found, the cities, the picture to send; a sum typed in, 税和小费, the year behind a rate
+  { name: "clock", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, seconds: 7 },
+  { name: "clock-film", path: "/tools/clock", players: 0, steps: [["wait", 5600], ["click", ".day-main"], ["wait", 2600], ["click", ".clock-offer .day-chip"], ["wait", 2400], ["click", ".clock-now .day-chip"], ["wait", 1800], ["click", ".day-tool", 0]], seconds: 18, film: true },
+  { name: "clock-meet", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-main"]], seconds: 8 },
+  { name: "clock-newyear", path: "/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney", players: 0, store: { "changle.clock.nudged": 1 }, seconds: 9, film: true },
+  { name: "clock-share", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-tool", 1]], seconds: 9 },
+  { name: "currency", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["1", "2", ".", "9", "9", "×", "3"])], seconds: 9 },
+  { name: "currency-till", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["4", "2", ".", "9", "9"]), ["click", ".day-tool", 0], ["wait", 900], ["click", ".till-pick button", 1], ["wait", 300], ["click", ".till-pick button", 5]], seconds: 10 },
+  { name: "currency-trend", path: "/tools/currency", players: 0, steps: [["wait", 1500], ["click", ".day-tool", 1]], seconds: 11 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
 ];

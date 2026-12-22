@@ -47,7 +47,7 @@ token 的值在 `site/src/styles/tokens.css`。
 | Pill | `.chip`，加 `.tag`、`.tile-tag`、`.kind-tag`、`.seat-tag` 各一套（24 处） | 合成一个，分标签和可点的筛选芯片 |
 | RosterChip | 没有统一的：`PlayersSheet` 里的 chip、`online/People.tsx` 的 `SeatFace`、各游戏自己的头像排；「轮到谁」的圈在 41 处 `0 0 0 Npx` 里 | 新做，头像继续用 `account/Avatar.tsx` |
 | OTPInput | `account/SignIn.tsx` 的 `.otp`（一个透明输入框盖 6 个格子）；桌号是 `online/OnlineSheet.tsx` 里一个普通输入框 | 抽出来，两处共用 |
-| Toast | `online/Overlays.tsx` 的 `ToastLayer`，只在联机里有；post-it 自己有 `.pi-toast` | 全站一个 |
+| Toast | `online/Edges.tsx` 的 `ToastLayer`，只在联机里有；post-it 自己有 `.pi-toast` | 全站一个 |
 | EmptyState | `.empty`，11 处（账号、聊天、心愿单） | 没有带动作按钮的统一写法 |
 | Skeleton | 没有。加载时是一个空的 screen（`ChatPage`、`AdminPage`）或空的账号按钮占位 | 新做 |
 | GameHeader | `components/TopBar.tsx`（返回、双语标题、帮助）放在 `games/GameShell.tsx` 里 | 没有轮次、倒计时、声音、电视入口；高度不固定 |

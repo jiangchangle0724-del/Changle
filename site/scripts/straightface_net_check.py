@@ -209,7 +209,7 @@ def main():
         eve = seat(browser, "Eve", "zh", code)
         eve.locator(".table-btn").click()
         eve.wait_for_timeout(400)
-        eve.locator(".table-watch button").click()
+        eve.locator(".ts-tv").click(); eve.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
         ok(until(lambda: any(s["id"] == me(eve) and s.get("watch") for s in room(eve)["seats"])), "Eve just watches")
         eve.keyboard.press("Escape")
         eve.wait_for_timeout(400)

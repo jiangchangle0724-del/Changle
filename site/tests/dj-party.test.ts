@@ -230,8 +230,11 @@ test("DJ 配歌 by the rules (when the AI can't): the kinds of songs in what peo
     ["30 个人的摇滚生日", "rock bday"],
     ["失恋了，想哭", "sad slow"],
     ["两个人在家，安静一点", "slow"],
-    ["结婚纪念日", "duet ktv"],
-    ["打麻将", "party hot"],
+    ["结婚纪念日", "duet slow"],
+    ["来点对唱", "duet ktv"],
+    ["old English songs", "old en"],
+    ["old friends coming over", "hot ktv"],
+    ["打麻将", "hot ktv"],
     ["公司年会", "hot ktv"],
     ["一半老外一半中国人", "en zh"],
     ["old friends, 90s", "old ktv"],
@@ -279,6 +282,31 @@ test("DJ 配歌 by the rules, for everyone who isn't a member: a singer by name,
     ok(list("rainy day, coffee", false, k).every((s) => kindsOf(s).includes("slow") && kindsOf(s).includes("en")), "a quiet day in English");
     for (const words of ["女朋友生日", "结婚纪念日", "小朋友生日"]) ok(!list(words, true, k).some((s) => /分手|散|后来|体面|泡沫|离歌|演员|过火|冰雨/.test(s[1])), `${words}: ${list(words, true, k).map((s) => s[1]).join()}`);
     ok(list("失恋了", true, k).length === PLAN.songs && list("just broke up", false, k).length === PLAN.songs, "a whole list for a broken heart");
+  }
+  // what holds for the whole night holds for every song
+  const every = (words: string, zh: boolean, ...kinds: string[]) => {
+    for (let k = 1; k <= 20; k++) {
+      const l = list(words, zh, k);
+      if (l.length !== PLAN.songs || !l.every((s) => kinds.every((m) => kindsOf(s).includes(m)))) return ok(false, `${words}: all of it ${kinds.join(" and ")}: ${l.map((s) => `${s[1]} [${s[3]}]`).join(", ")}`);
+    }
+    ok(true, `${words}: all of it ${kinds.join(" and ")}`);
+  };
+  every("八十年代的老歌", true, "old");
+  every("爸妈也在，先吃饭再唱 K", true, "old");
+  every("英文老歌", true, "en", "old");
+  every("粤语慢歌", true, "yue", "slow");
+  every("来点对唱", true, "duet");
+  every("跳起来", true, "party");
+  every("K-pop 之夜", true, "kpop");
+  every("old English songs", false, "en", "old");
+  for (let k = 1; k <= 20; k++) {
+    const both = list("爸妈喜欢老歌，年轻人喜欢韩流", true, k);
+    ok(both.filter((s) => kindsOf(s).includes("old")).length === 4 && both.filter((s) => kindsOf(s).includes("kpop")).length === 4, "no song is both: half and half");
+    const guests = list("老外朋友来家里", true, k).filter((s) => /\p{Script=Han}/u.test(s[1] + s[2])).length;
+    ok(guests === 4, "guests who speak English have half of it, not all");
+    ok(list("some Jay Chou please", false, k).every((s) => /\p{Script=Han}/u.test(s[1] + s[2])), "a Chinese singer on an English page: what goes with him is Chinese too");
+    ok(list("30 个人的生日", true, k).filter((s) => kindsOf(s).includes("bday")).every((s) => !kindsOf(s).includes("kids")) && list("小朋友生日", true, k).some((s) => kindsOf(s).includes("bday") && kindsOf(s).includes("kids")), "the children's birthday song is for children");
+    ok(!list("两个人在家，安静一点", true, k).some((s) => /分手|散|后来|体面|泡沫|离歌|演员|过火|冰雨|搁浅|认错/.test(s[1])), "two at home: nothing about breaking up");
   }
   const n = (words: string) => planName(words, DJ_SONGS);
   eq([n("周董专场").zh, n("some Jay Chou").en, n("喜欢 Taylor Swift").zh, n("周杰伦和 BTS").zh, n("BTS and BLACKPINK").en], ["周杰伦专场", "Jay Chou night", "Taylor Swift 专场", "周杰伦和 BTS", "BTS & BLACKPINK"], "named after them, as they were called");

@@ -11,7 +11,7 @@ import type { T } from "../../../i18n";
 import { DANMU, maskDanmu } from "../../dj/danmu";
 import { cueAt, cuePlan, FREE_MS, STEPS, TURN_MS, type CuePlan } from "../../dramaCue";
 import { isDress } from "../../../data/dramaSets";
-import { cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
+import { both, cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
 import { BRIEF_MS, CALL_GAP, CALLS_EACH, SAY_GAP, TOSS_GAP } from "../../dramaTimes";
@@ -120,6 +120,8 @@ type S = {
   wn: number;
   /** 现编一出: on, the ideas waiting (numbered), and while the AI is at it, since when and what it has so far */
   own: boolean;
+  /** what each phone reads, for the writer (each says so while 现编一出 is on) */
+  tongues?: Record<string, "zh" | "en">;
   ideas: { n: number; by: string; text: string }[];
   ideaN: number;
   writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null;
@@ -872,6 +874,12 @@ function quietReveal(s: S, api: Api, left = false) {
   api.fx("reveal");
 }
 
+/** The one language every phone at the table reads, if they've all said so (a phone that's gone dark doesn't count). */
+function oneTongue(s: S, api: Api): "zh" | "en" | null {
+  const said = api.ids().filter((id) => api.online(id)).map((id) => s.tongues?.[id]);
+  return said[0] && said.every((x) => x === said[0]) ? said[0] : null;
+}
+
 function stampLater(s: S, api: Api, ids: string[], kind: PenaltyKind, note: T, say: T | null, ms: number) {
   s.stamp = { ids, kind, note, say, at: api.now + ms };
   api.timer("stamp", s.stamp.at);
@@ -1230,6 +1238,12 @@ export const drama: GameDef<S> = {
         s.ideas = s.ideas.filter((x) => x.n !== g.n || (x.by !== pid && !host));
         return;
       }
+      case "speak": {
+        // a phone says which language it reads: a table that all reads one is written for in that alone
+        if ((g.lang !== "zh" && g.lang !== "en") || !api.ids().includes(pid) || s.tongues?.[pid] === g.lang) return api.quiet();
+        (s.tongues ??= {})[pid] = g.lang;
+        return;
+      }
       case "writing": {
         // the host's phone has asked the AI for a scene, and passes on what it has so far
         if (!host || !s.own || (s.phase !== "setup" && s.phase !== "reveal")) return;
@@ -1238,15 +1252,11 @@ export const drama: GameDef<S> = {
           api.clear("writing");
           return;
         }
-        const pair = (x: unknown, most: number): T => {
-          const o = (x ?? {}) as { zh?: unknown; en?: unknown };
-          return { zh: clean(o.zh, most), en: clean(o.en, most * 2) };
-        };
-        const title = pair(g.title, 30);
+        const title = both(g.title, 30);
         s.writing = {
           at: s.writing?.at ?? api.now,
           title: hasText(title) ? title : null,
-          roles: (Array.isArray(g.roles) ? (g.roles as { name?: unknown; dress?: unknown }[]) : []).slice(0, MOST_ROLES).map((r) => ({ name: pair(r?.name, 16), dress: isDress(r?.dress) ? r.dress : "" })).filter((r) => hasText(r.name)),
+          roles: (Array.isArray(g.roles) ? (g.roles as { name?: unknown; dress?: unknown }[]) : []).slice(0, MOST_ROLES).map((r) => ({ name: both(r?.name, 16), dress: isDress(r?.dress) ? r.dress : "" })).filter((r) => hasText(r.name)),
           lines: intIn(g.lines, 0, MOST_ROLES * STEPS) ?? 0,
           of: intIn(g.of, 0, MOST_ROLES * STEPS) ?? 0,
         };
@@ -1429,7 +1439,7 @@ export const drama: GameDef<S> = {
       // what's been written here: titles only, the cards stay secret until played
       mine: s.mine.map((w) => ({ id: w.id, title: w.scene.title, by: w.by, played: s.used.includes(w.id) })),
       lib: s.lib.length,
-      own: s.own ? { ideas: s.ideas ?? [], writing: s.writing ?? null } : null,
+      own: s.own ? { ideas: s.ideas ?? [], writing: s.writing ?? null, tongue: s.tongues?.[pid] ?? null, only: oneTongue(s, api) } : null,
       want: Object.fromEntries(Object.entries(s.want ?? {}).filter(([p]) => ids.includes(p))),
       next: upNext(s, api),
       peer: live && peerVote(s, api),
