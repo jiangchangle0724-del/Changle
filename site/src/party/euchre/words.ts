@@ -109,7 +109,7 @@ export function handEnd(r: NonNullable<EuchreView["result"]>, us: 0 | 1, side: (
         why: watching ? (zh ? `${other}叫了主，没拿到 3 墩` : `${other} named trump and fell short of 3 tricks`) : mine ? (zh ? "对方叫了主，没拿到 3 墩" : "They named trump and fell short of 3 tricks") : zh ? "我们叫了主，没拿到 3 墩" : "We named trump and fell short of 3 tricks",
       };
     case "alone":
-      return { title: zh ? "单干，全拿！" : "Alone, all five!", why: zh ? `${maker}一个人拿下 5 墩` : `${maker} took all 5 without a partner` };
+      return { title: zh ? "单干，全拿！" : "Solo sweep!", why: zh ? `${maker}一个人拿下 5 墩` : `${maker} took all 5 without a partner` };
     case "march":
       return { title: zh ? "五墩全拿！" : "All five!", why: zh ? `${who}叫了主，5 墩都是${watching ? "他们" : mine ? "我们" : "对方"}的` : `${they} named trump and took every trick` };
     default:

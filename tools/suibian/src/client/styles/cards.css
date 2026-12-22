@@ -115,7 +115,7 @@
 .facts li { display: inline-flex; align-items: center; gap: var(--space-1); }
 .facts svg.lucide { width: var(--space-4); height: var(--space-4); color: var(--color-text-2); }
 .facts .soon, .facts .soon svg.lucide { color: var(--color-warning-ink); }
-.facts .wait-0, .facts .wait-0 svg.lucide { color: var(--color-success-ink); }
+.facts .wait-0, .facts .wait-0 svg.lucide, .facts .has, .facts .has svg.lucide { color: var(--color-success-ink); }
 .facts .wait-1, .facts .wait-1 svg.lucide { color: var(--color-warning-ink); }
 .facts .wait-2, .facts .wait-2 svg.lucide { color: var(--color-danger-ink); }
 .reasons, .badges { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--text-sm); }
@@ -134,6 +134,8 @@ a.badge::after { content: ""; position: absolute; inset: calc(var(--space-3) * -
 .details { display: grid; gap: var(--space-3); padding-top: var(--space-2); font-size: var(--text-sm); }
 .details p { margin: 0; }
 .details .wait { font-weight: 600; }
+.details .parking { display: flex; align-items: center; gap: var(--space-1); }
+.details .parking svg.lucide { flex: none; width: var(--space-4); height: var(--space-4); color: var(--color-text-2); }
 .summary { display: grid; gap: var(--space-1); }
 .quote { margin: 0; padding: var(--space-3); border-radius: var(--r-field); background: var(--color-tile); }
 .quote cite { font-style: normal; font-size: var(--text-xs); }

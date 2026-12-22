@@ -2,7 +2,8 @@
 //   npm run reports                               线上，changle.ca
 //   node scripts/reports.mjs http://127.0.0.1:8787   本机跑着的
 const base = (process.argv[2] ?? 'https://changle.ca').replace(/\/$/, '');
-const res = await fetch(`${base}/hang-on/api/reports`);
+// （要报个名字：线上不理没名字的脚本，回 403）
+const res = await fetch(`${base}/hang-on/api/reports`, { headers: { 'user-agent': 'changle.ca hang-on reports' } });
 if (!res.ok) {
   console.error(`${base}/hang-on/api/reports 答 ${res.status}`);
   process.exit(1);

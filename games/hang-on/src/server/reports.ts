@@ -116,7 +116,7 @@ export function readReport(body: unknown): ReportIn | null {
   if (typeof b.ms === 'number' && Number.isFinite(b.ms) && b.ms > 0) out.ms = Math.min(3_600_000, Math.round(b.ms));
   const phase = PHASES.find((p) => p === b.phase);
   if (phase) out.phase = phase;
-  if (typeof b.level === 'string' && /^[a-z]{2,12}-\d{2}$/.test(b.level)) out.level = b.level;
+  if (typeof b.level === 'string' && /^[a-z]{2,12}-(?:\d{2,3}|[a-z]{2,12})$/.test(b.level)) out.level = b.level;
   if (typeof b.players === 'number' && Number.isInteger(b.players) && b.players >= 1 && b.players <= 12) out.players = b.players;
   const mode = MODES.find((m) => m === b.mode);
   if (mode) out.mode = mode;

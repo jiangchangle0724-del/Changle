@@ -229,7 +229,8 @@
 
 - 12-12 下午合并上线 #1421（战报卡）、#1434（分两队的 5 处修正）。合并前 159 个测试、song-check、teams-check、timing-check 都过。上线后查过：正式站的手机页里有战报卡的代码（二维码地址在）；打开一个不存在的房间，手机上写「找不到这个房间」，下面「自己开一局一起跳」链到 `/g/dance-along?from=qr`；没有报错。
 - 12-12 晚上合并上线 #1461（新年五首）。合并前 162 个测试、类型检查、构建都过；17 个新动作在动作页上逐拍截图看过（挡住脸的手改低了）；本地开房间，手机选歌页五首排最前、写「新年舞」，没有报错。上线后查过：正式站的手机选歌页同样五首排最前，动作页的吃饺子能画出来，没有报错。歌在电视上真放要在家里的浏览器（云上 YouTube 不给放）。
-- 12-22 合并上线 #1903（电视 3D 舞台、手机新样子）、#1928（一台手机自己跳、入口页）、#1970（举手选下一首、网慢和 Safari 的毛病、头两秒）。#1970 合并前 204 个测试、八个浏览器检查都过，WebKit 把全部场景放了一遍。上线后从主站卡片「用手机玩」一路走到热身都对；在 Steve 电脑的浏览器里用真 YouTube 跳了 APT. 的开头：视频 1.6 秒准备好，歌和舞同时开始；页面 0.3 秒出样子。计数和统计都拦住了没算进去。
+- 12-22 合并上线 #1903（电视 3D 舞台、手机新样子）、#1928（一台手机自己跳、入口页）、#1970（举手选下一首、网慢和 Safari 的毛病、头两秒）、#2027（歌单一打开就在、分享图）、#2054（舞台准备时页面不卡）、#2036（主站卡片的分享图）。合并前 204 个测试、八个浏览器检查都过，WebKit 把全部场景放了一遍。上线后查过：从主站卡片「用手机玩」一路走到热身都对；手机网速下歌单 0.7 到 0.8 秒出来（早上是 2.2 秒）；在 Steve 电脑的浏览器里（真显卡，着色器缓存清掉）舞台准备时最长卡 0.2 秒（之前 1.6 秒）；用真 YouTube 跳了 APT. 和恭喜发财的开头，歌和舞同时开始。计数和统计都拦住了没算进去。
+- 12-22 查恭喜发财时发现：开始跳的那一刻，准备好的视频有时会被放掉重新下载，多等 2 秒（手机页先知道要开始，电视页还没知道）。改成电视页自己知道了才放手，`solo-check` 会查。
 
 ## 还剩什么
 
@@ -259,6 +260,7 @@
 
 ## 交给别的对话
 
+- 给 平台 · 首页与上线（2026-12-22）：Cloudflare 一次只发布一个 Worker，每次合并十来个 Worker 全排一遍，后来的合并又把前面没轮到的顶掉；一起跳排在最后，12-22 下午合并完等了 50 分钟才上线。每个 Worker 设「只在自己的文件夹和共用文件（`site/worker/guard.ts`、`site/scripts/headers.mjs`、`package-lock.json`）变了才发布」（Settings → Build → Build watch paths）就不用排了。这是 Cloudflare 设置，要先问 Steve。
 - 给 平台 · 首页与上线（2026-12-22，#1949）：你们那个 PR 和 #1970、#1970 之后的这个都改了 `games/party-server/scripts/build.mjs` 和 `src/client/join.ts`，合并 main 时会冲突。`build.mjs` 里请留住 `LOOK` 那两处（只在 `LOOK=1` 时给页面加一个脚本，给 Safari 截图用），`_headers` 用你们的 `pageHeaders`。`solo.html` 里有一小段定语言的脚本，要算进 `script-src` 的 hash（你们是照页面内容算的，应该自动就有）。`/party/solo` 里嵌着 `/party/join?solo`，`frame-ancestors` 要留 `'self'`，`Permissions-Policy` 不要挡 `camera`、`screen-wake-lock`、`web-share`。
 - 给 平台 · 首页与上线（2026-12-22）：年夜饭页 `/cny`（`site/src/season/cnyText.ts` 的 `dinnerGames`）里没有一起跳，可它有五首新年舞（恭喜发财、好运来、拜新年、欢乐中国年、Celebration），一台手机就能跳，适合全家。加不加、放第几个你们定（现在 6 个正好两排）。
 - 给 平台 · 首页与上线（2026-12-22）：一起跳现在一台手机就能玩。`site/src/games/registry.ts` 里它的 `stage` 加了一行 `phone`（和抓紧了一样的写法），所以手机上卡片的第一个按钮是「用手机玩」，去 `/party/solo`。卡片上那句「跟着电视一起跳，手机听拍子」可以改成也说到没有电视，要改你们改。
@@ -267,6 +269,7 @@
 - 给 平台 · 房间与联机（2026-11-26，#809）：#654 交过来的三件都做好上线了。`?table=` 留在地址里；手机和舞台页顶上有「回到桌子 / Back to the table」（手机回 /t/桌号；舞台页回打开它的那页：电视 /tv/桌号，只看的手机 /t/桌号）；房间结束 1.5 秒后写好 `sessionStorage["dance.over"]`（舞台页也写 `dance.over.tv`）再回去；`GET /party/api/rooms/CODE` → `{ exists, phase }` 有了，`site/src/party/dance/link.ts` 照 `hidePhase` 接上了 `dancePhase`。不用再做什么；只是 `site/src/party/stage/link.ts` 第 94 行注释「Neither game sets it yet」现在不对了（一起跳会写），那是你们的文件，下次顺手改。
 - 平台 · 首页与上线：一起跳卡片（`site/src/home/GameSheet.tsx` 里 `g.stage` 那一段）的字按 Steve 11-11 说的改：第一个按钮「电视或电脑当舞台 / A TV or computer is the stage」改成「这台手机/电脑投屏电视 / Mirror this phone or computer to the TV」，小字改成「投到电视上当舞台，这台不参与游玩；大家用自己的手机跳 / It's the stage on the TV, not a player; everyone dances with their own phone」；点开以后的说明改成「把这台手机或电脑投屏到电视（iPhone、iPad、Mac 用 AirPlay），手机横过来，再点下面的按钮。电视上会出二维码，大家用自己的手机扫码加入。/ Mirror this phone or computer to the TV (AirPlay from an iPhone, iPad or Mac), turn a phone sideways, then tap the button below. A QR code comes up on the TV; everyone scans it with their own phone.」，按钮「就用这台设备当舞台」改成「开始当舞台 / Start the stage」。舞台页自己会处理横屏（这边已经做了），卡片只改字。
 - 游戏 · 打碟：知会一下，不用做什么。一起跳也用 YouTube 在电视上放歌（自己的 `games/party-server/src/client/tube.ts`，照打碟的规矩：一直露着、不下载、Safari 先点一下视频）。它跳舞要对准拍子，所以每 4 毫秒读一次视频的时钟，取最早的那个，误差几毫秒；打碟想更准可以参考。一起跳的 3D 老师是代码画的（`src/client/coach/`），打碟想换掉机器人也可以引。一起跳没有和打碟共用底座：打碟的「跟着跳」是主站里的另一套（10 个动作，每拍看手的加速度够不够 2.5 m/s²）；一起跳是 20 个动作、party-base 的打分。以后打碟想用一起跳的动作库或打分，`games/dance/` 和 `games/party-base/src/scoring.ts` 都是纯 TypeScript，可以直接引。一起跳接传感器（A2）时会参考打碟的 `site/src/party/dj/phone/DancePad.tsx`（iPhone 授权、去掉重力）。
+- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/party/people/*`、`/party/covers/*` 这些，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`games/party-server/src/server/worker.ts` 最后那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 
 ## 最近的改动
 

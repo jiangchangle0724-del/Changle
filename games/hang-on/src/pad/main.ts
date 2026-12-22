@@ -20,12 +20,14 @@ import { installReports, watchCanvas, type ReportContext } from '../report';
 import { buzz, remember } from '../ui/dom';
 import { openCoach, taught, teachAgain, type Coach } from '../ui/coach';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
+import { later, reopen } from '../again';
 import { localPoint } from '../ui/frame';
 import { mountFront, type Front } from '../ui/front';
 import { needsFullHelp, openFullHelp } from '../ui/full-help';
 import type { HomeKind, HomeModel } from '../ui/home';
 import { mountHud } from '../ui/hud';
 import { mountJoin } from '../ui/join';
+import { withShareCard } from '../ui/parts';
 import { openPause } from '../ui/pause';
 import { mountResults, type ResultsModel } from '../ui/results';
 import { mountRotation } from '../ui/rotate';
@@ -303,7 +305,7 @@ function setViewing(on: boolean): void {
   const canvas = $<HTMLCanvasElement>('view');
   canvas.hidden = !on;
   if (!on || viewLoad) return;
-  viewLoad = import('./view')
+  viewLoad = later(() => import('./view'))
     .then(async ({ PhoneView }) => {
       view = await PhoneView.create(canvas, { render: renderView, home: () => front?.scene() ?? null, podium: () => results.scene() });
       if (renderView) watchCanvas(canvas);
@@ -315,9 +317,11 @@ function setViewing(on: boolean): void {
       ready();
     })
     .catch((e: unknown) => {
-      // 下载失败（断网）：下次进手机局再试；手柄照样能用
+      // 没下到（断网；或者网站刚更新过，旧文件没了）：手机局没有画面玩不了，自己重开这一页（会回到同一个房间）。
+      // 刚重开过还是没有：下次进手机局再试，手柄照样能用
       console.warn('[hang-on] 画面没加载上', e);
       viewLoad = null;
+      if (viewing) reopen();
     });
 }
 
@@ -436,7 +440,7 @@ const results = mountResults(
     replay: () => send({ do: 'replay' }),
     board: () => front?.openBoard(),
     // 图和画图的东西用到才下
-    card: (m) => void import('../ui/share-card').then((c) => menu && c.openCard(c.cardOf(m, { photo: view?.photo ?? null, menu, ...(view ? { world: view.sim.level.world ?? 'table' } : {}) }), room?.hostPlays ? 'net' : 'tv', () => undefined)),
+    card: (m) => withShareCard((c) => menu && c.openCard(c.cardOf(m, { photo: view?.photo ?? null, menu, ...(view ? { world: view.sim.level.world ?? 'table' } : {}) }), room?.hostPlays ? 'net' : 'tv', () => undefined)),
   },
   { live: () => !!view && renderView && !!room?.hostPlays },
 );

@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { GAMES } from "../src/games/registry";
+import { clauses } from "../src/home/wish/Clauses";
 import { already, gameAt } from "../src/home/wish/have";
 import { FULL, LEAST, Pace } from "../src/home/wish/jar/pace";
 import { PAPERS } from "../src/home/wish/jar/papers";
@@ -154,6 +155,13 @@ ok(`1 to ${MOST} stars come to rest in the jar, and no shaking gets one out`);
   assert.equal(already("能不能加个分账的")?.href, "/split");
   assert.equal(gameAt("/tools"), null);
   ok(`all ${open.length} games are known by both their names; what we don't have isn't claimed`);
+}
+
+{
+  assert.deepEqual(clauses("海龟汤：一个离奇的故事，只能问「是」或「不是」，把真相问出来"), ["海龟汤：", "一个离奇的故事，", "只能问「是」或「不是」，", "把真相问出来"]);
+  assert.deepEqual(clauses("他说「好！」，然后……没了"), ["他说「好！」，", "然后……", "没了"]);
+  for (const words of ["掼蛋", "", "，，。", "Hot-potato words: run out of words and it goes off", "拼车：谁开车、谁顺路、谁坐哪一辆", "唱《后来》，谁先忘词"]) assert.equal(clauses(words).join(""), words, "nothing is lost");
+  ok("a wish is cut into its clauses, each with the mark it ends on");
 }
 
 {
