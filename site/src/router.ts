@@ -78,6 +78,17 @@ export type HistoryMark = {
 
 const BY_SLUG = new Map(GAMES.map((g) => [g.slug, g.id]));
 
+/** An address a link names, when it's a page of ours: never another site, whatever it says (null). */
+export function ours(address: string): string | null {
+  if (!/^\/(?![/\\])/.test(address) || address.length > 300) return null;
+  try {
+    const u = new URL(address, "https://changle.ca");
+    return u.origin === "https://changle.ca" && !u.pathname.startsWith("//") ? u.pathname + u.search : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A game from its address, or from its old id (the links before slugs used ids). */
 export function gameFrom(s: string): GameId | undefined {
   const k = s.toLowerCase();
@@ -138,9 +149,8 @@ export function parse(pathname: string, search = ""): Route {
   if (p === "/me") return { kind: "me" };
   if (p === "/privacy" || p === "/terms") return { kind: p.slice(1) as "privacy" | "terms" };
   if (p === "/signin") {
-    const next = new URLSearchParams(search).get("next") ?? "";
-    // (a page of ours and nothing else: never another site, whatever a link says)
-    return { kind: "signin", ...(/^\/(?![/\\])[\w\-./?=&%]{0,200}$/.test(next) ? { next } : {}) };
+    const next = ours(new URLSearchParams(search).get("next") ?? "");
+    return { kind: "signin", ...(next ? { next } : {}) };
   }
   if (p === "/me/friends") return { kind: "me", tab: "friends" };
   if (p === "/me/figure") return { kind: "figure" };

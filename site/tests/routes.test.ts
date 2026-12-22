@@ -145,7 +145,7 @@ const legacy: [string, string | null][] = [
 for (const [hash, want] of legacy) ok(fromLegacyHash(hash) === want, `${hash || "(no hash)"} → ${want}`);
 
 // where signing in may lead afterwards: a page of ours, and nothing else
-for (const next of ["https://evil.test/", "//evil.test", "/\\evil.test", "javascript:alert(1)", "eat", "/a b", "/" + "x".repeat(300)]) ok(same(at(`/signin?next=${encodeURIComponent(next)}`), { kind: "signin" }), `/signin doesn't lead to ${next.slice(0, 24)}`);
+for (const next of ["https://evil.test/", "//evil.test", "/\\evil.test", "/.//evil.test", "/a/../..//evil.test", "/\t/evil.test", "javascript:alert(1)", "eat", "/" + "x".repeat(300)]) ok(same(at(`/signin?next=${encodeURIComponent(next)}`), { kind: "signin" }), `/signin doesn't lead to ${next.slice(0, 24)}`);
 ok(same(at("/signin?next=/eat/&from=qr"), { kind: "signin", next: "/eat/" }), "/signin?next=/eat/ leads back to 随便");
 
 // titles
