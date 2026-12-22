@@ -19,7 +19,7 @@ import { BASE } from "../../base";
 import { answerReview, ApiFail, dingOn, getMy, savedDraft, getMyQuestions, getMyReviews, hideAnswer, keepMyShop, moveQuestion, myShopHere, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyAsk, ApplyIntro, Asked, mayApply } from "./Apply";
-import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, Skeleton, useKept, useLang, useTitle } from "./common";
+import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, Skeleton, useKept, useLang, useTitle, IconCalendar } from "./common";
 import { ShopBadges } from "./MyBadges";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
@@ -483,6 +483,24 @@ function OfferRow({ offer, now, came }: { offer: MyOffer; now: number; came: Rea
   );
 }
 
+/** 预约和开台 (T80): the way to a shop's board, first of all on a shop that takes bookings: how many are coming, how many wait for its word. */
+function BookingDoor({ shop }: { shop: MyShop }) {
+  const { booking } = shop;
+  if (!booking || !can(shop.rights, "handle")) return null;
+  return (
+    <a class="book-door" data-fresh={booking.fresh > 0 ? "" : undefined} href={`${BASE}/my/s/${shop.slug}/bookings`}>
+      <span class="book-door-n" aria-hidden="true">
+        {booking.fresh || booking.today}
+      </span>
+      <span class="book-door-what">
+        <strong>{t("doorTitle")}</strong>
+        <span class="hint">{!booking.on ? t("doorOff") : booking.fresh > 0 ? t("doorFresh", { n: booking.fresh }) : booking.today > 0 ? t("doorToday", { n: booking.today }) : t("doorNone")}</span>
+      </span>
+      <IconNext size={18} />
+    </a>
+  );
+}
+
 /**
  * 店员账号 (src/engine/helpers.ts): a shop as its helper sees it. What waits to be done, and its group
  * buys, each the way in to its orders; none of what running the shop takes.
@@ -498,6 +516,7 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
         <span class="chip">{t("helperChip")}</span>
       </div>
       {can(shop.rights, "handle") && <p class="hint">{t("helperHome")}</p>}
+      <BookingDoor shop={shop} />
       {waiting.length > 0 && (
         <p class="pulse-todo">
           {waiting.map(([key, n]) => (
@@ -569,7 +588,11 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
   const declined = asked?.state === "declined";
   const listed = shop.offers.some(offer => offer.orderable && offerState(offer, now) === "open");
   const setup = shop.status === "live" && can(shop.rights, "page") && can(shop.rights, "goods");
-  const starting = setup && !listed && !shop.offers.some(offer => offer.orders > 0);
+  // (在线预约, T80: a hall or a salon that takes bookings and sells nothing has started already)
+  const booksOnly = shop.booking?.on === true && !shop.offers.length;
+  // (…and one that hasn't yet starts with what it takes bookings for, not with goods to list)
+  const toBook = setup && !shop.booking && !shop.offers.length && (shop.kind === "play" || shop.kind === "salon");
+  const starting = setup && !booksOnly && !toBook && !listed && !shop.offers.some(offer => offer.orders > 0);
   const waiting = shop.status === "pending" && !declined && can(shop.rights, "goods");
   return (
     <section class="panel">
@@ -584,12 +607,23 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
           <GroupStart shop={shop} pending />
         </div>
       )}
-      {setup && <FirstSteps shop={shop} listed={listed} starting={starting} />}
+      <BookingDoor shop={shop} />
+      {toBook && (
+        <div class="setup">
+          <h3 class="setup-title">{t("doorStart")}</h3>
+          <p class="hint">{t("doorStartLine")}</p>
+          <a class="btn btn-primary btn-block" href={`${BASE}/my/s/${shop.slug}/booking`}>
+            <IconCalendar />
+            {t("doorStartGo")}
+          </a>
+        </div>
+      )}
+      {setup && !booksOnly && !toBook && <FirstSteps shop={shop} listed={listed} starting={starting} />}
       {listed && shop.status === "live" && can(shop.rights, "page") && !owner && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
       {shop.status !== "pending" && can(shop.rights, "numbers") && <PulseCard pulse={shop.pulse} />}
       {/* 店铺勋章 (T75): its badges, the way to them all; a new one cheered once (not while the first order is) */}
       {shop.status !== "pending" && <ShopBadges shop={shop} owner={owner} quiet={cheer} />}
-      {declined || (waiting && !shop.offers.length) ? null : shop.offers.length === 0 ? (
+      {declined || booksOnly || toBook || (waiting && !shop.offers.length) ? null : shop.offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (
         <ul class="mine">
@@ -598,7 +632,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
           ))}
         </ul>
       )}
-      {!declined && can(shop.rights, "goods") && !asked && shop.status !== "pending" && !starting && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} />}
+      {!declined && can(shop.rights, "goods") && !asked && shop.status !== "pending" && !starting && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} first={booksOnly || toBook} />}
       {!declined && !starting && !waiting && can(shop.rights, "goods") && (
         <a class="btn btn-add btn-block" href={`${BASE}/my/new/${shop.slug}`}>
           <IconPlus size={18} />
@@ -661,6 +695,14 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
             <span>{t("giftTile")}</span>
             <IconNext size={16} />
           </button>
+        )}
+        {/* 在线预约 (T80): what can be booked at it, for a shop that hasn't said yet */}
+        {!asked && !shop.booking && can(shop.rights, "page") && shop.status !== "pending" && (
+          <a class="how-chip" href={`${BASE}/my/s/${shop.slug}/booking`}>
+            <IconCalendar />
+            <span>{t("doorTile")}</span>
+            <IconNext size={16} />
+          </a>
         )}
         {/* 收款对账: the bank's notices pasted, matched to its orders, marked paid together */}
         {!asked && can(shop.rights, "handle") && shop.status !== "pending" && (

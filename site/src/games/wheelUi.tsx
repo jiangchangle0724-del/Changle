@@ -8,6 +8,7 @@ import { DEFAULT_SLICES, sliceLabel, type Slice } from "../data/wheel";
 import type { Heat } from "../data/truthDare";
 import type { T } from "../i18n";
 import { polar } from "../lib/geom";
+import { prop } from "../ui/props";
 import { usePenaltyText, useStore } from "../store";
 import "./wheel.css";
 
@@ -30,30 +31,38 @@ export type WheelSliceLike = Pick<Slice, "id" | "kind" | "label">;
 
 /** A full-width character: Chinese, Japanese, Korean, full-width punctuation. */
 const WIDE = /[ᄀ-ᅟ⺀-〿ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/;
-/** How much of the slice's length a label may use: from the hub's edge to just short of the rim, in viewBox units. */
+/** Where a label ends, by the rim, and how much of the slice's length it may use from there in towards the hub (viewBox units). */
+const OUT = 140;
 const ROOM = 90;
 
 /**
  * A label sized and cut to its slice by what it says, not by the phone's language: a table's own
- * slice can be Chinese on an English phone or English on a Chinese one. Chinese runs at the larger
- * size and counts a full width per character; Latin at the smaller size and about half (0.52em,
- * measured on the rendered wheel). Whatever would run past the rim is cut and ends in an ellipsis.
+ * slice can be Chinese on an English phone or English on a Chinese one. A full-width character
+ * counts one, Latin about half (0.52em, measured on the rendered wheel). It is as big as its slice
+ * lets it be, so a short one can be read across the table; whatever would run into the hub at the
+ * smallest size is cut and ends in an ellipsis.
  */
 export function fitLabel(text: string, slices: number): { size: number; text: string } {
   const wide = WIDE.test(text);
-  const size = wide ? (slices > 10 ? 13 : 15) : slices > 10 ? 11.5 : 13;
-  const width = (ch: string) => (WIDE.test(ch) ? 1 : 0.52) * size;
+  const least = wide ? (slices > 10 ? 13 : 15) : slices > 10 ? 11.5 : 13;
+  const ems = (ch: string) => (WIDE.test(ch) ? 1 : 0.56);
   const chars = Array.from(text);
-  if (chars.reduce((sum, ch) => sum + width(ch), 0) <= ROOM) return { size, text };
-  const dots = width("…");
+  const long = chars.reduce((sum, ch) => sum + ems(ch), 0);
+  // how wide a slice is, for each unit out from the hub; two slices or fewer have all the width there is
+  const spread = slices > 2 ? 2 * Math.tan(Math.PI / slices) : 4;
+  for (let size = wide ? 24 : 19; size >= least; size -= 0.5) {
+    if (long * size <= ROOM && size * 1.3 <= spread * (OUT - long * size)) return { size, text };
+  }
+  if (long * least <= ROOM) return { size: least, text };
+  const dots = 0.56 * least;
   let used = 0;
   let kept = "";
   for (const ch of chars) {
-    if (used + width(ch) + dots > ROOM) break;
+    if (used + ems(ch) * least + dots > ROOM) break;
     kept += ch;
-    used += width(ch);
+    used += ems(ch) * least;
   }
-  return { size, text: kept.trimEnd() + "…" };
+  return { size: least, text: kept.trimEnd() + "…" };
 }
 
 /* ------------------------------------------------------------------ the disc */
@@ -68,6 +77,10 @@ type Handlers = {
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 /** The flapper's pivot, under the disc. */
 const PIVOT = { x: 180, y: 366 };
+/** Half the side of each picture (scripts/art/props.py): the rim's holds slices 150 out, 1.19 of that to its edge. */
+const RIM = 150 * 1.19;
+const HUB = 46;
+const FLAP = 50;
 /** How far the flapper bends when a peg pushes it, and how close a peg has to be to touch it. */
 const BEND = 26;
 const TOUCH = 7;
@@ -208,7 +221,8 @@ export function WheelDisc<S extends WheelSliceLike>({
       <PorcelainDefs />
       <WheelDefs />
       <circle className="wheel-pool" cx={180} cy={180} r={172} fill="url(#lampPool)" />
-      <circle cx={180} cy={180} r={160} fill="var(--dusk-2)" filter="url(#dishShadow)" />
+      <ellipse cx={180} cy={188} rx={176} ry={174} fill="var(--night)" opacity={0.55} />
+      <circle cx={180} cy={180} r={160} fill="var(--dusk-2)" />
       <g ref={wheelRef}>
         {wedges.map((w) => {
           const fit = fitLabel(labelOf(w.s), slices.length);
@@ -227,8 +241,8 @@ export function WheelDisc<S extends WheelSliceLike>({
                 strokeWidth={2.5}
               />
               <text
-                transform={right ? `rotate(${w.mid} 180 180) translate(${180 + 54} 180)` : `rotate(${w.mid + 180} 180 180) translate(${180 - 54} 180)`}
-                textAnchor={right ? "start" : "end"}
+                transform={right ? `rotate(${w.mid} 180 180) translate(${180 + OUT} 180)` : `rotate(${w.mid + 180} 180 180) translate(${180 - OUT} 180)`}
+                textAnchor={right ? "end" : "start"}
                 dominantBaseline="central"
                 fontSize={fit.size}
                 fontWeight={800}
@@ -246,10 +260,8 @@ export function WheelDisc<S extends WheelSliceLike>({
       </g>
       <circle cx={180} cy={180} r={150} fill="url(#wheelShade)" pointerEvents="none" />
       {landed !== null && <circle key={`flash-${landed}`} className="wheel-flash" cx={180} cy={180} r={150} fill={WHEEL_COLORS[landed % WHEEL_COLORS.length]} pointerEvents="none" />}
-      <circle cx={180} cy={180} r={160} fill="none" stroke="url(#wheelRim)" strokeWidth={4} />
-      <circle cx={180} cy={180} r={157} fill="none" stroke="var(--night)" strokeWidth={1} opacity={0.55} />
-      <circle cx={180} cy={180} r={30} fill="url(#plate)" filter="url(#softShadow)" />
-      <circle cx={180} cy={180} r={10} fill="var(--moon)" />
+      <image href={prop("wheel")} x={180 - RIM} y={180 - RIM} width={RIM * 2} height={RIM * 2} pointerEvents="none" />
+      <image href={prop("hub")} x={180 - HUB} y={180 - HUB} width={HUB * 2} height={HUB * 2} pointerEvents="none" />
       {hint && (
         <g className="wheel-hint" aria-hidden="true">
           <path d={arc.d} fill="none" stroke="var(--moon)" strokeWidth={3} strokeLinecap="round" />
@@ -258,9 +270,8 @@ export function WheelDisc<S extends WheelSliceLike>({
       )}
       {/* the flapper: pinned under the disc, its tip reaching the pegs */}
       <g ref={flapRef}>
-        <path d={`M 180 327 L 167 ${PIVOT.y} Q 180 ${PIVOT.y - 5} 193 ${PIVOT.y} Z`} fill="var(--moon)" filter="url(#softShadow)" />
+        <image href={prop("flap")} x={PIVOT.x - FLAP} y={PIVOT.y - FLAP} width={FLAP * 2} height={FLAP * 2} pointerEvents="none" />
       </g>
-      <circle cx={PIVOT.x} cy={PIVOT.y} r={5} fill="url(#plate)" stroke="var(--moon)" strokeWidth={1.5} />
     </svg>
   );
 }
@@ -283,7 +294,7 @@ function scrollerOf(el: HTMLElement): Element {
  * with `AnimatePresence mode="wait"` they only mount after what was there has faded out.
  */
 export function liftAboveActions(el: HTMLElement | null, smooth: boolean) {
-  const bar = el?.closest(".game-screen, .net-screen")?.querySelector(".game-actions, .net-actions");
+  const bar = el?.closest(".game-screen, .net-screen")?.querySelector(".game-foot, .game-actions, .net-actions");
   if (!el) return;
   const box = el.getBoundingClientRect();
   const floor = bar ? bar.getBoundingClientRect().top : window.innerHeight;

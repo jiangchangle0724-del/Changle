@@ -505,80 +505,131 @@
 }
 
 /* ---------- the table (TruthBottle) ---------- */
-.bottle-svg .plate-rim {
-  stroke: var(--gel);
-  stroke-width: 2;
-  opacity: 0.22;
+.bottle-svg {
+  position: relative;
+  aspect-ratio: 1;
+}
+.bottle-svg img {
+  display: block;
+  pointer-events: none;
+}
+.bt-table > *,
+.bt-bottle > * {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.bt-beam {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* the lamp over the table: the game's light, and more of it as the questions get hotter */
+.bt-pool {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel) 60%, transparent), transparent);
+  opacity: 0.4;
   transition: opacity var(--dur-emphasis) var(--ease-out);
 }
-.bottle-svg[data-heat="2"] .plate-rim {
-  opacity: 0.42;
+.bottle-svg[data-heat="2"] .bt-pool {
+  opacity: 0.6;
 }
-.bottle-svg[data-heat="3"] .plate-rim {
-  stroke: color-mix(in oklab, var(--gel) 40%, var(--stop));
-  opacity: 0.62;
+.bottle-svg[data-heat="3"] .bt-pool {
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--stop) 70%, transparent), transparent);
+  opacity: 0.8;
 }
-.bottle-svg[data-mood="slow"] .plate-rim {
-  opacity: 0.9;
+.bottle-svg[data-mood="slow"] .bt-pool {
+  opacity: 1;
 }
-.bottle-svg .plate-notch {
-  stroke: var(--line);
-  stroke-width: 1.4;
-  stroke-linecap: round;
+.bt-bottle span {
+  will-change: transform;
 }
-.bottle-svg .beam-stop {
-  stop-color: var(--gel);
+.bt-bottle img {
+  width: 100%;
+  height: 100%;
 }
-.bottle-svg[data-heat="3"] .beam-stop {
-  stop-color: color-mix(in oklab, var(--gel) 45%, var(--stop));
+.bt-shade {
+  opacity: 0.5;
 }
-.bottle-svg .bottle-band,
-.bottle-svg .bottle-mark {
-  fill: var(--gel);
-}
-.bottle-svg[data-heat="3"] .bottle-mark {
-  fill: var(--stop);
-}
-.bottle-ghost {
-  pointer-events: none;
-}
-.bottle-svg .shade-stop {
-  stop-color: var(--night);
-}
-.bottle-shade {
-  fill: var(--night);
-  opacity: 0.45;
-  pointer-events: none;
+.bt-shade img {
+  filter: brightness(0);
 }
 @media (prefers-reduced-motion: reduce) {
-  .bottle-ghost {
+  .bt-ghost {
     display: none;
   }
 }
+.beam-stop {
+  stop-color: var(--gel);
+}
+[data-heat="3"] .beam-stop {
+  stop-color: color-mix(in oklab, var(--gel) 45%, var(--stop));
+}
+/* everyone round it, half over the edge like people at a table */
 .truth-seat {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  width: var(--face);
+  height: var(--face);
+  translate: -50% -50%;
   transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.truth-seat > .avatar {
+  outline: 3px solid var(--color-bg);
+  transition:
+    scale var(--dur-enter) var(--ease-pop),
+    outline-color var(--dur-exit) var(--ease-out);
+}
+.truth-seat.is-me > .avatar {
+  outline-color: var(--color-text);
+}
+.truth-seat.is-away {
+  opacity: 0.45;
+}
+.truth-seat-name {
+  position: absolute;
+  top: calc(100% + 5px);
+  max-width: 76px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 72%, transparent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* someone picked: everyone else falls back into the dark */
 .has-lit .truth-seat:not(.is-lit) {
   opacity: 0.4;
 }
-.truth-seat .seat-disc {
-  transition:
-    stroke var(--dur-exit) var(--ease-out),
-    fill var(--dur-exit) var(--ease-out);
-}
 /* the seat the spinning bottle points at right now */
-.truth-seat.is-front .seat-disc {
-  stroke: var(--gel);
-  fill: color-mix(in oklab, var(--gel) 24%, transparent);
+.truth-seat.is-front > .avatar {
+  outline-color: var(--gel);
+}
+.truth-seat.is-lit {
+  z-index: 2;
+}
+.truth-seat.is-lit > .avatar {
+  scale: 1.28;
+  outline-color: var(--gel);
+}
+.truth-seat.is-lit > .truth-seat-name {
+  top: calc(100% + 12px);
+  background: var(--gel);
+  color: var(--color-on-accent);
+  font-weight: 800;
 }
 .seat-wave {
-  fill: none;
-  stroke: var(--gel);
-  stroke-width: 2;
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--gel);
+  border-radius: 50%;
   opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
 }
 @media (prefers-reduced-motion: no-preference) {
   .truth-beam {
@@ -593,12 +644,7 @@
     animation-delay: var(--dur-enter);
   }
   .bottle-lands {
-    transform-box: view-box;
-    transform-origin: 180px 180px;
     animation: bottle-land var(--dur-emphasis) var(--ease-pop) both;
-  }
-  .bottle-lands .bottle-wine {
-    animation: wine-rock 1.2s ease-out both;
   }
 }
 @keyframes truth-beam {
@@ -641,25 +687,6 @@
     transform: none;
   }
 }
-/* the wine rocks once along the glass */
-@keyframes wine-rock {
-  0% {
-    transform: translateY(-8px);
-  }
-  25% {
-    transform: translateY(5px);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-  75% {
-    transform: translateY(1.5px);
-  }
-  100% {
-    transform: none;
-  }
-}
-
 /* ---------- who it picked, and their choice ---------- */
 .truth-pick {
   display: grid;

@@ -67,7 +67,7 @@ await page.goto(`${BASE}/r/${code}`);
 await page.waitForSelector(".lobby");
 await page.locator(".lobby .field input").fill("测速");
 await page.locator(".lobby .field input").blur();
-await page.getByRole("button", { name: "新建一队" }).click();
+await page.locator(".teams li.mine").waitFor();
 await page.getByRole("button", { name: "加一个电脑队" }).click();
 await page.getByRole("button", { name: "开始", exact: true }).click();
 await page.waitForSelector(".game");

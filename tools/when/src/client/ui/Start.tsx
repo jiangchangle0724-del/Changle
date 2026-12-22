@@ -1,4 +1,4 @@
-// 几点开始, on the banner of the time that was set: the times the host is asking about, each to tap
+// 几点开始, on the ticket of the time that was set: the times the host is asking about, each to tap
 // when it suits you, with how many it suits; and the host's sheet to choose those times.
 import { User } from "lucide-preact";
 import { useState } from "preact/hooks";
@@ -7,8 +7,9 @@ import type { Person } from "../../engine";
 import { t } from "../i18n";
 import { Sheet, useLang } from "./common";
 
-/** `me`: this phone's row, which it takes to vote. The host sets the time most people tapped. */
+/** `me`: this phone's row; someone without one says who they are on the way (`onVote` sees to it). The host sets the time most people tapped. */
 export function StartPoll({
+  arriving,
   times,
   people,
   me,
@@ -17,6 +18,8 @@ export function StartPoll({
   onSet,
   onChange,
 }: {
+  /** asked while the ticket lay open: it comes in with a pop */
+  arriving: boolean;
   times: number[];
   people: Person[];
   me: Person | undefined;
@@ -25,28 +28,28 @@ export function StartPoll({
   onSet: (at: number) => void;
   onChange: () => void;
 }) {
-  useLang();
+  const lang = useLang();
   const tally = startTally(times, people);
   const lead = leadingStart(tally);
   const mine = me?.starts ?? [];
   return (
-    <div class="starts">
+    <div class="starts" data-arriving={arriving ? "" : undefined}>
       <p class="starts-q" id="starts-q">
         {t("startAsk")}
       </p>
       <div class="starts-times" role="group" aria-labelledby="starts-q">
-        {tally.map(({ at, ids }) => {
+        {tally.map(({ at, ids }, i) => {
           const on = mine.includes(at);
           return (
             <button
               key={at}
               type="button"
               aria-pressed={on}
-              disabled={!me}
-              aria-label={t("startCountLabel", { time: clock(at), n: ids.length })}
+              style={{ "--i": String(i) }}
+              aria-label={t("startCountLabel", { time: clock(at, lang), n: ids.length })}
               onClick={() => onVote(on ? mine.filter((x) => x !== at) : [...mine, at])}
             >
-              <b>{clock(at)}</b>
+              <b>{clock(at, lang)}</b>
               {/* how many it suits, once anyone has said */}
               {ids.length > 0 && (
                 <small>
@@ -58,13 +61,12 @@ export function StartPoll({
           );
         })}
       </div>
-      {!me && <p class="starts-note">{t("startNeedName")}</p>}
       {host && (
-        <div class="row set-host">
-          <button type="button" class="btn btn-sm btn-on-gel" disabled={lead === null} onClick={() => lead !== null && onSet(lead)}>
-            {lead === null ? t("startNoVotes") : t("startSet", { time: clock(lead) })}
+        <div class="starts-host">
+          <button type="button" class="btn btn-sm btn-ink" disabled={lead === null} onClick={() => lead !== null && onSet(lead)}>
+            {lead === null ? t("startNoVotes") : t("startSet", { time: clock(lead, lang) })}
           </button>
-          <button type="button" class="link-btn on-gel" onClick={onChange}>
+          <button type="button" class="link-btn" onClick={onChange}>
             {t("startChange")}
           </button>
         </div>
@@ -75,7 +77,7 @@ export function StartPoll({
 
 /** The host chooses the times to ask about: the half hours the set time allows. */
 export function StartSheet({ window, asked, onSend, onStop, onClose }: { window: [number, number]; asked: number[]; onSend: (times: number[]) => void; onStop: () => void; onClose: () => void }) {
-  useLang();
+  const lang = useLang();
   const choices = startChoices(window);
   // asking again: what was asked; asking first: the first three it allows
   const [picked, setPicked] = useState<number[]>(() => (asked.length ? asked.filter((at) => choices.includes(at)) : choices.slice(0, 3)));
@@ -86,16 +88,16 @@ export function StartSheet({ window, asked, onSend, onStop, onClose }: { window:
       title={t("startTitle")}
       onClose={onClose}
       footer={
-        <button type="button" class="btn btn-primary btn-block" disabled={!ok} onClick={() => onSend(picked)}>
+        <button type="button" class="btn btn-ink btn-block btn-lg" disabled={!ok} onClick={() => onSend(picked)}>
           {t("startSend")}
         </button>
       }
     >
       <p class="hint">{t("startSheetHint")}</p>
-      <div class="quick starts-pick" role="group" aria-label={t("startTitle")}>
+      <div class="chips starts-pick" role="group" aria-label={t("startTitle")}>
         {choices.map((at) => (
-          <button key={at} type="button" aria-pressed={picked.includes(at)} onClick={() => toggle(at)}>
-            {clock(at)}
+          <button key={at} type="button" class="chip" aria-pressed={picked.includes(at)} onClick={() => toggle(at)}>
+            {clock(at, lang)}
           </button>
         ))}
       </div>

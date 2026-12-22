@@ -67,13 +67,15 @@ async function setup(request: APIRequestContext, page: Page) {
 
 async function check(page: Page, screen: string) {
   await still(page);
-  const issues = await page.evaluate(() => {
+  // (the phone's own size: on a phone, innerWidth grows with a page that's too wide)
+  const phone = page.viewportSize()!;
+  const issues = await page.evaluate((phone) => {
     const root = document.querySelector('[role="dialog"]') ?? document.querySelector("#app")!;
     const problems = new Set<string>();
     const describe = (el: Element) => el.localName + "." + el.className + " in " + el.parentElement?.className;
     const hidden = (el: Element) => el.closest("details:not([open]) > :not(summary)") ||
       el.matches(".hidden-words, .first-said") || !el.getClientRects().length || getComputedStyle(el).visibility === "hidden";
-    if (document.documentElement.scrollWidth > innerWidth) problems.add("page scroll");
+    if (document.documentElement.scrollWidth > phone.width) problems.add("page scroll");
     for (const el of root.querySelectorAll<HTMLElement>("*")) {
       if (!el.clientWidth || !el.clientHeight || hidden(el)) continue;
       const style = getComputedStyle(el);
@@ -119,13 +121,13 @@ async function check(page: Page, screen: string) {
       button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
       const box = button.getBoundingClientRect();
       const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      if (box.height < 44 || box.width < 44 || box.left < -0.5 || box.right > innerWidth + 0.5 || box.top < -0.5 || box.bottom > innerHeight + 0.5)
+      if (box.height < 44 || box.width < 44 || box.left < -0.5 || box.right > phone.width + 0.5 || box.top < -0.5 || box.bottom > innerHeight + 0.5)
         problems.add(describe(button) + " bounds " + [box.x, box.y, box.width, box.height].map(Math.round));
       if (!button.contains(hit)) problems.add(describe(button) + " under " + (hit && describe(hit)));
     }
     window.scrollTo({ top: 0, behavior: "instant" });
     return [...problems];
-  });
+  }, phone);
   expect.soft(issues, screen).toEqual([]);
   if (page.viewportSize()!.width === 320) {
     await still(page);

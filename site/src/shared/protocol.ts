@@ -7,6 +7,7 @@ import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
+import type { Plan } from "./dj/plan";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { StraightFaceView } from "./straightface/types";
@@ -120,6 +121,8 @@ export type Fx =
   | "drop"
   | "ask"
   | "req"
+  /** 打碟's DJ 配歌: a player had the DJ pick tonight's list */
+  | "plan"
   | "pad"
   | "song"
   | "mix"
@@ -181,9 +184,14 @@ export type RogueView = {
   house?: House;
   /** which deck of the night this is, from 1 */
   deck?: number;
+  /** the players in the order they sit (left and right are read off this) */
+  order?: string[];
+  /** whom the last deck landed on most: the crown is theirs for this one */
+  kings?: string[];
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
-  grab: { next: number; claimed: Record<string, number>; endsAt: number } | null;
+  /** `opens`: when the number may be tapped */
+  grab: { next: number; claimed: Record<string, number>; opens?: number; endsAt: number } | null;
   sevens: { n: number; speaker: string; endsAt: number; log: { pid: string; n: number; pass: boolean }[] } | null;
   interrupt: { kind: "camera"; by: string; phase: "freeze" | "judge"; endsAt: number } | { kind: "nose"; by: string; endsAt: number; tapped: string[] } | null;
 };
@@ -514,7 +522,9 @@ export type FreezeView = {
   phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
+  /** what a page opened before Dec 21 plays; `song` is this round's (shared/engine/games/freezeRound.ts) */
   groove: string;
+  song?: string;
   musicAt: number;
   stopAt: number;
   judgeAt: number;
@@ -538,6 +548,15 @@ export type FreezeView = {
   slowEnd: number;
   /** caught moving fast in the slow stretch (they're in moved too) */
   fast: string[];
+  /** fake stops (假停) on; this round's: the music drops out and comes back, nobody is judged (server time; 0 when none) */
+  fakes?: boolean;
+  fakeAt?: number;
+  fakeEnd?: number;
+  /** the trick this round is the first to use, to be told about */
+  fresh?: "pose" | "slow" | "fake" | null;
+  /** how often each has been caught so far, and the round each went out in (knockout) */
+  falls?: Record<string, number>;
+  outAt?: Record<string, number>;
   /** the phone judging through its camera (someone not dancing), if any */
   cam: string | null;
   /** how many the camera saw move in this hold (-1 until it says) */
@@ -1058,6 +1077,8 @@ export type DjView = {
   /** 跨年 (shared/dj/midnight.ts, Dec 21): the songs wanted as the new year's first, the last midnight
    *  counted down to here, and whether the host has it on (left out by a server a moment behind) */
   first?: { list: FirstSong[]; done: string | null; on: boolean };
+  /** DJ 配歌 (shared/dj/plan.ts, Dec 21): what's left of the DJ's list for tonight, its name and who had it picked */
+  plan?: Plan | null;
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */
@@ -1169,7 +1190,8 @@ export type StrokeOp =
 export type Stroke = { id: string; c: string; w: number; p: number[] };
 
 export type ClientMsg =
-  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string } }
+  /** `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint */
+  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
   | { t: "ping"; c: number };

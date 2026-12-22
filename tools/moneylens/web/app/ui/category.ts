@@ -1,6 +1,9 @@
 // A category's colour, apart from anything that draws: the charts, the swatches and the lines all ask here.
 import { CATEGORIES } from "../../../src/core/classify";
 
+/** A category's name in the middle of an English sentence: in small letters, but one the person named as they wrote it. */
+export const inSentence = (category: string | null, name: string): string => (category === null || CATEGORIES.some((c) => c.id === category) ? name.toLowerCase() : name);
+
 /** The palette in styles.css is keyed by permanent ids. Only custom or unknown ids
  * borrow a colour, and no user-supplied text ever becomes a class name. */
 export function categoryClass(category: string | null): string {

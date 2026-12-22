@@ -1,6 +1,5 @@
 // On a phone, the buy question has to be answerable with a real tap: the button in sight when the
-// window comes up (not under the arrival card, where nobody scrolls to find it), and nothing on top
-// of it. (The other tests answer by clicking in the page's script, which reaches a button even when
+// card comes up (nothing to scroll to find it), and nothing on top of it. (The other tests answer by clicking in the page's script, which reaches a button even when
 // a person couldn't.) Played on an iPhone 13, the small iPhone SE, and an iPhone held sideways.
 import { devices, expect, test } from "@playwright/test";
 import { closeAll, createRoom, joinWithTeam, newPhone, quizOff, tap } from "./phones";
@@ -44,14 +43,8 @@ for (const [label, device] of [
     // the window comes up once the ride has landed
     await expect(a.page.locator('.playwin[data-open="1"]')).toHaveCount(1, { timeout: 15_000 });
     await expect(buy).toBeVisible();
-    // (a first landing in a city plays its scene beside the window for a few seconds; a tap skips it)
-    const scene = a.page.locator(".touchdown");
-    // (it may fade or finish under the tap: then there's nothing left to skip)
-    await scene
-      .waitFor({ state: "visible", timeout: 3000 })
-      .then(() => scene.click({ timeout: 2000 }))
-      .catch(() => {});
-    await expect(scene).toHaveCount(0, { timeout: 8000 });
+    // (a new city's postcard may be lying on the table over it: it never covers the card)
+    await expect(a.page.locator(".settling")).toHaveCount(0);
     await a.page.waitForTimeout(500);
     // in sight as it is, without scrolling the window: inside the window's visible part and the screen
     const where = await a.page.evaluate(() => {
@@ -65,8 +58,7 @@ for (const [label, device] of [
     expect(where.top, `the buy button starts inside the window (${JSON.stringify(where)})`).toBeGreaterThanOrEqual(where.winTop);
     expect(where.bottom, `the buy button ends inside the window (${JSON.stringify(where)})`).toBeLessThanOrEqual(where.winBottom);
     expect(where.bottom).toBeLessThanOrEqual(where.screen);
-    // a person's tap: Playwright clicks only what is visible and not covered (the landing scene, if
-    // it's still up, goes by itself or with a tap)
+    // a person's tap: Playwright clicks only what is visible and not covered
     await buy.click({ timeout: 8000 });
     await expect(a.page.locator('.decide[data-kind="buy"]')).toHaveCount(0, { timeout: 8000 });
   });

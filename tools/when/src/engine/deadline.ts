@@ -8,10 +8,10 @@ const DAY_MS = 86_400_000;
 /** How far into its Vancouver day a moment is, in minutes. */
 export const vancouverMinutes = (ms: number): number => Math.floor(((((ms + VANCOUVER_OFFSET_MS) % DAY_MS) + DAY_MS) % DAY_MS) / 60_000);
 
-/** "11月19日 周四 20:00", "Thu, Nov 19, 20:00": the words the page and the group messages use. */
+/** "11月19日 周四 20:00", "Thu, Nov 19, 8 pm": the words the page and the group messages use. */
 export function deadlineLabel(ms: number, lang: Lang): string {
   const day = dayLabel(vancouverDay(ms), lang);
-  const at = clock(vancouverMinutes(ms));
+  const at = clock(vancouverMinutes(ms), lang);
   return lang === "zh" ? `${day} ${at}` : `${day}, ${at}`;
 }
 
@@ -24,3 +24,23 @@ export function deadlineDays(today: Day, days: readonly Day[]): Day[] {
 
 /** A day and a time of it, in Vancouver, as a moment. */
 export const deadlineAt = (day: Day, minutes: number): number => instant(day, 0, minutes);
+
+/** One of the moments offered for a deadline: `in` is how many days from today, and `minutes` its time. */
+export interface DeadlinePick {
+  at: number;
+  in: 0 | 1 | 2;
+  day: Day;
+  minutes: number;
+}
+/** What most people mean by a deadline: tonight at ten, tomorrow evening or the one after, as far as the days asked about go. */
+export function deadlinePicks(now: number, days: readonly Day[]): DeadlinePick[] {
+  const today = vancouverDay(now);
+  const last = days[days.length - 1] ?? today;
+  return ([0, 1, 2] as const)
+    .map((ahead) => {
+      const day = addDays(today, ahead);
+      const minutes = (ahead === 0 ? 22 : 20) * 60;
+      return { at: deadlineAt(day, minutes), in: ahead, day, minutes };
+    })
+    .filter((pick) => pick.day <= last && pick.at - now >= 3_600_000);
+}

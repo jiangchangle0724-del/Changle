@@ -1,7 +1,8 @@
 // npx tsx tests/launch.test.ts. The site visual job also exercises the built tab in Chromium.
 import assert from "node:assert/strict";
 import { resolve, sep } from "node:path";
-import { colors, rules } from "../src/lib/launch";
+import { rules, RULES_TEXT } from "../src/lib/ahead";
+import { colors } from "../src/lib/launch";
 
 const workers = ["/when", "/go", "/eat", "/tuan/"];
 const pages = ["/split", "/tools/finance", "/tools/currency", "/tools/clock", "/tools/price"];
@@ -11,6 +12,7 @@ assert.deepEqual(Object.keys(rules), ["prefetch"]);
 assert.deepEqual(rules.prefetch[0].urls, ["/eat", "/when", "/go", "/tuan/"]);
 assert.equal(rules.prefetch[1].where?.selector_matches, "#tool-go a[href^='/go/?lang=']");
 assert.ok(rules.prefetch.every(rule => rule.eagerness === "moderate"));
+assert.deepEqual(JSON.parse(RULES_TEXT), rules);
 console.log("ok   Nine palettes, only same-origin moderate prefetch, no prerender");
 
 if (process.argv.includes("--screenshots")) {

@@ -46,7 +46,7 @@ export function TicketHead({ name, logo, end }: { name: string; logo?: string | 
 }
 
 /** What became of it, stamped over the ticket: 已取货 with its day, 已取消. */
-function Stamp({ word, at, bad = false }: { word: string; at?: number | null; bad?: boolean }) {
+export function Stamp({ word, at, bad = false }: { word: string; at?: number | null; bad?: boolean }) {
   return (
     <span class={bad ? "ticket-stamp ticket-stamp-bad" : "ticket-stamp"}>
       <strong>{word}</strong>
@@ -160,7 +160,7 @@ export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: n
 }
 
 /** A QR code of `text`, drawn once the code that makes it has come: it's fetched only for this (uqr, as the poster's). */
-function QrCode({ text, label }: { text: string; label: string }) {
+export function QrCode({ text, label }: { text: string; label: string }) {
   const [drawn, setDrawn] = useState<{ size: number; path: string } | null>(null);
   useEffect(() => {
     let live = true;

@@ -65,10 +65,7 @@ export class PhoneView {
       goalList: $('vGoalList'),
     };
     sfx.attach(document);
-    if (stage) {
-      sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / innerWidth) * 2 - 1)) * 0.6;
-      addEventListener('resize', () => stage.resize());
-    }
+    if (stage) sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / stage.width) * 2 - 1)) * 0.6;
     this.showLevel();
     requestAnimationFrame(() => this.frame());
   }

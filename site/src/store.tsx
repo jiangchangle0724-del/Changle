@@ -68,6 +68,8 @@ type Store = Settings & {
   /** Keep the names already there and add numbered seats until there are `n` (马上开始). */
   fillSeats: (n: number) => void;
   clearPlayers: () => void;
+  /** two people change places (games that go round the table: 流氓十三张) */
+  swapPlayers: (a: string, b: string) => void;
   /** Translate a UI key with optional variables. */
   ui: (key: UIKey, vars?: Record<string, string | number>) => string;
   /** Translate a bilingual string. */
@@ -130,6 +132,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { ...s, players: [...s.players, ...added] };
         }),
       clearPlayers: () => setState((s) => ({ ...s, players: [] })),
+      swapPlayers: (a, b) =>
+        setState((s) => {
+          const [i, j] = [s.players.findIndex((p) => p.id === a), s.players.findIndex((p) => p.id === b)];
+          if (i < 0 || j < 0 || i === j) return s;
+          const players = [...s.players];
+          [players[i], players[j]] = [players[j], players[i]];
+          return { ...s, players };
+        }),
       ui,
       tr,
     }),

@@ -230,6 +230,27 @@ def tape():
         for s in (-1, 1): ball(0.026, (s * 0.20, -0.176, 0.15), (1, 0.5, 1), ink, 16); ball(0.032, (s * 0.72, -0.140, 0.16), (1, 0.5, 1), mat("scr", "#fff2d8", rough=0.2, metal=0.5), 16)
         tube([(0.72, -0.02, 0.06), (0.98, -0.10, 0.10), (1.02, -0.16, 0.42), (0.92, -0.16, 0.70), (1.06, -0.12, 0.92), (1.00, -0.10, 1.14)], 0.026, mat("film", "#6b4a8f", rough=0.3, coat=0.9), bez=True)
     group(c.objs, (-0.10, 0.02, 0.12), (-8, -7, 0), 0.98)
+def crate():
+    """the DJ's crate: records in their sleeves, one half out, and a star for the pick"""
+    b = mat("crt", "#7a5cff", rough=0.24, coat=1.0, sss=0.08); b2 = mat("crt2", "#5a3fe0", rough=0.3, coat=0.9); ink = INK()
+    cols = ["#ff4fb0", "#ffb13d", "#2ed3d9", "#ff6a4d", "#9be15d"]
+    with Collect() as c:
+        for i, col in enumerate(cols):  # the sleeves, front to back, each a little higher
+            y = -0.20 + i * 0.13; x = (-0.05, 0.06, -0.03, 0.05, 0.0)[i]; h = 0.98 + i * 0.075
+            box((1.02, 0.055, 1.04), (x, y, h), (-7, 0, (-3, 2, -2, 3, 0)[i]), 0.02, mat("slv%d" % i, col, rough=0.3, coat=0.9, sss=0.06), 4)
+        with Collect() as r:  # the one picked: its vinyl half out of the sleeve
+            cyl(0.47, 0.035, (0, 0, 0), (90, 0, 0), 0.012, ink); torus(0.36, 0.006, (0, -0.020, 0), (90, 0, 0), mat("grv", "#4a4466", rough=0.25, coat=1)); torus(0.27, 0.006, (0, -0.020, 0), (90, 0, 0), mat("grv", "#4a4466", rough=0.25, coat=1))
+            cyl(0.17, 0.045, (0, -0.002, 0), (90, 0, 0), 0.01, mat("lbl", "#ffd541", rough=0.2, coat=1, emit=0.25)); ball(0.032, (0, -0.030, 0), (1, 0.6, 1), INK(), 16)
+        group(r.objs, (0.06, -0.082, 1.66), (-7, 0, -3))
+        for z, m in ((0.20, b), (0.50, b2), (0.80, b)):  # the slats
+            box((1.40, 0.10, 0.22), (0, -0.42, z), r=0.045, m=m, seg=6); box((1.40, 0.10, 0.22), (0, 0.46, z), r=0.045, m=m, seg=6)
+            for sx in (-1, 1): box((0.10, 0.94, 0.22), (sx * 0.67, 0.02, z), r=0.045, m=m, seg=6)
+        for sx in (-1, 1):
+            for sy in (-0.42, 0.46): box((0.17, 0.17, 0.92), (sx * 0.65, sy, 0.50), r=0.05, m=b, seg=6)
+        shape(star(0.21, 0.105), 0.06, 0.022, (0, -0.50, 0.50), (90, 0, 0), mat("crs", "lemon", rough=0.22, coat=1, emit=0.45))
+        box((1.26, 0.86, 0.06), (0, 0.02, 0.07), r=0.02, m=b2, seg=3)
+    group(c.objs, (0, 0, 0.0), (0, 0, -14), 0.92)
+    stars([(-0.78, 1.62, 0.13, "lemon"), (0.92, 1.36, 0.10, "aqua"), (-0.56, 1.94, 0.07, "pink")])
 def family():
     for x, y, k, col, arms in ((-0.52, 0.26, 0.94, "#7cc4ff", "none"), (0.56, 0.20, 0.82, "#ff9ec6", "none"), (0.06, -0.66, 0.46, "#ffe05c", "none")): dumpling((x, y, 0), k, tint=col, arms=arms, mood="happy")
     small_heart(0.14, (0.06, -0.1, 1.46), "#ff3557")
@@ -292,4 +313,4 @@ def rude():
 
 PARTY = {n: (f, "pink") for n, f in dict(fire=fire, clap=clap, heart=heart, popper=popper, cheers=cheers, laugh=laugh, rose=rose, cold=cold,
                                          xmas=xmas, cake=cake, mic=mic, duet=duet, speaker=speaker, guitar=guitar, taxi=taxi, lightstick=lightstick, tape=tape, family=family,
-                                         megaphone=megaphone, rocket=rocket, shock=shock, fail=fail, taunt=taunt, rude=rude, gift=gift, camera=camera_toy).items()}
+                                         megaphone=megaphone, rocket=rocket, shock=shock, fail=fail, taunt=taunt, rude=rude, gift=gift, camera=camera_toy, crate=crate).items()}

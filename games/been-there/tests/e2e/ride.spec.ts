@@ -5,7 +5,7 @@
 // With the menu's setting off or reduced motion, the same beats play on the board as it rests (leaning
 // back as a board on a table does, and no further).
 import { expect, test, type APIRequestContext, type Browser, type Locator } from "@playwright/test";
-import { closeAll, createRoom, explain, joinWithTeam, newPhone, quizOff, tap, type Phone } from "./phones";
+import { closeAll, createRoom, explain, joinWithTeam, newPhone, openMenu, quizOff, tap, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -200,13 +200,13 @@ test("我们掷骰：骰子当场就转，镜头推进、跟走、出发牌逐�
   await expect(ride).toBeVisible({ timeout: 4_000 });
   await p.page.waitForTimeout(1_000);
   const landed = await ride.locator(".ride-land.on").count();
-  await p.page.locator(".stage .boardwrap").click({ position: { x: 40, y: 40 } });
+  await p.page.locator(".stage .boardwrap").click({ position: { x: 195, y: 330 } });
   // (at once: with the next frame the page draws. GitHub's WebKit run can take a second over one, and
   // a short move may be put away by the clock before it: stampDown)
   const slow = browserName !== "chromium";
   if (!landed && slow) await expect.poll(async () => (await ride.count()) === 0 || (await ride.locator(".ride-land.on").count()) > 0, { timeout: 3_000, message: "skipped to the stamp" }).toBe(true);
   else if (!landed) await expect(ride.locator(".ride-land"), "skipped to the stamp").toHaveClass(/\bon\b/, { timeout: 400 });
-  await p.page.locator(".stage .boardwrap").click({ position: { x: 40, y: 40 } });
+  await p.page.locator(".stage .boardwrap").click({ position: { x: 195, y: 330 } });
   await expect(ride, "skipped past it").toHaveCount(0, { timeout: slow ? 3_500 : 1_500 });
   expect(p.errors).toEqual([]);
 });
@@ -216,8 +216,8 @@ test("关掉第一视角，或手机设了减少动态：同样的节拍在静�
   const { p, roll } = await ourFirstThrow(browser, request, contextOptions, [3, 5]);
   await probe(p);
   const rest = await atRest(p);
-  await p.page.locator(".menu-btn").click();
-  await p.page.getByRole("checkbox", { name: /第一视角走棋/ }).uncheck();
+  await openMenu(p);
+  await p.page.getByRole("switch", { name: /第一视角走棋/ }).uncheck();
   await p.page.keyboard.press("Escape");
   const ride = p.page.locator(".stage .ride");
   await roll.click();
@@ -229,9 +229,9 @@ test("关掉第一视角，或手机设了减少动态：同样的节拍在静�
   expect(await read<number>(p, "lean"), "the board never leaned back further than it rests").toBeLessThanOrEqual(rest.lean + 0.01);
 
   // Reduced motion (the phone's setting), with first-person on again: still as it rests, the dice don't
-  // tumble.
-  await p.page.locator(".menu-btn").click();
-  await p.page.getByRole("checkbox", { name: /第一视角走棋/ }).check();
+  // tumble. (The question that came back is put away to get at the bar.)
+  await openMenu(p);
+  await p.page.getByRole("switch", { name: /第一视角走棋/ }).check();
   await p.page.keyboard.press("Escape");
   await p.page.emulateMedia({ reducedMotion: "reduce" });
   const again = await untilOurRoll(p);

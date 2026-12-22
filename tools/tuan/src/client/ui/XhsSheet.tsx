@@ -53,6 +53,8 @@ export const xhsWords = (): XhsWords => ({
       care: t("xhsTagsCare").split(" "),
       farm: t("xhsTagsFarm").split(" "),
       leader: t("xhsTagsLeader").split(" "),
+      play: t("xhsTagsPlay").split(" "),
+      salon: t("xhsTagsSalon").split(" "),
       other: t("xhsTagsOther").split(" "),
     },
   },

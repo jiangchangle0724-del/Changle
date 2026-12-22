@@ -1,0 +1,227 @@
+// 在线预约 (T80), kept: each shop's plan, and the bookings on its board (migrations/0070_bookings.sql;
+// the rules are src/engine/booking.ts). Two that stand never hold one place at the same time: a booking
+// goes in, or moves, only where nothing that stands is in its way, checked in the same statement that
+// writes it, so two people taking the last table at once get one table between them.
+import { bookingPlanIn, heldBy, type Booking, type BookingChange, type BookingPlan, type BookingSource, type BookingStatus, type Held, type Room } from "../engine/booking";
+
+type Row = Record<string, unknown>;
+const num = (v: unknown): number => (typeof v === "number" ? v : 0);
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+const numOrNull = (v: unknown): number | null => (typeof v === "number" ? v : null);
+
+const COLS = "code, shop_id, kind, what, price, whole, place, at, end_at, loose, people, name, phone, note, status, source, here_at, done_at, by_shop, rev, created_at, updated_at";
+const STANDING = "('new', 'confirmed', 'here')";
+
+const bookingOf = (r: Row): Booking => ({
+  code: text(r.code),
+  shopId: text(r.shop_id),
+  kind: text(r.kind),
+  what: text(r.what),
+  price: numOrNull(r.price),
+  whole: num(r.whole) === 1,
+  place: num(r.place),
+  at: num(r.at),
+  end: num(r.end_at),
+  loose: num(r.loose) === 1,
+  people: num(r.people),
+  name: text(r.name),
+  phone: text(r.phone),
+  note: text(r.note),
+  status: r.status as BookingStatus,
+  source: r.source as BookingSource,
+  hereAt: numOrNull(r.here_at),
+  doneAt: numOrNull(r.done_at),
+  byShop: num(r.by_shop) === 1,
+  rev: num(r.rev),
+  createdAt: num(r.created_at),
+  updatedAt: num(r.updated_at),
+});
+
+/** A shop's plan, on or off; null where it never made one. */
+export async function planOf(db: D1Database, shopId: string): Promise<BookingPlan | null> {
+  return bookingPlanIn((await db.prepare("SELECT booking FROM shops WHERE id = ?").bind(shopId).first<Row>())?.booking);
+}
+
+export async function savePlan(db: D1Database, shopId: string, plan: BookingPlan): Promise<void> {
+  await db.prepare("UPDATE shops SET booking = ? WHERE id = ?").bind(JSON.stringify(plan), shopId).run();
+}
+
+/** Every booking at a shop whose time touches this stretch, or that's in use now however long ago it began; `asking`: and those that wait for the shop's word and end after it. The soonest first. */
+export async function bookingsBetween(db: D1Database, shopId: string, from: number, until: number, asking = Infinity, limit = 1000): Promise<Booking[]> {
+  const { results } = await db
+    .prepare(`SELECT ${COLS} FROM bookings WHERE shop_id = ?1 AND ((at < ?3 AND end_at > ?2) OR status = 'here' OR (status = 'new' AND end_at > ?5)) ORDER BY at, place LIMIT ?4`)
+    .bind(shopId, from, until, limit, Number.isFinite(asking) ? asking : Number.MAX_SAFE_INTEGER)
+    .all<Row>();
+  return results.map(bookingOf);
+}
+
+/** What's taken at a shop in a stretch of time: places and hours, nobody's name. `but`: without this one. */
+export async function heldOf(db: D1Database, shopId: string, from: number, until: number, now: number, but = ""): Promise<Held[]> {
+  const { results } = await db
+    .prepare(`SELECT kind, place, at, end_at, status FROM bookings WHERE shop_id = ?1 AND code != ?4 AND ((status IN ${STANDING} AND at < ?3 AND end_at > ?2) OR status = 'here') ORDER BY at LIMIT 5000`)
+    .bind(shopId, from, until, but)
+    .all<Row>();
+  return results.map((r) => heldBy({ status: r.status as BookingStatus, kind: text(r.kind), place: num(r.place), at: num(r.at), end: num(r.end_at) }, now)).filter((one): one is Held => one !== null);
+}
+
+export async function bookingByCode(db: D1Database, code: string): Promise<Booking | null> {
+  const row = await db.prepare(`SELECT ${COLS} FROM bookings WHERE code = ?`).bind(code).first<Row>();
+  return row ? bookingOf(row) : null;
+}
+export async function bookingByKey(db: D1Database, shopId: string, key: string): Promise<Booking | null> {
+  const row = await db.prepare(`SELECT ${COLS} FROM bookings WHERE shop_id = ? AND client_key = ?`).bind(shopId, key).first<Row>();
+  return row ? bookingOf(row) : null;
+}
+
+/** How many of a number's bookings at a shop are still to come. */
+export async function toComeOf(db: D1Database, shopId: string, phoneKey: string, now: number): Promise<number> {
+  return num((await db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE shop_id = ? AND phone_key = ? AND status IN ('new', 'confirmed') AND end_at > ?").bind(shopId, phoneKey, now).first<Row>())?.n);
+}
+
+export interface NewRow {
+  code: string;
+  shopId: string;
+  key: string;
+  kind: string;
+  what: string;
+  price: number | null;
+  whole: boolean;
+  at: number;
+  end: number;
+  loose: boolean;
+  people: number;
+  name: string;
+  phone: string;
+  phoneKey: string;
+  note: string;
+  status: BookingStatus;
+  source: BookingSource;
+  hereAt: number | null;
+}
+
+/** Nothing that stands is on this place in this time (`gap` minutes kept clear on both sides); `kind` null: every kind shares the places. */
+const CLEAR = (code: string, shop: string, kind: string, place: string, at: string, end: string, gap: string) =>
+  `NOT EXISTS (SELECT 1 FROM bookings o WHERE o.shop_id = ${shop} AND (${kind} IS NULL OR o.kind = ${kind}) AND o.place = ${place} AND o.code != ${code} AND o.status IN ${STANDING} AND o.at < ${end} + ${gap} AND o.end_at + ${gap} > ${at})`;
+
+/** A booking put on the board, on the first of these places of its room still free until `until`; null when none is (or it was sent before: see bookingByKey). */
+export async function insertBooking(db: D1Database, row: NewRow, room: Room, places: readonly number[], gap: number, now: number, until = row.end): Promise<number | null> {
+  for (const place of places) {
+    try {
+      const done = await db
+        .prepare(
+          `INSERT INTO bookings (code, shop_id, client_key, kind, what, price, whole, place, at, end_at, loose, people, name, phone, phone_key, note, status, source, here_at, told_at, created_at, updated_at)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?21
+           WHERE ${CLEAR("?1", "?2", "?24", "?8", "?9", "?23", "?22")}`,
+        )
+        .bind(row.code, row.shopId, row.key, row.kind, row.what, row.price, row.whole ? 1 : 0, place, row.at, row.end, row.loose ? 1 : 0, row.people, row.name, row.phone, row.phoneKey, row.note, row.status, row.source, row.hereAt, row.source === "walkin" ? now : null, now, gap * 60_000, until, room.kind)
+        .run();
+      if (done.meta.changes > 0) return place;
+    } catch (e) {
+      // (the same key twice at once: the other one went in)
+      if (/UNIQUE/i.test(String(e))) return null;
+      throw e;
+    }
+  }
+  return null;
+}
+
+/** What a move changes, written if nobody moved it since it was read, and only where its place is free for its time. */
+export async function changeBooking(db: D1Database, one: Booking, change: BookingChange & { kind?: string; what?: string; price?: number | null; whole?: boolean; people?: number }, room: Room, now: number, gap = 0): Promise<boolean> {
+  const next = { ...one, ...change };
+  const stands = next.status === "new" || next.status === "confirmed" || next.status === "here";
+  const moved = stands && (next.place !== one.place || next.kind !== one.kind || next.at !== one.at || next.status !== one.status || (next.end !== one.end && next.status !== "here"));
+  // (in use: free this minute is enough; a table opened late isn't in the way of what came before it, and what's booked there later is the shop's to mind)
+  const from = next.status === "here" ? now : next.at;
+  const until = next.status === "here" ? now + 60_000 : Math.max(next.end, next.at + 60_000);
+  const done = await db
+    .prepare(
+      `UPDATE bookings SET status = ?3, place = ?4, at = ?5, end_at = ?6, loose = ?7, here_at = ?8, done_at = ?9, by_shop = ?10, kind = ?11, what = ?12, price = ?13, whole = ?14, people = ?15, told_at = CASE WHEN ?5 != at THEN NULL ELSE told_at END, rev = rev + 1, updated_at = ?16
+       WHERE code = ?1 AND rev = ?2 AND ${moved ? CLEAR("?1", "?20", "?21", "?4", "?17", "?18", "?19") : "(?17 + ?18 + ?19) IS NOT NULL AND ?20 IS NOT NULL AND (?21 IS NULL OR ?21 != '')"}`,
+    )
+    .bind(one.code, one.rev, next.status, next.place, next.at, next.end, next.loose ? 1 : 0, next.hereAt, next.doneAt, next.byShop ? 1 : 0, next.kind, next.what, next.price, next.whole ? 1 : 0, next.people, now, from, until, gap * 60_000, one.shopId, room.kind)
+    .run();
+  return done.meta.changes > 0;
+}
+
+/** The newest booking someone made on the site, still to come: the shop's page says so when it changes. */
+export async function newestOf(db: D1Database, shopId: string, now: number): Promise<Booking | null> {
+  const row = await db.prepare(`SELECT ${COLS} FROM bookings WHERE shop_id = ? AND at > ? AND source = 'online' AND status IN ('new', 'confirmed') ORDER BY created_at DESC LIMIT 1`).bind(shopId, now).first<Row>();
+  return row ? bookingOf(row) : null;
+}
+
+/** Bookings that stand, or stood, by the day's start each falls after: how many a day has, for the board's days. */
+export async function countsOf(db: D1Database, shopId: string, days: readonly { day: string; from: number; until: number }[]): Promise<Map<string, number>> {
+  if (!days.length) return new Map();
+  const { results } = await db
+    .prepare("SELECT at FROM bookings WHERE shop_id = ? AND at >= ? AND at < ? AND status IN ('new', 'confirmed', 'here', 'done') AND source != 'walkin' LIMIT 5000")
+    .bind(shopId, days[0].from, days[days.length - 1].until)
+    .all<Row>();
+  const out = new Map<string, number>();
+  for (const row of results) {
+    const at = num(row.at);
+    const day = days.find((one) => at >= one.from && at < one.until);
+    if (day) out.set(day.day, (out.get(day.day) ?? 0) + 1);
+  }
+  return out;
+}
+
+/** For the merchant's home: whether each of these shops takes bookings, how many are still to come today, and how many wait for its word. */
+export async function bookingSums(db: D1Database, slugs: readonly string[], now: number): Promise<Map<string, { plan: BookingPlan; shopId: string; demo: boolean; coming: number[]; fresh: number }>> {
+  const out = new Map<string, { plan: BookingPlan; shopId: string; demo: boolean; coming: number[]; fresh: number }>();
+  if (!slugs.length) return out;
+  const { results } = await db.prepare(`SELECT id, slug, booking, demo FROM shops WHERE booking != '' AND slug IN (${slugs.map(() => "?").join(", ")})`).bind(...slugs).all<Row>();
+  for (const row of results) {
+    const plan = bookingPlanIn(row.booking);
+    if (!plan) continue;
+    const rows = (await db.prepare("SELECT at, status FROM bookings WHERE shop_id = ? AND status IN ('new', 'confirmed') AND end_at > ? ORDER BY at LIMIT 500").bind(text(row.id), now).all<Row>()).results;
+    out.set(text(row.slug), { plan, shopId: text(row.id), demo: num(row.demo) === 1, coming: rows.map((one) => num(one.at)), fresh: rows.filter((one) => one.status === "new").length });
+  }
+  return out;
+}
+
+/** Home: every listed shop that takes bookings, with what's taken there now or within `soon` (nobody's name). */
+export async function takenAtShops(db: D1Database, now: number, soon: number): Promise<{ slug: string; shopId: string; demo: boolean; plan: BookingPlan; taken: Pick<Booking, "status" | "kind" | "place" | "at" | "end">[] }[]> {
+  const { results } = await db.prepare("SELECT id, slug, booking, demo FROM shops WHERE booking != '' AND status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60").all<Row>();
+  const shops = results.flatMap((row) => {
+    const plan = bookingPlanIn(row.booking);
+    return plan?.on ? [{ slug: text(row.slug), shopId: text(row.id), demo: num(row.demo) === 1, plan, taken: [] as Pick<Booking, "status" | "kind" | "place" | "at" | "end">[] }] : [];
+  });
+  // (only the ones that say how many are free are counted)
+  const says = shops.filter((one) => one.plan.live);
+  if (!says.length) return shops;
+  const rows = (
+    await db
+      .prepare(`SELECT shop_id, status, kind, place, at, end_at FROM bookings WHERE shop_id IN (${says.map((_, n) => `?${n + 4}`).join(", ")}) AND at > ?1 - ?3 AND at < ?1 + ?2 AND status IN ${STANDING} AND (end_at > ?1 OR status = 'here') LIMIT 2000`)
+      .bind(now, soon, 2 * 86_400_000, ...says.map((one) => one.shopId))
+      .all<Row>()
+  ).results;
+  for (const row of rows) says.find((one) => one.shopId === text(row.shop_id))?.taken.push({ status: row.status as BookingStatus, kind: text(row.kind), place: num(row.place), at: num(row.at), end: num(row.end_at) });
+  return shops;
+}
+
+/** 我的: this phone's bookings, by their codes (each checked against its last four by the caller). */
+export async function bookingsByCodes(db: D1Database, codes: readonly string[]): Promise<Booking[]> {
+  if (!codes.length) return [];
+  const { results } = await db.prepare(`SELECT ${COLS} FROM bookings WHERE code IN (${codes.map(() => "?").join(", ")})`).bind(...codes).all<Row>();
+  return results.map(bookingOf);
+}
+
+/** 预约提醒: those that start within `within`, booked at least `booked` before, standing, and not told yet; the soonest first. */
+export async function bookingsSoon(db: D1Database, now: number, within: number, booked: number, limit: number): Promise<(Booking & { shop: { slug: string; name: string; demo: boolean } })[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT ${COLS.split(", ").map((col) => `b.${col}`).join(", ")}, s.slug, s.name AS shop_name, s.demo FROM bookings b JOIN shops s ON s.id = b.shop_id
+       WHERE b.at > ?1 AND b.at <= ?1 + ?2 AND b.told_at IS NULL AND b.status IN ('new', 'confirmed') AND b.created_at <= b.at - ?3 ORDER BY b.at LIMIT ?4`,
+    )
+    .bind(now, within, booked, limit)
+    .all<Row>();
+  return results.map((r) => ({ ...bookingOf(r), shop: { slug: text(r.slug), name: text(r.shop_name), demo: num(r.demo) === 1 } }));
+}
+export async function markBookingsTold(db: D1Database, codes: readonly string[], now: number): Promise<void> {
+  if (codes.length) await db.prepare(`UPDATE bookings SET told_at = ? WHERE code IN (${codes.map(() => "?").join(", ")})`).bind(now, ...codes).run();
+}
+
+/** 示例店: what visitors booked there more than so long ago goes (as their orders do: demo.ts). */
+export async function clearDemoBookings(db: D1Database, before: number): Promise<void> {
+  await db.prepare("DELETE FROM bookings WHERE created_at < ? AND shop_id IN (SELECT id FROM shops WHERE demo = 1)").bind(before).run();
+}

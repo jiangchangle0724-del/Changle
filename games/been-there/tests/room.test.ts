@@ -2028,3 +2028,69 @@ test("世界大动荡: its card holds the table (the computer waits), its two ro
     assert.equal(t2.game.worldHold, undefined);
   }
 });
+
+test("the lobby: a phone's typed name is its team's too, while the team is its own and still called by the old one", () => {
+  const t = new Table();
+  const [a, b] = [phone(1), phone(2)];
+  t.join(a, "玩家1");
+  t.join(b, "玩家2");
+  t.send(a, { t: "team", op: "create" });
+  const team = () => t.room.st.teams[0];
+  assert.equal(team().name, "玩家1");
+  t.send(a, { t: "name", name: "阿福" });
+  assert.equal(team().name, "阿福", "the name typed after the team was made is the team's");
+  t.send(a, { t: "team", op: "rename", name: "环游队" });
+  t.send(a, { t: "name", name: "小福" });
+  assert.equal(team().name, "环游队", "a team with a name of its own keeps it");
+  t.send(a, { t: "team", op: "rename", name: "小福" });
+  t.send(b, { t: "team", op: "join", team: team().id });
+  t.send(a, { t: "name", name: "大福" });
+  assert.equal(team().name, "小福", "and so does a team of two");
+});
+
+test("the lobby: picking a traveler: a free one, a computer team's (they swap), another player's not, unless the host says so", () => {
+  const t = new Table();
+  const [a, b] = [phone(1), phone(2)];
+  t.join(a, "甲");
+  t.join(b, "乙");
+  t.send(a, { t: "team", op: "create" });
+  t.send(b, { t: "team", op: "create" });
+  t.send(a, { t: "bot", op: "add" });
+  const looks = () => t.room.st.teams.map((x) => x.color);
+  const [ca, cb, cc] = looks();
+  assert.equal(new Set([ca, cb, cc]).size, 3, "each its own to begin with");
+  const free = [0, 1, 2, 3, 4, 5].find((c) => !looks().includes(c))!;
+  t.send(b, { t: "team", op: "look", color: free });
+  assert.deepEqual(looks(), [ca, free, cc], "a free one");
+  t.send(b, { t: "team", op: "look", color: cc });
+  assert.deepEqual(looks(), [ca, cc, free], "the computer's: they swap");
+  t.send(b, { t: "team", op: "look", color: ca });
+  assert.deepEqual(looks(), [ca, cc, free], "another player's: no");
+  assert.equal(b.toasts.at(-1), "lookTaken", "and it's told why");
+  t.send(b, { t: "team", op: "look", color: 9 });
+  assert.deepEqual(looks(), [ca, cc, free], "no such traveler");
+  // the host gives them out
+  t.send(a, { t: "team", op: "look", color: ca, team: t.room.st.teams[1].id });
+  assert.deepEqual(looks(), [cc, ca, free]);
+  // (someone who isn't the host changes no team but their own)
+  t.send(b, { t: "team", op: "look", color: cc, team: t.room.st.teams[2].id });
+  assert.deepEqual(looks(), [cc, ca, free]);
+});
+
+test("the lobby: the host takes away a team nobody is on; never one with people on it, never a guest's doing", () => {
+  const t = new Table();
+  const [a, b] = [phone(1), phone(2)];
+  t.join(a, "甲");
+  t.join(b, "乙");
+  t.send(a, { t: "team", op: "create" });
+  t.send(b, { t: "team", op: "create" });
+  const theirs = t.room.st.teams[1].id;
+  t.send(a, { t: "team", op: "drop", team: theirs });
+  assert.equal(t.room.st.teams.length, 2, "someone is on it");
+  const empty = { ...t.room.st.teams[1], id: "empty-team", name: "空队", color: 5 };
+  t.room.st.teams.push(empty);
+  t.send(b, { t: "team", op: "drop", team: empty.id });
+  assert.equal(t.room.st.teams.length, 3, "a guest can't");
+  t.send(a, { t: "team", op: "drop", team: empty.id });
+  assert.deepEqual(t.room.st.teams.map((x) => x.id).includes(empty.id), false);
+});

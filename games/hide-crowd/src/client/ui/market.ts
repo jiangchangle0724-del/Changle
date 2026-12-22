@@ -1,8 +1,8 @@
-// The night market's own 3D, beside the Blender set (market-dressing.glb): the parking lot's asphalt
-// and its paint, the warm pools of light before the four stalls (the rules' marks: stand in one, still,
-// to taste that stall; it flashes when someone does), the glow round the bulbs and the lanterns, the
-// night's light, and the fireworks over the stalls in the crowd's moment. With reduced motion the
-// rockets don't fly and the light doesn't flicker: the bursts open where they are and fade.
+// The night market's own 3D, beside its set (tools/places/market.py): the parking lot's asphalt and its
+// paint, the warm pools of light before the four stalls (the rules' marks: stand in one, still, to taste
+// that stall; it flashes when someone does), and the fireworks over the stalls in the crowd's moment.
+// With reduced motion the rockets don't fly and the light doesn't flicker: the bursts open where they
+// are and fade.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ARENA, STALLS, STALL_REACH } from "../../engine";
@@ -23,24 +23,6 @@ export interface MarketPalette {
 
 const sceneX = (x: number) => (x - ARENA.width / 2) * SCENE_PER_WORLD;
 const sceneZ = (y: number) => (y - ARENA.height / 2) * SCENE_PER_WORLD;
-
-/** where the Blender set's bulbs and lanterns are (tools/blender/generate_arena_dressing.py), for their glow */
-function bulbSpots(): { bulbs: THREE.Vector3[]; lanterns: THREE.Vector3[] } {
-  const bulbs: THREE.Vector3[] = [];
-  for (const middle of STALLS) {
-    const x = sceneX(middle);
-    for (let count = 0; count < 7; count++) bulbs.push(new THREE.Vector3(x - 1.35 + count * 0.45, 2.27, -4.28));
-  }
-  const poles = [-8.9, -3.5, 0, 3.5, 8.9];
-  for (let span = 0; span < poles.length - 1; span++) {
-    for (let step = 1; step < 7; step++) {
-      const t = step / 7;
-      bulbs.push(new THREE.Vector3(poles[span] + (poles[span + 1] - poles[span]) * t, 4.75 - Math.sin(Math.PI * t) * 0.6, -6.85));
-    }
-  }
-  const lanterns = [-3.5, 0, 3.5].map((x) => new THREE.Vector3(x, 3.15, -4.75));
-  return { bulbs, lanterns };
-}
 
 /** a soft round pool, as an alpha map (grey: white in the middle, black at the rim) */
 function createPoolTexture(): THREE.DataTexture {
@@ -133,35 +115,20 @@ export interface Market {
   flash: (stall: number, feast: boolean, time: number) => void;
   /** the crowd's moment began (seen now): the rockets go up on their schedule */
   fireworks: (time: number) => void;
-  /** the set has arrived: its bulbs and lanterns glow */
-  showGlow: () => void;
+  /** the light a burst throws over the whole lot, while it lasts */
+  burstLight: (time: number, reduced: boolean) => { color: THREE.Color; amount: number } | null;
   /** `pointScale`: 1 / tan(half the camera's field of view), so the glows keep their size in the scene */
   update: (time: number, delta: number, reduced: boolean, pointScale: number) => void;
   dispose: () => void;
 }
 
-/**
- * The market's lights and marks, added to the scene. `ambient` is the scene's sky light: the night
- * tints it, and the bursts light it up in their colours for a moment.
- */
-export function addMarket(scene: THREE.Scene, palette: MarketPalette, ambient: THREE.HemisphereLight, key: THREE.DirectionalLight, fill: THREE.DirectionalLight): Market {
+/** The market's lights and marks, added to the scene. */
+export function addMarket(scene: THREE.Scene, palette: MarketPalette): Market {
   const owned: { dispose: () => void }[] = [];
   const keep = <T extends { dispose: () => void }>(value: T): T => {
     owned.push(value);
     return value;
   };
-  // the night: a dusk-blue sky light, a cool moon from the front, the stalls' warm light from behind
-  const dusk = new THREE.Color(palette.dusk).lerp(new THREE.Color(palette.ink), 0.62);
-  ambient.color.copy(dusk);
-  ambient.groundColor.set(palette.asphalt2);
-  ambient.intensity = 3.1;
-  const ambientBase = { color: dusk.clone(), intensity: ambient.intensity };
-  key.color.copy(new THREE.Color(palette.ink).lerp(new THREE.Color(palette.dusk), 0.12));
-  key.intensity = 3.0;
-  fill.color.set(palette.bulb);
-  fill.intensity = 2.4;
-  fill.position.set(0, 7, -13);
-
   // the pools of the stalls' light on the lot, spilling out from each counter (where the rules let you taste)
   const zoneWidth = STALL_REACH.halfWidth * 2 * SCENE_PER_WORLD;
   const zoneDepth = STALL_REACH.depth * SCENE_PER_WORLD;
@@ -201,23 +168,9 @@ export function addMarket(scene: THREE.Scene, palette: MarketPalette, ambient: T
   const frame = new THREE.Mesh(frameGeometry, keep(new THREE.MeshBasicMaterial({ color: palette.paint, transparent: true, opacity: 0.42, depthWrite: false })));
   scene.add(frame);
 
-  // the glow round the set's bulbs and lanterns (once the set is in)
   const dot = keep(createDotTexture());
-  const spots = bulbSpots();
   /** points sized in scene units (three.js sizes them as if the view were 90 degrees tall: `pointScale` fixes that) */
   const sized: { material: THREE.PointsMaterial; size: number }[] = [];
-  const glowFor = (points: THREE.Vector3[], size: number, color: string, opacity: number) => {
-    const geometry = keep(new THREE.BufferGeometry().setFromPoints(points));
-    const material = keep(new THREE.PointsMaterial({ color, map: dot, size, sizeAttenuation: true, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    sized.push({ material, size });
-    const glow = new THREE.Points(geometry, material);
-    glow.visible = false;
-    glow.frustumCulled = false;
-    scene.add(glow);
-    return glow;
-  };
-  const bulbGlow = glowFor(spots.bulbs, 0.5, palette.bulb, 0.7);
-  const lanternGlow = glowFor(spots.lanterns, 1.5, palette.stalls[0], 0.6);
 
   // the fireworks: rockets and their sparks, all one set of points
   const MAX = 1_400;
@@ -293,10 +246,6 @@ export function addMarket(scene: THREE.Scene, palette: MarketPalette, ambient: T
         queue.push({ at: time + shot.at, from: new THREE.Vector3(shot.x * 0.8, 1.0, -6.6), to: new THREE.Vector3(shot.x, shot.height, shot.z), color: sparkColors[shot.color % sparkColors.length] ?? bulb });
       }
     },
-    showGlow() {
-      bulbGlow.visible = true;
-      lanternGlow.visible = true;
-    },
     update(time, delta, reduced, pointScale) {
       reducedNow = reduced;
       const step = delta / 1000;
@@ -308,11 +257,6 @@ export function addMarket(scene: THREE.Scene, palette: MarketPalette, ambient: T
         pool.material.opacity = POOL + glow * 0.7;
         pool.material.color.copy(bulb).lerp(stallColors[index], Math.min(1, glow * 1.4));
       });
-      // the bulbs breathe a little
-      if (!reduced) {
-        (bulbGlow.material as THREE.PointsMaterial).opacity = 0.74 + Math.sin(time * 0.0023) * 0.06;
-        (lanternGlow.material as THREE.PointsMaterial).opacity = 0.52 + Math.sin(time * 0.0017 + 1) * 0.05;
-      }
       // launches that are due
       for (let index = queue.length - 1; index >= 0; index--) {
         if (time < queue[index].at) continue;
@@ -376,11 +320,11 @@ export function addMarket(scene: THREE.Scene, palette: MarketPalette, ambient: T
         sparkGeometry.attributes.position.needsUpdate = true;
         sparkGeometry.attributes.color.needsUpdate = true;
       }
+    },
+    burstLight(time, reduced) {
       // a burst lights the whole lot in its colour for a moment (not with reduced motion: no flicker)
-      const lightAge = time - lightAt;
-      const lit = !reduced && lightAge >= 0 && lightAge < 900 ? Math.exp(-lightAge / 260) : 0;
-      ambient.intensity = ambientBase.intensity + lit * 1.6;
-      ambient.color.copy(ambientBase.color).lerp(lightColor, lit * 0.55);
+      const age = time - lightAt;
+      return !reduced && age >= 0 && age < 900 ? { color: lightColor, amount: Math.exp(-age / 260) } : null;
     },
     dispose() {
       for (const value of owned) value.dispose();

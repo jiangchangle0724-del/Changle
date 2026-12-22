@@ -8,7 +8,8 @@ async function fits(page: Page) {
     const w = window.innerWidth;
     const h = window.innerHeight;
     return [...document.querySelectorAll<HTMLElement>(".tv-stage *")]
-      .filter((el) => el.offsetParent !== null && !el.closest(".tv-over") && el.getBoundingClientRect().width > 0)
+      // (a how-to-play film is a long strip behind its window: the window counts)
+      .filter((el) => el.offsetParent !== null && !el.closest(".tv-over") && !el.matches(".film *") && el.getBoundingClientRect().width > 0)
       .map((el) => ({ el, r: el.getBoundingClientRect() }))
       .filter(({ r }) => r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1)
       .map(({ el, r }) => `${el.className} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.right)},${Math.round(r.bottom)}`);
