@@ -78,6 +78,15 @@ test('counting people needs no names, and seats speak the language on now', asyn
   await expect.poll(() => names(page)).toEqual(['Seat 1', 'Seat 2', 'Seat 3', 'Seat 4', 'Seat 5']);
 });
 
+test('whoever stands on the home page is who sits down in the game', async ({ page }) => {
+  await open(page, 'zh', []);
+  const hats = await page.locator('.crew-one img[src*="/hat-"]').evaluateAll((all) => all.map((i) => /hat-(\w+)/.exec((i as HTMLImageElement).src)![1]));
+  expect(new Set(hats).size).toBe(4);
+  await page.locator('.pick-start').click();
+  await expect(page.locator('.game-screen')).toBeVisible();
+  expect((await kept(page)).map((p) => p.h)).toEqual(hats);
+});
+
 test.describe('who is here', () => {
   test.use({ reducedMotion: 'no-preference' });
   test('names, hats and places, round a small table', async ({ page, context }) => {

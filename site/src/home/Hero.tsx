@@ -84,6 +84,8 @@ export function Hero({
     haptic(12);
     // its dish goes along to the game's own stage (GameToy.tsx)
     takeOff(document.querySelector(".susan-dish[data-front] .susan-toy"));
+    // (whoever stands here now is who sits down)
+    if (!players.length) setCount(count, guess);
     onStart(g.id, count);
   };
   const range = g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`;
