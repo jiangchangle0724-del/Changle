@@ -419,7 +419,7 @@ export function Ride({
   const group = land ? GROUPS.find((g) => g.id === land.group) : null;
   const still = reducedMotion();
   const phone = mode !== "tv";
-  const dbl = plan.rolled ? doublesKind({ doubles: plan.doubles, steps: plan.thrown, jail: plan.fromJail }) : null;
+  const dbl = plan.rolled ? doublesKind({ doubles: plan.doubles, jail: plan.fromJail, third: plan.third }) : null;
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -972,7 +972,10 @@ export function Ride({
       )}
       {plan.rolled && (
         <div class={`ride-dice${still ? " still" : ""}`}>
-          <p class="dice-sum num">{plan.thrown}</p>
+          <p class="dice-sum num">
+            {plan.thrown}
+            {plan.banned && <small>{t("banShort")}</small>}
+          </p>
           <Dice dice={plan.dice} seed={plan.key} size={mode === "tv" ? 64 : 40} />
         </div>
       )}

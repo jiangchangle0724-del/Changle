@@ -430,6 +430,32 @@ html:has(.game) {
   color: var(--gold);
   font-weight: 800;
 }
+/* (what the chips open: a card each) */
+.p-now {
+  display: grid;
+  gap: 14px;
+}
+/* (a city's rule that's on: what it does, in the gold of something to mind) */
+.inforce-chip.rule {
+  color: var(--gold);
+}
+.rule-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rule-icon .ri-pips {
+  stroke-width: 2.6;
+}
+.rule-icon .ri-no {
+  stroke: var(--gel);
+  stroke-width: 2.4;
+}
 .game .now-playing {
   grid-template-columns: 28px minmax(0, 1fr);
   max-width: 320px;

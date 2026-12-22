@@ -24,6 +24,7 @@ import { Police, doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
 import { DealCall } from "./Deal";
 import { NewsBanner } from "./News";
+import { RulesNow } from "./RulesOn";
 import { ArrivalHello, ArrivalLocal, ArrivalSay, LocalSong, NowPlaying } from "./Local";
 import { ArrivalFrame } from "./Photo";
 import { moveInPlay, planMove, rideEnd, rideMode, rideReady, rideUrgent, useRide, type RidePlan } from "./ridePlan";
@@ -263,6 +264,7 @@ export function Game({ v }: { v: RoomView }) {
       {panel === "now" && (
         <Sheet title={t("nowTitle")} onClose={() => setPanel(null)} half>
           <div class="p-now">
+            <RulesNow v={v} />
             <WorldBanner v={v} />
             <NewsBanner v={v} />
           </div>

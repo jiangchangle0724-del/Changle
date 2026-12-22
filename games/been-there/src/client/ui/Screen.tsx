@@ -27,6 +27,7 @@ import { doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
 import { DealCall } from "./Deal";
 import { NewsBanner } from "./News";
+import { TvOn } from "./RulesOn";
 import { LocalSong, TvNowPlaying } from "./Local";
 import { rowsOf } from "./Ride";
 import { moveInPlay, rideEnd, rideLand, rideReady, useTableMove, type RidePlan } from "./ridePlan";
@@ -168,6 +169,8 @@ function TvGame({ v }: { v: RoomView }) {
   // The arrival card comes up when the token lands.
   const landAt = move ? rideLand(move) : 0;
   useRerenderAt(landAt);
+  // (a city's card or a question is up in the column: the rest of it says less)
+  const brief = !!g.trivia || !!arrivedAt(v, landAt);
   const dance = useDanceClock(v);
   const idle = useIdleWarn(v);
   // With the 3D board in its room a drawn card comes off the real deck on the table and is held up for
@@ -219,10 +222,11 @@ function TvGame({ v }: { v: RoomView }) {
             big as there's room for. Under it the last things that happened. */}
         <FitColumn class="tv-now">
           <TriviaCard v={v} big />
-          <Departures v={v} move={move} brief={!!g.trivia || !!arrivedAt(v, landAt)} />
+          <Departures v={v} move={move} brief={brief} />
+          <TvOn v={v} brief={brief} />
           <Arrival v={v} after={landAt} />
-          <WorldBanner v={v} big />
-          <NewsBanner v={v} big />
+          {!brief && <WorldBanner v={v} big />}
+          {!brief && <NewsBanner v={v} big />}
         </FitColumn>
         <div class="tv-table">
           <TvNowPlaying v={v} />

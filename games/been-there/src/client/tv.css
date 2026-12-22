@@ -890,6 +890,46 @@ html.on-tv {
   color: var(--moon);
   font: 600 1rem/1.4 var(--font);
 }
+/* What's on (ui/RulesOn.tsx): a line, what it does and until whose turn; several, a row of them. */
+.tv-on {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tv-on li {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.7rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 1.4rem;
+  background: var(--glass-tv);
+  color: var(--gold);
+  font: 700 1.25rem/1.4 var(--font);
+}
+.tv-on.many li {
+  flex: none;
+  gap: 0.5rem;
+  padding: 0.35rem 0.9rem;
+  font-size: 1.1rem;
+}
+.tv-on span {
+  color: var(--moon);
+  font-weight: 500;
+  font-size: 1rem;
+}
+.tv-on svg {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+}
+.tv-on .world-icon {
+  --world-ink: currentColor;
+}
 /* What's in force: the news, a world event. */
 .tv-side .news,
 .tv-side .world-banner {
@@ -963,6 +1003,18 @@ html.on-tv {
 }
 .tv-side .now-playing.big {
   border-radius: 1.5rem;
+}
+.tv-side .now-playing.big :is(.np-meta, .np-on) {
+  font-size: 1rem;
+}
+.tv-side .now-playing.big .np-song {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* (nothing's playing: how to turn it on is enough to say) */
+.tv-side .now-playing.big[data-state="muted"] :is(.np-where, .np-link) {
+  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .screen .center-disc,
