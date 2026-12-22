@@ -13,12 +13,14 @@ import { Button } from "../../ui/Button";
 import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { deckArt, noteArt, padOf, POSTIT_ART, warm } from "./art";
 import { BUZZ, buzz, paper, tick } from "./feel";
+import { useFilm } from "./film";
 import { Haul, type Answer } from "./Haul";
 import { NoteSays, Who } from "./notes";
 import type { Face } from "./paper/faces";
 import { markerReady } from "./paper/marker";
 import { Podium } from "./Podium";
 import { PosterSheet } from "./PosterSheet";
+import { FilmCard, FilmSwitch, Replay } from "./Replay";
 import { Shelf } from "./Shelf";
 import { HeadsStage, type StageHandle } from "./HeadsStage";
 import { markSeen, pileOf } from "./words";
@@ -97,6 +99,9 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const onPad = useRef<T | null>(null);
   onPad.current = word;
   const sensors = useSensorStatus();
+  const film = useFilm();
+  /** whose film is being watched */
+  const [watch, setWatch] = useState<string | null>(null);
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   const i = "i" in phase ? phase.i : 0;
@@ -129,6 +134,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     stock(next);
     markSeen(next);
     setWord(next);
+    film.word(next);
   };
 
   const pickDeck = (id: string) => {
@@ -144,6 +150,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const begin = async () => {
     tick();
     if (sensors === "off") await enableSensors();
+    film.arm();
     const kept = resume.current?.i === i ? resume.current : null;
     resume.current = kept;
     if (kept?.word) setWord(kept.word);
@@ -173,6 +180,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       const time = (resume.current?.left ?? seconds) * 1000;
       resume.current = null;
       ends.current = performance.now() + time;
+      film.roll({ id: people[phase.i].id, who: people[phase.i].name, total: time, turn: stage.current?.turn() ?? 0, word: onPad.current });
       setPhase({ k: "play", i: phase.i });
       sfx.gong("small", 0.8);
       buzz(BUZZ.go);
@@ -207,22 +215,29 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     // the word it ended on is on the wall too, not counted: the table may say it was got in time
     const last = onPad.current;
     if (last) setTurns((t) => ({ ...t, [people[i].id]: [...(t[people[i].id] ?? []), { word: last, ok: false }] }));
+    film.timeUp();
     setPaused(false);
     setPhase({ k: "time", i });
   };
   useEffect(() => {
     if (phase.k !== "time") return;
-    const id = window.setTimeout(() => setPhase({ k: "done", i: phase.i }), TIME_MS);
+    const id = window.setTimeout(() => {
+      void film.cut();
+      setPhase({ k: "done", i: phase.i });
+    }, TIME_MS);
     return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
   const pause = () => {
     if (!playing || paused) return;
     leftMs.current = ends.current - performance.now();
+    film.pause();
     setPaused(true);
   };
   const goOn = () => {
     ends.current = performance.now() + Math.max(1000, leftMs.current);
+    film.resume();
     setPaused(false);
   };
   // a call comes in, or the phone is put away: the turn waits
@@ -241,6 +256,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     answered.current = now;
     const id = people[i].id;
     setTurns((t) => ({ ...t, [id]: [...(t[id] ?? []), { word, ok }] }));
+    film.answer(ok);
     stage.current?.tear(ok ? "down" : "up", ok ? "ok" : undefined);
     if (ok) {
       paper.got(run + 1);
@@ -258,6 +274,8 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const scored = useRef(false);
   const [poster, setPoster] = useState(false);
   const [counted, setCounted] = useState(false);
+  /** the films of the round, whoever got the most first */
+  const filmed = people.slice().sort((a, b) => scoreOf(b.id) - scoreOf(a.id)).flatMap((p) => film.films[p.id] ?? []);
   const standings = people.map((p, n) => ({ id: p.id, name: p.name, color: n % 15, score: scoreOf(p.id) }));
   const shown = () => {
     if (scored.current) return;
@@ -274,6 +292,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     scored.current = false;
     setCounted(false);
     setTurns({});
+    film.drop();
     resume.current = null;
     track("again", "postit", "one");
     setPhase({ k: "ready", i: 0 });
@@ -282,6 +301,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     scored.current = false;
     setCounted(false);
     setTurns({});
+    film.drop();
     resume.current = null;
     setPhase({ k: "setup" });
   };
@@ -383,6 +403,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
                   ? "手机拿来放额头上，屏幕朝外。别偷看。"
                   : "Take the phone, put it on your forehead, screen out. No peeking."}
             </p>
+            <FilmSwitch film={film} zh={zh} />
           </div>
         )}
 
@@ -402,12 +423,16 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             total={seconds}
             feels={feels}
             paused={paused}
+            filming={film.state === "on"}
             onRaised={raised}
             onAnswer={answer}
             onPause={pause}
             onResume={goOn}
             onEnd={finishTurn}
-            onLeave={() => setPhase({ k: "ready", i })}
+            onLeave={() => {
+              film.cancel();
+              setPhase({ k: "ready", i });
+            }}
           />
         )}
 
@@ -419,6 +444,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             paper={color}
             zh={zh}
             onFlip={(n) => setTurns((t) => ({ ...t, [cur.id]: (t[cur.id] ?? []).map((x, m) => (m === n ? { ...x, ok: !x.ok } : x)) }))}
+            film={film.films[cur.id] ? <FilmCard film={film.films[cur.id]} zh={zh} onOpen={() => setWatch(cur.id)} /> : film.cutting === cur.id ? <span className="pi-film is-coming" aria-hidden="true" /> : undefined}
           />
         )}
 
@@ -426,6 +452,13 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           <>
             <h2 className="pl-board-title">{zh ? "看谁头上最高" : "Tallest pile wins"}</h2>
             <Podium rows={standings} paper={color} zh={zh} onDone={shown} />
+            {filmed.length > 0 && (
+              <div className="pi-films">
+                {filmed.map((f) => (
+                  <FilmCard key={f.id} film={f} zh={zh} says={players.length ? f.who : undefined} more={zh ? `回放，猜对 ${scoreOf(f.id)} 个` : `Replay, ${scoreOf(f.id)} right`} onOpen={() => setWatch(f.id)} />
+                ))}
+              </div>
+            )}
             {/* (its place is kept while the piles grow, so nothing moves when it turns up) */}
             <div className={`pi-share ${counted ? "is-in" : ""}`}>
               <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => setPoster(true)}>
@@ -440,6 +473,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </>
         )}
       </div>
+      {watch && film.films[watch] && <Replay films={phase.k === "final" ? filmed : [film.films[watch]]} first={watch} paper={color} zh={zh} you={!players.length} onClose={() => setWatch(null)} onDrop={film.drop} />}
     </GameShell>
   );
 }
