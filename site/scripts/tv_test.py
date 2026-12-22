@@ -9,7 +9,7 @@ import json, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
-from party_test import until, ok, fails, phone, room, view, me, clear_stamps, errors  # noqa: E402
+from party_test import until, ok, fails, phone, room, view, me, clear_stamps, errors, tap_answer  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
 LANG = next((a for a in sys.argv[1:] if a in ("zh", "en")), "zh")
@@ -77,11 +77,11 @@ def press(g, loc, tries=6):
 def write_all(phones, answers, start=0):
     n = start
     for g in phones:
-        while g.locator(".pl-write form textarea").count():
+        while any(not x["done"] for x in (view(g) or {}).get("mine", [])):
             clear_stamps([g], wait=False)
-            g.locator(".pl-write form textarea").first.fill(answers[n % len(answers)])
-            press(g, g.locator(".pl-write form button[type=submit]").first)
-            g.wait_for_timeout(150)
+            g.locator(".pn-chat textarea").fill(answers[n % len(answers)])
+            press(g, g.locator(".pn-send"))
+            g.wait_for_timeout(350)
             n += 1
     return n
 
@@ -92,10 +92,10 @@ def vote_all(phones, picks=1):
         m = (view(g) or {}).get("match") or {}
         if not m.get("canVote"):
             continue
-        buttons = g.locator(".pc-vote:not([disabled])")
-        for i in range(min(picks, buttons.count())):
-            press(g, buttons.nth(i))
-            g.wait_for_timeout(120)
+        slots = [int(b.get_attribute("data-slot")) for b in g.locator("button.pn-band, button.pn-row").all()]
+        for slot in slots[:picks]:
+            tap_answer(g, slot)
+            g.wait_for_timeout(160)
 
 
 def main():
@@ -152,7 +152,7 @@ def main():
         shot(tv, "03-write-title")
         tv.wait_for_timeout(2600)
         shot(tv, "04-write-board")
-        ok(host.locator(".pc-chip").count() == 1, "with a TV in the room, the phone is a controller")
+        ok(host.locator(".pn-stage").count() == 0 and host.locator(".pn-chat").count() == 1, "with a TV in the room, the phone is a controller")
         shot(host, "04-phone-write")
 
         answers = ["我的手机先睡了", "Wi-Fi 叫 别偷了", "外星人要求退货", "冰箱在开会", "猫已读不回", "老板也想辞职", "月亮是个灯泡", "恐龙只想减肥"] if LANG == "zh" else [
@@ -170,31 +170,32 @@ def main():
         mine = next((g for g in phones if ((view(g) or {}).get("match") or {}).get("mine") is not None), None)
         if mine:
             shot(mine, "07-phone-present-mine")
-        ok(until(lambda: phase(tv) == "vote", 9000), "the vote opens")
+        ok(until(lambda: phase(tv) == "vote", 25000), "the vote opens")
         tv.wait_for_timeout(600)
         voters = [g for g in phones if view(g)["match"]["canVote"]]
         ok(len(voters) == 2, f"two phones can vote on a head-to-head with four players ({len(voters)})")
         shot(voters[0], "08-phone-vote")
-        voters[0].locator(".pc-vote").first.click()
+        tap_answer(voters[0], 0)
         tv.wait_for_timeout(500)
         shot(tv, "08-vote-one-in")
-        voters[1].locator(".pc-vote").first.click()
+        tap_answer(voters[1], 0)
         ok(until(lambda: phase(tv) == "result"), "everyone voted: the result")
-        ok(voters[1].locator(".pc-drum").count() == 1, "the phone does not spoil the reveal")
+        voters[1].wait_for_timeout(300)
+        ok("大屏幕" in voters[1].locator(".pn-pad-line").inner_text() if LANG == "zh" else "Look up" in voters[1].locator(".pn-pad-line").inner_text(), "the phone does not spoil the reveal")
         tv.wait_for_timeout(2200)
         shot(tv, "09-result-votes")
         tv.wait_for_timeout(2600)
         shot(tv, "10-result-points")
         author = next(g for g in phones if view(g)["match"]["mine"] is not None)
         shot(author, "10-phone-result-mine")
-        ok(author.locator(".pc-big").count() >= 1 and author.locator(".pc-drum").count() == 0, "after the TV's reveal, the writer's phone says how it went")
+        ok(until(lambda: author.locator(".pn-pad-points").count() == 1, 4000), "after the TV's reveal, the writer's phone says how it went")
         tv.wait_for_timeout(500)
         shot(tv, "11-result-sweep")
 
         if not QUICK:
             # the TV reloads in the middle of the game and comes straight back
             tv.reload(wait_until="networkidle")
-            ok(until(lambda: tv.locator(".sh-stage.is-tv").count() == 1, 8000), "the TV reloads straight back into the show")
+            ok(until(lambda: tv.locator(".pn-stage.is-tv").count() == 1, 8000), "the TV reloads straight back into the show")
             tv.mouse.click(800, 450)
 
             # the rest of round one, quickly
@@ -204,7 +205,7 @@ def main():
                     # (a person reads the answers first: the host's buttons take a second press in the
                     # same moment as a double tap, and a stamp from the last matchup may land meanwhile)
                     host.wait_for_timeout(700)
-                    press(host, host.get_by_role("button", name="开始投票" if LANG == "zh" else "Open the vote"))
+                    press(host, host.get_by_role("button", name="直接投票" if LANG == "zh" else "Skip to the vote"))
                     until(lambda: phase(tv) == "vote", 3000)
                 elif ph == "vote":
                     vote_all(phones)
@@ -228,10 +229,10 @@ def main():
             ok(until(lambda: view(tv)["round"] == 2 and phase(tv) == "write", 4000), "round two")
             # someone is halfway through an answer when the TV reloads: the draft stays
             clear_stamps([phones[1]], wait=False)
-            phones[1].locator(".pl-write form textarea").first.fill("写到一半")
+            phones[1].locator(".pn-chat textarea").fill("写到一半")
             tv.reload(wait_until="networkidle")
             tv.wait_for_timeout(2500)
-            ok(phones[1].locator(".pl-write form textarea").first.input_value() == "写到一半", "a TV reload doesn't wipe an answer being typed")
+            ok(phones[1].locator(".pn-chat textarea").input_value() == "写到一半", "a TV reload doesn't wipe an answer being typed")
             n = write_all(phones, answers, n)
             while phase(tv) != "scores":
                 ph = phase(tv)
@@ -239,7 +240,7 @@ def main():
                     # (a person reads the answers first: the host's buttons take a second press in the
                     # same moment as a double tap, and a stamp from the last matchup may land meanwhile)
                     host.wait_for_timeout(700)
-                    press(host, host.get_by_role("button", name="开始投票" if LANG == "zh" else "Open the vote"))
+                    press(host, host.get_by_role("button", name="直接投票" if LANG == "zh" else "Skip to the vote"))
                     until(lambda: phase(tv) == "vote", 3000)
                 elif ph == "vote":
                     vote_all(phones)
@@ -260,7 +261,7 @@ def main():
             ok(until(lambda: phase(tv) == "present", 6000), "the final's answers go up")
             tv.wait_for_timeout(5600)
             shot(tv, "15-final-present")
-            ok(until(lambda: phase(tv) == "vote", 6000), "the final vote opens")
+            ok(until(lambda: phase(tv) == "vote", 40000), "the final vote opens")
             tv.wait_for_timeout(400)
             shot(phones[1], "16-phone-final-vote")
             vote_all(phones, picks=3)
@@ -270,8 +271,8 @@ def main():
             tv.wait_for_timeout(2600)
             shot(tv, "18-final-sorted")
             clear_stamps(phones, wait=False)
-            host.get_by_role("button", name="看最终名次" if LANG == "zh" else "See who won").click()
-            ok(until(lambda: phase(tv) == "end", 4000), "the end: the podium")
+            host.get_by_role("button", name="颁奖" if LANG == "zh" else "The prizes").click()
+            ok(until(lambda: phase(tv) == "end", 4000), "the end: the prizes")
             tv.wait_for_timeout(3200)
             shot(tv, "19-podium")
             clear_stamps(phones)
@@ -280,8 +281,8 @@ def main():
             # the TV goes away: every phone takes the show over
             tv.context.close()
             ok(until(lambda: room(host)["screens"] == 0, 6000), "the phones notice the big screen left")
-            ok(host.locator(".sh-stage.is-phone").count() == 0, "a TV that just dropped gets a few seconds' grace")
-            ok(until(lambda: host.locator(".sh-stage.is-phone").count() == 1, 9000), "without the TV, the phones play the show again")
+            ok(host.locator(".pn-stage.is-phone").count() == 0, "a TV that just dropped gets a few seconds' grace")
+            ok(until(lambda: host.locator(".pn-stage.is-phone").count() == 1, 9000), "without the TV, the phones play the show again")
             shot(host, "20-phone-show-after-tv")
             errors(phones)
         else:

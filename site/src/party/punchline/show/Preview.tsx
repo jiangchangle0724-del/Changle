@@ -124,6 +124,29 @@ function view(scene: string, phaseAt: number): PunchView {
   }
 }
 
+const LONG = [
+  "这是一个特别特别长的答案，因为有人就是不听劝，非要把八十个字全部写满才肯交给下一个人，写到最后连他自己都忘了题目是什么，真的很长",
+  "Honestly I would rather walk home in the rain than explain this to my landlord",
+  "哈",
+  "Supercalifragilisticexpialidocious-donaudampfschifffahrtsgesellschaft",
+  "🦆🦆🦆 鸭子，全是鸭子！！！",
+  "No",
+  "一句话说不清楚，两句话又太多，所以我决定用三句话，来回答这个其实根本没有人在乎答案的问题",
+  "It's not a phase, Mom, it's a well-diversified portfolio of poor decisions",
+];
+/** The worst a table can do: the longest answers, names that don't fit, everyone writing. */
+function worst(v: PunchView): PunchView {
+  const text = (i: number) => LONG[i % LONG.length];
+  const prompt = { zh: "半夜两点，亚历山德拉·冯·洪堡最想删掉的一段记忆，以及她为什么每次都偏偏在这个时候想起来", en: "At 2 a.m., the memory Alexandra von Humboldt would pay to delete, and why it only ever comes back right now" };
+  const m = v.match && {
+    ...v.match,
+    prompt,
+    answers: (v.match.final ? IDS : IDS.slice(0, 2)).map((id, i) => ({ ...(v.match!.answers[i] ?? v.match!.answers[0]), text: text(v.match!.final ? i : i + 6), ...(v.match!.answers[0].by ? { by: id } : {}) })),
+  };
+  return { ...v, players: IDS, audience: [], writing: IDS.slice(3), match: m, scores: Object.fromEntries(IDS.map((id, i) => [id, 12_850 - i * 1500])), before: Object.fromEntries(IDS.map((id, i) => [id, i * 900])), winners: IDS.slice(0, 3), last: ["p7"], best: v.best && [{ ...v.best[0], prompt, text: text(0) }], titles: v.titles && { p0: "king", p1: "sweep", p2: "crickets", p3: "novel", p4: "stock", p5: "support", p6: "steady", p7: "brief" } };
+}
+const HUGE = ["亚历山德拉·冯·洪堡", "Bartholomew J.", "小", "WWWWWWWWWWWW", "李", "🦄🦄🦄🦄", "Maximiliane", "阿不都热合曼·买买提"];
+
 export function ShowPreview() {
   const { lang } = useStore();
   const params = new URLSearchParams(window.location.search);
@@ -134,7 +157,9 @@ export function ShowPreview() {
   const [phaseAt] = useState(() => Date.now() - t * 1000);
   const hold = params.has("hold");
   const now = useCallback(() => (hold ? phaseAt + t * 1000 : Date.now()), [hold, phaseAt, t]);
-  const v = useMemo(() => view(scene, phaseAt), [scene, phaseAt]);
+  const bad = params.has("worst");
+  const v = useMemo(() => (bad ? worst(view(scene, phaseAt)) : view(scene, phaseAt)), [scene, phaseAt, bad]);
+  const [counts, setCounts] = useState<number[]>(() => v.match?.answers.map(() => 0) ?? []);
   const [k, setK] = useState(1);
   useEffect(() => {
     if (mode !== "tv") return;
@@ -145,10 +170,10 @@ export function ShowPreview() {
   }, [mode]);
   const who = (pid: string) => {
     const i = IDS.indexOf(pid);
-    const name = NAMES[i] ?? "?";
+    const name = (bad ? HUGE : NAMES)[i] ?? "?";
     return { name, face: (size: number) => <Avatar name={name} ac={i * 3} size={size} />, color: AV_COLORS[(i * 3) % AV_COLORS.length] };
   };
-  const stage = <Stage v={v} who={who} now={now} mode={mode} sound={false} lang={lang} me="p0" onVote={() => {}} />;
+  const stage = <Stage v={v} who={who} now={now} mode={mode} sound={false} lang={lang} me={params.has("hands") ? null : "p0"} onVote={() => {}} tally={params.has("hands") && v.match ? { counts, of: v.match.final ? 5 : 4, set: setCounts } : undefined} />;
   if (mode === "phone") return <div className="screen">{stage}</div>;
   return (
     <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", background: "#07040a", overflow: "hidden" }}>

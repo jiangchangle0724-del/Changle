@@ -25,7 +25,7 @@ import { pickCard, poolOf, readKept, writeKept, type Choices } from "./piles";
 import { Go } from "./ShellActions";
 import { pic } from "./show/pieces";
 import { Stage, type Who } from "./show/Stage";
-import { canSpeak, hush, unlockSpeech } from "./show/voice";
+import { canSpeak, unlockSpeech } from "./show/voice";
 import "../../styles/party.css";
 
 /** One matchup on this phone: who wrote it, what they wrote, and how the hands went. */
@@ -129,10 +129,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   useWakeLock(playing);
   // the show has its own music: keep the lounge loop off for the whole game, not just while the stage is up
   useEffect(() => (playing && sound ? holdBackground() : undefined), [playing, sound]);
-  useEffect(() => {
-    unlockSpeech();
-    return hush;
-  }, []);
+  useEffect(() => unlockSpeech(), []);
   const name = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p.name])), [players]);
   const colorOf = useCallback((pid: string) => personColor(Math.max(0, players.findIndex((p) => p.id === pid))), [players]);
 
@@ -380,6 +377,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       ...base,
       phase: phase.step,
       phaseAt: phase.at,
+      endsAt: phase.step === "present" ? phase.at + presentBeats(m.prompt, m.order.map((i) => m.answers[i]), final).end : 0,
       match: {
         k: phase.m,
         n: phase.m + 1,

@@ -53,7 +53,7 @@ export type Box = { w: number; h: number; top: number; bottom: number; ready: bo
 
 /** What lies over the stage on a phone: the top bar and the strips under it, and the buttons at the bottom. */
 const ABOVE = ".ui-game-header, .topbar, .watch-strip, .sound-nudge";
-const BELOW = ".game-foot, .react-dock, .pn-foot";
+const BELOW = ".game-foot, .react-dock, .pn-foot, .pn-edit, .pn-watching";
 
 /**
  * Measure the stage. On a phone it fills the whole screen behind the game's bars, so what has to be
@@ -84,10 +84,15 @@ export function useBox(root: RefObject<HTMLElement | null>, bars: boolean, deps:
     if (typeof ResizeObserver === "undefined") return;
     const seen = new ResizeObserver(measure);
     seen.observe(el);
-    screen?.querySelectorAll(`${ABOVE}, ${BELOW}`).forEach((bar) => seen.observe(bar));
+    const watch = () => screen?.querySelectorAll(`${ABOVE}, ${BELOW}`).forEach((bar) => seen.observe(bar));
+    watch();
+    // (a bar that comes or goes: the host's button, a strip under the title)
+    const kids = typeof MutationObserver === "undefined" || !screen ? null : new MutationObserver(() => (watch(), measure()));
+    if (screen) for (const from of [screen, el.parentElement]) if (from) kids?.observe(from, { childList: true });
     window.addEventListener("resize", measure);
     return () => {
       seen.disconnect();
+      kids?.disconnect();
       window.removeEventListener("resize", measure);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

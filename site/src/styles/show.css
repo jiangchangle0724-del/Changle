@@ -79,7 +79,9 @@
   gap: 2px;
   width: max-content;
   max-width: calc(100cqw - 28px);
-  padding: 9px 18px 10px;
+  /* (a tap on it is a tap on the answer behind it) */
+  pointer-events: none;
+  padding: 9px 18px 13px;
   border-radius: 22px;
   background: var(--moon);
   color: var(--pn-ink);
@@ -104,20 +106,25 @@
   line-height: 1.18;
   text-wrap: balance;
 }
+.pn-ask-under {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  font-size: var(--text-xs);
+  line-height: 1.25;
+}
+.pn-ask-under > b {
+  flex: none;
+  font-weight: 900;
+}
 .pn-ask-other {
   overflow: hidden;
-  max-width: 100%;
+  min-width: 0;
   color: color-mix(in oklab, var(--pn-ink) 66%, var(--moon));
-  font-size: var(--text-xs);
   font-weight: 600;
-  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.pn-kicker {
-  font-size: var(--text-xs);
-  font-weight: 800;
-  color: color-mix(in oklab, var(--pn-ink) 66%, var(--moon));
 }
 .is-tv .pn-bubble {
   max-width: 1160px;
@@ -130,11 +137,9 @@
   width: 44px;
   height: 40px;
 }
-.is-tv .pn-ask-other {
+.is-tv .pn-ask-under {
+  gap: 18px;
   font-size: 24px;
-}
-.is-tv .pn-kicker {
-  font-size: 22px;
 }
 
 /* ---------- two answers ---------- */
@@ -195,6 +200,10 @@
 button.pn-band {
   cursor: pointer;
 }
+/* (the shared phone: a finger pulls the line, and the browser keeps out of it) */
+button.pn-band.is-pull {
+  touch-action: none;
+}
 button.pn-band:active::after {
   opacity: 0.12;
 }
@@ -220,7 +229,6 @@ button.pn-band:focus-visible {
   left: 0;
   z-index: 4;
   pointer-events: none;
-  will-change: transform;
 }
 .pn-say {
   display: grid;
@@ -282,6 +290,7 @@ button.pn-band:focus-visible {
 }
 .pn-face > * {
   box-shadow: 0 0 0 4px var(--moon);
+  scale: var(--face, 1);
 }
 .is-tv .pn-face > * {
   box-shadow: 0 0 0 8px var(--moon);
@@ -337,6 +346,14 @@ button.pn-band:focus-visible {
 .is-tv .pn-pts {
   padding: 0 14px;
   font-size: 56px;
+}
+
+/* (the code to join by, in the TV's corner, steps aside while the votes are read out there) */
+.tv-canvas .tv-corner {
+  transition: opacity var(--dur-emphasis);
+}
+.tv-canvas:has(.pn-stage[data-phase="result"]) .tv-corner {
+  opacity: 0;
 }
 
 /* the hook that takes the loser off */
@@ -452,7 +469,7 @@ button.pn-band:focus-visible {
 .pn-call {
   position: absolute;
   right: 12px;
-  bottom: -20px;
+  bottom: -22px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -728,7 +745,7 @@ button.pn-row:active .pn-row-fill::after {
 .is-tv .pn-mini {
   right: 330px;
   left: 70px;
-  font-size: 26px;
+  font-size: 25px;
 }
 .is-tv .pn-mini-by {
   gap: 16px;
@@ -900,7 +917,7 @@ button.pn-row:active .pn-row-fill::after {
   justify-content: center;
   gap: var(--space-6);
   height: 100%;
-  padding: 0 var(--space-4);
+  padding: 24px var(--space-4) 0;
 }
 .pn-back-head {
   position: relative;
@@ -936,7 +953,7 @@ button.pn-row:active .pn-row-fill::after {
   list-style: none;
 }
 .pn-writer {
-  --w: 84px;
+  --w: 76px;
   display: grid;
   justify-items: center;
   gap: 6px;
@@ -948,6 +965,20 @@ button.pn-row:active .pn-row-fill::after {
   font-size: var(--text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.pn-back.is-tight {
+  gap: var(--space-3);
+}
+.pn-back.is-tight .pn-back-head {
+  grid-auto-flow: column;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.pn-back.is-tight .pn-clock {
+  font-size: var(--text-xl);
+}
+.pn-back.is-tight .pn-writer {
+  --w: 66px;
 }
 /* what they are saying: dots while they write; once it's in, words blacked out */
 .pn-said {
@@ -1164,11 +1195,11 @@ button.pn-row:active .pn-row-fill::after {
 .pn-lane {
   display: flex;
   align-items: center;
-  gap: 31px;
-  height: 46px;
+  gap: calc(var(--lane, 46px) * 0.5 + 9px);
+  height: var(--lane, 46px);
 }
-.pn-lanes:has(> :nth-child(7)) .pn-lane {
-  height: 38px;
+.pn-race.is-bare > :is(.pn-race-title, .pn-race-next) {
+  display: none;
 }
 .pn-lane-bar {
   position: relative;
@@ -1177,12 +1208,12 @@ button.pn-row:active .pn-row-fill::after {
   align-items: center;
   justify-content: flex-end;
   height: 100%;
-  padding-inline-end: 30px;
+  padding-inline-end: calc(var(--lane, 46px) * 0.5 + 8px);
   background: var(--c);
   color: var(--pn-ink);
 }
 .pn-lane-n {
-  font: 900 var(--text-xl) / 1 var(--font-display);
+  font: 900 min(var(--text-xl), calc(var(--lane, 46px) * 0.62)) / 1 var(--font-display);
   letter-spacing: -0.04em;
 }
 .pn-lane-face {
@@ -1227,10 +1258,6 @@ button.pn-row:active .pn-row-fill::after {
 }
 .is-tv .pn-lane {
   gap: 60px;
-  height: 82px;
-}
-.is-tv .pn-lanes:has(> :nth-child(7)) .pn-lane {
-  height: 64px;
 }
 .is-tv .pn-lane-bar {
   padding-inline-end: 62px;
@@ -1271,7 +1298,7 @@ button.pn-row:active .pn-row-fill::after {
   font-weight: 800;
 }
 .pn-mic {
-  width: min(34cqw, 20cqh);
+  width: min(34cqw, calc(var(--room, 100cqh) * 0.21));
   height: auto;
 }
 .pn-won-who,
@@ -1489,6 +1516,32 @@ button.pn-row:active .pn-row-fill::after {
   white-space: nowrap;
 }
 
+/* a phone on its side: the winner on the left, the rest scrolls beside */
+.pn-end.is-wide.is-open {
+  display: grid;
+  grid-template-columns: minmax(150px, 24%) minmax(0, 1fr);
+}
+.pn-end.is-wide.is-open .pn-won {
+  flex-direction: column;
+  justify-content: center;
+  height: auto;
+  min-height: 0;
+}
+.pn-end.is-wide.is-open .pn-mic {
+  width: 44px;
+}
+.pn-end.is-wide.is-open .pn-won-who {
+  grid-auto-flow: row;
+  gap: 2px;
+}
+.pn-end.is-wide.is-open .pn-won-faces {
+  margin-top: -26px;
+}
+.pn-end.is-wide.is-open .pn-won-words {
+  justify-items: center;
+  text-align: center;
+}
+
 /* across a TV: the winner on the left, the line and the titles on the right */
 .is-tv .pn-won {
   gap: 12px;
@@ -1587,8 +1640,8 @@ button.pn-row:active .pn-row-fill::after {
   grid-template-columns: auto minmax(0, 1fr);
   row-gap: 8px;
   align-content: start;
-  min-height: 160px;
-  padding: 16px;
+  min-height: 156px;
+  padding: 14px 16px;
   border: 0;
   border-radius: 24px;
   background: var(--color-surface);
@@ -1610,7 +1663,8 @@ button.pn-row:active .pn-row-fill::after {
   line-height: 1.2;
 }
 .is-tv .pn-prize-what small {
-  font-size: 19px;
+  font-size: 18px;
+  text-wrap: balance;
 }
 .is-tv .pn-prize-last {
   position: absolute;
@@ -1627,9 +1681,11 @@ button.pn-row:active .pn-row-fill::after {
 .app:has(.pn) {
   overflow: clip;
 }
-.pn {
+.pn:not([data-phase="setup"]) {
   position: relative;
   z-index: 1;
+}
+.pn {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -2289,10 +2345,10 @@ span.pn-pad-toy {
 .pn-pad.is-flood :is(.pn-pad-small, .pn-pad-points) {
   color: inherit;
 }
+/* (only fades: a transform here would keep the color inside the box) */
 @keyframes pn-flood {
   from {
     opacity: 0;
-    transform: scale(0.94);
   }
 }
 .screen:has(.pn-pad.is-flood) > .topbar {

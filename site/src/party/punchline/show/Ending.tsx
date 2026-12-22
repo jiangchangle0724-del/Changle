@@ -37,15 +37,17 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
     lang,
   );
 
+  /** the height there is, between the bars */
+  const room = tv ? box.h : box.bottom - box.top;
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || !box.ready) return;
     const name = el.querySelector<HTMLElement>(".pn-won-name");
-    if (name) fit(name, open ? (tv ? 400 : wide ? 180 : box.w - 210) : box.w - (tv ? 300 : 40), open ? (tv ? 120 : 56) : tv ? 210 : 110, tv ? 34 : 20, open ? (tv ? 72 : 34) : tv ? 170 : 84);
+    if (name) fit(name, open ? (tv ? 400 : wide ? 180 : box.w - 210) : box.w - (tv ? 300 : 40), open ? (tv ? 120 : 56) : tv ? 210 : Math.min(110, room * 0.19), tv ? 34 : 20, open ? (tv ? 72 : 34) : tv ? 170 : 84);
     const line = el.querySelector<HTMLElement>(".pn-best-line");
     const card = el.querySelector<HTMLElement>(".pn-best");
-    if (line && card) fit(line, card.clientWidth - (tv ? 150 : 44), tv ? (ranked.length > 4 ? 216 : 330) : wide ? 92 : 124, tv ? 40 : 18, tv ? (ranked.length > 4 ? 100 : 124) : 44, 0.8);
-  }, [box, open, names, lang, tv, wide, best?.text, ranked.length]);
+    if (line && card) fit(line, card.clientWidth - (tv ? 150 : 44), tv ? (ranked.length > 6 ? 176 : ranked.length > 4 ? 208 : 330) : wide ? 92 : 124, tv ? 40 : 18, tv ? (ranked.length > 4 ? 100 : 124) : 44, 0.8);
+  }, [box, room, open, names, lang, tv, wide, best?.text, ranked.length]);
 
   usePhaseTimeline(
     (tl, q) => {
@@ -96,9 +98,9 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
     flip.current = null;
   }, [open]);
 
-  const face = open ? (tv ? 150 : 64) : tv ? 220 : 116;
+  const face = open ? (tv ? 150 : 64) : tv ? 220 : Math.round(Math.min(116, room * 0.21));
   return (
-    <div className={`pn-end ${open ? "is-open" : ""} ${wide ? "is-wide" : ""}`} ref={root} style={{ paddingTop: tv ? 0 : box.top, paddingBottom: tv ? 0 : box.h - box.bottom }}>
+    <div className={`pn-end ${open ? "is-open" : ""} ${wide ? "is-wide" : ""}`} ref={root} style={{ paddingTop: tv ? 0 : box.top, paddingBottom: tv ? 0 : box.h - box.bottom, ["--room" as string]: `${room}px` } as React.CSSProperties}>
       <section className="pn-won">
         <p className="pn-won-lead">{open ? tx("金话筒", "The Golden Mic") : tx("今晚的金话筒，颁给", "Tonight's golden mic goes to")}</p>
         <img className="pn-mic" src={pic("mic")} alt="" width={560} height={992} draggable={false} />

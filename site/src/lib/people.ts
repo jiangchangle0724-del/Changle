@@ -14,5 +14,7 @@ export const personColor = (i: number) => AV_COLORS[((i % AV_COLORS.length) + AV
 export function initialOf(name: string) {
   const s = name.trim();
   if (!s) return "?";
-  return /[㐀-鿿]/.test(s[0]) ? s[0] : s[0].toUpperCase();
+  // (a whole character: half of an emoji is a broken one)
+  const [first] = s;
+  return /[㐀-鿿]/.test(first) ? first : first.toUpperCase();
 }

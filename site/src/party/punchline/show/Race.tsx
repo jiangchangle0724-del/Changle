@@ -48,7 +48,7 @@ export function Race({ v, who, now, sound, voice = false, tx, mode, me, lang, bo
       );
       cue(tl, sound, REORDER_AT, () => sfx.whoosh(0.4));
       cue(tl, sound, REORDER_AT + 0.6, () => sfx.crown());
-      if ((v.scores[after[0]] ?? 0) > 0) cue(tl, voice, REORDER_AT + 0.7, () => say(tx(`${who(after[0]).name} 领先`, `${who(after[0]).name} is in the lead`), lang));
+      if ((v.scores[after[0]] ?? 0) > (v.scores[after[1]] ?? 0)) cue(tl, voice, REORDER_AT + 0.7, () => say(tx(`${who(after[0]).name} 领先`, `${who(after[0]).name} is in the lead`), lang));
       tl.fromTo(q(".pn-race-next"), { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5 }, REORDER_AT + 1);
     },
     root,
@@ -63,13 +63,17 @@ export function Race({ v, who, now, sound, voice = false, tx, mode, me, lang, bo
   }, [moved]);
 
   const order = moved ? after : before;
-  const face = tv ? (n > 6 ? 62 : 78) : n > 6 ? 34 : 42;
+  // a lane each, as tall as the room between the bars allows; with little of it, only the lanes
+  const room = box.bottom - box.top;
+  const bare = !tv && room < 320;
+  const lane = tv ? (n > 6 ? 64 : 82) : Math.round(Math.min(46, Math.max(19, (room - (bare ? 12 : 104)) / n - 8)));
+  const face = tv ? lane - 4 : lane - 3;
   return (
-    <div className="pn-race" ref={root} style={{ paddingTop: tv ? 0 : box.top, paddingBottom: tv ? 0 : box.h - box.bottom }}>
+    <div className={`pn-race ${bare ? "is-bare" : ""}`} ref={root} style={{ paddingTop: tv ? 0 : box.top, paddingBottom: tv ? 0 : box.h - box.bottom, ["--lane" as string]: `${lane}px` } as React.CSSProperties}>
       <h2 className="pn-race-title">{tx(`第 ${v.round} 轮打完`, `After round ${v.round}`)}</h2>
       <ol className="pn-lanes">
         {order.map((pid) => {
-          const lead = moved && pid === after[0] && (v.scores[pid] ?? 0) > 0;
+          const lead = moved && (v.scores[pid] ?? 0) > 0 && (v.scores[pid] ?? 0) === (v.scores[after[0]] ?? 0);
           return (
             <li key={pid} className={`pn-lane ${pid === me ? "is-me" : ""} ${lead ? "is-lead" : ""}`} data-pid={pid} style={{ ["--c" as string]: who(pid).color } as React.CSSProperties}>
               <span className="pn-lane-bar" style={{ width: `${wide(v.scores[pid] ?? 0, max)}%` }}>

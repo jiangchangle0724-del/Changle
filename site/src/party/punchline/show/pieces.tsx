@@ -26,6 +26,8 @@ export type StageProps = {
   onVote?: (slot: number) => void;
   /** one phone for the whole table: the votes are a show of hands, counted on it */
   tally?: Tally;
+  /** goes up with every 哈哈 thrown at the table: the comedians feel it */
+  laugh?: number;
 };
 
 /** The show's own pictures (public/art/v1/show, drawn by scripts/art/show.py). */
@@ -63,20 +65,22 @@ export function Comedian({ side, pose = "idle" }: { side: 0 | 1; pose?: Pose }) 
 }
 
 /** The prompt, as the message everyone answers to: the reader's language, the other one under it. */
-export function Bubble({ t, lang, ref, kicker, children }: { t: T; lang: Lang; ref?: Ref<HTMLDivElement>; kicker?: ReactNode; children?: ReactNode }) {
+export function Bubble({ t, lang, ref, at, children }: { t: T; lang: Lang; ref?: Ref<HTMLDivElement>; /** where in the round this is (3/5) */ at?: string; children?: ReactNode }) {
   const main = lang === "zh" ? t.zh : t.en;
   const other = lang === "zh" ? t.en : t.zh;
   return (
     <div className="pn-bubble" ref={ref}>
-      {kicker && <span className="pn-kicker">{kicker}</span>}
       <strong className="pn-ask" lang={lang === "zh" ? "zh-CN" : "en"}>
         {main}
       </strong>
-      {other !== main && (
-        <span className="pn-ask-other" lang={lang === "zh" ? "en" : "zh-CN"}>
-          {other}
-        </span>
-      )}
+      <span className="pn-ask-under">
+        {at && <b className="tabular">{at}</b>}
+        {other !== main && (
+          <span className="pn-ask-other" lang={lang === "zh" ? "en" : "zh-CN"}>
+            {other}
+          </span>
+        )}
+      </span>
       {children}
     </div>
   );

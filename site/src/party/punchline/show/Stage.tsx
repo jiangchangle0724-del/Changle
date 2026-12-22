@@ -11,6 +11,7 @@ import { Final } from "./Final";
 import { useBox } from "./fit";
 import { Race } from "./Race";
 import { useShowPictures, type StageProps, type Tx } from "./pieces";
+import { useVoice } from "./voice";
 
 export type { StageProps, Who } from "./pieces";
 
@@ -28,6 +29,7 @@ export function Stage(p: StageProps) {
   const box = useBox(root, mode === "phone", [v.phase]);
   useShowPictures(lang);
   useShowMusic(v, sound, p.now);
+  useVoice(v, !!p.voice, lang);
   // the show brings its own soundtrack: the lounge music waits outside
   useEffect(() => (sound ? holdBackground() : undefined), [sound]);
   useEffect(() => () => clearConfetti(canvas.current), []);

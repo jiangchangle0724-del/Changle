@@ -62,11 +62,14 @@ export function Backstage({ v, who, now, sound, voice = false, tx, mode, me, lan
   );
   const left = useCountdown(v.endsAt, now);
   const done = v.players.length - v.writing.length;
-  const face = tv ? (v.players.length > 6 ? 116 : 136) : 56;
+  // (a small phone, or one on its side: who is still writing matters more than the host's advice)
+  const room = box.bottom - box.top;
+  const tight = !tv && room < 190 + Math.ceil(v.players.length / Math.max(1, Math.floor((box.w - 32) / 84))) * 124;
+  const face = tv ? (v.players.length > 6 ? 116 : 136) : tight ? 46 : 54;
   return (
     <div className="pn-write" ref={root} style={{ paddingTop: tv ? 0 : box.top, paddingBottom: tv ? 0 : box.h - box.bottom }}>
       <RoundTitle v={v} lang={lang} tx={tx} />
-      <div className="pn-back">
+      <div className={`pn-back ${tight ? "is-tight" : ""}`}>
         <header className="pn-back-head">
           <h2>{tv ? tx("看手机，写下你的神回复", "On your phone: write your punchline") : tx("等大家写完", "Waiting for the writers")}</h2>
           <span className="tabular">{tx(`${done}/${v.players.length} 写好了`, `${done} of ${v.players.length} ready`)}</span>
@@ -81,7 +84,7 @@ export function Backstage({ v, who, now, sound, voice = false, tx, mode, me, lan
             <Writer key={pid} done={!v.writing.includes(pid)} sound={sound} color={who(pid).color} face={who(pid).face(face)} name={pid === me ? tx("你", "You") : who(pid).name} seed={pid} />
           ))}
         </ul>
-        <Host lang={lang} at={v.phaseAt} now={now} />
+        {!tight && <Host lang={lang} at={v.phaseAt} now={now} />}
       </div>
     </div>
   );

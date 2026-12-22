@@ -18,8 +18,9 @@ import { Go } from "./ShellActions";
 import { TITLE_S } from "./show/Backstage";
 import { useCountdown } from "./show/clock";
 import { Comedian, pic, ROWS, SIDES } from "./show/pieces";
+import { useLaughs } from "./show/laughs";
 import { Stage, type Who } from "./show/Stage";
-import { canSpeak, hush, unlockSpeech } from "./show/voice";
+import { canSpeak, unlockSpeech } from "./show/voice";
 import { useWho } from "./show/who";
 import "../../styles/party.css";
 
@@ -36,12 +37,10 @@ export function NetPunch({ v, onLeave }: { v: PunchView; onLeave: () => void }) 
   const tv = useLagOff((room?.screens ?? 0) > 0, 5000);
   const who = useWho(room?.seats ?? []);
   const m = v.match;
+  const laugh = useLaughs();
   // the phones stay awake through the reveals (and while waiting to vote)
   useWakeLock(true);
-  useEffect(() => {
-    unlockSpeech();
-    return hush;
-  }, []);
+  useEffect(() => unlockSpeech(), []);
   useCue(v.phase === "vote" && !!m?.canVote, () => haptic(10));
   useCue(tv && v.phase === "present" && m?.mine !== null && m?.mine !== undefined, () => haptic([20, 40, 20]));
   const vote = useCallback(
@@ -98,7 +97,7 @@ export function NetPunch({ v, onLeave }: { v: PunchView; onLeave: () => void }) 
   else
     page = (
       <>
-        <Stage v={v} who={who} now={now} mode="phone" sound={sound && !tv} voice={isHost && sound && !tv && canSpeak()} lang={lang} me={me} onVote={vote} />
+        <Stage v={v} who={who} now={now} mode="phone" sound={sound && !tv} voice={isHost && sound && !tv && canSpeak()} lang={lang} me={me} onVote={vote} laugh={laugh} />
         {v.phase === "write" && asks.length > 0 && titled && (
           <button type="button" className="pn-edit" onClick={() => setAgain(true)}>
             <Pencil size={16} strokeWidth={2.6} aria-hidden="true" />
@@ -267,7 +266,7 @@ function ResultPad({ v, m }: { v: PunchView; m: PunchMatch }) {
           <img className="pn-pad-word" src={pic(`word-${lang}`)} alt={zh ? "神回复！" : "Punchline!"} draggable={false} />
         ) : (
           <span className="pn-pad-toy">
-            <Comedian side={slot === 0 ? 0 : 1} pose={won ? "win" : n === top && n > 0 ? "wow" : "lose"} />
+            <Comedian side={slot === 0 ? 0 : 1} pose={won ? "win" : (m.final ? n > 0 : n === top && n > 0) ? "wow" : "lose"} />
           </span>
         )}
         {line && <strong className="pn-pad-line">{line}</strong>}

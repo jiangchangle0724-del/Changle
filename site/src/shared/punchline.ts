@@ -172,7 +172,10 @@ export function bestLines(log: Played[], n = 3): BestLine[] {
 }
 
 /** What each writer goes home with (the words are in data/punchline.ts). */
-export type TitleId = "king" | "sweep" | "crowd" | "short" | "crickets" | "stock" | "brief" | "novel" | "even" | "steady" | "support";
+export type TitleId = "king" | "sweep" | "crowd" | "short" | "crickets" | "stock" | "brief" | "novel" | "even" | "support" | Filler;
+/** For whoever nothing in particular happened to: something kind, and no two people the same. */
+const FILLERS = ["steady", "vibes", "watch", "deadpan", "horse"] as const;
+type Filler = (typeof FILLERS)[number];
 
 /** A title for everyone who wrote, no two alike while there are enough to go round. */
 export function titlesOf(log: Played[], players: string[], scores: Record<string, number>): Record<string, TitleId> {
@@ -217,6 +220,6 @@ export function titlesOf(log: Played[], players: string[], scores: Record<string
   give("brief", Object.fromEntries(players.map((p) => [p, long[p] || 99])), 1, true);
   const left = rank(scores, true);
   if (left.length && players.length > 2) out[left[0]] = "support";
-  for (const p of players) out[p] ??= "steady";
+  players.filter((p) => !out[p]).forEach((p, i) => (out[p] = FILLERS[i % FILLERS.length]));
   return out;
 }
