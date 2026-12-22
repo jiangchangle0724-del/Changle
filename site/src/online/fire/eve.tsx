@@ -1,0 +1,80 @@
+import { useEffect, useRef } from "react";
+import { askWhere, hereOffset } from "../../lib/here";
+import { PREVIEW_MS, useMidnight } from "../../party/dj/midnight/clock";
+import { leftText, midnightNear } from "../../shared/dj/midnight";
+import { useStore } from "../../store";
+import { Art } from "../../ui/Art";
+import { useRoom } from "../RoomContext";
+import type { Fire } from "./Fireworks";
+import "./eve.css";
+
+/**
+ * 跨年 and 除夕 at any table (打碟 counts down by itself, with its first song). The table's midnight is
+ * where its host is: their phone tells the room a few seconds before, so a guest's phone still on
+ * another country's time, or an old TV's, turns the year with everyone else. A screen that has heard
+ * nothing with eight seconds to go (the host's phone is asleep) goes by its own clock.
+ */
+const TELL_S = 12;
+const ALONE_S = 8;
+/** the evening's line in the lobby, from eight o'clock */
+const EVENING_S = 4 * 3600;
+
+/** `on`: shows the countdown on this screen. `told`: the key of the last one it has shown. */
+export function useEve(screen: boolean, told: { current: string }, on: (fire: Fire) => void, warm: () => void) {
+  const { room, me, now, act } = useRoom();
+  const near = useMidnight(room?.game?.id === "dj");
+  const key = near?.on.key ?? "";
+  const left = near?.left ?? 0;
+  const host = !screen && room?.host === me;
+  useEffect(() => {
+    if (key && screen) void askWhere();
+  }, [key, screen]);
+  const said = useRef("");
+  useEffect(() => {
+    if (!key || left < 1 || left > 70) return;
+    warm();
+    if (left > TELL_S || left < 3 || told.current === key) return;
+    const t = now() + PREVIEW_MS;
+    const at = midnightNear(t, hereOffset(t));
+    if (!at) return;
+    const moment = Math.round(at.at - PREVIEW_MS);
+    if (host && said.current !== key) {
+      said.current = key;
+      act({ a: "eve", key, at: moment });
+    } else if (left <= ALONE_S) {
+      told.current = key;
+      on({ say: "newyear", at: moment, by: "", eve: key });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, left, host]);
+}
+
+/** The evening before, in the lobby: how long is left, and that everyone does it together. Null on any other day. */
+export function useEvening() {
+  const near = useMidnight();
+  const { lang } = useStore();
+  if (!near || near.left <= 0 || near.left > EVENING_S) return null;
+  const zh = lang === "zh";
+  const left = leftText(near.left);
+  return {
+    kind: near.on.kind,
+    left,
+    title: zh ? `零点一起倒数，进${near.on.kind === "nye" ? ` ${near.on.word.zh}` : near.on.word.zh}` : `Count down to ${near.on.kind === "nye" ? near.on.word.en : `the ${near.on.word.en}`} together`,
+    how: zh ? "到时候每台手机和电视一起放烟花" : "Fireworks on every phone and the TV at midnight",
+  };
+}
+
+export function EveCard() {
+  const tonight = useEvening();
+  if (!tonight) return null;
+  return (
+    <section className="eve-card">
+      <Art name={tonight.kind} />
+      <span>
+        <strong>{tonight.title}</strong>
+        <small>{tonight.how}</small>
+      </span>
+      <b className="tabular" role="timer">{tonight.left}</b>
+    </section>
+  );
+}

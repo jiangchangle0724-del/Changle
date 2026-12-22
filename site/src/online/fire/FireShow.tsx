@@ -6,6 +6,7 @@ import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { audioRunning, haptic } from "../../lib/sfx";
 import { Tick } from "../../lib/tick";
+import { midnightOf } from "../../shared/dj/midnight";
 import { SEAT_COLORS } from "../../shared/looks";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -21,6 +22,7 @@ import "./fire.css";
 const WATER = 0.665;
 /** it lasts this long at least; as long as anyone goes on tapping; and no longer than this */
 const LEAST = 13_000;
+const EVE_LEAST = 24_000;
 const QUIET = 5_000;
 const MOST = 75_000;
 /** a finger can send this many a second */
@@ -49,7 +51,12 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const { room, me, now, act } = useRoom();
   const { lang, sound } = useStore();
   const zh = lang === "zh";
-  const { say, art: toy } = SAYS[fire.say];
+  // the year turning: ten to one, and then its number over the words
+  const [year] = useState(() => (fire.eve ? midnightOf(fire.eve) : null));
+  const from = year ? 10 : 3;
+  const least = year ? EVE_LEAST : LEAST;
+  const say = year?.hello ?? SAYS[fire.say].say;
+  const toy = year?.kind ?? SAYS[fire.say].art;
   // (as they were when it began: somebody dropping out for a second doesn't reshuffle the row)
   const [{ row, back }] = useState(() => lineUp(room?.seats ?? [], fire.pid ?? room?.host ?? "", screen));
   const all = useMemo(() => [...back.left, ...back.right, ...row], [row, back]);
@@ -110,9 +117,9 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (step !== "count" || left > 3 || left < 1) return;
+    if (step !== "count" || left > from || left < 1) return;
     haptic(left === 1 ? 24 : 14);
-    if (heard.current && audioRunning()) beat(left);
+    if (heard.current && audioRunning()) beat(Math.min(left, 3));
   }, [left, step]);
 
   useEffect(() => {
@@ -175,14 +182,14 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     // while nobody taps, one now and then
     const idle = window.setInterval(() => {
       const t = performance.now();
-      if (t - began < 2600 || t - last.current.spark < 1500 || t - began > LEAST - 1500) return;
+      if (t - began < 2600 || t - last.current.spark < 1500 || t - began > least - 1500) return;
       const s = all[Math.floor(Math.random() * all.length)];
       if (s) send(s.id, 0.14 + Math.random() * 0.72, 0.2 + Math.random() * 0.22);
     }, 850);
     const over = window.setInterval(() => {
       const t = performance.now();
       if (busy.current) return;
-      if ((t - began > LEAST && t - last.current.spark > QUIET) || t - began > MOST) setStep("out");
+      if ((t - began > least && t - last.current.spark > QUIET) || t - began > MOST) setStep("out");
     }, 400);
     return () => {
       ids.forEach((id) => window.clearTimeout(id));
@@ -231,13 +238,14 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   };
   const up = (e: PointerEvent) => void finger.current.delete(e.pointerId);
 
+  const words = say[lang];
   const keep = async () => {
     if (busy.current) return;
     busy.current = true;
     setKeeping("busy");
     try {
       const { shareFire } = await import("./firePoster");
-      await shareFire({ kept: kept.current.pic && { pic: kept.current.pic, water: WATER }, row, back, one, host: room?.host ?? "", say: fire.say, lang });
+      await shareFire({ kept: kept.current.pic && { pic: kept.current.pic, water: WATER }, row, back, one, host: room?.host ?? "", top: year?.word[lang] ?? one?.name, words, toy, lang });
       setKeeping("");
     } catch {
       setKeeping("failed");
@@ -247,7 +255,6 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   };
 
   const mine = !!one && one.id === me && !screen;
-  const words = say[lang];
   const gift = <img className="fire-toy" src={art("hero", toy)} alt="" width={640} height={640} draggable={false} />;
   const stand = (s: SeatView) => (
     <span key={s.id} className={s.id === one?.id ? "is-one" : undefined} data-fire={s.id}>
@@ -261,16 +268,16 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
       <img className="fire-city" src={`${ART}/tv/city.webp`} alt="" width={2160} height={640} draggable={false} />
       <canvas className="fire-sky" ref={canvas} aria-hidden="true" />
       <div className="fire-light" ref={light} aria-hidden="true" />
-      <div className="fire-words" role="status" aria-label={step === "count" ? undefined : `${one ? `${one.name}, ` : ""}${words}`}>
+      <div className="fire-words" role="status" aria-label={step === "count" ? undefined : `${one ? `${one.name}, ` : year ? `${year.word[lang]}, ` : ""}${words}`}>
         {step === "count" ? (
-          left <= 3 && left > 0 && (
+          left <= from && left > 0 && (
             <b key={left} className="fire-count tabular">
               {left}
             </b>
           )
         ) : (
           <>
-            {one && <span className="fire-name">{one.name}</span>}
+            {(one || year) && <span className={year ? "fire-year" : "fire-name"}>{year ? year.word[lang] : one!.name}</span>}
             <strong style={{ ["--em" as string]: zh ? words.length : words.length * 0.78 } as CSSProperties}>{words}</strong>
             {mine && <small>{zh ? "全桌给你放的" : "All of this is for you"}</small>}
             {screen && !calm && <small data-gone={tapped || undefined}>{zh ? "大家点手机，一起放" : "Tap your phones, everyone"}</small>}

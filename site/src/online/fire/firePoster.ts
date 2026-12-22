@@ -3,11 +3,10 @@ import { recapDate } from "../../games/recapPoster";
 import type { Lang } from "../../i18n";
 import { ART, art } from "../../lib/art";
 import { SEAT_COLORS } from "../../shared/looks";
-import type { FireSay, SeatView } from "../../shared/protocol";
+import type { SeatView } from "../../shared/protocol";
 import { seatColor } from "../../account/Avatar";
 import { TUCKED } from "../table/Guest";
 import { load, person, sharePicture } from "../table/nightPoster";
-import { SAYS } from "./says";
 
 /** Whoever scans it opens a table of their own. */
 const LINK = "https://changle.ca/?from=poster";
@@ -20,14 +19,18 @@ const SHORE = 1000;
 export type Kept = { pic: HTMLCanvasElement; water: number };
 
 /** This table's fireworks as a picture: their own sky, over the city, with everyone under it. */
-export async function drawFire({ kept, row, back, one, host, say, lang }: {
+export async function drawFire({ kept, row, back, one, host, top, words, toy: held, lang }: {
   kept: Kept | null;
   /** as they stood on the phone */
   row: SeatView[];
   back: { left: SeatView[]; right: SeatView[] };
   one?: SeatView;
   host: string;
-  say: FireSay;
+  /** over the words: their name, or the year */
+  top?: string;
+  words: string;
+  /** what stands with them */
+  toy: string;
   lang: Lang;
 }) {
   const behind = [...back.left, ...back.right];
@@ -43,7 +46,7 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
   }
   const [city, toy, guests, qr] = await Promise.all([
     load(`${ART}/tv/city.webp`),
-    load(art("hero", SAYS[say].art)),
+    load(art("hero", held)),
     Promise.all([...names].map(async (n) => [n, await load(art("guest", n))] as const)),
     QRCode.toCanvas(LINK, { margin: 3, scale: 6, errorCorrectionLevel: "M", color: { dark: ink, light: token("color-paper") } }),
     document.fonts.ready,
@@ -113,8 +116,8 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
     c.shadowBlur = 0;
     return fit;
   };
-  if (one) line(one.name, 158, 72, 820);
-  line(SAYS[say].say[lang], one ? 292 : 236, zh ? 148 : 116, 960, pink);
+  if (top) line(top, 158, 72, 820);
+  line(words, top ? 292 : 236, zh ? 148 : 116, 960, pink);
 
   /* ---------- everyone on the shore, a big table in two rows ---------- */
   const big = 330;
@@ -165,4 +168,4 @@ export async function drawFire({ kept, row, back, one, host, say, lang }: {
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), SAYS[o.say].say[o.lang], "fire");
+export const shareFire = async (o: Parameters<typeof drawFire>[0]) => sharePicture(await drawFire(o), o.words, "fire");

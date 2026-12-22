@@ -54,6 +54,11 @@
 .fire-name {
   font: 900 var(--text-2xl) / 1.25 var(--font-display);
 }
+/* the year that has just begun */
+.fire-year {
+  font: 900 calc(1.5 * var(--text-4xl)) / 1.05 var(--font-display);
+  letter-spacing: -0.03em;
+}
 .fire-words strong {
   font: 900 var(--text-4xl) / 1.12 var(--font-display);
   /* (on one line at any width: --em is about how wide the words are, in ems) */
@@ -228,6 +233,9 @@
 .fire.is-screen .fire-name {
   font-size: calc(1.15 * var(--text-4xl));
 }
+.fire.is-screen .fire-year {
+  font-size: calc(3 * var(--text-4xl));
+}
 .fire.is-screen .fire-words strong {
   --fit: 1240px;
   font-size: min(2.1 * var(--text-4xl), var(--fit) / var(--em));
@@ -266,6 +274,7 @@
     animation: fire-beat var(--dur-emphasis) var(--ease-out);
   }
   .fire-name,
+  .fire-year,
   .fire-words strong,
   .fire-words small {
     animation: fire-say calc(1.4 * var(--dur-emphasis)) var(--ease-pop) backwards;
