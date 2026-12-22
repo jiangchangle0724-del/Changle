@@ -88,10 +88,14 @@
   transform-style: preserve-3d;
   border-radius: calc(var(--dw) * 0.037);
 }
-.dict-cover > * {
+.dict-cover > *,
+.dict-outside > * {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+}
+/* its two sides, each one flat sheet */
+.dict-cover > * {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -118,7 +122,7 @@
   -webkit-mask-size: 100% 100%;
   opacity: 0.8;
 }
-.dict-cover > .dict-face {
+.dict-outside > .dict-face {
   inset: 38% auto auto 55.7%;
   display: grid;
   place-items: center;
@@ -134,7 +138,7 @@
   font-size: calc(var(--dw) * 0.2) !important;
 }
 /* whose it is, on a little gold plate: dark on gold reads on every colour */
-.dict-cover > .dict-title {
+.dict-outside > .dict-title {
   inset: 70.5% 14% 13% 25.4%;
   display: flex;
   flex-direction: column;

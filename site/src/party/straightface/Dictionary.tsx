@@ -19,6 +19,8 @@ const vars = (v: Record<string, string | number>) => v as CSSProperties;
 
 /** From here on the book lies flat. */
 const FLAT = 0.8;
+/** Turned this many degrees the cover stands edge-on to the eye (at --dw * 3.4 away, over the page): past it, its back is what you see. */
+const EDGE_ON = 80;
 
 export function DictBook({
   p,
@@ -56,6 +58,8 @@ export function DictBook({
   const y = useTransform(p, [0, 0.4, FLAT], ["0%", "-2.2%", "0%"]);
   const sheen = useTransform(p, [0, 1], ["130%", "-60%"]);
   const gone = useTransform(p, [0.62, 0.94], fade ? [1, 0] : [1, 1]);
+  // (a browser is meant to leave the back of it out by itself, and not every Safari does: it would show the front in mirror writing)
+  const front = useTransform(p, (v) => (v * -over[0] > EDGE_ON ? "hidden" : "visible"));
   // open, the page is no longer in the 3D box: a browser draws words in one at half their size
   const depth = useTransform(p, (v) => (v >= FLAT ? "none" : "calc(var(--dw) * 3.4)"));
   return (
@@ -78,16 +82,18 @@ export function DictBook({
           <motion.div className="dict-cover" style={{ rotateY: cover }}>
             {/* (past upright only the inside shows, so fading that is enough; a fade on the cover itself would flatten it) */}
             <motion.span className="dict-inside" style={{ opacity: gone, rotateY: 180 }} aria-hidden="true" />
-            <span className="dict-front" style={{ backgroundImage: `url(${THING.cover})` }} />
-            <span className="dict-foil" style={{ backgroundImage: `url(${THING.foil})` }} aria-hidden="true" />
-            <motion.span className="dict-sheen" style={{ backgroundPositionX: sheen, maskImage: `url(${THING.foil})`, WebkitMaskImage: `url(${THING.foil})` }} aria-hidden="true" />
-            {face && <span className="dict-face">{face}</span>}
-            {title && (
-              <span className="dict-title">
-                <b style={typeof title === "string" ? vars({ "--ems": displayEms(title) }) : undefined}>{title}</b>
-                {sub && <small>{sub}</small>}
-              </span>
-            )}
+            <motion.span className="dict-outside" style={{ visibility: front }}>
+              <span className="dict-front" style={{ backgroundImage: `url(${THING.cover})` }} />
+              <span className="dict-foil" style={{ backgroundImage: `url(${THING.foil})` }} aria-hidden="true" />
+              <motion.span className="dict-sheen" style={{ backgroundPositionX: sheen, maskImage: `url(${THING.foil})`, WebkitMaskImage: `url(${THING.foil})` }} aria-hidden="true" />
+              {face && <span className="dict-face">{face}</span>}
+              {title && (
+                <span className="dict-title">
+                  <b style={typeof title === "string" ? vars({ "--ems": displayEms(title) }) : undefined}>{title}</b>
+                  {sub && <small>{sub}</small>}
+                </span>
+              )}
+            </motion.span>
           </motion.div>
         </motion.div>
       </div>
