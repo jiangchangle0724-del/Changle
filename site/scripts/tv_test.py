@@ -20,6 +20,7 @@ T = {
     "next": {"zh": "下一题", "en": "Next prompt"},
     "scores": {"zh": "看分数", "en": "See the scores"},
     "round": {"zh": "下一轮", "en": "Next round"},
+    "last": {"zh": "最后一轮", "en": "The final round"},
 }
 
 
@@ -56,6 +57,7 @@ def phase(pg):
 
 def host_next(host, label):
     b = host.get_by_role("button", name=T[label][LANG])
+    clear_stamps([host], wait=False)
     try:
         b.click(timeout=2500)
     except Exception:
@@ -211,10 +213,12 @@ def main():
                     vote_all(phones)
                     until(lambda: phase(tv) == "result", 4000)
                 elif ph == "result":
+                    # (moving on before the loser's stamp brings the stamp first; the next press goes on)
                     clear_stamps(phones, wait=False)
-                    m = view(tv)["match"]
+                    m, step = view(tv)["match"], view(tv)["step"]
                     host_next(host, "next" if m["n"] < m["of"] else "scores")
-                    until(lambda: phase(tv) != "result", 3000)
+                    until(lambda: view(tv)["step"] != step, 3000)
+                    clear_stamps(phones, wait=False)
                 else:
                     time.sleep(0.3)
             tv.wait_for_timeout(1500)
@@ -246,14 +250,17 @@ def main():
                     vote_all(phones)
                     until(lambda: phase(tv) == "result", 4000)
                 elif ph == "result":
+                    # (moving on before the loser's stamp brings the stamp first; the next press goes on)
                     clear_stamps(phones, wait=False)
-                    m = view(tv)["match"]
+                    m, step = view(tv)["match"], view(tv)["step"]
                     host_next(host, "next" if m["n"] < m["of"] else "scores")
-                    until(lambda: phase(tv) != "result", 3000)
+                    until(lambda: view(tv)["step"] != step, 3000)
+                    clear_stamps(phones, wait=False)
                 else:
                     time.sleep(0.3)
             clear_stamps(phones, wait=False)
-            host_next(host, "round")
+            host.wait_for_timeout(700)
+            host_next(host, "last")
             ok(until(lambda: view(tv)["round"] == 3 and phase(tv) == "write", 4000), "the final round")
             tv.wait_for_timeout(1200)
             shot(tv, "14-final-title")

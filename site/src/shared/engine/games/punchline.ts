@@ -1,6 +1,6 @@
 import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, withName } from "../../../data/punchline";
 import type { T } from "../../../i18n";
-import type { PunchMatch, PunchView } from "../../protocol";
+import type { PenaltyKind, PunchMatch, PunchView } from "../../protocol";
 import {
   bestLines,
   countWriters,
@@ -82,6 +82,8 @@ type S = {
   about?: string[];
   /** every prompt as it was played, for the ending */
   log?: Played[];
+  /** a stamp that waits for the show to get to it, `after` ms into this phase (missing in a game saved before 2.0) */
+  owed?: { who: string[]; kind: PenaltyKind; note: T; after: number } | null;
   winners: string[] | null;
   last: string[] | null;
 };
@@ -127,6 +129,31 @@ function setPhase(s: S, phase: S["phase"], ms: number, timer: string, api: Api) 
   s.phaseAt = api.now;
   s.endsAt = api.now + ms;
   api.timer(timer, s.endsAt);
+}
+
+/** The stamp comes once the show has said why. */
+function owe(s: S, who: string[], kind: PenaltyKind, note: T, after: number, api: Api) {
+  s.owed = { who, kind, note, after };
+  api.timer("stamp", api.now + after);
+}
+
+function pay(s: S, api: Api) {
+  const o = s.owed;
+  s.owed = null;
+  api.clear("stamp");
+  if (o) api.penalty(o.who, o.kind, o.note);
+}
+
+/**
+ * The host moves on before the loser's stamp: the rest of the reveal is up at once, the stamp with it,
+ * and the show goes on by itself a moment later. (It used to land on top of the next prompt.)
+ */
+function hurry(s: S, api: Api) {
+  const ms = s.endsAt - s.phaseAt;
+  const from = api.now - (s.owed?.after ?? 0);
+  pay(s, api);
+  setPhase(s, "result", from + ms - api.now, "next", api);
+  s.phaseAt = from;
 }
 
 function startRound(s: S, api: Api) {
@@ -241,7 +268,7 @@ function settle(s: S, api: Api, forfeit = false) {
     const blank = 1 - winner;
     const beats = forfeitBeats(m.prompt, m.answers[winner]);
     ms = beats.end;
-    if (api.has(m.authors[blank])) api.penalty([m.authors[blank]], "two", t("神回复：交了白卷", "Punchline: left it blank"), { delay: beats.stamp });
+    if (api.has(m.authors[blank])) owe(s, [m.authors[blank]], "two", t("神回复：交了白卷", "Punchline: left it blank"), beats.stamp, api);
   } else {
     const r = headToHeadPoints(counts, s.round, m.safety);
     m.points = r.points;
@@ -249,11 +276,13 @@ function settle(s: S, api: Api, forfeit = false) {
     if (r.winner >= 0) {
       const loser = 1 - r.winner;
       if (api.has(m.authors[loser]))
-        api.penalty(
+        owe(
+          s,
           [m.authors[loser]],
           r.sweep >= 0 ? "two" : "sip",
           r.sweep >= 0 ? t("神回复：一票都没有", "Punchline: not a single vote") : byPenalty(api, t("神回复：票少的喝", "Punchline: fewer votes drinks"), t("神回复：票少的受罚", "Punchline: fewer votes takes the penalty")),
-          { delay: RESULT_BEATS.stamp },
+          RESULT_BEATS.stamp,
+          api,
         );
     }
   }
@@ -279,13 +308,14 @@ function endRound(s: S, api: Api) {
     s.winners = ids.filter((pid) => (s.scores[pid] ?? 0) === hi);
     if (hi > 0) api.won(s.winners);
     s.last = lo < hi ? ids.filter((pid) => (s.scores[pid] ?? 0) === lo) : [];
-    if (s.last.length) api.penalty(s.last, "full", t("神回复：最后一名", "Punchline: last place"), { delay: END_BEATS.stamp });
+    if (s.last.length) owe(s, s.last, "full", t("神回复：最后一名", "Punchline: last place"), END_BEATS.stamp, api);
     return;
   }
   setPhase(s, "scores", SCORES_MS, "next", api);
 }
 
 function advance(s: S, api: Api) {
+  if (s.owed) pay(s, api);
   if (s.phase === "result") present(s, s.cur + 1, api);
   else if (s.phase === "scores") {
     s.round += 1;
@@ -325,6 +355,7 @@ function newGame(api: Api, prev?: S): S {
     latest: prev?.latest ?? {},
     about: prev?.about ?? [],
     log: [],
+    owed: null,
     winners: null,
     last: null,
   };
@@ -387,12 +418,14 @@ export const punchline: GameDef<S> = {
         if (s.phase === "write") present(s, 0, api);
         else if (s.phase === "present") openVote(s, api);
         else if (s.phase === "vote") settle(s, api);
+        else if (s.phase === "result" && s.owed) hurry(s, api);
         else advance(s, api);
         return;
       }
       case "again": {
         if (!host || s.phase !== "end") return;
         if (g.step !== undefined && Number(g.step) !== s.step) return;
+        if (s.owed) pay(s, api);
         Object.assign(s, newGame(api, s));
         return;
       }
@@ -400,7 +433,8 @@ export const punchline: GameDef<S> = {
   },
 
   timer(s, key, _data, api) {
-    if (key === "write" && s.phase === "write") present(s, 0, api);
+    if (key === "stamp") pay(s, api);
+    else if (key === "write" && s.phase === "write") present(s, 0, api);
     else if (key === "present" && s.phase === "present") openVote(s, api);
     else if (key === "vote" && s.phase === "vote") settle(s, api);
     else if (key === "next" && (s.phase === "result" || s.phase === "scores")) advance(s, api);

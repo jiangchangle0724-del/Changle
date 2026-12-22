@@ -1245,37 +1245,36 @@ button.pn-row:active .pn-row-fill::after {
   text-align: center;
 }
 .pn-lane .pn-crown {
-  bottom: calc(100% - 12px);
+  bottom: calc(100% - var(--lane) * 0.25);
+  width: calc(var(--lane) * 0.8);
+  margin-inline-start: calc(var(--lane) * -0.48);
 }
 .is-tv .pn-race {
-  gap: 40px;
+  gap: 28px;
 }
 .is-tv .pn-race-title {
   font-size: 68px;
 }
 .is-tv .pn-lanes {
-  gap: 14px;
+  gap: 12px;
 }
 .is-tv .pn-lane {
-  gap: 60px;
+  gap: calc(var(--lane) * 0.5 + 18px);
 }
 .is-tv .pn-lane-bar {
-  padding-inline-end: 62px;
+  padding-inline-end: calc(var(--lane) * 0.5 + 20px);
 }
 .is-tv .pn-lane-n {
-  font-size: 48px;
+  font-size: calc(var(--lane) * 0.58);
 }
 .is-tv .pn-lane-name {
-  font-size: 38px;
+  font-size: clamp(32px, calc(var(--lane) * 0.46), 44px);
 }
 .is-tv .pn-lane-face > :first-child {
   box-shadow: 0 0 0 5px var(--moon);
 }
 .is-tv .pn-race-next {
   font-size: 34px;
-}
-.is-tv .pn-lane .pn-crown {
-  bottom: calc(100% - 24px);
 }
 
 /* ---------- the prizes ---------- */

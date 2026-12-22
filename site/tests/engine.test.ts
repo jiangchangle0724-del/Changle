@@ -5988,6 +5988,41 @@ test("punchline: a host tap only moves the step it was made on", () => {
   seed = diceAfter;
 });
 
+test("punchline: a host in a hurry never gets the last stamp on top of the next prompt", () => {
+  type PV = V<"punchline">;
+  const diceAfter = seed;
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "punchline" });
+  for (const pid of t.ids) for (const m of t.view<PV>(pid).mine) t.g(pid, "answer", { k: m.k, text: `${pid} ${m.k}` });
+  t.g("p0", "next");
+  for (const pid of t.ids) if (t.view<PV>(pid).match!.canVote) t.g(pid, "vote", { slot: 0 });
+  let v = t.view<PV>("p0");
+  ok(v.phase === "result" && !t.pens().length, "the votes are in, the loser's stamp still to come");
+  const { step, endsAt } = v;
+  t.advance(1000);
+  t.g("p0", "next", { step });
+  v = t.view<PV>("p0");
+  ok(v.phase === "result" && v.match!.n === 1 && t.pens().length === 1, "moving on brings it at once, on the prompt it is for");
+  ok(clock - v.phaseAt >= RESULT_BEATS.stamp && v.endsAt < endsAt && v.endsAt > clock + 2000, "with everything revealed, and time left to see it");
+  t.g("p0", "next", { step });
+  ok(t.view<PV>("p0").match!.n === 1, "(the same tap twice does nothing more)");
+  t.g("p0", "next", { step: v.step });
+  v = t.view<PV>("p0");
+  ok(v.phase === "present" && v.match!.n === 2, "another tap goes on");
+  t.advance(4000);
+  ok(t.pens().length === 1, "and nothing lands on the next prompt");
+  // left alone, the show goes on by itself after the stamp
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "punchline" });
+  for (const pid of u.ids) for (const m of u.view<PV>(pid).mine) u.g(pid, "answer", { k: m.k, text: `${pid} ${m.k}` });
+  u.g("p0", "next");
+  for (const pid of u.ids) if (u.view<PV>(pid).match!.canVote) u.g(pid, "vote", { slot: 0 });
+  u.g("p0", "next");
+  u.advance(5000);
+  ok(u.view<PV>("p0").phase === "present" && u.view<PV>("p0").match!.n === 2 && u.pens().length === 1, "one tap is enough");
+  seed = diceAfter;
+});
+
 test("big screen: sees every game, but nobody's secrets; a kicked id stays out", () => {
   const e = new RoomEngine(freshRoom("TVTW", clock), host);
   ok(e.screenHello("tv-scr1", true) === null, "a screen opens a table");

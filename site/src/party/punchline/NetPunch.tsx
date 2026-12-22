@@ -167,9 +167,13 @@ function Foot({ v, who, chatting }: { v: PunchView; who: Who; chatting: boolean 
             ? "现在揭晓"
             : "Reveal now"
           : v.phase === "scores"
-            ? zh
-              ? "下一轮"
-              : "Next round"
+            ? v.round + 1 >= v.rounds
+              ? zh
+                ? "最后一轮"
+                : "The final round"
+              : zh
+                ? "下一轮"
+                : "Next round"
             : m?.final
               ? zh
                 ? "颁奖"
