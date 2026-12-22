@@ -13,6 +13,8 @@ export type Tool = { color: string; width: number; erasing: boolean };
 export type DrawingPlateHandle = {
   /** the drawing's lines, as they are */
   ink: () => Ink[];
+  /** ...with the one still under the finger */
+  all: () => Ink[];
   /** a new round: the board is empty, and nothing can be taken back */
   reset: () => void;
   undo: () => void;
@@ -137,6 +139,7 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
 
   useImperativeHandle(ref, () => ({
     ink: () => lines.current,
+    all: () => (now.current?.p.length ? [...lines.current, asInk(now.current)] : lines.current),
     reset: () => {
       now.current = null;
       past.current = [];

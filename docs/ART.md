@@ -11,8 +11,6 @@
 - 派对用的（`site/scripts/art/party.py`，打碟先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`fire` `clap` `heart` `popper`
   `cheers` `laugh` `rose` `cold`，`xmas`（圣诞树）`cake` `gift` `camera` `mic` `duet` `speaker` `guitar` `taxi`（红色的士）
   `lightstick` `tape`（磁带）`family` `crate`（唱片箱），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
-- 题卡用的（`site/scripts/art/cards.py`，我从来没有先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`cozy`（日常：抱枕头的团子）
-  `abroad`（海外：贴枫叶的行李箱）`desk`（职场校园：转圈眼的笔记本）`pencil`（自己出题）`oracle`（AI 出题）`count-1` `count-2` `count-3`（数到三的手套）。
 - 一个玩具三张：`dish`（摆在盘子上，给转桌，448）、`hero`（单独一个，大，640）、`thumb`（单独一个，小，288）。
 - 玩什么有自己的一套（`tools/events/art/`，README 写着怎么重画）：转盘上的小温哥华一天 48 张、12 个分类玩具、出门的团子（围巾、
   雨伞、帽子、跨年帽）、会滚的骰子、太阳月亮云。网址 `/go/a/v1/…`，同一个域名的别的页面也能直接用，比如 `/go/a/v1/toy/festivals.webp`。
@@ -35,13 +33,14 @@
 - `euchre/`：尤克牌的牌桌（`site/scripts/art/euchre.py`）：桌子 `table`，四个电脑玩家 `bot/mochi-front-happy` 这样的名字（麻薯、芝麻、芒果、
   芋圆，正面和侧面，8 种表情），人头牌 `court/JH`，花色 `suit/H`，主牌硬币 `coin/H`（`P` 是庄家的），牌背 `back.svg`。
 - `truth/`：没有脸的骰子团子（`site/scripts/art/truth.py`，真心话大冒险用）：每个人的颜色（0 到 14，和 `personColor` 一样的顺序）加白色 `m`，
-  三个姿势 `rest` `wow` `up`。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
+  三个姿势 `rest` `wow` `up`，还有一张有脸的 `sip`（端着啤酒喝，题卡图片上认罚的人）。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
+  `shot-truth` `shot-dare` 是题卡存成图片时的舞台（1080 × 1440，`site/scripts/art/truth_shot.py`）：转桌、灯泡、躺在卡片上的玻璃瓶，卡片空着，手机把题画上去。
   这个游戏「看图就会」的图和分享链接时的大图（`public/og/truth-or-dare.png`）是用游戏自己的瓶子、人和牌拍的：`site/scripts/art/truth_how.py`。
 - `how/`：游戏卡片「看图就会」里的实景图，1080 × 454，不到 80 KB（`src/games/rules/frames.ts`：图里没有字用 `real`，有字的中英各一张用 `pages`）。
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。
   打碟的三张是把游戏自己的页面放进 3D 的电视和手机里拍的（`scripts/art/how_dj.py`，2026-12-22），电视、手机、飞出去的光都能拿去用。
   木头人蹦迪的三张和它的分享图（`public/og/freeze-dance.png`）是在它自己的 3D 舞厅里拍的（`scripts/art/how_freeze.py`，2026-12-22）。
-  我从来没有的三张和它的分享图（`public/og/never-have-i-ever.png`）是用它自己的卡片、手套和真心话那桌的人摆出来拍的（`scripts/art/prompts_how.py`，2026-12-22）。
+  你画我猜的三张和它的分享图（`public/og/draw-and-guess.png`）是游戏自己的霓虹墙和霓虹街拍的（`scripts/art/draw_how.py`，没有显卡也能跑，一分钟）。
   国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**：在 `lib/art.ts` 的 `REDRAWN` 和
   `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。

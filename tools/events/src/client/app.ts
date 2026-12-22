@@ -11,6 +11,7 @@ import { findIn, understand } from "../view/find";
 import { findHtml, hourWords, saidHtml, stubHtml, triesHead } from "../view/sheets";
 import { ART, FROM, isNight, onTable, REST, TO } from "../view/sky";
 import { slugOf } from "../view/slug";
+import { atTheDoor } from "../../../../site/src/lib/door";
 import { Deck, LONG } from "./deck";
 import { openRoll } from "./roll";
 import { Saved } from "./saved";
@@ -20,6 +21,9 @@ import { Stage } from "./stage";
 import { track, visit } from "./track";
 
 const landing = location.href;
+// The door (进门先登录, which the owner shuts in changle.ca's back office): with nobody signed in on this
+// phone, the front page goes to sign in first. An event or a list somebody shared is straight in.
+if (/^\/go\/?$/.test(location.pathname)) void atTheDoor("go", location.pathname + location.search);
 const H = document.documentElement;
 const lang = (H.dataset.lang === "en" ? "en" : "zh") as Lang;
 const zh = lang === "zh";

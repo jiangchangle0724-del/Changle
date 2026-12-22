@@ -698,11 +698,13 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
     case "wave": {
       const j = idling(t, phase, st.look);
       if (st.phone) holding(j);
-      const u = easeOut(clamp01(since / 0.35));
-      // (from the shoulder: straight up and out, over to one side and back)
-      j.shoulderZ[1] = (6 + (146 + Math.sin(t * 8 + phase) * 15) * u) * RAD;
-      j.shoulderX[1] = -8 * RAD * u;
-      j.elbow[1] = (-18 + 4 * u) * RAD;
+      // (the elbow in front of them, the hand beside their own cheek, going from side to side: a whole arm held up
+      // goes across the next one's face on the way, and any higher the hand is in the brim of their hat)
+      const u = easeInOut(clamp01(since / 0.4));
+      j.shoulderX[1] = -70 * RAD * u;
+      j.shoulderZ[1] = (6 + 4 * u) * RAD;
+      j.shoulderY[1] = (14 + Math.sin(t * 8.5 + phase) * 16) * RAD * u;
+      j.elbow[1] = (-14 - 82 * u) * RAD;
       return j;
     }
     case "clap": {

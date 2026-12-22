@@ -104,6 +104,7 @@ test("淘汰挑战赛: eight in the crowd, results with who's through, the next 
 test("practice: 木头人 at the night market, the big dumpling at the back, and a phone that moves under its stare goes back to the start", async ({ browser }) => {
   const me = await phone(browser, "Steve");
   await me.goto("/hide/practice?flat=1");
+  await me.getByRole("tab", { name: "自由玩" }).click();
   await me.getByRole("radio", { name: /木头人/ }).click();
   await expect(me.locator(".play-line")).toContainText("一回头就停");
   await shot(me, "phone-practice-plays");

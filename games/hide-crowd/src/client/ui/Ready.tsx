@@ -4,6 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { GameView } from "../../room/protocol";
 import { t } from "../i18n";
+import { wallNow } from "../now";
 import { sfx } from "../sound";
 import { ARENA_SHORT } from "./Lobby";
 
@@ -13,7 +14,7 @@ const GO_MS = 900;
 /** The time left to get ready, on this screen's clock: more than nothing before the start, less after it (null: long since on). */
 export function useReady(game: GameView, receivedAt: number): number | null {
   const [, tick] = useState(0);
-  const left = game.readyMs > 0 ? game.readyMs - Math.max(0, Date.now() - receivedAt) : null;
+  const left = game.readyMs > 0 ? game.readyMs - Math.max(0, wallNow() - receivedAt) : null;
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const waiting = left !== null && left > 0 && game.phase === "playing";
   useEffect(() => {
@@ -25,7 +26,7 @@ export function useReady(game: GameView, receivedAt: number): number | null {
   useEffect(() => {
     if (!waiting) return;
     return () => {
-      setStartedAt(Date.now());
+      setStartedAt(wallNow());
     };
   }, [waiting]);
   useEffect(() => {
@@ -34,7 +35,7 @@ export function useReady(game: GameView, receivedAt: number): number | null {
     return () => window.clearTimeout(timer);
   }, [startedAt]);
   if (waiting) return left;
-  return startedAt !== null && Date.now() - startedAt < GO_MS && game.phase === "playing" ? startedAt - Date.now() : null;
+  return startedAt !== null && wallNow() - startedAt < GO_MS && game.phase === "playing" ? startedAt - wallNow() : null;
 }
 
 export function Ready(props: { game: GameView; left: number | null; tv?: boolean }) {
