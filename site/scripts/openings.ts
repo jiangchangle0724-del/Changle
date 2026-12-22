@@ -49,7 +49,9 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
           document.documentElement.lang = zh ? "zh-CN" : "en";
           var code = (at[1] || "").toUpperCase(), sign = shell.querySelector(".rt-sign-code");
           sign.textContent = code;
-          sign.style.setProperty("--wide", (code.match(/[MWQ]/g) || []).length);
+          var run = 0;
+          for (var i = 0; i < code.length; i++) run += code[i] === "W" ? 1.4 : code[i] === "M" ? 1.26 : "ACDGHNQVY".indexOf(code[i]) >= 0 ? 0.98 : 0.9;
+          if (run) sign.style.setProperty("--run", run.toFixed(2));
           var say = function (where, cn, en) { shell.querySelector(where).textContent = zh ? cn : en; };
           ${words}
           new MutationObserver(function (_, watch) {

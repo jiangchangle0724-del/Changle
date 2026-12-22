@@ -8,7 +8,7 @@ import { useCrowd } from "../online/table/useCrowd";
 import { useTurning } from "../online/table/useTurning";
 import { RoundTable } from "../online/table/RoundTable";
 import { useLastLook } from "../online/table/Serve";
-import { TableSign } from "../online/table/TableSign";
+import { runOf, TableSign } from "../online/table/TableSign";
 import { ONLINE_MIN, type RoomView } from "../shared/protocol";
 import { useStore } from "../store";
 import { JoinForm } from "./JoinForm";
@@ -73,7 +73,7 @@ export function TvLobby({ room, audio, onJoin }: { room: RoomView; audio: boolea
         <div className="tv-qr">{qr ? <div dangerouslySetInnerHTML={{ __html: qr }} /> : <p className="tv-qr-fallback">{zh ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}</div>
         <p className="tv-or">
           {zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
-          <strong className="tv-code" aria-label={code.split("").join(" ")}>{code}</strong>
+          <strong className="tv-code" style={{ ["--run" as string]: runOf(code).toFixed(2) }} aria-label={code.split("").join(" ")}>{code}</strong>
         </p>
         {nobody &&
           (joining ? (
