@@ -6,6 +6,7 @@ import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sfx";
 import { TRUTH_FLIP_MS } from "../shared/protocol";
 import { CardWords } from "./TruthCard";
+import { useFitLine } from "./TruthReveal";
 import "./TruthDare.css";
 
 /**
@@ -71,6 +72,23 @@ export function WhisperRead({ text, says, lang, onRead }: { text: string; says: 
   );
 }
 
+/** Whom they named. Who said it stands over the card already, so here there's only the name they gave (`by`: for a screen reader). */
+export function WhisperNamed({ by, name, face, lang, mine = false }: { by: string; name: string; face: ReactNode; lang: Lang; mine?: boolean }) {
+  const line = useFitLine<HTMLElement>(name);
+  return (
+    <p className="whisper-named">
+      <span className="whisper-said">
+        {!mine && <span className="ui-visually-hidden">{by} </span>}
+        {lang === "zh" ? (mine ? "你说的是" : "说的是") : mine ? "You named" : "named"}
+      </span>
+      <span className="whisper-whom">
+        {face}
+        <strong ref={line}>{name}</strong>
+      </span>
+    </p>
+  );
+}
+
 /**
  * 悄悄话's coin: up spinning, then how it landed. Heads (open), the table hears the question; tails
  * (hidden), it stays with the one who read it, unless whoever was named (`named`) pays to see it.
@@ -89,20 +107,22 @@ export function WhisperCoin({ landed, lang, named }: { landed: "open" | "hidden"
       >
         <Face />
       </motion.div>
-      <p className="whisper-coin-says">
-        {!landed
-          ? zh
-            ? "抛硬币，正面公开问题，反面保密……"
-            : "Tossing the coin: heads, everyone hears it; tails, it stays secret…"
-          : landed === "open"
+      <div className="whisper-coin-words">
+        <p className="whisper-coin-says">
+          {!landed
             ? zh
-              ? "正面：问题公开"
-              : "Heads: here's the question"
-            : zh
-              ? "反面：问题保密"
-              : "Tails: it stays secret"}
-      </p>
-      {landed === "hidden" && named && <p className="whisper-self">{zh ? `${named} 想知道的话，认罚就能看` : `${named} can take the penalty to see it`}</p>}
+              ? "正面公开，反面保密……"
+              : "Heads, everyone hears it. Tails, it stays secret…"
+            : landed === "open"
+              ? zh
+                ? "问题公开！"
+                : "Here's the question"
+              : zh
+                ? "反面：问题保密"
+                : "Tails: it stays secret"}
+        </p>
+        {landed === "hidden" && named && <p className="whisper-self">{zh ? `${named} 认罚就能看` : `${named} can pay to see it`}</p>}
+      </div>
     </div>
   );
 }

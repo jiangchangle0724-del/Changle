@@ -39,6 +39,8 @@ export function useNetSpin({
 }) {
   const { me, act } = useRoom();
   const [weak, setWeak] = useState(0);
+  /** a spin this phone has sent is on its way: a finger that stops it now would leave this phone's bottle somewhere else */
+  const sent = useRef(false);
   const table = useTurntable({
     count: Math.max(1, count),
     friction,
@@ -50,6 +52,7 @@ export function useNetSpin({
       haptic(5);
     },
     onSettle: () => {
+      sent.current = false;
       sfx.settle();
       haptic([12, 40, 18]);
     },
@@ -58,6 +61,7 @@ export function useNetSpin({
         setWeak(Date.now());
         return;
       }
+      sent.current = true;
       act({ a: "spin", scope, index: p.index, delta: p.delta, duration: p.duration });
       if (still) window.setTimeout(() => table.jump(p.index), 0);
     },
@@ -88,5 +92,5 @@ export function useNetSpin({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count, rest]);
 
-  return { table, weak };
+  return { table, weak, sent };
 }

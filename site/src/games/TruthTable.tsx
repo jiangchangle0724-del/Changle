@@ -244,6 +244,9 @@ export function GlassTable({
       setBy("svg");
     };
     canvas.addEventListener("webglcontextlost", lost);
+    // given back: a fresh one takes over from the drawn bottle
+    const given = () => !gone && setTries((n) => n + 1);
+    canvas.addEventListener("webglcontextrestored", given);
     const back = () => {
       if (document.visibilityState === "visible" && gl.state() === "failed") setTries((n) => n + 1);
     };
@@ -255,6 +258,7 @@ export function GlassTable({
       sizes.disconnect();
       turn();
       canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", given);
       document.removeEventListener("visibilitychange", back);
       glass.current = null;
       gl.dispose();
@@ -343,7 +347,8 @@ const seatsIn = (stage: HTMLElement | null) => [...(stage?.querySelectorAll<HTML
 /** Someone at the table jumps, with a face for it. */
 export function hop(stage: HTMLElement | null, i: number, face: Face) {
   const el = seatsIn(stage)[i];
-  if (!el) return;
+  // (someone who is away stays away)
+  if (!el || el.dataset.face === "away") return;
   el.dataset.face = face;
   el.classList.remove("is-hop");
   void el.offsetWidth;
@@ -736,7 +741,7 @@ export function TruthTable({
                       // (without a finger: the arrow keys)
                       role: "button",
                       tabIndex: 0,
-                      "aria-label": lang === "zh" ? `${p.name}，第 ${i + 1} 个座位。用左右方向键换座位` : `${p.name}, seat ${i + 1}. Left and right arrows change seats`,
+                      "aria-label": lang === "zh" ? `${p.name} 第 ${i + 1} 个座位，用左右方向键换座位` : `${p.name}, seat ${i + 1}. Left and right arrows change seats`,
                       onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
                         const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
                         if (!step) return;
@@ -747,7 +752,7 @@ export function TruthTable({
                   : {})}
               >
                 {p.avatar ?? <Dumpling />}
-                {!!p.dots && (
+                {!!p.dots && !moves?.on && (
                   <span className="td-seat-dots tabular" role="img" aria-label={lang === "zh" ? `受罚 ${p.dots} 次` : `${p.dots} ${p.dots === 1 ? "penalty" : "penalties"}`}>
                     {p.dots}
                   </span>

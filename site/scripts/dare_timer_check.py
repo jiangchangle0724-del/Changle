@@ -133,7 +133,7 @@ def main():
 
         # 3. English
         ctx, pg, errors, timer = truth_dare(browser, base, "en", "对视")
-        check(bar(pg)[0] == "Start the 20 seconds", f"English: {bar(pg)}")
+        check(bar(pg)[0] == "Start 20 seconds", f"English: {bar(pg)}")
         timer.get_by_role("button").click()
         pg.wait_for_timeout(1200)
         check(bar(pg)[0] == "Pause", "English: Pause while counting")

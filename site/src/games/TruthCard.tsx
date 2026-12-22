@@ -1,5 +1,5 @@
 import { Ear, Flame, MessageCircleQuestionMark, Pause, Play, RotateCcw, Zap } from "lucide-react";
-import { animate, motion, useMotionValue, useTransform } from "motion/react";
+import { animate, motion, useIsPresent, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
 import type { Heat } from "../data/truthDare";
 import type { Lang } from "../i18n";
@@ -69,12 +69,15 @@ export function TruthPicks({
   fate,
   onFate,
   slots,
+  quiet = false,
 }: {
   lang: Lang;
   onPick?: (kind: "truth" | "dare") => void;
   fate?: "truth" | "dare" | null;
   onFate?: () => void;
   slots: { current: Slots };
+  /** a screen that makes no sound of its own */
+  quiet?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState<"truth" | "dare" | null>(null);
@@ -88,6 +91,8 @@ export function TruthPicks({
   }, [took]);
   const done = useRef(onFate);
   done.current = onFate;
+  const still = useRef(quiet);
+  still.current = quiet;
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -120,6 +125,7 @@ export function TruthPicks({
       timers.push(
         window.setTimeout(() => {
           setLit((gaps.length - 1 - step) % 2 === 0 ? fate : fate === "truth" ? "dare" : "truth");
+          if (still.current) return;
           truthSfx.fate(step);
           haptic(6);
         }, at),
@@ -199,7 +205,6 @@ function useFit(text: string) {
     const words = el?.firstElementChild as HTMLElement | null;
     if (!el || !words) return;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const least = Math.round(rem * 0.875);
     let seen = "";
     const fit = () => {
       const w = el.clientWidth;
@@ -208,6 +213,8 @@ function useFit(text: string) {
       const state = `${w}x${h} ${says}`;
       if (state === seen || !h) return;
       seen = state;
+      // (the longest card on a phone on its side has a strip to stand on: a little smaller there, not over its note)
+      const least = Math.round(rem * (h < 100 ? 0.75 : 0.875));
       // about eight characters to a line at the largest, so a sentence still reads as one
       let hi = Math.max(least, Math.floor(Math.min(rem * 4, w / 8)));
       words.style.maxWidth = "";
@@ -274,6 +281,7 @@ export function TruthCard({
   corner,
   foot,
   onSwipe,
+  waits = false,
   yes,
   no,
   ref,
@@ -290,6 +298,8 @@ export function TruthCard({
   corner?: ReactNode;
   foot?: ReactNode;
   onSwipe?: (dir: 1 | -1) => void;
+  /** online: whether it is over comes back from the table; until then a thrown card is only on its way */
+  waits?: boolean;
   /** what letting go to the right and to the left would do */
   yes?: string;
   no?: string;
@@ -299,6 +309,8 @@ export function TruthCard({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const flip = useRef<HTMLDivElement>(null);
+  /** on its way out it still lies over the next one for a moment: nothing on it may be pressed or thrown any more */
+  const here = useIsPresent();
   const [turning, setTurning] = useState(!!from && !reduced());
   const x = useMotionValue(0);
   const rotate = useTransform(x, (v) => v * 0.045);
@@ -349,10 +361,22 @@ export function TruthCard({
   const dragged = useRef(false);
   const free = useRef(true);
   const spring = useRef<ReturnType<typeof animate> | null>(null);
+  // thrown, and nobody heard (the line is down online): it comes back, to be thrown again
+  const [thrown, setThrown] = useState(false);
+  useEffect(() => {
+    if (!waits || !thrown || !here) return;
+    const id = window.setTimeout(() => {
+      setThrown(false);
+      free.current = true;
+      spring.current = animate(x, 0, { type: "spring", stiffness: 300, damping: 30 });
+    }, 4000);
+    return () => window.clearTimeout(id);
+  }, [waits, thrown, here, x]);
   const reach = () => box.current?.clientWidth ?? 320;
   const fling = (dir: 1 | -1, velocity = 0) => {
     if (!free.current) return;
     free.current = false;
+    setThrown(true);
     spring.current?.stop();
     if (reduced()) return;
     spring.current = animate(x, dir * (reach() * 1.25 + 60), { type: "spring", stiffness: 190, damping: 30, velocity: dir * Math.max(700, Math.abs(velocity)) });
@@ -360,7 +384,7 @@ export function TruthCard({
   };
   useImperativeHandle(ref, () => ({ fling: (dir) => fling(dir) }));
   const down = (e: ReactPointerEvent<HTMLElement>) => {
-    if (!onSwipe || turning || !free.current || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (!onSwipe || !here || turning || !free.current || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     spring.current?.stop();
     dragged.current = false;
     touch.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, at: x.get(), on: Math.abs(x.get()) > 2, seen: [{ t: e.timeStamp, x: e.clientX }] };
@@ -388,7 +412,7 @@ export function TruthCard({
     const f = touch.current;
     if (!f || e.pointerId !== f.id) return;
     touch.current = null;
-    if (!f.on) return;
+    if (!f.on || !here) return;
     const a = f.seen[0];
     const z = f.seen[f.seen.length - 1];
     // a finger that paused before lifting isn't throwing
@@ -417,7 +441,7 @@ export function TruthCard({
         onPointerUp={up}
         onPointerCancel={up}
         onClickCapture={(e) => {
-          if (!dragged.current) return;
+          if (here && !dragged.current) return;
           dragged.current = false;
           e.stopPropagation();
           e.preventDefault();
@@ -530,7 +554,7 @@ export function TruthFuse({ seconds, lang }: { seconds: number; lang: Lang }) {
             {state === "ready"
               ? zh
                 ? `开始计时 ${durationLabel(seconds, "zh")}`
-                : `Start the ${durationLabel(seconds, "en")}`
+                : `Start ${durationLabel(seconds, "en")}`
               : state === "running"
                 ? zh
                   ? "暂停"
@@ -544,7 +568,7 @@ export function TruthFuse({ seconds, lang }: { seconds: number; lang: Lang }) {
                     : "Time's up! Again?"}
           </span>
         </span>
-        {(state === "running" || state === "paused") && <b className="tabular">{clock}</b>}
+        {(state === "running" || state === "paused") && <b className="tabular" aria-live="off">{clock}</b>}
       </button>
     </div>
   );

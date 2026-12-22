@@ -100,7 +100,7 @@ export function TruthOwn({
               kind === "truth"
                 ? zh
                   ? "一个你一直想问大家的问题"
-                  : "A question you've always wanted to ask"
+                  : "A question you're dying to ask"
                 : zh
                   ? "一件你想看别人做的事"
                   : "Something you'd love to see someone do"

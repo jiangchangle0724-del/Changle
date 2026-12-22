@@ -18,7 +18,7 @@ import { TruthRecap } from "../../games/TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "../../games/TruthReveal";
 import { TruthRules } from "../../games/TruthRules";
 import { hop, seatUnder, TruthTable } from "../../games/TruthTable";
-import { WhisperCoin, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
+import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
 import { fairSeats } from "../../games/truthRules";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { truthSfx } from "../../games/truthSound";
@@ -51,10 +51,14 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const seats = usePlayers();
   const count = Math.max(2, seats.length);
 
-  // the bottle rests where it last pointed
+  // the bottle rests where it last pointed. A phone that comes back in the middle of a spin hasn't
+  // seen it turn: there it waits at whoever spins it, or it would know before everyone else
+  const stopped = useReached(v.revealAt);
   const last = useRef(0);
+  const watched = useRef(false);
   const chosenAt = v.chosen ? seats.findIndex((s) => s.id === v.chosen) : -1;
-  if (chosenAt >= 0) last.current = chosenAt;
+  const pointsAt = v.phase === "choose" && !stopped && !watched.current && !reduced() ? seats.findIndex((s) => s.id === v.spinner) : chosenAt;
+  if (pointsAt >= 0) last.current = pointsAt;
   const rest = Math.min(last.current, count - 1);
 
   // a fair bottle: never the one spinning, nobody away, nobody picked far more often than the rest
@@ -69,8 +73,9 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     [seats, v.spinner, v.picked],
   );
   const mySpin = v.phase === "spin" && v.spinner === me;
-  const { table, weak } = useNetSpin({ scope: "truth", count, canSpin: mySpin, rest, friction: 1.1, tick: 0.55, pointer: true, still: reduced(), allow: (i) => fair.has(seats[i]?.id ?? "") });
-  const landed = useReached(v.revealAt) && !table.spinning;
+  const { table, weak, sent: onItsWay } = useNetSpin({ scope: "truth", count, canSpin: mySpin, rest, friction: 1.1, tick: 0.55, pointer: true, still: reduced(), allow: (i) => fair.has(seats[i]?.id ?? "") });
+  watched.current = table.spinning || (watched.current && v.phase !== "spin");
+  const landed = stopped && !table.spinning;
   const chosenMe = v.chosen === me;
   const choosing = v.phase === "choose" && landed;
   useYourTurn(mySpin);
@@ -111,7 +116,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     onPointerDown: (e: ReactPointerEvent<Element>) => {
       start.current = { x: e.clientX, y: e.clientY };
       tapped.current = false;
-      table.handlers.onPointerDown(e);
+      if (!onItsWay.current) table.handlers.onPointerDown(e);
     },
     // a tap on the table spins it too
     onPointerUp: (e: ReactPointerEvent<Element>) => {
@@ -132,12 +137,14 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   /** the bottle's landings this phone has seen: each pops the cork and lights the room */
   const [pop, setPop] = useState(0);
   /** the cork has come down and the two cards are up */
-  const [up, setUp] = useState(v.phase !== "spin");
+  const [up, setUp] = useState(v.phase === "card" || choosing);
   const landedWas = useRef(choosing);
   useEffect(() => {
     const was = landedWas.current;
     landedWas.current = choosing;
     if (!choosing || was) return;
+    // (who came back halfway: it stands at the one it picked as everyone else's stops)
+    if (table.frontIndex !== rest) table.jump(rest);
     setPop((n) => n + 1);
     if (!sound) return;
     truthSfx.landed(v.heat, true);
@@ -232,7 +239,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
 
   const chosenSeat = chosenAt >= 0 ? seats[chosenAt] : undefined;
   const name = chosenMe ? ui("yourTurnNow") : nameOf(v.chosen);
-  const showing = up && !!v.chosen && v.phase !== "spin";
+  const showing = up && !!v.chosen && (v.phase === "card" || choosing);
   const place = open ? "card" : "choose";
   const lastUp = useRef(v.chosen);
   if (v.chosen) lastUp.current = v.chosen;
@@ -433,12 +440,15 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   /* what's on a whisper's card, for the one reading it and for everyone else */
   const whisper = v.named ? (
     <div className="td-coin">
-      <p className="whisper-named">
-        {zh ? `${nameOf(v.chosen)} 说的是` : `${nameOf(v.chosen)} named`} {namedAt >= 0 && (photoOf(seats[namedAt], 44) ?? <Dumpling color={seatColor(namedAt)} face={coin ? "picked" : "near"} />)}{" "}
-        <strong>{nameOf(v.named)}</strong>
-      </p>
+      <WhisperNamed
+        by={nameOf(v.chosen)}
+        name={nameOf(v.named)}
+        face={namedAt >= 0 && (photoOf(seats[namedAt], 44) ?? <Dumpling color={seatColor(namedAt)} face={coin ? "picked" : "near"} />)}
+        lang={lang}
+        mine={chosenMe}
+      />
       {coin === "open" && v.prompt ? <CardWords text={tr(v.prompt)} /> : <WhisperCoin landed={coin} lang={lang} named={mayPay && v.named !== me ? nameOf(v.named) : undefined} />}
-      {coin === "open" && v.prompt && <p className="td-note">{zh ? "正面：问题公开" : "Heads: here's the question"}</p>}
+      {coin === "open" && v.prompt && <p className="td-note">{zh ? "问题公开了，大家都能看" : "Out in the open: everyone sees it"}</p>}
     </div>
   ) : chosenMe && v.prompt ? (
     asked ? (
@@ -544,6 +554,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                 yes={doneWord}
                 no={zh ? "认罚" : "I'll pay"}
                 onSwipe={secret || !chosenMe ? undefined : (dir) => (dir > 0 ? done() : pass())}
+                waits
                 corner={
                   chosenMe && v.swapLeft && !v.named && !asked ? (
                     <span className="td-corner">

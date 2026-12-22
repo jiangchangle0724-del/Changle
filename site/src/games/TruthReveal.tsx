@@ -60,14 +60,45 @@ export function useCarry(spot: string, start: () => DOMRect | null | undefined, 
   return box;
 }
 
+/** One line as large as its room lets it be: a long name gets smaller before it gets cut. */
+export function useFitLine<T extends HTMLElement>(text: string) {
+  const line = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = line.current;
+    const holds = el?.parentElement;
+    if (!el || !holds) return;
+    let room = -1;
+    const all = document.createRange();
+    const fit = () => {
+      if (holds.clientWidth === room) return;
+      el.style.fontSize = "";
+      all.selectNodeContents(el);
+      // (measured to a part of a pixel: half of one too many already ends in "…")
+      const over = all.getBoundingClientRect().width / Math.max(1, el.getBoundingClientRect().width);
+      if (over > 1) el.style.fontSize = `${Math.max(13, Math.floor((parseFloat(getComputedStyle(el).fontSize) / over) * 10 - 0.5) / 10)}px`;
+      room = holds.clientWidth;
+    };
+    fit();
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(holds);
+    void document.fonts?.ready.then(() => {
+      room = -1;
+      fit();
+    });
+    return () => sizes.disconnect();
+  }, [text]);
+  return line;
+}
+
 /** Whoever is up: large over the two cards, then small on the edge of the one turned over, their name beside them. */
 export function WhoUp({ ref, place, face, name, children }: { ref: Ref<HTMLDivElement>; place: "choose" | "card"; face: ReactNode; name: string; children?: ReactNode }) {
+  const line = useFitLine<HTMLSpanElement>(`${name} ${place}`);
   return (
     <div ref={ref} className="td-who" data-place={place}>
       <span className="td-who-face" data-moves="face">
         {face}
       </span>
-      <span className="td-who-name turn-name" data-moves="name">
+      <span ref={line} className="td-who-name turn-name" data-moves="name">
         {name}
       </span>
       {place === "card" && <span className="td-tags">{children}</span>}
@@ -119,7 +150,7 @@ export function useNoDoubleTap(moment: string) {
     else since.current = performance.now();
   }, [moment]);
   return (e: SyntheticEvent) => {
-    if (performance.now() - since.current > 320) return;
+    if (performance.now() - since.current > 400) return;
     e.preventDefault();
     e.stopPropagation();
   };

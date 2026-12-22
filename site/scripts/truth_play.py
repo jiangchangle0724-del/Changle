@@ -46,6 +46,7 @@ def dock(pg):
 
 
 def spin(pg):
+    pg.wait_for_timeout(450)  # for 0.4 s after a change taps do nothing (a double tap): a person isn't faster
     dock(pg).last.click()
 
 

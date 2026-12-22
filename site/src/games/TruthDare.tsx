@@ -26,7 +26,7 @@ import { TruthRecap } from "./TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "./TruthReveal";
 import { TruthRules } from "./TruthRules";
 import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
-import { WhisperCoin, WhisperNames, WhisperRead } from "./TruthWhisper";
+import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
 import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
 import { truthSfx } from "./truthSound";
 import { fairSeats, freshFirst, markSeen, readOwn, readSeating, seatPeople, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
@@ -773,11 +773,9 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 {kind === "secret" ? (
                   named ? (
                     <div className="td-coin">
-                      <p className="whisper-named">
-                        {zh ? `${who.name} 说的是` : `${who.name} named`} <Dumpling color={colorOf(named)} face={flipping ? "near" : "picked"} /> <strong>{namedName}</strong>
-                      </p>
+                      <WhisperNamed by={who.name} name={namedName} face={<Dumpling color={colorOf(named)} face={flipping ? "near" : "picked"} />} lang={lang} />
                       {coin === "open" && !flipping ? <CardWords text={tr(words)} /> : <WhisperCoin landed={flipping ? null : coin} lang={lang} named={mayPay ? namedName : undefined} />}
-                      {coin === "open" && !flipping && <p className="td-note">{zh ? "正面：问题公开" : "Heads: here's the question"}</p>}
+                      {coin === "open" && !flipping && <p className="td-note">{zh ? "问题公开了，大家都能看" : "Out in the open: everyone sees it"}</p>}
                     </div>
                   ) : asked ? (
                     <WhisperNames
@@ -793,7 +791,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                       }}
                     />
                   ) : (
-                    <WhisperRead text={tr(words)} says={zh ? `把手机给 ${who.name}，只让 TA 看` : `Hand the phone to ${who.name}. Eyes only for them.`} lang={lang} onRead={() => setSeen(true)} />
+                    <WhisperRead text={tr(words)} says={zh ? `把手机给 ${who.name}，只让 TA 看` : `Hand the phone to ${who.name}. For their eyes only.`} lang={lang} onRead={() => setSeen(true)} />
                   )
                 ) : undefined}
               </TruthCard>

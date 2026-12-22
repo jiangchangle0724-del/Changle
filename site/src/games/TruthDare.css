@@ -33,6 +33,9 @@
 /* the buttons, by the thumb: always there, so nothing above them ever moves */
 .td-dock {
   grid-row: 4;
+  position: relative;
+  /* (over the scene: whatever a card says, the way on is never under it) */
+  z-index: 3;
   display: flex;
   gap: var(--space-3);
   min-height: calc(var(--tap) + var(--space-4) * 2);
@@ -167,6 +170,14 @@
 }
 /* the narrowest phones, where English needs the room */
 @media (max-width: 359px) {
+  /* (online there is a ⋯ as well) */
+  .td.is-net .td-top .own-open {
+    min-width: var(--tap);
+    padding: 0 var(--space-2);
+  }
+  .td.is-net .td-top .own-open > span:not(.own-badge) {
+    display: none;
+  }
   .td-top .lang-tab button {
     padding-inline: var(--space-3);
   }
@@ -1019,6 +1030,12 @@
   .td-face {
     padding-block: var(--space-1) var(--space-3);
   }
+  /* (the printed line nearer the edge, not through the kind's name) */
+  .td-face::after {
+    inset: var(--space-1);
+    border-width: 1px;
+    border-radius: calc(var(--r-sheet) - var(--space-1));
+  }
   .td-face-top {
     min-height: var(--space-8);
   }
@@ -1161,8 +1178,7 @@
 .whisper-names > :last-child {
   margin-bottom: auto;
 }
-.whisper-ask,
-.whisper-named {
+.whisper-ask {
   margin: 0;
   font: 800 var(--text-xl) / 1.3 var(--font-display);
   text-align: center;
@@ -1242,15 +1258,34 @@
   min-height: 0;
 }
 .whisper-named {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1) var(--space-2);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
 }
-.whisper-named .dumpling {
-  width: var(--tap);
-  height: var(--tap);
+.whisper-said {
+  font-weight: 700;
+}
+.whisper-whom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  font: 900 var(--text-2xl) / 1.25 var(--font-display);
+}
+.whisper-whom > strong {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.whisper-whom > :is(.dumpling, .avatar) {
+  flex: none;
+  width: var(--space-12) !important;
+  height: var(--space-12) !important;
 }
 /* the coin: in the air, then the side it landed on */
 .whisper-coin-wrap {
@@ -1275,12 +1310,79 @@
   width: var(--icon-lg);
   height: var(--icon-lg);
 }
+.whisper-coin-words {
+  display: grid;
+  gap: var(--space-2);
+}
 .whisper-coin-says {
   margin: 0;
   font-weight: 800;
   line-height: 1.35;
   text-align: center;
   text-wrap: balance;
+}
+.whisper-coin-words .whisper-self {
+  line-height: 1.35;
+  text-wrap: balance;
+}
+/* a short card: the name on the same line, the coin beside what it says */
+@container td-card (max-height: 330px) {
+  .td-coin {
+    gap: var(--space-2);
+  }
+  .whisper-named {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+  .whisper-said {
+    flex: none;
+    font-size: var(--text-sm);
+  }
+  /* (a long English name is a third narrower in the running type) */
+  .whisper-whom {
+    font: 900 var(--text-lg) / 1.25 var(--font-text);
+  }
+  .whisper-whom > :is(.dumpling, .avatar) {
+    width: var(--space-8) !important;
+    height: var(--space-8) !important;
+  }
+  .whisper-coin-wrap {
+    grid-template-columns: auto minmax(0, auto);
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+  }
+  .whisper-coin {
+    width: calc(var(--tap) + var(--space-3));
+    height: calc(var(--tap) + var(--space-3));
+  }
+  .whisper-coin svg {
+    width: var(--space-8);
+    height: var(--space-8);
+  }
+  .whisper-coin-words {
+    gap: var(--space-1);
+  }
+  .whisper-coin-words > p {
+    font-size: var(--text-sm);
+    text-align: start;
+  }
+  /* (there it is, for all to see) */
+  .td-coin .td-note {
+    display: none;
+  }
+}
+/* the smallest of all (online, a phone on its side): the face and the name say it */
+@container td-card (max-height: 236px) and (max-width: 270px) {
+  .whisper-said {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* ---------- sheets ---------- */

@@ -32,25 +32,32 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const custom = usePenaltyText().isCustom;
   const count = Math.max(2, players.length);
 
-  // the bottle rests where it last pointed
+  // the bottle rests where it last pointed. A screen that comes on in the middle of a spin hasn't seen
+  // it turn: there it waits at whoever spins it, or it would give away who it picks
+  const stopped = useReached(v.revealAt);
   const last = useRef(0);
+  const watched = useRef(false);
   const chosenAt = v.chosen ? players.findIndex((s) => s.id === v.chosen) : -1;
-  if (chosenAt >= 0) last.current = chosenAt;
+  const pointsAt = v.phase === "choose" && !stopped && !watched.current ? players.findIndex((s) => s.id === v.spinner) : chosenAt;
+  if (pointsAt >= 0) last.current = pointsAt;
   const rest = Math.min(last.current, count - 1);
   const table = useScreenSpin({ scope: "truth", count, rest, sound, friction: 1.1, tick: 0.55 });
-  const landed = useReached(v.revealAt) && !table.spinning;
+  watched.current = table.spinning || (watched.current && v.phase !== "spin");
+  const landed = stopped && !table.spinning;
   const choosing = v.phase === "choose" && landed;
 
   // the room and its sounds: a heartbeat as the bottle crawls, the cork, the choice, applause when a
   // truth is told or a dare done, the coin
   const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(v.heat));
   const [pop, setPop] = useState(0);
-  const [up, setUp] = useState(v.phase !== "spin");
+  const [up, setUp] = useState(v.phase === "card" || choosing);
   const landedWas = useRef(choosing);
   useEffect(() => {
     const was = landedWas.current;
     landedWas.current = choosing;
     if (!choosing || was) return;
+    // (who came on halfway: it stands at the one it picked as everyone else's stops)
+    if (table.frontIndex !== rest) table.jump(rest);
     setPop((n) => n + 1);
     if (!sound) return;
     truthSfx.landed(v.heat, true);
@@ -119,7 +126,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const mood: RoomMood = v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : v.kind === "secret" && !v.named ? "secret" : "card";
 
   let side;
-  if (v.phase === "spin" || !up)
+  if (v.phase === "spin" || !up || (v.phase === "choose" && !choosing))
     side = (
       <div className="tvtd-side" key={`spin-${v.spinner}`}>
         {who(v.spinner, v.phase === "spin" ? "idle" : "near", 210)}
@@ -137,7 +144,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           <strong className="tvtd-name">{name(v.chosen)}</strong>
         </p>
         <div className="tvtd-picks">
-          <TruthPicks lang={lang} slots={slots} fate={fating ? (kind as "truth" | "dare") : null} onFate={() => setFated(true)} />
+          <TruthPicks lang={lang} slots={slots} fate={fating ? (kind as "truth" | "dare") : null} onFate={() => setFated(true)} quiet={!sound} />
         </div>
         <p className="tvtd-line">{fating ? tx("听天由命……", "Left to chance…") : tx("在自己的手机上选一张", "Picking a card on their phone")}</p>
       </div>
