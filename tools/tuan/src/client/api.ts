@@ -12,7 +12,7 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
-import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage, type Worded, type WordsPage } from "../api";
+import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage, type Worded, type WordsPage } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import type { BookingMove, BookingPlan } from "../engine/booking";
@@ -73,9 +73,14 @@ export function pushedHere(): Pushed {
   return { merchant: kept.merchant === true, orders: codes(kept.orders), all: kept.all === true, off: codes(kept.off), goods: kept.goods === true, shops: kept.shops === true, opens: codes(kept.opens) };
 }
 export const notePushed = (pushed: Pushed): void => write("tuan.push", JSON.stringify(pushed));
-/** The shop a merchant's home showed last, of the several an account runs (My.tsx): its address. */
+/** The shop a merchant's home showed last, of the several an account runs (Desk.tsx): its address. */
 export const myShopHere = (): string => read("tuan.myshop") ?? "";
 export const keepMyShop = (slug: string): void => write("tuan.myshop", slug);
+/** 商家后台's places along the bottom as they were last (Desk.tsx): drawn while the home is still on its way. */
+export const savedPlaces = (): string[] => (read("tuan.places") ?? "").split(",").filter(Boolean);
+export const savePlaces = (places: readonly string[]): void => write("tuan.places", places.join());
+/** The shop 商家后台 shows, of the ones an account runs: the one asked for, else the one shown last on this phone, else the newest. */
+export const shopShown = <T extends { slug: string }>(shops: readonly T[], asked = ""): T | undefined => shops.find((shop) => shop.slug === (asked || myShopHere())) ?? shops[0];
 
 /** The shops kept on this phone (收藏), the last kept first: their addresses. */
 export const keptShops = (): string[] => keptCards().map((card) => card.slug);
@@ -811,9 +816,9 @@ export const lookMine = buyerRead((orders: { code: string; tail: string }[]): Pr
 // ---------- a merchant, signed in with their changle.ca account ----------
 
 const STAFF = "tuan.staff";
-/** Whether this phone has opened 我的团 for a shop: track.ts counts nothing on it. */
+/** Whether this phone has opened 商家后台 for a shop: track.ts counts nothing on it. */
 export const staffPhone = (): boolean => read(STAFF) === "1";
-/** 我的团: what a merchant runs. A phone that opens it for a shop (its owner, a helper, the site's owner) is marked, so the shops' own visits stay out of 增长. */
+/** 商家后台: what a merchant runs. A phone that opens it for a shop (its owner, a helper, the site's owner) is marked, so the shops' own visits stay out of 增长. */
 export const getMy = (): Promise<MyHome> =>
   merchant<MyHome>("/my").then((home) => {
     write(STAFF, home.me.owner || home.shops.length ? "1" : "");
@@ -862,6 +867,9 @@ export async function sendMedium(id: string, medium: Blob): Promise<void> {
 /** 销售报表: a shop's sales a day, a week or a month at a time. */
 export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => merchant(`/owner/growth?by=${by}`);
 export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => merchant(`/my/shops/${slug}/report?by=${by}`);
+/** 商家后台 · 订单 (T81): a shop's orders of the last 30 days, from all its group buys. */
+export const deskPath = (slug: string): string => `/my/shops/${slug}/orders`;
+export const getDesk = (slug: string): Promise<DeskPage> => merchant(deskPath(slug));
 /** 收款对账: a shop's recent orders, to match the bank's notices against on this phone. */
 export const getMyPayments = (slug: string, fresh = false): Promise<PaymentsPage> => merchant(`/my/shops/${slug}/payments`, fresh);
 /** 店员账号: helpers can be managed even without access to the rest of the shop's settings. */

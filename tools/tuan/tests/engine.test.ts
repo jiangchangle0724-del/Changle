@@ -489,7 +489,7 @@ describe("asking to open a shop", () => {
   it("mails in both languages, a long name cut to fit the subject", () => {
     const told = appliedNotice("小厨房", "farm", "a@example.com", false);
     expect(told.subject).toBe("温村好物 开店申请 · Shop application · 小厨房");
-    expect(told.text).toBe(["新的开店申请：「小厨房」（农场），申请人 a@example.com。", "在「我的团」最上面审核：通过、退回或不通过。", "", 'A new shop application: "小厨房" (farm), from a@example.com.', "Review it at the top of My group buys: approve it, send it back or decline it."].join("\n"));
+    expect(told.text).toBe(["新的开店申请：「小厨房」（农场），申请人 a@example.com。", "打开审核：通过、退回或不通过。", "", 'A new shop application: "小厨房" (farm), from a@example.com.', "Open it to approve it, send it back or decline it."].join("\n"));
     expect(appliedNotice("小厨房", "leader", "a@example.com", true).text).toMatch(/^改过以后又交来的开店申请：「小厨房」（团长）/);
     expect(Array.from(appliedNotice("长".repeat(200), "leader", "a@example.com", false).subject).length).toBe(SUBJECT_MAX);
     expect(decidedNotice({ do: "accept" }, "小厨房").subject).toBe("温村好物 「小厨房」开通了 · Your shop is open");
