@@ -115,7 +115,7 @@ export function BookPage({ lang, cur, rates, faces, scan, Share, book, onWithin,
   // the row someone is on is filled up with things most people buy, until there are a few of their own
   const ghosts = editing || things.length > 5 ? [] : unmet(book.items).slice(0, things.length ? (3 - (things.length % 3)) % 3 : 6);
   return (
-    <div className="shop-body shop-book" data-empty={!things.length || undefined}>
+    <div className="shop-body shop-book">
       <div className="book-wall" ref={wall}>
         <div className="book-head">
           <h2>{say(lang, "bookName")}</h2>

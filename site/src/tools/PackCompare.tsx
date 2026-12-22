@@ -519,7 +519,6 @@ export function PackCompare({
             className="shop-tags"
             ref={tags}
             data-n={n}
-            data-about={!!about || undefined}
             data-copy-off
             onScroll={(e) => {
               const from = canvas.current!.getBoundingClientRect().left;

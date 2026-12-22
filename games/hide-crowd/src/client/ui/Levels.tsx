@@ -137,7 +137,8 @@ export function LevelMap(props: { records: Records; seat: number; from?: number;
         onClose={() => setAsked(null)}
         onStart={(id) => {
           setAsked(null);
-          track("again", "one");
+          // (the first of a visit is its start, which the site has counted)
+          if (props.picked) track("again", "one");
           // (what it asks has just been read: no card)
           props.send({ t: "level", id, card: false });
         }}
