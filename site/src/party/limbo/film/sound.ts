@@ -219,7 +219,8 @@ export async function filmSound(script: Script, reel: Reel, heard: Heard[]): Pro
   await Promise.all(
     shouts.map(async ({ id, at }) => {
       try {
-        const res = await fetch(hypeUrl(id));
+        // (they were fetched for the game: here at once, or not worth waiting for)
+        const res = await fetch(hypeUrl(id), { signal: AbortSignal.timeout?.(5000) });
         if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return;
         const line = await c.decodeAudioData(await res.arrayBuffer());
         play(line, at, out, 1.15);

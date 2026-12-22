@@ -1012,6 +1012,21 @@ html[data-turned="cw"] .ui-game-menu {
   background: var(--color-raised);
   color: var(--color-text-2);
 }
+.lb-film[hidden] {
+  display: none;
+}
+.lb-film-none {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 34ch;
+  padding-block: var(--space-6);
+  line-height: var(--leading);
+  text-align: center;
+}
+.lb-film-none p {
+  margin: 0 0 var(--space-2);
+}
 .lb-film :is(canvas, video):not([hidden]) {
   display: block;
   width: 100%;

@@ -54,6 +54,10 @@ const FREE_CLOSE = { x: PHONE / 2, y: 316, w: PHONE, h: 470 };
 const CLOSE_S = 1.5;
 
 class TooSlow extends Error {}
+/** This browser writes no kind of video: trying again won't help. */
+class NoFilms extends Error {
+  name = "NoFilms";
+}
 
 /** The checks make a small film with fewer pictures in it (they draw without a graphics chip). */
 type Dev = { __limboFilm?: { wide?: number; fps?: number } };
@@ -135,6 +139,9 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
   const stop = css.getPropertyValue("--stop").trim() || "#ff4d6d";
   const painter = makePainter(on, k, { zh: reel.zh, gel: reel.gel, ...type });
   const people = document.createElement("canvas");
+  // (the phone went off to do something else, and took the graphics with it)
+  let lost = false;
+  people.addEventListener("webglcontextlost", () => (lost = true));
   const heard: Heard[] = [];
   let at = 0;
   const world = createWorld(people, { gel: reel.gel, hour: hourAt(FIRST), reduced: false, drawn: !wants3d(), festive: festiveNow(), heard: (what) => heard.push({ what, at }) });
@@ -147,6 +154,7 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, size: { 
   if (band) output.addAudioTrack(band);
   const check = () => {
     if (signal.aborted) throw new DOMException("called off", "AbortError");
+    if (lost) throw new Error("interrupted");
   };
   try {
     view(FREE);
@@ -236,6 +244,9 @@ async function soundOf(): Promise<AudioCodec | null> {
 /** The film, drawn on `on` as it is made (what it shows is worth watching, faster or slower than life). */
 export async function makeFilm(reel: Reel, on: HTMLCanvasElement, how: Shooting): Promise<Blob> {
   const { getFirstEncodableVideoCodec, Quality } = await import("mediabunny");
+  // (started over smaller, it doesn't count from nothing again)
+  let most = 0;
+  const work: Shooting = { signal: how.signal, progress: (p) => how.progress((most = Math.max(most, p))) };
   const [type, sound] = await Promise.all([typefaces(wordsOf(reel)), soundOf()]);
   const script = filmScript(reel.clips, limboStyle(Math.max(3, reel.level)).bpm);
   const sizes = dev()?.wide ? [{ wide: dev()!.wide!, bits: 2_500_000 }] : SIZES;
@@ -245,12 +256,12 @@ export async function makeFilm(reel: Reel, on: HTMLCanvasElement, how: Shooting)
     if (!codec) continue;
     const last = i === sizes.length - 1;
     try {
-      return await shoot(reel, script, on, size, codec, sound, type, last, how);
+      return await shoot(reel, script, on, size, codec, sound, type, last, work);
     } catch (e) {
       if (last || !(e instanceof TooSlow)) throw e;
     }
   }
-  throw new Error("no film here");
+  throw new NoFilms();
 }
 
 export type { Shot };

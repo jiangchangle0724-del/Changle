@@ -24,6 +24,8 @@ import type { Poster } from "./poster";
 
 type Made = { file: File; url: string };
 type Kind = "film" | "poster";
+/** "failed": this time; "never": this browser writes no films. */
+type Film = Made | number | "failed" | "never" | undefined;
 
 /** The picture as a data: address: what WeChat's long press saves and sends (it doesn't take a blob: one). */
 const dataUrlOf = (blob: Blob): Promise<string> =>
@@ -111,8 +113,8 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
     }
   }, []);
 
-  // ---- the film: not asked for (undefined), being made (how much of it is, in hundredths), couldn't be (null), or made
-  const [film, setFilm] = useState<Made | number | null | undefined>(undefined);
+  // ---- the film: not asked for (undefined), being made (how much of it is, in hundredths), couldn't be, or made
+  const [film, setFilm] = useState<Film>(undefined);
   const screen = useRef<HTMLCanvasElement>(null);
   const work = useRef<AbortController | null>(null);
   const url = useRef("");
@@ -139,8 +141,8 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
       setFilm({ file: new File([blob], named("mp4"), { type: "video/mp4" }), url: url.current });
       sfx.pluck(9, 0.6);
       haptic([12, 40, 12]);
-    } catch {
-      if (!c.signal.aborted) setFilm(null);
+    } catch (e) {
+      if (!c.signal.aborted) setFilm(e instanceof Error && e.name === "NoFilms" ? "never" : "failed");
     }
   }, [drop]);
   const filming = typeof film === "number";
@@ -151,15 +153,17 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
   useEffect(() => tell.current.onFilm(filming), [filming]);
   const sendPicture = useSend(picture);
   const sendFilm = useSend(typeof film === "object" ? film : undefined);
-  // (another game is over: what was made of the last one is out of date)
-  const up = useRef(open);
-  up.current = open;
-  useEffect(() => {
-    if (!ended || up.current) return;
+  // (another game: what was made of the last one goes, once it's out of their hands)
+  const forget = useCallback(() => {
     drop();
     setFilm(undefined);
     setPicture(undefined);
-  }, [ended, drop]);
+  }, [drop]);
+  const up = useRef(open);
+  up.current = open;
+  useEffect(() => {
+    if (!up.current) forget();
+  }, [ended, forget]);
 
   const show = (kind: Kind) => {
     setTab(kind);
@@ -170,7 +174,7 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
     setOpen(true);
     setBoth(films);
     // (a film that's made is kept as long as this end is up)
-    if (films && (film === undefined || film === null)) {
+    if (films && (film === undefined || film === "failed")) {
       setTab("film");
       void roll();
     }
@@ -179,12 +183,12 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
   };
   const shut = () => {
     setOpen(false);
-    if (!filming) return;
-    drop();
-    setFilm(undefined);
+    if (filming || !ended) forget();
   };
 
   const Icon = films ? Clapperboard : ImageDown;
+  // (WeChat's own browser has nothing to press: a long press on the picture does it)
+  const foot = shown === "film" ? film !== "failed" && film !== "never" && <FilmFoot film={film} send={sendFilm} zh={zh} /> : picture && !inWeChat() && <PosterFoot send={sendPicture} zh={zh} />;
   return {
     button: (
       <button type="button" className="btn btn-lg lb-quiet lb-keep" onClick={openUp}>
@@ -203,7 +207,7 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
       </button>
     ),
     sheet: (
-      <Sheet open={open} onClose={shut} lang={lang} gel={GAME_BY_ID.limbo.gel} title={both ? (zh ? "存下这一局" : "Keep this game") : zh ? "今晚的海报" : "Tonight's poster"} footer={shown === "film" ? <FilmFoot film={film} send={sendFilm} zh={zh} /> : <PosterFoot made={picture} send={sendPicture} zh={zh} />}>
+      <Sheet open={open} onClose={shut} lang={lang} gel={GAME_BY_ID.limbo.gel} title={both ? (zh ? "存下这一局" : "Keep this game") : zh ? "今晚的海报" : "Tonight's poster"} footer={foot || undefined}>
         <div className="lb-keeps">
           {both && (
             <Tabs
@@ -219,7 +223,7 @@ export function useKeepsake({ ended, poster, reel, onOpen, onFilm }: { ended: bo
           )}
           {both && (
             <div hidden={shown !== "film"}>
-              <FilmView film={film} zh={zh} on={open && shown === "film"} screen={screen} onPoster={() => show("poster")} />
+              <FilmView film={film} zh={zh} on={open && shown === "film"} screen={screen} onAgain={() => void roll()} onPoster={() => show("poster")} />
             </div>
           )}
           <div hidden={shown !== "poster"}>
@@ -250,8 +254,7 @@ function PosterView({ made, unshared, zh }: { made: Made | null | undefined; uns
   );
 }
 
-function PosterFoot({ made, send, zh }: { made: Made | null | undefined; send: Send; zh: boolean }) {
-  if (!made || inWeChat()) return null;
+function PosterFoot({ send, zh }: { send: Send; zh: boolean }) {
   return (
     <Button size="lg" block icon={send.shareable ? Share : Download} onClick={() => (send.shareable ? void send.share() : send.save())}>
       {send.shareable ? (zh ? "发给朋友" : "Send it") : zh ? "保存图片" : "Save the picture"}
@@ -260,10 +263,11 @@ function PosterFoot({ made, send, zh }: { made: Made | null | undefined; send: S
 }
 
 /** The film's place: what it shows as it is being made, going by at whatever speed this phone draws it; then the film. */
-function FilmView({ film, zh, on, screen, onPoster }: { film: Made | number | null | undefined; zh: boolean; on: boolean; screen: RefObject<HTMLCanvasElement | null>; onPoster: () => void }) {
+function FilmView({ film, zh, on, screen, onAgain, onPoster }: { film: Film; zh: boolean; on: boolean; screen: RefObject<HTMLCanvasElement | null>; onAgain: () => void; onPoster: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [quiet, setQuiet] = useState(false);
-  const made = typeof film === "object" && film ? film : null;
+  const made = typeof film === "object" ? film : null;
+  const none = film === "failed" || film === "never";
   const still = reduced();
   // it plays while it can be seen, with its sound if the browser lets it start that way (an iPhone wants a tap for the sound)
   useEffect(() => {
@@ -284,18 +288,30 @@ function FilmView({ film, zh, on, screen, onPoster }: { film: Made | number | nu
     // (the button changes the sound by itself)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [made, on, still]);
-  if (film === null)
-    return (
-      <div className="lb-poster">
-        <p className="hint">{zh ? "这台手机做不了视频，海报还能存。" : "This phone couldn't make the video. There's still the poster."}</p>
-        <Button tone="quiet" size="lg" icon={ImageDown} onClick={onPoster}>
-          {zh ? "看海报" : "See the poster"}
-        </Button>
-      </div>
-    );
   return (
     <div className="lb-poster">
-      <div className={`lb-film ${made ? "is-made" : ""}`}>
+      {none && (
+        <div className="lb-film-none">
+          <p>
+            {film === "never"
+              ? zh
+                ? "这台手机的浏览器做不了视频，海报还能存。"
+                : "This phone's browser can't make videos. There's still the poster."
+              : zh
+                ? "这次没做成，可能是手机中途去忙别的了。再试一次，或者存海报。"
+                : "That didn't work: the phone may have been busy with something else. Try again, or keep the poster."}
+          </p>
+          {film === "failed" && (
+            <Button size="lg" onClick={onAgain}>
+              {zh ? "再试一次" : "Try again"}
+            </Button>
+          )}
+          <Button tone="quiet" size="lg" icon={ImageDown} onClick={onPoster}>
+            {zh ? "看海报" : "See the poster"}
+          </Button>
+        </div>
+      )}
+      <div className={`lb-film ${made ? "is-made" : ""}`} hidden={none}>
         {/* (always here: the film is drawn on it) */}
         <canvas ref={screen} hidden={!!made || still} aria-hidden="true" />
         {!made && (still || !film) && <Clapperboard className="lb-film-soon" size={44} aria-hidden="true" />}
@@ -322,16 +338,15 @@ function FilmView({ film, zh, on, screen, onPoster }: { film: Made | number | nu
           </>
         )}
       </div>
-      <p className="hint">{zh ? "只存在这部手机上，你不发谁也看不到" : "It stays on this phone until you send it"}</p>
+      {!none && <p className="hint">{zh ? "只存在这部手机上，你不发谁也看不到" : "It stays on this phone until you send it"}</p>}
       <span className="ui-visually-hidden" role="status">
-        {made ? (zh ? "视频做好了" : "The video is ready") : zh ? "正在做视频" : "Making the video"}
+        {made ? (zh ? "视频做好了" : "The video is ready") : none ? "" : zh ? "正在做视频" : "Making the video"}
       </span>
     </div>
   );
 }
 
-function FilmFoot({ film, send, zh }: { film: Made | number | null | undefined; send: Send; zh: boolean }) {
-  if (film === null) return null;
+function FilmFoot({ film, send, zh }: { film: Made | number | undefined; send: Send; zh: boolean }) {
   if (typeof film !== "object") {
     const done = film ?? 0;
     return (

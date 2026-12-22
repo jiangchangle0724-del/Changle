@@ -103,9 +103,9 @@
     const t = performance.now();
     $(".lb-keep").click();
     await until(() => $(".lb-film-wait"), 5000);
-    const v = await until(() => $(".lb-film video") ?? ($$(".lb-poster .hint").some((p) => /做不了视频/.test(p.textContent)) && "none"), 240000);
+    const v = await until(() => $(".lb-film video") ?? ($(".lb-film-none") && "none"), 240000);
     const took = (performance.now() - t) / 1000;
-    if (v === "none") return log.push(`NO FILM after ${took.toFixed(1)}s`);
+    if (v === "none") return log.push(`NO FILM after ${took.toFixed(1)}s: ${$(".lb-film-none").textContent}`);
     await until(() => v.readyState >= 2, 10000);
     const bytes = new Uint8Array(await (await fetch(v.src)).arrayBuffer());
     // (the codecs' names stand in the file as four letters each)

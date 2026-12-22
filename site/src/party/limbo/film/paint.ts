@@ -143,8 +143,10 @@ export function makePainter(cv: HTMLCanvasElement, k: number, look: { zh: boolea
   const CLOSE_H = 470;
   const [last, lc] = plate(W, CLOSE_H);
   const up = lc.createLinearGradient(0, 0, 0, CLOSE_H);
+  // (thin at the top: the mascot is there)
   up.addColorStop(0, alpha(NIGHT, 0));
-  up.addColorStop(0.42, alpha(NIGHT, 0.72));
+  up.addColorStop(0.3, alpha(NIGHT, 0.2));
+  up.addColorStop(0.52, alpha(NIGHT, 0.74));
   up.addColorStop(1, alpha(NIGHT, 0.94));
   lc.fillStyle = up;
   lc.fillRect(0, 0, W, CLOSE_H);
