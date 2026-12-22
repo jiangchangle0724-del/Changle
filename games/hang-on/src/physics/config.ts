@@ -62,6 +62,23 @@ export const CFG = {
   shoulderMaxVel: 18,
   shoulderDamping: 20,
 
+  // ---- 真人在玩（3.0，world.ts 的 live）----
+  /** 手里只有轻东西时，拉力最多把人推到多快（px/s）；离这个速度还差 carryFade 以内开始慢慢收力。 */
+  carryMax: 300,
+  carryFade: 160,
+
+  // ---- 顺手（3.0，world.ts 的 seek）----
+  /** 往外看多远（reach 再加手的半径）、一次张开多少弧度（6 度）。 */
+  leadFar: 98,
+  leadStep: Math.PI / 30,
+  /** 最多偏摇杆多少：站着 78 度、悬空 54 度、另一只手挂着 48 度；队友 24 度以内。 */
+  leadGround: (Math.PI * 78) / 180,
+  leadAir: (Math.PI * 54) / 180,
+  leadHang: (Math.PI * 48) / 180,
+  leadMate: (Math.PI * 24) / 180,
+  /** 贴得很近的地方也至少伸这么长（reach 的几成），不然手缩在肩膀边上够不着表面。 */
+  leadMin: 0.3,
+
   // ---- 挂着时的操作（摇杆 = 身体想去的方向，不可改）----
   /**
    * 挂着时身体的目标点 = 抓点 + 摇杆 × pullReach − 肩偏移。

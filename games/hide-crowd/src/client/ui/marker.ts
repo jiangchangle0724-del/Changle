@@ -30,8 +30,10 @@ export interface Marker {
   update(time: number, spot: MarkerSpot | null, mood: DangoMood, reduced: boolean): void;
   /** whom a punch would reach now (null: nobody) */
   aim(time: number, at: { x: number; z: number } | null, reduced: boolean): void;
-  /** a round opens on this screen: the 团子 dives in from above once the camera is nearly down */
-  dive(time: number): void;
+  /** a round opens on this screen: the 团子 dives in from above once the camera is nearly down (`wait`: how long that is) */
+  dive(time: number, wait?: number): void;
+  /** it's in the air: diving in, or on its way to another body */
+  readonly flying: boolean;
   /** it has just landed in a body (once): where, for the arena's sparkles */
   landed: { x: number; z: number } | null;
   dispose(): void;
@@ -39,7 +41,11 @@ export interface Marker {
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
-export function addMarker(scene: THREE.Scene, options: { seat: number; label: string; font: string; night: string; paper: string; aim: string }): Marker {
+/**
+ * `guest`: one of the players in the lobby's warm-up on the big screen: a 团子 only while it's in the air
+ * (landed, its name stands over the body instead: Arena3D's tags), and the ring under its feet.
+ */
+export function addMarker(scene: THREE.Scene, options: { seat: number; label: string; font: string; night: string; paper: string; aim: string; guest?: boolean }): Marker {
   const canvas = document.createElement("canvas");
   canvas.width = PX;
   canvas.height = PX;
@@ -129,12 +135,17 @@ export function addMarker(scene: THREE.Scene, options: { seat: number; label: st
   let flight: { from: THREE.Vector3; since: number; lasts: number; big: number } | null = null;
   let landedAt = -Infinity;
   let diveAt = -Infinity;
+  let diveWait = 1_150;
   let aimed = 0;
   const target = new THREE.Vector3();
   const marker: Marker = {
     landed: null,
-    dive(time) {
+    get flying() {
+      return flight !== null;
+    },
+    dive(time, wait = 1_150) {
       diveAt = time;
+      diveWait = wait;
       body = null;
     },
     update(time, spot, mood, reduced) {
@@ -151,7 +162,7 @@ export function addMarker(scene: THREE.Scene, options: { seat: number; label: st
         body = spot.body;
         const diving = first && time - diveAt < 4_000;
         // (a body it was already in as this screen came to it: it's simply there)
-        if (!reduced && (diving || !first)) flight = diving ? { from: new THREE.Vector3(spot.x * 0.35, 8.5, spot.z * 0.35 + 3), since: Math.max(time, diveAt + 1_150), lasts: DIVE_MS, big: 2.6 } : { from: at.clone(), since: time, lasts: FLY_MS, big: 0.7 };
+        if (!reduced && (diving || !first)) flight = diving ? { from: new THREE.Vector3(spot.x * 0.35, 8.5, spot.z * 0.35 + 3), since: Math.max(time, diveAt + diveWait), lasts: DIVE_MS, big: 2.6 } : { from: at.clone(), since: time, lasts: FLY_MS, big: 0.7 };
         else {
           flight = null;
           landedAt = time;
@@ -184,8 +195,8 @@ export function addMarker(scene: THREE.Scene, options: { seat: number; label: st
       }
       sprite.position.copy(at);
       sprite.scale.set((SIZE * scale) / Math.sqrt(squash), SIZE * scale * squash, 1);
-      sprite.visible = true;
-      const fresh = !flight && time - landedAt < LABEL_MS;
+      sprite.visible = !options.guest || (flight !== null && time >= flight.since);
+      const fresh = !options.guest && !flight && time - landedAt < LABEL_MS;
       label.visible = fresh && !spot.down;
       if (label.visible) {
         label.position.set(at.x, at.y + 0.76, at.z);
