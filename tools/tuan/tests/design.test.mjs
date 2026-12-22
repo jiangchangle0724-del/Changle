@@ -148,7 +148,7 @@ const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomWrite.tsx", "ui/CustomSetup.ts
 const tableFiles = ["ui/TableTop.tsx"];
 /** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
 const screenFiles = ["ui/Screen.tsx"];
-const buyerFiles = ["main.tsx", "api.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
+const buyerFiles = ["main.tsx", "came.ts", "api.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {

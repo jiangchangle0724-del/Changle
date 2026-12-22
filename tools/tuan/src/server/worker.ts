@@ -96,7 +96,7 @@ import { appliedNotice, decidedNotice, readApplication, readDecision, type NewAp
 import { changedFields, planEdit, type Used } from "../engine/edit";
 import { looksPersonal } from "../engine/personal";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
-import { merchantRoute } from "../engine/routes";
+import { BUYER_PAGES, buyerPage, merchantRoute } from "../engine/routes";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, WEIGHT_MAX } from "../engine/money";
@@ -3496,7 +3496,15 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   const headers = new Headers(file.headers);
   for (const [name, value] of Object.entries(PAGE_HEADERS)) headers.set(name, value);
   if (listed) headers.delete("x-robots-tag");
-  const res = new Response(file.body, { status, headers });
+  let res = new Response(file.body, { status, headers });
+  // (a buyer's page brings its own script and styles: every page's are in the file, marked with the page they're for,
+  // and the others' are taken out. "": the usual styles, for the pages every script has)
+  if (!merchant) {
+    const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
+    const page = parts.length === 1 && parts[0] === "sell" ? "sell" : buyerPage(parts);
+    const wanted = page === "sell" ? page : ((page && BUYER_PAGES[page]) ?? "");
+    res = new HTMLRewriter().on("[data-for]", { element: (el) => void (el.getAttribute("data-for") !== wanted && el.remove()) }).transform(res);
+  }
   // what the page shows, as data it reads before it draws (written as text: "<" can't end the script it's in)
   // (T61: the first picture the page shows, asked for as the page arrives rather than once its script has run; an
   // address of our own, made here from a picture's name)

@@ -3435,6 +3435,23 @@ describe("the pages", () => {
   const titleOf = (html: string) => /<title>([^<]*)<\/title>/.exec(html)?.[1];
   const cardOf = (html: string) => /<meta property="og:title" content="([^"]*)"/.exec(html)?.[1];
 
+  it("brings the opened page's own script and styles, and no other page's (T93)", async () => {
+    const at = await start();
+    const opened = { "/tuan/": "home", [`/tuan/t/${at.id}`]: "offer", [`/tuan/t/${at.id}?go=checkout`]: "offer", "/tuan/o/k7m2pq": "order", [`/tuan/s/${at.slug}`]: "shop", "/tuan/me": "me", "/tuan/cart": "me", "/tuan/b/K7M2PQ": "book", "/tuan/q/K7M2PQ": "line", "/tuan/c/K7M2PQ": "custom", "/tuan/sell": "sell", "/tuan/privacy": "privacy", "/tuan/nothing/here": "" };
+    for (const [path, name] of Object.entries(opened)) {
+      const { html } = await open(path);
+      const marked = [...html.matchAll(/<(link|script)[^>]* data-for="([^"]*)"[^>]*>/g)];
+      expect([path, [...new Set(marked.map((one) => one[2]))]]).toEqual([path, [name]]);
+      // (a script of its own, before the app's: it's there by the time the app draws)
+      const scripts = [...html.matchAll(/<script type="module"([^>]*) src="([^"]+)"/g)].map((one) => /data-for="(\w+)"/.exec(one[1])?.[1] ?? "app");
+      expect([path, scripts]).toEqual([path, name ? [name, "app"] : ["app"]]);
+      // where the larger sheets are, for the pages after it
+      expect(html).toMatch(/<meta name="usual-styles" content="\/tuan\/assets\/usual-[A-Z0-9]+\.css" \/>/);
+      expect(html).toMatch(/<meta name="other-styles" content="\/tuan\/assets\/other-[A-Z0-9]+\.css" \/>/);
+    }
+    expect((await open("/tuan/my")).html).not.toMatch(/data-for|usual-styles/);
+  });
+
   it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home and a shop that's shown", async () => {
     const at = await start();
     for (const path of ["/tuan/", `/tuan/t/${at.id}`, "/tuan/o/K7M2PQ", "/tuan/o/k7m2pq", `/tuan/s/${at.slug}`, "/tuan/my", "/tuan/my/", "/tuan/my/owner/weekly", `/tuan/my/t/${at.id}`, `/tuan/my/s/${at.slug}`]) {
@@ -3444,7 +3461,9 @@ describe("the pages", () => {
       expect(res.html).toContain('<div id="app"></div>');
       expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js" blocking="render"><\/script>/);
       expect(res.html).toMatch(/<link rel="modulepreload" href="\/tuan\/assets\/chunk-[A-Z0-9]+\.js" \/>/);
-      expect(res.html).toMatch(/<link rel="stylesheet" href="\/tuan\/assets\/app-[A-Z0-9]+\.css" \/>/);
+      // (a merchant's pages have all the styles; a buyer's, one sheet: this page's own)
+      expect(res.html.match(/<link rel="stylesheet"/g)).toHaveLength(1);
+      expect(res.html).toMatch(path.startsWith("/tuan/my") ? /<link rel="stylesheet" href="\/tuan\/assets\/app-[A-Z0-9]+\.css" \/>/ : /<link rel="stylesheet" data-for="(home|offer|order|shop)" href="\/tuan\/assets\/\1-[A-Z0-9]+\.css" \/>/);
       expect(res.headers.get("cache-control")).toBe("no-store");
       expect([path, res.headers.get("x-robots-tag")]).toEqual([path, path === "/tuan/" || path === `/tuan/s/${at.slug}` ? null : "noindex, nofollow"]);
       expect(res.headers.get("referrer-policy")).toBe("same-origin");

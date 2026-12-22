@@ -235,16 +235,29 @@ kind, name and line (or the first sentence it says about itself), then its own g
 to three across with their names and prices over them (else its group buys taking orders; with
 neither, the rest of what it says about itself), and the code to its page.
 
-One HTML file for every page; the address decides what shows. A buyer's pages are one script
-(`src/client/main.tsx`, with what it shares with the merchant's in a chunk); the merchant's pages
-come in a script of their own (`src/client/my.tsx`, with their words in `src/client/i18n-my.ts`, and what each
-address reads in `src/client/nav-my.ts`)
-that is fetched only at `/tuan/my…`, so a buyer's phone never downloads them. The build stops if
-any of the merchant's pages ends up in what a buyer downloads, and prints the sizes (a buyer's
-page about 69 KB, 24 KB gzipped, on 2026-11-14; it was 124 KB in one script). The scripts, styles
-and fonts carry a hash in their names and are kept by phones for a year; the page itself is never
-kept (`no-store`), so a new version arrives on the next visit. A content-security policy lets
-nothing run or load but the site's own files (and Cloudflare's visitor statistics).
+One HTML file for every page; the address decides what shows. A buyer's pages start in one script
+(`src/client/main.tsx`, with what they all use) and each is a script of its own (T93, `ui/lazy.tsx`;
+which address is which page, `src/engine/routes.ts`): the page opened first brings its own, put in by
+the Worker before the app's, so it's drawn whole with the first frame; the other usual ones are
+fetched once the phone has nothing else to do, so going on to them waits for nothing; those few people
+open (在线预约, 排队等位, 定制, a table's own page, the 开店 page), as a link to one is pressed. The build
+(`scripts/build.mjs`) sorts out the rest:
+
+- what several pages share goes in a few files, not a crumb for every pair of them (`GROUPS`);
+- the words are written in one list (`src/client/i18n.ts`) and each goes with the code that says it
+  (`wordsByFile`), so checkout's troubles aren't downloaded to look at home;
+- the styles are written in one file and cut to what each page can use, the same rules in the same
+  order (`scripts/styles.mjs`): the first page's own, then one sheet for the usual pages, or one for
+  all of them. A larger one goes in after the ones before it, never the other way round.
+
+The merchant's pages come in a script of their own (`src/client/my.tsx`, with their words in
+`src/client/i18n-my.ts`, and what each address reads in `src/client/nav-my.ts`), fetched only at
+`/tuan/my…`. The build stops if any of them ends up in what a buyer downloads, and prints the sizes:
+on 2026-12-22 a buyer's first page took 103 KB of scripts and styles gzipped (home; 154 KB before), a
+table's own page, opened by the code on it, 65 KB (165 KB before). The scripts, styles and fonts carry
+a hash in their names and are kept by phones for a year; the page itself is never kept (`no-store`),
+so a new version arrives on the next visit. A content-security policy lets nothing run or load but the
+site's own files (and Cloudflare's visitor statistics).
 
 - **No account for buyers.** A phone remembers, in its own storage: each group buy's cart, the
   name, phone number, WeChat ID, address and pickup point (by name) last ordered with, and the

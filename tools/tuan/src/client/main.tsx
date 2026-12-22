@@ -1,4 +1,4 @@
-// 跟一单 · Count Me In: the phone pages. A buyer's are in this script:
+// 跟一单 · Count Me In: the phone pages. A buyer's start in this script, each page in one of its own (ui/lazy.tsx):
 //   /tuan/                       home: how it works, the orders placed from this phone, the way in for merchants
 //   /tuan/t/<group buy>          a group buy: pick, check out (…?change=<order> changes that order)
 //   /tuan/o/<order code>         an order
@@ -15,18 +15,14 @@ import { render } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { address, navigate, partsOf } from "./nav";
 import { BASE } from "../base";
-import { ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
+import { ORDER_RE, tidyOrderCode } from "../engine/ids";
+import { buyerPage, BUYER_PAGES } from "../engine/routes";
 import { allCarts, bookingTail, customTail, getCustom, getCustomOffer, getBook, getBooking, getGood, getNumber, getOffer, getOrderHere, getShop, noteEntry, numbersNow, numberTail, photoUrl, tailOf } from "./api";
 import { preload, remember, seen } from "./pictures";
 import { getLang, t } from "./i18n";
 import { track } from "./track";
-import { Privacy } from "./ui/Privacy";
-import { Home, homeKept, NotFound, warmHome } from "./ui/Home";
-import { OfferView } from "./ui/Offer";
-import { OrderView } from "./ui/Order";
-import { ShopView, shopWindow } from "./ui/Shop";
-import { Carts, Me, warmMe } from "./ui/Me";
-import { bookPages, customPages, LazyBook, LazyCustom, LazyLine, LazyTable, linePages, tablePages } from "./ui/lazy";
+import { NotFound } from "./ui/NotFound";
+import { bookPages, customPages, homePages, LazyBook, LazyCustom, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyPrivacy, LazyShop, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, privacyPages, restOfPages, shopPages, tablePages } from "./ui/lazy";
 import { startApp } from "./ui/install";
 import { stopLooking } from "./look";
 import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
@@ -85,27 +81,7 @@ new MutationObserver(changes => {
 // the history; the page starts without them, so the mark goes.
 if (history.state?.sheet || history.state?.checkout) history.replaceState(null, "");
 
-function route(path: string) {
-  if (!path.startsWith(BASE + "/")) return null;
-  const parts = partsOf(path);
-  const [a, b, item] = parts;
-  if (!a) return "home";
-  if (parts.length === 1 && (a === "privacy" || a === "cart" || a === "me")) return a;
-  if (parts.length === 2 && a === "s" && SLUG_RE.test(b)) return "shop";
-  if (parts.length === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return "order";
-  if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && item === "book") return "book";
-  if (parts.length === 2 && a === "b" && ORDER_RE.test(tidyOrderCode(b))) return "booking";
-  if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && item === "line") return "line";
-  if (parts.length === 2 && a === "q" && ORDER_RE.test(tidyOrderCode(b))) return "number";
-  if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && item === "custom") return "ask";
-  if (parts.length === 3 && a === "s" && SLUG_RE.test(b) && SPOT_RE.test(item)) return "table";
-  if (parts.length === 2 && a === "c" && ORDER_RE.test(tidyOrderCode(b))) return "custom";
-  if (a === "t" && OFFER_RE.test(b)) {
-    if (parts.length === 2) return "offer";
-    if (parts.length === 3 && ITEM_RE.test(item)) return "good";
-  }
-  return null;
-}
+const route = (path: string) => (path.startsWith(BASE + "/") ? buyerPage(partsOf(path)) : null);
 
 function changeOf(query: URLSearchParams) {
   const code = tidyOrderCode(query.get("change") ?? "");
@@ -119,13 +95,13 @@ async function warm(url: URL) {
     return tail && getOrderHere.warm(code, tail);
   };
   switch (route(url.pathname)) {
-    case "home": return warmHome(url.searchParams);
-    case "cart": return Promise.all(allCarts().map(({ offerId }) => getOffer.warm(offerId)));
-    case "me": return warmMe();
+    case "home": return homePages().then(({ warmHome }) => warmHome(url.searchParams));
+    case "cart": return Promise.all([mePages(), ...allCarts().map(({ offerId }) => getOffer.warm(offerId))]);
+    case "me": return mePages().then(({ warmMe }) => warmMe());
     case "shop": {
       // The card already uses the shop's sizes, even for a cover made of goods.
       for (const img of document.querySelectorAll<HTMLImageElement>(`a.store[href="${BASE}/s/${id}"] img`)) void preload(img.src);
-      const page = await getShop.warm(id);
+      const [page, { shopWindow }] = await Promise.all([getShop.warm(id), shopPages()]);
       const { cover, logo } = page.shop.look;
       // (what the first screen shows is waited for when moving there; the goods' pictures only warmed)
       const first = [
@@ -136,7 +112,7 @@ async function warm(url: URL) {
       await Promise.all(first);
       return page;
     }
-    case "order": return order(tidyOrderCode(id));
+    case "order": return Promise.all([orderPages(), order(tidyOrderCode(id))]);
     case "book": return Promise.all([bookPages(), getBook.warm(id)]);
     case "booking": {
       const code = tidyOrderCode(id);
@@ -151,6 +127,7 @@ async function warm(url: URL) {
     }
     case "ask": return Promise.all([customPages(), getCustomOffer.warm(id)]);
     case "table": return tablePages();
+    case "privacy": return privacyPages();
     case "custom": {
       const code = tidyOrderCode(id);
       const tail = customTail(code);
@@ -163,7 +140,7 @@ async function warm(url: URL) {
         for (const item of page.items.slice(0, 6)) if (item.photo) void preload(photoUrl(item.photo, true));
         if (!change && cover) return preload(photoUrl(cover, "m"));
       });
-      return Promise.all([offer, change && order(change)]);
+      return Promise.all([offerPages(), offer, change && order(change)]);
     }
     case "good": {
       const tile = document.querySelector<HTMLImageElement>(`a.good[href="${BASE}/t/${id}/${item}"] .good-pic img`);
@@ -173,7 +150,7 @@ async function warm(url: URL) {
         const photo = page.items.find(one => one.id === item)?.photo;
         if (photo) void preload(photoUrl(photo, false));
       });
-      return Promise.all([offer, getGood.warm(id, item)]);
+      return Promise.all([offerPages(), offer, getGood.warm(id, item)]);
     }
   }
 }
@@ -182,11 +159,12 @@ async function warm(url: URL) {
 function drawable(url: URL) {
   const [, id, item] = partsOf(url.pathname);
   switch (route(url.pathname)) {
-    case "home": return homeKept(url.searchParams);
-    case "cart": return allCarts().every(({ offerId }) => !!getOffer.kept(offerId));
-    case "shop": return !!getShop.kept(id);
-    case "offer": return !!getOffer.kept(id);
-    case "good": return !!getOffer.kept(id) && !!getGood.kept(id, item);
+    case "home": return homePages.ready()?.homeKept(url.searchParams) ?? false;
+    case "cart": return !!mePages.ready() && allCarts().every(({ offerId }) => !!getOffer.kept(offerId));
+    case "me": return !!mePages.ready();
+    case "shop": return !!shopPages.ready() && !!getShop.kept(id);
+    case "offer": return !!offerPages.ready() && !!getOffer.kept(id);
+    case "good": return !!offerPages.ready() && !!getOffer.kept(id) && !!getGood.kept(id, item);
     case "book": return !!bookPages.ready() && !!getBook.kept(id);
     case "booking": {
       const code = tidyOrderCode(id);
@@ -201,6 +179,7 @@ function drawable(url: URL) {
     }
     case "ask": return !!customPages.ready() && !!getCustomOffer.kept(id);
     case "table": return false;
+    case "privacy": return !!privacyPages.ready();
     case "custom": {
       const code = tidyOrderCode(id);
       const tail = customTail(code);
@@ -209,7 +188,7 @@ function drawable(url: URL) {
     case "order": {
       const code = tidyOrderCode(id);
       const tail = tailOf(code);
-      return !tail || !!getOrderHere.kept(code, tail);
+      return !!orderPages.ready() && (!tail || !!getOrderHere.kept(code, tail));
     }
     default: return true;
   }
@@ -226,14 +205,14 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     if (page === "home") void atTheDoor("tuan", `${BASE}/`);
   }, []);
   switch (page) {
-    case "privacy": return <Privacy title="privacyTitle" paragraphs={["privacyCount", "privacyOrders", "privacyKeep", "privacyStop"]} />;
-    case "home": return <Home search={query} />;
-    case "cart": return <Carts />;
-    case "me": return <Me />;
-    case "offer": return <OfferView offerId={id} changeCode={changeOf(query)} query={query} />;
-    case "good": return <OfferView offerId={id} changeCode={null} goodId={item} query={query} />;
-    case "order": return <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} />;
-    case "shop": return <ShopView slug={id} previewing={query.has("preview")} />;
+    case "privacy": return <LazyPrivacy render={({ Privacy }) => <Privacy />} />;
+    case "home": return <LazyHome render={({ Home }) => <Home search={query} />} />;
+    case "cart": return <LazyMe render={({ Carts }) => <Carts />} />;
+    case "me": return <LazyMe render={({ Me }) => <Me />} />;
+    case "offer": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={changeOf(query)} query={query} />} />;
+    case "good": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={null} goodId={item} query={query} />} />;
+    case "order": return <LazyOrder render={({ OrderView }) => <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} />} />;
+    case "shop": return <LazyShop render={({ ShopView }) => <ShopView slug={id} previewing={query.has("preview")} />} />;
     case "book": return <LazyBook render={({ BookView }) => <BookView slug={id} query={query} />} />;
     case "booking": return <LazyBook render={({ BookingView }) => <BookingView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} moved={query.get("moved") === "1"} />} />;
     case "line": return <LazyLine render={({ LineView }) => <LineView slug={id} query={query} />} />;
@@ -279,11 +258,19 @@ function start() {
   else if (parts.length === 1 && parts[0] === "sell") {
     render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
     void import("./ui/Sell").then(({ Sell }) => render(<Sell />, root), unavailable);
-  } else render(<BuyerApp />, root);
+  } else {
+    render(<BuyerApp />, root);
+    restOfPages();
+  }
   document.getElementById("tuan-boot")?.remove();
 }
+// The opened page's script came with it (ui/lazy.tsx), so it's drawn with the first frame. Where it didn't (no network:
+// the page this phone kept is home), the opening screen stays up till it's here.
+const page = route(location.pathname);
+const wanted = page && BUYER_PAGES[page];
+const open = () => (!wanted || pagesOf(wanted).ready() ? start() : void pagesOf(wanted)().then(start, start));
 // The door (进门先登录, which the owner shuts in changle.ca's back office): with nobody signed in on this
 // phone the front page may have to wait for a sign-in, so the opening screen stays up till that's known.
 // A phone that found it open last time doesn't wait, and a shop's or a group buy's link never does.
-if (parts.length || signedIn() || shutLast("tuan") === false) start();
-else void atTheDoor("tuan", `${BASE}/`).then(gone => gone || start());
+if (parts.length || signedIn() || shutLast("tuan") === false) open();
+else void atTheDoor("tuan", `${BASE}/`).then(gone => gone || open());
