@@ -18,6 +18,14 @@
   Cache-Control: public, max-age=86400
 /split/*
   X-Robots-Tag: noindex
+/t/*
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex
+/tv
+  Cache-Control: no-cache
+/tv/*
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex
 /split-in/*
   X-Robots-Tag: noindex
 /.well-known/security.txt
