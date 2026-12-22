@@ -156,6 +156,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.tv-cue small {
+  margin-left: 16px;
+  color: color-mix(in oklab, var(--color-text) 70%, transparent);
+  font-size: 17px;
+  font-weight: 500;
+}
 
 /* ---------- the code to sit down with, and whose site this is ---------- */
 .tv-side {
@@ -169,11 +175,17 @@
   padding-top: 338px;
   text-align: center;
 }
+/* (one of a row with the round buttons, .tv-controls: by day there may be a snowy mountain behind it) */
 .tv-side .tv-wordmark {
   position: absolute;
-  left: -6px;
-  top: 42px;
-  font-size: 39px;
+  right: 198px;
+  top: 32px;
+  align-items: center;
+  height: 56px;
+  padding: 0 24px 4px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--dusk-2) 85%, transparent);
+  font-size: 37px;
 }
 .tv-qr {
   width: 320px;

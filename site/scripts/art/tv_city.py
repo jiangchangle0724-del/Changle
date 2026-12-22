@@ -1,4 +1,5 @@
-"""Vancouver at night, as the toys would build it: what the big screen's private room looks out on (tv.py).
+"""Vancouver, as the toys would build it: what the big screen's private room looks out on (tv.py), by night, by
+day and with the sun going down behind West Vancouver.
 
 Landmarks from left to right: Lions Gate Bridge, Canada Place's sails, Harbour Centre, BC Place, Science World;
 the North Shore mountains behind them with the lit ski runs, the water in front. One unit is 100 px of the
@@ -11,6 +12,25 @@ CITY_H = 640
 WATER_Y = 322
 PITCH, DIST = 7.0, 50.0
 rnd = random.Random(1886)              # the year the city got its name
+
+# ---------------------------------------------------------------- the hour: the same city, painted and lit for it
+HOUR = "night"
+#        how bright its lamps are, and its windows
+LAMPS = dict(night=1.0, dusk=0.62, day=0.0)
+PANES = dict(night=1.0, dusk=0.80, day=0.0)
+PAINT = dict(
+    dusk={"roof": "#5a4596", "cap": "#6a52a8", "ant": "#8f78c8", "hill": "#33296e", "park": "#23505f", "parkland": "#2a3f62", "steel": "#4a8f8c", "con": "#7a66bc",
+          "land": "#33265f", "fir": "#2b7467", "pier": "#ffe3ec", "bowl": "#ffe6f0", "deck": "#ffe6f0"},
+    day={"roof": "#efecfa", "cap": "#dcd7f0", "ant": "#cbc6e6", "hill": "#4f9c86", "park": "#2f8f6b", "parkland": "#62ac80", "steel": "#3f9a86", "con": "#d6d0ee",
+         "land": "#c4bedb", "fir": "#2fa078", "pier": "#ffffff", "bowl": "#ffffff", "deck": "#ffffff"},
+)
+paint = mat
+
+
+def mat(name, color, **k):
+    """kit's, in this hour's colour; what shines, as bright as it is at this hour"""
+    if k.get("emit"): k["emit"] *= LAMPS[HOUR]
+    return paint(name, PAINT.get(HOUR, {}).get(name, color), **k)
 
 
 def cam(px):
@@ -43,6 +63,32 @@ def windows(name, on=0.42, warm=0.72, cells=48, px=8, gap=2, seed=1):
             im[y * px + gap:(y + 1) * px - 1, x * px + 1:(x + 1) * px - gap + 1, :3] = c * (0.10 + 1.15 * r.random() ** 2.2)
     b = bpy.data.images.new(name, cells * px, cells * px, float_buffer=True); b.pixels = im.ravel().tolist(); b.pack(); b.colorspace_settings.name = "Linear Rec.709"
     return b
+
+
+def panes(name, frame, pane, cells=48, px=8, gap=1, seed=1):
+    """the same wall by day: glass that has the sky in it, set in pale frames"""
+    r = np.random.default_rng(seed); f, g = np.array(srgb(frame)[:3]), np.array(srgb(pane)[:3])
+    im = np.ones((cells * px, cells * px, 4), np.float32); im[..., :3] = f
+    for y in range(cells):
+        for x in range(cells):
+            k = 0.60 + 0.70 * r.random() ** 1.6; c = g * k if r.random() > 0.06 else g * 0.3 + 0.7
+            im[y * px + gap:(y + 1) * px - 1, x * px + 1:(x + 1) * px - gap + 1, :3] = np.clip(c, 0, 1)
+    b = bpy.data.images.new(name, cells * px, cells * px, float_buffer=True); b.pixels = im.ravel().tolist(); b.pack(); b.colorspace_settings.name = "Linear Rec.709"
+    return b
+
+
+def wall(i, on, warm, tint, glow, frame, pane, seed):
+    """a tower's glass at this hour"""
+    if HOUR != "day": return glass(windows(f"w{seed}", on * (1 if HOUR == "night" else 0.86), warm, seed=seed), tint if HOUR == "night" else lighter(tint, 0.30), glow * PANES[HOUR])
+    m = bpy.data.materials.new("glass"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = 0.16; b.inputs["Coat Weight"].default_value = 0.5; b.inputs["Coat Roughness"].default_value = 0.05
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = panes(f"p{seed}", frame, pane, seed=seed); nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    return m
+
+
+def lighter(h, k):
+    """a hex colour, part of the way to a rosy violet"""
+    a = [int(h[i:i + 2], 16) for i in (1, 3, 5)]; b = (150, 96, 190); return "#" + "".join(f"{round(x + (y - x) * k):02x}" for x, y in zip(a, b))
 
 
 def glass(img, tint="#1a1546", glow=1.0):
@@ -95,7 +141,11 @@ def mountains():
     g = nt.nodes.new("ShaderNodeNewGeometry"); s = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(g.outputs["Position"], s.inputs[0])
     noi = nt.nodes.new("ShaderNodeTexNoise"); noi.inputs["Scale"].default_value = 2.2; noi.inputs["Detail"].default_value = 8
     add = nt.nodes.new("ShaderNodeMath"); add.operation = "MULTIPLY_ADD"; add.inputs[1].default_value = 0.9; nt.links.new(noi.outputs[0], add.inputs[0]); nt.links.new(s.outputs["Z"], add.inputs[2])
-    ramp = nt.nodes.new("ShaderNodeValToRGB"); e = ramp.color_ramp.elements; e[0].position = 0.60; e[0].color = srgb("#262468"); e[1].position = 0.80; e[1].color = srgb("#e6e9ff")
+    ramp = nt.nodes.new("ShaderNodeValToRGB"); e = ramp.color_ramp.elements; rock, snow = dict(night=("#262468", "#e6e9ff"), dusk=("#4b3f96", "#ffc9cf"), day=("#6a8fb8", "#ffffff"))[HOUR]
+    e[0].position = 0.60; e[0].color = srgb(rock); e[1].position = 0.80; e[1].color = srgb(snow)
+    if HOUR == "day":                                          # by day the woods below the rock can be seen
+        e[0].position = 0.68; e[1].position = 0.79
+        for at, c in ((0.60, "#3d7f97"), (0.40, "#2a7480")): ramp.color_ramp.elements.new(at).color = srgb(c)
     mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs[1].default_value = -0.8; mr.inputs[2].default_value = 2.5; nt.links.new(add.outputs[0], mr.inputs[0]); nt.links.new(mr.outputs[0], ramp.inputs[0]); nt.links.new(ramp.outputs[0], b.inputs["Base Color"])
     o.data.materials.append(m)
     # Grouse: a zigzag of lamps down its face
@@ -157,7 +207,7 @@ def sails(x=-3.35, y=-0.35):
 
 def lookout(x=-1.45, y=2.2):
     """Harbour Centre: the shaft and the round Lookout on it"""
-    con = mat("con", "#4a3f8f", rough=0.5, coat=0.3); w = glass(windows("wl", 0.8, 0.9, seed=9), glow=2.0)
+    con = mat("con", "#4a3f8f", rough=0.5, coat=0.3); w = wall(0, 0.8, 0.9, "#1a1546", 2.0, "#efeafc", "#6d8fe0", 9)
     tower(x, y, 0.62, 0.5, 1.55, w); box((0.20, 0.2, 1.1), (x, y, 1.75), r=0.03, m=con)
     lathe(round_profile([(0, 1.98), (0.20, 1.98), (0.40, 2.08), (0.42, 2.18), (0.36, 2.26), (0, 2.30)], 0.03), con, 48, (x, y, 0))
     torus(0.412, 0.022, (x, y, 2.13), m=lamp("ring", "#ffcf6b", 7), seg=48); torus(0.37, 0.010, (x, y, 2.25), m=lamp("ring2", "#ff5fa2", 9), seg=48)
@@ -185,9 +235,10 @@ def dome(x=6.35, y=-0.30, r=0.52):
 
 
 def city():
-    pal = [glass(windows(f"w{i}", on, warm, seed=20 + i), t, g) for i, (on, warm, t, g) in enumerate([(0.46, 0.8, "#1d1750", 1.5), (0.36, 0.6, "#15204f", 1.4), (0.55, 0.9, "#2a1a5a", 1.35), (0.40, 0.3, "#122a55", 1.5), (0.30, 0.75, "#2b1550", 1.7)])]
-    far = [glass(windows(f"f{i}", on * 0.8, warm, seed=40 + i), t, g) for i, (on, warm, t, g) in enumerate([(0.42, 0.7, "#2c2a78", 0.62), (0.34, 0.5, "#2a3480", 0.55), (0.46, 0.8, "#3a2a7c", 0.6)])]
-    mid = [glass(windows(f"m{i}", on * 0.9, warm, seed=60 + i), t, g) for i, (on, warm, t, g) in enumerate([(0.44, 0.75, "#241f64", 0.98), (0.36, 0.5, "#1f2a68", 0.9), (0.48, 0.85, "#30206a", 0.95)])]
+    #                share of windows lit, how many of them warm, the glass and its glow by night; the frames and the glass by day
+    pal = [wall(i, *k, seed=20 + i) for i, k in enumerate([(0.46, 0.8, "#1d1750", 1.5, "#fff8f0", "#2f7fd6"), (0.36, 0.6, "#15204f", 1.4, "#cfeaff", "#1f8fc4"), (0.55, 0.9, "#2a1a5a", 1.35, "#ffa98c", "#3f6fd0"), (0.40, 0.3, "#122a55", 1.5, "#bff0e2", "#158ea6"), (0.30, 0.75, "#2b1550", 1.7, "#ffd79a", "#5a6fd8")])]
+    far = [wall(i, *k, seed=40 + i) for i, k in enumerate([(0.42 * 0.8, 0.7, "#2c2a78", 0.62, "#cfe0f8", "#6ea4e2"), (0.34 * 0.8, 0.5, "#2a3480", 0.55, "#c2dcf6", "#64a6dc"), (0.46 * 0.8, 0.8, "#3a2a7c", 0.6, "#ddd8fa", "#7f98e4")])]
+    mid = [wall(i, *k, seed=60 + i) for i, k in enumerate([(0.44 * 0.9, 0.75, "#241f64", 0.98, "#e9effe", "#4a92de"), (0.36 * 0.9, 0.5, "#1f2a68", 0.9, "#ffd9c8", "#4fa2d2"), (0.48 * 0.9, 0.85, "#30206a", 0.95, "#e6dcfb", "#6684e0")])]
     neon = [lamp("n" + c, c, 5) for c in ("#ff5fa2", "#31b9ff", "#b072ff", "#2ed3d9", "#ffb82e")]
     busy = [(-4.5, -2.25), (2.3, 4.8), (5.5, 7.2)]           # the shore the landmarks stand on
     def free(x, w): return all(x + w / 2 < a or x - w / 2 > b for a, b in busy)
@@ -219,7 +270,7 @@ def city():
 def water():
     bpy.ops.mesh.primitive_plane_add(size=1, location=(1.5, -2.0, 0.0)); o = bpy.context.object; o.scale = (40, 29, 1)
     m = bpy.data.materials.new("water"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = srgb("#0a0a26"); b.inputs["Roughness"].default_value = 0.09; b.inputs["Specular IOR Level"].default_value = 0.9; b.inputs["IOR"].default_value = 1.6
+    b.inputs["Base Color"].default_value = srgb(dict(night="#0a0a26", dusk="#2b1f58", day="#0f64b6")[HOUR]); b.inputs["Roughness"].default_value = 0.09; b.inputs["Specular IOR Level"].default_value = 0.9; b.inputs["IOR"].default_value = 1.6
     tc = nt.nodes.new("ShaderNodeTexCoord"); mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (30, 168, 1)
     n = nt.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 1.6; n.inputs["Detail"].default_value = 3
     bu = nt.nodes.new("ShaderNodeBump"); bu.inputs["Strength"].default_value = 0.20; bu.inputs["Distance"].default_value = 0.05
@@ -227,10 +278,29 @@ def water():
     give(o, m)
 
 
-def draw_city(path, px, samples):
+def heavens(stops, k):
+    """what the water and the glass see over them: (how far up, colour); 0.5 is the horizon"""
+    nt = bpy.context.scene.world.node_tree; ramp = next(n for n in nt.nodes if n.type == "VALTORGB").color_ramp
+    while len(ramp.elements) > 2: ramp.elements.remove(ramp.elements[-1])
+    for e, (at, c) in zip(ramp.elements, (stops[0], stops[-1])): e.position = at; e.color = srgb(c)
+    for at, c in stops[1:-1]: ramp.elements.new(at).color = srgb(c)
+    nt.nodes["Background"].inputs[1].default_value = k
+
+
+def draw_city(path, px, samples, hour="night"):
+    global HOUR
+    HOUR = hour; rnd.seed(1886)
     s = reset()
     s.cycles.max_bounces = 5
-    bg = s.world.node_tree.nodes["Background"]; bg.inputs[1].default_value = 0.35
-    light("SUN", (-7, -7, 12), (0, 4, 0), 2.3, "#aebcff"); light("AREA", (2, 9.4, 0.4), (2, 14, 1.0), 420, "#ff7ac0", 18, 1.0)   # the moon; the glow the city throws on the mountains
+    if hour == "night":
+        s.world.node_tree.nodes["Background"].inputs[1].default_value = 0.35
+        light("SUN", (-7, -7, 12), (0, 4, 0), 2.3, "#aebcff"); light("AREA", (2, 9.4, 0.4), (2, 14, 1.0), 420, "#ff7ac0", 18, 1.0)   # the moon; the glow the city throws on the mountains
+    elif hour == "dusk":
+        # the sun is down behind the bridge; the whole sky is still lit
+        heavens([(0.0, "#3a2a6a"), (0.5, "#ff9d7c"), (0.60, "#d772a8"), (0.76, "#6b52b4"), (1.0, "#29307e")], 0.95)
+        light("SUN", (-15, 1.5, 3.6), (0, 4, 0.4), 3.4, "#ff9058").data.angle = 0.12; light("AREA", (2, 9.4, 0.4), (2, 14, 1.0), 300, "#ff8a8f", 18, 1.0)
+    else:
+        heavens([(0.0, "#6f8fc0"), (0.5, "#bfe0fb"), (0.60, "#8fc4f4"), (0.78, "#4f97e6"), (1.0, "#2467c8")], 0.74)
+        light("SUN", (-13, -9, 10), (0, 4, 0), 5.5, "#ffebca").data.angle = 0.02
     mountains(); far_shore(); city(); bridge(); sails(); lookout(); stadium(); dome(); water(); cam(px)
     s.cycles.samples = samples; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = 0.03; s.render.filepath = path; bpy.ops.render.render(write_still=True)
