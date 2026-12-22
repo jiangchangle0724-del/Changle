@@ -9,7 +9,7 @@
 ## 文件
 
 - 画面：`site/src/account/`（登录和注册 `SignIn.tsx`、「我的」`MePage.tsx`、别人的页 `UserPage.tsx`、好友页 `Friends.tsx`、聊天 `ChatPage.tsx`、AI 头像编辑器 `avatar/`、后台 `AdminPage.tsx` 和 `AdminScenes.tsx`；`AdminCards.tsx` 是一本正经那个对话的）。「我的」的零件在 `account/me/`：舞台 `ToyHero.tsx`、还没有公仔时的 `InviteHero.tsx`、好友一排 `FriendsRow.tsx`、加好友和名片 `AddFriend.tsx` + `card.ts`、最近的局 `Nights.tsx` + `nights.ts`（按晚分组，纯函数）、合照 `photo.ts`、名片和合照的「存、发」`Handover.tsx`、玩具架 `Cabinet.tsx`、编辑资料 `EditProfile.tsx`、账号与安全 `Safety.tsx`；样式 `styles/me.css`
-- 公仔：`site/src/shared/toy.ts`（有哪些零件、`Toy` 这个样子、`checkToy`、`randomToy`，页面和服务器共用）；`site/src/account/toy/`（换装页 `ToyMaker.tsx`、React 的壳 `Toy3D.tsx`、舞台 `stage.ts`、动作 `moves.ts` 和不穿身体的 `rig.ts`、画脸 `face.ts`、头像图 `pictures.ts`、聊天贴纸 `Sticker.tsx` `StickerTray.tsx`，后台画小图的 `studio.ts`、会动的那一张 `theatre.ts`）；零件 `site/public/models/toy/` 由 `site/scripts/toy/` 算出来（怎么加一样东西看那里的 README）；服务器 `site/worker/toys.ts`（表 `toys`）
+- 公仔：`site/src/shared/toy.ts`（有哪些零件、`Toy` 这个样子、`checkToy`、`randomToy`，页面和服务器共用）；`site/src/account/toy/`（换装页 `ToyMaker.tsx`、React 的壳 `Toy3D.tsx`、舞台 `stage.ts`、动作 `moves.ts` 和不穿身体的 `rig.ts`、画脸 `face.ts`、头像图 `pictures.ts`、坐在桌边的那一张 `seat.ts`（十二种表情一张图，格子的规矩在 `src/shared/seat.ts`）、聊天贴纸 `Sticker.tsx` `StickerTray.tsx`，后台画小图的 `studio.ts`、会动的那一张 `theatre.ts`）；零件 `site/public/models/toy/` 由 `site/scripts/toy/` 算出来（怎么加一样东西看那里的 README）；服务器 `site/worker/toys.ts`（表 `toys`）；坐在联机的桌边：`site/src/online/table/`（`Sitter.tsx` 有公仔的画公仔、没有的画团子，`Mini.tsx`，`moods.ts` 把图抠成透明的），图在 `/figure/<id>/seat`
 - 以前的写实 3D 小人（没有入口了，等 Steve 说删）：`site/src/account/figure/`（页面 `FigurePage.tsx`，动作和捏脸两页；React 的壳 `Figure3D.tsx`；three.js 的那一块 `FigureStage.ts`，和它一起懒加载的道具 `props.ts`、冒出来的东西 `fx.ts`；动作表和每个动作的表情 `moves.ts`；捏脸的滑杆、肤色、发型、存在手机上的那几十个数字 `look.ts`）、模型 `site/public/models/figure/`（男女各一个主文件，别的发型一款一个文件在 `hair/` 里，都 gzip 过，页面自己解压；来历和许可在 `LICENSES.md`）；`Figure3D.tsx` 借用打碟的 `party/dj/robot3d.ts` 里的 `glOf()`（有没有图形芯片）和 `ratioFor()`，没改那个文件
 - 编动作：`site/src/account/figure/pose/`（`keys.ts` 写关键姿势，`anim.ts` 插值采样，`rig.ts` 解到骨头上，手和胳膊不穿身体）；页面拿到身体后现解，`body.ts` 从模型量出骨架和身体的形状，身材滑杆一动把骨架挪过去；`shape.ts` 在 CPU 上混滑杆的形状
 - 别的眼睛颜色：`site/public/models/figure/eyes/<颜色>.webp`（一张 4 KB，选了才下载）
@@ -37,7 +37,7 @@
 
 - `npx tsx tests/mail.test.ts`：代发信的规矩（CI 里也跑）
 - `npx tsx tests/delete-wait.test.ts`：删号等 7 天的规矩；hub 里的那部分在 `tests/hub.test.ts`（都在 CI 里跑）
-- `npx tsx tests/toy.test.ts`：公仔的零件都在、每个动作手不穿头和身体、存的样子查得住；`npx tsx tests/nights.test.ts`：按晚分组（都在 CI 里跑）
+- `npx tsx tests/toy.test.ts`：公仔的零件都在、每个动作手不穿头和身体、存的样子查得住；`npx tsx tests/nights.test.ts`：按晚分组（都在 CI 里跑）；坐在桌边的公仔：`tests/hub.test.ts` 里存取那几条，截图 `table-toys`（三个编的公仔 `tests/fixtures/seats/`）
 - `npx tsx tests/figure.test.ts`：以前的写实小人，每个动作在男女两个身体上现解一遍，手和胳膊进身体最多 2.5 厘米（CI 里也跑）
 - `npx tsx tests/draw.test.ts`、`npx tsx tests/cutout.test.ts`：头像的提示词和抠图
 - `npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts`：Google 登录、年龄和生日、生日月的会员、工具的门；`tests/passkeys.test.ts`：站长后台的锁（都在 CI 里跑）
@@ -61,6 +61,7 @@
   - 加好友只有一个地方：名片（自己的公仔加二维码，可扫可发）、刚同桌过的人、输好友码。名片的链接是 `changle.ca/u/<id>?from=friend`，没登录的人打开看得到名字和公仔。
   - 一晚的合照：「最近的局」点开就能拍，那一晚同桌、有账号的人的公仔和自己站一起（屏蔽了的不出现），没账号的客人是一颗写着名字的骰子团子，矮的站前排；手机上画好，不经过服务器，二维码是 `?from=poster`。
   - 聊天贴纸：自己的公仔演 25 个动作里的一个。发出去的是一行字 `[toy:动作:样子]`，所以贴纸永远是发的那天的打扮；刚发、刚收到的演一遍，别的是静止的图；老版本的页面看到的就是那行字。
+  - 联机的桌边也是公仔：有公仔又正用它当头像的人，坐在转桌边的就是他的公仔（上半身，会眨眼、左右看、举手欢呼、挥手、被拍晕、趴着睡），大厅、电视、门口、上菜那一下、喊话、今晚战绩和战绩图都一样。没登录的、用照片或动漫的还是骰子团子，颜色和主人的皇冠照旧。桌上不下 3D：保存公仔时手机画好十二个表情拼成一张 JPEG（Safari 只会存这一种小图，下半张是黑白的抠图），约 120 KB 一个人。以前存的公仔，本人打开一次「我的」就补上。
   - AI 画动漫头像只给会员（Steve 12-22：「所有 AI 做的都是 VIP 才有的功能」；别的 AI 功能由「命运转盘」那个对话改）。会员一个月最多 20 张，防的是费用；站长和管理员不限。许的愿上线了的人也能画，因为答应过他们限量服饰。以前画好的那张一直是自己的，随时能换回去。
   - 库里 `users.av`（头像图的编号）只涨不回头：不用头像时变成负的，不会再撞上手机里存着的旧图。
 - 2026-11-13 Steve 定的（跟一单的档案）：订单邮件由房间服务器代发，新 Worker 上不再放钥匙。
@@ -176,7 +177,7 @@
 
 1. 写实小人删不删，等 Steve 说：`src/account/figure/`、`public/models/figure/`、`scripts/figure/`、`shared/figureLook.ts`、hub 的 `looks` 表和 `/me/look`、路由 `/me/figure`、`tests/figure.test.ts`。
 2. 公仔进 3D 的场子（打碟的舞池、一起跳、戏精大赏）：`stage.ts` 的零件和动作能单独用；现在这些地方用的是抠好的图。先和那几个对话说好谁来接。
-3. 联机时桌子底下「干杯、好、哈哈」那排按钮，按了让自己的公仔演一下（房间那个对话的地方，动作和小图这边都有：`toy/studio.ts` 的 `everyMove`）。
+3. 联机的桌边坐着公仔了（见「定过的事」）；还没做的是「干杯」真的举杯：`SEAT_MOODS` 后面加一格，画的时候手里拿杯子。
 4. 一晚结束的战报页直接给合照（现在要到「我的」里拍）。
 5. 玩过一个游戏送公仔一样东西（要 Steve 定：现在什么都是开着的）。
 

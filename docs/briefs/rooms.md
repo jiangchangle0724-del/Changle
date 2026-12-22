@@ -16,7 +16,7 @@
 - 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
 - 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、入座 `OnlineSheet.tsx`、投屏 `TvSheet.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
 - 程序还没到时的第一张画面：`site/scripts/openings.ts`（`/t/桌号` 和 `/tv`，`postbuild.ts` 写进 `dist/t.html`、`dist/tv.html`），画的就是 `table/TablePage.tsx` 和 `tv/TvLoading.tsx` 那一屏
-- 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Guest.tsx` 一个团子，`useTurning.ts` 大家一起转，
+- 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Sitter.tsx` 桌边的一个人（有公仔的 `Mini.tsx`，没有的 `Guest.tsx` 一个团子；要画人就用它，别直接用 `Guest`），`useTurning.ts` 大家一起转，
   `useCrowd.ts` 表情和头上的话，`Serve.tsx` 上菜，`Shouts.tsx` 游戏里喊话，`DressUp.tsx` 换装，`Night.tsx` `nightAwards.ts` `nightPoster.ts` 今晚战绩和战绩图，`BackToTable.tsx` 首页的回桌。
   转桌的算法在 `site/src/home/round.ts`，和首页共用；电视的大厅是 `site/src/tv/TvLobby.tsx`
 - 每个游戏的手机画面：`site/src/online/games/screens.ts` 登记，一个游戏一个文件，用到才下载；第一幕要的图写在旁边的 `ahead.ts`，还要别的（3D 舞台）就写 `NetXxx.ahead = () => …`，它的菜停在面前时就会跑。认罚盖章在 `online/Overlays.tsx`（第一局才下载），喊话、提示条、断线条在 `online/Edges.tsx`
@@ -43,6 +43,7 @@
 
 ## 定过的事
 
+- **公仔坐到桌边**（12-22，账号那个对话做的，细节在 `accounts.md`）：座位的 `fg` 到了 2000000 就是有公仔（`shared/seat.ts` 的 `isSeated`），图是 `/figure/<id>/seat?v=<fg>`，一张图里十二个表情。表情和团子的对上了（`moods.ts`），所以 `useCrowd` 不用知道坐着的是谁。图没到或下不来就先画团子。画布上要人用 `drawMood()`。
 - 12-22 大升级（Steve 12-21：「对这个程序进行迭代大升级……我希望这是你见过世面的最惊艳的产品」）：
   - 大厅就是首页那张转桌，人坐在远的那一边脸朝你。主人坐正中（主位）戴皇冠；新来的坐两头，别人不换边（`layout.ts`，`tests/table.test.ts` 看着）；九个人以内一排，再多两排，后排踮脚。
   - 颜色由服务器发：先给你要的，有人用了就给跟全桌最不像的那个（OKLab 算距离）。第一次给的颜色就是你的，下次还要它。所有画人的地方都用 `seatColor(seat)`，别再按 id 算颜色。
