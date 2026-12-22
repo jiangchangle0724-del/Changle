@@ -238,6 +238,9 @@
   scrollbar-width: none;
 }
 .account-pick::-webkit-scrollbar { display: none; }
+@media (min-width: 900px) {
+  .account-pick { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; overflow: visible; }
+}
 .account-pick > button {
   display: inline-flex;
   flex: none;

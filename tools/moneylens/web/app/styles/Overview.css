@@ -89,9 +89,7 @@
 .flow-line { align-items: baseline; font-size: var(--text-sm); }
 .flow-line > :last-child, .flow-open strong { flex: none; max-width: 50%; font-variant-numeric: tabular-nums; }
 
-.overview-hero { gap: var(--space-1); }
-.overview-hero-amount { margin: 0; font-size: var(--text-3xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
-.overview-hero .overview-totals { margin-top: var(--space-3); }
+.overview-hero { padding-top: var(--space-4); }
 
 /* the overview's months: in a sheet under their heading; the table under the chart keeps its caption for screen
    readers, which the heading already says on the screen */
@@ -106,25 +104,31 @@
 .recurring-amount { font-weight: 700; }
 
 @media (min-width: 1180px) {
-  /* the overview on a wide screen: the month's spending across the top, where it went beside where it came from,
-     then the months and the regular payments across again */
+  /* the overview on a wide screen: the month's spending across the top; where it went, beside its days and its shops;
+     how it flowed, across again; then where it came from and the months, beside what comes back every month */
   .overview-currency {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
+    grid-auto-flow: dense;
+    align-items: start;
   }
   .overview-currency > * {
     grid-column: 1 / -1;
   }
-  .overview-currency > :is(.overview-where, .overview-shares) {
-    grid-column: auto;
+  .overview-currency > :is(.overview-where, .overview-shares, .overview-shares + .hint, .overview-flow-panel) {
+    grid-column: 1;
   }
+  .overview-currency > :is(.overview-days, .overview-merchants, .overview-again) {
+    grid-column: 2;
+  }
+  .overview-currency > .overview-where { grid-row: span 2; }
+  .overview-currency > .overview-again { grid-row: span 3; }
   .overview-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
     column-gap: var(--space-8);
   }
-  .overview-hero > * {
+  .overview-hero > :not(.wallet-light) {
     grid-column: 1;
   }
   .overview-hero > .overview-totals {

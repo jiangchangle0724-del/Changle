@@ -66,8 +66,8 @@ test("each lazy screen has its classes before any other screen opens", () => {
     "Import.import-whose", "Import.line", "Import.lines", "Import.saved-came", "Insights.insight",
     "Ledger.account-tools-open", "Ledger.ledger-chips",
     "Ledger.line-note", "Ledger.near-copies",
-    "Overview.is-running", "Overview.month-line-area", "Overview.overview-days", "Overview.overview-merchants", "Overview.overview-money-flow", "Overview.recurring", "Overview.recurring-pick",
-    "Privacy.research-privacy", "Review.budget-progress", "Review.chart-table", "Review.rhythm", "Sort.sort-confirm", "Sort.sort-reason", "Sort.sort-undo",
-    "WorthDetails.field-error",
+    "Overview.is-running", "Overview.month-line-area", "Overview.overview-money-flow", "Overview.recurring", "Overview.recurring-pick",
+    "Privacy.research-privacy", "Report.is-running", "Review.budget-progress", "Review.chart-table", "Review.rhythm", "Sort.sort-confirm", "Sort.sort-reason", "Sort.sort-undo",
+    "WorthDetails.field-error", "WorthDetails.is-running",
   ]);
 });

@@ -109,7 +109,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
             ledger={(id) => moveTo(() => { setLedgerPosition(undefined); setShare(null); setAccount(id); setCard(null); lay("ledger"); })} />
         </Shell>
         : laid === "rules" ? <RulesNames {...props} />
-        : laid === "report" ? <Report {...props} at={reportPosition} remember={setReportPosition} spent={spent} />
+        : laid === "report" ? <Report {...props} at={reportPosition} remember={setReportPosition} spent={spent} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "review" ? <Review {...props} month={month} picked={setMonth} spent={spent} />
         : laid === "overview" ? <Overview {...props} at={overviewMonth} chosen={setOverviewMonth} spent={spent} report={() => (setReportPosition(undefined), lay("report"))} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "privacy" ? <Privacy {...props} erase={stay} />

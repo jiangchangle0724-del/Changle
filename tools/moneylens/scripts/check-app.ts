@@ -222,6 +222,12 @@ try {
   // the home's heading (C74): the month and a hello by the hour, so it is found by what it is, not its words
   const homeTitle = (page: Page) => page.locator("main").filter({ hasNot: page.locator(".screen-loading, .screen-failed") })
     .locator("h1[data-home]");
+  /** The year's whole table, unfolded: on a phone it starts folded under the year's own lines (Report.tsx). */
+  const wholeTable = async (page: Page): Promise<void> => {
+    const fold = page.locator(".report-fold").first();
+    await fold.waitFor();
+    if (await fold.getAttribute("aria-expanded") === "false") await fold.click();
+  };
   /**
    * A place of an open vault's navigation (Nav.tsx): in the bar along a phone's bottom, or behind its "more"; on a
    * screen with no navigation (the door), that screen's own button of the name.
@@ -1881,7 +1887,11 @@ try {
   await until(page, 'document.querySelector("#report-year")?.value === "2026"', "report year");
   assert.deepEqual(await reportYear.locator("option").allInnerTexts(), ["2026"]); // (this vault's lines are all of 2026)
   await reportYear.selectOption("2026");
+  // on a phone the year is told first, its table folded under it
   const yearTable = page.getByRole("table", { name: "2026 年 · CAD", exact: true });
+  assert.equal(await yearTable.count(), 0, "the whole table is folded at first");
+  await screen(page, "report-year");
+  await wholeTable(page);
   await yearTable.waitFor();
   assert.deepEqual(await yearTable.locator("thead th").allInnerTexts(), ["分类", ...Array.from({ length: 12 }, (_, i) => `${i + 1}月`), "全年"]);
   // money in, out and left over first; then income by category, then spending by category
@@ -1900,6 +1910,36 @@ try {
   const mostMonth = yearOut.slice(0, 12).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
   await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1}月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
   await glance.getByText(/^最大的一类：.+，占支出的 \d+%$/).waitFor();
+  // a month picked from the bars is told in the year's place: with the keys, and with a press on its column
+  const bars = glance.getByRole("slider");
+  await bars.focus();
+  await bars.press("Home");
+  for (let i = 0; i < 9; i++) await bars.press("ArrowRight");
+  await glance.getByText(/^2026年10月(留下|多花)了$/).waitFor();
+  assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[9], yearOut[9]]);
+  await glance.getByRole("button", { name: "看 10月的小结", exact: true }).waitFor();
+  await bars.press("Escape");
+  await glance.getByText(/^2026 年(留下|多花)了$/).waitFor();
+  const barsBox = (await bars.boundingBox())!;
+  await page.mouse.click(barsBox.x + barsBox.width * 10.5 / 12, barsBox.y + barsBox.height / 2);
+  assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[10], yearOut[10]]);
+  assert.equal(await glance.getByRole("button", { name: /的小结$/ }).count(), 0, "the month still going has no review");
+  await glance.getByRole("button", { name: "看全年", exact: true }).click();
+  assert.deepEqual(await glance.locator(".glance-totals dd").allInnerTexts(), [yearIn[12], yearOut[12]]);
+  // a category's line opens its months in figures; one of them opens its lines, and Back finds it open again
+  const feeYear = page.locator(".year-line").filter({ hasText: "手续费和利息" });
+  assert.match(await feeYear.locator(".spend-amount").innerText(), /^\$4\.00 · /);
+  await feeYear.click();
+  const feeOctober = page.locator(".year-months").getByRole("button", { name: "看2026年10月「手续费和利息」的流水，$4.00", exact: true });
+  assert.ok((await feeOctober.boundingBox())!.height >= 48);
+  await feeOctober.click();
+  await title(page, "流水").waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$4.00");
+  await page.goBack();
+  await title(page, "年度报告").waitFor();
+  await feeOctober.waitFor();
+  assert.equal(await feeYear.getAttribute("aria-expanded"), "true");
+  await feeYear.click();
   // C72: the explanation is optional. Neither Escape nor browser Back should leave the year.
   const aboutReport = page.locator(".hero-head .info-button");
   const aboutBox = (await aboutReport.boundingBox())!;
@@ -2401,6 +2441,7 @@ try {
   await page.getByRole("button", { name: "年度报告", exact: true }).click();
   await title(page, "年度报告").waitFor();
   await page.getByLabel("年份", { exact: true }).selectOption("2025");
+  await wholeTable(page);
   // The sticky first column used to hide digits even when every cell passed a scrollWidth check.
   const largeReport = page.locator(".report-wrap").first();
   const december = largeReport.locator("td:nth-child(13) button.report-cell").first();
@@ -3338,14 +3379,14 @@ try {
     await running.focus();
     await demo.keyboard.press("Home");
     assert.equal(await running.getAttribute("aria-valuenow"), "1");
-    assert.equal(await hero.locator(".wallet-label").innerText(), "到 11 月 1 日");
+    assert.equal(await hero.locator(".month-name").innerText(), "到 11 月 1 日");
     assert.equal(await hero.locator(".overview-hero-amount").innerText(), "$1,964.98");
     assert.equal(await hero.locator(".month-story").innerText(), "比上个月这时多花 $127.00");
     await demo.keyboard.press("ArrowRight");
     assert.equal(await running.getAttribute("aria-valuenow"), "2");
     await demo.keyboard.press("Escape");
     assert.equal(await hero.locator(".overview-hero-amount").innerText(), "$2,221.83");
-    assert.equal(await hero.locator(".wallet-label").innerText(), "支出");
+    assert.equal(await hero.locator(".month-name").innerText(), "11 月花了");
     await running.blur();
     await demo.getByText("查看每日金额", { exact: true }).click();
     const daily = demo.locator(".chart-details tbody tr").filter({ has: demo.getByRole("rowheader", { name: "28", exact: true }) });
@@ -3393,7 +3434,7 @@ try {
       assert.deepEqual(await rows.locator(".worth-ledger strong").allInnerTexts(), english ? ["Demo chequing", "Demo savings", "Demo credit card"] : ["演示支票", "演示储蓄", "演示信用卡"]);
       const credit = rows.last();
       await credit.getByText("-$1,154.83", { exact: true }).waitFor();
-      await credit.getByText(english ? "Statement Nov 28" : "账单 11 月 28 日", { exact: true }).waitFor();
+      await credit.getByText(english ? "Statement November 28" : "账单 11 月 28 日", { exact: true }).waitFor();
       await demo.locator(".worth-history summary").click();
       assert.equal(await demo.locator(".worth-history dt").count(), 12);
       assert.equal(await demo.locator(".worth-history dd").last().innerText(), "$29,278.70");
@@ -3662,8 +3703,9 @@ try {
     assert.deepEqual(await demoYear.locator("option").allInnerTexts(), ["2026", "2025"]);
     await demoYear.selectOption("2025");
     const demoTable = demo.getByRole("table", { name: "2025 年 · CAD", exact: true });
+    await wholeTable(demo);
     await demoTable.waitFor();
-    assert.equal(await demoTable.locator("thead").getByRole("button").count(), 0, "the demo's months stay plain text");
+    assert.equal(await demoTable.locator("thead").getByRole("button").count(), 1, "the one month with a line opens its review");
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "订阅", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "支出", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
     await demoTable.getByText("这一年没有。", { exact: true }).waitFor(); // (no income in 2025)

@@ -17,9 +17,10 @@ import { Bars, monthName, monthText, Spend } from "./charts";
 import { moneyFlow, MoneyFlow, Ring, type FlowBand } from "./overview-charts";
 import { dayText } from "./meters";
 import { byThen, differenceText, MonthLine, Rhythm } from "./pace";
+import { Figure } from "./figure";
 import { Chevron } from "./glyphs";
 import { Info } from "./Info";
-import { Story } from "./MonthCard";
+import { Light, Story } from "./MonthCard";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 
 /** The month before `month` (YYYY-MM). */
@@ -120,8 +121,6 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           <h2 class="sub" id={`days-${c.currency}`}>{t("overviewDays")}</h2>
           <Rhythm current={c.current} previous={c.previous} month={view.month!} currency={c.currency} ended={view.month !== monthOf(today)} />
         </section>
-        <FlowPanel key={view.month} month={view.month!} view={c} store={room.store} categoryText={categoryText}
-          open={(pick) => { pin(); spent?.(pick); }} />
         {c.merchants.length > 0 && <section class="panel overview-merchants" aria-labelledby={`merchants-${c.currency}`}>
           <h2 class="sub" id={`merchants-${c.currency}`}>{t("overviewMerchants")}</h2>
           <ul class="spend-list">{c.merchants.map((m) => {
@@ -135,13 +134,15 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           })}</ul>
           {spent && <span class="sr-only" id={`merchants-open-${c.currency}`}>{t("merchantsOpenHint")}</span>}
         </section>}
+        <FlowPanel key={view.month} month={view.month!} view={c} store={room.store} categoryText={categoryText}
+          open={(pick) => { pin(); spent?.(pick); }} />
         <Shares heading="overviewIncome" rows={c.income} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category, kind: "income" })) : undefined} />
         {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}
         <section class="panel overview-flow-panel" aria-labelledby={`flow-${c.currency}`}>
           <h2 class="sub" id={`flow-${c.currency}`}>{t("overviewFlow")}</h2>
           <Bars rows={c.flow} currency={c.currency} folded />
         </section>
-        <section class="panel">
+        <section class="panel overview-again">
           <div class="info-head">
             <h2 class="sub">{t("overviewRecurring")}</h2>
             <Info topic={"recurring-" + c.currency} title={t("overviewRecurring")}>{t("overviewPattern")}</Info>
@@ -181,9 +182,10 @@ function MonthHero({ c, month, categoryText }: { c: CurrencyView; month: string;
   const then = before ? byThen(c.previous, index) : undefined;
   const diff = then === undefined ? null : spent - then;
   const day = (i: number): string => dayText(`${month}-${String(i + 1).padStart(2, "0")}`, todayHere());
-  return <div class={`panel overview-hero${at === null ? "" : " is-running"}`}>
-    <p class="wallet-label">{at === null ? t("overviewOut") : t("walletThrough", { day: day(at) })}</p>
-    <p class="overview-hero-amount">{amountText(spent, c.currency)}</p>
+  return <section class={`wallet-front overview-hero${at === null ? "" : " is-running"}`} aria-label={monthText(month)}>
+    <Light shares={c.spending} />
+    <p class="month-name">{at === null ? t("monthSpent", { month: monthName(month) }) : t("walletThrough", { day: day(at) })}</p>
+    <p class="wallet-amount"><Figure text={amountText(spent, c.currency)} value={spent} read="overview-hero-amount" minor /></p>
     {at === null ? c.standing && <Story standing={c.standing} month={month} currency={c.currency} categoryText={categoryText} />
       : <p class="month-story">{diff !== null && differenceText(diff, c.currency)}</p>}
     {last > 0 && <MonthLine current={c.current} previous={before ? c.previous : []} month={month} currency={c.currency} at={at} onAt={setAt} />}
@@ -192,11 +194,11 @@ function MonthHero({ c, month, categoryText }: { c: CurrencyView; month: string;
       <span class="month-line-key-now">{monthName(month)}</span>
       <span class="month-line-key-then">{monthName(monthBefore(month))} {amountText(then, c.currency)}</span>
     </p>}
-    <dl class="overview-totals">
+    <dl class="overview-totals wallet-totals">
       <div><dt>{t("overviewIn")}</dt><dd>{amountText(c.totals.income, c.currency)}</dd></div>
       <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c.totals.net, c.currency)}</dd></div>
     </dl>
-  </div>;
+  </section>;
 }
 
 type FlowProps = {

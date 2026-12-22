@@ -1621,6 +1621,10 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
   list-style: none;
 }
 .wallet-cards::-webkit-scrollbar { display: none; }
+/* (a mouse has no way to push a row aside: with room, every card is in sight) */
+@media (min-width: 900px) {
+  .wallet-cards { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; overflow: visible; }
+}
 .wallet-card { position: relative; }
 .wallet-cards > .wallet-card { flex: 1 0 calc(var(--tap) * 3.55); max-width: calc(var(--tap) * 5); scroll-snap-align: start; }
 .wallet-card-face {

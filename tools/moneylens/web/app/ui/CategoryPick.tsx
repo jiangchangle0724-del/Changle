@@ -35,7 +35,7 @@ export function CategoryPick({ usual, groups, current, legend, pick }: {
       <div class="tiles">
         {first.map(tile)}
         {every.length > first.length && (
-          <button type="button" class="tile" aria-expanded={all} onClick={() => setAll(!all)}>
+          <button type="button" class="tile" aria-expanded={all} aria-label={t(all ? "tilesFewerName" : "tilesMoreName")} onClick={() => setAll(!all)}>
             <span class="tile-sign tile-more" aria-hidden="true"><svg class="glyph" viewBox="0 0 24 24" focusable="false"><path d={all ? FEWER : MORE} /></svg></span>
             <span>{t(all ? "tilesFewer" : "tilesMore")}</span>
           </button>

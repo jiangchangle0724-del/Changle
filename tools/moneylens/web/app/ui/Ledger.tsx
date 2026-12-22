@@ -336,7 +336,8 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         <button type="button" class="btn btn-small" onClick={() => { searches.delete(vault); setRecent([]); field.current?.focus(); }}>{t("ledgerClearRecent")}</button>
       </div>}
       {entering && <EnterLine store={store} held={kept} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
-        setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
+        // (every account in view: it stays so, the line is there too)
+        setEntering(false); if (filter && filter !== account) setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
       }} />}
       {head}
       {chosen && <AccountTools key={chosen.id} store={store} account={chosen} lines={txns(store, chosen.id).length} did={did} joined={(keep, name) => {

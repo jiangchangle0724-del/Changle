@@ -90,7 +90,7 @@ function Total({ net, data }: { net: Net; data: WorthData }) {
   const then = at === null || at >= net.months.length ? null : net.months[at]!;
   const amount = then ? then.amount : net.today;
   const points = [...net.months.map((m) => m.amount), net.today].filter((v) => v !== null).length;
-  return <section class="wallet-front worth-total" aria-label={`${t("worthTitle")} · ${net.currency}`}>
+  return <section class={at === null ? "wallet-front worth-total" : "wallet-front worth-total is-running"} aria-label={`${t("worthTitle")} · ${net.currency}`}>
     <span class="wallet-light" aria-hidden="true" />
     <p class="month-name">{then ? t("worthMonthEnd", { month: monthText(then.on.slice(0, 7)) }) : t("worthNow")}{data.totals.length > 1 && ` · ${net.currency}`}</p>
     {net.today === null
