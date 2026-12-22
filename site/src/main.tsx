@@ -11,7 +11,7 @@ import "./styles/day.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { loadNewVersion } from "./lib/freshness";
+import { missed } from "./lib/freshness";
 
 // A double tap never zooms. iPhone Safari honours touch-action (global.css gives it to every element)
 // only on a tap near something that listens for clicks, so the page itself listens.
@@ -24,10 +24,10 @@ finger(window.matchMedia("(pointer: coarse)").matches);
 window.addEventListener("pointerdown", (e) => finger(e.pointerType === "touch"), true);
 window.addEventListener("keydown", (e) => /^(Tab|Arrow)/.test(e.key) && finger(false), true);
 
-// A game's file failed to load: the site has been updated since this page opened. Open the new
-// version. (Vite says so for every screen loaded on demand; ScreenGuard catches the rest.)
-window.addEventListener("vite:preloadError", () => {
-  loadNewVersion();
+// A file of the site's didn't load (Vite says so for everything loaded on demand). A screen that needs it
+// sees to that itself (ScreenGuard); this is for the rest.
+window.addEventListener("vite:preloadError", (e) => {
+  void missed((e as Event & { payload?: unknown }).payload);
 });
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
@@ -40,7 +40,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 }
 
 // the owner's edits to the site's words (lib/copy.ts), in a file of their own beside the first download
-void import("./lib/copy").then((m) => m.startCopy());
+import("./lib/copy").then((m) => m.startCopy()).catch(() => {});
 
 // Capture the landing address before the router tidies it. Load the counter after paint.
 const landing = location.href;

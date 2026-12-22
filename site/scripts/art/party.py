@@ -294,6 +294,25 @@ def rocket():
 def shock():
     d = dumpling((0, 0.02, 0.0), 1.06, tint="#b58cff", arms="cheer", mood="wow"); y = mat("bolt", "#ffd93b", rough=0.18, coat=1, emit=0.6)
     for s in (-1, 1): shape([(0.02, 0.34), (-0.15, -0.03), (-0.02, -0.03), (-0.09, -0.36), (0.16, 0.06), (0.03, 0.06), (0.13, 0.34)], 0.09, 0.03, (s * 0.94 - 0.02, -0.02, 1.62 if s < 0 else 1.52), (90, 0, 0), y).rotation_euler = (math.radians(90), math.radians(s * 16), 0)
+def sd_star(X, Z, r, rf):
+    """a flat five-pointed star, point up: r to the points, rf how fat (0 to 1)"""
+    k1, k2 = (0.809016994, -0.587785252), (-0.809016994, -0.587785252); x, z = np.abs(X), Z
+    for k in (k1, k2): d = 2 * np.maximum(x * k[0] + z * k[1], 0); x, z = x - d * k[0], z - d * k[1]
+    x = np.abs(x); z = z - r; bx, bz = rf * 0.587785252, rf * 0.809016994 - 1; h = np.clip((x * bx + z * bz) / (bx * bx + bz * bz), 0, r)
+    return np.sqrt((x - bx * h) ** 2 + (z - bz * h) ** 2) * np.sign(z * bx - x * bz)
+def star_singer():
+    """歌手: a star with its shades on, on a little stage of its own, singing"""
+    gold = mat("sgold", "#ffc21f", rough=0.16, coat=1.0, sss=0.10, emit=0.10); ink = mat("shade", "#15122b", rough=0.05, coat=1.0, sss=0); w = W()
+    cyl(0.92, 0.17, (0, 0.06, 0.085), b=0.05, m=mat("stg", "violet", rough=0.2, coat=1)); torus(0.90, 0.045, (0, 0.06, 0.175), m=mat("stgr", "pink", rough=0.2, coat=1, emit=0.15))
+    for i in range(9): a = math.radians(196 + i * 18.5); ball(0.052, (0.925 * math.cos(a), 0.06 + 0.925 * math.sin(a), 0.085), m=mat("bulb", "lemon", rough=0.25, coat=1, emit=1.1), seg=20)
+    with Collect() as c:
+        def f(X, Y, Z): d, e = sd_star(X, Z, 0.80, 0.52), np.abs(Y) - 0.10; return np.minimum(np.maximum(d, e), 0) + np.sqrt(np.maximum(d, 0) ** 2 + np.maximum(e, 0) ** 2) - 0.17
+        sdf_mesh(f, (-1.1, -0.4, -1.05), (1.1, 0.4, 1.15), 150, gold)
+        face(0.0, -0.275, -0.06, 0.74, mood="smile")
+        for s in (-1, 1): shape(rrect(0.36, 0.22, 0.085), 0.08, 0.03, (s * 0.205, -0.31, 0.055), (90, 0, 0), ink); capsule((s * 0.19 - 0.08, -0.36, 0.085), (s * 0.19 + 0.01, -0.36, 0.115), 0.013, mat("shg", "white", rough=0.1, emit=0.9))
+        capsule((-0.06, -0.33, 0.10), (0.06, -0.33, 0.10), 0.026, ink)
+    group(c.objs, (-0.10, 0.10, 1.02), (0, 7, 0), 0.98)
+    m = one_mic("#ff5fa2", "lemon"); m.scale = (0.58,) * 3; m.location = (0.78, -0.42, 0.20); m.rotation_euler = (math.radians(6), math.radians(-34), 0)
 def fail():
     d = dumpling((0, 0.02, 0.0), 1.12, tint="#7fb8ff", arms="none", mood="dizzy"); d.rotation_euler = (0, math.radians(9), 0)
     for k, col in enumerate(("lemon", "amber", "lemon", "pink", "lemon")): a = 2 * math.pi * k / 5 + 0.5; shape(star(0.12, 0.056), 0.06, 0.02, (0.20 + 0.62 * math.cos(a), 0.62 * math.sin(a) * 0.8, 1.56 + 0.06 * math.sin(a)), (76, 0, k * 17), mat("ds" + col, col, rough=0.2, coat=1, emit=0.5))
@@ -313,4 +332,4 @@ def rude():
 
 PARTY = {n: (f, "pink") for n, f in dict(fire=fire, clap=clap, heart=heart, popper=popper, cheers=cheers, laugh=laugh, rose=rose, cold=cold,
                                          xmas=xmas, cake=cake, mic=mic, duet=duet, speaker=speaker, guitar=guitar, taxi=taxi, lightstick=lightstick, tape=tape, family=family,
-                                         megaphone=megaphone, rocket=rocket, shock=shock, fail=fail, taunt=taunt, rude=rude, gift=gift, camera=camera_toy, crate=crate).items()}
+                                         megaphone=megaphone, rocket=rocket, shock=shock, fail=fail, taunt=taunt, rude=rude, gift=gift, camera=camera_toy, crate=crate, star=star_singer).items()}

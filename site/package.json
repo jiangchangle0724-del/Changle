@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && tsx scripts/postbuild.ts",
+    "build": "vite build && tsx scripts/postbuild.ts && tsx scripts/keep.ts",
     "preview": "vite preview",
     "xhs": "vite build --config xhs.vite.config.ts && node scripts/xhs-pack.mjs"
   },

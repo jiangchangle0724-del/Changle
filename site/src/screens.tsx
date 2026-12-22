@@ -1,6 +1,8 @@
-import { lazy } from "react";
+import { lazy, useEffect } from "react";
 import { loadTools } from "./home/Home";
 import { back, type Route } from "./router";
+import { useStore } from "./store";
+import { titleOf } from "./titles";
 
 /*
  * Every screen but the front door, the online table and the big screen, each in a file of its own. The list of
@@ -58,6 +60,10 @@ const Cny = lazy(() => import("./season/Cny"));
 
 /** The screen at an address. */
 export function Screen({ route }: { route: Route }) {
+  const { lang } = useStore();
+  useEffect(() => {
+    document.title = titleOf(route, lang);
+  }, [route, lang]);
   if (route.kind === "me") return <MePage tab={route.tab} />;
   if (route.kind === "admin") return <AdminPage next={route.next} desk={route.desk} onBack={back} />;
   if (route.kind === "member") return <MemberPage onBack={back} paid={route.paid} />;

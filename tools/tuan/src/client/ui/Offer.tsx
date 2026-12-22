@@ -1,3 +1,4 @@
+import { came } from "../came";
 import { preload } from "../pictures";
 import { track } from "../track";
 // A group buy's own page: the goods by section, a picker for anything sold by weight, the cart at
@@ -31,7 +32,7 @@ import { tick as felt } from "./haptic";
 import { CartLines } from "./CartLines";
 import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
 import { firstFree, Slip } from "./Slip";
-import { DemoBanner, SmallPicture } from "./Shop";
+import { DemoBanner, SmallPicture } from "./ShopParts";
 import { TicketHead } from "./Ticket";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
@@ -1929,3 +1930,5 @@ function Checkout({
     </form>
   );
 }
+
+came("offer", { OfferView });
