@@ -246,6 +246,10 @@ export class Stage {
 
   /** 这一关台子的贴图都到了没有（拍关卡图的时候要等它）。 */
   painted: Promise<unknown> = Promise.resolve();
+  /** 远景画和台子的贴图都到了（或者确定到不了）：第一眼就是整张好看的画面。 */
+  get dressed(): Promise<unknown> {
+    return Promise.all([this.backdrop?.ready, this.painted]);
+  }
 
   /** 画面多宽（CSS 像素）：声音偏左偏右照它算。 */
   get width(): number {

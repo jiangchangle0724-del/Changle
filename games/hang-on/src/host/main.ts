@@ -2254,13 +2254,13 @@ function frame(now: number): void {
     reportError(e);
   }
   requestAnimationFrame(frame);
-  bootDone();
+  if (!booted) void bootDone();
 }
-/** 第一帧画出来了：打开时的那一页收掉。 */
+/** 第一帧画出来了，再等一下远景画和贴图（最多三分之一秒，网慢就先揭开，画自己淡进来），把打开时的那一页收掉：第一眼就是整张画面，不是半成品。 */
 let booted = false;
-function bootDone(): void {
-  if (booted) return;
+async function bootDone(): Promise<void> {
   booted = true;
+  await Promise.race([stage.dressed, new Promise((r) => setTimeout(r, 300))]);
   const boot = document.getElementById('boot');
   boot?.classList.add('gone');
   setTimeout(() => boot?.remove(), 400);
