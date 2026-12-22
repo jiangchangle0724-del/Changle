@@ -184,7 +184,7 @@ const S = {
   awardQuester: ["副任务达人", "Side-quest star"],
   awardQuesterWhy: ["副任务做得最多", "Did the most side quests"],
   sound: ["声音", "Sound"],
-  soundHint: ["出拳、鸣笛、车铃、停电、锣声、台上的口令、聚光灯、街头艺人、鞭炮、烟花和倒计时", "Punches, the horn, the bike's bell, the lights going out, the gong, the stage's count, the spotlight, the busker, the firecrackers, the fireworks and the countdown"],
+  soundHint: ["出拳、车铃、锣声、烟花、倒计时和播报", "Punches, bells, the gong, fireworks, the countdown and the announcer"],
   music: ["音乐", "Music"],
   musicHint: ["大屏和练习里每个场地的背景音乐", "Each place's background music, on the big screen and in practice"],
   tvSound: ["点一下开声音", "Click for sound"],
@@ -581,7 +581,7 @@ const S = {
   hat4: ["灯笼帽", "Lantern hat"],
   hatWear: ["戴上", "Wear it"],
   hatOff: ["戴着，点一下摘掉", "On. Tap to take it off"],
-  hatToGo: ["{place}还差 {n} 关", "{n} levels to go at {place}", "1 level to go at {place}"],
+  hatToGo: ["还差 {n} 关", "{n} levels to go", "1 level to go"],
   hatNew: ["新帽子：{hat}，已经戴上了", "New hat: {hat}. It's on already"],
   hatChipShut: ["{hat}，还差 {n} 关", "{hat}, {n} levels to go", "{hat}, 1 level to go"],
   levelNewStar: ["新拿到", "New"],
@@ -712,9 +712,21 @@ export function setLang(value: Lang): void {
   }
 }
 
+/**
+ * A number and the Chinese beside it stay on one line (第 3 关, 前 6 名): the space between them doesn't break.
+ * (A blank with one letter is a number; one with a name in it may still go to the next line: Steve / 赢了！)
+ */
+const bind = (text: string) => text.replace(/([一-鿿]) (?=\d|\{\w\})/g, "$1\u00a0").replace(/(\d|\{\w\}) (?=[一-鿿])/g, "$1\u00a0");
+const bound = new Map<Key, string>();
+function chinese(key: Key): string {
+  let text = bound.get(key);
+  if (text === undefined) bound.set(key, (text = bind(S[key][0])));
+  return text;
+}
+
 export function t(key: Key, vars: Record<string, string | number> = {}, as: Lang = lang): string {
   const entry = S[key] as readonly string[];
-  const value = as === "en" && vars.n === 1 && entry.length > 2 ? entry[2] : entry[as === "zh" ? 0 : 1];
+  const value = as === "zh" ? chinese(key) : vars.n === 1 && entry.length > 2 ? entry[2] : entry[1];
   return value.replace(/\{(\w+)\}/g, (_match, name: string) => (name in vars ? String(vars[name]) : "{" + name + "}"));
 }
 
