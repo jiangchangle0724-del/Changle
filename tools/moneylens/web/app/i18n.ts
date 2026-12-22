@@ -459,6 +459,7 @@ const STRINGS = {
   wrongNone: { zh: "过去 24 小时里没有输错。下面是更早的记录。", en: "None in the last 24 hours. The ones below are older." },
   wrongAdvice: { zh: "这些是旧版本留下的尝试记录。如果不是你，请让其他设备退出，并看好收登录验证码的邮箱。", en: "These are attempts recorded by the old version. If they were not yours, sign out the other devices and secure the mailbox that receives your sign-in codes." },
   eventsTitle: { zh: "最近的记录", en: "Recent activity" },
+  eventsAll: { zh: "看全部 {n} 条", en: "See all {n}" },
   eventsEmpty: { zh: "还没有别的记录。", en: "Nothing else yet." },
   evSignIn: { zh: "登录", en: "Signed in" },
   evSignOut: { zh: "退出登录", en: "Signed out" },

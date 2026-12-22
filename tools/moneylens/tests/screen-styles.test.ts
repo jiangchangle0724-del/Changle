@@ -62,7 +62,7 @@ test("each lazy screen has its classes before any other screen opens", () => {
   // Existing structural and browser-test hooks have no rule of their own.
   // Keep this list exact: moving a real rule out of reach must fail.
   assert.deepEqual([...unstyled].sort(), [
-    "Budgets.field-error", "Devices.device", "Erase.erase-what", "Goals.field-error", "Goals.goal-row-words",
+    "Budgets.field-error", "Erase.erase-what", "Goals.field-error", "Goals.goal-row-words",
     "Import.line", "Import.lines", "Import.saved-came", "Insights.insight",
     "Ledger.account-tools-open", "Ledger.ledger-chips",
     "Ledger.line-note", "Ledger.near-copies",

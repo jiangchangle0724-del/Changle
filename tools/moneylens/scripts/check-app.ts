@@ -2176,6 +2176,11 @@ try {
   await homeTitle(page).waitFor();
   await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
+  // (the latest ten, under the day each was; the rest a press away)
+  await page.locator(".record-day").first().waitFor();
+  assert.equal(await page.locator(".record-day li").count(), 10);
+  await page.getByRole("button", { name: /^看全部 \d+ 条$/ }).click();
+  assert.ok((await page.locator(".record-day li").count()) > 10);
   await page.getByText("导出了交易（CSV）", { exact: true }).first().waitFor();
   await page.getByText("导出了分类、规则、预算和目标（JSON）", { exact: true }).first().waitFor();
   await screen(page, "devices-exported");
