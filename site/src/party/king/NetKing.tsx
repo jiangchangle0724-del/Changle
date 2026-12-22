@@ -84,6 +84,8 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
 
   const people: Named[] = s.called.map((c) => ({ n: c.n, name: c.id === me ? ui("you") : nameOf(c.id), color: s.colorOf(c.id) }));
   const words = v.cmd?.raw ?? v.cmd?.text ?? null;
+  /** who goes in which blank (someone called who has left since leaves theirs to the number) */
+  const inBlanks = (who: Named[]) => (v.cmd?.raw ? v.cmd.nums.map((n) => who.find((p) => p.n === n)) : []);
   const [camera, keepsake] = useKeep(court);
   const seconds = v.cmd ? durationOf(v.cmd.text) : null;
   const left = [...new Set(s.called.map((c) => c.id))].filter((id) => !v.refused.includes(id));
@@ -187,7 +189,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
             </p>
           )}
           {/* (in the picture everyone goes by their name, whoever's phone it is) */}
-          {camera(s.beat === "call" && s.found && words && v.king ? { words, people: v.cmd?.raw ? people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) })) : [], king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called } : null)}
+          {camera(s.beat === "call" && s.found && words && v.king ? { words, people: inBlanks(people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) }))), king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called } : null)}
         </div>
 
         <Court
@@ -222,8 +224,8 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
           />
         )}
         {s.beat === "call" && words && !judging && (
-          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(words, lang, v.cmd!.nums, s.found && v.cmd?.raw ? people : [])} foot={seconds !== null && s.found ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined}>
-            <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? people : []} />
+          <Edict lang={lang} sealed slam={!s.found} still={amKing && !s.found} say={plainWords(words, lang, v.cmd!.nums, s.found ? inBlanks(people) : [])} foot={seconds !== null && s.found ? <OrderClock key={`${v.at}`} seconds={seconds} lang={lang} /> : undefined}>
+            <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks(people) : []} />
           </Edict>
         )}
         {s.beat === "call" && judging && (

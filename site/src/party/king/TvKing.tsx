@@ -27,6 +27,7 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
   const ids = [...new Set(s.called.map((c) => c.id))];
   const people: Named[] = s.called.map((c) => ({ n: c.n, name: name(c.id), color: s.colorOf(c.id) }));
   const words = v.cmd?.raw ?? v.cmd?.text ?? null;
+  const inBlanks = v.cmd?.raw ? v.cmd.nums.map((n) => people.find((p) => p.n === n)) : [];
 
   // how tall the edict turns out: the court shows above it
   const edict = useRef<HTMLDivElement>(null);
@@ -94,8 +95,8 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
       </div>
       {s.beat === "call" && words && (
         <div className="tvk2-edict" ref={edict}>
-          <Edict lang={lang} sealed slam={!s.found} say={plainWords(words, lang, v.cmd!.nums, s.found && v.cmd?.raw ? people : [])}>
-            <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? people : []} />
+          <Edict lang={lang} sealed slam={!s.found} say={plainWords(words, lang, v.cmd!.nums, s.found ? inBlanks : [])}>
+            <OrderWords text={words} lang={lang} nums={v.cmd!.nums} who={s.found ? inBlanks : []} />
           </Edict>
         </div>
       )}

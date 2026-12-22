@@ -20,7 +20,7 @@ export type EdictPicture = {
   lang: Lang;
   /** the order's words, and who's in them (their own names, whoever holds the phone) */
   words: T;
-  people: Named[];
+  people: (Named | undefined)[];
   king: { id: string; name: string };
   /** the court: photographed, or (null) who's in it, to be painted */
   still: Still | null;
@@ -178,14 +178,14 @@ function seal(c: Pen, x: number, y: number, s: number) {
 /** The gold silk with the order on it. Its top. */
 function edict(c: Pen, p: EdictPicture) {
   const zh = p.lang === "zh";
-  const bits = bitsOf(p.words, p.lang, p.people.length > 0);
+  const bits = bitsOf(p.words, p.lang, p.people.some(Boolean));
   const most = SILK.w - 124;
   // as big as fits: the words, how wide each is, and their lines
   const set = (size: number) => {
     const font = `900 ${size}px ${TEXT}`;
     c.font = font;
-    const names = p.people.map((x) => fit(c, x.name, size * 6.2));
-    const wide = bits.map((b) => (b.k === undefined ? c.measureText(b.s).width : names[b.k] === undefined ? size * 1.3 : c.measureText(names[b.k]).width + size * 1.72));
+    const names = p.people.map((x) => x && fit(c, x.name, size * 6.2));
+    const wide = bits.map((b) => (b.k === undefined ? c.measureText(b.s).width : names[b.k] === undefined ? size * 1.3 : c.measureText(names[b.k]!).width + size * 1.72));
     const lines = linesOf(bits, wide, size * 0.3, most);
     const line = (l: number[]) => l.reduce((x, i, at) => x + wide[i] + (at && bits[i].gap ? size * 0.3 : 0), 0);
     return { size, font, names, wide, lines, line, tall: lines.length * size * 1.5, fits: Math.max(...lines.map(line)) <= most && lines.length * size * 1.5 <= 204 };
@@ -282,7 +282,7 @@ function edict(c: Pen, p: EdictPicture) {
         c.arc(left + t.size * 0.66, mid, t.size * 0.47, 0, Math.PI * 2);
         c.fill();
         say(c, String(who?.n ?? "?"), left + t.size * 0.66, mid, `900 ${t.size * (who && who.n > 9 ? 0.48 : 0.58)}px ${SLIP_FACE}`, CREAM, "center");
-        if (who) say(c, t.names[b.k], left + t.size * 1.26, mid, t.font, NIGHT);
+        if (who) say(c, t.names[b.k]!, left + t.size * 1.26, mid, t.font, NIGHT);
       }
       at += t.wide[i];
     });

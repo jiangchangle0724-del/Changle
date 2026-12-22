@@ -2012,6 +2012,22 @@ test("king: dealt again, started without someone, and the crown goes round", () 
   const here = t.ids.filter((id) => id !== kg);
   const at = here[0];
   ok(v(at).phase === "deal" && v(at).inRound.length === 4 && v(at).king === null, "the king left: dealt again to four");
+
+  // someone goes home with a number in hand: nobody else's moves, and called, it's the king's
+  for (const id of here) {
+    t.g(id, "pull");
+    t.g(id, "ready");
+  }
+  const lord = v(at).king!;
+  const held = here.filter((id) => id !== lord).sort((a, b) => (v(a).myToken as number) - (v(b).myToken as number));
+  const [gone, one, two] = held.map((id) => ({ id, n: v(id).myToken as number }));
+  t.act(gone.id, { a: "leave" });
+  ok(v(lord).inRound.length === 3 && v(lord).count === Math.max(two.n, v(lord).count) && v(one.id).myToken === one.n, "someone goes home: every number is still there to be called");
+  t.g(lord, "issue", { own: "站起来", nums: [gone.n, one.n, two.n] });
+  ok(v(lord).called!.map((c) => c.id).join() === [lord, one.id, two.id].join(), "a number left behind is the king's own");
+  // one of the called goes home too: the others stay with their numbers
+  t.act(one.id, { a: "leave" });
+  ok(v(lord).cmd!.nums.length === 3 && v(lord).called!.map((c) => `${c.n}${c.id}`).join() === [`${gone.n}${lord}`, `${two.n}${two.id}`].join(), "someone called goes home: whoever's left keeps their own number");
 });
 
 test("king: a game saved by the version before goes on", () => {

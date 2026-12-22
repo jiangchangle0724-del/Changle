@@ -56,6 +56,8 @@ function mend(s: S) {
   s.seen ??= [];
   s.revolt ??= null;
   s.crowns ??= {};
+  // (people owned up to their numbers one by one then; now they're found)
+  if (s.cmd) for (const n of s.cmd.nums) s.stepped[String(n)] ??= holder(s, n) ?? "";
   return s;
 }
 
@@ -86,8 +88,11 @@ function deal(s: S, api: Api) {
   s.at = api.now;
 }
 
-/** How many numbers can be called: everyone but the king holds one, and the king's own lies in the cup. */
-const count = (s: S) => Object.keys(s.tokens).length;
+/**
+ * How many numbers there are: everyone but the king holds one, and the king's own lies in the cup. As
+ * many as sat down to this hand: when someone has left it since, the others' numbers don't move.
+ */
+const count = (s: S) => Math.max(Object.keys(s.tokens).length, s.spare, ...Object.values(s.tokens).map((x) => (x === "K" ? 0 : x)));
 
 function offer(s: S, api: Api) {
   const three = offerThree(s.heat, Math.min(3, count(s)), [...s.used, ...s.seen], () => api.rand());
@@ -115,10 +120,9 @@ function crown(s: S, api: Api) {
   offer(s, api);
 }
 
-/** Who holds a number; the slip left over is the king's. */
+/** Who holds a number; the slip left over is the king's, and so is one whose holder has gone home. */
 function holder(s: S, n: number): string | null {
-  if (n === s.spare) return s.king;
-  return Object.keys(s.tokens).find((id) => s.tokens[id] === n) ?? null;
+  return Object.keys(s.tokens).find((id) => s.tokens[id] === n) ?? s.king;
 }
 
 function issue(s: S, cmd: NonNullable<S["cmd"]>, api: Api) {
@@ -156,7 +160,8 @@ function words(s: S, custom: boolean): T | null {
   return commandText(orderOf(s.cmd.c), custom);
 }
 
-const called = (s: S) => (s.cmd ? s.cmd.nums.map((n) => ({ n, id: holder(s, n) })).filter((c): c is { n: number; id: string } => !!c.id) : []);
+/** The ones called, as they were found (one who has left since isn't there any more). */
+const called = (s: S) => (s.cmd ? s.cmd.nums.map((n) => ({ n, id: s.stepped[String(n)] })).filter((c) => !!c.id) : []);
 
 const offered = (id: string, custom: boolean): KingOffer => {
   const c = orderOf(id);

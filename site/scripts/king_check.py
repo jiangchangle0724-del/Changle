@@ -332,7 +332,7 @@ def net(browser):
     shot(tv, "n5-called")
     who = [g for g in players if me(g) in [c["id"] for c in called]]
     ok(until(lambda: all(re.search(L("是你|你自己", "It's you|yourself"), g.locator(".kg-say").last.inner_text()) for g in who), 20000), "and their own phones tell them")
-    keepsake(watcher)
+    keepsake(players[0])
     away.reload(wait_until="domcontentloaded")
     ok(until(lambda: away.locator(".kg-order .kg-who").count() == want, 20000), "a phone that comes back now finds things as they stand")
     rebel = next((g for g in who if g is not king), None)
