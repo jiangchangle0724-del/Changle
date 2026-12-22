@@ -6,12 +6,14 @@ import { Button } from "../ui/Button";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
 import { fillLine, useRecapLine } from "./recapAi";
+import { NextUp } from "./NextUp";
 import type { GameId } from "./registry";
 
 /**
  * The end of a game (UI plan: 结束页): what ‹ or the phone's back opens once a game is under way.
- * This game so far (who paid the most, everyone's count from the stamps), then: keep playing (an
- * accidental back loses nothing), the same game from the start, or another game.
+ * This game so far (who paid the most, everyone's count from the stamps), then: another game, three of
+ * them a tap away with the same people (NextUp), the same game from the start, or keep playing (an
+ * accidental back loses nothing).
  */
 export function GameTally({
   open,
@@ -21,6 +23,7 @@ export function GameTally({
   recap,
   onKeep,
   onAgain,
+  onNext,
   onLeave,
 }: {
   open: boolean;
@@ -34,6 +37,8 @@ export function GameTally({
   onKeep: () => void;
   /** absent where the game can't be started over (a component preview) */
   onAgain?: () => void;
+  /** straight on to another game (absent in a component preview, like onAgain) */
+  onNext?: (id: GameId) => void;
   onLeave: () => void;
 }) {
   const { lang, players, ui, family } = useStore();
@@ -89,20 +94,22 @@ export function GameTally({
       title={zh ? "这局小结" : "This game so far"}
       footer={
         <div className="game-tally-actions">
-          {game && (
-            <div style={{ gridColumn: "1 / -1" }}>
-              <Button tone="quiet" block icon={Share2} busy={sharing} onClick={share}>
-                {zh ? "分享战报" : "Share the recap"}
-                {failed && <span role="status">{ui("tryAgain")}</span>}
-              </Button>
-            </div>
+          {game && onNext ? (
+            <NextUp after={game} onStart={onNext} onAll={onLeave} />
+          ) : (
+            <Button tone="quiet" onClick={onLeave}>
+              {zh ? "换个游戏" : "Another game"}
+            </Button>
           )}
-          <Button tone="quiet" onClick={onLeave}>
-            {zh ? "换个游戏" : "Another game"}
-          </Button>
           {onAgain && (
             <Button tone="quiet" onClick={onAgain}>
               {zh ? "再来一局" : "Start over"}
+            </Button>
+          )}
+          {game && (
+            <Button tone="quiet" icon={Share2} busy={sharing} onClick={share}>
+              {zh ? "分享战报" : "Share"}
+              {failed && <span role="status">{ui("tryAgain")}</span>}
             </Button>
           )}
           <Button tone="primary" block onClick={onKeep}>

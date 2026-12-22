@@ -1,5 +1,6 @@
 import { BookOpenText, Dices, Minus, Plus, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fits, menu } from "../games/menu";
 import type { GameId, GameMeta } from "../games/registry";
 import { takeOff } from "../lib/flight";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
@@ -9,20 +10,6 @@ import { useStore } from "../store";
 import { dishAtFront, dishLeft } from "./places";
 import { Table, type TableHandle } from "./Table";
 import "./table.css";
-
-/** playable on one phone by this many people */
-export const fits = (g: GameMeta, n: number) => n >= (g.solo?.min ?? g.minPlayers) && n <= g.maxPlayers;
-/** Easy to start, fun at any size: what the table serves first. */
-const STARTERS: GameId[] = ["truth", "undercover", "king", "superlatives", "prompts", "draw", "rogue", "postit", "wheel", "dice", "tune", "drama", "punchline", "limbo", "freeze", "euchre", "trip"];
-
-/** Every game on the board, the ones that suit this many people first, what was played last further round. */
-export function menu(board: GameMeta[], n: number, played: GameId[]): GameMeta[] {
-  const rank = (g: GameMeta) => {
-    const i = STARTERS.indexOf(g.id);
-    return (i < 0 ? 40 : i) + (played.slice(0, 2).includes(g.id) ? 20 : 0) + (fits(g, n) && !g.speaker && !g.stage ? 0 : 100);
-  };
-  return [...board].sort((a, b) => rank(a) - rank(b));
-}
 
 /**
  * The first thing anyone sees: a table that turns, the game at its front, and one button that starts

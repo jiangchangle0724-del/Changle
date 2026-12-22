@@ -207,9 +207,21 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
 }
-/* keep playing: the main one, last and the whole width */
+/* the next game above them, and keep playing, the main one, last: both the whole width */
+.game-tally-actions > .next-up,
 .game-tally-actions > :last-child {
   grid-column: 1 / -1;
+}
+.game-tally-actions > .next-up {
+  margin-bottom: var(--space-1);
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .game-tally-actions {
+    grid-template-columns: 1fr 1fr 1.4fr;
+  }
+  .game-tally-actions > :last-child {
+    grid-column: auto;
+  }
 }
 
 /* 这局还在，回来继续？ (Resume.tsx): the question in the middle, the two answers by the thumb */

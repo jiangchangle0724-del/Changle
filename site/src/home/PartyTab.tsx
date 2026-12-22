@@ -1,6 +1,8 @@
 import { Users } from "lucide-react";
 import { lazy, memo, startTransition, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { GAME_BY_ID, GAMES, isNewGame, type GameId, type GameMeta } from "../games/registry";
+import { fits, onTheTable } from "../games/menu";
+import { readPlayed, rememberPlayed } from "../games/played";
+import { GAME_BY_ID, isNewGame, type GameId, type GameMeta } from "../games/registry";
 import type { T } from "../i18n";
 import { takeOff } from "../lib/flight";
 import { homeSfx as sfx } from "../lib/homeAudio";
@@ -11,15 +13,12 @@ import { Pill } from "../ui/Pill";
 import { Switch } from "../ui/Switch";
 import { Tile } from "../ui/Tile";
 import "../ui/base.css";
-import { fits, Hero } from "./Hero";
+import { Hero } from "./Hero";
 import { GameSheet, quickSeats } from "./GameSheet";
 import { placeLeft } from "./places";
 
 const PlayersSheet = lazy(() => import("../components/PlayersSheet").then((m) => ({ default: m.PlayersSheet })));
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
-
-/** The last few games played on this phone, newest first. */
-const PLAYED = "changle.played";
 
 type Filter = "all" | "drink" | "dry" | "body" | "online";
 const FILTERS: { key: Filter; label: T; drinkWord?: boolean }[] = [
@@ -30,22 +29,6 @@ const FILTERS: { key: Filter; label: T; drinkWord?: boolean }[] = [
   { key: "online", label: { zh: "线上", en: "Online" } },
 ];
 const passes = (g: GameMeta, f: Filter) => f === "all" || (f === "drink" ? !!g.drinking : f === "dry" ? !g.drinking : g.category === f);
-
-function readPlayed(): GameId[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(PLAYED) ?? "[]");
-    return Array.isArray(list) ? list.filter((id): id is GameId => typeof id === "string" && id in GAME_BY_ID) : [];
-  } catch {
-    return [];
-  }
-}
-function rememberPlayed(id: GameId) {
-  try {
-    localStorage.setItem(PLAYED, JSON.stringify([id, ...readPlayed().filter((x) => x !== id)].slice(0, 5)));
-  } catch {
-    /* private window: nothing to remember with */
-  }
-}
 
 export function PartyTab({
   card,
@@ -78,7 +61,7 @@ export function PartyTab({
     return () => clearTimeout(id);
   }, []);
 
-  const board = useMemo(() => GAMES.filter((g) => g.ready && !g.hidden && (!family || g.category !== "drink")), [family]);
+  const board = useMemo(() => onTheTable(family), [family]);
   const [played] = useState(readPlayed);
   const sheet = card ? GAME_BY_ID[card] : null;
   // a card opened by its address (a shared link, the back button): the room takes its light
