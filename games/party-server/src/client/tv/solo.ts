@@ -3,8 +3,10 @@
 // watches its player, the results. The two are in the same room as ever, so a dance goes just as it does
 // with a TV; they only talk to each other here for what a room can't do: a tap that turns this page's
 // sound on, a video to have ready, how much of the screen the phone's page takes.
-import { el } from "../common";
-
+//
+// Someone opening it sees, in this order: solo.html's own picture of the page (no script: the ring of
+// light, the songs' sheet waiting), the songs (the phone's page doesn't wait for this page's script or
+// for a room), the stage around the ring. A song tapped before the room is there starts once it is.
 /** This page is one device by itself (solo.html). */
 export const SOLO = document.documentElement.classList.contains("solo");
 
@@ -17,14 +19,14 @@ export type VideoIs = "none" | "loading" | "soon" | "tap" | "ready" | "bad" | "o
 export interface SoloStage {
   /** Called in a tap on the phone's page itself: the sound on, the screen kept awake. */
   wake(): void;
+  /** The room's code, once there is a room: the songs are up before that. */
+  room(): string | null;
   /** The song whose video to have ready, or null. */
   need(id: string | null): void;
   video(): VideoIs;
   /** The song the coach is showing between dances. */
   demo(): string | null;
   cover(how: Cover, px: number): void;
-  /** The phone's page is in its room and has drawn itself: what stood in for it can go. */
-  here(): void;
   /** A sound: the camera has seen the player's sign. */
   chime(): void;
 }
@@ -32,46 +34,57 @@ export interface SoloStage {
 declare global {
   interface Window {
     partySolo?: SoloStage;
+    /** On the phone's page: the stage is there now, or its room is (join.ts). */
+    partyPhone?: () => void;
   }
 }
 
 /** What the phone's page covers now. */
 export const over = { how: "full" as Cover, bar: 0 };
 let frame: HTMLIFrameElement | null = null;
+let code: string | null = null;
 
 /** The phone's page has drawn itself; how often it was asked for. */
 let there = false;
 let tries = 0;
+let up: () => void;
+/** The songs are up (or taking too long): the stage, heavy to make, comes after them. */
+export const phoneUp = new Promise<void>((ok) => (up = ok));
 
-export function openPhone(code: string, stage: SoloStage) {
+/** The phone's page, in this page's HTML and so on its way already. */
+export function meetPhone(stage: SoloStage) {
   window.partySolo = stage;
-  there = false;
-  tries = 0;
-  const src = `/party/join?code=${code}&solo`;
-  if (frame) {
-    frame.src = src;
-    return;
-  }
-  const f = (frame = el("iframe", "solo-phone"));
-  f.allow = "camera; screen-wake-lock; web-share; clipboard-write";
-  f.title = "一起跳 · Dance Along";
-  // (loaded, and yet it never drew itself: the line dropped just then. There's nothing to touch
+  const f = (frame = document.querySelector<HTMLIFrameElement>(".solo-phone")!);
+  // (there, and yet it never drew itself: the line dropped just then. There's nothing to touch
   // without it, so it's asked for again)
-  f.addEventListener("load", () => {
-    if (!there && ++tries <= 5) setTimeout(() => !there && (f.src = f.src), 1200 * tries);
-  });
-  f.src = src;
-  document.body.append(f);
+  const again = () => {
+    if (!there && ++tries <= 5) f.src = f.src;
+  };
+  f.addEventListener("load", () => setTimeout(again, 1200 * (tries + 1)));
+  setTimeout(again, 6000);
+  setTimeout(up, 1500);
+  f.contentWindow?.partyPhone?.();
 }
 
-/** The phone's page is in its room: it takes over from what solo.html drew before any script was there. */
-export function phoneHere() {
-  document.documentElement.classList.add("is-here");
-  bootOff();
+export const roomCode = () => code;
+/** There's a room: the phone's page goes in (another one than before: it starts over). */
+export function phoneInto(c: string) {
+  if (c === code) return;
+  const had = code !== null;
+  code = c;
+  if (had) frame!.src = frame!.src;
+  else frame!.contentWindow?.partyPhone?.();
+}
+
+/** On the phone's page, its songs drawn: it takes over from what solo.html drew before any script was there. */
+export function phoneHere(page: Document) {
+  if (page.documentElement.classList.contains("is-here")) return;
+  page.documentElement.classList.add("is-here");
+  bootOff(page);
 }
 /** What solo.html drew (the songs' sheet, waiting) fades out. */
-export function bootOff() {
-  const boot = document.querySelector(".boot:not(.is-off)");
+export function bootOff(page: Document = document) {
+  const boot = page.querySelector(".boot:not(.is-off)");
   if (!boot) return;
   boot.classList.add("is-off");
   setTimeout(() => boot.remove(), 400);
@@ -79,6 +92,7 @@ export function bootOff() {
 
 export function coverWith(how: Cover, px: number) {
   there = true;
+  up();
   if (how === over.how && Math.abs(px - over.bar) < 1) return;
   over.how = how;
   over.bar = px;

@@ -27,6 +27,20 @@
   min-height: 150px;
   margin-top: var(--space-6);
 }
+/* a big table: two rows of people, and the card gives way to them */
+.net-body > .pn.is-many > .pd-deck {
+  min-height: 124px;
+}
+.pn.is-many .pd-one-from {
+  height: 18px;
+  margin-top: -5px;
+}
+@media (max-height: 720px) {
+  .net-body > .pn.is-many > .pd-deck {
+    margin-top: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+}
 .pn .pd-layer {
   touch-action: auto;
   cursor: default;

@@ -29,12 +29,22 @@ const dist = process.argv[2] ?? "dist";
 const NAMES = ["阿强", "小美", "老王", "Kelly", "大卫", "思思", "Tom"];
 const people = (n) => NAMES.slice(0, n).map((name, i) => ({ id: `p${i}`, name }));
 
-/** 谁是卧底 with a round already played: two undercovers of seven (games/Undercover.tsx `Kept`, version 3) */
+/** 谁是卧底 with a round already played: two undercovers of seven (games/Undercover.tsx `Kept`, version 3). `wrote`: 自己出题, whose words they are: the judge, who isn't dealt in */
 function kept(phase, more = {}) {
-  const seats = people(7).map((player, i) => ({ player, role: i === 1 || i === 5 ? "undercover" : "civilian", alive: !(more.out ?? []).includes(i) }));
-  const { out, eliminated, ...rest } = more;
-  const data = { undercovers: null, withBlank: false, adult: false, phase, pair: { a: { zh: "珍珠奶茶", en: "Bubble tea" }, b: { zh: "杨枝甘露", en: "Mango pomelo sago" } }, flip: false, seats, dealIndex: 0, round: 2, order: seats.filter((s) => s.alive).map((s) => s.player.id), turn: 1, tied: [], eliminated: eliminated === undefined ? null : seats[eliminated], winner: null, guessed: null, redeals: 0, ...rest };
+  const { out, eliminated, wrote, ...rest } = more;
+  const all = people(7).map((player, i) => ({ player, role: i === 1 || i === 5 ? "undercover" : "civilian", alive: !(out ?? []).includes(i) }));
+  const seats = all.filter((_, i) => i !== wrote);
+  if (wrote !== undefined) Object.assign(rest, { words: "own", judge: { player: people(7)[wrote], at: wrote }, pair: { a: { zh: "前任", en: "前任" }, b: { zh: "现任", en: "现任" } } });
+  const data = { undercovers: null, withBlank: false, adult: false, phase, pair: { a: { zh: "珍珠奶茶", en: "Bubble tea" }, b: { zh: "杨枝甘露", en: "Mango pomelo sago" } }, flip: false, seats, dealIndex: 0, round: 2, order: seats.filter((s) => s.alive).map((s) => s.player.id), turn: 1, tied: [], eliminated: eliminated === undefined ? null : all[eliminated], winner: null, guessed: null, redeals: 0, ...rest };
   return { "changle.game.undercover": { v: 3, at: "now", table: people(7).map((p) => `${p.id}:${p.name}`).join("|"), data } };
+}
+/** 最佳称号 with the night half way: everybody has voted, five envelopes sealed (party/superlatives/Superlatives.tsx `Kept`, version 2) */
+function night(n, more = {}) {
+  const p = people(n);
+  const slate = [["群里永远不回消息", "Leaves Everyone on Read"], ["半夜点外卖冠军", "Midnight Takeout Champion"], ["最可能被加拿大鹅追", "Most Likely to Be Chased by a Goose"], ["KTV 麦霸", "Karaoke Hog"], ["永远准时", "Always On Time"]].map(([zh, en]) => ({ t: { zh, en } }));
+  const vote = (i, k) => `p${[1, 3, 0, 4, 1][k] === i ? 2 : [1, 3, 0, 4, 1][k]}`;
+  const data = { mode: "secret", total: 5, round: 1, packs: ["daily", "table", "vancouver"], phase: { k: "open" }, title: slate[0], slate, first: 1, ballots: Object.fromEntries(p.map((x, i) => [x.id, slate.map((_, k) => vote(i, k))])), awards: {}, hits: {}, nods: {}, threw: {}, streak: null, cards: [], paid: false, ...more };
+  return { "changle.game.superlatives": { v: 2, at: "now", table: p.map((x) => `${x.id}:${x.name}`).join("|"), data } };
 }
 
 /** 神回复 between four people, every answer in (party/punchline/Punchline.tsx `Kept`, version 2): the first round's four prompts, or `last`, the one they all answered */
@@ -155,6 +165,8 @@ const scenes = [
   { name: "home-next", path: "/g/rogue-thirteen/play", players: 4, steps: [["wait", 2600], ["click", ".game-screen header button", 0]], seconds: 8 },
   { name: "home-settings", path: "/settings", players: 4, seconds: 6 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
+  { name: "undercover-write", path: "/g/undercover/play?words=own", players: 7, steps: [["wait", 2600], ["click", main]], seconds: 8 },
+  { name: "undercover-judge", path: "/g/undercover/play", players: 7, store: kept("reveal", { wrote: 3, out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
   { name: "punchline-setup", ...punchline, seconds: 7 },
   { name: "punchline-pass", ...punchline, store: punch({ k: "pass", i: 0 }), steps: [goOn], seconds: 7 },
   { name: "punchline-write", ...punchline, store: punch({ k: "pass", i: 1 }), steps: [goOn, ["wait", 1200], go], seconds: 9 },
@@ -195,6 +207,18 @@ const scenes = [
     seconds: 32,
     film: true,
   },
+  {
+    // 最佳称号: the sign comes down, three beats, a winner lands, things fly, the sip, and the next award
+    name: "superlatives-film",
+    path: "/g/superlatives/play",
+    players: 6,
+    steps: [["wait", 2200], ["click", main], ["wait", 2800], ["click", main], ["wait", 4600], ["click", ".aw-star", 1], ["wait", 2400], ...Array.from({ length: 7 }, () => [["hold", ".aw-fan", 90], ["wait", 160]]).flat(), ["wait", 1800], ["click", main], ["wait", 2200], ["click", ".stamp-layer button"]],
+    seconds: 24,
+    film: true,
+  },
+  // ...the card coming up out of its envelope, held up to be read, and whoever is on it dropping in
+  { name: "superlatives-envelope-film", path: "/g/superlatives/play", players: 6, store: night(6), steps: [goOn, ["wait", 2600], ["click", ".game-actions .btn-ghost"]], seconds: 13, film: true },
+  { name: "superlatives-photo", path: "/g/superlatives/play", players: 6, store: night(6, { round: 5, phase: { k: "win", winners: ["p1"], counts: { p1: 5 } }, paid: true, awards: { p1: [{ zh: "群里永远不回消息", en: "Leaves Everyone on Read", n: 5 }, { zh: "永远准时", en: "Always On Time", n: 5 }], p3: [{ zh: "半夜点外卖冠军", en: "Midnight Takeout Champion", n: 5 }], p4: [{ zh: "KTV 麦霸", en: "Karaoke Hog", n: 5 }] }, hits: { p0: 4, p5: 3 }, nods: { p1: 10, p3: 5, p4: 5, p0: 5 }, threw: { p2: 9 } }), steps: [goOn, ["wait", 1400], ["click", main]], seconds: 13 },
   // 一本正经: its settings, the word, a book held open, then a whole round to the evening's own dictionary and its picture
   { name: "serious-set", path: SERIOUS, players: 5, steps: [["wait", 2600], ["click", ".game-setup"]], seconds: 8 },
   { name: "serious-word", path: SERIOUS, players: 5, steps: wordUp, seconds: 9 },
