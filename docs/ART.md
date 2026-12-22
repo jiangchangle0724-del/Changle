@@ -13,6 +13,7 @@
   `lightstick` `tape`（磁带）`family` `crate`（唱片箱），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
 - 一个玩具三张：`dish`（摆在盘子上，给转桌，448）、`hero`（单独一个，大，640）、`thumb`（单独一个，小，288）。
 - `mascot/`：骰子团子的表情：idle blink left right wave cheer dizzy wow point。
+- `wheel/`：命运转盘每一格的小玩具（320）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
 - `prop/`：游戏台面上的道具（`site/scripts/art/props.py`，网页里 `prop("bottle")`，`site/src/ui/props.ts`）：
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，

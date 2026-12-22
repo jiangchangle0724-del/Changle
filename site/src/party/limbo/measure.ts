@@ -266,9 +266,10 @@ const SAME_MS = 1500;
 /**
  * `chestWatch` for a phone that goes from hand to hand. When a turn ends the phone is still on that
  * player's chest, and coming up from a lean it looks like being read (tipped up, held), so nothing
- * counts until it has turned away from the way it faced there: somebody has taken it. `played` says
- * how it is held as a turn begins (on that player's chest), `over` that the turn has ended. With `same`
- * it is the same player's turn again: standing straight and still with it on is enough.
+ * counts until it has turned away from the way it faced there: somebody has taken it (`taken`, once).
+ * `played` says how it is held as a turn begins (on that player's chest), `over` that the turn has ended
+ * (and gives back whether that chest is one it can be taken off: false when nobody knows how it faced).
+ * With `same` it is the same player's turn again: standing straight and still with it on is enough.
  */
 export function handover() {
   const watch = chestWatch();
@@ -280,21 +281,21 @@ export function handover() {
     played(h: Held) {
       if (h.heading !== null) home = h.heading;
     },
-    over() {
+    over(): boolean {
       watch.again();
       waiting = home !== null;
       away = 0;
       still = null;
+      return waiting;
     },
-    add(h: Held, t: number, same = false): { on: number; off: boolean } {
+    add(h: Held, t: number, same = false): { on: number; off: boolean; taken?: true } {
       if (!waiting) return watch.add(h, t);
       if (h.heading !== null && between(h.heading, home!) > OFF_TURN) {
         away ||= t;
-        if (t - away >= AWAY_MS) {
-          waiting = false;
-          watch.again();
-        }
-        return { on: 0, off: false };
+        if (t - away < AWAY_MS) return { on: 0, off: false };
+        waiting = false;
+        watch.again();
+        return { on: 0, off: false, taken: true };
       }
       away = 0;
       if (!same || h.heading === null || h.tip > CHEST_TIP || h.tip < CHEST_BOW || h.upright < 0.84) {

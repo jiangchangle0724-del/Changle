@@ -79,10 +79,11 @@ npm run phone-check # 同上：手机局（RENDER=1 房主也画画面，看截�
                     # 背景音乐试听：npm run dev 以后开 http://localhost:8787/hang-on/music.html
 npm run play        # 只跑物理：http://localhost:5173/play.html（?level=table-03 选关，?players=6 放 6 个人量帧时间，?level=proto-02 / proto-03 是机关样板关，proto-04 是踩板门样板关，proto-05 是后厨样板关（蒸笼喷汽、端托盘），proto-06 是雪山样板关（缆车、冰溜子），proto-07 是老宅样板关（钥匙开门、黑屋子、灯笼、点灯），proto-08 是太空站样板关（失重区、拉杆，`&players=2` 两个人一起拉），proto-09 是新机关样板关（会塌的台阶、摆锤、阵风、涨潮），?stamina=1 不管关写没写都开手酸，?helper=1&helpLate=5 打开外卖无人机、卡 5 秒就来，
                     #   ?mode=race（&teams=1 分两队）/ ?mode=last&level=arena-01 / ?mode=gold&level=gold-01 试玩法，?phone=1 照手机的画法画，
-                    #   ?item=freeze / noodle / leaf 每人带一样道具，P1 按 F、P2 按 P 用）
+                    #   ?item=freeze / noodle / leaf 每人带一样道具，P1 按 F、P2 按 P 用，?live=1 正式玩的手感）
 npm run levels      # 关卡验收：每关的规则加回放（-- --screenshots 重拍 docs/levels/ 的截图）
 npm run envelopes   # 红包：从四人回放里给每关挑 3 个藏红包的地方（回放或关卡改了以后重跑）
-npm run probe       # 乱按探路：大关每关至少两段一两个人过不去（-- table-06 只报告一关，--quick 少按几次）
+npm run probe       # 乱按探路：大关每关至少两段一两个人过不去（-- table-06 只报告一关，--quick 少按几次，--live 照正式玩的手感按）
+python3 scripts/ui-font.py  # 界面字体：加了新的中文字以后重新挑一遍（src/ui/fonts/，要 fonttools 和 brotli）
 npm run record      # 同上，一进来就录输入，停止时下载回放 JSON
 npm run ip-check    # 法律线，CI 里为零才合并
 npm run reports     # 闪退自动记录：线上的页面报过哪些毛病（node scripts/reports.mjs http://127.0.0.1:8787 看本机的）
@@ -124,7 +125,7 @@ iPhone 的 Safari 横着只有 750 × 342 左右（上下的栏占掉一截）�
 
 ## 画面是怎么画的（A3）
 
-Pixi 8，WebGL（没有就退到 canvas）。除了两张远景画，全部程序画：
+Pixi 8，WebGL（没有就退到 canvas）。除了远景画，全部程序画：
 
 - 屏幕空间：天空渐变 → 三层视差剪影（年夜饭桌：灯笼、碗、茶壶、蒸笼；温哥华：雪山、吊桥、楼群的灯、海边的树；中餐馆后厨（A10）：白瓷砖墙、调料架、挂着的锅铲炒锅、一排灶眼的火；雪山（A10）：雪峰、松树和缆车塔架、亮灯的木屋；老宅（A10）：月亮、马头墙、老梅树、月亮门、窗棂、红漆柱子和灯笼；太空站（A10）：星云、带光环的大行星、空间站的桁架和太阳能板、舱段、钢梁）→ 蒸汽 / 雨 / 雪 / 萤火虫 / 流星 → 世界 → 黑屋子的光照图（老宅，有 `dark` 的关才有：乘在世界上，只有灯照到的地方看得见）→ 暗角。
 - 世界空间：深渊的汤 → 平台（茶布、木头、瓷、钢、冰五种贴图，细木条画成筷子）→ 物件 → 绳子（面条）→ 拖尾 → 糯米团 → 粒子 → 汤面（人掉进去就被盖住）。
@@ -132,7 +133,8 @@ Pixi 8，WebGL（没有就退到 canvas）。除了两张远景画，全部程�
 - 动效读 `docs/hang-on.md` 的「动效清单」：抓上冒星闪手套、沿速度拉伸、落地压扁、眼睛跟摇杆、拖尾、摔死慢 0.3 秒加抖镜头加闪一下、复活从天上掉、过关纸屑加一起跳、「×× 松手了」横幅。`prefers-reduced-motion` 下不抖不闪不拉伸、粒子减半。
 - 换装：手柄页选帽子、眼镜、眼睛、脸（胡子、雀斑、创可贴）、袖子颜色、嗓子（摔下去怎么叫），经房间发给主机；大厅的座位卡画出每个人的样子。手套左蓝右橙不能换。
 - 中英：主机右上角、手柄加入页各有一个语言键；默认跟主站的设置或手机语言。
-- 远景画：`art/<世界>-far.webp` 有就用（年夜饭桌和温哥华两张是 ChatGPT 生的，来源记在 `art/README.md`；后厨、雪山、老宅、太空站还没有，全是程序画的），铺满、压暗、跟镜头挪一小段，远、中两层剪影藏掉；删掉图就回到全程序画。
+- 远景画：六个世界和圣诞各一张（`art/<世界>-far.webp`，来源记在 `art/README.md`），铺满、下半截压暗、跟镜头横着竖着挪一小段，剪影藏掉；删掉图就回到全程序画。
+- 界面（3.0）：`src/ui/`，普通 DOM，不用框架。颜色、键、纸在 `ui.css`；图标 `icons.ts`（Phosphor，MIT）、手套红包这些 `glyphs.ts` 自己画的；字体自己发（`fonts/`，Chiron GoRound 和 Baloo 2，都是 OFL）。大小用 cqw / cqh，不用 vw / vh。
 
 ## 链路是怎么走的
 

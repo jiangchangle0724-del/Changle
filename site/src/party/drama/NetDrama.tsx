@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
 import { haptic, sfx } from "../../lib/sfx";
+import { track } from "../../lib/track";
 import { NetFrame } from "../../online/NetFrame";
 import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
@@ -12,7 +13,7 @@ import { BRIEF_MS } from "../../shared/engine/games/drama";
 import type { DramaView } from "../../shared/protocol";
 import { useWakeLock } from "../sensors";
 import { useDramaMusic, useHeld } from "./score";
-import { loadLibrary, SceneWriter, TableScenes, writeFull } from "./writer";
+import { loadLibrary, onNext, SceneWriter, TableScenes, writeFull } from "./writer";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { Dock, HoldButton, NextButton, StageBill, StageCut, useActCue, useTalking, useTopOf, useTwistHold } from "./Act";
@@ -21,6 +22,7 @@ import { CueButtons, CueCard } from "./CueCard";
 import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
+import { useBook } from "./book";
 import { Casting, castingWait, useCasting } from "./Casting";
 import { ActorFigure } from "./Puppet";
 import { Ideas, nextWritten, WriteButton, Writing } from "./Own";
@@ -101,8 +103,10 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const stampDue = useStampDue(v.stampAt, now);
   // one person at the table: monologues and readings, the room guessing out loud
   const alone = players.length === 1;
-  const tableScenes = player && <TableScenes v={v} me={me} isHost={isHost} nameOf={nameOf} onWrite={() => setWriting(true)} onRemove={(id) => g("unwrite", { id })} library={{ loading: libraryLoading, failed: libraryFailed, retry: () => { libAsked.current = false; setLibraryAttempt((n) => n + 1); } }} few={players.length < 3} full={writeFull(v, me, zh)} />;
+  const tableScenes = (leave: (then: () => void) => void) => player && <TableScenes v={v} me={me} isHost={isHost} nameOf={nameOf} onWrite={() => leave(() => setWriting(true))} onRemove={(id) => g("unwrite", { id })} library={{ loading: libraryLoading, failed: libraryFailed, retry: () => { libAsked.current = false; setLibraryAttempt((n) => n + 1); } }} few={players.length < 3} full={writeFull(v, me, zh)} />;
 
+  // every scene's lines, and how to play each role: they come once this phone is in
+  useBook(`${v.round}|${v.phase}`);
   // the scene has its own sound: the lounge music waits
   useEffect(() => holdBackground(), []);
   // phones that sleep through the scene make the vote wait for them: the screens stay on
@@ -269,7 +273,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         {v.phase === "setup" && !v.own?.writing && (
           <>
             <Posters mode={showOf(v)} onMode={isHost ? (show) => g("config", showConfig(show)) : undefined} />
-            {v.own ? ideas(false) : <Tonight cfg={v} onChange={isHost ? (c) => g("config", c) : undefined} more={tableScenes} />}
+            {v.own ? ideas(false) : <Tonight cfg={v} onChange={isHost ? (c) => g("config", c) : undefined} first={onNext(v)} more={tableScenes} />}
             {whosOn}
             {v.own && <Tonight cfg={v} onChange={isHost ? (c) => g("config", c) : undefined} />}
             {alone && (
@@ -277,7 +281,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
                 {zh ? "一个人也能演：独角戏或者朗读，屋里的人一起喊答案。" : "On your own you can still play: monologues or readings, and the room shouts its guesses."}
               </p>
             )}
-            {!isHost && player && !v.own && tableScenes}
+            {!isHost && player && !v.own && tableScenes((then) => then())}
             <Dock>
               {isHost && v.own ? (
                 <WriteButton v={v} ai={ai} blocked={blocked} onBook={() => g("start")} />
@@ -501,7 +505,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
             {isHost && elsewhere}
             <Dock>
               {isHost ? (
-                <NextButton v={v} now={now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? (zh ? "再编几出" : "Write some more") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => g(v.own ? "setup" : "more"))} />
+                <NextButton v={v} now={now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? (zh ? "再编几出" : "Write some more") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => { track("again", "drama", room?.screens ? "tv" : "net"); g(v.own ? "setup" : "more"); })} />
               ) : (
                 <Waiting>{zh ? "等主人决定接下来玩什么" : "Waiting for the host"}</Waiting>
               )}

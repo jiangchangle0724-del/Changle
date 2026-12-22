@@ -46,12 +46,13 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my/s/<shop>` | What a shop says about itself, for its merchant to change: its name, what kind it is, the introduction, how to reach it, how to pay, the permit, and whether home shows the shop and its open group buys. Its address and who runs it stay with the site's owner. |
 | `/tuan/my/s/<shop>/bookings` | 预约和开台: a day's bookings and every table, for the desk (在线预约, below). |
 | `/tuan/my/s/<shop>/booking` | What can be booked at a shop, when, and by which rules. |
+| `/tuan/my/s/<shop>/words` | 中英对照: everything a shop wrote and how it reads in the other language, each to put its own way (商家的话，两种语言, below). |
 | `/tuan/api/…` | The API (`src/server/worker.ts` lists it). |
 
 Every page is in Chinese and English, with a switch at the top right. A phone starts in the
 language it last chose here (`tuan.lang`); else in Chinese inside WeChat, whatever the phone's
 own language (group buys go round WeChat groups); else in the phone's language. What a merchant
-wrote shows as they wrote it.
+wrote is shown translated to someone reading the other language (商家的话，两种语言, below).
 
 ## How it is made
 
@@ -65,6 +66,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 | `src/server/worker.ts` | The Worker: the routes (listed at the top of the file) and what each does. It serves the pages too: one file for all of them, with a group buy's name put in its page's title, and in the card its shared link becomes, with its first goods and its first picture (`og:description`, `og:image`; apps that show such cards use them, WeChat itself doesn't); a shop's card has its line (or the first line of what it says about itself) and its cover (or logo). |
 | `src/server/store.ts` | Everything kept in D1, read and written here and nowhere else. |
 | `src/server/who.ts` | Who is signed in: asks the rooms server (below). |
+| `src/server/words.ts`, `src/server/claude.ts` | What shops wrote, in the other language: asked for, kept, and sent with every answer to a buyer; and every question to Claude. |
 | `src/server/notify.ts`, `src/server/mail.ts` | Telling a merchant of new orders by mail, through the rooms server's mail door (below). What the mail says is `src/engine/notice.ts`; the mails about asking for a shop are in `src/engine/apply.ts`. |
 | `src/server/photos.ts` | Pictures of the goods: reading the two copies a phone sends, and handing them out (below). |
 | `src/server/gate.ts` | The daily allowances. |
@@ -759,6 +761,40 @@ what it comes to, and people pay there.
 * **An example shop's board** is played with: its bookings are made up from the date, the same for
   everyone (`sampleBookings`, nothing kept), and what's done on the board stays on that phone.
   Bookings visitors make at an example shop go after seven days, as their orders do.
+
+## 商家的话，两种语言
+
+Steve, 2026-12-21: "我选的是英文，但是里面商家填写的信息还是只有中文，你需要翻译" (T82). A merchant writes
+everything once, in Chinese or in English. Someone reading the other language is shown it in theirs, on every
+page a buyer sees: the shop's name and words, its goods, options and allergens, pickup points and hours, group
+buys, bookings, and the latest reviews and questions on it.
+
+* **What's translated** (`src/engine/words.ts`): a text with a Chinese character in it into English, one with an
+  English word in it into Chinese; not a size, a code, an email or a street address in English letters. A
+  translation must keep every number, email, link and ID of the text (`keepsFacts`), or the merchant's own words
+  are shown instead.
+* **When** (`src/server/words.ts`): right after a shop saves something, after the answer has gone (`sayAfter` in
+  `worker.ts`), and every ten minutes for what's left (`sayDue`). Claude Haiku is asked a few texts at a time,
+  names first, so what's written about a dish calls it the same (`translateWords` in `claude.ts`). It counts
+  with the site's other questions to Claude (400 a day in all) and has 40 a day a shop of its own. Each text is
+  asked about once and kept by shop (`words`); a shop with something still to say is in `words_due`. Without the
+  key (`ANTHROPIC_API_KEY`) everything shows as it was written.
+* **On the page**: any answer to a buyer carries the translations of the texts in it, by text (`saying`,
+  `wordsOn`), whichever language it's read in, so the switch at the top right turns the whole page at once. The
+  data itself stays as the merchant wrote it: names are compared, kept in the cart and sent back unchanged, and
+  an order says what the merchant will look for on the shelf. `src/client/saying.ts` says every piece of text
+  about to be drawn (`options.vnode`), so a page never has to think of it; only words put together into a longer
+  string are said by whoever does it (`said`, `listSaid` in `i18n.ts`). `translate={false}` keeps a merchant's
+  own words as they are.
+* **As it was written**: a line under a merchant's words says they're translated, and shows the original with a
+  tap (`Translated` in `ui/common.tsx`). A shop's own name stands under its translated one, and allergens are
+  always there in the shop's own words too.
+* **The shop's own wording** (`/tuan/my/s/<shop>/words`, from 装修店铺): each text and how it reads, to put
+  another way or give back to the translation. Its own wording is never written over, until the text itself changes.
+* The search looks in the translations too ("dumplings" finds 手工水饺).
+
+What's sent to Claude is the shop's public words, and the words of public reviews and questions: no names, numbers,
+addresses or orders (the privacy page says so).
 
 ## 集点卡
 

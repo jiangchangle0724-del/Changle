@@ -15,7 +15,7 @@ import { PATHS, groupState, leafText, setAll, type Group, type Leaf, type PathId
 import { send } from "../store";
 import { Btn, Dock, Faces, Segmented } from "./common";
 import { leads } from "./Lobby";
-import { takeLikes } from "./SayIt";
+import { takeLikes } from "../draft";
 import { Sheet } from "./Sheet";
 import { NextRound, Waiting } from "./Waiting";
 

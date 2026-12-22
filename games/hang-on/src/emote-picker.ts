@@ -1,11 +1,11 @@
 /**
- * 表情的一排键（11-25）：手柄页和手机局的房主手机共用。开关它的那个键（😀）在各自的页面里，这里只管那一排：
- * 挂在键的下面、屏幕横着放得下（两行四个），点一句就发、就收起来；点别处也收起来。
- * 同一部手机两句至少隔 EMOTE_GAP_MS，太快的那一下键抖一抖不发（主机那边还会再挡一次）。
- * 每个键带 data-zh / data-en，换语言时 applyStatic 一起换。样子在两个页面的样式表里（`.emotes`、`.emote`）。
+ * 表情（11-25）：右上角的笑脸打开一排，点一句就发、就收起来；点别处也收起来。手柄页和手机局的房主手机共用。
+ * 3.0：放屁（💨）也收进来，顶上少一个键。同一部手机两句至少隔 EMOTE_GAP_MS（放屁 FART_GAP_MS），
+ * 太快的那一下键抖一抖不发（主机那边还会再挡一次）。每个键带 data-zh / data-en，换语言时 applyStatic 一起换。
  */
-import { EMOTES, EMOTE_GAP_MS, type EmoteId } from './emotes';
+import { EMOTES, EMOTE_GAP_MS, FART_GAP_MS, type EmoteId } from './emotes';
 import { tr } from './i18n';
+import { icon } from './ui/icons';
 
 export interface EmotePicker {
   readonly isOpen: boolean;
@@ -14,49 +14,52 @@ export interface EmotePicker {
   toggle(): void;
 }
 
-export function emotePicker(trigger: HTMLButtonElement, send: (e: EmoteId) => void, now: () => number = () => performance.now()): EmotePicker {
-  // 那一排第一次打开时才做出来：没人点 😀 的页面（电视局的大屏）一个键也不多
+export function emotePicker(trigger: HTMLButtonElement, opts: { host: HTMLElement; say: (e: EmoteId) => void; toot: () => void; now?: () => number }): EmotePicker {
+  const now = opts.now ?? ((): number => performance.now());
+  // 那一排第一次打开时才做出来：没人点的页面（电视局的大屏）一个键也不多
   let box: HTMLDivElement | null = null;
-  let last = -Infinity;
+  const last = { say: -Infinity, toot: -Infinity };
+  const key = (zh: string, en: string, kind: 'say' | 'toot', gap: number, act: () => void): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = kind === 'toot' ? 'emote toot' : 'emote';
+    b.setAttribute('role', 'menuitem');
+    const t = document.createElement('span');
+    t.dataset.zh = zh;
+    t.dataset.en = en;
+    t.textContent = tr(zh, en);
+    if (kind === 'toot') b.append(icon('wind'));
+    b.append(t);
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (now() - last[kind] < gap) {
+        b.classList.remove('nope');
+        void b.offsetWidth;
+        b.classList.add('nope');
+        return;
+      }
+      last[kind] = now();
+      act();
+      picker.close();
+    });
+    return b;
+  };
   const build = (): HTMLDivElement => {
     const el = document.createElement('div');
     el.className = 'emotes';
     el.hidden = true;
     el.setAttribute('role', 'menu');
     for (const e of EMOTES) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'emote';
+      const b = key(e.zh, e.en, 'say', EMOTE_GAP_MS, () => opts.say(e.id));
       b.dataset.emote = e.id;
-      b.dataset.zh = e.zh;
-      b.dataset.en = e.en;
-      b.textContent = tr(e.zh, e.en);
-      b.setAttribute('role', 'menuitem');
-      b.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (now() - last < EMOTE_GAP_MS) {
-          b.classList.remove('nope');
-          void b.offsetWidth;
-          b.classList.add('nope');
-          return;
-        }
-        last = now();
-        send(e.id);
-        picker.close();
-      });
       el.append(b);
     }
-    document.body.append(el);
+    el.append(key('噗～', 'Toot', 'toot', FART_GAP_MS, opts.toot));
+    opts.host.append(el);
     return el;
   };
   trigger.setAttribute('aria-haspopup', 'menu');
   trigger.setAttribute('aria-expanded', 'false');
-
-  const place = (): void => {
-    if (!box) return;
-    const r = trigger.getBoundingClientRect();
-    box.style.top = `${Math.round(r.bottom + 6)}px`;
-  };
   const outside = (ev: PointerEvent): void => {
     const t = ev.target as Node | null;
     if (t && (box?.contains(t) || trigger.contains(t))) return;
@@ -69,18 +72,15 @@ export function emotePicker(trigger: HTMLButtonElement, send: (e: EmoteId) => vo
     open() {
       box ??= build();
       if (!box.hidden) return;
-      place();
       box.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
       document.addEventListener('pointerdown', outside, true);
-      window.addEventListener('resize', place);
     },
     close() {
       if (!box || box.hidden) return;
       box.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
       document.removeEventListener('pointerdown', outside, true);
-      window.removeEventListener('resize', place);
     },
     toggle() {
       if (picker.isOpen) picker.close();

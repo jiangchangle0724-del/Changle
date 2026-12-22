@@ -1317,7 +1317,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const n = coins.pay(end(pay.from), end(pay.to), coinsFor(pay.amount), 1.3 * tall, pay.id, (last, at) => {
         if (!last) return;
         // (the last one in: a glint where it lands, and whoever was paid is glad of it)
-        sparks.pin(at.x, at.z, gold);
+        sparks.pin(at.x, at.z, gold, "coin");
         if (payee && !payee.owed) payee.owed = "cheer";
       });
       if (!n) continue;
