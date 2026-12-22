@@ -126,7 +126,8 @@ def start_game(host, everyone, gid):
         host.locator(f'.lobby [data-tile="{GAME_INDEX[gid]}"]').click()
         until(lambda: room(host)["front"] == GAME_INDEX[gid])
         host.wait_for_timeout(300)
-    host.locator(".lobby-actions .btn-primary").click()
+    # (.is-short: 还差 1 人，叫人来, while the table turns past a game that needs more people)
+    host.locator(".lobby-actions .btn-primary:not(.is-short)").click()
     ok(all(until(lambda g=g: (view(g) or {}).get("id") == gid) for g in everyone), f"[{gid}] every phone is in the game")
     host.wait_for_timeout(600)
 
@@ -636,6 +637,46 @@ def t_punchline_online(browser):
         ok(until(lambda: g.locator(".pn-chat textarea").count() == 1), f"{g._name}: new prompts to answer, though the last game had a first and a second one too")
         n = write_answers(g, answers, n)
     ok(until(lambda: view(host)["phase"] == "present"), "and with everyone's in, the show starts")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+    punchline_table_said(browser)
+
+
+def punchline_table_said(browser):
+    """开口说 at an online table: the host picks it, the stage goes round, the votes come in on the phones."""
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    start_game(host, everyone, "punchline")
+    ok(until(lambda: host.locator(".pn-how").count() == 1) and guests[0].locator(".pn-how").count() == 0, "how the table plays it is the host's to change")
+    host.wait_for_timeout(3900)
+    host.locator(".pn-how").click()
+    sheet = host.get_by_role("dialog", name="这局怎么玩")
+    host.wait_for_timeout(500)
+    sheet.get_by_role("button", name="开口说").click()
+    sheet.get_by_role("button", name="两轮").click()
+    sheet.get_by_role("button", name="就这么玩").click()
+    ok(until(lambda: view(host)["how"]["say"] and view(host)["rounds"] == 2), "said out loud, two rounds")
+    ok(until(lambda: view(host)["phase"] == "present", 8000), "nobody writes: the round's name, then the show")
+    ok(all(g.locator(".pn-chat").count() == 0 for g in everyone), "no phone asks for an answer")
+    by_id = {me(g): g for g in everyone}
+    for turn in range(2):
+        up = by_id[view(host)["match"]["answers"][turn]["by"]]
+        ok(until(lambda: up.locator(".pn-foot .pn-go:not(.is-die)").count() == 1), f"{up._name} is up, and says when it's done")
+        ok(all(g.locator(".pn-foot .pn-go").count() == 0 for g in everyone if g is not up), "nobody else can")
+        if turn:
+            up.locator(".pn-go.is-die").click()
+            ok(until(lambda: view(host)["match"]["answers"][1]["safety"]) and until(lambda: up.locator(".pn-go.is-die").count() == 0), "nothing comes to mind: one line off the die")
+        shot(up, f"pl-net-say-{turn}")
+        up.locator(".pn-foot .pn-go").last.click()
+        if not turn:
+            ok(until(lambda: view(host)["match"]["turn"] == 1), "the next one's turn")
+    ok(until(lambda: view(host)["phase"] == "vote"), "both have said theirs: the vote")
+    voter = next(g for g in everyone if view(g)["match"]["canVote"])
+    voter.wait_for_timeout(700)
+    tap_answer(voter, 1)
+    ok(until(lambda: view(host)["phase"] == "result"), "the only voter voted: result")
+    ok(view(host)["match"]["answers"][1]["votes"] == 1, "for whoever they tapped")
     errors(everyone)
     for g in everyone:
         g.context.close()

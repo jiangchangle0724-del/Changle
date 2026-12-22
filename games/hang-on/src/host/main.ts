@@ -69,6 +69,8 @@ import type { Results } from '../net/protocol';
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
 // 才看 touch-action（页面样式给每个元素都设了），所以让整页自己听着。
 document.documentElement.addEventListener('click', () => {});
+// 安卓的 Chrome 自己弹「添加到主屏幕」会盖住手柄，不让它弹（想加的人从浏览器菜单加）
+addEventListener('beforeinstallprompt', (e) => e.preventDefault());
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const e = document.getElementById(id);
@@ -1601,6 +1603,7 @@ const front = mountFront($('frame'), {
     homeDirty = true;
   },
   ...(touchHost || phoneMode ? {} : { keyboard: toggleKeyboard }),
+  ...(touchHost && !tableNo ? { here: swapKind } : {}),
   ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
   wardrobe: {
     look: localLook,
@@ -1646,7 +1649,7 @@ const front = mountFront($('frame'), {
 const results = mountResults(
   $('frame'),
   { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard } : {}) },
-  { tv: !phoneMode },
+  { tv: !phoneMode, live: () => renderOn },
 );
 const rotation = mountRotation($('frame'), () => touch.reset());
 
@@ -1701,6 +1704,7 @@ function homeModel(): HomeModel | null {
     ...(resetting || !link ? { busy: true } : {}),
     ...(rotation.on ? { turned: true } : {}),
     ...(touchHost || phoneMode ? {} : { keyboard, keys: mouse.matches }),
+    ...(touchHost && !tableNo ? { here: true } : {}),
   };
 }
 
@@ -2290,6 +2294,7 @@ function frameBody(now: number): void {
   else acc = 0;
   if (homeDirty || (phase === 'lobby' && now - homeAt > 1000)) showHome();
   stage.home = phase === 'lobby' ? front.scene() : null;
+  stage.podium = phase === 'results' && !replay ? results.scene() : null;
   broadcast(now);
   crowdTick(now);
   crowdSend(now);

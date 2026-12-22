@@ -135,8 +135,10 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const pad = tv ? 70 : 16;
     const lean = tv ? 13 : low ? 2 : 6;
     // (the big screen's votes are faces, and only come in at the end: till then the words have the whole width)
+    // (开口说: but for the clock of whoever is on)
     const votes = tv ? 330 : 62;
-    const end = tv && !shown ? 0 : votes;
+    const clock = tv && m.turn !== undefined && v.phase === "present" ? 190 : 0;
+    const end = tv && !shown ? clock : votes;
     if (ask) {
       ask.style.fontSize = "";
       ask.style.width = "auto";
@@ -153,7 +155,7 @@ export function Final({ v, m, who, now, sound, voice = false, tx, mode, me, lang
     const texts = range(n).map((i) => el.querySelector<HTMLElement>(`.pn-row[data-slot="${i}"] .pn-row-text > span`)!);
     // (the shared phone's minus buttons stand at the left edge)
     const left = tally && !shown ? 42 : pad;
-    const roomW = w - left - pad - (tv ? 0 : votes);
+    const roomW = w - left - pad - (tv ? clock : votes);
     const gap = tv ? 22 : 11;
     /** How tall they all are together at `size`, tried at one size in a box to match (fit.ts). */
     const tall = (size: number) => {
