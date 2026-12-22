@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { evsOf } from "../src/hub";
 import type { PublicEvent, Published } from "../src/types";
-import { countOf, deckOf, href, inView, isOver, kindCounts, lasting, openDay, passes, readView, rowsOf, shift, shownIn, weekendOf, type View, type World } from "../src/view/days";
+import { degrees } from "../src/labels";
+import { countOf, deckOf, href, inView, isOver, kindCounts, lasting, openDay, opensOn, passes, readView, rowsOf, shift, shownIn, weekendOf, type View, type World } from "../src/view/days";
 import { candidates, findIn, understand } from "../src/view/find";
 import { clock, farOf, period, placeOf, soonOf, whenOf } from "../src/view/parts";
 import { cityAt, clamp, frameAt, FRAMES, FROM, hourOfFrame, isNight, onTable, project, skyAt, spotOf, TO } from "../src/view/sky";
@@ -70,6 +71,27 @@ describe("the days a view shows", () => {
     }
     expect(href(view(), {}, "2026-12-22")).toBe("/go/?lang=zh");
     expect(href(view(), {}, "2026-12-23")).toBe("/go/?lang=zh&day=2026-12-22");
+  });
+
+  it("a weekend to come opens on its best, not on Friday's first; one under way, on now", () => {
+    const list = [
+      at("Dinner for six", "2026-12-25T17:00", { category: "social" }),
+      at("Matinee", "2026-12-26T13:00", { category: "arts", imageUrl: "https://i.example/1.jpg" }),
+      at("The big night", "2026-12-26T21:00", { category: "concerts", imageUrl: "https://i.example/2.jpg" }),
+      at("Brunch", "2026-12-27T11:00", { category: "food", imageUrl: "https://i.example/3.jpg" }),
+    ];
+    const on = (now: string) => {
+      const w = world(list, now);
+      const cards = deckOf(w, view({ weekend: true }));
+      return cards[opensOn(cards, w, view({ weekend: true }))].e.t;
+    };
+    expect(on("2026-12-22T09:46")).toBe("The big night");
+    expect(on("2026-12-25T12:00")).toBe("Dinner for six");
+    expect(on("2026-12-26T10:00")).toBe("Matinee");
+  });
+
+  it("a day's temperatures: below zero, no dash that reads as one more minus", () => {
+    expect([degrees(0, 4, "zh"), degrees(-2, 2, "zh"), degrees(-5, -2, "en")]).toEqual(["0–4°", "-2~2°", "-5 to -2°"]);
   });
 
   it("opens on tomorrow only late, with fewer than three things left that aren't a library's", () => {

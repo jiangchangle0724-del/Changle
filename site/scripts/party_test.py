@@ -561,38 +561,82 @@ def t_postit_single(browser):
     pg.context.close()
 
 
+def pi_scribble(pg):
+    """Draw on the note with a finger: two eyes and a smile."""
+    box = pg.locator(".pi-write-face").bounding_box()
+    at = lambda x, y: (box["x"] + box["width"] * x, box["y"] + box["height"] * y)
+    for line in ([(0.35, 0.3), (0.35, 0.42)], [(0.65, 0.3), (0.65, 0.42)], [(0.25, 0.58), (0.4, 0.74), (0.6, 0.74), (0.75, 0.58)]):
+        pg.mouse.move(*at(*line[0]))
+        pg.mouse.down()
+        for p in line[1:]:
+            pg.mouse.move(*at(*p), steps=6)
+        pg.mouse.up()
+
+
 def t_postit_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     start_game(host, everyone, "postit")
-    notes = ["孙悟空", "Pikachu", "熊猫"]
-    for i, g in enumerate(everyone):
-        g.locator(".pi-note-input").fill(notes[i])
-        if i == 0:
-            shot(g, "pi-net-write")
-        g.get_by_role("button", name="贴上去").click()
+    # one drawn with a finger, one typed, one from the deck
+    host.wait_for_selector(".pi-write-sheet canvas", state="attached")
+    ok(host.locator(".pi-write-go").is_disabled(), "an empty note can't be stuck on")
+    pi_scribble(host)
+    ok(until(lambda: host.locator(".pi-write-go").is_enabled()), "a drawing is a note")
+    shot(host, "pi-net-write")
+    host.locator(".pi-write-go").click()
+    ok(until(lambda: host.locator(".pi-write.is-done").count() == 1, 6000), "it flies up and sticks")
+    guests[0].get_by_role("button", name="打字").click()
+    guests[0].locator(".pi-write-field").fill("孙悟空")
+    guests[0].locator(".pi-write-go").click()
+    guests[1].get_by_role("button", name="随机来一个").click()
     ok(until(lambda: view(host)["phase"] == "play"), "all notes stuck on: play")
     host.wait_for_timeout(600)
     v = view(host)
-    ok(v["notes"][me(host)] is None and sum(1 for n in v["notes"].values() if n) == 2, "host sees two notes, not their own")
+    ok(v["notes"][me(host)] is None and sum(1 for n in v["notes"].values() if n) == 2 and len(v["inks"]) == 1, "host sees two notes, one of them drawn, not their own")
+    drawn = next(iter(v["inks"]))
+    wearer = by_pid(everyone, drawn)
+    ok(drawn not in view(wearer)["inks"] and view(wearer)["notes"][drawn] is None, "whoever wears the drawing isn't sent it")
     turn = by_pid(everyone, v["turn"])
     others = [g for g in everyone if g is not turn]
-    turn.locator(".pi-ask input").fill("我是动物吗？")
-    turn.locator(".pi-ask button").click()
+    # a question off the cards: the table answers, and the asker keeps what it learned
+    # (an answer in the first moments of a turn was meant for the last one: it doesn't count)
+    host.wait_for_timeout(700)
+    asked = turn.locator(".pi-card").first.inner_text().strip()
+    turn.locator(".pi-card").first.click()
     until(lambda: view(others[0])["asking"])
-    others[0].locator(".pi-reply.is-no").click()
-    others[1].locator(".pi-reply.is-yes").click()
+    ok(asked in others[0].locator(".pi-bubble").inner_text(), "the card's question is on the others' phones")
+    for g in others:
+        g.locator(".pi-answer.is-yes").click()
     ok(until(lambda: len(view(turn)["replies"]) == 2), "both replies reached the asker")
+    ok(until(lambda: turn.locator(".pi-verdict.is-yes").count() == 1), "the asker reads what the table made of it")
+    turn.wait_for_timeout(500)
     shot(turn, "pi-net-ask")
     shot(others[0], "pi-net-reply")
-    # the asker's note, seen from another phone
-    mine = view(others[0])["notes"][me(turn)]
-    turn.locator(".pi-guess input").fill(mine["zh"])
-    turn.locator(".pi-guess button[type=submit]").click()
+    # the guess is said out loud, and the table says whether it was right
+    turn.locator(".pi-know").click()
+    ok(until(lambda: all(g.locator(".pi-judge").count() == 1 for g in others)), "a guess: the others judge it")
+    shot(others[0], "pi-net-judge")
+    for g in others:
+        g.locator(".pi-judge .is-yes").click()
     ok(until(lambda: me(turn) in view(host)["solved"]), "guessed right")
+    ok(until(lambda: turn.locator(".pi-reveal").count() == 1), "their own note is theirs to take off")
+    turn.wait_for_timeout(700)
+    turn.locator(".pi-reveal-pull").click()
+    ok(until(lambda: turn.locator(".pi-reveal.is-open").count() == 1, 6000), "it comes off and turns over")
     turn.wait_for_timeout(500)
     shot(turn, "pi-net-solved")
-    ok(view(turn)["notes"][me(turn)] is not None, "a solved player sees their own note")
+    v = view(turn)
+    ok(v["notes"][me(turn)] is not None or me(turn) in v["inks"], "a solved player sees their own note")
+    turn.locator(".pi-reveal-foot button").click()
+    ok(until(lambda: turn.locator(".pi-reveal").count() == 0), "and puts it away")
+    # a wrong one passes the turn on
+    nxt = by_pid(everyone, view(host)["turn"])
+    rest = [g for g in everyone if g is not nxt]
+    nxt.locator(".pi-know").click()
+    until(lambda: all(g.locator(".pi-judge").count() == 1 for g in rest))
+    for g in rest:
+        g.locator(".pi-judge .is-no").click()
+    ok(until(lambda: view(host)["turn"] != me(nxt) and me(nxt) not in view(host)["solved"]), "a wrong guess: the next one asks")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -2295,73 +2339,99 @@ def t_tune_online(browser):
 
 def eu_act_dom(pg, v=None):
     """Make whatever move this phone owes, through the screen. Returns True if it acted."""
-    if pg.locator(".eu-suit").count():
-        pg.locator(".eu-suit").first.click()
+    suits = pg.locator(".eu-btn.is-suit")
+    if suits.count():
+        suits.first.click()
         return True
-    legal = pg.locator(".eu-hand button.ecard.is-legal")
-    if legal.count():
-        legal.first.click()
-        return True
-    order = pg.get_by_role("button", name=re.compile("就它做主|拿起来|Order it up|Pick it up"))
-    pas = pg.get_by_role("button", name=re.compile("^(过|Pass)$"))
+    pas = pg.locator(".eu-btn.is-pass")
     if pas.count():
-        # order it up now and then, so people make trump too
-        if order.count() and time.time() % 3 < 1:
-            order.first.click()
-        else:
-            pas.first.click()
+        # name trump now and then, so people make it too
+        (pg.locator(".eu-btn.is-main") if time.time() % 3 < 1 else pas).first.click()
+        return True
+    ok_cards = pg.locator(".eu-key[data-ok]")
+    if ok_cards.count():
+        ok_cards.first.click()
         return True
     return False
 
 
+def eu_hurry(pg):
+    """A tap on the table: the computers get on with it."""
+    pg.evaluate("document.querySelector('.eu-hurry')?.click()")
+
+
 def t_euchre_single(browser):
     pg = phone(browser, "solo")
-    pg.goto(BASE + "#/g/euchre", wait_until="networkidle")
-    pg.wait_for_selector(".eu-setup")
+    pg.goto(BASE + "g/euchre/play", wait_until="networkidle")
+    pg.wait_for_selector(".eu-order")
     pg.wait_for_timeout(700)
+    ok(pg.locator(".eu-cards [data-face]").count() == 7 and pg.locator(".eu-fig.is-bot").count() == 3, "one phone: three computer players, and the seven trumps in order")
     shot(pg, "eu-setup")
-    pg.get_by_role("button", name="先到 5 分").click()
+    pg.locator(".game-setup").click()
+    pg.get_by_role("button", name="5 分", exact=True).click()
+    pg.get_by_role("button", name="好了").click()
     pg.get_by_role("button", name="发牌").click()
-    ok(until(lambda: pg.locator(".eu-hand .ecard").count() == 5, 4000), "one phone: five cards dealt")
+    ok(until(lambda: pg.locator(".eu-key").count() == 5, 4000), "one phone: five cards dealt")
+    # the deal takes its time, and nobody speaks before it is done
+    ok(pg.locator(".eu-dock").count() == 0, "one phone: no buttons while the cards are in the air")
     shots = set()
     end = time.time() + 300
     hands = 0
+    told = reload = False
     while time.time() < end:
+        if pg.locator(".eu-finale").count():
+            pg.wait_for_timeout(900)
+            clear_stamps([pg])
+            pg.wait_for_timeout(500)
+            shot(pg, "eu-end")
+            ok(pg.locator(".eu-finale li").count() == 4 and pg.locator(".eu-finale li.is-best").count() == 1, f"one phone: played to five in {hands + 1} hands, and who did what")
+            score = [int(x) for x in pg.locator(".eu-score b").all_inner_texts()]
+            ok(max(score) >= 5, f"one phone: the score says who won ({score})")
+            pg.get_by_role("button", name="再来一局").click()
+            ok(until(lambda: pg.locator(".eu-key").count() == 5 and [x for x in pg.locator(".eu-score b").all_inner_texts()] == ["0", "0"], 4000), "one phone: another game from nothing")
+            break
         clear_stamps([pg], wait=False)
-        if pg.locator(".eu-result").count():
+        nxt = pg.locator(".eu-dock.is-next button")
+        if nxt.count():
             hands += 1
             if "result" not in shots:
-                pg.wait_for_timeout(700)
+                pg.wait_for_timeout(1900)
                 shot(pg, "eu-result")
                 shots.add("result")
-            btn = pg.locator(".game-actions .btn-primary")
-            if "再来一局" in btn.inner_text():
-                pg.wait_for_timeout(900)
-                clear_stamps([pg])
-                shot(pg, "eu-end")
-                ok(True, f"one phone: played to five in {hands} hands")
-                break
-            btn.click()
+            nxt.click()
             pg.wait_for_timeout(300)
             continue
-        if pg.locator(".eu-suit").count() and "bid2" not in shots:
+        if pg.locator(".eu-btn.is-suit").count() and "bid2" not in shots:
             shot(pg, "eu-bid2")
             shots.add("bid2")
-        if pg.get_by_role("button", name=re.compile("^(过)$")).count() and not pg.locator(".eu-suit").count() and "bid1" not in shots:
+        if pg.locator(".eu-btn.is-main").count() and "bid1" not in shots:
             pg.wait_for_timeout(500)
+            ok(pg.locator(".eu-ask b").count() == 1 and pg.locator(".eu-dock .is-hint").count() >= 1, "one phone: the partner says what to bid, and the button it means glows")
             shot(pg, "eu-bid1")
             shots.add("bid1")
-        if pg.locator(".eu-hand button.ecard.is-legal").count() and pg.locator(".eu-center .ecard").count() >= 2 and "play" not in shots:
-            pg.wait_for_timeout(450)
-            shot(pg, "eu-play")
-            shots.add("play")
-        if pg.locator(".ecard.is-win").count() and "trick" not in shots:
+        if pg.locator(".eu-key[data-ok]").count() and pg.locator(".eu-key").count() < 6:
+            if not told:
+                ok(until(lambda: pg.locator(".ec.is-tip").count() == 1 and pg.locator(".eu-ask b").count() == 1, 4000), "one phone: the partner points at a card and says why")
+                tip = pg.locator(".ec.is-tip").get_attribute("data-face")
+                ok(pg.locator(f'.eu-key[data-ok][data-card="{tip}"]').count() == 1, "one phone: ...one that may be played")
+                pg.locator(".eu-coach").click()
+                ok(until(lambda: pg.locator(".ec.is-tip").count() == 0 and pg.locator(".eu-ask b").count() == 0), "one phone: a tap on the face and it keeps quiet")
+                pg.locator(".eu-coach").click()
+                shot(pg, "eu-play")
+                told = True
+            elif not reload:
+                # closed in the middle of a hand: the same hand is there to come back to
+                was = [k.get_attribute("data-card") for k in pg.locator(".eu-key").all()]
+                pg.reload(wait_until="networkidle")
+                pg.get_by_role("button", name="继续这局").click()
+                ok(until(lambda: [k.get_attribute("data-card") for k in pg.locator(".eu-key").all()] == was, 4000), "one phone: a reload keeps the hand")
+                reload = True
+        if pg.locator(".ec.is-won").count() and "trick" not in shots:
             shot(pg, "eu-trick")
             shots.add("trick")
         if not eu_act_dom(pg):
-            pg.wait_for_timeout(150)
-        else:
-            pg.wait_for_timeout(120)
+            eu_hurry(pg)
+        pg.wait_for_timeout(120)
     else:
         ok(False, "one phone: game didn't finish in time")
     errors([pg])
@@ -2379,9 +2449,11 @@ def t_euchre_online(browser):
     jay = guests[1]
     jv = view(jay)
     bot_seat = next(i for i, s in enumerate(jv["seats"]) if not s["pid"])
-    jay.get_by_role("button", name="换到这里").click()
+    jay.locator(".eu-sit").first.click()
     ok(until(lambda: view(host)["seats"][bot_seat]["pid"] == me(jay)), "Jay moves to the empty seat")
-    host.get_by_role("button", name="先到 5 分").click()
+    host.locator(".game-setup").click()
+    host.get_by_role("button", name="5 分", exact=True).click()
+    host.keyboard.press("Escape")
     ok(until(lambda: view(guests[0])["target"] == 5), "first to five")
     shot(guests[0], "eu-net-setup-guest")
     host.get_by_role("button", name="发牌").click()
@@ -2397,11 +2469,16 @@ def t_euchre_online(browser):
         clear_stamps(everyone, wait=False)
         if v["phase"] == "hand":
             if "hand" not in shots:
-                host.wait_for_timeout(600)
+                host.wait_for_timeout(2200)
                 shot(host, "eu-net-hand")
                 shot(guests[0], "eu-net-hand")
                 shots.add("hand")
-            host.locator(".eu-result .btn-primary").click()
+            nxt = host.locator(".eu-dock.is-next button")
+            if nxt.count():
+                try:
+                    nxt.first.click(timeout=1500)
+                except Exception:
+                    pass
             until(lambda: view(host)["phase"] != "hand", 3000)
             continue
         if v["phase"] == "trick" and "trick" not in shots:
@@ -2427,9 +2504,13 @@ def t_euchre_online(browser):
             time.sleep(0.2)
     v = view(host)
     ok(v["phase"] == "end" and max(v["score"]) >= 5, f"online: played to five ({v['score']})")
-    host.wait_for_timeout(900)
+    ok(all(until(lambda g=g: g.locator(".eu-finale li").count() == 4, 9000) for g in everyone), "online: every phone sees who did what")
+    host.wait_for_timeout(1200)
     clear_stamps(everyone)
+    host.wait_for_timeout(500)
     shot(host, "eu-net-end")
+    host.get_by_role("button", name="再来一局").click()
+    ok(all(until(lambda g=g: view(g)["phase"] == "setup") for g in everyone), "online: back to the seats for another")
     errors(everyone)
     for g in everyone:
         g.context.close()
