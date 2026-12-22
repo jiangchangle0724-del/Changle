@@ -83,8 +83,8 @@ export function MirrorHint({ here }: { here: boolean }) {
             ? "身上有光边才算看到，没有就走近一点；人多把手机横过来。变木头时试试别动"
             : "No glowing edge on you? Come a bit closer. Lots of you? Lay it sideways. When it turns to wood, try not to move"
           : zh
-            ? "离手机两三步，全身都进画面。画面只留在这部手机上"
-            : "Two or three steps from it, so all of you fits in. The picture stays on this phone"}
+            ? "离手机两三步，全身进画面，灯别太暗。画面只留在这部手机上"
+            : "Two or three steps away, all of you in the picture, not too dark. It stays on this phone"}
       </p>
     </div>
   );

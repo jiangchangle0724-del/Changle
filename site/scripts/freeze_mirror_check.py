@@ -72,7 +72,7 @@ SETUP = """async ([still, moved]) => {
     cam.wood ??= makeWoodCam();
     if (!cam.wood) return null;
     if (lights === undefined) { document.body.append(cam.view); cam.hold(); return cam.shot.toDataURL('image/jpeg', 0.92); }
-    cam.wood.draw(cam.video, 720, 960, { lights: { show: 1, beat: lights, pulse: 0.6, cold: cold ?? 0, power: 1 }, wood: 0, thaw: 0, size: 0.16, slide: { x: 0, y: 0 }, glow: 0 });
+    cam.wood.draw(cam.video, 720, 960, { lights: { show: 1, beat: lights, pulse: 0.6, cold: cold ?? 0, power: 1, gain: cam.gain }, wood: 0, thaw: 0, size: 0.16, slide: { x: 0, y: 0 }, glow: 0 });
     return cam.wood.canvas.toDataURL('image/jpeg', 0.92);
   };
 }"""

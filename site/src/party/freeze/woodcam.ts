@@ -23,6 +23,8 @@ export type Lights = {
   cold: number;
   /** 0: the lamps are out (a fake stop) */
   power: number;
+  /** how much the picture is lifted before they fall on it: a dim room more, a white one less, so that both look like the same club */
+  gain: number;
 };
 export type WoodFrame = {
   lights: Lights;
@@ -73,7 +75,7 @@ uniform float uNew;
 void main() { o = vec4(mix(texture(uLast, vUv).rgb, texture(uPic, vUv).rgb, uNew), 1.0); }`;
 
 /**
- * The club's lights on what the camera sees. (It reads uAspect, uShow, uBeat, uPulse, uCold and uPower.)
+ * The club's lights on what the camera sees. (It reads uAspect, uShow, uBeat, uPulse, uCold, uPower and uGain.)
  * Four lamps at the ceiling sweep on the bar and change colour every four beats; they light what they land on, so
  * a white shirt goes pink and a black one stays black.
  */
@@ -82,7 +84,7 @@ const vec3 GELS[4] = vec3[4](vec3(1.0, 0.09, 0.46), vec3(0.04, 0.55, 1.0), vec3(
 float fzHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 fzClub(vec3 raw, vec2 uv) {
   if (uShow <= 0.0) return raw;
-  vec3 c = pow(raw, vec3(2.2));
+  vec3 c = min(pow(raw, vec3(2.2)) * uGain, vec3(1.3));
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   vec2 p = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5);
   float side0 = 0.5 * uAspect;
@@ -121,7 +123,6 @@ vec3 fzClub(vec3 raw, vec2 uv) {
   vec3 spark = mix(vec3(1.0, 0.92, 0.80), GELS[int(mod(cell.x + cell.y, 4.0))], 0.35);
   spark = mix(spark, cold, uCold * 0.7);
   float hit = 0.82 + 0.55 * uPulse;
-  // (a bright white room would swallow the colours: it is let down to the light of an ordinary one)
   vec3 dark = c * vec3(0.050, 0.046, 0.110) + l * vec3(0.010, 0.005, 0.036);
   vec3 lit = dark + uPower * ((c * 0.92 + l * 0.10) * pool * 0.98 * hit + (c * 0.8 + 0.03) * spark * speck * 1.15 + haze * 0.15 * hit);
   lit *= 1.05 - 0.75 * dot(p, p);
@@ -141,6 +142,7 @@ uniform float uBeat;
 uniform float uPulse;
 uniform float uCold;
 uniform float uPower;
+uniform float uGain;
 uniform sampler2D uMask;
 uniform float uHas;
 uniform float uGlow;
@@ -214,6 +216,7 @@ uniform float uHas;
 uniform float uSize;
 uniform vec2 uSlide;
 uniform float uShow;
+uniform float uGain;
 ${WOOD_GLSL}
 ${CLUB}
 // a board's grain, as the club's (club/wood.ts), with the fibres wide enough to see in a picture.
@@ -315,8 +318,9 @@ void main() {
   // (a film's curve: deep shadows, soft lights)
   lit = clamp((lit * (2.51 * lit + 0.03)) / (lit * (2.43 * lit + 0.59) + 0.14), 0.0, 1.0);
   vec3 wood = pow(max(lit, 0.0), vec3(1.0 / 2.2));
-  // (whoever has moved stands there in plain daylight)
-  vec3 c = mix(mix(fzClub(raw, vUv), raw, free), wood, on);
+  // (whoever has moved stands there in plain daylight, however dim the room)
+  vec3 day = pow(min(pow(raw, vec3(2.2)) * max(uGain, 1.0), vec3(1.0)), vec3(1.0 / 2.2));
+  vec3 c = mix(mix(fzClub(raw, vUv), day, free), wood, on);
   c = mix(c, vec3(1.0, 0.50, 0.12), clamp(ember, 0.0, 1.0) * 0.9);
   c += vec3(0.5, 0.3, 0.1) * pow(clamp(ember, 0.0, 1.0), 6.0);
   o = vec4(c, 1.0);
@@ -459,6 +463,7 @@ export function makeWoodCam(): WoodCam | null {
     gl.uniform1f(p.u("uPulse"), l.pulse);
     gl.uniform1f(p.u("uCold"), l.cold);
     gl.uniform1f(p.u("uPower"), l.power);
+    gl.uniform1f(p.u("uGain"), l.gain);
   };
 
   return {

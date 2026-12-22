@@ -416,7 +416,14 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         </button>
       </>
     ) : phase === "end" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase("setup")}>
+      <button
+        type="button"
+        className="btn btn-primary btn-lg"
+        onClick={() => {
+          if (setup.cam) fc.start("user");
+          setPhase("setup");
+        }}
+      >
         {zh ? "再来一局" : "Play again"}
       </button>
     ) : undefined;

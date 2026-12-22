@@ -55,7 +55,9 @@ const GLOW_MS = 500;
 const WOOD_MS = 950;
 const THAW_MS = 520;
 const FREE_MS = 420;
-const DARK: Lights = { show: 0, beat: 0, pulse: 0, cold: 0, power: 1 };
+const DARK: Lights = { show: 0, beat: 0, pulse: 0, cold: 0, power: 1, gain: 1 };
+/** how bright an ordinary room is in a picture, in light and not in numbers (0 to 1) */
+const ROOM_LIGHT = 0.24;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
 let shared: FreezeCamera | null = null;
@@ -123,6 +125,9 @@ export class FreezeCamera {
   private paintedAt = 0;
   /** the camera has given a new frame since the last time it was drawn */
   private fresh = false;
+  /** how much the room's picture is lifted for the lights, and for the model */
+  private gain = 1;
+  private lift = 1;
   /** a phone that can't keep up draws it smaller */
   private fine = 1;
   private slow = 0;
@@ -376,7 +381,7 @@ export class FreezeCamera {
     const calm = reduced();
     const cold = t.slowAt && t.slowEnd ? clamp((at - t.slowAt) / 300) * (1 - clamp((at - t.slowEnd) / 300)) : 0;
     const out = t.fakeAt && t.fakeEnd ? clamp((at - t.fakeAt) / 90) * (1 - clamp((at - t.fakeEnd) / 70)) : 0;
-    return { show: show * show * (3 - 2 * show), beat: calm ? 5.5 : beat, pulse: calm || partAt(t, at) === "wait" ? 0 : Math.exp(-4.2 * (((beat % 1) + 1) % 1)), cold, power: 1 - out };
+    return { show: show * show * (3 - 2 * show), beat: calm ? 5.5 : beat, pulse: calm || partAt(t, at) === "wait" ? 0 : Math.exp(-4.2 * (((beat % 1) + 1) % 1)), cold, power: 1 - out, gain: this.gain };
   }
 
   /** Draws the picture: each frame the camera gives, and in between while something of ours is moving over it (the lights, the wood spreading). */
@@ -527,7 +532,13 @@ export class FreezeCamera {
       s.height = h;
       this.shape();
     }
-    s.getContext("2d")!.drawImage(v, 0, 0, w, h);
+    const g = s.getContext("2d")!;
+    g.drawImage(v, 0, 0, w, h);
+    // a dim room, added to itself: the model (and the judge) see in it what they would by day. Not changed in the middle of a hold
+    if (!this.woodAt) this.lift = this.gain > 2.7 ? 4 : this.gain > 1.7 ? 2 : 1;
+    g.globalCompositeOperation = "lighter";
+    for (let k = 1; k < this.lift; k *= 2) g.drawImage(s, 0, 0);
+    g.globalCompositeOperation = "source-over";
     return s;
   }
 
@@ -568,9 +579,14 @@ export class FreezeCamera {
     const was = this.here;
     const out = this.moved;
     this.here = tall > 0;
+    const room = this.grey(ROOM_W);
+    if (room) {
+      let sum = 0;
+      for (const v of room.grey) sum += (v / 255 / this.lift) ** 2.2;
+      this.gain += (Math.max(0.55, Math.min(3.5, ROOM_LIGHT / Math.max(0.005, sum / room.grey.length))) - this.gain) * 0.4;
+    }
     if (this.judge.armed) {
-      const room = this.steady && this.grey(ROOM_W);
-      if (room) this.slide = this.steady!.since(room.grey);
+      if (room && this.steady) this.slide = this.steady.since(room.grey);
       const g = this.grey(w);
       if (g) this.judge.feed({ who: this.who, ...g } satisfies Look, t, this.torso * h, this.slide);
     }
