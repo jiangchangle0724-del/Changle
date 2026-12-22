@@ -2,7 +2,8 @@
 // charges come out under one name. Every line is invented (SEC-12): no real person, account or card number.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { guessMerchant } from "../src/core/classify";
+import { guessMerchant, writtenMerchant } from "../src/core/classify";
+import { fold } from "../src/core/text";
 import { findRecurring, type Charge } from "../src/core/recurring";
 
 const check = (cases: readonly (readonly [string, string])[]) => {
@@ -157,6 +158,31 @@ test("6. never an empty guess for a line with something in it; at most three wor
     ["café lumière", "CAFÉ LUMIÈRE"],
   ]);
   for (const line of ["SQ *BLUE KETTLE CAFE 11/28", "AMZN MKTP CA*1A2B3C"]) assert.equal(guessMerchant(line), guessMerchant(line));
+});
+
+test("for showing, the guess keeps the marks its statement writes, and folds to the very guess again", () => {
+  const cases: [line: string, shown: string][] = [
+    ["MIRA'S PIZZA #12 VANCOUVER BC", "MIRA'S PIZZA"],
+    ["SQ *MIRA'S PIZZA NOV28", "MIRA'S PIZZA"],
+    ["Mira’s Pizza #3", "Mira’s Pizza"],
+    ["B&K HARDWARE 0231", "B&K HARDWARE"],
+    ["B & K HARDWARE", "B & K HARDWARE"],
+    ["9-ELEPHANT 34567", "9-ELEPHANT"],
+    ["PIXEL-GYM SUPERCENTER#3057", "PIXEL-GYM SUPERCENTER"],
+    ["24/7 PIXEL GYM", "24/7 PIXEL"],
+    ["INTERAC E-TRANSFER SENT", "E-TRANSFER SENT"],
+    ["PAYMENT - THANK YOU", "PAYMENT - THANK YOU"],
+    ["枫叶小馆 · MAPLE DINER", "枫叶小馆 MAPLE DINER"],
+    // nothing to keep, or no run of words to keep it from: the guess
+    ["CAFE MAPLE BURNABY BC", "CAFE MAPLE"],
+    ["PIXELGYM.COM", "PIXELGYM"],
+    ["LA MIRABELLE & L'ECHOPPE", "LA MIRABELLE L"],
+    ["", ""],
+  ];
+  for (const [line, shown] of cases) {
+    assert.equal(writtenMerchant(line), shown, line);
+    assert.equal(fold(writtenMerchant(line)), fold(guessMerchant(line)), line);
+  }
 });
 
 test("one shop's charges, worded differently month to month, are found as one subscription", () => {

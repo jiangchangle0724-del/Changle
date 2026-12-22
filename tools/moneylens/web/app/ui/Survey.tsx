@@ -6,6 +6,7 @@ import { t, type Key } from "../i18n";
 import { BarList } from "./bars";
 import { Note, Shell, todayHere, useLang } from "./common";
 import { dayText } from "./meters";
+import { SavedMark } from "./SavedMark";
 import { countUsage } from "./usage";
 
 const LABELS = {
@@ -145,9 +146,14 @@ export function Survey({ask, back, signedOut, research}: {ask: Ask; back: () => 
     setAnswers({ ...answers, wants, ...(wants.includes("other") ? {} : { other: undefined }) });
   };
   return <Shell heading="surveyTitle" back={back}>
-    <p>{t("surveyIntro")}</p><p class="hint">{t("surveyFuture")}</p>
+    {!done && <><p>{t("surveyIntro")}</p><p class="hint">{t("surveyFuture")}</p></>}
     {problem && <><Note tone="error">{t("surveyLoadFailed")}</Note><button class="btn btn-quiet" onClick={() => void load()}>{t("retry")}</button></>}
-    {done ? <><Note tone="done">{t("surveyThanks")}</Note>{research && <ResearchOffer ask={ask} open={research} />}</> : !saved ? !problem && <p role="status">{t("working")}</p> :
+    {done ? <section class="hero">
+      <SavedMark />
+      <p class="lead" role="status">{t("surveyThanks")}</p>
+      <button type="button" class="btn btn-primary btn-lg btn-block" onClick={back}>{t("importDone")}</button>
+      {research && <ResearchOffer ask={ask} open={research} />}
+    </section> : !saved ? !problem && <p role="status">{t("working")}</p> :
       <form class="survey-form" onSubmit={e => {e.preventDefault(); void submit();}}>
         {ORDER.map((q) => {
           const now = picked(answers, q);

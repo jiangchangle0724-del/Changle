@@ -417,6 +417,8 @@ html[data-standalone] .foot,
 /* A line runs as wide as its column, and the last one is never a lone character or a full stop (where the browser
    knows how: elsewhere it wraps as ever). Balancing the lines instead broke every Chinese paragraph halfway across. */
 :is(p, li, .check span, .note span) { text-wrap: pretty; }
+/* (a sentence of a line or two breaks between its parts, not inside a Chinese word) */
+:is(.month-story, .insight-words, .sort-prompt-text > :last-child) { word-break: keep-all; overflow-wrap: anywhere; }
 /* what to know, or what went wrong: a sign and a line, never a color alone */
 .note {
   display: flex;
@@ -977,6 +979,9 @@ ul {
   .sample { font-size: var(--text-xs); }
   .sample th, .sample td { padding-inline: var(--space-1); }
   .sample:not(.owner-table) td { padding-inline: calc(var(--space-1) / 2); }
+  /* (its ends stand clear of the frame it scrolls in) */
+  .sample :is(th, td):first-child { padding-inline-start: var(--space-2); }
+  .sample :is(th, td):last-child { padding-inline-end: var(--space-2); }
 }
 /* a line of a statement: the amount first, then what it says */
 .amount {
@@ -1668,7 +1673,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 }
 .wallet-card-name { display: -webkit-box; overflow: hidden; font-size: var(--text-sm); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .wallet-card-figure { margin-top: auto; padding-top: var(--space-2); font-size: var(--text-md); font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.wallet-card-facts { color: color-mix(in oklab, var(--color-paper) 86%, var(--card)); font-size: var(--text-xs); line-height: 1.4; }
+.wallet-card-facts { margin-top: calc(var(--space-1) / 2); color: color-mix(in oklab, var(--color-paper) 86%, var(--card)); font-size: var(--text-xs); line-height: 1.4; }
 .wallet-card-due { display: inline-block; padding-inline: var(--space-2); border-radius: var(--r-pill); background: var(--gel-amber); color: var(--night); font-weight: 800; }
 
 /* ---------- what is left and what lands next (Ahead.tsx) ---------- */

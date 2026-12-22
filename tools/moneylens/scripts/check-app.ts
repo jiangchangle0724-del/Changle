@@ -665,7 +665,7 @@ try {
   const readerFile = modules.find((file) => /^reader-[A-Z0-9]+\.js$/.test(file))!;
   const scripts = modules.filter((file) => file !== readerFile).map(source).join("\n");
   assert.ok(readerFile && scripts.includes(readerFile), "Import names the reader worker");
-  assert.ok(!scripts.includes("Cloudpebble") && !scripts.includes("snapshot(){return{seq:this.seq"), "the demo and MemoryRemote stay out of the app");
+  assert.ok(!/cloudpebble/i.test(scripts) && !scripts.includes("snapshot(){return{seq:this.seq"), "the demo and MemoryRemote stay out of the app");
   const workerScript = source(readerFile);
   for (const word of ["BANKTRANLIST", "titulaire", "CCSTMTRS"]) assert.deepEqual([scripts.includes(word), workerScript.includes(word)], [false, true], word);
   await page.getByRole("button", { name: "导入账单" }).click();
@@ -1129,7 +1129,7 @@ try {
   await rail.getByRole("button", { name: "拆分", exact: true }).waitFor();
   await rail.getByRole("button", { name: "分类", exact: true }).click();
   await until(page, 'document.activeElement?.classList.contains("tile")', "swiping to sort focuses the categories");
-  await lines.first().filter({ hasText: "外食" }).filter({ hasText: "按常见商户" }).waitFor();
+  await lines.first().filter({ hasText: "外食" }).filter({ hasText: "按常见商家" }).waitFor();
   // The one it is in is marked. Correct the dictionary's dining category, then turn that correction into a rule.
   assert.equal(await page.locator(".tile-choices").getByRole("button", { name: "外食", exact: true }).getAttribute("aria-pressed"), "true");
   await category(page, "购物");
@@ -1217,11 +1217,11 @@ try {
   };
   await openNaming();
   assert.equal(await naming.getByLabel("描述里有这些字的，都叫这个名字", { exact: true }).inputValue(), "TIM HORTONS");
-  assert.equal(await naming.getByLabel("商户名", { exact: true }).inputValue(), "Tim Hortons");
-  await naming.getByLabel("商户名", { exact: true }).fill("");
+  assert.equal(await naming.getByLabel("商家名", { exact: true }).inputValue(), "Tim Hortons");
+  await naming.getByLabel("商家名", { exact: true }).fill("");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByText("名字和字都不能空着。", { exact: true }).waitFor();
-  await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
+  await naming.getByLabel("商家名", { exact: true }).fill("提姆咖啡");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   const willName = await naming.getByText(/^\d+ 笔会叫「提姆咖啡」。$/).innerText();
   const namedTim = Number(willName.split(" ")[0]);
@@ -1241,7 +1241,7 @@ try {
   if ((await timLines.first().getAttribute("aria-expanded")) !== "true") await timLines.first().click();
   assert.match(await timLines.first().innerText(), /Tim Hortons[\s\S]*TIM HORTONS/);
   await openNaming();
-  await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
+  await naming.getByLabel("商家名", { exact: true }).fill("提姆咖啡");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByRole("button", { name: "就叫这个", exact: true }).click();
   await page.getByText(`${namedTim} 笔叫「提姆咖啡」了。`, { exact: true }).waitFor();
@@ -1256,7 +1256,7 @@ try {
   assert.equal(await lines.filter({ hasText: "提姆咖啡" }).count(), 0);
   // C44: use the same invented lines. One manually filed, one filed by the rule, both named.
   await openNaming();
-  await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
+  await naming.getByLabel("商家名", { exact: true }).fill("提姆咖啡");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByRole("button", { name: "就叫这个", exact: true }).click();
   await category(page, "购物");
@@ -1709,12 +1709,12 @@ try {
   // ---- C26: nothing exported yet, with lines in the vault: one of the things to do on the home, the least pressing
   // of them, and a press opens the Privacy page; in English too
   const exportReminder = page.locator(".todo .sort-prompt").filter({ hasText: "自己留一份备份" });
-  await exportReminder.getByText("还没导出过。导出一份放在自己的地方，留一份自己保管的副本。", { exact: true }).waitFor();
+  await exportReminder.getByText("还没导出过。导出一份，自己存好。", { exact: true }).waitFor();
   assert.equal(await exportReminder.count(), 1);
   assert.ok((await exportReminder.boundingBox())!.height >= 48);
   assert.ok(await exportReminder.evaluate((el) => el.parentElement!.lastElementChild === el), "after what is more pressing");
   await railLanguage(page, "English");
-  await page.locator(".todo .sort-prompt").filter({ hasText: "Keep a copy of your own" }).getByText("You have not exported yet. Keep an export somewhere of your own, so you have your own copy.", { exact: true }).waitFor();
+  await page.locator(".todo .sort-prompt").filter({ hasText: "Keep a copy of your own" }).getByText("Not exported yet. Keep one somewhere of your own.", { exact: true }).waitFor();
   await railLanguage(page, "中文");
   await screen(page, "home-export-reminder");
   await exportReminder.click();
@@ -2105,7 +2105,7 @@ try {
   const settledPushes = times("sync/push");
   assert.equal(settledPushes, beforePrivacy, "viewing the Privacy page must not change the vault");
   const privacyCount = (name: string) => page.locator(".privacy-counts > div").filter({ has: page.getByText(name, { exact: true }) }).locator("dd");
-  for (const [name, n] of [["账户", 4], ["交易", 34], ["其中你手记的", 0], ["导入记录", 9], ["规则", 0], ["商户名", 0]] as const) {
+  for (const [name, n] of [["账户", 4], ["交易", 34], ["其中你手记的", 0], ["导入记录", 9], ["规则", 0], ["商家名", 0]] as const) {
     assert.equal(await privacyCount(name).innerText(), String(n));
   }
   const { readFile: readDownload } = await import("node:fs/promises");
@@ -2464,7 +2464,7 @@ try {
   await page.locator(".line-head").first().click();
   const merchantNaming = page.locator(".editor .name-line");
   await page.locator(".editor").getByRole("button", { name: "修改商家名", exact: true }).click();
-  await merchantNaming.getByLabel("商户名", { exact: true }).fill("编造的影厅");
+  await merchantNaming.getByLabel("商家名", { exact: true }).fill("编造的影厅");
   await merchantNaming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await merchantNaming.getByRole("button", { name: "就叫这个", exact: true }).click();
   await only.locator(".ledger-only-amount").filter({ hasText: /^\$0\.00$/ }).waitFor();
