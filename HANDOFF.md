@@ -64,7 +64,8 @@ installs on its own. Node 22, as in CI.
    build brings along the files of the last twelve versions, three days at most (`site/scripts/keep.ts`; what is
    there, and how it went: changle.ca/kept.json). A page whose file still doesn't come (older than that, or no signal) waits until
    it can be had and then opens it by itself (`site/src/lib/freshness.ts`), never while a game is going on for
-   something the game can do without. For that, what loads on demand stands in a guard: a page, or a part of one,
+   something the game can do without. An update takes 40 seconds or so to get around, and the old and the new
+   version answer in turns until then, so it may do that a few times, surer each time. For that, what loads on demand stands in a guard: a page, or a part of one,
    in `<ScreenGuard>`, a sheet in `<LateSheet>` (`site/src/components/ScreenGuard.tsx`).
 
 Access needed: push access to this GitHub repository. A Cloudflare login only to change settings
@@ -110,6 +111,7 @@ npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
 npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the sums, what it says
+npx tsx tests/price-book.test.ts    # 哪个更划算's 记价本: what is kept, two phones put together, the lowest price, what it says
 npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 77 cities, words that read on every sky, a time for everyone, the drag
 npx tsx tests/sky.test.ts       # 世界时间's weather: MET Norway's forecast cut down, any moment of it, and how the rooms server keeps it (worker/sky.ts)
 npx tsx tests/money.test.ts     # 汇率: its keypad, tax and tip, the year behind a rate

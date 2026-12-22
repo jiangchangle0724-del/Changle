@@ -39,6 +39,8 @@
   position: relative;
   display: grid;
   border-radius: var(--r-pill);
+  /* (always on, so that stepping up moves one face and lays nothing out again) */
+  translate: 0 0;
 }
 .pd-one-face > .avatar {
   box-shadow:

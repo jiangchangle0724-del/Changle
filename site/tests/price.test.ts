@@ -152,5 +152,8 @@ eq([money("en", 1234.5, "CAD"), money("zh", 0.01367, "CAD"), money("zh", 2481.4,
 eq([sizeText("zh", p("1", "12×355")), sizeText("en", p("1", "1", "each")), sizeText("en", p("1", "12", "each")), amountText("zh", 0.626, "volume", null), amountText("en", 1.25, "mass", null)], ["12 × 355 毫升", "1 item", "12 items", "626 毫升", "1.25 kg"], "sizes and amounts");
 ok(Object.values(W).every((w) => w.zh.trim() && w.en.trim()), "every word is there in both languages");
 
+const nothing = judge([p("", ""), p("", "")], null);
+eq([headline("zh", nothing, [p("", ""), p("", "")], () => ({ price: "", unit: "" })).line, headline("zh", nothing, [p("", ""), p("", "")], () => ({ price: "", unit: "" }), false).line], ["照着价签打数字，或者直接拍一张。", "照着价签，把价格和分量打进来。"], "nobody who can't have a photo read is told to take one");
+
 console.log(failed ? `\n${failed} failed` : "\nall good");
 process.exit(failed ? 1 : 0);
