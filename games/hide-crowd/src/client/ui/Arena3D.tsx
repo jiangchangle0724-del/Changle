@@ -6,7 +6,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { frameFloor, type FloorBox, type ScreenMargins } from "../camera";
+import { frameFloor, frameFloorIn, type FloorBox, type ScreenMargins, type ScreenPart } from "../camera";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
 import { hourAt, roundHour } from "../daylight";
 import { carried, drawn } from "../predict";
@@ -87,6 +87,11 @@ interface Props {
   aside?: { x: number; y: number } | null;
   /** the big screen's lobby: the place as its own title picture (cinema.ts `titleShot`), the camera low by the crowd, no names over anyone */
   title?: boolean;
+  /**
+   * the big screen's lobby while its warm-up is being played (playground.ts): the camera flies up from the
+   * title picture until the whole floor lies in this part of the screen, and back down once it's null
+   */
+  stage?: ScreenPart | null;
   /** this phone's player: their colour, and the face over their body (none on the big screen, or watching) */
   you?: { seat: number; mood: DangoMood } | null;
   /** a punch thrown now would reach someone: whoever it is gets a ring */
@@ -190,8 +195,8 @@ const FLOOR_BOX: FloorBox = {
 };
 /** the people's shadows lie over the floor, its art and the transit hall's walkways (0.012) */
 const SHADOW_Y = 0.016;
-/** the floor reaches past every edge of the screen (the camera sees about 12 units behind the crowd on a big screen) */
-const GROUND_SIZE = { x: 48, z: 36, centerZ: -4 };
+/** the floor reaches past every edge of the screen (the camera sees about 12 units behind the crowd on a big screen; and to the sides, from the lobby's stage, past 24) */
+const GROUND_SIZE = { x: 72, z: 36, centerZ: -4 };
 /** the seawall's stone edge, just beyond the set's railing; the sea lies past it */
 const SEAWALL_Z = -7.85;
 /** the sea, out to the mountains */
@@ -349,6 +354,16 @@ const FLOOR_BY_DAY: Record<ArenaId, number> = { plaza: 0.93, metro: 0.88, galler
 const PARTY_LIGHT = 0.85;
 /** how far off the key light stands (scene units) */
 const SUN_DISTANCE = 26;
+/**
+ * The lobby's warm-up: how briskly the camera flies between the title picture and its stage (a critically
+ * damped spring, per second: about a second there, and it can turn round halfway), how long a newcomer's
+ * 团子 waits in the sky while it does, from how far along the names show, and how much bigger they are
+ * than at a round's end (the camera stands further off)
+ */
+const STAGE_PULL = 4.6;
+const GUEST_DIVE_MS = 650;
+const STAGE_NAMES = 0.5;
+const GUEST_TAG = 1.3;
 /** how fast the light follows the clock (ms): slowly while a round is on; once it's won, the sun goes down while the crowd makes its ring */
 const HOUR_EASE_MS = { round: 500, over: 800 } as const;
 
@@ -794,6 +809,7 @@ export function Arena3D(props: Props) {
   const replaying = useRef(props.replay ?? null);
   const aside = useRef(props.aside ?? null);
   const titled = useRef(!!props.title);
+  const staged = useRef(props.stage ?? null);
   const clockNow = useRef(props.clock ?? null);
   const [supported, setSupported] = useState(true);
   const [frameMetrics, setFrameMetrics] = useState<FrameMetrics | null>(null);
@@ -823,6 +839,7 @@ export function Arena3D(props: Props) {
   replaying.current = props.replay ?? null;
   aside.current = props.aside ?? null;
   titled.current = !!props.title;
+  staged.current = props.stage ?? null;
   clockNow.current = props.clock ?? null;
 
   useEffect(() => {
@@ -1085,6 +1102,14 @@ export function Arena3D(props: Props) {
     let ownBody: number | null = null;
     /** the round opened on this screen, and its 团子 hasn't dived in yet */
     let opening = !!props.intro;
+    // the lobby's warm-up: everyone who's in it, by their colour (their 团子 while it's in the air, their ring)
+    const guests = new Map<number, { marker: Marker; seenAt: number }>();
+    /** how far the camera has come from the title picture to the warm-up's stage (0 to 1), and how fast it's going */
+    let stageK = 0;
+    let stageSpeed = 0;
+    let stageFramed = "";
+    const stageEye = new THREE.Vector3();
+    const stageLook = new THREE.Vector3();
     // once the round is over: every player's 团子 and name over the body they were (the winner's crowned)
     const tags: { sprite: THREE.Sprite; context: CanvasRenderingContext2D | null; texture: THREE.CanvasTexture; painted: string; winner: boolean }[] = [];
     /** a name's size on screen, in the projection's units (-1 to 1 across), measured once the camera is framed */
@@ -1312,7 +1337,7 @@ export function Arena3D(props: Props) {
       }
       // the hour of the day, by the round's clock: the light, the sky, the lamps
       const at = clockNow.current;
-      const ended = targets.current.some((avatar) => avatar.n !== undefined) && !replaying.current;
+      const ended = targets.current.some((avatar) => avatar.n !== undefined && !avatar.live) && !replaying.current;
       const hourWanted = hourAsked ?? roundHour(at ? at.leftMs - Math.max(0, Date.now() - receivedAt.current) : MATCH_MS, MATCH_MS, { last: at?.last, over: ended || !!at?.overtime });
       // (a new round starts at its own hour; within one, the light follows)
       if (hourShown === null || reduced || (hourEnded && !ended)) hourShown = hourWanted;
@@ -1401,8 +1426,8 @@ export function Arena3D(props: Props) {
       const ease = reduced ? 1 : frozen ? 0 : 1 - Math.exp(-(delta * pace) / 46);
       if (ruleMarks.belt) ruleMarks.belt.offset.x -= (drift.current.x * SCENE_PER_WORLD * delta) / 1000 / ruleMarks.beltRepeat;
       const snapshot = targets.current;
-      // (the round is over once the bodies have names: everyone stops where they are)
-      const over = snapshot.some((avatar) => avatar.n !== undefined);
+      // (the round is over once the bodies have names: everyone stops where they are. In the lobby's warm-up they have them all along)
+      const over = snapshot.some((avatar) => avatar.n !== undefined && !avatar.live);
       // somebody won: once the last blow has landed the crowd makes a ring round them (a replay comes back to it)
       if (!replay) {
         if (!over) {
@@ -1576,7 +1601,38 @@ export function Arena3D(props: Props) {
           localIndex = index;
         }
         if (avatar.w) winnerVisual = visual;
-        if (avatar.n !== undefined) {
+        if (avatar.live && avatar.n !== undefined) {
+          // the lobby's warm-up: a newcomer's 团子 drops in from above, a knocked-out one flies to its next
+          // body; landed, their name stands over it, its face as things go for them
+          const seat = avatar.s ?? 0;
+          const down = visual.pose === "stunned";
+          let guest = guests.get(seat);
+          if (!guest) {
+            guest = { marker: addMarker(scene, { seat, label: "", font: palette.font, night: palette.onMe, paper: palette.ink, aim: palette.marking, guest: true }), seenAt: time };
+            guest.marker.dive(time, GUEST_DIVE_MS);
+            guests.set(seat, guest);
+          }
+          guest.seenAt = time;
+          const shown = !titled.current || stageK > STAGE_NAMES;
+          guest.marker.update(time, shown ? { body: index, x: visual.x, z: visual.z, down } : null, down ? "dizzy" : "happy", reduced);
+          if (guest.marker.landed && !reduced) burst(guest.marker.landed.x, guest.marker.landed.z, time, "spark");
+          const mood: DangoMood = down ? "dizzy" : visual.pose === "windup" || visual.pose === "punch" ? "fierce" : "happy";
+          const tag = tagAt(tagCount++);
+          const key = `4${seat}${mood}${avatar.n}`;
+          if (tag.painted !== key) {
+            if (tag.context) paintName(tag.context, { name: avatar.n, seat, winner: false, tone: "name", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood });
+            tag.texture.needsUpdate = true;
+            tag.painted = key;
+          }
+          // (over the head, and down with it)
+          if (down && kit && people[index]) {
+            people[index].headPosition(headAt);
+            tag.sprite.position.set(headAt.x, headAt.y + 0.85, headAt.z);
+          } else tag.sprite.position.set(visual.x, MARKER_Y, visual.z);
+          tag.sprite.scale.set(TAG.wide * GUEST_TAG, TAG.tall * GUEST_TAG, 1);
+          tag.winner = false;
+          tag.sprite.visible = shown && !guest.marker.flying;
+        } else if (avatar.n !== undefined) {
           const tag = tagAt(tagCount++);
           const key = `${avatar.w ? 1 : 0}${avatar.s ?? 0}${avatar.n}`;
           if (tag.painted !== key) {
@@ -1624,6 +1680,12 @@ export function Arena3D(props: Props) {
         }
       }
       phones?.end();
+      // (whoever has left the lobby: their ring goes with them)
+      for (const [seat, guest] of guests) {
+        if (guest.seenAt === time) continue;
+        guest.marker.dispose();
+        guests.delete(seat);
+      }
       const star = over && !replay ? snapshot.find((avatar) => avatar.w) : undefined;
       // (and light on their face, and on whoever dances near them)
       if (star && winnerVisual) setSpotlight(winnerVisual.x, winnerVisual.z, 13 * Math.min(1, Math.max(0, (sinceEnd - CLOSE_AFTER_MS) / 700)));
@@ -1756,7 +1818,31 @@ export function Arena3D(props: Props) {
       cinema.shot(time, eye, look, reduced, viewEye, viewLook);
       if (titled.current) {
         titleShot(props.arena, time, reduced, viewEye, viewLook);
-        jolt.x = jolt.y = jolt.roll = 0;
+        // (the warm-up being played: up to where the whole floor lies clear of the lobby's words, and back
+        // down once nobody has moved for a while)
+        const part = staged.current;
+        if (part) {
+          const framed = [camera.aspect.toFixed(3), part.left, part.right, part.top, part.bottom].join();
+          if (framed !== stageFramed) {
+            stageFramed = framed;
+            const framing = frameFloorIn(camera.aspect, FLOOR_BOX, part);
+            stageEye.set(...framing.position);
+            stageLook.set(...framing.target);
+          }
+        }
+        const want = part ? 1 : 0;
+        if (reduced) stageK = want;
+        else {
+          stageSpeed += ((want - stageK) * STAGE_PULL * STAGE_PULL - 2 * STAGE_PULL * stageSpeed) * (delta / 1000);
+          stageK += stageSpeed * (delta / 1000);
+        }
+        const k = Math.min(1, Math.max(0, stageK));
+        viewEye.lerp(stageEye, k);
+        viewLook.lerp(stageLook, k);
+        // (the title picture never shakes; the stage takes its blows)
+        jolt.x *= k;
+        jolt.y *= k;
+        jolt.roll *= k;
       }
       if (posing) {
         viewEye.set(lookAsked[0], lookAsked[1], lookAsked[2]);
@@ -1864,6 +1950,7 @@ export function Arena3D(props: Props) {
         }
       });
       marker?.dispose();
+      for (const guest of guests.values()) guest.marker.dispose();
       for (const tag of tags) {
         tag.sprite.material.dispose();
         tag.texture.dispose();

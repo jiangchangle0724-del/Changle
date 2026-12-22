@@ -112,6 +112,8 @@
 .whenother { display: grid; grid-template-columns: 1.300fr 1fr; gap: var(--space-2); }
 .whenother .btn { grid-column: 1 / -1; margin-top: var(--space-2); }
 .hoods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.hood-group { display: grid; gap: var(--space-2); }
+.hood-group h3 { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 700; }
 .range { display: grid; gap: var(--space-3); }
 .minutes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
 .minute { flex-direction: column; gap: 0; padding-inline: var(--space-1); font-size: var(--text-xs); }

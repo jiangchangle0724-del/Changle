@@ -744,6 +744,110 @@ a {
   font-weight: 600;
   text-align: center;
 }
+/* the lobby's warm-up (ui/WarmPad.tsx): your 团子 as a stick on the left, a fist on the right, both in your
+   own colour, what's happening between them; Start (or the wait for it) under them, or in the row sideways */
+.dock.has-warm {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "stick say fist" "go go go";
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+  background: linear-gradient(transparent, var(--color-bg) 22%);
+}
+.dock.has-warm > :is(.btn, .dock-wait) {
+  grid-area: go;
+}
+.dock.has-warm > .dock-wait {
+  min-height: 36px;
+}
+.page.has-warm {
+  --dock-h: 178px;
+}
+/* (a big screen just came on: they pop up under the thumbs) */
+.warm-stick,
+.warm-fist {
+  animation: seat-in var(--dur-emphasis) var(--ease-pop) backwards;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: var(--r-pill);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.warm-stick {
+  grid-area: stick;
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-bg) 60%, transparent) 0 27px, color-mix(in oklab, var(--seat) 24%, var(--color-surface)) 27.5px);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--seat) 62%, transparent);
+  transition: box-shadow var(--dur-enter) var(--ease-out);
+}
+.warm-stick.is-held {
+  box-shadow: inset 0 0 0 2.5px var(--seat);
+}
+.warm-stick:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+.warm-knob {
+  width: 50px;
+  filter: drop-shadow(0 3px 6px color-mix(in oklab, var(--color-bg) 70%, transparent));
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.warm-stick.is-held .warm-knob {
+  transition: none;
+}
+/* (not touched yet: it leans one way and the other now and then, asking to be dragged) */
+.warm-stick.is-new .warm-knob .dango {
+  animation: warm-lean 3.6s ease-in-out 1s infinite;
+}
+@keyframes warm-lean {
+  0%,
+  58%,
+  100% {
+    transform: none;
+  }
+  68% {
+    transform: translateX(-9px) rotate(-10deg);
+  }
+  82% {
+    transform: translateX(9px) rotate(10deg);
+  }
+}
+.warm-fist {
+  grid-area: fist;
+  width: 72px;
+  height: 72px;
+  background: var(--seat);
+  color: var(--color-bg);
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.warm-fist:active {
+  transform: scale(0.9);
+}
+.warm-say {
+  grid-area: say;
+  min-width: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+.warm-said {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 800;
+  animation: seat-in var(--dur-emphasis) var(--ease-pop) both;
+}
+.warm-said .dango {
+  flex: none;
+  width: 30px;
+}
 .conn-banner {
   margin-bottom: var(--space-3);
   padding: var(--space-2) var(--space-4);
@@ -929,6 +1033,17 @@ a {
   .dock > * {
     grid-column: 2;
   }
+  .dock.has-warm {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 260px) auto;
+    grid-template-areas: "stick say go fist";
+    column-gap: var(--space-4);
+  }
+  .dock.has-warm > * {
+    grid-column: auto;
+  }
+  .page.has-warm {
+    --dock-h: 96px;
+  }
 }
 /* (a phone held sideways is short: a slimmer bar and button, so the seats and the places are both in sight) */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -949,6 +1064,24 @@ a {
   .page.has-dock .dock .btn-lg,
   .page.has-dock .dock-wait {
     min-height: 50px;
+  }
+  .page.has-warm {
+    padding-bottom: calc(92px + var(--safe-bottom));
+  }
+  .page.has-warm .dock.has-warm {
+    padding-top: var(--space-4);
+    background: linear-gradient(transparent, var(--color-bg) 34%);
+  }
+  .warm-stick {
+    width: 76px;
+    height: 76px;
+  }
+  .warm-knob {
+    width: 46px;
+  }
+  .warm-fist {
+    width: 66px;
+    height: 66px;
   }
   .lobby-who,
   .lobby-where {
@@ -1065,7 +1198,7 @@ button.arena-option:active {
   color: var(--color-text-2);
   line-height: 1.35;
 }
-.arena-text .clause {
+:is(.arena-text, .warm-say) .clause {
   display: inline-block;
 }
 .arena-option .arena-text {
@@ -1093,6 +1226,32 @@ button.arena-option:active {
   margin-inline-start: -8px;
   filter: drop-shadow(0 0 2px var(--color-bg));
   animation: seat-in var(--dur-emphasis) var(--ease-pop) both;
+}
+/* (sideways, with the warm-up's stick and fist along the foot: smaller seats, the two switches side by side and
+   lower pictures, so who's in, the switches and the four places are all in sight over them) */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 640px) {
+  .has-warm .lobby-who {
+    gap: var(--space-2);
+  }
+  .has-warm .seats {
+    row-gap: var(--space-2);
+  }
+  .has-warm .lobby :is(.seat-face, .seat.is-empty .dango) {
+    width: 42px;
+  }
+  .has-warm .lobby-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+    align-items: center;
+    padding-block: var(--space-1);
+  }
+  .has-warm .lobby-settings .switch-hint {
+    display: none;
+  }
+  .has-warm .arena-option {
+    aspect-ratio: auto;
+    height: max(88px, calc((100dvh - var(--safe-top) - var(--safe-bottom) - 180px) / 2));
+  }
 }
 /*
  * The rules in three little films (ui/Frames.tsx, tools/studio): a film is its drawings side by side, the
@@ -2900,21 +3059,15 @@ html.is-tv {
 html.is-tv body::before {
   display: none;
 }
+/* (the room's light goes by the whole screen, not by the stage: on a screen of another shape the stage's edges showed in it) */
 .tv {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: var(--color-bg);
-}
-.tv-lobby::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
   background:
     radial-gradient(70% 52% at 30% -10%, color-mix(in oklab, var(--light) 36%, transparent), transparent 70%),
-    radial-gradient(50% 40% at 100% 110%, color-mix(in oklab, var(--light) 12%, transparent), transparent 70%);
+    radial-gradient(50% 40% at 100% 110%, color-mix(in oklab, var(--light) 12%, transparent), transparent 70%),
+    var(--color-bg);
 }
 .tv-stage {
   position: absolute;
@@ -2965,6 +3118,11 @@ html.is-tv body::before {
   display: grid;
   gap: var(--space-1);
   text-shadow: 0 4px 24px var(--color-bg);
+  transform-origin: 0 0;
+  transition: transform 0.8s var(--ease-out);
+}
+.tv-title > :last-child {
+  transition: opacity var(--dur-emphasis) var(--ease-out);
 }
 .tv-title > :first-child {
   font: 800 var(--text-marquee) / 1 var(--font-display);
@@ -2997,6 +3155,34 @@ html.is-tv body::before {
   padding: var(--space-1) var(--space-4);
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--color-bg) 72%, transparent);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+/* the warm-up, being played (ui/Tv.tsx LobbyCrowd): the crowd's floor has the middle of the screen, so the title
+   steps back into its corner, the films and the goal wait, and a line says how to join in */
+.tv-lobby.is-playing .tv-title {
+  transform: scale(0.46);
+}
+.tv-lobby.is-playing .tv-title > :last-child {
+  opacity: 0;
+}
+.tv-lobby-head :is(.frames, .tv-goal, .tv-warm) {
+  transition: opacity var(--dur-emphasis) var(--ease-out), transform var(--dur-emphasis) var(--ease-out), visibility 0s;
+}
+.tv-lobby.is-playing .tv-lobby-head :is(.frames, .tv-goal),
+.tv-lobby:not(.is-playing) .tv-warm {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(calc(var(--motion-shift) * -1));
+  transition: opacity var(--dur-enter) var(--ease-out), transform var(--dur-enter) var(--ease-out), visibility 0s var(--dur-enter);
+}
+.tv-warm {
+  position: absolute;
+  top: 72px;
+  right: 584px;
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 78%, transparent);
   font-size: var(--text-lg);
   font-weight: 700;
 }
@@ -3100,12 +3286,29 @@ html.is-tv body::before {
     opacity: 0;
   }
 }
+.tv-arena.is-demo::before,
 .tv-arena.is-demo::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 1;
+}
+/* (behind the title, the films and the goal; gone while the warm-up is played) */
+.tv-arena.is-demo::before {
+  background: radial-gradient(ellipse 74% 84% at 0% 0%, color-mix(in oklab, var(--color-bg) 78%, transparent) 40%, transparent);
+  transition: opacity 0.8s var(--ease-out);
+}
+.tv-arena.is-stage::before {
+  opacity: 0;
+}
+/* (without WebGL the flat floor takes the same part of the screen the camera would: ui/Tv.tsx) */
+.tv-arena.is-stage .flat-arena {
+  inset: var(--part);
+}
+.tv-arena.is-demo::after {
   background:
-    radial-gradient(ellipse 74% 84% at 0% 0%, color-mix(in oklab, var(--color-bg) 78%, transparent) 40%, transparent),
+    radial-gradient(70% 52% at 30% -10%, color-mix(in oklab, var(--light) 36%, transparent), transparent 70%),
+    linear-gradient(color-mix(in oklab, var(--color-bg) 55%, transparent), transparent 20%),
     linear-gradient(transparent 66%, color-mix(in oklab, var(--color-bg) 92%, transparent) 90%);
 }
 .tv-hud {

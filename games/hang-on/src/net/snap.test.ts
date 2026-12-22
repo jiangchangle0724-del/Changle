@@ -297,4 +297,30 @@ describe('手机局快照', () => {
     close(view.fadings[0]!.left, left - 0.1, 0.02);
     sim.destroy();
   });
+
+  // 3.0：手按下去会抓到哪，只带收的那个人自己的
+  test('自己两只手的落点跟着快照走，别人的不带', async () => {
+    const sim = await createSim(LEVELS[0] as Level, 2);
+    sim.live = true;
+    for (let i = 0; i < 40; i++) {
+      sim.players.forEach((_, k) => sim.setInput(k, { ax: 1, ay: 0, gl: false, gr: false }));
+      sim.step(1 / 60);
+    }
+    expect(sim.leads[1]?.some(Boolean)).toBe(true);
+    const view = new RemoteSim(find, LEVELS[0] as Level);
+    view.me = 1;
+    view.apply(encodeSnap(sim, 1, undefined, 1), 1000);
+    view.advance(2000);
+    sim.leads[1]!.forEach((q, k) => {
+      if (!q) expect(view.leads[1]?.[k]).toBeNull();
+      else {
+        close(view.leads[1]![k]!.x, q.x);
+        close(view.leads[1]![k]!.y, q.y);
+      }
+    });
+    expect(view.leads[0]).toBeUndefined();
+    // 老主机不发这一样：两只手都没有，不出错
+    expect(encodeSnap(sim, 2).ld).toBeUndefined();
+    sim.destroy();
+  });
 });

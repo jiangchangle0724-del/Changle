@@ -87,7 +87,7 @@ export function ArenaFallback(props: {
       const snapshot = avatarTargets.current;
       // the crowd on from the latest frame at the speed it had, this phone's body by its stick (predict.ts)
       const now = Date.now();
-      const over = snapshot.some((avatar) => avatar.n !== undefined);
+      const over = snapshot.some((avatar) => avatar.n !== undefined && !avatar.live);
       const replay = !!replayRef.current;
       for (let index = 0; index < snapshot.length; index++) {
         const avatar = snapshot[index];
@@ -218,7 +218,7 @@ export function ArenaFallback(props: {
           </span>
           {avatar.n !== undefined ? (
             <span class={`flat-avatar__you${avatar.w ? "" : " is-name"}`} style={seatStyle(avatar.s ?? 0)}>
-              <Dango seat={avatar.s ?? 0} mood={avatar.w ? "happy" : avatar.k ? "sly" : "calm"} crown={!!avatar.w} />
+              <Dango seat={avatar.s ?? 0} mood={avatar.live && avatar.p === "stunned" ? "dizzy" : avatar.w || avatar.live ? "happy" : avatar.k ? "sly" : "calm"} crown={!!avatar.w} />
               {avatar.n}
             </span>
           ) : avatar.by !== undefined ? (

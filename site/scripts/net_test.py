@@ -66,7 +66,7 @@ def by_pid(pages, pid):
 
 def pull_deck(pg):
     """流氓十三张 draws by pulling the top card down and letting go (a tap only nudges it)."""
-    b = pg.locator(".rg-top").bounding_box()
+    b = pg.locator(".rgd-top").bounding_box()
     x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
     pg.mouse.move(x, y)
     pg.mouse.down()
@@ -442,11 +442,15 @@ def t_rogue(host, everyone):
     for r in range(16):
         clear_stamps(everyone)
         v = view(host)
-        if v["phase"] != "draw":
+        # (a card that is done with needs nothing pressed: whoever is next simply draws)
+        up = v["turn"] if v["phase"] == "draw" else v["order"][(v["order"].index(v["drawer"]) + 1) % len(v["order"])] if v["phase"] == "done" else None
+        if not up:
             break
-        turn = by_pid(everyone, v["turn"])
+        left = v["left"]
+        turn = by_pid(everyone, up)
+        until(lambda: turn.locator(".rgd-grab.is-on").count(), 6000)
         pull_deck(turn)
-        until(lambda: view(host)["card"] is not None)
+        until(lambda: view(host)["left"] == left - 1)
         time.sleep(1.0)
         v = view(host)
         rank = v["card"]["rank"]
@@ -456,29 +460,32 @@ def t_rogue(host, everyone):
         ok(ranks == {rank}, f"[rogue] draw {r}: every phone shows {rank} ({v['phase']})")
         phase = v["phase"]
         if phase == "pick":
-            drawer.locator(".picker .chip:not([disabled])").first.click()
+            until(lambda: drawer.locator("button.rgt-touch").count(), 5000)
+            drawer.locator("button.rgt-touch").first.click()
             ok(until(lambda: stamps_up(everyone), 3000), "[rogue] A: the picked one gets the stamp")
         elif phase == "garden-pick":
             drawer.get_by_role("button", name="水果园").click()
             until(lambda: view(host)["phase"] == "garden")
             for _ in range(2):
                 sp = by_pid(everyone, view(host)["garden"]["speaker"])
-                sp.get_by_role("button", name=re.compile("我说完了")).click()
+                sp.locator(".rgn-acts .btn-primary").click()
                 time.sleep(0.4)
             shot(drawer, "rogue-garden")
             # (two buttons now: the one who just finished, red, and the one speaking)
             drawer.get_by_role("button", name=re.compile("重复了")).first.click()
             ok(until(lambda: stamps_up(everyone), 3000), "[rogue] 3: a repeat earns the stamp")
         elif phase == "grab":
+            # (the number lights up on every phone at once, after the card has been read)
+            until(lambda: any(g.locator(".rgl.is-button").count() for g in everyone), 5000)
             shot(everyone[1], "rogue-grab")
             for g in everyone:
-                if g.locator(".grab-btn").count():
-                    g.locator(".grab-btn").dispatch_event("pointerdown")
+                if g.locator(".rgl.is-button").count():
+                    g.locator(".rgl.is-button").dispatch_event("pointerdown")
                     time.sleep(0.6)
             ok(until(lambda: view(host)["phase"] == "done", 4000), "[rogue] 4: everyone grabbed a number")
             ok(until(lambda: stamps_up(everyone), 3000), "[rogue] 4: the last one drinks")
         elif phase == "sevens-start":
-            drawer.locator(".num-btn", has_text=re.compile(r"^5$")).click()
+            drawer.locator(".rgn-acts .btn-primary").click()
             until(lambda: view(host)["phase"] == "sevens")
             for _ in range(5):
                 sv = view(host)["sevens"]
@@ -487,60 +494,52 @@ def t_rogue(host, everyone):
                 n = sv["n"]
                 sp = by_pid(everyone, sv["speaker"])
                 seven = n % 7 == 0 or "7" in str(n)
-                if seven:
-                    sp.get_by_role("button", name="过").click()
-                else:
-                    sp.locator(".sevens-num").click()
+                sp.locator(".rg-count").nth(1 if seven else 0).click()
                 time.sleep(0.4)
             shot(everyone[0], "rogue-sevens")
             ok(view(host)["phase"] == "sevens", "[rogue] 7: right calls keep the count going")
             sv = view(host)["sevens"]
             sp = by_pid(everyone, sv["speaker"])
             wrong_pass = not (sv["n"] % 7 == 0 or "7" in str(sv["n"]))
-            if wrong_pass:
-                sp.get_by_role("button", name="过").click()
-            else:
-                sp.locator(".sevens-num").click()
+            sp.locator(".rg-count").nth(1 if wrong_pass else 0).click()
             ok(until(lambda: stamps_up(everyone), 3000), "[rogue] 7: a wrong call drinks")
         elif phase == "done" and rank in ("9", "J", "Q", "K"):
-            ok(until(lambda: stamps_up(everyone), 3000), f"[rogue] {rank}: the stamp lands")
+            ok(until(lambda: stamps_up(everyone), 5000), f"[rogue] {rank}: the stamp lands")
         clear_stamps(everyone)
         holders = view(host)["holders"]
         if holders.get("camera") and "camera" not in seen:
             seen.add("camera")
             cam = by_pid(everyone, holders["camera"])
-            cam.get_by_role("button", name="照相机").click()
+            until(lambda: cam.locator('[data-power="camera"] button:not([disabled])').count(), 6000)
+            cam.locator('[data-power="camera"] button').click()
             time.sleep(0.4)
             shot(everyone[0] if everyone[0] is not cam else everyone[1], "rogue-camera-freeze")
             ok(until(lambda: cam.get_by_text("谁动了？").count(), 6000), "[rogue] 5: the camera holder judges after the freeze")
-            cam.locator(".interrupt-stage .picker .chip:not([disabled])").first.click()
+            cam.locator(".rg-face-pick").first.click()
             ok(until(lambda: stamps_up(everyone), 3000), "[rogue] 5: whoever moved drinks")
             clear_stamps(everyone)
         if holders.get("nose") and "nose" not in seen:
             seen.add("nose")
             nose = by_pid(everyone, holders["nose"])
-            nose.get_by_role("button", name="摸鼻子").click()
+            until(lambda: nose.locator('[data-power="nose"] button:not([disabled])').count(), 6000)
+            nose.locator('[data-power="nose"] button').click()
             time.sleep(0.5)
             others = [g for g in everyone if g is not nose]
             shot(others[0], "rogue-nose")
             for g in others:
-                g.locator(".nose-btn").dispatch_event("pointerdown")
+                g.locator(".rgn-face").dispatch_event("pointerdown")
                 time.sleep(0.25)
             ok(until(lambda: stamps_up(everyone), 4000), "[rogue] 6: the slowest nose drinks")
             clear_stamps(everyone)
-        v = view(host)
-        if v["phase"] == "done":
-            nxt = by_pid(everyone, v["drawer"])
-            nxt.get_by_role("button", name="下一位抽牌").click()
-            time.sleep(0.4)
     print("  ranks seen:", sorted(seen))
-    # the bathroom: no pass, drink first
+    # the bathroom: somebody has the pass, so anyone else drinks first
     v = view(host)
-    someone = next(g for g in everyone if v["holders"].get("wc") != me(g))
-    someone.get_by_role("button", name="上厕所").click()
-    someone.get_by_role("button", name="我喝").click()
-    ok(until(lambda: someone.locator(".stamp-layer").count(), 3000), "[rogue] no bathroom pass: drink first")
-    clear_stamps(everyone)
+    if v["holders"].get("wc"):
+        someone = next(g for g in everyone if v["holders"]["wc"] != me(g))
+        someone.locator('[data-power="wc"] button').click()
+        someone.get_by_role("button", name="我喝").click()
+        ok(until(lambda: someone.locator(".stamp-layer").count(), 3000), "[rogue] somebody else has the bathroom pass: drink first")
+        clear_stamps(everyone)
     end_game(host, everyone)
 
 def t_lifecycle(host, everyone, browser, code):

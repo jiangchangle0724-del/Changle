@@ -10,10 +10,17 @@ import { CARD_DRAW } from "./beats";
 export type Deck = "journey" | "postcard";
 /** A card (board units: some 8.6 by 5.9 cm, a postcard to the travelers' scale). */
 export const CARD = { w: 144, h: 98 };
-/** How the card is held: this wide (of the canvas's width; no wider than `most` px, nor so wide that
- * it's taller than `tall` of what shows of the canvas), in the middle of what shows of the canvas (a
- * touch above it: `up`), `near` of the way from the eye to the board. */
-const HOLD = { wide: 0.7, wideOther: 0.58, wideFar: 0.6, most: 330, tall: 0.84, x: 0.5, up: 0.03, near: 0.5 };
+/** How the card is held: in the middle of the part of the canvas the page leaves free (a touch above it:
+ * `up`, of the canvas), this wide (of that part; no wider than `most` px, nor so wide that it's taller
+ * than `tall` of it), `near` of the way from the eye to the board. */
+const HOLD = { wide: 0.7, wideOther: 0.58, wideFar: 0.6, most: 330, tall: 0.84, up: 0.02, near: 0.5 };
+/** The part of the canvas nothing of the page is over (CSS px): its middle, and how big it is. */
+export interface FreePart {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface DrawIn {
   /** The draw (the card's feed id): another key is another draw. */
@@ -409,9 +416,8 @@ export class Cards {
     }
   }
 
-  /** A frame. `d`: the draw in play (null: none). `covered`: how much of the canvas, from its bottom, the
-   * page has something over (px: a phone's play window). */
-  update(d: DrawIn | null, cam: CamNow, covered = 0): void {
+  /** A frame. `d`: the draw in play (null: none). `part`: what's free of the canvas (all of it, if not said). */
+  update(d: DrawIn | null, cam: CamNow, part?: FreePart): void {
     // (till when it's held, and when it's gone: the big screen's as long as the page says)
     const hold = d ? (d.far ? Math.max(CARD_DRAW.up, Math.min(CARD_DRAW.far, d.back ?? CARD_DRAW.far)) : d.mine ? CARD_DRAW.mine : CARD_DRAW.other) : 0;
     const end = d ? (d.far ? hold + CARD_DRAW.farBack : d.mine ? CARD_DRAW.mineOut : CARD_DRAW.otherOut) : 0;
@@ -446,8 +452,9 @@ export class Cards {
     top.getWorldQuaternion(this.q0).multiply(LYING);
     // Where it's held: in front of the viewer, facing them squarely (tipped a touch, as a held card
     // is), as wide on the screen as said, well above everything on the board.
-    const shows = Math.max(0.3, 1 - covered / Math.max(1, cam.h));
-    cam.through(HOLD.x, Math.max(0.2, shows * 0.5 - HOLD.up), V);
+    const free = part ?? { x: cam.w / 2, y: cam.h / 2, w: cam.w, h: cam.h };
+    const across = free.x / Math.max(1, cam.w);
+    cam.through(across, Math.max(0.2, free.y / Math.max(1, cam.h) - HOLD.up), V);
     V.sub(cam.eye).normalize();
     const far = V.y < -1e-3 ? -cam.eye.y / V.y : 1000;
     this.p1.copy(cam.eye).addScaledVector(V, far * HOLD.near);
@@ -455,8 +462,8 @@ export class Cards {
     Y.setFromMatrixColumn(cam.world, 1).normalize();
     Z.setFromMatrixColumn(cam.world, 2).normalize();
     this.q1.setFromRotationMatrix(M.makeBasis(X, Y, Z)).multiply(QT.setFromAxisAngle(RIGHT, -0.1));
-    // (the big screen's as wide as its share of the frame, however big the screen: read from across a room)
-    const wide = Math.min(d.far ? Infinity : HOLD.most, cam.w * (d.far ? HOLD.wideFar : d.mine ? HOLD.wide : HOLD.wideOther), (shows * cam.h * HOLD.tall * CARD.w) / CARD.h);
+    // (the big screen's as wide as its share of what's free, however big the screen: read from across a room)
+    const wide = Math.min(d.far ? Infinity : HOLD.most, free.w * (d.far ? HOLD.wideFar : d.mine ? HOLD.wide : HOLD.wideOther), (free.h * HOLD.tall * CARD.w) / CARD.h);
     const big = wide / (CARD.w * Math.max(1e-6, cam.px(this.p1)));
     const g = this.card;
     g.visible = true;
@@ -493,7 +500,7 @@ export class Cards {
       const e = k * k;
       this.phase = "out";
       up = 1 - k;
-      cam.through(HOLD.x, 1.32, V2);
+      cam.through(across, 1.32, V2);
       V2.sub(cam.eye).normalize();
       V.copy(cam.eye).addScaledVector(V2, far * HOLD.near);
       g.position.lerpVectors(this.p1, V, e);

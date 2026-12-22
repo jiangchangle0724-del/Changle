@@ -1,0 +1,42 @@
+import type { T } from "../i18n";
+
+/**
+ * 戏精大赏 · which scenes come with lines (`dramaScripts.ts` has them), and the two things everyone
+ * innocent gets. Kept apart, because the lines are the biggest text the game has and a phone can do
+ * without them until the curtain goes up. A test keeps this list and the book the same.
+ */
+export const SCRIPTED: ReadonlySet<string> = new Set([
+  "crime-open-house-cookie", "office-printer-cats", "family-group-vote", "family-new-year-dumplings",
+  "family-cake-floor", "show-livestream-sales", "family-camp-snacks", "office-raffle-rigged", "solo-job-interview",
+  "solo-weather-report", "love-proposal-subtitles", "love-noodle-review", "office-party-speech",
+  "office-fridge-label", "crime-museum-squeak", "palace-dragon-robe", "palace-lantern-wish", "show-talent-mute",
+  "show-pet-finalist", "family-banquet-lobster", "show-magic-rabbit", "love-three-blind-dates",
+  "palace-dowager-cricket", "solo-best-man-speech", "solo-live-workout", "solo-royal-decree", "solo-parents-evening",
+  "solo-night-guard", "love-wedding-rings", "office-potluck-chili", "show-karaoke-skip", "family-building-blackout",
+  "show-final-envelope", "love-anniversary-gift", "family-ex-seating", "love-key-under-pot",
+  "office-secret-reference", "crime-chalet-ransom", "palace-cold-palace-menu", "show-secret-sponsor",
+  "family-lipstick-collar", "office-boardroom-earring", "show-final-night-texts", "love-ktv-dedication",
+  "family-envelope-old-flame", "office-secret-santa-mugs", "show-couple-account-single", "palace-portrait-mole",
+  "solo-ex-wedding-toast", "solo-dating-show", "love-reunion-letter", "cn-family-chat-photo",
+  "cn-singles-day-parcels", "cn-square-dance-speaker", "ca-cottage-canoe", "ca-hockey-pool", "ca-snow-day-driveway",
+  "sa-diwali-sweets-box", "sa-sangeet-song", "sa-cricket-final-password", "ph-noche-buena-flan", "ph-balikbayan-box",
+  "ph-debut-eighteen-roses", "kr-chuseok-jeon", "kr-hoesik-card", "kr-drama-finale-spoiler", "jp-hanami-bento",
+  "jp-omiyage-box", "jp-otoshidama-envelopes", "ir-nowruz-haft-sin", "ir-yalda-watermelon", "ir-khastegari-tea",
+  "eu-christmas-market-cashbox", "eu-eurovision-scores", "eu-nonna-sauce", "family-paternity-at-the-party",
+  "love-knock-on-the-brides-door", "palace-left-handed-consort", "love-two-boyfriends-one-birthday",
+  "family-two-lost-heiresses", "show-the-top-tipper", "solo-paternity-results", "solo-ceo-surprise-wedding",
+]);
+
+/** This scene has a 新手 script. */
+export const hasScript = (id: string | null | undefined): boolean => !!id && SCRIPTED.has(id);
+
+const t = (zh: string, en: string): T => ({ zh, en });
+
+/**
+ * Everyone innocent gets two things too, in the same box and at the same steps as the culprit's, so
+ * a script that turns over looks the same for everyone: only the words say who the culprit is.
+ */
+export const INNOCENT: T[] = [
+  t("盯住一个你觉得可疑的人，追问他一个细节：「你刚才说的，再说一遍？」", "Pick whoever looks shifty and press them on one detail: “Say that again?”"),
+  t("你也有小秘密：被问到的时候别慌，反问回去：「你怎么这么关心我？」", "You've got a secret too. If anyone gets close, don't panic. Answer with a question: “Why so interested in me?”"),
+];

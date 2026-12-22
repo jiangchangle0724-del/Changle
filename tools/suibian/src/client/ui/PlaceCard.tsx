@@ -1,19 +1,19 @@
-// One restaurant (2026-12-21): its picture first, big, with its place on the list; then its name and
-// stars, a short intro (cuisine, what it mainly serves, price, how far), what matters now as small
-// facts (the wait, minutes on foot and by car, last orders), what speaks for it and why it may be
-// further down, with what can still be ordered. The rest (Google's words, Steve's pick, phone, map,
-// ordering in) is one tap away. Without a photo it wears its cuisine's dish. Further down the list a
-// card starts small, the picture beside the words (`compact`).
+// One restaurant (2026-12-21): its picture first, big, with its place on the list, and 已关门 on it when
+// it is; then its name and stars, a short intro (cuisine, price, how far or its street), what matters
+// now as small facts (when it opens, the wait, minutes on foot and by car, last orders), what speaks for
+// it and why it may be further down, with what can still be ordered. The rest (Google's words, Steve's
+// pick, phone, map, ordering in) is one tap away. Without a photo it wears its cuisine's dish. Further
+// down the list a card starts small, the picture beside the words (`compact`).
 import { Bike, Camera, Car, ChevronDown, ChevronUp, Clock, Flame, Footprints, Heart, MapPin, Phone, Star, TriangleAlert, Hourglass, CalendarCheck } from "lucide-preact";
 import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CUISINES, DISHES, avoidTip, badgesFor, cuisinesOf, type CuisineId, type OccasionId, type Off, type Place, type Reason } from "../../engine";
+import { CUISINES, DISHES, avoidTip, badgesFor, cuisinesOf, streetOf, type CuisineId, type OccasionId, type Off, type Place, type Reason } from "../../engine";
 import type { CardView } from "../../room/protocol";
 import { Dish } from "../art/dishes";
 import { getLang, t, tx, type Key } from "../i18n";
 import { enter, play } from "../motion";
 import { serverNow } from "../store";
-import { clockLabel, timeLabel } from "../when";
+import { clockLabel, opensLabel, timeLabel } from "../when";
 import { Message, allergenWord } from "./common";
 import { Delivery } from "./Delivery";
 
@@ -30,6 +30,9 @@ export function distance(m: number): string {
   return t("distKm", { n: m < 10_000 ? (m / 1000).toFixed(1) : Math.round(m / 1000) });
 }
 
+/** Where it is, in a few words: how far, or in an area its street (with the city when it's outside). */
+export const whereIs = (c: CardView): string => (c.area && (c.place.far ? c.place.address : streetOf(c.place.address))) || distance(c.meters);
+
 /** "人均 $15–25", "人均 $100 起", or Google's "$$" when it gives no numbers. */
 export function price(p: Place): string | undefined {
   if (p.price !== undefined && p.priceTo !== undefined) return t("priceRange", { a: p.price, b: p.priceTo });
@@ -42,18 +45,21 @@ export function price(p: Place): string | undefined {
 export const cuisinesOn = (c: CardView): CuisineId[] => (c.cuisines?.length ? c.cuisines : [c.place.cuisine]);
 
 /**
- * The short intro: its cuisines ("中式烧烤 · 串串、火锅"), how far, the price, what it mainly serves (unless
- * a cuisine already says it). In the order they matter: a folded card has one line for it.
+ * The short intro: its cuisines ("中式烧烤 · 串串、火锅"), the price, how far or which street, what it
+ * mainly serves (unless a cuisine already says it). In the order they matter: a folded card has one line
+ * for it.
  */
-function intro(c: CardView): string[] {
+function intro(c: CardView): { text: string; whole?: boolean }[] {
   const p = c.place;
   const sep = t("listSep");
   const kind = cuisinesOn(c).map((x) => tx(CUISINES[x])).join(sep);
-  const parts = [kind, distance(c.meters)];
-  const pr = price(p);
-  if (pr) parts.push(pr);
+  // No price matters to who set a budget, and is nothing to warn anyone about.
+  const pr = price(p) ?? (c.warnings.some((w) => w.k === "priceUnknown") ? t("warn_priceUnknown") : undefined);
+  // "2.1 公里" and "人均 $15–25" never break across lines; a street may.
+  const where = { text: whereIs(c), whole: !c.area };
+  const parts: { text: string; whole?: boolean }[] = [{ text: kind }, ...(c.area ? [{ text: pr ?? "", whole: true }, where] : [where, { text: pr ?? "", whole: true }])].filter((x) => x.text);
   const dishes = (p.dishes ?? []).flatMap((d) => (DISHES[d] ? [tx(DISHES[d])] : [])).filter((d) => !kind.toLowerCase().includes(d.toLowerCase()));
-  if (dishes.length) parts.push(t("mainly", { what: dishes.join(sep) }));
+  if (dishes.length) parts.push({ text: t("mainly", { what: dishes.join(sep) }) });
   return parts;
 }
 
@@ -136,23 +142,46 @@ export const Stars = ({ p }: { p: Place }) => (
 /** Minutes to last orders from which a card says so in amber. */
 const SOON = 60;
 
-/** What matters now, each with its icon: the wait, how to get there, how long the kitchen is open, booking. */
+/** Closed at the meal's time, or about to: on the picture, where nobody misses it (Steve, 2026-12-21). */
+export function DoorTag({ c }: { c: CardView }) {
+  if (c.door !== "closed" && c.door !== "closing") return null;
+  return <span class={`door ${c.door}`}>{t(c.door === "closing" ? "closingSoon" : c.at === undefined ? "shutNow" : "shutThen")}</span>;
+}
+
+/** What matters now, each with its icon: when it opens, the wait, how to get there, how long the kitchen is open, booking. */
 export function Facts({ c }: { c: CardView }) {
+  if (c.door === "closed" || c.door === "closing") {
+    // Nobody waits at a closed door: when it opens is what there is to know, and how to get there.
+    const time = c.door === "closed" ? c.opensAt : c.closesAt;
+    return (
+      <ul class="facts">
+        {time !== undefined && <li class="soon"><Clock aria-hidden="true" />{c.door === "closed" ? t("opensAt", { when: opensLabel(time, serverNow()) }) : t("closesAt", { time: timeLabel(time) })}</li>}
+        <Trip c={c} />
+      </ul>
+    );
+  }
   // Now: until when the kitchen takes orders. Planned: when it closes then.
   const last = c.at === undefined && c.lastOrderAt !== undefined ? Math.round((c.lastOrderAt - serverNow()) / 60_000) : undefined;
   const until = c.at !== undefined ? c.closesAt : undefined;
-  const walk = <li key="walk"><Footprints aria-hidden="true" /><span class="sr">{t("rangeWalk")}</span>{c.walkMin > 60 ? t("overHour") : t("minutesN", { n: c.walkMin })}</li>;
-  const drive = <li key="drive"><Car aria-hidden="true" /><span class="sr">{t("rangeDrive")}</span>{t("minutesN", { n: c.driveMin })}</li>;
   return (
     <ul class="facts">
       <li class={`wait-${c.wait.level}`}><Hourglass aria-hidden="true" />{t(`waitShort${c.wait.level}` as Key)}</li>
-      {c.drive ? [drive, walk] : [walk, drive]}
+      <Trip c={c} />
+      {c.door === "unknown" && <li class="soon"><Clock aria-hidden="true" />{t("hoursNone")}</li>}
       {last !== undefined && <li class={last <= SOON ? "soon" : undefined}><Clock aria-hidden="true" />{last > 180 ? t("closesLate") : t("lastOrderBy", { time: clockLabel(c.lastOrderAt!) })}</li>}
       {until !== undefined && <li><Clock aria-hidden="true" />{t("openUntil", { time: timeLabel(until) })}</li>}
       {/* Booking matters for a meal planned ahead; for one right now it's in the details. */}
       {c.place.reservable && c.at !== undefined && <li><CalendarCheck aria-hidden="true" />{t("reservable")}</li>}
     </ul>
   );
+}
+
+/** Minutes on foot and by car, the table's own way first. In an area they'd be from its middle, where nobody is. */
+function Trip({ c }: { c: CardView }) {
+  if (c.area) return null;
+  const walk = <li key="walk"><Footprints aria-hidden="true" /><span class="sr">{t("rangeWalk")}</span>{c.walkMin > 60 ? t("overHour") : t("minutesN", { n: c.walkMin })}</li>;
+  const drive = <li key="drive"><Car aria-hidden="true" /><span class="sr">{t("rangeDrive")}</span>{t("minutesN", { n: c.driveMin })}</li>;
+  return <>{c.drive ? [drive, walk] : [walk, drive]}</>;
 }
 
 /** What speaks for it, in a line. */
@@ -166,12 +195,12 @@ export function Reasons({ c, occasion, children }: { c: CardView; occasion?: Occ
   );
 }
 
-/** Cautions, and why it's further down. */
-export function Cautions({ c, occasion }: { c: CardView; occasion?: OccasionId }) {
+/** Cautions, and why it's further down. `full`: opened, or where the table eats. */
+export function Cautions({ c, occasion, full }: { c: CardView; occasion?: OccasionId; full?: boolean }) {
   return (
     <>
-      {c.open === undefined && <Message class="small">{t(c.at !== undefined ? "hoursUnknownThen" : "hoursUnknown")}</Message>}
-      {c.warnings.filter((w) => w.k !== "allergy" && w.k !== "custom").map((w, i) => <Message key={i} class="small">{t(`warn_${w.k}` as Key)}</Message>)}
+      {full && c.door === "unknown" && <Message class="small">{t(c.at !== undefined ? "hoursUnknownThen" : "hoursUnknown")}</Message>}
+      {c.warnings.filter((w) => w.k === "unknownCuisine").map((w, i) => <Message key={i} class="small">{t(`warn_${w.k}` as Key)}</Message>)}
       {notes(c, occasion).map((l, i) => (
         <p key={i} class={`note small${l.severe ? " severe" : ""}`}><TriangleAlert aria-hidden="true" /><span>{l.text}</span></p>
       ))}
@@ -186,12 +215,12 @@ export function Details({ c, links = true }: { c: CardView; links?: boolean }) {
   const total = o ? o.up + o.mid + o.down : 0;
   return (
     <>
-      <p class="wait">
+      {c.door !== "closed" && <p class="wait">
         {t(waitKey(c.wait.level))}
         {c.wait.ours !== undefined && <small> {t("waitOurs", { n: c.wait.ours })}</small>}
         {c.wait.reasons.length > 0 && <small class="muted"> · {c.wait.reasons.map((r) => t(`waitWhy_${r}` as Key)).join(t("listSep"))}</small>}
         {p.reservable && c.at === undefined && !c.wait.reasons.includes("reservable") && <small class="muted"> · {t("reservable")}</small>}
-      </p>
+      </p>}
       {p.about && <p class="about">{p.about}</p>}
       {p.summary && (
         <div class="summary">
@@ -280,10 +309,11 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
   }, [heat, matched, vetoed, open]);
   const p = c.place;
   return (
-    <article ref={article} class={`place${small ? " compact" : ""}${open || win ? " opened" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}`} data-id={p.id} data-place={p.id} data-rank={c.rank} data-meters={c.meters}>
+    <article ref={article} class={`place${small ? " compact" : ""}${open || win ? " opened" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}${c.door === "closed" ? " shut" : ""}`} data-id={p.id} data-place={p.id} data-rank={c.rank} data-meters={c.meters}>
       <Cover c={c} eager={c.rank <= 2 || win || always}>
         {ranked && <Rank n={c.rank} />}
         <Heat matched={matched} heat={heat} tagRef={heatEl} />
+        <DoorTag c={c} />
         {/* This phone's own veto, stamped on (Steve, 2026-12-02); nobody else's phone shows it. */}
         {vetoed && <span class="veto-stamp" ref={stampEl} aria-hidden="true">{t("veto")}</span>}
       </Cover>
@@ -292,11 +322,11 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
           <h3>{p.name}</h3>
           <Stars p={p} />
         </div>
-        <p class="intro">{intro(c).map((part, i) => <Fragment key={i}>{i > 0 && " · "}<span>{part}</span></Fragment>)}</p>
+        <p class="intro">{intro(c).map((x, i) => <Fragment key={i}>{i > 0 && " · "}<span class={x.whole ? "whole" : undefined}>{x.text}</span></Fragment>)}</p>
         <Badges c={c} occasion={occasion} />
         <Facts c={c} />
         <Reasons c={c} occasion={occasion} />
-        <Cautions c={c} occasion={occasion} />
+        <Cautions c={c} occasion={occasion} full={open || win} />
         {open && <div class="details" ref={detailsEl}><Details c={c} /></div>}
       </div>
       <div class="foot">

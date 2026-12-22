@@ -1,8 +1,8 @@
 // Every word a person reads, in Chinese and in English. The language is the one this phone last
 // chose here; else Chinese inside WeChat, whatever language the phone is in (Steve, 2026-11-14:
 // group buys are passed around in WeChat groups); else the phone's own. The switch at the top
-// right changes it at any time. What a merchant wrote (names, notes, how to pay) shows as they
-// wrote it.
+// right changes it at any time. What a merchant wrote (names, notes, how to pay) comes with its
+// translation where it's in the other language (`said`, below; T82), a tap from how they wrote it.
 //
 // These are the words a buyer's pages use (the merchant's pages use some too); the ones only the
 // merchant's pages use come with those pages (src/client/i18n-my.ts), so a buyer never downloads
@@ -18,6 +18,7 @@ import type { MY_STRINGS } from "./i18n-my";
 import type { SELL_STRINGS } from "./i18n-sell";
 import type { BOOK_STRINGS } from "./i18n-book";
 import { lookingAt } from "./look";
+import { inLang, langOf, LISTED } from "../engine/words";
 
 export type Lang = "zh" | "en";
 
@@ -40,6 +41,7 @@ const STRINGS = {
   privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单会另行保留你填写的内容，方便店家交货。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders separately keep what you enter so the shop can deliver." },
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
   privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
+  privacyWords: { zh: "店铺资料、商品，还有公开的评价和问答，会交给 Claude 翻译，让用另一种语言的人也看得懂。交出去的只有这些文字，不含你的姓名、电话、地址和订单。", en: "We send what shops write, and public reviews and questions, to Claude to translate, so people can read them in the other language. Only those words go. Your name, number, address and order never do." },
   privacyKeep: { zh: "其他统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep other analytics on our own server for 180 days. We never share these records with others or sell any information." },
   privacyStop: { zh: "要停止统计，请在浏览器的隐私设置里开启 Global Privacy Control（全球隐私控制）或「请勿跟踪」。如有疑问，请联系：", en: "To stop counting, turn on Global Privacy Control or Do Not Track in your browser's privacy settings. Contact us at" },
   brand: { zh: "温村好物", en: "Van Finds" },
@@ -228,6 +230,12 @@ const STRINGS = {
   caseAbout: { zh: "商家按整箱进这样东西，一箱 {size}。大家的订单一起凑满一箱；截单时最后一箱没凑满的话，商家会跟你联系。", en: "The merchant gets this by the case, {size} a case. Everyone's orders fill it together; if the last case isn't full when orders close, the merchant will be in touch." },
   leastLine: { zh: "{n} 起", en: "from {n}" },
   allergens: { zh: "含：{a}", en: "Contains: {a}" },
+  // 商家的话 (T82): what a merchant wrote, shown in the reader's language
+  saySaid: { zh: "已从英文翻译", en: "Translated from Chinese" },
+  sayOriginal: { zh: "看原文", en: "See original" },
+  sayWritten: { zh: "店家写的原文", en: "As the shop wrote it" },
+  sayAgain: { zh: "看翻译", en: "Translate" },
+  sayOwn: { zh: "店家原文：", en: "In the shop's words:" },
   addUnit: { zh: "加一{unit}", en: "Add one {unit}" },
   add: { zh: "加一份 {name}", en: "Add one {name}" },
   less: { zh: "减少 {name}", en: "Less {name}" },
@@ -839,7 +847,7 @@ const STRINGS = {
 } as const;
 
 export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS;
-export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyPhotos", "privacyPromo"];
+export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyWords", "privacyPhotos", "privacyPromo"];
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts). */
@@ -865,6 +873,7 @@ const listeners = new Set<() => void>();
 export const getLang = (): Lang => lang;
 export function setLang(next: Lang): void {
   lang = next;
+  written = false;
   try {
     localStorage.setItem("tuan.lang", next);
   } catch {
@@ -878,12 +887,54 @@ export const onLang = (listener: () => void): (() => void) => {
   return () => void listeners.delete(listener);
 };
 
+// ---------- 商家的话，两种语言 (T82, src/engine/words.ts) ----------
+
+const saying = new Map<string, string>();
+/** Names said before are kept on this phone: the shops and goods it remembers read right before any answer comes. */
+const SAYING_KEPT = 300;
+try {
+  const kept: unknown = JSON.parse(localStorage.getItem("tuan.saying") ?? "[]");
+  if (Array.isArray(kept)) for (const [src, is] of kept as unknown[][]) if (typeof src === "string" && typeof is === "string") saying.set(src, is);
+} catch {
+  // (none kept, or not readable: they come with the next answer)
+}
+/** The merchant's own words are shown (看原文), until the page is left or the language changed. */
+let written = false;
+export const asWritten = (): boolean => written;
+export function showWritten(on: boolean): void {
+  written = on;
+  for (const listener of listeners) listener();
+}
+
+/** What an answer brought: the merchant's texts in it, in the other language. */
+export function learn(more: Record<string, string> | undefined): void {
+  if (!more) return;
+  for (const [src, is] of Object.entries(more)) {
+    saying.delete(src);
+    saying.set(src, is);
+  }
+  try {
+    const names = [...saying].filter(([src]) => src.length <= 60 && langOf(src) !== lang).slice(-SAYING_KEPT);
+    if (names.length) localStorage.setItem("tuan.saying", JSON.stringify(names));
+  } catch {
+    // (a phone that keeps nothing: this visit's alone)
+  }
+}
+/** What a merchant wrote, in the reader's language: its translation, or as it is where it has none (or needs none). */
+export const said = (text: string): string => (!saying.size || written ? text : inLang(text, lang, saying));
+/** A list the server made of a merchant's names ("水饺、扣肉…"), each as it's read here. */
+export const listSaid = (text: string): string => text.replace(/…$/, "").split(LISTED).map(said).join(t("homeAnd")) + (text.endsWith("…") ? "…" : "");
+/** Whether any of these texts is one the reader sees translated (or would, but for 看原文). */
+export const translated = (...texts: (string | null | undefined)[]): boolean => texts.some((text) => !!text && inLang(text, lang, saying) !== text);
+
 /** A line in the reader's language, with {placeholders} filled in. In English, "(s)" follows {n}: 1 item, 2 items. */
 export function t(key: Key, vars: Record<string, string | number> = {}): string {
   // (示例店的商家后台: there, what didn't go is a change it doesn't make, src/client/look.ts)
   if (key === "failed" && lookingAt()) key = "lookOnly";
   // (a merchant's word on a buyer's page would show as its key: tests/design.test.mjs makes sure none is asked for there)
-  return (lines[key]?.[lang] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? "")).replace(/\(s\)/g, vars.n === 1 ? "" : "s");
+  // (a name in a line is said in the line's language: 看大图：Pork dumplings)
+  const word = (value: string | number | undefined) => (typeof value === "string" ? said(value) : String(value ?? ""));
+  return (lines[key]?.[lang] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => word(vars[name])).replace(/\(s\)/g, vars.n === 1 ? "" : "s");
 }
 
 /** Pickup progress is separate from payment, including on the orders list. */

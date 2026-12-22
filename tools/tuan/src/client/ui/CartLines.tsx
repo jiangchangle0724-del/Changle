@@ -6,7 +6,7 @@ import { type Multi, multiCents, multiNeed } from "../../engine/multi";
 import { fullName } from "../../engine/types";
 import { most, photoUrl } from "../api";
 import { t } from "../i18n";
-import { MealNote, money, priceText, qtyText, Stepper } from "./common";
+import { initial, MealNote, money, priceText, qtyText, Stepper } from "./common";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
 
@@ -34,7 +34,7 @@ export function CartLines({ lines, held = () => 0, onQty }: { lines: readonly { 
               <img class="cart-pic" src={photoUrl(item.photo, true)} alt="" width={64} height={64} decoding="async" />
             ) : (
               <span class="cart-pic cart-pic-none" aria-hidden="true">
-                {Array.from(item.name.trim())[0]}
+                {initial(item.name)}
               </span>
             )}
             <div class="cart-what">

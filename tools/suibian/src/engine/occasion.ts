@@ -6,6 +6,7 @@
 // that plainly isn't for the occasion (a bagel shop for a business dinner, a bar for the kids, a
 // place that doesn't do dinner at dinner time) goes after the ones that are, with a line on its card
 // saying why. Nothing is taken off the list. The searches use the same idea (search.ts).
+import { vancouverClock } from "./clock";
 import type { Badge, CuisineId, Place, PlaceKind, Text } from "./types";
 
 export type OccasionId = "casual" | "friends" | "date" | "colleagues" | "family" | "birthday" | "business" | "solo" | "latenight";
@@ -260,8 +261,4 @@ export function occasionFit(p: Place, o: OccasionId | undefined, when: { at: num
 }
 
 /** Minutes after midnight in Vancouver. */
-function minutesOfDay(ms: number): number {
-  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Vancouver", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date(ms));
-  const get = (k: string) => Number(p.find((x) => x.type === k)?.value ?? 0);
-  return get("hour") * 60 + get("minute");
-}
+const minutesOfDay = (ms: number): number => vancouverClock(ms).minutes;

@@ -12,6 +12,8 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 10_000 },
   workers: 1,
+  // GitHub's computers sometimes can't start a browser in time: that test once more, and the report says so.
+  retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: "http://127.0.0.1:8788", ...iphone, locale: "zh-CN", trace: "retain-on-failure" },
   projects: [
