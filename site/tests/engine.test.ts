@@ -2438,6 +2438,8 @@ ucTest("prompts on one phone: the table, what a card comes to, undo, and what's 
   ok(fit(t1, house) === t1, "nothing that matters changed: nothing moves");
   const other = swap(t1, "likely", house);
   ok(other.mode === "likely" && other.up.kind === "cover" && other.piles.never.length === t1.piles.never.length + 1 && other.next.key > other.up.key && other.up.key > t1.next.key, "the other game starts from its cover");
+  const anew = swap(last, "likely", five);
+  ok(!anew.out.length && !Object.keys(anew.lost).length && anew.up.kind === "cover" && turn(anew, five).up.kind === "card", "the other game after someone ran out of fingers: a new one, with everyone's back up");
 
   // the table's own cards take turns with the deck's; the AI's come first
   const own = ["x", "y"].map((zh) => ({ zh, en: zh, cat: "life" as const }));
@@ -2853,9 +2855,9 @@ test("superlatives: the host's setup (packs, how many awards), then the first ba
   const t = setup(4);
   t.act("p0", { a: "start", game: "superlatives" });
   let v = t.view<V<"superlatives">>("p1");
-  ok(v.phase === "setup" && v.total === 8 && v.packs.join() === "daily,table,vancouver", "opens on the setup: 8 awards, the everyday packs");
+  ok(v.phase === "setup" && v.total === 5 && v.packs.join() === "daily,table,vancouver", "opens on the setup: 5 awards, the everyday packs");
   t.g("p1", "config", { total: 12, packs: ["spicy"] });
-  ok(t.view<V<"superlatives">>("p1").total === 8, "only the host sets it up");
+  ok(t.view<V<"superlatives">>("p1").total === 5, "only the host sets it up");
   t.g("p0", "config", { total: 12, packs: ["spicy", "nope", "spicy"] });
   v = t.view<V<"superlatives">>("p1");
   ok(v.total === 12 && v.packs.join() === "spicy", "12 awards, the spicy pack (unknown and repeated names dropped)");
@@ -2874,60 +2876,134 @@ test("superlatives: the host's setup (packs, how many awards), then the first ba
   ok(nothing(t.g("p0", "config", { total: 5 })), "no setting up once started");
 }));
 
-test("superlatives: secret votes, award, ceremony", ownDice(() => {
+test("superlatives: the host's family mode: no 18+ pack, no titles about drinking", ownDice(() => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p1", "config", { family: true });
+  ok(!t.view<V<"superlatives">>("p1").family, "only the host's phone says so");
+  t.g("p0", "config", { family: true });
+  let v = t.view<V<"superlatives">>("p1");
+  ok(v.family && v.packs.join() === "family,daily,table", "family mode starts with packs of its own");
+  t.g("p0", "config", { packs: ["spicy"] });
+  ok(t.view<V<"superlatives">>("p1").packs.join() === "family,daily,table", "the 18+ pack isn't offered");
+  t.g("p0", "config", { packs: ["table"], total: 12 });
+  t.g("p0", "start");
+  const drinks = new Set(deckFor(["table"]).filter((i) => !deckFor(["table"], true).includes(i)).map((i) => SUPER_TITLES[i].zh));
+  ok(drinks.size >= 5 && drinks.has("千杯不醉奖"), "the table pack has titles about drinking");
+  let met = 0;
+  for (let i = 0; i < deckFor(["table"], true).length; i++) {
+    v = t.view<V<"superlatives">>("p1");
+    if (drinks.has(v.title.zh)) met++;
+    t.g("p0", "skip");
+  }
+  ok(met === 0, "a whole deck of it goes by without one");
+}));
+
+test("superlatives: secret votes, the envelope, the award, the photograph", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
   const t = setup(4);
+  const see = (pid: string) => t.view<V<"superlatives">>(pid);
   t.act("p0", { a: "start", game: "superlatives" });
   t.g("p0", "start");
-  let v = t.view<V<"superlatives">>("p1");
+  let v = see("p1");
   ok(v.phase === "vote" && v.round === 1, "voting on round 1");
   t.g("p1", "vote", { target: "p1" });
-  ok(t.view<V<"superlatives">>("p1").myVote === null, "no voting for yourself");
+  ok(see("p1").myVote === null, "no voting for yourself");
   t.g("p0", "vote", { target: "p2" });
   t.g("p1", "vote", { target: "p2" });
   t.g("p2", "vote", { target: "p3" });
-  ok(t.view<V<"superlatives">>("p3").counts === null, "counts stay hidden while voting");
+  ok(see("p3").counts === null, "counts stay hidden while voting");
   t.g("p3", "vote", { target: "p2" });
-  v = t.view<V<"superlatives">>("p0");
-  ok(v.phase === "reveal" && v.winners[0] === "p2" && v.counts?.p2 === 3, "everyone voted: p2 wins with 3");
-  ok(v.awards.p2?.length === 1, "p2 holds the award");
+  // everyone voted: the winner is in an envelope, for one of the table to open
+  ok(see("p3").phase === "open" && see("p3").opener === "p0", "everyone voted: p0 has the envelope");
+  ok(see("p0").winners[0] === "p2" && see("p0").counts?.p2 === 3, "the card on p0's phone says p2, with 3 votes");
+  ok(["p1", "p2", "p3", "tv"].every((x) => see(x).counts === null && !see(x).winners.length && !Object.keys(see(x).awards).length), "nobody else's phone, nor the big screen, knows yet");
+  // the presenter's finger: every other screen hears how far the card is out, nothing is stored
+  let o = t.g("p0", "pull", { p: 0.42 });
+  ok(!o.changed && !o.persist && o.events.length === 1 && o.events[0].k === "fx" && o.events[0].fx === "pull" && o.events[0].pid === "p0" && o.events[0].data?.[0] === 42, "the card 42% out: an event, nothing saved");
+  ok(t.g("p0", "pull", { p: 7 }).events.every((e) => e.k === "fx" && e.data?.[0] === 100) && nothing(t.g("p0", "pull", { p: "x" })), "never more than all the way; nonsense says nothing");
+  ok(nothing(t.g("p1", "pull", { p: 0.9 })), "only the presenter pulls");
+  t.g("p1", "open");
+  ok(see("p1").phase === "open", "and only the presenter opens it (or the host, for them)");
+  ok(nothing(t.g("p1", "throw", { kind: 0 })), "nothing flies before there is a winner");
+  t.g("p0", "open");
+  v = see("p1");
+  ok(v.phase === "reveal" && v.winners[0] === "p2" && v.counts?.p2 === 3, "it is out: p2 wins with 3");
+  ok(v.awards.p2?.length === 1 && v.awards.p2[0].n === 3, "p2 holds the award, with its 3 votes");
   ok(v.hits.p0 === 1 && v.hits.p1 === 1 && v.hits.p3 === 1 && !v.hits.p2 && v.streak === 1, "the three who voted p2 each hit once; p2's first award in a row");
-  ok(v.stampAt === clock + 2600, "the view says when the winner's stamp lands");
-  // the host can't move on under the stamp: a quick "next" waits until it has landed
-  t.advance(1000);
+  // the house throws things: events, counted, never faster than a hand
+  o = t.g("p1", "throw", { kind: 3 });
+  ok(!o.changed && !o.persist && o.events.length === 1 && o.events[0].k === "fx" && o.events[0].fx === "throw" && o.events[0].data?.[0] === 3, "p1 throws a tomato: an event, nothing saved");
+  ok(nothing(t.g("p1", "throw", { kind: 0 })), "a second one in the same instant doesn't count");
+  clock += 100;
+  ok(t.g("p1", "throw", { kind: 0 }).events.length === 1, "a moment later it does");
+  ok(nothing(t.g("p2", "throw", { kind: 0 })), "whoever won has their hands full");
+  ok(nothing(t.g("p3", "throw", { kind: 9 })) && nothing(t.g("p3", "throw", { kind: 1.5 })), "only what the house has to throw");
+  // the stamp comes by itself, or the host calls it; until it has landed the host can't move on
+  ok(v.stampAt === clock - 100 + 9000, "the view says when the winner's stamp lands");
   t.g("p0", "next");
-  ok(t.view<V<"superlatives">>("p0").phase === "reveal" && !t.pens().length, "next 1 s into the reveal: still the reveal, no stamp yet");
-  t.advance(2000);
-  ok(t.pens().some((p) => p.who.includes("p2") && p.kind === "sip"), "the winner drinks, 2.6 s in");
-  ok(t.view<V<"superlatives">>("p0").stampAt === 0, "landed: nothing pending in the view");
-  // tie round, then fast-forward to the ceremony
+  ok(see("p0").phase === "reveal" && !t.pens().length, "next before the stamp: still the winner's moment");
+  ok(nothing(t.g("p1", "toast")), "only the host calls the stamp");
+  t.g("p0", "toast");
+  ok(t.pens().some((p) => p.who.includes("p2") && p.kind === "sip"), "the host calls it: the winner drinks");
+  ok(see("p0").stampAt === 0 && nothing(t.g("p0", "toast")), "landed: nothing pending in the view, and it lands once");
+  t.advance(10_000);
+  ok(t.pens().length === 1, "the alarm it was set for doesn't bring a second");
+  // a tie, opened by the clock
   t.g("p0", "next");
-  v = t.view<V<"superlatives">>("p0");
+  v = see("p0");
   ok(v.phase === "vote" && v.round === 2 && v.ballot === 2, "next after the stamp: round 2, ballot 2");
   // a vote for the ballot before (a phone that came back and still showed the last award) is dropped
   t.g("p0", "vote", { target: "p1", ballot: 1 });
-  ok(t.view<V<"superlatives">>("p0").myVote === null, "a vote on an older ballot doesn't count");
+  ok(see("p0").myVote === null, "a vote on an older ballot doesn't count");
   t.g("p0", "vote", { target: "p1", ballot: 2 });
   t.g("p1", "vote", { target: "p0" });
   t.advance(46_000);
-  v = t.view<V<"superlatives">>("p0");
-  ok(v.phase === "reveal" && v.winners.length === 2, "timer reveals a tie with two winners");
+  ok(see("p0").phase === "open" && see("p0").opener === "p1", "time's up: the next seat, p1, has the envelope");
+  t.advance(16_100);
+  v = see("p0");
+  ok(v.phase === "reveal" && v.winners.length === 2, "a presenter who doesn't pull: it comes out by itself, a tie with two winners");
   ok(v.streak === 0 && v.hits.p0 === 2 && v.hits.p1 === 2, "a tie: no streak; both voters hit (each voted a winner)");
   const s = t.eng.d.game!.s as { round: number; total: number };
   s.round = s.total;
-  t.advance(2700);
+  t.advance(9100);
+  ok(t.pens().length === 2 && t.pens()[1].who.length === 2, "left alone, the stamp lands 9 s in");
+  ok(!Object.keys(see("p0").nods).length && !Object.keys(see("p0").threw).length, "nobody hears how the votes add up before the end");
   t.g("p0", "next");
-  ok(t.view<V<"superlatives">>("p0").phase === "ceremony", "after the last round: the ceremony");
-  const before = t.pens().length;
+  v = see("p3");
+  ok(v.phase === "ceremony", "after the last round: the photograph");
+  ok(v.nods.p2 === 3 && v.nods.p3 === 1 && v.nods.p1 === 1 && v.threw.p1 === 2 && !v.threw.p2, "with what everyone's title is worked out from: all the votes, all the throwing");
   t.g("p0", "more");
-  ok(t.view<V<"superlatives">>("p0").phase === "ceremony", "more awards 0 s into the ceremony: the toast hasn't landed, still the ceremony");
-  t.advance(3300);
-  ok(t.pens().length === before + 1 && t.pens()[before].kind === "everyone" && t.pens()[before].who.length === 4, "3.2 s in: the whole table's toast");
+  ok(see("p0").phase === "ceremony", "more awards 0 s in: the toast hasn't landed, still the photograph");
+  t.g("p0", "toast");
+  ok(t.pens().length === 3 && t.pens()[2].kind === "everyone" && t.pens()[2].who.length === 4, "the host calls the whole table's toast");
   t.g("p0", "more");
-  ok(t.view<V<"superlatives">>("p0").phase === "vote", "a few more rounds after the ceremony");
+  ok(see("p0").phase === "vote", "a few more rounds after it");
   t.g("p0", "custom", { text: "最会点歌" });
-  v = t.view<V<"superlatives">>("p0");
+  v = see("p0");
   ok(v.custom && v.title.zh === "最会点歌", "the host can write a title");
   ok(v.ballot === 4, "a title the host wrote is a new ballot");
+}));
+
+test("superlatives: the presenter leaves, or their phone is off: someone else has the envelope", ownDice(() => {
+  const t = setup(4);
+  const see = (pid: string) => t.view<V<"superlatives">>(pid);
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "start");
+  const vote = (ids: string[]) => ids.forEach((pid) => t.g(pid, "vote", { target: pid === "p3" ? "p0" : "p3" }));
+  vote(["p0", "p1", "p2", "p3"]);
+  ok(see("p1").opener === "p0", "p0 has the first envelope");
+  t.g("p0", "open");
+  t.g("p0", "toast");
+  t.g("p0", "next");
+  t.eng.setOnline("p1", false);
+  t.eng.flush();
+  vote(["p0", "p1", "p2", "p3"]);
+  ok(see("p0").opener === "p2", "p1's phone is off: the next one to p2");
+  t.act("p2", { a: "leave" });
+  ok(see("p0").phase === "open" && ["p0", "p3"].includes(see("p0").opener ?? ""), "p2 leaves with it: someone still here has it");
+  t.g("p0", "open");
+  ok(see("p0").phase === "reveal", "and the host may open it for whoever has it");
 }));
 
 test("superlatives: the same winner award after award counts a streak; another winner starts over", ownDice(() => {
@@ -2938,8 +3014,9 @@ test("superlatives: the same winner award after award counts a streak; another w
     for (const pid of ["p0", "p1", "p2"]) if (pid !== winner) t.g(pid, "vote", { target: winner });
     const other = ["p0", "p1", "p2"].find((pid) => pid !== winner)!;
     t.g(winner, "vote", { target: other });
+    t.g("p0", "open");
     const v = t.view<V<"superlatives">>("p0");
-    t.advance(2700);
+    t.g("p0", "toast");
     t.g("p0", "next");
     return v;
   };
@@ -3014,7 +3091,7 @@ test("superlatives: paranoia, one person reads the title and names someone, who 
   t.g(other, "peek", { yes: false });
   t.g("p0", "next");
   v = t.view<V<"superlatives">>("p0");
-  ok(v.phase === "ceremony" && Object.values(v.awards).flat().length === 5 && Object.values(v.awards).flat().every((a) => a.zh !== "？？？"), "after five: the ceremony, every title on the shelves, none hidden");
+  ok(v.phase === "ceremony" && Object.values(v.awards).flat().every((a) => !!a.by) && Object.values(v.awards).flat().length === 5 && Object.values(v.awards).flat().every((a) => a.zh !== "？？？"), "after five: the ceremony, every title on the shelves, none hidden");
 }));
 
 test("superlatives: a skipped title is a new ballot; the winner who leaves still won", ownDice(() => {
@@ -3031,11 +3108,12 @@ test("superlatives: a skipped title is a new ballot; the winner who leaves still
   t.g("p0", "vote", { target: "p2" });
   t.g("p1", "vote", { target: "p2" });
   t.g("p2", "vote", { target: "p0" });
+  t.g("p0", "open");
   v = t.view<V<"superlatives">>("p0");
   ok(v.phase === "reveal" && v.winners[0] === "p2", "p2 takes the award");
   // the winner leaves the table during the reveal: the award stays theirs, and nobody else drinks for it
   t.act("p2", { a: "leave" });
-  t.advance(2700);
+  t.advance(9100);
   v = t.view<V<"superlatives">>("p0");
   ok(v.phase === "reveal" && v.winners[0] === "p2" && v.awards.p2?.length === 1, "gone, but still the winner on the reveal and in the awards");
   ok(!t.pens().length, "no stamp for a winner who left");
@@ -9420,18 +9498,28 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   Object.assign(ts, { kind: "dare", prompt: DARES.findIndex((x) => !!x.custom), phase: "card" });
   ok(!drinks(td.view<V<"truth">>("p1").prompt ?? undefined), `the drinking dare has a dry version (${td.view<V<"truth">>("p1").prompt?.zh})`);
 
-  // superlatives: the ceremony
+  // superlatives: paranoia's price for a look, and the whole table's toast at the photograph
+  const wh = setup(3);
+  wh.act("p0", { a: "penalty", text: PEN });
+  wh.act("p0", { a: "start", game: "superlatives" });
+  wh.g("p0", "config", { mode: "whisper" });
+  wh.g("p0", "start");
+  wh.g("p0", "name", { target: "p1" });
+  wh.g("p1", "peek", { yes: true });
+  wh.advance(700);
+  ok(wh.pens().length === 1 && !drinks(wh.pens()[0].note), `paranoia: paying to see it (${wh.pens()[0]?.note?.zh})`);
   const su = setup(4);
   su.act("p0", { a: "penalty", text: PEN });
   su.act("p0", { a: "start", game: "superlatives" });
   su.g("p0", "start");
   for (const [a, b] of [["p0", "p2"], ["p1", "p2"], ["p2", "p3"], ["p3", "p2"]]) su.g(a, "vote", { target: b });
   (su.eng.d.game!.s as { round: number; total: number }).round = (su.eng.d.game!.s as { total: number }).total;
-  su.advance(2700); // (the host moves on once the winner's stamp has landed)
+  su.g("p0", "open");
+  su.g("p0", "toast");
   su.g("p0", "next");
-  su.advance(3500);
+  su.g("p0", "toast");
   last = su.pens().slice(-1)[0];
-  ok(last?.kind === "everyone" && last.note?.zh === "颁奖典礼，全场一起来", `the ceremony (${last?.note?.zh})`);
+  ok(last?.kind === "everyone" && last.note?.zh === "颁奖夜，全场一起来", `the photograph (${last?.note?.zh})`);
 
   // punchline: fewer votes
   const pl = setup(5);
@@ -9611,10 +9699,14 @@ test("just watching: the players are the ring and every list; a watcher is never
   t.g("p1", "vote", { target: "p0" });
   t.g("p3", "vote", { target: "p0" });
   let sv = t.view<V<"superlatives">>("p0");
-  ok(sv.phase === "reveal" && sv.winners.join() === "p0" && !("p2" in (sv.counts ?? {})), "superlatives: revealed once the three players voted");
+  ok(sv.phase === "open" && sv.opener !== "p2", "superlatives: the envelope is ready once the three players voted, and not for the watcher to open");
+  t.g("p0", "open");
+  ok(nothing(t.g("p2", "throw", { kind: 0 })), "the watcher throws nothing");
+  sv = t.view<V<"superlatives">>("p0");
+  ok(sv.phase === "reveal" && sv.winners.join() === "p0" && !("p2" in (sv.counts ?? {})), "superlatives: p0 wins");
   // the host sits down to watch: their buttons still work, their vote doesn't count
   t.act("p0", { a: "watch", on: true });
-  t.advance(2700); // (the host moves on once the winner's stamp has landed)
+  t.advance(9100); // (the host moves on once the winner's stamp has landed)
   t.g("p0", "next");
   sv = t.view<V<"superlatives">>("p1");
   ok(sv.phase === "vote" && sv.round === 2, "a watching host still moves the game on");

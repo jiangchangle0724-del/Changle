@@ -19,13 +19,18 @@
   骰子团子换十五种颜色（`shared/looks.ts` 的 `SEAT_COLORS`，桌上没有两个人同色），头上戴一样东西。一层一张，都在同一个位置画的，叠起来就是一个人：
   `body-0`…`body-14`、`arm-0`…`arm-14`（一只手，竖直向上，网页放到两边再转）、`face-*`（smile blink left right down happy wow dizzy squeeze）、
   `hat-*`（`HATS` 十六样加主人的 `crown`）。360 见方，脚在 86.7% 高的地方。加一顶帽子：`guests.py` 里画，`HATS` 末尾加名字，
-  `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。有季节的（圣诞帽、羊角帽）在 `online/table/season.ts` 的 `inSeason`。
+  `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。最佳称号的台上也戴它们（`party/superlatives/night/Hat.tsx`）。有季节的（圣诞帽、羊角帽）在 `online/table/season.ts` 的 `inSeason`。
   联机桌中间的桌号牌是 `table/sign`。分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `wheel/`：命运转盘每一格的小玩具（320）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
 - `prop/`：游戏台面上的道具（`site/scripts/art/props.py`，网页里 `prop("bottle")`，`site/src/ui/props.ts`）：
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，
   手套 `hand-0`…`hand-5`（伸几根手指）。每张都是正方形，正中就是它转动的那个点。画一样：`python draw.py bottle`。
+- `awards/`：最佳称号「颁奖夜」的舞台（`site/scripts/art/awards.py`，网页里用 `site/src/party/superlatives/art.ts`）：剧场竖的横的两张
+  `stage-tall` `stage-wide`，幕布 `drape`，灯牌 `sign` 和轮流亮的两层灯泡 `sign-0` `sign-1`，信封分四层 `env-back` `env-front`
+  `flap-out` `flap-in` 加火漆 `seal`（卡片夹在中间，真的能拉出来），领奖台 `podium` 和灯圈 `halo-0` `halo-1`，台下扔的 `tomato` `splat`
+  `slipper`；`who/` 里 15 种颜色的团子各三张：举奖杯的身子 `win`、举杯的那只手 `arm`（单独一层，会晃）、坐在台下的背影 `back`。
+  站在台上的团子借十三张牌桌的 `rogue/seat/`。游戏卡上的三张实拍和分享链接时的大图（`public/og/superlatives.png`）是 `superlatives_how.py` 用这些图拼的。
 - `postit/`：额头便利贴自己的（`site/scripts/art/postit.py`，网页里从 `site/src/party/postit/art.ts` 拿）：每本词一个小玩具
   `deck-animals`…（480），六种颜色的便利贴本 `pad-lemon`…（480）和单张 `note-lemon`…（320）；玩家的团子举着手看额头
   `who-0`…`who-14`（十五种座位颜色，480），和贴在它额头上的便利贴 `stuck-lemon`…（同样大小，叠上去就位）。

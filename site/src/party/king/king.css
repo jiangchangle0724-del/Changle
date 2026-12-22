@@ -717,7 +717,7 @@
 .kg-keepit button:active {
   transform: scale(0.94);
 }
-/* (with three called, the third holds their number up right beside it: only the camera then) */
+/* (with three called, or two and the longer English word, the last one holds their number up right beside it: only the camera then) */
 .kg-keepit[data-small] button {
   justify-content: center;
   width: 44px;

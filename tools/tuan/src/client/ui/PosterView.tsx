@@ -13,7 +13,8 @@ export function PosterView({ name, draw, onClose, title = t("posterTitle") }: { 
   );
 }
 
-export function PosterPicture({ name, draw }: { name: string; draw: () => Promise<Blob> }) {
+/** `quiet`: there's a better way to keep it beside it. */
+export function PosterPicture({ name, draw, size: [width, height] = [1080, 1440], quiet = false }: { name: string; draw: () => Promise<Blob>; size?: readonly [number, number]; quiet?: boolean }) {
   useLang();
   const [made, setMade] = useState<{ url: string; file: File } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -44,11 +45,11 @@ export function PosterPicture({ name, draw }: { name: string; draw: () => Promis
   if (!made) return <p class="loading">{t("posterBusy")}</p>;
   return (
     <>
-      <img class="poster-img" src={made.url} alt={name} width={1080} height={1440} />
+      <img class="poster-img" src={made.url} alt={name} width={width} height={height} />
       <p class="hint">{t("posterHold")}</p>
       {!inWeChat() && (
         <div class="row">
-          <a class="btn btn-primary btn-sm" href={made.url} download={made.file.name}>
+          <a class={quiet ? "btn btn-quiet btn-sm" : "btn btn-primary btn-sm"} href={made.url} download={made.file.name}>
             {t("posterSave")}
           </a>
           {sendable && (

@@ -1,4 +1,4 @@
-import { seen } from "../pictures";
+import { came } from "../came";
 import { track } from "../track";
 // A shop's own page (/tuan/s/<shop>), for buyers, dressed as the shop chose (src/engine/look.ts,
 // Steve 2026-11-29: each of 温村好物's shops decorates its own): its cover across the top (or its
@@ -15,7 +15,6 @@ import { Fragment, type JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
-import { lookHref } from "../look";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
@@ -36,12 +35,7 @@ import { BookCard } from "./BookCard";
 import { CustomCard } from "./CustomCard";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
-
-/** A sharp copy behind the large picture, without a second accessible name. */
-export function SmallPicture({ id }: { id: string }) {
-  const src = photoUrl(id, true);
-  return seen(src) ? <img class="picture-small" src={src} alt="" decoding="sync" /> : null;
-}
+import { DemoBanner, SmallPicture } from "./ShopParts";
 
 /** The cover shown by the shop and warmed on the way in. */
 export function shopWindow({ shop: { look }, store, offers }: ShopPage) {
@@ -59,25 +53,6 @@ export function shopWindow({ shop: { look }, store, offers }: ShopPage) {
 
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
-
-/**
- * 示例店 (T72), over the page of the shop, its group buys and each good: what it is, in a line, and the
- * way to its back office (only to look: src/client/look.ts) and to a shop of one's own. One strip above
- * the picture, not a card in front of the shop (T76).
- */
-export function DemoBanner({ slug, books = false }: { slug: string; /** it takes bookings (T80): its back office is its board first */ books?: boolean }) {
-  return (
-    <div class="demo-banner">
-      <p>{t(books ? "demoBannerBook" : "demoBanner")}</p>
-      <a class="demo-link" href={lookHref(slug, books ? `/s/${slug}/bookings` : "")}>
-        {t("demoLook")}
-      </a>
-      <a class="demo-link" href={`${BASE}/sell`}>
-        {t("demoOpenYours")}
-      </a>
-    </div>
-  );
-}
 
 /** Goods a shop's page needs before it offers its own search: fewer are quicker looked through than typed for. */
 const SEARCH_FROM = 12;
@@ -728,3 +703,5 @@ function Buy({ offer }: { offer: Offer }) {
     </li>
   );
 }
+
+came("shop", { ShopView, shopWindow });

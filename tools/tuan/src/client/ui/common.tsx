@@ -10,7 +10,7 @@ import type { Permit } from "../../engine/permits";
 import { BASE } from "../../base";
 import { dollars } from "../../engine/money";
 import type { Announcement } from "../../engine/announce";
-import type { Color } from "../../engine/look";
+import { onlyRepeats, type Color } from "../../engine/look";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
 import { allCarts, copyText } from "../api";
 import { asWritten, getLang, onLang, said, setLang, showWritten, t, translated, unitName, type Key } from "../i18n";
@@ -829,7 +829,7 @@ export function Reach({ look, contact, heading: Heading = "h3" }: Pick<OrderPage
           )}
         </div>
       )}
-      {contact && <Copyable text={contact} label={t("copyContact")} />}
+      {contact && !(buttons && onlyRepeats(contact, look)) && <Copyable text={contact} label={t("copyContact")} />}
     </div>
   );
 }
