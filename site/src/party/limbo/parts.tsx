@@ -1,11 +1,10 @@
-import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { gsap, reduced } from "../../lib/anim";
-import { CATCH_MS, FOLLOW_DEG, LOST_MS, MOVE_LEAD_MS, barAngleAt, classicBar, type LimboMode } from "../../shared/engine/games/limbo";
-import type { LimboBar, LimboKind } from "../../shared/protocol";
+import { CATCH_MS, FOLLOW_DEG, LOST_MS, MOVE_LEAD_MS, barAngleAt, classicBar } from "../../shared/engine/games/limbo";
+import type { LimboBar } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { degreesApart, leanAndSide, leanOf, upOf, useTilt } from "../sensors";
-import { BOW_DEG, FALL_DEG, FALL_MS, STAND_FREE, atBar, atSide, fallLine, followGapAfter, holdAfter, leanFrom, nearFall, pastAfter, standingOf, standingWatch } from "./measure";
+import { BOW_DEG, FALL_MS, STAND_FREE, atBar, atSide, fallLine, followGapAfter, holdAfter, leanFrom, nearFall, pastAfter, standingOf, standingWatch } from "./measure";
 
 /** How long you hold the lean before it counts. */
 export const HOLD_MS = 1200;
@@ -130,63 +129,6 @@ export function LimboScene({ angle, level, side = 0, sway, children }: { angle: 
   );
 }
 
-/**
- * Live lean against the target: an arc from upright (0°) to flat (90°). Past the target counts; with
- * `band` (a moving bar), only within that many degrees of it either way; `over`, when given, says
- * instead (the measuring hooks know, with a little give once you're there). The bar underneath fills
- * with `hold` (0 to 1); `warn` turns it red, for a fill that's bad news. `note` replaces the line under it.
- * `fall` is the bar's fall line (measure.ts): from there on the arc is red, and with `danger` (how
- * near it the lean is, 0 to 1) the line under the gauge says to come back up.
- */
-export function LeanGauge({ lean, target, hold, band, warn, note, over: there, fall, danger = 0 }: { lean: number; target: number; hold: number; band?: number; warn?: boolean; note?: string; over?: boolean; fall?: number | null; danger?: number }) {
-  const r = 110;
-  const cx = 130;
-  const cy = 130;
-  const pt = (deg: number, rr = r) => {
-    const a = (Math.PI / 180) * (180 + deg * 2);
-    return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
-  };
-  const arc = (from: number, to: number) => {
-    const [x1, y1] = pt(from);
-    const [x2, y2] = pt(to);
-    // never more than a half turn, so always the short way round
-    return `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`;
-  };
-  const shown = Math.max(0.5, Math.min(90, lean));
-  const over = there ?? (band === undefined ? lean >= target : Math.abs(lean - target) <= band);
-  // the target's label sits clear of the arc (16 wide), whichever way the fill or the zone runs under it
-  const [tx, ty] = pt(target, r + 22);
-  const [nx, ny] = pt(shown, r - 26);
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const far = danger > 0;
-  const line = typeof fall === "number" ? fall : null;
-  return (
-    // the targets are on the element too, for the browser checks' stand-in player (scripts/party_test.py)
-    <div className={`gauge ${over ? "is-over" : ""} ${far ? "is-far" : ""}`} data-target={target.toFixed(1)} data-band={band} data-fall={line ?? undefined}>
-      <svg viewBox="0 0 260 150" aria-hidden="true">
-        <path d={arc(0, 90)} className="gauge-track" />
-        <path d={band === undefined ? arc(target, line ?? 90) : arc(Math.max(0, target - band), Math.min(90, target + band))} className="gauge-zone" />
-        {line !== null && <path d={arc(line, 90)} className="gauge-danger" />}
-        <path d={arc(0, shown)} className="gauge-fill" />
-        <line x1={cx} y1={cy} x2={nx} y2={ny} className="gauge-needle" />
-        <circle cx={cx} cy={cy} r="7" className="gauge-hub" />
-        <text x={tx} y={ty} className="gauge-target" textAnchor="middle" dominantBaseline="middle">
-          {Math.round(target)}°
-        </text>
-      </svg>
-      <span className="gauge-read tabular">{Math.round(lean)}°</span>
-      <span className={`gauge-hold ${warn ? "is-warn" : ""}`} aria-hidden="true">
-        <i style={{ width: `${Math.round(hold * 100)}%` }} />
-      </span>
-      <span className="gauge-note">{far ? tooFarNote(zh) : note ?? (over ? (zh ? "坚持住" : "Hold it") : zh ? `往后仰到 ${target}°` : `Lean back to ${target}°`)}</span>
-    </div>
-  );
-}
-
-/** Under the gauge, getting near the fall line. */
-const tooFarNote = (zh: boolean) => (zh ? "回来一点，再仰就摔了" : "Come up a bit: any further and you fall");
-
 /** A hold in progress: whether the lean is at the bar (with hysteresis), how full the hold is, the last reading's time, and how long the lean has been past the bar's fall line (ms). */
 type Run = { at: boolean; h: number; t: number; past: number };
 const fresh = (): Run => ({ at: false, h: 0, t: 0, past: 0 });
@@ -237,7 +179,7 @@ export function useStanding(watching: boolean, who: string) {
   return { standing: known.current[who] ?? 0, forget: forget.current };
 }
 
-/** Under the gauge, when standing straight read more than counts: what it read and what it counts as. */
+/** When standing straight read more than counts: what it read and what it counts as. */
 export function StandingNote({ standing }: { standing: number }) {
   const { lang } = useStore();
   if (!(standing > STAND_FREE)) return null;
@@ -465,198 +407,6 @@ export function useFollow(on: boolean, angle: number, bar: LimboBar, startAt: nu
   return { ...st, live: !!tilt };
 }
 
-/** Seconds, to one decimal place when there is one (2, 2.5). */
-const secs = (ms: number) => String(Math.round(ms / 100) / 10);
-
-/** Hold steady: the gauge, and what to do now: lean back, hold still, or start again after a wobble. */
-export function SteadyMeter({ target, holdMs, pose }: { target: number; holdMs: number; pose: ReturnType<typeof usePose> }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const wobbled = pose.wobbleAt > 0 && performance.now() - pose.wobbleAt < 900;
-  const left = secs(Math.max(0, 1 - pose.hold) * holdMs);
-  const note =
-    !pose.over ? (zh ? `往后仰到 ${target}°` : `Lean back to ${target}°`) : wobbled ? (zh ? "晃了，重来" : "You moved, start again") : zh ? `别动，还要 ${left} 秒` : `Hold still, ${left}s to go`;
-  return <LeanGauge lean={pose.lean} target={target} hold={pose.hold} note={note} over={pose.over} fall={pose.fall} danger={pose.danger} />;
-}
-
-/** Tilt through: how far you tilt to the side against what the bar asks (right is positive), on a level; `ok`, when given, says whether that's enough (with a little give once it is). */
-export function SideGauge({ side, want, ok: enough }: { side: number; want: number; ok?: boolean }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const right = want > 0;
-  const ok = enough ?? (right ? side >= want : side <= want);
-  const at = (d: number) => 50 + (Math.max(-45, Math.min(45, d)) / 45) * 50;
-  const Arrow = right ? ArrowRight : ArrowLeft;
-  const now = Math.round(Math.abs(side));
-  return (
-    <div className={`lb-side ${ok ? "is-over" : ""}`} data-want={want}>
-      <span className="lb-side-ask">
-        {!right && <Arrow size={20} aria-hidden="true" />}
-        {zh ? `往${right ? "右" : "左"}歪 ${Math.abs(want)}°` : `Tilt ${right ? "right" : "left"} ${Math.abs(want)}°`}
-        {right && <Arrow size={20} aria-hidden="true" />}
-      </span>
-      <span className="lb-side-track" aria-hidden="true">
-        <i className="lb-side-zone" style={right ? { left: `${at(want)}%`, right: 0 } : { left: 0, right: `${100 - at(want)}%` }} />
-        <i className="lb-side-mid" />
-        <i className="lb-side-dot" style={{ left: `${at(side)}%` }} />
-      </span>
-      <span className="lb-side-read tabular">{now === 0 ? (zh ? "没歪" : "Straight") : zh ? `往${side > 0 ? "右" : "左"} ${now}°` : `${now}° to the ${side > 0 ? "right" : "left"}`}</span>
-    </div>
-  );
-}
-
-/** Tilt through: the lean gauge and the sideways level, and what's still missing. */
-export function TiltMeter({ target, side, pose }: { target: number; side: number; pose: ReturnType<typeof usePose> }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const right = side > 0;
-  const note =
-    !pose.over
-      ? zh ? `往后仰到 ${target}°` : `Lean back to ${target}°`
-      : !pose.sideOver ? (zh ? `再往${right ? "右" : "左"}歪一点` : `Tilt ${right ? "right" : "left"} a bit more`) : zh ? "撑住" : "Hold it";
-  return (
-    <>
-      <LeanGauge lean={pose.lean} target={target} hold={pose.hold} note={note} over={pose.over} fall={pose.fall} danger={pose.danger} />
-      <SideGauge side={pose.side} want={side} ok={pose.sideOver} />
-    </>
-  );
-}
-
-/** Moving bar: the gauge's target moves with the bar, the band around it is "with it", and the bar underneath fills red while you're away from it. */
-export function FollowMeter({ follow }: { follow: ReturnType<typeof useFollow> }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const d = follow.lean - follow.at;
-  const note = Math.abs(d) <= FOLLOW_DEG ? (zh ? "跟住" : "Stay with it") : d < 0 ? (zh ? "再往后仰" : "Lean back more") : zh ? "回来一点" : "Come up a bit";
-  return <LeanGauge lean={follow.lean} target={follow.at} band={FOLLOW_DEG} hold={follow.lost} warn note={note} />;
-}
-
-/** Every way to play Limbo, as the pickers name them; one phone adds a real bar. */
-export type LimboPick = LimboMode | "bar";
-const NAMES: Record<LimboPick, [string, string]> = {
-  classic: ["经典", "Classic"],
-  steady: ["稳住", "Hold steady"],
-  moving: ["跟着动的杆", "Moving bar"],
-  tilt: ["歪着过", "Tilt through"],
-  party: ["派对", "Party"],
-  blind: ["盲仰", "Blind lean"],
-  bar: ["真杆子", "Real bar"],
-};
-export const modeName = (m: LimboPick, zh: boolean) => NAMES[m][zh ? 0 : 1];
-
-/** The mode picker: one chip per way to play. */
-export function ModePicker({ modes, value, off = [], onPick }: { modes: LimboPick[]; value: LimboPick; off?: LimboPick[]; onPick: (m: LimboPick) => void }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  return (
-    <div className="lb-modes" role="group" aria-label={zh ? "玩法" : "Mode"}>
-      {modes.map((m) => (
-        <button key={m} type="button" className="chip" aria-pressed={value === m} disabled={off.includes(m)} onClick={() => onPick(m)}>
-          {modeName(m, zh)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** The variants and party mode, in a line each (under the picker). */
-export function variantLine(m: LimboKind | "party", zh: boolean) {
-  switch (m) {
-    case "steady":
-      return zh ? "仰到横杆的角度以后一动不动撑住，一晃就重来。每杆要撑得更久。" : "Reach the bar's angle, then hold dead still. Any wobble starts the hold again, and each bar is longer.";
-    case "moving":
-      return zh ? "横杆上下浮动，跟着它仰下去又回来。跟丢超过 3 秒就出局。" : "The bar floats up and down: follow it down and back up. Lose it for over three seconds and you're out.";
-    case "tilt":
-      return zh ? "往后仰的同时往左或往右歪到指定角度，每杆方向随机。" : "Lean back and tilt left or right to the angle shown. The side is random each bar.";
-    case "party":
-      return zh ? "每杆随机一种：经典、稳住、跟着动的杆、歪着过。" : "Each bar is one of these at random: classic, hold steady, moving bar or tilt through.";
-    default:
-      return zh ? "往后仰到横杆的角度，坚持一秒多就过。" : "Lean back to the bar's angle and hold it for a second.";
-  }
-}
-
-/** The steps for a variant or party mode, after the first one (how to hold the phone). */
-export function variantSteps(m: Exclude<LimboKind, "classic"> | "party", zh: boolean): string[] {
-  switch (m) {
-    case "steady":
-      return zh ? ["仰到横杆的角度，然后一动不动", "一晃就重来，每杆要撑得更久"] : ["Lean back to the bar's angle, then keep dead still", "Any wobble starts the hold again. Each bar is longer."];
-    case "moving":
-      return zh ? ["横杆上下浮动，跟着它仰下去又回来", "跟丢超过 3 秒就出局"] : ["The bar floats up and down: follow it down and back up", "Lose it for over three seconds and you're out"];
-    case "tilt":
-      return zh ? ["往后仰到横杆的角度，同时往左或往右歪", "每杆方向随机，看清箭头"] : ["Lean back to the bar's angle and tilt left or right too", "The side is random each bar: watch the arrow"];
-    case "party":
-      return zh ? ["每杆随机一种：经典、稳住、跟着动的杆、歪着过", "每杆开始前会告诉你是哪种"] : ["Each bar is one at random: classic, hold steady, moving bar or tilt through", "You see which one before each bar starts"];
-  }
-}
-
-/** A bar's variant in a few words, for the line under the scene ("" for a classic bar, unless in party mode). */
-export function barTag(bar: LimboBar, zh: boolean, party: boolean) {
-  switch (bar.kind) {
-    case "steady":
-      return zh ? `稳住 ${secs(bar.hold)} 秒` : `Hold still ${secs(bar.hold)}s`;
-    case "moving":
-      return modeName("moving", zh);
-    case "tilt":
-      return zh ? `往${bar.side > 0 ? "右" : "左"}歪 ${Math.abs(bar.side)}°` : `Tilt ${bar.side > 0 ? "right" : "left"} ${Math.abs(bar.side)}°`;
-    default:
-      return party ? modeName("classic", zh) : "";
-  }
-}
-
-/** How to hold the phone: upright on the chest, screen out. That is the way the sensor reads a lean, and it means nobody sees the screen: the coach (coach.ts) says what it shows. */
-export const holdLine = (zh: boolean) => (zh ? "手机竖着贴在胸前，屏幕朝外，背面贴着胸口。" : "Phone upright on your chest, screen facing out, its back against you. ");
-
-/** What the coach's sounds mean at this kind of bar. */
-export function heardLine(kind: LimboKind, zh: boolean) {
-  switch (kind) {
-    case "moving":
-      return zh ? "听声音：两个音往下掉就再往后仰，往上走就回来一点（小声是刚要偏，大声是已经偏了），嗒嗒声就是跟住了。" : "Listen: two notes falling, lean back more; rising, come up a bit (quiet means you're drifting, loud means you're off); a tick means you're with it.";
-    case "steady":
-      return zh ? "听声音：两个音往下掉就再往后仰；嗒嗒声是到位了，别动，嗡声升到头就过；低低一响是晃了，重来。" : "Listen: two notes falling, lean back more; a tick means you're there, so hold still while the hum climbs; a low buzz means you moved, start again.";
-    case "tilt":
-      return zh ? "听声音：两个音往下掉就再往后仰，连着三下短响就再往旁边歪一点，嗒嗒声是到位了，撑住。" : "Listen: two notes falling, lean back more; three quick clicks, tilt further; a tick means you're there, hold it.";
-    default:
-      return zh ? "听声音：两个音往下掉就再往后仰，嗒嗒声是到位了，撑住到叮一声。" : "Listen: two notes falling, lean back more; a tick means you're there, hold it till the chime.";
-  }
-}
-
-/** The coach in one line, for the steps before a game (whatever kind of bar comes). */
-export const heardShort = (zh: boolean) => (zh ? "看不见屏幕就听声音：两个音往下掉就再往后仰，往上走就回来一点，嗒嗒声就是到位了" : "Play by ear: two notes falling, lean back more; rising, come up a bit; a tick means you're there");
-
-/** This bar's fall line in a few words ("" for a bar that has none: one near flat, or a moving one). */
-export function fallHow(angle: number, zh: boolean) {
-  const line = fallLine(angle);
-  return line === null ? "" : zh ? `别仰过 ${line}°，会往后摔。` : ` Past ${line}° you fall over backwards.`;
-}
-
-/** The two rules about the body the phone is on, for the rules pages: too far is a fall, and standing straight is where a lean starts from. */
-export function bodyRules(zh: boolean) {
-  return zh
-    ? `别仰过头：仰过横杆 ${FALL_DEG}° 以上还不回来，就算往后摔倒，出局（量角器上红的那一段；跟着动的杆没有这条，横杆低到 ${90 - FALL_DEG}° 以后也没有）。快到的时候手机会喊你回来一点。倒数的时候站直：手机会记下你站直时的读数，超过 ${STAND_FREE}° 的部分不算，胸口本来就斜的人起步不占便宜。`
-    : `Don't overdo it: lean more than ${FALL_DEG}° past the bar and stay there, and you go over backwards and are out (the red end of the gauge; a moving bar has no such line, nor does a bar at ${90 - FALL_DEG}° or deeper). The phone calls you back up as you get near. Stand straight during the count-in: the phone notes what it reads then, and anything over ${STAND_FREE}° doesn't count, so a sloping chest is no head start.`;
-}
-
-/** The same in a line, for the steps before a game. */
-export const fallStep = (zh: boolean) => (zh ? `别仰过头：超过横杆 ${FALL_DEG}° 就往后摔，出局` : `Don't overdo it: ${FALL_DEG}° past the bar and you fall over backwards, out`);
-
-/** How to clear this bar, in a sentence or two; with `heard`, what this phone will say while you do (it measures and coaches). */
-export function barHow(bar: LimboBar, angle: number, zh: boolean, heard = true) {
-  const phone = holdLine(zh);
-  const ear = heard ? (zh ? "" : " ") + heardLine(bar.kind, zh) : "";
-  const dir = bar.side > 0 ? (zh ? "右" : "right") : zh ? "左" : "left";
-  const far = fallHow(angle, zh);
-  switch (bar.kind) {
-    case "steady":
-      return phone + (zh ? `仰到 ${angle}° 以后一动不动撑住 ${secs(bar.hold)} 秒，一晃就重来。` : `Lean back to ${angle}°, then hold dead still for ${secs(bar.hold)} seconds. Any wobble starts it again.`) + far + ear;
-    case "moving":
-      return phone + (zh ? `横杆在 ${angle - bar.swing}° 到 ${angle}° 之间上下浮动，跟着它。跟丢超过 3 秒就出局。` : `The bar floats between ${angle - bar.swing}° and ${angle}°: follow it. Lose it for over three seconds and you're out.`) + ear;
-    case "tilt":
-      return phone + (zh ? `往后仰到 ${angle}°，同时往${dir}歪 ${Math.abs(bar.side)}°。` : `Lean back to ${angle}° and tilt ${dir} ${Math.abs(bar.side)}° at the same time.`) + far + ear;
-    default:
-      return phone + (zh ? `往后仰到 ${angle}°。` : `Lean back to ${angle}°.`) + far + ear;
-  }
-}
-
 /** Blind lean: how long the lean must stay steady before it locks, how steady, and the least lean that counts. */
 export const BLIND_HOLD_MS = 1500;
 const BLIND_STEADY_DEG = 2.5;
@@ -713,27 +463,16 @@ export function useBlindLock(on: boolean, onLock: (deg: number) => void, standin
   return { steady, lockNow };
 }
 
-/** Blind lean: the target, but not your own lean; a bar fills while you hold still. */
-export function BlindMeter({ target, steady, locked }: { target: number; steady: number; locked: boolean }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  return (
-    <div className={`gauge lb-blind ${locked ? "is-over" : ""}`}>
-      <span className="lb-blind-target tabular">{target}°</span>
-      <span className="gauge-note">
-        {locked ? (zh ? "锁定了" : "Locked") : steady > 0 ? (zh ? "别动……" : "Hold still…") : zh ? `往后仰到你觉得的 ${target}°，然后停住` : `Lean back to what feels like ${target}°, then hold still`}
-      </span>
-      <span className="gauge-hold" aria-hidden="true">
-        <i style={{ width: `${Math.round((locked ? 1 : steady) * 100)}%` }} />
-      </span>
-      <span className="hint">{zh ? "看不到自己仰了多少度，全凭感觉" : "You can't see your own angle: it's all feel"}</span>
-    </div>
-  );
-}
-
 /** How a blind lean went: the angle locked and how far it was from the target. */
 export function blindLine(zh: boolean, lock: number | undefined, target: number) {
   if (lock === undefined) return zh ? "没锁定" : "No lock";
   const d = lock - target;
   return zh ? `${lock}°（${d === 0 ? "正好" : d > 0 ? `多 ${d}°` : `少 ${-d}°`}）` : `${lock}° (${d === 0 ? "spot on" : d > 0 ? `${d}° over` : `${-d}° short`})`;
+}
+
+/** How far off a blind lean was, alone. */
+export function blindOff(zh: boolean, lock: number | undefined, target: number) {
+  if (lock === undefined) return zh ? "没停稳" : "never held still";
+  const d = lock - target;
+  return d === 0 ? (zh ? "正好" : "spot on") : zh ? (d > 0 ? `多 ${d}°` : `少 ${-d}°`) : d > 0 ? `${d}° over` : `${-d}° short`;
 }

@@ -1,0 +1,380 @@
+/*
+ * 林波舞's stage (party/limbo/): the whole screen is the picture. From the back: the evening sky and
+ * its mirror image in the water (Backdrop.tsx), one giant word standing on the horizon, the 3D canvas
+ * with everyone in front of it (scene3d/), and over them only what has to be read or pressed.
+ *
+ * The sky's colours come from the hour (party/limbo/hours.ts), as variables on .lbs-back; everything
+ * else is the site's tokens.
+ */
+
+/* (registered as colours and a number, so an evening can glide from one hour to the next) */
+@property --sky-top {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1d1650;
+}
+@property --sky-mid {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7a3488;
+}
+@property --sky-low {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ff8562;
+}
+@property --sky-glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffc074;
+}
+
+/* ---------- the layers ---------- */
+.lbs {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--color-bg);
+  /* (everything in it is measured by the stage, not the window: the page may be turned against the phone) */
+  container-type: size;
+  /* the stage takes a finger only where nothing covers it (Stage.tsx), and never scrolls the page */
+  touch-action: pan-y;
+}
+.lbs-back,
+.lbs-flood {
+  position: absolute;
+  inset: 0;
+}
+.lbs-back {
+  --evening: 1.8s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    --sky-top var(--evening),
+    --sky-mid var(--evening),
+    --sky-low var(--evening),
+    --sky-glow var(--evening);
+}
+/* the sky hangs on the horizon: a screen's height of it above and as much water below, moved as one */
+.lbs-sky {
+  position: absolute;
+  top: -100%;
+  left: 0;
+  right: 0;
+  height: 200%;
+  /* (the water goes on in its last colour, however high the horizon) */
+  box-shadow: 0 50cqh 0 50cqh color-mix(in oklab, var(--sky-top) 82%, var(--night));
+  transform: translate3d(0, 46cqh, 0);
+  will-change: transform;
+}
+.lbs-air {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, var(--sky-low), color-mix(in oklab, var(--sky-low) 55%, var(--sky-mid)) 7%, var(--sky-mid) 24%, var(--sky-top) 58%) top / 100% 50% no-repeat,
+    linear-gradient(to bottom, color-mix(in oklab, var(--sky-low) 82%, var(--sky-top)), color-mix(in oklab, var(--sky-mid) 88%, var(--sky-top)) 9%, color-mix(in oklab, var(--sky-mid) 52%, var(--sky-top)) 27%, color-mix(in oklab, var(--sky-top) 82%, var(--night)) 62%) bottom / 100% 50% no-repeat;
+}
+.lbs-haze {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: 41%;
+  height: 18%;
+  background: radial-gradient(50% 50% at 50% 50%, color-mix(in oklab, var(--sky-glow) 72%, transparent), color-mix(in oklab, var(--sky-glow) 24%, transparent) 46%, transparent 72%);
+}
+.lbs-far {
+  position: absolute;
+  inset: 0;
+}
+.lbs-above,
+.lbs-below {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  height: 50%;
+  overflow: hidden;
+}
+.lbs-above {
+  top: 0;
+}
+.lbs-below {
+  top: 50%;
+}
+.lbs-sun {
+  --r: min(33cqw, 21cqh);
+  position: absolute;
+  left: 50%;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin-left: calc(var(--r) * -1);
+  border-radius: 50%;
+  background: linear-gradient(to bottom, var(--sun-top), var(--sun-low) 82%);
+  transition: transform 1.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.lbs-above .lbs-sun {
+  bottom: calc(var(--r) * -1);
+  transform: translateY(calc(var(--sun) * var(--r) * -1));
+  box-shadow: 0 0 70px 6px color-mix(in oklab, var(--sky-glow) 46%, transparent);
+}
+/* in the water it's the same sun upside down, broken into strokes that thin out toward you */
+.lbs-below .lbs-sun {
+  top: calc(var(--r) * -1);
+  transform: translateY(calc(var(--sun) * var(--r))) scaleY(-1);
+  opacity: 0.72;
+}
+.lbs-below {
+  -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 5px, rgba(0, 0, 0, 0.28) 7px 9px, #000 11px), linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.1) 46%);
+  -webkit-mask-composite: source-in;
+  mask-image: repeating-linear-gradient(to bottom, #000 0 5px, rgba(0, 0, 0, 0.28) 7px 9px, #000 11px), linear-gradient(to bottom, #000, rgba(0, 0, 0, 0.1) 46%);
+  mask-composite: intersect;
+}
+.lbs-moon {
+  position: absolute;
+  left: 71%;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 34%, #fffef6, #e6e4ff 62%, #b9bdf0);
+  box-shadow:
+    0 0 34px 6px rgba(214, 220, 255, 0.42),
+    0 0 110px 30px rgba(160, 176, 255, 0.2);
+  opacity: calc(var(--moon-up) * 6);
+  transition:
+    transform 2.2s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 1.2s;
+}
+.lbs-above .lbs-moon {
+  bottom: -56px;
+  transform: translateY(calc((var(--moon-up) * 20cqh + 20px) * -1));
+}
+.lbs-below .lbs-moon {
+  top: -56px;
+  height: 120px;
+  border-radius: 46%;
+  opacity: calc(var(--moon-up) * 0.6);
+  transform: translateY(calc(var(--moon-up) * 18cqh));
+  filter: blur(3px);
+  box-shadow: none;
+}
+.lbs-stars canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: lbs-twinkle 5s ease-in-out infinite alternate;
+}
+.lbs-stars canvas + canvas {
+  animation-delay: -5s;
+}
+.lbs-stars {
+  position: absolute;
+  inset: 0;
+  transition: opacity 1.8s;
+}
+@keyframes lbs-twinkle {
+  from {
+    opacity: 0.45;
+  }
+}
+/* the last bars: a green light standing over the sea */
+.lbs-aurora {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14%;
+  height: 36%;
+  transition: opacity 1.8s;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%, #000 80%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 45%, #000 80%, transparent);
+}
+.lbs-aurora i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -10%;
+  width: 60%;
+  background: linear-gradient(to top, rgba(75, 227, 143, 0.5), rgba(75, 227, 143, 0.16) 45%, rgba(140, 134, 255, 0.16) 75%, transparent);
+  filter: blur(22px);
+  transform: skewX(-14deg);
+  animation: lbs-drift 9s ease-in-out infinite alternate;
+}
+.lbs-aurora i + i {
+  left: 34%;
+  width: 44%;
+  transform: skewX(9deg);
+  animation-duration: 12s;
+  animation-direction: alternate-reverse;
+}
+.lbs-aurora i + i + i {
+  left: 66%;
+  width: 50%;
+  transform: skewX(-6deg);
+  animation-duration: 15s;
+}
+@keyframes lbs-drift {
+  to {
+    transform: skewX(6deg) translateX(9%);
+  }
+}
+
+/* how near the bar they are: the game's colour coming up over the water from the foot of the screen
+   (--near, 0 to 1), as high as the horizon; and at the bar the whole world turns that colour. Much too
+   far, and it's the colour of a miss */
+.lbs-tide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--gel) 88%, transparent) 16cqh, var(--gel));
+  opacity: 0.9;
+  transform: translate3d(0, 100%, 0);
+  transition: transform 0.14s linear;
+}
+.lbs-flood {
+  transition: opacity 0.16s linear;
+}
+.lbs-flood.is-gel {
+  background: radial-gradient(120% 70% at 50% 44%, color-mix(in oklab, var(--gel) 78%, white), var(--gel) 55%, color-mix(in oklab, var(--gel) 84%, var(--night)));
+}
+.lbs-flood.is-stop {
+  background: radial-gradient(120% 70% at 50% 44%, color-mix(in oklab, var(--stop) 84%, white), var(--stop) 55%, color-mix(in oklab, var(--stop) 78%, var(--night)));
+}
+
+/* ---------- the giant word ---------- */
+.lbs-type {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  transform: translate3d(0, 46cqh, 0);
+  will-change: transform;
+}
+.lbs-giant {
+  /* its measure: as wide as the stage, as tall as the sky it may fill */
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(32cqh, 300px);
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+}
+.lbs-word {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--rise);
+}
+.lbs-letters {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--rise);
+  color: var(--color-text);
+  font-size: var(--px);
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  /* (white on a low sun: a breath of night behind it) */
+  filter: drop-shadow(0 2px 14px color-mix(in oklab, var(--sky-top) 62%, transparent));
+}
+.lbs-word.is-night .lbs-letters,
+.lbs-letters.lbs-under {
+  filter: none;
+}
+/* the ink's own bottom edge stands on the horizon, whatever the font keeps under its letters (--drop:
+   from the line's top to there, measured in Backdrop.tsx) */
+.lbs-ink {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--rise) - var(--drop));
+}
+.lbs-under {
+  transform-origin: bottom;
+  transform: scaleY(-1) scaleY(0.82) translateY(-3px);
+  opacity: 0.3;
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 74%);
+  mask-image: linear-gradient(to top, #000, transparent 74%);
+}
+.lbs-word.is-gel .lbs-letters {
+  color: var(--gel);
+}
+.lbs-word.is-stop .lbs-letters {
+  color: color-mix(in oklab, var(--stop) 86%, var(--moon));
+}
+.lbs-word.is-night .lbs-letters {
+  color: var(--night);
+}
+.lbs-over {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--space-3));
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92cqw;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 58%, transparent);
+  color: var(--color-text);
+  font: 700 var(--text-md) / 1.3 var(--font-text);
+  letter-spacing: 0;
+  text-align: center;
+}
+.lbs-word.is-rise {
+  animation: lbs-rise 0.42s var(--ease-out) both;
+}
+.lbs-word.is-slam {
+  animation: lbs-slam 0.34s var(--ease-out) both;
+}
+@keyframes lbs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+}
+@keyframes lbs-slam {
+  from {
+    opacity: 0;
+    transform: scale(1.34);
+  }
+}
+
+/* ---------- the canvas, over the word ---------- */
+.lbs canvas.lbs-3d {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.lbs.is-up canvas.lbs-3d {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lbs-back,
+  .lbs-sun,
+  .lbs-moon {
+    transition: none;
+  }
+  .lbs-word.is-rise,
+  .lbs-word.is-slam {
+    animation: lbs-fade 0.2s linear both;
+  }
+  .lbs-stars canvas,
+  .lbs-aurora i {
+    animation: none;
+  }
+}
+@keyframes lbs-fade {
+  from {
+    opacity: 0;
+  }
+}

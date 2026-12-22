@@ -1,47 +1,94 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { LIMBO_ANGLES } from "../../../shared/engine/games/limbo";
-import { BAR_R, FACE, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, FALL_LAND_S, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigureState, type Joints, type Parts, type Pass, type Rig, type Wardrobe } from "./figure";
+import type { Hour } from "../hours";
+import { makeBits } from "./bits";
+import { CREW, makeCrew } from "./crew";
+import { makeDirector, type Shot, type View } from "./director";
+import type { Face } from "./faces";
+import { FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigurePose, type FigureState, type Joints, type Parts, type Pass, type Rig } from "./figure";
+import { lookFor, type Look } from "./looks";
+import { PLINTH_H, TOP, photo, round, watching, type Place } from "./places";
+import { HEAD, HEAD_Y } from "./shapes";
+import { BAR_LEN, makeStands, radial } from "./stands";
+import { makeTags } from "./tags";
+import { makeWater } from "./water";
 
 /**
- * The limbo stage in 3D: two stands with a peg for every bar, the striped bar glowing in the game's
- * colour, a pool of light on the floor, and the players under the bar (figure.ts). Built here from
- * geometry, nothing downloaded but three.js itself. The React side (Scene3D.tsx) owns the canvas and
- * the frame loop; it tells this world what the game wants (the bar's angle, who stands where in
- * which pose) and this world animates toward it: the bar drops with a bounce, a miss knocks it, a
- * pass lights it up.
+ * The limbo stage in 3D: a film of still water as far as the horizon, two stands and a bar of light,
+ * and everybody playing. Built here from geometry, nothing downloaded but three.js itself. The React
+ * side (Scene3D.tsx) owns the canvas and the frame loop; it tells this world what the game wants (the
+ * bar's angle, who is where doing what, which shot, what colour the evening is) and this world gets
+ * there: the bar drops with a bounce, people jog to their places, a miss knocks it, a pass goes by in
+ * slow motion and lights it up.
+ *
+ * The canvas is see-through: the sky, the sun and the giant words behind everyone are the page's
+ * (Backdrop.tsx), which is how a word can stand behind a person.
  */
 
-export type Palette = { night: string; dusk: string; dusk2: string; dusk3: string; line: string; haze: string; moon: string };
+/** Someone on the stage. `at`: under the bar, watching, in the group photo, or round (or as) the champion. */
+export type FigureSpec = { id: string; name: string; color: string; seat: number; hair: number; at: "bar" | "crowd" | "photo" | "round" | "top"; sit?: boolean };
 
-export type FigureSpec = { id: string; color: string; name: string };
+/** Which picture the game wants. */
+export type ShotName = "photo" | "ready" | "count" | "lean" | "pass" | "fail" | "fall" | "bar" | "table" | "top";
 
-export type Stats = { calls: number; tris: number; figures: number; bar: number; fps: number; people: { id: string; pose: string; since: number; lean: number; z: number; hipY: number }[] };
+export type Stats = {
+  calls: number;
+  tris: number;
+  figures: number;
+  crowd: number;
+  bar: number;
+  fps: number;
+  shot: string;
+  mirror: boolean;
+  people: { id: string; pose: string; since: number; lean: number; z: number; hipY: number; at: string; face: string }[];
+};
 
 export type World = {
-  resize(w: number, h: number, dpr: number): void;
-  setGel(hex: string): void;
+  resize(w: number, h: number, dpr: number, view: View): void;
+  /** The game's colour and the hour of the evening. */
+  light(gel: string, hour: Hour): void;
+  /** The whole picture turned to one colour (at the bar: the game's; too far: red), `k` of the way. */
+  flood(color: string, k: number): void;
   /** The bar for this angle; it drops (or rises) into place unless `snap`. */
   setBar(angle: number, side: number, snap?: boolean): void;
   /** A moving bar: this frame's angle, straight to it. */
   swayBar(angle: number): void;
-  /** Who stands under the bar, left to right. */
+  /** Who is here, and where. */
   sync(figs: FigureSpec[]): void;
   /** What one of them is doing. A new "fail" knocks the bar (`full`: off its pegs), a new "pass" lights it. */
   pose(id: string, st: FigureState, full?: boolean): void;
+  shot(name: ShotName, cut?: boolean): void;
+  /** Names over heads (the group photo, a table of phones). */
+  names(on: boolean): void;
+  /** A finger turning the picture (degrees), letting it go (degrees a second), and tapping someone (canvas pixels: whose id, or null). */
+  drag(deg: number): void;
+  release(speed: number): void;
+  pick(x: number, y: number): string | null;
+  /** Someone jumps for joy where they are (their look was just changed). */
+  hop(id: string): void;
+  /** Paper and lanterns, for the champion. */
+  celebrate(on: boolean): void;
+  /** Less to draw, for a phone that can't keep up: 0 everything, 1 no mirror image in the water. */
+  plain(level: number): void;
+  /** Where the horizon is now (canvas pixels from the top), and how far round the camera is (degrees). */
+  horizon(): number;
+  yaw(): number;
   /** One frame at `t` seconds. */
   frame(t: number): Stats;
   dispose(): void;
 };
 
 const RAD = Math.PI / 180;
-/** The stands: how tall (figure.ts has how far apart: who stands where depends on it), and the bar between them. */
-const POLE_H = 2.0;
-const BAR_LEN = 2.5;
 /** How far along the bar a body reaches either side of where it goes under (the slant allows for it: `slantFor`). */
 const REACH = 0.45;
-/** Which stand the way back for the next bar goes round: the one away from the camera (it looks from +x). */
+/** Which stand the way back goes round: the one away from the camera (it looks from +x). */
 const BACK_STAND = -1;
+/** How fast someone jogs to a new place (metres a second). */
+const JOG = 2.9;
+/** Going under the bar, alone on it, time runs this fast. */
+const SLOW = 0.42;
+/** In the slow light of a pass and the red one of a fall: the paper's colours. */
+const LAMPS = ["#ffc27a", "#ffa45c", "#ffd79a"];
+const PAPER = ["#ff5fa2", "#ffb82e", "#31b9ff", "#4be38f", "#b072ff", "#ffffff"];
 
 const bounceOut = (u: number) => {
   const n = 7.5625;
@@ -52,442 +99,336 @@ const bounceOut = (u: number) => {
   return n * (u -= 2.625 / d) * u + 0.984375;
 };
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
+const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-/** A soft radial blob on a canvas (the floor's pool, the shadows, the bar's halo). */
-function radial(size: number, stops: [number, string][]) {
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const g = c.getContext("2d")!;
-  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  for (const [at, color] of stops) grad.addColorStop(at, color);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-/** The bar's stripes: dark bands on the gel. */
-function stripes(gel: string, night: string) {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 16;
-  const g = c.getContext("2d")!;
-  g.fillStyle = gel;
-  g.fillRect(0, 0, 512, 16);
-  g.fillStyle = night;
-  g.globalAlpha = 0.42;
-  for (let i = 0; i < 10; i++) g.fillRect(28 + i * 48, 0, 20, 16);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.RepeatWrapping;
-  return t;
-}
-
-/** A name over a head. */
-function nameTag(name: string, color: string) {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 72;
-  const g = c.getContext("2d")!;
-  g.font = "600 36px system-ui, -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  const text = name.length > 8 ? name.slice(0, 7) + "…" : name;
-  const w = Math.min(248, g.measureText(text).width + 40);
-  g.fillStyle = "rgba(14,12,34,0.72)";
-  g.beginPath();
-  if (typeof g.roundRect === "function") g.roundRect(128 - w / 2, 10, w, 52, 26);
-  else g.rect(128 - w / 2, 10, w, 52);
-  g.fill();
-  g.fillStyle = color;
-  g.fillText(text, 128, 37);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
+type Walk = { at: number; time: number; path: (u: number) => { x: number; z: number; yaw: number; stride: number } };
 
 type Figure = {
   spec: FigureSpec;
+  look: Look;
+  row: number; // its colours' row in the crew's table
   rig: Rig;
-  shirt: THREE.MeshStandardMaterial;
-  tag: THREE.Sprite | null;
   state: FigureState;
-  since: number; // when the pose began (seconds, frame time)
+  since: number; // when the pose began (seconds, the stage's own time)
   phase: number;
   cur: Joints;
-  slot: number; // x along the bar
-  depth: number; // z: a second row when it's crowded
+  home: Place;
+  /** how high what they stand on is (the champion's plinth) */
+  lift: number;
   leaving: boolean;
   /** its way under the bar, planned as it sets off (figure.ts `planPass`) */
   pass: Pass | null;
-  /** jogging back round the stand for the next bar: since when, from where */
-  back: { at: number; x: number; z: number } | null;
+  /** jogging to a new place */
+  walk: Walk | null;
+  step: number; // how many footfalls of the walk have rung in the water
   /** gone over backwards and hit the floor (the thud has been felt) */
-  landed?: boolean;
-  /** which way it faces now (FACE, but for the jog back) */
+  landed: boolean;
+  /** which way it faces now */
   yaw: number;
+  /** the hair at the back: its swing (radians from the head) and how fast that changes */
+  swing: number;
+  swingV: number;
+  /** when the next blink is, and a hop asked for (its start) */
+  blink: number;
+  hop: number;
+  x: number;
+  z: number;
 };
 
-type Spark = { life: number; max: number; v: THREE.Vector3; p: THREE.Vector3; color: THREE.Color; size: number };
-
-export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; palette: Palette; reduced: boolean }): World {
-  const { palette, reduced } = opts;
-  let gel = opts.gel;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
+export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour: Hour; reduced: boolean }): World {
+  const { reduced } = opts;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  // (keeps the toys' colours as bright as they're painted)
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
+  renderer.setClearColor(0x000000, 0);
+  renderer.info.autoReset = false;
   const scene = new THREE.Scene();
-  // soft reflections from a room made here (nothing downloaded)
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
-  scene.environment = env;
-  scene.environmentIntensity = 0.42;
+  const director = makeDirector(reduced);
+  const { camera } = director;
 
-  // ---- light: a warm key from the front, the room's gel from behind, a hemisphere of night
-  const hemi = new THREE.HemisphereLight(0xd8d4ff, 0x14112a, 0.85);
-  scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff1dc, 2.1);
-  key.position.set(2.6, 4.2, 3.8);
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(gel, 1.9);
-  rim.position.set(-2.4, 2.6, -3.2);
-  scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xb8c4ff, 0.5);
-  fill.position.set(-3, 1.5, 3);
-  scene.add(fill);
+  // ---- light: soft from the front, wherever the camera is; the sky from above and off the water; the evening from behind
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.55);
+  const key = new THREE.DirectionalLight(0xffffff, 2.05);
+  const back = new THREE.DirectionalLight(0xffffff, 1.5);
+  scene.add(hemi, key, key.target, back, back.target);
 
-  // ---- the floor: a pool of the gel's light fading into the night, and a faint ring
-  const poolTex = radial(256, [
-    [0, "rgba(255,255,255,0.2)"],
-    [0.45, "rgba(255,255,255,0.07)"],
-    [1, "rgba(255,255,255,0)"],
+  const water = makeWater();
+  scene.add(water.mesh);
+  const stands = makeStands();
+  scene.add(stands.group);
+  const bits = makeBits();
+  scene.add(bits.group);
+  const parts: Parts = makeParts();
+  const crew = makeCrew(parts);
+  scene.add(crew.group);
+  const tags = makeTags(CREW);
+  scene.add(tags.mesh);
+
+  // a soft dark patch where each person's feet are, and one under the bar: they stand on the water, not over it
+  const shadeTex = radial(96, [
+    [0, "rgba(10,6,34,0.62)"],
+    [0.45, "rgba(10,6,34,0.26)"],
+    [1, "rgba(10,6,34,0)"],
   ]);
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(2.9, 48), new THREE.MeshBasicMaterial({ map: poolTex, color: gel, transparent: true, depthWrite: false }));
-  pool.rotation.x = -Math.PI / 2;
-  pool.position.y = 0.001;
-  scene.add(pool);
-  const mat = new THREE.Mesh(new THREE.CircleGeometry(1.95, 64), new THREE.MeshStandardMaterial({ color: palette.dusk, roughness: 0.55, metalness: 0.15 }));
-  mat.rotation.x = -Math.PI / 2;
-  mat.position.y = 0.0005;
-  scene.add(mat);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.9, 1.94, 64), new THREE.MeshBasicMaterial({ color: gel, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.002;
-  scene.add(ring);
-  // a glow in the air behind the bar
-  const glowTex = radial(256, [
-    [0, "rgba(255,255,255,0.16)"],
-    [0.5, "rgba(255,255,255,0.045)"],
-    [1, "rgba(255,255,255,0)"],
-  ]);
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.2), new THREE.MeshBasicMaterial({ map: glowTex, color: gel, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glow.position.set(0, 1.2, -1.6);
-  scene.add(glow);
+  const shadeGeo = new THREE.PlaneGeometry(1, 1);
+  shadeGeo.rotateX(-Math.PI / 2);
+  const shadeMat = new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false });
+  const shades = new THREE.InstancedMesh(shadeGeo, shadeMat, CREW + 1);
+  shades.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  shades.frustumCulled = false;
+  shades.renderOrder = -4;
+  scene.add(shades);
 
-  // ---- the stands: a base, a post, a cap, and a peg for every bar (the bar rests on this level's)
-  const steel = new THREE.MeshStandardMaterial({ color: palette.dusk3, roughness: 0.35, metalness: 0.75 });
-  const steelDark = new THREE.MeshStandardMaterial({ color: palette.dusk2, roughness: 0.5, metalness: 0.6 });
-  const baseGeo = new THREE.CylinderGeometry(0.24, 0.27, 0.045, 28);
-  const postGeo = new THREE.CylinderGeometry(0.034, 0.04, POLE_H, 16);
-  const capGeo = new THREE.SphereGeometry(0.05, 14, 10);
-  const pegGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.11, 8);
-  pegGeo.rotateZ(Math.PI / 2);
-  const pegs = new THREE.InstancedMesh(pegGeo, steel, LIMBO_ANGLES.length * 2);
-  const m4 = new THREE.Matrix4();
-  LIMBO_ANGLES.forEach((a, i) => {
-    const y = barHeight(a);
-    m4.makeTranslation(-POLE_X + 0.06, y - 0.036, 0);
-    pegs.setMatrixAt(i * 2, m4);
-    m4.makeTranslation(POLE_X - 0.06, y - 0.036, 0);
-    pegs.setMatrixAt(i * 2 + 1, m4);
-  });
-  pegs.instanceMatrix.needsUpdate = true;
-  scene.add(pegs);
-  for (const x of [-POLE_X, POLE_X]) {
-    const base = new THREE.Mesh(baseGeo, steelDark);
-    base.position.set(x, 0.0225, 0);
-    scene.add(base);
-    const post = new THREE.Mesh(postGeo, steel);
-    post.position.set(x, POLE_H / 2 + 0.04, 0);
-    scene.add(post);
-    const cap = new THREE.Mesh(capGeo, steel);
-    cap.position.set(x, POLE_H + 0.05, 0);
-    scene.add(cap);
-  }
+  // the champion's plinth, down under the water until it's wanted, and the crown
+  const plinth = new THREE.Group();
+  const block = new THREE.CylinderGeometry(0.46, 0.5, PLINTH_H, 40);
+  block.translate(0, PLINTH_H / 2, 0);
+  const blockMat = new THREE.MeshStandardMaterial({ color: 0x4a4488, roughness: 0.4, metalness: 0.2 });
+  const hoop = new THREE.TorusGeometry(0.472, 0.014, 8, 48);
+  hoop.rotateX(Math.PI / 2);
+  hoop.translate(0, PLINTH_H - 0.02, 0);
+  const hoopMat = new THREE.MeshBasicMaterial();
+  plinth.add(new THREE.Mesh(block, blockMat), new THREE.Mesh(hoop, hoopMat));
+  plinth.position.set(TOP.x, -PLINTH_H - 0.05, TOP.z);
+  plinth.visible = false;
+  scene.add(plinth);
+  const crown = makeCrown();
+  crown.group.visible = false;
+  crown.group.matrixAutoUpdate = false;
+  scene.add(crown.group);
 
-  // ---- the bar, striped, glowing in the gel
-  const barGroup = new THREE.Group();
-  const stripeTex = stripes(gel, palette.night);
-  const barMat = new THREE.MeshStandardMaterial({ map: stripeTex, color: 0xffffff, emissive: new THREE.Color(gel), emissiveMap: stripeTex, emissiveIntensity: 0.55, roughness: 0.45, metalness: 0.1 });
-  const barGeo = new THREE.CylinderGeometry(BAR_R, BAR_R, BAR_LEN, 14, 1);
-  barGeo.rotateZ(Math.PI / 2);
-  const bar = new THREE.Mesh(barGeo, barMat);
-  barGroup.add(bar);
-  const haloTex = radial(128, [
-    [0, "rgba(255,255,255,0.55)"],
-    [0.35, "rgba(255,255,255,0.18)"],
-    [1, "rgba(255,255,255,0)"],
-  ]);
-  const haloMat = new THREE.MeshBasicMaterial({ map: haloTex, color: gel, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 });
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(BAR_LEN + 0.3, 0.42), haloMat);
-  halo.position.z = -0.02;
-  barGroup.add(halo);
-  // the bar's end caps
-  const endGeo = new THREE.SphereGeometry(0.036, 12, 8);
-  for (const x of [-BAR_LEN / 2, BAR_LEN / 2]) {
-    const e = new THREE.Mesh(endGeo, steel);
-    e.position.x = x;
-    barGroup.add(e);
-  }
-  scene.add(barGroup);
+  // ---- colours
+  const gel = new THREE.Color(opts.gel);
+  let gelHex = opts.gel;
+  let hour = opts.hour;
+  // (what the lights are now, gliding to what the hour wants)
+  const lit = { key: new THREE.Color(hour.key), above: new THREE.Color(hour.above), below: new THREE.Color(hour.below), rim: new THREE.Color(hour.rim), glitter: hour.glitter, back: new THREE.Color(hour.low) };
+  const want = { key: lit.key.clone(), above: lit.above.clone(), below: lit.below.clone(), rim: lit.rim.clone(), glitter: hour.glitter, back: lit.back.clone() };
+  const floodColor = new THREE.Color(opts.gel);
+  let floodTo = 0;
+  let floodNow = 0;
+  const c1 = new THREE.Color();
+  const white = new THREE.Color(0xffffff);
+  stands.paint(gel);
+  hoopMat.color.copy(gel);
 
-  // the bar's state: where it should be, where it is, and what it's doing
+  // ---- time: the stage's own, slower while someone goes under the bar
+  let now = 0;
+  let lastReal = -1;
+  let rate = 1;
+
+  // ---- the bar's state: where it should be, where it is, and what it's doing
+  const barGroup = stands.bar;
   let barAngle = 20;
   let barSide = 0;
   let barY = barHeight(barAngle);
   let barFrom = barY;
-  let barAt = -1; // when the drop began (frame time), -1 at rest
+  let barAt = -1; // when the drop began, -1 at rest
   let barSway = false;
   let swayY = barY; // a moving bar, gliding to where its path says
   let knockAt = -1;
   let knockFull = false;
   let fallen = false;
   let litAt = -10;
-  let shakeTrauma = 0;
-  const fall = { y: 0, vy: 0, rz: 0, vrz: 0, x: 0 };
+  const fall = { y: 0, vy: 0, rz: 0, vrz: 0, x: 0, wet: false };
+  /** the bar's height last frame, and whether it is being held up for someone under it */
+  let lastY = -1;
+  let held = false;
   /** The bar back on its pegs (dropped in from above) after it was knocked off. */
   const restore = () => {
     if (!fallen && knockAt < 0) return;
     if (fallen && !reduced) {
       barFrom = barY + 0.6;
-      barAt = lastT < 0 ? 0 : lastT;
+      barAt = now;
     }
     fallen = false;
     knockAt = -1;
   };
 
-  // ---- the players
-  const parts: Parts = makeParts();
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe8b89a, roughness: 0.62, metalness: 0 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x24213f, roughness: 0.7, metalness: 0.05 });
-  const shoe = new THREE.MeshStandardMaterial({ color: 0xf0eefb, roughness: 0.5, metalness: 0.05 });
-  const shadowTex = radial(128, [
-    [0, "rgba(0,0,0,0.9)"],
-    [0.5, "rgba(0,0,0,0.35)"],
-    [1, "rgba(0,0,0,0)"],
-  ]);
-  // the bar's shadow on the floor, under it: from the stands' side the bar and the legs cross
-  // whether a figure is in front of it or behind it, and the floor says which (Steve, 2026-12-04,
-  // three people through, the bar at their knees: 「穿杆子」); tighter and darker the lower it is
-  const barShadow = new THREE.Mesh(new THREE.PlaneGeometry(BAR_LEN + 0.3, 0.3), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.5 }));
-  barShadow.rotation.x = -Math.PI / 2;
-  barShadow.position.set(0, 0.004, 0);
-  scene.add(barShadow);
+  // ---- the people
   const figures: Figure[] = [];
+  const rows = Array.from({ length: CREW }, () => false);
   const figureOf = (id: string) => figures.find((f) => f.spec.id === id);
+  let named = false;
+  let shotName: ShotName = "photo";
+  let cheering = false;
 
-  const addFigure = (spec: FigureSpec, t: number) => {
-    const shirt = new THREE.MeshStandardMaterial({ color: spec.color, roughness: 0.58, metalness: 0.04 });
-    const wardrobe: Wardrobe = { skin, dark, shoe, shirt };
-    const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.45 });
-    const rig = buildFigure(parts, wardrobe, shadowMat);
-    rig.root.rotation.y = FACE;
-    scene.add(rig.root);
+  const homes = () => {
+    const live = figures.filter((f) => !f.leaving);
+    const of = (at: FigureSpec["at"]) => live.filter((f) => f.spec.at === at);
+    const bar = of("bar");
+    const spots = placesFor(bar.length);
+    spots.forEach((p, i) => {
+      const row = spots.filter((other) => other.depth === p.depth);
+      const k = row.indexOf(p);
+      bar[i].state.room = [k ? ((p.slot - row[k - 1].slot) * FWD.z) / 2 : Infinity, k + 1 < row.length ? ((row[k + 1].slot - p.slot) * FWD.z) / 2 : Infinity];
+      go(bar[i], { x: p.slot, z: Z_BEFORE + p.depth, yaw: FACE });
+    });
+    const crowd = of("crowd");
+    watching(crowd.length, crowd.map((f) => !!f.spec.sit)).forEach((p, i) => go(crowd[i], p));
+    const group = of("photo");
+    photo(group.length).forEach((p, i) => go(group[i], p));
+    const near = of("round");
+    round(near.length).forEach((p, i) => go(near[i], p));
+    for (const f of of("top")) go(f, TOP);
+  };
+
+  /** Off to a new place at a jog: straight there, or round the far stand when the bar is in between (never through it). */
+  const go = (f: Figure, to: Place) => {
+    const was = f.home;
+    f.home = to;
+    if (Math.hypot(was.x - to.x, was.z - to.z) < 0.02 && !f.walk) return;
+    f.cur.z = Z_BEFORE;
+    f.cur.x = 0;
+    if (reduced || f.cur.scale < 0.5) {
+      f.walk = null;
+      return;
+    }
+    const from = { x: f.x, z: f.z };
+    const d = Math.hypot(to.x - from.x, to.z - from.z);
+    if (d < 0.05) {
+      f.walk = null;
+      return;
+    }
+    // (they don't all set off on the same foot)
+    const late = f.phase * 0.045;
+    f.step = 0;
+    if (from.z > 0.2 && to.z < -0.2) {
+      const way = roundTheStand(from, to, POLE_X, BACK_STAND);
+      f.walk = { at: now + late, time: way.time, path: (u) => way.at(u) };
+      return;
+    }
+    if (from.z < -0.2 && to.z > 0.2) {
+      const way = roundTheStand(to, from, POLE_X, BACK_STAND);
+      const all = way.at(1).stride;
+      f.walk = {
+        at: now + late,
+        time: way.time,
+        path: (u) => {
+          const p = way.at(1 - u);
+          return { x: p.x, z: p.z, yaw: p.yaw + Math.PI, stride: all - p.stride };
+        },
+      };
+      return;
+    }
+    const yaw = Math.atan2(to.x - from.x, to.z - from.z);
+    f.walk = {
+      at: now + late,
+      time: Math.max(0.35, d / JOG),
+      path: (u) => {
+        const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+        return { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e, yaw, stride: ((d * e) / 1.5) * Math.PI * 2 };
+      },
+    };
+  };
+
+  const add = (spec: FigureSpec) => {
+    const row = rows.indexOf(false);
+    if (row < 0) return;
+    rows[row] = true;
+    const rig = buildFigure(parts);
+    const look = lookFor(spec.color, spec.seat, spec.hair);
+    crew.paint(row, look);
+    tags.write(row, spec.name, spec.color);
     const cur = standing();
     cur.z = Z_BEFORE;
     cur.scale = 0.001;
-    const f: Figure = { spec, rig, shirt, tag: null, state: { pose: "idle", lean: 0, side: 0 }, since: t, phase: Math.random() * Math.PI * 2, cur, slot: 0, depth: 0, leaving: false, pass: null, back: null, yaw: FACE };
-    figures.push(f);
-    return f;
+    const home = { x: 0, z: Z_BEFORE, yaw: 0 };
+    figures.push({ spec, look, row, rig, state: { pose: "idle", lean: 0, side: 0 }, since: now, phase: Math.random() * Math.PI * 2, cur, home, lift: 0, leaving: false, pass: null, walk: null, step: 0, landed: false, yaw: NaN, swing: 0, swingV: 0, blink: 1 + Math.random() * 4, hop: -10, x: 0, z: 0 });
   };
-  const removeFigure = (f: Figure) => {
-    scene.remove(f.rig.root);
-    f.shirt.dispose();
-    (f.rig.shadow.material as THREE.Material).dispose();
-    if (f.tag) {
-      (f.tag.material as THREE.SpriteMaterial).map?.dispose();
-      f.tag.material.dispose();
-    }
+  const remove = (f: Figure) => {
+    rows[f.row] = false;
     figures.splice(figures.indexOf(f), 1);
   };
-  const placeTags = () => {
-    // names over heads when a few play together (a crowd's would pile up; one needs none)
-    const n = figures.filter((f) => !f.leaving).length;
-    const want = n > 1 && n <= 4;
-    for (const f of figures) {
-      if (want && !f.tag) {
-        const tex = nameTag(f.spec.name, f.spec.color);
-        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-        s.center.set(0.5, 0);
-        f.rig.root.add(s);
-        f.tag = s;
-      }
-      if (f.tag) f.tag.scale.set(0.44 * tagScale, 0.124 * tagScale, 1);
-      if (!want && f.tag) {
-        f.rig.root.remove(f.tag);
-        (f.tag.material as THREE.SpriteMaterial).map?.dispose();
-        f.tag.material.dispose();
-        f.tag = null;
-      }
-    }
-  };
-  // names read bigger on a big screen (the TV) than on a phone
-  let tagScale = 1;
-  const reslot = () => {
-    const live = figures.filter((f) => !f.leaving);
-    const places = placesFor(live.length);
-    places.forEach((p, i) => {
-      live[i].slot = p.slot;
-      live[i].depth = p.depth;
-      const row = places.filter((other) => other.depth === p.depth);
-      const at = row.indexOf(p);
-      live[i].state.room = [at ? (p.slot - row[at - 1].slot) * FWD.z / 2 : Infinity, at + 1 < row.length ? (row[at + 1].slot - p.slot) * FWD.z / 2 : Infinity];
-    });
-  };
 
-  // ---- sparks: a burst when the bar is cleared, dust when it isn't
-  const SPARKS = 48;
-  const sparkGeo = new THREE.OctahedronGeometry(0.034, 0);
-  const sparkMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
-  const sparks = new THREE.InstancedMesh(sparkGeo, sparkMat, SPARKS);
-  sparks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  sparks.count = 0;
-  // (its bounds would be worked out once, from no sparks, and never again)
-  sparks.frustumCulled = false;
-  scene.add(sparks);
-  const live: Spark[] = [];
-  const burst = (at: THREE.Vector3, color: string, n: number, up: number, spread: number, size = 1) => {
-    if (reduced) return;
-    for (let i = 0; i < n && live.length < SPARKS; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.random();
-      live.push({ life: 0, max: 0.7 + Math.random() * 0.6, p: at.clone().add(new THREE.Vector3((Math.random() - 0.5) * spread, 0, (Math.random() - 0.5) * spread * 0.4)), v: new THREE.Vector3(Math.cos(a) * r * spread * 1.6, up * (0.5 + Math.random()), Math.sin(a) * r * spread * 1.2), color: new THREE.Color(color), size: size * (0.6 + Math.random() * 0.8) });
-    }
-  };
-  const sparkM = new THREE.Matrix4();
-  const sparkQ = new THREE.Quaternion();
-  const sparkS = new THREE.Vector3();
-  const stepSparks = (dt: number) => {
-    for (let i = live.length - 1; i >= 0; i--) {
-      const s = live[i];
-      s.life += dt;
-      if (s.life >= s.max) {
-        live.splice(i, 1);
-        continue;
-      }
-      s.v.y -= 2.6 * dt;
-      s.v.multiplyScalar(1 - 1.4 * dt);
-      s.p.addScaledVector(s.v, dt);
-      if (s.p.y < 0.01) {
-        s.p.y = 0.01;
-        s.v.y = Math.abs(s.v.y) * 0.3;
-      }
-    }
-    live.forEach((s, i) => {
-      const k = 1 - s.life / s.max;
-      sparkQ.setFromEuler(new THREE.Euler(s.life * 6, s.life * 4, 0));
-      sparkS.setScalar(s.size * (0.4 + 0.6 * k));
-      sparkM.compose(s.p, sparkQ, sparkS);
-      sparks.setMatrixAt(i, sparkM);
-      sparks.setColorAt(i, s.color);
-    });
-    sparks.count = live.length;
-    if (live.length) {
-      sparks.instanceMatrix.needsUpdate = true;
-      if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true;
-    }
-  };
-
-  // ---- the camera: three-quarters from the front, a little above, framing the stands
-  const camera = new THREE.PerspectiveCamera(27, 1, 0.1, 40);
-  // (a little to the left of the middle and behind the bar, and below the middle of a body: everyone
-  // stands behind the bar and comes out in front of it on the left, where the floor is low in the picture)
-  const look = new THREE.Vector3(-0.1, 0.92, -0.1);
-  // (the checks can look from elsewhere: window.__limboCam = { yaw, pitch } in degrees; 90, 0 is straight from the side)
-  const dbg = import.meta.env.DEV ? (window as unknown as { __limboCam?: { yaw: number; pitch: number } }).__limboCam : undefined;
-  const yaw = (dbg?.yaw ?? 48) * RAD;
-  // (a little from above: the floor shows who stands in front of the bar and who behind it)
-  const pitch = (dbg?.pitch ?? 9) * RAD;
-  let camDist = 6;
-  const placeCamera = () => {
-    camera.position.set(Math.sin(yaw) * Math.cos(pitch) * camDist, Math.sin(pitch) * camDist + look.y, Math.cos(yaw) * Math.cos(pitch) * camDist + look.z);
-    camera.lookAt(look);
-  };
-  const resize = (w: number, h: number, dpr: number) => {
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(w, h, false);
-    const ts = w > 600 ? 1.5 : 1;
-    if (ts !== tagScale) {
-      tagScale = ts;
-      placeTags();
-    }
-    camera.aspect = w / h;
-    const tanV = Math.tan((camera.fov * RAD) / 2);
-    const tanH = tanV * camera.aspect;
-    // the stands and a step either side across, the stands' height down
-    camDist = Math.max(1.62 / tanH, 1.13 / tanV) * 1.12;
-    camera.updateProjectionMatrix();
-    placeCamera();
-  };
-
-  // ---- colour: the game's gel, which the room light can change
-  const setGel = (hex: string) => {
-    if (hex === gel) return;
-    gel = hex;
-    rim.color.set(gel);
-    (pool.material as THREE.MeshBasicMaterial).color.set(gel);
-    (ring.material as THREE.MeshBasicMaterial).color.set(gel);
-    (glow.material as THREE.MeshBasicMaterial).color.set(gel);
-    haloMat.color.set(gel);
-    barMat.emissive.set(gel);
-    const tex = stripes(gel, palette.night);
-    barMat.map?.dispose();
-    barMat.map = tex;
-    barMat.emissiveMap = tex;
-    barMat.needsUpdate = true;
-  };
-
+  /** Is this one still on its way under the bar (or about to straighten up from under it)? */
+  const under = (f: Figure) => !f.leaving && f.state.pose === "pass" && f.pass !== null && now - f.since < f.pass.time + 0.2;
   /** How far the bar slants now: half the tilt it asks for, less when that would bring its low end down onto the row (`slantFor`). */
   const slant = (y: number) => {
     if (!barSide) return 0;
     let reach = REACH;
-    for (const f of figures) if (!f.leaving) reach = Math.max(reach, Math.abs(f.slot) + REACH);
+    for (const f of figures) if (!f.leaving && f.spec.at === "bar") reach = Math.max(reach, Math.abs(f.home.x) + REACH);
     return slantFor(barSide, y, reach);
   };
-  /** Is this one still on its way under the bar (or about to straighten up from under it)? */
-  const under = (f: Figure, t: number) => !f.leaving && f.state.pose === "pass" && f.pass !== null && t - f.since < f.pass.time + 0.2;
-  /**
-   * Back behind the bar for the next one: round the far stand at a jog (`BACK_STAND`), not straight
-   * back through the bar (Steve, 2026-12-04: 「穿杆子」). With reduced motion, or from no further out
-   * than the bar, it is simply there.
-   */
-  const goBack = (f: Figure, t: number) => {
-    const at = f.rig.root.position;
-    f.cur.z = Z_BEFORE;
-    f.cur.x = 0;
-    if (reduced || at.z < 0.25) return;
-    // (one after another round the stand, the nearest to it first)
-    const rank = figures.filter((o) => o !== f && o.back && o.back.at >= t).length;
-    f.back = { at: t + rank * 0.09, x: at.x, z: at.z };
+
+  // ---- the camera
+  /** Whoever the picture is about: the one under the bar, or the champion. */
+  const star = () => figures.find((f) => !f.leaving && f.spec.at === (shotName === "top" ? "top" : "bar"));
+  const frameShot = (cut = false) => {
+    const f = star();
+    const x = f ? f.home.x : 0;
+    const z = f ? f.home.z : 0;
+    const k = f && f.state.pose === "lean" ? clamp01(f.state.lean / 90) : 0;
+    const n = figures.filter((g) => !g.leaving).length;
+    const shots: Record<ShotName, Shot> = {
+      photo: { yaw: 9, sky: 0.225, at: [0, 0.98, 0.95], wide: n <= 2 ? 1.12 : n <= 4 ? 1.28 : 1.42, tall: 1.14, drift: 9, ease: 0.7 },
+      ready: { yaw: 32, sky: 0.235, at: [x + 0.14, 0.94, z], wide: 0.98, tall: 1.2, drift: 3, ease: 0.62 },
+      count: { yaw: 34, sky: 0.235, at: [x + 0.1, 0.98, z], wide: 0.88, tall: 1.1, ease: 0.7 },
+      // round to their side a little, and down with them as they go: back is to the right of the picture
+      lean: { yaw: 32, sky: 0.255, at: [x + 0.16 + 0.04 * k, 0.86 - 0.32 * k, z - 0.36 * k], wide: 0.98, tall: 1.12 - 0.14 * k, ease: 0.5 },
+      pass: { yaw: 14, sky: 0.29, at: [x - 0.5, 0.96, 0.85], wide: 0.98, tall: 1.2, ease: 0.85, drift: 4 },
+      fail: { yaw: 34, sky: 0.3, at: [x + 0.14, 0.52, z - 0.12], wide: 1.06, tall: 0.92, ease: 0.6, drift: 3 },
+      fall: { yaw: 40, sky: 0.3, at: [x + 0.2, 0.34, z - 0.3], wide: 1.16, tall: 0.86, ease: 0.55, drift: 3 },
+      bar: { yaw: 26, sky: 0.27, at: [0, 0.94, 0], wide: 1.32, tall: 1.16, ease: 0.7, drift: 4 },
+      table: { yaw: 44, sky: 0.25, at: [-0.05, 0.9, -0.1], wide: 1.5, tall: 1.14, ease: 0.7, drift: 3 },
+      top: { yaw: 3, sky: 0.36, at: [0, 1.24, TOP.z], wide: 1.12, tall: 1.34, drift: 11, ease: 0.8 },
+    };
+    director.call(shots[shotName], cut);
   };
 
-  let lastT = -1;
-  /** the bar's height last frame, and whether it is being held up for someone under it */
-  let lastY = -1;
-  let held = false;
-  let fps = 60;
-  const stats: Stats = { calls: 0, tris: 0, figures: 0, bar: barAngle, fps, people: [] };
   const tmp = new THREE.Vector3();
+  const m4 = new THREE.Matrix4();
+  const stats: Stats = { calls: 0, tris: 0, figures: 0, crowd: 0, bar: barAngle, fps: 60, shot: shotName, mirror: true, people: [] };
+  let fps = 60;
+  let mirrored = true;
+  let ringAt = 0;
+  let size = { w: 1, h: 1, dpr: 1 };
+
+  /** Everyone round the bar reacts: up and clapping, or hands to the head and then laughing. */
+  let mood: { kind: "clap" | "gasp"; at: number } | null = null;
+
+  const faceOf = (f: Figure, since: number): Face => {
+    const { pose, lean } = f.state;
+    const calm: Face = now > f.blink && now < f.blink + 0.13 ? "blink" : "smile";
+    if (now > f.blink + 0.13) f.blink = now + 1.6 + ((f.phase * 7.3 + now) % 1) * 3.4;
+    if (now - f.hop < 0.9) return "joy";
+    switch (pose) {
+      case "demo":
+        return since % 4.4 > 1.2 && since % 4.4 < 3.2 ? "focus" : calm;
+      case "lean":
+        return f.state.lean > barAngle + 14 && barAngle < 70 ? "oops" : lean > 34 ? "strain" : lean > 5 ? "focus" : "smile";
+      case "pass":
+        return f.pass && since < f.pass.time ? (f.pass.lean > 34 ? "strain" : "focus") : "joy";
+      case "fail":
+        return since < 0.7 ? "oops" : "sad";
+      case "fall":
+        return since < FALL_LAND_S ? "oops" : "dizzy";
+      case "clap":
+      case "champ":
+        return "joy";
+      case "gasp":
+        return "oops";
+      case "sit":
+        return f.spec.sit && since < 2.5 ? "sad" : calm;
+      default:
+        return pose === "wave" ? "joy" : calm;
+    }
+  };
 
   const frame = (t: number) => {
-    const dt = lastT < 0 ? 1 / 60 : Math.min(0.1, Math.max(0.001, t - lastT));
-    lastT = t;
-    fps += (1 / dt - fps) * 0.05;
+    const real = lastReal < 0 ? 1 / 60 : Math.min(0.1, Math.max(0.001, t - lastReal));
+    lastReal = t;
+    fps += (1 / real - fps) * 0.05;
+    // someone alone on the bar goes under it in slow motion, and the world picks up again as they come out
+    const alone = figures.filter((f) => !f.leaving && f.spec.at === "bar");
+    const slow = !reduced && alone.length === 1 && alone[0].pass && alone[0].state.pose === "pass" && now - alone[0].since < alone[0].pass.time * 0.9;
+    rate += ((slow ? SLOW : 1) - rate) * Math.min(1, real * (slow ? 9 : 5));
+    const dt = real * rate;
+    now += dt;
 
-    // the bar
+    // ---- the bar
     let y = barY;
     let rz = 0;
     let x = 0;
@@ -496,19 +437,19 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       swayY += (barY - swayY) * (1 - Math.exp(-16 * dt));
       y = swayY;
     } else if (barAt >= 0) {
-      const u = clamp01((t - barAt) / (barFrom > barY ? 0.95 : 0.7));
+      const u = clamp01((now - barAt) / (barFrom > barY ? 0.95 : 0.7));
       // down with a bounce onto the pegs, up with an ease
       y = barFrom + (barY - barFrom) * (barFrom > barY ? bounceOut(u) : 1 - (1 - u) ** 3);
       if (u >= 1) barAt = -1;
     }
     // nobody gets the bar lowered onto them: it stays where it is until whoever is under it is through
     // (online the next bar is set the moment the last one gets under this one), then comes down
-    if (lastY >= 0 && y < lastY && figures.some((f) => under(f, t))) {
+    if (lastY >= 0 && y < lastY && figures.some(under)) {
       y = lastY;
       held = true;
       if (barSway) swayY = y;
       else if (barAt >= 0) {
-        barAt = t;
+        barAt = now;
         barFrom = y;
       }
     } else if (held) {
@@ -516,13 +457,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       // (a bar that would have jumped down comes down the usual way from where it was held)
       if (!barSway && barAt < 0 && !reduced && lastY > barY + 0.001) {
         barFrom = lastY;
-        barAt = t;
+        barAt = now;
         y = lastY;
       }
     }
     lastY = y;
     if (knockAt >= 0) {
-      const k = t - knockAt;
+      const k = now - knockAt;
       if (!knockFull || k < 0.22) {
         // rattled on its pegs
         const decay = Math.exp(-k * 3.2);
@@ -530,14 +471,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
         y += Math.abs(Math.sin(k * 26)) * 0.02 * decay;
         if (!knockFull && decay < 0.03) knockAt = -1;
       } else {
-        // off the pegs: one end slips, it drops, bounces, lies there
+        // off the pegs: one end slips, it drops, splashes, lies there
         if (!fallen) {
           fallen = true;
-          fall.y = y;
-          fall.vy = 0.2;
-          fall.rz = 0.03;
-          fall.vrz = 0.9;
-          fall.x = 0;
+          Object.assign(fall, { y, vy: 0.2, rz: 0.03, vrz: 0.9, x: 0, wet: false });
         }
         fall.vy -= 9.8 * dt;
         fall.y += fall.vy * dt;
@@ -549,6 +486,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
           fall.y = floor;
           fall.vy = -fall.vy * 0.32;
           fall.vrz = -fall.vrz * 0.45;
+          if (!fall.wet) {
+            fall.wet = true;
+            const end = -Math.sign(fall.rz) * (BAR_LEN / 2) * 0.9;
+            water.ring(end, 0, now, 1.1);
+            if (!reduced) bits.burst("drop", { x: end, y: 0.05, z: 0 }, [gelHex, "#ffffff"], 14, { up: 1.7, out: 0.6, spread: 0.3 });
+          }
           if (Math.abs(fall.vy) < 0.25) fall.vy = 0;
         }
         if (fall.y <= floor + 0.001 && fall.vy === 0) {
@@ -563,100 +506,240 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
     }
     barGroup.position.set(x, y, 0);
     barGroup.rotation.set(0, 0, rz + (fallen ? 0 : slant(y)));
-    const high = Math.min(1, y / POLE_H);
-    barShadow.scale.set(1, 0.55 + 0.75 * high, 1);
-    (barShadow.material as THREE.MeshBasicMaterial).opacity = fallen ? 0.12 : 0.62 - 0.3 * high;
-    // lit up for a moment when someone clears it
-    const lit = Math.max(0, 1 - (t - litAt) / 1.1);
-    barMat.emissiveIntensity = 0.55 + lit * 1.6;
-    haloMat.opacity = 0.8 + lit * 0.9;
-    halo.scale.y = 1 + lit * 0.7;
+    // lit up for a moment when someone clears it, and brighter while the whole picture is lit
+    stands.shine(1 + Math.max(0, 1 - (now - litAt) / 1.3) * 1.6 + floodNow * 0.3);
 
-    // the people
+    // ---- the people
+    crew.begin();
+    tags.begin();
+    let shade = 0;
+    const camYaw = director.yaw() * RAD;
     for (let i = figures.length - 1; i >= 0; i--) {
       const f = figures[i];
-      const since = t - f.since;
-      // where it stands and which way it faces: its place by the bar, or somewhere on the way back to it
-      let at = standAt(f.cur, f.slot, f.depth);
-      let facing = FACE;
+      const since = now - f.since;
+      let { x: px, z: pz } = f.home;
+      let facing = f.home.yaw;
+      // which way to look: at the camera when it's their picture, at whoever is playing otherwise
+      const watchBar = f.spec.at === "crowd";
+      const lookAt = watchBar ? Math.atan2(-0.1 - f.x, -0.3 - f.z) : camYaw;
+      f.state.look = Math.max(-0.95, Math.min(0.95, turnTo(f.yaw || 0, lookAt)));
       if (f.leaving) {
         approach(f.cur, { ...f.cur, scale: 0 }, 9, dt);
         if (f.cur.scale < 0.02) {
-          removeFigure(f);
+          remove(f);
           continue;
         }
-        at = { x: f.rig.root.position.x, z: f.rig.root.position.z };
-      } else if (f.back) {
-        // (round the stand away from the camera: round the near one they would run across the picture)
-        const way = roundTheStand(f.back, { x: f.slot, z: Z_BEFORE + f.depth }, POLE_X, BACK_STAND);
-        const u = (t - f.back.at) / way.time;
-        const p = way.at(u);
+        px = f.x;
+        pz = f.z;
+      } else if (f.walk) {
+        const u = (now - f.walk.at) / f.walk.time;
+        const p = f.walk.path(clamp01(u));
         const run = jogging(p.stride + f.phase);
         run.z = Z_BEFORE;
         // (waiting its turn to set off, it has stopped waving and turned to go)
         approach(f.cur, u > 0 ? run : { ...standing(), z: Z_BEFORE }, 12, dt);
-        at = p;
+        px = p.x;
+        pz = p.z;
         facing = p.yaw;
-        if (u >= 1) f.back = null;
+        // a ring in the water at every footfall
+        const foot = Math.floor(p.stride / Math.PI);
+        if (u > 0 && foot > f.step) {
+          f.step = foot;
+          water.ring(px, pz, now, 0.32);
+        }
+        if (u >= 1) {
+          f.walk = null;
+          f.since = now;
+        }
       } else {
-        advance(f.cur, f.state, since, t, f.phase, f.pass, dt);
-        at = standAt(f.cur, f.slot, f.depth);
-        // (going over backwards, a twist on the way down; and when the back hits the floor, a puff of dust and a jolt)
-        if (f.state.pose === "fall") {
+        // the ones round the bar react to what just happened there
+        let st = f.state;
+        let s = since;
+        if (mood && f.spec.at === "crowd") {
+          const age = now - mood.at - f.phase * 0.03;
+          if (age > 0 && age < (mood.kind === "clap" ? 2.6 : 1.1)) {
+            st = { ...st, pose: mood.kind };
+            s = age;
+          } else if (mood.kind === "gasp" && age >= 1.1 && age < 3 && !f.spec.sit) {
+            st = { ...st, pose: "clap" };
+            s = age - 1.1;
+          }
+        }
+        if (now - f.hop < 0.75 && !f.home.sit) st = { ...st, pose: "clap" };
+        // (the front row of the photo sits, and so do the ones who are out)
+        if (f.home.sit && f.spec.at !== "bar") st = { ...st, pose: "sit" };
+        advance(f.cur, st, s, now, f.phase, f.pass, dt);
+        const at = standAt(f.cur, px, pz - Z_BEFORE);
+        if (f.spec.at === "bar") {
+          px = at.x;
+          pz = at.z;
+        }
+        // (going over backwards, a twist on the way down; and when the back hits the water, a great splash)
+        if (st.pose === "fall") {
           facing = FACE + fallTurn(since);
           if (!f.landed && since >= FALL_LAND_S) {
             f.landed = true;
-            if (!reduced) shakeTrauma = Math.max(shakeTrauma, 0.32);
-            tmp.set(at.x, 0.04, at.z);
-            burst(tmp, palette.haze, 12, 0.55, 0.7, 0.75);
+            director.jolt(0.6);
+            const bx = px - FWD.x * 0.45;
+            const bz = pz - FWD.z * 0.45;
+            water.ring(bx, bz, now, 1.6);
+            if (!reduced) bits.burst("drop", { x: bx, y: 0.04, z: bz }, ["#ffffff", "#dff2ff", hour.glow], 46, { up: 2.3, out: 1.5, spread: 0.9 });
+          }
+        }
+        if (st.pose === "champ") {
+          const cyc = (now * 0.55 + f.phase) % 1;
+          if (cyc > 0.36 && cyc < 0.4 && now - ringAt > 0.4) {
+            ringAt = now;
+            water.ring(TOP.x, TOP.z, now, 0.7);
           }
         }
       }
-      // (turning the short way round)
-      f.yaw += Math.atan2(Math.sin(facing - f.yaw), Math.cos(facing - f.yaw)) * (1 - Math.exp(-14 * dt));
+      // (turning the short way round; just arrived, already the right way)
+      if (Number.isNaN(f.yaw)) f.yaw = facing;
+      f.yaw += turnTo(f.yaw, facing) * (1 - Math.exp(-12 * dt));
       f.rig.root.rotation.y = f.yaw;
-      const breath = 0.5 + 0.5 * Math.sin(t * 2.3 + f.phase);
+      const up = f.spec.at === "top" && !f.walk ? PLINTH_H * clamp01((plinth.position.y + PLINTH_H) / PLINTH_H) : 0;
+      f.lift += (up - f.lift) * (1 - Math.exp(-14 * dt));
+      const breath = 0.5 + 0.5 * Math.sin(now * 2.3 + f.phase);
       // the strain of a deep lean: a shake that grows past 30° (two tremors, 5 and 7 a second, so it never settles into a rhythm; none with reduced motion)
-      const strain = f.state.pose === "lean" && !reduced ? Math.max(0, Math.min(1, (f.state.lean - 30) / 45)) : 0;
-      const tremor = strain ? strain * strain * (Math.sin(t * 44 + f.phase) * 0.6 + Math.sin(t * 31 + f.phase * 1.7) * 0.4) : 0;
+      const strain = f.state.pose === "lean" && !reduced ? clamp01((f.state.lean - 30) / 45) : 0;
+      const tremor = strain ? strain * strain * (Math.sin(now * 44 + f.phase) * 0.6 + Math.sin(now * 31 + f.phase * 1.7) * 0.4) : 0;
       applyJoints(f.rig, f.cur, breath, tremor);
-      f.rig.root.position.set(at.x, 0, at.z);
-      if (f.tag) {
-        // over the head; lying flat on the back (gone over backwards), low over the chest instead of
-        // floating where a head would be if they were up (by how far the pelvis has tipped: a deep lean tips it 20°, lying 72°)
-        const flat = Math.max(0, Math.min(1, (-f.cur.pelvisX - 25 * RAD) / (47 * RAD)));
-        const y = f.rig.pelvis.position.y + 0.98 + Math.min(0, 0.3 + f.cur.chestX) * 0.25;
-        const z = Math.min(0, f.cur.chestX) * 0.4;
-        f.tag.position.set(0, y + (0.6 - y) * flat, z + (-0.42 - z) * flat);
+      f.x = px;
+      f.z = pz;
+      f.rig.root.position.set(px, f.lift, pz);
+      // the hair at the back hangs straight down however the head is tipped, and swings
+      const pivot = crew.pivot(f.look.hair);
+      if (pivot) {
+        const hang = -(f.cur.pelvisX + f.cur.chestX + f.cur.neckX) * 0.95;
+        f.swingV += ((Math.max(-0.35, hang) - f.swing) * 70 - f.swingV * 6) * dt;
+        f.swing += f.swingV * dt;
+        f.rig.tail.position.set(pivot[0], HEAD_Y + pivot[1], pivot[2]);
+        f.rig.tail.rotation.x = reduced ? Math.max(-0.35, hang) : f.swing;
+      }
+      f.rig.root.updateMatrixWorld(true);
+      crew.put(f.rig, f.row, f.look.hair, faceOf(f, since), !!f.state.phone);
+      // the patch under the feet: smaller and darker the lower the body
+      const lift = clamp01((f.cur.hipY - 0.2) / 0.8);
+      const wide = (0.66 + 0.26 * (1 - lift)) * f.cur.scale;
+      tmp.set(px + Math.sin(f.yaw) * (f.cur.hipZ * 0.55 + 0.03), 0.005, pz + Math.cos(f.yaw) * (f.cur.hipZ * 0.55 + 0.03));
+      if (f.lift < 0.05) shades.setMatrixAt(shade++, m4.makeScale(wide, 1, wide * 0.94).setPosition(tmp));
+      if (named && !f.leaving && f.cur.scale > 0.6) {
+        const e = f.rig.head.matrixWorld.elements;
+        tags.put(f.row, e[12], e[13] + HEAD_Y + HEAD.y + 0.13, e[14]);
+      }
+      if (f.spec.at === "top" && crown.group.visible) {
+        // the crown comes down onto the head and stays there
+        const on = clamp01((now - f.since - 0.35) / 0.55);
+        const dropY = (1 - bounceOut(on)) * 1.1;
+        m4.makeTranslation(0, HEAD_Y + HEAD.y + 0.012 + dropY, -0.012);
+        crown.group.matrix.multiplyMatrices(f.rig.head.matrixWorld, m4);
+        crown.group.matrixWorldNeedsUpdate = true;
       }
     }
+    if (!fallen && stands.group.position.y > -0.05) shades.setMatrixAt(shade++, m4.makeScale(BAR_LEN + 0.2, 1, 0.24 + 0.18 * (y / 2)).setPosition(0, 0.004, 0));
+    shades.count = shade;
+    shades.instanceMatrix.needsUpdate = true;
+    crew.end();
 
-    stepSparks(dt);
+    // the plinth comes up out of the water for a champion, and goes down again
+    const top = figures.some((f) => f.spec.at === "top" && !f.leaving);
+    const rise = top ? 0 : -PLINTH_H - 0.05;
+    if (top) plinth.visible = true;
+    plinth.position.y += (rise - plinth.position.y) * (reduced ? 1 : 1 - Math.exp(-5 * dt));
+    if (!top && plinth.position.y < -PLINTH_H) plinth.visible = false;
+    crown.group.visible = top;
+    // (and the stands down out of the picture: it's the champion's)
+    const down = top ? -2.6 : 0;
+    stands.group.position.y += (down - stands.group.position.y) * (reduced ? 1 : 1 - Math.exp(-3.2 * dt));
+    stands.group.visible = stands.group.position.y > -2.5;
 
-    // a shudder when the bar is knocked (none with reduced motion)
-    if (shakeTrauma > 0) {
-      const s = shakeTrauma * shakeTrauma;
-      placeCamera();
-      camera.position.x += Math.sin(t * 57) * 0.035 * s;
-      camera.position.y += Math.sin(t * 71 + 1) * 0.03 * s;
-      camera.lookAt(look);
-      shakeTrauma = Math.max(0, shakeTrauma - dt * 1.4);
-      if (shakeTrauma === 0) placeCamera();
+    // paper and lanterns, as long as there's something to celebrate
+    if (cheering && !reduced && bits.count() < 150 && Math.random() < dt * 9) {
+      bits.burst("paper", { x: 0, y: 3.4, z: 0.6 }, PAPER, 3, { up: 0.1, out: 0.5, spread: 3, life: 6.5 });
+      if (Math.random() < 0.35) bits.burst("lantern", { x: 0, y: 0.1, z: -7 }, LAMPS, 1, { up: 0.6, out: 1.2, spread: 9, life: 12 });
     }
 
+    // ---- light and colour, gliding to the hour's
+    const k = reduced ? 1 : 1 - Math.exp(-2.2 * real);
+    lit.key.lerp(want.key, k);
+    lit.above.lerp(want.above, k);
+    lit.below.lerp(want.below, k);
+    lit.rim.lerp(want.rim, k);
+    lit.back.lerp(want.back, k);
+    lit.glitter += (want.glitter - lit.glitter) * k;
+    floodNow += (floodTo - floodNow) * (1 - Math.exp(-14 * real));
+    hemi.color.copy(lit.above).lerp(c1.copy(floodColor).lerp(white, 0.4), floodNow * 0.85);
+    hemi.groundColor.copy(lit.below).lerp(floodColor, floodNow * 0.85);
+    key.color.copy(lit.key);
+    back.color.copy(lit.back).lerp(floodColor, floodNow);
+    // the soft light goes round with the camera, a little to its left and above; the evening's comes from the far side
+    const a = camYaw - 0.62;
+    tmp.set(director.camera.position.x, 0, director.camera.position.z);
+    key.position.set(Math.sin(a) * 5, 4.6, Math.cos(a) * 5);
+    back.position.set(-Math.sin(camYaw - 0.4) * 5, 2.2, -Math.cos(camYaw - 0.4) * 5);
+    crew.light(c1.copy(lit.rim).lerp(white, floodNow * 0.5).multiplyScalar(1.5 + floodNow * 0.6), 0.94);
+
+    // ---- the picture
+    frameShot();
+    director.step(t, real);
+    bits.step(now, dt);
+    tags.end(camera, size.h);
+    c1.copy(lit.rim).lerp(floodColor, floodNow);
+    water.update(now, gel, c1, lit.glitter * (1 - floodNow), reduced);
+    renderer.info.reset();
+    if (mirrored) {
+      // (names don't stand in the water)
+      const n = tags.mesh.visible;
+      tags.mesh.visible = false;
+      shades.visible = false;
+      water.mirror(renderer, scene, camera);
+      shades.visible = true;
+      tags.mesh.visible = n;
+    }
     renderer.render(scene, camera);
     stats.calls = renderer.info.render.calls;
     stats.tris = renderer.info.render.triangles;
-    stats.figures = figures.length;
+    stats.figures = figures.filter((f) => f.spec.at !== "crowd").length;
+    stats.crowd = figures.length - stats.figures;
     stats.bar = barAngle;
     stats.fps = Math.round(fps);
-    stats.people = figures.map((f) => ({ id: f.spec.id, pose: f.state.pose, since: Math.round((t - f.since) * 100) / 100, lean: Math.round(f.state.lean), z: Math.round(f.cur.z * 100) / 100, hipY: Math.round(f.cur.hipY * 100) / 100 }));
+    stats.shot = shotName;
+    stats.mirror = mirrored;
+    stats.people = figures.map((f) => ({ id: f.spec.id, pose: f.state.pose, since: Math.round((now - f.since) * 100) / 100, lean: Math.round(f.state.lean), z: Math.round(f.cur.z * 100) / 100, hipY: Math.round(f.cur.hipY * 100) / 100, at: f.spec.at, face: faceOf(f, now - f.since) }));
     return stats;
   };
 
   return {
-    resize,
-    setGel,
+    resize(w, h, dpr, view) {
+      if (w !== size.w || h !== size.h || dpr !== size.dpr) {
+        size = { w, h, dpr };
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(w, h, false);
+        // (half as sharp is enough for a picture broken up by ripples)
+        if (mirrored) water.size(w * Math.min(1, dpr * 0.5), h * Math.min(1, dpr * 0.5));
+      }
+      director.size(w, h, view);
+    },
+    light(hex, h) {
+      if (hex !== gelHex) {
+        gelHex = hex;
+        gel.set(hex);
+        stands.paint(gel);
+        hoopMat.color.copy(gel);
+      }
+      hour = h;
+      want.key.set(h.key);
+      want.above.set(h.above);
+      want.below.set(h.below);
+      want.rim.set(h.rim);
+      want.back.set(h.low);
+      want.glitter = h.glitter;
+    },
+    flood(color, k) {
+      if (k > 0) floodColor.set(color);
+      floodTo = k;
+    },
     setBar(angle, side, snap) {
       barSide = side;
       const to = barHeight(angle);
@@ -672,7 +755,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
         return;
       }
       barFrom = was;
-      barAt = lastT < 0 ? 0 : lastT;
+      barAt = now;
     },
     swayBar(angle) {
       if (!barSway) swayY = fallen ? barHeight(angle) + 0.6 : barGroup.position.y;
@@ -684,69 +767,176 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       barY = barHeight(angle);
     },
     sync(specs) {
-      const t = lastT < 0 ? 0 : lastT;
       for (const f of figures) {
         if (!f.leaving && !specs.some((s) => s.id === f.spec.id)) {
           f.leaving = true;
-          f.since = t;
+          f.since = now;
           if (f.state.pose === "fail") restore();
         }
       }
       for (const s of specs) {
         const f = figureOf(s.id);
-        if (f && f.leaving) {
+        if (!f) {
+          add(s);
+          continue;
+        }
+        if (f.leaving) {
           f.leaving = false;
-          f.since = t;
-        } else if (!f) addFigure(s, t);
-        if (f && f.spec.color !== s.color) f.shirt.color.set(s.color);
-        if (f) f.spec = s;
+          f.since = now;
+        }
+        if (f.spec.color !== s.color || f.spec.hair !== s.hair || f.spec.seat !== s.seat) {
+          f.look = lookFor(s.color, s.seat, s.hair);
+          crew.paint(f.row, f.look);
+        }
+        if (f.spec.name !== s.name || f.spec.color !== s.color) tags.write(f.row, s.name, s.color);
+        f.spec = s;
       }
-      reslot();
-      placeTags();
+      homes();
+      // (whoever has only just arrived starts in their place)
+      for (const f of figures) if (f.cur.scale < 0.5 && !f.leaving) [f.x, f.z] = [f.home.x, f.home.z];
     },
     pose(id, st, full = false) {
       const f = figureOf(id);
       if (!f) return;
-      const t = lastT < 0 ? 0 : lastT;
       const was = f.state.pose;
       // (someone still on the way under the bar finishes that first: the next bar can come up the moment they're through)
-      if (was === "pass" && st.pose !== "pass" && under(f, t)) return;
-      f.state = { ...st, room: f.state.room };
+      if (was === "pass" && st.pose !== "pass" && f.spec.at === "bar" && under(f)) return;
+      f.state = { ...st, room: f.state.room, look: f.state.look };
       if (st.pose === was) return;
-      f.since = t;
+      f.since = now;
       f.landed = false;
       if (was === "fail") restore();
-      if (was === "pass") goBack(f, t);
-      if (st.pose !== "idle" && st.pose !== "lean") f.back = null;
+      // back behind the bar for the next one (someone whose place changed is on the way there already)
+      if (was === "pass" && f.spec.at === "bar" && !f.walk && Math.hypot(f.x - f.home.x, f.z - f.home.z) > 0.25) {
+        const home = f.home;
+        f.home = { x: f.x, z: f.z, yaw: f.yaw };
+        go(f, home);
+      }
+      if (st.pose !== "idle" && st.pose !== "lean" && st.pose !== "demo" && f.spec.at === "bar") f.walk = null;
       if (st.pose === "fail") {
-        knockAt = t;
+        knockAt = now;
         knockFull = full;
-        if (!reduced) shakeTrauma = full ? 0.75 : 0.45;
-        tmp.set(f.slot, 0.05, Z_BEFORE + f.depth);
-        burst(tmp, palette.haze, 10, 0.9, 0.5, 0.8);
+        director.jolt(full ? 0.75 : 0.45);
+        tmp.set(f.home.x, 0.05, f.home.z);
+        water.ring(f.home.x, f.home.z, now, 0.8);
+        if (!reduced) bits.burst("drop", tmp, ["#ffffff", hour.glow], 12, { up: 1.2, out: 0.7, spread: 0.4, size: 0.8 });
+        mood = { kind: "gasp", at: now };
+      } else if (st.pose === "fall") {
+        mood = { kind: "gasp", at: now + 0.3 };
       } else if (st.pose === "pass") {
         // under the bar as it is now (the next one may already be asked for: no shallower than that),
         // tilted with it if it slants; a bar someone knocked off its pegs is no bar to get under
         const y = barGroup.position.y;
-        f.pass = fallen ? null : planPass(Math.max(st.lean, barAngle), st.side || barSide, f.slot, Z_BEFORE + f.depth, y, slant(y), f.state.room);
-        litAt = t;
-        tmp.set(f.slot, barY, 0);
-        burst(tmp, gel, 22, 1.7, 0.7);
-        burst(tmp, palette.moon, 8, 1.3, 0.5, 0.7);
+        f.pass = fallen ? null : planPass(Math.max(st.lean, barAngle), st.side || barSide, f.home.x, f.home.z, y, slant(y), f.state.room);
+        litAt = now;
+        mood = { kind: "clap", at: now + (f.pass?.time ?? 0.7) * 0.7 };
+        water.ring(f.home.x - 0.2, 0, now, 1.2);
+        if (!reduced) {
+          bits.burst("spark", { x: f.home.x - 0.1, y: y + 0.02, z: 0 }, [gelHex, "#ffffff"], 22, { up: 1.5, out: 1.2, spread: 1.1 });
+          bits.burst("paper", { x: f.home.x - 0.5, y: 0.5, z: 0.75 }, PAPER, 34, { up: 4.6, out: 1.5, spread: 0.7, life: 3.6 });
+        }
       }
     },
+    shot(name, cut) {
+      shotName = name;
+      frameShot(cut);
+    },
+    names(on) {
+      named = on;
+    },
+    drag: director.drag,
+    release: director.release,
+    pick(px, py) {
+      let best: string | null = null;
+      let near = Infinity;
+      for (const f of figures) {
+        if (f.leaving) continue;
+        // (the head and the chest: a finger goes for the face)
+        for (const [joint, dy, reach] of [[f.rig.head, HEAD_Y, 0.2], [f.rig.chest, 0.25, 0.3]] as const) {
+          const e = joint.matrixWorld.elements;
+          tmp.set(e[12], e[13] + dy, e[14]);
+          const d = tmp.distanceTo(camera.position);
+          tmp.project(camera);
+          const sx = ((tmp.x + 1) / 2) * size.w;
+          const sy = ((1 - tmp.y) / 2) * size.h;
+          const r = Math.max(26, (reach * size.h) / (2 * Math.tan((camera.fov * RAD) / 2) * d));
+          const off = Math.hypot(px - sx, py - sy) / r;
+          // (of two under the finger, the one in front)
+          if (off < 1 && off + d * 0.12 < near) {
+            near = off + d * 0.12;
+            best = f.spec.id;
+          }
+        }
+      }
+      return best;
+    },
+    hop(id) {
+      const f = figureOf(id);
+      if (!f) return;
+      f.hop = now;
+      water.ring(f.x, f.z, now, 0.6);
+      if (!reduced) bits.burst("spark", { x: f.x, y: 1.5, z: f.z + 0.1 }, [f.spec.color, "#ffffff"], 12, { up: 1.3, out: 0.9, spread: 0.5 });
+    },
+    celebrate(on) {
+      if (on && !cheering && !reduced) {
+        for (const x of [-1.2, 1.2]) bits.burst("paper", { x, y: 0.4, z: 1.2 }, PAPER, 44, { up: 5.6, out: 1.5, spread: 0.3, life: 5 });
+        bits.burst("lantern", { x: 0, y: 0.1, z: -7 }, LAMPS, 30, { up: 0.6, out: 1.2, spread: 9, life: 12, tall: 4.5 });
+        water.ring(TOP.x, TOP.z, now, 1.5);
+      }
+      cheering = on;
+    },
+    plain(level) {
+      const on = level < 1;
+      if (on === mirrored) return;
+      mirrored = on;
+      water.plain(!on);
+      if (on) water.size(size.w * Math.min(1, size.dpr * 0.5), size.h * Math.min(1, size.dpr * 0.5));
+    },
+    horizon: director.horizon,
+    yaw: director.yaw,
     frame,
     dispose() {
-      for (const f of figures.slice()) removeFigure(f);
+      crew.dispose();
       parts.dispose();
-      for (const m of [skin, dark, shoe, steel, steelDark, barMat, haloMat, sparkMat, pool.material, mat.material, ring.material, glow.material]) (m as THREE.Material).dispose();
-      for (const g of [baseGeo, postGeo, capGeo, pegGeo, barGeo, endGeo, sparkGeo, pool.geometry, mat.geometry, ring.geometry, glow.geometry, halo.geometry]) g.dispose();
-      for (const tx of [poolTex, glowTex, haloTex, shadowTex, stripeTex]) tx.dispose();
-      barMat.map?.dispose();
-      env.dispose();
+      tags.dispose();
+      stands.dispose();
+      water.dispose();
+      bits.dispose();
+      crown.dispose();
+      shades.dispose();
+      for (const d of [shadeTex, shadeGeo, shadeMat, block, blockMat, hoop, hoopMat]) d.dispose();
       renderer.dispose();
       // the graphics context back at once (a phone keeps few)
       renderer.forceContextLoss();
     },
   };
 }
+
+/** The champion's crown: a band, five points, a ball on each. */
+function makeCrown() {
+  const group = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc64a, roughness: 0.28, metalness: 0.35, emissive: 0x7a4a00, emissiveIntensity: 0.55 });
+  const gem = new THREE.MeshStandardMaterial({ color: 0xff5fa2, roughness: 0.2, emissive: 0xff2f80, emissiveIntensity: 0.4 });
+  const band = new THREE.CylinderGeometry(0.102, 0.094, 0.05, 26, 1, true);
+  const point = new THREE.ConeGeometry(0.036, 0.088, 4);
+  const bead = new THREE.SphereGeometry(0.0145, 10, 8);
+  gold.side = THREE.DoubleSide;
+  group.add(new THREE.Mesh(band, gold));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const p = new THREE.Mesh(point, gold);
+    p.position.set(Math.sin(a) * 0.096, 0.056, Math.cos(a) * 0.096);
+    p.rotation.y = a + Math.PI / 4;
+    const b = new THREE.Mesh(bead, i ? gold : gem);
+    b.position.set(Math.sin(a) * 0.096, 0.104, Math.cos(a) * 0.096);
+    group.add(p, b);
+  }
+  return {
+    group,
+    dispose() {
+      for (const d of [gold, gem, band, point, bead]) d.dispose();
+    },
+  };
+}
+
+export type { FigurePose };
