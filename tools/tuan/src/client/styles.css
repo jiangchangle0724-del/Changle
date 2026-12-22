@@ -1373,6 +1373,7 @@ a.shop-name {
   gap: var(--space-3);
 }
 .deck-row {
+  position: relative;
   flex-direction: row;
   margin: 0 calc(var(--side) * -1);
   padding: 0 var(--side) var(--space-1);
@@ -1617,6 +1618,7 @@ a.shop-name {
 }
 /* this phone's orders, sideways */
 .again {
+  position: relative;
   display: flex;
   gap: var(--space-3);
   overflow-x: auto;
@@ -2873,8 +2875,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--gel-ink);
 }
 .chip-bad {
-  background: color-mix(in oklab, var(--color-danger) 16%, var(--color-surface));
-  color: var(--danger-ink);
+  background: color-mix(in oklab, var(--color-danger) 14%, var(--color-surface));
+  /* (a shade deeper than the ink on paper: its own ground is pink) */
+  color: color-mix(in oklab, var(--danger-ink) 84%, var(--night));
 }
 
 .receipt-head {
@@ -3589,17 +3592,29 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .bar-lang:disabled {
   color: var(--color-text-3);
 }
-.field select {
+.field select,
+.plan-hours select {
   width: 100%;
   min-height: 50px;
-  padding: 0 var(--space-4);
+  padding: 0 calc(var(--space-4) + var(--space-3)) 0 var(--space-4);
   border: 0;
   border-radius: var(--r-field);
-  background: var(--color-surface);
+  /* (the page's own arrow: each browser draws its own otherwise, and some a box with it) */
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--color-surface);
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-text-2) 50%), linear-gradient(135deg, var(--color-text-2) 50%, transparent 50%);
+  background-position: right 17px center, right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
   box-shadow: var(--shadow-flat);
   color: var(--color-text);
   font: inherit;
   font-size: var(--text-md);
+  text-overflow: ellipsis;
+}
+.plan-hours select {
+  padding: 0 var(--space-6) 0 var(--space-3);
 }
 .stack {
   display: flex;
@@ -4308,6 +4323,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   margin: calc(var(--space-2) * -1) calc(var(--space-4) * -1) 0;
 }
 .gallery-track {
+  position: relative;
   display: flex;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -4809,6 +4825,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 /* the latest on a shop's page: cards side by side, the next one looking in */
 .reviews-row {
+  position: relative;
   flex-direction: row;
   gap: var(--space-3);
   margin: 0 calc(var(--side) * -1);
@@ -4842,6 +4859,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 /* 大家晒的图 on a good's page (Reviews.tsx BuyerShots): the pictures in its reviews, a row that
    scrolls sideways to the panel's edges; opened, the review of the one shown under it */
 .shots {
+  position: relative;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 6rem;
@@ -5166,6 +5184,12 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 .home-kinds .cat[data-kind="care"] {
   --kind: var(--gel-aqua);
+}
+.home-kinds .cat[data-kind="play"] {
+  --kind: var(--gel-jade);
+}
+.home-kinds .cat[data-kind="salon"] {
+  --kind: var(--gel-pink);
 }
 .home-kinds .cat[data-kind="farm"] {
   --kind: var(--gel-lime);
@@ -5560,7 +5584,6 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .store-new {
   display: inline-block;
   vertical-align: middle;
-  margin-inline-start: var(--space-2);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--r-pill);
   background: var(--press);
@@ -5593,7 +5616,6 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .count-seal {
   display: inline-block;
   vertical-align: middle;
-  margin-inline-start: var(--space-1);
 }
 .count-seal-edge {
   fill: var(--gel-amber);
@@ -5699,7 +5721,6 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   --color-gel: var(--gel);
   display: inline-block;
   vertical-align: middle;
-  margin-inline-start: var(--space-2);
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-gel);
   border-radius: var(--r-pill);
@@ -5751,23 +5772,25 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 /* 示例店的商家后台 (T72): above every back office page while a tab only looks */
 .look-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2) 0 var(--space-4);
   padding-top: max(var(--space-2), env(safe-area-inset-top, 0px));
   background: color-mix(in oklab, var(--gel) 14%, var(--color-paper));
   color: var(--night);
   font-size: var(--text-sm);
 }
 .look-bar p {
-  flex: 1 1 auto;
+  flex: 1 1 14rem;
   margin: 0;
+  line-height: 1.4;
 }
 .look-bar-links {
   display: flex;
   flex: 0 0 auto;
-  flex-direction: column;
-  align-items: flex-end;
+  margin-left: calc(var(--space-2) * -1);
 }
 .demo-note {
   margin: 0 0 var(--space-3);
@@ -5926,6 +5949,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 /* what vouches for it, then what it tells of itself: small pills to swipe, out to the screen's edges,
    each as tall to the finger as any button */
 .shop-chips {
+  position: relative;
   display: flex;
   gap: var(--space-2);
   margin: calc(var(--space-1) * -1) calc(var(--side) * -1);
@@ -6440,6 +6464,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 /* large, sideways, the next one looking in: the first shelf of a shop's page */
 .goods-large {
+  position: relative;
   display: flex;
   gap: var(--space-3);
   margin: 0 calc(var(--side) * -1);
@@ -6486,6 +6511,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 .stores-row,
 .goods-row {
+  position: relative;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
@@ -6909,6 +6935,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   font-weight: 800;
 }
 .fill-row {
+  position: relative;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 7.5rem;
@@ -7083,6 +7110,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
    claim, 公开领券, as Chinese shopping apps show them: what it takes off and from how much on the left, a
    red stub to tear off on the right, notched where it tears; then its 满减, 集点卡 and 邀请有礼 ---------- */
 .coupons {
+  position: relative;
   display: flex;
   gap: var(--space-2);
   margin: 0 calc(var(--side) * -1);
@@ -7487,8 +7515,8 @@ html:has(.page-grouped) {
 .page-grouped .btn-quiet,
 .page-grouped .seg:not(.panel .seg),
 .page-grouped .search:not(.panel .search),
-.page-grouped select:not(.panel select) {
-  background: var(--color-sheet);
+.page-grouped select:not(.panel select, .sheet select) {
+  background-color: var(--color-sheet);
   box-shadow: var(--shadow-flat);
 }
 /* a page of its own that only goes back and has a name (checkout): its name in the middle, as a phone's are */
@@ -7553,6 +7581,12 @@ html:has(.page-grouped) {
 }
 .tint[data-kind="handmade"] {
   --kind: var(--gel-violet);
+}
+.tint[data-kind="play"] {
+  --kind: var(--gel-jade);
+}
+.tint[data-kind="salon"] {
+  --kind: var(--gel-pink);
 }
 .tint[data-kind="care"] {
   --kind: var(--gel-aqua);
@@ -8170,6 +8204,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 /* checkout (Offer.tsx SlotPicker): the days sideways, then the picked day's times two by two */
 .slot-days {
+  position: relative;
   display: flex;
   gap: var(--space-2);
   margin: 0 calc(-1 * var(--space-4));
@@ -8966,6 +9001,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
   cursor: pointer;
 }
 .pay-example pre {
+  position: relative;
   margin: 0;
   padding: var(--space-3);
   overflow-x: auto;
@@ -10361,4 +10397,852 @@ article[data-decided] {
 .permit-no {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+/* ---------- 在线预约 (T80): on a shop's page (BookCard.tsx) ---------- */
+.book-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.book-hours {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.book-card .book-panel {
+  gap: var(--space-4);
+}
+/* how many are free this minute, first and largest: the one thing asked before setting out */
+.book-now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--success-ink);
+  font-size: var(--text-xl);
+  line-height: 1.2;
+}
+.book-now strong {
+  font-weight: 800;
+}
+.book-now[data-full] {
+  color: var(--danger-ink);
+}
+.book-now[data-full] .live-dot {
+  background: var(--stop);
+  animation: none;
+}
+.book-has {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.book-has li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+.book-has li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
+.book-has-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+.book-has-what strong {
+  overflow-wrap: anywhere;
+}
+/* its tables, seen from above: a lit one is free */
+.spots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 20px);
+  flex: 0 1 calc((20px + var(--space-1)) * 8);
+  justify-content: end;
+  gap: var(--space-1);
+}
+.spot {
+  height: 12px;
+  border-radius: var(--r-small);
+  background: var(--color-raised);
+}
+.spot-free {
+  background: var(--color-success);
+  box-shadow: inset 0 0 0 2px var(--success-ink);
+}
+.book-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.book-next-times {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--pad-card));
+  padding: 1px var(--pad-card);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.book-next-times::-webkit-scrollbar {
+  display: none;
+}
+.book-time {
+  flex: 1 0 auto;
+  min-width: calc(var(--tap) * 1.5);
+  padding: 0 var(--space-3);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.store-books {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--success-ink);
+  font-weight: 700;
+}
+
+/* ---------- 在线预约: the page to book on, and a booking's own (Book.tsx) ---------- */
+.book-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.book-kind {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: calc(var(--tap) * 1.25);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: var(--color-text);
+  text-align: left;
+  transition: background var(--dur-enter) var(--ease-out);
+}
+.book-kind strong {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.book-kind[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--brand) 18%, var(--color-paper));
+  box-shadow: inset 0 0 0 2px var(--press);
+}
+.book-kind-what,
+.book-kind-end {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.book-kind-end {
+  flex-shrink: 0;
+  align-items: flex-end;
+}
+.book-kind-end strong {
+  font-size: var(--text-sm);
+}
+/* how long, how many people: the words at one end, − and + at the other */
+.book-long {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.book-long > :first-child {
+  flex: 1 1 5rem;
+  min-width: 0;
+}
+.book-long .field-label {
+  display: block;
+}
+.book-long .stepper {
+  flex: 0 0 auto;
+  justify-content: space-between;
+  width: 11.5rem;
+}
+.book-long .step {
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+}
+.book-long .step-n {
+  font-size: var(--text-md);
+}
+@media (max-width: 359px) {
+  .book-long .stepper {
+    width: 10.25rem;
+  }
+}
+.book-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.book-part h3 {
+  margin: 0;
+}
+.book-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: var(--space-2);
+}
+.book-slot {
+  gap: var(--space-1);
+  min-height: calc(var(--tap) * 1.25);
+}
+/* how much of the kind is free then: a full line, every one */
+.book-room {
+  --room: 1;
+  width: 60%;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(to right, var(--color-success) calc(var(--room) * 100%), var(--color-raised) 0);
+}
+.book-few {
+  color: var(--gel-ink);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1;
+}
+.book-slot[aria-pressed="true"] .book-few {
+  color: inherit;
+}
+.slot-day[data-shut] {
+  color: var(--color-text-2);
+}
+.slot-day:disabled {
+  box-shadow: none;
+}
+.book-none,
+.book-atmost {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 14%, var(--color-paper));
+}
+.book-none p,
+.book-atmost p {
+  margin: 0;
+}
+.book-terms {
+  gap: var(--space-2);
+}
+.book-address {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: 700;
+}
+.book-address svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.book-acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-2);
+}
+
+/* ---------- 预约和开台 (T80, Board.tsx): the shop's board, read at arm's length across a desk ---------- */
+.board-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.board-top .ticket-head {
+  border-radius: var(--r-tile) var(--r-tile) 0 0;
+  font-size: var(--text-md);
+  letter-spacing: 0;
+}
+.board-free {
+  padding: 0 var(--space-4);
+  color: var(--success-ink);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.board-free[data-full] {
+  color: var(--danger-ink);
+}
+/* free, expected, in use: how much of the whole each is */
+.board-mix {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+  margin: 0 var(--space-4);
+}
+.board-mix i {
+  flex: 0 1 0%;
+  border-radius: var(--r-pill);
+  transition: flex-grow var(--dur-emphasis) var(--ease-out);
+}
+.board-mix [data-state="free"] {
+  background: var(--color-success);
+}
+.board-mix [data-state="soon"] {
+  background: var(--type-tool);
+}
+.board-mix [data-state="busy"] {
+  background: var(--press);
+}
+.board-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  padding: 0 var(--space-4);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.board-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.board-key span::before {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--press);
+  content: "";
+}
+.board-key [data-state="free"]::before {
+  background: var(--color-success);
+}
+.board-key [data-state="soon"]::before {
+  background: var(--type-tool);
+}
+/* whoever needs something now, each with its next step beside them */
+.board-minding {
+  gap: 0;
+  padding: var(--space-2) var(--space-4);
+}
+.board-minding ul,
+.board-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board-minding {
+  box-shadow: inset 0 0 0 2px var(--type-tool);
+}
+.board-minding li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+}
+.minding-acts {
+  display: flex;
+  flex: 1 0 auto;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+.board-minding li + li,
+.board-list li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
+.minding-what {
+  flex: 1 1 11rem;
+}
+.board-row {
+  width: 100%;
+}
+.minding-what,
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--tap) + var(--space-2));
+  padding: var(--space-1) 0;
+  text-align: left;
+}
+.minding-what > :nth-child(2),
+.board-row > :not(.minding-time, .chip, svg) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+.minding-what strong,
+.board-row strong {
+  overflow-wrap: anywhere;
+}
+.minding-time {
+  flex-shrink: 0;
+  max-width: 5.5em;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.board-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.board-view[data-stale] {
+  opacity: 0.5;
+}
+.board-room {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.board-kind {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+  letter-spacing: 0;
+}
+.board-kind .hint {
+  font-weight: 600;
+}
+/* the tables: green, free; ink, in use with its clock running; amber, someone's due; red, past its end */
+.board-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  gap: var(--space-2);
+}
+.board-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 6rem;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: var(--press);
+  color: var(--on-press);
+  text-align: left;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out);
+}
+.tile-n {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.2;
+  opacity: 0.7;
+}
+.tile-main {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.tile-more {
+  max-width: 100%;
+  min-height: 1.4em;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.board-tile[data-state="free"] {
+  background: color-mix(in oklab, var(--color-success) 18%, var(--color-paper));
+  box-shadow: inset 0 0 0 2px var(--color-success);
+  color: var(--success-ink);
+}
+.board-tile[data-state="soon"] {
+  background: color-mix(in oklab, var(--type-tool) 26%, var(--color-paper));
+  box-shadow: inset 0 0 0 2px var(--type-tool);
+  color: var(--night);
+}
+.board-tile[data-state="late"] {
+  background: var(--type-tool);
+  color: var(--night);
+}
+.board-tile[data-state="over"] {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+/* how much of the time it was opened for has gone */
+.tile-bar {
+  --done: 0;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  background: color-mix(in oklab, currentColor 24%, transparent);
+}
+.tile-bar::after {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--color-success);
+  transform: scaleX(var(--done));
+  transform-origin: left;
+  content: "";
+}
+.board-tile[data-state="over"] .tile-bar {
+  display: none;
+}
+/* (straight on the page: to the screen's own edges) */
+.board > .slot-days {
+  margin: 0 calc(var(--side) * -1);
+  padding: var(--space-1) var(--side);
+  scroll-padding-inline: var(--side);
+}
+/* (kept whole where it fits a line; longer than one, it breaks inside) */
+.fact-part {
+  display: inline-block;
+  max-width: 100%;
+}
+.board-when {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+}
+.board-rest summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+/* the day across: a row a table, the hours over it, a line where the clock is */
+.timeline {
+  --hour: 5.5rem;
+  --name: 2.5rem;
+  --hours: 1;
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--r-tile);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  scrollbar-width: none;
+}
+.timeline::-webkit-scrollbar {
+  display: none;
+}
+.time-head {
+  display: flex;
+  align-items: flex-end;
+  width: calc(var(--name) + var(--hour) * var(--hours));
+  height: var(--space-8);
+}
+.time-head .time-place {
+  align-self: stretch;
+}
+.time-hour {
+  flex: none;
+  width: var(--hour);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+/* (each as wide as the day, said outright: Safari leaves a flex basis out of max-content, and the names would scroll away) */
+.time-room,
+.time-row {
+  width: calc(var(--name) + var(--hour) * var(--hours));
+}
+.time-kind {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+}
+.time-row {
+  display: flex;
+  height: calc(var(--tap) + var(--space-3));
+}
+.time-place {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--name);
+  background: var(--color-sheet);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.time-lane {
+  position: relative;
+  flex: none;
+  width: calc(var(--hour) * var(--hours));
+  border-top: 1px solid var(--color-line-soft);
+  background: repeating-linear-gradient(to right, var(--color-line-soft) 0 1px, transparent 1px var(--hour));
+}
+.time-empty {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.time-block {
+  --from: 0;
+  --long: 1;
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(var(--hour) * var(--from));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: calc(var(--hour) * var(--long) - 3px);
+  padding: 0 var(--space-2);
+  /* (clip, where there is one: its words then stay in sight as the day slides under the names) */
+  overflow: hidden;
+  overflow: clip;
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--type-tool) 32%, var(--color-paper));
+  color: var(--night);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+}
+.time-block > * {
+  position: sticky;
+  left: calc(var(--name) + var(--space-2));
+  align-self: flex-start;
+}
+.time-block strong {
+  font-size: var(--text-sm);
+}
+.time-block span {
+  font-variant-numeric: tabular-nums;
+}
+.time-block[data-state="busy"] {
+  background: var(--press);
+  color: var(--on-press);
+}
+.time-block[data-state="late"] {
+  background: var(--type-tool);
+}
+.time-block[data-state="done"] {
+  background: var(--color-raised);
+  color: var(--color-text-2);
+}
+.time-now {
+  --from: 0;
+  position: absolute;
+  top: var(--space-3);
+  bottom: 0;
+  left: calc(var(--name) + var(--hour) * var(--from));
+  z-index: 1;
+  width: 2px;
+  background: var(--stop);
+  pointer-events: none;
+}
+/* in the sheet over it */
+.board-lengths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.board-lengths .slot {
+  min-height: calc(var(--tap) * 1.25);
+  line-height: 1.35;
+  text-align: center;
+}
+.board-lengths .hint {
+  font-size: var(--text-xs);
+}
+.board-lengths .board-hits {
+  color: var(--gel-ink);
+}
+.board-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--space-2);
+}
+.board-meter {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+.board-meter strong {
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.board-meter span {
+  color: var(--success-ink);
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+.board-meter[data-over] strong {
+  color: var(--danger-ink);
+}
+.board-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 14%, var(--color-paper));
+}
+.board-next .btn {
+  flex-shrink: 0;
+}
+.board-total {
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.board-state {
+  align-self: flex-start;
+}
+/* a wide screen at the desk: the tables take its width */
+@media (min-width: 900px) {
+  .page.board {
+    max-width: 64rem;
+  }
+  .board .dock {
+    max-width: 30rem;
+    border-radius: var(--r-tile) var(--r-tile) 0 0;
+  }
+  .board-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: var(--space-3);
+  }
+  .board-tile {
+    min-height: 7.5rem;
+  }
+}
+
+/* the way to it from the merchant's home (My.tsx) */
+.book-door {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--tap) * 1.5);
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--press);
+  color: var(--on-press);
+}
+.book-door .hint {
+  color: color-mix(in oklab, var(--on-press) 78%, var(--press));
+}
+.book-door-n {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-field);
+  background: var(--color-success);
+  color: var(--night);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.book-door[data-fresh] .book-door-n {
+  background: var(--type-tool);
+}
+.book-door-what {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ---------- 在线预约's settings (BookSetup.tsx) ---------- */
+.plan-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.plan-ways {
+  display: flex;
+  flex-direction: column;
+}
+.plan-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.plan-hours {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.plan-hours select {
+  flex: 2 1 0;
+  min-width: 0;
+}
+/* (closing may be the next day: "次日 02:00" needs the room) */
+.plan-hours select:last-child {
+  flex-grow: 3;
+}
+.plan-week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.plan-week li {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+}
+.plan-week .tab {
+  padding: 0 var(--space-2);
 }

@@ -31,7 +31,7 @@ export const weightOf = (unit: WeightUnit, value: number): number => Math.round(
 export const priceUnit = (unit: WeightUnit, zh = false): string => (zh ? (unit === "g" ? "100克" : WEIGHTS[unit].zh) : WEIGHTS[unit].per);
 
 /** What kind of shop it is, in the order the forms list them (the first three were the only ones before 2026-11-29). */
-export const SHOP_KINDS = ["kitchen", "bakery", "handmade", "care", "farm", "leader", "other"] as const;
+export const SHOP_KINDS = ["kitchen", "bakery", "handmade", "care", "farm", "leader", "play", "salon", "other"] as const;
 export type ShopKind = (typeof SHOP_KINDS)[number];
 /** What the shops table's own kind column holds (its CHECK allows only the first three kinds): the nearest of them. */
 export const legacyKind = (kind: ShopKind): "leader" | "kitchen" | "farm" => (kind === "kitchen" || kind === "bakery" ? "kitchen" : kind === "farm" ? "farm" : "leader");
