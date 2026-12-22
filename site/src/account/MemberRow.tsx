@@ -4,24 +4,25 @@ import type { Lang } from "../i18n";
 import { api } from "../lib/api";
 import { leftText, tierName, untilText } from "../member/words";
 import { AI_LIVE, type Standing } from "../shared/member";
-import type { SelfUser } from "./AccountContext";
+import { isOwner, type SelfUser } from "./AccountContext";
 
 /** On your page: your membership and when it ends, or (once an AI feature is out) the free AI uses left today; both lead to /member. */
 export function MemberRow({ me, lang }: { me: SelfUser; lang: Lang }) {
   const zh = lang === "zh";
+  const owner = isOwner(me);
   const [standing, setStanding] = useState<Standing | null>(null);
   useEffect(() => {
-    if (me.member || me.master || !AI_LIVE) return;
+    if (me.member || owner || !AI_LIVE) return;
     const stop = new AbortController();
     api<{ standing: Standing }>("/me/member", { signal: stop.signal })
       .then((r) => setStanding(r.standing))
       .catch(() => {});
     return () => stop.abort();
-  }, [me.member, me.master]);
-  const title = me.member ? `${zh ? "会员" : "Member"} · ${tierName(me.member.tier, lang)}` : me.master ? (zh ? "站长：全部不限次" : "Owner: everything without limit") : zh ? "开会员" : "Become a member";
+  }, [me.member, owner]);
+  const title = me.member ? `${zh ? "会员" : "Member"} · ${tierName(me.member.tier, lang)}` : owner ? (zh ? "站长：全部不限次" : "Owner: everything without limit") : zh ? "开会员" : "Become a member";
   const sub = me.member
     ? untilText(me.member.until, lang)
-    : me.master
+    : owner
       ? zh
         ? "看会员页"
         : "See the member page"

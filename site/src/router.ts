@@ -53,8 +53,11 @@ export type Route =
   | { kind: "me"; tab?: "friends" }
   | { kind: "figure" }
   | { kind: "emailCancel" }
+  /** a page of its own to sign in on. `next`: where they were going (a tool's door sent them) */
+  | { kind: "signin"; next?: string }
+  | { kind: "privacy" | "terms" }
   | { kind: "deleteCancel" }
-  | { kind: "admin" }
+  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
   | { kind: "member"; paid?: string }
   | { kind: "user"; id: string }
@@ -74,6 +77,17 @@ export type HistoryMark = {
 };
 
 const BY_SLUG = new Map(GAMES.map((g) => [g.slug, g.id]));
+
+/** An address a link names, when it's a page of ours: never another site, whatever it says (null). */
+export function ours(address: string): string | null {
+  if (!/^\/(?![/\\])/.test(address) || address.length > 300) return null;
+  try {
+    const u = new URL(address, "https://changle.ca");
+    return u.origin === "https://changle.ca" && !u.pathname.startsWith("//") ? u.pathname + u.search : null;
+  } catch {
+    return null;
+  }
+}
 
 /** A game from its address, or from its old id (the links before slugs used ids). */
 export function gameFrom(s: string): GameId | undefined {
@@ -133,11 +147,19 @@ export function parse(pathname: string, search = ""): Route {
   }
   if ((m = new RegExp(`^/t/${TABLE}$`).exec(p))) return { kind: "room", code: m[1].toUpperCase() };
   if (p === "/me") return { kind: "me" };
+  if (p === "/privacy" || p === "/terms") return { kind: p.slice(1) as "privacy" | "terms" };
+  if (p === "/signin") {
+    const next = ours(new URLSearchParams(search).get("next") ?? "");
+    return { kind: "signin", ...(next ? { next } : {}) };
+  }
   if (p === "/me/friends") return { kind: "me", tab: "friends" };
   if (p === "/me/figure") return { kind: "figure" };
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
   if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
-  if (p === "/admin") return { kind: "admin" };
+  if (p === "/admin") {
+    const next = new URLSearchParams(search).get("next") ?? "";
+    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}) };
+  }
   if (p === "/member") {
     const paid = new URLSearchParams(search).get("paid");
     return paid && /^cs_(test|live)_\w{10,200}$/.test(paid) ? { kind: "member", paid } : { kind: "member" };
@@ -179,10 +201,15 @@ export function pathOf(r: Route): string {
       return "/me/figure";
     case "emailCancel":
       return "/me/email-cancel";
+    case "signin":
+      return r.next ? `/signin?next=${encodeURIComponent(r.next)}` : "/signin";
+    case "privacy":
+    case "terms":
+      return `/${r.kind}`;
     case "deleteCancel":
       return "/me/delete-cancel";
     case "admin":
-      return "/admin";
+      return r.next ? `/admin?next=${r.next}` : "/admin";
     case "member":
       return r.paid ? `/member?paid=${r.paid}` : "/member";
     case "user":
@@ -272,6 +299,12 @@ export function titleOf(r: Route, lang: Lang): string {
       return named("3D 小人", "3D figure");
     case "emailCancel":
       return named("取消换邮箱", "Cancel email change");
+    case "signin":
+      return named("登录", "Sign in");
+    case "privacy":
+      return named("隐私说明", "Privacy");
+    case "terms":
+      return named("使用规则", "The rules");
     case "deleteCancel":
       return named("取消删号", "Cancel account deletion");
     case "user":

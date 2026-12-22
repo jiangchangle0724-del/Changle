@@ -45,6 +45,10 @@ export function MeLinks({ member }: { /** the membership row, for someone who do
           {words(zh ? "请我们喝一杯" : "Buy us a drink", zh ? "网站免费，没有广告，靠大家打赏" : "No ads, no fees. Tips keep it going.")}
         </button>
       </div>
+      <p className="me-small">
+        <a href="/privacy">{zh ? "隐私说明" : "Privacy"}</a>
+        <a href="/terms">{zh ? "使用规则" : "The rules"}</a>
+      </p>
       {settings !== undefined && (
         <Suspense fallback={null}>
           <SettingsSheet open={settings} onClose={() => setSettings(false)} />

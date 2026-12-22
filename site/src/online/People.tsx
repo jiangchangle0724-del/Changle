@@ -81,7 +81,7 @@ function Person({ seat, onClose }: { seat: SeatView | null; onClose: () => void 
           {uid && status === "in" && !user && (failed ? <EmptyState tone="error" title={failed === "missing" ? (zh ? "找不到这个人" : "This profile doesn't exist") : (zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection")} action={failed === "network" ? { label: zh ? "再试一次" : "Try again", onClick: () => setAttempt((n) => n + 1) } : undefined} /> : <Skeleton lang={lang} lines={3} width="100%" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />)}
           {user && (
             <p className="me-tags">
-              <span className="tag">{user.city}</span>
+              {user.city && <span className="tag">{user.city}</span>}
             </p>
           )}
           {user?.bio && <p className="person-card-bio">{user.bio}</p>}
