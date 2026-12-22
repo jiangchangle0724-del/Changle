@@ -32,9 +32,11 @@ const CALLED: Record<Wear, T> = {
   ram: { zh: "小羊", en: "Ram" },
 };
 const BY_NUMBER = new RegExp(`^(${Object.values(UI.seatN).map((x) => x.replace("{n}", "\\d{1,2}")).join("|")})$`);
+/** Seated by a number, with no name of their own. */
+export const unnamed = (p: { name: string }) => BY_NUMBER.test(p.name.trim());
 export function byHat<P extends { id: string; name: string; h?: string }>(people: readonly P[], lang: Lang): P[] {
   const wears = dress(people);
-  return people.map((p) => (BY_NUMBER.test(p.name.trim()) ? { ...p, name: CALLED[wears[p.id]][lang] } : p));
+  return people.map((p) => (unnamed(p) ? { ...p, name: CALLED[wears[p.id]][lang] } : p));
 }
 
 /** Everyone in what they chose for the table (shared/looks.ts); whoever chose nothing gets something nobody else has on. */

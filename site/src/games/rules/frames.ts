@@ -99,7 +99,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   king: [
     real("king-pull", f("每人拔一支签，按住偷看", "Pull a stick. Hold it to peek.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } })),
     real(
-      "king-crown",
+      "king-cloud",
       f("拔到王冠的是国王", "The crown makes you king.", {
         left: { prop: "slip", label: "2" },
         center: { mascot: "cheer", wear: "crown" },
@@ -294,21 +294,31 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "hand" },
     }),
   ],
+  // (its own 3D things: proto/serious.tsx, ?s=how)
   straightface: [
-    f("只有老实人看过真释义", "Only the honest one knows the real meaning.", {
-      left: { prop: "book" },
-      center: { mascot: "think", mark: "check" },
-      right: { mascot: "think", tint: 1, mark: "?", flip: true },
-    }),
-    f("大家一本正经地解释", "Everyone explains it with a straight face.", {
-      left: { mascot: "point", tint: 0 },
-      center: { mascot: "point", tint: 1 },
-      right: { mascot: "point", tint: 2, flip: true },
-    }),
-    f("裁判指认老实人，被指的得分", "The judge names the honest one, who scores.", {
-      left: { mascot: "point", mark: "check" },
-      right: { mascot: "cheer", tint: 1, mark: "star" },
-    }),
+    real(
+      "serious-books",
+      f("每人一本词典，只有一本印了释义", "A dictionary each. Only one has the meaning.", {
+        left: { prop: "book" },
+        center: { mascot: "think", mark: "check" },
+        right: { mascot: "think", tint: 1, mark: "?", flip: true },
+      }),
+    ),
+    real(
+      "serious-stand",
+      f("轮流上台，一本正经地解释", "Take the stand and keep a straight face.", {
+        left: { mascot: "point", tint: 0 },
+        center: { mascot: "point", tint: 1 },
+        right: { mascot: "point", tint: 2, flip: true },
+      }),
+    ),
+    real(
+      "serious-open",
+      f("裁判指认老实人，翻开词典见分晓", "The judge names the honest one. Books open!", {
+        left: { mascot: "point", mark: "check" },
+        right: { mascot: "cheer", tint: 1, mark: "star" },
+      }),
+    ),
   ],
   tune: [
     f("放一段 30 秒的真歌", "A real song plays for 30 seconds.", {
@@ -340,25 +350,35 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       },
     ),
   ],
+  // (the game's own light board: scripts/art/draw_how.py)
   draw: [
-    f("轮到的人看词作画", "The drawer sees a word and draws it.", {
-      left: { mascot: "think" },
-      center: { prop: "palette" },
-      right: { prop: "pen", motion: "sway" },
-    }),
-    f("其他人抢着猜", "Everyone else guesses.", {
-      left: { mascot: "point", tint: 1, mark: "?" },
-      center: { prop: "palette" },
-      right: { mascot: "point", tint: 2, flip: true, mark: "?" },
-    }),
-    f(
-      "一分钟没人猜中，画的人喝",
-      "Nobody gets it in a minute? The drawer drinks.",
-      { left: { prop: "timer", motion: "pulse" }, center: { mascot: "drink" }, right: { prop: "glass" } },
-      {
-        say: t("一分钟没人猜中，画的人受罚", "Nobody in a minute? The drawer's penalty."),
-        scene: { left: { prop: "timer", motion: "pulse" }, center: { mascot: "shy", mark: "!" } },
-      },
+    pages(
+      "draw-word",
+      f("轮到的人看词作画", "The drawer sees a word and draws it.", {
+        left: { mascot: "think" },
+        center: { prop: "palette" },
+        right: { prop: "pen", motion: "sway" },
+      }),
+    ),
+    pages(
+      "draw-guess",
+      f("其他人抢着猜", "Everyone else guesses.", {
+        left: { mascot: "point", tint: 1, mark: "?" },
+        center: { prop: "palette" },
+        right: { mascot: "point", tint: 2, flip: true, mark: "?" },
+      }),
+    ),
+    real(
+      "draw-dark",
+      f(
+        "一分钟没人猜中，画的人喝",
+        "Nobody gets it in a minute? The drawer drinks.",
+        { left: { prop: "timer", motion: "pulse" }, center: { mascot: "drink" }, right: { prop: "glass" } },
+        {
+          say: t("一分钟没人猜中，画的人受罚", "Nobody in a minute? The drawer's penalty."),
+          scene: { left: { prop: "timer", motion: "pulse" }, center: { mascot: "shy", mark: "!" } },
+        },
+      ),
     ),
   ],
   // (its own pages on a TV and phones: scripts/art/how_dj.py)

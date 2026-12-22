@@ -68,13 +68,13 @@ with sync_playwright() as p:
                 break
     done(pg, "dice")
 
-    # draw: the tools fit the phone
+    # draw: one tap for the word, and the tools and the pens fit the phone
     pg = page(ctx)
     pg.goto(BASE + "#/g/draw", wait_until="networkidle"); pg.wait_for_timeout(500)
     pg.locator(".setup-card .btn").first.click(); pg.wait_for_timeout(500)
-    pg.locator(".cloche-dome").click(); pg.wait_for_timeout(1100)
-    pg.get_by_role("button", name="开始画").click(); pg.wait_for_timeout(700)
-    over = pg.evaluate("() => { const t = document.querySelector('.plate-tools'); return [...t.querySelectorAll('button')].filter(b => b.getBoundingClientRect().right > window.innerWidth + 1).length; }")
+    pg.locator(".cloche-dome").click(); pg.wait_for_selector(".draw-choice:visible"); pg.wait_for_timeout(1100)
+    pg.locator(".draw-choice").first.click(); pg.wait_for_selector(".dg[data-phase=draw]"); pg.wait_for_timeout(700)
+    over = pg.evaluate("() => [...document.querySelectorAll('.dg-top button, .dg-rack button')].filter(b => { const r = b.getBoundingClientRect(); return r.right > window.innerWidth + 1 || r.left < -1; }).length")
     if over:
         fails.append(f"draw: {over} drawing tools fall off the screen")
     snap(pg, "draw.png")

@@ -1,8 +1,10 @@
-import { Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Bot, Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { lazy, Suspense } from "react";
+import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { fill } from "../i18n";
+import { SOLO_FOR_MEMBERS } from "../party/draw/members";
 import { go } from "../router";
 import { ONLINE_GAMES } from "../shared/protocol";
 import { FRAMES } from "../games/rules/frames";
@@ -19,7 +21,7 @@ const words = {
   quickStartFill: { zh: "再补 {k} 个号码位就开始，一部手机传着玩", en: "Adds {k} numbered seats and starts, one phone passed around" },
   addNames: { zh: "先写名字", en: "Add names first" },
   addNamesHint: { zh: "名字写上，轮到谁一眼就知道", en: "With names, everyone sees whose turn it is" },
-  soonBody: { zh: "这个游戏正在做，很快就能玩。想早点玩到，去心愿单点个赞。", en: "This one is being built and lands soon. Want it sooner? Upvote it on the wishlist." },
+  soonBody: { zh: "这个游戏正在做，很快就能玩。想早点玩到，去许愿罐说一声。", en: "This one is being built and lands soon. Want it sooner? Say so in the wish jar." },
 } as const;
 
 // the pictures and their icons load on their own, so the home page's first download doesn't list them
@@ -170,7 +172,7 @@ function Modes({
               <strong>{tr(words.quickStart)}</strong>
               <small>
                 {need === (g.solo?.min ?? g.minPlayers)
-                  ? tr(g.unnamed ?? { zh: fill(words.quickStartHint.zh, { n: quickSeats(g, seats) }), en: fill(words.quickStartHint.en, { n: quickSeats(g, seats) }) })
+                  ? fill(tr(g.unnamed ?? words.quickStartHint), { n: quickSeats(g, seats) })
                   : fill(tr(words.quickStartFill), { k: quickSeats(g, seats) - ((g.solo?.min ?? g.minPlayers) - need) })}
               </small>
             </span>
@@ -199,6 +201,18 @@ function Modes({
           <span>
             <strong>{tr(words.everyonePhone)}</strong>
             <small>{tr(words.everyonePhoneHint)}</small>
+          </span>
+        </button>
+      )}
+      {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx) */}
+      {g.id === "draw" && (
+        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", c: "solo" }))}>
+          <Bot size={22} />
+          <span>
+            <strong>
+              {zh ? "一个人：画给团子猜" : "Solo: draw for Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
+            </strong>
+            <small>{zh ? "六个词，每个 20 秒，它一边看一边猜" : "Six words, 20 seconds each. It guesses as you draw"}</small>
           </span>
         </button>
       )}

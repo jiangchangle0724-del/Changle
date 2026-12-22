@@ -17,6 +17,7 @@ OWN = {
     'limbo',  # scripts/art/how_limbo.py
     'kings-game',  # scripts/art/king_how.py
     'hang-on',  # games/hang-on/scripts/pictures.mjs
+    'in-all-seriousness',  # scripts/art/serious_how.py
 }
 
 
