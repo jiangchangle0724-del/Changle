@@ -7,6 +7,7 @@ import { SeatFace } from "../../online/People";
 import type { SeatView, SuperView } from "../../shared/protocol";
 import { Bi, DoneBadge, RoundTag, TvClock, TvLineup, TvPodium, TvShow, useArrivals, useBeat, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
+import { Art } from "../../ui/Art";
 import { flavorOf, mindLine, mindReader } from "./flavor";
 import { useSeatMemory } from "./seats";
 import "../../styles/tv-superlatives.css";
@@ -62,7 +63,7 @@ function Setup({ v }: { v: SuperView }) {
       <div className="tvs-plaque-wrap">
         <div className="tvs-plaque">
           <span className="tvs-trophy" aria-hidden="true">
-            <Trophy size={58} strokeWidth={1.9} />
+            <Art name="superlatives" set="hero" eager />
           </span>
           <Bi t={{ zh: "主人在选题库", en: "The host is picking the packs" }} />
         </div>
@@ -119,7 +120,7 @@ function Plaque({ v, sound }: { v: SuperView; sound: boolean }) {
     <div className="tvs-plaque-wrap" ref={ref}>
       <div className="tvs-plaque">
         <span className="tvs-trophy" aria-hidden="true">
-          <Trophy size={58} strokeWidth={1.9} />
+          <Art name="superlatives" set="hero" eager />
         </span>
         {v.custom ? (
           <span className="tvx-bi">

@@ -134,7 +134,12 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
    remembered by phones). `npm run build` then writes its page for search engines and share cards
    (`site/scripts/postbuild.ts`).
 4. **One-phone screen**: `site/src/games/<Name>.tsx` or `site/src/party/<id>/<Name>.tsx`; lazy-load it
-   and add a `case` in `site/src/App.tsx`.
+   and add a `case` in `site/src/App.tsx`. It opens ready to play: `<GameShell setup={{ says, children }}
+   actions roster>` puts what can be chosen in one line above the main button (`games/Setup.tsx` has the
+   controls), never a page of settings first; until there is something on the table, `<GameToy id="<id>">`
+   shows the game's toy. People are picked with `PlayerPicker`, colored by `personColor`. What stands on
+   the table is a drawn 3D prop (`ui/props.ts`, docs/ART.md); add the class `side-picture` to the big
+   one and a phone held sideways puts it on the left.
 5. **Online screen**: `Net<Name>.tsx` beside it; add a `case` in `site/src/online/games/NetGame.tsx`.
 6. **Content**: `site/src/data/<id>.ts`, every line as `{ zh, en }`; buttons and hints in
    `site/src/i18n.ts`.
