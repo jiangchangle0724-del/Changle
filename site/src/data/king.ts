@@ -20,15 +20,22 @@ export const HEAT_NAMES: Record<Heat, T> = {
 /** The site's 3D toy that stands for an order (public/art/v1/thumb). */
 export type Toy =
   | "clock"
+  | "cny"
   | "dance"
   | "drama"
   | "draw"
   | "eat"
   | "freeze"
+  | "gift"
+  | "heart"
   | "hide"
   | "join"
   | "king"
   | "limbo"
+  | "megaphone"
+  | "nye"
+  | "oracle"
+  | "popper"
   | "postit"
   | "price"
   | "prompts"
@@ -41,10 +48,29 @@ export type Toy =
   | "tune"
   | "undercover"
   | "wheel"
-  | "wish";
+  | "wish"
+  | "xmas";
 
-/** `custom`: the order when the table plays for its own penalty instead of drinks. */
-export type Command = T & { id: string; people: 1 | 2 | 3; heat: Heat; toy: Toy; custom?: T };
+/** Nights with orders of their own: Christmas, New Year, Lunar New Year. */
+export type Season = "xmas" | "nye" | "cny";
+/** `custom`: the order when the table plays for its own penalty instead of drinks. `season`: only on those nights. */
+export type Command = T & { id: string; people: 1 | 2 | 3; heat: Heat; toy: Toy; custom?: T; season?: Season };
+
+/** Lunar New Year's Day. */
+const CNY = ["2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03", "2031-01-23", "2032-02-11"];
+const DAY = 864e5;
+/**
+ * What night it is, by the date in B.C. (UTC-7 all year, AGENTS.md): Christmas from December 19 to 26,
+ * New Year from the 28th to January 2, Lunar New Year from a week before it to the lanterns.
+ */
+export function seasonOf(ms: number): Season | undefined {
+  const here = new Date(ms - 7 * 3600e3);
+  const date = (here.getUTCMonth() + 1) * 100 + here.getUTCDate();
+  if (date >= 1219 && date <= 1226) return "xmas";
+  if (date >= 1228 || date <= 102) return "nye";
+  const day = Math.floor(here.getTime() / DAY);
+  if (CNY.some((d) => day >= Date.parse(d) / DAY - 7 && day <= Date.parse(d) / DAY + 14)) return "cny";
+}
 
 /** An order in the words of the table's penalty: drinking, or the host's own. */
 export function commandText(c: Pick<Command, "zh" | "en" | "custom">, custom: boolean): T {
@@ -63,17 +89,18 @@ export function ownText(own: string, n: number): T {
 }
 
 /** What a table at this heat may be given: a mild table only mild ones, a hotter one mostly its own. */
-export function poolFor(heat: Heat, most: number): Command[] {
-  return COMMANDS.filter((c) => c.people <= most && (heat === 1 ? c.heat === 1 : heat === 2 ? c.heat <= 2 : c.heat >= 2));
+export function poolFor(heat: Heat, most: number, season?: Season): Command[] {
+  return COMMANDS.filter((c) => c.people <= most && (!c.season || c.season === season) && (heat === 1 ? c.heat === 1 : heat === 2 ? c.heat <= 2 : c.heat >= 2));
 }
 
 /**
  * Three orders to choose from: ones not used tonight while there are any, at least two of them at the
  * table's own heat, and not three of a kind (one for a single number, one for two or more, and no two
- * with the same picture when it can help it).
+ * with the same picture when it can help it). On a night with orders of its own, one of the three is
+ * the night's until it has had them all.
  */
-export function offerThree(heat: Heat, most: number, used: readonly string[], rand: () => number): Command[] {
-  const all = poolFor(heat, most);
+export function offerThree(heat: Heat, most: number, used: readonly string[], rand: () => number, season?: Season): Command[] {
+  const all = poolFor(heat, most, season);
   const old = new Set(used);
   const recent = new Set(used.slice(-12));
   const out: Command[] = [];
@@ -92,9 +119,11 @@ export function offerThree(heat: Heat, most: number, used: readonly string[], ra
     out.push(list[Math.floor(rand() * list.length)]);
     return true;
   };
-  take((c) => c.people === 1);
-  take((c) => c.people >= 2);
-  while (out.length < 3 && take(() => true));
+  if (season) take((c) => c.season === season && !old.has(c.id));
+  const any = (c: Command) => !c.season;
+  if (!out.some((c) => c.people === 1)) take((c) => any(c) && c.people === 1);
+  if (!out.some((c) => c.people >= 2)) take((c) => any(c) && c.people >= 2);
+  while (out.length < 3 && take(any));
   // shuffled, so where one stands says nothing
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -115,6 +144,7 @@ const heatOf = (heat: Heat) => (id: string, toy: Toy, zh: string, en: string, zh
 const mild = heatOf(1);
 const spicy = heatOf(2);
 const hot = heatOf(3);
+const nights = (season: Season, list: Command[]): Command[] => list.map((c) => ({ ...c, season }));
 
 export const COMMANDS: Command[] = [
   /* ————————————————————— 温和 ————————————————————— */
@@ -249,7 +279,7 @@ export const COMMANDS: Command[] = [
   hot("h-type", "undercover", "{a}号说说自己喜欢什么样的人，全桌猜像谁。", "No. {a} describes their type. The table guesses who it sounds like."),
   hot("h-slow-dance", "dance", "{a}号和{b}号跳二十秒慢舞，没有音乐也要跳。", "Nos. {a} and {b} slow-dance for twenty seconds, music or not."),
   hot("h-first-thought", "straightface", "{a}号看着{b}号的眼睛十秒，然后说出心里第一句话。", "No. {a} looks into No. {b}'s eyes for ten seconds, then says the first thing on their mind."),
-  hot("h-miss-you", "punchline", "国王在{a}号的通讯录里挑一个人，{a}号给他发“我想你了”。", "The king picks someone from No. {a}'s contacts. No. {a} texts them “I miss you.”"),
+  hot("h-miss-you", "punchline", "{a}号拿起手机，假装打给暗恋的人，说一句“我想你了”，全桌听着。", "No. {a} picks up a phone, pretends to call their crush and says “I miss you.” The whole table listens."),
   hot("h-boldest", "truth", "{a}号问{b}号一个最大胆的问题，{b}号不答就喝三口。", "No. {a} asks No. {b} the boldest question they dare. Don't answer, and it's three sips.", "{a}号问{b}号一个最大胆的问题，{b}号不答就受罚两次。", "No. {a} asks No. {b} the boldest question they dare. Don't answer, and it's the penalty twice."),
   hot("h-album", "undercover", "国王说一到二十里的一个数，{a}号给大家看相册里倒数第几张照片。", "The king says a number from one to twenty. No. {a} shows the table that photo, counting back from the latest."),
   hot("h-i-like-you", "straightface", "{a}号和{b}号十指相扣，轮流说“我喜欢你”，先笑的喝两口。", "Nos. {a} and {b} lace fingers and take turns saying “I like you.” Laugh first and take two sips.", "{a}号和{b}号十指相扣，轮流说“我喜欢你”，先笑的受罚。", "Nos. {a} and {b} lace fingers and take turns saying “I like you.” Laugh first and take the penalty."),
@@ -259,7 +289,7 @@ export const COMMANDS: Command[] = [
   hot("h-best-partner", "superlatives", "{a}号说这桌人里谁当对象最合适，为什么。", "No. {a} says who at this table would make the best partner, and why."),
   hot("h-one-fist", "straightface", "{a}号和{b}号凑到只隔一拳，对视二十秒。", "Nos. {a} and {b} lean in until they're a fist apart and hold eye contact for twenty seconds."),
   hot("h-phone-minute", "clock", "{b}号可以看{a}号的手机一分钟，聊天记录除外。", "No. {b} gets one minute with No. {a}'s phone. Private chats are off limits."),
-  hot("h-reply", "punchline", "{a}号替{b}号回一条消息，{b}号看过才能发。", "No. {a} writes a reply to one of No. {b}'s messages. No. {b} approves it before it's sent."),
+  hot("h-reply", "punchline", "{a}号替{b}号想一句发给暗恋对象的开场白，{b}号念出来，全桌打分。", "No. {a} comes up with the first line No. {b} should text a crush. No. {b} reads it out and the table scores it."),
   hot("h-heartbeat", "wish", "{a}号说说上一次心动是什么时候，为了谁。", "No. {a} says when their heart last skipped a beat, and for whom."),
   hot("h-sexy", "undercover", "{a}号用三个证据证明{b}号很性感。", "No. {a} proves No. {b} is sexy with three pieces of evidence."),
   hot("h-gorgeous", "straightface", "{a}号和{b}号面对面，轮流说“你好美”，先躲开的喝两口。", "Face to face, Nos. {a} and {b} take turns saying “You're gorgeous.” Look away first and take two sips.", "{a}号和{b}号面对面，轮流说“你好美”，先躲开的受罚。", "Face to face, Nos. {a} and {b} take turns saying “You're gorgeous.” Look away first and take the penalty."),
@@ -274,4 +304,56 @@ export const COMMANDS: Command[] = [
   hot("h-hand-heart", "prompts", "{a}号摸着{b}号的手，猜他现在在想什么。", "No. {a} holds No. {b}'s hand and guesses what they're thinking."),
   hot("h-blind-date", "drama", "{a}号和{b}号第一次相亲，{c}号当介绍人，演一分钟。", "Nos. {a} and {b} are on a blind date set up by No. {c}. Act it out for one minute."),
   hot("h-dream", "truth", "{a}号说出这桌人里自己梦见过谁，梦到了什么。", "No. {a} says who at this table they've dreamed about, and what happened."),
+
+  /* ————————————————————— 圣诞 (12-19 to 12-26) ————————————————————— */
+  ...nights("xmas", [
+    mild("x-santa", "xmas", "{a}号当圣诞老人，问{b}号今年乖不乖，{b}号得举三个例子。", "No. {a} is Santa and asks No. {b} if they've been good this year. No. {b} owes three examples."),
+    mild("x-tree", "xmas", "{a}号站着当圣诞树，{b}号往他身上挂三样东西，掉了重来。", "No. {a} is the Christmas tree. No. {b} hangs three things on them. If one falls, start over."),
+    mild("x-carol", "tune", "{a}号和{b}号表演一句圣诞歌：一个唱，一个配铃铛声。", "Nos. {a} and {b} perform one line of a carol: one sings, the other does the bells."),
+    mild("x-present", "gift", "{a}号说一样想要的礼物，{b}号用桌上的东西当场变一个出来。", "No. {a} names a present they'd love. No. {b} makes it out of whatever's on the table."),
+    mild("x-reindeer", "xmas", "{a}号当驯鹿，拉着看不见的雪橇绕桌子一圈，铃铛声自己配。", "No. {a} is a reindeer. Pull an invisible sleigh once round the table and do the bells yourself."),
+    mild("x-unwrap", "gift", "{a}号拆一份看不见的礼物，明明很失望，还要说“我好喜欢”。", "No. {a} unwraps an invisible present, is plainly disappointed, and says “I love it!” anyway."),
+    mild("x-snowman", "freeze", "{a}号当雪人，大家一起数到十，他得慢慢化掉。", "No. {a} is a snowman. Everyone counts to ten while they slowly melt."),
+    spicy("x-naughty", "undercover", "{a}号替圣诞老人念淘气名单：桌上两个人，各报一条罪状。", "No. {a} reads out Santa's naughty list: two people at this table, and what each of them did."),
+    spicy("x-doorway", "straightface", "{a}号和{b}号站到门口，当头顶挂着槲寄生，对视十秒，先笑的喝一口。", "Nos. {a} and {b} stand under imaginary mistletoe and hold eye contact for ten seconds. Laugh first and take a sip.", "{a}号和{b}号站到门口，当头顶挂着槲寄生，对视十秒，先笑的受罚。", "Nos. {a} and {b} stand under imaginary mistletoe and hold eye contact for ten seconds. Laugh first and take the penalty."),
+    spicy("x-worst-gift", "truth", "{a}号说说收过最尴尬的礼物，谁送的也要说。", "No. {a} tells us the most awkward present they ever got, and who it was from."),
+    spicy("x-one-coat", "xmas", "{a}号和{b}号披同一件外套取暖，披到下一个国王出现。", "Nos. {a} and {b} share one coat to keep warm until the next king."),
+    hot("x-lap", "xmas", "{a}号当圣诞老人坐好，{b}号坐到他腿上许一个愿。", "No. {a} is Santa in his armchair. No. {b} sits on their lap and makes a wish."),
+    hot("x-mistletoe", "heart", "当{a}号和{b}号头顶有槲寄生：亲脸、亲手、碰鼻子，两个人自己挑一样。", "There's imaginary mistletoe over Nos. {a} and {b}. Cheek, hand or noses touching: they pick the kiss."),
+    hot("x-letter", "gift", "{a}号给圣诞老人写信，今年只要桌上的一个人，说出是谁，为什么。", "No. {a} writes to Santa: this year they want one person at this table. Say who, and why."),
+  ]),
+
+  /* ————————————————————— 跨年 (12-28 to 1-2) ————————————————————— */
+  ...nights("nye", [
+    mild("n-countdown", "popper", "{a}号和{b}号从十倒数到零，一人一个数，最后一起喊“新年快乐”。", "Nos. {a} and {b} count from ten to zero, a number each, then shout “Happy New Year!” together."),
+    mild("n-one-word", "clock", "{a}号用一个字总结过去这一年，再用一个字定下新的一年。", "No. {a} sums up the past year in one word, then picks one for the new year."),
+    mild("n-resolution", "wish", "{a}号替{b}号定一个新年目标，{b}号只能回答“没问题”。", "No. {a} makes a New Year's resolution for No. {b}, who may only answer “No problem.”"),
+    mild("n-firework", "popper", "{a}号当烟花：从地上升起来，在半空炸开，声音自己配。", "No. {a} is a firework: up from the ground, then a big burst, sound effects included."),
+    mild("n-headlines", "megaphone", "{a}号用播音腔播报自己这一年的三条头条。", "No. {a} reads out the top three headlines of their own year like a newsreader."),
+    mild("n-thanks", "gift", "{a}号感谢{b}号这一年做过的一件事，想不起来就现编一件。", "No. {a} thanks No. {b} for something they did this year. Nothing comes to mind? Make it up."),
+    spicy("n-unsaid", "truth", "{a}号说出这一年一直想说、又没说出口的一句话。", "No. {a} says the one thing they wanted to say all year and never did."),
+    spicy("n-fortune", "oracle", "{a}号预言{b}号新的一年桃花怎么样，要说得像真的。", "No. {a} foretells No. {b}'s love life in the new year, and makes it sound real."),
+    spicy("n-gave-up", "clock", "{a}号坦白上一个新年目标是什么，坚持了几天。", "No. {a} owns up: what was their last New Year's resolution, and how many days did it last?"),
+    spicy("n-toast", "nye", "{a}号说三句祝酒词：一句给过去，一句给今晚，一句给{b}号，两个人再喝一口。", "No. {a} makes a toast: one line to the past, one to tonight, one to No. {b}. Then both take a sip.", "{a}号说三句祝福：一句给过去，一句给今晚，一句给{b}号。", "No. {a} says three lines: one to the past, one to tonight, one to No. {b}."),
+    hot("n-midnight", "popper", "{a}号和{b}号演零点那一刻：从五倒数，数完拥抱十秒。", "Nos. {a} and {b} act out the stroke of midnight: five, four, three, two, one, then a hug for ten seconds."),
+    hot("n-heartbeats", "heart", "{a}号说这一年心动过几次，再说有没有今晚在座的人。", "No. {a} says how often their heart skipped a beat this year, and whether anyone here was the reason."),
+    hot("n-ear-wish", "wish", "{a}号在{b}号耳边说一个新年愿望，{b}号耳朵红了就算灵。", "No. {a} whispers a New Year's wish in No. {b}'s ear. If the ear turns red, it'll come true."),
+  ]),
+
+  /* ————————————————————— 春节 (a week before, to the lanterns) ————————————————————— */
+  ...nights("cny", [
+    mild("c-greetings", "cny", "{a}号和{b}号轮流说四个字的拜年话，不许重复，卡住的学一串鞭炮响。", "Nos. {a} and {b} take turns with New Year wishes, no repeats. Get stuck and be a string of firecrackers."),
+    mild("c-envelope", "cny", "{a}号塞给{b}号一个看不见的红包，{b}号要推三次才能收。", "No. {a} gives No. {b} an invisible red envelope. No. {b} has to refuse it three times before taking it."),
+    mild("c-auntie", "drama", "{a}号当亲戚，连问{b}号三个过年必问的问题，{b}号全程微笑。", "No. {a} is the auntie with the three questions everyone gets at New Year. No. {b} smiles all the way through."),
+    mild("c-lion", "dance", "{a}号当狮头，{b}号当狮尾，舞狮十秒。", "No. {a} is the lion's head, No. {b} the tail. Lion dance for ten seconds."),
+    mild("c-menu", "eat", "{a}号像饭店跑堂一样，飞快报出六道年夜饭。", "No. {a} rattles off six New Year's Eve dishes like a waiter in a hurry."),
+    mild("c-zodiac", "hide", "{a}号学自己的属相走一圈，大家猜属什么。", "No. {a} walks round the table as their zodiac animal. Everyone guesses which one."),
+    mild("c-gala", "megaphone", "{a}号当春晚主持人，隆重请{b}号上台，{b}号表演什么都行。", "No. {a} hosts the New Year gala and announces No. {b}, who comes on and performs anything at all."),
+    spicy("c-bonus", "price", "{a}号说今年的压岁钱或者奖金准备花在哪，不许说存起来。", "No. {a} says what this year's lucky money or bonus is going on. “Savings” doesn't count."),
+    spicy("c-matchmaker", "heart", "{a}号当媒人，把{b}号介绍给{c}号，缺点都要说成优点。", "No. {a} is the matchmaker, introducing No. {b} to No. {c}. Every flaw has to sound like a virtue."),
+    spicy("c-lucky-throw", "prompts", "{a}号和{b}号猜拳，每拳先说一句吉祥话，三局两胜，输的喝一口。", "Nos. {a} and {b} play rock paper scissors with a lucky wish before each throw. Best of three. Loser takes a sip.", "{a}号和{b}号猜拳，每拳先说一句吉祥话，三局两胜，输的受罚。", "Nos. {a} and {b} play rock paper scissors with a lucky wish before each throw. Best of three. Loser pays."),
+    hot("c-reunion", "drama", "{a}号和{b}号演失散多年的恋人在除夕重逢，要拥抱，要哭。", "Nos. {a} and {b} are long-lost lovers who meet again on New Year's Eve. Hug, and cry about it."),
+    hot("c-sweet-wish", "eat", "{a}号喂{b}号吃一口东西，再看着他的眼睛说一句最甜的拜年话。", "No. {a} feeds No. {b} a bite, then looks them in the eye with the sweetest New Year wish there is."),
+    hot("c-take-home", "truth", "{a}号说今年过年最想带桌上哪个人回家见爸妈，为什么。", "No. {a} says who at this table they'd take home to meet the parents this New Year, and why."),
+  ]),
 ];
