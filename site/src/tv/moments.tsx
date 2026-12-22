@@ -157,7 +157,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
         </div>
         {colors ? (
           <div className="tv-stamp-glass">
-            <Drinkers colors={cur.who.map((id) => colors[id] ?? 0)} mood={custom ? "wow" : "drink"} />
+            <Drinkers colors={cur.who.map((id) => colors[id] ?? 0)} mood={custom ? "wow" : cur.kind === "full" && room.game?.id === "rogue" && room.game.house?.K === "cup" ? "cup" : "drink"} />
           </div>
         ) : (
           glass && (

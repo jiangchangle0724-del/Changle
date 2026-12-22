@@ -1,0 +1,322 @@
+/*
+ * 国王杯's cup on 流氓十三张's table (games/rogueCup.tsx). Its picture is drawn by the table's own eye
+ * (scripts/art/rogue_table.py: CUP_AT, CUP_W), so it stands on the velvet at any size.
+ */
+.rgk {
+  --brew: #12b8c4;
+  --foam: #d6fbff;
+  /* where the drink's surface is, from the top of the picture */
+  --surface: 41%;
+  position: absolute;
+  left: calc(var(--rim) * 0.265);
+  top: calc(var(--rim) * -0.415);
+  width: calc(var(--rim) * 0.56);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+  user-select: none;
+}
+.rgk[data-level="2"] {
+  --brew: #e0005f;
+  --foam: #ffd3e4;
+  --surface: 36%;
+}
+.rgk[data-level="3"] {
+  --brew: #6f2cf0;
+  --foam: #c6ff5e;
+  --surface: 31%;
+}
+/* one king left in the deck: whoever turns it has all of this coming */
+.rgk-glow {
+  position: absolute;
+  inset: -52% -42% -22%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--lamp), color-mix(in oklab, var(--lamp) 62%, transparent) 34%, color-mix(in oklab, var(--brew) 44%, transparent) 62%, transparent);
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.rgk.is-next .rgk-glow {
+  opacity: 0.75;
+}
+.rgk-body {
+  position: absolute;
+  inset: 0;
+  /* it stands on its foot */
+  transform-origin: 50% 77%;
+}
+.rgk-body img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.rgk-body img.is-on {
+  opacity: 1;
+}
+.rgk-pour {
+  position: absolute;
+  inset: 0;
+}
+/* the bottle: its picture is drawn mid-pour, the mouth over the middle of the cup */
+.rgk-pour > img {
+  position: absolute;
+  left: 48.5%;
+  top: -66%;
+  width: 79.7%;
+  height: auto;
+  max-width: none;
+  transform-origin: 74% 32%;
+}
+.rgk-stream {
+  position: absolute;
+  left: 52.5%;
+  top: -13%;
+  width: 6.5%;
+  height: calc(var(--surface) + 13%);
+  border-radius: 99px;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--brew) 78%, black), var(--brew) 30%, color-mix(in oklab, var(--foam) 70%, var(--brew)) 52%, var(--brew) 74%);
+  translate: -50% 0;
+  clip-path: inset(0 0 100% 0);
+}
+.rgk-pour > b {
+  position: absolute;
+  left: 52.5%;
+  top: var(--surface);
+  width: 7%;
+  height: 7%;
+  border-radius: 50%;
+  background: var(--brew);
+  opacity: 0;
+}
+.rgk-pour > em {
+  position: absolute;
+  left: 52.5%;
+  top: var(--surface);
+  translate: -50% -50%;
+  opacity: 0;
+}
+.rgk-pour > em::before {
+  content: attr(data-t);
+  color: var(--moon);
+  font: 900 calc(var(--rim) * 0.2) / 1 var(--font-display);
+  -webkit-text-stroke: calc(var(--rim) * 0.045) var(--night);
+  paint-order: stroke fill;
+}
+/* how many are saved up, with a penalty of the table's own */
+.rgk-n {
+  position: absolute;
+  left: 73%;
+  top: 62%;
+  display: grid;
+  place-items: center;
+  min-width: calc(var(--rim) * 0.2);
+  padding: 0.18em 0.4em 0.22em;
+  border: 2px solid var(--night);
+  border-radius: var(--r-pill);
+  background: var(--lamp);
+  color: var(--night);
+  font: 900 max(12px, calc(var(--rim) * 0.095)) / 1 var(--font-text);
+}
+.rgk-n::before {
+  content: attr(data-t);
+}
+/* a round's clock has the middle of the table to itself */
+.rgk {
+  transition: opacity var(--dur-enter);
+}
+.rgp.is-round .rgk,
+.tvr:is(.is-garden, .is-grab, .is-sevens) .rgk {
+  opacity: 0;
+}
+/* (with less motion the cup is simply fuller) */
+@media (prefers-reduced-motion: reduce) {
+  .rgk-pour {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rgk {
+    animation: rgk-set 0.5s var(--ease-pop) both;
+  }
+  .rgk.is-pouring .rgk-body {
+    animation: rgk-gulp 0.62s var(--ease-out) 0.3s both;
+  }
+  .rgk.is-next .rgk-glow {
+    animation: rgk-warn 1.3s ease-in-out infinite alternate;
+  }
+  .rgk.is-next .rgk-body {
+    animation: rgk-shiver 3.2s ease-in-out infinite;
+  }
+  .rgk.is-drunk .is-over {
+    animation: rgk-over 0.62s var(--ease-out) both;
+    transform-origin: 34% 62%;
+  }
+  .rgk-pour > img {
+    animation: rgk-bottle 1.1s var(--ease-out) both;
+  }
+  .rgk-stream {
+    animation: rgk-stream 0.78s linear 0.16s both;
+  }
+  .rgk-pour > em {
+    animation: rgk-drop 0.6s cubic-bezier(0.5, 0, 0.75, 0.6) both;
+  }
+  .rgk-pour > b {
+    animation: rgk-splash 0.5s cubic-bezier(0.2, 0.7, 0.5, 1) 0.34s both;
+  }
+  .rgk-pour > b:nth-of-type(1) {
+    --dx: -260%;
+    --dy: -330%;
+  }
+  .rgk-pour > b:nth-of-type(2) {
+    --dx: 240%;
+    --dy: -380%;
+    animation-delay: 0.38s;
+  }
+  .rgk-pour > b:nth-of-type(3) {
+    --dx: -430%;
+    --dy: -170%;
+    animation-delay: 0.45s;
+    scale: 0.7;
+  }
+  .rgk-pour > b:nth-of-type(4) {
+    --dx: 420%;
+    --dy: -210%;
+    animation-delay: 0.42s;
+    scale: 0.8;
+  }
+  .rgk-pour > b:nth-of-type(5) {
+    --dx: -120%;
+    --dy: -480%;
+    animation-delay: 0.52s;
+    scale: 0.6;
+  }
+  .rgk-pour > b:nth-of-type(6) {
+    --dx: 110%;
+    --dy: -540%;
+    animation-delay: 0.58s;
+    scale: 0.55;
+  }
+  .rgk-n {
+    animation: rgk-count 0.4s var(--ease-pop) both;
+  }
+}
+@keyframes rgk-set {
+  from {
+    transform: translateY(-34%) scale(1.12);
+    opacity: 0;
+  }
+}
+@keyframes rgk-gulp {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  24% {
+    transform: scale(1.1, 0.88);
+  }
+  52% {
+    transform: scale(0.95, 1.08);
+  }
+  76% {
+    transform: scale(1.03, 0.97);
+  }
+}
+@keyframes rgk-warn {
+  from {
+    opacity: 0.4;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+@keyframes rgk-shiver {
+  0%,
+  82%,
+  100% {
+    transform: rotate(0);
+  }
+  85%,
+  91% {
+    transform: rotate(-3.4deg);
+  }
+  88%,
+  94% {
+    transform: rotate(3.4deg);
+  }
+}
+@keyframes rgk-over {
+  from {
+    transform: rotate(-62deg) translateY(-12%);
+  }
+  46% {
+    transform: rotate(7deg);
+  }
+  70% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes rgk-bottle {
+  0% {
+    transform: translate(26%, -14%) rotate(-64deg);
+    opacity: 0;
+  }
+  17%,
+  68% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translate(26%, -14%) rotate(-64deg);
+    opacity: 0;
+  }
+}
+@keyframes rgk-stream {
+  0% {
+    clip-path: inset(0 0 100% 0);
+  }
+  18%,
+  72% {
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    clip-path: inset(100% 0 0 0);
+  }
+}
+@keyframes rgk-drop {
+  0% {
+    transform: translateY(calc(var(--rim) * -0.62)) scale(1.25);
+    opacity: 0;
+  }
+  22%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes rgk-splash {
+  0% {
+    transform: translate(-50%, -50%);
+    opacity: 1;
+  }
+  55% {
+    transform: translate(calc(-50% + var(--dx) * 0.7), calc(-50% + var(--dy)));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) * 0.2));
+    opacity: 0;
+  }
+}
+@keyframes rgk-count {
+  from {
+    transform: scale(0.2);
+  }
+}
