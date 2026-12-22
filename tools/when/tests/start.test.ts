@@ -81,7 +81,7 @@ test("the host asks, people say, the host sets it: the start goes into the set t
   assert.deepEqual(starts(room), [], "no more asking");
   assert.deepEqual(votes(room), [[], []]);
   assert.equal(whenLabel(SAT, "eve", "zh", set.from, set.to), "11月21日 周六 晚上 18:30 开始");
-  assert.equal(whenLabel(SAT, "eve", "en", set.from, set.to), "Sat, Nov 21, from 18:30");
+  assert.equal(whenLabel(SAT, "eve", "en", set.from, set.to), "Sat, Nov 21, from 6:30 pm");
 });
 
 test("within a time set to the minute the start moves and the end stays; setting the time again stops the asking", () => {

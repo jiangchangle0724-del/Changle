@@ -1,278 +1,120 @@
 /*
- * 木头人蹦迪 on the big screen (party/freeze/TvFreeze.tsx): the dance floor and everyone dancing
- * in the game's gel, "不许动！" when the track cuts, who moved, the last one standing.
+ * 木头人蹦迪 on the big screen (party/freeze/TvFreeze.tsx): the club fills the screen
+ * (party/freeze/club/club.css); one line at the bottom left, clear of the table's code on the right.
  */
-
-.tvfz-top {
+/* where everyone stands: under the sign, over the line and the code */
+.tvfz-view {
   position: absolute;
-  left: 120px;
-  right: 120px;
-  top: 140px;
-  z-index: 2;
+  inset: 112px 60px 168px;
+  pointer-events: none;
+}
+.tvfz::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: 210px;
+  background: linear-gradient(to top, color-mix(in oklab, var(--night) 82%, transparent), transparent);
+  pointer-events: none;
+}
+.tvfz-foot {
+  position: absolute;
+  z-index: 3;
+  left: 64px;
+  right: 420px;
+  bottom: 34px;
+}
+.tvfz-line {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  text-align: center;
-}
-.tvfz-head {
-  margin: 0;
-}
-.tvfz-head .tvx-bi {
-  align-items: center;
-  font-size: 72px;
-}
-.tvfz-line,
-.tvfz-dance {
-  max-width: 1100px;
+  gap: 4px 18px;
   margin: 0;
   color: var(--moon);
-  font-size: 34px;
-  font-weight: 700;
+  font-size: 40px;
+  font-weight: 800;
   line-height: 1.3;
-  text-wrap: balance;
 }
-.tvfz-dance {
-  font-size: 44px;
-  font-weight: 900;
-  animation: tvfz-bop 0.5s ease-in-out infinite alternate;
-}
-@keyframes tvfz-bop {
-  to {
-    translate: 0 -6px;
-  }
-}
-.tvfz-row {
-  position: absolute;
-  left: 80px;
-  right: 80px;
-  bottom: 120px;
-}
-.tvfz-crown {
-  /* a winner's crown: the podium's colour (tv-show.css .tvx-crown) */
-  color: var(--gel-amber);
-  filter: drop-shadow(0 0 30px color-mix(in oklab, var(--gel-amber) 60%, transparent));
-  animation: tvx-pop 0.6s var(--ease-pop) both;
-}
-.tvfz-big {
-  margin: 0;
+.tvfz-line strong {
   color: var(--gel);
   font-family: var(--font-display);
-  font-size: 68px;
-  font-weight: 900;
-  line-height: 1.1;
-  text-shadow: 0 0 40px color-mix(in oklab, var(--gel) 45%, transparent);
-  text-wrap: balance;
-  animation: tvx-pop 0.5s var(--ease-pop) both;
-}
-.tvfz-big.is-caught {
-  color: var(--stop);
-}
-.tvfz-big.is-still {
-  color: var(--go);
-}
-
-/* the club behind the dancers (parts.tsx StageLights): the floor flashing on the beat, two beams */
-.tvfz .fz-lights {
-  z-index: 0;
-}
-.tvfz .fz-floor {
-  height: 58%;
-  gap: 10px;
-  transform: perspective(900px) rotateX(56deg);
-}
-/* the freeze: 定住！ and the pose side by side, above the dancers */
-.tvfz.is-freeze .tvfz-top {
-  flex-direction: row;
-  justify-content: center;
-  gap: 64px;
-  top: 120px;
-}
-.tvfz .fz-floor i {
-  border-radius: 8px;
-}
-
-/* this round's freeze pose */
-.tvfz-pose {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 14px 34px 14px 14px;
-  border-radius: 32px;
-  background: color-mix(in oklab, var(--night) 72%, transparent);
-  box-shadow: inset 0 0 0 2px var(--line-soft);
-  text-align: left;
-}
-.tvfz-pose .pose-pic {
-  width: 96px;
-  height: 115px;
-  padding: 6px;
-  border-radius: 22px;
-  background: color-mix(in oklab, var(--gel) 16%, var(--night));
-  color: color-mix(in oklab, var(--gel) 60%, var(--moon));
-}
-.tvfz-pose small {
-  display: block;
-  color: var(--haze);
-  font-size: 26px;
-  font-weight: 700;
-}
-.tvfz-pose .tvx-bi {
   font-size: 48px;
 }
-.tvfz-pose.is-now {
-  box-shadow:
-    inset 0 0 0 3px var(--gel),
-    0 0 60px -10px var(--gel);
-  animation: tvx-pop 0.5s var(--ease-pop) both;
-}
-.tvfz-pose.is-now .pose-pic {
-  background: var(--gel);
-  color: var(--night);
-}
-
-/* the moment the track cuts */
-.tvfz-stop {
-  margin: 0;
-  animation: tvfz-slam 0.35s var(--ease-pop) both;
-}
-.tvfz-stop .tvx-bi {
-  align-items: center;
-  font-size: 150px;
-}
-.tvfz-stop .tvx-bi-main {
+.tvfz-line.is-fresh strong {
   color: var(--moon);
-  text-shadow:
-    0 0 30px var(--gel),
-    0 0 90px var(--gel);
 }
-@keyframes tvfz-slam {
+.tvfz-line .fz-fresh-tag {
+  padding: 4px 18px;
+  font-size: 32px;
+}
+.tvfz-line.is-verdict {
+  font-family: var(--font-display);
+  font-size: 58px;
+  font-weight: 900;
+}
+.tvfz-line.is-verdict.is-caught {
+  color: var(--stop);
+}
+.tvfz-line small {
+  flex-basis: 100%;
+  color: var(--haze);
+  font-family: var(--font-text);
+  font-size: 32px;
+}
+.tvfz .fz-splash {
+  position: absolute;
+  top: 28%;
+  z-index: 5;
+}
+.tvfz .fz-splash > span {
+  font-size: 250px;
+  text-shadow:
+    0 6px 0 #6a3712,
+    0 12px 0 #4a2309,
+    0 30px 70px rgba(24, 8, 0, 0.75);
+}
+.tvfz.is-end .tvx-round {
+  visibility: hidden;
+}
+/* the four photos, two either side of the winner */
+.tvfz-photos {
+  position: absolute;
+  inset: 150px 64px auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 250px 250px;
+  grid-auto-flow: row;
+  justify-content: space-between;
+  gap: 26px 0;
+}
+.tvfz-photos .fz-photo {
+  padding: 12px 12px 0;
+  animation: tvfz-pin 0.5s var(--ease-pop) both;
+}
+.tvfz-photos .fz-photo:nth-child(1) {
+  animation-delay: 1.2s;
+}
+.tvfz-photos .fz-photo:nth-child(2) {
+  animation-delay: 1.6s;
+}
+.tvfz-photos .fz-photo:nth-child(3) {
+  animation-delay: 2s;
+}
+.tvfz-photos .fz-photo:nth-child(4) {
+  animation-delay: 2.4s;
+}
+.tvfz-photos .fz-photo figcaption {
+  padding: 6px 2px 9px;
+  font-size: 23px;
+}
+@keyframes tvfz-pin {
   from {
     opacity: 0;
-    scale: 1.8;
+    scale: 1.5;
   }
 }
-.tvfz.is-freeze .tvx-wash {
-  filter: saturate(0.4) brightness(0.8);
-}
-
-/* the music cuts: a white flash that settles into ice, and snowflakes spinning in (as on the phones) */
-.tvfz-flash {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: color-mix(in oklab, var(--gel) 12%, transparent);
-  animation: tvfz-flash 0.7s ease-out both;
-}
-@keyframes tvfz-flash {
-  from {
-    background: color-mix(in oklab, var(--moon) 90%, transparent);
-  }
-}
-.tvfz-flakes {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.tvfz-flake {
-  position: absolute;
-  color: color-mix(in oklab, var(--gel) 70%, var(--moon));
-  opacity: 0.55;
-  animation: tvfz-flake 0.8s var(--ease-pop) both;
-}
-.tvfz-flake:nth-child(1) {
-  top: 14%;
-  left: 7%;
-}
-.tvfz-flake:nth-child(2) {
-  top: 18%;
-  right: 9%;
-  animation-delay: 0.05s;
-}
-.tvfz-flake:nth-child(3) {
-  top: 44%;
-  left: 3%;
-  animation-delay: 0.1s;
-}
-.tvfz-flake:nth-child(4) {
-  top: 40%;
-  right: 4%;
-  animation-delay: 0.15s;
-}
-.tvfz-flake:nth-child(5) {
-  top: 9%;
-  left: 30%;
-  animation-delay: 0.2s;
-}
-.tvfz-flake:nth-child(6) {
-  top: 11%;
-  right: 30%;
-  animation-delay: 0.25s;
-}
-.tvfz-flake:nth-child(7) {
-  top: 60%;
-  left: 12%;
-  animation-delay: 0.3s;
-}
-.tvfz-flake:nth-child(8) {
-  top: 58%;
-  right: 13%;
-  animation-delay: 0.35s;
-}
-@keyframes tvfz-flake {
-  from {
-    rotate: -90deg;
-    scale: 0;
-  }
-}
-
-/* everyone on the floor, large */
-.tvfz-dancers {
-  position: absolute;
-  left: 60px;
-  right: 60px;
-  bottom: 110px;
-}
-/* dancing on the beat, neighbours on the off-beat; stopped dead mid-move when the music cuts */
-.tvfz-dancers .lineup-fig[data-pose="dance"] {
-  animation-duration: var(--beat);
-  animation-delay: var(--beat-delay);
-  animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
-}
-.tvfz-dancers .lineup-fig[data-pose="dance"]:nth-child(even) {
-  animation-delay: calc(var(--beat-delay) - var(--beat));
-}
-.tvfz-dancers.is-frozen .lineup-fig {
-  animation-play-state: paused;
-}
-.tvfz-dancers.is-frozen .lineup-fig[data-pose="dance"] {
-  filter: saturate(0.55) brightness(1.08) drop-shadow(0 0 14px color-mix(in oklab, var(--gel) 55%, var(--moon)));
-}
-/* slow motion (慢动作): the line goes cold, the dancers leave a trail as in a long exposure */
-.tvfz-dance.is-slow {
-  letter-spacing: 0.06em;
-  text-shadow: 0 0 36px var(--gel-violet);
-}
-.tvfz-dancers.is-slow .lineup-fig[data-pose="dance"] {
-  filter: drop-shadow(-24px 0 0 color-mix(in oklab, var(--gel-violet) 40%, transparent)) drop-shadow(-48px 0 0 color-mix(in oklab, var(--gel-violet) 18%, transparent));
-}
-.tvfz-dancers .lineup {
-  --fig-h: 300px;
-  gap: 40px;
-  height: calc(var(--fig-h) + 40px);
-}
-.tvfz-dancers .lineup.is-crowded {
-  --fig-h: 200px;
-  gap: 16px;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .tvfz-dance,
-  .tvfz-crown,
-  .tvfz-big,
-  .tvfz-stop,
-  .tvfz-flash,
-  .tvfz-flake {
+  .tvfz-photos .fz-photo {
     animation: none;
   }
 }

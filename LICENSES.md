@@ -51,6 +51,17 @@ game mechanic is not protected; names, card texts and art are. So (2026-11-02, t
 * The sounds are the site's own synthesised ones (`site/src/lib/sfx.ts`, played through
   `party/straightface/sounds.ts`): no recordings, nothing to license.
 
+# 木头人蹦迪 · Freeze Dance: the voice
+
+The game's spoken lines (`site/public/sounds/freeze/`, 木头人！, the poses' names and the tricks, since
+2026-12-21) were made by `site/scripts/freeze_voice.py` on our own computer with
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (English) and
+[Kokoro-82M-v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) (Chinese), small open speech
+models under the Apache License 2.0, run with [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)
+(MIT). The voices are the models' own stock voices, no real person's voice was cloned, and the words are
+the site's own. Pitched up and mixed by the script. The music (`site/src/lib/nightset.ts`,
+`site/src/lib/music.ts`) and every other sound in the game are the site's own code: no recordings.
+
 # 约时间 · When Works: the pictures
 
 The four pictures in `tools/when/src/client/art/` are **AI-made**, drawn with OpenAI's built-in

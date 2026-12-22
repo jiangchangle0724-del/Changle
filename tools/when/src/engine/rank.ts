@@ -1,7 +1,7 @@
 // Who can come when, and the best three. The rule is fixed so a person can count it by hand:
 //   1. A slot is out when someone who must be there isn't free for it, or when fewer than the
-//      least number of people (free plus could-move-things) can come.
-//   2. The rest go by how many are free; then by how many could move things; then the earlier slot.
+//      least number of people (free, plus those who will try) can come.
+//   2. The rest go by how many are free; then by how many will try to come (尽量来); then the earlier slot.
 // By the period, a slot's people are those who suit its best stretch (minutes.ts: half an hour or
 // more that suits the most), so someone free only before seven and someone free only after eight
 // don't count as meeting on the same evening; the stretch is one everyone who must be there can
@@ -57,7 +57,7 @@ function outOf(t: Tally, must: readonly Person[], minPeople: number): Tally["out
 }
 
 /**
- * A slot at a set time of it (the time the host set): who is free, and who could move things, for
+ * A slot at a set time of it (the time the host set): who is free, and who will try, for
  * all of it. Without minutes, or for the whole period, the slot as everyone answered it.
  */
 export function atTime(t: Tally, people: readonly Person[], grain: EventState["grain"], from?: number, to?: number): Tally {
@@ -77,17 +77,18 @@ export function best(tallies: readonly Tally[], n = 3): Tally[] {
     .map(({ t }) => t);
 }
 
-/** Why a slot is where it is: "8 个人里 7 个有空，阿May 可以调" / "7 of 8 free, May could move things". */
+/** Who can make a time: "6 个人都能来" when everyone can, "8 个人里 7 个有空，阿May 尽量来" otherwise; "7 of 8 free, May will try". */
 export function reason(t: Tally, people: readonly Person[], lang: Lang): string {
   const total = people.length;
   const { yes, maybe } = counted(t);
   const names = maybe.map((id) => people.find((p) => p.id === id)?.name ?? "").filter(Boolean);
+  if (total > 1 && yes.length === total) return lang === "zh" ? `${total} 个人都能来` : `All ${total} can come`;
   if (lang === "zh") {
     const head = `${total} 个人里 ${yes.length} 个有空`;
     if (!names.length) return head;
-    return names.length <= 3 ? `${head}，${names.join("、")} 可以调` : `${head}，${names.length} 个可以调`;
+    return names.length <= 3 ? `${head}，${names.join("、")} 尽量来` : `${head}，${names.length} 个尽量来`;
   }
   const head = `${yes.length} of ${total} free`;
   if (!names.length) return head;
-  return names.length <= 3 ? `${head}, ${names.join(", ")} could move things` : `${head}, ${names.length} could move things`;
+  return names.length <= 3 ? `${head}, ${names.join(", ")} will try` : `${head}, ${names.length} will try`;
 }

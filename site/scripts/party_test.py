@@ -105,7 +105,7 @@ def seat_table(browser, names, lang="zh"):
     guests = []
     for n in names[1:]:
         g = phone(browser, n, lang)
-        g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
+        g.goto(BASE + f"t/{code}", wait_until="networkidle")
         g.wait_for_timeout(250)
         g.locator(".join-card input").fill(n)
         g.locator(".join-card button[type=submit]").click()
@@ -135,7 +135,8 @@ def by_pid(pages, pid):
 
 
 def errors(pages):
-    errs = [(g._name, e) for g in pages for e in g._errs if "favicon" not in e and "WebSocket" not in e]
+    # (Chrome's note that a phone nobody has touched yet can't buzz isn't an error of ours)
+    errs = [(g._name, e) for g in pages for e in g._errs if "favicon" not in e and "WebSocket" not in e and "navigator.vibrate" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
 
@@ -555,24 +556,81 @@ def t_postit_online(browser):
 
 # ------------------------------------------------------------------ freeze
 
+def fz_phase(pg):
+    return pg.evaluate("() => document.querySelector('.fz')?.dataset.phase")
+
+
+def fz_cut(pg):
+    """The judge stops the music himself, as soon as it plays."""
+    pg.locator(".fz-cut:not([disabled])").click(timeout=8000)
+    return until(lambda: fz_phase(pg) == "freeze", 2000, 40)
+
+
 def t_freeze_single(browser):
-    pg = phone(browser, "solo", players=PLAYERS[:3])
-    pg.goto(BASE + "#/g/freeze", wait_until="networkidle")
-    pg.wait_for_selector(".setup-panel")
+    pg = phone(browser, "solo", players=PLAYERS[:4])
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    ok(pg.locator(".fz-how li").count() == 3, "the rules are three pictures")
+    ok(pg.locator(".fz-foot button, .game-foot button").count() == 2 and "淘汰赛 · 随机换歌 · 花样全开" in pg.locator(".game-setup").inner_text(), "before the music there's one line of what's chosen, and one big button")
+    ok(pg.locator(".fz-tag").count() == 4, "everyone's on the floor, by name")
+    ok(pg.evaluate("() => document.documentElement.scrollHeight <= innerHeight"), "all of it on one screen")
     shot(pg, "fz-setup")
+    pg.locator(".game-setup").click()
+    pg.wait_for_timeout(400)
+    ok(pg.locator(".ui-switch[aria-pressed=true]").count() == 3, "the three tricks are on")
+    shot(pg, "fz-options")
+    pg.locator(".ui-switch", has_text="慢动作").click()
+    pg.get_by_role("button", name="好了").click()
+    pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
-    pg.wait_for_selector(".fz-stage.is-dance")
-    pg.wait_for_timeout(1500)
+    ok(until(lambda: fz_phase(pg) == "dance"), "dancing")
+    pg.wait_for_timeout(1200)
+    ok("音乐随时会停" in pg.locator(".fz-foot").inner_text() and pg.locator(".fz-fresh").count() == 0, "round 1: only dance and freeze")
     shot(pg, "fz-dance")
-    pg.wait_for_selector(".fz-stage.is-freeze", timeout=22000)
+    ok(fz_cut(pg), "the judge can stop it himself")
+    ok("木头人" in pg.locator(".fz-splash").inner_text(), "木头人！ across the screen")
     pg.wait_for_timeout(500)
-    pg.locator(".fz-catch-btn").first.click()
+    # pushed over by mistake, stood up again, and the right one pushed over
+    first, second = pg.locator(".fz-catch-btn").nth(0), pg.locator(".fz-catch-btn").nth(1)
+    first.click()
+    ok(first.get_attribute("aria-pressed") == "true" and "推倒 1 个" in pg.locator(".game-actions").inner_text(), "a tap pushes one over")
+    first.click()
+    ok(first.get_attribute("aria-pressed") == "false" and "没人动" in pg.locator(".game-actions").inner_text(), "another stands it up")
+    # a flick, too
+    r = second.bounding_box()
+    x, y = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+    pg.mouse.move(x, y)
+    pg.mouse.down()
+    for k in range(1, 8):
+        pg.mouse.move(x + k * 12, y)
+    pg.mouse.up()
+    ok(second.get_attribute("aria-pressed") == "true", "a flick pushes one over")
+    ok(second.locator(".fz-moved").count() == 1, "marked as moved")
     shot(pg, "fz-freeze")
+    ok(until(lambda: fz_phase(pg) == "judge", 6000), "the hold ends by itself")
+    ok("可以动了" in pg.locator(".fz-foot").inner_text(), "and says so")
     pg.locator(".game-actions button.btn-primary").click()
     pg.wait_for_timeout(900)
     ok(pg.locator(".stamp-layer").count() == 1, "the caught dancer drinks before the music comes back")
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".fz-stage.is-dance").count() == 1, 4000), "music back on: round 2")
+    ok(until(lambda: fz_phase(pg) == "dance", 4000), "music back on: round 2")
+    ok("定格造型" in pg.locator(".fz-fresh").inner_text(), "with its new trick, the poses")
+    shot(pg, "fz-round2")
+    ok(until(lambda: pg.locator(".fz-tag.is-bench").count() == 1, 6000), "whoever is out watches from the bench")
+    ok(fz_cut(pg), "round 2 cut")
+    pg.locator(".fz-catch-btn").first.click()
+    pg.locator(".game-actions button.btn-primary").click()
+    clear_stamps([pg])
+    ok(until(lambda: "假停" in pg.locator(".fz-fresh").inner_text(), 5000), "slow motion is off, so round 3 brings the fake stop")
+    ok(fz_cut(pg), "round 3 cut")
+    pg.locator(".fz-catch-btn").first.click()
+    pg.locator(".game-actions button.btn-primary").click()
+    clear_stamps([pg])
+    ok(until(lambda: fz_phase(pg) == "end", 5000), "one left: the end")
+    ok("最后的木头人" in pg.locator(".fz-end-title").inner_text() and "第一个倒" in pg.locator(".fz-end-line").inner_text(), "who won, and who fell first")
+    shot(pg, "fz-end")
+    pg.get_by_role("button", name="再来一局").click()
+    ok(until(lambda: fz_phase(pg) == "setup", 3000), "and round again")
     errors([pg])
     pg.context.close()
 
@@ -598,33 +656,40 @@ def notes_in(pg, ms):
 
 def t_freeze_sound(browser):
     pg = phone(browser, "solo-sound", players=PLAYERS[:3], sound=True)
-    pg.goto(BASE + "#/g/freeze", wait_until="networkidle")
-    pg.wait_for_selector(".setup-panel")
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
     ok(pg.locator(".fz-sound").count() == 0, "sound on: nothing to say on the setup screen")
-    pg.get_by_role("button", name="迪斯科").click()  # the busiest groove, so the note counts below mean something
+    pg.locator(".game-setup").click()
+    pg.get_by_role("button", name="迪斯科", exact=True).click()  # a busy song, so the note counts below mean something
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
-    pg.wait_for_selector(".fz-stage.is-dance")
+    ok(until(lambda: fz_phase(pg) == "dance"), "dancing")
+    pg.wait_for_timeout(900)
     pg.evaluate(SPY_NOTES)
     ok(notes_in(pg, 1000) > 8, "the music plays")
     btn = pg.get_by_role("button", name="没声音？")
-    ok(btn.count() == 1, "没声音？ sits under the floor")
+    ok(btn.count() == 1, "没声音？ is there")
     btn.click()
     pg.wait_for_timeout(700)
     ok(pg.evaluate("() => window.__kicks") == 1, "the tap stops and starts the sound")
     ok(notes_in(pg, 1000) > 8, "and the music goes on")
     ok("静音键" in pg.locator(".fz-sound .hint").inner_text(), "with the things to check on the phone")
     shot(pg, "fz-nosound")
-    pg.wait_for_selector(".fz-stage.is-freeze", timeout=22000)
-    pg.wait_for_timeout(400)
-    ok(notes_in(pg, 600) == 0, "the restarted music stops with the cut too")
+    ok(fz_cut(pg), "cut")
+    ok("freeze" in [x["line"] for x in pg.evaluate("() => window.__fzSaid || []")], "木头人！ is said out loud")
+    pg.wait_for_timeout(1700)
+    ok(notes_in(pg, 500) == 0, "the restarted music stops with the cut too, and the wood has gone quiet")
     ok(pg.locator(".fz-sound").count() == 0, "no sound line while frozen")
     pg.locator(".fz-catch-btn").first.click()
     pg.locator(".game-actions button.btn-primary").click()
     pg.wait_for_timeout(900)
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".fz-stage.is-dance").count() == 1, 4000), "round 2")
-    pg.wait_for_timeout(1000)
+    ok(until(lambda: fz_phase(pg) == "dance", 4000), "round 2")
+    pg.wait_for_timeout(4200)
     ok(pg.evaluate("() => window.__kicks") == 2 and notes_in(pg, 1000) > 8, "every round stops and starts the sound once before the music")
+    said = [x["line"] for x in pg.evaluate("() => window.__fzSaid")]
+    ok("newPose" in said and any(x.startswith("pose") for x in said), f"the new trick and the pose are said before the beat ({said})")
     errors([pg])
     pg.context.close()
 
@@ -633,11 +698,14 @@ def t_freeze_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     start_game(host, everyone, "freeze")
-    # these phones have their sound off in the settings (phone()): the game says so, with the switch
-    ok(all("关了" in g.locator(".fz-sound").inner_text() for g in everyone), "every phone says its sound is off")
     shot(host, "fz-net-ready")
-    host.get_by_role("button", name="放音乐").click()
+    shot(guests[0], "fz-net-ready-guest")
+    ok(guests[0].locator(".fz-foot .game-setup").count() == 0 and "等主人放音乐" in guests[0].locator(".fz-foot").inner_text(), "a guest isn't shown the host's switches")
+    ok(all(g.evaluate("() => document.documentElement.scrollHeight <= innerHeight") for g in everyone), "all of it on one screen")
+    host.get_by_role("button", name=re.compile("放音乐")).click()
     ok(all(until(lambda g=g: view(g)["phase"] == "dance") for g in everyone), "every phone dancing")
+    # these phones have their sound off in the settings (phone()): the game says so, with the switch
+    ok(all(until(lambda g=g: "关了" in g.locator(".fz-sound").inner_text(), 3000) for g in everyone), "every phone says its sound is off")
     host.wait_for_timeout(2500)
     shot(guests[0], "fz-net-dance")
     # Mia turns her sound on mid-round: the music joins on the beat, and the line turns into 没声音？
@@ -651,17 +719,22 @@ def t_freeze_online(browser):
     mia.wait_for_timeout(400)
     ok(mia.locator(".fz-sound").count() == 0, "no sound line while frozen")
     host.wait_for_timeout(300)
-    # Mia owns up; the host catches Jay
+    # Mia owns up; the host pushes Jay over
     guests[0].get_by_role("button", name="我动了").click()
+    ok(until(lambda: "你动了" in mia.locator(".fz-splash").inner_text(), 2000), "her phone says so")
+    ok(guests[1].locator(".fz-catch-btn").count() == 0, "a guest can't push anyone over")
     host.locator(".fz-catch-btn", has_text="Jay").click()
     shot(host, "fz-net-freeze")
     shot(guests[1], "fz-net-freeze-guest")
-    ok(until(lambda: view(host)["phase"] in ("result", "end"), 6000), "judged")
-    host.wait_for_timeout(600)
-    shot(host, "fz-net-result")
-    v = view(host)
-    ok(v["phase"] == "end" and v["winner"] == me(host), "knockout: Mia and Jay out, Steve wins")
+    ok(until(lambda: view(host)["phase"] == "result", 7000), "judged")
+    ok(until(lambda: "最后的木头人是" in guests[1].locator(".fz-foot").inner_text(), 2000), "Mia and Jay out: they drink first, and every phone holds its breath")
+    ok(host.get_by_role("button", name="马上下一轮").count() == 0 and host.get_by_role("button", name="马上揭晓").count() == 1, "no next round to start")
+    ok(until(lambda: view(host)["phase"] == "end", 9000) and view(host)["winner"] == me(host), "then the winner's crowned: Steve")
     clear_stamps(everyone)
+    ok("Steve" in guests[1].locator(".fz-end-title").inner_text(), "every phone says who's left standing")
+    shot(host, "fz-net-end")
+    host.get_by_role("button", name="再来一局").click()
+    ok(all(until(lambda g=g: view(g)["phase"] == "ready", 3000) for g in everyone), "and round again")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -682,102 +755,174 @@ FAKE_MOTION = """() => {
 }"""
 
 
+def to_round(host, everyone, n):
+    """Play on (nobody moves) until round n is dancing."""
+    for _ in range(12):
+        v = view(host)
+        if v["round"] >= n and v["phase"] == "dance":
+            return v
+        if v["phase"] == "result":
+            clear_stamps(everyone, wait=False)
+            b = host.get_by_role("button", name="马上下一轮")
+            if b.count():
+                b.click()
+        until(lambda: view(host)["phase"] != v["phase"], 45000)
+    return view(host)
+
+
 def t_freeze_online_more(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     mia, jay = guests
     start_game(host, everyone, "freeze")
-    host.get_by_role("button", name="喝酒版").click()
+    host.locator(".game-setup").click()
+    host.get_by_role("button", name="喝酒版", exact=True).click()
     ok(until(lambda: view(host)["mode"] == "drink"), "drinking mode")
-    ok(host.locator(".fz-option").first.get_attribute("aria-pressed") == "true", "freeze poses on by default")
-    ok(mia.locator(".fz-option").first.is_disabled(), "only the host switches poses")
-    ok(host.get_by_role("button", name=re.compile("慢动作")).get_attribute("aria-pressed") == "true", "slow motion on by default")
+    ok(until(lambda: host.locator(".ui-switch[aria-pressed=true]").count() == 3), "every trick on by default")
+    host.get_by_role("button", name=re.compile("假停")).click()
+    ok(until(lambda: view(host)["fakes"] is False), "the host switches one off")
+    host.keyboard.press("Escape")
+    host.wait_for_timeout(400)
+    # the ready room: Mia picks up her phone, shakes it and holds it still
     fake_sensor(mia)
     mia.evaluate(FAKE_MOTION)
-    host.get_by_role("button", name="放音乐").click()
+    host.get_by_role("button", name=re.compile("放音乐")).click()
     ok(all(until(lambda g=g: view(g)["phase"] == "dance") for g in everyone), "dancing")
-    pose = view(host)["pose"]
-    ok(pose >= 0, "this round has a pose")
-    names = [g.locator(".fz-pose strong").inner_text() for g in everyone]
-    ok(len(set(names)) == 1 and names[0], f"every phone shows the same pose while they dance ({names[0]})")
+    ok(view(host)["pose"] == -1 and view(host)["fresh"] is None, "round 1 has no trick")
     # Mia didn't turn sensing on before the game: she still can
-    mia.get_by_role("button", name=re.compile("开动作感应")).click()
+    mia.get_by_role("button", name=re.compile("打开动作感应")).click()
     ok(until(lambda: me(mia) in view(host)["sensors"], 4000), "sensing turned on mid-game")
     ok(mia.locator(".fz-late-sensor").count() == 0, "and the button goes")
     # held still while the music plays: a nudge; dancing again: gone
-    ok(until(lambda: mia.locator(".fz-nudge").count() == 1, 6000), "a phone held still a while gets 动起来")
+    ok(until(lambda: mia.locator(".fz-nudge").count() == 1, 8000), "a phone held still a while gets 动起来")
     shot(mia, "fz-net-nudge")
     mia.evaluate("() => { window.__acc = 6; }")
     ok(until(lambda: mia.locator(".fz-nudge").count() == 0, 2000), "dancing again: the nudge goes")
     ok(until(lambda: view(host)["phase"] == "freeze", 22000), "the music cut")
+    mia.evaluate("() => { window.__acc = 0; }")
+    ok(until(lambda: view(host)["phase"] == "result", 8000), "judged")
+    ok(view(host)["moved"] == [], "she stopped in time")
+    host.get_by_role("button", name="马上下一轮").click()
+    ok(all(until(lambda g=g: view(g)["phase"] == "dance" and view(g)["round"] == 2) for g in everyone), "round 2")
+    ok(view(host)["fresh"] == "pose" and view(host)["pose"] >= 0, "it brings the poses")
+    names = [until(lambda g=g: g.locator(".fzd-sign b").inner_text() if g.locator(".fzd-sign .pose-pic").count() else None, 9000) for g in everyone]
+    ok(len(set(names)) == 1 and names[0], f"every phone shows the same pose while they dance ({names[0]})")
+    mia.evaluate("() => { window.__acc = 6; }")
+    ok(until(lambda: view(host)["phase"] == "freeze", 30000), "the music cut")
     t0 = time.time()
     ok(until(lambda: me(mia) in view(host)["moved"], 4000, 40), "a held phone that keeps moving gives its owner away")
     took = time.time() - t0
     ok(1.0 < took < 2.6, f"...after the time to strike the pose ({took:.1f}s)")
-    ok(mia.locator(".fz-stage.is-caught").count() == 1, "her stage says she moved")
-    ok(host.locator(".fz-pose.is-now strong").inner_text() == names[0], "the pose, big, at the freeze")
+    ok(until(lambda: mia.locator(".fz.is-caught").count() == 1, 1500), "her phone says she moved")
+    ok(until(lambda: jay.locator(".fzd-one.is-down").count() == 1, 1500), "and she goes over on every phone")
+    ok(host.locator(".fzd.is-wood .fzd-sign b").inner_text() == names[0], "the pose, cut into the wood")
     shot(mia, "fz-net-caught")
     mia.evaluate("() => { window.__acc = 0; }")
-    ok(until(lambda: view(host)["phase"] == "result", 6000), "judged")
+    ok(until(lambda: view(host)["phase"] == "result", 8000), "judged")
     clear_stamps(everyone)
-    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-result").inner_text(), 3000), "every phone counts down to the next round")
+    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-foot").inner_text(), 3000), "every phone counts down to the next round")
     host.get_by_role("button", name="暂停").click()
-    ok(until(lambda: "主人暂停了" in jay.locator(".fz-result").inner_text(), 3000), "paused: the others see it")
+    ok(until(lambda: "主人暂停了" in jay.locator(".fz-foot").inner_text(), 3000), "paused: the others see it")
     ok(host.get_by_role("button", name="继续自动下一轮").count() == 1, "the host's button says what it does now")
     host.wait_for_timeout(6500)
     ok(view(host)["phase"] == "result", "still paused after the usual wait")
+    ok(host.get_by_role("button", name="收工").count() == 0, "too early to call it a night")
     host.get_by_role("button", name="继续自动下一轮").click()
-    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-result").inner_text(), 3000), "resumed: the countdown is back")
+    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-foot").inner_text(), 3000), "resumed: the countdown is back")
     ok(until(lambda: view(host)["phase"] == "dance", 8000), "and the next round starts")
+    ok(until(lambda: view(host)["phase"] == "result", 45000), "round 3 judged")
+    clear_stamps(everyone, wait=False)
+    host.get_by_role("button", name="收工").click()
+    ok(all(until(lambda g=g: view(g)["phase"] == "end", 3000) for g in everyone), "the host calls it a night")
+    ok(until(lambda: "最坐不住：Mia" in jay.locator(".fz-end-line").inner_text(), 3000), "who couldn't keep still")
+    shot(jay, "fz-net-finish")
     errors(everyone)
     for g in everyone:
         g.context.close()
 
 
+def t_freeze_ready_room(browser):
+    """Before the music: a phone picked up wakes its owner's 团子; shaken and then held still, it's learned the game."""
+    host, guests, _ = seat_table(browser, ["Steve", "Mia"])
+    mia = guests[0]
+    start_game(host, [host, mia], "freeze")
+    ok(host.locator(".fzd-one.is-asleep").count() == 2, "everyone's asleep until they pick up their phone")
+    fake_sensor(mia)
+    mia.evaluate(FAKE_MOTION)
+    mia.locator(".fz-wake").click()
+    ok(until(lambda: me(mia) in view(host)["sensors"], 4000), "Mia's phone feels itself")
+    ok(until(lambda: host.locator(".fzd-one.is-asleep").count() == 1, 2000), "she's awake on every phone")
+    ok("1/2 人拿好手机了" in host.get_by_role("button", name=re.compile("放音乐")).inner_text(), "and the host's button counts her")
+    ok("晃晃手机" in mia.locator(".fz-try").inner_text(), "her phone says what to try")
+    shot(mia, "fz-net-try")
+    errors([host, mia])
+    for g in (host, mia):
+        g.context.close()
+
+
 def t_freeze_online_slow(browser):
-    """Rounds until one slows down: every phone slows on the same beat, a held phone moving fast is caught."""
+    """Slow motion comes in its round: every phone slows on the same beat, a held phone moving fast is caught."""
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     mia, jay = guests
     start_game(host, everyone, "freeze")
-    host.get_by_role("button", name="喝酒版").click()
-    ok(until(lambda: view(host)["mode"] == "drink"), "drinking mode")
+    host.locator(".game-setup").click()
+    host.get_by_role("button", name="喝酒版", exact=True).click()
+    for x in ("定格造型", "假停"):
+        host.locator(".ui-switch", has_text=x).click()
+    ok(until(lambda: view(host)["mode"] == "drink" and not view(host)["poses"] and not view(host)["fakes"]), "drinking mode, slow motion the only trick")
+    host.keyboard.press("Escape")
+    host.wait_for_timeout(400)
     fake_sensor(mia)
     mia.evaluate(FAKE_MOTION)
-    mia.get_by_role("button", name=re.compile("开启动作感应")).click()
+    mia.locator(".fz-wake").click()
     ok(until(lambda: me(mia) in view(host)["sensors"], 4000), "Mia's phone feels itself")
-    host.get_by_role("button", name="放音乐").click()
-    slow = None
-    for r in range(1, 7):
-        ok(until(lambda: view(host)["phase"] == "dance" and view(host)["round"] == r, 12000), f"round {r}")
-        v = view(host)
-        if r == 1:
-            ok(v["slowAt"] == 0, "the first round never slows")
-        if v["slowAt"]:
-            slow = v
-            break
-        ok(until(lambda: view(host)["phase"] == "result", 30000), "judged")
-        clear_stamps(everyone, wait=False)
-        host.get_by_role("button", name="马上下一轮").click()
-    ok(slow is not None, "a round slowed down")
-    if not slow:
-        return
-    ok(all(until(lambda g=g: g.locator(".fz-stage.is-slow").count() == 1, 30000, 50) for g in everyone), "every phone goes slow")
-    bpm = host.locator(".fz-track small").inner_text()
-    ok("慢动作" in host.locator(".fz-word.is-slow").inner_text(), f"慢动作 on the floor (the track at {bpm})")
+    host.get_by_role("button", name=re.compile("放音乐")).click()
+    ok(until(lambda: view(host)["phase"] == "dance"), "round 1")
+    ok(view(host)["slowAt"] == 0, "the first round never slows")
+    v = to_round(host, everyone, 2)
+    ok(v["fresh"] == "slow" and v["slowAt"] > 0, "round 2 brings it")
+    ok(all("慢动作" in g.locator(".fz-fresh").inner_text() for g in everyone), "every phone says what's new")
+    ok(all(until(lambda g=g: g.locator(".fz.is-slow").count() == 1, 30000, 50) for g in everyone), "every phone goes slow")
+    ok("慢动作" in host.locator(".fzd-sign").inner_text(), "慢动作 on the wall")
     shot(host, "fz-net-slow")
     ok(me(mia) not in view(host)["moved"], "holding still in it is fine")
     mia.wait_for_timeout(1300)
     mia.evaluate("() => { window.__acc = 8; }")
     ok(until(lambda: me(mia) in view(host)["fast"], 3000, 40), "a held phone moving fast in it gives its owner away")
-    ok(until(lambda: mia.locator(".fz-word.is-fast").count() == 1, 2000), "her floor says 太快了")
-    ok(until(lambda: host.locator('.lineup-fig[data-pose="caught"]').count() == 1, 2000), "and she topples on every floor")
+    ok(until(lambda: "太快了" in mia.locator(".fz-splash").inner_text(), 2000), "her phone says 太快了")
+    ok(until(lambda: host.locator(".fzd-one.is-down").count() == 1, 2000), "and she topples on every phone")
     shot(mia, "fz-net-fast")
     mia.evaluate("() => { window.__acc = 0; }")
     ok(me(jay) not in view(host)["moved"], "Jay, without sensing, isn't")
     ok(until(lambda: view(host)["phase"] in ("freeze", "result"), 40000), "the cut comes")
     ok(until(lambda: view(host)["phase"] == "result", 8000), "judged")
     ok(me(mia) in view(host)["moved"], "Mia drinks for it")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
+def t_freeze_online_fake(browser):
+    """A fake stop: the music drops out and comes back; nobody is judged, and every phone says 骗你的."""
+    host, guests, _ = seat_table(browser, ["Steve", "Mia"])
+    everyone = [host] + guests
+    mia = guests[0]
+    start_game(host, everyone, "freeze")
+    host.locator(".game-setup").click()
+    for x in ("定格造型", "慢动作"):
+        host.locator(".ui-switch", has_text=x).click()
+    ok(until(lambda: not view(host)["poses"] and not view(host)["slowmo"]), "the fake stop the only trick")
+    host.keyboard.press("Escape")
+    host.wait_for_timeout(400)
+    host.get_by_role("button", name=re.compile("放音乐")).click()
+    ok(until(lambda: view(host)["phase"] == "dance"), "round 1")
+    v = to_round(host, everyone, 2)
+    ok(v["fresh"] == "fake" and v["fakeAt"] > 0 and v["stopAt"] > v["fakeEnd"], "round 2 brings it")
+    ok(all(until(lambda g=g: "骗你的" in g.locator(".fzd-sign").inner_text(), 30000, 50) for g in everyone), "every phone: 骗你的！")
+    ok(view(host)["phase"] == "dance" and view(host)["moved"] == [], "still dancing, nobody caught")
+    shot(mia, "fz-net-fake")
+    ok(until(lambda: view(host)["phase"] == "freeze", 30000), "then the real one")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -794,27 +939,41 @@ FAKE_CAMERA = """() => {
 
 def t_freeze_camera(browser):
     pg = phone(browser, "solo-cam", players=PLAYERS[:3])
-    pg.goto(BASE + "#/g/freeze", wait_until="networkidle")
-    pg.wait_for_selector(".setup-panel")
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
     pg.evaluate(FAKE_CAMERA)
-    cam = pg.get_by_role("button", name=re.compile("摄像头当裁判"))
+    pg.locator(".game-setup").click()
+    cam = pg.locator(".ui-switch", has_text="摄像头当裁判")
     ok(cam.get_attribute("aria-pressed") == "false", "the camera judge is off to start with")
     cam.click()
     ok(cam.get_attribute("aria-pressed") == "true", "turned on")
-    ok(until(lambda: "定住时框出动了的人" in cam.inner_text(), 20000), f"the camera and the pose model are ready ({cam.inner_text()})")
+    ok(until(lambda: "框出谁动了" in cam.inner_text(), 20000), f"the camera and the pose model are ready ({cam.inner_text()})")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
-    pg.wait_for_selector(".fz-stage.is-dance")
-    ok(until(lambda: pg.locator(".fz-cam.is-mini video").count() == 1, 5000), "a small camera picture in the corner while they dance")
+    ok(until(lambda: fz_phase(pg) == "dance"), "dancing")
+    ok(until(lambda: pg.locator(".fz-cam video").count() == 1 and pg.locator(".fz-club").count() == 0, 5000), "the camera's picture takes the club's place, to aim it")
     shot(pg, "fz-cam-dance")
-    pg.wait_for_selector(".fz-cam.is-big", timeout=22000)
-    ok(pg.locator(".fz-stage").count() == 0, "at the freeze the camera's picture takes the floor's place")
-    ok("定住" in pg.locator(".fz-cam-word").inner_text(), "定住！ over the picture")
+    ok(fz_cut(pg), "cut")
+    ok("木头人" in pg.locator(".fz-splash").inner_text(), "木头人！ over the picture")
     ok(until(lambda: "看到 0 人" in pg.locator(".fz-cam").inner_text(), 3000), "it says how many it sees")
-    ok(until(lambda: pg.locator(".fz-cam-view.is-held").count() == 1, 5000), "the end of the hold is kept as a photo")
+    ok(pg.locator(".fz-pick").count() == 3, "names to tap under it")
+    ok(until(lambda: pg.locator(".fz-cam-view.is-held").count() == 1, 6000), "the end of the hold is kept as a photo")
     ok("没看到谁动" in pg.locator(".fz-cam").inner_text(), "nobody seen moving")
+    pg.locator(".fz-pick").first.click()
+    ok("推倒 1 个" in pg.locator(".game-actions").inner_text(), "a name tapped counts")
     shot(pg, "fz-cam-photo")
     pg.locator(".game-actions button.btn-primary").click()
-    ok(until(lambda: pg.locator(".fz-cam.is-mini").count() == 1 and pg.locator(".fz-cam-view.is-held").count() == 0, 6000), "next round: back to the live picture, small")
+    clear_stamps([pg])
+    ok(until(lambda: fz_phase(pg) == "dance" and pg.locator(".fz-cam-view.is-held").count() == 0, 6000), "next round: back to the live picture")
+    ok(fz_cut(pg), "cut")
+    pg.locator(".fz-pick").first.click()
+    pg.locator(".game-actions button.btn-primary").click()
+    clear_stamps([pg])
+    ok(until(lambda: fz_phase(pg) == "end", 5000), "the end")
+    ok(pg.locator(".fz-photo").count() >= 1, "with the camera's own photos")
+    ok(pg.evaluate("() => [...document.querySelectorAll('video')].every((v) => !v.srcObject)"), "and the camera off")
+    shot(pg, "fz-cam-end")
     errors([pg])
     pg.context.close()
 
@@ -831,9 +990,10 @@ def t_freeze_online_camera(browser):
     lu.keyboard.press("Escape")
     lu.wait_for_timeout(400)
     start_game(host, everyone, "freeze")
-    host.get_by_role("button", name="喝酒版").click()
-    host.get_by_role("button", name=re.compile("慢动作")).click()
-    ok(until(lambda: view(host)["mode"] == "drink" and not view(host)["slowmo"]), "drinking mode, no slow motion")
+    host.locator(".game-setup").click()
+    host.get_by_role("button", name="喝酒版", exact=True).click()
+    ok(until(lambda: view(host)["mode"] == "drink"), "drinking mode")
+    host.keyboard.press("Escape")
     ok(mia.get_by_role("button", name=re.compile("摄像头裁判")).count() == 0, "a dancer isn't offered the camera")
     lu.evaluate(FAKE_CAMERA)
     ok(until(lambda: lu.locator(".watch").count() == 1, 4000), "Lu's phone shows the big screen's view")
@@ -841,22 +1001,22 @@ def t_freeze_online_camera(browser):
     lu.get_by_role("button", name="当摄像头裁判").click()
     ok(until(lambda: view(host)["cam"] == me(lu), 4000), "Lu's phone is the camera")
     ok(until(lambda: lu.locator(".watch").count() == 0, 4000), "and shows the camera's screen instead")
-    ok(until(lambda: lu.locator(".fz-cam.is-big video").count() == 1 and "看到" in lu.locator(".fz-cam").inner_text(), 20000), "its picture, with the pose model running")
+    ok(until(lambda: lu.locator(".fz-cam video").count() == 1 and "看到" in lu.locator(".fz-cam").inner_text(), 20000), "its picture, with the pose model running")
     ok(until(lambda: "Lu 的手机在当摄像头裁判" in mia.locator(".fz").inner_text(), 3000), "the others are told")
     shot(lu, "fz-netcam-ready")
     # the camera says it saw two move (its picture has nobody in it, so the count is changed on the way out)
     lu.evaluate(r"""() => { const send = WebSocket.prototype.send; WebSocket.prototype.send = function (d) {
       if (typeof d === 'string' && d.includes('"camsaw"')) d = d.replace(/"n":\s*\d+/, '"n":2'); return send.call(this, d); }; }""")
-    host.get_by_role("button", name="放音乐").click()
+    host.get_by_role("button", name=re.compile("放音乐")).click()
     ok(until(lambda: view(host)["phase"] == "dance", 4000), "dancing")
-    ok(lu.locator(".fz-stage").count() == 0 and lu.locator(".fz-cam.is-big").count() == 1, "the camera's phone shows its picture, not the floor")
+    ok(lu.locator(".fz-club").count() == 0 and lu.locator(".fz-cam").count() == 1, "the camera's phone shows its picture, not the club")
     ok(until(lambda: view(host)["phase"] == "freeze", 22000), "the music cut")
-    ok(until(lambda: "定住" in lu.locator(".fz-cam-word").inner_text(), 2000), "定住！ over its picture")
+    ok(until(lambda: "木头人" in lu.locator(".fz-splash").inner_text(), 2000), "木头人！ over its picture")
     ok(until(lambda: view(host)["phase"] == "check", 6000), "it saw two move: the table waits")
     ok(until(lambda: "摄像头看到 2 人动了，Lu 在对名字" in mia.locator(".fz-check").inner_text(), 3000), "every phone says why")
     ok(until(lambda: "Lu 在对名字" in jay.locator(".fz-check").inner_text(), 3000), "Jay's too")
     ok(lu.locator(".fz-cam-view.is-held").count() == 1, "Lu's phone shows the photo")
-    lu.locator(".fz-catch-btn", has_text="Mia").click()
+    lu.locator(".fz-pick", has_text="Mia").click()
     ok(until(lambda: me(mia) in view(host)["moved"], 3000), "Lu names Mia")
     shot(lu, "fz-netcam-check")
     ok(view(host)["phase"] == "check", "still waiting for Lu")
@@ -867,7 +1027,7 @@ def t_freeze_online_camera(browser):
     lu.get_by_role("button", name="不当摄像头了").click()
     ok(until(lambda: view(host)["cam"] is None, 3000), "Lu's phone stands down")
     ok(until(lambda: lu.locator(".watch").count() == 1, 4000), "back to the big screen's view")
-    ok(lu.evaluate("() => [...document.querySelectorAll('video')].every((v) => !v.srcObject)"), "the camera is off")
+    ok(until(lambda: lu.evaluate("() => [...document.querySelectorAll('video')].every((v) => !v.srcObject)"), 3000), "the camera is off")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -2926,7 +3086,7 @@ TESTS = {
     "drama": [t_drama_single, t_drama_duel, t_drama_online, t_drama_written, t_drama_cast_single, t_drama_cast_online, t_drama_classic, t_drama_groups, t_drama_read],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_online_more, t_freeze_online_slow, t_freeze_camera, t_freeze_online_camera],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],

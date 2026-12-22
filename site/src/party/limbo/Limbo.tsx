@@ -23,7 +23,7 @@ import type { Poster } from "./poster";
 import { highlights, makeTape, takeLight, takeWord, useReplay } from "./replay";
 import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
 import { HOLD_MS, StandingNote, blindOff, phoneClock, useBlindLock, useFollow, useLean, usePose, useStanding } from "./parts";
-import { keepStyle, lookOf, nameHue, styled, tableColors } from "./scene3d/looks";
+import { keepStyle, lookOf, styled, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
 import { LimboStage, type StagePerson, type Still } from "./Stage";
 import { bestHere, keepBest, leaned, missedBy, outAt, standings, under, type Scores, type Standing } from "./tally";
@@ -579,7 +579,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   }, [trying, cur, liveLean, kind, pose.side]);
 
   // ---- who stands where, doing what
-  const colors = useMemo(() => tableColors(people.map((p) => ({ id: p.id, color: nameHue(p.name) }))), [people]);
+  const colors = useMemo(() => tableColors(people.map((p, i) => ({ id: p.id, color: i }))), [people]);
   // (before a game somebody or other is always waving)
   const [waver, setWaver] = useState(0);
   const hanging = phase.k === "setup" || (phase.k === "end" && !phase.winner);

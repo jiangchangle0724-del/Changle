@@ -82,19 +82,20 @@ jobs:
           fi
           echo "phones=$phones" >> "$GITHUB_OUTPUT"
 
-  # Real phones in browsers, four parts at once. If the check above went wrong, they run.
+  # Real phones in browsers, six parts at once. If the check above went wrong, they run.
   phones:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.phones != 'false' }}
-    name: phones (${{ matrix.browser }} ${{ matrix.part }}/2)
+    name: phones (${{ matrix.browser }} ${{ matrix.part }}/3)
     runs-on: ubuntu-latest
-    # (a part takes about 8 minutes; all of them in one job took 25)
+    # (a part takes some 13 minutes: the 3D table is drawn in software here. Shared out test by test,
+    # `--fully-parallel`: by file, every 3D test was in the same part, and it ran past half an hour.)
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        part: [1, 2]
+        part: [1, 2, 3]
     defaults:
       run:
         working-directory: games/been-there
@@ -128,7 +129,7 @@ jobs:
           ls ~/apt-archives/*.deb 2>/dev/null | wc -l | xargs echo "packages kept from an earlier run:"
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build
-      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.part }}/2
+      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.part }}/3 --fully-parallel
         env:
           CI: "1"
       - uses: actions/upload-artifact@v6

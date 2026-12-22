@@ -296,13 +296,19 @@ if (process.argv.includes("--screenshots")) {
       }, lang);
       await page.goto(origin + play);
       const name = zh ? "AI 出题" : "AI cards";
-      const open = page.getByRole("button", { name, exact: true });
+      // (the line above the main button opens what this game can be set to: the AI's cards are in there)
+      const line = page.locator(".game-setup");
+      const open = page.getByRole("button", { name: new RegExp(`^${name}`) });
       const sheet = page.getByRole("dialog", { name });
-      await open.click();
+      const show = async () => {
+        if (!(await open.isVisible())) await line.click();
+        await open.click();
+      };
+      await show();
       await sheet.getByRole("textbox").fill(zh ? "同学聚会" : "Class reunion");
       await sheet.getByRole("button", { name: zh ? "出 10 张" : "Deal 10" }).click();
       await expect(sheet).toBeHidden();
-      await open.click();
+      await show();
       await expect(sheet).toContainText(zh ? "今天还剩 2 次" : "2 left today");
       await page.evaluate(() => document.fonts.ready);
       const path = `test-results/ai-${lang}.png`;

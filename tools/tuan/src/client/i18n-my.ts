@@ -18,10 +18,22 @@ export const MY_STRINGS = {
   itemTaxPst: { zh: "PST", en: "PST" },
   itemTaxShop: { zh: "按店里的默认", en: "The shop's usual" },
   // 示例店的商家后台 (T72): above every page while a tab only looks (ui/LookBar.tsx)
-  lookBar: { zh: "示例店的商家后台：只能看，不能改。顾客的名字和电话只显示一部分。", en: "An example shop's back office: look around, nothing changes. Customers' names and phones show only in part." },
+  lookBar: { zh: "示例店的后台，只能看，不能改。", en: "An example's back office: look around, nothing changes." },
+  lookBarPlay: { zh: "示例店的后台，这一页随便点，只在你手机上变。", en: "An example's back office. Tap anything here: it only changes on your phone." },
   lookExit: { zh: "回到示例店", en: "Back to the shop" },
   pickupArea: { zh: "自提区域", en: "Pickup area" },
   areaUnset: { zh: "未设置（其他）", en: "Unset (Other)" },
+  // ---------- 在线预约, from the merchant's home (T80; the board's own words are in i18n-book.ts) ----------
+  doorTitle: { zh: "预约和开台", en: "Bookings" },
+  doorToday: { zh: "今天还有 {n} 个要来", en: "{n} still to come today" },
+  doorFresh: { zh: "{n} 个等你点接受", en: "{n} waiting for your yes" },
+  doorNone: { zh: "今天没有要来的了", en: "Nobody else booked today" },
+  doorOff: { zh: "在线预约关着", en: "Online booking is off" },
+  doorTile: { zh: "在线预约：台球、包厢、餐桌、美甲", en: "Take bookings: tables, rooms, chairs" },
+  doorStart: { zh: "先把预约开起来", en: "Start with bookings" },
+  doorStartLine: { zh: "点一下你的店是哪种，再改改数量、价格和营业时间，客人就能自己选时间了。", en: "Say what kind of place it is, fix the numbers, prices and hours, and people can pick a time themselves." },
+  doorStartGo: { zh: "设置在线预约", en: "Set up bookings" },
+
   // ---------- a merchant ----------
   loadingOrders: { zh: "正在读订单", en: "Loading orders" },
   loadingItems: { zh: "正在打开商品", en: "Loading items" },
@@ -1250,6 +1262,8 @@ export const MY_STRINGS = {
   xhsTagsCare: { zh: "手工皂 温哥华好物", en: "HandmadeSoap VancouverFinds" },
   xhsTagsFarm: { zh: "温哥华农场 新鲜蔬果", en: "VancouverFarm FreshProduce" },
   xhsTagsLeader: { zh: "温哥华团购", en: "VancouverGroupBuy" },
+  xhsTagsPlay: { zh: "温哥华周末去哪 温哥华聚会", en: "VancouverWeekend" },
+  xhsTagsSalon: { zh: "温哥华美甲 温哥华美发", en: "VancouverNails" },
   xhsTagsOther: { zh: "温哥华好物", en: "VancouverFinds" },
   xhsTagsGroupBuy: { zh: "温哥华团购", en: "VancouverGroupBuy" },
   weeklyLink: { zh: "每周好物合集", en: "Weekly roundup" },

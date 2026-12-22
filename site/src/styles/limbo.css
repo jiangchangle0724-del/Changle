@@ -568,7 +568,7 @@ html[data-turned="cw"] .ui-game-menu {
   opacity: 0;
   pointer-events: none;
 }
-.is-bleed .game-actions {
+.is-bleed .game-foot {
   background: none;
 }
 

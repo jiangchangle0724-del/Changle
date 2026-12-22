@@ -1,4 +1,3 @@
-import { Minus, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import "./Undercover.css";
 import { useMemo, useRef, useState } from "react";
@@ -7,7 +6,9 @@ import { pick, shuffle } from "../lib/random";
 import { ADULT_PAIRS, WORD_PAIRS, type WordPair } from "../data/undercover";
 import { defaultUc, maxSide, maxUc } from "../shared/engine/games/undercover";
 import { sfx } from "../lib/sfx";
+import { GameToy } from "./GameToy";
 import { GameShell, usePenalty } from "./GameShell";
+import { Stepper, Toggle } from "./Setup";
 import { Resume, useKeepProgress } from "./Resume";
 import { Cloche } from "../components/Cloche";
 import { TimerArc } from "../components/TimerArc";
@@ -336,6 +337,37 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     </p>
   );
 
+  const zh = lang === "zh";
+  // before the words are dealt: one line says how, a sheet changes it
+  const setup = phase === "setup" && {
+    says: [
+      zh ? `${players.length} 人，${undercovers} 个卧底` : `${players.length} players, ${undercovers} undercover${undercovers > 1 ? "s" : ""}`,
+      withBlank && blankFits && (zh ? "加一个白板" : "One blank"),
+      adult && (zh ? "成人档" : "Adults-only words"),
+    ],
+    children: (
+      <>
+        <Stepper label={zh ? "卧底人数" : "Undercovers"} value={undercovers} min={1} max={maxUndercovers} onChange={setChosen} />
+        <Toggle
+          label={zh ? "加一个白板" : "Add a blank"}
+          note={
+            blankFits
+              ? zh
+                ? "没有词，跟卧底一伙。被投出去时能猜一次平民的词，猜中就赢"
+                : "Gets no word and sides with the undercover. Voted out, it gets one guess at the civilians' word and wins if it's right"
+              : zh
+                ? `${undercovers} 个卧底时，${blankNeeds} 人以上才能加`
+                : `With ${undercovers} undercover${undercovers > 1 ? "s" : ""}, this needs ${blankNeeds} or more players`
+          }
+          on={withBlank && blankFits}
+          onChange={setWithBlank}
+          disabled={!blankFits}
+        />
+        <Toggle label={zh ? "成人档" : "Adults-only words"} note={zh ? "性、约会、夜生活和喝酒，只给成年人玩" : "Sex, dating, nights out and drinking. Strictly for grown-ups"} on={adult} onChange={setAdult} />
+      </>
+    ),
+  };
+
   return (
     <GameShell
       title={UI.gameUndercover}
@@ -346,43 +378,12 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       status={status}
       roster={roster}
       actions={actions}
+      setup={setup || undefined}
     >
       <AnimatePresence mode="wait">
         {phase === "setup" && (
-          <motion.div key="setup" className="stack" style={{ gap: 16 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="porcelain setup-card">
-              <div className="settings-row ink">
-                <span>{lang === "zh" ? "卧底人数" : "Undercovers"}</span>
-                <div className="row" style={{ gap: 10 }}>
-                  <button type="button" className="icon-btn ink" onClick={() => setChosen(Math.max(1, undercovers - 1))} disabled={undercovers <= 1} aria-label={lang === "zh" ? "少一个卧底" : "One undercover fewer"}>
-                    <Minus size={18} />
-                  </button>
-                  <span className="tabular" style={{ minWidth: 24, textAlign: "center", fontWeight: 700, fontSize: 20 }}>
-                    {undercovers}
-                  </span>
-                  <button type="button" className="icon-btn ink" onClick={() => setChosen(Math.min(maxUndercovers, undercovers + 1))} disabled={undercovers >= maxUndercovers} aria-label={lang === "zh" ? "多一个卧底" : "One undercover more"}>
-                    <Plus size={18} />
-                  </button>
-                </div>
-              </div>
-              <div className="settings-row ink">
-                <span>{lang === "zh" ? "加一个白板" : "Add a blank"}</span>
-                <button type="button" className={`btn btn-sm ${withBlank && blankFits ? "btn-jade" : "btn-ghost ink"}`} aria-pressed={withBlank && blankFits} disabled={!blankFits} onClick={() => setWithBlank((v) => !v)}>
-                  {withBlank && blankFits ? (lang === "zh" ? "有" : "Yes") : lang === "zh" ? "无" : "No"}
-                </button>
-              </div>
-              <div className="settings-row ink">
-                <span>{lang === "zh" ? "成人档" : "Adults-only words"}</span>
-                <button type="button" className={`btn btn-sm ${adult ? "btn-jade" : "btn-ghost ink"}`} aria-pressed={adult} onClick={() => setAdult((v) => !v)}>
-                  {adult ? (lang === "zh" ? "开" : "On") : lang === "zh" ? "关" : "Off"}
-                </button>
-              </div>
-              {adult && <p className="hint-ink" style={{ marginTop: "var(--space-3)" }}>{lang === "zh" ? "成人档：性、约会、夜生活和喝酒，尺度大，只给成年人玩。" : "Adults-only words: sex, dating, nights out and drinking. Strictly for grown-ups."}</p>}
-              <p className="hint-ink">
-                {lang === "zh" ? `${players.length} 人在座。白板没有词，跟卧底一伙：白板也出局，平民才赢。白板被投出去时能猜一次平民的词，猜中就赢。` : `${players.length} at the table. A blank gets no word and plays on the undercover's side: civilians win only when the blank is out too. A blank voted out gets one guess at the civilians' word and wins if it's right.`}
-                {!blankFits && (lang === "zh" ? `${undercovers} 个卧底时，${blankNeeds} 人以上才能加白板。` : ` With ${undercovers} undercover${undercovers > 1 ? "s" : ""}, a blank needs ${blankNeeds} or more players.`)}
-              </p>
-            </div>
+          <motion.div key="setup" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <GameToy id="undercover">{lang === "zh" ? "每人看一个词，有人的不一样。聊着聊着，把 TA 找出来" : "Everyone sees a word, and someone's is different. Talk it over and find them"}</GameToy>
           </motion.div>
         )}
 

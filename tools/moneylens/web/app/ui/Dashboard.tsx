@@ -18,7 +18,7 @@ import { WalletArt } from "./art";
 import { Spend, monthName } from "./charts";
 import { todayHere, useLang } from "./common";
 import { Chevron, MARK, Sign, Swatch } from "./glyphs";
-import type { LedgerPick } from "./ledger-shared";
+import { askedLast, type LedgerPick } from "./ledger-shared";
 import { heldName } from "./MerchantName";
 import { dayText, useSpendBars } from "./meters";
 import { MonthCard } from "./MonthCard";
@@ -70,16 +70,17 @@ const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
 
 /** Shared by the home (`small`, beside its heading) and Transactions. Don't warm the sheet with the tabs. */
 export function AskEntry({ store, vault, spent, small = false }: { store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; small?: boolean }) {
-  const [open, setOpen] = useState(false);
+  // (the question it opens with: none, or the one whose lines the person has just come back from)
+  const [open, setOpen] = useState<string | null>(() => askedLast.take(vault) ?? null);
   return <>
-    <button type="button" class={small ? "ask-entry is-small" : "ask-entry"} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    <button type="button" class={small ? "ask-entry is-small" : "ask-entry"} aria-haspopup="dialog" onClick={() => setOpen("")}>
       <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M8 19 3.5 21l1-5A9 9 0 1 1 8 19ZM9.5 8.5a2.6 2.6 0 1 1 4 2.2Q12 11.6 12 13M12 16h.01" />
       </svg>
       {t("askTitle")}
       {!small && <span aria-hidden="true">{t("askPrompt")}</span>}
     </button>
-    {open && <Ask store={store} vault={vault} spent={spent} back={() => setOpen(false)} />}
+    {open !== null && <Ask store={store} vault={vault} first={open} spent={spent} back={() => setOpen(null)} />}
   </>;
 }
 

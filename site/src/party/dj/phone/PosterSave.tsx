@@ -22,7 +22,7 @@ import { albumOf, DISPLAY, drawAlbum, fit, groovesOf, labelOf, TEXT, type Groove
 import { DumplingArt } from "../crowd/Dumpling";
 import { isXmas, propsOf } from "../crowd/moves";
 import { colorOf } from "../crowd/who";
-import { AUTO_BY } from "../deck/words";
+import { djBy } from "../deck/words";
 import { useDjNames } from "../names";
 import { honorsOf, posterOf, statsOf, type Poster } from "../poster";
 import { myPhotos } from "./SendPhotos";
@@ -249,7 +249,7 @@ export function PosterSave({ v, zh }: { v: DjView; zh: boolean }) {
       const art = box.current ? Array.from(box.current.querySelectorAll<SVGSVGElement>("svg")) : [];
       const guests: Guest[] = crowd.map((s, i) => ({ name: s.name, color: colorOf(s), art: art[i] ?? null, badge: badges.get(s.id) ?? null }));
       const grooves = await groovesOf(songs);
-      const blob = await draw({ p, zh, host, songs, grooves, guests, by: (r) => (r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : nameOf(r.by)) }).catch(() => null);
+      const blob = await draw({ p, zh, host, songs, grooves, guests, by: (r) => (r.auto ? djBy(r, zh) : nameOf(r.by)) }).catch(() => null);
       if (gone) return;
       if (!blob) return setFailed(true);
       url = URL.createObjectURL(blob);

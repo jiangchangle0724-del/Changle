@@ -1,7 +1,7 @@
 import { isTab, turnOf } from "./turn";
 import { BASE } from "../base";
 import { OFFER_RE, SLUG_RE } from "../engine/ids";
-import { getOffer, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session } from "./api";
+import { boardPath, getBoard, getBookSetup, getOffer, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session } from "./api";
 import { kept } from "./kept";
 import { seen } from "./pictures";
 import { pushStep } from "./step";
@@ -43,6 +43,8 @@ async function warmMerchant(url: URL) {
   if (sub === "customers") return getMyCustomers(id);
   if (sub === "report") return getMyReport(id, "week");
   if (sub === "pay") return getMyPayments(id);
+  if (sub === "bookings") return url.searchParams.has("see") ? undefined : getBoard(id, url.searchParams.get("day") ?? "");
+  if (sub === "booking") return getBookSetup(id);
   return url.searchParams.get("helpers") === "1" ? getHelpers(id) : getMyShop(id);
 }
 
@@ -63,6 +65,8 @@ function merchantReads(url: URL): string[] {
   if (sub === "customers") return [`/my/shops/${id}/customers`];
   if (sub === "report") return [`/my/shops/${id}/report?by=week`];
   if (sub === "pay") return [`/my/shops/${id}/payments`];
+  if (sub === "bookings") return [boardPath(id, url.searchParams.get("day") ?? "")];
+  if (sub === "booking") return [`/my/shops/${id}/booking`];
   return [url.searchParams.get("helpers") === "1" ? `/my/shops/${id}/helpers` : `/my/shops/${id}`];
 }
 /** A merchant page draws whole at once from what this phone kept of it. */

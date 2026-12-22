@@ -1,4 +1,5 @@
 import { Check, Trophy } from "lucide-react";
+import { AV_COLORS, seatColor } from "../../account/Avatar";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
@@ -66,7 +67,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   const whoName = who ? nameOf(who) : "";
   const aboutMe = !!who && who === me;
   const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
-  const people = players.map((s) => ({ id: s.id, name: s.name }));
+  const people = players.map((s) => ({ id: s.id, name: s.name, color: AV_COLORS[seatColor(s)] }));
   const counts = result && result.counts ? Object.entries(result.counts).sort((a, b) => b[1] - a[1]) : [];
   const out = result?.out ?? [];
   // who was caught this card: their finger count jumps
@@ -111,7 +112,6 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
               <motion.div key={`down-${v.mode}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <PromptBack
                   mode={v.mode}
-                  spicy={spicy}
                   hint={canDraw ? (zh ? "点一下抽一张，念出来" : "Tap to draw a card, then read it out") : leadOf(v.mode, lang)}
                   onDraw={canDraw && v.phase === "draw" ? () => g("draw") : undefined}
                 />

@@ -6,15 +6,14 @@
   gap: var(--space-2);
   min-height: calc(100dvh - var(--safe-bottom) - var(--space-6));
 }
+/* (the same bar as ui/GameHeader.css) */
 .game-loading-bar {
   display: grid;
   grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
   align-items: center;
   gap: var(--space-2);
-  min-height: calc(var(--bar-h) + var(--safe-top));
-  padding: var(--safe-top) var(--space-2) 0;
-  border-radius: var(--r-small);
-  background: var(--color-sheet);
+  min-height: var(--bar-h);
+  margin-inline: calc(-1 * var(--space-2));
 }
 .game-loading-back {
   display: grid;
@@ -28,8 +27,9 @@
 }
 .game-loading-bar h1 {
   display: grid;
+  gap: 2px;
   margin: 0;
-  font: 800 var(--text-md) / var(--leading-tight) var(--font-display);
+  font: 800 var(--text-lg) / var(--leading-tight) var(--font-display);
   text-align: center;
 }
 .game-loading-bar small {
@@ -39,8 +39,9 @@
 }
 .game-loading-people {
   display: flex;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-2) 0 var(--space-6);
 }
 /* the shapes: tonight's people, the stage, the button; a soft light passes over them */
 .game-loading i,
@@ -50,14 +51,14 @@
   animation: game-loading-shimmer calc(var(--dur-emphasis) * 5) var(--ease-out) infinite;
 }
 .game-loading-people i {
-  width: var(--tap);
-  height: var(--tap);
+  width: 36px;
+  height: 36px;
   border-radius: var(--r-pill);
 }
 .game-loading-stage {
   flex: 1;
-  min-height: calc(var(--tap) * 5);
-  border-radius: var(--r-panel);
+  display: grid;
+  align-content: center;
 }
 .game-loading-slow {
   margin: 0;
