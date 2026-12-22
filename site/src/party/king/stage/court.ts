@@ -492,23 +492,31 @@ export function makeBeam(kit: Kit, color: THREE.ColorRepresentation) {
   const side = new THREE.Vector3();
   const axis = new THREE.Vector3();
   const eye = new THREE.Vector3();
+  const cam = new THREE.Vector3();
   const p = new THREE.Vector3();
   return {
     group,
-    /** strength 0…1, from a lamp to a place, this wide at the foot */
-    set(k: number, a: THREE.Vector3, b: THREE.Vector3, wide: number, camera: THREE.Camera) {
+    /**
+     * Strength 0…1, from a lamp to a place, this wide at the foot. `back`: the same shaft in the
+     * picture, but so much further off, so whoever it's on, and the slip over their head, stand in
+     * front of it whole (it's flat, and cut them slantwise).
+     */
+    set(k: number, a: THREE.Vector3, b: THREE.Vector3, wide: number, camera: THREE.Camera, back = 0) {
       group.visible = k > 0.004;
       if (!group.visible) return;
       from.copy(a);
       to.copy(b);
       axis.subVectors(to, from);
-      eye.setFromMatrixPosition(camera.matrixWorld).sub(from);
-      side.crossVectors(axis, eye).normalize();
+      cam.setFromMatrixPosition(camera.matrixWorld);
+      side.crossVectors(axis, eye.subVectors(cam, from)).normalize();
+      const s = 1 + back / Math.max(1, cam.distanceTo(to));
       for (let i = 0; i <= ROWS; i++) {
         const f = i / ROWS;
-        p.lerpVectors(from, to, f);
         const w = mix(0.07, wide * 0.62, f);
-        pos.set([p.x - side.x * w, p.y - side.y * w, p.z - side.z * w, p.x + side.x * w, p.y + side.y * w, p.z + side.z * w], i * 6);
+        for (const [j, u] of [[0, -w], [3, w]]) {
+          p.lerpVectors(from, to, f).addScaledVector(side, u).sub(cam).multiplyScalar(s).add(cam);
+          p.toArray(pos, i * 6 + j);
+        }
       }
       geo.attributes.position.needsUpdate = true;
       mat.opacity = 0.74 * k;
