@@ -21,7 +21,7 @@ import { gameTitle, pathOf } from "../src/router";
 import { WORLDS, type World } from "../src/split/worlds";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
-import { type Built, openings, withOpening } from "./openings";
+import { type Built, filesOf, openings, withOpening } from "./openings";
 
 const SITE = "https://changle.ca";
 const NAME = "开席 Lazy Susan";
@@ -124,8 +124,22 @@ for (const world of WORLDS.filter((w) => w !== "table"))
 // An online table (/t/ABCD is this page) and the big screen (/tv, /tv/ABCD): public/_redirects. Each has a first
 // picture of its own (openings.ts), and a link to one says what it is in a chat.
 const MANIFEST = join(dist, ".vite/manifest.json");
-const opening = openings(html, JSON.parse(readFileSync(MANIFEST, "utf8")) as Built);
+const built = JSON.parse(readFileSync(MANIFEST, "utf8")) as Built;
+const opening = openings(html, built);
 rmSync(dirname(MANIFEST), { recursive: true });
+// 猜歌名's challenge links open straight into the game (/g/name-that-tune/play?c=…): a page of its own for that
+// address, so a chat app's preview says what it is, and the game's own files come beside the first download
+const TUNE = GAMES.find((g) => g.id === "tune")!;
+write(
+  `g/${TUNE.slug}/play.html`,
+  page({
+    title: gameTitle("tune"),
+    description: `${HOW.tune.how.zh}${HOW.tune.how.en}`,
+    path: `/g/${TUNE.slug}`,
+    image: picture(TUNE.slug) ?? picture("default"),
+    head: [...filesOf(html, built, "Tune"), ...["base", "arm"].map((part) => `<link rel="preload" as="image" href="/art/v1/deck/${part}.webp" />`)],
+  }),
+);
 write(
   "t.html",
   withOpening(
@@ -210,6 +224,7 @@ const version = createHash("sha256").update(JSON.stringify(revisions)).update(re
 const shell = ["/index.html", ...Array.from(html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="(\/assets\/[^\"]+\.(?:js|css))"/g), (match) => match[1])];
 const worker = readFileSync(join(root, "scripts/sw.template.js"), "utf8")
   .replace("__VERSION__", JSON.stringify(version))
-  .replace("__SHELL__", JSON.stringify([...new Set(shell)]));
+  .replace("__SHELL__", JSON.stringify([...new Set(shell)]))
+  .replace("__FILES__", JSON.stringify(revisions.map(([path]) => /^assets\/([^/]+)$/.exec(path.replace(/\\/g, "/"))?.[1]).filter((f) => f && f !== "404.html").join(" ")));
 write("sw.js", worker);
 console.log(`postbuild: sitemap (${paths.length} URLs), service worker ${version} (${shell.length} shell files)`);

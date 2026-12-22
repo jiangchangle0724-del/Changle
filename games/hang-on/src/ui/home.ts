@@ -223,7 +223,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     gacha.hidden = !g || g.left === 0;
     when('gacha', g, () => {
       if (!g) return;
-      label(gacha, tr('扭蛋机', 'Prizes'), tr(`红包扭蛋机：攒了 ${g.coins} 个红包，扭一个要 ${g.price} 个`, `Prize machine: ${g.coins} red envelopes, one spin costs ${g.price}`));
+      label(gacha, tr('扭蛋机', 'Prizes'), tr(`红包扭蛋机：攒了 ${g.coins} 个红包，扭一个要 ${g.price} 个`, `Prizes: ${g.coins} red envelopes, one spin costs ${g.price}`));
       const disc = gacha.querySelector('.disc') as HTMLElement;
       disc.classList.toggle('sun', g.coins >= g.price);
       disc.replaceChildren(icon('gift'), ...(g.coins ? [h('span', { class: 'badge', text: String(g.coins) })] : []));
@@ -234,7 +234,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     when('me', mine, () => {
       if (!mine) return;
       (me.querySelector('.disc') as HTMLElement).replaceChildren(avatar(mine.look, mine.color, 58), h('span', { class: 'pen' }, icon('shirt')));
-      label(me, tr('换装', 'Dress up'), tr('换个样子', 'Dress up'));
+      label(me, tr('换装', 'Dress up'));
     });
     bag.hidden = !m.item;
     when('bag', m.item, () => {
@@ -274,7 +274,8 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
         h('span', { class: 'tx' }, h('span', { class: 'what', text: whatText(menu) }), h('span', { class: 'nm', id: 'levelName', text: pickLang(l.name) }), starsRow(l.stars), h('span', { class: 'teach', text: pickLang(l.teach) })),
         icon('right'),
       );
-      card.setAttribute('aria-label', tr(`${whatText(menu)}，${pickLang(l.name)}。点一下换关`, `${whatText(menu)}, ${pickLang(l.name)}. Tap to change`));
+      // 念出来的就是卡片上写的字（对着手机说「点茶布起步」才点得到），后面补一句干什么
+      card.setAttribute('aria-description', tr('点一下换关', 'Tap to change the level'));
       prev.disabled = l.n <= 1;
       next.disabled = l.n >= l.of;
     });

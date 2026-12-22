@@ -46,8 +46,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   drama: {
     how: t(
-      "每轮几个人上台演一段狗血剧情，其中一个人偷偷是小三或凶手。观众猜是谁，再给每个人的演技打星。被识破的、演得最差的受罚。",
-      "Each round a few players act out a soap-opera scene, and one of them is secretly the culprit. The audience guesses who, then gives every actor stars. Get caught, or act worst, and you pay.",
+      "每一幕几个人上台，照着手机念台词，演一出狗血剧，其中一个人偷偷是坏人。台下猜是谁，再给演技打星。坏人被揪出来就受罚，没揪出来就罚猜错的。",
+      "Each act, a few players go on stage and read their lines off the phone. It's a soap opera, and one of them is secretly the culprit. Everyone else guesses who, and gives the acting stars. Get caught and you pay; get away with it, and whoever guessed wrong does.",
     ),
   },
   postit: {
@@ -91,8 +91,12 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   tune: {
     how: t(
-      "放真歌的 30 秒试听，抢答说出歌名，华语、英文或混着来。也可以只放旋律，或者用自己的音乐 App 放歌，这里只管抢答和计分。",
-      "Real songs play as 30-second previews: buzz in and name them, in Chinese, English or both. Or play melodies, or play songs from your own music app and use this for buzzers and scores.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。一个人也能玩，每天还有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Works alone too, with a new Today's Record every day.",
+    ),
+    custom: t(
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。一个人也能玩，每天还有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Works alone too, with a new Today's Record every day.",
     ),
   },
   punchline: {

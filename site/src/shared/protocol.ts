@@ -138,8 +138,9 @@ export type Fx =
 
 /** `say`: the penalty itself when the game names it ("15 push-ups"), shown instead of the drink. */
 /** `times`: with the table's own penalty, how many times it's done (7-8-9's pot); none is once ("two" is twice). */
+/** `quiet`: the game says it on its own screen (猜歌名's sip, song after song): counted, no stamp over what's on. */
 /** `much`: how much of it, under the big word (七八九: 喝一半，约 2 口); `glass`: the glass it is drunk from, before and after. */
-export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number] };
+export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
 /**
  * How many times the table's own penalty is done: as the game says, else twice for two sips, once
  * otherwise. A forfeit the game names itself (`say`, Drama's "10 squats") is done once.
@@ -165,6 +166,8 @@ export type RoomEvent =
   | { k: "spark"; pid: string; x: number; y: number }
   /** 拍一拍: `by` tapped `pid` on the head */
   | { k: "poke"; by: string; pid: string }
+  /** `pid` has 叫人 open on their phone, or has closed it */
+  | { k: "call"; pid: string; on: boolean }
   /** the host's hand on the lazy Susan: the game nearest the front, how far past it the table is (dishes) and how fast it turns (dishes a second) */
   | { k: "turn"; by: string; g: GameId; f: number; v: number }
   | { k: "spin"; scope: SpinScope; by: string; index: number; delta: number; duration: number }
@@ -796,6 +799,8 @@ export type TuneView = {
   seed: number;
   /** at the end of a game of real songs: each song, who scored how much on it, and whether every phone has it (b) */
   log: { id: number; pts: Record<string, number>; b: boolean }[] | null;
+  /** at the end: those songs' names and covers, in the same order (null for one the room no longer has) */
+  cards: (NonNullable<TuneView["song"]> | null)[] | null;
   /** ms into the preview where the reveal picks up */
   revealPos: number;
   /** the next preview, so phones can load it while this one plays */
@@ -1069,6 +1074,8 @@ export type DramaView = {
     framed?: { pid: string; votes: number };
     /** roses and tomatoes by the end of the act, before the bows add theirs */
     thrown?: Record<string, [number, number]>;
+    /** 客厅日报: which one this is, counted from a number of the night's own (it says which jokes are in it) */
+    paper?: number;
   } | null;
   /**
    * 台下喊一嗓子, this act (everyone sees who called what): `again`, whoever just spoke says it again
@@ -1113,9 +1120,20 @@ export type DramaView = {
     by: string | null;
     credit: string | null;
     quiet?: boolean;
-    /** what the culprit was called, and an innocent with most of the votes: for the paper (party/drama/frontPage.ts) */
+    /**
+     * for its front page, all over again (party/drama/frontPage.ts, bigPage.ts): what the culprit was called, an
+     * innocent with most of the votes, how everyone voted, what was thrown before the bows, which paper it was;
+     * the premise, the twist once it had landed, the film; and the set
+     */
     label?: T;
     framed?: { pid: string; votes: number };
+    counts?: Record<string, number>;
+    thrown?: Record<string, [number, number]>;
+    paper?: number;
+    setup?: T;
+    twist?: T;
+    show?: T;
+    set?: { scene?: string; kind?: string; group?: string };
   }[];
   scores: Record<string, number>;
   /** best-actor awards so far */
@@ -1338,6 +1356,8 @@ export type Action =
   | { a: "want"; game: GameId | null }
   /** 拍一拍: tap someone on the head */
   | { a: "poke"; pid: string }
+  /** 叫人 is open on this phone (or closed again): the big screens hold the table's code up for whoever is coming (RoomEvent "call") */
+  | { a: "call"; on: boolean }
   /** the host turning the lazy Susan, a few times a second while it moves (RoomEvent "turn") */
   | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }

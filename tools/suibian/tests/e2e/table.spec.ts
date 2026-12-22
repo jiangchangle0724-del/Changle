@@ -1050,7 +1050,7 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   await expect(page.locator(".hours-note")).toHaveCount(0);
   await page.locator(".topbar .back").click();
   await say(page, "找个安静的地方聊天");
-  await expect(page.locator(".hours-note")).toHaveText("这一点我还挑不出来，先按评分和远近排");
+  await expect(page.locator(".hours-note")).toHaveText("「安静」我还挑不出来，先按评分和远近排");
   await page.locator(".topbar .back").click();
 
   // Ten days ahead, by its date: the hours are the usual ones, and it says so.
@@ -1087,6 +1087,39 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   await expect(page.locator(".nudge")).toContainText("看看");
   await expect(page.locator(".nudge")).toHaveAttribute("href", /\/eat\/r\/\d{4}$/);
   await page.context().close();
+});
+
+test("a line asks for parking: the places that have it come first and say which kind, and the list says how many", async ({ browser }) => {
+  const page = await signedIn(browser, "line-has", HERE);
+  await say(page, "市中心 好停车的日料");
+  await expect(page.locator(".has-note")).toHaveText("写明能停车的 1 家排在前面");
+  const first = page.locator(".place").first();
+  await expect(first.locator("h3")).toContainText("Sushi Kaze");
+  await expect(first.locator(".facts .has")).toHaveText("免费停车场");
+  await first.locator(".more").click();
+  await expect(first.locator(".details .parking")).toHaveText("停车：免费停车场、路边收费停");
+  // Asked without it, its details still say where to park; the facts don't.
+  await page.locator(".topbar .back").click();
+  await say(page, "市中心的日料");
+  await expect(page.locator(".hours-note")).toHaveCount(0);
+  const kaze = page.locator(".place", { hasText: "Sushi Kaze" });
+  await expect(kaze.locator(".facts .has")).toHaveCount(0);
+  await kaze.locator(".more").click();
+  await expect(kaze.locator(".details .parking")).toContainText("免费停车场");
+});
+
+test("late at night: 凌晨一点 is that night's one o'clock, in the picker too", async ({ browser }) => {
+  const page = await signedIn(browser, "line-late", HERE);
+  await say(page, "凌晨一点还能吃的烧烤");
+  await expect(page.locator(".change-when")).toContainText("凌晨1:00");
+  await page.locator(".change-when").click();
+  await expect(page.locator(".whenother select").first()).toHaveValue("0");
+  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText(/^(次日 |凌晨)1:00$/);
+  // Another day keeps the time of day; from now, it starts at dinner.
+  await page.locator(".whenother select").first().selectOption("3");
+  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText("次日 1:00");
+  await page.locator(".sheet-close").click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
 });
 
 test("one line goes straight to the places: 附近的川菜 is Sichuan, the closed one too, saying so, with a switch for the open ones (Steve, 2026-12-21)", async ({ browser, request }) => {

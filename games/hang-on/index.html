@@ -53,32 +53,7 @@
   <b id="bootName">抓紧了</b>
   <p id="bootLine" role="status">正在打开…</p>
 </div>
-<script>
-  // 下了很久、或者下不动（断网）：说一声，给个重开的键。用的是最普通的写法，模块没下来也跑得动
-  (function () {
-    var en = !/^zh/i.test(navigator.language || 'zh');
-    try { en = (localStorage.getItem('hang-on:lang') || (en ? 'en' : 'zh')) === 'en'; } catch (e) {}
-    if (/[?&]lang=en/.test(location.search)) en = true;
-    if (/[?&]lang=zh/.test(location.search)) en = false;
-    var line = document.getElementById('bootLine');
-    if (en) { document.getElementById('bootName').textContent = 'Hang On'; line.textContent = 'Opening…'; }
-    setTimeout(function () { if (document.getElementById('boot')) line.textContent = en ? 'Still downloading. Slow connection…' : '还在下载，网有点慢…'; }, 8000);
-    var asked = false;
-    var again = function (zh, eng) {
-      var boot = document.getElementById('boot');
-      if (!boot || asked) return;
-      asked = true;
-      line.textContent = en ? eng : zh;
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = en ? 'Try again' : '再试一次';
-      b.onclick = function () { location.reload(); };
-      boot.appendChild(b);
-    };
-    setTimeout(function () { again('等太久了，可能没连上。', 'This is taking too long.'); }, 25000);
-    addEventListener('error', function () { again('没打开，再试一次。', 'That did not open. Try again.'); });
-  })();
-</script>
+<!--boot-->
 
 <!-- 整块画面：手机锁着竖屏时它自己转 90 度（src/ui/rotate.ts）。大厅、顶上那一条、结算、各张纸都是 src/ui/ 里造的，放在这里面 -->
 <div id="frame">

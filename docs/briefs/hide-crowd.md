@@ -405,6 +405,7 @@
 - 林波舞对话（或管 `site/scripts` 的平台对话）：`site/scripts/party_test.py` 的 `ORDER` 里 11-11 加了 `limbo-coach`、`limbo-band` 两个测试组的名字，`GAME_INDEX` 跟着错了两位，林波舞后面的游戏（prompts 到 straightface）在桌上点到别的牌，藏在人群里的交接测试开不了局。`GAME_INDEX` 应该只按 `src/shared/protocol.ts` 的 `ONLINE_GAMES` 排，测试组名另放。
 - 平台 · 首页与上线：首页「先玩这些」（`STARTERS`）要不要放藏在人群里，由首页对话定；卡片现在排在 `GAMES` 最后。
 - 平台 · 房间与联机：大家都去了别处的游戏（到此一游、藏在人群里）时，留在桌上的座位（比如「只看」的手机）25 秒后就成了这桌的主人（`room.ts` 的 `host-away`），原来的主人回来已经不是主人。藏在人群里这边绕过去了（`NetHide.tsx`：留在桌上的手机盯着游戏，结束了就由现在的主人收桌）。要不要在这种游戏进行时不换主人，或者主人回来时还给他，由房间对话定。
+- 来自 抓紧了（2026-12-22）：没有的文件现在回的是 404 加「记一年」（`/hide/parts/*`、`/hide/art/*`、`/hide/fonts/*`，线上问过：`_headers` 的 `immutable` 连 404 也盖上了）。网站更新的那几秒里手机要到的新文件要是还没铺到那个机房，就把「没有」记一年，这个页面在那部手机上再也打不开。改法一行：`games/hide-crowd/src/server/worker.ts` 里不是 `api` 的那句 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 
 ## 最近的改动
 

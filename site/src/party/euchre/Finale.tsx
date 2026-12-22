@@ -7,7 +7,7 @@ import { track } from "../../lib/track";
 import { team } from "../../shared/euchre";
 import type { EuchreView } from "../../shared/protocol";
 import { botPic } from "./art";
-import { Trim } from "./Moments";
+import { Big } from "./Moments";
 import { bestOf, renderReport, sharePicture, type Player } from "./report";
 import type { Who } from "./Seat";
 import type { Layout } from "./space";
@@ -85,15 +85,14 @@ export function Finale({ v, who, L, lang, sides, players, mode = "one", cheer, o
   const t = v.tally;
   const order = [0, 1, 2, 3].map((r) => (base + [0, 2, 1, 3][r]) % 4);
   const title = watching ? (zh ? `${sides[won ? 0 : 1]}赢了！` : `${sides[won ? 0 : 1]} wins!`) : won ? (zh ? "我们赢了！" : "We win!") : zh ? "对方赢了" : "They win";
-  // (on the TV it is names, however long: they stay between the two scores)
-  const wide = [...title].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e80 ? 1.02 : 0.72), 0);
+  // over the table; held sideways, to its left, under our score. (On the TV it is names, however long: they stay between the two scores.)
+  const mid = L.wide ? L.w * 0.19 : L.cx;
+  const room = tv ? 1000 : L.wide ? 2 * (mid - L.side) : L.R * 1.75;
   return (
     <>
       <canvas className="eu-confetti" ref={canvas} aria-hidden="true" />
-      <div className={`eu-over ${watching ? "is-plain" : won ? "is-good" : "is-bad"} ${cheer ? "has-cheer" : ""}`} style={{ left: L.cx, top: L.wide ? L.top + (L.h - L.top) * 0.56 : L.cy + L.R * 0.02, ["--r" as string]: `${L.R}px` } as CSSProperties}>
-        <strong style={tv ? { fontSize: Math.min(L.R * 0.34, 1000 / wide) } : undefined}>
-          <Trim text={title} />
-        </strong>
+      <div className={`eu-over ${watching ? "is-plain" : won ? "is-good" : "is-bad"} ${cheer ? "has-cheer" : ""}`} style={{ left: mid, top: L.wide ? L.top + (L.h - L.top) * 0.56 : L.cy + L.R * 0.02, ["--r" as string]: `${L.R}px` } as CSSProperties}>
+        <Big text={title} size={L.R * 0.34} room={room} />
         <span className="tabular">
           {v.score[us]} : {v.score[1 - us]}
         </span>

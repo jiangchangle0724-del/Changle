@@ -2,6 +2,43 @@
 const CACHE_PREFIX = "changle-shell-";
 const CACHE_NAME = CACHE_PREFIX + __VERSION__;
 const SHELL = __SHELL__;
+/*
+ * What this phone has used, in one cache that outlives an update: a file's name changes with what is in it, so
+ * whatever still has its name is still good, and the games people play here open at once, signal or not. A build
+ * gives a good half of the files new names (one changed file renames whatever imports it): of those this phone
+ * had, a new worker fetches the new ones while it waits, so an update takes no game away from someone in a cabin.
+ */
+const USED = "changle-used";
+/** every file this version has in /assets */
+const FILES = __FILES__.split(" ");
+/** (someone who has been everywhere: a few MB, once per update; what was used last comes first) */
+const MOST = 400;
+
+/** Which file it is, whatever its version: TruthDare.js of TruthDare-Ab3_x9-Z.js. */
+const plain = (file) => file.replace(/-[\w-]{8}(\.\w+)$/, "$1");
+const fileOf = (request) => /^\/assets\/([^/]+)$/.exec(new URL(request.url).pathname)?.[1];
+
+async function renew() {
+  // (someone who asked their phone to save data isn't sent any unasked)
+  if (self.navigator.connection?.saveData) return;
+  const used = await caches.open(USED);
+  const had = (await used.keys()).map(fileOf).filter(Boolean);
+  const now = new Set(FILES);
+  const names = new Map();
+  for (const f of FILES) names.set(plain(f), [...(names.get(plain(f)) ?? []), f]);
+  const here = new Set(had);
+  // (nine posters are all called poster.js: then all nine, as nothing says which of them it was)
+  const want = [...new Set(had.filter((f) => !now.has(f)).flatMap((f) => names.get(plain(f)) ?? []))].filter((f) => !here.has(f)).slice(-MOST);
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let f = want.pop(); f; f = want.pop()) {
+      const response = await fetch("/assets/" + f).catch(() => null);
+      if (response && keepable(response)) await used.put("/assets/" + f, response).catch(() => {});
+    }
+  }));
+}
+
+/** (A missing file can be answered with a page: freshness.ts handles that. A part of a file, 206, can't be kept.) */
+const keepable = (response) => response.status === 200 && response.type === "basic" && !response.headers.get("Content-Type")?.includes("text/html");
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -18,6 +55,8 @@ self.addEventListener("install", (event) => {
         status: index.status, statusText: index.statusText, headers,
       }));
     }
+    // (the rest is as good as the signal: the new version works without it)
+    await Promise.race([renew().catch(() => {}), new Promise((r) => setTimeout(r, 20_000))]);
   })());
 });
 
@@ -25,6 +64,13 @@ self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)));
+    // of the last version only what this one has too; pictures stay, the oldest go when there are very many
+    const used = await caches.open(USED);
+    const all = await used.keys();
+    const now = new Set(FILES);
+    const gone = all.filter((r) => fileOf(r) && !now.has(fileOf(r)));
+    const pictures = all.filter((r) => !fileOf(r));
+    await Promise.all([...gone, ...pictures.slice(0, Math.max(0, pictures.length - 500))].map((r) => used.delete(r)));
     await self.clients.claim();
   })());
 });
@@ -47,14 +93,12 @@ self.addEventListener("fetch", (event) => {
     })());
   } else if (/^\/(assets|art)\//.test(url.pathname)) {
     event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request);
+      const used = await caches.open(USED);
+      const cached = (await used.match(request)) ?? (await (await caches.open(CACHE_NAME)).match(request));
       if (cached) return cached;
       const response = await fetch(request);
-      // A missing old chunk can be an HTML fallback: let freshness.ts handle that failure.
-      if (response.ok && response.type === "basic" && !response.headers.get("Content-Type")?.includes("text/html")) {
-        await cache.put(request, response.clone());
-      }
+      // (a full phone keeps nothing more; what was asked for comes all the same)
+      if (keepable(response)) event.waitUntil(used.put(request, response.clone()).catch(() => {}));
       return response;
     })());
   }

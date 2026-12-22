@@ -72,9 +72,10 @@ export type Layout = {
 /**
  * The room to play in: `top` is the bottom of the game's bar, `safe` what the phone keeps at the bottom,
  * `ends` what it keeps at its sides (the camera's end, held sideways).
- * `hand`: whether this screen holds cards (a TV and someone watching don't).
+ * `hand`: whether this screen holds cards (a TV and someone watching don't); `deals`: it has the buttons
+ * that deal all the same.
  */
-export function layoutOf(room: { w: number; h: number; top: number; safe: number; ends: number }, how: { hand: boolean; tv?: boolean }): Layout {
+export function layoutOf(room: { w: number; h: number; top: number; safe: number; ends: number }, how: { hand: boolean; tv?: boolean; deals?: boolean }): Layout {
   const { w, h, top, safe } = room;
   const side = Math.max(16, room.ends);
   const tv = !!how.tv;
@@ -87,8 +88,8 @@ export function layoutOf(room: { w: number; h: number; top: number; safe: number
     return { w, h, wide: false, tv, R, cx: w / 2, cy, cw, ch: cw * 1.4, lie: 1, hand: { x: 0, y: h }, line: h, dock: { left: 0, right: w, top: h - 90, h: 90 }, face: faces(R, p, false), top, side };
   }
   if (!how.hand) {
-    // watching on a phone: the whole table in the middle of the room, a line of words under it
-    const room = h - safe - top - (wide ? 34 : 92);
+    // watching on a phone: the whole table in the middle of the room, a line of words under it (or what can be chosen, and Deal)
+    const room = h - safe - top - (wide ? 34 : how.deals ? 146 : 92);
     const R = Math.min((w - 8) / 2.43, room / (wide ? 2.5 : 2.62));
     const p = clamp(44, R * 0.56, 130);
     const cy = top + room / 2 - R * 0.12 + p * 0.3;

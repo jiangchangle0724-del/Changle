@@ -56,11 +56,12 @@ test("intent: the time lands where the picker can show it, or means now", () => 
   // Half hours only: 19:10 shows as 19:00, 19:20 as 19:30.
   assert.equal(intentAt({ day: 1, minutes: 19 * 60 + 10 }, NOW), vancouverMs(sun, 19 * 60));
   assert.equal(intentAt({ day: 1, minutes: 19 * 60 + 20 }, NOW), vancouverMs(sun, 19 * 60 + 30));
-  // Half an hour ahead is the soonest; past, too close, or outside 7:00 to 23:30 means now.
+  // Half an hour ahead is the soonest; past or too close means now.
   assert.equal(intentAt({ day: 0, minutes: 15 * 60 + 20 }, NOW), vancouverMs(sat, 15 * 60 + 30));
   assert.equal(intentAt({ day: 0, minutes: 15 * 60 + 10 }, NOW), null);
   assert.equal(intentAt({ day: 0, minutes: 12 * 60 }, NOW), null);
-  assert.equal(intentAt({ day: 1, minutes: 6 * 60 }, NOW), vancouverMs(sun, 7 * 60), "early that day, not now");
+  assert.equal(intentAt({ day: 1, minutes: 6 * 60 }, NOW), vancouverMs(sun, 6 * 60), "early that day, not now");
+  assert.equal(intentAt({ day: 1, minutes: 60 }, NOW), vancouverMs(sun, 60), "one in the morning is one in the morning");
   assert.equal(intentAt({ day: 20, minutes: 18 * 60 }, NOW), vancouverMs(vancouverDay(NOW, 20), 18 * 60), "weeks ahead");
 });
 

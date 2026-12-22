@@ -19,6 +19,8 @@
   --eu-cloth-2: #024744;
   --eu-cloth-dark: #03231f;
   --eu-rail: #3a1f86;
+  --eu-violet: #5a41d6;
+  --eu-violet-2: #23155f;
   --eu-rose: #ff5c86;
   /* ours is the lamps' own gold, theirs the pink of the rail's light: apart in lightness too */
   --eu-us: var(--gel-honey);
@@ -448,7 +450,8 @@
   border-radius: inherit;
 }
 .ec-back {
-  background: url("/art/v1/euchre/back.svg") center / 100% 100% no-repeat;
+  /* (plain violet till the picture is here: on a slow line the cards dealt were only shadows) */
+  background: url("/art/v1/euchre/back.svg") center / 100% 100% no-repeat, linear-gradient(135deg, var(--eu-violet), var(--eu-violet-2));
   box-shadow: 0 0.02em 0.06em rgba(4, 2, 24, 0.55);
   visibility: hidden;
 }
@@ -1261,12 +1264,10 @@
 }
 .eu-end strong {
   font: 900 calc(var(--r) * 0.3) / 1.12 var(--font-display);
+  white-space: nowrap;
   text-shadow: 0 0.05em 0 rgba(0, 0, 0, 0.35), 0 0 0.7em color-mix(in oklab, var(--eu-tone) 70%, transparent);
   color: var(--eu-tone);
   animation: eu-slam 0.36s var(--ease-out) backwards;
-}
-.eu-end.is-big strong {
-  font-size: calc(var(--r) * 0.32);
 }
 .eu-end.is-good {
   --eu-tone: var(--eu-us);
@@ -1354,6 +1355,7 @@
 .eu-over strong {
   color: var(--eu-tone);
   font: 900 calc(var(--r) * 0.34) / 1.1 var(--font-display);
+  white-space: nowrap;
   text-shadow: 0 0.05em 0 rgba(0, 0, 0, 0.35), 0 0 0.7em color-mix(in oklab, var(--eu-tone) 70%, transparent);
   animation: eu-slam 0.4s var(--ease-out) backwards;
 }
@@ -1822,10 +1824,6 @@
 .eu-front.is-wide .eu-score {
   top: calc(var(--eu-top) + 6px);
 }
-/* (in English the big words are longer, and would lie on the names at the sides) */
-:lang(en) .eu-front.is-wide .eu-end strong {
-  font-size: calc(var(--r) * 0.27);
-}
 /* (what can be called out goes along, not up: there is no height for it) */
 .eu-front.is-wide .eu-react {
   grid-auto-flow: column;
@@ -1864,9 +1862,6 @@
   width: 44px;
 }
 /* (beside the table, under our score: no need to give it again) */
-.eu-front.is-wide .eu-over {
-  left: 19% !important;
-}
 .eu-front.is-wide .eu-over > span {
   display: none;
 }

@@ -115,14 +115,18 @@
 .tvdr-word-main {
   margin: 0;
   color: color-mix(in oklab, var(--ink) 20%, white);
+  --big: 100px;
+  --room: 690px;
   font-family: var(--font-display);
-  font-size: 100px;
   font-weight: 900;
   line-height: 1.1;
   text-shadow:
     0 0 12px var(--ink),
     0 0 40px var(--ink),
     0 0 90px var(--ink);
+}
+.tvdr-word-main[data-lines="2"] {
+  --big: 72px;
 }
 .tvdr-word-sub {
   margin: 8px 0 0;

@@ -17,6 +17,21 @@ export type Opening = { head: string[]; root: string; script: string };
 
 const gel = GAMES.find((g) => g.id === "truth")!.gel;
 
+/** A part's files as tags, in the order Vite would load them: its own styles come after those of what it builds on. (What index.html loads already is left out.) */
+export function filesOf(html: string, built: Built, name: string): string[] {
+  const entry = Object.values(built).find((c) => c.name === name && c.isDynamicEntry);
+  if (!entry) throw new Error(`no ${name} in Vite's manifest: did its file move?`);
+  const all: string[] = [];
+  const add = (part: Built[string]) => {
+    if (all.includes(part.file) || html.includes(part.file)) return;
+    all.push(part.file);
+    for (const key of part.imports ?? []) if (built[key]) add(built[key]);
+    for (const css of part.css ?? []) if (!all.includes(css) && !html.includes(css)) all.push(css);
+  };
+  add(entry);
+  return all.map((file) => (file.endsWith(".css") ? `<link rel="stylesheet" crossorigin href="/${file}" />` : `<link rel="modulepreload" crossorigin href="/${file}" />`));
+}
+
 export function openings(html: string, built: Built): { table: Opening; tv: Opening } {
   const laid = /<div class="lazy-susan">([\s\S]*?)\s*<img class="susan-mascot"/.exec(html)?.[1];
   if (!laid) throw new Error("no covered table in dist/index.html: did its first picture change?");
@@ -24,21 +39,7 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
                 <span class="rt-sign"><img src="/art/v1/table/sign.webp" alt="" width="384" height="384" decoding="sync" /><span class="rt-sign-code"></span></span>
               </div>`;
 
-  /** A part's files, in the order Vite would load them: its own styles come after those of what it builds on. */
-  const files = (name: string) => {
-    const entry = Object.values(built).find((c) => c.name === name && c.isDynamicEntry);
-    if (!entry) throw new Error(`no ${name} in Vite's manifest: did its file move?`);
-    const all: string[] = [];
-    const add = (part: Built[string]) => {
-      if (all.includes(part.file) || html.includes(part.file)) return;
-      all.push(part.file);
-      for (const key of part.imports ?? []) if (built[key]) add(built[key]);
-      for (const css of part.css ?? []) if (!all.includes(css) && !html.includes(css)) all.push(css);
-    };
-    add(entry);
-    return all.map((file) => (file.endsWith(".css") ? `<link rel="stylesheet" crossorigin href="/${file}" />` : `<link rel="modulepreload" crossorigin href="/${file}" />`));
-  };
-  const head = (name: string) => [`<meta name="robots" content="noindex" />`, `<link rel="preconnect" href="https://rooms.changle.ca" crossorigin />`, ...files(name)];
+  const head = (name: string) => [`<meta name="robots" content="noindex" />`, `<link rel="preconnect" href="https://rooms.changle.ca" crossorigin />`, ...filesOf(html, built, name)];
 
   /** Beside the picture: the table's number, a few words in the reader's language, and taking it all away in time. */
   const script = (address: string, up: string, words: string) => `
@@ -124,7 +125,7 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
       head: head("TvApp"),
       script: tvScript,
       root: over(
-        `<div class="tv-fit">${room}<div class="tv-canvas has-room">
+        `<div class="tv-fit">${room}<div class="tv-canvas has-room is-loose">
         <div class="tv-lobby">
           <div class="tv-neon"><i class="tv-neon-wire"></i><i class="tv-neon-wire is-right"></i><h2></h2><p></p></div>
           <div class="tv-table">

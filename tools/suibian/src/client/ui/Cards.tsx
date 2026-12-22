@@ -9,7 +9,7 @@
 import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, PartyPopper, Salad, Sparkles, Swords, TrendingUp, UserPlus } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { RANGES, TOP_COUNT, reachOf, type RangeId } from "../../engine";
+import { CANT, HAS, RANGES, TOP_COUNT, reachOf, type HasId, type RangeId } from "../../engine";
 import type { CardView, RoomView } from "../../room/protocol";
 import { Mascot } from "../art/mascot";
 import { take } from "../draft";
@@ -21,7 +21,7 @@ import { hoursNote, whenLabel } from "../when";
 import { Btn, Dock, Faces, Segmented, atTable } from "./common";
 import { DietSheet, dietWords } from "./DietCard";
 import { InviteSheet, leads, useDiet } from "./Lobby";
-import { PlaceCard, Rank, type Vote } from "./PlaceCard";
+import { HasSign, PlaceCard, Rank, type Vote } from "./PlaceCard";
 import { Radar } from "./Radar";
 import { RangePicker } from "./RangePicker";
 import { RankedList } from "./RankedList";
@@ -61,10 +61,10 @@ export function Cards({ v }: { v: RoomView }) {
   const [order, setOrder] = useState<"best" | "near">("best");
   const [approve, setApprove] = useState<string[]>(v.you.ballot.approve);
   const [veto, setVeto] = useState<string | null>(v.you.ballot.veto);
+  /** What the line that opened this asked of its list. `cant`: something we can't pick by. */
+  const [{ cant, openOnly: onlyOpen }] = useState(take);
   /** Closed places taken off this phone's list. */
-  const [openOnly, setOpenOnly] = useState(() => take("openOnly"));
-  /** The line that opened this asked for something we can't pick by. */
-  const [cant] = useState(() => take("cant"));
+  const [openOnly, setOpenOnly] = useState(onlyOpen);
   /** The rest of what's around, unfolded. */
   const [others, setOthers] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -200,7 +200,8 @@ export function Cards({ v }: { v: RoomView }) {
       </section>
       <Filters v={v} order={order} setOrder={setOrder} openOnly={openOnly} setOpenOnly={setOpenOnly} />
       {hours && <p class="hours-note small"><CalendarClock aria-hidden="true" />{hours}</p>}
-      {cant && <p class="hours-note small"><Sparkles aria-hidden="true" />{t("sayCant")}</p>}
+      {v.has.length > 0 && <HasNote ids={v.has} cards={main} />}
+      {cant && <p class="hours-note small"><Sparkles aria-hidden="true" />{t("sayCant", { what: tx(CANT[cant]) })}</p>}
       <Outlook v={v} wanted={wanted} main={main} open={rest.filter(isOpen).length} hidden={openOnly && !list.length ? main.length : 0} setOpenOnly={setOpenOnly} />
       {!looking.length ? null : view === "swipe" ? (
         <SwipeDeck
@@ -267,11 +268,19 @@ function Count({ list, overBudget }: { list: CardView[]; overBudget: number }) {
   const open = list.filter(isOpen).length;
   return (
     <p class="muted small center list-count">
-      {t("listCount", { n: list.length })}
+      {t(list.length === 1 ? "listCount1" : "listCount", { n: list.length })}
       {open < list.length ? t("listOpen", { n: open }) : ""}
       {overBudget ? t("listOver", { n: overBudget }) : ""}
     </p>
   );
+}
+
+/** What the line asked of the place (能停车): how many say they have it, and that they come first. */
+function HasNote({ ids, cards }: { ids: HasId[]; cards: CardView[] }) {
+  const found = ids.map((id) => ({ id, n: cards.filter((c) => c.has?.includes(id)).length })).filter((x) => x.n);
+  const list = found.map(({ id, n }) => t("hasItem", { n, what: tx(HAS[id]) })).join(t("listSep"));
+  const text = found.length ? t(found.length === 1 && found[0].n === 1 ? "hasFirst1" : "hasFirst", { list }) : t("hasNone", { what: ids.map((id) => tx(HAS[id])).join(t("listSep")) });
+  return <p class="hours-note has-note small"><HasSign id={(found[0] ?? { id: ids[0] }).id} />{text}</p>;
 }
 
 /**
