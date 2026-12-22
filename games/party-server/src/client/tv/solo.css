@@ -18,9 +18,10 @@ html.solo {
   border: 0;
   color-scheme: dark;
 }
-/* (not before it's in its room: a page on its way is a dark sheet over the ring of light) */
+/* (not before it's drawn: a page on its way is a dark sheet over the ring of light) */
 html:not(.is-here) .solo-phone {
   opacity: 0;
+  pointer-events: none;
 }
 [data-cover="bar"] .solo-phone {
   top: auto;

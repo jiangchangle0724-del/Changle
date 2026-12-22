@@ -160,6 +160,8 @@ export const W = {
   readFromReceipt: { zh: "金额是从小票上读的，看一眼对不对", en: "Read off the receipt. Check it's right" },
   readNothing: { zh: "没读出金额，手填一下", en: "Couldn't read a total. Type it in" },
   readHint: { zh: "拍张小票", en: "Snap the receipt" },
+  // what an AI does is the members' (docs/membership.md): the way in, where the reading would be
+  readMembers: { zh: "会员可以让 AI 读出金额", en: "Members can have AI read it" },
   // 记一笔 closed unsaved and opened again soon: what was typed is back, said under the amount
   draftBack: { zh: "已恢复草稿", en: "Draft restored" },
   draftFresh: { zh: "重新来", en: "Start over" },
@@ -195,6 +197,9 @@ export const W = {
   waySentence: { zh: "一句话", en: "Say it" },
   receiptsTitle: { zh: "几张小票", en: "Several receipts" },
   receiptsLead: { zh: "每张小票记一笔：你付的，大家平分。金额不对就改，不记的那张把金额清空。", en: "One expense per receipt, paid by you and shared by everyone. Fix an amount, or clear it to leave that one out." },
+  // (for someone who isn't a member: nothing is read, and each amount is typed)
+  receiptsLeadType: { zh: "每张小票记一笔：你付的，大家平分。填上金额就记，空着的那张不记。", en: "One expense per receipt, paid by you and shared by everyone. Type each amount; leave one empty to leave it out." },
+  receiptsType: { zh: "填一下金额", en: "Type the amount" },
   receiptsReading: { zh: "正在读小票…", en: "Reading the receipt…" },
   receiptsNone: { zh: "没读出来，填一下金额", en: "Couldn't read it. Type the amount" },
   receiptsNoName: { zh: "没认出店名", en: "No name on it" },
@@ -382,6 +387,7 @@ export const W = {
   itemsTab: { zh: "按小票", en: "Items" },
   itemsButton: { zh: "读小票上的每一样", en: "Read the items" },
   itemsHint: { zh: "读出小票上的每一样，点谁吃了什么，没点的先大家平分。", en: "Read each item off the receipt and tap who had what; anything untapped is shared for now." },
+  itemsMembers: { zh: "会员可以让 AI 读出每一样", en: "Members can have AI read them" },
   itemsPhotoFirst: { zh: "先在详情那一行拍一张小票。", en: "Take a photo of the receipt on the details line first." },
   itemNamed: { zh: "第 {n} 项", en: "Item {n}" },
   itemsCount: { zh: "共 {n} 样。点一下认领，没人认领的先平分。", en: "{n} items. Tap to claim. Unclaimed items are shared for now." },

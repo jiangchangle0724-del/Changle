@@ -203,7 +203,7 @@ async function fileAsk<T>(path: string, method: string, keys: Record<string, str
       return data === null ? { status: 0 } : { status: res.status, data };
     }
     const said: unknown = await res.json().catch(() => null);
-    if (res.status >= 500 || !isRecord(said) || !isText(said.error) || ![...REFUSALS, "quota", "big", "friends", "off", "budget", ...REMINDING].includes(said.error)) return { status: 0 };
+    if (res.status >= 500 || !isRecord(said) || !isText(said.error) || ![...REFUSALS, "quota", "big", "friends", "off", "member", "budget", ...REMINDING].includes(said.error)) return { status: 0 };
     return { status: res.status, error: said.error };
   } catch {
     return { status: 0 };

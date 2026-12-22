@@ -36,7 +36,7 @@ import { Tube, tapFirst } from "./tube";
 import { playTuneBeat, tuneFor } from "./tunes";
 import { LOBBY_BEAT_MS, demoAt, demoOrder, type Demo } from "./tv/demo";
 import { Hud, type HudView, type Mood } from "./tv/hud";
-import { SOLO, bootOff, columnShare, coverWith, heightTaken, openPhone, over, phoneHere, underShare, type SoloStage } from "./tv/solo";
+import { SOLO, bootOff, columnShare, coverWith, heightTaken, meetPhone, over, phoneInto, phoneUp, roomCode, underShare, type SoloStage } from "./tv/solo";
 import { allPerfectText, awardName, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
@@ -187,6 +187,7 @@ function setupStep(): "sound" | "video" | "done" | "none" {
 let soloSong: string | null = null;
 const forPhone: SoloStage = {
   wake,
+  room: roomCode,
   need(id) {
     soloSong = id;
     songTick();
@@ -197,9 +198,9 @@ const forPhone: SoloStage = {
     if (tube.status === "bad" || tube.status === "offline") return tube.status;
     return tube.armed ? (tube.ready ? "ready" : "loading") : tube.ready ? "tap" : "soon";
   },
-  demo: () => demoNow(pageClock())?.song ?? null,
+  // (no name over an empty stage)
+  demo: () => (stage === undefined ? null : (demoNow(pageClock())?.song ?? null)),
   cover: coverWith,
-  here: phoneHere,
   chime: () => synth.sparkle(),
 };
 
@@ -397,7 +398,6 @@ function connect(c: string) {
     if (open) for (let i = 0; i < 5; i++) setTimeout(() => sync.ping(), i * 150);
     render();
   });
-  if (SOLO) openPhone(c, forPhone);
 }
 
 function onMsg(m: ServerMsg) {
@@ -409,6 +409,7 @@ function onMsg(m: ServerMsg) {
       if (m.state.phase === "learning" && before !== "learning") takes.clear();
       state = m.state;
       routine = m.routine;
+      if (SOLO && code) phoneInto(code);
       results = m.results;
       people = m.people ?? {};
       teams = m.teams ?? null;
@@ -832,7 +833,11 @@ function calText(): string {
 
 let lightOf = "";
 function render() {
-  if (SOLO && fatal) bootOff();
+  if (SOLO && fatal && !roomCode()) {
+    // (no room to be had: said here, so the phone's page steps aside)
+    document.documentElement.classList.remove("is-here");
+    bootOff();
+  }
   const v = hudView(pageClock());
   shown = keyOf(v);
   const song = state?.phase === "lobby" ? (soloSong ? soonNow() : (v.demo?.id ?? null)) : (currentSong()?.song.id ?? null);
@@ -1160,7 +1165,7 @@ function goFlat() {
   flat.coach.attach(a);
   flat.crowd.attach(b);
 }
-void loadStage(reducedMotion).then((s) => {
+void (SOLO ? phoneUp : Promise.resolve()).then(() => loadStage(reducedMotion)).then((s) => {
   stage = s;
   if (s) {
     s.attach(worldBox);
@@ -1212,4 +1217,5 @@ Object.assign(window, {
 setLang(getLang(), false);
 render();
 requestAnimationFrame(frame);
+if (SOLO) meetPhone(forPhone);
 void begin();

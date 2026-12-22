@@ -16,7 +16,7 @@ import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as e
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
 import { ceremonyAt, ceremonySteps, nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
-import { GALA_AFTER_PAY, GALA_NOW } from "../src/shared/dramaTimes";
+import { GALA_AFTER_PAY, GALA_NOW, STAMP_AFTER } from "../src/shared/dramaTimes";
 import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { POT_MAX, potStep } from "../src/shared/engine/games/dice";
@@ -3357,6 +3357,105 @@ test("punchline: a game saved before 2.0 plays on", () => {
   ok(t.view<PV>("p0").phase === "end" && !!t.view<PV>("p0").titles, "to the end, titles and all");
 });
 
+test("punchline: the host chooses how the table plays it, until the first prompt has been played", () => {
+  type PV = V<"punchline">;
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "punchline" });
+  const all = (pid = "p0") => t.view<PV>(pid);
+  const asked = () => (t.eng.d.game!.s as { matches: { prompt: { zh: string } }[] }).matches.map((m) => m.prompt.zh);
+  ok(!all().how!.say && !all().how!.packs.length && all().how!.rounds === 3 && all().how!.named, "it starts with everything as it always was");
+  t.g("p1", "answer", { k: all("p1").mine[0].k, text: "先写一句" });
+  t.g("p1", "choose", { say: true, packs: ["van"], rounds: 2, named: false });
+  ok(!all().how!.say && all("p1").mine[0].done, "nobody but the host");
+  t.g("p0", "choose", { say: false, packs: ["van", "nonsense", 7], rounds: 2, named: false });
+  ok(all().how!.packs.join() === "van" && all().rounds === 2 && !all().how!.named, "the host does: packs there really are, two rounds, nobody by name");
+  ok(all().phase === "write" && t.ids.every((pid) => all(pid).mine.length === 2 && all(pid).mine.every((m) => !m.done)), "and everybody starts over");
+  ok(asked().every((zh) => PUNCH_PROMPTS.some((c) => c.zh === zh && c.in === "van")), `every prompt is from the pack (${asked()[0]})`);
+  const step = all().step;
+  t.g("p0", "choose", { say: false, packs: ["van"], rounds: 2, named: false });
+  ok(all().step === step && clock - all().phaseAt < 5, "the same again changes nothing");
+  // a whole pack goes round before anything comes twice
+  const size = PUNCH_PROMPTS.filter((c) => c.in === "van").length;
+  const had = new Set<string>();
+  for (let game = 0; had.size + 4 <= size - 4 && game < 40; game++) {
+    asked().forEach((zh) => {
+      ok(!had.has(zh), `not seen before while there are others (${zh})`);
+      had.add(zh);
+    });
+    t.g("p0", "choose", { say: false, packs: ["van"], rounds: game % 2 ? 2 : 3, named: false });
+  }
+  ok(had.size > 8, `${had.size} of ${size} dealt without a repeat`);
+  // once a prompt has been played, that's how this game goes
+  for (const pid of t.ids) for (const m of all(pid).mine) t.g(pid, "answer", { k: m.k, text: `${pid} ${m.k}` });
+  for (let i = 0; i < 3 && all().phase !== "result"; i++) t.g("p0", "next");
+  t.g("p0", "choose", { say: true, packs: [], rounds: 3, named: true });
+  ok(!all().how!.say && all().phase === "result", "not in the middle of it");
+});
+
+test("punchline: 开口说 at an online table: the stage in turn, votes on the phones, nobody writes", () => {
+  type PV = V<"punchline">;
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "punchline" });
+  const v = (pid = "p0") => t.view<PV>(pid);
+  t.g("p0", "choose", { say: true, packs: [], rounds: 2, named: true });
+  ok(v().phase === "write" && !v().writing.length && t.ids.every((pid) => !v(pid).mine.length), "the round's name, and nothing to write");
+  t.g("p1", "answer", { k: 0, text: "偷偷写" });
+  t.advance(3700);
+  ok(v().phase === "present" && v().match!.turn === 0, "then the first one has the stage");
+  const m = v().match!;
+  const [a, b] = m.answers.map((x) => x.by!);
+  const nameOf = (pid: string) => t.eng.d.seats.find((s) => s.id === pid)!.name;
+  ok(m.answers[0].text === nameOf(a) && m.answers[1].text === nameOf(b), "what is up there is who it is");
+  const other = t.ids.find((pid) => pid !== a && pid !== b && pid !== "p0")!;
+  t.g(other, "said", { step: v().step });
+  t.g(b, "said", { step: v().step });
+  ok(v().match!.turn === 0, "nobody else can end their turn");
+  const step = v().step;
+  t.g(a, "said", { step });
+  ok(v().match!.turn === 1, "they can: the other one's turn");
+  t.g(b, "said", { step });
+  ok(v().match!.turn === 1, "(a tap from before it was theirs isn't theirs)");
+  t.g(a, "line", { idea: 3, lang: "zh" });
+  t.g(b, "line", { idea: "x", lang: "zh" });
+  ok(v().match!.answers[1].text === nameOf(b), "the die is for whoever is on, and gives what it has");
+  t.g(b, "line", { idea: 3, lang: "zh" });
+  ok(v().match!.answers[1].text === PUNCH_SAFETY[3].zh, "nothing comes to mind: a line to read out");
+  t.g(b, "line", { idea: 4, lang: "zh" });
+  ok(v().match!.answers[1].text === PUNCH_SAFETY[3].zh, "once");
+  t.g(b, "said", { step: v().step });
+  ok(v().phase === "vote" && v().match!.turn === 2, "both have said theirs: the vote");
+  ok(!v(a).match!.canVote && !v(b).match!.canVote && v(other).match!.canVote, "everyone else votes");
+  for (const pid of t.ids) if (v(pid).match!.canVote) t.g(pid, "vote", { slot: 1 });
+  ok(v().phase === "result" && v().match!.answers[1].points === headToHeadPoints([0, 2], 1, [false, true]).points[1], "a line off the die is worth half");
+  // a phone put down doesn't stop the show, the host can move it on, and so can someone leaving
+  for (let i = 0; i < 20 && !(v().phase === "present" && v().match!.k === 1); i++) t.advance(4000);
+  t.advance(60_000);
+  ok(v().phase === "present" && v().match!.k === 1 && v().match!.turn === 1, "after a while the next one is up");
+  t.g("p0", "next", { step: v().step });
+  ok(v().phase === "vote", "the host moves it on");
+  t.g("p0", "next");
+  for (let i = 0; i < 20 && !(v().phase === "present" && v().match!.k === 2); i++) t.advance(4000);
+  const on = v().match!.answers[0].by!;
+  if (on !== "p0") {
+    t.act(on, { a: "leave" });
+    ok(v().phase === "present" && v().match!.turn === 1, "whoever is on leaves: the next one's turn");
+  }
+  // to the end: the last round goes through everybody, and what is kept says it was said
+  for (let i = 0; i < 200 && v().phase !== "end"; i++) {
+    const cur = v();
+    if (cur.phase === "vote") {
+      for (const pid of t.ids) if (v(pid)?.match?.canVote && v().phase === "vote") t.g(pid, "vote", { slot: cur.match!.answers.findIndex((x, s) => x.text && v(pid).match!.mine !== s) });
+      if (v().phase === "vote") t.g("p0", "next");
+    } else if (cur.phase === "present" && cur.match!.turn !== undefined) {
+      ok(cur.match!.turn < cur.match!.answers.length && !!cur.match!.answers[cur.match!.turn].by, "somebody is on");
+      t.g("p0", "next", { step: cur.step });
+    } else t.advance(5000);
+  }
+  ok(v().phase === "end" && !!v().best?.length && v().best!.every((l) => l.said && !l.text), `the best of what was said, in nobody's words (${JSON.stringify(v().best?.[0])})`);
+  t.g("p0", "again");
+  ok(v().how!.say && v().rounds === 2 && !v().writing.length, "playing again goes on the same way");
+});
+
 // (this game throws the shared dice more with every pile of prompts it gets, and some tests further down are
 // written for the throws that came next: they go on from where the dice stood when they were)
 seed = 1118681671;
@@ -5289,7 +5388,7 @@ test("drama: a scene with a hidden culprit, secret cards, guesses, stars and a p
   ok(v.result!.losers.includes(s.culprit) && v.result!.right.length === watchers.length, "the caught culprit takes the penalty; every guesser was right");
   ok(Object.keys(v.result!.cards).length === actors.length, "every card is shown at the reveal");
   ok(!!v.result!.penalty && (v.scores[watchers[0]] ?? 0) === 1 && v.scores[innocent] === 5, "an exercise penalty is named; a right guess is a point, stars are points");
-  t.advance(8100);
+  t.advance(STAMP_AFTER + 100);
   const pen = t.events.filter((e) => e.k === "penalty").pop() as { who: string[]; say?: { zh: string } } | undefined;
   ok(!!pen && pen.who.includes(s.culprit) && !!pen.say, "the penalty stamp names the exercise");
   t.g("p0", "next");
@@ -5316,7 +5415,7 @@ test("drama: an acting duel, and a culprit who fools everyone", () => {
   for (const a of aud) t.g(a, "vote", { stars: { [s.cast[0]]: 4, [s.cast[1]]: 2 } });
   v = t.view<V>("p0");
   ok(v.phase === "reveal" && v.result!.best[0] === s.cast[0] && v.result!.losers.join() === s.cast[1], "more stars wins, fewer drinks");
-  t.advance(5_600); // the stamp lands first
+  t.advance(STAMP_AFTER + 100); // the stamp lands first
   t.g("p0", "next");
   ok(t.view<V>("p0").phase === "end", "after the last round: the end");
 
@@ -5540,7 +5639,7 @@ test("drama: who acts: each player says on stage or watching, and the scene fits
   t.g("p1", "want", { want: "watch" });
   for (const id of ["p2", "p4", "p5", "p6", "p7", "p8", "p9", "p0"]) t.g(id, "want", { want: "act" });
   ok(t.view<V>("p4").next?.lo === 8, "eight volunteers: eight go up");
-  t.advance(8_100); // the stamp lands first
+  t.advance(STAMP_AFTER + 100); // the stamp lands first
   t.g("p0", "next");
   v = t.view<V>("p4");
   const big = DRAMA_SCENES[st().scene!];
@@ -5555,7 +5654,7 @@ test("drama: who acts: each player says on stage or watching, and the scene fits
   t.g("p3", "want", { want: "act" });
   t.g("p0", "reveal");
   for (const id of ["p1", "p3"]) t.g(id, "vote", { guess: st().cast[0], stars: Object.fromEntries(st().cast.map((c) => [c, 3])) });
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   t.g("p0", "next");
   ok(st().cast.length === 8 && st().cast.includes("p3"), "nine want to act: eight go up, and the one who hasn't yet is among them");
   // everyone would rather watch: nobody can go on
@@ -5705,7 +5804,7 @@ test("drama: between acts or at the curtain call, the host goes back to the setu
   ok(v.phase === "reveal" && Object.keys(v.scores).length > 0, "the first act played, points on the board");
   const scores = JSON.stringify(v.scores);
   const played = s.used.length;
-  t.advance(8_100); // the act's stamp lands first
+  t.advance(STAMP_AFTER + 100); // the act's stamp lands first
   t.g("p1", "setup");
   ok(t.view<V>("p0").phase === "reveal", "only the host goes back to the setup");
   t.g("p0", "setup");
@@ -5721,21 +5820,21 @@ test("drama: between acts or at the curtain call, the host goes back to the setu
   play();
   ok(t.view<V>("p0").phase === "reveal", "read, and starred");
   s.round = s.total;
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   t.g("p0", "next");
   ok(t.view<V>("p0").phase === "end", "the curtain call");
   t.advance(3_100);
   t.g("p0", "more");
   ok(t.view<V>("p0").phase === "brief" && t.view<V>("p0").total === 6, "three more acts");
   play();
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   t.g("p0", "setup");
   v = t.view<V>("p0");
   ok(v.phase === "setup" && v.total === 3, "back to the setup: the acts count from the three picked, not the three more");
   t.g("p0", "start");
   play();
   s.round = s.total;
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   t.g("p0", "next");
   t.advance(3_100);
   t.g("p0", "setup");
@@ -5765,12 +5864,12 @@ test("drama: the act's stamp is the game's own: the host waits for it, and it ne
   t.g("p0", "next");
   t.g("p0", "setup");
   ok(t.view<V>("p0").phase === "reveal" && t.pens().length === before, "too soon: the host's next and 换个玩法 wait for the stamp");
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   ok(t.pens().length === before + 1 && !t.view<V>("p0").stampAt, "the stamp lands on the reveal it belongs to");
   t.g("p0", "next");
   ok(t.view<V>("p0").phase === "brief" && t.pens().length === before + 1, "then the next act, with nothing left to land on it");
   play();
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   t.g("p0", "next");
   v = t.view<V>("p0");
   ok(v.phase === "end" && v.stampAt! > 0, "the curtain call: last place's stamp is on its way");
@@ -6147,7 +6246,7 @@ test("drama: from the audience: calls out mid-scene, twice each and not on top o
   ok(calls.length === 1 && calls[0].by === watchers[0] && calls[0].kind === "again" && calls[0].to === null, "换个说法 reaches every phone, with who called it");
   t.g(watchers[1], "call", { kind: "again" });
   ok((t.view<V>("p0").calls ?? []).length === 1, "not on top of the last call");
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   t.g(watchers[1], "call", { kind: "mood", to: watchers[2], mood: 1 });
   t.g(watchers[1], "call", { kind: "mood", to: actors[0], mood: 99 });
   t.g(watchers[1], "call", { kind: "mood", to: actors[0] });
@@ -6156,9 +6255,9 @@ test("drama: from the audience: calls out mid-scene, twice each and not on top o
   t.g(watchers[1], "call", { kind: "mood", to: actors[0], mood: 1 });
   calls = t.view<V>("p0").calls ?? [];
   ok(calls.length === 2 && calls[1].kind === "mood" && calls[1].to === actors[0] && calls[1].mood === 1, "a mood for one actor");
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   t.g(watchers[0], "call", { kind: "again" });
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   t.g(watchers[0], "call", { kind: "again" });
   ok((t.view<V>("p0").calls ?? []).filter((c) => c.by === watchers[0]).length === 2, "twice an act each");
 
@@ -6188,7 +6287,7 @@ test("drama: from the audience: calls out mid-scene, twice each and not on top o
   ok(v.result!.gained[watchers[0]] === 2 && v.result!.gained[watchers[2]] === 1 && !v.result!.gained[watchers[1]], "a right guess is a point, locked in early one more; a wrong lock-in is just wrong");
 
   // the next act starts clean; a lock on an actor who walks out is let go
-  t.advance(8_100);
+  t.advance(STAMP_AFTER + 100);
   t.g("p0", "next");
   v = t.view<V>(watchers[0]);
   ok(v.phase === "brief" && v.locked === 0 && v.myLock === null && !v.calls?.length, "the next act starts clean");
@@ -6307,19 +6406,27 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   };
   const one = play(true);
   ok(!t.view<V>("p0").acts?.length, "the log is for the curtain call only");
+  // (for the front page: party/drama/frontPage.ts)
+  const wronged = one.actors.find((a) => a !== one.target)!;
+  const r1 = t.view<V>("p0").result!;
+  ok(r1.framed?.pid === wronged && r1.framed.votes === 3, "the innocent everyone pointed at");
   // a rose for the bows
   t.advance(500);
   t.g(one.watchers[1], "toss", { kind: "rose", to: one.actors[0] });
-  t.advance(9_000);
+  const thrown = t.view<V>("p0").result!.thrown!;
+  ok(thrown[one.actors[0]]?.join() === "1,0" && thrown[one.actors[1]]?.join() === "0,1", "what was thrown in the act, before the bows");
+  t.advance(STAMP_AFTER + 100);
   t.g("p0", "next");
   const two = play(false);
-  t.advance(9_000);
+  ok(!t.view<V>("p0").result!.framed, "caught: nobody was wronged");
+  t.advance(STAMP_AFTER + 100);
   t.g("p0", "next");
   const v = t.view<V>("p0");
   ok(v.phase === "end" && v.acts?.length === 2 && v.endsAt > 0, "the curtain call has the night's two acts, and when it began");
   const [a1, a2] = v.acts!;
   ok(a1.mode === "show" && !!a1.title.zh && a1.cast.length === 2 && a1.cast.every((c) => !!c.role.zh && !!c.role.en), "what was played, and who played whom");
   ok(a1.culprit === one.target && !a1.caught && a1.fooled === 3, "act one: the culprit got away, fooling all three");
+  ok(!!a1.label?.zh && !!a1.label.en && a1.framed?.pid === wronged && !a2.framed && !!a2.label, "and what they were called, and who was wronged");
   ok(a2.caught && a2.early.join() === two.watchers[0] && a2.right.length === 3, "act two: caught, and called early");
   ok(a1.cheer[one.actors[0]]?.[0] === 2 && a1.cheer[one.actors[1]]?.[1] === 1, "the act's roses (the bows' too) and tomatoes");
   ok(a1.best.join() === one.actors[0] && a1.stars[one.actors[0]] === 5, "the best actor and the stars");
@@ -6544,7 +6651,7 @@ test("drama: famous scenes: the host picks the films, every phone shows the part
   v = t.view<V>("p4");
   ok(v.phase === "reveal" && v.result!.best.join() === cast[0] && v.result!.losers.join() === cast.slice(1).join() && !v.result!.right.length && !v.result!.caught, "most stars takes best actor; the fewest pay");
   ok(v.scores[cast[0]] === 5 && cast.slice(1).every((id) => v.scores[id] === 2), "each actor scores their stars");
-  t.advance(6000);
+  t.advance(STAMP_AFTER + 100);
   const pen = t.pens().at(-1);
   ok(!!pen && pen.note?.zh === c.title.zh && pen.who.join() === cast.slice(1).join(), "the penalty names the moment");
   t.g("p0", "next");
@@ -6649,7 +6756,7 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   v = t.view<V>("p1");
   ok(v.phase === "reveal" && v.result!.stars.p2 === 2.3 && v.result!.losers.join() === "p2" && !v.result!.best.length, `under ${DRAMA_READ_PASS} stars on average: the reader pays`);
   ok(v.scores.p2 === 2, "and scores their stars");
-  t.advance(6000);
+  t.advance(STAMP_AFTER + 100);
   const pen = t.pens().at(-1);
   ok(!!pen && pen.who.join() === "p2" && pen.note?.en === piece.title.en, "the penalty names the piece");
 
