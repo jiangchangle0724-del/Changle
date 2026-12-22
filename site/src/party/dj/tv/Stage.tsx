@@ -102,7 +102,7 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
         <h1>{up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song. It plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
         <p>
           {up
-            ? L(zh, `${up.auto ? djBy(up, true) : `${nameOf(up.by)} 点的`}，正在找视频`, `${up.auto ? djBy(up, false) : `${nameOf(up.by)}'s pick`}, finding the video`)
+            ? L(zh, `${up.auto ? djBy(up, true) : `${nameOf(up.by)} 点的`}，${up.find ? "正在找视频" : "马上开始"}`, `${up.auto ? djBy(up, false) : `${nameOf(up.by)}'s pick`}, ${up.find ? "finding the video" : "coming right up"}`)
             : start || !players
               ? L(zh, "手机当遥控器，不用下载", "Your phone is the remote. No app")
               : L(zh, "歌单空着，DJ 先热场", "Nothing lined up yet: the DJ warms up")}

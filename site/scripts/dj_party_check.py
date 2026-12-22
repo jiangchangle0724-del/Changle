@@ -326,6 +326,22 @@ with sync_playwright() as p:
     shot(tv, "09-tv-song")
     axe(tv, "the TV with a song on")
 
+    print("== a video that won't play here")
+    tab(ben, 0)
+    row = ben.locator(".djr-songs .djr-song:not(.is-in)").first
+    lost = row.locator(".djr-song-t").inner_text()
+    dead = ben.evaluate("(t) => { const x = [...document.querySelectorAll('.djr-song')].find((e) => e.querySelector('.djr-song-t')?.textContent === t); return x.querySelector('img')?.src.split('/vi/')[1]?.slice(0, 11); }", lost)
+    tv.evaluate("(id) => { window.__ytConf.bad[id] = 150; }", dead)
+    row.click()
+    ok(until(lambda: any(r["text"] == lost for r in line(tv)) or (deck(tv).get("up") or {}).get("text") == lost, 6000), f"Ben asks for {lost} ({dead}), which YouTube won't play here")
+    for _ in range(14):  # (切歌, till it's that one's turn)
+        if lost in ((deck(tv).get("up") or {}).get("text"), (deck(tv).get("now") or {}).get("text")):
+            break
+        ben.locator(".djr-mini .djr-key").nth(2).click()
+        ben.wait_for_timeout(1800)
+    ok(until(lambda: (deck(tv).get("song") or {}).get("yt") not in (None, dead) and (deck(tv).get("now") or {}).get("lost") == dead, 60000), f"another video of it, found by its name, plays whole ({(deck(tv).get('song') or {}).get('yt')})")
+    ok(until(lambda: tv.locator(".tvx-now-text b").count() == 1 and tv.locator(".tvx-now-text b").inner_text() == lost, 8000), "under its own name on the TV")
+
     print("== 气氛: faces, lines, sounds, photos")
     tab(ben, 2)
     small(ben, "气氛")

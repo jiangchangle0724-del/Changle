@@ -384,6 +384,11 @@ function retarget(s: RoomState, r: SongReq | null) {
   syncMix(s);
 }
 
+/** Whether another video can be looked for in the place of one that won't play: once a song, by the
+ *  name it goes by, not with its switch on the way. (One from another app's playlist was found by its
+ *  name to begin with.) */
+const mend = (r: SongReq, d: RoomState["deck"]) => !!r.text && !r.lost && !r.from && !d.drop;
+
 /** `r` is up next: its style (or the host's song) on the deck off the air, the picks waiting for it. */
 function putUp(s: RoomState, r: SongReq, api: Api) {
   const d = s.deck;
@@ -1682,18 +1687,19 @@ export const dj: GameDef<RoomState> = {
       case "unplan":
         return fromSpeaker(s, sid, api) && unplan(s, SHARED_BY, true, g, api);
       case "found": {
-        // 导入歌单 from another app: the video the speaker found on YouTube for the song up next (none:
-        // it plays as the DJ's remix); its switch then starts as any other's
+        // 导入歌单 from another app, or a song whose video wouldn't play here (`nosong`): the video the
+        // speaker found on YouTube for the song up next (none: it plays as the DJ's remix); its switch
+        // then starts as any other's
         const d = s.deck;
         // (its switch on its way already, as the DJ's remix: too late)
         if (!fromSpeaker(s, sid, api) || !d.up?.find || d.up.id !== g.id || d.drop) return false;
         const yt = g.yt === undefined ? null : fromYt(g.yt);
         if (g.yt !== undefined && !yt) return false;
         delete d.up.find;
-        if (yt) {
+        if (yt && yt.id !== d.up.lost) {
           d.up.yt = yt.id;
           d.up.ytT = yt.t;
-        }
+        } else if (d.up.lost) d.up.ytNo = true;
         if (s.juke && !d.drop) api.timer("req", api.now + DECK.jukeWaitMs);
         return true;
       }
@@ -1768,13 +1774,31 @@ export const dj: GameDef<RoomState> = {
       case "redo":
         return fromSpeaker(s, sid, api) && redo(s, SHARED_BY, g, api);
       case "nosong": {
-        // the big screen, getting the song up next ready, heard from YouTube that its video won't
-        // play here (removed, private, or not allowed outside YouTube): the video comes off it, so
-        // its drop plays the DJ's remix alone, and its player's phone says why
+        // the big screen heard from YouTube that a song's video won't play here (removed, private, kept
+        // from this country or from other sites), getting it ready or as it came on: another is found
+        // by its name (`mend`). None, or that one won't either: up next it plays as the DJ's remix, on
+        // the air it's over
         const d = s.deck;
-        if (!fromSpeaker(s, sid, api) || !d.up || d.up.id !== g.id || !d.up.yt) return false;
-        const { yt: _yt, ytT: _ytT, ...rest } = d.up;
-        d.up = { ...rest, ytNo: true };
+        if (!fromSpeaker(s, sid, api)) return false;
+        if (d.up && d.up.id === g.id && d.up.yt) {
+          const { yt: _yt, ytT: _ytT, ...rest } = d.up;
+          if (mend(d.up, d)) {
+            d.up = { ...rest, find: true, lost: d.up.yt };
+            if (!d.paused) api.timer("req", api.now + DECK.findMs);
+          } else d.up = { ...rest, ytNo: true };
+          return true;
+        }
+        if (!d.song?.yt || d.song.id !== g.id) return false;
+        const on = d.heard.at(-1);
+        if (on?.id === d.song.id && on.yt && !d.paused && mend(on, d)) {
+          const { yt, ytT: _t, ...rest } = on;
+          // (nobody heard it: it goes back up next, and what was up next waits right after it)
+          d.heard = d.heard.slice(0, -1);
+          if (d.up) d.reqs.unshift({ ...d.up, back: true });
+          putUp(s, { ...rest, find: true, lost: yt }, api);
+        }
+        songOver(s, api);
+        if (d.up?.find && !d.drop) api.timer("req", api.now + DECK.findMs);
         return true;
       }
       case "song": {
