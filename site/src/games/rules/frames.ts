@@ -291,21 +291,22 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { mascot: "cheer", tint: 1, mark: "star" },
     }),
   ],
+  // (its own screens and people in 3D: scripts/art/how_tune.py)
   tune: [
-    f("挑一张唱片，手机放中间", "Put a record on, phone in the middle.", {
+    pages("tune-1", f("挑一张唱片，手机放中间", "Put a record on, phone in the middle.", {
       players: 4,
       center: { prop: "disc", motion: "spin" },
-    }),
-    f("听出来了？拍自己的团子", "Know the song? Slap your own dumpling.", {
+    })),
+    pages("tune-2", f("听出来了？拍自己的团子", "Know the song? Slap your own dumpling.", {
       left: { mascot: "think", tint: 0 },
       center: { mascot: "cheer", tint: 1, mark: "!", motion: "bounce" },
       right: { prop: "hand", motion: "pop" },
-    }),
-    f("四个歌名点对，越早越值钱", "Pick the title. Sooner scores more.", {
+    })),
+    pages("tune-3", f("四个歌名点对，越早越值钱", "Pick the title. Sooner scores more.", {
       left: { prop: "music", mark: "check" },
       center: { mascot: "cheer", tint: 1, mark: 3 },
       right: { prop: "trophy", motion: "pop" },
-    }),
+    })),
   ],
   punchline: [
     f("每题两个人各写一个答案", "Two players each answer the prompt.", {

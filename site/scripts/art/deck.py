@@ -31,8 +31,7 @@ def _lamps(key=330, rim=260):
     light("AREA", (4.2, -2.6, 1.4), (0, 0, 0), rim, "cyan", 1.4, 3.2)
 
 
-def base(path, px, samples):
-    reset(); _lamps()
+def base_shape():
     lac = mat("lacquer", "#38237e", rough=0.34, coat=1.0, sss=0, spec=0.4)
     dark = mat("well", "#120c2c", rough=0.5, coat=0.6, sss=0)
     gold = mat("lip", "gold", rough=0.2, metal=0.92, coat=0.6, sss=0)
@@ -45,15 +44,13 @@ def base(path, px, samples):
     for i in range(BULBS):
         a = math.radians(90 - 360 * i / BULBS); x, y = BULB_R * math.cos(a), BULB_R * math.sin(a)
         torus(0.034, 0.008, (x, y, 0.053), m=gold, seg=28); ball(0.030, (x, y, 0.056), (1, 1, 0.8), glass, 24)
-    _above(SPAN, SPAN, px, path, samples)
 
 
-def vinyl(path, px, samples):
-    s = reset()
-    # what the grooves catch: two long lamps across from each other make the bow tie
-    light("AREA", (-2.6, 3.4, 3.2), (0, 0, 0), 620, "#ffffff", 0.9, 3.6)
-    light("AREA", (2.6, -3.4, 3.2), (0, 0, 0), 420, "#d9ccff", 0.9, 3.6)
-    light("AREA", (-4.0, -2.2, 1.3), (0, 0, 0), 170, "pink", 1.2, 2.6); light("AREA", (4.0, 2.2, 1.3), (0, 0, 0), 170, "cyan", 1.2, 2.6)
+def base(path, px, samples):
+    reset(); _lamps(); base_shape(); _above(SPAN, SPAN, px, path, samples)
+
+
+def vinyl_shape():
     m = mat("wax", "#0b0914", rough=0.30, coat=0.25, sss=0, spec=0.75)
     nt = m.node_tree; b = nt.nodes["Principled BSDF"]
     b.inputs["Anisotropic"].default_value = 0.92
@@ -66,12 +63,19 @@ def vinyl(path, px, samples):
     lathe(round_profile([(0.0, 0.03), (0.375, 0.03), (0.385, 0.026), (0.94, 0.026), (0.955, 0.034), (0.985, 0.034), (0.998, 0.024), (0.985, 0.0), (0, 0)], 0.006), m, 360)
     gap = mat("gap", "#0d0a18", rough=0.14, coat=0.9, sss=0, spec=0.7)
     for r in (0.400, 0.940): torus(r, 0.004, (0, 0, 0.026), m=gap, seg=240)
-    _above(SPAN, SPAN, px, path, samples)
 
 
-def arm(path, px, samples):
+def vinyl(path, px, samples):
+    reset()
+    # what the grooves catch: two long lamps across from each other make the bow tie
+    light("AREA", (-2.6, 3.4, 3.2), (0, 0, 0), 620, "#ffffff", 0.9, 3.6)
+    light("AREA", (2.6, -3.4, 3.2), (0, 0, 0), 420, "#d9ccff", 0.9, 3.6)
+    light("AREA", (-4.0, -2.2, 1.3), (0, 0, 0), 170, "pink", 1.2, 2.6); light("AREA", (4.0, 2.2, 1.3), (0, 0, 0), 170, "cyan", 1.2, 2.6)
+    vinyl_shape(); _above(SPAN, SPAN, px, path, samples)
+
+
+def arm_shape():
     """the pivot at the origin, the needle at (0, -ARM_LEN)"""
-    reset(); _lamps(key=360, rim=260)
     white = mat("arm", "#f7f3ff", rough=0.2, coat=1.0, sss=0.12); gold = mat("piv", "gold", rough=0.18, metal=0.9, coat=0.7, sss=0)
     dark = mat("dk", "#241b46", rough=0.3, coat=1.0, sss=0); pink = mat("shell", "pink", rough=0.24, coat=1.0, sss=0.1)
     lathe(round_profile([(0, 0.0), (0.205, 0.0), (0.21, 0.05), (0.185, 0.09), (0, 0.095)], 0.02), dark, 128)
@@ -85,8 +89,10 @@ def arm(path, px, samples):
     shape([(-0.060, 0.10), (0.060, 0.10), (0.074, -0.05), (0.050, -0.145), (-0.050, -0.145), (-0.074, -0.05)], 0.07, 0.022, (0, -1.04, 0.13), m=pink)
     shape(rrect(0.075, 0.12, 0.02), 0.03, 0.008, (0, -1.02, 0.172), m=white)
     ball(0.021, (0, -ARM_LEN, 0.10), (1, 1, 1), mat("tip", "#ffffff", rough=0.1, emit=2.2))
-    cy = ARM_TOP - ARM_H / 2
-    _above(ARM_W, ARM_H, px, path, samples, (0, cy))
+
+
+def arm(path, px, samples):
+    reset(); _lamps(key=360, rim=260); arm_shape(); _above(ARM_W, ARM_H, px, path, samples, (0, ARM_TOP - ARM_H / 2))
 
 
 PARTS = dict(base=(base, 1296), vinyl=(vinyl, 1100), arm=(arm, 320))
