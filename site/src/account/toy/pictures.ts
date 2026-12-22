@@ -3,6 +3,7 @@ import type { Toy } from "../../shared/toy";
 import { api } from "../../lib/api";
 import type { SelfUser } from "../AccountContext";
 import { blobToB64 } from "../avatar/pics";
+import { trimmed } from "../me/trim";
 import { MOVE } from "./moves";
 import type { ToyStage } from "./stage";
 
@@ -28,25 +29,6 @@ function wall(g: CanvasRenderingContext2D, w: number, h: number, color: string) 
   g.fillRect(0, 0, w, h);
 }
 
-/** the see-through picture without the empty space round it */
-function trim(src: HTMLCanvasElement): HTMLCanvasElement {
-  const { width: w, height: h } = src;
-  const d = src.getContext("2d")!.getImageData(0, 0, w, h).data;
-  let x0 = w, x1 = 0, y0 = h, y1 = 0;
-  for (let y = 0; y < h; y += 2)
-    for (let x = 0; x < w; x += 2)
-      if (d[(y * w + x) * 4 + 3] > 8) {
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-        y0 = Math.min(y0, y);
-        y1 = Math.max(y1, y);
-      }
-  if (x1 <= x0 || y1 <= y0) return src;
-  const { c, g } = canvas(Math.min(w, x1 - x0 + 8), Math.min(h, y1 - y0 + 6));
-  g.drawImage(src, -Math.max(0, x0 - 3), -Math.max(0, y0 - 3));
-  return c;
-}
-
 /** The whole of it, its face, and it alone for the games' stages. */
 export async function portraits(stage: ToyStage, toy: Toy, color: string) {
   const m = MOVE[toy.move];
@@ -56,7 +38,7 @@ export async function portraits(stage: ToyStage, toy: Toy, color: string) {
   const round = canvas(320, 320);
   wall(round.g, 320, 320, color);
   round.g.drawImage(stage.shot({ w: 320, h: 320, view: "head", yaw: 12, zoom: 1.12, dy: -0.02 }), 0, 0);
-  let alone = trim(stage.shot({ w: 540, h: 720, view: "full", yaw: 8 }));
+  let alone = trimmed(stage.shot({ w: 540, h: 720, view: "full", yaw: 8 }));
   let cut = await blob(alone, "image/webp", 0.9);
   if (cut.type !== "image/webp" || cut.size > 380_000) {
     const half = canvas(Math.round(alone.width * 0.7), Math.round(alone.height * 0.7));

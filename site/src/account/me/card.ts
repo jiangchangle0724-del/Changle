@@ -11,7 +11,7 @@ import { initialOf } from "../../lib/people";
 import type { PublicUser } from "../AccountContext";
 
 export const myLink = (id: string) => `https://changle.ca/u/${id}?from=friend`;
-export const CARD = { w: 1080, h: 1440 };
+const CARD = { w: 1080, h: 1440 };
 
 async function picture(url: string): Promise<ImageBitmap | null> {
   try {
@@ -139,12 +139,3 @@ export async function drawCard(me: PublicUser, lang: Lang, toy?: HTMLCanvasEleme
   line("changle.ca", box.y + 342, 38, color, display, 800);
   return c;
 }
-
-export const pngOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("png"))), "image/png"));
-export const dataUrlOf = (b: Blob): Promise<string> =>
-  new Promise((ok, no) => {
-    const r = new FileReader();
-    r.onload = () => ok(String(r.result));
-    r.onerror = () => no(r.error);
-    r.readAsDataURL(b);
-  });

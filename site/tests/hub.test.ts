@@ -1634,6 +1634,13 @@ function fakeStripe(live: boolean) {
   assert.deepEqual(mine.games, { punchline: 3 });
   ok("how often each game was played, for the shelf");
 
+  // (the last one written first; eel is blocked, so eel isn't there)
+  const there = (mine.history as Row[]).map((r) => ((mine.with as Record<string, string[]>)[String(r.id)] ?? []).map((id) => (mine.people as Record<string, Row>)[id].name));
+  assert.deepEqual(there, [["fox"], ["dog"], ["dog"]]);
+  assert.deepEqual(Object.keys((mine.people as Record<string, Row>)[dog.id]).sort(), ["ac", "av", "fg", "id", "name"]);
+  assert.ok(!("with" in (await req(hub, "GET", `/users/${dog.id}`, undefined, cat.token)).json));
+  ok("who was there, for the evening's group photo, without whoever's blocked");
+
   const hello = await req(hub, "GET", `/hello/${cat.id}`);
   assert.deepEqual(Object.keys(hello.json.user as Row).sort(), ["ac", "av", "figure", "id", "name"]);
   assert.equal((await req(hub, "GET", "/hello/uaaaaaaaaaaaa")).status, 404);

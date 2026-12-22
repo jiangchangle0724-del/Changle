@@ -26,8 +26,10 @@ import { Head } from "./me/Head";
 import { InviteHero } from "./me/InviteHero";
 import { Nights } from "./me/Nights";
 import { useFriends, useMet } from "./me/people";
+import type { There } from "./me/photo";
 import { Safety } from "./me/Safety";
 import { Tags } from "./me/Tags";
+import { trimmed } from "./me/trim";
 import { BigName, colorOfUser, cutOf, FaceStage, ToyHero } from "./me/ToyHero";
 import { MOVE } from "./toy/moves";
 import type { ToyStage } from "./toy/stage";
@@ -35,7 +37,7 @@ import "../styles/toy.css";
 import "../styles/me.css";
 
 export type Stats = { games: number; drinks: number; favorite: string | null; friends: number };
-type Record_ = { history: HistoryRow[]; stats: Stats; games?: Record<string, number> };
+type Record_ = { history: HistoryRow[]; stats: Stats; games?: Record<string, number>; with?: Record<string, string[]>; people?: Record<string, There> };
 
 /** /me, one of the site's four places (home/Dock.tsx): your 公仔, your friends (all of them at /me/friends), the evenings you played, the toy shelf, and this phone's settings. */
 export function MePage({ tab }: { tab?: "friends" }) {
@@ -171,7 +173,7 @@ function Mine({ me }: { me: SelfUser }) {
             <Head title={zh ? "最近的局" : "Recent nights"} note={rec && rec.stats.games > 0 ? [zh ? `一共 ${rec.stats.games} 局` : `${rec.stats.games} games so far`, rec.stats.drinks ? (zh ? `喝了 ${rec.stats.drinks} 次` : `${rec.stats.drinks} drinks`) : ""].filter(Boolean).join(" · ") : undefined} />
             {rec ? (
               rec.history.length ? (
-                <Nights rows={rec.history} me={me.name} lang={lang} />
+                <Nights rows={rec.history} me={me.name} lang={lang} mine={{ me, with: rec.with, people: rec.people }} />
               ) : (
                 <EmptyState title={zh ? "还没有记录" : "Nothing yet"} body={zh ? "玩完一局，那一晚就记在这里。" : "Finish a game and that night is kept here."} action={{ label: zh ? "去开一局" : "Start a game", onClick: () => go({ kind: "home", tab: "party" }) }} />
               )
@@ -198,25 +200,4 @@ function Mine({ me }: { me: SelfUser }) {
       <Safety open={safety} onClose={() => setSafety(false)} me={me} lang={lang} />
     </div>
   );
-}
-
-/** a picture without the empty space round it */
-function trimmed(src: HTMLCanvasElement): HTMLCanvasElement {
-  const { width: w, height: h } = src;
-  const d = src.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
-  let x0 = w, x1 = 0, y0 = h, y1 = 0;
-  for (let y = 0; y < h; y += 3)
-    for (let x = 0; x < w; x += 3)
-      if (d[(y * w + x) * 4 + 3] > 8) {
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
-  if (x1 <= x0 || y1 <= y0) return src;
-  const c = document.createElement("canvas");
-  c.width = Math.min(w, x1 - x0 + 8);
-  c.height = Math.min(h, y1 - y0 + 6);
-  c.getContext("2d")!.drawImage(src, -Math.max(0, x0 - 3), -Math.max(0, y0 - 3));
-  return c;
 }

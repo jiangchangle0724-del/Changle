@@ -1,11 +1,11 @@
-import { Check, Download, Link2, Search, Share } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Link2, Search } from "lucide-react";
+import { useState } from "react";
 import type { Lang } from "../../i18n";
 import { api } from "../../lib/api";
 import { sfx } from "../../lib/sfx";
 import { ago } from "../../lib/time";
 import { track } from "../../lib/track";
-import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
+import { byFinger } from "../../split/share";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
 import { Sheet } from "../../ui/Sheet";
@@ -13,10 +13,9 @@ import { Skeleton } from "../../ui/Skeleton";
 import { useToast } from "../../ui/Toast";
 import type { SelfUser } from "../AccountContext";
 import { Avatar } from "../Avatar";
-import { CARD, dataUrlOf, drawCard, myLink, pngOf } from "./card";
+import { drawCard, myLink } from "./card";
+import { Handover, useDrawn } from "./Handover";
 import { befriend, type Found, type Met } from "./people";
-
-type Made = { file: File; url: string };
 
 /**
  * 加好友, all of it in one place: your card for a friend to scan (or to send), the people you've just
@@ -25,39 +24,9 @@ type Made = { file: File; url: string };
 export function AddFriend({ open, onClose, me, met, lang, snap, onAsked }: { open: boolean; onClose: () => void; me: SelfUser; met: Met[]; lang: Lang; /** the toy as it stands on the page, if it's alive there */ snap?: () => HTMLCanvasElement | null; onAsked: () => void }) {
   const zh = lang === "zh";
   const toast = useToast();
-  const [made, setMade] = useState<Made | null | undefined>(undefined);
-  const [unshared, setUnshared] = useState(false);
   const [copied, setCopied] = useState(false);
   const { name, ac, av, handle, id } = me;
-
-  useEffect(() => {
-    if (!open) return;
-    let gone = false;
-    setUnshared(false);
-    void (async () => {
-      try {
-        const png = await pngOf(await drawCard(me, lang, me.face === "toy" ? snap?.() : null));
-        const url = await dataUrlOf(png);
-        if (!gone) setMade({ file: new File([png], `changle-${handle}.png`, { type: "image/png" }), url });
-      } catch {
-        if (!gone) setMade(null);
-      }
-    })();
-    return () => {
-      gone = true;
-    };
-    // (drawn again only when something on it changed)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, lang, name, ac, av, handle]);
-
-  const shareable = !!made && !unshared && canShareFile(made.file);
-  const weChat = inWeChat();
-  const send = async () => {
-    if (!made) return;
-    const r = await shareFile(made.file);
-    if (r === "sent") track("share", "card", "one");
-    if (r === "refused") setUnshared(true);
-  };
+  const made = useDrawn(open, [lang, name, ac, av, handle].join("\n"), `changle-${handle}.png`, () => drawCard(me, lang, me.face === "toy" ? snap?.() : null));
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(myLink(id));
@@ -69,26 +38,17 @@ export function AddFriend({ open, onClose, me, met, lang, snap, onAsked }: { ope
       toast(zh ? `没复制上。你的好友码是 ${handle}` : `That didn't copy. Your friend code is ${handle}`);
     }
   };
-  const hint = !made ? "" : weChat || unshared ? (zh ? "长按名片保存，或者发给朋友" : "Press and hold the card to save or send it") : byFinger() ? (zh ? "当面让朋友扫，或者发给他" : "Let a friend scan it, or send it") : zh ? "让朋友用手机扫，或者把链接发给他" : "Let a friend scan it, or send the link";
-
   return (
     <Sheet open={open} onClose={onClose} lang={lang} title={zh ? "加好友" : "Add a friend"} gel="var(--color-text)">
-      <div className="card-spot">
-        {made === undefined ? (
-          <span className="card-pic is-waiting" />
-        ) : made === null ? (
-          <EmptyState title={zh ? `好友码 ${handle}` : `Friend code ${handle}`} body={zh ? "名片没画出来，把好友码发给朋友也一样能加。" : "The card didn't draw. Sending your code works just as well."} />
-        ) : (
-          <img className="card-pic" src={made.url} width={CARD.w} height={CARD.h} alt={zh ? `我的名片，好友码 ${handle}` : `My card, friend code ${handle}`} />
-        )}
-      </div>
-      {hint && <p className={`card-hint${weChat || unshared ? " is-loud" : ""}`}>{hint}</p>}
-      <div className="card-acts">
-        {!weChat && made && (shareable ? <Button icon={Share} block onClick={() => void send()}>{zh ? "发给朋友" : "Send it"}</Button> : <Button icon={Download} block onClick={() => (saveFile(made.file), track("share", "card", "one"))}>{zh ? "保存图片" : "Save it"}</Button>)}
-        <Button tone="quiet" icon={copied ? Check : Link2} block onClick={() => void copy()}>
-          {copied ? (zh ? "复制好了" : "Copied") : zh ? "复制链接" : "Copy link"}
-        </Button>
-      </div>
+      {made === null ? (
+        <EmptyState title={zh ? `好友码 ${handle}` : `Friend code ${handle}`} body={zh ? "名片没画出来，把好友码发给朋友也一样能加。" : "The card didn't draw. Sending your code works just as well."} />
+      ) : (
+        <Handover made={made} what="card" lang={lang} alt={zh ? `我的名片，好友码 ${handle}` : `My card, friend code ${handle}`} say={byFinger() ? (zh ? "当面让朋友扫，或者发给他" : "Let a friend scan it, or send it") : zh ? "让朋友用手机扫，或者把链接发给他" : "Let a friend scan it, or send the link"}>
+          <Button tone="quiet" icon={copied ? Check : Link2} block onClick={() => void copy()}>
+            {copied ? (zh ? "复制好了" : "Copied") : zh ? "复制链接" : "Copy link"}
+          </Button>
+        </Handover>
+      )}
       {met.length > 0 && (
         <section className="add-part">
           <h3>{zh ? "刚一起玩过" : "Played with lately"}</h3>

@@ -25,7 +25,7 @@ import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, 
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
-import { checkToy } from "../src/shared/toy";
+import { checkToy, type Toy } from "../src/shared/toy";
 import { hideToy, keepToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
 
 /** The tables (Room objects), reached by code: the hub asks one to let someone go, or to close. */
@@ -651,7 +651,10 @@ export class Hub extends DurableObject<HubEnv> {
       return ok({ ok: true });
     }
 
-    if (path === "/me/history" && m === "GET") return ok({ history: this.history(me.id, 120), stats: this.stats(me.id), games: this.shelf(me.id) });
+    if (path === "/me/history" && m === "GET") {
+      const history = this.history(me.id, 120);
+      return ok({ history, stats: this.stats(me.id), games: this.shelf(me.id), ...this.company(me.id, history) });
+    }
     if (path === "/me/history" && m === "POST") {
       if (!this.allow(`h:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
       const game = String(b.game ?? "").slice(0, 20);
@@ -1976,6 +1979,29 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   private history(uid: string, limit = 50) {
     const rows = this.sql.exec(`SELECT id, game, mode, room, players, drinks, minutes, created_at FROM history WHERE user_id = ? ORDER BY id DESC LIMIT ?`, uid, limit).toArray() as Row[];
     return rows.map((r) => ({ id: Number(r.id), game: String(r.game), mode: String(r.mode), room: String(r.room), players: safeJson(String(r.players)), drinks: Number(r.drinks), minutes: Number(r.minutes), at: Number(r.created_at) }));
+  }
+
+  /**
+   * Who else was at the table when each online game ended, of those with an account: the names and faces
+   * that table showed (`toy`, or `fg` for a drawn figure: for the evening's group photo). `with` goes by
+   * the game's number.
+   */
+  private company(uid: string, rows: { id: number; mode: string; room: string; at: number }[]) {
+    const people: Record<string, { id: string; name: string; av: number; ac: number; fg: number; toy?: Toy } | null> = {};
+    const at: Record<number, string[]> = {};
+    for (const r of rows) {
+      if (r.mode !== "online" || !r.room) continue;
+      const ids = (this.sql.exec(`SELECT DISTINCT user_id FROM history WHERE room = ? AND created_at = ? AND user_id != ?`, r.room, r.at, uid).toArray() as Row[]).map((x) => String(x.user_id));
+      for (const id of ids)
+        if (!(id in people)) {
+          const u = this.userById(id);
+          const t = toyOf(this.sql, id);
+          people[id] = u && !u.banned && this.relation(uid, id) !== "blocked" ? { id, name: u.name, av: u.av, ac: u.ac, fg: this.stageOf(id), ...(t?.shown ? { toy: t.toy } : {}) } : null;
+        }
+      const seen = ids.filter((id) => people[id]);
+      if (seen.length) at[r.id] = seen;
+    }
+    return { with: at, people: Object.fromEntries(Object.entries(people).filter(([, p]) => p)) };
   }
 
   /** how often each game was played, for the toy shelf on /me */
