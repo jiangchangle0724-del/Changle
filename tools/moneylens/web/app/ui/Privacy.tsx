@@ -150,7 +150,6 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
   const history = imports(store).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
   const importCounts = new Map<string, number>();
   for (const line of lines) if (line.importId !== undefined) importCounts.set(line.importId, (importCounts.get(line.importId) ?? 0) + 1);
-  const book = bookOf(store);
   const take = (id: string): void => {
     const result = removeImport(store, id);
     if (!result.ok) return setProblem(result.why === "full" ? "privacyFull" : "privacyFailed");

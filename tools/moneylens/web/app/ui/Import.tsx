@@ -20,7 +20,7 @@ import { afterSaving } from "../../../src/app/saving";
 import type { Account, AccountKind, CsvLayout, ParsedStatement } from "../../../src/core/model";
 import type { PdfPage } from "../../../src/core/pdftext";
 import type { OpenVault } from "../../../src/vault/crypto";
-import type { Store, Synced } from "../../../src/vault/sync";
+import type { Synced } from "../../../src/vault/sync";
 import { endPdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";

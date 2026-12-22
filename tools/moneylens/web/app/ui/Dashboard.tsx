@@ -3,13 +3,12 @@
 // what lands next, where the month went, the budgets and goals, and what the records show. Everything is worked out
 // once (src/app/home.ts); choosing another month only draws again.
 import type { ComponentChildren } from "preact";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { reminderOf } from "../../../src/app/exports";
 import { homeOf } from "../../../src/app/home";
 import { reviewDue } from "../../../src/app/reviewDue";
 import type { StatementDue } from "../../../src/app/statements";
 import { unsorted } from "../../../src/app/unsorted";
-import { monthOf } from "../../../src/core/dates";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../first-words";
