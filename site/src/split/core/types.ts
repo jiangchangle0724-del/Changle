@@ -147,4 +147,9 @@ export type Ledger = {
    * longer on the roster): the fewest transfers. Anyone in the ledger can set it, for everyone.
    */
   hub?: string;
+  /**
+   * 小世界 (2026-12-21): the little world picked for it, one of worlds.ts's. Unset (or one this side
+   * doesn't know): the one its name asks for. Shown, and nothing more.
+   */
+  world?: string;
 };
