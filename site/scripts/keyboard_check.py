@@ -6,6 +6,7 @@ needs the site running (npm run dev).
 """
 import json, re, sys
 from playwright.sync_api import sync_playwright
+import truth_play as TD
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173").rstrip("/")
 PLAYERS = [{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "Mia", "Jay"])]
@@ -52,20 +53,26 @@ with sync_playwright() as p:
     ok(bool(back and RULES.match(back)), f"focus goes back to the button that opened it ({back})")
 
     # the penalty stamp: spin, take truth, pass on it
-    pg.get_by_role("button", name="Spin the bottle").click()
-    pg.wait_for_timeout(5500)
-    pg.get_by_role("button", name="Truth").click()
-    pg.wait_for_timeout(500)
-    pg.locator(".cloche-dome").first.click()
-    pg.wait_for_timeout(900)
-    pg.locator(".btn-penalty").click()
+    # (nothing but keys: what was pressed goes away, so the next thing to press has to take the focus)
+    TD.ready(pg)
+    TD.dock(pg).last.focus()
+    pg.keyboard.press("Enter")
+    TD.up(pg)
+    at = "() => document.activeElement?.dataset?.kind ?? document.activeElement?.textContent?.trim()"
+    ok(pg.evaluate(at) == "truth", f"the two cards take focus once the bottle stops ({pg.evaluate(at)})")
+    pg.keyboard.press("Enter")
+    TD.landed(pg)
+    ok(pg.evaluate(at) == "Answered", f"the card's main button takes focus ({pg.evaluate(at)})")
+    pg.keyboard.press("Shift+Tab")
+    ok(pg.evaluate(at) == "Pass. Penalty.", f"and the penalty is one Shift+Tab back ({pg.evaluate(at)})")
+    pg.keyboard.press("Enter")
     pg.wait_for_timeout(900)
     ok(inside(pg, ".stamp-layer"), "the penalty stamp takes focus")
     pg.keyboard.press("Tab")
     ok(inside(pg, ".stamp-layer"), "Tab stays on the stamp")
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(600)
-    ok(pg.locator(".stamp-layer").count() == 0 and pg.locator(".bottle-svg").count() == 1, "Esc lets the stamp go and the game moves on")
+    ok(pg.locator(".stamp-layer").count() == 0 and pg.locator(".td[data-phase=spin]").count() == 1, "Esc lets the stamp go and the game moves on")
     ok(not errs, f"no page errors {errs[:3]}")
     b.close()
 

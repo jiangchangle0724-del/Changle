@@ -55,6 +55,7 @@ import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
+import { fairSeats } from "../src/shared/truthFair";
 import { KING_TOSS_MS } from "../src/shared/engine/games/king";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
 import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
@@ -669,6 +670,52 @@ test("truth: the bottle keeps count, chance picks, one swap a game", () => {
   delete st.slipN;
   t.act("p1", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
   ok(t.view<TV>("p0").picked?.p2 === 1 && t.view<TV>("p0").slips?.truth === 0, "a game under way when this shipped carries on");
+  ({ seed, clock } = was);
+});
+
+test("truth: whoever sits down late, drops off or leaves", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  const round = (by: string, index: number) => {
+    t.act(by, { a: "spin", scope: "truth", index, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g(`p${index}`, "pick", { kind: "truth" });
+    t.g(`p${index}`, "done");
+  };
+  round("p0", 1);
+  round("p1", 2);
+  round("p2", 0);
+  round("p0", 1);
+  round("p1", 2);
+  round("p2", 0);
+  ok(JSON.stringify(t.view<TV>("p0").head) === '{"p0":0,"p1":0,"p2":0}', "everyone there from the start is counted as they are");
+  t.eng.hello("p3", "P3", false);
+  let v = t.view<TV>("p0");
+  ok(v.head?.p3 === 2 && !v.picked?.p3, `who sits down after two turns each starts level with them (${JSON.stringify(v.head)})`);
+  ok(fairSeats(["p0", "p1", "p2", "p3"], { spinner: v.spinner, picked: v.picked, head: v.head }).length === 3, "so the bottle may still land on anyone but the one spinning");
+  // p1's phone sleeps through four rounds, then comes back
+  t.eng.setOnline("p1", false);
+  round("p0", 2);
+  round("p2", 3);
+  round("p3", 0);
+  round("p0", 2);
+  round("p2", 3);
+  round("p3", 0);
+  t.eng.setOnline("p1", true);
+  v = t.view<TV>("p0");
+  ok((v.picked?.p1 ?? 0) + (v.head?.p1 ?? 0) === 4, `back after a while: level again (${JSON.stringify([v.picked, v.head])})`);
+  // a whisper names p1, and p1 leaves
+  t.act("p0", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
+  clock += 1200;
+  t.g("p2", "pick", { kind: "secret" });
+  t.g("p2", "name", { who: "p1" });
+  clock += FLIP_MS + 100;
+  t.act("p1", { a: "leave" });
+  v = t.view<TV>("p0");
+  ok(v.phase === "spin" && v.spinner === "p2" && !v.named, `the one named has left: on to the next spin (${v.phase} ${v.spinner})`);
+  ok(v.head?.p1 === undefined, "and they start level again if they ever come back");
   ({ seed, clock } = was);
 });
 
@@ -8741,7 +8788,9 @@ test("postit: every one-phone deck reads in both languages, on a shelf, with no 
     ok(d.words.length >= 25, `${d.id} has enough words for a few turns (${d.words.length})`);
     for (const w of d.words) {
       ok(!!w.zh.trim() && !!w.en.trim() && w.zh === w.zh.trim() && w.en === w.en.trim(), `${d.id}: a word in both languages (${JSON.stringify(w)})`);
-      // (the same word in two decks would come up twice for a table that plays both)
+      // (the same word in two decks would come up twice for a table that plays both; a holiday's deck
+      // is that holiday, whatever else has it: party/postit/words.ts keeps a word from coming twice in a night)
+      if (d.season) continue;
       for (const k of [w.zh, w.en.toLowerCase()]) {
         const was = seen.get(k);
         ok(!was || was === d.id, `${k} is in one deck only (${was}, ${d.id})`);

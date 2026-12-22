@@ -697,39 +697,7 @@
   background: var(--moon);
 }
 
-/* ---------- truth or dare ---------- */
-.bottle-stage {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.bottle-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: grab;
-}
-.bottle-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  /* the same height for the hint and for who it picked, so the table stays where it is */
-  min-height: 118px;
-  padding-top: 14px;
-}
-.choose-box {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  align-items: center;
-}
-.choose-who {
-  text-align: center;
-}
+/* ---------- truth or dare's heat, on the wheel too ---------- */
 .heat-tab button.heat-spicy[aria-pressed="true"] {
   background: var(--stop);
   color: var(--color-on-danger);

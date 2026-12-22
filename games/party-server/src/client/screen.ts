@@ -36,6 +36,7 @@ import { Tube, tapFirst } from "./tube";
 import { playTuneBeat, tuneFor } from "./tunes";
 import { LOBBY_BEAT_MS, demoAt, demoOrder, type Demo } from "./tv/demo";
 import { Hud, type HudView, type Mood } from "./tv/hud";
+import { SOLO, columnShare, coverWith, heightTaken, openPhone, over, underShare, type SoloStage } from "./tv/solo";
 import { allPerfectText, awardName, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
@@ -182,6 +183,28 @@ function setupStep(): "sound" | "video" | "done" | "none" {
   return "done";
 }
 
+/** One phone by itself (tv/solo.ts): the song it's about to start, and what this page does for the phone's page over it. */
+let soloSong: string | null = null;
+const forPhone: SoloStage = {
+  wake,
+  need(id) {
+    soloSong = id;
+    songTick();
+    render();
+  },
+  video() {
+    if (!soloSong || !songById(soloSong)) return "none";
+    if (tube.status === "bad" || tube.status === "offline") return "bad";
+    return !tube.ready ? "loading" : tube.armed ? "ready" : "tap";
+  },
+  demo: () => demoNow(pageClock())?.song ?? null,
+  cover: coverWith,
+  chime: () => synth.sparkle(),
+};
+
+/** The song it's about to start, when that has a costume and colours of its own. */
+const soonNow = (): string | null => (soloSong && songById(soloSong) ? soloSong : null);
+
 /** The song the room is on (learning, dancing, or its results), as a show. */
 function currentSong(): { show: Show; song: Song } | null {
   if (!state || !routine || (state.phase !== "learning" && state.phase !== "dancing" && state.phase !== "results")) return null;
@@ -198,10 +221,12 @@ function songTick() {
   tube.tick();
   const cur = currentSong();
   // (setting up on an iPhone or in Safari: a video to tap once, before any song is picked)
-  const setup = !cur && setupStep() === "video" && tapFirst();
-  document.body.classList.toggle("has-tube", setup || !!cur);
-  if (setup) {
-    tube.load(SETUP_VIDEO);
+  const setup = !SOLO && !cur && setupStep() === "video" && tapFirst();
+  // (one phone by itself: the song's video is got ready while its player steps back)
+  const soon = soloSong && (!cur || state?.phase === "results") ? songById(soloSong) : null;
+  document.body.classList.toggle("has-tube", setup || !!cur || !!soon);
+  if (setup || soon) {
+    tube.load(soon ? soon.videoId : SETUP_VIDEO);
     return;
   }
   if (!cur) {
@@ -324,7 +349,7 @@ function wake() {
   if (!awake.held) void awake.on();
   if (!turned && sock) {
     turned = true;
-    sideways();
+    if (!SOLO) sideways();
   }
 }
 for (const type of ["pointerup", "touchend", "click", "keydown"]) document.addEventListener(type, wake, { capture: true, passive: true });
@@ -366,6 +391,7 @@ function connect(c: string) {
     if (open) for (let i = 0; i < 5; i++) setTimeout(() => sync.ping(), i * 150);
     render();
   });
+  if (SOLO) openPhone(c, forPhone);
 }
 
 function onMsg(m: ServerMsg) {
@@ -387,8 +413,8 @@ function onMsg(m: ServerMsg) {
       if (state.phase === "ended") leaveForTable();
       // (a dance begins: the first, or another; from a table the site has counted the first)
       if (state.phase === "dancing" && (before === "learning" || before === "results") && routine?.routineId !== METRONOME_ID) {
-        if (danced++) track("again", "tv");
-        else if (!TABLE) track("start", "tv");
+        if (danced++) track("again", SOLO ? "one" : "tv");
+        else if (!TABLE) track("start", SOLO ? "one" : "tv");
       }
       // (this page has no buttons: it speaks its host's language)
       if (m.lang && m.lang !== getLang()) setLang(m.lang, false);
@@ -598,6 +624,8 @@ const LOBBY_MUSIC_MS = 6 * 60_000;
 let lobbyNext = 0;
 let lobbyPlaying = false;
 function lobbyMusic() {
+  // (a phone in somebody's hand stays quiet till they start a song)
+  if (SOLO) return;
   const now = pageClock();
   if (!LOBBY_TUNE || state?.phase !== "lobby" || !synth.running || now - stirredAt > LOBBY_MUSIC_MS || document.hidden) {
     if (lobbyPlaying) synth.softOff();
@@ -752,6 +780,7 @@ function hudView(now: number): HudView {
     remind: r?.remind ? remindWords(r.remind) : null,
     back: tableUrl(true),
     flat: stage === null,
+    solo: SOLO,
   };
 }
 
@@ -799,7 +828,7 @@ let lightOf = "";
 function render() {
   const v = hudView(pageClock());
   shown = keyOf(v);
-  const song = state?.phase === "lobby" ? (v.demo?.id ?? null) : (currentSong()?.song.id ?? null);
+  const song = state?.phase === "lobby" ? (soloSong ? soonNow() : (v.demo?.id ?? null)) : (currentSong()?.song.id ?? null);
   // the page's colours: the song's
   const t = themeOf(song);
   const light = `${t.a}|${t.b}|${t.neon}`;
@@ -839,7 +868,7 @@ function starSounds(r: Results) {
 
 /** The word over a player for the beat just judged: it pops up, and goes by itself. */
 function wordOver(id: string, r: number, gold: boolean, streak: number) {
-  const tag = tagsRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] .tag-word`);
+  const tag = SOLO ? app.querySelector<HTMLElement>(".solo-word") : tagsRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] .tag-word`);
   if (!tag) return;
   const words = ratingWords();
   const w = el("b", `word ${gold ? "is-gold" : `r${r}`}`, gold ? words[5]! : words[r]!);
@@ -850,7 +879,7 @@ function wordOver(id: string, r: number, gold: boolean, streak: number) {
 
 /** The stars filling up over a player as the dance goes on (as the results will count them). */
 function starsOver(id: string) {
-  const bar = tagsRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] .tag-stars > i`);
+  const bar = SOLO ? app.querySelector<HTMLElement>(".solo-stars > i") : tagsRef.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] .tag-stars > i`);
   const total = playing.show?.dance.length;
   if (!bar || !total) return;
   const score = (100 * (tally.get(id) ?? 0)) / total;
@@ -936,6 +965,10 @@ function clipAt(c: Clip, now: number): number[] {
 function sidesNow(mood: Mood): [number, number] {
   const w = innerWidth;
   const u = Math.min(w / 1920, innerHeight / 1080);
+  // (one device by itself: upright, everything is over or under the coach; on its side, the phone's page is the column on the right)
+  if (SOLO && innerHeight > w) return [0, 0];
+  if (SOLO && over.how === "full") return [0, columnShare()];
+  if (SOLO && over.how === "under") return [0, underShare()];
   if (mood === "lobby" || mood === "connecting") return [0, (584 * u) / w];
   // (many dancers: a list of them down the left)
   if (mood === "results") return [(results?.players.length ?? 0) > 9 ? (568 * u) / w : 0, 0];
@@ -952,7 +985,7 @@ function momentNow(now: number, local: number): Moment {
   const f = floor;
   const song = state?.phase === "lobby" || state?.phase === "calibrating" ? null : (currentSong()?.song.id ?? null);
   const lesson = playing.steps && (mood === "learn" || mood === "title");
-  const base = { scene: mood === "learn" && !lesson ? ("dance" as const) : SCENES[mood], lesson, song, players: playersNow(local, now), star: null as string | null, sides: sidesNow(mood), local, hype: f?.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0, lit: f?.streak ? f.streak % COMBO_FULL || COMBO_FULL : 0, gold: false };
+  const base = { scene: mood === "learn" && !lesson ? ("dance" as const) : SCENES[mood], lesson, song, players: SOLO && mood !== "results" ? [] : playersNow(local, now), star: null as string | null, sides: sidesNow(mood), heights: SOLO ? heightTaken(mood === "results" ? "results" : mood === "lobby" || mood === "connecting" || mood === "calibrating" || mood === "ended" ? "lobby" : "run", mood === "dance" || mood === "learn") : null, local, hype: f?.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0, lit: f?.streak ? f.streak % COMBO_FULL || COMBO_FULL : 0, gold: false };
   if (mood === "results") {
     const beatMs = (results && buildShow(results.routineId, "dance")?.beatMs) || 500;
     // (a song counted in long beats: its results at a livelier pace)
@@ -960,6 +993,11 @@ function momentNow(now: number, local: number): Moment {
     const moves = starring?.moves ?? [];
     const doing: Doing = beat < 4 || !moves.length ? { kind: "cheer" } : { kind: "move", id: moves[Math.floor((beat - 4) / 8) % moves.length]! };
     return { ...base, doing, p: doing.kind === "cheer" ? beat % 2 : (beat - 4) % 8, beat, on: 0.7, star: starring?.id ?? null };
+  }
+  // (one device by itself, getting ready: the coach, dressed for it, shows the sign to start)
+  if (mood === "lobby" && SOLO && over.how === "under") {
+    const beat = Math.max(0, now - lobbyAt) / LOBBY_BEAT_MS;
+    return { ...base, song: soonNow(), doing: { kind: "move", id: "raise-arms" }, p: beat % 8, beat, on: 0.5 };
   }
   const demo = mood === "lobby" ? demoNow(now) : null;
   if (demo) return { ...base, song: demo.song, doing: demo.doing, p: demo.p, beat: demo.beat, on: lobbyPlaying ? 0.6 : 0.35 };
@@ -978,6 +1016,10 @@ function frameFlat(m: Moment) {
   // (out of the words' way, as the stage's camera does)
   worldBox.style.setProperty("--left", `${(100 * m.sides[0]).toFixed(1)}%`);
   worldBox.style.setProperty("--right", `${(100 * m.sides[1]).toFixed(1)}%`);
+  if (m.heights) {
+    worldBox.style.setProperty("--top", `${(100 * m.heights.top).toFixed(1)}%`);
+    worldBox.style.setProperty("--bottom", `${(100 * m.heights.bottom).toFixed(1)}%`);
+  }
   flat.coach.frame(m.doing, m.p, secs, m.local, [{ id: "coach", name: "", color: "#f5f4fd", e: 1, at: m.local, hitAt: 0 }]);
   const list: FlatDancer[] = m.players.map((p) => {
     const pu = pulses.get(p.id);
@@ -1050,15 +1092,31 @@ function placeTags() {
   }
 }
 
+/** (one device by itself) Where the coach stands clear, for the words at its feet. */
+let clearWas = "";
+function clearOf([l, r]: readonly [number, number]) {
+  const key = `${(100 * l).toFixed(1)}%|${(100 * r).toFixed(1)}%`;
+  if (key === clearWas) return;
+  clearWas = key;
+  const [left, right] = key.split("|") as [string, string];
+  document.documentElement.style.setProperty("--clear-l", left);
+  document.documentElement.style.setProperty("--clear-r", right);
+}
+
+let drawnAt = 0;
 /** Every frame: the stage, the names, the words when they change. */
 function frame() {
   const now = pageClock();
   const local = performance.now();
-  if (stage !== undefined && !document.hidden) {
+  // (one device by itself, between dances: half the pictures, so a phone stays cool for the dance)
+  const rest = SOLO && !running() && local - drawnAt < 28;
+  if (stage !== undefined && !document.hidden && !rest) {
+    drawnAt = local;
     const m = momentNow(now, local);
+    if (SOLO) clearOf(m.sides);
     if (stage) {
       stage.frame(m);
-      placeTags();
+      if (!SOLO) placeTags();
       if (stage.tooSlow) {
         stage.dispose();
         stage = null;
