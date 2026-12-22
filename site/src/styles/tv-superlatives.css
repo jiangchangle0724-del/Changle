@@ -286,8 +286,9 @@
   --room: 700px;
 }
 .aw.is-tv .aw-named .aw-doll {
-  --d: 250px;
-  margin: 30px 0 20px;
+  --d: 236px;
+  /* (a pair of rabbit's ears stays clear of the name) */
+  margin: calc(20px + var(--d) * 2.1 * var(--hat, 0)) 0 20px;
 }
 
 /* ---------- the photograph ---------- */

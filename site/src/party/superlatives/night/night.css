@@ -99,6 +99,13 @@
 .aw-foot .btn {
   text-wrap: balance;
 }
+/* (two of them side by side on a narrow phone: 喝一口看题 stays on one line) */
+@media (max-width: 380px) {
+  .game-screen:has(.aw) > .game-foot .btn,
+  .aw-foot .btn {
+    padding-inline: var(--space-3);
+  }
+}
 /* (the second button is only an outline: it needs a dark of its own over the footlights) */
 .game-screen:has(.aw) > .game-foot .btn-ghost,
 .aw-foot .btn-ghost {
@@ -1398,8 +1405,8 @@ button.aw-star:disabled {
   text-align: center;
 }
 .aw-named > .aw-doll {
-  --d: min(calc(var(--vh) * 20), 150px);
-  margin: calc(var(--space-3) + var(--d) * 1.4 * var(--hat, 0)) 0 var(--space-2);
+  --d: calc(min(calc(var(--vh) * 20), 150px) * var(--fit, 1));
+  margin: calc(var(--space-2) + var(--d) * 1.9 * var(--hat, 0)) 0 var(--space-2);
 }
 
 /* ------------------------------------------------------------------ lines and layout */
@@ -1922,7 +1929,7 @@ button.aw-last:active .aw-last-doll {
     align-self: center;
   }
   :where(.aw:not(.is-tv)) .aw-named > .aw-doll {
-    --d: calc(var(--vh) * 24);
+    --d: calc(var(--vh) * 24 * var(--fit, 1));
     margin: var(--space-2) 0 var(--space-1);
   }
   /* everyone in one row, or two: the photograph is the whole width, and needs no sign */

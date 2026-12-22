@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { T } from "../../i18n";
 import { AV_COLORS } from "../../lib/people";
 import { flavorOf } from "./flavor";
@@ -6,6 +6,7 @@ import type { LastTitle, Won } from "./last";
 import type { Mood } from "./art";
 import { Doll, widthOf, type Star } from "./night/Cast";
 import { Finale } from "./night/Finale";
+import { useRoom } from "./night/room";
 import { Sign } from "./night/Sign";
 import { paperFor, usePaper } from "./night/Theatre";
 import { Winner, type WinnerHandle, type WinnerStar } from "./night/Winner";
@@ -60,8 +61,10 @@ export function BigName({ children }: { children: string }) {
 
 /** 偷偷问: whose turn it is to squirm. */
 export function Named({ star, name, lead, line, mood }: { star: Star; name: string; lead: string; line?: string; mood?: Mood }) {
+  const root = useRef<HTMLDivElement>(null);
+  useRoom(root, { least: 0.6, keep: [".aw-doll", 60], whole: true, again: `${lead} ${name} ${line}` });
   return (
-    <div className="aw-named">
+    <div className="aw-named" ref={root}>
       <p className="aw-pass-lead">{lead}</p>
       <BigName>{name}</BigName>
       <Doll star={star} mood={mood} />

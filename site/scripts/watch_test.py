@@ -320,6 +320,7 @@ def t_superlatives(t):
     ok(t.wait_phase("ask"), "superlatives paranoia: the host reads the first title")
     t.tv.wait_for_timeout(1600)
     ok("？？？" in t.tv.locator(".aw-sign-main").inner_text() and view(t.tv)["title"]["zh"] == "？？？", "superlatives paranoia: the sign shows ？？？ (the screen is never told)")
+    ok(t.tv.evaluate("() => { const m = document.querySelector('.aw-sign-main'); return parseFloat(getComputedStyle(m).fontSize) / m.closest('.aw-sign-board').offsetWidth; }") > 0.15, "superlatives paranoia: ... as large as the sign takes")
     ok(NAMES[0] in t.tv.locator(".aw-named").inner_text(), "superlatives paranoia: the screen says who is reading")
     shot(t.screens, "sup-07-ask")
     pick(players[0], NAMES[1])
