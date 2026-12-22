@@ -113,7 +113,8 @@
   padding: 0 30px;
   border-radius: 999px;
   background: color-mix(in oklab, var(--color-bg) 88%, transparent);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.42);
+  /* (no further than the stage's edge) */
+  box-shadow: 0 0 22px rgba(0, 0, 0, 0.5);
   font-size: 27px;
   font-weight: 700;
   line-height: 60px;

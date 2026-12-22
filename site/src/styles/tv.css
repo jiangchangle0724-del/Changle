@@ -207,6 +207,8 @@ html.tv-mode.is-still * {
   padding: 0 34px;
   font-size: 28px;
   white-space: nowrap;
+  /* (no further than the stage's edge: it would be cut there on a screen that is taller) */
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.5);
   transform: translateX(-50%);
 }
 /* Safari on a Mac can let the site play by itself: how, on a line of its own under the prompt */
