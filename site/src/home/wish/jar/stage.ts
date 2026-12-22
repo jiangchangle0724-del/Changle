@@ -1,5 +1,6 @@
 import { reduced } from "../../../lib/motion";
 import { asLight, JarView, type Star } from "./gl";
+import { FULL, Pace } from "./pace";
 import { PAPERS } from "./papers";
 import { anyTurn, MOST, Pile, sizeFor } from "./pile";
 import { AHEAD, DROP, EYE, FAR, MOUTH, offPicture, onPicture, TALL, UNIT, UP, type V3 } from "./shape";
@@ -66,6 +67,8 @@ const ABOVE: V3 = [0, 0, 1.74];
 const CLEAR = 1.17;
 /** a star that hangs there this long (seconds) has stopped bobbing: nothing is drawn until something happens */
 const REST = 16;
+/** sooner on a phone that gave up dots: hanging still, it has them all again */
+const REST_SLOW = 5;
 /** the small ones' numbers start here */
 const LITTLE = 1_000_000;
 const FEW = 30;
@@ -87,6 +90,11 @@ const steady = () => {
 
 /** the heap as it lay when the page was left, so it lies like that when you come back (this visit) */
 let kept: Map<number, number[]> | null = null;
+/** and what this phone turned out to keep up with */
+const pace = new Pace();
+/** dots to a pixel of the page when it has them all, and how many of those (across) it gets while something moves */
+const dotsHere = () => Math.min(window.devicePixelRatio || 1, FULL);
+const shareNow = () => Math.min(1, pace.dots / dotsHere());
 
 export class JarStage {
   private view: JarView | null = null;
@@ -113,8 +121,6 @@ export class JarStage {
   private unit = 1;
   private over = 0;
   private wide = 1;
-  private slow = 0;
-  private dots = 2.5;
   /** nothing moves by itself: asked for in the phone's settings, or there is nothing to draw it with */
   private still = reduced();
   private readonly rnd = this.still ? steady() : Math.random;
@@ -193,12 +199,8 @@ export class JarStage {
     this.unit = unit * UNIT;
     this.wide = wide / this.unit;
     this.over = over / this.unit;
-    this.fit();
+    this.view?.size(this.wide, this.over, this.unit * dotsHere());
     this.go();
-  }
-
-  private fit() {
-    this.view?.size(this.wide, this.over, this.unit * Math.min(window.devicePixelRatio || 1, this.dots));
   }
 
   /* ---------------- what is in it ---------------- */
@@ -420,7 +422,7 @@ export class JarStage {
     f.t += dt;
     const up = f.phase !== "home";
     // (how much it still bobs and sways)
-    const lively = f.phase === "hover" ? Math.max(0, Math.min(1, (REST - f.t) / 3)) : 1;
+    const lively = f.phase === "hover" ? Math.max(0, Math.min(1, (this.bobs - f.t) / 3)) : 1;
     let to: V3 = ABOVE;
     let w = 15;
     let damp = 1;
@@ -684,6 +686,10 @@ export class JarStage {
     this.raf = requestAnimationFrame(this.frame);
   }
 
+  private get bobs() {
+    return shareNow() < 1 ? REST_SLOW : REST;
+  }
+
   private frame = (now: number) => {
     this.raf = 0;
     if (!this.view || document.visibilityState === "hidden") return;
@@ -704,7 +710,11 @@ export class JarStage {
       this.busy = false;
     }
     if (more) this.raf = requestAnimationFrame(this.frame);
-    else this.then = 0;
+    else {
+      this.then = 0;
+      // (nothing moves any more: on a phone that gave up dots, one last picture with all of them)
+      if (!this.still && shareNow() < 1) this.paint(1);
+    }
   };
 
   /** One frame, `past` seconds after the last. True while there is more to come. */
@@ -714,13 +724,7 @@ export class JarStage {
     const real = Math.max(0, Math.min(0.12, past));
     this.clock += real;
     // a phone that can't keep up draws fewer dots
-    if (!calm && past > 0.026 && past < 0.2) this.slow++;
-    else this.slow = Math.max(0, this.slow - 0.5);
-    if (this.slow > 14 && this.dots > 1.2) {
-      this.dots = Math.max(1.2, this.dots * 0.75);
-      this.slow = 0;
-      this.fit();
-    }
+    if (!calm && !this.still) pace.frame(past);
     while (this.queue.length && this.queue[0].at <= this.clock) {
       const { who } = this.queue.shift()!;
       const size = this.sizeOf(who, sizeFor(this.stars.size));
@@ -762,8 +766,8 @@ export class JarStage {
     }
     const lamp = this.light() + 0.5 * Math.max(0, ...this.flash.values());
     this.lamp += (lamp - this.lamp) * (this.still ? 1 : 1 - Math.exp(-dt * 6));
-    this.paint();
-    return !this.pile.asleep || this.flyers.some((f) => !(f.phase === "hover" && (this.still || f.t > REST))) || !!this.queue.length || !!this.due || !!this.flash.size || warming || Math.abs(lamp - this.lamp) > 0.01;
+    this.paint(this.still ? 1 : shareNow());
+    return !this.pile.asleep || this.flyers.some((f) => !(f.phase === "hover" && (this.still || f.t > this.bobs))) || !!this.queue.length || !!this.due || !!this.flash.size || warming || Math.abs(lamp - this.lamp) > 0.01;
   }
 
   /** (now and then two of them catch each other in the neck: a little tap on the jar, as you would) */
@@ -778,7 +782,8 @@ export class JarStage {
       }
   }
 
-  private paint() {
+  /** `share`: how many of the dots across it gets */
+  private paint(share: number) {
     const { pile, seen } = this;
     const list: Star[] = [];
     for (let i = 0; i < pile.n; i++) {
@@ -792,6 +797,6 @@ export class JarStage {
     for (const f of this.flyers) {
       list.push({ x: f.p[0], y: f.p[1], z: f.p[2], size: f.size, turns: Float32Array.from(f.now), turn: 0, color: lights[f.paper], glow: 0.24 + f.lit * 0.3 + (this.flash.get(f.id) ?? 0), shade: 0, out: f.p[2] - f.size * 0.9 > CLEAR || f.phase === "held" || f.phase === "hover" });
     }
-    this.view!.draw(list, this.lamp);
+    this.view!.draw(list, this.lamp, share);
   }
 }
