@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+/**
+ * 真的 iPhone 的 Safari（苹果的模拟器）里走一遍：刘海、上下的栏、横过来，这些 Playwright 的 WebKit 看不出来。
+ * 给一个 PR 贴上 `ios-hang-on` 的标签就会跑（.github/workflows/hang-on-ios.yml），图在那次运行的 artifact 里。
+ *
+ *   LOOK=1 npx wrangler dev --port 8787 > wrangler.log 2>&1 &
+ *   node scripts/ios-look.mjs            图在 ios-look/
+ *
+ * 模拟器里没人能点：LOOK=1 打的包带着 scripts/ios-look-page.js，自己点，要拍的时候去要一下 /hang-on/mark/<名字>，这边盯着服务器的记录。
+ * 不是 Mac 的机器上用 Playwright 的 WebKit 顶着跑，看脚本本身通不通。
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, readFileSync } from 'node:fs';
+
+const BASE = 'http://127.0.0.1:8787';
+const OUT = 'ios-look';
+const LOG = process.env.LOG ?? 'wrangler.log';
+mkdirSync(OUT, { recursive: true });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const began = Date.now();
+const say = (...a) => console.log(`${((Date.now() - began) / 60000).toFixed(1)} 分`, ...a);
+
+for (let k = 0; ; k++) {
+  const page = await fetch(`${BASE}/hang-on/`).then((r) => (r.ok ? r.text() : ''), () => '');
+  if (page.includes('hang-on/mark/')) break;
+  if (k > 90) throw new Error('没有会自己走的页面：服务是用 LOOK=1 起的吗？');
+  await wait(1000);
+}
+
+const simctl = (...a) => execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+/** 这台 Mac 上最新的 iPhone，有 Pro 要 Pro。 */
+function newest() {
+  const found = [];
+  for (const [runtime, devices] of Object.entries(JSON.parse(simctl('list', 'devices', 'available', '-j')).devices)) {
+    const v = /iOS-(\d+)-(\d+)/.exec(runtime);
+    if (v) for (const d of devices) if (/^iPhone \d+( Pro)?$/.test(d.name)) found.push({ v: Number(v[1]) * 100 + Number(v[2]), ...d });
+  }
+  return found.sort((a, b) => a.v - b.v || a.name.localeCompare(b.name, 'en', { numeric: true })).at(-1);
+}
+
+async function iphone() {
+  const d = newest();
+  say(d.name, d.v);
+  const boot = () => (simctl('boot', d.udid), simctl('bootstatus', d.udid, '-b'));
+  boot();
+  // 手机说中文
+  simctl('spawn', d.udid, 'defaults', 'write', 'Apple Global Domain', 'AppleLanguages', '-array', 'zh-Hans-CA', 'en-CA');
+  simctl('spawn', d.udid, 'defaults', 'write', 'Apple Global Domain', 'AppleLocale', '-string', 'zh_CA');
+  simctl('shutdown', d.udid);
+  boot();
+  try {
+    simctl('status_bar', d.udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100');
+  } catch (e) {
+    say(String(e).split('\n')[0]);
+  }
+  say('开机了');
+  // Safari 头一次打开有欢迎页，拿一张没关系的图先过掉
+  simctl('openurl', d.udid, `${BASE}/hang-on/icon.svg`);
+  await wait(25000);
+  // 刚开机的手机要忙好几分钟
+  for (let k = 0; k < 20; k++) {
+    const load = Number(execFileSync('sysctl', ['-n', 'vm.loadavg'], { encoding: 'utf8' }).split(' ')[1]);
+    if (load < 6) break;
+    await wait(6000);
+  }
+  return {
+    open: (url) => void simctl('openurl', d.udid, url),
+    shot: (name) => void simctl('io', d.udid, 'screenshot', `${OUT}/${name}.png`),
+    film: (name) => {
+      const f = spawn('xcrun', ['simctl', 'io', d.udid, 'recordVideo', '--codec', 'h264', '--force', `${OUT}/${name}.mp4`], { stdio: 'ignore' });
+      return () => new Promise((r) => (f.on('exit', r), f.kill('SIGINT')));
+    },
+    /** 横过来：simctl 不会转，得去点模拟器的菜单（Device → Rotate Left）。 */
+    async turn() {
+      execFileSync('open', ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', d.udid]);
+      await wait(12000);
+      const click = 'tell application "System Events" to tell process "Simulator" to click menu item "Rotate Left" of menu 1 of menu bar item "Device" of menu bar 1';
+      try {
+        execFileSync('osascript', ['-e', 'tell application "Simulator" to activate', '-e', 'delay 2', '-e', click], { encoding: 'utf8', timeout: 60000 });
+      } catch (e) {
+        say('菜单点不了：', String(e.stderr ?? e).split('\n')[0]);
+        return false;
+      }
+      await wait(3000);
+      return true;
+    },
+    quit: () => void simctl('shutdown', d.udid),
+  };
+}
+
+async function standIn() {
+  const { webkit, devices } = await import(process.env.PLAYWRIGHT ?? 'playwright').then((m) => m.default ?? m);
+  const b = await webkit.launch();
+  let p = await (await b.newContext({ ...devices['iPhone 15 Pro'], locale: 'zh-CN' })).newPage();
+  return {
+    open: (url) => void p.goto(url).catch(() => {}),
+    shot: (name) => p.screenshot({ path: `${OUT}/${name}.png` }),
+    film: () => async () => {},
+    async turn() {
+      await p.context().close();
+      p = await (await b.newContext({ ...devices['iPhone 15 Pro landscape'], locale: 'zh-CN' })).newPage();
+      return true;
+    },
+    quit: () => b.close(),
+  };
+}
+
+const phone = process.platform === 'darwin' ? await iphone() : await standIn();
+let read = readFileSync(LOG, 'utf8').length;
+const marks = [];
+function newMarks() {
+  const text = readFileSync(LOG, 'utf8');
+  for (const [, name] of text.slice(read).matchAll(/\/hang-on\/mark\/([\w%.'()!~*-]+)/g)) marks.push(decodeURIComponent(name));
+  read = text.length;
+}
+let wrong = 0;
+/** 走一个场景，从开头到结尾：每说一次就拍一张。 */
+async function play(scene, as, url, seconds) {
+  say(`${as} · ${scene}…`);
+  phone.open(`${BASE}${url}${url.includes('?') ? '&' : '?'}look=${scene}&as=${as}`);
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(100)) {
+    newMarks();
+    while (marks.length) {
+      const name = marks.shift();
+      if (name === `done-${as}-${scene}`) return true;
+      if (name.startsWith('size-')) say(name);
+      else if (/^(never|error)/.test(name)) {
+        wrong++;
+        say('!!', name);
+      } else {
+        await phone.shot(name);
+        say(name);
+      }
+    }
+  }
+  wrong++;
+  say(`!! ${as} · ${scene}：到时间了还没走完`);
+  await phone.shot(`${as}-${scene}-out-of-time`);
+  return false;
+}
+
+try {
+  const cut = phone.film('opening');
+  await wait(1500);
+  await play('join', 'up', '/hang-on/pad/', 60);
+  await play('tour', 'up', '/hang-on/?fest=none', 200);
+  await cut();
+  if (await phone.turn()) {
+    await play('join', 'side', '/hang-on/pad/', 60);
+    await play('tour', 'side', '/hang-on/?fest=none', 200);
+    await play('editor', 'side', '/hang-on/editor/', 60);
+  }
+} finally {
+  await phone.quit();
+}
+say(wrong ? `走完了，${wrong} 处不对` : '走完了');
+process.exit(wrong ? 1 : 0);

@@ -61,6 +61,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `scripts/lobby-check.mjs` | 大厅检查：真点开始、切语言、到顶出结算、下一关、回大厅；手柄上选关、换难度、改名字；小屏幕上的键点得到 |
 | `scripts/phone-check.mjs` | 手机局检查：一部手机开房自己也玩，两部手机进来都有画面，倒数、到顶、结算、再来一次跟着走，直连 20 张一秒、绕路 10 张一秒，电视局的手柄不下载画面；锁着竖屏开局画面自己转过来、摇杆跟着转 |
 | `scripts/safari-check.mjs` | iPhone 的引擎检查：用 Playwright 的 WebKit（Safari 的引擎）照三种 iPhone 的大小、中英文各把每个界面走一遍，键不出画面、不被切、不被盖、不互相叠，招牌整个露着，页面不报错，大文件只下一遍；再装作网站刚更新、旧文件没了，看页面能不能自己好 |
+| `scripts/ios-look.mjs` + `scripts/ios-look-page.js` | 苹果的 iPhone 模拟器里走一遍，竖着横着各拍一套：给 PR 贴标签 `ios-hang-on` 就跑（`.github/workflows/hang-on-ios.yml`），图在那次运行的 artifact 里。页面自己点（只有 `LOOK=1` 打的包带着，上线的没有） |
 | `scripts/level-shots.mjs` | 给每一关拍小图（照录像跑到好看的地方拍一张，存 `art/shots/<关>.webp`）：新关、改了画法以后跑 `node scripts/level-shots.mjs [关的编号…]` |
 | `scripts/pictures.mjs` | 对外的图：发链接时的大图、主屏幕图标、主站游戏页「看图就会」的三张，全从游戏里拍。画法大改以后重跑（主站那三张已经上线的要换名字，见 `docs/ART.md`） |
 | `scripts/textures.py` | 台子的贴图：木板、青花瓷、钢板、茶布、冰、雪、青砖、舱壁、竹编，全是代码画的，存 `art/tex/`（要 cairocffi、numpy、opencv、pillow） |
