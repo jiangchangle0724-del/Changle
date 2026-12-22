@@ -1,5 +1,5 @@
 """Lashes and eyes, painted: strands with cairo, the iris fibre by fibre."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; import cv2, cairocffi as cairo
 rng=np.random.default_rng(7)
 def hair(c,pts,w0,w1):
@@ -12,18 +12,18 @@ def lashes(S=2048):
         for lay in range(6):
             up=lay>=3; lo=[.014,.18,.346,.516,.682,.848][lay]; hi=lo+.14; u0,u1=(.012,.49) if not left else (.51,.988)
             ytip,yroot=(1-lo)*S,(1-hi)*S; L_=ytip-yroot; W_=(u1-u0)*S
-            n={3:30,4:34,5:28,0:20,1:0,2:14}[lay]
+            n={3:32,4:36,5:30,0:20,1:0,2:14}[lay]
             for i in range(n):
                 t=(i+.5+rng.uniform(-.28,.28))/n              # 0 the inner corner, 1 the outer
                 if t<.03: continue
                 X=lambda t: (u0*S+(1-t)*W_) if not left else (u0*S+t*W_)
                 sg=1 if left else -1
-                env=np.interp(t,[0,.12,.3,.55,.8,.93,1],[.36,.55,.78,.92,1.,.93,.7]) if up else np.interp(t,[0,.2,.5,.8,1],[.2,.32,.42,.5,.4])
+                env=np.interp(t,[0,.12,.3,.55,.8,.93,1],[.36,.55,.78,.92,.95,.74,.45]) if up else np.interp(t,[0,.2,.5,.8,1],[.2,.32,.42,.5,.4])
                 m=rng.choice([1,2,3],p=[.35,.4,.25]) if up else 1
-                tipx=rng.normal(0,.010)*W_; le=env*rng.uniform(.82,1.02)
+                tipx=rng.normal(0,.010 if up else .004)*W_; le=env*rng.uniform(.82,1.02)
                 for j in range(m):
                     r=X(t)+(j-(m-1)/2)*3.4*k+rng.normal(0,.8)*k; ln=le*(1-.10*abs(j-(m-1)/2))*rng.uniform(.93,1)
-                    lean=sg*(.10+.34*t)*L_*ln*.55+tipx; s=np.linspace(0,1,14); bend=rng.normal(0,.03)*L_
+                    lean=sg*(.10+.34*t)*L_*ln*.55+tipx; s=np.linspace(0,1,14); bend=(rng.normal(0,.03) if up else -sg*abs(rng.normal(0,.012)))*L_
                     px=r+(X(t)-r)*s**1.4*.75+lean*s**1.5+bend*np.sin(np.pi*s); py=yroot-2*k+L_*ln*s
                     c.set_source_rgba(0,0,0,rng.uniform(.86,1) if up else rng.uniform(.5,.75)); hair(c,np.column_stack([px,py]),(3.3 if up else 1.7)*k*rng.uniform(.85,1.1),.55*k)
     a=np.frombuffer(im.get_data(),np.uint8).reshape(S,im.get_stride())[:,:S].copy(); return a

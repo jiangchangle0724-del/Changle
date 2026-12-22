@@ -1,5 +1,5 @@
 """Front and side joined into one skin; see bake.py."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from bake import *
 def sm(a,lo,hi): x=np.clip((a-lo)/(hi-lo),0,1); return x*x*(3-2*x)
 def blur(a,s):

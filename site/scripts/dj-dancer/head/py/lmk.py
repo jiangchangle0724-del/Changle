@@ -6,7 +6,7 @@ _d=None
 def det():
     global _d
     if _d is None:
-        _d=vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=mpp.BaseOptions(model_asset_path='/home/claude/head/face_landmarker.task'),num_faces=1,min_face_detection_confidence=.2,min_face_presence_confidence=.2,output_face_blendshapes=True))
+        _d=vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=mpp.BaseOptions(model_asset_path=str(R/'face_landmarker.task')),num_faces=1,min_face_detection_confidence=.2,min_face_presence_confidence=.2,output_face_blendshapes=True))
     return _d
 def points(rgb):
     r=det().detect(mp.Image(image_format=mp.ImageFormat.SRGB,data=np.ascontiguousarray(rgb)))

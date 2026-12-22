@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; from lmk import points; import fit, cv2, pickle, os
 P=R/'photo'; rd=lambda n: cv2.imread(str(P/n))[...,::-1].copy()
 front,side=rd('front.png'),rd('side.png')

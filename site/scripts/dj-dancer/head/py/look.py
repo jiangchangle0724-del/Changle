@@ -1,5 +1,5 @@
 """A quick look at the bare shape: a soft key light, from any side, close up if asked."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; import cv2
 d=ict(); t,ft,src=tris(d['f'],d['ft']); mat=d['mat'][src]
 NOT=['usemtl:M_EyeOcclusion','usemtl:M_LacrimalFluid','usemtl:M_EyeBlend','usemtl:M_EyeLashes']

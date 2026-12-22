@@ -1,7 +1,7 @@
 """Her eyeballs: both the same size, each where the photo has its iris (she looks into the lens, so an iris's
 middle, the ball's middle and the lens are on one line); the lids then laid on them, softer sockets, an even
 forehead; and a blink that shuts."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; import loops, cv2, pickle
 from scipy.optimize import least_squares
 from scipy.spatial import cKDTree

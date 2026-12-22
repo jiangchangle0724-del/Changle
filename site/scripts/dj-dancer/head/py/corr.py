@@ -1,6 +1,6 @@
 """Which ICT vertex each MediaPipe point is: the bare model drawn in skin-like colours over many random
 people, MediaPipe's points on each, back onto the surface; the median vertex over the people."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; from lmk import points
 import cv2
 d=ict(); v0=d['v']; t,ft,src=tris(d['f'],d['ft']); mat=d['mat'][src]
@@ -46,7 +46,7 @@ if __name__=='__main__':
             o=im.copy()
             if p is not None:
                 for x,y,_ in p: cv2.circle(o,(int(x),int(y)),2,(0,255,0),-1)
-            cv2.imwrite('/home/claude/head/ref/corr0.jpg',o[...,::-1])
+            cv2.imwrite(str(R/'ref/corr0.jpg'),o[...,::-1])
         if p is None: continue
         ok+=1
         for i,(x,y,_) in enumerate(p):
@@ -61,5 +61,5 @@ if __name__=='__main__':
     for i,h in enumerate(hits):
         if len(h)<10: continue
         q=np.array([(v0[a]*w[:,None]).sum(0) for a,w,_ in h]); m=np.median(q,0); P[i]=m; spread[i]=np.median(np.linalg.norm(q-m,axis=1))
-    np.savez('/home/claude/head/corr.npz',P=P,spread=spread)
+    np.savez(str(R/'corr.npz'),P=P,spread=spread)
     print('found on',ok,'of 60; spread cm: median',np.nanmedian(spread),'90%',np.nanpercentile(spread,90),'missing',np.isnan(spread).sum())

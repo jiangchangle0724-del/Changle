@@ -1,6 +1,6 @@
 """As corr.py, with her lips' real line painted, the lids drawn as they are and no lash strips; then the
 points on lines (lids, lips) put on the model's own lines."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; from lmk import points
 import corr, loops, cv2
 from matplotlib.path import Path as MP
@@ -33,7 +33,7 @@ for k in range(90):
     if k==0:
         o=im.copy()
         for x,y,_ in p: cv2.circle(o,(int(x),int(y)),1,(0,255,0),-1)
-        cv2.imwrite('/home/claude/head/ref/corr1.jpg',o[200:850,120:780,::-1])
+        cv2.imwrite(str(R/'ref/corr1.jpg'),o[200:850,120:780,::-1])
     if p is None: continue
     ok+=1
     for i,(x,y,_) in enumerate(p):
@@ -56,5 +56,5 @@ for i in range(478):
         w2=np.cross(b-a,q)@n/A; w1=np.cross(q,c-a)@n/A; w=np.clip([1-w1-w2,w1,w2],0,1); w/=w.sum(); e=np.linalg.norm(w@v0[T[j]]-P[i])
         if e<best[0]: best=(e,j,w)
     idx[i]=T[best[1]]; wt[i]=best[2]
-np.savez('/home/claude/head/corr2.npz',P=P,spread=spread,idx=idx,wt=wt)
+np.savez(str(R/'corr2.npz'),P=P,spread=spread,idx=idx,wt=wt)
 print('ok',ok,'median',np.nanmedian(spread).round(3),'90%',np.nanpercentile(spread,90).round(3),'eye',spread[[33,133,159,145,263,362,386,374]].round(3),'lips',spread[[61,291,0,17,13,14]].round(3))

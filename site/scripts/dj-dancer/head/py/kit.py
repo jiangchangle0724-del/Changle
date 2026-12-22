@@ -1,7 +1,7 @@
 """Small tools for the head: triangles, normals, a rasteriser (screen or UV space), a camera."""
-import numpy as np, numba as nb
+import os, numpy as np, numba as nb
 from pathlib import Path
-R=Path('/home/claude/head')
+R=Path(os.environ.get('HEAD_WORK') or Path(__file__).resolve().parents[1]/'work')
 
 def ict():
     d=np.load(R/'ict.npz'); return {k:d[k] for k in d.files}

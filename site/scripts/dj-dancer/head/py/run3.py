@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; import fit, sil, cv2, pickle
 from scipy.spatial import cKDTree
 P=R/'photo'; rd=lambda n: cv2.imread(str(P/n))[...,::-1].copy()
@@ -35,7 +35,7 @@ def step_with_outline(wo=.9,lam=None):
         A+=J.T@(J*w[:,None]); g+=J.T@(w*r)
     F.extra=(A,g); return rep
 # the points' own step, with the outlines' part added
-src_=open('/home/claude/head/py/fit.py').read()
+src_=open(__file__.rsplit('/',1)[0]+'/fit.py').read()
 import types
 code=src_[src_.index('    def step('):src_.index('    def mesh(')].replace("        A[np.arange(n),np.arange(n)]+=1e-6\n","        A[np.arange(n),np.arange(n)]+=1e-6\n        if getattr(s,'extra',None) is not None: A+=s.extra[0]; g+=s.extra[1]\n").replace('    def step(','def step(',1)
 import textwrap
@@ -45,7 +45,7 @@ for i in range(40):
     if i%8==0 or i==39: print(i,'points',np.round(e,3),'outline',[(round(x,3),n) for x,n in rep],'|b|',np.linalg.norm(F.b).round(2),np.abs(F.b).max().round(2))
 pickle.dump(dict(b=F.b,views=[{k:v for k,v in x.items() if k!='img'} for x in F.views]),open(R/'fit3.pkl','wb'))
 allt=t[np.isin(mat,['usemtl:M_Face','usemtl:M_BackHead','usemtl:M_ScleraLeft','usemtl:M_ScleraRight'])]
-v=F.mesh(); outs=[]
+v=F.mesh(); np.save(R/'v3.npy',v); outs=[]
 for vw in (a,b):
     H,W=vw['img'].shape[:2]; c=F.cam(vw); zb,ti,bc=rast(c(v),allt,W,H)
     n=interp(ti,bc,allt,normals(v,t)); n/=np.maximum(np.linalg.norm(n,axis=2,keepdims=True),1e-6); nc=n@vw['R'].T

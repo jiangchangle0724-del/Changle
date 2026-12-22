@@ -12,7 +12,7 @@ const meta = await (await fetch("head.json?" + Math.random())).json(), bin = awa
 const arr = (m) => m.type === "f" ? new Float32Array(bin, m.off, m.n) : new Uint32Array(bin, m.off, m.n);
 const tex = async (u, srgb = true) => { const t = await new T.TextureLoader().loadAsync(u + "?" + Math.random()); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 16; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t; };
 function geo(m) {
-  const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(arr(m.pos), 3)); g.setAttribute("normal", new T.BufferAttribute(arr(m.nor), 3)); g.setAttribute("uv", new T.BufferAttribute(arr(m.uv), 2)); g.setIndex(new T.BufferAttribute(arr(m.idx), 1)); if (m.ho) g.setAttribute("ho", new T.BufferAttribute(arr(m.ho), 1));
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(arr(m.pos), 3)); g.setAttribute("normal", new T.BufferAttribute(arr(m.nor), 3)); g.setAttribute("uv", new T.BufferAttribute(arr(m.uv), 2)); g.setIndex(new T.BufferAttribute(arr(m.idx), 1)); if (m.col) g.setAttribute("color", new T.BufferAttribute(arr(m.col), 3)); if (m.ho) g.setAttribute("ho", new T.BufferAttribute(arr(m.ho), 1));
   const names = Object.keys(m.morph || {}); if (names.length) { g.morphAttributes.position = names.map((n) => new T.BufferAttribute(arr(m.morph[n].p), 3)); g.morphAttributes.normal = names.map((n) => new T.BufferAttribute(arr(m.morph[n].n), 3)); g.morphTargetsRelative = true; } g.userData.names = names; return g;
 }
 const parts = {};
@@ -28,9 +28,10 @@ function room(kind) {
 const envs = { studio: room("studio"), stage: room("stage") };
 const face = await tex("../tex_face.png"), back = await tex("../tex_back.png"), eye = await tex("eye.png"), lash = await tex("lash.png");
 const extra = await tex("../tex_mask.png", false).catch(() => null), nrm = await tex("../tex_nrm.png", false).catch(() => null);
-const skin = skinMaterial({ map: face, mask: extra, normalMap: nrm }), skinB = skinMaterial({ map: back, mask: null, normalMap: null });
+const smileT = await tex("../tex_smile.png", false).catch(() => null);
+const skin = skinMaterial({ map: face, mask: extra, normalMap: nrm, smile: smileT }), skinB = skinMaterial({ map: back, mask: null, normalMap: null });
 add("face", skin); add("back", skinB);
-add("gums", new T.MeshPhysicalMaterial({ color: 0xa8453f, roughness: .32, side: T.DoubleSide })); add("teeth", new T.MeshPhysicalMaterial({ color: 0xe6dccb, roughness: .22, clearcoat: .5, clearcoatRoughness: .15 }));
+add("teeth", new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .24, specularIntensity: .8, side: T.DoubleSide }));
 // her eyes: a ball and the cornea's bulge
 const eyes = {};
 { const R = meta.eye.r, seg = 72, ring = 64, P = [], N = [], U = [], I = [];
@@ -49,17 +50,20 @@ let hair = null; try { const q = await fetch("hair.json?" + Math.random()); if (
 const key = new T.DirectionalLight(0xffffff, 1), fill = new T.DirectionalLight(0xffffff, 1), rimA = new T.DirectionalLight(0xffffff, 1), rimB = new T.DirectionalLight(0xffffff, 1), hemi = new T.HemisphereLight(0xffffff, 0x554444, 1);
 key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 10, far: 140 }); key.shadow.bias = -.0006; key.shadow.normalBias = .06; key.shadow.radius = 5; key.shadow.intensity = .8;
 S.add(key, key.target, fill, rimA, rimB, hemi);
+// a backdrop: light behind her, darker towards the edges
+const grad = (a, b) => { const c = document.createElement("canvas"); c.width = 96; c.height = 128; const x = c.getContext("2d"), g = x.createRadialGradient(48, 52, 4, 48, 60, 88); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 96, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+const BG = { studio: grad("#6a6e76", "#2a2c31"), stage: grad("#3a1c4e", "#0a0612") };
 const LIGHT = {
-  studio: () => { S.background.set(0x2b2d31); S.environment = envs.studio; S.environmentIntensity = .62; key.color.set(0xfffaf4); key.intensity = 1.75; key.position.set(-22, 34, 55); fill.color.set(0xfff2ea); fill.intensity = .45; fill.position.set(40, 8, 45); rimA.color.set(0xffffff); rimA.intensity = 1.1; rimA.position.set(35, 25, -40); rimB.intensity = .5; rimB.color.set(0xffffff); rimB.position.set(-40, 20, -40); hemi.intensity = .35; hemi.color.set(0xffffff); hemi.groundColor.set(0xb08d80); },
-  stage: () => { S.background.set(0x0b0713); S.environment = envs.stage; S.environmentIntensity = .55; key.color.set(0xfff0e2); key.intensity = 1.9; key.position.set(12, 40, 50); fill.color.set(0xffe4ee); fill.intensity = .5; fill.position.set(-30, 5, 45); rimA.color.set(0xff3aa8); rimA.intensity = 3.2; rimA.position.set(-38, 18, -26); rimB.color.set(0x5a66ff); rimB.intensity = 3.2; rimB.position.set(38, 18, -30); hemi.intensity = .55; hemi.color.set(0xfff0f4); hemi.groundColor.set(0x3a2440); },
+  studio: () => { S.background = BG.studio; S.environment = envs.studio; S.environmentIntensity = .62; key.color.set(0xfffaf4); key.intensity = 1.75; key.position.set(-22, 34, 55); fill.color.set(0xfff2ea); fill.intensity = .45; fill.position.set(40, 8, 45); rimA.color.set(0xffffff); rimA.intensity = 1.1; rimA.position.set(35, 25, -40); rimB.intensity = .5; rimB.color.set(0xffffff); rimB.position.set(-40, 20, -40); hemi.intensity = .35; hemi.color.set(0xffffff); hemi.groundColor.set(0xb08d80); },
+  stage: () => { S.background = BG.stage; S.environment = envs.stage; S.environmentIntensity = .55; key.color.set(0xfff0e2); key.intensity = 1.9; key.position.set(12, 40, 50); fill.color.set(0xffe4ee); fill.intensity = .5; fill.position.set(-30, 5, 45); rimA.color.set(0xff3aa8); rimA.intensity = 3.2; rimA.position.set(-38, 18, -26); rimB.color.set(0x5a66ff); rimB.intensity = 3.2; rimB.position.set(38, 18, -30); hemi.intensity = .55; hemi.color.set(0xfff0f4); hemi.groundColor.set(0x3a2440); },
 };
 const setMorph = (f = {}) => { for (const m of Object.values(parts)) { const n = m.geometry.userData.names; if (!n?.length) continue; for (let i = 0; i < n.length; i++) m.morphTargetInfluences[i] = f[n[i]] ?? 0; } };
 window.shoot = (o = {}) => {
-  LIGHT[o.light || "studio"](); if (o.bg !== undefined) S.background.set(o.bg); setMorph(o.face); if (hair) hair.visible = o.hair !== false; for (const q of [skin, skinB]) if (q.userData.hairOn) q.userData.hairOn.value = hair && hair.visible ? 1 : 0; for (const k in parts) parts[k].visible = !(o.hide || []).includes(k); for (const s of "LR") eyes[s].visible = !(o.hide || []).includes("eyes");
+  LIGHT[o.light || "studio"](); if (o.bg !== undefined) S.background = new T.Color(o.bg); setMorph(o.face); if (skin.userData.smile) skin.userData.smile.value = o.face?.smile ?? 0; if (hair) hair.visible = o.hair !== false; for (const q of [skin, skinB]) if (q.userData.hairOn) q.userData.hairOn.value = hair && hair.visible ? 1 : 0; for (const k in parts) parts[k].visible = !(o.hide || []).includes(k); for (const s of "LR") eyes[s].visible = !(o.hide || []).includes("eyes");
   const yaw = (o.yaw || 0) * Math.PI / 180, pit = (o.pitch || 0) * Math.PI / 180; head.rotation.set(pit, yaw, 0);
   const cm = o.cm || 34, at = new T.Vector3(...(o.at || [0, -2, 0])); cam.fov = 2 * Math.atan(cm / 2 / (o.dist || 95)) * 180 / Math.PI; cam.position.set(at.x, at.y, at.z + (o.dist || 95)); cam.lookAt(at); cam.updateProjectionMatrix();
   // she looks into the lens (or where she's told), her eyes turning in her head
-  head.updateMatrixWorld(true); const look = o.look ? new T.Vector3(...o.look) : cam.position.clone(); for (const s of "LR") { const e = eyes[s]; const p = head.worldToLocal(look.clone()).sub(e.position).normalize(); const y = Math.max(-.62, Math.min(.62, Math.atan2(p.x, p.z))), x = Math.max(-.4, Math.min(.4, -Math.asin(p.y))); e.rotation.set(x, y, 0, "YXZ"); }
-  key.target.position.set(0, 0, 0); r.render(S, cam); return r.domElement.toDataURL("image/png");
+  head.updateMatrixWorld(true); const look = o.look ? new T.Vector3(...o.look) : cam.position.clone(); for (const s of "LR") { const e = eyes[s]; const p = head.worldToLocal(look.clone()).sub(e.position).normalize(); const y = Math.max(-.46, Math.min(.46, Math.atan2(p.x, p.z))), x = Math.max(-.4, Math.min(.4, -Math.asin(p.y))); e.rotation.set(x, y, 0, "YXZ"); }
+  key.target.position.set(0, 0, 0); r.render(S, cam); return o.jpg ? r.domElement.toDataURL("image/jpeg", .94) : r.domElement.toDataURL("image/png");
 };
 window.info = () => ({ tris: r.info.render.triangles, calls: r.info.render.calls, prog: r.info.programs.length }); window.ready = true; document.title = "ready";

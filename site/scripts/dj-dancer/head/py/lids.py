@@ -1,6 +1,6 @@
 """The lids' own skin, from the photo with her eyes shut: through the shut shape, so blinking shows skin and
 not the drawn-on lashes and eyeball of the open photo."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from skin import *; import eyes3d
 bk=np.load(R/'blink.npz'); vs=v+bk['blink_L']+bk['blink_R']; Eb=pickle.load(open(R/'eyes.pkl','rb')); b=d['v'].astype(float)
 T,ti,bc=uvrast('usemtl:M_Face',0); on=ti>=0; Xs=over(T,ti,bc,vs); nrs=over(T,ti,bc,normals(vs,t)); nrs/=np.maximum(np.linalg.norm(nrs,axis=2,keepdims=True),1e-6)

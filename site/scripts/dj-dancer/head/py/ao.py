@@ -1,6 +1,6 @@
 """How much sky each spot of her sees (shade in the creases), from 300 directions; and the map of where she's
 shiny, where light comes through, and her pores."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from skin import *; import beauty, os
 vb=beauty.shape(v); n_=1024
 def sky(part,off,extra=None,dirs=300):

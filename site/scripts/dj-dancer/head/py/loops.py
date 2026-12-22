@@ -1,5 +1,5 @@
 """The model's own lines: lid edges, lips' outer and inner line, as closed rings of vertices."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *
 import heapq
 d=ict(); v0=d['v']

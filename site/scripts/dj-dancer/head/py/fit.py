@@ -1,6 +1,6 @@
 """Her head from pictures: ICT's 100 shapes and one camera a picture, by Gauss-Newton on the face points;
 then the last millimetres with a smooth pull (RBF), so lids, lips, nose and jaw lie where they are drawn."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *
 import cv2
 def rod(w):

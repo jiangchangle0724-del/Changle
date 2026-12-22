@@ -1,6 +1,6 @@
 """ICT-FaceKit's OBJ files as one .npz: neutral, 100 identity shapes, 53 expressions, faces, UVs."""
 import numpy as np, os, json, sys
-D='/home/claude/head/ICT-FaceKit/FaceXModel/'
+D=str(R/'ICT-FaceKit/FaceXModel')+'/'
 def verts(p):
     v=[]
     with open(p) as f:
@@ -28,5 +28,5 @@ ids=np.stack([verts(D+f'identity{i:03d}.obj')-v for i in range(100)])
 ex=sorted(x[:-4] for x in os.listdir(D) if x.endswith('.obj') and not x.startswith(('identity','generic')))
 exs=np.stack([verts(D+e+'.obj')-v for e in ex])
 print(ids.shape,exs.shape,ex)
-np.savez('ict.npz',v=v,vt=vt,f=f,ft=ft,ids=ids.astype(np.float32),exs=exs.astype(np.float32),ex=np.array(ex),mat=np.array(g))
+np.savez(R/'ict.npz',v=v,vt=vt,f=f,ft=ft,ids=ids.astype(np.float32),exs=exs.astype(np.float32),ex=np.array(ex),mat=np.array(g))
 print(json.dumps({k:(len(x) if hasattr(x,'__len__') else x) for k,x in json.load(open(D+'vertex_indices.json')).items()})[:600])

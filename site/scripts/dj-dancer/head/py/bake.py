@@ -1,6 +1,6 @@
 """Her skin: the photos through their cameras onto the model's own UV map (2048), front and side matched in
 colour and joined where each sees best, what no photo sees filled in; shine and the photo's shading taken down."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; import cv2, pickle, loops
 from scipy.ndimage import gaussian_filter, distance_transform_edt
 N=2048

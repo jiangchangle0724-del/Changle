@@ -1,6 +1,6 @@
 """The last millimetres, as a Gaussian process: a smooth pull with a broad part and a fine part. The lids'
 and lips' lines and the outlines pull across themselves only; single points pull softly; the ear by hand."""
-import sys; sys.path.insert(0,'/home/claude/head/py')
+import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; import sil, loops, cv2, pickle
 from scipy.spatial import cKDTree
 from scipy.spatial.distance import cdist
