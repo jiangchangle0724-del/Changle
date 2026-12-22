@@ -107,12 +107,13 @@ export function Wall({ at, onNeon, inside, quiet }: { at: RefObject<HTMLElement 
     neon.wake(1200);
     onNeon(neon);
     // a step of the street's making whenever nothing moves here either and no finger is down: a step can take a
-    // phone a moment, and nobody should feel it
+    // phone a moment, and nobody should feel it. (Not in the checks' browsers: without a graphics chip, five of
+    // them on one machine have enough to do)
     const letGo = holdStreet();
     let touched = 0;
     const touch = () => (touched = performance.now());
     window.addEventListener("pointerdown", touch, { passive: true, capture: true });
-    const ahead = window.setInterval(() => {
+    const ahead = navigator.webdriver ? 0 : window.setInterval(() => {
       if (!calm.current || document.visibilityState !== "visible" || performance.now() - touched < 600 || !neon.resting(250)) return;
       if (!makeAhead()) window.clearInterval(ahead);
     }, 90);
