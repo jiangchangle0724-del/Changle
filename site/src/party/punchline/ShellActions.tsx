@@ -1,10 +1,14 @@
-import { createContext, useContext, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import type { ReactNode } from "react";
 
-export const PunchActionHost = createContext<HTMLElement | null>(null);
-
-/** Keep the writer's validation local while its submit button sits in the shell. */
-export function PunchAction({ children }: { children: ReactNode }) {
-  const host = useContext(PunchActionHost);
-  return host ? createPortal(children, host) : null;
+/**
+ * The show's own button, by the thumb: dark on whatever color the answers have made the screen, light
+ * on the dark room (show.css). `quiet` for the one that only hurries things along.
+ */
+export function Go({ children, onClick, quiet = false, host }: { children: ReactNode; onClick: () => void; quiet?: boolean; host?: ReactNode }) {
+  return (
+    <button type="button" className={`pn-go ${quiet ? "is-quiet" : ""}`} onClick={onClick}>
+      {host}
+      <span>{children}</span>
+    </button>
+  );
 }
