@@ -61,7 +61,7 @@
   min-height: var(--tap-crowded);
   padding: 0;
   color: var(--color-text);
-  font-size: inherit;
+  font-size: var(--text-md);
   font-weight: 600;
   text-align: start;
   text-decoration: none;

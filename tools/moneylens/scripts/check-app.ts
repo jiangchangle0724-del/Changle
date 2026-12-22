@@ -279,6 +279,10 @@ try {
   assert.equal(await page.evaluate("document.documentElement.lang"), "zh-CN");
   assert.equal(await page.getByRole("link", { name: "工具", exact: true }).getAttribute("href"), "https://changle.ca/tools");
   await page.getByText("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。").waitFor();
+  // (by invitation still: whoever has none can look at the demo from here; and the way in is in sight before any scrolling)
+  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  const wayIn = (await page.getByRole("link", { name: "用 changle.ca 账号登录" }).boundingBox())!;
+  assert.ok(wayIn.y + wayIn.height <= page.viewportSize()!.height, "the way in is in sight before scrolling");
   await screen(page, "signed-out");
   // in English too, and the page remembers which
   await page.getByRole("button", { name: "English" }).click();
@@ -409,8 +413,11 @@ try {
   await noSecrets(page);
   await unreadable("created");
   await screen(page, "created");
-  // C54: the empty home shows the demo first, in this tab
+  // C54: the empty home shows the demo first, in this tab; before it, how to begin in three steps, the button clear of the tabs
   assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  assert.equal(await page.getByRole("region", { name: "三步看清自己的钱", exact: true }).locator("ol > li").count(), 3);
+  const begin = (await page.getByRole("button", { name: "导入第一份账单", exact: true }).boundingBox())!;
+  assert.ok(begin.y + begin.height <= (await page.locator(".nav").boundingBox())!.y, "the first step is in sight before scrolling");
   const firstVault = (await standing(page)).vault!;
   const opens = times("vault/open");
   await page.reload();
