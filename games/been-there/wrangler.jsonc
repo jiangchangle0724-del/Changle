@@ -18,6 +18,11 @@
     { "pattern": "changle.ca/trip/*", "zone_name": "changle.ca" }
   ],
   "workers_dev": true,
+  // The guard at the door (site/worker/guard.ts): how often one network may ask, and open a room.
+  "ratelimits": [
+    { "name": "ASKS", "namespace_id": "7501", "simple": { "limit": 600, "period": 60 } },
+    { "name": "OPENS", "namespace_id": "7502", "simple": { "limit": 20, "period": 60 } }
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "RoomDO" },

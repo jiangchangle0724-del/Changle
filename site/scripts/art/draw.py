@@ -2,10 +2,12 @@
 
     python draw.py king dice          these toys: on a plate (dish), alone large (hero) and small (thumb)
     python draw.py fire cake          the party's own (party.py: thrown faces, song moods, sounds): alone only
+    python draw.py cozy abroad        what stands on 我从来没有's cards (cards.py): alone only
     python draw.py mascot             骰子团子's moods
     python draw.py guests             the people at a table: bodies, arms, faces, hats, the table's number sign
     python draw.py table              the lazy Susan: the disc, its inlay, its bulbs, the lid
     python draw.py bottle die-3 ...   what stands on a game's own stage (props.py); `props`: all of them
+    python draw.py jar                the wish page's jar and its stars (wishjar.py; `npx tsx scripts/art/wishpile.ts > scripts/art/out/wishpile.json` first)
     python draw.py all
     python draw.py --draft king       small and quick, into scripts/art/out only
 
@@ -20,10 +22,13 @@ from guests import guests
 from inlay import inlay
 from models import ALL, GAMES
 from party import PARTY
+from cards import CARDS
 from props import PROPS, TUMBLE
 from table import table
+import wishjar
 
 ALL.update(PARTY)
+ALL.update(CARDS)
 
 OUT, ART = os.path.join(HERE, "out"), os.path.join(HERE, "../../public/art/v1")
 # drawn again after they were live: phones keep a picture for a year, so these went into a new folder (REDRAWN in src/lib/art.ts)
@@ -36,7 +41,7 @@ MOODS = dict(
 args = sys.argv[1:]
 draft = "--draft" in args
 names = [a for a in args if not a.startswith("--")]
-if "all" in names: names = ["table", "mascot", "props", *(n for n in ALL if n != "cloche")]
+if "all" in names: names = ["table", "jar", "mascot", "props", *(n for n in ALL if n != "cloche")]
 if "props" in names: names = [n for x in names for n in ([f"prop:{p}" for p in PROPS] if x == "props" else [x])]
 names = [f"prop:{n}" if n in PROPS and n not in ALL and n != "table" else n for n in names]
 px, samples = (lambda n: n // 2, 20) if draft else (lambda n: n, 40)
@@ -71,6 +76,15 @@ for name in names:
         png = f"{OUT}/table.png"; table(png, px(1296), samples * 2); webp(png, "table/base", 1296, 80)
         png = f"{OUT}/cloche.png"; toy("cloche", True, png); webp(png, "table/cloche", 448)
         if not draft: inlay(os.path.join(ART, "table"))
+    elif name == "jar":
+        import json
+        for part, how in (("scene", wishjar.scene), ("front", wishjar.front), ("pile", lambda *a: wishjar.whole(*a, json.load(open(f"{OUT}/wishpile.json"))))):
+            png = f"{OUT}/jar-{part}.png"; how(png, px(1296), samples * 3); webp(png, f"jar/{part}", 1296, 84)
+        # one star of each colour, in a row, for the page's own words
+        row = Image.new("RGBA", (144 * len(wishjar.COLORS), 144))
+        for k, col in enumerate(wishjar.COLORS):
+            png = f"{OUT}/star-{col}.png"; wishjar.one(png, col, px(432), samples); row.paste(Image.open(png).convert("RGBA").resize((144, 144), Image.LANCZOS), (144 * k, 0))
+        row.save(f"{OUT}/jar-stars.png"); webp(f"{OUT}/jar-stars.png", "jar/stars", row.width, 82)
     elif name.startswith("prop:"):
         name = name[5:]; make, big, small = PROPS[name]
         png = f"{OUT}/prop-{name}.png"; reset(); make(); render(png, px(big), samples)

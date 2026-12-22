@@ -5,7 +5,9 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 定了的事
 
-- **2026-12-12 Steve 改了免费规则**（「changle.ca 升级方案」，全站设计的对话）：不花钱的游戏和工具全部免费、不限次；只有花 AI 钱的功能按次数算：每个账号每天送 3 次（所有 AI 功能合起来，温哥华的半夜换一天），会员和站长不限次（正常使用）。原来的「随便、两清、MoneyLens 每样送 3 次」作废。2026-12-20 Steve 把 Claude API 钥匙放进了 Cloudflare `changle-rooms` 的 `ANTHROPIC_API_KEY`（加密的 Secret，他自己粘的），第一个 AI 功能真心话大冒险的「AI 出题」上线，`AI_LIVE` 改成 true：会员页和我的主页显示「今天免费还剩」。网站自己每月最多花 `AI_MONTHLY_CAP_USD`（默认 20 美元），到了就停。
+- **2026-12-22 Steve：「所有AI 做的都是VIP才有的功能」**（命运转盘的对话）：游戏和工具照旧全部免费、不限次；AI 做的事只给会员和站长，不限次（正常使用）。不是会员的人看得见这个功能、知道它做什么、有一个去会员页的入口，旁边照旧有免费的玩法。原来的「每个账号每天送 3 次」作废。正式收款还没开（下面第 3 步），所以现在能用 AI 的只有站长和站长送的会员。
+- 2026-12-12 到 12-22 的规则（作废）：每个账号每天送 3 次 AI（所有 AI 功能合起来，温哥华的半夜换一天）。计次的代码留着（`FREE_AI_A_DAY`，现在是 0），哪天想送几次，改这一个数字。
+- 2026-12-20 Steve 把 Claude API 钥匙放进了 Cloudflare `changle-rooms` 的 `ANTHROPIC_API_KEY`（加密的 Secret，他自己粘的），第一个 AI 功能真心话大冒险的「AI 出题」上线。网站自己每月最多花 `AI_MONTHLY_CAP_USD`（默认 20 美元），到了就停。
 - ~~随便、两清、MoneyLens：每个账号每样送 3 次，用完不再送（不是每月送）；会员不限次。~~（12-12 作废）
 - ~~算一次的是：随便开一桌，两清开一个账本，MoneyLens 导入一份账单。~~（12-12 作废）被拉进桌子、账本的人永远不算，也不用登录。
 - 玩什么不收费、不计次。
@@ -29,19 +31,19 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 已经有的（第 1 步，平台）
 
-- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 3、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。`AI_LIVE` 2026-12-20 起是 true（AI 出题上线）：会员页和我的主页显示「今天免费还剩」。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。算次数的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置）、戏精大赏的现编一出（`/ai/scene`，只送桌上丢的点子、几个人演和尺度；写坏了不算次数）、打碟的 DJ 配歌（`/ai/songs`，只送那句话和今晚放过的歌在我们曲库里的号码；没配成不算次数）、哪个更划算的拍价签（`/ai/tag`，只送手机里缩小过的那张照片，读完就丢；没读出价签不算次数），每天合起来 3 次。
-- 存在房间服务器的 hub 里：`site/worker/membership.ts`。表 `members`（谁是会员、到哪天、哪来的）和 `uses`（每个账号每天用了几次 AI：`tool` 写成 `ai@2026-12-19`，按温哥华的日子；12-12 以前按工具记的行还在，没人再读）。一次使用是一步查完再记，一天不会多出第 4 次。
+- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 0、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。页面上给不是会员的人看的，用 `site/src/member/MembersAi.tsx`：`MembersAi` 代替那个 AI 功能的表单，`MembersAiLine` 是一行字的入口；服务器照旧回 `{ off: "limit" }`，`/ai/status` 的 `left` 是 0（会员是 null）。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。会员专用的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、命运转盘的说一句 AI 来做（`/ai/wheel`，只送那句话、喝不喝酒、是不是全家；没做成不算）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置）、戏精大赏的现编一出（`/ai/scene`，只送桌上丢的点子、几个人演和尺度；写坏了不算）、打碟的 DJ 配歌（`/ai/songs`，只送那句话和今晚放过的歌在我们曲库里的号码；没配成不算）、哪个更划算的拍价签（`/ai/tag`，只送手机里缩小过的那张照片，读完就丢；没读出价签不算）。
+- 存在房间服务器的 hub 里：`site/worker/membership.ts`。表 `members`（谁是会员、到哪天、哪来的）和 `uses`（每个账号每天用了几次 AI：`tool` 写成 `ai@2026-12-19`，按温哥华的日子；12-12 以前按工具记的行还在，没人再读）。一次使用是一步查完再记，不会多放一次。`FREE_AI_A_DAY` 是 0 时只有会员和站长能过，`uses` 里不再多记。测试想看计次，把 `membership.ts` 的 `allowance.free` 设成 3。
 - 给别的 Worker 的门：`site/worker/member.ts`，具名入口 `Member`，只能用 service binding 进来：
   `"services": [{ "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }]`
-  - `await env.MEMBER.use(uid, "ai")`：AI 每跑一次之前问。回 `{ ok, member, left }`：`ok` 为真才跑（已经记了一次，会员和站长不记）；为假就不跑，换成内置的题卡，告诉用户今天的免费次数用完了，链接到 changle.ca/member。别的名字（比如原来的 `split`、`suibian`）一律回 `{ ok: false }`。
-  - `await env.MEMBER.status(uid)`：显示今天还剩几次用。回 `{ member, master, left }`，账号不在就是 null。
+  - `await env.MEMBER.use(uid, "ai")`：AI 每跑一次之前问。回 `{ ok, member, left }`：会员和站长 `ok` 为真，才跑；别人为假，就不跑，换成免费的玩法，旁边放一个去 changle.ca/member 的入口。别的名字（比如原来的 `split`、`suibian`）一律回 `{ ok: false }`。
+  - `await env.MEMBER.status(uid)`：先看是不是会员，好决定显示功能还是入口。回 `{ member, master, left }`，账号不在就是 null。
   - 连不上 hub 时 `use` 会抛错：请用户过一会儿再试，不要放行，也不要算他用完。
 - 给有自己网址的工具问 Claude 的门：`site/worker/tool.ts`，具名入口 `Tool`，也只能用 service binding 进来：
   `"services": [{ "binding": "SITE", "service": "changle-rooms", "entrypoint": "Tool" }]`
-  - 先 `aiOpen(手机的随机号)`，再 `aiAsk({ system, content, schema, maxTokens })`，最后一定 `aiClose(turn, [usage], 能不能用)`。钥匙、每月上限和每天 3 次都在这边；问什么、答得能不能用，由工具自己定。写坏了只算钱，不算次数。问的和答的都不存、不进日志。
+  - 先 `aiOpen(手机的随机号, 主站的登录)`，再 `aiAsk({ system, content, schema, maxTokens })`，最后一定 `aiClose(turn, [usage], 能不能用)`。AI 只给会员：没带登录，或者登录的不是会员，`aiOpen` 回 `{ off: "limit" }`，工具就给免费的玩法和一个去 changle.ca/member 的入口。钥匙、每月上限和谁能用都在这边；问什么、答得能不能用，由工具自己定。写坏了只算钱。问的和答的都不存、不进日志。
   - `count(ip, { e, i, m, s })`：和全站一起计数。工具另外能记 `step`（走到哪一步，写成「工具-步子」），后台「数据」里单独一张表，有近 7 天和一共（留 400 天）。
-- 网页：changle.ca/member（会员页，`site/src/member/`）；我的主页上有一行会员或还剩几次；别人的主页和首页右上角的头像旁边有小皇冠；后台（/admin）有「会员」一节，按邮箱送会员、结束会员。
-- 接口：`GET /api/member`（谁都能看：终身还剩几个）、`GET /api/me/member`（登录后：自己的会员和还剩几次）、`GET`、`POST /api/admin/members`（站长）。`/api/me` 的 `user.member` 是自己的会员；公开资料里会员有 `member: true`。
+- 网页：changle.ca/member（会员页，`site/src/member/`）；我的主页上有一行会员，或者一句「游戏和工具都免费；AI 功能会员专用」；别人的主页和首页右上角的头像旁边有小皇冠；后台（/admin）有「会员」一节，按邮箱送会员、结束会员。
+- 接口：`GET /api/member`（谁都能看：终身还剩几个）、`GET /api/me/member`（登录后：自己的会员）、`GET`、`POST /api/admin/members`（站长）。`/api/me` 的 `user.member` 是自己的会员；公开资料里会员有 `member: true`。
 - 测试：`site/tests/hub.test.ts` 的「会员」几条。
 
 ## 已经有的（第 2 步，付款）
@@ -66,7 +68,8 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 ## 各个对话要做的
 
 - **平台 · 会员（正式收钱之前必须做完，2026-11-29 加）**：按上面改过的退款，照 BC 订阅新规做三件事。① 年付续费前 30 到 60 天发中英文通知（续费日期、价格、怎么取消、门户链接）：Stripe 自带的续费提醒只有英文、不能改，所以用 `invoice.upcoming`（后台「Upcoming renewal events」设到 30 天以上）加 Resend 自己发，月付不发；② 门户里取消要随时可以做、不收费（现在的门户设置核对一遍）；③ 续费以后才取消的要退款：在取消的 webhook 里按律师定的金额自动退，或者先列进后台让 Steve 点。做完在这里写一行，再做第 3 步。
-- **12-12 以后，所有工具都不用接计次。** 只有做 AI 功能的对话（AI 主持人、战报卡、随便的一句话开桌、两清的 AI 读小票）在 AI 每跑一次之前 `use(uid, "ai")`，没登录的人怎么算，跟那张 AI 卡一起定。
+- **12-12 以后，所有工具都不用接计次。** 只有做 AI 功能的对话在 AI 每跑一次之前 `use(uid, "ai")`；12-22 起只有会员和站长过得去，没登录的人看到入口。
+- **还没收进会员的 AI（12-22 查过整个仓库）**：① 两清读小票（`tools/split/src/server/worker.ts` 的 `readFile`，现在一个账号一天 30 张）；② AI 画头像（`site/worker/draw.ts`，现在一个月 6 张）；③ 温村好物的 AI 写商品（`tools/tuan/src/server/claude.ts`）。玩什么用 AI 整理活动是网站自己的活，不算。
 - ~~工具 · 两清：开新账本之前 `use(uid, "split")`……~~（12-12 作废，两清不计次）
 - 工具 · 随便：先改成认主站账号（两清和跟一单已经这样），Google 登录留一个月过渡。~~开一桌之前 `use(uid, "suibian")`~~（12-12 作废，开桌不计次）
 - 工具 · 跟一单：申请开店和店铺营业都要会员（`status(uid).member` 不为 null，或者 `master`）。现在开着的店从上线那天起免费 30 天。会员到期，店暂停接单，不删东西；续了就恢复。原来手记月费的 `fee_log` 和 A3 的「月费到期自动暂停」改成跟着会员走。

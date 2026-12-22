@@ -166,10 +166,12 @@ function Word({ say, x }: { say: Say; x: number }) {
 
 function Want({ game, onTap, label }: { game: GameId; onTap?: (game: GameId) => void; label?: string }) {
   const El = onTap ? "button" : "span";
+  // (an empty bubble says nothing: it comes up once there is something in it)
+  const [here, setHere] = useState(false);
   return (
-    <El type={onTap ? "button" : undefined} key={game} data-tap="" className="rt-want" onClick={onTap ? () => onTap(game) : undefined} aria-label={onTap ? label : undefined}>
+    <El type={onTap ? "button" : undefined} key={game} data-tap="" data-here={here || undefined} className="rt-want" onClick={onTap ? () => onTap(game) : undefined} aria-label={onTap ? label : undefined}>
       <span>
-        <img src={art("thumb", game)} alt="" width={288} height={288} draggable={false} />
+        <img src={art("thumb", game)} alt="" width={288} height={288} draggable={false} ref={(img) => void (img?.complete && setHere(true))} onLoad={() => setHere(true)} />
       </span>
     </El>
   );

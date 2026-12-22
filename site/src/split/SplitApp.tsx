@@ -5,8 +5,8 @@
  *
  * A ledger is kept on the server (tools/split), and every phone that has it keeps a copy with
  * whatever it has recorded and not yet sent (store.ts, syncing.ts), so it works with no signal.
- * Starting one needs a changle.ca sign-in, and then the account keeps its ledgers; joining one
- * from an invitation doesn't. It has no card on the Tools tab yet: its address is the only way in.
+ * Nobody needs an account, to start one or to join one (Steve, 2026-12-22). Signed in to
+ * changle.ca, the account keeps the ledgers, and every phone signed in to it has them.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
@@ -45,16 +45,17 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   useLayoutEffect(() => () => arrive(), []);
   // Signed in, the account's ledgers and this phone's are made one: now, when the sign-in changes,
   // and whenever the page comes back to the front (another of the account's phones may have
-  // started one, or taken one off).
+  // started one, or taken one off). Nobody signed in, this phone's are gone over with their spare.
   const { me, status } = useAccount();
   const account = status === "in" && me ? me.id : null;
+  const out = status === "out";
   useEffect(() => {
-    setAccount(account);
+    setAccount(account, out);
     if (!account) return;
     const onFront = () => document.visibilityState === "visible" && void syncMine();
     document.addEventListener("visibilitychange", onFront);
     return () => document.removeEventListener("visibilitychange", onFront);
-  }, [account]);
+  }, [account, out]);
   return (
     <ToastProvider>
       {/* (a ledger's page starts afresh for each ledger: which view it was on belongs to that ledger) */}
