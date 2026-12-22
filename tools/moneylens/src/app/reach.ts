@@ -2,38 +2,67 @@
  * How far each account is known. Statements come in late, so today is no measure of it: an account is known as far as
  * its last line or its last statement goes, and what went out after that is not "nothing".
  */
-import { daysBetween, type Day } from "../core/dates";
-import type { Txn } from "../core/model";
+import { addDays, addMonths, daysBetween, isDay, monthOf, type Day } from "../core/dates";
+import type { Account, ImportRecord, Txn } from "../core/model";
 import type { Store } from "../vault/sync";
 import { accounts, imports, txns } from "./ledger";
 
 /** An account with a line or a statement this recent is in use: its lines decide how far "so far" goes. */
 const IN_USE_DAYS = 62;
 
-/** How far an account is known: `to`, the later of its last line and its last statement's end; `since`, its first line. */
-export type Reach = { currency: string; to: Day; since: Day; spending: boolean; excluded: boolean };
+/** Lines this close to today are up to date. */
+export const FRESH_DAYS = 3;
+
+/**
+ * How far an account is known: `to`, the later of its last line and the last day its files tell of (`toldTo`); `since`,
+ * its first line. `seen`: the day up to which a line that is not there has not come; one kept by hand is known to today.
+ */
+export type Reach = { currency: string; to: Day; since: Day; seen: Day; spending: boolean; excluded: boolean };
+
+/**
+ * The last day a file tells of. A PDF statement says its own period. The rows of a download only say when money last
+ * moved: it is taken to go on to the day it was imported, or, for a month that was over by then, to its end.
+ */
+export function toldTo(i: ImportRecord): Day | null {
+  if (!isDay(i.to)) return null;
+  const end = addDays(addMonths(`${monthOf(i.to)}-01`, 1), -1), at = String(i.at).slice(0, 10);
+  const day = i.parser === "pdf" || !isDay(at) ? i.to : at < end ? at : end;
+  return day > i.to ? day : i.to;
+}
 
 /** How far each open account with a line is known (chequing accounts and cards are the `spending` ones). `lines`: read already. */
 export function reachOf(store: Store, today: Day, lines: readonly Txn[] = txns(store)): Map<string, Reach> {
   const held = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
-  const out = new Map<string, Reach>();
+  const out = new Map<string, Reach>(), filed = new Set<string>();
+  const put = (a: Account, from: Day, to: Day): void => {
+    const was = out.get(a.id);
+    if (!was) out.set(a.id, { currency: a.currency, to, since: from, seen: today, spending: a.kind !== "savings", excluded: a.excluded === true });
+    else {
+      if (to > was.to) was.to = to;
+      if (from < was.since) was.since = from;
+    }
+  };
   for (const l of lines) {
     const a = held.get(l.account);
-    if (!a || l.posted > today) continue;
-    const was = out.get(a.id);
-    if (!was) out.set(a.id, { currency: a.currency, to: l.posted, since: l.posted, spending: a.kind !== "savings", excluded: a.excluded === true });
-    else if (l.posted > was.to) was.to = l.posted;
-    else if (l.posted < was.since) was.since = l.posted;
+    if (a && l.posted <= today) put(a, l.posted, l.posted);
   }
   for (const i of imports(store)) {
-    const a = held.get(i.account);
-    if (!a || typeof i.to !== "string" || i.to > today) continue;
-    const was = out.get(a.id);
-    if (!was) out.set(a.id, { currency: a.currency, to: i.to, since: i.to, spending: a.kind !== "savings", excluded: a.excluded === true });
-    else if (i.to > was.to) was.to = i.to;
+    // (one that has `today` in it, seen from a day gone by, is known to that day)
+    const a = held.get(i.account), told = toldTo(i);
+    if (!a || told === null || (i.to! > today && !(isDay(i.from) && i.from <= today))) continue;
+    const to = told < today ? told : today;
+    put(a, to, to);
+    filed.add(a.id);
   }
+  for (const id of filed) out.get(id)!.seen = out.get(id)!.to;
   return out;
 }
 
 /** An account with a line or a statement in the last two months is in use. */
 export const inUse = (reach: Reach, today: Day): boolean => daysBetween(reach.to, today) <= IN_USE_DAYS;
+
+/** The day that every account in use is known to (chequing accounts and cards; in one currency, or in all): today, when there is none. */
+export const allKnown = (reach: ReadonlyMap<string, Reach>, today: Day, currency?: string): Day =>
+  [...reach.values()].filter((r) => (currency === undefined || r.currency === currency) && r.spending && !r.excluded && inUse(r, today)).map((r) => r.seen).sort()[0] ?? today;
+/** Whether a month that is over is in the records to its end, when they go as far as `known`. */
+export const wholeBy = (month: string, known: Day): boolean => addDays(addMonths(`${month}-01`, 1), -1 - FRESH_DAYS) <= known;

@@ -526,7 +526,7 @@ const RULES: Rule[] = [
   [/工作人员|现场|道具|计分|管理员|志愿者|策划|协调|统筹|volunteer|staff|coordinator|planner|props/i, "hoodie", "headset", ["clipboard"]],
   [/评委|评审|法官|judge|jury/i, "suit", "bob", ["glasses", "clipboard"]],
   [/化妆师|造型师|设计师|stylist|makeup|designer/i, "dress", "pony", ["scarf"]],
-  [/霸总|老板(?!娘)|总裁|董事|富豪(?!夫|的)|主管|经理|经纪|科长|课长|部门负责人|主席|(?<!班)主任|大人物|\b(boss|ceo|manager|president|chair|tycoon|director)\b/i, "suit", "slick"],
+  [/霸总|老板(?!娘)|总裁|董事|富豪(?!夫|的)|主管|经理|经纪|科长|课长|部门负责人|主席|(?:^|[^班])主任|大人物|\b(boss|ceo|manager|president|chair|tycoon|director)\b/i, "suit", "slick"],
   [/富豪夫人|后妈|老板娘|项链的主人|tycoon's wife|stepmother/i, "dress", "long", ["pearls"]],
   [/秘书|人事|财务|行政|会计|审核|组长|班主任|老师|馆长|法律|顾问|学习委员|学霸|secretary|accountant|hr\b|teacher|adviser|lawyer/i, "office", "bob", ["glasses", "clipboard"]],
   [/实习生|应聘|新人$|新员工|新来的职员|职员|同事|销售|候选人|前辈|员工|店员|派遣|\b(intern|candidate|colleague|coworker|salesperson|new hire|junior)\b/i, "office", "short"],

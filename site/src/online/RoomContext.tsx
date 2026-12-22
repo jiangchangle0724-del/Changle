@@ -356,13 +356,15 @@ export function useRoomEvent(fn: (e: RoomEvent) => void) {
 /** True once the server clock passes `at`; re-renders exactly then. */
 export function useReached(at: number | null | undefined) {
   const { now } = useRoom();
-  const [, bump] = useState(0);
+  const [tries, bump] = useState(0);
   const reached = at === null || at === undefined ? false : now() >= at;
   useEffect(() => {
     if (at === null || at === undefined || reached) return;
     const id = window.setTimeout(() => bump((n) => n + 1), Math.max(0, at - now()) + 20);
     return () => window.clearTimeout(id);
-  }, [at, reached, now]);
+    // (`tries`: the server's clock can turn out a little earlier than this phone thought, after the
+    // timer was set; then it has to wait again, or it would never be reached)
+  }, [at, reached, now, tries]);
   return reached;
 }
 

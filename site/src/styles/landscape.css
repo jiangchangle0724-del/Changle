@@ -1,5 +1,5 @@
 /*
- * A phone held sideways. The screen is short and wide, so a game's big picture (the bottle, the
+ * A phone held sideways. The screen is short and wide, so a game's big picture (the
  * wheel, the dice, the record and its stage, the drawing, the dance floor) sits
  * on the left, centred on the height, and everything else stacks on the right and scrolls when
  * it must. The chrome gets shorter. Nothing here touches a phone held upright, a tablet in
@@ -54,8 +54,7 @@
   }
   /* online, nothing in the column squeezes to fit: it scrolls instead (a squeezed box spilled
      over whatever came next), and its end can scroll up clear of the reactions row below it */
-  .net-body > *,
-  .net-body > .bottle-stage > * {
+  .net-body > * {
     flex-shrink: 0;
   }
   .net-body::after {
@@ -77,12 +76,10 @@
   }
 
   /* ---- the big picture on the left, when the screen has one ---- */
-  .game-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .eu-table, .pl > .sh-stage.is-phone, .side-picture),
-  .net-body:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .side-picture) {
+  .game-body:has(> .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .eu-table, .pl > .sh-stage.is-phone, .side-picture),
+  .net-body:has(> .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .side-picture) {
     padding-left: calc(44% + 20px);
   }
-  .game-body .bottle-stage,
-  .net-body .bottle-stage,
   .game-body > .card-stage,
   .net-body > .card-stage,
   .game-body > .dice-stage,
@@ -205,7 +202,6 @@
     align-content: center;
   }
   /* online, the reactions row sits along the bottom */
-  .net-body .bottle-stage,
   .net-body > .card-stage,
   .net-body > .dice-stage,
   .net-body > .wheel-svg,
@@ -217,18 +213,6 @@
   .net-body .dm-stagebox,
   .net-body .side-picture {
     bottom: 60px;
-  }
-  /* online, only the bottle stands on the left; what to do about it (spin, truth or dare) goes on
-     the right, where the column scrolls, instead of under the bottle and off the bottom edge */
-  .net-body .bottle-stage {
-    display: contents;
-  }
-  .net-body .bottle-stage > .bottle-svg {
-    position: absolute;
-    left: 0;
-    top: 46px;
-    width: 44%;
-    height: calc(100% - 106px);
   }
   /* online, the four titles two by two, so they all fit beside the stage */
   .net-body .tn-quiz,
@@ -261,10 +245,6 @@
   .net-body > .wheel-svg {
     height: calc(100% - 106px);
     max-height: 100%;
-  }
-  .bottle-svg {
-    height: 56vh;
-    width: auto;
   }
   .card-stage .pcard-scene,
   .card-stage .rule-card {
@@ -350,8 +330,8 @@
     justify-content: flex-start;
   }
   /* text-heavy games: one comfortable column instead of a wall of text */
-  .game-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .eu-table, .side-picture)) > *,
-  .net-body:not(:has(.bottle-stage, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .side-picture)) > * {
+  .game-body:not(:has(> .td, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .eu-table, .side-picture)) > *,
+  .net-body:not(:has(> .td, > .card-stage, > .dice-stage, > .wheel-svg, .tn-stage, .tn > .vinyl, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox, .side-picture)) > * {
     max-width: 640px;
     width: 100%;
     margin-left: auto;
