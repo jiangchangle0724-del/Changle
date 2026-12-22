@@ -23,6 +23,7 @@ import { dayOf, dice, Guesser, LOOK_MS, ROUNDS, SECONDS, sixWords, todays } from
 import { drawSound } from "./sound";
 import { useFuse } from "./useFuse";
 import { sparks, useLights } from "./useLights";
+import { hushVoice, say, wakeVoice } from "./voice";
 import { Wall } from "./Wall";
 import "../../styles/draw.css";
 import "../../styles/draw-wall.css";
@@ -71,7 +72,7 @@ function bestToday(): number | null {
  * six of a day are the same for everyone.
  */
 export function Solo({ onBack, onMore }: { onBack: () => void; /** more people have come: the game's own page */ onMore: () => void }) {
-  const { lang, tr, players } = useStore();
+  const { lang, tr, players, sound } = useStore();
   const zh = lang === "zh";
   const { me: account, status, openSignIn } = useAccount();
   const shut = SOLO_FOR_MEMBERS && status !== "loading" && !account?.member && !account?.master;
@@ -118,10 +119,20 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
     if (neon) calm();
   }, [neon, calm]);
 
+  const state = useRef({ words, n, zh, phase, sound });
+  state.current = { words, n, zh, phase, sound };
+  /** 团子 says it: in the phone's own voice, or in so many squeaks. */
+  const talk = (text: string, squeaks: number, low = false) => {
+    const s = state.current;
+    if (s.sound && !say(text, s.zh, low)) drawSound.babble(squeaks, !low);
+  };
+  useEffect(() => hushVoice, []);
+
   /* ------------------------------------------------------------ a round */
 
   const start = () => {
     track("start", "draw", "one");
+    if (sound) wakeVoice();
     setN(0);
     setDone([]);
     setPhase("word");
@@ -136,12 +147,11 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
     setBefore([]);
     setMood("idle");
     sfx.countdown(1);
+    // (read out too: nobody else is there to hear it, and not everyone can read yet)
+    if (state.current.sound) say(state.current.zh ? EYE_WORDS[state.current.words[state.current.n]].zh : EYE_WORDS[state.current.words[state.current.n]].en, state.current.zh);
     const t = window.setTimeout(() => setPhase("draw"), WORD_MS);
     return () => window.clearTimeout(t);
   }, [phase, n, calm]);
-
-  const state = useRef({ words, n, zh, phase });
-  state.current = { words, n, zh, phase };
   const began = useRef(0);
   const said = useRef<number[]>([]);
 
@@ -184,7 +194,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
       setSays({ key: heard.word + 1000 * said.current.length, text: state.current.zh ? `${w.zh}？` : `${w.en}?` });
       setMood("point");
       window.setTimeout(() => setMood((m) => (m === "point" ? "idle" : m)), 700);
-      drawSound.babble(state.current.zh ? w.zh.length + 1 : Math.ceil(w.en.length / 2.4));
+      talk(state.current.zh ? `${w.zh}？` : `${w.en}?`, state.current.zh ? w.zh.length + 1 : Math.ceil(w.en.length / 2.4));
     }, LOOK_MS);
     return () => window.clearInterval(look);
     // (one watch a round: what it needs is read as it goes)
@@ -205,7 +215,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
       setMood(ms < 5000 ? "wow" : "cheer");
       setSays({ key: -1, text: state.current.zh ? `我知道了，是${w.zh}！` : `I know! ${w.en}!`, right: true });
       drawSound.yes();
-      drawSound.babble(5);
+      talk(state.current.zh ? `我知道了，是${w.zh}！` : `I know! ${w.en}!`, 5);
       haptic([18, 30, 40]);
       setLight(color, 0.5);
       if (neon) {
@@ -224,7 +234,7 @@ export function Solo({ onBack, onMore }: { onBack: () => void; /** more people h
       setMood("dizzy");
       setSays({ key: -2, text: state.current.zh ? (drawn(ink) ? "看不出来……" : "你还没画呢") : drawn(ink) ? "I can't tell…" : "You haven't drawn it yet" });
       drawSound.short();
-      drawSound.babble(4, false);
+      talk(state.current.zh ? (drawn(ink) ? "看不出来" : "你还没画呢") : drawn(ink) ? "I can't tell" : "You haven't drawn it yet", 4, true);
       if (neon && !reduced()) {
         const t0 = performance.now();
         neon.tick = (now) => {

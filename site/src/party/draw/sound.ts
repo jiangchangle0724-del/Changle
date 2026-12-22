@@ -144,14 +144,14 @@ export const drawSound = {
     }
   },
 
-  /** 团子 got it. */
+  /** 团子 got it (as loud as the site's own "right": it comes up to six times in two minutes). */
   yes() {
     const b = bus();
     if (!b) return;
-    zap(b, 0, 0.05);
-    kick(b, { at: 0, peak: 0.4 });
-    [72, 76, 79, 84].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: 0.02 + i * 0.07, peak: 0.1, wet: 0.4 }));
-    [60, 64, 67].forEach((m) => note(b, "ep", { f: midiHz(m), at: 0.02, dur: 0.8, peak: 0.12, wet: 0.4 }));
+    zap(b, 0, 0.04);
+    kick(b, { at: 0, peak: 0.28 });
+    [72, 76, 79, 84].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: 0.02 + i * 0.07, peak: 0.065, wet: 0.35 }));
+    [60, 64, 67].forEach((m) => note(b, "ep", { f: midiHz(m), at: 0.02, dur: 0.7, peak: 0.075, wet: 0.35 }));
   },
 
   /** Nobody got it: two stutters, and it shorts out (neon/show.ts: lightsOff). */
@@ -174,9 +174,9 @@ function zap(b: Bus, at: number, peak: number, dest?: AudioNode) {
 
 /** the sign is on */
 function chordAt(b: Bus, at: number, dest?: AudioNode) {
-  kick(b, { at, peak: 0.55, dest });
-  crash(b, { at, peak: 0.1, decay: 1.4, dest });
-  note(b, "bass", { f: midiHz(48), at, dur: 0.7, peak: 0.24, dest });
-  [60, 64, 67, 72].forEach((m, i) => note(b, "ep", { f: midiHz(m), at: at + i * 0.012, dur: 1, peak: 0.12, wet: 0.45, dest }));
+  kick(b, { at, peak: 0.44, dest });
+  crash(b, { at, peak: 0.085, decay: 1.4, dest });
+  note(b, "bass", { f: midiHz(48), at, dur: 0.7, peak: 0.19, dest });
+  [60, 64, 67, 72].forEach((m, i) => note(b, "ep", { f: midiHz(m), at: at + i * 0.012, dur: 1, peak: 0.1, wet: 0.45, dest }));
   [84, 88, 91, 96].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: at + 0.05 + i * 0.06, peak: 0.06, wet: 0.5, dest }));
 }

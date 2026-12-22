@@ -282,6 +282,13 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
       };
       step();
     };
+    /** A shape that is still being turned into: it's there. */
+    const settle = (s: Stroke) => {
+      if (!s.goal || s.p === s.goal) return;
+      cancelAnimationFrame(morph);
+      s.p = s.goal;
+      live.current.neon?.reshape(s.p);
+    };
     const holdOn = (s: Stroke, x: number, y: number) => {
       s.held = [x, y];
       window.clearTimeout(hold);
@@ -331,7 +338,24 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
       }
       const s = now.current;
       if (e.pointerType === "pen") penAt = performance.now();
-      if (!s || e.pointerId !== s.id || s.goal) return;
+      if (!s || e.pointerId !== s.id) return;
+      if (s.goal) {
+        // it stood still in the middle of a line (to think, at a corner), that became a shape, and now it goes
+        // on: the shape stays, and the next line starts where it ends, or under the finger
+        if (Math.hypot(e.clientX - s.held[0], e.clientY - s.held[1]) < 11) return;
+        settle(s);
+        const [hx, hy] = at(s, ...s.held);
+        const [ex, ey] = s.goal.slice(-2);
+        finish();
+        const next: Stroke = { ...s, at: performance.now(), p: [], long: 0, goal: null, out: false };
+        remember();
+        now.current = next;
+        start(next, ...(Math.hypot(ex - hx, ey - hy) < 0.07 ? ([ex, ey] as [number, number]) : ([hx, hy] as [number, number])));
+        add(next, [[e.clientX, e.clientY]]);
+        holdOn(next, e.clientX, e.clientY);
+        tell();
+        return;
+      }
       // a phone that batches its touches hands over the ones in between too: a quick curve stays round
       const all = e.getCoalescedEvents?.() ?? [];
       add(s, (all.length ? all : [e]).map((q) => [q.clientX, q.clientY]));
@@ -352,11 +376,7 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { neon: Neon | null; 
       if (!s || e.pointerId !== s.id) return;
       window.clearTimeout(hold);
       // (lifted while it was still turning into the shape: it gets there)
-      if (s.goal && s.p !== s.goal) {
-        cancelAnimationFrame(morph);
-        s.p = s.goal;
-        live.current.neon?.reshape(s.p);
-      }
+      settle(s);
       finish();
     };
 
