@@ -4,7 +4,7 @@ import { axeKnown } from './axe-known';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'currency-till'; hide?: string[] };
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'clock-home' | 'currency-till'; hide?: string[] };
 /**
  * What a game draws at random on its opening screen, by the game's address. Math.random is seeded here, but
  * when the loading shape's file lands while the game's first render is under way, React starts that render
@@ -30,7 +30,7 @@ const screens: TableScreen[] = [
     { name: `price-convert-${lang}`, path: '/tools/price', ready: '.unit-list', lang, action: 'price-convert' as const },
     { name: `price-book-${lang}`, path: '/tools/price', ready: '.book-item', lang, action: 'price-book' as const },
     { name: `price-deal-${lang}`, path: '/tools/price', ready: '.shop-slip', lang, action: 'price-deal' as const },
-    { name: `clock-${lang}`, path: '/tools/clock', ready: '.window canvas', lang },
+    { name: `clock-${lang}`, path: '/tools/clock', ready: '.window-where', lang },
     { name: `currency-${lang}`, path: '/tools/currency?a=12.99&f=CAD&c=CAD,CNY,USD,HKD', ready: '.note .roll', lang },
   ]),
   { name: 'price-typing', path: '/tools/price', ready: '.pad-go', action: 'price-typing' },
@@ -43,7 +43,10 @@ const screens: TableScreen[] = [
   // the New Year reaching China: fireworks over it (a still of them, as for anyone who asks for less motion)
   { name: 'clock-newyear', path: '/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney', ready: '.window canvas' },
   { name: 'clock-cities', path: '/tools/clock', ready: '.arrange', action: 'clock-cities' },
-  { name: 'clock-desktop', path: '/tools/clock', ready: '.window canvas', desktop: true },
+  // families' own cities, each with its weather (made up: fixtures.ts), and the sheet that asks which one 中国 is
+  { name: 'clock-weather', path: '/tools/clock?c=vancouver,harbin,chengdu,hangzhou,xian,hongkong,toronto', ready: '.window-name small' },
+  { name: 'clock-home', path: '/tools/clock', ready: '.home-towns', action: 'clock-home' },
+  { name: 'clock-desktop', path: '/tools/clock', ready: '.window-where', desktop: true },
   { name: 'currency-till', path: '/tools/currency', ready: '.till-total', action: 'currency-till' },
   { name: 'wishlist', path: '/wish', ready: '.wish-row:not(.is-blank)' },
   { name: 'wishlist-star-en', path: '/wish/3', ready: '.slip-flat .slip-text', lang: 'en' },
@@ -131,6 +134,7 @@ for (const screen of screens) {
     }
     if (screen.action === 'clock-meet') await page.locator('.day-main').tap();
     if (screen.action === 'clock-cities') await page.locator('.day-tool').first().tap();
+    if (screen.action === 'clock-home') await page.locator('.window-where').tap();
     if (screen.action === 'currency-till') {
       // 42.99 on the keypad, by finger (the key that takes it lies over the one that's seen), then a restaurant's tax and a tip
       for (const k of ['4', '2', '.', '9', '9']) await page.locator('.key-cell', { has: page.locator(`[data-key="${k}"]`) }).tap();
