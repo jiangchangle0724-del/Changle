@@ -302,6 +302,7 @@ Phase 1（合成数据上搭）：
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22）：在 iPhone 上，页面等一份样式文件时，新出来的东西一律不显示（Safari 的规矩，主站今天修的，#1894）。你们的 `web/app/screenStyles.ts` 的 `stylesheet()` 是直接往页面加样式，弱网时换到一页还没下过的，那一页会先缺东西。改法写在 rooms.md 的「交给别的对话」。
 - 「平台 · 账号与头像」：三件事，写在 [`docs/moneylens/accounts-requests.md`](../moneylens/accounts-requests.md)。**第 1、2 件已经做好上线（#690，2026-11-20）**：交接码（主站 `POST /api/handoff`，256 位、60 秒、一次；`Handoff` 入口的 `redeem(code, aud)` 和 `exists(ids)`，用 service binding 接）、删号通知重试到成功。第 3 件换邮箱也上线了（#704，11-21）：换好的那一刻会调 `accountChanged(id)`，账号 id 不变，保险库照旧跟着 id 走。**先别加（2026-11-27 晚改；11-28 Steve 定了，见 `accounts-requests.md` 第 4、5 条）**：清空保险库的审查发现，绑上以后在主站删号会让保险库马上被清，绕过 7 天（评估第 3 节）。等第 4 条（用过 MoneyLens 的账号删号等 7 天、能取消）做好再加（绑法是 `site/worker/wrangler.jsonc` 的 services 加 `{ "binding": "MONEY", "service": "moneylens", "entrypoint": "Internal" }`）。加上以前，换邮箱和删号的通知到不了 MoneyLens（你们的队列每天重试一次，不会丢；绑上那一刻排着的通知都会送到）。另一条建议到时一起谈：主站拒绝这个账号登录、或者让它的手机退出时，经 `MONEY` 告诉 MoneyLens，保险库的清空就跟着等。
   - **新的一条（2026-11-27，#814 的审查提的，小事，不急）**：`site/worker/hub.ts` 的 `endSessions` 在「没有别的会话」时直接返回，不清交接码。所以换邮箱那一刻，如果这个账号有一个刚好过期的会话要过码，那个码还能在它的 60 秒里换成功，换出来的 MoneyLens 会话就在「所有设备重新登录」之后。请在 `emailMade` 里无条件清一次这个账号等着的码（`forgetHandoffs(this.sql, id, false)`），或者让每个码记下是哪个会话要的、会话没了码就作废。MoneyLens 不靠这一条挡人（登录时两头都对一遍登记处的戳），这只是让「换邮箱以后还能换成功的码，只可能是换了以后才要的」这句话成真。
 - 「平台 · 首页与上线」：全站的 Privacy Policy 和 Terms 要放在主站 `/legal/` 并且页脚有链接（PRIV-5、DOC-5）。草稿由这个对话出，页面和页脚归你们。另外 SEC-7 要求给仓库开自动的依赖更新 PR（Dependabot），这是 GitHub 设置，要 Steve 同意。

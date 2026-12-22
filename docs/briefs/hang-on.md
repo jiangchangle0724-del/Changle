@@ -138,6 +138,7 @@
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22）：`vite.config.ts` 的 `plugins` 里加上主站的 `stylesAhead()`（`site/scripts/styles-ahead.ts` 拷过去就能用）。没有它，iPhone 弱网时晚加载的样式没到，页面上新出来的东西都不显示。
 - 平台 · 房间与联机（11-26，可做可不做）：抓紧了有观众页了（A24）：`/hang-on/watch/?code=CODE&auto=1` 直接进房当观众（名字读 `hang-on:name`，和手柄一样）。联机桌上「只看」的座位现在去开大屏；桌上已经有大屏时，「只看」的手机可以改成去这个地址，就能押谁先掉、投票、起哄。要改的话在 `site/src/party/hangon/link.ts` 的 `phoneUrl`。
 - 平台 · 房间与联机：你 11-19 要的四件做好了（A15，#681，11-19 合并上线）：主机页认 `?room=CODE`（接管桌子开的房，手机局还是电视局听房间的）；`?table=桌号` 回桌子（主机页「回到桌上」按两下结束这局，手机局回 `/t/桌号`、大屏回 `/tv/桌号`，照藏在人群里；结束时先写 `hangon.over` / `hangon.over.tv`；手柄页这局结束了自己回 `/t/桌号`）；`GET /hang-on/api/rooms/CODE` 状态接口，`site/src/party/hangon/link.ts` 的 `phase` 接上了；`ONLINE_GAMES`、`net_test.py`、`party_test.py` 末尾加了 hangon，`tests/stage.test.ts` 那条改成在末尾。多做了一样：一局只有一个大屏（主机带钥匙，只看的手机再点「打开大屏」会被挡回桌子），因为抓紧了的大屏就是主机、在跑物理，开两个会乱。本地验过 `site/scripts/hangon_table_check.py`（有电视、只有手机两种都走完）。你档案里「抓紧了还没上桌单、等 hang-on 对话」那几行可以删了。一个小事：电视去大屏前没写 `hang-on:lang`，大屏跟着电视那台设备主站的语言走（`lazysusan.settings.v1`），一般对得上，不用改。
 - 平台 · 首页与上线：C10 的后厨六关合并以后，首页卡的说明（registry 里抓紧了那一条，现在写 24 关）要改关数、提一句后厨。到时候这个对话改那一行，或者请你改。
