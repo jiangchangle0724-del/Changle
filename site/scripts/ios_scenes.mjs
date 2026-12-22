@@ -119,9 +119,10 @@ const driver = async () => {
       if (pictures[sees].complete) g.drawImage(pictures[sees], -20 + 4 * Math.sin(n / 9), -26 + 3 * Math.cos(n / 13), 760, 1013);
     };
     setInterval(paint, 40);
-    const media = navigator.mediaDevices ?? {};
-    media.getUserMedia = async () => (paint(), c.captureStream(25));
-    if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: media });
+    // (on the prototype: Safari may forget what's written on navigator.mediaDevices itself)
+    const getUserMedia = async () => (paint(), c.captureStream(25));
+    if (navigator.mediaDevices) MediaDevices.prototype.getUserMedia = getUserMedia;
+    else Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia } });
   }
   const notes = [];
   // a finger that isn't there can't be captured
