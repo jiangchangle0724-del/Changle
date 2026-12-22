@@ -77,7 +77,8 @@ export function Customers({ slug }: { slug: string }) {
         <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        <h1>{page ? t("custOf", { shop: page.name }) : t("custTitle")}</h1>
+        {page && <p class="shop-name">{page.name}</p>}
+        <h1>{t("custTitle")}</h1>
         <p>{t("custLead")}</p>
       </section>
       {trouble ? (

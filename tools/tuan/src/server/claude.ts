@@ -161,6 +161,7 @@ const WHAT: Record<WordKind, string> = {
   section: "a heading in the list of goods", good: "a good's name", option: "an option of a good (size, flavour)", pack: "what a pack holds", set: "one thing in a set", detail: "about a good", allergens: "allergens in a good",
   place: "a pickup point's name", address: "a pickup address", when: "pickup or delivery times", area: "a delivery area",
   booking: "what can be booked", bookingnote: "about bookings",
+  custom: "something the shop makes to order", customask: "a question about what someone wants made, or a choice to answer it with", customnote: "about what it makes to order",
   coupon: "a word with a coupon", reply: "the shop's reply to a review", answer: "an answer to a question on a good", review: "a buyer's review", question: "a buyer's question",
 };
 const TO: Record<"zh" | "en", string> = {

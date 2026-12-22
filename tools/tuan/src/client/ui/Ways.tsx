@@ -2,11 +2,11 @@
 // in the sheet the pickup slip opens (Slip.tsx); and home's choice of a day, an area and a way.
 import type { DeliveryRule, PickupPoint } from "../../engine/types";
 import { cloneElement } from "preact";
-import { createPortal } from "preact/compat";
 import { getLang, pickupDayLabel, shortWeekday, slotDayWords, slotWords, t } from "../i18n";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { vancouverDay } from "../../engine/time";
 import { Good } from "./Good";
+import { onBody } from "./onbody";
 import { areas, isArea, pickupMatch, type PickupWindow, type PickupFilter, type PickupMatch } from "../../engine/areas";
 import { clockOf, momentText, pickupDays } from "../../engine/slots";
 import { STORE_CLOSES } from "../../engine/offer";
@@ -241,7 +241,7 @@ export function PickupSheet({ filter, change, choices, open, setOpen }: PickupPr
     change(next);
     setOpen(null);
   }
-  return createPortal(
+  return onBody(
     <Sheet title={fields[open].title} onClose={() => setOpen(null)}>
       <ul class="mine">
         {options.map(({ value, label }) => {
@@ -256,7 +256,7 @@ export function PickupSheet({ filter, change, choices, open, setOpen }: PickupPr
           );
         })}
       </ul>
-    </Sheet>, document.body,
+    </Sheet>,
   );
 }
 
