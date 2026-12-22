@@ -57,7 +57,7 @@ import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistF
 import * as promptsTable from "../src/games/promptsTable";
 import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
-import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
+import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
@@ -2863,13 +2863,19 @@ test("buddy: penalized player calls the 2-holder", () => {
 
 type V<K extends GameView["id"]> = Extract<GameView, { id: K }>;
 
-/** The superlatives tests leave the shared dice as they found them: the deck they shuffle grows with every new title, and the tests after them must not feel it. */
-const ownDice = (fn: () => void) => () => {
+/**
+ * The superlatives tests leave the shared dice as they found them: the deck they shuffle grows with every new title, and the
+ * tests after them must not feel it. They are played on a day in July unless they say when (年终盘点 comes and goes).
+ */
+const ownDice = (fn: () => void, at = Date.UTC(2026, 6, 1, 20)) => () => {
   const was = seed;
+  const then = clock;
+  clock = at;
   try {
     fn();
   } finally {
     seed = was;
+    clock = then;
   }
 };
 
@@ -2886,6 +2892,8 @@ test("superlatives: the host's setup (packs, how many awards), then the first ba
   ok(v.total === 12 && v.packs.join() === "spicy", "12 awards, the spicy pack (unknown and repeated names dropped)");
   t.g("p0", "config", { packs: [] });
   ok(t.view<V<"superlatives">>("p1").packs.join() === "spicy", "at least one pack stays on");
+  t.g("p0", "config", { packs: ["year"] });
+  ok(t.view<V<"superlatives">>("p1").packs.join() === "spicy", "nobody looks back on the year in July");
   t.g("p0", "config", { total: 7 });
   ok(t.view<V<"superlatives">>("p1").total === 12, "an award count that isn't offered changes nothing");
   ok(nothing(t.g("p1", "start")), "only the host starts");
@@ -2898,6 +2906,29 @@ test("superlatives: the host's setup (packs, how many awards), then the first ba
   ok(spicy.includes(t.view<V<"superlatives">>("p1").title.zh), "and so does the next one");
   ok(nothing(t.g("p0", "config", { total: 5 })), "no setting up once started");
 }));
+
+test("superlatives: at the turn of the year a table starts with 年终盘点, and every other title is the year's", ownDice(() => {
+  const day = (s: string) => yearTurns(Date.parse(`${s}T20:00:00Z`));
+  ok(["2026-11-30", "2027-02-21", "2027-07-01"].every((s) => day(s) === ""), "out of season it isn't there");
+  ok(["2026-12-01", "2026-12-14", "2027-01-11", "2027-02-20"].every((s) => day(s) === "offered"), "from December to the Lunar New Year it can be picked");
+  ok(["2026-12-15", "2026-12-31", "2027-01-10"].every((s) => day(s) === "on"), "and from mid December to early January a table starts with it");
+  ok(yearTurns(Date.parse("2026-12-15T06:59:00Z")) === "offered" && yearTurns(Date.parse("2026-12-15T07:00:00Z")) === "on", "by the day in Vancouver");
+  const t = setup(3);
+  const see = () => t.view<V<"superlatives">>("p1");
+  t.act("p0", { a: "start", game: "superlatives" });
+  ok(see().packs.join() === "year,table,vancouver", "New Year's Eve: the year's in place of the everyday ones");
+  t.g("p0", "config", { family: true });
+  ok(see().packs.join() === "family,year,table", "with the family too");
+  t.g("p0", "config", { family: false });
+  t.g("p0", "start");
+  const year = new Set(deckFor(["year"]).map((i) => SUPER_TITLES[i].zh));
+  const met: boolean[] = [];
+  for (let i = 0; i < 8; i++) {
+    met.push(year.has(see().title.zh));
+    t.g("p0", "skip");
+  }
+  ok(year.size >= 30 && met.join() === "true,false,true,false,true,false,true,false", "the first title is the year's, then every other one");
+}, Date.UTC(2026, 11, 31, 20)));
 
 test("superlatives: the host's family mode: no 18+ pack, no titles about drinking", ownDice(() => {
   const t = setup(3);
