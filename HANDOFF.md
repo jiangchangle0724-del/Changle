@@ -64,7 +64,8 @@ installs on its own. Node 22, as in CI.
    build brings along the files of the last twelve versions, three days at most (`site/scripts/keep.ts`; what is
    there, and how it went: changle.ca/kept.json). A page whose file still doesn't come (older than that, or no signal) waits until
    it can be had and then opens it by itself (`site/src/lib/freshness.ts`), never while a game is going on for
-   something the game can do without. For that, what loads on demand stands in a guard: a page, or a part of one,
+   something the game can do without. An update takes 40 seconds or so to get around, and the old and the new
+   version answer in turns until then, so it may do that a few times, surer each time. For that, what loads on demand stands in a guard: a page, or a part of one,
    in `<ScreenGuard>`, a sheet in `<LateSheet>` (`site/src/components/ScreenGuard.tsx`).
 
 Access needed: push access to this GitHub repository. A Cloudflare login only to change settings
