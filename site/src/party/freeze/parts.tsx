@@ -257,4 +257,4 @@ export function StillMeter({ still }: { still: number }) {
 }
 
 /** The players on this phone (one-phone mode) as table seats, so they stand on the floor as figures, each in their own color (`i`: their place on the list). */
-export const seatOf = (p: { id: string; name: string }, i: number): SeatView => ({ id: p.id, name: p.name, on: true, ac: Math.max(0, i) });
+export const seatOf = (p: { id: string; name: string }, i: number): SeatView => ({ id: p.id, name: p.name, on: true, c: Math.max(0, i) });

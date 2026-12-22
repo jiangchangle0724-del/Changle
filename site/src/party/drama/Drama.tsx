@@ -225,7 +225,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
   const face: Face = (pid, size) => <NameFace name={nameOf(pid)} size={size} />;
   // each a puppet, in the colour the player's face has everywhere else (it goes by their name here)
-  const actors: Actor[] = v.cast.map((c) => ({ pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: { id: nameOf(c.pid), name: nameOf(c.pid), on: true, ac: players.findIndex((p) => p.id === c.pid) }, ...dressIn(c) }));
+  const actors: Actor[] = v.cast.map((c) => ({ pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: { id: nameOf(c.pid), name: nameOf(c.pid), on: true, c: Math.max(0, players.findIndex((p) => p.id === c.pid)) }, ...dressIn(c) }));
   const startled = useStartle(v.phase === "act" ? v.twist : null);
   const audience = ids.filter((pid) => !v.cast.some((c) => c.pid === pid));
   // the phone goes round the audience to vote; with nobody watching, round the actors
