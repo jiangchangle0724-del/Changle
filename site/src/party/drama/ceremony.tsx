@@ -254,7 +254,7 @@ export function posterOf(v: DramaView, awards: Award[], seatOf: (pid: string) =>
     board,
     boardHead: zh ? "总分" : "Points",
     scan: zh ? "扫码一起演" : "Scan to play",
-    url: `${window.location.origin}/g/${game.slug}`,
+    url: `${window.location.origin}/g/${game.slug}?from=poster`,
     site: window.location.host,
     art: { stage: art("stage"), curtain: art("curtain"), trophy: art("trophy"), culprit: art("mask-culprit"), innocent: art("mask-innocent") },
     gel: game.gel,

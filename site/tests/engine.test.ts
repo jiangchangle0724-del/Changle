@@ -32,11 +32,13 @@ import { GROUPS as DRAMA_GROUPS, PK_LINES as DRAMA_PK_LINES, PK_STYLES as DRAMA_
 import { HOT_SCENES as DRAMA_HOT } from "../src/data/dramaHot";
 import { castSize as dramaCastSize, MAX_CAST as DRAMA_MAX_CAST, sceneSizes as dramaSizes } from "../src/shared/engine/games/drama";
 import { cueAt as dramaCueAt, cuePlan as dramaCuePlan, FREE_MS as DRAMA_FREE_MS, STEPS as DRAMA_STEPS, TURN_MS as DRAMA_TURN_MS } from "../src/shared/dramaCue";
+import { openBook as openDramaBook } from "../src/party/drama/book";
 import { askedOf as dramaAskedOf, bitsMs as dramaBitsMs, bitsOf as dramaBitsOf, cueOf as dramaCueOf, liveCue as dramaLiveCue, nextTurn as dramaNextTurn } from "../src/party/drama/cues";
 import { FIRST_TIME_TIPS as DRAMA_TIPS, GENERIC_BEATS as DRAMA_GENERIC_BEATS, GUIDES as DRAMA_GUIDES, roleGuide as dramaRoleGuide } from "../src/data/dramaGuide";
 import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NAME as DRAMA_CSET_NAME } from "../src/data/dramaClassics";
 import { DRAWN_ART as DRAMA_DRAWN_ART } from "../src/data/dramaArt";
 import { INNOCENT as DRAMA_INNOCENT, SCRIPTS as DRAMA_SCRIPTS } from "../src/data/dramaScripts";
+import { SCRIPTED as DRAMA_SCRIPTED } from "../src/data/dramaScriptIds";
 import { READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
 import { CLASSIC_MOOD as DRAMA_CLASSIC_MOOD, MOODS as DRAMA_MOODS, READ_MOOD as DRAMA_READ_MOOD, SCENE_MOOD as DRAMA_SCENE_MOOD } from "../src/data/dramaMusic";
 import { actPiece as dramaActPiece, compose as dramaCompose, seedOf as dramaSeedOf, THEME as DRAMA_THEME } from "../src/party/drama/compose";
@@ -113,6 +115,9 @@ function test(name: string, fn: () => void) {
   }
   console.log(`${failures === before ? "ok  " : "FAIL"} ${name}`);
 }
+
+// (a phone opens 戏精大赏's book once it's in: here it's open from the start)
+await openDramaBook();
 
 test("room basics: join, errors, host transfer, kick", () => {
   const t = setup(3);
@@ -5338,6 +5343,7 @@ test("drama: 新手 scripts: one per role, four steps each, both languages, shor
   const cjk = /[一-鿿]/;
   const fine = (x: { zh: string; en: string }, most: number) => !!x.zh.trim() && !!x.en.trim() && cjk.test(x.zh) && !cjk.test(x.en) && [...x.zh].length <= most && x.en.length <= most * 3;
   const ids = Object.keys(DRAMA_SCRIPTS);
+  ok([...DRAMA_SCRIPTED].sort().join() === [...ids].sort().join(), "dramaScriptIds.ts lists the scenes with lines, no more and no fewer");
   ok(ids.length >= 10, `${ids.length} scenes have a 新手 script`);
   ok(DRAMA_INNOCENT.length === 2 && DRAMA_INNOCENT.every((x) => fine(x, 60)), "and two things for everyone innocent, in both languages");
   for (const id of ids) {

@@ -145,7 +145,8 @@ class Table:
         self.host.evaluate("() => 0")
         self.host.locator(".topbar .icon-btn").first.click()
         self.host.wait_for_timeout(400)
-        self.host.get_by_role("button", name=L("回大厅", "To the lobby")).click()
+        # (the sheet's: 戏精大赏 has one on the page as well)
+        self.host.get_by_role("button", name=L("回大厅", "To the lobby")).last.click()
         ok(until(lambda: not view(self.host), 5000), "back to the lobby")
         self.host.wait_for_timeout(500)
 
@@ -508,22 +509,29 @@ def no_culprit(t, label):
 def drama_vote(audience, cast_n):
     for k, g in enumerate(audience):
         clear_stamps([g], wait=False)
-        g.locator(".dm-suspect").nth(k % cast_n).click()
-        rows = g.locator(".dm-rates li")
+        g.locator("button.dm-suspect, button.dm-secret").nth(k % cast_n).click()
+        rows = g.locator(".dm-stars")
         for r in range(rows.count()):
             rows.nth(r).locator(".dm-star").nth((r + k + 2) % 5).click()
-        g.get_by_role("button", name=L("交卷", "Send my vote")).click()
+        drama_press(g)
+
+
+def drama_press(g):
+    """The big button at the bottom (it takes no tap for a moment after it comes up)."""
+    g.wait_for_timeout(750)
+    g.locator(".dm-dock .btn-primary:visible").last.click()
 
 
 def t_drama(t):
     host, players = t.host, t.players[:3]
     t.start("drama")
     ok(t.wait_phase("setup"), "drama: the poster is up")
-    host.get_by_role("button", name="3", exact=True).click()
-    ok(until(lambda: view(t.tv)["total"] == 3), "drama: three acts")
+    ok(view(t.tv)["total"] == 3 and t.tv.locator(".tvd-bill").count() == 1, "drama: three acts, and tonight's poster")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "dm-01-setup")
-    host.get_by_role("button", name=L("开演", "Curtain up")).click()
+    for g in [p for p in players if p is not host][:2]:
+        g.locator(".dm-who-me button").first.click()
+    drama_press(host)
     ok(t.wait_phase("brief"), "drama: a scene is dealt")
     v = view(host)
     cast = [c["pid"] for c in v["cast"]]
@@ -531,21 +539,21 @@ def t_drama(t):
     audience = [g for g in players if me(g) not in cast]
     secrets = cards_of(actors)
     ok(len(actors) == 2 and len(secrets) >= 2, f"drama: two actors with their cards ({len(secrets)} strings)")
+    until(lambda: t.tv.locator(".dm-casting").count() == 0, 9000)
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "dm-02-brief")
-    ok(t.tv.locator(".tvd-roster li").count() == 2 and t.tv.locator(".tvd-title").count() == 1, "drama: the playbill and who plays whom")
+    ok(t.tv.locator(".tvd-theatre .dm-plaque").count() == 2 and t.tv.locator(".tvd-title").count() == 1, "drama: the playbill and who plays whom")
     no_secrets(t, secrets, "drama brief")
     no_culprit(t, "drama brief")
     views_clean(t, "drama brief")
     actors[0].locator(".dm-card-back").click()
-    actors[0].wait_for_timeout(800)
-    actors[0].locator(".dm-cardwrap .btn-primary").click()
+    actors[0].wait_for_timeout(300)
+    drama_press(actors[0])
     ok(until(lambda: len(view(t.tv)["ready"]) == 1), "drama: one actor is ready")
-    t.tv.wait_for_timeout(600)
-    ok(t.tv.locator(".tvd-roster li.is-ready").count() == 1, "drama: their line on the playbill lights up")
+    ok(until(lambda: t.tv.locator(".tvd-ready li.is-ready, .tvd-roster li.is-ready").count() == 1, 3000), "drama: and the TV ticks them off")
     actors[1].locator(".dm-card-back").click()
-    actors[1].wait_for_timeout(800)
-    actors[1].locator(".dm-cardwrap .btn-primary").click()
+    actors[1].wait_for_timeout(300)
+    drama_press(actors[1])
     ok(t.wait_phase("act"), "drama: action")
     t.tv.wait_for_timeout(500)
     shot([t.tv], "dm-03-slate")
@@ -554,11 +562,8 @@ def t_drama(t):
     ok(t.tv.locator(".tvd-theatre.is-act .dm-actor").count() == 2, "drama: the curtain open, the cast on stage")
     no_secrets(t, secrets, "drama act")
     no_culprit(t, "drama act")
-    if os.environ.get("TWIST"):
-        ok(until(lambda: view(t.tv).get("twist"), 60000), "drama: the plot twist lands")
-        t.tv.wait_for_timeout(1200)
-        shot(t.screens, "dm-04b-twist")
-    actors[0].get_by_role("button", name=L("演完了，开始投票", "That's a wrap: vote")).click()
+    actors[0].wait_for_timeout(750)
+    actors[0].locator(".dm-stage-bill.is-cut").click()
     ok(t.wait_phase("vote"), "drama: the audience votes")
     t.tv.wait_for_timeout(1500)
     shot(t.screens, "dm-05-vote")
@@ -579,25 +584,20 @@ def t_drama(t):
         if ph == "end":
             break
         clear_stamps(players)
-        if ph == "reveal":
-            name = L("颁奖", "On to the awards") if view(host)["round"] >= view(host)["total"] else L("下一幕", "Next act")
-            try:
-                host.get_by_role("button", name=name).click(timeout=2000)
-            except Exception:
-                pass
-            until(lambda: view(host)["phase"] != "reveal", 3000)
-        elif ph == "brief":
-            try:
-                host.get_by_role("button", name=L("直接开演", "Start now")).click(timeout=2000)
-            except Exception:
-                pass
-            until(lambda: view(host)["phase"] != "brief", 3000)
-        elif ph == "act":
-            try:
-                host.get_by_role("button", name=L("演完了，开始投票", "That's a wrap: vote")).click(timeout=2000)
-            except Exception:
-                pass
-            until(lambda: view(host)["phase"] != "act", 3000)
+        try:
+            if ph == "reveal":
+                drama_press(host)
+            elif ph == "brief":
+                # (the host's way past the cards, whether they hold one or not)
+                host.wait_for_timeout(750)
+                host.get_by_role("button", name=L("直接开演", "Start without waiting")).click(timeout=2000)
+            elif ph == "act":
+                host.wait_for_timeout(750)
+                host.locator(".dm-stage-bill.is-cut").click(timeout=2000)
+        except Exception:
+            pass
+        if ph in ("reveal", "brief", "act"):
+            until(lambda: view(host)["phase"] != ph, 3000)
         elif ph == "vote":
             vv = view(host)
             aud = [g for g in players if me(g) not in [c["pid"] for c in vv["cast"]]]
@@ -609,8 +609,8 @@ def t_drama(t):
         else:
             time.sleep(0.3)
     ok(t.wait_phase("end"), "drama: three acts, the curtain call")
-    t.tv.wait_for_timeout(2800)
-    ok(t.tv.locator(".tvx-podium .tvx-place").count() == 3, "drama: the podium")
+    ok(until(lambda: t.tv.locator(".tvx-podium .tvx-place").count() == 3, 120000, 500), "drama: the awards, then the podium")
+    t.tv.wait_for_timeout(1500)
     shot(t.screens, "dm-08-finale")
     t.end()
 
