@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useAccount } from "../account/AccountContext";
+import { isOwner, useAccount } from "../account/AccountContext";
 import { API } from "../config";
 import type { SiteNotice } from "../lib/api";
 import { useStore } from "../store";
@@ -75,7 +75,7 @@ export function SiteGate({ children, signIn }: { children: ReactNode; signIn: Re
   const { me, status, openSignIn } = useAccount();
   const { lang } = useStore();
   const zh = lang === "zh";
-  const master = status === "in" && !!me?.master;
+  const master = status === "in" && isOwner(me);
   if (banned && !master)
     return <ClosedSign kind="banned" />;
   if (paused && !master)

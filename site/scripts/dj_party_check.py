@@ -479,11 +479,11 @@ with sync_playwright() as p:
     waiting = [r.get("yt") for r in line(tv)]
     go.click()
     ok(until(lambda: (view(tv).get("plan") or {}).get("n", 0) >= 5 and view(tv)["plan"]["by"] == me(cat), 6000), f"the room has it ({(view(tv).get('plan') or {}).get('n')} of 7, none heard tonight)")
+    ok(until(lambda: cat.locator(".djr-nudge").count() == 1 or cat.locator(".djr-asked").count() == 1, 2000), "Cat's phone says it's on")
     ok(until(lambda: tv.locator(".tvx-plan").count() == 1, 5000), "its records dealt out on the TV")
     ok(tv.locator(".tvx-plan em").inner_text() == words and tv.evaluate("(w) => (window.__said || []).some((x) => x.text === w)", words), "the DJ's line, shown and said")
     tv.wait_for_timeout(1300)
     shot(tv, "21-tv-plan")
-    ok(cat.locator(".djr-nudge").count() == 1 or cat.locator(".djr-asked").count() == 1, "Cat's phone says it's on")
     ok([r.get("yt") for r in line(tv) if not r.get("plan")] == [y for y in waiting if y in [r.get("yt") for r in line(tv)]], "the songs asked for stay first")
     tab(cat, 1)
     left = lambda: [s[0] for s in (view(tv).get("plan") or {}).get("songs", [])]

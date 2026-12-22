@@ -28,8 +28,8 @@ export interface FrontInput {
   cmd(c: PadCmd): void;
   reach(at: { x: number; y: number } | null): void;
   keyboard?(): void;
-  /** 说一句、放个屁（大厅里也能闹）。 */
-  chat?: { say(e: EmoteId): void; toot(): void };
+  /** 说一句、放个屁（大厅里也能闹）；color：自己的颜色，键上的脸就是这个色。 */
+  chat?: { say(e: EmoteId): void; toot(): void; color?(): string };
   /** 画面转回竖着的。 */
   turn?(): void;
   table?: { go(): void; ends: boolean };
@@ -91,7 +91,7 @@ export function mountFront(parent: HTMLElement, o: FrontInput): Front {
   const menu = () => (model as HomeModel).menu;
 
   const map = (): void => {
-    show({ what: 'map', sheet: openMap(menu, o.cmd, closed) });
+    show({ what: 'map', sheet: openMap(menu, o.cmd, closed, o.options.editor) });
   };
   const invite = (): void => {
     if (!model?.code) return;

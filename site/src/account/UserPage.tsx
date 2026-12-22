@@ -100,7 +100,7 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
             {u.member && <MemberMark lang={lang} />}
           </h1>
           <p className="me-tags">
-            <span className="tag">{u.city}</span>
+            {u.city && <span className="tag">{u.city}</span>}
             {gender && <span className="tag">{gender}</span>}
           </p>
         </div>
