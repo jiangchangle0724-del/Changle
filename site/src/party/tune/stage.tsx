@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { gsap, reduced } from "../../lib/anim";
 import { beatIndexAt, curveAt, type BeatMap } from "../../lib/beats";
-import "../../styles/party.css";
+import "./old-stage.css";
 import { Crew, type Mate } from "./crew";
 import { Choreo, resolveMood, seedOf, type Cue, type Role } from "./moves";
 import { Performer } from "./performer";
@@ -183,6 +183,22 @@ export function TuneStage({
         <g ref={notes} />
       </svg>
       {crew?.length ? <Crew mates={crew} /> : null}
+    </div>
+  );
+}
+
+/** The record between them, that spins while the music plays (only proto/stage-lab.tsx shows it now). */
+export function Vinyl({ spinning, label }: { spinning: boolean; label?: ReactNode }) {
+  return (
+    <div className={`vinyl ${spinning ? "is-spinning" : ""}`} aria-hidden="true">
+      <span className="vinyl-disc">
+        <span className="vinyl-label">{label}</span>
+      </span>
+      <span className="eq">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <i key={i} style={{ animationDelay: `${-i * 0.17}s` }} />
+        ))}
+      </span>
     </div>
   );
 }

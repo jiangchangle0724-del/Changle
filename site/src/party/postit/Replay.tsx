@@ -33,8 +33,8 @@ export function FilmSwitch({ film, zh }: { film: Filming; zh: boolean }) {
               : "No camera. Allow it in the browser's settings, then tap again"
             : film.state === "asking"
               ? zh
-                ? "等你允许摄像头和麦克风"
-                : "Waiting for you to allow the camera and microphone"
+                ? "正在打开摄像头和麦克风，问你就点允许"
+                : "Opening the camera and microphone. Allow them if asked"
               : zh
                 ? "玩完看回放，只存在这部手机里"
                 : "Watch it back. Stays on this phone"}

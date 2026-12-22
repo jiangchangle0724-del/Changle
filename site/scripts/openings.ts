@@ -125,7 +125,7 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
       head: head("TvApp"),
       script: tvScript,
       root: over(
-        `<div class="tv-fit">${room}<div class="tv-canvas has-room">
+        `<div class="tv-fit">${room}<div class="tv-canvas has-room is-loose">
         <div class="tv-lobby">
           <div class="tv-neon"><i class="tv-neon-wire"></i><i class="tv-neon-wire is-right"></i><h2></h2><p></p></div>
           <div class="tv-table">

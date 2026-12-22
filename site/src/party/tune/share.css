@@ -58,7 +58,7 @@
 }
 .shr-say span {
   display: inline-block;
-  white-space-collapse: preserve;
+  white-space: pre-wrap;
   text-wrap: balance;
 }
 /* (in WeChat it takes two lines, and one once the link is copied: nothing moves) */

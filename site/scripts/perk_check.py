@@ -38,7 +38,7 @@ def main():
     st, r = call("POST", "/wishes", wisher, {"text": f"手机投壶 {tag}", "name": "Wen"}, device=f"p-{tag}")
     wid = r.get("wish", {}).get("id")
     check(st == 200 and wid and r["wish"]["claimed"], f"signed in, a wish is on the account from the start ({st})")
-    check(draw(wisher, "gala") == (403, "locked"), "before: the limited outfits are locked")
+    check(draw(wisher, "gala") == (403, "members"), "before: a drawn face is a member's, the limited outfits too")
     st, _ = call("PUT", f"/wishes/{wid}", owner, {"status": "done", "made": "/g/hang-on"})
     check(st == 200, "the owner marks it live")
     _, me = call("GET", "/me", wisher)
@@ -46,7 +46,8 @@ def main():
     st, e = draw(wisher, "gala")
     check(st == 200, f"now they can draw in a limited outfit ({st} {e})")
     other = wc.account(f"other.{tag}@example.com", "Oz")
-    check(draw(other, "royal") == (403, "locked"), "for everyone else they stay locked")
+    call("POST", "/admin/members", owner, {"email": f"other.{tag}@example.com", "months": 1})
+    check(draw(other, "royal") == (403, "locked"), "for everyone else they stay locked, members too")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(args=wc.GL)

@@ -16,6 +16,7 @@ import { avatar } from './dom';
 import { mountHome, type Home, type HomeKind, type HomeModel } from './home';
 import { openInvite } from './invite';
 import { openMap } from './map';
+import { warmCards, withInviteCard } from './parts';
 import { openOptions, type OptionsInput } from './options';
 import { openBoard, openMachine, openTrophies } from './prizes';
 import type { Sheet } from './sheet';
@@ -104,7 +105,7 @@ export function mountFront(parent: HTMLElement, o: FrontInput): Front {
   };
   /** 邀请图（画图的东西用到才下）：这一关的背景、已经进来的人、这个房间的码。 */
   const postcard = (url: string): void => {
-    void import('./invite-card').then((c) => {
+    withInviteCard((c) => {
       if (!model) return;
       const m = model.menu;
       const me = o.wardrobe.name();
@@ -182,6 +183,8 @@ export function mountFront(parent: HTMLElement, o: FrontInput): Front {
   });
   if (o.chat) emotePicker(home.chat, { host: home.el, ...o.chat });
 
+  // 电视上没有这两张图
+  if (o.kind !== 'tv') warmCards();
   return {
     set(m) {
       const had = model?.menu.gacha?.got;

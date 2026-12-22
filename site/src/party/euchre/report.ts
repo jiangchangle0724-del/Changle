@@ -5,17 +5,26 @@
  * a download takes it.
  */
 import encodeQR from "qr";
+import type { Lang } from "../../i18n";
 import { art } from "../../lib/art";
+import { handOut } from "../../lib/handOut";
 import { isRed, rankOf, suitOf, team } from "../../shared/euchre";
 import type { ECard, EuchreView } from "../../shared/protocol";
 import { botPic, courtPic, suitPic, tablePic, type BotId } from "./art";
 import { SUIT_PATH } from "./Cards";
-import { bestOf } from "./Finale";
 import type { Look } from "./Seat";
 import { seen, PIC, TRICK, type Rel } from "./space";
 
 export type Player = { name: string; bot?: BotId; /** a person, as they sit at the table */ look?: Look };
 export type ReportInput = { lang: "zh" | "en"; v: EuchreView; players: Player[]; when?: Date };
+
+/** Whoever took the most tricks in the whole game; on a tie, the one who made more of the hands they named. */
+export function bestOf(v: EuchreView): number | null {
+  const t = v.tally;
+  if (!t || !t.taken.some((n) => n > 0)) return null;
+  const key = (s: number) => t.taken[s] * 100 + t.made[s] * 10 + t.alone[s];
+  return [0, 1, 2, 3].reduce((a, b) => (key(b) > key(a) ? b : a));
+}
 
 const W = 1080;
 const H = 1920;
@@ -310,25 +319,5 @@ export async function renderReport({ lang, v, players, when = new Date() }: Repo
   return blob;
 }
 
-/** Hand the picture on: the phone's share sheet where there is one (WeChat is in it), a download otherwise. True if it went. */
-export async function sharePicture(blob: Blob): Promise<boolean> {
-  const file = new File([blob], "changle-euchre.png", { type: "image/png" });
-  try {
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file] });
-      return true;
-    }
-  } catch (error) {
-    // (closing the sheet is not a share, and must not start a download)
-    if (error instanceof DOMException && error.name === "AbortError") return false;
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return true;
-}
+/** Hand the picture on (lib/handOut). True if it went. */
+export const sharePicture = (blob: Blob, lang: Lang): Promise<boolean> => handOut(new File([blob], "changle-euchre.png", { type: "image/png" }), { lang });

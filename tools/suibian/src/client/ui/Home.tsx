@@ -6,7 +6,7 @@
 import { KeyRound } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { CUISINES, NO_LIMITS, OCCASIONS, RANGES, areaOf, cleanAt, intentAt, isOccasion, vancouverMs, type Center, type CuisineId, type Intent, type OccasionId, type RangeId } from "../../engine";
+import { CUISINES, HAS, NO_LIMITS, OCCASIONS, RANGES, areaOf, cleanAt, intentAt, isOccasion, mergeLimits, planUntil, shares, vancouverMs, type CantId, type Center, type CuisineId, type HasId, type Intent, type Limits, type OccasionId, type RangeId } from "../../engine";
 import { askedTable, draft, keepLikes, opening } from "../draft";
 import { dishName, getLang, hoodShort, t, tx, type Key } from "../i18n";
 import { buzz, play, slide } from "../motion";
@@ -15,10 +15,11 @@ import { identity, prefs } from "../prefs";
 import { keepSession, signIn, siteSession } from "../session";
 import { loadMe, toast, update, useApp } from "../store";
 import { track, typedCode } from "../track";
-import { dayLabel, timeLabel } from "../when";
+import { dayLabel, timeLabel, whenLabel } from "../when";
 import { Btn, DemoBanner, Message, TopBar } from "./common";
+import { dietWords } from "./DietCard";
 import { Looking } from "./Finding";
-import { SayIt } from "./SayIt";
+import { SayIt, type Heard } from "./SayIt";
 import { Across } from "./Seats";
 import { SignIn } from "./SignIn";
 import { HomeTable, PLATES, type HomeTableHandle } from "./HomeTable";
@@ -34,7 +35,13 @@ interface Start {
   likes: CuisineId[];
   bans?: CuisineId[];
   words?: string;
-  halal?: boolean;
+  /** What a line said someone doesn't eat, or won't spend, for this meal. */
+  limits?: Limits;
+  /** Without the closed ones. */
+  open?: boolean;
+  /** It asked for something we can't pick by. */
+  has?: HasId[];
+  cant?: CantId;
 }
 
 /** What 约时间 sends along with its 「去随便挑餐厅」: the day, the time and what it's for (docs/briefs/when.md). */
@@ -116,11 +123,13 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     prefs.start = { center: s.center, range: s.range };
     draft.set({ at: s.at, occasion: s.occasion, likes: s.likes, said: said.current });
     const { cid, key } = identity();
-    const { halal, ...rest } = s;
-    const limits = { ...NO_LIMITS, ...me?.card, ...(halal ? { halal: true } : {}) };
+    const { limits: theirs, open, cant, ...rest } = s;
+    const card = { ...NO_LIMITS, ...me?.card };
+    // A line adds to what I don't eat; what it says about money is about this meal.
+    const limits = theirs ? { ...mergeLimits([card, theirs]), budget: theirs.budget || card.budget } : card;
     const body = JSON.stringify({ cid, key, go: true, name: prefs.name, lang: getLang(), limits, ...rest });
     const sit = (code: string) => {
-      opening.code = code;
+      Object.assign(opening, { code, openOnly: !!open, cant: cant ?? "" });
       go(`/r/${code}`, true);
     };
     const mine = askedTable.get();
@@ -147,7 +156,14 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
   };
 
   /** The line said: the capsules take it, its foods come to the table, and it goes on to the places. */
-  const say = (i: Intent): string[] => {
+  const say = (i: Intent): Heard => {
+    // Another day than the one they said is no answer, and now least of all.
+    if (i.far) return { words: [], no: t("sayTooFar", { until: dayLabel(planUntil(Date.now()) - 1) }) };
+    if (i.lost) return { words: [], no: t("sayLost", { what: i.lost }) };
+    // "别去 downtown" goes by where the capsule says, unless that is downtown: then it has to be asked.
+    const no = i.near ? undefined : areaOf(i.not);
+    const from = no && where.center();
+    if (no && from && shares(from, no)) return { words: [], no: t("sayNot", { what: hoodShort(no.en) }) };
     const words: string[] = [];
     if (i.day !== undefined) {
       const when = intentAt(i, Date.now());
@@ -155,13 +171,18 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     }
     if (i.hood) words.push(hoodShort(i.hood));
     else if (i.near) words.push(t("nearMe"));
+    if (i.not) words.push(t("dontGo", { what: hoodShort(i.not) }));
     if (i.range) words.push(tx(RANGES[i.range]));
     if (i.occasion) words.push(tx(OCCASIONS[i.occasion]));
     const foods = (i.likes ?? []).filter((c): c is CuisineId => c in CUISINES);
     if (i.words) words.push(i.words);
     else for (const c of foods.slice(0, 3)) words.push(dishName(c));
+    for (const id of i.has ?? []) words.push(tx(HAS[id]));
     for (const c of i.bans ?? []) words.push(t("dontEat", { what: dishName(c) }));
-    if (!words.length) return words;
+    if (i.limits) words.push(dietWords(i.limits));
+    if (i.open) words.push(t("openOnly"));
+    if (i.any) words.push(t("sayAny"));
+    if (!words.length) return { words };
 
     // What it doesn't say stays as the capsules have it, but the food: a line is about its own.
     const next = { at: i.day !== undefined ? intentAt(i, Date.now()) : said.current.at ? null : at, occasion: i.occasion ?? (said.current.occasion ? "casual" : occasion) };
@@ -179,16 +200,18 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
       // A line that names how far means it; one that names an area means all of it.
       const range = i.range ?? (i.hood || !here ? "area" : i.near && where.hood !== "gps" ? AROUND : where.range);
       where.setRange(range);
-      void see({ center: c, range, likes: foods, bans: i.bans, words: i.words, halal: i.halal, ...next });
+      void see({ center: c, range, likes: foods, bans: i.bans, words: i.words, has: i.has, limits: i.limits, open: i.open, cant: i.cant, ...next });
     });
     requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(".home .wish").forEach((el) => play(el, "lit")));
-    return words;
+    return { words };
   };
 
-  // The last table, within three days: rated on its own page.
+  // The last table: when it's planned, there to look at until the meal; then, for three days, rated on its own page.
   const kept = me?.user ? me.last : prefs.last;
-  const last = kept?.code && Date.now() - kept.at < 3 * 24 * 3600_000 ? kept : null;
-  const askRating = last && !(me?.user && me.last?.rated) && !prefs.rated(last.code, last.name) ? last : null;
+  const ate = kept ? Math.max(kept.at, kept.meal ?? 0) : 0;
+  const last = kept?.code && Date.now() - ate < 3 * 24 * 3600_000 ? kept : null;
+  const ahead = last?.meal && Date.now() < last.meal + 45 * 60_000 ? last : null;
+  const askRating = last && !ahead && !(me?.user && me.last?.rated) && !prefs.rated(last.code, last.name) ? last : null;
 
   if (looking) {
     // The table's own searching screen (Table.tsx draws the same), so nothing changes when it's there.
@@ -227,6 +250,12 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
       {err && <Message error>{err}</Message>}
       <SayIt ask={say} ai={!!me?.ai} busy={busy === "places"} />
 
+      {ahead && (
+        <a class="nudge press" href={`${BASE}/r/${ahead.code}`}>
+          <span>{t("nextMeal", { when: whenLabel(ahead.meal), name: ahead.name })}</span>
+          <b>{t("seeIt")} ›</b>
+        </a>
+      )}
       {askRating && (
         <a class="nudge press" href={`${BASE}/r/${askRating.code}/rate`}>
           <span>{t("lastMeal", { name: askRating.name })}</span>

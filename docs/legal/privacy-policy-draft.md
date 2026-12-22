@@ -41,7 +41,7 @@ We only collect personal information needed to run the features you choose to us
 - **Count Me In (`/tuan`):** For merchants: your changle.ca email, shop details, and shop application notes. For buyers (no sign-in required): your name, phone number, optional WeChat ID, delivery address, and order notes, which are shared directly with the merchant of that group buy.
 - **All Square (`/split`):** Shared expense ledgers, participant names, expense details, and optional receipt photos/PDFs. It works without an account. A phone nobody is signed in on that holds a ledger gets an `HttpOnly` cookie, `split_phone` (a random ID, sent only to `/split/api`, valid for 400 days from its last use), and we keep that phone's list of ledgers under it, so they can be brought back if the browser clears its storage.
 - **MoneyLens (`money.changle.ca`):** Currently restricted to the site owner during private development. When opened to eligible users, it will be governed by a separate MoneyLens Privacy Supplement.
-- **In-Site Tools (Currency, World Clock, Unit Price, Pack Compare):** Preferences and inputs are stored locally in your browser's `localStorage` only.
+- **In-Site Tools (Currency, World Clock, Unit Price, Pack Compare):** Preferences and inputs are stored locally in your browser's `localStorage` only, except the price book (Better Buy): the things you write down, their prices, dates and shops are also kept on your account while you are signed in, so your other phones have them. Only you can see them, and they are deleted when you take them out or delete your account.
 
 ### 2.5 Memberships & Payments
 - If you purchase a membership, we store your account ID, membership tier, and Stripe customer/subscription identifiers. Payment card and bank details are collected and processed directly by **Stripe**, never by changle.ca servers.
@@ -63,7 +63,7 @@ We use the following processors and external services (see [`vendors.md`](./vend
   - *Google OAuth & Google Places API:* Sign-in and restaurant search/photos in `/eat`.
   - *YouTube:* Song search/metadata and embedded video playback in DJ Booth and `/party`.
 - **Anthropic, PBC (Claude API):** Reading a photo of price tags in `/tools/price` when you take one (the photo is made smaller on your phone, sent without its location or camera details, and not kept by us), and optional AI writing in some games.
-- **Other public/metadata APIs:** Deezer (song tempo lookup), Apple iTunes Lookup (called directly from your browser in `/trip`), Open-Meteo and Environment and Climate Change Canada (weather), Ticketmaster and Eventbrite (public event feeds), Coinbase / open.er-api.com / Frankfurter (currency exchange rates), and the Bank of Canada (past exchange rates, called directly from your browser when a rate's history is shown).
+- **Other public/metadata APIs:** Deezer (song tempo lookup), Apple iTunes Lookup (called directly from your browser in `/trip`), Open-Meteo, MET Norway and Environment and Climate Change Canada (weather; our server asks for a city's forecast, and nothing about you is sent), Ticketmaster and Eventbrite (public event feeds), Coinbase / open.er-api.com / Frankfurter (currency exchange rates), and the Bank of Canada (past exchange rates, called directly from your browser when a rate's history is shown).
 
 - **Google Fonts:** One game (`/hang-on`) loads a font stylesheet from `fonts.googleapis.com`, so your browser contacts Google (your IP address and standard request data).
 - **Cloudflare Web Analytics:** changle.ca uses Cloudflare Web Analytics (kept on by the operator, 29 November 2026). Cloudflare adds a small script from `static.cloudflareinsights.com` to the site's pages. It counts page views and visits, the site a visitor came from, the browser, operating system and kind of device, the country, and how fast pages load. Cloudflare says it uses no cookies or local storage for this, and does not track people by IP address or browser fingerprint. It is not used on MoneyLens (`money.changle.ca`).
@@ -147,7 +147,7 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 - **跟一单 (`/tuan`)：** 商家：您的 changle.ca 邮箱、店铺信息及开店申请备注。买家（无需登录）：您的姓名、手机号、可选微信号、配送地址及订单备注，这些信息会直接提供给该团购的商家。
 - **两清 (`/split`)：** 共享账本、成员名字、消费记录及可选上传的小票照片/PDF。不登录也能使用：没有登录的手机持有账本时，会得到一个 `HttpOnly` Cookie `split_phone`（随机编号，只发送给 `/split/api`，自最后一次使用起有效期 400 天），我们用它保存这部手机的账本清单，以便浏览器清空存储后找回账本。
 - **心里有数 / MoneyLens (`money.changle.ca`)：** 目前在内测阶段仅对站长本人开放。正式向符合条件的用户开放时，将适用单独的《MoneyLens 隐私补充说明》。
-- **站内小工具（汇率、世界时间、单价换算、装数对比）：** 您的偏好与输入仅保存在本地浏览器的 `localStorage` 中。
+- **站内小工具（汇率、世界时间、单价换算、装数对比）：** 您的偏好与输入仅保存在本地浏览器的 `localStorage` 中。唯一的例外是「哪个更划算」的记价本：登录后，您记下的东西、价格、日期和店名也会存进您的账号，方便换手机时继续使用。只有您自己看得到；您拿掉它们或删除账号时即被删除。
 
 ### 2.5 会员与付款
 - 如您购买会员，我们会保存您的账号 ID、会员等级以及 Stripe 客户/订阅编号。银行卡或付款账户信息由 **Stripe** 直接收集和处理，changle.ca 服务器不接触卡号。
@@ -169,7 +169,7 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
   - *Google OAuth 与 Google Places API：* `/eat` 的登录与餐厅搜索/图片加载。
   - *YouTube：* 打碟与 `/party` 的歌曲搜索/信息查询及播放器视频加载。
 - **Anthropic, PBC（Claude API）：** 在 `/tools/price` 中，您主动拍照时读取照片里的价签（照片先在您的手机上缩小，发送时不带拍摄地点和相机信息，我们不保存），以及部分游戏中可选的 AI 写作。
-- **其他公开/元数据 API：** Deezer（查询歌曲节奏 BPM）、Apple iTunes Lookup（在 `/trip` 中由玩家浏览器直接请求试听片段）、Open-Meteo 与加拿大环境部（天气预报）、Ticketmaster 与 Eventbrite（公开活动列表），Coinbase / open.er-api.com / Frankfurter（汇率），以及加拿大央行（显示汇率走势时由你的浏览器直接请求历史汇率）。
+- **其他公开/元数据 API：** Deezer（查询歌曲节奏 BPM）、Apple iTunes Lookup（在 `/trip` 中由玩家浏览器直接请求试听片段）、Open-Meteo、挪威气象局 MET Norway 与加拿大环境部（天气预报：由我们的服务器按城市查询，不发送任何关于您的信息）、Ticketmaster 与 Eventbrite（公开活动列表），Coinbase / open.er-api.com / Frankfurter（汇率），以及加拿大央行（显示汇率走势时由你的浏览器直接请求历史汇率）。
 
 - **Google Fonts：** 一个游戏（`/hang-on`）会从 `fonts.googleapis.com` 加载字体样式表，因此您的浏览器会联系 Google（含 IP 地址和常规请求信息）。
 - **Cloudflare Web Analytics：** changle.ca 使用 Cloudflare Web Analytics（站长 2026 年 11 月 29 日决定保留）。Cloudflare 会在网站页面上加入一段来自 `static.cloudflareinsights.com` 的小脚本，统计浏览量和访问次数、从哪个网站过来、浏览器、操作系统和设备类型、国家，以及页面加载速度。按 Cloudflare 的说法，它不为此使用 cookie 或本地存储，也不通过 IP 地址或浏览器指纹追踪个人。MoneyLens（`money.changle.ca`）不使用它。

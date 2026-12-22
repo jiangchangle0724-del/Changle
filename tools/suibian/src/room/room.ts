@@ -67,6 +67,8 @@ export interface RoomState {
   occasion?: E.OccasionId;
   /** The food in the line that opened the table, in its own words: searched for as typed. */
   words?: string;
+  /** What the line asked of the place beyond its food (好停车: has.ts). */
+  has?: E.HasId[];
   /** Opened by a line and taken straight to the places (Steve, 2026-12-21): round 1 was the line. */
   direct?: boolean;
   /** The host's language: restaurant names and reviews come in it where Google has them. */
@@ -119,6 +121,7 @@ export interface Ask {
   likes: E.CuisineId[];
   bans: E.CuisineId[];
   words?: string;
+  has?: E.HasId[];
   limits: unknown;
   lang: Lang;
   name?: string;
@@ -170,8 +173,13 @@ export class Room {
     );
   }
 
+  /** Untouched for TIMING.roomTtl, and that long after the meal it was planned for: the link has to work on the day, and to say how it was. */
   expired(): boolean {
-    return this.env.now() - this.st.lastActive > TIMING.roomTtl;
+    return this.env.now() > this.lasts();
+  }
+
+  private lasts(): number {
+    return Math.max(this.st.lastActive, this.st.at ?? 0) + TIMING.roomTtl;
   }
 
   /**
@@ -195,7 +203,7 @@ export class Room {
     m.limits = E.cleanLimits(o.limits);
     this.remember();
     this.toLobby();
-    Object.assign(st, { center: o.center, range: E.usualRange(o.range, o.center), at: E.cleanAt(o.at, this.env.now()), occasion: E.isOccasion(o.occasion) ? o.occasion : "casual", lang: o.lang, words: o.words, direct: true });
+    Object.assign(st, { center: o.center, range: E.usualRange(o.range, o.center), at: E.cleanAt(o.at, this.env.now()), occasion: E.isOccasion(o.occasion) ? o.occasion : "casual", lang: o.lang, words: o.words, has: o.has, direct: true });
     for (const c of o.bans) m.mood[c] = "ban";
     for (const c of o.likes) m.mood[c] = "like";
     // The same question again (back home, and ↑ once more): the places are already here.
@@ -414,7 +422,11 @@ export class Room {
         else if (ph === "duel") this.backFromDuel();
         // The result, back to round 2's cards: the same places, everyone votes again. Not once
         // someone has rated the meal (the ratings belong to this winner).
-        else if (ph === "result" && !Object.keys(this.st.ratings).length) this.backToCards();
+        // With only the winner left of them (rest(), or a search that found one), it's the lobby, to look again.
+        else if (ph === "result" && !Object.keys(this.st.ratings).length) {
+          if (this.st.places.length > 1) this.backToCards();
+          else this.toLobby({ keepMoods: true });
+        }
         else return;
         break;
       case "mood": {
@@ -603,6 +615,7 @@ export class Room {
     if (!o.keepMoods) {
       this.st.mealAt = this.env.now();
       delete this.st.words;
+      delete this.st.has;
       delete this.st.direct;
     }
     this.bump();
@@ -655,7 +668,7 @@ export class Room {
   /** Every place in range and budget, best first: what the table wants, then the rest. */
   private ranked(): string[] {
     const now = this.env.now();
-    return E.rank({ ...this.wishes(), places: this.eligible(), limits: this.table(), center: this.st.center, range: this.st.range, now, at: this.when(now), occasion: this.st.occasion });
+    return E.rank({ ...this.wishes(), places: this.eligible(), limits: this.table(), center: this.st.center, range: this.st.range, now, at: this.when(now), occasion: this.st.occasion, has: this.st.has });
   }
 
   /** Round 2: the list. Round 1's "no" and everyone's diet move places down. */
@@ -899,6 +912,7 @@ export class Room {
   }
 
   tick() {
+    if (this.env.now() - this.st.lastActive > TIMING.roomTtl && !this.expired()) this.rest();
     // A phone gone for longer than the grace: now it counts as away (the host's buttons pass on, a
     // round no longer waits for it), and everyone's screen is told.
     for (const m of Object.values(this.st.members)) {
@@ -919,8 +933,33 @@ export class Room {
     }
   }
 
+  /**
+   * Planned for a day still to come, and nobody has touched it for three days: the table stays, but what
+   * Google said about the places goes, as it would have, all but the one they chose. Without one they're
+   * back in the lobby with their picks, and can search afresh.
+   */
+  private rest() {
+    if (this.rested()) return;
+    if (this.st.result) {
+      const { winner } = this.st.result;
+      this.st.places = this.st.places.filter((p) => p.id === winner);
+      this.st.cards = [winner];
+      this.st.featured = [];
+      this.bump();
+    } else {
+      this.toLobby({ keepMoods: true });
+      this.st.direct = false;
+    }
+    // Days later it's another evening: it may look again.
+    this.st.searches = 0;
+  }
+
+  private rested(): boolean {
+    return this.st.result ? this.st.places.length <= 1 : this.st.phase === "lobby";
+  }
+
   nextWake(): number | null {
-    const expiry = this.st.lastActive + TIMING.roomTtl + 1000;
+    const expiry = (this.rested() ? this.lasts() : this.st.lastActive + TIMING.roomTtl) + 1000;
     const graceEnds = Object.values(this.st.members)
       .filter((m) => !m.online && m.leftAt !== undefined)
       .map((m) => m.leftAt! + TIMING.awayGrace);
@@ -962,7 +1001,7 @@ export class Room {
     const rev = `${st.cardsVersion ?? 0}.${fingerprint(JSON.stringify(table))}.${Math.floor(now / CARDS_REFRESH)}.${at === now ? "now" : at}.${alone ? 1 : 2}`;
     if (this.cache?.rev === rev) return this.cache;
     const wishes = this.wishes();
-    const ctx = { center: st.center, range: st.range, limits: table, now, at, occasion: st.occasion, alone };
+    const ctx = { center: st.center, range: st.range, limits: table, now, at, occasion: st.occasion, has: st.has, alone };
     const cards = this.liveCards().map((cid, i) => {
       const p = st.places.find((x) => x.id === cid)!;
       return cardView(p, i + 1, ctx, E.moodFor(p, wishes));
@@ -974,9 +1013,9 @@ export class Room {
   /** The winner's card, kept even if someone who joined afterwards can't eat there, flagged then. */
   private winnerCard(won: E.Place, table: E.Limits, now: number): NonNullable<RoomView["winner"]> {
     const st = this.st;
-    const card = cardView(won, st.cards.indexOf(won.id) + 1, { center: st.center, range: st.range, limits: table, now, at: this.when(now), occasion: st.occasion, alone: this.alone() }, E.moodFor(won, this.wishes()));
+    const card = cardView(won, st.cards.indexOf(won.id) + 1, { center: st.center, range: st.range, limits: table, now, at: this.when(now), occasion: st.occasion, has: st.has, alone: this.alone() }, E.moodFor(won, this.wishes()));
     const v = E.check(won, table);
-    const severe = v.concerns.some((c) => c.k === "allergy" && c.level === "severe");
+    const severe = E.severeIn(v.concerns);
     return { ...card, unsafe: !v.ok ? "budget" : severe ? "severe" : false };
   }
 
@@ -1027,6 +1066,7 @@ export class Room {
       range: st.range,
       area: st.center.label ?? null,
       words: st.words ?? null,
+      has: st.has ?? [],
       direct: !!st.direct,
       better: st.phase === "cards" ? this.betterTime(now) : null,
       searchesLeft: Math.max(0, MAX_SEARCHES - (st.searches ?? 0)),

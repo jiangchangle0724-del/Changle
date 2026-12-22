@@ -78,7 +78,7 @@ export function openInvite(o: { code: string; origin: string; seats: () => strin
           h('p', { class: 'inv-code' }, h('span', { text: tr('房间码', 'Room code') }), h('span', { class: 'code-tiles', id: 'inviteCode' }, ...[...o.code].map((c) => h('i', { text: c })))),
           ...(wechat ? [pic, link] : [link, pic]),
           note,
-          o.tv ? null : h('p', { class: 'inv-tv' }, icon('tv'), h('span', { text: tr('想放在电视上玩？电视或电脑打开 changle.ca/hang-on，手机就是手柄。', 'Want it on the TV? Open changle.ca/hang-on on the TV or a computer, and phones become the controllers.') })),
+          o.tv ? null : h('p', { class: 'inv-tv' }, icon('tv'), h('span', {}, tr('想放在电视上玩？电视或电脑打开 ', 'Want it on the TV? Open '), h('span', { class: 'nb', text: 'changle.ca/hang-on' }), tr('，手机就是手柄。', ' on the TV or a computer, and phones become the controllers.'))),
           h(
             'button',
             {

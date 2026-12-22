@@ -36,6 +36,8 @@ jobs:
         working-directory: site
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2 # tests/tokens.test.ts asks what a change brings, so it looks at main before it too
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -78,11 +80,14 @@ jobs:
       - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/tv-room.test.ts
       - run: npx tsx tests/tokens.test.ts
+      - run: npx tsx tests/nights.test.ts
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
       - run: npx tsx tests/routes.test.ts
       - run: npx tsx tests/keep.test.ts
+      - run: npx tsx tests/handout.test.ts
       - run: npx tsx tests/cny-dates.test.ts
+      - run: npx tsx tests/toy.test.ts
       - run: npx tsx tests/collections.test.ts
       - run: npx tsx tests/duration.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-prompts.test.ts
@@ -93,8 +98,10 @@ jobs:
       - run: npx tsx tests/crowd.test.ts
       - run: npx tsx tests/tools.test.ts
       - run: npx tsx tests/clock.test.ts
+      - run: npx tsx tests/sky.test.ts
       - run: npx tsx tests/money.test.ts
       - run: npx tsx tests/price.test.ts
+      - run: npx tsx tests/price-book.test.ts
       - run: npx tsx tests/launch.test.ts
       - run: npx tsx tests/scan.test.ts
       - run: npx tsx tests/split-glance.test.ts

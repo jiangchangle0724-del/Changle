@@ -171,7 +171,7 @@ function Shell() {
   else screen = <Screen route={route} />;
 
   // the four places of the front door have the bar at the bottom; anywhere else has its own way back
-  const place: Place | null = route.kind === "home" ? route.tab : short ? "party" : route.kind === "me" ? "me" : null;
+  const place: Place | null = route.kind === "home" ? route.tab : short ? "party" : route.kind === "me" && !route.tab ? "me" : null;
   const key =
     route.kind === "home" || short
       ? "home"

@@ -16,6 +16,9 @@
   line-height: var(--leading);
   overflow: hidden;
 }
+.ui-sheet:focus-visible {
+  outline: none;
+}
 .ui-sheet[open] {
   display: flex;
   flex-direction: column;

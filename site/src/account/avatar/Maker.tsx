@@ -25,6 +25,7 @@ import {
   type Choice,
   type Choices,
 } from "../../shared/draw";
+import { useBackGuard } from "../../router";
 import { useStore } from "../../store";
 import { useAccount } from "../AccountContext";
 import { b64ToBlob, blobToB64, finishFigure, photoForDrawing } from "./pics";
@@ -52,7 +53,8 @@ const same = (a: Choices, b: Choices) => JSON.stringify(a) === JSON.stringify(b)
 function sorry(e: unknown, zh: boolean): string {
   const code = e instanceof ApiError ? e.code : "network";
   const say: Record<string, [string, string]> = {
-    month: ["这个月的 AI 头像做过了，下个月 1 号再来。", "That's this month's AI avatar. Come back on the 1st."],
+    members: ["AI 画头像是会员的，在「我的」里能开会员。", "AI avatars are for members. You can join from your page."],
+    month: ["这个月画满了，下个月 1 号再来。", "That's this month's drawings. Come back on the 1st."],
     limit: ["这个网络今天画得太多了，明天再来。", "Lots of drawing from this network today. Try tomorrow."],
     closed: ["今天大家画得太多了，明天再来。", "Everyone's drawn a lot today. Come back tomorrow."],
     paused: ["网站暂停中，过一会儿再来。", "The site is paused. Come back in a while."],
@@ -99,7 +101,7 @@ export function AvatarMaker({
 }) {
   const [mounted, setMounted] = useState(open);
   const [round, setRound] = useState(0);
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDialogElement>(null);
   const closing = useRef(false);
 
   useEffect(() => {
@@ -120,6 +122,8 @@ export function AvatarMaker({
 
   useLayoutEffect(() => {
     if (!mounted || !open || !root.current) return;
+    // (a dialog of its own: the sheet it's opened from is one too, and would lie over anything less)
+    if (!root.current.open) root.current.showModal();
     root.current.focus({ preventScroll: true });
     if (reduced()) return;
     gsap.fromTo(root.current, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.55, ease: "expo.out" });
@@ -128,9 +132,9 @@ export function AvatarMaker({
   if (!mounted) return null;
   const start: Choices = { ...DEFAULT_CHOICES, style, backdrop, ...(choices ?? {}) };
   return createPortal(
-    <div ref={root} className="mk" role="dialog" aria-modal="true" aria-labelledby="mk-title" tabIndex={-1} style={{ ["--gel" as string]: ROSE }}>
+    <dialog ref={root} className="mk" aria-labelledby="mk-title" tabIndex={-1} style={{ ["--gel" as string]: ROSE }} onCancel={(e) => e.preventDefault()}>
       <Body key={round} ticket={ticket} figureUrl={figureUrl ?? null} start={start} onDone={onDone} onClose={onClose} />
-    </div>,
+    </dialog>,
     document.body,
   );
 }
@@ -147,9 +151,8 @@ function Body({ ticket, figureUrl, start, onDone, onClose }: { ticket?: string; 
   const [sel, setSel] = useState(-1);
   const [busy, setBusy] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  // drawings left this month: undefined until asked, null for no limit (the owner)
+  // drawings left this month: undefined until asked, null for no limit (the owner, admins)
   const [left, setLeft] = useState<number | null | undefined>(undefined);
-  const [per, setPer] = useState(6);
   const [mode, setMode] = useState<"photo" | "edit" | "saved">("photo");
   const [tab, setTab] = useState<Tab>("style");
   const [leaving, setLeaving] = useState(false);
@@ -178,17 +181,10 @@ function Body({ ticket, figureUrl, start, onDone, onClose }: { ticket?: string; 
     return u;
   };
 
-  // how many drawings this month's go has left, before anyone takes a photo
+  // how many drawings are left this month, before anyone takes a photo
   useEffect(() => {
     let gone = false;
-    void api<{ left: number | null; per: number }>("/avatar/allowance", { body: { ticket } }).then(
-      (r) => {
-        if (gone) return;
-        setLeft(r.left);
-        setPer(r.per);
-      },
-      () => {},
-    );
+    void api<{ left: number | null }>("/avatar/allowance", { body: { ticket } }).then((r) => !gone && setLeft(r.left), () => {});
     return () => {
       gone = true;
     };
@@ -202,11 +198,21 @@ function Body({ ticket, figureUrl, start, onDone, onClose }: { ticket?: string; 
   const dirty = drawings.length > 0;
 
   const requestClose = useCallback(() => (dirty ? setLeaving(true) : onClose()), [dirty, onClose]);
+  // the phone's back button is the X (and stays so if they'd rather keep going)
+  const [backing, setBacking] = useState(true);
+  useBackGuard(backing, () => {
+    setBacking(false);
+    requestClose();
+  });
+  const stay = () => {
+    setLeaving(false);
+    setBacking(true);
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
-      if (leaving) setLeaving(false);
+      if (leaving) stay();
       else requestClose();
     };
     window.addEventListener("keydown", onKey, true);
@@ -315,7 +321,7 @@ function Body({ ticket, figureUrl, start, onDone, onClose }: { ticket?: string; 
       {zh ? "照片会发给 Google 的 AI 照着画，画完不保存。只用你自己的照片。" : "Your photo goes to Google's AI to draw from, and isn't kept. Use a photo of yourself."}
     </p>
   );
-  const leave = leaving && <Leave zh={zh} onStay={() => setLeaving(false)} onLeave={onClose} />;
+  const leave = leaving && <Leave zh={zh} onStay={stay} onLeave={onClose} />;
   const top = (title: boolean) => (
     <header className="mk-top">
       <button className="icon-btn" onClick={requestClose} aria-label={zh ? "关闭" : "Close"}>
@@ -354,7 +360,7 @@ function Body({ ticket, figureUrl, start, onDone, onClose }: { ticket?: string; 
                 ? "拍一张正脸照，AI 照着你的样子画一个 Q 版全身形象。风格、发型、穿搭、配饰都能挑。"
                 : "Take a photo and an AI draws you as a chibi anime figure. Pick the style, hair, clothes and extras."}
             </p>
-            {left !== null && left !== undefined && <MonthNote left={left} per={per} zh={zh} />}
+            <MonthNote left={left} zh={zh} />
           </div>
           <div className="mk-start-acts">
             <button className="btn btn-primary btn-lg btn-block" disabled={spent} onClick={() => camera.current?.click()}>
@@ -445,7 +451,7 @@ function Body({ ticket, figureUrl, start, onDone, onClose }: { ticket?: string; 
               {busy !== null ? (zh ? "正在画" : "Drawing") : shown ? (zh ? "按新选择改一张" : "Change it") : drawings.length ? (zh ? "按新选择画一张" : "Draw with these") : zh ? "AI 画一张" : "Draw me"}
             </button>
           )}
-          {left !== null && left !== undefined && <MonthNote left={left} per={per} zh={zh} />}
+          <MonthNote left={left} zh={zh} />
         </div>
       </div>
       {leave}
@@ -453,14 +459,11 @@ function Body({ ticket, figureUrl, start, onDone, onClose }: { ticket?: string; 
   );
 }
 
-/** This month's go: how many drawings are left, or that it's used up. */
-function MonthNote({ left, per, zh }: { left: number; per: number; zh: boolean }) {
-  if (left <= 0) return <p className="mk-left">{zh ? "这个月的 AI 头像做过了，下个月 1 号再来。" : "You've made this month's AI avatar. Come back on the 1st."}</p>;
-  return (
-    <p className="mk-left tabular">
-      {zh ? `每月一次：这个月还能画 ${left} 张（共 ${per} 张），选好一张就算用完` : `Once a month: ${left} of ${per} drawings left, and choosing one uses it up`}
-    </p>
-  );
+/** How many drawings are left this month, once that's worth knowing (few, or none). */
+function MonthNote({ left, zh }: { left: number | null | undefined; zh: boolean }) {
+  if (left === null || left === undefined || left > 5) return null;
+  if (left <= 0) return <p className="mk-left">{zh ? "这个月画满了，下个月 1 号再来。" : "That's this month's drawings. Come back on the 1st."}</p>;
+  return <p className="mk-left tabular">{zh ? `这个月还能画 ${left} 张` : `${left} drawing${left === 1 ? "" : "s"} left this month`}</p>;
 }
 
 /** While the AI draws: light passes over the picture, and the seconds count up honestly. */

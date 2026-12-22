@@ -185,20 +185,20 @@
   margin-left: calc(var(--u) * -75);
   pointer-events: none;
 }
-/* light that rises out of the jar */
+/* light that rises out of the jar, behind the stars and the glass (it is gone before it reaches the words) */
 .jar-motes {
   position: absolute;
-  z-index: 2;
+  z-index: 1;
   left: 50%;
-  top: calc(var(--u) * 60);
+  top: calc(var(--u) * 116);
   pointer-events: none;
 }
 .jar-motes i {
+  --mote: var(--gel-lemon);
   position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: var(--r-pill);
-  background: var(--gel-lemon);
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(closest-side, var(--mote) 26%, color-mix(in srgb, var(--mote) 34%, transparent) 38%, transparent);
   opacity: 0;
 }
 .jar-motes i:nth-child(1) {
@@ -206,18 +206,18 @@
 }
 .jar-motes i:nth-child(2) {
   left: calc(var(--u) * 26);
-  background: var(--gel-rose);
+  --mote: var(--gel-rose);
 }
 .jar-motes i:nth-child(3) {
   left: calc(var(--u) * -8);
-  background: var(--gel-aqua);
+  --mote: var(--gel-aqua);
 }
 .jar-motes i:nth-child(4) {
   left: calc(var(--u) * 52);
 }
 .jar-motes i:nth-child(5) {
-  left: calc(var(--u) * -66);
-  background: var(--gel-violet);
+  left: calc(var(--u) * -56);
+  --mote: var(--gel-violet);
 }
 
 /* ---------- the paper a star was folded from ---------- */
@@ -533,11 +533,12 @@
   font-weight: 700;
   line-height: 1.35;
 }
+/* (three lines: an idea you can't read to its end is hard to want, and in English two cut most of them short) */
 .wish-row-text > span {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   word-break: keep-all;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -775,6 +776,7 @@
 }
 .write-near .wish-row {
   min-height: 60px;
+  padding-block: var(--space-2);
   padding-left: var(--space-2);
 }
 .write-near .wish-row-text {
@@ -799,12 +801,13 @@
   margin-top: var(--space-3);
 }
 /* the way out stays in sight however much is written; what passes under it fades (6px: the foot of the sheet's own box) */
+/* (down to the sheet's own edge: what scrolls under the button doesn't come out again below it) */
 .write-send {
   position: sticky;
   z-index: 1;
-  bottom: -6px;
-  margin: calc(-1 * var(--space-3)) 0 -6px;
-  padding: var(--space-4) 0 6px;
+  bottom: calc(-1 * var(--space-6));
+  margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-6));
+  padding: var(--space-4) 0 var(--space-6);
   background: linear-gradient(transparent, var(--color-sheet) var(--space-4));
   --gel: var(--paper);
   --glow: none;
@@ -1131,11 +1134,11 @@
     opacity: 0.9;
   }
   70% {
-    opacity: 0.5;
+    opacity: 0.6;
   }
   100% {
     opacity: 0;
-    transform: translate(18px, -190px) scale(0.4);
+    transform: translate(calc(var(--u) * 12), calc(var(--u) * -112)) scale(0.4);
   }
 }
 @keyframes want-in {

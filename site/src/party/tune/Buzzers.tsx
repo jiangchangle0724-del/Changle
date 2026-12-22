@@ -52,7 +52,7 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
   const over = n % cols;
   return (
     <div
-      className={`bz ${live ? "is-live" : ""} n${n}`}
+      className={`bz ${live ? "is-live" : ""} ${n > 8 ? "is-crowd" : ""} n${n}`}
       style={{ ["--cols" as string]: cols, ["--rows" as string]: Math.ceil(n / cols), ["--beat" as string]: `${beat?.len ?? 0.6}s`, ["--since" as string]: `${-(beat?.since ?? 0)}s` } as CSSProperties}
       role="group"
       aria-label={zh ? "抢答：点自己的团子" : "Buzz in: tap your own"}

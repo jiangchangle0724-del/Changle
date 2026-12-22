@@ -13,6 +13,7 @@ import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
 import { decodePiece, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
+import { skyRoute } from "./sky";
 import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
 
 export { Hub };
@@ -210,6 +211,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     if (/^\/auth\/(code|verify|signup|google)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
   }
   if (path === "/fx" && req.method === "GET") return fx(req, ctx);
+  // the weather outside the world clock's windows
+  if (path === "/sky" && req.method === "GET") {
+    const { res, cache } = await skyRoute(url, ctx);
+    return cors(res, req, cache);
+  }
   // the time, so every phone and TV plays the background music on the same beat (lib/station.ts)
   if (path === "/time" && req.method === "GET") return cors(json({ now: Date.now() }), req);
   // 打碟's songs from YouTube: a link's title, a search (the owner's key)
@@ -379,7 +385,7 @@ async function drawAvatar(req: Request, env: Env, hub: DurableObjectStub<Hub>, t
   const choices = cleanChoices(b.choices);
   const gate = await hub.drawGate({ token, ticket: typeof b.ticket === "string" ? b.ticket : "", ip, limited: LIMITED.includes(choices.outfit) });
   if ("error" in gate) {
-    const status = gate.error === "signin" ? 401 : gate.error === "paused" ? 503 : gate.error === "banned" || gate.error === "locked" ? 403 : 429;
+    const status = gate.error === "signin" ? 401 : gate.error === "paused" ? 503 : ["banned", "locked", "members"].includes(gate.error) ? 403 : 429;
     return json({ error: gate.error }, status);
   }
   const r = await drawPicture(env, pic, drawPrompt(choices, from === "photo" ? "photo" : "figure"));

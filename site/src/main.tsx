@@ -12,16 +12,26 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { missed } from "./lib/freshness";
+import { watchPictures } from "./lib/pictures";
 
 // A double tap never zooms. iPhone Safari honours touch-action (global.css gives it to every element)
 // only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});
+
+// The ring round what has the focus is for a keyboard. An iPhone also draws it on the first button of
+// every sheet and card that opens; while it's a finger that's used there's none (global.css).
+const finger = (on: boolean) => document.documentElement.toggleAttribute("data-finger", on);
+finger(window.matchMedia("(pointer: coarse)").matches);
+window.addEventListener("pointerdown", (e) => finger(e.pointerType === "touch"), true);
+window.addEventListener("keydown", (e) => /^(Tab|Arrow)/.test(e.key) && finger(false), true);
 
 // A file of the site's didn't load (Vite says so for everything loaded on demand). A screen that needs it
 // sees to that itself (ScreenGuard); this is for the rest.
 window.addEventListener("vite:preloadError", (e) => {
   void missed((e as Event & { payload?: unknown }).payload);
 });
+
+watchPictures();
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   const register = () => {

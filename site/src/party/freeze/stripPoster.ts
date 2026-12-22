@@ -5,6 +5,7 @@
 import QRCode from "qrcode";
 import type { Lang } from "../../i18n";
 import { recapDate, recapLink } from "../../games/recapPoster";
+import { handOut } from "../../lib/handOut";
 import { poseLines, poseName } from "./poses";
 import type { Shot } from "./shots";
 
@@ -193,25 +194,9 @@ export async function drawStrip(o: StripInfo): Promise<HTMLCanvasElement> {
   return c;
 }
 
-/** Share it where the phone can share pictures, else save it. True once it's gone somewhere. */
+/** Draws the strip and hands it out (lib/handOut). True once it's gone somewhere. */
 export async function shareStrip(o: StripInfo): Promise<boolean> {
   const c = await drawStrip(o);
   const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("no picture"))), "image/jpeg", 0.92));
-  const file = new File([blob], `changle-freeze-dance-${recapDate(Date.now())}.jpg`, { type: "image/jpeg" });
-  const files = [file];
-  try {
-    if (navigator.share && navigator.canShare?.({ files })) {
-      await navigator.share({ files });
-      return true;
-    }
-  } catch (e) {
-    // closing the share sheet isn't a share, and mustn't start a download
-    if (e instanceof DOMException && e.name === "AbortError") return false;
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  return true;
+  return handOut(new File([blob], `changle-freeze-dance-${recapDate(Date.now())}.jpg`, { type: "image/jpeg" }), { lang: o.lang });
 }

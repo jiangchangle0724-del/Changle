@@ -5,6 +5,9 @@ import type { ErrorCode, HostAction } from "./event";
 
 export const KEY_HEADER = "x-when-key";
 
+/** Where a gathering's page has the gathering itself (its EventState, as JSON) when a browser opens it: the id of that element. */
+export const GIVEN = "given";
+
 /**
  * The first thing a phone says over the WebSocket, once it is open: which key is its own, so the
  * others can be told who has the page open. (A browser can't send a header with a WebSocket, and

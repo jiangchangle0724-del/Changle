@@ -4,6 +4,7 @@ import { useStore } from "../../store";
 import type { Challenge } from "./challenge";
 import { joined } from "./result";
 import { specialBy, specialName } from "./specials";
+import "./parts.css";
 
 /** What a pool plays, in a few words: 华语、英文 · 90 年代, or 周杰伦专场. */
 export function poolWords(pool: string, zh: boolean): string {
@@ -58,7 +59,7 @@ export function ChallengeIntro({ c, found }: { c: Challenge; found: number[] | n
         <span>{zh ? `${joined(who, "的分数")}，满分 ${have.length * 3}` : `${who}'s score, out of ${have.length * 3}`}</span>
       </p>
       <p className="tn-pool-hint">
-        {zh ? "同样的歌，同样的四个歌名。一个人或一桌人都能玩，最高分去比。" : "The same songs, the same four titles. Alone or with the table: your best score takes it on."}
+        {zh ? "歌和歌名都一样。几个人一起玩也行，拿最高分去比" : "The same songs, the same four titles. Alone or with the table: your best score counts"}
       </p>
     </section>
   );

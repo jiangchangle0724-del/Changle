@@ -108,7 +108,7 @@ export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, on
           </Button>
         }
       >
-        <PoolPicker pool={mix} onPick={onMix} singers={false} />
+        <PoolPicker pool={mix} onPick={onMix} />
       </Sheet>
       <SingerSheet open={singerOpen} onClose={() => onSingerOpen(false)} current={singer} onPick={onSinger} />
       {onAlone && <WhoSheet open={who} onClose={() => setWho(false)} alone={alone} onAlone={onAlone} gel={rec.gel} />}
@@ -136,7 +136,7 @@ function Crowd({ people, looks, onEdit, zh }: { people: { id: string; name: stri
       )}
     </>
   );
-  const cls = `shf-crowd n${Math.min(people.length, 15)} ${people.length > 6 ? "is-many" : ""}`;
+  const cls = `shf-crowd ${people.length > 6 ? "is-many" : ""} ${people.length > 8 ? "is-crowd" : ""}`;
   return onEdit ? (
     <button type="button" className={cls} onClick={onEdit} aria-haspopup="dialog">
       {inner}
