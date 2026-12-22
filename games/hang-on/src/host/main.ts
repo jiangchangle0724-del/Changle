@@ -43,7 +43,7 @@ import { bindControls } from '../pad/controls';
 import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
 import { setRich } from '../ui/pics';
-import { hitCount, hudOf, mountHud } from '../ui/hud';
+import { alongOf, hitCount, hudOf, mountHud } from '../ui/hud';
 import { handStates, mountThumb } from '../ui/thumb';
 import { openPause } from '../ui/pause';
 import { openCoach, taught, teachAgain, type Coach } from '../ui/coach';
@@ -59,12 +59,14 @@ import { enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
+import type { PlayerView } from '../render/view';
 import { resultsOf, resultsTitle } from '../results';
 import { goalsOf, goalTargets, starLine, type Goal } from '../goals';
 import { goalText } from '../goal-text';
 import { track, type Where } from '../track';
 import { envelopeTotal, record, starsOf } from './progress';
 import { clearAbove, DROP, idleInput, standSpots } from './idle';
+import { bestRun, keepRun, Recorder, Shadow, stamp } from './shadow';
 import type { Results } from '../net/protocol';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
@@ -218,6 +220,12 @@ let kbAssist = false;
 /** 慢一点（11-26）：全场慢到 SLOW_MODE 倍，记在这台主机上。 */
 let slowMode = stored('hang-on:slow', (v) => v === '1') ?? false;
 const SLOW_MODE = 0.8;
+/** 影子（12-22，shadow.ts）：一个人闯关时和自己最快的一次一起出发。开关记在这台设备上，不写就是开。 */
+let shadowOn = stored('hang-on:shadow', (v) => v !== '0') ?? true;
+/** 这一局在记的、在放的（没有就是 null），和开局以前自己最快几秒（结算时比）。 */
+let recorder: Recorder | null = null;
+let shadow: Shadow | null = null;
+let bestWas: number | null = null;
 /** 每个人道具没用成（拉面没抓着墙）几次了：小包里带上，手柄看到变了就提示。 */
 let itemFails: number[] = [];
 /** 手机局：样子名单要不要马上补发（有人进出、换样子、换阶段）。 */
@@ -1246,6 +1254,35 @@ function goldWin(w: number | undefined): void {
     void resetSim().then(() => banner(tr(`第 ${goldRound} 局`, `Round ${goldRound}`)));
   }, 2000);
 }
+function setShadow(on: boolean): void {
+  shadowOn = on;
+  try {
+    localStorage.setItem('hang-on:shadow', on ? '1' : '0');
+  } catch {
+    // 记不住就记不住
+  }
+}
+/** 新的一局摆好了：一个人闯关就开始记，有自己最快的那一次就拿出来。护送大元宝慢得多，不比；自制关不记。 */
+function armShadow(): void {
+  recorder = null;
+  shadow = null;
+  bestWas = null;
+  if (sim.rules.mode !== 'climb' || sim.players.length !== 1 || sim.escort || isCustom(sim.level)) return;
+  recorder = new Recorder();
+  const best = bestRun(sim.level);
+  if (!best) return;
+  bestWas = best.t;
+  if (shadowOn) shadow = new Shadow(best);
+}
+/** 到检查点：横幅后面跟一句比那一次快几秒（绿的）、慢几秒（红的）。 */
+function checkpointBanner(index: number): void {
+  banner(tr('检查点 ✓', 'Checkpoint ✓'));
+  const then = shadow?.cp[index];
+  if (then === undefined) return;
+  const d = Math.round((sim.time - then) * 10) / 10;
+  const text = d === 0 ? tr('一样快', 'Level') : d < 0 ? tr(`快 ${(-d).toFixed(1)} 秒`, `${(-d).toFixed(1)} s ahead`) : tr(`慢 ${d.toFixed(1)} 秒`, `${d.toFixed(1)} s behind`);
+  $('banner').append(h('span', { class: d > 0 ? 'vs behind' : 'vs', text }));
+}
 /** 闯关、大团队：到顶了，算这一局的小目标、记下拿到的星和红包。 */
 function scoreGoals(): void {
   if (sim.rules.mode !== 'climb' && sim.rules.mode !== 'team') return;
@@ -1254,6 +1291,8 @@ function scoreGoals(): void {
   const got = sim.envelopes.flatMap((e, k) => (e.got ? [k] : []));
   const goals = goalsOf(sim.level, sim.players.length, { time: sim.time, deaths: sim.players.map((p) => p.deaths), envelopes: got.length });
   const rec = record(sim.level.id, goals, got);
+  if (recorder) keepRun(sim.level.id, recorder.done(sim.time, stamp(sim.level)), Date.now());
+  recorder = null;
   lastGoals = { goals: rec.goals, envelopes: { got: got.length, of: sim.envelopes.length, fresh: rec.newEnvelopes, total: envelopeTotal() } };
   menuDirty = true;
 }
@@ -1274,6 +1313,7 @@ function showResults(): void {
     r: fullResults(),
     people: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(i === localIndex() ? { me: true } : {}) })),
     ...(level.par ? { par: level.par.seconds } : {}),
+    ...(bestWas !== null && sim.rules.mode === 'climb' && sim.players.length === 1 ? { best: bestWas } : {}),
     level: countLabel(),
     hasNext: hasNext(),
     ...(rainReady() ? { rain: true } : {}),
@@ -1425,6 +1465,7 @@ async function resetSim(): Promise<void> {
   syncStageLevel();
   stage.reset();
   syncPlayers();
+  armShadow();
   if (phase === 'lobby') {
     standUp();
     renderLobby();
@@ -1628,6 +1669,7 @@ const front = mountFront($('frame'), {
   trophies: () => haveOf('local'),
   options: {
     ...(phoneMode ? { easy: { on: localAssist, set: setLocalAssist } } : {}),
+    shadow: { on: () => shadowOn, set: setShadow },
     touch: phoneMode,
     ...(phoneMode ? { teach: true } : {}),
     ...(needsFullHelp() ? { fullHelp: () => void openFullHelp() } : {}),
@@ -1897,14 +1939,19 @@ function showThumb(): void {
   });
 }
 /** 顶上那一条。 */
+/** 影子到这时候过了第几个检查点（一个没过是 -1）。 */
+const passed = (cp: readonly number[], t: number): number => cp.reduce((n, at, i) => (at !== null && at <= t ? i : n), -1);
 function showHud(): void {
   const on = phase === 'countdown' || phase === 'playing';
   if (!on) {
     hud.set({ show: false });
     return;
   }
+  const bar = hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, name });
+  // 影子走到哪儿了
+  if (bar.trail && stage.ghost && shadow) bar.trail = { ...bar.trail, ghost: sim.time >= shadow.t ? 1 : alongOf(sim.level, stage.ghost.p.body, passed(shadow.cp, sim.time)) };
   hud.set({
-    ...hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, name }),
+    ...bar,
     ...(phoneMode ? {} : { code: link?.code ?? '', crowd: audienceNow().length }),
   });
 }
@@ -1996,7 +2043,10 @@ function onEvents(): void {
       banner(tr(`${name(ev.player)} 把 ${who.join('、')} 拉了回来`, `${name(ev.player)} pulled ${who.join(' & ')} back`));
     }
     // 比谁先人人都有自己的检查点，横幅太多，不出
-    if (ev.type === 'checkpoint' && sim.rules.mode !== 'race') banner(tr('检查点 ✓', 'Checkpoint ✓'));
+    if (ev.type === 'checkpoint' && sim.rules.mode !== 'race') {
+      checkpointBanner(ev.index);
+      recorder?.pass(ev.index, sim.time);
+    }
     if (ev.type === 'finish') banner(tr(`${name(ev.player)} 到了！第 ${ev.place} 个`, `${name(ev.player)} made it! #${ev.place}`));
     if (ev.type === 'out') banner(tr(`${name(ev.player)} 出局`, `${name(ev.player)} is out`), 'bad');
     if (ev.type === 'envelope') {
@@ -2281,6 +2331,11 @@ function frameBody(now: number): void {
     acc += dt * stage.timeScale * (now < slowUntil ? SLOW_SCALE : 1) * (slowMode ? SLOW_MODE : 1);
     while (acc >= DT) {
       sim.step(DT);
+      if (recorder && !sim.won) {
+        // 半路有人进来就不是一个人了：不记、不放
+        if (sim.players.length === 1) recorder.push(sim.time, sim.players[0] as PlayerView);
+        else recorder = shadow = null;
+      }
       stage.handleEvents(sim, sim.events);
       sfx.handleEvents(sim, heard(sim.events));
       tension.events(sim.events);
@@ -2296,6 +2351,8 @@ function frameBody(now: number): void {
   if (homeDirty || (phase === 'lobby' && now - homeAt > 1000)) showHome();
   stage.home = phase === 'lobby' ? front.scene() : null;
   stage.podium = phase === 'results' && !replay ? results.scene() : null;
+  const ghost = shadow && !replay && phase !== 'lobby' ? shadow.at(sim.time) : null;
+  stage.ghost = ghost ? { p: ghost, name: tr('最快的你', 'Your best'), look: playerLook(0) } : null;
   broadcast(now);
   crowdTick(now);
   crowdSend(now);

@@ -25,6 +25,9 @@
 .banner.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .banner.good { color: var(--sun); }
 .banner.bad { color: #ff9c90; }
+/* 和影子比：检查点后面跟的那句 */
+.banner .vs { margin-left: 0.55em; color: #a8efb2; font-size: 0.84em; white-space: nowrap; }
+.banner .vs.behind { color: #ff9c90; }
 
 /* 谁解锁了什么 */
 .trophies { position: absolute; left: max(14px, var(--sl)); top: calc(66px + var(--st)); z-index: 26; display: grid; justify-items: start; gap: 7px; pointer-events: none; max-width: min(520px, calc(100cqw - 28px)); }
