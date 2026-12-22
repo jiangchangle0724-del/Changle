@@ -96,6 +96,8 @@ const scenes = [
   { name: "truth-extreme", path: TRUTH, players: 4, steps: [["wait", 2600], ["click", ".td-setup"], ["wait", 700], ["click", ".td-heat button", 2], ["wait", 500], ["click", ".game-setup-done button"]], seconds: 9 },
   // two rounds: a truth answered, then a dare refused
   { name: "truth-film", path: TRUTH, players: 6, steps: [...spun, ["click", "button.td-pick", 0], ["wait", 2600], ["click", ".td-dock button", 1], ["wait", 1800], ["click", ".td-dock button"], ["click", "button.td-pick:not(:empty)", 0, "look"], ["wait", 900], ["click", "button.td-pick", 1], ["wait", 2200], ["click", pay], ["wait", 2600]], seconds: 34, film: true },
+  // 戏精大赏: a whole night on one phone, to the awards and the poster (ios_look/drama.js)
+  { name: "drama-film", path: "/g/drama-queens/play", players: 4, drive: "drama", seconds: 175, film: true },
   { name: "undercover-setup", path: "/g/undercover/play", players: 7, seconds: 7 },
   { name: "undercover-word", path: "/g/undercover/play", players: 7, store: kept("deal", { round: 1 }), steps: [goOn, ["wait", 1500], ["hold", ".uc-card", 0]], seconds: 8 },
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
@@ -271,7 +273,8 @@ const driver = async () => {
   }
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
-writeFileSync(join(dist, "ios-king.js"), readFileSync(new URL("ios_look/king.js", import.meta.url)));
+const DRIVES = ["king", "drama"];
+for (const d of DRIVES) writeFileSync(join(dist, `ios-${d}.js`), readFileSync(new URL(`ios_look/${d}.js`, import.meta.url)));
 // every error on the page, for ["report"]
 const listen = () => {
   const said = (window.iosErrors = []);
@@ -286,7 +289,7 @@ for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("
   const at = join(dist, file);
   if (!existsSync(at)) continue;
   const html = readFileSync(at, "utf8");
-  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script>`).replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
+  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("<head>", `<head><script>(${listen})()</script>`).replace("</body>", `${["driver", ...DRIVES].map((d) => `<script defer src="/ios-${d}.js"></script>`).join("")}</body>`));
 }
 
 // the made-up camera's pictures, and the outline model's engine, which changle.ca gets from another part of the site (/party)
