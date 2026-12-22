@@ -174,7 +174,6 @@
 ## 交给别的对话
 
 - 平台 · 全站设计（2026-12-22）：英文界面点首页的 Start now（不写名字，Seat 1 到 Seat 4），每个游戏顶上那排人的圆牌全是「S」，分不出谁是谁；中文 10 号以后也都是「1」。改 `site/src/lib/people.ts` 的 `initialOf` 就行，在取第一个字之前加：`const seat = /^(?:Seat )?(\d{1,2})号?$/.exec(s); if (seat) return seat[1];`。
-- 平台 · 首页与上线（2026-12-22）：CI 的 `visual` 有一条会偶尔红，和改了什么无关：`tests/visual/early.spec.ts` 的 `/t/ABCD`，页面开得快的时候会问 `https://rooms.changle.ca/room/ABCD/info`（`src/online/config.ts` 的 `infoUrl`），`fixtures.ts` 没给它回答，就算「没有准备的外部请求」。给 `/room/*/info` 加一个回答就好。先重跑（`gh api -X POST repos/…/actions/runs/<id>/rerun-failed-jobs`）能过。
 - 平台 · 首页与上线（2026-12-22）：线上每页的控制台有一条「Executing inline script violates … Content Security Policy」。被拦的不是我们的脚本，是 Cloudflare 自己插进页面的机器人检测（`(function(){function c(){var b=a.contentDocument…`，每次内容不同，没法写进白名单）。页面不受影响；要消掉的话，在 Cloudflare 后台关掉 JavaScript Detections，或者不管它。
 
 - 首页与上线（2026-12-21）：新首页没有 `.online-btn` 了，联机入口是底栏的 `.dock-join`（填名字，再点 `.join-open` 开一桌）。`party_test.py` 的 `seat_table` 已经改好（`watch_test.py`、`limbo3d_check.py` 用的也是它）；`net_test.py`、`live_check.py`、`routes_check.py`、`account_*`、`moments*_check.py`、`admin_check.py`、`tune_quiz_check.py` 里还是旧的，跑之前要照样改。另外首页的转盘自己转进来时会震动，浏览器在有人点过之前不让震，控制台报「Blocked call to navigator.vibrate」（没有坏处，`party_test.py` 已经不算它）。
