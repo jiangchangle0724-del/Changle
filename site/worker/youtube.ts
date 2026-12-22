@@ -4,12 +4,16 @@
  * phones, from the edge:
  *
  *   GET /api/yt/info?id=VIDEO      a link's video by its id: title and channel (YouTube's oEmbed, no key)
+ *                              and, with the key, its length (one unit)
  *   GET /api/yt/search?q=WORDS     up to 6 videos that can be embedded (the YouTube Data API: needs the
  *                              owner's YOUTUBE_API_KEY, a Cloudflare secret; { nokey: true } without it,
  *                              { quota: true } once the key's searches for the day are used up)
  *   GET /api/yt/list?id=PLAYLIST   导入歌单 (Steve on Dec 2): a playlist's name and its first 50 videos that
  *                              can be embedded, in its order (three calls of the Data API, a unit each:
  *                              a search costs a hundred; { nokey } and { quota } as for a search)
+ *   GET /api/yt/look?ids=A,B   of up to 50 videos, the ones that can play here, each with its length in
+ *                              seconds: { can: { A: 298 } } (one unit; scripts/dj_songs/make.ts asks it
+ *                              about every song on the phones' 点歌 page)
  *   GET /api/yt/bpm?id=VIDEO       the video's song's tempo, for the big screen's dancers (Steve on Nov 12:
  *                              "机器人没有跟着音乐一起跳"): its title (oEmbed) looked up in Deezer's
  *                              catalogue (no key, free), { bpm } or { bpm: null, why }
@@ -18,18 +22,42 @@
  * change, and a search costs a hundredth of the key's daily allowance: the same song asked for again
  * costs nothing; a week till Dec 21, and 30 days is the most YouTube's rules let an answer be kept),
  * a tempo's for a month (an hour when nothing was found).
+ *
+ * What was found is asked about once more (videos.list, one unit; Dec 22): a video kept from Canada, from
+ * other sites or for signed-in adults would only show an error on the big screen, so it isn't offered, and
+ * the rest say how long they are (可惜没如果's first hit was a twelve-minute film).
  */
 import { otherList } from "./playlists";
-import { hitsOf, listHitsOf, songQueries, tracksOf, unescape, YT_ID, YT_LIST, type YtHit } from "../src/shared/dj/youtube";
+import { hitsOf, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, YT_ID, YT_LIST, type YtHit } from "../src/shared/dj/youtube";
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? unescape(s).replace(/\s+/g, " ").trim().slice(0, n) : "");
 
 type Env = { YOUTUBE_API_KEY?: string };
 
+/** Where the big screens are. */
+const HERE = "CA";
+
+/** One question to the YouTube Data API: its answer, or what went wrong (`quota`: the key's day is used up; `gone`: no such playlist). */
+async function dataApi(env: Env, what: string, params: Record<string, string>) {
+  const api = new URL(`https://www.googleapis.com/youtube/v3/${what}`);
+  for (const [k, v] of Object.entries({ ...params, key: env.YOUTUBE_API_KEY! })) api.searchParams.set(k, v);
+  const r = await fetch(api);
+  if (r.ok) return { ok: true as const, data: (await r.json()) as unknown };
+  const why = JSON.stringify(await r.json().catch(() => null));
+  return { ok: false as const, status: r.status, quota: r.status === 429 || /quota|dailyLimit|rateLimit/i.test(why), gone: r.status === 404 || /playlistNotFound|playlistItemsNotAccessible/i.test(why) };
+}
+/** The videos found, less what can't play here, with their lengths; as they are when YouTube doesn't say. */
+async function lookedAt(env: Env, hits: YtHit[]): Promise<YtHit[]> {
+  if (!hits.length) return hits;
+  const st = await dataApi(env, "videos", { part: "status,contentDetails", id: hits.map((h) => h.id).join(",") });
+  return st.ok ? timed(hits, playableOf(st.data, HERE)) : hits;
+}
+
 /** /yt/info and /yt/search: an answer, or null when the path is neither. */
 export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionContext): Promise<Response | null> {
   if (path === "/yt/bpm") return bpmOf(url, ctx);
   if (path === "/yt/list") return listOf(url, env, ctx);
+  if (path === "/yt/look") return lookOf(url, env);
   // (a playlist from 网易云, QQ 音乐 or Spotify: worker/playlists.ts)
   if (path === "/yt/other") return otherList(url, ctx);
   if (path !== "/yt/info" && path !== "/yt/search") return null;
@@ -46,8 +74,11 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
     // (a private, removed or unembeddable video has no oEmbed)
     if (!r.ok) return send({ error: "none" }, 404);
     const d = (await r.json()) as { title?: unknown; author_name?: unknown };
-    const res = send({ id, t: clip(d.title, 120), a: clip(d.author_name, 80) } satisfies YtHit);
-    ctx.waitUntil(cache.put(key, res.clone()));
+    const it: YtHit = { id, t: clip(d.title, 120), a: clip(d.author_name, 80) };
+    // (it has one, and still can't play here: kept from Canada, or for signed-in adults)
+    const [can] = env.YOUTUBE_API_KEY ? await lookedAt(env, [it]) : [it];
+    const res = can ? send(can) : send({ error: "none" }, 404);
+    if (can) ctx.waitUntil(cache.put(key, res.clone()));
     return res;
   }
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
@@ -56,19 +87,15 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
   if (q.length < 2) return send({ error: "q" }, 400);
   const hit = await cache.match(key);
   if (hit) return hit;
-  const api = new URL("https://www.googleapis.com/youtube/v3/search");
-  for (const [k, v] of Object.entries({ part: "snippet", type: "video", videoEmbeddable: "true", maxResults: "6", safeSearch: "moderate", q, key: env.YOUTUBE_API_KEY })) api.searchParams.set(k, v);
-  const r = await fetch(api);
-  if (r.status === 400 || r.status === 403 || r.status === 429) {
+  const r = await dataApi(env, "search", { part: "snippet", type: "video", videoEmbeddable: "true", videoSyndicated: "true", maxResults: "6", safeSearch: "moderate", q });
+  if (!r.ok) {
     // the key's searches for the day are used up ({ quota }), or the key can't search at all (not a
     // key, or the YouTube Data API not switched on for it: as good as no key): answers the phones can
     // say, not errors; links still work
-    const why = JSON.stringify(await r.json().catch(() => null));
-    const quota = r.status === 429 || /quota|dailyLimit|rateLimit/i.test(why);
-    return new Response(JSON.stringify(quota ? { quota: true } : { nokey: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    if (![400, 403, 429].includes(r.status)) return send({ error: "search" }, 502);
+    return new Response(JSON.stringify(r.quota ? { quota: true } : { nokey: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
-  if (!r.ok) return send({ error: "search" }, 502);
-  const res = send({ hits: hitsOf(await r.json()) });
+  const res = send({ hits: await lookedAt(env, hitsOf(r.data)) });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
@@ -88,15 +115,7 @@ async function listOf(url: URL, env: Env, ctx: ExecutionContext): Promise<Respon
   const key = new Request(`https://rooms.changle.ca/__yt/list?id=${id}`);
   const hit = await cache.match(key);
   if (hit) return hit;
-  const call = async (what: string, params: Record<string, string>) => {
-    const api = new URL(`https://www.googleapis.com/youtube/v3/${what}`);
-    for (const [k, v] of Object.entries({ ...params, key: env.YOUTUBE_API_KEY! })) api.searchParams.set(k, v);
-    const r = await fetch(api);
-    if (r.ok) return { ok: true as const, data: (await r.json()) as unknown };
-    const why = JSON.stringify(await r.json().catch(() => null));
-    return { ok: false as const, status: r.status, quota: r.status === 429 || /quota|dailyLimit|rateLimit/i.test(why), gone: r.status === 404 || /playlistNotFound|playlistItemsNotAccessible/i.test(why) };
-  };
-  const [head, items] = await Promise.all([call("playlists", { part: "snippet", id }), call("playlistItems", { part: "snippet,status", maxResults: "50", playlistId: id })]);
+  const [head, items] = await Promise.all([dataApi(env, "playlists", { part: "snippet", id }), dataApi(env, "playlistItems", { part: "snippet,status", maxResults: "50", playlistId: id })]);
   for (const r of [head, items]) {
     if (r.ok) continue;
     if (r.quota) return plain({ quota: true });
@@ -104,19 +123,23 @@ async function listOf(url: URL, env: Env, ctx: ExecutionContext): Promise<Respon
     return r.status === 400 || r.status === 403 ? plain({ nokey: true }) : send({ error: "list" }, 502);
   }
   const name = clip(((head as { data: { items?: { snippet?: { title?: unknown } }[] } }).data.items ?? [])[0]?.snippet?.title, 120);
-  let hits = listHitsOf((items as { data: unknown }).data);
+  const hits = listHitsOf((items as { data: unknown }).data);
   if (!name && !hits.length) return send({ error: "none" }, 404);
-  // (only the ones YouTube lets play on another site: the big screen's player)
-  if (hits.length) {
-    const st = await call("videos", { part: "status", id: hits.map((h) => h.id).join(",") });
-    if (st.ok) {
-      const open = new Set(((st.data as { items?: { id?: unknown; status?: { embeddable?: unknown } }[] }).items ?? []).filter((v) => v.status?.embeddable !== false).map((v) => v.id));
-      hits = hits.filter((h) => open.has(h.id));
-    }
-  }
-  const res = send({ name, hits: hits satisfies YtHit[] });
+  // (only the ones YouTube lets play on another site, here, in the playlist's own order: the big screen's player)
+  const can = new Map((await lookedAt(env, hits)).map((h) => [h.id, h]));
+  const res = send({ name, hits: hits.flatMap((h) => can.get(h.id) ?? []) });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;
+}
+
+/** /yt/look: which of these videos can play here, and how long each is. Never kept: it's asked to find out what changed. */
+async function lookOf(url: URL, env: Env): Promise<Response> {
+  const send = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  const ids = (url.searchParams.get("ids") ?? "").split(",");
+  if (ids.length > 50 || !ids.every((id) => YT_ID.test(id))) return send({ error: "ids" }, 400);
+  if (!env.YOUTUBE_API_KEY) return send({ nokey: true });
+  const r = await dataApi(env, "videos", { part: "status,contentDetails", id: ids.join(",") });
+  return r.ok ? send({ can: Object.fromEntries(playableOf(r.data, HERE)) }) : r.quota ? send({ quota: true }) : send({ error: "look" }, 502);
 }
 
 /** Tracks /yt/bpm looks at, at most, for one video (the catalogue has no tempo for many). */

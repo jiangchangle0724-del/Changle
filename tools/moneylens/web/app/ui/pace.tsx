@@ -8,6 +8,7 @@ import { getLang, t } from "../i18n";
 import { amountText } from "./common";
 import { round, smoothPath, useSize } from "./line";
 import { dayText } from "./meters";
+import { useRun } from "./run";
 
 /** The horizontal room kept at each end of the line, for the dot at the month's end. */
 const PAD = 14;
@@ -70,12 +71,7 @@ export function MonthLine({ current, previous, month, currency, at, onAt }: { cu
     if (!box || last < 0) return;
     onAt(scrubDay(clientX - box.left, box.width, days, current.length));
   };
-  const held = useRef<number | null>(null);
-  const release = (event: PointerEvent): void => {
-    if (held.current !== event.pointerId) return;
-    held.current = null;
-    onAt(null);
-  };
+  const run = useRun(pick, () => onAt(null));
   const key = (event: KeyboardEvent): void => {
     const step: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7 };
     if (event.key === "Home" || event.key === "End") onAt(event.key === "Home" ? 0 : last);
@@ -103,21 +99,7 @@ export function MonthLine({ current, previous, month, currency, at, onAt }: { cu
       aria-valuetext={at === null || thenAt === undefined ? valueText : `${valueText}. ${differenceText(current[shown]! - thenAt, currency)}`}
       onKeyDown={key}
       onBlur={() => onAt(null)}
-      onPointerDown={(event) => {
-        if (!event.isPrimary || event.button !== 0) return;
-        held.current = event.pointerId;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        pick(event.clientX);
-      }}
-      onPointerMove={(event) => {
-        if (held.current === event.pointerId || event.pointerType === "mouse") pick(event.clientX);
-      }}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onLostPointerCapture={release}
-      onPointerLeave={(event) => {
-        if (held.current === null && event.pointerType === "mouse") onAt(null);
-      }}
+      {...run}
     >
       <svg class="month-line-svg" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
         <defs>
