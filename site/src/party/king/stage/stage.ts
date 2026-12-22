@@ -913,6 +913,8 @@ export function makeStage(o: {
       if (s?.at === "call") frame({ ...callShot(s.called.length), ...(s.called.some((c) => c.id === s.king) ? { y: 1.36, h: 3.8 } : { y: 1.2, h: 3.4 }) }, 1, true);
       else frame(shot, 1, true);
       aim(0);
+      // (nobody's caught with their eyes shut)
+      for (const p of people.values()) p.look();
       renderer.render(scene, camera);
       const canvas = document.createElement("canvas");
       canvas.width = w;
