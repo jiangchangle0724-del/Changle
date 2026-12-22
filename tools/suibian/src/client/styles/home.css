@@ -126,7 +126,7 @@ span.wish { box-shadow: none; background: none; padding-inline: var(--space-1); 
   cursor: pointer;
 }
 .say-go:disabled { background: none; color: var(--color-text-3); }
-.say-note { min-height: 0; text-align: center; color: var(--color-text-2); }
+.say-note { min-height: 0; text-align: center; color: var(--color-text-2); text-wrap: balance; }
 .say-note:empty { display: none; }
 
 .nudge {

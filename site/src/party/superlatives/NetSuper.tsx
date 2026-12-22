@@ -1,407 +1,483 @@
-import { Check, Eye, EyeOff, ImageDown, Shuffle, PenLine } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { TimerArc } from "../../components/TimerArc";
+import { Crown, Eye, EyeOff, ImageDown, PenLine, Shuffle, SlidersHorizontal } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { seatColor } from "../../account/Avatar";
+import { packsFor, type Pack } from "../../data/superlatives";
+import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
+import { Choice } from "../../games/Setup";
+import type { T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
+import { track } from "../../lib/track";
 import { NetFrame } from "../../online/NetFrame";
-import { SeatFace } from "../../online/People";
-import { useCue, useRoom } from "../../online/RoomContext";
+import { useCue, useRoom, useRoomEvent, useTicker } from "../../online/RoomContext";
+import { Waiting } from "../../online/games/common";
 import { usePlayers, useWatching } from "../../online/players";
-import { HostButton, HostRow, Waiting } from "../../online/games/common";
-import { TOTALS } from "../../shared/engine/games/superlatives";
+import { HIDDEN, TOTALS } from "../../shared/engine/games/superlatives";
+import type { Hat } from "../../shared/looks";
 import type { SuperView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
-import { flavorOf, mindReader } from "./flavor";
+import { Sheet } from "../../ui/Sheet";
+import { piece, seatArt, warm, warmNight } from "./art";
+import { bestOf, lastTitles, type Won } from "./last";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
-import { posterOf } from "./poster";
-import { AV_COLORS, seatColor } from "../../account/Avatar";
+import { Cast } from "./night/Cast";
+import { Envelope, SlipBack, type EnvelopeHandle } from "./night/Envelope";
+import { hatArt } from "./night/Hat";
+import { House, KINDS, type HouseHandle } from "./night/House";
+import { Sign } from "./night/Sign";
+import { SlipTitle, SlipWinner } from "./night/Slip";
+import { Theatre, type Scene } from "./night/Theatre";
+import type { WinnerHandle, WinnerStar } from "./night/Winner";
+import { Packs } from "./Packs";
 import { PosterSheet } from "./PosterSheet";
-import { AwardCard, AwardReveal, Ceremony, PackChips } from "./parts";
+import { modeName, modeNote, Rules } from "./Rules";
 import { useSeatMemory } from "./seats";
+import { play } from "./sounds";
+import { FinaleScene, Named, payLine, Said, WinScene } from "./parts";
+import "../../games/GameShell.css";
 import "../../styles/party.css";
-import { Moment } from "../../components/Figure";
 
+/** ms between two places of the presenter's finger sent to the others */
+const PULL_EVERY = 80;
+/** a presenter who hasn't touched the envelope by now has put the phone down: the host may open it */
+const HELP_AFTER = 7000;
+
+/** Whole seconds to a moment on the room's clock; null when there is none. */
+function useLeft(endsAt: number, on: boolean): number | null {
+  const { now } = useRoom();
+  useTicker(on && endsAt > 0, 250);
+  return on && endsAt > 0 ? Math.max(0, Math.ceil((endsAt - now()) / 1000)) : null;
+}
+
+/**
+ * Everyone on their own phone. The vote is theirs alone; then one of them, a different one each time, pulls
+ * the winner out of the envelope and the card comes up on every phone as it does under that finger; the
+ * winner stands there and the rest throw things at them by tapping. The host's phone has the show's buttons.
+ */
 export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) {
-  const { me, isHost, g, offset, now } = useRoom();
-  const { lang } = useStore();
-  const ownPenalty = usePenaltyText().isCustom;
+  const { me, isHost, g, now, room } = useRoom();
+  const { lang, family } = useStore();
   const zh = lang === "zh";
+  const tr = (t: T) => (zh ? t.zh : t.en);
+  const pen = usePenaltyText();
   // who votes and who can win: the players (someone just watching does neither)
   const players = usePlayers();
   const watching = useWatching();
-  // (a seat that left mid-award keeps its name and face: the room alone would say "?")
+  // (a seat that left mid-award keeps its name and colour: the room alone would say "?")
   const { seat, name, gone } = useSeatMemory();
-  const face = (id: string) => (size: number) => <SeatFace seat={seat(id)} size={size} />;
+  const star = (id: string): WinnerStar => {
+    const s = seat(id);
+    return { id, name: name(id), color: s ? seatColor(s) : 0, hat: s?.h, seat: s };
+  };
+  const cast = players.map((p) => star(p.id));
+  const you = { id: me, label: zh ? "你" : "You" };
+  const and = (ids: string[]) => ids.map((id) => (id === me ? you.label : name(id))).join(zh ? "、" : " & ");
+  // (the big screen plays the show when there is one: a room full of phones doesn't play it again)
+  const tv = (room?.screens ?? 0) > 0;
+
+  const [settings, setSettings] = useState(false);
   const [writing, setWriting] = useState(false);
-  const [poster, setPoster] = useState(false);
-  const [custom, setCustom] = useState("");
-  useCue(v.phase === "vote", () => sfx.pop());
+  const [text, setText] = useState("");
+  /** paranoia: the name about to be said out loud */
+  const [saying, setSaying] = useState<string | null>(null);
+  /** whose picture the sheet shows; "" is everyone's */
+  const [poster, setPoster] = useState<string | null>(null);
+
   const body = useRef<HTMLDivElement>(null);
   const moment = `${v.phase}:${v.ballot}`;
   useTopOfMoment(moment, body);
-  // (the ballot's tiles take the place of the host's "next award" button: a quick second tap on it
-  // must not cast a vote)
-  const { fresh, guard } = useFreshTapGuard(moment);
+  // (what comes next stands where the finger just was: a quick second tap must not cast a vote or skip an award)
+  const { fresh, guard } = useFreshTapGuard(`${moment}:${v.stampAt ? 1 : 0}`);
+  useEffect(() => {
+    setWriting(false);
+    setSaying(null);
+  }, [moment]);
+  useCue(v.phase === "vote", () => sfx.pop());
 
-  // The host moves on once the moment's stamp has landed (the winner's sip 2.6 s into the reveal,
-  // the table's toast 3.2 s into the ceremony): the rooms server turns an earlier tap away, and the
-  // button waits for it so the stamp never lands on the next award's ballot.
-  const [stampDue, setStampDue] = useState(false);
+  // the host's family mode goes with the table: no 18+ pack, no titles about drinking
+  useEffect(() => {
+    if (isHost && v.phase === "setup" && v.family !== undefined && v.family !== family) g("config", { family });
+  }, [isHost, v.phase, v.family, family, g]);
+
+  // the pictures of the next moment are asked for in this one
+  const colors = cast.map((s) => s.color).join();
+  useEffect(() => {
+    ["stage-tall", "sign", "sign-0", "sign-1", "drape"].forEach((n) => warm(piece(n)));
+    colors.split(",").forEach((c) => (["idle", "wow", "cheer"] as const).forEach((m) => warm(seatArt(Number(c), m))));
+  }, [colors]);
+  const hats = cast.map((s) => s.hat ?? "").join();
+  useEffect(() => hats.split(",").forEach((h) => h && warm(hatArt(h as Hat))), [hats]);
+  useEffect(() => {
+    if (v.phase !== "setup" && colors) warmNight(colors.split(",").map(Number));
+  }, [v.phase, colors]);
+
+  /* ---------------------------------------------------------------- the envelope, and what flies */
+  const envelope = useRef<EnvelopeHandle>(null);
+  const winner = useRef<WinnerHandle>(null);
+  const house = useRef<HouseHandle>(null);
+  const opens = v.phase === "open" && v.opener === me;
+  const pulled = useRef(0);
+  /** how far tonight's envelope is: its seal broken, its card out (the presenter reads it to the table) */
+  const [step, setStep] = useState<"" | "seal" | "card">("");
+  const pull = (p: number) => {
+    const t = performance.now();
+    if (p < 1 && t - pulled.current < PULL_EVERY) return;
+    pulled.current = t;
+    g("pull", { p: Math.round(p * 100) / 100 });
+  };
+  useRoomEvent((e) => {
+    if (e.k !== "fx" || !e.pid || e.pid === me || !e.data) return;
+    if (e.fx === "pull") {
+      pulled.current = performance.now();
+      envelope.current?.follow(e.data[0] / 100);
+      if (e.data[0] > 0) setStep((s) => s || "seal");
+    }
+    if (e.fx === "throw") house.current?.toss(e.pid, KINDS[e.data[0]] ?? "rose");
+  });
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    setHelp(false);
+    setStep("");
+    if (v.phase !== "open" || !isHost || v.opener === me) return;
+    // (counted from the last time their finger moved: a presenter teasing the table isn't one who has gone)
+    pulled.current = performance.now();
+    const t = window.setInterval(() => setHelp(performance.now() - pulled.current > HELP_AFTER), 500);
+    return () => window.clearInterval(t);
+  }, [v.phase, v.opener, isHost, me]);
+
+  /* ---------------------------------------------------------------- the clock and the stamp */
+  // The host moves on once the moment's stamp has landed (the rooms server turns an earlier tap away):
+  // until then the button calls the stamp.
+  const [due, setDue] = useState(false);
   useEffect(() => {
     const left = v.stampAt ? v.stampAt - now() : 0;
-    if (left <= 0) {
-      setStampDue(false);
-      return;
-    }
-    setStampDue(true);
-    const timer = window.setTimeout(() => setStampDue(false), left + 150);
-    return () => window.clearTimeout(timer);
+    setDue(left > 0);
+    if (left <= 0) return;
+    const t = window.setTimeout(() => setDue(false), left + 150);
+    return () => window.clearTimeout(t);
   }, [v.stampAt, now]);
+  const left = useLeft(v.endsAt, v.phase === "vote" || v.phase === "ask" || v.phase === "dare");
+  const voted = v.voted.filter((id) => players.some((p) => p.id === id));
+  const hurry = v.phase === "vote" && !v.myVote && !watching && left !== null && left > 0 && left <= 5;
+  useEffect(() => {
+    if (hurry && left) sfx.countdown(left);
+  }, [hurry, left]);
 
-  const rules = (
-    <p>
-      {zh
-        ? "偷偷问的玩法：每轮一个人自己看题，当众说一个名字；被点名的人喝一口才能看题，不看就一直猜。被点名的人问下一题。颁奖典礼揭晓所有的题。"
-        : "Paranoia: one person reads the title alone and names someone out loud. The one named drinks to see what it was, or stays curious, and asks the next one. The ceremony shows every title."}
-      <br />
-      {ownPenalty
-        ? zh
-          ? "每轮一个称号。每个人在自己手机上偷偷投给最配这个称号的人（不能投自己），全部投完或者时间到就揭晓。票最多的人拿奖，也要受罚；平票一起受罚。最后开颁奖典礼，看谁拿的奖最多。主人可以换题，也可以自己出称号。"
-          : "One award a round. Everyone secretly votes on their own phone for whoever deserves it most (not yourself). When all votes are in, or time runs out, the winner is revealed and takes the penalty; a tie means they all do. At the end, an awards ceremony. The host can skip a title or write their own."
-        : zh
-          ? "每轮一个称号。每个人在自己手机上偷偷投给最配这个称号的人（不能投自己），全部投完或者时间到就揭晓。票最多的人拿奖，喝一口；平票一起喝。最后开颁奖典礼，看谁拿的奖最多。主人可以换题，也可以自己出称号。"
-          : "One award a round. Everyone secretly votes on their own phone for whoever deserves it most (not yourself). When all votes are in, or time runs out, the winner is revealed and drinks; a tie means they all drink. At the end, an awards ceremony. The host can skip a title or write their own."}
-    </p>
+  /* ---------------------------------------------------------------- the scene */
+  const reads = v.asker === me && (v.phase === "ask" || v.phase === "dare" || v.phase === "peek");
+  const shut = v.phase === "setup";
+  const wasShut = useRef(shut);
+  const late = wasShut.current ? 0.3 : 0;
+  useEffect(() => {
+    wasShut.current = shut;
+  });
+  const peeks = v.phase === "peek" && !!v.seen && v.named === me;
+  const scene: Scene = shut ? "wait" : v.phase === "vote" || (v.phase === "ask" && reads) ? "ballot" : v.phase === "open" || peeks ? "open" : v.phase === "reveal" ? "win" : v.phase === "ceremony" ? "photo" : "hush";
+  const canChange = (v.phase === "vote" && isHost) || (v.phase === "ask" && (reads || isHost) && reads);
+  const second = v.custom || v.title.zh === HIDDEN.zh ? undefined : zh ? v.title.en : v.title.zh;
+
+  // the photograph: everyone at the table, and whoever left with a trophy
+  const ids = [...players.map((p) => p.id), ...gone(Object.keys(v.awards).filter((id) => v.awards[id].length > 0))];
+  const awards: Record<string, Won[]> = useMemo(() => Object.fromEntries(Object.entries(v.awards).map(([id, list]) => [id, list.map((a) => ({ ...a, by: a.by ? name(a.by) : undefined }))])), [v.awards]); // eslint-disable-line react-hooks/exhaustive-deps
+  const last = v.phase === "ceremony" ? lastTitles({ ids, awards, hits: v.hits, nods: v.nods ?? {}, threw: v.threw ?? {}, rounds: v.round }) : {};
+  const best = bestOf({ ids, awards });
+
+  /* ---------------------------------------------------------------- the foot: this phone's one or two buttons, or who everyone waits for */
+  const btn = (label: ReactNode, run: () => void, o: { off?: boolean; ghost?: boolean } = {}) => (
+    <button type="button" className={`btn ${o.ghost ? "btn-ghost" : "btn-primary"} btn-lg`} disabled={o.off} aria-disabled={fresh} onClick={guard(run)}>
+      {label}
+    </button>
   );
+  const crowned = (label: ReactNode) => (
+    <>
+      <Crown size={18} strokeWidth={2.4} aria-hidden="true" /> {label}
+    </>
+  );
+  const missing = players.filter((p) => !voted.includes(p.id));
+  const lastOne = v.round >= v.total;
+  const foot: { line?: ReactNode; actions?: ReactNode } = (() => {
+    switch (v.phase) {
+      case "setup":
+        return isHost ? { actions: btn(zh ? "开始颁奖" : "Start the show", () => g("start")) } : { line: <Waiting>{zh ? "主人在后台准备，马上开场" : "The host is backstage. It starts in a moment"}</Waiting> };
+      case "vote":
+        return {
+          line:
+            isHost && voted.length > 0 && missing.length > 0 && (v.myVote || watching) ? undefined : v.myVote || watching ? (
+              <Waiting>
+                {missing.length === 0 ? (zh ? "投完了" : "All in") : missing.length <= 3 ? (zh ? `就等 ${missing.map((p) => (p.id === me ? "你" : p.name)).join("、")}` : `Waiting for ${missing.map((p) => (p.id === me ? "you" : p.name)).join(", ")}`) : zh ? `投了 ${voted.length} / ${players.length}` : `${voted.length} of ${players.length} voted`}
+              </Waiting>
+            ) : (
+              <p className="aw-foot-note">{zh ? "只有你自己知道投了谁" : "Nobody will know who you picked"}</p>
+            ),
+          actions: isHost && voted.length > 0 && missing.length > 0 && (v.myVote || watching) ? btn(crowned(zh ? `投了 ${voted.length}/${players.length}，不等了，开奖` : `${voted.length} of ${players.length} in. Open it now`), () => g("reveal"), { ghost: true }) : undefined,
+        };
+      case "open":
+        if (opens && !step) return { actions: btn(zh ? "拆开" : "Open it", () => envelope.current?.open(), { ghost: true }) };
+        if (opens && step === "card") return { line: <p className="aw-foot-note is-loud">{zh ? "大声念出来！" : "Read it out loud!"}</p> };
+        if (help) return { actions: btn(crowned(zh ? `帮 ${name(v.opener ?? "")} 拆开` : `Open it for ${name(v.opener ?? "")}`), () => g("open"), { ghost: true }) };
+        return { line: step ? <p className="aw-foot-note is-loud">{zh ? "得奖的是……" : "And the award goes to…"}</p> : <Waiting>{zh ? `${name(v.opener ?? "")} 正在开奖` : `${name(v.opener ?? "")} has the envelope`}</Waiting> };
+      case "reveal":
+        if (isHost) return { actions: due ? btn(crowned(payLine(and(v.winners), v.winners.length, zh, pen.isCustom)), () => g("toast")) : btn(crowned(lastOne ? (zh ? "全场大合照" : "The group photo") : zh ? "下一个奖" : "Next award"), () => g("next")) };
+        return { line: v.winners.includes(me) ? <p className="aw-foot-note is-loud">{zh ? "轮到你说两句" : "The floor is yours"}</p> : <Waiting>{watching ? (zh ? "等主人颁下一个奖" : "Waiting for the host") : zh ? "点屏幕，往台上扔东西" : "Tap the screen to throw things"}</Waiting> };
+      case "ask":
+        return reads
+          ? { actions: btn(saying ? (zh ? `说出来了：${name(saying)}！` : `Said it: ${name(saying)}!`) : zh ? "先点一个人" : "Pick someone first", () => saying && g("name", { target: saying }), { off: !saying }) }
+          : { line: <Waiting>{zh ? `等 ${name(v.asker ?? "")} 大声点名` : `Waiting for ${name(v.asker ?? "")} to name someone`}</Waiting> };
+      case "dare":
+        return v.named === me
+          ? {
+              actions: (
+                <>
+                  {btn(
+                    <>
+                      <EyeOff size={18} aria-hidden="true" /> {zh ? "不看" : "Pass"}
+                    </>,
+                    () => g("peek", { yes: false }),
+                    { ghost: true },
+                  )}
+                  {btn(
+                    <>
+                      <Eye size={18} aria-hidden="true" /> {pen.line({ zh: "喝一口看题", en: "I'll drink" }, { zh: "受罚看题", en: "I'll pay" })}
+                    </>,
+                    () => g("peek", { yes: true }),
+                  )}
+                </>
+              ),
+            }
+          : { line: <Waiting>{zh ? `看 ${name(v.named ?? "")} 敢不敢` : `Will ${name(v.named ?? "")} dare?`}</Waiting> };
+      case "peek":
+        return isHost
+          ? { actions: btn(crowned(lastOne ? (zh ? "全场大合照" : "The group photo") : zh ? `下一题，${v.named === me ? "你" : name(v.named ?? "")}来问` : `Next: ${v.named === me ? "you ask" : `${name(v.named ?? "")} asks`}`), () => g("next"), { off: due }) }
+          : { line: <Waiting>{zh ? "等主人翻到下一题" : "Waiting for the host"}</Waiting> };
+      default: {
+        const photo = btn(
+          <>
+            <ImageDown size={18} aria-hidden="true" /> {zh ? "存合照" : "Photo"}
+          </>,
+          () => setPoster(""),
+          { ghost: isHost },
+        );
+        if (!isHost) return { actions: photo };
+        return {
+          actions: (
+            <>
+              {photo}
+              {due ? btn(pen.line({ zh: "全场干杯", en: "Cheers, all" }, { zh: "全场一起来", en: "All together" }), () => g("toast")) : btn(zh ? "再来五个奖" : "Five more", () => (track("again", "superlatives", tv ? "tv" : "net"), g("more")))}
+            </>
+          ),
+        };
+      }
+    }
+  })();
 
-  const voters = players.length;
+  const says = [modeName(v.mode === "whisper" ? "whisper" : "secret", zh), zh ? `${v.total} 个奖` : `${v.total} awards`, zh ? `${v.packs.length || packsFor(!!v.family).length} 个题库` : `${v.packs.length || packsFor(!!v.family).length} packs`].join(" · ");
+  const status = v.phase === "setup" ? null : zh ? `第 ${v.round} / ${v.total} 个奖` : `Award ${v.round} of ${v.total}`;
+
   return (
-    <NetFrame title={GAME_BY_ID.superlatives.name} rules={rules} onLeave={onLeave}>
-      <div className="sup" ref={body}>
+    <NetFrame
+      title={GAME_BY_ID.superlatives.name}
+      center={
+        <span className={`aw-head ${zh ? "" : "is-en"}`}>
+          <strong>{tr(GAME_BY_ID.superlatives.name)}</strong>
+          <small className="tabular">
+            {status ?? (zh ? GAME_BY_ID.superlatives.name.en : GAME_BY_ID.superlatives.name.zh)}
+            {left !== null && <b className={left <= 5 ? "is-late" : ""}>{zh ? `${left} 秒` : `${left}s`}</b>}
+          </small>
+        </span>
+      }
+      rules={<Rules zh={zh} custom={pen.isCustom} net />}
+      onLeave={onLeave}
+      dock={false}
+      follow={false}
+    >
+      <Theatre scene={scene} shut={shut} inner={body} quiet={tv}>
         {v.phase === "setup" && (
-          <>
-            <div className="panel setup-panel">
-              <span className="field-label">{zh ? "几个奖" : "How many awards"}</span>
-              {isHost ? (
-                <div className="seg" role="group">
-                  {TOTALS.map((n) => (
-                    <button key={n} type="button" aria-pressed={v.total === n} onClick={() => g("config", { total: n })}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="sup-pack-count">{zh ? `${v.total} 个奖` : `${v.total} awards`}</p>
-              )}
-              <span className="field-label">{zh ? "怎么玩" : "How it goes"}</span>
-              {isHost ? (
-                <div className="seg" role="group">
-                  <button type="button" aria-pressed={v.mode === "vote"} onClick={() => g("config", { mode: "vote" })}>
-                    {zh ? "投票" : "Vote"}
+          <div className="aw-wait">
+            <GameToy id="superlatives">{v.mode === "whisper" ? modeNote("whisper", zh, pen.isCustom) : zh ? "在自己手机上偷偷投票，再轮流上台拆信封颁奖" : "Vote in secret on your own phone, then take turns opening the envelopes"}</GameToy>
+          </div>
+        )}
+
+        {(v.phase === "vote" || v.phase === "open" || (v.phase === "ask" && reads) || v.phase === "dare" || (v.phase === "peek" && !peeks) || (v.phase === "ask" && !reads)) && (
+          <Sign
+            className={v.phase === "open" ? "is-small" : ""}
+            late={late}
+            main={tr(v.title)}
+            second={second}
+            onDown={() => !tv && play("sign")}
+            under={
+              canChange && (
+                <div className="aw-tags">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => g("skip")}>
+                    <Shuffle size={15} aria-hidden="true" />
+                    {zh ? "换一个" : "Another"}
                   </button>
-                  <button type="button" aria-pressed={v.mode === "whisper"} onClick={() => g("config", { mode: "whisper" })}>
-                    {zh ? "偷偷问" : "Paranoia"}
+                  <button type="button" className="btn btn-ghost btn-sm" aria-expanded={writing} onClick={() => setWriting((w) => !w)}>
+                    <PenLine size={15} aria-hidden="true" />
+                    {zh ? "自己出" : "Write one"}
                   </button>
                 </div>
-              ) : (
-                <p className="sup-pack-count">{v.mode === "whisper" ? (zh ? "偷偷问" : "Paranoia") : zh ? "投票" : "Vote"}</p>
-              )}
-              <p className="sup-pack-count">
-                {v.mode === "whisper"
-                  ? zh
-                    ? "一个人自己看题，当众点名；被点名的人喝一口才能看题"
-                    : "One person reads the title alone and names someone; the one named drinks to see it"
-                  : zh
-                    ? "每个人在自己手机上偷偷投，票最多的人拿奖"
-                    : "Everyone votes on their own phone; the most votes takes the award"}
-              </p>
-              <span className="field-label">{zh ? "题库" : "Title packs"}</span>
-              <PackChips picked={v.packs} onChange={isHost ? (next) => g("config", { packs: next }) : undefined} />
-            </div>
-            {isHost ? (
-              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("start")}>
-                {zh ? "开始颁奖" : "Start the awards"}
-              </button>
-            ) : (
-              <Waiting>{zh ? "主人在选题库，马上开始" : "The host is picking the packs"}</Waiting>
-            )}
-          </>
+              )
+            }
+          />
         )}
-
-        {v.phase !== "ceremony" && v.phase !== "setup" && <AwardCard title={v.title} round={v.round} total={v.total} custom={v.custom} />}
-
-        {v.phase === "ask" && (
-          <>
-            {me === v.asker ? (
-              <>
-                <p className="sup-ask">{zh ? "只有你看得到这个称号。当众说出一个人的名字，再点TA" : "Only you can see this title. Say a name out loud, then tap them"}</p>
-                <div className="ballot">
-                  {players.map((s) => {
-                    const self = s.id === me;
-                    return (
-                      <button key={s.id} type="button" className="nominee" disabled={self} aria-disabled={fresh} onClick={guard(() => g("name", { target: s.id }))}>
-                        <span className="nominee-face">
-                          <SeatFace seat={s} size={58} />
-                        </span>
-                        <span className="nominee-name">{self ? (zh ? "你" : "You") : s.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="sup-status">
-                  <TimerArc seconds={60} running endsAt={v.endsAt} offset={offset} size={56} resetKey={`${v.round}-${v.ballot}`} />
-                  <span>{zh ? `${name(v.asker ?? "")} 在偷偷看题` : `${name(v.asker ?? "")} is reading the title`}</span>
-                </div>
-                <Waiting>{zh ? "等TA当众点一个人的名字" : "Waiting for them to name someone"}</Waiting>
-              </>
-            )}
-            {(me === v.asker || isHost) && writing && (
-              <form
-                className="field sup-custom"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!custom.trim()) return;
-                  g("custom", { text: custom.trim() });
-                  setCustom("");
-                  setWriting(false);
-                }}
-              >
-                <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={30} aria-label={zh ? "自己出一个称号" : "Your own title"} placeholder={zh ? "比如：今晚最会点歌" : "e.g. Best playlist tonight"} autoFocus />
-                <button type="submit" className="btn btn-primary btn-sm" disabled={!custom.trim()}>
-                  {zh ? "用这个" : "Use it"}
-                </button>
-              </form>
-            )}
-            {me === v.asker && (
-              <HostRow>
-                <HostButton onClick={() => g("skip")}>
-                  <Shuffle size={14} />
-                  {zh ? "换一个" : "Another one"}
-                </HostButton>
-                <HostButton onClick={() => setWriting((w) => !w)}>
-                  <PenLine size={14} />
-                  {zh ? "自己出" : "Write one"}
-                </HostButton>
-              </HostRow>
-            )}
-          </>
-        )}
-
-        {v.phase === "dare" && (
-          <>
-            <p className="sup-named">
-              <span className="sup-named-who">{zh ? `${name(v.asker ?? "")} 说：` : `${name(v.asker ?? "")} says:`}</span>
-              <strong>{v.named === me ? (zh ? "你！" : "You!") : `${name(v.named ?? "")}!`}</strong>
-            </p>
-            {v.named === me ? (
-              <>
-                <p className="sup-ask">{zh ? "喝一口就能看题。不看也行，那就一直猜吧" : "A sip and you can see the title. Or pass, and keep guessing"}</p>
-                <button type="button" className="btn btn-primary btn-lg btn-block" aria-disabled={fresh} onClick={guard(() => g("peek", { yes: true }))}>
-                  <Eye size={18} />
-                  {zh ? "喝一口，看题" : "Drink and see it"}
-                </button>
-                <button type="button" className="btn btn-ghost btn-lg btn-block" aria-disabled={fresh} onClick={guard(() => g("peek", { yes: false }))}>
-                  <EyeOff size={18} />
-                  {zh ? "不看了" : "Pass"}
-                </button>
-              </>
-            ) : (
-              <>
-                <div className="sup-status">
-                  <TimerArc seconds={45} running endsAt={v.endsAt} offset={offset} size={56} resetKey={`${v.round}-dare`} />
-                  <span>{zh ? `${name(v.named ?? "")} 要不要喝一口看题？` : `Will ${name(v.named ?? "")} drink to see it?`}</span>
-                </div>
-                {me === v.asker && <p className="hint">{zh ? "题只有你知道，先别说" : "Only you know the title. Keep it to yourself"}</p>}
-              </>
-            )}
-          </>
-        )}
-
-        {v.phase === "peek" && (
-          <>
-            <p className="sup-named">
-              <span className="sup-named-who">{zh ? `${name(v.asker ?? "")} 说：` : `${name(v.asker ?? "")} says:`}</span>
-              <strong>{v.named === me ? (zh ? "你！" : "You!") : `${name(v.named ?? "")}!`}</strong>
-            </p>
-            <p className="sup-ask">
-              {v.seen
-                ? v.named === me
-                  ? zh
-                    ? "你喝了一口，题就在上面。念不念出来随你"
-                    : "You drank: the title is up there. Read it out, or don't"
-                  : me === v.asker
-                    ? zh
-                      ? `${name(v.named ?? "")} 喝了一口，看了题。你们俩知道就行`
-                      : `${name(v.named ?? "")} drank and saw it. Now it's the two of you`
-                    : zh
-                      ? `${name(v.named ?? "")} 喝了一口，看了题。想知道？问TA`
-                      : `${name(v.named ?? "")} drank and saw it. Want to know? Ask them`
-                : v.named === me
-                  ? zh
-                    ? "你没看。这题到颁奖典礼才揭晓"
-                    : "You passed. The title comes out at the ceremony"
-                  : zh
-                    ? `${name(v.named ?? "")} 不想知道。这题到颁奖典礼才揭晓`
-                    : `${name(v.named ?? "")} would rather not know. The title comes out at the ceremony`}
-            </p>
-            {isHost ? (
-              <button type="button" className="btn btn-primary btn-lg btn-block" disabled={stampDue} aria-disabled={fresh} onClick={guard(() => g("next"))}>
-                {v.round >= v.total ? (zh ? "开颁奖典礼" : "On to the awards") : zh ? `下一题，${v.named === me ? (zh ? "你" : "you") : name(v.named ?? "")}来问` : `Next: ${v.named === me ? "you" : name(v.named ?? "")} asks`}
-              </button>
-            ) : (
-              <Waiting>{zh ? "等主人翻到下一题" : "Waiting for the host"}</Waiting>
-            )}
-          </>
+        {canChange && writing && (
+          <form
+            className="field aw-write"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!text.trim()) return;
+              g("custom", { text: text.trim() });
+              setText("");
+              setWriting(false);
+            }}
+          >
+            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={30} aria-label={zh ? "自己出一个称号" : "Your own title"} placeholder={zh ? "比如：今晚最会点歌" : "e.g. Best playlist tonight"} autoFocus />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!text.trim()}>
+              {zh ? "用这个" : "Use it"}
+            </button>
+          </form>
         )}
 
         {v.phase === "vote" && (
           <>
-            <div className="sup-status">
-              <TimerArc seconds={45} running endsAt={v.endsAt} offset={offset} size={56} resetKey={`${v.round}-${v.title.zh}`} />
-              <span>
-                <strong className="tabular">
-                  {v.voted.length}/{voters}
-                </strong>
-                {zh ? " 人投了" : " voted"}
-              </span>
-              <span className="sup-voted" aria-hidden="true">
-                {players.map((s) => (
-                  <span key={s.id} className={v.voted.includes(s.id) ? "is-in" : ""}>
-                    <SeatFace seat={s} size={22} />
-                  </span>
-                ))}
-              </span>
-            </div>
-            <p className="sup-ask">{v.myVote ? (zh ? `投给了 ${name(v.myVote)}，揭晓前还能改` : `You voted for ${name(v.myVote)}. You can change it until the reveal.`) : zh ? "这个奖该给谁？" : "Who deserves it?"}</p>
-            <div className="ballot">
-              {players.map((s) => {
-                const self = s.id === me;
-                const on = v.myVote === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`nominee ${on ? "is-on" : ""}`}
-                    disabled={self || watching}
-                    aria-disabled={fresh}
-                    aria-pressed={on}
-                    onClick={guard(() => {
-                      // (the ballot's number goes with it: a vote on an older ballot is dropped)
-                      g("vote", { target: s.id, ballot: v.ballot });
-                      sfx.tap();
-                      haptic(8);
-                    })}
-                  >
-                    <span className="nominee-face">
-                      <SeatFace seat={s} size={58} />
-                      {on && (
-                        <span className="nominee-check" aria-hidden="true">
-                          <Check size={14} strokeWidth={3} />
-                        </span>
-                      )}
-                    </span>
-                    <span className="nominee-name">{self ? (zh ? "你" : "You") : s.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {isHost && writing && (
-              <form
-                className="field sup-custom"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!custom.trim()) return;
-                  g("custom", { text: custom.trim() });
-                  setCustom("");
-                  setWriting(false);
-                }}
-              >
-                <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={30} aria-label={zh ? "自己出一个称号" : "Your own title"} placeholder={zh ? "比如：今晚最会点歌" : "e.g. Best playlist tonight"} autoFocus />
-                <button type="submit" className="btn btn-primary btn-sm" disabled={!custom.trim()}>
-                  {zh ? "用这个" : "Use it"}
-                </button>
-              </form>
-            )}
-            <HostRow>
-              <HostButton onClick={() => g("skip")}>
-                <Shuffle size={14} />
-                {zh ? "换一个" : "Another one"}
-              </HostButton>
-              <HostButton onClick={() => setWriting((w) => !w)}>
-                <PenLine size={14} />
-                {zh ? "自己出" : "Write one"}
-              </HostButton>
-              {v.voted.length > 0 && <HostButton onClick={() => g("reveal")}>{zh ? "现在揭晓" : "Reveal now"}</HostButton>}
-            </HostRow>
+            <p className="aw-ask">{watching ? (zh ? "大家在自己手机上投票" : "Everyone is voting on their own phone") : v.myVote ? (zh ? `投给了 ${name(v.myVote)}，开奖前还能改` : `You picked ${name(v.myVote)}. You can still change it`) : zh ? "这个奖给谁？" : "Who gets it?"}</p>
+            <div className="aw-gap" />
+            <Cast
+              people={cast}
+              you={you}
+              done={voted}
+              picked={v.myVote ? [v.myVote] : []}
+              off={me}
+              label={zh ? "投给谁" : "Your vote"}
+              onPick={
+                watching
+                  ? undefined
+                  : (id) =>
+                      guard(() => {
+                        // (the ballot's number goes with it: a vote on an older ballot is dropped)
+                        g("vote", { target: id, ballot: v.ballot });
+                        sfx.tap();
+                        haptic(10);
+                      })()
+              }
+            />
           </>
+        )}
+
+        {v.phase === "open" && (
+          <Envelope
+            key={`${v.round}:${v.opener}`}
+            ref={envelope}
+            held={!opens}
+            quiet={tv || !opens}
+            label={zh ? "装着得奖人的信封" : "The winner's envelope"}
+            hint={opens ? (zh ? "你来开奖！往上拉" : "It's yours to open. Pull it up") : undefined}
+            card={opens && v.winners.length ? <SlipWinner stars={v.winners.map(star)} names={and(v.winners)} /> : <SlipBack />}
+            // (only the presenter has the name yet: time to say it, before it is on every phone)
+            hold={2200}
+            onPull={pull}
+            onStep={setStep}
+            onOut={opens ? () => g("open") : undefined}
+          />
         )}
 
         {v.phase === "reveal" && v.counts && (
-          <>
-            {v.winners.length > 0 && (
-              <div className="moment-row">
-                {v.winners.slice(0, 3).map((id) => {
-                  const s = seat(id);
-                  return s ? <Moment key={id} seat={s} kind="winner" /> : null;
-                })}
-              </div>
-            )}
-            <AwardReveal
-              title={v.title}
-              winners={v.winners.map((id) => ({ id, name: name(id), face: face(id), count: v.counts![id] ?? 0 }))}
-              nominees={Object.keys(v.counts).map((id) => ({ id, name: name(id), face: face(id), count: v.counts![id] }))}
-              flavor={flavorOf({ winners: v.winners, counts: v.counts, voted: v.voted, streak: v.streak, name })}
+          <WinScene winners={v.winners.map(star)} names={v.winners.length === 1 && v.winners[0] === me ? (zh ? "就是你！" : "It's you!") : and(v.winners)} title={tr(v.title)} handle={winner} quiet={tv} said={<Said zh={zh} winners={v.winners} counts={v.counts} voted={v.voted} streak={v.streak} name={name} />}>
+            <House
+              key={v.round}
+              ref={house}
+              people={cast.filter((s) => !v.winners.includes(s.id))}
+              target={winner}
+              only={watching || v.winners.includes(me) ? "" : me}
+              pad={!watching && !v.winners.includes(me)}
+              label={zh ? "往台上扔东西" : "Throw something at the stage"}
+              quiet={tv}
+              onToss={(_, kind) => g("throw", { kind: KINDS.indexOf(kind) })}
             />
-            {isHost ? (
-              <button type="button" className="btn btn-primary btn-lg btn-block" disabled={stampDue} onClick={() => g("next")}>
-                {v.round >= v.total ? (zh ? "开颁奖典礼" : "On to the awards") : zh ? "下一个奖" : "Next award"}
-              </button>
-            ) : (
-              <Waiting>{zh ? "等主人颁下一个奖" : "Waiting for the host"}</Waiting>
-            )}
-          </>
+          </WinScene>
         )}
 
-        {v.phase === "ceremony" && (
+        {v.phase === "ask" && reads && (
           <>
-            {/* everyone at the table, and whoever left with a trophy */}
-            <Ceremony
-              shelves={[...players.map((s) => s.id), ...gone(Object.keys(v.awards).filter((id) => v.awards[id].length > 0))].map((id) => ({
-                id,
-                name: id === me ? (zh ? "你" : "You") : name(id),
-                face: face(id),
-                awards: v.awards[id] ?? [],
-              }))}
-              mind={(() => {
-                const m = mindReader(v.hits, v.round);
-                return m && { names: m.ids.map((id) => (id === me ? (zh ? "你" : "You") : name(id))), hits: m.hits, of: m.of };
-              })()}
-            />
-            <button type="button" className="btn btn-ghost btn-block" onClick={() => setPoster(true)}>
-              <ImageDown size={16} />
-              {zh ? "颁奖海报" : "The awards poster"}
-            </button>
-            <PosterSheet
-              open={poster}
-              onClose={() => setPoster(false)}
-              poster={() => {
-                const ids = [...players.map((s) => s.id), ...gone(Object.keys(v.awards).filter((id) => v.awards[id].length > 0))];
-                // (the faces' colors, as the seats wear them)
-                const colorOf = (id: string) => AV_COLORS[seatColor(seat(id) ?? { id })];
-                return posterOf({ lang: zh ? "zh" : "en", people: ids.map((id) => ({ id, name: name(id), color: colorOf(id) })), awards: v.awards, hits: v.hits, round: v.round });
-              }}
-            />
-            {isHost && (
-              <button type="button" className="btn btn-primary btn-lg btn-block" disabled={stampDue} onClick={() => g("more")}>
-                {zh ? "再来五个奖" : "Five more awards"}
-              </button>
-            )}
+            <p className="aw-ask">{saying ? (zh ? `大声说出来：${name(saying)}！` : `Say it out loud: ${name(saying)}!`) : zh ? "只有你看得到。最像谁？" : "Only you can see this. Who does it fit?"}</p>
+            <div className="aw-gap" />
+            <Cast people={cast} you={you} picked={saying ? [saying] : []} off={me} label={zh ? "点谁的名" : "Who do you name"} onPick={(id) => (sfx.tap(), haptic(8), setSaying(id))} />
           </>
         )}
+        {v.phase === "ask" && !reads && v.asker && <Named star={star(v.asker)} lead={zh ? "正在偷偷看题的是" : "Reading the title alone:"} name={name(v.asker)} />}
+        {(v.phase === "dare" || (v.phase === "peek" && !peeks)) && v.named && (
+          <Named
+            star={star(v.named)}
+            mood="wow"
+            lead={zh ? `${v.asker === me ? "你" : name(v.asker ?? "")} 说的是` : `${v.asker === me ? "You said" : `${name(v.asker ?? "")} says`}`}
+            name={zh ? `${and([v.named])}！` : `${and([v.named])}!`}
+            line={
+              v.phase === "dare"
+                ? v.named === me
+                  ? pen.line({ zh: "想知道题目吗？喝一口就给你看", en: "Want to know the title? Drink and it's yours" }, { zh: "想知道题目吗？受罚就给你看", en: "Want to know the title? Pay up and it's yours" })
+                  : reads
+                    ? zh
+                      ? "题目只有你知道，先别说"
+                      : "Only you know the title. Keep it to yourself"
+                    : undefined
+                : v.seen
+                  ? reads
+                    ? zh
+                      ? "TA看过题了，你们俩知道就行"
+                      : "They saw it. Now it's the two of you"
+                    : zh
+                      ? "TA看过题了。想知道？问TA"
+                      : "They saw it. Want to know? Ask them"
+                  : zh
+                    ? "不想知道也行，最后大合照时揭晓"
+                    : "Fair enough. It comes out with the group photo"
+            }
+          />
+        )}
+        {peeks && <Envelope key={`peek-${v.round}`} label={zh ? "装着题目的信封，往上拉开" : "The title's envelope: pull the card up"} hint={zh ? "往上拉，偷偷看" : "Pull it up and peek"} card={<SlipTitle main={tr(v.title)} second={second} />} />}
+
+        {v.phase === "ceremony" && <FinaleScene people={ids.map(star)} last={last} awards={awards} best={best} tr={tr} zh={zh} onPick={setPoster} quiet={tv} />}
+        {v.phase === "ceremony" && <PosterSheet open={poster !== null} who={poster || null} onWho={(id) => setPoster(id ?? "")} onClose={() => setPoster(null)} night={{ lang: zh ? "zh" : "en", people: ids.map(star), titles: last, awards, best }} mode="net" />}
+      </Theatre>
+
+      <div className="game-foot aw-foot">
+        {v.phase === "setup" &&
+          (isHost ? (
+            <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSettings(true)}>
+              <SlidersHorizontal aria-hidden="true" />
+              <span className="game-setup-says">{says}</span>
+              <span className="game-setup-change">{zh ? "换" : "Change"}</span>
+            </button>
+          ) : (
+            <p className="aw-foot-note">{says}</p>
+          ))}
+        {foot.line}
+        {foot.actions && <div className="game-actions">{foot.actions}</div>}
       </div>
+      <Sheet
+        open={settings && isHost && v.phase === "setup"}
+        onClose={() => setSettings(false)}
+        lang={lang}
+        gel={GAME_BY_ID.superlatives.gel}
+        title={zh ? "这局怎么玩" : "This game"}
+        footer={
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setSettings(false)}>
+            {zh ? "好了" : "Done"}
+          </button>
+        }
+      >
+        <div className="game-setup-body">
+          <Choice
+            label={zh ? "怎么评" : "How to choose"}
+            value={v.mode === "whisper" ? "whisper" : "secret"}
+            onPick={(m) => g("config", { mode: m === "whisper" ? "whisper" : "vote" })}
+            note={modeNote(v.mode === "whisper" ? "whisper" : "secret", zh, pen.isCustom, true)}
+            options={(["secret", "whisper"] as const).map((m) => ({ value: m, label: modeName(m, zh) }))}
+          />
+          <Choice label={zh ? "几个奖" : "How many awards"} value={v.total} onPick={(n) => g("config", { total: n })} options={TOTALS.map((n) => ({ value: n, label: n }))} />
+          <Packs family={!!v.family} picked={v.packs as Pack[]} onChange={(packs) => g("config", { packs })} />
+        </div>
+      </Sheet>
     </NetFrame>
   );
 }

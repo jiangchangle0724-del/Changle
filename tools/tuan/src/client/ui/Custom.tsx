@@ -20,6 +20,7 @@ import { dayWords } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, customTail, getCustom, getCustomOffer, newKey, photoUrl, savedMe, saveMe } from "../api";
 import { askCustom, changeCustom, customDraft, keepCustomDraft, rememberCustom, sendCustomPhoto, writeCustom, type CustomInput } from "../api-custom";
+import { came } from "../came";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
@@ -872,3 +873,5 @@ export function CustomTicket({ code, fresh, lost }: { code: string; fresh: boole
     </>
   );
 }
+
+came("custom", { CustomTicket, CustomView });

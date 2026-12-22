@@ -476,11 +476,13 @@
 .split-show-one.is-off {
   transform: translateX(-18%) scale(0.86) rotate(-4deg);
 }
-/* (a small phone's picture is narrower than 惠斯勒周末's English name, which broke in two over the ring) */
+/* (as wide as its words, in the middle: a small phone's picture is narrower than 惠斯勒周末's English name, which broke in two over the ring) */
 .split-show-one > strong {
   position: absolute;
   inset-block-end: 0;
-  inset-inline: calc(-1 * var(--space-8));
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
   color: var(--color-text-2);
   font: 700 var(--text-md) / var(--leading-tight) var(--font-display);
 }
@@ -3368,6 +3370,16 @@ html[data-split-turn="down"]::view-transition-new(root) {
   position: static;
   min-height: var(--tap);
   padding-inline: var(--space-1);
+}
+/* a receipt's photo with nobody to read it: whose the reading is (the site's MembersAiLine), its words at the foot like the others' */
+.split-add-hints.is-members > a {
+  align-items: flex-end;
+  gap: var(--space-1);
+  line-height: var(--leading-tight);
+}
+.split-add-hints.is-members > a svg {
+  width: var(--text-sm);
+  height: var(--text-sm);
 }
 /* the tip and tax: cut short on a narrow phone, the arrow never */
 .split-add-extras > span > span:first-child {

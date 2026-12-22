@@ -1,23 +1,31 @@
-// When to eat: now, the next lunch or dinner, or another day and time in the coming week (as far as
-// Google has opening hours). Places are then checked against their hours at that time.
+// When to eat: now, the next lunch or dinner, or another day and time in the four weeks ahead. Places are
+// then checked against their hours at that time (Google's for that very day in the coming week, holidays
+// and all; their usual ones after that, and the picker says so).
 import { useState } from "preact/hooks";
-import { PLANNED_FROM, mealSlots, planUntil, vancouverDay, vancouverMs, type Day } from "../../engine";
-import { t, type Key } from "../i18n";
-import { dayLabel, timeLabel } from "../when";
+import { PLANNED_FROM, PLAN_DAYS, holidayOn, mealSlots, planUntil, vancouverDay, vancouverMs, type Day } from "../../engine";
+import { t, tx, type Key } from "../i18n";
+import { dayLabel, hoursNote, timeLabel, weekday } from "../when";
 import { Btn } from "./common";
 
 /** The times on offer for another day: every half hour from 7:00 to 23:30. */
 const TIMES = Array.from({ length: 34 }, (_, i) => 7 * 60 + i * 30);
 const same = (a: Day, b: Day) => a.y === b.y && a.m === b.m && a.d === b.d;
+/** "今天", "周六", "周五 · 圣诞节", "12月31日周四 · 跨年夜". */
+function dayName(d: Day, k: number, now: number): string {
+  const at = vancouverMs(d, 12 * 60);
+  const holiday = holidayOn(d);
+  const name = k > 1 && k < 7 ? weekday(at) : dayLabel(at, now, k > 6);
+  return holiday ? `${name} · ${tx(holiday)}` : name;
+}
 
 /** `onPick`: one of the ready-made times was tapped (another day still needs its time). */
 export function WhenPicker({ value, onChange, onPick }: { value: number | null; onChange: (at: number | null) => void; onPick?: () => void }) {
   const now = Date.now();
   const slots = mealSlots(now);
   const [other, setOther] = useState(value !== null && !slots.some((s) => s.at === value));
-  const days = Array.from({ length: 7 }, (_, k) => vancouverDay(now, k));
+  const days = Array.from({ length: PLAN_DAYS }, (_, k) => vancouverDay(now, k));
   const [day, setDay] = useState(() => Math.max(0, value ? days.findIndex((d) => same(d, vancouverDay(value))) : 0));
-  // Times still ahead on that day, inside the week Google has hours for.
+  // Times still ahead on that day.
   const times = (k: number) => TIMES.map((m) => vancouverMs(days[k], m)).filter((at) => at - now >= 2 * PLANNED_FROM && at < planUntil(now));
   const pickDay = (k: number) => {
     setDay(k);
@@ -49,7 +57,7 @@ export function WhenPicker({ value, onChange, onPick }: { value: number | null; 
               {days.map((d, k) =>
                 times(k).length ? (
                   <option key={k} value={k}>
-                    {dayLabel(vancouverMs(d, 12 * 60), now)}
+                    {dayName(d, k, now)}
                   </option>
                 ) : null,
               )}
@@ -65,6 +73,7 @@ export function WhenPicker({ value, onChange, onPick }: { value: number | null; 
               ))}
             </select>
           </label>
+          {hoursNote(value, now) && <p class="muted small hours-note">{hoursNote(value, now)}</p>}
           <Btn kind="primary" wide onClick={onPick}>{t("done")}</Btn>
         </div>
       )}

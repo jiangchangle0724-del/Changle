@@ -13,7 +13,7 @@ import { SONG_ROWS } from "../../../data/songs";
 import { ENERGY, FAKE_MIX, heatLean, LEAN_MS, mixFor, playing } from "../../dj/curve";
 import { fillOf, meterAdd, resting, TOSS } from "../../dj/boil";
 import { DANMU, DANMU_READY, maskDanmu } from "../../dj/danmu";
-import { ahead, midnightOk, wants } from "../../dj/midnight";
+import { ahead, mostSay, midnightOk, wants } from "../../dj/midnight";
 import { PLAN } from "../../dj/plan";
 import { SFX, SFX_TIMES } from "../../dj/sfx";
 import { aim, beatAt, beatMsOf, chargeNow, cued, deckWeights, freshDeck, grade, hasB, leader, offAir, onAir, reaim, reqOrder, rested, styleOn } from "../../dj/deck";
@@ -871,6 +871,15 @@ function wish(s: RoomState, pid: string, g: { [k: string]: unknown }, api: Api):
   return true;
 }
 
+/** 跨年: what `pid`'s phone says its clock is ahead of UTC, in minutes. True: the table's own (what most of them say) is another now. */
+function hereSaid(s: RoomState, pid: string, off: unknown, api: Api): boolean {
+  if (typeof off !== "number" || !Number.isInteger(off) || off < -720 || off > 840 || s.first.here?.[pid] === off) return false;
+  const was = tableClock(s, api);
+  s.first.here = { ...s.first.here, [pid]: off };
+  return tableClock(s, api) !== was;
+}
+const tableClock = (s: RoomState, api: Api) => mostSay(s.first.here ?? {}, api.ids(), api.ids().find((p) => api.isHost(p)) ?? null);
+
 /**
  * Midnight, as the speaker counted it: the song on now ends, and the new year's first goes in: the one
  * the most want; none put forward, the next on the 歌单; nothing on it, the speaker's own (`yt`). Once
@@ -1212,6 +1221,10 @@ export const dj: GameDef<RoomState> = {
       }
       case "first": {
         if (!wish(s, pid, g, api)) return api.quiet();
+        return;
+      }
+      case "here": {
+        if (!hereSaid(s, pid, g.off, api)) return api.quiet();
         return;
       }
       case "plan": {
@@ -1963,7 +1976,7 @@ export const dj: GameDef<RoomState> = {
       dancer: s.dancer,
       autoNext: s.autoNext,
       boil: s.boil,
-      first: s.first,
+      first: { list: s.first.list, done: s.first.done, on: s.first.on, ...(s.first.here ? { off: tableClock(s, api) ?? undefined } : {}) },
       plan: s.plan,
     };
   },

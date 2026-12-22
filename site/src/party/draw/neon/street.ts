@@ -1,9 +1,9 @@
 import type { Ink } from "../Replay";
-import { Card, hex, linear, Spread, type Batch, type Program, type Target } from "./card";
-import { DOWN_F, FULL_V, INK_F, SPARK_F, SPARK_V, UP_F } from "./glsl";
+import { hex, linear, Spread, type Batch, type Program, type Target } from "./card";
 import { FLOATS, LINES, Pieces } from "./pieces";
 import type { Plan } from "./plan";
-import { BOX_V, GLIMMER_F, LOT_F, SKY_F, SLOTS, TILE, TILE_F, TILE_PX, TUBE_V, VIEW_F, WORD_F, WORD_V } from "./streetGlsl";
+import { SLOTS } from "./streetGlsl";
+import type { Works } from "./works";
 
 /** One thing hanging on the street: a drawing, the word it is of, and the color most of it is in. */
 export type Sign = { lines: readonly Ink[]; word: string; color: string };
@@ -24,7 +24,8 @@ const LINE = 104;
  * behind, a wet road in front with all of it upside down, and rain. What stands where is a `Plan`
  * (plan.ts); `cam` is how far along the street the view is; how it is drawn is in streetGlsl.ts.
  *
- * It draws itself while something moves (`wake`), and half as often while only the rain does.
+ * It draws itself while something moves (`wake`), and half as often while only the rain does. What it is
+ * drawn with is there before it and stays after it (works.ts).
  */
 export class Street {
   cam = 0;
@@ -38,9 +39,6 @@ export class Street {
   tick: ((now: number) => boolean) | null = null;
   private moving = false;
 
-  private gl: WebGL2RenderingContext;
-  private card!: Card;
-  private prog!: Record<"tile" | "sky" | "lot" | "tube" | "word" | "glimmer" | "down" | "up" | "view" | "spark", Program>;
   private w = 0;
   private h = 0;
   private dpr = 1;
@@ -48,10 +46,13 @@ export class Street {
   private plan: Plan | null = null;
   private signs: Sign[] = [];
   private batches: { b: Batch; n: number }[] = [];
-  private sparkBatch!: Batch;
+  private sparkBatch: Batch;
   private sparks: Spark[] = [];
-  private brick: WebGLTexture | null = null;
   private words: { tex: WebGLTexture; w: number; h: number; wide: number[] } | null = null;
+  /** how big the picture is that comes out, and where it goes (null: the canvas) */
+  private W = 0;
+  private H = 0;
+  private out: Target | null = null;
   /** two pictures drawn at once: the houses, and the signs on them (with their depth) */
   private houses: { a: WebGLTexture; b: WebGLTexture; fb: WebGLFramebuffer } | null = null;
   private tubes: { a: WebGLTexture; b: WebGLTexture; fb: WebGLFramebuffer; z: WebGLRenderbuffer } | null = null;
@@ -62,70 +63,49 @@ export class Street {
   private last = 0;
   private slow = 0;
   private seen = 0;
-  private gone = false;
+  private over = false;
+  private stopped = false;
   private born = performance.now();
 
   constructor(
-    readonly canvas: HTMLCanvasElement,
-    /** one picture to keep, not a street to walk along: as sharp as asked, whatever it takes */
+    readonly works: Works,
+    /** one picture to keep, not a street to walk along: as sharp as asked, whatever it takes, and read with `pixels` */
     private still = false,
   ) {
-    const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: still });
-    if (!gl) throw new Error("no webgl2");
-    this.gl = gl;
-    this.setup();
-    canvas.addEventListener("webglcontextlost", this.onLost);
-    canvas.addEventListener("webglcontextrestored", this.onBack);
+    works.finish();
+    this.sparkBatch = works.card.batch();
+    if (!still)
+      works.up = {
+        lost: () => {
+          cancelAnimationFrame(this.raf);
+          this.raf = 0;
+        },
+        back: () => {
+          // (nothing it had is there any more)
+          this.sparkBatch = works.card.batch();
+          this.batches = [];
+          this.words = this.houses = this.tubes = this.light = null;
+          this.sizeUp();
+          this.hang();
+          this.wake();
+        },
+      };
   }
 
-  private onLost = (e: Event) => {
-    e.preventDefault();
-    this.gone = true;
-    cancelAnimationFrame(this.raf);
-    this.raf = 0;
-  };
-  private onBack = () => {
-    this.gone = false;
-    this.setup();
-    this.sizeUp();
-    this.hang();
-    this.wake();
-  };
-
-  private setup() {
-    const gl = this.gl;
-    const card = (this.card = new Card(gl));
-    const piece = ["aLine", "aMore", "aColor"];
-    this.prog = {
-      tile: card.program(FULL_V, TILE_F),
-      sky: card.program(BOX_V, SKY_F),
-      lot: card.program(BOX_V, LOT_F),
-      tube: card.program(TUBE_V, INK_F, piece),
-      word: card.program(WORD_V, WORD_F),
-      glimmer: card.program(FULL_V, GLIMMER_F),
-      down: card.program(FULL_V, DOWN_F),
-      up: card.program(FULL_V, UP_F),
-      view: card.program(FULL_V, VIEW_F),
-      spark: card.program(SPARK_V, SPARK_F, piece),
-    };
-    this.sparkBatch = card.batch();
-    this.batches = [];
-    this.words = null;
-    this.houses = null;
-    this.tubes = null;
-    this.light = null;
-    // the brickwork, once
-    const t = card.target(TILE[0] * TILE_PX, TILE[1] * TILE_PX, false);
-    gl.useProgram(this.prog.tile.p);
-    gl.uniform1f(this.prog.tile.u("uFlip"), 1);
-    card.pass(t);
-    gl.bindTexture(gl.TEXTURE_2D, t.tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.deleteFramebuffer(t.fb);
-    this.brick = t.tex;
+  get canvas() {
+    return this.works.canvas;
+  }
+  private get gl() {
+    return this.works.gl;
+  }
+  private get card() {
+    return this.works.card;
+  }
+  private get prog() {
+    return this.works.prog;
+  }
+  private get gone() {
+    return this.over || this.works.gone;
   }
 
   /** The canvas is this big (street px); `dpr`: canvas px to one of them. */
@@ -138,6 +118,13 @@ export class Street {
     this.wake();
   }
 
+  /** the canvas was made anew and nothing is on it yet: it would be shown black */
+  private blank = false;
+  /** Outside its own turn (the page found out it has another size): not left black until then. */
+  settle() {
+    if (this.blank) this.frame();
+  }
+
   private get px() {
     return this.dpr * this.quality;
   }
@@ -146,11 +133,8 @@ export class Street {
     return this.w;
   }
 
-  private sizeUp() {
-    if (this.gone || !this.w || !this.h) return;
+  private drop() {
     const { gl, card } = this;
-    const W = (this.canvas.width = Math.max(8, Math.round(this.w * this.px)));
-    const H = (this.canvas.height = Math.max(8, Math.round(this.h * this.px)));
     for (const t of [this.houses, this.tubes]) {
       if (!t) continue;
       gl.deleteTexture(t.a);
@@ -159,6 +143,22 @@ export class Street {
     }
     if (this.tubes) gl.deleteRenderbuffer(this.tubes.z);
     this.light?.drop();
+    card.drop(this.out);
+    this.houses = this.tubes = this.light = this.out = null;
+  }
+
+  private sizeUp() {
+    if (this.gone || !this.w || !this.h) return;
+    const { gl, card } = this;
+    this.drop();
+    const W = (this.W = Math.max(8, Math.round(this.w * this.px)));
+    const H = (this.H = Math.max(8, Math.round(this.h * this.px)));
+    if (this.still) this.out = card.target(W, H, false);
+    else {
+      this.canvas.width = W;
+      this.canvas.height = H;
+      this.blank = true;
+    }
     const two = () => {
       const a = card.texture(W, H, false, false);
       const b = card.texture(W, H, false, false);
@@ -196,10 +196,7 @@ export class Street {
   private hang() {
     if (this.gone) return;
     const gl = this.gl;
-    for (const { b } of this.batches) {
-      gl.deleteBuffer(b.buf);
-      gl.deleteVertexArray(b.vao);
-    }
+    this.batches.forEach(({ b }) => this.forget(b));
     this.batches = this.signs.map((s) => {
       const all = new Pieces();
       all.lay(s.lines, true);
@@ -209,6 +206,11 @@ export class Street {
       return { b, n: all.count };
     });
     this.letters();
+  }
+
+  private forget(b: Batch) {
+    this.gl.deleteBuffer(b.buf);
+    this.gl.deleteVertexArray(b.vao);
   }
 
   /** The words, written once (and again when the letters they are written in have come). */
@@ -254,18 +256,26 @@ export class Street {
   /** Something changed: draw, and keep drawing at full speed for `ms`. */
   wake(ms = 500) {
     this.until = Math.max(this.until, performance.now() + ms);
-    if (!this.raf && !this.gone && !this.still) this.raf = requestAnimationFrame(this.loop);
+    if (!this.raf && !this.gone && !this.still && !this.stopped) this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /** Something lies over it: it stands still, and the phone has its hands free. */
+  stop(on: boolean) {
+    if (on === this.stopped) return;
+    this.stopped = on;
+    if (!on) this.wake();
   }
 
   private loop = (now: number) => {
     this.raf = 0;
-    if (this.gone) return;
+    if (this.gone || this.stopped) return;
     const busy = now < this.until || this.moving || this.sparks.length > 0;
     // (only the rain is moving: thirty pictures a second do)
     if (busy || now - this.drawn > 31) {
       this.drawn = now;
-      this.frame(now);
+      // (first: a canvas that changes its size is empty until it is drawn on)
       if (busy) this.pace(now);
+      this.frame(now);
     }
     if (busy || this.moving || this.rain > 0) this.raf = requestAnimationFrame(this.loop);
   };
@@ -294,10 +304,10 @@ export class Street {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  private standing(plan: Plan, time: number) {
+  private *standing(plan: Plan, time: number): Generator<void> {
     const { gl, card } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.houses!.fb);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.viewport(0, 0, this.W, this.H);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 0);
@@ -309,10 +319,11 @@ export class Street {
     gl.uniform1f(p.u("uFoot"), plan.city);
     gl.uniform1f(p.u("uTime"), time);
     this.box(p, this.cam, 0, this.w, plan.ground);
+    yield;
     p = this.prog.lot;
     gl.useProgram(p.p);
     gl.uniform1f(p.u("uTime"), time);
-    card.read(p, "uBrick", 0, this.brick!);
+    card.read(p, "uBrick", 0, this.works.brick!);
     for (const l of seen) {
       gl.uniform4f(p.u("uLot"), l.own, l.shop, l.foot, l.panel ? this.show : 1);
       gl.uniform3f(p.u("uTint"), ...hex(l.tint));
@@ -322,10 +333,8 @@ export class Street {
     }
   }
 
-  private hanging(plan: Plan) {
-    const { gl, card, px } = this;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
+  private *hanging(plan: Plan): Generator<void> {
+    const { gl, card, px, W, H } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.tubes!.fb);
     gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST);
@@ -347,6 +356,7 @@ export class Street {
       gl.bindVertexArray(b.b.vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n);
     });
+    yield;
     const words = this.words;
     if (words) {
       p = this.prog.word;
@@ -385,7 +395,7 @@ export class Street {
   private flying(now: number, t: Target | null, gain: number) {
     const n = this.sparks.length;
     if (!n) return;
-    const { gl, px } = this;
+    const { gl, px, W, H } = this;
     const d = new Float32Array(n * FLOATS);
     const c = new Uint32Array(d.buffer);
     this.sparks.forEach((s, i) => {
@@ -398,8 +408,8 @@ export class Street {
     const p = this.prog.spark;
     gl.useProgram(p.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null);
-    gl.viewport(0, 0, t ? t.w : this.canvas.width, t ? t.h : this.canvas.height);
-    gl.uniform2f(p.u("uRes"), this.canvas.width, this.canvas.height);
+    gl.viewport(0, 0, t ? t.w : W, t ? t.h : H);
+    gl.uniform2f(p.u("uRes"), W, H);
     gl.uniform1f(p.u("uFlip"), t ? 1 : -1);
     gl.uniform1f(p.u("uGain"), gain);
     gl.enable(gl.BLEND);
@@ -413,17 +423,22 @@ export class Street {
 
   /** One picture, now. */
   frame(now = performance.now()) {
+    for (const _ of this.passes(now));
+  }
+
+  /** The same a pass at a time: the first picture a program ever draws takes a phone a while (ahead.ts). */
+  *passes(now: number): Generator<void> {
     this.moving = this.tick?.(now) ?? false;
     const plan = this.plan;
     if (this.gone || !plan || !this.light || !this.houses || !this.tubes || this.gl.isContextLost()) return;
-    const { gl, card } = this;
+    const { gl, card, W, H, out } = this;
     const { down, up } = this.light;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
     const time = this.rain > 0 ? ((now - this.born) / 1000) % 600 : 7;
     this.sparks = this.sparks.filter((s) => now - s.born < s.life * 1000);
-    this.standing(plan, time);
-    this.hanging(plan);
+    yield* this.standing(plan, time);
+    yield;
+    yield* this.hanging(plan);
+    yield;
 
     let p = this.prog.glimmer;
     gl.useProgram(p.p);
@@ -434,12 +449,14 @@ export class Street {
     card.read(p, "uC1", 1, this.tubes.b);
     card.read(p, "uW1", 2, this.houses.b);
     card.pass(down[0]);
+    yield;
     this.flying(now, down[0], 2.2);
     this.light.run();
+    yield;
 
     p = this.prog.view;
     gl.useProgram(p.p);
-    gl.uniform1f(p.u("uFlip"), -1);
+    gl.uniform1f(p.u("uFlip"), out ? 1 : -1);
     gl.uniform2f(p.u("uRes"), W, H);
     gl.uniform1f(p.u("uPx"), this.px);
     gl.uniform1f(p.u("uCam"), this.cam);
@@ -458,17 +475,35 @@ export class Street {
     gl.uniform2f(p.u("uFarPx"), 1 / up[1].w, 1 / up[1].h);
     gl.uniform3f(p.u("uRoom"), 0.0125, 0.0118, 0.026);
     gl.uniform2f(p.u("uAmount"), 1.2, 0.17);
-    card.pass(null);
-    this.flying(now, null, 1);
+    card.pass(out);
+    this.blank = false;
+    yield;
+    this.flying(now, out, 1);
   }
 
-  /** Finished with it: the graphics card forgets everything. */
+  /** The picture to keep, as it came out. */
+  pixels(): ImageData {
+    const { gl, W, H } = this;
+    const all = new Uint8ClampedArray(W * H * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.out!.fb);
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(all.buffer));
+    return new ImageData(all, W, H);
+  }
+
+  /** Taken down: what is its own goes, what it was drawn with stays for the next one. */
   destroy() {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
-    this.gone = true;
-    this.canvas.removeEventListener("webglcontextlost", this.onLost);
-    this.canvas.removeEventListener("webglcontextrestored", this.onBack);
-    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+    if (!this.gone) {
+      this.drop();
+      [...this.batches.map((x) => x.b), this.sparkBatch].forEach((b) => this.forget(b));
+      if (this.words) this.gl.deleteTexture(this.words.tex);
+    }
+    this.over = true;
+    this.tick = null;
+    if (this.still) return;
+    this.works.up = null;
+    this.canvas.remove();
+    this.canvas.width = this.canvas.height = 4;
   }
 }

@@ -19,7 +19,8 @@ test("the owner can save a weekly cover and posters and copy the edited post", a
   await expect.poll(() => pics.evaluateAll((images: HTMLImageElement[]) =>
     images.every((image) => image.complete && image.naturalWidth === 1080 && image.naturalHeight === 1440),
   )).toBe(true);
-  await expect(page.getByRole("link", { name: "保存图片" })).toHaveCount(await pics.count());
+  // (the posters come one after another, each with its way to save it)
+  await expect.poll(async () => (await page.getByRole("link", { name: "保存图片" }).count()) - (await pics.count())).toBe(0);
   const title = page.getByRole("textbox", { name: /标题/ });
   expect([...(await title.inputValue())].length).toBeLessThanOrEqual(20);
   const body = page.getByRole("textbox", { name: /正文/ });

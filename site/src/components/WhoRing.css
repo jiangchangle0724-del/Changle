@@ -1,12 +1,12 @@
 /* tonight's people round a small table (WhoRing.tsx). --u: one pixel of a 390px phone, by the room there is */
-.who {
+.wr {
   --u: 1px;
   position: relative;
   height: calc(272px * var(--tall, 1));
   margin: 0 -18px;
   overflow: hidden;
 }
-.who-table {
+.wr-table {
   position: absolute;
   left: 50%;
   top: calc(50% + (var(--low) + 10) * var(--u));
@@ -15,14 +15,14 @@
   transform: translate(-50%, -46%);
   pointer-events: none;
 }
-.who-hub {
+.wr-hub {
   position: absolute;
   z-index: 95;
   left: 50%;
   top: calc(50% + (var(--low) - 16) * var(--u));
   transform: translate(-50%, -50%);
 }
-.who-seat {
+.wr-seat {
   position: absolute;
   left: 0;
   top: 0;
@@ -37,25 +37,25 @@
   cursor: grab;
   touch-action: none;
 }
-.who-seat.is-held {
+.wr-seat.is-held {
   cursor: grabbing;
   will-change: transform;
 }
-.who-shade {
+.wr-shade {
   position: absolute;
   inset: auto 24% 8%;
   height: 9%;
   border-radius: 50%;
   background: radial-gradient(closest-side, color-mix(in oklab, var(--color-bg) 85%, transparent), transparent);
 }
-.who-seat:focus {
+.wr-seat:focus {
   outline: none;
 }
-.who-seat:is(.is-on, :focus-visible) .guest-body {
+.wr-seat:is(.is-on, :focus-visible) .guest-body {
   filter: drop-shadow(0 0 3px var(--color-text)) drop-shadow(0 0 3px var(--color-text));
 }
 /* names on a layer of their own: never behind the next one, never smaller than 12px */
-.who-name {
+.wr-name {
   position: absolute;
   left: 0;
   top: 0;
@@ -72,21 +72,21 @@
   text-overflow: ellipsis;
   pointer-events: none;
 }
-.who-name.is-number {
+.wr-name.is-number {
   color: var(--color-text-2);
 }
-.who-name.is-on {
+.wr-name.is-on {
   background: var(--color-text);
   color: var(--color-on-accent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .who {
+  .wr {
     transition: height var(--dur-enter) var(--ease-out);
   }
-  .who-seat > .guest {
+  .wr-seat > .guest {
     animation: crew-in calc(1.15 * var(--dur-emphasis)) var(--ease-out) backwards;
   }
-  .who-seat.is-gone > .guest {
+  .wr-seat.is-gone > .guest {
     animation: crew-out calc(0.8 * var(--dur-emphasis)) ease-in forwards;
   }
 }
