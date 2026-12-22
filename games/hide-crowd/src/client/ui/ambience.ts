@@ -4,44 +4,63 @@
 // motion the sea holds still and there's no steam.
 import * as THREE from "three";
 import { ARENA, STALLS } from "../../engine";
+import type { Hour } from "../daylight";
 import { SCENE_PER_WORLD } from "../people";
 
 const sceneX = (x: number) => (x - ARENA.width / 2) * SCENE_PER_WORLD;
 
-/** The sea: bands of light rolling over it and glints, worked into its own material's shader. */
-export function shimmer(material: THREE.MeshStandardMaterial): { update(time: number, reduced: boolean): void } {
-  const clock = { value: 0 };
+/**
+ * The sea: bands of light rolling over it and glints, worked into its own material's shader. Towards the
+ * horizon it takes the sky's colour, as still water does; by night the lights over the water stand in it
+ * as long, shaking streaks.
+ */
+export function shimmer(material: THREE.MeshStandardMaterial): { update(time: number, reduced: boolean, hour: Hour): void } {
+  const uniforms = { seaTime: { value: 0 }, seaSky: { value: new THREE.Vector3() }, seaGlow: { value: new THREE.Vector3() }, seaNight: { value: 0 } };
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.seaTime = clock;
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vSea;")
-      .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.0)).xz;");
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSea;")
+      .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvSea = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vSea;\nuniform float seaTime;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSea;\nuniform float seaTime;\nuniform vec3 seaSky;\nuniform vec3 seaGlow;\nuniform float seaNight;\nfloat seaHash(float n) { return fract(sin(n * 91.345) * 47453.5453); }")
       .replace(
         "#include <color_fragment>",
-        [
-          "#include <color_fragment>",
-          "float seaWave = sin(vSea.x * 1.6 + seaTime * 0.8) * sin(vSea.y * 2.2 - seaTime * 0.6) + 0.5 * sin((vSea.x + vSea.y) * 3.3 + seaTime * 1.2);",
-          "diffuseColor.rgb *= 0.88 + 0.2 * smoothstep(0.2, 1.3, seaWave);"
-        ].join("\n")
+        `#include <color_fragment>
+float seaWave = sin(vSea.x * 1.6 + seaTime * 0.8) * sin(vSea.z * 2.2 - seaTime * 0.6) + 0.5 * sin((vSea.x + vSea.z) * 3.3 + seaTime * 1.2);
+diffuseColor.rgb *= 0.88 + 0.2 * smoothstep(0.2, 1.3, seaWave);
+// (seen from low down it's more sky than sea)
+vec3 seaWay = normalize(cameraPosition - vSea);
+float seaMirror = pow(1.0 - clamp(seaWay.y, 0.0, 1.0), 4.0);
+diffuseColor.rgb *= 1.0 - 0.8 * seaMirror;`
       )
       .replace(
         "#include <emissivemap_fragment>",
-        [
-          "#include <emissivemap_fragment>",
-          "float seaGlint = sin(vSea.x * 17.0 + seaTime * 1.9) * sin(vSea.y * 23.0 - seaTime * 1.5) * sin((vSea.x - vSea.y) * 11.0 + seaTime * 2.6);",
-          // (sparse: only where a slow, wide swell is up do the glints come)
-          "float seaPatch = smoothstep(0.35, 1.0, sin(vSea.x * 0.7 - seaTime * 0.35) * sin(vSea.y * 0.9 + seaTime * 0.25) + 0.3);",
-          "totalEmissiveRadiance += vec3(smoothstep(0.9, 0.99, seaGlint) * seaPatch * 2.2);"
-        ].join("\n")
+        `#include <emissivemap_fragment>
+totalEmissiveRadiance += seaSky * (0.06 + 0.8 * seaMirror) * (0.9 + 0.12 * seaWave);
+totalEmissiveRadiance += seaGlow * seaMirror * exp(-abs(vSea.x + 24.0) * 0.07) * (0.45 + 0.35 * seaWave);
+float seaGlint = sin(vSea.x * 17.0 + seaTime * 1.9) * sin(vSea.z * 23.0 - seaTime * 1.5) * sin((vSea.x - vSea.z) * 11.0 + seaTime * 2.6);
+// (sparse: only where a slow, wide swell is up do the glints come)
+float seaPatch = smoothstep(0.35, 1.0, sin(vSea.x * 0.7 - seaTime * 0.35) * sin(vSea.z * 0.9 + seaTime * 0.25) + 0.3);
+totalEmissiveRadiance += vec3(smoothstep(0.9, 0.99, seaGlint) * seaPatch * 2.2) * (1.0 - 0.75 * seaNight);
+if (seaNight > 0.01) {
+  // (a streak for each light over the water, straight towards whoever looks, broken by the swell)
+  float seaLane = (vSea.x - cameraPosition.x) / max(1.0, cameraPosition.z - vSea.z) * 34.0 + 0.22 * sin(vSea.z * 5.0 + seaTime * 1.4) + 0.14 * sin(vSea.z * 11.0 - seaTime * 2.1);
+  float seaCell = floor(seaLane);
+  float seaLucky = seaHash(seaCell);
+  float seaStreak = smoothstep(0.5, 0.08, abs(fract(seaLane) - 0.5)) * step(0.35, seaLucky);
+  vec3 seaLamp = mix(vec3(1.0, 0.62, 0.26), mix(vec3(1.0, 0.85, 0.6), vec3(0.6, 0.75, 1.0), step(0.86, seaLucky)), step(0.6, seaLucky));
+  totalEmissiveRadiance += seaLamp * seaStreak * seaNight * smoothstep(-9.0, -26.0, vSea.z) * (0.22 + 0.5 * seaHash(seaCell + 7.0)) * (0.65 + 0.35 * sin(vSea.z * 7.0 + seaTime * 2.0 + seaCell));
+}`
       );
   };
   material.customProgramCacheKey = () => "sea-shimmer";
   material.needsUpdate = true;
   return {
-    update(time, reduced) {
-      if (!reduced) clock.value = time / 1000;
+    update(time, reduced, hour) {
+      uniforms.seaSky.value.set(...hour.horizon);
+      uniforms.seaGlow.value.set(...hour.glow).multiplyScalar(Math.max(0, 1 - hour.stars * 1.4) * (hour.up < 30 ? 1 : 0.35));
+      uniforms.seaNight.value = hour.lamps;
+      if (!reduced) uniforms.seaTime.value = time / 1000;
     }
   };
 }

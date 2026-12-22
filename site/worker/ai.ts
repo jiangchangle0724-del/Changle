@@ -87,8 +87,8 @@ export function aiSchema(q: (s: string) => void) {
 
 const dayOf = (now: number) => dayKey("ai", now).slice("ai@".length);
 const deviceId = (s: string) => /^[A-Za-z0-9_-]{1,48}$/.test(s);
-const ok = (json: unknown): Reply => ({ status: 200, json });
-const bad = (status: number, error: string): Reply => ({ status, json: { error } });
+export const ok = (json: unknown): Reply => ({ status: 200, json });
+export const bad = (status: number, error: string): Reply => ({ status, json: { error } });
 
 function budget(sql: SqlStorage, env: AiEnv, day: string) {
   const month = day.slice(0, 7);
@@ -105,7 +105,7 @@ export function aiReport(sql: SqlStorage, env: AiEnv, now: number) {
   return { ...budget(sql, env, day), uses, flags };
 }
 
-function text(value: unknown, min: number, max: number) {
+export function text(value: unknown, min: number, max: number) {
   if (typeof value !== "string") return null;
   const s = value.trim();
   const length = Array.from(s).length;
@@ -221,7 +221,7 @@ const release = (sql: SqlStorage, uid: string) => pending.get(sql)?.delete(uid);
 export type Off = "key" | "cap" | "limit" | "timeout" | "error";
 
 /** Whether AI may run now, and for whom: the key, this month's spend against the cap, the account or phone. */
-function gate(sql: SqlStorage, env: AiEnv, account: string | undefined, device: string, now: number) {
+export function gate(sql: SqlStorage, env: AiEnv, account: string | undefined, device: string, now: number) {
   const day = dayOf(now);
   const { month, capUsd, microUsd } = budget(sql, env, day);
   const key = env.ANTHROPIC_API_KEY?.trim() ?? "";
@@ -231,7 +231,7 @@ function gate(sql: SqlStorage, env: AiEnv, account: string | undefined, device: 
 }
 
 /** One forced-tool call to Haiku. The player pays a use only when `read` accepts the answer. */
-async function ask<T>(
+export async function ask<T>(
   sql: SqlStorage, g: ReturnType<typeof gate>, master: boolean, now: number,
   call: { system: string; tool: { name: string }; maxTokens: number; content: string },
   read: (answer: Answer) => T | null,

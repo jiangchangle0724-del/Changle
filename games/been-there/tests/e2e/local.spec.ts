@@ -83,6 +83,16 @@ test("第二次到开普敦放当地热歌：只在一台设备上放（有大�
   await tv.page.goto(`/trip/tv/${code}`);
   await expect(tv.page.locator(".lobby-tv")).toBeVisible({ timeout: 20_000 });
   const p = await newPhone(browser, "游", contextOptions);
+  // (what each postcard said, kept as it comes: it's gone again in a few seconds)
+  await p.ctx.addInitScript(() => {
+    const w = window as unknown as { cards: string[] };
+    w.cards = [];
+    setInterval(() => {
+      const card = document.querySelector(".postcard");
+      const text = [...(card?.querySelectorAll("h2, p") ?? [])].map((x) => x.textContent).join(" ");
+      if (text && !w.cards.includes(text)) w.cards.push(text, card!.querySelector("h2")!.firstChild!.textContent!.trim());
+    }, 100);
+  });
   const asked = await apple(p.ctx);
   await joinWithTeam(p, code);
   await p.page.getByRole("button", { name: "加一个电脑队" }).click();
@@ -92,14 +102,16 @@ test("第二次到开普敦放当地热歌：只在一台设备上放（有大�
   await expect(p.page.locator('.decide[data-kind="roll"]:not(.waiting) .btn.primary:not(.off)'), "our team throws first").toBeVisible({ timeout: 20_000 });
   // The big screen's sound is off (the M key: also the press that lets it play sound at all).
   await tv.page.keyboard.press("m");
-  const phoneNow = p.page.locator(".playwin .now-playing");
+  const phoneNow = p.page.locator(".game .now-playing");
   const tvNow = tv.page.locator(".screen .now-playing");
   const song = (page: Phone) => page.page.locator("html").getAttribute("data-song");
   const end = p.page.locator('.decide[data-kind="end"]:not(.waiting) .btn.primary');
   /** Play on to the end of our turn, and end it once the phone shows the city we landed in. */
   const endTurnIn = async (city: string) => {
     await playUntil([p], async () => (await end.count()) > 0, 90_000, { skip: ["end"] });
-    await expect(p.page.locator(".playwin .arrival h3"), "the phone has drawn the landing").toContainText(city, { timeout: 30_000 });
+    await expect(p.page.locator(".status .feed"), "the phone has told the landing").toContainText(/./, { timeout: 30_000 });
+    // (the question is built while the token is still on its way: the postcard comes with the stamp)
+    await expect.poll(() => p.page.evaluate(() => (window as unknown as { cards: string[] }).cards), { message: "a postcard from each new city", timeout: 20_000 }).toContain(city);
     await expect(phoneNow, `no song on a first visit (${city})`).toHaveCount(0);
     await end.click();
     await expect(end).toHaveCount(0);
@@ -108,10 +120,12 @@ test("第二次到开普敦放当地热歌：只在一台设备上放（有大�
     // Our first throw: Cape Town, a first visit. Its buy prompt has the price in rand too.
     const buy = p.page.locator('.decide[data-kind="buy"]:not(.waiting)');
     await playUntil([p], async () => (await buy.count()) > 0, 60_000, { skip: ["buy"] });
-    await expect(buy.locator(".brief .local-money")).toHaveText("约 1,300 兰特");
-    // The arrival card below it: hello, how to say it and what it means; the time and weather there now; the money.
-    const arrival = p.page.locator(".playwin .arrival");
-    await expect(arrival.locator("h3")).toContainText("开普敦", { timeout: 30_000 });
+    await expect(buy.locator(".buy-price .local-money")).toHaveText("约 1,300 兰特");
+    // The postcard it gets from a new city: hello, and how to say it; the time and the weather there now.
+    await expect.poll(() => p.page.evaluate(() => (window as unknown as { cards: string[] }).cards.join("|")), { timeout: 30_000 }).toMatch(/开普敦.*Molo.*读作「莫洛」，意思是「你好（科萨语）」.*当地时间 \d\d:\d\d · 雨 12°C/s);
+    // The city's sheet, a tap on the board, has the same and the money.
+    await p.page.locator('.sp[data-at="3"] .wedge').dispatchEvent("click");
+    const arrival = p.page.locator(".sheet-bg:not([hidden]) .city-now");
     await expect(arrival.locator(".arrival-hello")).toContainText("Molo");
     await expect(arrival.locator(".arrival-say")).toHaveText("读作「莫洛」，意思是「你好（科萨语）」");
     const there = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Johannesburg" });
@@ -124,7 +138,8 @@ test("第二次到开普敦放当地热歌：只在一台设备上放（有大�
     expect(Math.min(ahead, 1440 - ahead), "Cape Town's time, give or take a minute").toBeLessThanOrEqual(1);
     await expect(arrival.locator(".arrival-wx")).toHaveText("此刻 雨 12°C");
     await expect(arrival.locator(".arrival-cur")).toHaveText("南非兰特$1 约 17 兰特");
-    // A first visit: the city's recording (the touchdown), no song anywhere, nothing asked of Apple.
+    await p.page.keyboard.press("Escape");
+    // A first visit: the city's recording (with the postcard), no song anywhere, nothing asked of Apple.
     await expect(phoneNow).toHaveCount(0);
     await expect(tvNow).toHaveCount(0);
     expect([...asked, ...tvAsked]).toEqual([]);
@@ -138,7 +153,6 @@ test("第二次到开普敦放当地热歌：只在一台设备上放（有大�
     // would play it, but its sound is off: nothing plays, nothing is asked of Apple. The phone says where
     // it's playing.
     await playUntil([p], async () => (await phoneNow.count()) > 0, 90_000, { skip: ["end"] });
-    await expect(p.page.locator(".playwin .arrival h3")).toContainText("开普敦");
     await expect(tvNow).toHaveAttribute("data-state", "muted", { timeout: 10_000 });
     await expect(tvNow.locator(".np-where")).toHaveText("这台设备的声音关着");
     await expect(phoneNow).toHaveAttribute("data-state", "elsewhere");

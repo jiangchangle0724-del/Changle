@@ -2,6 +2,8 @@ import { Check, Eye, EyeOff, ImageDown, PenLine, Shuffle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_PACKS, deckFor, PACKS, TITLES, type Pack } from "../../data/superlatives";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { GameToy } from "../../games/GameToy";
+import { Choice } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import type { PenaltyCall } from "../../components/PenaltyStamp";
 import { GAME_BY_ID } from "../../games/registry";
@@ -14,7 +16,7 @@ import { NameFace, PassCurtain } from "../common";
 import { flavorOf, mindReader } from "./flavor";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { posterOf } from "./poster";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
+import { personColor } from "../../lib/people";
 import { PosterSheet } from "./PosterSheet";
 import { AwardCard, AwardReveal, Ceremony, PackChips } from "./parts";
 import "../../styles/party.css";
@@ -346,38 +348,41 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       </button>
     ) : undefined;
 
+  const modes = { secret: zh ? "传手机投票" : "Secret ballot", point: zh ? "一起指" : "Point together", whisper: zh ? "偷偷问" : "Paranoia" };
+  const setup =
+    phase.k === "setup"
+      ? {
+          says: [modes[mode], zh ? `${total} 个奖` : `${total} awards`, zh ? `${packs.length} 个题库` : `${packs.length} pack${packs.length > 1 ? "s" : ""}`],
+          children: (
+            <>
+              <Choice
+                label={zh ? "怎么投" : "How to vote"}
+                value={mode}
+                onPick={setMode}
+                note={mode === "secret" ? (zh ? "手机传一圈，每人投一票，谁投的谁不知道" : "The phone goes round and everyone votes; nobody knows who chose whom") : mode === "point" ? (zh ? "不传手机，数到三大家一起指人" : "No passing the phone: on three, everyone points") : (zh ? "一个人看题点名，题目不公开" : "One person reads it and names someone; the title stays secret")}
+                options={(["secret", "point", "whisper"] as const).map((m) => ({ value: m, label: modes[m] }))}
+              />
+              <Choice label={zh ? "几个奖" : "How many awards"} value={total} onPick={setTotal} options={[5, 8, 12].map((n) => ({ value: n, label: n }))} />
+              <section className="set-item">
+                <h3 className="set-label">{zh ? "题库" : "Title packs"}</h3>
+                <PackChips picked={packs} onChange={pickPacks} />
+              </section>
+            </>
+          ),
+        }
+      : undefined;
+
   return (
-    <GameShell title={GAME_BY_ID.superlatives.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: voter?.id ?? named?.id ?? asker?.id }} status={{ kind: "round", current: phase.k === "setup" ? 1 : round, total }} actions={actions}>
+    <GameShell setup={setup} title={GAME_BY_ID.superlatives.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: voter?.id ?? named?.id ?? asker?.id }} status={phase.k === "setup" ? undefined : { kind: "round", current: round, total }} actions={actions}>
       <div className="sup" ref={body}>
         {phase.k === "setup" && (
-          <div className="stack" style={{ gap: 16 }}>
-            <AwardCard title={title} round={1} total={total} />
-            <div className="panel setup-panel">
-              <span className="field-label">{zh ? "怎么玩" : "How it goes"}</span>
-              <div className="seg" role="group">
-                <button type="button" aria-pressed={mode === "secret"} onClick={() => setMode("secret")}>
-                  {zh ? "传手机投票" : "Secret ballot"}
-                </button>
-                <button type="button" aria-pressed={mode === "point"} onClick={() => setMode("point")}>
-                  {zh ? "一起指" : "Point together"}
-                </button>
-                <button type="button" aria-pressed={mode === "whisper"} onClick={() => setMode("whisper")}>
-                  {zh ? "偷偷问" : "Paranoia"}
-                </button>
-              </div>
-              {mode === "whisper" && <p className="sup-pack-count">{zh ? "一个人自己看题，当众点名；被点名的人喝一口才能看题" : "One person reads the title alone and names someone; the one named drinks to see it"}</p>}
-              <span className="field-label">{zh ? "几个奖" : "How many awards"}</span>
-              <div className="seg" role="group">
-                {[5, 8, 12].map((n) => (
-                  <button key={n} type="button" aria-pressed={total === n} onClick={() => setTotal(n)}>
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <span className="field-label">{zh ? "题库" : "Title packs"}</span>
-              <PackChips picked={packs} onChange={pickPacks} />
-            </div>
-          </div>
+          <GameToy id="superlatives">
+            {mode === "secret"
+              ? zh ? "每轮一个称号，传手机偷偷投票，票最多的上台领奖" : "One title a round. Vote in secret, and whoever gets the most takes the award"
+              : mode === "point"
+                ? zh ? "每轮一个称号，数到三一起指，被指最多的上台领奖" : "One title a round. On three, everyone points. Most fingers takes the award"
+                : pen.line({ zh: "一个人自己看题，当众说出一个名字。被点名的喝一口才能看题", en: "One person reads the title alone and says a name out loud. The one named drinks to see it" }, { zh: "一个人自己看题，当众说出一个名字。被点名的受罚才能看题", en: "One person reads the title alone and says a name out loud. The one named takes the penalty to see it" })}
+          </GameToy>
         )}
 
         {(phase.k === "pass" || phase.k === "ballot" || phase.k === "point") && <AwardCard title={title} round={round} total={total} custom={written} />}
@@ -556,7 +561,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               <ImageDown size={16} />
               {zh ? "颁奖海报" : "The awards poster"}
             </button>
-            <PosterSheet open={poster} onClose={() => setPoster(false)} poster={() => posterOf({ lang: zh ? "zh" : "en", people: players.map((p) => ({ id: p.id, name: p.name, color: AV_COLORS[colorFor(p.name)] })), awards, hits, round })} />
+            <PosterSheet open={poster} onClose={() => setPoster(false)} poster={() => posterOf({ lang: zh ? "zh" : "en", people: players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i) })), awards, hits, round })} />
           </>
         )}
 

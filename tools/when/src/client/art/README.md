@@ -1,18 +1,27 @@
 # 约时间 · When Works: pictures / 图片
 
+Since 2026-12-21 every picture on the pages, in what people share and in the link previews is drawn by
+code: `dishes.ts` has the twelve dishes and the plate, `scene.ts` the round table, the faces and the
+icon's scene, and `scripts/og.mjs` turns them into `../share/`. The four `.webp` files below are from
+the night look before it; nothing uses them any more and they are not built or sent anywhere.
+
+2026-12-21 起，页面、分享的图、链接的图都由代码画：`dishes.ts` 是十二样菜和盘子，`scene.ts` 是圆桌、
+脸和图标里的画面，`scripts/og.mjs` 把它们画进 `../share/`。下面四张 `.webp` 是以前夜场样子的，现在
+没有地方用，不打包也不上线。
+
+## The four from 2026-11-13 / 2026-11-13 的四张
+
 AI-made with OpenAI's built-in image generation by Codex on 2026-11-13, then resized and
 compressed to WebP. Prompts describe only what to draw; no other product's name or picture was
 used as a reference. The site's own `site/src/party/straightface/art/backdrop.webp` was inspected
-for the shared night palette before drawing. `invite-bg.webp` and `result-bg.webp` are the
-backgrounds of the pictures the pages draw (`../picture.ts`); `empty.webp` is the best three while
-nobody has answered (`../ui/Event.tsx`, 2026-11-20); `home.webp` is for 约时间's card on
-changle.ca's tools page, which is still hidden.
+for the shared night palette before drawing. `invite-bg.webp` and `result-bg.webp` were the
+backgrounds of the pictures the pages drew; `empty.webp` the best three while nobody had answered;
+`home.webp` was never used.
 
 由 Codex 于 2026-11-13 使用 OpenAI 内置图片生成工具绘制，再缩放、压缩为 WebP。提示词只描述
 要画的东西，不使用其他产品的名称或图片作参考。绘制前查看了本站自己的
 `site/src/party/straightface/art/backdrop.webp`，沿用夜色色调。`invite-bg.webp` 和 `result-bg.webp`
-是页面画的邀请图、结果图的背景（`../picture.ts`）；`empty.webp` 在还没有人填时的「最佳前三」里
-（`../ui/Event.tsx`，2026-11-20）；`home.webp` 留给主站工具页上约时间的卡片，那张卡片还藏着。
+以前是邀请图、结果图的背景；`empty.webp` 以前在还没有人填时的「最佳前三」里；`home.webp` 一直没用上。
 
 All four: flat illustration, soft gradients, no outlines; calm, low contrast deep indigo and
 purple night (around `#0e0c22`) with warm amber lamp light. No text, letters, numbers, logos,

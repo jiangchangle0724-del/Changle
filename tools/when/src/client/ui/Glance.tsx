@@ -1,14 +1,15 @@
 // 一眼看全部日子 (2026-12-03): above the grid of "everyone", once more than two weeks are asked about,
-// the days as a small calendar, each as bright as the most people free in one of its slots (the
-// grid's own colors), the best time's day starred and today marked. A tap goes to that day's row.
+// the days as a small calendar, each as full as the largest share of people free at one of its times
+// (as the grid's own cells fill), the best time's day starred and today marked. A tap goes to that day.
 // Weeks with no day asked about are left out; the days around those asked about stay faint.
 import { addDays, dateLabel, dayLabel, weekday } from "../../engine";
 import type { Day, Lang } from "../../engine";
 import { t } from "../i18n";
 import { IconStar } from "./common";
+import { level } from "./Grid";
 
-/** One day asked about: the most people free in one of its slots, and how bright that is (0 to 4). */
-export type GlanceDay = { day: Day; yes: number; heat: number };
+/** One day asked about: the most people free at one of its times, and their share of everyone, 0 to 1. */
+export type GlanceDay = { day: Day; yes: number; share: number };
 
 /** More days than this, and "everyone" opens with the calendar. */
 export const GLANCE_FROM = 15;
@@ -57,12 +58,13 @@ export function Glance({ days, best, today, lang, onGo }: { days: GlanceDay[]; b
               type="button"
               class="glance-day"
               key={day}
-              data-heat={asked.heat}
+              data-full={asked.share === 1 ? "" : undefined}
               data-today={day === today ? "" : undefined}
               data-best={day === best ? "" : undefined}
               aria-label={day === best ? `${said}${t("glanceBest")}` : said}
               onClick={() => onGo(day)}
             >
+              <i class="cup" style={{ transform: level(asked.share) }} />
               {above && <small>{above}</small>}
               <b>{date}</b>
               {day === best && <IconStar size={10} />}

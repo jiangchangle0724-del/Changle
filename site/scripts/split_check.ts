@@ -410,7 +410,8 @@ async function walk(lang: Lang, width: number, height: number) {
         // (what scrolls sideways inside a row of its own, like 记一笔's names, may run past the edge)
         let inRow = false;
         for (let up = el.parentElement; up && up !== document.body && !inRow; up = up.parentElement) inRow = ["auto", "scroll"].includes(getComputedStyle(up).overflowX);
-        if (r.width && (r.right > w + 0.5 || r.left < -0.5) && !el.closest(".ui-visually-hidden") && !inRow) found.push(`${el.tagName.toLowerCase()}.${el.className} ${Math.round(r.left)}..${Math.round(r.right)}`);
+        // (nor what can't be seen, waiting at the side: whether the page is wider for it is measured below)
+        if (r.width && (r.right > w + 0.5 || r.left < -0.5) && !el.closest(".ui-visually-hidden") && !inRow && el.checkVisibility({ opacityProperty: true })) found.push(`${el.tagName.toLowerCase()}.${el.className} ${Math.round(r.left)}..${Math.round(r.right)}`);
       }
       return { scroll: document.documentElement.scrollWidth - w, found: found.slice(0, 4) };
     });

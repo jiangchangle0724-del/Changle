@@ -8,11 +8,20 @@ import type { Scene } from "./kit";
  * English. A frame that drinks, in words or picture, has `custom`: the strip shows it when the table
  * has its own penalty, 全家模式 included.
  */
-export type RuleFrame = { say: T; scene: Scene; custom?: { say: T; scene?: Scene } };
+export type RuleFrame = {
+  say: T;
+  scene: Scene;
+  /** A photograph of the game itself (a file under /art/v1/how, 1080 × 454), for one that looks like
+   * nothing drawn: it fills the stage, and the scene stands in until it has come. */
+  photo?: string;
+  custom?: { say: T; scene?: Scene };
+};
 type Three = [RuleFrame, RuleFrame, RuleFrame];
 
 const t = (zh: string, en: string): T => ({ zh, en });
 const f = (zh: string, en: string, scene: Scene, custom?: { say: T; scene?: Scene }): RuleFrame => ({ say: t(zh, en), scene, custom });
+/** A frame that shows the game itself. */
+const real = (photo: string, frame: RuleFrame): RuleFrame => ({ ...frame, photo: `/art/v1/how/${photo}.webp` });
 
 export const FRAMES: Partial<Record<GameId, Three>> = {
   truth: [
@@ -33,22 +42,32 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     }),
     f("抽到什么，照着做", "Do what your card says.", { left: { prop: "card", label: "K" }, center: { mascot: "point", mark: "!" } }),
   ],
+  // (the real 3D table: games/been-there)
   trip: [
-    f("掷骰子，绕地球一圈", "Roll the dice and travel the world.", {
-      left: { prop: "dice", motion: "shake" },
-      center: { prop: "globe", motion: "spin" },
-      right: { mascot: "cheer" },
-    }),
-    f("买下城市，盖民宿收租", "Buy cities, build, collect rent.", {
-      left: { prop: "city" },
-      center: { mascot: "cheer" },
-      right: { prop: "coins", motion: "bounce" },
-    }),
-    f("每座城都有一条真规则", "Every city has a rule from a real fact.", {
-      left: { prop: "flood", motion: "sway" },
-      center: { mascot: "dizzy", mark: "!" },
-      right: { prop: "city" },
-    }),
+    real(
+      "trip-roll",
+      f("掷骰子，绕地球一圈", "Roll the dice and travel the world.", {
+        left: { prop: "dice", motion: "shake" },
+        center: { prop: "globe", motion: "spin" },
+        right: { mascot: "cheer" },
+      }),
+    ),
+    real(
+      "trip-build",
+      f("买城市、盖房子，别人来了付租金", "Buy cities and build. Visitors pay you rent.", {
+        left: { prop: "city" },
+        center: { mascot: "cheer" },
+        right: { prop: "coins", motion: "bounce" },
+      }),
+    ),
+    real(
+      "trip-win",
+      f("总资产先到 $3,500 的赢", "First to $3,500 in cash and cities wins.", {
+        left: { prop: "coins" },
+        center: { mascot: "cheer", wear: "crown" },
+        right: { prop: "city" },
+      }),
+    ),
   ],
   superlatives: [
     f("每轮一个称号", "One title each round.", { players: 4, center: { prop: "trophy", motion: "pop" } }),

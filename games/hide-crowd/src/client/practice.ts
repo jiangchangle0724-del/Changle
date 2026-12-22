@@ -32,7 +32,7 @@ const RIVALS = 3;
  */
 const DEMO_VIEWER = "practice-screen";
 const DEMO_RIVALS = 4;
-const DEMO_ROUND_MS = 45_000;
+export const DEMO_ROUND_MS = 45_000;
 const DEMO_GAP_MS = 4_000;
 /** a passer-by's run lasts a second or so; a body that keeps running longer looks like a player */
 const LONG_RUN_MS = 1_800;

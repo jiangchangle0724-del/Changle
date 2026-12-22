@@ -12,6 +12,7 @@ import { playersOf } from "../online/players";
 import { RoomProvider, useRoom } from "../online/RoomContext";
 import { useWakeLock } from "../party/sensors";
 import { cameBackFromEnd, markWent, tripUrl, wentTo } from "../party/trip/link";
+import { readdress } from "../router";
 import { ONLINE_GAMES, ONLINE_MIN, type GameView, type RoomView, type SeatView, type TripView } from "../shared/protocol";
 import { TablePenalty, useStore } from "../store";
 import { TvHide } from "../party/hide/TvHide";
@@ -89,7 +90,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   const up = !!room;
   useEffect(() => {
     if (up && create && room.playing) track("start", room.playing, "tv"); // TV opens already playing (DJ), without a host tap
-    if (up) window.history.replaceState(window.history.state, "", `/tv/${code}`);
+    if (up) readdress(`/tv/${code}`);
   }, [up, code]);
 
   let body: ReactNode;

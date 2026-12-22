@@ -1,9 +1,9 @@
-// The game on a phone (issue #37): the map's size (small fits the whole board, medium and large draw it
-// bigger and drag), remembered on the phone; bigger tokens that stay whole when several teams share a
+// The game on a phone (issue #37; the table fills the screen since 12-21): the map's size (small shows the
+// whole board, medium and large draw it bigger and drag), remembered on the phone; bigger tokens that stay whole when several teams share a
 // city; every key screen at 390x844, 375x667 and 320x568 with no sideways scrolling and its buttons at
 // least 44 px, inside the screen; and the keyboard never covering a trade's amounts.
 import { devices, expect, test, type Page } from "@playwright/test";
-import { closeAll, createRoom, explain, fits, joinWithTeam, newPhone, quizOff, tap, type Phone } from "./phones";
+import { closeAll, createRoom, explain, fits, joinWithTeam, newPhone, openMenu, quizOff, tap, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -71,7 +71,7 @@ const ZOOM_M = 1.5;
 
 /** Pick a size in the menu. */
 async function pickSize(p: Phone, label: string) {
-  await p.page.locator(".menu-btn").click();
+  await openMenu(p);
   await p.page.locator(".setting-row .seg").getByRole("button", { name: label, exact: true }).click();
   await expect(p.page.locator(".setting-row .seg").getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
   await p.page.keyboard.press("Escape");
@@ -136,8 +136,8 @@ test("地图大小：小、中、大，记在这台手机上；大地图用手�
   await expect(p.page.locator(".stage .boardwrap")).toHaveAttribute("data-map", "l");
   await expect.poll(async () => (await board(p.page)).zoom, { timeout: 5_000 }).toBeCloseTo(2.2, 1);
   // (out of the way: the play window, and the hint that shows the first time)
-  if ((await p.page.locator('.playwin[data-open="1"]').count()) > 0) await p.page.locator(".playwin-x").click();
-  await expect(p.page.locator('.playwin[data-open="1"]')).toHaveCount(0);
+  if ((await p.page.locator('.playwin:not(.bare)[data-open="1"]').count()) > 0) await p.page.locator(".playwin-x").click();
+  await expect(p.page.locator('.playwin:not(.bare)[data-open="1"]')).toHaveCount(0);
   await p.page.waitForTimeout(800);
 
   // A tap on a city in sight opens its sheet, as on the whole board. (The map eases over to the team on
@@ -449,7 +449,6 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
   await joinWithTeam(a, code);
   await joinWithTeam(b, code);
   await c.page.goto(`/trip/r/${code}`);
-  await c.page.getByRole("button", { name: "New team" }).click();
   await expect(c.page.locator(".teams li.mine")).toBeVisible();
   const phones = [a, b, c];
   for (const p of phones) await fits(p, "lobby");
@@ -464,12 +463,11 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
       const q = (s: string) => document.querySelector(s);
       const pop = q(".quizpop:not(.settling)");
       return {
-        over: !!q("main.over"),
+        over: !!q(".game.finale"),
         quiz: !!pop && pop.getAttribute("data-state") === "ask" && !pop.getAnimations().some((x) => x.playState === "running"),
         auction: !!q('.playwin[data-open="1"] .decide.auction'),
-        roll: !!q('.playwin[data-open="1"] .decide[data-kind="roll"]:not(.waiting)') && !q(".settling") && !q(".ride") && !q(".playwin.moving"),
-        quiet: !q(".banner.me") && !q('.playwin[data-open="1"]') && !q(".ride") && !q(".touchdown") && !q(".quizpop") && !q(".sheet-bg:not([hidden])") && !q(".roll-moment"),
-        touchdown: !!q(".touchdown"),
+        roll: !!q('.playwin[data-open="1"] .decide[data-kind="roll"]:not(.waiting)') && !q(".settling") && !q(".ride"),
+        quiet: !q(".banner.me") && !q('.playwin[data-open="1"]') && !q(".ride") && !q(".quizpop") && !q(".sheet-bg:not([hidden])") && !q(".roll-moment"),
       };
     });
   // The screens of another team's turn (the board, the menu, a trade) are checked together, in one quiet
@@ -491,7 +489,6 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
         }
         continue;
       }
-      if (s.touchdown) await p.page.locator(".touchdown").click({ timeout: 800 }).catch(() => {});
       if (s.quiz && !done.has("quiz")) {
         await fits(p, "quiz", ".quizpop");
         done.add("quiz");
@@ -523,10 +520,12 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
         await expect(open).toHaveCount(0);
         done.add("menu");
       }
-      if (s.quiet && !done.has("trade") && (await p.page.locator("nav.tabs button").nth(2).click({ timeout: 5_000 }).then(() => true, () => false))) {
+      if (s.quiet && !done.has("trade") && (await p.page.locator("nav.tabs .tab-trade").click({ timeout: 5_000 }).then(() => true, () => false))) {
         const sheet = open.locator(".sheet");
         await expect(sheet.locator(".composer")).toBeVisible();
-        await sheet.locator(".composer .choices .btn").first().click();
+        // (whom to trade with: with one other team there's nobody to pick)
+        await sheet.locator(".partner").first().click();
+        await expect(sheet.locator(".sides")).toBeVisible();
         await p.page.waitForTimeout(300);
         await fits(p, "trade", ".sheet-bg:not([hidden]) .sheet .x");
         await p.page.keyboard.press("Escape");
@@ -571,9 +570,8 @@ test("键盘弹出来时，交易金额那一格在键盘上面，交易单不�
     };
   });
   await startWithComputer(p, code);
-  await p.page.locator("nav.tabs button").nth(2).click();
+  await p.page.locator("nav.tabs .tab-trade").click();
   const sheet = p.page.locator(".sheet-bg:not([hidden]) .sheet");
-  await sheet.locator(".composer .choices .btn").first().click();
   const cash = sheet.locator(".sides input[type=number]").first();
   await cash.click();
   await p.page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(280));

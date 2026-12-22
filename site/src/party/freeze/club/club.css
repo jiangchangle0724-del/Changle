@@ -1,0 +1,399 @@
+/*
+ * 木头人蹦迪 · the club behind the screen (ClubStage.tsx), the names and the push-over buttons on it,
+ * and the drawn club for a phone with no graphics chip. The wood's own colours are the only ones not
+ * from tokens.css: they are what the club turns into.
+ */
+.fz-club {
+  --fz-wood: #c98d4e;
+  --fz-wood-pale: #e3b273;
+  --fz-wood-deep: #6a3712;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+/* on a TV the club fills the show's own canvas */
+.tvx > :is(.fz-club, .fz-names) {
+  position: absolute;
+  z-index: 0;
+}
+.fz-club > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.fz-club.is-ready > canvas {
+  opacity: 1;
+}
+
+/* everyone's name under their feet; in the hold, a button over each of them */
+.fz-names {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity var(--dur-enter);
+}
+.fz-names.is-off {
+  opacity: 0;
+}
+.fz-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  pointer-events: auto;
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+}
+.fz-tag.is-bench {
+  pointer-events: none;
+}
+.fz-name {
+  position: absolute;
+  left: 50%;
+  top: calc(100% - var(--space-1));
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: calc(100% + var(--space-4));
+  padding: 1px var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 74%, transparent);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.fz-name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fz-name::before {
+  content: "";
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--tc);
+}
+.fz-names.is-many .fz-name,
+.fz-tag.is-bench .fz-name {
+  padding-inline: var(--space-1);
+  font-size: var(--text-xs);
+}
+.fz-tag.is-bench .fz-name {
+  background: none;
+  color: var(--color-text-2);
+  max-width: calc(100% + var(--space-1));
+}
+.fz-tag.is-bench .fz-name::before {
+  display: none;
+}
+/* on a phone the bench is behind the others: a face says enough */
+.fz-names:not(.tvx *) .fz-tag.is-bench .fz-name {
+  display: none;
+}
+.fz-tag.is-me .fz-name {
+  background: var(--tc);
+  color: var(--color-on-accent);
+}
+.fz-tag.is-me .fz-name::before {
+  display: none;
+}
+.fz-moved {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--space-2) * -1);
+  padding: 2px var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font-size: var(--text-sm);
+  font-weight: 900;
+  line-height: 1.35;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-4deg);
+  animation: fz-moved var(--dur-emphasis) var(--ease-pop) both;
+}
+@keyframes fz-moved {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) rotate(-14deg) scale(1.7);
+  }
+}
+.fz-catch-btn:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+  border-radius: var(--r-field);
+}
+
+/* on a TV: read from across the room */
+.tvx .fz-name {
+  padding: 2px 16px;
+  font-size: 28px;
+}
+.tvx .fz-names.is-many .fz-name {
+  font-size: 23px;
+}
+.tvx .fz-tag.is-bench .fz-name {
+  font-size: 22px;
+}
+.tvx .fz-name::before {
+  width: 14px;
+  height: 14px;
+}
+.tvx .fz-moved {
+  top: -26px;
+  padding: 3px 18px;
+  font-size: 32px;
+}
+
+/* ---------- the drawn club ---------- */
+.fzd {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+.fzd-wall {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--line);
+  background:
+    linear-gradient(to top, color-mix(in oklab, var(--gel-violet) 36%, transparent), transparent 72%),
+    radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--gel-pink) 74%, transparent) 0 30%, transparent 36%) 0 0 / 22px 22px,
+    var(--night-2);
+  mask-image: linear-gradient(to top, black, color-mix(in oklab, black 45%, transparent) 70%);
+}
+.fzd.is-dance .fzd-wall {
+  animation: fzd-lamps var(--beat) linear var(--beat-delay) infinite;
+}
+@keyframes fzd-lamps {
+  from {
+    filter: brightness(1.3);
+  }
+  to {
+    filter: brightness(0.7);
+  }
+}
+.fzd-ball {
+  position: absolute;
+  left: 7%;
+  top: calc(var(--bar-h) + var(--safe-top) + var(--space-4));
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(0deg, rgba(14, 12, 34, 0.5) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(90deg, rgba(14, 12, 34, 0.5) 0 1px, transparent 1px 7px),
+    radial-gradient(circle at 34% 28%, var(--moon), var(--gel) 40%, var(--dusk) 82%);
+}
+.tvx .fzd-ball {
+  top: 150px;
+  left: 12%;
+  width: 96px;
+  height: 96px;
+}
+.fzd-floor {
+  position: absolute;
+  inset: var(--line) 0 0;
+  overflow: hidden;
+  perspective: 420px;
+  perspective-origin: 50% 0;
+  background: var(--night-2);
+}
+.fzd-floor i {
+  position: absolute;
+  left: -60%;
+  right: -60%;
+  top: 0;
+  height: 190%;
+  transform: rotateX(52deg);
+  transform-origin: 50% 0;
+  background:
+    linear-gradient(var(--night) 0 0) 0 0 / 0 0,
+    repeating-linear-gradient(90deg, var(--night) 0 3px, transparent 3px 84px),
+    repeating-linear-gradient(0deg, var(--night) 0 3px, transparent 3px 84px),
+    repeating-conic-gradient(from 0deg, color-mix(in oklab, var(--gel) 62%, var(--night)) 0 25%, color-mix(in oklab, var(--gel-pink) 58%, var(--night)) 0 50%, color-mix(in oklab, var(--gel-violet) 58%, var(--night)) 0 75%, color-mix(in oklab, var(--gel-amber) 56%, var(--night)) 0 100%) 0 0 / 168px 168px;
+}
+.fzd.is-dance .fzd-floor i {
+  animation: fzd-lamps var(--beat) linear var(--beat-delay) infinite;
+}
+/* everything is wood */
+.fzd.is-wood .fzd-wall {
+  background:
+    radial-gradient(80% 90% at 50% 40%, transparent, rgba(30, 12, 4, 0.72)),
+    repeating-linear-gradient(90deg, rgba(60, 28, 8, 0.75) 0 2px, transparent 2px 56px),
+    repeating-linear-gradient(92deg, rgba(106, 55, 18, 0.22) 0 3px, transparent 3px 11px),
+    var(--fz-wood);
+  mask-image: none;
+}
+.fzd.is-wood .fzd-floor i {
+  background:
+    radial-gradient(60% 50% at 50% 24%, transparent, rgba(30, 12, 4, 0.55)),
+    repeating-linear-gradient(90deg, rgba(60, 28, 8, 0.7) 0 2px, transparent 2px 42px),
+    repeating-linear-gradient(0deg, rgba(60, 28, 8, 0.4) 0 2px, transparent 2px 168px),
+    var(--fz-wood-pale);
+}
+.fzd.is-wood .fzd-ball {
+  background: radial-gradient(circle at 34% 28%, var(--fz-wood-pale), var(--fz-wood) 55%, var(--fz-wood-deep));
+}
+.fzd-sign {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  width: min(76%, 340px);
+  color: color-mix(in oklab, var(--gel) 45%, var(--moon));
+  text-align: center;
+  text-shadow: 0 0 18px var(--gel);
+  transform: translateX(-50%);
+}
+.fzd-sign b {
+  font: 900 var(--text-3xl) / var(--leading-tight) var(--font-display);
+  white-space: pre-line;
+}
+.fzd-sign small {
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.fzd-sign .pose-pic {
+  height: min(150px, 60%);
+  min-height: 90px;
+}
+.tvx .fzd-sign {
+  width: 520px;
+}
+.tvx .fzd-sign b {
+  font-size: 72px;
+}
+.tvx .fzd-sign .pose-pic {
+  height: 230px;
+}
+.fzd.is-wood .fzd-sign {
+  color: #3a1a08;
+  text-shadow: 0 1px 0 rgba(255, 224, 176, 0.35);
+}
+.fzd-one {
+  position: absolute;
+  transform: translate(-50%, -92%);
+}
+.fzd-toy {
+  position: relative;
+  display: block;
+  height: 100%;
+  transform-origin: 50% 96%;
+}
+.fzd-toy svg {
+  display: block;
+  height: 100%;
+  overflow: visible;
+}
+.fzd-wood {
+  position: absolute;
+  inset: 0;
+}
+.fzd .du-arm {
+  transform-box: view-box;
+}
+.fzd .du-arm.is-left {
+  transform: rotate(calc(22deg + var(--la) * 112deg));
+  transform-origin: 15px 88px;
+}
+.fzd .du-arm.is-right {
+  transform: rotate(calc(-22deg - var(--ra) * 112deg));
+  transform-origin: 105px 88px;
+}
+.fzd .du-mouth,
+.fzd .du-shut,
+.fzd .is-asleep .du-eyes {
+  display: none;
+}
+.fzd .is-asleep .du-shut {
+  display: inline;
+}
+.fzd-one.is-asleep,
+.fzd-one.is-bench {
+  opacity: 0.62;
+}
+.fzd.is-dance .fzd-toy {
+  animation: fzd-hop var(--beat) ease-in-out var(--beat-delay) infinite;
+}
+.fzd.is-dance .fzd-one:nth-child(even) .fzd-toy {
+  animation-delay: calc(var(--beat-delay) - var(--beat) / 2);
+}
+.fzd.is-dance .du-arm.is-left {
+  animation: fzd-arm-l calc(var(--beat) * 2) ease-in-out var(--beat-delay) infinite alternate;
+}
+.fzd.is-dance .du-arm.is-right {
+  animation: fzd-arm-r calc(var(--beat) * 2) ease-in-out var(--beat-delay) infinite alternate;
+}
+@keyframes fzd-hop {
+  0%,
+  100% {
+    transform: scale(1.09, 0.9);
+  }
+  45% {
+    transform: translateY(-15%) scale(0.98, 1.03);
+  }
+}
+@keyframes fzd-arm-l {
+  to {
+    transform: rotate(122deg);
+  }
+}
+@keyframes fzd-arm-r {
+  to {
+    transform: rotate(-122deg);
+  }
+}
+/* a wooden one: a wash of its own colour over the wood */
+.fzd.is-wood .fzd-one:not(.is-bench) {
+  --own: var(--tc);
+}
+.fzd.is-wood .fzd-one:not(.is-bench) .fzd-toy {
+  --tc2: color-mix(in oklab, var(--own) 46%, var(--fz-wood));
+  transform: rotate(var(--tilt));
+}
+.fzd.is-wood .fzd-one:not(.is-bench) .dumpling {
+  --tc: var(--tc2);
+  filter: saturate(0.8) sepia(0.28);
+}
+.fzd.is-wood .du-eyes,
+.fzd.is-wood .du-smile,
+.fzd-one.is-gold :is(.du-eyes, .du-smile) {
+  display: none;
+}
+.fzd.is-wood .is-bench :is(.du-eyes, .du-smile) {
+  display: inline;
+}
+.fzd-one.is-gold .dumpling {
+  --tc: #f2b13c;
+  filter: sepia(0.5) saturate(1.5);
+}
+.fzd.is-wood .fzd-one.is-down .fzd-toy {
+  transform: rotate(82deg) translate(4%, 22%);
+}
+.fzd-one.is-down {
+  transition: transform var(--dur-enter) var(--ease-pop);
+}
+.fzd.is-end .fzd-one.is-gold {
+  transform: translate(-50%, -96%) scale(1.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fz-moved,
+  .fzd.is-dance :is(.fzd-wall, .fzd-floor i, .fzd-toy, .du-arm.is-left, .du-arm.is-right) {
+    animation: none;
+  }
+}

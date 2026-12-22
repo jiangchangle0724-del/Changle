@@ -15,9 +15,11 @@ import { fileURLToPath } from "node:url";
 import { COLLECTIONS } from "../src/games/collections";
 import { HOW } from "../src/games/how";
 import { GAMES } from "../src/games/registry";
+import { RULES_TEXT } from "../src/lib/ahead";
 import { gameTitle, pathOf } from "../src/router";
 import { WORLDS, type World } from "../src/split/worlds";
 import { TOOLS, type ToolId } from "../src/tools/ids";
+import { csp } from "./csp";
 
 const SITE = "https://changle.ca";
 const NAME = "开席 Lazy Susan";
@@ -130,6 +132,17 @@ console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, 
 
 const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
+
+// The pages' policy (csp.ts), with the fingerprints of the script written in index.html itself and of the
+// Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+const headers = readFileSync(join(dist, "_headers"), "utf8");
+if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
+// (local runs against a rooms server of their own: the pages may ask that one)
+const local = (process.env.VITE_ROOMS_URL ?? "").trim().replace(/\/$/, "");
+write("_headers", headers.replace("{{csp}}", csp(inline, local ? `${local.replace(/^ws/, "http")} ${local.replace(/^http/, "ws")}` : undefined)));
+const long = readFileSync(join(dist, "_headers"), "utf8").split("\n").find((line) => line.length > 2000);
+if (long) throw new Error(`dist/_headers: a line of ${long.length} characters (Cloudflare Pages drops one over 2,000): ${long.slice(0, 80)}…`);
 
 // Include content revisions as well as names: changing only the HTML must also update the worker.
 const files = (dir: string): string[] => readdirSync(join(dist, dir), { withFileTypes: true }).flatMap((entry) => {

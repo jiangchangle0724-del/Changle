@@ -48,8 +48,9 @@ How it looks, where the art comes from and what a design change has to keep: [DE
 | `src/room` | One game room: who's in it, the host, the lobby (votes, the penalty switch), the round, the result, and what each phone or big screen is shown (never who is a player). No networking inside. |
 | `src/server` | The Cloudflare Worker. Each room is one Durable Object that moves the crowd 20 times a second during a round. |
 | `src/client` | The pages: phone screens, the big screen, practice, credits; Chinese and English. |
-| `src/client/art` | The art: the crowd (sculpted by `tools/people`), four 3D sets (made by our Blender script), the lobby's pictures and the announcer's lines. Ask for a file with `art("name")` (`base.ts`): its address changes with the file, and phones keep it for a year. See DESIGN.md. |
-| `tools/blender` | The script that builds the 3D sets. |
+| `src/client/art` | The art: the crowd (sculpted by `tools/people`), the four places (built by `tools/places`), the lobby's pictures and the announcer's lines. Ask for a file with `art("name")` (`base.ts`): its address changes with the file, and phones keep it for a year. See DESIGN.md. |
+| `tools/places` | The scripts that build the four places: `python3 tools/places/build_places.py` (half a minute), then `node tools/places/pictures.mjs` for the lobby's pictures. |
+| `tools/people` | The scripts that sculpt the crowd. |
 | `tests` | Unit tests (Node) and browser tests (`tests/e2e`, Playwright). |
 
 ## Run it on a computer
@@ -68,7 +69,7 @@ From a phone on the same Wi-Fi: `npm run dev -- --ip 0.0.0.0` and the computer's
 
 `?fps=1` on a room's address shows the frame meter (for a real phone), with the line to the room:
 its round trip and how late the latest frames came (`DESIGN.md`, between frames); `?flat=1` draws
-the flat arena instead of 3D.
+the flat arena instead of 3D; `?hour=0` to `1` holds the light at one hour of the round.
 
 ## Check it
 
