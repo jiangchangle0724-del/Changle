@@ -533,11 +533,12 @@
   font-weight: 700;
   line-height: 1.35;
 }
+/* (three lines: an idea you can't read to its end is hard to want, and in English two cut most of them short) */
 .wish-row-text > span {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   word-break: keep-all;
   overflow-wrap: anywhere;
   text-wrap: balance;
