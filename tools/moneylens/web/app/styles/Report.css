@@ -78,9 +78,10 @@
   min-height: var(--tap-crowded);
   min-width: var(--tap-crowded);
   font-variant-numeric: tabular-nums;
-  padding: 0 var(--space-1);
+  padding: 0;
   color: var(--cobalt);
   font-weight: inherit;
+  text-align: end; /* (its figures end where the others do) */
   text-decoration: underline;
   text-underline-offset: var(--space-1);
 }
@@ -118,7 +119,7 @@
   .report-table {
     --amount: calc((100cqi - var(--names)) / var(--columns));
     table-layout: fixed;
-    width: calc(var(--names) + 13 * var(--amount));
+    width: 100%; /* (or as wide as its columns come to, when that is more) */
   }
   /* (long figures take two columns' room: on a phone from $10,000.00, with room only the longest) */
   @container (max-width: 41.99rem) { .report-wide .report-table { --amount: calc((100cqi - var(--names)) * 2 / var(--columns)); } }
@@ -133,14 +134,15 @@
     overflow-wrap: anywhere;
     text-wrap: balance;
   }
-  .report-table thead th:not(:first-child) { scroll-snap-align: none end; }
+  .report-table thead th:not(:first-child) { width: var(--amount); scroll-snap-align: none end; }
   .report-table td, .report-table thead th { padding-inline: var(--space-1); }
   .report-table td, .report-cell { white-space: normal; overflow-wrap: anywhere; }
-  .report-cell { max-width: 100%; padding-inline: 0; }
+  .report-cell { max-width: 100%; }
 }
 /* a month with nothing: the amount is still there to be read out, and a dash is what is seen */
 .report-table .report-zero { position: relative; color: transparent; }
 .report-table .report-zero::after { content: "–"; position: absolute; inset-inline-end: var(--space-2); color: var(--color-text-2); font-weight: 400; }
+@media screen { .report-table .report-zero::after { inset-inline-end: var(--space-1); } }
 @media (forced-colors: active) {
   .report-table .report-zero::after { content: none; }
 }

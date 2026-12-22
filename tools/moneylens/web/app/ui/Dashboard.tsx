@@ -95,7 +95,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LedgerPick) => void;
   /** C77: the month's calendar of pay and bills */
   calendar?: () => void;
-  /** What we would like to ask the person, now and then: under their own money, never over it. */
+  /** What we would like to ask the person, now and then: under all there is of their own money. It comes late, too: last, it moves nothing. */
   invite?: ComponentChildren;
 }) {
   useLang();
@@ -135,7 +135,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   const ready = home.statements.filter((s) => s.missing.length > 0 || s.behind);
   const readyOf = (s: StatementDue): string => {
     const name = heldName(home.accounts.find((a) => a.id === s.account)?.name ?? ""), day = dayText(s.missing[0] ?? s.last, today);
-    return s.missing.length > 1 ? t("todoSince", { name, day, n: s.missing.length }) : `${name} ${day}`;
+    return s.missing.length > 1 ? t("todoSince", { name, day, n: s.missing.length }) : t("todoOne", { name, day });
   };
   const due = review ? reviewDue(store, today) : null;
   // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
@@ -172,7 +172,6 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
       {home.accounts.length > 0 && <Accounts accounts={home.accounts} worth={home.worth} today={today} open={ledger} go={worth} />}
       {of && (left || items.length > 0) && <Ahead left={left} items={items} currency={currency} today={today} own={home.own} calendar={calendar}
         open={spent && ((merchant) => spent({ merchant, currency }))} />}
-      {invite}
     </div>
     <div class="dash-side">
       {of && month && <section class="panel dashboard-spend" aria-labelledby="dash-where">
@@ -183,10 +182,11 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
         <Spend rows={shares} total={total} currency={currency} categoryText={categoryText} most={5} rest={() => overview(month)} open={spent ? (category) => spent({ month, currency, category }) : undefined} />
       </section>}
       {home.lines > 0 && <Plans budgets={home.budgets} goals={home.goals} goalReady={home.goalReady} categoryText={categoryText} toBudgets={budgets} toGoals={goals} />}
-      {/* (last: they come once the home has painted, and grow when all of them are asked for, so nothing is under them) */}
+      {/* (last of what is theirs: they come once the home has painted, and grow when all of them are asked for) */}
       {(home.active || store.list("notice").some((n) => n.muted)) &&
         <Noticed store={store} today={today} own={home.own} categoryText={categoryText} many={many}
           open={(i) => i.kind === "copies" || !spent ? ledger(null) : spent(i.pick)} />}
+      {invite}
     </div>
   </div>;
 }

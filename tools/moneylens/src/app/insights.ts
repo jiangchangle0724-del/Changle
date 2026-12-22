@@ -14,7 +14,7 @@ import { accounts, BOOK, txns } from "./ledger";
 import { onceFor } from "./once";
 import { overviewData, paceOf } from "./overview";
 import { allKnown, FRESH_DAYS, reachOf, wholeBy } from "./reach";
-import { comingRound, following, type Known } from "./series";
+import { comingRound, costNext, following, type Known } from "./series";
 import { nearTwice, twice, type LinePick } from "./transactions";
 
 const CHANGE_PERCENT = 30, CHANGE_DOLLARS = 50;
@@ -160,9 +160,8 @@ function schedules(store: Store, today: Day, byAccount: Map<string, Charge[]>, s
         if (lines[threshold - 1]!.posted >= first)
           put({ kind: "new", merchant, amount }, "notice", amount, pick, subject);
       }
-      // A changed fixed price is a better estimate than the old one. For variable bills
-      // retain the median. A weekly subscription may still come due several times.
-      const expected = r.varies ? r.typical : amount;
+      // (the same as the calendar expects of it; a weekly subscription may still come due several times)
+      const expected = costNext(r, lines.map((c) => -c.amount));
       r.yearly = (r.yearly / r.typical) * expected;
       if (due < today) continue;
       if (due < end && expected > (largestDue?.amount ?? 0)) largestDue = { amount: expected, pick };
