@@ -440,11 +440,15 @@ export function writtenMerchant(description: string): string {
 
 /** The words of `text` that fold to `guess`, one after the other, without the marks at their ends. */
 function runOf(text: string, guess: string): string | undefined {
-  const words = text.split(/\s+/).filter((w) => fold(w) !== "" || /^[&+–-]$/.test(w));
-  for (let from = 0; from < words.length; from++) for (let to = from + 1; to <= words.length; to++) {
-    const run = words.slice(from, to).join(" "), folded = fold(run);
-    if (folded === guess) return run.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+!)>]+$/gu, "");
-    if (!guess.startsWith(folded)) break;
+  const words = text.split(/\s+/), folded = words.map(fold);
+  for (let from = 0; from < words.length; from++) {
+    if (!folded[from] || !guess.startsWith(folded[from]!)) continue;
+    let so = "";
+    for (let to = from; to < words.length; to++) {
+      if (folded[to]) so = so ? `${so} ${folded[to]}` : folded[to]!;
+      if (so === guess) return words.slice(from, to + 1).filter((w, i) => folded[from + i] || /^[&+–-]$/.test(w)).join(" ").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+!)>]+$/gu, "");
+      if (!guess.startsWith(so)) break;
+    }
   }
   return undefined;
 }
