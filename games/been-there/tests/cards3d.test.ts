@@ -147,18 +147,30 @@ test("the big screen's card is held for a room to read: three fifths of the fram
   assert.equal(cards.debug(cam)!.phase, "up");
 });
 
-test("with the play window over the bottom of the board the card is held in what's left, and no taller than it", () => {
+test("the card is held in the middle of what the page leaves free, and inside it: the play window over the bottom, the teams along the top, a card at the side", () => {
   const cards = new Cards(R, COLORS);
   const { cam, seen } = rig();
   const t = (CARD_DRAW.up + CARD_DRAW.mine) / 2;
-  for (const covered of [0, 100, 180, 240]) {
-    cards.update(draw(t, true), cam, covered);
-    const shows = H - covered;
-    const held = cards.debug(cam)!;
-    const tall = (held.wide * CARD.h) / CARD.w;
-    assert.ok(tall <= shows * 0.86, `${covered} px covered: ${tall.toFixed(0)} px tall in ${shows}`);
-    const y = seen(cards.card.position).y * H;
-    assert.ok(y + tall / 2 < shows + 4 && y - tall / 2 > -4, `${covered} px covered: held at ${y.toFixed(0)}, clear of the window`);
+  // (how much is taken off the top, the right and the bottom)
+  for (const [top, right, bottom] of [
+    [0, 0, 0],
+    [0, 0, 180],
+    [60, 0, 240],
+    [60, 0, 84],
+    [40, 140, 10],
+  ]) {
+    const free = { x: (W - right) / 2, y: top + (H - top - bottom) / 2, w: W - right, h: H - top - bottom };
+    for (const far of [false, true]) {
+      cards.update({ ...draw(t, true), far }, cam, free);
+      const held = cards.debug(cam)!;
+      const tall = (held.wide * CARD.h) / CARD.w;
+      const at = seen(cards.card.position);
+      const [x, y] = [at.x * W, at.y * H];
+      const what = `${top}/${right}/${bottom} px taken: ${held.wide} × ${tall.toFixed(0)} at ${x.toFixed(0)}, ${y.toFixed(0)}`;
+      assert.ok(tall <= free.h * 0.86 && held.wide <= free.w * 0.72, `${what}: no bigger than what's free`);
+      assert.ok(Math.abs(x - free.x) < 4, `${what}: in the middle of it across`);
+      assert.ok(y + tall / 2 < H - bottom + 4 && y - tall / 2 > top - 12, `${what}: clear of what's over the table`);
+    }
   }
 });
 
