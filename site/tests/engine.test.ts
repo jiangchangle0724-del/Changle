@@ -7045,6 +7045,12 @@ test("euchre: what your partner whispers: a move you may make, for the reason it
   const c = euAdvise(euMind(last, 0))!;
   ok(c.move.t === "call" && c.move.suit !== "H", "the dealer is told to name one");
   ok(euApply(last, 0, c.move), "...and may");
+  // two hearts in hand, and the nine on the table is the third: it says which, and that it isn't held yet
+  const e = euAdvise(euMind(euState({ upcard: "9H", hands: [["AH", "KH", "AS", "9D", "10D"], ["JH", "10H", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]] }), 0))!;
+  ok(e.move.t === "order" && e.why.k === "up-many" && e.why.n === 3 && e.why.mine && !e.why.jack, `three with the one turned up (${JSON.stringify(e.why)})`);
+  // two spades and the jack of clubs make three, which nobody new would count
+  const f = euAdvise(euMind(euState({ phase: "bid2", hands: [["AS", "KS", "JC", "9D", "10D"], ["9H", "10H", "QS", "KC", "AC"], ["10C", "9C", "QD", "KH", "AD"], ["10S", "JS", "QC", "JD", "KD"]] }), 0))!;
+  ok(f.move.t === "call" && f.move.suit === "S" && f.why.k === "call-many" && f.why.n === 3 && f.why.left, `three with the other jack (${JSON.stringify(f.why)})`);
   // a full hand to throw one from
   const six = euState({ phase: "discard", trump: "H", maker: 0, hands: [["JH", "JD", "AH", "KH", "QH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]] });
   const d = euAdvise(euMind(six, 0))!;

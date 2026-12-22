@@ -61,11 +61,18 @@ export const Figure = memo(function Figure({ rel, who, mood, feel, turn, dim, L 
 
 export type Bubble = { id: string; text: string; suit?: ESuit; tone: "pass" | "call" | "think" | "chat"; feel?: GuestMood };
 
+/** Where a seat's name stands on the rail: its middle, on the screen. */
+export function tagAt(rel: Rel, L: Layout) {
+  const p = L.face[rel];
+  return {
+    x: L.cx + (rel === 1 ? Math.max(p.x + p.size * 0.06, 8 - L.cx + 34) : rel === 3 ? Math.min(p.x - p.size * 0.06, L.w - 8 - L.cx - 34) : 0),
+    y: rel === 2 ? L.cy - 0.735 * L.R : L.cy + p.y + p.size * 0.44,
+  };
+}
+
 /** The name on the rail in front of them, and what they are saying. */
 export function Tag({ rel, who, L, side, turn, note, bubble }: { rel: Rel; who: Who; L: Layout; side: "us" | "them"; turn: boolean; note?: string; bubble: Bubble | null }) {
-  const p = L.face[rel];
-  const y = rel === 2 ? L.cy - 0.735 * L.R : L.cy + p.y + p.size * 0.44;
-  const x = L.cx + (rel === 1 ? Math.max(p.x + p.size * 0.06, 8 - L.cx + 34) : rel === 3 ? Math.min(p.x - p.size * 0.06, L.w - 8 - L.cx - 34) : 0);
+  const { x, y } = tagAt(rel, L);
   // (with a word added it is wider: beside the screen's edge it starts at the edge instead of standing over the seat)
   const edge = !!note && (rel === 1 ? x < 84 : rel === 3 && L.w - x < 84);
   const at: CSSProperties = edge ? { [rel === 1 ? "left" : "right"]: 8, top: y, transform: "translateY(-50%)" } : { left: x, top: y };
