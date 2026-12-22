@@ -43,6 +43,9 @@
   命运转盘的三张和它的分享图（`public/og/wheel-of-fate.png`）是游戏自己的 3D 转盘、小玩具和人摆好了拍的（`scripts/art/wheel_how.py`，舞台在 `wheel_stage.tsx`，没有显卡也能跑，半分钟）。
   你画我猜的三张和它的分享图（`public/og/draw-and-guess.png`）是游戏自己的霓虹墙和霓虹街拍的（`scripts/art/draw_how.py`，没有显卡也能跑，一分钟）。
   国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
+  一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
+- `prop/` 里一本正经的东西（`scripts/art/serious.py`）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
+  戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**：在 `lib/art.ts` 的 `REDRAWN` 和
   `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。
 - 看新图上线没有，在地址后面加 `?z=随机数`，别直接打开它的地址：没上线时网站拿首页顶替，Cloudflare 会把首页当成这张图存一年，
@@ -67,7 +70,7 @@
 说好的镜头（桌子往下看 30 度、离它 3.2 圈远；团子往下看 24 度），图的大小和网页里的算式（`src/party/undercover/layout.ts`、`stage.css`
 开头那段）对得上，改一边要改另一边。
 
-- `python undercover.py all`（全部）或 `python undercover.py skins wear table`，单画一顶帽子写它的名字（`python undercover.py crown`）；
+- `python undercover.py all`（全部）或 `python undercover.py skins wear table`，单画一顶帽子写它的名字（`python undercover.py crown`，法官的假发是 `wig`）；
   `--draft` 出小样，在 `scripts/art/out/uc/`。要画的有：`skins` `arms` `wear` `table` `lamp` `room` `cards` `cage`。
 - 每种颜色两张：`skin/0-lit`（灯下）和 `skin/0-dim`（灯外），网页让它们一张叠一张地淡进淡出，不用现算光。
 - 加一顶帽子：写一个 `w_名字()`，登记进 `WEAR`，画出来，再在 `cast.ts` 里用上。

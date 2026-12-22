@@ -27,6 +27,8 @@ export interface MenuProps {
   /** the way out: back to the table (or the game's card); `ask` first when it ends the game for everyone (the host) */
   leave?: { label: string; ask: boolean; go: () => void };
   custom: string;
+  /** once there's one to put on: 闯关's hats (ui/Hats.tsx), inside this sheet */
+  hats?: ComponentChildren;
   /** a round by yourself waits while this is open: what it's about, on with it, from the start again, or out of it */
   pause?: { about?: ComponentChildren; again?: () => void; out: { label: string; go: () => void } };
 }
@@ -37,11 +39,13 @@ export function Menu(props: MenuProps) {
   const [music, setMusicOn] = useState(musicOn);
   const [asking, setAsking] = useState(false);
   const [home, setHome] = useState(false);
+  const [hats, setHats] = useState(false);
   useEffect(() => {
     if (props.open) return;
     setCredits(false);
     setAsking(false);
     setHome(false);
+    setHats(false);
   }, [props.open]);
   // (the question is asked here, not in a sheet of its own: one sheet closing as another opens would trip over the back button)
   if (asking && props.leave)
@@ -62,6 +66,15 @@ export function Menu(props: MenuProps) {
     return (
       <Sheet open={props.open} title={t("homeTitle")} onClose={props.onClose} wide>
         <HomeGuideBody onDone={() => setHome(false)} doneLabel={t("back")} />
+      </Sheet>
+    );
+  if (hats)
+    return (
+      <Sheet open={props.open} title={t("hats")} onClose={props.onClose} wide>
+        {props.hats}
+        <button type="button" class="btn btn-ghost btn-block" onClick={() => setHats(false)}>
+          {t("back")}
+        </button>
       </Sheet>
     );
   const { pause } = props;
@@ -133,6 +146,11 @@ export function Menu(props: MenuProps) {
                   {t(props.fullscreen.on ? "exitFullscreen" : "fullscreen")}
                 </button>
               )
+            )}
+            {props.hats && (
+              <button type="button" class="btn btn-quiet btn-block" onClick={() => setHats(true)}>
+                {t("hats")}
+              </button>
             )}
             {props.screenHref && (
               <a class="btn btn-quiet btn-block" href={props.screenHref}>
