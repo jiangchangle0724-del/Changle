@@ -60,7 +60,7 @@ test("a shop's page wears its health permit and badges; the site's owner checks 
 
   // the owner checks the number against the records, and marks it
   const owner = await phone(browser, { session: SESSION.owner });
-  await owner.goto("/tuan/my");
+  await owner.goto("/tuan/my/owner");
   const checks = owner.locator(".permit-checks");
   await checks.locator("summary").click();
   const row = checks.locator(".permit-row", { hasText: name });
@@ -121,9 +121,9 @@ test("the merchant's home: its badges, and the wall of them all with the way to 
   const { id, name } = await permitted(request);
   await handed(request, id);
   const page = await phone(browser, { session: SESSION.leader });
-  await page.goto("/tuan/my");
-  const panel = page.locator("section.panel", { has: page.getByRole("heading", { name }) });
-  const chip = panel.locator(".badge-chip");
+  await page.goto("/tuan/my/shop");
+  await expect(page.locator(".wb-card-name")).toHaveText(name);
+  const chip = page.locator(".badge-chip");
   await expect(chip).toContainText("店铺勋章");
   await expect(chip).toContainText("2/8");
   await chip.click();
@@ -143,8 +143,7 @@ test("the merchant's home cheers a badge newly earned, on a phone that saw the s
   // (a person's phone, not a script's: it cheers)
   await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
   await page.goto("/tuan/my");
-  const panel = page.locator("section.panel", { has: page.getByRole("heading", { name }) });
-  await expect(panel.locator(".badge-chip")).toContainText("1/8");
+  await expect(page.locator(".wb-name")).toHaveText(name);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // the site's owner checks its permit
@@ -162,6 +161,8 @@ test("the merchant's home cheers a badge newly earned, on a phone that saw the s
   await expect(page.getByRole("dialog").locator(".badge-cell", { hasText: "卫生许可 · 已核实" })).toBeVisible();
   // seen: not cheered again
   await page.reload();
-  await expect(panel.locator(".badge-chip")).toContainText("1/8");
+  await expect(page.locator(".wb-name")).toHaveText(name);
+  await page.locator(".tabbar-tab", { hasText: "店铺" }).click();
+  await expect(page.locator(".badge-chip")).toContainText("1/8");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

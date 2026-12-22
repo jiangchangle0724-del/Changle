@@ -37,7 +37,7 @@ export const SELL_STRINGS = {
   sellGetPage: { zh: "一个好看的店铺页：封面、颜色、Logo 都能自己换", en: "A shop page that looks good, in your own cover, colour and logo" },
   sellGetAnyDay: { zh: "商品一直摆着随时下单，想凑单时再开团购", en: "Goods buyers can order any day, and group buys when you want them" },
   sellGetBook: { zh: "台球厅、KTV、美甲也能用：客人看好空位自己约，你在手机上开台、结台", en: "Pool halls, karaoke and salons too: people see what's free and book it, and you run the tables from your phone" },
-  sellGetNoApp: { zh: "顾客不用下载 App，微信、小红书里点开就能下单", en: "No app for buyers: they order from WeChat or Xiaohongshu" },
+  sellGetNoApp: { zh: "顾客不用下载 App，微信、小红书里点开就能下单", en: "No app for buyers: they order from WeChat or RedNote" },
   sellGetRing: { zh: "新订单响一声；打开通知，手机锁着也收得到", en: "New orders ring; turn alerts on and they reach your locked phone" },
   sellGetNumbers: { zh: "收款对账、销售报表、订单从哪来，一眼看清", en: "Payments matched, sales reports, and where your orders come from" },
   sellGetMore: { zh: "店员账号、取货码、送货和邮寄", en: "Helper accounts, pickup codes, delivery and mail" },
@@ -50,7 +50,7 @@ export const SELL_STRINGS = {
   sellQCost: { zh: "开店要交钱吗？", en: "Does it cost anything?" },
   sellACost: { zh: "现在开店免费，订单也不抽成。以后也一样。", en: "Opening a shop and taking orders are free. We take no cut and won’t charge you for any extras without your consent." },
   sellQApp: { zh: "顾客要下载 App 吗？", en: "Do buyers need an app?" },
-  sellAApp: { zh: "不用。把链接或海报发出去，顾客在微信、小红书或手机浏览器里点开就能下单。", en: "No. Send the link or the poster; buyers open it in WeChat, Xiaohongshu or their phone's browser, and order." },
+  sellAApp: { zh: "不用。把链接或海报发出去，顾客在微信、小红书或手机浏览器里点开就能下单。", en: "No. Send the link or the poster; buyers open it in WeChat, RedNote or their phone's browser, and order." },
   sellQPaid: { zh: "钱怎么收？", en: "How do I get paid?" },
   sellAPaid: { zh: "顾客照你在店里写的方式付给你，比如 e-Transfer 或现金，钱不经过温村好物。收款对账帮你把银行的到账邮件和订单对上。", en: "Buyers pay you the way your shop says, such as e-Transfer or cash; the money never passes through Van Finds. Matching payments pairs your bank's deposit emails with your orders." },
   sellQWeb: { zh: "我不会做网站，也能开吗？", en: "I can't build websites. Can I still do this?" },
@@ -60,7 +60,7 @@ export const SELL_STRINGS = {
 
   sellEndTitle: { zh: "今天就开张", en: "Open today" },
   sellEndLine: { zh: "申请只要几分钟，手机上就能填。", en: "Applying takes a few minutes, on your phone." },
-  sellHave: { zh: "已经有店了？去「我的团」", en: "Have a shop already? Go to My group buys" },
+  sellHave: { zh: "已经有店了？去商家后台", en: "Have a shop already? Go to My shop" },
 } as const;
 
 addStrings(SELL_STRINGS);

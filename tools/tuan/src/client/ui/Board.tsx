@@ -26,11 +26,11 @@ import { slotDayWords, t, type Key } from "../i18n";
 import { lookingAt } from "../look";
 import { replaceAddress } from "../nav";
 import { Facts, longText, unitCount, useClock, whenIn, whenShort } from "./BookCard";
-import { brandStyle, IconBack, IconDown, IconNext, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { brandStyle, IconDown, IconNext, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { tick as felt } from "./haptic";
 import { IconPhone } from "./icons-my";
-import { onReturn, TroublePanel, useMerchant } from "./My";
+import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { TicketHead } from "./Ticket";
 import { dayState, DayStrip, LongStepper, PeopleStepper, Times } from "./Times";
 
@@ -163,10 +163,7 @@ export function Board({ slug, query }: { slug: string; query: URLSearchParams })
   return (
     <div class="page page-grouped page-with-dock board" data-waiting={page || trouble ? undefined : ""}>
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`} data-back="">
-          <IconBack />
-          {t("myTitle")}
-        </a>
+        <BackLink or={`${BASE}/my`} />
         {page?.plan && can(page.rights, "page") && (
           <a class="link-btn" href={`${BASE}/my/s/${slug}/booking`}>
             {t("bdSettings")}

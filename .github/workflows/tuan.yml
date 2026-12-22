@@ -23,16 +23,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # One phone engine a job, side by side: each starts its own local Worker, so the tool's daily caps
-  # (300 pictures, 300 orders) are counted for one engine's tests, and the run takes half as long.
+  # Each job starts its own local Worker, so the tool's daily caps (300 pictures, 300 orders) are
+  # counted for its tests alone. Chrome's engine in one job; WebKit's tests take longer and are in
+  # two halves, side by side (together they ran out of the half hour on 2026-12-22).
   test:
-    name: test (${{ matrix.browser }})
+    name: test (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        include:
+          - { name: chromium, browser: chromium, part: 1/1 }
+          - { name: "webkit, first half", browser: webkit, part: 1/2 }
+          - { name: "webkit, second half", browser: webkit, part: 2/2 }
     defaults:
       run:
         working-directory: tools/tuan
@@ -50,12 +54,12 @@ jobs:
         if: matrix.browser == 'chromium'
       - run: npm test
         if: matrix.browser == 'chromium'
-      - run: npx playwright test --project=${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.part }}
         env:
           CI: "1"
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.browser }}-${{ strategy.job-index }}
           path: tools/tuan/playwright-report
           retention-days: 7

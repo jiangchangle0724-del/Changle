@@ -104,13 +104,7 @@ export function FirstThings({ home, loading, focusNext }: { home: MyHome; loadin
     const contact = index < 0 && (kind === "question" || kind === "empty");
     return (
       <a class="setup-step" key={href} data-next={first ? "" : undefined} href={contact ? `${BASE}/my/s/${slug}` : href}
-        target={kind === "application" ? "_self" : undefined}
-        onClick={(event) => {
-          if (kind !== "question" || contact || event.ctrlKey || event.metaKey || event.shiftKey) return;
-          event.preventDefault();
-          document.querySelectorAll<HTMLButtonElement>(".shop-tabs .tab")[index]?.click();
-          requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ask-chip")?.click());
-        }}>
+        target={kind === "application" ? "_self" : undefined}>
         <span class="setup-words">
           {first && <strong>{t("tasksNext", { time: age(ageMs) })}</strong>}
           <strong>{name}</strong>
