@@ -14,6 +14,11 @@
   align-self: center;
   width: min(100%, 360px);
 }
+/* (four short words on the narrowest phone: none of them breaks) */
+.pi-shelf-tabs .ui-tab {
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+}
 .pi-shelf-row {
   position: relative;
   margin-inline: calc(-1 * var(--gutter));
