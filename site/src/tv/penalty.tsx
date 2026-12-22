@@ -50,7 +50,8 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   const [queue, setQueue] = useState<PenaltyEvent[]>([]);
   const [owed, setOwed] = useState<PenaltyEvent[]>([]);
   useRoomEvent((e) => {
-    if (e.k === "penalty") setQueue((q) => [...q, e].slice(-4));
+    // (a quiet one is told by the game itself, on its own screen)
+    if (e.k === "penalty" && !e.quiet) setQueue((q) => [...q, e].slice(-4));
   });
   // 流氓十三张: the next player draws without waiting, and the new card takes the screen
   const deal = room.game?.id === "rogue" ? room.game.left : null;

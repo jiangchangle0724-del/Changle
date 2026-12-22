@@ -197,7 +197,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
       const box = el.getBoundingClientRect();
       const under = foot.current!.getBoundingClientRect();
       if (c.width < 2 || under.top - box.top < 80) return;
-      const p = streetPlan(latest.current.signs.length, { w: Math.round(c.width), h: Math.round(c.height), top: Math.round(box.top - c.top), foot: Math.round(under.top - c.top), rows });
+      const p = streetPlan(latest.current.signs.length, { w: Math.round(c.width), h: Math.round(c.height), top: Math.round(box.top - c.top), foot: Math.round(under.top - c.top), rows, wordy: !zh });
       const was = planRef.current;
       planRef.current = p;
       s.resize(c.width, c.height);
@@ -221,7 +221,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArri
     ro.observe(foot.current);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [signs, rows]);
+  }, [signs, rows, zh]);
 
   // the walk down the street, from its far end to the cinema
   // (before anything is shown: the first picture is the far end already)
