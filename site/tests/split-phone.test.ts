@@ -1086,6 +1086,27 @@ const { net } = await import("../src/split/net");
   eq(await syncing.recordOf("not-on-this-phone"), null, "and none for a ledger this phone doesn't hold");
 }
 
+// ---------- 6b. a receipt read: whose it is to ask ----------
+{
+  const store = await import("../src/split/store");
+  const syncing = await import("../src/split/syncing");
+  const K = "q".repeat(43);
+  store.keepHeld(join({ seq: 1, ledger: fresh("read-1") }, K));
+  const said: Answer[] = [];
+  answer = () => said.shift() ?? { status: 404, json: { error: "notfound" } };
+  const read = { total: "42.50", currency: "CAD", merchant: "Tim Hortons", tip: null, tax: null, date: null, place: null, payment: null };
+  said.push({ status: 403, json: { error: "member" } });
+  eq([await syncing.readPhoto("read-1", "f".repeat(22)), syncing.readingOn("read-1")], ["member", true], "not a member's to have read: said so, and asked again for the next one (they may be one by then)");
+  said.push({ status: 200, json: { read } });
+  eq(((await syncing.readPhoto("read-1", "f".repeat(22))) as { total?: string } | null)?.total, "42.50", "and then it is read");
+  said.push({ status: 403, json: { error: "member" } });
+  eq(await syncing.readItems("read-1", "f".repeat(22)), "member", "its lines the same");
+  said.push({ status: 503, json: { error: "down" } });
+  eq([await syncing.readPhoto("read-1", "f".repeat(22)), syncing.readingOn("read-1")], [null, true], "nobody could say who is one: nothing read this time, and nobody is told they aren't");
+  said.push({ status: 429, json: { error: "budget" } });
+  eq([await syncing.readPhoto("read-1", "f".repeat(22)), syncing.readingOn("read-1"), await syncing.readPhoto("read-1", "f".repeat(22)), said.length], ["off", false, "off", 0], "the month's money spent: not asked again on this page");
+}
+
 // ---------- 7. the 结清图: when it was made, kept beside the ledger ----------
 {
   const store = await import("../src/split/store");
@@ -1329,6 +1350,7 @@ const { net } = await import("../src/split/net");
   eq([none?.merchant, none?.place, none?.payment, none?.total], [null, null, null, "20.00"], "nothing in them, or not words: none of them (the total still stands)");
   const refusals: [Answer, unknown][] = [
     [{ status: 403, json: { error: "off" } }, { status: 403, error: "off" }],
+    [{ status: 403, json: { error: "member" } }, { status: 403, error: "member" }],
     [{ status: 429, json: { error: "budget" } }, { status: 429, error: "budget" }],
     [{ status: 429, json: { error: "limit" } }, { status: 429, error: "limit" }],
     [{ status: 401, json: { error: "signin" } }, { status: 401, error: "signin" }],

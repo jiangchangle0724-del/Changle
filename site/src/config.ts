@@ -4,7 +4,7 @@
 export const TIP_EMAIL = "jiangchangle0724@hotmail.com";
 
 /** Google at the top of signing in: once 随便's Worker, which holds the key with Google, hands people over (worker/googleIn.ts). */
-export const GOOGLE_SIGN_IN = false;
+export const GOOGLE_SIGN_IN = true;
 
 /** The API and table server (Cloudflare Worker). Set VITE_ROOMS_URL for a local server. */
 const ENV = ((import.meta.env.VITE_ROOMS_URL as string | undefined) ?? "").trim();

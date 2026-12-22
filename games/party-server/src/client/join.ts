@@ -21,7 +21,7 @@ import { bestScore, keepBest } from "./phone/best";
 import { Phone } from "./phone/ui";
 import { live, type Do, type Mate, type PhoneView, type SheetOf, type Solo } from "./phone/view";
 import { makeCard } from "./share";
-import type { Cover, SoloStage, VideoIs } from "./tv/solo";
+import { phoneHere, type Cover, type SoloStage, type VideoIs } from "./tv/solo";
 import { track as count } from "./track";
 import { awardName, danceName, difficultyName, goldAheadText, moveName, ratingWords, songArtist, stageName, teamName, teamOutcome, teamPoints } from "./words";
 
@@ -661,8 +661,8 @@ function go() {
   const video = videoNow();
   if (!r || video === "tap" || video === "soon") return;
   if (!r.auto) stage()?.chime();
-  if (video === "loading") {
-    // (the word's been given and the song isn't here yet: it starts by itself once it is)
+  if (video === "loading" || !state || !sock?.isOpen) {
+    // (the word's been given and the song isn't here yet, or the room: it starts by itself once they are)
     if (!r.auto) {
       r.auto = true;
       render();
@@ -947,7 +947,8 @@ function viewNow(): PhoneView {
   const all = mates();
   const me = all.find((m) => m.id === myId) ?? null;
   const phase = state?.phase;
-  const screen: PhoneView["screen"] = fatal || phase === "ended" ? "over" : !sock ? "join" : !state || !me ? "joining" : phase === "lobby" ? "lobby" : phase === "calibrating" ? "calibrating" : phase === "results" ? "results" : "run";
+  // (one phone by itself: the songs are up before there's a room)
+  const screen: PhoneView["screen"] = fatal || phase === "ended" ? "over" : SOLO && (!state || !me) ? "lobby" : !sock ? "join" : !state || !me ? "joining" : phase === "lobby" ? "lobby" : phase === "calibrating" ? "calibrating" : phase === "results" ? "results" : "run";
   const id = routine?.routineId ?? "";
   const song = songById(id);
   const show = routine ? buildShow(id, routine.mode) : null;
@@ -1005,7 +1006,7 @@ function render() {
   }
   paint(h(Phone, { v, d: doing }), app);
   coverStage();
-  if (SOLO && v.screen !== "join" && v.screen !== "joining") stage()?.here();
+  if (SOLO) phoneHere(window.parent.document);
   // (a new screen's lines start empty: filled at the next frame)
   if (live.stage && !live.stage.dataset.on) {
     live.stage.dataset.on = "1";
@@ -1279,5 +1280,15 @@ try {
 } catch {
   // no session storage: the form
 }
-// one phone by itself: straight onto its own stage
-if (SOLO) join(true);
+// one phone by itself: the songs are up already; the stage says when it's there, and when its room is
+if (SOLO) {
+  window.partyPhone = () => {
+    if (ready) stage()?.need(ready.id);
+    const c = stage()?.room();
+    if (c && c !== code) {
+      code = c;
+      join(true);
+    } else render();
+  };
+  window.partyPhone();
+}

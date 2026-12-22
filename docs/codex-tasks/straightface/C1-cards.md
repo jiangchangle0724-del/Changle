@@ -36,7 +36,7 @@ The cards there are the model: copy their shape, their length and their tone. Th
   sentence. Chinese ≤ 60 characters, English ≤ 160; at most three facts, one of them a year, a
   place of origin or a number (the honest player has 15 seconds to read it and needs one detail
   that sounds like knowledge).
-- `bluffSeeds`: two per language, each ≤ 40 characters, wrong but plausible ("a Greek dessert").
+- `bluffSeeds`: four per language (two until 2026-12-22), each ≤ 40 characters, wrong but plausible ("a Greek dessert"), each from another corner of life, and none of them another real meaning of the word.
   The validator refuses a seed that appears in the definition.
 - `funFact`: one line for the reveal, both languages, ≤ 60 / 160; also checkable on the source.
 - `source`: a page that opens (Wikipedia, Wiktionary, Oxford's word-of-the-year pages, a city or

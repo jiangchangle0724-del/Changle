@@ -17,48 +17,43 @@ for (const path of ['/', '/g/wheel-of-fate', '/t/ABCD']) {
   });
 }
 
-test('and stops looking after three times', async ({ page }) => {
+test('and stops looking after eight times', async ({ page }) => {
+  test.setTimeout(60_000);
   let opened = 0;
   page.on('request', request => { if (request.isNavigationRequest()) opened++; });
   await page.route(/\/assets\/index-[\w-]+\.js/, route => route.fulfill({ status: 404, contentType: 'text/html', body: '404' }));
-  await page.goto('/');
-  await expect.poll(() => opened, { timeout: 20_000 }).toBe(4);
+  // (five of them just now)
+  await page.addInitScript(() => sessionStorage.getItem('changle:early') ?? sessionStorage.setItem('changle:early', JSON.stringify(Array(5).fill(Date.now()))));
+  await page.goto('/g/wheel-of-fate');
+  // (nothing to look at on this page: it says what it's waiting for)
+  await expect(page.getByText('网站刚更新')).toBeVisible();
+  await expect.poll(() => opened, { timeout: 25_000 }).toBe(4);
   await page.waitForTimeout(7000);
   expect(opened).toBe(4);
 });
 
-// The same minute, once the app runs: the file of a game (or of the big screen) isn't there yet. The page opens
-// itself again at once, and the second time waits until the site has settled (lib/freshness.ts, ScreenGuard.tsx).
-const seated = async (page: Page) => {
+// The same minute, once the app runs: the old and the new version answer in turns, so the page that opens in a
+// missing file's place can miss it too (lib/freshness.ts). Each time it waits to hear a good answer more often.
+const between = async (page: Page, missing: (opened: number) => boolean) => {
   await page.addInitScript(roster => localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', players: roster, sound: false })), players);
-  // (the big screen sets its clock by the rooms server's)
-  await page.route('**/api/time', route => route.fulfill({ json: { now: 1793559600000 } }));
-};
-for (const [path, file, there] of [
-  ['/g/wheel-of-fate/play', /\/assets\/WheelOfFate-[\w-]+\.js/, '.game-foot'],
-  ['/tv', /\/assets\/TvApp-[\w-]+\.js/, '#root .tv-canvas'],
-] as const) {
-  test(`a screen whose file isn't there yet waits for it (${path})`, async ({ page }) => {
-    await seated(page);
-    let opened = 0;
-    page.on('request', request => { if (request.isNavigationRequest()) opened++; });
-    await page.route(file, route => (opened <= 2 ? route.fulfill({ status: 404, contentType: 'text/html', body: '404' }) : route.continue()));
-    await page.goto(path);
-    await expect(page.locator('.broken')).toContainText('网站刚更新', { timeout: 10_000 });
-    await expect(page.locator(there).first()).toBeAttached({ timeout: 20_000 });
-    expect(opened).toBe(3);
-  });
-}
-
-test('and says so when it still isn\'t there after that, with a way to try again and a way home', async ({ page }) => {
-  test.setTimeout(90_000);
-  await seated(page);
-  let opened = 0;
-  page.on('request', request => { if (request.isNavigationRequest()) opened++; });
-  await page.route(/\/assets\/WheelOfFate-[\w-]+\.js/, route => route.fulfill({ status: 404, contentType: 'text/html', body: '404' }));
+  const seen = { opened: 0 };
+  page.on('request', request => { if (request.isNavigationRequest()) seen.opened++; });
+  // (asked whether it's there it says yes, and then it isn't)
+  await page.route(/\/assets\/WheelOfFate-[\w-]+\.js/, route => (route.request().method() === 'GET' && missing(seen.opened) ? route.fulfill({ status: 404, contentType: 'text/html', body: '404' }) : route.continue()));
   await page.goto('/g/wheel-of-fate/play');
-  await expect(page.locator('.broken')).toContainText('这里出了点问题', { timeout: 60_000 });
-  expect(opened).toBe(5);
-  await page.getByRole('button', { name: '回首页' }).click();
-  await expect(page.locator('.susan-dish').first()).toBeAttached();
+  await expect(page.locator('.broken')).toContainText('网站刚更新');
+  return seen;
+};
+
+test('a game that isn\'t there three times over still opens', async ({ page }) => {
+  const seen = await between(page, opened => opened <= 3);
+  await expect(page.locator('.game-body')).toBeVisible({ timeout: 25_000 });
+  expect(seen.opened).toBe(4);
+});
+
+test('and one that never comes says so', async ({ page }) => {
+  test.setTimeout(60_000);
+  const seen = await between(page, () => true);
+  await expect(page.locator('.broken')).toContainText('这里出了点问题', { timeout: 40_000 });
+  expect(seen.opened).toBe(5);
 });

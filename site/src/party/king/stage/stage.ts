@@ -481,7 +481,9 @@ export function makeStage(o: {
   /** (with three out front it's taken from a little to one side: the king shows between two of them, and not behind the middle one's slip) */
   const callShot = (n: number): Shot => {
     const yaw = n > 2 ? mix(0.12, 0.15, wide) : 0;
-    return wide > 0.55 ? { x: 0, y: 1.2, z: 1.9, yaw, pitch: 0.11, w: 5.6, h: 3.35, least: 0.2 } : { x: 0, y: n > 2 ? 1.04 : 1.08, z: 2.3, yaw, pitch: 0.13, w: n > 2 ? 3.75 : 3.05, h: n > 2 ? 3.3 : 3.2, least: 0.2 };
+    if (wide > 0.55) return { x: 0, y: 1.2, z: 1.9, yaw, pitch: 0.11, w: 5.6, h: 3.35, least: 0.2 };
+    // (a touch to the left: 留影's button hangs at the right, where the last one holds their slip up)
+    return { x: n > 2 ? 0.06 : n > 1 ? 0.1 : 0, y: n > 2 ? 1.04 : 1.08, z: 2.3, yaw, pitch: 0.13, w: n > 2 ? 3.75 : n > 1 ? 3.15 : 3.05, h: n > 2 ? 3.3 : 3.2, least: 0.2 };
   };
 
   function* calling(king: Person, s: Extract<Show, { at: "call" }>, settle: boolean): Script {
@@ -1011,7 +1013,7 @@ export function makeStage(o: {
         const c = callShot(n);
         // (on a wide screen they stand further apart)
         const w = c.w + (n > 1 ? (between(n, was.wide) - between(n, 0)) * (n - 1) : 0);
-        frame({ ...c, w, ...(s.called.some((c) => c.id === s.king) ? { y: 1.36, h: 3.8 } : { y: 1.2, h: 3.4 }) }, 1, true);
+        frame({ ...c, x: 0, w, ...(s.called.some((c) => c.id === s.king) ? { y: 1.36, h: 3.8 } : { y: 1.2, h: 3.4 }) }, 1, true);
       } else frame(shot, 1, true);
       aim(0);
       // (nobody's caught with their eyes shut)

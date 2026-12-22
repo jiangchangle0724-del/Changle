@@ -17,7 +17,11 @@ globalThis.fetch = async (input, init) => {
 };
 
 const { Hub } = await import("../worker/hub");
+// (what an AI does is the members' since 2026-12-22; a few free ones a day here, to see them counted)
+(await import("../worker/membership")).allowance.free = 3;
 const { checkedPrompts } = await import("../worker/aiPrompts");
+// (what an AI does is the members' since 2026-12-22; three free ones a day here, to see them counted)
+(await import("../worker/membership")).allowance.free = 3;
 const db = new DatabaseSync(":memory:");
 let ready: Promise<unknown>;
 const ctx = {

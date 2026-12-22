@@ -1,91 +1,121 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
-import { isStaleBuild, loadNewVersion, waitForNewVersion } from "../lib/freshness";
+import { Component, Suspense, type ErrorInfo, type ReactNode } from "react";
+import { isStaleBuild, loadAfresh } from "../lib/freshness";
+import { Guest } from "../online/table/Guest";
 import { useStore } from "../store";
+import { Sheet } from "./Sheet";
 
-/** `compact`: a part of a screen. `whole`: the page itself, on a phone or on a TV: without it, an empty page. */
-type Look = { compact?: boolean; whole?: boolean };
-type Props = Look & { children: ReactNode; onHome?: () => void };
-/** `stale`: a file of the site's is gone. `gaveUp`: opening the new version didn't bring it back. */
-type State = { failed: boolean; stale: boolean; gaveUp: boolean };
+type Door = { open: boolean; onClose: () => void };
+type Props = {
+  children: ReactNode;
+  onHome?: () => void;
+  compact?: boolean;
+  /** what it guards is a sheet: the note comes in a sheet too, and the page behind it stays */
+  sheet?: Door;
+  /** an extra nobody asked for: nothing in its place, and nothing waits for it */
+  quiet?: boolean;
+};
+type State = { failed: boolean; error?: unknown; /** what it waits for before it opens by itself */ wait: "" | "version" | "signal" };
+const FINE: State = { failed: false, error: undefined, wait: "" };
 
 /**
  * When something on a screen breaks, the rest of the app keeps going: a calm note with a way back
  * in place of the screen, instead of a blank page. (The error goes to the console for us.) When
- * what broke is a file of the site's that is gone because the site was updated, it opens the new
- * version instead: at once, and if the file isn't there then either, once the update has reached every
- * server (lib/freshness.ts). Trying again after that means loading the page afresh, as the old file
- * won't come back.
+ * what broke is a file of the site's that didn't load (the site was updated, no signal), it waits until
+ * the file or the new version is there and opens it by itself (lib/freshness.ts); trying again then means
+ * loading the page afresh, as the old file won't come back.
  */
 export class ScreenGuard extends Component<Props, State> {
-  state: State = { failed: false, stale: false, gaveUp: false };
-  private callOff = () => {};
+  state: State = FINE;
+  here = true;
 
-  static getDerivedStateFromError(error: unknown): Partial<State> {
-    return { failed: true, stale: isStaleBuild(error), gaveUp: false };
+  static getDerivedStateFromError(error: unknown): State {
+    return { failed: true, error, wait: isStaleBuild(error) ? "version" : "" };
+  }
+
+  componentDidMount() {
+    this.here = true;
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("screen", error, info.componentStack);
-    this.callOff();
-    if (isStaleBuild(error) && !loadNewVersion()) this.callOff = waitForNewVersion(() => this.setState({ gaveUp: true }));
+    this.wait(error);
+  }
+
+  componentDidUpdate(before: Props) {
+    // (its sheet is opened again)
+    if (this.state.failed && this.props.sheet?.open && !before.sheet?.open) this.wait(this.state.error);
   }
 
   componentWillUnmount() {
-    this.callOff();
+    this.here = false;
   }
 
-  private look = (): Look => ({ compact: this.props.compact, whole: this.props.whole });
+  /** For the file, or for the new version. Someone who went on to something else isn't taken away from it. */
+  wait(error: unknown) {
+    const { quiet } = this.props;
+    if (quiet || !isStaleBuild(error)) return;
+    const still = () => this.here && this.state.failed && this.props.sheet?.open !== false;
+    const say = (wait: State["wait"]) => still() && (this.setState({ wait }), true);
+    say("version");
+    void loadAfresh(error, (offline) => say(offline ? "signal" : "version")).then((ok) => ok || say(""));
+  }
 
   render() {
-    if (!this.state.failed) return this.props.children;
-    if (this.state.stale && !this.state.gaveUp) return <Updating {...this.look()} onHome={this.props.onHome} />;
-    const retry = () => (this.state.stale ? location.reload() : this.setState({ failed: false, stale: false }));
-    return <Broken {...this.look()} onRetry={retry} onHome={this.props.onHome} />;
+    const { children, quiet, compact, sheet, onHome } = this.props;
+    if (!this.state.failed) return children;
+    if (quiet) return null;
+    const retry = () => (isStaleBuild(this.state.error) ? location.reload() : this.setState(FINE));
+    // (from the home page to the home page it's the same guard: it has to forget what broke)
+    const home = onHome && (() => (this.setState(FINE), onHome()));
+    const note = <Broken compact={compact || !!sheet} wait={this.state.wait} onRetry={retry} onHome={home} />;
+    return sheet ? <Sheet {...sheet}>{note}</Sheet> : note;
   }
 }
 
-const box = ({ compact, whole }: Look) => (whole ? "broken broken-whole" : compact ? "broken broken-compact" : "screen notice-screen broken");
-
-function Updating({ onHome, ...look }: Look & { onHome?: () => void }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
+/** A sheet from a file of its own. When that doesn't come, there is a sheet all the same, and it says why. */
+export function LateSheet({ children, fallback = null, ...sheet }: Door & { children: ReactNode; fallback?: ReactNode }) {
   return (
-    <div className={box(look)} role="status">
-      <div className="notice-body">
-        <p className="notice-title">{zh ? "网站刚更新" : "The site was just updated"}</p>
-        <p className="hint" style={{ textAlign: "center" }}>
-          {zh ? "正在打开新版本，几秒就好……" : "Opening the new version. A few seconds…"}
-        </p>
-        {onHome && (
-          <button type="button" className="btn btn-ghost btn-block" onClick={onHome}>
-            {zh ? "回首页" : "Home"}
-          </button>
-        )}
-      </div>
-    </div>
+    <ScreenGuard sheet={sheet}>
+      <Suspense fallback={fallback}>{children}</Suspense>
+    </ScreenGuard>
   );
 }
 
-function Broken({ onRetry, onHome, ...look }: Look & { onRetry: () => void; onHome?: () => void }) {
-  const { lang } = useStore();
+function Broken({ wait, onRetry, onHome, compact }: { wait: State["wait"]; onRetry: () => void; onHome?: () => void; compact?: boolean }) {
+  const { lang, players } = useStore();
   const zh = lang === "zh";
+  // (someone of tonight's: their pictures are on this phone already, signal or not)
+  const { c = 0, h } = players[0] ?? {};
+  const [title, line] =
+    wait === "version"
+      ? zh ? ["网站刚更新", "正在打开新版本……"] : ["The site was just updated", "Opening the new version…"]
+      : wait === "signal"
+        ? zh ? ["没连上", "有信号以后，这里会自己打开。"] : ["No connection", "This opens by itself once there's a signal."]
+        : zh ? ["这里出了点问题", "再试一次一般就好了。"] : ["Something went wrong here", "Trying again usually sorts it out."];
   return (
-    <div className={box(look)} role="alert">
+    <div className={compact ? "broken broken-compact" : "screen notice-screen broken"} role={wait ? "status" : "alert"}>
       <div className="notice-body">
-        <p className="notice-title">{zh ? "这里出了点问题" : "Something went wrong here"}</p>
+        <span className="broken-one">
+          <Guest c={c} hat={h} mood={wait ? "sleep" : "dizzy"} />
+        </span>
+        <p className="notice-title">{title}</p>
         <p className="hint" style={{ textAlign: "center" }}>
-          {zh ? "再试一次一般就好了。" : "Trying again usually sorts it out."}
+          {line}
         </p>
-        <div className="stack" style={{ gap: 10, width: "100%" }}>
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onRetry}>
-            {zh ? "再试一次" : "Try again"}
-          </button>
-          {onHome && (
-            <button type="button" className="btn btn-ghost btn-block" onClick={onHome}>
-              {zh ? "回首页" : "Home"}
-            </button>
-          )}
-        </div>
+        {wait !== "version" && (
+          <div className="stack" style={{ gap: 10, width: "100%" }}>
+            {!wait && (
+              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onRetry}>
+                {zh ? "再试一次" : "Try again"}
+              </button>
+            )}
+            {onHome && (
+              <button type="button" className="btn btn-ghost btn-block" onClick={onHome}>
+                {zh ? "回首页" : "Home"}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

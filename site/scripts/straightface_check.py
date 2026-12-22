@@ -190,9 +190,13 @@ class Game:
         pg.wait_for_selector(".gavel", timeout=3000)
         self.snap("gavel", 430) if shots else None
         check(self.until("show"), f"{at} the gavel comes down, the books come out")
+        # (asked in one go: with three at the table the show may be over by the last picture)
+        early = "(m) => (document.querySelector('.sf-phase')?.dataset.phase ?? '').startsWith('show') && document.body.innerText.includes(m)"
+        told = pg.evaluate(early, self.meaning)
         for k in range(4 if shots else 0):
             self.snap(f"show-{k + 1}", 1150)
-        check(self.meaning not in self.text(), f"{at} the books open before anyone reads what it means")
+            told = told or pg.evaluate(early, self.meaning)
+        check(not told, f"{at} the books open before anyone reads what it means")
         # the drinks, one after another, and the bluffer who fooled the judge picks somebody
         drinks, picked = [], False
         end = time.time() + 30

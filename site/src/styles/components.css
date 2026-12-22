@@ -727,6 +727,20 @@
   text-decoration: none;
 }
 
+/* what a screen waits for (most often it's there before anyone could read it: then no words flash by) */
+.broken[role="status"] {
+  animation: broken-wait var(--dur-enter) var(--dur-emphasis) both;
+}
+@keyframes broken-wait {
+  from {
+    opacity: 0;
+  }
+}
+/* one of tonight's people, asleep until there's a signal (or dizzy) */
+.broken-one {
+  width: 104px;
+  height: 104px;
+}
 /* a screen that broke, shown inside the room instead of the whole page */
 .broken-compact {
   padding: 32px 4px;
@@ -736,20 +750,6 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-}
-
-/* the page itself broke: the note has it to itself, and is read from the sofa when the page is a TV's */
-.broken-whole {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  padding: var(--space-6);
-  background: var(--color-bg);
-}
-@media (min-width: 1100px) and (min-height: 600px) {
-  .broken-whole {
-    zoom: 2;
-  }
 }
 
 /* a link dressed as a button reads as a button, not as underlined text */

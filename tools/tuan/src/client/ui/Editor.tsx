@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { areas } from "../../engine/areas";
 import { replayFields, replayParts } from "../../engine/edit";
 import { contactHint, type AiBulkEvent, type AiItem, type MyOfferDoc } from "../../api";
+import { cents, centsText } from "../cents";
 import { replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { BASE } from "../../base";
@@ -166,14 +167,6 @@ function kept(slug: string): Draft | null {
   return draft && typeof draft.title === "string" && typeof draft.note === "string" && typeof draft.closes === "string" && Array.isArray(draft.items) && Array.isArray(draft.points) && Array.isArray(draft.rules) && written(draft) ? draft : null;
 }
 
-/** "12", "12.5", "$12.50": cents. Null when it isn't an amount of money this takes. */
-export function cents(text: string): number | null {
-  const m = /^\$?\s*(\d{1,5})(?:\.(\d{1,2}))?$/.exec(text.trim().replace(",", "."));
-  if (!m) return null;
-  const value = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
-  return value <= MONEY_MAX ? value : null;
-}
-export const centsText = (value: number): string => (value % 100 === 0 ? String(value / 100) : (value / 100).toFixed(2));
 const WEIGHT_LABEL: Record<WeightUnit, Key> = { lb: "unitLb", kg: "unitKg", g: "unitG", oz: "unitOz" };
 
 /** "2", "1.5": thousandths of the unit. Null when it isn't an amount. */

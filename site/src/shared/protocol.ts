@@ -11,7 +11,7 @@ import type { FirstSong } from "./dj/midnight";
 import type { Plan } from "./dj/plan";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
-import type { BestLine, TitleId } from "./punchline";
+import type { BestLine, How, TitleId } from "./punchline";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
 
@@ -551,7 +551,7 @@ export type PunchMatch = {
   sweep: number | null;
   /** one writer left it blank: the other took it without a vote */
   forfeit: boolean;
-  /** 开口说, on one phone: nobody writes, they say it. How many have had the stage before the one on it now (all of them from the vote on); an answer's text is then whose it is, or the stock line they read out */
+  /** 开口说: nobody writes, they say it. How many have had the stage before the one on it now (all of them from the vote on); an answer's text is then whose it is, or the stock line they read out */
   turn?: number;
 };
 export type PunchView = {
@@ -579,6 +579,8 @@ export type PunchView = {
   /** at the end: the night's best lines, best first, and what every writer goes home with (absent from a server not yet updated) */
   best?: BestLine[];
   titles?: Record<string, TitleId>;
+  /** how this table plays it, the host's choice (absent on one phone, and from a server not yet updated) */
+  how?: How;
 };
 
 export type PostitReply = "yes" | "no" | "maybe";
@@ -1037,6 +1039,10 @@ export type DramaView = {
     left?: boolean;
     /** 当场识破: right guesses locked in during the act (one more point each), earliest first; `at`: ms into the act */
     early?: { pid: string; at: number }[];
+    /** the culprit got away, and an innocent had most of the votes (two or more) */
+    framed?: { pid: string; votes: number };
+    /** roses and tomatoes by the end of the act, before the bows add theirs */
+    thrown?: Record<string, [number, number]>;
   } | null;
   /**
    * 台下喊一嗓子, this act (everyone sees who called what): `again`, whoever just spoke says it again
@@ -1081,6 +1087,9 @@ export type DramaView = {
     by: string | null;
     credit: string | null;
     quiet?: boolean;
+    /** what the culprit was called, and an innocent with most of the votes: for the paper (party/drama/frontPage.ts) */
+    label?: T;
+    framed?: { pid: string; votes: number };
   }[];
   scores: Record<string, number>;
   /** best-actor awards so far */
@@ -1203,7 +1212,7 @@ export type DjView = {
   boil?: { at: number; n: number };
   /** 跨年 (shared/dj/midnight.ts, Dec 21): the songs wanted as the new year's first, the last midnight
    *  counted down to here, and whether the host has it on (left out by a server a moment behind) */
-  first?: { list: FirstSong[]; done: string | null; on: boolean };
+  first?: { list: FirstSong[]; done: string | null; on: boolean; /** what the table's clock is ahead of UTC, in minutes, once a phone has said */ off?: number };
   /** DJ 配歌 (shared/dj/plan.ts, Dec 21): what's left of the DJ's list for tonight, its name and who had it picked */
   plan?: Plan | null;
 };

@@ -42,6 +42,12 @@ installs on its own. Node 22, as in CI.
    anything that touches real people (mail to many, their data, pausing the site); and a choice that
    changes where the product is going or is hard to take back. Merging deploys, as in the table above;
    each Cloudflare build shows up as a check on the merge commit ("Cloudflare Pages", "Workers Builds: ...").
+   A pull request gets no preview of its own on Cloudflare since 2026-12-22 (Steve's yes). The Pages
+   project builds one commit at a time, a newer commit on `main` sends the waiting one to the back of
+   the line, and with a preview for every push the site itself had not gone out for two hours: 29
+   previews and not one release. To have them back: Cloudflare, Workers & Pages, `changle`, Settings,
+   Branch control, Preview branch (None now; "Custom branches" can name the few that need one). Look
+   at a branch with `npm run build` and `npx vite preview`, as `site / visual` does.
 4. The rooms Worker's Cloudflare settings: root directory `/site`, no build command, deploy command
    `npx wrangler deploy -c worker/wrangler.jsonc`, build watch paths `site/worker/*`,
    `site/src/shared/*`, `site/src/data/*`, `site/src/i18n.ts`, `site/package-lock.json`. If the
@@ -54,6 +60,13 @@ installs on its own. Node 22, as in CI.
    `cd site && npx wrangler login && npx wrangler deploy -c worker/wrangler.jsonc`, or on the
    owner's Windows PC `site/deploy/pc-deploy.cmd` (installs, builds, deploys the rooms Worker and
    uploads the site).
+5. A page that is open outlives an update. Nearly every script has a new name in every build, so the site's
+   build brings along the files of the last twelve versions, three days at most (`site/scripts/keep.ts`; what is
+   there: changle.ca/kept.json). A page whose file still doesn't come (older than that, or no signal) waits until
+   it can be had and then opens it by itself (`site/src/lib/freshness.ts`), never while a game is going on for
+   something the game can do without. An update takes 40 seconds or so to get around, and the old and the new
+   version answer in turns until then, so it may do that a few times, surer each time. For that, what loads on demand stands in a guard: a page, or a part of one,
+   in `<ScreenGuard>`, a sheet in `<LateSheet>` (`site/src/components/ScreenGuard.tsx`).
 
 Access needed: push access to this GitHub repository. A Cloudflare login only to change settings
 or deploy by hand. Never the values of any secret.
@@ -253,14 +266,6 @@ A file of the site's that isn't there answers 404 and nobody keeps the answer (`
 "Missing files"; `node site/scripts/missing_files_check.mjs` asks, the live site too). Until 2026-12-22 it answered
 with the home page, to be kept for a year, so asking for a new file a moment before its update had arrived broke it
 for everyone near that data centre. A page that arrives before the app's files looks again by itself (`site/index.html`).
-
-An update takes the better part of a minute to reach all of Cloudflare's servers, and until then the old and the new
-version answer in turns (94 updates on 2026-12-22, so more than an hour of that day). Two things keep people playing
-through it. Every build puts the last ten versions' files beside its own (`site/scripts/keep.ts`, the list is
-`changle.ca/versions.json`), so a page that is open goes on with its own version and a game on one phone isn't lost.
-And a page that is newer than the server it asked waits under 「网站刚更新」 until the site says the same thing several
-times running, and then opens (`site/src/lib/freshness.ts`, `ScreenGuard.tsx`; one around the whole page too, so
-whatever breaks, nobody is left with an empty screen).
 
 ## Settings (names only, never the values)
 
