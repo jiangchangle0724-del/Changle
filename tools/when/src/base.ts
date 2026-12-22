@@ -4,3 +4,5 @@
 // is http://localhost:8787/when/.
 
 export const BASE = "/when";
+/** Whether an address is one of this tool's own: its home page is opened with and without the slash. */
+export const ours = (path: string): boolean => path === BASE || path.startsWith(`${BASE}/`);

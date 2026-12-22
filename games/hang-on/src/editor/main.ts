@@ -666,7 +666,7 @@ function again(): void {
 
 const ui = h('div', { class: 'ed-ui' });
 const top = h('header', { class: 'ed-top' });
-const tools = h('nav', { class: 'ed-tools', id: 'tools', role: 'radiogroup' });
+const tools = h('div', { class: 'ed-tools', id: 'tools', role: 'radiogroup' });
 const picks = h('div', { class: 'ed-picks', id: 'picks', hidden: true });
 const steps = h('div', { class: 'ed-steps' });
 const tipEl = h('p', { class: 'ed-tip off', id: 'hint', role: 'status' });
@@ -742,7 +742,7 @@ function renderUi(): void {
   const key = [l.name?.zh, line].join();
   if (key !== chipWas) {
     chipWas = key;
-    chip.setAttribute('aria-label', tr(`这一关：${l.name?.zh}，${line}。点一下改`, `This level: ${l.name?.zh}, ${line}. Tap to change`));
+    chip.setAttribute('aria-description', tr('这一关的名字和样子，点一下改', 'This level: tap to rename or change it'));
     chip.replaceChildren(shot('', world, false), h('span', { class: 'tx' }, h('b', { id: 'levelName', text: l.name?.zh ?? '' }), h('small', { text: line })), icon('pencil'));
   }
   renderPicks();

@@ -18,7 +18,7 @@ jobs:
   update:
     if: github.event.label.name == 'update-screenshots' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: site
@@ -34,8 +34,16 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # (a mirror that stopped answering held this until the job ran out of time, three times: a minute and a half each, three tries)
-      - run: for i in 1 2 3; do sudo timeout 90 apt-get update && sudo timeout 90 apt-get install -y fonts-noto-cjk && exit 0; done; exit 1
+      # (the Chinese font the comparing job keeps, site.yml: Ubuntu's servers are slow on some days, and this
+      # way the reference pictures are drawn with the very same one)
+      - uses: actions/cache@v4
+        with:
+          path: ~/fonts
+          key: fonts-noto-cjk-1
+      - run: |
+          mkdir -p ~/fonts && cd ~/fonts
+          ls *.deb 2>/dev/null || { for i in 1 2 3; do sudo timeout 90 apt-get update && timeout 90 apt-get download fonts-noto-cjk && break; done; }
+          sudo dpkg -i *.deb
       - run: npm run build
       - run: npx playwright test --update-snapshots
       - name: Commit only CI screenshots to the unchanged PR head

@@ -91,8 +91,12 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   tune: {
     how: t(
-      "放真歌的 30 秒试听，抢答说出歌名，华语、英文或混着来。也可以只放旋律，或者用自己的音乐 App 放歌，这里只管抢答和计分。",
-      "Real songs play as 30-second previews: buzz in and name them, in Chinese, English or both. Or play melodies, or play songs from your own music app and use this for buzzers and scores.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。一个人也能玩，每天还有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Works alone too, with a new Today's Record every day.",
+    ),
+    custom: t(
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。一个人也能玩，每天还有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Works alone too, with a new Today's Record every day.",
     ),
   },
   punchline: {

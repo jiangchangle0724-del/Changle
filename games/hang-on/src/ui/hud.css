@@ -29,6 +29,9 @@
 .trail .head { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--c); border: 3px solid var(--line); box-sizing: border-box; transition: left 0.25s linear, opacity 0.2s; }
 .trail .head.me { width: 24px; height: 24px; margin: -12px 0 0 -12px; box-shadow: 0 0 0 2.5px var(--paper); z-index: 1; }
 .trail .head.dead { opacity: 0.4; }
+/* 影子（自己最快的那一次）走到哪儿了 */
+.trail .ghost { position: absolute; top: 50%; width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border-radius: 50%; border: 3px solid #cfe3ff; box-sizing: border-box; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 1.5px var(--line); transition: left 0.25s linear; }
+.trail .ghost[hidden] { display: none; }
 .hud3 .score { gap: 12px; max-width: 46cqw; overflow: hidden; }
 /* 连接出了问题才冒出来的小条 */
 .links { position: absolute; left: max(14px, var(--sl)); top: calc(64px + var(--st)); display: grid; gap: 5px; justify-items: start; }
@@ -48,7 +51,7 @@
   .hud3:not(.tv) .trail { width: 15cqw; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .trail .done, .trail .head, .trail .cp { transition: none; }
+  .trail .done, .trail .head, .trail .ghost, .trail .cp { transition: none; }
   .hud3 .env .pop { animation: none; }
 }
 .hud3 .who { background: color-mix(in srgb, var(--c) 88%, #fff); color: var(--line); }

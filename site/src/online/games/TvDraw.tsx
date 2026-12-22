@@ -11,6 +11,7 @@ import { useLights } from "../../party/draw/useLights";
 import { Slots, slotsOf } from "../../party/draw/Slots";
 import { TvStreet } from "../../party/draw/TvStreet";
 import { glows, Wall } from "../../party/draw/Wall";
+import { Word } from "../../party/draw/Word";
 import { DRAW_ROUND_MS, type DrawView, type SeatView } from "../../shared/protocol";
 import { Bi, FacesIn, RoundTag, TvBoard, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
@@ -271,7 +272,7 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
         </p>
         {result && !shown ? null : result && v.word ? (
           <div className="tvdr-word" key="word">
-            <p className="tvdr-word-main">{tr(v.word)}</p>
+            <Word as="p" text={tr(v.word)} most={9} className="tvdr-word-main" />
             <p className="tvdr-word-sub">{other(v.word)}</p>
           </div>
         ) : (

@@ -67,6 +67,8 @@ export interface RoomState {
   occasion?: E.OccasionId;
   /** The food in the line that opened the table, in its own words: searched for as typed. */
   words?: string;
+  /** What the line asked of the place beyond its food (好停车: has.ts). */
+  has?: E.HasId[];
   /** Opened by a line and taken straight to the places (Steve, 2026-12-21): round 1 was the line. */
   direct?: boolean;
   /** The host's language: restaurant names and reviews come in it where Google has them. */
@@ -119,6 +121,7 @@ export interface Ask {
   likes: E.CuisineId[];
   bans: E.CuisineId[];
   words?: string;
+  has?: E.HasId[];
   limits: unknown;
   lang: Lang;
   name?: string;
@@ -200,7 +203,7 @@ export class Room {
     m.limits = E.cleanLimits(o.limits);
     this.remember();
     this.toLobby();
-    Object.assign(st, { center: o.center, range: E.usualRange(o.range, o.center), at: E.cleanAt(o.at, this.env.now()), occasion: E.isOccasion(o.occasion) ? o.occasion : "casual", lang: o.lang, words: o.words, direct: true });
+    Object.assign(st, { center: o.center, range: E.usualRange(o.range, o.center), at: E.cleanAt(o.at, this.env.now()), occasion: E.isOccasion(o.occasion) ? o.occasion : "casual", lang: o.lang, words: o.words, has: o.has, direct: true });
     for (const c of o.bans) m.mood[c] = "ban";
     for (const c of o.likes) m.mood[c] = "like";
     // The same question again (back home, and ↑ once more): the places are already here.
@@ -612,6 +615,7 @@ export class Room {
     if (!o.keepMoods) {
       this.st.mealAt = this.env.now();
       delete this.st.words;
+      delete this.st.has;
       delete this.st.direct;
     }
     this.bump();
@@ -664,7 +668,7 @@ export class Room {
   /** Every place in range and budget, best first: what the table wants, then the rest. */
   private ranked(): string[] {
     const now = this.env.now();
-    return E.rank({ ...this.wishes(), places: this.eligible(), limits: this.table(), center: this.st.center, range: this.st.range, now, at: this.when(now), occasion: this.st.occasion });
+    return E.rank({ ...this.wishes(), places: this.eligible(), limits: this.table(), center: this.st.center, range: this.st.range, now, at: this.when(now), occasion: this.st.occasion, has: this.st.has });
   }
 
   /** Round 2: the list. Round 1's "no" and everyone's diet move places down. */
@@ -997,7 +1001,7 @@ export class Room {
     const rev = `${st.cardsVersion ?? 0}.${fingerprint(JSON.stringify(table))}.${Math.floor(now / CARDS_REFRESH)}.${at === now ? "now" : at}.${alone ? 1 : 2}`;
     if (this.cache?.rev === rev) return this.cache;
     const wishes = this.wishes();
-    const ctx = { center: st.center, range: st.range, limits: table, now, at, occasion: st.occasion, alone };
+    const ctx = { center: st.center, range: st.range, limits: table, now, at, occasion: st.occasion, has: st.has, alone };
     const cards = this.liveCards().map((cid, i) => {
       const p = st.places.find((x) => x.id === cid)!;
       return cardView(p, i + 1, ctx, E.moodFor(p, wishes));
@@ -1009,7 +1013,7 @@ export class Room {
   /** The winner's card, kept even if someone who joined afterwards can't eat there, flagged then. */
   private winnerCard(won: E.Place, table: E.Limits, now: number): NonNullable<RoomView["winner"]> {
     const st = this.st;
-    const card = cardView(won, st.cards.indexOf(won.id) + 1, { center: st.center, range: st.range, limits: table, now, at: this.when(now), occasion: st.occasion, alone: this.alone() }, E.moodFor(won, this.wishes()));
+    const card = cardView(won, st.cards.indexOf(won.id) + 1, { center: st.center, range: st.range, limits: table, now, at: this.when(now), occasion: st.occasion, has: st.has, alone: this.alone() }, E.moodFor(won, this.wishes()));
     const v = E.check(won, table);
     const severe = E.severeIn(v.concerns);
     return { ...card, unsafe: !v.ok ? "budget" : severe ? "severe" : false };
@@ -1062,6 +1066,7 @@ export class Room {
       range: st.range,
       area: st.center.label ?? null,
       words: st.words ?? null,
+      has: st.has ?? [],
       direct: !!st.direct,
       better: st.phase === "cards" ? this.betterTime(now) : null,
       searchesLeft: Math.max(0, MAX_SEARCHES - (st.searches ?? 0)),

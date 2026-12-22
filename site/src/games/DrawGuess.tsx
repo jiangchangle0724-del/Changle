@@ -27,6 +27,7 @@ import { drawSound } from "../party/draw/sound";
 import { useFuse } from "../party/draw/useFuse";
 import { useLights } from "../party/draw/useLights";
 import { Wall } from "../party/draw/Wall";
+import { Word } from "../party/draw/Word";
 import { WordCards } from "../party/draw/WordCards";
 import { go } from "../router";
 import { UI } from "../i18n";
@@ -422,8 +423,14 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
                 onPointerCancel={() => setPeek(false)}
                 onContextMenu={(e) => e.preventDefault()}
               >
-                <Eye size={18} aria-hidden="true" />
-                <span>{peek ? tr(word) : zh ? "按住看词" : "See word"}</span>
+                {peek ? (
+                  <Word text={tr(word)} most={9} />
+                ) : (
+                  <>
+                    <Eye size={18} aria-hidden="true" />
+                    <span>{zh ? "按住看词" : "See word"}</span>
+                  </>
+                )}
               </button>
               {timeUp ? (
                 <strong className="dg-up">{zh ? "时间到" : "Time's up"}</strong>
@@ -448,7 +455,7 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           )}
           {phase === "result" && word && (
             <p className="dg-answer" lang={zh ? "zh-CN" : "en"}>
-              <b className={zh ? "zh-display" : "en-display"}>{tr(word)}</b>
+              <Word as="b" text={tr(word)} most={13} className={zh ? "zh-display" : "en-display"} />
               <small lang={zh ? "en" : "zh-CN"}>{zh ? word.en : word.zh}</small>
             </p>
           )}
