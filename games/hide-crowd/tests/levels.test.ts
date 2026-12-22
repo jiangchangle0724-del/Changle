@@ -11,7 +11,7 @@ import { STRINGS } from "../src/client/i18n";
 
 const kept = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
-const { afterTry, allStars, goalCount, goalText, isOpen, LET_BY, loadLevels, rivalsOf, starCount, twistsOf, whereNow } = await import("../src/client/levels");
+const { afterTry, allStars, goalCount, goalText, hatsWon, isOpen, LET_BY, loadLevels, rivalsOf, savedHat, saveHat, starCount, toHat, twistsOf, whereNow } = await import("../src/client/levels");
 
 const ME = "practice-you";
 let clock = 1_800_000_000_000;
@@ -215,6 +215,73 @@ test("what a phone keeps: stars from every try, the next level once this one's t
   const all = LEVELS.map((_, index) => ({ stars: index === 4 ? 3 : 7, lost: 0 }));
   assert.equal(whereNow(all), 5);
   assert.equal(whereNow(all.map((record) => ({ ...record, stars: 7 }))), 32);
+});
+
+test("hats: a place's is yours once all eight of its levels are through, and only then can it be kept on", () => {
+  kept.clear();
+  let records = loadLevels();
+  const pass = { passed: true, stars: [true, false, false] };
+  for (let id = 1; id < CHAPTER; id++) records = afterTry(records, id, pass);
+  assert.equal(toHat(records, 1), 1);
+  assert.deepEqual(hatsWon(records), []);
+  saveHat(1);
+  assert.equal(savedHat(), 0, "not yours yet");
+  records = afterTry(records, CHAPTER, pass);
+  assert.deepEqual(hatsWon(records), [1]);
+  assert.equal(savedHat(), 1);
+  assert.equal(toHat(records, 2), CHAPTER);
+  // (one skipped on the way keeps its place's hat back until it's played)
+  records = LEVELS.map((_, index) => ({ stars: index === 11 ? 0 : 1, lost: 0 }));
+  assert.deepEqual(hatsWon(records), [1, 3, 4]);
+  for (const rubbish of ["", "9", "-1", "1.5", "hat", "null"]) {
+    kept.set("hc.hat", rubbish);
+    assert.equal(savedHat(), 0, rubbish);
+  }
+  kept.clear();
+});
+
+test("a hat goes with its player into a room, for everyone to see; one there isn't is taken off, a computer has none", () => {
+  clock += 1_000_000;
+  const room = Room.create("0000", clock, 7, {});
+  const [ari, bo, tv] = ["hats-ari", "hats-bo", "hats-tv"].map((id) => id.padEnd(16, "0"));
+  room.join(ari, "A", "zh", "player", clock);
+  room.join(bo, "B", "zh", "player", clock);
+  const hats = (viewer: string, role: "player" | "screen" = "player") => room.view(viewer, role, clock).players.map((player) => player.hat ?? 0);
+  assert.deepEqual(hats(ari), [0, 0]);
+  room.takeDirty();
+  room.handle(bo, { t: "hat", hat: 3 }, clock);
+  assert.equal(room.takeDirty(), true, "everyone's told");
+  room.handle(bo, { t: "hat", hat: 3 }, clock);
+  assert.equal(room.takeDirty(), false, "the same again is no news");
+  assert.deepEqual(hats(ari), [0, 3]);
+  room.join(tv, "TV", "zh", "screen", clock);
+  assert.deepEqual(hats(tv, "screen"), [0, 3]);
+  // through a round (a gauntlet's empty places are computers', bareheaded), and a page loaded again
+  room.claimHost(clock);
+  room.handle(ari, { t: "play", play: "gauntlet" }, clock);
+  room.handle(ari, { t: "start" }, clock);
+  assert.deepEqual(hats(ari).sort(), [0, 0, 0, 0, 0, 0, 0, 3]);
+  room.join(bo, "B", "zh", "player", clock);
+  assert.ok(hats(ari).includes(3));
+  for (const hat of [9, -1, 1.5, "2", null, undefined, {}] as unknown as number[]) {
+    room.handle(bo, { t: "hat", hat: 2 }, clock);
+    room.handle(bo, { t: "hat", hat }, clock);
+    assert.ok(hats(ari).every((on) => on === 0), String(hat));
+  }
+});
+
+test("a 团子 with a hat on: every hat over its head, inside what a marker, a name and a place leave for it; a crown goes on instead", async () => {
+  const { dangoShapes, HATS } = await import("../src/client/dango");
+  const { STRINGS: words } = await import("../src/client/i18n");
+  const bare = dangoShapes("happy").length;
+  for (const hat of HATS) {
+    assert.ok(words[`hat${hat}` as keyof typeof words], `hat ${hat} has a name`);
+    const shapes = dangoShapes("happy", false, hat);
+    assert.ok(shapes.length > bare, `hat ${hat} is drawn`);
+    assert.deepEqual(dangoShapes("happy", true, hat), dangoShapes("happy", true), "a crown instead");
+    // (where each of its strokes begins: from 13 over the square down to its eyes)
+    for (const { d } of shapes.slice(bare - 1)) for (const [, x, y] of d.matchAll(/M(-?[\d.]+)[ ]?(-?[\d.]+)/g)) assert.ok(+x >= -2 && +x <= 60 && +y >= -13 && +y <= 24, `hat ${hat}: ${x} ${y}`);
+  }
 });
 
 test("practice: a level from the address, the next from its results, and out to the map in the middle of one", async () => {
