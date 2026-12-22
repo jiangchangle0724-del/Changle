@@ -99,6 +99,7 @@ jobs:
       - run: npx tsx tests/crowd.test.ts
       - run: npx tsx tests/tools.test.ts
       - run: npx tsx tests/clock.test.ts
+      - run: npx tsx tests/sky.test.ts
       - run: npx tsx tests/money.test.ts
       - run: npx tsx tests/price.test.ts
       - run: npx tsx tests/price-book.test.ts

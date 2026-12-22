@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { AV_COLORS } from "../../../account/Avatar";
 import { gsap, reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
+import { feelOn } from "../../../lib/tick";
 import { art } from "../../../lib/art";
 import { backArt, piece } from "../art";
 import { play, type Thrown } from "../sounds";
@@ -21,6 +22,18 @@ export const pickThrown = (r = Math.random()): Thrown => (r < 0.44 ? "rose" : r 
 const MOST = 26;
 /** roses left lying round the podium */
 const LYING = 12;
+
+/** In something to drum on: an iPhone ticks at every tap, each finger its own (a tap's click is one finger's at a time). */
+function Drum() {
+  const at = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const host = at.current?.parentElement;
+    const feel = host ? feelOn(host) : null;
+    feel?.mode("drum");
+    return () => feel?.stop();
+  }, []);
+  return <i ref={at} hidden />;
+}
 
 export type HouseHandle = {
   /** someone threw something (this phone's finger, or another phone's) */
@@ -146,7 +159,11 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
   const rows = people.length > 8 ? 2 : 1;
   return (
     <>
-      {pad && only && <button type="button" className="aw-pad" aria-label={label} onPointerDown={() => throwOne(only)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && throwOne(only)} />}
+      {pad && only && (
+        <button type="button" className="aw-pad" aria-label={label} onPointerDown={() => throwOne(only)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && throwOne(only)}>
+          <Drum />
+        </button>
+      )}
       <div className="aw-house" data-rows={rows} style={{ "--n": Math.ceil(people.length / rows) } as CSSProperties}>
         {hint && (
           <p className="aw-house-hint" data-used={used || undefined}>
@@ -176,6 +193,7 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
               // (the finger going down is the throw: a table mashing its own 团子 shouldn't wait for each lift)
               <button key={p.id} type="button" data-who={p.id} className="aw-fan" style={style} aria-label={p.name} onPointerDown={() => throwOne(p.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && throwOne(p.id)}>
                 {inside}
+                <Drum />
               </button>
             ) : (
               <span key={p.id} data-who={p.id} className="aw-fan" style={style}>

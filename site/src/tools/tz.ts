@@ -5,59 +5,7 @@
 
 import { PERMANENT_TIME, permanentOffset } from "./permanent";
 export { PERMANENT_TIME, permanentOffset };
-
-/** `at`: latitude and longitude, for its sun (clock/sky.ts); `scene`: whose picture stands in its window (clock/scenes.ts), its own when left out */
-export type City = { id: string; tz: string; zh: string; en: string; at: [number, number]; scene?: string };
-
-export const CITIES: City[] = [
-  { id: "vancouver", tz: "America/Vancouver", zh: "温哥华", en: "Vancouver", at: [49.28, -123.12] },
-  { id: "toronto", tz: "America/Toronto", zh: "多伦多", en: "Toronto", at: [43.65, -79.38] },
-  { id: "paris", tz: "Europe/Paris", zh: "巴黎", en: "Paris", at: [48.86, 2.35] },
-  { id: "china", tz: "Asia/Shanghai", zh: "中国", en: "China", at: [39.9, 116.4], scene: "beijing" },
-  { id: "london", tz: "Europe/London", zh: "伦敦", en: "London", at: [51.51, -0.13] },
-  { id: "tokyo", tz: "Asia/Tokyo", zh: "东京", en: "Tokyo", at: [35.68, 139.69] },
-  { id: "sydney", tz: "Australia/Sydney", zh: "悉尼", en: "Sydney", at: [-33.87, 151.21] },
-  { id: "newyork", tz: "America/New_York", zh: "纽约", en: "New York", at: [40.71, -74.01] },
-  { id: "losangeles", tz: "America/Los_Angeles", zh: "洛杉矶", en: "Los Angeles", at: [34.05, -118.24] },
-  { id: "seattle", tz: "America/Los_Angeles", zh: "西雅图", en: "Seattle", at: [47.61, -122.33] },
-  { id: "calgary", tz: "America/Edmonton", zh: "卡尔加里", en: "Calgary", at: [51.05, -114.07] },
-  { id: "montreal", tz: "America/Toronto", zh: "蒙特利尔", en: "Montreal", at: [45.5, -73.57] },
-  { id: "halifax", tz: "America/Halifax", zh: "哈利法克斯", en: "Halifax", at: [44.65, -63.57] },
-  { id: "hongkong", tz: "Asia/Hong_Kong", zh: "香港", en: "Hong Kong", at: [22.32, 114.17] },
-  { id: "taipei", tz: "Asia/Taipei", zh: "台北", en: "Taipei", at: [25.03, 121.57] },
-  { id: "singapore", tz: "Asia/Singapore", zh: "新加坡", en: "Singapore", at: [1.35, 103.82] },
-  { id: "seoul", tz: "Asia/Seoul", zh: "首尔", en: "Seoul", at: [37.57, 126.98] },
-  { id: "bangkok", tz: "Asia/Bangkok", zh: "曼谷", en: "Bangkok", at: [13.76, 100.5] },
-  { id: "delhi", tz: "Asia/Kolkata", zh: "新德里", en: "New Delhi", at: [28.61, 77.21] },
-  { id: "dubai", tz: "Asia/Dubai", zh: "迪拜", en: "Dubai", at: [25.2, 55.27] },
-  { id: "moscow", tz: "Europe/Moscow", zh: "莫斯科", en: "Moscow", at: [55.75, 37.62] },
-  { id: "berlin", tz: "Europe/Berlin", zh: "柏林", en: "Berlin", at: [52.52, 13.41] },
-  { id: "madrid", tz: "Europe/Madrid", zh: "马德里", en: "Madrid", at: [40.42, -3.7] },
-  { id: "rome", tz: "Europe/Rome", zh: "罗马", en: "Rome", at: [41.9, 12.5] },
-  { id: "auckland", tz: "Pacific/Auckland", zh: "奥克兰", en: "Auckland", at: [-36.85, 174.76] },
-  { id: "honolulu", tz: "Pacific/Honolulu", zh: "檀香山", en: "Honolulu", at: [21.31, -157.86] },
-  { id: "mexicocity", tz: "America/Mexico_City", zh: "墨西哥城", en: "Mexico City", at: [19.43, -99.13] },
-  { id: "saopaulo", tz: "America/Sao_Paulo", zh: "圣保罗", en: "São Paulo", at: [-23.55, -46.63] },
-  // since 2026-12-22: where people here come from, and more of the places they call
-  { id: "beijing", tz: "Asia/Shanghai", zh: "北京", en: "Beijing", at: [39.9, 116.4] },
-  { id: "shanghai", tz: "Asia/Shanghai", zh: "上海", en: "Shanghai", at: [31.23, 121.47] },
-  { id: "guangzhou", tz: "Asia/Shanghai", zh: "广州", en: "Guangzhou", at: [23.13, 113.26] },
-  { id: "shenzhen", tz: "Asia/Shanghai", zh: "深圳", en: "Shenzhen", at: [22.54, 114.06] },
-  { id: "chengdu", tz: "Asia/Shanghai", zh: "成都", en: "Chengdu", at: [30.57, 104.07] },
-  { id: "edmonton", tz: "America/Edmonton", zh: "埃德蒙顿", en: "Edmonton", at: [53.55, -113.49] },
-  { id: "winnipeg", tz: "America/Winnipeg", zh: "温尼伯", en: "Winnipeg", at: [49.9, -97.14] },
-  { id: "ottawa", tz: "America/Toronto", zh: "渥太华", en: "Ottawa", at: [45.42, -75.7] },
-  { id: "sanfrancisco", tz: "America/Los_Angeles", zh: "旧金山", en: "San Francisco", at: [37.77, -122.42] },
-  { id: "chicago", tz: "America/Chicago", zh: "芝加哥", en: "Chicago", at: [41.88, -87.63] },
-  { id: "kualalumpur", tz: "Asia/Kuala_Lumpur", zh: "吉隆坡", en: "Kuala Lumpur", at: [3.14, 101.69] },
-  { id: "melbourne", tz: "Australia/Melbourne", zh: "墨尔本", en: "Melbourne", at: [-37.81, 144.96] },
-  { id: "istanbul", tz: "Europe/Istanbul", zh: "伊斯坦布尔", en: "Istanbul", at: [41.01, 28.98] },
-  { id: "cairo", tz: "Africa/Cairo", zh: "开罗", en: "Cairo", at: [30.04, 31.24] },
-  { id: "athens", tz: "Europe/Athens", zh: "雅典", en: "Athens", at: [37.98, 23.73] },
-  { id: "amsterdam", tz: "Europe/Amsterdam", zh: "阿姆斯特丹", en: "Amsterdam", at: [52.37, 4.9] },
-];
-
-export const CITY_BY_ID = Object.fromEntries(CITIES.map((c) => [c.id, c])) as Record<string, City>;
+export { CITIES, CITY_BY_ID, type City } from "../shared/cities";
 export const DEFAULT_CITIES = ["vancouver", "toronto", "paris", "china", "london", "tokyo", "sydney"];
 
 type Parts = { year: number; month: number; day: number; hour: number; minute: number; second: number; weekday: number };

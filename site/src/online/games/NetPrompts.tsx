@@ -23,8 +23,7 @@ import { SeatFace } from "../People";
 import { useCue, useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, joinNames, useYourTurn, Waiting } from "./common";
-import { fetchFaces, type Mood } from "../table/Guest";
-import { Sitter } from "../table/Sitter";
+import { fetchFaces, Guest, type Mood } from "../table/Guest";
 import { photoOf } from "./truthSeat";
 import "../../games/PromptDecks.css";
 import "../../games/GameShell.css";
@@ -315,7 +314,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             photo={(pid, size) => photoOf(seatOf(pid), size)}
             stand={(pid, mood) => {
               const s = seatOf(pid);
-              return s && <Sitter seat={s} crown={pid === room?.host} mood={s.on ? MOOD[mood] : "sleep"} />;
+              return s && <Guest c={seatColor(s)} hat={s.h} crown={pid === room?.host} mood={s.on ? MOOD[mood] : "sleep"} />;
             }}
             turned={revealing ? turned : undefined}
             me={me}

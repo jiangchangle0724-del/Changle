@@ -8,7 +8,7 @@ import type { ParkingId, Place, Text } from "./types";
 /** In a sentence: 写明能停车的, "with parking". `tag`: on a card (parking has its kinds instead, PARKING). */
 export const HAS = {
   parking: { zh: "能停车", en: "parking", tag: "Parking", said: /停车|泊车|车位|\bparking\b/ },
-  patio: { zh: "有露台", en: "a patio", tag: "Patio", said: /露台|户外|室外|\bpatios?\b|\boutdoor (?:seat|din|eat)\w*|\brooftop\b/ },
+  patio: { zh: "有露台", en: "a patio", tag: "Patio", said: /露台|露天|户外|室外|天台|\bpatios?\b|\boutdoor (?:seat|din|eat)\w*|\brooftop\b/ },
   dogs: { zh: "能带狗", en: "room for dogs", tag: "Dogs OK", said: /带(?:着|上|只)?(?:我(?:家|的)?)?(?:小|大)?(?:狗|猫|宠物)|宠物友好|\b(?:dog|pet)s?[- ]friendly\b|\bwith (?:my|our|the|a) (?:dog|pup|puppy)\b|\bbring(?:ing)? (?:my|our|the|a) (?:dog|pup|puppy)\b/ },
   sports: { zh: "能看球", en: "the game on", tag: "Games on", said: /看(?:场|个)?(?:球|比赛|冰球|足球|世界杯|超级碗)|\bsports bars?\b|\bwatch(?:ing)? the (?:\w+ )?(?:game|match|hockey|playoffs)\b/ },
   music: { zh: "有现场音乐", en: "live music", tag: "Live music", said: /现场音乐|驻唱|乐队|\blive (?:music|band|jazz)\b/ },

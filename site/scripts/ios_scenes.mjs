@@ -105,6 +105,13 @@ const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
 const keys = (list) => [...list].flatMap((k) => [["click", `.pad-key[data-key="${k}"]`, 0], ["wait", 130]]);
 /** 汇率's keypad */
 const cash = (list) => list.flatMap((k) => [["click", `.key[data-key="${k}"]`, 0], ["wait", 130]]);
+/** made-up weather, as 世界时间 keeps it on the phone (tools/clock/weather.ts): °C, clouds in tenths, what falls */
+const skies = (of) => {
+  const at = Date.now();
+  const h = Array.from({ length: 60 }, (_, i) => i);
+  return Object.fromEntries(Object.entries(of).map(([id, [t, c, w]]) => [id, { at, sky: { from: Math.floor(at / 3_600_000) - 1, h, t: h.map(() => t), c: c.repeat(60), w: w.repeat(60) } }]));
+};
+const HOMES = { vancouver: [7, "a", "r"], harbin: [-18, "a", "s"], chengdu: [9, "a", "f"], hangzhou: [12, "3", "-"], toronto: [-3, "a", "b"], hongkong: [21, "a", "p"], sydney: [24, "a", "t"] };
 const next = ["click", ".pad-go", 0];
 const chip = (name) => ["click", ".pad-chip", ["克", "毫升", "磅", "公斤"].indexOf(name)];
 
@@ -333,6 +340,7 @@ const scenes = [
   { name: "clock-film", path: "/tools/clock", players: 0, steps: [["wait", 5600], ["click", ".day-main"], ["wait", 2600], ["click", ".clock-offer .day-chip"], ["wait", 2400], ["click", ".clock-now .day-chip"], ["wait", 1800], ["click", ".day-tool", 0]], seconds: 18, film: true },
   { name: "clock-meet", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-main"]], seconds: 8 },
   { name: "clock-newyear", path: "/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney", players: 0, store: { "changle.clock.nudged": 1 }, seconds: 9, film: true },
+  { name: "clock-weather", path: "/tools/clock", players: 0, raw: { "changle.clock.nudged": "1", "changle.clock.cities": JSON.stringify(Object.keys(HOMES)), "changle.clock.sky": JSON.stringify(skies(HOMES)) }, seconds: 9, film: true },
   { name: "clock-share", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-tool", 1]], seconds: 9 },
   { name: "currency", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["1", "2", ".", "9", "9", "×", "3"])], seconds: 9 },
   { name: "currency-till", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["4", "2", ".", "9", "9"]), ["click", ".day-tool", 0], ["wait", 900], ["click", ".till-pick button", 1], ["wait", 300], ["click", ".till-pick button", 5]], seconds: 10 },
