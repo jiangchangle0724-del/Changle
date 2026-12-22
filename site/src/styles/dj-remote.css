@@ -167,6 +167,17 @@
 .djr.is-shared .djr-sky {
   display: none;
 }
+.djr-panel,
+.djr-box,
+.djr-queue,
+.djr-say,
+.djr-toss,
+.djr-full,
+.djr-gift,
+.djr-need,
+.djr-party {
+  grid-template-columns: minmax(0, 1fr);
+}
 .djr-panel {
   display: grid;
   gap: var(--space-4);

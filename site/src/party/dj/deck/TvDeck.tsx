@@ -138,7 +138,8 @@ export function DropParty({ v }: { v: DjView }) {
   );
 }
 
-type Chip = { id: number; text: string; kind: PadId | "req" | "mix" | `sfx-${SfxCat}`; icon: LucideIcon };
+/** `what`: without the name, for over its own head (Floor3D.tsx) */
+type Chip = { id: number; pid: string; text: string; what: string; kind: PadId | "req" | "mix" | `sfx-${SfxCat}`; icon: LucideIcon };
 
 /** Who pressed which pad or sound (played on the speaker, `play` and `playSfx`) or asked for a song, for a moment. */
 export function usePadEvents(play: (pad: PadId) => void, playSfx?: (i: number) => void) {
@@ -149,37 +150,39 @@ export function usePadEvents(play: (pad: PadId) => void, playSfx?: (i: number) =
   const seq = useRef(0);
   useRoomEvent((e) => {
     if (e.k !== "fx" || !e.pid || (e.fx !== "pad" && e.fx !== "req" && e.fx !== "mix" && e.fx !== "sfx")) return;
-    let chip: Omit<Chip, "id">;
-    if (e.fx === "req") chip = { text: zh ? `${nameOf(e.pid)} 点了一首歌` : `${nameOf(e.pid)} asked for a song`, kind: "req", icon: ListMusic };
+    let chip: Omit<Chip, "id" | "pid">;
+    if (e.fx === "req") chip = { text: zh ? `${nameOf(e.pid)} 点了一首歌` : `${nameOf(e.pid)} asked for a song`, what: zh ? "点了一首" : "Picked one", kind: "req", icon: ListMusic };
     else if (e.fx === "sfx") {
       // the sound board (Steve's own sounds, Nov 13)
       const i = e.data?.[0] ?? -1;
       const x = SFX[i];
       if (!x) return;
       playSfx?.(i);
-      chip = { text: `${nameOf(e.pid)} · ${L(x, zh)}`, kind: `sfx-${x.cat}`, icon: SFX_ICON[x.cat] };
+      chip = { text: `${nameOf(e.pid)} · ${L(x, zh)}`, what: L(x, zh), kind: `sfx-${x.cat}`, icon: SFX_ICON[x.cat] };
     }
     else if (e.fx === "mix") {
       const f = MIX_FX[e.data?.[0] ?? -1];
-      chip = { text: mixSaid(nameOf(e.pid), e.data, zh), kind: "mix", icon: f ? MIX_EFFECTS[f].icon : SlidersHorizontal };
+      const said = mixSaid(nameOf(e.pid), e.data, zh);
+      chip = { text: said, what: said, kind: "mix", icon: f ? MIX_EFFECTS[f].icon : SlidersHorizontal };
     } else {
       const pad = PAD_IDS[e.data?.[0] ?? -1];
       if (!pad) return;
       play(pad);
-      chip = { text: `${nameOf(e.pid)} · ${L(PADS[pad].name, zh)}`, kind: pad, icon: PADS[pad].icon };
+      chip = { text: `${nameOf(e.pid)} · ${L(PADS[pad].name, zh)}`, what: L(PADS[pad].name, zh), kind: pad, icon: PADS[pad].icon };
     }
     const id = ++seq.current;
-    setChips((l) => [...l.slice(-3), { id, ...chip }]);
+    const pid = e.pid;
+    setChips((l) => [...l.slice(-9), { id, pid, ...chip }]);
     window.setTimeout(() => setChips((l) => l.filter((c) => c.id !== id)), chip.kind === "req" ? 3200 : 2200);
   });
   return chips;
 }
 
-/** Who did what, for a moment, under the song up next. */
+/** Who did what, for a moment, up top: the floor (each one's own says it over its head) out of sight. */
 export function PadChips({ chips }: { chips: Chip[] }) {
   return (
     <div className="dk-chips" aria-live="polite">
-      {chips.map((c) => {
+      {chips.slice(-4).map((c) => {
         const Icon = c.icon;
         return (
           <span key={c.id} className={`dk-chip is-${c.kind}`}>
