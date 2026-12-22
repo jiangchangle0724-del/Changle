@@ -22,7 +22,7 @@ SCREENS = {
     "players": ("/", ".sheet .hint"),
     "settings": ("/settings", ".sheet .hint"),
     "signin-code": ("/login", ".signin-lead"),
-    "truth": ("/g/truth-or-dare/play", ".bottle-actions .hint"),
+    "truth": ("/g/truth-or-dare/play", ".td-hint"),
     "undercover": ("/g/undercover/play", ".hint-ink"),
     "postit": ("/g/post-it/play", ".pass-curtain .hint"),
     "profile": ("/me", ".me-bio"),
@@ -219,11 +219,12 @@ def interaction_checks(browser, args):
         check(abs(pg.locator('.board-foot').evaluate('(e) => parseFloat(getComputedStyle(e).lineHeight)/parseFloat(getComputedStyle(e).fontSize)') - 1.5) < .005,
               'language switch updates reading leading to 1.5')
 
-        for path, selector in [('truth-or-dare', '.bottle-svg'), ('wheel-of-fate', '.wheel-svg')]:
+        for path, selector in [('truth-or-dare', '.td-table'), ('wheel-of-fate', '.wheel-svg')]:
             pg.goto(args.base.rstrip('/') + f'/g/{path}/play', wait_until="networkidle")
             settle(pg)
             check(pg.locator(selector).evaluate('(e) => getComputedStyle(e).touchAction') == 'none', path + ': touch-action none')
-            transforms = "(e) => [...e.querySelectorAll('g')].map(g => [g.getAttribute('style'), g.getAttribute('transform')])"
+            # (the bottle writes where it rests on its layer; the wheel turns a group)
+            transforms = "(e) => [...e.querySelectorAll('g, .td-glass')].map(g => [g.dataset.angle, g.getAttribute('style'), g.getAttribute('transform')])"
             before = pg.locator(selector).evaluate(transforms)
             touch_drag(pg, selector, [(.7, .5), (.68, .66), (.5, .8), (.3, .68), (.25, .5)])
             pg.wait_for_timeout(350)

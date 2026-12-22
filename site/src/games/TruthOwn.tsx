@@ -130,8 +130,8 @@ export function TruthOwn({
           <ul className="own-list">
             {list.length === 0 && <li className="own-empty">{zh ? "还没有自己出的题。" : "No cards of your own yet."}</li>}
             {list.map((c) => (
-              <li key={c.id} className="own-row">
-                <Pill tone={c.k === "truth" ? "accent" : "danger"}>{label(c.k)}</Pill>
+              <li key={c.id} className="own-row" data-kind={c.k}>
+                <Pill>{label(c.k)}</Pill>
                 <span className="own-text">{c.text}</span>
                 <Button tone="icon" icon={X} label={zh ? `删掉：${c.text}` : `Remove: ${c.text}`} onClick={() => onRemove?.(c.id)} />
               </li>

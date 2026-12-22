@@ -295,10 +295,12 @@ if (process.argv.includes("--screenshots")) {
         sessionStorage.setItem("changle.hint.toolbar.seen", "1");
       }, lang);
       await page.goto(origin + play);
-      const name = zh ? "AI 出题" : "AI cards";
-      const open = page.getByRole("button", { name, exact: true });
+      // 加题: the AI's side of the sheet comes first (the button counts the cards once there are some)
+      const name = zh ? "加题" : "Add cards";
+      const open = page.getByRole("button", { name });
       const sheet = page.getByRole("dialog", { name });
       await open.click();
+      await expect(sheet.getByRole("tab", { name: zh ? "AI 出题" : "AI cards" })).toHaveAttribute("aria-selected", "true");
       await sheet.getByRole("textbox").fill(zh ? "同学聚会" : "Class reunion");
       await sheet.getByRole("button", { name: zh ? "出 10 张" : "Deal 10" }).click();
       await expect(sheet).toBeHidden();

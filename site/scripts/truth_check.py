@@ -15,6 +15,8 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
 import party_test as T  # noqa: E402  (seat_table, start_game, until, view, me)
+import truth_play as TD  # noqa: E402
+from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "online", "screens", "small"]
@@ -59,22 +61,6 @@ def open_single(pg):
     ready(pg)
 
 
-def ready(pg):
-    pg.wait_for_selector(".td-glass:not([data-by=wait])", timeout=20000)
-    pg.wait_for_timeout(300)
-
-
-def bottle_angle(pg):
-    """Where the bottle rests, in degrees clockwise from the top (seat 0 sits at the top)."""
-    a = pg.evaluate("() => document.querySelector('.td-glass')?.dataset.angle ?? null")
-    return None if a is None else float(a) % 360
-
-
-def seat_at(pg, n):
-    a = bottle_angle(pg)
-    return None if a is None else round(a / (360 / n)) % n
-
-
 # every button and word that shows: on the screen whole, and no word of the card under anything else
 FITS = """() => {
   const w = innerWidth, h = innerHeight, out = [];
@@ -98,32 +84,10 @@ def fits(pg, what):
     ok(not bad, f"{what}: all on one screen {bad}")
 
 
-def dock(pg):
-    return pg.locator(".td-dock .ui-button")
-
-
 def spin(pg, timeout=20000):
-    """The main button, then whoever it landed on (their name over the two cards)."""
-    dock(pg).last.click()
-    who = T.until(lambda: pg.locator(".td-picks").count() and pg.locator(".td-who-name").inner_text(), timeout)
-    pg.wait_for_timeout(500)
-    return who
-
-
-def pick(pg, kind):
-    pg.locator(f".td-pick[data-kind={kind}]").click()
-    landed(pg)
-
-
-def landed(pg):
-    """A card, turned over and still."""
-    pg.wait_for_selector(".td-cardbox")
-    T.until(lambda: pg.locator(".td-flip[data-turning]").count() == 0, 6000)
-    pg.wait_for_timeout(150)
-
-
-def card_text(pg):
-    return pg.locator(".td-face .prompt-text").inner_text().strip()
+    """The main button, then whoever it landed on."""
+    TD.spin(pg)
+    return TD.up(pg, timeout)
 
 
 def throw(pg, dx, steps=8, hold=0):

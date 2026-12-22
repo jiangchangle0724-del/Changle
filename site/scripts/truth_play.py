@@ -1,0 +1,86 @@
+"""真心话大冒险's screens, for every check that plays it: on one phone, on each phone of an online
+table, and on the big screen (the same table and cards everywhere)."""
+import time
+
+
+def _until(fn, timeout):
+    end = time.time() + timeout / 1000
+    while time.time() < end:
+        try:
+            v = fn()
+            if v:
+                return v
+        except Exception:
+            pass
+        time.sleep(0.12)
+    return None
+
+
+def ready(pg, timeout=20000):
+    """The bottle is drawn (in glass, or the older way where a phone can't)."""
+    pg.wait_for_selector(".td-glass:not([data-by=wait])", timeout=timeout)
+    pg.wait_for_timeout(300)
+
+
+def angle(pg):
+    """Where the bottle rests, in degrees clockwise from the top (the first seat is at the top)."""
+    a = pg.evaluate("() => document.querySelector('.td-glass')?.dataset.angle ?? null")
+    return None if a is None else float(a) % 360
+
+
+def seats(pg):
+    """Everyone round the bottle, clockwise from the top."""
+    return pg.evaluate("() => [...document.querySelectorAll('.td-seat-name')].map((e) => e.textContent)")
+
+
+def points_at(pg, n=None):
+    """Whose seat the bottle points at (a number, clockwise from the top)."""
+    n = n or len(seats(pg))
+    a = angle(pg)
+    return None if a is None or not n else round(a / (360 / n)) % n
+
+
+def dock(pg):
+    """The buttons by the thumb: the last one is the main one."""
+    return pg.locator(".td-dock .ui-button")
+
+
+def spin(pg):
+    dock(pg).last.click()
+
+
+def up(pg, timeout=20000):
+    """Whoever it landed on: their name over the two cards."""
+    who = _until(lambda: pg.locator(".td-picks").count() and pg.locator(".td-who-name").inner_text().strip(), timeout)
+    pg.wait_for_timeout(500)
+    return who
+
+
+def may_pick(pg):
+    """The two cards are this phone's to press."""
+    return pg.locator("button.td-pick").count() == 2
+
+
+def pick(pg, kind):
+    """真心话 (truth) or 大冒险 (dare); the card turns over by itself."""
+    pg.locator(f"button.td-pick[data-kind={kind}]").click()
+    landed(pg)
+
+
+def landed(pg):
+    """The card is over and still."""
+    pg.wait_for_selector(".td-cardbox")
+    _until(lambda: pg.locator(".td-flip[data-turning]").count() == 0, 6000)
+    pg.wait_for_timeout(150)
+
+
+def words(pg):
+    return pg.locator(".td-face .prompt-text").inner_text().strip()
+
+
+def done(pg):
+    dock(pg).last.click()
+
+
+def refuse(pg):
+    pg.locator(".td-dock .ui-button-danger").click()

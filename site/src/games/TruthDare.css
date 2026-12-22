@@ -1272,6 +1272,10 @@
   border-radius: var(--r-field);
   background: var(--dusk);
 }
+/* (blue for a truth, amber for a dare, as on the cards) */
+.own-row .ui-pill {
+  --ui-tone: var(--k);
+}
 .own-text {
   flex: 1;
   min-width: 0;
