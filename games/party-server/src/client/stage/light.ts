@@ -1,6 +1,23 @@
 // The room the dancers are lit by, as a few glowing panels in a dark violet box (the same set as the
 // site's toys: site/scripts/art/kit.py's studio): glossy things show it in their shine.
-import { BackSide, BoxGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SphereGeometry } from "three";
+import { BackSide, BoxGeometry, Color, CubeUVReflectionMapping, DataTexture, DoubleSide, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, RGBFormat, Scene, SphereGeometry, UnsignedInt5999Type, type Texture } from "three";
+import { gunzipSync } from "fflate";
+
+/** That room as it was worked out ahead of time (assets/dancer/env.gz: scripts/env.cjs says how it's packed), ready to shine. */
+export function unpackEnv(gz: Uint8Array): Texture {
+  const b = gunzipSync(gz);
+  for (let i = 5; i < b.length; i++) b[i] = (b[i]! + b[i - 1]!) & 255;
+  const w = b[0]! | (b[1]! << 8);
+  const h = b[2]! | (b[3]! << 8);
+  const n = w * h;
+  const px = new Uint32Array(n);
+  for (let i = 0; i < n; i++) px[i] = b[4 + i]! | (b[4 + n + i]! << 8) | (b[4 + 2 * n + i]! << 16) | (b[4 + 3 * n + i]! << 24);
+  const t = new DataTexture(px, w, h, RGBFormat, UnsignedInt5999Type);
+  t.mapping = CubeUVReflectionMapping;
+  t.minFilter = t.magFilter = LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
 
 export function envScene(a = "#ff5fa2", b = "#31b9ff"): Scene {
   const s = new Scene();

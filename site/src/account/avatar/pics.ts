@@ -119,3 +119,27 @@ export function b64ToBlob(b64: string, mime: string): Blob {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return new Blob([out], { type: mime });
 }
+
+/** Square-crop a photo to 320px JPEG, small enough to keep and quick to load. */
+export async function toAvatarBlob(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = url;
+    });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const sx = (img.naturalWidth - side) / 2;
+    const sy = (img.naturalHeight - side) / 2;
+    const c = document.createElement("canvas");
+    c.width = c.height = 320;
+    const ctx = c.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, 320, 320);
+    return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/jpeg", 0.86));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

@@ -2,7 +2,7 @@
 // like Google (fixtures/vancouver.ts). Steve's own three, from 2026-12-21, and what's around them.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { SEARCHES_PER_PICK, areaOf, cityOf, intentAt, readLine, vancouverMs, vancouverWall, type Center, type Limits, type RangeId } from "../src/engine";
+import { SEARCHES_PER_PICK, areaOf, cityOf, cleanLimits, intentAt, mergeLimits, readLine, vancouverMs, vancouverWall, type Center, type Limits, type RangeId } from "../src/engine";
 import { MAX_SEARCHES } from "../src/room/protocol";
 import { Room } from "../src/room/room";
 import { searchGoogle } from "../src/server/places";
@@ -36,7 +36,7 @@ function phone(start = LATE, from: Center = HERE) {
       likes: i.likes ?? [],
       bans: i.bans ?? [],
       words: i.words,
-      limits: { ...limits, ...(i.halal ? { halal: true } : {}) },
+      limits: i.limits ? mergeLimits([cleanLimits(limits), i.limits]) : limits,
       lang: "zh" as const,
     };
   };

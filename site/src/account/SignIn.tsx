@@ -145,7 +145,7 @@ export function SignInSteps({ first, trouble, next, onStep, onDone }: { first?: 
       onDone();
     });
 
-  if (step.k === "profile") return <SignUpForm email={step.email} name={step.name || savedName()} busy={busy} error={error} onSubmit={(v) => void signUp(v)} />;
+  if (step.k === "profile") return <SignUpForm name={step.name || savedName()} busy={busy} error={error} onSubmit={(v) => void signUp(v)} />;
 
   if (step.k === "code")
     return (

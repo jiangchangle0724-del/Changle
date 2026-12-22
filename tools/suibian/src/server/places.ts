@@ -4,7 +4,7 @@
 // the room ends; we only keep place ids next to our own numbers. Field masks keep each request to
 // the fields we use (Google bills by the fields asked for).
 import {
-  CUISINES, cuisineGuess, cuisinesNamed, cuisinesOf, distanceMeters, dishesFor, foundBy, furtherSearch, inReach, isFoodWord, mentionsQueue, reachOf, searchPlan, vancouverDay, vancouverMs,
+  CUISINES, WEEK_MINUTES, cuisineGuess, cuisinesNamed, cuisinesOf, datedUntil, distanceMeters, dishesFor, foundBy, furtherSearch, inReach, isFoodWord, mentionsQueue, reachOf, searchPlan, vancouverDay, vancouverMs,
   type Center, type CuisineGuess, type CuisineId, type Lang, type OccasionId, type Place, type PlaceKind, type RangeId, type SearchCall, type Text, type Traits,
 } from "../engine";
 import { curatedFor } from "./curated";
@@ -20,6 +20,8 @@ const SEARCH_FIELDS = [
   "places.priceLevel",
   "places.priceRange",
   "places.currentOpeningHours",
+  // Its usual week, for a meal planned further ahead than the seven days the one above covers. Billed the same.
+  "places.regularOpeningHours",
   "places.businessStatus",
   "places.reservable",
   "places.servesVegetarianFood",
@@ -79,6 +81,7 @@ interface GPlace {
   priceLevel?: string;
   priceRange?: { startPrice?: { units?: string; currencyCode?: string }; endPrice?: { units?: string; currencyCode?: string } };
   currentOpeningHours?: { openNow?: boolean; nextCloseTime?: string; nextOpenTime?: string; periods?: GPeriod[] };
+  regularOpeningHours?: { periods?: GPeriod[] };
   businessStatus?: string;
   reservable?: boolean;
   servesVegetarianFood?: boolean;
@@ -164,10 +167,13 @@ interface GPoint {
   day?: number;
   hour?: number;
   minute?: number;
+  /** Cut off by the end of the days Google answers for: it goes on after that. */
+  truncated?: boolean;
 }
 
+const DAY = 24 * 3600_000;
 /** A week, in ms: how long "open around the clock" lasts here. */
-const WEEK = 7 * 24 * 3600_000;
+const WEEK = 7 * DAY;
 
 /** The coming week's opening hours as [opens, closes] in ms since epoch, from Google's dated periods. */
 export function hoursFrom(periods: GPeriod[] | undefined): Place["hours"] {
@@ -183,18 +189,38 @@ export function hoursFrom(periods: GPeriod[] | undefined): Place["hours"] {
       continue;
     }
     const a = at(x.open);
-    const b = at(x.close);
+    // 11:59 pm on the last day is where the answer ends, not where a place that is open all night closes.
+    const b = at(x.close) + (x.close.truncated ? DAY : 0);
     if (Number.isFinite(a) && Number.isFinite(b) && b > a) out.push([a, b]);
   }
-  out.sort((p, q) => p[0] - q[0]);
-  // Two stretches that meet (one to midnight, the next from it) are one: it doesn't close in between.
-  const joined: [number, number][] = [];
-  for (const [a, b] of out) {
-    const last = joined[joined.length - 1];
-    if (last && a - last[1] <= 60_000) last[1] = Math.max(last[1], b);
-    else joined.push([a, b]);
+  const all = joined(out, 60_000);
+  return all.length ? all : undefined;
+}
+
+/** Two stretches that meet (one to midnight, the next from it) are one: it doesn't close in between. */
+function joined(spans: [number, number][], gap: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [a, b] of [...spans].sort((p, q) => p[0] - q[0])) {
+    const last = out[out.length - 1];
+    if (last && a - last[1] <= gap) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
   }
-  return joined.length ? joined : undefined;
+  return out;
+}
+
+/** Its usual week, as [opens, closes] in minutes from Sunday 0:00, from Google's periods without dates. */
+export function weekFrom(periods: GPeriod[] | undefined): Place["week"] {
+  const at = (p: GPoint) => ((p.day ?? 0) * 24 + (p.hour ?? 0)) * 60 + (p.minute ?? 0);
+  const out: [number, number][] = [];
+  for (const x of periods ?? []) {
+    if (!x.open) continue;
+    if (!x.close) return [[0, WEEK_MINUTES]];
+    const [a, b] = [at(x.open), at(x.close)];
+    // Saturday night into Sunday.
+    out.push([a, b > a ? b : b + WEEK_MINUTES]);
+  }
+  const all = joined(out, 1);
+  return all.length ? all : undefined;
 }
 
 /** Google's AI summary. Its docs spell the disclosure both ways. */
@@ -231,15 +257,15 @@ function isEatery(g: GPlace, name: string): boolean {
   return EATS_NAME.test(name) || cuisinesNamed(name).some((c) => CUISINES[c].group === "chinese" || CUISINES[c].group === "asian");
 }
 
-export function fromGoogle(g: GPlace): Place | null {
-  return placeFrom(g)?.p ?? null;
+export function fromGoogle(g: GPlace, now = Date.now()): Place | null {
+  return placeFrom(g, now)?.p ?? null;
 }
 
 /** A place's Google types: its main one when Google gives no list. */
 const typesOf = (g: GPlace) => g.types ?? (g.primaryType ? [g.primaryType] : []);
 
 /** A place from Google, with what its name, types and descriptions say it is (see foundBy). */
-function placeFrom(g: GPlace): { p: Place; guess: CuisineGuess } | null {
+function placeFrom(g: GPlace, now = Date.now()): { p: Place; guess: CuisineGuess } | null {
   if (!g.id || !g.location || !g.displayName?.text) return null;
   if (g.businessStatus && g.businessStatus !== "OPERATIONAL") return null;
   const name = g.displayName.text;
@@ -252,6 +278,8 @@ function placeFrom(g: GPlace): { p: Place; guess: CuisineGuess } | null {
   const cuisine = guess.cuisine;
   const close = g.currentOpeningHours?.nextCloseTime ? Date.parse(g.currentOpeningHours.nextCloseTime) : NaN;
   const opens = g.currentOpeningHours?.nextOpenTime ? Date.parse(g.currentOpeningHours.nextOpenTime) : NaN;
+  // Hours, but none in the coming week: it's shut for all of it (a holiday, a renovation).
+  const hours = hoursFrom(g.currentOpeningHours?.periods) ?? (g.currentOpeningHours?.openNow === false ? [] : undefined);
   const halalText = `${name} ${g.editorialSummary?.text ?? ""}`;
   const p: Place = {
     id: g.id,
@@ -270,7 +298,9 @@ function placeFrom(g: GPlace): { p: Place; guess: CuisineGuess } | null {
     openNow: g.currentOpeningHours?.openNow,
     closesAt: Number.isFinite(close) ? close : undefined,
     opensNext: Number.isFinite(opens) ? opens : undefined,
-    hours: hoursFrom(g.currentOpeningHours?.periods),
+    hours,
+    hoursTo: hours && datedUntil(now),
+    week: weekFrom(g.regularOpeningHours?.periods),
     reservable: g.reservable,
     traits: traitsFrom(g),
     veg: g.servesVegetarianFood,
@@ -560,6 +590,10 @@ function demoHours(i: number, now: number): [number, number][] {
   return out;
 }
 
+/** Their usual week: the same without the holidays and the hours made up for right now. */
+const demoWeek = (i: number): GPeriod[] =>
+  [0, 1, 2, 3, 4, 5, 6].filter((day) => !(i % 4 === 3 && day === 1)).flatMap((day) => (i === 0 ? [[9, 15], [17, 22]] : [[11, 22]]).map(([a, b]) => ({ open: { day, hour: a }, close: { day, hour: b } })));
+
 /** The same as Google writes them. */
 function demoPeriods(i: number, now: number): GPeriod[] {
   const point = (ms: number): GPoint => {
@@ -597,11 +631,12 @@ export function demoPlaces(center: Center, range: RangeId, now: number, lang: La
       userRatingCount: count,
       priceLevel: level,
       currentOpeningHours: { openNow: !DEMO_SHUT.has(i), periods: demoPeriods(i, now) },
+      regularOpeningHours: { periods: demoWeek(i) },
       reservable: reservable ?? false,
       shortFormattedAddress: `${1200 + i * 35} Demo St, ${city}`,
       servesVegetarianFood: type === "vegan_restaurant" || type === "indian_restaurant" || type === "italian_restaurant" ? true : undefined,
       ...DEMO_TRAITS[i],
-    })!;
+    }, now)!;
     return { ...p, name: `${lang === "zh" ? "示例" : "Demo"} · ${name}`, demo: true, phone: "604-555-0" + String(100 + i), mapsUrl: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`, ...DEMO_EXTRA[i] };
   });
 }

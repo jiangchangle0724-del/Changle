@@ -6,6 +6,7 @@ import { GameShell, usePenalty } from "../../games/GameShell";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { Choice, Toggle } from "../../games/Setup";
+import { holdNewVersion } from "../../lib/freshness";
 import { sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { savedLook } from "../../online/table/look";
@@ -104,6 +105,14 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);
+
+  // this game is on this phone alone: when the site is updated while it's played, the page mustn't load itself afresh over it
+  const playing = !!s;
+  useEffect(() => {
+    if (!playing) return;
+    holdNewVersion(true);
+    return () => holdNewVersion(false);
+  }, [playing]);
 
   const start = () => {
     st.current = newGame(Math.random, Math.floor(Math.random() * 4), target);

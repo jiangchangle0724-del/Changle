@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
 import type { T } from "../../i18n";
 import { paintLines } from "./ink";
+import { streetWorks } from "./neon/ahead";
 import { posterPlan, type Plan } from "./neon/plan";
 import { mainColor } from "./neon/show";
 import { ON, Street } from "./neon/street";
@@ -70,12 +71,12 @@ function code(ctx: Ctx, x: number, y: number, size: number, link: string) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.modules.get(r, c)) ctx.fillRect(x + pad + c * m, y + pad + r * m, m + 0.6, m + 0.6);
 }
 
-/** The street itself, drawn by the graphics card at the picture's own size. */
+/** The street itself, drawn at the picture's own size with what the one on the screen is drawn with. */
 function glowing(p: PosterOf, plan: Plan & { px: number }, H: number, night: Ctx): boolean {
   if (!glows()) return false;
   let s: Street | null = null;
   try {
-    s = new Street(document.createElement("canvas"), true);
+    s = new Street(streetWorks(), true);
     s.resize(W / plan.px, H / plan.px, plan.px);
     s.rain = 0.85;
     s.set(
@@ -84,7 +85,7 @@ function glowing(p: PosterOf, plan: Plan & { px: number }, H: number, night: Ctx
     );
     s.lit = p.pieces.map((q) => ({ ...ON, lit: q.got.length || !p.whole ? 1.3 : 0.7 }));
     s.frame(performance.now() + 4200);
-    night.drawImage(s.canvas, 0, 0, W, H);
+    night.putImageData(s.pixels(), 0, 0);
     return true;
   } catch {
     return false;
