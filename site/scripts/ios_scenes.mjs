@@ -95,6 +95,9 @@ const scenes = [
   { name: "truth-card", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 0]], seconds: 14 },
   { name: "truth-whisper", path: TRUTH, players: 5, steps: [...spun, ["click", ".td-dock button", 0], ["wait", 1200], ["hold", ".td-hold", 0]], seconds: 15 },
   { name: "truth-pay", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 1], ["wait", 1500], ["click", pay]], seconds: 17 },
+  // the card kept as a picture, and the card left lying after its round
+  { name: "truth-picture", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 0], ["wait", 1800], ["click", ".td-keep", 0]], seconds: 18 },
+  { name: "truth-lying", path: TRUTH, players: 5, steps: [...spun, ["click", "button.td-pick", 1], ["wait", 1800], ["click", ".td-dock button", 1]], seconds: 18 },
   { name: "truth-seats", path: TRUTH, players: 6, steps: [["wait", 2600], ["hold", ".td-seat-face", 0]], seconds: 8 },
   { name: "truth-extreme", path: TRUTH, players: 4, steps: [["wait", 2600], ["click", ".td-setup"], ["wait", 700], ["click", ".td-heat button", 2], ["wait", 500], ["click", ".game-setup-done button"]], seconds: 9 },
   // two rounds: a truth answered, then a dare refused

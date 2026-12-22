@@ -195,11 +195,19 @@ def t_king(host, everyone, watcher, names):
     end_game(host, everyone)
 
 
+def say(pg, text):
+    """Type a guess. Past halfway the pieces to tap are up instead of the field: their last key brings it back."""
+    if pg.locator(".dg-guess input").count() == 0:
+        pg.locator(".dg-tile.is-key").last.click()
+    pg.locator(".dg-guess input").fill(text)
+    pg.locator(".dg-guess input").press("Enter")
+
+
 def t_draw(host, everyone, watcher, names):
     T.start_game(host, everyone, "draw")
     drawer = by_pid(everyone, view(host)["drawer"])
     ok(drawer is not watcher, f"[draw] a player draws ({drawer._name})")
-    drawer.get_by_role("button", name=re.compile("简单")).click()
+    drawer.locator(".draw-choice").first.click()
     ok(until(lambda: view(host)["phase"] == "draw"), "[draw] drawing")
     time.sleep(0.8)
     word = view(drawer)["word"]["zh"]
@@ -208,14 +216,13 @@ def t_draw(host, everyone, watcher, names):
     for g in everyone:
         if g is watcher or g is drawer:
             continue
-        ok(g.locator(".guess-field").count() == 1, f"[draw] {g._name} has a guess box")
-        g.locator(".guess-field input").fill(word)
-        g.locator(".guess-field button[type=submit]").click()
+        ok(g.locator(".dg-guess").count() == 1, f"[draw] {g._name} has a guess box")
+        say(g, word)
         time.sleep(0.4)
     ok(until(lambda: view(host)["phase"] == "result"), "[draw] both players guessed it")
-    time.sleep(1.0)
+    ok(until(lambda: host.locator(".dg[data-phase=result]").count() == 1, 9000), "[draw] the sign is lit")
     for g in players_of(everyone, watcher):
-        rows = texts(g, ".score-list li")
+        rows = texts(g, ".dg-people li")
         ok(len(rows) == 3 and without_watcher(rows), f"[draw] {g._name}: the scores are the three players' {rows}")
     shot(host, "draw-scores")
     shot(watcher, "draw-scores")
