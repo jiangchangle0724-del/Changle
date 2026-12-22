@@ -13,10 +13,12 @@ function useFit(ref: RefObject<HTMLElement | null>, words: string) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // (each line against its own box: the panel's would count the margin at its right as room, and the words would lean that way)
+    const over = () => el.scrollHeight > el.clientHeight + 1 || Array.from(el.children).some((c) => c.scrollWidth > c.clientWidth + 1);
     const fit = () => {
       let size = MOST;
       el.style.setProperty("--fs", `${size}cqw`);
-      while (size > LEAST && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) {
+      while (size > LEAST && over()) {
         size *= 0.95;
         el.style.setProperty("--fs", `${size.toFixed(2)}cqw`);
       }

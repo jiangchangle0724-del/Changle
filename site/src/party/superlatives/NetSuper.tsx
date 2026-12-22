@@ -248,7 +248,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
       default: {
         const photo = btn(
           <>
-            <ImageDown size={18} aria-hidden="true" /> {zh ? "存合照" : "The photo"}
+            <ImageDown size={18} aria-hidden="true" /> {zh ? "存合照" : "Photo"}
           </>,
           () => setPoster(""),
           { ghost: isHost },

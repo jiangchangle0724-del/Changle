@@ -83,7 +83,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
             <span className="tvs-cup" aria-hidden="true">
               <Art name="superlatives" set="hero" eager />
             </span>
-            <h2 className="aw-pass-name is-wide">{zh ? "颁奖夜，马上开场" : "Awards night, any moment now"}</h2>
+            <h2 className="aw-pass-name is-wide">{zh ? "颁奖夜，马上开场" : "Awards night starts soon"}</h2>
             <p className="aw-pass-note">
               {[modeName(v.mode === "whisper" ? "whisper" : "secret", zh), ...PACKS.filter((p) => v.packs.includes(p)).map((p) => tr(PACK_NAMES[p]))].join(" · ")}
             </p>

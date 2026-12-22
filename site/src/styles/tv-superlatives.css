@@ -65,7 +65,7 @@
 .aw.is-tv .aw-cast {
   --across: var(--beside);
   --cell: min(250px, calc(var(--room) / var(--across)));
-  --d: min(calc(var(--cell) * 0.78), 178px);
+  --d: min(calc(var(--cell) * 0.78), 162px);
   gap: 8px 0;
 }
 /* (nine or more stand in two rows, smaller) */
@@ -101,8 +101,8 @@
   flex: none;
 }
 .tvs-cup {
-  width: 330px;
-  height: 306px;
+  width: 310px;
+  height: 286px;
 }
 /* (two rows of people under it) */
 .tvs-wait:has(.aw-cast > :nth-child(9)) .tvs-cup {
@@ -248,6 +248,7 @@
   font-size: 25px;
 }
 .aw.is-tv .aw-house[data-rows="2"] .aw-back-name {
+  bottom: 42%;
   font-size: 22px;
 }
 .aw.is-tv .aw-back-n {
@@ -286,7 +287,7 @@
 .aw.is-tv .aw-finale {
   --across: var(--beside);
   --cell: min(330px, calc(var(--room) / var(--across)));
-  --d: min(calc(var(--cell) * 0.62), 180px);
+  --d: min(calc(var(--cell) * 0.68), 224px);
   gap: 18px 0;
   margin: auto 0 0;
   padding: 0;
@@ -296,6 +297,10 @@
 }
 .aw.is-tv:has(.aw-finale[data-beside="2"]) .aw-sign.is-small {
   width: 300px;
+}
+.aw.is-tv .aw-last-cups > b {
+  padding: 2px 16px 4px;
+  font-size: 30px;
 }
 .aw.is-tv .aw-last-name {
   padding: 3px 18px 5px;

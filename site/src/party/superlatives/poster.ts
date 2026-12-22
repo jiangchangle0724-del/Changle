@@ -91,6 +91,10 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
   const say = (t: T) => (zh ? t.zh : t.en);
   const one = who ? p.people.find((x) => x.id === who) : undefined;
   const cast = one ? [one] : p.people;
+  const n = cast.length;
+  // how they stand: side by side, and in how many rows
+  const wide = n === 4 ? 2 : n <= 3 ? n : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5;
+  const rows = Math.ceil(n / wide);
 
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
@@ -112,6 +116,27 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
   ]);
   await document.fonts?.ready;
 
+  /** a lamp's light, from (x0, y0) down to (x1, y1): many thin ones inside each other, so that it has no edge. `at`: how bright, along the way */
+  const light = (x0: number, y0: number, x1: number, y1: number, narrow: number, broad: number, at: [number, number][]) => {
+    const LAYERS = 12;
+    ctx.save();
+    // (light adds to what it falls on)
+    ctx.globalCompositeOperation = "screen";
+    for (let k = 0; k < LAYERS; k++) {
+      const s = 1 - (k / LAYERS) * 0.72;
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      for (const [stop, bright] of at) g.addColorStop(stop, `rgba(255, 233, 184, ${(bright / LAYERS) * 1.5})`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x0 - narrow * s, y0);
+      ctx.lineTo(x0 + narrow * s, y0);
+      ctx.lineTo(x1 + broad * s, y1);
+      ctx.lineTo(x1 - broad * s, y1);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  };
   const pill = (x: number, y: number, w: number, h: number, r = h / 2) => {
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, r);
@@ -138,11 +163,15 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
+  // two lamps from over the curtain, crossing
+  light(130, -30, 700, 1120, 16, 270, [[0, 0.34], [0.6, 0.12], [1, 0]]);
+  light(950, -30, 380, 1120, 16, 270, [[0, 0.34], [0.6, 0.12], [1, 0]]);
+
   // paper in the air, behind everything
   const colors = [gold, lamp, "#ffb82e", moon, ...cast.map((s) => AV_COLORS[s.color])];
   for (let i = 0; i < 84; i++) {
     ctx.save();
-    ctx.translate(dice(i) * WIDTH, 40 + dice(i + 90) * (one ? 900 : 480));
+    ctx.translate(dice(i) * WIDTH, 40 + dice(i + 90) * (one ? 900 : rows === 1 ? 700 : 480));
     ctx.rotate(dice(i + 180) * Math.PI);
     ctx.globalAlpha = 0.65 + dice(i + 270) * 0.35;
     ctx.fillStyle = colors[Math.floor(dice(i + 360) * colors.length)];
@@ -151,7 +180,7 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
   }
 
   /* ---- the sign over it */
-  const sw = one ? 470 : p.people.length > 10 ? 480 : 580;
+  const sw = one ? 470 : rows === 1 ? 660 : rows === 2 ? 480 : 420;
   const sh = (sw * 826) / 1200;
   const sx = (WIDTH - sw) / 2;
   const sy = 26;
@@ -223,71 +252,83 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
     words(fit(ctx, more, (px) => `700 ${px}px ${body}`, 900, 32, 24), 540, 1199, moon);
     ctx.shadowBlur = 0;
   } else {
-    const n = cast.length;
-    const wide = n === 4 ? 2 : n <= 3 ? n : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5;
-    const rows = Math.ceil(n / wide);
     const top = sy + sh * 0.94;
     const tall = lip - 22 - top;
-    const rowH = tall / rows;
-    const cell = (WIDTH - PAD) / wide;
+    const cell = Math.min((WIDTH - PAD) / wide, 440);
     // under each: the name on their colour, the title in one or two lines, and why while there is room
-    const small = Math.min(1, (cell / 330) * 0.5 + 0.5, (rowH / 330) * 0.5 + 0.5);
+    const small = Math.min(1, (cell / 330) * 0.5 + 0.5, (tall / rows / 330) * 0.5 + 0.5);
     const nameH = 44 * small;
-    const titlePx = Math.round(36 * small);
-    const whyPx = Math.round(24 * small);
+    const titlePx = Math.round(38 * small);
+    const whyPx = Math.round(25 * small);
     const showWhy = rows < 3;
-    const under = nameH + titlePx * 1.18 * 2 + (showWhy ? whyPx * 1.5 : 0) + 14;
-    // (the arms are up a tenth over the head, the trophies a third under the feet)
-    const d = Math.min(cell * 0.6, (rowH - under) / 1.48, 250);
-    cast.forEach((s, i) => {
+    ctx.font = `800 ${titlePx}px ${display}`;
+    const titled = cast.map((s) => twoLines(say(p.titles[s.id].title), cell - 18, (w) => ctx.measureText(w).width));
+    // (a row whose titles all fit on one line is that much lower)
+    const under = Array.from({ length: rows }, (_, r) => nameH + 14 + titlePx * 1.18 * Math.max(...titled.slice(r * wide, (r + 1) * wide).map((l) => l.length)) + (showWhy ? whyPx * 1.5 : 0));
+    const words2 = under.reduce((a, b) => a + b, 0);
+    // as large as there is room for (the arms are up a tenth over the head, the trophies a third under the feet), arm in arm
+    const d = Math.min(cell * 0.72, (tall - words2) / (1.46 * rows), 262);
+    const spare = tall - words2 - d * 1.42 * rows;
+    let y0 = top + (rows === 1 ? spare * 0.7 : spare / (rows + 1));
+    const floors = under.map((u) => {
+      const floor = y0 + d * 1.1;
+      y0 += d * 1.42 + u + spare / (rows + 1);
+      return floor;
+    });
+    const spot = cast.map((_, i) => {
       const row = Math.floor(i / wide);
       const inRow = row === rows - 1 ? n - row * wide : wide;
-      const x = WIDTH / 2 + (i - row * wide - (inRow - 1) / 2) * cell;
-      const block = d * 1.42 + under;
-      const floor = top + rowH * row + (rowH - block) / 2 + d * 1.1 + (rows === 1 ? 40 : 0);
-      if (p.best.includes(s.id) && won(s.id)) {
-        // whoever took the most stands in a light of their own
-        const beam = ctx.createLinearGradient(0, floor - d * 1.9, 0, floor);
-        beam.addColorStop(0, "rgba(255, 233, 184, 0)");
-        beam.addColorStop(1, "rgba(255, 233, 184, 0.34)");
-        ctx.fillStyle = beam;
-        ctx.beginPath();
-        ctx.moveTo(x - d * 0.24, floor - d * 1.9);
-        ctx.lineTo(x + d * 0.24, floor - d * 1.9);
-        ctx.lineTo(x + d * 0.92, floor);
-        ctx.lineTo(x - d * 0.92, floor);
-        ctx.closePath();
-        ctx.fill();
-      }
+      return { x: WIDTH / 2 + (i - row * wide - (inRow - 1) / 2) * cell, floor: floors[row] };
+    });
+    // whoever took the most stands in a light of their own, with a pool of it round their feet
+    cast.forEach((s, i) => {
+      if (!p.best.includes(s.id) || !won(s.id)) return;
+      const { x, floor } = spot[i];
+      light(x, floor - d * 2.1, x, floor + d * 0.1, d * 0.2, d * 0.98, [[0, 0], [0.8, 0.5], [1, 0.1]]);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.translate(x, floor + d * 0.02);
+      ctx.scale(1, 0.2);
+      const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, d);
+      pool.addColorStop(0, "rgba(255, 233, 184, 0.62)");
+      pool.addColorStop(1, "rgba(255, 233, 184, 0)");
+      ctx.fillStyle = pool;
+      ctx.fillRect(-d, -d, d * 2, d * 2);
+      ctx.restore();
+    });
+    cast.forEach((s, i) => {
+      const { x, floor } = spot[i];
       paint(i, x, floor, d);
-      // what they won, standing at their feet; more than four are said as a number
+      // what they won, standing at their feet, under the smile; more than four are said as a number
       const cups = p.awards[s.id]?.length ?? 0;
       const row4 = Math.min(cups, 4);
-      const cup = d * (row4 > 3 ? 0.64 : 0.74);
-      const apart = cup * 0.6;
+      const cup = d * (row4 > 3 ? 0.58 : 0.64);
+      const apart = cup * 0.64;
       // (an eighth of the picture under the cup is empty)
       if (trophy) for (let c = 0; c < row4; c++) ctx.drawImage(trophy, x + (c - (row4 - 1) / 2) * apart - cup / 2, floor + d * 0.32 - cup * 0.875, cup, cup);
       let y = floor + d * 0.32 + 5;
-      const name = fit(ctx, s.name, (px) => `800 ${px}px ${body}`, cell - 50, Math.round(29 * small), 18);
+      const name = fit(ctx, s.name, (px) => `800 ${px}px ${body}`, cell - 50, Math.round(30 * small), 18);
       const nw = ctx.measureText(name).width + 34 * small;
       ctx.fillStyle = AV_COLORS[s.color];
       pill(x - nw / 2, y, nw, nameH);
       words(name, x, y + nameH / 2 + 1, ink);
       if (cups > row4) {
-        ctx.font = `800 ${Math.round(26 * small)}px ${display}`;
+        // (across the middle of them)
+        ctx.font = `800 ${Math.round(30 * small)}px ${display}`;
         const mark = `×${cups}`;
-        const mw = ctx.measureText(mark).width + 20;
-        const mx = x + 1.5 * apart + cup * 0.36;
+        const mw = ctx.measureText(mark).width + 26 * small;
+        const mh = 42 * small;
+        const my = floor + d * 0.32 - cup * 0.42;
         ctx.fillStyle = gold;
-        pill(mx, floor - d * 0.12, mw, 38 * small);
-        words(mark, mx + mw / 2, floor - d * 0.12 + 19 * small + 1, ink);
+        pill(x - mw / 2, my - mh / 2, mw, mh);
+        words(mark, x, my + 1, ink);
       }
       y += nameH + 10 + titlePx / 2;
       const last = p.titles[s.id];
       ctx.shadowColor = night;
       ctx.shadowBlur = 12;
       ctx.font = `800 ${titlePx}px ${display}`;
-      const lines = twoLines(say(last.title), cell - 18, (w) => ctx.measureText(w).width);
+      const lines = titled[i];
       const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
       if (widest > cell - 12) ctx.font = `800 ${Math.max(18, Math.floor((titlePx * (cell - 12)) / widest))}px ${display}`;
       for (const line of lines) {

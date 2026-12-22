@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { AV_COLORS } from "../../../account/Avatar";
 import { gsap, reduced } from "../../../lib/anim";
 import type { T } from "../../../i18n";
@@ -14,6 +14,38 @@ const CUP = art("thumb", "superlatives");
 export const SHOWN = 4;
 /** when each flash of the photograph goes, in seconds */
 const FLASHES = [1.05, 1.5, 1.86];
+/** the smallest the people are drawn, of the size the screen would give them */
+const LEAST = 0.6;
+
+/** The people as large as the stage has room for: names, titles and reasons take the lines they need, the 团子 get the rest. */
+function useRoom(ref: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const stage = el?.closest<HTMLElement>(".aw");
+    // (the big screen's canvas has sizes of its own)
+    if (!el || !stage || stage.classList.contains("is-tv")) return;
+    /** how tall the stage gets with the people at this size: more than its least, and the page would scroll */
+    const tall = (k: number) => {
+      el.style.setProperty("--fit", k.toFixed(2));
+      return stage.offsetHeight;
+    };
+    const fit = () => {
+      delete el.dataset.tight;
+      if (tall(LEAST) && document.documentElement.scrollHeight > window.innerHeight + 1) el.dataset.tight = "";
+      const least = tall(LEAST);
+      let k = 1;
+      while (k > LEAST && tall(k) > least + 1) k -= 0.04;
+    };
+    fit();
+    let gone = false;
+    void document.fonts?.ready.then(() => !gone && fit());
+    window.addEventListener("resize", fit);
+    return () => {
+      gone = true;
+      window.removeEventListener("resize", fit);
+    };
+  }, [ref]);
+}
 
 /**
  * The night's photograph: everyone on the stage at once, arms up, the trophies they won standing at their
@@ -22,6 +54,7 @@ const FLASHES = [1.05, 1.5, 1.86];
  */
 export function Finale({ people, titles, awards, best, tr, onPick, quiet, label }: { people: Star[]; titles: Record<string, LastTitle>; awards: Record<string, unknown[]>; best: string[]; tr: (t: T) => string; onPick?: (id: string) => void; quiet?: boolean; label: string }) {
   const root = useRef<HTMLDivElement>(null);
+  useRoom(root);
   // (four stand two by two: larger, and the photograph is a square of people, not a line)
   const wide = people.length === 4 ? 2 : across(people.length);
   /** on a screen wider than tall: one row up to eight, then two */

@@ -439,7 +439,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       <>
         {btn(
           <>
-            <ImageDown size={18} aria-hidden="true" /> {zh ? "存合照" : "The photo"}
+            <ImageDown size={18} aria-hidden="true" /> {zh ? "存合照" : "Photo"}
           </>,
           () => setPoster(""),
           { ghost: true },
@@ -550,7 +550,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           <>
             <ol className="aw-steps" aria-label={zh ? `第 ${ballot.n + 1} 个，共 ${slate.length} 个` : `${ballot.n + 1} of ${slate.length}`}>
               {slate.map((_, i) => (
-                <li key={i} className={i < ballot.n || (i === ballot.n && picked.length) ? "is-lit" : ""} />
+                <li key={i} className={`${i === ballot.n ? "is-now" : ""} ${i < ballot.n || (i === ballot.n && picked.length) ? "is-lit" : ""}`} />
               ))}
             </ol>
             <p className="aw-ask">{zh ? `${players[ballot.i].name}，这个奖给谁？` : `${players[ballot.i].name}, who gets it?`}</p>

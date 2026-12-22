@@ -9,6 +9,7 @@ import { Finale } from "./night/Finale";
 import { Sign } from "./night/Sign";
 import { paperFor, usePaper } from "./night/Theatre";
 import { Winner, type WinnerHandle, type WinnerStar } from "./night/Winner";
+import { Called } from "./night/Words";
 
 /** The button that sends the winners their sip (or whatever this table does): by name, or how many they are (more than two, or two long names). */
 export function payLine(names: string, n: number, zh: boolean, custom: boolean): string {
@@ -52,7 +53,7 @@ export function Said({ zh, winners, counts, voted, streak, name }: { zh: boolean
 export function BigName({ children }: { children: string }) {
   return (
     <h2 className="aw-pass-name" style={{ "--wide": widthOf(children) } as CSSProperties}>
-      {children}
+      <Called>{children}</Called>
     </h2>
   );
 }

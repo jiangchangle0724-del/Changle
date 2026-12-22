@@ -7,7 +7,7 @@ import type { SeatView } from "../../../shared/protocol";
 import { armArt, piece, winArt } from "../art";
 import { widthOf, type Star } from "./Cast";
 import { boxIn, type Box } from "./place";
-import { Words } from "./Words";
+import { Called, Words } from "./Words";
 import { play, type Thrown } from "../sounds";
 import "./night.css";
 
@@ -126,7 +126,7 @@ export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: str
         </span>
       </div>
       <p className="aw-win-name" style={{ "--wide": widthOf(names) } as CSSProperties}>
-        {names}
+        <Called>{names}</Called>
       </p>
       <p className="aw-ribbon">
         <Words>{title}</Words>

@@ -336,7 +336,7 @@
   align-items: center;
   justify-content: center;
   gap: 1cqw;
-  padding: 0 2.4cqw;
+  padding: 0 4.4cqw;
   overflow: hidden;
   color: var(--aw-ink);
   text-align: center;
@@ -347,6 +347,30 @@
   letter-spacing: -0.01em;
   text-wrap: balance;
   overflow-wrap: anywhere;
+}
+/* ！ and ？ at the end of a centred line: only the half of their box that has something in it */
+.aw-mark {
+  display: inline-block;
+  width: 0.5em;
+}
+/* the title nobody is to see: three marks, wondering in turn */
+.aw-sign-main > .aw-mark {
+  width: 0.72em;
+  text-indent: 0.12em;
+  animation: aw-wonder 2.8s ease-in-out calc(var(--i, 0) * 0.16s) infinite;
+}
+@keyframes aw-wonder {
+  0%,
+  36%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: translateY(-0.12em) rotate(-9deg);
+  }
+  24% {
+    transform: translateY(0.02em) rotate(5deg);
+  }
 }
 /* one word stays on one line (words.ts) */
 .aw-word {
@@ -540,19 +564,25 @@ button.aw-star:disabled {
 .aw-star.is-on .aw-doll {
   animation: aw-hop 0.46s var(--ease-out);
 }
-.aw-star.is-on::before {
+/* a lamp on one of them: it widens on the way down and ends in a pool round their feet, never in an edge */
+.aw-star.is-on::before,
+.is-best .aw-last-doll::before {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: 14px;
   z-index: -1;
-  width: calc(var(--d) * 1.9);
-  height: calc(var(--d) * 2.1);
+  width: calc(var(--d) * 2);
+  height: calc(var(--d) * 2.5);
   translate: -50% 0;
-  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--aw-lamp) 52%, transparent));
+  background:
+    radial-gradient(44% 8.5% at 50% 88%, color-mix(in oklab, var(--aw-lamp) 78%, transparent), transparent),
+    linear-gradient(to bottom, transparent, color-mix(in oklab, var(--aw-lamp) 46%, transparent) 78%, transparent 93%);
   clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent, black 30%, black 70%, transparent);
-  mask-image: linear-gradient(90deg, transparent, black 30%, black 70%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 34%, black 66%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 34%, black 66%, transparent);
+}
+.aw-star.is-on::before {
+  bottom: 4px;
 }
 @keyframes aw-hop {
   0% {
@@ -846,6 +876,10 @@ button.aw-star:disabled {
   text-align: center;
   text-overflow: clip;
   white-space: nowrap;
+}
+/* (in two rows the names of the ones behind are higher up, over the heads in front) */
+.aw-house[data-rows="2"] .aw-back-name {
+  bottom: 40%;
 }
 /* (a long name runs round the side of them) */
 .aw-back-name.is-long {
@@ -1339,6 +1373,11 @@ button.aw-star:disabled {
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--aw-gold) 60%, transparent);
   transition: background-color var(--dur-enter);
 }
+/* (the one being voted on is the larger) */
+.aw-steps > .is-now {
+  scale: 1.45;
+  box-shadow: inset 0 0 0 1.5px var(--aw-lamp);
+}
 .aw-steps > .is-lit {
   background: var(--aw-lamp);
   box-shadow: 0 0 10px 1px color-mix(in oklab, var(--aw-gold) 70%, transparent);
@@ -1379,17 +1418,29 @@ button.aw-star:disabled {
 }
 
 /* one row of people leaves the sign room to be larger */
-.aw:has(.aw-cast[data-rows="1"]) .aw-cast {
+.aw:not(.is-tv):has(.aw-cast[data-rows="1"]) .aw-cast {
   --d: min(calc(var(--cell) * 0.78), calc(var(--vh) * 24), 110px);
 }
-.aw:has(.aw-finale[data-rows="1"]) .aw-sign.is-small {
+.aw:not(.is-tv):has(.aw-finale[data-rows="1"]) .aw-sign.is-small {
   width: min(82%, calc(var(--vh) * 40), 320px);
 }
-/* four on a tall phone stand two by two: larger, and the stage isn't half empty */
-@media (min-height: 760px) and (max-aspect-ratio: 7/10) {
+/* four on a phone stand two by two: larger, and the stage isn't half empty */
+@media (min-height: 620px) and (max-aspect-ratio: 7/10) {
   .aw:not(.is-tv) .aw-cast[data-n="4"] {
     --across: 2;
     --d: min(calc(var(--vh) * 12.6), 112px);
+  }
+}
+/* a tall phone has room for a larger sign over the photograph */
+@media (min-height: 760px) and (max-aspect-ratio: 7/10) {
+  .aw:not(.is-tv):has(.aw-finale[data-rows="2"]) .aw-sign.is-small {
+    width: min(82%, 320px);
+  }
+}
+/* a very narrow phone */
+@media (max-width: 340px) {
+  :where(.aw:not(.is-tv)) .aw-finale .aw-last-title {
+    font-size: var(--text-xs);
   }
 }
 
@@ -1420,7 +1471,7 @@ button.aw-star:disabled {
     width: 460px;
   }
   :where(.aw:not(.is-tv)) .aw-finale {
-    --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 12), 124px);
+    --d: calc(min(calc(var(--cell) * 0.66), calc(var(--vh) * 13), 148px) * var(--fit, 1));
   }
   :where(.aw:not(.is-tv)) :is(.aw-ask, .aw-env-hint) {
     font-size: var(--text-xl);
@@ -1444,9 +1495,6 @@ button.aw-star:disabled {
   :where(.aw:not(.is-tv)) .aw-cast {
     --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 24) / var(--rows)), 96px);
   }
-  :where(.aw:not(.is-tv)) .aw-finale:is([data-rows="3"], [data-rows="4"]) {
-    --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 8.4), 80px);
-  }
   .aw:where(:not(.is-tv))[data-scene]:has(.aw-cast[data-rows="1"]) .aw-sign:not(.is-small) {
     width: min(100%, calc(var(--vh) * 47), 380px);
   }
@@ -1465,6 +1513,7 @@ button.aw-star:disabled {
   .aw-tags,
   .aw-done,
   .aw-env-hint > svg,
+  .aw-sign-main > .aw-mark,
   .aw-star.is-on .aw-doll {
     animation: none;
   }
@@ -1484,7 +1533,8 @@ button.aw-star:disabled {
 .aw-finale {
   --across: var(--up);
   --cell: calc(var(--room) / var(--across));
-  --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 13), 88px);
+  /* (arm in arm. --fit: as large as leaves room for the words, measured by Finale.tsx) */
+  --d: calc(min(calc(var(--cell) * 0.74), calc(var(--vh) * 14), 118px) * var(--fit, 1));
   position: relative;
   z-index: 2;
   display: flex;
@@ -1492,7 +1542,8 @@ button.aw-star:disabled {
   justify-content: center;
   gap: var(--space-3) 0;
   margin: auto 0 0;
-  padding-top: var(--space-4);
+  /* (the last line stands on the stage, clear of its gold edge) */
+  padding: var(--space-4) 0 calc(var(--vh) * 2.6);
 }
 .aw-last-cell {
   flex: none;
@@ -1501,7 +1552,7 @@ button.aw-star:disabled {
 }
 /* one row of people has room to stand taller */
 .aw-finale[data-rows="1"] {
-  --d: min(calc(var(--cell) * 0.7), calc(var(--vh) * 19), 130px);
+  --d: calc(min(calc(var(--cell) * 0.8), calc(var(--vh) * 19), 130px) * var(--fit, 1));
 }
 .aw-flash {
   position: fixed;
@@ -1537,8 +1588,8 @@ button.aw-last:active .aw-last-doll {
 .aw-last-cups {
   position: absolute;
   left: 50%;
-  /* (an eighth of the picture under the cup is empty; the rim comes up to their chin, not over their smile) */
-  bottom: calc(var(--d) * -0.41);
+  /* (an eighth of the picture under the cup is empty; the rim stops under their smile) */
+  bottom: calc(var(--d) * -0.4);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1546,36 +1597,30 @@ button.aw-last:active .aw-last-doll {
 }
 .aw-last-cups > img {
   flex: none;
-  width: calc(var(--d) * 0.74);
+  width: calc(var(--d) * 0.64);
   height: auto;
   aspect-ratio: 1;
-  margin-inline: calc(var(--d) * -0.15);
+  margin-inline: calc(var(--d) * -0.11);
 }
 .aw-last-cups[data-n="4"] > img {
-  width: calc(var(--d) * 0.64);
+  width: calc(var(--d) * 0.58);
 }
+/* (more than four: how many, across the middle of them) */
 .aw-last-cups > b {
-  align-self: center;
-  padding: 1px 6px 2px;
+  position: absolute;
+  left: 50%;
+  bottom: 28%;
+  padding: 1px 9px 2px;
   border-radius: var(--r-pill);
   background: var(--aw-gold);
+  box-shadow: 0 2px 10px color-mix(in oklab, var(--color-bg) 60%, transparent);
   color: var(--aw-ink);
-  font: 800 var(--text-xs) / 1.2 var(--font-display);
+  font: 800 var(--text-sm) / 1.2 var(--font-display);
+  translate: -50% 0;
 }
 /* whoever took the most stands in the light */
 .is-best .aw-last-doll::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -6%;
-  z-index: -1;
-  width: calc(var(--d) * 2);
-  height: calc(var(--d) * 2.5);
-  translate: -50% 0;
-  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--aw-lamp) 50%, transparent));
-  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent, black 30%, black 70%, transparent);
-  mask-image: linear-gradient(90deg, transparent, black 30%, black 70%, transparent);
+  bottom: -30%;
 }
 .aw-last-words {
   position: relative;
@@ -1619,12 +1664,12 @@ button.aw-last:active .aw-last-doll {
 /* three rows and more: smaller, edge to edge, and without the reasons */
 .aw-finale:is([data-rows="3"], [data-rows="4"]) {
   --cell: calc((var(--room) + 2 * var(--gutter) - 8px) / var(--across));
-  --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 9.5), 80px);
+  --d: calc(min(calc(var(--cell) * 0.7), calc(var(--vh) * 9.5), 80px) * var(--fit, 1));
   gap: var(--space-2) 0;
   margin-inline: calc(4px - var(--gutter));
-  padding-top: var(--space-2);
+  padding: var(--space-2) 0 calc(var(--vh) * 1.6);
 }
-.aw-finale:is([data-rows="3"], [data-rows="4"]) .aw-last-why {
+.aw-finale:is([data-rows="3"], [data-rows="4"], [data-tight]) .aw-last-why {
   display: none;
 }
 .aw-finale:is([data-rows="3"], [data-rows="4"]) .aw-last-title {
@@ -1797,14 +1842,14 @@ button.aw-last:active .aw-last-doll {
     --across: var(--beside);
     --room: calc(var(--vw) * 100 - 2 * var(--gutter));
     --cell: calc(var(--room) / var(--across));
-    --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 30), 130px);
+    --d: calc(min(calc(var(--cell) * 0.7), calc(var(--vh) * 30), 130px) * var(--fit, 1));
     grid-column: 1 / -1;
     margin-block: auto;
     margin-inline: 0;
     padding: 0;
   }
   .aw:where(:not(.is-tv)) > .aw-finale[data-beside="2"] {
-    --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 13));
+    --d: calc(min(calc(var(--cell) * 0.66), calc(var(--vh) * 15)) * var(--fit, 1));
   }
   .aw:where(:not(.is-tv)) > .aw-finale[data-beside="2"] .aw-last-why {
     display: none;
