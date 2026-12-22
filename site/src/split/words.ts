@@ -51,6 +51,7 @@ export const W = {
   youGet: { zh: "你该收", en: "You're owed" },
   youOwe: { zh: "你该给", en: "You owe" },
   youSquare: { zh: "你两清了", en: "You're all square" },
+  overallHead: { zh: "所有账本加起来", en: "Across all ledgers" },
   nothingYet: { zh: "还没记账", en: "Nothing recorded yet" },
   cardUnsent: { zh: "有改动还没发出去", en: "Changes not sent yet" },
   cardLost: { zh: "有改动没存上", en: "Some changes weren't saved" },
@@ -1066,7 +1067,7 @@ export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
   ["sea", /海|岛|沙滩|冲浪|潜水|游艇|观鲸|邮轮|托菲诺|夏威夷|三亚|冲绳|坎昆|普吉|巴厘|\b(beach|sea(side)?|ocean|island|surf(ing)?|tofino|ucluelet|victoria|hawaii|maui|honolulu|oahu|cancun|okinawa|phuket|bali|cruise|sail(ing)?|kayak(ing)?)\b/i],
   ["road", /自驾|公路|房车|租车|拼车|加油|油费|油钱|开车|沙漠|环岛|\b(road ?trip|rv|driv(e|ing)|car ?pool|gas|desert|utah|arizona|yellowstone)\b/i],
   ["shop", /超市|买菜|团购|拼单|拼团|代购|采购|购物|日用|水果|大统华|宜家|好市多|\b(costco|t&t|groceries|grocery|shopping|market|walmart|superstore|ikea|amazon|outlets?)\b/i],
-  ["home", /合租|室友|房租|租房|房东|水电|电费|网费|宿舍|公寓|搬家|家用|家里|我家|新家|家庭|日常|民宿|别墅|同居|\b(rent|room(ies?|mates?)|flat ?mates?|house(hold)?|apartment|condo|home|utilities|dorm|airbnb|bills)\b/i],
+  ["home", /合租|室友|房租|租房|房东|水电|电费|网费|宿舍|公寓|搬家|家用|家里|我家|新家|家庭|日常|民宿|别墅|同居|\b(rent|room(ies?|mates?)|flat(( ?mates?|s))?|house(hold)?|apartment|condo|home|utilities|dorm|airbnb|bills)\b/i],
   ["dinner", /吃|饭|餐|宴|宵夜|夜宵|奶茶|咖啡|下午茶|点心|酒席|聚会|团建|\b(dinner|lunch|brunch|breakfast|supper|food|eat(ing|s)?|restaurant|pizza|coffee|tea|boba)\b/i],
   ["fly", /机票|飞|航班|旅行|旅游|出游|出国|度假|假期|蜜月|签证|行程|回国|日本|韩国|泰国|欧洲|冰岛|\b(trip|travel(l?ing)?|flights?|fly|vacation|holiday|honeymoon|getaway|japan|korea|thailand|europe|iceland|italy|spain)\b/i],
 ];

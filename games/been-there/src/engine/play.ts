@@ -13,6 +13,7 @@ import {
   cityAt,
 } from "./board";
 import type { GameConfig } from "./config";
+import { raisePlan } from "./helper";
 import { BOARD, CITIES, GROUPS, JOURNEY_CARDS, POSTCARDS } from "./data";
 import { NEWS, NEWS_EVERY, NEWS_ROUNDS, newsFor } from "./news";
 import { random, shuffle } from "./rng";
@@ -680,6 +681,8 @@ export type Action = {
   delta?: number;
   bid?: number;
   pay?: boolean;
+  /** A debt: raise what's missing the gentlest way (helper.ts raisePlan), and pay. */
+  raise?: boolean;
   bankrupt?: boolean;
   at?: number;
   player?: number;
@@ -739,8 +742,12 @@ export function act(s: GameState, p: number, a: Action): boolean {
     }
     case "debt": {
       const pl = s.ps[p];
-      if (a.pay === true) {
-        if (pl.cash < pd.amount) return false;
+      if (a.pay === true || a.raise === true) {
+        if (pl.cash < pd.amount) {
+          const plan = a.raise === true ? raisePlan(s, p, pd.amount) : null;
+          if (!plan?.enough) return false;
+          for (const op of plan.ops) manage(s, p, op);
+        }
         s.pending = null;
         transfer(s, p, pd.to, pd.amount);
         ev(s, { t: "pay", p, to: pd.to, amount: pd.amount });

@@ -421,13 +421,13 @@ const S = {
   pickPlaceHint: ["三个电脑对手藏在人群里。一局 {m} 分钟，先到 {n} 分的赢。", "Three computer rivals hide in the crowd. A round lasts {m} minutes; first to {n} wins."],
   justPlayed: ["刚玩过", "Just played"],
   // credits page
-  creditsIntro: ["这个游戏里每张图、每个模型从哪里来，能不能用。没有声音文件。", "Where every picture and model in this game comes from, and why we may use it. There are no sound files."],
+  creditsIntro: ["这个游戏里每张图、每个模型、每句播报从哪里来，能不能用。音效和音乐是你的手机当场合成的。", "Where every picture, model and announcer's line in this game comes from, and why we may use it. The sounds and the music are made by your phone on the spot."],
   creditsBackdrops: ["大厅里四个场地的小图", "The lobby's pictures of the four arenas"],
-  creditsBackdropsBody: ["海堤、站厅和戏台三张是 AI 画的：从用 ChatGPT 的图像生成（OpenAI）画的场地全景图上截下来的，没有用照片，也没有用别的游戏的美术。OpenAI 的条款把生成的图交给使用者。夜市那张是这个游戏自己的画面。我们缩小并压缩成了 WebP。", "The seawall, the transit hall and the theatre are AI-made: cropped from panoramas drawn with ChatGPT's image generation (OpenAI). No photos, and no art from other games. OpenAI's terms give the images to the person who made them. The night market's is a picture of the game itself. We shrank and compressed them to WebP."],
+  creditsBackdropsBody: ["四张都是这个游戏自己的画面：傍晚，灯亮了，从人群旁边拍的。没有用照片，也没有用别的游戏的美术。", "All four are pictures of the game itself: in the evening, with the lamps lit, from beside the crowd. No photos, and no art from other games."],
   creditsPeople: ["人群里的人", "The people in the crowd"],
   creditsPeopleBody: ["小人和他们的衣服、帽子、头发、包是用代码从零捏出来的（游戏代码里的 tools/people），一共三十二种打扮，没有导入别人的模型或贴图。他们走路、出拳、跳舞这些动作来自 Quaternius 的 Universal Animation Library 1 和 2（CC0，公共领域），按小人的身材改过。", "The little people, their clothes, hats, hair and bags are sculpted from scratch in code (tools/people in the game's code), thirty-two outfits in all, with no outside models or textures. The way they walk, punch and dance is from Quaternius's Universal Animation Library 1 and 2 (CC0, public domain), adjusted to their proportions."],
-  creditsSets: ["场地里的立体布景", "The 3D set dressing"],
-  creditsSetsBody: ["用 Blender 脚本从零搭出来的（游戏代码里的 tools/blender），没有导入别人的模型或贴图。地面、传送带、聚光灯、海、海堤的自行车、夜市的灯、鞭炮和烟花是游戏代码自己画的。", "Built from scratch by a Blender script (tools/blender in the game's code), with no outside models or textures. The floors, the walkways, the spotlight, the sea, the seawall's bike, the night market's lights, the firecrackers and the fireworks are drawn by the game's own code."],
+  creditsSets: ["四个场地的立体布景", "The four places in 3D"],
+  creditsSetsBody: ["海堤、站厅、戏台和夜市，连同背后的城市和每盏灯照出来的光，都是用代码从零建出来的（游戏代码里的 tools/places），没有导入别人的模型或贴图。招牌上的字用的是 Noto Sans CJK 和 Unbounded（SIL Open Font License 1.1）。地面的图案、传送带、聚光灯、海、自行车、鞭炮和烟花是游戏自己画的。", "The seawall, the transit hall, the theatre and the night market, the city behind them and the light every lamp throws are built from scratch in code (tools/places in the game's code), with no outside models or textures. The letters on the signs are Noto Sans CJK and Unbounded (SIL Open Font License 1.1). The floors' patterns, the walkways, the spotlight, the sea, the bike, the firecrackers and the fireworks are drawn by the game itself."],
   creditsVoice: ["播报的声音", "The announcer's voice"],
   creditsVoiceBody: [
     "英文播报（First Blood、Double Kill 这些）是用开源的 Kokoro 语音模型（Apache 2.0）合成的，再在这个游戏自己的 tools/voice/make.py 里配上回声和音效；没有用任何别的游戏的录音。",

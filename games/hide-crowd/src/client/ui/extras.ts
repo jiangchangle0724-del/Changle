@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { ArenaId } from "../../engine";
 import type { Mood, PeopleKit, Person } from "../people";
+import { ownGlow } from "./night";
 
 export interface Extra {
   /** where they stand (scene units: outside the crowd's floor), the way they face (yaw: they look along sin, cos) */
@@ -55,7 +56,8 @@ export interface Extras {
 /** A paper lantern on a short cord, hanging from the hand (in the hand bone's frame, in metres): two draws. */
 function lantern(colors: ExtrasColors): { group: THREE.Group; dispose: () => void } {
   // (lit from inside: its paper glows warm)
-  const paper = new THREE.MeshStandardMaterial({ color: colors.paper, emissive: colors.glow, emissiveIntensity: 0.4, roughness: 0.7 });
+  const paper = new THREE.MeshStandardMaterial({ color: colors.paper, emissive: colors.glow, emissiveIntensity: 0.25, roughness: 0.7 });
+  ownGlow(paper, 1.8);
   const gold = new THREE.MeshStandardMaterial({ color: colors.gold, roughness: 0.4, metalness: 0.3 });
   const body = new THREE.SphereGeometry(0.15, 14, 10);
   body.scale(1, 0.85, 1);

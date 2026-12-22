@@ -1,8 +1,10 @@
 import { BookOpenText, Dices, Minus, Plus, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameId, GameMeta } from "../games/registry";
+import { takeOff } from "../lib/flight";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { setLight } from "../lib/motion";
+import { initialOf, personColor } from "../lib/people";
 import { useStore } from "../store";
 import { Table, type TableHandle } from "./Table";
 import "./table.css";
@@ -51,6 +53,7 @@ export function Hero({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [count, family],
   );
+  const lucky = games.filter((x) => fits(x, count) && x.ready && !x.speaker && !x.stage).length;
   const [at, setAt] = useState(0);
   const [still, setStill] = useState(true);
   const g = games[at] ?? games[0];
@@ -84,6 +87,8 @@ export function Hero({
     if (!here) return onOpen(g);
     sfx.settle();
     haptic(12);
+    // its dish goes along to the game's own stage (GameToy.tsx)
+    takeOff(document.querySelector(".susan-dish[data-front] .susan-toy"));
     onStart(g.id, count);
   };
   const people = g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`;
@@ -91,7 +96,7 @@ export function Hero({
   return (
     <section className="hero" aria-label={zh ? "挑一个游戏" : "Pick a game"} style={{ ["--gel" as string]: g.gel }}>
       <div className="hero-light" aria-hidden="true" />
-      <Table ref={table} games={games} onFront={onFront} onOpen={onOpen} intro={intro} onTouched={() => setTouched(true)} />
+      <Table ref={table} games={games} lucky={lucky} onFront={onFront} onOpen={onOpen} intro={intro} onTouched={() => setTouched(true)} />
       <div className={still ? "pick" : "pick is-turning"}>
         {!touched && <span className="pick-hint">{zh ? "左右滑，转一转" : "Swipe to turn the table"}</span>}
         <h2 className="pick-name" key={g.id} aria-live={still ? "polite" : "off"}>
@@ -122,9 +127,9 @@ export function Hero({
       <div className="seats tonight">
         {players.length ? (
           <button type="button" className="roster" onClick={onPeople}>
-            {players.slice(0, 7).map((p) => (
-              <span key={p.id} className="roster-face" aria-hidden="true">
-                {initials(p.name)}
+            {players.slice(0, 7).map((p, i) => (
+              <span key={p.id} className="roster-face" style={{ background: personColor(i) }} aria-hidden="true">
+                {initialOf(p.name)}
               </span>
             ))}
             {players.length > 7 && (
@@ -155,13 +160,6 @@ export function Hero({
       </div>
     </section>
   );
-}
-
-export function initials(name: string) {
-  const s = name.trim();
-  if (!s) return "?";
-  // CJK names: the first character; latin names: the first letter
-  return /[㐀-鿿]/.test(s[0]) ? s[0] : s[0].toUpperCase();
 }
 
 const ENTERED = "changle.entered";

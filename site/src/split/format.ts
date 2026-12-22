@@ -68,6 +68,17 @@ export function money(minor: number, currency: string, lang: Lang): string {
 }
 
 /**
+ * An amount where there is only room for a short one (under a face): written out while it fits, and past
+ * that rounded, the way the reader's language says it ("JP¥33.3亿", "JP¥3.3B"). The whole of it is read out.
+ */
+export function brief(minor: number, currency: string, lang: Lang): string {
+  const whole = money(minor, currency, lang);
+  if (whole.length <= 10) return whole;
+  const amount = Math.abs(minor) / 10 ** decimalsOf(currency);
+  return `${signOf(currency)}${new Intl.NumberFormat(lang === "zh" ? "zh-CN" : "en-CA", { notation: "compact", maximumFractionDigits: 1 }).format(amount)}`;
+}
+
+/**
  * An amount while it is being typed on the keypad: the sign, the whole part in threes, and the
  * decimals exactly as far as they have been typed ("$1,234." after the point, "$0" before anything).
  */

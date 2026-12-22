@@ -1,6 +1,7 @@
 import type { ClientMsg, ErrorCode, ServerMsg } from "../shared/protocol";
 import { wsUrl } from "./config";
 import { sessionToken } from "../lib/api";
+import { phoneKey } from "./phone";
 
 export type Status = "connecting" | "open" | "reconnecting" | "stopped";
 export type Stop = { kind: "error"; code: ErrorCode } | { kind: "replaced" } | { kind: "left" };
@@ -115,7 +116,7 @@ export class RoomSocket {
       ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: "", create: this.create, screen: true, game: this.as.game } satisfies ClientMsg));
       return;
     }
-    ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: this.name, create: this.create, auth } satisfies ClientMsg));
+    ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: this.name, create: this.create, auth, key: phoneKey() || undefined } satisfies ClientMsg));
   }
 
   /** Try again right away (after "opened elsewhere", or a tap on the banner). */
