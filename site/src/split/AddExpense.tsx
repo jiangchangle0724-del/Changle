@@ -55,6 +55,8 @@ type Props = {
   payer?: string;
   /** for a new one, the expense it starts as a copy of (再记一笔), spent today */
   like?: Expense;
+  /** for a new one, 一句话记一笔 open from the start (the ledger's own way in) */
+  saying?: boolean;
   /** while changing one: 再记一笔, a new expense like it (the same as sliding its row aside) */
   onAgain?: (e: Expense) => void;
   lang: Lang;
@@ -84,7 +86,7 @@ function TodaysRates({ onChange }: { onChange: (fx: FxState) => void }) {
   return null;
 }
 
-export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
+export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
@@ -98,7 +100,7 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
   // (the kept draft as it was when this opened: the page may keep another as this one closes)
   const [kept] = useState(() => keptNow ?? null);
   const [draft, setDraft] = useState<Draft>(() => kept?.draft ?? start.draft);
-  const [sheet, setSheet] = useState<"payer" | "share" | "currency" | "rate" | "details" | "sentence" | null>(null);
+  const [sheet, setSheet] = useState<"payer" | "share" | "currency" | "rate" | "details" | "sentence" | null>(sayIt ? "sentence" : null);
   // The day it was spent: today for a new one, or what it says; one that says none was spent the day
   // it was recorded. Said first on the 详情 line, which opens the sheet where it is picked (with the
   // rest of the details). A day picked here is never replaced by one read off a receipt.

@@ -1,11 +1,12 @@
 /**
  * The ledger's ⋯ sheet: everything that isn't one of the three screens. Whether the ledger is in
- * step with the server, inviting someone, the people (who is who, adding and renaming) in a sheet
- * of their own, the ledger's name, the language, and taking the ledger off this phone (signed in:
- * off my ledgers). Signed in, the account's photo storage. On the phone that started the ledger, its owner's three: locking it and opening
- * it again, a new invitation, and deleting it for everyone.
+ * step with the server; inviting someone, the people (who is who, adding and renaming) and 账本回顾,
+ * which it is opened for most, as three tiles; then the ledger's name and its little world, its
+ * record, exporting it, and signed in the account's photo storage; its owner's: locking it and opening
+ * it again, and a new invitation; the language; and last what can't be taken back: taking the ledger
+ * off this phone (signed in: off my ledgers), and its owner deleting it for everyone.
  */
-import { ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
+import { ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { LangTab } from "../components/TopBar";
@@ -23,7 +24,9 @@ import { Sentences } from "./parts";
 import { StorageSheet } from "./StorageSheet";
 import { newId } from "./store";
 import { eraseLedger, iAm, lockLedger, record, rekeyLedger, removeLedger } from "./syncing";
+import { WORLD_WORD } from "./lines";
 import { say } from "./words";
+import { worldOf } from "./worldname";
 
 type MenuProps = {
   open: boolean;
@@ -56,11 +59,13 @@ type MenuProps = {
   /** the people's sheet, up (the page opens it too, from the faces) */
   people: boolean;
   onPeople: (open: boolean) => void;
+  /** 换小世界: its sheet (the page's, which a tap on the world opens too) */
+  onWorlds: () => void;
   /** 账本回顾, once there is a story to tell (review.ts): the page opens it in its place */
   onReview?: () => void;
 };
 
-export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, signIn, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onReview }: MenuProps) {
+export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, signIn, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onWorlds, onReview }: MenuProps) {
   const { openSignIn, status: account } = useAccount();
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -121,44 +126,73 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
               {say(lang, "signIn")}
             </Button>
           )}
-          <button
-            type="button"
-            className="split-field split-menu-row"
-            onClick={() => {
-              onClose();
-              onInviting("send");
-            }}
-          >
-            <UserPlus aria-hidden="true" />
-            <strong>{say(lang, "invite")}</strong>
-            <span>{say(lang, "inviteVia")}</span>
-            <ChevronRight aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="split-field split-menu-row"
-            onClick={() => {
-              onClose();
-              onPeople(true);
-            }}
-          >
-            <Users aria-hidden="true" />
-            <strong>{say(lang, "members")}</strong>
-            <span>{say(lang, "people", { n: ledger.members.length })}</span>
-            <ChevronRight aria-hidden="true" />
-          </button>
-          {onReview && (
+          {/* what it is opened for most: three taps side by side */}
+          <div className="split-menu-tiles">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onInviting("send");
+              }}
+            >
+              <UserPlus aria-hidden="true" />
+              {say(lang, "invite")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onPeople(true);
+              }}
+            >
+              <Users aria-hidden="true" />
+              {say(lang, "members")}
+              <span className="ui-visually-hidden">{say(lang, "people", { n: ledger.members.length })}</span>
+            </button>
+            {onReview && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onReview();
+                }}
+              >
+                <Sparkles aria-hidden="true" />
+                {say(lang, "reviewTitle")}
+              </button>
+            )}
+          </div>
+          {/* (a locked ledger keeps its name) */}
+          {!locked && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (renamed && renamed !== ledger.name) record(ledger.id, { do: "title", name: renamed });
+              }}
+            >
+              <label htmlFor="split-rename" className="field-label">
+                {say(lang, "rename")}
+              </label>
+              <span className="field">
+                <input id="split-rename" value={name} onChange={(e) => setName(e.target.value)} maxLength={LEDGER_NAME_MAX} enterKeyHint="done" autoComplete="off" />
+                <Button tone="quiet" size="sm" type="submit" disabled={!renamed || renamed === ledger.name}>
+                  {say(lang, "save")}
+                </Button>
+              </span>
+            </form>
+          )}
+          {!locked && (
             <button
               type="button"
               className="split-field split-menu-row"
               onClick={() => {
                 onClose();
-                onReview();
+                onWorlds();
               }}
             >
-              <Sparkles aria-hidden="true" />
-              <strong>{say(lang, "reviewTitle")}</strong>
-              <span>{say(lang, "reviewHint")}</span>
+              <Orbit aria-hidden="true" />
+              <strong>{say(lang, "worldPick")}</strong>
+              <span>{say(lang, WORLD_WORD[worldOf(ledger)])}</span>
               <ChevronRight aria-hidden="true" />
             </button>
           )}
@@ -204,7 +238,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
               <ChevronRight aria-hidden="true" />
             </button>
           )}
-          {/* the owner's two. One tap locks, and the same line opens it again; changing the link is asked about first, on the invitation's own sheet */}
+          {/* the owner's. One tap locks, and the same line opens it again; changing the link is asked about first, on the invitation's own sheet */}
           {owner && made && (
             <>
               {/* while the server is asked: says so, with a still mark (nothing here turns), and can't be pressed again */}
@@ -235,49 +269,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
                 <strong>{say(lang, "rekey")}</strong>
                 <ChevronRight aria-hidden="true" />
               </button>
-              {erasing === "ask" || erasing === "busy" ? (
-                <div className="split-ask" role="alert">
-                  <p>{say(lang, "eraseAsk")}</p>
-                  <div className="split-pair">
-                    <Button tone="quiet" onClick={() => setErasing(null)}>
-                      {say(lang, "keep")}
-                    </Button>
-                    <Button tone="danger" busy={erasing === "busy"} onClick={() => void erase()}>
-                      {say(lang, "eraseYes")}
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <button type="button" className="split-field split-menu-row" onClick={() => setErasing("ask")}>
-                  <Trash2 aria-hidden="true" />
-                  <strong>{say(lang, "eraseIt")}</strong>
-                  <span>{say(lang, "eraseItHint")}</span>
-                </button>
-              )}
-              {erasing === "failed" && <p className="split-note">{say(lang, "eraseFailed")}</p>}
-              <span className="ui-visually-hidden" role="status">
-                {erasing === "failed" ? say(lang, "eraseFailed") : ""}
-              </span>
             </>
-          )}
-          {/* (a locked ledger keeps its name) */}
-          {!locked && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (renamed && renamed !== ledger.name) record(ledger.id, { do: "title", name: renamed });
-              }}
-            >
-              <label htmlFor="split-rename" className="field-label">
-                {say(lang, "rename")}
-              </label>
-              <span className="field">
-                <input id="split-rename" value={name} onChange={(e) => setName(e.target.value)} maxLength={LEDGER_NAME_MAX} enterKeyHint="done" autoComplete="off" />
-                <Button tone="quiet" size="sm" type="submit" disabled={!renamed || renamed === ledger.name}>
-                  {say(lang, "save")}
-                </Button>
-              </span>
-            </form>
           )}
           <div className="split-setting">
             <span className="field-label">{say(lang, "language")}</span>
@@ -307,6 +299,33 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
           <span className="ui-visually-hidden" role="status">
             {deleting === "failed" ? say(lang, "removeFailed") : ""}
           </span>
+          {owner && made && (
+            <>
+              {erasing === "ask" || erasing === "busy" ? (
+                <div className="split-ask" role="alert">
+                  <p>{say(lang, "eraseAsk")}</p>
+                  <div className="split-pair">
+                    <Button tone="quiet" onClick={() => setErasing(null)}>
+                      {say(lang, "keep")}
+                    </Button>
+                    <Button tone="danger" busy={erasing === "busy"} onClick={() => void erase()}>
+                      {say(lang, "eraseYes")}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" className="split-field split-menu-row" onClick={() => setErasing("ask")}>
+                  <Trash2 aria-hidden="true" />
+                  <strong>{say(lang, "eraseIt")}</strong>
+                  <span>{say(lang, "eraseItHint")}</span>
+                </button>
+              )}
+              {erasing === "failed" && <p className="split-note">{say(lang, "eraseFailed")}</p>}
+              <span className="ui-visually-hidden" role="status">
+                {erasing === "failed" ? say(lang, "eraseFailed") : ""}
+              </span>
+            </>
+          )}
         </div>
       </Sheet>
       <HistorySheet open={history} onClose={() => setHistory(false)} ledger={ledger} me={me} lang={lang} />
