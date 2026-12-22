@@ -1,6 +1,8 @@
-import { lazy } from "react";
+import { lazy, useEffect } from "react";
 import { loadTools } from "./home/Home";
 import { back, type Route } from "./router";
+import { useStore } from "./store";
+import { titleOf } from "./titles";
 
 /*
  * Every screen but the front door, the online table and the big screen, each in a file of its own. The list of
@@ -39,6 +41,8 @@ const AdminPage = lazy(() => import("./account/AdminPage").then((m) => ({ defaul
 const MemberPage = lazy(() => import("./member/MemberPage").then((m) => ({ default: m.MemberPage })));
 // the 3D figure's prototype (/me/figure): its page here, three.js and the model once it opens
 const FigurePage = lazy(() => import("./account/figure/FigurePage").then((m) => ({ default: m.FigurePage })));
+// everyone's 公仔 (/me/toy): the page here, three.js and the parts once it opens
+const ToyMaker = lazy(() => import("./account/toy/ToyMaker").then((m) => ({ default: m.ToyMaker })));
 const EmailCancelPage = lazy(() => import("./account/EmailCancelPage").then((m) => ({ default: m.EmailCancelPage })));
 const SignInPage = lazy(() => import("./account/SignInPage").then((m) => ({ default: m.SignInPage })));
 const LegalPage = lazy(() => import("./account/LegalPage").then((m) => ({ default: m.LegalPage })));
@@ -56,10 +60,15 @@ const Cny = lazy(() => import("./season/Cny"));
 
 /** The screen at an address. */
 export function Screen({ route }: { route: Route }) {
-  if (route.kind === "me") return <MePage />;
-  if (route.kind === "admin") return <AdminPage next={route.next} onBack={back} />;
+  const { lang } = useStore();
+  useEffect(() => {
+    document.title = titleOf(route, lang);
+  }, [route, lang]);
+  if (route.kind === "me") return <MePage tab={route.tab} />;
+  if (route.kind === "admin") return <AdminPage next={route.next} desk={route.desk} onBack={back} />;
   if (route.kind === "member") return <MemberPage onBack={back} paid={route.paid} />;
   if (route.kind === "figure") return <FigurePage onBack={back} />;
+  if (route.kind === "toy") return <ToyMaker onBack={back} />;
   if (route.kind === "signin") return <SignInPage next={route.next} onBack={back} />;
   if (route.kind === "privacy" || route.kind === "terms") return <LegalPage what={route.kind} onBack={back} />;
   if (route.kind === "emailCancel") return <EmailCancelPage onBack={back} />;

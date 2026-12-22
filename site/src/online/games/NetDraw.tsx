@@ -381,7 +381,7 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const cover = drawing && drawer ? "pens" : tapping ? "tiles" : null;
   return (
     <NetFrame title={UI.gameDraw} rules={rules} onLeave={onLeave} dock={!hand}>
-      <Wall at={board} onNeon={setNeon} />
+      <Wall at={board} onNeon={setNeon} quiet={v.phase === "pick" || (result && shown)} />
       <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
       <div
         ref={stage}

@@ -10,7 +10,7 @@
   `split` `finance` `currency` `clock` `price`，另有 `wish`（星星罐）`tip`（啤酒）`join`（红凳子）`nye`（香槟）`cny`（灯笼）`vip`（戴皇冠的团子，会员页）。
 - 派对用的（`site/scripts/art/party.py`，打碟先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`fire` `clap` `heart` `popper`
   `cheers` `laugh` `rose` `cold`，`xmas`（圣诞树）`cake` `gift` `camera` `mic` `duet` `speaker` `guitar` `taxi`（红色的士）
-  `lightstick` `tape`（磁带）`family` `crate`（唱片箱），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
+  `lightstick` `tape`（磁带）`family` `crate`（唱片箱）`star`（戴墨镜唱歌的星星），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
 - 一个玩具三张：`dish`（摆在盘子上，给转桌，448）、`hero`（单独一个，大，640）、`thumb`（单独一个，小，288）。
 - 玩什么有自己的一套（`tools/events/art/`，README 写着怎么重画）：转盘上的小温哥华一天 48 张、12 个分类玩具、出门的团子（围巾、
   雨伞、帽子、跨年帽）、会滚的骰子、太阳月亮云。网址 `/go/a/v1/…`，同一个域名的别的页面也能直接用，比如 `/go/a/v1/toy/festivals.webp`。
@@ -19,13 +19,18 @@
   骰子团子换十五种颜色（`shared/looks.ts` 的 `SEAT_COLORS`，桌上没有两个人同色），头上戴一样东西。一层一张，都在同一个位置画的，叠起来就是一个人：
   `body-0`…`body-14`、`arm-0`…`arm-14`（一只手，竖直向上，网页放到两边再转）、`face-*`（smile blink left right down happy wow dizzy squeeze）、
   `hat-*`（`HATS` 十六样加主人的 `crown`）。360 见方，脚在 86.7% 高的地方。加一顶帽子：`guests.py` 里画，`HATS` 末尾加名字，
-  `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。有季节的（圣诞帽、羊角帽）在 `online/table/season.ts` 的 `inSeason`。
+  `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。最佳称号的台上也戴它们（`party/superlatives/night/Hat.tsx`）。有季节的（圣诞帽、羊角帽）在 `online/table/season.ts` 的 `inSeason`。
   联机桌中间的桌号牌是 `table/sign`。分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `wheel/`：命运转盘每一格的小玩具（320）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
 - `prop/`：游戏台面上的道具（`site/scripts/art/props.py`，网页里 `prop("bottle")`，`site/src/ui/props.ts`）：
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，
   手套 `hand-0`…`hand-5`（伸几根手指）。每张都是正方形，正中就是它转动的那个点。画一样：`python draw.py bottle`。
+- `awards/`：最佳称号「颁奖夜」的舞台（`site/scripts/art/awards.py`，网页里用 `site/src/party/superlatives/art.ts`）：剧场竖的横的两张
+  `stage-tall` `stage-wide`，幕布 `drape`，灯牌 `sign` 和轮流亮的两层灯泡 `sign-0` `sign-1`，信封分四层 `env-back` `env-front`
+  `flap-out` `flap-in` 加火漆 `seal`（卡片夹在中间，真的能拉出来），领奖台 `podium` 和灯圈 `halo-0` `halo-1`，台下扔的 `tomato` `splat`
+  `slipper`；`who/` 里 15 种颜色的团子各三张：举奖杯的身子 `win`、举杯的那只手 `arm`（单独一层，会晃）、坐在台下的背影 `back`。
+  站在台上的团子借十三张牌桌的 `rogue/seat/`。游戏卡上的三张实拍和分享链接时的大图（`public/og/superlatives.png`）是 `superlatives_how.py` 用这些图拼的。
 - `postit/`：额头便利贴自己的（`site/scripts/art/postit.py`，网页里从 `site/src/party/postit/art.ts` 拿）：每本词一个小玩具
   `deck-animals`…（480），六种颜色的便利贴本 `pad-lemon`…（480）和单张 `note-lemon`…（320）；玩家的团子举着手看额头
   `who-0`…`who-14`（十五种座位颜色，480），和贴在它额头上的便利贴 `stuck-lemon`…（同样大小，叠上去就位）。
@@ -41,6 +46,8 @@
   三个姿势 `rest` `wow` `up`，还有一张有脸的 `sip`（端着啤酒喝，题卡图片上认罚的人）。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
   `shot-truth` `shot-dare` 是题卡存成图片时的舞台（1080 × 1440，`site/scripts/art/truth_shot.py`）：转桌、灯泡、躺在卡片上的玻璃瓶，卡片空着，手机把题画上去。
   这个游戏「看图就会」的图和分享链接时的大图（`public/og/truth-or-dare.png`）是用游戏自己的瓶子、人和牌拍的：`site/scripts/art/truth_how.py`。
+- `tv/set`：一台电视，屏幕那块留空，网页往里放东西（`site/scripts/art/telly.py`，屏幕在图里的位置它会打印出来，网页的在 `online/table/tv-set.css`）；
+  `tv/lobby-zh` `tv/lobby-en` 是空着的大屏真的样子（`site/scripts/tv_set_shots.py`）。组件是 `online/table/TvSet.tsx`。
 - 分享图（`public/og/`，聊天里发链接时的预览）也用这些图：`og.html` 排版，`python3 scripts/og_images.py` 拍下来。游戏的是「上菜」那一幕（游戏自己的颜色、盘子里的玩具、名字），首页和联机桌的是一桌人。
 - `how/`：游戏卡片「看图就会」里的实景图，1080 × 454，不到 80 KB（`src/games/rules/frames.ts`：图里没有字用 `real`，有字的中英各一张用 `pages`）。
   林波舞的三张和它的链接图在自己的 3D 舞台上拍（`scripts/art/how_limbo.py`，2026-12-22）。
@@ -53,6 +60,7 @@
   一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
 - `prop/` 里一本正经的东西（`scripts/art/serious.py`）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
   戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
+- 每个登录的人自己的公仔不在这里：它是手机上实时画的 3D，零件在 `site/public/models/toy/`，怎么做见 `site/scripts/toy/README.md`。
 - 图片在访客手机上存一年（`public/_headers`）。**改一张已经上线的图，要放进新的 `v2/` 文件夹**：在 `lib/art.ts` 的 `REDRAWN` 和
   `scripts/art/draw.py` 的 `AGAIN` 里写上它的名字（木头人蹦迪 2026-12-22 是第一个；同一天命运转盘的小转盘也重画了，跟游戏里转的那个一模一样，模型在 `models.py` 的 `wheel`，格子上的小玩具是 `wheel.py` 的），别的图留在 `v1/`。往 `v1/` 里加一张新名字的图不用。
 - 看新图上线没有，在地址后面加 `?z=随机数`，别直接打开它的地址：没上线时网站拿首页顶替，Cloudflare 会把首页当成这张图存一年，

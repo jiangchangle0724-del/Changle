@@ -6,11 +6,13 @@ import { JoinScreen, NoTable } from "./JoinScreen";
 import { Lobby } from "./Lobby";
 import { ToastLayer } from "./Edges";
 import { RoomProvider, useRoom } from "./RoomContext";
+import { fromAnotherTable, ScreenDoor } from "./ScreenDoor";
 import { useLit } from "./useLit";
 import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
 import { loadScreen } from "./games/screens";
 import { Serve, useCurtainFirst } from "./table/Serve";
+import { Fireworks } from "./fire/Fireworks";
 import { Shouts } from "./table/Shouts";
 import { TablePage } from "./table/TablePage";
 import { ScreenGuard } from "../components/ScreenGuard";
@@ -41,7 +43,11 @@ export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void 
     return null;
   });
 
+  // (a table of their own making, or a reload at this one, has nothing to ask)
+  const [asking, setAsking] = useState(() => !readIntent(code) && fromAnotherTable(code));
+
   if (!isCode(code)) return <NoTable code="" onBack={onExit} />;
+  if (asking) return <ScreenDoor code={code} onBack={onExit} onSit={() => setAsking(false)} />;
   if (!session) return <JoinScreen code={code} onBack={onExit} onJoin={(name) => setSession({ name, create: false, n: 0 })} />;
 
   return (
@@ -172,6 +178,7 @@ function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: (
         </ScreenGuard>
         <Serve room={room} ready={loadScreen} />
         <Shouts />
+        {!mirrored && <Fireworks />}
         <ToastLayer />
         {played.current && (
           <Suspense fallback={null}>

@@ -143,7 +143,7 @@ const BY_NAME: [RegExp, string][] = [
   [/omakase/i, "omakase"],
   [/izakaya|居酒屋/i, "izakaya"],
   [/yakitori|焼鳥|[烧燒][鸟鳥]/i, "yakitori"],
-  [/yakiniku|焼肉/i, "yakiniku"],
+  [/yakiniku|焼肉|日式(烤肉|烧烤|燒烤|烧肉|燒肉)|japanese (bbq|barbecue|grill)\b/i, "yakiniku"],
   [/katsu|炸猪排|豚カツ/i, "tonkatsu"],
   [/teppanyaki|[铁鐵]板[烧燒]/i, "teppanyaki"],
   [/tempura|天[妇婦]羅|天妇罗/i, "tempura"],

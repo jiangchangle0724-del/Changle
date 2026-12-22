@@ -31,6 +31,8 @@
 .ui-button-primary {
   color: var(--on-gel);
   background: var(--gel);
+  /* (said again here: at the root the token took the root's own --gel, and every button glowed white) */
+  --glow: 0 10px 30px -12px color-mix(in oklab, var(--gel) 70%, transparent);
   box-shadow: var(--glow);
 }
 .ui-button-quiet {

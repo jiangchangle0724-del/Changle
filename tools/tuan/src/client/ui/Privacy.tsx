@@ -1,17 +1,27 @@
-import { orderPrivacy, t, type Key } from "../i18n";
+// 隐私说明 (/tuan/privacy): what's counted, what's kept and for how long, and how to stop it.
+import { came } from "../came";
+import { t, type Key } from "../i18n";
 import { TopBar, useLang, useTitle } from "./common";
 
-export function Privacy({ title, paragraphs }: { title: Key; paragraphs: Key[] }) {
+const SAYS: readonly Key[] = ["privacyCount", "privacyOrders", "privacyWords", "privacyPhotos", "privacyCustom", "privacyPromo", "privacyKeep", "privacyStop"];
+
+export function Privacy() {
   useLang();
-  useTitle(t(title));
+  useTitle(t("privacyTitle"));
   return (
     <div class="page">
       <TopBar />
       <section class="panel">
-        <h1>{t(title)}</h1>
-        {paragraphs.flatMap(key => key === "privacyOrders" ? orderPrivacy : [key]).map(key => <p key={key}>{t(key)}</p>)}
-        <a class="link-btn" href="mailto:jiangchangle0724@gmail.com">jiangchangle0724@gmail.com</a>
+        <h1>{t("privacyTitle")}</h1>
+        {SAYS.map((key) => (
+          <p key={key}>{t(key)}</p>
+        ))}
+        <a class="link-btn" href="mailto:jiangchangle0724@gmail.com">
+          jiangchangle0724@gmail.com
+        </a>
       </section>
     </div>
   );
 }
+
+came("privacy", { Privacy });
