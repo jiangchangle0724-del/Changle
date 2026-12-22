@@ -45,8 +45,9 @@ export function DictBook({
   /** standing in a row: the cover is gone once it is open, so it doesn't lie over its neighbour */
   fade?: boolean;
 }) {
+  // what is printed is on the page only while it can be seen: from a crack on, and gone the moment the falling cover is over it
   const [inside, setInside] = useState(() => p.get() > 0.03);
-  useMotionValueEvent(p, "change", (v) => setInside(v > 0.03));
+  useMotionValueEvent(p, "change", (v) => setInside(v > (v < (p.getPrevious() ?? v) ? 0.13 : 0.03)));
   // (in a row it stops upright and fades; in a hand it lies right over, its page a sliver at the left)
   const over = fade ? [-124, -112, -96] : [-168, -162, -154];
   const cover = useTransform(p, [0, 1], [0, over[0]]);
