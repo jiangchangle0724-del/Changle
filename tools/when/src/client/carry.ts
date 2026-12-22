@@ -155,6 +155,10 @@ export function carry(): void {
   addEventListener("pageswap", (e) => {
     const to = e.activation?.entry?.url;
     if (!e.viewTransition || still() || (to && !ours(new URL(to).pathname))) return;
+    // (someone quick: what flew here may not have landed yet)
+    const chosen = tapped;
+    letGo();
+    tap(chosen);
     const left = pack("from", null);
     try {
       sessionStorage.setItem(LEFT, JSON.stringify(left));
