@@ -77,7 +77,8 @@
   bottom: 100%;
   width: 2px;
   height: 200px;
-  background: color-mix(in oklab, var(--color-text) 34%, transparent);
+  /* (an upright phone has nothing up there to hang it from) */
+  background: linear-gradient(transparent, color-mix(in oklab, var(--color-text) 34%, transparent) 40%);
 }
 .tv-neon-wire.is-right {
   left: 78%;
@@ -156,10 +157,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* (whose forecast it is: small print, in a row of its own) */
+.tv-cue:has(small) {
+  text-align: center;
+  line-height: 1.2;
+}
 .tv-cue small {
-  margin-left: 16px;
-  color: color-mix(in oklab, var(--color-text) 70%, transparent);
-  font-size: 17px;
+  display: block;
+  color: color-mix(in oklab, var(--color-text) 72%, transparent);
+  font-size: 15px;
   font-weight: 500;
 }
 

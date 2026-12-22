@@ -148,6 +148,7 @@ def mountains():
         for at, c in ((0.60, "#3d7f97"), (0.40, "#2a7480")): ramp.color_ramp.elements.new(at).color = srgb(c)
     mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs[1].default_value = -0.8; mr.inputs[2].default_value = 2.5; nt.links.new(add.outputs[0], mr.inputs[0]); nt.links.new(mr.outputs[0], ramp.inputs[0]); nt.links.new(ramp.outputs[0], b.inputs["Base Color"])
     o.data.materials.append(m)
+    if HOUR == "day": return
     # Grouse: a zigzag of lamps down its face
     dg = bpy.context.evaluated_depsgraph_get(); L = lamp("ski", "#fff0c8", 9)
     for line in ([(1.0, .93), (0.72, .80), (1.02, .68), (0.70, .56)], [(1.05, .90), (1.34, .77), (1.16, .64)]):

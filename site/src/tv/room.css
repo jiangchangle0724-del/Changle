@@ -193,6 +193,8 @@
   .room-air.is-new,
   .room-front,
   .room-bank,
+  .room-mist,
+  .room-dull,
   .room-wet {
     animation: room-come 2.4s linear;
   }

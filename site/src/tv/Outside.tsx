@@ -107,7 +107,7 @@ export function Outside({ now, here, still, onCity }: { now: Now; here: boolean;
   }, [here]);
   const under = Math.min(1, Math.floor(hour));
   const grey = ease(0.6, 1, out.cloud);
-  const haze = Math.min(0.96, 0.05 + 0.4 * grey + 0.2 * out.rain + 0.3 * out.snow + 0.9 * out.fog);
+  const haze = Math.min(0.96, 0.45 * grey + 0.2 * out.rain + 0.3 * out.snow + 0.9 * out.fog);
   const low = here && !few && out.cloud > 0.55;
   const mist = { ["--haze" as string]: between(HAZE[under], HAZE[under + 1], hour - under) } as CSSProperties;
   return (
@@ -125,10 +125,10 @@ export function Outside({ now, here, still, onCity }: { now: Now; here: boolean;
           </div>
         </>
       )}
-      {here && <i className="room-mist" style={{ ...mist, opacity: haze }} />}
+      {here && haze > 0 && <i className="room-mist" style={{ ...mist, opacity: haze }} />}
       {/* (thick fog takes the near things too) */}
       {here && out.fog > 0.5 && <i className="room-mist" style={{ ...mist, opacity: out.fog * 0.8 }} />}
-      {here && <i className="room-dull" style={{ opacity: (0.2 * grey + 0.1 * out.rain) * (0.35 + 0.65 * ease(0, 2, hour)) }} />}
+      {here && haze > 0 && <i className="room-dull" style={{ opacity: (0.2 * grey + 0.1 * out.rain) * (0.35 + 0.65 * ease(0, 2, hour)) }} />}
       {here && <Seaplane up={hour > 1.3 && !out.fog && out.rain < 0.8} />}
       <canvas className="room-sky" ref={canvas} />
       {here && out.rain > 0 && <Wet />}

@@ -140,7 +140,8 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         ...(view ? [view] : []),
       ];
   const asks = useTicks(2 * LINE_MS, nobody) % 2 === 0;
-  const next = lines[useTicks(LINE_MS, `${game.id}${still}${nobody}`) % lines.length];
+  // (a new game on the table starts over with what it is; while the table goes round by itself they just go on)
+  const next = lines[useTicks(LINE_MS, nobody || `${game.id}${still}`) % lines.length];
   const line: Line = told ? { text: nobody ? (zh ? "先用手机扫码坐下，桌子在手机上转" : "Scan to sit down first. The phones turn the table") : zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone" } : next;
   // (the same code brings over a table that is already going: ScreenDoor.tsx)
   const bring = useTicks(1.5 * LINE_MS, nobody) % 2 === 1 && nobody && !!onJoin;
