@@ -134,7 +134,7 @@ export function Ending({ v, who, now, sound, voice = false, tx, mode, me, lang, 
 
   const face = open ? (tv ? 150 : 64) : tv ? 196 : Math.round(Math.min(116, room * 0.21));
   return (
-    <div className={`pn-end ${open ? "is-open" : ""} ${wide ? "is-wide" : ""}`} ref={root} style={{ paddingTop: tv ? 0 : roof, paddingBottom: tv ? 0 : box.h - box.bottom, ["--room" as string]: `${room}px` } as React.CSSProperties}>
+    <div className={`pn-end ${open ? "is-open" : ""} ${wide ? "is-wide" : ""} ${!tv && room < 200 ? "is-low" : ""}`} ref={root} style={{ paddingTop: tv ? 0 : roof, paddingBottom: tv ? 0 : box.h - box.bottom, ["--room" as string]: `${room}px` } as React.CSSProperties}>
       <section className="pn-won">
         <p className="pn-won-lead">{open ? tx("金话筒", "The Golden Mic") : tx("今晚的金话筒，颁给", "Tonight's golden mic goes to")}</p>
         <img className="pn-mic" src={pic("mic")} alt="" width={560} height={992} draggable={false} />

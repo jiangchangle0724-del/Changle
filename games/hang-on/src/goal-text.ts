@@ -16,3 +16,11 @@ export function goalText(key: GoalKey, target: number): string {
   if (key === 'falls') return tr(`全队摔不超过 ${target} 次`, `${target} falls or fewer for the team`);
   return tr(`${target} 个红包都拿到`, `Grab all ${target} red envelopes`);
 }
+
+/** 结算页每颗星底下的一小句：怎么才有这一颗。 */
+export function goalShort(key: GoalKey, target: number): string {
+  const m = Math.floor(target / 60);
+  if (key === 'time') return tr(`${clock(target)}内`, `Under ${m ? clock(target) : `${target} s`}`);
+  if (key === 'falls') return tr(target ? `最多摔 ${target} 次` : '一次不摔', target ? `${target} ${target === 1 ? 'fall' : 'falls'} at most` : 'No falls');
+  return tr(`${target} 个红包`, `All ${target} envelopes`);
+}

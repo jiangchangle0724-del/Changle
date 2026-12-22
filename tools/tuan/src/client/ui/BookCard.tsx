@@ -6,7 +6,6 @@
 // With every table taken, whoever is there takes a number (排队等位, T85): the way to it is on this card,
 // with how many wait and about how long, and a number still waiting is on home and 我的 too (ui/Line.tsx
 // has its pages).
-import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BookingCard, BookingNow } from "../../api";
 import { BASE } from "../../base";
@@ -22,6 +21,8 @@ import { brandStyle, IconClock, IconNext } from "./common";
 export const unitCount = (unit: BookingUnit, n: number): string => t(unit === "desk" ? "unitDesk" : unit === "room" ? "unitRoom" : unit === "court" ? "unitCourt" : unit === "seat" ? "unitSeat" : "unitTable", { n });
 /** "1.5 小时", "45 minutes" */
 export const longText = (minutes: number): string => (minutes >= 60 && minutes % 30 === 0 ? t("longHours", { n: minutes / 60 }) : t("longMinutes", { n: minutes }));
+/** To the minute: "1 小时 24 分钟" */
+export const spanText = (minutes: number): string => (minutes < 60 ? t("longMinutes", { n: minutes }) : minutes % 60 ? `${t("longHours", { n: Math.floor(minutes / 60) })} ${t("longMinutes", { n: minutes % 60 })}` : t("longHours", { n: minutes / 60 }));
 /** About so long, as people say it: past an hour, to the next half. */
 export const aboutText = (minutes: number): string => longText(minutes < 60 ? minutes : Math.ceil(minutes / 30) * 30);
 /** "今天 19:00", "明天 14:00", "周六 12月26日 14:00" */
@@ -37,21 +38,26 @@ export const whenIn = (at: number, now: number): string => (getLang() === "en" ?
 export function Facts({ parts, class: more = "hint" }: { parts: readonly (string | false | null | undefined)[]; class?: string }) {
   const said = parts.filter((part): part is string => !!part);
   return (
-    <span class={more}>
-      {said.map((part, at) => (
-        <Fragment key={at}>
-          <span class="fact-part">
+    <span class={`facts ${more}`}>
+      <span class="facts-in">
+        {said.map((part, at) => (
+          <span class="fact-part" key={at}>
+            {at > 0 && <span class="fact-dot"> · </span>}
             {part}
-            {at < said.length - 1 && " ·"}
-          </span>{" "}
-        </Fragment>
-      ))}
+          </span>
+        ))}
+      </span>
     </span>
   );
 }
 
-/** What it costs: "$18 / 小时", "$55 / 次"; "" where the shop doesn't say. */
-export const priceLine = (kind: Pick<BookingKind, "price" | "minutes">): string => (kind.price === null ? "" : t(kind.minutes === null ? "bookPerHour" : "bookPerTime", { m: plainDollars(kind.price) }));
+/** What it costs: "$18 / 小时", "$55 / 次"; where that goes by the time (分时段价格, T90), from the least to the most: "$12–$22 / 小时"; "" where the shop doesn't say. */
+export function priceLine({ price, minutes, rates = [] }: Pick<BookingKind, "price" | "minutes" | "rates">): string {
+  if (price === null) return "";
+  const all = [price, ...rates.map((one) => one.price)];
+  const [least, most] = [Math.min(...all), Math.max(...all)];
+  return t(minutes === null ? "bookPerHour" : "bookPerTime", { m: least === most ? plainDollars(least) : `${plainDollars(least)}–${plainDollars(most)}` });
+}
 
 /** The server's clock as this page goes on: read once, then this phone's own hand moves it. */
 export function useClock(now: number, every = 30_000): number {

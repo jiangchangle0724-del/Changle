@@ -446,7 +446,7 @@
 }
 .tvsf-result .entry .entry-word {
   /* (in one line, down to a size that can still be read from the sofa: then in two) */
-  font-size: clamp(44px, calc(535px / var(--ems)), 74px);
+  font-size: clamp(44px, calc(590px / var(--ems)), 74px);
 }
 .tvsf-result .entry-def {
   margin: 0;

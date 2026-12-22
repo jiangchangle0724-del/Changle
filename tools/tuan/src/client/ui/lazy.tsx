@@ -58,3 +58,4 @@ function apart<T>(load: () => Promise<T>): { pages: Pages<T>; Lazy: (props: { re
 export const { pages: bookPages, Lazy: LazyBook } = apart(() => import("./Book"));
 export const { pages: linePages, Lazy: LazyLine } = apart(() => import("./Line"));
 export const { pages: customPages, Lazy: LazyCustom } = apart(() => import("./Custom"));
+export const { pages: tablePages, Lazy: LazyTable } = apart(() => import("./TableTop"));
