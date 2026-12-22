@@ -143,9 +143,14 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
       onSent(folding, from);
     };
     if (reduced() || !folds.current) return done();
-    const runs = unfold(Array.from(folds.current.children) as HTMLElement[], strip.current!.offsetWidth, 340, true);
-    runs[0].onfinish = done;
-    return () => runs.forEach((r) => r.cancel());
+    const strips = folds.current;
+    const runs = unfold(Array.from(strips.children) as HTMLElement[], strip.current!.offsetWidth, 340, true);
+    runs[0].onfinish = () => {
+      // (the sheet shows it until it is gone itself: the folded paper goes as the star comes out of it, and what has finished stays as it is)
+      strips.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" });
+      done();
+    };
+    return () => runs.forEach((r) => r.playState !== "finished" && r.cancel());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folding]);
 
