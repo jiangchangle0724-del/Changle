@@ -1,6 +1,7 @@
 // The ⋯ sheet: language, sound, music, reduced motion, full screen (on an iPhone, how to add it to the Home
 // Screen instead), this device as the big screen, the way back (during a round too), the rules and
 // where the art comes from.
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Lang } from "../../room/protocol";
 import { t } from "../i18n";
@@ -26,6 +27,8 @@ export interface MenuProps {
   /** the way out: back to the table (or the game's card); `ask` first when it ends the game for everyone (the host) */
   leave?: { label: string; ask: boolean; go: () => void };
   custom: string;
+  /** a round by yourself waits while this is open: what it's about, on with it, from the start again, or out of it */
+  pause?: { about?: ComponentChildren; again?: () => void; out: { label: string; go: () => void } };
 }
 
 export function Menu(props: MenuProps) {
@@ -61,9 +64,10 @@ export function Menu(props: MenuProps) {
         <HomeGuideBody onDone={() => setHome(false)} doneLabel={t("back")} />
       </Sheet>
     );
-  const leave = props.leave;
+  const { pause } = props;
+  const leave = pause ? undefined : props.leave;
   return (
-    <Sheet open={props.open} title={t(credits ? "credits" : "menu")} onClose={props.onClose}>
+    <Sheet open={props.open} title={t(credits ? "credits" : pause ? "paused" : "menu")} onClose={props.onClose}>
       {credits ? (
         <>
           <CreditsText />
@@ -73,6 +77,24 @@ export function Menu(props: MenuProps) {
         </>
       ) : (
         <>
+          {pause && (
+            <div class="menu-pause">
+              {pause.about}
+              <button type="button" class="btn btn-primary btn-lg btn-block" onClick={props.onClose}>
+                {t("resume")}
+              </button>
+              <div class="sheet-actions">
+                {pause.again && (
+                  <button type="button" class="btn btn-quiet" onClick={pause.again}>
+                    {t("levelOver")}
+                  </button>
+                )}
+                <button type="button" class="btn btn-quiet" onClick={pause.out.go}>
+                  {pause.out.label}
+                </button>
+              </div>
+            </div>
+          )}
           <div class="menu-list">
             <div class="lang-switch" role="group" aria-label={t("languageName")}>
               <button type="button" class="lang-option" aria-pressed={props.lang === "zh"} onClick={() => props.onLang("zh")} lang="zh-CN">

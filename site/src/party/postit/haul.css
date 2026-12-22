@@ -110,6 +110,25 @@
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
+/* a phone on its side: how many, and the film, on the left; the wall beside them */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi-haul:has(.pi-haul-wall) {
+    display: grid;
+    grid-template: auto auto 1fr / minmax(0, 0.8fr) minmax(0, 1fr);
+    align-items: start;
+    justify-items: center;
+    gap: var(--space-2) var(--space-6);
+  }
+  .pi-haul > * {
+    grid-column: 1;
+  }
+  .pi-haul-title {
+    font-size: var(--text-lg);
+  }
+  .pi-haul > .pi-haul-wall {
+    grid-area: 1 / 2 / -1 / 3;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .pi-haul-wall > li {
     scale: 1;

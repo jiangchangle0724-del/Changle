@@ -6,8 +6,10 @@ import { CARD_MS, READY_MS, type Mode } from "../../engine";
 import type { ClientMsg, GameView, Play, RoomView } from "../../room/protocol";
 import { art } from "../base";
 import { other, t } from "../i18n";
+import { wallNow } from "../now";
 import { sfx } from "../sound";
 import { Icon } from "./chrome";
+import { LevelCardText } from "./Levels";
 import { MODE_HOW, PLAY_ICON, PLAY_LINE, PLAY_MINUTES, PLAY_NAME } from "./modes";
 
 export const PLAYS: readonly Play[] = ["gauntlet", "classic", "hot", "crown", "statues"];
@@ -33,7 +35,7 @@ export function ModeFilm(props: { mode: Mode; eager?: boolean }) {
 }
 
 /** The card is up while there's more to go than the count itself takes. */
-export const cardUp = (game: GameView, receivedAt: number) => game.phase === "playing" && game.readyMs - Math.max(0, Date.now() - receivedAt) > READY_MS;
+export const cardUp = (game: GameView, receivedAt: number) => game.phase === "playing" && game.readyMs - Math.max(0, wallNow() - receivedAt) > READY_MS;
 
 /** How the round (or the stage) is won, in a line. */
 function goal(view: RoomView, game: GameView): string {
@@ -50,7 +52,7 @@ function goal(view: RoomView, game: GameView): string {
 
 export function ModeCard(props: { view: RoomView; game: GameView; receivedAt: number; tv?: boolean }) {
   const { view, game } = props;
-  const left = game.readyMs - Math.max(0, Date.now() - props.receivedAt) - READY_MS;
+  const left = game.readyMs - Math.max(0, wallNow() - props.receivedAt) - READY_MS;
   const up = game.phase === "playing" && left > 0;
   useEffect(() => {
     if (up) sfx.card();
@@ -60,6 +62,12 @@ export function ModeCard(props: { view: RoomView; game: GameView; receivedAt: nu
   return (
     <div class={`mode-card is-${game.mode}${left < 260 ? " is-going" : ""}${props.tv ? " is-tv" : ""}`} role="status" key={view.round}>
       <ModeFilm mode={game.mode} eager />
+      {/* (闯关: which level, and what it asks; the last one's a gauntlet, whose stages say what they are) */}
+      {view.level && !stage ? (
+      <div class="mode-card-text is-level">
+        <LevelCardText level={view.level} mode={game.mode} />
+      </div>
+      ) : (
       <div class="mode-card-text">
         <p class="mode-card-stage">
           {stage ? (
@@ -82,6 +90,7 @@ export function ModeCard(props: { view: RoomView; game: GameView; receivedAt: nu
           {stage?.spare !== undefined && <span class={`mode-card-spare${stage.spare ? "" : " is-spent"}`}>{t(stage.spare ? "gauntletSpare" : "gauntletSpent")}</span>}
         </p>
       </div>
+      )}
       <i class="mode-card-left" style={{ animationDuration: `${CARD_MS}ms` }} aria-hidden="true" />
     </div>
   );

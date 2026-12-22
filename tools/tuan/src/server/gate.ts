@@ -1,6 +1,7 @@
 // Daily allowances: so many orders from one network, so many wrong tries at one order. A network is
 // told apart by its address, kept only as a fingerprint. Counts live in the `gates` table, one row a
 // key a day (the day in Vancouver), and are dropped two days later.
+import { networkOf as addressOf } from "../../../../site/worker/guard";
 import { vancouverDay } from "../engine/time";
 
 export async function sha256(text: string): Promise<string> {
@@ -8,8 +9,8 @@ export async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The network a request came from, as a fingerprint. */
-export const networkOf = async (req: Request): Promise<string> => (await sha256(`tuan:${req.headers.get("cf-connecting-ip") ?? "local"}`)).slice(0, 32);
+/** The network a request came from, as a fingerprint (an IPv6 home by its first half: the rest of the address is all its own). */
+export const networkOf = async (req: Request): Promise<string> => (await sha256(`tuan:${addressOf(req.headers.get("cf-connecting-ip")) || "local"}`)).slice(0, 32);
 
 /** How many times `key` was used today. */
 export async function used(db: D1Database, key: string, now: number): Promise<number> {

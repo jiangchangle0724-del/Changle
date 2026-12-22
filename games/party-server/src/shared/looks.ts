@@ -39,7 +39,10 @@ export const lookAt = (k: number | undefined): Look => LOOKS[(((k ?? 0) % LOOKS.
 /** 「葡萄团子」: the name of somebody who didn't type one. */
 export function lookName(k: number, lang: Lang): string {
   const l = lookAt(k);
-  return lang === "zh" ? `${l.zh}团子` : `${l.en} Dumpling`.slice(0, 16);
+  if (lang === "zh") return `${l.zh}团子`;
+  // (a name is 16 letters at most: the long flavours go by the flavour)
+  const whole = `${l.en} Dumpling`;
+  return whole.length > 16 ? l.en : whole;
 }
 
 /** The look asked for, or the next one round that nobody has (`taken`); any, once they're all gone. */

@@ -38,7 +38,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | Big screen, a round | The arena at the screen's own size, and over it: the clock in the middle of the top with what the round's played to, the players either side of it (their 团子, big, names, a pip a point); along the bottom the crowd's moment, or "nobody is marked" for a round's first eight seconds; in a knockout, the tricksters in the corner with the punches each has drawn. In the drill, the stage's count big over the back of the crowd; a player's distraction turns the camera towards the swing for a moment. The announcer's calls, big, high over the crowd (see "The announcer"). |
 | Big screen, end of a round | The last blow in slow motion, the ring round the winner with the word 胜利 / VICTORY over it, the crowd's cheer and a dance tune, the round's best moment again, the penalty stamp for seven seconds, then the results over the party the way a phone has them: who won on the left over the winner dancing, the card on the right, what's next under it (but nothing about who spotted whom). |
 | Phone, the menu (⋯) | Language, sound, music, reduced motion, full screen (on an iPhone: the full-screen guide instead), this device as the big screen, where the art comes from, the way back to the table (in a round too; the host's asks first, since it takes everyone back), and the rules. |
-| Practice (`/hide/practice`) | One phone against computers hidden in the crowd (`src/client/practice.ts`: a room of its own in the page): the game card's one-phone button. It opens on what to play, five cards in a row, and the four places as tall picture cards under them (`PracticePick` in `ui/Lobby.tsx`); a tap on a place starts there. At the end, Play again keeps both and 换个玩法 comes back here, the place just played tagged 刚玩过 Just played. `?arena=market` on the address starts 混战 there at once, `&play=statues` something else (the tests and the capture scripts use them). No penalty. |
+| Practice (`/hide/practice`) | One phone against computers hidden in the crowd (`src/client/practice.ts`: a room of its own in the page): the game card's one-phone button. Two halves, on tabs in the top bar. **闯关 Levels**, which it opens on: the map (`ui/Levels.tsx`; see Levels below). **自由玩 Free play**: what to play, five cards in a row, and the four places as tall picture cards under them (`PracticePick` in `ui/Lobby.tsx`); a tap on a place starts there. At the end, Play again keeps both and 换个玩法 comes back here, the place just played tagged 刚玩过 Just played. `?level=5` on the address starts that level at once, `?arena=market` 混战 there, `&play=statues` something else (the tests and the capture scripts use them). No penalty. A round by yourself waits for you (⏸): see Levels. |
 | Credits (`/hide/credits`, and the menu) | Where every picture and model comes from. |
 
 The big screen is laid out on a 1920 x 1080 stage scaled to the screen (`Stage` in `ui/Tv.tsx`),
@@ -679,7 +679,7 @@ player pick the place as soon as they're in, and each place's round felt too sho
   62 s; with lying low too, about 2.5 minutes for a player who stands still or stops with the crowd,
   a little over 2 for one who walks about, 2 at the theatre and the night market (more happens there).
   They use both their distractions now, spread over the longer round.
-* **Practice opens on the picker** (`PracticePick`, `ui/Lobby.tsx`): the four places as the lobby's
+* **Practice opened on the picker** (`PracticePick`, `ui/Lobby.tsx`; since 2026-12-22 it's the free half, beside the levels): the four places as the lobby's
   cards, a line about each (渡轮一鸣笛，全场停下看海 and so on, kept short for the cards; a Chinese
   line breaks between its clauses, never inside one), and a tap starts the round there (the room's
   vote and Start in one; the room waits in its lobby until then). After the round, Play again keeps
@@ -845,6 +845,48 @@ the flavours), so all of it can be played alone, with a friend, or by eight.
 * **On the floor** (`ui/modeFx.ts`): the ring of fire, the burning 团子, the burst, the crown and its glint, the big
   dumpling, the two lines, the bubbles. Without WebGL, plain marks (`ui/ModeFlat.tsx`).
 
+## Levels: 闯关 (2026-12-22)
+
+The third part of Steve's "关卡太少了": something to get through by yourself. Thirty-two levels on one phone, a
+chapter of eight at each place, from one beginner in a park to the whole gauntlet against seven sharp ones.
+
+* **A level** (`room/levels.ts`) is a round of one of the ways to play with a twist to it, and **three goals, a star
+  each**. The first is what it takes to get through; the other two are for doing it well, and may come in different
+  tries. It's over the moment there's nothing left to win or to lose (`settled`), so a try is half a minute to two
+  and a half. Goals are to reach (rivals spotted, the side quest, passes, seconds with the crown), to come out on top
+  of (first, or in the first so many), or not to go over (hits taken, passers-by hit, times caught, punches, seconds).
+* **What's odd about one**: everyone in the same clothes (全场撞衫: a rival can't be followed by a red coat); the
+  station's lights going out every 13 s (老停电); half the crowd, or the floor packed; quick calls; a short fuse; only
+  so many punches; nothing to do but hide until time's up; three lives.
+* **Who's against you**: four kinds of computer. The first levels' (-1) go after nobody, swing at thin air and walk on
+  through every moment. The sharper ones punch more, so they're easier to spot and harder to hide from: it's lives
+  and time that make a level hard, not how many to spot.
+* **How hard**: measured with three make-believe people who see what a page shows (a beginner, one with the idea, a
+  good player), sixteen tries each: a beginner gets through nine in ten of the first five levels and a bit over half of the last chapter's,
+  a good player four in five nearly everywhere. Change a level's numbers only with a measurement like it.
+* **The map** (`LevelMap`): each chapter is its place from the air with nobody in it (`map-*.webp`, taken in the game
+  by `tools/places/maps.mjs`), at its own hour, so the day goes by from the first level to the last. The eight stand on
+  its floor along a dotted trail: a round plate in the colour of how it's played, its number, its stars. Not open yet:
+  a night plate with a lock, only its rim in that colour. Your 团子 stands on the one you're up to, and hops on when
+  you're back from getting through it. Held sideways the chapters stand side by side, each as tall as the screen;
+  upright and on a computer one under another (upright: two rows of four, there and back).
+* **What it asks** (`LevelSheet`): a tap on a plate opens a sheet: the film of how it's played, the three goals, what's
+  odd about it, who's against you, how long. No scroll on a phone held sideways. Start goes straight to the count;
+  going on from the results shows the same on the opening card instead (`LevelCardText`).
+* **While it's on** (`LevelGoals`): one line under the clock: lives and punches if there are only so many, the main goal
+  and how far along it is, three stars as they stand (hollow: still to be had; lit; red: gone). The other two are
+  spelled out for the first seconds and whenever one changes, then make room for the crowd.
+* **At the end** (`LevelResult`): the stars stamped on one by one, a note higher each, what each was for, the next level
+  under the thumb. Lost: one line on what to try (`hintFor`).
+* **Nobody's stuck**: lost three times, the next one opens all the same (`LET_BY`).
+* **A round by yourself waits** (`now.ts`, `usePause` in `ui/Room.tsx`): the menu (⏸ in the corner), the rules, the phone
+  held upright or the page put away hold the page's own clock, and everything with it. The phone's back button leads
+  out of the round to the map, not off the page.
+* **While a place is still coming in**, its picture from the air lies over the arena (`arena__cover`) until the place and
+  its people have been drawn, or the clock starts.
+* **Kept on the phone** (`hc.levels`, `client/levels.ts`), nowhere else. Only practice can play a level: a room on the
+  server takes no notice of the message.
+
 ## The announcer
 
 By the rules of Honor of Kings and League of Legends (Steve, 2026-11-25; every tag since 2026-12-04:
@@ -998,6 +1040,7 @@ anybody.
 | `src/client/ui/Ready.tsx`, `ui/Order.tsx`, `ui/Coach.tsx`, `ui/Frames.tsx` | A round's opening count, the crowd's orders and how you did, a first round's tips, the rules in three little films. |
 | `src/client/ui/chrome.tsx`, `ui/Rules.tsx` | Top bar, bilingual title, icon buttons and line icons, the switch, the sheet; the rules. |
 | `src/engine/modes.ts`, `src/room/gauntlet.ts`, `src/room/computers.ts` | The other ways to play, 淘汰挑战赛, and the computers in empty places. |
+| `src/room/levels.ts`, `src/client/levels.ts`, `src/client/ui/Levels.tsx`, `src/client/now.ts` | 闯关: the levels and how a goal is judged; what a phone keeps of them, and the goals in words; the map, the sheet, the goals by the clock and the stars; the page's clock, which a round by yourself can hold. |
 | `src/client/ui/ModeCard.tsx`, `ui/modes.tsx`, `ui/modeFx.ts`, `ui/ModeFlat.tsx` | Picking what to play, the opening card and the road; the calls, the lines and the sounds; what's on the floor, in 3D and flat. |
 | `src/client/ui/Lobby.tsx`, `Play.tsx`, `Controls.tsx`, `Result.tsx`, `Penalty.tsx`, `Menu.tsx` | The phone's screens. |
 | `src/client/ui/Tv.tsx` | The big screen. |
@@ -1020,6 +1063,7 @@ anybody.
 | --- | --- | --- | --- | --- |
 | `thumb-*.webp` | 25 to 40 KB each | The lobby's pictures of the four places, 520 x 390 | Pictures of the game itself, taken by `tools/places/pictures.mjs` (until 2026-12-21 three of them were AI-made) | ours |
 | `how-*.webp` | 7, 49 and 40 KB | How to play: three little films, 440 x 264, eight drawings side by side (the first is one) | The game's own people, drawn by `tools/studio/` (`node tools/studio/frames.mjs http://127.0.0.1:8790`) | ours |
+| `map-*.webp` | 28 to 44 KB each | 闯关's map: the four places from the air with nobody in them, 1280 x 560; also over the arena until a place is in | Pictures of the game itself, taken by `tools/places/maps.mjs` | ours |
 | `share.jpg` | 107 KB | What a room's link looks like in a chat, 1200 x 630 (and `site/public/og/hide-in-the-crowd.png`, the game's page's) | A picture of the game itself: `tools/places/pictures.mjs`, `share` | ours |
 | `crowd-toys.glb` | 237 KB | The crowd: a 31-bone skeleton at a toy's proportions and the wardrobe (heads, hair, hats, clothes, shoes, bags, things to hold), meshopt-packed | Sculpted from scratch in code by `tools/people/build_people.py` (Python: numpy, scikit-image, fast-simplification); the skeleton's joints are Quaternius's mannequin's, shortened | ours; the skeleton CC0 1.0 |
 | `crowd-clips.bin` | 84 KB | The sixteen clips everyone moves with (three ways of standing, two walks, a jog, a punch, a fall, a get-up, a recoil, a dance, a nod, a shake of the head, eating, leaning on a rail, a lantern held out), each bone's turns as 16-bit numbers, 15 a second | Quaternius's Universal Animation Library 1 and 2, trimmed by `tools/blender/build_crowd_people.py` and `tools/moves/build_crowd_moves.py` (their files, with the mannequins the game used until 2026-12-21, are in `tools/people/source/`), brought to the toys' proportions by `build_people.py` | CC0 1.0 (public domain) |

@@ -115,6 +115,139 @@
   opacity: 0;
   transition-duration: var(--dur-exit);
 }
+/* the card just played, still lying there: at the end of the same line (TruthShot) */
+.td-lastcard {
+  grid-row: 3;
+  z-index: 1;
+  justify-self: end;
+  align-self: end;
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  margin-right: var(--gutter);
+  padding: 0;
+  background: none;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.td-lastcard > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 46px;
+  border-radius: var(--r-small);
+  background:
+    radial-gradient(130% 90% at 12% 0%, color-mix(in oklab, var(--color-paper) 48%, transparent), transparent 58%),
+    var(--k);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in oklab, var(--color-paper) 55%, transparent),
+    0 var(--space-1) var(--space-3) color-mix(in oklab, var(--k) 45%, transparent);
+  color: var(--night);
+  transform: rotate(8deg);
+  transition: transform var(--dur-enter) var(--ease-out);
+  animation: td-lastcard var(--dur-emphasis) var(--ease-pop) 180ms both;
+}
+.td-lastcard:active > span {
+  transform: rotate(8deg) scale(0.92);
+}
+.td-lastcard svg {
+  width: 20px;
+  height: 20px;
+}
+.td:has(> .td-lastcard) > .td-setup {
+  margin-right: calc(var(--gutter) + var(--tap-crowded) + var(--space-2));
+}
+.td[data-up] .td-lastcard {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes td-lastcard {
+  from {
+    opacity: 0;
+    transform: translateX(60px) rotate(34deg) scale(0.7);
+  }
+}
+/* ...and the sheet with its picture: as large as the sheet has room for beside its head, its foot and the two answers */
+.td-shot {
+  --rest: calc(366px + var(--safe-top) + var(--safe-bottom));
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+.td-shot > .set-item {
+  width: 100%;
+}
+/* (the two answers say what they're about) */
+.td-shot .set-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.td-shot .set-note {
+  text-align: center;
+}
+.td-shot-frame {
+  display: grid;
+  place-items: center;
+  width: min(100%, max(126px, (100vh - var(--rest)) * 0.75));
+  width: min(100%, max(126px, (100dvh - var(--rest)) * 0.75));
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--k) 12%, var(--color-raised));
+  color: var(--color-text-2);
+  text-align: center;
+}
+.td-shot-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* (the one picture here a long press may save) */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+  animation: td-develop 520ms var(--ease-out) both;
+}
+@keyframes td-develop {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+    filter: brightness(1.8) saturate(0.4);
+  }
+}
+.td-shot .hint {
+  margin: 0;
+}
+.td-shot .is-loud {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.td-shot-foot {
+  display: flex;
+  gap: var(--space-3);
+}
+.td-shot-foot > * {
+  flex: 1 1 0;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+}
+/* (a short screen: what the picture shows anyway isn't said as well) */
+@media (max-height: 700px) {
+  .td-shot {
+    --rest: calc(302px + var(--safe-top) + var(--safe-bottom));
+  }
+  /* (in WeChat: how to keep it is the one thing it has to say) */
+  .td-shot[data-loud] {
+    --rest: calc(338px + var(--safe-top) + var(--safe-bottom));
+  }
+  .td-shot :is(.hint:not(.is-loud), .set-note) {
+    display: none;
+  }
+}
 /* in the sheet, the heat it's on burns in its own color */
 .td-heat[data-heat="2"] button[aria-pressed="true"] {
   background: var(--gel-coral);
@@ -878,6 +1011,18 @@
 .td-swap svg {
   width: var(--text-md);
   height: var(--text-md);
+}
+/* the card as a picture: its name goes first where the card's head is full */
+.td-keep:last-child:not(:first-child) {
+  margin-left: 0;
+}
+.td-corner:has(> :nth-child(3)) .td-keep {
+  width: var(--tap);
+  justify-content: center;
+  padding: 0;
+}
+.td-corner:has(> :nth-child(3)) .td-keep > span {
+  display: none;
 }
 .td-face .kind-tag {
   display: inline-flex;
@@ -1895,6 +2040,27 @@ span.people-name {
   .td-seat-says {
     grid-area: 3 / 2;
     margin-inline: 0;
+  }
+  .td-lastcard {
+    grid-area: 3 / 2;
+    margin: 0;
+  }
+  .td:has(> .td-lastcard) > .td-setup {
+    margin-right: calc(var(--tap-crowded) + var(--space-2));
+  }
+  /* (the picture beside the two answers) */
+  .td-shot {
+    --rest: calc(236px + var(--safe-top) + var(--safe-bottom));
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-6);
+  }
+  .td-shot-frame {
+    grid-row: 1 / span 2;
+    width: max(100px, (100dvh - var(--rest)) * 0.75);
+  }
+  .td-shot > .set-item > .set-note {
+    display: block;
   }
   .td-dock {
     grid-area: 4 / 2;
