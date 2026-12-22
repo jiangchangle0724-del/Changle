@@ -125,6 +125,21 @@ export function halves(text: string, name = ""): { a: string; b: string; w: numb
   const w = Math.max(wide(a.replace(WHO, name)), wide(b.replace(WHO, name)));
   return w <= HALF[sizeOf(text.replace(WHO, name))] ? { a, b, w } : null;
 }
+/** What a tall card's line holds at the three biggest sizes, printed a little smaller than usual at the most. */
+const HOLDS = [0, 4, 6.2, 7.8];
+/**
+ * A short Chinese line stands on one line (酒后表白), a middling one on two (成为最年轻的 / 经理): how wide
+ * it is at its best, for a tall card to print it that small and no smaller. Null: it runs as it likes.
+ */
+export function snug(text: string, name = ""): number | null {
+  const full = text.replace(WHO, name);
+  const size = sizeOf(full);
+  if (size > 3) return null;
+  const parts = words(full).map(wide);
+  const sum = (from: number, to: number) => parts.slice(from, to).reduce((n, w) => n + w, 0);
+  const w = size === 1 || parts.length < 2 ? sum(0, parts.length) : Math.min(...parts.slice(1).map((_, i) => Math.max(sum(0, i + 1), sum(i + 1, parts.length))));
+  return w <= HOLDS[size] ? w : null;
+}
 
 /** What every card is made of: its color, the light behind its toy, and the toy, which stands out over the top edge. */
 export function Stock({ look, toy, toyStyle, children }: { look: Look; toy?: string; toyStyle?: MotionStyle; children: ReactNode }) {
@@ -164,6 +179,7 @@ export function PromptCard({
   const text = zh ? card.zh : card.en;
   const label = name || (zh ? "TA" : "them");
   const two = zh ? halves(text, label) : null;
+  const w = two ? two.w : zh ? snug(text, label) : null;
   const kind = from === "own" ? (zh ? "你们写的" : "Yours") : from === "ai" ? (zh ? "AI 出的" : "From AI") : card.cat ? catName(card.cat, lang) : "";
   return (
     <Stock look={look} toyStyle={toyStyle}>
@@ -171,7 +187,7 @@ export function PromptCard({
         {kind && <span className="pd-cat">{kind}</span>}
         {twist && <TwistTag mode={mode} twist={twist} lang={lang} />}
         <p className="pd-lead">{leadOf(mode, lang)}</p>
-        <p className="pd-text" data-size={sizeOf(text.replace(WHO, label))} style={two ? ({ "--w": two.w } as CSSProperties) : undefined} lang={zh ? "zh-CN" : "en"}>
+        <p className="pd-text" data-size={sizeOf(text.replace(WHO, label))} style={w ? ({ "--w": w } as CSSProperties) : undefined} lang={zh ? "zh-CN" : "en"}>
           {two ? (
             <>
               <Named text={two.a} name={label} lang={lang} />
