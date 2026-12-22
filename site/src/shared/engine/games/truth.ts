@@ -282,6 +282,7 @@ export const truth: GameDef<S> = {
       }
     }
   },
+  reseat: (s) => s.phase === "spin",
   join(s, _pid, api) {
     fill(s, api);
     level(s, api);
