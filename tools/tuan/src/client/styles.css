@@ -3729,10 +3729,15 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--color-text-2);
 }
 .order-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+.order-head > * {
+  flex: none;
+}
+.order-head > .order-who {
+  flex: 1 1 0;
 }
 .order-n {
   display: grid;
@@ -8671,7 +8676,6 @@ html[data-step="back"]::view-transition-new(apply-step) {
   min-height: var(--tap);
 }
 .order-head-pick {
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
   gap: var(--space-2);
 }
 .order-pick {
