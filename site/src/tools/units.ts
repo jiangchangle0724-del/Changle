@@ -76,8 +76,20 @@ export function plainFigure(v: number, decimals: number) {
   return s.slice(0, end === i + 1 ? i : end);
 }
 
-/** A pack on the shelf: its price, its size in one of the units, and how many come in it (a multipack: 355 mL × 12; empty is 1). */
-export type Pack = { price: string; qty: string; unit: string; count?: string };
+/**
+ * A pack on the shelf: its price, its size in one of the units (a multipack as it's printed: "12×355"),
+ * and its own currency when that isn't the first one's. `count` is from before 2026-12-22, when how many
+ * came in a multipack had a field of its own: still read, never written.
+ */
+export type Pack = { price: string; qty: string; unit: string; count?: string; cur?: string };
+
+/** A size as typed, as one number: "750" is 750, "12×355" is 4260, and 0 while it isn't a size yet ("", "12×", "0"). */
+export function sizeOf(text: string) {
+  const parts = text.split("×");
+  if (parts.length > 2 || parts.some((x) => !x || x === ".")) return 0;
+  const n = parts.reduce((a, x) => a * Number(x), 1);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
 
 /** The most packs the comparison takes: the shelf's sizes, plus a deal or two. */
 export const MAX_PACKS = 6;
@@ -86,9 +98,9 @@ export const MAX_PACKS = 6;
 export function perBase(p: Pack, units: Unit[]) {
   const unit = units.find((u) => u.id === p.unit) ?? units[0];
   const price = Number(p.price);
-  const qty = Number(p.qty);
+  const qty = sizeOf(p.qty);
   const count = p.count ? Number(p.count) : 1;
-  if (!p.price || !p.qty || !Number.isFinite(price) || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(count) || count <= 0) return null;
+  if (!p.price || p.price === "." || !Number.isFinite(price) || !qty || !Number.isFinite(count) || count <= 0) return null;
   return price / (qty * count * unit.size);
 }
 
@@ -108,12 +120,11 @@ export type Ranking = {
   } | null;
 };
 
-/**
- * Which packs are the better buy, per kilogram or litre. Packs not filled in are left out; within
- * half a percent counts as the same price.
- */
-export function rankPacks(packs: Pack[], units: Unit[]): Ranking {
-  const per = packs.map((p) => perBase(p, units));
+/** Which packs are the better buy, per kilogram or litre. Packs not filled in are left out. */
+export const rankPacks = (packs: Pack[], units: Unit[]): Ranking => rankPer(packs.map((p) => perBase(p, units)));
+
+/** The same from prices per kilogram, litre or item worked out already; within half a percent counts as the same price. */
+export function rankPer(per: (number | null)[]): Ranking {
   const filled = per.flatMap((v, i) => (v === null ? [] : [i]));
   if (filled.length < 2) return { per, verdict: null };
   const low = Math.min(...filled.map((i) => per[i]!));

@@ -96,6 +96,8 @@ export class Trail {
 /** A small tap felt in the hand: Android's motor; an iPhone's own for a switch (iOS 18). */
 let label: HTMLLabelElement | null = null;
 export function tick(ms = 8) {
+  // (nothing's been touched yet: the browser would only complain)
+  if (navigator.userActivation?.hasBeenActive === false) return;
   try {
     if (navigator.vibrate) return void navigator.vibrate(ms);
     if (!/iPhone/.test(navigator.userAgent)) return;

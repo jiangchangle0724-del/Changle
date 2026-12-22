@@ -11,7 +11,7 @@
  * Steps: ["wait", ms], ["click", selector, which] (and "look" after it: only wait until it's there), ["hold", selector, ms]
  * (0: and not let go). `drive`: a script of the game's own instead (ios_look/), for one that takes more than that.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const dist = process.argv[2] ?? "dist";
@@ -25,8 +25,23 @@ function kept(phase, more = {}) {
   const data = { undercovers: null, withBlank: false, adult: false, phase, pair: { a: { zh: "珍珠奶茶", en: "Bubble tea" }, b: { zh: "杨枝甘露", en: "Mango pomelo sago" } }, flip: false, seats, dealIndex: 0, round: 2, order: seats.filter((s) => s.alive).map((s) => s.player.id), turn: 1, tied: [], eliminated: eliminated === undefined ? null : seats[eliminated], winner: null, guessed: null, redeals: 0, ...rest };
   return { "changle.game.undercover": { v: 3, at: "now", table: people(7).map((p) => `${p.id}:${p.name}`).join("|"), data } };
 }
+
+/** 尤克牌 in the middle of a hand: me and 芒果 against 芝麻 and 芋圆 (party/euchre/Euchre.tsx `Kept`, version 2) */
+function euchre(more = {}) {
+  const hands = [["JH", "JD", "AH", "KH", "9S"], ["9D", "10D", "QS", "KC", "AC"], ["10C", "9C", "QD", "KS", "AD"], ["10S", "JS", "QC", "JC", "KD"]];
+  const passes = [1, 2, 3].map((seat) => ({ seat, act: "pass" }));
+  const state = { phase: "bid1", dealer: 0, hands, kitty: ["AS", "9H", "10H"], upcard: "QH", turn: 0, trump: null, maker: null, alone: false, sitter: null, bids: passes, trick: [], lastTrick: null, seen: [], buried: null, tricks: [0, 0], score: [3, 4], result: null, winner: null, handNo: 5, target: 10, tally: { taken: [5, 6, 5, 4], named: [2, 1, 1, 0], made: [2, 1, 0, 0], alone: [0, 0, 0, 0] }, ...more };
+  return { "changle.game.euchre": { v: 2, at: "now", table: "", data: { target: 10, state, owed: null } } };
+}
+const hearts = { phase: "play", trump: "H", maker: 1, upcard: null, bids: [], tricks: [1, 0] };
+const card = ["click", ".eu-key[data-ok]", 0]; // any card that may be played
+
 const main = ".game-actions .btn-primary";
 const goOn = ["click", ".game-resume .ui-button-primary"]; // 继续这局
+/** 哪个更划算's own keypad: digits, 下一步, a unit by its name (the driver looks an element up by its place in the row) */
+const keys = (list) => [...list].flatMap((k) => [["click", `.pad-key[data-key="${k}"]`, 0], ["wait", 130]]);
+const next = ["click", ".pad-go", 0];
+const chip = (name) => ["click", ".pad-chip", ["克", "毫升", "磅", "公斤"].indexOf(name)];
 
 /** 真心话大冒险: the bottle spun, and whoever it picked has the two cards up */
 const TRUTH = "/g/truth-or-dare/play";
@@ -48,6 +63,21 @@ const scenes = [
   { name: "undercover-talk", path: "/g/undercover/play", players: 7, store: kept("talk"), steps: [goOn], seconds: 8 },
   { name: "undercover-vote", path: "/g/undercover/play", players: 7, store: kept("vote"), steps: [goOn, ["wait", 1200], ["click", ".uc-p-hit", 1]], seconds: 8 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
+  { name: "euchre-first", path: "/g/euchre/play", players: 0, seconds: 7 },
+  { name: "euchre-bid", path: "/g/euchre/play", players: 0, store: euchre(), steps: [goOn], seconds: 8 },
+  { name: "euchre-play", path: "/g/euchre/play", players: 0, store: euchre({ ...hearts, hands: [["9S", "QD", "KC", "9H"], ["9D", "10D", "QS", "KH"], ["10C", "9C", "QC", "KS"], ["10S", "JS", "JC", "KD"]], trick: [{ seat: 1, card: "AD" }, { seat: 2, card: "JD" }, { seat: 3, card: "AC" }] }), steps: [goOn], seconds: 8 },
+  { name: "euchre-end", path: "/g/euchre/play", players: 0, store: euchre({ phase: "hand", trump: "H", maker: 1, upcard: null, bids: [], hands: [[], [], [], []], tricks: [3, 2], score: [5, 4], result: { team: 0, points: 2, euchre: true, march: false, alone: false, makers: 1 } }), steps: [goOn], seconds: 10 },
+  { name: "euchre-won", path: "/g/euchre/play", players: 0, store: euchre({ phase: "end", trump: "H", maker: 0, upcard: null, bids: [], hands: [[], [], [], []], tricks: [4, 1], score: [10, 6], winner: 0, result: { team: 0, points: 1, euchre: false, march: false, alone: false, makers: 0 } }), steps: [goOn], seconds: 12 },
+  {
+    // one hand of 尤克牌: hearts ordered up, a card thrown away, five tricks
+    name: "euchre-film",
+    path: "/g/euchre/play",
+    players: 0,
+    store: euchre({ bids: [], turn: 1, upcard: "QH" }),
+    steps: [goOn, ["wait", 3000], ["click", ".eu-dock .eu-btn.is-main", 0], ["wait", 2600], ["click", ".eu-key", 5], ["wait", 1500], ...Array.from({ length: 5 }, () => [card, ["wait", 1800]]).flat()],
+    seconds: 40,
+    film: true,
+  },
   {
     // four people, from the deal to the truth
     name: "undercover-film",
@@ -57,6 +87,13 @@ const scenes = [
     seconds: 32,
     film: true,
   },
+  // 哪个更划算 (/tools/price): the example, two tags typed in, the answer, four things, the picture to send, 换单位
+  { name: "price-example", path: "/tools/price", players: 0, seconds: 8 },
+  { name: "price-typing", path: "/tools/price", players: 0, steps: [["wait", 1500], ["click", ".shop-main"], ...keys("12"), ...keys([".99"]), next, ["wait", 500], chip("磅"), ["wait", 400], ...keys("21")], seconds: 10 },
+  { name: "price-film", path: "/tools/price", players: 0, steps: [["wait", 2600], ["click", ".shop-main"], ["wait", 500], ...keys("12"), ...keys([".99"]), next, ["wait", 500], chip("磅"), ["wait", 400], ...keys("21"), ...keys([".99"]), next, ["wait", 500], chip("公斤")], seconds: 17, film: true },
+  { name: "price-four", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "7.99", qty: "12×355", unit: "ml", cur: "CAD" }, { price: "3.29", qty: "2", unit: "l", cur: "CAD" }, { price: "2.49", qty: "591", unit: "ml", cur: "CAD" }, { price: "9.99", qty: "24×355", unit: "ml", cur: "CAD" }] } }, seconds: 9 },
+  { name: "price-share", path: "/tools/price", players: 0, store: { "changle.price.compare": { packs: [{ price: "12.99", qty: "1", unit: "lb", cur: "CAD" }, { price: "21.99", qty: "1", unit: "kg", cur: "CAD" }] } }, steps: [["wait", 1500], ["click", ".shop-move", 1]], seconds: 12 },
+  { name: "price-convert", path: "/tools/price", players: 0, steps: [["wait", 800], ["click", ".shop-modes button", 1]], seconds: 8 },
   // 国王游戏: a whole round, its court in 3D as an iPhone draws it (ios_look/king.js pulls the slips: it takes a finger that moves)
   { name: "king-film", path: "/g/kings-game/play", players: 5, drive: "king", seconds: 80, film: true },
 ];
@@ -99,9 +136,13 @@ const driver = async () => {
 };
 writeFileSync(join(dist, "ios-driver.js"), `(${driver})();\n`);
 writeFileSync(join(dist, "ios-king.js"), readFileSync(new URL("ios_look/king.js", import.meta.url)));
-const index = join(dist, "index.html");
-const html = readFileSync(index, "utf8");
-if (!html.includes("ios-driver.js")) writeFileSync(index, html.replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
+// (a page with a file of its own opens from that file, not from index.html)
+for (const file of new Set(["index.html", ...scenes.map((s) => `${s.path.split("?")[0].slice(1)}.html`)])) {
+  const at = join(dist, file);
+  if (!existsSync(at)) continue;
+  const html = readFileSync(at, "utf8");
+  if (!html.includes("ios-driver.js")) writeFileSync(at, html.replace("</body>", '<script defer src="/ios-driver.js"></script><script defer src="/ios-king.js"></script></body>'));
+}
 
 for (const s of scenes) {
   const settings = { lang: s.lang ?? "zh", players: people(s.players), sound: false, music: false, customPenalty: "" };

@@ -62,13 +62,31 @@ export function avatar(look: Look, color: string, px: number, cls = 'ava', pose:
   return c;
 }
 
-/** 震一下（安卓；iPhone 的 Safari 不给网页震）。 */
+/**
+ * 震一下。安卓用 navigator.vibrate；iPhone 的 Safari 没有它，但 iOS 18 起系统的开关（<input type=checkbox switch>）拨一下会轻轻「嗒」一声，
+ * 藏一个开关、拨它就行。长短它不管，一下就是一下；老的 iPhone 没有这种开关，就不震。
+ */
 export function buzz(pattern: number | number[]): void {
   try {
-    navigator.vibrate?.(pattern);
+    if (navigator.vibrate) navigator.vibrate(pattern);
+    else if (typeof HTMLInputElement !== 'undefined' && 'switch' in HTMLInputElement.prototype) knock();
   } catch {
     // 不支持就不震
   }
+}
+let knob: HTMLLabelElement | null = null;
+function knock(): void {
+  if (!knob) {
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    knob = document.createElement('label');
+    knob.setAttribute('aria-hidden', 'true');
+    knob.style.display = 'none';
+    knob.append(input);
+    document.head.append(knob);
+  }
+  knob.click();
 }
 
 export const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
