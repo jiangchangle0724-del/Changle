@@ -1,4 +1,4 @@
-// A shop as a poster to send on (the shop's card on the merchant's home, My.tsx; its own goods'
+// A shop as a poster to send on (the shop's card under 店铺, MyShopTab.tsx; its own goods'
 // page, MyOffer.tsx), drawn by poster.ts in the shop's own colour. Only the merchant's pages load this.
 import type { ShopCard, ShopPage } from "../../api";
 import { BASE } from "../../base";

@@ -1,12 +1,15 @@
-// The weather of the days shown (src/weather.ts): Open-Meteo's forecast read and kept, each day's in
-// the day strip and the day's heading, said where it's from.
+// The weather of the days shown (src/weather.ts): Open-Meteo's forecast read and kept, each day's over
+// the city and in its list's heading, said where it's from.
 import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import raw from "./fixtures/weather/open-meteo-2026-12-02.json?raw";
-import { renderPage } from "../src/page";
+import { renderEventPage, renderPage } from "../src/hub";
+import { slugOf } from "../src/share";
 import { kindOf, parseWeather, refreshWeather, WEATHER_KEY, type Weather } from "../src/weather";
 import worker from "../src/worker";
 import type { PublicEvent, Published } from "../src/types";
+import { dayGrid } from "../src/view/parts";
+import { worldOf } from "../src/hub";
 
 afterEach(() => vi.restoreAllMocks());
 const AT = "2026-12-02T15:05:00.000Z";
@@ -50,19 +53,29 @@ describe("the weather on the page", () => {
   const NOW = Date.parse("2026-12-02T17:00:00Z");
   const page = (lang: "zh" | "en", w: Weather | null = weather) => renderPage(pub, new URLSearchParams(), lang, NOW, w);
 
-  it("each day in the strip has its weather's icon and the highest temperature, and its words for a screen reader", () => {
-    const html = page("zh");
-    const today = html.match(/<a class="dayc[^>]*aria-current="date">(.*?)<\/a>/)![1];
-    expect(today).toContain('<span class="wx"><svg viewBox="0 0 24 24"');
-    expect(today).toMatch(/<\/svg>8°<span class="vh">，有雨 \d+–8°<\/span><\/span>/);
-    expect((html.match(/<span class="wx"><svg/g) ?? []).length).toBe(14 + 1);
+  it("over the city and in the day's heading: its icon, its words, its lowest and highest", () => {
+    const zh = page("zh");
+    const wx = '<span class="wx"><svg viewBox="0 0 24 24"';
+    expect(zh).toMatch(/<div class="hour"[^>]*><p class="where"><span>现在<\/span><span>·<\/span><span><span class="wx"><svg[^]*?<\/svg>有雨 \d+–8°<\/span>/);
+    expect(zh.split(wx).length - 1).toBe(2);
+    expect(page("en")).toMatch(/<h2>Today, Wed 2 Dec<\/h2><p><span class="wx"><svg[^]*?<\/svg>Rain \d+–8°<\/span><span>1 event<\/span>/);
+    expect(zh).toContain('天气来自 <a href="https://open-meteo.com/"');
+    // fog on Friday
+    expect(renderPage(pub, new URLSearchParams("day=2026-12-04"), "zh", NOW, weather)).toMatch(/<h2>12月4日 周五<\/h2><p><span class="wx"><svg[^]*?<\/svg>有雾 \d+–8°<\/span>/);
+    // the city's sky is as grey as the day (src/view/sky.ts)
+    const sky = (html: string) => html.match(/style="--sky-top:(rgb[^"]+)"/)![1];
+    expect(sky(zh)).not.toBe(sky(page("zh", null)));
+    // and an event's own page has its day's
+    expect(renderEventPage(pub, slugOf("tm:1"), "zh", NOW, weather).html).toMatch(/<\/svg>有雨 \d+–8°/);
   });
 
-  it("the day's heading says its weather in words; the foot says where it's from", () => {
-    expect(page("en")).toMatch(/<h2>Today, Wed 2 Dec<\/h2><p><span class="wx"><svg[^]*?<\/svg>Rain \d+–8°<\/span> · 1 event/);
-    expect(page("zh")).toContain('天气预报来自 <a href="https://open-meteo.com/"');
-    // fog on Friday, with how likely rain is when it may come
-    expect(renderPage(pub, new URLSearchParams("day=2026-12-04"), "zh", NOW, weather)).toMatch(/有雾 \d+–8°(，降雨 \d+%)?<\/span> · /);
+  it("each day of the calendar has its own, and in words for a screen reader", () => {
+    const w = worldOf(pub, "zh", NOW, weather);
+    const html = dayGrid({ lang: "zh", day: "2026-12-02", weekend: false, cat: null, area: null, price: null, q: null, map: false }, w, "2026-12-02");
+    expect((html.match(/<span class="dg-wx"><svg/g) ?? []).length).toBe(14);
+    expect(html).toMatch(/今天 12月2日 周三，1 个活动，有雨 \d+–8°/);
+    // Monday first: Wednesday the 2nd in the third column
+    expect(html).toMatch(/日<\/li><li aria-hidden="true"><\/li><li aria-hidden="true"><\/li><li><a class="dg"/);
   });
 
   it("without the weather, none is shown", () => {

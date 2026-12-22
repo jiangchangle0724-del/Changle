@@ -385,6 +385,20 @@
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
+/* the demo's home as it looks at 390px, its invented money and all (money.changle.ca/demo; taken again when that home
+   changes: docs/briefs/moneylens.md). It fades out where it is cut, for there is more under it. */
+.finance-look {
+  align-self: center;
+  width: min(100%, 22rem);
+  aspect-ratio: 390 / 620;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: url("../tools/finance-home-en.webp") top / cover no-repeat;
+  -webkit-mask-image: linear-gradient(var(--night) 78%, transparent);
+  mask-image: linear-gradient(var(--night) 78%, transparent);
+}
+.finance-look-zh {
+  background-image: url("../tools/finance-home-zh.webp");
+}
 .finance-intro section {
   display: flex;
   flex-direction: column;
@@ -428,8 +442,14 @@
   background: color-mix(in oklab, var(--type-tool) 14%, transparent);
   color: var(--type-tool);
 }
-.finance-points li > span {
+.finance-point {
+  display: grid;
+  gap: var(--space-1);
   padding-top: var(--space-1);
+}
+.finance-point-name {
+  color: var(--color-text);
+  font-weight: 700;
 }
 .finance-intro .finance-open {
   align-self: flex-start;

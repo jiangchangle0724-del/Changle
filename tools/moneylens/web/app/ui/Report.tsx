@@ -11,7 +11,7 @@ import { reportCsv, reportName, reportOf, type ReportCurrency, type Row } from "
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, downloadText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, downloadText, moneyText, Note, Shell, spaced, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Figure } from "./figure";
 import { Chevron, Sign, signOf, Swatch } from "./glyphs";
 import { columnAt, useSize } from "./line";
@@ -22,7 +22,7 @@ import { bar, categoryClass, monthText } from "./charts";
 import { Info } from "./Info";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
-const monthName = (i: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1)));
+const monthName = (i: number): string => spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1))));
 
 /**
  * The year's months as bars, what came in behind what went out, for a finger, the pointer or the keys to pick one from:

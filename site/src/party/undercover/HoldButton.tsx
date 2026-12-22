@@ -11,6 +11,7 @@ export function HoldButton({ children, again, ms = 850, onDone, onHold, classNam
   const [armed, setArmed] = useState(false);
   const [short, setShort] = useState(0);
   const t = useRef(0);
+  const last = useRef(0);
   const tick = useRef(0);
   const how = useRef<"finger" | "key" | null>(null);
   const done = useRef(false);
@@ -20,6 +21,7 @@ export function HoldButton({ children, again, ms = 850, onDone, onHold, classNam
     if (!how.current) return;
     how.current = null;
     window.clearTimeout(t.current);
+    cancelAnimationFrame(last.current);
     window.clearInterval(tick.current);
     setHeld(false);
     calls.current.onHold?.(false);
@@ -40,15 +42,19 @@ export function HoldButton({ children, again, ms = 850, onDone, onHold, classNam
       sfx.tick(0.5 + n * 0.09);
     }, ms / 7);
     t.current = window.setTimeout(() => {
-      done.current = true;
-      stop(true);
-      haptic([18, 30, 60]);
-      calls.current.onDone();
+      // a busy phone may not have said yet that the finger has gone: one frame more, and it has
+      last.current = requestAnimationFrame(() => {
+        done.current = true;
+        stop(true);
+        haptic([18, 30, 60]);
+        calls.current.onDone();
+      });
     }, ms);
   };
   useEffect(
     () => () => {
       window.clearTimeout(t.current);
+      cancelAnimationFrame(last.current);
       window.clearInterval(tick.current);
     },
     [],

@@ -29,10 +29,10 @@ import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, saved
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
-import { CopyButton, IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { CopyButton, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
-import { useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 
 // Like checkout, remember only a digest and a random key across remounts.
 // No customer numbers or imported documents go into the retry record.
@@ -1740,10 +1740,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   return (
     <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
-        <a class="bar-back" href={offerId ? `${BASE}/my/t/${offerId}` : `${BASE}/my`}>
-          <IconBack />
-          {t("myTitle")}
-        </a>
+        <BackLink or={offerId ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
       </header>
       <section class="hero">
         {shop && <p class="shop-name">{shop.name}</p>}

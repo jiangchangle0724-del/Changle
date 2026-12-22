@@ -1,6 +1,6 @@
 """戏精大赏, the curtain call: three acts with roses, tomatoes and votes, then the awards ceremony on the big
-screen and the phones (in step, on the room's clock), the podium, the credits rolling, and the poster of the
-night to save. Against the local dev servers (site/README.md).
+screen and the phones (in step, on the room's clock), everyone in costume; the bows, the credits rolling, and
+the poster of the night to save. Against the local dev servers (site/README.md).
 
 usage: python3 scripts/drama_finale_check.py [base_url] [zh|en]
 Screenshots go to $SHOTS (default: /tmp/drama-finale).
@@ -40,20 +40,28 @@ def main():
 
         seen = set()
         fan = phones[1]
+        asked = shadow = mine = False
         end = time.time() + 150
         while time.time() < end and "done" not in seen:
             cls = tv.locator(".tvd-cer").get_attribute("class") or ""
             k = next((x[3:] for x in cls.split() if x.startswith("is-")), "")
             if k == "award":
-                k = "award-open" if tv.locator(".tvd-award.is-open").count() else "award"
+                k = "award-open" if tv.locator(".tvd .dm-gala.is-open").count() else "award"
             if k and k not in seen:
                 seen.add(k)
                 tv.wait_for_timeout(1300 if k != "credits" else 5000)
                 shot(tv, OUT, f"10-{k}")
                 if k in ("award", "award-open"):
                     shot(fan, OUT, f"11-{k}")
+            # while it's on: nobody is asked who's on next, a lone name is only a shadow, and whoever wins hears it's them
+            if k.startswith("award"):
+                asked = asked or any(g.evaluate("() => !!document.querySelector('.dm-cer.is-live') && !!document.querySelector('.dm-who')") for g in phones)
+                names = tv.evaluate("() => [...document.querySelectorAll('.tvd .dm-gala.is-secret:not(.is-open) .dm-plaque strong')].map((x) => x.textContent)")
+                shadow = shadow or any(x != "?" for x in names)
+                mine = mine or any(g.locator(".dm-gala-say.is-mine").count() for g in phones)
             tv.wait_for_timeout(200)
         ok({"intro", "award", "award-open", "podium", "credits", "done"} <= seen, f"the ceremony: {sorted(seen)}")
+        ok(not asked and not shadow and mine, f"nothing else asked meanwhile, no name under a shadow, and the winner's own phone says so ({asked}, {shadow}, {mine})")
         ok(until(lambda: tv.locator(".tvd-poster-img").count() == 1, 8000), "the poster on the big screen")
         shot(tv, OUT, "12-poster")
 
@@ -61,7 +69,7 @@ def main():
         # (whoever came last has one more forfeit, once the ceremony is over)
         fan.wait_for_timeout(1500)
         clear_stamps([fan])
-        ok(fan.locator(".dm-awards .dm-award").count() >= 1, "every award on the phone, once the ceremony is over")
+        ok(fan.locator(".dm-prizes li").count() >= 1, "every award on the phone, once the ceremony is over")
         shot(fan, OUT, "13-results")
         fan.get_by_role("button", name=POSTER).click()
         ok(until(lambda: fan.locator(".dm-poster-img").count() == 1, 10000), "the poster is drawn on the phone")
