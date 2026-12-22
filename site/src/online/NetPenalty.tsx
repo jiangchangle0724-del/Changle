@@ -1,9 +1,12 @@
 import { Check } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PenaltyStamp } from "../components/PenaltyStamp";
+import { Drinkers } from "../games/rogueDrinkers";
 import { haptic } from "../lib/sfx";
 import { usePenaltyText, useStore } from "../store";
+import { tableColors } from "./games/rogueColors";
 import { SeatFace } from "./People";
+import { playersOf } from "./players";
 import { useRoom } from "./RoomContext";
 
 /** The penalty, on every phone at the table. A file of its own: the stamp and its glass come with the first game. */
@@ -34,10 +37,22 @@ export default function NetPenaltyLayer() {
     return () => window.clearTimeout(id);
   }, [pen, mine, dismissPen]);
 
+  // 流氓十三张: the next player draws without waiting, and the new card takes other people's stamps off this phone
+  const deal = room?.game?.id === "rogue" ? room.game.left : null;
+  const others = useRef<string[]>([]);
+  others.current = pens.filter((p) => !p.who.includes(me)).map((p) => p.id);
+  useEffect(() => {
+    if (deal !== null) others.current.forEach((id) => dismissPen(id));
+  }, [deal, dismissPen]);
+
   if (!pen || !room || !call) return null;
   const everyone = pen.kind === "everyone";
   // nobody drinks when the table has its own penalty (or the game named one): they did it
   const doneMark = custom || pen.say ? ui("doneMark") : ui("drankMark");
+
+  // 流氓十三张 shows whoever it landed on, drinking, in place of the glass
+  const colors = room.playing === "rogue" && pen.kind !== "safe" ? tableColors(playersOf(room.seats)) : null;
+  const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={custom || pen.say ? "wow" : "drink"} /> : undefined;
 
   const names = everyone ? (
     <span className="stamp-name-list">
@@ -50,7 +65,7 @@ export default function NetPenaltyLayer() {
         const done = drankIds.includes(pid);
         return (
           <span key={pid} className={`stamp-name ${done ? "is-done" : ""}`}>
-            <SeatFace seat={room?.seats.find((x) => x.id === pid)} size={34} className="stamp-face" />
+            {!colors && <SeatFace seat={room?.seats.find((x) => x.id === pid)} size={34} className="stamp-face" />}
             {nameOf(pid)}
             {pid === me && <span className="stamp-you">{ui("you")}</span>}
             {done && <Check size={22} strokeWidth={3} aria-label={doneMark} />}
@@ -113,6 +128,7 @@ export default function NetPenaltyLayer() {
       actions={actions}
       volume={mine ? 1 : 0.7}
       emptied={mine && iDrank}
+      figure={figure}
     />
   );
 }
