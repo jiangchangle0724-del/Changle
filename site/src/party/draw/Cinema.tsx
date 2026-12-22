@@ -1,5 +1,4 @@
 import { forwardRef, useEffect, useState, type CSSProperties } from "react";
-import { awardText } from "./awards";
 import type { LapProps } from "./LapEnd";
 import type { Street as Plan } from "./neon/plan";
 
@@ -13,7 +12,7 @@ const CHANGE_MS = 3600;
  * on its lit panel (the panel itself, its bulbs and the wall are the street's, neon/streetGlsl.ts).
  * Everything is in `--u`: as big as the house is, on a phone or on the big screen.
  */
-export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "awards"> & { plan: Plan }>(function Cinema({ zh, top, awards, plan }, ref) {
+export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "awards" | "alone"> & { plan: Plan }>(function Cinema({ zh, top, awards, alone, plan }, ref) {
   const { w, top: roof, bottom, panel, rows } = plan.cinema;
   const pages = rows ? Math.ceil(awards.length / rows) : 0;
   const [page, setPage] = useState(0);
@@ -24,12 +23,14 @@ export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "
   }, [pages]);
   const now = pages ? awards.slice((page % pages) * rows, (page % pages) * rows + rows) : [];
   const wall = (rows ? panel.y - 8 : bottom) - roof - CORNICE;
-  const u = Math.max(0.5, Math.min(w / 372, wall / (top.length ? 186 : 90)));
+  const u = Math.max(0.5, Math.min(w / 372, wall / (alone ? 176 : top.length ? 186 : 90)));
   return (
     <div ref={ref} className="st-cinema" style={{ width: w, top: roof, height: bottom - roof, opacity: 0, "--u": `${u}px` } as CSSProperties}>
       <div className="st-winners" style={{ top: CORNICE, height: wall }}>
-        <h2 className={zh ? "zh-display" : "en-display"}>{zh ? "这一圈画完了" : "Everyone has drawn"}</h2>
-        {top.length > 0 ? (
+        <h2 className={zh ? "zh-display" : "en-display"}>{alone ? alone.title : zh ? "这一圈画完了" : "Everyone has drawn"}</h2>
+        {alone ? (
+          <img className="st-host" src={`/art/v1/mascot/${alone.pose}.webp`} alt="" width={360} height={360} />
+        ) : top.length > 0 ? (
           <ol>
             {[1, 0, 2].map((k) => {
               const p = top[k];
@@ -53,17 +54,14 @@ export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "
       </div>
       {rows > 0 && (
         <ul key={page} className="st-letters" style={{ left: panel.x - plan.cinema.x, top: panel.y - roof, width: panel.w, height: panel.h, "--rows": rows } as CSSProperties}>
-          {now.map(({ a, who }) => {
-            const { title, why } = awardText(a, zh);
-            return (
-              <li key={a.id}>
-                <b>{title}</b>
-                <span>
-                  <strong>{who}</strong> {why}
-                </span>
-              </li>
-            );
-          })}
+          {now.map((a) => (
+            <li key={a.key}>
+              <b>{a.title}</b>
+              <span>
+                <strong>{a.who}</strong> {a.why}
+              </span>
+            </li>
+          ))}
         </ul>
       )}
     </div>

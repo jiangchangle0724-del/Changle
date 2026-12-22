@@ -9,7 +9,7 @@ import { Sheet } from "../../ui/Sheet";
 import type { LapProps } from "./LapEnd";
 
 /** Which picture: the whole street, or one drawing (its place in `pieces` on the street). */
-export type Picture = { what: "street" | number; zh: boolean; lap: number; top: { name: string; pts: number }[]; pieces: LapProps["pieces"] };
+export type Picture = { what: "street" | number; zh: boolean; lap: number; alone?: LapProps["alone"]; top: { name: string; pts: number }[]; pieces: LapProps["pieces"] };
 
 type Made = { file: File; url: string; h: number };
 
@@ -46,7 +46,7 @@ export function PictureSheet({ picture, onClose }: { picture: Picture | null; on
         const whole = picture.what === "street";
         // (the sheet first: the picture takes the graphics card a moment)
         const [{ paintPoster, pictureOf }] = await Promise.all([import("./card"), new Promise((r) => setTimeout(r, 260))]);
-        const canvas = await paintPoster({ zh: picture.zh, whole, lap: picture.lap, top: picture.top, pieces: picture.pieces });
+        const canvas = await paintPoster({ zh: picture.zh, whole, lap: picture.lap, alone: picture.alone, top: picture.top, pieces: picture.pieces });
         const blob = await pictureOf(canvas);
         const url = await dataUrlOf(blob);
         if (gone) return;

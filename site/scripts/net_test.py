@@ -7,6 +7,7 @@ import os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 import king_moves as K
+import slow
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
@@ -24,6 +25,7 @@ def ok(cond, msg):
 def phone(browser, name, lang="zh"):
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
     pg = ctx.new_page()
+    slow.ease(pg)
     pg.add_init_script(
         "sessionStorage.setItem('lazysusan.entered','1');"
         "if(!localStorage.getItem('lazysusan.settings.v1')) localStorage.setItem('lazysusan.settings.v1', JSON.stringify({lang:'%s',sound:false,music:false,customPenalty:'',players:[]}));" % lang
@@ -271,7 +273,15 @@ def t_undercover(host, everyone):
     end_game(host, everyone)
 
 def ink(pg):
-    return pg.evaluate("""() => { const c = document.querySelector('.plate-canvas'); if (!c) return -1; const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for (let i=3;i<d.length;i+=4) if (d[i]>0) n++; return n; }""")
+    """How many lines are on this phone's wall (the light board says so while developing)."""
+    return pg.evaluate("() => (window.__neon ? window.__neon.lines.length : -1)")
+
+def say(pg, text):
+    """Type a guess. Past halfway the pieces to tap are up instead of the field: their last key brings it back."""
+    if pg.locator(".dg-guess input").count() == 0:
+        pg.locator(".dg-tile.is-key").last.click()
+    pg.locator(".dg-guess input").fill(text)
+    pg.locator(".dg-guess input").press("Enter")
 
 def t_draw(host, everyone):
     start_game(host, everyone, "draw")
@@ -279,13 +289,14 @@ def t_draw(host, everyone):
     drawer = by_pid(everyone, v["drawer"])
     guessers = [g for g in everyone if g is not drawer]
     shot(guessers[0], "draw-pick-wait")
-    drawer.get_by_role("button", name=re.compile("简单")).click()
-    time.sleep(0.8)
-    word = drawer.locator(".draw-word-main").inner_text().strip()
+    ok(all(g.locator(".draw-choice").count() == 0 for g in guessers), "[draw] only the drawer sees the three words")
+    drawer.locator(".draw-choice").first.click()
+    ok(until(lambda: view(host)["phase"] == "draw"), "[draw] one tap on a word starts the round")
+    word = drawer.locator(".dg-peek.is-word").inner_text().strip()
     ok(bool(word), f"[draw] drawer sees the word {word!r}")
-    ok(all(g.locator(".draw-word-main").count() == 0 for g in guessers), "[draw] guessers do not see the word")
+    ok(all(g.locator(".dg-peek.is-word").count() == 0 for g in guessers), "[draw] guessers do not see the word")
     ok(all(not (view(g) or {}).get("word") for g in guessers), "[draw] the word never reaches a guesser's phone")
-    box = drawer.locator(".plate-canvas").bounding_box()
+    box = drawer.locator(".dg-pad").bounding_box()
     cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     drawer.mouse.move(cx - 70, cy - 30)
     drawer.mouse.down()
@@ -293,28 +304,27 @@ def t_draw(host, everyone):
         drawer.mouse.move(cx - 70 + i * 9, cy - 30 + ((i % 4) - 2) * 12)
         drawer.wait_for_timeout(16)
     drawer.mouse.up()
-    time.sleep(0.8)
-    inks = [ink(g) for g in guessers]
-    ok(all(n > 200 for n in inks), f"[draw] the stroke shows up on every guesser's plate {inks}")
+    ok(until(lambda: all(ink(g) == 1 for g in guessers), 5000), f"[draw] the stroke shows up on every guesser's wall {[ink(g) for g in guessers]}")
     shot(drawer, "draw-drawer")
     shot(guessers[0], "draw-guesser")
-    guessers[0].get_by_placeholder("猜是什么").fill("完全不对")
-    guessers[0].get_by_role("button", name="猜").click()
-    ok(until(lambda: "完全不对" in drawer.locator(".guess-list").inner_text()), "[draw] wrong guesses show on the drawer's phone")
-    guessers[1].get_by_placeholder("猜是什么").fill(word)
-    guessers[1].get_by_role("button", name="猜").click()
-    ok(until(lambda: "猜中了" in drawer.locator(".guess-list").inner_text()), "[draw] a right guess is announced")
-    ok(word not in drawer.locator(".guess-list").inner_text(), "[draw] the right answer itself is not shown in the feed")
+    say(guessers[0], "完全不对")
+    ok(until(lambda: "完全不对" in drawer.locator(".dg").inner_text()), "[draw] wrong guesses show on the drawer's phone")
+    ok(until(lambda: "完全不对" in guessers[1].locator(".dg-people").inner_text(), 3000), "[draw] and over the guesser's head on everyone else's")
+    say(guessers[1], word)
+    ok(until(lambda: view(host)["solved"] == [me(guessers[1])]), "[draw] a right guess counts")
+    ok(all(word not in g.locator(".dg").inner_text() for g in guessers[2:]), "[draw] what it was isn't shown to those still guessing")
     shot(guessers[2], "draw-after-correct")
-    drawer.get_by_role("button", name=re.compile("结束这轮")).click()
+    # the time is a button on the drawer's phone: tapped twice, the round is over
+    drawer.locator(".dg-clock").click()
+    drawer.locator(".dg-clock").click()
     ok(until(lambda: view(host)["phase"] == "result"), "[draw] round over")
-    time.sleep(0.6)
+    ok(until(lambda: all(word in g.locator(".dg-answer").inner_text() for g in everyone), 9000), "[draw] now the word, on every phone")
     shot(guessers[0], "draw-result")
-    sc = view(host)["scores"]
-    ok(sc.get(me(guessers[1]), 0) == 2 and sc.get(me(drawer), 0) == 1, f"[draw] scores: first guesser 2, drawer 1 {sc}")
-    drawer.get_by_role("button", name="下一位画").click()
+    v = view(host)
+    ok(v["scores"].get(me(guessers[1]), 0) == 2 * v["d"] and v["scores"].get(me(drawer), 0) == v["d"], f"[draw] scores: the first to guess twice the word's points, the drawer once {v['scores']}")
+    host.locator(".dg-rack .btn-primary").click()
     ok(until(lambda: view(host)["phase"] == "pick" and view(host)["drawer"] != me(drawer)), "[draw] next drawer")
-    ok(until(lambda: all(ink(g) == 0 for g in everyone)), "[draw] plates wiped for the next round")
+    ok(until(lambda: all(ink(g) == 0 for g in everyone)), "[draw] walls wiped for the next round")
     end_game(host, everyone)
 
 def t_king(host, everyone):

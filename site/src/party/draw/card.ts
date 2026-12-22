@@ -8,8 +8,9 @@ import { fitted, signsOf } from "./signs";
 import type { Ink } from "./Replay";
 import { glows } from "./Wall";
 
-/** Where the code on every picture leads: the game, and the count of who came from a poster. */
+/** Where the code on every picture leads (and the count of who came from a poster): the game, or, from a game for one, straight into the same. */
 const LINK = "https://changle.ca/g/draw-and-guess?from=poster";
+const ALONE = "https://changle.ca/g/draw-and-guess/play?c=solo&from=poster";
 const PINK = "#ff5fa2";
 const W = 1080;
 
@@ -21,6 +22,8 @@ export type PosterOf = {
   /** the best three, for the whole street's picture */
   top: { name: string; pts: number }[];
   pieces: { ink: readonly Ink[] | null; word: T; by: string; got: string[] }[];
+  /** played alone: how many 团子 got */
+  alone?: { score: number; of: number; today: boolean };
   at?: Date;
 };
 
@@ -54,8 +57,8 @@ function shining(ctx: Ctx, text: string, x: number, y: number, color: string, bl
 }
 
 /** The code to scan, on a white plate. */
-function code(ctx: Ctx, x: number, y: number, size: number) {
-  const q = QRCode.create(LINK, { errorCorrectionLevel: "M" });
+function code(ctx: Ctx, x: number, y: number, size: number, link: string) {
+  const q = QRCode.create(link, { errorCorrectionLevel: "M" });
   const n = q.modules.size;
   ctx.fillStyle = "#fff";
   ctx.beginPath();
@@ -128,7 +131,7 @@ export async function paintPoster(p: PosterOf): Promise<HTMLCanvasElement> {
   const css = getComputedStyle(document.documentElement);
   const display = css.getPropertyValue("--font-display").trim() || "sans-serif";
   const text = css.getPropertyValue("--font-text").trim() || "sans-serif";
-  const all = p.pieces.map((q) => q.word.zh + q.word.en + q.by).join("") + p.top.map((t) => t.name).join("") + "你画我猜Draw & Guess第圈幅画冠军扫码来玩0123456789";
+  const all = p.pieces.map((q) => q.word.zh + q.word.en + q.by).join("") + p.top.map((t) => t.name).join("") + "你画我猜Draw & Guess第圈幅画冠军扫码来玩画给团子猜认出今天的六个词Draw for Dumpling0123456789";
   // (the letters first, or the first picture comes out in the fallback)
   await Promise.all([document.fonts?.load(`800 76px ${display}`, all), document.fonts?.load(`700 40px ${text}`, all)]).catch(() => {});
 
@@ -146,13 +149,15 @@ export async function paintPoster(p: PosterOf): Promise<HTMLCanvasElement> {
   // the name of the game over the roofs
   if (p.whole) {
     ctx.font = `800 92px ${display}`;
-    shining(ctx, p.zh ? "你画我猜" : fit(ctx, "Draw & Guess", 800, display, W - 160, 92, 60), W / 2, 122, PINK, 46);
+    const name = p.alone ? (p.zh ? `团子认出 ${p.alone.score} / ${p.alone.of}` : `Dumpling got ${p.alone.score} of ${p.alone.of}`) : p.zh ? "你画我猜" : "Draw & Guess";
+    shining(ctx, fit(ctx, name, 800, display, W - 160, 92, 60), W / 2, 122, PINK, 46);
     ctx.fillStyle = "#e9e6fb";
     const when = p.zh ? `${day.getMonth() + 1} 月 ${day.getDate()} 日` : day.toLocaleDateString("en-CA", { month: "short", day: "numeric" });
     const best = p.top[0];
     const line = [
+      ...(p.alone ? [p.zh ? "画给团子猜" : "Draw for Dumpling"] : []),
       when,
-      p.zh ? `${p.pieces.length} 幅画` : `${p.pieces.length} drawings`,
+      ...(p.alone ? (p.alone.today ? [p.zh ? "今天的六个词" : "today's six"] : []) : [p.zh ? `${p.pieces.length} 幅画` : `${p.pieces.length} drawings`]),
       ...(best ? [p.zh ? `冠军 ${best.name} ${best.pts} 分` : `${best.name} won with ${best.pts}`] : []),
     ].join("  ·  ");
     const said = fit(ctx, line, 700, text, W - 120, 36, 24);
@@ -188,10 +193,11 @@ export async function paintPoster(p: PosterOf): Promise<HTMLCanvasElement> {
   g.addColorStop(1, "rgba(9, 7, 22, 0.78)");
   ctx.fillStyle = g;
   ctx.fillRect(0, H - 235, W, 235);
-  code(ctx, W - 44 - 158, H - 40 - 158, 158);
+  code(ctx, W - 44 - 158, H - 40 - 158, 158, p.alone ? ALONE : LINK);
   ctx.textAlign = "left";
   ctx.fillStyle = "#f5f4fd";
-  ctx.fillText(fit(ctx, p.zh ? "扫一下，你也来画" : "Scan it. Your turn to draw", 800, text, W - 320, 46, 30), 52, H - 104);
+  const call = p.alone ? (p.zh ? (p.alone.today ? "同样六个词，你来画" : "扫一下，看团子认得几个") : p.alone.today ? "Same six words. Your turn" : "How many will it get from you?") : p.zh ? "扫一下，你也来画" : "Scan it. Your turn to draw";
+  ctx.fillText(fit(ctx, call, 800, text, W - 320, 46, 30), 52, H - 104);
   ctx.fillStyle = "#b6b4d0";
   ctx.fillText(fit(ctx, p.zh ? "一部手机就能玩，不用下载  ·  changle.ca" : "One phone is enough, nothing to install  ·  changle.ca", 700, text, W - 320, 30, 20), 52, H - 56);
   return canvas;

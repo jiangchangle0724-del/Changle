@@ -1,5 +1,5 @@
 import { ArrowRight, Eye, RefreshCw, SkipForward, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { Deck } from "../lib/random";
 import { DRAW_WORDS, type Difficulty, type DrawWord } from "../data/drawGuess";
@@ -13,7 +13,7 @@ import { DrawingPlate, type DrawingPlateHandle, type Tool } from "../components/
 import { BRUSHES, PLATE_LABELS } from "../components/plateLabels";
 import { INK_COLORS } from "../shared/protocol";
 import { NameFace } from "../party/common";
-import { soloAwards, type SoloRound } from "../party/draw/awards";
+import { awardLines, soloAwards, type SoloRound } from "../party/draw/awards";
 import { LapEnd, type Piece } from "../party/draw/LapEnd";
 import { digit } from "../party/draw/neon/digits";
 import { CALM, type Neon } from "../party/draw/neon/neon";
@@ -27,6 +27,7 @@ import { useFuse } from "../party/draw/useFuse";
 import { useLights } from "../party/draw/useLights";
 import { Wall } from "../party/draw/Wall";
 import { WordCards } from "../party/draw/WordCards";
+import { go } from "../router";
 import { UI } from "../i18n";
 import "../styles/draw.css";
 import "../styles/draw-wall.css";
@@ -63,7 +64,11 @@ type Kept = {
   lapNo?: number;
 };
 
-export function DrawGuess({ onBack }: { onBack: () => void }) {
+const Solo = lazy(() => import("../party/draw/Solo").then((m) => ({ default: m.Solo })));
+
+/** `alone`: 画给团子猜, for one (party/draw/Solo.tsx). */
+export function DrawGuess({ onBack, alone }: { onBack: () => void; alone?: boolean }) {
+  if (alone) return <Solo onBack={onBack} onMore={() => go({ kind: "home", tab: "party", game: "draw" })} />;
   return (
     <Resume<Kept> game="draw" version={2}>
       {(saved) => <DrawGame onBack={onBack} saved={saved} />}
@@ -359,10 +364,14 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
           zh={zh}
           lap={lapNo}
           top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <NameFace name={p.name} size={52} /> }))}
-          awards={soloAwards(
-            log,
-            players.map((p) => p.id),
-          ).map((a) => ({ a, who: players.find((p) => p.id === a.pid)?.name ?? "" }))}
+          awards={awardLines(
+            soloAwards(
+              log,
+              players.map((p) => p.id),
+            ),
+            zh,
+            (pid) => players.find((p) => p.id === pid)?.name ?? "",
+          )}
           pieces={log.map(
             (r, i): Piece => ({
               key: `${i}`,

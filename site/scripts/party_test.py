@@ -7,6 +7,8 @@ Screenshots go to $SHOTS (default: scratchpad/party).
 import base64, json, math, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
+import slow
+
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
 OUT = os.environ.get("SHOTS", "/tmp/claude-0/-home-claude/9e141460-a70a-5df4-ae5a-70d27259d966/scratchpad/party")
@@ -28,6 +30,7 @@ def ok(cond, msg):
 def phone(browser, name, lang="zh", players=None, w=390, h=844, sound=False):
     ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, has_touch=True, is_mobile=True)
     pg = ctx.new_page()
+    slow.ease(pg)
     settings = {"lang": lang, "sound": sound, "music": sound, "customPenalty": "", "players": players or []}
     pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     errs = []

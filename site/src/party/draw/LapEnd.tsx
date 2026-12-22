@@ -4,8 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { T } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
-import type { DrawAward } from "../../shared/protocol";
-import { awardText } from "./awards";
+import type { Line } from "./awards";
 import { PictureSheet, type Picture } from "./PictureSheet";
 import { Replay, type Ink } from "./Replay";
 import { StreetEnd } from "./Street";
@@ -13,7 +12,9 @@ import { glows } from "./Wall";
 
 export type Placing = { id: string; name: string; pts: number; face?: ReactNode };
 export type Piece = { key: string; ink: readonly Ink[] | null; word: T; by: string; got: string[] };
-export type LapProps = { zh: boolean; lap: number; top: Placing[]; awards: { a: DrawAward; who: string }[]; pieces: Piece[]; actions: ReactNode };
+/** Played alone (画给团子猜): what 团子 makes of it, in place of the winners, and what the pictures say. */
+export type Alone = { title: string; pose: string; score: number; of: number; today: boolean };
+export type LapProps = { zh: boolean; lap: number; top: Placing[]; awards: Line[]; pieces: Piece[]; actions: ReactNode; alone?: Alone };
 
 /**
  * The end of a lap (everyone has drawn once): the drawings as neon signs along a street in the rain,
@@ -22,9 +23,11 @@ export type LapProps = { zh: boolean; lap: number; top: Placing[]; awards: { a: 
 export function LapEnd(p: LapProps) {
   const [flat, setFlat] = useState(() => !glows());
   const burst = useRef<HTMLCanvasElement>(null);
+  // (alone with 团子, a good half of them have to be right)
+  const well = !p.alone || p.alone.score * 2 >= p.alone.of;
   const cheer = useCallback(() => {
-    if (!reduced()) confetti(burst.current, { x: 0.5, y: 0.24, count: 170, spread: 120, power: 17 });
-  }, []);
+    if (!reduced() && well) confetti(burst.current, { x: 0.5, y: 0.24, count: 170, spread: 120, power: 17 });
+  }, [well]);
   useEffect(() => {
     if (!flat) return;
     const t = window.setTimeout(cheer, 250);
@@ -98,31 +101,28 @@ function PieceCard({ p, zh, onKeep }: { p: Piece; zh: boolean; onKeep: () => voi
 }
 
 /** The same without the street: the podium, the lap's awards, and its drawings to watch again or keep. */
-function Page({ zh, lap, top, awards, pieces, actions }: LapProps) {
+function Page({ zh, lap, top, awards, pieces, actions, alone }: LapProps) {
   const [picture, setPicture] = useState<Picture | null>(null);
-  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
+  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, alone, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
   return (
     <div className="lap-end stack">
       <header className="lap-head">
-        <h2 className={zh ? "zh-display" : "en-display"}>{zh ? "这一圈画完了！" : "Everyone has drawn!"}</h2>
-        <p className="hint">{zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</p>
+        <h2 className={zh ? "zh-display" : "en-display"}>{alone ? alone.title : zh ? "这一圈画完了！" : "Everyone has drawn!"}</h2>
+        <p className="hint">{alone ? (zh ? "画给团子猜" : "Draw for Dumpling") : zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</p>
       </header>
       {top.length > 0 && <Podium top={top.slice(0, 3)} zh={zh} />}
       {awards.length > 0 && (
         <ul className="lap-awards">
-          {awards.map(({ a, who }) => {
-            const { title, why } = awardText(a, zh);
-            return (
-              <li key={a.id} className="lap-award">
-                <span className="lap-award-text">
-                  <span className="lap-award-title">{title}</span>
-                  <span className="hint">
-                    {who} · {why}
-                  </span>
+          {awards.map((a) => (
+            <li key={a.key} className="lap-award">
+              <span className="lap-award-text">
+                <span className="lap-award-title">{a.title}</span>
+                <span className="hint">
+                  {a.who} · {a.why}
                 </span>
-              </li>
-            );
-          })}
+              </span>
+            </li>
+          ))}
         </ul>
       )}
       {pieces.length > 0 && (

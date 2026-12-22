@@ -30,7 +30,7 @@ type Own = { is: "dark" | "strike" | "on" | "run"; t0: number; done?: boolean };
  * are; from there it is a finger's to walk along. A sign that is tapped plays its tune again. Below:
  * what is being looked at, the picture to keep, and what comes next (`actions`).
  */
-export function StreetEnd({ zh, lap, top, awards, pieces, actions, onArrive, onFlat }: LapProps & { onArrive: () => void; onFlat: () => void }) {
+export function StreetEnd({ zh, lap, top, awards, pieces, actions, alone, onArrive, onFlat }: LapProps & { onArrive: () => void; onFlat: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const walk = useRef<HTMLDivElement>(null);
@@ -319,7 +319,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, onArrive, onF
   const seen = at > 0 ? pieces[at - 1] : null;
   const names = (list: string[]) => list.join(zh ? "、" : ", ");
   const by = (p: LapProps["pieces"][number]) => (zh ? `${p.by} 画` : `by ${p.by}`);
-  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
+  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, alone, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
 
   return (
     <div ref={root} className="dg st" data-at={at}>
@@ -336,7 +336,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, onArrive, onF
         {plan?.stops.map((x, i) => <i key={i} className="st-stop" style={{ left: x }} />)}
       </div>
 
-      {plan && <Cinema ref={cinema} zh={zh} top={top} awards={awards} plan={plan} />}
+      {plan && <Cinema ref={cinema} zh={zh} top={top} awards={awards} alone={alone} plan={plan} />}
 
       <div ref={foot} className="st-foot">
         <div className="st-about" key={at} aria-live="polite">
@@ -359,7 +359,7 @@ export function StreetEnd({ zh, lap, top, awards, pieces, actions, onArrive, onF
             </>
           ) : (
             <p>
-              <b>{zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</b>
+              <b>{alone ? (alone.today ? (zh ? "今天的六个词" : "Today's six") : zh ? "画给团子猜" : "Draw for Dumpling") : zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</b>
               <span>{zh ? "往左划，看每一幅" : "Swipe to see them"}</span>
             </p>
           )}

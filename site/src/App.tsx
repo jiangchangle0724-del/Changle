@@ -220,7 +220,7 @@ function Shell() {
         screen = <StraightFace onBack={back} />;
         break;
       case "draw":
-        screen = <DrawGuess onBack={back} />;
+        screen = <DrawGuess onBack={back} alone={route.c === "solo"} />;
         break;
       case "king":
         screen = <KingsGame onBack={back} />;

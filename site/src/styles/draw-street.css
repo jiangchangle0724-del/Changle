@@ -189,13 +189,13 @@
 .st-letters b {
   flex: none;
   font-family: var(--font-display);
-  font-size: calc(var(--u) * 17);
+  font-size: max(12px, calc(var(--u) * 17));
   font-weight: 900;
 }
 .st-letters span {
   min-width: 0;
   overflow: hidden;
-  font-size: calc(var(--u) * 13.5);
+  font-size: max(11px, calc(var(--u) * 13.5));
   font-weight: 700;
   text-overflow: ellipsis;
 }
@@ -203,10 +203,10 @@
   font-weight: 900;
 }
 :lang(en) .st-letters b {
-  font-size: calc(var(--u) * 13.5);
+  font-size: max(11.5px, calc(var(--u) * 13.5));
 }
 :lang(en) .st-letters span {
-  font-size: calc(var(--u) * 12);
+  font-size: max(11px, calc(var(--u) * 12));
 }
 
 /* ---------- the strip under it, over the wet road ---------- */
@@ -327,6 +327,11 @@
 }
 .st-actions:has(.st-done) > .st-keep span {
   display: none;
+}
+.st-actions > .st-done {
+  flex: 0 1 auto;
+  padding-inline: var(--space-4);
+  white-space: nowrap;
 }
 
 /* a phone on its side: one line under the street */

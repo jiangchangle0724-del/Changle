@@ -18,6 +18,12 @@ export function awardText(a: DrawAward, zh: boolean): { title: string; why: stri
   }
 }
 
+/** A line on the cinema's panel: what it is for, whose it is, and why. */
+export type Line = { key: string; title: string; who: string; why: string };
+
+/** The awards as those lines, in the reader's language. */
+export const awardLines = (awards: readonly DrawAward[], zh: boolean, nameOf: (pid: string) => string): Line[] => awards.map((a) => ({ key: a.id, who: nameOf(a.pid), ...awardText(a, zh) }));
+
 /** A round on one phone, for the lap's end: who drew what, who got it (nobody: null) and how fast. */
 export type SoloRound = { word: T; drawer: string; got: string | null; ms: number | null };
 

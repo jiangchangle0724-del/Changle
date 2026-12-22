@@ -1,7 +1,7 @@
 import { Check, Crosshair, Eye, Lightbulb, Paintbrush, Pencil, Shapes, Star, Zap } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { awardText } from "../../party/draw/awards";
+import { awardLines, awardText } from "../../party/draw/awards";
 import type { Piece } from "../../party/draw/LapEnd";
 import { CALM, type Neon } from "../../party/draw/neon/neon";
 import { lit, mainColor } from "../../party/draw/neon/show";
@@ -156,7 +156,7 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
             inside={room}
             sound={sound}
             top={top.map((r) => ({ id: r.seat.id, name: r.seat.name, pts: r.score, face: <SeatFace seat={r.seat} size={48} /> }))}
-            awards={(v.awards ?? []).map((a) => ({ a, who: by(a.pid) }))}
+            awards={awardLines(v.awards ?? [], zh, by)}
             pieces={pieces}
             onArrive={() => burst({ x: 0.5, y: 0.2, count: 260, spread: 130, power: 24 })}
             onFlat={() => setFlat(true)}

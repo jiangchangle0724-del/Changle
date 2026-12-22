@@ -8,6 +8,7 @@ import { UI } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { haptic, sfx } from "../../lib/sfx";
+import { awardLines } from "../../party/draw/awards";
 import { LapEnd, type Piece } from "../../party/draw/LapEnd";
 import type { Neon } from "../../party/draw/neon/neon";
 import { lit, mainColor } from "../../party/draw/neon/show";
@@ -350,7 +351,7 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
           zh={zh}
           lap={v.lap ?? 1}
           top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <SeatFace seat={room?.seats.find((x) => x.id === p.id)} size={52} /> }))}
-          awards={(v.awards ?? []).map((a) => ({ a, who: nameOf(a.pid) }))}
+          awards={awardLines(v.awards ?? [], zh, (pid) => names.current.get(pid) ?? nameOf(pid))}
           pieces={(v.rounds ?? []).map(
             (r): Piece => ({ key: `${r.round}`, ink: gallery.get(r.round), word: r.word, by: names.current.get(r.drawer) ?? nameOf(r.drawer), got: r.solved.map((pid) => names.current.get(pid) ?? nameOf(pid)) }),
           )}
