@@ -4,7 +4,8 @@
 // each. And the list of it: what comes next, or the day that was pressed. It describes and never advises; what is spent
 // straight from the account is not in the dotted part, and it says so.
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
-import { isLeft, leftData, leftToSpend, monthPlan, type Plan, type PlanDay } from "../../../src/app/left";
+import { monthPlan, type Plan, type PlanDay } from "../../../src/app/calendar";
+import { isLeft, leftData, leftToSpend } from "../../../src/app/left";
 import { addDays, addMonths, monthOf, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";

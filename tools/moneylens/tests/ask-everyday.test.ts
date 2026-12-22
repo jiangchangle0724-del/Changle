@@ -108,11 +108,11 @@ test("what a person has, owes and may still spend is what the home says, never a
   assert.deepEqual(left.lefts, home.lefts);
   assert.deepEqual(cost.cost, { amount: 20050, currency: "CAD" });
   assert.deepEqual(plain.cost, { amount: 20000, currency: "CAD" });
-  const budgets = told("预算还剩多少"), one = told("买菜预算还剩多少"), none = told("外食预算还剩多少");
+  const budgets = told("预算还剩多少"), one = told("买菜预算还剩多少"), none = told("水电预算还剩多少");
   assert.ok(budgets.about === "budget" && one.about === "budget" && none.about === "budget");
   assert.deepEqual(budgets.budgets, home.budgets);
   assert.deepEqual(one.budgets.map((b) => b.category), ["groceries"]);
-  assert.deepEqual([none.budgets, none.missing], [[], ["dining"]]);
+  assert.deepEqual([none.budgets, none.missing], [[], ["utilities"]]);
 });
 
 test("what is due and when: the next month, the next so many days, one bill by its name", async () => {
@@ -160,7 +160,8 @@ test("what is left out is left out, and two kinds are taken together", async () 
   assert.equal(value("不算房租和水电，上个月花了多少"), all - rent - power);
   for (const q of ["上个月外食和买菜花了多少", "上个月吃的花了多少", "How much did I spend on dining and groceries last month?", "how much on food last month"]) assert.equal(value(q), food + out, q);
   assert.equal(value("上个月 Costco 和星巴克花了多少"), 2 * 10000 + 2 * 600);
-  assert.equal(value("上个月咖啡花了多少"), 2 * 600);
+  // (Starbucks, and the four cups of the demo's own coffee shop)
+  assert.equal(value("上个月咖啡花了多少"), 2 * 600 + 585 + 640 + 585 + 725);
   assert.equal(value("星巴克去了几次"), 11);
   assert.equal(value("今年 Costco 花了多少"), 11 * 10000);
 });

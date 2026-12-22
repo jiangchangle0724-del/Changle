@@ -3262,12 +3262,12 @@ try {
       touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     const bars = (await months.boundingBox())!, y = bars.y + 48;
     const over = (i: number): number => bars.x + bars.width * (i + 0.5) / 6;
-    assert.equal(await chosen.getAttribute("aria-label"), "2026 年 11 月，花了 $2,221.83");
+    assert.equal(await chosen.getAttribute("aria-label"), "2026 年 11 月，花了 $3,225.93");
     // across: the month under the finger as it goes, and the one it was let go on stays; the card and what is under it follow
     await finger("touchStart", over(5), y);
     await finger("touchMove", over(4), y + 4);
     await home.locator(".dashboard-month.is-running").waitFor();
-    assert.equal(await chosen.getAttribute("aria-label"), "2026 年 10 月，花了 $2,060.87");
+    assert.equal(await chosen.getAttribute("aria-label"), "2026 年 10 月，花了 $2,936.78");
     await finger("touchMove", over(2), y + 4);
     await finger("touchEnd");
     await home.locator(".dashboard-month:not(.is-running)").waitFor();
@@ -3282,7 +3282,7 @@ try {
     assert.match(await chosen.getAttribute("aria-label") ?? "", /^2026 年 8 月/);
     await home.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await home.locator(".months-row button").last().tap();
-    assert.equal(await amount.innerText(), "$2,221.83");
+    assert.equal(await amount.innerText(), "$3,225.93");
     // the month's line on the overview: by the day under the finger, then back to all of it
     await home.locator(".month-more").tap();
     const line = home.locator(".overview-hero .month-line"), figure = home.locator(".overview-hero-amount");
@@ -3293,12 +3293,12 @@ try {
     await finger("touchStart", box.x + 22, box.y + 36);
     await finger("touchMove", box.x + 14 + (box.width - 28) / 3, box.y + 36);
     await home.locator('.month-line[aria-valuenow="10"].is-running').waitFor();
-    assert.equal(await figure.innerText(), "$2,143.88");
-    assert.equal(await home.locator(".overview-hero .month-line-key-then").innerText(), "10 月 $2,012.54");
-    assert.equal(await home.locator(".overview-hero .month-story").innerText(), "比上个月这时多花 $131.34");
+    assert.equal(await figure.innerText(), "$2,371.09");
+    assert.equal(await home.locator(".overview-hero .month-line-key-then").innerText(), "10 月 $2,179.99");
+    assert.equal(await home.locator(".overview-hero .month-story").innerText(), "比上个月这时多花 $191.10");
     await finger("touchEnd");
     await home.locator('.month-line[aria-valuenow="28"]').waitFor();
-    assert.equal(await figure.innerText(), "$2,221.83");
+    assert.equal(await figure.innerText(), "$3,225.93");
     await home.goBack();
     await months.waitFor();
     await until(home, '!document.documentElement.className.includes("moving-")', "the home at rest");
@@ -3392,12 +3392,12 @@ try {
     // C23: the demo uses the same dashboard. Transfers are excluded; the split, refund and duplicate
     // shopping line all contribute their actual net amounts. The numbers below come from fillDemo's fixtures.
     const dashboardDemo = async (english = false): Promise<void> => {
-      assert.equal(await demo.locator(".dashboard-amount").innerText(), "$2,221.83");
-      assert.deepEqual(await demo.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$4,902.35", "+$2,680.52"]);
-      assert.equal(await demo.locator(".month-story").innerText(), english ? "$160.96 more than this time last month, mostly subscriptions (+$72.00)." : "比上个月这时多花 $160.96，主要是订阅多了 $72.00。");
+      assert.equal(await demo.locator(".dashboard-amount").innerText(), "$3,225.93");
+      assert.deepEqual(await demo.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$4,902.35", "+$1,676.42"]);
+      assert.equal(await demo.locator(".month-story").innerText(), english ? "$289.15 more than this time last month." : "比上个月这时多花 $289.15。");
       // (six months of bars, each a button that says its month and what it came to)
       assert.equal(await demo.locator(".months-row button").count(), 6);
-      assert.equal(await demo.locator('.months-row button[aria-pressed="true"]').getAttribute("aria-label"), english ? "Nov 2026, $2,221.83 spent" : "2026 年 11 月，花了 $2,221.83");
+      assert.equal(await demo.locator('.months-row button[aria-pressed="true"]').getAttribute("aria-label"), english ? "Nov 2026, $3,225.93 spent" : "2026 年 11 月，花了 $3,225.93");
       const noticed = demo.locator(".dashboard-insights");
       await noticed.getByRole("heading", { name: english ? "MoneyLens noticed" : "心里有数发现了", exact: true }).waitFor();
       const found = noticed.locator(".insight");
@@ -3413,7 +3413,7 @@ try {
       const n = await found.count();
       assert.ok(n > 3);
       assert.equal(allText, english ? `All ${n}` : `全部 ${n} 条`);
-      await noticed.getByText(english ? "This month, money in exceeded spending by $2,680.52." : "这个月进的比花的多 $2,680.52。", { exact: true }).waitFor();
+      await noticed.getByText(english ? "This month, money in exceeded spending by $1,676.42." : "这个月进的比花的多 $1,676.42。", { exact: true }).waitFor();
       await screen(demo, english ? "demo-insights-en" : "demo-insights-zh");
       if (english) {
         // Stop every price change from the line that one leaves behind, then bring them all back from the bottom of the list.
@@ -3439,23 +3439,23 @@ try {
       // (the home shows the five that took the most, and the rest as one that opens the overview, where every one is)
       const went = demo.locator(".dashboard-spend .spend-row");
       assert.equal(await went.count(), 6);
-      assert.match(await went.filter({ hasText: english ? "Housing" : "住房" }).innerText(), /\$1,750\.00 · 79%/);
-      assert.match(await went.filter({ hasText: english ? "Groceries" : "买菜" }).innerText(), /\$182\.60 · 8%/);
-      assert.match(await went.filter({ hasText: english ? "Subscriptions" : "订阅" }).innerText(), /\$91\.98 · 4%/);
-      assert.match(await went.last().innerText(), english ? /3 more categories\s+\$68\.25/ : /其他 3 类\s+\$68\.25/);
-      // C24, C28: the demo's three budgets from its own usual months: rent's at 80% (over all month), groceries' at 100%
-      // (over by the 28th), utilities' at 120% (within); and its one goal, on its savings account: $14,113.05 of
+      assert.match(await went.filter({ hasText: english ? "Housing" : "住房" }).innerText(), /\$1,750\.00 · 54%/);
+      assert.match(await went.filter({ hasText: english ? "Groceries" : "买菜" }).innerText(), /\$528\.00 · 16%/);
+      assert.match(await went.filter({ hasText: english ? "Eating out" : "外食" }).innerText(), /\$286\.10 · 9%/);
+      assert.match(await went.last().innerText(), english ? /6 more categories\s+\$373\.63/ : /其他 6 类\s+\$373\.63/);
+      // C24, C28: the demo's three budgets from its own usual months: eating out's at 150% (over by the 28th),
+      // groceries' at 120% and shopping's at 100% (within); and its one goal, on its savings account: $14,113.05 of
       // $20,000.00 as of its statement ending November 28. A ring each, with the figures said.
       const rings = demo.locator(".dashboard-plans .plan");
       const planWords = await rings.evaluateAll((all) => all.map((plan) => [...plan.querySelectorAll("span")].map((s) => s.textContent)));
       assert.deepEqual(planWords, english ? [
-        ["Housing", "$350.00 over", "$1,750.00 of $1,400.00"], ["Groceries", "$33.60 over", "$182.60 of $149.00"], ["Utilities", "$3.00 left", "$73.00 of $76.00"],
+        ["Eating out", "$39.10 over", "$286.10 of $247.00"], ["Groceries", "$14.00 left", "$528.00 of $542.00"], ["Shopping", "$16.80 left", "$150.20 of $167.00"],
         ["Emergency fund", "70%", "$14,113.05 saved of $20,000.00"],
       ] : [
-        ["住房", "超 $350.00", "花了 $1,750.00，预算 $1,400.00"], ["买菜", "超 $33.60", "花了 $182.60，预算 $149.00"], ["水电网", "剩 $3.00", "花了 $73.00，预算 $76.00"],
+        ["外食", "超 $39.10", "花了 $286.10，预算 $247.00"], ["买菜", "剩 $14.00", "花了 $528.00，预算 $542.00"], ["购物", "剩 $16.80", "花了 $150.20，预算 $167.00"],
         ["应急备用金", "70%", "存了 $14,113.05，目标 $20,000.00"],
       ]);
-      assert.deepEqual(await rings.evaluateAll((all) => all.map((plan) => plan.className)), ["plan budget-over", "plan budget-over", "plan budget-within", "plan goal-plan"]);
+      assert.deepEqual(await rings.evaluateAll((all) => all.map((plan) => plan.className)), ["plan budget-over", "plan budget-within", "plan budget-within", "plan goal-plan"]);
       for (const ring of await rings.all()) assert.ok((await ring.boundingBox())!.height >= 48);
     };
     await dashboardDemo();
@@ -3467,23 +3467,23 @@ try {
     await title(demo, "看板").waitFor();
     const running = demo.locator(".overview-hero .month-line"), hero = demo.locator(".overview-hero");
     assert.equal(await running.getAttribute("role"), "slider");
-    assert.equal(await running.getAttribute("aria-valuetext"), "11 月 28 日：这个月累计 $2,221.83，上个月同一天 $2,060.87");
-    assert.equal(await hero.locator(".month-story").innerText(), "比上个月这时多花 $160.96，主要是订阅多了 $72.00。", "the overview says what the home says");
+    assert.equal(await running.getAttribute("aria-valuetext"), "11 月 28 日：这个月累计 $3,225.93，上个月同一天 $2,936.78");
+    assert.equal(await hero.locator(".month-story").innerText(), "比上个月这时多花 $289.15。", "the overview says what the home says");
     await running.focus();
     await demo.keyboard.press("Home");
     assert.equal(await running.getAttribute("aria-valuenow"), "1");
     assert.equal(await hero.locator(".month-name").innerText(), "到 11 月 1 日");
-    assert.equal(await hero.locator(".overview-hero-amount").innerText(), "$1,964.98");
-    assert.equal(await hero.locator(".month-story").innerText(), "比上个月这时多花 $127.00");
+    assert.equal(await hero.locator(".overview-hero-amount").innerText(), "$1,872.00");
+    assert.equal(await hero.locator(".month-story").innerText(), "比上个月这时多花 $122.00");
     await demo.keyboard.press("ArrowRight");
     assert.equal(await running.getAttribute("aria-valuenow"), "2");
     await demo.keyboard.press("Escape");
-    assert.equal(await hero.locator(".overview-hero-amount").innerText(), "$2,221.83");
+    assert.equal(await hero.locator(".overview-hero-amount").innerText(), "$3,225.93");
     assert.equal(await hero.locator(".month-name").innerText(), "11 月花了");
     await running.blur();
     await demo.getByText("查看每日金额", { exact: true }).click();
     const daily = demo.locator(".chart-details tbody tr").filter({ has: demo.getByRole("rowheader", { name: "28", exact: true }) });
-    assert.deepEqual(await daily.locator("td").allInnerTexts(), ["$2,221.83", "$2,060.87"]);
+    assert.deepEqual(await daily.locator("td").allInnerTexts(), ["$3,225.93", "$2,936.78"]);
     await demo.getByText("查看每日金额", { exact: true }).click();
     await demo.goBack();
     await homeTitle(demo).waitFor();
@@ -3503,8 +3503,8 @@ try {
     const checkWorth = async (english: boolean): Promise<void> => {
       const heading = english ? "What you have" : "你有多少";
       const card = demo.locator(".accounts").getByRole("button", { name: new RegExp("^" + heading) });
-      await card.getByText("$31,959.22", { exact: true }).waitFor();
-      await demo.locator(".accounts").getByText(english ? "+$2,680.52 since last month’s end" : "比上月底 +$2,680.52", { exact: true }).waitFor();
+      await card.getByText("$26,953.67", { exact: true }).waitFor();
+      await demo.locator(".accounts").getByText(english ? "+$1,676.42 since last month’s end" : "比上月底 +$1,676.42", { exact: true }).waitFor();
       await card.click();
       await title(demo, heading).waitFor();
       // C74: the line starts at the first month known (the seven before it are not drawn as holes), with one point: now.
@@ -3513,24 +3513,24 @@ try {
       assert.equal(await demo.locator(".worth-trend .month-line-dot").count(), 1);
       // run along the line, the figure over it is that month's end, and the line under it how far it has come since
       const whole = demo.locator(".worth-total"), trend = demo.locator(".worth-trend");
-      assert.equal(await trend.getAttribute("aria-valuetext"), english ? "Today: $31,959.22" : "今天: $31,959.22");
+      assert.equal(await trend.getAttribute("aria-valuetext"), english ? "Today: $26,953.67" : "今天: $26,953.67");
       await trend.focus();
       await trend.press("ArrowLeft");
-      await whole.locator(".worth-amount").getByText("$29,278.70", { exact: true }).waitFor();
+      await whole.locator(".worth-amount").getByText("$25,277.25", { exact: true }).waitFor();
       await whole.getByText(english ? "End of October 2026" : "2026 年 10 月底", { exact: true }).first().waitFor();
-      await whole.getByText(english ? "+$2,680.52 from then to now" : "+$2,680.52，从那时到现在", { exact: true }).waitFor();
+      await whole.getByText(english ? "+$1,676.42 from then to now" : "+$1,676.42，从那时到现在", { exact: true }).waitFor();
       await trend.press("Escape");
-      await whole.locator(".worth-amount").getByText("$31,959.22", { exact: true }).waitFor();
+      await whole.locator(".worth-amount").getByText("$26,953.67", { exact: true }).waitFor();
       await banner(english);
       const rows = demo.locator(".worth-account");
       assert.equal(await rows.count(), 3);
       assert.deepEqual(await rows.locator(".worth-ledger strong").allInnerTexts(), english ? ["Demo chequing", "Demo savings", "Demo credit card"] : ["演示支票", "演示储蓄", "演示信用卡"]);
       const credit = rows.last();
-      await credit.getByText("-$1,154.83", { exact: true }).waitFor();
+      await credit.getByText("-$1,259.68", { exact: true }).waitFor();
       await credit.getByText(english ? "Statement November 28" : "账单 11 月 28 日", { exact: true }).waitFor();
       await demo.locator(".worth-history summary").click();
       assert.equal(await demo.locator(".worth-history dt").count(), 12);
-      assert.equal(await demo.locator(".worth-history dd").last().innerText(), "$29,278.70");
+      assert.equal(await demo.locator(".worth-history dd").last().innerText(), "$25,277.25");
       await demo.locator(".worth-history summary").click();
       await screen(demo, english ? "demo-worth-en" : "demo-worth-zh");
       await credit.locator(".worth-ledger").click();
@@ -3543,19 +3543,19 @@ try {
         await credit.locator(".worth-edit").click();
         const included = credit.locator(".worth-include").getByRole("checkbox");
         await included.uncheck();
-        await demo.locator(".worth-amount").getByText("$33,114.05", { exact: true }).waitFor();
+        await demo.locator(".worth-amount").getByText("$28,213.35", { exact: true }).waitFor();
         await included.check();
         const input = credit.locator(".worth-form input[inputmode=decimal]");
         await input.fill("1.234");
         await credit.getByRole("button", { name: "保存", exact: true }).click();
         await credit.getByRole("alert").waitFor();
-        await input.fill("1154.83");
+        await input.fill("1259.68");
         await credit.getByRole("checkbox", { name: "这笔是欠款（记为负数）", exact: true }).check();
         await credit.getByRole("button", { name: "保存", exact: true }).click();
         await credit.getByText("你填的 11 月 28 日", { exact: true }).waitFor();
       }
       await demo.goBack();
-      await card.getByText("$31,959.22", { exact: true }).waitFor();
+      await card.getByText("$26,953.67", { exact: true }).waitFor();
     };
     await checkWorth(true);
     await railLanguage(demo, "中文");
@@ -3586,10 +3586,10 @@ try {
     const demoOnly = demo.locator(".ledger-only");
     await demoOnly.getByRole("heading").getByText("买菜", { exact: true }).waitFor();
     await demoOnly.getByText("2026 年 11 月", { exact: true }).waitFor();
-    assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$182.60");
+    assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$528.00");
     await banner();
     await screen(demo, "demo-lines");
-    await demo.locator(".line-head").first().click();
+    await demo.locator(".line-head").filter({ hasText: "Sproutlamp" }).first().click();
     const demoSource = await demo.locator(".line-head[aria-expanded=true]").getAttribute("aria-controls");
     const demoSourceCount = await demo.locator(".line-head").count();
     await demo.getByRole("button", { name: /^「.+」的每一笔$/ }).click();
@@ -3653,10 +3653,10 @@ try {
       assert.equal(await chart.locator(".flow-line").count(), 3);
       await chart.locator(".flow-label").filter({ hasText: en ? "Other" : "其他" }).click();
       await chart.getByRole("heading", { name: en ? "Other" : "其他", exact: true }).waitFor();
-      assert.deepEqual(await chart.locator(".flow-open strong").allInnerTexts(), ["$18.50", "$12.75"]);
+      assert.deepEqual(await chart.locator(".flow-open strong").allInnerTexts(), ["$91.98", "$86.00", "$56.00", "$22.40", "$12.75"]);
       await chart.locator(".flow-open").first().click();
-      await demoOnly.getByRole("heading").getByText(en ? "Eating out" : "外食", { exact: true }).waitFor();
-      assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$18.50");
+      await demoOnly.getByRole("heading").getByText(en ? "Subscriptions" : "订阅", { exact: true }).waitFor();
+      assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$91.98");
       await demo.goBack();
       await svg.waitFor();
     }
@@ -3830,7 +3830,11 @@ try {
     await demo.goBack();
     await demo.getByRole("button", { name: "流水", exact: true }).click();
     await demo.getByRole("button", { name: "看看重复的", exact: true }).waitFor();
+    // (the mixed basket is the first of the month's, further down than the first lines reach)
+    const demoFind = demo.getByLabel("找一笔（描述或备注里的字，或者金额）", { exact: true });
+    await demoFind.fill("Windpouch");
     await demo.locator(".line-head .facts").filter({ hasText: "买菜 · -$7.00" }).filter({ hasText: "购物 · -$18.00" }).first().waitFor();
+    await demoFind.fill("");
     await banner();
     await demo.getByRole("button", { name: "看看重复的", exact: true }).click();
     await demo.getByRole("button", { name: "删掉这些重复的", exact: true }).click();
@@ -4012,8 +4016,8 @@ try {
     assert.equal(await suggestions.count(), 6);
     await question.fill(questionZh);
     await askSheet.getByRole("button", { name: "问一问", exact: true }).click();
-    // October's $35.33 meal and $18.00 refund both belong in the net figure.
-    await answer.filter({ hasText: "$17.33" }).waitFor();
+    // October's meals and cups, and its $18.00 refund, all belong in the net figure.
+    await answer.filter({ hasText: "$228.30" }).waitFor();
     assert.equal(await chips.filter({ hasText: "上个月" }).count(), 1);
     assert.equal(await chips.filter({ hasText: "外食" }).count(), 1);
     // (a box read a hair under its 48 while the sheet comes to rest is still 48)
@@ -4024,13 +4028,13 @@ try {
       await askSheet.getByRole("button", { name: "看这些流水", exact: true }).click();
       await title(demo, "流水").waitFor();
       await demo.locator(".line-head").first().waitFor();
-      assert.deepEqual(await demo.locator(".line-head .line-amount").allTextContents(), ["+$18.00", "-$35.33"]);
+      assert.deepEqual(await demo.locator(".line-head .line-amount").allTextContents(), ["+$18.00", "-$71.20", "-$7.25", "-$26.10", "-$5.85", "-$64.75", "-$6.40", "-$58.90", "-$5.85"]);
       await privateStep();
     };
     await seeLines();
     // Back from the lines finds the answer they were opened from.
     await demo.goBack();
-    await answer.filter({ hasText: "$17.33" }).waitFor();
+    await answer.filter({ hasText: "$228.30" }).waitFor();
     assert.equal(await question.inputValue(), questionZh);
     await privateStep();
     // What follows it, in a word: the same question with another time in it.
@@ -4057,7 +4061,7 @@ try {
     assert.ok((await demo.locator("main").innerText()).includes(have.replace(/\.\d\d$/, "")), `the home says ${have} too`);
     await demo.getByRole("button", { name: "问一问", exact: true }).click();
     await askSheet.getByRole("button", { name: questionZh, exact: true }).click();
-    await answer.filter({ hasText: "$17.33" }).waitFor();
+    await answer.filter({ hasText: "$228.30" }).waitFor();
     await seeLines();
 
     // Ask again directly from Transactions. The mixed basket contributes only its groceries split.
@@ -4068,12 +4072,12 @@ try {
     await askSheet.getByRole("button", { name: questionZh, exact: true }).waitFor();
     await question.fill(questionEn);
     await question.press("Enter");
-    await answer.filter({ hasText: "$182.60" }).waitFor();
+    await answer.filter({ hasText: "$528.00" }).waitFor();
     assert.equal(await chips.filter({ hasText: /groceries/i }).count(), 1);
     await privateStep();
     await screen(demo, "demo-ask-en", true);
     await chips.filter({ hasText: /groceries/i }).click();
-    await answer.filter({ hasText: "$2,221.83" }).waitFor();
+    await answer.filter({ hasText: "$3,225.93" }).waitFor();
     assert.equal(await chips.filter({ hasText: /groceries/i }).count(), 0);
     await question.fill(nonsense);
     await askSheet.getByRole("button", { name: "Ask", exact: true }).click();

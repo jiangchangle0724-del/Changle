@@ -98,7 +98,10 @@ test("the real overview discovers monthly subscriptions, a varying phone bill an
     assert.ok(cad.recurring.some((r) => r.merchant.toUpperCase().includes("MOSSPARCEL") && r.rhythm === "yearly" && r.yearly === 7200));
     const lines = txns(store);
     const moves = lines.filter((l) => l.pair);
-    assert.equal(moves.length, 24); // two pairs a month, six months (four lines each)
+    // two pairs a month (four lines), the card's on the 8th and the savings' on the 16th: five whole months, and this one's so far
+    const come = Number(today.slice(8)), here = (come >= 8 ? 1 : 0) + (come >= 16 ? 1 : 0);
+    assert.equal(moves.length, 20 + 2 * here);
+    const moved = moves.filter((l) => l.amount > 0 && l.posted.startsWith(today.slice(0, 7))).reduce((n, l) => n + l.amount, 0);
     const book = bookOf(store);
     for (const l of moves) {
       const other = lines.find((t) => t.id === l.pair)!;
@@ -109,12 +112,12 @@ test("the real overview discovers monthly subscriptions, a varying phone bill an
     }
     assert.ok(moves.some((l) => classify(l, book).category === "card-payment"));
     assert.ok(moves.some((l) => classify(l, book).category === "transfer"));
-    assert.equal(cad.totals.movedOut, 95000);
-    assert.equal(cad.totals.movedIn, 95000);
+    assert.equal(cad.totals.movedOut, moved);
+    assert.equal(cad.totals.movedIn, moved);
     // Without the pair flags these debits would inflate spending by exactly the moves' amount.
     for (const l of moves) assert.ok(store.change(l.id, { pair: undefined, pairKind: undefined }).ok);
     const unpaired = overviewOf(store, { today }).currencies[0]!;
-    assert.equal(unpaired.totals.spending - cad.totals.spending, 95000);
+    assert.equal(unpaired.totals.spending - cad.totals.spending, moved);
   }
 });
 
@@ -182,4 +185,19 @@ test("room defaults to HTTP, then the demo's one setup shares a memory store, ca
   a.release(); b.release();
   assert.deepEqual(picture((await openRoom(vault) as typeof a).store), picture(store));
   await assert.rejects(openRoom(await testVault()));
+});
+
+test("no two of the demo's months are alike, the card is paid off every month, and nothing is owed but this month's", async () => {
+  const { store } = await filled("2026-11-28");
+  const months = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"].map((month) => overviewOf(store, { today: "2026-11-28", month }).currencies[0]!.totals.spending);
+  assert.equal(new Set(months).size, 6);
+  assert.ok(Math.max(...months) > Math.min(...months) * 1.3, `the months look alike: ${months.join(", ")}`);
+  const card = accounts(store).find((a) => a.kind === "credit")!.id;
+  const payments = txns(store).filter((l) => l.account === card && l.pair).sort((a, b) => a.posted.localeCompare(b.posted));
+  assert.equal(payments.length, 6);
+  for (const paid of payments.slice(1)) {
+    const month = addMonths(`${paid.posted.slice(0, 7)}-01`, -1).slice(0, 7);
+    const put = txns(store).filter((l) => l.account === card && !l.pair && l.posted.startsWith(month)).reduce((n, l) => n - l.amount, 0);
+    assert.equal(paid.amount, put, month);
+  }
 });
