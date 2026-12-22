@@ -99,7 +99,7 @@ export async function renderReport(input: ReportInput): Promise<Blob> {
   const total = people.reduce((a, p) => a + p.n, 0);
   const kings = top > 0 ? people.filter((p) => p.n === top) : [];
   const faceOf = (p: Person): Mood => (top > 0 && p.n === top ? (custom ? "wow" : "drunk") : p.n === 0 ? "cheer" : !custom && p.n >= 4 ? "tipsy" : "idle");
-  const [table, crown, ...faces] = await Promise.all([load(`${ROGUE_ART}/table.webp`), load(`${ROGUE_ART}/crown.webp`), ...people.map((p) => load(seatArt(p.color, faceOf(p)))), fontsReady().then(() => null)]);
+  const [table, crown, ...faces] = await Promise.all([load(`${ROGUE_ART}/round-table.webp`), load(`${ROGUE_ART}/crown.webp`), ...people.map((p) => load(seatArt(p.color, faceOf(p)))), fontsReady().then(() => null)]);
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
