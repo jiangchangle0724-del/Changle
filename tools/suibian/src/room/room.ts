@@ -419,7 +419,11 @@ export class Room {
         else if (ph === "duel") this.backFromDuel();
         // The result, back to round 2's cards: the same places, everyone votes again. Not once
         // someone has rated the meal (the ratings belong to this winner).
-        else if (ph === "result" && !Object.keys(this.st.ratings).length) this.backToCards();
+        // With only the winner left of them (rest(), or a search that found one), it's the lobby, to look again.
+        else if (ph === "result" && !Object.keys(this.st.ratings).length) {
+          if (this.st.places.length > 1) this.backToCards();
+          else this.toLobby({ keepMoods: true });
+        }
         else return;
         break;
       case "mood": {
@@ -940,8 +944,10 @@ export class Room {
       this.bump();
     } else {
       this.toLobby({ keepMoods: true });
-      Object.assign(this.st, { searches: 0, direct: false });
+      this.st.direct = false;
     }
+    // Days later it's another evening: it may look again.
+    this.st.searches = 0;
   }
 
   private rested(): boolean {

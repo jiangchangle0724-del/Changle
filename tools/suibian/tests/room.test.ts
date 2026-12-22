@@ -962,6 +962,13 @@ test("a table for a day weeks ahead lasts until after the meal; Google's words a
   assert.ok(s.room.nextWake()! > at, "and then sleeps until after the meal");
   assert.equal(s.room.view(host).winner!.place.name, won);
 
+  // Having second thoughts, they start from the lobby: there is no list to go back to.
+  const kept = structuredClone(s.room.st);
+  s.room.handle(host, { t: "back", phase: "result" });
+  assert.equal(s.room.st.phase, "lobby");
+  assert.equal(s.room.st.searches, 0);
+  Object.assign(s.room.st, kept);
+
   // The day after the meal it can still be rated; three days after, it goes.
   s.advance(at + DAY - s.env.now());
   assert.ok(!s.room.expired());

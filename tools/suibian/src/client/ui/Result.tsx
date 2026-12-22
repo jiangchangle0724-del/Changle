@@ -45,7 +45,7 @@ export function Result({ v }: { v: RoomView; home: () => void }) {
   // Kept so the home page can ask how it was: with the account, or on this phone.
   useEffect(() => {
     if (!win) return;
-    const meal = v.at ?? undefined;
+    const meal = (win.door === "closed" ? win.opensAt : v.at) ?? undefined;
     prefs.last = { code: v.code, name: win.place.name, at: Date.now(), meal };
     if (me?.user) void api("/api/me/last", { method: "POST", body: JSON.stringify({ code: v.code, name: win.place.name, meal }) });
   }, [win?.place.id, !!me?.user]);
