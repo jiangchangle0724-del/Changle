@@ -274,6 +274,114 @@
 .person[aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px var(--night);
 }
+/* 坐满就自动定: a row that is a switch */
+.auto {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  line-height: 1.35;
+  text-align: start;
+}
+.auto span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.auto b {
+  font-size: var(--text-sm);
+}
+.auto small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+.auto i {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--fog);
+  transition: background-color var(--dur-enter) var(--ease-out);
+}
+.auto i::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  transition: transform var(--dur-enter) var(--ease-out), background-color var(--dur-enter) var(--ease-out);
+}
+.auto[aria-checked="true"] i {
+  background: var(--night);
+}
+.auto[aria-checked="true"] i::after {
+  background: var(--gel);
+  transform: translateX(20px);
+}
+/* how many there will be: each number as large as a thumb */
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+.counts button {
+  min-height: 60px;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.counts button:active {
+  transform: scale(0.95);
+}
+.counts button[aria-pressed="true"] {
+  background: var(--night);
+  color: var(--cream);
+}
+/* a gathering of one's own: the first page's kind of row, at the end of someone else's */
+.own {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-6) var(--space-2) var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  line-height: 1.3;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.own:active {
+  transform: scale(0.97);
+}
+.own .plate {
+  flex: none;
+}
+.own span {
+  display: flex;
+  flex-direction: column;
+}
+.own b {
+  font-size: var(--text-md);
+}
+.own small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
 .table-side > .fine,
 .table-side > .link-btn {
   margin: var(--space-2) 0;

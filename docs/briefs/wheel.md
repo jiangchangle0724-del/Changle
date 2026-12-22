@@ -64,6 +64,7 @@
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22）：转盘换新样子以后，`site/scripts/watch_test.py wheel` 还在找 `.tvw-slice` 和「转一个」按钮，跑起来会红，跟着新画面改一下。
 - 设计（design）：转盘的舞台是全屏的画布，垫在页面最下面（`.wheel-sky`，z-index -1）；转的时候玩家条、按钮和转盘的名字淡出（`parts.css` 里的 `.is-close`）。改游戏外壳时留意这几条。`WheelName` 用的是外壳的 `.game-setup` 样式；联机的外壳（`NetFrame`）以后有了 `setup`，把它换过去就行。`prop/` 里的 `wheel` `hub` `flap` 三张图转盘不用了，别处也没人用。
 - 旋转的 `useNetSpin`、`useTurntable`、`tv/spin.ts` 现在只有真心话的瓶子在用，转盘不用了。
 

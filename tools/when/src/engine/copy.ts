@@ -1,25 +1,37 @@
 // Short messages to paste into the group chat. The page chooses the tone and variant.
+import type { Left } from "./invited";
 import { whenLabel } from "./minutes";
+import { reason, type Tally } from "./rank";
 import { clock, daysRange } from "./slots";
-import type { Day, Lang, Part } from "./types";
+import type { Day, Lang, Part, Person } from "./types";
 import { forecastLine, type Weather } from "./weather";
 
 export type Tone = "plain" | "easy" | "funny";
-export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string };
-export type NudgeWords = { title: string; url: string; missing: string[]; deadline?: string };
+/** `auto`, with a deadline: the time sets itself then (到点就自动定). */
+export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string; auto?: boolean };
+export type NudgeWords = { title: string; url: string; missing: string[]; deadline?: string; auto?: boolean };
 /** `from` and `to`: the minutes, when the time was set to part of its period. */
 /** `weather`: the forecast for the time that was set, where it reaches; said on a line of its own, over the link. */
 /** `starts`: the start times the host is asking about, on a line of their own too; the link is where they're tapped. */
-/** `missing`: who was asked and hasn't said a thing: the link is where they still can (我也来). */
-export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[] };
+/** `missing`: who was asked and hasn't said a thing: the link is where they still can (我也来). `late`: how many, where nobody knows who. */
+export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number };
 
-type Variants<Words> = Record<Lang, Record<Tone, readonly ((words: Words) => string)[]>>;
+/**
+ * How far it has got, for the group: who has filled in, one to a line, the way a group chat counts
+ * itself in (接龙), and the time that suits the most of them so far. `left`: who is still to
+ * answer, by name where the host wrote a list. `best`: null while no time suits enough of them. `ask`: whom the last line is for: whoever
+ * is still to fill in, or the host, once nobody who was asked is missing; no one, where the host is
+ * the one passing that on. `auto`: the time sets itself once everyone's in, or at the deadline.
+ */
+export type RollWords = { title: string; url: string; people: readonly Person[]; left: Pick<Left, "names" | "n">; best: Tally | null; ask: "rest" | "host" | null; auto?: boolean; deadline?: string };
+
+type Variants<Words, Said = string> = Record<Lang, Record<Tone, readonly ((words: Words) => Said)[]>>;
 
 function message(title: string, body: string, url: string, lang: Lang): string {
   return `${lang === "zh" ? `「${title}」` : `"${title}"`}\n${body}\n${url}`;
 }
 
-function choose<Words>(variants: Variants<Words>, words: Words, tone: Tone, lang: Lang, pick: number): string {
+function choose<Words, Said>(variants: Variants<Words, Said>, words: Words, tone: Tone, lang: Lang, pick: number): Said {
   const choices = variants[lang][tone];
   const index = Number.isFinite(pick) ? Math.trunc(pick) : 0;
   return choices[((index % choices.length) + choices.length) % choices.length](words);
@@ -27,10 +39,11 @@ function choose<Words>(variants: Variants<Words>, words: Words, tone: Tone, lang
 
 const dateRange = (days: Day[], lang: Lang): string => (days.length ? daysRange(days[0], days[days.length - 1], lang) : "");
 
-function answerBy(deadline: string | undefined, lang: Lang): string {
+function answerBy(deadline: string | undefined, lang: Lang, auto = false): string {
   if (!deadline) return "";
+  if (auto) return lang === "zh" ? `最晚 ${deadline} 自动定时间，在那之前填好。` : ` The time gets set ${deadline}, so please reply before then.`;
   // a deadline that ends in a full stop of its own ("Thursday 8 p.m.") doesn't get a second one
-  return lang === "zh" ? `请在${deadline}前填好。` : ` Please reply by ${deadline}${deadline.endsWith(".") ? "" : "."}`;
+  return lang === "zh" ? `请在 ${deadline} 前填好。` : ` Please reply by ${deadline}${deadline.endsWith(".") ? "" : "."}`;
 }
 
 const INVITES: Variants<{ dates: string }> = {
@@ -73,7 +86,7 @@ const INVITES: Variants<{ dates: string }> = {
 /** The first and last dates are already ordered by the page; deadlines are its own words. */
 export function inviteText(words: InviteWords, tone: Tone, lang: Lang, pick = 0): string {
   const body = choose(INVITES, { dates: dateRange(words.days, lang) }, tone, lang, pick);
-  return message(words.title, body + answerBy(words.deadline, lang), words.url, lang);
+  return message(words.title, body + answerBy(words.deadline, lang, words.auto), words.url, lang);
 }
 
 function missingPeople(names: string[], lang: Lang): string {
@@ -122,7 +135,117 @@ const NUDGES: Variants<{ who: string }> = {
 /** No guest list means a general reminder; a long guest list is counted, never cut short. */
 export function nudgeText(words: NudgeWords, tone: Tone, lang: Lang, pick = 0): string {
   const body = choose(NUDGES, { who: missingPeople(words.missing, lang) }, tone, lang, pick);
-  return message(words.title, body + answerBy(words.deadline, lang), words.url, lang);
+  return message(words.title, body + answerBy(words.deadline, lang, words.auto), words.url, lang);
+}
+
+/** The line over the names, and the one after them. */
+type Ends = readonly [over: string, after: string];
+
+const ROLLS: Variants<number, Ends> = {
+  zh: {
+    plain: [
+      (n) => [`已经有 ${n} 位填好了：`, "还没填的，请点链接选有空的时间。"],
+      (n) => [`目前填好的有 ${n} 位：`, "其他朋友方便时，请点链接填一下。"],
+      (n) => [`${n} 位已经填好：`, "这里没有你的名字，就请点链接补上。"],
+    ],
+    easy: [
+      (n) => [`${n} 个人填好了：`, "还没填的点一下链接，十来秒就好。"],
+      (n) => [`已经有 ${n} 个人啦：`, "下一个是谁？点链接接着填。"],
+      (n) => [`来报到的有 ${n} 个：`, "没看到自己？点链接填一下。"],
+    ],
+    funny: [
+      (n) => [`桌边坐了 ${n} 个：`, "椅子还空着，点链接来坐。"],
+      (n) => [`${n} 本日历已经到场：`, "别的日历别躲了，点链接。"],
+      (n) => [`已经入座 ${n} 位：`, "好位子不等人，点链接占一个。"],
+    ],
+  },
+  en: {
+    plain: [
+      (n) => [`${n} have answered so far:`, "If you haven't yet, please add your free times at the link."],
+      (n) => [`Answers so far (${n}):`, "Everyone else, please use the link when you can."],
+      (n) => [`We've heard from ${n}:`, "If your name isn't here, please add your times below."],
+    ],
+    easy: [
+      (n) => [`${n} of us are in:`, "Haven't yet? Tap the link, it only takes a few seconds."],
+      (n) => [`We've got ${n} already:`, "Who's next? The link's below."],
+      (n) => [`${n} down:`, "Don't see your name? Pop your times in below."],
+    ],
+    funny: [
+      (n) => [`${n} chairs taken:`, "Yours is still empty. Claim it below."],
+      (n) => [`${n} calendars have shown up:`, "The rest can stop hiding. The link's below."],
+      (n) => [`Seated so far, ${n}:`, "The good seats are going. Grab one below."],
+    ],
+  },
+};
+
+/** Nobody who was asked is missing: the next step is the host's. */
+const ROLLS_DONE: Variants<number, Ends> = {
+  zh: {
+    plain: [
+      (n) => [`${n} 位都填好了：`, "请发起人点链接定时间。"],
+      (n) => [`大家都填好了，一共 ${n} 位：`, "可以定时间了，请发起人点链接。"],
+      () => ["都填好了，一位不差：", "请发起人点链接选一个时间。"],
+    ],
+    easy: [
+      () => ["大家都填好了：", "发起人来定一下吧，点链接就行。"],
+      (n) => [`${n} 个人全填好啦：`, "就等发起人定时间了，点链接。"],
+      () => ["都填好了，一个不差：", "发起人，挑个时间定下来吧，点链接。"],
+    ],
+    funny: [
+      () => ["人都坐齐了：", "就等发起人拍板，点链接。"],
+      (n) => [`${n} 本日历全部到场：`, "发起人，该你落锤了，点链接。"],
+      () => ["一把空椅子都没有了：", "发起人再不定，菜要凉了，点链接。"],
+    ],
+  },
+  en: {
+    plain: [
+      (n) => [`All ${n} have answered:`, "Could the host please set the time at the link?"],
+      (n) => [`Everyone has answered (${n}):`, "It's ready for the host to set the time below."],
+      () => ["Nobody is missing:", "Host, please choose the time at the link."],
+    ],
+    easy: [
+      () => ["Everyone's in:", "Over to the host. Tap the link and set the time."],
+      (n) => [`That's all ${n} of us:`, "Host, pick a time and we're on. The link's below."],
+      () => ["All done, nobody missing:", "Host, the link's below. Set it and we're set."],
+    ],
+    funny: [
+      () => ["Every chair is taken:", "All eyes on the host. Set the time below."],
+      (n) => [`All ${n} calendars are at the table:`, "Host, bring down the gavel. The link's below."],
+      () => ["Not one empty chair:", "Host, set it before the food gets cold. The link's below."],
+    ],
+  },
+};
+
+/** Up to this many stand one to a line, numbered; more of them run on in one, and past `ROLL_MOST` the rest are only counted. */
+const ROLL_LINES = 8;
+const ROLL_MOST = 30;
+function rollNames(names: readonly string[], lang: Lang): string {
+  if (names.length <= ROLL_LINES) return names.map((name, i) => `${i + 1}. ${name}`).join("\n");
+  const run = names.slice(0, ROLL_MOST).join(lang === "zh" ? "、" : ", ");
+  if (names.length <= ROLL_MOST) return run;
+  return lang === "zh" ? `${run}，还有 ${names.length - ROLL_MOST} 个` : `${run} and ${names.length - ROLL_MOST} more`;
+}
+
+/** Who has filled in, the time that suits the most of them, and what the group does next. */
+export function rollText({ title, url, people, left, best, ask, auto = false, deadline }: RollWords, tone: Tone, lang: Lang, pick = 0): string {
+  const zh = lang === "zh";
+  const [over, after] = choose(ask === "rest" ? ROLLS : ROLLS_DONE, people.length, tone, lang, pick);
+  const lines = [over, rollNames(people.map((p) => p.name), lang)];
+  if (left.n > 0) {
+    const named = left.names.length > 0 && left.names.length <= 5;
+    if (zh) lines.push(`还差 ${left.n} 个${named ? `：${left.names.join("、")}` : ""}${auto ? `${named ? "。" : "，"}坐满就自动定时间` : ""}`);
+    else lines.push(`${named ? `Still to answer: ${left.names.join(", ")}` : `${left.n} still to answer`}${auto ? ". The time sets itself once everyone's in" : ""}`);
+  }
+  if (best) {
+    const when = whenLabel(best.day, best.part, lang, best.meet?.from, best.meet?.to);
+    const who = reason(best, people, lang);
+    if (zh) lines.push(`${ask === "rest" ? "现在最合适" : "最合适"}：${when}，${who}。`);
+    else lines.push(`${ask === "rest" ? "Best so far" : "Best time"}: ${when}. ${who}.`);
+  } else if (ask !== "rest") lines.push(zh ? "这几天还没凑上，得换几天。" : "No time suits enough of us. Other days, then?");
+  // the host is asked for a time only where there's one to set
+  if (ask === "rest") lines.push(after + answerBy(deadline, lang, auto));
+  else if (ask === "host" && best) lines.push(after);
+  return message(title, lines.join("\n"), url, lang);
 }
 
 // Keep the wording and the three-name boundary in agreement with rank.ts's reason().
@@ -176,10 +299,11 @@ function startLine(starts: readonly number[], lang: Lang): string {
   return lang === "zh" ? `几点开始：${times}？点你可以的。` : `What time to start: ${times}? Tap what suits you.`;
 }
 
-/** More than five aren't named, as in a nudge. */
+/** More than five aren't named, as in a nudge; nor is anyone where the host only said how many. */
 function lateLine(missing: readonly string[], lang: Lang): string {
-  if (lang === "zh") return missing.length > 5 ? "还没说的朋友，来的话点链接说一声。" : `${missing.join("、")}，来的话点链接说一声。`;
-  return missing.length > 5 ? "Haven't answered yet? Tap the link if you can come." : `${missing.join(", ")}: tap the link if you can come.`;
+  const named = missing.length > 0 && missing.length <= 5;
+  if (lang === "zh") return named ? `${missing.join("、")}，来的话点链接说一声。` : "还没说的朋友，来的话点链接说一声。";
+  return named ? `${missing.join(", ")}: tap the link if you can come.` : "Haven't answered yet? Tap the link if you can come.";
 }
 
 /** Maybes are separate from the free count, just as on the gathering's page. */
@@ -188,6 +312,6 @@ export function resultText(words: ResultWords, tone: Tone, lang: Lang, pick = 0)
   const lines = [body];
   if (words.weather) lines.push(forecastLine(words.weather, lang));
   if (words.starts?.length) lines.push(startLine(words.starts, lang));
-  if (words.missing?.length) lines.push(lateLine(words.missing, lang));
+  if (words.missing?.length || words.late) lines.push(lateLine(words.missing ?? [], lang));
   return message(words.title, lines.join("\n"), words.url, lang);
 }

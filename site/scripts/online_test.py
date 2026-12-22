@@ -39,7 +39,7 @@ with sync_playwright() as p:
     host.get_by_role("button", name="开一桌").click()
     host.wait_for_timeout(2500)
     shot(host, "lobby")
-    text = host.locator(".invite-code").inner_text().strip()
+    text = host.locator(".sheet .call-number, .call-card .call-number").first.inner_text().strip()
     code = re.sub(r"\s", "", text)
     print("room code:", code)
     assert len(code) == 4

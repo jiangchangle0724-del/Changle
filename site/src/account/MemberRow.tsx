@@ -2,15 +2,16 @@ import { ChevronRight, Crown } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { Lang } from "../i18n";
 import { freeText, tierName, untilText } from "../member/words";
-import type { SelfUser } from "./AccountContext";
+import { isOwner, type SelfUser } from "./AccountContext";
 
 /** On your page: your membership and when it ends, or what's free and what members get; both lead to /member. */
 export function MemberRow({ me, lang }: { me: SelfUser; lang: Lang }) {
   const zh = lang === "zh";
-  const title = me.member ? `${zh ? "会员" : "Member"} · ${tierName(me.member.tier, lang)}` : me.master ? (zh ? "站长：全部不限次" : "Owner: everything without limit") : zh ? "开会员" : "Become a member";
+  const owner = isOwner(me);
+  const title = me.member ? `${zh ? "会员" : "Member"} · ${tierName(me.member.tier, lang)}` : owner ? (zh ? "站长：全部不限次" : "Owner: everything without limit") : zh ? "开会员" : "Become a member";
   const sub = me.member
     ? untilText(me.member.until, lang)
-    : me.master
+    : owner
       ? zh
         ? "看会员页"
         : "See the member page"

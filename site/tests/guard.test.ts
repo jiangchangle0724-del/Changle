@@ -6,7 +6,8 @@
  */
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { isLocal, keyPrint, mayPass, networkOf, strangerId } from "../worker/guard";
+import { cutOff, doorOf, isLocal, keyPrint, mayPass, networkOf, Pace, pageFor, sealed, SeatKeys, smallBody, strangerId, tooFast } from "../worker/guard";
+import { pageHeaders, policy } from "../scripts/headers.mjs";
 import { forgetPhones, GATES, gateTables, knowPhone, knowsPhone, opensAt, pass, shut } from "../worker/signGates";
 import worker, { Room, type Env } from "../worker/index";
 import { validPid } from "../src/shared/engine/room";
@@ -56,6 +57,79 @@ assert.equal(turned.status, 429);
 assert.equal(turned.headers.get("Retry-After"), "60");
 assert.equal((await worker.fetch(req("24.86.10.9", {}, "https://rooms.changle.ca/room/ABCD/info"), busy, ctx)).status, 429);
 ok("a network that asks too fast is told to wait, and no table is woken");
+
+/* ---------------- what the apps beside the site share (games/*, tools/*) ---------------- */
+
+assert.equal(doorOf(req("2604:3d08:1234:5600::1")), "2604:3d08:1234:5600::/64");
+assert.deepEqual([doorOf(req(null)), doorOf(req("127.0.0.1"))], ["", ""]);
+assert.deepEqual([tooFast().status, tooFast().headers.get("Retry-After"), await tooFast().json()], [429, "60", { error: "slow-down" }]);
+const sent = (body: BodyInit | null, headers: Record<string, string> = {}) => new Request("https://changle.ca/trip/api/rooms", { method: "POST", body, headers, ...(body instanceof ReadableStream ? { duplex: "half" } : {}) } as RequestInit);
+assert.deepEqual(await smallBody(sent('{"mode":15,"名":"小明"}')), { mode: 15, 名: "小明" });
+assert.deepEqual([await smallBody(sent(null)), await smallBody(sent("not json")), await smallBody(sent(JSON.stringify("x".repeat(9000))))], [null, null, null]);
+let read = 0;
+const endless = new ReadableStream<Uint8Array>({ pull: (c) => void c.enqueue(new Uint8Array(1000).fill(32, 0, (read += 1000) && 1000)) });
+assert.equal(await smallBody(sent(endless), 5_000), null);
+assert.ok(read < 20_000, `read ${read} of a body with no end`);
+ok("a body longer than it should be is put down, not read to its end");
+
+const own = sealed(new Response("{}", { status: 201, headers: { "content-type": "application/json", "content-security-policy": "sandbox" } }));
+assert.deepEqual([own.status, own.headers.get("X-Content-Type-Options"), own.headers.get("Content-Security-Policy"), await own.text()], [201, "nosniff", "sandbox", "{}"]);
+const away = sealed(Response.redirect("https://changle.ca/tv", 302));
+assert.deepEqual([away.status, away.headers.get("location"), away.headers.get("X-Content-Type-Options")], [302, "https://changle.ca/tv", "nosniff"]);
+ok("an app's answers say the same of themselves, and keep what they say already");
+
+const kept = new Map<string, unknown>();
+const store = { get: async <T>(k: string) => structuredClone(kept.get(k)) as T | undefined, put: async (k: string, v: unknown) => void kept.set(k, structuredClone(v)), delete: async (k: string) => kept.delete(k) };
+const [annKey, benKey] = ["a".repeat(32), "b".repeat(32)];
+let seats = new SeatKeys(store);
+const here = new Set(["ann", "ben"]);
+const sit = async (seat: string, key: unknown) => (await seats.opens(seat, key)) && (await seats.keep(seat, key, (s) => here.has(s)), true);
+assert.deepEqual([await sit("ann", annKey), await sit("ben", undefined), await sit("ann", benKey), await sit("ann", undefined), await sit("ann", annKey)], [true, true, false, false, true]);
+assert.ok(!JSON.stringify([...kept]).includes(annKey), "the key itself is never kept");
+seats = new SeatKeys(store);
+assert.deepEqual([await sit("ann", benKey), await sit("ben", benKey), await sit("ben", annKey), await sit("ann", annKey)], [false, true, false, true]);
+here.delete("ann");
+await sit("cat", "c".repeat(32));
+assert.deepEqual(Object.keys(kept.get("seatKeys") as object), ["ben", "cat"]);
+await seats.forget();
+assert.deepEqual([await sit("ben", annKey), await sit("constructor", annKey), await sit("constructor", benKey)], [true, true, false]);
+ok("in an app's room too, a seat opens only to the key that sat down there, also after a sleep");
+
+const lines = pageHeaders("/trip/*", { more: { "script-src": ["'wasm-unsafe-eval'"], "frame-src": ["https://www.youtube.com"] }, may: ["camera"] }).split("\n");
+assert.equal(lines[0], "/trip/*");
+assert.ok(lines.slice(1, -1).every((l) => /^ {2}[A-Z][A-Za-z-]+: \S/.test(l)), "each line a header, as Cloudflare reads them");
+const said1 = lines.find((l) => l.startsWith("  Content-Security-Policy: "))!.slice(27);
+const kinds = Object.fromEntries(said1.split("; ").map((k) => [k.split(" ")[0], k.split(" ").slice(1)]));
+assert.deepEqual(kinds["script-src"], ["'self'", "https://static.cloudflareinsights.com", "'wasm-unsafe-eval'"]);
+assert.deepEqual([kinds["frame-src"], kinds["object-src"], kinds["base-uri"], kinds["frame-ancestors"]], [["https://www.youtube.com"], ["'none'"], ["'none'"], ["'self'"]]);
+assert.match(lines.find((l) => l.startsWith("  Permissions-Policy: "))!, /camera=\(self\), microphone=\(\), /);
+assert.throws(() => policy({ "scripts-src": ["https://x.example"] }), /no such kind/);
+assert.throws(() => pageHeaders("/x/*", { more: { "img-src": Array(200).fill("https://pictures.example") } }), /characters long/);
+ok("an app's pages run their own scripts only, and ask the phone only for what they use");
+
+const pageAs = (ua: string) => pageFor(new Request("https://changle.ca/trip/r/1234", { headers: { "User-Agent": ua } }), new Response("<p>x</p>", { headers: { "Content-Security-Policy": said1 } })).headers.get("Content-Security-Policy")!.includes("'unsafe-eval'");
+assert.equal(pageAs("Mozilla/5.0 (iPhone; CPU iPhone OS 15_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.50"), true);
+assert.equal(pageAs("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Safari/605.1.15"), true);
+assert.equal(pageAs("Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.72 Mobile Safari/537.36"), true);
+assert.equal(pageAs("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"), false);
+assert.equal(pageAs("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"), false);
+assert.equal(pageAs(""), false);
+ok("an older phone's page says WebAssembly the older way, nobody else's does");
+
+const pace = new Pace(5, 1);
+const line = {};
+const said = (at: number) => pace.next(line, at);
+assert.deepEqual(Array.from({ length: 5 }, () => said(0)), Array(5).fill("take"));
+assert.equal(said(0), "skip");
+assert.equal(pace.next({}, 0), "take");
+assert.equal(said(3000), "take");
+assert.deepEqual(new Set(Array.from({ length: 6 }, () => said(3000))), new Set(["take", "skip"]));
+assert.equal(said(3000), "cut");
+let closed: unknown[] = [];
+cutOff({ close: (...a: unknown[]) => void (closed = a) });
+assert.deepEqual(closed, [4029, "slow down"]);
+cutOff({ close: () => { throw new Error("closed already"); } });
+ok("a line may talk in bursts; one that never lets up is cut off, and only that one");
 
 /* ---------------- signing in ---------------- */
 
