@@ -10,6 +10,7 @@ import { Art } from "../ui/Art";
 import { Button } from "../ui/Button";
 import { labels } from "../ui/labels";
 import { ToastProvider, useToast } from "../ui/Toast";
+import { Clauses } from "./wish/Clauses";
 import { Jar, type JarHandle } from "./wish/Jar";
 import type { JarStar } from "./wish/jar/stage";
 import { wishSfx } from "./wish/notes";
@@ -410,7 +411,9 @@ function Wishes({ first }: { first?: number }) {
         <span className="star-pic" style={{ ["--n" as string]: paper(x) } as CSSProperties} aria-hidden="true" />
         <span className="wish-row-text">
           {/* (somebody's own words: the owner's word editor leaves them alone) */}
-          <span data-copy-off>{said(x, lang)}</span>
+          <span data-copy-off>
+            <Clauses>{said(x, lang)}</Clauses>
+          </span>
           <small>
             {x.status === "planned" && <b>{W.planned[lang]}</b>}
             {line}

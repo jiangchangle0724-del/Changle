@@ -8,6 +8,7 @@ import { savedName, saveName } from "../../online/config";
 import { cut, likely, long, tidyLine, tidyLines, WISH_LONG, WISH_MORE, WISH_NAME, wishProblem, type Wish } from "../../shared/wish";
 import { Art } from "../../ui/Art";
 import { Button } from "../../ui/Button";
+import { Clauses } from "./Clauses";
 import { already } from "./have";
 import { PAPERS } from "./jar/papers";
 import { sendWish, sorry } from "./send";
@@ -209,7 +210,7 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
                 <span className="slip-fold" key={i} style={{ width: `${100 / FOLDS}%` }}>
                   <span className="slip-face" style={{ width: `${FOLDS * 100}%`, left: `${-i * 100}%` }}>
                     <span className="slip-text" data-size={writing(said(folding.wish, lang), lang)}>
-                      {said(folding.wish, lang)}
+                      <Clauses>{said(folding.wish, lang)}</Clauses>
                     </span>
                   </span>
                   <i />
