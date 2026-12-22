@@ -45,6 +45,8 @@ export function Controls(props: {
   reach?: boolean;
   /** the stick was pushed (once a push) */
   onMove?: () => void;
+  /** a stick and a punch, and nothing else (木头人) */
+  plain?: boolean;
 }) {
   const [vector, setVector] = useState<Vec>(ZERO);
   /** where the thumb is on the stick (-1 to 1 each way): the knob goes with it, whatever the pace works out to */
@@ -316,7 +318,7 @@ export function Controls(props: {
         </span>
       </div>
       <div class="moves">
-        <div class="moves-side">
+        {!props.plain && <div class="moves-side">
           {canPull && !trickster && (
             <button
               type="button"
@@ -375,7 +377,7 @@ export function Controls(props: {
             <Icon name="eye" size={22} />
             <span>{t("blend")}</span>
           </button>
-        </div>
+        </div>}
         <button
           type="button"
           class={`move-btn move-punch${punchReady ? "" : " is-waiting"}${cue}${punchReady && props.reach && !cue ? " is-reach" : ""}`}
