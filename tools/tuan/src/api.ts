@@ -24,8 +24,10 @@ import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
+import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
+import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
 import type { Sale } from "./engine/sale";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
@@ -461,6 +463,31 @@ export interface GiftView extends Gift {
   proof: string;
 }
 
+/**
+ * 商家的话，两种语言 (T82, src/engine/words.ts): what a merchant wrote, said in the other language, by the text
+ * as they wrote it. Any answer to a buyer may carry it, beside what it says.
+ */
+export interface Worded {
+  saying?: Record<string, string>;
+}
+/** One of a shop's texts and what's shown in its place to someone reading the other language. */
+export interface ShopWord {
+  kind: WordKind;
+  text: string;
+  /** "" while there's none */
+  said: string;
+  /** the shop's own wording */
+  own: boolean;
+  /** not said yet; false with no `said`: no translation could stand in its place */
+  waits: boolean;
+}
+/** The shop's own list of them (GET, POST /tuan/api/my/shops/<slug>/words); `on`: the site can translate. */
+export interface WordsPage {
+  name: string;
+  on: boolean;
+  words: ShopWord[];
+}
+
 /** 顾客名单: one of a shop's customers (src/server/store.ts customersOf); `key`, their number's last ten digits. */
 export interface Customer {
   key: string;
@@ -498,6 +525,18 @@ export interface PayOrder {
 }
 
 /** 收款对账, for the shop's people (helpers too): its orders of the last PAY_DAYS days, the newest first. The pasted bank notices never leave the phone. */
+/** 商家后台 · 订单 (T81, src/engine/desk.ts): a shop's orders of the last 30 days, from all its group buys on one list. */
+export interface DeskPage {
+  name: string;
+  /** what its group buys are called, by their ids ("" for the shop's own goods) */
+  offers: Record<string, string>;
+  orders: DeskOrder[];
+  /** there are older ones than the list holds: each group buy's own page has them */
+  more: boolean;
+  rights: readonly Right[];
+  now: number;
+}
+
 export interface PaymentsPage {
   name: string;
   orders: PayOrder[];
@@ -947,6 +986,9 @@ export interface MyOffer {
   unweighed: number;
   /** Has a priced item in stock and a way to receive it. Check opening times separately. */
   orderable: boolean;
+  /** the first of its goods with a picture (T81), and how many goods it has */
+  photo: string | null;
+  goods: number;
 }
 
 export interface MyShop {
@@ -963,8 +1005,10 @@ export interface MyShop {
   /** 店员账号: this account's part in it. A helper gets its group buys and what waits to be done, and nothing of how it's doing (its numbers, reviews and questions come empty). */
   role: MemberRole;
   rights: readonly Right[];
-  /** its page has a cover or a logo: the first of a new shop's steps (My.tsx) */
+  /** its page has a cover or a logo: the first of a new shop's steps (Today.tsx) */
   dressed: boolean;
+  /** 商家后台 (T81): its face, over its own pages */
+  look: Pick<ShopLook, "color" | "logo" | "cover">;
   /** A merchant-uploaded cover that this shop can reuse on its goods. */
   cover?: string;
   /** 卖出第一单: when its first order came in (null: none yet, a helper's view, or before this was kept) */

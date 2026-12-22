@@ -3,8 +3,8 @@
 The room server and pages of 一起跳 · Dance Along. It wires the shared base in `games/party-base`
 (types, clock sync, calibration, scoring, the room state machine: pure functions, read its
 `CONTRACTS.md`) and the move library in `games/dance` (20 moves, 6 dances, and `session-flow.ts`,
-which lays a dance out beat by beat) to a Cloudflare Worker, one Durable Object per room, and two
-pages. The plan is `docs/dance-along.md`; the brief (what's done, what's next) is
+which lays a dance out beat by beat) to a Cloudflare Worker, one Durable Object per room, and its
+pages: the TV's 3D stage, the phones, one phone by itself, the moves to practise. The plan is `docs/dance-along.md`; the brief (what's done, what's next) is
 `docs/briefs/dance.md`. (打碟 · DJ Booth was planned on this base too; it was built in the site
 instead, `site/src/party/dj/`.)
 
@@ -35,14 +35,13 @@ instead, `site/src/party/dj/`.)
   once the dance has been heard (看结果, skipping the cool-down), or stop. While the warm-up or the
   dance plays, each of those buttons acts only once held for 0.7 s (it fills in as it's held), and
   the end of the room isn't there: the host dances with the phone in hand, and a palm brushing the
-  screen mustn't pause or stop the song for everyone (`holdButton` in `join.ts`). Paused, plain taps.
+  screen mustn't pause or stop the song for everyone (`Hold` in `src/client/phone/bits.tsx`). Paused, plain taps.
 - **The beats**: each phone judges its player's moves against the beat as the room hears it (the
   speaker's grid plus the TV's delay; `src/shared/taps.ts`, party-base's scoring windows) and sends
   the dance's beats a bar at a time (`beats`); after a dropped connection it sends them all again
   (the room keeps the newest of each beat, so twice does no harm). A move is a peak of the phone's
   motion (the motion sensor, phone in hand) or a beat the camera judged (the camera mode, below):
-  there's nothing to tap while a dance plays (Steve, 12-04); the box where the big button was only
-  shows each beat's verdict, small enough for a camera's preview to show under it. (The checks make
+  there's nothing to tap while a dance plays (Steve, 12-04). (The checks make
   moves with `partyDebug.tap()`. The host's TV-delay measurement still taps along to the TV's clicks.) The room keeps the beats (`src/server/tally.ts`), sends the speaker the floor together
   after each bar (the streak bar; full at 32 beats: fireworks), and at the end works out the
   results: each dancer's participation (party-base's `summarize`), and 最稳 (closest to the beat),
@@ -59,7 +58,7 @@ instead, `site/src/party/dj/`.)
   拍」, then 「就是这一拍，用力！」) and light the count gold; on it the coach lights up all over. A
   player who moves on it (on the beat at medium and hard, near it on easy: `goldOk`/`goldHit` in
   `src/shared/taps.ts`) gets 「金色！」 on the phone for a moment and a buzz (phones that can; not
-  iPhones), and their little dancer a gold ring and sparks. The phones' pulses say when their
+  iPhones), and their dancer sparks and a gold word. The phones' pulses say when their
   verdict is on a gold move (`g`); once every dancer's has come (or a second after it was heard)
   the TV cheers beside the floor's combo, 「金色动作！N 人跳中」, with fireworks when half or more
   got it. The results count each dancer's (`PlayerResult.gold` of `Results.golds`); none in the
@@ -92,27 +91,42 @@ instead, `site/src/party/dj/`.)
 - **On the TV as they really dance** (the camera mode): a camera player's phone sends their joints
   a dozen times a second (`{t:"pose"}`: 15 joints across and up in cm, `camera/body.ts liveJoints`,
   scaled to the coach's size and stood on the floor; the room passes them to the speaker at most
-  every `POSE_GAP_MS`, keeps none), and the TV draws their little dancer from them, eased, instead
-  of from the coach's move. The parts a beat got wrong (`offParts`: those the move is about, less
-  than 0.4 alike) go red a moment, on the TV and on the phone's preview, as Dance Central shows
-  what to fix.
-- **Stage lights** on the TV while a dance plays (`src/client/coach/lights.ts`): four beams of the
-  party's neon from the top of the screen, swaying over eight beats and kicking on each, gold on a
-  gold move, and a glow on the floor that grows with the floor's streak. A canvas behind everything
-  (the page's colour is on the body only, so it shows over it); the warm-up dimmer, off before the
-  dance's first beat and in the cool-down; with reduced motion the beams stand still.
-- **The results' highlight** (本场高光): while a dance plays the TV keeps each camera player's joints
-  and ratings as they come (`coach/clip.ts`: at most `TAKE_FRAMES`, cleared as the next dance
-  starts); the results pick the best eight beats in a row anyone danced with their camera (PERFECT 4
-  down to MISS 0, a gold move got one more) and play them back in slow motion as they were danced,
-  the words popping over the figure (`coach/replay.ts`), under 本场高光：Ann，连续 8 拍完美. With
-  reduced motion, their best moment stands still. Nobody with a camera: no highlight.
+  every `POSE_GAP_MS`, keeps none), and on the TV their own dancer moves by them, eased
+  (`stage/live.ts`), instead of by the coach's move. The parts a beat got wrong (`offParts`: those
+  the move is about, less than 0.4 alike) go red a moment, on the TV and on the phone's preview, as
+  Dance Central shows what to fix.
+- **The stage** (`src/client/stage/`, three.js, its own file `/party/stage.js`, loaded behind the
+  page): one scene from the lobby to the results, so nothing on the TV ever cuts to an empty page.
+  `world.ts` is the room: a ring of neon that beats, the turntable the coach stands on, a floor of
+  tiles that mirrors everyone, beams, dust, confetti, New Year lanterns, in the song's colours
+  (`src/shared/themes.ts`, as the site's own card). `show.ts` runs it: given a `Moment` (which scene,
+  whose song, what the coach does, the beat, the players, how much of each side the words take) it
+  puts everyone in their place (`places.ts`: the coach in the middle of what the words leave free,
+  the players at both wings, one class on the right in a lesson, a line at the bow) and moves the
+  camera. `dancer.ts` is a body: one model for the coach and all sixteen players
+  (`assets/dancer/dancer.gz`, 0.45 MB, modelled and rigged by `art/` in Blender; `pack.ts` reads
+  it), faces drawn on the head, clothes and hats per song (`dress.ts`, `print.ts`), arms and legs
+  reaching the coach's poses by IK (`bones.ts`), its glowing hand the one to follow. `troupe.ts` is
+  the players: each one's 团子 in their colour, moving as hard as their phone does. `stickers.ts`
+  photographs the coach's own poses for the card of moves.
+  It watches its own speed and leaves things out when a TV is slow (`Show.pace`: the mirror first,
+  then the glow, then sharpness); a device without a graphics chip gets the words, the move card's
+  drawings and the list of results on a plain neon background (`goFlat` in `screen.ts`). `?gl=any`
+  draws it in software at the lightest level (the checks), `?gl=full` with everything (pictures).
+  Reduced motion: the dancing stays (it's the lesson), the camera, beams, confetti and flashes don't.
+- **The results**: everyone comes to the front with their stars over their head (more than nine: a
+  list down the left), the star of the night in the middle on the turntable, their name on a gold
+  plaque. With a camera player it's the highlight (本场高光): while a dance plays the TV keeps each
+  camera player's joints and ratings as they come (`coach/clip.ts`: at most `TAKE_FRAMES`, cleared
+  as the next dance starts), picks the best eight beats in a row anyone danced (PERFECT 4 down to
+  MISS 0, a gold move got one more) and has their dancer do them again in slow motion. Without one,
+  the dancer with 最嗨 (or 最努力, 最稳) shows the dance's best moves. With reduced motion, their best
+  moment stands still.
 - **Stars** (as the dance games): with the results everyone gets 0 to 5 stars from their score
   (`src/shared/stars.ts`: 15, 35, 55, 75 and 90 take a star; 95 and up is 超级巨星 SUPERSTAR). The TV
   lights them a star at a time with a rising pop each (all at once when the results come back on
-  screen, or with reduced motion), on easy in the order the players came and without scores (no
-  ranking), on medium and hard best first with the score; beside the highlight when there is one.
-  Each phone shows its own stars.
+  screen, or with reduced motion); on easy nobody is ranked and no scores show. While a dance plays
+  each dancer's stars so far fill under their name. Each phone shows its own.
 - **The whole floor PERFECT together**: when every dancer dancing now (two or more) gets the same
   beat PERFECT (their words within 450 ms), the floor's line says 全场完美！, the lights flash a third of
   a second (brighter, no strobing) and there's a boom; then not again for six seconds. And a
@@ -131,69 +145,66 @@ instead, `site/src/party/dj/`.)
   can't help a team; someone back after their seat had gone dances for the same team); level scores
   go to the team that hit more of its beats, then a draw. The host can't move the only one on a team
   across. (Codex and Gemini reviewed the rules.) The phones show their team by their name;
-  the TV colours each team's little dancers (warm for Red, cool for Blue), shows a tug-of-war bar of
+  the TV dresses each team's dancers in its colour, shows a tug-of-war bar of
   the two scores so far while the dance plays (over the beats every phone dancing has sent: a bar
   on its way doesn't dip it), and with the results who won (红队赢了！), the two scores and the dances
   each has won (红队 2 : 1 蓝队). Not for the metronome. The state carries `teams` and `teamWins`, the
   floor `teams`, the results `teams`.
-- **战报卡, the share card**: after a dance, 保存战报 (Save my card) on the phone makes a PNG
-  with the dancer’s stars, score, highlights and team result. Long-press to save it or share it
-  on supported phones. Its QR code and the link for an ended or missing room lead to Dance Along
-  on changle.ca to start another game.
+- **战报卡, the share card** (`src/client/share.ts`, words `src/shared/card.ts`): after a dance, 晒一下我的战绩 (Share
+  my result) on the phone makes a picture: the player's 团子 on the song's own stage colours, stars,
+  what they won, the team result, and a ticket with a QR code to Dance Along (`?from=qr`). Long-press
+  to save it, or share it on phones that can. The link of an ended or missing room leads to Dance
+  Along on changle.ca to start another game.
 - **A word over every dancer, every beat** (as the dance games): 完美 PERFECT, 超棒 SUPER, 不错 GOOD,
   还行 OK, 错过 MISS, 金色！GOLD! on a gold move got (`ratingOf` in `src/shared/taps.ts`: a hit by how
   near the beat, and with the camera by how like the coach too; the TV's language). A pulse with a
   verdict carries it (`r`) and the parts wrong (`o`). Only for the show: scores and awards go by the
   verdicts.
-- **`/party/screen`**, the speaker (`src/client/screen.ts`): it opens its room as it loads (a
+- **`/party/screen`**, the speaker (`src/client/screen.ts` works everything out; `src/client/tv/hud.tsx`
+  and `tv.css` are the words over the stage, in units of a full-HD pixel so every screen has the same
+  layout): it opens its room as it loads (a
   reload goes back into its own: the code is in the address) and has nothing to press (Steve,
   12 Nov: the phones pick the songs and start them; the TV speaks the host's phone's language,
   `lang` in the state message). It asks for a tap only to set itself up, in the lobby: a browser
   plays a page's sound only after a tap on it, so the first tap anywhere starts the audio and keeps
   the screen on (Chrome come from a tap on /party's link may need none); on an iPhone, an iPad or in
-  Safari, one more on a video it shows for that (YouTube's player wants its own tap, once). Then the
-  room code and QR code, the players , and the TV's delay when the
-  host measures it from their phone (校准电视延迟, in the lobby: 8 clicks 1.2 s apart, the host's
-  taps in speaker time, `calibrateFromTaps()`; three tries; the host can skip). Nothing waits for
-  it: a dance starts as soon as it's picked. A room that hasn't measured it learns it as each dance
-  finishes instead: people move to what they hear, so when the moves sat late by the same amount
-  beat after beat (at least 32 of them, half within 80 ms of their middle, 40 ms or more off), the
-  room hears that much later (`learnedShift` in `src/server/tally.ts`, party-base's
+  Safari, one more on a video it shows for that (YouTube's player wants its own tap, once).
+  The lobby: a ticket with the QR code (520 px of a full-HD screen: read from a sofa) and the code;
+  the coach shows off the songs one after another in their clothes, two moves each (`tv/demo.ts`,
+  `src/shared/signature.ts`), the ones guests asked for first, New Year's in season; music that grows
+  as people come in; every new player walks on, waves, and moves when their phone does, so everyone
+  sees the phone works before a song starts. What a guest would like to dance is in a bubble over
+  their head.
+  The TV's delay when the host measures it from their phone (校准电视延迟, in the lobby: 8 clicks
+  1.2 s apart, the host's taps in speaker time, `calibrateFromTaps()`; three tries; the host can
+  skip). Nothing waits for it: a dance starts as soon as it's picked. A room that hasn't measured it
+  learns it as each dance finishes instead: people move to what they hear, so when the moves sat late
+  by the same amount beat after beat (at least 32 of them, half within 80 ms of their middle, 40 ms or
+  more off), the room hears that much later (`learnedShift` in `src/server/tally.ts`, party-base's
   `DELAY_LEARNED`), and the next dance is flashed and judged by it. `?timing` shows the clock
   readout for the field test.
   暂停 / 继续 (the host, while the lead or the dance plays): `RoutineInfo.pausedAt`; nothing plays
   on the pages while it's set (`anchorsOf` gives none), the song's video holds where it is, and
   nothing ends; 继续 moves everything later by the pause plus 1.5 s (`RESUME_LEAD_MS`), so the
   last moments before it play again first (party-base's `RESUMED` for the dance's beat 0).
-  A phone can be the stage, mirrored to the TV: sideways it lays everything out on one short
-  screen (the song's video at 356×200, YouTube's 200 px at least, the move and count under it, the
-  coach beside); held upright it asks to be turned (an iPhone's page can't turn itself; Android's
-  Chrome goes full screen and sideways with the setup's tap). It's never a player. While a dance plays: its tune (below), the 3D coach dancing each move on
-  the beat (below) and beside it the words: the stage, the move in both languages and how to do it,
-  the 8-count, the next move 2 beats ahead, the floor. A song's own move is taught step by step
-  there for someone who has never danced (`src/shared/steps.ts`: how to stand, what to
-  do on each count, a tip), the count being danced lit up; on a phone as the stage, only that line. Along the bottom, everyone's little dancer
-  (`src/client/coach/crowd.ts`): a neon stick figure in their colour doing the coach's move as hard
-  as they are moving, from their phone's `pulse` (8 a second at most: the sensor's or the camera's
-  energy, and each beat's verdict; the room passes it to the speaker and keeps nothing), sparking on
-  each beat they hit. Sounds for the room (`synth.ts`): a pop for a hit (a note higher for each in
-  a row), bells every 8 beats of the floor's streak, a boom with the fireworks, a fanfare for the
-  results. Then the results.
-- **The 3D coach** (`src/client/coach/`): a cartoon dance teacher built in three.js from rounded
-  shapes (no model file, nothing to license), on a skeleton named like Mixamo's. Each move of the
-  library is a loop of key frames on the beat (`moves.ts`: hands and feet as positions, the way a
-  teacher says it; `pose.ts`: the pose, blending, the bounce on every beat); the arms and legs reach
-  them by two-bone IK (`rig.ts`). It's everyone's mirror: what it does on the screen's left, the
-  players do on their left. The stage (`stage.ts`): lights, a floor ring on the beat, trails behind
-  the hands, footprints where the feet land, fireworks with the floor's. It draws only with a
-  graphics chip (`index.ts`); in software, or when its first 90 frames run slower than 20 a second,
-  the page keeps the coach in words. Reduced motion: it still dances (that's the lesson), the
-  flashes and swinging lights stop. Between dances, on a TV with room for it below the players
-  (200 px at least, 560 at most, down to the bottom of the screen: not on a phone as the stage),
-  it stands by in the lobby (breathing, a wave every 8 s) and at the results, in the song's outfit
-  there; as a dance ends it cheers for 8 beats with the fanfare, with fireworks when anyone danced
-  (`frameLobby` in `screen.ts`: drawn 30 times a second at most; not with reduced motion, as it's
-  only there to look at, nor when the page with it runs slower than 25 frames a second).
+  A song starts with its name in lights and the coach coming on in its clothes. While it plays: the
+  coach in the middle; at the top right one card, the move's name, four pictures of it over the
+  8-count, the count, and in its foot what comes next with its picture and a countdown; the song and
+  how far it is along the bottom; the video at the top left. In a lesson, what to do on each count
+  under the video (`src/shared/steps.ts`: how to stand, each count, a tip), the count being danced lit
+  up, and whose turn it is.
+  A phone can be the stage, mirrored to the TV: sideways it's the same picture (the video never under
+  200 px high, YouTube's rule); held upright it asks to be turned (an iPhone's page can't turn itself;
+  Android's Chrome goes full screen and sideways with the setup's tap). It's never a player.
+  Sounds for the room (`synth.ts`): a pop for a hit (a note higher for each in a row), bells every 8
+  beats of the floor's streak, a boom with the fireworks, a fanfare for the results.
+- **How the coach moves** (`src/client/coach/`): each move of the library is a loop of key frames on
+  the beat (`moves.ts`: hands and feet as positions, the way a teacher says it; `pose.ts`: the pose,
+  blending, the bounce on every beat; `style.ts`: faces and clothes per song), read by the
+  stage's dancer and by the camera mode's judge (`sizes.ts`). It's everyone's mirror:
+  what it does on the screen's left, the players do on their left. (`crowd.ts` draws the
+  flat fallback's small dancers and the move card's figures there; `rig.ts`, `stage.ts`, `lights.ts`
+  and `replay.ts` are the coach of before 2026-12-22, no longer built into any page.)
 - **The practice dances' tunes** (`src/client/tunes.ts`): each of the library's six dances has a
   song of its own, written there as notes (简谱: a melody, two chords an 8-count, a bass line, how
   the chords are played, drum patterns) and played on the beat by `src/client/synth.ts`'s Web Audio
@@ -236,8 +247,9 @@ instead, `site/src/party/dj/`.)
   Safari not before someone has tapped the video once, so it can play with sound), then the video
   plays from its start: its intro, a count-in on its last 4 beats (every song's first beat is at least
   4 beats into its video), the dance. While it plays, the
-  speaker reads the video's clock every 4 ms and tells the room where the song's first beat really
-  is (`songAt`); more than 20 ms off, the room moves the dance's beat there (party-base's
+  speaker reads the video's clock every 4 ms (`src/shared/videoclock.ts`: the player's page hands on
+  a copy of it a few times a second, late when the TV is busy, so the earliest 0:00 of the last three
+  seconds is the true one) and tells the room where the song's first beat really is (`songAt`); more than 20 ms off, the room moves the dance's beat there (party-base's
   `BEAT_MOVED`, however far: a video a minute late is followed too) and every page follows. When
   the video should be playing and hasn't for 1.2 s (stalled, an ad, stopped till someone taps it:
   `Tube.stuckMs`), the speaker says so (`songStall`) and the room holds the dance
@@ -246,17 +258,56 @@ instead, `site/src/party/dj/`.)
   dance is over the video fades out over 2.5 s and stops (`Tube.fadeOut`), so the song never plays
   on without the coach. YouTube refusing the video (`songFailed`): back to the lobby, and the phones
   say why. No 这一段再来 in a song.
-- **`/party/moves`** (`src/client/moves.ts`): the 20 moves (and under them the songs' own, song by
-  song), each danced by the coach at its own
-  tempo (or slowed down), with a click track: to look at before a party. `?move=<id>` picks one,
-  `?still=<beat>` stops it there, `?gl=any` draws it in a browser without a graphics chip (the
-  checks' Chromium); `window.coachShow(id, beat)` and `coachTick(id, beat, count, ms)` are for
-  photographing it.
-- **`/party/join`**, a phone (`src/client/join.ts`): code and name, clock sync, a flash on every
-  beat the room hears, the motion sensor's switch (开体感); while a dance plays, the move, the
-  count, what's next, each beat's verdict and how hard you're moving; the player's own results. For the host: pick a dance or a song, steer it, measure
-  the TV's delay, the 120 BPM metronome (the timing test in `docs/field-notes/2026-11-01.md`), end
-  the room. Each phone tells the room its language (`lang`): the TV speaks the host's.
+- **`/party/moves`** (`src/client/moves.tsx`): every move danced by the coach on the TV's own stage,
+  song by song and the practice dances', at its own tempo or slowed down, with a click track and what
+  to do on each count: to learn at home before a party. `?move=<id>` picks one, `?still=<beat>` stops
+  it there; `window.coachShow(id, beat)` is for photographing it.
+- **`/party/join`**, a phone: `src/client/join.ts` is its clockwork (the clock, the sensors, the beats,
+  what's true now as one `PhoneView`), `src/client/phone/` what it looks like (`ui.tsx`, `bits.tsx`,
+  `phone.css`). Coming in: pick a 团子 (16 of them, `src/shared/looks.ts`; its colour is yours all
+  evening, here and on the TV), a name if you like, one button; that tap also turns the motion sensor
+  on. Between dances: your 团子 moves as your hand does, so you see the phone follows you; the songs are
+  shelves of pictures (`assets/covers`, the coach in each song's clothes). The host taps one and a
+  sheet asks 先学再跳 / 直接跳; a guest taps one to ask for it (`{t:"want"}`), which shows on the host's
+  card and on the TV. While a dance plays the phone is a glow stick: the whole screen in your colour,
+  a pulse of light on each beat the room hears, your 团子 dancing with you, the word for each beat big
+  enough to read at arm's length; the host has 暂停 / 停下 along the bottom, held for 0.7 s. After it:
+  your stars, what you won, the share card, and the next song. Sheets follow the finger, and close with
+  a drag, the phone's back button or Escape. Each phone tells the room its language (`lang`): the TV
+  speaks the host's. The host's 「⋯」: the language, the camera, measuring the TV's delay, ending the
+  room; `?timing` adds the 120 BPM metronome for the timing test in `docs/field-notes/2026-11-01.md`.
+- **One phone by itself, `/party/solo`** (a tablet or a laptop too): `solo.html` is the TV's page with
+  `class="solo"` (`SOLO` in `src/client/tv/solo.ts`): the stage, its room, the video, the sounds. The
+  phone's page (`/party/join?solo`) lies over it in a frame of its own, see-through where it shows
+  nothing, and joins that room as its only player and host, so a dance is judged, scored and drawn
+  exactly as it is with a TV. The two talk directly only for what a room can't do (`window.partySolo`):
+  a tap on the phone's page turning the stage's sound on, the next song's video got ready, how much of
+  the screen the phone's page takes. What it shows is `src/client/phone/solo.tsx`:
+  the songs under the coach showing them off (a tap on the stage picks the one it's showing); getting
+  ready, with the camera: the phone stood up, its player far enough back to be seen head to toe (said
+  out loud too, by the browser's own voice, as they're across the room), **both hands over the head for
+  0.9 s to start** (`raised` in `camera/sense.ts`), so nobody runs back from the phone; a bar while it
+  plays, with what the camera sees; the results, where both hands up again (1.5 s, from 5 s in: people
+  cheer first) dance it once more. Without a camera, or by choice, they follow along unscored. An iPhone
+  or Safari asks for one tap on the first song's video, before the player steps back. The camera rests
+  30 s after nobody needs it.
+  Upright (`src/client/tv/solo.css`): the video across the top (never under 200 px, nothing over it: the
+  frame is only a bar while a song plays), the move and what's next under it, the coach head to toe in
+  what's left (`Moment.heights`, measured from the page), the bar. On its side it's laid out as the TV.
+- **`/party`** (`src/client/start.tsx`): on this device by itself, or on the TV with everyone; whichever
+  this device is better at comes first.
+- **The pictures** are the stage's own dancer, photographed: `node scripts/covers.cjs [ids…]` (software
+  3D in Chromium, a few minutes) draws `assets/covers/<song>.webp` and the 16 players' portraits,
+  `assets/people/<look>.webp` (face), `-a` (waving), `-b` (cheering), from `art/covers.ts`. Add a song:
+  give it its two lobby moves and its cover pose in `src/shared/signature.ts`, then draw its cover.
+- **Our own counter** (`src/client/track.ts`, grow-C1): the TV counts a dance started (`start`, later
+  ones `again`), a phone coming in (`join`: scan or code) and a card shared (`share`); one phone by
+  itself counts as `one` instead of `tv`. Nothing about anyone.
+- **What the pages may load** (`scripts/build.mjs`, the `content-security-policy` in `dist/client/_headers`):
+  our own files, YouTube's player, Cloudflare's visitor statistics, our counter. Something new from
+  outside has to be let in there. The build also gives every file an address with a mark of what's in
+  it, so browsers keep it for good, and writes a plain line before each style older browsers can't
+  read (`older()`: `color-mix()`, `dvh`).
 - **From a changle.ca table** (the site's `site/src/party/dance/link.ts`): the phones come with
   `?table=` (kept in the address as they join) and the stage too; both pages then have 回到桌子 /
   Back to the table in their top bar (a phone to `/t/TABLE`; the stage to the page that sent it,
@@ -268,9 +319,7 @@ instead, `site/src/party/dj/`.)
 - **测量 / Timing**: the speaker's clock in big digits, for the field test (a photo of the two
   screens side by side shows the error); on a phone its button, on the speaker page `?timing`.
 
-The pages are still plain around the coach: the real speaker screen and phone screen are cards C3
-and C4 (`docs/codex-tasks/dance-C3-speaker-screen.md`, `dance-C4-phone-screen.md`), to be rewritten
-around the coach. The words the pages show are in `src/client/words.ts`.
+The words the pages show are in `src/client/words.ts`.
 
 ## Run it
 
@@ -278,8 +327,8 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams, the New Year songs: 162 tests
-npm run dev                            # http://127.0.0.1:8787/party/screen and /party/join
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams, the New Year songs, the stage, the video's clock, the sign to start: 196 tests
+npm run dev                            # http://127.0.0.1:8787/party (the TV: /party/screen, a phone: /party/join, one phone by itself: /party/solo)
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```
 
@@ -317,7 +366,7 @@ Claude app, for the twenty so far).
 
 `scripts/motion-check.cjs` (the same Worker) dances the short test dance with the motion sensor:
 Ann's phone gets a pretend hand (a bump of acceleration on every beat she hears), Bob taps late,
-Cat stands still; the speaker page draws the 3D coach in software (`?gl=any`). Checked: the pulses
+Cat stands still; the speaker page draws the 3D stage in software (`?gl=any`). Checked: the pulses
 reach the TV, Ann's moves count on the beat, Cat is in no results. It saves screenshots of the TV
 in the folder given. About a minute and a half.
 
@@ -328,6 +377,12 @@ team names, its bar while the dance plays (Red ahead), who won on the TV and on 
 tally, the TV's results fitting the screen (nobody scrolls a TV; `W=1280 H=720` for a short one),
 the tally kept in the lobby, turning it off, and no page errors. About a minute.
 
+`scripts/solo-check.cjs` (the same Worker) dances on one phone by itself with a pretend YouTube player and
+a pretend camera. Checked: one player, the host; it waits for the sign, and both hands up start the
+song; the video in sight, 200 px high or more, with nothing of ours over it; a word and the stars for the
+beats; a player like the coach scores; both hands up again after the results; Safari's one tap on the
+video asked for before the first song; no page errors. About a minute and a half.
+
 `scripts/camera-check.cjs` (the same Worker) dances the short test dance in the camera mode: Ann's
 and Bob's cameras are pretend ones (no camera, no model: `partyDebug.camera`), Ann dancing the
 coach's moves and Bob standing still; Cat's is Chromium's fake camera playing `CAMERA_Y4M` (a
@@ -336,6 +391,16 @@ real pose model, opened from the button. Checked: Ann on at least 80% of the bea
 most 35%, Cat's camera sees head to toe, the TV (1920×1080) draws Ann and Bob from their own joints
 with a word over Ann, the results' highlight is Ann's (played back), Ann's five stars lit, no page errors. Screenshots of the phones in the folder
 given. About a minute.
+
+`scripts/ios-look.mjs` plays a short dance in Apple's own Safari, an iPad simulator as the TV and an
+iPhone simulator as the host's phone, and photographs each step. It needs a Mac: put the label
+`party-look` on a pull request and GitHub runs it (`.github/workflows/party-look.yml`); the pictures are
+the run's artifact.
+
+The dancer's model is made by code: `art/` (Blender as a Python package: `pip install bpy numpy pillow scikit-image`,
+Python 3.11). `python art/pack.py` models, rigs, dresses and packs the whole of it into
+`assets/dancer/dancer.gz` in about 6 minutes; run it only after changing something in `art/`, then
+redraw the pictures (`node scripts/covers.cjs`).
 
 ## Live
 

@@ -21,7 +21,7 @@
 ## 文件
 
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/limbo.ts`（每种杆子要什么、跟着动的杆的路线 `barAngleAt`、派对怎么抽）
-- 页面：`site/src/party/limbo/`，单机 `Limbo.tsx`，联机 `NetLimbo.tsx`，电视 `TvLimbo.tsx`，三个都用同一个全屏舞台（`Stage.tsx`）。`Cue.tsx` 是有人仰的时候给全屋看的东西（`readPose`、`readFollow`、`readBlind` 把读数变成「多亮、哪句话、撑了多少」，`CueSign` 那一句，`EdgeRing` 屏幕边上的撑住进度，`useChest` 手机贴上胸口自己开始）；`guide.tsx` 是玩法选择、三张图的说明、一句话的要求、规则页的字；`Keepsake.tsx`、`poster.ts` 是结束的海报；`tally.ts` 是名次、称号、这部手机的纪录；`parts.tsx` 只剩传感器的几个钩子（`useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding`）和 `useLinger`、`useMoment`、`useUncovered`。样式全在 `site/src/styles/limbo.css`（12-21 起从 `party.css` 搬出来），电视多几条在 `tv-limbo.css`。
+- 页面：`site/src/party/limbo/`，单机 `Limbo.tsx`，联机 `NetLimbo.tsx`，电视 `TvLimbo.tsx`，三个都用同一个全屏舞台（`Stage.tsx`）。`Cue.tsx` 是有人仰的时候给全屋看的东西（`readPose`、`readFollow`、`readBlind` 把读数变成「多亮、哪句话、撑了多少」，`CueSign` 那一句，`EdgeRing` 屏幕边上的撑住进度，`useChest` 手机贴上胸口自己开始）；`guide.tsx` 是三张图的说明、一句话的要求、规则页的字；`Modes.tsx` 是选玩法（按钮上面一行，点开是单子）；`replay.ts` 是结束的回放；`tip.ts` 是歪手机时画面跟着转；`Keepsake.tsx`、`poster.ts` 是结束的海报；`tally.ts` 是名次、称号、这部手机的纪录；`parts.tsx` 只剩传感器的几个钩子（`useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding`）和 `useLinger`、`useMoment`、`useUncovered`。样式全在 `site/src/styles/limbo.css`（12-21 起从 `party.css` 搬出来），电视多几条在 `tv-limbo.css`。
 - 只支持竖屏：`site/src/party/limbo/portrait.ts`（`usePortrait`，单机和联机的手机页都挂着；`<html data-portrait>` 说这页只竖着玩，`data-turned="ccw|cw"` 说手机转到了哪边；`limbo.css` 开头那段把 body 画成竖屏大小再反向转回去）。横屏布局的几个共用文件在 `data-turned` 时让开（`styles/landscape.css`、`games/GameShell.css`、`ui/GameHeader.css` 的 720px 那段、`styles/components.css` 的 720px 那段，都包在零权重的 `:where(html:not([data-turned]))` 里；`ui/GameHeader.tsx` 的桌面判断、`ui/ScreenHints.tsx` 的「横过来」提示也看这两个属性）
 - 判定的小零件：`site/src/party/limbo/measure.ts`（纯函数：`atBar`、`atSide` 到位的迟滞，`holdAfter` 只掉不清零的撑住进度；站直校准 `standingWatch`、`standingOf`、`leanFrom`；仰过头会摔 `fallLine`、`pastAfter`、`nearFall`；`parts.tsx` 的 `useLean`、`usePose`、`useFollow`、`useBlindLock`、`useStanding` 用它）
 - 电视：`site/src/party/limbo/TvLimbo.tsx`（大屏对话写的；12-21 起整屏就是手机的舞台：所有人并排站在杆后、头上有名字、跟着各自的手机仰，天上一个大字，底下一句这一杆要什么）。
@@ -37,12 +37,30 @@
 
 - `site/tests/engine.test.ts` 里名字以 `limbo` 开头的测试
 - `site/tests/limbo-measure.test.ts`：判定的小零件和滤波（`eulerOf` 反得回去；滤波：不动就是原值、±2° 的抖只剩五分之一、仰 30° 在 60 Hz 下 170 ms 内读到、20 Hz 的假传感器 300 ms；迟滞和撑住进度的数；站直校准：倒数里什么算站着、取最低的那次、手里拿着不算、站直 16° 按 10° 算、平躺还是 90°、鞠躬不算站直；仰过头：摔倒线在横杆后 20°、过线 350 ms 算摔、晃过去马上回来不算、70° 及更深的杆没有线）。CI 的 `site.yml` 里有它一行。
+- `site/tests/limbo-replay.test.ts`：回放留了什么（最后三秒、从站直开始、举着不动的也在）、挑哪几段、差几度。CI 的 `site.yml` 里有它一行。
 - `site/tests/limbo-figure.test.ts`：3D 小人不穿杆、不穿立柱。用舞台上同一个身体（同样的零件、同样的摆法），每个零件的角和棱上每 4 厘米一个点，照舞台的走法一帧一帧过杆（60 帧和 30 帧，从正好到位、差 2° 的迟滞、躺平三种姿势出发），量每个点离横杆和立柱多远：17 根杆、歪着的杆、前后排、1 到 15 人的站位；还有横杆高度、过杆计划 `planPass`、绕立柱回去的路线、站位 `placesFor` 的数。CI 的 `site.yml` 里有它一行，跑的是每排两头加抽样（CI 上 9 秒）；`FULL=1 npx tsx tests/limbo-figure.test.ts` 跑每个位置每种过法（十分钟），改 `figure.ts` 的姿势、站位、过杆以后跑一遍。
 - `site/scripts/limbo3d_check.py`：3D 舞台。无头浏览器只会软件画 WebGL，脚本用 `window.__limboGl` 强行要 3D（不要的话就是平面画的那版），单机、联机三部手机、跟着动的杆和歪着过、电视、矮屏都走一遍，读 `window.__limbo3d`（draw calls、三角形、镜头、每个人在哪干什么）并截图到 `$SHOTS` 下 `lb3d-*.png`，自己看。只在 dev 里有的钩子：`window.__limboSlow = 0.1` 放慢，`window.__limboManual = true` 之后用 `__limboRun(秒, 帧率)` 手动走。
 - `site/scripts/watch_test.py limbo`（大屏对话的脚本，林波舞那段归这里）：三部手机加电视，经典两杆再盲仰；手机都开着假传感器，靠仰和超时定过没过；电视上看的是巨字（`P.said`）和舞台上每个人的姿势（`P.poses`）。
 - `site/scripts/party_test.py`（单机和联机）：`limbo` 跑经典、`t_limbo_handsfree`（假传感器带朝向：读完翻过来贴胸口自己倒数，翻回去取消，过完自己换人，还贴着上一个人的胸口不算）、联机三部手机（一部当观众）、盲仰、仰过头和站直校准、最后一个人摔倒；`limbo-variants` 跑稳住、跟着动的杆、歪着过、派对和真杆子，单机联机都有；`limbo-coach` 听提示音；`limbo-band` 听乐队每杆换挡。
 
 ## 定过的事
+
+- **破纪录放烟花、跨年的纸帽子（2026-12-22，大改版的第四批，最后一批）**
+  - 破了这部手机的纪录，结束时天黑下来放烟花（`scene3d/fireworks.ts`：火箭从地平线升上去，开成一团、一圈，或者金色的垂柳；一次十三发，约十二秒；每开一发，人身上亮一下那个颜色，闷响加噼啪声）。烟花要黑天才好看，所以冠军那一刻换成晚上（`hours.ts` 的 `SHOW`、`showAt`），回放时又回到那一杆的天。放烟花时不放天灯。海报里也有三朵（`pose()`，位置固定）。平面画的那版也有，水里不画倒影。
+  - 一个人练习破了纪录，也上台子戴皇冠。
+  - 联机每部手机也记自己主人最深的一杆，破了写「你的新纪录」，自己手机上放烟花；声音只有冠军的手机响。电视上冠军每次都有烟花。
+  - 12 月 27 日到 1 月 1 日，圣诞帽换成纸帽子（自己衣服的颜色加金条，`season.ts` 的 `festiveOn`，团子也戴），这几天每局冠军都有烟花。开发时加 `?now=2026-12-31T20:00` 可以预览。
+  - 帽子不穿杆（`scene3d/hats.ts`）：杆从头上过的时候帽子被压扁，过去以后弹起来；圣诞帽的毛边压不扁，戴着它的人多蹲 5 厘米。之前圣诞帽在 20° 那几杆会从横杆里穿过去。`limbo-figure.test.ts` 第 9 段一帧一帧量帽子的每个点。
+- **精彩回放、看得到自己的成绩、全过降两格（2026-12-22，大改版的第三批）**
+  - 精彩回放（`replay.ts`）：仰的人自己从来看不到自己仰的样子（手机在胸口）。手机测到的每一下都留着（40 毫秒一个点，留最后三秒，只在这一页里，不上传），冠军出来 4 秒后舞台重放这局最好看的几段：最惨的一摔、就差一点（写「差 3°」）、最抖的一杆，最后是最深的一杆；最多三段，尽量是不同的人，段与段之间横杆的条纹扫过去；放三轮就停在冠军。单机、联机、电视都有（联机别人的那几段用桌子上每秒三次的读数补）。跟着动的杆和盲仰没有回放；「减少动态效果」打开时没有。点「存海报」时回放停下，画面回到冠军。
+  - 过没过的画面等仰的人看完：手机还贴在他胸口时一直停在「过了 / 摔了」，拿下来以后再留 2.6 秒才换下一个人（至少 3.8 秒；一直不拿下来，8 秒后照样往下走）。按钮上的进度条从知道什么时候换开始走（`Limbo.tsx` 的 `NEXT_MS`、`LOOK_MS`、`WORN_MS`，`measure.ts` `handover()` 的 `taken`）。
+  - 全过了一次降两格（只有单机传手机，真杆子和盲仰不算）：六个人传一部手机，一杆要一分半，前几杆人人都过，等得没意思。大字上面写「全过了，降两格」，棘轮响两遍；杆数照打过的数（`skips`）。联机大家同时仰，不用。
+  - 彩色的大字出来时灯光暗下去（`Backdrop.tsx` 的 `.lbs-dusk`，太阳变成余烬）：新的一杆、过了、没过；原来绿字和红字压在橙色太阳上，隔远了分不清。电视上只在报杆时暗，开始仰就亮回来。
+  - 拿在手里左右歪一下手机，画面跟着转一点，像隔着窗看（`tip.ts`；贴在胸口的时候不动；iPhone 要先允许过动作感应）。舞台上谁都可以戳，会跳一下叫一声。
+  - 选玩法跟别的游戏一样了（全站设计 #1850 的「一行 + 换」）：按钮上面一行写现在是什么、怎么过，点开是七种玩法的单子，每种一张小图一句话，点一下就选好、单子自己收起，身后的横杆跟着变。原来是一排横着滑的按钮，有四个在屏幕外面，也不说是什么。单机、联机同一个 `ModeLine`。
+  - 顶上那排人换成每个人自己的颜色（和衣服一样），角上是罚了几口。
+  - 名字不再互相盖住（`tags.ts`：同一排的往两边让开，不出屏幕，也不压到巨字），九个长名字也看得全。电视上「点一下打开声音」那条不再盖住杆数，大厅的说明不再压在人脚上。
+  - 已知、没改：跟着动的杆摆 20°，站在中间不动也一直在 ±12° 里，能过；要改就是规则变严，等 Steve 说。
 
 - **存海报、水声、造型、护着（2026-12-22，大改版的第二批）**
   - 存海报：结束页「存海报」画一张 1080×1440 的图（`poster.ts`，点了才下载才画）：最后那一杆的天空、冠军的名字站在地平线上、舞台上此刻的所有人（`world.ts` 的 `still()`：同一张画布临时放大拍一张，马上还原，看不见）、名次、二维码（`changle.ca/g/limbo?from=poster`）。名字长的时候镜头抬高，冠军的手不挡字。一个人玩的写「你能比我低吗？」。`Keepsake.tsx` 管按钮和弹层：手机走系统分享，电脑下载，微信里长按。分享和保存都记一次 `share`。
@@ -149,6 +167,8 @@
 - 跟着动的杆在「减少动态效果」打开时横杆照样动：动就是这个玩法本身。
 
 ## 交给别的对话
+
+- 平台 · 首页与上线（2026-12-22）：线上每页的控制台有一条「Executing inline script violates … Content Security Policy」。被拦的不是我们的脚本，是 Cloudflare 自己插进页面的机器人检测（`(function(){function c(){var b=a.contentDocument…`，每次内容不同，没法写进白名单）。页面不受影响；要消掉的话，在 Cloudflare 后台关掉 JavaScript Detections，或者不管它。
 
 - 首页与上线（2026-12-21）：新首页没有 `.online-btn` 了，联机入口是底栏的 `.dock-join`（填名字，再点 `.join-open` 开一桌）。`party_test.py` 的 `seat_table` 已经改好（`watch_test.py`、`limbo3d_check.py` 用的也是它）；`net_test.py`、`live_check.py`、`routes_check.py`、`account_*`、`moments*_check.py`、`admin_check.py`、`tune_quiz_check.py` 里还是旧的，跑之前要照样改。另外首页的转盘自己转进来时会震动，浏览器在有人点过之前不让震，控制台报「Blocked call to navigator.vibrate」（没有坏处，`party_test.py` 已经不算它）。
 - 平台 · 大屏（2026-12-21）：`TvLimbo.tsx` 重写了：整屏是手机的同一个舞台（`LimboStage`），不再有左右的小框和 `TvLineup`、`Lineup`；大字、名字、出局的话都在 `.lbs-word` 和 `.lbs-over` 里，最下面一句 `.tvlb-line` 避开右下角的二维码。`tv-limbo.css` 跟着换了。`watch_test.py limbo` 改成看 `window.__limbo3d.poses`。`tv/show.tsx` 没动。

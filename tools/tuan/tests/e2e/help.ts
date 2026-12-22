@@ -52,11 +52,13 @@ export async function storeOf(request: APIRequestContext, slug: string, more = 0
 /** The group buy as anyone sees it. */
 export const offerOf = async (request: APIRequestContext, id: string) => (await (await request.get(`/tuan/api/offers/${id}`)).json()) as OfferPage;
 
+/** Each of these orders comes from a network of its own: one may place 300 in a day, and the whole run places more. */
+let networks = 0;
 /** An order sent straight to the API, as a phone would: `lines` are [the start of an item's name, amount]. Picked up at the first point unless `more` says otherwise. */
 export async function order(request: APIRequestContext, id: string, who: { name: string; phone: string }, lines: [string, number][], more: Record<string, unknown> = {}): Promise<OrderPage> {
   const offer = await offerOf(request, id);
   const item = (name: string) => offer.items.find((one) => one.name.startsWith(name))!.id;
-  const sent = await request.post(`/tuan/api/offers/${id}/orders`, { data: { key: `${word()}${word()}${word()}`, ...who, how: "pickup", pickupId: offer.points[0].id, lines: lines.map(([name, qty]) => ({ itemId: item(name), qty })), ...more } });
+  const sent = await request.post(`/tuan/api/offers/${id}/orders`, { headers: { "cf-connecting-ip": `198.51.101.${1 + (networks++ % 250)}` }, data: { key: `${word()}${word()}${word()}`, ...who, how: "pickup", pickupId: offer.points[0].id, lines: lines.map(([name, qty]) => ({ itemId: item(name), qty })), ...more } });
   expect(sent.status(), await sent.text()).toBe(201);
   return (await sent.json()) as OrderPage;
 }
@@ -109,7 +111,8 @@ export async function still(page: Page): Promise<void> {
  * radio or its tick box), and nothing reaches past the screen's edges (but what scrolls sideways inside
  * its own strip: the section chips, this phone's orders on home, home's finds once there are more
  * than a few, demo shops, the cart's 凑单, checkout's days to book, on a shop's page its chips, its
- * first shelf, its latest reviews and its next times to book, and a hall's day across its tables).
+ * first shelf, its latest reviews and its next times to book, a hall's day across its tables, and the
+ * views of a merchant's orders).
  */
 export async function fits(page: Page, where: string): Promise<void> {
   // (sizes are measured when nothing is still moving: a stepper popping in is smaller for a moment)
@@ -126,7 +129,7 @@ export async function fits(page: Page, where: string): Promise<void> {
       if (box.width < 43.5 || box.height < 43.5) small.push(`${name(el)} ${Math.round(box.width)}×${Math.round(box.height)}`);
     }
     const wide: string[] = [];
-    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline";
+    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline, .wb-views";
     for (const el of document.querySelectorAll("#app *")) {
       if (el.closest(strips) && !el.matches(strips)) continue;
       const box = el.getBoundingClientRect();

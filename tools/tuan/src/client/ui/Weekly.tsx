@@ -6,8 +6,8 @@ import { WEEKLY_DAYS, weeklyPicks, weeklyPost, type WeeklyInput, type WeeklyWord
 import { XHS_TITLE_MAX, xhsText } from "../../engine/xhs";
 import { getHome, getMy, getOffer, getShop, photoUrl } from "../api";
 import { dayText, inWeChat, t, whenText } from "../i18n";
-import { IconBack, LangSwitch, Skeleton, useLang, useTitle } from "./common";
-import { useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
+import { LangSwitch, Skeleton, useLang, useTitle } from "./common";
+import { BackLink, useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
 import type { PosterParts } from "./poster";
 import { posterHeading, posterItem, shopParts } from "./ShopPoster";
 import { addressOf, XhsFields, xhsWords } from "./XhsSheet";
@@ -137,7 +137,7 @@ export function Weekly() {
   return (
     <div class="page page-grouped">
       <header class="bar">
-        <a class="bar-back" href={`${BASE}/my`}><IconBack />{t("myTitle")}</a>
+        <BackLink or={`${BASE}/my/owner`} />
         <LangSwitch />
       </header>
       <section class="hero">

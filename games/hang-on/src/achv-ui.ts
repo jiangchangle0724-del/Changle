@@ -1,8 +1,8 @@
 /**
- * 成就（11-25）在页面上的样子：手机上存的单子、冒出来的「🏆 阿一 解锁「救命恩人」」、成就单子的对话框。
- * 主机页（这台设备上玩的人）、手柄页、手机局的画面共用。样子在各自页面的样式表里（`.trophies`、`.trophy`、`.achv-list`）。
+ * 成就（11-25）：手机上存的单子、冒出来的「🏆 阿一 解锁「救命恩人」」。主机页（这台设备上玩的人）、手柄页、手机局的画面共用，
+ * 样子在 src/ui/overlay.css（`.trophies`、`.trophy`）；整张单子在 src/ui/prizes.ts。
  */
-import { ACHIEVEMENTS, ACHV_KEY, achvInfo, cleanAchvList, type AchvId } from './achievements';
+import { ACHV_KEY, achvInfo, cleanAchvList, type AchvId } from './achievements';
 import { tr } from './i18n';
 
 /** 这部手机（这台设备）上记着的成就。 */
@@ -21,12 +21,6 @@ export function saveAchvs(ids: Iterable<AchvId>): void {
   } catch {
     // 浏览器不让存
   }
-}
-
-/** 「3/19」。 */
-export function achvCount(have: ReadonlySet<AchvId> | readonly AchvId[]): string {
-  const n = Array.isArray(have) ? have.length : (have as ReadonlySet<AchvId>).size;
-  return `${n}/${ACHIEVEMENTS.length}`;
 }
 
 /** 大屏和手机局每部手机上冒的那一条（几个人一起拿到的写在一条里）。 */
@@ -80,32 +74,4 @@ function pump(box: HTMLElement): void {
       pump(box);
     }, TOAST_MS);
   }
-}
-
-/** 成就单子：拿到的亮着、带 ✓，没拿到的暗着；每个都写怎么拿。 */
-export function renderAchvList(list: HTMLElement, have: ReadonlySet<AchvId>): void {
-  list.replaceChildren(
-    ...ACHIEVEMENTS.map((a) => {
-      const got = have.has(a.id);
-      const li = document.createElement('li');
-      li.className = `achv${got ? ' got' : ''}`;
-      const ic = document.createElement('span');
-      ic.className = 'ic';
-      ic.setAttribute('aria-hidden', 'true');
-      ic.textContent = a.icon;
-      const tx = document.createElement('span');
-      tx.className = 'tx';
-      const nm = document.createElement('b');
-      nm.textContent = tr(a.zh, a.en);
-      const how = document.createElement('small');
-      how.textContent = tr(a.howZh, a.howEn);
-      tx.append(nm, how);
-      const ok = document.createElement('span');
-      ok.className = 'ok';
-      ok.textContent = got ? '✓' : '';
-      ok.setAttribute('aria-label', got ? tr('拿到了', 'Unlocked') : tr('还没拿到', 'Locked'));
-      li.append(ic, tx, ok);
-      return li;
-    }),
-  );
 }

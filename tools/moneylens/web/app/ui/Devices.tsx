@@ -8,8 +8,9 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
 import { t, type Key } from "../i18n";
-import { Head, Note, dateText, useLang } from "./common";
+import { dateText, dayHere, Head, Note, timeText, todayHere, useLang } from "./common";
 import { MARK, Sign } from "./glyphs";
+import { dayText } from "./meters";
 
 /** Translate recognized device labels and display any other label as received. */
 function named(label: string): string {
@@ -89,24 +90,44 @@ function where(line: Line, devices: readonly Device[]): string | null {
   return on.at === "here" ? t("deviceHere") : on.at === "listed" ? named(on.label) : null;
 }
 
+/** How many records are shown before the rest are asked for. */
+const FEW = 10;
+
+/** The records, the most recent first, under the day each was: a day is said once. */
 function Lines({ lines, devices }: { lines: readonly Line[]; devices: readonly Device[] }) {
+  const [all, setAll] = useState(false);
+  const today = todayHere();
+  const days: { day: string; lines: Line[] }[] = [];
+  for (const line of all ? lines : lines.slice(0, FEW)) {
+    const day = dayHere(line.at);
+    if (days.at(-1)?.day === day) days.at(-1)!.lines.push(line);
+    else days.push({ day, lines: [line] });
+  }
   return (
-    <ul class="list">
-      {lines.map((line, at) => {
-        const on = where(line, devices);
-        return (
-          <li key={at} class="list-item has-sign">
-            <Sign d={MARKED[line.kind]} class={line.kind === "unlock-failed" ? "is-danger" : ""} />
-            {/* (a vault erased in no session's name was erased by its seven days) */}
-            <span class="list-main">{t(line.kind === "vault-erased" && line.session === null ? "evVaultErasedLater" : HAPPENED[line.kind])}</span>
-            <span class="list-sub facts">
-              <When at={line.at} />
-              {on && <span>{on}</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {days.map(({ day, lines }, n) => (
+        <section key={n} class="record-day" aria-label={dayText(day, today)}>
+          <h3 class="record-head" aria-hidden="true">{dayText(day, today)}</h3>
+          <ul class="list">
+            {lines.map((line, at) => {
+              const on = where(line, devices);
+              return (
+                <li key={at} class="list-item has-sign">
+                  <Sign d={MARKED[line.kind]} class={line.kind === "unlock-failed" ? "is-danger" : ""} />
+                  {/* (a vault erased in no session's name was erased by its seven days) */}
+                  <span class="list-main">{t(line.kind === "vault-erased" && line.session === null ? "evVaultErasedLater" : HAPPENED[line.kind])}</span>
+                  <span class="list-sub facts">
+                    <time dateTime={new Date(line.at).toISOString()}>{timeText(line.at)}</time>
+                    {on && <span>{on}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      {!all && lines.length > FEW && <button type="button" class="btn btn-quiet" onClick={() => setAll(true)}>{t("eventsAll", { n: lines.length })}</button>}
+    </>
   );
 }
 
@@ -277,22 +298,20 @@ export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; 
           </div>
         )}
         <ul class="list">
-          {state.devices.map((device) => (
+          {/* (the one in hand first, the others as the server lists them) */}
+          {[...state.devices].sort((a, b) => Number(b.here) - Number(a.here)).map((device) => (
             <li key={device.id} class="list-item device has-sign">
               <Sign d={deviceMark(device.label)} />
               <span class="list-main">
                 {named(device.label)}
                 {device.here && <span class="badge">{t("deviceHere")}</span>}
               </span>
-              {/* (what the server knows of it and the vault: "locked" is never said, for that is only the device's word) */}
+              {/* (what the server knows of it and the vault: "locked" is never said, for that is only the device's word;
+                  this device's own last use is now, and goes without saying) */}
               {vault && <span class="list-sub">{t(device.unlocked ? "deviceOpen" : device.opened ? "deviceOpened" : device.before ? "deviceBefore" : "deviceNotOpened")}</span>}
               <span class="list-sub facts">
-                <span>
-                  {t("deviceMade")} <When at={device.made} />
-                </span>
-                <span>
-                  {t("deviceSeen")} <When at={device.seen} />
-                </span>
+                {!device.here && <span>{t("deviceSeen")} <When at={device.seen} /></span>}
+                <span>{t("deviceMade")} <When at={device.made} /></span>
               </span>
               {!device.here && (
                 <button type="button" class="btn btn-quiet btn-small" onClick={() => void endOne(device.id)} disabled={doing !== null}>

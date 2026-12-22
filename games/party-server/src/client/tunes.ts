@@ -394,17 +394,17 @@ function drum(s: Synth, d: Drum, t: number, v: number, k: number): void {
   }
 }
 
-type Level = "gentle" | "teach" | "full";
-const levelOf = (b: RunBeat): Level => (b.stage === "dance" ? "full" : b.stage === "watch" || b.stage === "follow" ? "teach" : "gentle");
+export type Level = "gentle" | "teach" | "full";
+const levelOf = (b: Pick<RunBeat, "stage">): Level => (b.stage === "dance" ? "full" : b.stage === "watch" || b.stage === "follow" ? "teach" : "gentle");
 
 /**
  * One beat of a tune: its drums, its bass, its chords and the melody notes that start on it, at the
  * beat's level; a bell where a new move or stage starts (and in the teaching, where it's your turn).
  * The dance's 8-counts start at the tune's first phrase; the warm-up, teaching and cool-down go by
- * the 8-counts played so far (`phrase`).
+ * the 8-counts played so far (`phrase`). `lobby`: as the lobby's music, at this level, with no bells.
  */
-export function playTuneBeat(s: Synth, tune: Tune, b: RunBeat, prev: RunBeat | null, phrase: number): void {
-  const level = levelOf(b);
+export function playTuneBeat(s: Synth, tune: Tune, b: Pick<RunBeat, "t" | "ms" | "count" | "stage" | "move" | "danceBeat">, prev: Pick<RunBeat, "stage" | "move"> | null, phrase: number, lobby?: Level): void {
+  const level = lobby ?? levelOf(b);
   const beat = b.count - 1;
   const step = b.ms / 4;
   const ph = b.danceBeat !== null ? Math.floor(b.danceBeat / 8) : phrase;
@@ -486,6 +486,7 @@ export function playTuneBeat(s: Synth, tune: Tune, b: RunBeat, prev: RunBeat | n
       s.note(at, midiHz(base + under), seconds, tune.lead, melodyLevel * 0.45);
     }
   }
+  if (lobby) return;
   // the bells: a new move or stage, and in the teaching your turn (in the tune's key)
   const fresh = !prev || prev.stage !== b.stage || prev.move?.id !== b.move?.id;
   if (level === "teach" && b.count === 1) s.chime(b.t, midiHz(tune.key + (b.stage === "follow" ? 24 : 19)), 0.2);

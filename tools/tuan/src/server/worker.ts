@@ -55,6 +55,7 @@
 //   GET  /tuan/api/owner/permits              卫生许可核实: the shops with health permits, the unchecked first; POST /owner/permits/<slug> checks one ({ checked, at: the statement read })
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
+//   GET  /tuan/api/my/shops/<slug>/orders     订单: its orders of the last 30 days from all its group buys, on one list (src/engine/desk.ts); helpers too
 //   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
 //   POST /tuan/api/my/shops/<slug>/customers 顾客备注和标签: a customer's { phone, note, tags } (src/engine/customers.ts)
 //   GET  /tuan/api/my/shops/<slug>/questions  商品问答: its questions, each with every answer (src/engine/questions.ts)
@@ -78,6 +79,7 @@
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
 // Merchant posts:
 //   POST /tuan/api/my/shops/<slug>/ai/xhs     write a Xiaohongshu post from the sheet and its template
+//   GET, POST /tuan/api/my/shops/<slug>/words what the shop wrote, in the other language: its list, and its own wording for one (T82)
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
 import { readAnnouncement } from "../engine/announce";
@@ -87,7 +89,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage, type WordsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -109,10 +111,13 @@ import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortNa
 import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { amountChanged, dueOf, grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
+import { WORD_MAX } from "../engine/words";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
+import { DESK_MAX, deskOrder } from "../engine/desk";
+import { pulseSince } from "../engine/pulse";
 import { CLERK, RIGHTS, can, lookOrder, maskName, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
 import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
@@ -132,6 +137,7 @@ import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey,
 import { bookingNotice } from "../engine/notice";
 import { besides, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, spareNow, stretchOf, type Booking, type BookingMove, type BookingPlan, type Held, type Room } from "../engine/booking";
 import { ensureSchema } from "./schema";
+import { keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
 import {
   applicationAt,
   before,
@@ -220,6 +226,7 @@ import {
   rewardInvite,
   inviteGiftsOf,
   customersOf,
+  deskOrdersOf,
   ownerTasks, growthRowsOf, expireEvents, saveEvents, eventCounts,
   reportDaysOf,
   reportGoodsOf,
@@ -318,7 +325,20 @@ declare global {
 }
 
 const HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" };
-const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: HEADERS });
+/** What each answer holds, for the translations of the words in it to go with it (`worded`). */
+const answered = new WeakMap<Response, unknown>();
+const json = (data: unknown, status = 200) => {
+  const res = new Response(JSON.stringify(data), { status, headers: HEADERS });
+  answered.set(res, data);
+  return res;
+};
+/** 商家的话，两种语言 (T82, src/server/words.ts): an answer to a buyer, with the translations of what the merchant wrote in it. Without them if they can't be read. */
+async function worded(db: D1Database, res: Response): Promise<Response> {
+  const data = answered.get(res);
+  if (!res.ok || !data || typeof data !== "object") return res;
+  const saying = await wordsOn(db, data).catch(() => null);
+  return saying ? json({ ...data, saying }, res.status) : res;
+}
 
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
@@ -380,6 +400,48 @@ function sameSite(req: Request, url: URL): boolean {
 async function publicBook(db: D1Database, offerId: string): Promise<OfferBook | null> {
   const book = await loadBook(db, offerId);
   return book && book.offer.status !== "draft" && book.shop.status !== "pending" ? book : null;
+}
+
+// ---------- 商家的话，两种语言 (T82, src/server/words.ts) ----------
+
+/** What a request that went through wrote that buyers read, by the shop it's at: its address, one of its group buys, or an order of one. null: nothing they read. */
+function savedBy([a, b, c, d, e]: string[], data: unknown): { slug?: string; offer?: string; order?: string } | null {
+  if (a === "admin") return b === "shops" ? { slug: (data as { id?: string } | undefined)?.id } : b === "applications" ? { slug: c } : null;
+  if (a === "my" && b === "shops") return !d || d === "offers" || d === "store" || d === "gifts" || (d === "booking" && !e) ? { slug: c } : null;
+  if (a === "my" && b === "offers") return !d || d === "doc" ? { offer: c } : null;
+  if (a === "my" && b === "reviews") return { order: c };
+  if (a === "orders" && (c === "review" || c === "answers")) return { order: b };
+  return null;
+}
+/** Its words are due, and said right after (what a run can't get to, the ten minutes' round does). */
+async function sayAfter(env: Env, { slug, offer, order }: NonNullable<ReturnType<typeof savedBy>>): Promise<void> {
+  const db = env.DB;
+  const row = await (slug
+    ? db.prepare("SELECT id FROM shops WHERE slug = ?").bind(slug)
+    : offer
+      ? db.prepare("SELECT shop_id AS id FROM offers WHERE id = ?").bind(offer)
+      : db.prepare("SELECT f.shop_id AS id FROM orders o JOIN offers f ON f.id = o.offer_id WHERE o.code = ?").bind(tidyOrderCode(order ?? ""))
+  ).first<{ id: string }>();
+  if (!row) return;
+  const now = Date.now();
+  await wordsDue(db, row.id, now);
+  await sayWords(env, row.id, now);
+}
+
+/** A shop's own list of what it wrote and what's shown in its place (GET), and its own wording for one (POST: "" goes back to the translation). */
+async function myWords(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, slug: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await may(db, who, shop.id, "page")) && !(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
+  if (req.method === "POST") {
+    const input = await body(req, 20_000);
+    if (typeof input?.text !== "string" || typeof input.said !== "string" || input.said.length > WORD_MAX * 3) return refuse("bad");
+    const said = input.text.includes("\n") ? cleanLines(input.said, WORD_MAX * 3) : (cleanLine(input.said, WORD_MAX * 3) ?? "");
+    if (!(await keepOwnWord(db, shop.id, input.text, said, now))) return refuse("notfound");
+    if (!said) await afterwards(ctx, sayWords(env, shop.id, now));
+  }
+  return json({ name: shop.name, on: !!env.ANTHROPIC_API_KEY, words: await shopWords(db, shop.id, now) } satisfies WordsPage);
 }
 
 // ---------- buyers ----------
@@ -755,6 +817,26 @@ async function myPayments(db: D1Database, who: Who, slug: string, now: number): 
   return json({ name: shop.name, orders, now } satisfies PaymentsPage);
 }
 
+/** 商家后台 · 订单 (T81): every order of the last 30 days on one list, whatever group buy it came in; a name only for those who may see the shop's customers. */
+async function myDesk(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  const member = await roleAt(db, who, shop.id);
+  if (!member || !can(member.rights, "handle")) return refuse("forbidden");
+  const { role, rights } = member;
+  const { orders, more, offers, issues, places } = await deskOrdersOf(db, shop.id, pulseSince(now), DESK_MAX);
+  return json({
+    name: shop.name,
+    offers: Object.fromEntries(offers.map((offer) => [offer.id, offer.kind === "store" ? "" : offer.title])),
+    orders: orders.map((order: BookedOrder) => {
+      const place = places.get(order.pickupId ?? order.ruleId ?? "") ?? null;
+      const kind = order.rule?.kind ?? place?.kind;
+      return deskOrder(order, (who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind)).name ?? "", issues.has(order.code), place);
+    }),
+    more, rights, now,
+  } satisfies DeskPage);
+}
+
 /**
  * 销售报表 (src/engine/report.ts): a shop's orders added up a day at a time in the database, from the
  * stretch before the report's periods on; then the report, a day, week or month at a time (?by=),
@@ -804,9 +886,13 @@ async function offerData(db: D1Database, offerId: string, now: number, read?: Of
  * than after it asks (Steve 2026-12-02: the pages as quick as an app's). Only what the API gives
  * anyone; a page it can't be worked out for asks as before.
  */
-async function bootOf(what: () => Promise<{ path: string; data: unknown } | null>, where: string): Promise<{ path: string; data: unknown } | undefined> {
+async function bootOf(db: D1Database, what: () => Promise<{ path: string; data: unknown } | null>, where: string): Promise<{ path: string; data: unknown } | undefined> {
   try {
-    return (await what()) ?? undefined;
+    const boot = await what();
+    if (!boot) return undefined;
+    // (what the merchant wrote, in the other language too: as the API's own answer has it)
+    const saying = boot.data && typeof boot.data === "object" ? await wordsOn(db, boot.data).catch(() => null) : null;
+    return saying ? { ...boot, data: { ...(boot.data as object), saying } } : boot;
   } catch (e) {
     console.error("tuan boot", where, errorKind(e));
     return undefined;
@@ -842,14 +928,14 @@ async function askOne(req: Request, env: Env, ctx: ExecutionContext | undefined,
   if (!book || !item) return refuse("notfound");
   await bump(db, network, now);
   const question = await addQuestion(db, book.shop.id, item.name, input.words, input.asker, now);
-  await afterwards(ctx, tellAsked(env, book.shop.id, question.id, item.name, input.words, now));
+  await afterwards(ctx, tellAsked(env, book.shop, question.id, item.name, input.words, now));
   return json(question satisfies PublicQuestion, 201);
 }
 
 /** 商品问答: the phones of a shop's people that asked to be told hear of a question. */
-async function tellAsked(env: Env, shopId: string, id: string, good: string, words: string, now: number): Promise<void> {
-  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, shopId, MEMBERS_PUSHED));
-  await sendPushes(env, subs.map((sub) => ({ sub, message: questionMessage(sub.lang, id, good, words) })), now);
+async function tellAsked(env: Env, shop: Shop, id: string, good: string, words: string, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, shop.id, MEMBERS_PUSHED));
+  await sendPushes(env, subs.map((sub) => ({ sub, message: questionMessage(sub.lang, id, shop.slug, good, words) })), now);
 }
 
 /** 商品问答: a buyer answers, from their order once it's in their hands, a question about one of its goods; their order's page again. */
@@ -2296,6 +2382,7 @@ async function boardFor(db: D1Database, who: Who, shop: Shop): Promise<{ rights:
   };
 }
 
+const BOARD_NEXT_MS = 3 * 3_600_000;
 async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
@@ -2309,11 +2396,15 @@ async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: nu
   const seen = ORDER_RE.test(see) ? await bookingByCode(db, see) : null;
   const asked = seen && seen.shopId === shop.id ? dayOf(plan, seen.at) : (url.searchParams.get("day") ?? "");
   const day = BOARD_DAY_RE.test(asked) && days.includes(asked) ? asked : dayNow(plan, now);
-  const { from, until } = stretchOf(plan, day);
+  const today = dayNow(plan, now);
+  const stretch = stretchOf(plan, day);
+  const { from } = stretch;
+  // (tonight's board at a place open round the clock: whoever is due in the next hours stands on it too, though they come tomorrow)
+  const until = day === today ? Math.max(stretch.until, now + BOARD_NEXT_MS) : stretch.until;
   const stretches = days.map((one) => ({ day: one, ...stretchOf(plan, one) }));
   const [real, counts, newest] = await Promise.all([bookingsBetween(db, shop.id, from, until, now), countsOf(db, shop.id, stretches), newestOf(db, shop.id, now)]);
-  const today = dayNow(plan, now);
-  const all = withSamples(shop, plan, [...new Set([day, today])], real, now).filter((one) => one.status === "here" || one.status === "new" || (one.at >= from && one.at < until));
+  // (…and so is whoever was due just before midnight and isn't here yet)
+  const all = withSamples(shop, plan, [...new Set([day, today])], real, now).filter((one) => one.status === "here" || one.status === "new" || (one.at >= from && one.at < until) || (day === today && one.status === "confirmed" && one.at < from && one.end > now));
   if (shop.demo) for (const one of days) counts.set(one, (counts.get(one) ?? 0) + sampleBookings(plan, shop.id, one, now).filter((each) => each.source !== "walkin").length);
   return json({
     name: shop.name, look: shop.look, demo: shop.demo === true, plan, day, bookings: all.sort((x, y) => x.at - y.at || x.place - y.place).map(member.see), days: days.map((one) => ({ day: one, n: counts.get(one) ?? 0 })),
@@ -2416,7 +2507,7 @@ async function afterwards(ctx: ExecutionContext | undefined, work: Promise<void>
 /** The site's owner hears of an application (`again`: sent again after being sent back). */
 async function tellOwners(env: Env, application: NewApplication, email: string, again: boolean, now: number): Promise<void> {
   const owners = await ownersSince(env.DB, now - OWNER_SEEN_MS, OWNERS_TOLD);
-  await mailEach(env, owners, appliedNotice(application.words.name, application.words.kind, email, again));
+  await mailEach(env, owners, appliedNotice(application.words.name, application.words.kind, email, again), "/my/owner");
 }
 
 /**
@@ -2726,7 +2817,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   if ((n === 0 && url.pathname === BASE) || (n === 1 && a === "preview")) return Response.redirect(new URL(`${BASE}/`, url).toString(), 301);
   if (n === 0) {
     let home: HomePage | null = null;
-    const boot = await bootOf(async () => {
+    const boot = await bootOf(env.DB, async () => {
       await ensureSchema(env.DB);
       home = await homeData(env.DB, Date.now());
       return { path: "/home", data: home };
@@ -2784,7 +2875,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     }
     const canonical = `${url.origin}${BASE}/s/${shop.slug}`;
     const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null) } : undefined;
-    const boot = await bootOf(async () => {
+    const boot = await bootOf(env.DB, async () => {
       const data = await shopData(env.DB, shop.slug, Date.now());
       return data && { path: `/shops/${shop.slug}`, data };
     }, "/s/:slug");
@@ -2802,7 +2893,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       return shell(env, url, null, 200);
     }
     if (!head) return shell(env, url, null, 404);
-    const boot = await bootOf(async () => {
+    const boot = await bootOf(env.DB, async () => {
       const data = await offerData(env.DB, b, Date.now());
       return data && { path: `/offers/${b}`, data };
     }, "/t/:offer");
@@ -2838,7 +2929,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const available = stateOf(book, now) === "open" && (left === null || left >= item.least);
     const images = item.photo ? [item.photo, ...item.photos].map((id) => `${url.origin}${BASE}/img/${id}`) : [];
     const found = listed ? { canonical, data: productData(book.shop, item, canonical, images, available, now) } : undefined;
-    const boot = await bootOf(async () => {
+    const boot = await bootOf(env.DB, async () => {
       const data = await offerData(env.DB, book.offer.id, now, book);
       return data && { path: `/offers/${book.offer.id}`, data };
     }, "/t/:offer/:item");
@@ -3026,8 +3117,10 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "booking") return get ? mySetup(db, who, c, now) : saveSetup(req, db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "bookings") return get ? myBoard(db, who, c, url, now) : addOwnBooking(req, db, who, c, now);
     if (n === 3 && b === "bookings" && post) return moveOwnBooking(req, env, ctx, who, tidyOrderCode(c ?? ""), now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "words" && (get || post)) return myWords(req, env, ctx, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "orders" && get) return myDesk(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "payments" && get) return myPayments(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "questions" && get) return myQuestions(db, who, c);
     if (n === 3 && (b === "questions" || b === "answers") && QUESTION_ID_RE.test(c ?? "") && post) return moveAsked(req, db, who, b === "questions" ? "question" : "answer", c, now);
@@ -3104,7 +3197,12 @@ export default {
     }
     if (parts[0] !== "api") return page(req, env, url, parts);
     try {
-      return await api(req, env, ctx, url, parts.slice(1));
+      const res = await api(req, env, ctx, url, parts.slice(1));
+      const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;
+      if (saved) await afterwards(ctx, sayAfter(env, saved));
+      // (a shop's own people read what they wrote; a visitor to an example shop's back office, what it says in their language)
+      if (parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push" || (parts[1] === "my" && !lookSlug(tokenOf(req) ?? ""))) return res;
+      return await worded(env.DB, res);
     } catch (e) {
       console.error("tuan", req.method, apiRoute(parts), errorKind(e));
       return refuse("failed");
@@ -3135,6 +3233,8 @@ export default {
       const opened = await remindOpens(env, Date.now()).catch((e) => (console.error("tuan opens", e), 0));
       // Arrival retries share this tick's push budget with booked slots and openings.
       const arrivals = await tellArrived(env, Date.now(), undefined, PUSH_SENDS_MAX - slots - opened).catch((e) => (console.error("tuan arrivals", e), PUSH_SENDS_MAX));
+      // 商家的话 (T82): what shops wrote and nobody has put into the other language yet, two shops a run
+      if (!slots && !opened && !arrivals) await sayDue(env, Date.now(), 2).catch((e) => console.error("tuan words", e));
       // 收藏提醒 and 上新提醒: the goods and the shops phones kept, a few each run, by day only (what
       // comes in the night waits for the morning); a failure here doesn't stop the mail, nor the mail this
       if (byDay(Date.now()) && !opened && !arrivals) {

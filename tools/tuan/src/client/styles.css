@@ -497,6 +497,37 @@ button[aria-busy="true"]::after {
   align-self: flex-start;
   color: var(--danger-ink);
 }
+/* 商家的话 (T82): under a merchant's words, that they're translated, and the way to how they were written */
+.translated {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0 var(--space-2);
+  min-height: var(--tap);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+.translated > svg {
+  flex-shrink: 0;
+}
+.translated-go {
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.item-note-own {
+  display: block;
+}
+/* a shop's own name, under the one it's read by here */
+.shop-own {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .icon-btn {
   flex-shrink: 0;
   display: grid;
@@ -867,7 +898,7 @@ a.shop-name {
   margin-left: -8px;
 }
 
-/* a row that opens something, on the merchant's home (My.tsx) */
+/* a row that opens something, on the merchant's pages (MyShopTab.tsx, ShopEdit.tsx) */
 .how-chip {
   display: flex;
   align-items: center;
@@ -945,6 +976,13 @@ a.shop-name {
   font-weight: 800;
   line-height: var(--leading-tight);
 }
+/* ("Tomorrow": a wider stub, and a size down) */
+.slip-day[data-long] {
+  font-size: var(--text-md);
+}
+.slip:has(.slip-day[data-long]) {
+  --slip-tear: 5.5rem;
+}
 .slip-date {
   font-size: var(--text-xs);
   font-weight: 700;
@@ -1018,7 +1056,6 @@ a.shop-name {
     box-shadow var(--dur-exit) var(--ease-out),
     color var(--dur-exit) var(--ease-out);
 }
-.shop-tabs .tab,
 .permit-options .tab {
   max-width: 100%;
   white-space: normal;
@@ -2659,28 +2696,6 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .hero .ding-row {
   margin-top: var(--space-3);
 }
-/* a merchant's home with several shops: one at a time (My.tsx), each with what waits to be
-   confirmed in it, ringed when new orders came to one not shown */
-.shop-tabs .tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.tab-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 var(--space-1);
-  border-radius: var(--r-pill);
-  background: var(--type-tool);
-  color: var(--night);
-  font-size: var(--text-xs);
-  font-weight: 800;
-}
-.shop-tabs .tab[data-came] {
-  box-shadow: inset 0 0 0 2px var(--type-tool);
-}
 /* 我的: all of this phone's orders under way told as they move (push.tsx), a line and its bell */
 .me-notify {
   display: flex;
@@ -3498,7 +3513,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--gel-ink);
 }
 
-/* ---------- lists of rows that open something (My.tsx, Editor.tsx) ---------- */
+/* ---------- lists of rows that open something (Lists.tsx, Editor.tsx) ---------- */
 .mine {
   display: flex;
   flex-direction: column;
@@ -3714,10 +3729,15 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--color-text-2);
 }
 .order-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+.order-head > * {
+  flex: none;
+}
+.order-head > .order-who {
+  flex: 1 1 0;
 }
 .order-n {
   display: grid;
@@ -3915,9 +3935,6 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   }
   .case-fill {
     transition: none;
-  }
-  .pulse-fill {
-    animation-name: fade;
   }
   .star-pick,
   .star-pick:active {
@@ -4515,158 +4532,17 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
     transform: translateY(calc(var(--motion-shift) * -1)) scale(0.98);
   }
 }
-/* starting a group buy: an empty slot to fill, not one more grey button */
-.btn-add {
-  border: 2px dashed var(--color-line);
-  background: none;
-  color: var(--color-text);
-}
-.btn-add:active {
-  background: var(--color-surface);
-}
-/* a new shop's first steps (My.tsx FirstSteps): three lines in a quiet box, each with a round that
-   fills with ink once it's done (and says so to a screen reader) */
-/* how a shop is doing (My.tsx), as a shop admin's home opens: two numbers side by side, a bar a
-   day (today's in ink), what's waiting, what sells best */
-.pulse {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-  padding: var(--space-4);
-  border-radius: var(--r-field);
-  background: var(--color-surface);
-}
-.pulse-nums {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.pulse-num {
-  flex: 1 0 min-content;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-}
-.pulse-num strong {
-  font-size: var(--text-xl);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-.pulse-bars {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--space-2);
-  align-items: end;
-  height: calc(var(--tap) * 2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pulse-bar {
-  --h: 0; /* its day's share of the best day: My.tsx sets it */
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: stretch;
-  gap: var(--space-1);
-  height: 100%;
-}
-.pulse-fill {
-  height: max(var(--space-1), calc(var(--h) * (100% - var(--text-sm) - var(--space-1))));
-  border-radius: var(--r-small) var(--r-small) 0 0;
-  background: color-mix(in oklab, var(--color-text) 18%, var(--color-surface));
-  transform-origin: bottom;
-  animation: grow var(--dur-emphasis) var(--ease-out) both;
-}
-.pulse-today .pulse-fill {
-  background: var(--color-text);
-}
-.pulse-day {
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1;
-  text-align: center;
-}
-.pulse-today .pulse-day {
-  color: var(--color-text);
-}
 @keyframes grow {
   from {
     transform: scaleY(0);
   }
 }
-.pulse-todo {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-}
-.pulse-best ol {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: best;
-}
-.pulse-best li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  counter-increment: best;
-}
-.pulse-best li::before {
-  content: counter(best);
-  color: var(--color-text-2);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.pulse-low ul {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  list-style: none;
-}
-.pulse-low li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-.pulse-left {
-  flex-shrink: 0;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.pulse-out {
-  color: var(--danger-ink);
-}
-.pulse-good {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 700;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-/* a new shop's setup (My.tsx): how far along, then a row a step, the next one ringed in ink, each the way
-   to do it; a step done goes quiet, ticked */
+/* a new shop's first steps (Today.tsx), and the owner's list of things to do (Owner.tsx): how far along, then a
+   row a step, the next one ringed in ink, each the way to do it; a step done goes quiet, ticked */
 .setup {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-top: var(--space-2);
-  padding: var(--space-4);
-  border-radius: var(--r-field);
-  background: var(--color-surface);
 }
 .setup-head {
   display: flex;
@@ -4981,14 +4857,6 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   gap: var(--space-3);
 }
 /* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right; and to 商家发券 */
-.desk-chip,
-.gift-chip,
-.cust-chip,
-.pay-chip,
-.report-chip,
-.ask-chip {
-  margin-top: var(--space-2);
-}
 .how-chip .rating {
   flex: 0 0 auto;
 }
@@ -5240,9 +5108,12 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   position: fixed;
   left: 50%;
   bottom: 0;
-  z-index: 20;
+  /* (over the page and its bars, under any sheet: .scrim) */
+  z-index: 15;
+  /* (a buyer has three places, a merchant up to five) */
+  --tabs: 3;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--tabs), minmax(0, 1fr));
   width: 100%;
   max-width: var(--page-max);
   padding: var(--space-1) var(--side) calc(var(--safe-bottom) + var(--space-1));
@@ -6135,8 +6006,13 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: color-mix(in oklab, var(--color-paper) 75%, var(--night));
 }
 .theme-bold .shop-facts,
+.theme-bold .shop-own,
+.theme-bold .shop-head .translated,
 .theme-bold .shop-stars .rating-n {
   color: color-mix(in oklab, var(--color-paper) 80%, var(--night));
+}
+.theme-bold .shop-head .translated-go {
+  color: var(--color-paper);
 }
 .theme-bold .shop-stars .rating {
   color: var(--color-paper);
@@ -8621,6 +8497,49 @@ html[data-step="back"]::view-transition-new(apply-step) {
   display: flex;
   flex-direction: column;
 }
+/* 中英对照 (T82): a shop's texts, a line each, and how each reads in the other language */
+.words-door {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+.words-door > svg,
+.word-row > svg {
+  flex-shrink: 0;
+}
+.words-door-what,
+.word-both {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.word-rows > li + li {
+  border-top: 1px solid var(--line-soft);
+}
+.word-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-3) 0;
+  text-align: left;
+}
+.word-text {
+  white-space: pre-line;
+}
+.word-said {
+  font-weight: 600;
+  white-space: pre-line;
+}
+.word-none {
+  color: var(--color-text-2);
+  font-weight: 400;
+}
 .customer {
   display: flex;
   align-items: center;
@@ -8757,7 +8676,6 @@ html[data-step="back"]::view-transition-new(apply-step) {
   min-height: var(--tap);
 }
 .order-head-pick {
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
   gap: var(--space-2);
 }
 .order-pick {
@@ -9881,15 +9799,6 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .merchant-pair .problem {
   grid-column: 1 / -1;
-}
-.shop-tools summary {
-  min-height: var(--tap);
-  padding-block: var(--space-3);
-  font-weight: 700;
-  cursor: pointer;
-}
-.shop-tools[open] > .stack {
-  animation: fade var(--dur-enter) var(--ease-out);
 }
 @media (prefers-reduced-motion: no-preference) {
   .setup-icon[data-new] {
@@ -11164,7 +11073,7 @@ article[data-decided] {
   }
 }
 
-/* the way to it from the merchant's home (My.tsx) */
+/* the way to it from the merchant's home (Today.tsx) */
 .book-door {
   display: flex;
   align-items: center;
@@ -11245,4 +11154,873 @@ article[data-decided] {
 }
 .plan-week .tab {
   padding: 0 var(--space-2);
+}
+
+/* ---------- 商家后台 (T81: Desk.tsx and its places): whose shop it is along the top, the places along the
+   bottom, and in between one thing to a card ---------- */
+.page-desk {
+  padding-bottom: calc(var(--tap-crowded) + var(--safe-bottom) + var(--space-12));
+}
+.page-desk .toast-wrap {
+  bottom: calc(var(--safe-bottom) + var(--tap-crowded) + var(--space-6));
+}
+/* (lines drawn over a filled shape turn to paper where you are) */
+.tab-line {
+  transition: stroke var(--dur-enter) var(--ease-out);
+}
+.tabbar-tab[aria-current="page"] .tab-line {
+  stroke: var(--color-bg);
+}
+.wb-head {
+  gap: var(--space-2);
+}
+.wb-shop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--tap);
+  font-size: var(--text-md);
+  font-weight: 800;
+  text-align: left;
+}
+.wb-shop > svg {
+  flex-shrink: 0;
+  color: var(--color-text-2);
+}
+.wb-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-face {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  width: calc(var(--tap) - var(--space-2));
+  height: calc(var(--tap) - var(--space-2));
+  border-radius: var(--r-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.wb-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* orders waiting at the other shops */
+.wb-others {
+  position: relative;
+  flex-shrink: 0;
+  min-width: var(--space-6);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--type-tool);
+  color: var(--night);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--space-6);
+  text-align: center;
+}
+.wb-shops {
+  display: flex;
+  flex-direction: column;
+}
+.wb-shops li + li {
+  border-top: 1px solid var(--line-soft);
+}
+.wb-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: calc(var(--tap) * 1.5);
+  padding: var(--space-2) 0;
+  text-align: left;
+}
+.wb-pick-words {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wb-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+.wb-title h1 {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: var(--leading-tight);
+}
+
+/* 今天: what orders wait for, three tiles, each its own color while there's any */
+.wb-todo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.wb-tile {
+  --tile: var(--type-tool);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 7rem;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--tile) 42%, var(--color-paper));
+  color: var(--night);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.wb-tile:active,
+.wb-way:active {
+  transform: scale(0.97);
+}
+.wb-tile[data-view="pay"] {
+  --tile: var(--gel-cyan);
+}
+.wb-tile[data-view="hand"] {
+  --tile: var(--gel-mint);
+}
+.wb-tile[data-none] {
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text-2);
+}
+.wb-tile-n {
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.wb-tile-word {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.wb-tile > svg {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-2);
+  color: color-mix(in oklab, currentColor 60%, transparent);
+}
+.wb-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--color-success) 24%, var(--color-paper));
+}
+.wb-clear-tick {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--night);
+}
+.wb-clear-title {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+/* a part of a page: its name over a card of rows */
+.wb-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.wb-part-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.35;
+}
+.wb-part-n {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.wb-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: calc(var(--space-2) * -1) 0 calc(var(--space-2) * -1) auto;
+  padding-left: var(--space-4);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.wb-lists,
+.wb-next,
+.wb-rows,
+.wb-facts {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--r-tile);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.wb-lists li,
+.wb-next li {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.wb-lists li + li,
+.wb-next li + li,
+.wb-rows > * + *,
+.wb-facts li + li {
+  border-top: 1px solid var(--line-soft);
+}
+.wb-list {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+}
+.wb-list > svg {
+  flex-shrink: 0;
+  color: var(--color-text-3);
+}
+.wb-list-pic {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  color: var(--color-text-3);
+}
+.wb-list-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wb-list-words {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wb-list-words strong:first-child {
+  line-height: 1.35;
+}
+.wb-list:active,
+.wb-row:active,
+.wb-pick:active,
+.wb-next a:active {
+  background: var(--color-surface);
+}
+/* new orders came to it: ringed in the tool's amber */
+.wb-lists li[data-came] {
+  box-shadow: inset 0 0 0 2px var(--type-tool);
+}
+.wb-edit {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-right: var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+}
+.wb-next a {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+}
+.wb-next a > svg {
+  flex-shrink: 0;
+  color: var(--color-text-3);
+}
+.wb-next-when {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 4rem;
+  min-height: 3.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--gel-mint) 30%, var(--color-paper));
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.wb-next-when strong {
+  font-size: var(--text-md);
+}
+.wb-next-what {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wb-next-n {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+/* (a small phone: how many, under where) */
+@media (max-width: 359px) {
+  .wb-next a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 var(--space-3);
+  }
+  .wb-next-when,
+  .wb-next a > svg {
+    grid-row: 1 / 3;
+  }
+  .wb-next-what {
+    align-self: end;
+  }
+  .wb-next-n {
+    grid-area: 2 / 2;
+    align-self: start;
+  }
+  .wb-next a > svg {
+    grid-column: 3;
+  }
+}
+.wb-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-align: left;
+}
+.wb-row > span:not(.rating) {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wb-row > svg {
+  flex-shrink: 0;
+  color: var(--color-text-2);
+}
+/* (one width for them all, so the words line up) */
+.wb-row > svg:first-child {
+  width: 20px;
+  height: 20px;
+}
+.wb-row > svg:last-child {
+  color: var(--color-text-3);
+}
+.wb-row-low {
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+}
+.wb-row-out {
+  color: var(--danger-ink);
+  font-size: var(--text-sm);
+}
+/* (the badges' row, and the phone's own switches, in such a card) */
+.wb-rows > .how-chip {
+  min-height: 3.25rem;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: var(--text-md);
+}
+.wb-facts li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+.wb-facts li > :last-child {
+  flex-shrink: 0;
+}
+.wb-ranked {
+  counter-reset: rank;
+}
+.wb-ranked li {
+  counter-increment: rank;
+}
+.wb-ranked li > :first-child {
+  flex: 1 1 0;
+}
+.wb-ranked li::before {
+  content: counter(rank);
+  color: var(--color-text-2);
+  font-weight: 800;
+}
+
+/* what came in: ink, a bar a day, today's lit */
+.wb-sales {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--press);
+  color: var(--on-press);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.wb-sales:active {
+  transform: scale(0.985);
+}
+.wb-sales-now {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  color: color-mix(in oklab, var(--on-press) 74%, var(--press));
+  font-size: var(--text-sm);
+}
+.wb-sales-now strong {
+  overflow-wrap: anywhere;
+  color: var(--on-press);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.wb-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  height: 5.5rem;
+}
+.wb-bar {
+  /* (its day's share of the best day: Today.tsx says it) */
+  --h: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  color: color-mix(in oklab, var(--on-press) 66%, var(--press));
+  font-size: var(--text-xs);
+  line-height: 1.2;
+}
+.wb-bar-fill {
+  width: 100%;
+  max-width: var(--space-4);
+  height: max(3px, calc(var(--h) * 4rem));
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--on-press) 34%, var(--press));
+}
+.wb-bar-today {
+  color: var(--on-press);
+  font-weight: 800;
+}
+.wb-bar-today .wb-bar-fill {
+  background: var(--type-tool);
+}
+.wb-sales-week {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid color-mix(in oklab, var(--on-press) 18%, var(--press));
+  color: color-mix(in oklab, var(--on-press) 74%, var(--press));
+  font-size: var(--text-sm);
+}
+.wb-sales-week strong {
+  color: var(--on-press);
+}
+.wb-sales-week > svg {
+  flex-shrink: 0;
+}
+
+/* 商品: the two ways to sell, first */
+.wb-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.wb-way {
+  --tile: var(--type-tool);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--tile) 26%, var(--color-paper));
+  line-height: 1.35;
+  text-align: left;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.wb-way[data-way="shelf"] {
+  --tile: var(--gel-mint);
+}
+.wb-way .hint {
+  color: color-mix(in oklab, var(--night) 72%, var(--color-paper));
+}
+.wb-way-icon {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-bottom: var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--tile) 80%, var(--color-paper));
+  color: var(--night);
+}
+.wb-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 店铺: its face */
+.wb-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: hidden;
+  padding: 0 var(--space-4) var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.wb-cover {
+  height: 7rem;
+  margin: 0 calc(var(--space-4) * -1);
+  background: color-mix(in oklab, var(--brand) 46%, var(--color-paper));
+}
+.wb-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wb-card-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.wb-card-words .wb-face {
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-top: calc(var(--space-12) * -1);
+  border: 3px solid var(--color-paper);
+  font-size: var(--text-xl);
+}
+.wb-card-name {
+  margin-top: var(--space-2);
+  overflow-wrap: anywhere;
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+}
+
+@media (max-width: 359px) {
+  .wb-card .acts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 订单: what to look for, what to look at, and a card an order */
+.wb-find {
+  position: relative;
+  padding-right: var(--space-1);
+}
+.wb-find-clear {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+}
+.wb-find input::-webkit-search-cancel-button {
+  display: none;
+}
+.wb-views {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  overflow-x: auto;
+  margin: 0 calc(var(--side) * -1);
+  padding: var(--space-2) var(--side);
+  background: color-mix(in oklab, var(--color-surface) 90%, transparent);
+  -webkit-backdrop-filter: var(--blur-glass);
+  backdrop-filter: var(--blur-glass);
+  scrollbar-width: none;
+}
+.wb-views::-webkit-scrollbar {
+  display: none;
+}
+.wb-views-ink {
+  --ink-x: 0;
+  --ink-w: 0;
+  position: absolute;
+  top: var(--space-2);
+  left: 0;
+  width: var(--ink-w);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  transform: translateX(var(--ink-x));
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    width var(--dur-enter) var(--ease-out);
+}
+.wb-view {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  transition: color var(--dur-enter) var(--ease-out);
+}
+.wb-view[aria-pressed="true"] {
+  color: var(--on-press);
+}
+.wb-view-n {
+  font-variant-numeric: tabular-nums;
+}
+.wb-owed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--gel-cyan) 24%, var(--color-paper));
+}
+.wb-owed > span {
+  display: flex;
+  flex-direction: column;
+}
+.wb-owed .hint {
+  color: color-mix(in oklab, var(--night) 72%, var(--color-paper));
+}
+.wb-owed > svg {
+  flex-shrink: 0;
+}
+.wb-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.wb-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+.wb-group-head .btn[data-sure] {
+  background: var(--type-tool);
+  color: var(--night);
+}
+/* (the parts that can't wait say so) */
+.wb-group[data-part="here"] .wb-part-title,
+.wb-group[data-part="issue"] .wb-part-title {
+  color: var(--danger-ink);
+}
+/* (each card's own gap is inside it, so one that folds away takes it along) */
+.wb-order {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.wb-order-in {
+  min-width: 0;
+  min-height: 0;
+  padding-bottom: var(--space-3);
+}
+.wb-order-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.wb-order-card[data-gone] .wb-order-main {
+  opacity: 0.6;
+}
+.wb-group[data-part="here"] .wb-order-card,
+.wb-order[data-came] .wb-order-card {
+  box-shadow: inset 0 0 0 2px var(--type-tool);
+}
+.wb-order-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wb-order-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.wb-order-who {
+  min-width: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.wb-order-seq {
+  flex: 1 1 auto;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.wb-order-due {
+  flex-shrink: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.wb-order-goods {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.wb-order-where {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.wb-order-where > svg {
+  flex-shrink: 0;
+  margin-top: var(--space-1);
+}
+.wb-order-here {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--danger-ink);
+  font-weight: 700;
+}
+.wb-order-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.wb-order-states {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.wb-order-act {
+  min-width: 6rem;
+  margin-left: auto;
+}
+/* done: its button ticks, then the card folds away */
+.wb-order[data-done] .wb-order-act {
+  opacity: 1;
+  background: var(--color-success);
+  color: var(--night);
+  animation: pop-in var(--dur-enter) var(--ease-pop);
+}
+.wb-order[data-done] .wb-order-in {
+  overflow: hidden;
+}
+.wb-order[data-done] {
+  animation: wb-fold var(--dur-emphasis) var(--ease-out) var(--dur-emphasis) both;
+}
+.wb-group[data-done] .wb-group-head {
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out) var(--dur-emphasis);
+}
+.wb-order[data-in] {
+  animation: rise var(--dur-emphasis) var(--ease-out);
+}
+@keyframes wb-fold {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+.wb-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-12) var(--space-4);
+  text-align: center;
+}
+.wb-done h2 {
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+.wb-done .btn {
+  margin-top: var(--space-3);
+}
+.wb-done-tick {
+  display: grid;
+  place-items: center;
+  width: calc(var(--tap) * 2);
+  height: calc(var(--tap) * 2);
+  margin-bottom: var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--night);
+  animation: pop-in var(--dur-emphasis) var(--ease-pop);
+}
+/* a tile's number, where it changed while it was looked at */
+@media (prefers-reduced-motion: no-preference) {
+  .wb-tile-n {
+    animation: pop-in var(--dur-enter) var(--ease-pop);
+  }
 }

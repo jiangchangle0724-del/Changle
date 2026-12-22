@@ -1,6 +1,6 @@
 /**
- * 手机局里别的手机：没有物理，拿房主发来的快照拼成 RemoteSim，用和电视一样的画面（Stage）画在手柄后面；
- * 倒数、等开始、结算页也在这里。声音只放自己那个人的和大家共有的（sfx.heardBy）。
+ * 手机局里别的手机：没有物理，拿房主发来的快照拼成 RemoteSim，用和电视一样的画面（Stage）画在手柄后面，倒数和横幅也在这里。
+ * 大厅里画的是同一个场景（大家站在起点上），大厅、结算那几块界面在 pad/main.ts。声音只放自己那个人的和大家共有的（sfx.heardBy）。
  *
  * 这个文件只在手机局里才加载（pad/main.ts 动态 import），电视局的手柄不下载 Pixi；也不引物理（没有 Rapier）。
  * `?render=0`：不画画面（联机检查用），快照照收。
@@ -18,7 +18,13 @@ import type { Cast, Menu, Phase, RoomView, Snap } from '../net/protocol';
 import { RemoteSim } from '../net/snap';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
-import { renderGoldScore, renderResults, resultsTitle, type ResultsDom } from '../results';
+import { resultsTitle } from '../results';
+import { goalText } from '../goal-text';
+import { goalTargets } from '../goals';
+import { h } from '../ui/dom';
+import { star } from '../ui/glyphs';
+import { hitCount, hudOf, type HudState } from '../ui/hud';
+import { handStates, type HandState } from '../ui/thumb';
 import { reportError } from '../report';
 import { trophyToast, unlockLines } from '../achv-ui';
 import { FX, fxBanner, type FxId } from '../crowd';
@@ -29,6 +35,9 @@ const $ = <T extends HTMLElement>(id: string): T => {
   if (!e) throw new Error(`#${id} missing`);
   return e as T;
 };
+
+/** 大厅里人该站在画面的哪一块（home.ts 的 scene()）；没在大厅是 null。 */
+export type HomeBox = { left: number; top: number; width: number; height: number } | null;
 
 export class PhoneView {
   /** 现在画的是哪一关（闪退记录用）。 */
@@ -49,32 +58,23 @@ export class PhoneView {
   private shownLevel: Level | null = null;
   private last = performance.now();
   private countTimer: ReturnType<typeof setInterval> | null = null;
-  private readonly dom: ResultsDom;
 
-  private constructor(private readonly stage: Stage | null) {
+  private constructor(
+    private readonly stage: Stage | null,
+    private readonly home: () => HomeBox,
+  ) {
     this.sim = new RemoteSim((id) => levelById(id), LEVELS[0] as Level);
-    this.dom = {
-      title: $('vWinTitle'),
-      time: $('vWinTime'),
-      par: $('vWinPar'),
-      deaths: $('vDeathList'),
-      betrayTitle: $('vBetrayTitle'),
-      betrayList: $('vBetrayList'),
-      betrayNone: $('vBetrayNone'),
-      goalTitle: $('vGoalTitle'),
-      goalList: $('vGoalList'),
-    };
     sfx.attach(document);
     if (stage) sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / stage.width) * 2 - 1)) * 0.6;
     this.showLevel();
     requestAnimationFrame(() => this.frame());
   }
 
-  static async create(canvas: HTMLCanvasElement, opts: { render: boolean }): Promise<PhoneView> {
+  static async create(canvas: HTMLCanvasElement, opts: { render: boolean; home: () => HomeBox }): Promise<PhoneView> {
     // 节日装饰（11-26）：按这部手机的日期（节日关自己带节日）
     const fest = festNow(new Date(), new URLSearchParams(location.search).get('fest'));
     const stage = opts.render ? await Stage.create(canvas, { plates: PLATES, compact: true, fest }) : null;
-    return new PhoneView(stage);
+    return new PhoneView(stage, opts.home);
   }
 
   /** 换了个房间：从头收（新房主的快照序号从 1 开始）。 */
@@ -114,6 +114,7 @@ export class PhoneView {
     if (c.gold && was !== undefined && c.gold.round > was && this.phase === 'playing') this.banner(tr(`第 ${c.gold.round} 局`, `Round ${c.gold.round}`));
     this.cast_ = c;
     this.me = c.me;
+    this.sim.me = c.me;
     // 自制关（11-26）：带着码就解开放进关卡表，快照找得到了画面才跟上
     if (c.custom && !levelById(customId(c.custom))) void decodeLevel(c.custom).then((l) => l && addCustom(l));
     // 玩法：坐不住时手抓久了要抖；比谁先分队时头顶的名字带上队
@@ -129,10 +130,8 @@ export class PhoneView {
     this.renderOverlays();
   }
 
-  /** 房间变了（阶段、房主在不在）。 */
+  /** 房间变了（阶段）。 */
   room(r: RoomView): void {
-    // 房主那部手机掉线（锁屏、没信号）：画面停了，说一声
-    $('vHost').hidden = r.hostConnected;
     if (r.phase === this.phase) return;
     const prev = this.phase;
     this.phase = r.phase;
@@ -153,10 +152,32 @@ export class PhoneView {
     this.relang();
   }
 
+  /** 玩的时候顶上那一条、两只手的样子（3.0，pad/main.ts 每帧来问）；不在玩是 null。 */
+  play(): { hud: HudState; hands: [HandState, HandState] } | null {
+    const p = this.sim.players[this.me];
+    if ((this.phase !== 'playing' && this.phase !== 'countdown') || !p) return null;
+    const mode = this.cast_?.mode ?? 'climb';
+    const players = this.cast_?.players ?? [];
+    return {
+      hud: hudOf(this.sim, { playing: this.phase === 'playing', mode, me: this.me, gold: this.cast_?.gold, name: (i) => players[i]?.name || `P${i + 1}` }),
+      hands: handStates(p, this.sim.leads[this.me], mode === 'last'),
+    };
+  }
+
   /** 语言换了。 */
   relang(): void {
-    this.renderOverlays();
-    if (this.phase === 'countdown') $('vCountLevel').textContent = this.levelName();
+    if (this.phase === 'countdown') this.countText();
+  }
+
+  /** 大厅里拖着场景：手指在画面上的位置，换成自己的人往哪儿伸手。 */
+  reach(x: number, y: number): { x: number; y: number } | null {
+    const p = this.sim.players[this.me];
+    if (!this.stage || !p) return null;
+    const at = this.stage.toScreen(p.body);
+    const dx = x - at.x;
+    const dy = y - at.y;
+    const len = Math.max(60, Math.hypot(dx, dy));
+    return { x: dx / len, y: dy / len };
   }
 
   private levelName(): string {
@@ -187,8 +208,8 @@ export class PhoneView {
     this.stage?.intro(2.6);
     this.stopCount();
     let n = 3;
-    $('vCountNum').textContent = String(n);
-    $('vCountLevel').textContent = this.levelName();
+    hitCount($('countNum'), n);
+    this.countText();
     sfx.countdown(n);
     this.countTimer = setInterval(() => {
       n--;
@@ -198,7 +219,7 @@ export class PhoneView {
         this.renderOverlays();
         return;
       }
-      $('vCountNum').textContent = String(n);
+      hitCount($('countNum'), n);
     }, 1000);
     this.renderOverlays();
   }
@@ -208,25 +229,18 @@ export class PhoneView {
     this.countTimer = null;
   }
 
-  /** 等开始、倒数、结算：按阶段显示。 */
+  /** 倒数底下：这一关叫什么、三颗星怎么拿（和主机一样）。 */
+  private countText(): void {
+    $('countLevel').textContent = this.levelName();
+    const mode = this.cast_?.mode ?? 'climb';
+    const l = this.sim.level;
+    const goals = mode === 'climb' || mode === 'team' ? goalTargets(l, Math.max(1, this.sim.players.length)).map((g) => goalText(g.key, g.target)) : [];
+    $('countGoals').hidden = !goals.length;
+    $('countGoals').replaceChildren(...goals.map((t) => h('span', {}, star(true), t)));
+  }
+
   private renderOverlays(): void {
-    $('vWait').hidden = this.phase !== 'lobby';
-    $('vLevel').textContent = this.levelName();
-    $('vCount').hidden = this.phase !== 'countdown' || !this.countTimer;
-    // 抢金元宝的比分（「第 2 局 · 阿一 1 · 阿二 0」）；红包雨（11-26）每一帧自己画（frameBody）
-    const gold = this.phase === 'playing' && this.cast_?.mode === 'gold' ? this.cast_.gold : undefined;
-    $('vGold').hidden = !gold && !(this.phase === 'playing' && this.cast_?.mode === 'rain');
-    $('vGoldIcon').hidden = this.cast_?.mode === 'rain';
-    if (gold) {
-      const players = this.cast_?.players ?? [];
-      renderGoldScore($('vGoldScore'), gold.round, gold.wins, (i) => players[i]?.name || `P${i + 1}`, (i) => players[i]?.color ?? '#fff');
-    }
-    const res = this.phase === 'results' ? this.cast_?.results : undefined;
-    $('vResults').hidden = !res;
-    if (res && this.cast_) {
-      const players = this.cast_.players;
-      renderResults(this.dom, res, (i) => players[i]?.name || `P${i + 1}`, (i) => players[i]?.color ?? '#fff', this.sim.level.par?.seconds);
-    }
+    $('countdown').hidden = this.phase !== 'countdown' || !this.countTimer;
   }
 
   /** 一帧出了错也接着画下一帧，不然画面就停住了（看着像闪退）；错误只记前几次。 */
@@ -248,12 +262,6 @@ export class PhoneView {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.sim.advance(now);
-    // 红包雨（11-26）：还剩几秒、每个人接到几个（快照带来的，变了才重画）
-    const rain = this.sim.rain;
-    if (rain && this.phase === 'playing') {
-      const players = this.cast_?.players ?? [];
-      renderGoldScore($('vGoldScore'), 0, rain.caught.slice(0, this.sim.players.length), (i) => players[i]?.name || `P${i + 1}`, (i) => players[i]?.color ?? '#fff', tr(`🧧 还剩 ${Math.ceil(rain.left)} 秒`, `🧧 ${Math.ceil(rain.left)} s left`));
-    }
     if (this.pending.length) {
       const evs = this.pending;
       this.pending = [];
@@ -265,6 +273,7 @@ export class PhoneView {
       this.banners(evs);
     }
     if (this.stage) {
+      this.stage.home = this.phase === 'lobby' ? this.home() : null;
       this.stage.updateCamera(this.sim, dt, this.me);
       this.stage.draw(this.sim, dt);
     }
@@ -329,7 +338,7 @@ export class PhoneView {
   private fx: FxId | null = null;
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
   private banner(text: string, kind: 'good' | 'bad' = 'good'): void {
-    const el = $('vBanner');
+    const el = $('banner');
     el.textContent = text;
     el.className = `banner on ${kind}`;
     if (this.bannerTimer) clearTimeout(this.bannerTimer);

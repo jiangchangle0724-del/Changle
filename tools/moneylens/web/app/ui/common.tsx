@@ -128,11 +128,17 @@ const KIND_KEY: Record<AccountKind, Key> = { chequing: "kindChequing", savings: 
 /** The kind of an account, in words. */
 export const kindText = (kind: AccountKind): string => t(KIND_KEY[kind]);
 
+/** A date as this app writes it in Chinese, with a space on each side of its numbers ("2026 年 12 月 1 日"): the browser's own have none. */
+export const spaced = (date: string): string => date.replace(/\d(?=[年月日])|[年月日](?=\d)/g, "$& ");
+
 /** A moment, in the page's language and this device's own time: the day and the time, and the year when it is not this one. */
 export function dateText(at: number): string {
   const date = new Date(at);
-  return new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  return spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(date));
 }
+
+/** The time of day alone, where the day is already said. */
+export const timeText = (at: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
 
 /** Sentences one after another, as the page's language writes them: in Chinese with nothing between, in English with a space. */
 export const sentences = (...said: string[]): string => said.join(getLang() === "zh" ? "" : " ");
@@ -170,8 +176,9 @@ export function Note({ tone = "plain", quiet = false, children }: { tone?: "plai
 
 export type Sync = "working" | "done" | "offline" | { pending: number } | { why: string };
 
-/** A device's calendar day, without converting it to UTC. */
-export const todayHere = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** The day a moment was, on this device's calendar (without converting it to UTC). */
+export const dayHere = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const todayHere = (): string => dayHere(Date.now());
 
 /** Hand a file made on this device to the browser, then release its temporary URL. */
 export function downloadText(text: string, name: string, type: string): void {

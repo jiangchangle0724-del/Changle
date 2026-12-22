@@ -1,4 +1,4 @@
-// A poster in a sheet (a group buy's, MyOffer.tsx; a shop's, My.tsx): drawn on the phone by `draw`,
+// A poster in a sheet (a group buy's, MyOffer.tsx; a shop's, ShopPoster.tsx): drawn on the phone by `draw`,
 // shown, and kept with a long press, saved or sent on. Only the merchant's pages load this.
 import { useEffect, useState } from "preact/hooks";
 import { inWeChat, t } from "../i18n";

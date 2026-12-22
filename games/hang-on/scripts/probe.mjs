@@ -5,6 +5,7 @@
 //   npm run probe -- table-06 ...   只报告，不查规则（闯关、难关、大关的 id 都行）
 //   --quick                         CI 用，少按几次：1 个人 60 次、2 个人 30 次（平时 200 次、100 次）
 //   --tries N  --pairs N  --seconds S  --threads T
+//   --live                          照真人玩时的规矩（3.0：手自己找地方抓、拎着轻东西不能自己推自己，src/physics/world.ts 的 live）
 //   --trio N                        做关时参考：1、2 个人都过不去的段再让 3 个人乱按 N 次（不算规则，乱按不会配合，过不去也不说明什么）
 //
 // 一段：出生点到第一个检查点、一个检查点到下一个、最后一个检查点到终点。从这一段的起点出发（出生点每人错开 44 px，
@@ -185,6 +186,7 @@ export async function attempt({ createSim, CFG }, job, k) {
   const r = mulberry32(hash(`${job.key}|${k}`));
   const mode = job.wholeLevel ? 'climb' : 'team';
   const sim = await createSim(job.level, job.players, { mode });
+  sim.live = process.env.HANG_ON_LIVE === '1';
   try {
     if (job.openAllGates) openSimGatesAndLevers(sim);
     if (!job.wholeLevel) {
@@ -622,6 +624,8 @@ async function main() {
     return i >= 0 ? Number(args[i + 1]) : fallback;
   };
   const quick = args.includes('--quick');
+  // 工作线程跟着继承
+  if (args.includes('--live')) process.env.HANG_ON_LIVE = '1';
   const options = {
     solo: flag('--tries', quick ? 60 : 200),
     pairs: flag('--pairs', quick ? 30 : 100),
@@ -630,7 +634,7 @@ async function main() {
     threads: flag('--threads', Math.max(1, Math.min(8, availableParallelism()))),
     log: (line) => console.log(line),
   };
-  const ids = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && args[i - 1] !== '--quick'));
+  const ids = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && args[i - 1] !== '--quick' && args[i - 1] !== '--live'));
   const entries = [];
   const multiEntries = [];
   const v2Entries = [];

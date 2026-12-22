@@ -17,18 +17,21 @@ import { enableSensors, perfAt, useSensorStatus, useWakeLock } from "../sensors"
 import type { Word } from "./Backdrop";
 import { QUIET, coaching, useCoach } from "./coach";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, type Reading } from "./Cue";
-import { HowTo, ModePicker, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
+import { HowTo, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
-import { hourOf } from "./hours";
+import { SHOW, hourOf } from "./hours";
 import { Keepsake } from "./Keepsake";
+import { ModeLine } from "./Modes";
 import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
 import type { Poster } from "./poster";
+import { highlights, takeLight, takeWord, useNetTape, useReplay } from "./replay";
 import { HOLD_MS, StandingNote, blindLine, blindOff, useBlindLock, useFollow, useLean, useLinger, useMoment, usePose, useStanding, useUncovered } from "./parts";
 import { usePortrait } from "./portrait";
 import { STYLES, keepStyle, lookAt, styleOf, styled, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
+import { festiveNow } from "./season";
 import { LimboStage, seatHue, type StagePerson, type Still } from "./Stage";
-import { standings, useNetTally, type Standing } from "./tally";
+import { keepBest, standings, useNetTally, type Standing } from "./tally";
 import "../../styles/party.css";
 
 /** How long how a bar went has the stage: yours, before you see everyone else's; and everyone's, before the next bar comes down. */
@@ -256,6 +259,21 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   useEffect(() => setSkip(false), [winner]);
   const finale = !!winner && !skip && !reduced() && (!uncovered || crowned);
   const scores = useNetTally(v, played.current.angle, blind);
+  // my own deepest bar, which this phone remembers as it does on its own (blind lean has none)
+  const [record, setRecord] = useState(false);
+  useEffect(() => {
+    const deg = scores[me]?.deg ?? 0;
+    setRecord(ended && !blind && !watching && deg > 0 && keepBest(deg, nameOf(me), Date.now()));
+    // (once, as the game ends)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ended]);
+  /** a record has fireworks, and round New Year everybody does */
+  const fire = record || festiveNow() === "nye";
+  // everybody's leans, and the best of them played again once the standings are up (not behind the poster)
+  const tape = useNetTape(v, live && open, bar, played.current.angle, trying ? { id: me, lean: liveLean, side: kind === "tilt" ? pose.side : 0 } : null);
+  const [keeping, setKeeping] = useState(false);
+  const replay = useReplay(!!winner && !finale && !keeping && !reduced(), () => highlights(tape.current.clips()).filter((h) => seat(h.who)));
+  const take = replay.take;
 
   // ---- what the room sees while this phone's player leans
   const reading: Reading | null = !mine || !open || mineDone || sensors !== "on" ? null : blind ? readBlind(v.angle, blindLock.steady, zh) : moving ? readFollow(follow, zh) : kind === "classic" ? readPose("classic", v.angle, classic, {}, zh) : readPose(kind, v.angle, pose, { want: kind === "tilt" ? bar.side : 0, holdMs: bar.hold }, zh);
@@ -284,6 +302,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     const on = v.sensors.includes(s.id);
     // (in the photo a tick by a name: their phone is ready to judge)
     const p = { id: s.id, name: (lobby && on ? "✓ " : "") + call(s.id), color: colors[s.id], seat: i, hair: lookAt(looks, s.id, i) };
+    if (take) return s.id !== take.clip.who ? { ...p, at: "crowd", pose: "idle" } : { ...p, at: "bar", phone: true, full: true, pose: take.stage === "lean" ? "lean" : take.clip.how, lean: take.lean, side: take.side };
     if (lobby || (ended && !v.winner)) return { ...p, at: "photo", phone: on, pose: on && (i * 2 + waver) % Math.max(4, table.length + 1) === 0 ? "wave" : "idle" };
     if (ended) return s.id === v.winner ? { ...p, at: "top", pose: "champ", phone: true } : { ...p, at: "round", pose: "clap" };
     const st = status(s.id);
@@ -295,7 +314,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     if (!onStage.includes(s.id)) return { ...p, at: "crowd", pose: "sit", sit: true };
     return { ...p, at: "bar", phone: live, pose: st === "pass" ? "pass" : st === "fail" || (st === "out" && !slowest(s.id)) ? (how || live ? down : "idle") : st === "out" ? "pass" : live && open && !blind ? "lean" : "idle", lean: live && open && !blind ? v.leans?.[s.id] : undefined };
   });
-  const shot: ShotName = lobby || (ended && !v.winner) ? "photo" : ended ? "top" : mine ? (!open ? (countdown > 3 ? "bar" : "count") : passed ? "pass" : failed ? (iFell ? "fall" : "fail") : blind && locked ? "ready" : "lean") : "table";
+  const shot: ShotName = take ? (take.stage === "lean" ? "lean" : take.clip.how) : lobby || (ended && !v.winner) ? "photo" : ended ? "top" : mine ? (!open ? (countdown > 3 ? "bar" : "count") : passed ? "pass" : failed ? (iFell ? "fall" : "fail") : blind && locked ? "ready" : "lean") : "table";
 
   // ---- the one giant word
   const tag = blind ? "" : barTag(bar, zh, v.mode === "party");
@@ -364,7 +383,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
       lang: zh ? "zh" : "en",
       word: nameOf(v.winner ?? ""),
       over: `${board[0].title[zh ? 0 : 1]}${blind ? "" : ` · ${markOf(board[0])}`}`,
-      angle: hourOf(shown.level),
+      angle: fire ? Math.max(SHOW, hourOf(shown.level)) : hourOf(shown.level),
       rows: board.map((r) => ({ place: r.place, name: nameOf(r.id), color: colors[r.id], title: r.title[zh ? 0 : 1], mark: markOf(r) })),
       sub: `${modeName(v.mode, zh)} · ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`,
       scan: zh ? "扫码，看你能仰多低" : "How low can you go?",
@@ -386,20 +405,23 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     <NetFrame title={GAME_BY_ID.limbo.name} rules={rules} onLeave={onLeave}>
       <div className="lb" data-phase={phase} onClick={finale ? () => setSkip(true) : undefined}>
         <LimboStage
-          angle={shown.angle}
+          angle={take ? take.clip.angle : shown.angle}
           level={shown.level}
-          side={live && kind === "tilt" ? bar.side : 0}
+          side={take ? take.clip.side : live && kind === "tilt" ? bar.side : 0}
           sway={live && moving ? { bar, startAt: v.startAt, clock: now } : undefined}
           people={crew}
           shot={shot}
-          word={word}
-          near={reading?.near ?? 0}
-          flood={reading?.flood ?? 0}
-          floodTone={reading?.tone}
+          word={take ? takeWord(take, call(take.clip.who), zh) : word}
+          near={take ? takeLight(take).near : (reading?.near ?? 0)}
+          flood={take ? takeLight(take).flood : (reading?.flood ?? 0)}
+          floodTone={take ? takeLight(take).tone : reading?.tone}
           names={lobby ? table.length <= 9 : !mine && !ended}
-          celebrate={!!winner && uncovered}
+          celebrate={!!winner && uncovered && !take}
+          fire={fire}
           alone={phase === "count" || phase === "try"}
-          loud={mine ? 1 : 0}
+          loud={mine ? 1 : winner === me ? 0.6 : 0}
+          cut={replay.cut}
+          wipe={replay.wipe}
           free={free}
           still={snap}
           onPick={
@@ -423,7 +445,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           {lobby && (
             <>
               <HowTo mode={v.mode} />
-              {isHost && <ModePicker modes={LIMBO_MODES} value={v.mode} onPick={(m) => g("mode", { mode: m })} />}
+              {isHost && <ModeLine modes={LIMBO_MODES} value={v.mode} onPick={(m) => g("mode", { mode: m })} />}
               {!watching && noSensor && (
                 <p className="lb-note" role="alert">
                   {sensors === "denied"
@@ -510,6 +532,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
 
           {ended && !finale && (
             <div className="lb-final">
+              {record && <p className="lb-record">{zh ? `你的新纪录：${scores[me]?.deg}°！` : `Your new record: ${scores[me]?.deg}°!`}</p>}
               {v.winner && (
                 <ol className="lb-board">
                   {board.map((r) => (
@@ -523,7 +546,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
                 </ol>
               )}
               <div className="lb-ends">
-                {v.winner && <Keepsake poster={poster} />}
+                {v.winner && <Keepsake poster={poster} onOpen={setKeeping} />}
                 {isHost ? (
                   <button type="button" className="btn btn-primary btn-lg" onClick={() => g("again")}>
                     {zh ? "再来一局" : "Play again"}
