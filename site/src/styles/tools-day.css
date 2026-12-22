@@ -110,17 +110,17 @@
   font-weight: 800;
   line-height: 1.2;
 }
+/* one line of it: where the button beside it leaves no room, the date wraps under and is cut off (every window says its own) */
 .clock-live {
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 1.2em;
+  clip-path: inset(-12px -12px 0);
   white-space: nowrap;
 }
 .clock-live .live-dot {
   flex: none;
-}
-/* (on the narrowest phones the button takes the date's place: every window says its own) */
-@media (max-width: 350px) {
-  .clock-live:has(~ .clock-feast) small {
-    display: none;
-  }
 }
 .clock-live small,
 .clock-hint {
