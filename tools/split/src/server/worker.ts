@@ -9,7 +9,8 @@
 //
 // Each changle.ca account that has signed in here has one too (AccountDO): its ledgers, with their
 // keys (src/room/account.ts), and the room its files use. Who is signed in, the rooms server says
-// (src/server/who.ts).
+// (src/server/who.ts). And a phone nobody is signed in on has a list of its own the same way, a
+// spare for when it loses what it kept (src/server/phone.ts).
 //
 // Receipt photos and files are in the private bucket split-files (FILES), each at
 // "<ledger>/<file>". The Worker puts them there and reads them back; the ledger keeps the list, and
@@ -28,6 +29,7 @@ import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type Ac
 import { ID_RE, LedgerRoom, SETTLING_MS, type Count, type ErrorCode, type Fail, type FileInfo, type Logged, type Meta, type Store, type StoredFile, type Usage } from "../room/ledger";
 import { nextNight } from "../room/nightly";
 import { doorOf, type Sent as Mailed } from "./mail";
+import { newPhone, PHONE_DAYS, phoneOf, withPhone } from "./phone";
 import { fakeItems, fakeRead, monthOf, READ_BUDGET, READS_PER_DAY, readItems, readReceipt, type ItemsReply, type ReadReply } from "./read";
 import {
   ACCOUNT_RE,
@@ -69,7 +71,7 @@ export interface Env {
   FILES: R2Bucket;
   /** the rooms server's door for mail (site/worker/mail.ts), its `Mail` entrypoint: reminders by mail (src/server/mail.ts) */
   MAIL?: Fetcher;
-  /** local runs and tests only: "1" lifts the daily allowance of new ledgers per network (not per account) */
+  /** local runs and tests only: "1" lifts a network's daily allowances (not an account's) */
   ALLOW_TEST_SETTINGS?: string;
   /** with ALLOW_TEST_SETTINGS only: an account's room for files, in bytes, smaller than QUOTA, for the tests to fill */
   TEST_QUOTA?: string;
@@ -84,8 +86,10 @@ export interface Env {
 }
 
 const BASE = "/split/api";
-/** Ledgers one network may make in a day. (One account may start STARTS_PER_DAY, src/room/account.ts.) */
-const MAKES_PER_DAY = 10;
+/** Ledgers one network may make in a day, signed in or not: a restaurant's Wi-Fi is one network. (One account may start STARTS_PER_DAY, src/room/account.ts.) */
+const MAKES_PER_DAY = 30;
+/** Phones nobody is signed in on that one network may bring in a day (each gets a list of its own: src/server/phone.ts). */
+const PHONES_PER_DAY = 60;
 /**
  * 催一下 by mail, a day (UTC): how many one account sends, and how many one address gets from
  * anyone here; each person in a ledger is reminded once. (The site sends 20 in all: the rooms
@@ -122,14 +126,21 @@ async function body(req: Request): Promise<Record<string, unknown> | null> {
   }
 }
 
-/** One more ledger today from this network; false when today's are used up. Networks are told apart by address, kept only as a fingerprint. */
-async function allowed(req: Request, env: Env): Promise<boolean> {
+/** One more today from this network, a ledger or a phone; false when today's are used up. Networks are told apart by address, kept only as a fingerprint. */
+async function allowed(req: Request, env: Env, what: "make" | "phone", limit: number): Promise<boolean> {
   if (env.ALLOW_TEST_SETTINGS === "1") return true;
   const network = await sha256(`split:${networkOf(req.headers.get("cf-connecting-ip")) || "local"}`);
-  return env.GATES.get(env.GATES.idFromName(network)).take("make", MAKES_PER_DAY, today());
+  return env.GATES.get(env.GATES.idFromName(network)).take(what, limit, today());
 }
 
 const accountOf = (env: Env, id: string) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(`u:${id}`));
+/** The list of a phone nobody is signed in on (src/server/phone.ts), found by its name's fingerprint. */
+const phoneListOf = async (env: Env, phone: string) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(`p:${await sha256(phone)}`));
+/** A ledger is an account's now, or gone: the phone that asks keeps no spare of it. */
+async function offPhone(req: Request, env: Env, id: string): Promise<void> {
+  const phone = phoneOf(req);
+  if (phone) await (await phoneListOf(env, phone)).drop(id).catch(() => undefined);
+}
 
 /** An account's room for files: QUOTA, or a smaller one the tests set. */
 const quotaOf = (env: Env) => (env.ALLOW_TEST_SETTINGS === "1" && /^\d{1,12}$/.test(env.TEST_QUOTA ?? "") ? Number(env.TEST_QUOTA) : QUOTA);
@@ -309,10 +320,11 @@ export class Internal extends WorkerEntrypoint<Env> {
 
 /**
  * Local runs and tests only (ALLOW_TEST_SETTINGS): a ledger's nightly check, as of a time to come;
- * an account's; an account deleted, the way the rooms server does it (the stand-in, through its
- * binding to `Internal`: tests/rooms); and two things that go wrong only rarely, for the nightly
- * checks to put right: a file in the bucket no ledger lists, and an account charged for a file no
- * ledger keeps. And the stand-in's mail door: what it sent, and how it answers.
+ * an account's; a phone's own list left unused; an account deleted, the way the rooms server does
+ * it (the stand-in, through its binding to `Internal`: tests/rooms); and two things that go wrong
+ * only rarely, for the nightly checks to put right: a file in the bucket no ledger lists, and an
+ * account charged for a file no ledger keeps. And the stand-in's mail door: what it sent, and how
+ * it answers.
  */
 async function testOnly(req: Request, env: Env, what: string | undefined): Promise<Response> {
   if (env.ALLOW_TEST_SETTINGS !== "1" || req.method !== "POST") return refuse("notfound", 404);
@@ -324,6 +336,12 @@ async function testOnly(req: Request, env: Env, what: string | undefined): Promi
     return json(await ledgerOf(env, ledger).nightlyAt(at));
   }
   if (what === "night" && typeof input.account === "string") return json({ used: await accountOf(env, input.account).check() });
+  // (a phone's own list, as if PHONE_DAYS had gone by without it; or an account's, which that is nothing to)
+  if (what === "unused") {
+    const phone = phoneOf(req);
+    const list = phone ? await phoneListOf(env, phone) : typeof input.account === "string" ? accountOf(env, input.account) : null;
+    return json({ gone: !!list && (await list.unused()) });
+  }
   if (what === "account-gone") return env.ROOMS.fetch(new Request("https://rooms.split.invalid/api/me", { method: "DELETE", headers: { authorization: req.headers.get("authorization") ?? "" } }));
   // (the stand-in's mail door: what it sent since last asked; and how it answers from now on, `is` "open", "full" or "down")
   if (what === "mails") return env.ROOMS.fetch(new Request("https://rooms.split.invalid/test/mails"));
@@ -507,7 +525,33 @@ async function mine(req: Request, env: Env, ctx: ExecutionContext, id: string | 
   const who = await signedIn(req, env, ctx);
   if (who instanceof Response) return who;
   if (!who) return refuse("signin", 401);
-  const account = accountOf(env, who.id);
+  const res = await listed(req, env, accountOf(env, who.id), id);
+  if (res.ok && id !== undefined && req.method === "PUT") await offPhone(req, env, id);
+  return res;
+}
+
+/**
+ * The same list, for a phone nobody is signed in on (src/server/phone.ts): known by its cookie,
+ * which the first ledger it keeps gives it. One without a cookie has nothing to list or let go of.
+ */
+async function phoneList(req: Request, env: Env, id: string | undefined): Promise<Response> {
+  const known = phoneOf(req);
+  if (!known) {
+    if (id === undefined && req.method === "GET") return json({ ledgers: [] } satisfies MyLedgers);
+    if (id !== undefined && req.method === "DELETE") return json({ ok: true });
+    if (id === undefined || req.method !== "PUT") return refuse("notfound", 404);
+    if (!(await allowed(req, env, "phone", PHONES_PER_DAY))) return refuse("limit", 429);
+  }
+  const phone = known ?? newPhone();
+  const list = await phoneListOf(env, phone);
+  const res = await listed(req, env, list, id);
+  if (!res.ok) return res;
+  await list.touched();
+  return withPhone(res, phone, req);
+}
+
+/** A list of ledgers, an account's or a phone's own: all of it, one kept, or one let go. */
+async function listed(req: Request, env: Env, account: DurableObjectStub<AccountDO>, id: string | undefined): Promise<Response> {
   if (id === undefined) {
     if (req.method !== "GET") return refuse("notfound", 404);
     return json({ ledgers: await account.list() } satisfies MyLedgers);
@@ -547,6 +591,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return refuse("notfound", 404);
   const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean);
   if (parts[0] === "me" && parts[1] === "ledgers" && parts.length <= 3) return mine(req, env, ctx, parts[2]);
+  if (parts[0] === "phone" && parts[1] === "ledgers" && parts.length <= 3) return phoneList(req, env, parts[2]);
   if (parts[0] === "me" && parts[1] === "files" && parts.length <= 3) return myFiles(req, env, ctx, parts[2]);
   if (parts[0] === "me" && parts[1] === "invites" && parts.length <= 3) return myInvites(req, env, ctx, parts[2]);
   if (parts[0] === "test" && parts.length === 2) return testOnly(req, env, parts[1]);
@@ -576,11 +621,12 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     if (!keyHash) return refuse("key", 403);
     // (an owner's key that isn't one makes no ledger: better than a ledger its maker can't lock)
     if (owner !== null && !ownerHash) return refuse("bad", 400);
-    // A ledger is made for a phone signed in to changle.ca: it goes into the account's list, keys
-    // and all, and counts against the account's day. (Asked for again, one already made needs no
-    // sign-in: nothing new is made, and a phone that signed out meanwhile still gets its answer.)
-    const who = await signedIn(req, env, ctx);
-    if (who instanceof Response) return who;
+    // Anyone makes one (Steve, 2026-12-22). Signed in, it goes into the account's list, keys and
+    // all, and counts against the account's day. A sign-in that is nobody's, or that can't be
+    // checked now, doesn't stand in the way: the ledger is made, and the phone puts it in its
+    // account itself, once it can.
+    const said = await signedIn(req, env, ctx);
+    const who = said instanceof Response ? null : said;
     const input = await body(req);
     if (!input || typeof input.id !== "string" || !ID_RE.test(input.id)) return refuse("bad", 400);
     const id = input.id;
@@ -597,8 +643,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
       return json({ seq: there.seq, ledger: there.ledger } satisfies Snapshot);
     }
     if (there.error !== "gone") return refuse("exists", 409);
-    if (!who) return refuse("signin", 401);
-    if (!(await allowed(req, env))) return refuse("limit", 429);
+    if (!(await allowed(req, env, "make", MAKES_PER_DAY))) return refuse("limit", 429);
     if (who && !(await accountOf(env, who.id).take(today(), STARTS_PER_DAY))) return refuse("limit", 429);
     const made = await stub.create({ id, name: input.name, currency: input.currency, members: input.members, keyHash, ownerHash, now: Date.now() });
     if (!made.ok) return failed(made);
@@ -612,12 +657,13 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (parts[2] === "files") return files(req, env, ctx, stub, parts[1], parts[3], keyHash);
   if (parts.length > 3) return refuse("notfound", 404);
 
-  // The owner deletes it. Signed in, it also leaves the owner's list.
+  // The owner deletes it. It also leaves the owner's list: the account's, or the phone's own.
   if (parts.length === 2 && req.method === "DELETE") {
     const got = await stub.wipe(ownerHash);
     if (!got.ok) return failed(got);
     const who = await signedIn(req, env, ctx);
     if (who && !(who instanceof Response)) await accountOf(env, who.id).drop(parts[1]);
+    await offPhone(req, env, parts[1]);
     return json({ ok: true });
   }
   if (parts.length === 2 && req.method === "GET") {
@@ -1017,7 +1063,7 @@ export class LedgerDO extends DurableObject<Env> {
   }
 }
 
-/** One network's daily allowance of new ledgers. Forgets everything two days after its last use. */
+/** One network's daily allowance of new ledgers, and of new phones. Forgets everything two days after its last use. */
 export class GateDO extends DurableObject<Env> {
   async take(kind: string, limit: number, day: string): Promise<boolean> {
     const key = `${kind}:${day}`;
@@ -1144,7 +1190,7 @@ function accountStore(sql: SqlStorage): AccountStore {
   };
 }
 
-/** One changle.ca account's ledgers ("my ledgers"), with their keys; and how many it started today. */
+/** One changle.ca account's ledgers ("my ledgers"), with their keys; and how many it started today. Or the ledgers of a phone nobody is signed in on (src/server/phone.ts). */
 export class AccountDO extends DurableObject<Env> {
   private room: AccountRoom;
 
@@ -1188,8 +1234,31 @@ export class AccountDO extends DurableObject<Env> {
     return this.room.settle(ledger, kept);
   }
 
-  /** The nightly check (its alarm): an account deleted, its files still going; otherwise what it is charged made what the ledgers keep. */
+  /**
+   * This is a phone's own list, and it was used: it is kept PHONE_DAYS from now. (It says so of
+   * itself, so that nothing but a phone's list is ever let go for not being used. A phone sends no
+   * files, so its alarm has nothing else to do.)
+   */
+  async touched(): Promise<void> {
+    await this.ctx.storage.put("phone", true);
+    await this.ctx.storage.setAlarm(Date.now() + PHONE_DAYS * 86_400_000);
+  }
+
+  /** Its alarm: a phone's own list hasn't been used for PHONE_DAYS, and goes; or it is an account's, and this is its nightly check. */
   async alarm(): Promise<void> {
+    if (!(await this.unused())) await this.night();
+  }
+
+  /** A phone's own list goes, and what says it was one. False for an account's, which stays as it is. */
+  async unused(): Promise<boolean> {
+    if (!(await this.ctx.storage.get<boolean>("phone"))) return false;
+    this.room.wipe();
+    await this.ctx.storage.delete("phone");
+    return true;
+  }
+
+  /** The nightly check: an account deleted, its files still going; otherwise what it is charged made what the ledgers keep. */
+  private async night(): Promise<void> {
     const me = this.room.self();
     if (me && this.forgetting()) await this.forget(me);
     else await this.check();
