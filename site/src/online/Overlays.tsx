@@ -41,6 +41,14 @@ export function NetPenaltyLayer() {
     return () => window.clearTimeout(id);
   }, [pen, mine, dismissPen]);
 
+  // 流氓十三张: the next player draws without waiting, and the new card takes other people's stamps off this phone
+  const deal = room?.game?.id === "rogue" ? room.game.left : null;
+  const others = useRef<string[]>([]);
+  others.current = pens.filter((p) => !p.who.includes(me)).map((p) => p.id);
+  useEffect(() => {
+    if (deal !== null) others.current.forEach((id) => dismissPen(id));
+  }, [deal, dismissPen]);
+
   if (!pen || !room || !call) return null;
   const everyone = pen.kind === "everyone";
   // nobody drinks when the table has its own penalty (or the game named one): they did it

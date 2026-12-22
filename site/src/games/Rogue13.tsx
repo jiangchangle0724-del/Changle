@@ -176,22 +176,27 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   });
 
   /** The next card: off the deck, turned over on its way up. `fresh`: it is the first of a new deck. */
-  const turnOver = (fresh: boolean) => {
+  /** A new deck: the kept cards are back in it, and whoever the last one landed on most is its king. */
+  const freshDeck = () => {
+    deck.current.reset();
+    const most = Math.max(0, ...players.map((p) => tally[p.name] ?? 0));
+    setKings(most ? players.filter((p) => tally[p.name] === most).map((p) => p.name) : []);
+    setHolders({});
+    setWcUsed(false);
+    setUsed({});
+    setTally({});
+    setLog([]);
+    setDecks((d) => d + 1);
+    setRemaining(deck.current.remaining);
+  };
+
+  const turnOver = () => {
     const { card: c } = deck.current.draw();
-    if (fresh) {
-      const most = Math.max(0, ...players.map((p) => tally[p.name] ?? 0));
-      setKings(most ? players.filter((p) => tally[p.name] === most).map((p) => p.name) : []);
-      setHolders({});
-      setWcUsed(false);
-      setUsed({});
-      setTally({});
-      setDecks((d) => d + 1);
-    }
     setRemaining(deck.current.remaining);
     setCard(c);
     setPhase("up");
     setGoesTo("pile");
-    setLog((l) => [...(fresh ? [] : l), { rank: c.rank, suit: c.suit, by: me?.name ?? "", hit: [] }]);
+    setLog((l) => [...l, { rank: c.rank, suit: c.suit, by: me?.name ?? "", hit: [] }]);
     const r = ruleFor(c.rank, house);
     const sting = stingOf(r);
     if (sound) window.setTimeout(() => sfx.flip(), 120);
@@ -220,17 +225,16 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     }
     if (deck.current.remaining > 0) {
       setFrom(spot);
-      turnOver(false);
+      turnOver();
       return;
     }
-    // the deck has run out: the pile comes back, it is shuffled, and the first card of the next one comes up by itself
+    // the deck has run out: the pile comes back and is shuffled; the first card of the next one is for whoever is up to pull
     setLogOpen(false);
     setShuffling(true);
     if (sound) sfx.shuffle();
     later(RIFFLE_MS, () => {
       setShuffling(false);
-      setFrom(top.current?.pileSpot() ?? spot);
-      turnOver(true);
+      freshDeck();
     });
   };
 
@@ -480,13 +484,16 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     [players, tally, powersKey, kings],
   );
 
-  /* ---------------- before the first card: who sits where ---------------- */
+  /* ---------------- before a deck's first card: who sits where ---------------- */
   // left and right are who sits there, so the order they were typed in gives way to the room's: tap one, tap the other
-  const seating = !played && !card && players.length > 2 && !shuffling;
+  const seating = !log.length && remaining > 0 && !card && players.length > 2 && !shuffling;
   const [chosen, setChosen] = useState<string | null>(null);
   const seat = (id: string) => {
     if (!chosen) return setChosen(id);
     if (chosen !== id) {
+      // (the very first card is the first seat's; a later deck goes on with whoever was next, wherever they sit)
+      const to = me?.id === chosen ? id : me?.id === id ? chosen : null;
+      if (decks > 1 && to) turn.setIndex(players.findIndex((p) => p.id === to));
       swapPlayers(chosen, id);
       if (sound) sfx.whoosh();
     }
@@ -636,7 +643,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const cards: Held[] = held.map(([rank, p, power]) => {
     const spent = power === "wc" ? wcUsed : power === "camera" || power === "nose" ? !!used[power] : false;
     const action =
-      power === "camera" ? (zh ? "拍照" : "Shoot") : power === "nose" ? (zh ? "喊摸鼻子" : "Call it") : power === "wc" ? (zh ? "上厕所" : "Bathroom") : power === "trouble" ? tr(ruleFor(rank, house).action ?? { zh: "谁接话了", en: "Who answered?" }) : undefined;
+      power === "camera" ? (zh ? "拍照" : "Shoot") : power === "nose" ? (zh ? "喊摸鼻子" : "Call it") : power === "wc" ? (zh ? "上厕所" : "WC") : power === "trouble" ? tr(ruleFor(rank, house).action ?? { zh: "谁接话了", en: "Got one" }) : undefined;
     const live = power !== "buddy" && !(spent && power !== "wc");
     return { power, rank, who: p.name, color: colorOf(p.id), used: spent, action: live ? action : power === "buddy" ? (zh ? "陪着喝" : "Buddy") : undefined, onTap: live ? () => use(power) : undefined, disabled: busy };
   });
@@ -696,7 +703,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               <Deck ref={top} remaining={remaining} played={pile} canDraw={!card && phase === "idle" && !shuffling && !using && !penalty.call} onDraw={draw} onPile={() => setLogOpen(true)} shuffling={shuffling} coach={coach} />
             )}
           </RoundTable>
-          <div ref={hand} className="rgp-hand">
+          <div ref={hand} className="rgp-hand" inert={!!big_ || !!round.round}>
             {out ? (
               <ShakeHint shake={shake} />
             ) : seating ? (
@@ -779,7 +786,7 @@ const JUDGE_HOW = { zh: "玩完了，点一下输的人；没人输就跳过。"
 /** The rounds the phone runs. */
 const ROUND_HOW: Record<NonNullable<Rule["play"]>, T> = {
   garden: { zh: "手机计时：灯到谁谁说，说完点中间那个大圆，越来越快。时间到了灯在谁身上，谁输。", en: "The phone keeps time: whoever the light is on names one, then taps the big circle. It gets faster. When time runs out, whoever it is on loses." },
-  grab: { zh: "手机放中间。屏幕上喊“抢”，每人拍自己的团子，最后一个输；没喊就拍的也输。", en: "Phone in the middle. When it says GO, everyone slaps their own 团子. The last one loses, and so does anyone who jumps the gun." },
+  grab: { zh: "手机放中间。屏幕上喊“抢”，每人拍自己的小人，最后一个输；没喊就拍的也输。", en: "Phone in the middle. When it says GO, everyone slaps their own dumpling. The last one loses, and so does anyone who jumps the gun." },
   sevens: { zh: "手机计数：轮到谁，谁按那个数或者按“过”，按错了、慢了都算输。", en: "The phone keeps count: on your turn tap the number, or pass. Wrong or slow and you lose." },
 };
 /** The troublemaker's cousins, in their own words (the rest go by their power). */

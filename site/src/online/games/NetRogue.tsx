@@ -123,7 +123,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const [naming, setNaming] = useState("");
   useEffect(() => setAsk(null), [tb.cardKey, v.phase]);
   // (before the first card the host can have two people change places)
-  const seating = isHost && v.phase === "draw" && !v.log?.length && (v.deck ?? 1) === 1 && sat.length > 2 && !busy;
+  const seating = isHost && v.phase === "draw" && !v.log?.length && !shuffling && sat.length > 2 && !busy;
 
   const mine = upNext === me && idle && !busy && !watching;
   // someone's phone has gone quiet: the host can draw for them, or pass them by
@@ -281,7 +281,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     say = speaking ? (zh ? <>到{name(me)}，报数还是过？</> : <>{name(me)}: the number, or pass?</>) : zh ? <>到 {name(sv.speaker)}</> : <>{name(sv.speaker)} is up</>;
     middle = (
       <NetDial key={sv.n} total={5200} endsAt={sv.endsAt}>
-        <strong className="tabular">{last ? (last.pass ? (zh ? "过" : "pass") : last.n) : ""}</strong>
+        <strong className={last?.pass ? "is-word" : "tabular"}>{last ? (last.pass ? (zh ? "过" : "pass") : last.n) : ""}</strong>
         <span>{zh ? "刚才说的" : "just said"}</span>
       </NetDial>
     );
@@ -312,12 +312,12 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     }
     say = swap ? zh ? <>{name(swap, false)} 和谁换位置？</> : <>Swap {name(swap, false)} with?</> : mine ? (zh ? "轮到你了" : "Your turn") : zh ? <>轮到 {name(upNext)}</> : <>{name(upNext)}&rsquo;s turn</>;
     acts = mine ? (
-      <button type="button" className="btn btn-lg btn-primary" onClick={() => top.current?.take()}>
+      <button type="button" className="btn btn-lg btn-primary" onClick={() => (v.left === 0 ? deal() : top.current?.take())}>
         {v.left === 0 ? (zh ? "洗牌，下一副" : "Shuffle, next deck") : zh ? "抽牌" : "Draw"}
       </button>
     ) : helpOut && upNext ? (
       <div className="rgn-host">
-        <HostButton onClick={() => draw(null)}>{zh ? `替 ${nameOf(upNext)} 抽` : `Draw for ${nameOf(upNext)}`}</HostButton>
+        <HostButton onClick={() => (v.left === 0 ? deal() : draw(null))}>{v.left === 0 ? (zh ? "洗牌，下一副" : "Shuffle, next deck") : zh ? `替 ${nameOf(upNext)} 抽` : `Draw for ${nameOf(upNext)}`}</HostButton>
         <HostButton onClick={() => (v.phase === "done" ? g("next") : g("skip", { at: `${v.phase}:${v.turn}` }))}>{zh ? "跳过" : "Skip"}</HostButton>
       </div>
     ) : (
@@ -330,13 +330,13 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   /* ---------------- the cards being kept ---------------- */
   const action = (p: Power, who: string, used: boolean): { words?: string; onTap?: () => void; off?: boolean } => {
     if (watching) return {};
-    if (p === "wc") return { words: zh ? "上厕所" : "Bathroom", onTap: () => (who === me && !used ? g("wc") : setAsk((a) => (a === "wc" ? null : "wc"))) };
+    if (p === "wc") return { words: zh ? "上厕所" : "WC", onTap: () => (who === me && !used ? g("wc") : setAsk((a) => (a === "wc" ? null : "wc"))) };
     if (who !== me) return {};
     // (a timed round's buttons would be covered while its clock ran on)
     const wait = busy || v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
     if (p === "camera") return used ? {} : { words: zh ? "拍照" : "Shoot", onTap: () => g("camera"), off: wait };
     if (p === "nose") return used ? {} : { words: zh ? "喊摸鼻子" : "Call it", onTap: () => g("nose"), off: wait };
-    if (p === "trouble") return { words: tr(ruleFor(POWER_RANK.trouble, house).action ?? t("谁接话了", "Who answered?")), onTap: () => setAsk((a) => (a === "trouble" ? null : "trouble")) };
+    if (p === "trouble") return { words: tr(ruleFor(POWER_RANK.trouble, house).action ?? t("谁接话了", "Got one")), onTap: () => setAsk((a) => (a === "trouble" ? null : "trouble")) };
     return { words: zh ? "你陪着喝" : "You're it" };
   };
   const cards: Held[] = held.map((h) => {
@@ -350,7 +350,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   useEffect(() => setLogOpen(out), [out]);
   const canDeal = out && (upNext === me || isHost);
   const deal = () => {
-    draw(null);
+    g("shuffle");
     haptic(10);
   };
   const shake = useShakeToShuffle(canDeal, deal);
@@ -428,7 +428,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
           >
             {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={mine && !ask} onDraw={draw} onPile={() => setLogOpen(true)} shuffling={shuffling} />}
           </RoundTable>
-          <div ref={hand} className="rgp-hand">
+          <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up)}>
             {canDeal ? <ShakeHint shake={shake} /> : <Hand cards={cards} />}
           </div>
           <div className="rgn-acts">{acts}</div>
@@ -550,7 +550,7 @@ function Interrupts({ v, colors, sound, offset }: { v: RogueView; colors: Record
                       <TimerArc seconds={ROGUE_MS.freeze / 1000} running endsAt={it.endsAt} offset={offset} size={live ? 48 : 64} ticking={false} />
                     </div>
                   </div>
-                  <p className="rg-photo-line">{mine ? (zh ? "对准大家，到点自动拍" : "Point it at the table: it shoots when the time is up") : zh ? `${nameOf(it.by)} 在拍照，别动` : `${nameOf(it.by)} is taking a photo. Don't move.`}</p>
+                  <p className="rg-photo-line">{mine ? (zh ? "对准大家，到点自动拍" : "Point it at everyone. It shoots by itself.") : zh ? `${nameOf(it.by)} 在拍照，别动` : `${nameOf(it.by)} is taking a photo. Don't move.`}</p>
                 </div>
                 {live && <p className="hint">{zh ? "照片只留在你的手机上" : "The photo stays on your phone"}</p>}
               </div>

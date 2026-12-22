@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Glass } from "../components/Glass";
+import { ROGUE_MS } from "../data/rogue13";
 import { Drinkers } from "../games/rogueDrinkers";
 import { playPower } from "../games/rogueSounds";
 import { tableColors } from "../online/games/rogueColors";
@@ -63,6 +64,11 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   useRoomEvent((e) => {
     if (e.k === "penalty") setQueue((q) => [...q, e].slice(-4));
   });
+  // 流氓十三张: the next player draws without waiting, and the new card takes the screen
+  const deal = room.game?.id === "rogue" ? room.game.left : null;
+  useEffect(() => {
+    if (deal !== null) setQueue([]);
+  }, [deal]);
   const cur = queue[0] ?? null;
   const ref = useRef<HTMLDivElement>(null);
   const [level, setLevel] = useState(1);
@@ -219,7 +225,8 @@ export function useScreenFx(on: boolean) {
         sfx.shuffle();
         return;
       case "camera":
-        playPower("camera");
+        // (the shutter goes at the end of the freeze, as on the phones: useTableSounds)
+        window.setTimeout(() => playPower("camera"), ROGUE_MS.freeze);
         return;
       case "nose":
         playPower("nose");

@@ -73,6 +73,23 @@ function pass(s: S, api: Api) {
   s.drawer = null;
 }
 
+/** The deck has run out: a new one is shuffled, the kept cards back in it, and whoever the last one landed on most is its king. */
+function freshDeck(s: S, api: Api) {
+  const most = Math.max(0, ...Object.values(s.tally ?? {}));
+  s.kings = most ? Object.entries(s.tally ?? {}).filter(([, n]) => n === most).map(([id]) => id) : [];
+  s.deck = api.shuffle(range(DECK.length));
+  s.card = null;
+  s.drawer = null;
+  s.holders = {};
+  s.wcUsed = false;
+  s.used = {};
+  s.log = [];
+  s.tally = {};
+  s.decks = (s.decks ?? 1) + 1;
+  s.reshuffled = true;
+  api.fx("shuffle");
+}
+
 /** A timed round of a card is on: the camera and the nose wait (their screen would cover the round's buttons while its clock ran on). */
 const inRound = (s: S) => s.phase === "garden" || s.phase === "grab" || s.phase === "sevens";
 
@@ -198,19 +215,8 @@ export const rogue: GameDef<S> = {
         if (pid !== s.turn && !host) return;
         const drawer = s.turn;
         s.reshuffled = false;
-        if (!s.deck.length) {
-          const most = Math.max(0, ...Object.values(s.tally ?? {}));
-          s.kings = most ? Object.entries(s.tally ?? {}).filter(([, n]) => n === most).map(([id]) => id) : [];
-          s.deck = api.shuffle(range(DECK.length));
-          s.holders = {};
-          s.wcUsed = false;
-          s.used = {};
-          s.log = [];
-          s.tally = {};
-          s.decks = (s.decks ?? 1) + 1;
-          s.reshuffled = true;
-          api.fx("shuffle");
-        }
+        // (a phone from before "shuffle": its draw off an empty deck does both)
+        if (!s.deck.length) freshDeck(s, api);
         s.card = s.deck.pop() ?? 0;
         s.drawer = drawer;
         (s.log ??= []).push({ c: s.card, by: drawer, hit: [] });
@@ -270,6 +276,16 @@ export const rogue: GameDef<S> = {
         return;
       }
 
+      /* the deck has run out: whoever is next, or the host, shuffles; the first card of the new one is theirs to draw */
+      case "shuffle": {
+        if (s.interrupt || s.deck.length || (s.phase !== "done" && s.phase !== "draw")) return;
+        const next = s.phase === "done" && s.drawer ? beside(s, api, s.drawer, 1) : s.turn;
+        if (pid !== next && !host) return;
+        if (s.phase === "done") pass(s, api);
+        freshDeck(s, api);
+        return;
+      }
+
       /* a round played off the screen: the drawer names who lost, or nobody */
       case "judge": {
         if (s.phase !== "judge" || (pid !== s.drawer && !host)) return;
@@ -315,15 +331,16 @@ export const rogue: GameDef<S> = {
         return;
       }
 
-      /* before the first card: the host has two people change places, so that left and right are the room's */
+      /* before a deck's first card: the host has two people change places, so that left and right are the room's */
       case "seat": {
         const [a, b] = [String(g.a ?? ""), String(g.b ?? "")];
-        if (!host || s.phase !== "draw" || s.log?.length || (s.decks ?? 1) > 1 || a === b || !api.has(a) || !api.has(b)) return;
+        if (!host || s.phase !== "draw" || s.log?.length || a === b || !api.has(a) || !api.has(b)) return;
         const o = sit(s, api);
         const [i, j] = [o.indexOf(a), o.indexOf(b)];
         [o[i], o[j]] = [o[j], o[i]];
         s.order = o;
-        s.turn = o[0];
+        // (the very first card is the first seat's; a later deck goes on with whoever was next)
+        if ((s.decks ?? 1) === 1) s.turn = o[0];
         return;
       }
 

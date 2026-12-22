@@ -8721,7 +8721,7 @@ test("rogue: 牌谱和剩牌 (Steve, 11-26): the deck's log says who drew each c
   ok(rv().deck === 2, "the night's second deck");
 });
 
-test("rogue: the next player draws straight on; the host moves people to where they sit; last deck's king wears the crown (Dec 22)", () => {
+test("rogue: the next player draws straight on; the host moves people to where they sit; a new deck is shuffled first, and last deck's king wears the crown (Dec 22)", () => {
   const t = setup(4);
   t.act("p0", { a: "start", game: "rogue" });
   const s = t.eng.d.game!.s as { deck: number[]; phase: string; tally: Record<string, number> };
@@ -8755,8 +8755,28 @@ test("rogue: the next player draws straight on; the host moves people to where t
   s.deck.length = 0;
   s.tally = { p1: 4, p2: 1, p3: 4 };
   s.phase = "draw";
-  t.g(rv().turn, "draw");
+  const up = rv().turn;
+  const other = t.ids.find((id) => id !== up && id !== "p0")!;
+  t.g(other, "shuffle");
+  ok(rv().deck === 1, "whoever isn't next can't shuffle");
+  t.g(up, "shuffle");
   ok(rv().deck === 2 && rv().kings!.join() === "p1,p3", `two kings this time (${rv().kings})`);
+  ok(rv().card === null && rv().left === 52 && rv().log!.length === 0 && rv().turn === up && rv().phase === "draw", "a full deck on the table, its first card for whoever was next");
+  t.g(up, "shuffle");
+  ok(rv().deck === 2, "a second tap shuffles nothing");
+  // people may move again before its first card, and the turn stays with its person
+  const [a, b] = [up, rv().order![(rv().order!.indexOf(up) + 2) % 4]];
+  t.g("p0", "seat", { a, b });
+  ok(rv().turn === up && rv().order!.indexOf(up) !== -1, `moved, and still ${up}'s turn`);
+  s.deck.push(8); // the nine of spades
+  t.g(up, "draw");
+  ok(rv().drawer === up && rv().left === 52 && rv().log!.length === 1, "and they pull the first card");
+  t.advance(ROGUE_MS.told + 100);
+  // straight from the last card: the next player shuffles, and the turn has moved on to them
+  s.deck.length = 0;
+  const next = rv().order![(rv().order!.indexOf(up) + 1) % 4];
+  t.g(next, "shuffle");
+  ok(rv().deck === 3 && rv().turn === next && rv().drawer === null, "off a finished card, the next player's shuffle moves the turn on");
 });
 
 test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; the card then plays that way (everyone, both sides, a judged round, the 10's cousins); the card up waits; a held power goes back when its rank changes; the classic choice clears the entry", () => {

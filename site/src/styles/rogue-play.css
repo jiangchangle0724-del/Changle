@@ -71,10 +71,15 @@
   height: var(--hand);
   transition: opacity var(--dur-enter);
 }
+/* (nothing to tap while a card is up or a round is on: the cards wait in the dark, without their words) */
 .rgp.is-up .rgp-hand,
 .rgp.is-round .rgp-hand {
-  opacity: 0.28;
+  opacity: 0.34;
   pointer-events: none;
+}
+.rgp.is-up .rgh-do,
+.rgp.is-round .rgh-do {
+  visibility: hidden;
 }
 
 .rgp-seats {
@@ -85,6 +90,14 @@
   font-weight: 700;
   text-align: center;
   text-wrap: balance;
+}
+
+/* (from 720px the shared header keeps five buttons' room a side, as if it were as wide as the window; in this
+   column that would leave the game's name one letter) */
+@media (min-width: 720px) {
+  .game-screen:has(.rgp) > .ui-game-header {
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
+  }
 }
 
 /* ---------- the kept cards (games/rogueHand.tsx) ---------- */
@@ -255,6 +268,15 @@
 .rgl-in strong {
   font: 800 calc(var(--rim) * 0.46) / 1 var(--font-display);
   letter-spacing: -0.04em;
+}
+/* ("pass": four letters where a number has two) */
+.rgl-in strong.is-word {
+  font-size: calc(var(--rim) * 0.3);
+  line-height: 1.5;
+}
+.rgl-in strong.is-word:lang(zh) {
+  font-size: calc(var(--rim) * 0.44);
+  line-height: 1.05;
 }
 .rgl-in strong.is-go {
   color: var(--gel);

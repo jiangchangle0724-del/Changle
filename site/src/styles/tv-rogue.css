@@ -224,7 +224,8 @@
   opacity: 0;
   animation: tvr-flash 0.8s ease-out both;
 }
-.tvr-stop.is-judge .tvr-flash {
+/* (the shutter goes as the freeze ends) */
+.tvr-stop.is-freeze .tvr-flash {
   display: none;
 }
 @keyframes tvr-flash {

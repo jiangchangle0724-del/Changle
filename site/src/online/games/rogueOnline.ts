@@ -47,19 +47,18 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
   const cardKey = v.card ? `${v.deck ?? 1}-${v.left}-${v.card.rank}${v.card.suit}` : "";
   // (a screen that opens on a card already over with finds it on the pile)
   const [gone, setGone] = useState(v.phase === "done" ? cardKey : "");
-  const seen = useRef(cardKey);
-  const [riffling, setRiffling] = useState("");
+  // a new deck is shuffled on the table first, and its first card waits for that
+  const deck = v.deck ?? 1;
+  const seen = useRef(deck);
+  const [riffling, setRiffling] = useState(false);
   useEffect(() => {
-    if (!cardKey || cardKey === seen.current) return;
-    seen.current = cardKey;
-    if (!v.reshuffled) return;
-    setRiffling(cardKey);
-    const id = window.setTimeout(() => setRiffling(""), RIFFLE_MS);
+    if (deck === seen.current) return;
+    seen.current = deck;
+    setRiffling(true);
+    const id = window.setTimeout(() => setRiffling(false), RIFFLE_MS);
     return () => window.clearTimeout(id);
-    // (a fresh deck's first card is what starts this)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardKey]);
-  const shuffling = !!cardKey && (riffling === cardKey || (v.reshuffled && seen.current !== cardKey));
+  }, [deck]);
+  const shuffling = riffling || seen.current !== deck;
   const rule = v.card ? ruleFor(v.card.rank, house) : null;
   const kind = rule?.kind;
   const up = !!v.card && gone !== cardKey && !shuffling;

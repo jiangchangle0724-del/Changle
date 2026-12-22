@@ -84,7 +84,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
     big = tx("报数还是过？", "Say it, or pass?");
     middle = (
       <NetDial key={sv.n} total={5200} endsAt={sv.endsAt}>
-        <strong className="tabular">{tb.said ? (tb.said.pass ? tx("过", "pass") : tb.said.n) : ""}</strong>
+        <strong className={tb.said?.pass ? "is-word" : "tabular"}>{tb.said ? (tb.said.pass ? tx("过", "pass") : tb.said.n) : ""}</strong>
         <span>{tx("刚才说的", "just said")}</span>
       </NetDial>
     );
@@ -181,7 +181,7 @@ function Photo({ v, sound, face, name, art }: { v: RogueView; sound: boolean; fa
   if (it?.kind !== "camera") return null;
   return (
     <div className={`tvr-stop is-camera is-${it.phase}`} key={`cam-${it.by}`}>
-      <i className="tvr-flash" aria-hidden="true" />
+      <i className="tvr-flash" key={it.phase} aria-hidden="true" />
       <div className="rg-photo tvr-photo" key={it.phase}>
         <div className="rg-photo-pic">
           {it.phase === "freeze" ? (

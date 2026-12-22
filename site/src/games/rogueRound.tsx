@@ -237,7 +237,7 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
       ),
       middle: (
         <Dial key={round.n} from={round.from} ends={round.ends}>
-          <strong className="tabular">{c ? (c.pass ? (zh ? "过" : "pass") : c.n) : ""}</strong>
+          <strong className={c?.pass ? "is-word" : "tabular"}>{c ? (c.pass ? (zh ? "过" : "pass") : c.n) : ""}</strong>
           <span>{zh ? "刚才说的" : "just said"}</span>
         </Dial>
       ),
@@ -260,7 +260,7 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
       moods: { ...Object.fromEntries(round.got.map((id) => [id, "cheer" as Mood])), ...shocked },
       pick: players.filter((p) => !round.got.includes(p.id)).map((p) => p.id),
       onPick: slap,
-      say: go ? (zh ? "拍自己的团子！" : "Slap your own!") : zh ? "手放好，喊抢再拍" : "Hands ready. Wait for it",
+      say: go ? (zh ? "拍自己的小人！" : "Slap your own!") : zh ? "手放好，喊抢再拍" : "Hands ready. Wait for it",
       middle: (
         <Dial key={round.step} from={round.from} ends={round.ends} hush={!go}>
           <strong className={go ? "is-go" : "is-wait"}>{go ? (zh ? "抢" : "GO") : zh ? "等" : "wait"}</strong>
