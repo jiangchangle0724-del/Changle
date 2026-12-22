@@ -3,11 +3,12 @@
 // stay on the order page, behind the merchant's sign-in. The rooms server sends it (src/server/notify.ts).
 // Also what the mails about new reviews say, and the 每日小结 a shop can ask for each morning.
 import { bookingWhen } from "./booking";
+import { amountIn } from "./label";
 import { dollars, MILLI } from "./money";
 import type { Pulse } from "./pulse";
 import { slotOf, slotText, dayWords } from "./slots";
 import { dueOf } from "./summary";
-import { quantity, weighed, WEIGHTS, type WeightUnit, type OfferBook, type Order } from "./types";
+import { quantity, weighed, WEIGHTS, type OfferBook, type Order } from "./types";
 
 /** At most one mail for a group buy in this long. */
 export const NOTICE_GAP_MS = 30 * 60_000;
@@ -126,19 +127,11 @@ export function reviewsNotice(shop: string, fresh: readonly { stars: number; nam
 
 // ---------- 每日小结: yesterday's business, each morning, for a shop that asked for it ----------
 
-/** The words for an amount left, by unit: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
-const UNIT_WORDS: Record<Exclude<Order["lines"][number]["unit"], WeightUnit>, [string, string, string]> = {
-  each: ["个", "", ""],
-  box: ["盒", "box", "boxes"],
-  bag: ["袋", "bag", "bags"],
-  pack: ["包", "pack", "packs"],
-  portion: ["份", "portion", "portions"],
-};
+/** What's left of a good: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
 const leftText = (good: Pulse["low"][number], zh: boolean): string => {
   if (good.out) return zh ? `${clip(good.name, 20)} 卖完了` : `${clip(good.name, 20)} sold out`;
-  const [z, one, many] = weighed(good.unit) ? [WEIGHTS[good.unit].zh, good.unit, good.unit] : UNIT_WORDS[good.unit];
-  const n = quantity(good.unit, good.left);
-  return zh ? `${clip(good.name, 20)} 还剩 ${n} ${z}` : `${clip(good.name, 20)}: ${n}${good.left === MILLI ? (one ? ` ${one}` : "") : many ? ` ${many}` : ""} left`;
+  if (!zh) return `${clip(good.name, 20)}: ${amountIn(good.unit, good.left, "en")} left`;
+  return `${clip(good.name, 20)} 还剩 ${weighed(good.unit) ? `${quantity(good.unit, good.left)} ${WEIGHTS[good.unit].zh}` : amountIn(good.unit, good.left, "zh")}`;
 };
 
 /**

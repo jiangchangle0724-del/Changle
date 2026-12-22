@@ -10,12 +10,11 @@ import { can } from "../../engine/helpers";
 import type { Pulse } from "../../engine/pulse";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { weighed } from "../../engine/types";
-import { dayText, slotDayWords, t, unitName } from "../i18n";
+import { amountOf, dayText, slotDayWords, t } from "../i18n";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
 import { Cheer, cheerDue } from "./Cheer";
-import { IconCalendar, IconCheck, IconNext, money, qtyText } from "./common";
-import { booksOnly, Desk, isTaking, shutWord, type DeskAt } from "./Desk";
+import { IconCalendar, IconCheck, IconNext, money } from "./common";
+import { booksOnly, Columns, Desk, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { IconMade } from "./CustomCard";
 import { IconBox, IconChat, IconCoins } from "./icons-my";
@@ -59,6 +58,7 @@ function NoShop({ home }: { home: MyHome }) {
 
 function TodayAt({ desk }: { desk: DeskAt }) {
   const { home, shop, now, owner, looking, came, say } = desk;
+  const wide = useWide();
   const [poster, setPoster] = useState(false);
   // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
   // order's toast would, which would sit over its buttons
@@ -83,7 +83,8 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const sold = shop.offers.some((offer) => offer.orders > 0);
   const selling = shop.offers.filter((offer) => ["open", "soon"].includes(offerState(offer, now)) || (!goods && offer.status !== "draft"));
   const steps = setup && !only && !toBook && <FirstSteps shop={shop} listed={listed} starting={!listed && !sold} />;
-  return (
+  // what to do; how it's selling; what it sells; and what else wants a look
+  const work = (
     <>
       {asked && (
         <section class="panel">
@@ -113,7 +114,11 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       {live && <BookingDoor shop={shop} />}
       {live && <CustomDoor shop={shop} />}
       {live && can(shop.rights, "handle") && shop.pulse.next.length > 0 && <Next next={shop.pulse.next} now={now} />}
-      {live && can(shop.rights, "numbers") && <Sales shop={shop} />}
+    </>
+  );
+  const sales = live && can(shop.rights, "numbers") && <Sales shop={shop} />;
+  const onSale = (
+    <>
       {shop.role === "helper" && !looking && can(shop.rights, "handle") && (
         <p class="hint">
           <span class="chip">{t("helperChip")}</span> {t("helperHome")}
@@ -139,6 +144,10 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       )}
       {/* (once it sells, what's left of the first steps comes after the work) */}
       {steps && sold && steps}
+    </>
+  );
+  const mind = (
+    <>
       {live && <Minding shop={shop} />}
       {live && listed && shop.status === "live" && page && !owner && !looking && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
       {live && !looking && shop.offers.some((offer) => offerState(offer, now) === "open") && <DingRow say={say} />}
@@ -146,6 +155,11 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       {live && <ShopBadges shop={shop} owner={owner} quiet={cheer} row={false} />}
       {/* (a helper, or someone looking at an example shop's: a shop of their own comes after the work here) */}
       {(looking || (!home.me.owner && mayApply(home))) && <ApplyIntro />}
+    </>
+  );
+  return (
+    <>
+      {wide ? <Columns main={[work, onSale]} side={[sales, mind]} /> : [work, sales, onSale, mind]}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
       {cheer && (
         <Cheer
@@ -303,7 +317,7 @@ function Minding({ shop }: { shop: MyShop }) {
           <a key={good.name} class="wb-row" href={`${BASE}/my/goods`}>
             <IconBox />
             <span>{good.name}</span>
-            <strong class={good.out ? "wb-row-out" : "wb-row-low"}>{good.out ? t("soldOut") : t("left", { n: `${qtyText(good.unit, good.left)}${weighed(good.unit) ? "" : ` ${unitName(good.unit)}`}` })}</strong>
+            <strong class={good.out ? "wb-row-out" : "wb-row-low"}>{good.out ? t("soldOut") : t("left", { n: amountOf(good.unit, good.left) })}</strong>
             <IconNext size={16} />
           </a>
         ))}

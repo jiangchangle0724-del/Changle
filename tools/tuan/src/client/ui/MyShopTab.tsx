@@ -12,7 +12,7 @@ import { t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
 import { brandStyle, CopyButton, IconCalendar, IconNext, IconTongues, kindWord } from "./common";
 import { IconMade } from "./CustomCard";
-import { Desk, Face, isTaking, shutWord, type DeskAt } from "./Desk";
+import { Columns, Desk, Face, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { GiftSheet } from "./Gifts";
 import { IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
@@ -80,6 +80,7 @@ function statusOf(shop: MyShop, now: number): { word: Key; on: boolean } {
 
 function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
   const { home, shop, now, owner, looking, load, say } = desk;
+  const wide = useWide();
   const [sheet, setSheet] = useState<SheetName | null>(asked);
   const close = () => setSheet(null);
   const may = (right: Right) => can(shop.rights, right);
@@ -87,7 +88,8 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
   const live = shop.status !== "pending" && (owner || !shop.application);
   const at = `${BASE}/my/s/${shop.slug}`;
   const status = statusOf(shop, now);
-  return (
+  // its face and its buyers; its business and its people
+  const front = (
     <>
       <section class="wb-card" style={brandStyle(shop.look.color)}>
         <div class="wb-cover">{shop.look.cover && <img src={photoUrl(shop.look.cover, "m")} alt="" decoding="async" />}</div>
@@ -151,7 +153,10 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           )}
         </Part>
       )}
-
+    </>
+  );
+  const back = (
+    <>
       {live && (may("handle") || may("numbers") || may("page")) && (
         <Part word="wbBusiness">
           {may("handle") && (
@@ -205,7 +210,11 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>
         </section>
       )}
-
+    </>
+  );
+  return (
+    <>
+      {wide ? <Columns main={front} side={back} /> : [front, back]}
       {sheet === "xhs" && <XhsSheet slug={shop.slug} onClose={close} />}
       {sheet === "poster" && <ShopPoster slug={shop.slug} name={shop.name} onClose={close} />}
       {sheet === "gifts" && may("customers") && <GiftSheet slug={shop.slug} name={shop.name} onClose={close} />}

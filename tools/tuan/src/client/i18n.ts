@@ -9,7 +9,7 @@
 // them.
 import { slotText, weekdayOf } from "../engine/slots";
 import { roundedCount } from "../engine/hot";
-import { unitNames } from "../engine/label";
+import { amountIn, unitNames } from "../engine/label";
 import { weighed, type OrderStatus, type Unit } from "../engine/types";
 import { plainDollars } from "../engine/money";
 import type { BuyerOrder } from "../api";
@@ -210,7 +210,7 @@ const STRINGS = {
   stagePaid: { zh: "已付款", en: "Paid" },
   inviteShop: { zh: "邀请朋友逛这家店", en: "Invite a friend to this shop" },
   inviteShopNone: { zh: "把这家店发给朋友，从你的链接下的单会显示在这里", en: "Share this shop with friends. Orders from your link show here." },
-  inviteValid: { zh: "领券后 {n} 天内有效", en: "Valid for {n} days after issue" },
+  inviteValid: { zh: "领券后 {n} 天内有效", en: "Valid for {n} day(s) after issue" },
   savedHere: { zh: "只存在这台手机上", en: "Saved on this device" },
   removeGood: { zh: "取消收藏：{name}", en: "Remove from saved items: {name}" },
   pickupCodeTitle: { zh: "取货码", en: "Pickup code" },
@@ -988,6 +988,8 @@ export const inviteValidity = (days?: number) => days && days > 0 ? t("inviteVal
 
 /** "袋", "lb" */
 export const unitName = (unit: Unit): string => unitNames[unit][lang];
+/** "2 袋", "2 bags", "1.5 lb" */
+export const amountOf = (unit: Unit, qty: number): string => amountIn(unit, qty, lang);
 export function packPrice(unit: Unit, pack: string, from = false): string {
   const per = unit === "g" ? (lang === "zh" ? "100 克" : "100 g") : unitName(unit);
   return t(unit === "each" ? (from ? "packFromEach" : "packEach") : (from ? "packFrom" : "packUnit"), { m: "\u0000", unit: per, pack });

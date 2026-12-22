@@ -2,7 +2,7 @@
 // asking with a picture, the price, the yes, two after the last cake of a day at once, and who may see what.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type HomePage, type Made, type MyCustomsPage, type MyHome, type PushState, type ShopCustomPage, type ShopPage, type WordsPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type HomePage, type Made, type MyCustomsPage, type MyHome, type PushState, type ReportPage, type ShopCustomPage, type ShopPage, type WordsPage } from "../src/api";
 import { customDays, customFrom, customOver, customOwed, customPlanIn, customRef, CUSTOMS_PER_PHONE, daysTo, deskPart, exampleMove, moveCustom, quoteOver, readCustom, readCustomMove, readCustomNote, readCustomPlan, sampleCustoms, type CustomMove, type CustomPlan, type CustomRequest } from "../src/engine/custom";
 import { makeCode } from "../src/engine/ids";
 import { customNotice } from "../src/engine/notice";
@@ -366,6 +366,69 @@ describe("asking for a cake", () => {
     expect(said(await ask(slug))).toBe("503 off");
     expect((await call<ShopPage>("GET", `/shops/${slug}`)).data.custom).toBeUndefined();
     expect((await call<HomePage>("GET", "/home")).data.shops.find((one) => one.slug === slug)?.makes).toBeUndefined();
+  });
+});
+
+describe("记一单: one agreed on somewhere else, written down by the shop", () => {
+  const taken = (more: Record<string, unknown> = {}) => ({ key: key(), kind: "cake", name: "妮妮妈妈", phone: "604-555-0177", day: day(1), price: 16800, deposit: 5000, got: "deposit", how: "pickup", address: "", words: "8 寸，草莓夹心", ...more });
+  const write = (slug: string, more: Record<string, unknown> = {}, session: string = SESSION.leader) => call<ShopCustomPage>("POST", `/my/shops/${slug}/customs`, taken(more), { session });
+
+  it("goes straight among the ones to be made, on any day from today, and takes its day's place", async () => {
+    // (one a day, three days ahead: the shop's own rules are for whoever asks)
+    const slug = await bakery({ most: 1 });
+    const one = await write(slug, { day: day(7) });
+    expect(one.status).toBe(201);
+    expect(one.data.custom).toMatchObject({ what: "定制蛋糕", name: "妮妮妈妈", phone: "6045550177", status: "agreed", quote: { price: 16800, deposit: 5000 }, paidAt: null, fresh: false, unseen: false });
+    expect(one.data.custom.depositAt).toBeGreaterThan(0);
+    expect(customOwed(one.data.custom)).toBe(11800);
+    expect((await call<CustomsPage>("GET", `/my/shops/${slug}/customs`, undefined, LEADER)).data.customs.map((each) => each.code)).toEqual([one.data.custom.code]);
+    expect((await call<CustomOffer>("GET", `/shops/${slug}/custom`)).data.days.find((each) => each.day === day(7))?.state).toBe("full");
+    expect((await write(slug, { day: day(0), got: "all", phone: "" })).data.custom).toMatchObject({ status: "agreed", phone: "", day: day(0) });
+    expect((await call<MyHome>("GET", "/my", undefined, LEADER)).data.shops.find((each) => each.slug === slug)?.custom).toMatchObject({ fresh: 0, due: 1, open: 2 });
+    // it's made and handed over like any other
+    expect((await shopDoes(one.data.custom.code, { do: "making" })).data.custom.status).toBe("making");
+  });
+
+  it("whoever it's for follows it with the number they left, and nobody can where none was", async () => {
+    const slug = await bakery();
+    const { code } = (await write(slug)).data.custom;
+    expect((await call<CustomPage>("GET", `/customs/${code}`, undefined, { tail: "0177" })).data.custom).toMatchObject({ status: "agreed", words: "8 寸，草莓夹心", tail: "0177" });
+    const bare = (await write(slug, { phone: "" })).data.custom.code;
+    for (const tail of ["0000", "0177", ""]) expect(said(await call("GET", `/customs/${bare}`, undefined, { tail }))).toBe("404 notfound");
+    // pictures it was sent on WeChat are what it should look like, on both sides
+    const { id } = (await call<Made>("POST", `/my/customs/${code}/photos?for=it`, picture(), LEADER)).data;
+    expect((await call<CustomPage>("GET", `/customs/${code}`, undefined, { tail: "0177" })).data.custom.photos).toEqual([id]);
+    expect((await call<ShopCustomPage>("GET", `/my/customs/${code}`, undefined, LEADER)).data.custom.photos).toEqual([id]);
+  });
+
+  it("sent twice it's written once; only the shop's people may; what's missing is said", async () => {
+    const slug = await bakery();
+    const once = taken();
+    const a = await call<ShopCustomPage>("POST", `/my/shops/${slug}/customs`, once, LEADER);
+    const b = await call<ShopCustomPage>("POST", `/my/shops/${slug}/customs`, once, LEADER);
+    expect([a.status, b.status, b.data.custom.code]).toEqual([201, 200, a.data.custom.code]);
+    expect(said(await write(slug, {}, SESSION.visitor))).toBe("403 forbidden");
+    expect(said(await call("POST", `/my/shops/${slug}/customs`, taken()))).toBe("401 signin");
+    for (const [more, error] of [[{ name: " " }, "name"], [{ day: day(-1) }, "day"], [{ day: "2026-13-01" }, "day"], [{ price: 50 }, "price"], [{ deposit: 16900 }, "price"], [{ phone: "123" }, "phone"], [{ kind: "none" }, "kind"], [{ got: "some" }, "bad"]] as const) expect(said(await write(slug, more)).slice(4), error).toBe(error);
+    expect(said(await call("POST", `/my/shops/${(await call<Made>("POST", "/admin/shops", { slug: `none-${makeCode(() => Math.random(), 8, true)}`, name: "没有定制", kind: "bakery", contact: "微信 x", pay: "现金", members: ["leader@example.com"] }, { session: SESSION.owner })).data.id}/customs`, taken(), LEADER))).toBe("404 notfound");
+  });
+
+  it("is a sale on the day of the yes: in the report, among its goods, and in the week's numbers", async () => {
+    const slug = await bakery();
+    await write(slug, { got: "deposit" });
+    await write(slug, { got: "all", price: 10000, deposit: 0, how: "delivery", address: "本拿比" });
+    // one only asked for, and one called off, are none
+    await ask(slug);
+    await shopDoes((await write(slug)).data.custom.code, { do: "cancel", words: "" });
+    const report = (await call<ReportPage>("GET", `/my/shops/${slug}/report?by=day`, undefined, LEADER)).data;
+    expect(report.report.total).toMatchObject({ sales: 26800, orders: 2, paid: 15000 });
+    expect(report.report.periods.at(-1)).toEqual({ day: day(0), sales: 26800, orders: 2 });
+    expect(report.report.how).toEqual({ pickup: { sales: 16800, orders: 1 }, delivery: { sales: 10000, orders: 1 } });
+    expect(report.goods).toEqual([{ name: "定制蛋糕", unit: "each", qty: 2000, orders: 2, amount: 26800 }]);
+    const { pulse } = (await call<MyHome>("GET", "/my", undefined, LEADER)).data.shops.find((each) => each.slug === slug)!;
+    expect(pulse.week).toEqual({ sales: 26800, orders: 2 });
+    // (what's to be done with them is on their own list)
+    expect(pulse.todo).toEqual({ confirm: 0, pay: 0, hand: 0 });
   });
 });
 

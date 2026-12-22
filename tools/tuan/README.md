@@ -52,7 +52,7 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my/s/<shop>` | What a shop says about itself, for its merchant to change: its name, what kind it is, the introduction, how to reach it, how to pay, the permit, and whether home shows the shop and its open group buys. Its address and who runs it stay with the site's owner. |
 | `/tuan/my/s/<shop>/bookings` | 预约和开台: a day's bookings and every table, for the desk (在线预约, below). |
 | `/tuan/my/s/<shop>/booking` | What can be booked at a shop, when, and by which rules. |
-| `/tuan/my/s/<shop>/customs` | 定制: what the shop's been asked to make, each with its next step; `/customs/<code>` is one of them, to price, turn down, make and hand over. |
+| `/tuan/my/s/<shop>/customs` | 定制: what the shop's been asked to make, each with its next step, and 记一单 for one agreed on somewhere else; `/customs/<code>` is one of them, to price, turn down, make and hand over. |
 | `/tuan/my/s/<shop>/custom` | What a shop makes to order, what it asks about each, and by which days and terms. |
 | `/tuan/my/s/<shop>/words` | 中英对照: everything a shop wrote and how it reads in the other language, each to put its own way (商家的话，两种语言, below). |
 | `/tuan/api/…` | The API (`src/server/worker.ts` lists it). |
@@ -804,8 +804,14 @@ what they have in mind, the shop names a price, and only a yes to that price mak
 * **An example shop** answers a visitor by itself, a few seconds after each step (`exampleMove`), and shows made-up
   requests to try (`sampleCustoms`, nothing kept). A visitor's own go after seven days; what they wrote and sent is
   never shown in the back office anyone may look into.
+* **记一单** (T84, `ui/CustomWrite.tsx`; `POST /tuan/api/my/shops/<slug>/customs`): one agreed on somewhere else,
+  WeChat or the phone, written down by the shop: whose it is, what, the day, the price and what's in already, with
+  the pictures it was sent. It goes straight among the ones to be made (`readWritten`), on any day from today, and
+  its day counts as taken for whoever asks next. With a number, whoever it's for opens it like any other; without
+  one, nobody but the shop can.
 * The money goes from one to the other, as everywhere here: the site writes down the price and whether the shop has it.
-  A 定制 isn't in the sales report or the reviews yet.
+  One said yes to is a sale on that day (`customs.agreed_at`), in the sales report, among its goods and in the week's
+  numbers. It has no reviews yet.
 
 ## 商家后台
 
@@ -828,6 +834,9 @@ first knowing which group buy it came in.
   toast. 全部确认 asks first. Search finds a name, a number's last four, an order's number or a good. A card opens
   its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was.
 * **商品** (`ui/MyGoods.tsx`) and **店铺** (`ui/MyShopTab.tsx`) hold what used to follow on the long page.
+* **On a computer** (900 px and wider; T84): the places stand down the side and stay there, 今天, 商品 and 店铺 have
+  their parts in two columns (`Columns`, `useWide` in `ui/Desk.tsx`), and the orders are two or three in a row. What
+  a place leads to is a phone's column still.
 * **An example shop's** (示例店, `src/client/look.ts`) can be tried by anyone: a card is confirmed, paid and handed
   over on that phone alone, and nothing is sent. Read in the other language, its words are translated as they are
   on its page (商家的话, below); a shop's own people see what they wrote.
@@ -1110,6 +1119,7 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
   Monday) or 12 months, the one now last, set against as many before. What an order comes to is
   what it's owed: less deals and what was given back. The goods (`reportGoodsOf`, 50 at most) are
   counted from the orders that stand in the report's stretches, what the scale said where weighed.
+  定制 agreed to are added to both (`customDaysOf`, `customGoodsOf`, T84), on the day of the yes.
 - **The page**: the total counts up (at once with reduced motion), with how far it moved from the
   stretch before, the orders, what an order comes to and what's been paid; a bar a stretch, growing
   in one after another, a finger on them (tapped or slid) names one; pickup against delivery; the

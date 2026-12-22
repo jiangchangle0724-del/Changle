@@ -22,14 +22,16 @@ import { getLang, slotDayWords, t, whenText, type Key } from "../i18n";
 import { IconMade, STATUS_WORDS } from "./CustomCard";
 import { MadeTrack, Talk, Wanted } from "./CustomTalk";
 import { Calendar } from "./Calendar";
-import { CopyButton, IconCheck, IconDown, IconNext, IconPin, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { CopyButton, IconCheck, IconDown, IconNext, IconPin, IconPlus, Lines, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { cents, centsText } from "./Editor";
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { PrivatePicture } from "./PrivatePicture";
+import { WriteSheet } from "./CustomWrite";
 
-/** 示例店: what's been done here, on this phone, until the page is loaded again; and what's been written. */
+/** 示例店: what's been done here, on this phone, until the page is loaded again; and what's been written; and the ones written down (记一单). */
 const played = new Map<string, { one: ShopCustom; notes: CustomNote[] }>();
+const written: { one: ShopCustom; notes: CustomNote[] }[] = [];
 
 /** The example shop's made-up ones, in the reader's language. */
 function samplesOf(page: { plan: CustomPlan | null; slug: string; now: number }): { one: ShopCustom; notes: CustomNote[] }[] {
@@ -42,7 +44,8 @@ function samplesOf(page: { plan: CustomPlan | null; slug: string; now: number })
     { name: t("csSampleName5"), words: t("csSampleWords5") },
     { name: t("csSampleName6"), words: t("csSampleWords6") },
   ];
-  return sampleCustoms(page.plan, page.slug, page.now, said).map(({ one, notes }) => played.get(one.code) ?? { one: { ...one, fresh: one.status === "new" }, notes });
+  const made = sampleCustoms(page.plan, page.slug, page.now, said).map(({ one, notes }) => ({ one: { ...one, fresh: one.status === "new" }, notes }));
+  return [...made, ...written.filter(({ one }) => one.shopId === page.slug)].map((each) => played.get(each.one.code) ?? each);
 }
 const LOOK_AGAIN = 20_000;
 
@@ -79,6 +82,19 @@ export function Customs({ slug }: { slug: string }) {
     return () => clearTimeout(timer);
   }, [toast]);
   const [, drawAgain] = useState(0);
+  // 记一单 (T84): the sheet, and the one just written down (ringed, and brought into sight)
+  const [writing, setWriting] = useState(false);
+  const [newest, setNewest] = useState<string | null>(null);
+  useEffect(() => {
+    if (newest) document.getElementById(`custom-${newest}`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [newest]);
+  function wrote(one: ShopCustom, lost: number) {
+    if (page?.demo) written.push({ one: { ...one, code: `S-W${written.length + 1}` }, notes: [] });
+    else setPage((was) => was && { ...was, customs: [one, ...was.customs.filter((each) => each.code !== one.code)] });
+    setWriting(false);
+    setNewest(page?.demo ? written[written.length - 1].one.code : one.code);
+    setToast(lost ? t("cwLost", { n: lost }) : t("cwSaved"));
+  }
 
   async function move(one: ShopCustom, what: CustomMove) {
     felt();
@@ -104,7 +120,7 @@ export function Customs({ slug }: { slug: string }) {
   }
 
   return (
-    <div class="page page-grouped" data-waiting={page || trouble ? undefined : ""}>
+    <div class="page page-grouped page-cards" data-waiting={page || trouble ? undefined : ""}>
       <header class="bar">
         <BackLink or={`${BASE}/my`} />
         {page?.plan && can(page.rights, "page") && (
@@ -113,13 +129,14 @@ export function Customs({ slug }: { slug: string }) {
           </a>
         )}
       </header>
-      {trouble ? <TroublePanel trouble={trouble} onRetry={load} /> : !page ? <Skeleton /> : <List slug={slug} page={page} busy={busy} onMove={move} />}
+      {trouble ? <TroublePanel trouble={trouble} onRetry={load} /> : !page ? <Skeleton /> : <List slug={slug} page={page} busy={busy} newest={newest} onMove={move} onWrite={() => setWriting(true)} />}
+      {writing && page?.plan && <WriteSheet slug={slug} plan={page.plan} now={page.now} example={page.demo} onClose={() => setWriting(false)} onWritten={wrote} />}
       <Toast text={toast} />
     </div>
   );
 }
 
-function List({ slug, page, busy, onMove }: { slug: string; page: CustomsPage; busy: string | null; onMove: (one: ShopCustom, what: CustomMove) => Promise<void> }) {
+function List({ slug, page, busy, newest, onMove, onWrite }: { slug: string; page: CustomsPage; busy: string | null; newest: string | null; onMove: (one: ShopCustom, what: CustomMove) => Promise<void>; onWrite: () => void }) {
   const { plan, now } = page;
   const link = `${location.origin}${BASE}/s/${slug}/custom`;
   if (!plan)
@@ -145,12 +162,16 @@ function List({ slug, page, busy, onMove }: { slug: string; page: CustomsPage; b
   const over = part("over").sort((a, b) => b.updatedAt - a.updatedAt);
   const today = vancouverDay(now);
   const days = [...new Set(make.map((one) => (one.day < today ? "" : one.day)))];
-  const card = (one: ShopCustom, dated = false) => <Card key={one.code} slug={slug} one={one} now={now} dated={dated} busy={busy !== null} onMove={(what) => void onMove(one, what)} />;
+  const card = (one: ShopCustom, dated = false) => <Card key={one.code} slug={slug} one={one} now={now} dated={dated} came={one.fresh || one.code === newest} busy={busy !== null} onMove={(what) => void onMove(one, what)} />;
   return (
     <>
       <section class="wb-title">
         <h1>{t("csTitle")}</h1>
-        {page.demo && <p class="hint">{t("csSample")}</p>}
+        <button type="button" class="btn btn-quiet btn-sm" onClick={onWrite}>
+          <IconPlus size={18} />
+          {t("cwGo")}
+        </button>
+        {page.demo && <p class="hint made-sample">{t("csSample")}</p>}
         {!plan.on && <p class="made-newday">{t("csOff")}</p>}
       </section>
       {answer.length > 0 && (
@@ -230,13 +251,13 @@ function Face({ one }: { one: ShopCustom }) {
 }
 
 /** One in the list: whose it is, what they'd like in a line, the day (unless it's under it: `dated`), where it stands; and its next step. */
-function Card({ slug, one, now, dated, busy, onMove }: { slug: string; one: ShopCustom; now: number; dated: boolean; busy: boolean; onMove: (what: CustomMove) => void }) {
+function Card({ slug, one, now, dated, came, busy, onMove }: { slug: string; one: ShopCustom; now: number; dated: boolean; came: boolean; busy: boolean; onMove: (what: CustomMove) => void }) {
   const next = nextOf(one);
   const href = `${BASE}/my/s/${slug}/customs/${one.code}`;
   const said = [...one.answers.flatMap((answer) => (answer.own ? [answer.value] : answer.value.split(LISTED))), one.words.split("\n")[0]].filter(Boolean).join(" · ");
   const owed = customOwed(one);
   return (
-    <li class="wb-order" data-came={one.fresh ? "" : undefined}>
+    <li id={`custom-${one.code}`} class="wb-order" data-came={came ? "" : undefined}>
       <div class="wb-order-in">
         <div class="wb-order-card" data-gone={one.status === "cancelled" || one.status === "declined" ? "" : undefined}>
           <a class="wb-order-main made-row" href={href}>
@@ -537,6 +558,12 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, say }: {
             </a>
           )}
         </div>
+        {phone && !page.shop.demo && (
+          <>
+            <CopyButton text={link} label={t("csLinkOne")} />
+            <p class="hint">{t("csLinkOneHint", { tail: phone.slice(-4) })}</p>
+          </>
+        )}
       </section>
 
       <div class="made-more">

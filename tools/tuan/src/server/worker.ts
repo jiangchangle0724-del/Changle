@@ -134,9 +134,9 @@ import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, bookingSums, changeBooking, countsOf, heldOf, insertBooking, markBookingsTold, planOf, savePlan, toComeOf } from "./bookings";
-import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsByCodes, customShops, customsOf, customSums, insertCustom, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
+import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsByCodes, customShops, customsOf, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
-import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customPhotos, customRef, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, type CustomMove, type CustomPlan } from "../engine/custom";
+import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customPhotos, customRef, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, type CustomMove, type CustomPlan } from "../engine/custom";
 import { besides, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, spareNow, stretchOf, type Booking, type BookingMove, type BookingPlan, type Held, type Room } from "../engine/booking";
 import { ensureSchema } from "./schema";
 import { keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
@@ -854,8 +854,13 @@ async function myReport(db: D1Database, who: Who, slug: string, url: URL, now: n
   if (!(await may(db, who, shop.id, "numbers"))) return refuse("forbidden");
   const asked = url.searchParams.get("by") ?? "week";
   if (asked !== "day" && asked !== "week" && asked !== "month") return refuse("bad");
-  const [days, goods, sources] = await Promise.all([reportDaysOf(db, shop.id, reportSince(asked, now)), reportGoodsOf(db, shop.id, reportFrom(asked, now), REPORT_GOODS), reportSourcesOf(db, shop.id, reportFrom(asked, now))]);
-  return json({ name: shop.name, report: reportOf(days, asked, now), goods, sources, now } satisfies ReportPage);
+  const [since, from] = [reportSince(asked, now), reportFrom(asked, now)];
+  // (定制, T84: a cake agreed on is a sale like any other, on the day of the yes)
+  const [days, made, goods, cakes, sources] = await Promise.all([
+    reportDaysOf(db, shop.id, since), customDaysOf(db, shop.id, since), reportGoodsOf(db, shop.id, from, REPORT_GOODS), customGoodsOf(db, shop.id, from, REPORT_GOODS), reportSourcesOf(db, shop.id, from),
+  ]);
+  const sold = [...goods, ...cakes].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name)).slice(0, REPORT_GOODS);
+  return json({ name: shop.name, report: reportOf([...days, ...made], asked, now), goods: sold, sources, now } satisfies ReportPage);
 }
 
 async function myStore(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -2491,8 +2496,9 @@ async function remindBookings(env: Env, now: number, most: number): Promise<numb
 
 const CUSTOM_BODY_MAX = 12_000;
 const CUSTOM_PLAN_MAX = 64_000;
-/** Asked for by one network in a day. */
+/** Asked for by one network in a day; and written down by a shop itself. */
 const CUSTOMS_PER_NETWORK = 30;
+const CUSTOMS_WRITTEN = 100;
 /** Written on one in a day, and pictures sent for one in a day, by each of the two. */
 const CUSTOM_NOTES_A_DAY = 60;
 const CUSTOM_PHOTOS_A_DAY = 24;
@@ -2634,7 +2640,8 @@ async function writeMyCustom(req: Request, env: Env, ctx: ExecutionContext | und
 /** A picture kept for one of these, seen by the two of them alone: of what it should look like (`?for=it`), or for the note it goes with. */
 async function keepCustomPicture(req: Request, env: Env, one: KeptCustom, demo: boolean, by: "shop" | "buyer", forIt: boolean, now: number): Promise<Response> {
   const db = env.DB;
-  if (forIt && one.status !== "new" && one.status !== "quoted") return refuse("state");
+  // (settled with the yes; the shop adds the ones it was sent somewhere else)
+  if (forIt && (by === "shop" ? customOver(one.status) : one.status !== "new" && one.status !== "quoted")) return refuse("state");
   const copies = await copiesOf(req);
   if (!copies) return refuse("photo");
   const gate = `cphoto:${by}:${one.code}`;
@@ -2653,9 +2660,9 @@ async function customPhoto(req: Request, env: Env, url: URL, codeText: string, n
   const found = await findCustom(req, env.DB, codeText, now);
   return found instanceof Response ? found : keepCustomPicture(req, env, found.one, !!found.shop.demo, "buyer", url.searchParams.get("for") === THE_THING, now);
 }
-async function shopCustomPhoto(req: Request, env: Env, who: Who, code: string, now: number): Promise<Response> {
+async function shopCustomPhoto(req: Request, env: Env, url: URL, who: Who, code: string, now: number): Promise<Response> {
   const found = await customForShop(env.DB, who, code);
-  return found instanceof Response ? found : keepCustomPicture(req, env, found.one, !!found.shop.demo, "shop", false, now);
+  return found instanceof Response ? found : keepCustomPicture(req, env, found.one, !!found.shop.demo, "shop", url.searchParams.get("for") === THE_THING, now);
 }
 
 /** One of its pictures, to whoever holds it (its last four), or the shop's people. */
@@ -2774,6 +2781,31 @@ async function myCustoms(db: D1Database, who: Who, slug: string, now: number): P
   if (!member) return refuse("forbidden");
   const [plan, customs] = await Promise.all([customPlanOf(db, shop.id), customsOf(db, shop.id, now - CUSTOM_SHOWN_MS)]);
   return json({ name: shop.name, look: shop.look, demo: !!shop.demo, plan, customs: customs.map(member.see), rights: member.rights, now } satisfies CustomsPage);
+}
+
+/** 记一单 (T84): one the shop agreed on somewhere else, written down by itself. */
+async function writeDownCustom(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const input = await body(req, CUSTOM_BODY_MAX);
+  if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  const member = await customsFor(db, who, shop);
+  if (!member) return refuse("forbidden");
+  const plan = await customPlanOf(db, shop.id);
+  if (!plan) return refuse("notfound");
+  const read = readWritten(input, plan, now);
+  if (typeof read === "string") return refuse(read);
+  for (let tries = 0; tries < 3; tries++) {
+    // (sent before, its answer lost on the way: the same one)
+    const again = await customByKey(db, shop.id, input.key);
+    if (again) return json((await shopCustomPage(db, who, { shop, one: again, ...member }, now)) satisfies ShopCustomPage);
+    if (!tries && (await bump(db, `cwritten:${shop.id}`, now)) > CUSTOMS_WRITTEN) return refuse("limit");
+    const code = makeCode(rand, ORDER_LENGTH);
+    if (!(await insertWritten(db, shop.id, code, input.key, read, now))) continue;
+    const one = await customByCode(db, code);
+    if (one) return json((await shopCustomPage(db, who, { shop, one, ...member }, now)) satisfies ShopCustomPage, 201);
+  }
+  return refuse("busy");
 }
 
 /** One of them with what's written on it, as the shop's people see it. */
@@ -3498,11 +3530,12 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     // 定制 (T83): what the shop makes to order, and what it has been asked for
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "custom") return get ? myCustomSetup(db, who, c) : saveCustomSetup(req, db, who, c);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customs" && get) return myCustoms(db, who, c, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customs" && post) return writeDownCustom(req, db, who, c, now);
     if (b === "customs" && c) {
       if (n === 3 && get) return myCustom(db, who, tidyOrderCode(c), now);
       if (n === 3 && post) return moveMyCustom(req, env, ctx, who, tidyOrderCode(c), now);
       if (n === 4 && d === "notes" && post) return writeShopCustom(req, env, ctx, who, tidyOrderCode(c), now);
-      if (n === 4 && d === "photos" && post) return shopCustomPhoto(req, env, who, tidyOrderCode(c), now);
+      if (n === 4 && d === "photos" && post) return shopCustomPhoto(req, env, url, who, tidyOrderCode(c), now);
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "words" && (get || post)) return myWords(req, env, ctx, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);

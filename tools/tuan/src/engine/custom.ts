@@ -323,6 +323,34 @@ export function readCustom(input: unknown, plan: CustomPlan, taken: Readonly<Rec
   return { kind, answers, words, like, day, how, address, name, phone, phoneKey: phoneKey(phone) };
 }
 
+/** 记一单 (T84): one the shop writes down itself, agreed on WeChat, by phone or over the counter: it goes straight among the ones to be made. */
+export interface WrittenCustom extends Omit<NewCustom, "answers" | "like"> {
+  quote: CustomQuote;
+  depositAt: number | null;
+  paidAt: number | null;
+}
+/** …as its page sends it. The shop minds its own days, so any from today on will do; a number is only there for whoever left one. `got`: what the shop has of it already. */
+export function readWritten(input: unknown, plan: CustomPlan, now: number): WrittenCustom | CustomError | "price" {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return "bad";
+  const raw = input as Record<string, unknown>;
+  const kind = plan.kinds.find((one) => one.id === raw.kind);
+  if (!kind) return "kind";
+  const name = cleanLine(raw.name, 40);
+  if (!name) return "name";
+  const { day } = raw;
+  if (typeof day !== "string" || !DAY_RE.test(day) || !(daysTo(day, now) >= 0 && daysTo(day, now) <= CUSTOM_AHEAD_MAX)) return "day";
+  if (!whole(raw.price, QUOTE_LEAST, CUSTOM_PRICE_MAX) || !whole(raw.deposit, 0, raw.price)) return "price";
+  if (raw.got !== "none" && raw.got !== "deposit" && raw.got !== "all") return "bad";
+  const phone = raw.phone === undefined || raw.phone === "" ? "" : phoneDigits(raw.phone);
+  if (phone === null) return "phone";
+  const how = raw.how === "delivery" ? "delivery" : "pickup";
+  const { price, deposit, got } = raw;
+  return {
+    kind, words: cleanLines(raw.words, CUSTOM_WORDS_MAX), day, how, address: how === "delivery" ? cleanLines(raw.address, 200) : "", name, phone, phoneKey: phone && phoneKey(phone),
+    quote: { price, deposit, words: "", at: now, until: day }, depositAt: got === "deposit" && deposit ? now : null, paidAt: got === "all" ? now : null,
+  };
+}
+
 /** What it comes to at least: where it starts, and what the choices add; null where the shop says no price. */
 export const customFrom = (kind: Pick<CustomKind, "from">, answers: readonly Pick<CustomAnswer, "add">[]): number | null => (kind.from === null ? null : kind.from + answers.reduce((sum, one) => sum + one.add, 0));
 

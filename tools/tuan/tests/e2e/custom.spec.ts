@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from "@
 import type { CustomPlan } from "../../src/engine/custom.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
-import { as, fits, phone, putAway, start, word } from "./help.ts";
+import { as, catchCopies, copied, fits, phone, putAway, start, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -249,6 +249,51 @@ test("a shop sets it up from one tap: what a cake shop asks is written already, 
   await expect(buyer.locator(".made-like-pic")).toHaveCount(1);
 });
 
+test("记一单: one agreed on WeChat is written down with its picture, on the list by its day; whoever it's for follows it with the number they left", async ({ browser, request }) => {
+  const slug = await bakery(request);
+  const shop = await phone(browser, { session: SESSION.leader });
+  await catchCopies(shop);
+  await shop.goto(`/tuan/my/s/${slug}/customs`);
+  await shop.getByRole("button", { name: "记一单" }).click();
+  const sheet = shop.getByRole("dialog");
+  const save = sheet.getByRole("button", { name: "记下来" });
+  // (what's missing is said beside it, and nothing is written)
+  await save.click();
+  for (const missing of ["写个名字，好认", "选一天", "价格写数字，比如 88"]) await expect(sheet.locator(".problem", { hasText: missing })).toBeVisible();
+  await sheet.locator('input[name="who"]').fill("妮妮妈妈");
+  await sheet.locator('.cal-day[data-state="open"]').first().click();
+  await sheet.locator('input[name="price"]').fill("168");
+  // (its usual half to start with)
+  await sheet.getByRole("button", { name: "收了订金" }).click();
+  await expect(sheet.locator('input[name="deposit"]')).toHaveValue("84");
+  await sheet.locator('input[name="deposit"]').fill("50");
+  await sheet.locator('textarea[name="words"]').fill("8 寸，草莓夹心");
+  await sheet.locator('input[name="look"]').setInputFiles(picture);
+  await expect(sheet.locator(".album-pic")).toHaveCount(1);
+  await sheet.locator('input[name="phone"]').fill("604 555 0177");
+  await save.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(toast(shop)).toContainText("记下了");
+  const card = shop.locator(".wb-order", { hasText: "妮妮妈妈" });
+  await expect(card).toContainText("还差 $118");
+  await expect(shop.locator(".wb-group", { hasText: "今天" }).locator(".wb-order")).toHaveCount(1);
+  await card.locator(".wb-order-main").click();
+  await expect(stage(shop)).toHaveText("说定了，可以做了");
+  await expect(shop.locator(".made-big .review-photo img")).toHaveCount(1);
+  await shop.getByRole("button", { name: "复制给客人看的链接" }).click();
+  const link = await copied(shop);
+  expect(link).toMatch(/\/tuan\/c\/[A-Z0-9]+$/);
+  const theirs = await phone(browser);
+  await theirs.goto(new URL(link!).pathname);
+  await theirs.locator('input[name="tail"]').fill("0177");
+  await theirs.locator('input[name="tail"]').press("Enter");
+  await expect(stage(theirs)).toHaveText("说定了");
+  await expect(theirs.locator("#app")).toContainText("草莓夹心");
+  // it's among what came in this week
+  await shop.goto(`/tuan/my?shop=${slug}`);
+  await expect(shop.locator(".wb-sales")).toContainText("$168.00");
+});
+
 test("an example shop answers a visitor by itself, and its back office can be played with", async ({ browser, request }) => {
   const slug = await bakery(request, {}, true);
   const page = await phone(browser);
@@ -274,6 +319,14 @@ test("an example shop answers a visitor by itself, and its back office can be pl
   await expect(stage(page)).toHaveText("等客人点头");
   await page.locator(".bar-back").click();
   await expect(page.locator(".wb-group", { hasText: "等客人点头" }).locator(".wb-order", { hasText: "小林" })).toBeVisible();
+  // one may be written down too, on this phone alone
+  await page.getByRole("button", { name: "记一单" }).click();
+  await page.getByRole("dialog").locator('input[name="who"]').fill("我自己");
+  await page.getByRole("dialog").locator('.cal-day[data-state="open"]').first().click();
+  await page.getByRole("dialog").locator('input[name="price"]').fill("66");
+  await page.getByRole("dialog").getByRole("button", { name: "记下来" }).click();
+  await page.locator(".wb-order", { hasText: "我自己" }).locator(".wb-order-main").click();
+  await expect(stage(page)).toHaveText("说定了，可以做了");
   expect(sent).toEqual([]);
 });
 
@@ -312,5 +365,11 @@ for (const [lang, send] of [["zh-CN", "发给店家报价"], ["en-CA", "Ask for 
     await buyer.reload();
     await expect(buyer.locator(".made-quote")).toBeVisible();
     await fits(buyer, `${lang}: the price`);
+    await shop.goto(`/tuan/my/s/${slug}/customs`);
+    await shop.locator(".wb-title .btn").click();
+    await shop.getByRole("dialog").locator(".made-pick").nth(3).click();
+    await shop.getByRole("dialog").locator(".sheet-foot .btn-primary").click();
+    await expect(shop.getByRole("dialog").locator(".problem").first()).toBeVisible();
+    await fits(shop, `${lang}: writing one down`);
   });
 }

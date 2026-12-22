@@ -2,7 +2,9 @@
 // the rules are src/engine/custom.ts). A change goes in only where nobody changed it since it was read, and a yes
 // only while its day still has room, checked in the statement that writes it: two people saying yes to the last
 // cake of a day at once get one cake between them.
-import { CUSTOM_NOTES_MAX, CUSTOM_TAKEN, customPlanIn, deskPart, sampleCustoms, type CustomAnswer, type CustomChange, type CustomNote, type CustomPlan, type CustomRequest, type CustomStatus, type NewCustom } from "../engine/custom";
+import { CUSTOM_NOTES_MAX, CUSTOM_TAKEN, customPlanIn, deskPart, sampleCustoms, type CustomAnswer, type CustomChange, type CustomNote, type CustomPlan, type CustomRequest, type CustomStatus, type NewCustom, type WrittenCustom } from "../engine/custom";
+import { MILLI } from "../engine/money";
+import type { ReportDay, ReportGood } from "../engine/report";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
@@ -106,6 +108,24 @@ export async function insertCustom(db: D1Database, shopId: string, code: string,
   }
 }
 
+/** 记一单 (T84): one the shop wrote down itself, agreed already; false where it was sent before, or the code is taken. */
+export async function insertWritten(db: D1Database, shopId: string, code: string, key: string, one: WrittenCustom, now: number): Promise<boolean> {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO customs (code, shop_id, client_key, kind, what, words, day, asked_day, how, address, name, phone, phone_key, status, price, deposit, quoted_at, quote_until, agreed_at, deposit_at, paid_at,
+           buyer_at, shop_at, buyer_seen, shop_seen, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, 'agreed', ?13, ?14, ?15, ?7, ?15, ?16, ?17, ?15, ?15, ?15, ?15, ?15, ?15)`,
+      )
+      .bind(code, shopId, key, one.kind.id, one.kind.name, one.words, one.day, one.how, one.address, one.name, one.phone, one.phoneKey, one.quote.price, one.quote.deposit, now, one.depositAt, one.paidAt)
+      .run();
+    return true;
+  } catch (e) {
+    if (/UNIQUE/i.test(String(e))) return false;
+    throw e;
+  }
+}
+
 /** What a move changes, written if nobody changed it since it was read; `most`: and only while its day has fewer than this many (0: no matter). */
 export async function changeCustom(db: D1Database, one: KeptCustom, change: CustomChange, by: "shop" | "buyer", now: number, most = 0): Promise<boolean> {
   const next = { ...one, ...change };
@@ -193,6 +213,27 @@ export async function theirPhotos(db: D1Database, shopId: string, ids: readonly 
   if (!ids.length) return true;
   const row = await db.prepare(`SELECT COUNT(*) AS n FROM photos p WHERE shop_id = ? AND id IN (${marks(ids.length)}) AND NOT EXISTS (SELECT 1 FROM review_uploads WHERE photo_id = p.id)`).bind(shopId, ...ids).first<Row>();
   return num(row?.n) === ids.length;
+}
+
+// ---------- among the shop's sales ----------
+
+/** Agreed to and not called off: what a shop made with it is its price, on the day of the yes. */
+export const CUSTOMS_SOLD = `SELECT agreed_at, price FROM customs WHERE shop_id = ? AND agreed_at >= ? AND status IN ${TAKEN} LIMIT 2000`;
+/** 销售报表 (src/engine/report.ts): those since `since`, added up a Vancouver day and a way of getting them at a time, as the orders are. */
+export async function customDaysOf(db: D1Database, shopId: string, since: number): Promise<ReportDay[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT date((agreed_at - 25200000) / 1000, 'unixepoch') AS on_day, how, COUNT(*) AS n, SUM(price) AS sales, SUM(CASE WHEN paid_at IS NOT NULL THEN price WHEN deposit_at IS NOT NULL THEN deposit ELSE 0 END) AS paid
+       FROM customs WHERE shop_id = ? AND agreed_at >= ? AND status IN ${TAKEN} GROUP BY on_day, how`,
+    )
+    .bind(shopId, since)
+    .all<Row>();
+  return results.map((r) => ({ day: text(r.on_day), how: r.how === "delivery" ? "delivery" : "pickup", orders: num(r.n), sales: num(r.sales), paid: num(r.paid), off: 0, refunded: 0, fee: 0, cancelled: 0 }));
+}
+/** …and what they were (定制蛋糕, 花束), the most money first. */
+export async function customGoodsOf(db: D1Database, shopId: string, since: number, limit: number): Promise<ReportGood[]> {
+  const { results } = await db.prepare(`SELECT what, COUNT(*) AS n, SUM(price) AS amount FROM customs WHERE shop_id = ? AND agreed_at >= ? AND status IN ${TAKEN} GROUP BY what ORDER BY amount DESC, what LIMIT ?`).bind(shopId, since, limit).all<Row>();
+  return results.map((r) => ({ name: text(r.what), unit: "each", qty: num(r.n) * MILLI, orders: num(r.n), amount: num(r.amount) }));
 }
 
 // ---------- for the shop's home, and the site's ----------

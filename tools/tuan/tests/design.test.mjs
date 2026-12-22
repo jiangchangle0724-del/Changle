@@ -137,7 +137,7 @@ const bookFiles = ["ui/Book.tsx", "ui/Times.tsx"];
 const boardFiles = ["ui/Board.tsx", "ui/BookSetup.tsx"];
 /** 定制 (T83): the same way. Asking for one, and one's own page; and the shop's side of it. */
 const customFiles = ["ui/Custom.tsx", "ui/CustomTalk.tsx", "ui/Calendar.tsx"];
-const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomSetup.tsx"];
+const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomWrite.tsx", "ui/CustomSetup.tsx"];
 const buyerFiles = ["main.tsx", "api.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {

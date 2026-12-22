@@ -52,4 +52,20 @@ export const getCustoms = (slug: string): Promise<CustomsPage> => merchant(`/my/
 export const getShopCustom = (code: string): Promise<ShopCustomPage> => merchant(`/my/customs/${code}`);
 export const moveShopCustom = (code: string, move: CustomMove): Promise<ShopCustomPage> => ask(`/my/customs/${code}`, { method: "POST", body: move, signedIn: true });
 export const writeShopCustom = (code: string, note: { words: string; photos: string[] }): Promise<ShopCustomPage> => ask(`/my/customs/${code}/notes`, { method: "POST", body: note, signedIn: true });
-export const sendShopCustomPhoto = (code: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/my/customs/${code}/photos`, { authorization: `Bearer ${session()}` }, large, small);
+/** A picture from the shop: for the note it goes with, or (`forIt`) of what it should look like, as it was sent one somewhere else. */
+export const sendShopCustomPhoto = (code: string, large: Blob, small: Blob, forIt = false): Promise<Made> => sendCopies(`${BASE}/api/my/customs/${code}/photos${forIt ? "?for=it" : ""}`, { authorization: `Bearer ${session()}` }, large, small);
+/** 记一单 (T84): one the shop agreed on somewhere else; `got`: what it has of the price already. */
+export interface WrittenInput {
+  kind: string;
+  name: string;
+  /** or "" */
+  phone: string;
+  day: string;
+  price: number;
+  deposit: number;
+  got: "none" | "deposit" | "all";
+  how: "pickup" | "delivery";
+  address: string;
+  words: string;
+}
+export const writeDown = (slug: string, input: WrittenInput & { key: string }): Promise<ShopCustomPage> => ask(`/my/shops/${slug}/customs`, { method: "POST", body: input, signedIn: true });

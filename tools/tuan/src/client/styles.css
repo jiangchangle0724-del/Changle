@@ -4785,9 +4785,10 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .review-sort,
 .cust-sort {
   position: static;
+  flex-wrap: wrap;
   margin: 0;
   padding: 0 0 var(--space-2);
-  overflow: visible; /* (two tabs, never scrolled; a scrolling strip would shave their rings at its edge) */
+  overflow: visible; /* (a few tabs, never scrolled; a scrolling strip would shave their rings at its edge) */
 }
 
 /* a review's pictures (评价带照片): small squares in a row, each opening them large */
@@ -9138,10 +9139,10 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .rep-nums {
   display: grid;
-  /* Reserve the middle column for the amount before dividing the rest. */
-  grid-template-columns: 1fr auto 1fr;
+  /* (each as wide as its number; the last, whose words are long, has the rest) */
+  grid-template-columns: auto auto minmax(0, 1fr);
   overflow-wrap: anywhere;
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-6);
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-line-soft);
 }
@@ -9833,19 +9834,20 @@ article[data-decided] {
 [data-read] > .loading {
   display: none;
 }
-[data-read] > .page:has(> [data-waiting]) {
+[data-read] > .page:has(> [data-waiting], > .wb-body > [data-waiting]) {
   padding-bottom: var(--space-4);
 }
-[data-read] > .page:has(> [data-waiting]) > [data-waiting] {
+[data-read] > .page > [data-waiting],
+[data-read] > .page > .wb-body > [data-waiting] {
   display: none;
 }
-[data-read] > .page:has(> [data-waiting]) + .loading {
+[data-read] > .page:has(> [data-waiting], > .wb-body > [data-waiting]) + .loading {
   display: block;
   max-width: var(--page-max);
   margin: 0 auto;
   padding-inline: var(--gutter);
 }
-[data-read] > .page:not(:has(> [data-waiting])) {
+[data-read] > .page:not(:has(> [data-waiting], > .wb-body > [data-waiting])) {
   animation: fade var(--dur-enter) var(--ease-out);
 }
 
@@ -12068,7 +12070,7 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0 var(--space-3);
+  gap: var(--space-1) var(--space-3);
 }
 .wb-title h1 {
   font-size: var(--text-2xl);
@@ -12077,6 +12079,10 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   line-height: var(--leading-tight);
 }
 
+.made-sample {
+  width: 100%;
+  margin-top: var(--space-1);
+}
 /* 今天: what orders wait for, three tiles, each its own color while there's any */
 .wb-todo {
   display: grid;
@@ -12837,5 +12843,116 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 @media (prefers-reduced-motion: no-preference) {
   .wb-tile-n {
     animation: pop-in var(--dur-enter) var(--ease-pop);
+  }
+}
+
+/* ---------- 商家后台 on a computer (T84; Desk.tsx useWide has the same width): the places down the side, and a
+   place's parts in two columns ---------- */
+.wb-body {
+  display: contents;
+}
+@media (min-width: 900px) {
+  /* (nobody signed in, or nowhere else to go: one column, as on a phone) */
+  .page-desk:has(> .tabbar),
+  .page-desk[data-waiting] {
+    --rail: 11rem;
+    --rail-gap: var(--space-6);
+    --aside: 18rem;
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-6) var(--rail-gap);
+    max-width: 72rem;
+    padding-top: var(--space-6);
+  }
+  .page-desk[data-waiting] > *,
+  .page-desk:has(> .tabbar) > .wb-body {
+    grid-column: 2;
+  }
+  /* (the shop's name stands over the places, not over what they show) */
+  .page-desk:has(> .tabbar) > .bar,
+  .page-desk[data-waiting] > .bar {
+    grid-column: 1 / -1;
+  }
+  .page-desk:has(> .tabbar) > .wb-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .page-desk > .tabbar {
+    position: sticky;
+    top: var(--space-6);
+    bottom: auto;
+    left: auto;
+    display: flex;
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: column;
+    align-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+  }
+  .page-desk .tabbar-tab {
+    position: relative;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: 0 var(--space-4);
+    border-radius: var(--r-pill);
+    font-size: var(--text-md);
+  }
+  .page-desk .tabbar-tab[aria-current="page"] {
+    background: var(--color-sheet);
+    box-shadow: var(--shadow-flat);
+  }
+  /* (the count stands at the row's end, not over the icon: nothing may hold it there) */
+  .page-desk .tabbar-tab .tabbar-icon {
+    position: static;
+    animation: none;
+  }
+  .page-desk .tabbar-badge {
+    top: calc(50% - var(--space-3));
+    right: var(--space-4);
+    left: auto;
+    min-width: var(--space-6);
+    line-height: var(--space-6);
+  }
+  .page-desk .toast-wrap {
+    bottom: var(--space-8);
+  }
+  .wb-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--aside);
+    align-items: start;
+    gap: var(--space-6);
+  }
+  .wb-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  /* (cards of a list, as many in a row as fit: the orders, and 定制's) */
+  .page-cards {
+    max-width: 60rem;
+  }
+  .page-desk .wb-group ul,
+  .page-cards .wb-group ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    column-gap: var(--space-3);
+  }
+}
+@media (min-width: 1200px) {
+  .page-desk:has(> .tabbar),
+  .page-desk[data-waiting] {
+    --rail: 13.5rem;
+    --rail-gap: var(--space-8);
+    --aside: 21rem;
   }
 }

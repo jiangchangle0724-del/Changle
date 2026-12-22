@@ -112,6 +112,26 @@ export function Places({ at, places, fresh = 0, asking = 0 }: { at: Place; place
   );
 }
 
+/** A screen wide enough for the places to stand at the side, and a place's parts in two columns (styles.css has the same width). */
+const WIDE = "(min-width: 900px)";
+export function useWide(): boolean {
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  useEffect(() => {
+    const query = matchMedia(WIDE);
+    const again = () => setWide(query.matches);
+    query.addEventListener("change", again);
+    return () => query.removeEventListener("change", again);
+  }, []);
+  return wide;
+}
+/** A place's parts beside each other on a wide screen. (On a phone they follow one another: whoever draws them says in which order.) */
+export const Columns = ({ main, side }: { main: ComponentChildren; side: ComponentChildren }) => (
+  <div class="wb-cols">
+    <div class="wb-col">{main}</div>
+    <div class="wb-col">{side}</div>
+  </div>
+);
+
 /** A shop's face: its logo, or its name's first letter on its color. */
 export const Face = ({ shop }: { shop: Pick<MyShop, "name" | "look"> }) => (
   <span class="wb-face" style={brandStyle(shop.look.color)} aria-hidden="true">
@@ -295,23 +315,26 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
   return (
     <div class="page page-grouped page-desk">
       {desk ? <Head shops={home!.shops} shop={shop!} came={came} onPick={pick} /> : <TopBar />}
-      <section class="wb-title">
-        <h1>{heading}</h1>
-        {desk && !shut && line?.(desk)}
-      </section>
-      {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home={at === "today"} /> : !home && <Skeleton />}
-      {shut ? (
-        <div class="empty">
-          <p>{t("troubleForbidden")}</p>
-          <a class="btn btn-quiet" href={AT.today.href}>
-            {t("wbToday")}
-          </a>
-        </div>
-      ) : desk ? (
-        children(desk)
-      ) : (
-        home && without?.(home, load, loading)
-      )}
+      {/* (on a phone it isn't there: its parts are the page's own) */}
+      <div class="wb-body">
+        <section class="wb-title">
+          <h1>{heading}</h1>
+          {desk && !shut && line?.(desk)}
+        </section>
+        {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home={at === "today"} /> : !home && <Skeleton />}
+        {shut ? (
+          <div class="empty">
+            <p>{t("troubleForbidden")}</p>
+            <a class="btn btn-quiet" href={AT.today.href}>
+              {t("wbToday")}
+            </a>
+          </div>
+        ) : desk ? (
+          children(desk)
+        ) : (
+          home && without?.(home, load, loading)
+        )}
+      </div>
       <Toast text={toast?.text ?? null} action={toast?.act?.word} onAction={toast?.act?.go} />
       {!trouble && <Places at={at} places={places} fresh={shop && can(shop.rights, "handle") ? shop.pulse.todo.confirm : 0} asking={home?.applications?.length ?? 0} />}
     </div>

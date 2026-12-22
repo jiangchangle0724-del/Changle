@@ -44,6 +44,7 @@ import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
 import { ORDERS_PER_PHONE, type Before, type BookedOrder, type OrderLimits, type Taken } from "../engine/order";
 import { NEXT_HANDS } from "../engine/desk";
+import { CUSTOMS_SOLD } from "./customs";
 import { NO_PAY, readPayWays } from "../engine/pay";
 import { mealFits, mealOf, readMeal, type MealLine } from "../engine/meal";
 import { readPermitKinds } from "../engine/permits";
@@ -1792,17 +1793,19 @@ function pulseReads(db: D1Database, shopId: string, since: number, now: number):
     db.prepare(`SELECT o.slot_at, o.slot_end, o.how, COALESCE(json_extract(o.agreement, '$.point.name'), json_extract(o.agreement, '$.rule.label'), '') AS place, COUNT(*) AS n
       FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.slot_at >= ? AND o.status != 'cancelled' AND o.picked_at IS NULL
       GROUP BY o.slot_at, o.slot_end, o.how, place ORDER BY o.slot_at, n DESC LIMIT ${NEXT_HANDS}`).bind(shopId, vancouverTime(vancouverDay(now), 0)),
+    db.prepare(CUSTOMS_SOLD).bind(shopId, since),
   ];
 }
-const PULSE_READS = 4;
+const PULSE_READS = 5;
 /** …and worked out. */
-function pulseFrom([orders, best, low, next]: D1Result<Row>[], now: number): Pulse {
+function pulseFrom([orders, best, low, next, made]: D1Result<Row>[], now: number): Pulse {
   return pulseOf(
     orders.results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.amount), off: num(r.off), refunded: num(r.refunded), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
     best.results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
     now,
     low.results.map((r): StockedGood => ({ name: text(r.name), variant: text(r.variant), unit: r.unit as Unit, stock: num(r.stock), sold: num(r.sold), least: num(r.least), step: Math.max(1, num(r.step)) })),
     next.results.map((r) => ({ at: num(r.slot_at), end: num(r.slot_end), how: r.how === "delivery" ? "delivery" : "pickup", place: text(r.place), orders: num(r.n) })),
+    made.results.map((r) => ({ at: num(r.agreed_at), price: num(r.price) })),
   );
 }
 /** One shop's pulse, as its home shows it (for its 每日小结). */

@@ -30,8 +30,8 @@ export const MERCHANT_ROUTES = {
 
 export type MerchantRoute = keyof typeof MERCHANT_ROUTES;
 
-/** 定制 (T83): a request's code, as an order's; or one of an example shop's made-up ones (src/engine/custom.ts sampleCustoms). */
-const CUSTOM_RE = new RegExp(`${ORDER_RE.source}|^S-[1-9]$`);
+/** 定制 (T83): a request's code, as an order's; or one of an example shop's made-up ones (src/engine/custom.ts sampleCustoms), or one written down there to try it (S-W1, ui/CustomDesk.tsx). */
+const CUSTOM_RE = new RegExp(`${ORDER_RE.source}|^S-([1-9]|W\\d{1,2})$`);
 
 /** Which merchant page an address is: `parts` is the address after /tuan, split at "/" (the first is "my"). */
 export function merchantRoute(parts: readonly string[]): MerchantRoute | null {

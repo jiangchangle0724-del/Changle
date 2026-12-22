@@ -25,7 +25,7 @@ import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
-import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { amountOf, inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
 import { cents, centsText } from "./Editor";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
@@ -37,8 +37,8 @@ import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
 import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow, useSoundReady } from "./ding";
-import { dingOn, myShopHere } from "../api";
-import { type MyOfferPage, orderPhone, amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
+import { dingOn } from "../api";
+import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
 
 type Tab = "orders" | "goods" | "places";
 type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";
@@ -1416,10 +1416,7 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
         <p class="hint" role="status">{t(packed.temporary ? "packVisit" : "packDevice")}</p>
       </div>
       <strong class="pack-total">
-        {stopQuantities(place).map(([unit, qty]) => {
-          if (qty <= 1000 || weighed(unit) || unit === "each") return amountOf(unit, qty);
-          return t(unit === "box" ? "packBoxes" : unit === "bag" ? "packBags" : "packUnits", { n: quantity(unit, qty), unit: unitName(unit) });
-        }).join(" · ")}
+        {stopQuantities(place).map(([unit, qty]) => amountOf(unit, qty)).join(" · ")}
       </strong>
       <ul class="sum-lines">
         {place.items.map(item => (
@@ -1801,7 +1798,7 @@ function stepWords(step: Step, post: boolean): string {
     case "settled":
       return t("stepSettled", { name });
     case "reviewed":
-      return /^[1-5]$/.test(step.note) ? t("stepReviewed", { n: step.note }) : t("stepReviewedPlain");
+      return /^[1-5]$/.test(step.note) ? t("stepReviewed", { n: Number(step.note) }) : t("stepReviewedPlain");
     case "here":
       return step.note ? t("stepHereNote", { note: step.note }) : t("stepHere");
   }

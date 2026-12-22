@@ -237,16 +237,8 @@ export function Payments({ slug }: { slug: string }) {
         <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        {/* (the shop's name and the page's, each kept whole when the line breaks: not 阿梅家的饺/子) */}
-        <h1>
-          {page ? (
-            <>
-              <span>{page.name}</span> <span>· {t("reconTitle")}</span>
-            </>
-          ) : (
-            t("reconTitle")
-          )}
-        </h1>
+        {page && <p class="shop-name">{page.name}</p>}
+        <h1>{t("reconTitle")}</h1>
         <p>{t("reconLead")}</p>
       </section>
       {trouble ? (
