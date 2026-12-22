@@ -1,20 +1,22 @@
-import { ChevronDown, Shuffle } from "lucide-react";
+import { Shuffle } from "lucide-react";
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck } from "../lib/random";
+import { personColor } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
 import { DEFAULT_SLICES, NO_LUCK, sliceLabel, stampNote, widthOf, withLuck, type Slice } from "../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { PlayerPicker } from "../components/PlayerPicker";
+import { NameFace } from "../party/common";
 import { UI } from "../i18n";
 import { countLanding, emptyStats, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
 import { Wheel } from "./wheel/engine";
 import { colorsFor, facesOf, slicesOf, soundOf } from "./wheel/looks";
-import { GoButton, spinWords, WheelAsk, WheelCard, WheelToast } from "./wheel/parts";
-import { isSame, loadMine, readWheel, refresh, storeMine, wheelName } from "./wheel/presets";
+import { GoButton, spinWords, WheelAsk, WheelCard, WheelName, WheelToast } from "./wheel/parts";
+import { isSame, loadMine, readWheel, refresh, storeMine } from "./wheel/presets";
 import { GiftSheet, WheelShop } from "./wheel/Shop";
 import { wheelSfx } from "./wheel/sound";
 import { ringOf, SHOW } from "../shared/wheelSpin";
@@ -90,7 +92,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const still = useReducedMotion() ?? false;
   const custom = usePenaltyText().isCustom;
 
-  const [slices, setSlices] = useState<Slice[]>(() => saved?.slices ?? loadSlices());
+  const [slices, setSlices] = useState<Slice[]>(() => (saved ? refresh(saved.slices) : loadSlices()));
   const [heatSet, setHeat] = useState<Heat>(() => saved?.heat ?? (kept(HEAT_KEY) === "2" ? 2 : 1));
   // a family table only ever gets the mild cards, whatever was set before
   const heat: Heat = family ? 1 : heatSet;
@@ -153,7 +155,8 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   /* ---------- the wheel ---------- */
   const [wheel] = useState(() => new Wheel(ringOf(slices.map(widthOf))));
   const side = names ? "who" : `what${coat}`;
-  const faces = names ? facesOf(names.list) : slicesOf(slices, label, custom);
+  const colorOf = (p: Player) => personColor(Math.max(0, players.findIndex((x) => x.id === p.id)));
+  const faces = names ? facesOf(names.list.map((p) => ({ name: p.name, color: colorOf(p) }))) : slicesOf(slices, label, custom);
   // the disc is on its way back to the hand: nothing decided, nothing open
   const free = !inFlight && !result && !picking && !prompt && !names && !stamped;
 
@@ -232,12 +235,12 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     if (!players.length) fillSeats(4);
   }, [players.length, fillSeats]);
 
-  // it comes to life as it opens: a small turn of its own, a few clicks, and it settles
+  // it comes over turning (Stage.tsx), a few clicks, and it settles
   useEffect(() => {
     if (saved || still) return;
     const id = window.setTimeout(() => {
-      if (wheel.state.k === "rest" && !wheel.flipping) wheel.fling(260, performance.now(), true);
-    }, 550);
+      if (wheel.state.k === "rest" && !wheel.flipping) wheel.fling(330, performance.now(), true);
+    }, 90);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -424,8 +427,8 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const rules = (
     <p>
       {zh
-        ? "轮到谁谁转：用手指把转盘甩起来，或者点一下按钮；按住按钮能蓄力。指针停在哪一格，就照那一格做。轻轻一碰、慢慢拨，都不算。点转盘下面的名字，可以换一套转盘、自己写每一格，也可以让转盘再转一次，点名谁来做。"
-        : "Whoever's turn it is spins: fling the wheel with a finger, or tap the button; hold it to wind up. Do what the slice under the pointer says. A tap or a slow turn on the wheel doesn't count. Tap the wheel's name under it to swap wheels, write your own slices, or have a second spin pick who does it."}
+        ? "轮到谁谁转：用手指把转盘甩起来，或者点一下按钮；按住按钮能蓄力。指针停在哪一格，就照那一格做。轻轻一碰、慢慢拨，都不算。点按钮上面那一行，可以换一套转盘、自己写每一格，也可以让转盘再转一次，点名谁来做。"
+        : "Whoever's turn it is spins: fling the wheel with a finger, or tap the button; hold it to wind up. Do what the slice under the pointer says. A tap or a slow turn on the wheel doesn't count. Tap the line above the button to swap wheels, write your own slices, or have a second spin pick who does it."}
     </p>
   );
 
@@ -472,17 +475,11 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         {showing && <div className="wheel-skip" aria-hidden="true" onClick={() => latest.current()} />}
       </WheelStage>
 
-      <div className={`wheel-pick ${close || stamped ? "is-away" : ""}`}>
-        <button type="button" className="wheel-pick-name" disabled={!free} onClick={() => setEditing(true)}>
-          <span>{tr(wheelName(slices))}</span>
-          {heat === 2 && slices.some((x) => x.kind === "truth" || x.kind === "dare") && <span className="wheel-heat-mark">{ui("spicy")}</span>}
-          <ChevronDown size={18} aria-hidden="true" />
-        </button>
-      </div>
+      <WheelName slices={slices} heat={heat} fate={doer === "fate"} away={close || stamped} disabled={!free} onOpen={() => setEditing(true)} />
 
       <AnimatePresence>
         {prompt && result ? (
-          <WheelCard key="card" kind={result.kind === "dare" ? "dare" : "truth"} who={cardFor ?? me.name} title={label(result)} text={promptText(prompt, custom)} color={tint} deal={drawn} />
+          <WheelCard key="card" kind={result.kind === "dare" ? "dare" : "truth"} who={cardFor ?? me.name} face={<NameFace name={cardFor ?? me.name} size={34} />} title={label(result)} text={promptText(prompt, custom)} color={tint} deal={drawn} />
         ) : picking && result ? (
           <WheelAsk key="ask" title={custom ? (zh ? `${me.name}，你说罚谁？` : `${me.name}, who takes the penalty?`) : zh ? `${me.name}，你说谁喝？` : `${me.name}, who drinks?`} color={tint}>
             <PlayerPicker

@@ -19,8 +19,8 @@ export const DEFAULT_SLICES: Slice[] = [
   s("sip", "喝一口", "A sip"),
   s("full", "喝一杯", "Finish it"),
   s("pick", "指定一人喝", "Pick one"),
-  s("neighbors", "左右两人喝", "Neighbors"),
-  s("all", "全桌喝", "Everyone"),
+  s("neighbors", "左右两人喝", "Both sides"),
+  s("all", "全桌喝", "All drink"),
   s("safe", "免罪", "Safe", "safe"),
   s("truth", "真心话", "Truth", "truth"),
   s("dare", "大冒险", "Dare", "dare"),
@@ -37,8 +37,8 @@ const CUSTOM_LABELS: Record<string, T> = {
   full: { zh: "自己罚", en: "You" },
   two: { zh: "自己罚", en: "You" },
   pick: { zh: "指定一人罚", en: "Pick one" },
-  neighbors: { zh: "左右两人罚", en: "Neighbors" },
-  all: { zh: "全桌罚", en: "Everyone" },
+  neighbors: { zh: "左右两人罚", en: "Both sides" },
+  all: { zh: "全桌罚", en: "All of us" },
 };
 
 /**

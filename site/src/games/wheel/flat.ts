@@ -1,5 +1,5 @@
-import { BULBS, OUTER, smearOf, type Look, type Painter } from "./engine";
-import type { Spot } from "./face";
+import { BULBS, NEAR_R, OUTER, smearOf, type Look, type Painter } from "./engine";
+import { NO_SPOT, towardWords, wordsAt, type Spot } from "./face";
 import type { Ring } from "../../shared/wheelSpin";
 
 /**
@@ -13,9 +13,8 @@ const TAU = Math.PI * 2;
 const PIVOT = 1.135;
 const ARM = PIVOT - 1;
 const BULB_R = 1.092;
-/** up close: the hub this far down the screen, and a disc radius this much of its height (as the 3D's eye sees it) */
+/** up close: the hub this far down the screen (as the 3D's eye sees it) */
 const NEAR_Y = 0.768;
-const NEAR_R = 0.545;
 
 const layer = (size: number, draw: (g: CanvasRenderingContext2D) => void) => {
   const c = document.createElement("canvas");
@@ -62,6 +61,8 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
   let toys: readonly Spot[] = [];
   let hosts: (HTMLImageElement | null)[] = [null, null];
   let pop: CanvasImageSource | null = null;
+  /** where the eye drifts to, once a slice has landed (radii) */
+  let over = 0;
   const glows = new Map<string, HTMLCanvasElement>();
   const glowOf = (hex: string) => {
     let c = glows.get(hex);
@@ -141,7 +142,9 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       const k = look.near;
       const at = (a: number, b: number) => a + (b - a) * k;
       const R = at(pr / OUTER, H * NEAR_R);
-      const cx = at(px, W * (0.5 - 0.25 * look.aside));
+      const mid = 0.5 - 0.25 * look.aside;
+      if (look.lit && ring) over = towardWords(ring.mid[look.lit.i] ?? 0, toys[look.lit.i] ?? NO_SPOT, look.turned, (W * mid) / (H * NEAR_R));
+      const cx = at(px, W * mid - over * look.drift * R);
       const cy = at(py, H * NEAR_Y);
       const base = () => g.setTransform(ratio * R, 0, 0, ratio * R, cx * ratio, cy * ratio);
       g.setTransform(1, 0, 0, 1, 0, 0);
@@ -153,12 +156,12 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       g.globalAlpha = 1;
 
       /* the disc */
-      const metal = gold();      const over = Math.cos(look.flip * Math.PI);
+      const metal = gold();      const facing = Math.cos(look.flip * Math.PI);
       g.fillStyle = "#140d38";
       circle(1.03);
       g.fill();
       g.save();
-      g.scale(Math.max(0.001, Math.abs(over)), 1);
+      g.scale(Math.max(0.001, Math.abs(facing)), 1);
       g.rotate(look.turned * DEG);
       if (face) {
         g.drawImage(face, -1, -1, 2, 2);
@@ -192,7 +195,7 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
           if (pop && look.pop > 0 && toys[lit.i]) {
             // where the toy was, once it has jumped off: the slice's own colour
             const t = toys[lit.i];
-            const a = ring.mid[lit.i] * DEG;
+            const a = wordsAt(ring.mid[lit.i], t, look.turned) * DEG;
             const x = t.y * Math.sin(a);
             const y = -t.y * Math.cos(a);
             const c = rgb(tint[lit.i] ?? "#ffffff");
@@ -241,7 +244,7 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       g.lineWidth = 0.03;
       circle(1);
       g.stroke();
-      if (ring && ring.peg.length > 1 && Math.abs(over) > 0.98) {
+      if (ring && ring.peg.length > 1 && Math.abs(facing) > 0.98) {
         for (const p of ring.peg) {
           const a = (p + look.turned) * DEG;
           const x = Math.sin(a);
@@ -367,7 +370,7 @@ export function createFlat(canvas: HTMLCanvasElement, bare = false): Painter {
       /* the toy that jumps off its slice */
       if (pop && look.pop > 0.001) {
         const p = look.pop;
-        const t = toys[look.lit?.i ?? 0] ?? { y: 0.5, d: 0.4 };
+        const t = toys[look.lit?.i ?? 0] ?? NO_SPOT;
         const s = (t.d + (0.52 - t.d) * p) / (1 - 0.3 * p);
         const y = t.y + (at(0.38, 0.33) - t.y) * p;
         g.globalAlpha = Math.min(1, p * 6);

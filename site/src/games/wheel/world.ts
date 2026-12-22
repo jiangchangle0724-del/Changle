@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { BULBS, OUTER, smearOf, type Painter } from "./engine";
-import type { Spot } from "./face";
+import { BULBS, NEAR_R, OUTER, smearOf, type Painter } from "./engine";
+import { NO_SPOT, towardWords, wordsAt, type Spot } from "./face";
 import type { Ring } from "../../shared/wheelSpin";
 
 /**
@@ -239,11 +239,12 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const flipper = new THREE.Group();
   flipper.add(disc);
   scene.add(flipper);
-  const light = { a: { value: 0 }, half: { value: 0 }, k: { value: 0 }, spot: { value: new THREE.Vector2(0.5, 0.3) }, tint: { value: new THREE.Color() }, pop: { value: 0 }, smear: { value: 0 } };
+  const light = { a: { value: 0 }, at: { value: 0 }, half: { value: 0 }, k: { value: 0 }, spot: { value: new THREE.Vector2(0.5, 0.3) }, tint: { value: new THREE.Color() }, pop: { value: 0 }, smear: { value: 0 } };
   const faceMat = new THREE.MeshPhysicalMaterial({ roughness: 0.5, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.12, envMapIntensity: 0.32, emissive: "#ffffff", emissiveIntensity: 0.34 });
   faceMat.onBeforeCompile = (sh) => {
     // the slice that landed comes up and the others go down, inside the picture itself: no seams, and it follows the dome
     sh.uniforms.uLitA = light.a;
+    sh.uniforms.uSpotA = light.at;
     sh.uniforms.uLitHalf = light.half;
     sh.uniforms.uLitK = light.k;
     sh.uniforms.uSpot = light.spot;
@@ -251,7 +252,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     sh.uniforms.uPop = light.pop;
     sh.uniforms.uSmear = light.smear;
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uLitA;\nuniform float uLitHalf;\nuniform float uLitK;\nuniform float uPop;\nuniform float uSmear;\nuniform vec2 uSpot;\nuniform vec3 uTint;")
+      .replace("#include <common>", "#include <common>\nuniform float uLitA;\nuniform float uSpotA;\nuniform float uLitHalf;\nuniform float uLitK;\nuniform float uPop;\nuniform float uSmear;\nuniform vec2 uSpot;\nuniform vec3 uTint;")
       // turning fast, the picture smears along the turn, as an eye or a camera would see it: without
       // it ten slices at sixty frames a second seem to stand still, or to run backwards
       .replace(
@@ -278,7 +279,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
           float d = abs(mod(atan(p.x, p.y) - uLitA + 9.42477796, 6.28318531) - 3.14159265);
           float on = smoothstep(uLitHalf + 0.004, uLitHalf - 0.004, d);
           // where the toy was, once it has jumped off: the slice's own colour, a little brighter
-          float gone = smoothstep(0.62, 0.4, length(p - 0.5 * uSpot.x * vec2(sin(uLitA), cos(uLitA))) / (0.5 * uSpot.y)) * on * uPop;
+          float gone = smoothstep(0.62, 0.4, length(p - 0.5 * uSpot.x * vec2(sin(uSpotA), cos(uSpotA))) / (0.5 * uSpot.y)) * on * uPop;
           outgoingLight = mix(outgoingLight, uTint * 1.08 + 0.05, gone);
           outgoingLight = mix(outgoingLight, mix(outgoingLight * 0.3, outgoingLight * 1.2, on), uLitK);
         }
@@ -451,6 +452,8 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   let px = 0.5;
   let py = 0.5;
   let pr = 1;
+  /** where the eye drifts to, once a slice has landed (radii) */
+  let over = 0;
   const at = new THREE.Vector3();
   const aim = new THREE.Vector3();
   const texOf = (img: CanvasImageSource) => {
@@ -549,7 +552,9 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       if (look.lit && ringNow) {
         light.a.value = ringNow.mid[look.lit.i] * DEG;
         light.half.value = (ringNow.wide[look.lit.i] / 2) * DEG;
-        const toy = toys[look.lit.i] ?? { y: 0.5, d: 0.4 };
+        const toy = toys[look.lit.i] ?? NO_SPOT;
+        light.at.value = wordsAt(ringNow.mid[look.lit.i], toy, look.turned) * DEG;
+        over = towardWords(ringNow.mid[look.lit.i], toy, look.turned, (W * (0.5 - 0.25 * look.aside)) / (H * NEAR_R) - 0.05);
         light.spot.value.set(toy.y, Math.max(0.05, toy.d));
         light.tint.value.set(tint[look.lit.i] ?? "#ffffff");
       }
@@ -564,7 +569,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       eye.position.copy(at);
       eye.lookAt(aim);
       // the page's own place for the wheel, as a shift of the picture rather than a turn of the eye
-      eye.setViewOffset(W, H, (W / 2 - px) * (1 - k) + W * 0.25 * look.aside * k, (H / 2 - py) * (1 - k) - H * 0.012 * k, W, H);
+      eye.setViewOffset(W, H, (W / 2 - px) * (1 - k) + (W * 0.25 * look.aside + over * look.drift * H * NEAR_R) * k, (H / 2 - py) * (1 - k) - H * 0.012 * k, W, H);
 
       // 骰子团子 faces the eye wherever it goes, and from above it is looking up
       for (const [i, o] of hosts.entries()) {
@@ -582,7 +587,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
       if (pop.visible) {
         // straight toward the eye, so it stays over its slice and only grows: 骰子团子 seems to hold it up
         const p = look.pop;
-        const toy = toys[look.lit?.i ?? 0] ?? { y: 0.5, d: 0.4 };
+        const toy = toys[look.lit?.i ?? 0] ?? NO_SPOT;
         pop.position.set(0, toy.y + (0.38 - toy.y) * p, 0.06).lerp(eye.position, 0.3 * p);
         pop.quaternion.copy(eye.quaternion);
         pop.scale.setScalar(toy.d + (0.52 - toy.d) * p);

@@ -19,16 +19,6 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-/* by the wheel's name when the cards are spicy */
-.wheel-heat-mark {
-  align-self: center;
-  padding: 3px 9px;
-  border-radius: var(--r-pill);
-  background: var(--stop);
-  color: var(--color-on-danger);
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
 
 /* the whole screen takes a breath of the slice's colour when the whole table drinks */
 .wheel-pulse {

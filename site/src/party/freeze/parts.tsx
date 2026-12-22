@@ -162,7 +162,7 @@ export function Stage({
   };
   const n = people.length;
   return (
-    <div className={`fz-stage is-${phase} ${slow ? "is-slow" : ""} ${compact ? "is-compact" : ""} ${caught ? "is-caught" : ""} ${n > 11 ? "is-packed" : n > 7 ? "is-crowded" : ""}`} style={style}>
+    <div className={`fz-stage side-picture is-${phase} ${slow ? "is-slow" : ""} ${compact ? "is-compact" : ""} ${caught ? "is-caught" : ""} ${n > 11 ? "is-packed" : n > 7 ? "is-crowded" : ""}`} style={style}>
       {/* new lights for each part of the round, so their animations start on its grid */}
       <StageLights key={`${round ?? 0}-${part}`} groove={groove} startPerf={startPerf} seg={seg} frozen={frozen} idle={phase === "idle"} />
       {phase !== "idle" && (
@@ -256,5 +256,5 @@ export function StillMeter({ still }: { still: number }) {
   );
 }
 
-/** The players on this phone (one-phone mode) as table seats, so they stand on the floor as figures. */
-export const seatOf = (p: { id: string; name: string }): SeatView => ({ id: p.id, name: p.name, on: true });
+/** The players on this phone (one-phone mode) as table seats, so they stand on the floor as figures, each in their own color (`i`: their place on the list). */
+export const seatOf = (p: { id: string; name: string }, i: number): SeatView => ({ id: p.id, name: p.name, on: true, c: Math.max(0, i) });

@@ -4809,7 +4809,8 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   const scene = (more: Record<string, unknown> = {}) => ({
     title: src.title, setup: src.setup, kind: src.kind, level: "all", culprit: src.culprit, culpritCard: src.culpritCard, ask: src.ask, twist: src.twist, art: "love-ktv-dedication",
     roles: src.roles.map((r, i) => ({ ...r, dress: ["boss", "event staff", "a towel"][i] })),
-    lines: { beats: DRAMA_GUIDES[src.id].beats, roles: book.roles, culprit: book.culprit },
+    // (the second role's first question is for the first, whatever its words say)
+    lines: { beats: DRAMA_GUIDES[src.id].beats, roles: book.roles.map((r, j) => ({ ...r, steps: r.steps.map((x, k) => (j === 1 && !k ? { ...x, to: 0 } : j === 2 ? { ...x, to: 9 } : x)) })), culprit: book.culprit },
     ...more,
   });
   const t = setup(5);
@@ -4877,6 +4878,7 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   ok(v().phase === "act" && v().cue?.kind === "line" && v().cue?.n === 12, "line by line");
   const c = dramaLiveCue(v())!;
   ok(c.who === s.cast[0] && c.say?.zh === book.roles[0].steps[0].say.zh && c.beat?.zh === DRAMA_GUIDES[src.id].beats[0].zh && c.to === s.cast[1], "its own lines, and whom they're thrown at");
+  ok(dramaCueOf(v(), 1)?.to === s.cast[0] && v().scene!.lines!.roles[2].steps[0].to === undefined, "whom a question is for, as the writer says it, if there is such a role");
   t.g("p0", "cut");
   for (const p of t.ids.filter((x) => !s.cast.includes(x))) t.g(p, "vote", { guess: s.cast[0], stars: Object.fromEntries(s.cast.map((c) => [c, 4])) });
   ok(v().phase === "reveal" && !v().scene?.lines, "the act over, the script is put away");
@@ -5785,7 +5787,7 @@ test("dj: changle.ca/dj opens the booth, the speaker starts the music, the night
   e.screenAct("tv-dj1", { x: "live", source: "fake" });
   run();
   let v = dv("p1");
-  ok(v.phase === "warm" && v.liveAt === t0 && v.capAt === t0 + 4 * 3600_000, "the speaker plays: the warm-up starts and the 4-hour cap with it");
+  ok(v.phase === "warm" && v.liveAt === t0 && v.capAt === t0 + 12 * 3600_000, "the speaker plays: the warm-up starts and the 12-hour cap with it");
   ok(v.nextAt === t0 + 15 * 60_000 && v.energy > 0 && v.mix.bpm === 125, "the warm-up has a clock, an energy and a tempo");
   ok(!e.screenAct("tv-dj1", { x: "live", source: "fake" }) && !e.flush().changed, "saying it again changes nothing, and costs nothing");
   ok(dv("p1").liveAt === t0, "the set's start stays put");
@@ -5825,12 +5827,15 @@ test("dj: changle.ca/dj opens the booth, the speaker starts the music, the night
   v = dv("p1");
   ok(v.phase === "wait" && v.set === 2 && v.liveAt === 0 && v.total.p2 === 2, "another set: waiting for the speaker again, the night's 🔥 kept");
   const t1 = clock;
-  e.screenAct("tv-dj1", { x: "live", source: "fake" });
+  e.screenAct("tv-dj1", { x: "live", source: "lyria" });
   run();
-  ok(dv("p1").phase === "warm" && dv("p1").capAt === t1 + 4 * 3600_000, "the speaker starts it, with a new cap");
+  ok(dv("p1").phase === "warm" && dv("p1").capAt === t1 + 4 * 3600_000, "the speaker starts it on Lyria, with a new cap");
   advance(15 * 60_000);
   advance(15 * 60_000);
-  advance(3 * 3600_000 + 14 * 60_000);
+  advance(2 * 3600_000);
+  e.act("p2", { a: "g", g: { x: "fire" } });
+  run();
+  advance(3600_000 + 14 * 60_000);
   ok(dv("p1").phase === "peak", "3 h 44 in: still the peak");
   advance(60_000);
   ok(dv("p1").phase === "cool", "15 minutes before the cap: the wind-down");
@@ -8116,7 +8121,12 @@ test("just watching: the players are the ring and every list; a watcher is never
   // 谁最有可能: the watcher neither votes nor gets voted for; the three players' votes decide it
   t.act("p0", { a: "start", game: "prompts" });
   t.g("p0", "mode", { mode: "likely" });
+  // (cards that name nobody: whoever a 点名卡 names sits it out, and which card comes up is chance)
+  const nobody = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  Object.assign(t.eng.d.game!.s as object, { piles: { never: nobody("never"), likely: nobody("likely") } });
   t.g("p0", "draw");
+  // (a 点名卡 takes the one it names out of the vote: whichever card the shuffle gave, all three are in)
+  (t.eng.d.game!.s as { who: string | null }).who = null;
   ok(nothing(t.g("p2", "vote", { target: "p0" })), "likely: the watcher's vote changes nothing");
   t.g("p0", "vote", { target: "p2" });
   ok(t.view<V<"prompts">>("p0").answered.length === 0, "likely: nobody can vote for the watcher");
@@ -9346,8 +9356,6 @@ test("dj: the shared phone's own 音效 (Steve on Nov 14: \"投屏的手机也�
   ok(played(scr("tv-ss", "sfx", { i: 2 })).join() === `${SHARED_BY}:2`, "the speaker again a moment on: plays");
 });
 
-console.log(failures ? `\n${failures} failure(s)` : "\nall passed");
-process.exit(failures ? 1 : 0);
 
 /** A booth with a TV playing and some players, for the tests of Dec 21. */
 function dec21(code: string, names: string[]) {
@@ -9512,3 +9520,79 @@ test("dj: 甩表情 and 全场沸腾 (Dec 21): throws go to every screen at once
   ok(deck().song?.cheers === 6, "while someone sings: cheers for them");
   ok(meterAt({ m: 30, at: 0 }, BOIL.tauMs) > 11 && meterAt({ m: 30, at: 0 }, BOIL.tauMs) < 11.1, "it falls to a third in tauMs");
 });
+
+test("dj: a night isn't cut off at four hours (Dec 21): twelve, less on Lyria; and it ends by itself once no phone has been touched for three with nothing asked for left", () => {
+  const { sc, g, v, deck, advance, land } = dec21("NI21", ["Amy", "Ben"]);
+  const t0 = v().liveAt;
+  ok(v().capAt === t0 + 12 * 3600_000, "twelve hours");
+  for (let k = 0; k < 10; k++) {
+    advance(30 * 60_000);
+    g("p2", "toss", { k: 0, n: 1 });
+  }
+  ok(v().phase === "peak", "five hours in, somebody there: it plays on");
+  g("p1", "req", { yt: [vid(1), "A long one", "A"] });
+  land();
+  advance(3 * 3600_000 - 60_000);
+  ok(v().phase === "peak" && !deck().song, "nearly three hours with nobody at it");
+  g("p1", "req", { yt: [vid(2), "One more", "A"] });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  land();
+  ok(sc("req", { yt: [vid(3), "The shared phone's", "A"] }), "one on the 歌单 from the shared phone");
+  advance(3 * 3600_000);
+  ok(v().phase === "peak", "three hours, with a song asked for still to play: it plays");
+  for (let k = 0; k < 6; k++) advance(16 * 60_000);
+  ok(v().phase === "end", "nothing left, nobody there: the night's poster");
+  const b = dec21("NI22", ["Amy", "Ben"]);
+  const t1 = clock;
+  ok(b.sc("src", { source: "lyria" }) && b.v().capAt === t1 + 4 * 3600_000, "Lyria coming in: its four hours from there");
+});
+
+test("dj: 跨年 (Dec 21): the new year's first song put forward and voted for, one vote each; at midnight, said by the speaker, the one the most want plays now, the rest wait as they were; once a midnight, and only about it; nobody asked, the speaker's own", () => {
+  clock = Math.max(clock, Date.UTC(2027, 0, 1, 4)); // eight in the evening of Dec 31 in Vancouver
+  const { g, sc, v, deck, nothing, land, advance, e } = dec21("NY21", ["Amy", "Ben", "Cat"]);
+  const list = () => v().first!.list.map((x) => `${x.text}:${x.votes.join("+")}`);
+  g("p1", "req", { yt: [vid(1), "On now", "A"] });
+  land();
+  g("p2", "req", { yt: [vid(2), "Waiting", "B"] });
+  advance(DECK.reqGapMs);
+  g("p2", "req", { yt: [vid(3), "Later", "B"] });
+  g("p1", "first", { yt: [vid(7), "Happy", "ABBA"] });
+  g("p2", "first", { yt: [vid(8), "傻逼 倒数", "G.E.M."] });
+  ok(list().join() === "Happy:p1,** 倒数:p2" && v("p3").first!.list.length === 2, `two put forward, word-filtered, everyone sees them (${list().join()})`);
+  g("p3", "first", { id: vid(8) });
+  ok(list().join() === "Happy:p1,** 倒数:p2+p3", "a vote");
+  ok(nothing(g("p3", "first", { id: vid(8) })) && nothing(g("p3", "first", { id: "nope" })) && nothing(g("p3", "first", {})) && nothing(g("p3", "first", { yt: ["bad", "x", "y"] })), "the same one again, one that isn't there, nonsense: nothing");
+  g("p1", "first", { yt: [vid(8), "x", "y"] });
+  ok(list().join() === "** 倒数:p2+p3+p1", "the same video: a vote for it, their other one gone with nobody left on it");
+  ok(!sc("newyear", { key: "cny2027" }) && !sc("newyear", { key: "nye2026" }) && !sc("newyear", { key: "xx" }) && !sc("newyear", {}), "no such midnight");
+  const at = Date.UTC(2027, 0, 1, 8); // midnight in Vancouver
+  advance(at - clock - 60_000);
+  g("p1", "req", { yt: [vid(1), "On now", "A"] });
+  land();
+  const playing = deck().song?.id;
+  ok(!!playing && deck().up?.yt !== vid(8), "a song on, another up next");
+  clock = at;
+  e.screenHello("other", true, "dj");
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  ok(!e.screenAct("other", { x: "newyear", key: "nye2027" }), "another screen with the code can't say it");
+  ok(sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }), "the speaker says it");
+  const up = deck().up!;
+  ok(deck().song === null && up.yt === vid(8) && up.first === "nye2027" && up.by === "p2" && !up.auto, "the song on ends; the one most wanted is up, as whose it was");
+  ok(v().first!.list.length === 0 && v().first!.done === "nye2027", "and the list is done with");
+  land();
+  ok(deck().song?.yt === vid(8) && deck().heard.at(-1)?.first === "nye2027" && clock - at < 12_000, `on within seconds (${clock - at} ms), and the night's record knows`);
+  ok(!sc("newyear", { key: "nye2027" }), "said again: once");
+  // the host's switch, and a night with nothing asked for
+  const b = dec21("NY22", ["Amy", "Ben"]);
+  ok(b.nothing(b.g("p2", "midnight", { on: false })), "only the host turns it off");
+  b.g("p1", "midnight", { on: false });
+  ok(b.nothing(b.g("p2", "first", { yt: [vid(1), "A", "B"] })) && !b.sc("newyear", { key: "nye2027" }), "off: nothing put forward, no midnight");
+  b.g("p1", "midnight", { on: true });
+  ok(b.sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }) && b.deck().up?.yt === vid(9) && b.deck().up?.auto === true && b.deck().up?.first === "nye2027", "nobody asked for anything: the speaker's own");
+  const c = dec21("NY23", ["Amy", "Ben"]);
+  c.g("p2", "req", { yt: [vid(4), "Next", "B"] });
+  ok(c.sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }) && c.deck().up?.yt === vid(4) && c.deck().up?.first === "nye2027", "none put forward: the next on the 歌单 is it");
+});
+
+console.log(failures ? `\n${failures} failure(s)` : "\nall passed");
+process.exit(failures ? 1 : 0);

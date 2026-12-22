@@ -18,7 +18,7 @@ export function PassCurtain({ name, note, onReady }: { name: string; note?: stri
   }, [name]);
   return (
     <div className="pass-curtain" ref={ref}>
-      <Avatar name={name} size={84} />
+      <NameFace name={name} size={84} />
       <p className="pass-lead">{lang === "zh" ? "把手机交给" : "Pass the phone to"}</p>
       <p className="pass-name">{name}</p>
       {note && <p className="hint pass-note">{note}</p>}
@@ -31,9 +31,10 @@ export function PassCurtain({ name, note, onReady }: { name: string; note?: stri
   );
 }
 
-/** A player's face on the one-phone games (no profile, so a letter on a color). */
+/** A player's face on the one-phone games: a letter on the color they have everywhere tonight (lib/people.ts). */
 export function NameFace({ name, size = 40 }: { name: string; size?: number }) {
-  return <Avatar name={name} size={size} />;
+  const i = useStore().players.findIndex((p) => p.name === name);
+  return <Avatar name={name} ac={i < 0 ? undefined : i} size={size} />;
 }
 
 export type Row = { id: string; name: string; score: number; face: ReactNode; note?: ReactNode };

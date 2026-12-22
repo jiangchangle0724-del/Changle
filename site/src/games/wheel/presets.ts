@@ -188,9 +188,9 @@ export function wheelName(list: readonly Slice[]): T {
 }
 export const isSame = same;
 
-/** A wheel kept by an older version of the page, its built-in slices in today's words. */
+/** A wheel kept by an older version of the page, its ready-made slices in today's words. */
 export function refresh(list: readonly Slice[]): Slice[] {
-  const now = new Map(PRESETS.flatMap((p) => p.slices).filter((x) => x.id.startsWith("task-")).map((x) => [x.id, x]));
+  const now = new Map([...PRESETS.flatMap((p) => p.slices), ...DEFAULT_SLICES].map((x) => [x.id, x]));
   return list.map((x) => {
     const n = now.get(x.id);
     return n && n.label.zh === x.label.zh ? { ...x, label: { ...n.label } } : x;

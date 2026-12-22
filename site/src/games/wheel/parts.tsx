@@ -1,12 +1,16 @@
+import { SlidersHorizontal } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DareTimer } from "../../components/DareTimer";
-import { SAY_NO, saysNo } from "../../data/truthDare";
+import { SAY_NO, saysNo, type Heat } from "../../data/truthDare";
+import type { Slice } from "../../data/wheel";
 import type { Lang, T } from "../../i18n";
 import { durationOf } from "../../lib/duration";
 import { useStore } from "../../store";
 import type { Wheel } from "./engine";
+import { presetOf, wheelName } from "./presets";
 import { wheelSfx } from "./sound";
+import "../GameShell.css";
 import "./parts.css";
 
 /*
@@ -70,8 +74,40 @@ export function GoButton({ wheel, disabled, sound, onGo, children }: { wheel: Wh
   );
 }
 
+/**
+ * What's on, in the line every game has over its button (GameShell `setup`): the wheel's name and what
+ * isn't as usual. It opens the shelf; without `onOpen` (online, someone else's table) it only says it.
+ */
+export function WheelName({ slices, heat, fate, away, disabled, onOpen }: { slices: readonly Slice[]; heat: Heat; /** a second spin picks who does it */ fate: boolean; away: boolean; disabled?: boolean; onOpen?: () => void }) {
+  const { tr, ui, lang } = useStore();
+  const zh = lang === "zh";
+  const spicy = heat === 2 && slices.some((x) => x.kind === "truth" || x.kind === "dare");
+  const says = [tr(wheelName(slices)), spicy && ui("spicy"), fate && (zh ? "命运点名" : "fate picks who")];
+  if (!spicy && !fate && presetOf(slices) && onOpen) says.push(zh ? "也能自己做一个" : "or make your own");
+  const line = says.filter(Boolean).join(" · ");
+  return (
+    <div className={`wheel-pick ${away ? "is-away" : ""}`}>
+      {onOpen ? (
+        <button type="button" className="game-setup wheel-pick-name" aria-haspopup="dialog" disabled={disabled} onClick={onOpen}>
+          <SlidersHorizontal aria-hidden="true" />
+          <span className="game-setup-says">{line}</span>
+          <span className="game-setup-change">{zh ? "换" : "Change"}</span>
+        </button>
+      ) : (
+        <p className="wheel-pick-told">{line}</p>
+      )}
+    </div>
+  );
+}
+
+/** How long a card's words are (a Latin letter is about half a Chinese character), in three steps: the longest dares in smaller type, so that they fit a small phone and one held sideways. */
+export const wordy = (text: string) => {
+  const n = Array.from(text).reduce((sum, ch) => sum + (ch > "\u2e7f" ? 1 : 0.5), 0);
+  return n > 46 ? 2 : n > 30 ? 1 : 0;
+};
+
 /** A truth or a dare the wheel dealt: whose it is, what it says, and the countdown if it names a time. */
-export function WheelCard({ kind, who, title, text, color, deal, foot }: { kind: "truth" | "dare"; who: string; title: string; text: T; color: string; deal: string | number; foot?: ReactNode }) {
+export function WheelCard({ kind, who, face, title, text, color, deal, foot }: { kind: "truth" | "dare"; who: string; face: ReactNode; title: string; text: T; color: string; deal: string | number; foot?: ReactNode }) {
   const { tr, lang } = useStore();
   const seconds = durationOf(text);
   return (
@@ -85,9 +121,14 @@ export function WheelCard({ kind, who, title, text, color, deal, foot }: { kind:
     >
       <p className="wheel-card-head">
         <span className="wheel-card-kind">{title}</span>
-        <span className="wheel-card-who">{who}</span>
+        <span className="wheel-card-who">
+          <span>{who}</span>
+          <span aria-hidden="true">{face}</span>
+        </span>
       </p>
-      <p className="wheel-card-text prompt-text">{tr(text)}</p>
+      <p className="wheel-card-text prompt-text" data-long={wordy(tr(text))}>
+        {tr(text)}
+      </p>
       {seconds !== null && <DareTimer seconds={seconds} lang={lang} resetKey={deal} />}
       {kind === "dare" && saysNo(text.zh) && <p className="wheel-card-no">{tr(SAY_NO)}</p>}
       {foot}

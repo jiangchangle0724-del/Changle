@@ -6,6 +6,7 @@ import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
 import type { DanmuLine } from "./dj/danmu";
+import type { FirstSong } from "./dj/midnight";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { StraightFaceView } from "./straightface/types";
@@ -866,7 +867,7 @@ export type DramaView = {
     culprit: T;
     group?: DramaGroupKey;
     art?: string;
-    lines?: { beats: T[]; roles: { trait: T; steps: { say: T; ask: T }[] }[]; culprit: T[] };
+    lines?: { beats: T[]; roles: { trait: T; steps: { say: T; ask: T; to?: number }[] }[]; culprit: T[] };
   } | null;
   /**
    * who plays whom, in order (a famous scene: `brief` is how to play the part, `first` its opening
@@ -1066,6 +1067,9 @@ export type DjView = {
   /** 全场沸腾: when the table last filled the meter, and how many times tonight (shared/dj/boil.ts;
    *  none from a rooms server before Dec 21) */
   boil?: { at: number; n: number };
+  /** 跨年 (shared/dj/midnight.ts, Dec 21): the songs wanted as the new year's first, the last midnight
+   *  counted down to here, and whether the host has it on (left out by a server a moment behind) */
+  first?: { list: FirstSong[]; done: string | null; on: boolean };
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */

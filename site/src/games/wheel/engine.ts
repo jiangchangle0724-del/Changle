@@ -28,6 +28,8 @@ export type Look = {
   bulbs: Float32Array;
   /** the slice that is lit (it landed) and how far it has come up; the others go down by as much */
   lit: { i: number; k: number } | null;
+  /** up close, how far the eye has gone over to the landed slice's words (0 to 1 of the way, face.ts `towardWords`) */
+  drift: number;
   /** the toy that jumps off the slice, 0 (on it) to 1 */
   pop: number;
   /** the light behind the wheel: how strong, and the slice whose colour it has (null: the room's own) */
@@ -71,6 +73,8 @@ export const smearOf = (speed: number) => (Math.abs(speed) < 320 ? 0 : Math.min(
 
 /** the whole wheel with its frame, in disc radii */
 export const OUTER = 1.2;
+/** up close, a disc radius is this much of the screen's height (both painters) */
+export const NEAR_R = 0.545;
 
 /** A wheel that just stands there, all its bulbs on (the little ones in the shop). */
 export const restingLook = (turned: number): Look => ({
@@ -83,6 +87,7 @@ export const restingLook = (turned: number): Look => ({
   swayY: 0,
   bulbs: new Float32Array(BULBS).fill(0.8),
   lit: null,
+  drift: 0,
   pop: 0,
   glow: 0,
   glowOf: null,
@@ -208,6 +213,7 @@ export class Wheel {
   private beside = new Follow(0, 0, 0.16);
   private popped = new Ringing(0, 0, 150, 13);
   private litK = new Follow(0, 0, 0.09);
+  private drift = new Follow(0, 0, 0.2);
   private litI: number | null = null;
   private landedAt = -99;
   private sq = new Ringing(0, 0, 300, 11);
@@ -259,6 +265,7 @@ export class Wheel {
     if (this.litI !== null && this.litI >= ring.mid.length) {
       this.litI = null;
       this.litK.jump(0);
+      this.drift.jump(0);
       this.popped.jump(0);
     }
     if (cut) this.cue.cut?.();
@@ -332,12 +339,12 @@ export class Wheel {
 
   /* ---------- spinning ---------- */
 
-  /** Let it go at this speed (deg/s). Real only if it gets round far enough. `quiet`: nobody did it, so nobody is told to push harder. */
+  /** Let it go at this speed (deg/s). Real only if it gets round far enough. `quiet`: nobody did it, so it never counts, and nobody is told to push harder. */
   fling(speed: number, now: number, quiet = false): Turn {
     // (the same angle, within one turn: what the rooms server starts from too)
     this.turned %= 360;
     const t = turn(this.ring, this.turned, speed);
-    const real = Math.abs(t.to - t.from) >= MIN_TRAVEL;
+    const real = !quiet && Math.abs(t.to - t.from) >= MIN_TRAVEL;
     this.run(t, real, now, true);
     if (!real && !quiet && Math.abs(speed) > 30) this.cue.nudge?.();
     return t;
@@ -369,7 +376,11 @@ export class Wheel {
   light(i: number, now: number, show = true) {
     this.litI = i;
     this.litK.to = 1;
-    if (!show) this.litK.jump(1);
+    this.drift.to = 1;
+    if (!show) {
+      this.litK.jump(1);
+      this.drift.jump(1);
+    }
     this.landedAt = show && !this.still ? now / 1000 : -99;
     this.popped.to = show ? 1 : 0;
     if (this.still) {
@@ -379,6 +390,7 @@ export class Wheel {
     this.stirred = now;
   }
   unlight() {
+    this.drift.to = 0;
     this.litK.to = 0;
     this.popped.to = 0;
   }
@@ -437,6 +449,7 @@ export class Wheel {
       this.beside.moving ||
       this.popped.moving ||
       this.litK.moving ||
+      this.drift.moving ||
       this.flap.moving ||
       this.sq.moving ||
       this.up.moving ||
@@ -552,6 +565,7 @@ export class Wheel {
       swayY: sway * Math.sin(t * 0.31 + 1),
       bulbs: this.bulbs,
       lit,
+      drift: this.drift.step(dt),
       pop: this.popped.step(dt),
       glow: this.glow.step(dt) + flare,
       glowOf: lit ? lit.i : s.k === "run" && s.real ? this.slice : null,

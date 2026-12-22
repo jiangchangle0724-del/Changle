@@ -10,10 +10,11 @@
 /* ---------- drawing the sticks: the phones' cup on the left, who has looked on the right ---------- */
 .tvk-cup {
   position: absolute;
-  left: 90px;
-  top: 190px;
-  width: 700px;
+  left: 150px;
+  top: 150px;
+  width: 620px;
   height: auto;
+  overflow: visible;
   filter: drop-shadow(0 30px 40px color-mix(in oklab, var(--tvx-ink) 60%, transparent));
 }
 .tvk-top {

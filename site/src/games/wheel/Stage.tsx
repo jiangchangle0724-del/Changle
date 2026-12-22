@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
+import { landing } from "../../lib/flight";
 import { wants3d } from "../../party/limbo/scene3d/gl";
 import { OUTER, Wheel, type Painter } from "./engine";
 import { paintFace, type Spot } from "./face";
@@ -48,6 +49,13 @@ const asked = () => (import.meta.env.DEV ? (window as unknown as { __wheelGl?: b
 let failed = false;
 
 const sharp = () => Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+
+/* ---------- how it arrives ---------- */
+
+/** Where the wheel is in the picture of its toy on a plate (public/art/v1/dish/wheel.webp): its hub down the picture, its size across it. */
+const TOY = { y: 0.375, r: 0.29 };
+/** A spring that has all but arrived after half a second and goes 2% too far on the way. */
+const arrived = (s: number) => 1 - Math.exp(-8.2 * s) * (Math.cos(6.6 * s) + 1.24 * Math.sin(6.6 * s));
 
 /* ---------- the stage ---------- */
 
@@ -101,6 +109,14 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
   wheel.still = still;
   wheel.zoom = still ? 0 : zoom;
 
+  // the toy from the home page's table grows into the wheel itself (lib/flight.ts); with none to come from it grows where it stands
+  // (`s`: seconds on the way, counted by frames, so that a slow phone's first moments don't skip it)
+  const coming = useRef<{ from: DOMRect | null; s: number } | null>(still ? null : { from: null, s: 0 });
+  useLayoutEffect(() => {
+    const from = landing();
+    if (from && coming.current) coming.current.from = from;
+  }, []);
+
   /* ---------- the disc's face ---------- */
   const wear = (f: Face) => {
     face.current = f;
@@ -150,7 +166,8 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
   }, [key, side, wheel]);
 
   /* ---------- drawing ---------- */
-  useEffect(() => {
+  // (before the page is shown: the wheel is there in the same moment the loading screen's toy goes)
+  useLayoutEffect(() => {
     const el = box.current;
     const flatCv = flatRef.current;
     const glCv = glRef.current;
@@ -180,10 +197,20 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
       const c = flatCv.getBoundingClientRect();
       const b = el.getBoundingClientRect();
       if (!c.width || !b.width) return;
-      const r = (Math.min(b.width, b.height) / 2) * 0.985;
+      let r = (Math.min(b.width, b.height) / 2) * 0.985;
       // the flapper stands a little proud of the frame: the wheel sits as much lower
-      const x = b.left + b.width / 2 - c.left;
-      const y = b.top + b.height / 2 - c.top + r * 0.012;
+      let x = b.left + b.width / 2 - c.left;
+      let y = b.top + b.height / 2 - c.top + r * 0.012;
+      el.style.setProperty("--wheel-r", `${r}px`);
+      const way = coming.current;
+      if (way) {
+        const k = arrived(way.s);
+        const toy = way.from;
+        const from = toy ? { x: toy.left + toy.width / 2 - c.left, y: toy.top + toy.height * TOY.y - c.top, r: toy.width * TOY.r } : { x, y, r: r * 0.8 };
+        x = from.x + (x - from.x) * k;
+        y = from.y + (y - from.y) * k;
+        r = from.r + (r - from.r) * k;
+      }
       for (const p of painters.current) {
         const d = p === flat ? sharp() : dpr;
         const k = `${c.width}x${c.height}@${d}`;
@@ -193,7 +220,6 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
         }
         p.place(x, y, r);
       }
-      el.style.setProperty("--wheel-r", `${r}px`);
       dirty.current = true;
     };
     place();
@@ -271,6 +297,12 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
     const frame = () => {
       raf = requestAnimationFrame(frame);
       const now = performance.now();
+      const way = coming.current;
+      if (way) {
+        if (last) way.s += Math.min(0.034, (now - last) / 1000);
+        if (way.s > 0.9) coming.current = null;
+        place();
+      }
       const busy = wheel.busy(now) || painters.current.some((p) => p.busy());
       if (live.current.covered && !busy) return;
       // at rest only the lights drift: every other frame is plenty, and one in six once nobody has touched

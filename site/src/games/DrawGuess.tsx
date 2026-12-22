@@ -11,7 +11,7 @@ import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Cloche } from "../components/Cloche";
 import { DrawingPlate, type DrawingPlateHandle } from "../components/DrawingPlate";
-import { Avatar, colorFor } from "../account/Avatar";
+import { NameFace } from "../party/common";
 import { LapEnd, soloAwards, type Piece, type SoloRound } from "../party/draw/LapEnd";
 import type { Ink } from "../party/draw/Replay";
 import { TimerArc } from "../components/TimerArc";
@@ -217,7 +217,7 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   );
 
   return (
-    <GameShell title={UI.gameDraw} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: drawer?.id }} actions={actions}>
+    <GameShell title={UI.gameDraw} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={phase === "draw" ? undefined : { turn: drawer?.id }} actions={actions}>
       <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
       <AnimatePresence mode="wait">
         {phase === "word" && (
@@ -320,7 +320,7 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
             <LapEnd
               zh={zh}
               lap={lapNo}
-              top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <Avatar name={p.name} ac={colorFor(p.id)} size={52} /> }))}
+              top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <NameFace name={p.name} size={52} /> }))}
               awards={soloAwards(
                 log,
                 players.map((p) => p.id),

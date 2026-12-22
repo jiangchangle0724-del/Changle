@@ -1,6 +1,6 @@
 /*
- * 命运转盘 · what stands round the wheel (wheel/parts.tsx): the big button, the wheel's name under
- * it, the card and the names that come up over its foot. While the eye is in close (a spin, and
+ * 命运转盘 · what stands round the wheel (wheel/parts.tsx): the big button, the wheel's name over it,
+ * the card and the names that come up over the wheel's foot. While the eye is in close (a spin, and
  * until its turn is over) the people, the name and the button step aside.
  */
 
@@ -50,53 +50,59 @@
   transition: transform 900ms linear;
 }
 
-/* ---------- the wheel's name: the way to another one ---------- */
+/* ---------- the line over the button: what's on, and the way to another wheel (GameShell.css `.game-setup`) ---------- */
 .wheel-pick {
-  display: flex;
-  justify-content: center;
+  position: relative;
+  flex: none;
   transition: opacity var(--dur-enter) var(--ease-out);
 }
-.wheel-pick-name {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+.wheel-pick-told {
+  display: grid;
+  place-items: center;
   min-height: var(--tap);
-  padding: 0 var(--space-3) 0 var(--space-4);
-  border: 0;
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--moon) 9%, transparent);
-  color: var(--color-text);
-  font: 700 var(--text-sm) / 1 var(--font-body);
-}
-.wheel-pick-name svg {
-  opacity: 0.7;
-}
-.wheel-pick-name:active {
-  background: color-mix(in oklab, var(--moon) 16%, transparent);
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
 
-/* ---------- in close: only the wheel ---------- */
-.game-screen:has(.wheel-stage.is-close) > .game-roster,
-.wheel-pick.is-away {
-  opacity: 0;
+/* ---------- the wheel has all the room between the people and the buttons ---------- */
+.game-screen > .game-body:has(> .wheel-svg.wheel-stage)::before,
+.game-screen > .game-body:has(> .wheel-svg.wheel-stage)::after {
+  content: none;
+}
+.game-screen:has(.wheel-stage) > .game-foot {
+  margin-top: 0;
+  background: none;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+/* the card's two buttons stand on the night, not on the wheel: right across, however wide the screen is */
+.game-screen:has(.wheel-card) > .game-foot::before {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  z-index: -1;
+  /* (no higher than the buttons' own row: the card comes right down to it) */
+  height: calc(var(--safe-bottom) + var(--dock-h) + var(--space-2));
+  background: linear-gradient(to top, var(--color-bg) 70%, transparent);
   pointer-events: none;
 }
+
+/* (放弃，认罚 is long in English: on one line, on the smallest phone too) */
+.game-screen:has(.wheel-card) > .game-foot .btn,
+.wheel-card-ways .btn {
+  padding-inline: var(--space-2);
+}
+
+/* in close: only the wheel */
 .game-roster {
   transition: opacity var(--dur-enter) var(--ease-out);
 }
-.game-screen:has(.wheel-stage.is-close) > .game-actions:has(.wheel-go) {
+.game-screen:has(.wheel-stage.is-close) > .game-roster,
+.game-screen:has(.wheel-stage.is-close) > .game-foot:has(.wheel-go),
+.wheel-pick.is-away {
   opacity: 0;
   pointer-events: none;
-}
-.game-screen:has(.wheel-stage) > .game-actions {
-  background: none;
-  margin-top: 0;
-  transition: opacity var(--dur-enter) var(--ease-out);
-}
-
-/* the card's two buttons stand on the night, not on the wheel */
-.game-screen:has(.wheel-card) > .game-actions {
-  background: linear-gradient(to top, var(--color-bg) 78%, transparent);
 }
 
 /* nobody has to wait for the show */
@@ -164,11 +170,21 @@
   font: 800 var(--text-md) / 1.2 var(--font-display);
 }
 .wheel-card-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-lg);
+}
+.wheel-card-who > :last-child {
+  display: grid;
+  flex: none;
+}
+.wheel-card-who > :first-child {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-lg);
 }
 .wheel-card-text {
   margin: 0;
@@ -177,6 +193,12 @@
   line-height: 1.38;
   text-wrap: balance;
   overflow-wrap: anywhere;
+}
+.wheel-card-text[data-long="1"] {
+  font-size: clamp(1.1875rem, 5.6vw, 1.625rem);
+}
+.wheel-card-text[data-long="2"] {
+  font-size: clamp(1.0625rem, 4.8vw, 1.375rem);
 }
 .wheel-card-no {
   margin: 0;
@@ -196,9 +218,6 @@
   font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
   overflow-wrap: anywhere;
 }
-.wheel-ask .picker {
-  justify-content: center;
-}
 .wheel-fate {
   width: 100%;
 }
@@ -207,7 +226,7 @@
   .wheel-go.is-winding::before,
   .wheel-pick,
   .game-roster,
-  .game-screen:has(.wheel-stage) > .game-actions {
+  .game-screen:has(.wheel-stage) > .game-foot {
     transition: none;
   }
 }
@@ -215,15 +234,33 @@
 /* a phone held sideways: the wheel on the left, the card or the names on the right (landscape.css
    puts every game's big picture there); the wheel moves over when they come */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  :is(.game-body, .net-body):has(> .wheel-stage) {
+  /* (named with their screen: whichever file comes first, these win over the upright ones in stage.css) */
+  .game-screen > .game-body:has(> .wheel-stage),
+  .net-screen > .net-body:has(> .wheel-stage) {
     position: static;
     justify-content: center;
+    /* (a card taller than the smallest phone held sideways scrolls from its top) */
+    justify-content: safe center;
+  }
+  /* (the frame lets the buttons run 16px up over the game here) */
+  .game-screen:has(.wheel-stage) > .game-foot {
+    margin-bottom: 0;
+  }
+  .game-screen:has(.wheel-card) > .game-foot::before {
+    content: none;
+  }
+  .game-screen:has(.wheel-card) > .game-foot .btn-ghost {
+    background: var(--color-bg);
+  }
+  /* the line stands on its button, as in every game */
+  .game-screen > .game-body:has(> .wheel-stage):not(:has(> .wheel-over)) {
+    justify-content: flex-end;
   }
   .wheel-over {
     position: relative;
     flex: none;
   }
-  .wheel-stage {
+  .wheel-svg.wheel-stage {
     min-height: 0;
   }
   .wheel-toast {
@@ -278,6 +315,7 @@
 
 /* sideways, whatever has stepped aside makes room for the card as well */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .game-screen:has(.wheel-over) > .game-roster,
   .wheel-pick.is-away,
   .wheel-foot.is-away,
   .net-body:has(> .wheel-stage.is-close) > .turn-line,
@@ -297,8 +335,30 @@
     margin-inline: 4px;
     box-shadow: 0 0 0 4px var(--slice, var(--gel));
   }
-  .wheel-card-text {
+  .wheel-card-text[data-long] {
     font-size: var(--text-xl);
+    line-height: 1.3;
+  }
+  .wheel-card-text[data-long="1"] {
+    font-size: var(--text-lg);
+  }
+  .wheel-card-text[data-long="2"] {
+    font-size: var(--text-md);
+  }
+  /* the countdown in one row, so that the longest dare still fits beside the wheel */
+  .wheel-card .dare-timer {
+    padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  }
+  .wheel-card .timer-arc {
+    margin: -15px;
+    scale: 0.66;
+  }
+  .wheel-card .dare-timer-side {
+    display: flex;
+    align-items: center;
+  }
+  .wheel-card .dare-timer:not(.is-done) .dare-timer-status {
+    display: none;
   }
   .wheel-ask {
     gap: var(--space-3);

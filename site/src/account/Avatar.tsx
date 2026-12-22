@@ -1,15 +1,9 @@
 import { useState } from "react";
 import { API } from "../config";
-import { SEAT_COLORS, seedColor } from "../shared/looks";
+import { AV_COLORS, initialOf } from "../lib/people";
+import { seedColor } from "../shared/looks";
 
-/** The gel palette avatars are drawn from when someone has no photo. */
-export const AV_COLORS = SEAT_COLORS;
-
-export function initialOf(name: string) {
-  const s = name.trim();
-  if (!s) return "?";
-  return /[㐀-鿿]/.test(s[0]) ? s[0] : s[0].toUpperCase();
-}
+export { AV_COLORS, initialOf };
 
 /** A steady colour for a name or an id. */
 export const colorFor = seedColor;

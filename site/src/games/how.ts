@@ -92,8 +92,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   dj: {
     how: t(
-      "公用手机投屏到电视当音箱（或者电视、电脑打开 changle.ca/dj）。扫码进来，每台手机都能点歌、传自己的歌，电视上一首接一首放整首，谁都能暂停、切歌。手机上还有分好类的音效和弹幕，电视上有个女生一直跳舞带气氛。",
-      "A shared phone mirrored to the TV is the speaker (or open changle.ca/dj on a TV or computer). Scan in and every phone can ask for songs or send its own, and the TV plays them whole, one after another. Anyone can pause or skip. Phones also get a sound board and comments across the TV, and a dancer on the TV keeps the room going.",
+      "电视或电脑打开 changle.ca/dj（没有的话，一台公用手机投屏也行），大家扫码进来。手机上点一首，电视就放整首的 MV，一首接一首；谁都能暂停、切歌。把表情往上一甩，它飞到电视上；大家一起甩满，全场沸腾。散场时，今晚的歌压成一张唱片海报，每人存一张。",
+      "Open changle.ca/dj on a TV or computer (or mirror a shared phone) and scan in. Tap a song on your phone and the TV plays the whole video, one after another; anyone can pause or skip. Flick a face up and it flies onto the TV; fill the room's heat together and the whole stage goes off. At the end, tonight's songs become one record to keep.",
     ),
   },
   hide: {

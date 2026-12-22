@@ -11,7 +11,8 @@
  *  4. A wheel sent as a link comes back as it was, and a link somebody made up can't do harm.
  */
 import { DEFAULT_SLICES, NO_LUCK, widthOf, WIDTHS, withLuck, type Slice } from "../src/data/wheel";
-import { Wheel } from "../src/games/wheel/engine";
+import { NEAR_R, Wheel } from "../src/games/wheel/engine";
+import { along, towardWords, wordsAt, type Spot } from "../src/games/wheel/face";
 import { OWN_TOYS, toyOf } from "../src/games/wheel/looks";
 import { isSame, LABEL_MAX, NAME_MAX, ownSlice, packWheel, presetOf, PRESETS, readWheel, refresh, SEASONS, seasonWheels, SLICES_MAX, wheelLink } from "../src/games/wheel/presets";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
@@ -85,6 +86,28 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(DEFAULT_SLICES.every((_, i) => turn(ring, 0, speedTo(ring, 0, i, rand)).index === i), "speedTo finds a fling for every slice");
 }
 
+/* ---------- the landed slice's words are on the screen (src/games/wheel/face.ts) ---------- */
+{
+  let worst = 0;
+  let still = 0;
+  for (let n = 2; n <= 14; n++) {
+    const ring = ringOf(Array(n).fill(1));
+    // as wide as words get on a slice, and a phone's screen: 390 by 844
+    const wide = 360 / n;
+    const spot: Spot = { y: 0.5, d: 0.3, w: Math.min(0.24, 0.8 * Math.tan((Math.min(wide / along(wide).length, 90) / 2) * (Math.PI / 180)) - 0.03), off: along(wide) };
+    const room = 195 / (844 * NEAR_R);
+    for (let turned = 0; turned < 360; turned += 0.7) {
+      const i = under(ring, turned);
+      const go = towardWords(ring.mid[i], spot, turned, room);
+      const a = (near(wordsAt(ring.mid[i], spot, turned) + turned) * Math.PI) / 180;
+      worst = Math.max(worst, Math.abs(0.805 * Math.sin(a) - go) + spot.w * Math.cos(a) - room);
+      if (n >= 9) still = Math.max(still, Math.abs(go));
+    }
+  }
+  ok(worst < 0.03, `however few the slices and wherever it stops, the landed one's words are on a phone's screen (${worst.toFixed(3)})`);
+  ok(still < 0.12, `and with nine or more the eye hardly moves (${still.toFixed(3)})`);
+}
+
 /* ---------- the wheel's own clock (src/games/wheel/engine.ts) ---------- */
 {
   const ring = ringOf(DEFAULT_SLICES.map(() => 1));
@@ -151,6 +174,31 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   b.w.fling(150, now);
   ok(b.log.nudges === 1, "a real nudge does");
   run(b.w, 3);
+
+  // its own little turns (it comes over turning as the game opens) never play somebody's turn, however few pegs hold it
+  let played = 0;
+  for (const n of [2, 3, 10])
+    for (const v of [150, 330, 900]) {
+      const q = make();
+      q.w.setRing(ringOf(Array(n).fill(1)), 0);
+      q.w.fling(v, now, true);
+      const spun = q.w.spinning;
+      run(q.w, 9);
+      if (spun || q.log.spins || q.log.land.length || q.log.nudges) played++;
+    }
+  ok(!played, "the wheel's own little turns decide nothing, on two slices as on ten");
+
+  // another wheel goes on in the middle of a spin
+  const e = make();
+  let cut = 0;
+  e.w.cue.cut = () => cut++;
+  e.w.setRing(ringOf([1, 1, 1, 1]), 0);
+  const calm = cut;
+  e.w.fling(1300, now);
+  run(e.w, 0.5);
+  e.w.setRing(ringOf([1, 1, 1]), 0);
+  run(e.w, 7);
+  ok(calm === 0 && cut === 1 && e.log.land.length === 0, "a wheel changed mid-spin says so, once, and lands nowhere");
 
   // another phone's spin, from the table, half a second late: it lands where theirs does, at the same moment
   const c = make();

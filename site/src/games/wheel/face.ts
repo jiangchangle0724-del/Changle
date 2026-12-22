@@ -1,4 +1,4 @@
-import type { Ring } from "../../shared/wheelSpin";
+import { near, type Ring } from "../../shared/wheelSpin";
 
 /**
  * 命运转盘 · the disc's face, painted once on a canvas whenever the slices change: the 3D wheel wears
@@ -8,8 +8,9 @@ import type { Ring } from "../../shared/wheelSpin";
 
 export type FaceSlice = { label: string; color: string; toy: CanvasImageSource | null };
 
-/** Where a slice's toy sits: how far out from the middle, and how big (radii). */
-export type Spot = { y: number; d: number };
+/** Where a slice's toy sits: how far out from the middle, and how big (radii). Its words: half as wide as they are (radii), and how far along the slice from its middle they stand (degrees; a wide slice says them more than once). */
+export type Spot = { y: number; d: number; w: number; off: readonly number[] };
+export const NO_SPOT: Spot = { y: 0.5, d: 0.4, w: 0, off: [0] };
 
 const DEG = Math.PI / 180;
 const NIGHT = "#0e0c22";
@@ -18,6 +19,32 @@ const WORDS = 0.805;
 const LINE = 1.08;
 /** nothing is written past this */
 const RIM = 0.945;
+/** a slice wider than this (only two or three of them) says its words again, evenly along it: wherever it stops, some are by the flapper */
+const WIDEST = 75;
+/** Where along a slice this wide its words stand, from its middle (degrees). */
+export function along(wide: number): number[] {
+  const times = Math.max(1, Math.ceil(wide / WIDEST));
+  return Array.from({ length: times }, (_, k) => ((k + 0.5) / times - 0.5) * wide);
+}
+
+/** The angle on the disc of a slice's words, the ones closest to the flapper as it stands now. */
+export function wordsAt(mid: number, spot: Spot, turned: number): number {
+  let best = spot.off[0];
+  for (const o of spot.off) if (Math.abs(near(mid + o + turned)) < Math.abs(near(mid + best + turned))) best = o;
+  return mid + best;
+}
+
+/**
+ * Up close, how far sideways the eye goes so that the landed slice's words are all on the screen
+ * (radii, right is more). `room`: from the flapper to the screen's edge, in radii. Mostly nowhere:
+ * only a few wide slices stop with their words that far off, on a phone.
+ */
+export function towardWords(mid: number, spot: Spot, turned: number, room: number): number {
+  const a = near(wordsAt(mid, spot, turned) + turned) * DEG;
+  const x = WORDS * Math.sin(a);
+  const over = Math.abs(x) + spot.w * Math.cos(a) + 0.03 - room;
+  return over > 0 ? Math.sign(x) * Math.min(over, 0.32) : 0;
+}
 
 /** A full-width character: Chinese, Japanese, Korean, full-width punctuation. */
 const WIDE = /[ᄀ-ᅟ⺀-〿ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/;
@@ -79,8 +106,9 @@ export function fit(text: string, wide: number, measure: (s: string) => number):
       // and a long word on a wide slice stays clear of the rim at both its ends
       while (size > 0.02 && Math.hypot((w * size) / 2, at + size * 0.38) > RIM) size *= 0.96;
     });
-    // one more line only when it buys clearly bigger words
-    if (size > best.size * (lines.length > best.lines.length ? (lines.length > 2 ? 1.3 : 1.12) : 1)) best = { size, lines };
+    // one more line only when it buys clearly bigger words, and a word (somebody's name) is cut in two only when it's tiny whole
+    const cut = lines.length === 2 && !text.includes(lines[0]);
+    if (size > best.size * (cut ? 1.5 : lines.length > best.lines.length ? (lines.length > 2 ? 1.3 : 1.12) : 1)) best = { size, lines };
   }
   return best;
 }
@@ -138,29 +166,37 @@ export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonl
       g.stroke();
       g.restore();
     }
-    g.save();
-    g.rotate(ring.mid[i] * DEG);
-    const { size: em, lines } = fit(s.label, wide, measure);
-    g.fillStyle = NIGHT;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = `800 ${em * R}px ${font}`;
-    lines.forEach((l, k) => g.fillText(l, 0, -(WORDS - k * em * LINE) * R));
-    spots.push({ y: 0.5, d: 0 });
+    const off = along(wide);
+    const own = wide / off.length;
+    g.font = `800 100px ${font}`;
+    const { size: em, lines } = fit(s.label, own, measure);
+    const spot = { y: 0.5, d: 0, w: (Math.max(...lines.map(measure)) * em) / 2, off };
     if (s.toy) {
       const foot = WORDS - (lines.length - 1) * em * LINE - em * 0.62;
-      const half = Math.min(wide, 120) / 2;
+      const half = Math.min(own, 120) / 2;
       // as big as it goes between the words and the hub, inside the slice's two edges
       let d = Math.min(0.52, (foot - 0.2) * 1.12);
       for (let k = 0; k < 8; k++) d = Math.min(d, 2 * (foot - d * 0.62) * Math.tan(half * DEG) * 1.4);
-      const y = foot - d / 2 - 0.004;
-      spots[i] = { y, d };
-      g.shadowColor = "rgba(10,6,30,.42)";
-      g.shadowBlur = R * 0.028;
-      g.shadowOffsetY = R * 0.012;
-      g.drawImage(s.toy, -(d / 2) * R, -(y + d / 2) * R, d * R, d * R);
+      spot.y = foot - d / 2 - 0.004;
+      spot.d = d;
     }
-    g.restore();
+    spots.push(spot);
+    for (const o of off) {
+      g.save();
+      g.rotate((ring.mid[i] + o) * DEG);
+      g.fillStyle = NIGHT;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `800 ${em * R}px ${font}`;
+      lines.forEach((l, k) => g.fillText(l, 0, -(WORDS - k * em * LINE) * R));
+      if (s.toy) {
+        g.shadowColor = "rgba(10,6,30,.42)";
+        g.shadowBlur = R * 0.028;
+        g.shadowOffsetY = R * 0.012;
+        g.drawImage(s.toy, -(spot.d / 2) * R, -(spot.y + spot.d / 2) * R, spot.d * R, spot.d * R);
+      }
+      g.restore();
+    }
   });
   g.restore();
   return spots;

@@ -58,29 +58,10 @@
   height: 34px;
   margin-left: -8px;
   border-radius: var(--r-pill);
-  background: var(--gel-pink);
   color: var(--color-on-accent);
   font-size: var(--text-sm);
   font-weight: 800;
   outline: 2px solid var(--color-surface);
-}
-.roster-face:nth-child(8n + 2) {
-  background: var(--gel-amber);
-}
-.roster-face:nth-child(8n + 3) {
-  background: var(--gel-mint);
-}
-.roster-face:nth-child(8n + 4) {
-  background: var(--gel-cyan);
-}
-.roster-face:nth-child(8n + 5) {
-  background: var(--gel-violet);
-}
-.roster-face:nth-child(8n + 6) {
-  background: var(--gel-lemon);
-}
-.roster-face:nth-child(8n + 7) {
-  background: var(--gel-coral);
 }
 .roster > .roster-more {
   background: var(--color-raised);

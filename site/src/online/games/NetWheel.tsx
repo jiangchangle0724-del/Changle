@@ -1,10 +1,9 @@
-import { ChevronDown, Shuffle } from "lucide-react";
+import { Shuffle } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { sliceLabel, type Slice } from "../../data/wheel";
 import { colorsFor } from "../../games/wheel/looks";
-import { GoButton, WheelAsk, WheelCard, WheelToast } from "../../games/wheel/parts";
-import { wheelName } from "../../games/wheel/presets";
+import { GoButton, WheelAsk, WheelCard, WheelName, WheelToast } from "../../games/wheel/parts";
 import { WheelShop } from "../../games/wheel/Shop";
 import { wheelSfx } from "../../games/wheel/sound";
 import { useSideways, WheelStage } from "../../games/wheel/Stage";
@@ -13,6 +12,7 @@ import { UI } from "../../i18n";
 import type { WheelSliceView, WheelView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
+import { SeatFace } from "../People";
 import { usePlayers } from "../players";
 import { useRoom } from "../RoomContext";
 import { useNetWheel } from "../useNetWheel";
@@ -47,7 +47,6 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const shown = !w.moving && v.phase !== "spin" && v.phase !== "spinning" && v.phase !== "fate";
   const chosen = w.names && w.landed !== null ? w.names.list[w.landed] : null;
   const doer = v.doer ?? v.turn;
-  const cards = v.slices.some((x) => x.kind === "truth" || x.kind === "dare");
   const others = players.filter((p) => p.id !== v.turn);
 
   const over = shown && (v.phase === "prompt" || v.phase === "pick");
@@ -58,8 +57,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const rules = (
     <p>
       {zh
-        ? "轮到谁谁转：用手指甩转盘，或者点按钮（按住能蓄力）。转盘在每部手机上一起转，指针停在哪一格就照那一格做，然后自动轮到下一个。主人点转盘下面的名字，可以换一套转盘、自己写每一格，也可以让转盘再转一次，点名谁来做。"
-        : "Whoever's turn it is spins: fling the wheel, or tap the button (hold it to wind up). It turns on every phone at once. Do what the slice under the pointer says; then it's the next person's turn. The host can tap the wheel's name under it to swap wheels, write the slices, or have a second spin pick who does it."}
+        ? "轮到谁谁转：用手指甩转盘，或者点按钮（按住能蓄力）。转盘在每部手机上一起转，指针停在哪一格就照那一格做，然后自动轮到下一个。主人点转盘下面那一行，可以换一套转盘、自己写每一格，也可以让转盘再转一次，点名谁来做。"
+        : "Whoever's turn it is spins: fling the wheel, or tap the button (hold it to wind up). It turns on every phone at once. Do what the slice under the pointer says; then it's the next person's turn. The host can tap the line under the wheel to swap wheels, write the slices, or have a second spin pick who does it."}
     </p>
   );
 
@@ -88,13 +87,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         <AnimatePresence>{w.nudged && mySpin && !w.moving && <WheelToast key="nudge">{zh ? "再用力一点" : "Harder than that"}</WheelToast>}</AnimatePresence>
       </WheelStage>
 
-      <div className={`wheel-pick ${w.close ? "is-away" : ""}`}>
-        <button type="button" className="wheel-pick-name" disabled={!isHost || w.close} onClick={() => setEditing(true)}>
-          <span>{tr(wheelName(v.slices as Slice[]))}</span>
-          {v.heat === 2 && cards && <span className="wheel-heat-mark">{ui("spicy")}</span>}
-          {isHost && <ChevronDown size={18} aria-hidden="true" />}
-        </button>
-      </div>
+      <WheelName slices={v.slices as Slice[]} heat={v.heat} fate={v.who === "fate"} away={w.close} disabled={w.close} onOpen={isHost ? () => setEditing(true) : undefined} />
 
       <div className={`wheel-foot ${w.moving || (w.close && !shown) || over ? "is-away" : ""}`}>
         {v.phase === "result" ? (
@@ -118,6 +111,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             key="card"
             kind={v.promptKind ?? "truth"}
             who={nameOf(doer)}
+            face={<SeatFace seat={room?.seats.find((s) => s.id === doer)} size={34} />}
             title={result ? label(result) : ""}
             text={v.prompt}
             color={tint}

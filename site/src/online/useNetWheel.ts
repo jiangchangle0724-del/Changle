@@ -1,5 +1,6 @@
 import { useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AV_COLORS, seatColor } from "../account/Avatar";
 import { widthOf } from "../data/wheel";
 import { Wheel } from "../games/wheel/engine";
 import { facesOf, slicesOf, soundOf } from "../games/wheel/looks";
@@ -34,7 +35,7 @@ function whenUp(wheel: Wheel, ring: Ring, then: () => void) {
  * the table; it doesn't wait to hear it back.
  */
 export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView; label: (s: WheelSliceView) => string; /** the table plays for a penalty of its own */ dry: boolean; /** this phone's hand may spin it now */ hand: boolean; sound: boolean; vol: number }) {
-  const { now, nameOf, g } = useRoom();
+  const { now, nameOf, g, room } = useRoom();
   const still = useReducedMotion() ?? false;
   const sizes = useMemo(() => v.slices.map(widthOf), [v.slices]);
   const [wheel] = useState(() => new Wheel(ringOf(sizes)));
@@ -48,7 +49,11 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
   if (v.fate && v.fate.at !== names?.at) setNames(v.fate);
   else if (!v.fate && names && (v.phase === "spin" || v.phase === "spinning")) setNames(null);
   const what = slicesOf(v.slices, label, dry);
-  const faces = names ? facesOf(names.list.map((id) => ({ name: nameOf(id) }))) : what;
+  const colorOf = (id: string) => {
+    const seat = room?.seats.find((s) => s.id === id);
+    return seat && AV_COLORS[seatColor(seat)];
+  };
+  const faces = names ? facesOf(names.list.map((id) => ({ name: nameOf(id), color: colorOf(id) }))) : what;
   const side = names ? `who${names.at}` : JSON.stringify(v.slices);
   const last = useRef(0);
   if (v.result !== null) last.current = v.result;
