@@ -85,6 +85,10 @@ test("hours: the part of a slot they give, kept as its time", () => {
   assert.deepEqual(marked(after8.answers, 2), slots(days, ["eve"]));
   assert.deepEqual(after8.times["2026-12-04:eve"], [1200, 1439]);
   assert.deepEqual(lines("8点以后可以"), ["yes 每天 20:00 以后"]);
+  // each language says it by its own clock
+  assert.match(lines("Friday after 7pm works", "en")[0], /^yes Fri.*, after 7 pm$/);
+  assert.match(lines("Friday 7pm to 10pm works", "en")[0], /, 7–10 pm$/);
+  assert.match(lines("周五晚上7点到10点可以")[0], /19:00–22:00$/);
   assert.deepEqual(fill("周五晚上7点到10点可以").times, { "2026-12-04:eve": [1140, 1320], "2026-12-11:eve": [1140, 1320] });
   // 3 in the afternoon on: some of 下午 and all of 晚上
   const three = fill("周六下午3点以后");

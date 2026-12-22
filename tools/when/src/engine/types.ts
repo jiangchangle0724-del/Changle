@@ -14,7 +14,7 @@ export type Part = "dawn" | "morning" | "noon" | "afternoon" | "am" | "pm" | "ev
 export type Grain = "periods" | "day" | "half";
 /** One thing people answer: a day and a part, "2026-11-21:eve". */
 export type SlotKey = string;
-/** 2: free (有空). 1: could move things (可以调). A slot not in someone's answers: not free. */
+/** 2: free (有空). 1: will try to come (尽量来; until 2026-12-21 it was called 可以调, could move things). A slot not in someone's answers: not free. */
 export type Answer = 1 | 2;
 export type Answers = Record<SlotKey, Answer>;
 /**

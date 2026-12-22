@@ -11,11 +11,18 @@ import { useLang } from "./common";
 /** The forecast is issued a few times a day and its hours move on every hour: a page open longer than this asks again when it comes back to the front. */
 const FRESH_MS = 30 * 60_000;
 
-/** Vancouver's forecast, or none (the days asked about are all more than a week off, or it couldn't be had). */
-export function useForecast(days: readonly Day[] | undefined): Forecast {
+/** The forecast reaches this day, when there is one. */
+export const inReach = (today: Day, day: Day): boolean => daysBetween(today, day) >= 0 && daysBetween(today, day) <= 6;
+
+/**
+ * Vancouver's forecast, or none (the days asked about are all more than a week off, or it couldn't be
+ * had). `asking` until the first answer, whichever it is: the line it will take is kept free.
+ */
+export function useForecast(days: readonly Day[] | undefined): { forecast: Forecast; asking: boolean } {
   const [forecast, setForecast] = useState<Forecast>(NO_FORECAST);
+  const [answered, setAnswered] = useState(false);
   const today = vancouverDay(Date.now());
-  const soon = !!days?.some((day) => daysBetween(today, day) >= 0 && daysBetween(today, day) <= 6);
+  const soon = !!days?.some((day) => inReach(today, day));
   useEffect(() => {
     if (!soon) return;
     let asked = 0;
@@ -24,14 +31,15 @@ export function useForecast(days: readonly Day[] | undefined): Forecast {
       fetch(`${BASE}/api/weather`)
         .then((res) => (res.ok ? (res.json() as Promise<Forecast>) : null))
         .then((got) => got && Array.isArray(got.periods) && Array.isArray(got.hours) && setForecast(got))
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .then(() => setAnswered(true));
     };
     ask();
     const front = () => document.visibilityState === "visible" && Date.now() - asked > FRESH_MS && ask();
     document.addEventListener("visibilitychange", front);
     return () => document.removeEventListener("visibilitychange", front);
   }, [soon]);
-  return forecast;
+  return { forecast, asking: soon && !answered };
 }
 
 /** A line icon for each sky, by day and by night (Lucide, as the rest of changle.ca). */
@@ -54,10 +62,15 @@ function SkyIcon({ sky, night }: { sky: Sky; night: boolean }) {
   return <Icon size={16} strokeWidth={2} aria-hidden="true" focusable="false" />;
 }
 
-/** "40% 可能下雨 · 最低 3°"; "有雨 · 最低 4°，适合室内" when rain or snow is likely; nothing where the forecast doesn't reach. */
-export function WeatherLine({ weather, as: Tag = "small" }: { weather: Weather | null; as?: "small" | "p" }) {
+/** "40% 可能下雨 · 最低 3°"; "有雨 · 最低 4°，适合室内" when rain or snow is likely; nothing where the forecast doesn't reach. `soon`: it is on its way, and its line is kept free so nothing moves when it comes. */
+export function WeatherLine({ weather, soon = false, as: Tag = "small" }: { weather: Weather | null; soon?: boolean; as?: "small" | "p" }) {
   const lang = useLang();
-  if (!weather) return null;
+  if (!weather)
+    return soon ? (
+      <Tag class="wx-soon" aria-hidden="true">
+        {"\u00a0"}
+      </Tag>
+    ) : null;
   return (
     <Tag class="wx" data-wet={weather.wet ? "" : undefined}>
       <SkyIcon sky={weather.sky} night={weather.night} />
