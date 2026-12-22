@@ -202,14 +202,20 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
       </Card>;
     }
     case "compare": {
-      const by = f.value - f.baseline!, pair = result.chips.filter((c) => !c.not && c.kind === (["time", "category", "merchant", "account"] as const).find((k) => result.chips.filter((x) => !x.not && x.kind === k && !x.when?.days).length === 2));
+      const pair = result.chips.filter((c) => !c.not && c.kind === (["time", "category", "merchant", "account"] as const).find((k) => result.chips.filter((x) => !x.not && x.kind === k && !x.when?.days).length === 2));
       const side = (c: (typeof pair)[number]) => piecesOf([c], categoryText, today), others = piecesOf(result.chips.filter((c) => !pair.includes(c) && c.kind !== "time"), categoryText, today);
       const inWords = (x: Pieces): string => x.time || (getLang() === "zh" ? x.name || x.where.replace(/^在\s*/, "").trim() : x.what || x.where);
       const now = pair.length === 2 ? inWords(side(pair[0]!)) : whenSaid(f.now!, today, true), then = f.usual ? t("askUsual") : pair.length === 2 ? inWords(side(pair[1]!)) : whenSaid(f.then!, today, true);
+      // (the earlier of two times is set against the later one over the same days of it, as the home does: 「比上个月这时」)
+      const cut = f.same === undefined || f.same === (f.sameOf === "now" ? f.value : f.baseline) ? null : f.sameOf!;
+      const ours = cut === "now" ? f.same! : f.value, theirs = cut === "then" ? f.same! : f.baseline!, by = ours - theirs;
+      const upTo = (side: string): string => t(f.partial ? "askOverSame" : "askAtPoint", { b: side.trim() });
+      const both = (side: string, whole: number, tone: "now" | "then") => cut !== tone ? [{ name: tidied(side), value: whole, tone }]
+        : [{ name: tidied(t("askWhole", { b: side.trim() })), value: whole, tone: "then" as const }, { name: tidied(t(f.partial ? "askSameDays" : "askSameDay", { b: side.trim() })), value: f.same!, tone }];
       const rows = f.usual ? [{ name: t(f.bars[1]!.label === monthOf(today) ? "askUsualBar" : "askUsualWhole"), value: f.baseline!, tone: "then" as const }, { name: tidied(now), value: f.value, tone: "now" as const }]
-        : [{ name: f.same === undefined || f.same === f.baseline ? tidied(then) : tidied(t("askWhole", { b: then.trim() })), value: f.baseline!, tone: "then" as const },
-          ...(f.same === undefined || f.same === f.baseline ? [] : [{ name: tidied(t("askSameDay", { b: then.trim() })), value: f.same, tone: "then" as const }]), { name: tidied(now), value: f.value, tone: "now" as const }];
-      return <Card said={tidied(t(by === 0 ? "askEqual" : by > 0 ? "askMore" : "askLess", { what: others.what, where: others.where, a: now, b: then }))} figure={money(by === 0 ? f.value : Math.abs(by))} value={Math.abs(by)} tone={by > 0 ? "up" : by < 0 ? "down" : undefined} go={see}>
+        : [...both(then, f.baseline!, "then"), ...both(now, f.value, "now")];
+      return <Card said={tidied(t(by === 0 ? "askEqual" : by > 0 ? "askMore" : "askLess", { what: others.what, where: others.where, a: cut === "now" ? upTo(now) : now, b: cut === "then" ? upTo(then) : then }))} figure={money(by === 0 ? ours : Math.abs(by))} value={Math.abs(by)} tone={by > 0 ? "up" : by < 0 ? "down" : undefined}
+        story={f.partial && t("askSoFarIn")} go={see}>
         <Sides rows={rows} currency={currency} />
       </Card>;
     }

@@ -6,7 +6,6 @@
 import { CARD_PAYMENT, classify } from "../core/classify";
 import { addDays, addMonths, daysBetween, isDay, monthOf, type Day } from "../core/dates";
 import { add, isMinor, total } from "../core/money";
-import { findRecurring } from "../core/recurring";
 import { fold } from "../core/text";
 import { tidyName } from "../core/tidyname";
 import type { Store } from "../vault/sync";
@@ -14,6 +13,8 @@ import { historyOf, netWorth } from "./balances";
 import { accounts, bookOf, imports, storedTxns, txns } from "./ledger";
 import { billDays, knownOf, leftData, seriesOf, throughOf, type Data, type Due, type Line } from "./left";
 import { onceFor } from "./once";
+import { reachOf } from "./reach";
+import { comingRound } from "./series";
 
 /** What leaves the account without being spent: a card paid off (`name`: the card's), or money put in another account (`to`, when it is kept here). */
 export type Move = Omit<Due, "kind"> & {
@@ -21,8 +22,10 @@ export type Move = Omit<Due, "kind"> & {
   /** The amount is what the card's last statement says is owed, not the usual one. */
   stated?: true;
 };
+/** `missing`: its day has gone by and so have the records of its account, without it. (Of one whose statement is not in yet, nothing is said.) */
+export type Item = (Due | Move) & { missing?: true };
 /** One day in the calendar: what lands on it, and the account's balance at its end where it is known or projected. */
-export type PlanDay = { day: Day; items: (Due | Move)[]; balance?: number };
+export type PlanDay = { day: Day; items: Item[]; balance?: number };
 export type Plan = {
   currency: string;
   month: string;
@@ -32,7 +35,7 @@ export type Plan = {
   /** What that account has as its last line leaves it, and that line's day. */
   now?: { amount: number; on: Day };
   /** What is still to land on it before the month's first day: a bill that is late, or the rest of this month when it is the next one. */
-  before: (Due | Move)[];
+  before: Item[];
   /** The days its projected balance is below zero. */
   low: Day[];
 };
@@ -48,16 +51,22 @@ function movesOf(store: Store, main: string, through: Day, data: Data): (from: D
     const book = bookOf(store), named = new Map(accounts(store).map((a) => [a.id, a.name])), lines = txns(store);
     const home = new Map(lines.map((l) => [l.id, l.account]));
     const said = new Map<string, Pick<Move, "kind" | "name" | "to">>(), charges: Line[] = [];
-    for (const l of lines) {
-      if (l.account !== main || l.amount >= 0 || l.posted > through) continue;
+    const out = lines.flatMap((l) => {
+      if (l.account !== main || l.amount >= 0 || l.posted > through) return [];
       const { category } = classify(l, book);
-      if (category === null || data.kindOf(category) !== "transfer") continue;
-      const other = l.pair === undefined ? undefined : home.get(l.pair), kind = category === CARD_PAYMENT ? "card" : "move";
-      const name = (other === undefined ? undefined : named.get(other)) ?? tidyName(l.description), key = `${kind} ${other ?? fold(name)}`;
+      if (category === null || data.kindOf(category) !== "transfer") return [];
+      return [{ l, kind: category === CARD_PAYMENT ? "card" as const : "move" as const, words: tidyName(l.description), other: l.pair === undefined ? undefined : home.get(l.pair) }];
+    });
+    // (one whose other side is not in yet goes where the bank's same words have always gone before)
+    const goes = new Map<string, Set<string>>();
+    for (const { words, other } of out) if (other !== undefined) goes.set(fold(words), (goes.get(fold(words)) ?? new Set()).add(other));
+    for (const { l, kind, words, ...x } of out) {
+      const usual = goes.get(fold(words)), other = x.other ?? (usual?.size === 1 ? [...usual][0] : undefined);
+      const name = (other === undefined ? undefined : named.get(other)) ?? words, key = `${kind} ${other ?? fold(name)}`;
       if (!said.has(key)) said.set(key, { kind, name, ...(other === undefined ? {} : { to: other }) });
       charges.push({ id: l.id, posted: l.posted, amount: l.amount, currency: "", merchant: key, account: main });
     }
-    const found = findRecurring(charges, through), stated = new Map<string, { day: Day; amount: number }>();
+    const found = comingRound(charges, through), stated = new Map<string, { day: Day; amount: number }>();
     for (const r of found) {
       const { kind, to } = said.get(r.merchant)!, next = kind === "card" && to !== undefined ? owedOn(store, to, charges.filter((c) => r.ids.includes(c.id))) : null;
       const day = next && billDays(r, charges, next.on, addDays(through, 62), through).find((d) => !d.landed && d.day > next.on)?.day;
@@ -94,7 +103,7 @@ const signed = (d: Due | Move): number => (d.kind === "pay" ? d.amount : -d.amou
 export function monthPlan(store: Store, today: Day, month: string, data: Data = leftData(store, today)): Plan[] {
   const first = `${month}-01`, end = addDays(addMonths(first, 1), -1);
   const held = new Map(accounts(store).filter((a) => !a.closed && !a.excluded).map((a) => [a.id, a]));
-  const holdings = netWorth(store, today).holdings, reach = knownOf(store, today);
+  const holdings = netWorth(store, today).holdings, reach = knownOf(store, today), reached = reachOf(store, today);
   const out: Plan[] = [];
   for (const currency of [...throughOf(store, today).keys()].sort()) {
     const series = seriesOf(data, currency, held, reach), { pays } = series;
@@ -102,7 +111,8 @@ export function monthPlan(store: Store, today: Day, month: string, data: Data = 
     for (const p of pays) if (held.get(p.account)?.kind !== "credit") paid.set(p.account, (paid.get(p.account) ?? 0) + p.typical);
     const main = [...paid].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
     const moves = main ? movesOf(store, main, reach(main), data) : () => [];
-    const items = (from: Day, to: Day): (Due | Move)[] => [...series.payDays(from, to), ...series.billDays(from, to), ...moves(from, to)];
+    const items = (from: Day, to: Day): Item[] => [...series.payDays(from, to), ...series.billDays(from, to), ...moves(from, to)]
+      .map((d) => (d.landed || d.day >= today || d.day > (reached.get(d.account)?.seen ?? today) ? d : { ...d, missing: true }));
     const inMonth = items(first, end);
     if (!inMonth.length && month > monthOf(today)) continue;
     const days: PlanDay[] = [], order = ["pay", "bill", "card", "move"];
@@ -163,7 +173,7 @@ export type Then = {
   /** What it has as its last line leaves it. */
   now: number;
   /** What is still to land on it by then, soonest first. */
-  items: (Due | Move)[];
+  items: Item[];
   /** Its balance at the end of each day from today to that one. */
   daily: number[];
 };

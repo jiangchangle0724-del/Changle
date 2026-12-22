@@ -127,7 +127,7 @@ function Month({ plan, today, picked, pick, turn, open, many, way, next }: { pla
       </div>
       <p class="coming-key" aria-hidden="true">
         <span><i class="is-pay" />{t("comingPay")}</span><span><i class="is-bill" />{t("comingBill")}</span>
-        {plan.days.some((d) => d.items.some((x) => dotOf(x) === "move")) && <span><i class="is-move" />{t("comingOut")}</span>}<span><i class="is-ahead" />{t("comingAhead")}</span>
+        {plan.days.some((d) => d.items.some((x) => dotOf(x) === "move")) && <span><i class="is-move" />{t("comingOut")}</span>}<span><i class="is-ahead" />{t("comingExpected")}</span>
       </p>
     </div>
     <List plan={plan} today={today} picked={picked} whole={() => pick(null)} open={open} next={next} />
@@ -137,8 +137,9 @@ function Month({ plan, today, picked, pick, turn, open, many, way, next }: { pla
 /** What lands: on the day that was pressed; otherwise what comes next, over what has gone by, or all of another month's. */
 function List({ plan, today, picked, whole, open, next }: { plan: Plan; today: Day; picked: Day | null; whole: () => void; open?: (merchant: string) => void; next: readonly Item[] | null }) {
   const all = plan.days.flatMap((d) => d.items), money = (n: number): string => amountText(n, plan.currency), here = next !== null;
-  const gone = here ? all.filter((d) => d.landed) : [];
-  const items = picked !== null ? plan.days.find((d) => d.day === picked)?.items ?? [] : here ? [...[...plan.before, ...all].filter((d) => !d.landed && d.day < today), ...next] : all;
+  // (one whose statement is not in yet has very likely gone by with the others: it is not told as missing)
+  const gone = here ? all.filter((d) => d.landed || (d.day < today && !d.missing)) : [];
+  const items = picked !== null ? plan.days.find((d) => d.day === picked)?.items ?? [] : here ? [...[...plan.before, ...all].filter((d) => d.missing), ...next] : all;
   const rows = (list: readonly Item[]) => <Items items={list} today={today} money={money} day={picked} here={here} open={open} />;
   return <section class="panel coming-picked" aria-labelledby={`coming-list-${plan.currency}`}>
     <div class="panel-head">
@@ -155,7 +156,7 @@ function Items({ items, today, money, day, here, open }: { items: readonly Item[
   const hint = useId();
   return <>
     <ul class={day === null ? "ahead-list" : "ahead-list coming-one"}>{items.map((d, i) => {
-      const late = !d.landed && d.day < today, own = d.kind === "card" || d.kind === "move";
+      const late = d.missing === true, unread = !d.landed && !late && d.day < today, own = d.kind === "card" || d.kind === "move";
       const words = <>
         {day !== null ? <span class="coming-kind" aria-hidden="true"><i class={`is-${dotOf(d)}${d.landed ? "" : " is-ahead"}`} /></span>
           : i > 0 && items[i - 1]!.day === d.day ? <span /> : <DayTile day={d.day} today={here ? today : d.day} />}
@@ -163,8 +164,8 @@ function Items({ items, today, money, day, here, open }: { items: readonly Item[
         <span class="ahead-name">
           {own ? heldName(d.name) : <MerchantName name={d.name} />}
           {/* (an account's name alone would not say what is to happen with it) */}
-          {(day !== null || late || own) && <span class={late ? "coming-state is-late" : "coming-state"}>
-            {[(day !== null || own) && t(KIND[d.kind]), (day !== null || late) && t(late ? "comingLate" : !d.landed ? "comingExpected" : d.kind === "pay" ? "comingCameIn" : "comingPaid")].filter(Boolean).join(" · ")}
+          {(day !== null || late || unread || own) && <span class={late ? "coming-state is-late" : "coming-state"}>
+            {[(day !== null || own) && t(KIND[d.kind]), (day !== null || late || unread) && t(late ? "comingLate" : unread ? "comingUnread" : !d.landed ? "comingExpected" : d.kind === "pay" ? "comingCameIn" : "comingPaid")].filter(Boolean).join(" · ")}
           </span>}
         </span>
         <span class={`ahead-amount is-${d.kind}`}>{d.kind === "pay" ? "+" : "−"}{money(d.amount)}</span>
