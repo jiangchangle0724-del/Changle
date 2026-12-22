@@ -111,6 +111,19 @@ test("a payment says what it was for: a tax, a card, Immigration's fee, a city's
   assert.deepEqual(out.slice(-2), ["红队付了 $50：入境审查", "红队付了 $200：离境税"]);
   const rule = lines(s, [{ t: "land", p: 0, at: at("city", "capetown") }, { t: "rule", p: 0, city: "capetown", users: [0, 1, 2], dayZero: true }, { t: "pay", p: 3, amount: 50, to: -1 }]);
   assert.match(rule.at(-1)!, /^黄队付了 \$50：/);
+  // (a debt, once there was money for it)
+  assert.equal(lines(s, [{ t: "debt", p: 0, to: 2, amount: 220 }, { t: "manage", p: 0, k: "sell", at: 1 }, { t: "pay", p: 0, to: 2, amount: 220 }]).at(-1), "红队付清了欠绿队的 $220");
   // (nothing before it says why: it says only who paid whom)
   assert.equal(lines(s, [{ t: "turn", p: 0 }, { t: "pay", p: 0, amount: 30, to: 2 }]).at(-1), "红队付给绿队 $30");
+});
+
+test("a card that asked for a choice says what came of it", () => {
+  setLang("zh");
+  const s = game();
+  const one = (e: Record<string, unknown>) => lines(s, [{ t: "rule", p: 0, city: "", ...e } as GameEvent])[0];
+  assert.equal(one({ card: "classmate", player: 2 }), "红队碰到老同学绿队，各领 $50");
+  assert.equal(one({ card: "review", at: at("city", "cairo") }), "五星好评：红队在开罗免费加了一栋");
+  assert.equal(one({ card: "typhoon", at: at("city", "rio") }), "台风过境：红队在里约热内卢少了一栋");
+  assert.equal(one({ card: "cash", at: at("city", "rio") }), "急需现金：红队卖掉了里约热内卢的一栋");
+  assert.equal(one({ card: "koi", rent: 260 }), "锦鲤附体：红队免付 $260 租金");
 });

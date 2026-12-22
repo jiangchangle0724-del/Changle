@@ -19,7 +19,7 @@ function who(v: RoomView, seat: number) {
 
 /**
  * What a payment is for: the tax, card, rule or fine it came with, looked for just before it (`id`, its
- * number in the feed). Null when nothing there says.
+ * number in the feed); "debt" for one it had to raise first. Null when nothing there says.
  */
 function whyPaid(v: RoomView, e: Extract<GameEvent, { t: "pay" }>, id: number): string | null {
   let i = v.feed.length - 1;
@@ -28,6 +28,8 @@ function whyPaid(v: RoomView, e: Extract<GameEvent, { t: "pay" }>, id: number): 
     const f = v.feed[k];
     if (f.t !== "game") continue;
     const x = f.e;
+    // (raised at last, by selling or pledging: what was owed)
+    if (x.t === "debt" && x.p === e.p && x.amount === e.amount) return "debt";
     if (x.t === "card") return cardTitle(x.id);
     if (x.t === "rule") return x.city ? tx(CITIES.find((c) => c.id === x.city)!.rule.title) : null;
     if (x.t === "roll") return x.jail && x.p === e.p && e.to < 0 ? t("immigration") : null;
@@ -80,6 +82,7 @@ export function gameEventText(v: RoomView, e: GameEvent, id = -1): string | null
     case "pay": {
       const why = whyPaid(v, e, id);
       const vars = { team, to: who(v, e.to), amount: money(e.amount), why: why ?? "" };
+      if (why === "debt") return t("log_paidOff", vars);
       if (e.to >= 0) return t(why ? "log_payToWhy" : "log_pay", vars);
       return t(why ? "log_payWhy" : "log_payBank", vars);
     }
@@ -164,9 +167,24 @@ function ruleText(v: RoomView, e: Extract<GameEvent, { t: "rule" }>, team: strin
     case "hongkong":
       return t("rule_hongkong", { team, dice: (d.dice as number[]).join(" + "), result: t(d.signal ? "signal8" : "noSignal") });
     case "":
-      return typeof d.card === "string" ? t("rule_card", { team, title: cardTitle(d.card) }) : null;
+      return typeof d.card === "string" ? cardUsed(v, d.card, d, team) : null;
   }
   return null;
+}
+
+/** A card that asked for a choice, or was kept for later: what came of it. */
+function cardUsed(v: RoomView, card: string, d: Record<string, unknown>, team: string): string {
+  switch (card) {
+    case "classmate":
+      return t("card_classmate", { team, to: seatName(v, d.player as number), amount: money(50) });
+    case "review":
+    case "typhoon":
+    case "cash":
+      return t(`card_${card}`, { team, space: spaceName(d.at as number) });
+    case "koi":
+      return t("card_koi", { team, amount: money(d.rent as number) });
+  }
+  return t("rule_card", { team, title: cardTitle(card) });
 }
 
 export function feedText(v: RoomView, f: FeedItem): string | null {
