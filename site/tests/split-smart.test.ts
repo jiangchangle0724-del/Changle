@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { fromMinor, portions, toMinor, type Entry, type Expense, type Ledger } from "../src/split/core";
 import { blankDraft, draftOf, draftProblem, shareBy, spreadRest, typeFor, withRest, type Draft } from "../src/split/draft";
-import { familiar, namesIn } from "../src/split/familiar";
+import { familiar, nameOnce, namesIn } from "../src/split/familiar";
 import { money } from "../src/split/format";
 import { guessed } from "../src/split/kinds";
 import { localCurrency, looksOff, preview, settleTime, soloExpenses, suggestNames } from "../src/split/smart";
@@ -264,6 +264,9 @@ console.log("ok   kinds: nine hundred notes and shops, each the kind it is");
   assert.deepEqual(familiar([book("a", ["我"], 0)], "我"), { people: [], last: [] }, "on your own so far: nobody");
   assert.deepEqual(familiar([book("a", ["我", "阿甲"], 5)]).last, [], "one other is no table");
   assert.deepEqual(familiar([], "Steve"), { people: [], last: [] });
+  // and what you are called, on a phone the site has no name for: as in the ledger you came by last where you said who you are
+  const [lately, before] = [book("b", ["Amy", "我"], 9), book("a", ["阿甲", "阿乙"], 5)];
+  assert.deepEqual([nameOnce([{ ledger: lately.ledger }, { ledger: before.ledger, me: before.ledger.members[1].id }]), nameOnce([{ ledger: lately.ledger }]), nameOnce([])], ["阿乙", "", ""]);
   assert.deepEqual(namesIn("小美、大伟, Mary Ann；Jason"), ["小美", "大伟", "Mary Ann", "Jason"]);
   assert.deepEqual(namesIn("小美 大伟  老王"), ["小美", "大伟", "老王"], "short Chinese names are apart at spaces");
   assert.deepEqual([namesIn("Mary Ann"), namesIn("小美 Ann"), namesIn(" ,， "), namesIn("")], [["Mary Ann"], ["小美 Ann"], [], []]);

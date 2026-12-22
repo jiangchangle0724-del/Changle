@@ -1,234 +1,233 @@
 /*
- * 我从来没有 on the big screen (online/games/TvPrompts.tsx): the card, who has answered, then
- * the reveal the phones have.
+ * 我从来没有 on the big screen (online/games/TvPrompts.tsx): the phones' own card (games/PromptCard.css,
+ * sized by the box it lies in), who has answered, then the reveal the phones have.
  */
-
-.tvpr-draw,
 .tvpr-main {
   position: absolute;
-  left: 120px;
-  right: 120px;
-  top: 140px;
-  bottom: 160px;
+  left: 110px;
+  right: 110px;
+  top: 150px;
+  bottom: 90px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 26px;
+  gap: 44px;
   text-align: center;
 }
-.tvpr-draw {
-  bottom: 110px;
+.tvpr-main.is-row {
+  flex-direction: row;
+  gap: 70px;
 }
-.tvpr-head {
-  margin: 0;
-}
-.tvpr-head .tvx-bi {
-  align-items: center;
-  font-size: 72px;
-}
-.tvpr-who {
+/* where the card lies, its toy standing out over the top */
+.tvpr-deck {
+  flex: none;
+  display: grid;
+  width: 1240px;
+  height: 570px;
   margin-top: 40px;
+  animation: tvpr-deal 0.6s var(--ease-pop) both;
 }
-.tvpr-line,
-.tvpr-ask {
-  margin: 0;
-  color: var(--moon);
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.3;
+.tvpr.is-draw .tvpr-deck {
+  width: 960px;
+  height: 560px;
 }
-.tvpr-note {
-  margin: 0;
-  color: var(--haze);
-  font-size: 26px;
-  font-weight: 600;
+@keyframes tvpr-deal {
+  from {
+    opacity: 0;
+    transform: translateY(70px) rotate(4deg) scale(0.9);
+  }
 }
-
-/* the card: the phones' card stock, its lead line printed in the gel (辣: Stop Red) */
-.tvpr {
-  --tvpr-mark: color-mix(in oklab, var(--gel) 42%, var(--night));
-}
-.tvpr.is-spicy {
-  --tvpr-mark: color-mix(in oklab, var(--stop) 72%, var(--night));
-}
-.tvpr-card {
-  position: relative;
-  max-width: 1200px;
-  padding: 44px 60px 48px;
-  border-radius: 36px;
-  background: var(--color-paper);
-  color: var(--night);
-  box-shadow: 0 0 100px -24px var(--gel);
-  animation: tvx-pop 0.55s var(--ease-pop) both;
-}
-/* the card's 分类, in its top corner as on the phones */
-.tvpr-card-cat {
-  position: absolute;
-  top: 22px;
-  right: 34px;
-  margin: 0;
-  color: var(--tvpr-mark);
-  font-size: 24px;
-  font-weight: 800;
-}
-.tvpr-card-lead {
-  margin: 0 0 12px;
-  color: var(--tvpr-mark);
-  font-size: 30px;
-  font-weight: 800;
-}
-.tvpr.is-spicy .tvpr-card {
-  box-shadow: 0 0 100px -24px var(--stop);
-}
-.tvpr-card-main {
-  margin: 0;
-  font-size: 60px;
-  font-weight: 900;
-  line-height: 1.3;
-  text-wrap: balance;
-}
-.tvpr-card-sub {
-  margin: 14px 0 0;
-  color: color-mix(in oklab, var(--night) 62%, transparent);
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-wrap: balance;
-}
-.tvpr-card.is-small {
-  padding: 26px 40px 30px;
+/* (it has been on the screen since it was read out: it only makes room) */
+.tvpr.is-reveal .tvpr-deck {
   animation: none;
 }
-.tvpr-card.is-small .tvpr-card-main {
-  font-size: 40px;
+.tvpr-turn {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  width: 560px;
 }
-.tvpr-card.is-small .tvpr-card-sub {
-  font-size: 24px;
-}
-.tvpr-card.is-small .tvpr-card-lead {
-  margin-bottom: 6px;
-  font-size: 24px;
+.tvpr-line {
+  margin: 0;
+  color: var(--moon);
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-wrap: balance;
 }
 .tvpr-answered {
   display: flex;
   align-items: center;
-  gap: 18px;
-  min-height: 64px;
+  justify-content: center;
+  gap: 28px;
+  min-height: 70px;
   margin: 0;
   color: var(--haze);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 36px;
+  font-weight: 800;
 }
 
-/* the reveal */
+/* ---------- the reveal ---------- */
 .tvpr.is-reveal .tvpr-main {
-  justify-content: flex-start;
+  top: 116px;
   bottom: auto;
+  height: 440px;
+}
+.tvpr.is-reveal .tvpr-deck {
+  width: 860px;
+  height: 380px;
+}
+.tvpr-says {
+  flex: 1;
+  display: grid;
+  align-content: center;
   gap: 16px;
+  min-width: 0;
+  min-height: 170px;
+  text-align: start;
 }
 .tvpr-verdict {
   margin: 0;
   color: var(--gel);
   font-family: var(--font-display);
-  font-size: 60px;
+  font-size: 78px;
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.12;
   text-shadow: 0 0 40px color-mix(in oklab, var(--gel) 45%, transparent);
-  animation: tvx-pop 0.5s var(--ease-pop) 0.3s both;
+  text-wrap: balance;
+  animation: tvx-pop 0.5s var(--ease-pop) both;
 }
-.tvpr-line-up {
-  position: absolute;
-  left: 80px;
-  right: 80px;
-  bottom: 120px;
-}
-.tvpr-yes {
-  display: inline-block;
-  padding: 4px 18px 6px;
-  border-radius: 999px;
-  background: var(--stop);
-  color: var(--color-on-danger);
-  font-size: 26px;
-  font-weight: 900;
-  animation: tvx-pop 0.4s var(--ease-pop) 0.6s both;
-}
-
-/* most likely to: the card and who, beside the votes */
-.tvpr-main.is-split {
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 50px;
-  left: 70px;
-  right: 70px;
-}
-.tvpr-left {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-}
-.tvpr-top {
-  margin-top: 40px;
-}
-.tvpr-board {
-  width: 520px;
-  flex: none;
-  text-align: start;
+.tvpr-says .tvpr-line {
+  animation: tvx-pop 0.45s var(--ease-pop) 0.14s both;
 }
 /* the one who folded their last finger (数手指) */
 .tvpr-verdict.is-out {
   color: var(--stop);
   text-shadow: 0 0 40px color-mix(in oklab, var(--stop) 45%, transparent);
 }
-/* 数手指: everyone's fingers stand at the right; the rest of the picture makes room */
-.tvpr.has-hands .tvpr-draw,
-.tvpr.has-hands .tvpr-main:not(.is-split) {
-  right: 620px;
-  left: 90px;
-}
-.tvpr.has-hands .tvpr-line-up {
-  right: 620px;
-  left: 60px;
-}
-.tvpr-hands {
+.tvpr-line-up {
   position: absolute;
-  top: 150px;
-  right: 70px;
-  width: 500px;
-  text-align: start;
+  left: 80px;
+  right: 80px;
+  bottom: 56px;
 }
-
-/* the tag over each head is the red pill alone */
+.tvpr-yes,
+.tvpr-named {
+  display: inline-block;
+  padding: 4px 18px 6px;
+  border-radius: var(--r-pill);
+  background: var(--stop);
+  color: var(--color-on-danger);
+  font-size: 26px;
+  font-weight: 900;
+  animation: tvx-pop 0.4s var(--ease-pop) both;
+}
+.tvpr-yes.is-flip {
+  background: var(--gel-amber);
+}
+.tvpr-named {
+  background: var(--color-surface);
+  color: var(--gel);
+  font-size: 22px;
+}
+/* the tag over each head is the pill alone */
 .tvpr .tvx-tag {
   padding: 0;
   background: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tvpr-card,
-  .tvpr-verdict,
-  .tvpr-yes {
-    animation: none;
-  }
+/* ---------- 谁最有可能: the card and who, beside who picked whom ---------- */
+.tvpr.is-likely .tvpr-main {
+  top: 150px;
+  bottom: 60px;
+  height: auto;
+}
+.tvpr-main.is-split {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 60px;
+}
+.tvpr-left {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  min-width: 0;
+}
+.tvpr.is-likely .tvpr-deck {
+  width: 100%;
+  height: 500px;
+}
+.tvpr-left .tvpr-says {
+  flex: none;
+  justify-items: center;
+  text-align: center;
+}
+.tvpr-board {
+  align-self: flex-start;
+  margin-top: 40px;
+  flex: none;
+  width: 560px;
+  max-height: 100%;
+  text-align: start;
+}
+.tvpr-board .tvx-faces {
+  gap: 4px;
 }
 
-/* 点名卡: the named player, lit up in the card's line, and their tag in the line-up */
-.tvpr-lit {
-  padding: 0 10px;
-  border-radius: 12px;
-  background: color-mix(in oklab, var(--gel) 32%, transparent);
+/* ---------- 数手指: everyone's fingers stand at the right; the rest of the picture makes room ---------- */
+.tvpr.has-hands .tvpr-main:not(.is-split) {
+  right: 610px;
+  left: 70px;
 }
-.tvpr.is-spicy .tvpr-lit {
-  background: color-mix(in oklab, var(--stop) 26%, transparent);
+.tvpr.has-hands .tvpr-main.is-row {
+  flex-direction: column;
+  gap: 24px;
 }
-.tvpr-named {
-  padding: 4px 14px;
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  color: var(--gel);
-  font-size: 22px;
-  font-weight: 800;
+.tvpr.has-hands .tvpr-deck {
+  width: 100%;
+}
+.tvpr.has-hands.is-draw .tvpr-deck {
+  height: 420px;
+}
+.tvpr.has-hands.is-reveal .tvpr-deck {
+  height: 330px;
+}
+.tvpr.has-hands .tvpr-says {
+  flex: none;
+  justify-items: center;
+  min-height: 110px;
+  text-align: center;
+}
+.tvpr.has-hands .tvpr-verdict {
+  font-size: 58px;
+}
+.tvpr.has-hands .tvpr-line-up {
+  right: 600px;
+  left: 50px;
+}
+.tvpr-hands {
+  position: absolute;
+  top: 150px;
+  right: 70px;
+  width: 480px;
+  text-align: start;
+}
+.tvpr.has-hands.is-likely .tvpr-main {
+  right: 580px;
+}
+.tvpr.has-hands.is-likely .tvpr-board {
+  width: 420px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tvpr-deck,
+  .tvpr-verdict,
+  .tvpr-says .tvpr-line,
+  .tvpr-yes,
+  .tvpr-named {
+    animation: none;
+  }
 }

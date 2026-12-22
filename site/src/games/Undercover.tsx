@@ -200,9 +200,9 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
 
   const inGame = phase !== "setup" && phase !== "write" && seats.length > 0;
   const table = inGame ? seats.map((s) => s.player) : [...players];
-  // (the judge keeps their place in the row, and so everyone keeps their colour)
+  // (the judge keeps their place in the row)
   if (inGame && judge) table.splice(judge.at, 0, judge.player);
-  const cast = useMemo(() => castOf(table), [table.map((p) => `${p.id}:${p.name}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cast = useMemo(() => castOf(table), [table.map((p) => `${p.id}:${p.name}:${p.c}:${p.h}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   // the judge has the phone, not a seat, till the photo at the end
   const away = inGame && phase !== "end" ? judge?.player.id : undefined;
   const onStage = useMemo(() => (away ? cast.filter((m) => m.id !== away) : cast), [cast, away]);

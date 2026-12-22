@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
+import { personHue } from "../../lib/people";
 import { holdBackground } from "../../lib/music";
 import { reduced } from "../../lib/motion";
 import { haptic, sfx } from "../../lib/sfx";
@@ -581,7 +582,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   }, [trying, cur, liveLean, kind, pose.side]);
 
   // ---- who stands where, doing what
-  const colors = useMemo(() => tableColors(people.map((p, i) => ({ id: p.id, color: i }))), [people]);
+  const colors = useMemo(() => tableColors(people.map((p, i) => ({ id: p.id, color: personHue(i) }))), [people]);
   // (before a game somebody or other is always waving)
   const [waver, setWaver] = useState(0);
   /** who has the plinth at the end: the champion; or somebody practising alone, when it was a record */

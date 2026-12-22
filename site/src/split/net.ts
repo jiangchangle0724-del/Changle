@@ -1,9 +1,10 @@
 /**
  * 两清's server as a phone reaches it: making a ledger, sending changes, the live connection that
  * brings what other phones record, the owner's three requests (a new key, the lock, deleting it),
- * the signed-in account's own list of ledgers, and invitations to friends. What is said at each address is the server's
- * own file, tools/split/src/room/protocol.ts. When to call any of this is syncer.ts and
- * syncing.ts; this is only the calls.
+ * the signed-in account's own list of ledgers (or this phone's, with nobody signed in), and
+ * invitations to friends. What is said at each address is the server's own file,
+ * tools/split/src/room/protocol.ts. When to call any of this is syncer.ts and syncing.ts; this is
+ * only the calls.
  *
  * Only an answer that is recognisably the server's counts. No signal, a timeout, a hotel's sign-in
  * page, a firewall's refusal, the server's own bad day: all of these are "no answer" (status 0),
@@ -265,15 +266,22 @@ export const roomNet = {
 /** The owner deletes a ledger, for everyone. (Signed in, it leaves the owner's list too: the server does that.) */
 export const deleteLedger = (id: string, owner: string): Promise<Reply<true>> => ask(`/ledgers/${id}`, { ...signedIn(), [OWNER_HEADER]: owner }, asDone, undefined, "DELETE");
 
-/** The signed-in account's own list of ledgers ("my ledgers"), on the server. Every request carries the site's sign-in. */
-export const mineNet = {
-  list: (): Promise<Reply<Mine[]>> => ask("/me/ledgers", signedIn(), asMine),
+/** A list of ledgers on the server, at one address or the other. */
+const listAt = (at: string, whose: () => Record<string, string>) => ({
+  list: (): Promise<Reply<Mine[]>> => ask(at, whose(), asMine),
   /** keep one in the list, or bring it up to date: its key (which has to open it), the owner's key if this phone has it, who they are in it (null: nobody) */
   put: (id: string, key: string, owner: string | undefined, me: string | null): Promise<Reply<Mine>> =>
-    ask(`/me/ledgers/${id}`, { ...signedIn(), [KEY_HEADER]: key, ...(owner ? { [OWNER_HEADER]: owner } : {}) }, (x) => (isRecord(x) ? (asMine({ ledgers: [x.mine] })?.[0] ?? null) : null), { me }, "PUT"),
-  drop: (id: string): Promise<Reply<true>> => ask(`/me/ledgers/${id}`, signedIn(), asDone, undefined, "DELETE"),
-};
-export type MineNet = typeof mineNet;
+    ask(`${at}/${id}`, { ...whose(), [KEY_HEADER]: key, ...(owner ? { [OWNER_HEADER]: owner } : {}) }, (x) => (isRecord(x) ? (asMine({ ledgers: [x.mine] })?.[0] ?? null) : null), { me }, "PUT"),
+  drop: (id: string): Promise<Reply<true>> => ask(`${at}/${id}`, whose(), asDone, undefined, "DELETE"),
+});
+/** The signed-in account's own list of ledgers ("my ledgers"), on the server. Every request carries the site's sign-in. */
+export const mineNet = listAt("/me/ledgers", signedIn);
+/**
+ * The list the server keeps for this phone itself while nobody is signed in on it: a spare
+ * (syncing.ts). Which phone it is, a cookie says, which only the server sets and reads
+ * (tools/split/src/server/phone.ts): nothing of it is here to send.
+ */
+export const phoneNet = listAt("/phone/ledgers", () => ({}));
 
 /** A request with a JSON body, as fileAsk sends one. */
 const asJson = (body: unknown) => new Blob([JSON.stringify(body)]);
