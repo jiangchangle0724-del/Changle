@@ -45,7 +45,7 @@ export const CRATE: Rec[] = [
   { id: "jpop", zh: "日语和动漫", en: "J-Pop & Anime", sub: { zh: "残酷天使的行动纲领、红莲华、First Love", en: "Evangelion, Demon Slayer, First Love" }, gel: "#ffa3c7", deep: "#6b4be0" },
   { id: "screen", zh: "影视金曲", en: "Film & TV", sub: { zh: "上海滩、好汉歌、Let It Go、泰坦尼克", en: "Titanic, Frozen, 上海滩" }, gel: "#ff5a6e", deep: "#7a1440" },
   { id: "kids", zh: "儿歌动画", en: "Kids & Cartoons", sub: { zh: "两只老虎、Baby Shark、冰雪奇缘，全家一起玩", en: "Baby Shark, Frozen, Moana: for the whole family" }, gel: "#b6e83a", deep: "#2f9b4e" },
-  { id: "singer", zh: "歌手专场", en: "One Singer", sub: { zh: "周杰伦、Taylor Swift、Beyond，191 位随你挑", en: "Pick from 191 singers: only their songs" }, gel: "#ffcf6b", deep: "#a14be0", kind: "singer" },
+  { id: "singer", zh: "歌手专场", en: "One Singer", sub: { zh: "周杰伦、Taylor Swift、Beyond，近两百位随你挑", en: "Pick from nearly 200 singers: only their songs" }, gel: "#ffcf6b", deep: "#a14be0", kind: "singer" },
   { id: "world", zh: "今日全球榜", en: "Today's Charts", sub: { zh: "今天各国排行榜上的歌", en: "What the world is playing today" }, gel: "#5b9bff", deep: "#2c3bc2", pool: "global:any" },
   { id: "vpop", zh: "越南语", en: "V-Pop", sub: { zh: "Sơn Tùng M-TP、See Tình", en: "Sơn Tùng M-TP, See Tình" }, gel: "#22d3a6", deep: "#0a6b6b" },
   { id: "classic", zh: "世界名曲", en: "World Classics", sub: { zh: "致爱丽丝、四季、蓝色多瑙河", en: "Für Elise, The Four Seasons, The Blue Danube" }, gel: "#8c86ff", deep: "#33279b", pool: "world:any" },
@@ -81,16 +81,24 @@ export function inSeason(r: Rec, d: Date): boolean {
   return n >= m1 * 100 + d1 && n <= m2 * 100 + d2;
 }
 
+/** The record a phone opens at: the one everybody knows. */
+export const firstRec = (zh: boolean): RecordId => (zh ? "hits" : "en");
 /** English phones flip through these first. */
 const EN_FIRST: RecordId[] = ["en", "daily", "throwback", "kpop", "screen", "love", "singer", "jpop", "kids", "world", "hits", "ktv", "viral"];
 
-/** The shelf as this phone sees it: everyone's favourite first, the season's right after, a season gone by left out. */
-export function shelf(zh: boolean, d: Date): Rec[] {
+/**
+ * The shelf as this phone sees it: it opens at the one everybody knows, with a record on either side of
+ * it (today's on its left, or the next favourite at a table of phones, where today's isn't played), then
+ * the season's; a season gone by is left out.
+ */
+export function shelf(zh: boolean, d: Date, daily = true): Rec[] {
+  const first = REC[firstRec(zh)];
   const list = zh ? CRATE : [...EN_FIRST.map((id) => REC[id]), ...CRATE.filter((r) => !EN_FIRST.includes(r.id))];
-  const open = list.filter((r) => !r.season || inSeason(r, d));
+  const open = list.filter((r) => r !== first && (!r.season || inSeason(r, d)) && (daily || r.kind !== "daily"));
   const now = open.filter((r) => r.season);
   const rest = open.filter((r) => !r.season);
-  return [rest[0], ...now, ...rest.slice(1)];
+  const left = rest.find((r) => r.kind === "daily") ?? rest[0];
+  return [left, first, ...now, ...rest.filter((r) => r !== left)];
 }
 
 /** Where a record's toy lives: on its sleeve, and small on its label. */

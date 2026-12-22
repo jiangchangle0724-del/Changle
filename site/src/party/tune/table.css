@@ -226,7 +226,7 @@
     min-height: 0;
     margin-bottom: 4px;
   }
-  .game-screen:has(.tb) > .game-actions {
+  .game-screen:has(.tb) > .game-foot > .game-actions {
     margin-left: calc(min(46vw, 100svh - 62px) + var(--space-4));
   }
   .tb:not(.is-solo) .fo::before {
@@ -293,7 +293,7 @@
     height: min(100%, 460px);
     max-height: none;
   }
-  .game-screen:has(.tb) > .game-actions {
+  .game-screen:has(.tb) > .game-foot > .game-actions {
     margin-left: calc(min(54vw, 620px, 100svh - var(--bar-h) - 60px) + var(--space-8) - var(--gutter));
   }
 }

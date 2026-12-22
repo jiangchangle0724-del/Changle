@@ -1,10 +1,10 @@
-import { Check, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
+import { Sheet } from "../../components/Sheet";
+import { Choice, Ways } from "../../games/Setup";
+import "../../games/GameShell.css";
 import { sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
-import { Button } from "../../ui/Button";
-import { Sheet } from "../../ui/Sheet";
-import { Tabs } from "../../ui/Tabs";
 import "./how.css";
 
 /** easy: every title with its singer; hard: titles only, and all by the same singer; snap: a second at a time */
@@ -43,74 +43,81 @@ export const levelName = (l: Level, zh: boolean) => {
 export const songsWord = (n: number, zh: boolean) => (zh ? `${n} 首` : `${n} songs`);
 
 /** at a table of phones: everyone answers, or whoever's first */
-const ANSWERS: { race: boolean; zh: string; en: string; say: { zh: string; en: string } }[] = [
-  { race: false, zh: "一起选", en: "Everyone picks", say: { zh: "四个歌名都在自己手机上，越早选对分越高", en: "Four titles on every phone from the start. Sooner scores more." } },
-  { race: true, zh: "抢答", en: "Buzz in", say: { zh: "谁先拍谁答，答错这首就歇着", en: "First to slap answers. Wrong, and you're out for that song." } },
-];
+const ANSWERS = [
+  { key: "all", race: false, zh: "一起选", en: "Everyone picks", say: { zh: "四个歌名都在自己手机上，越早选对分越高", en: "Four titles on every phone from the start. Sooner scores more." } },
+  { key: "race", race: true, zh: "抢答", en: "Buzz in", say: { zh: "谁先拍谁答，答错这首就歇着", en: "First to slap answers. Wrong, and you're out for that song." } },
+] as const;
 
-/**
- * How it's played, all in one line; a tap opens the rest. `level`: false where there's none to choose
- * (the music box). `race`: at a table of phones, whether it's a race to answer or everyone picks.
- */
-export function HowPill({ how, onHow, level = true, disabled = false, gel, race, onRace }: { how: How; onHow: (h: How) => void; level?: boolean; disabled?: boolean; gel?: string; race?: boolean; onRace?: (race: boolean) => void }) {
+type Props = {
+  how: How;
+  onHow: (h: How) => void;
+  /** false where there's none to choose (the music box) */
+  level?: boolean;
+  /** at a table of phones: whether it's a race to answer or everyone picks */
+  race?: boolean;
+  onRace?: (race: boolean) => void;
+};
+
+/** How it's played, in a few words: 轻松 · 8 首. */
+export const howSays = ({ how, level = true, race }: Pick<Props, "how" | "level" | "race">, zh: boolean) => {
+  const answer = ANSWERS.find((a) => a.race === race);
+  return [level && levelName(how.level, zh), answer && (zh ? answer.zh : answer.en), songsWord(how.total, zh)];
+};
+
+/** What can be chosen, in the same sheet as every game's (GameShell `setup`). */
+export function HowBody({ how, onHow, level = true, race, onRace }: Props) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const answer = ANSWERS.find((a) => a.race === race);
+  return (
+    <>
+      {answer && (
+        <Choice
+          label={zh ? "怎么答" : "How to answer"}
+          value={answer.key as string}
+          options={ANSWERS.map((a) => ({ value: a.key as string, label: zh ? a.zh : a.en }))}
+          onPick={(k) => onRace?.(k === "race")}
+          note={zh ? answer.say.zh : answer.say.en}
+        />
+      )}
+      {level && (
+        <Ways<Level>
+          label={zh ? "难度" : "Level"}
+          value={how.level}
+          options={LEVELS.map((l) => ({ value: l.id, label: zh ? l.zh : l.en, note: zh ? l.say.zh : l.say.en }))}
+          onPick={(id) => {
+            sfx.tick(0.8);
+            onHow({ ...how, level: id });
+          }}
+        />
+      )}
+      <Choice label={zh ? "放几首" : "How many songs"} value={how.total} options={COUNTS.map((n) => ({ value: n, label: n }))} onPick={(n) => onHow({ ...how, total: n })} />
+    </>
+  );
+}
+
+/** The line itself, at a table of phones (one phone has GameShell's): the host changes it, the others read it. */
+export function HowLine({ gel, disabled = false, ...p }: Props & { gel?: string; disabled?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
-  const answer = ANSWERS.find((a) => a.race === race);
-  const words = [level && levelName(how.level, zh), answer && (zh ? answer.zh : answer.en), songsWord(how.total, zh)].filter(Boolean).join(" · ");
-  if (disabled) return <span className="hw-pill is-still">{words}</span>;
+  const says = howSays(p, zh).filter(Boolean).join(" · ");
+  if (disabled) return <p className="hw-still">{says}</p>;
   return (
     <>
-      <button type="button" className="hw-pill" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <SlidersHorizontal size={17} aria-hidden="true" />
-        {words}
+      <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <SlidersHorizontal aria-hidden="true" />
+        <span className="game-setup-says">{says}</span>
+        <span className="game-setup-change">{zh ? "换" : "Change"}</span>
       </button>
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        lang={lang}
-        title={zh ? "怎么玩" : "How to play"}
-        gel={gel}
-        footer={
-          <Button size="lg" block onClick={() => setOpen(false)}>
+      <Sheet open={open} onClose={() => setOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={gel}>
+        <div className="game-setup-body">
+          <HowBody {...p} />
+        </div>
+        <div className="game-setup-done">
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setOpen(false)}>
             {zh ? "好了" : "Done"}
-          </Button>
-        }
-      >
-        <div className="hw">
-          {answer && (
-            <div className="hw-count">
-              <Tabs variant="segmented" label={zh ? "怎么答" : "How to answer"} items={ANSWERS.map((a) => ({ key: a.en, label: zh ? a.zh : a.en }))} value={answer.en} onChange={(k) => onRace?.(k === "Buzz in")} />
-              <small className="hw-say">{zh ? answer.say.zh : answer.say.en}</small>
-            </div>
-          )}
-          {level && (
-            <div className="hw-levels" role="radiogroup" aria-label={zh ? "难度" : "Level"}>
-              {LEVELS.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={how.level === l.id}
-                  className="hw-level"
-                  onClick={() => {
-                    sfx.tick(0.8);
-                    onHow({ ...how, level: l.id });
-                  }}
-                >
-                  <span>
-                    <strong>{zh ? l.zh : l.en}</strong>
-                    <small>{zh ? l.say.zh : l.say.en}</small>
-                  </span>
-                  <i aria-hidden="true">{how.level === l.id && <Check size={18} strokeWidth={3.2} />}</i>
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="hw-count">
-            <strong>{zh ? "放几首" : "How many"}</strong>
-            <Tabs variant="segmented" label={zh ? "放几首" : "How many songs"} items={COUNTS.map((n) => ({ key: String(n), label: String(n) }))} value={String(how.total)} onChange={(n) => onHow({ ...how, total: Number(n) })} />
-          </div>
+          </button>
         </div>
       </Sheet>
     </>

@@ -1,4 +1,4 @@
-import { PenLine, Users } from "lucide-react";
+import { PenLine } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PlayersSheet } from "../../components/PlayersSheet";
 import { haptic, sfx } from "../../lib/sfx";
@@ -70,15 +70,5 @@ export function WhoSheet({ open, onClose, alone, onAlone, gel }: { open: boolean
       </Sheet>
       <PlayersSheet open={naming} onClose={() => setNaming(false)} />
     </>
-  );
-}
-
-export function WhoPill({ n, onOpen }: { n: number; onOpen: () => void }) {
-  const { lang } = useStore();
-  return (
-    <button type="button" className="hw-pill" aria-haspopup="dialog" onClick={onOpen}>
-      <Users size={17} aria-hidden="true" />
-      {lang === "zh" ? `${n} 个人` : n === 1 ? "Just me" : `${n} players`}
-    </button>
   );
 }

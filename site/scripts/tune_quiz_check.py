@@ -531,11 +531,11 @@ def ids_of(v):
 
 
 def set_how(host, *words):
-    """The line under the record: how it's played, how many."""
-    host.locator(".hw-pill").first.click()
-    until(lambda: host.locator(".hw").count() > 0, 3000)
+    """The line above the button: how it's played, how many."""
+    host.locator(".game-setup").first.click()
+    until(lambda: host.locator(".game-setup-body").count() > 0, 3000)
     for w in words:
-        host.locator(".hw").get_by_role("radio", name=re.compile(w)).first.click()
+        host.locator(".game-setup-body").get_by_role("button", name=re.compile(w)).first.click()
         host.wait_for_timeout(120)
     host.get_by_role("button", name=re.compile("^(好了|Done)$")).click()
     host.wait_for_timeout(450)

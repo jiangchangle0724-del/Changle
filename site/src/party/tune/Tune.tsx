@@ -1,6 +1,6 @@
 import { Mic, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { REC, recOf, shelf, type RecordId } from "../../data/records";
+import { firstRec, REC, recOf, shelf, type RecordId } from "../../data/records";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { clearSaved, readSaved, tableOf } from "../../games/saved";
@@ -21,7 +21,7 @@ import { DAILY_SONGS, dailyIds, dailyPool, dailySeed, dayKey, keepDaily, readDai
 import { sleeveSlide } from "./deckSound";
 import { Finale } from "./Finale";
 import { leaveShelf, type From } from "./flight";
-import { keepHow, readHow, type How } from "./How";
+import { HowBody, howSays, keepHow, readHow, type How } from "./How";
 import { Own, type OwnKept } from "./Own";
 import { tuneChoice } from "./parts";
 import type { Result } from "./result";
@@ -89,7 +89,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
 
   const [asked, setAsked] = useState<Challenge | null>(() => (saved ? null : code ? readChallenge(code) : null));
   const [phase, setPhase] = useState<"ask" | "shelf" | "play" | "end">(saved ? "play" : asked ? "ask" : "shelf");
-  const [at, setAt] = useState<RecordId>(saved?.game.rec ?? recs[0].id);
+  const [at, setAt] = useState<RecordId>(saved?.game.rec ?? firstRec(zh));
   const [how, setHow] = useState<How>(readHow);
   const [singer, setSinger] = useState(saved?.game.pool.startsWith("@") ? saved.game.pool.slice(1) : "");
   const [singing, setSinging] = useState(false);
@@ -214,7 +214,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
     setAsked(null);
     dealing.current++;
     if (phase === "end") count("again", "tune", "one");
-    if (game && !game.day) setAt(recs.some((r) => r.id === game.rec) ? game.rec : recs[0].id);
+    if (game && !game.day) setAt(recs.some((r) => r.id === game.rec) ? game.rec : firstRec(zh));
     setPhase("shelf");
   };
   const wrong = useCallback((name: string, then: () => void) => penalty.show({ who: [name], kind: "sip", note: zh ? "猜歌名：抢答错了" : "Name That Tune: wrong answer" }, then), [penalty, zh]);
@@ -271,10 +271,30 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
           ? `翻一翻，挑一张唱片，点「放这张」。歌响了，谁听出来就拍屏幕上自己的团子，唱片会停下，10 秒内从四个歌名里点出对的。越早越值钱：唱针在外圈 3 分，中圈 2 分，里圈 1 分。${custom ? "答错受罚" : "答错喝一口"}，这首歌也不能再抢。一个人玩，四个歌名一直在，点错一次少一分。`
           : `Flip through the crate and put a record on. When you know the song, slap your own dumpling: the record stops, and you have 10 seconds to pick the right one of four titles. Sooner is worth more: 3 points on the outer ring, 2 on the middle one, 1 on the inner. ${custom ? "Wrong takes the penalty" : "Wrong is a sip"}, and you're out till the next song. Alone, the four titles are there from the start and each miss costs a point.`}
       </p>
-      <p>{zh ? "想听清楚一点，用手把唱片往回转。想换玩法，点唱片下面的「轻松 · 8 首」：难，只写歌名；一秒猜歌，先只放一秒。" : "Want to hear a bit again? Turn the record back with a finger. To change how it's played, tap “Easy · 8 songs” under the record: Hard shows titles only, One second starts with just one second."}</p>
+      <p>{zh ? "想听清楚一点，用手把唱片往回转。想换玩法，点按钮上面那行「轻松 · 8 首」：难，只写歌名；一秒猜歌，先只放一秒。" : "Want to hear a bit again? Turn the record back with a finger. To change how it's played, tap “Easy · 8 songs” above the button: Hard shows titles only, One second starts with just one second."}</p>
       <p>{zh ? `八音盒不用联网。放你自己的歌：用你们的音乐 App 放，这里只管抢答和计分。${custom ? "最后一名受罚。" : "最后一名喝两口。"}` : `The Music Box needs no internet. Your Own Music: play from any app, this phone is the buzzers and the score. ${custom ? "Last place takes the penalty." : "Last place drinks two."}`}</p>
     </div>
   );
+
+  // how it's played: the line above the button, as in every game (your own music has nothing to choose,
+  // and today's record is the same for everyone)
+  const kind = REC[at].kind;
+  const choice = { how, level: kind !== "melody" };
+  const setup =
+    phase === "shelf" && kind !== "own" && kind !== "daily"
+      ? {
+          says: howSays(choice, zh),
+          children: (
+            <HowBody
+              {...choice}
+              onHow={(h) => {
+                setHow(h);
+                keepHow(h);
+              }}
+            />
+          ),
+        }
+      : undefined;
 
   return (
     <TuneActionHost.Provider value={host}>
@@ -286,6 +306,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
         penalty={penalty.call}
         onPenaltyDone={penalty.done}
         status={phase === "play" && game && game.rec !== "own" ? { kind: "round", current: Math.min(round, rounds || 1), total: rounds || undefined } : undefined}
+        setup={setup}
         actions={<div className="tb-acts" ref={setHost} />}
       >
         {phase === "ask" && asked && <Ask c={asked} onTake={() => take(asked)} onOwn={toShelf} refs={refs} />}
@@ -296,11 +317,6 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
             at={at}
             onAt={setAt}
             onOpen={open}
-            how={how}
-            onHow={(h) => {
-              setHow(h);
-              keepHow(h);
-            }}
             singer={singer}
             onSinger={setSinger}
             singerOpen={singing}

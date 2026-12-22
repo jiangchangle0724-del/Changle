@@ -1,4 +1,4 @@
-import { ListMusic, Mic } from "lucide-react";
+import { ListMusic, Mic, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Rec, RecordId } from "../../data/records";
 import { setLight } from "../../lib/motion";
@@ -9,11 +9,10 @@ import { Buddy, useLooks } from "./Buzzers";
 import { poolWords } from "./ChallengeParts";
 import { Crate } from "./Crate";
 import { Deck } from "./Deck";
-import { HowPill, type How } from "./How";
 import { PoolPicker } from "./parts";
 import { SingerSheet } from "./SingerSheet";
 import { specialBy, specialName } from "./specials";
-import { WhoPill, WhoSheet } from "./Who";
+import { WhoSheet } from "./Who";
 import "./shelf.css";
 
 export type ShelfRefs = { crate: RefObject<HTMLDivElement | null>; disc: RefObject<HTMLSpanElement | null>; deck: RefObject<HTMLDivElement | null> };
@@ -24,8 +23,6 @@ type Props = {
   onAt: (id: RecordId) => void;
   /** put the one in the middle on */
   onOpen: () => void;
-  how: How;
-  onHow: (h: How) => void;
   /** the singer a singer special is for ("" until picked) */
   singer: string;
   onSinger: (key: string) => void;
@@ -40,9 +37,6 @@ type Props = {
   /** one phone: who's playing is up to them. One alone keeps the table's names for next time */
   alone?: boolean;
   onAlone?: (alone: boolean) => void;
-  /** at a table of phones: a race to answer, or everyone picks */
-  race?: boolean;
-  onRace?: (race: boolean) => void;
   /** how each looks (a table's seats have their own colours) */
   looksBy?: ReturnType<typeof useLooks>;
   /** only watching (online: the host is choosing) */
@@ -51,10 +45,11 @@ type Props = {
 };
 
 /**
- * Where a game starts (Dec 21): the crate, one line of settings, and the record player waiting underneath
- * with everyone round it. Two taps to play: the site's card, and 放这张.
+ * Where a game starts (Dec 21): the crate, and the record player waiting underneath with everyone round
+ * it. How it's played is one line above the button, as in every game (How.tsx). Two taps to play: the
+ * site's card, and 放这张.
  */
-export function Shelf({ recs, at, onAt, onOpen, how, onHow, singer, onSinger, singerOpen, onSingerOpen, mix, onMix, say, refs, people, alone = false, onAlone, race, onRace, looksBy, disabled = false, children }: Props) {
+export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, onSingerOpen, mix, onMix, say, refs, people, alone = false, onAlone, looksBy, disabled = false, children }: Props) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const rec = recs.find((r) => r.id === at) ?? recs[0];
@@ -73,21 +68,21 @@ export function Shelf({ recs, at, onAt, onOpen, how, onHow, singer, onSinger, si
       <div className="shf-crate" ref={refs.crate}>
         <Crate recs={recs} at={at} onAt={onAt} onOpen={onOpen} titles={singerName ? { singer: singerName } : undefined} discRef={refs.disc} disabled={disabled} />
       </div>
-      <p className="shf-sub">{say?.[rec.id] ?? (zh ? rec.sub.zh : rec.sub.en)}</p>
-      <div className="shf-set">
-        {rec.kind !== "own" && rec.kind !== "daily" && <HowPill how={how} onHow={onHow} level={rec.kind !== "melody"} disabled={disabled} gel={rec.gel} race={race} onRace={onRace} />}
-        {onAlone && rec.kind !== "daily" && <WhoPill n={people.length} onOpen={() => setWho(true)} />}
-        {rec.kind === "singer" && !disabled && (
+      <div className="shf-sub">
+        {rec.kind === "singer" && singer && !disabled ? (
           <button type="button" className="hw-pill" aria-haspopup="dialog" onClick={() => onSingerOpen(true)}>
             <Mic size={17} aria-hidden="true" />
-            {singer ? (zh ? "换一位" : "Change") : zh ? "选歌手" : "Pick a singer"}
+            <span>{singerName}</span>
+            <em>{zh ? "换一位" : "Change"}</em>
           </button>
-        )}
-        {rec.kind === "mix" && !disabled && (
-          <button type="button" className="hw-pill shf-mix" aria-haspopup="dialog" onClick={() => setMixing(true)}>
+        ) : rec.kind === "mix" && !disabled ? (
+          <button type="button" className="hw-pill" aria-haspopup="dialog" onClick={() => setMixing(true)}>
             <ListMusic size={17} aria-hidden="true" />
             <span>{poolWords(mix, zh)}</span>
+            <em>{zh ? "调" : "Mix"}</em>
           </button>
+        ) : (
+          <p>{say?.[rec.id] ?? (zh ? rec.sub.zh : rec.sub.en)}</p>
         )}
       </div>
       <div className="shf-peek">
@@ -118,7 +113,7 @@ export function Shelf({ recs, at, onAt, onOpen, how, onHow, singer, onSinger, si
   );
 }
 
-/** Everyone who's playing, round the record player, each in the colour that will be their buzzer. */
+/** Everyone who's playing, round the record player, each in the colour that will be their buzzer; and a place for one more. */
 function Crowd({ people, looks, onEdit, zh }: { people: { id: string; name: string }[]; looks: ReturnType<typeof useLooks>; onEdit?: () => void; zh: boolean }) {
   const inner = (
     <>
@@ -128,6 +123,14 @@ function Crowd({ people, looks, onEdit, zh }: { people: { id: string; name: stri
           <small>{p.name}</small>
         </span>
       ))}
+      {onEdit && (
+        <span className="shf-one shf-plus">
+          <i>
+            <Plus aria-hidden="true" />
+          </i>
+          <small>{zh ? "加人" : "Add"}</small>
+        </span>
+      )}
     </>
   );
   const cls = `shf-crowd n${Math.min(people.length, 15)} ${people.length > 6 ? "is-many" : ""}`;

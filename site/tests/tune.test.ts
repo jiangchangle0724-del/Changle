@@ -5,7 +5,7 @@
  *   npx tsx tests/tune.test.ts
  */
 import { RECORD_IDS } from "../src/data/recordIds";
-import { CRATE, isList, LISTS, poolOfRec, recOf, shelf } from "../src/data/records";
+import { firstRec, CRATE, isList, LISTS, poolOfRec, recOf, shelf } from "../src/data/records";
 import { SONG_ROWS } from "../src/data/songs";
 import { challengeCode, readChallenge } from "../src/party/tune/challenge";
 import { dailyIds, dailySeed, DAILY_SONGS } from "../src/party/tune/daily";
@@ -92,11 +92,12 @@ for (const id of LISTS) {
 
 /* the shelf through the year */
 {
-  const on = (d: string, zh = true) => shelf(zh, new Date(`${d}T12:00:00`)).map((r) => r.id);
-  ok(on("2026-12-21")[0] === "hits" && on("2026-12-21")[1] === "xmas" && !on("2026-12-21").includes("cny"), "December: 圣诞 right after 人人会唱");
-  ok(on("2027-02-06")[1] === "cny" && !on("2027-02-06").includes("xmas"), "New Year: 新年 there instead");
+  const on = (d: string, zh = true, daily = true) => shelf(zh, new Date(`${d}T12:00:00`), daily).map((r) => r.id);
+  ok(on("2026-12-21").slice(0, 3).join() === "daily,hits,xmas" && firstRec(true) === "hits" && !on("2026-12-21").includes("cny"), "December: it opens at 人人会唱, today's record on its left and 圣诞 on its right");
+  ok(on("2027-02-06")[2] === "cny" && !on("2027-02-06").includes("xmas"), "New Year: 新年 there instead");
   ok(!on("2027-06-01").some((x) => x === "xmas" || x === "cny") && on("2027-06-01").length === CRATE.length - 2, "the rest of the year neither, and everything else is there");
-  ok(on("2027-06-01", false)[0] === "en" && new Set(on("2027-06-01", false)).size === CRATE.length - 2, "an English phone starts at Pop Hits, nothing lost");
+  ok(on("2027-06-01", false)[1] === "en" && firstRec(false) === "en" && new Set(on("2027-06-01", false)).size === CRATE.length - 2, "an English phone starts at Pop Hits, nothing lost");
+  ok(on("2027-06-01", true, false)[1] === "hits" && !on("2027-06-01", true, false).includes("daily") && on("2027-06-01", true, false).length === CRATE.length - 3, "at a table of phones: no record of the day, and still one on either side");
   ok(CRATE.filter((r) => isList(r.id)).length === LISTS.length, "every list is on the shelf");
 }
 

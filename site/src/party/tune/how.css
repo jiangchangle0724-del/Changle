@@ -1,8 +1,20 @@
-/* 猜歌名: how it's played (How.tsx), one line on the shelf and one sheet behind it. */
+/* 猜歌名: how it's played (How.tsx). The line and its sheet are every game's (games/GameShell.css,
+   games/Setup.css); here only what this game adds. */
+
+/* a table's guests read it, the host changes it */
+.hw-still {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+/* what a record of its own asks for (whose songs, what's in the mix), under its sleeve */
 .hw-pill {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
   min-height: var(--tap);
   padding: 0 var(--space-4);
   border: 0;
@@ -18,73 +30,17 @@
   flex: none;
   color: var(--color-text-2);
 }
-.hw-pill:active:not(.is-still) {
-  background: var(--color-raised);
+.hw-pill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.hw {
-  display: grid;
-  gap: var(--space-4);
-  padding-bottom: var(--space-2);
-}
-.hw-levels {
-  display: grid;
-  gap: var(--space-2);
-}
-.hw-level {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 68px;
-  padding: 10px var(--space-4);
-  border: 0;
-  border-radius: var(--r-panel);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-  color: var(--color-text);
-  text-align: left;
-}
-.hw-level[aria-checked="true"] {
-  box-shadow: inset 0 0 0 2.5px var(--gel);
-  background: color-mix(in srgb, var(--gel) 16%, var(--color-surface));
-}
-.hw-level span {
-  display: grid;
-  gap: 3px;
-}
-.hw-level strong {
-  font-size: var(--text-lg);
-  font-weight: 800;
-}
-.hw-level small {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-.hw-level i {
+.hw-pill em {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--color-line);
-}
-.hw-level[aria-checked="true"] i {
-  background: var(--gel);
-  box-shadow: none;
-  color: var(--color-bg);
-}
-.hw-count {
-  display: grid;
-  gap: var(--space-2);
-}
-.hw-count strong {
-  font-size: var(--text-md);
-}
-.hw-say {
-  color: var(--color-text-2);
+  color: var(--gel);
   font-size: var(--text-sm);
-  line-height: 1.45;
-  text-align: center;
+  font-style: normal;
+}
+.hw-pill:active {
+  background: var(--color-raised);
 }

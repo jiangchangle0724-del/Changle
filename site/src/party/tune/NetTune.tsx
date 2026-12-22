@@ -23,7 +23,7 @@ import { sleeveSlide } from "./deckSound";
 import { Finale } from "./Finale";
 import { leaveShelf, useFlight, type From } from "./flight";
 import { Four } from "./Four";
-import type { How } from "./How";
+import { HowLine, type How } from "./How";
 import { netResult } from "./netResult";
 import { hookOf, tuneChoice } from "./parts";
 import type { Result } from "./result";
@@ -54,7 +54,7 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
   const dj = v.mode === "dj";
   // (the DJ plays the songs, so the DJ isn't guessing)
   const playing = useMemo(() => players.filter((s) => !dj || s.id !== host), [players, dj, host]);
-  const seatKey = `${host}|${(room?.seats ?? []).map((s) => `${s.id}:${s.uid ? (s.ac ?? 0) : ""}`).join()}`;
+  const seatKey = `${host}|${(room?.seats ?? []).map((s) => `${s.id}:${s.c}:${s.h}`).join()}`;
   const looks = useMemo(() => looksOfSeats(room?.seats ?? [], host), [seatKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const song = useNetSong(v, true);
   const rec = recOf(v.mode, v.pool);
@@ -457,7 +457,7 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
   const zh = lang === "zh";
   const [today] = useState(() => new Date());
   // (today's record is for one, on a phone of their own)
-  const recs = useMemo(() => shelf(zh, today).filter((r) => r.kind !== "daily"), [zh, today]);
+  const recs = useMemo(() => shelf(zh, today, false), [zh, today]);
   const on = recOf(v.mode, v.pool).id;
   const [at, setAt] = useState<RecordId>(on);
   const [singer, setSinger] = useState(v.pool.startsWith("@") ? v.pool.slice(1) : "");
@@ -530,8 +530,6 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
       at={isHost ? at : on}
       onAt={flip}
       onOpen={open}
-      how={how}
-      onHow={setHow}
       singer={isHost ? singer : theirs}
       onSinger={(who) => {
         setSinger(who);
@@ -545,8 +543,6 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
         setMix(pool);
         show("mix", singer, pool);
       }}
-      race={!v.quiz}
-      onRace={(race) => g("quiz", { on: !race })}
       looksBy={looks}
       refs={refs}
       people={people}
@@ -554,6 +550,9 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
     >
       <div className="nt-acts is-one">
         {v.noSongs && <p className="nt-wait">{zh ? "这样挑，一首歌都没有，换一张试试" : "No songs in that mix. Try another record"}</p>}
+        {REC[isHost ? at : on].kind !== "own" && (
+          <HowLine how={how} onHow={setHow} level={REC[isHost ? at : on].kind !== "melody"} race={!v.quiz} onRace={(race) => g("quiz", { on: !race })} gel={REC[isHost ? at : on].gel} disabled={!isHost} />
+        )}
         {isHost ? (
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={open}>
             {picking ? <Mic size={19} aria-hidden="true" /> : <PlayIcon size={18} aria-hidden="true" />}
@@ -577,8 +576,8 @@ function Rules({ zh, custom }: { zh: boolean; custom: boolean }) {
       </p>
       <p>
         {zh
-          ? `点唱片下面那行字可以改：难，只写歌名；一秒猜歌，先一起放一秒，6 秒后放三秒，13 秒后一直放。八音盒不用联网；放你自己的歌，由主人放、主人判。最后一名${custom ? "受罚" : "喝两口"}。`
-          : `Change it from the line under the record: Hard shows titles only; One second plays one second, three at 6 s, the rest from 13 s. The Music Box needs no internet; with Your Own Music the host plays and judges. Last place ${custom ? "takes the penalty" : "drinks two"}.`}
+          ? `点按钮上面那行字可以改：难，只写歌名；一秒猜歌，先一起放一秒，6 秒后放三秒，13 秒后一直放。八音盒不用联网；放你自己的歌，由主人放、主人判。最后一名${custom ? "受罚" : "喝两口"}。`
+          : `Change it from the line above the button: Hard shows titles only; One second plays one second, three at 6 s, the rest from 13 s. The Music Box needs no internet; with Your Own Music the host plays and judges. Last place ${custom ? "takes the penalty" : "drinks two"}.`}
       </p>
     </div>
   );

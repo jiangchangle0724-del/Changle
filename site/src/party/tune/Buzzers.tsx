@@ -1,45 +1,29 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
 import { DumplingArt } from "../dj/crowd/Dumpling";
 import { isXmas, propsOf, type Prop } from "../dj/crowd/moves";
 import { colorOf } from "../dj/crowd/who";
 import type { SeatView } from "../../shared/protocol";
+import { personColor } from "../../lib/people";
 import { useStore } from "../../store";
 import "../../ui/base.css";
 import "./buzzers.css";
 
 /** How someone looks on this phone: a colour nobody else has, and something of their own on their head. */
 export type Look = { color: string; prop: Prop };
-/** the site's gels, in an order that keeps the first few as far apart as they go */
-const COLORS = ["#ff5fa2", "#31b9ff", "#ffb82e", "#4be38f", "#b072ff", "#ff6b5e", "#b6e83a", "#2ed3d9", "#e765f0", "#ff8c42", "#8c86ff", "#f5df3b", "#5b9bff", "#22d3a6", "#ff9cc5"];
 
+/** One phone: tonight's people in the colours they have everywhere on it (their place in the list). */
 export function looksOf(ids: string[]): Map<string, Look> {
   const props = propsOf(ids, undefined, isXmas(new Date()));
-  return new Map(ids.map((id, i) => [id, { color: COLORS[i % COLORS.length], prop: props.get(id) ?? "sprout" }]));
+  return new Map(ids.map((id, i) => [id, { color: personColor(i), prop: props.get(id) ?? "sprout" }]));
 }
-/**
- * A table's seats with no two the same colour (until there are more people than colours): whoever sat
- * down first keeps their face's own, the next gets one well away from it. In a race the colour is who
- * you are, on every phone and on the big screen (its 3D floor takes these seats as they come).
- */
-export function apart(seats: SeatView[]): SeatView[] {
-  const used = new Set<number>();
-  return seats.map((s) => {
-    const own = (s.uid ? (s.ac ?? 0) : colorFor(s.id)) % AV_COLORS.length;
-    let c = own;
-    for (let i = 0; used.has(c) && i < AV_COLORS.length; i++) c = (c + 4) % AV_COLORS.length;
-    used.add(c);
-    return c === own ? s : { ...s, uid: s.uid || "guest", ac: c };
-  });
-}
-/** A table's seats, as they look at the DJ booth and on the big screen: their face's own colour. */
+/** A table's seats, as they look at the DJ booth and on the big screen: a colour nobody else there has. */
 export function looksOfSeats(seats: SeatView[], host: string | undefined): Map<string, Look> {
   const props = propsOf(
     seats.map((s) => s.id),
     host,
     isXmas(new Date()),
   );
-  return new Map(apart(seats).map((s) => [s.id, { color: colorOf(s), prop: props.get(s.id) ?? "sprout" }]));
+  return new Map(seats.map((s) => [s.id, { color: colorOf(s), prop: props.get(s.id) ?? "sprout" }]));
 }
 export const useLooks = (people: { id: string }[]) => {
   const key = people.map((p) => p.id).join("|");

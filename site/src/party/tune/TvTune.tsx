@@ -11,7 +11,7 @@ import type { TvViewProps } from "../../tv/views";
 import type { Say } from "../dj/Floor";
 import { Floor3D } from "../dj/Floor3D";
 import { Bloom } from "./Bloom";
-import { apart, Buddy, looksOfSeats, type BuddyMood, type Look } from "./Buzzers";
+import { Buddy, looksOfSeats, type BuddyMood, type Look } from "./Buzzers";
 import { poolWords } from "./ChallengeParts";
 import { Crate } from "./Crate";
 import { Deck, type DeckMood } from "./Deck";
@@ -52,9 +52,9 @@ export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
   useEffect(() => (sound ? holdBackground() : undefined), [sound]);
 
   // everyone in the colour and the hat they have on the phones (the DJ plays the songs, so isn't guessing)
-  const seatKey = `${host}|${dj}|${seats.map((s) => `${s.id}:${s.uid ? (s.ac ?? 0) : ""}:${s.on}:${s.watch}:${s.name}`).join()}`;
+  const seatKey = `${host}|${dj}|${seats.map((s) => `${s.id}:${s.c}:${s.h}:${s.on}:${s.watch}:${s.name}`).join()}`;
   const looks = useMemo(() => looksOfSeats(seats, host), [seatKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const floor = useMemo(() => apart(seats).filter((s) => players.some((p) => p.id === s.id) && (!dj || ready || s.id !== host)), [seatKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const floor = useMemo(() => seats.filter((s) => players.some((p) => p.id === s.id) && (!dj || ready || s.id !== host)), [seatKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- the song is out: its cover, and what it brought each of them ---------- */
 
@@ -187,7 +187,7 @@ export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
 /** The host's crate, going by on the TV as they flip through it. */
 function Ready({ v, rec, host, zh }: { v: TuneView; rec: Rec; host: string; zh: boolean }) {
   const [today] = useState(() => new Date());
-  const recs = useMemo(() => shelf(zh, today).filter((r) => r.kind !== "daily"), [zh, today]);
+  const recs = useMemo(() => shelf(zh, today, false), [zh, today]);
   const special = v.pool.startsWith("@") ? specialBy(v.pool.slice(1)) : null;
   const titles: Partial<Record<RecordId, string>> | undefined = special ? { singer: specialName(special, zh) } : undefined;
   const how = [v.mode === "songs" && levelName(v.snap ? "snap" : v.hard ? "hard" : "easy", zh), v.mode === "dj" ? (zh ? "抢答" : "Buzz in") : v.quiz ? (zh ? "一起选" : "Everyone picks") : zh ? "抢答" : "Buzz in", songsWord(v.total, zh)].filter(Boolean).join(" · ");

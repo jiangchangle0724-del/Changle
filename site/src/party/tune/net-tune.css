@@ -250,7 +250,6 @@
 }
 .nt-acts.is-one {
   grid-template-columns: 1fr;
-  gap: var(--space-1);
 }
 .nt-wait {
   display: grid;

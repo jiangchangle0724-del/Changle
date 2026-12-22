@@ -1,4 +1,4 @@
-/* 猜歌名's first screen (Shelf.tsx): the crate, one line of settings, the player waiting underneath. */
+/* 猜歌名's first screen (Shelf.tsx): the crate, a line about the record, the player waiting underneath. */
 .shf {
   /* the player is as big here as it will be on the next screen (table.css): it only has to move */
   --tt-w: min(100vw - 2 * var(--gutter), var(--page-max) - 2 * var(--gutter), 60svh);
@@ -7,6 +7,11 @@
   flex-direction: column;
   min-height: 0;
 }
+/* (the shell stands a game in the middle of its room, games/GameShell.css; this one fills all of it) */
+.screen.game-screen > .game-body:has(> :is(.shf, .shf-ask, .shf-stuck, .tb, .fin))::before,
+.screen.game-screen > .game-body:has(> :is(.shf, .shf-ask, .shf-stuck, .tb, .fin))::after {
+  content: none;
+}
 .shf-crate {
   margin: 0 calc(-1 * var(--gutter));
   padding-top: var(--space-6);
@@ -14,28 +19,22 @@
 .shf-crate .crate-row {
   --slot: clamp(150px, min(60vw, 30svh), 320px);
 }
+/* (two lines of words or one button, the same height: nothing moves as the records go by) */
 .shf-sub {
-  min-height: calc(2 * 1.45 * var(--text-md));
-  margin: 0;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  height: max(var(--tap), 2 * 1.45 * var(--text-md));
   padding: 0 var(--space-4);
   color: var(--color-text-2);
   font-size: var(--text-md);
+}
+.shf-sub > p {
+  align-self: start;
+  margin: 0;
   line-height: 1.45;
   text-align: center;
   text-wrap: balance;
-}
-.shf-set {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  margin-top: var(--space-2);
-}
-.shf-mix span {
-  max-width: 44vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* the player, as far as the screen shows it */
 .shf-peek {
@@ -88,8 +87,35 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* a place for one more */
+.shf-plus i {
+  display: grid;
+  place-items: center;
+  height: clamp(54px, 11svh, 84px);
+}
+.shf-plus svg {
+  box-sizing: content-box;
+  width: 20px;
+  height: 20px;
+  padding: 13px;
+  border-radius: 38%;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text-2);
+}
+.shf-plus small {
+  color: var(--color-text-2);
+}
 .is-many .shf-one {
   margin-inline: -4px;
+}
+.is-many .shf-plus i {
+  height: clamp(40px, 7svh, 56px);
+}
+.is-many .shf-plus svg {
+  width: 16px;
+  height: 16px;
+  padding: 9px;
 }
 .is-many .shf-one .bd {
   height: clamp(40px, 7svh, 56px);
@@ -105,7 +131,7 @@
     padding-block: 8px 18px;
   }
   .shf-sub {
-    min-height: calc(2 * 1.45 * var(--text-sm));
+    height: var(--tap);
     font-size: var(--text-sm);
   }
 }
@@ -116,13 +142,6 @@
   .shf-crate .crate-all {
     top: -38px;
   }
-  .shf-sub {
-    min-height: calc(1.45 * var(--text-sm));
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-wrap: nowrap;
-    white-space: nowrap;
-  }
   .shf-peek {
     min-height: 112px;
   }
@@ -130,42 +149,52 @@
     padding-top: 20px;
   }
 }
-/* a phone on its side: the crate on the left, the rest beside it */
+/* a phone on its side: the crate on the left, everything else beside it */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .shf {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-    column-gap: var(--space-4);
+    --shf-left: min(54vw, 100svh + 40px);
+    position: static;
+    padding-left: calc(var(--shf-left) + var(--space-2));
   }
   .screen.game-screen > .game-body > .shf {
+    width: auto;
     max-width: none;
+    margin-inline: 0;
   }
   .shf-crate {
-    grid-row: 1 / 4;
-    align-self: center;
+    position: absolute;
+    top: 54px;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    width: var(--shf-left);
     margin: 0;
     padding-top: 0;
   }
   .shf-crate .crate-row {
-    --slot: min(54svh, 26vw);
+    --slot: min(100svh - 150px, 27vw);
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
     mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
   }
   .shf-crate .crate-all {
     top: auto;
-    bottom: -14px;
+    bottom: -24px;
     right: auto;
     left: 50%;
     translate: -50% 0;
   }
   .shf-sub {
-    min-height: 0;
+    height: var(--tap);
     font-size: var(--text-sm);
   }
   .shf-peek {
     min-height: 90px;
     margin: 0;
+  }
+  .game-screen:has(.shf) > .game-foot {
+    margin-left: calc(min(54vw, 100svh + 40px) + var(--space-2) - var(--gutter));
   }
 }
 @media (min-width: 720px) and (min-height: 521px) {
@@ -177,9 +206,9 @@
     mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
   }
   .shf-sub {
-    min-height: calc(1.45 * var(--text-md));
+    height: var(--tap);
   }
-  .game-screen:has(.shf) > .game-actions {
+  .game-screen:has(.shf) > .game-foot > * {
     width: min(100%, 520px);
     margin-inline: auto;
   }

@@ -388,14 +388,14 @@ def no_answer_yet(t, label):
 
 
 def tn_record(host, words, how=()):
-    """The host turns the crate to a record, and changes the line under it."""
+    """The host turns the crate to a record, and changes the line above the button."""
     host.locator(".crate-all").click()
     host.locator(".crate-grid button", has_text=words).first.click()
     host.wait_for_timeout(1200)
     if how:
-        host.locator(".hw-pill").click()
+        host.locator(".game-setup").click()
         for w in how:
-            host.locator(".hw").get_by_role("radio", name=re.compile(w)).first.click()
+            host.locator(".game-setup-body").get_by_role("button", name=re.compile(w)).first.click()
         host.get_by_role("button", name=re.compile("^(好了|Done)$")).click()
         host.wait_for_timeout(400)
 
