@@ -54,7 +54,7 @@ export function sceneOf(rule: Pick<Rule, "id">, small = false): Scene {
 }
 
 /** How a 团子 at the table can look. */
-export type Mood = "idle" | "blink" | "wow" | "cheer" | "tipsy" | "drunk" | "drink" | "nose";
+export type Mood = "idle" | "blink" | "wow" | "cheer" | "tipsy" | "drunk" | "drink" | "cup" | "nose";
 export const seatArt = (color: number, mood: Mood) => `${ROGUE_ART}/seat/${color}-${mood}.webp`;
 
 /** Pictures already asked for, held so the browser keeps them at hand. */

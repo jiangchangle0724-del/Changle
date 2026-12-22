@@ -445,7 +445,11 @@ export function makeStage(o: {
   };
 
   // (who's called has to show, names and all: this one never runs on under the edict)
-  const callShot = (n: number): Shot => (wide > 0.55 ? { x: 0, y: 1.2, z: 1.9, yaw: 0, pitch: 0.11, w: 5.6, h: 3.35, least: 0.2 } : { x: 0, y: 1.08, z: 2.3, yaw: 0, pitch: 0.13, w: n > 2 ? 3.75 : 3.05, h: 3.2, least: 0.2 });
+  /** (with three out front it's taken from a little to one side, or the middle one's slip would hide the king) */
+  const callShot = (n: number): Shot => {
+    const yaw = n > 2 ? 0.15 : 0;
+    return wide > 0.55 ? { x: 0, y: 1.2, z: 1.9, yaw, pitch: 0.11, w: 5.6, h: 3.35, least: 0.2 } : { x: 0, y: n > 2 ? 1.04 : 1.08, z: 2.3, yaw, pitch: 0.13, w: n > 2 ? 3.75 : 3.05, h: n > 2 ? 3.3 : 3.2, least: 0.2 };
+  };
 
   function* calling(king: Person, s: Extract<Show, { at: "call" }>, settle: boolean): Script {
     const called = s.called.map((c) => ({ ...c, p: people.get(c.id) })).filter((c): c is Summoned & { p: Person } => !!c.p);
@@ -913,6 +917,8 @@ export function makeStage(o: {
       if (s?.at === "call") frame({ ...callShot(s.called.length), ...(s.called.some((c) => c.id === s.king) ? { y: 1.36, h: 3.8 } : { y: 1.2, h: 3.4 }) }, 1, true);
       else frame(shot, 1, true);
       aim(0);
+      // (nobody's caught with their eyes shut)
+      for (const p of people.values()) p.look();
       renderer.render(scene, camera);
       const canvas = document.createElement("canvas");
       canvas.width = w;

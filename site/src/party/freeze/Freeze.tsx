@@ -273,6 +273,8 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   /* ---- the phone as the judge ---- */
   const camOn = !!setup.cam && phase !== "end" && (fc.status === "on" || fc.status === "loading");
+  /** the picture is up, but what sees people in it is still on its way: this round they judge by eye */
+  const noJudge = camOn && fc.status === "loading";
   useWakeLock(phase !== "setup" || camOn);
   useMirrorDemo(fc.get(), camOn && phase === "setup" && fc.status === "on");
   // nobody seen moving and nobody at the phone: the next round starts by itself
@@ -307,10 +309,21 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const pose = tune?.pose ?? -1;
   const winner = phase === "end" && mode === "out" ? alive[0] : undefined;
   const lit = phase === "setup" || phase === "ready" ? titleSign(zh) : phase === "end" ? { word: winner ? name[winner] : zh ? "都是\n木头人" : "Well\nfrozen" } : litSign({ zh, round, pose, part: part === "wait" ? "wait" : part, fresh: tune?.fresh ?? null, fooled });
-  const camNote = setup.cam ? camTrouble(fc.status, zh) : null;
+  const camNote = setup.cam ? camTrouble(fc.status, zh, fc.coming) : null;
   const judging = phase === "freeze" || phase === "judge";
   const canPush = judging || (phase === "dance" && part === "slow");
   const caughtNow = moved.filter((id) => alive.includes(id)).length;
+  /** what whoever is at the phone is asked, through the hold and after it */
+  const ask = (): [zh: string, en: string] => {
+    if (noJudge) return ["裁判还没到，这轮自己看：谁动了？点名字", "The judge isn't here yet. Who moved? Tap their name"];
+    if (phase === "freeze") return camOn ? ["别动！谁动谁现原形", "Hold it! Move and you turn back"] : ["谁动了？点一下推倒他", "Who moved? Tap to push them over"];
+    if (camOn) {
+      if (fc.moved) return ["红框里动了的是谁？点名字", "Who's in the red boxes? Tap their names"];
+      if (!fc.here) return ["没看到人：把手机对准大家", "Nobody in view: point the phone at everyone"];
+      return ["没看到谁动。漏了谁？点名字", "Nobody seen moving. Missed someone? Tap their name"];
+    }
+    return pose >= 0 ? ["谁动了，或者没摆好？点一下推倒", "Who moved, or missed the pose? Tap to push them over"] : ["好了，可以动了。谁动了？推倒他", "At ease. Who moved? Push them over"];
+  };
 
   const rules = (
     <>
@@ -364,9 +377,9 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     phase === "setup" || phase === "ready" ? (
       <>
         {phase === "setup" && FreezeCamera.supported() && (
-          <button type="button" className="btn btn-ghost btn-lg fz-mirror" aria-pressed={!!setup.cam} onClick={() => judgeByCam(!setup.cam)}>
-            {setup.cam ? <CameraOff size={18} aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />}
-            {setup.cam ? (zh ? "关摄像头" : "Camera off") : zh ? "手机当裁判" : "Phone judges"}
+          <button type="button" className="btn btn-ghost btn-lg fz-mirror" aria-pressed={!!setup.cam && !fc.down} onClick={() => judgeByCam(!setup.cam || fc.down)}>
+            {setup.cam && !fc.down ? <CameraOff size={18} aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />}
+            {setup.cam ? (fc.down ? (zh ? "再试一次" : "Try again") : zh ? "关摄像头" : "Camera off") : zh ? "手机当裁判" : "Phone judges"}
           </button>
         )}
         <button
@@ -482,47 +495,23 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         </div>
         <div className="fz-foot">
           {phase === "setup" && (camOn ? <MirrorHint here={fc.here} /> : <HowTo step={demo.step} />)}
-          {phase === "setup" && camNote && !camOn && <p className="hint fz-center">{camNote}</p>}
+          {phase === "setup" && camNote && !camOn && (
+            <p className="hint fz-center fz-cam-down" role="status">
+              {camNote}
+            </p>
+          )}
           {phase === "ready" && <p className="fz-line">{zh ? `接着第 ${Math.max(1, round)} 轮，准备好就放音乐` : `Back to round ${Math.max(1, round)}. Start the music when you're ready`}</p>}
           {phase === "dance" && (
             <>
               {part === "slow" ? <p className="fz-line is-ask">{zh ? "谁动得快？点一下推倒" : "Anyone moving fast? Tap to push them over"}</p> : <RoundNote fresh={tune?.fresh ?? null} pose={pose} />}
               {!tune?.fresh && pose < 0 && part !== "slow" && <p className="fz-line">{zh ? "跳！音乐随时会停" : "Dance! It can stop any moment"}</p>}
-              {camNote && <p className="hint fz-center">{camNote}</p>}
+              {camNote && !camOn && <p className="hint fz-center">{camNote}</p>}
               <SoundLine playing onRestart={restart} />
             </>
           )}
           {judging && (
             <>
-              <p className="fz-line is-ask">
-                {phase === "freeze"
-                  ? camOn
-                    ? zh
-                      ? "别动！谁动谁现原形"
-                      : "Hold it! Move and you turn back"
-                    : zh
-                      ? "谁动了？点一下推倒他"
-                      : "Who moved? Tap to push them over"
-                  : camOn && fc.moved
-                    ? zh
-                      ? "红框里动了的是谁？点名字"
-                      : "Who's in the red boxes? Tap their names"
-                    : camOn && !fc.here
-                      ? zh
-                        ? "没看到人：把手机对准大家"
-                        : "Nobody in view: point the phone at everyone"
-                      : camOn
-                        ? zh
-                          ? "没看到谁动。漏了谁？点名字"
-                          : "Nobody seen moving. Missed someone? Tap their name"
-                        : pose >= 0
-                      ? zh
-                        ? "谁动了，或者没摆好？点一下推倒"
-                        : "Who moved, or missed the pose? Tap to push them over"
-                      : zh
-                        ? "好了，可以动了。谁动了？推倒他"
-                        : "At ease. Who moved? Push them over"}
-              </p>
+              <p className="fz-line is-ask">{ask()[zh ? 0 : 1]}</p>
               {phase === "freeze" ? <HoldBar endsPerf={cutAt + (tune?.hold ?? 0)} ms={tune?.hold ?? 1} /> : <span className="fz-hold is-done" />}
               {camOn && (
                 <div className="fz-picks">

@@ -95,6 +95,15 @@ export function TubePlayer({
     if (latest.current.held) return;
     latest.current.speaker?.giveWay(false, seconds);
   };
+  /** YouTube won't play this one here. (Still on a moment later, a rooms server that only knows it of a song up next: it's over.) */
+  const refused = (t: Target) => {
+    latest.current.nosong(t.id);
+    if (!t.room) return;
+    window.setTimeout(() => {
+      const on = latest.current.target;
+      if (on?.room && on.id === t.id && on.yt === t.yt) latest.current.done(t.id);
+    }, 2500);
+  };
 
   useEffect(() => {
     const t = new Tube({
@@ -124,11 +133,10 @@ export function TubePlayer({
       },
       bad: (yt) => {
         const L = latest.current;
-        // YouTube won't play it here: the room takes the video off it (its remix plays), or ends it
+        // YouTube won't play it here: the room has another video found for it, or goes on without it
         if (L.target?.yt === yt) {
           back(0.6);
-          if (L.target.room) L.done(L.target.id);
-          else L.nosong(L.target.id);
+          refused(L.target);
         } else if (L.next?.yt === yt) L.nosong(L.next.id);
       },
     });
@@ -182,8 +190,7 @@ export function TubePlayer({
       return;
     }
     if (t.isBad(target.yt)) {
-      if (target.room) L.done(target.id);
-      else L.nosong(target.id);
+      refused(target);
       return;
     }
     // 暂停: held where it is (a song this page hasn't started yet, or a switch into one that lands

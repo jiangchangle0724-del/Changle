@@ -164,7 +164,7 @@ def screens(browser, args, out):
                     pg.locator('.otp-input').wait_for(state="attached")
                     pg.locator('.otp-input').blur()
                 elif name == "postit":
-                    pg.locator('.game-body .btn-primary').tap()
+                    pg.get_by_role("button", name="开始" if lang == "zh" else "Start", exact=True).tap()
                     pg.locator('.pass-curtain').wait_for()
                 elif name == "profile-edit":
                     pg.locator('.topbar-right .icon-btn').tap()
@@ -235,13 +235,11 @@ def interaction_checks(browser, args):
         settle(pg)
         pg.locator('.setup-card .btn').first.tap()
         pg.locator('.cloche-dome').tap()
-        pg.locator('.game-body .btn-primary').tap()
-        pg.locator('.plate-canvas').wait_for()
-        check(pg.locator('.plate-canvas').evaluate('(e) => getComputedStyle(e).touchAction') == 'none', 'drawing: touch-action none')
-        before = pg.locator('.plate-canvas').evaluate('(e) => e.toDataURL()')
-        touch_drag(pg, '.plate-canvas', [(.35, .35), (.4, .4), (.5, .45), (.6, .55)])
-        after = pg.locator('.plate-canvas').evaluate('(e) => e.toDataURL()')
-        check(before != after, 'drawing: touch stroke changes canvas pixels')
+        pg.locator('.draw-choice').first.tap()
+        pg.locator('.dg-pen').first.wait_for()
+        check(pg.locator('.dg-pad').evaluate('(e) => getComputedStyle(e).touchAction') == 'none', 'drawing: touch-action none')
+        touch_drag(pg, '.dg-pad', [(.35, .35), (.4, .4), (.5, .45), (.6, .55)])
+        check(pg.locator('.dg-padtools button').nth(1).is_enabled(), 'drawing: a touch leaves a line that can be undone')
 
         pg.goto(args.base.rstrip('/') + '/settings', wait_until="networkidle")
         settle(pg)

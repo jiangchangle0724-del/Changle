@@ -50,10 +50,11 @@ def mirrors(watcher, tag):
 
 
 def watching(pg, on):
-    """This phone's own seat just watches (or plays again): the switch in the table sheet."""
+    """This phone's own seat just watches (or plays again): from the table sheet to 投到电视."""
     pg.locator(".table-btn").click()
     pg.wait_for_timeout(400)
-    btn = pg.locator(".table-watch button")
+    pg.locator(".ts-tv").click()
+    btn = pg.locator(".cast-phone", has_text=re.compile("我的手机|My phone"))
     if (btn.get_attribute("aria-pressed") == "true") != on:
         btn.click()
     mine = lambda: next(s for s in room(pg)["seats"] if s["id"] == me(pg))
@@ -240,19 +241,20 @@ def t_freeze(host, everyone, watcher, names):
 
 def t_postit(host, everyone, watcher, names):
     T.start_game(host, everyone, "postit")
+    # (the host's own first: then "don't wait for the rest" is there)
+    host.get_by_role("button", name="随机来一个").click()
     host.get_by_role("button", name="不等了，没写的随机").click()
     ok(until(lambda: view(host)["phase"] == "play"), "[post-it] playing")
     time.sleep(0.8)
     order = view(host)["order"]
     ok(len(order) == 3 and me(watcher) not in order, f"[post-it] notes for the three players only ({[names.get(x) for x in order]})")
     asker = by_pid(everyone, view(host)["turn"])
-    asker.locator(".pi-ask input").fill("我是动物吗？")
-    asker.locator(".pi-ask button[type=submit]").click()
+    asker.locator(".pi-card").first.click()
     # (a phone that only watches shows the big screen's view of the game, where the question is .tvp-question)
     mirrors(watcher, "[post-it]")
     ok(until(lambda: watcher.locator(".tvp-question").count()), "[post-it] the watcher's screen hears the question")
     others = [g for g in everyone if g is not watcher and g is not asker]
-    ok(all(g.locator(".pi-reply").count() == 3 for g in others), "[post-it] the other two players answer")
+    ok(all(g.locator(".pi-answer").count() == 3 for g in others), "[post-it] the other two players answer")
     shot(watcher, "postit-play")
     shot(others[0], "postit-play")
     end_game(host, everyone)

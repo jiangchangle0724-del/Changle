@@ -10,11 +10,16 @@ import { useStore } from "../../store";
 import { cameBackFromEnd, handOff, loadTrip, markWent, openTrip, tripPhase, tripUrl, wentTo } from "./link";
 import "../../styles/trip.css";
 
+/** How long everyone sees the boarding pass before the phones leave for the game (ms). It's opened
+ * meanwhile, so this is mostly the wait there'd be anyway; and time to say there's a saved game. */
+const BOARDING_MS = 1800;
+
 /**
- * 到此一游 at the table. The game itself is at changle.ca/trip: the host opens a room there, and
- * every phone goes to it on its own, once. A phone that comes back finds the game still on (and can
- * go back in) or over (and the host takes everyone back to the lobby). A seat that just watches
- * stays here, with the way to the game's big screen (Watch.tsx, or this page when it hosts).
+ * 到此一游 at the table. The game itself is at changle.ca/trip: the host's phone opens a room there by
+ * itself (the host has just picked the game and pressed start: it isn't asked again), and every phone
+ * goes to it on its own, once. A phone that comes back finds the game still on (and can go back in) or
+ * over (and the host takes everyone back to the lobby). A seat that just watches stays here, with the
+ * way to the game's big screen (Watch.tsx, or this page when it hosts).
  */
 export function NetTrip({ v, onLeave }: { v: TripView; onLeave: () => void }) {
   const { room, me, isHost, g, act, nameOf } = useRoom();
@@ -28,6 +33,11 @@ export function NetTrip({ v, onLeave }: { v: TripView; onLeave: () => void }) {
   const [state, setState] = useState<"going" | "back" | "watch" | "over">("going");
   // the game this phone opened: its host goes in to run it, even one who just watches
   const opened = useRef<string | null>(null);
+  // the host has a saved game to carry on: the new one is held back, and the page asks for its code
+  const [asking, setAsking] = useState(false);
+  const held = useRef(false);
+  const boarding = useRef(false);
+  const here = useRef(true);
 
   const go = (code: string) => {
     handOff(nameOf(me), lang, sound);
@@ -67,12 +77,17 @@ export function NetTrip({ v, onLeave }: { v: TripView; onLeave: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, isHost]);
 
-  const open = async (from?: string) => {
+  const open = async (from?: string, atLeast = 0) => {
     if (busy || !table) return;
+    const since = Date.now();
     setBusy(true);
     setError(null);
     const res = from ? await loadTrip(from, table) : await openTrip(table);
+    if (atLeast && !("error" in res)) await new Promise((done) => setTimeout(done, atLeast - (Date.now() - since)));
+    if (!here.current) return;
     setBusy(false);
+    // (said meanwhile that there's a saved game: the room just opened is left empty, and closes by itself)
+    if (atLeast && held.current) return;
     if ("code" in res) {
       opened.current = res.code;
       g("open", { code: res.code });
@@ -87,6 +102,21 @@ export function NetTrip({ v, onLeave }: { v: TripView; onLeave: () => void }) {
             : "Couldn't open the game. Try again in a moment.",
       );
   };
+
+  // Everyone boards by themselves. (Whoever hosts by now: if the first host's phone is gone before the
+  // game is open, the next one's opens it.)
+  useEffect(() => {
+    here.current = true;
+    if (v.code) boarding.current = held.current = false;
+    else if (isHost && table && !boarding.current) {
+      boarding.current = true;
+      void open(undefined, BOARDING_MS);
+    }
+    return () => {
+      here.current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHost, table, v.code]);
 
   const rules = (
     <>
@@ -113,7 +143,22 @@ export function NetTrip({ v, onLeave }: { v: TripView; onLeave: () => void }) {
     body = (
       <>
         <Pass table={table} />
-        {isHost ? (
+        {isHost && !asking && !error ? (
+          <>
+            <Waiting>{zh ? "正在登机，大家一起进去" : "Boarding: everyone goes in together"}</Waiting>
+            <button
+              type="button"
+              className="btn btn-quiet trip-saved"
+              onClick={() => {
+                held.current = true;
+                setBusy(false);
+                setAsking(true);
+              }}
+            >
+              {zh ? "等一下，接着玩上次的存档" : "Wait: carry on a saved game"}
+            </button>
+          </>
+        ) : isHost ? (
           <>
             <p className="hint trip-lead">{zh ? "开局以后，这桌的每个人和大屏都会跟着进去；队伍和时长在下一页选。" : "Everyone at this table, and the big screen, follows you in. Teams and length come next."}</p>
             <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => void open()} disabled={busy}>
@@ -152,7 +197,7 @@ export function NetTrip({ v, onLeave }: { v: TripView; onLeave: () => void }) {
             </form>
           </>
         ) : (
-          <Waiting>{zh ? "等主人开局" : "Waiting for the host to open the game"}</Waiting>
+          <Waiting>{zh ? "正在登机，大家一起进去" : "Boarding: everyone goes in together"}</Waiting>
         )}
         {error && (
           <p className="form-error" role="alert">

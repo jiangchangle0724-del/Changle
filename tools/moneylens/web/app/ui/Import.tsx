@@ -31,6 +31,8 @@ import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room
 import { InboxPanel } from "./Inbox";
 import { dayText } from "./meters";
 import { Many } from "./Many";
+import { heldName } from "./MerchantName";
+import { SavedMark } from "./SavedMark";
 import { readWhole, type Whole } from "./reading";
 import { Statements } from "./Statements";
 import { deleteDrops } from "../../../src/app/inbox";
@@ -630,15 +632,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       const left = kept && sort ? unsorted(store).length : 0;
       return (
         <section class="hero">
-          {/* (saved: a tick that draws itself, as the month's line does) */}
-          {kept && (
-            <span class="saved-mark" aria-hidden="true">
-              <svg viewBox="0 0 48 48" focusable="false">
-                <circle class="saved-ring" cx={24} cy={24} r={20} pathLength={1} />
-                <path class="saved-tick" d="M15 24.5l6.5 6.5L33.5 18" pathLength={1} />
-              </svg>
-            </span>
-          )}
+          {kept && <SavedMark />}
           <Title>{t(step.sent === "savedGone" || step.sent === "savedNowhere" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
           {kept && <p class="lead">{t(step.skipped === 0 ? (step.statements > 1 ? "savedManyNew" : "savedNew") : step.statements > 1 ? "savedMany" : "saved", { n: step.statements, added: step.added, skipped: step.skipped })}</p>}
           {kept && shown.length > 0 && (
@@ -716,7 +710,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
           <label class="check" key={a.id}>
             <input type="radio" name="account" checked={picked === a.id} onChange={() => setPicked(a.id)} />
             <span>
-              {a.name} · {kindText(a.kind)} · {a.currency}
+              {heldName(a.name)} · {kindText(a.kind)} · {a.currency}
             </span>
           </label>
         ))}

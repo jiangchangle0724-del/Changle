@@ -10,6 +10,10 @@ const luminance = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.
 
 test("a round goes from the afternoon to the night; the last one starts at sunset", () => {
   assert.equal(roundHour(180_000, 180_000, {}), 0);
+  // (a gauntlet's third stage of five: from two fifths of the day to three)
+  assert.equal(roundHour(90_000, 90_000, { part: [0.4, 0.6] }), 0.4);
+  assert.ok(Math.abs(roundHour(0, 90_000, { part: [0.4, 0.6] }) - 0.6) < 1e-9);
+  assert.equal(roundHour(45_000, 90_000, { part: [0.4, 0.6], over: true }), 1);
   assert.equal(roundHour(0, 180_000, {}), 1);
   assert.ok(roundHour(180_000, 180_000, { last: true }) > 0.3);
   assert.equal(roundHour(0, 180_000, { last: true }), 1);

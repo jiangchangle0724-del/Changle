@@ -11,16 +11,13 @@ import type { CaseFill } from "../../engine/cases";
 import { dollars } from "../../engine/money";
 import { phoneText, tailOf } from "../../engine/phone";
 import { dueOf, type ItemTotal, type PlaceTotal } from "../../engine/summary";
-import { quantity, weighed, type Order, type OrderLine, type Unit } from "../../engine/types";
-import { t, unitName } from "../i18n";
+import { weighed, type Order, type OrderLine, type Unit } from "../../engine/types";
+import { amountOf, t } from "../i18n";
 
 export type MyOfferPage = OfferResponse<Order>;
 
 export const orderPhone = (order: Order, mask = false): string =>
   order.how === "pickup" || order.phone.length === 4 ? (mask ? "···· " : "") + tailOf(order.phone) : phoneText(order.phone);
-
-/** "2 袋", "1.5 lb" */
-export const amountOf = (unit: Unit, qty: number): string => (weighed(unit) ? `${quantity(unit, qty)} ${unit}` : `${quantity(unit, qty)} ${unitName(unit)}`);
 
 // (a phone number as people write one: src/engine/phone.ts, which a buyer's checkout uses too)
 export { phoneText };

@@ -17,7 +17,8 @@ import { markWent, tripUrl } from "../party/trip/link";
 import type { DanceView, GameView, HangOnView, HideView, TripView } from "../shared/protocol";
 import { useStore } from "../store";
 import { useNoPinch } from "./Frame";
-import { TvCorner, TvPenalties, TvReactions } from "./moments";
+import { Shouts } from "../online/table/Shouts";
+import { TvCorner, TvPenalties } from "./moments";
 import { siteHost } from "./parts";
 import { TvView } from "./views";
 import "../styles/tv.css";
@@ -82,7 +83,7 @@ export default function Watch({ v }: { v: GameView }) {
         <div className="watch-canvas" style={{ transform: `translate(-50%, -50%) scale(${k})`, ["--gel" as string]: GAME_BY_ID[v.id].gel } as CSSProperties}>
           {body}
           {v.id !== "dj" && v.id !== "trip" && v.id !== "hide" && v.id !== "dance" && v.id !== "hangon" && <TvCorner code={code} />}
-          <TvReactions />
+          <Shouts />
           {/* (this phone already stamps a penalty out loud, as every phone at the table does) */}
           {room && <TvPenalties room={room} sound={false} />}
         </div>
@@ -106,7 +107,7 @@ export default function Watch({ v }: { v: GameView }) {
           </button>
         )}
         <div className={`watch-bar ${idle ? "is-idle" : ""}`}>
-          <button type="button" className="watch-btn is-icon" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}>
+          <button type="button" className="watch-btn is-icon" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
             {zh ? "EN" : "中"}
           </button>
           <button
