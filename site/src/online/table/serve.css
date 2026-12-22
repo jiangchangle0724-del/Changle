@@ -87,6 +87,12 @@
   text-align: center;
   text-wrap: balance;
 }
+.serve-name small {
+  display: block;
+  margin-top: calc(var(--unit) * 0.02);
+  font: 700 calc(var(--unit) * 0.042) / 1.4 var(--font-text);
+  letter-spacing: 0;
+}
 .serve-crowd {
   position: absolute;
   left: 50%;
