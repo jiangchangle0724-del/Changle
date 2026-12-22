@@ -6,7 +6,7 @@ import { getLang, t } from "../src/client/i18n";
 
 test("a city or a team between Chinese: no space either side", () => {
   assert.equal(getLang(), "zh");
-  assert.equal(t("jumpAsk", { space: "开普敦" }), "中轴线：跳到正对面的开普敦？");
+  assert.equal(t("jumpAsk", { space: "开普敦" }), "跳到正对面的开普敦？");
   assert.equal(t("log_land", { team: "红队", space: "开罗" }), "红队到了开罗");
   assert.equal(t("log_build", { team: "红队", space: "开罗" }), "红队在开罗盖了一栋");
   assert.equal(t("waitingFor", { who: "红队" }), "等红队…");
