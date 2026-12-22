@@ -542,7 +542,7 @@ function Looking({ game, holder, peek, opened }: { game: GameState; holder: Who;
       <WordLine term={view.term} />
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.div key={holder.id} className="sf-look-book side-picture" initial={{ x: 380, rotate: 14, opacity: 0 }} animate={{ x: 0, rotate: 0, opacity: 1 }} exit={{ x: -380, rotate: -14, opacity: 0 }} transition={{ type: "spring", stiffness: 210, damping: 26 }}>
-          <PeekBook peek={peek} color={holder.color} face={holder.face(100)} title={holder.name} sub={say(S.dictOf)} label={say(S.peekLabel, { name: holder.name })}>
+          <PeekBook peek={peek} color={holder.color} face={holder.face(100)} title={say(S.dictName, { name: holder.name })} sub={say(S.dictOf)} label={say(S.peekLabel, { name: holder.name })}>
             <PartPage honest={view.role === "honest"} term={view.term} definition={view.definition} seeds={view.bluffSeeds} round={r.index} seat={r.speakOrder.indexOf(holder.id)} wrote={r.authorId === holder.id} />
           </PeekBook>
         </motion.div>

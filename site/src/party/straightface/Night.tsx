@@ -3,7 +3,7 @@
  * through: everyone at the table is an entry (what their name has come to mean, and how to use it), and
  * after them the words the table learned.
  */
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { SENSES, type Sense } from "../../data/straightfaceNight";
 import type { Lang, T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
@@ -12,6 +12,7 @@ import { careers, traits } from "../../shared/straightface/night";
 import type { Career, GameState, Level } from "../../shared/straightface/types";
 import { useStore } from "../../store";
 import { Entry } from "./Entry";
+import { serifEms } from "./fit";
 import { points, useSay, type Say } from "./say";
 import { S } from "./text";
 import { THING } from "./things";
@@ -119,7 +120,7 @@ export function Night({ night, who, board, penalty }: { night: NightData; who: (
               <span className="slip-who">
                 <Worn who={who(p.id)} as={p.place === 1 ? "winner" : null} size={52} />
                 <span>
-                  <strong className="entry-word">{p.name}</strong>
+                  <strong className="entry-word" style={{ ["--ems" as string]: serifEms(p.name) } as CSSProperties}>{p.name}</strong>
                   <i>{p.kind}</i>
                 </span>
               </span>

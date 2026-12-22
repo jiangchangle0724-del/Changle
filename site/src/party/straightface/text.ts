@@ -12,7 +12,9 @@ export const S = {
   judgeSits: t("裁判是 {name}，不许偷看", "{name} judges. No peeking"),
   handOut: t("发词典，先给 {name}", "Hand out. {name} first"),
   // your own dictionary
-  dictOf: t("的词典", "’s dictionary"),
+  /** the gold plate on a cover, in two lines */
+  dictName: t("{name}", "{name}’s"),
+  dictOf: t("的词典", "dictionary"),
   phoneTo: t("手机给 {name}", "Phone to {name}"),
   peekHow: t("按住，翻开看", "Hold to open"),
   peekAgain: t("再看", "Again"),
@@ -135,7 +137,7 @@ export const S = {
 
   // online: every phone its own
   roundOf: t("第 {n} / {m} 轮", "Round {n} / {m}"),
-  judgeListens: t("裁判 {name} 在听", "{name}, the judge, is listening"),
+  judgeListens: t("裁判 {name} 在听", "{name} is listening"),
   nightTied: t("{names} 并列第一", "{names} tie for first"),
   needMore: t("还差 {n} 个人", "{n} more to start"),
   lookAgain: t("按住，再看词典", "Hold for your dictionary"),
@@ -158,11 +160,11 @@ export const S = {
   betPick: t("你押谁是老实人？", "Who do you think is honest?"),
   betDone: t("押了 {name}，等大家押完", "You bet on {name}. Waiting for the rest."),
   betsIn: t("{n}/{m} 人押了", "{n} of {m} bets in"),
-  betsNow: t("大家在押谁是老实人", "Everyone is betting on who is honest"),
+  betsNow: t("大家在押谁是老实人", "Everyone is placing bets"),
   closeBets: t("不等了，现在指认", "Stop the bets and decide"),
-  judgeDeciding: t("裁判 {name} 在想谁是老实人", "{name}, the judge, is deciding who is honest"),
+  judgeDeciding: t("裁判 {name} 在想谁是老实人", "{name} is picking the honest one"),
   youMaster: t("你骗过了裁判！挑一个人{penalty}", "You fooled the judge! Pick someone to {penalty}"),
-  masterPicking: t("{name} 骗过了裁判，在挑人", "{name} fooled the judge, and is picking someone"),
+  masterPicking: t("{name} 骗过了裁判，在挑人", "{name} is picking someone"),
   masterPicked: t("{name} 挑了 {target}", "{name} picked {target}"),
   dontWait: t("不等了", "Don't wait"),
   waitNext: t("等 {name} 点下一轮", "Waiting for {name} to move on"),
@@ -203,7 +205,7 @@ export const S = {
   ownOn: t("自己出题", "Write your own words"),
   ownHint: t("开局前每人写一个自己懂、别人多半不懂的词，先玩大家写的，再玩词库。", "Before the game, everyone writes one word they know and the others probably don't. Yours come first, then the bank's."),
   ownTitle: t("写一个你懂的词", "Write a word you know"),
-  ownLead: t("家乡话、行业黑话、你们家的暗号都行。它会在某一轮出现，那轮的老实人照着你写的意思解释；那轮你不当裁判，也不押注。", "A word from home, work jargon, a family saying. It comes up in one round, where the honest one explains it from what you write; you won't judge that round, and you sit out its bets."),
+  ownLead: t("家乡话、行业黑话、你们家的暗号都行。哪一轮出现了它，你那轮不当裁判，也不押注。", "A word from home, from work, from your family. In the round it comes up, you don’t judge and you don’t bet."),
   ownTerm: t("词", "The word"),
   ownTermHint: t("比如：搞掂", "e.g. gobbledygook"),
   ownMeaning: t("真意思", "What it really means"),
@@ -216,7 +218,7 @@ export const S = {
   ownKeep: t("不改了", "Keep it"),
   ownHanded: t("交好了：{term}", "Handed in: {term}"),
   ownWritten: t("{n}/{m} 人写好了", "{n} of {m} have written"),
-  ownWaitOthers: t("还有人在写。也可以直接发牌，没写的人那轮用词库的词。", "Some are still writing. You can deal anyway: rounds without a word use the bank."),
+  ownWaitOthers: t("不等也行：没写的，那轮用词库的词。", "No need to wait: no word, and that round uses the bank."),
   ownCurtain: t("轮到你出题，写的时候别让人看见", "Your turn to write a word. Keep it to yourself"),
   ownPack: t("玩家出的题", "A player's word"),
   ownBy: t("这个词是 {name} 出的", "{name} wrote this one"),
@@ -230,7 +232,7 @@ export const S = {
   crowdCount: t("观众已押 {n} 人", "{n} in the audience have bet"),
   crowdRight: t("你押对了！", "You backed the honest one!"),
   crowdWrong: t("这次没押中。", "Not this time."),
-  crowdResult: t("观众 {n}/{m} 押对了", "Audience: {n} of {m} backed the honest one"),
+  crowdResult: t("观众 {n}/{m} 押对了", "Audience: {n} of {m} right"),
 } as const;
 
 export type SKey = keyof typeof S;

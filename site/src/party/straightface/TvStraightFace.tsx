@@ -17,6 +17,7 @@ import type { TvViewProps } from "../../tv/views";
 import { prop } from "../../ui/props";
 import { DictBook, useOpening } from "./Dictionary";
 import { Entry } from "./Entry";
+import { displayEms, serifEms } from "./fit";
 import { pagesOf, type NightRow } from "./Night";
 import { points, useSay } from "./say";
 import { useSeatPeople } from "./seatWho";
@@ -104,13 +105,13 @@ function Standing1({ who, i, alive }: { who: Who; i: number; alive: boolean }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alive]);
-  return <DictBook p={p} color={who.color} face={who.face(120)} title={who.name} sub={say(S.dictOf)} />;
+  return <DictBook p={p} color={who.color} face={who.face(120)} title={say(S.dictName, { name: who.name })} sub={say(S.dictOf)} />;
 }
 
 /** Everyone's dictionary in a row at the front of the stage. `nth`: the order they speak in. */
 function Shelf({ people, room = 0, alive = false, nth = false, small = false }: { people: Who[]; /** places kept for those still to come */ room?: number; alive?: boolean; nth?: boolean; small?: boolean }) {
   return (
-    <ul className={`tvsf-shelf ${small ? "is-small" : ""}`} style={vars({ "--n": Math.max(4, people.length + room) })}>
+    <ul className={`tvsf-shelf ${small ? "is-small" : ""} ${people.length + room > 5 ? "is-many" : ""}`} style={vars({ "--n": Math.max(4, people.length + room) })}>
       {people.map((x, i) => (
         <li key={x.id} style={vars({ "--i": i })}>
           <Standing1 who={x} i={i} alive={alive} />
@@ -227,7 +228,7 @@ function Explain({ v, t, who, sound }: Round) {
           ))}
         </ol>
         <p className="tvsf-listens">
-          <Worn who={judge} as="judge" size={58} />
+          <Worn who={judge} as="judge" size={50} />
           <span>{say(S.judgeListens, { name: judge.name })}</span>
         </p>
       </div>
@@ -305,6 +306,7 @@ function Reveal({ v, t, who, sound }: Round) {
       },
       700 + drinks * STAMP_MS,
     );
+  const outcome = say(right ? S.resultRight : S.resultFooled, { judge: verdict.judge.name, name: verdict.accused.name });
   const rows: Standing[] = [verdict.judge, ...people].map((x) => ({
     who: x,
     part: x.id === f.judgeId ? "judge" : x.id === f.honestId ? "honest" : "bluffer",
@@ -333,7 +335,9 @@ function Reveal({ v, t, who, sound }: Round) {
           </Entry>
           <aside className="tvsf-verdict">
             <img src={right ? CAST.right : CAST.fooled} alt="" width={480} height={480} />
-            <h1 className={right ? "is-right" : ""}>{say(right ? S.resultRight : S.resultFooled, { judge: verdict.judge.name, name: verdict.accused.name })}</h1>
+            <h1 className={right ? "is-right" : ""} style={vars({ "--ems": displayEms(outcome) })}>
+              {outcome}
+            </h1>
             {v.master && <p className="tvsf-pill">{say(S.masterPicking, { name: who(v.master).name })}</p>}
             {v.picked && <p className="tvsf-pill">{say(S.masterPicked, { name: verdict.accused.name, target: who(v.picked).name })}</p>}
             {backed.length > 0 && !v.master && !v.picked && <p className="tvsf-pill tabular">{say(S.crowdResult, { n: backed.filter((x) => x === f.honestId).length, m: backed.length })}</p>}
@@ -405,6 +409,7 @@ function Finale({ v, t, who, sound }: Round) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const top = board.filter((b) => b.place === 1);
+  const won = top.length === 1 ? say(S.nightWon, { name: who(top[0].id).name }) : say(S.nightTied, { names: joinNames(top.map((b) => who(b.id).name), zh) });
   const page = pages[at];
   const word = words[at - pages.length];
   // the audience's best, once there is one
@@ -418,7 +423,7 @@ function Finale({ v, t, who, sound }: Round) {
             <Worn key={b.id} who={who(b.id)} as="winner" size={top.length > 1 ? 150 : 230} />
           ))}
         </span>
-        <h1>{top.length === 1 ? say(S.nightWon, { name: who(top[0].id).name }) : say(S.nightTied, { names: joinNames(top.map((b) => who(b.id).name), zh) })}</h1>
+        <h1 style={vars({ "--ems": displayEms(won) })}>{won}</h1>
         {best > 0 && <p className="tvsf-pill">{say(S.crowdBest, { names: joinNames(right.filter(([, n]) => n === best).map(([id]) => who(id).name), zh), n: best })}</p>}
       </div>
       <div className="tvsf-page" key={at}>
@@ -431,7 +436,7 @@ function Finale({ v, t, who, sound }: Round) {
             <span className="slip-who">
               <Worn who={who(page.id)} as={page.place === 1 ? "winner" : null} size={110} />
               <span>
-                <strong className="entry-word">{page.name}</strong>
+                <strong className="entry-word" style={vars({ "--ems": serifEms(page.name) })}>{page.name}</strong>
                 <i>{page.kind}</i>
               </span>
             </span>

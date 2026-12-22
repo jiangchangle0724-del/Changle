@@ -10,6 +10,7 @@ import { motion, useMotionValue, useMotionValueEvent, useSpring, useTransform, t
 import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
+import { displayEms } from "./fit";
 import { cue } from "./sounds";
 import { THING } from "./things";
 import "./dictionary.css";
@@ -83,7 +84,7 @@ export function DictBook({
             {face && <span className="dict-face">{face}</span>}
             {title && (
               <span className="dict-title">
-                <b>{title}</b>
+                <b style={typeof title === "string" ? vars({ "--ems": displayEms(title) }) : undefined}>{title}</b>
                 {sub && <small>{sub}</small>}
               </span>
             )}

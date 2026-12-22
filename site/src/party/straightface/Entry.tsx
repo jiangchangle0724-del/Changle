@@ -11,6 +11,7 @@ import { OWN_PACK } from "../../shared/straightface/engine";
 import type { Level } from "../../shared/straightface/types";
 import { useStore } from "../../store";
 import { PACK_ART } from "./art";
+import { serifEms } from "./fit";
 import { S } from "./text";
 import { THING } from "./things";
 import "./dictionary.css";
@@ -111,7 +112,7 @@ export function Entry({
   const w = headword(term, lang);
   const state = definition ? (wiping ? "is-wiping" : shown ? "is-shown" : "is-barred") : "is-barred";
   return (
-    <article className={`entry ${state} ${fitOf(w.main)} ${className}`} style={{ backgroundImage: `url(${THING.page})`, ...style }}>
+    <article className={`entry ${state} ${fitOf(w.main)} ${className}`} style={{ backgroundImage: `url(${THING.page})`, ["--ems" as string]: serifEms(w.main), ...style } as CSSProperties}>
       <EntryHead pack={pack} level={level} />
       <h2 className="entry-word" lang={ascii(w.main) ? "en" : undefined}>
         {w.main}

@@ -66,7 +66,10 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   const say = useSay();
   const { judge, accused, honest, speakers } = verdict;
   const right = accused.id === honest.id;
-  const beats = useMemo(() => running(speakers.map((x) => x.id), accused.id, honest.id), [speakers, accused.id, honest.id]);
+  // (by who they are, not by the objects: a table's phones get new ones whenever anything happens in the
+  // room, a cheer or somebody coming in, and the show must not start over for that)
+  const cast = [...speakers.map((x) => x.id), accused.id, honest.id].join("|");
+  const beats = useMemo(() => running(speakers.map((x) => x.id), accused.id, honest.id), [cast]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = (): Record<string, Look> => Object.fromEntries(speakers.map((x) => [x.id, x.id === honest.id ? "true" : "blank"]));
   const [looks, setLooks] = useState<Record<string, Look>>(() => (settled ? all() : {}));
   const [line, setLine] = useState<"said" | "is-it" | "right" | "wrong" | "then-who" | "honest">(settled ? (right ? "right" : "honest") : "said");

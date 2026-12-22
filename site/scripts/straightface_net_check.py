@@ -48,6 +48,8 @@ def page(browser, name, lang, viewport, scale=2, mobile=True):
     pg = ctx.new_page()
     settings = {"lang": lang, "sound": False, "music": False, "customPenalty": "", "players": []}
     pg.add_init_script("sessionStorage.setItem('lazysusan.entered','1'); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
+    # every look each book of the show goes through (nothing that happens in the room may start it over)
+    pg.add_init_script("""window.__books = []; new MutationObserver((ms) => { for (const m of ms) if (m.target.dataset && m.target.dataset.book) window.__books.push([m.target.dataset.book, (m.target.className.match(/is-(shut|roll|blank|true)/) || [])[1]]); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });""")
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
@@ -166,6 +168,15 @@ def clear_stamps(pages, wait=True):
         if not busy:
             return
         time.sleep(0.45)
+
+
+def shut_again(pg):
+    """Books of this round's show that shut again after they had opened; and forget them."""
+    looks, bad = pg.evaluate("() => window.__books.splice(0)"), []
+    for i, (book, look) in enumerate(looks):
+        if look in ("blank", "true") and any(b == book and x in ("shut", "roll") for b, x in looks[i + 1 :]):
+            bad.append(book)
+    return bad
 
 
 def no_sideways(pg):
@@ -372,6 +383,8 @@ def main():
                 clear_stamps(phones + [tv, eve])
             ok(all(until(lambda g=g: definition[g._lang] in text(g), 9000) for g in phones), f"{at} every phone shows the real meaning now")
             ok(until(lambda: definition[tv._lang] in text(tv), 9000), f"{at} so does the TV")
+            replayed = {g._name: seen for g in phones + [tv] if (seen := shut_again(g))}
+            ok(not replayed, f"{at} the show played once everywhere ({replayed})")
             card = view(host).get("cardId")
             played.append(card)
             ok(card and all(view(g).get("cardId") == card for g in phones + [tv]), f"{at} every screen knows which card it was ({card})")

@@ -154,7 +154,7 @@
 .dict-title b {
   max-width: 100%;
   overflow: hidden;
-  font-size: calc(var(--dw) * 0.092);
+  font-size: clamp(calc(var(--dw) * 0.052), calc(var(--dw) * 0.53 / var(--ems, 4)), calc(var(--dw) * 0.092));
   font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -191,7 +191,7 @@
   .sf-look > .wordline {
     display: none;
   }
-  .peek-hold {
+  .sf-look {
     --peek-rest: 292px;
   }
 }

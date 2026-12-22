@@ -28,15 +28,15 @@ export type Word = { term: T; pack: string | null; level: Level | null };
 export function ShutBook({ who }: { who: Who }) {
   const { p } = useOpening();
   const say = useSay();
-  return <DictBook p={p} color={who.color} face={who.face(100)} title={who.name} sub={say(S.dictOf)} />;
+  return <DictBook p={p} color={who.color} face={who.face(100)} title={say(S.dictName, { name: who.name })} sub={say(S.dictOf)} />;
 }
 
 /** A hand of dictionaries, one for each: they are dealt one after another, and one more drops in when somebody sits down. */
 export function Fan({ people }: { people: Who[] }) {
   return (
-    <div className="sf-fan" aria-hidden="true">
+    <div className="sf-fan" aria-hidden="true" style={vars({ "--n": people.length })}>
       {people.map((x, i) => (
-        <span key={x.id} style={vars({ "--i": i, "--n": people.length })}>
+        <span key={x.id} style={vars({ "--i": i })}>
           <ShutBook who={x} />
         </span>
       ))}
@@ -127,11 +127,13 @@ export function Decide({ word, judge, people, tagged, pick, onPick }: { word: Wo
   const all = new Map(people.map((x) => [x.id, x]));
   return (
     <div className="sf-accuse">
-      <WordLine term={word.term} />
-      <h2 className="sf-title sf-title-face side-picture">
-        <Worn who={judge} as="judge" size={56} />
-        <span>{say(S.accuseWho, { name: judge.name })}</span>
-      </h2>
+      <div className="sf-ask side-picture">
+        <WordLine term={word.term} />
+        <h2 className="sf-title sf-title-face">
+          <Worn who={judge} as="judge" size={56} />
+          <span>{say(S.accuseWho, { name: judge.name })}</span>
+        </h2>
+      </div>
       <PlayerPicker
         players={people.map((x) => ({ id: x.id, name: x.name }))}
         selected={pick ? [pick] : []}

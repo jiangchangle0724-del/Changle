@@ -4,15 +4,20 @@
  * never counted, never in the bank.
  */
 import { PenLine } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { OWN_LIMITS } from "../../shared/straightface/engine";
 import type { OwnDraft } from "../../shared/straightface/types";
 import { useSay } from "./say";
 import { S } from "./text";
 
 /** A player's word: the word, what it really means, and (if they like) where it comes from. */
-export function OwnForm({ draft, onSave, onSkip, skipLabel }: { draft?: OwnDraft | null; onSave: (d: OwnDraft) => void; onSkip?: () => void; skipLabel?: string }) {
+export function OwnForm({ draft, onSave, onSkip, skipLabel, onShow }: { draft?: OwnDraft | null; onSave: (d: OwnDraft) => void; onSkip?: () => void; skipLabel?: string; /** the form is on the screen: where to start */ onShow?: (first: HTMLInputElement) => void }) {
   const say = useSay();
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (first.current) onShow?.(first.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [term, setTerm] = useState(draft?.term ?? "");
   const [definition, setDefinition] = useState(draft?.definition ?? "");
   const [fact, setFact] = useState(draft?.fact ?? "");
@@ -32,19 +37,19 @@ export function OwnForm({ draft, onSave, onSkip, skipLabel }: { draft?: OwnDraft
       <label className="sf-own-field">
         <span className="field-label">{say(S.ownTerm)}</span>
         <span className="field">
-          <input value={term} onChange={(e) => setTerm(e.target.value)} maxLength={OWN_LIMITS.term} placeholder={say(S.ownTermHint)} autoComplete="off" enterKeyHint="next" />
+          <input ref={first} value={term} onChange={(e) => setTerm(e.target.value)} maxLength={OWN_LIMITS.term} placeholder={say(S.ownTermHint)} autoComplete="off" enterKeyHint="next" />
         </span>
       </label>
       <label className="sf-own-field">
         <span className="field-label">{say(S.ownMeaning)}</span>
         <span className="field">
-          <textarea value={definition} onChange={(e) => setDefinition(e.target.value)} maxLength={OWN_LIMITS.definition} rows={3} placeholder={say(S.ownMeaningHint)} />
+          <textarea value={definition} onChange={(e) => setDefinition(e.target.value)} maxLength={OWN_LIMITS.definition} rows={2} placeholder={say(S.ownMeaningHint)} />
         </span>
       </label>
       <label className="sf-own-field">
         <span className="field-label">{say(S.ownFact)}</span>
         <span className="field">
-          <textarea value={fact} onChange={(e) => setFact(e.target.value)} maxLength={OWN_LIMITS.fact} rows={2} />
+          <textarea value={fact} onChange={(e) => setFact(e.target.value)} maxLength={OWN_LIMITS.fact} rows={1} />
         </span>
       </label>
       <div className="row sf-own-actions">

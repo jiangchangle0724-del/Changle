@@ -15,6 +15,7 @@ import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
 import { NetFrame } from "../../online/NetFrame";
 import { useCue, useRoom } from "../../online/RoomContext";
+import { bringIntoView } from "../../online/useActionsInView";
 import { usePlayers } from "../../online/players";
 import { HostButton, HostRow, joinNames, useYourTurn, Waiting } from "../../online/games/common";
 import { isOwn, MAX_PLAYERS, MIN_PLAYERS } from "../../shared/straightface/engine";
@@ -230,7 +231,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
     );
   const self = who(me);
   const book = reader && word && mine && (
-    <PeekBook peek={peek} color={self.color} face={self.face(100)} title={self.name} sub={say(S.dictOf)} label={say(S.peekLabel, { name: self.name })}>
+    <PeekBook peek={peek} color={self.color} face={self.face(100)} title={say(S.dictName, { name: self.name })} sub={say(S.dictOf)} label={say(S.peekLabel, { name: self.name })}>
       <PartPage honest={mine.role === "honest"} term={word.term} definition={mine.definition} seeds={mine.bluffSeeds} round={round} seat={order.indexOf(me)} wrote={mine.wrote} />
     </PeekBook>
   );
@@ -250,6 +251,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
       body = (
         <OwnForm
           draft={w.mine}
+          onShow={(first) => bringIntoView([first])}
           onSave={(d) => {
             g("write", d);
             setRewriting(false);
@@ -268,7 +270,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           <Fan people={seated.slice(0, MAX_PLAYERS).map((s) => who(s.id))} />
           {extra > 0 && <p className="sf-aside">{say(choices.vote ? S.crowdOverflow : S.crowdOverflowQuiet, { k: extra })}</p>}
           {w?.mine && (
-            <p className="sf-aside">
+            <p className="sf-aside sf-handed">
               <strong>{say(S.ownHanded, { term: w.mine.term })}</strong>
               <br />
               <button type="button" className="link-btn" onClick={() => setRewriting(true)}>
@@ -283,10 +285,11 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
       );
     }
     const count = w ? `${say(S.ownWritten, { n: written, m: n })} · ` : "";
+    const writing = screen === "write";
     if (isHost) {
       wait = (
         <>
-          {w && written < n && <p className="sf-aside">{say(S.ownWaitOthers)}</p>}
+          {w && !writing && written < n && <p className="sf-aside">{say(S.ownWaitOthers)}</p>}
           <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetOpen(true)}>
             <SlidersHorizontal aria-hidden="true" />
             <span className="game-setup-says">{says}</span>
@@ -294,9 +297,11 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           </button>
         </>
       );
-      row = main(n < MIN_PLAYERS ? say(S.needMore, { n: MIN_PLAYERS - n }) : count + say(S.start), () => g("deal"), { disabled: n < MIN_PLAYERS });
+      row = main(n < MIN_PLAYERS ? say(S.needMore, { n: MIN_PLAYERS - n }) : count + say(S.start), () => g("deal"), { disabled: n < MIN_PLAYERS, quiet: writing });
     } else {
-      wait = (
+      wait = writing ? (
+        <Waiting>{say(S.ownWritten, { n: written, m: n })}</Waiting>
+      ) : (
         <>
           <p className="sf-aside">{says}</p>
           <Waiting>
@@ -389,8 +394,10 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
     if (mine?.canBet) {
       body = (
         <div className="sf-accuse">
-          <WordLine term={word.term} />
-          <h2 className="sf-title">{say(S.betPick)}</h2>
+          <div className="sf-ask side-picture">
+            <WordLine term={word.term} />
+            <h2 className="sf-title">{say(S.betPick)}</h2>
+          </div>
           <PlayerPicker
             players={order.filter((id) => id !== me).map((id) => ({ id, name: nameOf(id) }))}
             face={(p, size) => who(p.id).face(size)}
@@ -536,14 +543,16 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
     if (!isHost) wait = <Waiting>{say(S.waitAgain, { name: nameOf(room?.host) })}</Waiting>;
   }
 
+  // under way, the bar says which round this is; the game's name goes under it
+  const bar = t && phase !== "setup" && phase !== "finished" && (
+    <span className="bi-title bi-sm">
+      <span className="tabular">{say(S.roundOf, { n: Math.max(1, phase === "between" || phase === "lobby" ? round + 1 : round), m: t.roundsPlanned })}</span>
+      <span>{GAME_BY_ID.straightface.name[lang]}</span>
+    </span>
+  );
   return (
-    <NetFrame title={GAME_BY_ID.straightface.name} rules={rules} onLeave={onLeave}>
+    <NetFrame title={GAME_BY_ID.straightface.name} center={bar || undefined} rules={rules} onLeave={onLeave}>
       <div className="sf sf-net">
-        {t && phase !== "setup" && phase !== "finished" && (
-          <p className="sf-net-round tabular">
-            {say(S.roundOf, { n: Math.max(1, phase === "between" || phase === "lobby" ? round + 1 : round), m: t.roundsPlanned })}
-          </p>
-        )}
         <div className="sf-phase" key={`${screen}-${round}`} data-phase={screen}>
           {body}
         </div>
