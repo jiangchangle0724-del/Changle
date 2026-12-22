@@ -52,6 +52,7 @@ jobs:
       - run: npx tsx tests/stage.test.ts
       - run: npx tsx tests/draw.test.ts
       - run: npx tsx tests/drawboard.test.ts
+      - run: npx tsx tests/drawstreet.test.ts
       - run: npx tsx tests/rules.test.ts
       - run: npx tsx tests/mail.test.ts
       - run: npx tsx tests/cutout.test.ts

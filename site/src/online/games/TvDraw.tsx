@@ -1,20 +1,23 @@
 import { Check, Crosshair, Eye, Lightbulb, Paintbrush, Pencil, Shapes, Star, Zap } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { awardText } from "../../party/draw/LapEnd";
+import { awardText } from "../../party/draw/awards";
+import type { Piece } from "../../party/draw/LapEnd";
 import { CALM, type Neon } from "../../party/draw/neon/neon";
 import { lit, mainColor } from "../../party/draw/neon/show";
-import { keepInk, Replay, type Ink } from "../../party/draw/Replay";
+import { keepInk, Replay } from "../../party/draw/Replay";
 import { useFuse } from "../../party/draw/useFuse";
 import { useLights } from "../../party/draw/useLights";
 import { Slots, slotsOf } from "../../party/draw/Slots";
-import { Wall } from "../../party/draw/Wall";
+import { TvStreet } from "../../party/draw/TvStreet";
+import { glows, Wall } from "../../party/draw/Wall";
 import { DRAW_ROUND_MS, type DrawView, type SeatView } from "../../shared/protocol";
 import { Bi, FacesIn, RoundTag, TvBoard, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { NetPlate } from "../NetPlate";
 import { SeatFace } from "../People";
 import { useRoom, useRoomEvent } from "../RoomContext";
+import { useLapArt } from "../useLapArt";
 import { hintSay, hintZh, hintZhSay } from "./drawHint";
 import "../../styles/draw-wall.css";
 import "../../styles/tv-draw.css";
@@ -43,18 +46,20 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
   );
   const tag = <RoundTag>{tx(`第 ${v.round} 轮`, `Round ${v.round}`)}</RoundTag>;
   const drawer = seat(v.drawer);
-  const { strokes, offset } = useRoom();
+  const { code, strokes, offset } = useRoom();
 
   // the wall fills the stage; the board is a square on it
   const room = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const [neon, setNeon] = useState<Neon | null>(null);
+  /** this screen can't light the street at the lap's end: the drawings on the wall instead */
+  const [flat, setFlat] = useState(() => !glows());
   const lights = useLights(neon, GEL);
   const { calm } = lights;
   useFuse(neon, { seconds: DRAW_ROUND_MS / 1000, running: v.phase === "draw", round: v.round, gel: GEL, endsAt: v.endsAt, offset, quiet: true });
 
   // each round's drawing, kept as the word goes up, for the wall at the lap's end; and the lights
-  const gallery = useRef(new Map<number, Ink[]>());
+  const gallery = useLapArt(code, v.lap ?? 1);
   const [color, setColor] = useState(GEL);
   const [shown, setShown] = useState(v.phase === "result");
   const seen = useRef("");
@@ -69,8 +74,8 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
       if (neon) Object.assign(neon.look, v.phase === "draw" ? { frame: CALM.frame } : { frame: -1, gelLight: 0.08 });
       return;
     }
-    const ink = keepInk(strokes.list);
-    gallery.current.set(v.round, ink);
+    const ink = strokes.list.length ? keepInk(strokes.list) : (gallery.get(v.round) ?? []);
+    gallery.keep(v.round, ink);
     const c = mainColor(ink, GEL);
     setColor(c);
     if (!was || was === now) {
@@ -93,10 +98,24 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
     // (once as each round's word goes up: strokes still holds the drawing then)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase, v.round, neon]);
+  // came back while the answer is up: the drawing arrives a moment after the rest
+  useEffect(() => {
+    if (v.phase !== "result" || strokes.list.length) return;
+    return strokes.subscribe(() => {
+      if (!strokes.list.length) return;
+      const ink = keepInk(strokes.list);
+      const c = mainColor(ink, GEL);
+      gallery.keep(v.round, ink);
+      setColor(c);
+      neon?.set(ink, true);
+      if (neon && v.solved.length) Object.assign(neon.look, lit(c));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.round, neon]);
   const wall = (
     <>
       <div ref={room} className="tvdr-room" />
-      <Wall at={board} onNeon={setNeon} inside={room} />
+      {(v.phase !== "final" || flat) && <Wall at={board} onNeon={setNeon} inside={room} />}
     </>
   );
 
@@ -127,11 +146,28 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 3);
+    const pieces = rounds.map((r): Piece => ({ key: `${r.round}`, ink: gallery.get(r.round), word: r.word, by: by(r.drawer), got: r.solved.map(by) }));
+    const lapTag = <RoundTag>{tx(`第 ${lap} 圈`, `Lap ${lap}`)}</RoundTag>;
+    if (!flat)
+      return (
+        <TvShow game="draw" className="tvdr is-street" phase="final" set={wall} round={lapTag}>
+          <TvStreet
+            zh={zh}
+            inside={room}
+            sound={sound}
+            top={top.map((r) => ({ id: r.seat.id, name: r.seat.name, pts: r.score, face: <SeatFace seat={r.seat} size={48} /> }))}
+            awards={(v.awards ?? []).map((a) => ({ a, who: by(a.pid) }))}
+            pieces={pieces}
+            onArrive={() => burst({ x: 0.5, y: 0.2, count: 260, spread: 130, power: 24 })}
+            onFlat={() => setFlat(true)}
+          />
+        </TvShow>
+      );
     return (
-      <TvShow game="draw" className="tvdr is-final" phase="final" set={wall} round={<RoundTag>{tx(`第 ${lap} 圈`, `Lap ${lap}`)}</RoundTag>}>
+      <TvShow game="draw" className="tvdr is-final" phase="final" set={wall} round={lapTag}>
         <div className={`tvdr-wall ${rounds.length > 8 ? "is-lots" : rounds.length > 6 ? "is-many" : rounds.length > 4 ? "is-six" : ""}`}>
           {rounds.map((r, i) => {
-            const ink = gallery.current.get(r.round);
+            const ink = gallery.get(r.round);
             return (
               <figure key={r.round} className="tvdr-frame">
                 {ink ? <Replay ink={ink} ms={2400} delay={600 + i * 500} /> : <div className="plate-surface" />}

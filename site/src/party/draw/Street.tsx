@@ -1,0 +1,400 @@
+import { ChevronLeft, ChevronRight, ImageDown, RotateCcw, Share2 } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { reduced, setLight } from "../../lib/motion";
+import { haptic } from "../../lib/sfx";
+import { Cinema } from "./Cinema";
+import type { LapProps } from "./LapEnd";
+import { streetPlan, type Street as Plan } from "./neon/plan";
+import { FULL_MS, lightsOn, ON_MS } from "./neon/show";
+import { DARK, Street } from "./neon/street";
+import { PictureSheet, type Picture } from "./PictureSheet";
+import { resting, signsOf } from "./signs";
+import { drawSound } from "./sound";
+import { tuneOf } from "./tune";
+import "../../styles/draw-street.css";
+
+const GEL = "#ff5fa2";
+/** a sign coming on as it is walked past (ms) */
+const STRIKE_MS = 520;
+
+const clamp = (n: number, a = 0, b = 1) => Math.max(a, Math.min(b, n));
+const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+const out = (x: number) => 1 - (1 - x) ** 3;
+
+/** What each sign is up to: dark, coming on, on, or playing its tune again. */
+type Own = { is: "dark" | "strike" | "on" | "run"; t0: number; done?: boolean };
+
+/**
+ * The end of a lap of 你画我猜: a street at night in the rain with every drawing on it as a neon sign.
+ * It is walked from its far end, each sign coming on as it is passed, to the cinema where the winners
+ * are; from there it is a finger's to walk along. A sign that is tapped plays its tune again. Below:
+ * what is being looked at, the picture to keep, and what comes next (`actions`).
+ */
+export function StreetEnd({ zh, lap, top, awards, pieces, actions, onArrive, onFlat }: LapProps & { onArrive: () => void; onFlat: () => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
+  const walk = useRef<HTMLDivElement>(null);
+  const cinema = useRef<HTMLDivElement>(null);
+  const street = useRef<Street | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const planRef = useRef<Plan | null>(null);
+  /** what the view stands in front of: 0 the cinema, then each drawing */
+  const [at, setAt] = useState(0);
+  const atRef = useRef(0);
+  const [picture, setPicture] = useState<Picture | null>(null);
+
+  const signs = useMemo(() => signsOf(pieces, zh), [pieces, zh]);
+  const guessed = pieces.map((p) => p.got.length > 0);
+  const latest = useRef({ signs, guessed, onArrive, onFlat });
+  latest.current = { signs, guessed, onArrive, onFlat };
+  const own = useRef<Own[]>([]);
+  const pan = useRef<{ from: number; to: number; t0: number; ms: number; end?: () => void } | null>(null);
+  /** the walk down the street at the beginning is over (or was cut short) */
+  const arrived = useRef(false);
+  const show = useRef({ on: false, t0: 0 });
+  const stopTune = useRef<(chord: boolean) => void>(() => {});
+
+  const rows = awards.length;
+
+  /* ------------------------------------------------------------ the picture, and what is over it */
+
+  const arrive = useCallback(() => {
+    if (arrived.current) return;
+    arrived.current = true;
+    show.current = { on: true, t0: performance.now() };
+    drawSound.cinema();
+    haptic([14, 40, 14]);
+    latest.current.onArrive();
+  }, []);
+
+  useLayoutEffect(() => {
+    const canvas = document.createElement("canvas");
+    canvas.className = "dg-wall st-street";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.append(canvas);
+    let s: Street;
+    try {
+      s = new Street(canvas);
+    } catch {
+      canvas.remove();
+      latest.current.onFlat();
+      return;
+    }
+    street.current = s;
+    if (import.meta.env.DEV) (window as unknown as { __street?: Street }).__street = s;
+    const still = reduced();
+    s.rain = still ? 0 : 1;
+    s.show = still ? 1 : 0;
+    own.current = latest.current.signs.map(() => ({ is: still ? "on" : "dark", t0: 0 }));
+
+    s.tick = (now) => {
+      const p = planRef.current;
+      const el = walk.current;
+      if (!p || !el) return false;
+      let moving = false;
+      const going = pan.current;
+      if (going) {
+        const f = clamp((now - going.t0) / going.ms);
+        s.cam = going.from + (going.to - going.from) * ease(f);
+        el.scrollLeft = s.cam;
+        moving = true;
+        if (f >= 1) {
+          pan.current = null;
+          el.classList.remove("is-led");
+          going.end?.();
+        }
+      } else s.cam = clamp(el.scrollLeft, 0, Math.max(0, p.long - s.wide));
+      const middle = s.cam + s.wide / 2;
+
+      own.current.forEach((o, i) => {
+        const sign = p.signs[i];
+        if (!sign) return;
+        const rest = resting(latest.current.guessed[i], still ? 1500 : now, i);
+        if (o.is === "dark" && Math.abs(sign.x + sign.size / 2 - middle) < s.wide * 0.3) {
+          o.is = "strike";
+          o.t0 = now;
+          if (!arrived.current) drawSound.sign(i);
+        }
+        if (o.is === "dark") s.lit[i] = DARK;
+        else if (o.is === "strike") {
+          // (one quick rise, a little too bright, and it settles: nothing blinks)
+          const f = (now - o.t0) / STRIKE_MS;
+          s.lit[i] = { ...rest, lit: f < 0.3 ? 1.75 * out(f / 0.3) : 1.75 + (rest.lit - 1.75) * out(clamp((f - 0.3) / 0.7)) };
+          moving = true;
+          if (f >= 1) o.is = "on";
+        } else if (o.is === "run") {
+          const ms = now - o.t0;
+          const l = lightsOn(ms, latest.current.signs[i]?.color ?? GEL).look;
+          s.lit[i] = { lit: l.lit ?? 1, ahead: l.ahead ?? 1, behind: l.behind ?? 1, gain: l.gain ?? 0, head: l.head ?? -1, wide: l.wide ?? 0.1 };
+          moving = true;
+          if (ms >= FULL_MS && !o.done) {
+            o.done = true;
+            haptic([18, 30, 40]);
+            const lines = latest.current.signs[i]?.lines ?? [];
+            if (lines.length)
+              for (let k = 0; k < 34; k++) {
+                const line = lines[Math.floor(Math.random() * lines.length)];
+                const n = Math.floor((Math.random() * line.p.length) / 2) * 2;
+                if (line.c.startsWith("#")) s.spark(i, line.p[n], line.p[n + 1], line.c);
+              }
+          }
+          if (ms >= ON_MS) o.is = "on";
+        } else s.lit[i] = rest;
+      });
+      const c = show.current;
+      s.show = still ? 1 : c.on ? out(clamp((now - c.t0) / 420)) : 0;
+      if (c.on && now - c.t0 < 500) moving = true;
+
+      if (cinema.current) {
+        cinema.current.style.transform = `translate3d(${p.cinema.x - s.cam}px, 0, 0)`;
+        cinema.current.style.opacity = `${s.show}`;
+      }
+      let here = 0;
+      for (let i = 1; i < p.stops.length; i++) if (Math.abs(p.stops[i] - s.cam) < Math.abs(p.stops[here] - s.cam) - 0.5) here = i;
+      if (here !== atRef.current) {
+        atRef.current = here;
+        setAt(here);
+      }
+      return moving;
+    };
+
+    const awake = () => s.wake(400);
+    const el = walk.current;
+    el?.addEventListener("scroll", awake, { passive: true });
+    const seen = () => document.visibilityState === "visible" && s.wake();
+    document.addEventListener("visibilitychange", seen);
+    let gone = 0;
+    const lost = () => {
+      gone = window.setTimeout(() => latest.current.onFlat(), 1500);
+    };
+    const back = () => window.clearTimeout(gone);
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", back);
+    return () => {
+      window.clearTimeout(gone);
+      stopTune.current(false);
+      el?.removeEventListener("scroll", awake);
+      document.removeEventListener("visibilitychange", seen);
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", back);
+      s.destroy();
+      canvas.remove();
+      street.current = null;
+    };
+    // (the street is put up once; what hangs on it follows below)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // where everything stands: as the screen gives room, measured from the header to the buttons
+  useLayoutEffect(() => {
+    const s = street.current;
+    const el = root.current;
+    if (!s || !el || !foot.current) return;
+    const fit = () => {
+      const c = s.canvas.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      const under = foot.current!.getBoundingClientRect();
+      if (c.width < 2 || under.top - box.top < 80) return;
+      const p = streetPlan(latest.current.signs.length, { w: Math.round(c.width), h: Math.round(c.height), top: Math.round(box.top - c.top), foot: Math.round(under.top - c.top), rows });
+      const was = planRef.current;
+      planRef.current = p;
+      s.resize(c.width, c.height);
+      s.set(latest.current.signs, p);
+      setPlan(p);
+      // (the phone was turned: still in front of the same thing)
+      if (was && walk.current && was.long !== p.long) {
+        const to = p.stops[atRef.current] ?? 0;
+        requestAnimationFrame(() => {
+          if (walk.current) walk.current.scrollLeft = to;
+        });
+      }
+    };
+    fit();
+    void document.fonts?.ready.then(() => street.current?.letters());
+    const ro = new ResizeObserver(fit);
+    ro.observe(s.canvas);
+    ro.observe(foot.current);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [signs, rows]);
+
+  // the walk down the street, from its far end to the cinema
+  const began = useRef(false);
+  useEffect(() => {
+    const el = walk.current;
+    const s = street.current;
+    if (!plan || began.current || !el || !s) return;
+    began.current = true;
+    const n = plan.signs.length;
+    if (reduced() || !n) {
+      arrive();
+      return;
+    }
+    const from = plan.stops[n];
+    el.classList.add("is-led");
+    el.scrollLeft = from;
+    s.cam = from;
+    atRef.current = n;
+    setAt(n);
+    // (a moment to see the dark street, and for the letters to come)
+    pan.current = { from, to: 0, t0: performance.now() + 420, ms: Math.min(6400, 1500 + n * 620), end: arrive };
+    s.wake();
+  }, [plan, arrive]);
+
+  /** A finger on the street: it is theirs from here on. */
+  const take = () => {
+    if (pan.current) {
+      pan.current = null;
+      walk.current?.classList.remove("is-led");
+    }
+    if (!arrived.current) {
+      arrived.current = true;
+      show.current = { on: true, t0: performance.now() };
+    }
+    street.current?.wake();
+  };
+
+  const goTo = useCallback((i: number, then?: () => void) => {
+    const p = planRef.current;
+    const el = walk.current;
+    const s = street.current;
+    if (!p || !el || !s) return;
+    const to = p.stops[clamp(i, 0, p.stops.length - 1)];
+    if (reduced() || Math.abs(to - el.scrollLeft) < 2) {
+      el.scrollLeft = to;
+      s.wake();
+      then?.();
+      return;
+    }
+    el.classList.add("is-led");
+    pan.current = { from: el.scrollLeft, to, t0: performance.now(), ms: 420 + Math.min(700, Math.abs(to - el.scrollLeft) * 0.35), end: then };
+    s.wake();
+  }, []);
+
+  /** Tapped: its light goes, runs through it to its tune, and it comes on again. */
+  const play = (i: number) => {
+    const lines = signs[i]?.lines ?? [];
+    if (!lines.length) return;
+    stopTune.current(false);
+    own.current.forEach((o) => o.is === "run" && (o.is = "on"));
+    if (reduced()) {
+      drawSound.cinema();
+      return;
+    }
+    stopTune.current = drawSound.tune(tuneOf(lines));
+    own.current[i] = { is: "run", t0: performance.now() };
+    setLight(signs[i].color, 0.4);
+    street.current?.wake();
+  };
+
+  const tapped = (x: number, y: number) => {
+    const p = planRef.current;
+    const s = street.current;
+    if (!p || !s) return;
+    const c = s.canvas.getBoundingClientRect();
+    const sx = x - c.left + s.cam;
+    const i = p.signs.findIndex((q) => sx > q.x - 12 && sx < q.x + q.size + 12 && y - c.top > q.y - 12);
+    if (i < 0) return;
+    if (atRef.current === i + 1) play(i);
+    else goTo(i + 1, () => play(i));
+  };
+
+  // a mouse has no finger to swipe with: its wheel walks too, and there are two arrows
+  useEffect(() => {
+    const el = walk.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      take();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ------------------------------------------------------------ the screen */
+
+  const seen = at > 0 ? pieces[at - 1] : null;
+  const names = (list: string[]) => list.join(zh ? "、" : ", ");
+  const by = (p: LapProps["pieces"][number]) => (zh ? `${p.by} 画` : `by ${p.by}`);
+  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
+
+  return (
+    <div ref={root} className="dg st" data-at={at}>
+      <div
+        ref={walk}
+        className="st-walk"
+        role="group"
+        aria-label={zh ? "这一圈的画，左右划" : "This lap's drawings: swipe along the street"}
+        tabIndex={-1}
+        onPointerDown={take}
+        onClick={(e) => tapped(e.clientX, e.clientY)}
+      >
+        <i style={{ width: plan?.long ?? 0 }} />
+        {plan?.stops.map((x, i) => <i key={i} className="st-stop" style={{ left: x }} />)}
+      </div>
+
+      {plan && <Cinema ref={cinema} zh={zh} top={top} awards={awards} plan={plan} />}
+
+      <div ref={foot} className="st-foot">
+        <div className="st-about" key={at} aria-live="polite">
+          {seen ? (
+            <>
+              <p>
+                <b>{by(seen)}</b>
+                <span>{!seen.ink ? (zh ? "这幅画没留下来" : "This drawing wasn't kept") : seen.got.length ? (zh ? `${names(seen.got)} 猜中` : `got it: ${names(seen.got)}`) : zh ? "没人看出来" : "nobody saw it"}</span>
+              </p>
+              {seen.ink && (
+                <>
+                  <button type="button" className="icon-btn" onClick={() => play(at - 1)} aria-label={zh ? "再亮一遍" : "Light it again"}>
+                    <RotateCcw size={20} aria-hidden="true" />
+                  </button>
+                  <button type="button" className="icon-btn" onClick={() => keep(at - 1)} aria-label={zh ? `这幅存成图片：${seen.word.zh}` : `Keep this one as a picture: ${seen.word.en}`}>
+                    <Share2 size={20} aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </>
+          ) : (
+            <p>
+              <b>{zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</b>
+              <span>{zh ? "往左划，看每一幅" : "Swipe to see them"}</span>
+            </p>
+          )}
+        </div>
+        <div className="st-dots">
+          <button type="button" className="icon-btn st-arrow" onClick={() => (take(), goTo(at - 1))} disabled={at === 0} aria-label={zh ? "上一幅" : "Back"}>
+            <ChevronLeft size={22} aria-hidden="true" />
+          </button>
+          <span aria-hidden="true">
+            {[GEL, ...signs.map((s) => s.color)].map((c, i) => (
+              <i key={i} data-on={i === at ? "" : undefined} style={{ "--ink": c } as CSSProperties} />
+            ))}
+          </span>
+          <button type="button" className="icon-btn st-arrow" onClick={() => (take(), goTo(at + 1))} disabled={at === pieces.length} aria-label={zh ? "下一幅" : "Next"}>
+            <ChevronRight size={22} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="st-actions">
+          <button type="button" className="btn btn-lg btn-ghost st-keep" onClick={() => keep("street")} aria-label={zh ? "整条街存成图" : "Keep the street as a picture"}>
+            <ImageDown size={20} aria-hidden="true" />
+            <span>{zh ? "存成图" : "Picture"}</span>
+          </button>
+          {actions}
+        </div>
+      </div>
+
+      {/* the same for a reader that doesn't see the street */}
+      <ul className="ui-visually-hidden">
+        {pieces.map((p) => (
+          <li key={p.key}>
+            {zh ? p.word.zh : p.word.en}, {by(p)}, {p.got.length ? (zh ? `${names(p.got)} 猜中` : `got it: ${names(p.got)}`) : zh ? "没人猜中" : "nobody got it"}
+          </li>
+        ))}
+      </ul>
+      <PictureSheet picture={picture} onClose={() => setPicture(null)} />
+    </div>
+  );
+}

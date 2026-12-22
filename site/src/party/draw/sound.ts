@@ -115,6 +115,21 @@ export const drawSound = {
     };
   },
 
+  /** Walking down the street of a lap's drawings: the `k`th sign comes on as it is passed. */
+  sign(k: number) {
+    const b = bus();
+    if (!b) return;
+    zap(b, 0, 0.035);
+    note(b, "bell", { f: SCALE[(k * 2) % 10], peak: 0.09, wet: 0.5 });
+    note(b, "pluck", { f: SCALE[(k * 2) % 10] / 2, peak: 0.12, wet: 0.35 });
+  },
+
+  /** ...and the cinema at its end, with who won. */
+  cinema() {
+    const b = bus();
+    if (b) chordAt(b, 0);
+  },
+
   /** Nobody got it: two stutters, and it shorts out (neon/show.ts: lightsOff). */
   short() {
     const b = bus();
