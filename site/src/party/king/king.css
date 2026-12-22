@@ -1151,8 +1151,9 @@
   .kg:is(.is-order, .is-judge) > .kg-window {
     flex-basis: 84px;
   }
+  /* (never smaller than what's said the rest of the time) */
   .kg-say.is-big {
-    font-size: clamp(1.375rem, 7vw, 1.875rem);
+    font-size: clamp(1.75rem, 8.6vw, 2.25rem);
   }
   .kg.is-order > .kg-says {
     min-height: 0;

@@ -15,6 +15,7 @@ import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
 import { useKeep } from "./Keep";
 import { Rules } from "./Rules";
+import { Say } from "./Say";
 import { colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
 import { useDrumming } from "./useDrumming";
@@ -312,7 +313,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
         <div className="kg-says" aria-live="polite">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div key={sayKey} initial={calm ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={calm ? { opacity: 0 } : { opacity: 0, y: -12 }} transition={{ type: "spring", duration: 0.42, bounce: sayKey === "king" ? 0.42 : 0.12 }}>
-              <h2 className={`kg-say${sayKey === "king" || sayKey === "won" ? " is-big" : ""}`}>{say}</h2>
+              <Say className={`kg-say${sayKey === "king" || sayKey === "won" ? " is-big" : ""}`}>{say}</Say>
               {hint && <p className="kg-hint">{hint}</p>}
             </motion.div>
           </AnimatePresence>
