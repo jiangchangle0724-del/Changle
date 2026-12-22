@@ -98,6 +98,7 @@ jobs:
       - run: npx tsx tests/clock.test.ts
       - run: npx tsx tests/money.test.ts
       - run: npx tsx tests/price.test.ts
+      - run: npx tsx tests/price-book.test.ts
       - run: npx tsx tests/launch.test.ts
       - run: npx tsx tests/scan.test.ts
       - run: npx tsx tests/split-glance.test.ts

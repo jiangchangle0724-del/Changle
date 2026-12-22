@@ -100,9 +100,13 @@ const F_GLOW = `#version 300 es
 precision highp float; in vec2 vQ; uniform vec4 uCol; uniform float uFall; out vec4 o;
 void main(){ float d = 1. - min(1., length(vQ)); o = uCol*pow(d, uFall); }`;
 const F_PIC = `#version 300 es
-precision highp float; in vec2 vQ; uniform sampler2D uPic; out vec4 o;
-// (clean glass: what is barely there is let through, the edges and the lights on it stay)
-void main(){ vec4 c = texture(uPic, vec2(vQ.x, -vQ.y)*.5 + .5); o = c*mix(.42, 1., smoothstep(.06, .30, c.a)); }`;
+precision highp float; in vec2 vQ; uniform sampler2D uPic; uniform int uAsIs; out vec4 o;
+void main(){
+  // 1: what was drawn in fewer dots, as it is
+  if(uAsIs == 1){ o = texture(uPic, vQ*.5 + .5); return; }
+  // 0: the glass, cleaned: what is barely there is let through, the edges and the lights on it stay
+  vec4 c = texture(uPic, vec2(vQ.x, -vQ.y)*.5 + .5); o = c*mix(.42, 1., smoothstep(.06, .30, c.a));
+}`;
 
 type Uniforms = Record<string, WebGLUniformLocation | null>;
 type Program = { p: WebGLProgram; u: Uniforms };
@@ -127,6 +131,8 @@ export class JarView {
   private half: [number, number] = [1, 1];
   private over = 0;
   private picture: TexImageSource | null = null;
+  /** (false: this phone has no room for it, so it draws everything on the canvas) */
+  private small: { w: number; h: number; picture: WebGLTexture; done: WebGLFramebuffer; draw: WebGLFramebuffer; drop(): void } | false | null = null;
   lost = false;
 
   /** null where there is no WebGL 2: the page then shows a drawn heap instead */
@@ -176,6 +182,7 @@ export class JarView {
   private build() {
     const { gl } = this;
     this.lost = false;
+    this.small = null;
     this.star = this.program(V_STAR, F_STAR);
     this.glow = this.program(V_FLAT, F_GLOW);
     this.pic = this.program(V_FLAT, F_PIC);
@@ -240,7 +247,46 @@ export class JarView {
     if (c.height !== h) c.height = h;
     this.half = [wide / 2, (TALL + over) / 2];
     this.over = over;
-    this.gl.viewport(0, 0, w, h);
+  }
+
+  /**
+   * Somewhere else to draw, `share` of the canvas across: on a phone that can't keep up the stars are drawn there,
+   * in fewer dots, and the picture is blown up onto the canvas. (Giving the canvas itself fewer dots is simpler,
+   * but Safari then shows it empty for a moment: the whole heap blinked.)
+   */
+  private less(share: number) {
+    const { gl, small } = this;
+    const [w, h] = [Math.round(gl.drawingBufferWidth * share), Math.round(gl.drawingBufferHeight * share)];
+    if (small === false || (small?.w === w && small.h === h)) return small;
+    small?.drop();
+    const picture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, picture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const done = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, done);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picture, 0);
+    const draw = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, draw);
+    const smooth = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
+    const parts = ([[gl.COLOR_ATTACHMENT0, gl.RGBA8], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24]] as const).map(([part, kind]) => {
+      const b = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, b);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, smooth, kind, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, part, gl.RENDERBUFFER, b);
+      return b;
+    });
+    const drop = () => {
+      gl.deleteTexture(picture);
+      gl.deleteFramebuffer(done);
+      gl.deleteFramebuffer(draw);
+      parts.forEach((b) => gl.deleteRenderbuffer(b));
+    };
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) return (this.small = { w, h, picture, done, draw, drop });
+    drop();
+    return (this.small = false);
   }
 
   private use(pr: Program) {
@@ -259,10 +305,42 @@ export class JarView {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  /** `table`: how much light the jar throws on the table, 0 to 1 */
-  draw(stars: Star[], table: number) {
+  /** `table`: how much light the jar throws on the table, 0 to 1. `share`: of the canvas's dots across, 1 for all of them. */
+  draw(stars: Star[], table: number, share = 1) {
     const { gl } = this;
     if (gl.isContextLost()) return;
+    const small = share < 1 && this.less(share);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small ? small.draw : null);
+    gl.viewport(0, 0, small ? small.w : gl.drawingBufferWidth, small ? small.h : gl.drawingBufferHeight);
+    this.everything(stars, table);
+    if (!small) return;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, small.draw);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, small.done);
+    gl.blitFramebuffer(0, 0, small.w, small.h, 0, 0, small.w, small.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.cover(small.picture, 1, this.half, 0);
+  }
+
+  /** a picture over everything */
+  private cover(picture: WebGLTexture, asIs: 0 | 1, size: [number, number], up: number) {
+    const { gl, pic } = this;
+    gl.bindVertexArray(this.flatArray);
+    gl.disable(gl.DEPTH_TEST);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.use(pic);
+    gl.uniform1i(pic.u.uLie, 0);
+    gl.uniform1i(pic.u.uAsIs, asIs);
+    gl.uniform2fv(pic.u.uSize, size);
+    gl.uniform3f(pic.u.uAt, 0, up, 0);
+    gl.bindTexture(gl.TEXTURE_2D, picture);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  private everything(stars: Star[], table: number) {
+    const { gl } = this;
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const inside = stars.filter((s) => !s.out);
@@ -294,17 +372,7 @@ export class JarView {
       this.light([s.x + up * 0.3, s.y + s.size * 0.12 + up * 0.4, FLOOR + 0.002], [r, r], [0.01, 0.004, 0.03, 0.95 * near], 0.75, 1);
     }
     this.pass(inside, 0, 0);
-    if (this.glass) {
-      gl.bindVertexArray(this.flatArray);
-      gl.disable(gl.DEPTH_TEST);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      this.use(this.pic);
-      gl.uniform1i(this.pic.u.uLie, 0);
-      gl.uniform2f(this.pic.u.uSize, WIDE / 2, TALL / 2);
-      gl.uniform3f(this.pic.u.uAt, 0, -this.over / 2, 0);
-      gl.bindTexture(gl.TEXTURE_2D, this.glass);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
+    if (this.glass) this.cover(this.glass, 0, [WIDE / 2, TALL / 2], -this.over / 2);
     if (outside.length) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       this.pass(outside, inside.length, 1);

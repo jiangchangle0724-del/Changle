@@ -9,6 +9,6 @@
  */
 export type ArtSet = "dish" | "hero" | "thumb" | "mascot" | "guest";
 export const ART = "/art/v1";
-/** drawn again since: 木头人蹦迪 was a mirror ball in ice until everything in it turned to wood (Dec 22) */
-const REDRAWN: Record<string, string> = { freeze: "/art/v2" };
+/** drawn again since: 木头人蹦迪 was a mirror ball in ice until everything in it turned to wood (Dec 22); 命运转盘's is the wheel people turn (Dec 22) */
+const REDRAWN: Record<string, string> = { freeze: "/art/v2", wheel: "/art/v2" };
 export const art = (set: ArtSet, name: string) => `${REDRAWN[name] ?? ART}/${set}/${name}.webp`;
