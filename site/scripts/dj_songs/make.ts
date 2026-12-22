@@ -10,6 +10,7 @@
  * It asks through the site's own rooms server (the key stays in Cloudflare). A song that has its video keeps
  * it; every one is checked to be there still, and playable here, and what's gone or missing is said at the
  * end. Look at what it found ("+") before you commit it: the right song, the singer's own, one song only.
+ * Then `python3 scripts/dj_songs/lengths.py` with their titles: not a ten-hour mix, not a film.
  * One you know better: its id after the kinds, as `@VIDEOID`. The answers are kept in the system's
  * temporary folder, so running it again costs nothing.
  */

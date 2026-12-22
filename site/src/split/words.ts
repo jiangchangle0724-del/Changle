@@ -66,8 +66,11 @@ export const W = {
   ledgerNameHint: { zh: "惠斯勒周末", en: "Whistler weekend" },
   yourName: { zh: "你的名字", en: "Your name" },
   nameHint: { zh: "名字或外号", en: "Name or nickname" },
-  whoElse: { zh: "还有谁", en: "Who else" },
-  whoElseHint: { zh: "一次加一个名字", en: "One name at a time" },
+  whoIn: { zh: "有谁", en: "Who's in" },
+  whoElseHint: { zh: "还有谁？如：小美、大伟", en: "Who else? Mia, Dave…" },
+  /** the faces of people in your other ledgers (read out, not seen), and everyone from the last one in one tap */
+  knownPeople: { zh: "你别的账本里的人", en: "People in your other ledgers" },
+  sameTable: { zh: "和上次一样", en: "Same as last time" },
   add: { zh: "加上", en: "Add" },
   moreLater: { zh: "可以先不写，朋友点开链接自己进来。", en: "Optional. Friends can add themselves from the link." },
   nameIdeas: { zh: "常用的名字", en: "Ready-made names" },
@@ -134,6 +137,17 @@ export const W = {
   copyLink: { zh: "复制链接", en: "Copy link" },
   sendInvite: { zh: "发给朋友", en: "Share" },
   inviteLine: { zh: "来「{name}」一起记账：", en: 'Join the ledger "{name}" on All Square:' },
+  /** 邀请图: the invitation as a picture for the group (ticket.ts), a button's worth of words and its sheet */
+  asPicture: { zh: "存成图", en: "Picture" },
+  ticketTitle: { zh: "邀请图", en: "Invitation" },
+  ticketFailed: { zh: "图没做出来，用链接邀请吧。", en: "The picture couldn't be made. Send the link instead." },
+  ticketWho: { zh: "扫了就能看这个账本，也能改。只发给一起的人。", en: "Whoever scans it can view and edit. Send it only to the people in it." },
+  ticketBy: { zh: "一起记账吧", en: "You're invited" },
+  ticketScan: { zh: "长按或扫一扫，就加入", en: "Scan to join" },
+  ticketHow: { zh: "不用下载，也不用注册", en: "No app, no sign-up" },
+  /** on the picture a chat shows with a link to a ledger, and with one to 两清 itself (scripts/split_cards.ts) */
+  cardTitle: { zh: "来，一起记账", en: "Come split it with us" },
+  cardHow: { zh: "谁付了什么记一笔，最后转一次", en: "Log who paid, settle up once" },
   qrLabel: { zh: "邀请链接的二维码", en: "QR code of the invite link" },
   // (a ledger just started: the invitation is on its way to the server for a moment)
   inviteMaking: { zh: "正在准备邀请", en: "Getting the invitation ready" },
@@ -1078,17 +1092,53 @@ export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
 
 /**
  * Not lines to show: the words a note or a business's name uses for each kind of spending
- * (categories.ts), in both languages, first match wins (kinds.ts, guessed). A hotel comes before
- * the 酒 of a bar, a coffee shop before a shop, a restaurant's own name says nothing.
+ * (categories.ts), as patterns: Latin ones (whole words, in any case) and Chinese ones (wherever they
+ * are). Which one wins is kinds.ts's to say (guessed). The notes they are tried on, some six hundred,
+ * are in tests/split/notes.ts.
  */
-export const KIND_SAYS: [Category, RegExp][] = [
-  ["lodging", /hotel|motel|\binn\b|airbnb|hostel|resort|lodge|hilton|marriott|hyatt|westin|sheraton|fairmont|best western|travelodge|住宿|酒店|宾馆|民宿|旅馆|房费/i],
-  ["transport", /\buber\b(?! ?eats)|\blyft\b|taxi|\bcab\b|\bgas\b|petro|\besso\b|\bshell\b|chevron|husky|parking|impark|easypark|paybyphone|ferr(y|ies)|skytrain|translink|compass card|\bbus\b|\btrain\b|flight|air canada|westjet|car rental|rental car|\bhertz\b|\bavis\b|\btoll\b|加油|油费|停车|打车|出租|地铁|公交|机票|火车|渡轮|租车|过路费|车费/i],
-  ["groceries", /costco|walmart|\bt ?& ?t\b|safeway|save[- ]?on|superstore|no frills|whole foods|h ?mart|london drugs|shoppers|pharmac|drug ?store|7-?eleven|grocer|supermarket|liquor|\bbcl\b|超市|买菜|菜市场|大统华|便利店|药店|药房|日用/i],
-  ["fun", /ticket|cinema|movie|theat(re|er)|museum|aquarium|\bzoo\b|lift pass|\bski\b|golf|karaoke|\bktv\b|bowling|arcade|concert|门票|电影|演唱会|滑雪|唱歌|景点|游乐|球票/i],
-  ["food", /restaurant|\bcafe\b|café|coffee|starbucks|tim hortons|mcdonald|a ?& ?w|wendy|burger|pizza|sushi|ramen|noodle|\bpho\b|\bbbq\b|\bbar\b|\bpub\b|bistro|kitchen|grill|diner|bakery|\btea\b|boba|dim sum|hot ?pot|breakfast|brunch|lunch|dinner|supper|\bmeal|snack|take ?out|uber ?eats|doordash|skip the dishes|饭|餐|吃|面|粉|火锅|烧烤|茶|咖啡|夜宵|宵夜|点心|寿司|喝酒|酒吧/i],
-  ["shopping", /\bmall\b|\bstore\b|\bshop\b|amazon|ikea|uniqlo|\bh ?& ?m\b|\bzara\b|gift|souvenir|clothes|outlet|购物|衣服|礼物|纪念品|商场/i],
-];
+export const KIND_SAYS: Record<Exclude<Category, "other">, { latin: string; zh: string }> = {
+  food: {
+    latin:
+      "restaurants?|cafes?|café|bistro|social ?house|tavern|barrel|tap ?(house|room)|taqueria|tapas|charcuterie|omakase|kitchen|grill|diner|bakery|bar|pub|brewery|izakaya|steakhouse|eatery|buffet|ayce|food ?court|food ?trucks?|food|eats?|eating|meals?|breakfast|brunch|lunch(es)?|dinners?|supper|snacks?|dessert|take ?-?out|happy hour|coffees?|espresso|latte|matcha|(bubble|milk) teas?|teas?|boba|juice|smoothies?|drinks?|beers?|wines?|cocktails?|shots?|sake|soju|burgers?|pizzas?|sushi|sashimi|ramen|udon|noodles?|pho|(k?bbq|barbecue|barbeque)|hot ?pot|dim sum|dumplings?|tacos?|burritos?|pasta|steaks?|wings|chicken|fries|poutine|fish and chips|fish ?& ?chips|sandwich(es)?|subs?|turkey|salads?|soups?|curry|oysters?|seafood|lobster|ice cream|gelato|cakes?|cheesecake|donuts?|doughnuts?|croissants?|bagels?|cookies|bread|toast|starbucks|tim hortons|tims|timmies|blenz|mcdonald'?s?|kfc|popeyes|wendy'?s?|a ?& ?w|burger king|five guys|subway|domino'?s?|nando'?s?|chipotle|denny'?s?|white spot|earls|joey|the keg|cactus club|browns|moxies|red robin|swiss chalet|second cup|panago|panda express|cinnabon|triple o'?s|tacofino|phnom penh|marutama|danbo|santouka|ichiran|japadog|haidilao|chatime|gong ?cha|uber ?eats|doordash|skip ?the ?dishes|grubhub|fantuan",
+    zh: "饭(?!店押|团建)|餐|吃|喝|早点|早茶|午茶|下午茶|夜宵|宵夜|点心|小吃|零食|夜市|外卖|堂食|火锅(?![底料])|(?<=[鸯砂石汽])锅|居酒屋|食堂|小肥羊|烧烤|烤(?![箱火])|炒菜|(?<!买)菜(?=$|馆|[\\s,，、和+])|肉串|串串|撸串|炸鸡|烧腊|烧味|叉烧|卤味|鸡煲|煲仔|干锅|香锅|麻辣烫|冒菜|酸菜鱼|小龙虾|龙虾|螃蟹|生蚝|海鲜|牛排|牛肉|牛杂|羊肉|豆腐|鸡(?=$|[\\s,，、和+])|(?<!泡)汤|薯片|可乐|汽水|寿司|刺身|日料|韩料|料理|饺|馄饨|云吞|包子|生煎|小笼|肉夹馍|饼(?!干)|丸子|鱼丸|天妇罗|油条|豆浆|粥|米线|凉皮|(?<=拉|汤|炒|拌|凉|削|冷|肉|酱|担|泡|便|意|利|冬|麦|干|小|碗|鸡|虾|鱼|葱|油|辣|捞|板|^)面(?=$|馆|条|食|店|包|[\\s,，、和+])|面包|面馆|拉面|(?<=米|河|肠|炒|蛳|丝|辣|卤|南|汤|凉|肉|牛|鸡|羊|甲|林)粉(?![底饼刷色])|^粉$|披萨|比萨|汉堡|薯条|三明治|沙拉|热狗|甜品|甜点|糖水|蛋糕|冰淇淋|冰激凌|雪糕|奶茶|茶(?![几具叶杯壶花])|咖啡|饮料|冷饮|热饮|酒吧|清吧|啤酒|红酒|白酒|清酒|鸡尾酒|酒水|海底捞|星巴克|麦当劳|肯德基|必胜客|瑞幸|喜茶|奈雪|蜜雪|请客",
+  },
+  groceries: {
+    latin:
+      "costco|walmart|t ?& ?t|safeway|save[- ]?on([- ]foods)?|superstore|no frills|whole foods|h ?-?mart|hannam|price ?smart|urban fare|iga|nesters|loblaws|sobeys|fresh ?co|trader joe'?s?|sam'?s club|aldi|lidl|tesco|kroger|london drugs|shoppers( drug mart)?|rexall|walgreens|cvs|pharmac(y|ies)|drug ?stores?|medicine|7-?eleven|circle k|family ?mart|lawson|convenience store|groc(ery|eries)|foods|supermarkets?|(farmers|farm|public) ?'?s? market|(bc ?)?liquor|booze|bcl|band-?aids?|batter(y|ies)|toiletries|(toilet|kitchen) paper|paper towels?|tissues?|detergent|dish soap|garbage bags?|fruits?|veggies|vegetables?|milk|eggs|meat|(bottled )?water|ice|charcoal|firewood",
+    zh: "超市|买菜|菜市场|食材|底料|锅料|调料|蔬菜|水果|(?<=买)[肉水米]|(?<=[箱瓶桶])水|创可贴|的肉|和菜|鸡蛋|牛奶|大米|酱油|大统华|华盛|山姆|好市多|开市客|沃尔玛|盒马|永辉|便利店|药店|药房|药(?!膳)|口罩|日用|生活用品|纸巾|卫生纸|洗衣液|洗洁精|洗碗|电池|洗发|牙膏|垃圾袋|矿泉水|冰块|木炭|柴火|买酒",
+  },
+  transport: {
+    latin:
+      "ubers?|lyft|taxis?|cabs?|limo|gas|gasoline|petrol|fuel|diesel|petro(-| )?canada|petro|esso|shell|chevron|husky|mobil|parking|impark|easypark|paybyphone|(ev )?charging|supercharger|chargepoint|ferry|ferries|bc ferries|bcf|boats?|canada line|skytrain|seabus|translink|transit|compass( card)?|bus(es)?|coach|shuttles?|trains?|rail(way)?|via rail|amtrak|metro|subway (tickets?|fare|pass|card)|tram|jr pass|shinkansen|suica|octopus card|fares?|flights?|airfare|airlines?|airways|air canada|westjet|flair|harbour air|cathay( pacific)?|seat selection|park '?n'? ?fly|(checked )?bags?|baggage|luggage|(car|van|truck|bike|scooter) rentals?|rental (car|van|truck|bike)s?|rent[- ]?a[- ]?car|hertz|avis|sixt|alamo|enterprise|evo|modo|zipcar|turo|car ?wash|oil change|(snow )?chains|tires?|tow(ing)?|tolls?|parkade|greyhound|flixbus",
+    zh: "加油|加满油|^油$|次油|油费|油钱|汽油|充电(?!宝|器)|停车|违章|罚单|泊车|打车|打的(?=$|[\\s,，])|出租车|的士|滴滴|网约车|顺风车|拼车|包车|专车|租车|车费|车钱|(?<!缆)车票|车位|路费|过桥费|过路费|高速|隧道|地铁|西瓜卡|新干线|公交|巴士|大巴|高铁|动车|火车|天车|机票|航班|飞机|行李|托运|船票|渡轮|轮渡|摆渡|单车|自行车|摩托|洗车|修车|拖车|轮胎|雪链|防滑链|接机|送机",
+  },
+  lodging: {
+    latin:
+      "hotels?|motels?|inn|airbnb|vrbo|booking\\.com|agoda|hostels?|resort|lodge|cabins?|cottage|villa|chalet|condo|suites?|campsites?|campgrounds?|rv park|accommodations?|lodging|hilton|marriott|hyatt|westin|sheraton|fairmont|four seasons|holiday inn( express)?|hampton|sandman|pan pacific|ibis|best western( plus)?|travelodge|rent|utilit(y|ies)|bc hydro|hydro|fortis ?bc|electricity|(electric|gas|water|heating|wifi|internet|power) bills?|internet|wi-?fi|strata",
+    zh: "住宿|酒店|宾馆|民宿|旅馆|旅店|旅社|客栈|青旅|别墅|木屋|公寓|短租|度假村|营地|营位|房费|房租|房钱|租金|租房|水电|电费|水费|网费|宽带|煤气|燃气|暖气|物业",
+  },
+  fun: {
+    latin:
+      "cinemas?|cineplex|movies?|imax|theat(re|er)s?|musical|opera|concerts?|festival|museums?|galler(y|ies)|aquarium|zoo|science world|admission|entry( fee)?|entrance|cover charge|(lift|ski|season) pass(es)?|lift tickets?|(movie|concert|hockey|game|show|event) tickets?|ticketmaster|(ski|snowboard|kayak|boat|surfboard|snowshoe) rentals?|ski(ing)?|snowboard(ing)?|snowshoe(ing)?|tubing|whistler blackcomb|blackcomb|grouse mountain|cypress mountain|suspension bridge|gondola|ski resort|hik(e|ing)|park pass|pne|zip-?lin(e|ing)|bungee|kayak(ing)?|canoe|paddle ?board(s|ing)?|surf(ing)?|diving|snorkel(l?ing)?|whale watching|cruise|(guided |city |day |bus )?tours?|lessons?|class(es)?|mini ?-?golf|golf|karaoke|ktv|bowling|arcade|playland|disney(land|world)?|universal studios|theme park|amusement park|escape rooms?|laser tag|paintball|go-?karts?|karting|climbing|gym|yoga|badminton|tennis|basketball|hockey|soccer|canucks|whitecaps|rogers arena|bc place|court|billiards|board ?games?|mahjong|casino|night ?club|club|clubbing|(ice |roller )?skating|skates|axe throwing|trampoline( park)?|shows?|rec room|dave ?& ?buster'?s?|sun peaks|big white|mt\\.? seymour|spa|massage|hot springs?|sauna|games?|fireworks|balloons?",
+    zh: "门票|入场|入园|电影|演唱会|音乐会|音乐节|话剧|演出|展览|看展|博物馆|美术馆|水族馆|海洋馆|动物园|植物园|景区|景点|游乐|乐园|迪士尼|迪斯尼|环球影城|滑雪(?!酒店)|雪票|雪具|雪板|雪场|缆车|温泉(?!酒店)|泡汤|汗蒸|桑拿|按摩|足疗|足浴|唱歌|唱[kK]|[kK]歌|卡拉|密室|剧本杀|狼人杀|桌游|麻将|棋牌|台球|保龄球|网吧|电玩|游戏|蹦床|攀岩|卡丁车|漂流|皮划艇|划船|游船|观鲸|冲浪|潜水|浮潜|跳伞|滑翔伞|看秀|蹦极|骑马|高尔夫|羽毛球|篮球|足球|网球|乒乓|冰球|[看踢打]球|球票|滑冰|溜冰|摩天轮|赛车|骑行|泡吧|(?<=[板舞琴艺泳雪瑜术])课|球场|场地|健身|瑜伽|导游|跟团|团费|一日游|活动|报名|蹦迪|夜店|烟花|气球|派对|写真|跟拍|约拍",
+  },
+  shopping: {
+    latin:
+      "shopping|malls?|outlets?|amazon|ikea|uniqlo|h ?& ?m|zara|lululemon|aritzia|nike|adidas|apple store|best buy|canadian tire|home depot|dollarama|dollar (store|tree)|winners|marshalls|nordstrom|holt renfrew|hudson'?s bay|sephora|muji|daiso|miniso|decathlon|mec|sport chek|foot locker|old navy|target|macy'?s|taobao|temu|shein|etsy|ebay|gifts?|presents?|souvenirs?|clothes|clothing|shoes|boots|jackets?|gloves|hats?|sunglasses|makeup|duty[- ]free|costumes?|decorations?|swimsuits?|goggles|gear|tents?|headphones|earbuds|airpods|cameras?|(christmas )?tree|candles?|roots|simons|staples|(party )?supplies|books?|michaels|urban outfitters|oomomo|the bay|(pacific|richmond|aberdeen) centre|e?sim( cards?)?|(phone )?chargers?|umbrellas?|furniture|sofa|mattress|flowers?|toys?",
+    zh: "购物|逛街|衣服|外套|鞋|裤|裙|袜|手套|帽子|围巾|墨镜|雪镜|包包|行李箱|手机壳|手表|相机|耳机|靴|泳衣|泳镜|蜡烛|圣诞树|书店|买书|化妆品|护肤|面膜|粉底|口红|香水|礼物|礼品|伴手礼|手信|特产|纪念品|商场|奥特莱斯|奥莱|免税|宜家|优衣库|无印良品|名创优品|家具|沙发|床垫|茶几|茶具|电器|雨伞|电话卡|流量卡|充电宝|充电器|鲜花|花束|买花|玩具|手办|文具|淘宝|京东|拼多多|^锅$|锅具|餐具",
+  },
+};
+/** The ones that only count when no other word does: a ticket may be for a train, and a coffee shop is no shop. */
+export const KIND_HINTS: typeof KIND_SAYS = {
+  food: { latin: "house", zh: "^$" },
+  groceries: { latin: "markets?|mart", zh: "^$" },
+  transport: { latin: "rides?|cars?", zh: "^$" },
+  lodging: { latin: "nights?|room", zh: "^$" },
+  fun: { latin: "tickets?|pass(es)?", zh: "(?<![发支邮投股])票" },
+  shopping: { latin: "stores?|shops?|boutique", zh: "商店|专卖" },
+};
+/** Where a note turns from what it was to where, or for whom: "lunch at the mall", 打车去机场. */
+export const KIND_TURNS = /\s(?:at|for|to|in|from|near|by|with|on)\s|\s?@\s?|去|到|在|[,，;；(（]/i;
 
 /**
  * Not lines to show: the words 一句话记账 (sentence.ts) reads an expense out of one sentence by, in

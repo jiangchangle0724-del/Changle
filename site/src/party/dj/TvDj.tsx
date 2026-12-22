@@ -18,7 +18,7 @@ import { FloorGrid, useHeardPhase } from "./parts";
 import { SharedPhone } from "./SharedPhone";
 import { useBooth } from "./useBooth";
 import { takePrimed } from "../../lib/primeAudio";
-import { primeVoice, useAnnounce } from "./announce";
+import { primeVoice, useAnnounce, usePlanLine } from "./announce";
 import { useWakeLock } from "../sensors";
 import { Coach } from "./Coach";
 import { lookOf, outfitFor } from "./dancer/dances";
@@ -331,7 +331,9 @@ export default function TvDj({ v }: { v: DjView }) {
     [dj, speaker],
   );
   // 报幕: who the song coming in is from, as its switch starts (said out loud; TitleCard shows it)
-  useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false);
+  // (and what the DJ has to say about a list someone had it pick; PlanCard shows that)
+  const line = usePlanLine(v, speaker, zh, live && v.voice !== false, now);
+  useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false, line);
 
   // the room in the song's colours, from its picture (tint.ts)
   // (a rooms server a moment behind the site, mid-deploy, sends no deck yet)

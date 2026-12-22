@@ -50,10 +50,10 @@ type SheetProps = {
  * that is sent always opens.
  */
 /** The 查看链接 of a ledger, once the server knows it (the same link every time it is asked), or null when the server can't be told now. */
-export async function makeViewLink(id: string, key: string): Promise<string | null> {
+export async function makeViewLink(ledger: Ledger, key: string): Promise<string | null> {
   const view = await viewKeyOf(key);
-  const got = await viewNet.make(id, key, view);
-  return got.data ? viewLink(window.location.origin, id, view) : null;
+  const got = await viewNet.make(ledger.id, key, view);
+  return got.data ? viewLink(window.location.origin, ledger.id, view, worldOf(ledger)) : null;
 }
 
 export function ViewLinkSheet({ open, onClose, ledger, ledgerKey, made, changing, away, lang }: SheetProps) {
@@ -67,7 +67,7 @@ export function ViewLinkSheet({ open, onClose, ledger, ledgerKey, made, changing
     let live = true;
     setFailed(false);
     void (async () => {
-      const link = await makeViewLink(ledger.id, ledgerKey);
+      const link = await makeViewLink(ledger, ledgerKey);
       if (!live) return;
       if (link) setReady({ key: ledgerKey, link });
       else setFailed(true);
