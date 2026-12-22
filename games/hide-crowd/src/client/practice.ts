@@ -1,12 +1,15 @@
 // One phone on its own (changle.ca/hide/practice, the game card's one-phone button): the same room
 // as online, run in the page, with computers (room/computers.ts) hidden in the crowd for rivals. It
-// opens on what to play and where (the room's lobby, drawn as a picker in Lobby.tsx); `?arena=market`
-// on the address starts 混战 there at once, `?play=hot` that way to play. No server, no penalty.
+// opens on the levels (闯关: room/levels.ts, drawn by ui/Levels.tsx), or what to play and where (Lobby.tsx);
+// `?level=5` on the address starts that level at once, `?arena=market` 混战 there, `?play=hot` that way to
+// play. No server, no penalty.
 import { ARENAS, SIMULATION_STEP_MS, type ArenaId, type MatchState, type Mode } from "../engine";
 import type { Level } from "../room/computers";
+import { LEVELS } from "../room/levels";
 import type { ClientMsg, Lang, Play, RoomView, ServerMsg } from "../room/protocol";
 import { Room } from "../room/room";
 import type { ConnectionState, RoomConnection } from "./net";
+import { isHeld, wallNow } from "./now";
 
 export type { Level } from "../room/computers";
 
@@ -30,7 +33,7 @@ export function openPractice(
   onStatus: (status: ConnectionState) => void,
   options: { demo?: boolean; level?: Level } = {}
 ): RoomConnection & { round(): MatchState | null } {
-  const start = Date.now();
+  const start = wallNow();
   const demo = !!options.demo;
   const level = options.level ?? 1;
   const room = Room.create("0000", start, Math.floor(Math.random() * 0x7fffffff), {}, demo ? { roundMs: DEMO_ROUND_MS } : undefined);
@@ -55,12 +58,14 @@ export function openPractice(
     // way to play; otherwise the page waits in the lobby for the player to pick
     const search = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
     const arena = search.get("arena");
+    const asked = Number(search.get("level"));
     const play = search.get("play");
     const known = (ARENAS as readonly string[]).includes(arena ?? "");
     if (known) room.handle(ME, { t: "vote", arena: arena as ArenaId }, start);
     if ((PLAYS as readonly string[]).includes(play ?? "")) settings.play = play as Play;
     else if (known) settings.play = "classic";
-    if (known || play) {
+    if (LEVELS[asked - 1]) room.playLevel(asked, start);
+    else if (known || play) {
       rivals();
       room.handle(ME, { t: "start" }, start);
     }
@@ -69,10 +74,11 @@ export function openPractice(
   let stopped = false;
   /** the demo: when its last round ended */
   let overAt = 0;
-  const send = () => onMessage({ t: "view", view: demo ? room.view(DEMO_VIEWER, "screen", Date.now()) : room.view(ME, "player", Date.now()) });
+  const send = () => onMessage({ t: "view", view: demo ? room.view(DEMO_VIEWER, "screen", wallNow()) : room.view(ME, "player", wallNow()) });
   const timer = window.setInterval(() => {
-    if (stopped) return;
-    const now = Date.now();
+    // (held: a menu is open, or the page was put away. Nobody else is in it)
+    if (stopped || isHeld()) return;
+    const now = wallNow();
     room.advance(now);
     // (a gauntlet's next stage, by itself)
     room.goOn(now);
@@ -91,10 +97,20 @@ export function openPractice(
 
   return {
     send(message: ClientMsg) {
-      const now = Date.now();
-      // Play again: a round over goes straight on to the next (a gauntlet's next stage, or a new round)
-      if (message.t === "start") rivals();
-      room.handle(ME, message, now);
+      const now = wallNow();
+      if (message.t === "level") {
+        // (from the start again, in the middle of it)
+        if (room.st.game?.phase === "playing") room.st.game = null;
+        room.playLevel(message.id, now, message.card);
+      } else {
+        // (picked by hand from the lobby: no level any more; the last level's own gauntlet goes on by itself)
+        if (message.t === "start" && !room.st.game) room.playLevel(null, now);
+        // Play again: a round over goes straight on to the next (a gauntlet's next stage, or a new round)
+        if (message.t === "start" && !room.st.level) rivals();
+        // (out of a round that's still on: nobody else is in it)
+        if (message.t === "lobby") room.st.game = null;
+        room.handle(ME, message, now);
+      }
       // (a move counts from the next frame, as in the room: nothing new to show before it)
       if (message.t !== "move") send();
       return true;
