@@ -177,6 +177,10 @@ test("the door, shut: the front page goes to sign in and says where back to; a f
   await page.route("**/signin?**", (route) => route.fulfill({ contentType: "text/html", body: ELSEWHERE }));
   await page.goto("/eat/");
   await expect(page).toHaveURL(/\/signin\?next=%2Feat%2F$/);
+  // (the day 约时间 found comes back too)
+  await page.goto("/eat/?from=when&date=2027-01-02&time=18:30&occasion=friends");
+  await expect(page).toHaveURL(/\/signin\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/eat/?from=when&date=2027-01-02&time=18:30&occasion=friends");
   await page.goto(room);
   await expect(page.locator(".diet-none")).toBeVisible();
   // home from the table is the front page again

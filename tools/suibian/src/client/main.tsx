@@ -42,6 +42,9 @@ function Shell({ children }: { children: preact.ComponentChildren }) {
   );
 }
 
+/** Where signing in at the door comes back to: the front page, with the day and time 约时间's link brought. */
+const front = () => `${BASE}/${location.search}`;
+
 /** The address the page was last drawn for. */
 let routed = "";
 
@@ -70,7 +73,7 @@ function route() {
   update({ view: null, fatal: null, status: "idle" });
   document.title = "随便 · Whatever's Fine";
   const home = () => go("/");
-  if (!rate) void atTheDoor("eat", `${BASE}/`);
+  if (!rate) void atTheDoor("eat", front());
   render(<Shell>{rate ? <Rate code={rate[1]} home={home} /> : <Home go={go} />}</Shell>, root);
 }
 
@@ -89,4 +92,4 @@ const start = () => {
 // phone the front page may have to wait for a sign-in, so the opening screen stays up till that's known.
 // A phone that found it open last time doesn't wait, and a table's link never does.
 if (location.pathname.replace(/\/$/, "") !== BASE || signedIn() || shutLast("eat") === false) start();
-else void atTheDoor("eat", `${BASE}/`).then((gone) => gone || start());
+else void atTheDoor("eat", front()).then((gone) => gone || start());
