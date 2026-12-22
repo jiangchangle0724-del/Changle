@@ -94,6 +94,8 @@ const told = new Set<() => void>();
 /** Ask again when the last answer is old; the address itself asks Environment Canada every half hour at most. */
 export function askWeather() {
   if (ICON !== undefined || Date.now() - asking < 20 * 60_000) return;
+  // (at a desk there is mostly no 约时间 to ask; /tv?weather does all the same)
+  if (import.meta.env?.DEV && !/[?&]weather/.test(OPENED)) return;
   asking = Date.now();
   fetch("/when/api/weather", { credentials: "omit" })
     .then((r) => (r.ok ? r.json() : null))
