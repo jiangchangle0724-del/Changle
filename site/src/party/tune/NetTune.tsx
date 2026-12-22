@@ -143,7 +143,7 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
         ) : end && result ? (
           <>
             <Finale r={result} />
-            <div className="nt-acts is-end">
+            <div className="nt-acts is-end" style={{ ["--gel" as string]: rec.gel } as CSSProperties}>
               {result.worth.length > 0 && <ShareButton r={result} />}
               {isHost ? (
                 <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("again")}>
@@ -360,7 +360,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
       data-step={v.phase}
       data-told={told || undefined}
       data-host={isHost || undefined}
-      style={{ ["--nt-all" as string]: Math.max(1, n), ["--nt-half" as string]: Math.ceil(n / 2), ["--nt-cols" as string]: two ? Math.ceil(n / 2) : Math.max(1, n), ["--next" as string]: `${song.melody ? NEXT.melody : NEXT.songs}ms`, ["--beat" as string]: `${song.beat?.len ?? 0.6}s`, ["--since" as string]: `${-(song.beat?.since ?? 0)}s` } as CSSProperties}
+      style={{ ["--gel" as string]: rec.gel, ["--nt-all" as string]: Math.max(1, n), ["--nt-half" as string]: Math.ceil(n / 2), ["--nt-cols" as string]: two ? Math.ceil(n / 2) : Math.max(1, n), ["--next" as string]: `${song.melody ? NEXT.melody : NEXT.songs}ms`, ["--beat" as string]: `${song.beat?.len ?? 0.6}s`, ["--since" as string]: `${-(song.beat?.since ?? 0)}s` } as CSSProperties}
     >
       <div className="nt-line">
         <p className="tb-line" role="status" aria-live="polite">

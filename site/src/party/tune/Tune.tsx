@@ -5,9 +5,11 @@ import { GameShell, usePenalty } from "../../games/GameShell";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { clearSaved, readSaved, tableOf } from "../../games/saved";
 import { GAME_BY_ID } from "../../games/registry";
+import type { Person } from "../../lib/crowd";
 import { holdBackground } from "../../lib/music";
 import { cutOff, forgetPreviews } from "../../lib/preview";
 import { setLight } from "../../lib/motion";
+import { seatNumber } from "../../lib/people";
 import { track as count } from "../../lib/track";
 import { DEFAULT_POOL } from "../../shared/songs";
 import { go } from "../../router";
@@ -83,7 +85,12 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
   const [alone, setAlone] = useState(saved?.game.alone ?? false);
-  const people = useMemo(() => (players.length && !alone ? players : [{ id: "me", name: zh ? "你" : "You" }]), [players, alone, zh]);
+  // one alone is 你, looking like the first one at the table (by name, when the table is only them and has it)
+  const me = useMemo<Person>(() => {
+    const p = players[0] as Person | undefined;
+    return players.length === 1 && p && !seatNumber(p.name) ? p : { id: "me", name: zh ? "你" : "You", c: p?.c, h: p?.h };
+  }, [players, zh]);
+  const people = useMemo(() => (players.length > 1 && !alone ? players : [me]), [players, alone, me]);
   const [today] = useState(() => new Date());
   const recs = useMemo(() => shelf(zh, today).filter((r) => r.kind !== "own" || people.length > 1), [zh, today, people.length]);
 
@@ -189,7 +196,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   /* ---------- and comes off ---------- */
 
   // today's record is for one: everyone gets the same five songs, and one go
-  const playing = game?.day ? [{ id: "me", name: zh ? "你" : "You" }] : people;
+  const playing = game?.day ? [me] : people;
   const finish = (songs: RoundLog[], final = scores) => {
     setLog(songs);
     setPhase("end");
@@ -220,11 +227,12 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const wrong = useCallback((name: string, then: () => void) => penalty.show({ who: [name], kind: "sip", note: zh ? "猜歌名：抢答错了" : "Name That Tune: wrong answer" }, then), [penalty, zh]);
 
   const rec = REC[game?.rec ?? at];
+  /** what the bar and the buttons are coloured by: the record in front, or the one that's on */
+  const { gel } = phase === "shelf" ? REC[at] : phase === "ask" && asked ? recOf("songs", asked.pool) : rec;
   const special = game?.pool.startsWith("@") ? specialBy(game.pool.slice(1)) : null;
-  const you = zh ? "你" : "You";
   /** the game as the last screen and the poster tell it (today's record, opened again: only its score) */
   const result = (): Result => {
-    const looks = looksOf(playing.map((p) => p.id));
+    const looks = looksOf(playing);
     const people = playing.map((p) => ({ id: p.id, name: p.name, look: looks.get(p.id)!, score: scores[p.id] ?? 0 })).sort((a, b) => b.score - a.score);
     const got = (r: RoundLog) => (r.pid && r.pts ? [{ id: r.pid, pts: r.pts }] : []);
     const best = people[0];
@@ -254,10 +262,10 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const lookedAgain = (d: DailyDone): Result => ({
     rec: REC.daily,
     title: zh ? REC.daily.zh : REC.daily.en,
-    people: [{ id: "me", name: you, look: looksOf(["me"]).get("me")!, score: sum(d.pts) }],
+    people: [{ ...me, look: looksOf([me]).get(me.id)!, score: sum(d.pts) }],
     solo: true,
     songs: [],
-    worth: d.pts.map((pts) => ({ got: pts ? [{ id: "me", pts }] : [] })),
+    worth: d.pts.map((pts) => ({ got: pts ? [{ id: me.id, pts }] : [] })),
     day: d.day,
     challenge: null,
   });
@@ -308,6 +316,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
         status={phase === "play" && game && game.rec !== "own" ? { kind: "round", current: Math.min(round, rounds || 1), total: rounds || undefined } : undefined}
         setup={setup}
         actions={<div className="tb-acts" ref={setHost} />}
+        gel={gel}
       >
         {phase === "ask" && asked && <Ask c={asked} onTake={() => take(asked)} onOwn={toShelf} refs={refs} />}
 

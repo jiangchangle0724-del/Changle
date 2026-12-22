@@ -7,6 +7,7 @@ import { useStore } from "../../store";
 import { Buddy, Buzzers, padCols, useLooks, type Pad } from "./Buzzers";
 import { Deck, type DeckLive } from "./Deck";
 import { useFlight, type From } from "./flight";
+import type { Dressed } from "./looks";
 import { TuneAction } from "./ShellActions";
 import "./table.css";
 
@@ -28,7 +29,7 @@ export function Own({
   onEnd,
 }: {
   rec: Rec;
-  people: { id: string; name: string }[];
+  people: (Dressed & { name: string })[];
   scores: Record<string, number>;
   setScores: (s: Record<string, number>) => void;
   saved: OwnKept | null;

@@ -4,12 +4,12 @@ import { fetchFaces, Guest, type Mood } from "../../online/table/Guest";
 import { useStore } from "../../store";
 import "../../ui/base.css";
 import "./buzzers.css";
-import { looksOf, type Look } from "./looks";
+import { looksOf, type Dressed, type Look } from "./looks";
 
-export const useLooks = (people: { id: string }[]) => {
-  const key = people.map((p) => p.id).join("|");
+export const useLooks = (people: Dressed[]) => {
+  const key = people.map((p) => `${p.id},${p.c},${p.h}`).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => looksOf(people.map((p) => p.id)), [key]);
+  return useMemo(() => looksOf(people), [key]);
 };
 
 /** Every face, and the arms of whoever's here, ahead of time: a cheer never waits for its picture. */

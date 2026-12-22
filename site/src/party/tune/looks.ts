@@ -1,9 +1,9 @@
 /**
  * 猜歌名 · how everyone looks: the site's 骰子团子 (online/table/Guest.tsx) in the colour they have
- * everywhere tonight, each with something of their own on. One phone deals the hats; at a table of
- * phones it's whatever they picked for themselves.
+ * everywhere tonight, each with something of their own on: what they wear on the home page (谁来了), or at
+ * a table of phones what they picked for themselves. Whoever has nothing on yet is dealt a hat.
  */
-import { personColor } from "../../lib/people";
+import { personHue } from "../../lib/people";
 import { HATS, SEAT_COLORS, seedColor, type Hat } from "../../shared/looks";
 import type { SeatView } from "../../shared/protocol";
 import { isXmas, propsOf, type Prop } from "../dj/crowd/moves";
@@ -41,10 +41,20 @@ export function dealHats(ids: string[], xmas: boolean, from: readonly Hat[] = HA
   return out;
 }
 
-/** One phone: tonight's people in the colours they have everywhere on it (their place in the list). */
-export function looksOf(ids: string[], today = new Date()): Map<string, Look> {
-  const hats = dealHats(ids, isXmas(today));
-  return new Map(ids.map((id, i) => [id, { c: i % SEAT_COLORS.length, color: personColor(i), hat: hats.get(id)!, prop: "sprout" }]));
+/** Someone at this phone, as the site's list has them (lib/crowd.ts): their colour by number, and their hat. */
+export type Dressed = { id: string; c?: number; h?: Hat };
+
+/** One phone: tonight's people as they are everywhere on it. */
+export function looksOf(people: readonly Dressed[], today = new Date()): Map<string, Look> {
+  const worn = people.map((p) => p.h);
+  const bare = people.filter((p) => !p.h).map((p) => p.id);
+  const hats = dealHats(bare, isXmas(today), HATS.filter((h) => !worn.includes(h)));
+  return new Map(
+    people.map((p, i) => {
+      const c = p.c ?? personHue(i);
+      return [p.id, { c, color: SEAT_COLORS[c], hat: p.h ?? hats.get(p.id)!, prop: "sprout" }];
+    }),
+  );
 }
 
 /** A table's seats: the colour nobody else there has, and what each picked to wear. */

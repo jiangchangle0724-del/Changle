@@ -16,6 +16,7 @@ import { Deck, type DeckLive, type DeckMood } from "./Deck";
 import { needleDrop, scratchVoice } from "./deckSound";
 import { FLIGHT, useFlight, type From } from "./flight";
 import { Four } from "./Four";
+import type { Dressed } from "./looks";
 import { clipSeconds, hookOf, playClip, tuneChoice, useSongAudio } from "./parts";
 import { SongPlayer } from "./player";
 import { TuneAction } from "./ShellActions";
@@ -28,7 +29,7 @@ export type RoundLog = { id: number; pid: string | null; pts: number };
 /** straight through; a second at a time (一秒猜歌); a built-in tune, a few notes at a time */
 export type Way = "whole" | "snap" | "tune";
 export type TableKept = { round: number; out: string[]; tried: number[]; misses: number; spent: number; stage: number; scored: boolean; log: RoundLog[] };
-type Person = { id: string; name: string };
+type Person = Dressed & { name: string };
 type Step = "cue" | "play" | "answer" | "wrong" | "right" | "reveal" | "paused";
 
 /** the seconds a price lasts to: 3 points, 2, 1 */

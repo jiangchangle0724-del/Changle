@@ -1,5 +1,9 @@
 /* 猜歌名 at a table of phones (NetTune.tsx): the one-phone screen (table.css), with everyone dancing in
    front of the record player; when the song is out they come forward with what it brought them. */
+.net-body > :is(.shf, .tb, .nt-acts) {
+  /* (in the record's colour, the button's glow too: global.css) */
+  --glow: 0 12px 32px -10px color-mix(in oklab, var(--gel) 72%, transparent);
+}
 .nt-bar {
   display: grid;
   justify-items: center;

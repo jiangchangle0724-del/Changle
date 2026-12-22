@@ -1,6 +1,7 @@
 import { ListMusic, Mic, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Rec, RecordId } from "../../data/records";
+import { MOST } from "../../lib/crowd";
 import { setLight } from "../../lib/motion";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
@@ -9,10 +10,11 @@ import { Buddy, useFigures, useLooks } from "./Buzzers";
 import { poolWords } from "./ChallengeParts";
 import { Crate } from "./Crate";
 import { Deck } from "./Deck";
+import type { Dressed } from "./looks";
 import { PoolPicker } from "./parts";
 import { SingerSheet } from "./SingerSheet";
 import { specialBy, specialName } from "./specials";
-import { MOST, WhoSheet } from "./Who";
+import { WhoSheet } from "./Who";
 import "./shelf.css";
 
 export type ShelfRefs = { crate: RefObject<HTMLDivElement | null>; disc: RefObject<HTMLSpanElement | null>; deck: RefObject<HTMLDivElement | null> };
@@ -33,7 +35,7 @@ type Props = {
   /** a line of its own for a record (today's, already played) */
   say?: Partial<Record<RecordId, string>>;
   refs: ShelfRefs;
-  people: { id: string; name: string }[];
+  people: (Dressed & { name: string })[];
   /** one phone: who's playing is up to them. One alone keeps the table's names for next time */
   alone?: boolean;
   onAlone?: (alone: boolean) => void;
@@ -90,7 +92,7 @@ export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, on
         <div className="shf-deck" ref={refs.deck}>
           <Deck live={still} mood="idle" gel={rec.gel} deep={rec.deep} label={null} empty zh={zh} />
         </div>
-        <Crowd people={rec.kind === "daily" ? people.slice(0, 1) : people} looks={looks} onEdit={onAlone && rec.kind !== "daily" ? () => setWho(true) : undefined} zh={zh} />
+        <Crowd people={rec.kind === "daily" ? people.slice(0, 1).map((p) => ({ ...p, name: zh ? "你" : "You" })) : people} looks={looks} onEdit={onAlone && rec.kind !== "daily" ? () => setWho(true) : undefined} zh={zh} />
       </div>
       {children}
 

@@ -10,8 +10,8 @@ import { SONG_ROWS } from "../src/data/songs";
 import { challengeCode, readChallenge } from "../src/party/tune/challenge";
 import { dailyIds, dailySeed, DAILY_SONGS } from "../src/party/tune/daily";
 import { looksOf, looksOfSeats } from "../src/party/tune/looks";
-import { personColor } from "../src/lib/people";
-import type { Hat } from "../src/shared/looks";
+import { toCount } from "../src/lib/crowd";
+import { SEAT_COLORS, type Hat } from "../src/shared/looks";
 import type { SeatView } from "../src/shared/protocol";
 import { decoysFor, fourTitles, fromRow, isPool, knowMates, knowRecord, matesOf, poolSize, samePool, singersOf, type Song, type SongRow } from "../src/shared/songs";
 
@@ -107,13 +107,18 @@ for (const id of LISTS) {
 
 /* how everyone looks */
 {
-  const ids = Array.from({ length: 15 }, (_, i) => `p${i * 7}`);
-  const summer = looksOf(ids, new Date("2027-07-01T12:00:00"));
+  const bare = Array.from({ length: 15 }, (_, i) => ({ id: `p${i * 7}` }));
+  const july = new Date("2027-07-01T12:00:00");
+  const summer = looksOf(bare, july);
   const hats = [...summer.values()].map((l) => l.hat);
   ok(new Set([...summer.values()].map((l) => l.color)).size === 15, "fifteen on one phone: nobody the same colour");
   ok(new Set(hats.slice(0, 14)).size === 14 && !hats.includes("santa") && !hats.includes("ram"), "and something else on every head, nothing out of season");
-  ok([...looksOf(ids, new Date("2026-12-24T12:00:00")).values()].filter((l) => l.hat === "santa").length === 7, "at Christmas every other one in the red hat");
-  ok([...looksOf(ids.slice(0, 5)).values()].every((l, i) => l.color === personColor(i)), "the colours they have on the home page");
+  ok([...looksOf(bare, new Date("2026-12-24T12:00:00")).values()].filter((l) => l.hat === "santa").length === 7, "at Christmas every other one in the red hat");
+  const crew = toCount([], 6, "zh");
+  const same = looksOf(crew, july);
+  ok(crew.every((p) => same.get(p.id)!.c === p.c && same.get(p.id)!.hat === p.h && same.get(p.id)!.color === SEAT_COLORS[p.c!]), "the colour and the hat they have on the home page");
+  const mixed = looksOf([{ id: "a", c: 7, h: "chef" }, { id: "b" }, { id: "c" }], july);
+  ok(mixed.get("a")!.hat === "chef" && mixed.get("b")!.hat !== "chef" && mixed.get("c")!.hat !== "chef" && mixed.get("b")!.hat !== mixed.get("c")!.hat, "and whoever has none is dealt one nobody there wears");
   const seat = (id: string, c: number, h?: Hat): SeatView => ({ id, name: id, on: true, c, h });
   const table = looksOfSeats([seat("a", 4), seat("b", 9, "chef"), seat("c", 2, "cat")], "a", new Date("2027-07-01T12:00:00"));
   ok(table.get("a")!.crown === true && table.get("a")!.prop === "crown" && table.get("a")!.c === 4 && !table.get("b")!.crown, "a table: the host has the crown, everyone their seat's colour");
