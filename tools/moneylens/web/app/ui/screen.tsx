@@ -9,11 +9,11 @@ import { navigation } from "./motion";
 
 // An open vault owns its in-memory presentation state. A new vault, a sign-out
 // or a remount discards the gesture listeners and any snapshots of the old one.
-export function useNavigation(vault: string | null, depth: number, overview: () => void) {
+export function useNavigation(vault: string | null, depth: number) {
   const [motion] = useState(navigation);
   useLayoutEffect(() => {
     if (!vault) return;
-    const session = motion.listen(depth, overview);
+    const session = motion.listen(depth);
     const cancel = warmTabs([session]);
     return () => { cancel(); session.stop(); };
   }, [vault]);

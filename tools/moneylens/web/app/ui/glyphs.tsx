@@ -118,3 +118,6 @@ export function Swatch({ category, size = "md", class: name = "" }: { category: 
     </span>
   );
 }
+
+/** A sign that a line leads on. */
+export const Chevron = () => <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg>;

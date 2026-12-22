@@ -17,8 +17,9 @@ import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { netWorth } from "./balances";
 import { goalsOf, progressOf } from "./goals";
-import { accounts, imports, txns } from "./ledger";
+import { accounts, txns } from "./ledger";
 import { overviewData } from "./overview";
+import { inUse, reachOf } from "./reach";
 
 /** A line of money in or out, with its account (overviewData). */
 export type Line = Charge & { account: string };
@@ -58,8 +59,6 @@ const FRESH_DAYS = 3;
 const LATE_PAY = 5, LATE_BILL = 10;
 /** Pay found this many days before its day, or after it, is that day's pay (weekends, holidays). */
 const EARLY = 6, AFTER = 3;
-/** An account with a line or a statement this recent is in use: its lines decide how far "so far" goes. */
-const IN_USE_DAYS = 62;
 
 const lastDay = (day: Day): number => Number(addDays(addMonths(`${day.slice(0, 7)}-01`, 1), -1).slice(8));
 /** A day of the month, the last three days of a month counting as its end (31). */
@@ -179,56 +178,69 @@ export function leftData(store: Store, today: Day): Data {
 }
 
 /**
- * How far the lines go in each currency: for every account in use (a line or a statement in the last two months),
- * the later of its last line and its last statement's end; the earliest of those. Chequing accounts and cards decide,
- * as money is spent from them (a savings statement that comes once a month doesn't hold the figure back); savings
- * accounts only when there is nothing else. No entry: no account in use.
+ * How far the lines go in each currency: the earliest `reachOf` of the accounts in use. Chequing accounts and cards
+ * decide, as money is spent from them (a savings statement that comes once a month doesn't hold the figure back);
+ * savings accounts only when there is nothing else. No entry: no account in use.
  */
 export function throughOf(store: Store, today: Day): Map<string, { through: Day; since: Day }> {
-  const held = accounts(store).filter((a) => !a.closed && !a.excluded);
-  const reach = new Map<string, Day>(), earliest = new Map<string, Day>();
-  const later = (map: Map<string, Day>, key: string, day: Day, latest = true) => {
-    const was = map.get(key);
-    if (!was || (latest ? day > was : day < was)) map.set(key, day);
-  };
-  const currencyOf = new Map(held.map((a) => [a.id, a.currency]));
-  for (const l of txns(store)) if (currencyOf.has(l.account) && l.posted <= today) {
-    later(reach, l.account, l.posted);
-    later(earliest, currencyOf.get(l.account)!, l.posted, false);
-  }
-  for (const i of imports(store)) if (currencyOf.has(i.account) && typeof i.to === "string" && i.to <= today) later(reach, i.account, i.to);
   const out = new Map<string, { through: Day; since: Day; spending: boolean }>();
-  for (const a of held) {
-    const day = reach.get(a.id);
-    if (!day || daysBetween(day, today) > IN_USE_DAYS) continue;
-    const spending = a.kind !== "savings", was = out.get(a.currency);
-    if (!was || (spending && !was.spending) || (spending === was.spending && day < was.through)) out.set(a.currency, { through: day, since: earliest.get(a.currency) ?? day, spending });
+  const since = new Map<string, Day>();
+  for (const reach of reachOf(store, today).values()) if (!reach.excluded) {
+    const first = since.get(reach.currency);
+    if (first === undefined || reach.since < first) since.set(reach.currency, reach.since);
+    if (!inUse(reach, today)) continue;
+    const was = out.get(reach.currency);
+    if (!was || (reach.spending && !was.spending) || (reach.spending === was.spending && reach.to < was.through)) out.set(reach.currency, { through: reach.to, since: reach.since, spending: reach.spending });
   }
-  return new Map([...out].map(([currency, { through, since }]) => [currency, { through, since }]));
+  return new Map([...out].map(([currency, { through }]) => [currency, { through, since: since.get(currency)! }]));
+}
+
+/** The pay and the bills that keep coming in one currency, found in what the lines say up to `through`. */
+function seriesOf(data: Data, currency: string, held: { has: (account: string) => boolean }, through: Day) {
+  // (everything as far as the lines go: after `through`, nothing is known yet)
+  const mine = (l: Line): boolean => l.currency === currency && held.has(l.account) && l.posted <= through;
+  const incomes = data.incomes.filter(mine), charges = data.charges.filter(mine);
+  const pays = paysOf(incomes, through), bills = findRecurring(charges, through);
+  return {
+    pays,
+    payDays: (from: Day, to: Day): Due[] => pays.flatMap((p) => payDays(p, incomes, from, to, through)),
+    billDays: (from: Day, to: Day): Due[] => bills.flatMap((r) => billDays(r, charges, from, to, through)),
+  };
+}
+
+const heldOf = (store: Store): Set<string> => new Set(accounts(store).filter((a) => !a.closed && !a.excluded).map((a) => a.id));
+const byDay = (a: Due, b: Due): number => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.kind === b.kind ? b.amount - a.amount : a.kind === "pay" ? -1 : 1);
+
+/**
+ * What should land from today to `to` (both included), soonest first, in each currency: the pay and the bills that keep
+ * coming and are not in the lines yet.
+ */
+export function aheadOf(store: Store, today: Day, to: Day, data: Data = leftData(store, today)): { currency: string; items: Due[] }[] {
+  const held = heldOf(store);
+  return [...throughOf(store, today)].sort(([a], [b]) => a.localeCompare(b)).map(([currency, { through }]) => {
+    const series = seriesOf(data, currency, held, through);
+    return { currency, items: [...series.payDays(today, to), ...series.billDays(today, to)].filter((d) => !d.landed).sort(byDay) };
+  }).filter((c) => c.items.length > 0);
 }
 
 /** How much is left to spend this month, in each currency that has lines. */
 export function leftToSpend(store: Store, today: Day, data: Data = leftData(store, today)): (Left | NoLeft)[] {
   const month = monthOf(today), first = `${month}-01`, end = addDays(addMonths(first, 1), -1);
-  const held = new Set(accounts(store).filter((a) => !a.closed && !a.excluded).map((a) => a.id));
+  const held = heldOf(store);
   const out: (Left | NoLeft)[] = [];
   for (const [currency, { through, since }] of [...throughOf(store, today)].sort(([a], [b]) => a.localeCompare(b))) {
     if (daysBetween(since, through) < HISTORY_DAYS) {
       out.push({ currency, missing: "history" });
       continue;
     }
-    // (everything as far as the lines go: after `through`, nothing is known yet)
-    const incomes = data.incomes.filter((l) => l.currency === currency && held.has(l.account) && l.posted <= through);
-    const pays = paysOf(incomes, through);
-    if (!pays.length) {
+    const series = seriesOf(data, currency, held, through);
+    if (!series.pays.length) {
       out.push({ currency, missing: "pay" });
       continue;
     }
     // (still to come after `through`, or a few days late: payDays decides)
-    const expected = pays.flatMap((p) => payDays(p, incomes, first, end, through).filter((d) => !d.landed));
-    const charges = data.charges.filter((c) => c.currency === currency && held.has(c.account) && c.posted <= through);
-    const bills = findRecurring(charges, through).flatMap((r) => billDays(r, charges, first, end, through).filter((d) => !d.landed))
-      .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : b.amount - a.amount));
+    const expected = series.payDays(first, end).filter((d) => !d.landed);
+    const bills = series.billDays(first, end).filter((d) => !d.landed).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : b.amount - a.amount));
     const now = summarize(data.entries.filter((e) => e.currency === currency && held.has(e.account)), data.kindOf, { from: first, to: through })[currency];
     const earned = now?.income ?? 0, spent = now?.spending ?? 0;
     const goals = goalsOf(store).filter((g) => g.currency === currency).flatMap((g) => {
@@ -269,14 +281,8 @@ export function monthPlan(store: Store, today: Day, month: string, data: Data = 
   const holdings = netWorth(store, today).holdings;
   const out: Plan[] = [];
   for (const [currency, { through }] of [...throughOf(store, today)].sort(([a], [b]) => a.localeCompare(b))) {
-    const incomes = data.incomes.filter((l) => l.currency === currency && held.has(l.account) && l.posted <= through);
-    const charges = data.charges.filter((c) => c.currency === currency && held.has(c.account) && c.posted <= through);
-    const pays = paysOf(incomes, through);
-    const recurring = findRecurring(charges, through);
-    const items = (from: Day, to: Day): Due[] => [
-      ...pays.flatMap((p) => payDays(p, incomes, from, to, through)),
-      ...recurring.flatMap((r) => billDays(r, charges, from, to, through)),
-    ];
+    const series = seriesOf(data, currency, held, through), { pays } = series;
+    const items = (from: Day, to: Day): Due[] => [...series.payDays(from, to), ...series.billDays(from, to)];
     const inMonth = items(first, end);
     if (!inMonth.length && month > monthOf(today)) continue;
     const days: PlanDay[] = [];

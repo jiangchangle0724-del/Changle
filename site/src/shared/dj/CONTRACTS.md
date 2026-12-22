@@ -31,12 +31,15 @@ It is built inside the site, not as its own project: the rules run on the site's
 | The stand-in DJ | `site/src/party/dj/fake/` (`sections.ts` house, `styles.ts` the other 11, `arrange.ts`, `render.ts`, `FakeDj.ts`) |
 | The beginner deck: shared rules (pure) | `site/src/shared/dj/deck.ts` |
 | The beginner deck on the speaker | `site/src/party/dj/deck/driver.ts`, the sounds in `speaker/fx.ts`, the screen in `deck/TvDeck.tsx` |
-| The phone: the player, the song box, the 歌单, the sound board | `site/src/party/dj/phone/Player.tsx`, `phone/DeckPad.tsx`, `phone/SoundBoard.tsx`; words in `deck/words.ts`; styles `site/src/styles/dj-deck.css` |
+| The phone (Dec 21) | `site/src/party/dj/phone/`: `DeckPad.tsx` the page (three tabs over the player), `SongBox.tsx` 点歌, `ask.ts` a song asked for, `QueueList.tsx` 歌单, `TossPad.tsx` 甩表情, `DanmuPad.tsx` lines and photos, `SoundBoard.tsx`, `Player.tsx`, `PartySheet.tsx` the host's; styles `site/src/styles/dj-remote.css` |
+| The TV's scenes (Dec 21) | `site/src/party/dj/tv/Stage.tsx` (the record with the code, the screen, the song under it, what's next), `tv/Toss.tsx` (thrown faces, 全场沸腾), `Poster.tsx` and `album.ts` (今晚这张唱片); styles `site/src/styles/dj-tv.css` |
+| What phone and TV both show | `site/src/party/dj/now.ts` (what plays, its place), `tint.ts` (a song's colours, off its picture), `art.tsx` (pictures and records), `meter.ts` |
+| Party songs by mood, their videos known | `site/src/data/djSongs.ts`, `site/src/shared/dj/moods.ts` |
 | The sound board: its list, its files, the TV's player | `site/src/shared/dj/sfx.ts` (the kinds and the sounds, made with the files by `site/scripts/sfx_make.py` from `sfx_catalog.py`), `site/public/media/sfx/`; `site/src/party/dj/sfx/player.ts`, the kinds' icons `sfx/look.ts` |
 | The 12 styles' Lyria presets | `site/src/shared/dj/presets.ts` (C1) |
 | The speaker's screen | `site/src/party/dj/TvDj.tsx` (in the big screen, `site/src/tv/TvApp.tsx`) |
 | The phone | `site/src/party/dj/NetDj.tsx`, `site/src/styles/dj-phone.css` |
-| Lights and dancers | `site/src/party/dj/Floor.tsx` (the lights, the drawn floor), `Floor3D.tsx` (the robots), `robot3d.ts` (what they share with the coach); the dancer on the left: `Coach.tsx`, `Dancer3D.tsx` and `dancer/` (her and her dances, made by `site/scripts/dj-dancer/`), `Coach3D.tsx` and `coach/` (the robot where she can't be shown), `site/src/styles/dj.css` |
+| Lights and dancers | `site/src/party/dj/Floor.tsx` (the lights, the drawn floor), `Floor3D.tsx` (the crowd in 3D) and `crowd/` (the 骰子团子: their steps, the 3D one, the drawn one), `robot3d.ts` (what they share with the coach); the dancer on the left: `Coach.tsx`, `Dancer3D.tsx` and `dancer/` (her and her dances, made by `site/scripts/dj-dancer/`), `Coach3D.tsx` and `coach/` (the robot where she can't be shown), `site/src/styles/dj.css` |
 | The speaker on its own (no table) | `site/src/party/dj/TestPage.tsx`, at changle.ca/dj/test |
 | Lyria: the relay on the rooms server | `site/worker/lyria.ts` (in the table's Durable Object, `index.ts`) |
 | Lyria: the speaker's side | `site/src/party/dj/lyria/` (`LyriaDj.ts`, `prompts.ts`, `beat.ts`), switched in `useBooth.ts` |
@@ -149,7 +152,7 @@ wait ──speaker: live──▶ warm ──15 min──▶ build ──15 min�
   (Nov 14): the phones' dance pad and its motion sensor, the room's `dance` and `songbeat` (an older
   page's are taken as nothing), the dancers' counts, the floor's combo and its fireworks, the
   meters under the dancers, the recap's best on the beat.
-- **The TV's layout** (Steve on Nov 14): up top, only the song asked for that's up next (`UpNext`,
+- **The TV's layout** is `tv/Stage.tsx`'s since Dec 21 (the section at the end of this file). Before (Steve on Nov 14): up top, only the song asked for that's up next (`UpNext`,
   `deck/TvDeck.tsx`; the decks, crossfader, build-up meter, the song on the air and the mixer round
   it are gone); a song from YouTube in the middle, big (840 wide), the floor moving to its right
   under the code to scan while one is up next or playing (`has-tube` on the stage; the 3D floor
@@ -192,7 +195,12 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `pause`, `play` | anyone, or the speaker | The phones' player (Steve on Nov 12: "一键播放，切歌，暂停，上一曲"), below: 暂停 holds the room's music (`deck.paused`, the server time it was held), 播放 carries it on. Only while music plays; again, nothing more. |
 | `next`, `prev` | anyone, or the speaker | 切歌: the song playing ends now and the next comes on in a bar or so (none playing, the one up next now; one coming on already, the one after it goes in on that bar instead); 上一曲: the one before plays again (on the bar of a switch already on its way), the one that was playing and the one up next back first on the 歌单. Not while a switch with a countdown is on its way, nor within `DECK.ctlGapMs` of the room's last (two phones at once skip one song). |
 | `songskip` | anyone, or the speaker | An older page's 切歌: the same as `next`. |
-| `seek` | anyone, or the speaker | 快退 and 快进 30 秒 (Steve on Nov 18), below: the song playing whole jumps `by` seconds (the phones send -30 or 30; at most `DECK.seekMaxS`), never to before its start; paused, it stays paused there. Only while a song plays whole. |
+| `seek` | anyone, or the speaker | 快退 and 快进 30 秒 (Steve on Nov 18), below: the song playing whole jumps `by` seconds (the phones send -30 or 30; at most `DECK.seekMaxS`), never to before its start; paused, it stays paused there. Since Dec 21 also `to`, a place in it in seconds (the bar dragged). Only while a song plays whole. |
+| `len` `{ id, s }` | the speaker | How long the song playing whole is, once YouTube's player (or the file) says: `deck.song.len`, for the bars on the phones and the TV. |
+| `dress` `{ id, to?, note?, bday?, sing?, yt? }` | whose song it is, or the speaker for the table's | A song already on the 歌单 dressed: 点给谁, 我来唱 (with its karaoke video), or undressed. |
+| `bump` `{ id }` | the host, or the speaker | That song plays next. |
+| `redo` `{ id, key? }` | anyone, or the speaker | A song played tonight asked for again, as theirs. |
+| `toss` `{ k, n, px, v }` | anyone | 甩表情: `n` faces (1 to 4) of kind `k` (`TOSS_FACES`), from `px` across the phone, thrown `v` hard (both 0 to 1). An `fx` event `toss` (`data: [k, n, px × 100, v × 100]`), counted in `total`, in a singer's `cheers`, and in the meter (`shared/dj/boil.ts`): full, an `fx` event `boil` and `boil` in the view, then 40 s of rest. |
 | `tap` `{ on }` | the speaker | It wants a tap (its YouTube player's on the video before it plays with sound, an iPhone's or Safari's, the night's first song; or its own sound stopped, a phone's screen locked or a call), or doesn't any more: `deck.tap`, which the phones pass on. Gone with the song. |
 | `voice` `{ on }` | the host | 报幕 on the big screen, on (the default) or off: `voice` in the view (below). |
 | `dancer` `{ on }` | the host | The dancer on the big screen (Steve on Nov 18: "需要有个按钮可以关闭模特跳舞"), on (the default) or off: `dancer` in the view; another set keeps it. Off, the big screen lets go of her (her model and its drawing). |
@@ -1100,3 +1108,35 @@ and is back if they can't be. While a song's video covers the whole TV, none of 
   as a DJ controller and the four club sounds measured; `dj_mixer_check.py`, the mixer measured;
   `dj_deck_check.py`, the build-up, the countdown and DROP from three phones. `tests/dj.test.ts` and
   `tests/engine.test.ts` still have the mixer's sound and the room's side of all of it.)
+
+## The pages made over (Dec 21)
+
+Steve asked for a full look and a big upgrade ("我希望这是你见过世面的最惊艳的产品"). What changed, and
+why, for whoever works here next:
+
+- **One tap asks for a song.** Party songs by mood, their videos known (`data/djSongs.ts`: no search,
+  so none of the day's 100), go on the 歌单 at one tap; the rest (我来唱, 点给谁, 撤回) comes after, on the
+  song itself (`dress`, `unreq`). A tap carries its own mark (`key`), so it's shown as done only once
+  the room has it, and the same tap said twice counts once. A song's name is for the whole table at
+  once now (word-filtered): the TV says it.
+- **A phone's page is three tabs over the player**: 点歌, 歌单, 气氛. The page and the TV take the song's
+  colours, read off its picture (`tint.ts`; YouTube's pictures allow it).
+- **The TV has two scenes** (`tv/Stage.tsx`). No song on: a record as big as the stage, the code on its
+  label, from the first second (开始 stands beside it, focused for a remote). A song on: the video as the
+  stage's screen (952 wide), its name, whose it is and its place in it once, underneath; what's next
+  down the right. The video over the whole TV: its name for a few seconds, whose comes next in its last
+  22, the code in the corner with both. This screen's own buttons come up when the mouse moves, and
+  stay on a touch screen. Nothing said twice: no 下一首 line, no hint line, no 🔥 count.
+- **Everyone is a 骰子团子** (`crowd/`), made in code: their face's colour, something of their own on their
+  head (the host a crown; red hats in December), one routine on the beat for all, mirrored from one to
+  the next; a slow song sways, a light in the hand. What someone does shows on theirs: a throw makes it
+  jump and the face flies up from it, a sound says its name over its head, away it sleeps. The drawn one
+  (no graphics chip) does the same steps. Players with a drawn figure of their own keep it there.
+- **甩表情 replaces 🔥, ❄️ and the singer's cheers** on the phones; an older page's `fire`, `cold` and
+  `cheer` still work. The meter is worked out on every screen from the `toss` events, so it costs no
+  message; the room only says when it's full.
+- **The night ends as a record** (`album.ts`): a groove for each song in its colours, the same on the TV
+  and on the picture each phone has drawn by itself. The code on both is `/g/dj-booth?from=poster`.
+- **Checks**: `scripts/dj_party_check.py` plays a whole night on the new pages (Chinese or English, the
+  TV in Chromium or WebKit, `--axe`). The older `dj_*_check.py` press the pages of before Dec 21; what
+  they check of the room's rules is in `tests/engine.test.ts`.

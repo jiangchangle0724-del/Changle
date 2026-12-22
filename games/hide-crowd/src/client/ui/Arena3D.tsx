@@ -11,14 +11,14 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { frameFloor, type FloorBox, type ScreenMargins } from "../camera";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
 import { carried, drawn } from "../predict";
-import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PUNCH_WINDUP_MS, STALLS, stallAt } from "../../engine";
+import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PUNCH_WINDUP_MS, reachTo, STALLS, stallAt } from "../../engine";
 import type { ArenaId, MomentKind, Pose } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
 import type { NetStats } from "./Room";
 import { BASE } from "../base";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
-import { lookOf, peopleKit, Person, PERSON_SCALE, SCENE_PER_WORLD, setRim, type Mood, type PeopleKit } from "../people";
+import { lookOf, peopleKit, Person, SCENE_PER_WORLD, setRim, type Mood, type PeopleKit } from "../people";
 import { addEnvironmentalLandmarks } from "./landmarks";
 import { addBike } from "./bike";
 import { addCinema } from "./cinema";
@@ -32,6 +32,8 @@ import { addSpot } from "./spot";
 import { addMarket, paintAsphalt, type Market, type MarketPalette } from "./market";
 import { Shake, TRAUMA } from "./shake";
 import { addFloorArt, type FloorArtPalette } from "./floorArt";
+import type { DangoMood } from "../dango";
+import { addMarker, MARKER_Y, paintName, type Marker } from "./marker";
 import { addSteam, shimmer } from "./ambience";
 
 /** How far the theatre's house lights go down while its follow spot sweeps (1 would be the transit hall's dark). */
@@ -72,9 +74,14 @@ interface Props {
   bigScreen?: boolean;
   /**
    * the big screen's replay (replay.ts), while it plays: the avatars are its frames; everything moves at
-   * `pace`, the camera comes down to `focus` (world units), and `hit` turns 1 as the blow lands again
+   * `pace`, the camera comes down to `focus` (world units) from `angle`, `hit` turns 1 as the blow lands
+   * again, and `names` says whose bodies those are
    */
-  replay?: { focus: { x: number; y: number }; pace: number; hit: number; tag: boolean } | null;
+  replay?: { focus: { x: number; y: number }; angle: number; pace: number; hit: number; tag: boolean; names: { body: number; name: string; seat: number; mood: DangoMood }[] } | null;
+  /** this phone's player: their colour, and the face over their body (none on the big screen, or watching) */
+  you?: { seat: number; mood: DangoMood } | null;
+  /** a punch thrown now would reach someone: whoever it is gets a ring */
+  aiming?: boolean;
   label: string;
   youLabel: string;
   fallback: ComponentChildren;
@@ -161,6 +168,8 @@ interface Palette {
 }
 
 const MAX_CHARACTERS = 26;
+/** a name over a body at the end (scene units) */
+const TAG = { wide: 2.9, tall: 0.87 } as const;
 /** a frame this long after the last (back from the background, a long stall): every body is put straight where it is */
 const SNAP_AFTER_MS = 400;
 // (the rules' floor in scene units, SCENE_PER_WORLD, is the people's too: people.ts)
@@ -172,9 +181,8 @@ const FLOOR_BOX: FloorBox = {
   near: sceneZ(ARENA.height - ARENA.marginY),
   far: sceneZ(ARENA.marginY),
   // (the top of the "you" marker over a head: the back row's has to be on screen too)
-  height: 3.1
+  height: 3.3
 };
-const MARKER_Y = 2.82;
 /** the people's shadows lie over the floor, its art and the transit hall's walkways (0.012) */
 const SHADOW_Y = 0.016;
 /** the floor reaches past every edge of the screen (the camera sees about 12 units behind the crowd on a big screen) */
@@ -1026,6 +1034,8 @@ export function Arena3D(props: Props) {
   const impact = useRef(props.impactId);
   const impactType = useRef(props.impactType);
   const youLabel = useRef(props.youLabel);
+  const you = useRef(props.you ?? null);
+  const aiming = useRef(!!props.aiming);
   const flash = useRef(props.flash ?? null);
   const moment = useRef(props.moment ?? null);
   const glance = useRef(props.glance ?? null);
@@ -1044,6 +1054,8 @@ export function Arena3D(props: Props) {
   impact.current = props.impactId;
   impactType.current = props.impactType;
   youLabel.current = props.youLabel;
+  you.current = props.you ?? null;
+  aiming.current = !!props.aiming;
   flash.current = props.flash ?? null;
   moment.current = props.moment ?? null;
   glance.current = props.glance ?? null;
@@ -1251,8 +1263,8 @@ export function Arena3D(props: Props) {
     // the seawall's bike, with its line on the floor while it comes (its shadow is the people's)
     const bike = props.arena === "plaza" ? addBike(scene, { frame: palette.bike, tyre: palette.tyre, steel: palette.steel, saddle: palette.saddle, wicker: palette.wicker, bread: palette.stone, lane: palette.warn, laneEdge: palette.grime }, shadowMat) : null;
     // the people: until their file is in (it's fetched while the lobby is up), simple stand-ins in each look's colours
-    const standInBodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.3, 1.05, 4, 10), new THREE.MeshStandardMaterial({ roughness: 0.85 }), MAX_CHARACTERS);
-    const standInHeads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.21, 12, 9), new THREE.MeshStandardMaterial({ roughness: 0.85 }), MAX_CHARACTERS);
+    const standInBodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.27, 0.62, 4, 10), new THREE.MeshStandardMaterial({ roughness: 0.85 }), MAX_CHARACTERS);
+    const standInHeads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 14, 10), new THREE.MeshStandardMaterial({ roughness: 0.85 }), MAX_CHARACTERS);
     for (let index = 0; index < MAX_CHARACTERS; index++) {
       const look = lookOf(index);
       standInBodies.setColorAt(index, new THREE.Color(look.colors.top));
@@ -1323,65 +1335,37 @@ export function Arena3D(props: Props) {
         // (offline or broken: the stand-ins stay)
       });
     const dummy = new THREE.Object3D();
-    const markerCanvas = document.createElement("canvas");
-    markerCanvas.width = 512;
-    markerCanvas.height = 128;
-    const markerContext = markerCanvas.getContext("2d");
-    const markerTexture = new THREE.CanvasTexture(markerCanvas);
-    markerTexture.colorSpace = THREE.SRGBColorSpace;
-    const markerMaterial = new THREE.SpriteMaterial({ map: markerTexture, depthTest: false, transparent: true });
-    const marker = new THREE.Sprite(markerMaterial);
-    /** A label in a pill on a 512 x 128 canvas (drawn by hand: older iPhones have no roundRect). */
-    const paintPill = (context: CanvasRenderingContext2D | null, texture: THREE.CanvasTexture, fill: string, ink: string, text: string) => {
-      if (!context) return;
-      context.clearRect(0, 0, 512, 128);
-      context.fillStyle = fill;
-      context.beginPath();
-      context.moveTo(60, 14);
-      context.arcTo(502, 14, 502, 114, 50);
-      context.arcTo(502, 114, 10, 114, 50);
-      context.arcTo(10, 114, 10, 14, 50);
-      context.arcTo(10, 14, 502, 14, 50);
-      context.closePath();
-      context.fill();
-      context.fillStyle = ink;
-      context.font = "700 68px " + palette.font;
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText(text, 256, 64, 450);
-      texture.needsUpdate = true;
-    };
-    const paintMarker = () => paintPill(markerContext, markerTexture, palette.me, palette.onMe, youLabel.current);
-    // once the round is over: every player's name over the body they were (the winner's in the gel)
+    // which body is this phone's (marker.ts): made once there is one, in its player's colour
+    let marker: Marker | null = null;
+    let markerSeat = -1;
+    let ownBody: number | null = null;
+    /** the round opened on this screen, and its 团子 hasn't dived in yet */
+    let opening = !!props.intro;
+    // once the round is over: every player's 团子 and name over the body they were (the winner's crowned)
     const tags: { sprite: THREE.Sprite; context: CanvasRenderingContext2D | null; texture: THREE.CanvasTexture; painted: string; winner: boolean }[] = [];
     /** a name's size on screen, in the projection's units (-1 to 1 across), measured once the camera is framed */
     const tagSize = new THREE.Vector2(0.3, 0.1);
     const measureTags = () => {
       const centre = new THREE.Vector3(0, MARKER_Y, 0).project(camera);
-      const right = new THREE.Vector3(2.4, MARKER_Y, 0).project(camera);
+      const right = new THREE.Vector3(2.3, MARKER_Y, 0).project(camera);
       const up = new THREE.Vector3(0, MARKER_Y + 0.6, 0).project(camera);
       tagSize.set(Math.abs(right.x - centre.x), Math.abs(up.y - centre.y));
     };
     const tagAt = (slot: number) => {
       if (!tags[slot]) {
         const tagCanvas = document.createElement("canvas");
-        tagCanvas.width = 512;
-        tagCanvas.height = 128;
+        tagCanvas.width = 640;
+        tagCanvas.height = 192;
         const texture = new THREE.CanvasTexture(tagCanvas);
         texture.colorSpace = THREE.SRGBColorSpace;
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }));
-        sprite.scale.set(2.4, 0.6, 1);
+        sprite.renderOrder = 18;
+        sprite.scale.set(TAG.wide, TAG.tall, 1);
         scene.add(sprite);
         tags[slot] = { sprite, context: tagCanvas.getContext("2d"), texture, painted: "", winner: false };
       }
       return tags[slot];
     };
-    paintMarker();
-    let paintedLabel = props.youLabel;
-    // big enough to find at a glance on a phone held sideways
-    marker.scale.set(2.4, 0.6, 1);
-    marker.visible = false;
-    scene.add(marker);
     const visuals: Visual[] = [];
     // (the room is night only, like changle.ca: the colors are read once)
 
@@ -1549,7 +1533,6 @@ export function Arena3D(props: Props) {
           slowUntil = time + 1_400;
         }
       }
-      if (paintedLabel !== youLabel.current) { paintedLabel = youLabel.current; paintMarker(); }
       const reduced = reducedNow();
       // the theatre's drill: on the call the whole crowd's fists fly out together, and the camera takes it
       const crowd = moment.current;
@@ -1657,6 +1640,7 @@ export function Arena3D(props: Props) {
       const carry = reduced || frozen ? 0 : (delta * pace) / 1000;
       const clock = reduced ? 0 : time / 1000;
       let localVisual: Visual | undefined;
+      let localIndex = -1;
       let winnerVisual: Visual | undefined;
       phones?.begin();
       for (let index = 0; index < snapshot.length; index++) {
@@ -1763,40 +1747,63 @@ export function Arena3D(props: Props) {
             if (!reduced) burst(visual.x, visual.z, time, "dust");
           }
         } else {
-          writeInstance(standInBodies, index, dummy, visual.x, 0.82 * PERSON_SCALE, visual.z, visual.facing, 1, 1, 1, visual.lean, visual.roll);
-          writeInstance(standInHeads, index, dummy, visual.x, 1.62 * PERSON_SCALE, visual.z, visual.facing, 1, 1, 1);
+          writeInstance(standInBodies, index, dummy, visual.x, 0.6, visual.z, visual.facing, 1, 1, 1, visual.lean, visual.roll);
+          writeInstance(standInHeads, index, dummy, visual.x, 1.66, visual.z, visual.facing, 1, 1, 1);
         }
         // stars round a stunned head (it falls with the body), dust behind a run
         if (staggered) {
           if (kit && people[index]) people[index].headPosition(headAt);
-          else headAt.set(visual.x, 1.62 * PERSON_SCALE, visual.z);
+          else headAt.set(visual.x, 1.66, visual.z);
           effects.dizzy(headAt.x, headAt.y, headAt.z, visual.poseStartedAt);
         }
         effects.run(index, visual.x, visual.z, visual.facing, over ? 0 : visual.speed, time);
-        if (avatar.me) localVisual = visual;
+        if (avatar.me) {
+          localVisual = visual;
+          localIndex = index;
+        }
         if (avatar.w) winnerVisual = visual;
         if (avatar.n !== undefined) {
           const tag = tagAt(tagCount++);
-          const key = (avatar.w ? "1" : "0") + avatar.n;
+          const key = `${avatar.w ? 1 : 0}${avatar.s ?? 0}${avatar.n}`;
           if (tag.painted !== key) {
-            paintPill(tag.context, tag.texture, avatar.w ? palette.me : palette.surface, avatar.w ? palette.onMe : palette.ink, avatar.n);
+            if (tag.context) paintName(tag.context, { name: avatar.n, seat: avatar.s ?? 0, winner: !!avatar.w, tone: "name", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood: avatar.w ? "happy" : avatar.k ? "sly" : "calm" });
+            tag.texture.needsUpdate = true;
             tag.painted = key;
           }
-          tag.sprite.position.set(visual.x, 2.3 + (MARKER_Y - 2.3) * tagZoom, visual.z);
-          tag.sprite.scale.set(2.4 * tagZoom, 0.6 * tagZoom, 1);
+          tag.sprite.position.set(visual.x, 2.4 + (MARKER_Y - 2.4) * tagZoom, visual.z);
+          tag.sprite.scale.set(TAG.wide * tagZoom, TAG.tall * tagZoom, 1);
           tag.winner = !!avatar.w;
           tag.sprite.visible = true;
         }
         // whoever just tagged this phone's player: their name over them, in red, for a moment (room.ts)
         if (avatar.by !== undefined) {
           const tag = tagAt(tagCount++);
-          const key = "2" + avatar.by;
+          const key = `2${avatar.bs ?? 0}${avatar.by}`;
           if (tag.painted !== key) {
-            paintPill(tag.context, tag.texture, palette.danger, palette.onMe, avatar.by);
+            if (tag.context) paintName(tag.context, { name: avatar.by, seat: avatar.bs ?? 0, winner: false, tone: "tagger", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood: "fierce" });
+            tag.texture.needsUpdate = true;
             tag.painted = key;
           }
           tag.sprite.position.set(visual.x, MARKER_Y, visual.z);
-          tag.sprite.scale.set(2.4, 0.6, 1);
+          tag.sprite.scale.set(TAG.wide, TAG.tall, 1);
+          tag.winner = false;
+          tag.sprite.visible = true;
+        }
+        // a replay: the two it's about, by name
+        const star = replay?.names.find((item) => item.body === index);
+        if (star) {
+          const tag = tagAt(tagCount++);
+          const key = `3${star.seat}${star.mood}${star.name}`;
+          if (tag.painted !== key) {
+            if (tag.context) paintName(tag.context, { name: star.name, seat: star.seat, winner: false, tone: "name", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood: star.mood });
+            tag.texture.needsUpdate = true;
+            tag.painted = key;
+          }
+          // (over the head, and down with it)
+          if (kit && people[index]) people[index].headPosition(headAt);
+          else headAt.set(visual.x, 1.66, visual.z);
+          tag.sprite.position.set(headAt.x, headAt.y + 0.78, headAt.z);
+          tag.sprite.scale.set(TAG.wide * tagZoom * 1.3, TAG.tall * tagZoom * 1.3, 1);
           tag.winner = false;
           tag.sprite.visible = true;
         }
@@ -1828,11 +1835,44 @@ export function Arena3D(props: Props) {
         standInBodies.instanceMatrix.needsUpdate = true;
         standInHeads.instanceMatrix.needsUpdate = true;
       }
-      // (once the names are out, yours is among them)
-      if (localVisual && !over) {
-        marker.position.set(localVisual.x, MARKER_Y, localVisual.z);
-        marker.visible = true;
-      } else marker.visible = false;
+      // this phone's own body (once the names are out, yours is among them)
+      const own = you.current;
+      if (own && localVisual && !over && !replay) {
+        if (!marker || markerSeat !== own.seat) {
+          marker?.dispose();
+          marker = addMarker(scene, { seat: own.seat, label: youLabel.current, font: palette.font, night: palette.onMe, paper: palette.ink, aim: palette.marking });
+          markerSeat = own.seat;
+        }
+        if (opening) {
+          opening = false;
+          marker.dive(time);
+        } else if (ownBody !== null && ownBody !== localIndex) {
+          // (up again in another body: the camera leans that way as the 团子 flies there)
+          cinema.glance(time, localVisual.x, localVisual.z, 1_200);
+        }
+        ownBody = localIndex;
+        marker.update(time, { body: localIndex, x: localVisual.x, z: localVisual.z, down: localVisual.pose === "stunned" }, own.mood, reduced);
+        if (marker.landed && !reduced) burst(marker.landed.x, marker.landed.z, time, "spark");
+        // whom a punch would reach, as they stand on this screen
+        let aim: Visual | null = null;
+        if (aiming.current) {
+          const from = { x: localVisual.x / SCENE_PER_WORLD, y: localVisual.z / SCENE_PER_WORLD, facing: Math.PI / 2 - localVisual.facing };
+          let nearest = Infinity;
+          for (let index = 0; index < snapshot.length; index++) {
+            const body = visuals[index];
+            if (index === localIndex || !body || snapshot[index].o || body.pose === "stunned") continue;
+            const away = reachTo(from, { x: body.x / SCENE_PER_WORLD, y: body.z / SCENE_PER_WORLD });
+            if (away === null || away >= nearest) continue;
+            nearest = away;
+            aim = body;
+          }
+        }
+        marker.aim(time, aim, reduced);
+      } else {
+        marker?.update(time, null, "calm", reduced);
+        marker?.aim(time, null, reduced);
+        ownBody = null;
+      }
       // the bits fly, fall and shrink
       let liveBits = 0;
       for (let index = 0; index < bits.length; index++) {
@@ -1881,11 +1921,14 @@ export function Arena3D(props: Props) {
       // the opening sweep, or the move to the winner (or, in a replay, down to the blow); then the blow's
       // shake and kick on top. (A replay's frames come from the round: they don't start it over.)
       if (!replay) {
-        if (wasOver && !over) cinema.restart();
+        if (wasOver && !over) {
+          cinema.restart();
+          opening = true;
+        }
         wasOver = over;
         if (over) cinema.ending(time, winnerVisual ? { x: winnerVisual.x, z: winnerVisual.z } : null, reduced);
       }
-      cinema.replay(time, replay ? { x: sceneX(replay.focus.x), z: sceneZ(replay.focus.y) } : null);
+      cinema.replay(time, replay ? { x: sceneX(replay.focus.x), z: sceneZ(replay.focus.y), angle: replay.angle } : null);
       cinema.update(time, delta);
       cinema.shot(time, eye, look, reduced, viewEye, viewLook);
       camera.position.set(viewEye.x + jolt.x + (viewLook.x - viewEye.x) * kick, viewEye.y + jolt.y * 0.5 + (viewLook.y - viewEye.y) * kick, viewEye.z + (viewLook.z - viewEye.z) * kick);
@@ -1954,8 +1997,7 @@ export function Arena3D(props: Props) {
           for (const material of materials) material.dispose();
         }
       });
-      marker.material.dispose();
-      markerTexture.dispose();
+      marker?.dispose();
       for (const tag of tags) {
         tag.sprite.material.dispose();
         tag.texture.dispose();

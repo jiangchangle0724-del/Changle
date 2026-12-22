@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { ARENAS, MAX_PLAYERS, MATCH_MS, OVERTIME_MS, MATCH_PLACES, SIMULATION_STEP_MS as step, knockoutPath } from "../../src/engine";
+import { ARENAS, MAX_PLAYERS, MATCH_MS, OVERTIME_MS, MATCH_PLACES, READY_MS, SIMULATION_STEP_MS as step, knockoutPath } from "../../src/engine";
 import { Room, KNOCKOUT_FROM } from "../../src/room/room";
 import type { RoomView, ClientMsg } from "../../src/room/protocol";
 import { checkWire, crowd, events, Ledger } from "./checks";
@@ -67,7 +67,10 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
         v.now - latest.now <= step) assert(g.moment.endsInMs <= lastClock.moment.endsInMs);
     lastClock = g;
     remaining = g.remainingMs;
-    assert.equal(remaining, v.phase === "over" ? 0 : Math.max(0, g.endsAt - now));
+    // (still while everyone gets ready: a full round's first few seconds, when nothing can happen yet)
+    assert.equal(remaining, v.phase === "over" ? 0 : Math.min(roundMs, Math.max(0, g.endsAt - now)));
+    assert.equal(g.readyMs, v.phase === "over" ? 0 : Math.max(0, g.endsAt - roundMs - now));
+    if (g.readyMs > 0) assert(g.events.length === 0 && g.moment === null && v.players.every((p) => p.score === 0));
     assert(now < deadline || v.phase === "over");
     for (const ms of [g.overtime?.sinceMs, g.glance?.endsInMs, g.lights?.sinceMs, g.moment?.endsInMs,
       g.moment?.spot?.sinceMs, g.moment?.bike?.sinceMs]) assert((ms ?? 0) >= 0);
@@ -169,7 +172,7 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
     previous.clear();
     lastClock = null;
     remaining = roundMs;
-    deadline = now + roundMs + (path.length ? overtimeMs : 0) + 1000;
+    deadline = now + (full ? READY_MS : 0) + roundMs + (path.length ? overtimeMs : 0) + 1000;
     send(host, { t: "start" });
     assert(room.playing);
     if (!single) assert(path.length ? latest.knockout : latest.match);

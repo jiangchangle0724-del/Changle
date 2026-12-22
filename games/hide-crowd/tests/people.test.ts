@@ -1,151 +1,137 @@
-// The people in the crowd, read the way the game reads them (three.js, the real files): every clip
-// is there, a person is one draw with every part where it sat on its bone, planted feet keep still at
-// the crowd's walking speed, a punch's fist is out when the rules land it, a tagged body goes down and
-// is up again when the stun ends, and a foul doesn't floor anyone.
+// The people in the crowd, read the way the game reads them (three.js, the real files): every clip and
+// piece is there, a person is one draw with every point on bones that belong to it, planted feet keep
+// still at the crowd's walking speed, a punch's fist is out when the rules land it, a tagged body goes
+// down and is up again when the stun ends, and a foul doesn't floor anyone.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
-import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { NPC_FOUL_STUN_MS, NPC_SPEED, PUNCH_WINDUP_MS, STUN_MS, type Pose } from "../src/engine";
-import { CELLS, FACE, kitFrom, LOOKS, PERSON_SCALE, SCENE_PER_WORLD, wornBy, type Person } from "../src/client/people";
+import { CELLS, clipsFrom, FACE, kitFrom, LOOKS, PRINTS, riderLook, SCENE_PER_WORLD, type Person } from "../src/client/people";
 
-const parse = (name: string) => {
+const read = (name: string) => {
   const data = readFileSync(new URL(`../src/client/art/${name}`, import.meta.url));
-  const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
-  return new Promise<GLTF>((resolve, reject) => new GLTFLoader().parse(buffer, "", resolve, reject));
+  return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
 };
-const files = Promise.all([parse("crowd-people.glb"), parse("crowd-people-f.glb")]);
+const parse = (name: string) => {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return new Promise<GLTF>((resolve, reject) => loader.parse(read(name), "", resolve, reject));
+};
+const files = parse("crowd-toys.glb").then((toys) => [toys, clipsFrom(read("crowd-clips.bin"))] as const);
+const bodyOf = (person: Person) => {
+  let body: THREE.SkinnedMesh | null = null;
+  person.root.traverse((object) => {
+    if (object instanceof THREE.SkinnedMesh) body = object;
+  });
+  return body as unknown as THREE.SkinnedMesh;
+};
 const spot = new THREE.Vector3();
 const at = (person: Person, bone: string) => {
   person.root.updateMatrixWorld(true);
   return person.root.getObjectByName(bone)!.getWorldPosition(spot).clone();
 };
 
-test("both bodies load with the clips, the bones and the gear the crowd uses", async () => {
-  const [man, woman] = await files;
-  const clips = man.animations.map((clip) => clip.name).sort();
-  assert.deepEqual(clips, ["dance", "flinch", "getup", "hit", "idle", "idle_arms", "idle_phone", "jog", "punch", "walk", "walk_brisk"]);
-  for (const gltf of [man, woman]) {
-    const meshes: string[] = [];
-    let bones = 0;
-    gltf.scene.traverse((object) => {
-      if (object instanceof THREE.Bone) bones++;
-      else if (object instanceof THREE.Mesh) meshes.push(object.name);
-    });
-    assert.equal(bones, 23);
-    for (const gear of ["hair_short", "hair_bun", "hair_tail", "cap", "cap_peak", "backpack", "straps", "satchel", "eyes"]) assert.ok(meshes.includes(gear), gear);
-    const size = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3());
-    assert.ok(size.y > 1.75 && size.y < 1.95, `stands ${size.y.toFixed(2)} m tall`);
+test("the skeleton loads with its clips, its bones and every piece a look wears", async () => {
+  const [toys, clips] = await files;
+  assert.deepEqual([...clips.keys()].sort(), ["dance", "eat", "flinch", "getup", "hit", "idle", "idle_arms", "idle_phone", "jog", "lantern", "no", "nod", "punch", "rail", "walk", "walk_brisk"]);
+  let bones = 0;
+  const meshes: THREE.Mesh[] = [];
+  toys.scene.traverse((object) => {
+    if (object instanceof THREE.Bone) bones++;
+    else if (object instanceof THREE.Mesh) meshes.push(object);
+  });
+  // (the clips' twenty-three, and eight for the face)
+  assert.equal(bones, 31);
+  assert.equal(meshes.length, 1, "the wardrobe is one mesh");
+  const pieces = meshes[0].userData.pieces as Record<string, number[]>;
+  for (const look of [...LOOKS, riderLook("#2f9fb0", "#ffffff")]) for (const piece of look.wears) assert.ok(pieces[piece], piece);
+  // every clip turns bones the skeleton has, and ends where it says
+  for (const clip of clips.values()) {
+    assert.ok(clip.validate(), clip.name);
+    for (const track of clip.tracks) assert.ok(toys.scene.getObjectByName(track.name.split(".")[0]), `${clip.name}: ${track.name}`);
   }
 });
 
+test("a full arena holds nobody twice: thirty-two looks, no two alike", () => {
+  assert.equal(new Set(LOOKS.map((look) => JSON.stringify([look.wears, look.print, look.colors]))).size, LOOKS.length);
+  assert.equal(new Set(LOOKS.map((look) => look.colors.top)).size, LOOKS.length, "no two tops the same colour");
+  for (const look of LOOKS) assert.ok(PRINTS.includes(look.print));
+  // (a hat sits on hair cut for under it, or its curls and locks poke through)
+  for (const look of LOOKS) if (look.wears.some((piece) => ["beanie", "bucket", "sunhat", "capback"].includes(piece))) assert.ok(look.wears.every((piece) => !["crop", "parted", "quiff", "bob", "bun", "lowbun", "tail", "pigtails", "long", "curly"].includes(piece)), look.wears.join(" "));
+});
+
 test("every look colours every part, and the flat arena wears the same tops", () => {
-  assert.equal(LOOKS.length, 12);
+  assert.equal(LOOKS.length, 32);
   const css = readFileSync(new URL("../src/client/styles.css", import.meta.url), "utf8");
   // (the flat arena counts the looks itself, to keep three.js out of its download)
-  assert.ok(readFileSync(new URL("../src/client/ui/ArenaFallback.tsx", import.meta.url), "utf8").includes(`look-\${index % ${LOOKS.length}}`));
+  assert.ok(readFileSync(new URL("../src/client/ui/ArenaFallback.tsx", import.meta.url), "utf8").includes(`LOOK_COUNT = ${LOOKS.length};`));
   LOOKS.forEach((look, index) => {
     for (const cell of CELLS) assert.match(look.colors[cell], /^#[0-9a-f]{6}$/i, `${index} ${cell}`);
     assert.ok(css.includes(`--look-${index}: ${look.colors.top};`), `--look-${index} is ${look.colors.top}`);
   });
 });
 
-test("a person is one draw, and every part it wears moves just as it did on its bone", async () => {
-  const [man, woman] = await files;
-  const kit = kitFrom(man, woman);
+test("a person is one draw, dressed in every piece of its look, every point carried by whole weights", async () => {
+  const [toys, clips] = await files;
+  const kit = kitFrom(toys, clips);
+  let wardrobe: THREE.Mesh | null = null;
+  toys.scene.traverse((object) => {
+    if (object instanceof THREE.Mesh) wardrobe = object;
+  });
+  const pieces = (wardrobe as unknown as THREE.Mesh).userData.pieces as Record<string, number[]>;
   LOOKS.forEach((look, index) => {
     const person = kit.spawn(index);
-    // a moment into a walk and a punch, so the bones are well away from where they were made
-    for (let frame = 0; frame < 40; frame++) person.update(1 / 60, (frame * 1000) / 60, 3, frame < 20 ? "walk" : "windup", "over");
-    person.root.updateMatrixWorld(true);
     const meshes: THREE.Mesh[] = [];
     person.root.traverse((object) => {
       if (object instanceof THREE.Mesh && object.visible) meshes.push(object);
     });
     assert.equal(meshes.length, 1, `look ${index} draws ${meshes.length} times`);
-    const body = meshes[0] as THREE.SkinnedMesh;
-    // the same pose on a copy of the file as it was: the parts still on their bones
-    const copy = SkeletonUtils.clone(look.body === "m" ? man.scene : woman.scene);
-    copy.scale.setScalar(PERSON_SCALE * person.size);
-    const bones = new Map<string, THREE.Object3D>();
-    body.skeleton.bones.forEach((bone) => bones.set(bone.name, bone));
-    copy.traverse((object) => {
-      const posed = bones.get(object.name);
-      if (object instanceof THREE.Bone && posed) {
-        object.position.copy(posed.position);
-        object.quaternion.copy(posed.quaternion);
-        object.scale.copy(posed.scale);
-      }
-    });
-    copy.position.copy(person.root.position);
-    copy.updateMatrixWorld(true);
-    let offset = 0;
-    const worn = wornBy(look);
-    copy.traverse((object) => {
-      if (object instanceof THREE.SkinnedMesh) offset += object.geometry.getAttribute("position").count;
-    });
-    let parts = 0;
-    let furthest = 0;
-    const was = new THREE.Vector3();
-    const now = new THREE.Vector3();
-    copy.traverse((object) => {
-      if (!(object instanceof THREE.Mesh) || object instanceof THREE.SkinnedMesh || !worn.has(object.name)) return;
-      parts++;
-      const positions = object.geometry.getAttribute("position");
-      const placed = body.geometry.getAttribute("position");
-      for (let vertex = 0; vertex < positions.count; vertex += 7) {
-        was.fromBufferAttribute(positions, vertex).applyMatrix4(object.matrixWorld);
-        now.fromBufferAttribute(placed, offset + vertex);
-        body.applyBoneTransform(offset + vertex, now).applyMatrix4(body.matrixWorld);
-        furthest = Math.max(furthest, was.distanceTo(now));
-      }
-      offset += positions.count;
-    });
-    assert.equal(parts, worn.size, `look ${index} wears ${parts} of ${worn.size} parts`);
-    // (after the file's parts come the ones made here: the face and the gear, tested below)
-    assert.equal(offset, body.geometry.userData.filed, `look ${index}: every vertex from the files accounted for`);
-    assert.ok(furthest < 0.002, `look ${index}: a part is ${(furthest * 1000).toFixed(1)} mm from where it sat on its bone`);
+    const { geometry, skeleton } = bodyOf(person);
+    const worn = ["head", "eyes", "glint", "brows", "mouth", "gape", "blush", "hands", ...look.wears];
+    assert.equal(geometry.getAttribute("position").count, worn.reduce((sum, piece) => sum + pieces[piece][1], 0), `look ${index}: every piece in it`);
+    assert.ok(geometry.getIndex()!.count / 3 < 7_000, `look ${index}: ${geometry.getIndex()!.count / 3} triangles`);
+    assert.ok(Math.max(...(geometry.getIndex()!.array as Uint16Array)) < geometry.getAttribute("position").count);
+    const weights = geometry.getAttribute("skinWeight");
+    const bones = geometry.getAttribute("skinIndex");
+    const used = new Set<string>();
+    for (let point = 0; point < weights.count; point++) {
+      const sum = weights.getX(point) + weights.getY(point) + weights.getZ(point) + weights.getW(point);
+      assert.ok(Math.abs(sum - 1) < 0.003, `look ${index}: point ${point} weighs ${sum}`);
+      used.add(skeleton.bones[bones.getX(point)].name);
+    }
+    for (const bone of ["Head", "hand_l", "hand_r", "foot_l", "foot_r", "eye_l", "mouth"]) assert.ok(used.has(bone), `look ${index}: something on ${bone}`);
     person.dispose();
   });
 });
 
-test("the parts made here (the face, the gear) each ride one bone: the face and hats the head, a phone the right hand, a coffee the left", async () => {
-  const [man, woman] = await files;
-  const kit = kitFrom(man, woman);
-  LOOKS.forEach((look, index) => {
+test("standing, a body is about two scene units tall and its shoes are on the floor", async () => {
+  const kit = kitFrom(...(await files));
+  LOOKS.forEach((_, index) => {
     const person = kit.spawn(index);
-    let body: THREE.SkinnedMesh | null = null;
-    person.root.traverse((object) => {
-      if (object instanceof THREE.SkinnedMesh) body = object;
-    });
-    const mesh = body as unknown as THREE.SkinnedMesh;
-    const bones = new Set<string>();
-    const skin = mesh.geometry.getAttribute("skinIndex");
-    const weight = mesh.geometry.getAttribute("skinWeight");
-    for (let vertex = mesh.geometry.userData.filed; vertex < skin.count; vertex++) {
-      assert.equal(weight.getX(vertex), 1, `look ${index}: a made part leans on one bone`);
-      bones.add(mesh.skeleton.bones[skin.getX(vertex)].name);
+    for (let frame = 0; frame < 60; frame++) person.update(1 / 60, (frame * 1000) / 60, 0, "idle", "over");
+    person.root.updateMatrixWorld(true);
+    const body = bodyOf(person);
+    const positions = body.geometry.getAttribute("position");
+    let low = Infinity;
+    let high = -Infinity;
+    for (let point = 0; point < positions.count; point += 3) {
+      spot.fromBufferAttribute(positions, point);
+      const y = body.applyBoneTransform(point, spot).applyMatrix4(body.matrixWorld).y;
+      low = Math.min(low, y);
+      high = Math.max(high, y);
     }
-    assert.ok(bones.has("Head"), `look ${index}: a face`);
-    if (look.gear.includes("phone")) assert.ok(bones.has("hand_r"), `look ${index}: the phone in the right hand`);
-    if (look.gear.includes("cup")) assert.ok(bones.has("hand_l"), `look ${index}: the coffee in the left`);
-    if (look.gear.includes("tote")) assert.ok(bones.has("pelvis") && bones.has("spine_03"), `look ${index}: the tote at the hip, its strap on the shoulder`);
-    assert.equal(mesh.morphTargetInfluences?.length, Object.keys(FACE).length, `look ${index}: the face's shapes`);
+    assert.ok(low > -0.07 && low < 0.05, `look ${index}: its lowest point at ${low.toFixed(3)}`);
+    assert.ok(high > 1.75 && high < 2.55, `look ${index}: ${high.toFixed(2)} tall`);
     person.dispose();
   });
 });
 
 test("a face follows the body: a blink now and then, a shout as it punches, a gasp when it's knocked down, a grin as it dances, eyes up at the fireworks", async () => {
   const kit = kitFrom(...(await files));
-  const faceOf = (person: Person) => {
-    let body: THREE.SkinnedMesh | null = null;
-    person.root.traverse((object) => {
-      if (object instanceof THREE.SkinnedMesh) body = object;
-    });
-    return (body as unknown as THREE.SkinnedMesh).morphTargetInfluences!;
-  };
+  const faceOf = (person: Person) => person.expression;
   const run = (index: number, pose: Pose, kind: "tag" | "over", mood: "calm" | "sky", ms: number) => {
     const person = kit.spawn(index);
     let blinked = 0;
@@ -164,6 +150,13 @@ test("a face follows the body: a blink now and then, a shout as it punches, a ga
   assert.ok(punching.face[FACE.angry] > 0.8 && punching.face[FACE.open] > 0.3, "a shout");
   const knocked = run(2, "stunned", "tag", "calm", 250);
   assert.ok(knocked.face[FACE.open] > 0.8 && knocked.face[FACE.up] > 0.8, "a gasp");
+  // (and it shows: the open mouth is there while it gasps, and gone while it's calm)
+  for (const [pose, wide] of [["stunned", true], ["idle", false]] as const) {
+    const person = kit.spawn(2);
+    for (let frame = 0; frame < 15; frame++) person.update(1 / 60, (frame * 1000) / 60, 0, pose, "tag");
+    assert.equal(person.root.getObjectByName("gape")!.scale.x > 0.8, wide, `${pose}: the mouth`);
+    person.dispose();
+  }
   const dancing = run(2, "dance", "over", "calm", 600);
   assert.ok(dancing.face[FACE.smile] > 0.9, "a grin");
   const fireworks = run(2, "idle", "over", "sky", 600);
@@ -269,26 +262,17 @@ test("a foul knocks the puncher back but not down", async () => {
   assert.ok(lowest > standing * 0.85, `the head stays up: ${lowest.toFixed(2)} (standing ${standing.toFixed(2)})`);
 });
 
-test("the twelve looks are built in a blink (the lobby builds them while it's up: a slow build froze it)", async () => {
-  // (fresh files: each body's face is laid on its skin once, the first time it's built)
-  const fresh = await Promise.all([parse("crowd-people.glb"), parse("crowd-people-f.glb")]);
-  kitFrom(...(await files));
+test("a look is put together in a blink (the lobby makes them one by one while it's up: a slow build froze it)", async () => {
+  const kit = kitFrom(...(await files));
   const started = performance.now();
-  kitFrom(...fresh);
-  const took = performance.now() - started;
-  // (it took about 500 ms here before 2026-11-19, about 25 ms after; a slow machine has room to spare)
-  assert.ok(took < 250, `${took.toFixed(0)} ms`);
+  for (let index = 0; index < LOOKS.length; index++) assert.ok(kit.prepare(index), "made now");
+  const took = (performance.now() - started) / LOOKS.length;
+  assert.ok(took < 25, `${took.toFixed(1)} ms each`);
+  assert.equal(kit.prepare(3), false, "made already");
 });
 
 test("a blow lands: the body flashes white for a moment and squashes, then springs back; with reduced motion, neither", async () => {
   const kit = kitFrom(...(await files));
-  const bodyOf = (person: Person) => {
-    let body: THREE.SkinnedMesh | null = null;
-    person.root.traverse((object) => {
-      if (object instanceof THREE.SkinnedMesh) body = object;
-    });
-    return body as unknown as THREE.SkinnedMesh;
-  };
   for (const reduced of [false, true]) {
     const person = kit.spawn(3);
     const normal = bodyOf(person).material as THREE.MeshStandardMaterial;
@@ -327,20 +311,28 @@ test("a fist going out stretches the body a little, and it springs back", async 
   person.dispose();
 });
 
-const withMoves = Promise.all([parse("crowd-people.glb"), parse("crowd-people-f.glb"), parse("crowd-moves.glb")]);
+test("a fist grows and the body leans into it as a punch lands, and both are back a moment later", async () => {
+  const kit = kitFrom(...(await files));
+  const person = kit.spawn(5);
+  const hand = person.root.getObjectByName("hand_r")!;
+  person.update(1 / 60, 1_000, 0, "idle", "over");
+  assert.ok(Math.abs(hand.scale.x - 1) < 0.001);
+  for (let ms = 1_000; ms <= 1_000 + PUNCH_WINDUP_MS; ms += 1000 / 60) person.update(1 / 60, ms, 0, "windup", "over");
+  person.update(1 / 60, 1_000 + PUNCH_WINDUP_MS + 5, 0, "punch", "over");
+  assert.ok(hand.scale.x > 1.6, `the fist at ${hand.scale.x.toFixed(2)}`);
+  for (let ms = 1_200; ms <= 2_200; ms += 1000 / 60) person.update(1 / 60, ms, 0, ms < 1_380 ? "punch" : "idle", "over");
+  assert.ok(hand.scale.x < 1.02, `and back (${hand.scale.x.toFixed(2)})`);
+  person.dispose();
+});
 
-test("the extra moves come with the people: a nod, a shake of the head, eating, a rail to lean on, a lantern", async () => {
-  const [man, woman, moves] = await withMoves;
-  assert.deepEqual(moves.animations.map((clip) => clip.name).sort(), ["eat", "lantern", "no", "nod", "rail"]);
-  const kit = kitFrom(man, woman, moves);
+test("someone beside the place holds a move for good: a rail to lean on, a lantern, a snack", async () => {
+  const kit = kitFrom(...(await files));
   for (const move of ["rail", "lantern", "eat"]) assert.ok(kit.spawn(30).hold(move), move);
-  // (without the file, the crowd still plays)
-  assert.equal(kitFrom(...(await files)).spawn(30).hold("rail"), false);
+  assert.equal(kit.spawn(30).hold("cartwheel"), false);
 });
 
 test("standing at a night market stall, anyone eats (the hand comes up to the mouth); walking, nobody does", async () => {
-  const [man, woman, moves] = await withMoves;
-  const kit = kitFrom(man, woman, moves);
+  const kit = kitFrom(...(await files));
   // (a look that stands with its hands down: not the phone, not the folded arms)
   const plainIdle = LOOKS.findIndex((look) => look.idle === "idle");
   const hands = (atStall: boolean, speed: number) => {
@@ -358,9 +350,9 @@ test("standing at a night market stall, anyone eats (the hand comes up to the mo
 });
 
 test("standing about, a body nods or shakes its head now and then; walking, never", async () => {
-  const [man, woman, moves] = await withMoves;
-  const plain = kitFrom(...(await files));
-  const lively = kitFrom(man, woman, moves);
+  const [toys, clips] = await files;
+  const plain = kitFrom(toys, new Map([...clips].filter(([name]) => name !== "nod" && name !== "no")));
+  const lively = kitFrom(toys, clips);
   const difference = (pose: Pose, speed: number) => {
     const a = plain.spawn(6);
     const b = lively.spawn(6);

@@ -1,33 +1,41 @@
-import { Clapperboard, Eye, House, Play, SkipForward, SlidersHorizontal } from "lucide-react";
+import { Clapperboard, House, Play, SkipForward, SlidersHorizontal, VenetianMask } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Figure } from "../../components/Figure";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
-import { sfx } from "../../lib/sfx";
+import { haptic, sfx } from "../../lib/sfx";
 import { NetFrame } from "../../online/NetFrame";
 import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import { GameExitSheet } from "../../online/TableSheet";
-import { HostButton, HostRow, Waiting } from "../../online/games/common";
+import { Waiting } from "../../online/games/common";
+import { BRIEF_MS } from "../../shared/engine/games/drama";
 import type { DramaView } from "../../shared/protocol";
 import { useWakeLock } from "../sensors";
 import { useDramaMusic, useHeld } from "./score";
 import { loadLibrary, SceneWriter, TableScenes, writeFull } from "./writer";
 import { useStore } from "../../store";
-import { readKind } from "../../data/dramaReadings";
-import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, Marquee, Playbill, ReadingCard, ReadingHead, ReadingText, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, TwistBanner, type Actor, type Face } from "./parts";
-import { useSettle } from "./ShellActions";
-import { StageCall } from "./StageCall";
+import { Sheet } from "../../ui/Sheet";
+import { Dock, HoldButton, NextButton, StageBill, StageCut, useActCue, useTalking, useTopOf, useTwistHold } from "./Act";
+import { BallotForm } from "./Ballot";
+import { CueButtons, CueCard } from "./CueCard";
+import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { Rules } from "./Rules";
+import { DramaActionHost, useSettle } from "./ShellActions";
+import { Casting, castingWait, useCasting } from "./Casting";
+import { ActorFigure } from "./Puppet";
+import { Posters, Tonight } from "./Setup";
+import { WhosOn } from "./StageCall";
 import { CallBanner, FromTheHouse, lockedText, moodTags, useLiveCalls } from "./calls";
-import { Prompter, ScriptBook, scriptFor } from "./script";
+import { moodFaces } from "./moods";
+import { scriptFor } from "./script";
 import { dramaSfx } from "./sound";
-import { CheerPill, TossLayer, TossPad } from "./toss";
+import { CheerPill, SayStrip, TossLayer, TossPad, TossRow, type Kind } from "./toss";
 import { PhoneFinale } from "./ceremony";
 import { useNarration } from "./narrator";
 
 export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) {
   const { room, me, isHost, g, act, nameOf, now } = useRoom();
-  const { lang, sound } = useStore();
+  const { lang, sound, family } = useStore();
   const zh = lang === "zh";
   const seats = room?.seats ?? [];
   const [writing, setWriting] = useState(false);
@@ -38,19 +46,30 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const players = seats.filter((s) => !s.watch);
   const acting = v.cast.some((c) => c.pid === me);
   const face: Face = (pid, size) => <SeatFace seat={seat(pid)} size={size} />;
-  // on stage, everyone stands: their drawn figure, or their face on a little body
+  // on stage, everyone is a puppet in their role's costume (or their own drawn figure)
   const actors: Actor[] = useMemo(
     () =>
       v.cast.map((c) => {
         const s = seat(c.pid);
-        return { pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), body: s ? <Figure seat={s} /> : face(c.pid, 56) };
+        return { pid: c.pid, role: c.role, name: nameOf(c.pid), face: (size: number) => face(c.pid, size), seat: s ?? { id: c.pid, name: nameOf(c.pid), on: false } };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [v.cast, seats],
   );
   const [slate, setSlate] = useState(false);
   const [peek, setPeek] = useState(false);
+  // a ballot sent, taken back to change it
+  const [again, setAgain] = useState(false);
+  // a card's own button belongs at the bottom, under the thumb (ShellActions.tsx)
+  const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
+  const actionRow = <div className="dm-dock-row" ref={setActionHost} />;
   const credit = v.credit ? (v.credit.pid ? nameOf(v.credit.pid) : v.credit.name) : null;
+
+  // 全家模式 on the host's phone: nothing spicy at their table
+  useEffect(() => {
+    if (family && isHost && v.level === "spicy") g("config", { level: "all" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [family, isHost, v.level, v.phase]);
 
   // the host's phone brings a dozen scenes from the public library, once
   const libAsked = useRef(false);
@@ -72,7 +91,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHost, v.lib, libraryAttempt]);
   // who's on stage next: each player says for themselves
-  const stageCall = player && <StageCall v={v} ids={players.map((s) => s.id)} nameOf={nameOf} face={face} me={me} onWant={(want) => g("want", { want })} />;
+  const whosOn = player && <WhosOn v={v} ids={players.map((s) => s.id)} nameOf={nameOf} face={face} me={me} onWant={(want) => g("want", { want })} />;
   const blocked = v.next ? !v.next.ok : false;
   const stampDue = useStampDue(v.stampAt, now);
   // one person at the table: monologues and readings, the room guessing out loud
@@ -83,9 +102,13 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   useEffect(() => holdBackground(), []);
   // phones that sleep through the scene make the vote wait for them: the screens stay on
   useWakeLock(v.phase !== "setup" && v.phase !== "end");
-  // a button that comes into view is brought up to where the finger is: a double tap's second tap
-  // would press it (交卷, then 现在揭晓 before the others have voted)
-  const settle = useSettle(`${v.round}|${v.phase}|${v.voted.length > 0}|${!!v.myVote}|${v.ready.includes(me)}|${v.cast.map((c) => c.pid).join(",")}`);
+  // 跟读: the line the act is on, and the twist's own moment before the next one
+  const cue = useActCue(v);
+  const hold = useTwistHold(v, cue, now);
+  const talking = useTalking(v, cue, now);
+  // a double tap's second tap would press what comes up in the same place (交卷, then 现在揭晓 before
+  // the others have voted; 说完了, then the next line gone too)
+  const settle = useSettle(`${v.round}|${v.phase}|${cue?.i ?? ""}|${hold.holding}|${v.voted.length > 0}|${!!v.myVote}|${v.ready.includes(me)}|${v.cast.map((c) => c.pid).join(",")}`);
   useCue(v.phase === "brief", () => {
     dramaSfx.chimes();
     dramaSfx.deal();
@@ -94,8 +117,11 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // big screen at the table, the music plays there instead
   const screen = useHeld((room?.screens ?? 0) > 0, 5000);
   useDramaMusic(v, sound && !screen, now);
+  // 抽签: when nobody volunteered, the light goes round the names before the story, on every screen
+  const briefAt = v.endsAt - BRIEF_MS;
+  const casting = useCasting(v, players.length, briefAt, now);
   // 旁白: with no big screen, the host's phone reads the premise, the twist, the calls, the culprit
-  useNarration(v, sound && !screen && isHost && v.voice !== false && v.phase !== "end", zh, nameOf);
+  useNarration(v, sound && !screen && isHost && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, players.length));
   useCue(v.phase === "act", () => {
     setSlate(true);
     setPeek(false);
@@ -105,25 +131,24 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // after an act, or at the curtain call: play it another way (the setup, scores kept), or back to
   // the lobby for another game (mid-show it asks first, as the back arrow does)
   const elsewhere = (
-    <HostRow>
-      <HostButton disabled={stampDue} onClick={settle(() => g("setup"))}>
-        <SlidersHorizontal size={14} />
+    <div className="dm-two">
+      <button type="button" className="dm-act-link" disabled={stampDue} onClick={settle(() => g("setup"))}>
+        <SlidersHorizontal size={16} aria-hidden="true" />
         {zh ? "换个玩法" : "Change the setup"}
-      </HostButton>
-      <HostButton onClick={settle(() => (v.phase === "end" ? act({ a: "end" }) : setExiting(true)))}>
-        <House size={14} />
+      </button>
+      <button type="button" className="dm-act-link" onClick={settle(() => (v.phase === "end" ? act({ a: "end" }) : setExiting(true)))}>
+        <House size={16} aria-hidden="true" />
         {zh ? "回大厅" : "To the lobby"}
-      </HostButton>
-    </HostRow>
+      </button>
+    </div>
   );
 
   // 台下喊一嗓子: the calls still up (a mood stays on its actor a while), the newest on its banner
   const { live, fresh } = useLiveCalls(v.calls, now);
-  // 新手: this actor's lines, under the card and then on the prompter
+  const startled = useStartle(v.phase === "act" ? v.twist : null);
+  // 新手: this actor's lines, under the card (on stage, 跟读 puts them up one at a time)
   const myRole = v.cast.find((c) => c.pid === me);
   const myScript = scriptFor(v, myRole?.role);
-  const solo = !!v.options;
-  const book = myScript && v.scene ? <ScriptBook sceneId={v.scene.id} script={myScript} culprit={!!v.me?.culprit} solo={solo} /> : undefined;
   const audience = players.filter((s) => !v.cast.some((c) => c.pid === s.id)).length;
   // the audience votes; with nobody watching, the actors do, on each other
   const voter = player && (v.peer ? acting : !acting);
@@ -132,213 +157,211 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const on = actors.filter((a) => !!seat(a.pid));
   const toss = (kind: "rose" | "tomato", to: string) => g("toss", { kind, to });
   const say = (line: { p: number } | { t: string }) => g("say", line);
-  const house = player && !acting && on.length > 0 && <TossPad v={v} actors={on} onToss={toss} onSay={say} />;
-  // 舞台灯光: the last half minute
-  const late = useReached(v.phase === "act" ? v.endsAt - 30_000 : null);
+  const house = player && !acting && on.length > 0;
+  // what this phone can do about the line the act is on
+  const turn = !cue || !acting ? null : cue.free || cue.kind === "beat" || cue.who === me ? "mine" : cue.next === me ? "next" : "cast";
+  const next = (back?: boolean) => cue && g("cue", { at: cue.i, ...(back ? { back: true } : {}) });
+  // what the house has just called for from whoever has the line
+  const asked = [...live].reverse().find((c) => c.kind === "mood" && c.to === (cue?.who ?? me)) ?? null;
+  // whom the house throws at: whoever has the line, until they tap someone else on the stage
+  const [held, setHeld] = useState<Kind>("rose");
+  const [aim, setAim] = useState<{ pid: string; at: number } | null>(null);
+  const target = on.find((a) => aim && a.pid === aim.pid && (aim.at === cue?.i || !cue?.who)) ?? on.find((a) => a.pid === cue?.who) ?? on[0];
+  const thrown = useRef(0);
+  const pick = (pid: string) => {
+    setAim({ pid, at: cue?.i ?? 0 });
+    if (performance.now() - thrown.current < 260) return;
+    thrown.current = performance.now();
+    haptic(8);
+    toss(held, pid);
+  };
+  // 舞台灯光: the last half minute (a scene with lines has no clock to race: only its free minute)
+  const clocked = !cue || cue.free || cue.kind === "beat";
+  const late = useReached(v.phase === "act" && clocked ? v.endsAt - 30_000 : null);
+  const act_ = v.phase === "act";
+  // the act has only just begun: the curtain is seen to open
+  const rising = act_ && now() - (v.endsAt - v.actMs) < 4000;
   const stage = (open: boolean, lit: boolean, extra?: ReactNode) => (
     <div className="dm-stagebox">
-      <Backdrop {...stageOf(v)} live={lit} twist={v.phase === "act" && !!v.twist} late={v.phase === "act" && late}>
-        <Cast actors={actors} tags={v.phase === "act" ? moodTags(live, zh) : undefined} />
-        {v.phase === "act" && <TossLayer v={v} sound={sound && !screen} zh={zh} />}
-        <Curtain open={open} />
+      <Backdrop {...stageOf(v)} live={lit} twist={act_ && !!v.twist} late={act_ && late}>
+        <Cast
+          actors={actors}
+          tags={act_ ? moodTags(live, zh) : undefined}
+          moods={act_ ? moodFaces(live) : undefined}
+          speaking={act_ && !hold.holding ? cue?.who : undefined}
+          talking={talking}
+          dress={dressOf(v)}
+          palace={stageOf(v).kind === "palace"}
+          startled={startled}
+          onPick={act_ && house ? pick : undefined}
+          aimed={act_ && house ? target?.pid : undefined}
+        />
+        {act_ && <TossLayer v={v} sound={sound && !screen} zh={zh} />}
+        <Curtain open={open} rise={rising} />
+        {act_ && <StageBill v={v} credit={credit} nameOf={nameOf} face={face} />}
         {extra}
-        {v.phase === "act" && <CallBanner call={fresh} nameOf={nameOf} me={me} acting={acting} sound={sound && !screen} />}
+        {/* (its own moment on the card, unless it came on the clock) */}
+        {act_ && cue && v.cue?.twist != null && cue.i < v.cue.twist && <TwistBanner twist={v.twist} />}
+        {act_ && <CallBanner call={fresh} nameOf={nameOf} me={me} acting={acting} sound={sound && !screen} />}
       </Backdrop>
     </div>
   );
+  useTopOf(`${v.round}|${v.phase}`);
 
+  const myCard = (look: boolean) => v.me && myRole && (
+    <RoleCard
+      key={`${v.round}-${me}`}
+      inShell
+      role={myRole.role}
+      brief={myRole.brief}
+      card={v.me}
+      culprit={v.scene?.culprit ?? null}
+      pk={v.mode === "pk"}
+      line={v.pk?.line}
+      sceneId={v.scene?.id}
+      first={myRole.first ?? null}
+      see={v.classic ?? null}
+      script={myScript}
+      solo={!!v.options}
+      figure={<ActorFigure seat={mine ?? { id: me, name: nameOf(me), on: true }} role={v.mode === "pk" ? v.me.secret : myRole.role} palace={stageOf(v).kind === "palace"} />}
+      onDone={look ? undefined : () => g("ready")}
+      doneLabel={zh ? "看好了，准备上台" : "Got it. Ready"}
+    />
+  );
+  // the host's two ways out of the cards: on with it, or another scene
+  const hurry = isHost && (
+    <div className="dm-two">
+      <button type="button" className="dm-act-link" onClick={settle(() => g("skip"))}>
+        <SkipForward size={16} aria-hidden="true" />
+        {v.mode === "read" ? (zh ? "换一段" : "Another piece") : zh ? "换个剧本" : "Another scene"}
+      </button>
+      <button type="button" className="dm-act-link" onClick={settle(() => g("go"))}>
+        <Clapperboard size={16} aria-hidden="true" />
+        {zh ? "不等了，直接开演" : "Start without waiting"}
+      </button>
+    </div>
+  );
   return (
-    <NetFrame title={GAME_BY_ID.drama.name} rules={<Rules />} onLeave={onLeave}>
-      <div className="dm">
+    <DramaActionHost.Provider value={actionHost}>
+    {/* (its own button at the bottom, under the thumb, in place of the reactions row) */}
+    <NetFrame title={GAME_BY_ID.drama.name} rules={<Rules />} onLeave={onLeave} dock={false} follow={false}>
+      <div className={`dm ${act_ ? "is-acting" : v.phase === "setup" ? "is-setup" : ""}`}>
         {v.phase === "setup" && (
           <>
-            <div className="dm-stagebox">
-              <Marquee />
-            </div>
-            <SetupPanel cfg={v} disabled={!isHost} onChange={(c) => g("config", c)} />
-            {stageCall}
-            {tableScenes}
-            {isHost ? (
-              <button type="button" className="btn btn-primary btn-lg btn-block" disabled={blocked} onClick={settle(() => g("start"))}>
-                <Play size={18} />
-                {blocked
-                  ? alone && (v.mode === "pk" || v.mode === "classic")
-                    ? zh
-                      ? "一个人只能演独角戏和朗读"
-                      : "On your own: monologues and readings"
-                    : zh
-                      ? "还没人上台"
-                      : "Nobody's on stage yet"
-                  : zh
-                    ? "开演"
-                    : "Curtain up"}
-              </button>
-            ) : (
-              <Waiting>{zh ? "等主人选好剧本" : "Waiting for the host to pick the show"}</Waiting>
-            )}
+            <Posters mode={v.mode} onMode={isHost ? (mode) => g("config", { mode }) : undefined} />
+            <Tonight cfg={v} onChange={isHost ? (c) => g("config", c) : undefined} more={tableScenes} />
+            {whosOn}
             {alone && (
               <p className="dm-wait-note">
-                {zh
-                  ? "一个人也能演：独角戏或者朗读。屋里的人一起喊答案，你点揭晓，不计分。"
-                  : "On your own you can still play: monologues or readings. The room shouts its guesses, you reveal the answer, and nobody scores."}
+                {zh ? "一个人也能演：独角戏或者朗读，屋里的人一起喊答案。" : "On your own you can still play: monologues or readings, and the room shouts its guesses."}
               </p>
             )}
-          </>
-        )}
-
-        {v.phase === "brief" && v.mode === "read" && v.read && (
-          <>
-            {!acting && stage(false, false)}
-            {acting ? (
-              v.ready.includes(me) ? (
-                <Waiting>{zh ? "马上开始，先酝酿一下情绪" : "Starting any second. Get into the mood."}</Waiting>
-              ) : (
-                <ReadingCard key={`${v.round}-${me}`} r={v.read} onDone={() => g("ready")} doneLabel={zh ? "准备好了，开始读" : "Ready to read"} />
-              )
-            ) : (
-              <>
-                <Playbill v={v} credit={null} />
-                <Roster v={v} nameOf={nameOf} face={face} />
-                <Waiting>{zh ? `${nameOf(v.cast[0]?.pid ?? "")} 在默读，准备好就开始` : `${nameOf(v.cast[0]?.pid ?? "")} is reading it over, and starts when ready`}</Waiting>
-              </>
-            )}
-            <FirstTimeTips read />
-            <HostRow>
-              <HostButton onClick={settle(() => g("go"))}>
-                <Clapperboard size={14} />
-                {zh ? "直接开始" : "Start now"}
-              </HostButton>
-              <HostButton onClick={settle(() => g("skip"))}>
-                <SkipForward size={14} />
-                {zh ? "换一段" : "Another piece"}
-              </HostButton>
-            </HostRow>
-          </>
-        )}
-
-        {v.phase === "brief" && v.mode !== "read" && (
-          <>
-            {!acting && stage(false, false)}
-            <Playbill v={v} credit={credit} />
-            {acting && v.me ? (
-              v.ready.includes(me) ? (
-                <Waiting>{zh ? "其他演员还在看牌，准备好就开演" : "The others are still reading. Get into character."}</Waiting>
-              ) : (
-                <RoleCard
-                  key={`${v.round}-${me}`}
-                  role={v.cast.find((c) => c.pid === me)!.role}
-                  brief={v.cast.find((c) => c.pid === me)!.brief}
-                  card={v.me}
-                  culprit={v.scene?.culprit ?? null}
-                  pk={v.mode === "pk"}
-                  line={v.pk?.line}
-                  sceneId={v.scene?.id}
-                  first={v.cast.find((c) => c.pid === me)!.first ?? null}
-                  see={v.classic ?? null}
-                  book={book}
-                  script={myScript}
-                  onDone={() => g("ready")}
-                  doneLabel={zh ? "记住了，准备开演" : "Got it. Ready"}
-                />
-              )
-            ) : (
-              <>
-                <Roster v={v} nameOf={nameOf} face={face} />
-                <Waiting>{zh ? `演员在偷偷看身份牌（${v.ready.length}/${v.cast.length}）` : `The actors are reading their cards (${v.ready.length}/${v.cast.length})`}</Waiting>
-              </>
-            )}
-            {v.mode !== "pk" && <FirstTimeTips classic={v.mode === "classic"} starter={v.mode === "show" && v.diff === "starter"} />}
-            <HostRow>
-              <HostButton onClick={settle(() => g("go"))}>
-                <Clapperboard size={14} />
-                {zh ? "直接开演" : "Start now"}
-              </HostButton>
-              <HostButton onClick={settle(() => g("skip"))}>
-                <SkipForward size={14} />
-                {zh ? "换个剧本" : "Another scene"}
-              </HostButton>
-            </HostRow>
-          </>
-        )}
-
-        {v.phase === "act" && v.mode === "read" && v.read && (
-          <>
-            {acting ? (
-              <>
-                <ReadingHead r={v.read} clock={<SceneClock endsAt={v.endsAt} total={v.actMs} now={now} />} />
-                <ReadingText r={v.read} big />
-              </>
-            ) : (
-              <>
-                {stage(true, true, <SceneClock endsAt={v.endsAt} total={v.actMs} now={now} />)}
-                <ReadingHead r={v.read} />
-                <ReadingText r={v.read} />
-                {house}
-              </>
-            )}
-            {acting && <CheerPill v={v} me={me} />}
-            {(acting || isHost) && (
-              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={settle(() => g("cut"))}>
-                {v.crowd ? (zh ? "读完了" : "Done") : acting ? (zh ? "读完了，开始打星" : "Done: on to the stars") : zh ? "读完了，开始打星" : "They're done: on to the stars"}
-              </button>
-            )}
-            {!acting && player && (
-              <p className="dm-wait-note">
-                {zh ? `跟着看，等会儿打星：${readKind(v.read.kind)?.ask.zh ?? "读得怎么样？"}` : `Follow along. Then the stars: ${readKind(v.read.kind)?.ask.en ?? "How was that?"}`}
-              </p>
-            )}
-          </>
-        )}
-
-        {v.phase === "act" && v.mode !== "read" && (
-          <>
-            {stage(true, true, (
-              <>
-                <SceneClock endsAt={v.endsAt} total={v.actMs} now={now} />
-                {slate && <Slate onDone={() => setSlate(false)} />}
-              </>
-            ))}
-            <TwistBanner twist={v.twist} />
-            {house}
-            {acting && <CheerPill v={v} me={me} />}
-            {v.mode === "show" && player && !acting && (
-              <FromTheHouse v={v} actors={actors.filter((a) => !!seat(a.pid))} me={me} now={now} onCall={(c) => g("call", c)} onLock={(guess) => g("lock", { guess })} />
-            )}
-            {v.mode === "show" && acting && (v.locked ?? 0) > 0 && <p className="dm-wait-note">{lockedText(v.locked ?? 0, zh, true)}</p>}
-            {acting && myScript && <Prompter v={v} script={myScript} culprit={!!v.me?.culprit} solo={solo} now={now} />}
-            <Playbill v={v} credit={credit} />
-            {acting && v.me && (
-              <>
-                <button type="button" className="btn btn-ghost btn-block" onClick={() => setPeek((p) => !p)}>
-                  <Eye size={16} />
-                  {peek ? (zh ? "收起我的牌" : "Hide my card") : zh ? "再看一眼我的牌" : "Peek at my card"}
+            {!isHost && player && tableScenes}
+            <Dock>
+              {isHost ? (
+                <button type="button" className="btn btn-primary btn-lg" disabled={blocked} onClick={settle(() => g("start"))}>
+                  <Play size={18} aria-hidden="true" />
+                  {blocked ? (alone && (v.mode === "pk" || v.mode === "classic") ? (zh ? "一个人只能演独角戏和朗读" : "On your own: monologues and readings") : zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "开演" : "Curtain up"}
                 </button>
-                {peek && <RoleCard key={`peek-${v.round}`} role={v.cast.find((c) => c.pid === me)!.role} brief={v.cast.find((c) => c.pid === me)!.brief} card={v.me} culprit={v.scene?.culprit ?? null} pk={v.mode === "pk"} line={v.pk?.line} sceneId={v.scene?.id} first={v.cast.find((c) => c.pid === me)!.first ?? null} see={v.classic ?? null} />}
-              </>
-            )}
-            {(acting || isHost) && (
-              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={settle(() => g("cut"))}>
-                {v.crowd ? (zh ? "演完了，让大家猜" : "That's a wrap: let them guess") : zh ? "演完了，开始投票" : "That's a wrap: vote"}
+              ) : (
+                <Waiting>{zh ? "等主人开演" : "Waiting for the host to start"}</Waiting>
+              )}
+            </Dock>
+          </>
+        )}
+
+        {v.phase === "brief" &&
+          (casting.on ? (
+            <Casting v={v} ids={players.map((s) => s.id)} actors={actors} nameOf={nameOf} face={face} startedAt={briefAt} now={now} sound={sound && !screen} onSkip={casting.skip} />
+          ) : acting && !v.ready.includes(me) ? (
+            <>
+              {v.mode === "read" && v.read ? <ReadingCard key={`${v.round}-${me}`} r={v.read} inShell onDone={() => g("ready")} doneLabel={zh ? "准备好了，开始读" : "Ready to read"} /> : myCard(false)}
+              {hurry}
+              <Dock>{actionRow}</Dock>
+            </>
+          ) : (
+            <>
+              {stage(false, false)}
+              <StoryCard v={v} credit={credit} />
+              {hurry}
+              <Dock>
+                <Waiting>
+                  {v.mode === "read"
+                    ? zh
+                      ? `${nameOf(v.cast[0]?.pid ?? "")} 在默读，准备好就开始`
+                      : `${nameOf(v.cast[0]?.pid ?? "")} is reading it over`
+                    : zh
+                      ? `演员在偷偷看牌（${v.ready.length}/${v.cast.length}）`
+                      : `The actors are peeking at their cards (${v.ready.length}/${v.cast.length})`}
+                </Waiting>
+              </Dock>
+            </>
+          ))}
+
+        {act_ && cue && (
+          <>
+            {/* (the reader's phone is all words: the stage is everyone else's) */}
+            {!(acting && v.mode === "read") &&
+              stage(true, true, (
+                <>
+                  {cue.kind === "beat" && !cue.free && <SceneClock endsAt={v.endsAt} total={v.actMs} now={now} />}
+                  {(acting || isHost) && !cue.free && <StageCut clock={cue.kind === "beat"} onCut={settle(() => g("cut"))} />}
+                  {slate && <Slate onDone={() => setSlate(false)} />}
+                </>
+              ))}
+            <CueCard v={v} c={cue} actors={actors} me={me} now={now} culprit={!!v.me?.culprit} mood={asked} hold={hold} onTap={turn === "mine" ? () => next() : undefined} />
+            {acting && v.mode === "read" && (
+              <button type="button" className="dm-act-link" onClick={settle(() => g("cut"))}>
+                {zh ? "不读了，去打星" : "Stop here and vote"}
               </button>
             )}
-            {!acting && !isHost && player && (
-              <p className="dm-wait-note">
-                {v.mode === "classic"
-                  ? zh
-                    ? "好好看，等会儿给每个演员打星：谁最像原片？"
-                    : "Watch closely: you'll give each actor stars for how close they got to the original."
-                  : v.mode === "pk"
-                    ? zh
-                      ? "好好看，等会儿给两个人打星：谁演得更像？"
-                      : "Watch closely: you'll give both of them stars."
-                    : v.options
-                      ? zh
-                        ? "好好看，等会儿要猜：台上的人藏着哪个秘密？"
-                        : "Watch closely: you'll guess which secret they're hiding."
-                      : zh
-                        ? "好好看，等会儿要投票：谁是坏人？谁演得最像？"
-                        : "Watch closely: you'll vote on the culprit and the acting."}
-              </p>
+            {house && <SayStrip onSay={say} />}
+            {house && v.mode === "show" && <FromTheHouse v={v} actors={on} me={me} aim={target?.pid} now={now} onCall={(c) => g("call", c)} onLock={(guess) => g("lock", { guess })} />}
+            {acting && (
+              <div className="dm-act-notes">
+                <CheerPill v={v} me={me} />
+                {(v.locked ?? 0) > 0 && <p>{lockedText(v.locked ?? 0, zh, true)}</p>}
+              </div>
+            )}
+            {/* the host, watching: on a line for an actor whose phone is in their pocket */}
+            {!acting && isHost && !cue.free && !hold.holding && (
+              <button type="button" className="dm-act-link" onClick={settle(() => next())}>
+                <SkipForward size={16} aria-hidden="true" />
+                {zh ? "替他们翻到下一句" : "Move them on a line"}
+              </button>
+            )}
+            {!acting && isHost && cue.free && (
+              <button type="button" className="btn btn-ghost btn-lg btn-block" onClick={settle(() => g("cut"))}>
+                <Clapperboard size={18} aria-hidden="true" />
+                {v.crowd ? (zh ? "演完了，让大家猜" : "That's a wrap: let them guess") : zh ? "演完了，去投票" : "That's a wrap: vote"}
+              </button>
+            )}
+            <Dock>
+              {acting ? (
+                <>
+                  {v.me && v.mode !== "read" && (
+                    <button type="button" className={`btn btn-ghost btn-lg ${turn === "cast" ? "" : "dm-dock-icon"}`} onClick={() => setPeek(true)} aria-label={zh ? "看我的牌" : "My card"}>
+                      <VenetianMask size={20} aria-hidden="true" />
+                      {turn === "cast" && (zh ? "看我的牌" : "My card")}
+                    </button>
+                  )}
+                  {turn !== "cast" && <CueButtons c={cue} role={turn === "next" ? "next" : "mine"} talking={talking || now() < cue.starts} crowd={!!v.crowd} nextName={cue.next && cue.next !== me ? nameOf(cue.next) : undefined} onNext={settle(() => next())} onBack={() => next(true)} onCut={settle(() => g("cut"))} onSkip={hold.holding ? hold.skip : undefined} />}
+                </>
+              ) : house && target ? (
+                <TossRow
+                  to={target}
+                  held={held}
+                  onToss={(kind, to) => {
+                    setHeld(kind);
+                    toss(kind, to);
+                  }}
+                />
+              ) : null}
+            </Dock>
+            {acting && v.me && myRole && (
+              <Sheet open={peek} onClose={() => setPeek(false)} lang={lang} title={zh ? "我的牌" : "My card"} gel="var(--gel-honey)">
+                <div className="dm">{peek && myCard(true)}</div>
+              </Sheet>
             )}
           </>
         )}
@@ -347,10 +370,9 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
           <>
             {stage(false, false)}
             {/* nobody here can vote: the room shouts its guess, the host reveals it */}
-            <div className="dm-crowd">
-              <p className="dm-crowd-ask">
-                {zh ? `屋里的人一起喊：${v.scene?.ask.zh ?? "是哪一个？"}` : `Everyone in the room, shout it out: ${v.scene?.ask.en ?? "which one?"}`}
-              </p>
+            <section className="dm-story">
+              <h2>{zh ? "大家一起喊！" : "Shout it out!"}</h2>
+              <p className="dm-story-text">{zh ? (v.scene?.ask.zh ?? "是哪一个？") : (v.scene?.ask.en ?? "Which one?")}</p>
               {v.options && (
                 <ol className="dm-secret-results">
                   {v.options.map((o, i) => (
@@ -363,72 +385,112 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
                   ))}
                 </ol>
               )}
-            </div>
-            {isHost ? (
-              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={settle(() => g("reveal"))}>
-                {zh ? "猜好了，揭晓答案" : "Reveal the answer"}
-              </button>
-            ) : (
-              <Waiting>{zh ? "大家在猜，主人揭晓" : "The room is guessing. The host reveals it."}</Waiting>
-            )}
+            </section>
+            <Dock>{isHost ? <HoldButton label={zh ? "按住，揭晓答案" : "Hold to reveal it"} onDone={() => g("reveal")} /> : <Waiting>{zh ? "主人来揭晓" : "The host reveals it"}</Waiting>}</Dock>
           </>
         )}
 
         {v.phase === "vote" && !v.crowd && (
           <>
-            {stage(false, false)}
-            {voter ? (
-              <BallotForm key={`${v.round}`} v={v} actors={actors.filter((a) => !!seat(a.pid))} submitted={v.myVote} onSubmit={(b) => g("vote", b)} me={v.peer ? me : undefined} />
-            ) : v.peer ? (
-              <Waiting>{zh ? `演员在互相打分（${v.voted.length}/${voters}）` : `The actors are rating each other (${v.voted.length}/${voters})`}</Waiting>
+            {voter && !(v.myVote && !again) ? (
+              <BallotForm
+                key={`${v.round}`}
+                v={v}
+                actors={actors.filter((a) => !!seat(a.pid))}
+                submitted={v.myVote}
+                onSubmit={(b) => {
+                  g("vote", b);
+                  setAgain(false);
+                }}
+                me={v.peer ? me : undefined}
+                inShell
+              />
             ) : (
-              <Waiting>{zh ? `观众在投票（${v.voted.length}/${voters}）` : `The audience is voting (${v.voted.length}/${voters})`}</Waiting>
+              <>
+                {stage(false, false)}
+                <section className="dm-story">
+                  <h2>{voter ? (zh ? "交卷了！" : "Sent!") : v.peer ? (zh ? "演员在互相指认" : "The actors are judging each other") : v.mode === "show" ? (zh ? "台下在投票" : "The audience is voting") : zh ? "台下在打星" : "The stars are coming in"}</h2>
+                  <p className="dm-story-text">{waitingLine(v, acting, zh)}</p>
+                  <ul className="dm-in" aria-label={zh ? "已经投了" : "Votes in"}>
+                    {(v.peer ? players.filter((s) => v.cast.some((c) => c.pid === s.id)) : players.filter((s) => !v.cast.some((c) => c.pid === s.id))).map((s) => (
+                      <li key={s.id} className={v.voted.includes(s.id) ? "is-in" : ""}>
+                        {face(s.id, 40)}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </>
             )}
-            {voter && v.myVote && <p className="dm-wait-note">{zh ? `已交卷，等其他人（${v.voted.length}/${voters}）` : `Sent. Waiting for the rest (${v.voted.length}/${voters})`}</p>}
-            <HostRow>
-              {v.voted.length > 0 && <HostButton onClick={settle(() => g("reveal"))}>{zh ? "现在揭晓" : "Reveal now"}</HostButton>}
-            </HostRow>
+            <Dock>
+              {voter && !(v.myVote && !again) ? (
+                actionRow
+              ) : (
+                <>
+                  {voter && (
+                    <button type="button" className="btn btn-ghost btn-lg" onClick={() => setAgain(true)}>
+                      {zh ? "改一下" : "Change it"}
+                    </button>
+                  )}
+                  {isHost && v.voted.length > 0 ? (
+                    <button type="button" className="btn btn-primary btn-lg dm-main" onClick={settle(() => g("reveal"))}>
+                      {zh ? `不等了，揭晓（${v.voted.length}/${voters}）` : `Reveal now (${v.voted.length}/${voters})`}
+                    </button>
+                  ) : (
+                    <Waiting>{zh ? `已经投了 ${v.voted.length}/${voters}` : `${v.voted.length} of ${voters} in`}</Waiting>
+                  )}
+                </>
+              )}
+            </Dock>
           </>
         )}
 
         {v.phase === "reveal" && v.result && (
           <>
-            <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf} />
-            {player && !acting && on.length > 0 && <TossPad v={v} actors={on} bows onToss={toss} onSay={say} />}
-            {isHost ? (
-              <>
-                <button type="button" className="btn btn-primary btn-lg btn-block" disabled={(v.round < v.total && blocked) || stampDue} onClick={settle(() => g("next"))}>
-                  {v.round >= v.total ? (zh ? "颁奖" : "On to the awards") : blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "下一幕" : "Next act"}
-                </button>
-                {elsewhere}
-              </>
-            ) : (
-              <Waiting>{zh ? "等主人拉开下一幕" : "Waiting for the host"}</Waiting>
-            )}
-            {v.round < v.total && stageCall}
-            {tableScenes}
+            <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf}>
+              {player && !acting && on.length > 0 && isHost && <TossPad v={v} actors={on} onToss={toss} onSay={say} />}
+              {player && !acting && on.length > 0 && !isHost && <SayStrip onSay={say} />}
+              {v.round < v.total && whosOn}
+              {isHost && elsewhere}
+            </Reveal>
+            <Dock>
+              {isHost ? (
+                <NextButton v={v} now={now} disabled={v.round < v.total && blocked} label={v.round >= v.total ? (zh ? "去颁奖" : "On to the awards") : blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "下一幕" : "Next act"} onClick={settle(() => g("next"))} />
+              ) : player && !acting && target ? (
+                <TossRow to={target} held={held} onToss={(kind, to) => { setHeld(kind); toss(kind, to); }} />
+              ) : (
+                <Waiting>{zh ? "等主人拉开下一幕" : "Waiting for the host"}</Waiting>
+              )}
+            </Dock>
           </>
         )}
 
         {v.phase === "end" && (
           <>
             <PhoneFinale v={v} ids={players.map((s) => s.id)} nameOf={nameOf} face={face} me={me} sound={sound && !screen} />
-            {stageCall}
-            {isHost ? (
-              <>
-                <button type="button" className="btn btn-primary btn-lg btn-block" disabled={blocked || stampDue} onClick={settle(() => g("more"))}>
-                  {blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "再演三幕" : "Three more acts"}
-                </button>
-                {elsewhere}
-              </>
-            ) : (
-              <Waiting>{zh ? "等主人决定：再演三幕、换个玩法，还是回大厅" : "Waiting for the host: three more acts, another setup, or the lobby"}</Waiting>
-            )}
+            {whosOn}
+            {isHost && elsewhere}
+            <Dock>
+              {isHost ? (
+                <NextButton v={v} now={now} disabled={blocked} label={blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "再演三幕" : "Three more acts"} onClick={settle(() => g("more"))} />
+              ) : (
+                <Waiting>{zh ? "等主人决定接下来玩什么" : "Waiting for the host"}</Waiting>
+              )}
+            </Dock>
           </>
         )}
       </div>
       <SceneWriter open={writing} onClose={() => setWriting(false)} level={v.level} onAdd={(scene) => g("write", { scene })} full={() => writeFull(v, me, zh)} />
       <GameExitSheet open={exiting} onClose={() => setExiting(false)} onLeave={onLeave} />
     </NetFrame>
+    </DramaActionHost.Provider>
   );
+}
+
+/** While the votes come in: what's on the actors' minds, or what the audience is waiting for. */
+function waitingLine(v: DramaView, acting: boolean, zh: boolean): string {
+  if (!acting || v.peer) return zh ? "等大家都投完，就揭晓。" : "The truth comes out when everyone's in.";
+  if (v.mode === "read") return zh ? "你能拿几颗星？" : "How many will you get?";
+  if (v.mode === "classic") return zh ? "像不像原片，马上知道。" : "How close was it? Nearly there.";
+  if (v.mode === "pk") return zh ? "谁演得更像，马上知道。" : "Who sold it? Nearly there.";
+  return v.me?.culprit ? (zh ? "稳住，别让人看出来。" : "Hold your nerve.") : zh ? "他们会怀疑谁呢？" : "Whom will they suspect?";
 }

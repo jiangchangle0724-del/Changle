@@ -47,8 +47,10 @@ export type Draft = {
   among: string[];
   /** shared by shares: how many each holds (0, or missing, takes no part) */
   shares: Record<string, number>;
-  /** shared by amounts: what was typed for each */
+  /** shared by amounts: what was typed for each, and what `rest` came to for those nobody typed */
   amounts: Record<string, string>;
+  /** shared by amounts: whose amount nobody has typed. They share what the typed ones leave, evenly (withRest) */
+  rest?: string[];
   note: string;
   /**
    * what the receipt says went to the tip, and to tax, in `currency` as read or typed ("18.00");
@@ -405,7 +407,57 @@ export function shareBy(d: Draft, how: How, l: Ledger, decimals: Decimals, rot =
   const amount = amountOf(d, l) ?? 0;
   const byShares = d.how === "shares" && now.length > 0;
   const parts = allot(amount, everyone.map((id) => (who.includes(id) ? (byShares ? d.shares[id] : 1) : 0)), rot);
-  return { ...d, how, amounts: Object.fromEntries(everyone.flatMap((id, i) => (parts[i] ? [[id, fromMinor(parts[i], decimals)]] : []))) };
+  return { ...d, how, amounts: Object.fromEntries(everyone.flatMap((id, i) => (parts[i] ? [[id, fromMinor(parts[i], decimals)]] : []))), rest: everyone.filter((id) => who.includes(id)) };
+}
+
+/**
+ * 按金额, with the figures nobody typed worked out: they share what the typed ones leave, evenly, so
+ * one figure changed (or the total) still comes to the whole. When everyone's is typed, or what is
+ * typed comes to more than there is, it is as typed, and what is wrong is said (draftProblem).
+ */
+export function withRest(d: Draft, l: Ledger, rot = 0): Draft {
+  if (d.how !== "exact" || !d.rest?.length) return d;
+  const amount = amountOf(d, l);
+  if (!amount) return d;
+  const decimals = decimalsOf(l.currency);
+  const everyone = l.members.map((m) => m.id);
+  const rest = everyone.filter((id) => d.rest?.includes(id));
+  const typed = everyone.reduce((sum, id) => (rest.includes(id) ? sum : sum + (toMinor(d.amounts[id] ?? "", decimals) ?? 0)), 0);
+  const parts = allot(Math.max(0, amount - typed), everyone.map((id) => (rest.includes(id) ? 1 : 0)), rot);
+  const amounts = { ...d.amounts };
+  everyone.forEach((id, i) => {
+    if (rest.includes(id)) amounts[id] = parts[i] ? fromMinor(parts[i], decimals) : "";
+  });
+  return { ...d, amounts, rest };
+}
+
+/** 按金额: one person's figure typed; emptied, they share the rest again. */
+export const typeFor = (d: Draft, id: string, text: string): Draft => ({ ...d, amounts: { ...d.amounts, [id]: text }, rest: text ? (d.rest ?? []).filter((x) => x !== id) : [...(d.rest ?? []).filter((x) => x !== id), id] });
+
+/**
+ * 按金额, everyone's figure typed and some of the total left over (each said what they ate, and there
+ * is tax and tip on the bill): the draft with it spread over them in proportion to their figures.
+ * The odd cents go one each down the roster. Null when there is nothing left, or nothing typed.
+ */
+export function spreadRest(d: Draft, l: Ledger): Draft | null {
+  const amount = amountOf(d, l);
+  if (d.how !== "exact" || !amount || d.rest?.length) return null;
+  const decimals = decimalsOf(l.currency);
+  const ids = l.members.map((m) => m.id);
+  const typed = ids.map((id) => toMinor(d.amounts[id] ?? "", decimals) ?? 0);
+  const sum = typed.reduce((a, n) => a + n, 0);
+  const left = amount - sum;
+  if (!sum || left <= 0) return null;
+  // (two sums multiplied can be past what a number holds exactly)
+  const more = typed.map((n) => Number((BigInt(left) * BigInt(n)) / BigInt(sum)));
+  let odd = left - more.reduce((a, n) => a + n, 0);
+  typed.forEach((n, i) => {
+    if (n && odd > 0) {
+      more[i] += 1;
+      odd -= 1;
+    }
+  });
+  return { ...d, amounts: Object.fromEntries(ids.flatMap((id, i) => (typed[i] ? [[id, fromMinor(typed[i] + more[i], decimals)]] : []))) };
 }
 
 /**

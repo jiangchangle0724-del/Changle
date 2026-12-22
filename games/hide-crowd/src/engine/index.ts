@@ -38,7 +38,8 @@ export const SIMULATION_STEP_MS = 50;
  * ahead counts the same way (client predict.ts).
  */
 export const INPUT_STALE_MS = SIMULATION_STEP_MS * 5;
-export const CHARACTER_COLLISION_DIAMETER = 2.4;
+/** how close two bodies stand (their heads are the widest part of them: 2026-12-21, it was 2.4) */
+export const CHARACTER_COLLISION_DIAMETER = 3;
 export const PLAYER_ACCELERATION = 46;
 export const NPC_ACCELERATION = 32;
 export const PLAYER_BRAKING = 60;
@@ -52,6 +53,12 @@ export const PUNCH_COOLDOWN_MS = 820;
 export const CROWD_PUNCH_EVERY_MS = 12_000;
 export const CROWD_PUNCH_GAP_MS = 2_500;
 export const CROWD_PUNCH_REST_MS = 20_000;
+/**
+ * A round opens with this long to get ready (Steve, 2026-12-21: the big upgrade): the camera comes down,
+ * everyone finds which body is theirs (they can walk already), the count goes three, two, one. Nothing
+ * else counts until then: no punches, no side quest, no clock.
+ */
+export const READY_MS = 4_200;
 export const STUN_MS = 1_150;
 export const NPC_FOUL_STUN_MS = 620;
 export const BLEND_MS = 1_450;
@@ -630,7 +637,7 @@ export function createMatch(
   now = 0,
   seed = 1,
   arena: ArenaId = "plaza",
-  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[] } = {}
+  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[]; readyMs?: number } = {}
 ): MatchState {
   if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new RangeError("A match needs 2 to 8 players");
   const random = seeded(seed);
@@ -687,8 +694,9 @@ export function createMatch(
   return {
     phase: "playing",
     arena,
-    startedAt: now,
-    endsAt: now + MATCH_MS,
+    // (with time to get ready: the round starts, and its clock runs, once that's over)
+    startedAt: now + (options.readyMs ?? 0),
+    endsAt: now + (options.readyMs ?? 0) + MATCH_MS,
     scoreToWin: options.scoreToWin === undefined ? SCORE_TO_WIN : options.scoreToWin,
     ...(options.cut !== undefined ? { cut: options.cut } : {}),
     ...(options.overtimeMs !== undefined ? { overtimeMs: options.overtimeMs } : {}),
@@ -714,8 +722,11 @@ function addEvent(state: MatchState, t: MatchEvent["t"], actor: string | null, t
   if (state.events.length > 18) state.events.splice(0, state.events.length - 18);
 }
 
+/** Still getting ready: everyone walks about, nothing else counts yet. */
+export const gettingReady = (state: Pick<MatchState, "startedAt">, now: number) => now < state.startedAt;
+
 export function startPunch(state: MatchState, ownerId: string, now: number): MatchState {
-  if (state.phase !== "playing") return state;
+  if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || now < actor.cooldownUntil || now < actor.stunnedUntil || actor.attackResolveAt !== null || actor.hideAt !== null) return state;
   const next = { ...state, characters: state.characters.map((character) => character.id === actor.id ? { ...character } : character) };
@@ -732,7 +743,7 @@ export function startPunch(state: MatchState, ownerId: string, now: number): Mat
  * nothing, so every eye in the room goes there. Twice a round; only the player hears of it.
  */
 export function startDistract(state: MatchState, ownerId: string, now: number): MatchState {
-  if (state.phase !== "playing") return state;
+  if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || (actor.distracts ?? 0) <= 0 || now < actor.stunnedUntil || actor.hideAt !== null) return state;
   const free = (body: Character) => body.decoyAt === null || body.decoyAt === undefined || now > body.decoyAt + DECOY_MS;
@@ -769,7 +780,7 @@ export function pullSwitch(state: MatchState, ownerId: string, now: number): Mat
 }
 
 export function startBlend(state: MatchState, ownerId: string, now: number): MatchState {
-  if (state.phase !== "playing") return state;
+  if (state.phase !== "playing" || gettingReady(state, now)) return state;
   const actor = characterForOwner(state, ownerId);
   if (!actor || now < actor.blendCooldownUntil || now < actor.stunnedUntil) return state;
   const next = { ...state, characters: state.characters.map((character) => character.id === actor.id ? { ...character } : character) };
@@ -803,8 +814,34 @@ function clampGoal(x: number, y: number): Vector {
   };
 }
 
-/** The next thing a passer-by does, rolled with its own dice. */
 type Neighbour = Pick<Character, "id" | "x" | "y" | "velocity" | "stunnedUntil" | "plan" | "gone">;
+
+/** the floor's two front corners, where a phone's thumbs are (this deep, and this far in from each side): nobody sets off for them */
+export const THUMBS = { deep: 20, wide: 26 } as const;
+const underThumbs = (x: number, y: number) => y > ARENA.height - THUMBS.deep && (x < THUMBS.wide || x > ARENA.width - THUMBS.wide);
+
+/**
+ * Somewhere to walk to: the whole floor, back row to front, a little way off, and not where three are
+ * standing already. (Until 2026-12-21 it was a step in any direction, stopped at the walls: three in four
+ * of the crowd ended up in the back third, and the front half, most of a big screen's picture, stood empty.)
+ */
+function somewhere(body: Pick<Character, "id" | "x" | "y">, others: readonly Neighbour[], random: () => number, near: number, far: number): Vector {
+  let best: Vector = clampGoal(body.x, body.y);
+  let least = Infinity;
+  for (let go = 0; go < 5; go++) {
+    const goal = clampGoal(random() * ARENA.width, random() ** 0.72 * ARENA.height);
+    const way = Math.hypot(goal.x - body.x, goal.y - body.y);
+    const company = others.filter((other) => other.id !== body.id && !other.gone && Math.hypot((other.plan?.x ?? other.x) - goal.x, (other.plan?.y ?? other.y) - goal.y) < 9).length;
+    const cost = Math.max(0, near - way) + Math.max(0, way - far) + Math.max(0, company - 1) * 12 + (underThumbs(goal.x, goal.y) ? 60 : 0);
+    if (cost < least) {
+      least = cost;
+      best = goal;
+    }
+  }
+  return best;
+}
+
+/** The next thing a passer-by does, rolled with its own dice. */
 
 export function nextPlan(body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "plan">, others: readonly Neighbour[], seed: number, now: number, arena: ArenaId = "plaza"): Plan {
   const previous = body.plan ?? restingPlan(body.x, body.y);
@@ -817,7 +854,8 @@ export function nextPlan(body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "
       if (Math.hypot(other.x - body.x, other.y - body.y) > radius) return false;
       return !moving || Math.hypot(other.velocity?.x ?? 0, other.velocity?.y ?? 0) > 1.5;
     });
-  if (previous.mode !== "wait" && roll < 0.48) {
+  // (from a spot it has looked over it mostly walks on, or the spots fill up)
+  if (previous.mode !== "wait" && roll < (previous.mode === "browse" ? 0.16 : 0.48)) {
     // stop: half the time to look at whoever is closest (a chat, or just a look), else to look around
     const close = near(7, false).sort((a, b) => Math.hypot(a.x - body.x, a.y - body.y) - Math.hypot(b.x - body.x, b.y - body.y));
     const other = random() < 0.5 ? close[0]?.id ?? null : null;
@@ -834,15 +872,15 @@ export function nextPlan(body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "
     }
   }
   const [low, high] = PACES[((body.npcStyle % 3) + 3) % 3];
-  if (previous.mode !== "browse" && roll < 0.66) {
+  if (previous.mode !== "browse" && roll < 0.7) {
     // up to one of the side quest's spots, to look it over (a stall, a view, a train door, a lantern;
-    // about a third of the crowd is at one, so a player there has company)
+    // about a third of the crowd is at one or on its way, so a player there has company)
     const middle = STALLS[Math.floor(random() * STALLS.length)];
     const x = middle + (random() * 2 - 1) * (STALL_REACH.halfWidth - 1);
     const y = ARENA.marginY + 1.5 + random() * (STALL_REACH.depth - 2.5);
     return { mode: "browse", x, y, pace: low + random() * (high - low), since: now, until: now + 14_000, other: null, count, dwell: 1_200 + random() * 2_600 };
   }
-  if (arena === "metro" && previous.mode !== "browse" && roll < 0.7) {
+  if (arena === "metro" && previous.mode !== "browse" && roll < 0.74) {
     // the transit hall: over to a route sign at the floor's side, to read it (so whoever stands by one
     // of its light switches has company)
     const sign = LIGHT_SWITCHES[Math.floor(random() * LIGHT_SWITCHES.length)];
@@ -851,9 +889,7 @@ export function nextPlan(body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "
     return { mode: "browse", x, y, pace: low + random() * (high - low), since: now, until: now + 14_000, other: null, count, dwell: 1_500 + random() * 3_000 };
   }
   const run = random() < 0.1;
-  const angle = random() * Math.PI * 2;
-  const distance = run ? 9 + random() * 10 : 10 + random() * 28;
-  const goal = clampGoal(body.x + Math.cos(angle) * distance, body.y + Math.sin(angle) * distance);
+  const goal = run ? somewhere(body, others, random, 9, 19) : somewhere(body, others, random, 10, 38);
   return { mode: "walk", x: goal.x, y: goal.y, pace: run ? RUN_PACE : low + random() * (high - low), since: now, until: now + 9_000, other: null, count };
 }
 
@@ -1262,13 +1298,21 @@ function punchTarget(state: MatchState, attacker: Character, now: number, drill 
     const dx = body.x - attacker.x;
     const dy = body.y - attacker.y;
     if (Math.abs(dx) > range || Math.abs(dy) > range) continue;
-    const distance = Math.hypot(dx, dy);
-    if (distance > range || (nearest && distance === range)) continue;
-    if (angleDifference(Math.atan2(dy, dx), attacker.facing) > PUNCH_ARC / 2) continue;
+    const distance = reachTo(attacker, body);
+    if (distance === null || distance > range || (nearest && distance === range)) continue;
     nearest = body;
     range = distance;
   }
   return nearest;
+}
+
+/** How far away a body is, if a punch thrown from here, facing this way, would reach it; null if it wouldn't. */
+export function reachTo(attacker: { x: number; y: number; facing: number }, body: { x: number; y: number }): number | null {
+  const dx = body.x - attacker.x;
+  const dy = body.y - attacker.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance > PUNCH_RANGE || angleDifference(Math.atan2(dy, dx), attacker.facing) > PUNCH_ARC / 2) return null;
+  return distance;
 }
 
 function startCrowdPunch(state: MatchState, now: number) {
@@ -1554,6 +1598,8 @@ function turnToward(current: number, target: number, maxStep: number): number {
 }
 
 function metroDrift(startedAt: number, now: number): number {
+  // (still while everyone gets ready)
+  if (now < startedAt) return 0;
   const phase = (now - startedAt) % 12_000;
   if (phase < 2_600) return 4.5;
   if (phase >= 6_000 && phase < 8_600) return -4.5;
@@ -1666,7 +1712,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     if (character.x !== nextX) character.velocity.x = 0;
     if (character.y !== nextY) character.velocity.y = 0;
     // (a player standing at a stall tastes it however the crowd jostles them: it's the stick that counts)
-    if (character.kind === "player" && next.phase === "playing") taste(next, character, Math.hypot(vector.x, vector.y) > 0.2, now);
+    if (character.kind === "player" && next.phase === "playing" && !gettingReady(next, now)) taste(next, character, Math.hypot(vector.x, vector.y) > 0.2, now);
     if (character.attackResolveAt !== null && now < character.attackResolveAt) character.pose = "windup";
     else if (character.attackResolveAt !== null && !character.attackResolved && now >= character.attackResolveAt) {
       character.attackResolved = true;

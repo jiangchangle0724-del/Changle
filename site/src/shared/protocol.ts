@@ -111,6 +111,8 @@ export type Fx =
   | "level"
   | "fire"
   | "cold"
+  | "toss"
+  | "boil"
   | "drop"
   | "ask"
   | "req"
@@ -843,6 +845,11 @@ export type DramaView = {
   twistAt: number;
   /** the twist, once it has landed */
   twist: T | null;
+  /**
+   * 跟读, while the act plays (`shared/dramaCue.ts`): it is on cue `i` of `n` (at `n`, the last has
+   * been read and the stage is free), since `at` on the table's clock; what a cue is depends on `kind`.
+   */
+  cue?: { kind: "line" | "read" | "turn" | "beat"; n: number; i: number; at: number; twist: number | null } | null;
   voted: string[];
   myVote: { guess: string | null; stars: Record<string, number> } | null;
   result: {
@@ -1010,6 +1017,9 @@ export type DjView = {
   dancer?: boolean;
   /** 歌单空了自动续歌 (the host's switch; none from a rooms server before Dec 2: on) */
   autoNext?: boolean;
+  /** 全场沸腾: when the table last filled the meter, and how many times tonight (shared/dj/boil.ts;
+   *  none from a rooms server before Dec 21) */
+  boil?: { at: number; n: number };
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */

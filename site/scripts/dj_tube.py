@@ -61,6 +61,7 @@ window.YT = { Player: function (el, o) {
   this.loadVideoById = (id) => { this.cueVideoById(id); setTimeout(() => play(false), 100); };
   this.getPlayerState = () => S.state;
   this.getCurrentTime = () => (inAd() ? 0 : S.t);
+  this.getDuration = () => (inAd() || S.state < 0 ? 0 : C.length || 269);
   this.destroy = () => { halt(); f.remove(); window.__yt = null; };
   S.end = () => { halt(); set(0); };
   S.userTap = () => play(true);

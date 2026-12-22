@@ -3091,6 +3091,16 @@ describe("T50 · Chinese noun endings in home search", () => {
     expect(said(saved)).toBe("ok");
     expect(await find("肉粽子")).toEqual(names);
   });
+
+  it("puts the goods named for what's typed before the rest of a shop named for it", async () => {
+    const at = await start({ items: ["葱油饼", "卤牛腱", "韭菜水饺", "Honey garlic ribs", "Ribs, garlic"].map(name => ({ name, price: 680, unit: "box" })) });
+    expect(said(await post(`/my/shops/${at.slug}`, { name: "星湾饺子 garlic", pay: "现金" }, { session: SESSION.leader }))).toBe("ok");
+    const find = async (q: string) => (await get<SearchPage>(`/search?q=${encodeURIComponent(q)}`)).data.goods.filter(g => g.offerId === at.id).map(g => g.name);
+    expect(await find("饺子")).toEqual(["韭菜水饺", "葱油饼", "卤牛腱", "Honey garlic ribs", "Ribs, garlic"]);
+    // (two words: a name with both before one with neither)
+    expect(await find("garlic ribs")).toEqual(["Honey garlic ribs", "Ribs, garlic"]);
+    expect((await find("garlic")).slice(0, 2)).toEqual(["Honey garlic ribs", "Ribs, garlic"]);
+  });
 });
 
 describe("a shop's own goods (to order any day)", () => {
@@ -6133,6 +6143,9 @@ describe("税和小费 (T73)", () => {
     expect(mine.lines[0].taxed).toBe(1);
     const pay = (await get<PaymentsPage>(`/my/shops/${at.slug}/payments`, { session: SESSION.leader })).data.orders.find((one) => one.code === code);
     expect(pay?.due).toBe(4290);
+    // its card among its buyer's orders says the same
+    const held = (await post<MinePage>("/orders/mine", { orders: [{ code, tail: placed.data.order.tail }] })).data.orders;
+    expect(held.find((one) => one.code === code)?.due).toBe(4290);
     // marked paid at what's due, taxes and tip in it
     const paid = await post<Moved>(`/my/orders/${code}`, { do: "paid", on: true, code, expectedRev: mine.rev, expectedDue: 4290 }, { session: SESSION.leader });
     expect(said(paid)).toBe("ok");
@@ -6204,6 +6217,9 @@ describe("勋章 (T75)", () => {
     expect((await get<HomePage>("/home")).data.shops.find((one) => one.slug === at.slug)?.health).toBe(2);
     const own = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === at.slug);
     expect(own?.badges?.find((badge) => badge.id === "health")).toEqual({ id: "health", level: 2, top: 2, next: null });
+    // every page that shows its permits says they were checked: its group buy's too
+    expect((await get<OfferPage>(`/offers/${at.id}`)).data.shop.permitChecked).toBe(true);
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permitChecked).toBe(true);
     expect((await get<Checks>("/owner/permits", owner)).data.shops.find((one) => one.slug === at.slug)?.checked).toBe(true);
     // the same details saved again: still the statement checked
     expect(said(await post(`/my/shops/${at.slug}`, { name: "大米团", kind: "farm", permits: ["health", "foodsafe"], permit: "VCH 12345" }, { session: SESSION.leader }))).toBe("ok");

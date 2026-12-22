@@ -27,6 +27,16 @@ export function settleTime(ledger: Ledger, now: number, clear = settlement(ledge
   return { wait: Math.max(0, last + 48 * 60 * 60_000 - now), expenses };
 }
 
+/** What someone recorded while they were alone in the ledger, once others have come in: every expense
+ * so far is theirs alone, paid and borne. Someone who starts a ledger, writes the dinner down and then
+ * sends the link means it for everyone, and it would be on them. Nothing once one is shared. */
+export function soloExpenses(ledger: Ledger, me: string | undefined): Expense[] {
+  if (!me || ledger.locked !== undefined || ledger.members.length < 2) return [];
+  const all = expensesOf(ledger);
+  const alone = (e: Expense) => e.payer === me && !e.payers && !e.items && !e.refund && e.split.how === "equal" && e.split.among.length === 1 && e.split.among[0] === me;
+  return all.length && all.every(alone) ? all : [];
+}
+
 // The title in ExpenseList. Keep the spelling of the latest use, but count different cases together.
 const title = (e: Pick<Expense, "note" | "merchant">) => (e.note.trim() || e.merchant?.trim() || "").replace(/\s+/g, " ");
 type Suggestion = { name: string; category: Category };
@@ -57,6 +67,14 @@ export function suggestNames(ledger: Ledger, now: number, lang: Lang): Suggestio
   return [{ name, category: "food" }, ...names.filter((n) => n.name.toLowerCase() !== name.toLowerCase())];
 }
 
+/** What each one bears of the draft as it stands, by id, with the same roster and odd-cent turn as the expense it will be. Nothing before there is an amount. */
+export function partsNow(draft: Draft, ledger: Ledger, rot: number, amount: number | null): Record<string, number> {
+  if (!amount) return {};
+  const roster = ledger.members.map((m) => m.id);
+  const split = splitOf(draft, decimalsOf(ledger.currency));
+  return draft.how === "items" && draft.items ? itemPortions(amount, draft.items, split, rot, roster) : portions(amount, split, rot, roster);
+}
+
 type Preview = { word: "eachOf" | "yourPart"; amount: number };
 
 /** Convert first, then use the same roster and odd-cent turn as the saved expense. For an even
@@ -64,8 +82,7 @@ type Preview = { word: "eachOf" | "yourPart"; amount: number };
 export function preview(draft: Draft, ledger: Ledger, me: string | undefined, rot: number, amount = draftProblem(draft, ledger) ? null : amountOf(draft, ledger)): Preview | null {
   if (!amount) return null;
   const roster = ledger.members.map((m) => m.id);
-  const split = splitOf(draft, decimalsOf(ledger.currency));
-  const parts = draft.how === "items" && draft.items ? itemPortions(amount, draft.items, split, rot, roster) : portions(amount, split, rot, roster);
+  const parts = partsNow(draft, ledger, rot, amount);
   const mine = me ? parts[me] : undefined;
   if (draft.how !== "equal") return mine === undefined ? null : { word: "yourPart", amount: mine };
   const first = roster.find((id) => parts[id] !== undefined);

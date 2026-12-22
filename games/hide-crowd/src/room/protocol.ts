@@ -15,6 +15,8 @@ export type ClientMsg =
   /** the transit hall: pull the light switch you stand by (twice a round) */
   | { t: "lights" }
   | { t: "vote"; arena: ArenaId }
+  /** between rounds: another flavour for your 团子 (the next one nobody has) */
+  | { t: "seat" }
   /** the host: start a round (from the lobby, or again after one) */
   | { t: "start" }
   /** the host: back to the lobby after a round (to pick another arena) */
@@ -37,6 +39,8 @@ export type ServerMsg =
 
 export interface PlayerView {
   name: string;
+  /** their colour: which 团子 they are (0 to 7, src/client/dango.ts), the same for as long as they're in the room */
+  seat: number;
   online: boolean;
   host: boolean;
   /** playing the round that's on (false: joined during it, plays the next) */
@@ -82,11 +86,15 @@ export interface AvatarView {
   n?: string;
   /** once the round is over: this body won it */
   w?: 1;
+  /** once the round is over, with the name (n): that player's colour */
+  s?: number;
   /**
    * on a tagged player's phone only, for a moment (engine TAGGER_SHOWN_MS): the player in this body,
    * who just tagged them
    */
   by?: string;
+  /** with `by`: the tagger's colour */
+  bs?: number;
   /** a passer-by that has walked off at the end of the round (engine THIN_MS): drawn no more */
   o?: 1;
   /** once the round is over: the name (n) is a trickster's (捣蛋鬼) */
@@ -108,6 +116,10 @@ export interface EventView {
    * punch a trickster drew, likewise: who threw it, or which trickster it was)
    */
   name?: string;
+  /** with `name`, `who`, `whom`: their colours */
+  nameSeat?: number;
+  whoSeat?: number;
+  whomSeat?: number;
   /** a tag: what the announcer calls out (engine TagCall; every tag has one), on every screen */
   call?: TagCall;
   /** a tag that ended a run of two or more (a shutdown): how long it was */
@@ -124,6 +136,7 @@ export interface EventView {
 /** A rival and a count: who spotted you, or whom you spotted, how many times this round. */
 export interface TallyView {
   name: string;
+  seat: number;
   n: number;
 }
 
@@ -178,6 +191,8 @@ export interface GameView {
   drift: { x: number; y: number };
   endsAt: number;
   remainingMs: number;
+  /** getting ready: how long until the round starts (engine READY_MS), 0 once it has */
+  readyMs: number;
   /** the points that end the round early (null: it runs its whole time, a knockout's stage) */
   scoreToWin: number | null;
   /** a knockout's stage in overtime (a dead tie at its cut when time ran out): since how long */
@@ -209,6 +224,7 @@ export interface GameView {
 /** A nickname for the round (火眼金睛 Eagle Eye...), by name; `you` on that player's own phone. */
 export interface AwardView {
   name: string;
+  seat: number;
   award: AwardKey;
   you: boolean;
 }
@@ -217,6 +233,8 @@ export interface AwardView {
 export interface PenaltyView {
   kind: "sip" | "everyone";
   who: string[];
+  /** their colours, in the same order */
+  seats: number[];
   /** how many times they were spotted */
   times: number;
 }
@@ -224,18 +242,19 @@ export interface PenaltyView {
 export interface ResultView {
   round: number;
   winner: string | null;
+  winnerSeat: number | null;
   youWon: boolean;
   /** null when the host turned penalties off */
   penalty: PenaltyView | null;
   /** it went to overtime (a knockout's stage, tied at its cut) */
   overtime?: boolean;
   /** a knockout's stage: its tricksters (捣蛋鬼), by name, and the punches each drew, most first */
-  tricksters?: { name: string; n: number; you: boolean }[];
+  tricksters?: { name: string; seat: number; n: number; you: boolean }[];
   awards: AwardView[];
   /** a player's own round: who spotted them and whom they spotted, most first (a big screen: null) */
   mine?: { by: TallyView[]; got: TallyView[] } | null;
   /** in a match: the place this was, the next one (null after the last), and, after the last, who won it and its titles */
-  match?: { index: number; of: number; next: ArenaId | null; done: boolean; winner: string | null; youWon: boolean; awards: AwardView[] } | null;
+  match?: { index: number; of: number; next: ArenaId | null; done: boolean; winner: string | null; winnerSeat: number | null; youWon: boolean; awards: AwardView[] } | null;
   /**
    * in a knockout: the stage just played (and whether it was the final), how many went through, this
    * phone's lot (through, out, or champion; null on the big screen or for someone watching), the next
@@ -252,6 +271,7 @@ export interface ResultView {
     nextTricksters?: number;
     done: boolean;
     champion: string | null;
+    championSeat: number | null;
     awards: AwardView[];
   } | null;
 }
@@ -265,6 +285,8 @@ export interface RoomView {
   round: number;
   you: { role: Role; host: boolean; vote: ArenaId | null };
   arenaVotes: Record<ArenaId, number>;
+  /** who wants to go where, by their colours */
+  arenaVoters: Record<ArenaId, number[]>;
   players: PlayerView[];
   screens: number;
   /**

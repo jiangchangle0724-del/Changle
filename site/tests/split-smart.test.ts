@@ -1,9 +1,9 @@
 /** 记一笔's suggestions, live portions and quiet warnings. Run with npx tsx tests/split-smart.test.ts. */
 import assert from "node:assert/strict";
-import { fromMinor, portions, type Entry, type Expense, type Ledger } from "../src/split/core";
-import { blankDraft, draftOf } from "../src/split/draft";
+import { fromMinor, portions, toMinor, type Entry, type Expense, type Ledger } from "../src/split/core";
+import { blankDraft, draftOf, draftProblem, shareBy, spreadRest, typeFor, withRest, type Draft } from "../src/split/draft";
 import { money } from "../src/split/format";
-import { localCurrency, looksOff, preview, settleTime, suggestNames } from "../src/split/smart";
+import { localCurrency, looksOff, preview, settleTime, soloExpenses, suggestNames } from "../src/split/smart";
 import { CURRENCY_PLACES, say } from "../src/split/words";
 import { CURRENCIES, isCode } from "../src/tools/money";
 import { randomLedger } from "./split/ledgers";
@@ -162,3 +162,68 @@ const twice = ledger(tea, bill("old", { merchant: "Green tea", at: now - 120_000
 assert.deepEqual(looksOff(typed(100, "green TEA"), twice, now), { what: "sameAgo", minutes: 0, at: tea.at });
 assert.deepEqual(looksOff(typed(100, "green TEA"), twice, now, tea.id), { what: "sameAgo", minutes: 2, at: now - 120_000 });
 console.log("ok   duplicates: just now, 9:59 and 10:00, amount, payer, name and never the edit itself");
+
+// Recorded alone, then the others came in: offered to be shared, until one expense is anybody else's.
+const mine = (id: string, changes: Partial<Expense> = {}) => bill(id, { split: { how: "equal", among: ["a"] }, ...changes });
+const solo = (l: Ledger, me: string | undefined = "a") => soloExpenses(l, me).map((e) => e.id);
+assert.deepEqual(solo(ledger(mine("x"), mine("y"))), ["x", "y"]);
+assert.deepEqual(solo({ ...ledger(mine("x")), members: [{ id: "a", name: "a" }] }), [], "still alone");
+assert.deepEqual(solo(ledger()), [], "nothing recorded");
+assert.deepEqual(solo(ledger(mine("x"), bill("y"))), [], "one already shared: they know how");
+assert.deepEqual(solo(ledger(mine("x")), "b"), [], "not for the others to do");
+assert.deepEqual(soloExpenses(ledger(mine("x")), undefined), [], "nobody in particular");
+assert.deepEqual(solo({ ...ledger(mine("x")), locked: 1 }), []);
+assert.deepEqual(solo(ledger(mine("x"), mine("y", { gone: 1 }))), ["x"], "one taken out doesn't count");
+assert.deepEqual(solo(ledger(mine("x", { payers: { a: 60, b: 40 } }))), []);
+console.log("ok   what was recorded alone is offered to everyone, once others are in");
+
+// By amounts: whoever nobody typed a figure for shares what the typed ones leave, and it always comes to the whole.
+{
+  const four: Ledger = { id: "l", name: "x", currency: "CAD", members: ["a", "b", "c", "d"].map((id) => ({ id, name: id })), entries: [] };
+  const whole = { ...blankDraft(four, "a", 0), text: "128.5" };
+  const exact = shareBy(whole, "exact", four, 2);
+  const cents = (d: Draft) => four.members.map((m) => toMinor(d.amounts[m.id] ?? "", 2) ?? 0);
+  const sum = (d: Draft) => cents(d).reduce((a, n) => a + n, 0);
+  assert.deepEqual(exact.rest, ["a", "b", "c", "d"]);
+  assert.equal(sum(exact), 12850);
+  const one = withRest(typeFor(exact, "a", "20"), four);
+  assert.deepEqual(cents(one), [2000, 3617, 3617, 3616], "the others take up what is left");
+  assert.equal(draftProblem(one, four), null);
+  const two = withRest(typeFor(one, "b", "8.50"), four);
+  assert.deepEqual(cents(two), [2000, 850, 5000, 5000]);
+  // the total changed afterwards: only the ones nobody typed move
+  assert.deepEqual(cents(withRest({ ...two, text: "100" }, four)), [2000, 850, 3575, 3575]);
+  // emptied, a figure goes back to sharing the rest
+  assert.deepEqual(cents(withRest(typeFor(two, "a", ""), four)), [4000, 850, 4000, 4000]);
+  // typed past the whole: the rest is nothing, and it is said
+  const past = withRest(typeFor(two, "a", "130"), four);
+  assert.deepEqual(cents(past), [13000, 850, 0, 0]);
+  assert.equal(draftProblem(past, four)?.what, "sum");
+  // someone typed out of it with a 0 stays out
+  assert.deepEqual(cents(withRest(typeFor(exact, "d", "0"), four)), [4284, 4283, 4283, 0]);
+  // an expense opened to change, everyone's figure recorded: nothing moves until it is emptied
+  const old = draftOf(bill("x", { amount: 12850, split: { how: "exact", amounts: { a: 2000, b: 10850 } } }), four);
+  assert.equal(old.rest, undefined);
+  assert.equal(draftProblem(withRest(typeFor(old, "a", "30"), four), four)?.what, "sum");
+
+  // each typed what they ate, and the bill has tax and tip on it: spread in proportion, to the cent
+  const ate = ["a", "b", "c", "d"].reduce((d, id, i) => typeFor(d, id, ["20", "30", "25", "25"][i]), exact);
+  assert.equal(draftProblem(ate, four)?.what, "sum");
+  const spread = spreadRest(ate, four)!;
+  assert.deepEqual(cents(spread), [2571, 3855, 3212, 3212]);
+  assert.equal(sum(spread), 12850);
+  assert.equal(draftProblem(spread, four), null);
+  assert.equal(spreadRest(spread, four), null, "nothing left to spread");
+  assert.equal(spreadRest(one, four), null, "somebody left blank takes the rest instead");
+  let r = 7;
+  const next = (n: number) => (r = (r * 48271) % 2147483647) % n;
+  for (let i = 0; i < 2000; i++) {
+    const total = 1 + next(9_999_999);
+    const d: Draft = { ...exact, text: fromMinor(total, 2), rest: [], amounts: Object.fromEntries(four.members.map((m) => [m.id, next(3) ? fromMinor(next(total) >> 2, 2) : ""])) };
+    const to = spreadRest(d, four);
+    if (!to) continue;
+    assert.equal(sum(to), total);
+    cents(to).forEach((n, k) => assert.ok(n >= cents(d)[k] && (cents(d)[k] > 0 || n === 0), "nobody's goes down, and nobody who ate nothing pays"));
+  }
+}
+console.log("ok   by amounts: the ones left blank share the rest, and tax and tip spread in proportion, to the cent");

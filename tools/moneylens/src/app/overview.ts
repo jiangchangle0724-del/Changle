@@ -8,6 +8,8 @@ import { findRecurring, type Charge, type Recurring } from "../core/recurring";
 import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
+import { standingOf, type Standing } from "./month";
+import { reachOf } from "./reach";
 
 export type Share = { category: string | null; amount: number };
 export type Flow = { month: string; income: number; spending: number; net: number };
@@ -23,6 +25,11 @@ export type CurrencyView = {
   recurringYearly: number;
   /** C55: the month's top merchants by money out less money back, at most 5; none whose lines net to zero or less. */
   merchants: MerchantMonth[];
+  /** What had gone out by the end of each day of the month (so far, when it is this one), and of the month before. */
+  current: number[];
+  previous: number[];
+  /** How the month stands against the one before it, as the home says it. */
+  standing: Standing | null;
 };
 export type Overview = { months: string[]; month: string | null; asOf: Day | null; currencies: CurrencyView[] };
 
@@ -36,6 +43,7 @@ export function overviewOf(store: Store, o: { month?: string; today: Day }): Ove
   if (month === null) return { months, month, asOf: null, currencies: [] };
   const first = `${month}-01`;
   const last = addDays(addMonths(first, 1), -1);
+  const reach = reachOf(store, o.today, lines);
   const asOf = o.today < last ? o.today : last;
   const from = addMonths(first, -14);
   const firstMonths = new Map<string, string>();
@@ -76,7 +84,9 @@ export function overviewOf(store: Store, o: { month?: string; today: Day }): Ove
       flow.push({ month: m, income: t.income, spending: t.spending, net: t.net });
     }
     const found = recurring.filter((r) => r.currency === currency);
-    return { currency, totals, spending: shares(totals, "expense"), income: shares(totals, "income"), flow, recurring: found, recurringYearly: total(found.map((r) => r.yearly)), merchants: merchants(currency) };
+    return { currency, totals, spending: shares(totals, "expense"), income: shares(totals, "income"), flow, recurring: found, recurringYearly: total(found.map((r) => r.yearly)), merchants: merchants(currency),
+      current: paceOf(entries, kindOf, currency, first, asOf), previous: paceOf(entries, kindOf, currency, addMonths(first, -1), addDays(first, -1)),
+      standing: standingOf({ entries, kindOf }, currency, month, o.today, reach) };
   });
   return { months, month, asOf, currencies };
 }

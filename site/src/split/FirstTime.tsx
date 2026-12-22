@@ -1,41 +1,40 @@
 import { ArrowRightLeft, ChevronRight, CircleCheck, NotebookPen, QrCode } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
-import { balances } from "./core";
-import { money } from "./format";
-import { balanceLabel } from "./glance";
+import { reduced } from "../lib/motion";
 import { askedOf, pickedOf, useInvites } from "./invites";
-import { FacePile } from "./parts";
-import { change, timings } from "./reveal";
-import { SAMPLE_ME, sampleLedger } from "./sample";
 import type { Held } from "./sync";
-import { say, W } from "./words";
+import { FIRST_WORLDS, say } from "./words";
+import { WorldPicture } from "./World";
 
-/** A preview, never a link to a held ledger. The figure comes from the very trip you can open. */
+/** How long each world stays on the first page's turntable. */
+const TURN_MS = 3200;
+
+/**
+ * The first page: the turntable, turning from one ledger's little world to the next (a snowy weekend,
+ * a hotpot, a shared house…), and what this is for in one line and three pictures. With less motion
+ * asked for, the first one stays.
+ */
 export function FirstTime({ lang }: { lang: Lang }) {
-  const trip = useMemo(() => sampleLedger(lang, Date.now()), [lang]);
-  const net = balances(trip)[SAMPLE_ME];
-  const { words, tone } = balanceLabel(net, lang);
-  const seal = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (!seal.current) return;
-    const { enter, emphasis, pop } = timings();
-    const stamp = change(seal.current, [{ opacity: 0, scale: 1.8 }, { opacity: 1, scale: 1 }], enter, pop, enter + emphasis, true);
-    return () => stamp?.cancel();
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (reduced()) return;
+    const timer = window.setInterval(() => !document.hidden && setAt((n) => n + 1), TURN_MS);
+    return () => window.clearInterval(timer);
   }, []);
-
+  const now = at % FIRST_WORLDS.length;
+  // (the one on show, the one leaving, and the next, which is fetched before its turn)
+  const near = [at - 1, at, at + 1].filter((n) => n >= 0);
   return (
     <section className="split-first">
       <span className="ui-visually-hidden">{say(lang, "noLedgers")}</span>
-      <div className="split-preview" aria-hidden="true">
-        <div className="split-ledger-card">
-          <div className="split-ledger-text">
-            <strong>{trip.name}</strong>
-            <span className={`split-ledger-standing ${tone}`}>{words} {money(net, trip.currency, lang)}</span>
+      <div className={`split-show is-world-${FIRST_WORLDS[now][0]}`} aria-hidden="true">
+        {near.map((n) => (
+          <div key={n} className={`split-show-one${n === at ? " is-on" : n < at ? " is-off" : ""}`}>
+            <WorldPicture world={FIRST_WORLDS[n % FIRST_WORLDS.length][0]} />
+            <strong>{FIRST_WORLDS[n % FIRST_WORLDS.length][1][lang]}</strong>
           </div>
-          <FacePile ledger={{ ...trip, members: trip.members.slice(0, 3) }} most={3} />
-          <span ref={seal} className="split-ledger-seal" lang="zh-CN">{W.name.zh}</span>
-        </div>
+        ))}
       </div>
       {/* (a headline breaks between its phrases, never inside one: 一起出去玩， / 钱的事交给两清) */}
       <h2>
@@ -95,8 +94,9 @@ export function useFirstSteps(id: string, held: Held | undefined, hasExpenses: b
   const people = progress?.people ?? count;
   const invited = !!progress?.invited || shared || sent || !held?.owner || count > people;
   const settled = !!progress?.settled || settling;
-  // A trip already underway when opened needs no introduction.
-  const show = active && !(hasExpenses && invited);
+  // Only until the first expense: from then on the ledger itself says what it is for (someone who keeps
+  // the accounts alone had the steps over the list for good, 2026-12-21).
+  const show = active && !hasExpenses;
   useEffect(() => {
     if (!show && !progress) return;
     const next = show ? { people, invited, settled } : null;

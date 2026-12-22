@@ -1,10 +1,11 @@
-// One of a shop's own goods as a tile (a shop's page, Shop.tsx; home, Home.tsx; the foot of another
-// good's page, GoodPage.tsx): its picture, its name and price, and its shop on home; the tile opens
-// the good's own page. A good with
-// options is one tile (tilesOf): its lowest price, "起" where they differ. On the shop's page it also
-// goes into the cart from the button below the price, which becomes a stepper
-// with − and + (goods sold by weight, and goods with options: the + opens their details, where the
-// weight or the option is chosen).
+// One of a shop's own goods (a shop's page, Shop.tsx; home, Home.tsx; the foot of another good's page,
+// GoodPage.tsx), in one of three shapes: a tile (its picture square, its words under it), a row (as on
+// a menu: its words on the left with a line of what it is, its picture on the right) or large (the
+// first shelf of a shop's page: a wide picture). A tap opens the good's own page. A good with options
+// is one of them (tilesOf): its lowest price, "起" where they differ.
+// On the shop's page it also goes into the cart, the same way in every shape: a round + on the
+// picture's corner, which opens into − how many + along the picture's foot (goods sold by weight, and
+// goods with options: the + opens their page, where the weight or the option is chosen).
 import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { SOLD_SHOWN } from "../../engine/hot";
@@ -12,10 +13,11 @@ import { MILLI } from "../../engine/money";
 import { multiKey } from "../../engine/multi";
 import { priceUnit, weighed } from "../../engine/types";
 import { photoUrl } from "../api";
-import { packPrice, soldWords, t, unitName } from "../i18n";
-import { IconPlus, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
+import { getLang, packPrice, soldWords, t, unitName } from "../i18n";
+import { IconPlus, lineIn, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
 import { mealText } from "../../engine/meal";
 import { multiText } from "./Deals";
+import { tick } from "./haptic";
 import { SaleTag } from "./Sale";
 
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). */
@@ -50,31 +52,59 @@ function marked(name: string, words: string[]) {
   );
 }
 
-export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, first = false }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; mark?: string[]; note?: string; noteBack?: boolean; onMore?: (from: Element | null) => void; onLess?: () => void; /** among the first a page shows (T61): asked for at once and first, not when the browser gets near */ first?: boolean }) {
+/** The best sellers a shop's page numbers. */
+const RANKED = 3;
+
+interface GoodProps {
+  good: ShopGood;
+  options?: ShopGood[] | null;
+  offerId: string;
+  as?: "tile" | "row" | "large";
+  shop?: string;
+  qty?: number;
+  mark?: string[];
+  note?: string;
+  noteBack?: boolean;
+  onMore?: (from: Element | null) => void;
+  onLess?: () => void;
+  /** among the first a page shows (T61): asked for at once and first, not when the browser gets near */
+  first?: boolean;
+}
+
+export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, first = false }: GoodProps) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
   const addUnit = onMore && !options && !weighed(good.unit) && good.unit !== "each" && good.least === MILLI ? t("addUnit", { unit: unitName(good.unit) }) : null;
   const canMore = Math.max(good.least, qty + good.step) <= good.most;
   const all = options ?? [good];
-  const available = all.filter(one => one.left);
+  const available = all.filter((one) => one.left);
   const left = available.length > 0;
   // Sold-out tiles keep their own price. A starting price and its unit come from one available option.
-  const lowest = left ? available.reduce((a, b) => b.price < a.price ? b : a) : good;
-  const varies = available.some(one => one.price !== lowest.price);
+  const lowest = left ? available.reduce((a, b) => (b.price < a.price ? b : a)) : good;
+  const varies = available.some((one) => one.price !== lowest.price);
   const [before, after] = varies
     ? (lowest.pack ? packPrice(lowest.unit, lowest.pack, true) :
         t("priceFrom", { m: "\u0000", unit: weighed(lowest.unit) ? priceUnit(lowest.unit) : unitName(lowest.unit) })).split("\u0000")
-    : ["", lowest.pack ? packPrice(lowest.unit, lowest.pack) : priceSuffix(lowest.unit)];
+    : // (a tile is narrow: how it's packed is said on its shop's page and its own)
+      ["", lowest.pack && as !== "tile" ? packPrice(lowest.unit, lowest.pack) : priceSuffix(lowest.unit)];
   const photo = all.find((one) => one.photo)?.photo ?? null;
+  const row = as === "row";
+  // (what's said of it: cheaper since it was kept; else its 多件优惠, where it can be had and its options share one)
+  const deal = note ?? (left && good.multi && all.every((one) => multiKey(one.multi) === multiKey(good.multi)) ? multiText(good.multi) : null);
+  const rank = all.reduce((best, one) => (one.hot && (!best || one.hot < best) ? one.hot : best), 0);
+  const about = as !== "tile" && good.detail ? lineIn(good.detail, getLang()) : "";
   return (
-    <li class="good-cell">
+    <li class={`good-cell${row ? " good-row" : as === "large" ? " good-large" : ""}${photo ? "" : " good-plain"}`}>
       <a class={left ? "good" : "good good-out"} href={details}>
-        <span class="good-pic">
-          {photo ? <img src={photoUrl(photo, true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
-          {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
-          {left && <SaleTag sale={lowest.sale} tile />}
-        </span>
+        {/* (a row without a picture is its words alone, as on a menu) */}
+        {(photo || !row) && (
+          <span class="good-pic">
+            {photo ? <img src={photoUrl(photo, as === "large" ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
+            {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
+            {left && <SaleTag sale={lowest.sale} price={lowest.price} compareAt={lowest.compareAt} tile />}
+          </span>
+        )}
         <span class="good-name">{mark.length ? marked(good.name, mark) : good.name}</span>
         {/* 套餐: what's in it, on one line (src/engine/meal.ts) */}
         {good.meal?.length ? (
@@ -93,11 +123,15 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
           {/* (its price before, where its options cost the same) */}
           {!varies && <Was price={lowest.price} compareAt={lowest.compareAt} />}
         </span>
+        {about && <span class="good-about">{about}</span>}
+        {row && !photo && !left && <span class="good-sold">{t("goodSoldOut")}</span>}
+        {/* (no picture for its 限时特价 to sit on: under its price) */}
+        {row && !photo && left && <SaleTag sale={lowest.sale} price={lowest.price} compareAt={lowest.compareAt} />}
+        {rank > 0 && rank <= RANKED && left && <span class="good-rank">{t("hotRank", { n: rank })}</span>}
         {/* (已售: once enough orders have had it, rounded as a shop window rounds it) */}
         {(good.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(good.ordered ?? 0) })}</span>}
         {shop && <span class="good-shop">{shop}</span>}
-        {/* (what's said of it: cheaper since it was kept; else its 多件优惠, where it can be had and its options share one) */}
-        {(note ?? (left && good.multi && all.every((one) => multiKey(one.multi) === multiKey(good.multi)) ? multiText(good.multi) : null)) && <span class={noteBack ? "item-tag item-tag-back good-note" : "item-tag item-tag-deal good-note"}>{note ?? multiText(good.multi!)}</span>}
+        {deal && <span class={noteBack ? "item-tag item-tag-back good-note" : "item-tag item-tag-deal good-note"}>{deal}</span>}
       </a>
       {onMore && onLess && left && good.most >= good.least && (
         <div class="good-buy">
@@ -106,11 +140,33 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
               {qty ? qtyText(good.unit, qty) : <IconPlus />}
             </a>
           ) : qty ? (
-            // (the number alone: the tile is narrow, and its price says what it's counted in)
-            <Stepper text={qtyText(good.unit, qty)} lessLabel={t("less", { name: good.name })} moreLabel={t("more", { name: good.name })} onLess={onLess} onMore={() => onMore(null)} canMore={canMore} arrives={drawn.current} />
+            // (the number alone: the picture is narrow, and its price says what it's counted in)
+            <Stepper
+              text={qtyText(good.unit, qty)}
+              lessLabel={t("less", { name: good.name })}
+              moreLabel={t("more", { name: good.name })}
+              onLess={() => {
+                onLess();
+                tick();
+              }}
+              onMore={() => {
+                onMore(null);
+                tick();
+              }}
+              canMore={canMore}
+              arrives={drawn.current}
+            />
           ) : (
-            <button type="button" class="add" aria-label={addUnit ? `${addUnit} ${good.name}` : t("add", { name: good.name })} onClick={(event) => onMore(event.currentTarget)}>
-              {addUnit ?? <IconPlus />}
+            <button
+              type="button"
+              class="add"
+              aria-label={addUnit ? `${addUnit} ${good.name}` : t("add", { name: good.name })}
+              onClick={(event) => {
+                onMore(event.currentTarget);
+                tick();
+              }}
+            >
+              <IconPlus />
             </button>
           )}
         </div>

@@ -8,6 +8,7 @@ import { hasScript } from "../../../data/dramaScripts";
 import { READ_KINDS, READ_PASS, READINGS, readKind, type ReadKind, type ReadPiece, type ReadSet } from "../../../data/dramaReadings";
 import type { T } from "../../../i18n";
 import { DANMU, maskDanmu } from "../../dj/danmu";
+import { cueAt, cuePlan, FREE_MS, TURN_MS, type CuePlan } from "../../dramaCue";
 import { cleanScene, hasText } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
@@ -59,6 +60,12 @@ import { clean, intIn, t, type Api, type GameDef } from "../api";
  * every actor gets lines to read for each step (`data/dramaScripts.ts`, the way a 剧本杀 character
  * book or a murder-mystery party kit does it), so scenes with a script come first, then the easy
  * ones; 进阶 (`easy`), the story and hints in your own words; 高手 (`hard`), a role and a secret.
+ *
+ * 跟读 (Dec 21, "是否使用简单轻松易懂"): an act goes cue by cue (`shared/dramaCue.ts`), as karaoke
+ * does. On a 新手 table each cue is one actor's line; in a reading, a line of the piece; in a duel,
+ * whose go it is; otherwise the story's next step. Whoever is on stage (or the host) moves it on
+ * (`cue`), the twist lands with the third step instead of on the clock, and after the last cue the
+ * stage is free for a minute. The clock is only the most an act can take.
  *
  * Players can write scenes too: one written at the table is played next (its writer on stage, so
  * they never guess their own story); the host's phone also brings scenes from the public library
@@ -131,6 +138,9 @@ type S = {
   actMs: number;
   twistAt: number;
   twisted: boolean;
+  /** 跟读: the cue the act is on, and since when (past the last: the stage is free) */
+  cue: number;
+  cueSince: number;
   votes: Record<string, Vote>;
   /** 台下喊一嗓子: what the audience has called out this act (`mood` indexes `MOODS`) */
   calls: Call[];
@@ -451,6 +461,8 @@ function newRound(s: S, api: Api) {
   s.result = null;
   s.twisted = false;
   s.twistAt = 0;
+  s.cue = 0;
+  s.cueSince = 0;
   s.tasks = {};
   s.culprit = null;
   s.pk = null;
@@ -533,12 +545,61 @@ function newRound(s: S, api: Api) {
   api.fx("card");
 }
 
-/** How long the scene runs: a duel, a famous scene, a monologue, or a scene, longer for a big cast. */
+/** The act on now has lines for its actors to read: a 新手 table, a scene with a script. */
+function scripted(s: S): boolean {
+  const scene = current(s);
+  return s.mode === "show" && s.diff === "starter" && !!scene && !s.cur && hasScript(scene.id);
+}
+
+/** 跟读: how the act on now is cut into cues. */
+function plan(s: S): CuePlan {
+  return cuePlan({ mode: s.mode, cast: s.cast.length, script: scripted(s), lines: s.mode === "read" && s.read !== null ? READINGS[s.read].lines.length : undefined });
+}
+
+/**
+ * The most the act runs: a duel, a famous scene, a monologue, or a scene, longer for a big cast; a
+ * scripted one, time for every turn and the free minute after them.
+ */
 function actLength(s: S): number {
   if (s.mode === "pk") return PK_MS;
   if (s.mode === "read") return READ_MS;
   if (s.mode === "classic") return CLASSIC_MS + Math.max(0, s.cast.length - 2) * PER_ACTOR_MS;
-  return ACT_MS[s.diff] + Math.max(0, s.cast.length - 4) * PER_ACTOR_MS;
+  const most = ACT_MS[s.diff] + Math.max(0, s.cast.length - 4) * PER_ACTOR_MS;
+  return scripted(s) ? Math.max(most, plan(s).n * TURN_MS + FREE_MS) : most;
+}
+
+/** The twist lands (once): on its cue, or on the clock at a table that isn't using the cues. */
+function twist(s: S, api: Api) {
+  if (s.twisted || s.mode !== "show") return;
+  api.clear("twist");
+  s.twisted = true;
+  api.fx("reveal");
+}
+
+/**
+ * 跟读: on to the next cue (`by` 1) or back to the one before (-1), over anyone who has left the table.
+ * The twist lands on its cue. After the last one a reading or a duel is over, and a scene has a
+ * minute more to go on in its own words.
+ */
+function moveCue(s: S, api: Api, by: 1 | -1) {
+  const p = plan(s);
+  const here = (i: number) => {
+    const { who } = cueAt(p.kind, i, s.cast.length);
+    return who === null || api.has(s.cast[who]);
+  };
+  let to = s.cue + by;
+  while (to >= 0 && to < p.n && !here(to)) to += by;
+  if (to < 0 || to > p.n) return;
+  s.cue = to;
+  s.cueSince = api.now;
+  if (p.twist !== null && to >= p.twist) twist(s, api);
+  if (to < p.n) return;
+  if (p.kind === "read" || p.kind === "turn") startVote(s, api);
+  else if (s.endsAt > api.now + FREE_MS) {
+    s.actMs -= s.endsAt - (api.now + FREE_MS);
+    s.endsAt = api.now + FREE_MS;
+    api.timer("act", s.endsAt);
+  }
 }
 
 function startAct(s: S, api: Api) {
@@ -546,6 +607,8 @@ function startAct(s: S, api: Api) {
   s.phase = "act";
   s.actMs = actLength(s);
   s.endsAt = api.now + s.actMs;
+  s.cue = 0;
+  s.cueSince = api.now;
   api.timer("act", s.endsAt);
   if (s.mode === "show") {
     s.twistAt = api.now + Math.round(s.actMs / 2);
@@ -698,7 +761,8 @@ function reveal(s: S, api: Api) {
   const reading = s.mode === "read";
   // best actor is a contest: a monologue has nobody to beat. A reading has a bar instead: five
   // stars from everyone takes the trophy, under three pays
-  const best = reading ? rated.filter((pid) => stars[pid] >= 5) : rated.length > 1 ? rated.filter((pid) => stars[pid] === hi) : [];
+  // (everyone level on three, as when nobody was moved to rate anyone, is nobody's trophy)
+  const best = reading ? rated.filter((pid) => stars[pid] >= 5) : rated.length > 1 && (lo < hi || hi >= 4) ? rated.filter((pid) => stars[pid] === hi) : [];
   // with everyone level, nobody stands out as the worst
   const worst = reading ? rated.filter((pid) => stars[pid] < READ_PASS) : rated.length && lo < hi ? rated.filter((pid) => stars[pid] === lo) : [];
 
@@ -823,8 +887,9 @@ export const drama: GameDef<S> = {
       diff: "starter",
       pen: "drink",
       voice: true,
-      total: 5,
-      plan: 5,
+      // (three, so a first table gets as far as the awards; 再演三幕 is a tap away)
+      total: 3,
+      plan: 3,
       round: 0,
       used: [],
       scene: null,
@@ -853,6 +918,8 @@ export const drama: GameDef<S> = {
       actMs: 0,
       twistAt: 0,
       twisted: false,
+      cue: 0,
+      cueSince: 0,
       votes: {},
       calls: [],
       locks: {},
@@ -896,6 +963,8 @@ export const drama: GameDef<S> = {
     s.says ??= [];
     s.sayN ??= 0;
     s.acts ??= [];
+    s.cue ??= 0;
+    s.cueSince ??= 0;
     switch (g.x) {
       case "config": {
         if (!host || s.phase !== "setup") return;
@@ -937,6 +1006,13 @@ export const drama: GameDef<S> = {
         startAct(s, api);
         return;
       }
+      case "cue": {
+        // 跟读: the next cue (or, `back`, the one before), from anyone on stage or the host. `at` is the
+        // one the phone was showing: two people tapping at once move it on once
+        if (s.phase !== "act" || (!host && !s.cast.includes(pid)) || g.at !== s.cue) return;
+        moveCue(s, api, g.back === true ? -1 : 1);
+        return;
+      }
       case "cut": {
         // the scene's done before the clock: on to the vote
         if (s.phase !== "act" || (!host && !s.cast.includes(pid))) return;
@@ -974,7 +1050,11 @@ export const drama: GameDef<S> = {
         if (s.calls.filter((c) => c.by === pid).length >= CALLS_EACH) return;
         const last = s.calls[s.calls.length - 1];
         if (last && api.now - last.at < CALL_GAP) return;
-        if (g.kind === "again") s.calls.push({ by: pid, kind: "again", to: null, mood: 0, at: api.now });
+        if (g.kind === "again") {
+          s.calls.push({ by: pid, kind: "again", to: null, mood: 0, at: api.now });
+          // the line is said once more: its karaoke starts over
+          s.cueSince = api.now;
+        }
         else if (g.kind === "mood") {
           const to = typeof g.to === "string" && s.cast.includes(g.to) && api.has(g.to) ? g.to : null;
           const mood = typeof g.mood === "number" && Number.isInteger(g.mood) && g.mood >= 0 && g.mood < MOODS.length ? g.mood : null;
@@ -1080,7 +1160,7 @@ export const drama: GameDef<S> = {
         if (!host || (s.phase !== "reveal" && s.phase !== "end") || !stampSettled(s, api)) return;
         for (const k of ["brief", "act", "twist", "vote"]) api.clear(k);
         closeAct(s);
-        Object.assign(s, { phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, votes: {}, calls: [], locks: {}, cheer: {}, given: {}, tossAt: {}, says: [], result: null } satisfies Partial<S>);
+        Object.assign(s, { phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, cue: 0, cueSince: 0, votes: {}, calls: [], locks: {}, cheer: {}, given: {}, tossAt: {}, says: [], result: null } satisfies Partial<S>);
         return;
       }
       case "write": {
@@ -1126,10 +1206,9 @@ export const drama: GameDef<S> = {
   timer(s, key, _data, api) {
     if (key === "stamp") stampNow(s, api);
     else if (key === "brief" && s.phase === "brief") startAct(s, api);
-    else if (key === "twist" && s.phase === "act") {
-      s.twisted = true;
-      api.fx("reveal");
-    } else if (key === "act" && s.phase === "act") startVote(s, api);
+    // (a table that goes cue by cue gets it on its cue: never in the middle of the second step)
+    else if (key === "twist" && s.phase === "act" && !s.cue) twist(s, api);
+    else if (key === "act" && s.phase === "act") startVote(s, api);
     else if (key === "vote" && s.phase === "vote") {
       if (Object.keys(s.votes).length) reveal(s, api);
       // nobody voted: the scene still ends, without points
@@ -1151,6 +1230,13 @@ export const drama: GameDef<S> = {
       if (!here.length || pid === s.culprit || s.mode === "pk") {
         quietReveal(s, api, true);
         return;
+      }
+      // it was their line: on to whoever is next
+      if (s.phase === "act") {
+        const p = plan(s);
+        const at = s.cue ?? 0;
+        const { who } = cueAt(p.kind, Math.min(at, p.n - 1), s.cast.length);
+        if (at < p.n && who !== null && s.cast[who] === pid) moveCue(s, api, 1);
       }
     }
     if (s.phase === "vote" && Object.keys(s.votes).length && everyoneVoted(s, api)) reveal(s, api);
@@ -1198,6 +1284,8 @@ export const drama: GameDef<S> = {
       endsAt: s.endsAt,
       actMs: s.actMs,
       twistAt: s.twistAt,
+      // 跟读: which cue the act is on, of how many
+      cue: s.phase === "act" ? { ...plan(s), i: s.cue ?? 0, at: s.cueSince ?? 0 } : null,
       twist: scene && (s.twisted || s.phase === "vote" || s.phase === "reveal") ? twistOf(s, scene) : null,
       voted: Object.keys(s.votes),
       myVote: s.votes[pid] ?? null,

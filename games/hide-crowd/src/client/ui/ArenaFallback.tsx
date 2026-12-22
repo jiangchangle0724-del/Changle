@@ -6,7 +6,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ARENA, BIKE_REACH, bikeX, LIGHT_SWITCHES, SPOT_RADIUS, spotAt, type ArenaId, type MomentKind } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
+import type { DangoMood } from "../dango";
 import { t } from "../i18n";
+import { Dango, seatStyle } from "./Dango";
 import { reducedNow } from "../prefs";
 import { carried, drawn } from "../predict";
 
@@ -17,6 +19,9 @@ interface VisualAvatar {
   x: number;
   y: number;
 }
+
+/** the crowd's looks (people.ts, LOOKS: counted here, to keep three.js out of this download) */
+const LOOK_COUNT = 32;
 
 export function ArenaFallback(props: {
   avatars: AvatarView[];
@@ -35,6 +40,8 @@ export function ArenaFallback(props: {
   moment?: { kind?: MomentKind; crackers?: CrackerView[]; bike?: BikeView; spot?: SpotView } | null;
   /** the transit hall: the light switch pulled last, while it's down */
   lights?: { box: number; sinceMs: number } | null;
+  /** this phone's player: their colour, and the face over their body */
+  you?: { seat: number; mood: DangoMood } | null;
 }) {
   const arenaRef = useRef<HTMLDivElement>(null);
   const avatarNodes = useRef<Array<HTMLDivElement | null>>([]);
@@ -191,7 +198,8 @@ export function ArenaFallback(props: {
       {props.avatars.map((avatar, index) => (
         <div
           key={index}
-          class={`flat-avatar look-${index % 12} pose-${avatar.p}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}`}
+          class={`flat-avatar pose-${avatar.p}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}`}
+          style={{ "--look": `var(--look-${index % LOOK_COUNT})` }}
           ref={(node) => {
             avatarNodes.current[index] = node;
           }}
@@ -209,11 +217,22 @@ export function ArenaFallback(props: {
             <span class="flat-avatar__arm" />
           </span>
           {avatar.n !== undefined ? (
-            <span class={`flat-avatar__you${avatar.w ? "" : " is-name"}`}>{avatar.n}</span>
+            <span class={`flat-avatar__you${avatar.w ? "" : " is-name"}`} style={seatStyle(avatar.s ?? 0)}>
+              <Dango seat={avatar.s ?? 0} mood={avatar.w ? "happy" : avatar.k ? "sly" : "calm"} crown={!!avatar.w} />
+              {avatar.n}
+            </span>
           ) : avatar.by !== undefined ? (
-            <span class="flat-avatar__you is-tagger">{avatar.by}</span>
+            <span class="flat-avatar__you is-tagger">
+              <Dango seat={avatar.bs ?? 0} mood="fierce" />
+              {avatar.by}
+            </span>
           ) : (
-            avatar.me && <span class="flat-avatar__you">{t("marker")}</span>
+            avatar.me && (
+              <span class="flat-avatar__you is-me" style={seatStyle(props.you?.seat ?? 0)}>
+                <Dango seat={props.you?.seat ?? 0} mood={props.you?.mood ?? "calm"} />
+                <span>{t("marker")}</span>
+              </span>
+            )
           )}
         </div>
       ))}

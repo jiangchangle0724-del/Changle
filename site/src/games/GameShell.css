@@ -150,7 +150,6 @@
       > .game-body > :is(.card-stage, .dice-stage, .wheel-svg),
       > .game-body .tn > .vinyl,
       > .game-body .fz > .floor,
-      > .game-body .lb > .limbo-scene,
       > .game-body .pl > .sh-stage.is-phone
     )
     > :is(.game-roster, .game-actions) {

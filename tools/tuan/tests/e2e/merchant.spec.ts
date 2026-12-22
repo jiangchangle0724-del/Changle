@@ -1017,12 +1017,19 @@ test("a shop's own page: the merchant says who they are, and buyers see it, with
   await expect(buyer).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
   await expect(buyer).toHaveTitle("大米团 · 温村好物");
   await expect(buyer.locator(".shop-head h1")).toHaveText("大米团");
-  await expect(buyer.locator(".shop-head .shop-kind-chip")).toHaveText("农场");
+  await expect(buyer.locator(".shop-head .shop-facts")).toContainText("农场");
   await expect(buyer.locator(".shop-about-text")).toHaveText("每周一团，周五到货。\n米面粮油和冷冻肉。");
-  // the permit is on the first screen
-  await expect(buyer.getByText("卫生局 12345；FOODSAFE 67890")).toBeInViewport();
-  await expect(buyer.getByText(/卫生局营业许可.*FOODSAFE 食品安全证书/)).toBeVisible();
-  await expect(buyer.getByText("店家自己填写，温村好物没有核实。")).toBeVisible();
+  // the permit is on the first screen, a chip under its name; tapped, all of it, and whose word it is
+  const permit = buyer.locator(".shop-chips .shop-chip").first();
+  await expect(permit).toHaveText("卫生许可");
+  await expect(permit).toBeInViewport();
+  await permit.click();
+  const permits = buyer.getByRole("dialog");
+  await expect(permits.getByText("卫生局 12345；FOODSAFE 67890")).toBeVisible();
+  await expect(permits.getByText(/卫生局营业许可.*FOODSAFE 食品安全证书/)).toBeVisible();
+  await expect(permits.getByText("店家自己填写，温村好物没有核实。")).toBeVisible();
+  await buyer.goBack();
+  await expect(permits).toHaveCount(0);
   await expect(buyer.getByRole("link", { name: "发邮件" })).toHaveAttribute("href", "mailto:rice@example.com");
   for (const way of ["现金", "e-Transfer", "刷卡另收 3%"]) await expect(buyer.getByText(way, { exact: true })).toBeVisible();
   await expect(buyer.getByRole("button", { name: "复制收款邮箱" })).toBeVisible();
@@ -1089,7 +1096,7 @@ test("dressing a shop: a style, a color, a type, a cover and logo, a line, the p
   await expect(buyer.locator(".cover .cover-img")).toBeVisible();
   await expect(buyer.locator(".shop-head .shop-logo img")).toBeVisible();
   await expect(buyer.locator(".shop-tagline")).toHaveText(line);
-  await expect(buyer.locator(".shop-kind-chip")).toHaveText("手工皂·护肤");
+  await expect(buyer.locator(".shop-facts")).toContainText("手工皂·护肤");
   // its parts in its order: about first, the group buys left out
   await expect(buyer.locator(".shop-part-title")).toHaveText(["关于我们", "相册", "联系和付款"]);
   await buyer.getByRole("button", { name: /的照片 1$/ }).click();
@@ -1099,8 +1106,8 @@ test("dressing a shop: a style, a color, a type, a cover and logo, a line, the p
   await fits(buyer, "a dressed shop's page");
   // home's card wears its cover and logo
   await buyer.goto("/tuan/");
-  const card = buyer.locator(".store", { hasText: line });
-  await expect(card.locator(".store-cover img")).toBeVisible();
+  const card = buyer.locator(".store-cell", { hasText: line });
+  await expect(card.locator(".store-wide img")).toBeVisible();
   await expect(card.locator(".store-logo img")).toBeVisible();
 });
 
@@ -1263,7 +1270,9 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await panel.getByText("装修和更多工具").click();
   await panel.getByRole("link", { name: "看店铺主页" }).click();
   await expect(asker.locator(".shop-head h1")).toHaveText(name);
-  await expect(asker.getByText("Vancouver Coastal Health FP-1234")).toBeVisible();
+  await asker.locator(".shop-chips .shop-chip").first().click();
+  await expect(asker.getByRole("dialog").getByText("Vancouver Coastal Health FP-1234")).toBeVisible();
+  await asker.goBack();
   await expect(asker.getByRole("link", { name: "想开一家自己的小店？温村好物不抽成" })).toHaveAttribute("href", "/tuan/sell");
   // …which an account that has a shop is told, and sent home from
   await asker.goto("/tuan/my/apply");
@@ -1557,7 +1566,7 @@ test("what buyers say: a buyer reviews an order in their hands from its page; th
   await fits(buyer, "an order's page with its review");
   // the shop's page: under its name, then the review, its buyer's name kept short
   await buyer.goto(`/tuan/s/${at.slug}`);
-  await expect(buyer.locator(".shop-head .how-chip").first()).toHaveText("1 条评价");
+  await expect(buyer.locator(".shop-head .shop-stars")).toHaveText("1 条评价");
   await expect(buyer.locator("#reviews .review")).toHaveCount(1);
   await expect(buyer.locator("#reviews .review-name")).toHaveText("王*美");
   await expect(buyer.locator("#reviews .review")).toContainText("买了：五常大米 10kg");

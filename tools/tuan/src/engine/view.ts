@@ -3,6 +3,7 @@
 // the merchant, nobody else.
 import { goodTaxes } from "./tax";
 import { announcedNow } from "./announce";
+import { healthOf } from "./badges";
 import { slotDays, slotOf } from "./slots";
 import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow, ShopCard } from "../api";
 import { couponsOf, hasCodes, spendSteps } from "./deals";
@@ -14,7 +15,7 @@ import { pricedAt } from "./sale";
 import type { OfferBook, Order, Shop } from "./types";
 
 /** A shop as anyone sees it (店铺公告: its notice only while it hangs). */
-export const cardOf = (shop: Shop, now: number): ShopCard => ({ demo: shop.demo ?? false, slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, pays: shop.pays, permit: shop.permit, permits: shop.permits, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now) });
+export const cardOf = (shop: Shop, now: number): ShopCard => ({ demo: shop.demo ?? false, slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, pays: shop.pays, permit: shop.permit, permits: shop.permits, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now), ...(healthOf(shop.permits, shop.permit, shop.checkedAt ?? null) === 2 ? { permitChecked: true as const } : {}) });
 
 /** paused: its shop isn't taking orders; soon: 定时开团, put up and still to open (src/engine/opens.ts). */
 export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): OfferState => (book.shop.status !== "live" ? "paused" : isOpen(book, now) ? "open" : isSoon(book.offer, now) ? "soon" : "closed");

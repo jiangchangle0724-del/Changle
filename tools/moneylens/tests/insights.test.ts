@@ -149,9 +149,9 @@ test("the delayed home compares the same cents as the budget, including a refund
   assert.deepEqual([rise?.now, rise?.usual], [row?.spent, row?.amount]);
   setLang("en");
   assert.equal(insightText(rise!, () => "Dining", TODAY, new Set()),
-    "Dining spending is $300.00 this month, 50% above the previous three months’ average through the same day ($200.01).");
+    "Dining is at $300.00, $99.99 more than usual by now.");
   setLang("zh");
-  assert.equal(insightText(rise!, () => "外食", TODAY, new Set()), "外食这个月 $300.00，比前三个月同期平均（$200.01）多 50%。");
+  assert.equal(insightText(rise!, () => "外食", TODAY, new Set()), "外食花了 $300.00，比平时这时多 $99.99。");
 });
 
 test("missing months do not turn an ordinary purchase into a rise", async () => {

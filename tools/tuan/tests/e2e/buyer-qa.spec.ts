@@ -1,5 +1,5 @@
 import { vancouverDay } from "../../src/engine/time.ts";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { as, DAY, fits, offerOf, order, shopOnly, start, word } from "./help.ts";
@@ -141,14 +141,15 @@ test("R10 · playing the same film again after a failed start requests it again"
   expect((await retry).ok()).toBe(true);
 });
 
+/** A day, an area or a way picked on home before: this phone remembers it. */
+const remember = (page: Page, filter: Record<string, string>) => page.evaluate((kept) => localStorage.setItem("tuan.pickup", JSON.stringify(kept)), filter);
+
 test("7 · no choices at a single pickup point, except a remembered area and Clear", async ({ page, request }) => {
   const url = await shop(request);
   await page.goto(url);
   await expect(page.locator(".good-cell")).toBeVisible();
   await expect(page.locator(".home-kinds")).toHaveCount(0);
-  await page.goto("/tuan/");
-  await page.getByRole("button", { name: "任何区域" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "列治文" }).click();
+  await remember(page, { area: "richmond" });
   await page.goto(url);
   const chip = page.locator(".home-kinds .tab");
   await expect(chip).toHaveCount(1);
@@ -160,23 +161,34 @@ test("7 · no choices at a single pickup point, except a remembered area and Cle
   await expect(page.locator(".home-kinds")).toHaveCount(0);
 });
 
-test("7 · adding delivery leaves just the method under the title", async ({ page, request }) => {
-  await page.goto(await shop(request, { rules: [{ label: "枫叶湾", fee: 300 }] }));
+test("7 · a remembered way shows alone under the title; nothing remembered, no choices at all", async ({ page, request }) => {
+  const url = await shop(request, { rules: [{ label: "枫叶湾", fee: 300 }] });
+  await page.goto(url);
+  await expect(page.locator(".good-cell")).toBeVisible();
+  await expect(page.locator(".home-kinds")).toHaveCount(0);
+  await remember(page, { method: "delivery" });
+  await page.goto(url);
   const chip = page.locator(".shop-part-title + .home-kinds .tab");
   await expect(chip).toHaveCount(1);
-  await expect(chip).toContainText("自提或送货");
+  await expect(chip).toContainText("送货");
 });
 
 test("7 · below search, the shop offers only its two areas and scheduled days", async ({ page, request }) => {
-  const items = Array.from({ length: 5 }, (_, i) => ({ name: "月饼" + i, unit: "each", price: 600 }));
+  const items = Array.from({ length: 12 }, (_, i) => ({ name: "月饼" + i, unit: "each", price: 600 }));
   const tomorrow = new Date(vancouverDay(Date.now() + DAY)).getUTCDay();
-  await page.goto(await shop(request, {
+  const url = await shop(request, {
     items, points: [{ name: "松果巷", area: "burnaby" }, { name: "星光巷" }],
     slots: { days: [tomorrow, (tomorrow + 1) % 7], from: 660, to: 690, length: 30, lead: 0, cap: 2, ahead: 8 },
-  }));
+  });
+  await page.goto(url);
+  // (a big enough list has its search; the choices wait for one remembered from home)
+  await expect(page.locator(".shop-part > .search")).toBeVisible();
+  await expect(page.locator(".home-kinds")).toHaveCount(0);
+  await remember(page, { area: "burnaby" });
+  await page.goto(url);
   const line = page.locator(".shop-part > .search + .home-kinds");
   await expect(line.locator(".tab")).toHaveCount(2);
-  await line.getByRole("button", { name: "任何区域" }).click();
+  await line.getByRole("button", { name: "本拿比" }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.locator(".row-btn")).toHaveText(["任何区域", "本拿比", "其他"]);
   await sheet.getByRole("button", { name: "本拿比" }).click();
@@ -188,7 +200,9 @@ test("7 · below search, the shop offers only its two areas and scheduled days",
 test("7 · an open area sheet survives the goods section disappearing", async ({ page, request }) => {
   const url = await shop(request, { points: [{ name: "松果巷", area: "burnaby" }, { name: "星光巷", area: "richmond" }] });
   await page.goto(url);
-  await page.locator(".shop-part").getByRole("button", { name: "任何区域" }).click();
+  await remember(page, { area: "burnaby" });
+  await page.goto(url);
+  await page.locator(".shop-part").getByRole("button", { name: "本拿比" }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
   // A filter change in another tab hides this shop's only shelf while the buyer is choosing.
@@ -215,7 +229,7 @@ test("the demo stores scroll within their row, not the whole sell page", async (
   });
   await page.goto("/tuan/sell");
   const row = page.locator(".stores-row");
-  await expect(row.locator(".store")).toHaveCount(2);
+  await expect(row.locator(".sell-shop")).toHaveCount(2);
   expect(await row.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
   await fits(page, "two demo stores");
 });

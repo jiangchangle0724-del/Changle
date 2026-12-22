@@ -125,9 +125,9 @@ async function phone(lang: Lang) {
     await expect(button).toContainText(zh ? "玩" : "Play");
     await button.click();
     await expect(page).toHaveURL("/g/" + slug);
-    await expect(page.locator(".game-card-title")).toBeVisible();
+    await expect(page.locator(".game-card-names")).toBeVisible();
     await expect.poll(family).toBe(true);
-    await expect(page.locator(".filters button").filter({ hasText: zh ? "全家模式" : "Family" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".library-head button").filter({ hasText: zh ? "全家模式" : "Family" })).toHaveAttribute("aria-pressed", "true");
     await page.goBack();
   }
   await page.locator(".cny-tv-link button").click();
@@ -145,7 +145,7 @@ async function dates(lang: Lang) {
     await page.goto("/?now=2027-" + date);
     await expect(page.locator(".party")).toBeVisible();
     await expect(link).toHaveCount(Number(show));
-    if (show) await expect(link).toHaveText(lang === "zh" ? "春节游戏包" : "Lunar New Year");
+    if (show) await expect(link).toContainText(lang === "zh" ? "春节游戏包" : "Lunar New Year");
     if (date.startsWith("01-20")) {
       await shot(page, "home-" + lang);
       await link.click();

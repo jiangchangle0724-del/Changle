@@ -11,6 +11,7 @@ import { ago } from "../lib/time";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
 import { ToastProvider, useToast } from "../ui/Toast";
+import "../styles/wish.css";
 
 /** `text`: the name; `desc`: what it is; `rules`: how it's played (wishes from before they were asked for have neither). */
 export type Wish = { id: number; text: string; desc?: string; rules?: string; kind: "game" | "feature"; name: string; votes: number; status: "new" | "planned" | "done"; at: number; voted: boolean; mine: boolean };

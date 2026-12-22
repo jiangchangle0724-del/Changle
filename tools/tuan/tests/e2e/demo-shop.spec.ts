@@ -36,8 +36,8 @@ test("a visitor orders at an example shop, told it's a demo, then sees the order
   const page = await phone(browser, { extraHTTPHeaders: NET });
   await page.goto(`/tuan/t/${id}`);
   const banner = page.locator(".demo-banner");
-  await expect(banner).toContainText("可以下单试试");
-  await expect(banner.getByRole("link", { name: "看看商家后台" })).toHaveAttribute("href", `/tuan/my?look=${slug}`);
+  await expect(banner).toContainText("下单只是演示");
+  await expect(banner.getByRole("link", { name: "看商家后台" })).toHaveAttribute("href", `/tuan/my?look=${slug}`);
   await add(page, "五常大米 10kg");
   await page.locator(".dock").getByRole("button", { name: "去结算" }).click();
   await expect(page.locator("form.page")).toBeVisible();
@@ -87,7 +87,7 @@ test("the example back office's home: its shop and group buy, in English too; an
   // (nobody is signed in here: no account line, no sound or alerts, no application to open a shop; that's in the bar)
   await expect(page.getByText("Signed in as")).toHaveCount(0);
   await expect(page.locator(".hero").getByRole("button", { name: /Sound|Phone alerts/ })).toHaveCount(0);
-  await expect(page.locator(".look-bar").getByRole("link", { name: "Open your own shop" })).toHaveAttribute("href", "/tuan/sell");
+  await expect(page.locator(".look-bar").getByRole("link", { name: "Open a shop" })).toHaveAttribute("href", "/tuan/sell");
   // the look stays in this tab only, and only on back office pages
   const other = await phone(browser);
   await other.goto("/tuan/my");
